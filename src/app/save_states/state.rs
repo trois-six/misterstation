@@ -14,6 +14,7 @@
 use std::rc::Rc;
 
 use super::config::SaveStateConfig;
+use crate::app::file_data::{Piece, PlaceholderValue};
 use crate::core::utils::time_util::{self, TimeT};
 
 /// `SaveState(-99)`, `isSlotValid() == false`: no state (a plain launch).
@@ -183,6 +184,18 @@ impl LaunchArgs {
     /// `-state_slot <n> -state_file "<path>"`, `-autosave 1 -state_slot
     /// <n>`... in Batocera's order.
     pub fn to_command_line(&self) -> String {
+        PlaceholderValue::pieces(self.to_pieces()).text()
+    }
+
+    /// The same arguments, piece by piece: Batocera's text, the path
+    /// between double quotes as is.
+    ///
+    /// Batocera bug fixed (SEC-7): the path is put between double quotes as
+    /// is, so a state named `x$(reboot).state1` (from the ROM's name) ran
+    /// `reboot`. The text stays Batocera's, with backslashes added where it
+    /// would not hold, or the launch is refused
+    /// (`file_data::expand_command`).
+    pub fn to_pieces(&self) -> Vec<Piece> {
         let mut parts: Vec<String> = Vec::new();
         if let Some(autosave) = self.autosave {
             parts.push(format!("-autosave {}", i32::from(autosave)));
@@ -190,17 +203,15 @@ impl LaunchArgs {
         if let Some(slot) = self.state_slot {
             parts.push(format!("-state_slot {slot}"));
         }
+        let mut pieces = vec![Piece::literal(parts.join(" "))];
         if let Some(file) = &self.state_file {
-            // Batocera bug fixed (SEC-7): the path was put between double
-            // quotes as is, so a state named `x$(reboot).state1` (from the
-            // ROM's name) ran `reboot`; quoted for the shell, the same text
-            // for an ordinary path
-            parts.push(format!(
-                "-state_file {}",
-                crate::core::scripting::shell_quote(file)
-            ));
+            let space = if parts.is_empty() { "" } else { " " };
+            pieces.extend([
+                Piece::literal(format!("{space}-state_file ")),
+                Piece::quoted(file.clone()),
+            ]);
         }
-        parts.join(" ")
+        pieces
     }
 }
 

@@ -1,609 +1,2493 @@
-//! The accepted grammar of a `<command>` holding placeholders (new code,
-//! SEC-7): which quotes the shell is in where a placeholder starts, so that
-//! its value is escaped for them, and whether the command stays within a
-//! grammar small enough to be read the same way by every POSIX `sh`
-//! (dash, bash, busybox's `ash`).
+//! The reading of a `<command>` template (new code, SEC-7): where each
+//! placeholder stands for the shell, level by level, and which constructs
+//! around it read its value as more than an argument.
 //!
-//! Review rounds found a shell construct the lexer did not model in each;
-//! the grammar is shrunk instead of the model grown. A command holding a
-//! placeholder is read whole (every line, before and after the
-//! placeholders) and refused when its text has anything but:
+//! The reader reads the template's own text (and the configuration's raw
+//! placeholders, `%SYSTEM%`, `%HOME%`...), never a value. For each
+//! placeholder occurrence it gives a [`Place`]:
 //!
-//! * unquoted words of plain characters (letters, digits, non-ASCII and
-//!   `_ - . / : , + = @ % ~ ^ [ ] * ?`), separated by spaces or tabs;
-//! * `'...'` (anything but `'` inside);
-//! * `"..."` holding no `` ` `` and no `\` but in `\"`, `\\`, `\$` and
-//!   `` \` ``;
-//! * plain parameter references `$NAME` and `${NAME}` (letters, digits,
-//!   `_`), unquoted or inside `"..."`, not starting a word;
-//! * the operators `;`, `&`, `&&`, `||`, `|` and newlines;
-//! * the redirections `<`, `>`, `>>`, `<>`, `>&N` and `N>&M`.
+//! * its [`Level`]s: the quotes the shell is in there, then, when the word
+//!   holding it is read again as a script, where it stands in that script,
+//!   and so on. A word is read again when the template has a shell read it
+//!   (`sh -c`, `bash -c --`, `su -c`, `eval`, backquotes: `recognized`),
+//!   and, for a placeholder inside the template's quotes, by a program the
+//!   template does not show (`ssh host "..."`, `sh -c "$1"` wrappers): the
+//!   value must stay safe there too;
+//! * the [`Restriction`]s of the constructs that read its value as more
+//!   than an argument.
 //!
-//! No comment. A placeholder stands as (part of) an unquoted word, or
-//! inside `'...'` or `"..."`; never right after a `$`, `$NAME` or a `\`.
-//! Refused too, wherever they are: the words of the commands evaluating
-//! their arguments (`let`, `eval`, `trap`...; `read`, `local`, `source`,
-//! `.`... as a command's name), a simple command holding `test`, `[`,
-//! `printf` or `wait` and a placeholder or a `$` expansion, `set` with an
-//! option, an array element `name[`, an assignment to `PS1`...`PS4`,
-//! `ENV`, `BASH_ENV` or `PROMPT_COMMAND`.
+//! `command_text` writes the value's ES text there, repaired with ES's
+//! backslashes, or refuses the game.
 //!
-//! The inserted values are read too (their own quotes and backslashes, as
-//! escaped for their context), so that the state after them is the
-//! shell's. The startup game's stored command, checked when it was
-//! stored, is read at boot without the grammar ([`ShellLexer::lenient`]).
+//! Restrictions are attached to the occurrences standing inside the
+//! construct, never to the template: a construct elsewhere changes
+//! nothing. Values flowing through a variable the template assigned from
+//! a placeholder (`n=%GAMENAME%; eval "$n"`, `for n in %GAMENAME%`,
+//! `read n <<< %GAMENAME%`, `printf -v n %GAMENAME%`) carry the
+//! restriction back to that placeholder.
+//!
+//! * [`Restriction::Harmless`] (only letters, digits, space,
+//!   `. _ - + , / @ :` and non-ASCII, else the game is refused):
+//!   arithmetic (`$(( ))`, `(( ))`, `$[ ]`, `let`, the operands of `[[`'s
+//!   arithmetic operators, `${X:offset}`, array subscripts),
+//!   `declare` / `local` / `typeset` arguments, the arguments of commands
+//!   running code (`eval`, `trap`, `alias`...), a `test` / `[` operand
+//!   that could be an operator, `printf`'s format, `wait`'s arguments,
+//!   assignments to the variables the shells evaluate (`PS0`-`PS4`,
+//!   `BASH_ENV`, `ENV`, `PROMPT_COMMAND`, `OPTIND`, `RANDOM`...), a `for`
+//!   over them, and the places the reading does not model (after `\`, `$`
+//!   or `$NAME`, in a `${...}` name, in `$'...'`, nested quotes in a
+//!   double-quoted `${...}`, backquotes inside double quotes or inside
+//!   backquotes, quotes nested deeper than [`DEPTH`], and anything after
+//!   a construct the shells read differently: `$'...'`, `<( )`, `@( )`, a
+//!   `#` right after `)`, a `'` in a double-quoted `${...}`);
+//! * [`Restriction::VariableName`] (harmless, and no variable the shells
+//!   evaluate): a name position (`export %X%=`, `read %X%`, `unset`,
+//!   `printf -v`, `wait -p`, `test -v`);
+//! * [`Restriction::Command`] (the game is refused): a placeholder that is
+//!   no path (`%ROM%`, `%ROM_RAW%`, `%STATE_FILE%`, `%GAMEINFOXML%`,
+//!   `%RETROARCHCONFIG%` are) naming the command, directly, through a
+//!   program running another (`exec`, `env`, `nohup`, `sudo`, `timeout`,
+//!   `xargs`...), or as the first word of a script read again;
+//! * [`Restriction::HereDoc`] (no line break, and the body's line never
+//!   becomes the delimiter): a here-document's body.
+//!
+//! The command position follows bash's reserved words (`!`, `{`, `if`,
+//! `then`, `else`, `elif`, `while`, `until`, `do`, `time`, `coproc`, met
+//! anywhere) and the `command` / `builtin` prefixes and their options; an
+//! unquoted expansion alone may give no word, the next one is then the
+//! command.
 
-use super::Quoting;
+use std::collections::HashMap;
 
-/// Why a command is refused: what its template holds.
+/// Why a place is restricted.
 pub(super) type Refusal = &'static str;
 
-/// Where the reading is.
+/// How many times a word is read again, at most: a placeholder deeper in
+/// quotes is held to the harmless set.
+pub(super) const DEPTH: u8 = 4;
+
+/// What the shell reads a placeholder's text as, at one level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum State {
+pub(super) enum Context {
     Bare,
-    Single,
     Double,
-    /// `#` to the end of the line (refused, but for the boot's reading).
+    Single,
+    /// Inside backquotes: their first reading (`\$`, `` \` ``, `\\`); the
+    /// next level reads the rest.
+    Backquote,
+    /// A comment: up to the line's end.
     Comment,
+    /// A here-document's body (expanded: `$`, backquotes, `\`).
+    Body,
+    /// A here-document's body with a quoted delimiter (literal).
+    QuotedBody,
 }
 
-/// A `$` being read (template text).
+/// What follows a placeholder in its script.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Dollar {
-    None,
-    /// `$`: a name or `{` must follow.
-    After,
-    /// `$NAME`: more name characters may follow.
-    Name,
-    /// `${`: a name must follow.
-    Brace,
-    /// `${NAME`: more name characters, then `}`.
-    BraceName,
+pub(super) enum Next {
+    Byte(u8),
+    End,
+    /// Another placeholder (its text is not known here).
+    Placeholder,
 }
 
-/// The leading unquoted name of a word (`name=`, `name[`).
+/// Where a placeholder stands at one level of reading.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Level {
+    pub context: Context,
+    /// In the word of a `${NAME<op>word}` (a `}` ends it).
+    pub brace: bool,
+    /// The template, or a script the template has a shell read
+    /// (`sh -c`, `eval`, backquotes); `false`: a quoted word a program
+    /// the template does not show may read again.
+    pub recognized: bool,
+    pub next: Next,
+    /// Nothing of its word before it.
+    pub word_start: bool,
+    /// It starts a command's name.
+    pub command_start: bool,
+    /// Right after a `$` or `$NAME`: its text continues the expansion.
+    pub after_dollar: bool,
+    /// Right after the template's `\`: its first byte is escaped.
+    pub after_backslash: bool,
+    /// No quote, backquote nor placeholder after it in its script.
+    pub tail_clean: bool,
+    /// In an assignment at a command's start (`A=%X% cmd`): a blank would
+    /// end it, the next word being the command.
+    pub assignment: bool,
+}
+
+/// What a construct around a placeholder requires of its value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Restriction {
+    /// Harmless characters only.
+    Harmless(Refusal),
+    /// Harmless, and no variable the shells evaluate.
+    VariableName(Refusal),
+    /// The value names a command: refused.
+    Command(Refusal),
+    /// No line break, and its body line never equals `delimiter`
+    /// (`before` / `after`: the line's text around it, `None` when another
+    /// placeholder is on the line; `strip`: `<<-`, leading tabs removed).
+    HereDoc {
+        delimiter: Vec<u8>,
+        strip: bool,
+        before: Option<Vec<u8>>,
+        after: Option<Vec<u8>>,
+    },
+}
+
+/// Where a placeholder stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Place {
+    /// The template's level first, then each reading again.
+    pub levels: Vec<Level>,
+    pub restrictions: Vec<Restriction>,
+    /// Its own level in `levels` (the next ones come from readings again).
+    own: usize,
+    /// Its word was read again already.
+    merged: bool,
+}
+
+/// What a placeholder's value is, known from the placeholder alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Lead {
-    Start,
-    Name,
-    Other,
+pub(super) struct Shape {
+    /// A path: it may name the command (never a builtin).
+    pub path: bool,
+    /// Exactly one argument outside quotes (a `test` operand).
+    pub single: bool,
 }
 
-/// The commands evaluating an argument, wherever their word is: as an
-/// arithmetic expression or a variable name (bash expands the array
-/// subscripts in it), or as a command line again.
-const EVALUATING_WORDS: &[&[u8]] = &[
-    b"let",
-    b"declare",
-    b"typeset",
-    b"readonly",
-    b"unset",
-    b"mapfile",
-    b"readarray",
-    b"getopts",
+/// The commands running their arguments again as a script.
+const SCRIPT_COMMANDS: &[&[u8]] = &[
     b"eval",
     b"trap",
-    b"compgen",
+    b"alias",
+    b"fc",
+    b"bind",
     b"complete",
-    b"shopt",
+    b"compgen",
 ];
 
-/// The same, only as a command's name (plain arguments elsewhere:
-/// `find . -name x`).
-const EVALUATING_COMMANDS: &[&[u8]] =
-    &[b"read", b"local", b"alias", b"bind", b"fc", b"source", b"."];
+/// The commands whose arguments are arithmetic or attributes.
+const DECLARING_COMMANDS: &[&[u8]] = &[b"declare", b"typeset", b"local"];
 
-/// The words keeping the next one in a command's name position: reserved
-/// words and prefix commands (their options too).
-const PREFIX_WORDS: &[&[u8]] = &[
-    b"!", b"{", b"}", b"if", b"then", b"else", b"elif", b"while", b"until", b"do", b"time",
-    b"command", b"builtin", b"exec", b"nohup", b"sudo", b"env", b"nice",
+/// The commands taking variable names as arguments.
+const NAME_COMMANDS: &[&[u8]] = &[b"read", b"unset", b"getopts", b"mapfile", b"readarray"];
+
+/// The reserved words after which a command's name comes (`time`: its
+/// options too).
+const RESERVED_PREFIXES: &[&[u8]] = &[
+    b"!", b"{", b"if", b"then", b"else", b"elif", b"while", b"until", b"do", b"time", b"coproc",
 ];
 
-/// The commands taking a variable name or an operator from an argument:
-/// no value nor `$` expansion in their simple command.
-const NAME_TAKING_COMMANDS: &[&[u8]] = &[b"test", b"[", b"printf", b"wait"];
-
-/// The variables bash or ash expand as code (traces, prompts, startup).
-const CODE_VARIABLES: &[&[u8]] = &[
-    b"PS1",
-    b"PS2",
-    b"PS3",
-    b"PS4",
-    b"ENV",
-    b"BASH_ENV",
-    b"PROMPT_COMMAND",
+/// The programs running the program their arguments name.
+const RUNNERS: &[&[u8]] = &[
+    b"exec", b"env", b"nohup", b"sudo", b"doas", b"nice", b"ionice", b"timeout", b"xargs",
+    b"setsid", b"stdbuf", b"chrt", b"taskset", b"chroot", b"flock", b"watch", b"strace",
 ];
 
-/// The reading of a command line.
-#[derive(Debug, Clone)]
-pub(super) struct ShellLexer {
-    /// The grammar is checked (the boot's reading only follows quotes).
-    strict: bool,
-    state: State,
-    /// The text read is an inserted value's.
-    value: bool,
-    /// A `\` was read (in a value, or refused in the template): the next
-    /// character is text.
-    escaped: bool,
-    dollar: Dollar,
-    /// The last template character outside quotes (operator sequences).
-    prev: u8,
-    /// The next character starts a word.
-    word_start: bool,
-    /// The current word's bytes (quotes left out).
-    word: Vec<u8>,
-    /// The word holds a value, starts with a `$` expansion.
-    word_value: bool,
-    word_dollar_start: bool,
-    lead: Lead,
-    /// The next word is in a command's name position.
-    command_pos: bool,
-    /// The next word is a redirection's target.
-    target: bool,
-    /// The simple command holds: a name-taking command's word, a value, a
-    /// `$` expansion, a `set` word, an option word.
-    sc_name_taking: bool,
-    sc_value: bool,
-    sc_dollar: bool,
-    sc_set: bool,
-    sc_option: bool,
-    /// A placeholder was expanded.
-    expanded: bool,
-    refusal: Option<Refusal>,
-}
+/// The runners' options taking the next word as their argument.
+const RUNNER_ARGUMENT_OPTIONS: &[&[u8]] = &[
+    b"-u",
+    b"-g",
+    b"-C",
+    b"-D",
+    b"-h",
+    b"-p",
+    b"-r",
+    b"-t",
+    b"-U",
+    b"-n",
+    b"-c",
+    b"-s",
+    b"-k",
+    b"-S",
+    b"-a",
+    b"--user",
+    b"--group",
+    b"--signal",
+    b"--kill-after",
+];
 
-impl Default for ShellLexer {
-    fn default() -> Self {
-        Self {
-            strict: true,
-            state: State::Bare,
-            value: false,
-            escaped: false,
-            dollar: Dollar::None,
-            prev: b'\n',
-            word_start: true,
-            word: Vec::new(),
-            word_value: false,
-            word_dollar_start: false,
-            lead: Lead::Start,
-            command_pos: true,
-            target: false,
-            sc_name_taking: false,
-            sc_value: false,
-            sc_dollar: false,
-            sc_set: false,
-            sc_option: false,
-            expanded: false,
-            refusal: None,
-        }
-    }
-}
+/// The variables the shells evaluate: as code (prompts, traces, startup
+/// files) or as arithmetic (bash's integer variables).
+pub(super) const EVALUATED_VARIABLES: &[&str] = &[
+    "PS0",
+    "PS1",
+    "PS2",
+    "PS3",
+    "PS4",
+    "ENV",
+    "BASH_ENV",
+    "PROMPT_COMMAND",
+    "OPTIND",
+    "RANDOM",
+    "SRANDOM",
+    "HISTCMD",
+    "SECONDS",
+    "BASHPID",
+    "LINENO",
+];
+
+/// The shells (and `su`) whose `-c` argument is a script read again.
+const SHELLS: &[&[u8]] = &[
+    b"sh", b"bash", b"dash", b"ash", b"hush", b"zsh", b"ksh", b"mksh", b"su", b"runuser",
+];
+
+/// `test`'s binary operators.
+const BINARY_OPERATORS: &[&[u8]] = &[
+    b"=", b"==", b"!=", b"<", b">", b"-eq", b"-ne", b"-lt", b"-le", b"-gt", b"-ge", b"-nt", b"-ot",
+    b"-ef",
+];
+
+/// `[[`'s arithmetic operators.
+const ARITHMETIC_OPERATORS: &[&[u8]] = &[b"-eq", b"-ne", b"-lt", b"-le", b"-gt", b"-ge"];
+
+const ARITHMETIC: Refusal = "arithmetic";
+const EVALUATED: Refusal = "a variable the shells evaluate (PS4, BASH_ENV, OPTIND...)";
 
 fn is_name(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// A character of an unquoted word of the accepted grammar (`[ ] * ?`:
-/// glob patterns, which never run anything).
-fn is_plain(b: u8) -> bool {
-    is_name(b) || b >= 0x80 || b"-./:,+=@%~^[]*?".contains(&b)
+/// One of [`EVALUATED_VARIABLES`].
+pub(super) fn evaluated(name: &[u8]) -> bool {
+    EVALUATED_VARIABLES.iter().any(|v| v.as_bytes() == name)
 }
 
-impl ShellLexer {
-    /// The reading of the startup game's stored command at boot: its
-    /// quotes followed for `%CONTROLLERSCONFIG%`, nothing refused (the
-    /// command was checked when it was stored, and holds ES's escapes).
-    pub fn lenient() -> Self {
+/// The kind of a command list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ListKind {
+    /// The template (or a script read again).
+    Template,
+    /// `$( )`.
+    Substitution,
+    /// `` `...` ``, nested `level` times (`` \` ``).
+    Backquote { level: u8 },
+}
+
+/// A word or a command's arguments read again: its reader, and the outer
+/// occurrences with their index in it.
+#[derive(Debug)]
+struct Script {
+    reader: Box<TemplateReader>,
+    map: Vec<(usize, usize)>,
+    /// A shell the template names reads it.
+    recognized: bool,
+}
+
+impl Script {
+    fn new(depth: u8, seen: bool, taint: &HashMap<Vec<u8>, Vec<usize>>, recognized: bool) -> Self {
         Self {
-            strict: false,
-            ..Self::default()
+            reader: Box::new(TemplateReader {
+                depth,
+                seen: seen && recognized,
+                // (the variables of a script the template has a shell read
+                // are the template's)
+                taint: if recognized {
+                    taint.clone()
+                } else {
+                    HashMap::new()
+                },
+                ..TemplateReader::default()
+            }),
+            map: Vec::new(),
+            recognized,
         }
     }
+}
 
-    /// Reads `text`, the next part of the template.
+/// The word being read (template text only, quotes removed).
+#[derive(Debug, Default)]
+struct Word {
+    text: Vec<u8>,
+    started: bool,
+    /// Where in `text` the first placeholder or expansion stands.
+    value_at: Option<usize>,
+    /// The placeholders in it, and where each stands in `text`.
+    occurrences: Vec<usize>,
+    positions: Vec<usize>,
+    /// A placeholder that is no path is in it.
+    nonpath: bool,
+    /// The variables it expands.
+    refs: Vec<Vec<u8>>,
+    /// It holds an expansion.
+    expansion: bool,
+    /// A part of it gives an unknown number of arguments.
+    unknown: bool,
+    /// A quote or a `\` was read in it.
+    quoted: bool,
+    /// An unquoted `{` was read in it.
+    brace: bool,
+    /// The word read again as a script.
+    reparse: Option<Script>,
+    /// A script a shell reads deeper than [`DEPTH`].
+    beyond: bool,
+}
+
+/// What a simple command's command word makes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Command {
+    Other,
+    /// `test`, `[`.
+    Test,
+    /// `[[`.
+    Conditional,
+    Wait,
+    Printf,
+    /// `read`, `unset`, `getopts`, `mapfile`.
+    Names,
+    /// `export`, `readonly`.
+    Assigning,
+    /// `declare`, `local`, `typeset`.
+    Declaring,
+    Let,
+    /// `eval`, `trap`, `alias`...: its arguments are a script.
+    Script,
+    /// `for NAME in ...`, `select`.
+    For,
+}
+
+/// An argument of the simple command.
+#[derive(Debug)]
+struct Arg {
+    text: Vec<u8>,
+    occurrences: Vec<usize>,
+    refs: Vec<Vec<u8>>,
+    /// Holds a value or an expansion giving one argument.
+    pinned: bool,
+    /// Gives an unknown number of arguments.
+    unknown: bool,
+}
+
+/// Where the inner shell's script is in the simple command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScriptSlot {
+    None,
+    /// `busybox`: the applet's name next.
+    Applet,
+    /// A shell is the command: its options until `-c` (an operand is a
+    /// script file).
+    Options,
+    /// `su`, `runuser`: options and a user name until `-c`.
+    UserOptions,
+    /// After `-c`: the first operand (options, and `-o NAME`, skipped).
+    Next,
+    /// After `-c ... --`: the next word.
+    Operand,
+}
+
+/// A command list and its simple command being read.
+#[derive(Debug)]
+struct List {
+    kind: ListKind,
+    word: Word,
+    /// The next word is a command's name.
+    command_pos: bool,
+    /// After `command`, `builtin` or `time`: their options.
+    after_prefix: bool,
+    /// After a program running another: its options.
+    runner: bool,
+    /// The next word is an option's argument (a runner's, `bash -o`).
+    skip_next: bool,
+    command: Command,
+    args: Vec<Arg>,
+    /// The arguments of a script command, read again as a script.
+    script: Option<Script>,
+    /// A script command deeper than [`DEPTH`]: its arguments' placeholders
+    /// are refused.
+    beyond: bool,
+    slot: ScriptSlot,
+    /// The next word is a redirection's target; a here-document's
+    /// delimiter (`<<-`: tabs stripped); a here-string.
+    target: bool,
+    delimiter: Option<bool>,
+    here_string: bool,
+    /// The placeholders of its here-strings.
+    redirected: Vec<usize>,
+    /// `<<` was read: `<<<` (a here-string) or a here-document.
+    here: bool,
+    /// The previous byte, when it was an operator.
+    prev: u8,
+    /// Open `(` and `case`s (their `)` is not this list's end).
+    parens: u32,
+    cases: u32,
+    /// Nothing read yet (`$((`).
+    opened: bool,
+}
+
+impl List {
+    fn new(kind: ListKind) -> Self {
+        Self {
+            kind,
+            word: Word::default(),
+            command_pos: true,
+            after_prefix: false,
+            runner: false,
+            skip_next: false,
+            command: Command::Other,
+            args: Vec::new(),
+            script: None,
+            beyond: false,
+            slot: ScriptSlot::None,
+            target: false,
+            delimiter: None,
+            here_string: false,
+            redirected: Vec::new(),
+            here: false,
+            prev: 0,
+            parens: 0,
+            cases: 0,
+            opened: true,
+        }
+    }
+}
+
+/// Where a `${...}` is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BraceStage {
+    /// Right after `${`.
+    Start,
+    /// The parameter's name.
+    Name,
+    /// Inside `${NAME[`.
+    Subscript,
+    /// After `${NAME:`.
+    Colon,
+    /// The operator's word.
+    Word,
+}
+
+/// A here-document waiting for its body.
+#[derive(Debug, Clone)]
+struct HereDoc {
+    delimiter: Vec<u8>,
+    strip: bool,
+    /// The delimiter was quoted: the body is literal.
+    quoted: bool,
+}
+
+#[derive(Debug)]
+enum Frame {
+    List(List),
+    Double {
+        /// Inside a double-quoted `${...}`'s word.
+        in_brace: bool,
+    },
+    Single,
+    /// `$'...'` (followed as bash reads it).
+    DollarSingle,
+    Brace {
+        /// Inside double quotes.
+        quoted: bool,
+        stage: BraceStage,
+        /// Open `{` in its word.
+        depth: u32,
+        /// The parameter's name, then a subscript's text.
+        name: Vec<u8>,
+        /// The word is arithmetic (`${X:offset}`).
+        arithmetic: bool,
+        /// `${NAME=...}` of an evaluated variable, or `${!NAME}`.
+        evaluated: bool,
+        /// `${!NAME}`: the variable's value names the variable expanded.
+        indirect: bool,
+        /// An arithmetic word's text (its identifiers are variables).
+        word: Vec<u8>,
+        /// A placeholder stands in its word: read again, the expansion's
+        /// result is that value (else a word, `x`).
+        forwarded: bool,
+    },
+    /// `$(( ))`, `(( ))`, `$[ ]`: open parentheses (or 0 for `$[`).
+    Arithmetic {
+        depth: u32,
+        bracket: bool,
+    },
+    Comment,
+    Body {
+        here: HereDoc,
+        /// The line, `None` in it for a placeholder.
+        line: Vec<Option<u8>>,
+        /// The line's placeholders: their place, their position in `line`.
+        holders: Vec<(usize, usize)>,
+    },
+}
+
+/// The reading of a template.
+#[derive(Debug)]
+pub(super) struct TemplateReader {
+    frames: Vec<Frame>,
+    /// A `\` was read: the next byte is text (or a line continuation).
+    escaped: bool,
+    /// A `$` was read: an expansion may start.
+    dollar: bool,
+    /// Inside a `$NAME`: its name.
+    dollar_name: Option<Vec<u8>>,
+    /// An identifier being read in arithmetic.
+    arith_name: Vec<u8>,
+    /// 0 for the template, then one more for each reading again.
+    depth: u8,
+    /// The template, or a script a shell it names reads (not a quoted word
+    /// a program it does not show may read).
+    seen: bool,
+    places: Vec<Place>,
+    /// The variables assigned from placeholders, and those placeholders.
+    taint: HashMap<Vec<u8>, Vec<usize>>,
+    /// The variables the template set to a literal (`L=let`): `$L` as a
+    /// command is that command.
+    literals: HashMap<Vec<u8>, Vec<u8>>,
+    /// From here on the shells may read the template differently.
+    drift: Option<Refusal>,
+    /// The here-documents whose body starts at the next line.
+    pending: Vec<HereDoc>,
+    /// The places waiting for the byte after them, and those whose tail
+    /// is still clean.
+    awaiting: Vec<usize>,
+    tails: Vec<usize>,
+}
+
+impl Default for TemplateReader {
+    fn default() -> Self {
+        Self {
+            frames: vec![Frame::List(List::new(ListKind::Template))],
+            escaped: false,
+            dollar: false,
+            dollar_name: None,
+            arith_name: Vec::new(),
+            depth: 0,
+            seen: true,
+            places: Vec::new(),
+            taint: HashMap::new(),
+            literals: HashMap::new(),
+            drift: None,
+            pending: Vec::new(),
+            awaiting: Vec::new(),
+            tails: Vec::new(),
+        }
+    }
+}
+
+impl TemplateReader {
+    /// Reads `text`, the next part of the template (or a raw placeholder's
+    /// value, the configuration's text).
     pub fn read(&mut self, text: &str) {
         for b in text.bytes() {
             self.byte(b);
         }
     }
 
-    /// Reads `text`, an inserted value (escaped for its context): its
-    /// quotes and backslashes are followed, its words are not the
-    /// template's.
-    pub fn read_value(&mut self, text: &str) {
-        self.value = true;
-        for b in text.bytes() {
-            self.value_byte(b);
-        }
-        self.value = false;
-        // (an operator's first character before the value is not the
-        // value's: `>%X%&` is no `>&`)
-        self.prev = b'a';
-    }
-
-    /// A placeholder starts here: the quoting its value is escaped for
-    /// (the command is refused, at its end, when no value may stand here).
-    pub fn placeholder(&mut self) -> Quoting {
-        self.expanded = true;
-        self.sc_value = true;
-        if self.dollar != Dollar::None {
-            self.refuse("a placeholder right after a $");
-        }
-        if self.escaped {
-            self.refuse("a placeholder right after a \\");
-        }
-        // (a word holding a value is not one of the template's keywords)
-        self.word_value = true;
-        match self.state {
-            State::Bare => {
-                self.word_start = false;
-                self.lead = Lead::Other;
-                Quoting::Bare
-            }
-            State::Single => Quoting::Single,
-            State::Double => Quoting::Double,
-            State::Comment => {
-                self.refuse("a placeholder in a comment");
-                Quoting::Bare
-            }
+    fn set_next(&mut self, next: Next) {
+        for i in std::mem::take(&mut self.awaiting) {
+            let own = self.places[i].own;
+            self.places[i].levels[own].next = next;
         }
     }
 
-    /// The end of the command line: why it is refused, if it holds a
-    /// placeholder.
-    pub fn finish(&mut self) -> Result<(), Refusal> {
-        if matches!(
-            self.dollar,
-            Dollar::After | Dollar::Brace | Dollar::BraceName
-        ) {
-            self.refuse("an unfinished $ expansion");
-        }
-        if self.escaped {
-            self.refuse("a \\ at the end");
-        }
-        match self.state {
-            State::Single | State::Double => self.refuse("an unterminated quote"),
-            State::Bare | State::Comment => self.end_command(),
-        }
-        match self.refusal {
-            Some(why) if self.expanded && self.strict => Err(why),
-            _ => Ok(()),
+    fn dirty_tails(&mut self) {
+        for i in std::mem::take(&mut self.tails) {
+            let own = self.places[i].own;
+            self.places[i].levels[own].tail_clean = false;
         }
     }
 
-    fn refuse(&mut self, why: Refusal) {
-        self.refusal.get_or_insert(why);
-    }
-
-    fn push_word(&mut self, b: u8) {
-        self.word.push(b);
-        self.word_value |= self.value;
-    }
-
-    fn word_is(&self, words: &[&[u8]]) -> bool {
-        words.iter().any(|w| self.word == *w)
-    }
-
-    /// An unquoted, unescaped byte of the word: its leading name
-    /// (`name=`, `name[`).
-    fn lead_byte(&mut self, b: u8) {
-        self.lead = match self.lead {
-            Lead::Start if b.is_ascii_alphabetic() || b == b'_' => Lead::Name,
-            Lead::Name if is_name(b) => Lead::Name,
-            Lead::Name if b == b'[' => {
-                // `name[subscript]`: bash evaluates the subscript of an
-                // assignment, a `declare`, a `read`...
-                self.refuse("an array element (name[...])");
-                Lead::Other
-            }
-            Lead::Name if b == b'=' => {
-                // `name=`: `self.word` holds the name and the `=`
-                let name = &self.word[..self.word.len().saturating_sub(1)];
-                if CODE_VARIABLES.contains(&name) {
-                    self.refuse("an assignment to PS1-PS4, ENV, BASH_ENV or PROMPT_COMMAND");
-                }
-                Lead::Other
-            }
-            _ => Lead::Other,
+    /// A placeholder of `shape` stands here: its occurrence's index.
+    pub fn placeholder(&mut self, shape: Shape) -> usize {
+        self.set_next(Next::Placeholder);
+        self.dirty_tails();
+        let mut restrictions = Vec::new();
+        let mut harmless = |why| restrictions.push(Restriction::Harmless(why));
+        let after_backslash = std::mem::take(&mut self.escaped);
+        if after_backslash {
+            harmless("a placeholder right after a \\");
+        }
+        let after_dollar = std::mem::take(&mut self.dollar) | self.dollar_name.take().is_some();
+        if after_dollar {
+            harmless("a placeholder right after a $ or $NAME");
+        }
+        if let Some(why) = self.drift {
+            harmless(why);
+        }
+        self.arith_name.clear();
+        let (word_start, command_start, assignment) = self
+            .frames
+            .iter()
+            .rev()
+            .find_map(|f| match f {
+                Frame::List(list) => Some((
+                    !list.word.started,
+                    !list.word.started && list.command_pos,
+                    list.command_pos && assignment_prefix(&list.word.text),
+                )),
+                _ => None,
+            })
+            .unwrap_or((true, true, false));
+        let level = |context, brace| Level {
+            context,
+            brace,
+            recognized: true,
+            next: Next::End,
+            word_start,
+            command_start,
+            after_dollar,
+            after_backslash,
+            tail_clean: true,
+            assignment,
         };
-    }
-
-    /// The end of an unquoted word.
-    fn end_word(&mut self) {
-        self.check_word();
-        self.word.clear();
-        self.word_value = false;
-        self.word_dollar_start = false;
-        self.lead = Lead::Start;
-        self.word_start = true;
-    }
-
-    /// The checks of the word ending.
-    fn check_word(&mut self) {
-        let (value, dollar_start) = (self.word_value, self.word_dollar_start);
-        if self.word.is_empty() && !value && !dollar_start {
-            return;
+        let mut levels = Vec::new();
+        // backquotes: their first reading, then the text inside them
+        let backquotes = self
+            .frames
+            .iter()
+            .filter(|f| {
+                matches!(
+                    f,
+                    Frame::List(List {
+                        kind: ListKind::Backquote { .. },
+                        ..
+                    })
+                )
+            })
+            .count();
+        if backquotes > 1 {
+            harmless("a placeholder in nested backquotes");
         }
-        if self.target {
-            self.target = false;
-            return;
+        if self.backquote_in_double() {
+            harmless("a placeholder in backquotes inside double quotes");
+        } else if backquotes == 1 {
+            levels.push(level(Context::Backquote, false));
         }
-        if dollar_start {
-            // a command's name built from an expansion, wherever the
-            // command's name is (`if $L ...`, `command -p $L ...`)
-            self.refuse("a word starting with a $ expansion");
-        }
-        if value {
-            // (a value may be empty: the next word may be a command's name)
-            return;
-        }
-        if self.word_is(EVALUATING_WORDS) {
-            self.refuse("a command evaluating its arguments (let, eval, trap...)");
-        }
-        if self.word == b"[[" {
-            self.refuse("a [[ ]] test");
-        }
-        if self.word_is(NAME_TAKING_COMMANDS) {
-            self.sc_name_taking = true;
-        }
-        if self.word == b"set" {
-            self.sc_set = true;
-        }
-        if matches!(self.word.first(), Some(b'-' | b'+')) {
-            self.sc_option = true;
-        }
-        if self.command_pos {
-            if self.word_is(EVALUATING_COMMANDS) {
-                self.refuse("a command evaluating its arguments (read, local, source...)");
-            }
-            let keeps = self.word_is(PREFIX_WORDS)
-                || self.word.first() == Some(&b'-')
-                || self.word.contains(&b'=');
-            self.command_pos = keeps;
-        }
-    }
-
-    /// The end of a simple command (`;`, `&`, `|`, a newline...).
-    fn end_command(&mut self) {
-        self.end_word();
-        if self.sc_name_taking && (self.sc_value || self.sc_dollar) {
-            self.refuse("a value or a $ expansion in a test, [, printf or wait command");
-        }
-        if self.sc_set && self.sc_option {
-            self.refuse("set with an option");
-        }
-        self.sc_name_taking = false;
-        self.sc_value = false;
-        self.sc_dollar = false;
-        self.sc_set = false;
-        self.sc_option = false;
-        self.command_pos = true;
-        self.target = false;
-    }
-
-    /// A `$` expansion of the template, at `b`; whether `b` was taken.
-    fn dollar_byte(&mut self, b: u8) -> bool {
-        match self.dollar {
-            Dollar::None => {
-                if b == b'$' {
-                    self.dollar = Dollar::After;
-                    self.sc_dollar = true;
-                    if self.word.is_empty() && !self.word_value {
-                        self.word_dollar_start = true;
-                    }
-                    self.lead = Lead::Other;
-                    return true;
+        let brace = self.in_brace_word();
+        let own = match self.frames.last() {
+            Some(Frame::Comment) => level(Context::Comment, false),
+            Some(&Frame::Double { in_brace }) => {
+                if in_brace {
+                    // bash reads them as unquoted, dash and busybox as quoted
+                    harmless("nested double quotes in a double-quoted ${...}");
                 }
-                false
+                level(Context::Double, brace)
             }
-            Dollar::After => {
-                self.dollar = match b {
-                    b'{' => Dollar::Brace,
-                    _ if is_name(b) => Dollar::Name,
-                    _ => {
-                        self.refuse("a $ not followed by a name ($( ), $$, $', ${...}...)");
-                        Dollar::None
-                    }
-                };
-                true
+            Some(Frame::Single) => level(Context::Single, brace),
+            Some(Frame::DollarSingle) => {
+                harmless("a placeholder in $'...'");
+                level(Context::Single, brace)
             }
-            Dollar::Name => {
-                if is_name(b) {
-                    return true;
+            Some(&Frame::Brace {
+                quoted,
+                stage,
+                arithmetic,
+                evaluated,
+                ..
+            }) => {
+                if stage != BraceStage::Word {
+                    harmless("a placeholder in a ${...} name or subscript");
                 }
-                self.dollar = Dollar::None;
-                false
-            }
-            Dollar::Brace => {
-                if is_name(b) {
-                    self.dollar = Dollar::BraceName;
+                if arithmetic {
+                    harmless(ARITHMETIC);
+                }
+                if evaluated {
+                    harmless(EVALUATED);
+                }
+                let context = if quoted {
+                    Context::Double
                 } else {
-                    self.refuse("a ${...} not holding a plain name");
-                    self.dollar = Dollar::None;
-                }
-                true
+                    Context::Bare
+                };
+                level(context, true)
             }
-            Dollar::BraceName => {
-                if b == b'}' {
-                    self.dollar = Dollar::None;
-                } else if !is_name(b) {
-                    self.refuse("a ${...} with an operator (${X:-...}, ${#X}...)");
-                    self.dollar = Dollar::None;
-                }
-                true
+            Some(Frame::Arithmetic { .. }) => {
+                harmless(ARITHMETIC);
+                level(Context::Bare, false)
             }
+            Some(Frame::Body { here, .. }) => {
+                let context = if here.quoted {
+                    Context::QuotedBody
+                } else {
+                    Context::Body
+                };
+                level(context, false)
+            }
+            Some(Frame::List(_)) | None => level(Context::Bare, brace),
+        };
+        let context = own.context;
+        levels.push(own);
+        if self.depth >= DEPTH && self.seen && !matches!(context, Context::Bare | Context::Comment)
+        {
+            restrictions.push(Restriction::Command(
+                "a placeholder in quotes nested deeper than the reading follows",
+            ));
+        }
+        if let Some(Frame::Brace { forwarded, .. }) = self
+            .frames
+            .iter_mut()
+            .rev()
+            .take_while(|f| !matches!(f, Frame::List(_)))
+            .find(|f| matches!(f, Frame::Brace { .. }))
+        {
+            *forwarded = true;
+        }
+        let index = self.places.len();
+        let own = levels.len() - 1;
+        self.places.push(Place {
+            levels,
+            restrictions,
+            own,
+            merged: false,
+        });
+        self.awaiting.push(index);
+        self.tails.push(index);
+        if let Some(Frame::Body { line, holders, .. }) = self.frames.last_mut() {
+            holders.push((index, line.len()));
+            line.push(None);
+            return index;
+        }
+        if context == Context::Comment {
+            return index;
+        }
+        let depth = self.depth;
+        let Some(list) = Self::top_list_in(&mut self.frames) else {
+            return index;
+        };
+        list.prev = 0;
+        list.opened = false;
+        list.here = false;
+        Self::start_word(list, depth, self.seen, &self.taint);
+        let beyond = list.word.beyond || list.beyond;
+        let word = &mut list.word;
+        word.value_at.get_or_insert(word.text.len());
+        word.occurrences.push(index);
+        word.positions.push(word.text.len());
+        word.nonpath |= !shape.path;
+        if !shape.single && context == Context::Bare {
+            word.unknown = true;
+        }
+        // read again: its place there
+        if let Some(script) = word.reparse.as_mut() {
+            let i = script.reader.placeholder(shape);
+            script.map.push((index, i));
+        }
+        if let Some(script) = list.script.as_mut() {
+            let i = script.reader.placeholder(shape);
+            script.map.push((index, i));
+        }
+        if beyond {
+            self.restrict(
+                &[index],
+                &Restriction::Command("a script nested deeper than the reading follows"),
+            );
+        }
+        index
+    }
+
+    /// The end of the template: the place of each occurrence.
+    pub fn finish(mut self) -> Vec<Place> {
+        self.end_dollar_name();
+        while self.frames.len() > 1 {
+            match self.frames.pop() {
+                Some(Frame::List(list)) => {
+                    // (a list left open: its command ends)
+                    self.frames.push(Frame::List(list));
+                    self.end_command();
+                    self.frames.pop();
+                }
+                Some(Frame::Body {
+                    line,
+                    holders,
+                    here,
+                }) => {
+                    self.end_body_line(&here, &line, &holders);
+                }
+                _ => {}
+            }
+        }
+        self.end_command();
+        self.set_next(Next::End);
+        self.places
+    }
+
+    fn restrict(&mut self, occurrences: &[usize], restriction: &Restriction) {
+        for &i in occurrences {
+            if let Some(place) = self.places.get_mut(i)
+                && !place.restrictions.contains(restriction)
+            {
+                place.restrictions.push(restriction.clone());
+            }
+        }
+    }
+
+    /// The occurrences behind variables the template assigned from
+    /// placeholders.
+    fn tainted(&self, refs: &[Vec<u8>]) -> Vec<usize> {
+        refs.iter()
+            .filter_map(|r| self.taint.get(r))
+            .flatten()
+            .copied()
+            .collect()
+    }
+
+    fn restrict_arg(&mut self, arg: &Arg, restriction: Restriction) {
+        let mut all = arg.occurrences.clone();
+        all.extend(self.tainted(&arg.refs));
+        self.restrict(&all, &restriction);
+    }
+
+    fn taint_with(&mut self, name: Vec<u8>, occurrences: Vec<usize>) {
+        if !occurrences.is_empty() {
+            self.taint.entry(name).or_default().extend(occurrences);
+        }
+    }
+
+    fn backquote_in_double(&self) -> bool {
+        let mut double = false;
+        for frame in &self.frames {
+            match frame {
+                Frame::Double { .. } => double = true,
+                Frame::List(List {
+                    kind: ListKind::Backquote { .. },
+                    ..
+                }) if double => return true,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    fn in_brace_word(&self) -> bool {
+        self.frames
+            .iter()
+            .rev()
+            .take_while(|f| !matches!(f, Frame::List(_)))
+            .any(|f| matches!(f, Frame::Brace { .. }))
+    }
+
+    /// The innermost command list (the word being read belongs to it).
+    fn top_list(&mut self) -> Option<&mut List> {
+        Self::top_list_in(&mut self.frames)
+    }
+
+    /// [`top_list`](Self::top_list), borrowing the frames alone.
+    fn top_list_in(frames: &mut [Frame]) -> Option<&mut List> {
+        frames.iter_mut().rev().find_map(|f| match f {
+            Frame::List(list) => Some(list),
+            _ => None,
+        })
+    }
+
+    /// A word of `list` starts: it will be read again (by the shell the
+    /// template names when the last word was its `-c`).
+    fn start_word(list: &mut List, depth: u8, seen: bool, taint: &HashMap<Vec<u8>, Vec<usize>>) {
+        if list.word.started {
+            return;
+        }
+        list.word.started = true;
+        let recognized =
+            matches!(list.slot, ScriptSlot::Next | ScriptSlot::Operand) && !list.target;
+        if depth >= DEPTH {
+            // (a script a shell reads deeper than the reading follows: its
+            // placeholders are refused)
+            list.word.beyond = recognized && seen;
+            return;
+        }
+        list.word.reparse = Some(Script::new(depth + 1, seen, taint, recognized));
+    }
+
+    /// Feeds the scripts reading the current word again with a byte.
+    fn feed(list: &mut List, b: u8) {
+        if let Some(script) = list.word.reparse.as_mut() {
+            script.reader.byte(b);
+        }
+        if let Some(script) = list.script.as_mut() {
+            script.reader.byte(b);
+        }
+    }
+
+    /// The current word holds an expansion; `unknown`: outside quotes (it
+    /// gives any number of arguments).
+    fn mark_expansion(&mut self, unknown: bool) {
+        self.mark_expansion_fed(unknown, true);
+    }
+
+    /// [`mark_expansion`](Self::mark_expansion); `feed`: the readers of the
+    /// word get a word for its result now (a `${...}` gives them its result
+    /// when it ends, [`close_brace`](Self::close_brace)).
+    fn mark_expansion_fed(&mut self, unknown: bool, feed: bool) {
+        let depth = self.depth;
+        if let Some(list) = Self::top_list_in(&mut self.frames) {
+            Self::start_word(list, depth, self.seen, &self.taint);
+            let word = &mut list.word;
+            word.value_at.get_or_insert(word.text.len());
+            word.expansion = true;
+            word.unknown |= unknown;
+            // (read again, the expansion's result: a word)
+            if feed {
+                Self::feed(list, b'x');
+            }
+        }
+    }
+
+    /// The `${...}` being read ends: without a placeholder in its word, its
+    /// result is a word for the readers of the word.
+    fn close_brace(&mut self) {
+        if let Some(Frame::Brace { forwarded, .. }) = self.frames.pop()
+            && !forwarded
+            && let Some(list) = self.top_list()
+        {
+            Self::feed(list, b'x');
+        }
+    }
+
+    /// A `${...}` expands variable `name`; `indirect`: `${!name}`, whose
+    /// value names the variable read (a subscript in it is arithmetic).
+    fn brace_ref(&mut self, name: Vec<u8>, indirect: bool) {
+        if indirect {
+            let tainted = self.tainted(std::slice::from_ref(&name));
+            self.restrict(&tainted, &Restriction::Harmless(EVALUATED));
+        }
+        self.add_ref(name);
+    }
+
+    /// The current word expands variable `name`.
+    fn add_ref(&mut self, name: Vec<u8>) {
+        if self
+            .frames
+            .iter()
+            .any(|f| matches!(f, Frame::Arithmetic { .. }))
+        {
+            let tainted = self.tainted(std::slice::from_ref(&name));
+            self.restrict(&tainted, &Restriction::Harmless(ARITHMETIC));
+        }
+        if let Some(list) = self.top_list() {
+            list.word.refs.push(name);
+        }
+    }
+
+    /// Whether the innermost frame is outside quotes.
+    fn unquoted(&self) -> bool {
+        matches!(
+            self.frames.last(),
+            Some(Frame::List(_) | Frame::Brace { quoted: false, .. } | Frame::Arithmetic { .. })
+        )
+    }
+
+    /// A byte of the current word's text.
+    fn word_byte(&mut self, b: u8) {
+        let depth = self.depth;
+        // (a `${...}` word is the expansion's, never the word's own text)
+        let in_brace = self.in_brace_word();
+        if let Some(list) = Self::top_list_in(&mut self.frames) {
+            if in_brace {
+                Self::start_word(list, depth, self.seen, &self.taint);
+                return;
+            }
+            Self::start_word(list, depth, self.seen, &self.taint);
+            list.word.text.push(b);
+            Self::feed(list, b);
+            // `su --command=...`: the script is the rest of the word
+            if matches!(list.slot, ScriptSlot::Options | ScriptSlot::UserOptions)
+                && list.word.value_at.is_none()
+                && list.word.text == b"--command="
+            {
+                if depth < DEPTH {
+                    list.word.reparse = Some(Script::new(depth + 1, self.seen, &self.taint, true));
+                } else {
+                    list.word.beyond = self.seen;
+                }
+            }
+        }
+    }
+
+    /// The current word holds a quote or an escape.
+    fn word_quoted(&mut self) {
+        let depth = self.depth;
+        if let Some(list) = Self::top_list_in(&mut self.frames) {
+            Self::start_word(list, depth, self.seen, &self.taint);
+            list.word.quoted = true;
+        }
+    }
+
+    /// The `$NAME` being read ends.
+    fn end_dollar_name(&mut self) {
+        if let Some(name) = self.dollar_name.take() {
+            self.add_ref(name);
         }
     }
 
     fn byte(&mut self, b: u8) {
-        if self.escaped {
-            self.escaped = false;
-            match self.state {
-                State::Double if !matches!(b, b'"' | b'\\' | b'$' | b'`') => {
-                    self.refuse("a \\ in double quotes not before \", \\, $ or `");
-                    self.push_word(b);
-                }
-                State::Bare | State::Double => {
-                    if self.state == State::Bare {
-                        self.lead = Lead::Other;
-                    }
-                    self.push_word(b);
-                    self.word_start = false;
-                }
-                State::Single | State::Comment => {}
+        self.set_next(Next::Byte(b));
+        if matches!(b, b'\'' | b'"' | b'`') {
+            self.dirty_tails();
+        }
+        if let Some(name) = self.dollar_name.as_mut() {
+            if is_name(b) {
+                name.push(b);
+                return;
             }
+            self.end_dollar_name();
+        }
+        let literal = matches!(
+            self.frames.last(),
+            Some(
+                Frame::Single
+                    | Frame::Comment
+                    | Frame::Body {
+                        here: HereDoc { quoted: true, .. },
+                        ..
+                    }
+            )
+        );
+        if std::mem::take(&mut self.escaped) {
+            let continuation =
+                b == b'\n' && !matches!(self.frames.last(), Some(Frame::DollarSingle));
+            if continuation {
+                // a line continuation: nothing (the state before it goes on)
+                return;
+            }
+            if std::mem::take(&mut self.dollar) {
+                // `$\x`: a plain `$`
+                self.word_byte(b'$');
+            }
+            self.escaped_byte(b);
             return;
         }
-        match self.state {
-            State::Comment => {
-                if b == b'\n' {
-                    self.state = State::Bare;
-                    self.prev = b'\n';
-                    self.end_command();
+        if self.dollar && b == b'\\' && !literal {
+            // (`$\<newline>(` is `$(`: the `$` waits for the next byte)
+            self.escaped = true;
+            return;
+        }
+        if std::mem::take(&mut self.dollar) && self.after_dollar(b) {
+            return;
+        }
+        match self.frames.last_mut() {
+            Some(Frame::Comment) => {
+                // (inside backquotes, the closing backquote ends it too:
+                // the shells cut the backquotes' text first)
+                let backquote = b == b'`'
+                    && matches!(
+                        self.frames.iter().rev().nth(1),
+                        Some(Frame::List(List {
+                            kind: ListKind::Backquote { .. },
+                            ..
+                        }))
+                    );
+                if b == b'\n' || backquote {
+                    self.frames.pop();
+                    self.list_byte(b);
                 }
             }
-            State::Single => {
+            Some(Frame::Body { .. }) => self.body_byte(b),
+            Some(Frame::Single) => {
                 if b == b'\'' {
-                    self.state = State::Bare;
+                    self.frames.pop();
                 } else {
-                    self.push_word(b);
+                    self.word_byte(b);
                 }
             }
-            State::Double => {
-                if self.dollar_byte(b) {
-                    return;
+            Some(Frame::DollarSingle) => match b {
+                b'\\' => self.escaped = true,
+                b'\'' => {
+                    self.frames.pop();
                 }
-                match b {
-                    b'"' => self.state = State::Bare,
-                    b'\\' => self.escaped = true,
-                    b'`' => self.refuse("a backquote"),
-                    _ => self.push_word(b),
+                _ => self.word_byte(b),
+            },
+            Some(Frame::Double { .. }) => match b {
+                b'"' => {
+                    self.frames.pop();
                 }
-            }
-            State::Bare => self.bare(b),
+                b'\\' => self.escaped = true,
+                b'$' => self.dollar = true,
+                b'`' => {
+                    self.mark_expansion(false);
+                    self.frames
+                        .push(Frame::List(List::new(ListKind::Backquote { level: 0 })));
+                }
+                _ => self.word_byte(b),
+            },
+            Some(Frame::Brace { .. }) => self.brace_byte(b),
+            Some(Frame::Arithmetic { .. }) => self.arithmetic_byte(b),
+            Some(Frame::List(_)) | None => self.list_byte(b),
         }
     }
 
-    fn bare(&mut self, b: u8) {
-        if self.dollar_byte(b) {
-            self.prev = b'$';
-            self.word_start = false;
+    /// The byte after a `\`.
+    fn escaped_byte(&mut self, b: u8) {
+        if let Some(Frame::Body { line, .. }) = self.frames.last_mut() {
+            // (in a body, `\` stays before other characters)
+            if !matches!(b, b'$' | b'`' | b'\\') {
+                line.push(Some(b'\\'));
+            }
+            line.push(Some(b));
             return;
         }
-        let prev = std::mem::replace(&mut self.prev, b);
-        match b {
-            b'\'' => {
-                self.state = State::Single;
-                self.word_start = false;
-                self.lead = Lead::Other;
-            }
-            b'"' => {
-                self.state = State::Double;
-                self.word_start = false;
-                self.lead = Lead::Other;
-            }
-            b' ' | b'\t' => self.end_word(),
-            b'\n' => self.end_command(),
-            b';' => {
-                if prev == b';' {
-                    self.refuse(";;");
+        let in_backquote = self.frames.iter().any(|f| {
+            matches!(
+                f,
+                Frame::List(List {
+                    kind: ListKind::Backquote { .. },
+                    ..
+                })
+            )
+        });
+        let level = match self.frames.last() {
+            Some(Frame::List(List {
+                kind: ListKind::Backquote { level },
+                ..
+            })) => Some(*level),
+            // (inside backquotes, the first reading takes `\$`, `\\` and
+            // `` \` `` out of the double quotes too)
+            Some(Frame::Double { .. }) if in_backquote => Some(0),
+            _ => None,
+        };
+        match (level, b) {
+            (Some(level), b'`') => {
+                if level > 0 && matches!(self.frames.last(), Some(Frame::List(_))) {
+                    self.end_command();
+                    self.frames.pop();
+                } else {
+                    self.mark_expansion(true);
+                    self.frames.push(Frame::List(List::new(ListKind::Backquote {
+                        level: level + 1,
+                    })));
                 }
+            }
+            (Some(_), b'$') => self.dollar = true,
+            (Some(_), b'\\') => self.escaped = true,
+            _ => {
+                if let Some(Frame::List(list)) = self.frames.last_mut() {
+                    list.prev = 0;
+                    list.opened = false;
+                    list.here = false;
+                }
+                self.word_quoted();
+                // (inside double quotes `\` stays before other characters)
+                let keeps_backslash = matches!(self.frames.last(), Some(Frame::Double { .. }))
+                    && !matches!(b, b'$' | b'`' | b'"' | b'\\');
+                if keeps_backslash {
+                    self.word_byte(b'\\');
+                }
+                self.word_byte(b);
+            }
+        }
+    }
+
+    /// The byte after a `$`; whether it was taken by the expansion.
+    fn after_dollar(&mut self, b: u8) -> bool {
+        let quoted = !self.unquoted();
+        if let Some(Frame::Body { line, .. }) = self.frames.last_mut() {
+            // (a body's expansions: their result is data)
+            line.push(Some(b'$'));
+            if b != b'\n' {
+                line.push(Some(b));
+                return true;
+            }
+            return false;
+        }
+        match b {
+            b'{' => {
+                self.mark_expansion_fed(!quoted, false);
+                self.frames.push(Frame::Brace {
+                    quoted,
+                    stage: BraceStage::Start,
+                    depth: 0,
+                    name: Vec::new(),
+                    arithmetic: false,
+                    evaluated: false,
+                    indirect: false,
+                    word: Vec::new(),
+                    forwarded: false,
+                });
+            }
+            b'(' => {
+                self.mark_expansion(!quoted);
+                self.frames
+                    .push(Frame::List(List::new(ListKind::Substitution)));
+            }
+            b'[' => {
+                self.mark_expansion(!quoted);
+                self.frames.push(Frame::Arithmetic {
+                    depth: 0,
+                    bracket: true,
+                });
+            }
+            b'\'' if !quoted => {
+                // dash reads `$` then a single-quoted string: from here on
+                // the shells may read the template differently
+                self.drift.get_or_insert("after $'...'");
+                self.word_quoted();
+                self.frames.push(Frame::DollarSingle);
+            }
+            // `$"..."`: a double-quoted string (translated by bash)
+            b'"' if !quoted => {
+                self.word_quoted();
+                self.frames.push(Frame::Double { in_brace: false });
+            }
+            // the special parameters: a status, a process, a count, flags,
+            // never data
+            b'?' | b'!' | b'$' | b'#' | b'-' => self.word_byte(b'0'),
+            _ if b.is_ascii_digit() || b"@*".contains(&b) => self.mark_expansion(!quoted),
+            _ if is_name(b) => {
+                self.mark_expansion(!quoted);
+                self.dollar_name = Some(vec![b]);
+            }
+            _ => {
+                // a plain `$`
+                self.word_byte(b'$');
+                return false;
+            }
+        }
+        true
+    }
+
+    fn brace_byte(&mut self, b: u8) {
+        let Some(Frame::Brace {
+            quoted,
+            stage,
+            depth,
+            name,
+            evaluated: is_evaluated,
+            indirect,
+            arithmetic,
+            word,
+            ..
+        }) = self.frames.last_mut()
+        else {
+            return;
+        };
+        let quoted = *quoted;
+        if *arithmetic && *stage == BraceStage::Word && b != b'}' {
+            word.push(b);
+        }
+        match *stage {
+            BraceStage::Start => match b {
+                b'}' => {
+                    self.close_brace();
+                }
+                b'!' => {
+                    *stage = BraceStage::Name;
+                    *is_evaluated = true;
+                    *indirect = true;
+                }
+                b' ' | b'\t' | b'\n' | b'|' => {
+                    // bash 5.3's `${ command; }`
+                    *stage = BraceStage::Word;
+                    self.drift
+                        .get_or_insert("after a ${ command; } substitution");
+                }
+                _ => {
+                    *stage = BraceStage::Name;
+                    if b != b'#' {
+                        name.push(b);
+                    }
+                }
+            },
+            BraceStage::Name => {
+                let indirect = *indirect;
+                match b {
+                    b'}' => {
+                        let name = std::mem::take(name);
+                        self.close_brace();
+                        self.brace_ref(name, indirect);
+                    }
+                    b':' => *stage = BraceStage::Colon,
+                    b'[' => {
+                        *stage = BraceStage::Subscript;
+                        let n = std::mem::take(name);
+                        self.brace_ref(n, indirect);
+                    }
+                    b'=' => {
+                        *stage = BraceStage::Word;
+                        *is_evaluated |= evaluated(name);
+                        let n = std::mem::take(name);
+                        self.brace_ref(n, indirect);
+                    }
+                    _ if is_name(b) => name.push(b),
+                    _ => {
+                        *stage = BraceStage::Word;
+                        let n = std::mem::take(name);
+                        // bash's `${X@P}` runs the value's `$( )` (prompt
+                        // expansion), `@E` reads its escapes, `@A` / `@K`
+                        // quote it for a later `eval`: evaluating
+                        let operator = b == b'@';
+                        self.brace_ref(n, indirect || operator);
+                        self.brace_word_byte(b, quoted);
+                    }
+                }
+            }
+            BraceStage::Subscript => {
+                if b == b']' {
+                    *stage = BraceStage::Name;
+                    // (an identifier in a subscript is arithmetic)
+                    let sub = std::mem::take(name);
+                    let tainted = self.tainted(&identifiers(&sub));
+                    self.restrict(&tainted, &Restriction::Harmless("an array subscript"));
+                } else {
+                    name.push(b);
+                }
+            }
+            BraceStage::Colon if b == b'}' => {
+                // `${X:}`, `${X:%P%}`: its end
+                let n = std::mem::take(name);
+                let indirect = *indirect;
+                self.close_brace();
+                self.brace_ref(n, indirect);
+            }
+            BraceStage::Colon => {
+                *stage = BraceStage::Word;
+                if b == b'=' {
+                    *is_evaluated |= evaluated(name);
+                }
+                let n = std::mem::take(name);
+                let offset = !matches!(b, b'-' | b'=' | b'?' | b'+');
+                if offset {
+                    *arithmetic = true;
+                    word.push(b);
+                }
+                let indirect = *indirect;
+                self.brace_ref(n, indirect);
+                if offset {
+                    self.brace_word_byte(b, quoted);
+                }
+            }
+            BraceStage::Word => {
+                if b == b'}' {
+                    if *depth == 0 {
+                        // (an offset's identifiers are variables)
+                        let text = std::mem::take(word);
+                        self.close_brace();
+                        let tainted = self.tainted(&identifiers(&text));
+                        self.restrict(&tainted, &Restriction::Harmless(ARITHMETIC));
+                    } else {
+                        *depth -= 1;
+                        self.word_byte(b);
+                    }
+                    return;
+                }
+                if b == b'{' {
+                    *depth += 1;
+                }
+                self.brace_word_byte(b, quoted);
+            }
+        }
+    }
+
+    /// A byte of a `${...}` operator's word.
+    fn brace_word_byte(&mut self, b: u8, quoted: bool) {
+        if quoted && b == b'\'' {
+            // bash reads it as a quote when it looks for the `}`, dash
+            // does not
+            self.drift
+                .get_or_insert("after a single quote in a double-quoted ${...}");
+        }
+        match b {
+            b'"' => {
+                self.word_quoted();
+                self.frames.push(Frame::Double { in_brace: quoted });
+            }
+            b'\'' if !quoted => {
+                self.word_quoted();
+                self.frames.push(Frame::Single);
+            }
+            b'\\' => self.escaped = true,
+            b'$' => self.dollar = true,
+            b'`' => {
+                self.mark_expansion(!quoted);
+                self.frames
+                    .push(Frame::List(List::new(ListKind::Backquote { level: 0 })));
+            }
+            _ => self.word_byte(b),
+        }
+    }
+
+    /// A byte of arithmetic: identifiers are variables read by name.
+    fn arithmetic_byte(&mut self, b: u8) {
+        if is_name(b) && !(self.arith_name.is_empty() && b.is_ascii_digit()) {
+            self.arith_name.push(b);
+            return;
+        }
+        if !self.arith_name.is_empty() {
+            let name = std::mem::take(&mut self.arith_name);
+            let tainted = self.tainted(&[name]);
+            self.restrict(&tainted, &Restriction::Harmless(ARITHMETIC));
+        }
+        let Some(Frame::Arithmetic { depth, bracket }) = self.frames.last_mut() else {
+            return;
+        };
+        match b {
+            b'(' => *depth += 1,
+            b')' if !*bracket => {
+                *depth = depth.saturating_sub(1);
+                if *depth == 0 {
+                    self.frames.pop();
+                }
+            }
+            b']' if *bracket => {
+                self.frames.pop();
+            }
+            b'$' => self.dollar = true,
+            b'\\' => self.escaped = true,
+            b'`' => {
+                self.mark_expansion(false);
+                self.frames
+                    .push(Frame::List(List::new(ListKind::Backquote { level: 0 })));
+            }
+            _ => {}
+        }
+    }
+
+    /// A byte of a here-document's body.
+    fn body_byte(&mut self, b: u8) {
+        let Some(Frame::Body {
+            here,
+            line,
+            holders,
+        }) = self.frames.last_mut()
+        else {
+            return;
+        };
+        match b {
+            b'\\' if !here.quoted => {
+                self.escaped = true;
+                return;
+            }
+            b'$' if !here.quoted => {
+                self.dollar = true;
+                return;
+            }
+            b'\n' => {}
+            _ => {
+                line.push(Some(b));
+                return;
+            }
+        }
+        let text: Vec<u8> = line.iter().map(|c| c.unwrap_or(0)).collect();
+        let start = if here.strip {
+            text.iter().position(|&c| c != b'\t').unwrap_or(text.len())
+        } else {
+            0
+        };
+        let end = holders.is_empty() && text[start..] == here.delimiter[..];
+        let here = here.clone();
+        let line = std::mem::take(line);
+        let holders = std::mem::take(holders);
+        self.end_body_line(&here, &line, &holders);
+        if end {
+            self.frames.pop();
+            self.start_body();
+        }
+    }
+
+    /// The restrictions of the placeholders on a body's line.
+    fn end_body_line(&mut self, here: &HereDoc, line: &[Option<u8>], holders: &[(usize, usize)]) {
+        let alone = holders.len() == 1;
+        for &(place, at) in holders {
+            let text = |part: &[Option<u8>]| part.iter().map(|c| c.unwrap_or(0)).collect();
+            let (before, after) = if alone {
+                (Some(text(&line[..at])), Some(text(&line[at + 1..])))
+            } else {
+                (None, None)
+            };
+            self.restrict(
+                &[place],
+                &Restriction::HereDoc {
+                    delimiter: here.delimiter.clone(),
+                    strip: here.strip,
+                    before,
+                    after,
+                },
+            );
+        }
+    }
+
+    /// The next pending here-document's body starts.
+    fn start_body(&mut self) {
+        if !self.pending.is_empty() {
+            let here = self.pending.remove(0);
+            self.frames.push(Frame::Body {
+                here,
+                line: Vec::new(),
+                holders: Vec::new(),
+            });
+        }
+    }
+
+    fn list_byte(&mut self, b: u8) {
+        let depth = self.depth;
+        let Some(Frame::List(list)) = self.frames.last_mut() else {
+            return;
+        };
+        let (prev, opened) = (list.prev, list.opened);
+        list.opened = false;
+        list.prev = 0;
+        if std::mem::take(&mut list.here) {
+            if b == b'<' {
+                // `<<<`: a here-string, a word
+                list.delimiter = None;
+                list.here_string = true;
+                list.prev = b'<';
+                return;
+            } else if b == b'-' {
+                list.delimiter = Some(true);
+                return;
+            }
+        }
+        match b {
+            b' ' | b'\t' => self.end_word(),
+            b'\n' => {
                 self.end_command();
+                self.set_prev(b);
+                self.start_body();
+            }
+            b';' => {
+                self.end_command();
+                self.set_prev(b);
             }
             b'&' => {
-                if matches!(prev, b'>' | b'<') {
-                    // `>&2`, `2>&1`: a duplication, its target next
-                    self.target = true;
-                } else if prev == b'|' {
-                    self.refuse("|&");
+                if matches!(prev, b'<' | b'>') {
+                    // `>&2`: a duplication, its target next
+                    list.target = true;
                 } else {
                     self.end_command();
                 }
+                self.set_prev(b);
             }
             b'|' => {
-                if prev == b'>' {
-                    self.refuse(">|");
+                // (`>|`: a redirection, its target next)
+                if prev != b'>' {
+                    self.end_command();
                 }
-                self.end_command();
+                self.set_prev(b);
             }
             b'<' | b'>' => {
-                if b == b'<' && prev == b'<' {
-                    self.refuse("a here-document (<<)");
-                }
-                if b == b'>' && prev == b'&' && !self.target {
-                    self.refuse("&>");
-                }
-                if b == b'<' && prev == b'>' {
-                    self.refuse("><");
-                }
-                // (`2>`: the digit is the descriptor)
-                let descriptor = !self.word.is_empty()
-                    && !self.word_value
-                    && self.word.iter().all(u8::is_ascii_digit);
+                // (`2>`: the digits are the descriptor)
+                let word = &list.word;
+                let descriptor = word.started
+                    && word.value_at.is_none()
+                    && !word.text.is_empty()
+                    && word.text.iter().all(u8::is_ascii_digit);
                 if descriptor {
-                    self.word.clear();
-                    self.lead = Lead::Start;
-                    self.word_start = true;
+                    list.word = Word::default();
                 } else if !matches!(prev, b'<' | b'>') {
                     self.end_word();
                 }
-                self.target = true;
-            }
-            b'#' if self.word_start => {
-                if self.strict {
-                    self.refuse("a comment");
+                let Some(Frame::List(list)) = self.frames.last_mut() else {
+                    return;
+                };
+                if b == b'<' && prev == b'<' {
+                    list.here = true;
+                    list.delimiter = Some(false);
                 }
-                self.state = State::Comment;
+                list.target = true;
+                self.set_prev(b);
             }
-            b'\\' => {
-                if self.strict {
-                    self.refuse("a \\ outside double quotes");
+            b'(' => {
+                let substitution = list.kind == ListKind::Substitution;
+                let extglob = list.word.started
+                    && matches!(
+                        list.word.text.last(),
+                        Some(b'@' | b'!' | b'*' | b'+' | b'?')
+                    );
+                if extglob {
+                    // bash's `@(a|b)`: a pattern, its `|` and `#` no operators
+                    self.drift
+                        .get_or_insert("after an extended glob (@( ), !( )...)");
                 }
-                self.escaped = true;
+                if matches!(prev, b'<' | b'>') {
+                    // bash's and busybox's `<( )`: a word, not a redirection
+                    self.drift
+                        .get_or_insert("after a process substitution (<( ), >( ))");
+                }
+                if opened && substitution {
+                    // `$((`: arithmetic
+                    self.frames.pop();
+                    self.frames.push(Frame::Arithmetic {
+                        depth: 2,
+                        bracket: false,
+                    });
+                    return;
+                }
+                if prev == b'(' {
+                    // `((`: arithmetic
+                    if let Some(Frame::List(list)) = self.frames.last_mut() {
+                        list.parens = list.parens.saturating_sub(1);
+                    }
+                    self.frames.push(Frame::Arithmetic {
+                        depth: 2,
+                        bracket: false,
+                    });
+                    return;
+                }
+                self.end_command();
+                if let Some(Frame::List(list)) = self.frames.last_mut() {
+                    list.parens += 1;
+                }
+                self.set_prev(b);
             }
-            _ if is_plain(b) => {
-                self.word_start = false;
-                self.push_word(b);
-                self.lead_byte(b);
+            b')' => {
+                self.end_command();
+                let Some(Frame::List(list)) = self.frames.last_mut() else {
+                    return;
+                };
+                if list.parens > 0 {
+                    list.parens -= 1;
+                } else if list.cases > 0 {
+                    // a `case` pattern's end
+                } else if list.kind == ListKind::Substitution {
+                    self.frames.pop();
+                    return;
+                }
+                self.set_prev(b);
             }
-            _ => self.refuse("a character outside the accepted grammar"),
+            b'`' => {
+                if matches!(list.kind, ListKind::Backquote { .. }) {
+                    self.end_command();
+                    self.frames.pop();
+                } else {
+                    self.mark_expansion(true);
+                    self.frames
+                        .push(Frame::List(List::new(ListKind::Backquote { level: 0 })));
+                }
+            }
+            b'\'' => {
+                self.word_quoted();
+                self.frames.push(Frame::Single);
+            }
+            b'"' => {
+                self.word_quoted();
+                self.frames.push(Frame::Double { in_brace: false });
+            }
+            b'\\' => self.escaped = true,
+            b'$' => {
+                Self::start_word(list, depth, self.seen, &self.taint);
+                self.dollar = true;
+            }
+            b'#' if !list.word.started => {
+                if prev == b')' {
+                    // (`a=(x)#`, `@(x)#`: bash reads no comment there)
+                    self.drift.get_or_insert("after a # right after a )");
+                }
+                self.frames.push(Frame::Comment);
+            }
+            b'{' => {
+                Self::start_word(list, depth, self.seen, &self.taint);
+                list.word.brace = true;
+                self.word_byte(b);
+            }
+            _ => self.word_byte(b),
         }
     }
 
-    fn value_byte(&mut self, b: u8) {
-        if self.escaped {
-            self.escaped = false;
-            if self.state == State::Bare {
-                self.push_word(b);
-                self.word_start = false;
+    fn set_prev(&mut self, b: u8) {
+        if let Some(Frame::List(list)) = self.frames.last_mut() {
+            list.prev = b;
+        }
+    }
+
+    /// The end of a word of the innermost list: its checks.
+    fn end_word(&mut self) {
+        self.end_dollar_name();
+        let Some(list) = self.top_list() else {
+            return;
+        };
+        let mut word = std::mem::take(&mut list.word);
+        if !word.started {
+            return;
+        }
+        let command = list.command;
+        let target = std::mem::take(&mut list.target);
+        let has_value = word.value_at.is_some();
+        let text = std::mem::take(&mut word.text);
+        // the word read again
+        if let Some(script) = word.reparse.take() {
+            let option = script.recognized
+                && !has_value
+                && (text.starts_with(b"-") || text.starts_with(b"+"))
+                && text.len() > 1;
+            let list = self.top_list().expect("a list");
+            if option {
+                // `bash -c -e "..."`, `-o NAME`, `--`: the script is later
+                if text == b"--" {
+                    list.slot = ScriptSlot::Operand;
+                } else if list.slot == ScriptSlot::Next {
+                    list.skip_next = takes_argument(&text);
+                }
+            } else if script.recognized {
+                if std::mem::take(&mut list.skip_next) {
+                    // `-o NAME`'s name
+                } else {
+                    list.slot = ScriptSlot::None;
+                    self.merge(script);
+                }
+            } else if command != Command::Script {
+                self.merge(script);
+            }
+        }
+        let Some(list) = self.top_list() else {
+            return;
+        };
+        if let Some(script) = list.script.as_mut() {
+            // (the arguments of `eval` are joined by spaces)
+            script.reader.byte(b' ');
+        }
+        if target {
+            if std::mem::take(&mut list.here_string) {
+                list.redirected.extend(word.occurrences.iter().copied());
+            }
+            if let Some(strip) = list.delimiter.take() {
+                self.pending.push(HereDoc {
+                    delimiter: text,
+                    strip,
+                    quoted: word.quoted,
+                });
             }
             return;
         }
-        match self.state {
-            // (no placeholder stands in a comment: refused)
-            State::Comment => {}
-            State::Single => {
-                if b == b'\'' {
-                    self.state = State::Bare;
+        let literal = &text[..word.value_at.unwrap_or(text.len())];
+        // its leading name: alone, or before `=`, `+=`, `[`
+        let name_len = match literal.first() {
+            Some(c) if c.is_ascii_alphabetic() || *c == b'_' => {
+                literal.iter().take_while(|&&c| is_name(c)).count()
+            }
+            _ => 0,
+        };
+        let after = &literal[name_len..];
+        let assignment = name_len > 0 && (after.starts_with(b"=") || after.starts_with(b"+="));
+        let element = name_len > 0 && after.starts_with(b"[");
+        let name = text[..name_len].to_vec();
+        let occurrences = word.occurrences.clone();
+        let refs = word.refs.clone();
+        let mut carried = occurrences.clone();
+        carried.extend(self.tainted(&refs));
+        let mut restrictions: Vec<(Vec<usize>, Restriction)> = Vec::new();
+        let list = self.top_list().expect("a list");
+        // assignments: the variable carries its placeholders
+        let assigning = assignment
+            && (list.command_pos || matches!(command, Command::Assigning | Command::Declaring));
+        if assigning {
+            // (a literal value: what `$NAME` runs as a command)
+            let literal = &text[name_len..];
+            match literal.strip_prefix(b"=") {
+                // (`a=` or `a=(b c)`, an array: no command name known)
+                Some(value) if !has_value && !word.quoted && !value.is_empty() => {
+                    self.literals.insert(name.clone(), value.to_vec());
+                }
+                _ => {
+                    self.literals.remove(&name);
                 }
             }
-            State::Double => match b {
-                b'\\' => self.escaped = true,
-                b'"' => self.state = State::Bare,
-                _ => {}
-            },
-            State::Bare => match b {
-                b'\\' => self.escaped = true,
-                b'\'' => self.state = State::Single,
-                b'"' => self.state = State::Double,
-                b' ' | b'\t' | b'\n' => self.end_word(),
-                _ => {
-                    self.push_word(b);
-                    self.word_start = false;
-                }
-            },
+            if evaluated(&name) {
+                let mut evaluated_from = carried.clone();
+                // (`OPTIND=n`: the variable `n` read as a number)
+                evaluated_from.extend(self.tainted(&identifiers(&text[name_len..])));
+                restrictions.push((evaluated_from, Restriction::Harmless(EVALUATED)));
+            }
+            self.taint_with(name.clone(), carried.clone());
         }
+        // array elements: the subscript is arithmetic
+        let compound =
+            text.starts_with(b"[") && (contains(&text, b"]=") || contains(&text, b"]+="));
+        if element || compound {
+            restrictions.push((carried.clone(), Restriction::Harmless("an array element")));
+            if let Some(sub) = subscript(&text) {
+                let tainted = self.tainted(&identifiers(sub));
+                restrictions.push((tainted, Restriction::Harmless("an array subscript")));
+            }
+        }
+        let list = self.top_list().expect("a list");
+        // the command's arguments
+        if !list.command_pos && command != Command::Other {
+            list.args.push(Arg {
+                text: text.clone(),
+                occurrences: occurrences.clone(),
+                refs: refs.clone(),
+                pinned: !occurrences.is_empty() || word.expansion,
+                unknown: word.unknown,
+            });
+        }
+        // export / readonly: a name position, a brace expansion
+        if command == Command::Assigning && !list.command_pos {
+            let eq = text.iter().position(|&c| c == b'=');
+            let in_name: Vec<usize> = occurrences
+                .iter()
+                .zip(&word.positions)
+                .filter(|&(_, &at)| eq.is_none_or(|eq| at <= eq))
+                .map(|(&i, _)| i)
+                .collect();
+            if !in_name.is_empty() {
+                restrictions.push((
+                    in_name,
+                    Restriction::VariableName("an export or readonly name"),
+                ));
+            }
+            if word.brace && has_value {
+                restrictions.push((
+                    occurrences.clone(),
+                    Restriction::Harmless("an export or readonly argument with a brace expansion"),
+                ));
+            }
+        }
+        // the inner shell's options
+        match list.slot {
+            ScriptSlot::Applet if !list.command_pos => {
+                list.slot = if !has_value && SHELLS.contains(&&text[..]) {
+                    ScriptSlot::Options
+                } else {
+                    ScriptSlot::None
+                };
+            }
+            ScriptSlot::Options | ScriptSlot::UserOptions if !list.command_pos => {
+                if std::mem::take(&mut list.skip_next) {
+                    // an option's argument (`-o pipefail`, `--rcfile FILE`)
+                } else if !has_value && is_script_option(&text) {
+                    list.slot = ScriptSlot::Next;
+                    // (`-oc NAME script`: the option's argument first)
+                    list.skip_next = takes_argument(&text);
+                } else if !has_value && takes_argument(&text) {
+                    list.skip_next = true;
+                } else if (has_value || !(text.starts_with(b"-") || text.starts_with(b"+")))
+                    && list.slot == ScriptSlot::Options
+                {
+                    // `bash ~/launch.sh -c x`: a script file, its arguments
+                    list.slot = ScriptSlot::None;
+                }
+            }
+            _ => {}
+        }
+        // a program run by another (`exec %GAMENAME%`, `env X=1 %X%`)
+        if list.runner && !list.command_pos {
+            if std::mem::take(&mut list.skip_next) {
+                // a runner option's argument
+            } else {
+                let option = !has_value
+                    && (text.starts_with(b"-")
+                        || text.contains(&b'=')
+                        || text.first().is_some_and(u8::is_ascii_digit));
+                if option {
+                    list.skip_next =
+                        !text.contains(&b'=') && RUNNER_ARGUMENT_OPTIONS.contains(&&text[..]);
+                } else {
+                    list.runner = false;
+                    if word.nonpath {
+                        restrictions.push((
+                            occurrences.clone(),
+                            Restriction::Command(
+                                "a program named by a placeholder that is no path",
+                            ),
+                        ));
+                    }
+                    restrictions.push((
+                        self.tainted(&refs),
+                        Restriction::Command("a program named by a variable holding a placeholder"),
+                    ));
+                    self.check_shell(&text, has_value);
+                }
+            }
+        }
+        // `$L` alone, the template having set `L=let`: `let`
+        let literal_command = match &refs[..] {
+            [name] if has_value && occurrences.is_empty() && text.is_empty() => {
+                self.literals.get(name).cloned()
+            }
+            _ => None,
+        };
+        let (text, has_value) = match literal_command {
+            Some(command) => (command, false),
+            None => (text, has_value),
+        };
+        let list = self.top_list().expect("a list");
+        if !has_value && RESERVED_PREFIXES.contains(&&text[..]) && list.command_pos {
+            list.after_prefix = text == b"time";
+        } else if list.command_pos && !assignment && !element {
+            if has_value {
+                if word.nonpath {
+                    restrictions.push((
+                        occurrences.clone(),
+                        Restriction::Command("a command named by a placeholder that is no path"),
+                    ));
+                }
+                restrictions.push((
+                    self.tainted(&refs),
+                    Restriction::Command("a command named by a variable holding a placeholder"),
+                ));
+                let list = self.top_list().expect("a list");
+                // (an unquoted expansion alone may give no word: the next
+                // one is the command then, `${a} eval x`)
+                list.command_pos = text.is_empty() && word.unknown;
+            } else if !(list.after_prefix && text.starts_with(b"-")) {
+                list.command_pos = false;
+                list.after_prefix = false;
+                let base = text.rsplit(|&c| c == b'/').next().unwrap_or(&text).to_vec();
+                match &base[..] {
+                    b"command" | b"builtin" => {
+                        list.command_pos = true;
+                        list.after_prefix = true;
+                    }
+                    b"case" => list.cases += 1,
+                    b"esac" => list.cases = list.cases.saturating_sub(1),
+                    b"export" | b"readonly" => list.command = Command::Assigning,
+                    b"test" | b"[" => list.command = Command::Test,
+                    b"[[" => list.command = Command::Conditional,
+                    b"wait" => list.command = Command::Wait,
+                    b"printf" => list.command = Command::Printf,
+                    b"let" => list.command = Command::Let,
+                    b"for" | b"select" => list.command = Command::For,
+                    _ if NAME_COMMANDS.contains(&&base[..]) => list.command = Command::Names,
+                    _ if DECLARING_COMMANDS.contains(&&base[..]) => {
+                        list.command = Command::Declaring;
+                    }
+                    _ if SCRIPT_COMMANDS.contains(&&base[..]) => {
+                        list.command = Command::Script;
+                        if self.depth < DEPTH {
+                            let script = Script::new(self.depth + 1, self.seen, &self.taint, true);
+                            let list = self.top_list().expect("a list");
+                            list.script = Some(script);
+                        } else {
+                            let seen = self.seen;
+                            let list = self.top_list().expect("a list");
+                            list.beyond = seen;
+                        }
+                    }
+                    // (`source` / `.`: the next word names a script)
+                    b"source" | b"." => list.runner = true,
+                    _ if RUNNERS.contains(&&base[..]) => list.runner = true,
+                    _ => {}
+                }
+                self.check_shell(&text, false);
+            }
+        }
+        for (occurrences, restriction) in restrictions {
+            self.restrict(&occurrences, &restriction);
+        }
+    }
+
+    /// The command word `text` is a shell: its `-c` script will be read
+    /// again.
+    fn check_shell(&mut self, text: &[u8], has_value: bool) {
+        if has_value {
+            return;
+        }
+        let base = text.rsplit(|&c| c == b'/').next().unwrap_or(text);
+        let slot = if matches!(base, b"su" | b"runuser") {
+            ScriptSlot::UserOptions
+        } else if SHELLS.contains(&base) {
+            ScriptSlot::Options
+        } else if base == b"busybox" {
+            ScriptSlot::Applet
+        } else {
+            return;
+        };
+        if let Some(list) = self.top_list() {
+            list.slot = slot;
+        }
+    }
+
+    /// A word or a command's arguments were read again: the levels found
+    /// there follow the outer occurrences' own (for a recognized script, or
+    /// a placeholder inside the template's quotes); a script a shell the
+    /// template names reads also gives its restrictions.
+    fn merge(&mut self, script: Script) {
+        let Script {
+            reader,
+            map,
+            recognized,
+        } = script;
+        let inner = reader.finish();
+        for (outer, i) in map {
+            let Some(found) = inner.get(i) else {
+                continue;
+            };
+            let Some(place) = self.places.get_mut(outer) else {
+                continue;
+            };
+            let quoted = matches!(
+                place.levels[place.own].context,
+                Context::Double | Context::Single
+            );
+            if place.merged || !(recognized || quoted) {
+                continue;
+            }
+            place.merged = true;
+            let mut levels = found.levels.clone();
+            for level in levels.iter_mut().take(found.own + 1) {
+                level.recognized = recognized;
+            }
+            place.levels.extend(levels);
+            if recognized {
+                for r in &found.restrictions {
+                    if !place.restrictions.contains(r) {
+                        place.restrictions.push(r.clone());
+                    }
+                }
+            }
+        }
+    }
+
+    /// The end of a simple command of the innermost list (`;`, `&`, `|`,
+    /// a newline, a parenthesis...).
+    fn end_command(&mut self) {
+        self.end_word();
+        let Some(list) = self.top_list() else {
+            return;
+        };
+        let command = list.command;
+        let args = std::mem::take(&mut list.args);
+        let script = list.script.take();
+        list.beyond = false;
+        let redirected = std::mem::take(&mut list.redirected);
+        list.command_pos = true;
+        list.after_prefix = false;
+        list.runner = false;
+        list.skip_next = false;
+        list.command = Command::Other;
+        list.slot = ScriptSlot::None;
+        list.target = false;
+        list.delimiter = None;
+        list.here_string = false;
+        if let Some(script) = script {
+            self.merge(script);
+        }
+        match command {
+            Command::Test => self.check_test(&args),
+            Command::Conditional => self.check_conditional(&args),
+            Command::Wait => {
+                let mut name_next = false;
+                for a in &args {
+                    if name_next {
+                        self.restrict_arg(a, Restriction::VariableName("wait -p's name"));
+                    } else if a.pinned {
+                        self.restrict_arg(a, Restriction::Harmless("wait's arguments"));
+                    }
+                    name_next =
+                        !a.pinned && a.text.first() == Some(&b'-') && a.text.contains(&b'p');
+                }
+            }
+            Command::Printf => {
+                let mut name: Option<&Arg> = None;
+                let mut name_next = false;
+                let mut format_seen = false;
+                let mut data = Vec::new();
+                for a in &args {
+                    if name_next {
+                        self.restrict_arg(a, Restriction::VariableName("printf -v's name"));
+                        name = Some(a);
+                        name_next = false;
+                    } else if !a.pinned && a.text == b"-v" && !format_seen {
+                        name_next = true;
+                    } else if !format_seen && !(a.text.starts_with(b"-") && !a.pinned) {
+                        format_seen = true;
+                        self.restrict_arg(a, Restriction::Harmless("printf's format"));
+                    } else if format_seen {
+                        data.extend(a.occurrences.iter().copied());
+                        data.extend(self.tainted(&a.refs));
+                    }
+                }
+                if let Some(name) = name {
+                    self.taint_with(name.text.clone(), data);
+                }
+            }
+            Command::Names => {
+                for a in &args {
+                    self.restrict_arg(a, Restriction::VariableName("a variable name"));
+                    if !a.pinned && !a.text.starts_with(b"-") {
+                        if evaluated(&a.text) {
+                            self.restrict(&redirected, &Restriction::Harmless(EVALUATED));
+                        }
+                        self.taint_with(a.text.clone(), redirected.clone());
+                    }
+                }
+            }
+            Command::Declaring => {
+                for a in &args {
+                    self.restrict_arg(a, Restriction::Harmless("declare, local or typeset"));
+                }
+            }
+            Command::Let => {
+                for a in &args {
+                    let mut all = a.occurrences.clone();
+                    let mut ids = identifiers(&a.text);
+                    ids.extend(a.refs.iter().cloned());
+                    all.extend(self.tainted(&ids));
+                    self.restrict(&all, &Restriction::Harmless(ARITHMETIC));
+                }
+            }
+            Command::Script => {
+                for a in &args {
+                    self.restrict(
+                        &a.occurrences,
+                        &Restriction::Harmless("a script run again (eval, trap...)"),
+                    );
+                    // (where a variable's value lands in the script is not
+                    // read: it may be a command)
+                    let tainted = self.tainted(&a.refs);
+                    self.restrict(
+                        &tainted,
+                        &Restriction::Command("a variable holding a placeholder run as a script"),
+                    );
+                }
+            }
+            Command::For => {
+                if let Some((variable, words)) = args.split_first() {
+                    let words = words.iter().skip_while(|a| !a.pinned && a.text == b"in");
+                    let mut carried = Vec::new();
+                    for a in words {
+                        if evaluated(&variable.text) {
+                            self.restrict_arg(a, Restriction::Harmless(EVALUATED));
+                        }
+                        carried.extend(a.occurrences.iter().copied());
+                        carried.extend(self.tainted(&a.refs));
+                    }
+                    if !variable.pinned {
+                        self.taint_with(variable.text.clone(), carried);
+                    }
+                }
+            }
+            Command::Assigning | Command::Other => {}
+        }
+    }
+
+    /// `test` / `[`: a value only as the operand of a literal operator.
+    fn check_test(&mut self, args: &[Arg]) {
+        let mut args: &[Arg] = args;
+        if let Some((last, rest)) = args.split_last()
+            && last.text == b"]"
+            && !last.pinned
+        {
+            args = rest;
+        }
+        let literal = |a: &Arg, set: &[&[u8]]| !a.pinned && set.contains(&&a.text[..]);
+        let unary = |a: &Arg| {
+            !a.pinned && a.text.len() == 2 && a.text[0] == b'-' && a.text[1].is_ascii_alphabetic()
+        };
+        let names = |a: &Arg| !a.pinned && matches!(&a.text[..], b"-v" | b"-R");
+        let pinned_ok = !args.iter().any(|a| a.unknown)
+            && match args {
+                [_] => true,
+                [op, _] => unary(op) || literal(op, &[b"!"]),
+                [a, op, _] => literal(op, BINARY_OPERATORS) || (literal(a, &[b"!"]) && unary(op)),
+                _ => !args.iter().any(|a| a.pinned),
+            };
+        for (i, a) in args.iter().enumerate() {
+            if !a.pinned {
+                continue;
+            }
+            if i > 0 && names(&args[i - 1]) {
+                self.restrict_arg(a, Restriction::VariableName("test -v's name"));
+            } else if !pinned_ok {
+                self.restrict_arg(
+                    a,
+                    Restriction::Harmless("a test operand that could be an operator"),
+                );
+            }
+        }
+    }
+
+    /// `[[`: the operands of its arithmetic operators, `-v`'s name.
+    fn check_conditional(&mut self, args: &[Arg]) {
+        for (i, a) in args.iter().enumerate() {
+            let arithmetic = |j: usize| {
+                args.get(j)
+                    .is_some_and(|o| !o.pinned && ARITHMETIC_OPERATORS.contains(&&o.text[..]))
+            };
+            let near = (i > 0 && arithmetic(i - 1)) || arithmetic(i + 1);
+            let names =
+                i > 0 && !args[i - 1].pinned && matches!(&args[i - 1].text[..], b"-v" | b"-R");
+            if near {
+                let mut all = a.occurrences.clone();
+                let mut ids = identifiers(&a.text);
+                ids.extend(a.refs.iter().cloned());
+                all.extend(self.tainted(&ids));
+                self.restrict(&all, &Restriction::Harmless(ARITHMETIC));
+            } else if names {
+                self.restrict_arg(a, Restriction::VariableName("[[ -v ]]'s name"));
+            }
+        }
+    }
+}
+
+/// `NAME=` or `NAME+=` starts `text`.
+fn assignment_prefix(text: &[u8]) -> bool {
+    let name = text.iter().take_while(|&&c| is_name(c)).count();
+    name > 0
+        && !text[0].is_ascii_digit()
+        && (text[name..].starts_with(b"=") || text[name..].starts_with(b"+="))
+}
+
+fn contains(text: &[u8], needle: &[u8]) -> bool {
+    text.windows(needle.len()).any(|w| w == needle)
+}
+
+/// The subscript of `name[...]` or `[...]=`.
+fn subscript(text: &[u8]) -> Option<&[u8]> {
+    let open = text.iter().position(|&c| c == b'[')?;
+    let close = text[open..].iter().position(|&c| c == b']')? + open;
+    Some(&text[open + 1..close])
+}
+
+/// The identifiers of an arithmetic text.
+fn identifiers(text: &[u8]) -> Vec<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut current = Vec::new();
+    for &c in text {
+        if is_name(c) && !(current.is_empty() && c.is_ascii_digit()) {
+            current.push(c);
+        } else if !current.is_empty() {
+            out.push(std::mem::take(&mut current));
+        }
+    }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    out
+}
+
+/// A shell option taking the next word as its argument: `--rcfile`,
+/// `--init-file`, or a cluster of short options holding `o` or `O` (`-o`,
+/// `+o`, `-O`, `+O`, `-eo`): bash's, dash's and busybox's.
+fn takes_argument(text: &[u8]) -> bool {
+    matches!(text, b"--rcfile" | b"--init-file")
+        || (text.len() >= 2
+            && (text[0] == b'-' || text[0] == b'+')
+            && text[1] != b'-'
+            && text[1..].iter().all(u8::is_ascii_alphabetic)
+            && text[1..].iter().any(|&c| c == b'o' || c == b'O'))
+}
+
+/// `-c`, or a cluster of short options holding `c` (`-lc`, `-ec`), or
+/// `--command`: the next operand is a script.
+fn is_script_option(text: &[u8]) -> bool {
+    text == b"--command"
+        || (text.len() >= 2
+            && text[0] == b'-'
+            && text[1] != b'-'
+            && text[1..].iter().all(u8::is_ascii_alphabetic)
+            && text.contains(&b'c'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The places the template gives each `%P%` (a path placeholder) and
+    /// `%N%` (a name), in order.
+    fn places(template: &str) -> Vec<Place> {
+        let mut reader = TemplateReader::default();
+        let mut seen = Vec::new();
+        let mut rest = template;
+        loop {
+            let next = [("%P%", true), ("%N%", false)]
+                .into_iter()
+                .filter_map(|(p, path)| rest.find(p).map(|at| (at, path)))
+                .min();
+            let Some((at, path)) = next else { break };
+            reader.read(&rest[..at]);
+            seen.push(reader.placeholder(Shape { path, single: true }));
+            rest = &rest[at + 3..];
+        }
+        reader.read(rest);
+        let all = reader.finish();
+        seen.into_iter().map(|i| all[i].clone()).collect()
+    }
+
+    /// The reading follows each placeholder through the scripts its word
+    /// becomes: the shells the template names (`sh -c` with its options and
+    /// redirections, `su`, `busybox sh`, `eval`, backquotes), and, for a value
+    /// inside the template's quotes, one more reading by a program the
+    /// template does not show (`ssh`, `sh -c "$1"`).
+    #[test]
+    fn the_reading_follows_each_placeholder_through_its_scripts() {
+        use Context::{Backquote, Bare, Body, Comment, Double, QuotedBody, Single};
+        let levels = |t: &str| -> Vec<Vec<(Context, bool)>> {
+            places(t)
+                .iter()
+                .map(|p| p.levels.iter().map(|l| (l.context, l.recognized)).collect())
+                .collect()
+        };
+        let (seen, unseen) = (true, false);
+        let script = |outer| vec![vec![(outer, seen), (Bare, seen)]];
+        let reread = |outer| vec![vec![(outer, seen), (Bare, unseen)]];
+        for (template, expected) in [
+            ("emu %P%", vec![vec![(Bare, seen)]]),
+            (
+                "emu \"%P%\" '%P%'",
+                vec![
+                    vec![(Double, seen), (Bare, unseen)],
+                    vec![(Single, seen), (Bare, unseen)],
+                ],
+            ),
+            ("sh -c \"emu %P%\"", script(Double)),
+            (
+                "sh -c \"sh -c 'emu %P%'\"",
+                vec![vec![(Double, seen), (Single, seen), (Bare, seen)]],
+            ),
+            ("bash -c -- \"emu %P%\"", script(Double)),
+            ("bash -c -e \"emu %P%\"", script(Double)),
+            ("bash -c -o errexit 'emu %P%'", script(Single)),
+            ("sh -c 2>/dev/null \"emu %P%\"", script(Double)),
+            ("bash -lc \"emu %P%\"", script(Double)),
+            ("su --command=\"emu %P%\"", script(Double)),
+            ("su - pi -c \"emu %P%\"", script(Double)),
+            ("sudo -u pi sh -c \"emu %P%\"", script(Double)),
+            ("busybox sh -c \"emu %P%\"", script(Double)),
+            ("eval \"emu %P%\"", script(Double)),
+            ("busybox unzip -c \"%P%\"", reread(Double)),
+            ("bash ~/launch.sh -c \"%P%\"", reread(Double)),
+            (
+                "ssh h \"emu '%P%'\"",
+                vec![vec![(Double, seen), (Single, unseen), (Bare, unseen)]],
+            ),
+            (
+                "emu `echo %P%`",
+                vec![vec![(Backquote, seen), (Bare, seen)]],
+            ),
+            ("emu # %P%", vec![vec![(Comment, seen)]]),
+            ("cat <<EOF\n%P%\nEOF\nemu", vec![vec![(Body, seen)]]),
+            ("cat <<'EOF'\n%P%\nEOF\nemu", vec![vec![(QuotedBody, seen)]]),
+            (
+                "emu \"$(echo '%P%')\"",
+                vec![vec![(Single, seen), (Bare, unseen)]],
+            ),
+        ] {
+            assert_eq!(levels(template), expected, "{template:?}");
+        }
+    }
+
+    /// SEC-7 (eighth review, 2): the evaluating constructs restrict only the
+    /// placeholders standing inside them (or reaching them through a variable
+    /// the template assigned from one); a construct elsewhere in the template
+    /// changes nothing.
+    #[test]
+    fn constructs_restrict_only_the_placeholders_inside_them() {
+        let restricted = |t: &str| -> Vec<bool> {
+            places(t)
+                .iter()
+                .map(|p| !p.restrictions.is_empty())
+                .collect()
+        };
+        for template in [
+            "[[ -f %P% ]] && emu %P%",
+            "\"$EMU\" %P%",
+            "$RETROARCH -L x.so %P%",
+            "declare -x A=alsa; emu %P%",
+            ". \"$HOME/.profile\"; emu %P%",
+            "source $HOME/env.sh && emu %P%",
+            "eval \"$(ssh-agent -s)\"; emu %P%",
+            "eval $(resize); emu %P%",
+            "trap \"rm -f $TMP\" EXIT; emu %P%",
+            "cat x | . /dev/stdin; emu %P%",
+            "printf '%s\\n' %P% >> ~/played.txt; emu %P%",
+            "emu %P% $((1+1))",
+            "exec -a %N% emu %P%",
+            "[ -f %P% ] && emu %P%",
+            "test -n \"%N%\" && emu %P%",
+            "export X=%P%; emu",
+            "for f in %P%; do emu \"$f\"; done",
+            "%P% --fullscreen",
+        ] {
+            assert!(
+                restricted(template).iter().all(|r| !r),
+                "{template:?}: {:?}",
+                places(template)
+            );
+        }
+        for (template, expected) in [
+            ("emu $((%P% + 1)) %P%", &[true, false][..]),
+            ("let x=%P%; emu %P%", &[true, false]),
+            ("[[ %P% -eq 1 ]] && emu %P%", &[true, false]),
+            ("declare -x A=%P%; emu %P%", &[true, false]),
+            ("eval emu %P%; emu %P%", &[true, false]),
+            ("n=%N%; eval \"$n\"; emu %P%", &[true, false]),
+            ("for n in %N%; do eval $n; done; emu %P%", &[true, false]),
+            ("read n <<< %N%; eval $n; emu %P%", &[true, false]),
+            ("printf -v n '%s' %N%; eval $n; emu %P%", &[true, false]),
+            ("printf %N%; emu %P%", &[true, false]),
+            ("export %N%=%P%; emu", &[true, false]),
+            ("PS4=%N% emu %P%", &[true, false]),
+            ("%N% %P%", &[true, false]),
+            ("exec %N%", &[true]),
+            ("n=%N%; $n %P%", &[true, false]),
+            ("cat <<EOF\n%N%\nEOF\nemu %P%", &[true, false]),
+            ("emu ${x:%N%} %P%", &[true, false]),
+            ("emu \"${a[%N%]}\" %P%", &[true, false]),
+            ("sh -c \"%N% x\"; emu %P%", &[true, false]),
+        ] {
+            assert_eq!(restricted(template), expected, "{template:?}");
+        }
+    }
+
+    /// SEC-7 (ninth review): shell options taking an argument before `-c`
+    /// (`-o NAME`, `-O NAME`, `+o NAME`, `--rcfile FILE`, `--init-file FILE`)
+    /// do not hide the shell's script.
+    #[test]
+    fn options_with_an_argument_before_the_script() {
+        let levels = |t: &str| -> Vec<Vec<(Context, bool)>> {
+            places(t)
+                .iter()
+                .map(|p| p.levels.iter().map(|l| (l.context, l.recognized)).collect())
+                .collect()
+        };
+        let script = vec![vec![(Context::Double, true), (Context::Bare, true)]];
+        for template in [
+            "bash -o pipefail -c \"emu %P%\"",
+            "bash -O extglob -c \"emu %P%\"",
+            "bash +o posix -c \"emu %P%\"",
+            "bash --rcfile /x -c \"emu %P%\"",
+            "bash --init-file /x -c \"emu %P%\"",
+            "sh -eo errexit -c \"emu %P%\"",
+            "sh -co errexit \"emu %P%\"",
+            "bash -c -o errexit \"emu %P%\"",
+        ] {
+            assert_eq!(levels(template), script, "{template:?}");
+        }
+        // (the restrictions of the script come back)
+        let restricted = places("bash -o pipefail -c \"X=%N%; eval \\$X\"");
+        assert!(!restricted[0].restrictions.is_empty());
+    }
+
+    /// SEC-7 (ninth review): a script a shell reads deeper than the reading
+    /// follows refuses its placeholders (fails closed), never leaves them
+    /// unread; a quoted word nobody shown reads is not concerned.
+    #[test]
+    fn scripts_deeper_than_the_reading_refuse_their_placeholders() {
+        let refused = |t: &str| {
+            places(t)
+                .iter()
+                .map(|p| {
+                    p.restrictions
+                        .iter()
+                        .any(|r| matches!(r, Restriction::Command(_)))
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut template = String::from("sh -c %P%");
+        for _ in 0..4 {
+            template = format!("sh -c '{}'", template.replace('\'', "'\\''"));
+        }
+        assert_eq!(refused(&template), [true], "{template}");
+        let mut template = String::from("eval %P%");
+        for _ in 0..5 {
+            template = format!("eval '{}'", template.replace('\'', "'\\''"));
+        }
+        assert_eq!(refused(&template), [true], "{template}");
+        // (quotes a program the template does not show might read)
+        let mut template = String::from("emu %P%");
+        for _ in 0..6 {
+            template = format!("emu '{}'", template.replace('\'', "'\\''"));
+        }
+        assert_eq!(refused(&template), [false], "{template}");
+    }
+
+    /// SEC-7 (ninth review): bash's `${X@P}` (prompt expansion, which runs
+    /// `$( )`) and the other `@` operators of a variable assigned from a
+    /// placeholder evaluate it.
+    #[test]
+    fn at_operators_evaluate() {
+        for template in [
+            "X=%N%; emu \"${X@P}\"",
+            "X=%N%; emu ${X@E}",
+            "for X in %N%; do emu \"${X@P}\"; done",
+            "read -r X <<< %N%; emu \"${X@A}\"",
+        ] {
+            assert!(!places(template)[0].restrictions.is_empty(), "{template:?}");
+        }
+        assert!(places("X=%N%; emu \"${X}\"")[0].restrictions.is_empty());
     }
 }

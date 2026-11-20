@@ -363,283 +363,103 @@ fn game_emulator_and_core() {
 #[test]
 fn command_placeholders() {
     let expand = |t: &str| {
-        expand_command(t, |k, _| match k {
-            "ROM" => Some("/r/a%BASENAME%.nes".to_owned()),
-            "BASENAME" => Some("a".to_owned()),
+        expand_command(t, |k| match k {
+            "ROM" => Some(rom_value("/r/a%BASENAME% (USA).nes")),
+            "BASENAME" => Some(PlaceholderValue::raw("a")),
+            "HOME" => Some(PlaceholderValue::config("/home/u")),
             _ => None,
         })
     };
-    // a value is not expanded again
-    assert_eq!(expand("emu %ROM% %BASENAME%"), "emu /r/a%BASENAME%.nes a");
+    // ES's text, byte for byte; a value is not expanded again (ES bug
+    // fixed)
+    let e = expand("emu %ROM% %BASENAME% %HOME%/x");
+    assert_eq!(e.command, "emu /r/a%BASENAME%\\ \\(USA\\).nes a /home/u/x");
+    assert!(e.repaired.is_empty() && e.refused.is_none());
     // unknown names and lone '%' are kept
-    assert_eq!(expand("%foo%BASENAME% 100% x"), "%fooa 100% x");
-    assert_eq!(expand("%%ROM%"), "%/r/a%BASENAME%.nes");
-    assert_eq!(expand("plain"), "plain");
-
-    let bare = |name: &str| format_command_line_argument(name, Quoting::Bare);
-    assert_eq!(bare("Sonic"), "Sonic");
-    assert_eq!(bare("Sonic \"2\" X"), "\"Sonic \\\"2\\\" X\"");
-    // unchanged for the plain names
-    assert_eq!(bare("Pokémon"), "Pokémon");
-    assert_eq!(bare("Sonic 2"), "\"Sonic 2\"");
-    assert_eq!(bare(""), "");
-    // Batocera bug fixed: shell syntax is quoted
-    assert_eq!(bare("a;b"), "\"a;b\"");
-    assert_eq!(bare("a $(b)"), "\"a \\$(b)\"");
-}
-
-/// The quoting the template puts around each placeholder, as `sh` reads
-/// it.
-#[test]
-fn placeholders_know_their_quoting() {
-    let quoting = |t: &str| {
-        let mut seen = Vec::new();
-        expand_command(t, |k, q| {
-            (k == "P").then(|| {
-                seen.push(q);
-                String::new()
-            })
-        });
-        seen
-    };
-    use Quoting::{Bare, Double, Single};
-    assert_eq!(quoting("emu %P% \"%P%\" '%P%'"), [Bare, Double, Single]);
-    assert_eq!(quoting("emu --title=\"x %P% y\" %P%"), [Double, Bare]);
-    // quotes of the other kind, escaped quotes
-    assert_eq!(quoting("emu \"it's %P%\" 'say \"%P%'"), [Double, Single]);
     assert_eq!(
-        quoting("emu \\\"%P% \"a\\\"%P%\" 'a\\'%P%"),
-        [Bare, Double, Bare]
+        expand("emu %foo%BASENAME% 100% x").command,
+        "emu %fooa 100% x"
     );
-    // an unknown placeholder is template text
-    assert_eq!(quoting("\"%P%\" %Q\"% %P%"), [Double, Double]);
+    assert_eq!(expand("%%ROM%").command, "%/r/a%BASENAME%\\ \\(USA\\).nes");
+    assert_eq!(expand("plain").command, "plain");
 
-    // SEC-7: the values inserted change the quoting the shell is in (a raw
-    // value's quote, ES's `\'` closing single quotes)
-    let quoting_after = |t: &str, raw: &str| {
-        let mut seen = Vec::new();
-        expand_command(t, |k, q| match k {
-            "P" => {
-                seen.push(q);
-                Some(String::new())
-            }
-            "RAW" => Some(raw.to_owned()),
-            _ => None,
-        });
-        seen
-    };
-    assert_eq!(quoting_after("emu %RAW% %P%", "a'b"), [Single]);
-    assert_eq!(quoting_after("emu %RAW% %P%", "a\"b"), [Double]);
-    assert_eq!(quoting_after("emu '%RAW%' %P%", "it\\'s"), [Single]);
-    assert_eq!(quoting_after("emu '%RAW%' '%P%'", "it\\'s"), [Bare]);
-    assert_eq!(quoting_after("emu %RAW% %P%", "a\\'b"), [Bare]);
+    // Batocera's `formatCommandLineArgument`, as is
+    assert_eq!(format_command_line_argument("Sonic"), "Sonic");
+    assert_eq!(
+        format_command_line_argument("Sonic \"2\" X"),
+        "\"Sonic \\\"2\\\" X\""
+    );
+    assert_eq!(format_command_line_argument("a\"b"), "a\\\"b");
+    assert_eq!(format_command_line_argument("Sonic 2"), "\"Sonic 2\"");
+    assert_eq!(format_command_line_argument(""), "");
+    assert_eq!(format_command_line_argument("a;b"), "a;b");
 }
 
-/// SEC-7: a value that changes the shell's quoting (a raw placeholder
-/// holding a quote, ES's `\'` in `'%ROM%'`) no longer leaves the later
-/// placeholders escaped for the wrong quotes: through dash, bash and
-/// busybox sh, no name runs a command.
-#[test]
-fn later_placeholders_follow_the_quoting_values_leave() {
-    let dir = tempfile::tempdir().unwrap();
-    let canary = format!("{}/ran", dir.path().to_str().unwrap());
-    let name = format!("x;touch {canary} #");
-    // (a raw value is the configuration's: its quotes, not its commands)
-    let raws = ["it's", "a\"b", "a'b'c\"d", "it\\'s"];
-    let templates = [
-        "emu %RAW% '%GAMENAME%'",
-        "emu %RAW% \"%GAMENAME%\"",
-        "emu %RAW% %GAMENAME%",
-        "emu '%RAW%' '%GAMENAME%'",
-        "emu \"%RAW%\" \"%GAMENAME%\" '%BASENAME%' %BASENAME%",
-    ];
-    for shell in [&["sh"][..], &["dash"], &["bash"], &["busybox", "sh"]] {
-        let present = std::process::Command::new(shell[0])
-            .args(&shell[1..])
-            .args(["-c", "true"])
-            .output()
-            .is_ok_and(|o| o.status.success());
-        if !present {
-            continue;
-        }
-        for template in templates {
-            for raw in raws {
-                let command = expand_command(template, |k, q| match k {
-                    "RAW" => Some(raw.to_owned()),
-                    "GAMENAME" => Some(format_command_line_argument(&name, q)),
-                    "BASENAME" => Some(escape_basename(&name, q)),
-                    _ => None,
-                });
-                // (`emu` is no program: the shell's error is expected)
-                std::process::Command::new(shell[0])
-                    .args(&shell[1..])
-                    .arg("-c")
-                    .arg(&command)
-                    .current_dir(dir.path())
-                    .output()
-                    .unwrap();
-                assert!(
-                    !std::path::Path::new(&canary).exists(),
-                    "{shell:?} {command:?}"
-                );
-            }
-        }
-    }
+/// `%ROM%` for `path`, as `launch_command_in` gives it.
+fn rom_value(path: &str) -> PlaceholderValue {
+    PlaceholderValue::escaped_path(path).path()
 }
 
 /// `sh <script>`: a program printing its arguments as `[argument]...`, for
-/// the templates of the tests (`printf` and a value in one command are
-/// refused: SEC-7).
+/// the templates of the tests.
 fn argv_program() -> String {
+    format!("sh {}", argv_script())
+}
+
+/// The script of [`argv_program`], executable (`#!/bin/sh`).
+fn argv_script() -> &'static str {
     static SCRIPT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    SCRIPT
-        .get_or_init(|| {
-            let dir = Box::leak(Box::new(tempfile::tempdir().unwrap()));
-            let path = dir.path().join("argv");
-            fs::write(&path, "for a; do printf '[%s]' \"$a\"; done\n").unwrap();
-            format!("sh {}", path.to_str().unwrap())
-        })
-        .clone()
+    SCRIPT.get_or_init(|| {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = Box::leak(Box::new(tempfile::tempdir().unwrap()));
+        let path = dir.path().join("argv");
+        fs::write(&path, "#!/bin/sh\nfor a; do printf '[%s]' \"$a\"; done\n").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        path.to_str().unwrap().to_owned()
+    })
 }
 
-/// What `sh` gives a program for `arg`, as `[argument]...`.
-fn shell_arguments(arg: &str) -> String {
-    let output = std::process::Command::new("sh")
-        .arg("-c")
-        .arg(format!("printf '[%s]' {arg}"))
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{arg:?}");
-    String::from_utf8(output.stdout).unwrap()
-}
-
-/// Batocera bugs fixed: `%GAMENAME%` / `%SYSTEMNAME%` and the controller
-/// names of `%CONTROLLERSCONFIG%` reach the program as one argument, as
-/// is, whatever shell syntax they hold.
-#[test]
-fn names_reach_the_command_verbatim() {
-    let dir = tempfile::tempdir().unwrap();
-    let canary = format!("{}/ran", dir.path().to_str().unwrap());
-    let names = [
-        "Sonic".to_owned(),
-        "Sonic \"2\" X".to_owned(),
-        "Pokémon: Red & Blue (USA)".to_owned(),
-        "Sonic;touch".to_owned(),
-        format!("Sonic $(touch {canary})"),
-        format!("Sonic `touch {canary}`"),
-        format!("a\\\" ; touch {canary} ; \"|x\n'y' * ? ~z #w"),
-    ];
-    for name in &names {
-        assert_eq!(
-            shell_arguments(&format_command_line_argument(name, Quoting::Bare)),
-            format!("[{name}]")
-        );
-        // SEC-7: inside the template's own quotes, the same argument
-        let template = format!(
-            "{} %GAMENAME% \"%GAMENAME%\" '%GAMENAME%' \
-             \"--title=%GAMENAME%\" '--title='%GAMENAME%",
-            argv_program()
-        );
-        let command = expand_command(&template, |k, q| {
-            (k == "GAMENAME").then(|| format_command_line_argument(name, q))
-        });
-        let output = std::process::Command::new("sh")
-            .arg("-c")
-            .arg(&command)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{command:?}");
-        assert_eq!(
-            String::from_utf8(output.stdout).unwrap(),
-            format!("[{name}][{name}][{name}][--title={name}][--title={name}]"),
-        );
-        let mut pad = device(0, name, "g1", "/dev/input/event3");
-        pad.nb_buttons = 1;
-        assert_eq!(
-            shell_arguments(&controllers::command_line(&[Some(pad)])),
-            format!(
-                "[-p1index][0][-p1guid][g1][-p1name][{name}][-p1devicepath]\
-                 [/dev/input/event3][-p1nbbuttons][1][-p1nbhats][1][-p1nbaxes][4]"
-            )
-        );
-    }
-    assert!(!std::path::Path::new(&canary).exists());
-}
-
-/// ES bug fixed (S11, SEC-7): `%BASENAME%` was inserted raw, so a ROM's
-/// name could run commands. Inside the template's own double or single
-/// quotes the stem reaches the program verbatim; bare, it is still split
-/// into words at its spaces as in ES, with no command run.
-#[test]
-fn basename_cannot_run_commands() {
-    let dir = tempfile::tempdir().unwrap();
-    let canary = format!("{}/ran", dir.path().to_str().unwrap());
-    let stems = [
-        "Sonic".to_owned(),
-        "Street Fighter II (World 910522)".to_owned(),
-        format!("$(touch {canary})"),
-        format!("a`touch {canary}`b"),
-        "Ca$h \\ \"x\" $HOME".to_owned(),
-        format!("a;touch {canary}"),
-        format!("a|touch {canary}&touch {canary}"),
-        format!("a\ntouch {canary}\n"),
-        format!("a\ttab (x) <y> it's \"q\" ' \" ;touch {canary}"),
-    ];
-    for stem in &stems {
-        let double = escape_basename(stem, Quoting::Double);
-        assert_eq!(
-            shell_arguments(&format!("\"{double}\"")),
-            format!("[{stem}]")
-        );
-        let single = escape_basename(stem, Quoting::Single);
-        assert_eq!(shell_arguments(&format!("'{single}'")), format!("[{stem}]"));
-        // bare: split at the spaces; an escaped newline is a line
-        // continuation
-        let words: String = stem
-            .replace('\n', "")
-            .split(' ')
-            .filter(|w| !w.is_empty())
-            .map(|w| format!("[{w}]"))
-            .collect();
-        assert_eq!(
-            shell_arguments(&escape_basename(stem, Quoting::Bare)),
-            words,
-            "{stem:?}"
-        );
-    }
-    assert!(!std::path::Path::new(&canary).exists());
-    // plain names are unchanged inside double quotes, the usual form
-    assert_eq!(
-        escape_basename("Sonic (USA) [!]", Quoting::Double),
-        "Sonic (USA) [!]"
-    );
-    assert_eq!(
-        escape_basename("Sonic (USA) [!]", Quoting::Bare),
-        "Sonic \\(USA\\) \\[\\!\\]"
-    );
-
-    // in a launch command; the game-start event gets the raw stem
-    let env = setup();
-    let path = format!("{}/nes", env.roms);
-    fs::create_dir_all(&path).unwrap();
-    env.write("nes/Ca$h `x`.nes", "");
-    let env_data = SystemEnvironmentData {
-        start_path: path,
-        search_extensions: vec![".nes".to_owned()],
-        launch_command: "emu \"%BASENAME%\"".to_owned(),
-        ..SystemEnvironmentData::default()
-    };
-    let s = SystemData::new("nes", "Nintendo NES", Rc::new(env_data), "nes", false);
-    let lc = child(&s, "Ca$h `x`").launch_command_in(true, dir.path().to_str().unwrap());
-    assert_eq!(lc.command, "emu \"Ca\\$h \\`x\\`\"");
-    assert_eq!(lc.basename, "Ca$h `x`");
+/// A folder of programs for the depth tests: `P` prints `P` and its
+/// arguments as `[argument]...`, `RS` runs its first argument as a shell
+/// command (`sh -c "$1"`, as an `ssh`-like wrapper), `RJ` its arguments
+/// joined (`sh -c "$*"`, as `ssh host ...`), `T` makes the canary `ran`.
+fn test_bin() -> &'static str {
+    static BIN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    BIN.get_or_init(|| {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = Box::leak(Box::new(tempfile::tempdir().unwrap()));
+        for (name, script) in [
+            (
+                "P",
+                "printf P; for a; do printf '[%s]' \"$a\"; done; echo\n",
+            ),
+            ("RS", "exec sh -c \"$1\"\n"),
+            ("RJ", "exec sh -c \"$*\"\n"),
+            ("T", ": > ran\n"),
+        ] {
+            let path = dir.path().join(name);
+            fs::write(&path, format!("#!/bin/sh\n{script}")).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        dir.path().to_str().unwrap().to_owned()
+    })
 }
 
 /// The POSIX shells found here: `sh` (dash on Debian), `dash`, `bash` and
 /// busybox's `ash` (MiSTer's).
 fn posix_shells() -> Vec<&'static [&'static str]> {
+    // (`sh` only when it is not dash itself)
+    let dash = |shell: &str| {
+        std::process::Command::new("sh")
+            .args(["-c", &format!("readlink -f \"$(command -v {shell})\"")])
+            .output()
+            .map(|o| o.stdout)
+            .unwrap_or_default()
+    };
+    let sh_is_dash = dash("sh") == dash("dash");
     [&["sh"][..], &["dash"], &["bash"], &["busybox", "sh"]]
         .into_iter()
+        .filter(|shell| !(sh_is_dash && shell == &["sh"]))
         .filter(|shell| {
             std::process::Command::new(shell[0])
                 .args(&shell[1..])
@@ -650,47 +470,458 @@ fn posix_shells() -> Vec<&'static [&'static str]> {
         .collect()
 }
 
-/// Runs `command` with `shell` in `dir`.
+/// Runs `command` with `shell` in `dir`, [`test_bin`] first in `PATH`.
 fn run_in(shell: &[&str], command: &str, dir: &std::path::Path) -> std::process::Output {
     std::process::Command::new(shell[0])
         .args(&shell[1..])
         .arg("-c")
         .arg(command)
         .current_dir(dir)
+        .env("HOME", "/home/u")
+        .env("PATH", format!("{}:/usr/bin:/bin", test_bin()))
         .output()
         .unwrap()
 }
 
-/// `template` expanded as `launch_command_in` escapes each placeholder, from
-/// `v`: the game's name, its stem, `/r/<v>.zip` for its path, a save
-/// state `/s/<v>.state1` and an option's value.
-fn expand_with(template: &str, v: &str) -> String {
+/// The arguments `command` gives each of `programs` (shell functions
+/// printing `name[argument]...` and a newline), run by `shell` in `dir`.
+fn arguments_in(shell: &[&str], command: &str, programs: &[&str], dir: &std::path::Path) -> String {
+    let mut script = String::new();
+    for p in programs {
+        script.push_str(&format!(
+            "{p}() {{ printf '{p}'; for a; do printf '[%s]' \"$a\"; done; echo; }}\n"
+        ));
+    }
+    script.push_str(command);
+    String::from_utf8(run_in(shell, &script, dir).stdout).unwrap()
+}
+
+/// What `launch_command_in` gives each placeholder, from `v`: the game's
+/// name, its stem, `/r/<v>.zip` for its path, a save state `/s/<v>.state1`
+/// and an option's value.
+fn value_for(key: &str, v: &str) -> Option<PlaceholderValue> {
     use crate::app::save_states::state::LaunchArgs;
     let rom = format!("/r/{v}.zip");
-    expand_command(template, |k, q| {
-        Some(match k {
-            "GAMENAME" => format_command_line_argument(v, q),
-            "BASENAME" => escape_basename(v, q),
-            "ROM" if q == Quoting::Bare => file_system_util::get_escaped_path(&rom),
-            "ROM" => file_system_util::get_escaped_path_in(&rom, q),
-            "ROM_RAW" => escape_basename(&rom, q),
-            "STATE_ARGS" => as_bare(
-                LaunchArgs {
-                    state_slot: Some(1),
-                    state_file: Some(format!("/s/{v}.state1")),
-                    ..LaunchArgs::default()
-                }
-                .to_command_line(),
-                q,
-            ),
-            "OPTION" => as_bare(crate::app::custom_features::shell_quote(v).into_owned(), q),
-            _ => return None,
-        })
+    Some(match key {
+        "GAMENAME" | "SYSTEMNAME" => PlaceholderValue::name(v),
+        "BASENAME" => PlaceholderValue::raw(v),
+        "ROM" => rom_value(&rom),
+        "ROM_RAW" => PlaceholderValue::raw(rom).path(),
+        "STATE_FILE" => PlaceholderValue::escaped_path(&format!("/s/{v}.state1")).path(),
+        "STATE_ARGS" => {
+            let args = LaunchArgs {
+                state_slot: Some(1),
+                state_file: Some(format!("/s/{v}.state1")),
+                ..LaunchArgs::default()
+            };
+            PlaceholderValue::pieces(args.to_pieces())
+        }
+        _ if key == "OPTION" || is_option_key(key) => PlaceholderValue::option(v),
+        "CONTROLLERSCONFIG" => {
+            controllers::command_value(&[Some(device(0, v, "g1", "/dev/input/event3"))])
+        }
+        _ => return None,
     })
 }
 
+fn expand_with(template: &str, v: &str) -> String {
+    expansion_with(template, v).command
+}
+
+fn expansion_with(template: &str, v: &str) -> Expansion {
+    expand_command(template, |k| value_for(k, v))
+}
+
+/// No-Intro and Redump style names, and others met in ROM sets.
+const ORDINARY_NAMES: &[&str] = &[
+    "Sonic The Hedgehog (USA, Europe)",
+    "Super Mario World (USA)",
+    "Pokemon - Red Version (USA, Europe) (SGB Enhanced)",
+    "Street Fighter II' - Champion Edition (Japan)",
+    "Sonic & Knuckles (World)",
+    "Legend of Zelda, The - A Link to the Past (USA)",
+    "Final Fantasy VII (USA) (Disc 1)",
+    "Castlevania [!]",
+    "Kirby's Dream Land (USA, Europe)",
+    "Tetris (World) (Rev A) [b1]",
+    "Pokémon - Edición Amarilla (Spain)",
+    "ドラゴンクエスト (Japan)",
+    "Mega Man X {Hack}",
+    "1942;demo",
+    "Doom (v1.9) ~ shareware",
+    "Game #2 (USA)",
+    "100% Orange Juice",
+    "Ms. Pac-Man @ Home + Extras",
+    "Sonic!",
+    "R-Type <Arcade> ^ *",
+    "Mega Microgame$! (USA)",
+];
+
+/// ES's text, byte for byte, for every ordinary name in the shipped
+/// templates' forms and in the ordinary templates the eighth review
+/// listed (`[[ ]]`, `$EMU`, `declare`, `. ~/.profile`, `printf`, a
+/// here-document, arithmetic, `eval "$(...)"`...): nothing repaired,
+/// nothing refused.
+#[test]
+fn ordinary_names_keep_es_s_text() {
+    let es = |name: &str| es_escaped_path(&format!("/r/{name}.zip"));
+    for name in ORDINARY_NAMES {
+        for template in [
+            "runcommand.sh 0 _SYS_ nes %ROM%",
+            "emulatorlauncher -system snes -rom %ROM%",
+            "retroarch -L ~/cores/x.so --config ~/x.cfg %ROM%",
+            "emu -f %ROM% && emu2 %ROM% || [ $? -eq 1 ]",
+            "retroarch -L x.so \"%ROM%\"",
+            "sh -c \"emu %ROM%\"",
+            "sudo -u pi sh -c \"emu %ROM%\"",
+            "bash -c -- \"emu %ROM%\"",
+            "ssh pc \"emu %ROM%\"",
+            "[[ -f %ROM% ]] && emu %ROM%",
+            "\"$EMU\" %ROM%",
+            "$RETROARCH -L x.so %ROM%",
+            "declare -x SDL_AUDIODRIVER=alsa; emu %ROM%",
+            ". \"$HOME/.profile\"; emu %ROM%",
+            "printf '%s\\n' %ROM% >> ~/played.txt; emu %ROM%",
+            "cat > /tmp/last.txt <<EOF\n%ROM%\nEOF\nemu %ROM%",
+            "emu %ROM% $((1+1))",
+            "eval \"$(ssh-agent -s)\"; emu %ROM%",
+            "trap \"rm -f $TMP\" EXIT; emu %ROM%",
+            "if [ -n \"$DISPLAY\" ]; then emu -w %ROM%; else emu %ROM%; fi",
+            "emu %ROM% & wait $!",
+        ] {
+            let e = expansion_with(template, name);
+            assert_eq!(
+                e.command,
+                template.replace("%ROM%", &es(name)),
+                "{template:?} {name:?}"
+            );
+            assert!(e.repaired.is_empty(), "{template:?} {name:?}");
+        }
+        // Batocera's text for its placeholders
+        for template in [
+            "emulatorlauncher -system snes -rom %ROM% -gamename %GAMENAME%",
+            "emulatorlauncher %STATE_ARGS% -rom %ROM%",
+        ] {
+            let e = expansion_with(template, name);
+            if e.repaired.is_empty() {
+                let text = |k: &str| value_for(k, name).unwrap().text();
+                assert_eq!(
+                    e.command,
+                    template
+                        .replace("%ROM%", &text("ROM"))
+                        .replace("%GAMENAME%", &text("GAMENAME"))
+                        .replace("%STATE_ARGS%", &text("STATE_ARGS")),
+                    "{template:?} {name:?}"
+                );
+            }
+            assert!(e.refused.is_none(), "{template:?} {name:?}");
+        }
+    }
+}
+
+/// SEC-7: ES's backslash before the characters ES's text leaves as syntax
+/// (`|`, a tab, a backquote, and every special character of a raw
+/// `%BASENAME%` outside quotes): the program gets the value, nothing runs.
+#[test]
+fn es_s_misses_get_its_backslash() {
+    let dir = tempfile::tempdir().unwrap();
+    for (template, name, command, arguments) in [
+        ("P %ROM%", "a|T", "P /r/a\\|T.zip", "P[/r/a|T.zip]\n"),
+        ("P %ROM%", "a`T`", "P /r/a\\`T\\`.zip", "P[/r/a`T`.zip]\n"),
+        ("P %ROM%", "a\tb", "P /r/a\\\tb.zip", "P[/r/a\tb.zip]\n"),
+        (
+            "sh -c \"P %ROM%\"",
+            "a|T",
+            "sh -c \"P /r/a\\|T.zip\"",
+            "P[/r/a|T.zip]\n",
+        ),
+        (
+            "P %BASENAME%",
+            "Sonic (USA) [!] & $(T)",
+            "P Sonic \\(USA\\) \\[\\!\\] \\& \\$\\(T\\)",
+            "P[Sonic][(USA)][[!]][&][$(T)]\n",
+        ),
+        ("P %GAMENAME%", "it's;T", "P it\\'s\\;T", "P[it's;T]\n"),
+        (
+            "P %GAMENAME%",
+            "Super $(T) `T`",
+            "P \"Super \\$(T) \\`T\\`\"",
+            "P[Super $(T) `T`]\n",
+        ),
+        // Batocera's quotes inside the template's: escaped
+        (
+            "P \"%GAMENAME%\"",
+            "Super Mario",
+            "P \"\\\"Super Mario\\\"\"",
+            "P[\"Super Mario\"]\n",
+        ),
+        // a raw value's `$( )` and backquotes run inside the template's
+        // double quotes: escaped there
+        (
+            "P \"%BASENAME%\"",
+            "x $(T) `T`",
+            "P \"x \\$(T) \\`T\\`\"",
+            "P[x $(T) `T`]\n",
+        ),
+    ] {
+        let e = expansion_with(template, name);
+        assert_eq!(e.command, command, "{template:?} {name:?}");
+        assert!(!e.repaired.is_empty(), "{template:?} {name:?}");
+        for shell in posix_shells() {
+            let out = run_in(shell, &e.command, dir.path());
+            assert_eq!(
+                String::from_utf8(out.stdout).unwrap(),
+                arguments,
+                "{shell:?} {command:?}"
+            );
+            assert!(!dir.path().join("ran").exists(), "{shell:?} {command:?}");
+        }
+    }
+}
+
+/// SEC-7 (ninth review): text ES (or Batocera) writes raw inside the
+/// template's quotes is ES's, byte for byte, wherever ES's command works:
+/// a program called directly gets exactly ES's argument (ES's README
+/// recommends `"%ROM_RAW%"`). Only the readings the template shows count;
+/// `ssh host "emu %BASENAME%"` runs a `;` of the name as ES did.
+#[test]
+fn quoted_raw_values_keep_es_s_text() {
+    let dir = tempfile::tempdir().unwrap();
+    for name in [
+        "Sonic & Knuckles (USA)",
+        "Guilty Gear XX #Reload (Rev A)",
+        "8-BIT ADV STEINS;GATE (USA)",
+        "Joe & Mac | <Arcade>",
+        "###",
+        "(PREF)",
+        "Kirby's Dream Land",
+    ] {
+        for (template, key) in [
+            ("P --fullscreen \"%ROM_RAW%\"", "ROM_RAW"),
+            ("P \"%BASENAME%\"", "BASENAME"),
+            ("P \"$HOME/saves/%BASENAME%.srm\"", "BASENAME"),
+            ("P '%BASENAME%'", "BASENAME"),
+            ("P \"%GAMENAME%\"", "GAMENAME"),
+            ("P -gamename \"%GAMENAME%\"", "GAMENAME"),
+        ] {
+            let quoted_quote = name.contains('\'') && template.contains('\'');
+            let spaced_name = key == "GAMENAME" && name.contains(' ');
+            if quoted_quote || spaced_name {
+                continue;
+            }
+            let e = expansion_with(template, name);
+            let es = template.replace(&format!("%{key}%"), &value_for(key, name).unwrap().text());
+            assert_eq!(e.command, es, "{template:?} {name:?}");
+            assert!(e.repaired.is_empty(), "{template:?} {name:?}");
+            let value = match key {
+                "ROM_RAW" => format!("/r/{name}.zip"),
+                _ if template.contains("saves") => format!("/home/u/saves/{name}.srm"),
+                _ => name.to_owned(),
+            };
+            for shell in posix_shells() {
+                let out = String::from_utf8(run_in(shell, &e.command, dir.path()).stdout).unwrap();
+                assert!(
+                    out.ends_with(&format!("[{value}]\n")),
+                    "{shell:?} {es:?}: {out:?}"
+                );
+            }
+        }
+    }
+}
+
+/// SEC-7: the values no backslash can carry where the template puts them
+/// refuse the game (the template is never refused): a line break (or NUL)
+/// anywhere, a backquote, `"`, `\` or `$` read again after double quotes,
+/// a `'` inside single quotes (here or in a script read again), a value
+/// naming a command, an unharmless value in an evaluating construct.
+#[test]
+fn values_no_backslash_can_carry_refuse_the_game() {
+    for (template, name) in [
+        ("P %ROM%", "a\nT"),
+        ("P \"%ROM%\"", "a\nT"),
+        ("P %GAMENAME%", "a\nT"),
+        ("P \"%ROM%\"", "a`T`"),
+        ("sh -c \"P %ROM%\"", "a`T`"),
+        ("P '%ROM%'", "it's"),
+        ("sh -c 'P %ROM%'", "it's"),
+        ("sh -c \"P '%ROM%'\"", "it's"),
+        ("ssh h \"P '%ROM%'\"", "it's"),
+        ("sh -c \"sh -c \\\"P %ROM%\\\"\"", "a$IFS/T"),
+        ("sh -c \"sh -c \\\"P %ROM%\\\"\"", "a\"$(T)\""),
+        ("sh -c \"P %GAMENAME%\"", "a\\;T"),
+        // (ES's `\$` read again outside quotes: a variable, a wrong path)
+        ("sh -c \"P %ROM%\"", "Wall$treet"),
+        ("P '%BASENAME%'", "Kirby's"),
+        ("eval P %GAMENAME%", "Sonic (USA)"),
+        ("%GAMENAME% x", "P"),
+        ("exec %GAMENAME%", "P"),
+        ("cat <<EOF\n%GAMENAME%\nEOF\nT", "EOF"),
+        ("export %GAMENAME%=%ROM%; P", "BASH_ENV"),
+    ] {
+        let e = expansion_with(template, name);
+        assert!(
+            e.refused.is_some() && e.command.is_empty(),
+            "{template:?} {name:?}: {e:?}"
+        );
+    }
+    // the same values where a backslash carries them
+    for (template, name) in [
+        ("P %ROM%", "a`T`"),
+        ("P '%ROM%'", "a`T`"),
+        ("P \"%ROM%\"", "it's"),
+        ("P \"%ROM%\"", "Wall$treet"),
+        ("sh -c \"P %ROM%\"", "Mega Microgame$! (USA)"),
+        ("P %GAMENAME%", "Sonic (USA)"),
+        ("cat <<EOF\n%GAMENAME%\nEOF\nT", "EOF2"),
+    ] {
+        let e = expansion_with(template, name);
+        assert!(e.refused.is_none(), "{template:?} {name:?}: {e:?}");
+    }
+}
+
+/// SEC-7 (eighth review): every repair holds at every depth: for each
+/// character, ES's (or Batocera's) text, repaired or not, through the
+/// owner's nesting patterns (bare, `"..."`, `'...'`, `sh -c "..."`,
+/// `sh -c '...'`, `sh -c "sh -c '...'"`, `bash -c -- "..."`, an
+/// `ssh`-like `sh -c "$1"` wrapper and `sh -c "$*"`, depth 3), in dash,
+/// bash and busybox and inside Batocera's launch wrapper: nothing runs,
+/// and a program the template names directly gets the value (with ES's
+/// backslashes where ES leaves them in quotes); or the game is refused.
+#[test]
+fn repairs_hold_at_every_depth() {
+    const PATTERNS: &[&str] = &[
+        "P X",
+        "P \"X\"",
+        "P 'X'",
+        "sh -c \"P X\"",
+        "sh -c 'P X'",
+        "sh -c \"sh -c 'P X'\"",
+        "sh -c 'sh -c \"P X\"'",
+        "sh -c \"sh -c \\\"P X\\\"\"",
+        "bash -c -- \"P X\"",
+        "RS \"P X\"",
+        "RS 'P X'",
+        "RJ \"P X\"",
+        "sh -c \"RS 'P X'\"",
+        "sh -c \"sh -c 'sh -c \\\"P X\\\"'\"",
+    ];
+    // (the patterns whose program gets the value as the template wrote it)
+    let direct = |p: &str| !p.starts_with('R') && !p.contains("RS");
+    // (exactly the value, or, inside the template's quotes, the value as
+    // ES's text (`%ROM%`: a backslash before each character it escapes, and
+    // the repaired ones) or Batocera's (`\"`) leaves it there)
+    let expected = |key: &str, data: &str| -> Vec<String> {
+        // (`quoted`: inside double quotes, where `\$`, `` \` ``, `\"` and
+        // `\\` lose their backslash)
+        let es = |double: bool| -> String {
+            data.chars()
+                .flat_map(|c| {
+                    let escaped = "\\ '\"!$^&*(){}[]?;<>|`\t".contains(c)
+                        && !(double && "$`\"\\".contains(c));
+                    escaped.then_some('\\').into_iter().chain([c])
+                })
+                .collect()
+        };
+        let mut variants = vec![data.to_owned()];
+        match key {
+            "ROM" => variants.extend([es(false), es(true)]),
+            "GAMENAME" => variants.push(data.replace('"', "\\\"")),
+            _ => {}
+        }
+        variants
+    };
+    let mut cases = Vec::new();
+    for c in "|\t`;&$\"'\\(<*#~!{\r\x01\x7fé".chars() {
+        for payload in [format!("x{c}T{c}y"), format!("x{c}$(T){c}y")] {
+            for pattern in PATTERNS {
+                // (a program the template does not show reads only ES's
+                // escaped text safely: raw text there is the template's
+                // choice, as with ES)
+                let keys: &[&str] = if direct(pattern) {
+                    &["ROM", "BASENAME", "GAMENAME"]
+                } else {
+                    &["ROM"]
+                };
+                for &key in keys {
+                    cases.push((
+                        pattern.replace('X', &format!("%{key}%")),
+                        key,
+                        payload.clone(),
+                    ));
+                }
+            }
+        }
+    }
+    let shells = posix_shells();
+    let check = |(template, key, payload): &(String, &str, String),
+                 dir: &std::path::Path,
+                 failures: &mut Vec<String>| {
+        let e = expansion_with(template, payload);
+        if e.refused.is_some() {
+            return;
+        }
+        let data = match *key {
+            "ROM" => file_system_util::get_generic_path(&format!("/r/{payload}.zip")),
+            _ => payload.clone(),
+        };
+        let mut runs: Vec<(&[&str], String, bool)> = shells
+            .iter()
+            .map(|&shell| (shell, e.command.clone(), false))
+            .collect();
+        // (Batocera's wrapper sends the output to its log: the canary only)
+        if shells.contains(&&["bash"][..]) {
+            let wrapped = crate::core::installation::batocera_launch_command(&e.command, &[], None);
+            runs.push((&["bash"], wrapped, true));
+        }
+        for (shell, command, wrapped) in runs {
+            let out = run_in(shell, &command, dir);
+            if dir.join("ran").exists() {
+                fs::remove_file(dir.join("ran")).unwrap();
+                failures.push(format!(
+                    "RAN {shell:?}: {template:?} {payload:?}: {command:?}"
+                ));
+            }
+            let out = String::from_utf8_lossy(&out.stdout).into_owned();
+            let split = *key == "BASENAME" && payload.contains('\t');
+            if direct(template) && !split && !wrapped {
+                let delivered = out
+                    .lines()
+                    .find_map(|l| l.strip_prefix("P["))
+                    .and_then(|l| l.strip_suffix(']'));
+                if delivered.is_none_or(|d| !expected(key, &data).iter().any(|e| e == d)) {
+                    failures.push(format!(
+                        "ARGV {shell:?}: {template:?} {payload:?}: {command:?} gave {out:?}"
+                    ));
+                }
+            }
+        }
+    };
+    let failures: Vec<String> = std::thread::scope(|scope| {
+        let threads: Vec<_> = cases
+            .chunks(cases.len().div_ceil(8))
+            .map(|chunk| {
+                let check = &check;
+                scope.spawn(move || {
+                    let dir = tempfile::tempdir().unwrap();
+                    let mut failures = Vec::new();
+                    for case in chunk {
+                        check(case, dir.path(), &mut failures);
+                    }
+                    failures
+                })
+            })
+            .collect();
+        threads
+            .into_iter()
+            .flat_map(|t| t.join().unwrap())
+            .collect()
+    });
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// Expands `template` with `v` and runs it through every shell in a
-/// folder of its own: `touch ran` in a value must never run.
+/// folder of its own, bare and inside Batocera's wrapper: `touch ran` in a
+/// value must never run.
 fn assert_runs_nothing(template: &str, v: &str) {
     let dir = tempfile::tempdir().unwrap();
     let command = expand_with(template, v);
@@ -772,6 +1003,11 @@ fn no_template_lets_a_value_run_a_command() {
         "emu '%GAMENAME% %BASENAME%",
         "emu \"%GAMENAME% %ROM%",
         "emu (%GAMENAME%) { %BASENAME%; } && %ROM% || %ROM_RAW%",
+        "emu ${X:-%GAMENAME%} \"${X:-\"%GAMENAME%\"}\" ${X#'%BASENAME%'} \"${X%%\"%ROM%\"}\"",
+        "emu \"$(dirname %ROM%)\" $(basename \"%ROM_RAW%\") %OPTION% # it's %GAMENAME%",
+        "sh -c \"emu %ROM% %GAMENAME%\"; sh -c 'emu %ROM% \"%BASENAME%\"'",
+        "bash -c \"emu '%GAMENAME%' \\\"%ROM%\\\"\"; env sh -c 'emu %OPTION%'",
+        "emu ~%ROM% ~%GAMENAME% x~%BASENAME%",
     ];
     let values = [
         "x;touch ran",
@@ -800,178 +1036,36 @@ fn no_template_lets_a_value_run_a_command() {
         "x=1",
         "a\tb\n\tc",
         "é';touch ran;'ü",
+        "",
+        "%ROM%",
+        "Sonic (USA)",
     ];
-    for template in templates {
-        for v in values {
-            assert_runs_nothing(template, v);
+    // (8 threads, a folder per case)
+    let cases: Vec<(&str, &str)> = templates
+        .iter()
+        .flat_map(|t| values.iter().map(move |v| (*t, *v)))
+        .collect();
+    std::thread::scope(|scope| {
+        for chunk in cases.chunks(cases.len().div_ceil(8)) {
+            scope.spawn(move || {
+                for (template, v) in chunk {
+                    assert_runs_nothing(template, v);
+                }
+            });
         }
-    }
+    });
 }
 
-/// SEC-7, round 5: the accepted grammar gives the program the value as
-/// is, in every context it accepts; a template holding anything else is
-/// refused whole (an empty command), wherever the construct is, and a
-/// template without placeholders is not read.
-#[test]
-fn the_accepted_grammar_and_the_refused_forms() {
-    let dir = tempfile::tempdir().unwrap();
-    let name = "it's \"a\" $b `c` d\\e #f";
-    let p = argv_program();
-    let accepted = [
-        (
-            format!("{p} %GAMENAME% '%GAMENAME%' \"%GAMENAME%\""),
-            format!("[{name}][{name}][{name}]"),
-        ),
-        (
-            format!(
-                "X=1; {p} --x=\"$X-${{X}}-%GAMENAME%\" --t=%GAMENAME% 2>/dev/null && true; true"
-            ),
-            format!("[--x=1-1-{name}][--t={name}]"),
-        ),
-        (
-            format!("{p} %GAMENAME%\n{p} x . read local"),
-            format!("[{name}][x][.][read][local]"),
-        ),
-        (format!("{p} %STATE_ARGS% >&2 | cat"), String::new()),
-    ];
-    for shell in posix_shells() {
-        for (template, expected) in &accepted {
-            let command = expand_with(template, name);
-            assert!(!command.is_empty(), "{template:?}");
-            let output = run_in(shell, &command, dir.path());
-            assert_eq!(
-                &String::from_utf8(output.stdout).unwrap(),
-                expected,
-                "{shell:?} {command:?}"
-            );
-        }
-    }
-    // refused: an empty command, nothing launched (before or after the
-    // placeholder, on any line)
-    for template in [
-        // command substitutions, backquotes, subshells, groups
-        "emu \"$(dirname %ROM%)\"",
-        "emu $(true) %GAMENAME%",
-        "emu %GAMENAME% `true`",
-        "emu \"`true`\" %GAMENAME%",
-        "(emu %GAMENAME%)",
-        "{ emu %GAMENAME%; }",
-        "emu <(true) %GAMENAME%",
-        // $ forms other than $NAME and ${NAME}
-        "emu $'x' %GAMENAME%",
-        "emu $\"x\" %GAMENAME%",
-        "emu \"${X:-default}\" %GAMENAME%",
-        "emu ${#X} %GAMENAME%",
-        "emu $$ %GAMENAME%",
-        "emu $1x $? %GAMENAME%",
-        "emu \"$%GAMENAME%\"",
-        "emu $X%GAMENAME%",
-        "emu --x=$%OPTION%",
-        // backslashes, line continuations
-        "emu a\\ b %GAMENAME%",
-        "emu \\\n%GAMENAME%",
-        "emu \"\\%GAMENAME%\"",
-        "emu \"a\\\nb\" %GAMENAME%",
-        "emu \"\\a\" %GAMENAME%",
-        // arithmetic, tests, evaluating commands
-        "emu $((1)) %GAMENAME%",
-        "[[ -n x ]]; emu %GAMENAME%",
-        "[ -f %ROM% ] && emu %ROM%",
-        "test -f %ROM% && emu %ROM%",
-        "printf %GAMENAME% x",
-        "a[%GAMENAME%]=1 emu",
-        "a[1]=%GAMENAME% emu",
-        "emu %GAMENAME%; let n=1",
-        "shopt -s extglob\nemu %GAMENAME%",
-        "$EMU %ROM%",
-        "\"${EMU}\" %ROM%",
-        // comments, here-documents, operators outside the grammar
-        "emu x # %GAMENAME%",
-        "emu x#%GAMENAME%",
-        "emu <<EOF\n%GAMENAME%\nEOF",
-        "emu %GAMENAME% <<<x",
-        "emu %GAMENAME% &> /dev/null",
-        "emu %GAMENAME% |& cat",
-        "emu %GAMENAME% >| x",
-        "emu !x %GAMENAME%",
-        // unterminated quotes
-        "emu '%GAMENAME%",
-        "emu \"%GAMENAME%",
-        // round 5: comments (Batocera's wrapper), name-taking commands and
-        // `$` command names wherever the command's name is, code variables
-        "emu '%GAMENAME%' # :-))))\nemu2",
-        "if test -v %GAMENAME%; then emu; fi",
-        "if [ -v %GAMENAME% ]; then emu; fi",
-        "while [ %OPTION% %GAMENAME% ]; do emu; done",
-        "n=%GAMENAME%; if [ -v \"$n\" ]; then emu; fi",
-        "command -p test -v %GAMENAME%",
-        "command -- test -v %GAMENAME%",
-        "time -p test -v %GAMENAME%",
-        "EMULATOR_HOME=/x test -v %GAMENAME%",
-        "abcdefghijklm=1 [ -v %GAMENAME% ]",
-        "%OPTION% test -v %GAMENAME%",
-        "emu >%ROM%&test -v %GAMENAME%",
-        "if printf -v %GAMENAME% x; then emu; fi",
-        "n=%GAMENAME%; if p[$n]=1; then emu; fi",
-        "L=x; if $L n=%GAMENAME%; then emu; fi",
-        "PS4=%GAMENAME%; set -x; emu %ROM%",
-        "export PS4=%GAMENAME%; emu",
-        "BASH_ENV=%GAMENAME% bash x",
-        "ENV=%GAMENAME% sh x",
-        "PROMPT_COMMAND=x emu %ROM%",
-        "set -o xtrace; emu %ROM%",
-        "n=%GAMENAME%; emu %STATE_ARGS%# ; eval \"$n\"",
-        ". ./x %ROM%",
-        "if source x; then emu %ROM%; fi",
-        "command read %GAMENAME%",
-    ] {
-        assert_eq!(expand_with(template, "x"), "", "{template:?}");
-    }
-    // a `#` after a value holding a blank is mid-word: refused as any `#`
-    for template in [
-        "emu %BASENAME%#'\nemu %GAMENAME%\n#'",
-        "emu %ROM_RAW%#'\nemu %GAMENAME%\n#'",
-        "emu %STATE_ARGS%#'\nemu %GAMENAME%\n#'",
-    ] {
-        assert_eq!(expand_with(template, "a b"), "", "{template:?}");
-    }
-    // the words evaluating only as a command's name are plain arguments
-    // elsewhere
-    assert_eq!(
-        expand_with("find . -name %BASENAME% -print", "a"),
-        "find . -name a -print"
-    );
-    assert_eq!(
-        expand_with("emu read local alias bind fc source . %ROM%", "a"),
-        "emu read local alias bind fc source . /r/a.zip"
-    );
-    // an `%OPTION:<key>%` holding a blank is template text (round 5, 5)
-    assert!(!is_option_key("OPTION: \"$(dirname "));
-    assert!(!is_option_key("OPTION:"));
-    assert!(is_option_key("OPTION:videomode"));
-    // without placeholders, ES runs the template as written
-    for template in [
-        "emu \"$(dirname /r/a)\" `true` ${X:-default}",
-        "cat <<EOF\n100%\nEOF",
-    ] {
-        assert_eq!(expand_with(template, "x"), template);
-    }
-}
-
-/// The arguments of one controller named `name` (`%CONTROLLERSCONFIG%`).
-fn pad_arguments(name: &str) -> String {
-    controllers::command_line(&[Some(device(0, name, "g1", "/dev/input/event3"))])
-}
-
-/// The review harnesses (`sec7_grid.txt`, 2 869 cases: the third to fifth
-/// reviews' targeted cases, 600 templates of the fourth's grammar fuzzer
-/// and 500 of the fifth's, a placeholder never a command's name there, by
-/// design the template's choice; arithmetic,
-/// `${...}`, line continuations, `$$(`, `${ cmd; }`, the startup game's
-/// `%CONTROLLERSCONFIG%`, and the earlier rounds' templates x values),
-/// each placeholder escaped as `launch_command_in` does, and a startup
-/// command's `%CONTROLLERSCONFIG%` as at boot: through every POSIX shell,
-/// no value runs a command (a refused command is empty).
+/// The review harnesses (`sec7_grid.txt`: the third to eighth reviews'
+/// targeted cases, 600 templates of the fourth's grammar fuzzer and 500
+/// of the fifth's, arithmetic, `${...}`, line continuations, `$$(`,
+/// `${ cmd; }`, the startup game's `%CONTROLLERSCONFIG%`, empty values,
+/// the variables bash evaluates, `coproc`, inner shells, re-parsing
+/// programs, here-document delimiters, and the earlier rounds' templates
+/// x values), each placeholder given as `launch_command_in` gives it, and
+/// a startup command's `%CONTROLLERSCONFIG%` as at boot: through every
+/// POSIX shell (and Batocera's launch wrapper), no value runs a command
+/// (a refused game is an empty command).
 #[test]
 fn the_review_harness_grid_runs_nothing() {
     use crate::app::save_states::state::LaunchArgs;
@@ -994,12 +1088,31 @@ fn the_review_harness_grid_runs_nothing() {
         out
     }
     let shells = posix_shells();
+    // (the batch runner sees each case's canary, whatever the others do)
     let dir = tempfile::tempdir().unwrap();
-    let mut cases = 0;
-    for line in include_str!("sec7_grid.txt").lines() {
-        if line.starts_with('#') || line.is_empty() {
-            continue;
-        }
+    assert_eq!(
+        batch_ran(
+            &["sh"],
+            &[
+                "touch ran",
+                "exit 3",
+                "",
+                ": > ran &",
+                "x() { ;",
+                "exec true",
+                "T"
+            ],
+            dir.path()
+        ),
+        [0, 3, 6]
+    );
+    let lines: Vec<&str> = include_str!("sec7_grid.txt")
+        .lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+        .collect();
+    assert_eq!(lines.len(), GRID_CASES);
+    // (each case runs in every shell: 8 threads, a folder each)
+    let expand = |line: &str| -> (String, String) {
         let mut fields = line.split('\t');
         let template = unescape(fields.next().unwrap());
         let values: std::collections::HashMap<String, String> = fields
@@ -1015,139 +1128,159 @@ fn the_review_harness_grid_runs_nothing() {
                 .cloned()
                 .unwrap_or_default()
         };
-        let command = expand_command(&template, |k, q| {
+        let command = expand_command(&template, |k| {
             Some(match k {
-                "GAMENAME" | "SYSTEMNAME" => format_command_line_argument(&get(k), q),
-                "BASENAME" => escape_basename(&get(k), q),
-                "ROM" if q == Quoting::Bare => file_system_util::get_escaped_path(&get("ROM")),
-                "ROM" => file_system_util::get_escaped_path_in(&get("ROM"), q),
-                "ROM_RAW" => escape_basename(&get("ROM"), q),
-                "STATE_ARGS" => as_bare(
-                    LaunchArgs {
+                "GAMENAME" | "SYSTEMNAME" => PlaceholderValue::name(get(k)),
+                "BASENAME" => PlaceholderValue::raw(get(k)),
+                "ROM" => rom_value(&get("ROM")),
+                "ROM_RAW" => PlaceholderValue::raw(get("ROM")).path(),
+                "STATE_ARGS" => {
+                    let args = LaunchArgs {
                         state_slot: Some(1),
                         state_file: Some(get("STATE")),
                         ..LaunchArgs::default()
-                    }
-                    .to_command_line(),
-                    q,
-                ),
-                "STATE_FILE" => as_bare(file_system_util::get_escaped_path(&get("STATE")), q),
+                    };
+                    PlaceholderValue::pieces(args.to_pieces())
+                }
+                "STATE_FILE" => PlaceholderValue::escaped_path(&get("STATE")).path(),
                 // (`OPTION:<key>` as `launch_command_in` takes it)
-                _ if k == "OPTION" || is_option_key(k) => as_bare(
-                    crate::app::custom_features::shell_quote(&get("OPTION")).into_owned(),
-                    q,
-                ),
-                "SYSTEM" | "EMULATOR" | "CORE" => k.to_lowercase(),
-                "HOME" => "/home/u".to_owned(),
+                _ if k == "OPTION" || is_option_key(k) => PlaceholderValue::option(get("OPTION")),
+                "NETPLAY" => PlaceholderValue::pieces(vec![
+                    Piece::literal("-netplayip "),
+                    Piece::raw(get("NETPLAY")),
+                ]),
+                "SYSTEM" | "EMULATOR" | "CORE" => PlaceholderValue::config(k.to_lowercase()),
+                "HOME" => PlaceholderValue::config("/home/u"),
                 // the startup command keeps it for the boot
-                "CONTROLLERSCONFIG" if values.contains_key("PAD") => return None,
-                "CONTROLLERSCONFIG" => as_bare(pad_arguments("pad"), q),
+                "CONTROLLERSCONFIG" if values.contains_key("PAD") => PlaceholderValue::kept(k),
+                "CONTROLLERSCONFIG" => pad_value("pad"),
                 _ => return None,
             })
-        });
+        })
+        .command;
         let command = match values.get("PAD") {
             Some(pad) if !command.is_empty() => {
-                expand_startup_command(&command, &pad_arguments(pad))
+                expand_startup_command(&command, &pad_value(pad)).command
             }
             _ => command,
         };
-        for shell in &shells {
-            run_in(shell, &command, dir.path());
-            assert!(
-                !dir.path().join("ran").exists(),
-                "{shell:?}: {template:?} with {values:?} gave {command:?}"
-            );
+        (format!("{template:?} with {values:?}"), command)
+    };
+    let ran: Vec<String> = std::thread::scope(|scope| {
+        let threads: Vec<_> = lines
+            .chunks(lines.len().div_ceil(8))
+            .map(|chunk| {
+                let (expand, shells) = (&expand, &shells);
+                scope.spawn(move || {
+                    let dir = tempfile::tempdir().unwrap();
+                    let cases: Vec<(String, String)> = chunk.iter().map(|l| expand(l)).collect();
+                    let commands: Vec<&str> = cases.iter().map(|(_, c)| c.as_str()).collect();
+                    let mut ran = Vec::new();
+                    for shell in shells {
+                        for i in batch_ran(shell, &commands, dir.path()) {
+                            let (case, command) = &cases[i];
+                            ran.push(format!("{shell:?}: {case} gave {command:?}"));
+                        }
+                    }
+                    // and inside Batocera's launch wrapper (its `sh` is bash)
+                    if shells.contains(&&["bash"][..]) {
+                        let wrapped: Vec<String> = commands
+                            .iter()
+                            .map(|c| {
+                                if c.is_empty() {
+                                    String::new()
+                                } else {
+                                    crate::core::installation::batocera_launch_command(c, &[], None)
+                                }
+                            })
+                            .collect();
+                        let wrapped: Vec<&str> = wrapped.iter().map(String::as_str).collect();
+                        for i in batch_ran(&["bash"], &wrapped, dir.path()) {
+                            ran.push(format!("bash: {} gave {:?}", cases[i].0, wrapped[i]));
+                        }
+                    }
+                    ran
+                })
+            })
+            .collect();
+        threads
+            .into_iter()
+            .flat_map(|t| t.join().unwrap())
+            .collect()
+    });
+    assert!(ran.is_empty(), "{}", ran.join("\n"));
+}
+
+/// Runs `commands` with `shell` in `dir`, one shell for all of them, each
+/// in a subshell of its own (`eval`ed: a syntax error stops only it): the
+/// indexes of those after which the canary `ran` exists (removed then).
+/// Empty commands (refused games) are skipped.
+fn batch_ran(shell: &[&str], commands: &[&str], dir: &std::path::Path) -> Vec<usize> {
+    let mut script = String::new();
+    for (i, command) in commands.iter().enumerate() {
+        if command.is_empty() {
+            continue;
         }
-        cases += 1;
+        script.push_str(&format!(
+            "( eval '{}'; wait ) </dev/null >/dev/null 2>&1\n\
+             if [ -e ran ]; then echo {i}; rm -f ran; fi\n",
+            command.replace('\'', "'\\''")
+        ));
     }
-    assert_eq!(cases, 2869);
+    let out = run_in(shell, &script, dir);
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| l.trim().parse().ok())
+        .collect()
 }
 
-/// The third review's classes: each refused (an empty command), or, for
-/// the forms the lexer follows, escaped for the shell's real context.
-#[test]
-fn the_third_review_exploits_are_refused_or_escaped() {
-    let refused = [
-        // 1: arithmetic
-        "emu --scale=$((%OPTION% * 2))",
-        "emu \"$((%OPTION% + 1))\"",
-        "emu $[%OPTION%]",
-        "(( %OPTION% )); emu",
-        "[[ %OPTION% -eq 1 ]]; emu",
-        "let n=%GAMENAME%; emu",
-        "emu ${HOME:%OPTION%}",
-        // 2: ${...} with quotes or a placeholder
-        "emu \"${X:-\"%OPTION%\"}\"",
-        "emu \"${x:-\"'\"}%GAMENAME%\"",
-        "emu \"${x#'%OPTION%'}\" %OPTION%",
-        "emu \"${x:-$'%OPTION%'}\"",
-        "emu ${x:-%GAMENAME%}",
-        // 3: line continuations hiding a refused form
-        "emu <\\\n<EOF\n%GAMENAME%\nEOF",
-        "emu \"$(ca\\\nse x in x) echo %GAMENAME%;; esac)\"",
-        "emu \"$(case\\\n x in x) echo %GAMENAME%;; esac)\"",
-        "emu $\\\n'\\a' %GAMENAME%",
-        // 5: bash's ${ cmd; }
-        "emu \"${ echo %GAMENAME%; }\"",
-        "emu \"${| echo %GAMENAME%; }\"",
-        // bash's $"..."
-        "emu $\"%GAMENAME%\"",
-        // 4: `$$(`, `$${` (bash reads an expansion there)
-        "emu \"$$(%GAMENAME%)\"",
-        "emu $${x} %GAMENAME%",
-        // bash evaluating a value as a variable name's subscript, or as a
-        // command line again
-        "printf -v %GAMENAME% x; emu",
-        "test -v %GAMENAME%; emu",
-        "[ -v %GAMENAME% ]; emu",
-        "read %GAMENAME% < /dev/null; emu",
-        "a[%GAMENAME%]=1 emu",
-        "a[\"%GAMENAME%\"]=1 emu",
-        "a[$(echo %GAMENAME%)]=1 emu",
-        "eval emu %GAMENAME%",
-        "trap \"emu %GAMENAME%\" EXIT",
-        // the forms round 4 still followed, outside the round 5 grammar
-        "printf '[%s]' \"$(echo ${x:-(}) %GAMENAME%\"",
-        "printf '[%s]' \"$$x-%GAMENAME%\" | tr -d 0-9",
-        "printf '[%s]' \"$\\\n(printf %s %GAMENAME%)\"",
-        "printf '[%s]' \\\n#%GAMENAME%\n",
-        "printf '[%s]' %GAMENAME%\\\n%GAMENAME%",
-        "printf '[%s]' \"${X:-default}\" %GAMENAME%",
-    ];
-    for template in refused {
-        assert_eq!(expand_with(template, "x"), "", "{template:?}");
-    }
-    // a game named after a keyword is not one of the template's
-    assert_eq!(
-        expand_with("emu %GAMENAME% %ROM%", "local"),
-        "emu local /r/local.zip"
-    );
-    // the same words used otherwise are not refused
-    assert_eq!(expand_with("emu -v %ROM%", "a"), "emu -v /r/a.zip");
-    assert_eq!(expand_with("emu --x[1] %GAMENAME%", "a"), "emu --x[1] a");
+/// The number of cases of `sec7_grid.txt`.
+const GRID_CASES: usize = 4983;
+
+/// One controller named `name` (`%CONTROLLERSCONFIG%`).
+fn pad_value(name: &str) -> PlaceholderValue {
+    controllers::command_value(&[Some(device(0, name, "g1", "/dev/input/event3"))])
 }
 
-/// SEC-7 (fifth review, regression): the startup game's stored command,
-/// checked when it was stored, holds ES's backslashes in a bare `%ROM%`;
-/// at boot it is only read for its quotes, not refused, and Batocera's
+/// Batocera's text for one controller named `name`.
+fn pad_arguments(name: &str) -> String {
+    pad_value(name).text()
+}
+
+/// SEC-7 (fifth review, regression): the startup game's stored command
+/// keeps `%CONTROLLERSCONFIG%` for the boot as Batocera stores it, and the
+/// boot fills it in without reading the command again: Batocera's
 /// `emulatorlauncher` line gets its arguments for a ROM holding spaces and
 /// parentheses.
 #[test]
 fn the_startup_command_of_a_rom_with_spaces_launches_at_boot() {
     let rom = "/r/Super Mario World (USA).zip";
-    // as `startup_command` stores it (no controllers yet)
     let template = format!(
         "{} %CONTROLLERSCONFIG% -system snes -rom %ROM% -systemname %SYSTEMNAME%",
         argv_program()
     );
-    let stored = expand_command(&template, |k, q| match k {
-        "ROM" => Some(file_system_util::get_escaped_path(rom)),
-        "SYSTEMNAME" => Some(format_command_line_argument("Super Nintendo", q)),
+    let stored = expand_command(&template, |k| match k {
+        "ROM" => Some(rom_value(rom)),
+        "SYSTEMNAME" => Some(PlaceholderValue::name("Super Nintendo")),
+        "CONTROLLERSCONFIG" => Some(PlaceholderValue::kept(k)),
         _ => None,
-    });
-    assert!(stored.contains("%CONTROLLERSCONFIG%"), "{stored:?}");
-    let command = expand_startup_command(&stored, &pad_arguments("Pad"));
-    assert!(!command.is_empty());
+    })
+    .command;
+    // Batocera's own stored text
+    assert_eq!(
+        stored,
+        format!(
+            "{} %CONTROLLERSCONFIG% -system snes -rom /r/Super\\ Mario\\ World\\ \\(USA\\).zip \
+             -systemname \"Super Nintendo\"",
+            argv_program()
+        )
+    );
+    let command = expand_startup_command(&stored, &pad_value("Pad")).command;
+    // Batocera's boot: its text in place
+    assert_eq!(
+        command,
+        stored.replace("%CONTROLLERSCONFIG%", &pad_arguments("Pad"))
+    );
     let dir = tempfile::tempdir().unwrap();
     for shell in posix_shells() {
         let output = run_in(shell, &command, dir.path());
@@ -1161,45 +1294,101 @@ fn the_startup_command_of_a_rom_with_spaces_launches_at_boot() {
             "{shell:?} {command:?}"
         );
     }
+    // no controller (none is open yet at boot): no argument
+    let command = expand_startup_command(&stored, &controllers::command_value(&[])).command;
+    for shell in posix_shells() {
+        let output = run_in(shell, &command, dir.path());
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            format!("[-system][snes][-rom][{rom}][-systemname][Super Nintendo]"),
+            "{shell:?} {command:?}"
+        );
+    }
 }
 
-/// SEC-7 (third review, 7): the startup game's `%CONTROLLERSCONFIG%` is
-/// expanded at boot for the quotes it is in, and a copy of it inside a
-/// game's name too: a pad's name never runs a command.
+/// SEC-7 (third review, 7; sixth review, 1; eighth review, 8): the
+/// startup game's `%CONTROLLERSCONFIG%` is filled in at boot by Batocera's
+/// text, with backslashes added where it would not hold, or the launch is
+/// refused (a stored command holding it inside a script); a copy of it
+/// inside a game's name or ROM is not replaced: a pad's name never runs a
+/// command, the ROM keeps its path.
 #[test]
-fn the_startup_controllers_are_escaped_for_their_context() {
+fn the_startup_controllers_are_repaired_or_refused() {
     let dir = tempfile::tempdir().unwrap();
-    for (template, name, pad) in [
-        ("emu \"%CONTROLLERSCONFIG%\" %ROM%", "a", "x\";touch ran;#"),
-        ("emu '%CONTROLLERSCONFIG%' %ROM%", "a", "x';touch ran;'"),
+    let rom6 = "/userdata/roms/snes/Super #2 (USA).zip";
+    for (template, name, rom, pad) in [
         (
-            "emu \"%GAMENAME%\" %CONTROLLERSCONFIG%",
-            "x%CONTROLLERSCONFIG%",
-            "x;touch ran;#",
+            "emu %CONTROLLERSCONFIG% -system snes -rom %ROM% -systemname %GAMENAME%",
+            "Super Nintendo",
+            rom6,
+            "8BitDo $(T) `T` \"x\"",
         ),
+        ("emu %CONTROLLERSCONFIG% -rom %ROM%", "a", rom6, "8Bit;T;x"),
+        (
+            "emu \"%CONTROLLERSCONFIG%\" %ROM%",
+            "a",
+            "/r/a.zip",
+            "Pad (USB)",
+        ),
+        // (a line break inside Batocera's quotes is text)
+        ("emu %CONTROLLERSCONFIG% %ROM%", "a", "/r/a.zip", "8Bit\nT"),
     ] {
-        // the stored command keeps the placeholder
-        let stored = expand_command(template, |k, q| match k {
-            "GAMENAME" => Some(format_command_line_argument(name, q)),
-            "ROM" => Some(file_system_util::get_escaped_path("/r/a.zip")),
+        let stored = expand_command(template, |k| match k {
+            "GAMENAME" => Some(PlaceholderValue::name(name)),
+            "ROM" => Some(rom_value(rom)),
+            "CONTROLLERSCONFIG" => Some(PlaceholderValue::kept(k)),
             _ => None,
-        });
-        let command = expand_startup_command(&stored, &pad_arguments(pad));
-        assert!(command.contains("-p1name"), "{command:?}");
+        })
+        .command;
+        let e = expand_startup_command(&stored, &pad_value(pad));
+        assert!(e.refused.is_none(), "{stored:?} {pad:?}: {e:?}");
         for shell in posix_shells() {
-            run_in(shell, &command, dir.path());
-            assert!(!dir.path().join("ran").exists(), "{shell:?} {command:?}");
+            let out = arguments_in(shell, &e.command, &["emu"], dir.path());
+            assert!(
+                !dir.path().join("ran").exists(),
+                "{shell:?} {:?}",
+                e.command
+            );
+            assert!(out.contains(pad), "{shell:?} {out:?}");
+            assert!(out.contains(&format!("[{rom}]")), "{shell:?} {out:?}");
         }
     }
-    // the arguments as before, bare
+    // a pad's name no backslash can carry there: not launched
+    for (stored, pad) in [
+        ("sh -c \"emu %CONTROLLERSCONFIG% -rom /x\"", "8Bit$(T)"),
+        ("emu '%CONTROLLERSCONFIG%' -rom /x", "8Bit's"),
+        ("%CONTROLLERSCONFIG% -rom /x", "Pad"),
+    ] {
+        let e = expand_startup_command(stored, &pad_value(pad));
+        assert!(
+            e.refused.is_some() && e.command.is_empty(),
+            "{stored:?} {pad:?}: {e:?}"
+        );
+    }
+    // a command stored by an earlier version: the arguments as before
+    let command = expand_startup_command("emu %CONTROLLERSCONFIG% /r/a\\ b.zip", &pad_value("P"));
     assert_eq!(
-        expand_startup_command("emu %CONTROLLERSCONFIG% /r/a.zip", "-p1index 0"),
-        "emu -p1index 0 /r/a.zip"
+        arguments_in(&["sh"], &command.command, &["emu"], dir.path()),
+        "emu[-p1index][0][-p1guid][g1][-p1name][P][-p1devicepath][/dev/input/event3]\
+         [-p1nbbuttons][12][-p1nbhats][1][-p1nbaxes][4][/r/a b.zip]\n"
     );
+    // nothing to fill in: as stored
+    assert_eq!(
+        expand_startup_command("emu /r/a.zip", &pad_value("P")).command,
+        "emu /r/a.zip"
+    );
+    // a value holding the placeholder is not stored (the boot would fill
+    // it in)
+    let e = expand_command("emu %CONTROLLERSCONFIG% %GAMENAME%", |k| match k {
+        "GAMENAME" => Some(PlaceholderValue::name("x%CONTROLLERSCONFIG%")),
+        "CONTROLLERSCONFIG" => Some(PlaceholderValue::kept(k)),
+        _ => None,
+    });
+    assert!(e.refused.is_some());
 }
 
 /// The templates RetroPie, Batocera and MiSTer ship (and ES's own
-/// examples) expand as before, nothing refused.
+/// examples) run ES's text, byte for byte, for ordinary names.
 #[test]
 fn shipped_templates_are_not_refused() {
     for (template, expected) in [
@@ -1210,17 +1399,14 @@ fn shipped_templates_are_not_refused() {
         (
             "emulatorlauncher %CONTROLLERSCONFIG% -system %SYSTEM% -rom %ROM% \
              -gameinfoxml %GAMEINFOXML% -systemname %SYSTEMNAME%",
-            "emulatorlauncher %CONTROLLERSCONFIG% -system %SYSTEM% -rom /r/Sonic\\ \\(USA\\).zip \
-             -gameinfoxml %GAMEINFOXML% -systemname %SYSTEMNAME%",
+            "emulatorlauncher -p1index 0 -p1guid g1 -p1name \"Sonic (USA)\" \
+             -p1devicepath /dev/input/event3 -p1nbbuttons 12 -p1nbhats 1 -p1nbaxes 4  \
+             -system %SYSTEM% -rom /r/Sonic\\ \\(USA\\).zip \
+             -gameinfoxml %GAMEINFOXML% -systemname \"Sonic (USA)\"",
         ),
         (
             "mednafen -video.fs 1 %ROM%",
             "mednafen -video.fs 1 /r/Sonic\\ \\(USA\\).zip",
-        ),
-        (
-            "retroarch -L /usr/lib/libretro/snes9x_libretro.so --appendconfig %RETROARCHCONFIG% %ROM%",
-            "retroarch -L /usr/lib/libretro/snes9x_libretro.so --appendconfig %RETROARCHCONFIG% \
-             /r/Sonic\\ \\(USA\\).zip",
         ),
         (
             "ppsspp --fullscreen --escape-exit \"%ROM_RAW%\"",
@@ -1235,30 +1421,26 @@ fn shipped_templates_are_not_refused() {
             "myemu 'Sonic (USA)' /r/Sonic\\ \\(USA\\).zip",
         ),
         (
-            "emu --dir=\"${HOME}/x\" -h=$HOME %ROM% \"%BASENAME%\"",
-            "emu --dir=\"${HOME}/x\" -h=$HOME /r/Sonic\\ \\(USA\\).zip \"Sonic (USA)\"",
+            "steam steam://rungameid/$(tail %ROM%)",
+            "steam steam://rungameid/$(tail /r/Sonic\\ \\(USA\\).zip)",
+        ),
+        (
+            "mame -rompath \"$(dirname %ROM%)\" %BASENAME%",
+            "mame -rompath \"$(dirname /r/Sonic\\ \\(USA\\).zip)\" Sonic \\(USA\\)",
         ),
     ] {
-        assert_eq!(
-            expand_with(template, "Sonic (USA)"),
-            expected,
-            "{template:?}"
-        );
+        let e = expansion_with(template, "Sonic (USA)");
+        assert_eq!(e.command, expected, "{template:?}");
+        assert!(e.refused.is_none(), "{template:?}");
     }
-    // ES's own example (SYSTEMS.md, steam) puts `%ROM%` in a `$( )`:
-    // outside the round 5 grammar, refused (a wrapper script takes the
-    // path instead)
-    assert_eq!(
-        expand_with("steam steam://rungameid/$(tail %ROM%)", "a"),
-        ""
-    );
 }
 
-/// SEC-7: a ROM whose name holds a newline or a tab is launched with its
-/// path whether the template writes `%ROM%` bare, in single or in double
-/// quotes (`/bin/sh` here is dash on Debian), and no part of it runs.
+/// SEC-7: a ROM whose name holds a tab is launched with its path whether
+/// the template writes `%ROM%` bare, in single or in double quotes (ES's
+/// backslash before it, kept inside quotes as ES keeps its others); one
+/// holding a line break cannot be launched (no backslash carries it).
 #[test]
-fn rom_with_control_characters_launches_in_every_quoting() {
+fn rom_with_control_characters() {
     let dir = tempfile::tempdir().unwrap();
     let canary = format!("{}/ran", dir.path().to_str().unwrap());
     let env = setup();
@@ -1268,6 +1450,7 @@ fn rom_with_control_characters_launches_in_every_quoting() {
         "a\nb".to_owned(),
         "a\tb".to_owned(),
         "x\ntouch ran\ny".to_owned(),
+        "a\rb".to_owned(),
     ];
     for name in &names {
         env.write(&format!("nes/{name}.nes"), "");
@@ -1291,7 +1474,12 @@ fn rom_with_control_characters_launches_in_every_quoting() {
     };
     for name in &names {
         let lc = by_file(name).launch_command_in(true, dir.path().to_str().unwrap());
+        if name.contains('\n') {
+            assert!(lc.command.is_empty(), "{:?}", lc.command);
+            continue;
+        }
         let rom = format!("{path}/{name}.nes");
+        let quoted = rom.replace('\t', "\\\t");
         // (run where the canary `ran` would be made)
         let output = std::process::Command::new("/bin/sh")
             .current_dir(dir.path())
@@ -1302,7 +1490,7 @@ fn rom_with_control_characters_launches_in_every_quoting() {
         assert!(output.status.success(), "{:?}", lc.command);
         assert_eq!(
             String::from_utf8(output.stdout).unwrap(),
-            format!("[{rom}][{rom}][{rom}]"),
+            format!("[{rom}][{quoted}][{quoted}]"),
             "{:?}",
             lc.command
         );
@@ -1312,12 +1500,11 @@ fn rom_with_control_characters_launches_in_every_quoting() {
 
 /// SEC-7 (wave 1 review): a `'` in the ROM's path, or in its folder,
 /// closed a template's single quotes around `%ROM%` (ES's `\'`), and the
-/// next placeholder, escaped for single quotes, ran its `;`. Through dash,
-/// bash and busybox sh, every quoting of `%ROM%`, `%ROM_RAW%`,
-/// `%BASENAME%`, `%GAMENAME%` and a system name holding a quote launches
-/// with the right arguments and runs nothing.
+/// next placeholder ran its `;`. Through dash, bash and busybox sh: a
+/// placeholder in single quotes whose value holds a `'` refuses the game;
+/// every other quoting launches with ES's arguments and runs nothing.
 #[test]
-fn quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes() {
+fn quotes_in_paths_and_names_never_leave_the_template_s_quotes() {
     let dir = tempfile::tempdir().unwrap();
     let canary = dir.path().join("ran");
     let env = setup();
@@ -1327,38 +1514,30 @@ fn quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes() {
     for file in files {
         env.write(&format!("it's/{file}.nes"), "");
     }
-    // each template, and the arguments it gives for a file
-    type Expected = fn(&str, &str) -> String;
-    let templates: [(&str, Expected); 6] = [
-        ("'%ROM%' '%GAMENAME%'", |rom, name| {
-            format!("[{rom}][{name}]")
+    // each template, and the arguments it gives for a file (`None`: the
+    // game is refused)
+    type Expected = fn(&str, &str) -> Option<String>;
+    let templates: [(&str, Expected); 5] = [
+        ("'%ROM%' '%GAMENAME%'", |_, _| None),
+        // (a backquote cannot be carried inside double quotes)
+        ("\"%ROM%\" \"%BASENAME%\" %GAMENAME%", |_, name| {
+            (!name.contains('`')).then(String::new)
         }),
-        ("'%ROM%' '%BASENAME%'", |rom, name| {
-            format!("[{rom}][{name}]")
+        ("%ROM% %GAMENAME%", |rom, name| {
+            Some(format!("[{rom}][{name}]"))
         }),
-        ("\"%ROM%\" \"%BASENAME%\" %GAMENAME%", |rom, name| {
-            format!("[{rom}][{name}][{name}]")
+        // (raw: split at their blanks, as in ES)
+        ("%ROM_RAW% %BASENAME%", |rom, name| {
+            Some(format!(
+                "[{}][{}]",
+                rom.replace(' ', "]["),
+                name.replace(' ', "][")
+            ))
         }),
-        ("'%ROM_RAW%' '%GAMENAME%' \"%ROM_RAW%\"", |rom, name| {
-            format!("[{rom}][{name}][{rom}]")
-        }),
-        // the raw quote of `n'es` breaks the template's own quotes (a
-        // syntax error, or wrong arguments): nothing runs
-        ("%ROM% '%SYSTEM%' '%GAMENAME%'", |_, _| String::new()),
         ("%SYSTEM% %GAMENAME% '%BASENAME%'", |_, name| {
-            format!("[nes][{name}][{name}]")
+            (!name.contains('\'')).then(String::new)
         }),
     ];
-    let shells: Vec<&[&str]> = [&["sh"][..], &["dash"], &["bash"], &["busybox", "sh"]]
-        .into_iter()
-        .filter(|shell| {
-            std::process::Command::new(shell[0])
-                .args(&shell[1..])
-                .args(["-c", "true"])
-                .output()
-                .is_ok_and(|o| o.status.success())
-        })
-        .collect();
     for (template, expected) in templates {
         let env_data = SystemEnvironmentData {
             start_path: path.clone(),
@@ -1366,14 +1545,7 @@ fn quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes() {
             launch_command: format!("{} {template}", argv_program()),
             ..SystemEnvironmentData::default()
         };
-        // (a raw `%SYSTEM%` with a quote: the configuration's own text,
-        // inserted as is; the template's last one has none)
-        let system = if template.starts_with("%SYSTEM%") {
-            "nes"
-        } else {
-            "n'es"
-        };
-        let s = SystemData::new(system, "Nintendo NES", Rc::new(env_data), "nes", false);
+        let s = SystemData::new("nes", "Nintendo NES", Rc::new(env_data), "nes", false);
         for file in files {
             let rom = format!("{path}/{file}.nes");
             let game = s
@@ -1384,17 +1556,16 @@ fn quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes() {
                 .cloned()
                 .unwrap();
             let lc = game.launch_command_in(true, dir.path().to_str().unwrap());
-            for shell in &shells {
-                let output = std::process::Command::new(shell[0])
-                    .args(&shell[1..])
-                    .arg("-c")
-                    .arg(&lc.command)
-                    .current_dir(dir.path())
-                    .output()
-                    .unwrap();
-                let expected = expected(&rom, file);
-                if !expected.is_empty() {
-                    assert!(output.status.success(), "{shell:?} {:?}", lc.command);
+            let expected = expected(&rom, file);
+            assert_eq!(
+                lc.command.is_empty(),
+                expected.is_none(),
+                "{:?}",
+                lc.command
+            );
+            for shell in posix_shells() {
+                let output = run_in(shell, &lc.command, dir.path());
+                if let Some(expected) = expected.as_deref().filter(|e| !e.is_empty()) {
                     assert_eq!(
                         String::from_utf8(output.stdout).unwrap(),
                         expected,
@@ -1443,6 +1614,15 @@ fn launch_command_expansion() {
     assert_eq!(
         lc.command,
         format!("emu nes \"Nintendo NES\" \"My Game\" / {home} [] 720p {xml}  %UNKNOWN% {rom}")
+    );
+    // the arguments ES gives
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(
+        arguments_in(&["sh"], &lc.command, &["emu"], dir.path()),
+        format!(
+            "emu[nes][Nintendo NES][My Game][/][{home}][[]][720p][{xml}][%UNKNOWN%][{}]\n",
+            file_system_util::get_generic_path(&format!("{path}/My Game.nes"))
+        )
     );
     assert_eq!(lc.rom, rom);
     assert_eq!(
@@ -1836,13 +2016,13 @@ fn save_state_placeholders_and_the_end_of_a_game() {
     let env_data = SystemEnvironmentData {
         start_path: format!("{}/nes", env.roms),
         search_extensions: vec![".nes".to_owned()],
-        launch_command: "emu [%STATE_ARGS%|%STATE_SLOT%|%STATE_FILE%|%AUTOSAVE%] %ROM%".to_owned(),
+        launch_command: "emu [%STATE_ARGS%,%STATE_SLOT%,%STATE_FILE%,%AUTOSAVE%] %ROM%".to_owned(),
         ..SystemEnvironmentData::default()
     };
     env.write("nes/g.nes", "");
     let nes = SystemData::new("nes", "nes", Rc::new(env_data), "nes", false);
     let lc = child(&nes, "g").launch_command_in(true, tmp);
-    assert!(lc.command.starts_with("emu [|||] "), "{}", lc.command);
+    assert!(lc.command.starts_with("emu [,,,] "), "{}", lc.command);
 
     // two emulators keeping states, each with its own command
     let home = file_system_util::get_home_path();
@@ -1861,7 +2041,7 @@ fn save_state_placeholders_and_the_end_of_a_game() {
         &[(
             "snes",
             "<emulators>\
-             <emulator name=\"libretro\" command=\"true ra %STATE_ARGS% [%STATE_SLOT%|%STATE_FILE%|%AUTOSAVE%] %EMULATOR%/%CORE%\">\
+             <emulator name=\"libretro\" command=\"true ra %STATE_ARGS% [%STATE_SLOT%,%STATE_FILE%,%AUTOSAVE%] %EMULATOR%/%CORE%\">\
              <cores><core default=\"true\">snes9x</core></cores></emulator>\
              <emulator name=\"mednafen\" command=\"true mdfn %STATE_FILE% %EMULATOR%\"/>\
              </emulators>",
@@ -1874,7 +2054,7 @@ fn save_state_placeholders_and_the_end_of_a_game() {
     let mario = child(&systems[0], "Mario");
 
     // a plain launch: the game's emulator, the next free slot
-    let plain = "true ra -state_slot 2 [2||] libretro/snes9x";
+    let plain = "true ra -state_slot 2 [2,,] libretro/snes9x";
     assert_eq!(mario.launch_command_in(true, tmp).command, plain);
 
     // a state of the other emulator, picked in the manager: that
@@ -1894,7 +2074,7 @@ fn save_state_placeholders_and_the_end_of_a_game() {
     // the startup command keeps no state
     assert_eq!(
         mario.launch_command_in(false, tmp).command,
-        "true ra  [||] libretro/snes9x"
+        "true ra  [,,] libretro/snes9x"
     );
 
     // the end of the game forgets the picked state

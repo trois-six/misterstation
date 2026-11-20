@@ -50,7 +50,7 @@ use std::rc::Rc;
 use self::config::SaveStateConfig;
 use self::repository::SaveStateRepository;
 use self::state::{LaunchArgs, SLOT_AUTO, SLOT_NEW_GAME, SLOT_NONE, SaveState, SetupContext};
-use crate::app::file_data::{FileData, FileDataRef, FileType};
+use crate::app::file_data::{FileData, FileDataRef, FileType, PlaceholderValue};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister;
 use crate::app::views::gamelist::hooks;
@@ -59,7 +59,6 @@ use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
 use crate::core::locale::{n_, tr};
 use crate::core::system_conf;
-use crate::core::utils::file_system_util;
 
 // ---------------------------------------------------------------------------
 // Layouts and repositories
@@ -434,25 +433,29 @@ impl<'a> LaunchPlaceholders<'a> {
 
     /// The value of placeholder `key` (without its `%`), `None` when it is
     /// not one of the save-state placeholders.
-    pub fn expand(&self, key: &str) -> Option<String> {
+    pub fn value(&self, key: &str) -> Option<PlaceholderValue> {
         Some(match key {
-            "STATE_SLOT" => {
-                self.with_args(|a| a.state_slot.map(|s| s.to_string()).unwrap_or_default())
-            }
-            "STATE_FILE" => self.with_args(|a| {
-                a.state_file
-                    .as_deref()
-                    .map(file_system_util::get_escaped_path)
-                    .unwrap_or_default()
+            "STATE_SLOT" => PlaceholderValue::raw(
+                self.with_args(|a| a.state_slot.map(|s| s.to_string()).unwrap_or_default()),
+            ),
+            "STATE_FILE" => self.with_args(|a| match a.state_file.as_deref() {
+                Some(file) => PlaceholderValue::escaped_path(file).path(),
+                None => PlaceholderValue::raw(String::new()).path(),
             }),
-            "AUTOSAVE" => self.with_args(|a| {
+            "AUTOSAVE" => PlaceholderValue::raw(self.with_args(|a| {
                 a.autosave
                     .map(|on| i32::from(on).to_string())
                     .unwrap_or_default()
-            }),
-            "STATE_ARGS" => self.with_args(LaunchArgs::to_command_line),
+            })),
+            "STATE_ARGS" => self.with_args(|a| PlaceholderValue::pieces(a.to_pieces())),
             _ => return None,
         })
+    }
+
+    /// Batocera's text for [`value`](Self::value).
+    #[cfg(test)]
+    pub fn expand(&self, key: &str) -> Option<String> {
+        self.value(key).map(|v| v.text())
     }
 
     /// Batocera's `-emulator` / `-core` change: the emulator and core a

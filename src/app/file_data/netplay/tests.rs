@@ -55,14 +55,25 @@ fn arguments_of_each_mode() {
         "-netplaymode spectator -netplayport 55435 -netplayip 1.2.3.4 \
          -netplaysession abc_12 -netplaypass pass"
     );
-    // Batocera bug fixed: the lobby's values are quoted for the shell
+    // Batocera's text (a launch adds backslashes where it would run
+    // anything: `expand_command`)
     o.ip = "1.2.3.4;reboot".to_owned();
     o.session = "x'y".to_owned();
     o.netplay_client_password = String::new();
     assert_eq!(
         argument(&o),
-        "-netplaymode spectator -netplayport 55435 -netplayip '1.2.3.4;reboot' \
-         -netplaysession 'x'\\''y'"
+        "-netplaymode spectator -netplayport 55435 -netplayip 1.2.3.4;reboot \
+         -netplaysession x'y"
+    );
+    let e = crate::app::file_data::expand_command("emulatorlauncher %NETPLAY%", |_| {
+        Some(crate::app::file_data::PlaceholderValue::pieces(
+            argument_pieces(&o),
+        ))
+    });
+    assert_eq!(
+        e.command,
+        "emulatorlauncher -netplaymode spectator -netplayport 55435 -netplayip \
+         1.2.3.4\\;reboot -netplaysession x\\'y"
     );
 }
 

@@ -1058,12 +1058,20 @@ fn launch_startup_game(cmd: &CmdLine) {
         StartupGame::Command(command) => {
             // the controllers are known only if the input layer already
             // lists them (see `file_data::controllers`)
-            // (escaped for the quotes it is in, as at a launch: SEC-7)
-            let command = if command.contains("%CONTROLLERSCONFIG%") {
-                file_data::expand_startup_command(
-                    &command,
-                    &controllers::configure_emulators("/tmp"),
-                )
+            // (Batocera's text, with backslashes added where it would not
+            // hold, or the launch refused: SEC-7)
+            let command = if command.contains(file_data::CONTROLLERS_PLACEHOLDER) {
+                let pads = controllers::configure_emulators("/tmp");
+                let expansion = file_data::expand_startup_command(&command, &pads);
+                if let Some(refused) = &expansion.refused {
+                    log::error!(
+                        "The startup game is not launched: its %{}% value cannot stand where \
+                         its command puts it ({}): {command}",
+                        refused.placeholder,
+                        refused.why
+                    );
+                }
+                expansion.command
             } else {
                 command
             };

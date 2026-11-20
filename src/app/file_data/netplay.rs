@@ -36,7 +36,7 @@
 
 use std::cell::RefCell;
 
-use super::{FileData, FileType};
+use super::{FileData, FileType, Piece};
 use crate::app::api_system::{self, NOT_CONNECTED};
 use crate::app::custom_features;
 use crate::app::system_data::{self, SystemData};
@@ -250,22 +250,14 @@ pub(crate) fn ensure_nickname() {
     }
 }
 
-/// A value as one shell word: as is when made of letters, digits, `.`,
-/// `:`, `_` and `-` (an address, a port, a session), else quoted.
-fn shell_word(value: &str) -> String {
-    if !value.is_empty()
-        && value
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | ':' | '_' | '-'))
-    {
-        value.to_owned()
-    } else {
-        api_system::shell_quote(value)
-    }
-}
-
-/// The value of `%NETPLAY%`: `emulatorlauncher`'s netplay arguments.
-pub(crate) fn argument(options: &LaunchGameOptions) -> String {
+/// The value of `%NETPLAY%`: `emulatorlauncher`'s netplay arguments,
+/// joined by spaces as Batocera writes them.
+///
+/// Batocera bug fixed (SEC-7): the lobby's address, session and password
+/// went into the command as is, so a host announcing `1.2.3.4;reboot` ran
+/// `reboot`. The text stays Batocera's, with backslashes added where it
+/// would not hold, or the launch is refused (`file_data::expand_command`).
+pub(crate) fn argument_pieces(options: &LaunchGameOptions) -> Vec<Piece> {
     match options.net_play_mode {
         NetPlayMode::Client | NetPlayMode::Spectator => {
             let mode = if options.net_play_mode == NetPlayMode::Spectator {
@@ -273,30 +265,38 @@ pub(crate) fn argument(options: &LaunchGameOptions) -> String {
             } else {
                 "client"
             };
-            let pass = if options.netplay_client_password.is_empty() {
-                String::new()
-            } else {
-                format!(
-                    " -netplaypass {}",
-                    shell_word(&options.netplay_client_password)
-                )
-            };
+            let mut pieces = vec![
+                Piece::literal(format!(
+                    "-netplaymode {mode} -netplayport {} -netplayip ",
+                    options.port
+                )),
+                Piece::raw(options.ip.clone()),
+            ];
             // mitm_session: Should inject this into retroarch ->
             // --mitm-session=ID
-            let session = if options.session.is_empty() {
-                String::new()
-            } else {
-                format!(" -netplaysession {}", shell_word(&options.session))
-            };
-            format!(
-                "-netplaymode {mode} -netplayport {} -netplayip {}{session}{pass}",
-                options.port,
-                shell_word(&options.ip)
-            )
+            if !options.session.is_empty() {
+                pieces.extend([
+                    Piece::literal(" -netplaysession "),
+                    Piece::raw(options.session.clone()),
+                ]);
+            }
+            if !options.netplay_client_password.is_empty() {
+                pieces.extend([
+                    Piece::literal(" -netplaypass "),
+                    Piece::raw(options.netplay_client_password.clone()),
+                ]);
+            }
+            pieces
         }
-        NetPlayMode::Server => "-netplaymode host".to_owned(),
-        NetPlayMode::Disabled => String::new(),
+        NetPlayMode::Server => vec![Piece::literal("-netplaymode host")],
+        NetPlayMode::Disabled => Vec::new(),
     }
+}
+
+/// Batocera's text of [`argument_pieces`].
+#[cfg(test)]
+pub(crate) fn argument(options: &LaunchGameOptions) -> String {
+    super::PlaceholderValue::pieces(argument_pieces(options)).text()
 }
 
 #[cfg(test)]

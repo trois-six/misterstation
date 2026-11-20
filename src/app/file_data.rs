@@ -1448,61 +1448,78 @@ impl FileData {
         }
 
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
-        let command = expand_command(&template, |key, quoting| {
+        // ES's text for each value, with ES's backslashes added where it
+        // would not hold (SEC-7, `expand_command`)
+        let expansion = expand_command(&template, |key| {
             Some(match key {
-                // (escaped for the quotes the template puts around it)
-                "ROM" if quoting == Quoting::Bare => rom.clone(),
-                "ROM" => file_system_util::get_escaped_path_in(self.get_path(), quoting),
-                // ES bug fixed: the stem was inserted raw (shell injection)
-                "BASENAME" => escape_basename(&basename, quoting),
-                // ES bug fixed (SEC-7): the path was inserted raw, its
-                // shell syntax run
-                "ROM_RAW" => escape_basename(&rom_raw, quoting),
+                "ROM" => PlaceholderValue::escaped_path(self.get_path()).path(),
+                // raw in ES: split at its blanks outside quotes (ES quirk)
+                "BASENAME" => PlaceholderValue::raw(basename.clone()),
+                "ROM_RAW" => PlaceholderValue::raw(rom_raw.clone()).path(),
                 // the configuration's own values (`es_systems.cfg`, the
                 // settings, `$HOME`), raw as in ES and Batocera
-                "SYSTEM" => system.get_name().to_owned(),
-                "EMULATOR" => emulator.clone(),
-                "CORE" => core.clone(),
-                "HOME" => file_system_util::get_home_path(),
-                "GAMENAME" => format_command_line_argument(&source.get_name(), quoting),
-                "SYSTEMNAME" => format_command_line_argument(system.get_full_name(), quoting),
-                // the values written for a bare context (arguments quoted
-                // or escaped for the shell) keep that context inside the
-                // template's quotes (`as_bare`)
-                "GAMEINFOXML" => as_bare(
-                    write_game_info_xml(source, &format!("{temp_dir}/game.xml")),
-                    quoting,
-                ),
-                "CONTROLLERSCONFIG" if include_controllers => {
-                    as_bare(controllers::configure_emulators(temp_dir), quoting)
+                "SYSTEM" => PlaceholderValue::config(system.get_name()),
+                "EMULATOR" => PlaceholderValue::config(emulator.clone()),
+                "CORE" => PlaceholderValue::config(core.clone()),
+                "HOME" => PlaceholderValue::config(file_system_util::get_home_path()),
+                "GAMENAME" => PlaceholderValue::name(source.get_name()),
+                "SYSTEMNAME" => PlaceholderValue::name(system.get_full_name()),
+                "GAMEINFOXML" => {
+                    let file = write_game_info_xml(source, &format!("{temp_dir}/game.xml"));
+                    if file.is_empty() {
+                        PlaceholderValue::raw(String::new()).path()
+                    } else {
+                        PlaceholderValue::escaped_path(&file).path()
+                    }
                 }
+                "CONTROLLERSCONFIG" if include_controllers => {
+                    controllers::configure_emulators(temp_dir)
+                }
+                // the startup game's: filled in at boot
+                "CONTROLLERSCONFIG" => PlaceholderValue::kept(key),
                 // Batocera installation: the netplay arguments (R3);
                 // empty elsewhere
-                "NETPLAY" => as_bare(netplay::argument(&net_play), quoting),
+                "NETPLAY" => PlaceholderValue::pieces(netplay::argument_pieces(&net_play)),
                 // Batocera's save states (K3, E7): its `emulatorlauncher`
                 // arguments as placeholders
                 "STATE_SLOT" | "STATE_FILE" | "AUTOSAVE" | "STATE_ARGS" => match &states {
-                    Some(states) => as_bare(states.expand(key)?, quoting),
-                    None => String::new(),
+                    Some(states) => states.value(key)?,
+                    None => PlaceholderValue::raw(String::new()),
                 },
                 // the options engine's (E6): `%OPTION:<key>%`,
                 // `%RETROARCHCONFIG%` (SEC-7: only a key without blanks is
                 // one, `%OPTION: "$(...) %%ROM%` is template text)
-                _ if key == "RETROARCHCONFIG" || is_option_key(key) => as_bare(
-                    custom_features::expand_command(
-                        &format!("%{key}%"),
-                        system.get_name(),
-                        &self.path,
-                    )
-                    .into_owned(),
-                    quoting,
-                ),
+                _ if key == "RETROARCHCONFIG" || is_option_key(key) => {
+                    let value =
+                        custom_features::placeholder_value(key, system.get_name(), &self.path)?;
+                    let value = PlaceholderValue::option(value);
+                    if key == "RETROARCHCONFIG" {
+                        value.path()
+                    } else {
+                        value
+                    }
+                }
                 _ => return None,
             })
         });
+        if let Some(refused) = &expansion.refused {
+            log::error!(
+                "Launch of \"{}\" refused: its %{}% value cannot stand where the command \
+                 template puts it ({}): {template}",
+                self.path,
+                refused.placeholder,
+                refused.why
+            );
+        } else if !expansion.repaired.is_empty() {
+            log::info!(
+                "Launch of \"{}\": %{}% given ES's backslashes where its text would not hold",
+                self.path,
+                expansion.repaired.join("%, %")
+            );
+        }
 
         LaunchCommand {
-            command,
+            command: expansion.command,
             rom,
             basename,
             name,
@@ -1671,7 +1688,7 @@ impl FileData {
             // SEC-7: a line break in the path or the command would write
             // lines of their own into `batocera.conf` (another command run
             // at the next start). An empty command (a system without one,
-            // or a command the placeholder lexer refused, already logged)
+            // or a template refused by `expand_command`, already logged)
             // is stored as Batocera stores it: nothing runs at startup.
             if [command.as_str(), &self.path]
                 .iter()
@@ -1832,12 +1849,13 @@ impl FileData {
 /// What [`FileData::launch_command`] computes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchCommand {
-    /// `<command>` with its placeholders replaced.
+    /// `<command>` with its placeholders replaced: ES's text, repaired with
+    /// ES's backslashes where it would not hold ([`expand_command`]);
+    /// empty when the game cannot be launched with it.
     pub command: String,
     /// `%ROM%`: the path escaped for the shell.
     pub rom: String,
-    /// `%BASENAME%`: the file stem (the `game-start` event's, unescaped;
-    /// the command's is escaped by `escape_basename`).
+    /// `%BASENAME%`: the file stem (the `game-start` event's, unescaped).
     pub basename: String,
     /// `getName()`.
     pub name: String,
@@ -1856,136 +1874,16 @@ pub const STARTUP_GAME_CMD_KEY: &str = "global.bootgame.cmd";
 /// command: `mister:<MGL or MRA path>`.
 pub const MISTER_STARTUP_PREFIX: &str = "mister:";
 
-/// The stored startup command at boot: its `%CONTROLLERSCONFIG%`
-/// replaced by `controllers` (the players' arguments, known then),
-/// escaped for the quoting it is in as at a launch ([`expand_command`]);
-/// empty when refused.
-///
-/// Batocera bug fixed (SEC-7): replaced as plain text, the arguments
-/// (a pad's name, from its USB or Bluetooth device) ran commands inside
-/// the template's quotes, and a copy of the placeholder inside a game's
-/// name was replaced too.
-///
-/// The stored command was checked against the accepted grammar when it was
-/// stored, and holds the values' own escapes (ES's backslashes in a bare
-/// `%ROM%`): it is only read for its quotes here, nothing refused.
-pub fn expand_startup_command(command: &str, controllers: &str) -> String {
-    expand_with(
-        command,
-        shell_lexer::ShellLexer::lenient(),
-        |key, quoting| {
-            (key == "CONTROLLERSCONFIG").then(|| as_bare(controllers.to_owned(), quoting))
-        },
-    )
-}
-
 /// STOP LAUNCHING THIS GAME AT STARTUP. The caller saves the settings.
 pub fn clear_startup_game() {
     system_conf::set(STARTUP_GAME_PATH_KEY, "");
     system_conf::set(STARTUP_GAME_CMD_KEY, "");
 }
 
-/// Expands the `%NAME%` placeholders of a `<command>` in one pass: `value`
-/// gives the text of a placeholder, `None` for an unknown one (kept as
-/// is). A replaced value is never scanned again.
-///
-/// The placeholders of [`FileData::launch_command`]:
-///
-/// | Placeholder | Value |
-/// |---|---|
-/// | `%ROM%`, `%BASENAME%`, `%ROM_RAW%` | ES's, escaped for the quotes the shell is in there (`%ROM_RAW%` too, raw in ES) |
-/// | `%SYSTEM%`, `%SYSTEMNAME%` | the system's name, its full name (quoted for the shell, or escaped for the template's own quotes) |
-/// | `%EMULATOR%`, `%CORE%` | the game's emulator and core (E1, D9) |
-/// | `%HOME%` | the home folder |
-/// | `%GAMENAME%` | the game's name (quoted for the shell, or escaped for the template's own quotes) |
-/// | `%GAMEINFOXML%` | `/tmp/game.xml`, the game written as a one-entry gamelist |
-/// | `%CONTROLLERSCONFIG%` | the players' controllers (E12), see [`controllers`] |
-/// | `%NETPLAY%` | Batocera's netplay arguments on a Batocera installation ([`netplay`]), nothing elsewhere |
-/// | `%STATE_SLOT%` | the save-state slot the emulator loads from or saves into (Batocera's `-state_slot`), `""` when none (K3) |
-/// | `%STATE_FILE%` | the save state to load, escaped for the shell (`-state_file`), `""` when none |
-/// | `%AUTOSAVE%` | `1` (load the auto save), `0` (a new game without it), `""` |
-/// | `%STATE_ARGS%` | Batocera's arguments as one string: `-state_slot 2 -state_file "..."` (`save_states::LaunchPlaceholders`) |
-/// | `%OPTION:<key>%` | the game's value of an option (game, system, then `global.`), quoted for the shell (`custom_features::expand_command`) |
-/// | `%RETROARCHCONFIG%` | a RetroArch config file with the game's `retroarch.` options, for `--appendconfig` (`custom_features::expand_command`) |
-///
-/// ES bug fixed: ES replaced its placeholders one after the other, so a
-/// path holding `%BASENAME%` was expanded again.
-///
-/// `value` also gets the quoting the shell is in where the placeholder
-/// starts ([`Quoting`]: bare, `'...'` or `"..."`), so that a value is
-/// escaped for it, as [`shell_lexer`] reads the line, the values inserted
-/// before included (a raw value, or ES's `\'` in a bare `%ROM%`, opens or
-/// closes quotes).
-///
-/// SEC-7, fail closed: a template that expands a placeholder is refused
-/// whole (an error is logged and the command is empty: the game does not
-/// launch) when it holds anything outside [`shell_lexer`]'s accepted
-/// grammar (plain words, `'...'`, `"..."`, `$NAME`, `${NAME}`, `;`, `&`,
-/// `&&`, `||`, `|`, newlines, plain redirections, comments), anywhere in
-/// it. A template without placeholders is not read: ES runs it as
-/// written.
-///
-/// Not covered: a template evaluating its own text again
-/// (`sh -c "emu '%ROM%'"`, `su -c`, `ssh`) is read here as one shell reads it;
-/// the inner shell sees other quotes; neither does a value given to
-/// another interpreter (`awk`, `sed`, `perl -e`, `python -c`,
-/// `xargs sh -c`, `find -exec` with a bare split value): the template's
-/// responsibility.
-pub fn expand_command(
-    template: &str,
-    value: impl FnMut(&str, Quoting) -> Option<String>,
-) -> String {
-    expand_with(template, shell_lexer::ShellLexer::default(), value)
-}
-
-/// [`expand_command`] read by `lexer` (the grammar checked or not).
-fn expand_with(
-    template: &str,
-    mut lexer: shell_lexer::ShellLexer,
-    mut value: impl FnMut(&str, Quoting) -> Option<String>,
-) -> String {
-    let mut out = String::with_capacity(template.len() + 64);
-    let mut rest = template;
-    while let Some(start) = rest.find('%') {
-        out.push_str(&rest[..start]);
-        lexer.read(&rest[..start]);
-        let after = &rest[start + 1..];
-        let Some(end) = after.find('%') else {
-            rest = &rest[start..];
-            break;
-        };
-        // (the state as it is where the placeholder starts; a refusal is
-        // decided once the whole template is read)
-        let mut probe = lexer.clone();
-        let quoting = probe.placeholder();
-        match value(&after[..end], quoting) {
-            Some(v) => {
-                lexer = probe;
-                out.push_str(&v);
-                // the shell's state after the value: a raw value (or ES's
-                // `\'`) may open or close quotes, and the later
-                // placeholders are escaped for the state the shell is in
-                lexer.read_value(&v);
-                rest = &after[end + 1..];
-            }
-            None => {
-                // not a placeholder: its closing '%' may open the next one
-                out.push('%');
-                lexer.read("%");
-                rest = after;
-            }
-        }
-    }
-    out.push_str(rest);
-    lexer.read(rest);
-    if let Err(why) = lexer.finish() {
-        log::error!(
-            "Launch command refused: it holds {why} (see the accepted grammar): {template}"
-        );
-        return String::new();
-    }
-    out
-}
+pub use command_text::{
+    CONTROLLERS_PLACEHOLDER, Expansion, Piece, PlaceholderValue, Refused, es_escaped_path,
+    expand_command, expand_startup_command,
+};
 
 /// `OPTION:` followed by a key (at least one character, none of them a
 /// blank or `%`): a `%OPTION:<key>%` placeholder.
@@ -1994,131 +1892,12 @@ fn is_option_key(key: &str) -> bool {
         .is_some_and(|k| !k.is_empty() && !k.chars().any(|c| c.is_whitespace() || c == '%'))
 }
 
-/// The quotes a `<command>` template has opened where a placeholder
-/// starts.
-pub use crate::core::utils::file_system_util::Quoting;
-
-/// `text` inside a template's double quotes: `\`, `$`, `` ` `` and `"`
-/// escaped by a backslash (the characters the shell interprets there).
-fn escape_in_double_quotes(text: &str, out: &mut String) {
-    for c in text.chars() {
-        if matches!(c, '\\' | '$' | '`' | '"') {
-            out.push('\\');
-        }
-        out.push(c);
-    }
-}
-
-/// A value written for a bare context (arguments already quoted or escaped
-/// for the shell), where the template has opened `quoting`: its quotes are
-/// closed before the value and reopened after it, so the shell reads the
-/// value as it would bare (a `'` of an option's value no longer closes the
-/// template's single quotes).
-fn as_bare(value: String, quoting: Quoting) -> String {
-    match quoting {
-        Quoting::Bare => value,
-        Quoting::Single => format!("'{value}'"),
-        Quoting::Double => format!("\"{value}\""),
-    }
-}
-
-/// `text` inside a template's single quotes: each `'` closed, escaped and
-/// reopened (`'\''`).
-fn escape_in_single_quotes(text: &str) -> String {
-    text.replace('\'', "'\\''")
-}
-
-/// `%BASENAME%` in a `<command>`, escaped for the template's `quoting`.
-///
-/// ES bug fixed: ES inserted the stem raw, so a ROM named `$(reboot).zip`,
-/// ``a`reboot`.zip`` or `a;reboot.zip` ran `reboot` when its command used
-/// `%BASENAME%`. The program receives the stem as is inside the
-/// `"%BASENAME%"` that templates write around it (the usual MAME-family
-/// form) and inside `'%BASENAME%'`. Bare, the shell syntax is escaped by a
-/// backslash (`\`, `$`, `` ` ``, `"`, `'`, `;`, `|`, `&`, `(`, `)`, `<`,
-/// `>`, `#` (a comment at a word's start, where a backslash-newline is
-/// text: the next line ran), the expansions `~ = * ? [ ] { } !` and the
-/// control characters: an escaped newline joins the words around it, as
-/// a line continuation), and the stem is still split into words at its
-/// spaces: ES quirk kept, templates rely on adding their own quotes. The
-/// `game-start` event receives the raw stem (the event quotes its
-/// arguments itself). `%ROM_RAW%` is escaped the same way.
-fn escape_basename(stem: &str, quoting: Quoting) -> String {
-    let mut escaped = String::with_capacity(stem.len() + 4);
-    match quoting {
-        Quoting::Double => escape_in_double_quotes(stem, &mut escaped),
-        Quoting::Single => return escape_in_single_quotes(stem),
-        Quoting::Bare => {
-            for c in stem.chars() {
-                if matches!(
-                    c,
-                    '\\' | '$'
-                        | '`'
-                        | '"'
-                        | '\''
-                        | ';'
-                        | '|'
-                        | '&'
-                        | '('
-                        | ')'
-                        | '<'
-                        | '>'
-                        | '#'
-                        | '~'
-                        | '='
-                        | '*'
-                        | '?'
-                        | '['
-                        | ']'
-                        | '{'
-                        | '}'
-                        | '!'
-                ) || c.is_ascii_control()
-                {
-                    escaped.push('\\');
-                }
-                escaped.push(c);
-            }
-        }
-    }
-    escaped
-}
-
-/// `formatCommandLineArgument(name)`: `"` escaped, the whole quoted when
-/// it has a space.
-///
-/// Batocera bug fixed: only `"` was escaped and only a name with a space
-/// quoted, so `$( )` and `` ` `` (expanded inside double quotes) and a
-/// spaceless `;` or `|` ran commands from a scraped or edited game name.
-/// A name with any character the shell could interpret is quoted, with
-/// `\`, `"`, `$` and `` ` `` escaped inside: the emulator receives the same
-/// argument for every name that worked before. A template that quotes the
-/// placeholder itself (`"%GAMENAME%"`, `'%GAMENAME%'`, `"--title=%GAMENAME%"`)
-/// gets the name escaped for its quotes, without quotes of its own: the
-/// added quotes closed the template's, so `a;reboot` ran `reboot`.
-fn format_command_line_argument(name: &str, quoting: Quoting) -> String {
-    match quoting {
-        Quoting::Bare => {
-            let plain =
-                |b: u8| !b.is_ascii() || b.is_ascii_alphanumeric() || b"._/:+,@%=-".contains(&b);
-            if name.bytes().all(plain) {
-                name.to_owned()
-            } else {
-                crate::core::scripting::shell_quote(name)
-            }
-        }
-        Quoting::Double => {
-            let mut escaped = String::with_capacity(name.len() + 4);
-            escape_in_double_quotes(name, &mut escaped);
-            escaped
-        }
-        Quoting::Single => escape_in_single_quotes(name),
-    }
-}
+#[cfg(test)]
+use command_text::format_command_line_argument;
 
 /// `saveToXml(game, file, fullPaths)` for `%GAMEINFOXML%`: the game as a
-/// one-entry gamelist with absolute paths; the escaped file path, or `""`
-/// (and no file) when the game has nothing but its default name.
+/// one-entry gamelist with absolute paths; the file's path, or `""` (and
+/// no file) when the game has nothing but its default name.
 fn write_game_info_xml(game: &FileData, file: &str) -> String {
     use crate::app::meta_data::XmlForm;
     use crate::core::utils::xml_writer::Document;
@@ -2164,7 +1943,7 @@ fn write_game_info_xml(game: &FileData, file: &str) -> String {
 
     // in /tmp: a link another user planted there is replaced, not followed
     match file_system_util::write_file_atomic_no_follow(file, doc.save().as_bytes()) {
-        Ok(()) => file_system_util::get_escaped_path(file),
+        Ok(()) => file.to_owned(),
         Err(e) => {
             log::error!("Error saving metadata to \"{file}\": {e}");
             String::new()
@@ -2457,43 +2236,66 @@ pub mod controllers {
 
     /// The command-line arguments of the players: `-p<n>index`, `guid`,
     /// `name`, `devicepath` (when the device has one), `nbbuttons`,
-    /// `nbhats`, `nbaxes`.
+    /// `nbhats`, `nbaxes`, each followed by its value.
     ///
     /// Batocera 43's launcher opens each pad by `-p<n>devicepath` (its
     /// `evmapy` hotkeys fail without it); the ES source this port follows
     /// predates the argument. It is left out for a device known only by its
     /// `index@guid` key.
-    pub fn command_line(players: &[Option<PlayerDevice>]) -> String {
-        let mut command = String::new();
+    ///
+    /// Batocera's text: each followed by a space, the name between double
+    /// quotes as is.
+    ///
+    /// Batocera bug fixed (SEC-7): the name (the USB product string or the
+    /// Bluetooth device name) went into the double quotes as is, so `$( )`,
+    /// `` ` `` or a `"` in it ran commands. The text stays Batocera's, with
+    /// backslashes added where it would not hold, or the launch is refused
+    /// (`expand_command`).
+    pub fn command_value(players: &[Option<PlayerDevice>]) -> PlaceholderValue {
+        let mut pieces = Vec::new();
+        let mut argument = |name: String, value: Piece| {
+            pieces.extend([Piece::literal(name + " "), value, Piece::literal(" ")]);
+        };
         for (i, device) in players.iter().enumerate() {
             let Some(d) = device else { continue };
             let p = i + 1;
-            // Batocera bug fixed: the name (the USB product string or the
-            // Bluetooth device name) went into the double quotes unescaped,
-            // so `$( )`, `` ` `` or a `"` in it ran commands; `\`, `"`, `$`
-            // and `` ` `` are escaped (the launcher gets the same name)
-            command += &format!(
-                "-p{p}index {} -p{p}guid {} -p{p}name {} ",
-                d.index,
-                d.guid,
-                crate::core::scripting::shell_quote(&d.name)
-            );
+            argument(format!("-p{p}index"), Piece::literal(d.index.to_string()));
+            argument(format!("-p{p}guid"), Piece::raw(d.guid.clone()));
+            argument(format!("-p{p}name"), Piece::quoted(d.name.clone()));
             if d.device_path.starts_with('/') {
-                command += &format!("-p{p}devicepath {} ", d.device_path);
+                argument(
+                    format!("-p{p}devicepath"),
+                    Piece::raw(d.device_path.clone()),
+                );
             }
-            command += &format!(
-                "-p{p}nbbuttons {} -p{p}nbhats {} -p{p}nbaxes {} ",
-                d.nb_buttons, d.nb_hats, d.nb_axes
+            argument(
+                format!("-p{p}nbbuttons"),
+                Piece::literal(d.nb_buttons.to_string()),
+            );
+            argument(
+                format!("-p{p}nbhats"),
+                Piece::literal(d.nb_hats.to_string()),
+            );
+            argument(
+                format!("-p{p}nbaxes"),
+                Piece::literal(d.nb_axes.to_string()),
             );
         }
-        command
+        PlaceholderValue::pieces(pieces)
     }
 
-    /// `configureEmulators()`: the players' arguments; their mappings are
-    /// written to `<temp_dir>/es_input_players.cfg` for the launcher.
-    pub fn configure_emulators(temp_dir: &str) -> String {
+    /// Batocera's text of [`command_value`].
+    pub fn command_line(players: &[Option<PlayerDevice>]) -> String {
+        command_value(players).text()
+    }
+
+    /// `configureEmulators()`: the players' arguments ([`command_value`]);
+    /// their mappings are written to `<temp_dir>/es_input_players.cfg` for
+    /// the launcher.
+    pub fn configure_emulators(temp_dir: &str) -> PlaceholderValue {
         let players = assign_players(devices(), settings::get_string);
-        let command = command_line(&players);
+        let value = command_value(&players);
+        let command = value.text();
 
         let mut doc = crate::core::utils::xml_writer::Document::new();
         let root = doc.append_child("inputList");
@@ -2509,7 +2311,7 @@ pub mod controllers {
         }
 
         log::info!("Configure emulators command : {command}");
-        command
+        value
     }
 }
 
@@ -2870,6 +2672,7 @@ mod memory_tests {
     }
 }
 
+mod command_text;
 pub mod netplay;
 mod shell_lexer;
 

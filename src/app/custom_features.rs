@@ -1386,61 +1386,28 @@ pub fn mgl_options_of(options: &[(String, String)]) -> Vec<MglOption> {
         .collect()
 }
 
-/// Expands the option placeholders of a `<command>` for a game:
+/// The value of an options placeholder of a `<command>` for a game, `key`
+/// without its `%` (`None` for another placeholder):
 ///
-/// * `%RETROARCHCONFIG%`: writes [`retroarch_config`] of the game's
-///   options to [`retroarch_config_path`] and puts the path;
-/// * `%OPTION:<key>%`: the game's value of `<key>` ([`option_value`]),
-///   quoted for the shell; nothing when unset.
+/// * `RETROARCHCONFIG`: writes [`retroarch_config`] of the game's options
+///   to [`retroarch_config_path`] and gives the path;
+/// * `OPTION:<key>`: the game's value of `<key>` ([`option_value`]), `""`
+///   when unset.
 ///
-/// Values put in the command are not expanded again. A command without
-/// these placeholders is returned as is: nothing is read or written.
-/// `system` is the game's own system (the source system of a collection
-/// entry).
-pub fn expand_command<'a>(command: &'a str, system: &str, game_path: &str) -> Cow<'a, str> {
-    let has_options = command.contains(OPTION_TAG);
-    let has_retroarch = command.contains(RETROARCH_CONFIG_TAG);
-    if !has_options && !has_retroarch {
-        return Cow::Borrowed(command);
-    }
-
-    let mut out = command.to_owned();
-    if has_retroarch {
+/// The launch command passes the value as one argument (none when empty,
+/// SEC-7: in a shell variable, see `file_data::expand_command`). `system`
+/// is the game's own system (the source system of a collection entry).
+pub fn placeholder_value(key: &str, system: &str, game_path: &str) -> Option<String> {
+    if key == &RETROARCH_CONFIG_TAG[1..RETROARCH_CONFIG_TAG.len() - 1] {
         let path = retroarch_config_path();
         let text = retroarch_config(&game_options(system, game_path));
         if let Err(e) = std::fs::write(&path, text) {
             log::error!("Could not write {}: {e}", path.display());
         }
-        out = out.replace(RETROARCH_CONFIG_TAG, &shell_quote(&path.to_string_lossy()));
+        return Some(path.to_string_lossy().into_owned());
     }
-    if has_options {
-        out = expand_option_tags(&out, |key| option_value(system, game_path, key));
-    }
-    Cow::Owned(out)
-}
-
-/// Replaces each `%OPTION:<key>%` (a key without spaces) by
-/// `shell_quote(lookup(key))`, left to right; inserted text is not
-/// scanned again.
-pub fn expand_option_tags(command: &str, mut lookup: impl FnMut(&str) -> String) -> String {
-    let mut out = String::with_capacity(command.len());
-    let mut rest = command;
-    while let Some(i) = rest.find(OPTION_TAG) {
-        out.push_str(&rest[..i]);
-        let after = &rest[i + OPTION_TAG.len()..];
-        match after.find('%') {
-            Some(j) if j > 0 && !after[..j].contains(char::is_whitespace) => {
-                out.push_str(&shell_quote(&lookup(&after[..j])));
-                rest = &after[j + 1..];
-            }
-            _ => {
-                out.push_str(OPTION_TAG);
-                rest = after;
-            }
-        }
-    }
-    out.push_str(rest);
-    out
+    let option = key.strip_prefix(&OPTION_TAG[1..])?;
+    Some(option_value(system, game_path, option))
 }
 
 /// A value as one shell word: as is when it only has safe characters,
@@ -1843,51 +1810,23 @@ mod tests {
     }
 
     #[test]
-    fn option_tags() {
-        let lookup = |k: &str| match k {
-            "fs" => "--fullscreen".to_owned(),
-            "name" => "My %OPTION:fs% Name".to_owned(),
-            _ => String::new(),
-        };
-        assert_eq!(
-            expand_option_tags(
-                "emu %OPTION:fs% %OPTION:unset% -n %OPTION:name% %ROM%",
-                lookup
-            ),
-            "emu --fullscreen  -n 'My %OPTION:fs% Name' %ROM%"
-        );
-        // not a tag: kept as is
-        assert_eq!(expand_option_tags("a %OPTION:% b", lookup), "a %OPTION:% b");
-        assert_eq!(
-            expand_option_tags("a %OPTION:x y% %OPTION:fs", lookup),
-            "a %OPTION:x y% %OPTION:fs"
-        );
-    }
-
-    #[test]
-    fn commands_without_placeholders_are_untouched() {
-        // no lock needed: nothing is read
-        let cmd = "retroarch -L core.so %ROM%";
-        assert!(matches!(
-            expand_command(cmd, "snes", "/r/a.zip"),
-            Cow::Borrowed(c) if c == cmd
-        ));
-    }
-
-    #[test]
-    fn commands_with_placeholders() {
+    fn placeholder_values() {
         let _env = Env::new();
         system_conf::set("snes.retroarch.video_smooth", "true");
         system_conf::set("snes.args", "-x 1");
-        let cmd = "retroarch --appendconfig %RETROARCHCONFIG% %OPTION:args% %ROM%";
-        let out = expand_command(cmd, "snes", "/r/a.zip");
+        assert_eq!(
+            placeholder_value("OPTION:args", "snes", "/r/a.zip").as_deref(),
+            Some("-x 1")
+        );
+        assert_eq!(
+            placeholder_value("OPTION:unset", "snes", "/r/a.zip").as_deref(),
+            Some("")
+        );
+        assert_eq!(placeholder_value("ROM", "snes", "/r/a.zip"), None);
         let path = retroarch_config_path();
         assert_eq!(
-            out,
-            format!(
-                "retroarch --appendconfig {} '-x 1' %ROM%",
-                shell_quote(&path.to_string_lossy())
-            )
+            placeholder_value("RETROARCHCONFIG", "snes", "/r/a.zip"),
+            Some(path.to_string_lossy().into_owned())
         );
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.ends_with("video_smooth = \"true\"\n"));
