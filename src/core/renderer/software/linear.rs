@@ -309,8 +309,9 @@ mod tests {
 
     /// More quads than the kept set-ups (`SETUPS`), magnified and
     /// minified, clamped and tiled, narrower than a window or not, drawn
-    /// band by band in turn with this loop, twice (the second frame finds
-    /// the set-ups kept): each band what the general loop draws.
+    /// band by band in turn with this loop, each band in two pieces cut at
+    /// a random column, twice (the second frame finds set-ups kept): each
+    /// piece what the general loop draws.
     #[test]
     fn bands_and_kept_setups_draw_what_the_general_loop_draws() {
         let (w, h) = (211, 97);
@@ -353,9 +354,15 @@ mod tests {
             for frame in 0..2 {
                 let mut got = base.clone();
                 for y in (0..h).step_by(band as usize) {
-                    for (cmd, verts) in list.iter() {
-                        let clip = Rect::new(0, y, w, band.min(h - y));
-                        draw(&mut Target::new(&mut got, w), clip, cmd, verts, &mut fast);
+                    // two pieces side by side, cut anywhere: the same quads
+                    // over other columns (their set-ups are not the kept
+                    // ones)
+                    let x = rng.below(w as u32 + 1) as i32;
+                    let rows = band.min(h - y);
+                    for clip in [Rect::new(0, y, x, rows), Rect::new(x, y, w - x, rows)] {
+                        for (cmd, verts) in list.iter() {
+                            draw(&mut Target::new(&mut got, w), clip, cmd, verts, &mut fast);
+                        }
                     }
                 }
                 assert!(got == want, "round {round} frame {frame} band {band}");
