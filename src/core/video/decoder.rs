@@ -303,7 +303,8 @@ impl Session {
     }
 
     /// Plays the file again from the start (loop); `keep_audio == false`
-    /// drops the sound.
+    /// drops the sound. The pictures still queued are not shown any more
+    /// ([`show_due_frame`](Self::show_due_frame)).
     pub fn restart(&self, keep_audio: bool) {
         let mut s = lock(&self.state);
         if !keep_audio {
@@ -352,6 +353,16 @@ impl Session {
     pub fn show_due_frame(&self, show: impl FnOnce(&mut Frame)) -> bool {
         let frame = {
             let mut s = lock(&self.state);
+            // Quality fix: a restart the thread has not taken yet left the
+            // previous loop's pictures queued, due on the previous loop's
+            // clock: one shown made the player start the sound
+            // (`ring.start`), which the thread's restart then stopped
+            // (`AudioRing::clear`): the loop played without sound, and the
+            // ring, never started again, held the decoder once full. None
+            // is due until the thread dropped them.
+            if s.restart.is_some() {
+                return false;
+            }
             let now = self.now_us();
             let s = &mut *s;
             if s.paused_at.is_none()
@@ -924,7 +935,8 @@ mod tests {
         let ring = AudioRing::new();
         ring.start();
         s.play(16, 12, Some(ring.clone()));
-        let deadline = Instant::now() + Duration::from_secs(10);
+        // (a safety net: each pass waits for the decoder, not for a time)
+        let deadline = Instant::now() + crate::test_support::WAIT;
         for pass in 0..2 {
             let mut first = None;
             while first.is_none() && Instant::now() < deadline {
@@ -943,7 +955,8 @@ mod tests {
                 ring.pull(&mut buf[..n * 2]);
                 std::thread::sleep(Duration::from_millis(5));
             }
-            // looped: from the start time again
+            // looped: from the start time again (the pictures of this loop
+            // still queued are not shown any more)
             s.restart(true);
         }
         s.stop();

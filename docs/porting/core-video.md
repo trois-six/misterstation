@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:31:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T22:39:40Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -187,6 +187,12 @@ configuration as ES builds that file.
   `handle_looping` asks `VideoBase::on_end_reached` (Batocera's `loops`
   and end callback), then re-evaluates `setMuteMode` and restarts it (seek
   to the start, decoders flushed), like VLC's `set_media` + `play`.
+  From the `restart` call until the decoder thread takes it, no picture
+  is due (`show_due_frame`): the end of the previous loop, still queued,
+  is dropped by the thread. (Quality fix: one shown in between made the
+  player start the sound ring, which the thread's restart then stopped:
+  the loop played without sound and the decoder stalled once the ring
+  was full. Seen as a flake of the start time test under load.)
 * Pause (Batocera, a menu above the video): the session's clock stops,
   the decoder fills its queue and waits, the sound output is released;
   resuming shifts the clock by the pause.
