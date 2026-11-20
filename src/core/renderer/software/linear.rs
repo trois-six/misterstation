@@ -275,11 +275,18 @@ mod tests {
     }
 
     /// An RGBA texture of random texels (`alpha`: their alpha, or random).
+    /// (Random alphas are biased to 0 and 255, which the interleaved
+    /// loop skipped and copied.)
     fn texture(rng: &mut Rng, (w, h): (u32, u32), repeat: bool, alpha: Option<u8>) -> TextureRef {
         let data: Vec<u8> = (0..w * h)
             .flat_map(|_| {
                 let c = rng.next().to_le_bytes();
-                [c[0], c[1], c[2], alpha.unwrap_or(c[3])]
+                let random = match c[3] % 4 {
+                    0 => 0,
+                    1 => 255,
+                    _ => c[3],
+                };
+                [c[0], c[1], c[2], alpha.unwrap_or(random)]
             })
             .collect();
         Texture::new(TextureType::Rgba, true, repeat, w, h, Some(&data))
@@ -372,6 +379,131 @@ mod tests {
             }
         }
         force(None);
+    }
+
+    /// Draws `cmds` in turn through one `Columns` with this loop, each over
+    /// the same frame, each compared with the general loop.
+    fn draw_each_like_the_general_loop(cmds: &[DrawCmd], (w, h): (i32, i32), what: &str) {
+        let mut rng = Rng(0x11_7EA8_5E70_0002);
+        let mut fast = Columns::default();
+        force(Some(true));
+        let base: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
+        let list = DisplayList::from_cmds(cmds);
+        let clip = Rect::new(0, 0, w, h);
+        for (i, (cmd, verts)) in list.iter().enumerate() {
+            let (mut got, mut want) = (base.clone(), base.clone());
+            prepare(cmd, verts, clip);
+            draw_quads(&mut Target::new(&mut want, w), clip, cmd, verts, None);
+            draw(&mut Target::new(&mut got, w), clip, cmd, verts, &mut fast);
+            assert!(got == want, "{what}: quad {i}");
+        }
+        force(None);
+    }
+
+    /// Pairs of quads that differ by one input of the kept set-ups' key
+    /// only (the texture's wrapping, its width, `du_dx`, `u0`, a sub-pixel
+    /// `x0` over the same pixel columns), drawn one after the other: the
+    /// second never takes the first one's set-up.
+    #[test]
+    fn each_input_of_the_setups_key_counts() {
+        let mut rng = Rng(0x11_7EA8_5E70_0003);
+        let (clamped, tiled) = (
+            texture(&mut rng, (20, 6), false, None),
+            texture(&mut rng, (20, 6), true, None),
+        );
+        let wider = texture(&mut rng, (21, 6), false, None);
+        let pos = [3.0, 2.0, 43.0, 14.0];
+        let q = |tex: &TextureRef, pos: [f32; 4], u0: f32, u1: f32| {
+            quad(tex, pos, [u0, 0.0, u1, 1.0], 0xFFFF_FFFF, true)
+        };
+        let pairs = [
+            (
+                "repeat",
+                [q(&clamped, pos, -0.5, 1.5), q(&tiled, pos, -0.5, 1.5)],
+            ),
+            (
+                "width",
+                [q(&clamped, pos, 0.0, 1.0), q(&wider, pos, 0.0, 1.0)],
+            ),
+            (
+                "du_dx",
+                [q(&clamped, pos, 0.25, 1.25), q(&clamped, pos, 0.25, 1.0)],
+            ),
+            (
+                "u0",
+                [q(&clamped, pos, 0.25, 1.25), q(&clamped, pos, 0.5, 1.5)],
+            ),
+            (
+                "x0",
+                [
+                    q(&clamped, [10.25, 2.0, 40.25, 14.0], 0.0, 1.0),
+                    q(&clamped, [10.5, 2.0, 40.5, 14.0], 0.0, 1.0),
+                ],
+            ),
+        ];
+        for (what, pair) in &pairs {
+            draw_each_like_the_general_loop(pair, (64, 24), what);
+        }
+    }
+
+    /// Tiled textures 16 to 20 texels wide: groups of columns wrapping
+    /// inside the wider ones take their taps one by one (spill); and
+    /// footprints just below 2, where float rounding can reach 16 taps.
+    #[test]
+    fn groups_whose_taps_do_not_fit_a_window_draw_what_the_general_loop_draws() {
+        let mut rng = Rng(0x11_7EA8_5E70_0004);
+        for tw in 16..=20 {
+            let tex = texture(&mut rng, (tw, 5), true, None);
+            let (x0, y0) = (rng.coord(0.0, 1.0), rng.coord(0.0, 1.0));
+            let pw = tw as f32 * 1.1 * 4.0;
+            let cmd = quad(
+                &tex,
+                [x0, y0, x0 + pw, y0 + 9.0],
+                [0.3, 0.0, 4.3, 1.0],
+                0xFFFF_FFFF,
+                true,
+            );
+            draw_each_like_the_general_loop(&[cmd], (100, 12), "tiled");
+            // the same, checking the spill was taken
+            let mut fast = Columns::default();
+            force(Some(true));
+            let list = DisplayList::from_cmds(&[quad(
+                &tex,
+                [x0, y0, x0 + pw, y0 + 9.0],
+                [0.3, 0.0, 4.3, 1.0],
+                0xFFFF_FFFF,
+                true,
+            )]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            let clip = Rect::new(0, 0, 100, 12);
+            let mut frame = vec![0xFF00_0000; 1200];
+            draw(
+                &mut Target::new(&mut frame, 100),
+                clip,
+                cmd,
+                verts,
+                &mut fast,
+            );
+            force(None);
+            // (16 texels: a wrapping group still fits the window from 0)
+            let spilled = !fast.linear.setups[0].spill.is_empty();
+            assert_eq!(spilled, tw > 16, "{tw} texels");
+        }
+        // minified by 1.99 (ES), clamped and tiled
+        let cmds: Vec<DrawCmd> = [false, true]
+            .into_iter()
+            .map(|repeat| {
+                let tex = texture(&mut rng, (199, 7), repeat, None);
+                quad(
+                    &tex,
+                    [0.4, 0.3, 100.4, 4.3],
+                    [0.0, 0.0, 1.0, 1.0],
+                    rng.next(),
+                    false,
+                )
+            })
+            .collect();
+        draw_each_like_the_general_loop(&cmds, (101, 6), "minified");
     }
 
     /// A set-up whose fill panics (caught by an unwind: the helper thread
