@@ -27,9 +27,14 @@
 //! the key keeps its area, which [`super::SoftwareBackend`] checks before
 //! splitting.
 //!
-//! Free when unused: the old commands past the prefix are walked once per
-//! frame that repaints (stopping as soon as they cover every dirty
-//! rectangle), into rectangles on the stack.
+//! It also relies on the frame holding the previous list drawn at full
+//! size, which [`super::SoftwareBackend`] tracks (`frame_is_prev`): when
+//! another frame was shown, the next one is repainted whole.
+//!
+//! Free when unused: nothing is done unless the new list has commands past
+//! the prefix and the repaint is at least [`MIN_PIXELS`]; then the old
+//! commands past the prefix are walked once (stopping as soon as they
+//! cover every dirty rectangle), into rectangles on the stack.
 
 use super::layer_cache::subtract;
 use super::{DirtyRects, DisplayList, Rect, area};
@@ -42,7 +47,31 @@ const MAX_REST: usize = 2 * DirtyRects::MAX;
 
 /// Parts smaller than this are replayed with the rest of their
 /// rectangle: each part costs a walk of the display list per band.
-const MIN_PIXELS: u64 = if cfg!(test) { 1 } else { 4096 };
+/// Repaints smaller than this are not split at all.
+const MIN_PIXELS: u64 = 4096;
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: another [`MIN_PIXELS`] on this thread.
+    pub(super) static TEST_MIN_PIXELS: std::cell::Cell<Option<u64>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// [`MIN_PIXELS`] (or the tests' own).
+fn min_pixels() -> u64 {
+    #[cfg(test)]
+    if let Some(n) = TEST_MIN_PIXELS.get() {
+        return n;
+    }
+    MIN_PIXELS
+}
+
+/// Whether a repaint of `pixels` may be worth [`split`]ting (the old
+/// commands past the prefix walked): not when it is smaller than a part
+/// would be.
+pub(super) fn worth(pixels: u64) -> bool {
+    pixels >= min_pixels()
+}
 
 /// A frame's dirty rectangles split by [`split`]. On the stack.
 pub(super) struct Split {
@@ -152,7 +181,7 @@ fn split_one(r: &Rect, tail: &[Rect], reserve: usize, out: &mut Split) -> bool {
     }
     let parts = &parts[..n];
     let pixels: u64 = parts.iter().map(area).sum();
-    if pixels < MIN_PIXELS || out.n_over + n > MAX_OVER {
+    if pixels < min_pixels() || out.n_over + n > MAX_OVER {
         return false;
     }
     out.over[out.n_over..out.n_over + n].copy_from_slice(parts);

@@ -17,9 +17,22 @@
 //! ([`super::mul255_channel`] is [`super::mul255`]) and the same blend
 //! ([`simd::over`]), bit for bit the general loop (tested in `software.rs`,
 //! `gradients_draw_what_the_general_loop_draws`).
+//!
+//! The `GL_LINEAR` rows use the interleaved byte-wise loop, not the NEON
+//! one of [`super::linear`]: its last pass ([`simd::lerp_tint_over`])
+//! takes one tint for the whole quad, and a tint per column would be a
+//! kernel of its own (assembly, kept only if measured faster on the
+//! DE10-Nano). Left for when a screen shows these bars to matter.
 
 use super::checked::CheckedCols;
 use super::{Columns, Quad, Sampler, Target, Texels, argb, lerp_col, lerp_tint_bytes, simd};
+
+#[cfg(test)]
+thread_local! {
+    /// The tests: quads drawn here, nearest and `GL_LINEAR`, on this
+    /// thread.
+    pub(super) static COUNTS: std::cell::Cell<[u64; 2]> = const { std::cell::Cell::new([0; 2]) };
+}
 
 /// Draws `quad` (left corners alike, right corners alike, blended
 /// source-over, sampling `sm`'s RGBA texels) into `t`. Returns false
@@ -56,6 +69,12 @@ pub(super) fn columns(
     };
     let tw = sm.w as usize;
     let texel_row = |y: u32| &p[y as usize * tw..][..tw];
+    #[cfg(test)]
+    COUNTS.with(|k| {
+        let mut v = k.get();
+        v[usize::from(quad.linear)] += 1;
+        k.set(v);
+    });
     if quad.linear {
         let weighted = cols.fill_linear(sm, quad);
         cols.tint.clear();

@@ -150,9 +150,12 @@ pub struct SoftwareBackend {
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
-    /// Tests: the parts drawn over the frame ([`appended`]).
+    /// Tests: the parts drawn over the frame ([`appended`]), and the
+    /// frames that skipped the split as too small.
     #[cfg(test)]
     test_over: u64,
+    #[cfg(test)]
+    test_small: u64,
 }
 
 impl SoftwareBackend {
@@ -181,6 +184,8 @@ impl SoftwareBackend {
             test_bands: None,
             #[cfg(test)]
             test_over: 0,
+            #[cfg(test)]
+            test_small: 0,
         }
     }
 
@@ -232,9 +237,17 @@ impl Backend for SoftwareBackend {
         // the pieces drawn: the dirty rectangles, cut where only commands
         // appended past the common prefix draw (drawn over the frame, see
         // `appended`; the frame's alpha byte is the key's: only while the
-        // key keeps its area) and where the layer cache holds part of them
+        // key keeps its area) and where the layer cache holds part of them.
+        // Free when nothing is appended past the prefix or the repaint is
+        // small. (`prefix` is `None` when the frame does not hold `prev`.)
         let mut split = appended::Split::default();
-        let over = prefix.filter(|_| key == prev.video_key_area());
+        let pixels: u64 = dirty.rects().iter().map(area).sum();
+        let appending = prefix.filter(|&p| list.cmds().len() > p && key == prev.video_key_area());
+        let over = appending.filter(|_| appended::worth(pixels));
+        #[cfg(test)]
+        {
+            self.test_small += u64::from(appending.is_some() && over.is_none() && pixels > 0);
+        }
         let replayed = match over {
             Some(p) if !dirty.is_empty() => {
                 appended::split(prev, p, dirty.rects(), &mut split);
@@ -264,7 +277,6 @@ impl Backend for SoftwareBackend {
             // present their bounding box (one present per frame, as
             // before) or only them
             let bounds = dirty.bounds();
-            let pixels: u64 = dirty.rects().iter().map(area).sum();
             let (rows, parallel) = (band_rows(self.width), parallel_pixels());
             #[cfg(test)]
             let (rows, parallel) = self.test_bands.unwrap_or((rows, parallel));
@@ -619,6 +631,8 @@ fn repaint(
     }
     let cmds = list.cmds();
     let mut i = first;
+    // the first command a run of flat layers may start at
+    let mut probe = first;
     while i < cmds.len() {
         if let Some((n, start)) = capture
             && i == n
@@ -638,7 +652,19 @@ fn repaint(
         // before all of them as before each one (a pixel still pending was
         // drawn by none of the layers before it)
         let end = capture.map_or(cmds.len(), |(n, _)| n);
-        if let Some(len) = flat::run(list, i, end, dirty, &mut cols.flat) {
+        let run = if i < probe {
+            None
+        } else {
+            match flat::run(list, i, end, dirty, &mut cols.flat) {
+                Ok(len) => Some(len),
+                Err(next) => {
+                    // no run starts before `next`
+                    probe = next;
+                    None
+                }
+            }
+        };
+        if let Some(len) = run {
             for cmd in &cmds[i..i + len] {
                 let clip = cmd.clip.intersect(&dirty);
                 let r = cmd.bounds.intersect(&clip);
@@ -4047,6 +4073,9 @@ mod tests {
         let mut cmds: Vec<DrawCmd> = Vec::new();
         let mut prev = DisplayList::new();
         let (mut split, mut presented) = (0, 0);
+        // flat runs and parts drawn over the frame whatever their size
+        flat::TEST_MIN_PIXELS.set(Some(1));
+        appended::TEST_MIN_PIXELS.set(Some(1));
         for i in 0..3000 {
             if i % 200 == 0 {
                 // a new screen
@@ -4101,6 +4130,8 @@ mod tests {
             );
             prev = list;
         }
+        flat::TEST_MIN_PIXELS.set(None);
+        appended::TEST_MIN_PIXELS.set(None);
         // (the cases under test are common)
         assert!(split > 200, "{split}");
         assert!(presented > 2000, "{presented}");
@@ -4471,6 +4502,7 @@ mod tests {
         let (w, h) = (67, 53);
         let mut rng = Rng(0x00C0_10E5_4A5C);
         let mut fast = Columns::default();
+        gradient::COUNTS.set([0; 2]);
         for i in 0..4000 {
             let mut cmd = random_quad(&mut rng, w, h);
             if rng.below(2) == 0 {
@@ -4520,6 +4552,10 @@ mod tests {
             draw_quads(&mut Target::new(&mut y, w), cmd.clip, cmd, verts, None);
             assert!(x == y, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
         }
+        // (the column tints are taken, nearest and `GL_LINEAR`)
+        let [nearest, linear] = gradient::COUNTS.get();
+        assert!(nearest > 50, "{nearest}");
+        assert!(linear > 15, "{linear}");
     }
 
     /// Rotated quads and triangles: `triangle::draw` (row spans, flat
@@ -5139,6 +5175,10 @@ mod tests {
         let screen = Rect::new(0, 0, w, h);
         let mut rng = Rng(seed);
         let (mut copies, mut saves) = (0, 0);
+        // flat runs (on this thread) and parts drawn over the frame
+        // whatever their size, with the cache
+        flat::TEST_MIN_PIXELS.set(Some(1));
+        appended::TEST_MIN_PIXELS.set(Some(1));
         for &(rows, parallel) in bands {
             let probe = Probe {
                 width: w,
@@ -5232,6 +5272,8 @@ mod tests {
             copies += backend.layers.copies;
             saves += backend.layers.saves;
         }
+        flat::TEST_MIN_PIXELS.set(None);
+        appended::TEST_MIN_PIXELS.set(None);
         (copies, saves)
     }
 
@@ -6260,42 +6302,51 @@ mod tests {
         cmd
     }
 
-    /// Stacks of flat layers (solid colors, vertical gradients, textures
-    /// of one color; opaque, translucent and transparent; any blend
-    /// factors; clipped; other layers between them) repainted over any
-    /// area, a row at a time (`flat`), give the pixels of the layers drawn
-    /// one after the other.
-    #[test]
-    fn flat_runs_draw_what_the_layers_draw() {
-        let (w, h) = (61, 47);
-        let mut rng = Rng(0xF1A7_1A7E);
+    /// A random stack of flat layers (see [`random_flat`]), with other
+    /// layers between them sometimes.
+    fn random_stack(rng: &mut Rng, w: i32, h: i32) -> Vec<DrawCmd> {
+        let mut cmds = Vec::new();
+        if rng.below(3) == 0 {
+            cmds.push(random_bounded_quad(rng, w, h));
+        }
+        for _ in 0..1 + rng.below(2 * flat::MAX_LAYERS as u32) {
+            if rng.below(10) == 0 {
+                cmds.push(random_bounded_quad(rng, w, h));
+            } else {
+                cmds.push(random_flat(rng, w, h));
+            }
+        }
+        cmds
+    }
+
+    /// A random area of a `w` x `h` screen: the whole screen half the time.
+    fn random_area(rng: &mut Rng, w: i32, h: i32) -> Rect {
+        if rng.below(2) == 0 {
+            return Rect::new(0, 0, w, h);
+        }
+        let (x, y) = (rng.below(w as u32) as i32, rng.below(h as u32) as i32);
+        Rect::new(
+            x,
+            y,
+            1 + rng.below((w - x) as u32) as i32,
+            1 + rng.below((h - y) as u32) as i32,
+        )
+    }
+
+    /// Repaints random stacks of flat layers over random areas of a `w` x
+    /// `h` screen with the runs' pixel threshold `min` (`None`: the
+    /// production one), against the layers drawn one after the other;
+    /// returns `flat::COUNTS`.
+    fn check_flat_runs(seed: u64, (w, h): (i32, i32), lists: u32, min: Option<u64>) -> [u64; 5] {
+        let mut rng = Rng(seed);
         let mut cols = Columns::default();
-        flat::COUNTS.set([0; 4]);
-        for i in 0..4000 {
-            let mut cmds = Vec::new();
-            if rng.below(3) == 0 {
-                cmds.push(random_bounded_quad(&mut rng, w, h));
-            }
-            for _ in 0..1 + rng.below(2 * flat::MAX_LAYERS as u32) {
-                if rng.below(10) == 0 {
-                    cmds.push(random_bounded_quad(&mut rng, w, h));
-                } else {
-                    cmds.push(random_flat(&mut rng, w, h));
-                }
-            }
+        flat::COUNTS.set([0; 5]);
+        flat::TEST_MIN_PIXELS.set(min);
+        for i in 0..lists {
+            let cmds = random_stack(&mut rng, w, h);
             let list = DisplayList::from_cmds(&cmds);
             let expected = rasterize(&list, w, h);
-            let area = if rng.below(2) == 0 {
-                Rect::new(0, 0, w, h)
-            } else {
-                let (x, y) = (rng.below(w as u32) as i32, rng.below(h as u32) as i32);
-                Rect::new(
-                    x,
-                    y,
-                    1 + rng.below((w - x) as u32) as i32,
-                    1 + rng.below((h - y) as u32) as i32,
-                )
-            };
+            let area = random_area(&mut rng, w, h);
             let mut frame: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
             prepare_list(&list, area);
             repaint(
@@ -6320,17 +6371,78 @@ mod tests {
                 }
             }
         }
+        flat::TEST_MIN_PIXELS.set(None);
+        flat::COUNTS.get()
+    }
+
+    /// Stacks of flat layers (solid colors, vertical gradients, textures
+    /// of one color; opaque, translucent and transparent; any blend
+    /// factors; clipped; other layers between them) repainted over any
+    /// area, a row at a time (`flat`), give the pixels of the layers drawn
+    /// one after the other.
+    #[test]
+    fn flat_runs_draw_what_the_layers_draw() {
+        let [runs, fills, tables, in_turn, _] =
+            check_flat_runs(0xF1A7_1A7E, (61, 47), 4000, Some(1));
         // (runs are drawn, with opaque bottoms, tables and layers in turn)
-        let [runs, fills, tables, in_turn] = flat::COUNTS.get();
         assert!(runs > 1500, "{runs}");
         assert!(fills > 10_000, "{fills}");
         assert!(tables > 200, "{tables}");
         assert!(in_turn > 1000, "{in_turn}");
     }
 
-    /// The screen a frame shows in [`appended_commands_are_drawn_over_the_frame`]:
-    /// a view, the popups open over it (each one possibly dimming the
-    /// screen) and the help bar over them all, then a clock at the top.
+    /// The same with the production threshold on a larger screen: runs
+    /// too small are drawn layer by layer, the others as runs.
+    #[test]
+    fn flat_runs_under_the_threshold_are_drawn_layer_by_layer() {
+        let [runs, .., small] = check_flat_runs(0x5A11_F1A7, (192, 108), 600, None);
+        assert!(runs > 50, "{runs}");
+        assert!(small > 50, "{small}");
+    }
+
+    /// Runs drawn over the frame's pixels as they are (a part drawn over
+    /// the frame, `Base::Over`), whatever their alpha byte (the video
+    /// key's), give the pixels the layers drawn one after the other give
+    /// over them without clearing, alpha byte included: a transparent
+    /// source-over layer leaves it, any other writes 255.
+    #[test]
+    fn flat_runs_over_the_frame_keep_what_the_layers_keep() {
+        let (w, h) = (61, 47);
+        let mut rng = Rng(0x0A1F_A0F1);
+        let mut cols = Columns::default();
+        flat::COUNTS.set([0; 5]);
+        flat::TEST_MIN_PIXELS.set(Some(1));
+        for i in 0..4000 {
+            let cmds = random_stack(&mut rng, w, h);
+            let list = DisplayList::from_cmds(&cmds);
+            let area = random_area(&mut rng, w, h);
+            let base: Vec<u32> = (0..w * h).map(|_| rng.next()).collect();
+            let (mut a, mut b) = (base.clone(), base);
+            prepare_list(&list, area);
+            repaint(
+                &mut Target::new(&mut a, w),
+                &list,
+                area,
+                &mut cols,
+                Base::Over(0),
+                &mut [],
+            );
+            for (cmd, verts) in list.iter() {
+                let clip = cmd.clip.intersect(&area);
+                if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
+                    draw(&mut Target::new(&mut b, w), clip, cmd, verts, &mut cols);
+                }
+            }
+            assert!(a == b, "list {i}, {area:?}");
+        }
+        flat::TEST_MIN_PIXELS.set(None);
+        let [runs, ..] = flat::COUNTS.get();
+        assert!(runs > 1500, "{runs}");
+    }
+
+    /// The screen a frame shows in [`check_appended`]: a view, the popups
+    /// open over it (each one possibly dimming the screen) and the help bar
+    /// over them all, then a clock at the top.
     struct Screen {
         view: Vec<DrawCmd>,
         popups: Vec<Vec<DrawCmd>>,
@@ -6347,7 +6459,8 @@ mod tests {
     }
 
     /// Quads inside `area` (random ones moved and scaled into it), as many
-    /// as a number picked in `n`.
+    /// as a number picked in `n`; clipped to the screen, to the area or to
+    /// a random part of it.
     fn quads_in(
         rng: &mut Rng,
         area: [f32; 4],
@@ -6373,7 +6486,22 @@ mod tests {
                 {
                     v.pos = Vec2::new(x, y);
                 }
-                q.clip = Rect::new(0, 0, w, h);
+                let screen = Rect::new(0, 0, w, h);
+                let boxed = Rect::new(ax as i32, ay as i32, aw as i32, ah as i32);
+                q.clip = match rng.below(3) {
+                    0 => screen,
+                    1 => boxed.intersect(&screen),
+                    _ => {
+                        let (cx, cy) = (rng.coord(ax, ax + aw), rng.coord(ay, ay + ah));
+                        let r = Rect::new(
+                            cx as i32,
+                            cy as i32,
+                            1 + rng.below(w as u32) as i32,
+                            1 + rng.below(h as u32) as i32,
+                        );
+                        r.intersect(&screen)
+                    }
+                };
                 q.bounds = random_bounds(&q);
                 q
             })
@@ -6384,16 +6512,16 @@ mod tests {
     /// past the view's), closing (commands removed), moving and fading,
     /// the help bar and a clock above them changing or not, the view under
     /// them changing, forced repaints, with the layer cache and the bands
-    /// on one and two threads: the parts of the dirty rectangles where only
-    /// the appended commands draw are drawn over the frame, and every
-    /// frame is the whole list drawn over black.
-    #[test]
-    fn appended_commands_are_drawn_over_the_frame() {
-        let (w, h) = (97, 61);
+    /// on one and two threads, on a `w` x `h` screen with the split's pixel
+    /// threshold `min` (`None`: the production one): every frame is the
+    /// whole list drawn over black. Returns the parts drawn over the frame
+    /// and the frames too small to split.
+    fn check_appended(seed: u64, (w, h): (i32, i32), min: Option<u64>) -> (u64, u64) {
         let (fw, fh) = (w as f32, h as f32);
-        let mut rng = Rng(0xA99E_DDED);
-        let mut over = 0;
-        for &(rows, parallel, force) in &[(61, u64::MAX, false), (7, 0, true), (16, 0, false)] {
+        let mut rng = Rng(seed);
+        let (mut over, mut small) = (0, 0);
+        appended::TEST_MIN_PIXELS.set(min);
+        for &(rows, parallel, force) in &[(h, u64::MAX, false), (7, 0, true), (16, 0, false)] {
             let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
             backend.test_bands = Some((rows, parallel));
             backend.layers.force = force;
@@ -6485,9 +6613,28 @@ mod tests {
                 prev = list;
             }
             over += backend.test_over;
+            small += backend.test_small;
         }
+        appended::TEST_MIN_PIXELS.set(None);
+        (over, small)
+    }
+
+    /// The parts of the dirty rectangles where only the appended commands
+    /// draw are drawn over the frame, with the same pixels.
+    #[test]
+    fn appended_commands_are_drawn_over_the_frame() {
+        let (over, _) = check_appended(0xA99E_DDED, (97, 61), Some(1));
         // (the case under test is common)
         assert!(over > 300, "{over}");
+    }
+
+    /// The same with the production threshold on a larger screen: small
+    /// repaints are replayed whole, large ones split.
+    #[test]
+    fn small_repaints_are_not_split() {
+        let (over, small) = check_appended(0x5A11_A99E, (160, 100), None);
+        assert!(over > 50, "{over}");
+        assert!(small > 50, "{small}");
     }
 
     /// A frame the backend did not draw was shown (a half-size motion
@@ -6496,6 +6643,7 @@ mod tests {
     #[test]
     fn a_frame_drawn_elsewhere_is_not_drawn_over() {
         let (w, h) = (48, 32);
+        appended::TEST_MIN_PIXELS.set(Some(1));
         let bg = |c: u32| quad(None, [0.0, 0.0, 48.0, 32.0], [0.0; 4], c, w, h);
         let mut popup = quad(None, [10.0, 10.0, 40.0, 30.0], [0.0; 4], 0xFFFF_FF80, w, h);
         popup.bounds = random_bounds(&popup);
@@ -6511,6 +6659,7 @@ mod tests {
         assert!(backend.frame() == rasterize(&next, w, h).as_slice());
         assert_eq!(backend.test_over, over);
         assert!(backend.frame_is_prev);
+        appended::TEST_MIN_PIXELS.set(None);
     }
 
     /// With MiSTer's video key in the view (its alpha in the frame's top
@@ -6519,6 +6668,7 @@ mod tests {
     #[test]
     fn appended_commands_keep_the_video_key_alpha() {
         let (w, h) = (48, 32);
+        appended::TEST_MIN_PIXELS.set(Some(1));
         let bg = quad(None, [0.0, 0.0, 48.0, 32.0], [0.0; 4], 0x2040_60FF, w, h);
         let hole = |x: f32| {
             let mut q = quad(None, [x, 4.0, x + 20.0, 24.0], [0.0; 4], 0x0000_00FF, w, h);
@@ -6557,6 +6707,7 @@ mod tests {
             prev = list;
         }
         assert!(backend.test_over > 0);
+        appended::TEST_MIN_PIXELS.set(None);
     }
 
     /// Flat layers at 1920x1080, drawn one after the other and as runs

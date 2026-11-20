@@ -44,13 +44,26 @@ pub(super) const MAX_LAYERS: usize = 8;
 
 /// Runs drawing fewer pixels (their layers' areas summed) are drawn layer
 /// by layer: the rows' set-up would cost more than the cache saves.
-const MIN_PIXELS: u64 = if cfg!(test) { 1 } else { 8 * 1024 };
+const MIN_PIXELS: u64 = 8 * 1024;
 
 #[cfg(test)]
 thread_local! {
     /// The tests: runs drawn, spans filled, spans drawn with a table of
-    /// two layers or more, spans drawn a layer at a time, on this thread.
-    pub(super) static COUNTS: std::cell::Cell<[u64; 4]> = const { std::cell::Cell::new([0; 4]) };
+    /// two layers or more, spans drawn a layer at a time, runs of two
+    /// layers or more given up as too small, on this thread.
+    pub(super) static COUNTS: std::cell::Cell<[u64; 5]> = const { std::cell::Cell::new([0; 5]) };
+    /// Tests: another [`MIN_PIXELS`] on this thread.
+    pub(super) static TEST_MIN_PIXELS: std::cell::Cell<Option<u64>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// [`MIN_PIXELS`] (or the tests' own).
+fn min_pixels() -> u64 {
+    #[cfg(test)]
+    if let Some(n) = TEST_MIN_PIXELS.get() {
+        return n;
+    }
+    MIN_PIXELS
 }
 
 /// Counts one more of `COUNTS`'s `i`-th (the tests).
@@ -313,51 +326,81 @@ fn drawn(cmd: &ListCmd, area: Rect) -> bool {
 }
 
 /// The run of flat layers that command `i` of `list` (drawn over `area`)
-/// starts, before command `end`: the number of commands it spans, the
-/// layers being in `scratch` for [`draw`], when it has at least two layers
-/// and enough pixels; `None` otherwise. The commands drawing nothing
-/// there are part of it.
+/// starts, before command `end`: `Ok` with the number of commands it
+/// spans, the layers being in `scratch` for [`draw`], when it has at least
+/// two layers and enough pixels (the commands drawing nothing there are
+/// part of it). Otherwise `Err` with the next command a run may start at:
+/// none starts before it, their layers being those of this one or fewer
+/// (`repaint` probes again from there, not at each command).
 pub(super) fn run(
     list: &DisplayList,
     i: usize,
     end: usize,
     area: Rect,
     scratch: &mut Scratch,
-) -> Option<usize> {
+) -> Result<usize, usize> {
     let cmds = &list.cmds()[..end];
-    // cheap tests first: this command and the next one drawn may be flat
-    let first = &cmds[i];
-    if !candidate(first, list.verts(first)) {
-        return None;
-    }
-    let next = cmds[i + 1..].iter().find(|c| drawn(c, area))?;
-    if !candidate(next, list.verts(next)) {
-        return None;
-    }
-    scratch.len = 0;
-    let mut pixels = 0;
-    let mut k = i;
+    let min = min_pixels();
+    // cheap tests first: the candidates from `i`, and the most pixels they
+    // may draw (their bounds), before setting up any quad
+    let (mut k, mut layers, mut bound) = (i, 0, 0);
+    let mut capped = false;
     while k < end {
         let cmd = &cmds[k];
-        if drawn(cmd, area) {
-            let verts = list.verts(cmd);
-            if !candidate(cmd, verts) {
+        let r = cmd.bounds.intersect(&cmd.clip.intersect(&area));
+        if !r.is_empty() {
+            if !candidate(cmd, list.verts(cmd)) {
                 break;
             }
-            match classify(cmd, verts, cmd.clip.intersect(&area)) {
-                None => break,
-                Some(None) => {}
-                Some(Some(_)) if scratch.len == MAX_LAYERS => break,
-                Some(Some(layer)) => {
-                    pixels += ((layer.x1 - layer.x0) as u64) * ((layer.y1 - layer.y0) as u64);
-                    scratch.layers[scratch.len] = layer;
-                    scratch.len += 1;
-                }
+            if layers == MAX_LAYERS {
+                capped = true;
+                break;
             }
+            layers += 1;
+            bound += super::area(&r);
         }
         k += 1;
     }
-    (scratch.len >= 2 && pixels >= MIN_PIXELS).then_some(k - i)
+    // a run cut by the number of layers: the next one may reach further
+    let skip = |stop: usize| if capped { i + 1 } else { stop.max(i + 1) };
+    if layers < 2 || bound < min {
+        count_small(layers);
+        return Err(skip(k));
+    }
+    scratch.len = 0;
+    let mut pixels = 0;
+    for (m, cmd) in cmds.iter().enumerate().take(k).skip(i) {
+        if !drawn(cmd, area) {
+            continue;
+        }
+        match classify(cmd, list.verts(cmd), cmd.clip.intersect(&area)) {
+            // not flat: no run reaches past it, none starts there
+            None if scratch.len >= 2 && pixels >= min => return Ok(m - i),
+            None => {
+                count_small(scratch.len);
+                return Err((m + 1).max(i + 1));
+            }
+            Some(None) => {}
+            Some(Some(layer)) => {
+                pixels += ((layer.x1 - layer.x0) as u64) * ((layer.y1 - layer.y0) as u64);
+                scratch.layers[scratch.len] = layer;
+                scratch.len += 1;
+            }
+        }
+    }
+    if scratch.len >= 2 && pixels >= min {
+        Ok(k - i)
+    } else {
+        count_small(scratch.len);
+        Err(skip(k))
+    }
+}
+
+/// Counts a run of `layers` given up as too small (the tests).
+fn count_small(layers: usize) {
+    if layers >= 2 {
+        count(4);
+    }
 }
 
 /// Draws the layers [`run`] found, a row at a time (see the module
