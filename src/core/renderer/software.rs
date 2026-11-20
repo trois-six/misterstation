@@ -25,6 +25,7 @@ use crate::core::math::Vec2;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
+mod gradient;
 mod layer_cache;
 mod linear;
 mod simd;
@@ -1786,6 +1787,25 @@ impl Quad {
 
 /// `cols: None` draws on the general pixel loop only (see [`draw_quads`]).
 fn rect(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, q: &[Vertex], cols: Option<&mut Columns>) {
+    with_quad(clip, cmd, q, t.prepare, |quad, sampler| {
+        let fast = cols.is_some_and(|cols| rect_spans(t, cmd, quad, sampler, cols));
+        if !fast {
+            rect_general(t, cmd, quad, sampler);
+        }
+    });
+}
+
+/// Sets up the axis-aligned quad `q` of `cmd` drawn inside `clip` for its
+/// pixel loops, and runs `f` with it and its sampler ([`with_sampler`]),
+/// unless it draws no pixel there. With `build` (the [`prepare`] pass),
+/// only builds the mip level it samples: `f` is not run.
+fn with_quad(
+    clip: Rect,
+    cmd: &ListCmd,
+    q: &[Vertex],
+    build: bool,
+    f: impl FnOnce(&Quad, Option<&Sampler<'_>>),
+) {
     let (x0, x1) = (q[0].pos.x, q[2].pos.x);
     let (y0, y1) = (q[0].pos.y, q[1].pos.y);
     let (px0, px1) = span(x0, x1, clip.x, clip.x + clip.w);
@@ -1836,7 +1856,7 @@ fn rect(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, q: &[Vertex], cols: Optio
             && footprint > 1.0
             && footprint < 2.0
     };
-    with_sampler(cmd, footprint, t.prepare, |sampler| {
+    with_sampler(cmd, footprint, build, |sampler| {
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let fx = 65536.0 * sw;
         let fy = 65536.0 * sh;
@@ -1870,10 +1890,7 @@ fn rect(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, q: &[Vertex], cols: Optio
             sw,
             sh,
         };
-        let fast = cols.is_some_and(|cols| rect_spans(t, cmd, &quad, sampler, cols));
-        if !fast {
-            rect_general(t, cmd, &quad, sampler);
-        }
+        f(&quad, sampler);
     });
 }
 
@@ -2847,10 +2864,12 @@ fn left_color(quad: &Quad, py: i32) -> [u32; 4] {
 /// * **Horizontal** (left corners alike, right corners alike), blended
 ///   source-over, untextured or sampling one texel ([`uniform_texel`]):
 ///   each row's edge colors are the corners', so every row has the same
-///   pixels to blend: computed once, then blended over each row.
+///   pixels to blend: computed once, then blended over each row. Over
+///   any other RGBA texture, each pixel column has its own tint: the
+///   nearest and `GL_LINEAR` loops of [`gradient::columns`].
 ///
-/// Anything else (four different corners, a textured horizontal gradient)
-/// stays on the general loop.
+/// Anything else (four different corners, a horizontal gradient over an
+/// alpha texture) stays on the general loop.
 fn gradient_spans(
     t: &mut Target<'_>,
     cmd: &ListCmd,
@@ -2892,7 +2911,8 @@ fn gradient_spans(
         Some(sm) => match sm.texels {
             Texels::Rgba(p) => match uniform_texel(sm, p, quad) {
                 Some(texel) => Some(texel),
-                None => return false,
+                // a tint per pixel column over any texture
+                None => return gradient::columns(t, quad, sm, cols),
             },
             Texels::Alpha(_) => return false,
         },
