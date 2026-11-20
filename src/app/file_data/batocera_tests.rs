@@ -655,6 +655,30 @@ fn ordinary_names_keep_es_s_text() {
                 );
             }
         }
+        // (the owner's compatibility point) `dirname`'s output read again
+        // by a shell: only the directory counts, ES's text is kept
+        for (template, output) in [
+            (
+                "sh -c \"P $(dirname %ROM%) %ROM%\"",
+                format!("P[/r][/r/{name}.zip]\n"),
+            ),
+            ("sh -c \"P \\\"$(dirname %ROM%)\\\"\"", "P[/r]\n".to_owned()),
+            ("sh -c \"P $(dirname -- %ROM%)\"", "P[/r]\n".to_owned()),
+            ("sh -c \"P $(dirname \"%ROM_RAW%\")\"", "P[/r]\n".to_owned()),
+            ("sh -c \"P `dirname %ROM%`\"", "P[/r]\n".to_owned()),
+            ("eval \"P $(dirname %ROM%)\"", "P[/r]\n".to_owned()),
+        ] {
+            let e = expansion_with(template, name);
+            assert!(e.refused.is_none(), "{template:?} {name:?}: {e:?}");
+            // (ES's text: but a raw `$!` ES expanded)
+            if !template.contains("ROM_RAW") {
+                assert!(e.repaired.is_empty(), "{template:?} {name:?}: {e:?}");
+            }
+            for shell in posix_shells() {
+                let out = String::from_utf8(run_in(shell, &e.command, dir.path()).stdout).unwrap();
+                assert_eq!(out, output, "{shell:?} {:?}", e.command);
+            }
+        }
     }
 }
 
@@ -793,6 +817,9 @@ fn values_no_backslash_can_carry_refuse_the_game() {
         ("P '%BASENAME%'", "Kirby's"),
         ("eval P %ROM%", "Sonic (USA)"),
         ("alias e=\"P %GAMENAME%\"", "Sonic (USA)"),
+        ("sh -c \"P $(dirname %ROM%)\"", "x;T/y"),
+        ("sh -c \"P $(basename %ROM%)\"", "Sonic (USA)"),
+        ("sh -c \"$(dirname %GAMENAME%)/P\"", "T/x"),
         ("%GAMENAME% x", "P"),
         ("exec %GAMENAME%", "P"),
         ("cat <<EOF\n%GAMENAME%\nEOF\nT", "EOF"),
@@ -814,6 +841,7 @@ fn values_no_backslash_can_carry_refuse_the_game() {
         ("P %GAMENAME%", "Sonic (USA)"),
         ("eval P %GAMENAME%", "Sonic (USA)"),
         ("eval \"P %ROM%\"", "Sonic (USA)"),
+        ("sh -c \"P $(dirname %ROM%)\"", "Sonic (USA)"),
         ("cat <<EOF\n%GAMENAME%\nEOF\nT", "EOF2"),
     ] {
         let e = expansion_with(template, name);

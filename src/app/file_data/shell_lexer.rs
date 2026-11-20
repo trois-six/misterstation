@@ -41,10 +41,13 @@
 //!   `BASH_ENV`, `ENV`, `PROMPT_COMMAND`, `OPTIND`, `RANDOM`...), a `for`
 //!   over them, and the places the reading does not model (after `\`, `$`
 //!   or `$NAME`, in a `${...}` name, in `$'...'`, nested quotes in a
-//!   double-quoted `${...}`, backquotes inside double quotes or inside
-//!   backquotes, quotes nested deeper than [`DEPTH`], and anything after
-//!   a construct the shells read differently: `$'...'`, `<( )`, `@( )`, a
-//!   `#` right after `)`, a `'` in a double-quoted `${...}`);
+//!   double-quoted `${...}`, backquotes inside backquotes, quotes nested
+//!   deeper than [`DEPTH`], and anything after a construct the shells read
+//!   differently: `$'...'`, `<( )`, `@( )`, a `#` right after `)`, a `'` in
+//!   a double-quoted `${...}`, a quote in backquotes inside double quotes);
+//!   only the directory of `dirname`'s operand in a substitution read
+//!   again ([`Restriction::HarmlessDirectory`]); no `"` in a value in
+//!   backquotes inside double quotes ([`Restriction::NoDoubleQuote`]);
 //! * [`Restriction::VariableName`] (harmless, and no variable the shells
 //!   evaluate): a name position (`export %X%=`, `read %X%`, `unset`,
 //!   `printf -v`, `wait -p`, `test -v`, `declare %X%`);
@@ -53,7 +56,7 @@
 //!   `%RETROARCHCONFIG%` are) naming the command, directly, through a
 //!   chain of programs running another (`exec`, `env`, `nohup`, `sudo`,
 //!   `nice`, `timeout`, `xargs`...), or as the first word of a script read
-//!   again;
+//!   again (also pasted there by a substitution);
 //! * [`Restriction::HereDoc`] (no line break, and the body's line never
 //!   becomes the delimiter): a here-document's body.
 //!
@@ -129,6 +132,12 @@ pub(super) struct Level {
 pub(super) enum Restriction {
     /// Harmless characters only.
     Harmless(Refusal),
+    /// Harmless characters only in the value's directory (its text before
+    /// its last `/`): `dirname`'s output, the file name left out.
+    HarmlessDirectory(Refusal),
+    /// No `"` in the value's text (backquotes inside double quotes, where
+    /// the shells read `\"` and `"` differently).
+    NoDoubleQuote(Refusal),
     /// Harmless, and no variable the shells evaluate.
     VariableName(Refusal),
     /// The value names a command: refused.
@@ -352,6 +361,8 @@ const ARITHMETIC_OPERATORS: &[&[u8]] = &[b"-eq", b"-ne", b"-lt", b"-le", b"-gt",
 
 const ARITHMETIC: Refusal = "arithmetic";
 const EVALUATED: Refusal = "a variable the shells evaluate (PS4, BASH_ENV, OPTIND...)";
+const PASTED: Refusal = "a substitution's output read again as a script";
+const QUOTE_IN_BACKQUOTES: Refusal = "after a quote in backquotes inside double quotes";
 
 fn is_name(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
@@ -430,6 +441,9 @@ struct Word {
     reparse: Option<Script>,
     /// A script a shell reads deeper than [`DEPTH`].
     beyond: bool,
+    /// A placeholder in it is `dirname`'s operand in a substitution whose
+    /// output a shell reads again (decided when it ends).
+    pasted: bool,
 }
 
 /// What a simple command's command word makes it.
@@ -524,6 +538,19 @@ struct Argument<'a> {
     refs: &'a [Vec<u8>],
 }
 
+/// Where `dirname`'s operand is in the simple command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Dirname {
+    /// The first command of its list, not `dirname` (or not read yet).
+    None,
+    /// `dirname`: its (first) operand next.
+    Operand,
+    /// After its operand: more operands give more lines.
+    Done,
+    /// A command came before in its list (its output is pasted too).
+    Later,
+}
+
 /// Where the inner shell's script is in the simple command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ScriptSlot {
@@ -554,6 +581,8 @@ struct List {
     runner: Option<RunnerState>,
     /// After `watch`: its arguments are a script `sh -c` reads.
     rereads: bool,
+    /// The command is `dirname`: where its operand is.
+    dirname: Dirname,
     /// The next word is an option's argument (a runner's, `bash -o`).
     skip_next: bool,
     command: Command,
@@ -591,6 +620,7 @@ impl List {
             after_prefix: false,
             runner: None,
             rereads: false,
+            dirname: Dirname::None,
             skip_next: false,
             command: Command::Other,
             args: Vec::new(),
@@ -837,12 +867,43 @@ impl TemplateReader {
                 _ => false,
             })
         });
-        if pasted {
-            harmless("a substitution's output read again as a script");
+        // (`dirname`'s operand: decided when its word ends, the output
+        // holding only the value's directory)
+        let dirname_operand = innermost.is_some_and(|i| {
+            matches!(&self.frames[i], Frame::List(list)
+                if list.dirname == Dirname::Operand && !list.command_pos)
+        });
+        if pasted && !dirname_operand {
+            harmless(PASTED);
         }
-        if self.backquote_in_double() {
-            harmless("a placeholder in backquotes inside double quotes");
-        } else if backquotes == 1 {
+        let pasted_operand = pasted && dirname_operand;
+        // (its output naming the command of the script read again, or read
+        // deeper than the reading follows: a value that is no path refused)
+        let pasted_beyond = innermost.is_some_and(|i| {
+            self.frames[..i].iter().any(|f| match f {
+                Frame::List(list) => list.beyond || list.word.beyond,
+                _ => false,
+            })
+        });
+        let pasted_command = innermost.is_some_and(|i| {
+            self.frames[..i].iter().any(|f| match f {
+                Frame::List(list) => {
+                    let at_command = |s: &Script| s.reader.at_command_start();
+                    list.script.as_ref().is_some_and(at_command)
+                        || list
+                            .word
+                            .reparse
+                            .as_ref()
+                            .is_some_and(|s| s.recognized && at_command(s))
+                }
+                _ => false,
+            })
+        });
+        // backquotes inside double quotes: read as elsewhere but for `\"`
+        // and `"` there, which the shells read differently (no `"` in the
+        // value's text; one in the template's is a drift)
+        let in_double = self.backquote_in_double();
+        if backquotes == 1 {
             levels.push(level(Context::Backquote, false));
         }
         let brace = self.in_brace_word();
@@ -899,6 +960,21 @@ impl TemplateReader {
         };
         let context = own.context;
         levels.push(own);
+        if pasted_beyond {
+            restrictions.push(Restriction::Command(
+                "a substitution read again deeper than the reading follows",
+            ));
+        }
+        if pasted_command && !shape.path {
+            restrictions.push(Restriction::Command(
+                "a value a substitution pastes as the command of a script read again",
+            ));
+        }
+        if in_double {
+            restrictions.push(Restriction::NoDoubleQuote(
+                "a \" in backquotes inside double quotes",
+            ));
+        }
         if self.depth >= DEPTH && self.seen && !matches!(context, Context::Bare | Context::Comment)
         {
             restrictions.push(Restriction::Command(
@@ -924,6 +1000,15 @@ impl TemplateReader {
         });
         self.awaiting.push(index);
         self.tails.push(index);
+        if pasted_operand
+            && matches!(
+                self.frames.last(),
+                Some(Frame::Body { .. } | Frame::Comment)
+            )
+        {
+            // (no operand of `dirname` there)
+            self.restrict(&[index], &Restriction::Harmless(PASTED));
+        }
         if let Some(Frame::Body { line, holders, .. }) = self.frames.last_mut() {
             holders.push((index, line.len()));
             line.push(None);
@@ -942,6 +1027,7 @@ impl TemplateReader {
         Self::start_word(list, depth, self.seen, &self.taint);
         let beyond = list.word.beyond || list.beyond;
         let word = &mut list.word;
+        word.pasted |= pasted_operand;
         word.value_at.get_or_insert(word.text.len());
         word.occurrences.push(index);
         word.positions.push(word.text.len());
@@ -965,6 +1051,19 @@ impl TemplateReader {
             );
         }
         index
+    }
+
+    /// The text read so far ends in a command's name (not an
+    /// assignment): what is pasted there names the command.
+    fn at_command_start(&self) -> bool {
+        self.frames
+            .iter()
+            .rev()
+            .find_map(|f| match f {
+                Frame::List(list) => Some(list),
+                _ => None,
+            })
+            .is_some_and(|list| list.command_pos && !assignment_prefix(&list.word.text))
     }
 
     /// The end of the template: the place of each occurrence.
@@ -1340,6 +1439,10 @@ impl TemplateReader {
             (Some(_), b'$') => self.dollar = true,
             (Some(_), b'\\') => self.escaped = true,
             _ => {
+                if b == b'"' && self.backquote_in_double() {
+                    // (bash reads a quote there, dash a `"`)
+                    self.drift.get_or_insert(QUOTE_IN_BACKQUOTES);
+                }
                 if let Some(Frame::List(list)) = self.frames.last_mut() {
                     list.prev = 0;
                     list.opened = false;
@@ -1576,6 +1679,9 @@ impl TemplateReader {
         }
         match b {
             b'"' => {
+                if self.backquote_in_double() {
+                    self.drift.get_or_insert(QUOTE_IN_BACKQUOTES);
+                }
                 self.word_quoted();
                 self.frames.push(Frame::Double { in_brace: quoted });
             }
@@ -1848,6 +1954,9 @@ impl TemplateReader {
                 self.frames.push(Frame::Single);
             }
             b'"' => {
+                if self.backquote_in_double() {
+                    self.drift.get_or_insert(QUOTE_IN_BACKQUOTES);
+                }
                 self.word_quoted();
                 self.frames.push(Frame::Double { in_brace: false });
             }
@@ -1892,6 +2001,32 @@ impl TemplateReader {
         let target = std::mem::take(&mut list.target);
         let has_value = word.value_at.is_some();
         let text = std::mem::take(&mut word.text);
+        // `dirname`'s operand in a substitution read again as a script: its
+        // output is the value's directory alone (`sh -c "cd $(dirname
+        // %ROM%) && emu"`), when the word is the placeholder alone, one
+        // argument, its first operand; else the generic rule
+        if !list.command_pos && list.dirname == Dirname::Operand {
+            let option = !has_value && text.starts_with(b"-");
+            let operand = word.occurrences.len() == 1
+                && text.is_empty()
+                && word.refs.is_empty()
+                && !word.unknown;
+            let restriction = if word.pasted && operand && !target {
+                Some(Restriction::HarmlessDirectory(
+                    "a directory dirname gives a script read again",
+                ))
+            } else {
+                word.pasted.then_some(Restriction::Harmless(PASTED))
+            };
+            if !option && !target {
+                list.dirname = Dirname::Done;
+            }
+            if let Some(restriction) = restriction {
+                self.restrict(&word.occurrences, &restriction);
+            }
+        } else if word.pasted {
+            self.restrict(&word.occurrences, &Restriction::Harmless(PASTED));
+        }
         // the word read again
         if let Some(script) = word.reparse.take() {
             let option = script.recognized
@@ -2084,6 +2219,9 @@ impl TemplateReader {
                     b"[[" => list.command = Command::Conditional,
                     b"wait" => list.command = Command::Wait,
                     b"printf" => list.command = Command::Printf,
+                    b"dirname" if list.dirname == Dirname::None => {
+                        list.dirname = Dirname::Operand;
+                    }
                     b"let" => list.command = Command::Let,
                     b"for" | b"select" => list.command = Command::For,
                     _ if NAME_COMMANDS.contains(&&base[..]) => list.command = Command::Names,
@@ -2387,6 +2525,8 @@ impl TemplateReader {
         list.after_prefix = false;
         list.runner = None;
         list.rereads = false;
+        // (`dirname` only as the first command of a substitution)
+        list.dirname = Dirname::Later;
         list.skip_next = false;
         list.command = Command::Other;
         list.slot = ScriptSlot::None;
@@ -3001,6 +3141,80 @@ mod tests {
         ] {
             assert_eq!(restricted(template), [false], "{template:?}");
         }
+    }
+
+    /// SEC-7 (tenth review, 1, owner's compatibility point): `dirname`'s
+    /// output is the value's directory alone, so only that part is held to
+    /// harmless characters where a shell reads it again (`sh -c "cd
+    /// $(dirname %ROM%) && ..."` keeps ES's text for names with
+    /// parentheses); any other use keeps the generic rule.
+    #[test]
+    fn dirname_output_holds_only_the_directory() {
+        let kinds = |t: &str| -> Vec<Vec<&'static str>> {
+            places(t)
+                .iter()
+                .map(|p| {
+                    p.restrictions
+                        .iter()
+                        .map(|r| match r {
+                            Restriction::Harmless(_) => "harmless",
+                            Restriction::HarmlessDirectory(_) => "directory",
+                            Restriction::NoDoubleQuote(_) => "no quote",
+                            Restriction::Command(_) => "command",
+                            _ => "other",
+                        })
+                        .collect()
+                })
+                .collect()
+        };
+        for template in [
+            "sh -c \"cd $(dirname %P%) && argl\"",
+            "sh -c \"cd \\\"$(dirname %P%)\\\" && argl\"",
+            "sh -c \"cd $(dirname \"%P%\") && argl\"",
+            "sh -c \"cd $(dirname -- %P%) && argl\"",
+            "eval \"cd $(dirname %P%)\"",
+            "bash -c \"cd $(dirname %P% | cat)\"",
+        ] {
+            assert_eq!(kinds(template), [vec!["directory"]], "{template:?}");
+        }
+        assert_eq!(
+            kinds("sh -c \"cd `dirname %P%` && argl\""),
+            [vec!["no quote", "directory"]]
+        );
+        for template in [
+            "sh -c \"cd $(dirname %P%x)\"",
+            "sh -c \"argl $(basename %P%)\"",
+            "sh -c \"argl $(dirname $(echo %P%))\"",
+            "sh -c \"argl $(dirname /x >%P%)\"",
+            "sh -c \"argl $(echo x; dirname %P%)\"",
+        ] {
+            assert_eq!(kinds(template), [vec!["harmless"]], "{template:?}");
+        }
+        assert_eq!(
+            kinds("sh -c \"argl $(dirname %P% %P%)\""),
+            [vec!["directory"], vec!["harmless"]]
+        );
+        // (an argument, not read again: unrestricted)
+        assert!(kinds("argl \"$(dirname %P%)\"")[0].is_empty());
+        // pasted as the command of the script read again: a path only
+        assert_eq!(kinds("sh -c \"$(echo %P%) x\""), [vec!["harmless"]]);
+        assert_eq!(
+            kinds("sh -c \"$(echo %N%) x\""),
+            [vec!["harmless", "command"]]
+        );
+        assert_eq!(
+            kinds("eval \"$(dirname %N%)/emu x\""),
+            [vec!["command", "directory"]]
+        );
+        assert_eq!(kinds("sh -c \"X=$(echo %N%); argl\""), [vec!["harmless"]]);
+        // backquotes inside double quotes: followed but for a quote
+        assert_eq!(kinds("argl \"`basename %P%`\""), [vec!["no quote"]]);
+        assert!(
+            places("argl \"`echo \\\"x\\\"` %P%\"")[0]
+                .restrictions
+                .iter()
+                .any(|r| matches!(r, Restriction::Harmless(_)))
+        );
     }
 
     /// SEC-7 (tenth review, 6): `eval`'s arguments and `trap`'s action are

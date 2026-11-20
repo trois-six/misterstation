@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T21:08:50Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T21:37:01Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -261,7 +261,7 @@ backslash a repair added to raw text.
   harmless set (below), or naming a command.
 
 Measured on the review's corpus (114 404 ROM names from No-Intro, Redump,
-MAME and TOSEC DATs, 51 + 10 templates): the 51 templates give 5 834 604 commands: 4 970 050 ES's byte for byte, 839 276 repaired, 25 278 refused; the second set (the eighth review's 10 ordinary templates: `[[ ]]`, `$EMU`, `declare`, `. ~/.profile`, `printf`, a here-document, `ssh`, `bash -c --`, arithmetic) 1 144 040: 1 143 990 ES's, 27 repaired, 23 refused; the ninth review's 7 (Batocera's current `batocera-launch ...`, `ppsspp ... "%ROM_RAW%"`, `mame -rompath "$(dirname %ROM%)" "%BASENAME%"`, `emu "%GAMENAME%"`, `sh -c "emu \"%ROM_RAW%\""`, MiSTer's `mister`, `emu "%BASENAME%" --sav "$HOME/saves/%BASENAME%.srm"`) 800 828: 706 139 ES's, 94 663 repaired, 26 refused. The tenth review's 15 (`eval "emu %ROM%"`, `eval 'emu %ROM%'`, `trap "emu %ROM%" EXIT`, `eval "emu \"%ROM_RAW%\""`, `eval "emu '%BASENAME%'"`, `eval "emu %GAMENAME%"`, `declare -x` / `typeset` / `local` / `export` / `readonly R=%ROM%`, `declare -x R=%GAMENAME%`, `nice -n 5 ionice -c 3 sh -c`, `flock l -c`, `stdbuf -o L sh -c`) 1 716 060: 1 608 227 ES's, 95 070 repaired, 12 763 refused: the same counts as the same value's `sh -c` forms (the `$` names read again, a `'` in single quotes, `%GAMENAME%`'s quotes inside `eval`'s), and every refusal, each one run with ES's own command, an ES failure. The repairs are a bare `%BASENAME%` / `%ROM_RAW%` (every special character escaped: 93 033 names per such template, ES's text broke on their parentheses), `"%GAMENAME%"` with a space (94 580: Batocera's quotes inside the template's, which split the name or broke on its `(`), the names Batocera's bare `-gamename %GAMENAME%` let run (245), and inside the template's quotes only the names whose `$`, backquote or `"` ES's text expanded or ran (26 per `"%ROM_RAW%"` / `"%BASENAME%"` template, out of the ~1 815 the eighth version changed). The shipped RetroPie, Batocera (old and current) and MiSTer templates are ES's text for every name but the 3 synthetic ones (a backquote, `|`, a tab). The refused set is 6 327 distinct names: 6 302 holding a `'`, refused only where the template puts the value in single quotes (where ES's text left the quote open), 25 holding `$` before a name, a digit or `!` (`Inve$t`, `Wall$treet`, `$100,000`, `1$$MESTA`, `Microgame$!`), refused only where a shell the template names reads ES's text again (`sh -c "...%ROM%"`, `sudo ... sh -c`, `su -c`, `bash -c --`, `sh -c "emu \"%ROM_RAW%\""`), where ES's text expanded it, and the synthetic backquote name inside double quotes. The ninth review's check, run on the final code (every template and kind, all synthetic names and 40 random ones, ES's and Batocera's own command in dash, bash and busybox), finds every repaired or refused command an ES or Batocera failure (a canary ran, or the program did not get the intended arguments), but: a bare `%BASENAME%` / `%ROM_RAW%` whose escaped pattern matched nothing (the same arguments as ES), `%ROM%` with a `|`, a tab or a backquote inside the template's quotes (ES's backslash style, for the reading assumed for its escaped text: synthetic names only), and the 3 synthetic names in templates whose program is not the argument logger (`bash %ROM%`, `cd ... && emu`, `[ -f %ROM% ]`), where ES's text ran `b` or piped.
+MAME and TOSEC DATs, 51 + 10 templates): the 51 templates give 5 834 604 commands: 4 970 050 ES's byte for byte, 839 276 repaired, 25 278 refused; the second set (the eighth review's 10 ordinary templates: `[[ ]]`, `$EMU`, `declare`, `. ~/.profile`, `printf`, a here-document, `ssh`, `bash -c --`, arithmetic) 1 144 040: 1 143 990 ES's, 27 repaired, 23 refused; the ninth review's 7 (Batocera's current `batocera-launch ...`, `ppsspp ... "%ROM_RAW%"`, `mame -rompath "$(dirname %ROM%)" "%BASENAME%"`, `emu "%GAMENAME%"`, `sh -c "emu \"%ROM_RAW%\""`, MiSTer's `mister`, `emu "%BASENAME%" --sav "$HOME/saves/%BASENAME%.srm"`) 800 828: 706 139 ES's, 94 663 repaired, 26 refused. The tenth review's 15 (`eval "emu %ROM%"`, `eval 'emu %ROM%'`, `trap "emu %ROM%" EXIT`, `eval "emu \"%ROM_RAW%\""`, `eval "emu '%BASENAME%'"`, `eval "emu %GAMENAME%"`, `declare -x` / `typeset` / `local` / `export` / `readonly R=%ROM%`, `declare -x R=%GAMENAME%`, `nice -n 5 ionice -c 3 sh -c`, `flock l -c`, `stdbuf -o L sh -c`) 1 716 060: 1 608 227 ES's, 95 070 repaired, 12 763 refused: the same counts as the same value's `sh -c` forms (the `$` names read again, a `'` in single quotes, `%GAMENAME%`'s quotes inside `eval`'s), and every refusal, each one run with ES's own command, an ES failure. The owner's `dirname` forms (`sh -c "argl $(dirname %ROM%) %ROM%"`, `sh -c "argl \"$(dirname %ROM%)\""`, `sh -c "cd $(dirname %ROM%) && argl %ROM%"`, `bash -c "cd \"$(dirname %ROM%)\" && argl"`, `sh -c "argl $(dirname "%ROM_RAW%")"`, `sh -c "argl `dirname %ROM%`"`, `eval "argl $(dirname %ROM%)"`, `$(dirname -- %ROM%)`) 915 232: 915 148 ES's or repaired (ES's own arguments, or the `$` names ES's text expanded), no name refused for its `dirname`; the 84 refusals are the 21 `$` names (`Wall$treet`, `Inve$t`, `Microgame$!`...): a second `%ROM%` read again by `sh -c` (ES failures), or, in the backquote form, where the backquotes' first reading takes ES's `\$` away (no backslash carries it there; ES's `dirname` got a wrong path giving the same directory). The repairs are a bare `%BASENAME%` / `%ROM_RAW%` (every special character escaped: 93 033 names per such template, ES's text broke on their parentheses), `"%GAMENAME%"` with a space (94 580: Batocera's quotes inside the template's, which split the name or broke on its `(`), the names Batocera's bare `-gamename %GAMENAME%` let run (245), and inside the template's quotes only the names whose `$`, backquote or `"` ES's text expanded or ran (26 per `"%ROM_RAW%"` / `"%BASENAME%"` template, out of the ~1 815 the eighth version changed). The shipped RetroPie, Batocera (old and current) and MiSTer templates are ES's text for every name but the 3 synthetic ones (a backquote, `|`, a tab). The refused set is 6 327 distinct names: 6 302 holding a `'`, refused only where the template puts the value in single quotes (where ES's text left the quote open), 25 holding `$` before a name, a digit or `!` (`Inve$t`, `Wall$treet`, `$100,000`, `1$$MESTA`, `Microgame$!`), refused only where a shell the template names reads ES's text again (`sh -c "...%ROM%"`, `sudo ... sh -c`, `su -c`, `bash -c --`, `sh -c "emu \"%ROM_RAW%\""`), where ES's text expanded it, and the synthetic backquote name inside double quotes. The ninth review's check, run on the final code (every template and kind, all synthetic names and 40 random ones, ES's and Batocera's own command in dash, bash and busybox), finds every repaired or refused command an ES or Batocera failure (a canary ran, or the program did not get the intended arguments), but: a bare `%BASENAME%` / `%ROM_RAW%` whose escaped pattern matched nothing (the same arguments as ES), `%ROM%` with a `|`, a tab or a backquote inside the template's quotes (ES's backslash style, for the reading assumed for its escaped text: synthetic names only), and the 3 synthetic names in templates whose program is not the argument logger (`bash %ROM%`, `cd ... && emu`, `[ -f %ROM% ]`), where ES's text ran `b` or piped.
 
 **Evaluating constructs**, per occurrence: only the placeholders standing
 inside the construct, or reaching it through a variable the template
@@ -299,7 +299,15 @@ non-ASCII), else its game is refused:
   template names reads again (`sh -c "emu $(basename %ROM%)"`, `eval
   "$(echo emu %ROM%)"`, ``eval `echo %X%` ``): the second reading, of the
   substitution's output, is not followed (fails closed; ES's text broke
-  there on any space or parenthesis the output kept);
+  there on any space or parenthesis the output kept). But for `dirname`
+  as the substitution's first command, its first operand being the
+  placeholder alone, one argument (`sh -c "cd $(dirname %ROM%) && emu"`,
+  `$(dirname -- %ROM%)`, `$(dirname "%ROM_RAW%")`, backquotes): its
+  output is the value's directory alone, so only the text before the
+  value's last `/` is held to harmless characters (owner's compatibility
+  point: nearly every ROM name has parentheses, and ES's text worked
+  there). A value that is no path pasted as the command of the script
+  read again (`sh -c "$(echo %GAMENAME%) x"`) is refused;
 * `PS0`-`PS4`, `ENV`, `BASH_ENV`, `PROMPT_COMMAND` assigned, a `for` over
   them; a name position (`export %X%=`, `read %X%`, `unset`, `printf -v`,
   `wait -p`, `test -v`), where the variables the shells evaluate are
@@ -307,9 +315,11 @@ non-ASCII), else its game is refused:
 * the places the reading does not model, or where the shells disagree:
   after `\`, `$` or `$NAME`, in a `${...}` name, in `$'...'`, nested
   quotes in a double-quoted `${...}` (bash reads them unquoted), nested
-  backquotes or backquotes inside double quotes, and anything after
-  `$'...'`, `<( )`, an extended glob `@( )`, a `#` right after `)`, a
-  `'` in a double-quoted `${...}`.
+  backquotes, and anything after `$'...'`, `<( )`, an extended glob `@(
+  )`, a `#` right after `)`, a `'` in a double-quoted `${...}`, a `"` or
+  `\"` in backquotes inside double quotes (dash and bash read them
+  differently). Backquotes inside double quotes are read as elsewhere,
+  their value's text holding no `"`.
 
 A placeholder that is no path (`%GAMENAME%`, `%BASENAME%`, `%OPTION%`...)
 never names a command (`%GAMENAME% x`, `exec %GAMENAME%`, `source
@@ -378,7 +388,7 @@ the constructs, shell options taking an argument before `-c`, scripts
 deeper than the reading follows refused, `${X@P}` and `${X[0]@P}`,
 runner chains (`runner_chains_show_the_inner_shell`: each runner's
 options, operands, `env -S`, `flock -c`, `$SHELL -c`, `watch`),
-substitutions read again (`substitutions_read_again_take_harmless_values`),
+substitutions read again (`substitutions_read_again_take_harmless_values`, `dirname_output_holds_only_the_directory`),
 `eval_trap_and_declarations_are_followed`; the options engine's values
 inside quotes (`option_values_get_only_the_backslashes_needed`). Through dash, bash and
 busybox's `ash`, bare and inside Batocera's wrapper:

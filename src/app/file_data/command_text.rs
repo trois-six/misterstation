@@ -804,6 +804,13 @@ fn restricted(value: &PlaceholderValue, place: &Place) -> Option<Refusal> {
         match restriction {
             Restriction::Command(why) => return Some(why),
             Restriction::Harmless(why) if !harmless(&data) => return Some(why),
+            Restriction::NoDoubleQuote(why) if text.contains('"') => return Some(why),
+            // (`dirname`'s output: the text before the last `/`, or `.`)
+            Restriction::HarmlessDirectory(why)
+                if !harmless(data.rfind('/').map_or("", |at| &data[..at])) =>
+            {
+                return Some(why);
+            }
             Restriction::VariableName(why)
                 if !harmless(&data) || super::shell_lexer::evaluated(data.as_bytes()) =>
             {
