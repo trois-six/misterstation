@@ -16,6 +16,13 @@
 //!   window, opaque, the guard set to our framebuffer size: the picture is
 //!   the one the official menu shows. Giving the screen to a core or
 //!   quitting clears `ENABLE` ([`release`]).
+//! * **Two UI pages** (P1080-1, [`page_mode`], [`use_pages`]...): when the
+//!   framebuffer owner doubled the rows of `MiSTer_fb`'s mode, the display
+//!   backend maps two pages and the UI layer reads the page last drawn
+//!   from an explicit base, in Main's window as `FOLLOW_LFB` places it:
+//!   the core flips between them at its frame start, so the backend no
+//!   longer races the beam. A page is written again once the core's
+//!   applied sequence reached the table that moved the UI off it.
 //! * **Video layer** ([`Compositor::claim_video`]...): the FFmpeg player
 //!   copies each picture's planes into a ring of buffers (`video::SLOTS`)
 //!   in a free DDR region and places the layer under the video's
@@ -108,6 +115,17 @@ impl Mem {
         self.desc.read_u32_volatile(off)
     }
 
+    /// Writes a table with `ENABLE` clear after whatever sequence is in
+    /// DDR, without the compositor's state (the crash path, a stale table
+    /// at start-up): the core shows Main's framebuffer.
+    fn clear_table(&self) {
+        let seq = (self.desc_word(abi::OFF_SEQ) | 1).wrapping_add(1);
+        self.write_locked(&Descriptor {
+            seq,
+            ..Descriptor::default()
+        });
+    }
+
     /// Writes the table under the sequence lock: `seq - 1` (odd), the
     /// other fields, then `seq` (even), with a barrier (`dmb`) after each
     /// step, as the ABI asks.
@@ -142,6 +160,30 @@ struct State {
     fb: (u32, u32),
     out: (u32, u32),
     video: video::VideoState,
+    /// The framebuffer owner doubled the rows of `MiSTer_fb`'s mode: the
+    /// display backend may map two UI pages ([`page_mode`]).
+    two_pages: bool,
+    /// The two UI pages, once the display backend mapped them
+    /// ([`use_pages`]); `None`: the UI follows Main's framebuffer.
+    pages: Option<UiPages>,
+    /// The page the wanted table shows.
+    ui_page: usize,
+    /// The page the last written table shows, and the sequence of the
+    /// first table that showed it: the other page is free once the core
+    /// applied that sequence.
+    page_shown: Option<(usize, u32)>,
+}
+
+/// Two UI pages one after the other in the framebuffer's memory
+/// (P1080-1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UiPages {
+    /// Physical address of page 0 (Main's framebuffer: `smem_start`).
+    pub base: u32,
+    /// Bytes from one page to the next (`stride * height`).
+    pub page_bytes: u32,
+    /// Bytes per line.
+    pub stride: u32,
 }
 
 /// The menu core's compositor, once detected.
@@ -222,6 +264,10 @@ impl Compositor {
                 fb,
                 out: (status.out_w, status.out_h),
                 video: video::VideoState::new(),
+                two_pages: false,
+                pages: None,
+                ui_page: 0,
+                page_shown: None,
             }),
         }
     }
@@ -235,6 +281,9 @@ impl Compositor {
 
     fn publish_locked(&self, st: &mut State) {
         let mut want = st.want;
+        if let Some(p) = &st.pages {
+            want.ui = page_layer(p, st.ui_page, st.fb, st.out);
+        }
         video::table(st, &mut want);
         let unchanged = st
             .published
@@ -246,8 +295,19 @@ impl Compositor {
             st.seq = seq;
             want.seq = 0;
             st.published = Some(want);
+            if st.pages.is_some() && st.page_shown.map(|(p, _)| p) != Some(st.ui_page) {
+                st.page_shown = Some((st.ui_page, seq));
+            }
         }
         video::retire(st);
+    }
+
+    /// Whether the core applied the table that showed the page last
+    /// written into a table (it no longer reads the other page); true
+    /// without pages.
+    fn page_applied(&self) -> bool {
+        let shown = lock(&self.state).page_shown;
+        shown.is_none_or(|(_, seq)| abi::seq_reached(self.mem.status().applied_seq, seq))
     }
 
     /// Clears `ENABLE` (the core shows Main's framebuffer as the official
@@ -262,6 +322,40 @@ impl Compositor {
         self.mem.write_locked(&off);
         st.seq = off.seq;
         st.published = Some(Descriptor { seq: 0, ..off });
+        st.pages = None;
+        st.page_shown = None;
+    }
+}
+
+/// The UI layer on page `page` of `p`: what `FOLLOW_LFB` with `dst_size`
+/// 0 shows, read from an explicit base. Main's window (`video_cmd`'s
+/// `fb_cmd1`, [`video::Window`]), the core's default nearest placement
+/// (`lfb_window` in the model: `step = (src << 16) / dst`,
+/// `offs = step / 2`), the pixel layout of Main's `8888 1` mode (no red
+/// and blue swap): the same pixels at the same place (the framebuffer
+/// owner only sets the two-page mode up in that mode, outside direct
+/// video, whose window Main offsets).
+fn page_layer(p: &UiPages, page: usize, fb: (u32, u32), out: (u32, u32)) -> RgbLayer {
+    let win = video::Window::new(fb.0, fb.1, out.0, out.1);
+    let step = |src: u32, dst: u32| {
+        (((u64::from(src) << 16) / u64::from(dst.max(1))) as u32) & 0x0FFF_FFFF
+    };
+    let (step_x, step_y) = (step(fb.0, win.width), step(fb.1, win.height));
+    RgbLayer {
+        base: p.base.wrapping_add(page as u32 * p.page_bytes),
+        stride: p.stride,
+        src_w: fb.0,
+        src_h: fb.1,
+        dst_x: win.x,
+        dst_y: win.y,
+        dst_w: win.width,
+        dst_h: win.height,
+        step_x,
+        step_y,
+        offs_x: (step_x >> 1) as i32,
+        offs_y: (step_y >> 1) as i32,
+        follow_lfb: false,
+        ..ui_layer(RgbFormat::Xrgb8888)
     }
 }
 
@@ -284,6 +378,10 @@ fn ui_layer(fmt: RgbFormat) -> RgbLayer {
 thread_local! {
     static CURRENT: RefCell<Option<Arc<Compositor>>> = const { RefCell::new(None) };
 }
+
+/// The installed compositor, for [`clear_on_crash`] (a panic may happen on
+/// any thread; `CURRENT` is the UI thread's).
+static CRASH: Mutex<Option<Arc<Compositor>>> = Mutex::new(None);
 
 /// The compositor detected when the screen was last taken, if any.
 pub fn current() -> Option<Arc<Compositor>> {
@@ -312,26 +410,138 @@ pub(crate) fn probe_at(dev_mem: &Path, sleep: impl Fn(Duration)) -> Option<Probe
 
 /// After [`super::framebuffer::FbOwner::acquire`] took the screen with a
 /// `fb_w` x `fb_h` framebuffer: enables the UI layer of the core
-/// [`probe`] found.
-pub fn on_screen_acquired(fb_w: u32, fb_h: u32, probe: Option<Probe>) {
+/// [`probe`] found. `two_pages`: the owner doubled the rows of
+/// `MiSTer_fb`'s mode (P1080-1), the display backend may map two pages.
+pub fn on_screen_acquired(fb_w: u32, fb_h: u32, probe: Option<Probe>, two_pages: bool) {
     release();
     if let Some(p) = probe {
-        install(Compositor::new(p.mem, (fb_w, fb_h), p.status));
+        let c = Compositor::new(p.mem, (fb_w, fb_h), p.status);
+        lock(&c.state).two_pages = two_pages;
+        install(c);
     }
 }
 
 fn install(c: Compositor) {
     c.publish();
-    CURRENT.with(|cur| *cur.borrow_mut() = Some(Arc::new(c)));
+    let c = Arc::new(c);
+    *lock(&CRASH) = Some(c.clone());
+    CURRENT.with(|cur| *cur.borrow_mut() = Some(c));
 }
 
-/// Before a core loads, and at exit: the table's `ENABLE` is cleared and
-/// the mappings go (once the decoder threads let go of them).
+/// Before a core loads, when Main hides the framebuffer, and at exit: the
+/// table's `ENABLE` is cleared and the mappings go (once the decoder
+/// threads let go of them).
 pub fn release() {
     if let Some(c) = CURRENT.with(|c| c.borrow_mut().take()) {
         c.deactivate();
+        let mut crash = lock(&CRASH);
+        if crash.as_ref().is_some_and(|k| Arc::ptr_eq(k, &c)) {
+            *crash = None;
+        }
         log::info!("MiSTer compositor: released");
     }
+}
+
+/// The crash path (a panic hook): clears the table's `ENABLE` without
+/// taking any lock the panicking thread may hold, so that a table showing
+/// a UI page Main does not know is not left to a core loaded later (the
+/// table outlives the process, and a reloaded core obeys it).
+pub fn clear_on_crash() {
+    if let Ok(c) = CRASH.try_lock()
+        && let Some(c) = c.as_ref()
+    {
+        c.mem.clear_table();
+    }
+}
+
+/// Before taking the screen without a compositor installed (start-up, the
+/// return from a core): a table left enabled by an earlier run (killed,
+/// crashed) is cleared, so that the core does not show its page while the
+/// screen is being taken. Only when the status block says this ABI's core
+/// wrote there (the official menu leaves its stale block); one `/dev/mem`
+/// mapping, nothing written otherwise.
+pub fn clear_stale_table() {
+    if CURRENT.with(|c| c.borrow().is_some()) || !super::framebuffer::is_mister() {
+        return;
+    }
+    clear_stale_table_at(Path::new(DEV_MEM));
+}
+
+fn clear_stale_table_at(dev_mem: &Path) -> bool {
+    let Ok(mem) = Mem::open(dev_mem) else {
+        return false;
+    };
+    let stale = mem.status().is_valid()
+        && mem.desc_word(abi::OFF_MAGIC) == abi::MAGIC
+        && mem.desc_word(abi::OFF_FLAGS) & abi::FLAG_ENABLE != 0;
+    if stale {
+        mem.clear_table();
+        log::info!("MiSTer compositor: cleared a table left enabled by an earlier run");
+    }
+    stale
+}
+
+// ---------------------------------------------------------------------------
+// Two UI pages (P1080-1), on the UI thread
+
+/// The framebuffer's visible size when the two-page mode is on with the
+/// core: the display backend maps two pages of it and draws at this size
+/// (the driver's `yres` is twice it). `None`: one page, as before.
+pub fn page_mode() -> Option<(u32, u32)> {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        let st = lock(&c.as_ref()?.state);
+        st.two_pages.then_some(st.fb)
+    })
+}
+
+/// The display backend mapped the two pages: the UI layer shows page 0
+/// (the table is written at once). False when they cannot be used (no
+/// two-page mode, an output the core has not measured: Main's window is
+/// not known); the UI then keeps following Main's framebuffer.
+pub fn use_pages(pages: UiPages) -> bool {
+    let Some(c) = current() else {
+        return false;
+    };
+    let mut st = lock(&c.state);
+    if !st.two_pages || st.out.0 == 0 || st.out.1 == 0 || !c.active.load(Ordering::Acquire) {
+        return false;
+    }
+    st.pages = Some(pages);
+    st.ui_page = 0;
+    st.page_shown = None;
+    c.publish_locked(&mut st);
+    log::info!(
+        "MiSTer compositor: two UI pages at {:#x} ({} bytes each), flipped by the core",
+        pages.base,
+        pages.page_bytes
+    );
+    true
+}
+
+/// Whether the UI is on two pages ([`use_pages`], not released since).
+pub fn pages_in_use() -> bool {
+    CURRENT.with(|c| {
+        c.borrow()
+            .as_ref()
+            .is_some_and(|c| lock(&c.state).pages.is_some())
+    })
+}
+
+/// Whether the core applied the table that moved the UI to the page last
+/// shown, i.e. no longer reads the other one. True without pages.
+pub fn page_applied() -> bool {
+    CURRENT.with(|c| c.borrow().as_ref().is_none_or(|c| c.page_applied()))
+}
+
+/// The UI layer shows `page` from the next table (written at the end of
+/// the frame, [`frame_end`]).
+pub fn show_page(page: usize) {
+    CURRENT.with(|c| {
+        if let Some(c) = c.borrow().as_ref() {
+            lock(&c.state).ui_page = page;
+        }
+    });
 }
 
 #[cfg(test)]

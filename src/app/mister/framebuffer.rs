@@ -104,6 +104,34 @@ impl FbMode {
         Self::parse(&fs::read_to_string(path).ok()?)
     }
 
+    /// The line [`Self::parse`] reads, as Main writes it
+    /// (`"%d %d %d %d %d\n"`).
+    pub fn line(&self) -> String {
+        format!(
+            "{} {} {} {} {}\n",
+            self.format.code(),
+            u8::from(self.rb),
+            self.width,
+            self.height,
+            self.stride
+        )
+    }
+
+    /// Writes this mode to the driver's `mode` parameter (`path`): the
+    /// driver sets it and clears the start of its memory.
+    pub fn write(&self, path: &Path) -> io::Result<()> {
+        fs::write(path, self.line())
+    }
+
+    /// The same mode with twice the rows: two pages one after the other
+    /// (P1080-1).
+    pub fn doubled(&self) -> Self {
+        Self {
+            height: self.height * 2,
+            ..*self
+        }
+    }
+
     /// Whether this is the mode `fb_cmd1 fmt rb w h` produces.
     pub fn matches(&self, format: FbFormat, rb: bool, width: u32, height: u32) -> bool {
         // Main forces rb = 0 for the palette format.
@@ -547,6 +575,214 @@ impl Drop for ConsoleGuard {
     }
 }
 
+/// Where the framebuffer owner notes Main's mode while the two-page mode
+/// is on, for the next start after a kill (`SIGKILL` runs no cleanup).
+pub const PAGES_MARKER: &str = "/tmp/misterstation.fb_pages";
+
+/// Main's mode to write back when the two-page mode ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Restore {
+    /// The driver's `mode` parameter.
+    path: PathBuf,
+    /// Main's mode (`fb_cmd1`'s): one page.
+    mode: FbMode,
+    /// [`PAGES_MARKER`].
+    marker: PathBuf,
+}
+
+impl Restore {
+    /// Writes Main's mode back and removes the marker.
+    fn apply(&self) {
+        match self.mode.write(&self.path) {
+            Ok(()) => log::info!(
+                "MiSTer: framebuffer back to one page ({}x{})",
+                self.mode.width,
+                self.mode.height
+            ),
+            Err(e) => log::error!("MiSTer: cannot write {}: {e}", self.path.display()),
+        }
+        let _ = fs::remove_file(&self.marker);
+    }
+}
+
+/// The two-page mode to undo on a crash (the panic hook of
+/// [`install_crash_cleanup`]); set while it is on.
+static CRASH_RESTORE: std::sync::Mutex<Option<Restore>> = std::sync::Mutex::new(None);
+
+fn set_crash_restore(r: Option<Restore>) {
+    *CRASH_RESTORE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = r;
+}
+
+/// What MiSTerStation holds while it draws: the console in `KD_GRAPHICS`
+/// (`C`, a [`ConsoleGuard`]) and, with two UI pages (P1080-1), the
+/// `MiSTer_fb` mode with twice the rows.
+///
+/// The order matters to the kernel: the driver lets the mode be larger
+/// than the 8 MiB it maps for the console, and fbcon redraws a VT in
+/// `KD_TEXT` at the new size through that mapping: writing the doubled
+/// mode in `KD_TEXT`, or a switch to `KD_TEXT` while it is on, makes
+/// fbcon draw past the mapping (a kernel oops that leaves the driver's
+/// parameters locked until a reboot, board test of 2026-11-20). So the
+/// doubled mode is written only while the console is held in
+/// `KD_GRAPHICS` ([`Self::enter_pages`]), and Main's mode is written back
+/// before the console goes back to text: in [`Self::release`], and in
+/// `Drop` (which runs before the fields', the console's, are dropped).
+struct Hold<C> {
+    restore: Option<Restore>,
+    console: Option<C>,
+}
+
+impl<C> Hold<C> {
+    fn new() -> Self {
+        Self {
+            restore: None,
+            console: None,
+        }
+    }
+
+    /// Takes the console (in `KD_GRAPHICS`).
+    fn hold_console(&mut self, console: C) {
+        self.console = Some(console);
+    }
+
+    /// Doubles the rows of `main` (the mode Main set for us, read back
+    /// from `path`): two pages one after the other. Only while the console
+    /// is held; `marker` records Main's mode for the next start after a
+    /// kill. False (and Main's mode kept) when the console is not held or
+    /// the driver does not take it.
+    fn enter_pages(&mut self, path: &Path, marker: &Path, main: FbMode) -> bool {
+        if self.console.is_none() {
+            log::info!("MiSTer: one framebuffer page (the console is not in graphics mode)");
+            return false;
+        }
+        if self.restore.is_some() {
+            return true;
+        }
+        let two = main.doubled();
+        if let Err(e) = fs::write(marker, main.line()) {
+            log::warn!("MiSTer: cannot write {}: {e}", marker.display());
+        }
+        let restore = Restore {
+            path: path.to_path_buf(),
+            mode: main,
+            marker: marker.to_path_buf(),
+        };
+        if let Err(e) = two.write(path) {
+            log::warn!("MiSTer: two framebuffer pages refused ({e}), one page");
+            restore.apply();
+            return false;
+        }
+        if FbMode::read(path) != Some(two) {
+            log::warn!("MiSTer: the two-page framebuffer mode did not apply, one page");
+            restore.apply();
+            return false;
+        }
+        set_crash_restore(Some(restore.clone()));
+        self.restore = Some(restore);
+        log::info!(
+            "MiSTer: two framebuffer pages ({}x{} each)",
+            main.width,
+            main.height
+        );
+        true
+    }
+
+    /// Whether the two-page mode is on.
+    fn pages(&self) -> bool {
+        self.restore.is_some()
+    }
+
+    /// Writes Main's mode back if the two-page mode is on (the console
+    /// stays as it is).
+    fn leave_pages(&mut self) {
+        if let Some(r) = self.restore.take() {
+            set_crash_restore(None);
+            r.apply();
+        }
+    }
+
+    /// Gives everything back: Main's mode, then the console's text mode.
+    fn release(&mut self) {
+        self.leave_pages();
+        self.console = None;
+    }
+}
+
+impl<C> Drop for Hold<C> {
+    fn drop(&mut self) {
+        // before the console (a field) goes back to text
+        self.leave_pages();
+    }
+}
+
+/// The panic hook's addition on a MiSTer (installed once, by
+/// [`FbOwner::new`]): after the message is logged, the compositor's table
+/// is disabled (a table left on a UI page outlives the process: a core
+/// loaded later would show it instead of Main's console) and Main's mode
+/// is written back if the two-page mode was on. The console stays in
+/// `KD_GRAPHICS` (the release profile aborts: nothing is dropped), which
+/// keeps fbcon from drawing; Main's next F9 brings the console back.
+fn install_crash_cleanup() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            previous(info);
+            super::compositor::clear_on_crash();
+            if let Ok(mut r) = CRASH_RESTORE.try_lock()
+                && let Some(r) = r.take()
+            {
+                r.apply();
+            }
+        }));
+    });
+}
+
+/// At start-up: a run killed while the two-page mode was on left
+/// `marker` (Main's mode). If the driver still has that mode doubled,
+/// Main's mode is written back (fewer rows: safe in any console mode),
+/// so that the console size read next is Main's. The marker goes either
+/// way.
+fn recover_pages(path: &Path, marker: &Path) {
+    let Some(main) = fs::read_to_string(marker)
+        .ok()
+        .and_then(|s| FbMode::parse(&s))
+    else {
+        return;
+    };
+    if FbMode::read(path) == Some(main.doubled()) {
+        log::warn!("MiSTer: an earlier run left two framebuffer pages, one page again");
+        Restore {
+            path: path.to_path_buf(),
+            mode: main,
+            marker: marker.to_path_buf(),
+        }
+        .apply();
+    } else {
+        let _ = fs::remove_file(marker);
+    }
+}
+
+/// Main's `direct_video` (its MiSTer.ini, or the alternative selected in
+/// its OSD): Main then offsets its framebuffer window by the direct-video
+/// borders, which an explicit UI layer does not model, so the UI stays on
+/// one page (`FOLLOW_LFB`). Builds without the MiSTer system layer (no
+/// INI reader, not the shipped DE10-Nano build) assume it.
+#[cfg(not(any(feature = "mister-system", test)))]
+fn direct_video() -> bool {
+    true
+}
+
+#[cfg(any(feature = "mister-system", test))]
+fn direct_video() -> bool {
+    let roots = super::system::Roots::system();
+    super::system::ini::main_config(&roots, &super::system::main_root_dir(&roots))
+        .and_then(|c| c.uint("direct_video"))
+        .is_some_and(|v| v != 0)
+}
+
 static RECLAIM_REQUESTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Installs a `SIGUSR1` handler recording a "take the screen back" request
@@ -623,6 +859,11 @@ pub struct FbConfig {
     /// MiSTerStation's menu core, loaded when the official menu runs
     /// ([`super::menu_core`]); `None`: never loaded.
     pub menu_core: Option<PathBuf>,
+    /// With the menu core, two UI pages flipped by the core (P1080-1)
+    /// instead of drawing into the page on screen.
+    pub two_pages: bool,
+    /// [`PAGES_MARKER`].
+    pub pages_marker: PathBuf,
 }
 
 impl Default for FbConfig {
@@ -641,6 +882,8 @@ impl Default for FbConfig {
             mode_timeout: Duration::from_secs(3),
             console_graphics: true,
             menu_core: None,
+            two_pages: true,
+            pages_marker: PathBuf::from(PAGES_MARKER),
         }
     }
 }
@@ -653,7 +896,8 @@ pub struct FbOwner {
     cfg: FbConfig,
     kbd: VirtualKeyboard,
     writer: CommandWriter,
-    console: Option<ConsoleGuard>,
+    /// The console and the two-page mode while we draw.
+    hold: Hold<ConsoleGuard>,
     geometry: Option<FbGeometry>,
     shown: bool,
     main: MainWatch,
@@ -674,12 +918,15 @@ impl FbOwner {
         let core_name = CoreName::new(cfg.corename.clone());
         let menu_core =
             super::menu_core::MenuCore::new(cfg.menu_core.clone(), cfg.corename.clone());
+        // P1080-1: what a killed run left, and the crash path of this one
+        recover_pages(&cfg.fb_mode, &cfg.pages_marker);
+        install_crash_cleanup();
         Ok(Self {
             cfg,
             menu_core,
             kbd,
             writer: CommandWriter::default(),
-            console: None,
+            hold: Hold::new(),
             geometry: None,
             shown: false,
             main: MainWatch::new(MAIN_COMM),
@@ -746,6 +993,18 @@ impl FbOwner {
     /// when its file is there ([`super::menu_core`]): Main restarts with
     /// the framebuffer hidden, and the screen is taken again.
     pub fn acquire(&mut self) -> Result<FbGeometry> {
+        // taken again while ours (SIGUSR1): the table off and Main's mode
+        // back first, the console still in graphics mode, so that the mode
+        // read below is Main's
+        if self.hold.pages() {
+            super::compositor::release();
+            self.hold.leave_pages();
+        }
+        // a table an earlier run left on a UI page would show it once the
+        // framebuffer is shown
+        if self.core_name.get().as_deref() == Some(paths::MENU_CORE_NAME) {
+            super::compositor::clear_stale_table();
+        }
         let core = loop {
             self.show()?;
             // MiSTerStation's menu core, if it runs instead of the official
@@ -757,18 +1016,36 @@ impl FbOwner {
             }
         };
         let geometry = self.apply_mode(core.is_some())?;
-        self.console = None;
+        self.hold.release();
         if self.cfg.console_graphics
             && let Some(vt) = active_vt()
         {
             match ConsoleGuard::graphics(vt) {
-                Ok(g) => self.console = Some(g),
+                Ok(g) => self.hold.hold_console(g),
                 Err(e) => log::warn!("cannot hide the console: {e}"),
             }
         }
+        // P1080-1: two UI pages flipped by the core, only in Main's `8888
+        // 1` layout (the explicit UI layer's) and outside direct video
+        // (whose window Main offsets)
+        let two_pages = core.is_some()
+            && self.cfg.two_pages
+            && geometry.layout == PixelLayout::Xrgb8888
+            && !direct_video()
+            && self.hold.enter_pages(
+                &self.cfg.fb_mode,
+                &self.cfg.pages_marker,
+                FbMode {
+                    format: self.cfg.format,
+                    rb: true,
+                    width: geometry.width,
+                    height: geometry.height,
+                    stride: geometry.stride,
+                },
+            );
         self.shown = true;
         self.geometry = Some(geometry.clone());
-        super::compositor::on_screen_acquired(geometry.width, geometry.height, core);
+        super::compositor::on_screen_acquired(geometry.width, geometry.height, core, two_pages);
         Ok(geometry)
     }
 
@@ -882,13 +1159,17 @@ impl FbOwner {
             Visibility::MainNotReady => Ok(FbEvent::Unchanged),
             Visibility::OtherCore(core) => {
                 self.shown = false;
-                self.console = None;
                 super::compositor::release();
+                self.hold.release();
                 Ok(FbEvent::CoreRunning(core))
             }
             Visibility::Hidden if self.shown => {
                 self.shown = false;
-                self.console = None;
+                // the table off (the core ignores it while the framebuffer
+                // is hidden; Main's F9 would show its page at once), then
+                // Main's mode, then the console
+                super::compositor::release();
+                self.hold.release();
                 Ok(FbEvent::Hidden)
             }
             Visibility::Shown { vt } if !self.shown && vt != Some(2) => {
@@ -905,7 +1186,7 @@ impl FbOwner {
     /// dropped by Main when the core loads.
     pub fn release_for_core(&mut self) {
         super::compositor::release();
-        self.console = None;
+        self.hold.release();
         self.shown = false;
     }
 
@@ -913,7 +1194,7 @@ impl FbOwner {
     /// shows its own menu again.
     pub fn shutdown(&mut self, hide: bool) -> Result<()> {
         super::compositor::release();
-        self.console = None;
+        self.hold.release();
         if hide && matches!(self.visibility()?, Visibility::Shown { vt } if vt != Some(2)) {
             self.kbd.tap(sys::key::F12, self.cfg.key_hold)?;
             self.wait_for(self.cfg.toggle_timeout, |s| s.kbd.grabbed_by_other())?;
@@ -956,6 +1237,150 @@ mod tests {
         assert!(FbMode::parse("").is_none());
         let p = FbMode::parse("8 0 320 240 320").unwrap();
         assert!(p.matches(FbFormat::Pal8, true, 320, 240));
+    }
+
+    #[test]
+    fn modes_are_written_as_main_writes_them() {
+        let m = FbMode::parse("8888 1 1920 1080 7680").unwrap();
+        assert_eq!(m.line(), "8888 1 1920 1080 7680\n");
+        assert_eq!(m.doubled().line(), "8888 1 1920 2160 7680\n");
+        assert_eq!(FbMode::parse(&m.doubled().line()), Some(m.doubled()));
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join("mode");
+        m.write(&path).unwrap();
+        assert_eq!(FbMode::read(&path), Some(m));
+    }
+
+    /// The board test's rule (2026-11-20): the doubled mode only while the
+    /// console is in `KD_GRAPHICS`, and Main's mode back before it goes
+    /// back to text. The fake console checks the mode when it is dropped
+    /// (the real one then switches to `KD_TEXT`).
+    struct FakeConsole {
+        mode: PathBuf,
+        events: std::rc::Rc<RefCell<Vec<String>>>,
+    }
+
+    impl Drop for FakeConsole {
+        fn drop(&mut self) {
+            let m = FbMode::read(&self.mode).unwrap();
+            assert_eq!(m.height, 1080, "KD_TEXT with {} rows", m.height);
+            self.events
+                .borrow_mut()
+                .push(format!("text at {}", m.height));
+        }
+    }
+
+    struct HoldTest {
+        _dir: tempfile::TempDir,
+        mode: PathBuf,
+        marker: PathBuf,
+        events: std::rc::Rc<RefCell<Vec<String>>>,
+        main: FbMode,
+    }
+
+    impl HoldTest {
+        fn new() -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let mode = dir.path().join("mode");
+            let main = FbMode::parse("8888 1 1920 1080 7680").unwrap();
+            main.write(&mode).unwrap();
+            Self {
+                marker: dir.path().join("marker"),
+                mode,
+                _dir: dir,
+                events: Default::default(),
+                main,
+            }
+        }
+
+        fn console(&self) -> FakeConsole {
+            FakeConsole {
+                mode: self.mode.clone(),
+                events: self.events.clone(),
+            }
+        }
+
+        fn rows(&self) -> u32 {
+            FbMode::read(&self.mode).unwrap().height
+        }
+    }
+
+    #[test]
+    fn two_pages_only_while_the_console_is_in_graphics_mode() {
+        let t = HoldTest::new();
+        let mut hold: Hold<FakeConsole> = Hold::new();
+        assert!(!hold.enter_pages(&t.mode, &t.marker, t.main));
+        assert_eq!(t.rows(), 1080);
+        assert!(!t.marker.exists());
+        assert!(!hold.pages());
+    }
+
+    #[test]
+    fn main_s_mode_goes_back_before_the_console_returns_to_text() {
+        let t = HoldTest::new();
+        // released explicitly (a core launch, Main's F12, exit)
+        let mut hold = Hold::new();
+        hold.hold_console(t.console());
+        assert!(hold.enter_pages(&t.mode, &t.marker, t.main));
+        assert!(hold.pages());
+        assert_eq!(t.rows(), 2160);
+        assert_eq!(fs::read_to_string(&t.marker).unwrap(), t.main.line());
+        // (entered once)
+        assert!(hold.enter_pages(&t.mode, &t.marker, t.main));
+        hold.release();
+        assert_eq!(*t.events.borrow(), ["text at 1080"]);
+        assert!(!t.marker.exists());
+        assert!(!hold.pages());
+        // dropped while on (the owner dropped)
+        let mut hold = Hold::new();
+        hold.hold_console(t.console());
+        assert!(hold.enter_pages(&t.mode, &t.marker, t.main));
+        drop(hold);
+        assert_eq!(*t.events.borrow(), ["text at 1080", "text at 1080"]);
+        assert_eq!(t.rows(), 1080);
+        // only the mode, the console kept (taken again while ours)
+        let mut hold = Hold::new();
+        hold.hold_console(t.console());
+        assert!(hold.enter_pages(&t.mode, &t.marker, t.main));
+        hold.leave_pages();
+        assert_eq!(t.rows(), 1080);
+        assert_eq!(t.events.borrow().len(), 2);
+        assert!(hold.console.is_some());
+    }
+
+    #[test]
+    fn a_refused_two_page_mode_leaves_one_page() {
+        let t = HoldTest::new();
+        let mut hold = Hold::new();
+        hold.hold_console(t.console());
+        let missing = t.mode.with_file_name("no-such-dir").join("mode");
+        assert!(!hold.enter_pages(&missing, &t.marker, t.main));
+        assert!(!hold.pages());
+        assert!(!t.marker.exists());
+        assert_eq!(t.rows(), 1080);
+        drop(hold);
+        assert_eq!(*t.events.borrow(), ["text at 1080"]);
+    }
+
+    #[test]
+    fn a_killed_run_s_two_pages_are_undone_at_the_next_start() {
+        let t = HoldTest::new();
+        // nothing left
+        recover_pages(&t.mode, &t.marker);
+        assert_eq!(t.rows(), 1080);
+        // killed with two pages: Main's mode back
+        t.main.doubled().write(&t.mode).unwrap();
+        fs::write(&t.marker, t.main.line()).unwrap();
+        recover_pages(&t.mode, &t.marker);
+        assert_eq!(FbMode::read(&t.mode), Some(t.main));
+        assert!(!t.marker.exists());
+        // Main set another mode since (F9, a core): kept
+        let other = FbMode::parse("8888 1 1280 720 5120").unwrap();
+        other.write(&t.mode).unwrap();
+        fs::write(&t.marker, t.main.line()).unwrap();
+        recover_pages(&t.mode, &t.marker);
+        assert_eq!(FbMode::read(&t.mode), Some(other));
+        assert!(!t.marker.exists());
     }
 
     #[test]

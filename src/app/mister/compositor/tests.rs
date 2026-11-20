@@ -119,3 +119,195 @@ fn the_core_gets_the_ui_layer_then_its_table_disabled() {
     // nothing is published any more through a released compositor's slots
     assert!(Arc::new(c).acquire_slot(1).is_none());
 }
+
+/// The UI layer on a page: Main's window, the core's default placement
+/// (what `FOLLOW_LFB` with `dst_size` 0 shows), from a base.
+fn page_ui(base: u32, stride: u32, fb: (u32, u32), win: (u32, u32, u32, u32)) -> RgbLayer {
+    let (step_x, offs_x) = abi::scale_nearest(fb.0, win.2);
+    let (step_y, offs_y) = abi::scale_nearest(fb.1, win.3);
+    RgbLayer {
+        enable: true,
+        follow_lfb: false,
+        swap_rb: false,
+        fmt: RgbFormat::Xrgb8888,
+        opacity: 255,
+        base,
+        stride,
+        src_w: fb.0,
+        src_h: fb.1,
+        dst_x: win.0,
+        dst_y: win.1,
+        dst_w: win.2,
+        dst_h: win.3,
+        step_x,
+        step_y,
+        offs_x,
+        offs_y,
+    }
+}
+
+#[test]
+fn a_page_shows_where_main_s_framebuffer_does() {
+    let p = UiPages {
+        base: 0x2200_1000,
+        page_bytes: 7680 * 1080,
+        stride: 7680,
+    };
+    // 1:1 on a 1080p output; page 1 right after page 0 (the board's
+    // addresses)
+    assert_eq!(
+        page_layer(&p, 1, (1920, 1080), (1920, 1080)),
+        page_ui(0x227E_A000, 7680, (1920, 1080), (0, 0, 1920, 1080))
+    );
+    // integer scale, centred (`video_cmd`'s `fb_cmd1`)
+    let p = UiPages {
+        base: 0x2200_1000,
+        page_bytes: 3840 * 540,
+        stride: 3840,
+    };
+    assert_eq!(
+        page_layer(&p, 0, (960, 540), (1920, 1080)),
+        page_ui(0x2200_1000, 3840, (960, 540), (0, 0, 1920, 1080))
+    );
+    assert_eq!(
+        page_layer(&p, 0, (1280, 720), (1920, 1080)),
+        page_ui(0x2200_1000, 3840, (1280, 720), (320, 180, 1280, 720))
+    );
+    assert_eq!(page_layer(&p, 1, (640, 480), (1920, 1080)).dst_x, 320);
+    let l = page_layer(&p, 0, (1920, 1080), (3840, 2160));
+    assert_eq!((l.step_x, l.offs_x, l.dst_w), (0x8000, 0x4000, 3840));
+}
+
+fn with_pages(path: &Path, file: &mut File) -> UiPages {
+    put(file, abi::DESC_ADDR, &[0, 0, 7]);
+    put(file, abi::STAT_ADDR, &status(100, 0));
+    let c = detect(path, file, true).expect("detected");
+    lock(&c.state).two_pages = true;
+    install(c);
+    UiPages {
+        base: 0x2200_1000,
+        page_bytes: 3840 * 540,
+        stride: 3840,
+    }
+}
+
+fn set_applied(file: &mut File, seq: u32) {
+    put(file, abi::STAT_ADDR + abi::S_SEQ as u32, &[seq]);
+}
+
+#[test]
+fn two_pages_flip_through_the_table_and_the_applied_sequence() {
+    let (tmp, mut file) = dev_mem();
+    let pages = with_pages(tmp.path(), &mut file);
+    assert_eq!(page_mode(), Some((960, 540)));
+    assert!(!pages_in_use());
+    // no page shown yet: nothing to wait for
+    assert!(page_applied());
+    assert!(use_pages(pages));
+    assert!(pages_in_use());
+    let (d, w) = table(&mut file);
+    assert_eq!(d.seq, 10);
+    assert_eq!(d.flags, abi::FLAG_ENABLE);
+    assert_eq!(d.lfb_guard, 960 | 540 << 16);
+    let window = (0, 0, 1920, 1080);
+    assert_eq!(d.ui, page_ui(0x2200_1000, 3840, (960, 540), window));
+    assert_eq!(w[abi::OFF_UI / 4] & abi::CTRL_FOLLOW_LFB, 0);
+    // page 0 shown from sequence 10: until the core applies it, it may
+    // still read what it showed before
+    assert!(!page_applied());
+    set_applied(&mut file, 10);
+    assert!(page_applied());
+
+    // a frame into page 1, then its table
+    show_page(1);
+    frame_end();
+    let (d, _) = table(&mut file);
+    assert_eq!(d.seq, 12);
+    let page1 = page_ui(0x2200_1000 + 3840 * 540, 3840, (960, 540), window);
+    assert_eq!(d.ui, page1);
+    assert!(!page_applied());
+    set_applied(&mut file, 12);
+    assert!(page_applied());
+    // the same page again (the core stalled, frames on one page): no table
+    show_page(1);
+    frame_end();
+    assert_eq!(table(&mut file).0.seq, 12);
+    assert!(page_applied());
+    // back to page 0; a later sequence applied counts too
+    show_page(0);
+    frame_end();
+    assert_eq!(table(&mut file).0.ui.base, 0x2200_1000);
+    assert!(!page_applied());
+    set_applied(&mut file, 16);
+    assert!(page_applied());
+
+    // released: the table off, nothing to wait for, no pages
+    release();
+    assert_eq!(table(&mut file).0.flags, 0);
+    assert!(!pages_in_use());
+    assert_eq!(page_mode(), None);
+    assert!(page_applied());
+    assert!(!use_pages(pages));
+}
+
+#[test]
+fn pages_need_the_two_page_mode_and_a_measured_output() {
+    let (tmp, mut file) = dev_mem();
+    let pages = with_pages(tmp.path(), &mut file);
+    let c = current().unwrap();
+    lock(&c.state).two_pages = false;
+    assert_eq!(page_mode(), None);
+    assert!(!use_pages(pages));
+    {
+        let mut st = lock(&c.state);
+        st.two_pages = true;
+        st.out = (0, 0);
+    }
+    assert!(!use_pages(pages));
+    // the UI keeps following Main's framebuffer
+    assert!(table(&mut file).0.ui.follow_lfb);
+    release();
+}
+
+#[test]
+fn a_crash_or_a_stale_table_leaves_the_core_on_main_s_framebuffer() {
+    let (tmp, mut file) = dev_mem();
+    let pages = with_pages(tmp.path(), &mut file);
+    assert!(use_pages(pages));
+    show_page(1);
+    frame_end();
+    let seq = table(&mut file).0.seq;
+    // the panic hook's write (`clear_on_crash`, on the process-wide
+    // compositor other tests replace), even with the state locked
+    let c = current().unwrap();
+    let guard = lock(&c.state);
+    c.mem.clear_table();
+    drop(guard);
+    let (d, w) = table(&mut file);
+    assert_eq!((w[0], d.flags, d.seq), (abi::MAGIC, 0, seq + 2));
+    release();
+    drop(c);
+
+    // a table left on page 1 by a killed run
+    let (tmp, mut file) = dev_mem();
+    let left = Descriptor {
+        seq: 40,
+        flags: abi::FLAG_ENABLE,
+        ui: page_ui(0x227E_A000, 7680, (1920, 1080), (0, 0, 1920, 1080)),
+        ..Descriptor::default()
+    }
+    .pack();
+    put(&mut file, abi::DESC_ADDR, &left);
+    // no status block (the core never ran): kept
+    assert!(!clear_stale_table_at(tmp.path()));
+    assert_eq!(table(&mut file).0.flags, abi::FLAG_ENABLE);
+    // the core's block (running, or left in DDR)
+    put(&mut file, abi::STAT_ADDR, &status(5, 40));
+    assert!(clear_stale_table_at(tmp.path()));
+    let (d, _) = table(&mut file);
+    assert_eq!((d.flags, d.seq), (0, 42));
+    // already off: nothing written
+    assert!(!clear_stale_table_at(tmp.path()));
+    assert_eq!(table(&mut file).0.seq, 42);
+    assert!(!clear_stale_table_at(Path::new("/nonexistent/mem")));
+}
