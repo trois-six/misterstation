@@ -9,6 +9,8 @@
 //! projection would put each pixel. See `docs/porting/backend-native.md`.
 
 use super::{Platform, VideoConfig};
+
+mod pacing;
 use crate::core::renderer::effects::{self, ScreenEffectRegion};
 use crate::core::renderer::software::DirtyRects;
 use crate::core::renderer::{Geometry, Rect};
@@ -594,6 +596,28 @@ pub(crate) struct CoreState {
     /// The core applied the table that moved the UI to the page last
     /// shown: it no longer reads the other page.
     pub applied: bool,
+    /// The core's output frame counter (the frame pacing's clock).
+    pub frame: u32,
+}
+
+/// Waits until the core's frame counter reached `target` (at most
+/// [`pacing::MAX_REFRESHES`] blanks; not while Main hides the framebuffer):
+/// the frame pacing's hold (P1080-5).
+pub(crate) fn wait_for_frame(core: &mut dyn FlipCore, target: u32) {
+    for _ in 0..pacing::MAX_REFRESHES {
+        let s = core.state();
+        if !s.shown || pacing::reached(s.frame, target) {
+            return;
+        }
+        core.wait_vsync();
+        // the counter moves a few microseconds after the blank
+        for _ in 0..FLIP_CHECKS {
+            if core.state().frame != s.frame {
+                break;
+            }
+            core.settle();
+        }
+    }
 }
 
 /// What the page flip asks of the core (MiSTer's compositor; a fake in
@@ -734,7 +758,8 @@ mod device {
 
     use super::{
         Blitter, CoreState, FlipCore, ModeTimings, NextPage, PageFlip, PixelFormat, Placement,
-        Platform, VideoConfig, VsyncWait, VsyncWaits, geometry_for, refresh_rate,
+        Platform, VideoConfig, VsyncWait, VsyncWaits, geometry_for, pacing, refresh_rate,
+        wait_for_frame,
     };
     use crate::app::mister::{compositor, fb_pages};
     use crate::core::backend::evdev::{EvdevEventSource, EvdevOptions};
@@ -810,6 +835,9 @@ mod device {
         /// MiSTer's menu core with two UI pages (P1080-1): page `n` starts
         /// at `origin + n * blitter.memory_size()`.
         flip: Option<PageFlip>,
+        /// The frame pacing of the flips (P1080-5) and its clock.
+        pacer: pacing::Pacer,
+        clock: std::time::Instant,
         _console: Option<ConsoleGuard>,
     }
 
@@ -831,6 +859,7 @@ mod device {
             CoreState {
                 shown: s.fb_shown,
                 applied: s.applied,
+                frame: s.frame,
             }
         }
 
@@ -879,16 +908,19 @@ mod device {
             let mut page = 0;
             let mut flipped = false;
             let mut copy = None;
+            // the wait for the core to leave the page (not the frame's
+            // own time, for the pacing)
+            let mut flip_wait = std::time::Duration::ZERO;
             if let Some(flip) = &mut self.flip {
                 if compositor::pages_in_use() {
-                    #[cfg(feature = "perf-stats")]
                     let start = std::time::Instant::now();
                     let next = flip.next(&mut CoreFlip { fd: &self.fd });
+                    flip_wait = start.elapsed();
                     #[cfg(feature = "perf-stats")]
                     if crate::core::perf_stats::timing() {
                         crate::core::perf_stats::add_time(
                             crate::core::perf_stats::Timer::Vsync,
-                            start.elapsed().as_nanos() as u64,
+                            flip_wait.as_nanos() as u64,
                         );
                     }
                     if let NextPage::Flip { page: p, .. } = next {
@@ -931,6 +963,28 @@ mod device {
                 if compositor::pages_in_use() {
                     compositor::show_page(page);
                 }
+            }
+            // P1080-5: a flip's table held until its frame on the grid
+            // (written right after this, at the end of the frame)
+            if flipped {
+                let mut core = CoreFlip { fd: &self.fd };
+                let now = self.clock.elapsed();
+                if let Some(target) = self.pacer.plan(core.state().frame, now, flip_wait) {
+                    #[cfg(feature = "perf-stats")]
+                    let start = std::time::Instant::now();
+                    wait_for_frame(&mut core, target);
+                    #[cfg(feature = "perf-stats")]
+                    if crate::core::perf_stats::timing() {
+                        crate::core::perf_stats::add_time(
+                            crate::core::perf_stats::Timer::Vsync,
+                            start.elapsed().as_nanos() as u64,
+                        );
+                    }
+                }
+                self.pacer
+                    .published(core.state().frame, self.clock.elapsed());
+            } else {
+                self.pacer.reset();
             }
             #[cfg(feature = "perf-stats")]
             if crate::core::perf_stats::timing() {
@@ -1082,6 +1136,8 @@ mod device {
             waits: VsyncWaits::default(),
             synced: false,
             flip: two_pages.then(PageFlip::default),
+            pacer: pacing::Pacer::default(),
+            clock: std::time::Instant::now(),
             _console: console,
         };
         log::info!("Created window successfully.");
@@ -1154,6 +1210,7 @@ mod tests {
             CoreState {
                 shown: !self.hidden,
                 applied: self.applied_after.is_some_and(|n| self.waits >= n),
+                frame: self.waits,
             }
         }
 
@@ -1347,6 +1404,27 @@ mod tests {
         );
     }
 
+    /// The pacing's hold (P1080-5): blanks until the counter reaches the
+    /// frame, at most the most refreshes paced, none while Main hides the
+    /// framebuffer.
+    #[test]
+    fn the_pacing_waits_for_its_frame() {
+        let mut core = FakeCore::default();
+        wait_for_frame(&mut core, 3);
+        assert_eq!(core.waits, 3);
+        wait_for_frame(&mut core, 3);
+        assert_eq!(core.waits, 3);
+        let mut core = FakeCore::default();
+        wait_for_frame(&mut core, 1000);
+        assert_eq!(core.waits, pacing::MAX_REFRESHES);
+        let mut core = FakeCore {
+            hidden: true,
+            ..FakeCore::default()
+        };
+        wait_for_frame(&mut core, 3);
+        assert_eq!(core.waits, 0);
+    }
+
     /// A core that reads one page and moves to the page of the last table
     /// at a blank, only when it applies tables: the page a frame is copied
     /// into is never the one it reads, whatever the frames' timing, the
@@ -1364,6 +1442,7 @@ mod tests {
                 CoreState {
                     shown: self.shown,
                     applied: self.reading == self.published,
+                    frame: 0,
                 }
             }
             fn wait_vsync(&mut self) {
