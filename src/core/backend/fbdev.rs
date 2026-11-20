@@ -10,6 +10,7 @@
 
 use super::{Platform, VideoConfig};
 use crate::core::renderer::effects::{self, ScreenEffectRegion};
+use crate::core::renderer::software::DirtyRects;
 use crate::core::renderer::{Geometry, Rect};
 
 /// A color channel of `struct fb_bitfield` (`msb_right` is assumed 0).
@@ -549,6 +550,130 @@ impl VsyncWaits {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Two UI pages (MiSTer's menu core, P1080-1)
+
+/// Blanks a frame waits at most for the core to leave the page it is about
+/// to be written into. The core ignores the table while Main hides the
+/// framebuffer (and when it rejects it): frames then go to page 0, Main's
+/// own framebuffer, which the core shows without a table.
+const FLIP_WAITS: u32 = 3;
+
+/// Reads of the status block after a blank (the core writes it a few
+/// microseconds after the blank), [`FlipCore::settle`] apart.
+const FLIP_CHECKS: u32 = 10;
+
+/// What the page flip asks of the core (MiSTer's compositor; a fake in
+/// tests).
+pub(crate) trait FlipCore {
+    /// Whether the core applied the table that moved the UI to the page
+    /// last shown: it no longer reads the other page.
+    fn page_applied(&mut self) -> bool;
+    /// Waits for the next vertical blank.
+    fn wait_vsync(&mut self);
+    /// Waits a moment (between two reads of the status block).
+    fn settle(&mut self);
+}
+
+/// Where the next frame goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NextPage {
+    /// Into `page`, which the core no longer reads (`waited`: for a blank
+    /// first); the core shows it from the next table on.
+    Flip { page: usize, waited: bool },
+    /// Into page 0 as with one page (the vertical blank waited for as
+    /// before): the core applies no table.
+    Single,
+}
+
+/// The two pages' state: which one the core shows, and what each one
+/// misses of the frame. Each frame is copied into the page the core does
+/// not read, then the table moves the UI there: that page last got the
+/// frame before the previous one, so it gets the rectangles this frame
+/// and the previous one changed; the frame being complete (the renderer
+/// draws into its own cached frame), any page can be brought up to date
+/// by copying more of it.
+#[derive(Debug, Default)]
+pub(crate) struct PageFlip {
+    /// The page the last frame went to.
+    front: usize,
+    /// Each page holds the frame it last got (false: never written since
+    /// the mapping, or it missed more than one frame).
+    valid: [bool; 2],
+    /// The rectangles the last frame changed.
+    last: DirtyRects,
+    /// The core applied no table within [`FLIP_WAITS`] blanks: frames go to
+    /// page 0 until it applies one again.
+    stalled: bool,
+}
+
+impl PageFlip {
+    /// Where the next frame goes: the page the core does not show, once
+    /// the core applied the table that moved it off it (waiting for up to
+    /// [`FLIP_WAITS`] blanks: only when the previous frame was published
+    /// less than a refresh ago).
+    pub(crate) fn next(&mut self, core: &mut dyn FlipCore) -> NextPage {
+        let page = 1 - self.front;
+        if core.page_applied() {
+            if self.stalled {
+                log::info!("MiSTer compositor: the core applies the tables again");
+                self.stalled = false;
+            }
+            return NextPage::Flip {
+                page,
+                waited: false,
+            };
+        }
+        if !self.stalled {
+            for _ in 0..FLIP_WAITS {
+                core.wait_vsync();
+                for _ in 0..FLIP_CHECKS {
+                    if core.page_applied() {
+                        return NextPage::Flip { page, waited: true };
+                    }
+                    core.settle();
+                }
+            }
+            log::info!("MiSTer compositor: the core applies no table, drawing on page 0");
+            self.stalled = true;
+        }
+        NextPage::Single
+    }
+
+    /// The rectangles (screen coordinates) to copy into `page` for a
+    /// frame that changed `rects`; `screen` is the whole frame.
+    pub(crate) fn plan(&self, page: usize, rects: &[Rect], screen: Rect) -> DirtyRects {
+        let mut copy = DirtyRects::default();
+        if !self.valid[page] {
+            copy.add(screen);
+            return copy;
+        }
+        for &r in rects {
+            copy.add(r);
+        }
+        if page != self.front {
+            for &r in self.last.rects() {
+                copy.add(r);
+            }
+        }
+        copy
+    }
+
+    /// `page` got the frame that changed `rects` ([`Self::plan`]'s copy).
+    pub(crate) fn presented(&mut self, page: usize, rects: &[Rect]) {
+        if page == self.front {
+            // the other page now misses two frames
+            self.valid[1 - page] = false;
+        }
+        self.valid[page] = true;
+        self.front = page;
+        self.last = DirtyRects::default();
+        for &r in rects {
+            self.last.add(r);
+        }
+    }
+}
+
 /// Opens the framebuffer and the input devices.
 #[cfg(target_os = "linux")]
 pub fn create(config: &VideoConfig) -> Result<Platform, String> {
@@ -566,9 +691,10 @@ mod device {
     use std::io::Write;
 
     use super::{
-        Blitter, ModeTimings, PixelFormat, Placement, Platform, VideoConfig, VsyncWait, VsyncWaits,
-        geometry_for, refresh_rate,
+        Blitter, FlipCore, ModeTimings, NextPage, PageFlip, PixelFormat, Placement, Platform,
+        VideoConfig, VsyncWait, VsyncWaits, geometry_for, refresh_rate,
     };
+    use crate::app::mister::compositor;
     use crate::core::backend::evdev::{EvdevEventSource, EvdevOptions};
     use crate::core::renderer::Rect;
     use crate::core::renderer::software::{SoftwareBackend, Surface};
@@ -636,6 +762,9 @@ mod device {
         waits: VsyncWaits,
         /// The last present waited for the vertical blank.
         synced: bool,
+        /// MiSTer's menu core with two UI pages (P1080-1): page `n` starts
+        /// at `origin + n * blitter.memory_size()`.
+        flip: Option<PageFlip>,
         _console: Option<ConsoleGuard>,
     }
 
@@ -643,6 +772,27 @@ mod device {
     /// inside).
     fn visible(map: &mut DeviceMap, origin: usize, len: usize) -> &mut [u8] {
         &mut map.as_mut_slice()[origin..origin + len]
+    }
+
+    /// The page flip's view of MiSTer's compositor and of the vertical
+    /// blank.
+    struct CoreFlip<'a> {
+        fd: &'a File,
+    }
+
+    impl FlipCore for CoreFlip<'_> {
+        fn page_applied(&mut self) -> bool {
+            compositor::page_applied()
+        }
+
+        fn wait_vsync(&mut self) {
+            // an error (a signal) only shortens this wait
+            let _ = fb::wait_for_vsync(self.fd, 0);
+        }
+
+        fn settle(&mut self) {
+            std::thread::sleep(std::time::Duration::from_micros(100));
+        }
     }
 
     impl Surface for FbSurface {
@@ -661,6 +811,11 @@ mod device {
         /// One wait for the vertical blank, then only the changed
         /// rectangles copied: the framebuffer keeps the pixels between
         /// them.
+        ///
+        /// With two pages (MiSTer's menu core, P1080-1): the frame goes to
+        /// the page the core does not show (after a wait only while the
+        /// core still reads it), with what that page misses, and the
+        /// table moves the UI there at the end of the frame.
         fn present_rects(
             &mut self,
             frame: &[u32],
@@ -670,7 +825,32 @@ mod device {
             _bounds: Rect,
         ) {
             self.synced = false;
-            if self.vsync {
+            let screen = Rect::new(0, 0, width, height);
+            // the page and what to copy into it (`None`: `rects`)
+            let mut page = 0;
+            let mut flipped = false;
+            let mut copy = None;
+            if let Some(flip) = &mut self.flip {
+                if compositor::pages_in_use() {
+                    #[cfg(feature = "perf-stats")]
+                    let start = std::time::Instant::now();
+                    let next = flip.next(&mut CoreFlip { fd: &self.fd });
+                    #[cfg(feature = "perf-stats")]
+                    if crate::core::perf_stats::timing() {
+                        crate::core::perf_stats::add_time(
+                            crate::core::perf_stats::Timer::Vsync,
+                            start.elapsed().as_nanos() as u64,
+                        );
+                    }
+                    if let NextPage::Flip { page: p, .. } = next {
+                        (page, flipped) = (p, true);
+                        // shown at a blank, and the next frame waits for it
+                        self.synced = true;
+                    }
+                }
+                copy = Some(flip.plan(page, rects, screen));
+            }
+            if self.vsync && !flipped {
                 let start = std::time::Instant::now();
                 let result = fb::wait_for_vsync(&self.fd, 0);
                 #[cfg(feature = "perf-stats")]
@@ -691,9 +871,17 @@ mod device {
             }
             #[cfg(feature = "perf-stats")]
             let blit_start = std::time::Instant::now();
-            let dst = visible(&mut self.map, self.origin, self.blitter.memory_size());
-            for &dirty in rects {
+            let size = self.blitter.memory_size();
+            let dst = visible(&mut self.map, self.origin + page * size, size);
+            let copy_rects = copy.as_ref().map_or(rects, |c| c.rects());
+            for &dirty in copy_rects {
                 self.blitter.blit(frame, width, height, dirty, dst);
+            }
+            if let Some(flip) = &mut self.flip {
+                flip.presented(page, rects);
+                if compositor::pages_in_use() {
+                    compositor::show_page(page);
+                }
             }
             #[cfg(feature = "perf-stats")]
             if crate::core::perf_stats::timing() {
@@ -728,10 +916,14 @@ mod device {
             blue: field(var.blue),
             transp: field(var.transp),
         };
-        let geometry = geometry_for(config, var.xres as i32, var.yres as i32);
+        // MiSTer's menu core with two UI pages (P1080-1): the driver's mode
+        // has twice the rows Main set, the visible size is one page
+        let page_mode = compositor::page_mode().filter(|&(w, h)| w <= var.xres && h <= var.yres);
+        let (xres, yres) = page_mode.unwrap_or((var.xres, var.yres));
+        let geometry = geometry_for(config, xres as i32, yres as i32);
         let placement = Placement {
-            fb_width: var.xres as i32,
-            fb_height: var.yres as i32,
+            fb_width: xres as i32,
+            fb_height: yres as i32,
             window_width: geometry.window_width,
             window_height: geometry.window_height,
             screen_offset_x: geometry.screen_offset_x,
@@ -741,9 +933,9 @@ mod device {
         let mut blitter = Blitter::new(format, fix.line_length as usize, placement)?;
         // MiSTer: where the FPGA compositor finds the screen in the
         // framebuffer (nothing without its menu core)
-        crate::app::mister::compositor::set_display(crate::app::mister::compositor::Display {
-            fb_width: var.xres,
-            fb_height: var.yres,
+        compositor::set_display(compositor::Display {
+            fb_width: xres,
+            fb_height: yres,
             offset_x: geometry.screen_offset_x,
             offset_y: geometry.screen_offset_y,
             rotate: geometry.screen_rotate,
@@ -757,17 +949,37 @@ mod device {
         };
         let origin =
             var.yoffset as usize * fix.line_length as usize + var.xoffset as usize * format.bytes();
-        if origin + blitter.memory_size() > map_len {
+        let page_size = blitter.memory_size();
+        if origin + page_size > map_len {
             return Err(format!(
                 "{path}: visible area outside of the framebuffer memory"
             ));
         }
-        let mut map = DeviceMap::map(&fd, map_len, 0, true)
-            .map_err(|e| format!("Error mapping {path}: {e}"))?;
+        // the two pages: write-combined like the first (the driver maps
+        // all of `smem_len`), the frames copied as is (the explicit UI
+        // layer reads the renderer's layout), flipped at the blanks
+        // (`smem_start` is a `c_ulong`: 32 bits on the DE10-Nano)
+        #[allow(clippy::unnecessary_cast)]
+        let base = u32::try_from(fix.smem_start as u64 + origin as u64).ok();
+        let mut two_pages = page_mode.is_some()
+            && config.vsync
+            && blitter.passes_alpha()
+            && base.is_some()
+            && origin + 2 * page_size <= map_len;
+        let mut map = match DeviceMap::map(&fd, map_len, 0, true) {
+            Ok(map) => map,
+            Err(e) if two_pages => {
+                log::warn!("{path}: cannot map two UI pages ({e}), one page");
+                two_pages = false;
+                DeviceMap::map(&fd, origin + page_size, 0, true)
+                    .map_err(|e| format!("Error mapping {path}: {e}"))?
+            }
+            Err(e) => return Err(format!("Error mapping {path}: {e}")),
+        };
         log::info!(
             "Framebuffer {path}: {}x{} {} bpp (R{}:{} G{}:{} B{}:{}), window {}x{}, screen {}x{}",
-            var.xres,
-            var.yres,
+            xres,
+            yres,
             var.bits_per_pixel,
             var.red.offset,
             var.red.length,
@@ -783,7 +995,22 @@ mod device {
 
         let console = ConsoleGuard::new();
         // Black outside the screen area (offsets, smaller screen).
-        blitter.clear(visible(&mut map, origin, blitter.memory_size()));
+        blitter.clear(visible(&mut map, origin, page_size));
+        if two_pages {
+            blitter.clear(visible(&mut map, origin + page_size, page_size));
+        }
+        // the UI layer on page 0 (where it is), then flipped
+        let two_pages = two_pages
+            && base.is_some_and(|base| {
+                compositor::use_pages(compositor::UiPages {
+                    base,
+                    page_bytes: page_size as u32,
+                    stride: fix.line_length,
+                })
+            });
+        if page_mode.is_some() && !two_pages {
+            log::warn!("{path}: one UI page, drawn while it is on screen");
+        }
         let surface = FbSurface {
             blitter,
             fd,
@@ -792,6 +1019,7 @@ mod device {
             vsync: config.vsync,
             waits: VsyncWaits::default(),
             synced: false,
+            flip: two_pages.then(PageFlip::default),
             _console: console,
         };
         log::info!("Created window successfully.");
@@ -811,11 +1039,11 @@ mod device {
             })),
             refresh_rate: refresh_rate(&ModeTimings {
                 pixclock: var.pixclock,
-                xres: var.xres,
+                xres,
                 left_margin: var.left_margin,
                 right_margin: var.right_margin,
                 hsync_len: var.hsync_len,
-                yres: var.yres,
+                yres,
                 upper_margin: var.upper_margin,
                 lower_margin: var.lower_margin,
                 vsync_len: var.vsync_len,
@@ -845,6 +1073,234 @@ mod tests {
             screen_offset_x: offset.0,
             screen_offset_y: offset.1,
             screen_rotate: rotate,
+        }
+    }
+
+    /// The core of the page flip tests: applies the table after
+    /// `applied_after` waits for the blank (`None`: never).
+    #[derive(Default)]
+    struct FakeCore {
+        applied_after: Option<u32>,
+        waits: u32,
+        settles: u32,
+    }
+
+    impl FlipCore for FakeCore {
+        fn page_applied(&mut self) -> bool {
+            self.applied_after.is_some_and(|n| self.waits >= n)
+        }
+
+        fn wait_vsync(&mut self) {
+            self.waits += 1;
+        }
+
+        fn settle(&mut self) {
+            self.settles += 1;
+        }
+    }
+
+    impl FakeCore {
+        fn applying() -> Self {
+            Self {
+                applied_after: Some(0),
+                ..Self::default()
+            }
+        }
+    }
+
+    fn sorted(r: &DirtyRects) -> Vec<Rect> {
+        let mut v = r.rects().to_vec();
+        v.sort_by_key(|r| (r.x, r.y, r.w, r.h));
+        v
+    }
+
+    #[test]
+    fn pages_alternate_and_get_what_they_missed() {
+        let screen = Rect::new(0, 0, 100, 100);
+        let r = |i: i32| Rect::new(i * 20, i * 20, 5, 5);
+        let mut f = PageFlip::default();
+        let mut core = FakeCore::applying();
+        // page 0 is on screen at first; both pages get the whole frame once
+        assert_eq!(
+            f.next(&mut core),
+            NextPage::Flip {
+                page: 1,
+                waited: false
+            }
+        );
+        assert_eq!(sorted(&f.plan(1, &[r(0)], screen)), [screen]);
+        f.presented(1, &[r(0)]);
+        assert_eq!(
+            f.next(&mut core),
+            NextPage::Flip {
+                page: 0,
+                waited: false
+            }
+        );
+        assert_eq!(sorted(&f.plan(0, &[r(1)], screen)), [screen]);
+        f.presented(0, &[r(1)]);
+        // then this frame's rectangles and the previous frame's
+        assert_eq!(
+            f.next(&mut core),
+            NextPage::Flip {
+                page: 1,
+                waited: false
+            }
+        );
+        assert_eq!(sorted(&f.plan(1, &[r(2)], screen)), [r(1), r(2)]);
+        f.presented(1, &[r(2)]);
+        assert_eq!(
+            f.next(&mut core),
+            NextPage::Flip {
+                page: 0,
+                waited: false
+            }
+        );
+        assert_eq!(
+            sorted(&f.plan(0, &[r(3), r(4)], screen)),
+            [r(2), r(3), r(4)]
+        );
+        f.presented(0, &[r(3), r(4)]);
+        // overlapping ones are copied once (merged)
+        let band = Rect::new(0, 50, 100, 20);
+        assert_eq!(sorted(&f.plan(1, &[band], screen)), [band, r(4)]);
+        assert_eq!(core.waits, 0);
+    }
+
+    #[test]
+    fn a_frame_waits_only_while_the_core_still_reads_its_page() {
+        let mut f = PageFlip::default();
+        // applied at the next blank
+        let mut core = FakeCore {
+            applied_after: Some(1),
+            ..FakeCore::default()
+        };
+        assert_eq!(
+            f.next(&mut core),
+            NextPage::Flip {
+                page: 1,
+                waited: true
+            }
+        );
+        assert_eq!((core.waits, core.settles), (1, 0));
+        // the status block written a moment after the blank
+        let mut core = FakeCore {
+            applied_after: Some(2),
+            ..FakeCore::default()
+        };
+        assert_eq!(
+            f.next(&mut core),
+            NextPage::Flip {
+                page: 1,
+                waited: true
+            }
+        );
+        assert_eq!((core.waits, core.settles), (2, FLIP_CHECKS));
+    }
+
+    #[test]
+    fn a_core_that_applies_no_table_gets_frames_on_page_0() {
+        let screen = Rect::new(0, 0, 100, 100);
+        let r = |i: i32| Rect::new(i * 20, i * 20, 5, 5);
+        let mut f = PageFlip::default();
+        let mut core = FakeCore::applying();
+        for i in 0..3 {
+            let NextPage::Flip { page, .. } = f.next(&mut core) else {
+                panic!()
+            };
+            f.presented(page, &[r(i)]);
+        }
+        // page 1 shown last; Main hides the framebuffer: no table applies
+        assert_eq!(f.front, 1);
+        core.applied_after = None;
+        assert_eq!(f.next(&mut core), NextPage::Single);
+        assert_eq!(core.waits, FLIP_WAITS);
+        assert_eq!(core.settles, FLIP_WAITS * FLIP_CHECKS);
+        // page 0 last got the frame before: this frame's and the last one's
+        assert_eq!(sorted(&f.plan(0, &[r(4)], screen)), [r(2), r(4)]);
+        f.presented(0, &[r(4)]);
+        // no more waits while stalled; page 0 only gets its frame's changes
+        assert_eq!(f.next(&mut core), NextPage::Single);
+        assert_eq!(core.waits, FLIP_WAITS);
+        assert_eq!(sorted(&f.plan(0, &[r(0)], screen)), [r(0)]);
+        f.presented(0, &[r(0)]);
+        // the core applies again: page 1 missed two frames, copied whole
+        core.applied_after = Some(0);
+        assert_eq!(
+            f.next(&mut core),
+            NextPage::Flip {
+                page: 1,
+                waited: false
+            }
+        );
+        assert_eq!(sorted(&f.plan(1, &[r(1)], screen)), [screen]);
+    }
+
+    /// Whatever the frames change, the page the core shows after each
+    /// present holds exactly what the single framebuffer held before
+    /// (P1080-1 changes no pixel), with screen offsets and rotations.
+    #[test]
+    fn the_page_on_screen_holds_what_one_page_held() {
+        let mut seed = 0x1234_5678u32;
+        let mut rand = move |n: u32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            (seed >> 8) % n
+        };
+        for rotate in 0..4 {
+            let (sw, sh) = (24, 16);
+            let window = if rotate % 2 == 1 { (18, 26) } else { (26, 18) };
+            let pl = placement(window, window, (1, 2), rotate);
+            let line = window.0 as usize * 4 + 8;
+            let mut one = Blitter::new(PixelFormat::XRGB8888, line, pl).unwrap();
+            let mut two = Blitter::new(PixelFormat::XRGB8888, line, pl).unwrap();
+            let size = one.memory_size();
+            let mut single = vec![0u8; size];
+            let mut pages = vec![0u8; 2 * size];
+            one.clear(&mut single);
+            two.clear(&mut pages[..size]);
+            two.clear(&mut pages[size..]);
+            let mut frame = vec![0xFF00_0000u32; (sw * sh) as usize];
+            let screen = Rect::new(0, 0, sw, sh);
+            let mut f = PageFlip::default();
+            let mut core = FakeCore::applying();
+            for step in 0..200 {
+                // some rectangles change
+                let n = 1 + rand(3);
+                let rects: Vec<Rect> = (0..n)
+                    .map(|_| {
+                        let (x, y) = (rand(sw as u32) as i32, rand(sh as u32) as i32);
+                        let (w, h) = (1 + rand(8) as i32, 1 + rand(6) as i32);
+                        Rect::new(x, y, w, h).intersect(&screen)
+                    })
+                    .collect();
+                for r in &rects {
+                    for y in r.y..r.y + r.h {
+                        for x in r.x..r.x + r.w {
+                            frame[(y * sw + x) as usize] = 0xFF00_0000 | rand(0x100_0000);
+                        }
+                    }
+                }
+                for &r in &rects {
+                    one.blit(&frame, sw, sh, r, &mut single);
+                }
+                // now and then the core stalls for a few frames
+                core.applied_after = if (step / 17) % 5 == 4 { None } else { Some(0) };
+                let page = match f.next(&mut core) {
+                    NextPage::Flip { page, .. } => page,
+                    NextPage::Single => 0,
+                };
+                let copy = f.plan(page, &rects, screen);
+                let dst = &mut pages[page * size..(page + 1) * size];
+                for &r in copy.rects() {
+                    two.blit(&frame, sw, sh, r, dst);
+                }
+                f.presented(page, &rects);
+                assert_eq!(
+                    &pages[page * size..(page + 1) * size],
+                    &single[..],
+                    "rotate {rotate}, frame {step}"
+                );
+            }
         }
     }
 

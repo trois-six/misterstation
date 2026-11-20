@@ -1264,7 +1264,7 @@ impl Pending {
 /// at both ends of a menu) don't repaint everything between them. Held on
 /// the stack: no allocation.
 #[derive(Debug, Default, Clone, Copy)]
-struct DirtyRects {
+pub(crate) struct DirtyRects {
     rects: [Rect; DirtyRects::MAX],
     len: usize,
 }
@@ -1278,7 +1278,7 @@ impl DirtyRects {
         self.len == 0
     }
 
-    fn rects(&self) -> &[Rect] {
+    pub(crate) fn rects(&self) -> &[Rect] {
         &self.rects[..self.len]
     }
 
@@ -1292,7 +1292,7 @@ impl DirtyRects {
     /// Adds `r`: merged with every rectangle it overlaps, or whose
     /// bounding box with it is no larger than both (adjacent or aligned
     /// rectangles), so that no pixel is painted twice.
-    fn add(&mut self, r: Rect) {
+    pub(crate) fn add(&mut self, r: Rect) {
         if r.is_empty() {
             return;
         }
