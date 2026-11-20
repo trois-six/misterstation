@@ -898,6 +898,8 @@ pub struct FbOwner {
     writer: CommandWriter,
     /// The console and the two-page mode while we draw.
     hold: Hold<ConsoleGuard>,
+    /// [`Self::pause_pages`] left the two pages for a command.
+    pages_paused: bool,
     geometry: Option<FbGeometry>,
     shown: bool,
     main: MainWatch,
@@ -927,6 +929,7 @@ impl FbOwner {
             kbd,
             writer: CommandWriter::default(),
             hold: Hold::new(),
+            pages_paused: false,
             geometry: None,
             shown: false,
             main: MainWatch::new(MAIN_COMM),
@@ -1188,6 +1191,28 @@ impl FbOwner {
         super::compositor::release();
         self.hold.release();
         self.shown = false;
+    }
+
+    /// Before a command that is not a core runs (the screen stays ours,
+    /// the console in graphics mode): with two UI pages, the table off and
+    /// Main's mode back, since the command may switch the console to text
+    /// (see [`Hold`]). The core shows Main's framebuffer, cleared by the
+    /// mode write.
+    pub fn pause_pages(&mut self) {
+        if self.hold.pages() {
+            super::compositor::release();
+            self.hold.leave_pages();
+            self.pages_paused = true;
+        }
+    }
+
+    /// After that command, before the display opens again: the screen
+    /// taken again, with its two pages.
+    pub fn resume_pages(&mut self) -> Result<()> {
+        if std::mem::take(&mut self.pages_paused) {
+            self.acquire()?;
+        }
+        Ok(())
     }
 
     /// On exit: give the console back and, if `hide`, send F12 so Main

@@ -709,6 +709,10 @@ pub trait ScreenOwner {
     fn poll(&mut self) -> Result<ScreenChange, String>;
     /// Before a core loads.
     fn release_for_core(&mut self);
+    /// Before a command that is not a core runs (the screen stays ours).
+    fn before_command(&mut self) {}
+    /// After that command, before the display opens again.
+    fn after_command(&mut self) {}
     /// At exit: give the screen back to Main's menu.
     fn shutdown(&mut self);
     /// The size of the video mode the screen is shown in (MiSTer: the
@@ -740,6 +744,16 @@ impl ScreenOwner for mister::framebuffer::FbOwner {
 
     fn release_for_core(&mut self) {
         mister::framebuffer::FbOwner::release_for_core(self);
+    }
+
+    fn before_command(&mut self) {
+        mister::framebuffer::FbOwner::pause_pages(self);
+    }
+
+    fn after_command(&mut self) {
+        if let Err(e) = mister::framebuffer::FbOwner::resume_pages(self) {
+            log::error!("MiSTer: cannot take the screen again: {e}");
+        }
     }
 
     fn shutdown(&mut self) {
@@ -872,8 +886,14 @@ impl LaunchPlatform for SharedPlatform {
         drop(events);
         let mut state = self.0.borrow_mut();
         state.close();
-        if for_core && let Some(screen) = &mut state.screen {
-            screen.release_for_core();
+        if let Some(screen) = &mut state.screen {
+            if for_core {
+                screen.release_for_core();
+            } else {
+                // MiSTer: one framebuffer page while a command runs (it
+                // may switch the console back to text)
+                screen.before_command();
+            }
         }
     }
 
@@ -881,6 +901,8 @@ impl LaunchPlatform for SharedPlatform {
         let mut state = self.0.borrow_mut();
         if for_core {
             state.acquire_screen();
+        } else if let Some(screen) = &mut state.screen {
+            screen.after_command();
         }
         state.open()
     }
@@ -1424,12 +1446,14 @@ impl EsLoop {
     fn recreate(platform: &Rc<RefCell<PlatformState>>, acquire: bool) {
         let events = input_manager::deinit();
         window::deinit();
-        let mut shared = SharedPlatform(platform.clone());
-        shared.release(events, false);
+        // (not `SharedPlatform::release`: no command runs, the screen
+        // stays as the owner just took it)
+        drop(events);
+        platform.borrow_mut().close();
         if acquire {
             platform.borrow_mut().acquire_screen();
         }
-        let events = shared.reacquire(false);
+        let events = platform.borrow_mut().open();
         window::init();
         if let Some(events) = events {
             input_manager::init(events);

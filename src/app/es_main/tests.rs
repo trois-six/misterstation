@@ -670,6 +670,12 @@ impl ScreenOwner for FakeScreen {
     fn release_for_core(&mut self) {
         self.0.borrow_mut().push("release".into());
     }
+    fn before_command(&mut self) {
+        self.0.borrow_mut().push("before command".into());
+    }
+    fn after_command(&mut self) {
+        self.0.borrow_mut().push("after command".into());
+    }
     fn shutdown(&mut self) {
         self.0.borrow_mut().push("shutdown".into());
     }
@@ -785,10 +791,17 @@ fn launch_platform_hands_the_screen_to_cores_on_mister() {
     // the display is reopened on the device the screen owner gave
     assert_eq!(*devices.borrow(), ["/dev/fb0", "/dev/fb7"]);
 
-    // an emulator launch does not touch the screen owner
+    // an emulator launch keeps the screen: the owner is only told (MiSTer's
+    // two pages give way to one while the command runs), before the
+    // display opens again
     p.release(events, false);
+    assert_eq!(screen.borrow().last().unwrap(), "before command");
     let _ = p.reacquire(false);
-    assert_eq!(screen.borrow().len(), 2);
+    assert_eq!(
+        *screen.borrow(),
+        ["release", "acquire", "before command", "after command"]
+    );
+    assert_eq!(devices.borrow().len(), 3);
 
     p.0.borrow_mut().close();
     p.0.borrow_mut().shutdown_screen();
