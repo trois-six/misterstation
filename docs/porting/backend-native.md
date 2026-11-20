@@ -459,8 +459,9 @@ reports are honored.
   frame's rectangles and the previous frame's (merged by the renderer's
   `DirtyRects`: no pixel copied twice; the whole frame into a page never
   written or two frames behind), and asks the compositor to show that
-  page in the table written at the end of the frame. Such a present is
-  synced. While Main does not show the framebuffer (the status block's
+  page in the table written at the end of the frame (held until its slot
+  on a steady multiple of the refresh period, P1080-5's pacing,
+  `fbdev/pacing.rs`). Such a present is synced. While Main does not show the framebuffer (the status block's
   state bit 1, its OSD and maybe its menu background over page 1), and
   when the core applies no table within three blanks, frames go to page
   0 with the usual wait. VSync off, a layout the explicit UI layer cannot

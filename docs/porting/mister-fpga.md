@@ -410,6 +410,45 @@ version string at its foot (3,598 pixels inside 414x19); screens with
 an animation running (carbon-2021's game list) differ between any two
 runs.
 
+### Even frame pacing (P1080-5)
+
+With page flips, a frame is shown from the first output frame after its
+table is written. Frames that take between one and two refreshes were
+then shown alternately for one and two refreshes (a 20 ms frame: 17, 17,
+17, 17, 33 ms, about 50 fps on average), while ES's animations, which
+are time-based, moved by the same 20 ms each frame: the motion judders.
+The fbdev backend (`fbdev/pacing.rs`) now holds each flip's table until
+the output frame `n` refreshes after the one the previous flip was shown
+from, read on the core's frame counter (the status block, same read as
+the page status), so the frame shows steadily for `n` refreshes (a
+20 ms frame: 30 fps):
+
+* `n` comes from the recent frame times: from the last table written to
+  the next frame ready to be published, the wait for the core to leave
+  the page taken out (it is not the frame's own time). It goes up as
+  soon as two of the last eight frames need more refreshes (one slow
+  frame alone is just late), and down after eight frames in a row fit
+  in one refresh less with a 10 % margin (a frame ending right at a
+  blank does not make it oscillate).
+* At most four refreshes: slower frames, and the first frame after the
+  program was idle (nothing to pace against), go out at once, as
+  before. A frame on page 0 (Main hiding the framebuffer, the core
+  applying no table) resets the pacing.
+* The refresh period is measured from the frame counter's progress
+  (every 120 output frames; 24 to 120 Hz; 60 Hz until measured), so a
+  50 Hz output paces at its own period.
+* **ES's time.** The main loop runs a frame as soon as the previous one
+  is published (the present is synced); held to the same grid, it runs
+  every `n` refreshes too, so the time ES's `update` sees advance between
+  two frames (its ticks) equals the time they are shown apart. A test
+  replays 20 ms frames against a simulated core and checks both the
+  intervals between the frames shown and between the updates.
+* The hold is a few `FBIO_WAITFORVSYNC` waits (at most four, none while
+  Main hides the framebuffer); it adds no latency beyond aligning the
+  frame on its slot of the grid. Nothing changes without two pages
+  (the official menu, the Pi, desktop): the backend only resets the
+  pacing state.
+
 ## Video layer
 
 ### The key
@@ -872,8 +911,8 @@ and removes the getty respawns that hang up the guard.
   hidden (and one frame of status lag), a frame or two of ours can still
   be copied over the picture, until Main draws it again (cosmetic; a
   possible mitigation: going to page 0 on seeing F12 on our own
-  keyboard). Frames of 20-30 ms now alternate one and two refreshes (P1080-5, even
-  pacing). Event scripts outside a launch (`scripting::fire_event`) and
+  keyboard). Frames of 20-30 ms are paced (see
+  "Even frame pacing"). Event scripts outside a launch (`scripting::fire_event`) and
   API-system commands run while two pages are on: a child program that
   sets `KD_TEXT` itself (an SDL or fbdev program) would make fbcon draw
   past the driver's mapping; the game's own `game-start` / `game-end`
