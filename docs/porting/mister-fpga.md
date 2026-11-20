@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T18:16:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T20:41:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -273,10 +273,18 @@ lock (every later read of a parameter hung until a reboot). Hence
 process-wide record of the doubled mode shared by the owner, the display
 backend and the panic hook:
 
-1. The doubled mode is written only while the console is held and the VT
+1. The doubled mode is written only while the console is held, the VT
    reads back `KD_GRAPHICS` (set again if an event script switched it to
-   text), then read back; a refused or not applied write leaves Main's
-   mode, one page.
+   text) and, checked after that, is the active VT (once in graphics mode
+   in front, the kernel ignores VT switches, so none can land between the
+   check and the write); then read back; a refused or not applied write
+   leaves Main's mode, one page. The console guard's descriptor can be
+   hung up: init respawns tty1's `agetty` (the keys typed in the UI also
+   reach its login prompt, below), which calls `vhangup()`, after which
+   every ioctl on a descriptor opened before fails with `EIO` while the
+   VT keeps its mode. The guard then opens `/dev/tty<vt>` again and
+   retries once, in the graphics check and when it gives the console
+   back; the errno is logged when the check still fails.
 2. Main's mode is written back before the console returns to `KD_TEXT`
    (`Hold::release`: a core launch, Main's F12, a core loaded from Main's
    menu, exit; `Hold`'s `Drop`; before the screen is taken again while
@@ -798,7 +806,45 @@ sessions; five came back to two pages (tty1 `KD_GRAPHICS` and active
 throughout, watched every 5 ms; MATCH on a still screen); once, the
 first launch of a session, the resume declined ("the console is not in
 graphics mode") and the UI stayed on one page until the next
-acquisition, the safe outcome; not reproduced since. No oops.
+acquisition, the safe outcome; not reproduced since. No oops. The
+likely cause, found later: tty1's `agetty` was respawned during that
+session (its process started then), which hangs up the guard's
+descriptor (`EIO`); the guard now reopens it.
+
+### The console keyboard while the UI is shown (investigated, not done)
+
+MiSTer's init runs `agetty --nohostname -L tty1 linux` (respawned) on
+tty1, the VT MiSTerStation draws over, and tty1's keyboard is in
+`K_UNICODE` (board, 2026-11-20, read-only). MiSTerStation reads the
+keyboards through evdev without grabbing them and does not mute the
+console keyboard, so every key pressed in the UI is also typed into
+that login prompt (`root` with MiSTer's well-known password logs in);
+a login that times out or fails makes init respawn the getty, which
+hangs up the console guard's descriptor (above).
+
+SDL, on the console, switches the keyboard to `K_UNICODE` to read the
+keymap, then mutes it (`KDSKBMODE K_OFF`) until it quits.
+`evdev_kbd.rs` chose not to change the mode: it reads the keymap's
+tables lazily, at the first key that needs one, and the kernel reports
+the Unicode entries of a keymap as holes (`K_HOLE`) when the mode is
+not `K_UNICODE`, so a muted console would type nothing for non-ASCII
+keys of a non-US layout.
+
+Muting tty1 (per-VT mode: Main's Scripts on tty2 are untouched) would
+not affect Main_MiSTer, which reads evdev directly, nor `gpm` or SysRq.
+The risks: a run that ends without restoring it (`SIGKILL`; a panic is
+covered by the hook) leaves tty1's keyboard dead, so the console Main
+shows with F9 takes no keys until the next MiSTerStation run or a
+reboot; and the keymap reads must then switch to `K_UNICODE` around
+each table read (SDL's way) or read all tables before muting.
+
+Recommendation (owner's decision: it deviates from the `evdev_kbd.rs`
+choice): mute tty1 with `K_OFF` for the same lifetime as the owner's
+`KD_GRAPHICS` guard (taken and given back with it, the previous mode
+restored; the panic hook restores it too; the next start restores it
+after a kill, like the two-page marker), with the keymap reads in
+`K_UNICODE` around each table; it closes the login prompt typed into
+and removes the getty respawns that hang up the guard.
 
 ## Gaps and follow-ups
 
@@ -819,7 +865,8 @@ acquisition, the safe outcome; not reproduced since. No oops.
   from the pages: while MiSTerStation holds tty1 in `KD_GRAPHICS` (and
   after a kill), Main's `VT_WAITACTIVE(2)` for its Scripts menu waits for
   a switch the kernel ignores (unconfirmed on the board). Interlaced
-  outputs are not verified with two pages. The menu core's `mstctl
+  outputs are not verified with two pages. The console keyboard is not
+  muted while the UI is shown (see below). The menu core's `mstctl
   verify` snapshots only page 0 (`fbx verify` does both).
 
 * The background layer (a theme's still background converted once to
