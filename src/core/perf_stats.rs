@@ -247,10 +247,8 @@ thread_local! {
 /// `AT_SYSINFO_EHDR` image valgrind hands it), which broke the harness's
 /// callgrind runs; libc's vDSO path works there.
 fn clock_gettime(clock: libc::clockid_t) -> (u64, u64) {
-    let mut ts = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
+    // (`Default`: 32-bit musl's timespec has a private padding field)
+    let mut ts = libc::timespec::default();
     // SAFETY: `ts` is a valid, writable timespec; the clock ids are the
     // constants every Linux kernel supports.
     unsafe { libc::clock_gettime(clock, &raw mut ts) };
