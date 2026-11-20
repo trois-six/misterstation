@@ -1,0 +1,19 @@
+{
+ "guard": "idle",
+ "format": 1,
+ "direction": "down",
+ "tolerance": 0.25,
+ "unit": "idle process",
+ "taken": {
+  "commit": "1249955c",
+  "at": "2026-11-20T23:12:38Z",
+  "note": "seeded from main (1249955c); to be taken again at the end of the performance wave"
+ },
+ "values": {
+  "cpu_ms_per_s": 18.0,
+  "fds": 8,
+  "rss_kb": 31300,
+  "threads": 3,
+  "wakeups_per_s": 482.6
+ }
+}

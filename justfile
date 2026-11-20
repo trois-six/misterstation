@@ -58,8 +58,8 @@ docs: (_std-test "okf_docs")
 # Type-checks the lib, the binary and every test target; nothing is linked
 # or run (see docs/development.md, "Continuous integration", for why the
 # test suite is not in it).
-[doc("Light CI of pull requests: rustfmt, unsafe allow-list, cargo-deny, clippy (default)")]
-ci: fmt (_std-test "unsafe_allowlist") deny clippy-default
+[doc("Light CI of pull requests: rustfmt, unsafe allow-list, cargo-deny, guard baselines, clippy (default)")]
+ci: fmt (_std-test "unsafe_allowlist") deny guard-check clippy-default
 
 # fuzz/ is a workspace of its own
 [doc("rustfmt check (the crate and the fuzz targets)")]
@@ -95,15 +95,27 @@ changes base="origin/main":
       echo code
     fi
 
-# Reserved for the regression guards of a later wave (instruction-count
-# baselines under qemu, per-frame allocation and free-when-unused tests,
-# unsafe-count and dead-code ratchets, cargo-deny, fuzzing, coverage
-# floor): the cheap ones will join `ci` (pull requests, about a minute of
-# the 5-minute budget is kept for them), the heavy ones the release
-# workflow and this recipe.
-[doc("Regression guards (not yet: reserved)")]
-guard:
-    @echo "just guard: no regression guard yet (reserved for a later wave)"
+# --- Regression guards (docs/development.md, "Regression guards") ----------
+
+# Ratchets (tools/guard/guard.py, baselines in tools/guard/baselines/): a
+# measure may only improve. The cheap ones are in `ci` (cargo-deny, the
+# unsafe allow-list, the baselines' format); the heavy ones here, run by the
+# integrator before a push and by the release workflow: clippy pedantic
+# counts, dead code, per-frame allocations, the idle process, qemu-arm
+# instruction counts, the coverage floor with flaky reruns, a short run of
+# every fuzz target. `just guard --skip insn,coverage` leaves some out.
+[doc("The heavy regression guards, summed up (before a push; release workflow)")]
+guard *args:
+    tools/guard/guard.py all {{args}}
+
+# e.g. `just guard-one insn --only spans`, `just guard-one dead-code --update`
+[doc("One regression guard; --update writes its baseline (tools/guard/guard.py list)")]
+guard-one name *args:
+    tools/guard/guard.py {{name}} {{args}}
+
+[doc("The regression guards' baseline files are well formed (cheap, in ci)")]
+guard-check:
+    tools/guard/guard.py check
 
 # The corpus grows in target/fuzz/corpus/<target>; a crash is saved in
 # target/fuzz/artifacts/<target>/. Targets: gamelist, es_systems,

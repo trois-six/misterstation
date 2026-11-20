@@ -1,0 +1,24 @@
+{
+ "guard": "insn",
+ "format": 1,
+ "direction": "down",
+ "tolerance": 0.01,
+ "unit": "ARMv7 instructions per frame",
+ "taken": {
+  "commit": "1249955c",
+  "at": "2026-11-20T23:22:35Z",
+  "note": "seeded from main (1249955c); to be taken again at the end of the performance wave"
+ },
+ "values": {
+  "copy_from": 49506,
+  "sort_by_name": 62521849,
+  "spans/batocera game list": 26385557,
+  "spans/game grid": 19395657,
+  "spans/game list": 11216979,
+  "spans/system view": 20581337,
+  "static_frame": 489865,
+  "triangles": 103507335,
+  "video_update/argb": 170428,
+  "video_update/rgba": 1008105
+ }
+}
