@@ -793,6 +793,13 @@ Not provoked on the board: a first acquisition that fails (the display
 leaving the console alone is checked by a unit test), a menu background
 (setting one writes the owner's `MENU.CFG`).
 
+After the re-review fixes (`e91aa96`): six command launches in two
+sessions; five came back to two pages (tty1 `KD_GRAPHICS` and active
+throughout, watched every 5 ms; MATCH on a still screen); once, the
+first launch of a session, the resume declined ("the console is not in
+graphics mode") and the UI stayed on one page until the next
+acquisition, the safe outcome; not reproduced since. No oops.
+
 ## Gaps and follow-ups
 
 * Two UI pages: the copy still runs after the drawing, on the main
