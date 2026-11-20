@@ -993,6 +993,85 @@ static Fields systemCommand(const std::string& cmd, const Fields& f)
 	throw ProtocolError("unknown command " + cmd);
 }
 
+// Launch commands ---------------------------------------------------------------
+
+// Batocera's Utils::String::replace (batocera-emulationstation
+// es-core/src/utils/StringUtil.cpp): unlike ES's, it goes on after each
+// replacement, so a replacement holding the pattern (`"` -> `\"`) does not
+// loop forever.
+static std::string batoceraReplace(const std::string& _string, const std::string& _replace, const std::string& _with)
+{
+	if (_string.empty() || _replace.empty())
+		return _string;
+
+	std::string string = _string;
+	size_t pos = 0;
+	while ((pos = string.find(_replace, pos)) != std::string::npos)
+	{
+		string = string.replace(pos, _replace.length(), _with.c_str(), _with.length());
+		pos += _with.length();
+	}
+	return string;
+}
+
+// Batocera's formatCommandLineArgument (batocera-emulationstation
+// es-app/src/FileData.cpp, Batocera 43), copied as is.
+static std::string batoceraFormatCommandLineArgument(const std::string& name)
+{
+	if (name.find(" ") != std::string::npos)
+		return "\"" + batoceraReplace(name, "\"", "\\\"") + "\"";
+
+	return batoceraReplace(name, "\"", "\\\"");
+}
+
+static Fields launchCommand(const std::string& cmd, const Fields& f)
+{
+	using namespace Utils::FileSystem;
+	using Utils::String::replace;
+	// ES's FileData::launchGame (FileData.cpp:290-298): template, path
+	if(cmd == "launch.es")
+	{
+		std::string command = arg(f, 1);
+		const std::string path = arg(f, 2);
+		const std::string rom      = getEscapedPath(path);
+		const std::string basename = getStem(path);
+		const std::string rom_raw  = getPreferredPath(path);
+
+		command = replace(command, "%ROM%", rom);
+		command = replace(command, "%BASENAME%", basename);
+		command = replace(command, "%ROM_RAW%", rom_raw);
+		return { command };
+	}
+	// Batocera's FileData::getlaunchCommand substitutions, in its order
+	// (batocera-emulationstation es-app/src/FileData.cpp, Batocera 43):
+	// template, path, system, emulator, core, home, game name, system full
+	// name, game info file ("" when none), controllers, netplay
+	if(cmd == "launch.batocera")
+	{
+		std::string command = arg(f, 1);
+		const std::string path = arg(f, 2);
+		const std::string rom = getEscapedPath(path);
+		const std::string basename = getStem(path);
+		const std::string rom_raw = getPreferredPath(path);
+		const std::string fileInfo = arg(f, 9);
+
+		command = batoceraReplace(command, "%SYSTEM%", arg(f, 3));
+		command = batoceraReplace(command, "%ROM%", rom);
+		command = batoceraReplace(command, "%BASENAME%", basename);
+		command = batoceraReplace(command, "%ROM_RAW%", rom_raw);
+		command = batoceraReplace(command, "%EMULATOR%", arg(f, 4));
+		command = batoceraReplace(command, "%CORE%", arg(f, 5));
+		command = batoceraReplace(command, "%HOME%", arg(f, 6));
+		command = batoceraReplace(command, "%GAMENAME%", batoceraFormatCommandLineArgument(arg(f, 7)));
+		command = batoceraReplace(command, "%SYSTEMNAME%", batoceraFormatCommandLineArgument(arg(f, 8)));
+		command = batoceraReplace(command, "%GAMEINFOXML%", fileInfo.empty() ? std::string() : getEscapedPath(fileInfo));
+		command = batoceraReplace(command, "%CONTROLLERSCONFIG%", arg(f, 10));
+		command = batoceraReplace(command, "%NETPLAY%", arg(f, 11));
+		return { command };
+	}
+	throw ProtocolError("unknown command " + cmd);
+}
+
 // Main loop ----------------------------------------------------------------------
 
 static Fields dispatch(const Fields& f)
@@ -1001,6 +1080,7 @@ static Fields dispatch(const Fields& f)
 	if(cmd == "ping") return { "pong" };
 	if(cmd.compare(0, 4, "str.") == 0) return strCommand(cmd, f);
 	if(cmd.compare(0, 3, "fs.") == 0) return fsCommand(cmd, f);
+	if(cmd.compare(0, 7, "launch.") == 0) return launchCommand(cmd, f);
 	if(cmd.compare(0, 5, "time.") == 0) return timeCommand(cmd, f);
 	if(cmd.compare(0, 9, "settings.") == 0) return settingsCommand(cmd, f);
 	if(cmd.compare(0, 5, "pugi.") == 0) return pugiCommand(cmd, f);
