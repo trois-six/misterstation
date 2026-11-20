@@ -34,6 +34,17 @@ pub fn set_mode(fd: impl AsFd, mode: libc::c_int) -> io::Result<()> {
     ioctl::value(fd, ValueRequest::KdSetMode, mode).map(|_| ())
 }
 
+/// `K_UNICODE`: the console keyboard types UTF-8.
+pub const K_UNICODE: libc::c_int = 3;
+/// `K_OFF`: the console keyboard types nothing (its keys still reach the
+/// input devices' readers).
+pub const K_OFF: libc::c_int = 4;
+
+/// `KDSKBMODE`: sets the console keyboard's mode.
+pub fn set_kb_mode(fd: impl AsFd, mode: libc::c_int) -> io::Result<()> {
+    ioctl::value(fd, ValueRequest::KdSkbMode, mode).map(|_| ())
+}
+
 /// `KDGKBMODE`: the keyboard mode (`K_RAW`, `K_XLATE`, `K_UNICODE`...).
 pub fn get_kb_mode(fd: impl AsFd) -> io::Result<libc::c_int> {
     let mut mode: libc::c_int = 0;
@@ -48,6 +59,12 @@ pub fn get_kb_led(fd: impl AsFd) -> io::Result<u8> {
     // the kernel writes a char
     ioctl::legacy(fd, KDGKBLED, 1, &mut flags)?;
     Ok(flags)
+}
+
+/// `KDSETLED`: lights the keyboard's LEDs (`K_*LOCK` bits; the LEDs then
+/// stop following the console's lock flags).
+pub fn set_led(fd: impl AsFd, leds: u8) -> io::Result<()> {
+    ioctl::value(fd, ValueRequest::KdSetLed, libc::c_int::from(leds)).map(|_| ())
 }
 
 /// `TIOCLINUX` / `TIOCL_GETSHIFTSTATE`: the shift state of the keyboard.

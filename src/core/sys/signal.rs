@@ -1,7 +1,8 @@
 //! Signal handling: one handler for every caught signal, which only does
 //! async-signal-safe work (atomic stores, `write(2)` to an `eventfd`,
 //! `tgkill(2)`), and is installed without `SA_RESTART` so a blocking call
-//! of the thread it lands on returns `EINTR`.
+//! of the thread it lands on returns `EINTR`; and SDL's emergency cleanup
+//! on fatal signals ([`on_fatal`]).
 
 #![allow(unsafe_code)]
 #![deny(clippy::multiple_unsafe_ops_per_block)]
@@ -59,17 +60,104 @@ extern "C" fn handler(sig: libc::c_int) {
     }
     let thread = slot.thread.load(Ordering::SeqCst);
     if thread != 0 && thread != thread_id() {
-        // SAFETY: tgkill(2) on a thread of this process, a plain system
-        // call (async-signal-safe).
-        unsafe {
-            libc::syscall(
-                libc::SYS_tgkill,
-                rustix::process::getpid().as_raw_nonzero().get(),
-                thread,
-                sig,
-            );
-        }
+        tgkill(thread, sig);
     }
+}
+
+/// `tgkill(2)`: `sig` to thread `thread` of this process
+/// (async-signal-safe).
+fn tgkill(thread: i32, sig: libc::c_int) {
+    // SAFETY: tgkill(2) on a thread of this process, a plain system call
+    // (async-signal-safe).
+    unsafe {
+        libc::syscall(
+            libc::SYS_tgkill,
+            rustix::process::getpid().as_raw_nonzero().get(),
+            thread,
+            sig,
+        );
+    }
+}
+
+/// SDL's `fatal_signals` (`SDL_evdev_kbd.c`): the signals whose default
+/// action ends the program, but `SIGTERM` and `SIGINT` (`SDL_QuitInit`
+/// makes them a quit event).
+pub const FATAL_SIGNALS: [libc::c_int; 9] = [
+    libc::SIGHUP,
+    libc::SIGQUIT,
+    libc::SIGILL,
+    libc::SIGABRT,
+    libc::SIGFPE,
+    libc::SIGSEGV,
+    libc::SIGPIPE,
+    libc::SIGBUS,
+    libc::SIGSYS,
+];
+
+/// The emergency cleanup of one signal: what runs, and the action it
+/// replaced (restored when the signal arrives).
+struct Fatal {
+    cleanup: OnceLock<fn()>,
+    old: OnceLock<libc::sigaction>,
+}
+
+static FATALS: [Fatal; MAX + 1] = [const {
+    Fatal {
+        cleanup: OnceLock::new(),
+        old: OnceLock::new(),
+    }
+}; MAX + 1];
+
+/// SDL's `kbd_cleanup_signal_action`: the previous action back first,
+/// then the cleanup, then the signal raised again on this thread (it is
+/// delivered, to the previous action, as this handler returns: SDL
+/// unblocks it first to deliver it inside `raise`, the same outcome).
+extern "C" fn fatal_handler(sig: libc::c_int, _: *mut libc::siginfo_t, _: *mut libc::c_void) {
+    let Some(slot) = usize::try_from(sig).ok().and_then(|s| FATALS.get(s)) else {
+        return;
+    };
+    // Restore original signal handler before going any further.
+    if let Some(old) = slot.old.get() {
+        let _ = set_action(sig, Some(old), None);
+    }
+    if let Some(cleanup) = slot.cleanup.get() {
+        cleanup();
+    }
+    tgkill(thread_id(), sig);
+}
+
+/// SDL's `kbd_register_emerg_cleanup` for one signal (at most 64):
+/// `cleanup`, which must be async-signal-safe, runs when `sig` arrives,
+/// before the action it found (kept, flags included: SDL's `new_action =
+/// *old_action_p`). With `only_if_default` (SDL's rule for `SIGHUP` and
+/// `SIGPIPE`), a signal that already has a handler (or is ignored) is
+/// left to it. Installed once per signal: true when installed by this
+/// call.
+pub fn on_fatal(sig: libc::c_int, cleanup: fn(), only_if_default: bool) -> io::Result<bool> {
+    let slot = usize::try_from(sig)
+        .ok()
+        .and_then(|s| FATALS.get(s))
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
+    if slot.old.get().is_some() {
+        return Ok(false);
+    }
+    let mut old = empty_action();
+    set_action(sig, None, Some(&mut old))?;
+    if only_if_default && old.sa_sigaction != libc::SIG_DFL {
+        return Ok(false);
+    }
+    // (the cleanup first: the handler reads both lock-free)
+    let _ = slot.cleanup.set(cleanup);
+    if slot.old.set(old).is_err() {
+        return Ok(false);
+    }
+    let mut new = old;
+    new.sa_flags |= libc::SA_SIGINFO;
+    new.sa_sigaction = fatal_handler
+        as extern "C" fn(libc::c_int, *mut libc::siginfo_t, *mut libc::c_void)
+        as libc::sighandler_t;
+    set_action(sig, Some(&new), None)?;
+    Ok(true)
 }
 
 /// Catches `sig` (at most 64): `what` is done when it arrives. The flag
@@ -98,7 +186,7 @@ pub fn catch(sig: libc::c_int, what: Catch) -> io::Result<()> {
     sa.sa_sigaction = handler as extern "C" fn(libc::c_int) as libc::sighandler_t;
     // `handler` is async-signal-safe and the action has no SA_RESTART (and
     // no SA_SIGINFO: a one-argument handler)
-    set_action(sig, &sa, None)
+    set_action(sig, Some(&sa), None)
 }
 
 /// An all-zero `sigaction`: no handler (`SIG_DFL`), no flag, an empty
@@ -109,13 +197,15 @@ fn empty_action() -> libc::sigaction {
     unsafe { std::mem::zeroed() }
 }
 
-/// `sigaction(sig, new, old)`. `new` holds no handler but [`handler`],
-/// `SIG_IGN`, `SIG_DFL` or one `sigaction` itself returned.
+/// `sigaction(sig, new, old)` (`new`: `None` only reads the action).
+/// `new` holds no handler but [`handler`], [`fatal_handler`] (with
+/// `SA_SIGINFO`), `SIG_IGN`, `SIG_DFL` or one `sigaction` itself returned.
 fn set_action(
     sig: libc::c_int,
-    new: &libc::sigaction,
+    new: Option<&libc::sigaction>,
     old: Option<&mut libc::sigaction>,
 ) -> io::Result<()> {
+    let new = new.map_or(std::ptr::null(), std::ptr::from_ref);
     let old = old.map_or(std::ptr::null_mut(), std::ptr::from_mut);
     // SAFETY: valid pointers (or null); the handlers installed are
     // async-signal-safe or dispositions (see the callers).
@@ -137,7 +227,7 @@ impl IgnoredInterrupts {
         let mut old = [empty_action(), empty_action()];
         for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(&mut old) {
             // ignoring a signal runs no code
-            let _ = set_action(sig, &ignore, Some(old));
+            let _ = set_action(sig, Some(&ignore), Some(old));
         }
         Self(old)
     }
@@ -153,7 +243,7 @@ impl Drop for IgnoredInterrupts {
     fn drop(&mut self) {
         for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(&self.0) {
             // restores an action `sigaction` itself returned in `new`
-            let _ = set_action(sig, old, None);
+            let _ = set_action(sig, Some(old), None);
         }
     }
 }
@@ -239,5 +329,46 @@ mod tests {
             ..again
         };
         assert!(catch(libc::SIGWINCH, no_wake).is_err());
+    }
+
+    /// SDL's emergency cleanup: the cleanup runs, then the action it found
+    /// gets the signal (here a caught one, so the test process lives on).
+    #[test]
+    fn a_fatal_signal_runs_the_cleanup_then_the_previous_action() {
+        static FLAG: AtomicBool = AtomicBool::new(false);
+        static CLEANED: AtomicI32 = AtomicI32::new(0);
+        fn cleanup() {
+            // before the previous action ran
+            let order = if FLAG.load(Ordering::SeqCst) { 2 } else { 1 };
+            CLEANED.store(order, Ordering::SeqCst);
+        }
+        // SIGURG: nothing else in the tests uses it
+        let sig = libc::SIGURG;
+        let catch_it = Catch {
+            flag: &FLAG,
+            wake: None,
+            thread: None,
+        };
+        catch(sig, catch_it).unwrap();
+        // a handler already there: left to it when only the default may go
+        assert!(!on_fatal(sig, cleanup, true).unwrap());
+        assert!(on_fatal(sig, cleanup, false).unwrap());
+        // once
+        assert!(!on_fatal(sig, cleanup, false).unwrap());
+        let mut now = empty_action();
+        set_action(sig, None, Some(&mut now)).unwrap();
+        assert_ne!(now.sa_flags & libc::SA_SIGINFO, 0);
+        // raised on this thread: the cleanup, then the caught handler
+        tgkill(thread_id(), sig);
+        let start = std::time::Instant::now();
+        while !FLAG.load(Ordering::SeqCst) {
+            assert!(start.elapsed().as_secs() < 10, "signal not delivered");
+            std::thread::yield_now();
+        }
+        assert_eq!(CLEANED.load(Ordering::SeqCst), 1);
+        // the previous action is back
+        set_action(sig, None, Some(&mut now)).unwrap();
+        assert_eq!(now.sa_flags & libc::SA_SIGINFO, 0);
+        assert!(on_fatal(1000, cleanup, false).is_err());
     }
 }

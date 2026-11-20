@@ -208,6 +208,10 @@ pub enum ValueRequest {
     UiSetKeyBit = iow(b'U', 101, size_of::<libc::c_int>()),
     /// `KDSETMODE`: `KD_TEXT` or `KD_GRAPHICS` on a console.
     KdSetMode = 0x4B3A,
+    /// `KDSKBMODE`: the console keyboard's mode (`K_UNICODE`, `K_OFF`...).
+    KdSkbMode = 0x4B45,
+    /// `KDSETLED`: the keyboard's LEDs.
+    KdSetLed = 0x4B32,
     /// `HCIDEVUP`: a Bluetooth controller's index.
     HciDevUp = iow(b'H', 201, size_of::<libc::c_int>()),
     /// `HCIDEVDOWN`: a Bluetooth controller's index.
