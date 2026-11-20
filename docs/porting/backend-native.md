@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T18:11:10Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T19:26:19Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1390,6 +1390,11 @@ ARMv7 (`cfg(neon_asm)`); other targets keep the interleaved loop of
   they depend on (pixel columns, the terms of `u_linear`, the level's
   width and wrapping): the bands of a repaint draw the same quads again
   (25 rows each at 1920), and so do the next frames while a quad stays.
+  A slot being filled has no key, so a fill that unwinds (an overflow
+  panic in a debug build; the helper thread catches its bands' panics)
+  leaves a slot no quad matches, and windows whose reach no texel row
+  satisfies: `filter_windows` then panics rather than reading past the
+  row (the reach is also saturated, not wrapped, on 32 bits).
 - **Memory:** per drawing thread, the windows of up to eight quads (4
   bytes per pixel column: 61 KB at 1920) and two planar rows (15 KB),
   allocated by the first `GL_LINEAR` quad and kept with the other
@@ -1405,7 +1410,17 @@ against the general loop: `linear_spans_draw_what_the_general_loop_draws`
 and `smooth_spans_draw_what_the_general_loop_draws` draw each random quad
 with both `GL_LINEAR` loops (the scalar twins off ARM), and
 `bands_and_kept_setups_draw_what_the_general_loop_draws` draws twelve
-quads band by band, twice (kept set-ups, evicted ones).
+quads band by band, in pieces cut at random columns, twice (kept set-ups,
+evicted ones); `each_input_of_the_setups_key_counts` draws pairs of quads
+differing by one input of the key only (wrapping, width, `du_dx`, `u0`,
+a sub-pixel `x0`), and
+`groups_whose_taps_do_not_fit_a_window_draw_what_the_general_loop_draws`
+tiled textures of 16 to 20 texels (the groups wrapping inside them
+filtered one by one) and footprints of 1.99. The random textures' alphas
+are biased to 0 and 255. `a_fill_that_unwinds_leaves_no_reach`,
+`a_window_near_the_end_of_the_address_space_reaches_no_row` and
+`a_setup_that_unwinds_matches_no_quad` cover the unwinding and
+overflow cases above (from the unsafe review of the branch).
 
 **Safe versions first.** Measured on the DE10-Nano before writing the
 assembly (a stand-alone copy of the loops, 960x540 quads drawn in bands
