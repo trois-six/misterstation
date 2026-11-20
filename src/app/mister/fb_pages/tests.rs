@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::app::mister::command::FbFormat;
+use crate::core::backend::console_kbd;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Mutex;
@@ -61,6 +62,9 @@ struct FakeConsole {
     calls: Rc<RefCell<Vec<&'static str>>>,
     name: &'static str,
     events: Rc<RefCell<Vec<String>>>,
+    /// The keyboard's mutes and unmutes, every console's, in order.
+    kbd: Rc<RefCell<Vec<String>>>,
+    muted: bool,
 }
 
 impl Console for FakeConsole {
@@ -72,6 +76,16 @@ impl Console for FakeConsole {
     fn ensure_graphics(&mut self) -> bool {
         self.calls.borrow_mut().push("graphics");
         self.graphics
+    }
+
+    fn keyboard(&mut self, muted: bool) {
+        if self.muted != muted {
+            self.muted = muted;
+            let what = if muted { "off" } else { "back" };
+            self.kbd
+                .borrow_mut()
+                .push(format!("{} keyboard {what}", self.name));
+        }
     }
 }
 
@@ -95,6 +109,7 @@ struct T {
     io: Arc<FakeMode>,
     marker: PathBuf,
     events: Rc<RefCell<Vec<String>>>,
+    kbd: Rc<RefCell<Vec<String>>>,
     main: FbMode,
 }
 
@@ -107,6 +122,7 @@ impl T {
             _dir: dir,
             io: FakeMode::new(main),
             events: Rc::default(),
+            kbd: Rc::default(),
             main,
         }
     }
@@ -119,6 +135,8 @@ impl T {
             calls: Rc::default(),
             name,
             events: self.events.clone(),
+            kbd: self.kbd.clone(),
+            muted: false,
         }
     }
 
@@ -133,6 +151,85 @@ impl T {
     fn events(&self) -> Vec<String> {
         self.events.borrow().clone()
     }
+
+    fn kbd(&self) -> Vec<String> {
+        self.kbd.borrow().clone()
+    }
+}
+
+/// The owner's decision of 2026-11-21: the held VT's keyboard is muted
+/// for as long as the console is held, given back on every release path
+/// and around a command.
+#[test]
+fn the_console_s_keyboard_is_muted_while_held() {
+    let t = T::new();
+    let mut hold = Hold::default();
+    hold.hold_console(t.console("owner"));
+    assert_eq!(t.kbd(), ["owner keyboard off"]);
+    // a command run while the UI waits
+    hold.console_keyboard(false);
+    hold.console_keyboard(true);
+    assert_eq!(
+        t.kbd(),
+        [
+            "owner keyboard off",
+            "owner keyboard back",
+            "owner keyboard off"
+        ]
+    );
+    // F12, a core, the exit, SIGUSR1 (acquire releases first)
+    hold.release();
+    assert_eq!(t.kbd()[3..], ["owner keyboard back"]);
+    assert_eq!(t.events(), ["owner text at 1080"]);
+    // not held: nothing to mute
+    hold.console_keyboard(true);
+    assert_eq!(t.kbd().len(), 4);
+    // dropped while held
+    hold.hold_console(t.console("again"));
+    drop(hold);
+    assert_eq!(t.kbd()[4..], ["again keyboard off", "again keyboard back"]);
+}
+
+/// A console kept in graphics mode (Main's mode cannot be written back)
+/// still has its keyboard back, before a second console mutes it.
+#[test]
+fn a_console_kept_in_graphics_mode_has_its_keyboard_back() {
+    let t = T::new();
+    let mut hold = Hold::default();
+    hold.hold_console(t.console("first"));
+    assert!(hold.enter_pages(t.io(), &t.marker, t.main));
+    *t.io.fail_writes.lock().unwrap() = true;
+    hold.release();
+    assert!(hold.holds_console());
+    assert_eq!(t.kbd(), ["first keyboard off", "first keyboard back"]);
+    hold.hold_console(t.console("second"));
+    assert_eq!(t.kbd()[2..], ["second keyboard off"]);
+    *t.io.fail_writes.lock().unwrap() = false;
+    t.io.set(t.main);
+    with_pages(|p| *p = None);
+    drop(hold);
+    assert_eq!(t.kbd()[3..], ["second keyboard back"]);
+}
+
+/// The review's N5 case: the first console, forgotten in graphics mode,
+/// has its keyboard back before the second one is muted.
+#[test]
+fn a_forgotten_console_s_keyboard_comes_back_before_the_next_mute() {
+    let t = T::new();
+    let mut hold = Hold::default();
+    hold.hold_console(t.console("first"));
+    assert!(hold.enter_pages(t.io(), &t.marker, t.main));
+    hold.hold_console(t.console("second"));
+    assert_eq!(
+        t.kbd(),
+        [
+            "first keyboard off",
+            "first keyboard back",
+            "second keyboard off"
+        ]
+    );
+    hold.release();
+    assert_eq!(t.kbd()[3..], ["second keyboard back"]);
 }
 
 #[test]
@@ -402,6 +499,19 @@ fn the_display_declining_page_1_brings_main_s_mode_back() {
     assert_eq!(t.events(), ["owner text at 1080"]);
 }
 
+/// A keyboard in `K_UNICODE` that takes any mode.
+struct UnicodeKbd;
+
+impl console_kbd::KbdIo for UnicodeKbd {
+    fn get(&mut self) -> io::Result<libc::c_int> {
+        Ok(crate::core::sys::kd::K_UNICODE)
+    }
+
+    fn set(&mut self, _: libc::c_int) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 /// The panic hook: installed, it gives Main's mode back before the
 /// previous hook (the logger) runs, and without logging.
 #[test]
@@ -413,8 +523,17 @@ fn a_panic_gives_main_s_mode_back() {
     hold.hold_console(t.console("owner"));
     assert!(hold.enter_pages(t.io(), &t.marker, t.main));
     install_crash_cleanup();
+    let mut kbd = console_kbd::KbdMute::new(console_kbd::Tty::Vt(1), None);
+    assert!(kbd.save(&mut UnicodeKbd));
+    kbd.mute(&mut UnicodeKbd);
+    console_kbd::take_emergency_set();
     let r = std::panic::catch_unwind(|| panic!("a test panic, expected"));
     assert!(r.is_err());
+    // the console's keyboard back too
+    assert_eq!(
+        console_kbd::take_emergency_set(),
+        Some((console_kbd::Tty::Vt(1), crate::core::sys::kd::K_UNICODE))
+    );
     assert_eq!(t.rows(), 1080);
     assert!(!pages_on());
     assert!(!t.marker.exists());

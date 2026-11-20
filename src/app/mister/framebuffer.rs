@@ -33,7 +33,9 @@
 //!   state: `EBUSY` means Main holds the grab (fb hidden or OSD focused),
 //!   success (immediately released) means the fb is shown;
 //! * the console: F9 makes VT1 active and fbcon would draw the login prompt
-//!   over us, so the active VT is put in `KD_GRAPHICS` while we draw.
+//!   over us, so the active VT is put in `KD_GRAPHICS` while we draw, and
+//!   its keyboard muted (`K_OFF`, `core::backend::console_kbd`, SDL's way:
+//!   the keys would also type into that login prompt).
 
 use std::cell::{Cell, RefCell};
 use std::fs;
@@ -46,6 +48,7 @@ use std::time::{Duration, Instant};
 use super::command::{Command, CommandWriter, FbFormat};
 use super::fb_pages::{self, Console, Hold};
 use super::{MisterError, Result, paths, sys};
+use crate::core::backend::console_kbd::{self, KbdIo, KbdMute, Tty};
 use crate::core::sys::{input, kd, signal};
 
 /// Running on a MiSTer: the MiSTer kernel framebuffer driver is there.
@@ -552,18 +555,40 @@ pub struct ConsoleGuard {
     previous: libc::c_int,
     /// The VT (`tty<vt>`).
     vt: u32,
+    /// Its keyboard's saved mode and mute ([`Console::keyboard`]).
+    kbd: KbdMute,
 }
 
 impl ConsoleGuard {
-    /// Puts VT `vt` in graphics mode.
-    pub fn graphics(vt: u32) -> Result<Self> {
+    /// Puts VT `vt` in graphics mode. `kbd_marker`: where its keyboard's
+    /// mute is noted for the next start after a kill.
+    pub fn graphics(vt: u32, kbd_marker: PathBuf) -> Result<Self> {
         let path = PathBuf::from(format!("/dev/tty{vt}"));
         let tty = Self::open_tty(vt)
             .map_err(|e| MisterError::io(format!("open {}", path.display()), e))?;
         let previous = kd::get_mode(&tty).unwrap_or(sys::KD_TEXT);
         kd::set_mode(&tty, sys::KD_GRAPHICS)
             .map_err(|e| MisterError::io(format!("KDSETMODE on {}", path.display()), e))?;
-        Ok(Self { tty, previous, vt })
+        Ok(Self {
+            tty,
+            previous,
+            vt,
+            kbd: KbdMute::new(Tty::Vt(vt), Some(kbd_marker)),
+        })
+    }
+
+    /// The keyboard muted (its mode saved first) or its saved mode back,
+    /// on the guard's descriptor (opened again when hung up).
+    fn set_keyboard(&mut self, muted: bool) {
+        let Self { tty, vt, kbd, .. } = self;
+        let mut io = GuardKbd { tty, vt: *vt };
+        if muted {
+            if kbd.saved().is_none() && kbd.save(&mut io) {
+                kbd.mute(&mut io);
+            }
+        } else {
+            kbd.restore(&mut io);
+        }
     }
 
     fn open_tty(vt: u32) -> io::Result<OwnedFd> {
@@ -600,8 +625,37 @@ fn retry_hung_up<T>(
     }
 }
 
+/// The held VT's keyboard mode, on the guard's descriptor; `EIO` (a getty
+/// respawn hung it up) opens it again once.
+struct GuardKbd<'a> {
+    tty: &'a mut OwnedFd,
+    vt: u32,
+}
+
+impl KbdIo for GuardKbd<'_> {
+    fn get(&mut self) -> io::Result<libc::c_int> {
+        let vt = self.vt;
+        retry_hung_up(
+            self.tty,
+            || ConsoleGuard::open_tty(vt),
+            |t| kd::get_kb_mode(t),
+        )
+    }
+
+    fn set(&mut self, mode: libc::c_int) -> io::Result<()> {
+        let vt = self.vt;
+        retry_hung_up(
+            self.tty,
+            || ConsoleGuard::open_tty(vt),
+            |t| kd::set_kb_mode(t, mode),
+        )
+    }
+}
+
 impl Drop for ConsoleGuard {
     fn drop(&mut self) {
+        // the keyboard first (a no-op when the hold gave it back)
+        self.set_keyboard(false);
         let mode = if self.previous == sys::KD_GRAPHICS {
             sys::KD_TEXT
         } else {
@@ -636,6 +690,10 @@ impl Console for ConsoleGuard {
                 false
             }
         }
+    }
+
+    fn keyboard(&mut self, muted: bool) {
+        self.set_keyboard(muted);
     }
 }
 
@@ -756,6 +814,8 @@ pub struct FbConfig {
     pub two_pages: bool,
     /// [`fb_pages::PAGES_MARKER`].
     pub pages_marker: PathBuf,
+    /// [`console_kbd::MARKER`].
+    pub kbd_marker: PathBuf,
 }
 
 impl Default for FbConfig {
@@ -776,6 +836,7 @@ impl Default for FbConfig {
             menu_core: None,
             two_pages: true,
             pages_marker: PathBuf::from(fb_pages::PAGES_MARKER),
+            kbd_marker: PathBuf::from(console_kbd::MARKER),
         }
     }
 }
@@ -817,6 +878,7 @@ impl FbOwner {
             super::menu_core::MenuCore::new(cfg.menu_core.clone(), cfg.corename.clone());
         // P1080-1: what a killed run left, and the crash path of this one
         fb_pages::recover_pages(&cfg.fb_mode, &cfg.pages_marker);
+        console_kbd::recover(&cfg.kbd_marker);
         fb_pages::install_crash_cleanup();
         Ok(Self {
             cfg,
@@ -924,7 +986,7 @@ impl FbOwner {
         if self.cfg.console_graphics
             && let Some(vt) = active_vt()
         {
-            match ConsoleGuard::graphics(vt) {
+            match ConsoleGuard::graphics(vt, self.cfg.kbd_marker.clone()) {
                 Ok(g) => self.hold.hold_console(g),
                 Err(e) => log::warn!("cannot hide the console: {e}"),
             }
@@ -1114,12 +1176,15 @@ impl FbOwner {
     }
 
     /// Before a command that is not a core runs (the screen stays ours,
-    /// the console in graphics mode): with two UI pages, the table off and
+    /// the console in graphics mode): the console keyboard's mode back
+    /// (the command may read the console); with two UI pages, the table off and
     /// Main's mode back, since the command may switch the console to text
     /// (see [`fb_pages`]). The core shows Main's framebuffer (`FOLLOW_LFB`),
     /// cleared by the mode write. When Main's mode cannot be written back,
     /// the two pages stay (and the console in graphics mode).
     pub fn pause_pages(&mut self) {
+        // the console keyboard types again while the command runs
+        self.hold.console_keyboard(false);
         if fb_pages::pages_on() {
             super::compositor::set_two_pages(false);
             if self.hold.leave_pages() {
@@ -1141,6 +1206,8 @@ impl FbOwner {
     /// otherwise one page, and the next poll takes the screen again. The
     /// held VT must still be the active one ([`Console::ensure_graphics`]).
     pub fn resume_pages(&mut self) {
+        // muted again, if the console is still held
+        self.hold.console_keyboard(true);
         if !std::mem::take(&mut self.pages_paused) {
             return;
         }

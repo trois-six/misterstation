@@ -24,6 +24,10 @@
 //!   owner, the display backend declining page 1 ([`decline_pages`]) and
 //!   the panic hook ([`install_crash_cleanup`]); a marker file in `/tmp`
 //!   serves the next start after a kill ([`recover_pages`]);
+//! * the held VT's keyboard is muted for as long as the console is held
+//!   ([`Console::keyboard`], `core::backend::console_kbd`: SDL's mute,
+//!   the owner's decision of 2026-11-21), the previous console's given
+//!   back before the next one is muted;
 //! * when a screen owner manages the console, the display backend keeps
 //!   its hands off it ([`console_managed`]): a second `KDSETMODE` writer
 //!   restoring the mode it saw when the display opened could set
@@ -153,6 +157,9 @@ pub trait Console {
     /// Whether the VT is in `KD_GRAPHICS` now (set again when something,
     /// an event script, switched it to text).
     fn ensure_graphics(&mut self) -> bool;
+    /// The VT's keyboard mode saved and the keyboard muted (`K_OFF`), or
+    /// the saved mode back.
+    fn keyboard(&mut self, muted: bool);
 }
 
 /// What MiSTerStation holds while it draws: the console in `KD_GRAPHICS`
@@ -169,10 +176,13 @@ impl<C: Console> Default for Hold<C> {
 }
 
 impl<C: Console> Hold<C> {
-    /// Takes the console (in `KD_GRAPHICS`). A console already held is
-    /// given back only when the driver's mode is safe for `KD_TEXT`;
-    /// otherwise it is kept in graphics mode (forgotten).
-    pub fn hold_console(&mut self, console: C) {
+    /// Takes the console (in `KD_GRAPHICS`) and mutes its keyboard. A
+    /// console already held has its keyboard back first; it is given back
+    /// only when the driver's mode is safe for `KD_TEXT`, otherwise kept
+    /// in graphics mode (forgotten).
+    pub fn hold_console(&mut self, mut console: C) {
+        self.console_keyboard(false);
+        console.keyboard(true);
         if let Some(old) = self.console.replace(console)
             && pages_on()
         {
@@ -180,6 +190,15 @@ impl<C: Console> Hold<C> {
             std::mem::forget(old);
         }
         set_console_held(true);
+    }
+
+    /// The held console's keyboard muted again, or its saved mode back
+    /// (around a command run while the UI waits, which may read the
+    /// console).
+    pub fn console_keyboard(&mut self, muted: bool) {
+        if let Some(c) = self.console.as_mut() {
+            c.keyboard(muted);
+        }
     }
 
     /// Whether the console is held.
@@ -263,10 +282,11 @@ impl<C: Console> Hold<C> {
         safe
     }
 
-    /// Gives everything back: Main's mode, then the console's text mode;
-    /// the console stays in graphics mode when the driver's mode is still
-    /// too large for it.
+    /// Gives everything back: the console's keyboard, Main's mode, then
+    /// the console's text mode; the console stays in graphics mode when
+    /// the driver's mode is still too large for it.
     pub fn release(&mut self) {
+        self.console_keyboard(false);
         if self.leave_pages() {
             self.console = None;
             set_console_held(false);
@@ -278,6 +298,7 @@ impl<C: Console> Hold<C> {
 
 impl<C: Console> Drop for Hold<C> {
     fn drop(&mut self) {
+        self.console_keyboard(false);
         // before the console (a field) goes back to text; never to text
         // while the driver's mode is too large for it
         if !self.leave_pages()
@@ -314,20 +335,23 @@ pub fn decline_pages() {
 
 /// The panic hook's work: the compositor's table off (a table left on a
 /// UI page outlives the process: a core loaded later would show it), then
-/// Main's mode back if the two-page mode was on. Takes no lock the
-/// panicking thread may hold and logs nothing.
+/// Main's mode back if the two-page mode was on, then the console
+/// keyboard's mode. Takes no lock the panicking thread may hold and logs
+/// nothing.
 fn crash_cleanup() {
     super::compositor::clear_on_crash();
     if let Some(r) = try_take_pages() {
         r.apply(false);
     }
+    crate::core::backend::console_kbd::emergency_restore();
 }
 
 /// Adds [`crash_cleanup`] to the panic hook, before the message is logged
 /// (installed once, by `FbOwner::new`). The console stays in `KD_GRAPHICS`
 /// (the release profile aborts: nothing is dropped): fbcon draws nothing,
 /// and Main's F9 does not change the VT's mode, so the console stays
-/// hidden until the next MiSTerStation run gives it back (or a reboot).
+/// hidden until the next MiSTerStation run gives it back (or a reboot);
+/// its keyboard types again.
 pub fn install_crash_cleanup() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
