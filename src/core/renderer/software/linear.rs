@@ -1,0 +1,458 @@
+//! The `GL_LINEAR` pixel loop of RGBA quads on ARMv7 with NEON (the
+//! DE10-Nano). Not an ES file: one of the software renderer's span loops
+//! ([`super::rect_spans`]), drawing what its byte-wise loop draws, bit for
+//! bit, from planar rows and NEON kernels ([`simd::filter_windows`],
+//! [`simd::lerp_tint_over`]):
+//!
+//! - along a texel row, each group of eight pixel columns takes its two
+//!   taps from a window of 16 consecutive texels ([`simd::Window`]: a
+//!   footprint below two texels per pixel never spans more), looked up in
+//!   NEON registers instead of gathered texel by texel; the filtered rows
+//!   are kept planar (eight blue bytes, eight green...), as the next pass
+//!   reads them;
+//! - between the filtered rows, the tint and the blend over the frame are
+//!   one pass per pixel row instead of three (interpolate, then copy to
+//!   pixels, then blend);
+//! - the columns' set-up (each column's taps, a float computation) is
+//!   kept for the last [`SETUPS`] quads: the bands of a repaint draw the
+//!   same quads again ([`super::Bands`]), as do the next frames when they
+//!   stay.
+//!
+//! Elsewhere (x86, AArch64) the interleaved loop of [`super::rect_spans`]
+//! stays, which LLVM vectorizes there; the scalar twins of the kernels
+//! run this loop in the tests. Measured on the DE10-Nano: see
+//! `docs/porting/backend-native.md` ("`GL_LINEAR` with NEON").
+
+use std::ops::Range;
+
+use super::simd::{self, Window, Windows};
+use super::{Quad, Sampler, argb};
+
+/// Quads whose column set-ups are kept (most recent first).
+const SETUPS: usize = 8;
+
+/// Pixel columns per [`Window`].
+const LANES: usize = 8;
+
+/// The state of the loop, kept by [`super::Columns`]: the set-ups of the
+/// last quads drawn and the two filtered texel rows of the quad being
+/// drawn. At most [`SETUPS`] screen rows of windows (4 bytes per pixel
+/// column) and two screen rows of filtered texels.
+#[derive(Default)]
+pub(super) struct Linear {
+    setups: Vec<Setup>,
+    rows: [Vec<[u8; 32]>; 2],
+}
+
+/// The columns of a quad: what [`Sampler::taps`] gives its pixel columns,
+/// as windows.
+#[derive(Default)]
+struct Setup {
+    key: Key,
+    windows: Windows,
+    /// The windows whose taps don't fit in 16 texels (a tiled texture
+    /// wrapping inside the group): their index and their taps, filtered
+    /// one by one.
+    spill: Vec<(usize, [u32; 16])>,
+}
+
+/// What a quad's columns depend on: its pixel columns, the terms of
+/// [`Quad::u_linear`] (bits), the sampled level's width and wrapping.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct Key {
+    px0: i32,
+    px1: i32,
+    u0: u32,
+    x0: u32,
+    du_dx: u32,
+    sw: u32,
+    width: i32,
+    repeat: bool,
+}
+
+impl Key {
+    fn new(sm: &Sampler<'_>, quad: &Quad) -> Self {
+        Self {
+            px0: quad.px0,
+            px1: quad.px1,
+            u0: quad.u0.to_bits(),
+            x0: quad.x0.to_bits(),
+            du_dx: quad.du_dx.to_bits(),
+            sw: quad.sw.to_bits(),
+            width: sm.w,
+            repeat: sm.repeat,
+        }
+    }
+}
+
+impl Setup {
+    /// The windows of the quad's pixel columns `px0..px1`, the last group
+    /// padded with the last column.
+    fn fill(&mut self, sm: &Sampler<'_>, quad: &Quad) {
+        let n = (quad.px1 - quad.px0) as usize;
+        let tw = sm.w as u32;
+        let spill = &mut self.spill;
+        spill.clear();
+        self.windows.fill(|windows| {
+            for g in 0..n.div_ceil(LANES) {
+                let (mut taps, mut w) = ([0u32; 16], [0u8; LANES]);
+                for j in 0..LANES {
+                    let px = quad.px0 + (g * LANES + j).min(n - 1) as i32;
+                    let (a, b, wt) = sm.taps(quad.u_linear(px), sm.w);
+                    (taps[2 * j], taps[2 * j + 1], w[j]) = (a, b, wt as u8);
+                }
+                let lo = taps.iter().fold(u32::MAX, |m, &t| m.min(t));
+                let hi = taps.iter().fold(0, |m, &t| m.max(t));
+                // a texture narrower than a window is read from a copy of
+                // its row padded to 16 texels (see `Linear::draw`)
+                let base = if tw >= 16 { lo.min(tw - 16) } else { 0 };
+                if hi - base < 16 {
+                    let tap = |k: usize| (taps[k] - base) as u8;
+                    let a = std::array::from_fn(|j| tap(2 * j));
+                    let b = std::array::from_fn(|j| tap(2 * j + 1));
+                    windows.push(Window::new(base, a, b, w));
+                } else {
+                    // filtered from the texel row's start, then replaced
+                    spill.push((g, taps));
+                    windows.push(Window::new(0, [0; LANES], [0; LANES], w));
+                }
+            }
+        });
+    }
+}
+
+/// [`simd::filter_window_scalar`] of taps given as texel columns of `row`.
+fn filter_taps(taps: &[u32; 16], w: &[u8; LANES], row: &[u32]) -> [u8; 32] {
+    let mut out = [0; 32];
+    for j in 0..LANES {
+        let a = row[taps[2 * j] as usize].to_le_bytes();
+        let b = row[taps[2 * j + 1] as usize].to_le_bytes();
+        for c in 0..4 {
+            out[c * LANES + j] = super::lerp_channel(a[c], b[c], w[j]);
+        }
+    }
+    out
+}
+
+impl Linear {
+    /// The set-up of the quad's columns, first in `setups`: found among
+    /// the kept ones or filled, in place of the least recent one.
+    fn setup(&mut self, sm: &Sampler<'_>, quad: &Quad) {
+        let key = Key::new(sm, quad);
+        if let Some(i) = self.setups.iter().position(|s| s.key == key) {
+            self.setups[..=i].rotate_right(1);
+            return;
+        }
+        if self.setups.len() < SETUPS {
+            self.setups.push(Setup::default());
+        }
+        self.setups.rotate_right(1);
+        let setup = &mut self.setups[0];
+        setup.fill(sm, quad);
+        setup.key = key;
+    }
+
+    /// Draws the quad's rows (`row(py)`: the frame's pixels `px0..px1` of
+    /// row `py`) with `GL_LINEAR` from the RGBA texels `p` of the sampled
+    /// level, tinted by the flat color `c`, blended over the frame: what
+    /// the interleaved loop of [`super::rect_spans`] draws, step by step
+    /// (the texel rows filtered along the row, kept from one pixel row to
+    /// the next while they serve, then interpolated between them,
+    /// modulated and blended).
+    pub(super) fn draw(
+        &mut self,
+        frame: &mut [u32],
+        row: impl Fn(i32) -> Range<usize>,
+        sm: &Sampler<'_>,
+        p: &[u32],
+        quad: &Quad,
+        c: [u32; 4],
+    ) {
+        self.setup(sm, quad);
+        let Self {
+            setups,
+            rows: [h0, h1],
+        } = self;
+        let setup = &setups[0];
+        let groups = setup.windows.get().len();
+        // overwritten before they are read: no clearing
+        h0.resize(groups, [0; 32]);
+        h1.resize(groups, [0; 32]);
+        // the flat color as `modulate` factors in the texels' byte order
+        // (`mul255(x, 255)` is x: a white color changes nothing)
+        let tint = (c != [255; 4]).then(|| argb(c).to_le_bytes());
+        let tw = sm.w as usize;
+        let mut padded = [0u32; 16];
+        let mut filter = |y: u32, out: &mut [[u8; 32]]| {
+            let texels = &p[y as usize * tw..][..tw];
+            let texels = if tw >= 16 {
+                texels
+            } else {
+                padded[..tw].copy_from_slice(texels);
+                &padded[..]
+            };
+            simd::filter_windows(&setup.windows, texels, out);
+            for (g, taps) in &setup.spill {
+                out[*g] = filter_taps(taps, &setup.windows.get()[*g].w, texels);
+            }
+        };
+        // the texel rows filtered in `h0` and `h1`, kept as in the
+        // interleaved loop
+        let mut held = None;
+        for py in quad.py0..quad.py1 {
+            let (y0, y1, wy) = sm.taps(quad.v_linear(py), sm.h);
+            match held {
+                Some(rows) if rows == (y0, y1) => {}
+                Some((_, below)) if below == y0 => {
+                    std::mem::swap(h0, h1);
+                    filter(y1, h1);
+                }
+                _ => {
+                    filter(y0, h0);
+                    filter(y1, h1);
+                }
+            }
+            held = Some((y0, y1));
+            simd::lerp_tint_over(&mut frame[row(py)], h0, h1, wy as u8, tint);
+        }
+    }
+}
+
+/// Whether [`super::rect_spans`] draws `GL_LINEAR` RGBA quads with this
+/// loop: with NEON; the tests run it anywhere ([`force`]).
+pub(super) fn enabled() -> bool {
+    #[cfg(test)]
+    if let Some(on) = FORCE.with(std::cell::Cell::get) {
+        return on;
+    }
+    cfg!(neon_asm)
+}
+
+#[cfg(test)]
+thread_local! {
+    static FORCE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Tests: draws `GL_LINEAR` RGBA quads with this loop (`Some(true)`), the
+/// interleaved one (`Some(false)`) or the target's (`None`) on this
+/// thread.
+#[cfg(test)]
+pub(super) fn force(on: Option<bool>) {
+    FORCE.with(|f| f.set(on));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Columns, Target, draw, draw_quads, prepare};
+    use super::*;
+    use crate::core::math::Vec2;
+    use crate::core::renderer::{
+        Blend, DisplayList, DrawCmd, Primitive, Rect, Texture, TextureRef, TextureType, Vertex,
+    };
+
+    /// xorshift
+    struct Rng(u64);
+
+    impl Rng {
+        fn next(&mut self) -> u32 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 >> 32) as u32
+        }
+
+        fn below(&mut self, n: u32) -> u32 {
+            self.next() % n
+        }
+
+        /// In `[lo, hi)`.
+        fn coord(&mut self, lo: f32, hi: f32) -> f32 {
+            lo + (hi - lo) * (self.next() as f32 / u32::MAX as f32)
+        }
+    }
+
+    /// An RGBA texture of random texels (`alpha`: their alpha, or random).
+    fn texture(rng: &mut Rng, (w, h): (u32, u32), repeat: bool, alpha: Option<u8>) -> TextureRef {
+        let data: Vec<u8> = (0..w * h)
+            .flat_map(|_| {
+                let c = rng.next().to_le_bytes();
+                [c[0], c[1], c[2], alpha.unwrap_or(c[3])]
+            })
+            .collect();
+        Texture::new(TextureType::Rgba, true, repeat, w, h, Some(&data))
+    }
+
+    /// A quad of `tex` over `pos` (left, top, right, bottom), its texture
+    /// coordinates `uv`, in `col` (`0xRRGGBBAA`), Batocera's rendering
+    /// (`smooth`) or ES's.
+    fn quad(tex: &TextureRef, pos: [f32; 4], uv: [f32; 4], col: u32, smooth: bool) -> DrawCmd {
+        let [x0, y0, x1, y1] = pos;
+        let [u0, v0, u1, v1] = uv;
+        let screen = Rect::new(0, 0, 1 << 14, 1 << 14);
+        DrawCmd {
+            kind: Primitive::TriangleStrip,
+            verts: vec![
+                Vertex::new(Vec2::new(x0, y0), Vec2::new(u0, v0), col),
+                Vertex::new(Vec2::new(x0, y1), Vec2::new(u0, v1), col),
+                Vertex::new(Vec2::new(x1, y0), Vec2::new(u1, v0), col),
+                Vertex::new(Vec2::new(x1, y1), Vec2::new(u1, v1), col),
+            ],
+            tex_version: tex.version(),
+            texture: Some(tex.clone()),
+            src: Blend::SrcAlpha,
+            dst: Blend::OneMinusSrcAlpha,
+            clip: screen,
+            bounds: screen,
+            smooth,
+        }
+    }
+
+    /// More quads than the kept set-ups (`SETUPS`), magnified and
+    /// minified, clamped and tiled, narrower than a window or not, drawn
+    /// band by band in turn with this loop, twice (the second frame finds
+    /// the set-ups kept): each band what the general loop draws.
+    #[test]
+    fn bands_and_kept_setups_draw_what_the_general_loop_draws() {
+        let (w, h) = (211, 97);
+        let mut rng = Rng(0x11_7EA8_5E70_0001);
+        let mut fast = Columns::default();
+        force(Some(true));
+        for round in 0..30 {
+            let cmds: Vec<DrawCmd> = (0..SETUPS + 4)
+                .map(|_| {
+                    let size = (1 + rng.below(70), 1 + rng.below(40));
+                    let repeat = rng.below(2) == 0;
+                    let tex = texture(&mut rng, size, repeat, None);
+                    let scale = if rng.below(2) == 0 {
+                        rng.coord(0.55, 1.0)
+                    } else {
+                        rng.coord(1.0, 6.0)
+                    };
+                    let (x0, y0) = (rng.coord(-30.0, w as f32), rng.coord(-30.0, h as f32));
+                    let (pw, ph) = (size.0 as f32 * scale, size.1 as f32 * scale);
+                    let u = rng.coord(-1.5, 1.5);
+                    let col = [0xFFFF_FFFF, rng.next()][rng.below(2) as usize];
+                    quad(
+                        &tex,
+                        [x0, y0, x0 + pw, y0 + ph],
+                        [u, 0.0, u + 1.0, 1.0],
+                        col,
+                        true,
+                    )
+                })
+                .collect();
+            let list = DisplayList::from_cmds(&cmds);
+            let base: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
+            let mut want = base.clone();
+            for (cmd, verts) in list.iter() {
+                let clip = Rect::new(0, 0, w, h);
+                prepare(cmd, verts, clip);
+                draw_quads(&mut Target::new(&mut want, w), clip, cmd, verts, None);
+            }
+            let band = 1 + rng.below(30) as i32;
+            for frame in 0..2 {
+                let mut got = base.clone();
+                for y in (0..h).step_by(band as usize) {
+                    for (cmd, verts) in list.iter() {
+                        let clip = Rect::new(0, y, w, band.min(h - y));
+                        draw(&mut Target::new(&mut got, w), clip, cmd, verts, &mut fast);
+                    }
+                }
+                assert!(got == want, "round {round} frame {frame} band {band}");
+            }
+        }
+        force(None);
+    }
+
+    /// Times `GL_LINEAR` RGBA quads of 960x540 pixels drawn in bands of
+    /// 25 rows of a 1920-pixel frame (one band's rows in the cache, as
+    /// `super::Bands` draws them), on one thread, by the interleaved loop
+    /// and by this one, in ns per pixel (`cargo test --release
+    /// bench_linear -- --ignored --nocapture`, on the board for NEON):
+    /// Batocera's magnifications (1.0 at a sub-pixel offset, 1.1, 1.5, 6)
+    /// and ES's minifications (1.2, 1.67), opaque and white, or
+    /// translucent and tinted.
+    #[test]
+    #[ignore]
+    fn bench_linear() {
+        let (stride, band, (pw, ph)) = (1920, 25, (960.0f32, 540.0f32));
+        let mut rng = Rng(0xBE7C_4000_0000_0001);
+        let mut cols = Columns::default();
+        let mut frame: Vec<u32> = (0..stride * band)
+            .map(|_| rng.next() | 0xFF00_0000)
+            .collect();
+        let cases: [(&str, f32, bool); 6] = [
+            ("mag 1.00", 1.0, true),
+            ("mag 1.10", 1.1, true),
+            ("mag 1.50", 1.5, true),
+            ("mag 6.00", 6.0, true),
+            ("min 1.20", 1.0 / 1.2, false),
+            ("min 1.67", 1.0 / 1.67, false),
+        ];
+        for (name, scale, smooth) in cases {
+            for translucent in [false, true] {
+                let size = ((pw / scale).round() as u32, (ph / scale).round() as u32);
+                let alpha = (!translucent).then_some(255);
+                let tex = texture(&mut rng, size, false, alpha);
+                let col = if translucent {
+                    0xE0A0_80C0
+                } else {
+                    0xFFFF_FFFF
+                };
+                let (x0, y0) = (0.37, 0.21);
+                let cmd = quad(
+                    &tex,
+                    [x0, y0, x0 + pw, y0 + ph],
+                    [0.0, 0.0, 1.0, 1.0],
+                    col,
+                    smooth,
+                );
+                let list = DisplayList::from_cmds(&[cmd]);
+                let (cmd, verts) = list.iter().next().unwrap();
+                prepare(cmd, verts, Rect::new(0, 0, stride, ph as i32 + 1));
+                let mut ns = [0.0; 2];
+                for (planar, ns) in [false, true].into_iter().zip(&mut ns) {
+                    force(Some(planar));
+                    let reps = 8;
+                    let mut best = f64::MAX;
+                    for _ in 0..3 {
+                        let start = std::time::Instant::now();
+                        for _ in 0..reps {
+                            for top in (0..ph as i32 + 1).step_by(band as usize) {
+                                let mut target = Target {
+                                    px: &mut frame,
+                                    stride,
+                                    width: stride,
+                                    top,
+                                    prepare: false,
+                                };
+                                let clip = Rect::new(0, top, stride, band);
+                                draw(&mut target, clip, cmd, verts, &mut cols);
+                            }
+                        }
+                        best = best.min(start.elapsed().as_secs_f64());
+                    }
+                    *ns = best * 1e9 / (f64::from(reps) * f64::from(pw as u32 * ph as u32));
+                }
+                force(None);
+                let kind = if translucent {
+                    "translucent, tinted"
+                } else {
+                    "opaque, white"
+                };
+                println!(
+                    "{name} {kind:20} interleaved {:6.1} ns/px, planar{} {:6.1} ns/px ({:.2}x)",
+                    ns[0],
+                    if cfg!(neon_asm) {
+                        " (NEON)"
+                    } else {
+                        " (scalar)"
+                    },
+                    ns[1],
+                    ns[0] / ns[1]
+                );
+            }
+        }
+        std::hint::black_box(&frame);
+    }
+}

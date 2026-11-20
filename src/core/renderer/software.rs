@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 mod layer_cache;
+mod linear;
 mod simd;
 mod triangle;
 #[cfg(feature = "perf-stats")]
@@ -2178,6 +2179,8 @@ struct Columns {
     alpha_weights: Vec<u8>,
     /// The pixel spans of a texel row's alpha runs ([`run_spans`]).
     spans: Vec<(u32, u32, u32)>,
+    /// `GL_LINEAR` RGBA quads with NEON ([`linear`]).
+    linear: linear::Linear,
 }
 
 impl Columns {
@@ -2617,6 +2620,10 @@ fn rect_spans(
                 return true;
             }
         };
+        if linear::enabled() {
+            cols.linear.draw(frame, row, sm, p, quad, c);
+            return true;
+        }
         let weighted = cols.fill_linear(sm, quad);
         // the flat color as `modulate` factors in the texels' byte order
         // (`mul255(x, 255)` is x: a white color changes nothing)
@@ -3478,8 +3485,8 @@ mod tests {
 
     /// Random RGBA quads magnified or minified up to two texels per pixel,
     /// and alpha ones (font atlases) at any scale, at sub-pixel positions,
-    /// filtered as Batocera's rendering does, drawn by the spans and by
-    /// the general loop.
+    /// filtered as Batocera's rendering does, drawn by the spans (both
+    /// `GL_LINEAR` loops of RGBA quads, as above) and by the general loop.
     #[test]
     fn smooth_spans_draw_what_the_general_loop_draws() {
         let (w, h) = (83, 59);
@@ -3534,11 +3541,17 @@ mod tests {
                 .collect();
             let list = DisplayList::from_cmds(&[cmd]);
             let (cmd, verts) = list.iter().next().unwrap();
-            let (mut a, mut b) = (base.clone(), base);
+            let mut b = base.clone();
             prepare(cmd, verts, cmd.clip);
-            draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
             draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
-            assert!(a == b, "quad {i}: {tw}x{th} {verts:?}");
+            // the interleaved loop and the NEON one (`linear`)
+            for planar in [false, true] {
+                linear::force(Some(planar));
+                let mut a = base.clone();
+                draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
+                assert!(a == b, "quad {i} ({planar}): {tw}x{th} {verts:?}");
+            }
+            linear::force(None);
         }
     }
 
@@ -4655,10 +4668,12 @@ mod tests {
     }
 
     /// Random RGBA quads minified between one and two texels per pixel
-    /// (the `GL_LINEAR` spans) drawn by the spans and by the general loop:
-    /// clamped and tiled textures, flipped and offset coordinates, one
-    /// axis at one texel per pixel (texel centers: zero weights), clipped,
-    /// white, with an opacity or tinted, over random frames.
+    /// (the `GL_LINEAR` spans) drawn by the spans (the interleaved loop
+    /// and the NEON one of `linear`, its kernels' scalar twins off ARM) and
+    /// by the general loop: clamped and tiled textures, flipped and offset
+    /// coordinates, one axis at one texel per pixel (texel centers: zero
+    /// weights), clipped, white, with an opacity or tinted, over random
+    /// frames.
     #[test]
     fn linear_spans_draw_what_the_general_loop_draws() {
         let (w, h) = (97, 61);
@@ -4748,11 +4763,17 @@ mod tests {
                 .collect();
             let list = DisplayList::from_cmds(&[cmd]);
             let (cmd, verts) = list.iter().next().unwrap();
-            let (mut a, mut b) = (base.clone(), base);
+            let mut b = base.clone();
             prepare(cmd, verts, cmd.clip);
-            draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
             draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
-            assert!(a == b, "quad {i}: {tw}x{th} {verts:?}");
+            // the interleaved loop and the NEON one (`linear`)
+            for planar in [false, true] {
+                linear::force(Some(planar));
+                let mut a = base.clone();
+                draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
+                assert!(a == b, "quad {i} ({planar}): {tw}x{th} {verts:?}");
+            }
+            linear::force(None);
         }
         assert!(linear > 1000, "{linear} linear quads");
     }

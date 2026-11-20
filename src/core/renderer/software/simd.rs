@@ -165,9 +165,181 @@ pub(crate) unsafe fn copy_to_device(dst: *mut u8, src: &[u8]) {
     unsafe { std::ptr::copy_nonoverlapping(src.as_ptr(), dst, src.len()) }
 }
 
+/// Eight pixel columns of a `GL_LINEAR` quad ([`super::linear`]): the two
+/// taps of each (`Sampler::taps`) as offsets into the 16 texels of a texel
+/// row from `base` (its window), and the 8-bit weight of the second. Laid
+/// out as the NEON loop loads it: the three byte vectors, then the base.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct Window {
+    pub(super) a: [u8; 8],
+    pub(super) b: [u8; 8],
+    pub(super) w: [u8; 8],
+    pub(super) base: u32,
+    _pad: u32,
+}
+
+// the NEON loop's offsets: the byte vectors at 0, 8 and 16, the base at
+// 24, a window every 32 bytes
+const _: () = assert!(
+    std::mem::size_of::<Window>() == 32
+        && std::mem::offset_of!(Window, w) == 16
+        && std::mem::offset_of!(Window, base) == 24
+);
+
+impl Window {
+    /// The window from `base` of the taps `a` and `b` (each at most
+    /// `base + 15`), weighted by `w`.
+    pub(super) fn new(base: u32, a: [u8; 8], b: [u8; 8], w: [u8; 8]) -> Self {
+        Self {
+            a,
+            b,
+            w,
+            base,
+            _pad: 0,
+        }
+    }
+}
+
+/// A quad's [`Window`]s, one per eight pixel columns, and how many texels
+/// of a texel row they read ([`filter_windows`] checks the row once, not
+/// each window).
+#[derive(Default)]
+pub(super) struct Windows {
+    windows: Vec<Window>,
+    /// The end of the furthest window: `base + 16`.
+    reach: usize,
+}
+
+impl Windows {
+    /// Fills the windows with `fill`, then measures their reach.
+    pub(super) fn fill(&mut self, fill: impl FnOnce(&mut Vec<Window>)) {
+        self.windows.clear();
+        fill(&mut self.windows);
+        self.reach = self
+            .windows
+            .iter()
+            .map(|w| w.base as usize + 16)
+            .max()
+            .unwrap_or(0);
+    }
+
+    pub(super) fn get(&self) -> &[Window] {
+        &self.windows
+    }
+}
+
+/// `GL_LINEAR` along the texel row `row`: the pixel columns of each window
+/// ([`filter_window_scalar`]), planar (blue, green, red, alpha: eight
+/// bytes each), into `out` (one entry per window).
+///
+/// NEON: the window's 16 texels loaded and split into channels
+/// (`vld4.8`), each tap picked by a table lookup (`vtbl.8`), and
+/// interpolated as [`super::lerp_channel`] (`a * 256 + (b - a) * w` in
+/// wrapping 16-bit lanes: `vshll`, `vmlal`, `vmlsl`, then the high bytes),
+/// instead of two loads per pixel column and the interleaved bytes'
+/// arithmetic.
+///
+/// Panics when `row` holds fewer texels than the windows reach or `out`
+/// fewer entries than there are windows.
+#[inline]
+pub(super) fn filter_windows(windows: &Windows, row: &[u32], out: &mut [[u8; 32]]) {
+    let w = &windows.windows;
+    assert!(row.len() >= windows.reach && out.len() >= w.len());
+    #[cfg(neon_asm)]
+    if !w.is_empty() {
+        neon::filter_windows(windows, row, &mut out[..w.len()]);
+        return;
+    }
+    for (w, o) in w.iter().zip(out) {
+        *o = filter_window_scalar(w, row);
+    }
+}
+
+/// [`filter_windows`] of one window in Rust: [`super::lerp_channel`] of
+/// each channel of the texels `row[base + a]` and `row[base + b]` by the
+/// lane's weight. Panics when the window reaches past `row`.
+pub(super) fn filter_window_scalar(w: &Window, row: &[u32]) -> [u8; 32] {
+    let texels = &row[w.base as usize..][..16];
+    let mut out = [0; 32];
+    for j in 0..8 {
+        let a = texels[usize::from(w.a[j])].to_le_bytes();
+        let b = texels[usize::from(w.b[j])].to_le_bytes();
+        for c in 0..4 {
+            out[c * 8 + j] = super::lerp_channel(a[c], b[c], w.w[j]);
+        }
+    }
+    out
+}
+
+/// The second `GL_LINEAR` step and the blend of a quad's pixel row: each
+/// pixel of `dst` gets the texel between the filtered rows `h0` and `h1`
+/// ([`filter_windows`]'s planar groups, `dst[i]` from lane `i % 8` of
+/// group `i / 8`) by `wy` ([`super::lerp_channel`]), modulated by `tint`
+/// (blue, green, red, alpha factors: `mul255`) and blended over the pixel
+/// ([`super::mix`] by its alpha, as [`over`]): the row filtered, tinted
+/// and blended in one pass (NEON: eight pixels per iteration, the
+/// destination preloaded ahead).
+///
+/// Panics when `h0` or `h1` hold fewer groups than `dst` needs.
+#[inline]
+pub(super) fn lerp_tint_over(
+    dst: &mut [u32],
+    h0: &[[u8; 32]],
+    h1: &[[u8; 32]],
+    wy: u8,
+    tint: Option<[u8; 4]>,
+) {
+    let groups = dst.len().div_ceil(LANES_LINEAR);
+    assert!(h0.len() >= groups && h1.len() >= groups);
+    #[cfg(neon_asm)]
+    let (dst, h0, h1) = {
+        let body = dst.len() / LANES_LINEAR;
+        if body > 0 {
+            neon::lerp_tint_over(
+                &mut dst[..body * LANES_LINEAR],
+                &h0[..body],
+                &h1[..body],
+                wy,
+                tint,
+            );
+        }
+        (&mut dst[body * LANES_LINEAR..], &h0[body..], &h1[body..])
+    };
+    lerp_tint_over_scalar(dst, h0, h1, wy, tint);
+}
+
+/// Pixels per planar group of [`filter_windows`] and [`lerp_tint_over`].
+const LANES_LINEAR: usize = 8;
+
+/// [`lerp_tint_over`] in Rust.
+pub(super) fn lerp_tint_over_scalar(
+    dst: &mut [u32],
+    h0: &[[u8; 32]],
+    h1: &[[u8; 32]],
+    wy: u8,
+    tint: Option<[u8; 4]>,
+) {
+    for (i, d) in dst.iter_mut().enumerate() {
+        let (g, j) = (i / LANES_LINEAR, i % LANES_LINEAR);
+        let mut s = [0; 4];
+        for (c, s) in s.iter_mut().enumerate() {
+            let x = super::lerp_channel(h0[g][c * 8 + j], h1[g][c * 8 + j], wy);
+            *s = match tint {
+                Some(k) => super::mul255_channel(x, k[c]),
+                None => x,
+            };
+        }
+        let s = u32::from_le_bytes(s);
+        *d = mix(*d, s, s >> 24);
+    }
+}
+
 #[cfg(neon_asm)]
 mod neon {
     use std::arch::asm;
+
+    use super::Windows;
 
     /// The blend of `n` pixels of `src` over `dst`.
     ///
@@ -314,6 +486,247 @@ mod neon {
                 out("q14") _, out("q15") _,
                 options(nostack),
             );
+        }
+    }
+
+    /// `out[i]` = the planar filtered texels of window `i` along `row`.
+    ///
+    /// Panics unless `out` holds as many entries as there are windows (at
+    /// least one) and every window's 16 texels are in `row`.
+    pub(super) fn filter_windows(windows: &Windows, row: &[u32], out: &mut [[u8; 32]]) {
+        let n = windows.windows.len();
+        // (`reach`: the end of the furthest window, measured by `fill`)
+        assert!(n > 0 && out.len() == n && windows.reach <= row.len());
+        let (w, o, r) = (windows.windows.as_ptr(), out.as_mut_ptr(), row.as_ptr());
+        // SAFETY: each iteration reads one window (32 bytes, `n` of them),
+        // the 16 texels from its base (in `row`, checked above) and writes
+        // one entry of `out` (`n` of them); the next window's base is read
+        // only while one is left; `pld` never faults; `&mut` and `&`
+        // slices don't overlap; only the listed registers are written.
+        unsafe {
+            asm!(
+                "ldr {t}, [{w}, #24]",
+                "1:",
+                "add {t}, {r}, {t}, lsl #2",
+                "vld1.8 {{d16, d17, d18}}, [{w}]",
+                "pld [{t}, #128]",
+                "vld4.8 {{d0, d2, d4, d6}}, [{t}]!",
+                "vld4.8 {{d1, d3, d5, d7}}, [{t}]",
+                "subs {n}, {n}, #1",
+                "it ne",
+                "ldrne {t}, [{w}, #56]",
+                "add {w}, {w}, #32",
+                // the taps of each channel: blue d0-d1, green d2-d3, red
+                // d4-d5, alpha d6-d7
+                "vtbl.8 d20, {{d0, d1}}, d16",
+                "vtbl.8 d24, {{d0, d1}}, d17",
+                "vtbl.8 d21, {{d2, d3}}, d16",
+                "vtbl.8 d25, {{d2, d3}}, d17",
+                "vtbl.8 d22, {{d4, d5}}, d16",
+                "vtbl.8 d26, {{d4, d5}}, d17",
+                "vtbl.8 d23, {{d6, d7}}, d16",
+                "vtbl.8 d27, {{d6, d7}}, d17",
+                // a * 256 + b * w - a * w, high byte
+                "vshll.u8 q0, d20, #8",
+                "vshll.u8 q1, d21, #8",
+                "vshll.u8 q2, d22, #8",
+                "vshll.u8 q3, d23, #8",
+                "vmlal.u8 q0, d24, d18",
+                "vmlal.u8 q1, d25, d18",
+                "vmlal.u8 q2, d26, d18",
+                "vmlal.u8 q3, d27, d18",
+                "vmlsl.u8 q0, d20, d18",
+                "vmlsl.u8 q1, d21, d18",
+                "vmlsl.u8 q2, d22, d18",
+                "vmlsl.u8 q3, d23, d18",
+                "vshrn.u16 d28, q0, #8",
+                "vshrn.u16 d29, q1, #8",
+                "vshrn.u16 d30, q2, #8",
+                "vshrn.u16 d31, q3, #8",
+                "vst1.8 {{d28, d29, d30, d31}}, [{o}]!",
+                "bne 1b",
+                w = inout(reg) w => _,
+                o = inout(reg) o => _,
+                r = in(reg) r,
+                n = inout(reg) n => _,
+                t = out(reg) _,
+                out("q0") _, out("q1") _, out("q2") _, out("q3") _,
+                out("q8") _, out("q9") _, out("q10") _, out("q11") _,
+                out("q12") _, out("q13") _, out("q14") _, out("q15") _,
+                options(nostack),
+            );
+        }
+    }
+
+    /// `dst` (a non-zero multiple of 8 pixels): the texels between the
+    /// planar rows `h0` and `h1` by `wy`, tinted, blended over it.
+    ///
+    /// Panics unless `dst` holds a non-zero multiple of 8 pixels and `h0`
+    /// and `h1` a group for each 8.
+    pub(super) fn lerp_tint_over(
+        dst: &mut [u32],
+        h0: &[[u8; 32]],
+        h1: &[[u8; 32]],
+        wy: u8,
+        tint: Option<[u8; 4]>,
+    ) {
+        let n = dst.len() / 8;
+        assert!(n > 0 && dst.len().is_multiple_of(8) && h0.len() == n && h1.len() == n);
+        let (d, a, b) = (dst.as_mut_ptr(), h0.as_ptr(), h1.as_ptr());
+        let wy = u32::from(wy);
+        // Registers: h0 then the texels d0-d3, h1 d4-d7, the destination
+        // d20-d23 (its alpha byte replaced by the inverse alpha), the
+        // weight d8, the tint d9-d12.
+        //
+        // SAFETY: each iteration reads a group of `h0` and of `h1` and
+        // reads and writes 8 pixels of `dst` (`n` of each, checked above);
+        // `pld` never faults; `&mut` and `&` slices don't overlap; only the
+        // listed registers are written (d8-d12 are saved by the compiler).
+        unsafe {
+            match tint {
+                None => asm!(
+                    "vdup.8 d8, {w}",
+                    "1:",
+                    "pld [{d}, #192]",
+                    "vld4.8 {{d20, d21, d22, d23}}, [{d}]",
+                    "vld1.8 {{d0, d1, d2, d3}}, [{a}]!",
+                    "vld1.8 {{d4, d5, d6, d7}}, [{b}]!",
+                    "vshll.u8 q8, d0, #8",
+                    "vshll.u8 q9, d1, #8",
+                    "vshll.u8 q12, d2, #8",
+                    "vshll.u8 q13, d3, #8",
+                    "vmlal.u8 q8, d4, d8",
+                    "vmlal.u8 q9, d5, d8",
+                    "vmlal.u8 q12, d6, d8",
+                    "vmlal.u8 q13, d7, d8",
+                    "vmlsl.u8 q8, d0, d8",
+                    "vmlsl.u8 q9, d1, d8",
+                    "vmlsl.u8 q12, d2, d8",
+                    "vmlsl.u8 q13, d3, d8",
+                    "vshrn.u16 d0, q8, #8",
+                    "vshrn.u16 d1, q9, #8",
+                    "vshrn.u16 d2, q12, #8",
+                    "vshrn.u16 d3, q13, #8",
+                    // over: mul255(s, a) + mul255(d, 255 - a)
+                    "vmvn d23, d3",
+                    "vmull.u8 q8, d0, d3",
+                    "vmull.u8 q9, d1, d3",
+                    "vmull.u8 q12, d2, d3",
+                    "vmull.u8 q13, d20, d23",
+                    "vmull.u8 q14, d21, d23",
+                    "vmull.u8 q15, d22, d23",
+                    "vrshr.u16 q2, q8, #8",
+                    "vrshr.u16 q3, q9, #8",
+                    "vraddhn.u16 d0, q8, q2",
+                    "vraddhn.u16 d1, q9, q3",
+                    "vrshr.u16 q2, q12, #8",
+                    "vrshr.u16 q3, q13, #8",
+                    "vraddhn.u16 d2, q12, q2",
+                    "vraddhn.u16 d20, q13, q3",
+                    "vrshr.u16 q2, q14, #8",
+                    "vrshr.u16 q3, q15, #8",
+                    "vraddhn.u16 d21, q14, q2",
+                    "vraddhn.u16 d22, q15, q3",
+                    "vadd.i8 d20, d20, d0",
+                    "vadd.i8 d21, d21, d1",
+                    "vadd.i8 d22, d22, d2",
+                    "vmov.i8 d23, #255",
+                    "vst4.8 {{d20, d21, d22, d23}}, [{d}]!",
+                    "subs {n}, {n}, #1",
+                    "bne 1b",
+                    w = in(reg) wy,
+                    a = inout(reg) a => _,
+                    b = inout(reg) b => _,
+                    d = inout(reg) d => _,
+                    n = inout(reg) n => _,
+                    out("q0") _, out("q1") _, out("q2") _, out("q3") _, out("d8") _,
+                    out("q8") _, out("q9") _, out("q10") _, out("q11") _,
+                    out("q12") _, out("q13") _, out("q14") _, out("q15") _,
+                    options(nostack),
+                ),
+                Some(k) => asm!(
+                    "vdup.8 d8, {w}",
+                    "vdup.8 d9, {kb}",
+                    "vdup.8 d10, {kg}",
+                    "vdup.8 d11, {kr}",
+                    "vdup.8 d12, {ka}",
+                    "1:",
+                    "pld [{d}, #192]",
+                    "vld4.8 {{d20, d21, d22, d23}}, [{d}]",
+                    "vld1.8 {{d0, d1, d2, d3}}, [{a}]!",
+                    "vld1.8 {{d4, d5, d6, d7}}, [{b}]!",
+                    "vshll.u8 q8, d0, #8",
+                    "vshll.u8 q9, d1, #8",
+                    "vshll.u8 q12, d2, #8",
+                    "vshll.u8 q13, d3, #8",
+                    "vmlal.u8 q8, d4, d8",
+                    "vmlal.u8 q9, d5, d8",
+                    "vmlal.u8 q12, d6, d8",
+                    "vmlal.u8 q13, d7, d8",
+                    "vmlsl.u8 q8, d0, d8",
+                    "vmlsl.u8 q9, d1, d8",
+                    "vmlsl.u8 q12, d2, d8",
+                    "vmlsl.u8 q13, d3, d8",
+                    "vshrn.u16 d0, q8, #8",
+                    "vshrn.u16 d1, q9, #8",
+                    "vshrn.u16 d2, q12, #8",
+                    "vshrn.u16 d3, q13, #8",
+                    // tint: mul255(x, k)
+                    "vmull.u8 q8, d0, d9",
+                    "vmull.u8 q9, d1, d10",
+                    "vmull.u8 q12, d2, d11",
+                    "vmull.u8 q13, d3, d12",
+                    "vrshr.u16 q14, q8, #8",
+                    "vrshr.u16 q15, q9, #8",
+                    "vrshr.u16 q2, q12, #8",
+                    "vrshr.u16 q3, q13, #8",
+                    "vraddhn.u16 d0, q8, q14",
+                    "vraddhn.u16 d1, q9, q15",
+                    "vraddhn.u16 d2, q12, q2",
+                    "vraddhn.u16 d3, q13, q3",
+                    // over
+                    "vmvn d23, d3",
+                    "vmull.u8 q8, d0, d3",
+                    "vmull.u8 q9, d1, d3",
+                    "vmull.u8 q12, d2, d3",
+                    "vmull.u8 q13, d20, d23",
+                    "vmull.u8 q14, d21, d23",
+                    "vmull.u8 q15, d22, d23",
+                    "vrshr.u16 q2, q8, #8",
+                    "vrshr.u16 q3, q9, #8",
+                    "vraddhn.u16 d0, q8, q2",
+                    "vraddhn.u16 d1, q9, q3",
+                    "vrshr.u16 q2, q12, #8",
+                    "vrshr.u16 q3, q13, #8",
+                    "vraddhn.u16 d2, q12, q2",
+                    "vraddhn.u16 d20, q13, q3",
+                    "vrshr.u16 q2, q14, #8",
+                    "vrshr.u16 q3, q15, #8",
+                    "vraddhn.u16 d21, q14, q2",
+                    "vraddhn.u16 d22, q15, q3",
+                    "vadd.i8 d20, d20, d0",
+                    "vadd.i8 d21, d21, d1",
+                    "vadd.i8 d22, d22, d2",
+                    "vmov.i8 d23, #255",
+                    "vst4.8 {{d20, d21, d22, d23}}, [{d}]!",
+                    "subs {n}, {n}, #1",
+                    "bne 1b",
+                    w = in(reg) wy,
+                    kb = in(reg) u32::from(k[0]),
+                    kg = in(reg) u32::from(k[1]),
+                    kr = in(reg) u32::from(k[2]),
+                    ka = in(reg) u32::from(k[3]),
+                    a = inout(reg) a => _,
+                    b = inout(reg) b => _,
+                    d = inout(reg) d => _,
+                    n = inout(reg) n => _,
+                    out("q0") _, out("q1") _, out("q2") _, out("q3") _,
+                    out("d8") _, out("d9") _, out("d10") _, out("d11") _, out("d12") _,
+                    out("q8") _, out("q9") _, out("q10") _, out("q11") _,
+                    out("q12") _, out("q13") _, out("q14") _, out("q15") _,
+                    options(nostack),
+                ),
+            }
         }
     }
 
@@ -536,6 +949,141 @@ mod tests {
         for (t, &x) in texels.iter().zip(&tinted) {
             let m = super::super::modulate(unpack(*t), unpack(k));
             assert_eq!(super::super::argb(m), x);
+        }
+    }
+
+    /// Random windows: bases anywhere in the row, taps anywhere in the
+    /// window, any weights, 0 included.
+    fn windows(rng: &mut Rng, count: usize, row_len: usize) -> Windows {
+        let mut windows = Windows::default();
+        windows.fill(|w| {
+            for _ in 0..count {
+                let base = rng.next() % (row_len as u32 - 15);
+                let mut lanes = [[0u8; 8]; 3];
+                for lane in &mut lanes {
+                    for x in lane.iter_mut() {
+                        *x = rng.next() as u8;
+                    }
+                }
+                let [a, b, mut weights] = lanes;
+                if rng.next().is_multiple_of(4) {
+                    weights = [0; 8];
+                }
+                w.push(Window::new(
+                    base,
+                    a.map(|x| x % 16),
+                    b.map(|x| x % 16),
+                    weights,
+                ));
+            }
+        });
+        windows
+    }
+
+    #[test]
+    fn filter_windows_is_filter_window_scalar() {
+        let mut rng = Rng(0x7AB1_E5ED_0000_0001);
+        for count in [1, 2, 7, 8, 9, 31, 240] {
+            for row_len in [16, 17, 40, 961] {
+                let row = rng.pixels(row_len);
+                let windows = windows(&mut rng, count, row_len);
+                let mut out = vec![[0xA5; 32]; count + 1];
+                filter_windows(&windows, &row, &mut out);
+                for (i, w) in windows.get().iter().enumerate() {
+                    assert_eq!(
+                        out[i],
+                        filter_window_scalar(w, &row),
+                        "{count} {row_len} {i}"
+                    );
+                }
+                assert_eq!(out[count], [0xA5; 32], "written past the windows");
+            }
+        }
+    }
+
+    /// The scalar twin is `GL_LINEAR`'s first step: `lerp_texel` of the
+    /// two taps, split into planar channels.
+    #[test]
+    fn filter_window_scalar_is_lerp_texel() {
+        let mut rng = Rng(0x7AB1_E5ED_0000_0002);
+        let row = rng.pixels(64);
+        let windows = windows(&mut rng, 200, 64);
+        for w in windows.get() {
+            let out = filter_window_scalar(w, &row);
+            for j in 0..8 {
+                let t = |k: u8| row[w.base as usize + usize::from(k)];
+                let want = super::super::lerp_texel(t(w.a[j]), t(w.b[j]), u32::from(w.w[j]));
+                let got = [out[j], out[8 + j], out[16 + j], out[24 + j]];
+                assert_eq!(u32::from_le_bytes(got), want);
+            }
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "assertion failed")]
+    fn filter_windows_checks_the_row() {
+        let mut rng = Rng(3);
+        let windows = windows(&mut rng, 4, 64);
+        let reach = windows.get().iter().map(|w| w.base as usize + 16).max();
+        let row = rng.pixels(reach.unwrap() - 1);
+        filter_windows(&windows, &row, &mut [[0; 32]; 4]);
+    }
+
+    /// Planar rows of random texels, alphas biased to 0 and 255.
+    fn planar(rng: &mut Rng, groups: usize) -> Vec<[u8; 32]> {
+        (0..groups)
+            .map(|_| {
+                let texels = rng.pixels(8);
+                std::array::from_fn(|i| texels[i % 8].to_le_bytes()[i / 8])
+            })
+            .collect()
+    }
+
+    #[test]
+    fn lerp_tint_over_is_lerp_tint_over_scalar() {
+        let mut rng = Rng(0x7AB1_E5ED_0000_0003);
+        rows(&mut rng, &mut |rng, start, len| {
+            let groups = len.div_ceil(8);
+            let (h0, h1) = (planar(rng, groups), planar(rng, groups));
+            let dst: Vec<u32> = rng
+                .pixels(start + len)
+                .iter()
+                .map(|p| p | 0xFF00_0000)
+                .collect();
+            for wy in [0, 1, 127, 128, 255, rng.next() as u8] {
+                for tint in [None, Some([255; 4]), Some(rng.next().to_le_bytes())] {
+                    let (mut a, mut b) = (dst.clone(), dst.clone());
+                    lerp_tint_over(&mut a[start..], &h0, &h1, wy, tint);
+                    lerp_tint_over_scalar(&mut b[start..], &h0, &h1, wy, tint);
+                    assert_eq!(a, b, "start {start} len {len} wy {wy} {tint:?}");
+                }
+            }
+        });
+    }
+
+    /// The scalar twin is the interleaved loop's: `lerp_texel` between
+    /// the rows, `modulate`, then `over`.
+    #[test]
+    fn lerp_tint_over_scalar_is_lerp_modulate_over() {
+        let mut rng = Rng(0x7AB1_E5ED_0000_0004);
+        let (h0, h1) = (planar(&mut rng, 8), planar(&mut rng, 8));
+        let texel = |h: &[[u8; 32]], i: usize| {
+            let g = &h[i / 8];
+            u32::from_le_bytes(std::array::from_fn(|c| g[c * 8 + i % 8]))
+        };
+        let unpack = |p: u32| [(p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF, p >> 24];
+        for _ in 0..50 {
+            let dst: Vec<u32> = rng.pixels(64).iter().map(|p| p | 0xFF00_0000).collect();
+            let (wy, k) = (rng.next() as u8, rng.next());
+            let mut got = dst.clone();
+            lerp_tint_over_scalar(&mut got, &h0, &h1, wy, Some(k.to_le_bytes()));
+            for (i, (&d, &g)) in dst.iter().zip(&got).enumerate() {
+                let t = super::super::lerp_texel(texel(&h0, i), texel(&h1, i), u32::from(wy));
+                let s = super::super::argb(super::super::modulate(unpack(t), unpack(k)));
+                let mut want = d;
+                super::super::over(&mut want, s);
+                assert_eq!(g, want, "pixel {i}");
+            }
         }
     }
 
