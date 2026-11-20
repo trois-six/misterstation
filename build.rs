@@ -32,6 +32,9 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(libcec_ge5)");
     println!("cargo::rustc-check-cfg=cfg(libcec_ge8)");
     neon_asm();
+    // `cfg(fuzzing)`: set by cargo-fuzz for the fuzz targets (`fuzz/`),
+    // which reach a few parsers through entry points compiled only there
+    println!("cargo::rustc-check-cfg=cfg(fuzzing)");
 
     built_string();
 

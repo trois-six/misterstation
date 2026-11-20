@@ -885,6 +885,36 @@ fn input_config_entries(
     }))
 }
 
+/// Fuzzing entry point (`fuzz/`, `--cfg fuzzing` builds only, never in a
+/// shipped binary): reads the `es_input.cfg` at `path` as
+/// [`try_load_input_config`] does (without its cache), then, for each
+/// `<inputConfig>` entry, looks up a device with that entry's GUID and
+/// name, exactly then approximately, and loads what is found into an
+/// [`InputConfig`]. Returns the number of entries.
+#[cfg(fuzzing)]
+#[doc(hidden)]
+pub fn fuzz_load_input_configs(path: &str) -> usize {
+    let mut dom = XmlDocument::new();
+    let res = dom.load_file(path);
+    let Ok(entries) = input_config_entries(&dom, &res) else {
+        return 0;
+    };
+    for (i, entry) in entries.iter().enumerate() {
+        let config = InputConfig::new(
+            i32::try_from(i).unwrap_or(i32::MAX),
+            entry.attribute("deviceName").unwrap_or(""),
+            entry.attribute("deviceGUID").unwrap_or(""),
+        );
+        for approximate in [false, true] {
+            if let Some(found) = find_input_config(&entries, &config, approximate) {
+                config.load_from_xml(found);
+            }
+        }
+        config.is_configured();
+    }
+    entries.len()
+}
+
 /// The search of `tryLoadInputConfig` in the file's `<inputConfig>`
 /// entries (in file order).
 fn find_input_config<'a>(

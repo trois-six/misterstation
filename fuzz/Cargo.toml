@@ -1,0 +1,75 @@
+# Fuzz targets of MiSTerStation's parsers fed by user files and of the
+# launch command's placeholder expansion (cargo-fuzz, nightly). A workspace
+# of its own: `cargo build`, `cargo test` and clippy at the root never
+# build it. Run with `just fuzz TARGET SECONDS` (scripts/fuzz.sh); see
+# docs/development.md ("Regression guards").
+[package]
+name = "misterstation-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+arbitrary = { version = "1", features = ["derive"] }
+libfuzzer-sys = "0.4"
+# no development window, no music decoders: the parsers only
+misterstation = { path = "..", default-features = false }
+
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "gamelist"
+path = "fuzz_targets/gamelist.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "es_systems"
+path = "fuzz_targets/es_systems.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "es_settings"
+path = "fuzz_targets/es_settings.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "es_input"
+path = "fuzz_targets/es_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "theme"
+path = "fuzz_targets/theme.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "expand_command"
+path = "fuzz_targets/expand_command.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "launch_command"
+path = "fuzz_targets/launch_command.rs"
+test = false
+doc = false
+bench = false

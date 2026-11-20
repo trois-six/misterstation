@@ -1885,6 +1885,47 @@ pub use command_text::{
     expand_command, expand_startup_command,
 };
 
+/// Fuzzing entry point (`fuzz/`, `--cfg fuzzing` builds only, never in a
+/// shipped binary): `template` expanded by [`expand_command`] with each
+/// placeholder escaped as `launch_command_in` escapes it, every value
+/// made from `value`: the game's name, its full system name and its stem,
+/// `/r/<value>.zip` as its path, `/s/<value>.state1` as its save state
+/// (`%STATE_ARGS%` with slot 1, `%STATE_FILE%`), and the value of an
+/// option (`%OPTION%`, `%OPTION:<key>%`). The SEC-7 review grid's
+/// mapping (`the_review_harness_grid_runs_nothing`).
+#[cfg(fuzzing)]
+#[doc(hidden)]
+pub fn fuzz_expand_launch_command(template: &str, value: &str) -> String {
+    use crate::app::save_states::state::LaunchArgs;
+    let rom = format!("/r/{value}.zip");
+    let state = format!("/s/{value}.state1");
+    expand_command(template, |key, quoting| {
+        Some(match key {
+            "GAMENAME" | "SYSTEMNAME" => format_command_line_argument(value, quoting),
+            "BASENAME" => escape_basename(value, quoting),
+            "ROM" if quoting == Quoting::Bare => file_system_util::get_escaped_path(&rom),
+            "ROM" => file_system_util::get_escaped_path_in(&rom, quoting),
+            "ROM_RAW" => escape_basename(&rom, quoting),
+            "STATE_ARGS" => as_bare(
+                LaunchArgs {
+                    state_slot: Some(1),
+                    state_file: Some(state.clone()),
+                    ..LaunchArgs::default()
+                }
+                .to_command_line(),
+                quoting,
+            ),
+            "STATE_FILE" => as_bare(file_system_util::get_escaped_path(&state), quoting),
+            _ if key == "OPTION" || is_option_key(key) => {
+                as_bare(custom_features::shell_quote(value).into_owned(), quoting)
+            }
+            "SYSTEM" | "EMULATOR" | "CORE" => key.to_lowercase(),
+            "HOME" => "/home/u".to_owned(),
+            _ => return None,
+        })
+    })
+}
+
 /// `OPTION:` followed by a key (at least one character, none of them a
 /// blank or `%`): a `%OPTION:<key>%` placeholder.
 fn is_option_key(key: &str) -> bool {

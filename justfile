@@ -61,9 +61,11 @@ docs: (_std-test "okf_docs")
 [doc("Light CI of pull requests: rustfmt, unsafe allow-list, cargo-deny, clippy (default)")]
 ci: fmt (_std-test "unsafe_allowlist") deny clippy-default
 
-[doc("rustfmt check")]
+# fuzz/ is a workspace of its own
+[doc("rustfmt check (the crate and the fuzz targets)")]
 fmt:
     cargo fmt --check
+    cargo fmt --check --manifest-path fuzz/Cargo.toml
 
 [doc("Clippy of the default build, warnings denied")]
 clippy-default:
@@ -102,6 +104,13 @@ changes base="origin/main":
 [doc("Regression guards (not yet: reserved)")]
 guard:
     @echo "just guard: no regression guard yet (reserved for a later wave)"
+
+# The corpus grows in target/fuzz/corpus/<target>; a crash is saved in
+# target/fuzz/artifacts/<target>/. Targets: gamelist, es_systems,
+# es_settings, es_input, theme, expand_command, launch_command.
+[doc("Fuzz one target for SECONDS (cargo-fuzz, nightly; 0: until stopped)")]
+fuzz target seconds="60":
+    scripts/fuzz.sh {{target}} {{seconds}}
 
 # --- The verification list (CLAUDE.md) -------------------------------------
 
