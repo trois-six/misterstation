@@ -448,6 +448,16 @@ the page status), so the frame shows steadily for `n` refreshes (a
   frame on its slot of the grid. Nothing changes without two pages
   (the official menu, the Pi, desktop): the backend only resets the
   pacing state.
+* **Board check** (2026-11-20, functional only; carbon-2021's carousel
+  at 1920x1080, Right held 2.5 s, the refreshes between two changes of
+  the status block's applied sequence, read every 0.5 ms): without the
+  pacing (`e91aa96`) 3, 4 and 5 refreshes mixed (`{3: 41, 4: 49, 5:
+  4}` over two runs, about 3.6 on average: 50 ms frames landing on
+  either side of a slot); with it (`163c878`) 4 every time once paced
+  (`{4: 83, 5: 1}`, the 5 the first flip). Steady motion costs those
+  frames about a tenth of their rate (16.6 to 15 frames a second on
+  average). `verify` MATCH after, one page and `KD_TEXT` at exit, no
+  oops.
 
 ## Video layer
 
