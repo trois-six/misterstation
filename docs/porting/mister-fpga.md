@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T20:41:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T22:06:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -810,6 +810,22 @@ acquisition, the safe outcome; not reproduced since. No oops. The
 likely cause, found later: tty1's `agetty` was respawned during that
 session (its process started then), which hangs up the guard's
 descriptor (`EIO`); the guard now reopens it.
+
+tty1's mode after a stop (2026-11-20, under the board lock; the
+fixture's game list entered and left three times, then
+`misterstation.sh --stop`; tty1 read with `KDGETMODE` after the stop):
+
+| Build | Natural flow (no getty respawn seen) | tty1's agetty killed before the stop (init respawns it: `vhangup`) |
+|---|---|---|
+| main's (`0.1.0-verify`, the backend's own console guard as well) | `KD_TEXT` 4 / 4 | `KD_GRAPHICS` 3 / 3 |
+| two pages before the reopen (`aa443fd`) | `KD_TEXT` 3 / 3 | `KD_GRAPHICS` 3 / 3 |
+| with the reopen (`74106be`) | `KD_TEXT` 3 / 3 | `KD_TEXT` 3 / 3, "the console's descriptor was hung up, opened again" each time |
+
+A hangup kills main's backend guard too (its `/dev/tty0` descriptor
+opened the same VT), so main left tty1 in graphics mode after a getty
+respawn as well; the two-page builds do not do worse, and the reopen
+gives tty1 back to text in every run. The mode was 1080 rows in every
+case.
 
 ### The console keyboard while the UI is shown (investigated, not done)
 
