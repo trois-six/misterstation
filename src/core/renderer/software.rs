@@ -25,6 +25,7 @@ use crate::core::math::Vec2;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
+mod appended;
 mod flat;
 mod gradient;
 mod layer_cache;
@@ -142,6 +143,9 @@ pub struct SoftwareBackend {
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
+    /// Tests: the parts drawn over the frame ([`appended`]).
+    #[cfg(test)]
+    test_over: u64,
 }
 
 impl SoftwareBackend {
@@ -166,6 +170,8 @@ impl SoftwareBackend {
             key_idle: 0,
             #[cfg(test)]
             test_bands: None,
+            #[cfg(test)]
+            test_over: 0,
         }
     }
 
@@ -210,12 +216,32 @@ impl Backend for SoftwareBackend {
             }
         }
         self.last_swap = Swap::Unchanged;
-        // the pieces drawn: the dirty rectangles, cut where the layer cache
-        // holds part of them
+        // the pieces drawn: the dirty rectangles, cut where only commands
+        // appended past the common prefix draw (drawn over the frame, see
+        // `appended`; the frame's alpha byte is the key's: only while the
+        // key keeps its area) and where the layer cache holds part of them
+        let mut split = appended::Split::default();
+        let over = prefix.filter(|_| key == prev.video_key_area());
+        let replayed = match over {
+            Some(p) if !dirty.is_empty() => {
+                appended::split(prev, p, dirty.rects(), &mut split);
+                split.rest()
+            }
+            _ => dirty.rects(),
+        };
         let mut pieces = Pieces::default();
         let cache = self
             .layers
-            .plan(list, prefix, dirty.rects(), &mut pieces, self.frame.len());
+            .plan(list, prefix, replayed, &mut pieces, self.frame.len());
+        if let Some(p) = over {
+            for &r in split.over() {
+                pieces.push_over(r, p);
+            }
+            #[cfg(test)]
+            {
+                self.test_over += split.over().len() as u64;
+            }
+        }
         if !dirty.is_empty() {
             self.frames += 1;
             for &area in dirty.rects() {
@@ -507,6 +533,11 @@ enum Base {
     /// The pixels the first `n` commands give are copied from the cache;
     /// the others are drawn over them.
     Copy(usize),
+    /// The frame already holds the pixels the first `n` commands give
+    /// (commands appended over the previous frame's, see [`appended`]):
+    /// the others are drawn over them, nothing is cleared. Not a use of
+    /// the cache.
+    Over(usize),
 }
 
 /// What [`repaint`] did, for the `perf-stats` frame log and the layer
@@ -525,7 +556,8 @@ struct Painted {
 
 /// Clears `dirty` and replays the commands of `list` over it, the first
 /// ones taken from or saved into `cache` (the cache's rows of `t`, empty
-/// with [`Base::Draw`]) as `base` says.
+/// with [`Base::Draw`]) or already in the frame ([`Base::Over`]) as `base`
+/// says.
 fn repaint(
     t: &mut Target<'_>,
     list: &DisplayList,
@@ -548,11 +580,17 @@ fn repaint(
     // needs the commands before the save point)
     let below = match base {
         Base::Capture(n) => n,
-        Base::Draw | Base::Copy(_) => list.cmds().len(),
+        Base::Draw | Base::Copy(_) | Base::Over(_) => list.cmds().len(),
     };
     let mut first = covering(list, dirty, below);
     match base {
         Base::Draw => {}
+        // the frame holds what the first `n` commands draw there (unless a
+        // later command covers it)
+        Base::Over(n) => {
+            pending = Pending::new(Rect::default());
+            first = first.max(n);
+        }
         Base::Capture(n) => capture = Some((n, std::time::Instant::now())),
         Base::Copy(n) if first < n => {
             // the cache holds what the first `n` commands draw there over
@@ -905,7 +943,7 @@ impl<'a> RenderJob<'a> {
                     self.drawn.fetch_add(p.drawn, Ordering::Relaxed);
                     self.cleared.fetch_add(p.cleared, Ordering::Relaxed);
                     match base {
-                        Base::Draw => {}
+                        Base::Draw | Base::Over(_) => {}
                         Base::Capture(_) => {
                             self.capture_ns.fetch_add(p.base_ns, Ordering::Relaxed);
                         }
@@ -6275,5 +6313,213 @@ mod tests {
         assert!(fills > 10_000, "{fills}");
         assert!(tables > 200, "{tables}");
         assert!(in_turn > 1000, "{in_turn}");
+    }
+
+    /// The screen a frame shows in [`appended_commands_are_drawn_over_the_frame`]:
+    /// a view, the popups open over it (each one possibly dimming the
+    /// screen) and the help bar over them all, then a clock at the top.
+    struct Screen {
+        view: Vec<DrawCmd>,
+        popups: Vec<Vec<DrawCmd>>,
+        help: Vec<DrawCmd>,
+        clock: Vec<DrawCmd>,
+    }
+
+    impl Screen {
+        fn cmds(&self) -> Vec<DrawCmd> {
+            let popups = self.popups.iter().flatten();
+            let rest = popups.chain(&self.help).chain(&self.clock);
+            self.view.iter().chain(rest).cloned().collect()
+        }
+    }
+
+    /// Quads inside `area` (random ones moved and scaled into it), as many
+    /// as a number picked in `n`.
+    fn quads_in(
+        rng: &mut Rng,
+        area: [f32; 4],
+        n: std::ops::Range<u32>,
+        w: i32,
+        h: i32,
+    ) -> Vec<DrawCmd> {
+        let [ax, ay, aw, ah] = area;
+        let n = n.start + rng.below(n.end - n.start);
+        (0..n)
+            .map(|_| {
+                let mut q = random_flat(rng, w, h);
+                if rng.below(2) == 0 {
+                    q = random_quad(rng, w, h);
+                }
+                let (x0, y0) = (ax + rng.coord(0.0, aw), ay + rng.coord(0.0, ah));
+                let (x1, y1) = (x0 + rng.coord(1.0, aw), y0 + rng.coord(1.0, ah));
+                let (x1, y1) = (x1.min(ax + aw), y1.min(ay + ah));
+                for (v, (x, y)) in q
+                    .verts
+                    .iter_mut()
+                    .zip([(x0, y0), (x0, y1), (x1, y0), (x1, y1)])
+                {
+                    v.pos = Vec2::new(x, y);
+                }
+                q.clip = Rect::new(0, 0, w, h);
+                q.bounds = random_bounds(&q);
+                q
+            })
+            .collect()
+    }
+
+    /// Popups, menus and keyboards opening over a view (commands appended
+    /// past the view's), closing (commands removed), moving and fading,
+    /// the help bar and a clock above them changing or not, the view under
+    /// them changing, forced repaints, with the layer cache and the bands
+    /// on one and two threads: the parts of the dirty rectangles where only
+    /// the appended commands draw are drawn over the frame, and every
+    /// frame is the whole list drawn over black.
+    #[test]
+    fn appended_commands_are_drawn_over_the_frame() {
+        let (w, h) = (97, 61);
+        let (fw, fh) = (w as f32, h as f32);
+        let mut rng = Rng(0xA99E_DDED);
+        let mut over = 0;
+        for &(rows, parallel, force) in &[(61, u64::MAX, false), (7, 0, true), (16, 0, false)] {
+            let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+            backend.test_bands = Some((rows, parallel));
+            backend.layers.force = force;
+            let mut prev = DisplayList::new();
+            let mut screen = Screen {
+                view: Vec::new(),
+                popups: Vec::new(),
+                help: Vec::new(),
+                clock: Vec::new(),
+            };
+            for i in 0..600 {
+                let help = |rng: &mut Rng| quads_in(rng, [0.0, fh - 6.0, fw, 6.0], 1..4, w, h);
+                if i % 100 == 0 {
+                    let mut bg = random_background(&mut rng, w, h);
+                    bg.bounds = random_bounds(&bg);
+                    screen.view = vec![bg];
+                    screen
+                        .view
+                        .extend(quads_in(&mut rng, [0.0, 0.0, fw, fh], 0..6, w, h));
+                    screen.popups.clear();
+                    screen.help = help(&mut rng);
+                    screen.clock = if rng.below(2) == 0 {
+                        quads_in(&mut rng, [fw - 12.0, 0.0, 12.0, 5.0], 1..2, w, h)
+                    } else {
+                        Vec::new()
+                    };
+                } else {
+                    match rng.below(8) {
+                        // a popup opens: a box of layers, over the dimmed
+                        // screen sometimes
+                        0 | 1 => {
+                            let (x, y) = (rng.coord(-5.0, fw - 10.0), rng.coord(-5.0, fh - 10.0));
+                            let area = [x, y, rng.coord(5.0, fw), rng.coord(5.0, fh)];
+                            let mut popup = Vec::new();
+                            if rng.below(2) == 0 {
+                                let mut dim = quad(None, [0.0, 0.0, fw, fh], [0.0; 4], 0, w, h);
+                                for v in &mut dim.verts {
+                                    v.col = rng.next() & !0xFF | rng.below(200);
+                                }
+                                dim.bounds = random_bounds(&dim);
+                                popup.push(dim);
+                            }
+                            popup.extend(quads_in(&mut rng, area, 1..6, w, h));
+                            screen.popups.push(popup);
+                            if rng.below(2) == 0 {
+                                screen.help = help(&mut rng);
+                            }
+                        }
+                        // the top one closes
+                        2 => {
+                            screen.popups.pop();
+                            if rng.below(2) == 0 {
+                                screen.help = help(&mut rng);
+                            }
+                        }
+                        // the top one moves or fades
+                        3 if !screen.popups.is_empty() => {
+                            let top = screen.popups.last_mut().unwrap();
+                            let k = rng.below(top.len() as u32) as usize;
+                            let (dx, alpha) = (rng.coord(-3.0, 3.0), rng.below(256));
+                            for v in &mut top[k].verts {
+                                v.pos.x += dx;
+                                v.col = v.col & !0xFF | alpha;
+                            }
+                            top[k].bounds = random_bounds(&top[k]);
+                        }
+                        // the view changes under them
+                        4 if screen.view.len() > 1 => {
+                            let k = 1 + rng.below(screen.view.len() as u32 - 1) as usize;
+                            for v in &mut screen.view[k].verts {
+                                v.col ^= 0x0101_0100;
+                            }
+                        }
+                        // the clock ticks
+                        5 if !screen.clock.is_empty() => {
+                            screen.clock =
+                                quads_in(&mut rng, [fw - 12.0, 0.0, 12.0, 5.0], 1..2, w, h);
+                        }
+                        // a still frame
+                        _ => {}
+                    }
+                }
+                let list = DisplayList::from_cmds(&screen.cmds());
+                backend.render_list(&list, &prev, rng.below(60) == 0);
+                assert!(
+                    backend.frame() == rasterize(&list, w, h).as_slice(),
+                    "bands of {rows} rows, two threads from {parallel} pixels, frame {i}"
+                );
+                prev = list;
+            }
+            over += backend.test_over;
+        }
+        // (the case under test is common)
+        assert!(over > 300, "{over}");
+    }
+
+    /// With MiSTer's video key in the view (its alpha in the frame's top
+    /// byte), a popup opening and closing over it gives the frame (alpha
+    /// included) a full repaint gives; a key changing its area repaints.
+    #[test]
+    fn appended_commands_keep_the_video_key_alpha() {
+        let (w, h) = (48, 32);
+        let bg = quad(None, [0.0, 0.0, 48.0, 32.0], [0.0; 4], 0x2040_60FF, w, h);
+        let hole = |x: f32| {
+            let mut q = quad(None, [x, 4.0, x + 20.0, 24.0], [0.0; 4], 0x0000_00FF, w, h);
+            q.bounds = random_bounds(&q);
+            q
+        };
+        let mut popup = quad(None, [10.0, 10.0, 40.0, 30.0], [0.0; 4], 0xFFFF_FF80, w, h);
+        popup.bounds = random_bounds(&popup);
+        let mut dim = quad(None, [0.0, 0.0, 48.0, 32.0], [0.0; 4], 0x0000_0060, w, h);
+        dim.bounds = random_bounds(&dim);
+        let keyed = |cmds: Vec<DrawCmd>| {
+            let mut list = DisplayList::from_cmds(&cmds);
+            list.video_key = Some(VideoKey {
+                cmd: 1,
+                white: 0xFFFF_FFFF,
+            });
+            list
+        };
+        let frames = [
+            keyed(vec![bg.clone(), hole(4.0)]),
+            keyed(vec![bg.clone(), hole(4.0), popup.clone()]),
+            keyed(vec![bg.clone(), hole(4.0), popup.clone(), dim.clone()]),
+            keyed(vec![bg.clone(), hole(4.0)]),
+            keyed(vec![bg.clone(), hole(8.0), dim.clone()]),
+            keyed(vec![bg.clone(), hole(8.0), dim.clone(), popup.clone()]),
+            DisplayList::from_cmds(&[bg.clone(), hole(8.0), dim.clone(), popup.clone()]),
+            keyed(vec![bg.clone(), hole(8.0), dim, popup]),
+        ];
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        let mut full = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        let mut prev = DisplayList::new();
+        for (i, list) in frames.into_iter().enumerate() {
+            backend.render_list(&list, &prev, false);
+            full.render_list(&list, &prev, true);
+            assert!(backend.frame() == full.frame(), "frame {i}");
+            prev = list;
+        }
+        assert!(backend.test_over > 0);
     }
 }

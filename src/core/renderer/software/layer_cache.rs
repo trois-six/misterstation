@@ -334,7 +334,7 @@ impl LayerCache {
     pub(super) fn done(&mut self, out: &Pieces, capture_ns: u64, copy_ns: u64) {
         for (r, base) in out.rects[..out.len].iter().zip(&out.bases[..out.len]) {
             match base {
-                Base::Draw => {}
+                Base::Draw | Base::Over(_) => {}
                 Base::Capture(_) => {
                     self.timing.saved += area(r);
                     self.add(*r);
@@ -343,7 +343,7 @@ impl LayerCache {
             }
             #[cfg(test)]
             match base {
-                Base::Draw => {}
+                Base::Draw | Base::Over(_) => {}
                 Base::Capture(_) => self.saves += 1,
                 Base::Copy(_) => self.copies += 1,
             }
@@ -374,33 +374,45 @@ impl LayerCache {
 }
 
 /// The pieces a frame repaints ([`LayerCache::plan`]), each with what it
-/// does with the cache. On the stack.
+/// does with the cache, then the parts drawn over the frame
+/// ([`super::appended`], [`Base::Over`]). On the stack.
 pub(super) struct Pieces {
-    pub(super) rects: [Rect; MAX_PIECES],
-    pub(super) bases: [Base; MAX_PIECES],
+    pub(super) rects: [Rect; PIECES],
+    pub(super) bases: [Base; PIECES],
     pub(super) len: usize,
 }
+
+/// [`MAX_PIECES`] planned, and the parts drawn over the frame.
+const PIECES: usize = MAX_PIECES + super::appended::MAX_OVER;
 
 impl Default for Pieces {
     fn default() -> Self {
         Self {
-            rects: [Rect::default(); MAX_PIECES],
-            bases: [Base::Draw; MAX_PIECES],
+            rects: [Rect::default(); PIECES],
+            bases: [Base::Draw; PIECES],
             len: 0,
         }
     }
 }
 
 impl Pieces {
-    /// Adds a piece; false when full.
+    /// Adds a piece; false when [`MAX_PIECES`] are planned.
     fn push(&mut self, r: Rect, base: Base) -> bool {
-        if self.len == MAX_PIECES {
+        if self.len >= MAX_PIECES {
             return false;
         }
         self.rects[self.len] = r;
         self.bases[self.len] = base;
         self.len += 1;
         true
+    }
+
+    /// Adds a part drawn over the frame, after the planned pieces (room
+    /// is kept for [`super::appended::MAX_OVER`] of them).
+    pub(super) fn push_over(&mut self, r: Rect, prefix: usize) {
+        self.rects[self.len] = r;
+        self.bases[self.len] = Base::Over(prefix);
+        self.len += 1;
     }
 
     pub(super) fn rects(&self) -> &[Rect] {
@@ -445,7 +457,7 @@ fn scaled(cmd: &ListCmd, verts: &[super::Vertex]) -> bool {
 
 /// The parts of `p` outside `v`: up to four rectangles (empty ones
 /// included).
-fn subtract(p: &Rect, v: &Rect) -> [Rect; 4] {
+pub(super) fn subtract(p: &Rect, v: &Rect) -> [Rect; 4] {
     let o = p.intersect(v);
     if o.is_empty() {
         return [*p, Rect::default(), Rect::default(), Rect::default()];
