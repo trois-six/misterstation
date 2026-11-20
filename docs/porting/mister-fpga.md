@@ -760,6 +760,27 @@ Not tested on the board: F1 with the OSD open (it writes the owner's
 `MENU.CFG`), Main's Scripts menu, a crash (the panic hook: unit-tested
 pieces only), direct video.
 
+### Two UI pages after the review fixes (2026-11-20)
+
+The release build of the fixes (`aa443fd`), same board, home and theme,
+functional checks only:
+
+| Step | Result |
+|---|---|
+| Start | 2160 rows, `KD_GRAPHICS`, explicit UI, `verify` MATCH, no table written while idle |
+| F12 | table off, 1080 rows, `KD_TEXT`; no "applies no table" stall any more (frames go to page 0 as soon as the status block says Main hides the framebuffer) |
+| F12, F12, F9 | two pages again, MATCH, the same composed checksum |
+| F12 then F9 within one poll (the hidden screen never seen) | `the framebuffer mode was rewritten, taking the screen again`, MATCH |
+| `SIGUSR1` while ours | taken again, `KD_GRAPHICS`, MATCH |
+| A command launch | one page while it runs, two pages after it without a new acquisition, MATCH on the system view |
+| A core loaded from outside (NES), the official menu back | Main's mode left as Main wrote it (no write of ours), `KD_TEXT`; back: the menu core loaded again, two pages, MATCH |
+| `--stop`; `SIGKILL` then a new start | one page and `KD_TEXT`; the kill recovered (`an earlier run left two framebuffer pages`, the stale table cleared), MATCH |
+| Kernel | no oops |
+
+Not provoked on the board: a first acquisition that fails (the display
+leaving the console alone is checked by a unit test), a menu background
+(setting one writes the owner's `MENU.CFG`).
+
 ## Gaps and follow-ups
 
 * Two UI pages: the copy still runs after the drawing, on the main
