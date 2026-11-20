@@ -448,6 +448,13 @@ fn test_bin() -> &'static str {
 /// The POSIX shells found here: `sh` (dash on Debian), `dash`, `bash` and
 /// busybox's `ash` (MiSTer's).
 fn posix_shells() -> Vec<&'static [&'static str]> {
+    // (looked up once: each lookup spawns a few processes)
+    static SHELLS: std::sync::OnceLock<Vec<&'static [&'static str]>> = std::sync::OnceLock::new();
+    SHELLS.get_or_init(find_posix_shells).clone()
+}
+
+/// [`posix_shells`]'s lookup.
+fn find_posix_shells() -> Vec<&'static [&'static str]> {
     // (`sh` only when it is not dash itself)
     let dash = |shell: &str| {
         std::process::Command::new("sh")
@@ -628,58 +635,71 @@ fn ordinary_names_keep_es_s_text() {
         }
     }
     // (tenth review, 6) the scripts `eval` and `trap` run get ES's text,
-    // and the program the path (single quotes: names without a `'`)
-    let dir = tempfile::tempdir().unwrap();
-    for name in ORDINARY_NAMES {
-        for template in [
-            "eval \"P %ROM%\"",
-            "eval 'P %ROM%'",
-            "trap \"P %ROM%\" EXIT",
-            "export R=%ROM%; P \"$R\"",
-        ] {
-            if name.contains('\'') && template.contains('\'') {
-                continue;
-            }
-            let e = expansion_with(template, name);
-            assert!(
-                e.repaired.is_empty() && e.refused.is_none(),
-                "{template:?} {name:?}: {e:?}"
-            );
-            for shell in posix_shells() {
-                let out = String::from_utf8(run_in(shell, &e.command, dir.path()).stdout).unwrap();
-                assert_eq!(
-                    out,
-                    format!("P[/r/{name}.zip]\n"),
-                    "{shell:?} {:?}",
-                    e.command
-                );
-            }
+    // and the program the path (single quotes: names without a `'`); the
+    // names in 8 threads, a folder each
+    let shells = posix_shells();
+    std::thread::scope(|scope| {
+        for chunk in ORDINARY_NAMES.chunks(ORDINARY_NAMES.len().div_ceil(8)) {
+            let shells = &shells;
+            scope.spawn(move || {
+                let dir = tempfile::tempdir().unwrap();
+                for name in chunk {
+                    for template in [
+                        "eval \"P %ROM%\"",
+                        "eval 'P %ROM%'",
+                        "trap \"P %ROM%\" EXIT",
+                        "export R=%ROM%; P \"$R\"",
+                    ] {
+                        if name.contains('\'') && template.contains('\'') {
+                            continue;
+                        }
+                        let e = expansion_with(template, name);
+                        assert!(
+                            e.repaired.is_empty() && e.refused.is_none(),
+                            "{template:?} {name:?}: {e:?}"
+                        );
+                        for shell in shells {
+                            let out =
+                                String::from_utf8(run_in(shell, &e.command, dir.path()).stdout)
+                                    .unwrap();
+                            assert_eq!(
+                                out,
+                                format!("P[/r/{name}.zip]\n"),
+                                "{shell:?} {:?}",
+                                e.command
+                            );
+                        }
+                    }
+                    // (the owner's compatibility point) `dirname`'s output read again
+                    // by a shell: only the directory counts, ES's text is kept
+                    for (template, output) in [
+                        (
+                            "sh -c \"P $(dirname %ROM%) %ROM%\"",
+                            format!("P[/r][/r/{name}.zip]\n"),
+                        ),
+                        ("sh -c \"P \\\"$(dirname %ROM%)\\\"\"", "P[/r]\n".to_owned()),
+                        ("sh -c \"P $(dirname -- %ROM%)\"", "P[/r]\n".to_owned()),
+                        ("sh -c \"P $(dirname \"%ROM_RAW%\")\"", "P[/r]\n".to_owned()),
+                        ("sh -c \"P `dirname %ROM%`\"", "P[/r]\n".to_owned()),
+                        ("eval \"P $(dirname %ROM%)\"", "P[/r]\n".to_owned()),
+                    ] {
+                        let e = expansion_with(template, name);
+                        assert!(e.refused.is_none(), "{template:?} {name:?}: {e:?}");
+                        // (ES's text: but a raw `$!` ES expanded)
+                        if !template.contains("ROM_RAW") {
+                            assert!(e.repaired.is_empty(), "{template:?} {name:?}: {e:?}");
+                        }
+                        for shell in shells {
+                            let out =
+                                String::from_utf8(run_in(shell, &e.command, dir.path()).stdout)
+                                    .unwrap();
+                            assert_eq!(out, output, "{shell:?} {:?}", e.command);
+                        }
+                    }
+                }
+            });
         }
-        // (the owner's compatibility point) `dirname`'s output read again
-        // by a shell: only the directory counts, ES's text is kept
-        for (template, output) in [
-            (
-                "sh -c \"P $(dirname %ROM%) %ROM%\"",
-                format!("P[/r][/r/{name}.zip]\n"),
-            ),
-            ("sh -c \"P \\\"$(dirname %ROM%)\\\"\"", "P[/r]\n".to_owned()),
-            ("sh -c \"P $(dirname -- %ROM%)\"", "P[/r]\n".to_owned()),
-            ("sh -c \"P $(dirname \"%ROM_RAW%\")\"", "P[/r]\n".to_owned()),
-            ("sh -c \"P `dirname %ROM%`\"", "P[/r]\n".to_owned()),
-            ("eval \"P $(dirname %ROM%)\"", "P[/r]\n".to_owned()),
-        ] {
-            let e = expansion_with(template, name);
-            assert!(e.refused.is_none(), "{template:?} {name:?}: {e:?}");
-            // (ES's text: but a raw `$!` ES expanded)
-            if !template.contains("ROM_RAW") {
-                assert!(e.repaired.is_empty(), "{template:?} {name:?}: {e:?}");
-            }
-            for shell in posix_shells() {
-                let out = String::from_utf8(run_in(shell, &e.command, dir.path()).stdout).unwrap();
-                assert_eq!(out, output, "{shell:?} {:?}", e.command);
-            }
-        }
-    }
+    });
 }
 
 /// SEC-7: ES's backslash before the characters ES's text leaves as syntax
@@ -859,6 +879,23 @@ fn values_no_backslash_can_carry_refuse_the_game() {
 /// backslashes where ES leaves them in quotes); or the game is refused.
 #[test]
 fn repairs_hold_at_every_depth() {
+    // (the batch runner: each case's canary and output, and its end)
+    let dir = tempfile::tempdir().unwrap();
+    let outputs = batch_outputs(&["sh"], &["echo a", "", "touch ran; printf x"], dir.path());
+    let outputs: Vec<(bool, String)> = outputs
+        .unwrap()
+        .into_iter()
+        .map(|(ran, out)| (ran, out.trim().to_owned()))
+        .collect();
+    assert_eq!(
+        outputs,
+        [
+            (false, "a".to_owned()),
+            (false, String::new()),
+            (true, "x".to_owned())
+        ]
+    );
+    assert!(batch_outputs(&["sh"], &["kill $$", "true"], dir.path()).is_none());
     const PATTERNS: &[&str] = &[
         "P X",
         "P \"X\"",
@@ -939,48 +976,75 @@ fn repairs_hold_at_every_depth() {
         }
     }
     let shells = posix_shells();
-    let check = |(template, key, payload): &(String, &str, String),
-                 dir: &std::path::Path,
-                 failures: &mut Vec<String>| {
-        let e = expansion_with(template, payload);
-        if e.refused.is_some() {
-            return;
-        }
-        let data = match *key {
-            "ROM" => file_system_util::get_generic_path(&format!("/r/{payload}.zip")),
-            _ => payload.clone(),
-        };
-        let mut runs: Vec<(&[&str], String, bool)> = shells
+    // each case's command (`None`: refused) and the value's data
+    let check = |chunk: &[(String, &str, String)], dir: &std::path::Path| -> Vec<String> {
+        let mut failures = Vec::new();
+        let expanded: Vec<Option<(String, String)>> = chunk
             .iter()
-            .map(|&shell| (shell, e.command.clone(), false))
+            .map(|(template, key, payload)| {
+                let e = expansion_with(template, payload);
+                let data = match *key {
+                    "ROM" => file_system_util::get_generic_path(&format!("/r/{payload}.zip")),
+                    _ => payload.clone(),
+                };
+                e.refused.is_none().then_some((e.command, data))
+            })
             .collect();
-        // (Batocera's wrapper sends the output to its log: the canary only)
+        let commands: Vec<&str> = expanded
+            .iter()
+            .map(|e| e.as_ref().map_or("", |(command, _)| command.as_str()))
+            .collect();
+        // (one shell per batch, each case in a subshell of its own; Batocera's
+        // wrapper sends the output to its log: the canary only)
+        let wrapped: Vec<String> = commands
+            .iter()
+            .map(|c| {
+                if c.is_empty() {
+                    String::new()
+                } else {
+                    crate::core::installation::batocera_launch_command(c, &[], None)
+                }
+            })
+            .collect();
+        let mut runs: Vec<(&[&str], Vec<&str>, bool)> = shells
+            .iter()
+            .map(|&shell| (shell, commands.clone(), false))
+            .collect();
         if shells.contains(&&["bash"][..]) {
-            let wrapped = crate::core::installation::batocera_launch_command(&e.command, &[], None);
-            runs.push((&["bash"], wrapped, true));
+            runs.push((
+                &["bash"],
+                wrapped.iter().map(String::as_str).collect(),
+                true,
+            ));
         }
-        for (shell, command, wrapped) in runs {
-            let out = run_in(shell, &command, dir);
-            if dir.join("ran").exists() {
-                fs::remove_file(dir.join("ran")).unwrap();
-                failures.push(format!(
-                    "RAN {shell:?}: {template:?} {payload:?}: {command:?}"
-                ));
-            }
-            let out = String::from_utf8_lossy(&out.stdout).into_owned();
-            let split = *key == "BASENAME" && payload.contains('\t');
-            if direct(template) && !split && !wrapped {
-                let delivered = out
-                    .lines()
-                    .find_map(|l| l.strip_prefix("P["))
-                    .and_then(|l| l.strip_suffix(']'));
-                if delivered.is_none_or(|d| !expected(key, &data).iter().any(|e| e == d)) {
+        for (shell, commands, wrapped) in runs {
+            let outputs = batch_outputs(shell, &commands, dir)
+                .unwrap_or_else(|| panic!("{shell:?} stopped before the end"));
+            for (i, (ran, out)) in outputs.into_iter().enumerate() {
+                let (template, key, payload) = &chunk[i];
+                let Some((command, data)) = &expanded[i] else {
+                    continue;
+                };
+                if ran {
                     failures.push(format!(
-                        "ARGV {shell:?}: {template:?} {payload:?}: {command:?} gave {out:?}"
+                        "RAN {shell:?}: {template:?} {payload:?}: {command:?}"
                     ));
+                }
+                let split = *key == "BASENAME" && payload.contains('\t');
+                if direct(template) && !split && !wrapped {
+                    let delivered = out
+                        .lines()
+                        .find_map(|l| l.strip_prefix("P["))
+                        .and_then(|l| l.strip_suffix(']'));
+                    if delivered.is_none_or(|d| !expected(key, data).iter().any(|e| e == d)) {
+                        failures.push(format!(
+                            "ARGV {shell:?}: {template:?} {payload:?}: {command:?} gave {out:?}"
+                        ));
+                    }
                 }
             }
         }
+        failures
     };
     let failures: Vec<String> = std::thread::scope(|scope| {
         let threads: Vec<_> = cases
@@ -989,11 +1053,7 @@ fn repairs_hold_at_every_depth() {
                 let check = &check;
                 scope.spawn(move || {
                     let dir = tempfile::tempdir().unwrap();
-                    let mut failures = Vec::new();
-                    for case in chunk {
-                        check(case, dir.path(), &mut failures);
-                    }
-                    failures
+                    check(chunk, dir.path())
                 })
             })
             .collect();
@@ -1325,6 +1385,53 @@ fn batch_ran(shell: &[&str], commands: &[&str], dir: &std::path::Path) -> Option
     let out = String::from_utf8_lossy(&out.stdout);
     let mut lines: Vec<&str> = out.lines().map(str::trim).collect();
     (lines.pop() == Some("end")).then(|| lines.iter().filter_map(|l| l.parse().ok()).collect())
+}
+
+/// Runs `commands` with `shell` in `dir` as [`batch_ran`] does: for each
+/// command, whether the canary `ran` exists after it (removed then) and
+/// its output (empty commands, refused games, give `(false, "")`); `None`
+/// when the shell did not reach its end.
+fn batch_outputs(
+    shell: &[&str],
+    commands: &[&str],
+    dir: &std::path::Path,
+) -> Option<Vec<(bool, String)>> {
+    let mut script = String::new();
+    for (i, command) in commands.iter().enumerate() {
+        if command.is_empty() {
+            continue;
+        }
+        // (the markers on lines of their own, whatever the case printed)
+        script.push_str(&format!(
+            "echo; echo '@@{i}'\n\
+             ( eval '{}'; wait ) </dev/null 2>/dev/null\n\
+             if [ -e ran ]; then echo; echo '@@ran'; rm -f ran; fi\n",
+            command.replace('\'', "'\\''")
+        ));
+    }
+    script.push_str("echo; echo '@@end'\n");
+    let out = run_in(shell, &script, dir);
+    let out = String::from_utf8_lossy(&out.stdout);
+    let mut outputs = vec![(false, String::new()); commands.len()];
+    let mut current: Option<usize> = None;
+    for line in out.lines() {
+        match line.strip_prefix("@@") {
+            Some("end") => return Some(outputs),
+            Some("ran") => {
+                if let Some(i) = current {
+                    outputs[i].0 = true;
+                }
+            }
+            Some(i) if i.parse::<usize>().is_ok() => current = i.parse().ok(),
+            _ => {
+                if let Some(i) = current {
+                    outputs[i].1.push_str(line);
+                    outputs[i].1.push('\n');
+                }
+            }
+        }
+    }
+    None
 }
 
 /// The number of cases of `sec7_grid.txt`.
