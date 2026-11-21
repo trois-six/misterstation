@@ -4,7 +4,7 @@ title: "Porting notes: zipped games on MiSTer (src/app/mister/unpack.rs)"
 description: How MiSTer mode launches zipped cartridges through Main_MiSTer's zip paths and unpacks zipped (or 7z) disc images in place on their first launch, with the scope, the safety steps, the data that follows the game, the progress screen, the costs and the board measurements.
 tags: [porting, mister, zip, launcher, gamelist, collections, saves]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T16:00:00Z }
 sources:
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (FileIsZipped, FileSeek, FileGenerateSavePath)" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (MGL file items)" }
@@ -38,7 +38,7 @@ goes through the archive (`<game>.zip/<member>`, `FileIsZipped`)[^main-file-io].
 # Cartridges: launched through the zip
 
 A zip of a system whose core loads files whole (`type="f"` slots) is
-listed (`.zip .ZIP` added to 45 console and handheld systems of the
+listed (`.zip .ZIP` added to 36 console and handheld systems of the
 shipped `es_systems.cfg`) and launched through the member a slot lists:
 the MGL's `<file path="/media/fat/games/NES/Zelda.zip/Zelda.nes">`, which
 Main opens in the archive as its own file browser does[^main-menu]
@@ -51,10 +51,32 @@ Not listed: the Neo Geo systems and the arcade system (their zips are ROM
 sets that Main loads as sets), the computers (their disk images are
 mounted with random access, see below) and the NDS.
 
+Shared folders: several systems scan the same folder (Game Boy, Game Boy
+Color and Mega Duck in `GAMEBOY`; NES and FDS; Master System, Game Gear
+and SG-1000 in `SMS`; PC Engine and SuperGrafx; Atari 2600 and 7800;
+ColecoVision and SG-1000 in `Coleco`; Jaguar and Jaguar CD; the three
+WonderSwan systems). A file is listed by its extension, but a zip's is
+`.zip` for all of them, and telling them apart would mean opening every
+zip at each start. So one system per shared folder lists zips (Game Boy,
+NES, Master System, ColecoVision, PC Engine, Atari 7800, Jaguar,
+WonderSwan) and has the slots of the others (with their `setname` or
+`rbf`: a Game Boy Color ROM in a zip under Game Boy still loads as GBC;
+the Jaguar system unpacks Jaguar CD discs). The test
+`shipped_zips_are_listed_by_one_system_per_folder` holds the rule; a
+zipped game of those systems shows under the one listing zips.
+
+Main's own split: `FileIsZipped` cuts a path after its **first** `.zip`
+in any case (`strcasestr`)[^main-file-io], so a folder or file name
+holding `.zip` before the archive's end (`Foo.zip.collection/`,
+`My.Zip.Game.zip`, `.zipper/`) would make Main open the wrong file. Such
+a path is refused at launch with a message to rename it
+(`unpack::check_main_path`, for zips and plain files alike), and a disc
+is not unpacked to such a path.
+
 # Disc images: unpacked in place
 
-A CD core (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, Jaguar CD, 3DO,
-CD-i, CD32) mounts its image (`type="s"`) and reads sectors where the
+A CD core (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, Jaguar CD (through
+the Jaguar system), 3DO, CD-i, CD32) mounts its image (`type="s"`) and reads sectors where the
 game asks. Main reads a zipped image too, but `FileSeek` backwards inflates
 the member again from its start[^main-file-io]: every seek back on a
 700 MB track costs seconds, the core is unusable. So the first launch of
@@ -86,7 +108,11 @@ disc archive is unpacked the same way (same scope, folder, safety steps
 and data follow-up) with `sevenz-rust2`, the pure Rust reader the Linux
 update already links (feature `mister-linux-update`, part of every
 MiSTer build; without it `.7z` is not looked into and the launch fails
-like any file without a slot). One decoder thread; the LZMA/LZMA2
+like any file without a slot). The build links its copy, LZMA, LZMA2,
+branch filter (BCJ, BCJ2), and delta decoders only: an archive using
+BZip2, PPMd, Deflate, Zstandard, Brotli, LZ4 or encryption is refused
+from its headers, before anything is written, naming the method
+("use LZMA or LZMA2"). One decoder thread; the LZMA/LZMA2
 dictionary of every block is read from the headers and an archive
 needing more than 128 MiB is refused (7-Zip's "ultra" level uses 64 MiB,
 its largest 1.5 GiB); a solid archive is decoded once, in order; a
@@ -125,19 +151,28 @@ This deletes user data, so the order is:
    cannot read either (only stored and deflated), names that are not
    UTF-8, symbolic links, absolute paths (`/`, `\`, `C:`), empty, `.` or
    `..` components, names equal without case (exFAT), a file holding
-   another member: the archive is refused. The free space (`statvfs`) must
-   hold every file and folder rounded up to the cluster size, plus 1 MiB.
+   another member, a path Main would split elsewhere (above): the
+   archive is refused. The free space (`statvfs`) must hold every file
+   and folder rounded up to the cluster size, plus 1 MiB, plus the room
+   the data follow-up needs (twice the gamelist's size: it is rewritten
+   next to its previous copy).
 2. A hidden folder next to the archive, `.unpack-<name>` (neither ES nor
    Main lists dot-files), recreated empty; members written with
    `O_CREAT|O_EXCL`, inflated with their CRC-32 and size checked
    (`zip::EntryReader`), each file synced, then the folders.
 3. Every file read back from the card (its pages dropped from the cache
    first) and its CRC-32 and size checked again.
-4. `renameat2(RENAME_NOREPLACE)` of the hidden folder to `Game/` (a check
-   then `rename` on a file system without it): an existing file or
-   folder is never replaced nor merged; the directory synced.
+4. `renameat2(RENAME_NOREPLACE)` of the hidden folder to `Game/`: an
+   existing file or folder, even empty, is never replaced nor merged; the
+   directory synced. On a file system without `RENAME_NOREPLACE`,
+   `rename(2)` would replace an empty folder (and a check before it
+   races), so `Game/` is claimed with `mkdir` and the members moved into
+   it.
 5. The game's data moved (below), then the zip deleted, the directory
-   synced.
+   synced. When the gamelist cannot be written, nothing changes in memory
+   and the zip stays (a message says why); when a collection file cannot
+   be written, the game is launched but the zip stays. Either way the
+   next launch of the zip finds the folder and finishes.
 
 Until step 4 the back button cancels; on any error or cancel the hidden
 folder is removed and the zip is untouched. A journal
@@ -152,7 +187,13 @@ refuses the archive ("already exists").
 
 ## The game's data follows it
 
-On the UI thread, once unpacked (`gui_mister_unpack::adopt`):
+On the UI thread, once unpacked (`gui_mister_unpack::adopt`). When the
+unpacked game was already there (the folder of an unpack interrupted
+after the gamelist moved, a copy unpacked by hand, the zip copied back by
+a sync tool), its own data wins: its gamelist entry and metadata are
+kept, the zip's only fill what it lacks (an empty or default field, the
+name when it is the file's), and the zip's entry is removed rather than
+renamed into a second entry. Otherwise:
 
 * the gamelist: the `<game>` entry of `Game.zip` names `./Game/Game.cue`,
   every other element kept (unknown ones too), the archive's `crc32`,
@@ -248,14 +289,23 @@ the archives):
   the archive's hashes, the metadata in memory, the game's options, the
   startup game; the collections (automatic, loaded custom saved, custom
   not loaded rewritten); the PSX memory card renamed, an existing one
-  kept, the Saturn's untouched;
+  kept, the Saturn's untouched; an unpacked game already there keeps its
+  scraped data and its single gamelist entry, the zip's filling only
+  what it lacked; a gamelist that cannot be written changes nothing and
+  keeps the zip; the room for the gamelist rewrite in the space check;
 * paths: a zipped cartridge's member through the zip in the MGL, a
-  default slot, nothing loadable, direct systems;
+  default slot, nothing loadable, direct systems; where Main splits a
+  path (`.zip` in a folder or file name), refused at launch and for an
+  unpack; an existing empty folder never replaced, with or without
+  `RENAME_NOREPLACE`;
 * 7z: a cue sheet and two tracks (one empty) unpacked; a damaged member
-  refused with the archive untouched; a link refused; the dictionary
-  sizes read from LZMA and LZMA2 coders;
+  refused with the archive untouched; a link refused; BZip2, PPMd,
+  Deflate and encrypted archives (headers clear or not) refused before
+  any write; the dictionary sizes read from LZMA and LZMA2 coders;
 * the progress and error texts; the shipped `es_systems.cfg` lists zips
-  only where they are launched or unpacked.
+  only where they are launched or unpacked, by one system per shared
+  folder, which has the others' slots and an explicit slot for each of
+  its own extensions.
 
 # Board check
 
