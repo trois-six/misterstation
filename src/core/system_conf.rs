@@ -411,6 +411,26 @@ pub fn configuration_name(system: &str, game_path: &str) -> String {
     format!("{system}[\"{file_name}\"]")
 }
 
+/// MiSTerStation (a disc archive unpacked in place, `mister::unpack`): the
+/// game's own options (`<system>["<old file>"].<key>`) follow it to
+/// `new_path`. The caller saves (`save`, `settings::save_file`). Returns
+/// whether one moved.
+pub fn move_game_settings(system: &str, old_path: &str, new_path: &str) -> bool {
+    let old = configuration_name(system, old_path) + ".";
+    let new = configuration_name(system, new_path) + ".";
+    if old == new {
+        return false;
+    }
+    let mut moved = false;
+    for key in keys_starting_with(&old) {
+        let value = get(&key);
+        set(&format!("{new}{}", &key[old.len()..]), &value);
+        set(&key, "");
+        moved = true;
+    }
+    moved
+}
+
 /// `FileData::getCurrentGameSetting`: the game's value of `setting`, else
 /// its system's, else the global one (`""` when none is set). `system` is
 /// the game's own system (the source system for a collection entry).

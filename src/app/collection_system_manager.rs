@@ -1324,6 +1324,88 @@ pub fn delete_collection_files(file: &FileDataRef) {
     }
 }
 
+/// MiSTerStation (a disc archive unpacked in place, `mister::unpack`):
+/// `new` takes the place of `old` (the same game at another path) in
+/// every collection holding it. A populated collection swaps its entry (a
+/// custom one is saved at once); the file of a custom collection not
+/// loaded yet has its line rewritten, in the form it was written
+/// (absolute, or relative to the storage root).
+pub fn replace_game(old: &FileDataRef, new: &FileDataRef) {
+    let old_key = old.get_full_path();
+    let new_key = new.get_full_path();
+    for (name, sys_data) in all_collections() {
+        let custom = with(|s| s.custom_collection_systems_data.contains_key(&name));
+        if !sys_data.is_populated {
+            if custom && !is_dynamic_collection(&name) {
+                rewrite_custom_collection_file(&name, &old_key, &new_key);
+            }
+            continue;
+        }
+        let cur_sys = sys_data.system.clone();
+        let root_folder = cur_sys.get_root_folder().clone();
+        let found = root_folder
+            .get_children_by_filename()
+            .get(&old_key)
+            .cloned();
+        let Some(entry) = found else {
+            continue;
+        };
+        let new_game = FileData::new_collection(new, &cur_sys);
+        root_folder.add_child(&new_game);
+        cur_sys.get_index().borrow_mut().add_to_index(&new_game);
+        views::remove_entry(&get_system_to_view(&cur_sys), &entry, false);
+        let default_sort = with(|s| s.decl_index(&name).default_sort);
+        root_folder.sort(&get_sort_type_from_string(&default_sort));
+        views::on_file_changed(&root_folder, FileChangeType::FileSorted);
+        if custom {
+            with(|s| {
+                if let Some(data) = s.custom_collection_systems_data.get_mut(&name)
+                    && Rc::ptr_eq(&data.system, &cur_sys)
+                {
+                    data.needs_save = true;
+                }
+            });
+            save_custom_collection(&cur_sys);
+        }
+    }
+}
+
+/// The line of `old_key` in the file of the custom collection `name`
+/// (not loaded) names `new_key`.
+fn rewrite_custom_collection_file(name: &str, old_key: &str, new_key: &str) {
+    let path = get_custom_collection_config_path(name);
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return;
+    };
+    let mut root: Option<String> = None;
+    let mut changed = false;
+    let mut out = String::with_capacity(text.len() + new_key.len());
+    for line in text.lines() {
+        let relative = !line.is_empty() && !line.starts_with('/') && !line.starts_with('#');
+        let key = if relative {
+            let root = root.get_or_insert_with(|| crate::core::paths::get().root.clone());
+            file_system_util::resolve_relative_path(line, root, true, true)
+        } else {
+            line.to_owned()
+        };
+        if key == old_key {
+            changed = true;
+            if relative {
+                let root = root.get_or_insert_with(|| crate::core::paths::get().root.clone());
+                out += &file_system_util::create_relative_path(new_key, root, true, true);
+            } else {
+                out += new_key;
+            }
+        } else {
+            out += line;
+        }
+        out.push('\n');
+    }
+    if changed && let Err(e) = file_system_util::write_file_atomic(&path, out.as_bytes()) {
+        log::error!("Failed to update the custom collection {path}: {e}");
+    }
+}
+
 /// `isThemeGenericCollectionCompatible(genericCustomCollections)`: returns
 /// whether the current theme is compatible with Automatic or Custom
 /// Collections.

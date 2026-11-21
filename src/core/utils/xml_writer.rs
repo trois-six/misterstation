@@ -173,7 +173,6 @@ impl Element {
     }
 
     /// `child(name)`, mutable.
-    #[cfg(test)]
     pub fn child_mut(&mut self, name: &str) -> Option<&mut Element> {
         self.elements_mut().find(|e| e.name == name)
     }
@@ -184,7 +183,6 @@ impl Element {
     }
 
     /// The child elements, mutable.
-    #[cfg(test)]
     pub fn elements_mut(&mut self) -> impl Iterator<Item = &mut Element> {
         self.children.iter_mut().filter_map(Node::as_element_mut)
     }

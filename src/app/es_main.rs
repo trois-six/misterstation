@@ -982,6 +982,9 @@ fn install_term_signal_handler() {
 fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
     let on_mister = mister::framebuffer::is_mister();
     if on_mister {
+        // a disc archive's unpack cut by a power loss: its hidden folder
+        // (one failed `open` when there is none)
+        mister::unpack::cleanup_after_crash(&mister::unpack::journal_path());
         // MiSTer Linux has no `shutdown` command
         platform::set_power_commands(platform::PowerCommands {
             shutdown: mister::power::shutdown,

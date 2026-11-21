@@ -1,0 +1,450 @@
+//! MiSTer mode: the first launch of a zipped disc game. Not an ES file
+//! (MiSTerStation addition, the owner's decision of 2026-11-21); the
+//! archive work is `mister::unpack`'s.
+//!
+//! [`ViewController::launch`](crate::app::views::view_controller) asks
+//! [`needs_check`] (no I/O: a zip of a system whose core mounts discs).
+//! When it does, [`start`] shows Batocera's busy popup (`GuiLoading`) and,
+//! on its worker, reads the archive's central directory:
+//!
+//! * not a disc archive (a ROM set, a cartridge): the launch goes on with
+//!   the zip, which Main reads itself;
+//! * a disc archive: its free space is checked, then it is unpacked in
+//!   place with its progress (percentage and megabytes, extracting then
+//!   checking) and the back button cancels until the folder is renamed
+//!   into place; once unpacked, the game's data follows it ([`adopt`]),
+//!   the zip is deleted and the unpacked game is launched;
+//! * an error says why (no space, damaged archive, a folder of that name
+//!   exists...) and nothing is launched.
+//!
+//! No confirmation is asked (the owner's choice: the replacement is
+//! automatic). Nothing here runs for a game that is not a zip of a disc
+//! system.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+
+use crate::app::file_data::{FileDataRef, FileType};
+use crate::app::file_sorts;
+use crate::app::guis::gui_loading::{GuiLoading, GuiLoadingHandler};
+use crate::app::mister::unpack::{self, Phase, Plan, Scope, UnpackError};
+use crate::app::mister::{self, paths};
+use crate::app::views::view_controller;
+use crate::app::{collection_system_manager, gamelist};
+use crate::core::gui_component;
+use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::locale::{self, tr};
+use crate::core::{settings, system_conf, window};
+
+const MB: u64 = 1024 * 1024;
+
+/// The metadata describing the archive's bytes, not the game: computed
+/// again for the unpacked game when needed.
+const ARCHIVE_HASHES: [&str; 3] = ["crc32", "md5", "cheevosHash"];
+
+/// Whether launching `game` must first look into its archive (no I/O).
+pub fn needs_check(game: &FileDataRef) -> bool {
+    let source = game.get_source_file_data();
+    source.get_type() == FileType::Game
+        && source.is_mister_launch()
+        && source
+            .get_system_env_data()
+            .mister
+            .as_ref()
+            .is_some_and(|spec| unpack::may_unpack(spec, Path::new(source.get_path())))
+}
+
+/// What the worker did.
+enum Outcome {
+    /// Not a disc archive: launched from the zip.
+    Keep,
+    Unpacked {
+        plan: Plan,
+        game: PathBuf,
+    },
+    Failed(UnpackError),
+}
+
+/// Looks into `game`'s archive and unpacks it when it is a disc (see the
+/// module documentation); `then` launches the game to launch (the
+/// unpacked one, or `game` itself when its archive is kept).
+pub fn start(game: &FileDataRef, then: impl FnOnce(FileDataRef) + 'static) {
+    let source = game.get_source_file_data();
+    let Some(spec) = source.get_system_env_data().mister.clone() else {
+        then(game.clone());
+        return;
+    };
+    let archive = PathBuf::from(source.get_path());
+    let journal = unpack::journal_path();
+    let cancel = Arc::new(AtomicBool::new(false));
+    let flag = cancel.clone();
+    let game = game.clone();
+    let popup = GuiLoading::new(
+        tr("PREPARING GAME..."),
+        move |handler| work(&spec, &archive, &journal, &flag, handler),
+        Some(Box::new(move |outcome: Outcome| {
+            finish(&game, outcome, then)
+        })),
+    )
+    .with_cancel(cancel);
+    window::push_gui(gui_component::make(popup));
+}
+
+/// The worker's part: classify, check the space, unpack.
+fn work(
+    spec: &mister::spec::MisterSpec,
+    archive: &Path,
+    journal: &Path,
+    cancel: &AtomicBool,
+    handler: &dyn GuiLoadingHandler,
+) -> Outcome {
+    let plan = match unpack::classify(spec, archive) {
+        // Main reads a zip, never a 7z
+        Ok(Scope::Keep) if !unpack::is_zip(archive) => {
+            return Outcome::Failed(UnpackError::Unsupported(format!(
+                "{}: not a disc image",
+                archive.display()
+            )));
+        }
+        Ok(Scope::Keep) => return Outcome::Keep,
+        Ok(Scope::Unpack(plan)) => plan,
+        Err(e) => return Outcome::Failed(e),
+    };
+    if let Err(e) = unpack::check_space(&plan) {
+        return Outcome::Failed(e);
+    }
+    log::info!(
+        "MiSTer: unpacking {} ({} bytes) to {}",
+        archive.display(),
+        plan.total,
+        plan.dest.display()
+    );
+    let started = std::time::Instant::now();
+    let mut checking = None;
+    let mut shown = None;
+    let result = unpack::unpack(&plan, journal, cancel, &mut |phase, done, total| {
+        let key = (phase, percent(done, total), done / MB);
+        if shown != Some(key) {
+            shown = Some(key);
+            if phase == Phase::Verifying && checking.is_none() {
+                checking = Some(started.elapsed());
+            }
+            handler.set_text(&progress_text(phase, done, total));
+        }
+    });
+    match result {
+        Ok(game) => {
+            let all = started.elapsed();
+            let extracted = checking.unwrap_or(all);
+            log::info!(
+                "MiSTer: {} unpacked in {:.1} s (extracted in {:.1} s, checked in {:.1} s)",
+                archive.display(),
+                all.as_secs_f32(),
+                extracted.as_secs_f32(),
+                (all - extracted).as_secs_f32()
+            );
+            Outcome::Unpacked { plan, game }
+        }
+        Err(e) => Outcome::Failed(e),
+    }
+}
+
+fn percent(done: u64, total: u64) -> u64 {
+    (done.min(total) * 100).checked_div(total).unwrap_or(100)
+}
+
+/// The popup's text: `EXTRACTING GAME 42% (280 / 663 MB)`.
+fn progress_text(phase: Phase, done: u64, total: u64) -> String {
+    let label = match phase {
+        Phase::Extracting => tr("EXTRACTING GAME"),
+        Phase::Verifying => tr("CHECKING GAME"),
+    };
+    format!(
+        "{label} {}% ({} / {} MB)",
+        percent(done, total),
+        done / MB,
+        total.div_ceil(MB)
+    )
+}
+
+/// The message of a failed unpack.
+fn error_text(error: &UnpackError) -> String {
+    let mb = |b: &u64| b.div_ceil(MB).to_string();
+    match error {
+        UnpackError::NoSpace { needed, available } => locale::fmt(
+            tr("NOT ENOUGH FREE SPACE TO EXTRACT THIS GAME: {} MB NEEDED, {} MB AVAILABLE."),
+            &[&mb(needed), &mb(available)],
+        ),
+        UnpackError::Corrupt(_) => {
+            tr("THIS GAME'S ARCHIVE IS DAMAGED: IT CANNOT BE EXTRACTED.").to_owned()
+        }
+        UnpackError::Unsupported(why) => {
+            locale::fmt(tr("THIS GAME'S ARCHIVE CANNOT BE READ:\n{}"), &[why])
+        }
+        UnpackError::Unsafe(why) => locale::fmt(
+            tr("THIS GAME'S ARCHIVE WAS REFUSED: A FILE WOULD BE WRITTEN OUTSIDE ITS FOLDER.\n{}"),
+            &[why],
+        ),
+        UnpackError::Exists(path) => locale::fmt(
+            tr("\"{}\" ALREADY EXISTS NEXT TO THIS GAME: REMOVE OR RENAME IT TO EXTRACT THE GAME."),
+            &[&path
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())],
+        ),
+        UnpackError::Io { .. } => locale::fmt(
+            tr("THE GAME COULD NOT BE EXTRACTED:\n{}"),
+            &[&error.to_string()],
+        ),
+        UnpackError::Cancelled => tr("EXTRACTION CANCELLED").to_owned(),
+    }
+}
+
+/// The UI thread's part, once the worker is done.
+fn finish(game: &FileDataRef, outcome: Outcome, then: impl FnOnce(FileDataRef)) {
+    match outcome {
+        Outcome::Keep => then(game.clone()),
+        Outcome::Failed(UnpackError::Cancelled) => {
+            log::info!("MiSTer: unpacking of {} cancelled", game.get_path());
+        }
+        Outcome::Failed(e) => {
+            log::error!("MiSTer: cannot unpack {}: {e}", game.get_path());
+            window::push_gui(gui_component::make(GuiMsgBox::new(&error_text(&e))));
+        }
+        Outcome::Unpacked { plan, game: path } => {
+            let source = game.get_source_file_data();
+            let Some(new) = adopt(&source, &path.to_string_lossy()) else {
+                // the zip stays: the next launch finishes the job
+                window::push_gui(gui_component::make(GuiMsgBox::new(&error_text(
+                    &UnpackError::Io {
+                        context: path.display().to_string(),
+                        source: std::io::Error::other("cannot be listed"),
+                    },
+                ))));
+                return;
+            };
+            if let Some(spec) = source.get_system_env_data().mister.as_ref() {
+                unpack::migrate_saves(spec, &plan, Path::new(paths::SAVES));
+            }
+            if let Err(e) = unpack::remove_archive(&plan) {
+                log::error!("MiSTer: cannot delete {}: {e}", plan.archive.display());
+            }
+            old_destroyed(&source, &new);
+            then(new);
+        }
+    }
+}
+
+/// Moves the data of the game `old` (its archive) to the unpacked game at
+/// `new_path`, in the gamelist file and in memory: a new game in the
+/// system's tree (with the folders leading to it) holding `old`'s
+/// metadata (without the archive's hashes), in the index, in place of
+/// `old` in the collections, its own options and the startup game
+/// following it. `old` is left in the tree for [`old_destroyed`] (the
+/// view's cursor moves first). `None` when the game cannot be added.
+pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Option<FileDataRef> {
+    let system = old.get_system();
+    let old_path = old.get_path().to_owned();
+
+    // the file, first: what a power loss would leave behind is consistent
+    gamelist::move_entry(&system, &old_path, new_path, &ARCHIVE_HASHES);
+
+    let new = gamelist::find_or_create_file(&system, new_path, FileType::Game)?;
+    if let Some(folder) = new.get_parent() {
+        folder.name_if_unnamed();
+        folder.set_listed();
+    }
+    new.set_listed();
+    {
+        let mut md = new.metadata.borrow_mut();
+        *md = old.metadata.borrow().clone();
+        for key in ARCHIVE_HASHES {
+            if !md.get(key).is_empty() {
+                md.set(key, "");
+            }
+        }
+    }
+    system.get_index().borrow_mut().add_to_index(&new);
+    system
+        .get_root_folder()
+        .sort(&file_sorts::get_system_sort_type(system.get_name()));
+
+    // unsaved changes of the game ("on exit" saves) follow it
+    gamelist::remove_from_gamelist_recovery(old);
+    if new.metadata.borrow().was_changed() {
+        gamelist::save_to_gamelist_recovery(&new);
+    }
+
+    collection_system_manager::replace_game(old, &new);
+
+    let moved = system_conf::move_game_settings(system.get_name(), &old_path, new_path);
+    let startup = old.is_startup_game();
+    if startup {
+        new.set_startup_game(true);
+    }
+    if moved || startup {
+        system_conf::save();
+        settings::save_file();
+    }
+    Some(new)
+}
+
+/// The game list shows `new` where `old` was, then `old` leaves the tree.
+fn old_destroyed(old: &FileDataRef, new: &FileDataRef) {
+    let system = old.get_system();
+    let vc = view_controller::get();
+    match vc.find_game_list_view(&system) {
+        Some(view) => {
+            vc.reload_game_list_view(&view, false);
+            let view = vc.get_game_list_view(&system);
+            view.borrow_mut().set_cursor(new, false);
+            view.borrow_mut().remove(old, false, true);
+        }
+        None => old.destroy(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_says_the_phase_the_percentage_and_the_megabytes() {
+        let _lock = crate::core::test_lock::lock();
+        assert_eq!(
+            progress_text(Phase::Extracting, 280 * MB + 5, 663 * MB),
+            "EXTRACTING GAME 42% (280 / 663 MB)"
+        );
+        assert_eq!(
+            progress_text(Phase::Verifying, 663 * MB, 663 * MB),
+            "CHECKING GAME 100% (663 / 663 MB)"
+        );
+        assert_eq!(
+            progress_text(Phase::Extracting, 0, 0),
+            "EXTRACTING GAME 100% (0 / 0 MB)"
+        );
+    }
+
+    #[test]
+    fn errors_say_why() {
+        let _lock = crate::core::test_lock::lock();
+        assert_eq!(
+            error_text(&UnpackError::NoSpace {
+                needed: 700 * MB,
+                available: 12 * MB + 1
+            }),
+            "NOT ENOUGH FREE SPACE TO EXTRACT THIS GAME: 700 MB NEEDED, 13 MB AVAILABLE."
+        );
+        assert_eq!(
+            error_text(&UnpackError::Exists(PathBuf::from("/g/PSX/Game"))),
+            "\"Game\" ALREADY EXISTS NEXT TO THIS GAME: REMOVE OR RENAME IT TO EXTRACT THE GAME."
+        );
+        assert!(error_text(&UnpackError::Corrupt("crc".into())).contains("DAMAGED"));
+    }
+
+    /// The game's data follows it from `Game.zip` to `Game/Game.cue`.
+    #[test]
+    fn the_games_data_follows_the_unpacked_game() {
+        use crate::app::file_data::{STARTUP_GAME_PATH_KEY, clear_startup_game};
+        use crate::app::system_data::{SystemData, SystemEnvironmentData};
+        use crate::core::utils::file_system_util;
+        use std::fs;
+        use std::rc::Rc;
+
+        let _lock = file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let home = format!("{}/home", dir.path().display());
+        let roms = format!("{}/psx", dir.path().display());
+        fs::create_dir_all(format!("{home}/.emulationstation")).unwrap();
+        fs::create_dir_all(&roms).unwrap();
+        file_system_util::set_home_path(&home);
+        crate::test_support::set_gamelist_settings();
+        settings::set_string("SaveGamelistsMode", "never");
+        collection_system_manager::ensure_init_for_tests();
+
+        fs::write(format!("{roms}/Game.zip"), b"zip").unwrap();
+        fs::write(format!("{roms}/Other.cue"), b"cue").unwrap();
+        fs::write(
+            format!("{roms}/gamelist.xml"),
+            "<?xml version=\"1.0\"?>\n<gameList>\n\
+             \t<game id=\"42\">\n\t\t<path>./Game.zip</path>\n\t\t<name>Game Title</name>\n\
+             \t\t<playcount>3</playcount>\n\t\t<lastplayed>20260101T000000</lastplayed>\n\
+             \t\t<favorite>true</favorite>\n\t\t<crc32>ABCD1234</crc32>\n\
+             \t\t<image>./images/Game-image.png</image>\n\t\t<unknowntag>kept</unknowntag>\n\
+             \t</game>\n\
+             \t<game>\n\t\t<path>./Other.cue</path>\n\t\t<name>Other</name>\n\t</game>\n\
+             </gameList>\n",
+        )
+        .unwrap();
+        let env = Rc::new(SystemEnvironmentData {
+            start_path: roms.clone(),
+            search_extensions: vec![".cue".to_owned(), ".zip".to_owned()],
+            launch_command: "emu %ROM%".to_owned(),
+            platform_ids: Vec::new(),
+            mister: None,
+            roots: Vec::new(),
+        });
+        let system = SystemData::new("psx", "PlayStation", env, "psx", false);
+        gamelist::parse_gamelist(&system);
+        let old = system.get_root_folder().get_children_by_filename()["Game.zip"].clone();
+        assert_eq!(old.metadata.borrow().get("crc32"), "ABCD1234");
+        system_conf::set("psx[\"Game.zip\"].mister.Region", "PAL");
+        system_conf::set(STARTUP_GAME_PATH_KEY, old.get_path());
+
+        // the unpacked game on the card
+        fs::create_dir(format!("{roms}/Game")).unwrap();
+        fs::write(format!("{roms}/Game/Game.cue"), b"cue").unwrap();
+        let new_path = format!("{roms}/Game/Game.cue");
+        let new = adopt(&old, &new_path).unwrap();
+
+        // in memory: in the tree, below a folder of the archive's name
+        assert_eq!(new.get_path(), new_path);
+        let folder = new.get_parent().unwrap();
+        assert_eq!(folder.get_path(), format!("{roms}/Game"));
+        assert!(Rc::ptr_eq(
+            &folder.get_parent().unwrap(),
+            system.get_root_folder()
+        ));
+        let md = new.metadata.borrow();
+        assert_eq!(md.get("name"), "Game Title");
+        assert_eq!(md.get("playcount"), "3");
+        assert_eq!(md.get("lastplayed"), "20260101T000000");
+        assert_eq!(md.get("favorite"), "true");
+        assert_eq!(md.get("id"), "42");
+        assert_eq!(md.get("crc32"), "", "the archive's hash");
+        drop(md);
+
+        // on the card: the entry moved, everything else kept
+        let xml = fs::read_to_string(format!("{roms}/gamelist.xml")).unwrap();
+        assert!(xml.contains("<path>./Game/Game.cue</path>"), "{xml}");
+        assert!(!xml.contains("Game.zip"), "{xml}");
+        assert!(xml.contains("<unknowntag>kept</unknowntag>"), "{xml}");
+        assert!(xml.contains("<playcount>3</playcount>"), "{xml}");
+        assert!(!xml.contains("crc32"), "{xml}");
+        assert!(xml.contains("<path>./Other.cue</path>"), "{xml}");
+        assert!(
+            fs::read_to_string(format!("{roms}/gamelist.xml.old"))
+                .unwrap()
+                .contains("Game.zip")
+        );
+
+        // the game's options and the startup game
+        assert_eq!(system_conf::get("psx[\"Game.cue\"].mister.Region"), "PAL");
+        assert_eq!(system_conf::get("psx[\"Game.zip\"].mister.Region"), "");
+        assert_eq!(system_conf::get(STARTUP_GAME_PATH_KEY), new_path);
+
+        // the archive's entry leaves the tree
+        old.destroy();
+        let mut names: Vec<String> = system
+            .get_root_folder()
+            .get_children()
+            .iter()
+            .map(|c| c.get_path().to_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names, [format!("{roms}/Game"), format!("{roms}/Other.cue")]);
+
+        system_conf::set("psx[\"Game.cue\"].mister.Region", "");
+        clear_startup_game();
+    }
+}

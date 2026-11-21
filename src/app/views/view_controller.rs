@@ -1154,6 +1154,21 @@ impl ViewController {
         check_launch_options: bool,
         options: LaunchGameOptions,
     ) {
+        self.launch_checked(game, center_camera_on, check_launch_options, options, true);
+    }
+
+    /// [`Self::launch_ex`]; MiSTer mode, with `check_archive`: a zipped
+    /// disc game is unpacked first (`gui_mister_unpack`), then the
+    /// unpacked game (or the zip, when it is not a disc archive) is
+    /// launched without that check.
+    fn launch_checked(
+        &self,
+        game: &FileDataRef,
+        center_camera_on: Vec3,
+        check_launch_options: bool,
+        options: LaunchGameOptions,
+        check_archive: bool,
+    ) {
         let mut center = center_camera_on;
         if game.get_type() != FileType::Game {
             log::error!("tried to launch something that isn't a game");
@@ -1177,6 +1192,19 @@ impl ViewController {
             refuse_launch_during_update();
             return;
         }
+        // MiSTer: a zipped disc game is unpacked in place first
+        if check_archive && crate::app::guis::gui_mister_unpack::needs_check(game) {
+            crate::app::guis::gui_mister_unpack::start(game, move |game| {
+                get().launch_checked(
+                    &game,
+                    center_camera_on,
+                    check_launch_options,
+                    options,
+                    false,
+                );
+            });
+            return;
+        }
 
         // Batocera's checkLaunchOptions (E3)
         if check_launch_options && !game.is_extension_compatible() {
@@ -1190,7 +1218,13 @@ impl ViewController {
                     let options = options.clone();
                     // the message box is handling this input
                     window::defer(move || {
-                        get().launch_ex(&game, center_camera_on, false, options);
+                        get().launch_checked(
+                            &game,
+                            center_camera_on,
+                            false,
+                            options,
+                            check_archive,
+                        );
                     });
                 },
             )));
@@ -1210,7 +1244,13 @@ impl ViewController {
                     let options = options.clone();
                     // the message box is handling this input
                     window::defer(move || {
-                        get().launch_ex(&game, center_camera_on, false, options);
+                        get().launch_checked(
+                            &game,
+                            center_camera_on,
+                            false,
+                            options,
+                            check_archive,
+                        );
                     });
                 },
             )));

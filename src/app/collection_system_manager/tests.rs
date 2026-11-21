@@ -1328,6 +1328,67 @@ fn deleting_a_game_removes_it_from_the_collections() {
     );
 }
 
+/// MiSTer: a disc archive unpacked in place (`mister::unpack`): the
+/// unpacked game takes the archive's place in every collection, loaded or
+/// not.
+#[test]
+fn an_unpacked_game_takes_the_place_of_its_archive() {
+    let env = setup();
+    let nes = env.system_with("nes", "nes full", &["A.zip", "B.nes"], Vec::new());
+    let dir = format!("{}/nes", env.roms);
+    env.collection_file("custom-mine.cfg", &format!("{dir}/A.zip\n{dir}/B.nes\n"));
+    env.collection_file(
+        "custom-later.cfg",
+        &format!("# mine\n{dir}/B.nes\n{dir}/A.zip\n"),
+    );
+    settings::set_string("CollectionSystemsCustom", "mine");
+    settings::set_string("CollectionSystemsAuto", "all,favorites");
+    let old = game(&nes, "A.zip");
+    set_md(&old, "favorite", "true");
+    load_collection_systems(false);
+    assert!(!custom("later").is_populated);
+    env.take_log();
+
+    fs::create_dir(format!("{dir}/A")).unwrap();
+    fs::write(format!("{dir}/A/A.nes"), "").unwrap();
+    let new =
+        crate::app::gamelist::find_or_create_file(&nes, &format!("{dir}/A/A.nes"), FileType::Game)
+            .unwrap();
+    *new.metadata.borrow_mut() = old.metadata.borrow().clone();
+    replace_game(&old, &new);
+
+    let keys = |c: &CollectionSystemData| {
+        let mut k: Vec<String> = c
+            .system
+            .get_root_folder()
+            .get_children()
+            .iter()
+            .map(|g| g.get_key())
+            .collect();
+        k.sort();
+        k
+    };
+    let unpacked = format!("{dir}/A/A.nes");
+    let b = format!("{dir}/B.nes");
+    assert_eq!(keys(&auto("all")), [unpacked.clone(), b.clone()]);
+    assert_eq!(keys(&auto("favorites")), std::slice::from_ref(&unpacked));
+    assert_eq!(keys(&custom("mine")), [unpacked.clone(), b.clone()]);
+    // the loaded custom collection is saved at once, the other rewritten
+    assert_eq!(
+        fs::read_to_string(get_custom_collection_config_path("mine")).unwrap(),
+        format!("{unpacked}\n{b}\n")
+    );
+    assert_eq!(
+        fs::read_to_string(get_custom_collection_config_path("later")).unwrap(),
+        format!("# mine\n{b}\n{unpacked}\n")
+    );
+    let log = env.take_log();
+    assert!(
+        log.iter().any(|l| l.starts_with("view all: remove")),
+        "{log:?}"
+    );
+}
+
 #[test]
 fn deinit_saves_populated_custom_collections() {
     let env = setup();

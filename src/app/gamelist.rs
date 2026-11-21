@@ -51,7 +51,7 @@ static GAMELIST_PENDING_WRITES: Mutex<Vec<(String, JoinHandle<()>)>> = Mutex::ne
 /// `findOrCreateFile(system, path, type)`: the node of `path` in the
 /// system's tree, creating the game (and the folders leading to it) when
 /// missing; `None` (with a log) when it cannot be created.
-fn find_or_create_file(
+pub(crate) fn find_or_create_file(
     system: &SystemDataRef,
     path: &str,
     r#type: FileType,
@@ -1456,6 +1456,61 @@ fn save_tool_gamelist(system: &SystemData, part: Part<'_>, doc: &Document) -> bo
         }
     }
     true
+}
+
+/// MiSTerStation (a disc archive unpacked in place, `mister::unpack`):
+/// the `<game>` entry of `old_path` in its gamelist now names `new_path`,
+/// every other element kept (unknown ones included) except `dropped` (the
+/// hashes of the archive). The gamelist is rewritten like a tool's (the
+/// previous one kept as `gamelist.xml.old`), whatever `SaveGamelistsMode`
+/// says: the file moved, so must its entry. `true` if an entry moved.
+pub(crate) fn move_entry(
+    system: &SystemData,
+    old_path: &str,
+    new_path: &str,
+    dropped: &[&str],
+) -> bool {
+    let env = system.get_system_env_data();
+    let Some(part) = Part::all(system)
+        .find(|p| !env.has_several_roots() || env.root_of(old_path) == p.root(system))
+    else {
+        return false;
+    };
+    let Some(mut doc) = load_gamelist_for_tool(system, part, "MoveEntry") else {
+        return false;
+    };
+    let relative_to = part.root(system);
+    let root = doc.child_mut("gameList").expect("checked when loaded");
+    let mut moved = false;
+    for node in root.children.iter_mut() {
+        let Some(entry) = node.as_element_mut() else {
+            continue;
+        };
+        if entry.name != "game" {
+            continue;
+        }
+        let Some(path) = entry.child_mut("path") else {
+            continue;
+        };
+        if file_system_util::resolve_relative_path(path.text(), relative_to, false, true)
+            != old_path
+        {
+            continue;
+        }
+        let rel_path = file_system_util::create_relative_path(new_path, relative_to, false, true);
+        path.set_text(rel_path);
+        entry.children.retain(|n| {
+            !n.as_element()
+                .is_some_and(|e| dropped.contains(&e.name.as_str()))
+        });
+        moved = true;
+    }
+    if moved {
+        log::info!("MoveEntry : {old_path} is now {new_path}");
+        save_tool_gamelist(system, part, &doc)
+    } else {
+        false
+    }
 }
 
 /// Saves a change made to many games at once: right away (one gamelist

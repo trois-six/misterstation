@@ -22,6 +22,7 @@ pub mod gui_keyboardtopads;
 pub mod gui_loading;
 pub mod gui_menu;
 pub mod gui_meta_data_ed;
+pub mod gui_mister_unpack;
 pub mod gui_net_play;
 pub mod gui_net_play_settings;
 pub mod gui_random_collection_options;

@@ -14,6 +14,10 @@
 //! thread). The call's end wakes the main loop through the window's
 //! [`UiThread`] (no polling). A call that panics closes the popup without
 //! calling the callback (Batocera would crash).
+//!
+//! MiSTerStation addition: a popup made [`GuiLoading::with_cancel`] can be
+//! cancelled with the back button (shown in the help bar): it raises the
+//! flag the call watches and says CANCELLING... until the call returns.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -26,7 +30,9 @@ use crate::core::animations::LambdaAnimation;
 use crate::core::components::busy_component::BusyComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
-use crate::core::input_config::{Input, InputConfig};
+use crate::core::help_prompt::HelpPrompt;
+use crate::core::input_config::{self, Input, InputConfig};
+use crate::core::locale::tr;
 use crate::core::math::Transform;
 use crate::core::renderer;
 use crate::core::window::{self, UiThread};
@@ -149,6 +155,8 @@ pub struct GuiLoading<T: Send + 'static> {
     func2: Option<LoadingCallback<T>>,
     /// `mRunning`, as seen by the UI thread.
     running: bool,
+    /// The flag the back button raises (see [`Self::with_cancel`]).
+    cancel: Option<Arc<AtomicBool>>,
 }
 
 impl<T: Send + 'static> GuiLoading<T> {
@@ -176,6 +184,7 @@ impl<T: Send + 'static> GuiLoading<T> {
             shared: shared.clone(),
             func2,
             running: true,
+            cancel: None,
         };
         this.set_size(
             renderer::get_screen_width() as f32,
@@ -206,6 +215,13 @@ impl<T: Send + 'static> GuiLoading<T> {
             0,
         );
         this
+    }
+
+    /// The back button raises `cancel` (the call stops when it sees it,
+    /// and still returns its result).
+    pub fn with_cancel(mut self, cancel: Arc<AtomicBool>) -> Self {
+        self.cancel = Some(cancel);
+        self
     }
 
     /// `mBusyAnim.setText(text); mBusyAnim.setSize(mSize)`.
@@ -286,8 +302,32 @@ impl<T: Send + 'static> GuiComponent for GuiLoading<T> {
         self.busy_anim.borrow_mut().render(&trans);
     }
 
-    fn input(&mut self, _config: &InputConfig, _input: Input) -> bool {
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        let Some(cancel) = &self.cancel else {
+            return false;
+        };
+        if input.value != 0 && config.is_mapped_to(input_config::button_back(), input) {
+            if !cancel.swap(true, Ordering::AcqRel) {
+                // the call's own texts stop with it
+                *self
+                    .shared
+                    .text
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner) = None;
+                self.set_busy_text(tr("CANCELLING..."));
+            }
+            return true;
+        }
         false
+    }
+
+    fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        match &self.cancel {
+            Some(cancel) if !cancel.load(Ordering::Acquire) => {
+                vec![(input_config::button_back().to_owned(), "cancel".to_owned())]
+            }
+            _ => Vec::new(),
+        }
     }
 
     fn update(&mut self, delta_time: i32) {
