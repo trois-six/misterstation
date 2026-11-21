@@ -354,6 +354,7 @@ fn a_new_sinden_runs_the_hook_a_plain_gun_does_not() {
     // a Sinden without udev's gun rules (MiSTer): found by its USB ids
     sysfs::fake::add_event(tree.path(), 4, false, "usb1/1-2", "E:ID_INPUT=1\n", None);
     sysfs::fake::set_input_ids(tree.path(), 4, 0x16c0, 0x0f01);
+    sysfs::fake::set_abs_xy(tree.path(), 4, true);
     rescan();
     assert!(has_sinden());
     assert_eq!(SINDENS_ADDED.with(std::cell::Cell::get), 1);
@@ -371,4 +372,193 @@ fn a_new_sinden_runs_the_hook_a_plain_gun_does_not() {
     set_on_sinden_added(None);
     set_test_opener(None);
     sysfs::set_test_root(None);
+}
+
+/// A raw Sinden's nodes on USB port `port` (no udev gun rules): `(N,
+/// absolute X and Y)` for each `eventN`.
+fn raw_sinden(root: &std::path::Path, port: &str, ids: (u16, u16), nodes: &[(u32, bool)]) {
+    for &(n, abs_xy) in nodes {
+        sysfs::fake::add_event(root, n, false, port, "E:ID_INPUT=1\n", None);
+        sysfs::fake::set_input_ids(root, n, ids.0, ids.1);
+        sysfs::fake::set_abs_xy(root, n, abs_xy);
+    }
+}
+
+#[test]
+fn a_raw_sinden_is_one_gun_whatever_its_number_of_nodes() {
+    let _home = TempHome::new();
+    let tree = tempfile::tempdir().unwrap();
+    let root = tree.path();
+    // keyboard, mouse and joystick nodes; the first with axes is the gun
+    raw_sinden(
+        root,
+        "usb1/1-1",
+        (0x16c0, 0x0f38),
+        &[(3, false), (12, true), (4, true)],
+    );
+    // a pad of another vendor with axes
+    sysfs::fake::add_event(root, 1, false, "usb1/1-3", "E:ID_INPUT=1\n", None);
+    sysfs::fake::set_input_ids(root, 1, 0x045e, 0x028e);
+    sysfs::fake::set_abs_xy(root, 1, true);
+    sysfs::set_test_root(Some(root.to_path_buf()));
+    set_test_opener(Some(fake_open));
+
+    input_manager::init(Box::new(NoDevices));
+    let list = guns();
+    assert_eq!(list.len(), 1);
+    assert_eq!(
+        (list[0].devnode.as_str(), list[0].need_borders),
+        ("/dev/input/event4", true)
+    );
+    assert!(has_sinden());
+
+    // a second Sinden: a second gun
+    raw_sinden(root, "usb1/1-2", (0x16d0, 0x0f39), &[(7, true), (8, true)]);
+    rescan();
+    let list: Vec<String> = guns().into_iter().map(|g| g.devnode).collect();
+    assert_eq!(list, ["/dev/input/event4", "/dev/input/event7"]);
+    drop(input_manager::deinit());
+
+    set_test_opener(None);
+    sysfs::set_test_root(None);
+}
+
+#[test]
+fn a_sinden_node_udev_marks_is_the_sinden_s_gun() {
+    let _home = TempHome::new();
+    let tree = tempfile::tempdir().unwrap();
+    let root = tree.path();
+    raw_sinden(root, "usb1/1-1", (0x16c0, 0x0f01), &[(4, true), (5, true)]);
+    // udev's gun rules mark the second node
+    std::fs::write(
+        root.join("run/udev/data/c13:69"),
+        "E:ID_INPUT_GUN=1\nE:ID_INPUT_GUN_NEED_BORDERS=1\n",
+    )
+    .unwrap();
+    sysfs::set_test_root(Some(root.to_path_buf()));
+    set_test_opener(Some(fake_open));
+
+    input_manager::init(Box::new(NoDevices));
+    let list = guns();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].devnode, "/dev/input/event5");
+
+    // on Batocera only udev's guns count (its rules merge a Sinden's raw
+    // nodes into a virtual gun, which they mark)
+    drop(input_manager::deinit());
+    crate::core::installation::set_batocera_for_test(true);
+    std::fs::remove_file(root.join("run/udev/data/c13:69")).unwrap();
+    std::fs::write(root.join("run/udev/data/c13:69"), "E:ID_INPUT=1\n").unwrap();
+    input_manager::init(Box::new(NoDevices));
+    assert!(guns().is_empty());
+    drop(input_manager::deinit());
+    crate::core::installation::set_batocera_for_test(false);
+
+    set_test_opener(None);
+    sysfs::set_test_root(None);
+}
+
+#[cfg(feature = "sinden")]
+mod sinden {
+    use super::*;
+    use crate::core::sinden as driver;
+
+    fn no_thread(_job: driver::driver::Job) -> Option<std::thread::JoinHandle<()>> {
+        None
+    }
+
+    fn write_keys(home: &TempHome) {
+        let dir = home.es_dir().join("sinden");
+        std::fs::create_dir_all(&dir).unwrap();
+        let keys = driver::keys::tests::test_keys();
+        std::fs::write(
+            dir.join("sinden.keys"),
+            driver::keys::tests::key_file_text(&keys),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn a_sinden_is_recognised_by_its_usb_ids_and_driven_while_plugged() {
+        let home = TempHome::new();
+        write_keys(&home);
+        let tree = tempfile::tempdir().unwrap();
+        let root = tree.path();
+        // the gun's keyboard, mouse and joystick nodes, and a pad
+        raw_sinden(
+            root,
+            "usb1/1-1/1-1.1",
+            (0x16c0, 0x0f38),
+            &[(3, false), (4, true), (12, true)],
+        );
+        raw_sinden(root, "usb1/1-2", (0x045e, 0x028e), &[(1, true)]);
+        let gun = root.join("sys/devices/platform/usb1/1-1/1-1.1");
+        sysfs::set_test_root(Some(root.to_path_buf()));
+        set_test_opener(Some(fake_open));
+        driver::set_test_spawner(Some(no_thread));
+
+        input_manager::init(Box::new(NoDevices));
+        let _ = toasts();
+        let list = guns();
+        assert_eq!(list.len(), 1);
+        assert_eq!(
+            (list[0].devnode.as_str(), list[0].need_borders),
+            ("/dev/input/event4", true)
+        );
+        let usb = std::fs::canonicalize(&gun).unwrap();
+        assert_eq!(driver::driven(), [(usb, 0)]);
+
+        // unplugged: the driver stops at the next scan
+        std::fs::remove_file(root.join("sys/class/input/event3")).unwrap();
+        std::fs::remove_file(root.join("sys/class/input/event4")).unwrap();
+        std::fs::remove_file(root.join("sys/class/input/event12")).unwrap();
+        rescan();
+        assert!(guns().is_empty());
+        assert!(driver::driven().is_empty());
+
+        input_manager::deinit();
+        driver::set_test_spawner(None);
+        set_test_opener(None);
+        sysfs::set_test_root(None);
+    }
+
+    #[test]
+    fn without_the_key_file_the_sinden_is_a_plain_gun_and_it_is_said() {
+        let _home = TempHome::new();
+        let tree = tempfile::tempdir().unwrap();
+        let root = tree.path();
+        raw_sinden(root, "usb1/1-1", (0x16d0, 0x0f01), &[(2, true)]);
+        sysfs::set_test_root(Some(root.to_path_buf()));
+        set_test_opener(Some(fake_open));
+        driver::set_test_spawner(Some(no_thread));
+
+        input_manager::init(Box::new(NoDevices));
+        assert_eq!(guns().len(), 1);
+        assert!(driver::driven().is_empty());
+        let shown = toasts();
+        assert!(shown.iter().any(|t| t.contains("sinden.keys")), "{shown:?}");
+
+        input_manager::deinit();
+        driver::set_test_spawner(None);
+        set_test_opener(None);
+        sysfs::set_test_root(None);
+    }
+
+    #[test]
+    fn other_devices_of_the_same_vendor_are_not_guns() {
+        let _home = TempHome::new();
+        let tree = tempfile::tempdir().unwrap();
+        let root = tree.path();
+        raw_sinden(root, "usb1/1-1", (0x16c0, 0x05e1), &[(2, true)]);
+        sysfs::set_test_root(Some(root.to_path_buf()));
+        set_test_opener(Some(fake_open));
+        driver::set_test_spawner(Some(no_thread));
+        input_manager::init(Box::new(NoDevices));
+        assert!(guns().is_empty());
+        assert!(driver::driven().is_empty());
+        input_manager::deinit();
+        driver::set_test_spawner(None);
+        set_test_opener(None);
+        sysfs::set_test_root(None);
+    }
 }

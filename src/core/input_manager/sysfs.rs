@@ -51,6 +51,11 @@ fn root() -> PathBuf {
     }
 }
 
+/// The directory standing for `/` (the tests' fake tree in tests).
+pub fn root_dir() -> PathBuf {
+    root()
+}
+
 /// `eventN` of `/dev/input/eventN` (Batocera only considers these nodes).
 fn event_name(devnode: &str) -> Option<&str> {
     let name = devnode.strip_prefix("/dev/input/")?;
@@ -134,29 +139,89 @@ fn input_ids(devnode: &str, want_vendor: impl Fn(u16) -> bool) -> Option<(u16, u
     Some((vendor, read("product")?))
 }
 
-/// Whether an event node is a light gun, and then whether it needs the
-/// Sinden border (Batocera's `ID_INPUT_GUN` and
-/// `ID_INPUT_GUN_NEED_BORDERS`).
+/// What makes an event node a light gun (see [`gun_node`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GunNode {
+    /// udev marks it `ID_INPUT_GUN` (Batocera's rules), with whether it
+    /// needs the Sinden border (`ID_INPUT_GUN_NEED_BORDERS`).
+    Udev { need_borders: bool },
+    /// A Sinden's USB ids without udev's gun rules: one of the raw nodes
+    /// (keyboard, mouse, joystick) of the gun, which needs the border.
+    SindenIds,
+}
+
+impl GunNode {
+    /// Whether the gun needs the Sinden border.
+    #[must_use]
+    pub fn need_borders(self) -> bool {
+        match self {
+            Self::Udev { need_borders } => need_borders,
+            Self::SindenIds => true,
+        }
+    }
+}
+
+/// Whether an event node belongs to a light gun, and how it is known
+/// (Batocera's `ID_INPUT_GUN` and `ID_INPUT_GUN_NEED_BORDERS`).
 ///
 /// Without Batocera's udev rules (MiSTer Linux, a PC; not on a Batocera
 /// installation, whose rules merge the Sinden's raw nodes into one virtual
-/// gun), a node with a Sinden's USB ids ([`is_sinden_id`]) is a gun that
-/// needs the border: one more small read per node, at a gun scan.
+/// gun), a node with a Sinden's USB ids ([`is_sinden_id`]) belongs to a
+/// gun that needs the border: one more small read per node, at a gun
+/// scan. A raw Sinden has several such nodes: the gun manager keeps one
+/// gun per USB device ([`usb_device`], [`has_abs_xy`]).
 ///
 /// A Batocera installation has the rules, so the ids are not read there at
 /// all (an atomic load per node instead of a read, at every scan).
 #[must_use]
-pub fn gun(devnode: &str) -> Option<bool> {
+pub fn gun_node(devnode: &str) -> Option<GunNode> {
     if let Some(props) = udev_properties(devnode)
         && udev_flag(&props, "ID_INPUT_GUN")
     {
-        return Some(udev_flag(&props, "ID_INPUT_GUN_NEED_BORDERS"));
+        return Some(GunNode::Udev {
+            need_borders: udev_flag(&props, "ID_INPUT_GUN_NEED_BORDERS"),
+        });
     }
     if crate::core::installation::is_batocera() {
         return None;
     }
     let (vendor, product) = input_ids(devnode, |v| SINDEN_VENDORS.contains(&v))?;
-    is_sinden_id(vendor, product).then_some(true)
+    is_sinden_id(vendor, product).then_some(GunNode::SindenIds)
+}
+
+/// Whether an event node belongs to a light gun, and then whether it
+/// needs the Sinden border ([`gun_node`]).
+#[must_use]
+pub fn gun(devnode: &str) -> Option<bool> {
+    gun_node(devnode).map(GunNode::need_borders)
+}
+
+/// The USB device an event node belongs to: its sysfs directory (the
+/// ancestor holding `idVendor`), the same for all the nodes of a device
+/// (a Sinden's keyboard, mouse and joystick), and where the Sinden
+/// driver finds the gun's serial port. Stats only, no read.
+#[must_use]
+pub fn usb_device(devnode: &str) -> Option<PathBuf> {
+    let real = std::fs::canonicalize(class_dir(&root(), devnode)?).ok()?;
+    real.ancestors()
+        .find(|d| d.join("idVendor").is_file())
+        .map(Path::to_path_buf)
+}
+
+/// Whether an event node's device reports absolute X and Y
+/// (`device/capabilities/abs`, hex words, the lowest last): the node of a
+/// raw Sinden that aims.
+#[must_use]
+pub fn has_abs_xy(devnode: &str) -> bool {
+    let Some(dir) = class_dir(&root(), devnode) else {
+        return false;
+    };
+    std::fs::read_to_string(dir.join("device/capabilities/abs")).is_ok_and(|text| {
+        text.split_whitespace()
+            .last()
+            .and_then(|w| u64::from_str_radix(w, 16).ok())
+            .is_some_and(|bits| bits & 0b11 == 0b11)
+    })
 }
 
 /// The device's sysfs directory and its ancestors, from the device up.
@@ -303,6 +368,18 @@ pub(crate) mod fake {
         std::fs::write(input.join("id/vendor"), format!("{vendor:04x}\n")).unwrap();
         std::fs::write(input.join("id/product"), format!("{product:04x}\n")).unwrap();
         std::os::unix::fs::symlink(input, event.join("device")).unwrap();
+        // the USB device: the port directory (all the nodes of a port)
+        let port = input.ancestors().nth(3).unwrap();
+        std::fs::write(port.join("idVendor"), format!("{vendor:04x}\n")).unwrap();
+        std::fs::write(port.join("idProduct"), format!("{product:04x}\n")).unwrap();
+    }
+
+    /// Gives `eventN` (made by [`add_event`] and [`set_input_ids`])
+    /// absolute X and Y axes, or none (`device/capabilities/abs`).
+    pub fn set_abs_xy(root: &Path, n: u32, abs_xy: bool) {
+        let caps = root.join(format!("sys/class/input/event{n}/device/capabilities"));
+        std::fs::create_dir_all(&caps).unwrap();
+        std::fs::write(caps.join("abs"), if abs_xy { "3\n" } else { "0\n" }).unwrap();
     }
 }
 
@@ -365,6 +442,18 @@ mod tests {
         assert_eq!(gun("/dev/input/event1"), Some(true));
         assert_eq!(id_read_count(), 3);
         crate::core::installation::set_batocera_for_test(false);
+
+        // the USB device groups a device's nodes; the axes pick the gun's
+        let port =
+            std::fs::canonicalize(tree.path().join("sys/devices/platform/usb1/1-3")).unwrap();
+        assert_eq!(usb_device("/dev/input/event3"), Some(port));
+        assert_eq!(usb_device("/dev/input/event1"), None);
+        assert_eq!(usb_device("/dev/input/event9"), None);
+        assert!(!has_abs_xy("/dev/input/event3"));
+        fake::set_abs_xy(tree.path(), 3, true);
+        assert!(has_abs_xy("/dev/input/event3"));
+        fake::set_abs_xy(tree.path(), 3, false);
+        assert!(!has_abs_xy("/dev/input/event3"));
         set_test_root(None);
     }
 

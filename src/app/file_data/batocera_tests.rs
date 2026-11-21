@@ -2325,6 +2325,7 @@ fn a_light_gun_game_with_a_sinden_asks_for_the_sinden_core() {
     let tree = tempfile::tempdir().unwrap();
     sysfs::fake::add_event(tree.path(), 6, false, "usb1/1-1", "E:ID_INPUT=1\n", None);
     sysfs::fake::set_input_ids(tree.path(), 6, 0x16c0, 0x0f39);
+    sysfs::fake::set_abs_xy(tree.path(), 6, true);
     sysfs::set_test_root(Some(tree.path().to_path_buf()));
     gun_manager::set_test_opener(Some(open));
     gun_manager::init();

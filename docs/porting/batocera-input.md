@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T10:00:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:02:29Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -190,8 +190,9 @@ charging pad shows no level (Batocera's `-1`).
   udev rules (MiSTer Linux runs eudev without them, a PC), a node whose
   input device has a Sinden's USB ids (`device/id/vendor` `16c0` or
   `16d0`, `product` `0f01`, `0f02`, `0f38` or `0f39`: the ids Main_MiSTer
-  gives its Sinden quirk[^main-input]) is a Sinden (`sysfs::gun`, also the
-  evdev source's `is_gun`); not on a Batocera installation, whose rules
+  gives its Sinden quirk[^main-input]) belongs to a Sinden
+  (`sysfs::gun_node`; `sysfs::gun`, the evdev source's `is_gun`, for each
+  node); not on a Batocera installation, whose rules
   merge the Sinden's raw nodes into one virtual gun, and where the ids are
   never read (an atomic load per node instead of a read);
 * a raw Sinden (no Batocera rules) is several event nodes with the same
@@ -206,9 +207,15 @@ charging pad shows no level (Batocera's `-1`).
   elsewhere: on MiSTer the gun's position and its three left-hand buttons
   are the gun's, while its d-pad and its two right-hand buttons stay
   keyboard keys (they navigate the menus as a keyboard, they are not
-  `DEVICE_GUN` inputs), and every node of the gun that reports absolute X
-  and Y axes becomes a gun of its own (see
-  [to check on hardware](#to-check-on-hardware));
+  `DEVICE_GUN` inputs). The scan keeps one gun per Sinden, in every
+  build (the Sinden cores and `has_sinden` need it without the native
+  driver): its nodes are grouped by their USB device (`sysfs::usb_device`,
+  the sysfs ancestor holding `idVendor`, also what the native driver
+  takes), and the gun is the node udev marks if it marks one (rules
+  installed outside Batocera), else the first node, by event number,
+  reporting absolute X and Y axes (`sysfs::has_abs_xy`,
+  `device/capabilities/abs`); a Sinden node without a USB device is a gun
+  of its own (see [to check on hardware](#to-check-on-hardware));
 * its d-pad (`BTN_5`..`BTN_8`), start (`BTN_MIDDLE`) and select (`BTN_1`)
   are inputs of the fixed gun configuration (`DEVICE_GUN`); the trigger
   and the second button are mouse buttons 1 and 3, the mouse
@@ -452,9 +459,11 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   unplug, rescan requested by the source, no thread without a gun), the
   new-Sinden hook (not for a plain gun nor a Sinden already there, a
   Sinden found by its USB ids); `sysfs`: the Sinden ids, a gun from
-  udev or from a Sinden's ids, not on a Batocera installation, and how
+  udev or from a Sinden's ids, not on a Batocera installation, how
   many nodes had their ids read (none for a gun udev marks, none at all on
-  a Batocera installation).
+  a Batocera installation), the USB device and the absolute axes of a
+  node; one gun per raw Sinden whatever its number of nodes (two Sindens,
+  two guns), the node udev marks winning, none on Batocera.
 * `GuiInputConfig`: skippable rows per device, d-pad skipped on a pad
   without hat, trigger mapped to its axis; `GuiDetectDevice`: hotkey and
   mouse.
@@ -470,18 +479,17 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
 * A gun on MiSTer Linux: a Sinden found by its USB ids, crosshair
   latency with the reader thread, the Sinden border with the software
   renderer; other guns need udev rules setting `ID_INPUT_GUN`.
-* **How many of a Sinden's nodes report absolute X and Y axes on MiSTer**
+* **Which of a Sinden's nodes report absolute X and Y axes on MiSTer**
   (with the firmware's joystick mode and MrLightgun's driver running).
-  Each of them is opened as a gun of its own, so two would mean two guns
-  for one gun: two crosshairs, `getGuns().size()` of 2 and two player
-  slots. Main_MiSTer reads the gun's position from `ABS_X` / `ABS_Y` and
-  passes its `BTN_MOUSE`..`BTN_JOYSTICK` buttons to the mouse (its
-  `QUIRK_LIGHTGUN`[^main-input]), so the mouse node is the usable one; if
-  the joystick node also reports absolute axes, the scan should keep, of
-  the nodes of one USB parent found only by their Sinden ids, the one that
-  also reports `BTN_LEFT` (where `Gun::apply` reads the trigger). Left as
-  it is until the board says which nodes exist: dropping the wrong node
-  would lose the gun, its border and its cores.
+  The scan keeps one gun per Sinden (its first node with the axes), so a
+  second node with axes no longer makes two guns; but Main_MiSTer reads
+  the gun's position from `ABS_X` / `ABS_Y` and passes its
+  `BTN_MOUSE`..`BTN_JOYSTICK` buttons to the mouse (its
+  `QUIRK_LIGHTGUN`[^main-input]), so the mouse node is the usable one: if
+  the joystick node also reports the axes and comes first, the scan
+  should prefer, of a Sinden's nodes, the one that also reports
+  `BTN_LEFT` (where `Gun::apply` reads the trigger). Left to the board,
+  which says which nodes exist and in which order.
 * Battery levels of a DS4 / Xbox pad over Bluetooth (`power_supply`
   under the HID device).
 * `getSortDevicePath` stability across reboots for USB and Bluetooth

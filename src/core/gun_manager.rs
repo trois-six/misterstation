@@ -5,7 +5,8 @@
 //! udev rules; `ID_INPUT_GUN_NEED_BORDERS=1` for a Sinden, which finds the
 //! screen by a white border) with absolute X and Y axes. Without those
 //! rules (MiSTer Linux, a PC), a device with a Sinden's USB ids is a
-//! Sinden (`sysfs::gun`). For each gun:
+//! Sinden (`sysfs::gun_node`), one gun per USB device whatever its number
+//! of event nodes. For each gun:
 //!
 //! * its d-pad (`BTN_5`..`BTN_8`), start (`BTN_MIDDLE`) and select
 //!   (`BTN_1`) are ES inputs of the fixed gun configuration
@@ -26,9 +27,10 @@
 //!   ([`rescan`]) lists `/sys/class/input` and reads udev's database entry
 //!   of each event node (small files in RAM, well under 1 ms) and, where
 //!   Batocera's gun rules are missing (MiSTer Linux), the USB ids of the
-//!   nodes udev does not mark a gun (`sysfs::gun`: one more small read
-//!   each, none on a Batocera installation), at [`init`] (start, return
-//!   from a game) and on each joystick hotplug;
+//!   nodes udev does not mark a gun (`sysfs::gun_node`: one more small
+//!   read each, none on a Batocera installation; for a Sinden's nodes,
+//!   their USB device and axes too), at [`init`] (start, return from a
+//!   game) and on each joystick hotplug;
 //! * guns present: one thread blocked in `poll` on their event nodes reads
 //!   their events and hands them to the UI thread (one wake per burst,
 //!   coalesced); a last wake 5 s after the last event hides the
@@ -383,13 +385,29 @@ pub fn has_sinden() -> bool {
     with(|s| s.guns.iter().any(|g| g.need_borders))
 }
 
+/// What a scan found: the event nodes of the guns (with whether they
+/// need the border) and the USB devices of the Sinden guns (whose driver
+/// runs while they are plugged).
+#[derive(Default)]
+struct Found {
+    guns: Vec<(String, bool)>,
+    #[cfg(feature = "sinden")]
+    sindens: Vec<std::path::PathBuf>,
+}
+
 /// `udev_initial_gunsList` / `updateGuns`' hotplug part: the event nodes
-/// udev marks as guns.
-fn candidates() -> Vec<(String, bool)> {
-    let mut found = Vec::new();
+/// udev marks as guns and, without Batocera's udev rules, the Sinden guns
+/// recognised by their USB identifiers, as Main_MiSTer does
+/// (`sysfs::gun_node`). A raw Sinden is several event nodes (keyboard,
+/// mouse, joystick) of one USB device: it is one gun, udev's node if it
+/// marks one, else its first node with absolute X and Y axes.
+fn candidates() -> Found {
+    let mut found = Found::default();
     let Ok(entries) = std::fs::read_dir(sysfs::class_input_dir()) else {
         return found;
     };
+    // Sinden event nodes: (event number, devnode, USB device, udev gun)
+    let mut sinden_nodes: Vec<(u32, String, std::path::PathBuf, bool)> = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
@@ -397,12 +415,58 @@ fn candidates() -> Vec<(String, bool)> {
             continue;
         }
         let devnode = format!("/dev/input/{name}");
-        // ID_INPUT_GUN (and a Sinden's USB ids without udev's gun rules)
-        if let Some(need_borders) = sysfs::gun(&devnode) {
-            found.push((devnode, need_borders));
+        // ID_INPUT_GUN and ID_INPUT_MOUSE for some tests
+        let Some(node) = sysfs::gun_node(&devnode) else {
+            continue;
+        };
+        let udev_gun = matches!(node, sysfs::GunNode::Udev { .. });
+        // a Sinden's USB device: the raw nodes found by their ids, and a
+        // node udev marks needing the border outside Batocera (whose
+        // marked gun is a virtual device merging the raw nodes)
+        let usb = match node {
+            sysfs::GunNode::SindenIds => sysfs::usb_device(&devnode),
+            sysfs::GunNode::Udev { need_borders: true }
+                if !crate::core::installation::is_batocera() =>
+            {
+                sysfs::usb_device(&devnode)
+            }
+            sysfs::GunNode::Udev { .. } => None,
+        };
+        if udev_gun || usb.is_none() {
+            found.guns.push((devnode.clone(), node.need_borders()));
+        }
+        if let Some(usb) = usb
+            && let Ok(number) = name["event".len()..].parse()
+        {
+            sinden_nodes.push((number, devnode, usb, udev_gun));
         }
     }
-    found.sort();
+    // one gun per Sinden: udev's if it marks one, else its first node
+    // with absolute X and Y axes
+    sinden_nodes.sort();
+    let mut sindens: Vec<&std::path::Path> = Vec::new();
+    for (_, _, usb, _) in &sinden_nodes {
+        if sindens.contains(&usb.as_path()) {
+            continue;
+        }
+        sindens.push(usb);
+        let marked = sinden_nodes.iter().any(|n| n.2 == *usb && n.3);
+        if !marked
+            && let Some((_, first, ..)) = sinden_nodes
+                .iter()
+                .find(|n| n.2 == *usb && sysfs::has_abs_xy(&n.1))
+        {
+            found.guns.push((first.clone(), true));
+        }
+    }
+    #[cfg(feature = "sinden")]
+    {
+        found.sindens = sindens
+            .into_iter()
+            .map(std::path::Path::to_path_buf)
+            .collect();
+    }
+    found.guns.sort();
     found
 }
 
@@ -422,6 +486,12 @@ fn scan(notify: bool) {
     #[cfg(test)]
     SCANS.with(|c| c.set(c.get() + 1));
     let found = candidates();
+    #[cfg(feature = "sinden")]
+    if let Some(message) = crate::core::sinden::sync(&found.sindens, &sysfs::root_dir()) {
+        // (shown at start too: once a run)
+        window::display_notification_message(&message, -1);
+    }
+    let found = found.guns;
     let mut changed = false;
 
     // removed guns
