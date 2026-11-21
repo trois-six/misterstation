@@ -34,8 +34,18 @@ pub fn reference_dir() -> PathBuf {
 }
 
 /// The pinned carbon theme fetched by `scripts/build-es-reference.sh`.
+///
+/// Called once the harness runs: a missing theme fails the test (a test
+/// reading it would else pass on nothing, or see ES crash on a missing
+/// font), as a missing harness does under `ES_REFERENCE_REQUIRED=1`.
 pub fn carbon_theme_dir() -> PathBuf {
-    reference_dir().join("themes/carbon")
+    let dir = reference_dir().join("themes/carbon");
+    assert!(
+        dir.join("theme.xml").is_file(),
+        "no carbon theme at {}: run scripts/build-es-reference.sh without ES_REFERENCE_SKIP_THEME",
+        dir.display()
+    );
+    dir
 }
 
 /// The repository's fixtures for these tests.
