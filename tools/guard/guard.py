@@ -177,17 +177,19 @@ def compare(spec, base, current):
 
     `direction` "down": lower is better (a missing key counts as 0, so a new
     lint or a new dead item is a regression); "up": higher is better (a
-    floor). `tolerance` is relative (0.01: 1 %)."""
+    floor). `tolerance` is relative (0.01: 1 %); `slack` an absolute
+    difference below which nothing counts (the jitter of small measures)."""
     tol = spec.get("tolerance", 0)
+    slack = spec.get("slack", 0)
     worse, better = [], []
     for key in sorted(set(base) | set(current)):
         b, c = base.get(key), current.get(key)
         if spec["direction"] == "down":
             b = b if b is not None else 0
             c = c if c is not None else 0
-            if c > b * (1 + tol) and c != b:
+            if c > b * (1 + tol) and c - b > slack:
                 worse.append(f"{key}: {fmt(b)} -> {fmt(c)}")
-            elif c < b and (tol == 0 or c < b * (1 - tol)):
+            elif c < b and (tol == 0 or c < b * (1 - tol)) and b - c > slack:
                 better.append(f"{key}: {fmt(b)} -> {fmt(c)}")
         else:
             if b is None:
@@ -488,6 +490,12 @@ def guard_idle(args):
 # --- insn (qemu-arm instruction counts) ------------------------------------
 
 
+# Two builds of the same code differ by up to 0.5 %, and two runs of the
+# same binary by up to ~2,000 instructions (allocator and hash state): 1 %
+# and 1,000 instructions.
+INSN_SPEC = {"direction": "down", "tolerance": 0.01, "slack": 1000, "unit": "ARMv7 instructions per frame"}
+
+
 def count_qemu(cmd, env):
     """Guest instructions of `cmd` under qemu-arm: each translated block's
     instructions (`-d in_asm`) times its executions (`-d exec`, chaining
@@ -567,13 +575,11 @@ def guard_insn(args):
     if args.only and not args.update:
         base = (load_baseline("insn") or {"values": {}})["values"]
         base = {k: v for k, v in base.items() if k in values}
-        worse, better = compare({"direction": "down", "tolerance": 0.01}, base, values)
+        worse, better = compare(INSN_SPEC, base, values)
         for line in worse + better:
             print("  " + line)
         return ("FAILED" if worse else "ok"), f"{len(values)} benches (--only)"
-    # (two builds of the same code differ by up to 0.5 %)
-    return ratchet("insn", {"direction": "down", "tolerance": 0.01, "unit": "ARMv7 instructions per frame"},
-                   values, args)
+    return ratchet("insn", INSN_SPEC, values, args)
 
 
 # --- tests: coverage and flaky reruns --------------------------------------
