@@ -144,6 +144,10 @@ fn game_settings_rows() {
         ]
     ));
     let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    // the modes come from another thread (L2): AUTO until then
+    let (names, _) = options::<String>(&menu, pos(&labels, "VIDEO MODE"));
+    assert_eq!(names, ["AUTO"]);
+    run_posted();
     let (names, selected) = options::<String>(&menu, pos(&labels, "VIDEO MODE"));
     assert_eq!(names, ["AUTO", "maximum 1920x1080", "1280x720 60Hz"]);
     assert_eq!(selected, ["auto"]);
@@ -809,5 +813,78 @@ fn rotation_rows_save_only_a_changed_choice() {
         assert_eq!(changed.get(), moved);
         std::mem::forget(s);
     }
+    cleanup();
+}
+
+/// Runs what other threads posted to the UI thread.
+fn run_posted() {
+    while let Some(mut posted) = crate::core::window::take_posted() {
+        crate::core::window::process_posted_functions(&mut posted);
+    }
+}
+
+/// L2: the stored mode shows until the modes come, then stays selected
+/// when offered, else AUTO (Batocera); a choice made meanwhile is kept.
+#[test]
+fn video_modes_come_while_the_menu_is_open() {
+    let env = Env::new();
+    batocera(&env, &["batocera-resolution"]);
+    fake::set_output(
+        "batocera-resolution listModes",
+        &[
+            "max-1920x1080:maximum 1920x1080",
+            "1280x720.60:1280x720 60Hz",
+        ],
+        0,
+    );
+    let names = |l: &Rc<RefCell<OptionListComponent<String>>>| -> Vec<String> {
+        l.borrow().names().map(str::to_owned).collect()
+    };
+
+    system_conf::set("global.videomode", "1280x720.60");
+    let list = create_video_resolution_mode_option_list("global", "videomode", "");
+    assert_eq!(names(&list), ["AUTO", "1280x720.60"]);
+    assert_eq!(list.borrow().get_selected(), "1280x720.60");
+    run_posted();
+    assert_eq!(names(&list), ["AUTO", "maximum 1920x1080", "1280x720 60Hz"]);
+    assert_eq!(list.borrow().get_selected(), "1280x720.60");
+
+    // a stored mode no longer offered: AUTO
+    system_conf::set("global.videomode", "gone");
+    let list = create_video_resolution_mode_option_list("global", "videomode", "");
+    run_posted();
+    assert_eq!(list.borrow().get_selected(), "auto");
+    // the system lists keep it
+    let kept = OptionListComponent::<String>::new("VIDEO MODE", false);
+    fill_video_modes(&kept, "gone", "", true);
+    run_posted();
+    assert_eq!(
+        names(&kept),
+        ["AUTO", "maximum 1920x1080", "1280x720 60Hz", "gone"]
+    );
+    assert_eq!(kept.borrow().get_selected(), "gone");
+
+    // AUTO chosen before the modes came
+    system_conf::set("global.videomode", "1280x720.60");
+    let list = create_video_resolution_mode_option_list("global", "videomode", "");
+    list.borrow_mut().select_first_item();
+    run_posted();
+    assert_eq!(list.borrow().get_selected(), "auto");
+
+    // a list closed before: nothing
+    let list = create_video_resolution_mode_option_list("global", "videomode", "");
+    drop(list);
+    run_posted();
+
+    // another screen's modes
+    fake::set_output(
+        "batocera-resolution --screen 'HDMI-2' listModes",
+        &["640x480:640x480"],
+        0,
+    );
+    let list = create_video_resolution_mode_option_list("es", "resolution2", "HDMI-2");
+    run_posted();
+    assert_eq!(names(&list), ["AUTO", "640x480"]);
+    system_conf::set("global.videomode", "");
     cleanup();
 }

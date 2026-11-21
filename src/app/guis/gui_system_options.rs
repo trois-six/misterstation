@@ -890,6 +890,11 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
                 entries.push((selected.clone(), selected.clone()));
             }
             let list = option_list(name, &entries, &selected);
+            // on a Batocera installation, `batocera-resolution`'s modes,
+            // listed while the menu is open (L2)
+            if kind == Preset::VideoModes && crate::core::installation::is_batocera() {
+                super::gui_menu::fill_video_modes(&list, &selected, "", true);
+            }
             if let Some(sets) = decoration_sets {
                 list.borrow_mut()
                     .set_row_template(Some(decoration_row_template(sets)));

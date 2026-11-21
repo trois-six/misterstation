@@ -4,10 +4,11 @@ title: "Batocera emulator and option menus (E2, E5)"
 description: "How MiSTerStation re-implements Batocera's EMULATOR SETTINGS, ADVANCED SYSTEM OPTIONS, ADVANCED GAME OPTIONS and the global defaults of GAME SETTINGS from the options engine, in ES's menu look, with MiSTer mode offering the core choice and the MGL options only, their costs and the Batocera bugs fixed."
 tags: [batocera, porting, menus, options, emulators, mister, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:35:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E2, E5)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
+  - { id: b43-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiMenu.cpp, title: "Batocera 43.1 GuiMenu.cpp (addFeatureItem videomodes, createVideoResolutionModeOptionList)" }
   - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
   - { id: launch, resource: /porting/batocera-launch.md, title: "Batocera file data and launch" }
@@ -145,6 +146,37 @@ emulators or options in the catalog).
   options set in it as its description ("NAME : VALUE", one per line),
   refreshed when the submenu closes.
 
+## VIDEO MODE lists (L2)
+
+On a Batocera installation, a `videomodes` / `videomode` option of a
+system or a game, the legacy VIDEO MODE row (`videomode` flag) and the
+global one of GAME SETTINGS offer AUTO then `batocera-resolution
+listModes`' modes (`<mode>:<name>` lines: the name shown, translated, the
+mode stored), as Batocera's `addFeatureItem` and
+`createVideoResolutionModeOptionList` do[^b43-menu]. The same lists of
+SYSTEM SETTINGS (`es.resolution`, each screen's `--screen <output>`) are
+filled the same way.
+
+* The modes are listed on another thread (`gui_menu::fill_video_modes`)
+  and reach the list through the UI thread's queue: the menu opens at
+  once, showing AUTO and the stored mode until they come (one script
+  run, a few hundred ms on a Pi). Batocera 43.1 runs the script before
+  the menu opens; the list is the same once filled.
+* Once the modes are there, the selection is the one made meanwhile
+  when offered, else AUTO (Batocera's selection of a mode the script no
+  longer lists). The system and game options keep a stored mode the
+  script does not list as an entry (the system lists' fix below); the
+  legacy and global rows select AUTO, as Batocera.
+* A menu closed before the modes come drops them (the list is held
+  weakly).
+* The "Current setting" line of a `videomodes` option shows the
+  inherited mode only when it is AUTO (the modes are not known yet when
+  the description is written).
+* Elsewhere (no `batocera-resolution`), the catalog's choices, as for
+  the other system lists.
+* Cost: one thread and one `batocera-resolution` run per list when a
+  menu with one opens; nothing otherwise.
+
 ## Modes
 
 | Mode | Options shown | Emulator row |
@@ -183,7 +215,8 @@ Batocera showed its built-in RetroArch options there.
 |---|---|---|
 | Menus restyled | ES's look, group headers hidden without theme styles | menu look decision[^decisions] |
 | Built-in RetroArch rows (ratio, smooth, rewind, shaders, decorations, latency reduction, colorization, ...) for every system without a catalog | shown for the catalog's legacy flags only (no catalog, no options) | gate-file decision E4[^options] |
-| `shaders`, `videofilters`, `decorations`, `videomodes`, `runners` filled from Batocera's system scripts | the choices the catalog declares; a stored value stays offered | no such scripts; nothing is lost on save |
+| `shaders`, `videofilters`, `decorations`, `runners` filled from Batocera's system scripts | the choices the catalog declares; a stored value stays offered (on a Batocera installation: the shader sets, video filters and decoration sets installed) | no such scripts; nothing is lost on save |
+| `videomodes` filled from `batocera-resolution` before the menu opens | on a Batocera installation, filled while the menu is open (L2); elsewhere the catalog's choices | the menu does not wait for the script |
 | `switchauto`: a switch with an AUTO state; `sliderauto`: a slider with AUTO | AUTO / ON / OFF and AUTO / values lists (a slider without AUTO above 256 values) | ES's switch and slider have no AUTO state |
 | Change callbacks on the emulator lists | check after input and on return on top | ES's option lists have no callback |
 | Description lines joined with `\r\n` | `\n` | the text renderer breaks lines on `\n` |
@@ -224,7 +257,12 @@ per-system list, which lists the systems with options), no catalog,
 the legacy flag rows (order, choices, keys, a catalog `autosave`
 feature hiding AUTO SAVE/LOAD, no row without its flag);
 EMULATOR SETTINGS (systems with a choice, emulator then cores, stored
-choice reselected, MiSTer cores).
+choice reselected, MiSTer cores); VIDEO MODE lists (L2,
+`video_modes_of_a_batocera_installation`, `gui_menu::batocera` tests
+`video_modes_come_while_the_menu_is_open` and `game_settings_rows`): the
+catalog's choices elsewhere, AUTO and the stored mode before the modes
+come, then the modes, the selection kept or AUTO, a kept stored mode,
+a closed list, another screen's modes.
 
 [^features]: Inventory of Batocera EmulationStation features (E2, E5)
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
@@ -233,3 +271,4 @@ choice reselected, MiSTer cores).
 [^launch]: Batocera file data and launch
 [^b-menu]: Batocera GuiMenu.cpp (openEmulatorSettings, openSystemEmulatorSettings, openGamesSettings, addFeatureItem, addFeatures, popSpecificConfigurationGui)
 [^b-system]: Batocera SystemData.cpp (hasFeatures, hasEmulatorSelection)
+[^b43-menu]: Batocera 43.1 GuiMenu.cpp (addFeatureItem videomodes, createVideoResolutionModeOptionList)

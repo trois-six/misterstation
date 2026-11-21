@@ -612,3 +612,73 @@ fn feature_labels_are_translated() {
     crate::core::locale::set_catalog(None);
     unload();
 }
+
+/// L2: on a Batocera installation, a `videomodes` option offers
+/// `batocera-resolution`'s modes, listed while the menu is open; the
+/// stored mode stays offered.
+#[test]
+fn video_modes_of_a_batocera_installation() {
+    use crate::app::api_system::runner;
+    let env = Env::new();
+    let home = env.home.path().to_str().unwrap().to_owned();
+    let catalog = FEATURES.replace(
+        "<feature name=\"REWIND\"",
+        "<feature name=\"VMODE\" value=\"vmode\" preset=\"videomodes\">\
+         <choice name=\"CATALOG\" value=\"catalog\"/></feature><feature name=\"REWIND\"",
+    );
+    // (a Batocera installation reads its configuration folder)
+    for dir in [".emulationstation", "configs/emulationstation"] {
+        std::fs::create_dir_all(format!("{home}/{dir}")).unwrap();
+        std::fs::write(format!("{home}/{dir}/es_features.cfg"), &catalog).unwrap();
+    }
+    let (snes, _) = load(&env, false);
+    assert!(has_options(&snes));
+    let open = || {
+        window::push_gui(gui_component::make(GuiSystemOptions::for_system(
+            &snes, false,
+        )));
+        window::flush_deferred();
+        let menu = top_menu();
+        let row = row_labels(&menu)
+            .iter()
+            .position(|l| l == "VMODE")
+            .unwrap_or_else(|| panic!("{:?}", row_labels(&menu)));
+        (menu, row)
+    };
+    let run_posted = || {
+        while let Some(mut posted) = window::take_posted() {
+            window::process_posted_functions(&mut posted);
+        }
+    };
+
+    // elsewhere: the catalog's choices
+    let (menu, row) = open();
+    assert_eq!(
+        options::<String>(&menu, row).0,
+        strings(&["AUTO", "CATALOG"])
+    );
+    clear_stack();
+
+    runner::reset();
+    runner::set_output(
+        "batocera-resolution listModes",
+        &["1280x720.60:1280x720 60Hz", "640x480.60:640x480 60Hz"],
+        0,
+    );
+    crate::core::installation::set_batocera_for_test(true);
+    system_conf::set("snes.vmode", "old");
+    let (menu, row) = open();
+    assert_eq!(options::<String>(&menu, row).0, strings(&["AUTO", "old"]));
+    run_posted();
+    assert_eq!(
+        options::<String>(&menu, row),
+        (
+            strings(&["AUTO", "1280x720 60Hz", "640x480 60Hz", "old"]),
+            strings(&["old"])
+        )
+    );
+    crate::core::installation::set_batocera_for_test(false);
+    system_conf::set("snes.vmode", "");
+    runner::reset();
+    unload();
+}

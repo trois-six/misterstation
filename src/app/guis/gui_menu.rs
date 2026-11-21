@@ -2293,6 +2293,7 @@ impl GuiComponent for GuiMenu {
 
 mod batocera;
 
+pub(crate) use batocera::fill_video_modes;
 pub(crate) use batocera::legacy::add_legacy_feature_rows;
 
 #[cfg(test)]

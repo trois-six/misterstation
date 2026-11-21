@@ -18,8 +18,8 @@
 //! runs when it opens and saves (audio outputs, video modes, storage...),
 //! on the UI thread as Batocera does.
 
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
 
 use super::super::gui_controllers_settings;
 use super::super::gui_settings::{self, GuiSettings};
@@ -520,7 +520,11 @@ fn create_ratio_option_list(config_name: &str) -> Rc<RefCell<OptionListComponent
 
 /// `createVideoResolutionModeOptionList(window, configname,
 /// configoptname, output)`: AUTO, then `batocera-resolution`'s modes
-/// (`<mode>:<name>` lines).
+/// (`<mode>:<name>` lines); the stored mode when it is not one of them
+/// selects AUTO, as in Batocera.
+///
+/// The modes are listed on another thread ([`fill_video_modes`]): the
+/// menu opens at once, with AUTO and the stored mode until they come.
 pub(super) fn create_video_resolution_mode_option_list(
     config_name: &str,
     option_name: &str,
@@ -530,20 +534,110 @@ pub(super) fn create_video_resolution_mode_option_list(
     if current.is_empty() {
         current = "auto".to_owned();
     }
-    let modes = api_system::get_video_modes(output);
     let list = OptionListComponent::<String>::new(tr("VIDEO MODE"), false);
+    fill_video_modes(&list, &current, output, false);
+    list
+}
+
+/// Batocera's VIDEO MODE entries of `batocera-resolution listModes` lines:
+/// `(name, mode)` of each `<mode>:<name>` line (the name is what follows
+/// the first `:`, translated).
+pub(crate) fn video_mode_entries(modes: &[String]) -> Vec<(String, String)> {
+    modes
+        .iter()
+        .map(|line| {
+            let (value, name) = line.split_once(':').unwrap_or((line, ""));
+            (tr(name).to_owned(), value.to_owned())
+        })
+        .collect()
+}
+
+/// A VIDEO MODE list waiting for its modes, by request.
+type PendingVideoModes = (u64, Weak<RefCell<OptionListComponent<String>>>);
+
+thread_local! {
+    /// The VIDEO MODE lists waiting for their modes.
+    static VIDEO_MODE_LISTS: RefCell<Vec<PendingVideoModes>> =
+        const { RefCell::new(Vec::new()) };
+    static VIDEO_MODE_REQUEST: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Fills a VIDEO MODE `list` (Batocera's `videomodes` lists and
+/// `createVideoResolutionModeOptionList`): AUTO (`auto`) and `current`
+/// at once, then, once `batocera-resolution [--screen <output>]
+/// listModes` answered on another thread, AUTO and the modes. The
+/// selection then is the one made meanwhile when offered, else AUTO;
+/// with `keep_stored`, `current` stays offered when the modes lack it
+/// (the system lists' fix, see `gui_system_options`).
+///
+/// Batocera 43.1 lists the modes before the menu opens, which waits for
+/// the script (a few hundred ms on a Pi); the list is the same once
+/// filled. Nothing runs until a menu with such a list opens.
+pub(crate) fn fill_video_modes(
+    list: &Rc<RefCell<OptionListComponent<String>>>,
+    current: &str,
+    output: &str,
+    keep_stored: bool,
+) {
     {
         let mut l = list.borrow_mut();
+        l.clear();
         l.add(tr("AUTO"), "auto".to_owned(), current == "auto");
-        for mode in &modes {
-            let (value, name) = mode.split_once(':').unwrap_or((mode, ""));
-            l.add(tr(name), value.to_owned(), current == value);
-        }
-        if !l.has_selection() {
-            l.select_first_item();
+        if current != "auto" && !current.is_empty() {
+            l.add(current, current.to_owned(), true);
         }
     }
-    list
+    let request = VIDEO_MODE_REQUEST.with(|r| {
+        r.set(r.get() + 1);
+        r.get()
+    });
+    VIDEO_MODE_LISTS.with(|l| {
+        let mut l = l.borrow_mut();
+        l.retain(|(_, w)| w.strong_count() > 0);
+        l.push((request, Rc::downgrade(list)));
+    });
+    let stored = keep_stored.then(|| current.to_owned());
+    let ui = window::ui_thread();
+    let output = output.to_owned();
+    let job = api_system::runner::carry(move || {
+        let modes = api_system::get_video_modes(&output);
+        ui.post(move || video_modes_listed(request, &modes, stored.as_deref()));
+    });
+    if let Err(e) = api_system::runner::spawn("video-modes", job) {
+        log::error!("Could not list the video modes: {e}");
+        VIDEO_MODE_LISTS.with(|l| l.borrow_mut().retain(|(r, _)| *r != request));
+    }
+}
+
+/// The modes of request `request` came: its list (if still shown) offers
+/// them.
+fn video_modes_listed(request: u64, modes: &[String], stored: Option<&str>) {
+    let list = VIDEO_MODE_LISTS.with(|l| {
+        let mut l = l.borrow_mut();
+        let at = l.iter().position(|(r, _)| *r == request)?;
+        l.swap_remove(at).1.upgrade()
+    });
+    let Some(list) = list else {
+        return;
+    };
+    let mut l = list.borrow_mut();
+    let selected = l.get_selected();
+    let entries = video_mode_entries(modes);
+    l.clear();
+    l.add(tr("AUTO"), "auto".to_owned(), selected == "auto");
+    for (name, value) in &entries {
+        l.add(name, value.clone(), *value == selected);
+    }
+    if let Some(stored) = stored
+        && stored != "auto"
+        && !stored.is_empty()
+        && !entries.iter().any(|(_, v)| v == stored)
+    {
+        l.add(stored, stored.to_owned(), selected == stored);
+    }
+    if !l.has_selection() {
+        l.select_first_item();
+    }
 }
 
 /// A LATENCY REDUCTION row: title, description, option, choices.
