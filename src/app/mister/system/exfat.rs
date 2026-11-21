@@ -802,12 +802,17 @@ mod tests {
         // exfatprogs, when installed (Debian: exfatprogs)
         let part = t.path().join("part.img");
         std::fs::write(&part, &img[vol..vol + (length as usize) * ss]).unwrap();
-        if let Ok(out) = Command::new("fsck.exfat").arg("-n").arg(&part).output() {
+        let installed = crate::test_support::on_path;
+        if installed("fsck.exfat")
+            && let Ok(out) = Command::new("fsck.exfat").arg("-n").arg(&part).output()
+        {
             let text = String::from_utf8_lossy(&out.stdout).into_owned()
                 + &String::from_utf8_lossy(&out.stderr);
             assert!(out.status.success(), "fsck.exfat:\n{text}");
         }
-        if let Ok(out) = Command::new("dump.exfat").arg(&part).output() {
+        if installed("dump.exfat")
+            && let Ok(out) = Command::new("dump.exfat").arg(&part).output()
+        {
             let text = String::from_utf8_lossy(&out.stdout).into_owned();
             assert!(out.status.success(), "dump.exfat:\n{text}");
             // (printed without leading zeros)

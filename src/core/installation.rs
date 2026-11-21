@@ -347,6 +347,9 @@ mod tests {
             "true # a trailing comment",
         ] {
             for shell in ["sh", "bash", "busybox"] {
+                if !crate::test_support::on_path(shell) {
+                    continue;
+                }
                 let mut c = std::process::Command::new(shell);
                 if shell == "busybox" {
                     c.arg("sh");

@@ -225,6 +225,21 @@ pub fn refused_port() -> (std::os::fd::OwnedFd, u16) {
     (socket, addr.port())
 }
 
+/// Whether `program` is an executable file in a `PATH` directory. A test
+/// running an optional tool looks it up with this rather than taking a
+/// spawn error for its absence: under qemu-user, glibc's `posix_spawn`
+/// (`Command`'s on aarch64) reports a missing program as a child exiting
+/// with 127, not as an error.
+pub fn on_path(program: &str) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::env::var_os("PATH").is_some_and(|path| {
+        std::env::split_paths(&path).any(|dir| {
+            std::fs::metadata(dir.join(program))
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })
+    })
+}
+
 /// The variable listing what the test environment must provide:
 /// comma-separated requirements of [`skip`] (`dbus`, `7z`, `cjk`, `gl`,
 /// `vulkan`, `glslc`, `libvlc`, `sdl-audio`), or `all`.
