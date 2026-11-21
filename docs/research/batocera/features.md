@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep and an implementation order in parallel waves."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:35:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -494,7 +494,7 @@ it is noted; such analogs belong to the S research, not to this feature.
 | # | Feature | Batocera | MiSTer analog | Cl |
 |---|---|---|---|---|
 | L1 | GAME ASPECT RATIO (26 RetroArch ratios) | `LibretroRatio.cpp`; `<cfg>.ratio` | core OSD aspect, `custom_aspect_ratio_N` | B |
-| L2 | VIDEO MODE per game/system | `batocera-resolution listModes`; `<cfg>.videomode` | `video_mode` (global or per core) | B |
+| L2 | VIDEO MODE per game/system | `batocera-resolution listModes`; `<cfg>.videomode` | `video_mode` (global or per core) | B (ported on a Batocera installation, listed while the menu is open: [emulator menus](../../porting/batocera-emulator-menus.md)) |
 | L3 | SMOOTH GAMES (bilinear) | `<cfg>.smooth` | `vfilter_default` (scaler filters) | B |
 | L4 | REWIND | `<cfg>.rewind` | none (FPGA cores) | B |
 | L5 | INTEGER SCALING | `<cfg>.integerscale` | `vscale_mode` | B |
@@ -510,7 +510,7 @@ it is noted; such analogs belong to the S research, not to this feature.
 | L15 | RESTRICT JOYSTICK HOTKEYS TO EXIT | `global.exithotkeyonly` | none | B |
 | L16 | Built-in name-gated fallbacks when no `es_features.cfg` exists (options shown for gb/ps2/wii/3ds/psp by system name) | `GuiMenu.cpp:5233-5440` | none | B |
 | L17 | `windows_installers` launch special case | `ViewController.cpp:460-472` | none | B |
-| L18 | Implicit `-monitor N` append when the command contains ` -system ` | `FileData.cpp:643-645` | none | B |
+| L18 | Implicit `-monitor N` append when the command contains ` -system ` | `FileData.cpp:643-645` | none | B (ported: with `--monitor N`, [launch notes](../../porting/batocera-launch.md)) |
 
 The **generic** part of all of these (a menu row storing a value) is E4/E5:
 a user who wants, say, a "rewind" switch for a RetroArch `<command>` declares
@@ -525,7 +525,7 @@ it in `es_features.cfg` and passes it with E6.
 | K3 | SAVESTATE MANAGER picker: start new game, auto save, each slot (screenshot, date, emulator:core); A launch from state, Y delete, X copy to free slot | `GuiSaveState.cpp:15-305` | screenshots decoded on demand | G | add (opened from G-1; buttons per §8) | ~6 visible tile textures. · gate-open | `src/app/guis/gui_save_state.rs` (new) |
 | K4 | Show the manager automatically before launch (always / if not empty) | `SC:global.savestates` | | G | add (off) | One `readdir` per launch when on. · Off: none | `src/app/views/view_controller.rs` |
 | K5 | Save-state theme variable and list icon (`system.savestates`, V4) [theme] | `SystemData.cpp:1612` | | G | add | None. | `src/app/system_data.rs` |
-| K6 | Launch arguments that load/save a slot (`-state_slot`, `-autosave`, `-state_file`), RetroArch auto-state copy/backup/MD5 dance, incremental slots | `SaveState.cpp:67-211` | copies whole state files + MD5 | B | n/a | Batocera's emulatorlauncher protocol; MGL cannot load a slot (as far as known), so on MiSTer the manager is view/delete/copy only. An ES-mode equivalent would be `%STATE_SLOT%`/`%STATE_FILE%` tags (part of E7, no file copies). | — |
+| K6 | Launch arguments that load/save a slot (`-state_slot`, `-autosave`, `-state_file`), RetroArch auto-state copy/backup/MD5 dance, incremental slots | `SaveState.cpp:67-211` | copies whole state files + MD5 | B | n/a | Batocera's emulatorlauncher protocol; MGL cannot load a slot (as far as known), so on MiSTer the manager is view/delete/copy only. An ES-mode equivalent would be `%STATE_SLOT%`/`%STATE_FILE%` tags (part of E7, no file copies). | `src/app/file_data.rs` (Batocera installation: the arguments appended; the RetroArch copies and MD5 checks left out pending an owner decision) |
 
 ## 15. Netplay (class B)
 
@@ -678,7 +678,7 @@ pure-Rust decoders behind a feature flag.
 | VI4 | Boot/intro video mode (`--video`, ends on the ready flag) | `main.cpp:81-90, 374-446` | | G | A14 | A second short-lived process. | `src/app/es_main.rs` |
 | VI5 | Menu background shader (blur, CRT, scanlines...) rendered once when a menu opens [theme] | `Window.cpp:631-720`, `resources/shaders/*` | GL/GLES shaders | G | theme opt-in; GL renderers only | One offscreen pass per menu open on the GPU; not offered by the software renderer. · Off: none | `src/core/renderer/*`, `src/core/backend/gl*` |
 | VI6 | Post-process shader theme element [theme] | `PostProcessShaderComponent.cpp` | GL | G | theme opt-in; GL only | Per frame while shown, GPU. | theme-format inventory |
-| SV9 | "suspend" screensaver type (`pm-suspend`) | `SystemScreenSaver.cpp:97-120` | | B | n/a | The DE10-Nano and Pi cannot suspend; a "blank the output" type would be S (§26). | — |
+| SV9 | "suspend" screensaver type (`pm-suspend`) | `SystemScreenSaver.cpp:97-120` | | B | n/a | The DE10-Nano and Pi cannot suspend; a "blank the output" type would be S (§26). | `src/app/system_screen_saver.rs` (offered where `pm-is-supported --suspend` succeeds, else `black`) |
 | PW1 | PowerSaver `default` mode with a 40 ms idle timeout | `PowerSaver.cpp:49` | | B | do not take | A regression for idle CPU; ES's PowerSaver is kept. | — |
 | PW2 | Removal of ES's "deinit audio when the device is paused" | `PowerSaver.cpp` | | B | do not take | ES behavior kept. | — |
 
