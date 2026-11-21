@@ -47,6 +47,7 @@ import signal
 import subprocess
 import sys
 import time
+import tomllib
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -530,6 +531,15 @@ def guard_insn(args):
                              capture_output=True, text=True).stdout
     if ARMV7 not in targets.split():
         raise Skip(f"Rust target {ARMV7} not installed for {TOOLCHAIN}")
+    # The repository's flags for the target (.cargo/config.toml) plus
+    # `+neon`: rustc 1.97 does not enable NEON for the inline assembly of a
+    # test build from `target-cpu=cortex-a9` alone (binaries are fine; the
+    # code generated is the same, see the config's comment). The variable
+    # replaces the config's flags, hence the copy.
+    with open(os.path.join(ROOT, ".cargo", "config.toml"), "rb") as f:
+        flags = tomllib.load(f)["target"][ARMV7]["rustflags"]
+    env["CARGO_TARGET_" + ARMV7.upper().replace("-", "_") + "_RUSTFLAGS"] = " ".join(
+        flags + ["-C", "target-feature=+neon"])
     out, _ = run([zigbuild, "zigbuild", "--release", "--lib", "--tests", "--target", ARMV7, "--no-default-features",
                   "--features", ARMV7_FEATURES, "--message-format=json"],
                  env=env)
