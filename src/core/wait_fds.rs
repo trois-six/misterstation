@@ -386,8 +386,8 @@ fn helper() -> Option<std::sync::Weak<Helper>> {
 mod tests {
     use super::*;
     use crate::core::{settings, test_lock};
+    use crate::test_support::{WAIT, wait_until};
     use std::sync::atomic::AtomicUsize;
-    use std::time::{Duration, Instant};
 
     /// The test's handle on a fake event source: a second descriptor of
     /// the `eventfd`, and its number in the watch.
@@ -497,7 +497,7 @@ mod tests {
     fn a_helper_thread_starts_with_its_descriptors() {
         // the thread owns the list from the start: it cannot see an empty
         // one and end before it is given the descriptors
-        let (owned, _) = fake();
+        let (owned, fake) = fake();
         let slot = Arc::new(Slot {
             fd: owned,
             events: libc::POLLIN,
@@ -507,50 +507,67 @@ mod tests {
             failed: AtomicBool::new(false),
         });
         let helper = Helper::start(vec![slot]).expect("helper started");
-        std::thread::sleep(Duration::from_millis(50));
+        // the thread polls the descriptor: its filter drains what is
+        // posted (nothing for the owner, no refresh pushed). Waited for
+        // instead of a sleep, which a loaded machine could outlast before
+        // the thread ran at all.
+        post(&fake, 2);
+        assert!(
+            wait_until(WAIT, || !sys::poll_in(&fake.writer, 0).unwrap()),
+            "the helper did not poll its descriptor"
+        );
         // the thread still holds its reference
         assert_eq!(Arc::strong_count(&helper), 2);
         helper.set(Vec::new());
         let weak = Arc::downgrade(&helper);
         drop(helper);
-        let start = Instant::now();
-        while weak.upgrade().is_some() {
-            assert!(
-                start.elapsed() < Duration::from_secs(30),
-                "helper still running"
-            );
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            wait_until(WAIT, || weak.upgrade().is_none()),
+            "helper still running"
+        );
     }
 
     static WAKES: AtomicUsize = AtomicUsize::new(0);
 
     /// Dispatches until the helper's filter has seen the descriptor and its
-    /// callback ran (other tests running meanwhile may push refresh events
-    /// too, which coalesce with the helper's: the hook count can't be
-    /// waited on, the pending refresh can).
+    /// callback ran.
     fn dispatch_when_due() -> Vec<bool> {
-        let start = Instant::now();
-        loop {
-            dispatch();
-            let c = calls();
-            if !c.is_empty() {
-                return c;
-            }
-            // generous: under qemu on a loaded machine a thread may wait seconds
-            assert!(start.elapsed() < Duration::from_secs(30), "no wake-up");
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        let mut c = Vec::new();
+        assert!(
+            wait_until(WAIT, || {
+                dispatch();
+                c = calls();
+                !c.is_empty()
+            }),
+            "no wake-up"
+        );
+        c
+    }
+
+    /// Takes the pending refresh events and returns the hook's count
+    /// before, for [`take_refresh`]. Counted first: an event pushed after
+    /// the count (pending when the helper pushes, its push then coalesced)
+    /// calls the hook after the count too.
+    fn no_refresh_pending() -> usize {
+        let wakes = WAKES.load(Ordering::SeqCst);
+        while power_saver::take_refresh_event() {}
+        wakes
     }
 
     /// Waits for the refresh the helper pushes after its filter ran (or one
-    /// another test pushed meanwhile: either ends the main loop's wait).
-    fn take_refresh() {
-        let start = Instant::now();
-        while !power_saver::take_refresh_event() {
-            assert!(start.elapsed() < Duration::from_secs(30), "no refresh");
-            std::thread::sleep(Duration::from_millis(1));
-        }
+    /// another test pushed meanwhile: either ends the main loop's wait),
+    /// then for the hook a push calls. `push_refresh_event` marks the event
+    /// pending before it calls the hook: the event can be taken while the
+    /// pushing thread has not called the hook yet.
+    fn take_refresh(wakes_before: usize) {
+        assert!(
+            wait_until(WAIT, power_saver::take_refresh_event),
+            "no refresh"
+        );
+        assert!(
+            wait_until(WAIT, || WAKES.load(Ordering::SeqCst) > wakes_before),
+            "the backend's hook was not called"
+        );
     }
 
     #[test]
@@ -562,7 +579,6 @@ mod tests {
         power_saver::set_refresh_hook(Some(|| {
             WAKES.fetch_add(1, Ordering::SeqCst);
         }));
-        while power_saver::take_refresh_event() {}
 
         let (owned, fd) = fake();
         let watch = watch(owned, filter, on_ready);
@@ -570,28 +586,25 @@ mod tests {
         // the backend leaves them to the helper
         assert_eq!(add_to_poll_set(&mut Vec::new()), 0);
 
+        let wakes = no_refresh_pending();
         post(&fd, 1);
         assert_eq!(dispatch_when_due(), [false]);
         // the main loop's wait was ended
-        take_refresh();
-        assert!(WAKES.load(Ordering::SeqCst) >= 1);
+        take_refresh(wakes);
 
         // polled again after the callback
+        let wakes = no_refresh_pending();
         post(&fd, 1);
         assert_eq!(dispatch_when_due(), [false]);
-        take_refresh();
+        take_refresh(wakes);
 
         // the last watch dropped: the thread ends
         drop(watch);
         assert!(helper().is_none());
-        let start = Instant::now();
-        while weak.upgrade().is_some() {
-            assert!(
-                start.elapsed() < Duration::from_secs(30),
-                "helper still running"
-            );
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            wait_until(WAIT, || weak.upgrade().is_none()),
+            "helper still running"
+        );
         power_saver::set_refresh_hook(None);
         while power_saver::take_refresh_event() {}
     }
