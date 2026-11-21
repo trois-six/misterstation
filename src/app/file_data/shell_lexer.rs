@@ -397,6 +397,9 @@ const ARITHMETIC_OPERATORS: &[&[u8]] = &[b"-eq", b"-ne", b"-lt", b"-le", b"-gt",
 const ARITHMETIC: Refusal = "arithmetic";
 const EVALUATED: Refusal = "a variable the shells evaluate (PS4, BASH_ENV, OPTIND...)";
 const PASTED: Refusal = "a substitution's output read again as a script";
+/// bash 5.2 expands the word of `>&word` a second time when it is not a
+/// descriptor (`&>word`): `>&'$(cmd)'` runs `cmd`.
+const DUPLICATED: Refusal = "a duplication's target bash expands again";
 const QUOTE_IN_BACKQUOTES: Refusal = "after a quote in backquotes inside double quotes";
 
 fn is_name(b: u8) -> bool {
@@ -638,6 +641,8 @@ struct List {
     /// The next word is a redirection's target; a here-document's
     /// delimiter (`<<-`: tabs stripped); a here-string.
     target: bool,
+    /// The target is a duplication's (`>&`, `<&`).
+    duplication: bool,
     delimiter: Option<bool>,
     here_string: bool,
     /// The placeholders of its here-strings.
@@ -670,6 +675,7 @@ impl List {
             beyond: false,
             slot: ScriptSlot::None,
             target: false,
+            duplication: false,
             delimiter: None,
             here_string: false,
             redirected: Vec::new(),
@@ -1909,6 +1915,7 @@ impl TemplateReader {
                 if matches!(prev, b'<' | b'>') {
                     // `>&2`: a duplication, its target next
                     list.target = true;
+                    list.duplication = true;
                 } else {
                     self.end_command();
                 }
@@ -1941,6 +1948,7 @@ impl TemplateReader {
                     list.delimiter = Some(false);
                 }
                 list.target = true;
+                list.duplication = false;
                 self.set_prev(b);
             }
             b'(' => {
@@ -2074,6 +2082,7 @@ impl TemplateReader {
         };
         let command = list.command;
         let target = std::mem::take(&mut list.target);
+        let duplication = std::mem::take(&mut list.duplication);
         let has_value = word.value_at.is_some();
         let text = std::mem::take(&mut word.text);
         // `dirname`'s operand in a substitution read again as a script: its
@@ -2144,6 +2153,9 @@ impl TemplateReader {
                     strip,
                     quoted: word.quoted,
                 });
+            }
+            if duplication {
+                self.restrict(&word.occurrences, &Restriction::Harmless(DUPLICATED));
             }
             return;
         }
@@ -2634,6 +2646,7 @@ impl TemplateReader {
         list.command = Command::Other;
         list.slot = ScriptSlot::None;
         list.target = false;
+        list.duplication = false;
         list.delimiter = None;
         list.here_string = false;
         if let Some(script) = script {
@@ -2998,6 +3011,31 @@ mod tests {
             ),
         ] {
             assert_eq!(levels(template), expected, "{template:?}");
+        }
+    }
+
+    /// bash 5.2 expands the word of `>&word` a second time when it is not
+    /// a descriptor (`echo x >&'$(cmd)'` runs `cmd`): a placeholder in a
+    /// duplication's target takes only harmless values; one in a plain
+    /// redirection's target stays a word read once.
+    #[test]
+    fn a_duplications_target_takes_only_harmless_values() {
+        let harmless_only = |t: &str| -> Vec<bool> {
+            places(t)
+                .iter()
+                .map(|p| p.restrictions.contains(&Restriction::Harmless(DUPLICATED)))
+                .collect()
+        };
+        for (template, expected) in [
+            ("emu >&%P%", vec![true]),
+            ("emu >&'%N%' %P%", vec![true, false]),
+            ("emu 2>&1\"%N%\"", vec![true]),
+            ("emu <& %P%", vec![true]),
+            ("emu >%P% 2>&1 %N%", vec![false, false]),
+            ("emu >&2 %P%", vec![false]),
+            ("sh -c \"emu >&%P%\"", vec![true]),
+        ] {
+            assert_eq!(harmless_only(template), expected, "{template:?}");
         }
     }
 

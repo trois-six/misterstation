@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T23:13:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T00:11:20Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -314,6 +314,10 @@ non-ASCII), else its game is refused:
   `enable`): `dirname` may not be the program then, the generic rule
   holds. A value that is no path pasted as the command of the script
   read again (`sh -c "$(echo %GAMENAME%) x"`) is refused;
+* the target of a duplication (`>&%X%`, `2>&1"%X%"`, `<&%X%`): bash 5.2
+  expands the word of `>&word` a second time when it is not a descriptor
+  (it becomes `&>word`), so even a single-quoted `'$(cmd)'` runs there
+  (found by the review harness grid under bash 5.2.21);
 * `PS0`-`PS4`, `ENV`, `BASH_ENV`, `PROMPT_COMMAND` assigned, a `for` over
   them; a name position (`export %X%=`, `read %X%`, `unset`, `printf -v`,
   `wait -p`, `test -v`), where the variables the shells evaluate are

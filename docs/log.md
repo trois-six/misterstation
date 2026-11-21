@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-21
+* **Update**: [launch notes](porting/batocera-launch.md) "Evaluating constructs": a placeholder in a duplication's target (`>&%X%`) takes only harmless values (bash 5.2 expands `>&word` twice).
+
 ## 2026-11-20
 * **Update**: [backend notes](porting/backend-native.md) "Half-size motion frames" and the appended commands' paragraph: after the rebase on P1080-2 to P1080-5, every half-size frame shown clears `frame_is_prev` (the frame that ends a motion is repainted whole, nothing drawn over the stale frame), and half-size flips are paced like full-size ones.
 * **Update**: [compositor notes](porting/mister-fpga.md) "Board test": the half-size motion frames checked again after the review fixes (same still checksums, 960x540 during slides only, shorter motions).
