@@ -344,7 +344,7 @@ three small reads), dropped when closed.
 | Gun position by `ioctl` each frame | `ABS` events, reader thread only with a gun | free when no gun |
 | SHOW CONTROLLER ACTIVITY rebuilds the menu to show or hide the battery row | the battery row is always shown | switches have no change callback; the row has no effect while the activity is off |
 | Wiimote and Steam Deck guns, joystick / global hotkeys, keyboard-to-pads, LEDs | not added | class B (Batocera's daemons) |
-| Sinden camera and recoil | Batocera's rows; Batocera's script runs on a Batocera installation only | elsewhere the values are only kept (no Batocera daemon) |
+| Sinden camera and recoil | Batocera's rows; Batocera's script runs on a Batocera installation only; elsewhere the native driver (feature `sinden`, [Sinden notes](sinden.md)) reads its own `sinden.config` | elsewhere the rows' values are only kept (no Batocera daemon); the driver runs only while a Sinden is plugged |
 | Guns only from udev's `ID_INPUT_GUN` | also a Sinden's USB ids, read only where the rules are missing (never on a Batocera installation) | MiSTer Linux has no gun rules |
 | A Sinden's raw nodes merged into one virtual gun by `evsieve` | not merged: the position and the mouse buttons are the gun's, the d-pad and the two right-hand buttons stay keyboard keys | Batocera's daemon (class B); the keys still navigate the menus |
 | `es_last_input.cfg` copy of each saved configuration | not written | ES's `es_temporaryinput.cfg` role kept |

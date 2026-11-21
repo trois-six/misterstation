@@ -56,7 +56,8 @@ install ziglang`, which provides `python-zig`).
 | `vlc` / `omxplayer` / `ffmpeg` | Video players: libVLC, omxplayer subprocess, FFmpeg software decoding (static FFmpeg for ARM: `scripts/build-ffmpeg.sh`) |
 | `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
 | `vulkan` | Vulkan renderer |
-| `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...) |
+| `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...); includes `sinden` |
+| `sinden` (default) | Native Sinden light gun driver (serial link, V4L2 camera, border detection), run only while a Sinden is plugged; needs the user's key file (see `porting/sinden.md`) |
 | `mister-linux-update` | `mister-system` plus the Linux image and bootloader update (pure-Rust 7z) |
 | `pdf` | PDF manuals and magazines in the image viewer (hayro); PC and Raspberry Pi builds only |
 | `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`; `MISTERSTATION_PERF_TIMERS` adds the software renderer's timers, `MISTERSTATION_PERF_DUMP=n` logs every n-th frame's draw commands), see [the performance baseline](research/performance-baseline.md) |

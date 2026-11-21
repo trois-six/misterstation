@@ -5,3 +5,6 @@
 * [Decisions on Batocera features, theme extensions and MiSTer system integration](decisions.md) - The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves.
 * [Performance baseline (wave 6, phase A)](performance-baseline.md) - The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work.
 * [FPGA acceleration on the DE10-Nano](mister-fpga-acceleration.md) - How MiSTerStation could replace the MiSTer menu core with its own core that composes layers at scanout and converts and scales video in the FPGA, what Main_MiSTer, the Template's sys framework and the MiSTer kernel allow, and the order of work.
+
+# Sinden Lightgun driver
+
