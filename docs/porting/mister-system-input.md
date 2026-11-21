@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mister/system/input_map)"
-description: Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), and how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both.
+description: Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both, and the advanced button maps of Main's Button/Key remap it edits.
 tags: [porting, mister, system, input, controllers, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:41:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T13:30:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -16,6 +16,11 @@ sources:
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/menu.cpp", title: "Main_MiSTer menu.cpp (Define joystick buttons, joy_button_map, joy_ana_map)" }
   - { id: main-str, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/str_util.cpp", title: "Main_MiSTer str_util.cpp (str_hash)" }
   - { id: main-mra, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/support/arcade/mra_loader.cpp", title: "Main_MiSTer mra_loader.cpp (buttons names/default)" }
+  - { id: main-advanced, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/fb7d444c81e0598abe74c41a5210ab0bacde1b8d/input.cpp", title: "Main_MiSTer input.cpp at fb7d444c (advancedButtonMap handling: input_advanced_load/save/clear/delete/save_entry/find_match, advanced_convert_jkmap, update_advanced_state)" }
+  - { id: main-advanced-h, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/fb7d444c81e0598abe74c41a5210ab0bacde1b8d/input.h", title: "Main_MiSTer input.h at fb7d444c (advancedButtonMap, ADVANCED_MAP_MAX)" }
+  - { id: main-advanced-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/fb7d444c81e0598abe74c41a5210ab0bacde1b8d/menu.cpp", title: "Main_MiSTer menu.cpp at fb7d444c (Button/Key remap: MENU_JOYKBDMAP, MENU_ADVANCED_MAP_*)" }
+  - { id: main-advanced-capture, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/fb7d444c81e0598abe74c41a5210ab0bacde1b8d/joymapping.cpp", title: "Main_MiSTer joymapping.cpp at fb7d444c (map_advanced_key, get_jkmap_name, load_map, finish_map_setting)" }
+  - { id: main-autofire, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/fb7d444c81e0598abe74c41a5210ab0bacde1b8d/autofire.cpp", title: "Main_MiSTer autofire.cpp at fb7d444c (autofire rates and their names)" }
   - { id: es-inputconfig, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp", title: "EmulationStation InputConfig.cpp" }
   - { id: es-guiinputconfig, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiInputConfig.cpp", title: "EmulationStation GuiInputConfig.cpp" }
   - { id: sdl, resource: "https://github.com/libsdl-org/SDL/blob/release-2.26.5/src/joystick/linux/SDL_sysjoystick.c", title: "SDL 2.26.5 Linux joystick driver (button, axis and hat numbering)" }
@@ -41,6 +46,7 @@ behind the `mister-system` feature like the rest of
 | `identity.rs` | the device id of the file names (`DeviceIdentity`, `parse_proc_devices`, `proc_keyboards`, `offline_id_from_guid`, `unique_mapping_values`) |
 | `convert.rs` | ES `InputConfig` to Main's system mapping (`system_map_from_es`) and back (`es_inputs_from_system_map`), Main's analog sticks (`sticks`) |
 | `core_map.rs` | per-core default mapping (`CoreButtons`, `default_core_map`) |
+| `advanced.rs` | the advanced button maps of Main's "Button/Key remap" (`AdvancedMap`, `AdvancedEntry`, `MapFiles::load_advanced` / `save_advanced` / `delete_advanced` / `mapped_cores`, `autofire_rate_names`) |
 | `gcdb.rs` | what Main uses without a file: `gamecontrollerdb`, then its built-in default (`effective_system_map`, `parse_mapping`) |
 | `tests.rs` | characterization tests, fixtures in `tests/fixtures/mister-system/input/` |
 
@@ -371,6 +377,113 @@ table when the menu closes, or deletes the file when nothing is remapped.
 `KbdRemap::is_empty` and `remapped` serve it. Keyboards used as a joystick (`keyboard_as_joystick`) are left
 to Main's OSD.
 
+# Advanced button maps
+
+Main's OSD "Button/Key remap" (System or core menu, entry 3 of the
+controller section) and its "Advanced" list make **advanced button
+maps**[^main-advanced-menu]: chords of a pad's inputs that send keyboard
+keys, buttons of the same pad or buttons of the core, with an optional
+autofire. MiSTerStation edits them from BUTTON/KEY REMAP in a pad's menu
+(see [the menus](mister-system-menus.md)), byte-compatible with what Main
+reads and writes (`input_map/advanced.rs`).
+
+## Layout
+
+The file is the raw array Main keeps per device, `advancedButtonMap
+advanced_map[32]`, written whole by `input_advanced_save`: **768 bytes,
+32 entries of 24 bytes**, little-endian (ARM EABI: no
+padding)[^main-advanced-h]:
+
+| Offset | Field | Meaning |
+|---|---|---|
+| 0 | `uint32_t button_mask` | core buttons pressed: bit `n` is entry `n` of the per-core mapping (0-3 the d-pad right, left, down, up; 4.. the core's buttons in its `J` order) |
+| 4 | `uint16_t output_codes[4]` | 0-ended: keyboard keys (codes up to 256) or codes of the same pad (Main turns them into core buttons through the per-core mapping) |
+| 12 | `uint16_t input_codes[4]` | 0-ended: the pad's codes held together (a chord), in press order; codes up to 256 make a keyboard's map |
+| 20 | `int32_t autofire_idx` | autofire rate, an index in Main's rates (0: off) |
+
+Codes are Main's ([Codes](#codes): evdev `EV_KEY` codes, `KEY_EMU`
+axis directions for hats and sticks). The list ends at the first entry
+whose `input_codes[0]` is 0; the slots after it are zero.
+
+## Names and loading
+
+* `advanced_input_<id>[_m]_v1.map` while the menu core runs (Main's OSD
+  over the menu), `<core>_advanced_input_<id>[_m]_v1.map` in a core,
+  `<core>` being `user_io_get_core_name()`: the core's configuration
+  string name or the MRA's `setname` override, what Main writes to
+  `/tmp/CORENAME`; always in `config/inputs/`, no legacy
+  location[^main-advanced].
+* `input_advanced_load` runs at a device's first event after Main
+  started (Main restarts for each core): it reads the file into a zeroed
+  768-byte buffer; a missing **or empty** file instead converts the old
+  joystick-to-keyboard map `<core>_input_<id>_jk.map` (`MENU_input_...`
+  in the menu core; `load_map`: `config/inputs/`, then `config/`), one
+  entry per mapped code (`input_codes[0] = code`, `output_codes[0] =
+  key`)[^main-advanced-capture]. A core's file is the only one read in
+  that core: the menu's map does not apply to cores.
+* Saving writes the whole array (`FileSaveConfig`, the map emptied
+  included: a zero file stops the jk conversion); "Clear" (holding Menu
+  in the quick remap) deletes it (`input_advanced_clear`).
+
+`MapFiles::load_advanced` / `save_advanced` / `delete_advanced` do the
+same (atomic write, `inputs/` created); `AdvancedSource` tells whether the
+map came from the file, the jk map or nothing.
+
+## Editing rules
+
+`AdvancedMap` reproduces Main's list operations:
+
+* `save_entry` (`input_advanced_save_entry`, Main's "Done" and the end of
+  each quick remap): an entry without input, or without output and core
+  button, is deleted (a new one is dropped); a listed entry being edited
+  is stored in place; a new entry with the same inputs as a listed one,
+  in any order (`input_advanced_find_match`), replaces it; otherwise it
+  takes the first free slot, and is dropped when the 32 are used (Main
+  greys "New" out then).
+* `delete` (`input_advanced_delete`): the next entries move up.
+* The capture (`map_advanced_key`): codes in press order, a fifth
+  replacing the fourth, taken when the first input is released; Escape
+  clears. MiSTerStation's capture popup does the same with the pad's ES
+  inputs turned into Main's codes (`convert::Device::main_code`) and,
+  for the outputs, any keyboard's keys (SDL keycode to evdev code,
+  `keycodes::keycode_from_linux` reversed over 1..255).
+* Autofire names (`autofire_rate_names`): `autofire.cpp`'s
+  `parse_autofire_cfg` on the INI's `autofire_rates` (default
+  `10,15,30`): "disabled", then per comma-separated token the named
+  patterns `GUNFRONTIER` / `GAREGGA`, `0b` patterns ("custom"), or rates
+  `0 < hz <= 30` turned into a cycle of `ceil(60 / hz)` frames (2 to 64),
+  named `"<60 / cycle>hz"` with one decimal; Main's defaults when no token
+  is valid; an index past the rates shows "disabled"
+  (`get_autofire_rate_hz`)[^main-autofire].
+
+Main bugs not copied (marked "Main bug" in the code):
+
+* `advanced_convert_jkmap` writes one entry per mapped code without a
+  bound (past the 32 entries for a jk map with more codes) and reads a
+  short jk file into an uninitialized buffer: the first 32 codes are kept
+  and missing bytes are zero.
+* `input_advanced_delete` moves the entries up without clearing the
+  last slot: deleting from a full map left the last entry twice; the
+  freed slot is cleared.
+
+## Core names
+
+A core's name exists only while it runs (its configuration string), and
+it is not always its file name (the TurboGrafx-16 core is `TGFX16`).
+BUTTON/KEY REMAP therefore offers MAIN MENU, the cores named in mapping
+files of `config/inputs/` and `config/` (any device: names Main wrote,
+`MapFiles::mapped_cores`, one name per core whatever its case since the
+SD card's exFAT ignores it), and OTHER CORE (the name typed, at most 31
+bytes, no `/`, not `MENU`). The core's button names are also only known
+while it runs: CORE BUTTONS shows RIGHT, LEFT, DOWN, UP, then BUTTON 1 to
+28 in the core's order (Main shows the names, or the number for unnamed
+ones).
+
+When Main picks a change up: a core's file at the next start of that
+core (Main restarts for each core, which loads the map at the pad's
+first event); the menu core's file when Main restarts (it was loaded at
+the pad's first event in the menu).
+
 # Hookup
 
 * **Backend**: `EventSource::joystick_device(id) -> Option<(PathBuf,
@@ -433,6 +546,7 @@ to Main's OSD.
 | Saving a pad configuration | the busy popup's shared thread while it writes (none on the GUI thread) | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices` (about 2 KB), `device.bin`, `/dev/mem` (one page), `MiSTer.ini` (about 20 KB), one map (128 B) | one 128-byte file + temporary, directory `fsync` |
 | CONTROLLER SETTINGS opening (MiSTer mode, pads connected) | the busy popup's shared thread while it reads | 1 transient per pad | per pad: the `ioctl`s, `/proc/bus/input/devices`, two directory listings, the `gamecontrollerdb` files when no mapping file; `device.bin`, `/dev/mem` and `MiSTer.ini` once | only a confirmed reset deletes files (same thread) |
 | Unconfigured pad added | 0 (GUI thread) | 1 transient | the device's `ioctl`s, `/proc/bus/input/devices`, `device.bin`, `/dev/mem` and `MiSTer.ini` once, up to two map files (128 B); only for a pad without ES configuration | `es_input.cfg` when the mapping is used |
+| BUTTON/KEY REMAP | the busy popup's shared thread while it reads or writes | 1 transient | `device.bin`, `/dev/mem` and the INI once (autofire rates), two directory listings (core names), one 768-byte map (or the 2 KB jk map) | one 768-byte file + temporary, directory `fsync`, only when the user saves; or the file removed |
 | Outside MiSTer mode (feature on) | 0 | 0 | one setting lookup per save or unconfigured pad | 0 |
 
 Conversions allocate a few hundred bytes (SDL numbering of one device,
@@ -454,6 +568,13 @@ the skip list); nothing is kept between calls.
   write.
 
 # To validate on the DE10-Nano
+
+* Advanced maps: a remap made in Main's OSD (SNES: a pad button to a key,
+  L+R to two keys, a button to two core buttons with autofire) compared
+  byte for byte with the same remaps made in BUTTON/KEY REMAP; a remap
+  made here used in the core after it starts (keys typed, core buttons
+  pressed, autofire), shown and editable in Main's OSD "Advanced" list;
+  a jk map converted and saved; CLEAR ALL then the core without remaps.
 
 * Byte-for-byte: define a pad in Main's OSD, configure the same pad with
   the same buttons in MiSTerStation, compare the two `input_<id>_v3.map`
@@ -483,6 +604,11 @@ the skip list); nothing is kept between calls.
 [^main-menu]: Main_MiSTer menu.cpp (Define joystick buttons, joy_button_map, joy_ana_map)
 [^main-str]: Main_MiSTer str_util.cpp (str_hash)
 [^main-mra]: Main_MiSTer mra_loader.cpp (buttons names/default)
+[^main-advanced]: Main_MiSTer input.cpp at fb7d444c (advancedButtonMap handling)
+[^main-advanced-h]: Main_MiSTer input.h at fb7d444c (advancedButtonMap, ADVANCED_MAP_MAX)
+[^main-advanced-menu]: Main_MiSTer menu.cpp at fb7d444c (Button/Key remap)
+[^main-advanced-capture]: Main_MiSTer joymapping.cpp at fb7d444c (map_advanced_key, get_jkmap_name, load_map)
+[^main-autofire]: Main_MiSTer autofire.cpp at fb7d444c (autofire rates and their names)
 [^es-inputconfig]: EmulationStation InputConfig.cpp
 [^es-guiinputconfig]: EmulationStation GuiInputConfig.cpp
 [^sdl]: SDL 2.26.5 Linux joystick driver (button, axis and hat numbering)

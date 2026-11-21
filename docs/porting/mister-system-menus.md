@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:46:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T13:30:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -260,7 +260,7 @@ MiSTerStation everywhere[^decisions]), MISTER MAPPING (`DEFINED`, `MAIN'S
 DEFAULT`, `UNREADABLE`, `NOT A MISTER INPUT DEVICE` for a device the
 event source cannot describe), CONTROLLER `NOT CONNECTED` for a pad of
 `es_input.cfg`, PER-CORE MAPPINGS (count of the per-core files made in
-Main's OSD; A opens them), ARCADE GAME BUTTONS, then:
+Main's OSD; A opens them), ARCADE GAME BUTTONS, BUTTON/KEY REMAP, then:
 
 * DEFINE BUTTONS: ES's input configuration screen for the pad
   (`GuiInputConfig`, every input asked again); its OK writes
@@ -290,6 +290,38 @@ file (`core_map::default_core_map`, Main's quirk after a `-` name kept):
 core's own positional names (`jp`, used with `gamepad_defaults=1`) exist
 only while it runs, so they are not followed. An MRA without names says
 that its core's own names apply.
+
+BUTTON/KEY REMAP (`controllers/remap.rs`), Main's OSD "Button/Key
+remap" and its "Advanced" list (the advanced button maps,
+`[<core>_]advanced_input_<id>_v1.map`[^input]), in the style of
+Batocera's PAD TO KEYBOARD CONFIGURATION:
+
+* CORE: MAIN MENU (the menu core's map), each core named in a mapping
+  file of `config/inputs/` or `config/`, OTHER CORE... (its name typed,
+  as `/tmp/CORENAME` shows it; a name with `/`, starting with `.`, longer
+  than 31 bytes or `MENU` is refused).
+* The list (subtitle: `<pad> - <core>`): a row per remap, its inputs as
+  the label (ES's name of the input when the pad is connected and
+  configured, `D-PAD UP`, `L1`..., else its evdev name: `SOUTH`, `TL`,
+  `HAT0 RIGHT`, `AXIS 2+`) and `-> <keys or buttons>, CORE: <buttons>,
+  AUTOFIRE <rate>` under it; FROM THE OLD JOYSTICK-TO-KEYBOARD MAP when
+  Main would convert a `_jk.map`; NEW REMAP (a connected pad; NO MORE
+  REMAPS at 32; CONNECT THE CONTROLLER TO ADD REMAPS otherwise); CLEAR ALL
+  REMAPS (YES / NO).
+* A remap (EDIT REMAP / NEW REMAP): INPUTS (the capture popup: up to 4 of
+  the pad's inputs pressed together, taken on the first release; Escape
+  clears, another controller or 10 seconds without a press cancels),
+  SENDS (PRESS BUTTONS OR KEYS: the same capture with any keyboard's keys
+  too; ADD A KEYBOARD KEY from the list of KEYBOARD REMAP; CLEAR), CORE
+  BUTTONS (not for a keyboard's map: RIGHT, LEFT, DOWN, UP, BUTTON 1 to
+  28, A toggles ON / OFF), AUTOFIRE (Main's rates from `autofire_rates`),
+  DELETE (a listed remap). Leaving it stores it with Main's rules (an
+  incomplete new remap is dropped with a toast, the same inputs replace a
+  remap).
+* Leaving the list with changes asks SAVE THE CHANGES? (Batocera's
+  editor): YES writes the 768-byte map in the background, or removes the
+  file after CLEAR ALL REMAPS with nothing added (Main's "Clear"); NO
+  keeps the file as it was.
 
 KEYBOARD REMAP (subtitle: the keyboard), Main's "Remap keyboard"
 (`kbd_<id>.map` in `config/`, 256 bytes, `remap[from] = to`):
@@ -837,6 +869,8 @@ the waker posting one pump per burst.
 * A per-core mapping made in Main's OSD, deleted in PER-CORE MAPPINGS:
   the core follows the pad's mapping again; the ARCADE GAME BUTTONS of a
   game against what the core does with the pad.
+* BUTTON/KEY REMAP: see the advanced maps in [the input notes](mister-system-input.md)
+  ("To validate on the DE10-Nano").
 * KEYBOARD REMAP: the keyboard's id against Main's `kbd_<id>.map`, a
   remap made here used in a core and in Main's OSD, CLEAR ALL then the
   keyboard back to normal; a keyboard and a mouse receiver not mistaken
