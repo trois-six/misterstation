@@ -1450,7 +1450,7 @@ impl FileData {
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
         // ES's text for each value, with ES's backslashes added where it
         // would not hold (SEC-7, `expand_command`)
-        let expansion = expand_command(&template, |key| {
+        let lookup = |key: &str| {
             Some(match key {
                 "ROM" => PlaceholderValue::escaped_path(self.get_path()).path(),
                 // raw in ES: split at its blanks outside quotes (ES quirk)
@@ -1501,7 +1501,27 @@ impl FileData {
                 }
                 _ => return None,
             })
-        });
+        };
+        // each value computed once (its files written once), the command
+        // expanded again when Batocera's appended arguments follow it
+        let mut values: HashMap<String, Option<PlaceholderValue>> = HashMap::new();
+        let mut value = |key: &str| {
+            values
+                .entry(key.to_owned())
+                .or_insert_with(|| lookup(key))
+                .clone()
+        };
+        let mut expansion = expand_command(&template, &mut value);
+        if expansion.refused.is_none() {
+            let state_args = states
+                .as_ref()
+                .filter(|_| batocera && !has_state_placeholder(&template));
+            let suffix = appended_arguments(&expansion.command, launch_monitor(), state_args);
+            if !suffix.is_empty() {
+                template.push_str(&suffix);
+                expansion = expand_command(&template, &mut value);
+            }
+        }
         if let Some(refused) = &expansion.refused {
             log::error!(
                 "Launch of \"{}\" refused: its %{}% value cannot stand where the command \
@@ -1865,6 +1885,51 @@ pub struct LaunchCommand {
 /// (`%GAMEINFOXML%`, `%CONTROLLERSCONFIG%`, the error
 /// message of exit codes 250 and 299).
 const LAUNCH_TEMP_DIR: &str = "/tmp";
+
+thread_local! {
+    /// The monitor given with `--monitor` (Batocera's `MonitorID`, whose
+    /// default is -1 and which is never saved), -1 when none was given.
+    static LAUNCH_MONITOR: Cell<i32> = const { Cell::new(-1) };
+}
+
+/// `--monitor N`: games whose command holds ` -system ` get ` -monitor N`
+/// (L18). ES's own `MonitorID` (default 0) keeps placing the window.
+pub fn set_launch_monitor(monitor: i32) {
+    LAUNCH_MONITOR.with(|m| m.set(monitor));
+}
+
+pub(crate) fn launch_monitor() -> i32 {
+    LAUNCH_MONITOR.with(Cell::get)
+}
+
+/// Whether a template holds one of the save-state placeholders (E7): its
+/// arguments then go where the template puts them, not at the end.
+fn has_state_placeholder(template: &str) -> bool {
+    ["%STATE_SLOT%", "%STATE_FILE%", "%AUTOSAVE%", "%STATE_ARGS%"]
+        .iter()
+        .any(|p| template.contains(p))
+}
+
+/// What Batocera's `getlaunchCommand` appends to the expanded `command`,
+/// as template text: ` -monitor N` when a monitor was given (`monitor` >=
+/// 0) and the command holds ` -system ` (L18), then, with `states` (a
+/// Batocera installation), ` %STATE_ARGS%` when the launch has save-state
+/// arguments (K6, `SaveState::setupSaveState`), so that the state file
+/// gets the same escaping as the placeholder (SEC-7).
+fn appended_arguments(
+    command: &str,
+    monitor: i32,
+    states: Option<&crate::app::save_states::LaunchPlaceholders<'_>>,
+) -> String {
+    let mut suffix = String::new();
+    if monitor >= 0 && command.contains(" -system ") {
+        suffix.push_str(&format!(" -monitor {monitor}"));
+    }
+    if states.is_some_and(crate::app::save_states::LaunchPlaceholders::has_arguments) {
+        suffix.push_str(" %STATE_ARGS%");
+    }
+    suffix
+}
 
 /// The system configuration key of the startup game's path (E10).
 pub const STARTUP_GAME_PATH_KEY: &str = "global.bootgame.path";

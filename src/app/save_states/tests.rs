@@ -493,6 +493,12 @@ fn incremental_settings() {
 /// Loads a `snes` system with a libretro emulator and its states folder
 /// `<home>/../saves/snes`, writes `es_savestates.cfg`.
 fn emulator_system(env: &Env, files: &[&str]) -> (SystemDataRef, String) {
+    emulator_system_with(env, files, "")
+}
+
+/// [`emulator_system`] whose emulator has its own `command` (none when
+/// empty).
+fn emulator_system_with(env: &Env, files: &[&str], command: &str) -> (SystemDataRef, String) {
     reset();
     for f in files {
         env.write(&format!("snes/{f}"), "");
@@ -509,7 +515,14 @@ fn emulator_system(env: &Env, files: &[&str]) -> (SystemDataRef, String) {
         env,
         &[(
             "snes",
-            "<emulators><emulator name=\"libretro\"><cores><core default=\"true\">snes9x</core></cores></emulator></emulators>",
+            &format!(
+                "<emulators><emulator name=\"libretro\"{}><cores><core default=\"true\">snes9x</core></cores></emulator></emulators>",
+                if command.is_empty() {
+                    String::new()
+                } else {
+                    format!(" command=\"{command}\"")
+                }
+            ),
         )],
     );
     let saves = format!(
@@ -755,6 +768,170 @@ fn menu_rows_need_save_states() {
         ""
     );
     assert_eq!(crate::core::system_conf::get("global.savestates"), "");
+    reset();
+    unload_systems();
+}
+
+#[test]
+fn batocera_installations_append_the_state_arguments() {
+    let env = setup();
+    let (system, saves) = emulator_system_with(
+        &env,
+        &["Mario.nes", "Zelda.nes"],
+        "emulatorlauncher -system %SYSTEM% -rom %ROM%",
+    );
+    touch(&saves, &["Mario.state1", "Mario.state.auto"]);
+    let mario = game(&system, "Mario");
+    // (the layouts read before the installation changes the folders)
+    assert!(is_enabled(&mario));
+    crate::core::installation::set_batocera_for_test(true);
+    let rom = crate::core::utils::file_system_util::get_escaped_path(mario.get_path());
+    let base = format!("emulatorlauncher -system snes -rom {rom}");
+
+    // a plain launch: the next free slot (incremental layout)
+    assert_eq!(
+        mario.launch_command().command,
+        format!("{base} -state_slot 2")
+    );
+    // a game without states: nothing
+    let zelda = game(&system, "Zelda");
+    let zelda_rom = crate::core::utils::file_system_util::get_escaped_path(zelda.get_path());
+    assert_eq!(
+        zelda.launch_command().command,
+        format!("emulatorlauncher -system snes -rom {zelda_rom}")
+    );
+
+    // AUTO SAVE/LOAD on: the auto save
+    crate::core::system_conf::set("global.autosave", "1");
+    assert_eq!(
+        mario.launch_command().command,
+        format!("{base} -state_slot 2 -state_file \"{saves}/Mario.state.auto\"")
+    );
+    crate::core::system_conf::set("global.autosave", "");
+
+    // START NEW GAME
+    launch_from(&mario, SaveState::pseudo(SLOT_NEW_GAME));
+    take_launched_for_tests();
+    assert_eq!(
+        mario.launch_command().command,
+        format!("{base} -autosave 0 -state_slot 2")
+    );
+
+    // a state chosen in the picker, not incremental: its own slot
+    crate::core::system_conf::set("global.incrementalsavestates", "0");
+    let slot1 = get_save_states(&mario)
+        .into_iter()
+        .find(|s| s.slot == 1)
+        .unwrap();
+    launch_from(&mario, (*slot1).clone());
+    take_launched_for_tests();
+    assert_eq!(
+        mario.launch_command().command,
+        format!("{base} -state_slot 1 -state_file \"{saves}/Mario.state1\"")
+    );
+    crate::core::system_conf::set("global.incrementalsavestates", "");
+
+    // a template placing the arguments itself: nothing appended
+    crate::core::installation::set_batocera_for_test(false);
+    let (system, _) = emulator_system_with(
+        &env,
+        &["Mario.nes"],
+        "emulatorlauncher -system %SYSTEM% %STATE_ARGS% -rom %ROM%",
+    );
+    let mario = game(&system, "Mario");
+    assert!(is_enabled(&mario));
+    crate::core::installation::set_batocera_for_test(true);
+    assert_eq!(
+        mario.launch_command().command,
+        format!("emulatorlauncher -system snes -state_slot 2 -rom {rom}")
+    );
+
+    // not a Batocera installation: ES's command (E7)
+    crate::core::installation::set_batocera_for_test(false);
+    let (system, _) = emulator_system_with(
+        &env,
+        &["Mario.nes"],
+        "emulatorlauncher -system %SYSTEM% -rom %ROM%",
+    );
+    let mario = game(&system, "Mario");
+    assert_eq!(mario.launch_command().command, base);
+
+    reset();
+    unload_systems();
+}
+
+#[test]
+fn a_state_file_appended_is_escaped_as_the_placeholder() {
+    let env = setup();
+    let (system, saves) = emulator_system_with(
+        &env,
+        &["M$x.nes"],
+        "emulatorlauncher -system %SYSTEM% -rom %ROM%",
+    );
+    touch(&saves, &["M$x.state1"]);
+    let m = game(&system, "M$x");
+    assert!(is_enabled(&m));
+    crate::core::installation::set_batocera_for_test(true);
+    let rom = crate::core::utils::file_system_util::get_escaped_path(m.get_path());
+    crate::core::system_conf::set("global.incrementalsavestates", "0");
+    let slot1 = get_save_states(&m)
+        .into_iter()
+        .find(|s| s.slot == 1)
+        .unwrap();
+    launch_from(&m, (*slot1).clone());
+    take_launched_for_tests();
+    // Batocera's `"<path>"`, its `$` given a backslash (SEC-7)
+    assert_eq!(
+        m.launch_command().command,
+        format!(
+            "emulatorlauncher -system snes -rom {rom} -state_slot 1 -state_file \"{saves}/M\\$x.state1\""
+        )
+    );
+    crate::core::system_conf::set("global.incrementalsavestates", "");
+    reset();
+    unload_systems();
+}
+
+#[test]
+fn a_monitor_given_comes_before_the_state_arguments() {
+    let env = setup();
+    let (system, _) = emulator_system_with(
+        &env,
+        &["Mario.nes"],
+        "emulatorlauncher -system %SYSTEM% -rom %ROM%",
+    );
+    let saves = format!(
+        "{}/saves/snes",
+        crate::core::utils::file_system_util::get_parent(
+            &crate::core::utils::file_system_util::get_home_path()
+        )
+    );
+    touch(&saves, &["Mario.state1"]);
+    let mario = game(&system, "Mario");
+    let rom = crate::core::utils::file_system_util::get_escaped_path(mario.get_path());
+    let base = format!("emulatorlauncher -system snes -rom {rom}");
+    assert!(is_enabled(&mario));
+
+    // no --monitor (Batocera's -1): nothing
+    assert_eq!(mario.launch_command().command, base);
+
+    // --monitor 1: ` -monitor 1` on every installation (L18)
+    crate::app::file_data::set_launch_monitor(1);
+    assert_eq!(mario.launch_command().command, format!("{base} -monitor 1"));
+    // Batocera's order: the monitor, then the save-state arguments
+    crate::core::installation::set_batocera_for_test(true);
+    assert_eq!(
+        mario.launch_command().command,
+        format!("{base} -monitor 1 -state_slot 2")
+    );
+    crate::core::installation::set_batocera_for_test(false);
+
+    // a command without ` -system `: nothing
+    let (system, _) = emulator_system_with(&env, &["Mario.nes"], "emu %ROM% -system");
+    let mario = game(&system, "Mario");
+    assert_eq!(mario.launch_command().command, format!("emu {rom} -system"));
+    crate::app::file_data::set_launch_monitor(-1);
+
     reset();
     unload_systems();
 }

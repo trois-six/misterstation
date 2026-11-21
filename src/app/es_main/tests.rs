@@ -138,6 +138,9 @@ fn geometry_options_set_the_settings() {
     assert_eq!(settings::get_int("ScreenOffsetY"), -20);
     assert_eq!(settings::get_int("ScreenRotate"), 3);
     assert_eq!(settings::get_int("MonitorID"), 1);
+    // Batocera (L18): the games' ` -monitor 1`
+    assert_eq!(crate::app::file_data::launch_monitor(), 1);
+    crate::app::file_data::set_launch_monitor(-1);
     assert!(settings::get_bool("Windowed"));
     assert!(settings::get_bool("FullscreenBorderless"));
 }

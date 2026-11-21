@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T00:11:20Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -14,6 +14,7 @@ sources:
   - { id: batocera-systemdata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemData.cpp, title: "Batocera SystemData.cpp" }
   - { id: batocera-input, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputManager.cpp, title: "Batocera InputManager.cpp" }
   - { id: batocera-main, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/main.cpp, title: "Batocera main.cpp" }
+  - { id: b43-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/FileData.cpp, title: "Batocera 43.1 FileData.cpp (getlaunchCommand)" }
   - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: "EmulationStation FileData.cpp" }
 ---
@@ -439,10 +440,34 @@ comparison](../es-reference.md)): 596 generated ROM paths (No-Intro and Redump s
   the error is logged and `%GAMEINFOXML%` is then empty). The paths stay
   `/tmp`, where Batocera's launcher expects them. Every atomic write now
   creates its temporary file this way.
-* Batocera's implicit additions (`-emulator`/`-core` for netplay clients,
-  `-monitor`, save-state arguments, `-lightgun`/`-wheel` flags) are not
-  added to commands: an ES command only changes through its own
-  placeholders.
+* Batocera's appended arguments[^b43-filedata], in its order, after the
+  command is expanded:
+  * ` -monitor N` (L18) when a monitor was given with `--monitor N` (N
+    0 or more) and the expanded command holds ` -system ` (Batocera's
+    `emulatorlauncher` commands), on every installation and in the stored
+    startup command too, as Batocera's `getlaunchCommand` does. Without
+    `--monitor` nothing is appended: Batocera's `MonitorID` defaults to
+    -1 and is never saved, while ES's own `MonitorID` (default 0, which
+    places the window) is kept apart (`file_data::set_launch_monitor`).
+  * On a Batocera installation, the save-state arguments (K6,
+    `SaveState::setupSaveState`): ` -state_slot <n>`, ` -state_file
+    "<path>"`, ` -autosave 0|1`, the same text as `%STATE_ARGS%`
+    ([save states notes](batocera-save-states-viewers.md)), unless the
+    template already places one of the save-state placeholders. They are
+    added as a ` %STATE_ARGS%` at the end of the template and the
+    template expanded again (each value computed once, its files written
+    once), so the state file gets the placeholder's SEC-7 handling
+    (Batocera's double quotes kept, ES's backslashes where its text would
+    not hold); the text is Batocera's byte for byte otherwise. Not in the
+    stored startup command (a slot fixed there would be written over at
+    every boot). Batocera's RetroArch copies around a launch (the state
+    copied over `state.auto` and back, the new slot's copy removed when
+    its MD5 did not change) are **not added**: an owner decision on them
+    is pending.
+  * The other implicit additions (`-emulator`/`-core` for netplay
+    clients outside a Batocera installation, `-lightgun`/`-wheel` flags)
+    are not added: elsewhere an ES command only changes through its own
+    placeholders.
 * `%CONTROLLERSCONFIG%` (E12): `controllers::assign_players` is
   Batocera's player assignment (`INPUT P<n>PATH`, then `INPUT P<n>GUID` +
   `INPUT P<n>NAME`, then `INPUT P<n>NAME`, then the free joysticks in path
@@ -698,3 +723,4 @@ folders.
 [^batocera-input]: Batocera InputManager.cpp
 [^batocera-main]: Batocera main.cpp
 [^es-filedata]: EmulationStation FileData.cpp
+[^b43-filedata]: Batocera 43.1 FileData.cpp (getlaunchCommand)

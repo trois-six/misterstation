@@ -228,6 +228,8 @@ pub fn parse_args(
                 let monitor = atoi(&argv[i + 1]);
                 i += 1; // skip the argument value
                 settings::set_int("MonitorID", monitor);
+                // Batocera: games launched with ` -system ` get it (L18)
+                crate::app::file_data::set_launch_monitor(monitor);
             }
             "--resolution" => {
                 if i + 2 >= argc {

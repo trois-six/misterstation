@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -107,9 +107,12 @@ closes, left / right move (no wrapping). About six tiles show on 16:9
 
 Emulator mode: Batocera appends `-state_slot`, `-state_file` and
 `-autosave` to every command (its `emulatorlauncher`) and switches
-`-emulator` / `-core` to a state's own[^b-ss]. ES commands are never
-changed (E7), so the same values are `<command>` placeholders, expanded
-only when the command holds them:
+`-emulator` / `-core` to a state's own[^b-ss]. On a Batocera
+installation the arguments are appended likewise (K6), after
+` -monitor N` when there is one, unless the template places them itself
+with a placeholder below ([launch notes](batocera-launch.md)). Elsewhere
+ES commands are never changed (E7), so the same values are `<command>`
+placeholders, expanded only when the command holds them:
 
 | Placeholder | Value |
 |---|---|
@@ -238,8 +241,8 @@ never enables it (decision).
 
 | Batocera | MiSTerStation | Why |
 |---|---|---|
-| Built-in RetroArch layout without `es_savestates.cfg`, state files copied over RetroArch's auto state, MD5 checks | no layout without the file; nothing copied | decision K1; E7 |
-| Arguments appended to every command | `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` placeholders | ES commands are never changed (E7) |
+| Built-in RetroArch layout without `es_savestates.cfg`, state files copied over RetroArch's auto state, MD5 checks | no layout without the file; nothing copied (the copies and MD5 checks of a launch are left out until the owner decides on them) | decision K1; E7 |
+| Arguments appended to every command | appended on a Batocera installation (K6); elsewhere `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` placeholders | ES commands are never changed (E7) |
 | States in temporary files, pages extracted to `/tmp` | pages rendered in memory, three at most | RAM on a MiSTer |
 | PDF through poppler's tools | `hayro`, feature `pdf` | decision: PC / Pi only; no external tool |
 | Picker and viewer slide in, grid scrolls | appear and turn at once | ES's menus appear at once; the software renderer |
@@ -267,7 +270,7 @@ Where the save states and viewers reach the application:
 | Where | What |
 |---|---|
 | `es_main::register_save_states_and_viewers`, next to `register_game_options` | `save_states::register` and `gui_image_viewer::register`: two pointers at startup |
-| `FileData::launch_command_in` | `LaunchPlaceholders`: a picked state of another emulator or core launches with that one's command (`emulator_core`, a test of the picked state only); `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` expanded when the command holds them (listed in `expand_command`'s table); empty in the stored startup command (LAUNCH THIS GAME AT STARTUP), whose Batocera counterpart has no save-state arguments |
+| `FileData::launch_command_in` | `LaunchPlaceholders`: a picked state of another emulator or core launches with that one's command (`emulator_core`, a test of the picked state only); `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` expanded when the command holds them (listed in `expand_command`'s table), and on a Batocera installation a ` %STATE_ARGS%` appended to a template without them when the launch has arguments (`LaunchPlaceholders::has_arguments`); empty in the stored startup command (LAUNCH THIS GAME AT STARTUP), whose Batocera counterpart has no save-state arguments |
 | `FileData::launch_game` | `on_game_ended` after the game, before `game-end`, for commands and MiSTer cores alike (Batocera's order) |
 | `ViewController::launch_ex`, after the "isn't a game" check | an image viewer system's item opens (`open_item`) instead of launching |
 | `GuiGameOptions` | a GAME MEDIA group first (`game_media_entries`: each entry opens its viewer, then the menu closes); in GAME, SAVESTATES instead of LAUNCH when the game keeps save states (the SAVESTATE MANAGER, then the menu closes)[^b-options] |
@@ -295,7 +298,11 @@ game has).
   case, the repository (screenshots, auto save, next free slot, renumber),
   MiSTer's four slots and legacy slot 1, the settings, emulator games end
   to end (placeholders, chosen state, end of game, copy, delete), no file
-  no states, MiSTer games, the picker before launch, the menu rows.
+  no states, MiSTer games, the picker before launch, the menu rows; K6:
+  the arguments appended on a Batocera installation (plain launch, auto
+  save, START NEW GAME, a chosen slot, a template placing them, none
+  elsewhere), a `$` in the state file given ES's backslash, and
+  ` -monitor N` before them.
 * `gui_save_state` tests: labels and order, moving, copy, delete, launch,
   close, layout.
 * `gui_image_viewer` tests: media types, CBZ pages (order, filters,

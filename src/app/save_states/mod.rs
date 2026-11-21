@@ -452,6 +452,12 @@ impl<'a> LaunchPlaceholders<'a> {
         })
     }
 
+    /// Whether the launch has save-state arguments (Batocera appends
+    /// nothing otherwise).
+    pub fn has_arguments(&self) -> bool {
+        self.with_args(|a| a.state_slot.is_some() || a.autosave.is_some())
+    }
+
     /// Batocera's text for [`value`](Self::value).
     #[cfg(test)]
     pub fn expand(&self, key: &str) -> Option<String> {
