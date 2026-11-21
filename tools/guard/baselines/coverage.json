@@ -5,13 +5,14 @@
  "tolerance": 0.003,
  "unit": "percent",
  "taken": {
-  "commit": "1249955c",
-  "at": "2026-11-20T23:27:00Z",
-  "note": "seeded from main (1249955c); to be taken again at the end of the performance wave"
+  "commit": "ad01c423",
+  "at": "2026-11-21T01:18:34Z",
+  "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+  "note": "seeded from integration/2026-11-21 (e3a73046); to be taken again at the end of the performance wave; measured while the_review_harness_grid_runs_nothing failed (SEC-7 bash case, reported)"
  },
  "values": {
-  "functions": 90.42,
-  "lines": 90.19,
-  "regions": 90.56
+  "functions": 90.37,
+  "lines": 90.46,
+  "regions": 90.77
  }
 }

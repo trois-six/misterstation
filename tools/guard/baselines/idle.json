@@ -5,15 +5,16 @@
  "tolerance": 0.25,
  "unit": "idle process",
  "taken": {
-  "commit": "1249955c",
-  "at": "2026-11-20T23:12:38Z",
-  "note": "seeded from main (1249955c); to be taken again at the end of the performance wave"
+  "commit": "6bb4402e",
+  "at": "2026-11-21T00:27:20Z",
+  "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+  "note": "seeded from integration/2026-11-21 (e3a73046); to be taken again at the end of the performance wave"
  },
  "values": {
   "cpu_ms_per_s": 18.0,
-  "fds": 8,
-  "rss_kb": 31300,
+  "fds": 7,
+  "rss_kb": 31048,
   "threads": 3,
-  "wakeups_per_s": 482.6
+  "wakeups_per_s": 537.0
  }
 }
