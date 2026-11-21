@@ -3033,6 +3033,12 @@ msgstr "Nainstalováno"
 msgid "LOADING..."
 msgstr "Načítání..."
 
+msgid "RIGHT"
+msgstr "PRAVÁ"
+
+msgid "LEFT"
+msgstr "LEVÁ"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Načtení poslední pozice uložení při spuštění hry a uložení pozice při ukončení hry."

@@ -1251,6 +1251,12 @@ msgstr "RECÈRCA DE RET WIFI..."
 msgid "LOADING..."
 msgstr "Cargament..."
 
+msgid "RIGHT"
+msgstr "DRECHA"
+
+msgid "LEFT"
+msgstr "ESQUÈRRA"
+
 #. Batocera 43.1: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"

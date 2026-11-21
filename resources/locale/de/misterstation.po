@@ -6011,6 +6011,12 @@ msgstr ""
 "LINUX WURDE NICHT AKTUALISIERT; AN DER INSTALLATION WURDE NICHTS GEÄNDERT.\n"
 "{}"
 
+msgid "RIGHT"
+msgstr "RECHTS"
+
+msgid "LEFT"
+msgstr "LINKS"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Laden des aktuellsten Speicherstands bei Spielstart und automatisches Speichern des Spielstandes bei Spielende."

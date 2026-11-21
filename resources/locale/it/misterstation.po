@@ -5992,6 +5992,12 @@ msgstr ""
 "LINUX NON È STATO AGGIORNATO; NULLA DI CIÒ CHE È INSTALLATO È STATO MODIFICATO.\n"
 "{}"
 
+msgid "RIGHT"
+msgstr "DESTRA"
+
+msgid "LEFT"
+msgstr "SINISTRA"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Carica l'ultimo salvataggio al lancio del gioco e salva prima di uscire."

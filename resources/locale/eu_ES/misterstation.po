@@ -3434,6 +3434,12 @@ msgstr "Instalatuta"
 msgid "LOADING..."
 msgstr "Kargatzen..."
 
+msgid "RIGHT"
+msgstr "ESKUIN"
+
+msgid "LEFT"
+msgstr "EZKER"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Kargatu azken gordetako egoera jokoa abiaraztean, eta gorde egoera jokotik irtetean."

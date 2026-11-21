@@ -1930,6 +1930,12 @@ msgstr "מותקן"
 msgid "LOADING..."
 msgstr "טוען..."
 
+msgid "RIGHT"
+msgstr "ימין"
+
+msgid "LEFT"
+msgstr "שמאל"
+
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Allow public web access API using {}"

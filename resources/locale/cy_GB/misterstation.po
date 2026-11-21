@@ -1756,6 +1756,12 @@ msgstr "CHWILIO RHWYDWEITHIAU WIFI..."
 msgid "LOADING..."
 msgstr "Llwytho..."
 
+msgid "RIGHT"
+msgstr "DDE"
+
+msgid "LEFT"
+msgstr "CHWITH"
+
 msgid "GO TO LETTER"
 msgstr "EWCH I LLYTHYR"
 

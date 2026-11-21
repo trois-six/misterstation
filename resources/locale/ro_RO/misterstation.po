@@ -3443,6 +3443,12 @@ msgstr "Instalate"
 msgid "LOADING..."
 msgstr "Se încarcă..."
 
+msgid "RIGHT"
+msgstr "DREAPTA"
+
+msgid "LEFT"
+msgstr "STÂNGA"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Încarcă ultima stare salvată la lansarea jocului și salvează starea la închiderea acestuia."

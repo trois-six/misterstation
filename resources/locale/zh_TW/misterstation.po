@@ -3029,6 +3029,12 @@ msgstr "已安裝"
 msgid "LOADING..."
 msgstr "載入中..."
 
+msgid "RIGHT"
+msgstr "右"
+
+msgid "LEFT"
+msgstr "左"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "在遊戲啟動時載入最近的即時存檔，並在離開遊戲時儲存即時存檔。"
 

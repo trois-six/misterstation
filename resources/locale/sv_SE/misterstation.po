@@ -3436,6 +3436,12 @@ msgstr "Installerad"
 msgid "LOADING..."
 msgstr "Laddar..."
 
+msgid "RIGHT"
+msgstr "RÄTT"
+
+msgid "LEFT"
+msgstr "VÄNSTER"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Ladda senaste sparläget vid spelstart och spara läget när du avslutar spelet."

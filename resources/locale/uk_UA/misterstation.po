@@ -2093,6 +2093,12 @@ msgstr "Встановлені"
 msgid "LOADING..."
 msgstr "Завантаження..."
 
+msgid "RIGHT"
+msgstr "ПРАВОРУЧ"
+
+msgid "LEFT"
+msgstr "ЛІВОРУЧ"
+
 msgid "GO TO LETTER"
 msgstr "ПЕРЕЙТИ ДО ЛІТЕРИ"
 

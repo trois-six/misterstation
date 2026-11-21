@@ -3422,6 +3422,12 @@ msgstr "المثبتة"
 msgid "LOADING..."
 msgstr "جارِ التنزيل..."
 
+msgid "RIGHT"
+msgstr "يمين"
+
+msgid "LEFT"
+msgstr "يسار"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "تحميل آخر مِلف حفظ حين تشغيل اللعبة وحفظ حالة اللعبة حين الخروج."
 

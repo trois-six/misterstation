@@ -3015,6 +3015,12 @@ msgstr "Installert"
 msgid "LOADING..."
 msgstr "Laster..."
 
+msgid "RIGHT"
+msgstr "HØYRE"
+
+msgid "LEFT"
+msgstr "VENSTRE"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Last inn siste lagringstilstand ved spillstart og lagringstilstand når du avslutter spillet."

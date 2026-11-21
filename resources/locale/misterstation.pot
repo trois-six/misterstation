@@ -3852,6 +3852,9 @@ msgstr ""
 msgid "ARCADE GAME BUTTONS"
 msgstr ""
 
+msgid "BUTTON/KEY REMAP"
+msgstr ""
+
 msgid "DEFINE BUTTONS"
 msgstr ""
 
@@ -5852,6 +5855,128 @@ msgstr ""
 msgid ""
 "LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n"
 "{}"
+msgstr ""
+
+msgid "OTHER CORE..."
+msgstr ""
+
+msgid "A CORE NAME CANNOT CONTAIN '/' OR START WITH '.'"
+msgstr ""
+
+msgid ""
+"THE REMAPS COULD NOT BE READ:\n"
+"{}"
+msgstr ""
+
+msgid "FROM THE OLD JOYSTICK-TO-KEYBOARD MAP"
+msgstr ""
+
+msgid "SAVING WRITES THEM AS REMAPS"
+msgstr ""
+
+msgid "REMAPS"
+msgstr ""
+
+msgid "NO REMAP"
+msgstr ""
+
+msgid "CONNECT THE CONTROLLER TO ADD REMAPS"
+msgstr ""
+
+msgid "NO MORE REMAPS (32 AT MOST)"
+msgstr ""
+
+msgid "NEW REMAP"
+msgstr ""
+
+msgid "CLEAR EVERY REMAP OF '{}' FOR {}?"
+msgstr ""
+
+msgid "SAVE THE CHANGES?"
+msgstr ""
+
+msgid "REMAPS SAVED"
+msgstr ""
+
+msgid ""
+"THE REMAPS COULD NOT BE SAVED:\n"
+"{}"
+msgstr ""
+
+msgid "EDIT REMAP"
+msgstr ""
+
+msgid "INPUTS"
+msgstr ""
+
+msgid "UP TO 4 BUTTONS HELD TOGETHER ON THE CONTROLLER"
+msgstr ""
+
+msgid "CONNECT THE CONTROLLER TO CHANGE ITS INPUTS"
+msgstr ""
+
+msgid "SENDS"
+msgstr ""
+
+msgid "KEYBOARD KEYS OR BUTTONS OF THE SAME CONTROLLER"
+msgstr ""
+
+msgid "CORE BUTTONS"
+msgstr ""
+
+msgid "THE CORE'S D-PAD AND BUTTONS, IN THE CORE'S ORDER"
+msgstr ""
+
+msgid "AUTOFIRE"
+msgstr ""
+
+msgid "INCOMPLETE REMAP NOT ADDED"
+msgstr ""
+
+msgid "PRESS KEYS ON A KEYBOARD"
+msgstr ""
+
+msgid "PRESS BUTTONS OR KEYS"
+msgstr ""
+
+msgid "ADD A KEYBOARD KEY"
+msgstr ""
+
+msgid "KEY"
+msgstr ""
+
+msgid "CLEAR"
+msgstr ""
+
+msgid "RIGHT"
+msgstr ""
+
+msgid "LEFT"
+msgstr ""
+
+msgid "DOWN"
+msgstr ""
+
+msgid "UP"
+msgstr ""
+
+msgid "BUTTON {}"
+msgstr ""
+
+msgid "CORE: {}"
+msgstr ""
+
+msgid "AUTOFIRE {}"
+msgstr ""
+
+msgid ""
+"PRESS UP TO 4 BUTTONS ON '{}' OR KEYS ON A KEYBOARD TOGETHER, THEN RELEASE THEM.\n"
+"ESCAPE CLEARS. ANOTHER CONTROLLER CANCELS."
+msgstr ""
+
+msgid ""
+"PRESS UP TO 4 BUTTONS ON '{}' TOGETHER, THEN RELEASE THEM.\n"
+"ESCAPE CLEARS. ANOTHER CONTROLLER CANCELS."
 msgstr ""
 
 msgid "Load latest savestate on game launch and save state when exiting game."

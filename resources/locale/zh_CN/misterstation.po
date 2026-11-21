@@ -5963,6 +5963,12 @@ msgstr ""
 "LINUX 未更新；已安装的内容均未更改。\n"
 "{}"
 
+msgid "RIGHT"
+msgstr "右"
+
+msgid "LEFT"
+msgstr "左"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "在游戏启动时加载最新存档，在退出游戏时存档。"
 

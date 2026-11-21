@@ -3404,6 +3404,12 @@ msgstr "Nainštalované"
 msgid "LOADING..."
 msgstr "Načítavam..."
 
+msgid "RIGHT"
+msgstr "Vpravo"
+
+msgid "LEFT"
+msgstr "Vľavo"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Načítať najnovší uložený stav pri spustení hry a uložiť stav pri ukočení hry."

@@ -5960,6 +5960,12 @@ msgstr ""
 "리눅스가 업데이트되지 않았습니다. 설치된 항목은 바뀌지 않았습니다.\n"
 "{}"
 
+msgid "RIGHT"
+msgstr "오른쪽"
+
+msgid "LEFT"
+msgstr "왼쪽"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "게임 실행 시 최근 상태저장을 불러오고 종료 시 상태저장합니다."
 

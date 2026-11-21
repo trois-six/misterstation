@@ -3018,6 +3018,12 @@ msgstr "Đã cài đặt"
 msgid "LOADING..."
 msgstr "Đang nạp dữ liệu..."
 
+msgid "RIGHT"
+msgstr "PHẢI"
+
+msgid "LEFT"
+msgstr "TRÁI"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Tải điểm lưu mới nhất khi khởi chạy trò chơi và lưu trạng thái khi thoát khỏi trò chơi."

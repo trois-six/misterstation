@@ -3694,3 +3694,151 @@ msgstr "RETIRER {} DE DOWNLOADER.INI ? SES FICHIERS RESTENT SUR LA CARTE, LES MI
 # machine translation, to review
 msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
 msgstr "DOWNLOADER.INI NE DÉCLARE PLUS AUCUNE AUTRE BASE : DOWNLOADER UTILISE DE NOUVEAU DISTRIBUTION_MISTER."
+
+# machine translation, to review
+msgid "A CORE NAME CANNOT CONTAIN '/' OR START WITH '.'"
+msgstr "UN NOM DE CŒUR NE PEUT PAS CONTENIR '/' NI COMMENCER PAR '.'"
+
+# machine translation, to review
+msgid "ADD A KEYBOARD KEY"
+msgstr "AJOUTER UNE TOUCHE DU CLAVIER"
+
+# machine translation, to review
+msgid "AUTOFIRE {}"
+msgstr "TIR AUTOMATIQUE {}"
+
+# machine translation, to review
+msgid "AUTOFIRE"
+msgstr "TIR AUTOMATIQUE"
+
+# machine translation, to review
+msgid "BUTTON {}"
+msgstr "BOUTON {}"
+
+# machine translation, to review
+msgid "BUTTON/KEY REMAP"
+msgstr "RÉASSIGNATION BOUTONS/TOUCHES"
+
+# machine translation, to review
+msgid "CLEAR EVERY REMAP OF '{}' FOR {}?"
+msgstr "EFFACER TOUTES LES RÉASSIGNATIONS DE '{}' POUR {} ?"
+
+# machine translation, to review
+msgid "CLEAR"
+msgstr "EFFACER"
+
+# machine translation, to review
+msgid "CONNECT THE CONTROLLER TO ADD REMAPS"
+msgstr "BRANCHEZ LA MANETTE POUR AJOUTER DES RÉASSIGNATIONS"
+
+# machine translation, to review
+msgid "CONNECT THE CONTROLLER TO CHANGE ITS INPUTS"
+msgstr "BRANCHEZ LA MANETTE POUR CHANGER SES ENTRÉES"
+
+# machine translation, to review
+msgid "CORE BUTTONS"
+msgstr "BOUTONS DU CŒUR"
+
+# machine translation, to review
+msgid "CORE: {}"
+msgstr "CŒUR : {}"
+
+# machine translation, to review
+msgid "DOWN"
+msgstr "BAS"
+
+# machine translation, to review
+msgid "EDIT REMAP"
+msgstr "MODIFIER LA RÉASSIGNATION"
+
+# machine translation, to review
+msgid "FROM THE OLD JOYSTICK-TO-KEYBOARD MAP"
+msgstr "DEPUIS L'ANCIENNE ASSIGNATION MANETTE-CLAVIER"
+
+# machine translation, to review
+msgid "INCOMPLETE REMAP NOT ADDED"
+msgstr "RÉASSIGNATION INCOMPLÈTE NON AJOUTÉE"
+
+# machine translation, to review
+msgid "INPUTS"
+msgstr "ENTRÉES"
+
+# machine translation, to review
+msgid "KEY"
+msgstr "TOUCHE"
+
+# machine translation, to review
+msgid "KEYBOARD KEYS OR BUTTONS OF THE SAME CONTROLLER"
+msgstr "TOUCHES DU CLAVIER OU BOUTONS DE LA MÊME MANETTE"
+
+# machine translation, to review
+msgid "NEW REMAP"
+msgstr "NOUVELLE RÉASSIGNATION"
+
+# machine translation, to review
+msgid "NO MORE REMAPS (32 AT MOST)"
+msgstr "PLUS DE RÉASSIGNATION POSSIBLE (32 AU PLUS)"
+
+# machine translation, to review
+msgid "NO REMAP"
+msgstr "AUCUNE RÉASSIGNATION"
+
+# machine translation, to review
+msgid "OTHER CORE..."
+msgstr "AUTRE CŒUR..."
+
+# machine translation, to review
+msgid "PRESS BUTTONS OR KEYS"
+msgstr "APPUYER SUR DES BOUTONS OU DES TOUCHES"
+
+# machine translation, to review
+msgid "PRESS KEYS ON A KEYBOARD"
+msgstr "APPUYER SUR DES TOUCHES D'UN CLAVIER"
+
+# machine translation, to review
+msgid "PRESS UP TO 4 BUTTONS ON '{}' OR KEYS ON A KEYBOARD TOGETHER, THEN RELEASE THEM.\nESCAPE CLEARS. ANOTHER CONTROLLER CANCELS."
+msgstr "APPUYEZ ENSEMBLE SUR 4 BOUTONS AU PLUS DE '{}' OU TOUCHES D'UN CLAVIER, PUIS RELÂCHEZ-LES.\nÉCHAP EFFACE. UNE AUTRE MANETTE ANNULE."
+
+# machine translation, to review
+msgid "PRESS UP TO 4 BUTTONS ON '{}' TOGETHER, THEN RELEASE THEM.\nESCAPE CLEARS. ANOTHER CONTROLLER CANCELS."
+msgstr "APPUYEZ ENSEMBLE SUR 4 BOUTONS AU PLUS DE '{}', PUIS RELÂCHEZ-LES.\nÉCHAP EFFACE. UNE AUTRE MANETTE ANNULE."
+
+# machine translation, to review
+msgid "REMAPS SAVED"
+msgstr "RÉASSIGNATIONS ENREGISTRÉES"
+
+# machine translation, to review
+msgid "REMAPS"
+msgstr "RÉASSIGNATIONS"
+
+# machine translation, to review
+msgid "SAVE THE CHANGES?"
+msgstr "ENREGISTRER LES MODIFICATIONS ?"
+
+# machine translation, to review
+msgid "SAVING WRITES THEM AS REMAPS"
+msgstr "L'ENREGISTREMENT LES ÉCRIT COMME RÉASSIGNATIONS"
+
+# machine translation, to review
+msgid "SENDS"
+msgstr "ENVOIE"
+
+# machine translation, to review
+msgid "THE CORE'S D-PAD AND BUTTONS, IN THE CORE'S ORDER"
+msgstr "LA CROIX ET LES BOUTONS DU CŒUR, DANS L'ORDRE DU CŒUR"
+
+# machine translation, to review
+msgid "THE REMAPS COULD NOT BE READ:\n{}"
+msgstr "LES RÉASSIGNATIONS N'ONT PAS PU ÊTRE LUES :\n{}"
+
+# machine translation, to review
+msgid "THE REMAPS COULD NOT BE SAVED:\n{}"
+msgstr "LES RÉASSIGNATIONS N'ONT PAS PU ÊTRE ENREGISTRÉES :\n{}"
+
+# machine translation, to review
+msgid "UP TO 4 BUTTONS HELD TOGETHER ON THE CONTROLLER"
+msgstr "JUSQU'À 4 BOUTONS TENUS ENSEMBLE SUR LA MANETTE"
+
+# machine translation, to review
+msgid "UP"
+msgstr "HAUT"

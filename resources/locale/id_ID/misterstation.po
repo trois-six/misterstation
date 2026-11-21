@@ -3421,6 +3421,12 @@ msgstr "Terpasang"
 msgid "LOADING..."
 msgstr "Memuat..."
 
+msgid "RIGHT"
+msgstr "KANAN"
+
+msgid "LEFT"
+msgstr "KIRI"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Muat status terbaru di awal game dan simpan status di akhir game."
 

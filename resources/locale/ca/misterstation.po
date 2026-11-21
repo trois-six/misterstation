@@ -3440,6 +3440,12 @@ msgstr "Instal·lat"
 msgid "LOADING..."
 msgstr "Carregant..."
 
+msgid "RIGHT"
+msgstr "DRETA"
+
+msgid "LEFT"
+msgstr "ESQUERRA"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Carrega el darrer estat desat del joc a l'iniciar-lo i el desa al sortir."

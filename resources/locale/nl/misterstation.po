@@ -3427,6 +3427,12 @@ msgstr "Geïnstalleerd"
 msgid "LOADING..."
 msgstr "Laden..."
 
+msgid "RIGHT"
+msgstr "RECHTS"
+
+msgid "LEFT"
+msgstr "LINKS"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Laad de nieuwste savestate bij het starten van het spel en de savestate bij het afsluiten van het spel."

@@ -2549,6 +2549,12 @@ msgstr "Εγκατεστημενα"
 msgid "LOADING..."
 msgstr "Φορτωση..."
 
+msgid "RIGHT"
+msgstr "ΔΕΞΙΑ"
+
+msgid "LEFT"
+msgstr "ΑΡΙΣΤΕΡΑ"
+
 msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
 msgstr "ΘΕΛΕΤΕ ΝΑ ΓΥΡΙΣΕΤΕ ΤΗΝ ΟΘΟΝΗ ?"
 

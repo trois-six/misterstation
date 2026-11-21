@@ -3396,6 +3396,12 @@ msgstr "Telepített"
 msgid "LOADING..."
 msgstr "Betöltés..."
 
+msgid "RIGHT"
+msgstr "JOBB"
+
+msgid "LEFT"
+msgstr "BAL"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Töltse be a legújabb mentési állapotot a játék indításakor, és mentse az állapotot a játékból való kilépéskor."

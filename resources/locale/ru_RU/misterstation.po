@@ -5994,6 +5994,12 @@ msgstr ""
 "LINUX НЕ ОБНОВЛЁН; УСТАНОВЛЕННАЯ СИСТЕМА НЕ ИЗМЕНЕНА.\n"
 "{}"
 
+msgid "RIGHT"
+msgstr "ВПРАВО"
+
+msgid "LEFT"
+msgstr "ВЛЕВО"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Загружает последнее сохранение при запуске игры и сохраняет при выходе из игры."

@@ -5976,6 +5976,12 @@ msgstr ""
 "LINUX は更新されませんでした。インストール済みのものは何も変更されていません。\n"
 "{}"
 
+msgid "RIGHT"
+msgstr "右"
+
+msgid "LEFT"
+msgstr "左"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "ゲーム開始時にステートを読込み、終了時にステートセーブします"
 

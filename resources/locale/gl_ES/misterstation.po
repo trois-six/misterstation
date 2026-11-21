@@ -3427,6 +3427,12 @@ msgstr "Instalado"
 msgid "LOADING..."
 msgstr "Cargando..."
 
+msgid "RIGHT"
+msgstr "DEREITA"
+
+msgid "LEFT"
+msgstr "ESQUERDA"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Carga a partida máis recente ao iniciar o xogo e gárdaa ao saír do xogo."

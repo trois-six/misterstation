@@ -2950,6 +2950,12 @@ msgstr "Installed"
 msgid "LOADING..."
 msgstr "Loading..."
 
+msgid "RIGHT"
+msgstr "RIGHT"
+
+msgid "LEFT"
+msgstr "LEFT"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Load latest savestate on game launch and save state when exiting game."
 

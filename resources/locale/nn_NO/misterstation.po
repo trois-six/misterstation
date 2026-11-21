@@ -543,6 +543,12 @@ msgstr "INNDATA"
 msgid "ENABLE WI-FI"
 msgstr "AKTIVER WI-FI"
 
+msgid "RIGHT"
+msgstr "HØYRE"
+
+msgid "LEFT"
+msgstr "VENSTRE"
+
 #. Batocera 43.1: MENU
 msgid "menu"
 msgstr "MENY"
