@@ -3396,13 +3396,13 @@ msgstr "Krajina WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "Hľadám Wi-Fi siete..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Načítavam..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Nainštalované"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Načítavam..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

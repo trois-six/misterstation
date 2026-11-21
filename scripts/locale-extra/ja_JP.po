@@ -3257,3 +3257,55 @@ msgstr "MAIN_MISTER が無視するオプション"
 # machine translation, to review
 msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
 msgstr "この MAIN_MISTER が知らないオプション：入力ミス、または別リリースのオプション"
+
+# machine translation, to review
+msgid "OPTIONAL DATABASES"
+msgstr "オプションのデータベース"
+
+# machine translation, to review
+msgid "CORES"
+msgstr "コア"
+
+# machine translation, to review
+msgid "BIOS AND ROMS"
+msgstr "BIOSとROM"
+
+# machine translation, to review
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "{}をDOWNLOADER.INIに追加しますか？ファイルは「更新 開始」でインストールされます。"
+
+# machine translation, to review
+msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
+msgstr "{}は{}に記載されており、DOWNLOADER.INIにはありません：ここでは削除できません。"
+
+# machine translation, to review
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{}を追加しました：「更新 開始」でインストールします"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE DOWNLOADER.INI:\n"
+"{}"
+msgstr ""
+"DOWNLOADER.INIを変更できませんでした：\n"
+"{}"
+
+# machine translation, to review
+msgid "{} REMOVED"
+msgstr "{}を削除しました"
+
+# machine translation, to review
+msgid "{} IS ALSO LISTED IN A DROP-IN FILE: DOWNLOADER STILL INSTALLS IT."
+msgstr "{}はドロップインファイルにも記載されています：DOWNLOADERは引き続きインストールします。"
+
+# machine translation, to review
+msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
+msgstr "MISTERコミュニティのオプションのデータベースを追加・削除"
+
+# machine translation, to review
+msgid "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
+msgstr "{}をDOWNLOADER.INIから削除しますか？ファイルはカードに残り、今後の更新では変更されません。"
+
+# machine translation, to review
+msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
+msgstr "DOWNLOADER.INIに他のデータベースがありません：DOWNLOADERは再びDISTRIBUTION_MISTERを使用します。"

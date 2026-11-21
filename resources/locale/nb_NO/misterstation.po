@@ -3007,13 +3007,13 @@ msgstr "AKTIVER WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SØKER WI-FI-NETTVERK..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Laster..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Installert"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Laster..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

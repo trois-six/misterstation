@@ -3021,13 +3021,13 @@ msgstr "啟用 WI-FI 無線網絡"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "搜尋 WI-FI 網路..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "載入中..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "已安裝"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "載入中..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "在遊戲啟動時載入最近的即時存檔，並在離開遊戲時儲存即時存檔。"

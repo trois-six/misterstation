@@ -3414,13 +3414,13 @@ msgstr "دولة الواي فاي"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "جارِ البحث عن شبكة WIFI..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "جارِ التنزيل..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "المثبتة"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "جارِ التنزيل..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "تحميل آخر مِلف حفظ حين تشغيل اللعبة وحفظ حالة اللعبة حين الخروج."

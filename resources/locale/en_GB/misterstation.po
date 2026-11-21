@@ -2942,13 +2942,13 @@ msgstr "ENABLE WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SEARCHING WI-FI NETWORKS..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Loading..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Installed"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Loading..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Load latest savestate on game launch and save state when exiting game."

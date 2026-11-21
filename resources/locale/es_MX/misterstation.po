@@ -3434,13 +3434,13 @@ msgstr "PAÍS DE LA RED INALAMBRICA"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "BUSCANDO REDES INALÁMBRICAS..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Cargando..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Instalado"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Cargando..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

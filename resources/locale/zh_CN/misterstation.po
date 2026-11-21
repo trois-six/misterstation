@@ -5311,6 +5311,58 @@ msgstr ""
 "无法恢复之前的网络设置：\n"
 "{}"
 
+msgid "OPTIONAL DATABASES"
+msgstr "可选数据库"
+
+msgid "CORES"
+msgstr "核心"
+
+msgid "BIOS AND ROMS"
+msgstr "BIOS 和 ROM"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+msgid "NOT INSTALLED"
+msgstr "未安装"
+
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "已安装"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "正在进行更新：请在其结束后重试。"
+
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "将 {} 添加到 DOWNLOADER.INI？之后“开始更新”会安装其文件。"
+
+msgid ""
+"REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
+msgstr "从 DOWNLOADER.INI 移除 {}？其文件保留在存储卡上，更新不再修改它们。"
+
+msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
+msgstr "{} 列在 {} 中，而不在 DOWNLOADER.INI 中：无法在此移除。"
+
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "已添加 {}：请“开始更新”以安装"
+
+msgid ""
+"COULD NOT CHANGE DOWNLOADER.INI:\n"
+"{}"
+msgstr ""
+"无法修改 DOWNLOADER.INI：\n"
+"{}"
+
+msgid "{} REMOVED"
+msgstr "已移除 {}"
+
+msgid "{} IS ALSO LISTED IN A DROP-IN FILE: DOWNLOADER STILL INSTALLS IT."
+msgstr "{} 也列在一个附加文件中：DOWNLOADER 仍会安装它。"
+
+msgid ""
+"DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
+msgstr "DOWNLOADER.INI 已不含其他数据库：DOWNLOADER 将重新使用 DISTRIBUTION_MISTER。"
+
 msgid "THE DEFAULT PASSWORD"
 msgstr "默认密码"
 
@@ -5442,9 +5494,6 @@ msgstr ""
 
 msgid "SAMBA (FILE SHARING)"
 msgstr "SAMBA（文件共享）"
-
-msgid "NOT INSTALLED"
-msgstr "未安装"
 
 msgid "RUNNING, STARTED AT BOOT"
 msgstr "运行中，开机启动"
@@ -5750,8 +5799,8 @@ msgstr "核心、MAIN_MISTER 及 DOWNLOADER.INI 中的其他文件"
 msgid "DATABASES"
 msgstr "数据库"
 
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
+msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
+msgstr "添加或移除 MISTER 社区的可选数据库"
 
 msgid "{} TO {}"
 msgstr "{} 至 {}"
@@ -5824,10 +5873,6 @@ msgstr "立即重启 MISTER？"
 msgid "NOT MET"
 msgstr "未通过"
 
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "已安装"
-
 msgid "NEW VERSION"
 msgstr "新版本"
 
@@ -5897,9 +5942,6 @@ msgid ""
 msgstr ""
 "LINUX 系统将被替换，引导程序将被重写。在 MISTER 重启前请保持通电。建议先备份 SD 卡。\n"
 "立即安装 LINUX {}？"
-
-msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
-msgstr "正在进行更新：请在其结束后重试。"
 
 msgid ""
 "LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\n"

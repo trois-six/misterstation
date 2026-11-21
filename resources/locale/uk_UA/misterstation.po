@@ -2085,13 +2085,13 @@ msgstr "УВІМКНУТИ WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ПОШУК МЕРЕЖІ WIFI..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Завантаження..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Встановлені"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Завантаження..."
 
 msgid "GO TO LETTER"
 msgstr "ПЕРЕЙТИ ДО ЛІТЕРИ"

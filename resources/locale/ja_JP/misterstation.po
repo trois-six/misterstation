@@ -5324,6 +5324,58 @@ msgstr ""
 "以前のネットワーク設定に戻せませんでした:\n"
 "{}"
 
+msgid "OPTIONAL DATABASES"
+msgstr "オプションのデータベース"
+
+msgid "CORES"
+msgstr "コア"
+
+msgid "BIOS AND ROMS"
+msgstr "BIOSとROM"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+msgid "NOT INSTALLED"
+msgstr "未インストール"
+
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "インストール済"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "更新を実行中です: 終了後にもう一度お試しください。"
+
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "{}をDOWNLOADER.INIに追加しますか？ファイルは「更新 開始」でインストールされます。"
+
+msgid ""
+"REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
+msgstr "{}をDOWNLOADER.INIから削除しますか？ファイルはカードに残り、今後の更新では変更されません。"
+
+msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
+msgstr "{}は{}に記載されており、DOWNLOADER.INIにはありません：ここでは削除できません。"
+
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{}を追加しました：「更新 開始」でインストールします"
+
+msgid ""
+"COULD NOT CHANGE DOWNLOADER.INI:\n"
+"{}"
+msgstr ""
+"DOWNLOADER.INIを変更できませんでした：\n"
+"{}"
+
+msgid "{} REMOVED"
+msgstr "{}を削除しました"
+
+msgid "{} IS ALSO LISTED IN A DROP-IN FILE: DOWNLOADER STILL INSTALLS IT."
+msgstr "{}はドロップインファイルにも記載されています：DOWNLOADERは引き続きインストールします。"
+
+msgid ""
+"DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
+msgstr "DOWNLOADER.INIに他のデータベースがありません：DOWNLOADERは再びDISTRIBUTION_MISTERを使用します。"
+
 msgid "THE DEFAULT PASSWORD"
 msgstr "初期パスワード"
 
@@ -5455,9 +5507,6 @@ msgstr ""
 
 msgid "SAMBA (FILE SHARING)"
 msgstr "SAMBA (ファイル共有)"
-
-msgid "NOT INSTALLED"
-msgstr "未インストール"
 
 msgid "RUNNING, STARTED AT BOOT"
 msgstr "実行中、起動時に開始"
@@ -5763,8 +5812,8 @@ msgstr "コア、MAIN_MISTER、DOWNLOADER.INI のその他のファイル"
 msgid "DATABASES"
 msgstr "データベース"
 
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
+msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
+msgstr "MISTERコミュニティのオプションのデータベースを追加・削除"
 
 msgid "{} TO {}"
 msgstr "{} から {} へ"
@@ -5837,10 +5886,6 @@ msgstr "今すぐ MISTER を再起動しますか？"
 msgid "NOT MET"
 msgstr "未達成"
 
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "インストール済"
-
 msgid "NEW VERSION"
 msgstr "新しいバージョン"
 
@@ -5910,9 +5955,6 @@ msgid ""
 msgstr ""
 "LINUX システムが置き換えられ、ブートローダーが書き換えられます。再起動するまで MISTER の電源を切らないでください。SD カードのバックアップをおすすめします。\n"
 "今すぐ LINUX {} をインストールしますか？"
-
-msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
-msgstr "更新を実行中です: 終了後にもう一度お試しください。"
 
 msgid ""
 "LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\n"

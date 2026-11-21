@@ -3264,3 +3264,55 @@ msgstr "ПАРАМЕТРЫ, КОТОРЫЕ MAIN_MISTER ИГНОРИРУЕТ"
 # machine translation, to review
 msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
 msgstr "НЕИЗВЕСТНЫ ЭТОМУ MAIN_MISTER: ОПЕЧАТКА ИЛИ ПАРАМЕТР ДРУГОЙ ВЕРСИИ"
+
+# machine translation, to review
+msgid "OPTIONAL DATABASES"
+msgstr "ДОПОЛНИТЕЛЬНЫЕ БАЗЫ ДАННЫХ"
+
+# machine translation, to review
+msgid "CORES"
+msgstr "ЯДРА"
+
+# machine translation, to review
+msgid "BIOS AND ROMS"
+msgstr "BIOS И ROM"
+
+# machine translation, to review
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "ДОБАВИТЬ {} В DOWNLOADER.INI? ЕЁ ФАЙЛЫ УСТАНОВИТ ЗАПУСК ОБНОВЛЕНИЯ."
+
+# machine translation, to review
+msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
+msgstr "{} УКАЗАНА В {}, А НЕ В DOWNLOADER.INI: ЗДЕСЬ ЕЁ НЕЛЬЗЯ УДАЛИТЬ."
+
+# machine translation, to review
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{} ДОБАВЛЕНА: ЗАПУСТИТЕ ОБНОВЛЕНИЕ, ЧТОБЫ УСТАНОВИТЬ ЕЁ"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE DOWNLOADER.INI:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ИЗМЕНИТЬ DOWNLOADER.INI:\n"
+"{}"
+
+# machine translation, to review
+msgid "{} REMOVED"
+msgstr "{} УДАЛЕНА"
+
+# machine translation, to review
+msgid "{} IS ALSO LISTED IN A DROP-IN FILE: DOWNLOADER STILL INSTALLS IT."
+msgstr "{} ТАКЖЕ УКАЗАНА В ДОПОЛНИТЕЛЬНОМ ФАЙЛЕ: DOWNLOADER ПО-ПРЕЖНЕМУ ЕЁ УСТАНАВЛИВАЕТ."
+
+# machine translation, to review
+msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
+msgstr "ДОБАВИТЬ ИЛИ УДАЛИТЬ ДОПОЛНИТЕЛЬНЫЕ БАЗЫ ДАННЫХ СООБЩЕСТВА MISTER"
+
+# machine translation, to review
+msgid "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
+msgstr "УДАЛИТЬ {} ИЗ DOWNLOADER.INI? ЕЁ ФАЙЛЫ ОСТАНУТСЯ НА КАРТЕ, ОБНОВЛЕНИЯ БОЛЬШЕ НЕ БУДУТ ИХ МЕНЯТЬ."
+
+# machine translation, to review
+msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
+msgstr "В DOWNLOADER.INI НЕТ ДРУГИХ БАЗ ДАННЫХ: DOWNLOADER СНОВА ИСПОЛЬЗУЕТ DISTRIBUTION_MISTER."

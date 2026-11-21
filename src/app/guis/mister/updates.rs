@@ -11,6 +11,9 @@
 //!   must restart before a game starts (Main could only cold-reset the
 //!   board): the menu asks to restart now, and keeps a RESTART MISTER
 //!   entry until then.
+//! * OPTIONAL DATABASES (`optional_databases.rs`): Batocera's content
+//!   downloader, the well-known optional databases added to or removed
+//!   from `downloader.ini`; START UPDATE installs them.
 //! * LINUX UPDATE (cargo feature `mister-linux-update`): every safeguard
 //!   of the updater is shown with its state (memory, free space, boot
 //!   disk layout, checksums, previous system kept, bootloader read back,
@@ -27,7 +30,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::system_screen::{self, Loaded};
 use crate::app::guis::gui_settings::GuiSettings;
+use crate::app::mister::system::update::catalog::{CATALOG, CatalogDb};
 use crate::app::mister::system::update::check::{self, CheckReport, DbState};
+use crate::app::mister::system::update::ini_edit::{self, Removed};
 use crate::app::mister::system::update::{
     self, Job, RebootAdvice, Setup, TaskResult, UpdateOutcome, UpdateTask, config,
 };
@@ -119,6 +124,13 @@ pub trait UpdatesBackend: Send + Sync {
     fn cancel(&self);
     /// Restarts the system through init.
     fn restart(&self) -> Result<(), String>;
+    /// Where each optional database (`catalog::CATALOG`, same order) is
+    /// listed (background).
+    fn optional_databases(&self) -> super::optional_databases::Places;
+    /// Adds an optional database to `downloader.ini` (background).
+    fn add_database(&self, db: &'static CatalogDb) -> Result<(), String>;
+    /// Removes an optional database from `downloader.ini` (background).
+    fn remove_database(&self, db: &'static CatalogDb) -> Result<Removed, String>;
     /// Checks the Linux update's preconditions (background).
     #[cfg(any(feature = "mister-linux-update", test))]
     fn linux_checks(&self, release: &Release) -> LinuxChecks;
@@ -192,6 +204,37 @@ impl UpdatesBackend for SystemUpdates {
 
     fn restart(&self) -> Result<(), String> {
         update::reboot_via_init().map_err(|e| e.to_string())
+    }
+
+    fn optional_databases(&self) -> super::optional_databases::Places {
+        let setup = Setup::system();
+        let base = setup.roots.media_fat.to_string_lossy().into_owned();
+        let c = config::read(&setup.ini, &base).map_err(|e| e.to_string())?;
+        Ok(CATALOG
+            .iter()
+            .map(|d| ini_edit::place(&c, d.section))
+            .collect())
+    }
+
+    fn add_database(&self, db: &'static CatalogDb) -> Result<(), String> {
+        let setup = Setup::system();
+        let base = setup.roots.media_fat.to_string_lossy().into_owned();
+        // under the run lock: not while Downloader or Update_All runs
+        update::with_run_lock(&setup, || {
+            ini_edit::add_database(&setup.ini, &base, db.section, db.db_url)
+        })
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+    }
+
+    fn remove_database(&self, db: &'static CatalogDb) -> Result<Removed, String> {
+        let setup = Setup::system();
+        let base = setup.roots.media_fat.to_string_lossy().into_owned();
+        update::with_run_lock(&setup, || {
+            ini_edit::remove_database(&setup.ini, &base, db.section)
+        })
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
     }
 
     #[cfg(any(feature = "mister-linux-update", test))]
@@ -449,6 +492,22 @@ fn build(
     }
 
     s.add_group(tr("DATABASES"));
+    let optional = tr("ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY");
+    if running.is_some() {
+        system_screen::add_info(s, tr("OPTIONAL DATABASES"), optional, "");
+    } else {
+        let backend = backend.clone();
+        s.add_with_description(
+            tr("OPTIONAL DATABASES"),
+            optional,
+            Some(crate::core::components::menu_component::make_arrow()),
+            Some(std::rc::Rc::new(move || {
+                super::optional_databases::open(backend.clone());
+            })),
+            false,
+            false,
+        );
+    }
     match &overview.databases {
         Ok(dbs) => {
             for (id, description) in dbs {
@@ -582,7 +641,7 @@ fn finished(outcome: Outcome) {
 }
 
 /// Reloads the screen if it is open.
-fn refresh_screen() {
+pub(super) fn refresh_screen() {
     let screen = with_state(|s| s.screen.clone()).flatten();
     if let Some(screen) = screen
         && screen.gui().is_some()
@@ -875,6 +934,7 @@ mod tests {
     use crate::app::guis::gui_settings::test_util::Env;
     use crate::app::guis::mister::system_screen::test_util::*;
     use crate::app::mister::system::update::importer::{InstalledDb, Report};
+    use crate::app::mister::system::update::ini_edit::Place;
 
     #[derive(Default)]
     struct FakeUpdates {
@@ -884,9 +944,32 @@ mod tests {
         calls: Mutex<Vec<String>>,
         checks_ok: Mutex<bool>,
         reboot_pending: Mutex<bool>,
+        /// The optional databases' places (empty: JTCORES in
+        /// `downloader.ini`, BIOS in a drop-in, the others absent).
+        places: Mutex<Vec<Place>>,
     }
 
     impl FakeUpdates {
+        fn places(&self) -> std::sync::MutexGuard<'_, Vec<Place>> {
+            let mut places = self.places.lock().unwrap();
+            if places.is_empty() {
+                *places = CATALOG
+                    .iter()
+                    .map(|d| match d.section {
+                        "jtcores" => Place::Main,
+                        "bios_db" => Place::DropIn("/media/fat/downloader_bios_db.ini".into()),
+                        _ => Place::Absent,
+                    })
+                    .collect();
+            }
+            places
+        }
+
+        fn set_place(&self, db: &CatalogDb, place: Place) {
+            let i = CATALOG.iter().position(|d| d == db).unwrap();
+            self.places()[i] = place;
+        }
+
         fn finish(&self, outcome: Outcome) {
             let done = self.done.lock().unwrap().take().unwrap();
             done(outcome);
@@ -898,10 +981,18 @@ mod tests {
         fn overview(&self) -> Overview {
             Overview {
                 linux_version: "260912".into(),
-                databases: Ok(vec![
-                    ("distribution_mister".into(), "MiSTer Distribution".into()),
-                    ("jtcores".into(), String::new()),
-                ]),
+                databases: Ok(std::iter::once((
+                    "distribution_mister".to_owned(),
+                    "MiSTer Distribution".to_owned(),
+                ))
+                .chain(
+                    CATALOG
+                        .iter()
+                        .zip(self.places().iter())
+                        .filter(|(_, p)| **p == Place::Main)
+                        .map(|(d, _)| (d.id(), String::new())),
+                )
+                .collect()),
                 reboot_pending: *self.reboot_pending.lock().unwrap(),
             }
         }
@@ -916,6 +1007,25 @@ mod tests {
         fn restart(&self) -> Result<(), String> {
             self.calls.lock().unwrap().push("restart".into());
             Ok(())
+        }
+        fn optional_databases(&self) -> super::super::optional_databases::Places {
+            Ok(self.places().clone())
+        }
+        fn add_database(&self, db: &'static CatalogDb) -> Result<(), String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("add {}", db.section));
+            self.set_place(db, Place::Main);
+            Ok(())
+        }
+        fn remove_database(&self, db: &'static CatalogDb) -> Result<Removed, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("remove {}", db.section));
+            self.set_place(db, Place::Absent);
+            Ok(Removed::default())
         }
         fn linux_checks(&self, release: &Release) -> LinuxChecks {
             let ok = *self.checks_ok.lock().unwrap();
@@ -976,6 +1086,7 @@ mod tests {
                 "LINUX VERSION",
                 "CHECK FOR UPDATES",
                 "START UPDATE",
+                "OPTIONAL DATABASES",
                 "DISTRIBUTION_MISTER",
                 "JTCORES"
             ]
@@ -1001,6 +1112,77 @@ mod tests {
             row(&gui, "LINUX UPDATE")[1],
             "261001 AVAILABLE, OFFERED AFTER START UPDATE"
         );
+        reset();
+    }
+
+    #[test]
+    fn optional_databases_are_added_and_removed() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        open_with("UPDATES", f.clone());
+        let gui = wait_for_menu("UPDATES");
+        select(&env, &gui, "OPTIONAL DATABASES");
+        let list = wait_for_menu("OPTIONAL DATABASES");
+        assert_eq!(labels(&list).len(), CATALOG.len());
+        assert_eq!(value(&list, "JTCORES FOR MISTER"), "INSTALLED");
+        assert_eq!(value(&list, "BIOS DATABASE"), "INSTALLED");
+        assert_eq!(
+            row(&list, "LLAPI FOLDER"),
+            [
+                "LLAPI FOLDER",
+                "CORE FORKS WITH LLAPI SUPPORT",
+                "NOT INSTALLED"
+            ]
+        );
+
+        // add: asked first, NO changes nothing
+        select(&env, &list, "LLAPI FOLDER");
+        assert_eq!(
+            top_message().unwrap(),
+            "ADD LLAPI FOLDER TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+        );
+        press_button("NO");
+        assert!(f.calls.lock().unwrap().is_empty());
+        select(&env, &list, "LLAPI FOLDER");
+        press_button("YES");
+        pump_until(|| value(&list, "LLAPI FOLDER") == "INSTALLED");
+        assert_eq!(*f.calls.lock().unwrap(), ["add llapi_folder"]);
+        // the update screen lists it
+        pump_until(|| labels(&gui).contains(&"LLAPI_FOLDER".to_owned()));
+
+        // what a database needs is said before it is added
+        select(&env, &list, "DUAL RAM CONSOLE CORES (THEJESUSFISH)");
+        assert!(
+            top_message()
+                .unwrap()
+                .starts_with("ONLY FOR A MISTER WITH TWO SDRAM MODULES.\n")
+        );
+        press_button("NO");
+
+        // remove: asked first, files kept
+        select(&env, &list, "JTCORES FOR MISTER");
+        assert!(
+            top_message()
+                .unwrap()
+                .contains("ITS FILES STAY ON THE CARD")
+        );
+        press_button("REMOVE");
+        pump_until(|| value(&list, "JTCORES FOR MISTER") == "NOT INSTALLED");
+        assert_eq!(f.calls.lock().unwrap()[1], "remove jtcores");
+        pump_until(|| !labels(&gui).contains(&"JTCORES".to_owned()));
+
+        // a drop-in's database is not removed here
+        select(&env, &list, "BIOS DATABASE");
+        assert!(top_message().unwrap().contains("DOWNLOADER_BIOS_DB.INI"));
+        press_button("OK");
+
+        // nothing changes while an update runs
+        set_running_for_tests(Some(Running::Update));
+        select(&env, &list, "LLAPI FOLDER");
+        assert!(top_message().unwrap().contains("AN UPDATE IS RUNNING"));
+        press_button("OK");
+        assert_eq!(f.calls.lock().unwrap().len(), 2);
         reset();
     }
 

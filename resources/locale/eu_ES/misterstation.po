@@ -3426,13 +3426,13 @@ msgstr "WIFI HERRIALDEA"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "HARI GABEKO SAREAK BILATZEN..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Kargatzen..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Instalatuta"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Kargatzen..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

@@ -3428,13 +3428,13 @@ msgstr "WİFİ ÜLKESİ"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WİFİ AĞLARI TARANIYOR..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Yükleniyor..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Kurulu"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Yükleniyor..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

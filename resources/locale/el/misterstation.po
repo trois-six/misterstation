@@ -2541,13 +2541,13 @@ msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΑΣΥΡΜΑΤΗΣ ΣΥΝΔΕΣΗΣ"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ΑΝΑΖΗΤΗΣΗ ΑΣΥΡΜΑΤΩΝ ΔΙΚΤΥΩΝ..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Φορτωση..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Εγκατεστημενα"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Φορτωση..."
 
 msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
 msgstr "ΘΕΛΕΤΕ ΝΑ ΓΥΡΙΣΕΤΕ ΤΗΝ ΟΘΟΝΗ ?"

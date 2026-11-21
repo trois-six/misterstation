@@ -3025,13 +3025,13 @@ msgstr "POVOLIT WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Načítání..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Nainstalováno"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Načítání..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

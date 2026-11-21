@@ -3432,13 +3432,13 @@ msgstr "PAÍS DE LA WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "BUSCANT XARXES WIFI..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Carregant..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Instal·lat"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Carregant..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

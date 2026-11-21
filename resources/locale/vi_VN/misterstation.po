@@ -3010,13 +3010,13 @@ msgstr "BẬT WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "TÌM KIẾM MẠNG WI-FI..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Đang nạp dữ liệu..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Đã cài đặt"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Đang nạp dữ liệu..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

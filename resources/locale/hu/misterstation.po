@@ -3388,13 +3388,13 @@ msgstr "WI-FI ORSZÁG"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WIFI HÁLÓZAT KERESÉSE..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Betöltés..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Telepített"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Betöltés..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

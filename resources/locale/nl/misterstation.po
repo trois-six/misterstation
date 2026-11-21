@@ -3419,13 +3419,13 @@ msgstr "WI-FI LAND"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WI-FI NETWERKEN ZOEKEN..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Laden..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Geïnstalleerd"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Laden..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

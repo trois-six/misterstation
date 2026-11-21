@@ -5256,6 +5256,55 @@ msgid ""
 "{}"
 msgstr ""
 
+msgid "OPTIONAL DATABASES"
+msgstr ""
+
+msgid "CORES"
+msgstr ""
+
+msgid "BIOS AND ROMS"
+msgstr ""
+
+msgid "DOWNLOADER.INI"
+msgstr ""
+
+msgid "NOT INSTALLED"
+msgstr ""
+
+msgid "INSTALLED"
+msgstr ""
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr ""
+
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr ""
+
+msgid ""
+"REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
+msgstr ""
+
+msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
+msgstr ""
+
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr ""
+
+msgid ""
+"COULD NOT CHANGE DOWNLOADER.INI:\n"
+"{}"
+msgstr ""
+
+msgid "{} REMOVED"
+msgstr ""
+
+msgid "{} IS ALSO LISTED IN A DROP-IN FILE: DOWNLOADER STILL INSTALLS IT."
+msgstr ""
+
+msgid ""
+"DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
+msgstr ""
+
 msgid "THE DEFAULT PASSWORD"
 msgstr ""
 
@@ -5376,9 +5425,6 @@ msgid ""
 msgstr ""
 
 msgid "SAMBA (FILE SHARING)"
-msgstr ""
-
-msgid "NOT INSTALLED"
 msgstr ""
 
 msgid "RUNNING, STARTED AT BOOT"
@@ -5660,7 +5706,7 @@ msgstr ""
 msgid "DATABASES"
 msgstr ""
 
-msgid "DOWNLOADER.INI"
+msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
 msgstr ""
 
 msgid "{} TO {}"
@@ -5722,9 +5768,6 @@ msgid "RESTART MISTER NOW?"
 msgstr ""
 
 msgid "NOT MET"
-msgstr ""
-
-msgid "INSTALLED"
 msgstr ""
 
 msgid "NEW VERSION"
@@ -5793,9 +5836,6 @@ msgstr ""
 msgid ""
 "THE LINUX SYSTEM WILL BE REPLACED AND THE BOOTLOADER REWRITTEN. KEEP MISTER POWERED UNTIL IT RESTARTS. A BACKUP OF THE SD CARD IS RECOMMENDED.\n"
 "INSTALL LINUX {} NOW?"
-msgstr ""
-
-msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr ""
 
 msgid ""

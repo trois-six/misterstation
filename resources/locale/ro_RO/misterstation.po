@@ -3435,13 +3435,13 @@ msgstr "ȚARĂ WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SE CAUTĂ REȚELE WI-FI..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Se încarcă..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Instalate"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Se încarcă..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

@@ -2314,13 +2314,13 @@ msgstr "OTA WI-FI KÄYTTÖÖN"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ETSITÄÄN WI-FI VERKKOJA..."
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Ladataan..."
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Asennetut"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Ladataan..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

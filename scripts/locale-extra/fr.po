@@ -3642,3 +3642,55 @@ msgstr ""
 # machine translation, to review
 msgid "KEYBOARD {} (NOT CONNECTED)"
 msgstr "CLAVIER {} (DÉCONNECTÉ)"
+
+# machine translation, to review
+msgid "OPTIONAL DATABASES"
+msgstr "BASES DE DONNÉES OPTIONNELLES"
+
+# machine translation, to review
+msgid "CORES"
+msgstr "CŒURS"
+
+# machine translation, to review
+msgid "BIOS AND ROMS"
+msgstr "BIOS ET ROMS"
+
+# machine translation, to review
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "AJOUTER {} À DOWNLOADER.INI ? LANCER LA MISE À JOUR INSTALLERA ENSUITE SES FICHIERS."
+
+# machine translation, to review
+msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
+msgstr "{} EST DÉCLARÉE DANS {}, PAS DANS DOWNLOADER.INI : ELLE NE PEUT PAS ÊTRE RETIRÉE ICI."
+
+# machine translation, to review
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{} AJOUTÉE : LANCER LA MISE À JOUR POUR L'INSTALLER"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE DOWNLOADER.INI:\n"
+"{}"
+msgstr ""
+"IMPOSSIBLE DE MODIFIER DOWNLOADER.INI :\n"
+"{}"
+
+# machine translation, to review
+msgid "{} REMOVED"
+msgstr "{} RETIRÉE"
+
+# machine translation, to review
+msgid "{} IS ALSO LISTED IN A DROP-IN FILE: DOWNLOADER STILL INSTALLS IT."
+msgstr "{} EST AUSSI DÉCLARÉE DANS UN FICHIER DROP-IN : DOWNLOADER L'INSTALLE TOUJOURS."
+
+# machine translation, to review
+msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
+msgstr "AJOUTER OU RETIRER LES BASES DE DONNÉES OPTIONNELLES DE LA COMMUNAUTÉ MISTER"
+
+# machine translation, to review
+msgid "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
+msgstr "RETIRER {} DE DOWNLOADER.INI ? SES FICHIERS RESTENT SUR LA CARTE, LES MISES À JOUR NE LES MODIFIENT PLUS."
+
+# machine translation, to review
+msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
+msgstr "DOWNLOADER.INI NE DÉCLARE PLUS AUCUNE AUTRE BASE : DOWNLOADER UTILISE DE NOUVEAU DISTRIBUTION_MISTER."

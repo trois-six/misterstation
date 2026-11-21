@@ -3444,3 +3444,55 @@ msgstr "MAIN_MISTER 忽略的选项"
 # machine translation, to review
 msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
 msgstr "此 MAIN_MISTER 不认识：输入错误，或其他版本的选项"
+
+# machine translation, to review
+msgid "OPTIONAL DATABASES"
+msgstr "可选数据库"
+
+# machine translation, to review
+msgid "CORES"
+msgstr "核心"
+
+# machine translation, to review
+msgid "BIOS AND ROMS"
+msgstr "BIOS 和 ROM"
+
+# machine translation, to review
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "将 {} 添加到 DOWNLOADER.INI？之后“开始更新”会安装其文件。"
+
+# machine translation, to review
+msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
+msgstr "{} 列在 {} 中，而不在 DOWNLOADER.INI 中：无法在此移除。"
+
+# machine translation, to review
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "已添加 {}：请“开始更新”以安装"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE DOWNLOADER.INI:\n"
+"{}"
+msgstr ""
+"无法修改 DOWNLOADER.INI：\n"
+"{}"
+
+# machine translation, to review
+msgid "{} REMOVED"
+msgstr "已移除 {}"
+
+# machine translation, to review
+msgid "{} IS ALSO LISTED IN A DROP-IN FILE: DOWNLOADER STILL INSTALLS IT."
+msgstr "{} 也列在一个附加文件中：DOWNLOADER 仍会安装它。"
+
+# machine translation, to review
+msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
+msgstr "添加或移除 MISTER 社区的可选数据库"
+
+# machine translation, to review
+msgid "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
+msgstr "从 DOWNLOADER.INI 移除 {}？其文件保留在存储卡上，更新不再修改它们。"
+
+# machine translation, to review
+msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
+msgstr "DOWNLOADER.INI 已不含其他数据库：DOWNLOADER 将重新使用 DISTRIBUTION_MISTER。"

@@ -3224,3 +3224,55 @@ msgstr "OPÇÕES QUE O MAIN_MISTER IGNORA"
 # machine translation, to review
 msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
 msgstr "DESCONHECIDAS DESTE MAIN_MISTER: UM ERRO DE ESCRITA OU UMA OPÇÃO DE OUTRA VERSÃO"
+
+# machine translation, to review
+msgid "OPTIONAL DATABASES"
+msgstr "BASES DE DADOS OPCIONAIS"
+
+# machine translation, to review
+msgid "CORES"
+msgstr "CORES"
+
+# machine translation, to review
+msgid "BIOS AND ROMS"
+msgstr "BIOS E ROMS"
+
+# machine translation, to review
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "ADICIONAR {} AO DOWNLOADER.INI? INICIAR ATUALIZAÇÃO INSTALARÁ DEPOIS OS SEUS FICHEIROS."
+
+# machine translation, to review
+msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
+msgstr "{} ESTÁ EM {}, NÃO NO DOWNLOADER.INI: NÃO PODE SER REMOVIDA AQUI."
+
+# machine translation, to review
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{} ADICIONADA: INICIAR ATUALIZAÇÃO PARA A INSTALAR"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE DOWNLOADER.INI:\n"
+"{}"
+msgstr ""
+"NÃO FOI POSSÍVEL ALTERAR O DOWNLOADER.INI:\n"
+"{}"
+
+# machine translation, to review
+msgid "{} REMOVED"
+msgstr "{} REMOVIDA"
+
+# machine translation, to review
+msgid "{} IS ALSO LISTED IN A DROP-IN FILE: DOWNLOADER STILL INSTALLS IT."
+msgstr "{} TAMBÉM ESTÁ NUM FICHEIRO DROP-IN: O DOWNLOADER CONTINUA A INSTALÁ-LA."
+
+# machine translation, to review
+msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
+msgstr "ADICIONAR OU REMOVER AS BASES DE DADOS OPCIONAIS DA COMUNIDADE MISTER"
+
+# machine translation, to review
+msgid "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
+msgstr "REMOVER {} DO DOWNLOADER.INI? OS SEUS FICHEIROS FICAM NO CARTÃO, AS ATUALIZAÇÕES JÁ NÃO OS ALTERAM."
+
+# machine translation, to review
+msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
+msgstr "O DOWNLOADER.INI JÁ NÃO LISTA OUTRA BASE DE DADOS: O DOWNLOADER VOLTA A USAR DISTRIBUTION_MISTER."
