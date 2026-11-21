@@ -139,6 +139,7 @@ fn pads_are_listed_with_main_s_mapping_state() {
             "MISTER MAPPING",
             "PER-CORE MAPPINGS",
             "ARCADE GAME BUTTONS",
+            "BUTTON/KEY REMAP",
             "DEFINE BUTTONS",
             "RESET MISTER MAPPINGS"
         ]
@@ -179,6 +180,7 @@ fn pads_are_listed_with_main_s_mapping_state() {
             "MISTER MAPPING",
             "PER-CORE MAPPINGS",
             "ARCADE GAME BUTTONS",
+            "BUTTON/KEY REMAP",
             "DEFINE BUTTONS"
         ]
     );
@@ -333,6 +335,7 @@ fn es_input_pads_not_plugged_in_are_listed() {
             "MISTER MAPPING",
             "PER-CORE MAPPINGS",
             "ARCADE GAME BUTTONS",
+            "BUTTON/KEY REMAP",
             "RESET MISTER MAPPINGS"
         ]
     );
@@ -717,4 +720,157 @@ fn arcade_buttons_without_names_or_games() {
             ("Start".to_owned(), None),
         ]
     );
+}
+
+#[test]
+fn button_key_remaps_are_edited_and_saved_in_main_s_format() {
+    use crate::app::guis::mister::system_screen::test_util::{
+        back, labels as rows, press_button, select as choose, value as row_value, wait_for_menu,
+    };
+    use crate::app::mister::system::input_map::advanced::{AdvancedEntry, AdvancedMap};
+
+    let env = Env::new();
+    let f = Fixture::new();
+    // the SNES remaps of the Xbox pad, made in Main's OSD
+    let fixture = fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/mister-system/input/SNES_advanced_input_045e_028e_v1.map"
+    ))
+    .unwrap();
+    let file = f.inputs().join("SNES_advanced_input_045e_028e_v1.map");
+    fs::write(&file, &fixture).unwrap();
+
+    open_with(f.backend());
+    pump_until(top_is::<LiveMenu<ControllersScreen>>);
+    select(&top_menu(), "Xbox 360 Controller");
+    env.press(KEY_A);
+    let pad_menu = with_top(|s: &GuiSettings| s.menu().clone());
+    select(&pad_menu, "BUTTON/KEY REMAP");
+    env.press(KEY_A);
+
+    // the cores Main named in its files, the menu core, another one
+    let cores = wait_for_menu("CORE");
+    assert_eq!(rows(&cores), ["MAIN MENU", "SNES", "OTHER CORE..."]);
+    choose(&env, &cores, "SNES");
+    let list = wait_for_menu("BUTTON/KEY REMAP");
+    // ES's name of a configured input, else the evdev name
+    assert_eq!(
+        rows(&list),
+        [
+            "A",
+            "TL + TR",
+            "EAST",
+            "HAT0 RIGHT",
+            "NEW REMAP",
+            "CLEAR ALL REMAPS"
+        ]
+    );
+
+    // B: the core's first two buttons with autofire 2; deleted
+    choose(&env, &list, "EAST");
+    let entry = wait_for_menu("EDIT REMAP");
+    assert_eq!(
+        rows(&entry),
+        ["INPUTS", "SENDS", "CORE BUTTONS", "AUTOFIRE", "DELETE"]
+    );
+    assert_eq!(row_value(&entry, "INPUTS"), "EAST");
+    assert_eq!(row_value(&entry, "SENDS"), "NONE");
+    assert_eq!(row_value(&entry, "CORE BUTTONS"), "BUTTON 1, BUTTON 2");
+    assert_eq!(row_value(&entry, "AUTOFIRE"), "15.0HZ");
+    choose(&env, &entry, "DELETE");
+    pump_until(|| rows(&list).len() == 5);
+    assert_eq!(rows(&list)[2], "HAT0 RIGHT");
+
+    // a new remap: SELECT + START pressed on the pad send F12
+    choose(&env, &list, "NEW REMAP");
+    let entry = wait_for_menu("NEW REMAP");
+    assert_eq!(
+        rows(&entry),
+        ["INPUTS", "SENDS", "CORE BUTTONS", "AUTOFIRE"]
+    );
+    choose(&env, &entry, "INPUTS");
+    assert!(top_is::<remap::GuiCapture>());
+    let pad = InputConfig::new(0, "Xbox 360 Controller", "030000005e0400008e02000014010000");
+    let button = |id, value| Input::new(0, InputType::Button, id, value, false);
+    window::input(&pad, button(6, 1));
+    window::input(&pad, button(7, 1));
+    window::input(&pad, button(6, 0));
+    window::flush_deferred();
+    assert!(!top_is::<remap::GuiCapture>());
+    window::input(&pad, button(7, 0));
+    assert_eq!(row_value(&entry, "INPUTS"), "SELECT + START");
+    choose(&env, &entry, "SENDS");
+    let sends = wait_for_menu("SENDS");
+    choose(&env, &sends, "ADD A KEYBOARD KEY");
+    let keys = wait_for_menu("KEY");
+    choose(&env, &keys, "F12");
+    assert_eq!(row_value(&entry, "SENDS"), "F12");
+    back(&env);
+    pump_until(|| rows(&list).len() == 6);
+    assert_eq!(rows(&list)[3], "SELECT + START");
+    // nothing written before the list closes
+    assert_eq!(fs::read(&file).unwrap(), fixture);
+
+    // leaving asks; yes writes Main's file
+    back(&env);
+    press_button("YES");
+    let mut expected = AdvancedMap::from_bytes(&fixture).unwrap();
+    expected.delete(2);
+    let mut new = AdvancedEntry::default();
+    new.set_inputs(&[0x13a, 0x13b]);
+    new.set_outputs(&[88]);
+    expected.save_entry(None, new);
+    let expected = expected.to_bytes().to_vec();
+    pump_until(|| fs::read(&file).is_ok_and(|d| d == expected));
+
+    // the menu core's remaps: cleared, then left without saving
+    pump_until(top_is::<GuiSettings>);
+    let pad_menu = with_top(|s: &GuiSettings| s.menu().clone());
+    select(&pad_menu, "BUTTON/KEY REMAP");
+    env.press(KEY_A);
+    let cores = wait_for_menu("CORE");
+    choose(&env, &cores, "MAIN MENU");
+    let list = wait_for_menu("BUTTON/KEY REMAP");
+    assert_eq!(rows(&list), ["NO REMAP", "NEW REMAP"]);
+    back(&env);
+    assert!(!f.inputs().join("advanced_input_045e_028e_v1.map").exists());
+
+    // SNES cleared: Main's "Clear" removes the file
+    select(&pad_menu, "BUTTON/KEY REMAP");
+    env.press(KEY_A);
+    let cores = wait_for_menu("CORE");
+    choose(&env, &cores, "SNES");
+    let list = wait_for_menu("BUTTON/KEY REMAP");
+    choose(&env, &list, "CLEAR ALL REMAPS");
+    press_button("YES");
+    assert_eq!(rows(&list), ["NO REMAP", "NEW REMAP"]);
+    back(&env);
+    press_button("YES");
+    pump_until(|| !file.exists());
+}
+
+#[test]
+fn button_key_remap_of_another_core_by_name() {
+    use crate::app::guis::mister::system_screen::test_util::{
+        labels as rows, select as choose, type_next, wait_for_menu,
+    };
+
+    let env = Env::new();
+    let f = Fixture::new();
+    open_with(f.backend());
+    pump_until(top_is::<LiveMenu<ControllersScreen>>);
+    select(&top_menu(), "Xbox 360 Controller");
+    env.press(KEY_A);
+    let pad_menu = with_top(|s: &GuiSettings| s.menu().clone());
+    select(&pad_menu, "BUTTON/KEY REMAP");
+    env.press(KEY_A);
+    let cores = wait_for_menu("CORE");
+    type_next("TGFX16");
+    choose(&env, &cores, "OTHER CORE...");
+    let list = wait_for_menu("BUTTON/KEY REMAP");
+    assert_eq!(rows(&list), ["NO REMAP", "NEW REMAP"]);
+    assert!(remap::valid_core_name("TGFX16"));
+    assert!(!remap::valid_core_name("../x"));
+    assert!(!remap::valid_core_name("MENU"));
+    assert!(!remap::valid_core_name(""));
 }

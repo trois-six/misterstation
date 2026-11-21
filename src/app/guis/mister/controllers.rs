@@ -15,6 +15,8 @@
 //!   ARCADE GAME BUTTONS (for an `.mra` of `_Arcade`, which of the pad's
 //!   buttons each of the game's buttons follows when the core has no
 //!   per-core mapping: Main's `map_joystick` on the MRA's names),
+//!   BUTTON/KEY REMAP (Main's advanced button map of a core: pad inputs to
+//!   keyboard keys, pad or core buttons, autofire; [`remap`]),
 //!   DEFINE BUTTONS (ES's input configuration screen, which also writes
 //!   Main's mapping when saved; connected pads) and RESET MISTER MAPPINGS
 //!   (deletes the device's mapping files, per-core ones included, after a
@@ -676,9 +678,14 @@ impl Screen for ControllersScreen {
             };
             let name = pad.config.get_device_name().to_owned();
             let ctx = self.ctx.clone();
+            let device = pad.event.as_ref().map(|(_, caps)| remap::PadDevice {
+                config: pad.config.clone(),
+                caps: caps.clone(),
+            });
             let view = PadView {
                 name: name.clone(),
                 config: Some(pad.config.clone()),
+                device,
                 status,
                 needs_device: false,
             };
@@ -705,6 +712,7 @@ impl Screen for ControllersScreen {
             let view = PadView {
                 name: pad.name.clone(),
                 config: None,
+                device: None,
                 status: pad.status,
                 needs_device: pad.needs_device,
             };
@@ -747,6 +755,9 @@ impl Screen for ControllersScreen {
 struct PadView {
     name: String,
     config: Option<Rc<InputConfig>>,
+    /// The connected pad's capabilities (BUTTON/KEY REMAP captures from
+    /// it).
+    device: Option<remap::PadDevice>,
     status: PadStatus,
     needs_device: bool,
 }
@@ -804,6 +815,16 @@ fn open_pad(ctx: &Rc<Ctx>, pad: &PadView) {
             tr("ARCADE GAME BUTTONS"),
             true,
             Some(Rc::new(move || pick_arcade_game(&c))),
+            false,
+            false,
+        );
+        let (c, pad_name, id, device) = (ctx.clone(), name.clone(), id.clone(), pad.device.clone());
+        s.add_entry(
+            tr("BUTTON/KEY REMAP"),
+            true,
+            Some(Rc::new(move || {
+                remap::open(&c, &pad_name, &id, device.clone())
+            })),
             false,
             false,
         );
@@ -1175,6 +1196,8 @@ fn pick_target(edit: &Rc<RefCell<KbdEdit>>, screen: &KbdScreen, from: u8, curren
         screen.show(remap);
     });
 }
+
+mod remap;
 
 #[cfg(test)]
 mod tests;
