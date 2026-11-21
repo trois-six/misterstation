@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T01:18:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T01:35:07Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -260,12 +260,17 @@ before a push, after `just verify`) and in the release workflow.
 | `dead-code` | `just guard` | the items `scripts/dead-code-probe.sh` reports (below), by file, kind, name and tags (lines left out, so an edit above an item moves nothing): a new dead item fails | 2.5 min (155 items on integration/2026-11-21) |
 | `alloc` | `just guard` | the per-frame allocation tests (`ALLOC_TESTS`, or `GUARD_ALLOC_TESTS`: `animated_frames_allocate_nothing`), feature `perf-stats`, each test run alone (the counting allocator counts every thread): pass or fail, no baseline; skipped while none is in the tree (not a missing tool: `GUARD_REQUIRE` leaves that skip alone) | 5 min with its build, seconds warm (passes on integration/2026-11-21) |
 | `idle` | `just guard` | free when unused (CLAUDE.md): the default binary idle on the reference fixture home under Xvfb, measured after 8 s for 5 s: threads and open descriptors (exact), wakeups (context switches) per second, CPU time per second and resident memory (25 %, measured again once before failing; only shown on a CI runner, whose machine is not the baseline's) | 30 s (build warm), 3 min with it; on integration/2026-11-21 3 threads, 7 descriptors, about 540 wakeups per second (the main loop's frames), 18 ms of CPU per second, 31 MB |
-| `insn` | `just guard` | ARMv7 instructions of one frame of each bench test under qemu-arm (`BENCHES` in `tools/guard/guard.py`: the run with `BENCH_N=1` minus the run with `BENCH_N=0`), counted from qemu's `-d in_asm,exec,nochain` log; the release test binary of `armv7-unknown-linux-musleabihf` with `mister-linux-update,music`; 1 % tolerance (two builds of the same code differ by up to 0.5 %). Its build adds `-C target-feature=+neon` to the target's flags of `.cargo/config.toml`: rustc 1.97 does not enable NEON for the inline assembly of a *test* build from `target-cpu=cortex-a9` alone (the NEON kernels of `software/simd.rs` fail to assemble there; binaries are fine), and the code generated is the same | 13 min with its armv7 release test build on 4 cores, about 3 min for the ten counts; on integration/2026-11-21 e.g. `spans/game list` 2.06 M instructions per frame (11.3 M on main before the NEON kernels) |
+| `insn` | `just guard` | ARMv7 instructions of one frame of each bench test under qemu-arm (`BENCHES` in `tools/guard/guard.py`: the run with `BENCH_N=1` minus the run with `BENCH_N=0`), counted from qemu's `-d in_asm,exec,nochain` log; the release test binary of `armv7-unknown-linux-musleabihf` with `mister-linux-update,music`; 1 % tolerance and 1,000 instructions of slack (two builds of the same code differ by up to 0.5 %, two runs of the same binary by up to ~2,000 instructions: `copy_from`'s 7,125 came out 7,270 on the same commit). Its build adds `-C target-feature=+neon` to the target's flags of `.cargo/config.toml`: rustc 1.97 does not enable NEON for the inline assembly of a *test* build from `target-cpu=cortex-a9` alone (the NEON kernels of `software/simd.rs` fail to assemble there; binaries are fine), and the code generated is the same | 13 min with its armv7 release test build on 4 cores, about 3 min for the ten counts; on integration/2026-11-21 e.g. `spans/game list` 2.06 M instructions per frame (11.3 M on main before the NEON kernels) |
 | `coverage` | `just guard` | the test suite under cargo-llvm-cov (as `just test-host` runs it: ES reference strict and required, no tool-related skip), line, function and region coverage, each a floor (0.3 % tolerance); a failed test is rerun 3 times (`--reruns`): one that passes is a flake, listed in `target/guard/flaky.txt` and in the summary, one that never passes fails the guard | 6.5 min with its instrumented build warm on 4 cores (3,090 tests; lines 90.46 %, functions 90.37 %, regions 90.77 % on integration/2026-11-21) |
 | `flaky` | `just guard-one flaky` | the same reruns on a plain `cargo test` (not in `just guard`: `coverage` does it) | the test suite |
 | `fuzz` | `just guard` | a 20 s run of each fuzz target (below, `--seconds`), the corpus kept between runs: no crash | 21 s per target, 2.6 min for the seven (the first build of the targets: 6 min on 4 cores) |
 
-`tools/guard/guard.py` holds them (Python 3, standard library only;
+The whole `just guard` took 11 min warm on a 4-core development
+container (2026-11-21: clippy pedantic 1 s, dead code 98 s, alloc 1 s,
+idle 16 s, insn 206 s, coverage 197 s, fuzz 152 s); the first run, with
+every build cold, about an hour.
+
+`tools/guard/guard.py` holds them (Python 3.11 or newer, standard library only;
 `just guard-one NAME [options]` runs one, `just guard` all of them with
 a summary, `just guard --skip insn,coverage` leaves some out, `tools/guard/guard.py list` shows the baselines). Each guard ends with one line
 `guard NAME: ok|FAILED|SKIPPED (detail, time)`. A guard skips only for a
