@@ -1037,6 +1037,8 @@ dependencies = [
  "tempfile",
  "unicode-bidi",
  "ureq",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

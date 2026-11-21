@@ -40,6 +40,8 @@ pub mod rtc;
 pub mod rtnetlink;
 pub mod signal;
 pub mod time;
+#[cfg(feature = "sinden")]
+pub mod v4l2;
 
 pub use eventfd::EventFd;
 
