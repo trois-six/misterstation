@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -117,6 +117,14 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 * **Reboot and power-off through init** (`power.rs`): MiSTer Linux has no
   `shutdown` command, so `platform::set_power_commands` replaces ES's
   `sudo shutdown -r/-h now` with `SIGTERM` / `SIGUSR2` to BusyBox init.
+
+# Zipped games
+
+A zipped cartridge is launched through Main's zip path
+(`<game>.zip/<rom>`, `unpack::launch_path` in `plan_with`); a zipped (or
+7z) disc image of a CD system is unpacked in place on its first launch
+and replaces the archive. Scope, safety, data follow-up, progress screen,
+costs and board measurements: [zipped games](mister-unpack.md).
 
 # Preserved quirks
 

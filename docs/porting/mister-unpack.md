@@ -1,0 +1,307 @@
+---
+type: Porting Notes
+title: "Porting notes: zipped games on MiSTer (src/app/mister/unpack.rs)"
+description: How MiSTer mode launches zipped cartridges through Main_MiSTer's zip paths and unpacks zipped (or 7z) disc images in place on their first launch, with the scope, the safety steps, the data that follows the game, the progress screen, the costs and the board measurements.
+tags: [porting, mister, zip, launcher, gamelist, collections, saves]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
+sources:
+  - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (FileIsZipped, FileSeek, FileGenerateSavePath)" }
+  - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (MGL file items)" }
+  - { id: main-psx, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/psx/psx.cpp", title: "Main_MiSTer support/psx/psx.cpp (load_cue, psx_mount_save)" }
+  - { id: main-cdi, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/cdi/cdi.cpp", title: "Main_MiSTer support/cdi/cdi.cpp (cdi_mount_save)" }
+  - { id: main-saturn, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/saturn/saturn.cpp", title: "Main_MiSTer support/saturn/saturn.cpp (saturn_mount_save)" }
+  - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "EmulationStation Gamelist.cpp" }
+  - { id: es-csm, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp", title: "EmulationStation CollectionSystemManager.cpp" }
+  - { id: bato-loading, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiLoading.h", title: "Batocera GuiLoading.h" }
+---
+
+# Scope
+
+Not an ES file: a MiSTerStation addition for MiSTer mode (the owner's
+decision of 2026-11-21). ES and Batocera launch a zip through the
+emulator's command; Batocera's `emulatorlauncher` extracts some archives
+to a temporary folder at each launch. On a MiSTer the core is fed by
+Main_MiSTer, which reads a member of a zip itself through a path that
+goes through the archive (`<game>.zip/<member>`, `FileIsZipped`)[^main-file-io].
+
+| Module | Role |
+|---|---|
+| `mister::unpack` | archive scope, member paths, the unpack (classify, space, extract, verify, rename), the journal, memory cards, the member of a cartridge zip |
+| `mister::unpack::sevenz` | 7z disc archives (`sevenz-rust2`, feature `mister-linux-update`) |
+| `mister::spec` | `has_slot_for`, `mounts`, `mounts_any`: which slots read what |
+| `mister::launcher::plan_with` | a zip launched through its member |
+| `guis::gui_mister_unpack` | the launch hook, the progress popup, the error messages, the data follow-up (`adopt`) |
+| `guis::gui_loading` | Batocera's busy popup, with a cancel added (`with_cancel`) |
+| `gamelist::move_entry`, `collection_system_manager::replace_game`, `system_conf::move_game_settings` | the game's data moved to the new path |
+
+# Cartridges: launched through the zip
+
+A zip of a system whose core loads files whole (`type="f"` slots) is
+listed (`.zip .ZIP` added to 45 console and handheld systems of the
+shipped `es_systems.cfg`) and launched through the member a slot lists:
+the MGL's `<file path="/media/fat/games/NES/Zelda.zip/Zelda.nes">`, which
+Main opens in the archive as its own file browser does[^main-menu]
+(`unpack::launch_path`, called by `plan_with`, so the startup game gets
+the same path). The member is the shallowest one a `<slot>` lists, the
+first by name (a default slot takes the first file). One read of the
+central directory per launch; the archive is never changed.
+
+Not listed: the Neo Geo systems and the arcade system (their zips are ROM
+sets that Main loads as sets), the computers (their disk images are
+mounted with random access, see below) and the NDS.
+
+# Disc images: unpacked in place
+
+A CD core (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, Jaguar CD, 3DO,
+CD-i, CD32) mounts its image (`type="s"`) and reads sectors where the
+game asks. Main reads a zipped image too, but `FileSeek` backwards inflates
+the member again from its start[^main-file-io]: every seek back on a
+700 MB track costs seconds, the core is unusable. So the first launch of
+a zipped disc unpacks it **in place** and replaces the zip: the card
+never holds two copies once done.
+
+## What is unpacked
+
+`ViewController::launch` asks `gui_mister_unpack::needs_check` first: a
+zip (by its name) of a system with a mounting slot for a disc image
+(`.cue .chd .iso .cdi .gdi .ccd .toc`); no I/O. Then, on the popup's
+worker, `classify` reads the central directory:
+
+* unpacked when every member is a disc image file (entry points, `.bin
+  .img .sub .raw .wav .ogg .flac .mp3 .sbi .m3u`) or a harmless companion
+  (`.txt .nfo .diz .md5 .sfv .sha1`), and at least one member is an
+  entry point a mounting slot of the system lists;
+* kept otherwise (a ROM set in a disc system's folder, a PSX `.exe`, a
+  disc with other files): launched through the zip as a cartridge, never
+  changed.
+
+The game launched is the shallowest entry point, the first by name
+(disc 1 of a multi-disc archive).
+
+## 7z
+
+Main cannot read a 7z at all, so the CD systems list `.7z` too and a 7z
+disc archive is unpacked the same way (same scope, folder, safety steps
+and data follow-up) with `sevenz-rust2`, the pure Rust reader the Linux
+update already links (feature `mister-linux-update`, part of every
+MiSTer build; without it `.7z` is not looked into and the launch fails
+like any file without a slot). One decoder thread; the LZMA/LZMA2
+dictionary of every block is read from the headers and an archive
+needing more than 128 MiB is refused (7-Zip's "ultra" level uses 64 MiB,
+its largest 1.5 GiB); a solid archive is decoded once, in order; a
+member without a CRC-32, a deletion item, encrypted content or a link
+(Windows reparse point or Unix mode) refuses the archive. A 7z that is
+not a disc archive is refused with a message (Main could not launch it).
+
+## Where the members go
+
+Into a folder named after the archive, the archive's own layout kept
+below it: `Game.zip` holding `Game.cue` and its tracks becomes
+`Game/Game.cue`, `Game/Game (Track 1).bin`... Why a folder and not files
+next to the others:
+
+* a cue sheet's `FILE` names are relative to the cue (Main's `load_cue`
+  joins them to the cue's folder[^main-psx]): the archive's layout keeps
+  them valid;
+* the PSX and CD-i cores name the memory card after the game's
+  **folder** (`psx_mount_save(last_dir)`, `cdi_mount_save(last_dir)`,
+  extension kept)[^main-psx][^main-cdi]: games unpacked next to each
+  other would share `saves/PSX/PSX.sav`. From the zip the folder was the
+  archive (`saves/PSX/Game.zip.sav`); unpacked it is `Game/`
+  (`saves/PSX/Game.sav`): `migrate_saves` renames the card (never over an
+  existing one; an entry below a folder of the archive keeps its card's
+  name). The other CD cores name saves and states after the image's own
+  name (`FileGenerateSavePath(cue)`)[^main-saturn], which does not change.
+* With Batocera's default folder view (`FolderViewMode` `never`) the list
+  shows the game where the zip was; with ES's (`always`) it is in a
+  folder of its name.
+
+## Safety
+
+This deletes user data, so the order is:
+
+1. Checks before writing: encrypted members, compression methods Main
+   cannot read either (only stored and deflated), names that are not
+   UTF-8, symbolic links, absolute paths (`/`, `\`, `C:`), empty, `.` or
+   `..` components, names equal without case (exFAT), a file holding
+   another member: the archive is refused. The free space (`statvfs`) must
+   hold every file and folder rounded up to the cluster size, plus 1 MiB.
+2. A hidden folder next to the archive, `.unpack-<name>` (neither ES nor
+   Main lists dot-files), recreated empty; members written with
+   `O_CREAT|O_EXCL`, inflated with their CRC-32 and size checked
+   (`zip::EntryReader`), each file synced, then the folders.
+3. Every file read back from the card (its pages dropped from the cache
+   first) and its CRC-32 and size checked again.
+4. `renameat2(RENAME_NOREPLACE)` of the hidden folder to `Game/` (a check
+   then `rename` on a file system without it): an existing file or
+   folder is never replaced nor merged; the directory synced.
+5. The game's data moved (below), then the zip deleted, the directory
+   synced.
+
+Until step 4 the back button cancels; on any error or cancel the hidden
+folder is removed and the zip is untouched. A journal
+(`~/.emulationstation/unpack.journal`, the hidden folder's path) is
+written before step 2 and removed after step 4: after a power loss the
+next start removes the folder it names (only a `.unpack-` folder; one
+failed `open` at start when there is none). A power loss between steps 4
+and 5 leaves the folder and the zip: the next launch of the zip finds a
+folder holding every member with its size, reads it back against the
+archive's CRC-32s (step 3 only) and finishes; a folder that differs
+refuses the archive ("already exists").
+
+## The game's data follows it
+
+On the UI thread, once unpacked (`gui_mister_unpack::adopt`):
+
+* the gamelist: the `<game>` entry of `Game.zip` names `./Game/Game.cue`,
+  every other element kept (unknown ones too), the archive's `crc32`,
+  `md5` and `cheevosHash` dropped (they describe the zip's bytes; the
+  hasher computes them again when asked); the file rewritten like a tool's
+  (previous one kept as `gamelist.xml.old`), whatever `SaveGamelistsMode`
+  says, since the file moved;
+* in memory: a new game in the tree (its folder created like a gamelist
+  entry's, `gamelist::find_or_create_file`) with the archive's metadata
+  (name, play count, last played, play time, favorite, hidden, scraped
+  media paths, scraper id, `cheevosId`...), indexed, the tree sorted; a
+  pending recovery entry ("on exit" saves) moves to it;
+* collections: in every loaded collection (automatic or custom) the new
+  game replaces the zip's entry, a custom one saved at once; the file of
+  a custom collection not loaded yet has its line rewritten (absolute or
+  relative, as written);
+* the game's own options (`<system>["Game.zip"].<key>`, MGL options and
+  core choice included) and the startup game follow it;
+* the memory card (PSX, CD-i) as above; the scraped media keep their
+  names (the gamelist names them); Main's save states are named after
+  the image, which keeps its name;
+* the game list is rebuilt with the cursor on the new game, then the
+  zip's entry leaves it.
+
+Not followed: a Zaparoo/NFC tag written with the zip's path (the tag is
+on the card, not readable here); the playlists of other front-ends.
+
+## The progress screen
+
+Batocera's busy popup (`GuiLoading`, the menu theme's frame and font)
+with `EXTRACTING GAME 42% (280 / 663 MB)`, then `CHECKING GAME ...`; the
+help bar shows the back button's CANCEL (MiSTerStation addition to
+`GuiLoading`: `with_cancel`, the popup says CANCELLING... until the
+worker stops). An error is a message box saying why (not enough space
+with the megabytes needed and available, damaged archive, unreadable or
+refused archive, a file or folder of the game's name exists). No
+confirmation is asked before the first unpack: the owner wants the
+replacement automatic; the zip is only deleted once the unpacked copy was
+read back and checked.
+
+# Deviations from ES and Batocera
+
+* An addition: ES launches a zip through `<command>`; Batocera extracts
+  some archives to `/userdata/extractions` at each launch and never
+  changes the user's files. MiSTer mode replaces the zip of a disc game
+  with its unpacked folder, once.
+* `.zip` listed for the systems above in the shipped `es_systems.cfg`
+  (MiSTer mode only).
+* `GuiLoading` can be cancelled when its caller asks (`with_cancel`).
+
+# Costs
+
+* Free when unused: nothing runs for a game that is not a zip of a disc
+  system; at start, one failed `open` of the journal (MiSTer mode).
+* A cartridge zip: one read of the central directory per launch (the
+  tail of the file and a few KB).
+* An unpack: the central directory, one 1 MiB buffer and the inflater's
+  32 KiB window; every 32 MiB the written pages and the archive's are
+  dropped from the page cache (`fadvise(DONTNEED)`), each file synced at
+  its end, so a 700 MB disc does not fill the RAM Main_MiSTer shares. One
+  worker thread (the shared `GuiLoading` worker, started for the job and
+  ended after). The UI thread is woken when the text changes (each MB or
+  percent).
+* The buffer is filled before each write: MiSTer mounts `/media/fat`
+  `sync,dirsync`, so every `write` waits for the card and its FAT and
+  folder entry; writing what the inflater hands out (often a few KB)
+  made the extraction twice as slow (below).
+* The read-back doubles the card reads of the unpack; it is kept because
+  the zip is deleted right after (a fake-capacity card, for one, fails
+  silently).
+
+# Tests
+
+`cargo test --lib mister::unpack gui_mister_unpack an_unpacked_game_takes_the_place spec::tests::shipped`
+(the 7z tests with `--features mister-linux-update`, the `7z` tool making
+the archives):
+
+* scope: only zips of disc systems are looked into; ROM sets,
+  cartridges, PSX executables, mixed archives and discs of a system that
+  does not mount them are kept; the shallowest first entry point is
+  launched;
+* safety: traversal, absolute and drive paths, links, names equal on
+  exFAT, a file holding a member, Deflate64, a damaged archive; free
+  space in clusters; a CRC mismatch, a cancel in each phase and an error
+  at each step leave only the zip; a power loss at each step is cleaned
+  up by the journal; a power loss after the rename is finished by the
+  next launch; an existing folder (other files, same names with another
+  content, a file, one created during the unpack) is never replaced; a
+  stale hidden folder is replaced; the journal removes only our folders;
+* a cue sheet with two tracks (deflated and stored) and a companion
+  unpacked, read back, then the zip removed;
+* data: the gamelist entry moved with its unknown elements and without
+  the archive's hashes, the metadata in memory, the game's options, the
+  startup game; the collections (automatic, loaded custom saved, custom
+  not loaded rewritten); the PSX memory card renamed, an existing one
+  kept, the Saturn's untouched;
+* paths: a zipped cartridge's member through the zip in the MGL, a
+  default slot, nothing loadable, direct systems;
+* 7z: a cue sheet and two tracks (one empty) unpacked; a damaged member
+  refused with the archive untouched; a link refused; the dictionary
+  sizes read from LZMA and LZMA2 coders;
+* the progress and error texts; the shipped `es_systems.cfg` lists zips
+  only where they are launched or unpacked.
+
+# Board check
+
+DE10-Nano, 2026-11-21, a release build (`mister-linux-update,music,ffmpeg`)
+run from its own home with a one-system `es_systems.cfg` whose folder was
+a scratch folder below `games/PSX`, the launches sent through the web API
+(`POST /launch`); the scratch folder, the build and the save folders the
+PSX core created were removed afterwards.
+
+* A synthetic disc (`Test Disc.zip`, 1.9 MB: a cue sheet, two tracks,
+  a `readme.txt`, 5.4 MB unpacked): unpacked in 1.1 s (0.8 s extracting,
+  0.3 s checking) into `Test Disc/`, the zip deleted, no hidden folder
+  nor journal left; the MGL named
+  `.../Test Disc/Test Disc.cue` (`type="s"`), the PSX core started; back
+  on the menu, the gamelist entry was `./Test Disc/Test Disc.cue` with its
+  play count.
+* A copy of a 663 MB PSX zip (34 members, 736 MB unpacked: a cue sheet
+  and 33 tracks), the page cache dropped first:
+
+  | Build | Total | Extracting | Checking | Worker CPU (user + sys) |
+  |---|---|---|---|---|
+  | writes of what the inflater returns, sync every 32 MiB | 283.9 s | 250.7 s | 33.3 s | 109 s |
+  | same, without the periodic sync | 270.0 s | 237.2 s | 32.8 s | 101 s |
+  | 1 MiB writes (kept) | **145.4 s** | **113.3 s** | 32.1 s | **81 s (54 + 27)** |
+
+  With the kept build: the UI thread used 9.5 s of CPU over the 145 s
+  (Batocera's busy animation and the text), the process' RSS stayed at
+  22 MB (+0.5 MB while unpacking), `MemAvailable` went from 442 to 417 MB
+  at worst, `Dirty` never above 84 KB (the card is mounted `sync`). For
+  comparison on the same card: `cat` of the zip 28.7 s, busybox
+  `unzip -p` to `/dev/null` 53 s (44 s user), `unzip -p` to a file then
+  `sync` 164 s, `cp` of the zip 91 s. The PSX core started on the
+  unpacked cue sheet.
+* A planted journal naming a `.unpack-` folder: removed at the next start
+  ("an unpack was interrupted, cleaning up ..."), the journal too.
+* Not checked on the board: the cancel (unit tests only: the popup's
+  back button sets the flag the extraction polls), the PSX memory card
+  rename (no card existed), a 7z (the build reads them; unit tests under
+  the `mister-linux-update` feature).
+
+A writer thread could overlap the inflating (54 s of CPU) with the
+synchronous writes for maybe 30 s less on such a disc; not done (a
+second buffer and a thread for a one-time job).
+
+[^main-file-io]: Main_MiSTer file_io.cpp (FileIsZipped, FileSeek, FileGenerateSavePath)
+[^main-menu]: Main_MiSTer menu.cpp (MGL file items)
+[^main-psx]: Main_MiSTer support/psx/psx.cpp (load_cue, psx_mount_save)
+[^main-cdi]: Main_MiSTer support/cdi/cdi.cpp (cdi_mount_save)
+[^main-saturn]: Main_MiSTer support/saturn/saturn.cpp (saturn_mount_save)

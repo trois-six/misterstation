@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T08:47:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -430,6 +430,16 @@ each storage keeps its own `gamelist.xml`, and a USB drive is merged when
 the user says YES to Batocera's GAME DRIVE DETECTED box (a blank drive
 gets NEW DRIVE DETECTED and can be formatted as exFAT). See the
 [game drives notes](porting/mister-game-drives.md).
+
+Zipped games: the console and handheld systems list `.zip`; Main loads
+the ROM from the zip itself (the MGL names `<game>.zip/<rom>`). The CD
+systems (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, Jaguar CD, 3DO, CD-i,
+CD32) list `.zip` and `.7z`: a zipped disc image is unpacked in place on
+its first launch (a progress popup, cancellable), into a folder of the
+archive's name that replaces the archive, its metadata, collections,
+options and PSX/CD-i memory card following it. The Neo Geo and arcade
+systems never list zips (ROM sets). See the
+[zipped games notes](porting/mister-unpack.md).
 
 # System integration (`mister-system`)
 
