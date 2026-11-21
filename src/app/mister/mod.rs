@@ -21,6 +21,8 @@
 //! * [`launcher`]: the MiSTer equivalent of `FileData::launchGame` and the
 //!   wait for the return to the menu core.
 //! * [`power`]: reboot and power-off through BusyBox init.
+//! * [`unpack`]: zipped games: the member Main loads from a cartridge
+//!   zip, disc archives unpacked in place on their first launch.
 //! * [`system`]: native MiSTer Linux system integration (system menus'
 //!   foundations; feature `mister-system`).
 //!
@@ -42,6 +44,7 @@ pub mod spec;
 mod sys;
 #[cfg(any(feature = "mister-system", test))]
 pub mod system;
+pub mod unpack;
 
 use std::fmt;
 use std::io;
@@ -64,6 +67,8 @@ pub mod paths {
     pub const MEDIA_FAT: &str = "/media/fat";
     /// Where MiSTerStation writes the MGL files it launches.
     pub const MGL_DIR: &str = "/tmp/misterstation";
+    /// Main's memory cards and save RAM (`SAVE_DIR`), by core.
+    pub const SAVES: &str = "/media/fat/saves";
 }
 
 /// Errors of the MiSTer platform layer.

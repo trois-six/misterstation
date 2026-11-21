@@ -568,7 +568,9 @@ pub fn plan_with(
     choice: &GameChoice,
     fat: Option<&Path>,
 ) -> Result<LaunchPlan> {
-    let mut plan = spec.plan(rom, style)?;
+    // a zipped cartridge: the member, through the zip
+    let rom = super::unpack::launch_path(spec, rom)?;
+    let mut plan = spec.plan(&rom, style)?;
     if let LaunchPlan::Mgl(mgl) = &mut plan {
         let core = choice.core.trim();
         if !core.is_empty() && core != "auto" {

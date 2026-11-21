@@ -1,0 +1,1016 @@
+//! `mister::unpack`: not an ES file (platform layer).
+//!
+//! Zipped games in MiSTer mode (MiSTerStation addition, the owner's
+//! decision of 2026-11-21):
+//!
+//! * **Whole-file games** (cartridges, `type="f"` slots): Main_MiSTer
+//!   reads a member of a zip in place (`file_io.cpp`, `FileIsZipped`:
+//!   `<path>.zip/<member>`), so the MGL names the member through the zip
+//!   ([`launch_path`]); the archive is never changed.
+//! * **Disc images** (`.cue`/`.chd`/... mounted by a `type="s"` slot of a
+//!   CD core: PSX, Saturn, Mega CD, PC Engine CD, PC-FX, Jaguar CD, 3DO,
+//!   CD-i, CD32): Main reads them from a zip too, but every backward seek
+//!   inflates the member again from its start (`FileSeek`), which makes
+//!   the core unusable. Such an archive is unpacked **in place** on its
+//!   first launch and replaces the zip ([`classify`], [`unpack`],
+//!   [`remove_archive`]), so the card never holds two copies. A 7z disc
+//!   archive (which Main cannot read at all) is unpacked the same way,
+//!   with `sevenz-rust2` (the `sevenz` module, feature
+//!   `mister-linux-update`, which every MiSTer build has).
+//!
+//! What is unpacked: an archive whose members are all disc image files
+//! (and a few harmless companions such as `.txt`) with at least one entry
+//! point a mounting slot of the system lists. Anything else (an arcade
+//! or Neo Geo ROM set, a cartridge, a mixed archive) is kept as it is
+//! ([`Scope::Keep`]) and launched through the zip.
+//!
+//! Where: the members go into a folder named after the archive
+//! (`Game.zip` → `Game/`), the archive's own layout kept below it, so a
+//! cue sheet's relative `FILE` names still resolve, and the cores that key
+//! their memory card on the game's folder (PSX, CD-i) keep one card per
+//! game ([`migrate_saves`] renames the card Main made for the zip).
+//!
+//! Safety (this replaces user data):
+//!
+//! 1. The central directory is read first: encrypted members, compression
+//!    methods Main cannot read either, symbolic links, absolute paths,
+//!    `..` components and names that collide on exFAT (case-insensitive)
+//!    refuse the archive; the free space is checked against the members'
+//!    sizes rounded up to clusters ([`check_space`]).
+//! 2. The members are written below a hidden folder next to the archive
+//!    (`.unpack-<name>`, never listed by ES nor by Main), created fresh
+//!    with `O_EXCL` files, their CRC-32 and size checked while inflating,
+//!    synced, then read back from the card and checked again.
+//! 3. The folder is renamed into place with `RENAME_NOREPLACE` (an
+//!    existing folder is never merged nor replaced), the directory synced.
+//! 4. The caller moves the game's data to the new path, then
+//!    [`remove_archive`] deletes the zip.
+//!
+//! On any error or cancel the hidden folder is removed and the archive is
+//! untouched. A journal (one line: the hidden folder) covers a power loss:
+//! [`cleanup_after_crash`] removes what it names at the next start. A
+//! power loss between steps 3 and 4 leaves both the folder and the zip:
+//! the next launch of the zip finds the folder holding exactly its members
+//! (sizes, then CRC-32 read back) and finishes the job
+//! ([`Plan::resume`]).
+//!
+//! Lean: the central directory and one 1 MiB buffer (plus the inflater's
+//! 32 KiB window), filled before each write (MiSTer mounts its card
+//! `sync`: few large writes); every 32 MiB the written pages are dropped
+//! from the page cache (`fadvise(DONTNEED)`, the archive's pages with
+//! them), each file synced at its end, so a 700 MB disc
+//! does not fill the RAM Main_MiSTer shares. Nothing runs before a zip of
+//! a disc system is launched; at start, one failed `open` of the journal.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read, Write};
+use std::num::NonZeroU64;
+use std::os::fd::AsFd;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::spec::{LaunchMode, MisterSpec};
+use super::{MisterError, Result};
+use crate::core::utils::file_system_util;
+use crate::core::utils::zip::{Archive, Options};
+
+/// Disc images a CD core mounts (when a `type="s"` slot of the system
+/// lists them): the entry points of a disc archive.
+pub const DISC_ENTRY_EXTENSIONS: [&str; 7] =
+    [".cue", ".chd", ".iso", ".cdi", ".gdi", ".ccd", ".toc"];
+
+/// The other files of a disc image (tracks, subchannels, the PSX's
+/// LibCrypt `.sbi`, playlists).
+const DISC_DATA_EXTENSIONS: [&str; 10] = [
+    ".bin", ".img", ".sub", ".raw", ".wav", ".ogg", ".flac", ".mp3", ".sbi", ".m3u",
+];
+
+/// Harmless files often shipped with a disc dump.
+const COMPANION_EXTENSIONS: [&str; 6] = [".txt", ".nfo", ".diz", ".md5", ".sfv", ".sha1"];
+
+/// How the archives are listed: names as UTF-8 (miniz's bytes, what Main
+/// sees), an encrypted member refuses the archive.
+const ZIP_OPTIONS: Options = Options {
+    cp437_names: false,
+    refuse_encrypted: true,
+};
+
+/// The hidden folder an archive is unpacked into: `.unpack-<name>`.
+const TEMP_PREFIX: &str = ".unpack-";
+
+/// The longest name kept in the hidden folder's name (exFAT names are at
+/// most 255 UTF-16 units).
+const TEMP_NAME_MAX: usize = 200;
+
+/// The copy buffer, filled before each write: MiSTer mounts its card
+/// `sync`, so each `write` waits for the card (and its FAT and folder
+/// entry): a few large writes, not many small ones as the inflater hands
+/// them out.
+const BUFFER_SIZE: usize = 1024 * 1024;
+
+/// The pages written (and read from the archive) are dropped from the page
+/// cache this often (on MiSTer's `sync` mount they are clean already;
+/// elsewhere `DONTNEED` starts their write-back without waiting for it).
+const FLUSH_EVERY: u64 = 32 * 1024 * 1024;
+
+/// Room left on the card besides the members.
+const SPACE_MARGIN: u64 = 1024 * 1024;
+
+/// Cores whose memory card is named after the game's folder
+/// (`psx_mount_save(last_dir)`, `cdi_mount_save(last_dir)`, with the
+/// extension kept): `(rbf, save folder)`.
+const FOLDER_KEYED_SAVES: [(&str, &str); 2] = [("_Console/PSX", "PSX"), ("_Console/CDi", "CD-i")];
+
+/// Why an archive was not unpacked.
+#[derive(Debug)]
+pub enum UnpackError {
+    /// An I/O operation failed; `context` says what was attempted.
+    Io { context: String, source: io::Error },
+    /// Not a readable zip, or a member's data does not match its CRC-32
+    /// or size.
+    Corrupt(String),
+    /// Something Main_MiSTer cannot read either (encryption, compression
+    /// method, a name that is not UTF-8).
+    Unsupported(String),
+    /// A member would land outside the game's folder (absolute path, `..`,
+    /// symbolic link) or over another member.
+    Unsafe(String),
+    /// The card has not enough free space.
+    NoSpace { needed: u64, available: u64 },
+    /// A file or folder with the game's name exists and is not this
+    /// archive's content.
+    Exists(PathBuf),
+    /// The user cancelled.
+    Cancelled,
+}
+
+impl UnpackError {
+    fn io(context: impl Into<String>, source: io::Error) -> Self {
+        Self::Io {
+            context: context.into(),
+            source,
+        }
+    }
+
+    /// A reading error of the archive: bad data is [`Self::Corrupt`].
+    fn read(context: &Path, source: io::Error) -> Self {
+        if source.kind() == io::ErrorKind::InvalidData {
+            Self::Corrupt(format!("{}: {source}", context.display()))
+        } else {
+            Self::io(format!("read {}", context.display()), source)
+        }
+    }
+}
+
+impl std::fmt::Display for UnpackError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io { context, source } => write!(f, "{context}: {source}"),
+            Self::Corrupt(why) => write!(f, "corrupt archive: {why}"),
+            Self::Unsupported(why) => write!(f, "unsupported archive: {why}"),
+            Self::Unsafe(why) => write!(f, "unsafe archive: {why}"),
+            Self::NoSpace { needed, available } => write!(
+                f,
+                "not enough free space: {needed} bytes needed, {available} available"
+            ),
+            Self::Exists(p) => write!(f, "{} already exists", p.display()),
+            Self::Cancelled => write!(f, "cancelled"),
+        }
+    }
+}
+
+impl std::error::Error for UnpackError {}
+
+/// One member to write.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Member {
+    /// Index in the central directory.
+    pub index: usize,
+    /// Path below the game's folder, `/`-separated, checked.
+    pub path: String,
+    pub size: u64,
+    pub crc: u32,
+    pub dir: bool,
+}
+
+/// What [`classify`] decided to unpack, and where.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Plan {
+    pub archive: PathBuf,
+    pub kind: ArchiveKind,
+    /// The game's folder: the archive's name without `.zip`, next to it.
+    pub dest: PathBuf,
+    /// The hidden folder the members are written to first.
+    pub temp: PathBuf,
+    /// In central directory order (the order of their data).
+    pub members: Vec<Member>,
+    /// The member to launch (below `dest`).
+    pub entry: String,
+    /// The bytes to write.
+    pub total: u64,
+    /// `dest` already holds the members (a power loss after the rename):
+    /// only their content is checked.
+    pub resume: bool,
+}
+
+impl Plan {
+    /// The game to launch once unpacked.
+    pub fn entry_path(&self) -> PathBuf {
+        self.dest.join(&self.entry)
+    }
+}
+
+/// What to do with an archive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Scope {
+    /// Not a disc archive: launched as Main reads it (through the zip).
+    Keep,
+    /// A disc archive of the system: unpack it.
+    Unpack(Plan),
+}
+
+/// Where [`unpack`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    Extracting,
+    /// Reading the written files back.
+    Verifying,
+}
+
+/// Points of [`unpack_with`] a test may fail at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Step {
+    TempCreated,
+    /// Member `n` (index in [`Plan::members`]) written and synced.
+    Written(usize),
+    Verified,
+    Renamed,
+}
+
+/// The archives a disc can be unpacked from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArchiveKind {
+    Zip,
+    /// Only with `sevenz-rust2` (feature `mister-linux-update`, which
+    /// every MiSTer build has); Main cannot read a 7z at all.
+    SevenZip,
+}
+
+impl ArchiveKind {
+    /// The archive's extension.
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Zip => ".zip",
+            Self::SevenZip => ".7z",
+        }
+    }
+}
+
+/// Whether this build reads 7z archives.
+pub const READS_7Z: bool = cfg!(feature = "mister-linux-update");
+
+/// The kind of archive `path` is (by its name), among those this build
+/// reads.
+pub fn archive_kind(path: &Path) -> Option<ArchiveKind> {
+    let name = path.file_name()?.to_str()?;
+    [ArchiveKind::Zip, ArchiveKind::SevenZip]
+        .into_iter()
+        .filter(|&k| k == ArchiveKind::Zip || READS_7Z)
+        .find(|k| {
+            let ext = k.extension();
+            name.len() > ext.len() && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext)
+        })
+}
+
+/// Whether `path` is a zip archive (by its name).
+pub fn is_zip(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.len() > 4 && n[n.len() - 4..].eq_ignore_ascii_case(".zip"))
+}
+
+/// Whether a launch of `path` must first look into the archive (no I/O):
+/// a zip (or a 7z) of a system whose core mounts disc images.
+pub fn may_unpack(spec: &MisterSpec, path: &Path) -> bool {
+    spec.mode == LaunchMode::Mgl
+        && archive_kind(path).is_some()
+        && spec.mounts_any(&DISC_ENTRY_EXTENSIONS)
+}
+
+/// The lowercase extension of `name` with its dot (`""` when none).
+fn extension(name: &str) -> String {
+    let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    file.rfind('.')
+        .filter(|&i| i > 0)
+        .map(|i| file[i..].to_ascii_lowercase())
+        .unwrap_or_default()
+}
+
+/// A member's checked path below the game's folder (`/`-separated), and
+/// whether it is a folder.
+fn member_path(name: &str) -> std::result::Result<(String, bool), UnpackError> {
+    let unsafe_name = |why: &str| Err(UnpackError::Unsafe(format!("\"{name}\": {why}")));
+    if name.contains('\u{FFFD}') || name.contains('\0') {
+        return Err(UnpackError::Unsupported(format!(
+            "\"{name}\": the name is not UTF-8"
+        )));
+    }
+    if name.starts_with(['/', '\\']) || name.as_bytes().get(1) == Some(&b':') {
+        return unsafe_name("absolute path");
+    }
+    let dir = name.ends_with(['/', '\\']);
+    let trimmed = name.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() {
+        return unsafe_name("empty name");
+    }
+    let mut out = String::with_capacity(trimmed.len());
+    for part in trimmed.split(['/', '\\']) {
+        if part.is_empty() || part == "." || part == ".." {
+            return unsafe_name("relative component");
+        }
+        if !out.is_empty() {
+            out.push('/');
+        }
+        out.push_str(part);
+    }
+    Ok((out, dir))
+}
+
+/// The archive's name without its extension.
+fn archive_stem(archive: &Path) -> Option<&str> {
+    let kind = archive_kind(archive)?;
+    let name = archive.file_name()?.to_str()?;
+    let stem = &name[..name.len().checked_sub(kind.extension().len())?];
+    (!stem.is_empty() && !stem.starts_with('.')).then_some(stem)
+}
+
+/// The hidden folder of `stem` in `dir`.
+fn temp_dir_for(dir: &Path, stem: &str) -> PathBuf {
+    let mut end = stem.len().min(TEMP_NAME_MAX);
+    while !stem.is_char_boundary(end) {
+        end -= 1;
+    }
+    dir.join(format!("{TEMP_PREFIX}{}", &stem[..end]))
+}
+
+fn open_archive(archive: &Path) -> std::result::Result<Archive<File>, UnpackError> {
+    let file = File::open(archive)
+        .map_err(|e| UnpackError::io(format!("open {}", archive.display()), e))?;
+    Archive::open(file, ZIP_OPTIONS).map_err(|e| {
+        if e.to_string().contains("encrypted") {
+            UnpackError::Unsupported(format!("{}: encrypted members", archive.display()))
+        } else {
+            UnpackError::read(archive, e)
+        }
+    })
+}
+
+/// A member as listed by the archive's reader.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Listed {
+    /// As stored (folders end with `/`).
+    name: String,
+    size: u64,
+    crc: u32,
+    symlink: bool,
+    /// Why the reader cannot extract it.
+    unsupported: Option<String>,
+}
+
+impl Listed {
+    fn is_dir(&self) -> bool {
+        self.name.ends_with(['/', '\\'])
+    }
+}
+
+/// Decides what to do with the archive `archive` (a zip, or a 7z) of the
+/// system of `spec`: reads its directory (a few KB) and, for a disc
+/// archive, checks its members and the game's folder (see the module
+/// documentation).
+pub fn classify(spec: &MisterSpec, archive: &Path) -> std::result::Result<Scope, UnpackError> {
+    let (kind, entries) = list(archive)?;
+    classify_entries(spec, archive, kind, &entries)
+}
+
+/// The members of `archive`.
+fn list(archive: &Path) -> std::result::Result<(ArchiveKind, Vec<Listed>), UnpackError> {
+    match archive_kind(archive) {
+        Some(ArchiveKind::Zip) => {
+            let zip = open_archive(archive)?;
+            let entries = zip
+                .entries
+                .into_iter()
+                .map(|e| Listed {
+                    unsupported: (e.method != 0 && e.method != 8)
+                        .then(|| format!("\"{}\": compression method {}", e.name, e.method)),
+                    size: e.size,
+                    crc: e.crc,
+                    symlink: e.symlink,
+                    name: e.name,
+                })
+                .collect();
+            Ok((ArchiveKind::Zip, entries))
+        }
+        #[cfg(feature = "mister-linux-update")]
+        Some(ArchiveKind::SevenZip) => Ok((ArchiveKind::SevenZip, sevenz::list(archive)?)),
+        _ => Err(UnpackError::Unsupported(format!(
+            "{}: not an archive this build reads",
+            archive.display()
+        ))),
+    }
+}
+
+fn classify_entries(
+    spec: &MisterSpec,
+    archive: &Path,
+    kind: ArchiveKind,
+    entries: &[Listed],
+) -> std::result::Result<Scope, UnpackError> {
+    // what the archive is, from the names alone
+    let mut disc = false;
+    let mut other = false;
+    for e in entries.iter().filter(|e| !e.is_dir()) {
+        let ext = extension(&e.name);
+        let ext = ext.as_str();
+        if DISC_ENTRY_EXTENSIONS.contains(&ext) || DISC_DATA_EXTENSIONS.contains(&ext) {
+            disc = true;
+        } else if !COMPANION_EXTENSIONS.contains(&ext) {
+            other = true;
+        }
+    }
+    let mut candidates: Vec<&str> = entries
+        .iter()
+        .filter(|e| !e.is_dir() && spec.mounts(&e.name, &DISC_ENTRY_EXTENSIONS))
+        .map(|e| e.name.as_str())
+        .collect();
+    if !disc || other || candidates.is_empty() {
+        if disc && other {
+            log::info!(
+                "MiSTer: {} holds other files than a disc image: not unpacked",
+                archive.display()
+            );
+        }
+        return Ok(Scope::Keep);
+    }
+
+    // a disc archive: every member must be safe to write
+    let mut members = Vec::with_capacity(entries.len());
+    let mut seen = std::collections::HashMap::new();
+    let mut total = 0u64;
+    for (index, e) in entries.iter().enumerate() {
+        if e.symlink {
+            return Err(UnpackError::Unsafe(format!(
+                "\"{}\": symbolic link",
+                e.name
+            )));
+        }
+        if let Some(why) = &e.unsupported {
+            return Err(UnpackError::Unsupported(why.clone()));
+        }
+        let (path, dir) = member_path(&e.name)?;
+        // exFAT and FAT compare names without case
+        let key = path.to_lowercase();
+        if let Some(&was_dir) = seen.get(&key) {
+            if !(was_dir && dir) {
+                return Err(UnpackError::Unsafe(format!("\"{path}\": duplicate name")));
+            }
+            continue;
+        }
+        // a file cannot be the folder of another member
+        let mut parent = key.as_str();
+        while let Some(i) = parent.rfind('/') {
+            parent = &parent[..i];
+            if seen.get(parent) == Some(&false) {
+                return Err(UnpackError::Unsafe(format!("\"{path}\": below a file")));
+            }
+        }
+        seen.insert(key, dir);
+        if !dir {
+            total = total.saturating_add(e.size);
+        }
+        members.push(Member {
+            index,
+            path,
+            size: if dir { 0 } else { e.size },
+            crc: e.crc,
+            dir,
+        });
+    }
+    // a file listed after a member below it
+    for m in members.iter().filter(|m| !m.dir) {
+        let prefix = format!("{}/", m.path.to_lowercase());
+        if seen.keys().any(|k| k.starts_with(&prefix)) {
+            return Err(UnpackError::Unsafe(format!("\"{}\": below a file", m.path)));
+        }
+    }
+
+    // the entry: the shallowest, then the first by name (disc 1 first)
+    candidates.sort_by_key(|n| (n.matches(['/', '\\']).count(), n.to_lowercase()));
+    let entry = member_path(candidates[0])?.0;
+
+    let stem = archive_stem(archive)
+        .ok_or_else(|| UnpackError::Unsupported(format!("{}: no name", archive.display())))?;
+    let dir = archive.parent().unwrap_or(Path::new("."));
+    let dest = dir.join(stem);
+    let resume = match fs::symlink_metadata(&dest) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
+        Err(e) => return Err(UnpackError::io(format!("stat {}", dest.display()), e)),
+        Ok(md) if md.is_dir() && holds_members(&dest, &members) => true,
+        Ok(_) => return Err(UnpackError::Exists(dest)),
+    };
+    Ok(Scope::Unpack(Plan {
+        archive: archive.to_path_buf(),
+        kind,
+        temp: temp_dir_for(dir, stem),
+        dest,
+        members,
+        entry,
+        total,
+        resume,
+    }))
+}
+
+/// Whether `dest` holds every file member with its size (no link).
+fn holds_members(dest: &Path, members: &[Member]) -> bool {
+    members.iter().filter(|m| !m.dir).all(|m| {
+        fs::symlink_metadata(dest.join(&m.path)).is_ok_and(|md| md.is_file() && md.len() == m.size)
+    })
+}
+
+/// The bytes the members take on a card of `cluster`-byte clusters
+/// (each file and folder rounded up), plus a margin.
+pub fn space_needed(plan: &Plan, cluster: u64) -> u64 {
+    let cluster = cluster.max(512);
+    plan.members
+        .iter()
+        .map(|m| {
+            if m.dir {
+                cluster
+            } else {
+                m.size.div_ceil(cluster).saturating_mul(cluster)
+            }
+        })
+        .fold(cluster + SPACE_MARGIN, u64::saturating_add)
+}
+
+/// Checks the free space of the archive's file system (`statvfs`) before
+/// anything is written; nothing to check when resuming.
+pub fn check_space(plan: &Plan) -> std::result::Result<(), UnpackError> {
+    if plan.resume {
+        return Ok(());
+    }
+    let dir = plan.archive.parent().unwrap_or(Path::new("."));
+    let st = rustix::fs::statvfs(dir)
+        .map_err(|e| UnpackError::io(format!("statvfs {}", dir.display()), e.into()))?;
+    let unit = if st.f_frsize > 0 {
+        st.f_frsize
+    } else {
+        st.f_bsize
+    };
+    let available = st.f_bavail.saturating_mul(unit);
+    space_fits(plan, st.f_bsize.max(unit), available)
+}
+
+/// [`check_space`] with known values.
+pub fn space_fits(
+    plan: &Plan,
+    cluster: u64,
+    available: u64,
+) -> std::result::Result<(), UnpackError> {
+    let needed = space_needed(plan, cluster);
+    if needed > available {
+        return Err(UnpackError::NoSpace { needed, available });
+    }
+    Ok(())
+}
+
+/// Unpacks `plan` (see the module documentation): returns the game to
+/// launch. `progress(phase, done, total)` is called after each chunk;
+/// `cancel` is checked before each chunk until the rename. `journal` is
+/// the file naming the hidden folder while it exists.
+pub fn unpack(
+    plan: &Plan,
+    journal: &Path,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(Phase, u64, u64),
+) -> std::result::Result<PathBuf, UnpackError> {
+    unpack_with(plan, journal, cancel, progress, &mut |_| Ok(()))
+}
+
+/// [`unpack`], `fault` called at each [`Step`] (an error there is handled
+/// like any other; a panic stands for a power loss: nothing is cleaned).
+pub(crate) fn unpack_with(
+    plan: &Plan,
+    journal: &Path,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(Phase, u64, u64),
+    fault: &mut dyn FnMut(Step) -> std::result::Result<(), UnpackError>,
+) -> std::result::Result<PathBuf, UnpackError> {
+    let mut buf = vec![0u8; BUFFER_SIZE];
+    if plan.resume {
+        // the folder is in place: check what it holds against the archive
+        return match verify(&plan.dest, plan, cancel, progress, &mut buf) {
+            Ok(()) => Ok(plan.entry_path()),
+            Err(UnpackError::Corrupt(why)) => {
+                log::error!(
+                    "MiSTer: {} differs from its archive: {why}",
+                    plan.dest.display()
+                );
+                Err(UnpackError::Exists(plan.dest.clone()))
+            }
+            Err(e) => Err(e),
+        };
+    }
+
+    remove_temp(&plan.temp);
+    set_journal(journal, Some(&plan.temp));
+    let result = (|| {
+        fs::create_dir(&plan.temp)
+            .map_err(|e| UnpackError::io(format!("create {}", plan.temp.display()), e))?;
+        fault(Step::TempCreated)?;
+        extract(plan, cancel, progress, fault, &mut buf)?;
+        verify(&plan.temp, plan, cancel, progress, &mut buf)?;
+        fault(Step::Verified)?;
+        if cancel.load(Ordering::Relaxed) {
+            return Err(UnpackError::Cancelled);
+        }
+        rename_no_replace(&plan.temp, &plan.dest)?;
+        file_system_util::sync_parent(&plan.dest);
+        fault(Step::Renamed)
+    })();
+    if result.is_err() {
+        remove_temp(&plan.temp);
+    }
+    set_journal(journal, None);
+    result.map(|()| plan.entry_path())
+}
+
+/// The hidden folder and every folder below it, created; returned for
+/// [`sync_folders`].
+fn create_folders(plan: &Plan) -> std::result::Result<Vec<PathBuf>, UnpackError> {
+    let mut folders = vec![plan.temp.clone()];
+    for m in &plan.members {
+        let path = plan.temp.join(&m.path);
+        let folder = if m.dir {
+            path
+        } else {
+            path.parent().unwrap_or(&plan.temp).to_path_buf()
+        };
+        if !folders.contains(&folder) {
+            fs::create_dir_all(&folder)
+                .map_err(|e| UnpackError::io(format!("create {}", folder.display()), e))?;
+            folders.push(folder);
+        }
+    }
+    Ok(folders)
+}
+
+/// The new names, durable before the hidden folder is renamed.
+fn sync_folders(folders: &[PathBuf]) -> std::result::Result<(), UnpackError> {
+    for folder in folders.iter().rev() {
+        File::open(folder)
+            .and_then(|d| d.sync_all())
+            .map_err(|e| UnpackError::io(format!("sync {}", folder.display()), e))?;
+    }
+    Ok(())
+}
+
+/// Writes the members below the hidden folder, inflated and checked.
+fn extract(
+    plan: &Plan,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(Phase, u64, u64),
+    fault: &mut dyn FnMut(Step) -> std::result::Result<(), UnpackError>,
+    buf: &mut [u8],
+) -> std::result::Result<(), UnpackError> {
+    match plan.kind {
+        ArchiveKind::Zip => extract_zip(plan, cancel, progress, fault, buf),
+        #[cfg(feature = "mister-linux-update")]
+        ArchiveKind::SevenZip => sevenz::extract(plan, cancel, progress, fault, buf),
+        #[cfg(not(feature = "mister-linux-update"))]
+        ArchiveKind::SevenZip => Err(UnpackError::Unsupported("7z".to_owned())),
+    }
+}
+
+/// [`extract`] of a zip.
+fn extract_zip(
+    plan: &Plan,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(Phase, u64, u64),
+    fault: &mut dyn FnMut(Step) -> std::result::Result<(), UnpackError>,
+    buf: &mut [u8],
+) -> std::result::Result<(), UnpackError> {
+    let folders = create_folders(plan)?;
+    let mut zip = open_archive(&plan.archive)?;
+    // the archive's pages are dropped with the written ones
+    let source = File::open(&plan.archive).ok();
+    let mut done = 0u64;
+    for (n, m) in plan.members.iter().enumerate().filter(|(_, m)| !m.dir) {
+        let path = plan.temp.join(&m.path);
+        let mut out = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(|e| UnpackError::io(format!("create {}", path.display()), e))?;
+        let write_err = |e| UnpackError::io(format!("write {}", path.display()), e);
+        let mut reader = zip
+            .open_entry(m.index)
+            .map_err(|e| UnpackError::read(&plan.archive, e))?;
+        let mut unflushed = 0u64;
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(UnpackError::Cancelled);
+            }
+            let read = fill(&mut reader, buf).map_err(|e| UnpackError::read(&plan.archive, e))?;
+            if read == 0 {
+                break;
+            }
+            out.write_all(&buf[..read]).map_err(write_err)?;
+            unflushed += read as u64;
+            done += read as u64;
+            if unflushed >= FLUSH_EVERY {
+                drop_cache(&out);
+                if let Some(s) = &source {
+                    drop_cache(s);
+                }
+                unflushed = 0;
+            }
+            progress(Phase::Extracting, done, plan.total);
+        }
+        out.sync_all().map_err(write_err)?;
+        drop_cache(&out);
+        fault(Step::Written(n))?;
+    }
+    if let Some(s) = &source {
+        drop_cache(s);
+    }
+    sync_folders(&folders)
+}
+
+/// Reads `reader` until `buf` is full or the data ends; the bytes read.
+fn fill(reader: &mut dyn Read, buf: &mut [u8]) -> io::Result<usize> {
+    let mut filled = 0;
+    while filled < buf.len() {
+        match reader.read(&mut buf[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(filled)
+}
+
+/// Reads the members back from `root` (the card, their pages dropped) and
+/// checks their size and CRC-32: [`UnpackError::Corrupt`] on a difference.
+fn verify(
+    root: &Path,
+    plan: &Plan,
+    cancel: &AtomicBool,
+    progress: &mut dyn FnMut(Phase, u64, u64),
+    buf: &mut [u8],
+) -> std::result::Result<(), UnpackError> {
+    let mut done = 0u64;
+    for m in plan.members.iter().filter(|m| !m.dir) {
+        let path = root.join(&m.path);
+        let err = |e| UnpackError::io(format!("read {}", path.display()), e);
+        let mut file = File::open(&path).map_err(err)?;
+        let mut hasher = crc32fast::Hasher::new();
+        let mut size = 0u64;
+        let mut unflushed = 0u64;
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(UnpackError::Cancelled);
+            }
+            let n = fill(&mut file, buf).map_err(err)?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+            size += n as u64;
+            done += n as u64;
+            unflushed += n as u64;
+            if unflushed >= FLUSH_EVERY {
+                drop_cache(&file);
+                unflushed = 0;
+            }
+            progress(Phase::Verifying, done, plan.total);
+        }
+        drop_cache(&file);
+        let crc = hasher.finalize();
+        if size != m.size || crc != m.crc {
+            return Err(UnpackError::Corrupt(format!(
+                "{}: {size} bytes, CRC-32 {crc:08x}; the archive says {} bytes, {:08x}",
+                path.display(),
+                m.size,
+                m.crc
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Drops `file`'s clean pages from the page cache (best effort).
+fn drop_cache(file: &File) {
+    let _ = rustix::fs::fadvise(
+        file.as_fd(),
+        0,
+        None::<NonZeroU64>,
+        rustix::fs::Advice::DontNeed,
+    );
+}
+
+/// `rename(from, to)` that never replaces `to` (`RENAME_NOREPLACE`; on a
+/// file system without it, a check then a rename).
+fn rename_no_replace(from: &Path, to: &Path) -> std::result::Result<(), UnpackError> {
+    match rustix::fs::renameat_with(
+        rustix::fs::CWD,
+        from,
+        rustix::fs::CWD,
+        to,
+        rustix::fs::RenameFlags::NOREPLACE,
+    ) {
+        Ok(()) => Ok(()),
+        Err(rustix::io::Errno::EXIST | rustix::io::Errno::NOTEMPTY) => {
+            Err(UnpackError::Exists(to.to_path_buf()))
+        }
+        Err(rustix::io::Errno::INVAL | rustix::io::Errno::NOSYS) => {
+            if fs::symlink_metadata(to).is_ok() {
+                return Err(UnpackError::Exists(to.to_path_buf()));
+            }
+            fs::rename(from, to).map_err(|e| {
+                UnpackError::io(format!("rename {} to {}", from.display(), to.display()), e)
+            })
+        }
+        Err(e) => Err(UnpackError::io(
+            format!("rename {} to {}", from.display(), to.display()),
+            e.into(),
+        )),
+    }
+}
+
+/// Removes a hidden folder of ours (a link there is removed, never
+/// followed).
+fn remove_temp(temp: &Path) {
+    let is_ours = temp
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.starts_with(TEMP_PREFIX));
+    if !is_ours {
+        return;
+    }
+    let removed = match fs::symlink_metadata(temp) {
+        Err(_) => return,
+        Ok(md) if md.is_dir() => fs::remove_dir_all(temp),
+        Ok(_) => fs::remove_file(temp),
+    };
+    match removed {
+        Ok(()) => {
+            log::info!("MiSTer: removed {}", temp.display());
+            file_system_util::sync_parent(temp);
+        }
+        Err(e) => log::error!("MiSTer: cannot remove {}: {e}", temp.display()),
+    }
+}
+
+/// Names the hidden folder in the journal, or removes the journal.
+fn set_journal(journal: &Path, temp: Option<&Path>) {
+    let result = match temp {
+        Some(temp) => {
+            if let Some(dir) = journal.parent() {
+                let _ = fs::create_dir_all(dir);
+            }
+            file_system_util::write_file_atomic(
+                &journal.to_string_lossy(),
+                format!("{}\n", temp.display()).as_bytes(),
+            )
+        }
+        None => match fs::remove_file(journal) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            r => r,
+        },
+    };
+    if let Err(e) = result {
+        // the hidden folder is still removed by the next unpack of the game
+        log::warn!("MiSTer: unpack journal {}: {e}", journal.display());
+    }
+}
+
+/// The journal of the running unpack:
+/// `~/.emulationstation/unpack.journal`.
+pub fn journal_path() -> PathBuf {
+    PathBuf::from(file_system_util::get_home_path()).join(".emulationstation/unpack.journal")
+}
+
+/// At start: removes the hidden folder an unpack interrupted by a power
+/// loss or a crash left (named by `journal`), then the journal. One failed
+/// `open` when there is none.
+pub fn cleanup_after_crash(journal: &Path) {
+    let Ok(text) = fs::read_to_string(journal) else {
+        return;
+    };
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        log::warn!("MiSTer: an unpack was interrupted, cleaning up {line}");
+        remove_temp(Path::new(line));
+    }
+    set_journal(journal, None);
+}
+
+/// Deletes the archive once the game's data follows the unpacked game.
+pub fn remove_archive(plan: &Plan) -> io::Result<()> {
+    fs::remove_file(&plan.archive)?;
+    file_system_util::sync_parent(&plan.archive);
+    log::info!(
+        "MiSTer: {} replaced by {}",
+        plan.archive.display(),
+        plan.dest.display()
+    );
+    Ok(())
+}
+
+/// The memory card Main made for the game while it was zipped, renamed
+/// for the unpacked game when its core names cards after the game's
+/// folder (PSX, CD-i: `<zip name>.zip.sav` becomes `<name>.sav`); only
+/// for an entry at the archive's root (below a folder of the archive, the
+/// card's name does not change). An existing card is never replaced.
+/// Returns the new card when one was renamed.
+pub fn migrate_saves(spec: &MisterSpec, plan: &Plan, saves_root: &Path) -> Option<PathBuf> {
+    if plan.entry.contains('/') {
+        return None;
+    }
+    let rbf = spec
+        .select_slot(Path::new(&plan.entry))
+        .and_then(|s| s.rbf.clone())
+        .or_else(|| spec.rbf.clone())?;
+    let core = FOLDER_KEYED_SAVES
+        .iter()
+        .find(|(r, _)| r.eq_ignore_ascii_case(&rbf))
+        .map(|(_, core)| *core)?;
+    let archive_name = plan.archive.file_name()?.to_str()?;
+    let stem = plan.dest.file_name()?.to_str()?;
+    let folder = saves_root.join(core);
+    let old = folder.join(format!("{archive_name}.sav"));
+    let new = folder.join(format!("{stem}.sav"));
+    if !fs::symlink_metadata(&old).is_ok_and(|m| m.is_file()) {
+        return None;
+    }
+    match rename_no_replace(&old, &new) {
+        Ok(()) => {
+            file_system_util::sync_parent(&new);
+            log::info!(
+                "MiSTer: memory card {} renamed {}",
+                old.display(),
+                new.display()
+            );
+            Some(new)
+        }
+        Err(UnpackError::Exists(_)) => {
+            log::warn!(
+                "MiSTer: {} kept: {} exists (the unpacked game uses the latter)",
+                old.display(),
+                new.display()
+            );
+            None
+        }
+        Err(e) => {
+            log::error!("MiSTer: memory card {}: {e}", old.display());
+            None
+        }
+    }
+}
+
+/// The path to give Main for `rom`: a zip of a system loading files is
+/// launched through the member to load (`<rom>.zip/<member>`, the form
+/// Main's `FileIsZipped` reads): the shallowest member a `<slot>` lists,
+/// first by name, else (with a default slot) the first file. Other paths
+/// are returned as they are. Reads the zip's central directory.
+pub fn launch_path(spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
+    if spec.mode == LaunchMode::Direct || !is_zip(rom) {
+        return Ok(rom.to_path_buf());
+    }
+    let file =
+        File::open(rom).map_err(|e| MisterError::io(format!("open {}", rom.display()), e))?;
+    let zip = Archive::open(file, ZIP_OPTIONS)
+        .map_err(|e| MisterError::io(format!("read {}", rom.display()), e))?;
+    let mut files: Vec<String> = zip
+        .entries
+        .iter()
+        .filter(|e| !e.is_dir() && !e.symlink)
+        .filter_map(|e| member_path(&e.name).ok().map(|(p, _)| p))
+        .collect();
+    files.sort_by_key(|n| (n.matches('/').count(), n.to_lowercase()));
+    let member = files
+        .iter()
+        .find(|n| spec.has_slot_for(n))
+        .or_else(|| files.first().filter(|_| spec.default_slot.is_some()))
+        .ok_or_else(|| MisterError::NoSlot {
+            system: spec.system.clone(),
+            path: rom.to_path_buf(),
+        })?;
+    Ok(rom.join(member))
+}
+
+#[cfg(feature = "mister-linux-update")]
+mod sevenz;
+#[cfg(test)]
+mod tests;

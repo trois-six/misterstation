@@ -197,6 +197,40 @@ impl MisterSpec {
             .or(self.default_slot.as_ref())
     }
 
+    /// Whether `name` (a file name or a path) has an extension listed by a
+    /// `<slot>` (the default slot, which takes any extension, does not
+    /// count).
+    pub fn has_slot_for(&self, name: &str) -> bool {
+        let name = name.to_ascii_lowercase();
+        self.slots
+            .iter()
+            .any(|s| s.extensions.iter().any(|e| ext_matches(&name, e)))
+    }
+
+    /// Whether `name` ends with one of `extensions` that a mounting
+    /// (`type="s"`) `<slot>` lists: a disc image the core reads with
+    /// random access (see `mister::unpack`).
+    pub fn mounts(&self, name: &str, extensions: &[&str]) -> bool {
+        let name = name.to_ascii_lowercase();
+        self.slots.iter().any(|s| {
+            s.load_type == LoadType::Mount
+                && s.extensions
+                    .iter()
+                    .any(|e| extensions.contains(&e.as_str()) && ext_matches(&name, e))
+        })
+    }
+
+    /// Whether a mounting `<slot>` lists one of `extensions` (the system's
+    /// core reads disc images).
+    pub fn mounts_any(&self, extensions: &[&str]) -> bool {
+        self.slots.iter().any(|s| {
+            s.load_type == LoadType::Mount
+                && s.extensions
+                    .iter()
+                    .any(|e| extensions.contains(&e.as_str()))
+        })
+    }
+
     /// Decides how to launch `rom` (an absolute path).
     pub fn plan(&self, rom: &Path, style: PathStyle) -> Result<LaunchPlan> {
         let lower = rom
@@ -562,6 +596,9 @@ mod tests {
         assert_eq!(list.name(), "systemList");
         let mut names = std::collections::HashSet::new();
         let mut count = 0;
+        let mut zipped = 0;
+        let mut sevens = 0;
+        let mut discs = Vec::new();
         for sys in list.children_named("system") {
             let child = |t: &str| sys.child(t).map_or("", |n| n.text().get()).to_string();
             let name = child("name");
@@ -579,8 +616,32 @@ mod tests {
                 assert!(!child(t).trim().is_empty(), "{name}: empty <{t}>");
             }
             let spec = MisterSpec::from_system_node(sys).unwrap().unwrap();
-            // Every listed extension must reach a slot (or launch directly).
+            // Every listed extension must reach a slot (or launch directly);
+            // a zip is launched through a member (`unpack::launch_path`) or
+            // unpacked (disc systems): never in a system of ROM sets, nor
+            // where Main's ROM sets share the folder
             for ext in child("extension").split_whitespace() {
+                if ext.eq_ignore_ascii_case(".zip") {
+                    assert_eq!(spec.mode, LaunchMode::Mgl, "{name}");
+                    assert!(
+                        !["neogeo", "neogeocd", "arcade"].contains(&name.as_str()),
+                        "{name}"
+                    );
+                    zipped += 1;
+                    if super::super::unpack::may_unpack(&spec, Path::new("/g/x.zip")) {
+                        discs.push(name.clone());
+                    }
+                    continue;
+                }
+                // a 7z (Main cannot read one): only where discs are unpacked
+                if ext.eq_ignore_ascii_case(".7z") {
+                    assert!(
+                        spec.mounts_any(&super::super::unpack::DISC_ENTRY_EXTENSIONS),
+                        "{name}"
+                    );
+                    sevens += 1;
+                    continue;
+                }
                 let rom = PathBuf::from(format!("/media/fat/games/x/game{ext}"));
                 assert!(
                     spec.plan(&rom, PathStyle::Absolute).is_ok(),
@@ -590,5 +651,31 @@ mod tests {
             count += 1;
         }
         assert!(count >= 60, "only {count} systems");
+        // .zip and .ZIP
+        assert_eq!(zipped, 2 * 54);
+        assert_eq!(sevens, 2 * 9);
+        assert_eq!(
+            discs,
+            [
+                "segacd",
+                "segacd",
+                "saturn",
+                "saturn",
+                "psx",
+                "psx",
+                "pcenginecd",
+                "pcenginecd",
+                "pcfx",
+                "pcfx",
+                "atarijaguarcd",
+                "atarijaguarcd",
+                "3do",
+                "3do",
+                "cdimono1",
+                "cdimono1",
+                "amigacd32",
+                "amigacd32"
+            ]
+        );
     }
 }

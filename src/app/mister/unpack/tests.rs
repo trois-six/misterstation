@@ -1,0 +1,800 @@
+use std::panic::{self, AssertUnwindSafe};
+
+use super::*;
+use crate::app::mister::mgl::PathStyle;
+use crate::app::mister::spec::LaunchPlan;
+use crate::core::utils::pugixml::XmlDocument;
+use crate::core::utils::zip::test_zip::{Member as ZipMember, build};
+
+fn spec(xml: &str) -> MisterSpec {
+    let mut doc = XmlDocument::new();
+    assert!(doc.load_string(xml).ok());
+    MisterSpec::from_system_node(doc.document_element().unwrap())
+        .unwrap()
+        .unwrap()
+}
+
+/// The shipped PSX system.
+fn psx() -> MisterSpec {
+    spec(
+        r#"<system><name>psx</name>
+           <mister rbf="_Console/PSX" folder="PSX">
+             <slot ext=".cue .chd" type="s" index="1" delay="1"/>
+             <slot ext=".exe" type="f" index="1" delay="1"/>
+           </mister></system>"#,
+    )
+}
+
+fn saturn() -> MisterSpec {
+    spec(
+        r#"<system><name>saturn</name>
+           <mister rbf="_Console/Saturn"><slot ext=".cue .chd" type="s" index="0"/></mister>
+           </system>"#,
+    )
+}
+
+fn nes() -> MisterSpec {
+    spec(
+        r#"<system><name>nes</name>
+           <mister rbf="_Console/NES"><slot ext=".nes" type="f" index="1" delay="2"/></mister>
+           </system>"#,
+    )
+}
+
+const CUE: &str = "FILE \"Game (Track 1).bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\nFILE \"Game (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n";
+
+fn track(n: u8, len: usize) -> Vec<u8> {
+    (0..len).map(|i| (i as u8).wrapping_mul(31) ^ n).collect()
+}
+
+/// A games folder holding `Game.zip` with a cue sheet and two tracks.
+struct Fixture {
+    dir: tempfile::TempDir,
+    t1: Vec<u8>,
+    t2: Vec<u8>,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let t1 = track(1, 700_000);
+        let t2 = track(2, 300_000);
+        let f = Self { dir, t1, t2 };
+        f.write_zip(&[
+            ZipMember::file("Game.cue", CUE.as_bytes()),
+            ZipMember::file("Game (Track 1).bin", &f.t1),
+            ZipMember::stored("Game (Track 2).bin", &f.t2),
+            ZipMember::file("readme.txt", b"dumped with care"),
+        ]);
+        f
+    }
+
+    fn games(&self) -> &Path {
+        self.dir.path()
+    }
+
+    fn archive(&self) -> PathBuf {
+        self.games().join("Game.zip")
+    }
+
+    fn journal(&self) -> PathBuf {
+        self.games().join("home/.emulationstation/unpack.journal")
+    }
+
+    fn write_zip(&self, members: &[ZipMember<'_>]) {
+        fs::write(self.archive(), build(members)).unwrap();
+    }
+
+    fn plan(&self) -> Plan {
+        match classify(&psx(), &self.archive()).unwrap() {
+            Scope::Unpack(plan) => plan,
+            Scope::Keep => panic!("kept"),
+        }
+    }
+
+    /// The archive is still there, nothing else but what `extra` names.
+    fn assert_untouched(&self, extra: &[&str]) {
+        let mut names: Vec<String> = fs::read_dir(self.games())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n != "home")
+            .collect();
+        names.sort();
+        let mut want: Vec<String> = std::iter::once("Game.zip")
+            .chain(extra.iter().copied())
+            .map(str::to_owned)
+            .collect();
+        want.sort();
+        assert_eq!(names, want);
+        assert!(!self.journal().exists(), "journal left");
+    }
+}
+
+fn run(plan: &Plan, journal: &Path) -> std::result::Result<PathBuf, UnpackError> {
+    unpack(plan, journal, &AtomicBool::new(false), &mut |_, _, _| {})
+}
+
+// Scope -----------------------------------------------------------------------
+
+#[test]
+fn only_zips_of_disc_systems_are_looked_into() {
+    assert!(may_unpack(&psx(), Path::new("/g/PSX/Game.zip")));
+    assert!(may_unpack(&psx(), Path::new("/g/PSX/Game.ZIP")));
+    assert!(!may_unpack(&psx(), Path::new("/g/PSX/Game.cue")));
+    assert!(!may_unpack(&psx(), Path::new("/g/PSX/.zip")));
+    // a cartridge system, an arcade system
+    assert!(!may_unpack(&nes(), Path::new("/g/NES/Game.zip")));
+    let arcade = spec(r#"<system><name>arcade</name><mister mode="direct"/></system>"#);
+    assert!(!may_unpack(&arcade, Path::new("/g/mame/pacman.zip")));
+    // a floppy system mounts images that are not discs
+    let st = spec(
+        r#"<system><name>atarist</name>
+           <mister rbf="_Computer/AtariST"><slot ext=".st .msa" type="s" index="0"/></mister>
+           </system>"#,
+    );
+    assert!(!may_unpack(&st, Path::new("/g/AtariST/Game.zip")));
+}
+
+#[test]
+fn a_disc_archive_is_unpacked_into_a_folder_of_its_name() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    assert_eq!(plan.dest, f.games().join("Game"));
+    assert_eq!(plan.temp, f.games().join(".unpack-Game"));
+    assert_eq!(plan.entry, "Game.cue");
+    assert_eq!(plan.entry_path(), f.games().join("Game/Game.cue"));
+    assert_eq!(
+        plan.total,
+        (CUE.len() + f.t1.len() + f.t2.len() + "dumped with care".len()) as u64
+    );
+    assert!(!plan.resume);
+}
+
+#[test]
+fn other_archives_are_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let zip = dir.path().join("x.zip");
+    type Case<'a> = (&'a MisterSpec, &'a [(&'a str, &'a [u8])]);
+    let cases: [Case<'_>; 6] = [
+        // a Neo Geo ROM set in a disc system's folder
+        (&psx(), &[("201-p1.p1", b"p"), ("201-c1.c1", b"c")]),
+        // a cartridge
+        (&psx(), &[("Game.nes", b"n")]),
+        // a PSX executable (loaded whole)
+        (&psx(), &[("demo.exe", b"e")]),
+        // a disc with other files: launched from the zip, never changed
+        (
+            &psx(),
+            &[("Game.cue", b"c"), ("Game.bin", b"b"), ("setup.exe", b"e")],
+        ),
+        // tracks without an entry point the system mounts
+        (&psx(), &[("Game.gdi", b"g"), ("track01.bin", b"b")]),
+        // a disc archive of a system that does not mount discs
+        (&nes(), &[("Game.cue", b"c"), ("Game.bin", b"b")]),
+    ];
+    for (spec, members) in cases {
+        let members: Vec<_> = members.iter().map(|(n, d)| ZipMember::file(n, d)).collect();
+        fs::write(&zip, build(&members)).unwrap();
+        assert_eq!(
+            classify(spec, &zip).unwrap(),
+            Scope::Keep,
+            "{} members",
+            members.len()
+        );
+    }
+}
+
+#[test]
+fn the_shallowest_first_entry_is_launched() {
+    let f = Fixture::new();
+    f.write_zip(&[
+        ZipMember::file("Game (Disc 2)/Game (Disc 2).cue", b"c2"),
+        ZipMember::file("Game (Disc 2)/Game (Disc 2).bin", b"b2"),
+        ZipMember::file("Game (Disc 1).cue", b"c1"),
+        ZipMember::file("Game (Disc 1).bin", b"b1"),
+        ZipMember::file("Game (Disc 0).CHD", b"d0"),
+    ]);
+    assert_eq!(f.plan().entry, "Game (Disc 0).CHD");
+    f.write_zip(&[
+        ZipMember::file("Game/Disc 2.cue", b"c2"),
+        ZipMember::file("Game/Disc 1.cue", b"c1"),
+        ZipMember::file("Game/Disc 1.bin", b"b1"),
+    ]);
+    assert_eq!(f.plan().entry, "Game/Disc 1.cue");
+}
+
+// Safety ----------------------------------------------------------------------
+
+#[test]
+fn unsafe_members_refuse_the_archive() {
+    let f = Fixture::new();
+    for name in [
+        "../Game.bin",
+        "Game/../../Game.bin",
+        "/media/fat/Game.bin",
+        "\\Game.bin",
+        "C:\\Game.bin",
+        "Game//Game.bin",
+        "./Game.bin",
+    ] {
+        f.write_zip(&[
+            ZipMember::file("Game.cue", b"c"),
+            ZipMember::file(name, b"b"),
+        ]);
+        assert!(
+            matches!(classify(&psx(), &f.archive()), Err(UnpackError::Unsafe(_))),
+            "{name}"
+        );
+    }
+    // a symbolic link
+    f.write_zip(&[
+        ZipMember::file("Game.cue", b"c"),
+        ZipMember::file("Game.bin", b"/etc/passwd").mode(0o120_777),
+    ]);
+    assert!(matches!(
+        classify(&psx(), &f.archive()),
+        Err(UnpackError::Unsafe(_))
+    ));
+    // names equal on exFAT
+    f.write_zip(&[
+        ZipMember::file("Game.cue", b"c"),
+        ZipMember::file("Game.bin", b"1"),
+        ZipMember::file("GAME.BIN", b"2"),
+    ]);
+    assert!(matches!(
+        classify(&psx(), &f.archive()),
+        Err(UnpackError::Unsafe(_))
+    ));
+    // a file holding another member
+    for order in [
+        ["Game.bin", "Game.bin/x.bin"],
+        ["Game.bin/x.bin", "Game.bin"],
+    ] {
+        f.write_zip(&[
+            ZipMember::file("Game.cue", b"c"),
+            ZipMember::file(order[0], b"1"),
+            ZipMember::file(order[1], b"2"),
+        ]);
+        assert!(
+            matches!(classify(&psx(), &f.archive()), Err(UnpackError::Unsafe(_))),
+            "{order:?}"
+        );
+    }
+    // a folder entry next to its files is fine
+    f.write_zip(&[
+        ZipMember::file("Game/", b""),
+        ZipMember::file("Game/Game.cue", b"c"),
+        ZipMember::file("Game/Game.bin", b"b"),
+    ]);
+    assert_eq!(f.plan().entry, "Game/Game.cue");
+}
+
+#[test]
+fn compression_methods_main_cannot_read_are_refused() {
+    let f = Fixture::new();
+    let mut bytes = build(&[
+        ZipMember::stored("Game.cue", b"c"),
+        ZipMember::stored("Game.bin", b"b"),
+    ]);
+    // Deflate64 (9) in the local and central headers
+    for sig in [[0x50, 0x4b, 0x03, 0x04], [0x50, 0x4b, 0x01, 0x02]] {
+        let at: Vec<usize> = bytes
+            .windows(4)
+            .enumerate()
+            .filter(|(_, w)| *w == sig)
+            .map(|(i, _)| i)
+            .collect();
+        for i in at {
+            let off = if sig[2] == 3 { 8 } else { 10 };
+            bytes[i + off] = 9;
+        }
+    }
+    fs::write(f.archive(), bytes).unwrap();
+    assert!(matches!(
+        classify(&psx(), &f.archive()),
+        Err(UnpackError::Unsupported(_))
+    ));
+}
+
+#[test]
+fn a_damaged_archive_is_refused() {
+    let f = Fixture::new();
+    fs::write(f.archive(), b"PK not a zip").unwrap();
+    assert!(matches!(
+        classify(&psx(), &f.archive()),
+        Err(UnpackError::Corrupt(_))
+    ));
+}
+
+#[test]
+fn free_space_is_checked_in_clusters() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    let cluster = 128 * 1024;
+    // 4 files rounded up to clusters, plus the folder, plus the margin
+    let files: u64 = [CUE.len(), f.t1.len(), f.t2.len(), 16]
+        .iter()
+        .map(|&n| (n as u64).div_ceil(cluster) * cluster)
+        .sum();
+    let needed = files + cluster + SPACE_MARGIN;
+    assert_eq!(space_needed(&plan, cluster), needed);
+    assert!(space_fits(&plan, cluster, needed).is_ok());
+    assert!(matches!(
+        space_fits(&plan, cluster, needed - 1),
+        Err(UnpackError::NoSpace { needed: n, available }) if n == needed && available == needed - 1
+    ));
+    // the real file system has room for a megabyte
+    assert!(check_space(&plan).is_ok());
+}
+
+// Unpacking -------------------------------------------------------------------
+
+#[test]
+fn a_cue_and_its_tracks_are_unpacked_checked_and_replace_the_zip() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    let mut seen = Vec::new();
+    let game = unpack(
+        &plan,
+        &f.journal(),
+        &AtomicBool::new(false),
+        &mut |phase, done, total| {
+            assert_eq!(total, plan.total);
+            seen.push((phase, done));
+        },
+    )
+    .unwrap();
+    assert_eq!(game, f.games().join("Game/Game.cue"));
+    assert_eq!(fs::read(&game).unwrap(), CUE.as_bytes());
+    assert_eq!(
+        fs::read(f.games().join("Game/Game (Track 1).bin")).unwrap(),
+        f.t1
+    );
+    assert_eq!(
+        fs::read(f.games().join("Game/Game (Track 2).bin")).unwrap(),
+        f.t2
+    );
+    // both phases ran to the end, in order
+    let last = |p| seen.iter().filter(|(q, _)| *q == p).map(|(_, d)| *d).max();
+    assert_eq!(last(Phase::Extracting), Some(plan.total));
+    assert_eq!(last(Phase::Verifying), Some(plan.total));
+    let first_verify = seen
+        .iter()
+        .position(|(p, _)| *p == Phase::Verifying)
+        .unwrap();
+    assert!(
+        seen[first_verify..]
+            .iter()
+            .all(|(p, _)| *p == Phase::Verifying)
+    );
+    // the zip stays until the caller moved the game's data
+    f.assert_untouched(&["Game"]);
+    remove_archive(&plan).unwrap();
+    assert!(!f.archive().exists());
+}
+
+#[test]
+fn a_crc_mismatch_leaves_the_archive_alone() {
+    let f = Fixture::new();
+    f.write_zip(&[
+        ZipMember::file("Game.cue", CUE.as_bytes()),
+        ZipMember::file("Game (Track 1).bin", &f.t1).crc(0x1234_5678),
+    ]);
+    let plan = f.plan();
+    assert!(matches!(
+        run(&plan, &f.journal()),
+        Err(UnpackError::Corrupt(_))
+    ));
+    f.assert_untouched(&[]);
+}
+
+#[test]
+fn a_cancel_leaves_the_archive_alone() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    // before anything, while extracting, while verifying
+    for phase in [None, Some(Phase::Extracting), Some(Phase::Verifying)] {
+        let cancel = AtomicBool::new(phase.is_none());
+        let result = unpack(&plan, &f.journal(), &cancel, &mut |p, _, _| {
+            if Some(p) == phase {
+                cancel.store(true, Ordering::Relaxed);
+            }
+        });
+        assert!(matches!(result, Err(UnpackError::Cancelled)), "{phase:?}");
+        f.assert_untouched(&[]);
+    }
+}
+
+#[test]
+fn an_error_at_any_step_leaves_the_archive_alone() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    let steps = [
+        Step::TempCreated,
+        Step::Written(0),
+        Step::Written(2),
+        Step::Verified,
+    ];
+    for step in steps {
+        let result = unpack_with(
+            &plan,
+            &f.journal(),
+            &AtomicBool::new(false),
+            &mut |_, _, _| {},
+            &mut |s| {
+                if s == step {
+                    Err(UnpackError::io("injected", io::Error::other("injected")))
+                } else {
+                    Ok(())
+                }
+            },
+        );
+        assert!(matches!(result, Err(UnpackError::Io { .. })), "{step:?}");
+        f.assert_untouched(&[]);
+    }
+}
+
+#[test]
+fn a_power_loss_while_unpacking_is_cleaned_up_at_the_next_start() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    for step in [Step::TempCreated, Step::Written(1), Step::Verified] {
+        let crashed = panic::catch_unwind(AssertUnwindSafe(|| {
+            let _ = unpack_with(
+                &plan,
+                &f.journal(),
+                &AtomicBool::new(false),
+                &mut |_, _, _| {},
+                &mut |s| {
+                    assert_ne!(s, step, "power loss");
+                    Ok(())
+                },
+            );
+        }));
+        assert!(crashed.is_err());
+        // the hidden folder is still there, named by the journal
+        assert!(plan.temp.is_dir(), "{step:?}");
+        assert!(f.journal().is_file());
+        cleanup_after_crash(&f.journal());
+        f.assert_untouched(&[]);
+    }
+    // nothing to clean: nothing happens
+    cleanup_after_crash(&f.journal());
+}
+
+#[test]
+fn a_power_loss_after_the_rename_is_finished_by_the_next_launch() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    let crashed = panic::catch_unwind(AssertUnwindSafe(|| {
+        let _ = unpack_with(
+            &plan,
+            &f.journal(),
+            &AtomicBool::new(false),
+            &mut |_, _, _| {},
+            &mut |s| {
+                assert_ne!(s, Step::Renamed, "power loss");
+                Ok(())
+            },
+        );
+    }));
+    assert!(crashed.is_err());
+    cleanup_after_crash(&f.journal());
+    // the folder and the zip: the next launch checks the folder
+    let again = f.plan();
+    assert!(again.resume);
+    let mut verified = 0;
+    let game = unpack(
+        &again,
+        &f.journal(),
+        &AtomicBool::new(false),
+        &mut |p, d, _| {
+            assert_eq!(p, Phase::Verifying);
+            verified = d;
+        },
+    )
+    .unwrap();
+    assert_eq!(verified, again.total);
+    assert_eq!(game, f.games().join("Game/Game.cue"));
+    f.assert_untouched(&["Game"]);
+}
+
+#[test]
+fn an_existing_folder_is_never_replaced() {
+    let f = Fixture::new();
+    // a folder of the game's name with other files
+    fs::create_dir(f.games().join("Game")).unwrap();
+    fs::write(f.games().join("Game/Game.cue"), b"mine").unwrap();
+    assert!(matches!(
+        classify(&psx(), &f.archive()),
+        Err(UnpackError::Exists(_))
+    ));
+    // the same names and sizes, another content
+    fs::remove_dir_all(f.games().join("Game")).unwrap();
+    let plan = f.plan();
+    run(&plan, &f.journal()).unwrap();
+    let t2 = f.games().join("Game/Game (Track 2).bin");
+    let mut data = fs::read(&t2).unwrap();
+    data[10] ^= 0xff;
+    fs::write(&t2, &data).unwrap();
+    let again = f.plan();
+    assert!(again.resume);
+    assert!(matches!(
+        run(&again, &f.journal()),
+        Err(UnpackError::Exists(_))
+    ));
+    assert_eq!(fs::read(&t2).unwrap(), data, "never written");
+    // a file of the game's name
+    fs::remove_dir_all(f.games().join("Game")).unwrap();
+    fs::write(f.games().join("Game"), b"x").unwrap();
+    assert!(matches!(
+        classify(&psx(), &f.archive()),
+        Err(UnpackError::Exists(_))
+    ));
+    // a folder created while unpacking (NOREPLACE)
+    fs::remove_file(f.games().join("Game")).unwrap();
+    let plan = f.plan();
+    let result = unpack_with(
+        &plan,
+        &f.journal(),
+        &AtomicBool::new(false),
+        &mut |_, _, _| {},
+        &mut |s| {
+            if s == Step::Verified {
+                fs::create_dir(f.games().join("Game")).unwrap();
+                fs::write(f.games().join("Game/other"), b"o").unwrap();
+            }
+            Ok(())
+        },
+    );
+    assert!(matches!(result, Err(UnpackError::Exists(_))));
+    assert_eq!(fs::read(f.games().join("Game/other")).unwrap(), b"o");
+    assert!(!plan.temp.exists());
+}
+
+#[test]
+fn a_stale_hidden_folder_is_replaced() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    fs::create_dir(&plan.temp).unwrap();
+    fs::write(plan.temp.join("Game.cue"), b"half").unwrap();
+    run(&plan, &f.journal()).unwrap();
+    assert_eq!(
+        fs::read(f.games().join("Game/Game.cue")).unwrap(),
+        CUE.as_bytes()
+    );
+    f.assert_untouched(&["Game"]);
+}
+
+#[test]
+fn the_journal_only_removes_our_folders() {
+    let f = Fixture::new();
+    let other = f.games().join("Keep");
+    fs::create_dir(&other).unwrap();
+    fs::create_dir_all(f.journal().parent().unwrap()).unwrap();
+    fs::write(f.journal(), format!("{}\n", other.display())).unwrap();
+    cleanup_after_crash(&f.journal());
+    assert!(other.is_dir());
+    assert!(!f.journal().exists());
+}
+
+#[test]
+fn long_names_keep_the_hidden_folder_short() {
+    let stem = "é".repeat(150);
+    let temp = temp_dir_for(Path::new("/g"), &stem);
+    let name = temp.file_name().unwrap().to_str().unwrap();
+    assert!(name.len() <= TEMP_PREFIX.len() + TEMP_NAME_MAX);
+    assert!(name.starts_with(TEMP_PREFIX));
+}
+
+// Saves -----------------------------------------------------------------------
+
+#[test]
+fn the_psx_memory_card_of_the_zip_follows_the_game() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    let saves = f.games().join("saves");
+    fs::create_dir_all(saves.join("PSX")).unwrap();
+    fs::write(saves.join("PSX/Game.zip.sav"), b"card").unwrap();
+    assert_eq!(
+        migrate_saves(&psx(), &plan, &saves),
+        Some(saves.join("PSX/Game.sav"))
+    );
+    assert_eq!(fs::read(saves.join("PSX/Game.sav")).unwrap(), b"card");
+    assert!(!saves.join("PSX/Game.zip.sav").exists());
+    // an existing card is kept
+    fs::write(saves.join("PSX/Game.zip.sav"), b"old").unwrap();
+    assert_eq!(migrate_saves(&psx(), &plan, &saves), None);
+    assert_eq!(fs::read(saves.join("PSX/Game.sav")).unwrap(), b"card");
+    assert_eq!(fs::read(saves.join("PSX/Game.zip.sav")).unwrap(), b"old");
+    // the Saturn names its saves after the cue: nothing to do
+    fs::create_dir_all(saves.join("Saturn")).unwrap();
+    fs::write(saves.join("Saturn/Game.zip.sav"), b"s").unwrap();
+    let Scope::Unpack(sat) = classify(&saturn(), &f.archive()).unwrap() else {
+        panic!("kept");
+    };
+    assert_eq!(migrate_saves(&saturn(), &sat, &saves), None);
+    // an entry below a folder of the archive keeps its folder's name
+    f.write_zip(&[
+        ZipMember::file("Game/Game.cue", b"c"),
+        ZipMember::file("Game/Game.bin", b"b"),
+    ]);
+    fs::write(saves.join("PSX/Game.zip.sav"), b"x").unwrap();
+    assert_eq!(migrate_saves(&psx(), &f.plan(), &saves), None);
+}
+
+// Zipped cartridges -----------------------------------------------------------
+
+#[test]
+fn a_zipped_cartridge_is_launched_through_its_member() {
+    let dir = tempfile::tempdir().unwrap();
+    let zip = dir.path().join("Zelda (USA).zip");
+    fs::write(
+        &zip,
+        build(&[
+            ZipMember::file("readme.txt", b"r"),
+            ZipMember::file("roms/", b""),
+            ZipMember::file("roms/Zelda (USA).nes", b"deep"),
+            ZipMember::file("Zelda (USA).NES", b"n"),
+        ]),
+    )
+    .unwrap();
+    let path = launch_path(&nes(), &zip).unwrap();
+    assert_eq!(path, zip.join("Zelda (USA).NES"));
+    // the MGL names the member through the zip, Main's `FileIsZipped` form
+    let LaunchPlan::Mgl(mgl) = nes().plan(&path, PathStyle::Absolute).unwrap() else {
+        panic!("direct");
+    };
+    assert!(mgl.to_xml().unwrap().contains(&format!(
+        "path=\"{}/Zelda (USA).zip/Zelda (USA).NES\"",
+        dir.path().display()
+    )));
+    let plan = crate::app::mister::launcher::plan_with(
+        &nes(),
+        &zip,
+        PathStyle::Absolute,
+        &Default::default(),
+        None,
+    )
+    .unwrap();
+    assert_eq!(nes().plan(&path, PathStyle::Absolute).unwrap(), plan);
+
+    // nothing the system loads
+    fs::write(&zip, build(&[ZipMember::file("readme.txt", b"r")])).unwrap();
+    assert!(matches!(
+        launch_path(&nes(), &zip),
+        Err(MisterError::NoSlot { .. })
+    ));
+    // a default slot takes the first file
+    let any =
+        spec(r#"<system><name>x</name><mister rbf="_Console/X" type="f" index="0"/></system>"#);
+    assert_eq!(launch_path(&any, &zip).unwrap(), zip.join("readme.txt"));
+    // not a zip, a direct system: unchanged
+    let rom = dir.path().join("Zelda.nes");
+    assert_eq!(launch_path(&nes(), &rom).unwrap(), rom);
+    let arcade = spec(r#"<system><name>arcade</name><mister mode="direct"/></system>"#);
+    assert_eq!(launch_path(&arcade, &zip).unwrap(), zip);
+}
+
+// 7z ---------------------------------------------------------------------------
+
+#[cfg(feature = "mister-linux-update")]
+mod seven_zip {
+    use std::process::{Command, Stdio};
+
+    use super::*;
+
+    /// `7z a <archive>` of the files of `src` (stored by name), with
+    /// `args`; `false` (and a skip) without 7z.
+    fn seven_zip(src: &Path, archive: &Path, args: &[&str]) -> bool {
+        let Ok(status) = Command::new("7z")
+            .current_dir(src)
+            .args(["a", "-bd", "-y"])
+            .args(args)
+            .arg(archive)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+        else {
+            crate::test_support::skip("7z", "7z not installed (Debian package 7zip)");
+            return false;
+        };
+        assert!(status.success(), "7z a: {status}");
+        true
+    }
+
+    fn disc(dir: &Path) -> (PathBuf, Vec<u8>) {
+        let src = dir.join("src");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("Game.cue"), CUE).unwrap();
+        let t1 = track(1, 600_000);
+        fs::write(src.join("Game (Track 1).bin"), &t1).unwrap();
+        fs::write(src.join("Game (Track 2).bin"), b"").unwrap();
+        (src, t1)
+    }
+
+    #[test]
+    fn a_7z_disc_is_unpacked_like_a_zip() {
+        let dir = tempfile::tempdir().unwrap();
+        let (src, t1) = disc(dir.path());
+        let archive = dir.path().join("Game.7z");
+        if !seven_zip(&src, &archive, &[]) {
+            return;
+        }
+        assert!(may_unpack(&psx(), &archive));
+        let Scope::Unpack(plan) = classify(&psx(), &archive).unwrap() else {
+            panic!("kept");
+        };
+        assert_eq!(plan.kind, ArchiveKind::SevenZip);
+        assert_eq!(plan.dest, dir.path().join("Game"));
+        assert_eq!(plan.entry, "Game.cue");
+        let game = run(&plan, &dir.path().join("journal")).unwrap();
+        assert_eq!(fs::read(&game).unwrap(), CUE.as_bytes());
+        assert_eq!(
+            fs::read(dir.path().join("Game/Game (Track 1).bin")).unwrap(),
+            t1
+        );
+        assert_eq!(
+            fs::read(dir.path().join("Game/Game (Track 2).bin")).unwrap(),
+            b""
+        );
+        assert!(!plan.temp.exists());
+        remove_archive(&plan).unwrap();
+        assert!(!archive.exists());
+    }
+
+    #[test]
+    fn a_damaged_7z_leaves_the_archive_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let (src, _) = disc(dir.path());
+        let archive = dir.path().join("Game.7z");
+        // stored, so a flipped byte reaches the data and its CRC-32
+        if !seven_zip(&src, &archive, &["-mx0"]) {
+            return;
+        }
+        let mut bytes = fs::read(&archive).unwrap();
+        bytes[32 + 100_000] ^= 0xff;
+        fs::write(&archive, &bytes).unwrap();
+        let Scope::Unpack(plan) = classify(&psx(), &archive).unwrap() else {
+            panic!("kept");
+        };
+        assert!(matches!(
+            run(&plan, &dir.path().join("journal")),
+            Err(UnpackError::Corrupt(_))
+        ));
+        assert!(!plan.temp.exists());
+        assert!(!plan.dest.exists());
+        assert_eq!(fs::read(&archive).unwrap(), bytes);
+    }
+
+    #[test]
+    fn a_7z_link_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let (src, _) = disc(dir.path());
+        std::os::unix::fs::symlink("/etc/passwd", src.join("Game.sub")).unwrap();
+        let archive = dir.path().join("Game.7z");
+        if !seven_zip(&src, &archive, &["-snl"]) {
+            return;
+        }
+        assert!(matches!(
+            classify(&psx(), &archive),
+            Err(UnpackError::Unsafe(_))
+        ));
+    }
+
+    #[test]
+    fn large_dictionaries_are_read_from_the_headers() {
+        use super::super::sevenz::{MAX_DICTIONARY, dictionary};
+        // LZMA2: 24 is 16 MiB, 27 is 48 MiB, 40 is 4 GiB - 1
+        assert_eq!(dictionary(&[0x21], &[24]), Some(16 << 20));
+        assert_eq!(dictionary(&[0x21], &[27]), Some(48 << 20));
+        assert_eq!(dictionary(&[0x21], &[40]), Some(u64::from(u32::MAX)));
+        // LZMA: the size after the first byte
+        assert_eq!(
+            dictionary(&[3, 1, 1], &[0x5d, 0, 0, 0, 0x10]),
+            Some(256 << 20)
+        );
+        assert_eq!(dictionary(&[0], &[]), None);
+        assert!(dictionary(&[0x21], &[31]).unwrap() > MAX_DICTIONARY);
+    }
+}
