@@ -1,7 +1,6 @@
 //! Tests of the media viewers.
 
 use std::fs;
-use std::time::{Duration, Instant};
 
 use super::pages::{Rgba, decode_to_fit, is_near, shrink_to_fit};
 use super::*;
@@ -208,14 +207,18 @@ fn image_viewer_turns_pages_and_zooms() {
     assert_eq!(window::get_gui_stack_size(), before);
 }
 
-/// Updates the window until `done` or a few seconds.
+/// Updates the window until `done`, failing after `WAIT`.
 fn wait_for(mut done: impl FnMut() -> bool) {
-    let start = Instant::now();
-    while !done() {
-        assert!(start.elapsed() < Duration::from_secs(10), "timed out");
-        std::thread::sleep(Duration::from_millis(5));
-        window::update(16);
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            if done() {
+                return true;
+            }
+            window::update(16);
+            false
+        }),
+        "timed out"
+    );
 }
 
 #[test]

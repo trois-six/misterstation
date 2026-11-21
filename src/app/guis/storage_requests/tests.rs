@@ -29,15 +29,16 @@ fn pump() {
 }
 
 fn pump_until(done: impl Fn() -> bool) {
-    let start = std::time::Instant::now();
-    while !done() {
-        assert!(
-            start.elapsed() < std::time::Duration::from_secs(20),
-            "timed out"
-        );
-        pump();
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            if done() {
+                return true;
+            }
+            pump();
+            false
+        }),
+        "timed out"
+    );
 }
 
 fn take_toasts() -> Vec<String> {

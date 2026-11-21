@@ -712,7 +712,8 @@ mod tests {
         let start = Instant::now();
         assert!(!req.is_ready());
         assert!(!req.is_ready());
-        assert!(start.elapsed() < std::time::Duration::from_secs(5));
+        // returned before the deadline it would have slept until
+        assert!(Instant::now() < req.resources_deadline.unwrap());
         // after ES's 90 s, processed without them
         assert!(req.resources_deadline.unwrap() > start + std::time::Duration::from_secs(89));
         req.resources_deadline = Some(Instant::now());

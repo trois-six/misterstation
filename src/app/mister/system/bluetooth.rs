@@ -2576,7 +2576,9 @@ mod tests {
     fn pairing_trusts_then_connects() {
         let mut h = Harness::running(opts());
         h.deliver(Message::unmarshal(&fixture("interfaces-added.bin")).unwrap());
+        let before = Instant::now();
         h.command(Command::Pair(NEW_PAD.into()));
+        let after = Instant::now();
         let pair = h.take_call(DEVICE, "Pair");
         assert_eq!(pair.1.path.as_deref(), Some(NEW_PAD));
         assert_eq!(
@@ -2590,7 +2592,7 @@ mod tests {
                 .find(|p| matches!(p.op, Op::Pair(_)))
                 .unwrap()
                 .deadline;
-        assert!(deadline > Instant::now() + PAIR_TIMEOUT - Duration::from_secs(5));
+        assert!(deadline >= before + PAIR_TIMEOUT && deadline <= after + PAIR_TIMEOUT);
         // a second pairing is refused
         h.command(Command::Pair(PHONE.into()));
         assert!(
@@ -3123,7 +3125,7 @@ mod tests {
                     "RequestName",
                 )
                 .with_body(vec![Value::str(BLUEZ), Value::U32(4)]),
-                Duration::from_secs(5),
+                crate::test_support::WAIT,
             )
             .unwrap();
         let objects = Message::unmarshal(&fixture("managed-objects.bin"))
@@ -3157,7 +3159,7 @@ mod tests {
                                     "RequestConfirmation",
                                 )
                                 .with_body(vec![Value::path(PAD), Value::U32(123456)]);
-                                let answer = bluez.call(&ask, Duration::from_secs(5));
+                                let answer = bluez.call(&ask, crate::test_support::WAIT);
                                 assert!(answer.is_ok(), "{answer:?}");
                                 let changed =
                                     Message::signal(PAD, dbus::PROPERTIES, "PropertiesChanged")
@@ -3185,16 +3187,15 @@ mod tests {
         )
         .unwrap();
         let wait_for = |what: &str, f: &dyn Fn(&BtState) -> bool| -> BtState {
-            let deadline = Instant::now() + Duration::from_secs(10);
-            loop {
-                if let Some(s) = bt.take()
-                    && f(&s)
-                {
-                    return s;
-                }
-                assert!(Instant::now() < deadline, "timed out waiting for {what}");
-                std::thread::sleep(Duration::from_millis(2));
-            }
+            let mut found = None;
+            assert!(
+                crate::test_support::wait_until(crate::test_support::WAIT, || {
+                    found = bt.take().filter(|s| f(s));
+                    found.is_some()
+                }),
+                "timed out waiting for {what}"
+            );
+            found.unwrap()
         };
         let s = wait_for("running", &|s| s.service == Service::Running);
         assert_eq!(s.devices.len(), 5);
@@ -3223,11 +3224,12 @@ mod tests {
         );
         drop(bt);
         // the calls sent when the menu closes reach the fake bluetoothd
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while !calls.lock().unwrap().iter().any(|c| c == "UnregisterAgent") {
-            assert!(Instant::now() < deadline, "UnregisterAgent not received");
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                calls.lock().unwrap().iter().any(|c| c == "UnregisterAgent")
+            }),
+            "UnregisterAgent not received"
+        );
         stop.store(true, std::sync::atomic::Ordering::SeqCst);
         fake.join().unwrap();
         let calls = calls.lock().unwrap().clone();
@@ -3260,14 +3262,15 @@ mod tests {
             None,
         )
         .unwrap();
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let s = loop {
-            if let Some(s) = bt.take() {
-                break s;
-            }
-            assert!(Instant::now() < deadline);
-            std::thread::sleep(Duration::from_millis(2));
-        };
+        let mut taken = None;
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                taken = bt.take();
+                taken.is_some()
+            }),
+            "no state"
+        );
+        let s = taken.unwrap();
         assert!(matches!(s.service, Service::Failed(_)));
         while !bt.is_finished() {
             std::thread::sleep(Duration::from_millis(1));

@@ -3,7 +3,6 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use super::*;
 use crate::app::api_system::runner::{self as fake, take_commands};
@@ -18,13 +17,17 @@ fn batocera() {
 
 /// Updates the window while a busy popup giving a `T` is on top.
 pub(crate) fn pump_loading<T: Send + 'static>() {
-    let start = Instant::now();
-    while top_is::<crate::app::guis::gui_loading::GuiLoading<T>>() {
-        assert!(start.elapsed() < Duration::from_secs(10), "loading hangs");
-        window::update(16);
-        window::flush_deferred();
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            if !top_is::<crate::app::guis::gui_loading::GuiLoading<T>>() {
+                return true;
+            }
+            window::update(16);
+            window::flush_deferred();
+            false
+        }),
+        "loading hangs"
+    );
     window::flush_deferred();
 }
 

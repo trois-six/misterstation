@@ -322,7 +322,8 @@ fn over_quota_waits_are_bounded_and_can_be_stopped() {
     };
     let start = Instant::now();
     assert!(q.wait());
-    assert!(start.elapsed() < Duration::from_secs(10));
+    // far below MAX_RETRY_AFTER
+    assert!(start.elapsed() < crate::test_support::WAIT);
     stopper.join().unwrap();
     set_wait_cancel(None);
     assert!(!wait_cancelled());
@@ -426,12 +427,13 @@ fn answers_wait_for_their_processor_without_blocking() {
             processed: processed.clone(),
         },
     );
-    let start = Instant::now();
-    while *polls.borrow() == 5 {
-        assert_eq!(req.status(), AsyncHandleStatus::InProgress);
-        assert!(start.elapsed() < Duration::from_secs(10));
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            assert_eq!(req.status(), AsyncHandleStatus::InProgress);
+            *polls.borrow() != 5
+        }),
+        "no answer"
+    );
     // the answer is there, the processor is not ready: still in progress
     for _ in 0..3 {
         assert_eq!(req.status(), AsyncHandleStatus::InProgress);

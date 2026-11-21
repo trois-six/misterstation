@@ -144,7 +144,7 @@ fn waiting_after_a_wrong_token() {
     stop.store(true, Ordering::Release);
     let start = Instant::now();
     wait_unless_stopping(&stop, Duration::from_secs(60));
-    assert!(start.elapsed() < Duration::from_secs(10));
+    assert!(start.elapsed() < crate::test_support::WAIT);
     assert_eq!(WRONG_TOKEN_DELAY, Duration::from_secs(1));
 }
 
@@ -422,11 +422,12 @@ fn a_running_game() {
     assert_eq!(game.root().get("name").get_string(), "Zelda");
     assert_eq!(game.root().get("path").get_string(), api.path("Zelda.nes"));
 
-    // the UI thread waits for the game: no wait here
+    // the UI thread waits for the game: no wait here (this thread runs
+    // the UI queue, so a route that went through it would answer)
     let start = Instant::now();
     let r = api.get("/systems");
     assert_eq!((r.status, r.header("retry-after")), (503, Some("5")));
-    assert!(start.elapsed() < Duration::from_secs(10));
+    assert!(start.elapsed() < crate::test_support::WAIT);
     assert_eq!(api.get("/isIdle").status, 201);
     // emukill outside MiSTer ends the game's processes: none here
     assert_eq!(api.get("/emukill").status, 200);
@@ -459,35 +460,37 @@ fn children_of(pid: i32) -> Vec<i32> {
 fn emukill_ends_the_game_alone() {
     let _lock = crate::core::test_lock::lock();
     let mut other = std::process::Command::new("sleep")
-        .arg("30")
+        .arg("300")
         .spawn()
         .unwrap();
-    let game = std::thread::spawn(|| platform::run_game_command("sleep 30; exit 0"));
+    let game = std::thread::spawn(|| platform::run_game_command("sleep 300; exit 0"));
     // the game's shell and its sleep
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let shell = loop {
-        if let Some(shell) = platform::game_process()
-            && !children_of(shell).is_empty()
-        {
-            break shell;
-        }
-        assert!(Instant::now() < deadline, "the game did not start");
-        std::thread::sleep(Duration::from_millis(2));
-    };
+    let mut shell = 0;
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            platform::game_process().is_some_and(|pid| {
+                shell = pid;
+                !children_of(pid).is_empty()
+            })
+        }),
+        "the game did not start"
+    );
     let sleep = children_of(shell)[0];
 
     let start = Instant::now();
     emu_kill();
     let status = game.join().unwrap();
-    assert!(start.elapsed() < Duration::from_secs(10));
+    // far below the game's 300 s
+    assert!(start.elapsed() < crate::test_support::WAIT);
     assert!(libc::WIFSIGNALED(status) || libc::WEXITSTATUS(status) != 0);
     assert_eq!(platform::game_process(), None);
     // the game's sleep ended too (reaped by init once its shell is gone)
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while std::path::Path::new(&format!("/proc/{sleep}")).exists() {
-        assert!(Instant::now() < deadline, "the game's child survived");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            !std::path::Path::new(&format!("/proc/{sleep}")).exists()
+        }),
+        "the game's child survived"
+    );
     // the frontend's other process is untouched
     assert!(other.try_wait().unwrap().is_none());
     other.kill().unwrap();
@@ -947,7 +950,8 @@ fn a_busy_ui_thread_gives_503() {
             });
             on_ui(&ui, &stopping, move || ran.store(true, Ordering::Release))
         });
-        assert!(start.elapsed() < Duration::from_secs(5));
+        // given up on when the server stopped, not at the UI deadline
+        assert!(start.elapsed() < UI_TIMEOUT);
         r
     };
     assert!(r.is_none());

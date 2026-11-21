@@ -314,11 +314,10 @@ pub(crate) mod tests {
 
     /// Polls `ensure_resources` until it is done.
     fn ensure(res: &mut TheGamesDBJSONRequestResources) {
-        let start = std::time::Instant::now();
-        while !res.ensure_resources() {
-            assert!(start.elapsed() < Duration::from_secs(20));
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || res.ensure_resources()),
+            "resources not ready"
+        );
     }
 
     #[test]

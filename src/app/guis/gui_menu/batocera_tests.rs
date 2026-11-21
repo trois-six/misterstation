@@ -1,7 +1,6 @@
 //! Characterization of the main menu's Batocera additions.
 
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use super::super::gui_loading::GuiLoading;
 use super::super::gui_settings::test_util::*;
@@ -384,16 +383,17 @@ fn redetection_runs_in_a_loading_popup() {
     go_to(&env, "REDETECT ALL GAMES' LANG/REGION");
     env.press(KEY_A);
     assert!(top_is::<GuiLoading<usize>>());
-    let start = Instant::now();
-    while top_is::<GuiLoading<usize>>() {
-        assert!(
-            start.elapsed() < Duration::from_secs(10),
-            "redetection hangs"
-        );
-        window::update(16);
-        window::flush_deferred();
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            if !top_is::<GuiLoading<usize>>() {
+                return true;
+            }
+            window::update(16);
+            window::flush_deferred();
+            false
+        }),
+        "redetection hangs"
+    );
     assert!(top_is::<GuiSettings>());
     let md = game.metadata.borrow();
     assert!(!md.get("region").is_empty() || !md.get("lang").is_empty());

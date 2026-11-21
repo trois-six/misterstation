@@ -323,7 +323,6 @@ mod tests {
     use crate::test_support::pump_until;
     use std::cell::Cell;
     use std::sync::mpsc;
-    use std::time::{Duration, Instant};
 
     #[test]
     fn runs_off_the_ui_thread_and_calls_back_on_it() {
@@ -416,14 +415,14 @@ mod tests {
         }
         let got: Vec<i32> = (0..5).map(|_| rx.recv().unwrap()).collect();
         assert_eq!(got, [0, 1, 2, 3, 4]);
-        let start = Instant::now();
-        while WORKER
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .running
-        {
-            assert!(start.elapsed() < Duration::from_secs(10));
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                !WORKER
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .running
+            }),
+            "the worker did not stop"
+        );
     }
 }

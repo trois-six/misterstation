@@ -1523,11 +1523,12 @@ fn scan_skips_media_folders_and_honors_the_depth() {
 
     // the focus preloads the media listings
     sys.preload_media_listings();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !file_system_util::is_directory_cached(&env.path("images")) {
-        assert!(std::time::Instant::now() < deadline);
-        std::thread::yield_now();
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            file_system_util::is_directory_cached(&env.path("images"))
+        }),
+        "media listings not preloaded"
+    );
     file_system_util::reset_directory_cache();
 }
 

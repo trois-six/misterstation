@@ -184,16 +184,18 @@ fn stop_ends_a_wait_for_a_busy_server() {
     test_api_url::set(Some(format!("{}/api2", server.base)));
     start(searches(&games));
     // the worker waits for the retry
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while server.requests().is_empty() {
-        assert!(Instant::now() < deadline);
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || !server
+            .requests()
+            .is_empty()),
+        "no request"
+    );
     std::thread::sleep(Duration::from_millis(50));
     let start = Instant::now();
     stop();
     wait_for_run_end();
-    assert!(start.elapsed() < Duration::from_secs(20));
+    // far below the 300 s retry
+    assert!(start.elapsed() < crate::test_support::WAIT);
     test_api_url::set(None);
     // the game was neither retried nor marked scraped
     assert_eq!(server.requests().len(), 1);
@@ -301,12 +303,8 @@ fn engines_of_the_ui_thread_let_the_main_loop_wait() {
     // the request's end wakes the main loop by itself (UI_POLL_MS is only
     // a safety net)
     answer.send(()).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let mut woken = false;
-    while !woken && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(2));
-        woken = power_saver::take_refresh_event();
-    }
+    let woken =
+        crate::test_support::wait_until(crate::test_support::WAIT, power_saver::take_refresh_event);
     power_saver::set_state(false);
     settings::set_string("PowerSaverMode", "disabled");
     // (the run ends before the checks, so a failure leaves none behind)

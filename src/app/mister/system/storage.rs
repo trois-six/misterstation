@@ -723,9 +723,10 @@ mod tests {
 
     #[test]
     fn closing_does_not_wait_for_a_busy_worker() {
+        use std::sync::atomic::{AtomicBool, Ordering};
         use std::sync::mpsc;
         use std::sync::{Arc, Mutex};
-        use std::time::{Duration, Instant};
+        use std::time::Duration;
         let t = tempfile::tempdir().unwrap();
         let r = fake(t.path());
         // the worker stays busy after its first list, as in a statvfs of a
@@ -734,19 +735,23 @@ mod tests {
         let (release_tx, release_rx) = mpsc::channel::<()>();
         let entered_tx = Mutex::new(entered_tx);
         let release_rx = Mutex::new(release_rx);
-        let waker: Waker = Arc::new(move || {
-            let _ = entered_tx.lock().unwrap().send(());
-            let _ = release_rx
-                .lock()
-                .unwrap()
-                .recv_timeout(Duration::from_secs(30));
-        });
+        let busy_ended = Arc::new(AtomicBool::new(false));
+        let waker: Waker = {
+            let busy_ended = busy_ended.clone();
+            Arc::new(move || {
+                let _ = entered_tx.lock().unwrap().send(());
+                let _ = release_rx
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(300));
+                busy_ended.store(true, Ordering::SeqCst);
+            })
+        };
         let m = DriveMonitor::start(r, Some(waker)).unwrap();
-        entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
-        let start = Instant::now();
+        entered_rx.recv_timeout(crate::test_support::WAIT).unwrap();
         drop(m);
-        // generous for qemu under load: the busy worker takes 30 s
-        assert!(start.elapsed() < Duration::from_secs(10));
+        // closed while the worker is still busy: not joined
+        assert!(!busy_ended.load(Ordering::SeqCst));
         release_tx.send(()).unwrap();
     }
 }

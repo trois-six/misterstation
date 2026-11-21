@@ -192,14 +192,17 @@ fn controller_mapping_detects_a_device_then_comes_back() {
 /// callback run).
 fn finish_loading<T: Send + 'static>() {
     use crate::app::guis::gui_loading::GuiLoading;
-    use std::time::{Duration, Instant};
-    let start = Instant::now();
-    while top_is::<GuiLoading<T>>() {
-        assert!(start.elapsed() < Duration::from_secs(10), "loading hangs");
-        window::update(16);
-        window::flush_deferred();
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            if !top_is::<GuiLoading<T>>() {
+                return true;
+            }
+            window::update(16);
+            window::flush_deferred();
+            false
+        }),
+        "loading hangs"
+    );
 }
 
 #[test]

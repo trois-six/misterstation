@@ -45,7 +45,7 @@ fn health_answers() {
 fn probing() {
     let (server, _) = fake_zaparoo(r#"{"status":"ok","state":"ready"}"#, "{}");
     let port = server.local_addr().port();
-    assert!(probe(port, Duration::from_secs(2)));
+    assert!(probe(port, crate::test_support::WAIT));
     server.stop();
     // Nothing listens: refused at once. The port is held by a socket bound
     // but not listening (the stopped server's port could be taken by
@@ -61,7 +61,7 @@ fn probing() {
     let addr = SocketAddr::try_from(rustix::net::getsockname(&closed).unwrap()).unwrap();
     let start = std::time::Instant::now();
     assert!(!probe(addr.port(), Duration::from_secs(60)));
-    assert!(start.elapsed() < Duration::from_secs(10));
+    assert!(start.elapsed() < crate::test_support::WAIT);
 }
 
 #[test]

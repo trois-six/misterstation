@@ -281,14 +281,15 @@ mod tests {
     use std::time::Duration;
 
     fn take_soon<T: Send>(w: &Worker<T>) -> T {
-        // generous for qemu-arm under load
-        for _ in 0..2500 {
-            if let Some(v) = w.take() {
-                return v;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        panic!("no result posted");
+        let mut taken = None;
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                taken = w.take();
+                taken.is_some()
+            }),
+            "no result posted"
+        );
+        taken.unwrap()
     }
 
     #[test]
@@ -321,12 +322,12 @@ mod tests {
         tx.write_all(b"up").unwrap();
         assert_eq!(take_soon(&w), b"up");
         // the waker runs right after the post
-        for _ in 0..2500 {
-            if wakes.load(Ordering::SeqCst) != 0 {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                wakes.load(Ordering::SeqCst) != 0
+            }),
+            "not woken"
+        );
         assert_eq!(wakes.load(Ordering::SeqCst), 1);
         assert!(!w.is_finished());
         w.stop();

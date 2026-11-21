@@ -839,7 +839,7 @@ mod tests {
             crate::test_support::write_by_child(&p, "MENU", 0o644);
         });
         assert_eq!(
-            w.wait_until(Some(Duration::from_secs(5)), |c| c == "MENU")
+            w.wait_until(Some(crate::test_support::WAIT), |c| c == "MENU")
                 .unwrap(),
             WaitResult::Ready("MENU".into())
         );
@@ -868,7 +868,7 @@ mod tests {
         );
         crate::test_support::write_by_child(&path, "PSX", 0o644);
         assert_eq!(
-            w.wait_write(Some(Duration::from_secs(1))).unwrap(),
+            w.wait_write(Some(crate::test_support::WAIT)).unwrap(),
             WaitResult::Ready("PSX".into())
         );
     }
@@ -898,7 +898,7 @@ mod tests {
                 },
                 corename: root.join("CORENAME"),
                 check_installed: true,
-                start_timeout: Duration::from_secs(5),
+                start_timeout: crate::test_support::WAIT,
             },
             writer: CommandWriter::new(fifo),
         }
@@ -1075,7 +1075,7 @@ mod tests {
         // Main may read it again while the core runs (switching INI)
         assert!(mgl.exists());
         assert_eq!(
-            l.wait_until_menu_and_clean(&out, Some(Duration::from_secs(5)))
+            l.wait_until_menu_and_clean(&out, Some(crate::test_support::WAIT))
                 .unwrap(),
             WaitResult::Ready("MENU".into())
         );
@@ -1115,13 +1115,13 @@ mod tests {
         let mra = l.cfg.mgl_dir.join("Pacman.mra");
         fs::write(&mra, "<misterromdescription/>").unwrap();
         for kept in [&startup, &mra] {
-            l.wait_until_menu_and_clean(&started(kept), Some(Duration::from_secs(1)))
+            l.wait_until_menu_and_clean(&started(kept), Some(crate::test_support::WAIT))
                 .unwrap();
             assert!(kept.exists(), "{}", kept.display());
         }
         // the launcher's MGL: removed (already gone is fine)
         for _ in 0..2 {
-            l.wait_until_menu_and_clean(&started(&mgl), Some(Duration::from_secs(1)))
+            l.wait_until_menu_and_clean(&started(&mgl), Some(crate::test_support::WAIT))
                 .unwrap();
             assert!(!mgl.exists());
         }

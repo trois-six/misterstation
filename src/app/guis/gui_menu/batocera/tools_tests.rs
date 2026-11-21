@@ -4,8 +4,6 @@
 //! information (the scripts through `api_system`'s fake, shared with the
 //! background calls: no command runs).
 
-use std::time::{Duration, Instant};
-
 use super::super::super::gui_loading::GuiLoading;
 use super::super::super::gui_settings::test_util::*;
 use super::super::tests::*;
@@ -369,17 +367,17 @@ fn take_toasts() -> Vec<String> {
 
 /// Updates the window until a toast shows, then the toasts shown.
 fn wait_toasts() -> Vec<String> {
-    let start = Instant::now();
-    loop {
-        window::update(16);
-        window::flush_deferred();
-        let toasts = window::take_test_toasts();
-        if !toasts.is_empty() {
-            return toasts;
-        }
-        assert!(start.elapsed() < Duration::from_secs(20), "no toast");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    let mut toasts = Vec::new();
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            window::update(16);
+            window::flush_deferred();
+            toasts = window::take_test_toasts();
+            !toasts.is_empty()
+        }),
+        "no toast"
+    );
+    toasts
 }
 
 // ---------------------------------------------------------------------------

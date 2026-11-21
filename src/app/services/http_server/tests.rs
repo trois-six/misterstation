@@ -252,7 +252,8 @@ fn a_trickled_head_ends_at_its_deadline() {
     let addr = listener.local_addr().unwrap();
     let client = std::thread::spawn(move || {
         let mut s = TcpStream::connect(addr).unwrap();
-        for _ in 0..1500 {
+        // 300 s of bytes: far beyond the test's bound
+        for _ in 0..15_000 {
             if s.write_all(b"G").is_err() {
                 break;
             }
@@ -263,7 +264,7 @@ fn a_trickled_head_ends_at_its_deadline() {
     let start = Instant::now();
     let r = read_head(&mut stream, Instant::now() + Duration::from_millis(300));
     assert_eq!(r.err(), Some(408));
-    assert!(start.elapsed() < Duration::from_secs(10));
+    assert!(start.elapsed() < crate::test_support::WAIT);
     drop(stream);
     client.join().unwrap();
 }
@@ -304,7 +305,8 @@ fn a_trickled_body_ends_at_its_deadline() {
         matches!(&r, Err(BodyError::Io(e)) if e.kind() == io::ErrorKind::TimedOut),
         "{r:?}"
     );
-    assert!(start.elapsed() < Duration::from_secs(10));
+    // read in full, the 100 bytes would have ended in 2 s without an error
+    assert!(start.elapsed() < crate::test_support::WAIT);
     drop(stream);
     client.join().unwrap();
 }

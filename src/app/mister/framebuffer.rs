@@ -1460,11 +1460,12 @@ mod tests {
         assert!(!take_reclaim_request());
         signal::raise_in_process(signal::SIGUSR1).unwrap();
         // delivered to one of the process' threads
-        let start = Instant::now();
-        while !RECLAIM_REQUESTED.load(std::sync::atomic::Ordering::SeqCst) {
-            assert!(start.elapsed() < Duration::from_secs(10), "not delivered");
-            thread::yield_now();
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                RECLAIM_REQUESTED.load(std::sync::atomic::Ordering::SeqCst)
+            }),
+            "not delivered"
+        );
         assert!(take_reclaim_request());
         assert!(!take_reclaim_request());
     }

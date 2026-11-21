@@ -1374,14 +1374,15 @@ fn boot_report_reaches_the_ui_thread_once() {
     assert!(boot_tasks::is_pending());
 
     // the waker posts the delivery to the UI thread
-    let start = std::time::Instant::now();
-    let mut posted = loop {
-        if let Some(p) = window::take_posted() {
-            break p;
-        }
-        assert!(start.elapsed() < Duration::from_secs(5), "never woken");
-        std::thread::sleep(Duration::from_millis(1));
-    };
+    let mut taken = None;
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            taken = window::take_posted();
+            taken.is_some()
+        }),
+        "never woken"
+    );
+    let mut posted = taken.unwrap();
     assert!(boot_tasks::is_pending());
     window::process_posted_functions(&mut posted);
     // taken (no share mounted: nothing to reload)

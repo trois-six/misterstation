@@ -667,7 +667,8 @@ mod tests {
             .status()
             .unwrap();
         assert_eq!(status.code(), Some(1));
-        assert!(start.elapsed() < std::time::Duration::from_secs(20));
+        // below the 50 s ES slept
+        assert!(start.elapsed() < crate::test_support::WAIT);
     }
 
     #[test]

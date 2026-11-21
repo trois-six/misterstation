@@ -2134,17 +2134,19 @@ pub(crate) mod tests {
             .call(
                 &Message::method_call("org.test", "/", "org.test", "Echo")
                     .with_body(vec![Value::U32(5)]),
-                Duration::from_secs(5),
+                crate::test_support::WAIT,
             )
             .unwrap();
         assert_eq!(reply.body, [Value::U32(5)]);
         assert!(conn.has_queued());
         let mut got = Vec::new();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while got.len() < 3 && Instant::now() < deadline {
-            conn.read(&mut got).unwrap();
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                conn.read(&mut got).unwrap();
+                got.len() >= 3
+            }),
+            "fewer than 3 messages"
+        );
         let members: Vec<_> = got.iter().map(|m| m.member.clone().unwrap()).collect();
         assert_eq!(members, ["Tick", "After", "Last"]);
         assert!(conn.rbuf.capacity() <= 4 * READ_CHUNK);
@@ -2281,7 +2283,7 @@ pub(crate) mod tests {
             .call(
                 &Message::method_call(BUS_NAME, BUS_PATH, BUS_INTERFACE, "RequestName")
                     .with_body(vec![Value::str("org.misterstation.Test"), Value::U32(4)]),
-                Duration::from_secs(5),
+                crate::test_support::WAIT,
             )
             .unwrap();
         assert_eq!(reply.body, [Value::U32(1)]); // primary owner
@@ -2290,36 +2292,39 @@ pub(crate) mod tests {
                 &Message::add_match(
                     "type='signal',sender='org.misterstation.Test',interface='org.freedesktop.DBus.Properties'",
                 ),
-                Duration::from_secs(5),
+                crate::test_support::WAIT,
             )
             .unwrap();
         // the client calls the server; the server answers from its loop
         let unique = server.unique_name().to_owned();
         let t = std::thread::spawn(move || {
             let mut got = Vec::new();
-            let deadline = Instant::now() + Duration::from_secs(10);
-            loop {
-                server.read(&mut got).unwrap();
-                if let Some(call) = got.iter().find(|m| m.is("org.misterstation.Test", "Echo")) {
-                    let reply = Message::method_return(call).with_body(call.body.clone());
-                    server.send(&reply).unwrap();
-                    let signal =
-                        Message::signal("/org/misterstation", PROPERTIES, "PropertiesChanged")
-                            .with_body(vec![
-                                Value::str("org.misterstation.Test"),
-                                Value::dict_sv([("Powered", Value::Bool(true))]),
-                                Value::Array("s".into(), vec![]),
-                            ]);
-                    server.send(&signal).unwrap();
-                    // a signal outside the client's match rule
-                    server
-                        .send(&Message::signal("/org/misterstation", "org.other", "Noise"))
-                        .unwrap();
-                    return server;
-                }
-                assert!(Instant::now() < deadline);
-                std::thread::sleep(Duration::from_millis(1));
-            }
+            let mut echo = None;
+            assert!(
+                crate::test_support::wait_until(crate::test_support::WAIT, || {
+                    server.read(&mut got).unwrap();
+                    echo = got
+                        .iter()
+                        .position(|m| m.is("org.misterstation.Test", "Echo"));
+                    echo.is_some()
+                }),
+                "no call"
+            );
+            let call = &got[echo.unwrap()];
+            let reply = Message::method_return(call).with_body(call.body.clone());
+            server.send(&reply).unwrap();
+            let signal = Message::signal("/org/misterstation", PROPERTIES, "PropertiesChanged")
+                .with_body(vec![
+                    Value::str("org.misterstation.Test"),
+                    Value::dict_sv([("Powered", Value::Bool(true))]),
+                    Value::Array("s".into(), vec![]),
+                ]);
+            server.send(&signal).unwrap();
+            // a signal outside the client's match rule
+            server
+                .send(&Message::signal("/org/misterstation", "org.other", "Noise"))
+                .unwrap();
+            server
         });
         let all = Value::Struct(vec![
             Value::Byte(1),
@@ -2346,27 +2351,26 @@ pub(crate) mod tests {
                     "Echo",
                 )
                 .with_body(vec![all.clone()]),
-                Duration::from_secs(5),
+                crate::test_support::WAIT,
             )
             .unwrap();
         assert_eq!(reply.body, [all]);
         assert_eq!(reply.sender.as_deref(), Some(unique.as_str()));
         let _server = t.join().unwrap();
         let mut got = Vec::new();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while !got
-            .iter()
-            .any(|m: &Message| m.member.as_deref() == Some("PropertiesChanged"))
-        {
-            client.read(&mut got).unwrap();
-            assert!(Instant::now() < deadline);
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                client.read(&mut got).unwrap();
+                got.iter()
+                    .any(|m: &Message| m.member.as_deref() == Some("PropertiesChanged"))
+            }),
+            "no signal"
+        );
         assert!(!got.iter().any(|m| m.member.as_deref() == Some("Noise")));
         // the bus answers unknown names with an error
         let r = client.call(
             &Message::method_call("org.nobody", "/", "org.nobody", "X"),
-            Duration::from_secs(5),
+            crate::test_support::WAIT,
         );
         assert_eq!(
             r.unwrap_err().remote_name(),

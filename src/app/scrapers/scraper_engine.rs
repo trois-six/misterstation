@@ -1001,19 +1001,21 @@ mod tests {
             Echo,
         );
         let start = Instant::now();
-        while req.retry_at.is_none() {
-            assert_eq!(req.status(), AsyncHandleStatus::InProgress);
-            assert!(start.elapsed() < Duration::from_secs(10));
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        // polling returns at once while waiting
-        let poll = Instant::now();
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                assert_eq!(req.status(), AsyncHandleStatus::InProgress);
+                req.retry_at.is_some()
+            }),
+            "no 429"
+        );
+        let retry_at = req.retry_at.unwrap();
+        assert!(retry_at > start + Duration::from_secs(50));
+        // polling returns at once while waiting: the polls end before it
         for _ in 0..100 {
             assert_eq!(req.status(), AsyncHandleStatus::InProgress);
         }
-        // (a bound far below the 60 s wait, loose enough for qemu under load)
-        assert!(poll.elapsed() < Duration::from_secs(10));
-        assert!(req.retry_at.unwrap() > Instant::now() + Duration::from_secs(50));
+        assert!(Instant::now() < retry_at);
+        assert_eq!(req.retry_at, Some(retry_at));
     }
 
     #[test]
@@ -1030,11 +1032,12 @@ mod tests {
             HttpReqOptions::default(),
             Echo,
         );
-        let start = Instant::now();
-        while req.status() == AsyncHandleStatus::InProgress {
-            assert!(start.elapsed() < Duration::from_secs(10));
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                req.status() != AsyncHandleStatus::InProgress
+            }),
+            "still waiting"
+        );
         assert_eq!(req.status(), AsyncHandleStatus::Done);
         assert!(req.retry_at.is_none());
     }

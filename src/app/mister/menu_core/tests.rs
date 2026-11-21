@@ -124,7 +124,8 @@ impl Setup {
 
     fn menu_core(&self) -> MenuCore {
         let mut m = MenuCore::new(Some(self.core.clone()), self.corename.clone());
-        m.restart_timeout = Duration::from_secs(5);
+        // each test's Main restarts: the step ends at its write
+        m.restart_timeout = crate::test_support::WAIT;
         m
     }
 

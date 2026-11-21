@@ -185,7 +185,7 @@ mod tests {
             wait_until_usable(&never, Duration::from_millis(50), &AtomicBool::new(false)),
             Err(ClockError::TimedOut)
         );
-        assert!(start.elapsed() < Duration::from_secs(2));
+        assert!(start.elapsed() < crate::test_support::WAIT);
         assert_eq!(
             wait_until_usable(&never, Duration::from_secs(10), &AtomicBool::new(true)),
             Err(ClockError::Cancelled)
