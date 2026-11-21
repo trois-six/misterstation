@@ -1652,6 +1652,9 @@ msgstr ""
 msgid "KEY ASSIGNED TWICE"
 msgstr ""
 
+msgid "CANCELLING..."
+msgstr ""
+
 msgid "MAIN MENU"
 msgstr ""
 
@@ -2039,6 +2042,44 @@ msgid "save"
 msgstr ""
 
 msgid "delete"
+msgstr ""
+
+msgid "PREPARING GAME..."
+msgstr ""
+
+msgid "EXTRACTING GAME"
+msgstr ""
+
+msgid "CHECKING GAME"
+msgstr ""
+
+msgid ""
+"NOT ENOUGH FREE SPACE TO EXTRACT THIS GAME: {} MB NEEDED, {} MB AVAILABLE."
+msgstr ""
+
+msgid "THIS GAME'S ARCHIVE IS DAMAGED: IT CANNOT BE EXTRACTED."
+msgstr ""
+
+msgid ""
+"THIS GAME'S ARCHIVE CANNOT BE READ:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"THIS GAME'S ARCHIVE WAS REFUSED: A FILE WOULD BE WRITTEN OUTSIDE ITS FOLDER.\n"
+"{}"
+msgstr ""
+
+msgid ""
+"\"{}\" ALREADY EXISTS NEXT TO THIS GAME: REMOVE OR RENAME IT TO EXTRACT THE GAME."
+msgstr ""
+
+msgid ""
+"THE GAME COULD NOT BE EXTRACTED:\n"
+"{}"
+msgstr ""
+
+msgid "EXTRACTION CANCELLED"
 msgstr ""
 
 msgid "FAILED"
