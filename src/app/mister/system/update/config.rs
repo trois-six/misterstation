@@ -391,7 +391,10 @@ fn valid_base_path(path: &str, key: &str) -> Result<String, ConfigError> {
 /// The section headers of an INI text, as `configparser` finds them (an
 /// indented `[x]` continuing a value is not one): `(line index from 0,
 /// section name as written)`, `DEFAULT` and repeated headers included.
-/// An error when `configparser` would refuse the text.
+///
+/// # Errors
+///
+/// `configparser` would refuse the text.
 pub fn section_headers(text: &str, file: &Path) -> Result<Vec<(usize, String)>, ConfigError> {
     parse_ini(text, file).map(|ini| ini.headers)
 }
@@ -399,6 +402,10 @@ pub fn section_headers(text: &str, file: &Path) -> Result<Vec<(usize, String)>, 
 /// Reads `ini_path` (and its drop-ins) as Downloader does. `base` is
 /// `/media/fat` (Downloader's `base_path` default); a missing main file
 /// gives the defaults with Distribution's database.
+///
+/// # Errors
+///
+/// What makes Downloader refuse the files.
 pub fn read(ini_path: &Path, base: &str) -> Result<Config, ConfigError> {
     let text = match std::fs::read(ini_path) {
         Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
@@ -410,6 +417,10 @@ pub fn read(ini_path: &Path, base: &str) -> Result<Config, ConfigError> {
 /// [`read`] with `text` as the content of `ini_path` (its drop-ins are
 /// read from the disk): what Downloader would run with once `text` is
 /// written there.
+///
+/// # Errors
+///
+/// What makes Downloader refuse `text` or a drop-in file.
 pub fn read_text(ini_path: &Path, text: &str, base: &str) -> Result<Config, ConfigError> {
     let mut config = Config::defaults(base, ini_path.to_path_buf());
     let ini = parse_ini(text, ini_path)?;

@@ -53,6 +53,7 @@ pub enum Place {
 }
 
 /// Where `id` (any case) is listed in `config` (read from `ini`).
+#[must_use]
 pub fn place(config: &Config, id: &str) -> Place {
     let id = id.to_lowercase();
     match config.database(&id) {
@@ -122,6 +123,7 @@ fn newline(text: &[u8]) -> &'static [u8] {
 
 /// `text` with `sections` (`(name, db_url)`) appended, each after a blank
 /// line (none at the start of an empty file), with `text`'s line endings.
+#[must_use]
 pub fn append_sections(text: &[u8], sections: &[(&str, &str)]) -> Vec<u8> {
     let nl = newline(text);
     let mut out = Vec::with_capacity(text.len() + 160 * sections.len());
@@ -158,7 +160,11 @@ pub fn append_sections(text: &[u8], sections: &[(&str, &str)]) -> Vec<u8> {
 
 /// `text` without the sections of `id` (any case): each header and the
 /// lines after it up to the next header. `None` when no section has that
-/// id. An error when `configparser` would refuse the text.
+/// id.
+///
+/// # Errors
+///
+/// `configparser` would refuse the text.
 pub fn remove_sections(text: &[u8], id: &str, file: &Path) -> Result<Option<Vec<u8>>, ConfigError> {
     let headers = config::section_headers(&String::from_utf8_lossy(text), file)?;
     let id = id.to_lowercase();
@@ -210,6 +216,10 @@ fn db_set(config: &Config) -> Vec<(String, String)> {
 
 /// Adds the database `section` with `db_url` to `ini` (see the module
 /// documentation). `base`: Downloader's `base_path` default.
+///
+/// # Errors
+///
+/// Why the file was left unchanged (see [`EditError`]).
 pub fn add_database(ini: &Path, base: &str, section: &str, db_url: &str) -> Result<(), EditError> {
     let id = section.to_lowercase();
     if catalog::is_reserved(section) {
@@ -242,6 +252,10 @@ pub fn add_database(ini: &Path, base: &str, section: &str, db_url: &str) -> Resu
 
 /// Removes the database `id` (any case) from `ini` (see the module
 /// documentation). `base`: Downloader's `base_path` default.
+///
+/// # Errors
+///
+/// Why the file was left unchanged (see [`EditError`]).
 pub fn remove_database(ini: &Path, base: &str, id: &str) -> Result<Removed, EditError> {
     if catalog::is_reserved(id) {
         return Err(EditError::Reserved(id.to_owned()));

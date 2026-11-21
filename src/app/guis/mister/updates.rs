@@ -126,10 +126,24 @@ pub trait UpdatesBackend: Send + Sync {
     fn restart(&self) -> Result<(), String>;
     /// Where each optional database (`catalog::CATALOG`, same order) is
     /// listed (background).
+    ///
+    /// # Errors
+    ///
+    /// Why `downloader.ini` cannot be read, as shown to the user.
     fn optional_databases(&self) -> super::optional_databases::Places;
     /// Adds an optional database to `downloader.ini` (background).
+    ///
+    /// # Errors
+    ///
+    /// Why the file was left unchanged (an update runs, it cannot be
+    /// read or written, the database is listed already), as shown.
     fn add_database(&self, db: &'static CatalogDb) -> Result<(), String>;
     /// Removes an optional database from `downloader.ini` (background).
+    ///
+    /// # Errors
+    ///
+    /// Why the file was left unchanged (an update runs, it cannot be
+    /// read or written, only a drop-in file lists the database), as shown.
     fn remove_database(&self, db: &'static CatalogDb) -> Result<Removed, String>;
     /// Checks the Linux update's preconditions (background).
     #[cfg(any(feature = "mister-linux-update", test))]

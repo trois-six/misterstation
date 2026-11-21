@@ -57,9 +57,13 @@ pub struct CatalogDb {
     pub category: Category,
 }
 
+#[cfg(test)]
 impl CatalogDb {
     /// The database id: the lowercased section name (Downloader's id,
-    /// `configparser`'s sections being matched without case).
+    /// `configparser`'s sections being matched without case). The menu
+    /// works on the entries themselves and `ini_edit` matches sections
+    /// without case, so only the tests need it.
+    #[must_use]
     pub fn id(&self) -> String {
         self.section.to_lowercase()
     }
@@ -365,14 +369,9 @@ pub static CATALOG: &[CatalogDb] = &[
     ),
 ];
 
-/// The catalog entry of `id` (any case, as `configparser` matches
-/// sections).
-pub fn find(id: &str) -> Option<&'static CatalogDb> {
-    CATALOG.iter().find(|d| d.section.eq_ignore_ascii_case(id))
-}
-
 /// Whether `id` names a section this feature never adds nor removes:
 /// `[MiSTer]` (the options), `[DEFAULT]` and Distribution's database.
+#[must_use]
 pub fn is_reserved(id: &str) -> bool {
     id.eq_ignore_ascii_case("mister")
         || id.eq_ignore_ascii_case(DISTRIBUTION_MISTER_DB_ID)
@@ -409,8 +408,9 @@ mod tests {
         for d in CATALOG {
             assert!(d.db_url.starts_with("https://"), "{}", d.db_url);
             assert!(!d.db_url.contains(char::is_whitespace), "{}", d.db_url);
+            // as Update_All writes them: the case matters in a URL
             assert!(
-                d.db_url.ends_with(".json") || d.db_url.ends_with(".json.zip"),
+                [".json", ".json.zip"].iter().any(|e| d.db_url.ends_with(e)),
                 "{}",
                 d.db_url
             );
@@ -419,12 +419,13 @@ mod tests {
     }
 
     #[test]
-    fn find_matches_without_case() {
-        assert_eq!(find("JTCORES").unwrap().section, "jtcores");
-        let coin = find("coin-opcollection/distribution-misterfpga").unwrap();
-        assert_eq!(coin.section, "Coin-OpCollection/Distribution-MiSTerFPGA");
+    fn ids_and_reserved_sections_ignore_case() {
+        let coin = CATALOG
+            .iter()
+            .find(|d| d.section == "Coin-OpCollection/Distribution-MiSTerFPGA")
+            .unwrap();
         assert_eq!(coin.id(), "coin-opcollection/distribution-misterfpga");
-        assert!(find("distribution_mister").is_none());
+        assert!(CATALOG.iter().all(|d| d.id() != DISTRIBUTION_MISTER_DB_ID));
         assert!(is_reserved("MiSTer") && is_reserved("Distribution_MiSTer"));
         assert!(is_reserved("DEFAULT") && !is_reserved("default"));
     }
