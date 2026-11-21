@@ -14,11 +14,30 @@
 //! sees advance (the ticks between two loop iterations) equals the time
 //! the frames are shown apart.
 //!
-//! Hysteresis: `n` goes up as soon as a quarter of the recent frames need
-//! more (one slow frame alone is just late), and down only after
-//! [`DOWN_FRAMES`] frames in a row fit in one refresh less with a margin.
-//! Frames slower than [`MAX_REFRESHES`] (and the first frame after the
-//! program was idle) are published at once, as without pacing.
+//! Choosing `n` (steady, but never locked low; the last [`WINDOW`] frames'
+//! own times):
+//!
+//! * **Up** when the [`UP_FRAMES`]th slowest frame of the window (about a
+//!   third of them) needs more refreshes, or the last [`UP_RUN`] frames in
+//!   a row all do: a sustained need. Isolated spikes (a one-off load, the
+//!   first frame of an animation, a switch between full- and half-size
+//!   frames) are outliers that only show late.
+//! * **Down** as soon as the last [`DOWN_RUN`] frames in a row fit in fewer
+//!   refreshes with a 10 % margin (a frame ending right at a blank does not
+//!   make it oscillate; the older frames are then forgotten), or when all
+//!   but [`DOWN_SLOW`] frames of a full window fit (a heavy tail does not
+//!   hold the pace). `n` can come down to 1 (no hold) in one step.
+//! * **Probe**: a frame that is shown longer covers more change and takes
+//!   longer, so the work measured at `n` can stay just above `n - 1`
+//!   refreshes although it fits there. When the typical slow frame is
+//!   within [`PROBE_REACH`] % of `n - 1` refreshes, `n - 1` is tried after
+//!   [`PROBE_FRAMES`] frames at `n`; a try that goes back up within
+//!   [`TRIAL_FRAMES`] frames makes that wait four times longer (up to
+//!   [`PROBE_MAX`]).
+//! * Frames slower than [`MAX_REFRESHES`] are published at once, as without
+//!   pacing, and do not count. One of [`IDLE_REFRESHES`] or more (the
+//!   program was idle in between, or loaded a new screen) starts afresh:
+//!   no hold, the window emptied.
 
 use std::time::Duration;
 
@@ -28,13 +47,32 @@ const DEFAULT_PERIOD: Duration = Duration::from_micros(16_683);
 /// The most refreshes a frame is held for: slower frames are shown as soon
 /// as they are ready.
 pub(super) const MAX_REFRESHES: u32 = 4;
+/// A frame this many refreshes apart from the last one follows an idle
+/// program (or a new screen's load): the pacing starts afresh.
+const IDLE_REFRESHES: u32 = 8;
 /// The frames the choice of `n` looks back at.
-const WINDOW: usize = 8;
-/// Frames in a row that fit in one refresh less before `n` goes down.
-const DOWN_FRAMES: u32 = 8;
-/// A frame fits in `k` refreshes when it takes at most this share of them
-/// (in tenths): a frame ending right at a blank keeps its `n`.
+const WINDOW: usize = 16;
+/// `n` goes up to what the window's `UP_FRAMES`th slowest frame needs.
+const UP_FRAMES: usize = 5;
+/// ... or to what the last `UP_RUN` frames in a row all need.
+const UP_RUN: usize = 3;
+/// `n` comes down when the last `DOWN_RUN` frames in a row fit with the
+/// margin...
+const DOWN_RUN: usize = 6;
+/// ... or when no more than `DOWN_SLOW` frames of a full window need more.
+const DOWN_SLOW: usize = 2;
+/// A frame fits in `k` refreshes with the margin when it takes at most this
+/// share of them (in tenths).
 const FIT_TENTHS: u32 = 9;
+/// A try of `n - 1` when the window's `UP_FRAMES`th slowest frame takes at
+/// most this share of `n - 1` refreshes (in percent).
+const PROBE_REACH: u32 = 115;
+/// Frames at `n` before the first try of `n - 1`...
+const PROBE_FRAMES: u32 = 30;
+/// ... four times more after each failed try, up to this.
+const PROBE_MAX: u32 = 480;
+/// A try that holds this many frames succeeded.
+const TRIAL_FRAMES: u32 = 16;
 /// Output frames between two measurements of the refresh period.
 const PERIOD_FRAMES: u32 = 120;
 
@@ -42,6 +80,14 @@ const PERIOD_FRAMES: u32 = 120;
 fn refreshes(busy: Duration, period: Duration) -> u32 {
     let p = period.as_nanos().max(1);
     u32::try_from(busy.as_nanos().div_ceil(p))
+        .unwrap_or(u32::MAX)
+        .max(1)
+}
+
+/// The refreshes `busy` fits in with the margin.
+fn refreshes_with_margin(busy: Duration, period: Duration) -> u32 {
+    let p = (period.as_nanos() * u128::from(FIT_TENTHS)).max(1);
+    u32::try_from((busy.as_nanos() * 10).div_ceil(p))
         .unwrap_or(u32::MAX)
         .max(1)
 }
@@ -57,11 +103,17 @@ pub(super) fn reached(frame: u32, target: u32) -> bool {
 pub(super) struct Pacer {
     /// Refreshes each frame is shown for (1: no pacing).
     n: u32,
-    /// The refreshes the last frames needed (a ring; one each at first).
-    needs: [u32; WINDOW],
+    /// The last frames' own times (a ring: the newest at `pos - 1`, `len`
+    /// of them valid).
+    times: [Duration; WINDOW],
     pos: usize,
-    /// Frames in a row that fit in `n - 1` refreshes.
-    below: u32,
+    len: usize,
+    /// Frames since `n` last changed.
+    since: u32,
+    /// Frames at `n` before a try of `n - 1`.
+    probe_every: u32,
+    /// Frames into a try of `n - 1`.
+    trial: Option<u32>,
     period: Duration,
     /// The output frame the last flip is shown from, and when its table
     /// was written.
@@ -74,9 +126,12 @@ impl Default for Pacer {
     fn default() -> Self {
         Self {
             n: 1,
-            needs: [1; WINDOW],
+            times: [Duration::ZERO; WINDOW],
             pos: 0,
-            below: 0,
+            len: 0,
+            since: 0,
+            probe_every: PROBE_FRAMES,
+            trial: None,
             period: DEFAULT_PERIOD,
             last: None,
             sample: None,
@@ -110,30 +165,51 @@ impl Pacer {
         let busy = now.saturating_sub(at).saturating_sub(waited);
         let needed = refreshes(busy, self.period);
         if needed > MAX_REFRESHES {
-            // the program was idle, or the frame is too slow to pace
-            self.below = 0;
+            if needed >= IDLE_REFRESHES {
+                // the program was idle: start afresh
+                *self = Self {
+                    period: self.period,
+                    last: self.last,
+                    sample: self.sample,
+                    ..Self::default()
+                };
+            }
+            // too slow to pace: shown at once, not counted
             return None;
         }
-        self.needs[self.pos] = needed;
+        self.times[self.pos] = busy;
         self.pos = (self.pos + 1) % WINDOW;
-        let mut sorted = self.needs;
-        sorted.sort_unstable();
-        // up when a quarter of the recent frames (two of eight) need more
-        let wanted = sorted[WINDOW * 3 / 4];
-        if wanted > self.n {
-            self.n = wanted;
-            self.below = 0;
-        } else if self.n > 1
-            && busy.as_nanos() * 10
-                <= self.period.as_nanos() * u128::from((self.n - 1) * FIT_TENTHS)
-        {
-            self.below += 1;
-            if self.below >= DOWN_FRAMES {
-                self.n -= 1;
-                self.below = 0;
+        self.len = (self.len + 1).min(WINDOW);
+        self.since = self.since.saturating_add(1);
+        let mut sorted = [Duration::ZERO; WINDOW];
+        for (slot, t) in sorted.iter_mut().zip(self.recent_times()) {
+            *slot = t;
+        }
+        let sorted = &mut sorted[..self.len];
+        // slowest first
+        sorted.sort_unstable_by(|a, b| b.cmp(a));
+        let need = self.wanted(sorted);
+        if need > self.n {
+            if self.trial.take().is_some() {
+                // the try of one refresh less failed
+                self.probe_every = (self.probe_every * 4).min(PROBE_MAX);
             }
-        } else {
-            self.below = 0;
+            self.set(need);
+        } else if let Some(k) = self.lower(sorted) {
+            self.trial = None;
+            self.set(k);
+        } else if self.probe_due(sorted) {
+            // try one refresh less, judged on its own frames
+            self.set(self.n - 1);
+            self.len = 0;
+            self.trial = Some(0);
+        }
+        if let Some(t) = &mut self.trial {
+            *t += 1;
+            if *t > TRIAL_FRAMES {
+                self.trial = None;
+                self.probe_every = PROBE_FRAMES;
+            }
         }
         // shown from `n` frames after the last one: its table written
         // during the frame before
@@ -150,7 +226,77 @@ impl Pacer {
     /// table): the next one is not paced against it.
     pub(super) fn reset(&mut self) {
         self.last = None;
-        self.below = 0;
+    }
+
+    /// The valid frame times, newest first.
+    fn recent_times(&self) -> impl Iterator<Item = Duration> + '_ {
+        (1..=self.len).map(|i| self.times[(self.pos + WINDOW - i) % WINDOW])
+    }
+
+    fn set(&mut self, n: u32) {
+        self.n = n;
+        self.since = 0;
+    }
+
+    /// The refreshes the recent frames need (at least `n`'s if they do not
+    /// need more): the window's `UP_FRAMES`th slowest (in proportion while
+    /// it is not full), or a run of `UP_RUN` frames that all need more.
+    fn wanted(&self, sorted: &[Duration]) -> u32 {
+        let mut wanted = self.n;
+        // the same share of a window not full yet (a try of `n - 1`, the
+        // frames after an idle program), at least `UP_RUN` frames
+        let count = (self.len * UP_FRAMES).div_ceil(WINDOW).max(UP_RUN);
+        if let Some(&t) = sorted.get(count - 1) {
+            wanted = wanted.max(refreshes(t, self.period));
+        }
+        if self.len >= UP_RUN {
+            let run = self
+                .recent_times()
+                .take(UP_RUN)
+                .map(|t| refreshes(t, self.period))
+                .min()
+                .unwrap_or(1);
+            wanted = wanted.max(run);
+        }
+        wanted
+    }
+
+    /// The lower `n` the recent frames allow, if any: the last `DOWN_RUN`
+    /// frames all fit with the margin (the older ones then forgotten), or
+    /// all but `DOWN_SLOW` frames of a full window fit.
+    fn lower(&mut self, sorted: &[Duration]) -> Option<u32> {
+        let mut k = self.n;
+        if self.len == WINDOW {
+            k = k.min(refreshes(sorted[DOWN_SLOW], self.period));
+        }
+        let mut run = false;
+        if self.len >= DOWN_RUN {
+            let slowest = self.recent_times().take(DOWN_RUN).max().unwrap_or_default();
+            let fit = refreshes_with_margin(slowest, self.period);
+            if fit < k {
+                k = fit;
+                run = true;
+            }
+        }
+        if k >= self.n {
+            return None;
+        }
+        if run {
+            self.len = DOWN_RUN;
+        }
+        Some(k)
+    }
+
+    /// Whether to try `n - 1`: held long enough at `n`, and the window's
+    /// `UP_FRAMES`th slowest frame within `PROBE_REACH` % of `n - 1`
+    /// refreshes.
+    fn probe_due(&self, sorted: &[Duration]) -> bool {
+        let Some(&t) = sorted.get(UP_FRAMES - 1) else {
+            return false;
+        };
+        self.n > 1
+            && self.since >= self.probe_every
+            && t.as_nanos() * 100 <= self.period.as_nanos() * u128::from((self.n - 1) * PROBE_REACH)
     }
 
     /// The refresh period from the frame counter's progress.
