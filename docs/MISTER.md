@@ -433,14 +433,15 @@ gets NEW DRIVE DETECTED and can be formatted as exFAT). See the
 
 Zipped games: the console and handheld systems list `.zip`; Main loads
 the ROM from the zip itself (the MGL names `<game>.zip/<rom>`). The CD
-systems (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, 3DO, CD-i, CD32, and
-Jaguar CD through the Jaguar system) list `.zip` and `.7z`: a zipped disc
+systems (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, 3DO, CD-i, CD32) list
+`.zip` and `.7z`: a zipped disc
 image is unpacked in place on its first launch (a progress popup,
 cancellable), into a folder of the archive's name that replaces the
 archive, its metadata, collections, options and PSX/CD-i memory card
 following it. The Neo Geo and arcade systems never list zips (ROM sets);
 where systems share a folder, one of them lists its zips (Game Boy for
-Game Boy Color and Mega Duck, NES for FDS...). See the
+Game Boy Color and Mega Duck, NES for FDS...; on a merged drive, the
+system whose folder it is); Jaguar CD discs are not unpacked. See the
 [zipped games notes](porting/mister-unpack.md).
 
 # System integration (`mister-system`)

@@ -4,7 +4,7 @@ title: "Porting notes: zipped games on MiSTer (src/app/mister/unpack.rs)"
 description: How MiSTer mode launches zipped cartridges through Main_MiSTer's zip paths and unpacks zipped (or 7z) disc images in place on their first launch, with the scope, the safety steps, the data that follows the game, the progress screen, the costs and the board measurements.
 tags: [porting, mister, zip, launcher, gamelist, collections, saves]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T19:00:00Z }
 sources:
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (FileIsZipped, FileSeek, FileGenerateSavePath)" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (MGL file items)" }
@@ -38,7 +38,7 @@ goes through the archive (`<game>.zip/<member>`, `FileIsZipped`)[^main-file-io].
 # Cartridges: launched through the zip
 
 A zip of a system whose core loads files whole (`type="f"` slots) is
-listed (`.zip .ZIP` added to 36 console and handheld systems of the
+listed (`.zip .ZIP` added to 37 console and handheld systems of the
 shipped `es_systems.cfg`) and launched through the member a slot lists:
 the MGL's `<file path="/media/fat/games/NES/Zelda.zip/Zelda.nes">`, which
 Main opens in the archive as its own file browser does[^main-menu]
@@ -51,19 +51,36 @@ Not listed: the Neo Geo systems and the arcade system (their zips are ROM
 sets that Main loads as sets), the computers (their disk images are
 mounted with random access, see below) and the NDS.
 
-Shared folders: several systems scan the same folder (Game Boy, Game Boy
-Color and Mega Duck in `GAMEBOY`; NES and FDS; Master System, Game Gear
-and SG-1000 in `SMS`; PC Engine and SuperGrafx; Atari 2600 and 7800;
-ColecoVision and SG-1000 in `Coleco`; Jaguar and Jaguar CD; the three
-WonderSwan systems). A file is listed by its extension, but a zip's is
-`.zip` for all of them, and telling them apart would mean opening every
-zip at each start. So one system per shared folder lists zips (Game Boy,
-NES, Master System, ColecoVision, PC Engine, Atari 7800, Jaguar,
-WonderSwan) and has the slots of the others (with their `setname` or
-`rbf`: a Game Boy Color ROM in a zip under Game Boy still loads as GBC;
-the Jaguar system unpacks Jaguar CD discs). The test
-`shipped_zips_are_listed_by_one_system_per_folder` holds the rule; a
-zipped game of those systems shows under the one listing zips.
+Shared folders: a file is listed by its extension, but a zip's is
+`.zip` for every system, and telling them apart would mean opening every
+zip at each start. Two cases:
+
+* Systems with the same `<path>` (Game Boy, Game Boy Color and Mega Duck
+  in `GAMEBOY`; NES and FDS; Master System and Game Gear in `SMS`; PC
+  Engine and SuperGrafx; Atari 2600 and 7800; Jaguar and Jaguar CD; the
+  three WonderSwan systems): one of them lists zips in the shipped
+  `es_systems.cfg` (Game Boy, NES, Master System, PC Engine, Atari 7800,
+  Jaguar, WonderSwan) and has the others' slots, with their `setname` or
+  `rbf` (a Game Boy Color ROM in a zip under Game Boy still loads as
+  GBC). No zip was listed before (`.zip` is new to the file), so no
+  gamelist entry, favorite or collection of a zipped game sits under the
+  other systems.
+* A `folder=` a system borrows on a merged drive (SG-1000 scans the
+  `SMS` and `Coleco` folders of the USB drives besides its own
+  `SG1000`): at load, `system_data::assign_archive_owners` gives each
+  folder two archive-listing systems scan to the system whose `<path>`
+  it is (else the first scanning it), and the other skips that folder's
+  archives (`SystemData::archive_skip_roots`; folders compared by the
+  paths the game drives resolved, no `stat`). SG-1000 keeps the zips of
+  its own folder. Nothing changes where no folder is shared.
+
+A disc stays in its system: the system unpacking a zip lists the images
+it unpacks (a test holds it), so the unpacked game is listed, after a
+restart too, where the zip's entry, favorites and collections were. The
+Jaguar folder's zips are the Jaguar system's: Jaguar CD discs are not
+unpacked (unzip them by hand), since the unpacked `.cdi` would be listed
+by Jaguar CD, not where the zip's entry was. The test
+`shipped_zips_are_listed_by_one_system_per_folder` holds these rules.
 
 Main's own split: `FileIsZipped` cuts a path after its **first** `.zip`
 in any case (`strcasestr`)[^main-file-io], so a folder or file name
@@ -75,8 +92,8 @@ is not unpacked to such a path.
 
 # Disc images: unpacked in place
 
-A CD core (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, Jaguar CD (through
-the Jaguar system), 3DO, CD-i, CD32) mounts its image (`type="s"`) and reads sectors where the
+A CD core (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, 3DO, CD-i, CD32)
+mounts its image (`type="s"`) and reads sectors where the
 game asks. Main reads a zipped image too, but `FileSeek` backwards inflates
 the member again from its start[^main-file-io]: every seek back on a
 700 MB track costs seconds, the core is unusable. So the first launch of
@@ -166,8 +183,11 @@ This deletes user data, so the order is:
    existing file or folder, even empty, is never replaced nor merged; the
    directory synced. On a file system without `RENAME_NOREPLACE`,
    `rename(2)` would replace an empty folder (and a check before it
-   races), so `Game/` is claimed with `mkdir` and the members moved into
-   it.
+   races), so `Game/` is claimed with `mkdir` (named in the journal) and
+   the members moved into it one by one; on an error midway the claimed
+   folder is removed with the hidden one (the zip still holds it all),
+   after a power loss midway the journal names both and the next start
+   removes them.
 5. The game's data moved (below), then the zip deleted, the directory
    synced. When the gamelist cannot be written, nothing changes in memory
    and the zip stays (a message says why); when a collection file cannot
@@ -193,7 +213,10 @@ after the gamelist moved, a copy unpacked by hand, the zip copied back by
 a sync tool), its own data wins: its gamelist entry and metadata are
 kept, the zip's only fill what it lacks (an empty or default field, the
 name when it is the file's), and the zip's entry is removed rather than
-renamed into a second entry. Otherwise:
+renamed into a second entry. The merge is computed once, in memory, and
+the one gamelist entry is written from it (with the elements ES does not
+know kept from both entries), so the memory and the file hold the same.
+Otherwise:
 
 * the gamelist: the `<game>` entry of `Game.zip` names `./Game/Game.cue`,
   every other element kept (unknown ones too), the archive's `crc32`,
@@ -297,7 +320,13 @@ the archives):
   default slot, nothing loadable, direct systems; where Main splits a
   path (`.zip` in a folder or file name), refused at launch and for an
   unpack; an existing empty folder never replaced, with or without
-  `RENAME_NOREPLACE`;
+  `RENAME_NOREPLACE`; without it, a disc unpacked into a claimed folder,
+  an error midway leaving only the zip, a power loss midway cleaned up
+  by the journal, a memory card never replaced;
+* folders: the archives of a folder two systems scan listed by the one
+  whose `<path>` it is, the other keeping its own folder's
+  (`archives_of_a_shared_folder_are_listed_by_one_system`); memory and
+  gamelist holding the same merge;
 * 7z: a cue sheet and two tracks (one empty) unpacked; a damaged member
   refused with the archive untouched; a link refused; BZip2, PPMd,
   Deflate and encrypted archives (headers clear or not) refused before
