@@ -284,9 +284,40 @@ pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Result<(FileDataRef, b
     let system = old.get_system();
     let old_path = old.get_path().to_owned();
 
-    // the file, first: what a power loss would leave behind is consistent
-    if gamelist::move_entry(&system, &old_path, new_path, &ARCHIVE_HASHES)
-        == gamelist::MovedEntry::Failed
+    // the metadata the game gets, then the same in the file first: what a
+    // power loss leaves behind is consistent, and a failed write changes
+    // nothing in memory
+    let existing = gamelist::find_file(&system, new_path);
+    let new_name = crate::app::file_data::display_name(new_path, &system).into_owned();
+    let merged = match &existing {
+        Some(game) => {
+            let mut md = game.metadata.borrow().clone();
+            fill_unset(
+                &mut md,
+                &new_name,
+                &old.metadata.borrow(),
+                &old.get_display_name(),
+            );
+            md
+        }
+        None => {
+            let mut md = old.metadata.borrow().clone();
+            for key in ARCHIVE_HASHES {
+                if !md.get(key).is_empty() {
+                    md.set(key, "");
+                }
+            }
+            md
+        }
+    };
+    if gamelist::move_entry(
+        &system,
+        &old_path,
+        new_path,
+        &merged,
+        &new_name,
+        &ARCHIVE_HASHES,
+    ) == gamelist::MovedEntry::Failed
     {
         return Err(format!(
             "the gamelist of {} could not be written",
@@ -294,26 +325,20 @@ pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Result<(FileDataRef, b
         ));
     }
 
-    let existed = gamelist::find_file(&system, new_path).is_some();
-    let new = gamelist::find_or_create_file(&system, new_path, FileType::Game)
-        .ok_or_else(|| format!("{new_path} cannot be added to {}", system.get_name()))?;
+    let new = match existing {
+        Some(game) => {
+            system.get_index().borrow_mut().remove_from_index(&game);
+            game
+        }
+        None => gamelist::find_or_create_file(&system, new_path, FileType::Game)
+            .ok_or_else(|| format!("{new_path} cannot be added to {}", system.get_name()))?,
+    };
     if let Some(folder) = new.get_parent() {
         folder.name_if_unnamed();
         folder.set_listed();
     }
     new.set_listed();
-    if existed {
-        system.get_index().borrow_mut().remove_from_index(&new);
-        fill_unset(&new, old);
-    } else {
-        let mut md = new.metadata.borrow_mut();
-        *md = old.metadata.borrow().clone();
-        for key in ARCHIVE_HASHES {
-            if !md.get(key).is_empty() {
-                md.set(key, "");
-            }
-        }
-    }
+    *new.metadata.borrow_mut() = merged;
     system.get_index().borrow_mut().add_to_index(&new);
     system
         .get_root_folder()
@@ -339,15 +364,16 @@ pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Result<(FileDataRef, b
     Ok((new, complete))
 }
 
-/// The metadata `new` (a game that existed) lacks, from `old`: a key is
-/// filled when `new` has it empty, at its default or, for the name, at
-/// its file name's, and `old` has a value of its own (not the archive's
-/// hashes).
-fn fill_unset(new: &FileDataRef, old: &FileDataRef) {
-    let new_name = new.get_display_name();
-    let old_name = old.get_display_name();
-    let old_md = old.metadata.borrow();
-    let mut md = new.metadata.borrow_mut();
+/// What `md` (a game that existed, default name `new_name`) lacks, from
+/// `old` (default name `old_name`): a key is filled when `md` has it
+/// empty, at its default or, for the name, at the file's, and `old` has a
+/// value of its own (not the archive's hashes).
+fn fill_unset(
+    md: &mut crate::app::meta_data::MetaDataList,
+    new_name: &str,
+    old: &crate::app::meta_data::MetaDataList,
+    old_name: &str,
+) {
     let decls = md
         .get_mdd()
         .iter()
@@ -360,8 +386,8 @@ fn fill_unset(new: &FileDataRef, old: &FileDataRef) {
         let unset = |v: &str, name: &str| {
             v.is_empty() || v == decl.default_value || (key == "name" && v == name)
         };
-        let value = old_md.get(key);
-        if unset(md.get(key), &new_name) && !unset(value, &old_name) {
+        let value = old.get(key);
+        if unset(md.get(key), new_name) && !unset(value, old_name) {
             let value = value.to_owned();
             md.set(key, value);
         }
@@ -621,17 +647,46 @@ mod tests {
         old.destroy();
     }
 
-    /// A gamelist that cannot be written: nothing changes in memory and the
-    /// caller keeps the zip.
+    /// The unpacked game was in the tree with data the gamelist does not
+    /// hold yet (unsaved, or listed without an entry) and the gamelist has
+    /// the zip's entry only: the one entry written is the memory's merge.
+    #[test]
+    fn memory_and_gamelist_hold_the_same_merge() {
+        use std::fs;
+        let _lock = crate::core::utils::file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let (system, roms) = psx_with(
+            dir.path(),
+            true,
+            "<?xml version=\"1.0\"?>\n<gameList>\n\
+             \t<game>\n\t\t<path>./Game.zip</path>\n\t\t<name>Game</name>\n\
+             \t\t<playcount>1</playcount>\n\t</game>\n\
+             </gameList>\n",
+        );
+        let old = system.get_root_folder().get_children_by_filename()["Game.zip"].clone();
+        let new_path = format!("{roms}/Game/Game.cue");
+        let listed = crate::app::gamelist::find_file(&system, &new_path).unwrap();
+        listed.metadata.borrow_mut().set("name", "Ridge Racer");
+        let (new, _) = adopt(&old, &new_path).unwrap();
+        let md = new.metadata.borrow();
+        assert_eq!(md.get("name"), "Ridge Racer");
+        assert_eq!(md.get("playcount"), "1");
+        drop(md);
+        let xml = fs::read_to_string(format!("{roms}/gamelist.xml")).unwrap();
+        assert_eq!(xml.matches("<path>").count(), 1, "{xml}");
+        assert!(xml.contains("<path>./Game/Game.cue</path>"), "{xml}");
+        assert!(xml.contains("<name>Ridge Racer</name>"), "{xml}");
+        assert!(xml.contains("<playcount>1</playcount>"), "{xml}");
+        old.destroy();
+    }
+
+    /// A gamelist that cannot be written (a fault injected: a full or
+    /// read-only card): nothing changes in memory and the caller keeps the
+    /// zip.
     #[test]
     fn a_gamelist_that_cannot_be_written_keeps_the_archive() {
         use std::fs;
-        use std::os::unix::fs::PermissionsExt;
         let _lock = crate::core::utils::file_system_util::test_home_lock();
-        if rustix::process::geteuid().is_root() {
-            crate::test_support::skip("non-root", "permissions do not apply to root");
-            return;
-        }
         let dir = tempfile::tempdir().unwrap();
         let (system, roms) = psx_with(
             dir.path(),
@@ -641,14 +696,10 @@ mod tests {
              </gameList>\n",
         );
         let old = system.get_root_folder().get_children_by_filename()["Game.zip"].clone();
-        let read_only = |path: &str, mode| {
-            fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
-        };
-        read_only(&format!("{roms}/gamelist.xml"), 0o444);
-        read_only(&roms, 0o555);
         let new_path = format!("{roms}/Game/Game.cue");
+        crate::app::gamelist::FAIL_TOOL_WRITES.with(|f| f.set(true));
         let result = adopt(&old, &new_path);
-        read_only(&roms, 0o755);
+        crate::app::gamelist::FAIL_TOOL_WRITES.with(|f| f.set(false));
         assert!(result.is_err());
         let tree = crate::app::gamelist::find_file(&system, &new_path).unwrap();
         assert_ne!(tree.metadata.borrow().get("name"), "Zip Title", "untouched");

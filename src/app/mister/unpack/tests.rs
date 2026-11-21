@@ -426,14 +426,16 @@ fn an_empty_folder_is_not_replaced_without_noreplace() {
     let to = dir.path().join("Game");
     fs::create_dir(&from).unwrap();
     fs::write(from.join("Game.cue"), b"c").unwrap();
+    let journal = dir.path().join("journal");
     // the fallback for file systems without RENAME_NOREPLACE
     fs::create_dir(&to).unwrap();
     assert!(matches!(
-        move_into_new_folder(&from, &to),
+        move_into_new_folder(&from, &to, &journal, &mut |_| Ok(())),
         Err(UnpackError::Exists(_))
     ));
     assert!(from.join("Game.cue").is_file(), "nothing moved");
-    assert_eq!(fs::read_dir(&to).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(&to).unwrap().count(), 0, "the folder kept");
+    assert!(!journal.exists(), "an existing folder is never claimed");
     // and with it
     assert!(matches!(
         rename_no_replace(&from, &to),
@@ -441,9 +443,98 @@ fn an_empty_folder_is_not_replaced_without_noreplace() {
     ));
     // without a folder there, the files move and the hidden one goes
     fs::remove_dir(&to).unwrap();
-    move_into_new_folder(&from, &to).unwrap();
+    move_into_new_folder(&from, &to, &journal, &mut |_| Ok(())).unwrap();
     assert_eq!(fs::read(to.join("Game.cue")).unwrap(), b"c");
     assert!(!from.exists());
+}
+
+/// Runs `f` with RENAME_NOREPLACE taken as missing.
+fn without_noreplace<T>(f: impl FnOnce() -> T) -> T {
+    NO_RENAME_NOREPLACE.with(|n| n.set(true));
+    let result = panic::catch_unwind(AssertUnwindSafe(f));
+    NO_RENAME_NOREPLACE.with(|n| n.set(false));
+    result.unwrap_or_else(|p| panic::resume_unwind(p))
+}
+
+#[test]
+fn without_noreplace_a_disc_is_unpacked_into_a_claimed_folder() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    let game = without_noreplace(|| run(&plan, &f.journal())).unwrap();
+    assert_eq!(fs::read(&game).unwrap(), CUE.as_bytes());
+    assert_eq!(
+        fs::read(f.games().join("Game/Game (Track 1).bin")).unwrap(),
+        f.t1
+    );
+    f.assert_untouched(&["Game"]);
+    // a memory card too
+    let old = f.games().join("old.sav");
+    let new = f.games().join("new.sav");
+    fs::write(&old, b"card").unwrap();
+    fs::write(&new, b"mine").unwrap();
+    assert!(matches!(
+        without_noreplace(|| rename_no_replace(&old, &new)),
+        Err(UnpackError::Exists(_))
+    ));
+    assert_eq!(fs::read(&new).unwrap(), b"mine");
+    fs::remove_file(&new).unwrap();
+    without_noreplace(|| rename_no_replace(&old, &new)).unwrap();
+    assert_eq!(fs::read(&new).unwrap(), b"card");
+    assert!(!old.exists());
+}
+
+#[test]
+fn without_noreplace_a_failed_move_leaves_only_the_archive() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    // an error after part of the files moved: the claimed folder and the
+    // hidden one are removed
+    let result = without_noreplace(|| {
+        unpack_with(
+            &plan,
+            &f.journal(),
+            &AtomicBool::new(false),
+            &mut |_, _, _| {},
+            &mut |s| {
+                if s == Step::Moved(1) {
+                    Err(UnpackError::io("injected", io::Error::other("injected")))
+                } else {
+                    Ok(())
+                }
+            },
+        )
+    });
+    assert!(matches!(result, Err(UnpackError::Io { .. })));
+    f.assert_untouched(&[]);
+
+    // a power loss there: the journal names both, the next start removes
+    // them
+    let crashed = panic::catch_unwind(AssertUnwindSafe(|| {
+        without_noreplace(|| {
+            let _ = unpack_with(
+                &plan,
+                &f.journal(),
+                &AtomicBool::new(false),
+                &mut |_, _, _| {},
+                &mut |s| {
+                    assert_ne!(s, Step::Moved(1), "power loss");
+                    Ok(())
+                },
+            );
+        })
+    }));
+    assert!(crashed.is_err());
+    assert!(plan.dest.is_dir() && plan.temp.is_dir());
+    let journal = fs::read_to_string(f.journal()).unwrap();
+    assert!(
+        journal.contains(&format!("claimed\t{}", plan.dest.display())),
+        "{journal}"
+    );
+    cleanup_after_crash(&f.journal());
+    f.assert_untouched(&[]);
+    // and the next launch unpacks it
+    let game = run(&f.plan(), &f.journal()).unwrap();
+    assert_eq!(fs::read(&game).unwrap(), CUE.as_bytes());
 }
 
 // Unpacking -------------------------------------------------------------------

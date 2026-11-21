@@ -2465,3 +2465,52 @@ fn loading_screen_steps_follow_the_installation() {
     assert_eq!(collections_step(9, 9), ("Collections".to_owned(), 0.9));
     assert_eq!(collections_step(0, 0), ("Collections".to_owned(), 0.0));
 }
+
+/// MiSTerStation: a folder two systems listing archives both scan (one's
+/// `<path>`, the other's merged drive folder): its archives are listed by
+/// the system whose `<path>` it is; the other keeps the archives of its
+/// own folder and both keep their other files.
+#[test]
+fn archives_of_a_shared_folder_are_listed_by_one_system() {
+    let env = setup();
+    env.touch("SMS/Alex Kidd.zip");
+    env.touch("SMS/Sonic.sms");
+    env.touch("SG1000/Girls Garden.zip");
+    env.touch("SG1000/Congo Bongo.sg");
+    env.touch("SMS/Zaxxon.sg");
+    let sms = node("mastersystem", &env.path("SMS"), ".sms .zip");
+    let mut sg = node("sg-1000", &env.path("SG1000"), ".sg .zip");
+    // the game drives' roots: SG-1000 also scans the SMS folder
+    sg.roots = vec![env.path("SG1000"), env.path("SMS")];
+    let mut systems = vec![sms, sg];
+    assign_archive_owners(&mut systems);
+    assert!(systems[0].archive_skip_roots.is_empty());
+    assert_eq!(systems[1].archive_skip_roots, [env.path("SMS")]);
+
+    let sms = SystemData::load_system(&systems[0]).unwrap();
+    assert_eq!(
+        child_names(sms.get_root_folder()),
+        ["Alex Kidd.zip", "Sonic.sms"]
+    );
+    let sg = SystemData::load_system(&systems[1]).unwrap();
+    let mut games = names(
+        &sg.get_root_folder()
+            .get_files_recursive(FileType::Game.mask(), false),
+    );
+    games.sort();
+    assert_eq!(games, ["Congo Bongo.sg", "Girls Garden.zip", "Zaxxon.sg"]);
+
+    // systems with the same <path>: the first lists the archives; a
+    // folder only one system scans changes nothing
+    let mut systems = vec![
+        node("gb", &env.path("SMS"), ".gb .zip"),
+        node("gbc", &env.path("SMS/"), ".gbc .zip"),
+        node("nes", &env.path("SG1000"), ".nes .zip"),
+        node("arcade", &env.path("SMS"), ".mra"),
+    ];
+    assign_archive_owners(&mut systems);
+    assert!(systems[0].archive_skip_roots.is_empty());
+    assert_eq!(systems[1].archive_skip_roots, [env.path("SMS")]);
+    assert!(systems[2].archive_skip_roots.is_empty());
+    assert!(systems[3].archive_skip_roots.is_empty());
+}

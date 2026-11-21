@@ -143,6 +143,8 @@ struct SystemExtra {
     metadata: SystemMetadata,
     emulators: Vec<EmulatorData>,
     group: String,
+    /// MiSTerStation: see [`SystemData::archive_skip_roots`].
+    archive_skip_roots: Vec<String>,
 }
 
 /// Why [`SystemData::load_system_named`] loaded nothing.
@@ -196,6 +198,10 @@ pub struct SystemData {
     game_count_info: RefCell<Option<Rc<GameCountInfo>>>,
     /// `mIsCheevosSupported`: -1 until computed.
     is_cheevos_supported: Cell<i8>,
+    /// MiSTerStation: the folders whose archives (`.zip`, `.7z`) another
+    /// system lists, not this one (see [`assign_archive_owners`]); empty
+    /// but where systems listing archives share a folder.
+    archive_skip_roots: Vec<String>,
 }
 
 thread_local! {
@@ -377,6 +383,7 @@ impl SystemData {
             hidden: Cell::new(!collection_system && hidden_systems().iter().any(|s| s == name)),
             game_count_info: RefCell::new(None),
             is_cheevos_supported: Cell::new(-1),
+            archive_skip_roots: extra.archive_skip_roots,
         });
 
         // if it's an actual system, initialize it, if not, just create the data structure
@@ -1300,6 +1307,18 @@ impl SystemData {
                 None
             };
 
+            // an archive another system lists (see `assign_archive_owners`)
+            if !self.archive_skip_roots.is_empty()
+                && is_archive_extension(&extension)
+                && self.archive_skip_roots.iter().any(|r| {
+                    file_path
+                        .strip_prefix(r.as_str())
+                        .is_some_and(|rest| rest.starts_with('/'))
+                })
+            {
+                continue;
+            }
+
             let mut is_game = false;
             if let Some(existing) = &existing {
                 // the earlier storage's game (or a folder of the same name
@@ -1448,6 +1467,7 @@ impl SystemData {
         drop(doc);
         load_additional_config(&mut systems, &path);
         assign_game_drive_roots(&mut systems, false);
+        assign_archive_owners(&mut systems);
 
         let system = systems
             .iter()
@@ -1536,6 +1556,7 @@ impl SystemData {
             metadata: system.metadata.clone(),
             emulators: system.emulators.clone(),
             group: system.group.clone(),
+            archive_skip_roots: system.archive_skip_roots.clone(),
         };
         let new_sys = SystemData::create(
             name,
@@ -1597,6 +1618,7 @@ impl SystemData {
 
         load_additional_config(&mut systems, &path);
         assign_game_drive_roots(&mut systems, true);
+        assign_archive_owners(&mut systems);
 
         // Batocera's loadEsFeaturesFile: es_features.cfg is read again, on
         // its first use
@@ -2295,6 +2317,8 @@ struct SystemNode {
     group: String,
     /// Batocera: `<emulators>`.
     emulators: Vec<EmulatorData>,
+    /// MiSTerStation: see [`SystemData::archive_skip_roots`].
+    archive_skip_roots: Vec<String>,
 }
 
 /// A system's `<path>` as its games' paths start: generic separators, `~`
@@ -2352,6 +2376,63 @@ fn assign_game_drive_roots(systems: &mut [SystemNode], record: bool) {
     }
 }
 
+/// Whether `extension` (with its dot) is an archive's: `.zip`, `.7z`.
+fn is_archive_extension(extension: &str) -> bool {
+    extension.eq_ignore_ascii_case(".zip") || extension.eq_ignore_ascii_case(".7z")
+}
+
+/// MiSTerStation: the folder scan lists files by extension, and an
+/// archive's is the same whichever system's game it holds: in a folder
+/// two systems listing archives both scan (one's `<path>`, the other's
+/// `folder=` on a merged drive, or a `<path>` they share), each archive
+/// would be listed twice, in a system that may not run it. One system per
+/// folder lists them (see [`SystemData::archive_skip_roots`]): the first
+/// (in the file's order) whose `<path>` the folder is, else the first
+/// scanning it. Folders are compared by their paths (the game drives'
+/// roots as `mister::game_drives` resolved them), no `stat`. Nothing
+/// changes where no folder is shared.
+fn assign_archive_owners(systems: &mut [SystemNode]) {
+    let normalize = |p: &str| p.trim_end_matches('/').to_owned();
+    let listing: Vec<(usize, String, Vec<String>)> = systems
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.extension.split_whitespace().any(is_archive_extension))
+        .map(|(i, s)| {
+            let start = normalize(&expand_start_path(&s.path));
+            let roots = if s.roots.is_empty() {
+                vec![start.clone()]
+            } else {
+                s.roots.iter().map(|r| normalize(r)).collect()
+            };
+            (i, start, roots)
+        })
+        .collect();
+    for (i, _, roots) in &listing {
+        for root in roots {
+            let scanning: Vec<&(usize, String, Vec<String>)> = listing
+                .iter()
+                .filter(|(_, _, r)| r.contains(root))
+                .collect();
+            if scanning.len() < 2 {
+                continue;
+            }
+            let owner = scanning
+                .iter()
+                .find(|(_, start, _)| start == root)
+                .unwrap_or(&scanning[0])
+                .0;
+            if owner != *i {
+                log::info!(
+                    "System \"{}\": the archives of {root} are listed by \"{}\"",
+                    systems[*i].name,
+                    systems[owner].name
+                );
+                systems[*i].archive_skip_roots.push(root.clone());
+            }
+        }
+    }
+}
+
 /// `<mister>` of a system element (an invalid one is logged and ignored).
 fn mister_spec(system: XmlNode<'_>) -> Option<MisterSpec> {
     match MisterSpec::from_system_node(system) {
@@ -2393,6 +2474,7 @@ impl SystemNode {
             },
             group: text("group"),
             emulators: emulators::parse_emulators(system),
+            archive_skip_roots: Vec::new(),
             name,
         }
     }

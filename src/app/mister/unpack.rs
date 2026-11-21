@@ -244,6 +244,9 @@ pub(crate) enum Step {
     /// Member `n` (index in [`Plan::members`]) written and synced.
     Written(usize),
     Verified,
+    /// Entry `n` of the hidden folder moved into the claimed folder
+    /// (without `RENAME_NOREPLACE`, see [`move_into_new_folder`]).
+    Moved(usize),
     Renamed,
 }
 
@@ -659,7 +662,7 @@ pub(crate) fn unpack_with(
     }
 
     remove_temp(&plan.temp);
-    set_journal(journal, Some(&plan.temp));
+    set_journal(journal, Some(&plan.temp), None);
     let result = (|| {
         fs::create_dir(&plan.temp)
             .map_err(|e| UnpackError::io(format!("create {}", plan.temp.display()), e))?;
@@ -670,14 +673,16 @@ pub(crate) fn unpack_with(
         if cancel.load(Ordering::Relaxed) {
             return Err(UnpackError::Cancelled);
         }
-        rename_no_replace(&plan.temp, &plan.dest)?;
+        if !rename_noreplace_syscall(&plan.temp, &plan.dest)? {
+            move_into_new_folder(&plan.temp, &plan.dest, journal, fault)?;
+        }
         file_system_util::sync_parent(&plan.dest);
         fault(Step::Renamed)
     })();
     if result.is_err() {
         remove_temp(&plan.temp);
     }
-    set_journal(journal, None);
+    set_journal(journal, None, None);
     result.map(|()| plan.entry_path())
 }
 
@@ -856,9 +861,20 @@ fn drop_cache(file: &File) {
     );
 }
 
-/// `rename(from, to)` that never replaces `to` (`RENAME_NOREPLACE`; on a
-/// file system without it, a check then a rename).
-fn rename_no_replace(from: &Path, to: &Path) -> std::result::Result<(), UnpackError> {
+#[cfg(test)]
+thread_local! {
+    /// Tests: `RENAME_NOREPLACE` is taken as missing (the fallbacks run).
+    pub(crate) static NO_RENAME_NOREPLACE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `renameat2(from, to, RENAME_NOREPLACE)`: `Ok(true)` when renamed,
+/// `Ok(false)` when the file system has no `RENAME_NOREPLACE` (the
+/// caller's fallback runs), [`UnpackError::Exists`] when `to` exists.
+fn rename_noreplace_syscall(from: &Path, to: &Path) -> std::result::Result<bool, UnpackError> {
+    #[cfg(test)]
+    if NO_RENAME_NOREPLACE.with(std::cell::Cell::get) {
+        return Ok(false);
+    }
     match rustix::fs::renameat_with(
         rustix::fs::CWD,
         from,
@@ -866,11 +882,11 @@ fn rename_no_replace(from: &Path, to: &Path) -> std::result::Result<(), UnpackEr
         to,
         rustix::fs::RenameFlags::NOREPLACE,
     ) {
-        Ok(()) => Ok(()),
+        Ok(()) => Ok(true),
         Err(rustix::io::Errno::EXIST | rustix::io::Errno::NOTEMPTY) => {
             Err(UnpackError::Exists(to.to_path_buf()))
         }
-        Err(rustix::io::Errno::INVAL | rustix::io::Errno::NOSYS) => move_into_new_folder(from, to),
+        Err(rustix::io::Errno::INVAL | rustix::io::Errno::NOSYS) => Ok(false),
         Err(e) => Err(UnpackError::io(
             format!("rename {} to {}", from.display(), to.display()),
             e.into(),
@@ -878,15 +894,41 @@ fn rename_no_replace(from: &Path, to: &Path) -> std::result::Result<(), UnpackEr
     }
 }
 
-/// [`rename_no_replace`] of a folder where `RENAME_NOREPLACE` is not
+/// `rename(from, to)` of a file that never replaces `to` (a memory card):
+/// `RENAME_NOREPLACE`, else `to` claimed with `O_EXCL` (which fails on
+/// anything there) and `from` renamed over the empty file it made.
+fn rename_no_replace(from: &Path, to: &Path) -> std::result::Result<(), UnpackError> {
+    if rename_noreplace_syscall(from, to)? {
+        return Ok(());
+    }
+    let err = |e| UnpackError::io(format!("rename {} to {}", from.display(), to.display()), e);
+    match OpenOptions::new().write(true).create_new(true).open(to) {
+        Ok(_) => {}
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            return Err(UnpackError::Exists(to.to_path_buf()));
+        }
+        Err(e) => return Err(err(e)),
+    }
+    fs::rename(from, to).map_err(|e| {
+        let _ = fs::remove_file(to);
+        err(e)
+    })
+}
+
+/// The hidden folder `from` into `to` where `RENAME_NOREPLACE` is not
 /// available: `rename(2)` would replace an empty folder at `to`, and a
-/// check before it races with whoever creates one. The destination is
-/// claimed with `mkdir` (which fails on anything already there), then
-/// `from`'s entries are moved into it one by one and `from` removed. Not
-/// atomic: an interruption leaves part of the files in `to`, which the
-/// next launch finds incomplete (refused, the archive kept) and part in
-/// the hidden folder, which the journal removes.
-fn move_into_new_folder(from: &Path, to: &Path) -> std::result::Result<(), UnpackError> {
+/// check before it races with whoever creates one. `to` is claimed with
+/// `mkdir` (which fails on anything already there) and named in the
+/// journal, then `from`'s entries are moved into it one by one and `from`
+/// removed. On an error the claimed folder is removed (the archive still
+/// holds everything; the caller removes the hidden folder); after a power
+/// loss the journal names both, and [`cleanup_after_crash`] removes them.
+fn move_into_new_folder(
+    from: &Path,
+    to: &Path,
+    journal: &Path,
+    fault: &mut dyn FnMut(Step) -> std::result::Result<(), UnpackError>,
+) -> std::result::Result<(), UnpackError> {
     let err = |what: &str, p: &Path, e| UnpackError::io(format!("{what} {}", p.display()), e);
     match fs::create_dir(to) {
         Ok(()) => {}
@@ -895,19 +937,34 @@ fn move_into_new_folder(from: &Path, to: &Path) -> std::result::Result<(), Unpac
         }
         Err(e) => return Err(err("create", to, e)),
     }
-    for entry in fs::read_dir(from).map_err(|e| err("list", from, e))? {
-        let entry = entry.map_err(|e| err("list", from, e))?;
-        let target = to.join(entry.file_name());
-        // a fresh folder: nothing to replace, unless created meanwhile
-        if fs::symlink_metadata(&target).is_ok() {
-            return Err(UnpackError::Exists(target));
+    set_journal(journal, Some(from), Some(to));
+    let moved = (|| {
+        let entries: Vec<_> = fs::read_dir(from)
+            .map_err(|e| err("list", from, e))?
+            .collect::<io::Result<_>>()
+            .map_err(|e| err("list", from, e))?;
+        for (n, entry) in entries.iter().enumerate() {
+            let target = to.join(entry.file_name());
+            // a fresh folder: nothing to replace, unless created meanwhile
+            if fs::symlink_metadata(&target).is_ok() {
+                return Err(UnpackError::Exists(target));
+            }
+            fs::rename(entry.path(), &target).map_err(|e| err("move", &entry.path(), e))?;
+            fault(Step::Moved(n))?;
         }
-        fs::rename(entry.path(), &target).map_err(|e| err("move", &entry.path(), e))?;
+        File::open(to)
+            .and_then(|d| d.sync_all())
+            .map_err(|e| err("sync", to, e))?;
+        fs::remove_dir(from).map_err(|e| err("remove", from, e))
+    })();
+    if moved.is_err() {
+        // ours, and incomplete: the archive still holds it all
+        match fs::remove_dir_all(to) {
+            Ok(()) => file_system_util::sync_parent(to),
+            Err(e) => log::error!("MiSTer: cannot remove {}: {e}", to.display()),
+        }
     }
-    File::open(to)
-        .and_then(|d| d.sync_all())
-        .map_err(|e| err("sync", to, e))?;
-    fs::remove_dir(from).map_err(|e| err("remove", from, e))
+    moved
 }
 
 /// Removes a hidden folder of ours (a link there is removed, never
@@ -934,17 +991,23 @@ fn remove_temp(temp: &Path) {
     }
 }
 
-/// Names the hidden folder in the journal, or removes the journal.
-fn set_journal(journal: &Path, temp: Option<&Path>) {
+/// The journal's line naming a folder an unpack claimed (without
+/// `RENAME_NOREPLACE`), before its path.
+const JOURNAL_CLAIMED: &str = "claimed\t";
+
+/// Names the hidden folder (and the folder claimed for the game, see
+/// [`move_into_new_folder`]) in the journal, or removes the journal.
+fn set_journal(journal: &Path, temp: Option<&Path>, claimed: Option<&Path>) {
     let result = match temp {
         Some(temp) => {
             if let Some(dir) = journal.parent() {
                 let _ = fs::create_dir_all(dir);
             }
-            file_system_util::write_file_atomic(
-                &journal.to_string_lossy(),
-                format!("{}\n", temp.display()).as_bytes(),
-            )
+            let mut text = format!("{}\n", temp.display());
+            if let Some(claimed) = claimed {
+                text += &format!("{JOURNAL_CLAIMED}{}\n", claimed.display());
+            }
+            file_system_util::write_file_atomic(&journal.to_string_lossy(), text.as_bytes())
         }
         None => match fs::remove_file(journal) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -970,11 +1033,24 @@ pub fn cleanup_after_crash(journal: &Path) {
     let Ok(text) = fs::read_to_string(journal) else {
         return;
     };
-    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
         log::warn!("MiSTer: an unpack was interrupted, cleaning up {line}");
-        remove_temp(Path::new(line));
+        match line.strip_prefix(JOURNAL_CLAIMED) {
+            // a folder the unpack made and was filling: the archive is
+            // still there (it is deleted once the journal is)
+            Some(claimed) => {
+                let claimed = Path::new(claimed);
+                if fs::symlink_metadata(claimed).is_ok_and(|m| m.is_dir()) {
+                    match fs::remove_dir_all(claimed) {
+                        Ok(()) => file_system_util::sync_parent(claimed),
+                        Err(e) => log::error!("MiSTer: cannot remove {}: {e}", claimed.display()),
+                    }
+                }
+            }
+            None => remove_temp(Path::new(line.trim())),
+        }
     }
-    set_journal(journal, None);
+    set_journal(journal, None, None);
 }
 
 /// Deletes the archive once the game's data follows the unpacked game.

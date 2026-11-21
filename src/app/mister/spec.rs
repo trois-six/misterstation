@@ -652,8 +652,8 @@ mod tests {
         }
         assert!(count >= 60, "only {count} systems");
         // .zip and .ZIP
-        assert_eq!(zipped, 2 * 44);
-        assert_eq!(sevens, 2 * 9);
+        assert_eq!(zipped, 2 * 45);
+        assert_eq!(sevens, 2 * 8);
         assert_eq!(
             discs,
             [
@@ -667,8 +667,6 @@ mod tests {
                 "pcenginecd",
                 "pcfx",
                 "pcfx",
-                "atarijaguar",
-                "atarijaguar",
                 "3do",
                 "3do",
                 "cdimono1",
@@ -680,21 +678,29 @@ mod tests {
     }
 
     /// Zips are opaque to the folder scan: a zip in a folder two systems
-    /// share would be listed by both (a Game Boy Color zip under Game Boy
-    /// and Mega Duck, a cartridge under the Jaguar CD). Only one system of
-    /// a shared folder lists them, and it launches every member the other
-    /// systems of the folder would (their slots, with their setname); a
-    /// system listing zips through a zip member always reaches an explicit
-    /// slot for each of its own extensions, never the default slot.
+    /// scan would be listed by both. Systems with the same `<path>`: one
+    /// of them lists zips (a Game Boy Color zip under Game Boy, never also
+    /// under Game Boy Color and Mega Duck). A `folder=` another system
+    /// borrows on a merged drive: the folder's archives stay with the
+    /// system whose `<path>` it is (`system_data::assign_archive_owners`,
+    /// at run time), and the system borrowing it keeps its own folder's.
+    /// The system listing a folder's zips launches every cartridge of the
+    /// others (their slots, with their setname), and a system listing zips
+    /// reaches an explicit slot for each of its own extensions, never the
+    /// default slot. A system unpacking discs lists the images it unpacks,
+    /// so the unpacked game stays where its entry was.
     #[test]
     fn shipped_zips_are_listed_by_one_system_per_folder() {
         use std::collections::HashMap;
+        let unpack_exts = &super::super::unpack::DISC_ENTRY_EXTENSIONS;
         let xml = include_str!("../../../resources/mister/es_systems.cfg");
         let mut doc = XmlDocument::new();
         assert!(doc.load_string(xml).ok());
         let list = doc.document_element().unwrap();
-        // folder (lowercase) -> systems: (name, lists zips, extensions)
-        let mut folders: HashMap<String, Vec<(String, bool, Vec<String>)>> = HashMap::new();
+        // folder (lowercase) -> systems scanning it: (name, lists zips,
+        // extensions, the folder is its <path>)
+        type Scan = (String, bool, Vec<String>, bool);
+        let mut folders: HashMap<String, Vec<Scan>> = HashMap::new();
         let mut specs = HashMap::new();
         for sys in list.children_named("system") {
             let child = |t: &str| sys.child(t).map_or("", |n| n.text().get()).to_string();
@@ -710,46 +716,64 @@ mod tests {
                 .next()
                 .unwrap()
                 .to_ascii_lowercase();
-            let mut roots: Vec<String> = spec
-                .folders
-                .iter()
-                .map(|f| f.to_ascii_lowercase())
-                .collect();
-            roots.push(own);
-            roots.sort();
-            roots.dedup();
-            for root in roots {
-                folders
-                    .entry(root)
-                    .or_default()
-                    .push((name.clone(), zips, exts.clone()));
+            folders
+                .entry(own.clone())
+                .or_default()
+                .push((name.clone(), zips, exts.clone(), true));
+            for f in &spec.folders {
+                let f = f.to_ascii_lowercase();
+                if f != own {
+                    folders
+                        .entry(f)
+                        .or_default()
+                        .push((name.clone(), zips, exts.clone(), false));
+                }
             }
             if zips {
                 for ext in exts.iter().filter(|e| *e != ".zip" && *e != ".7z") {
+                    let game = format!("game{ext}");
                     assert!(
-                        spec.has_slot_for(&format!("game{ext}"))
-                            || spec.mounts(
-                                &format!("game{ext}"),
-                                &super::super::unpack::DISC_ENTRY_EXTENSIONS
-                            )
+                        spec.has_slot_for(&game)
+                            || spec.mounts(&game, unpack_exts)
                             || DIRECT_EXTENSIONS.contains(&ext.as_str()),
                         "{name}: {ext} has no slot of its own"
                     );
+                }
+                // what it unpacks, it lists
+                for ext in unpack_exts.iter() {
+                    if spec.mounts(&format!("game{ext}"), unpack_exts) {
+                        assert!(exts.contains(&(*ext).to_owned()), "{name}: {ext}");
+                    }
                 }
             }
             specs.insert(name, spec);
         }
         for (folder, systems) in &folders {
-            let listing: Vec<_> = systems.iter().filter(|(_, z, _)| *z).collect();
-            assert!(listing.len() <= 1, "{folder}: zips listed by {listing:?}");
-            let Some((owner, _, _)) = listing.first() else {
+            let own_listing: Vec<_> = systems.iter().filter(|s| s.1 && s.3).collect();
+            assert!(
+                own_listing.len() <= 1,
+                "{folder}: zips listed by {own_listing:?}"
+            );
+            // the run-time owner: the system whose <path> it is, else the
+            // first scanning it
+            let Some(owner) = own_listing
+                .first()
+                .copied()
+                .or_else(|| systems.iter().find(|s| s.1))
+                .map(|s| s.0.clone())
+            else {
                 continue;
             };
-            let spec = &specs[owner];
-            for (other, _, exts) in systems {
+            let spec = &specs[&owner];
+            for (other, _, exts, _) in systems {
                 for ext in exts.iter().filter(|e| *e != ".zip" && *e != ".7z") {
+                    let game = format!("game{ext}");
+                    // a disc of another system is not unpacked here
+                    if unpack_exts.contains(&ext.as_str()) && !spec.mounts(&game, unpack_exts) {
+                        continue;
+                    }
                     assert!(
-                        spec.has_slot_for(&format!("game{ext}")),
+                        spec.has_slot_for(&game),
                         "{folder}: {owner} cannot launch {other}'s {ext} from a zip"
                     );
                 }
@@ -765,5 +789,12 @@ mod tests {
             .select_slot(Path::new("/g/NES/x.zip/Zelda.fds"))
             .unwrap();
         assert_eq!(fds.setname.as_deref(), Some("FDS"));
+        // SG-1000 lists the zips of its own folder
+        assert!(folders["sg1000"].iter().any(|s| s.0 == "sg-1000" && s.1));
+        // a Jaguar CD disc is not unpacked by the Jaguar system
+        assert!(!super::super::unpack::may_unpack(
+            &specs["atarijaguar"],
+            Path::new("/g/Jaguar/x.zip")
+        ));
     }
 }

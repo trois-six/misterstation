@@ -485,14 +485,37 @@ fn add_file_data_node(
     system: &SystemData,
     old: Option<Element>,
 ) {
+    // MiSTerStation (game drives): relative to its storage's folder
+    let relative_to = system.get_system_env_data().root_of(file.get_path());
+    let metadata = file.metadata.borrow();
+    let display_name = file.get_display_name();
+    if let Some(node) = file_data_element(
+        &metadata,
+        file.get_path(),
+        &display_name,
+        tag,
+        relative_to,
+        old,
+    ) {
+        parent.append_element(node);
+    }
+}
+
+/// The entry [`add_file_data_node`] writes for `metadata` of the file at
+/// `path` (whose default name is `display_name`), its paths relative to
+/// `relative_to`; `None` when it would hold the default name only.
+fn file_data_element(
+    metadata: &crate::app::meta_data::MetaDataList,
+    path: &str,
+    display_name: &str,
+    tag: &str,
+    relative_to: &str,
+    old: Option<Element>,
+) -> Option<Element> {
     //create game and add to parent node
     let mut new_node = Element::new(tag);
 
-    // MiSTerStation (game drives): relative to its storage's folder
-    let relative_to = system.get_system_env_data().root_of(file.get_path());
-
     //write metadata
-    let metadata = file.metadata.borrow();
     metadata.append_to_xml(&mut new_node, true, relative_to);
 
     // what the metadata does not hold of the replaced entry
@@ -515,13 +538,12 @@ fn add_file_data_node(
         }
         None => (Vec::new(), Vec::new()),
     };
-    drop(metadata);
 
     let first_is_name =
         matches!(new_node.children.first(), Some(Node::Element(e)) if e.name == "name");
     if first_is_name //first element is name
         && new_node.children.len() == 1 //theres only one element
-        && new_node.child_text("name") == file.get_display_name()
+        && new_node.child_text("name") == display_name
     //the name is the default
         && new_node.attributes.is_empty()
         && attributes.is_empty()
@@ -529,18 +551,18 @@ fn add_file_data_node(
     {
         //if the only info is the default name, don't bother with this node
         //delete it and ultimately do nothing
+        None
     } else {
         //there's something useful in there so we'll keep the node, add the path
 
         // try and make the path relative if we can so things still work if we change the rom folder location in the future
-        let rel_path =
-            file_system_util::create_relative_path(file.get_path(), relative_to, false, true);
+        let rel_path = file_system_util::create_relative_path(path, relative_to, false, true);
         new_node
             .prepend_child("path")
             .set_text(rel_path.split('\0').next().unwrap_or(""));
         new_node.attributes.extend(attributes);
         new_node.children.extend(unknown);
-        parent.append_element(new_node);
+        Some(new_node)
     }
 }
 
@@ -1426,6 +1448,10 @@ fn load_gamelist_for_tool(system: &SystemData, part: Part<'_>, tool: &str) -> Op
 /// entries are cleared like after any save, and the files still changed
 /// in memory are journaled again (their changes are not in this file).
 fn save_tool_gamelist(system: &SystemData, part: Part<'_>, doc: &Document) -> bool {
+    #[cfg(test)]
+    if FAIL_TOOL_WRITES.with(std::cell::Cell::get) {
+        return false;
+    }
     //make sure the folders leading up to this path exist (or the write will fail)
     let xml_write_path = part.path(system, true);
     file_system_util::create_directory(&file_system_util::get_parent(&xml_write_path));
@@ -1467,31 +1493,34 @@ fn save_tool_gamelist(system: &SystemData, part: Part<'_>, doc: &Document) -> bo
 /// What [`move_entry`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum MovedEntry {
-    /// The entry of the old path names the new one.
+    /// The entry of the old path is now the new path's.
     Moved,
     /// The gamelist already had an entry for the new path (a folder left
-    /// by an interrupted unpack, or a copy unpacked by hand): it is kept,
-    /// completed with the elements only the old entry had, and the old
-    /// entry is removed.
+    /// by an interrupted unpack, or a copy unpacked by hand): one entry is
+    /// left, the old one removed.
     Merged,
-    /// No entry of the old path (nothing written).
+    /// No entry of either path (nothing written).
     None,
     /// The gamelist could not be written.
     Failed,
 }
 
 /// MiSTerStation (a disc archive unpacked in place, `mister::unpack`):
-/// the `<game>` entry of `old_path` in its gamelist now names `new_path`,
-/// every other element kept (unknown ones included) except `dropped` (the
-/// hashes of the archive). When an entry of `new_path` exists, it wins:
-/// it only gets the elements and attributes it lacks from the old entry,
-/// which is removed. The gamelist is rewritten like a tool's (the
-/// previous one kept as `gamelist.xml.old`), whatever `SaveGamelistsMode`
-/// says: the file moved, so must its entry.
+/// in the gamelist holding `old_path`, the entries of `old_path` and of
+/// `new_path` become one entry of `new_path` written from `metadata` (the
+/// merged metadata the caller gives the game in memory, so that the file
+/// and the memory hold the same; `display_name` is its default name), the
+/// elements `metadata` does not hold kept from the new path's entry, then
+/// from the old one's, but `dropped` (the archive's hashes). The gamelist
+/// is rewritten like a tool's (the previous one kept as
+/// `gamelist.xml.old`), whatever `SaveGamelistsMode` says: the file moved,
+/// so must its entry.
 pub(crate) fn move_entry(
     system: &SystemData,
     old_path: &str,
     new_path: &str,
+    metadata: &crate::app::meta_data::MetaDataList,
+    display_name: &str,
     dropped: &[&str],
 ) -> MovedEntry {
     let env = system.get_system_env_data();
@@ -1505,60 +1534,78 @@ pub(crate) fn move_entry(
     };
     let relative_to = part.root(system);
     let root = doc.child_mut("gameList").expect("checked when loaded");
-    let names = |e: &Element, path: &str| {
-        e.name == "game"
-            && e.child("path").is_some_and(|p| {
-                file_system_util::resolve_relative_path(p.text(), relative_to, false, true) == path
-            })
-    };
     let find = |root: &Element, path: &str| {
-        root.children
-            .iter()
-            .position(|n| n.as_element().is_some_and(|e| names(e, path)))
+        root.children.iter().position(|n| {
+            n.as_element().is_some_and(|e| {
+                e.name == "game"
+                    && e.child("path").is_some_and(|p| {
+                        file_system_util::resolve_relative_path(p.text(), relative_to, false, true)
+                            == path
+                    })
+            })
+        })
     };
-    let Some(old_at) = find(root, old_path) else {
+    let old_at = find(root, old_path);
+    let new_at = find(root, new_path);
+    if old_at.is_none() && new_at.is_none() {
         return MovedEntry::None;
+    }
+    let mut take = |at: Option<usize>| -> Option<Element> {
+        match root.children.remove(at?) {
+            Node::Element(e) => Some(e),
+            _ => unreachable!("found as an element"),
+        }
+    };
+    // the one entry takes the earlier one's place
+    let at = old_at.into_iter().chain(new_at).min().expect("one of them");
+    // the later one first, so the earlier index holds
+    let (old, new) = match (old_at, new_at) {
+        (Some(o), Some(n)) if o > n => {
+            let old = take(Some(o));
+            (old, take(Some(n)))
+        }
+        (o, n) => {
+            let new = take(n);
+            let o = o.map(|o| if n.is_some_and(|n| n < o) { o - 1 } else { o });
+            (take(o), new)
+        }
     };
     let keep = |e: &Element| e.name != "path" && !dropped.contains(&e.name.as_str());
-    let moved = match find(root, new_path) {
-        Some(new_at) => {
-            let Node::Element(old) = root.children.remove(old_at) else {
-                unreachable!("found as an element")
-            };
-            let new_at = if new_at > old_at { new_at - 1 } else { new_at };
-            let existing = root.children[new_at]
-                .as_element_mut()
-                .expect("found as an element");
-            for child in old.children {
-                if let Some(e) = child.as_element()
-                    && keep(e)
-                    && existing.child(&e.name).is_none()
-                {
-                    existing.children.push(child);
-                }
+    // what the metadata does not hold: the new entry's, then the old one's
+    let mut base = new.unwrap_or_else(|| Element::new("game"));
+    if let Some(old) = old {
+        for child in old.children {
+            if let Some(e) = child.as_element()
+                && keep(e)
+                && base.child(&e.name).is_none()
+            {
+                base.children.push(child);
             }
-            for attr in old.attributes {
-                if existing.attribute(&attr.name).is_none() {
-                    existing.attributes.push(attr);
-                }
+        }
+        for attr in old.attributes {
+            if base.attribute(&attr.name).is_none() {
+                base.attributes.push(attr);
             }
-            MovedEntry::Merged
         }
-        None => {
-            let entry = root.children[old_at]
-                .as_element_mut()
-                .expect("found as an element");
-            let rel_path =
-                file_system_util::create_relative_path(new_path, relative_to, false, true);
-            entry
-                .child_mut("path")
-                .expect("found by its path")
-                .set_text(rel_path);
-            entry
-                .children
-                .retain(|n| n.as_element().is_none_or(|e| e.name == "path" || keep(e)));
-            MovedEntry::Moved
-        }
+    }
+    base.children
+        .retain(|n| n.as_element().is_none_or(|e| e.name == "path" || keep(e)));
+    let merged = new_at.is_some() && old_at.is_some();
+    let entry_root = env.root_of(new_path);
+    if let Some(entry) = file_data_element(
+        metadata,
+        new_path,
+        display_name,
+        "game",
+        entry_root,
+        Some(base),
+    ) {
+        root.children.insert(at, Node::Element(entry));
+    }
+    let moved = if merged {
+        MovedEntry::Merged
+    } else {
+        MovedEntry::Moved
     };
     log::info!("MoveEntry : {old_path} is now {new_path} ({moved:?})");
     if save_tool_gamelist(system, part, &doc) {
@@ -1566,6 +1613,12 @@ pub(crate) fn move_entry(
     } else {
         MovedEntry::Failed
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: the tools' gamelist writes fail (a full or read-only card).
+    pub(crate) static FAIL_TOOL_WRITES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Saves a change made to many games at once: right away (one gamelist

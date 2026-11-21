@@ -310,7 +310,7 @@ pub(crate) fn path_extension(path: &str) -> Cow<'_, str> {
 /// `getDisplayName()` of a file of `system`: the file stem, translated
 /// through MAME names for arcade and Neo Geo systems (borrowed from
 /// `path` otherwise).
-fn display_name<'a>(path: &'a str, system: &SystemData) -> Cow<'a, str> {
+pub(crate) fn display_name<'a>(path: &'a str, system: &SystemData) -> Cow<'a, str> {
     let stem = path_stem(path);
     // ES's `mSystem && A || B` would dereference a null mSystem for B; the
     // system is never null here.
