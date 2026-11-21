@@ -189,39 +189,39 @@ fn open_editor(target: Rc<Target>) {
                 .map_err(|e| e.to_string())
         },
         move |loaded| match loaded {
-            Ok((map, source)) => show_list(&target, map, source),
+            Ok((map, source)) => show_list(&target, &map, source),
             // an unreadable file is not edited (saving would replace it)
             Err(e) => live::message_fmt(tr("THE REMAPS COULD NOT BE READ:\n{}"), &e),
         },
     );
 }
 
-fn show_list(target: &Rc<Target>, map: AdvancedMap, source: AdvancedSource) {
+fn show_list(target: &Rc<Target>, map: &AdvancedMap, source: AdvancedSource) {
     let edit = Rc::new(RefCell::new(ListEdit {
         target: target.clone(),
-        saved: map,
-        map,
+        saved: *map,
+        map: *map,
         source,
         cleared: false,
     }));
     let (files, core, id) = (target.files.clone(), target.core.clone(), target.id.clone());
     Loaded::open_with(
         tr("BUTTON/KEY REMAP"),
-        map,
+        *map,
         move || {
             files
                 .load_advanced(core.as_deref(), &id)
                 .map(|(m, _)| m)
                 .unwrap_or_default()
         },
-        move |s, map, screen| build_list(s, &edit, map, screen),
+        move |s, map, screen| build_list(s, &edit, &map, screen),
     );
 }
 
 fn build_list(
     s: &mut GuiSettings,
     edit: &Rc<RefCell<ListEdit>>,
-    map: AdvancedMap,
+    map: &AdvancedMap,
     screen: &ListScreen,
 ) {
     let target = edit.borrow().target.clone();
@@ -300,15 +300,16 @@ fn build_list(
                 e.saved = map;
                 e.source = AdvancedSource::None;
             }
-            save(&target, map, cleared);
+            save(&target, &map, cleared);
         });
     });
 }
 
 /// Writes the map (Main's leaving of its list), or removes the file when
 /// the user cleared everything and added nothing after (Main's "Clear").
-fn save(target: &Rc<Target>, map: AdvancedMap, cleared: bool) {
+fn save(target: &Rc<Target>, map: &AdvancedMap, cleared: bool) {
     let (files, core, id) = (target.files.clone(), target.core.clone(), target.id.clone());
+    let map = *map;
     system_screen::busy(
         tr("SAVING..."),
         move || {
@@ -388,7 +389,7 @@ fn build_entry(
             s,
             tr("INPUTS"),
             tr("UP TO 4 BUTTONS HELD TOGETHER ON THE CONTROLLER"),
-            &or_none(names.list(&entry.input_codes)),
+            &or_none(names.list(entry.input_codes)),
             move || {
                 let Some(device) = target.device.clone() else {
                     live::message(tr("CONNECT THE CONTROLLER TO CHANGE ITS INPUTS"));
@@ -414,7 +415,7 @@ fn build_entry(
             s,
             tr("SENDS"),
             tr("KEYBOARD KEYS OR BUTTONS OF THE SAME CONTROLLER"),
-            &or_none(names.list(&entry.output_codes)),
+            &or_none(names.list(entry.output_codes)),
             move || open_outputs(&edit, &screen, &target),
         );
     }
@@ -433,35 +434,7 @@ fn build_entry(
         );
     }
 
-    // AUTOFIRE
-    {
-        let (edit, screen) = (edit.clone(), screen.clone());
-        let rates = target.autofire.clone();
-        system_screen::add_action(
-            s,
-            tr("AUTOFIRE"),
-            "",
-            &to_upper(&autofire_name(&rates, entry.autofire_idx)),
-            move || {
-                let current = edit.borrow().entry.autofire_idx.to_string();
-                let choices = rates
-                    .iter()
-                    .enumerate()
-                    .map(|(i, name)| (to_upper(name), i.to_string()))
-                    .collect();
-                let (edit, screen) = (edit.clone(), screen.clone());
-                system_screen::pick(tr("AUTOFIRE"), choices, &current, move |v| {
-                    let Ok(idx) = v.parse::<i32>() else { return };
-                    let entry = {
-                        let mut e = edit.borrow_mut();
-                        e.entry.autofire_idx = idx;
-                        e.entry
-                    };
-                    screen.show(entry);
-                });
-            },
-        );
-    }
+    add_autofire(s, &target, edit, &entry, screen);
 
     if index.is_some() {
         let (edit, screen) = (edit.clone(), screen.clone());
@@ -477,7 +450,53 @@ fn build_entry(
         });
     }
 
-    // leaving stores the remap (Main's Done / back)
+    store_on_leave(s, list, list_screen, edit, index);
+}
+
+/// AUTOFIRE: one of Main's rates for the remap.
+fn add_autofire(
+    s: &mut GuiSettings,
+    target: &Target,
+    edit: &Rc<RefCell<EntryEdit>>,
+    entry: &AdvancedEntry,
+    screen: &EntryScreen,
+) {
+    let (edit, screen) = (edit.clone(), screen.clone());
+    let rates = target.autofire.clone();
+    system_screen::add_action(
+        s,
+        tr("AUTOFIRE"),
+        "",
+        &to_upper(&autofire_name(&rates, entry.autofire_idx)),
+        move || {
+            let current = edit.borrow().entry.autofire_idx.to_string();
+            let choices = rates
+                .iter()
+                .enumerate()
+                .map(|(i, name)| (to_upper(name), i.to_string()))
+                .collect();
+            let (edit, screen) = (edit.clone(), screen.clone());
+            system_screen::pick(tr("AUTOFIRE"), choices, &current, move |v| {
+                let Ok(idx) = v.parse::<i32>() else { return };
+                let entry = {
+                    let mut e = edit.borrow_mut();
+                    e.entry.autofire_idx = idx;
+                    e.entry
+                };
+                screen.show(entry);
+            });
+        },
+    );
+}
+
+/// Leaving a remap stores it in the list (Main's Done / back).
+fn store_on_leave(
+    s: &mut GuiSettings,
+    list: &Rc<RefCell<ListEdit>>,
+    list_screen: &ListScreen,
+    edit: &Rc<RefCell<EntryEdit>>,
+    index: Option<usize>,
+) {
     let (list, list_screen, edit) = (list.clone(), list_screen.clone(), edit.clone());
     s.add_save_func(move || {
         let (entry, deleted) = {
@@ -499,7 +518,7 @@ fn build_entry(
                 SaveOutcome::Removed
                     if !deleted && index.is_none() && entry != AdvancedEntry::default() =>
                 {
-                    live::toast(tr("INCOMPLETE REMAP NOT ADDED"))
+                    live::toast(tr("INCOMPLETE REMAP NOT ADDED"));
                 }
                 _ => {}
             }
@@ -679,8 +698,8 @@ impl<'a> Names<'a> {
     }
 
     /// A code list, `" + "`-joined.
-    pub(crate) fn list(&self, codes: &[u16; MAX_CODES]) -> String {
-        advanced::codes(codes)
+    pub(crate) fn list(&self, codes: [u16; MAX_CODES]) -> String {
+        advanced::codes(&codes)
             .map(|c| self.code(c))
             .collect::<Vec<_>>()
             .join(" + ")
@@ -688,13 +707,13 @@ impl<'a> Names<'a> {
 
     /// A remap's row label: its inputs.
     fn inputs(&self, entry: &AdvancedEntry) -> String {
-        self.list(&entry.input_codes)
+        self.list(entry.input_codes)
     }
 
     /// A remap's description: what it sends, the core buttons, autofire.
     fn sends(&self, entry: &AdvancedEntry, rates: &[String]) -> String {
         let mut parts = Vec::new();
-        let outputs = self.list(&entry.output_codes);
+        let outputs = self.list(entry.output_codes);
         if !outputs.is_empty() {
             parts.push(outputs);
         }

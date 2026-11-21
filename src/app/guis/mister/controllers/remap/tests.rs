@@ -101,7 +101,7 @@ fn codes_are_named() {
     assert_eq!(names.code(0x131), "EAST");
     assert_eq!(names.code(30), "A");
     assert_eq!(names.code(88), "F12");
-    assert_eq!(names.list(&[0x13a, 0x13b, 0, 0]), "SELECT + START");
+    assert_eq!(names.list([0x13a, 0x13b, 0, 0]), "SELECT + START");
     let offline = Names::new(None);
     assert_eq!(offline.code(0x130), "SOUTH");
     assert_eq!(offline.code(0x320), "HAT0 LEFT");

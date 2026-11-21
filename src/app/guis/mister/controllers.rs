@@ -795,40 +795,7 @@ fn open_pad(ctx: &Rc<Ctx>, pad: &PadView) {
         push(s);
         return;
     }
-    let mapping = match (&status.id, &status.error) {
-        (None, Some(_)) => tr("UNREADABLE"),
-        (None, None) => tr("NOT A MISTER INPUT DEVICE"),
-        (Some(_), _) if status.defined() => tr("DEFINED"),
-        (Some(_), _) => tr("MAIN'S DEFAULT"),
-    };
-    s.add_with_label(tr("MISTER MAPPING"), live::value_text(mapping));
-    if let Some(id) = &status.id {
-        let count = live::value_text(&status.core_maps().to_string());
-        let cores = status.cores();
-        let func: Option<Rc<dyn Fn()>> = (!cores.is_empty()).then(|| {
-            let (c, name, id) = (ctx.clone(), name.clone(), id.clone());
-            Rc::new(move || open_core_maps(&c, gui, &name, &id, &cores)) as Rc<dyn Fn()>
-        });
-        s.add_with_description(tr("PER-CORE MAPPINGS"), "", Some(count), func, false, false);
-        let c = ctx.clone();
-        s.add_entry(
-            tr("ARCADE GAME BUTTONS"),
-            true,
-            Some(Rc::new(move || pick_arcade_game(&c))),
-            false,
-            false,
-        );
-        let (c, pad_name, id, device) = (ctx.clone(), name.clone(), id.clone(), pad.device.clone());
-        s.add_entry(
-            tr("BUTTON/KEY REMAP"),
-            true,
-            Some(Rc::new(move || {
-                remap::open(&c, &pad_name, &id, device.clone())
-            })),
-            false,
-            false,
-        );
-    }
+    add_mister_mapping(&mut s, ctx, pad, gui);
 
     if let Some(config) = &pad.config {
         let (c, config) = (ctx.clone(), config.clone());
@@ -877,6 +844,50 @@ fn open_pad(ctx: &Rc<Ctx>, pad: &PadView) {
         );
     }
     push(s);
+}
+
+/// A pad's MISTER MAPPING, then, for a MiSTer input device, the entries
+/// of its Main_MiSTer files.
+fn add_mister_mapping(s: &mut GuiSettings, ctx: &Rc<Ctx>, pad: &PadView, gui: ComponentId) {
+    let status = &pad.status;
+    let mapping = match (&status.id, &status.error) {
+        (None, Some(_)) => tr("UNREADABLE"),
+        (None, None) => tr("NOT A MISTER INPUT DEVICE"),
+        (Some(_), _) if status.defined() => tr("DEFINED"),
+        (Some(_), _) => tr("MAIN'S DEFAULT"),
+    };
+    s.add_with_label(tr("MISTER MAPPING"), live::value_text(mapping));
+    let Some(id) = &status.id else { return };
+    let count = live::value_text(&status.core_maps().to_string());
+    let cores = status.cores();
+    let func: Option<Rc<dyn Fn()>> = (!cores.is_empty()).then(|| {
+        let (c, name, id) = (ctx.clone(), pad.name.clone(), id.clone());
+        Rc::new(move || open_core_maps(&c, gui, &name, &id, &cores)) as Rc<dyn Fn()>
+    });
+    s.add_with_description(tr("PER-CORE MAPPINGS"), "", Some(count), func, false, false);
+    let c = ctx.clone();
+    s.add_entry(
+        tr("ARCADE GAME BUTTONS"),
+        true,
+        Some(Rc::new(move || pick_arcade_game(&c))),
+        false,
+        false,
+    );
+    let (c, pad_name, id, device) = (
+        ctx.clone(),
+        pad.name.clone(),
+        id.clone(),
+        pad.device.clone(),
+    );
+    s.add_entry(
+        tr("BUTTON/KEY REMAP"),
+        true,
+        Some(Rc::new(move || {
+            remap::open(&c, &pad_name, &id, device.clone());
+        })),
+        false,
+        false,
+    );
 }
 
 /// PER-CORE MAPPINGS of a pad: the cores with a mapping made in Main's

@@ -136,9 +136,9 @@ fn editing_an_entry_in_place_or_emptying_it() {
 #[test]
 fn full_map() {
     let mut map = AdvancedMap::default();
-    for i in 0..ADVANCED_MAP_MAX as u16 {
-        let outcome = map.save_entry(None, entry(&[0x130 + i], &[30], 0, 0));
-        assert_eq!(outcome, SaveOutcome::Stored(usize::from(i)));
+    for (i, code) in (0..ADVANCED_MAP_MAX).zip(0x130u16..) {
+        let outcome = map.save_entry(None, entry(&[code], &[30], 0, 0));
+        assert_eq!(outcome, SaveOutcome::Stored(i));
     }
     assert!(map.is_full());
     assert_eq!(

@@ -722,6 +722,39 @@ fn arcade_buttons_without_names_or_games() {
     );
 }
 
+/// In the open remap `list`: a new remap, SELECT + START pressed on the
+/// Xbox pad sending F12, stored by going back to the list.
+fn add_select_start_remap(env: &Env, list: &crate::core::gui_component::ComponentRef) {
+    use crate::app::guis::mister::system_screen::test_util::{
+        back, labels as rows, select as choose, value as row_value, wait_for_menu,
+    };
+
+    choose(env, list, "NEW REMAP");
+    let entry = wait_for_menu("NEW REMAP");
+    assert_eq!(
+        rows(&entry),
+        ["INPUTS", "SENDS", "CORE BUTTONS", "AUTOFIRE"]
+    );
+    choose(env, &entry, "INPUTS");
+    assert!(top_is::<remap::GuiCapture>());
+    let pad = InputConfig::new(0, "Xbox 360 Controller", "030000005e0400008e02000014010000");
+    let button = |id, value| Input::new(0, InputType::Button, id, value, false);
+    window::input(&pad, button(6, 1));
+    window::input(&pad, button(7, 1));
+    window::input(&pad, button(6, 0));
+    window::flush_deferred();
+    assert!(!top_is::<remap::GuiCapture>());
+    window::input(&pad, button(7, 0));
+    assert_eq!(row_value(&entry, "INPUTS"), "SELECT + START");
+    choose(env, &entry, "SENDS");
+    let sends = wait_for_menu("SENDS");
+    choose(env, &sends, "ADD A KEYBOARD KEY");
+    let keys = wait_for_menu("KEY");
+    choose(env, &keys, "F12");
+    assert_eq!(row_value(&entry, "SENDS"), "F12");
+    back(env);
+}
+
 #[test]
 fn button_key_remaps_are_edited_and_saved_in_main_s_format() {
     use crate::app::guis::mister::system_screen::test_util::{
@@ -781,31 +814,7 @@ fn button_key_remaps_are_edited_and_saved_in_main_s_format() {
     pump_until(|| rows(&list).len() == 5);
     assert_eq!(rows(&list)[2], "HAT0 RIGHT");
 
-    // a new remap: SELECT + START pressed on the pad send F12
-    choose(&env, &list, "NEW REMAP");
-    let entry = wait_for_menu("NEW REMAP");
-    assert_eq!(
-        rows(&entry),
-        ["INPUTS", "SENDS", "CORE BUTTONS", "AUTOFIRE"]
-    );
-    choose(&env, &entry, "INPUTS");
-    assert!(top_is::<remap::GuiCapture>());
-    let pad = InputConfig::new(0, "Xbox 360 Controller", "030000005e0400008e02000014010000");
-    let button = |id, value| Input::new(0, InputType::Button, id, value, false);
-    window::input(&pad, button(6, 1));
-    window::input(&pad, button(7, 1));
-    window::input(&pad, button(6, 0));
-    window::flush_deferred();
-    assert!(!top_is::<remap::GuiCapture>());
-    window::input(&pad, button(7, 0));
-    assert_eq!(row_value(&entry, "INPUTS"), "SELECT + START");
-    choose(&env, &entry, "SENDS");
-    let sends = wait_for_menu("SENDS");
-    choose(&env, &sends, "ADD A KEYBOARD KEY");
-    let keys = wait_for_menu("KEY");
-    choose(&env, &keys, "F12");
-    assert_eq!(row_value(&entry, "SENDS"), "F12");
-    back(&env);
+    add_select_start_remap(&env, &list);
     pump_until(|| rows(&list).len() == 6);
     assert_eq!(rows(&list)[3], "SELECT + START");
     // nothing written before the list closes

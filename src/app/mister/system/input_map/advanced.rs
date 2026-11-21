@@ -97,18 +97,21 @@ impl AdvancedEntry {
 
     /// Whether the slot holds an entry (Main lists entries up to the first
     /// one without input).
+    #[must_use]
     pub fn is_used(&self) -> bool {
         self.input_codes[0] != 0
     }
 
     /// Whether the inputs are keyboard keys (`input_codes[0] <= 256`):
     /// a keyboard's map, whose outputs can only be keys.
+    #[must_use]
     pub fn is_keyboard_input(&self) -> bool {
         self.input_codes[0] != 0 && self.input_codes[0] <= LAST_KEY_CODE
     }
 
     /// Whether Main keeps the entry when it is saved: it has inputs, and
     /// outputs or core buttons (`input_advanced_save_entry`).
+    #[must_use]
     pub fn is_complete(&self) -> bool {
         self.input_codes[0] != 0 && (self.output_codes[0] != 0 || self.button_mask != 0)
     }
@@ -164,6 +167,7 @@ impl AdvancedMap {
     /// fills its zeroed buffer: the first 768 bytes, the rest zero for a
     /// shorter file; an empty file counts as missing (`FileLoadConfig`
     /// returns 0, Main then converts the old joystick-to-keyboard map).
+    #[must_use]
     pub fn from_bytes(data: &[u8]) -> Option<Self> {
         if data.is_empty() {
             return None;
@@ -180,6 +184,7 @@ impl AdvancedMap {
 
     /// The file content, as `input_advanced_save` writes it: the whole
     /// array, unused slots included.
+    #[must_use]
     pub fn to_bytes(&self) -> [u8; ADVANCED_MAP_BYTES] {
         let mut bytes = [0u8; ADVANCED_MAP_BYTES];
         for (chunk, entry) in bytes
@@ -201,20 +206,21 @@ impl AdvancedMap {
     /// bound, writing past its 32 entries when more codes are mapped, and
     /// reads a file shorter than 2048 bytes into an uninitialized buffer.
     /// Here the first 32 mapped codes are kept and missing bytes are zero.
+    #[must_use]
     pub fn from_jk_map(data: &[u8]) -> Option<Self> {
         if data.is_empty() {
             return None;
         }
         let mut map = Self::default();
         let mut slots = map.0.iter_mut();
-        for (code, pair) in data.as_chunks::<2>().0.iter().take(JK_ENTRIES).enumerate() {
+        for (code, pair) in (0u16..).zip(data.as_chunks::<2>().0.iter().take(JK_ENTRIES)) {
             let key = u16::from_le_bytes(*pair);
             if key == 0 {
                 continue;
             }
             let Some(slot) = slots.next() else { break };
             *slot = AdvancedEntry {
-                input_codes: [code as u16, 0, 0, 0],
+                input_codes: [code, 0, 0, 0],
                 output_codes: [key, 0, 0, 0],
                 ..AdvancedEntry::default()
             };
@@ -224,23 +230,27 @@ impl AdvancedMap {
 
     /// The entries, up to the first unused slot (what Main lists and
     /// applies).
+    #[must_use]
     pub fn entries(&self) -> &[AdvancedEntry] {
         let n = self.0.iter().take_while(|e| e.is_used()).count();
         &self.0[..n]
     }
 
     /// Whether there is no entry.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries().is_empty()
     }
 
     /// Whether no entry can be added (Main greys "New" out).
+    #[must_use]
     pub fn is_full(&self) -> bool {
         self.entries().len() >= ADVANCED_MAP_MAX
     }
 
     /// `input_advanced_find_match`: the listed entry with the same inputs
     /// as `entry`, in any order.
+    #[must_use]
     pub fn find_match(&self, entry: &AdvancedEntry) -> Option<usize> {
         let wanted = codes(&entry.input_codes).count();
         self.entries().iter().position(|e| {
@@ -315,6 +325,7 @@ impl MapFiles {
     /// the menu core (`core` `None`), else
     /// `<core>_advanced_input_<id>[_m]_v1.map`, `core` being the core's
     /// name as Main writes it to `/tmp/CORENAME`.
+    #[must_use]
     pub fn advanced_map_name(core: Option<&str>, id: &str, modded: bool) -> String {
         match core {
             None => format!("advanced_input_{id}{}_v1.map", mod_suffix(modded)),
@@ -324,6 +335,7 @@ impl MapFiles {
 
     /// `get_jkmap_name`: `<core>_input_<id>_jk.map` (`MENU` for the menu
     /// core).
+    #[must_use]
     pub fn jk_map_name(core: Option<&str>, id: &str) -> String {
         format!("{}_input_{id}_jk.map", core.unwrap_or(MENU_CORE))
     }
@@ -331,6 +343,10 @@ impl MapFiles {
     /// `input_advanced_load`: `config/inputs/<advanced name>` (no legacy
     /// location), else the conversion of the joystick-to-keyboard map
     /// (`load_map`: `config/inputs/`, then `config/`), else an empty map.
+    ///
+    /// # Errors
+    ///
+    /// A file that exists but cannot be read.
     pub fn load_advanced(
         &self,
         core: Option<&str>,
@@ -355,6 +371,10 @@ impl MapFiles {
     /// joystick-to-keyboard conversion; [`delete_advanced`] is Main's
     /// "Clear".
     ///
+    /// # Errors
+    ///
+    /// `inputs/` cannot be created or the file cannot be written.
+    ///
     /// [`delete_advanced`]: Self::delete_advanced
     pub fn save_advanced(
         &self,
@@ -370,6 +390,10 @@ impl MapFiles {
 
     /// `input_advanced_clear`: removes the advanced map file. Whether it
     /// existed.
+    ///
+    /// # Errors
+    ///
+    /// The file exists but cannot be removed.
     pub fn delete_advanced(&self, core: Option<&str>, id: &str) -> io::Result<bool> {
         remove_optional(&self.map_path(&Self::advanced_map_name(core, id, false)))
     }
@@ -380,6 +404,10 @@ impl MapFiles {
     /// its case (the first found, `config/inputs/` first), without the
     /// menu core.
     /// Two directory listings, no file read.
+    ///
+    /// # Errors
+    ///
+    /// A folder that exists but cannot be listed.
     pub fn mapped_cores(&self) -> io::Result<Vec<String>> {
         let mut cores: Vec<String> = Vec::new();
         for dir in [self.map_path(""), self.legacy_map_path("")] {
@@ -406,6 +434,7 @@ impl MapFiles {
 
 /// The core a mapping file name is for: `<core>_advanced_input_..._v1.map`,
 /// `<core>_input_..._v3.map`, `<core>_input_..._jk.map`.
+#[must_use]
 pub fn core_of_file_name(name: &str) -> Option<&str> {
     let core = if name.ends_with("_v1.map") {
         name.split_once("_advanced_input_")?.0
@@ -423,6 +452,7 @@ pub fn core_of_file_name(name: &str) -> Option<&str> {
 /// Main's autofire rates (`autofire.cpp`, `parse_autofire_cfg`): the names
 /// the editor shows for `autofire_idx`, index 0 being "disabled". From the
 /// INI's `autofire_rates` (`None`: Main's default `10,15,30`).
+#[must_use]
 pub fn autofire_rate_names(rates: Option<&str>) -> Vec<String> {
     let parsed = build_autofire_names(rates.unwrap_or(DEFAULT_AUTOFIRE_RATES));
     if parsed.len() > 1 {
@@ -439,12 +469,12 @@ const DEFAULT_AUTOFIRE_RATES: &str = "10,15,30";
 const MAX_AF_RATES: usize = 32;
 
 /// `autofire_patterns`: named patterns and their cycle length.
-const AUTOFIRE_PATTERNS: &[(&str, u32)] = &[("GUNFRONTIER", 9), ("GAREGGA", 7)];
+const AUTOFIRE_PATTERNS: &[(&str, u8)] = &[("GUNFRONTIER", 9), ("GAREGGA", 7)];
 
 /// `set_autofire_name`: `"<name> (<hz>hz)"` or `"<hz>hz"`, `hz` being
 /// `60 / cycle_length` with one decimal.
-fn autofire_name(base: Option<&str>, cycle_length: u32) -> String {
-    let hz = 60.0f32 / cycle_length as f32;
+fn autofire_name(base: Option<&str>, cycle_length: u8) -> String {
+    let hz = 60.0f32 / f32::from(cycle_length);
     match base {
         Some(base) => format!("{base} ({hz:.1}hz)"),
         None => format!("{hz:.1}hz"),
@@ -475,11 +505,10 @@ fn build_autofire_names(rates: &str) -> Vec<String> {
         if let Some(bits) = token
             .strip_prefix("0b")
             .or_else(|| token.strip_prefix("0B"))
-            && !bits.is_empty()
-            && bits.len() <= 64
+            && let Ok(len @ 1..=64) = u8::try_from(bits.len())
             && bits.bytes().all(|b| b == b'0' || b == b'1')
         {
-            out.push(autofire_name(Some("custom"), bits.len() as u32));
+            out.push(autofire_name(Some("custom"), len));
             continue;
         }
         // strtof on the whole token, 0 < f <= 30; mask_from_hertz
@@ -490,7 +519,9 @@ fn build_autofire_names(rates: &str) -> Vec<String> {
             && f > 0.0
             && f <= 30.0
         {
-            let period = (60.0f64 / f64::from(f)).ceil().clamp(2.0, 64.0) as u32;
+            // ceil(60 / f) clamped to 2..=64
+            let cycle = 60.0f64 / f64::from(f);
+            let period = (2u8..=64).find(|&p| f64::from(p) >= cycle).unwrap_or(64);
             out.push(autofire_name(None, period));
         }
     }
