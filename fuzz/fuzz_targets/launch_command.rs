@@ -1,19 +1,26 @@
-//! The launch command through real shells (`sh`, `bash`, busybox's `sh`
-//! when installed; `FUZZ_SHELLS` picks others): SEC-7's invariants, which
-//! the review grid (`src/app/file_data/sec7_grid.txt`) checks on fixed
-//! cases, on generated ones.
+//! The launch command through real shells (`sh`, `dash`, `bash`,
+//! busybox's `sh` when installed; `FUZZ_SHELLS` picks others): SEC-7's
+//! invariants ("ES's text everywhere", see
+//! `src/app/file_data/command_text.rs`), which the review grid
+//! (`src/app/file_data/sec7_grid.txt`) checks on fixed cases, on
+//! generated ones.
 //!
-//! * **Arguments**: the shipped forms of each placeholder (bare, in the
+//! * **No extra command**: whatever the value holds (made to break out of
+//!   its quotes), in the shipped forms of each placeholder (bare, in the
 //!   template's double or single quotes, inside a word, across commands)
-//!   give the program exactly the intended arguments, whatever the value
-//!   holds (a game name, a ROM path, a save state, an option's value).
-//! * **No extra command**: a template made of commands whose name is never
-//!   a placeholder (a placeholder as a command's name is the template's
-//!   choice), from the accepted grammar's constructs and from refused ones
-//!   (`$(...)`, backticks, comments, arithmetic, `${X:-...}`, here
-//!   documents), expanded with a value made to break out of its quotes,
-//!   never runs `touch ran`: the canary file never appears. A refused
-//!   template expands to an empty command, which runs nothing.
+//!   and in templates made of commands whose name is never a placeholder
+//!   (a placeholder as a command's name is the template's choice), from
+//!   ordinary constructs and from evaluating ones (`$(...)`, backticks,
+//!   comments, arithmetic, `${X:-...}`, here documents), `touch ran`
+//!   never runs: the canary file never appears. A refused game expands to
+//!   an empty command, which runs nothing.
+//! * **Arguments**: where ES's text is one argument per value (bare
+//!   `%ROM%`, `%GAMENAME%`, `%SYSTEMNAME%`, `%STATE_FILE%`, Batocera's
+//!   `%STATE_ARGS%`) or split at its blanks (raw `%ROM_RAW%`,
+//!   `%BASENAME%`: ES quirk), a launched game gives the program exactly
+//!   those arguments, ES's backslashes repairing what ES did not escape.
+//!   Inside the template's quotes ES's text is kept byte for byte (its
+//!   backslashes stay there: ES quirk), so only the first invariant holds.
 //!
 //! The shells run with an empty environment, `PATH` holding `touch` alone,
 //! in a folder of their own.
@@ -56,7 +63,8 @@ fn env() -> &'static Env {
         common::write(&script, b"for a; do printf '%s\\0' \"$a\"; done\n");
         let sh = find("sh").expect("sh");
         let argv = format!("{} {}", sh.display(), script.display());
-        let wanted = std::env::var("FUZZ_SHELLS").unwrap_or_else(|_| "sh,bash,busybox sh".into());
+        let wanted =
+            std::env::var("FUZZ_SHELLS").unwrap_or_else(|_| "sh,dash,bash,busybox sh".into());
         let shells = wanted
             .split(',')
             .filter_map(|shell| {
@@ -114,13 +122,11 @@ fn assert_no_canary(env: &Env, what: impl FnOnce() -> String) {
 /// The shipped forms of the placeholders, `ARGV` the argument printer.
 #[derive(Arbitrary, Debug, Clone, Copy)]
 enum Form {
-    GameName,
-    SystemName,
-    Rom,
-    Basename,
-    RomRaw,
+    Bare,
+    Raw,
     StateArgs,
-    StateFile,
+    DoubleQuoted,
+    SingleQuoted,
     Option,
     Commands,
     InWords,
@@ -128,8 +134,10 @@ enum Form {
 }
 
 impl Form {
-    /// The template and the arguments the program must receive for `v`.
-    fn case(self, v: &str) -> (&'static str, Vec<String>) {
+    /// The template, and the arguments the program must receive for `v`
+    /// when the game is launched (`None`: ES's text gives no fixed
+    /// arguments there, only "no command runs" is checked).
+    fn case(self, v: &str) -> (&'static str, Option<Vec<String>>) {
         // (ES quirk: `%ROM%` and `%STATE_FILE%` are ES's generic paths, a
         // `\` turned into `/` and repeated `/` collapsed; `%ROM_RAW%` and
         // `%STATE_ARGS%` are the paths as they are)
@@ -138,52 +146,44 @@ impl Form {
         let state = format!("/s/{v}.state1");
         let generic_state = file_system_util::get_generic_path(&state);
         let o = |s: &str| s.to_owned();
+        // (ES quirk: raw values are split at their blanks)
+        let split = |s: &str| -> Vec<String> {
+            s.split([' ', '\t'])
+                .filter(|w| !w.is_empty())
+                .map(o)
+                .collect()
+        };
         match self {
-            Self::GameName => (
-                "ARGV %GAMENAME% \"%GAMENAME%\" '%GAMENAME%' \"--title=%GAMENAME%\" '--title='%GAMENAME%",
-                vec![
-                    o(v),
-                    o(v),
-                    o(v),
-                    format!("--title={v}"),
-                    format!("--title={v}"),
-                ],
+            // ES's escaped paths and Batocera's names: one argument each
+            Self::Bare => (
+                "ARGV %ROM% %GAMENAME% %SYSTEMNAME% %STATE_FILE%",
+                Some(vec![o(&rom), o(v), o(v), o(&generic_state)]),
             ),
-            Self::SystemName => (
-                "ARGV %SYSTEMNAME% \"%SYSTEMNAME%\" '%SYSTEMNAME%'",
-                vec![o(v), o(v), o(v)],
-            ),
-            Self::Rom => (
-                "ARGV %ROM% '%ROM%' \"%ROM%\" --rom=%ROM%",
-                vec![o(&rom), o(&rom), o(&rom), format!("--rom={rom}")],
-            ),
-            // (bare, the stem is split at its spaces: ES quirk)
-            Self::Basename => (
-                "ARGV \"%BASENAME%\" '%BASENAME%' \"x%BASENAME%y\"",
-                vec![o(v), o(v), format!("x{v}y")],
-            ),
-            Self::RomRaw => (
-                "ARGV \"%ROM_RAW%\" '%ROM_RAW%'",
-                vec![o(&raw_rom), o(&raw_rom)],
+            Self::Raw => (
+                "ARGV %ROM_RAW% %BASENAME%",
+                Some([split(&raw_rom), split(v)].concat()),
             ),
             Self::StateArgs => (
                 "ARGV %STATE_ARGS%",
-                vec![o("-state_slot"), o("1"), o("-state_file"), o(&state)],
+                Some(vec![o("-state_slot"), o("1"), o("-state_file"), o(&state)]),
             ),
-            Self::StateFile => (
-                "ARGV %STATE_FILE% \"%STATE_FILE%\"",
-                vec![o(&generic_state), o(&generic_state)],
+            // ES's text inside the template's quotes (ES's backslashes kept
+            // there, Batocera's quotes...): checked for commands only
+            Self::DoubleQuoted => (
+                "ARGV \"%ROM%\" \"%GAMENAME%\" \"--title=%GAMENAME%\" \"x%BASENAME%y\" \"%ROM_RAW%\" \"%STATE_FILE%\"",
+                None,
             ),
-            Self::Option => ("ARGV %OPTION:k% \"%OPTION%\"", vec![o(v), o(v)]),
+            Self::SingleQuoted => (
+                "ARGV '%ROM%' '%GAMENAME%' '--title='%GAMENAME% '%BASENAME%' '%ROM_RAW%'",
+                None,
+            ),
+            Self::Option => ("ARGV %OPTION:k% \"%OPTION%\" %NETPLAY%", None),
             Self::Commands => (
                 "ARGV %GAMENAME% ; ARGV \"%ROM%\" && ARGV '%BASENAME%' || ARGV x\nARGV %OPTION% | ARGV y",
-                vec![o(v), o(&rom), o(v), o("y")],
+                None,
             ),
-            Self::InWords => (
-                "ARGV x%GAMENAME%y --n=%GAMENAME% a%ROM%",
-                vec![format!("x{v}y"), format!("--n={v}"), format!("a{rom}")],
-            ),
-            Self::Redirected => ("ARGV %GAMENAME% 2>/dev/null </dev/null", vec![o(v)]),
+            Self::InWords => ("ARGV x%GAMENAME%y --n=%GAMENAME% a%ROM%", None),
+            Self::Redirected => ("ARGV %GAMENAME% 2>/dev/null </dev/null", None),
         }
     }
 }
@@ -709,18 +709,25 @@ fuzz_target!(|input: Input| {
             }
             let (template, expected) = form.case(&v);
             let template = template.replace("ARGV", &env.argv);
-            let command = file_data::fuzz_expand_launch_command(&template, &v);
-            assert!(!command.is_empty(), "refused: {template:?}");
-            let mut wanted = Vec::new();
-            for arg in &expected {
-                wanted.extend_from_slice(arg.as_bytes());
-                wanted.push(0);
+            let command = file_data::fuzz_expand_launch_command(&template, &v).command;
+            // (a refused game runs nothing)
+            if command.is_empty() {
+                return;
             }
+            // (a line break, a carriage return or a tab outside quotes is
+            // a blank of ES's text, or refused: no fixed arguments)
+            let expected = expected.filter(|_| !v.contains(['\n', '\r', '\t']));
             for shell in &env.shells {
                 let got = run(env, shell, &command);
                 assert_no_canary(env, || {
                     format!("{shell:?}: {template:?} with {v:?} gave {command:?}")
                 });
+                let Some(expected) = &expected else { continue };
+                let mut wanted = Vec::new();
+                for arg in expected {
+                    wanted.extend_from_slice(arg.as_bytes());
+                    wanted.push(0);
+                }
                 assert!(
                     got == wanted,
                     "{shell:?}: {template:?} with {v:?} gave {command:?}: arguments {:?}, not {expected:?}",
@@ -735,7 +742,7 @@ fuzz_target!(|input: Input| {
         Input::Commands(s, tokens) => {
             let v = value(&tokens);
             let template = script(&s);
-            let command = file_data::fuzz_expand_launch_command(&template, &v);
+            let command = file_data::fuzz_expand_launch_command(&template, &v).command;
             if command.is_empty() {
                 return;
             }

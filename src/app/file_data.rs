@@ -1887,40 +1887,43 @@ pub use command_text::{
 
 /// Fuzzing entry point (`fuzz/`, `--cfg fuzzing` builds only, never in a
 /// shipped binary): `template` expanded by [`expand_command`] with each
-/// placeholder escaped as `launch_command_in` escapes it, every value
-/// made from `value`: the game's name, its full system name and its stem,
+/// placeholder given as `launch_command_in` gives it, every value made
+/// from `value`: the game's name, its full system name and its stem,
 /// `/r/<value>.zip` as its path, `/s/<value>.state1` as its save state
-/// (`%STATE_ARGS%` with slot 1, `%STATE_FILE%`), and the value of an
-/// option (`%OPTION%`, `%OPTION:<key>%`). The SEC-7 review grid's
-/// mapping (`the_review_harness_grid_runs_nothing`).
+/// (`%STATE_ARGS%` with slot 1, `%STATE_FILE%`), the value of an option
+/// (`%OPTION%`, `%OPTION:<key>%`) and the netplay host;
+/// `%CONTROLLERSCONFIG%` kept as a startup game's stored command keeps it.
+/// The mapping of the SEC-7 review grid's test
+/// (`the_review_harness_grid_runs_nothing`).
 #[cfg(fuzzing)]
 #[doc(hidden)]
-pub fn fuzz_expand_launch_command(template: &str, value: &str) -> String {
+pub fn fuzz_expand_launch_command(template: &str, value: &str) -> Expansion {
     use crate::app::save_states::state::LaunchArgs;
     let rom = format!("/r/{value}.zip");
     let state = format!("/s/{value}.state1");
-    expand_command(template, |key, quoting| {
+    expand_command(template, |key| {
         Some(match key {
-            "GAMENAME" | "SYSTEMNAME" => format_command_line_argument(value, quoting),
-            "BASENAME" => escape_basename(value, quoting),
-            "ROM" if quoting == Quoting::Bare => file_system_util::get_escaped_path(&rom),
-            "ROM" => file_system_util::get_escaped_path_in(&rom, quoting),
-            "ROM_RAW" => escape_basename(&rom, quoting),
-            "STATE_ARGS" => as_bare(
+            "GAMENAME" | "SYSTEMNAME" => PlaceholderValue::name(value),
+            "BASENAME" => PlaceholderValue::raw(value),
+            "ROM" => PlaceholderValue::escaped_path(&rom).path(),
+            "ROM_RAW" => PlaceholderValue::raw(rom.clone()).path(),
+            "STATE_ARGS" => PlaceholderValue::pieces(
                 LaunchArgs {
                     state_slot: Some(1),
                     state_file: Some(state.clone()),
                     ..LaunchArgs::default()
                 }
-                .to_command_line(),
-                quoting,
+                .to_pieces(),
             ),
-            "STATE_FILE" => as_bare(file_system_util::get_escaped_path(&state), quoting),
-            _ if key == "OPTION" || is_option_key(key) => {
-                as_bare(custom_features::shell_quote(value).into_owned(), quoting)
+            "STATE_FILE" => PlaceholderValue::escaped_path(&state).path(),
+            _ if key == "OPTION" || is_option_key(key) => PlaceholderValue::option(value),
+            "NETPLAY" => {
+                PlaceholderValue::pieces(vec![Piece::literal("-netplayip "), Piece::raw(value)])
             }
-            "SYSTEM" | "EMULATOR" | "CORE" => key.to_lowercase(),
-            "HOME" => "/home/u".to_owned(),
+            "SYSTEM" | "EMULATOR" | "CORE" => PlaceholderValue::config(key.to_lowercase()),
+            "HOME" => PlaceholderValue::config("/home/u"),
+            // the startup game's: kept for the boot
+            "CONTROLLERSCONFIG" => PlaceholderValue::kept(key),
             _ => return None,
         })
     })
