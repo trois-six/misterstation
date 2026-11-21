@@ -224,9 +224,10 @@ def ratchet(guard, spec, current, args, note=""):
         return "ok", f"baseline written ({len(current)} values)"
     if base is not None and not args.update:
         taken_with = base["taken"].get("toolchain", "")
-        current = toolchain_version() or TOOLCHAIN
-        if taken_with != current:
-            print(f"{guard}: baseline taken with {taken_with or 'an unrecorded toolchain'}, measured with {current}: "
+        measured_with = toolchain_version() or TOOLCHAIN
+        if taken_with != measured_with:
+            print(f"{guard}: baseline taken with {taken_with or 'an unrecorded toolchain'}, measured with "
+                  f"{measured_with}: "
                   "refresh every baseline with the pin (--update --force)")
             return "FAILED", "baseline of another toolchain"
     if base is None:
