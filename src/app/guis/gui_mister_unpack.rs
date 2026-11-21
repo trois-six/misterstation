@@ -76,13 +76,14 @@ pub fn start(game: &FileDataRef, then: impl FnOnce(FileDataRef) + 'static) {
         return;
     };
     let archive = PathBuf::from(source.get_path());
+    let reserve = gamelist_reserve(&source);
     let journal = unpack::journal_path();
     let cancel = Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();
     let game = game.clone();
     let popup = GuiLoading::new(
         tr("PREPARING GAME..."),
-        move |handler| work(&spec, &archive, &journal, &flag, handler),
+        move |handler| work(&spec, &archive, reserve, &journal, &flag, handler),
         Some(Box::new(move |outcome: Outcome| {
             finish(&game, outcome, then)
         })),
@@ -91,10 +92,27 @@ pub fn start(game: &FileDataRef, then: impl FnOnce(FileDataRef) + 'static) {
     window::push_gui(gui_component::make(popup));
 }
 
-/// The worker's part: classify, check the space, unpack.
+/// Room the data follow-up needs on the card besides the unpacked game:
+/// the gamelist holding the game is rewritten next to the previous one,
+/// kept as `gamelist.xml.old` (twice its size), plus a cluster's slack.
+fn gamelist_reserve(game: &FileDataRef) -> u64 {
+    let system = game.get_system();
+    let env = system.get_system_env_data();
+    let gamelist = if env.has_several_roots() {
+        format!("{}/gamelist.xml", env.root_of(game.get_path()))
+    } else {
+        system.get_gamelist_path(false)
+    };
+    let size = std::fs::metadata(&gamelist).map_or(0, |m| m.len());
+    size.saturating_mul(2).saturating_add(MB)
+}
+
+/// The worker's part: classify, check the space (with `reserve` for the
+/// data follow-up), unpack.
 fn work(
     spec: &mister::spec::MisterSpec,
     archive: &Path,
+    reserve: u64,
     journal: &Path,
     cancel: &AtomicBool,
     handler: &dyn GuiLoadingHandler,
@@ -111,7 +129,7 @@ fn work(
         Ok(Scope::Unpack(plan)) => plan,
         Err(e) => return Outcome::Failed(e),
     };
-    if let Err(e) = unpack::check_space(&plan) {
+    if let Err(e) = unpack::check_space(&plan, reserve) {
         return Outcome::Failed(e);
     }
     log::info!(
@@ -213,20 +231,31 @@ fn finish(game: &FileDataRef, outcome: Outcome, then: impl FnOnce(FileDataRef)) 
         }
         Outcome::Unpacked { plan, game: path } => {
             let source = game.get_source_file_data();
-            let Some(new) = adopt(&source, &path.to_string_lossy()) else {
-                // the zip stays: the next launch finishes the job
-                window::push_gui(gui_component::make(GuiMsgBox::new(&error_text(
-                    &UnpackError::Io {
-                        context: path.display().to_string(),
-                        source: std::io::Error::other("cannot be listed"),
-                    },
-                ))));
-                return;
+            let (new, complete) = match adopt(&source, &path.to_string_lossy()) {
+                Ok(adopted) => adopted,
+                Err(why) => {
+                    // the zip stays: the next launch finds the folder and
+                    // finishes the job
+                    log::error!("MiSTer: {} kept: {why}", plan.archive.display());
+                    window::push_gui(gui_component::make(GuiMsgBox::new(&error_text(
+                        &UnpackError::Io {
+                            context: path.display().to_string(),
+                            source: std::io::Error::other(why),
+                        },
+                    ))));
+                    return;
+                }
             };
             if let Some(spec) = source.get_system_env_data().mister.as_ref() {
                 unpack::migrate_saves(spec, &plan, Path::new(paths::SAVES));
             }
-            if let Err(e) = unpack::remove_archive(&plan) {
+            if !complete {
+                // the next launch of the zip writes what is missing
+                log::error!(
+                    "MiSTer: {} kept: a collection file could not be written",
+                    plan.archive.display()
+                );
+            } else if let Err(e) = unpack::remove_archive(&plan) {
                 log::error!("MiSTer: cannot delete {}: {e}", plan.archive.display());
             }
             old_destroyed(&source, &new);
@@ -241,21 +270,42 @@ fn finish(game: &FileDataRef, outcome: Outcome, then: impl FnOnce(FileDataRef)) 
 /// metadata (without the archive's hashes), in the index, in place of
 /// `old` in the collections, its own options and the startup game
 /// following it. `old` is left in the tree for [`old_destroyed`] (the
-/// view's cursor moves first). `None` when the game cannot be added.
-pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Option<FileDataRef> {
+/// view's cursor moves first).
+///
+/// When the tree or the gamelist already has the unpacked game (a folder
+/// an interrupted unpack left, copied back by a sync tool, or unpacked by
+/// hand), its own metadata wins: `old`'s only fills what it lacks.
+///
+/// Returns the game and whether everything was written (a collection file
+/// that could not be written: the caller keeps the archive, whose next
+/// launch completes the job); an error before anything changed in memory
+/// when the gamelist could not be written.
+pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Result<(FileDataRef, bool), String> {
     let system = old.get_system();
     let old_path = old.get_path().to_owned();
 
     // the file, first: what a power loss would leave behind is consistent
-    gamelist::move_entry(&system, &old_path, new_path, &ARCHIVE_HASHES);
+    if gamelist::move_entry(&system, &old_path, new_path, &ARCHIVE_HASHES)
+        == gamelist::MovedEntry::Failed
+    {
+        return Err(format!(
+            "the gamelist of {} could not be written",
+            system.get_name()
+        ));
+    }
 
-    let new = gamelist::find_or_create_file(&system, new_path, FileType::Game)?;
+    let existed = gamelist::find_file(&system, new_path).is_some();
+    let new = gamelist::find_or_create_file(&system, new_path, FileType::Game)
+        .ok_or_else(|| format!("{new_path} cannot be added to {}", system.get_name()))?;
     if let Some(folder) = new.get_parent() {
         folder.name_if_unnamed();
         folder.set_listed();
     }
     new.set_listed();
-    {
+    if existed {
+        system.get_index().borrow_mut().remove_from_index(&new);
+        fill_unset(&new, old);
+    } else {
         let mut md = new.metadata.borrow_mut();
         *md = old.metadata.borrow().clone();
         for key in ARCHIVE_HASHES {
@@ -275,7 +325,7 @@ pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Option<FileDataRef> {
         gamelist::save_to_gamelist_recovery(&new);
     }
 
-    collection_system_manager::replace_game(old, &new);
+    let complete = collection_system_manager::replace_game(old, &new);
 
     let moved = system_conf::move_game_settings(system.get_name(), &old_path, new_path);
     let startup = old.is_startup_game();
@@ -286,7 +336,36 @@ pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Option<FileDataRef> {
         system_conf::save();
         settings::save_file();
     }
-    Some(new)
+    Ok((new, complete))
+}
+
+/// The metadata `new` (a game that existed) lacks, from `old`: a key is
+/// filled when `new` has it empty, at its default or, for the name, at
+/// its file name's, and `old` has a value of its own (not the archive's
+/// hashes).
+fn fill_unset(new: &FileDataRef, old: &FileDataRef) {
+    let new_name = new.get_display_name();
+    let old_name = old.get_display_name();
+    let old_md = old.metadata.borrow();
+    let mut md = new.metadata.borrow_mut();
+    let decls = md
+        .get_mdd()
+        .iter()
+        .chain(crate::app::meta_data::get_extended_mdd());
+    for decl in decls {
+        let key = decl.key;
+        if ARCHIVE_HASHES.contains(&key) {
+            continue;
+        }
+        let unset = |v: &str, name: &str| {
+            v.is_empty() || v == decl.default_value || (key == "name" && v == name)
+        };
+        let value = old_md.get(key);
+        if unset(md.get(key), &new_name) && !unset(value, &old_name) {
+            let value = value.to_owned();
+            md.set(key, value);
+        }
+    }
 }
 
 /// The game list shows `new` where `old` was, then `old` leaves the tree.
@@ -395,7 +474,8 @@ mod tests {
         fs::create_dir(format!("{roms}/Game")).unwrap();
         fs::write(format!("{roms}/Game/Game.cue"), b"cue").unwrap();
         let new_path = format!("{roms}/Game/Game.cue");
-        let new = adopt(&old, &new_path).unwrap();
+        let (new, complete) = adopt(&old, &new_path).unwrap();
+        assert!(complete);
 
         // in memory: in the tree, below a folder of the archive's name
         assert_eq!(new.get_path(), new_path);
@@ -446,5 +526,136 @@ mod tests {
 
         system_conf::set("psx[\"Game.cue\"].mister.Region", "");
         clear_startup_game();
+    }
+
+    /// A PSX folder holding `Game.zip` (and `Game/Game.cue` when `unpacked`)
+    /// with `gamelist`, loaded; the system and its folder.
+    fn psx_with(
+        dir: &std::path::Path,
+        unpacked: bool,
+        gamelist: &str,
+    ) -> (crate::app::system_data::SystemDataRef, String) {
+        use crate::app::system_data::{SystemData, SystemEnvironmentData};
+        use crate::core::utils::file_system_util;
+        use std::fs;
+        use std::rc::Rc;
+
+        let home = format!("{}/home", dir.display());
+        let roms = format!("{}/psx", dir.display());
+        fs::create_dir_all(format!("{home}/.emulationstation")).unwrap();
+        fs::create_dir_all(&roms).unwrap();
+        file_system_util::set_home_path(&home);
+        crate::test_support::set_gamelist_settings();
+        settings::set_string("SaveGamelistsMode", "never");
+        collection_system_manager::ensure_init_for_tests();
+        fs::write(format!("{roms}/Game.zip"), b"zip").unwrap();
+        if unpacked {
+            fs::create_dir(format!("{roms}/Game")).unwrap();
+            fs::write(format!("{roms}/Game/Game.cue"), b"cue").unwrap();
+        }
+        fs::write(format!("{roms}/gamelist.xml"), gamelist).unwrap();
+        let env = Rc::new(SystemEnvironmentData {
+            start_path: roms.clone(),
+            search_extensions: vec![".cue".to_owned(), ".zip".to_owned()],
+            launch_command: "emu %ROM%".to_owned(),
+            platform_ids: Vec::new(),
+            mister: None,
+            roots: Vec::new(),
+        });
+        let system = SystemData::new("psx", "PlayStation", env, "psx", false);
+        gamelist::parse_gamelist(&system);
+        (system, roms)
+    }
+
+    /// The unpacked game was already there (an interrupted unpack's folder,
+    /// a copy made by hand or put back by a sync tool, the zip copied back
+    /// next to it): its own data wins, the zip's only fills what it lacks.
+    #[test]
+    fn an_unpacked_game_already_there_keeps_its_data() {
+        use std::fs;
+        let _lock = crate::core::utils::file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let (system, roms) = psx_with(
+            dir.path(),
+            true,
+            "<?xml version=\"1.0\"?>\n<gameList>\n\
+             \t<game>\n\t\t<path>./Game.zip</path>\n\t\t<name>Game</name>\n\
+             \t\t<developer>Zip Dev</developer>\n\t\t<playcount>1</playcount>\n\
+             \t\t<crc32>ABCD1234</crc32>\n\t\t<zipnote>from the zip</zipnote>\n\t</game>\n\
+             \t<game id=\"7\">\n\t\t<path>./Game/Game.cue</path>\n\t\t<name>Scraped Title</name>\n\
+             \t\t<desc>A description</desc>\n\t\t<image>./images/Game-image.png</image>\n\
+             \t\t<playcount>5</playcount>\n\t\t<favorite>true</favorite>\n\t</game>\n\
+             </gameList>\n",
+        );
+        let old = system.get_root_folder().get_children_by_filename()["Game.zip"].clone();
+        let new_path = format!("{roms}/Game/Game.cue");
+        let before = crate::app::gamelist::find_file(&system, &new_path).expect("listed");
+        let (new, complete) = adopt(&old, &new_path).unwrap();
+        assert!(complete);
+        assert!(
+            std::rc::Rc::ptr_eq(&new, &before),
+            "the listed game is kept"
+        );
+
+        let md = new.metadata.borrow();
+        assert_eq!(md.get("name"), "Scraped Title");
+        assert_eq!(md.get("desc"), "A description");
+        assert!(md.get("image").ends_with("images/Game-image.png"));
+        assert_eq!(md.get("playcount"), "5");
+        assert_eq!(md.get("favorite"), "true");
+        assert_eq!(md.get("id"), "7");
+        // what only the zip's entry had
+        assert_eq!(md.get("developer"), "Zip Dev");
+        assert_eq!(md.get("crc32"), "", "the archive's hash");
+        drop(md);
+
+        // one entry left, the unpacked game's, completed
+        let xml = fs::read_to_string(format!("{roms}/gamelist.xml")).unwrap();
+        assert_eq!(xml.matches("<path>").count(), 1, "{xml}");
+        assert!(!xml.contains("Game.zip"), "{xml}");
+        assert!(xml.contains("<name>Scraped Title</name>"), "{xml}");
+        assert!(xml.contains("<playcount>5</playcount>"), "{xml}");
+        assert!(xml.contains("<developer>Zip Dev</developer>"), "{xml}");
+        assert!(xml.contains("<zipnote>from the zip</zipnote>"), "{xml}");
+        assert!(!xml.contains("crc32"), "{xml}");
+        old.destroy();
+    }
+
+    /// A gamelist that cannot be written: nothing changes in memory and the
+    /// caller keeps the zip.
+    #[test]
+    fn a_gamelist_that_cannot_be_written_keeps_the_archive() {
+        use std::fs;
+        use std::os::unix::fs::PermissionsExt;
+        let _lock = crate::core::utils::file_system_util::test_home_lock();
+        if rustix::process::geteuid().is_root() {
+            crate::test_support::skip("non-root", "permissions do not apply to root");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let (system, roms) = psx_with(
+            dir.path(),
+            true,
+            "<?xml version=\"1.0\"?>\n<gameList>\n\
+             \t<game>\n\t\t<path>./Game.zip</path>\n\t\t<name>Zip Title</name>\n\t</game>\n\
+             </gameList>\n",
+        );
+        let old = system.get_root_folder().get_children_by_filename()["Game.zip"].clone();
+        let read_only = |path: &str, mode| {
+            fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        };
+        read_only(&format!("{roms}/gamelist.xml"), 0o444);
+        read_only(&roms, 0o555);
+        let new_path = format!("{roms}/Game/Game.cue");
+        let result = adopt(&old, &new_path);
+        read_only(&roms, 0o755);
+        assert!(result.is_err());
+        let tree = crate::app::gamelist::find_file(&system, &new_path).unwrap();
+        assert_ne!(tree.metadata.borrow().get("name"), "Zip Title", "untouched");
+        assert!(
+            fs::read_to_string(format!("{roms}/gamelist.xml"))
+                .unwrap()
+                .contains("./Game.zip")
+        );
     }
 }

@@ -652,7 +652,7 @@ mod tests {
         }
         assert!(count >= 60, "only {count} systems");
         // .zip and .ZIP
-        assert_eq!(zipped, 2 * 54);
+        assert_eq!(zipped, 2 * 44);
         assert_eq!(sevens, 2 * 9);
         assert_eq!(
             discs,
@@ -667,8 +667,8 @@ mod tests {
                 "pcenginecd",
                 "pcfx",
                 "pcfx",
-                "atarijaguarcd",
-                "atarijaguarcd",
+                "atarijaguar",
+                "atarijaguar",
                 "3do",
                 "3do",
                 "cdimono1",
@@ -677,5 +677,93 @@ mod tests {
                 "amigacd32"
             ]
         );
+    }
+
+    /// Zips are opaque to the folder scan: a zip in a folder two systems
+    /// share would be listed by both (a Game Boy Color zip under Game Boy
+    /// and Mega Duck, a cartridge under the Jaguar CD). Only one system of
+    /// a shared folder lists them, and it launches every member the other
+    /// systems of the folder would (their slots, with their setname); a
+    /// system listing zips through a zip member always reaches an explicit
+    /// slot for each of its own extensions, never the default slot.
+    #[test]
+    fn shipped_zips_are_listed_by_one_system_per_folder() {
+        use std::collections::HashMap;
+        let xml = include_str!("../../../resources/mister/es_systems.cfg");
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let list = doc.document_element().unwrap();
+        // folder (lowercase) -> systems: (name, lists zips, extensions)
+        let mut folders: HashMap<String, Vec<(String, bool, Vec<String>)>> = HashMap::new();
+        let mut specs = HashMap::new();
+        for sys in list.children_named("system") {
+            let child = |t: &str| sys.child(t).map_or("", |n| n.text().get()).to_string();
+            let name = child("name");
+            let exts: Vec<String> = child("extension")
+                .split_whitespace()
+                .map(str::to_ascii_lowercase)
+                .collect();
+            let zips = exts.iter().any(|e| e == ".zip" || e == ".7z");
+            let spec = MisterSpec::from_system_node(sys).unwrap().unwrap();
+            let own = child("path")
+                .rsplit('/')
+                .next()
+                .unwrap()
+                .to_ascii_lowercase();
+            let mut roots: Vec<String> = spec
+                .folders
+                .iter()
+                .map(|f| f.to_ascii_lowercase())
+                .collect();
+            roots.push(own);
+            roots.sort();
+            roots.dedup();
+            for root in roots {
+                folders
+                    .entry(root)
+                    .or_default()
+                    .push((name.clone(), zips, exts.clone()));
+            }
+            if zips {
+                for ext in exts.iter().filter(|e| *e != ".zip" && *e != ".7z") {
+                    assert!(
+                        spec.has_slot_for(&format!("game{ext}"))
+                            || spec.mounts(
+                                &format!("game{ext}"),
+                                &super::super::unpack::DISC_ENTRY_EXTENSIONS
+                            )
+                            || DIRECT_EXTENSIONS.contains(&ext.as_str()),
+                        "{name}: {ext} has no slot of its own"
+                    );
+                }
+            }
+            specs.insert(name, spec);
+        }
+        for (folder, systems) in &folders {
+            let listing: Vec<_> = systems.iter().filter(|(_, z, _)| *z).collect();
+            assert!(listing.len() <= 1, "{folder}: zips listed by {listing:?}");
+            let Some((owner, _, _)) = listing.first() else {
+                continue;
+            };
+            let spec = &specs[owner];
+            for (other, _, exts) in systems {
+                for ext in exts.iter().filter(|e| *e != ".zip" && *e != ".7z") {
+                    assert!(
+                        spec.has_slot_for(&format!("game{ext}")),
+                        "{folder}: {owner} cannot launch {other}'s {ext} from a zip"
+                    );
+                }
+            }
+        }
+        // the shared folders' zips launch with the other system's setname
+        let gb = &specs["gb"];
+        let gbc = gb
+            .select_slot(Path::new("/g/GAMEBOY/x.zip/Tetris DX.gbc"))
+            .unwrap();
+        assert_eq!(gbc.setname.as_deref(), Some("GBC"));
+        let fds = specs["nes"]
+            .select_slot(Path::new("/g/NES/x.zip/Zelda.fds"))
+            .unwrap();
+        assert_eq!(fds.setname.as_deref(), Some("FDS"));
     }
 }

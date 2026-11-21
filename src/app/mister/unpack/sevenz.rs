@@ -32,12 +32,52 @@ const UNIX_EXTENSION: u32 = 0x8000;
 fn open(archive: &Path) -> Result<sevenz_rust2::ArchiveReader<File>, UnpackError> {
     sevenz_rust2::ArchiveReader::open(archive, sevenz_rust2::Password::empty()).map_err(|e| {
         let text = e.to_string();
-        if text.to_ascii_lowercase().contains("password") {
+        let lower = text.to_ascii_lowercase();
+        // encrypted headers are decoded with AES, which is not linked
+        if lower.contains("password") || lower.contains("aes") {
             UnpackError::Unsupported(format!("{}: encrypted", archive.display()))
+        } else if matches!(e, sevenz_rust2::Error::UnsupportedCompressionMethod(_)) {
+            UnpackError::Unsupported(format!(
+                "{}: 7z compression method {text}",
+                archive.display()
+            ))
         } else {
             UnpackError::Corrupt(format!("{}: {text}", archive.display()))
         }
     })
+}
+
+/// The coders this build decodes (`sevenz-rust2` without its optional
+/// features): copy, LZMA, LZMA2, the branch filters, BCJ2 and delta.
+/// BZip2, PPMd, Deflate, Zstandard, Brotli, LZ4 and AES are not linked.
+const SUPPORTED_CODERS: [&[u8]; 13] = [
+    &[0x00],                   // copy
+    &[0x03, 0x01, 0x01],       // LZMA
+    &[0x21],                   // LZMA2
+    &[0x03],                   // delta
+    &[0x03, 0x03, 0x01, 0x03], // BCJ x86
+    &[0x03, 0x03, 0x01, 0x1B], // BCJ2
+    &[0x03, 0x03, 0x02, 0x05], // PPC
+    &[0x03, 0x03, 0x04, 0x01], // IA64
+    &[0x03, 0x03, 0x05, 0x01], // ARM
+    &[0x0A],                   // ARM64
+    &[0x03, 0x03, 0x07, 0x01], // ARM Thumb
+    &[0x03, 0x03, 0x08, 0x05], // SPARC
+    &[0x0B],                   // RISC-V
+];
+
+/// A coder's name for the messages.
+fn coder_name(id: &[u8]) -> String {
+    match id {
+        [0x04, 0x02, 0x02] => "BZip2".to_owned(),
+        [0x03, 0x04, 0x01] => "PPMd".to_owned(),
+        [0x04, 0x01, 0x08] => "Deflate".to_owned(),
+        [0x04, 0x01, 0x09] => "Deflate64".to_owned(),
+        [0x04, 0xF7, 0x11, 0x01] => "Zstandard".to_owned(),
+        [0x04, 0xF7, 0x11, 0x02] => "Brotli".to_owned(),
+        [0x04, 0xF7, 0x11, 0x04] => "LZ4".to_owned(),
+        _ => id.iter().map(|b| format!("{b:02X}")).collect(),
+    }
 }
 
 /// The dictionary a coder needs, for LZMA and LZMA2.
@@ -69,6 +109,13 @@ pub(super) fn list(archive: &Path) -> Result<Vec<Listed>, UnpackError> {
                 return Err(UnpackError::Unsupported(format!(
                     "{}: encrypted",
                     archive.display()
+                )));
+            }
+            if !SUPPORTED_CODERS.contains(&id) {
+                return Err(UnpackError::Unsupported(format!(
+                    "{}: 7z compression method {} (use LZMA or LZMA2)",
+                    archive.display(),
+                    coder_name(id)
                 )));
             }
             if let Some(dict) = dictionary(id, coder.properties())

@@ -297,6 +297,29 @@ pub fn may_unpack(spec: &MisterSpec, path: &Path) -> bool {
         && spec.mounts_any(&DISC_ENTRY_EXTENSIONS)
 }
 
+/// Where Main_MiSTer's `FileIsZipped` splits `path` into an archive and a
+/// member: after the first `.zip`, in any case, anywhere in the path
+/// (`strcasestr`). `None`: Main reads `path` as a plain file.
+pub fn main_zip_split(path: &str) -> Option<usize> {
+    path.as_bytes()
+        .windows(4)
+        .position(|w| w.eq_ignore_ascii_case(b".zip"))
+        .map(|i| i + 4)
+}
+
+/// Checks that Main reads `path` the way it is meant: `archive_end` is
+/// where the zip ends in it (the member after it), `None` for a plain
+/// file. A `.zip` elsewhere (`Foo.zip.collection/`, `My.Zip.Game.zip`,
+/// a folder called `.zipper`) would make Main open the wrong file.
+pub fn check_main_path(path: &str, archive_end: Option<usize>) -> Result<()> {
+    if main_zip_split(path) == archive_end {
+        return Ok(());
+    }
+    Err(MisterError::InvalidMgl(format!(
+        "Main_MiSTer would read \"{path}\" as a zip archive (\".zip\" in a folder or file name): rename it"
+    )))
+}
+
 /// The lowercase extension of `name` with its dot (`""` when none).
 fn extension(name: &str) -> String {
     let file = name.rsplit(['/', '\\']).next().unwrap_or(name);
@@ -512,6 +535,14 @@ fn classify_entries(
         .ok_or_else(|| UnpackError::Unsupported(format!("{}: no name", archive.display())))?;
     let dir = archive.parent().unwrap_or(Path::new("."));
     let dest = dir.join(stem);
+    // Main reads any path holding ".zip" as an archive's member
+    let launched = dest.join(&entry);
+    if main_zip_split(&launched.to_string_lossy()).is_some() {
+        return Err(UnpackError::Unsupported(format!(
+            "Main_MiSTer would read \"{}\" as a zip archive (\".zip\" in its name): rename it",
+            launched.display()
+        )));
+    }
     let resume = match fs::symlink_metadata(&dest) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => false,
         Err(e) => return Err(UnpackError::io(format!("stat {}", dest.display()), e)),
@@ -555,7 +586,11 @@ pub fn space_needed(plan: &Plan, cluster: u64) -> u64 {
 
 /// Checks the free space of the archive's file system (`statvfs`) before
 /// anything is written; nothing to check when resuming.
-pub fn check_space(plan: &Plan) -> std::result::Result<(), UnpackError> {
+///
+/// `reserve`: room the caller needs afterwards on the same card (the
+/// gamelist rewritten with its previous copy kept, see
+/// `gamelist::move_entry`).
+pub fn check_space(plan: &Plan, reserve: u64) -> std::result::Result<(), UnpackError> {
     if plan.resume {
         return Ok(());
     }
@@ -568,7 +603,7 @@ pub fn check_space(plan: &Plan) -> std::result::Result<(), UnpackError> {
         st.f_bsize
     };
     let available = st.f_bavail.saturating_mul(unit);
-    space_fits(plan, st.f_bsize.max(unit), available)
+    space_fits(plan, st.f_bsize.max(unit), available, reserve)
 }
 
 /// [`check_space`] with known values.
@@ -576,8 +611,9 @@ pub fn space_fits(
     plan: &Plan,
     cluster: u64,
     available: u64,
+    reserve: u64,
 ) -> std::result::Result<(), UnpackError> {
-    let needed = space_needed(plan, cluster);
+    let needed = space_needed(plan, cluster).saturating_add(reserve);
     if needed > available {
         return Err(UnpackError::NoSpace { needed, available });
     }
@@ -834,19 +870,44 @@ fn rename_no_replace(from: &Path, to: &Path) -> std::result::Result<(), UnpackEr
         Err(rustix::io::Errno::EXIST | rustix::io::Errno::NOTEMPTY) => {
             Err(UnpackError::Exists(to.to_path_buf()))
         }
-        Err(rustix::io::Errno::INVAL | rustix::io::Errno::NOSYS) => {
-            if fs::symlink_metadata(to).is_ok() {
-                return Err(UnpackError::Exists(to.to_path_buf()));
-            }
-            fs::rename(from, to).map_err(|e| {
-                UnpackError::io(format!("rename {} to {}", from.display(), to.display()), e)
-            })
-        }
+        Err(rustix::io::Errno::INVAL | rustix::io::Errno::NOSYS) => move_into_new_folder(from, to),
         Err(e) => Err(UnpackError::io(
             format!("rename {} to {}", from.display(), to.display()),
             e.into(),
         )),
     }
+}
+
+/// [`rename_no_replace`] of a folder where `RENAME_NOREPLACE` is not
+/// available: `rename(2)` would replace an empty folder at `to`, and a
+/// check before it races with whoever creates one. The destination is
+/// claimed with `mkdir` (which fails on anything already there), then
+/// `from`'s entries are moved into it one by one and `from` removed. Not
+/// atomic: an interruption leaves part of the files in `to`, which the
+/// next launch finds incomplete (refused, the archive kept) and part in
+/// the hidden folder, which the journal removes.
+fn move_into_new_folder(from: &Path, to: &Path) -> std::result::Result<(), UnpackError> {
+    let err = |what: &str, p: &Path, e| UnpackError::io(format!("{what} {}", p.display()), e);
+    match fs::create_dir(to) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+            return Err(UnpackError::Exists(to.to_path_buf()));
+        }
+        Err(e) => return Err(err("create", to, e)),
+    }
+    for entry in fs::read_dir(from).map_err(|e| err("list", from, e))? {
+        let entry = entry.map_err(|e| err("list", from, e))?;
+        let target = to.join(entry.file_name());
+        // a fresh folder: nothing to replace, unless created meanwhile
+        if fs::symlink_metadata(&target).is_ok() {
+            return Err(UnpackError::Exists(target));
+        }
+        fs::rename(entry.path(), &target).map_err(|e| err("move", &entry.path(), e))?;
+    }
+    File::open(to)
+        .and_then(|d| d.sync_all())
+        .map_err(|e| err("sync", to, e))?;
+    fs::remove_dir(from).map_err(|e| err("remove", from, e))
 }
 
 /// Removes a hidden folder of ours (a link there is removed, never
@@ -983,11 +1044,17 @@ pub fn migrate_saves(spec: &MisterSpec, plan: &Plan, saves_root: &Path) -> Optio
 /// launched through the member to load (`<rom>.zip/<member>`, the form
 /// Main's `FileIsZipped` reads): the shallowest member a `<slot>` lists,
 /// first by name, else (with a default slot) the first file. Other paths
-/// are returned as they are. Reads the zip's central directory.
+/// are returned as they are. Reads the zip's central directory. A path
+/// Main would split elsewhere than at the zip's end ([`main_zip_split`])
+/// is refused.
 pub fn launch_path(spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
-    if spec.mode == LaunchMode::Direct || !is_zip(rom) {
+    let text = rom.to_string_lossy();
+    let zip_end = is_zip(rom).then_some(text.len());
+    if spec.mode == LaunchMode::Direct || zip_end.is_none() {
+        check_main_path(&text, zip_end)?;
         return Ok(rom.to_path_buf());
     }
+    check_main_path(&text, Some(text.len()))?;
     let file =
         File::open(rom).map_err(|e| MisterError::io(format!("open {}", rom.display()), e))?;
     let zip = Archive::open(file, ZIP_OPTIONS)

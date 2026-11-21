@@ -184,6 +184,13 @@ pub(crate) fn find_or_create_file(
 /// Game drives: the node is looked up by the path under the storage
 /// holding `path`, and must be in that storage.
 fn find_listed_file(system: &SystemDataRef, path: &str) -> Option<FileDataRef> {
+    find_file(system, path).filter(|node| node.is_listed())
+}
+
+/// The node of `path` in the system's tree, as [`find_or_create_file`]
+/// finds it (game drives: in the storage holding `path`), listed by the
+/// folder scan or not; `None` when the tree has none (nothing created).
+pub(crate) fn find_file(system: &SystemDataRef, path: &str) -> Option<FileDataRef> {
     let root = system.get_root_folder();
     let env = system.get_system_env_data();
     let base = if env.has_several_roots() {
@@ -203,8 +210,7 @@ fn find_listed_file(system: &SystemDataRef, path: &str) -> Option<FileDataRef> {
         let child = node.get_children_by_filename().get(segment).cloned()?;
         node = child;
     }
-    (node.is_listed() && (!env.has_several_roots() || env.root_of(node.get_path()) == base))
-        .then_some(node)
+    (!env.has_several_roots() || env.root_of(node.get_path()) == base).then_some(node)
 }
 
 /// Game drives: whether the tree has, at `path`'s place under its storage's
@@ -1458,58 +1464,107 @@ fn save_tool_gamelist(system: &SystemData, part: Part<'_>, doc: &Document) -> bo
     true
 }
 
+/// What [`move_entry`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MovedEntry {
+    /// The entry of the old path names the new one.
+    Moved,
+    /// The gamelist already had an entry for the new path (a folder left
+    /// by an interrupted unpack, or a copy unpacked by hand): it is kept,
+    /// completed with the elements only the old entry had, and the old
+    /// entry is removed.
+    Merged,
+    /// No entry of the old path (nothing written).
+    None,
+    /// The gamelist could not be written.
+    Failed,
+}
+
 /// MiSTerStation (a disc archive unpacked in place, `mister::unpack`):
 /// the `<game>` entry of `old_path` in its gamelist now names `new_path`,
 /// every other element kept (unknown ones included) except `dropped` (the
-/// hashes of the archive). The gamelist is rewritten like a tool's (the
+/// hashes of the archive). When an entry of `new_path` exists, it wins:
+/// it only gets the elements and attributes it lacks from the old entry,
+/// which is removed. The gamelist is rewritten like a tool's (the
 /// previous one kept as `gamelist.xml.old`), whatever `SaveGamelistsMode`
-/// says: the file moved, so must its entry. `true` if an entry moved.
+/// says: the file moved, so must its entry.
 pub(crate) fn move_entry(
     system: &SystemData,
     old_path: &str,
     new_path: &str,
     dropped: &[&str],
-) -> bool {
+) -> MovedEntry {
     let env = system.get_system_env_data();
     let Some(part) = Part::all(system)
         .find(|p| !env.has_several_roots() || env.root_of(old_path) == p.root(system))
     else {
-        return false;
+        return MovedEntry::None;
     };
     let Some(mut doc) = load_gamelist_for_tool(system, part, "MoveEntry") else {
-        return false;
+        return MovedEntry::None;
     };
     let relative_to = part.root(system);
     let root = doc.child_mut("gameList").expect("checked when loaded");
-    let mut moved = false;
-    for node in root.children.iter_mut() {
-        let Some(entry) = node.as_element_mut() else {
-            continue;
-        };
-        if entry.name != "game" {
-            continue;
+    let names = |e: &Element, path: &str| {
+        e.name == "game"
+            && e.child("path").is_some_and(|p| {
+                file_system_util::resolve_relative_path(p.text(), relative_to, false, true) == path
+            })
+    };
+    let find = |root: &Element, path: &str| {
+        root.children
+            .iter()
+            .position(|n| n.as_element().is_some_and(|e| names(e, path)))
+    };
+    let Some(old_at) = find(root, old_path) else {
+        return MovedEntry::None;
+    };
+    let keep = |e: &Element| e.name != "path" && !dropped.contains(&e.name.as_str());
+    let moved = match find(root, new_path) {
+        Some(new_at) => {
+            let Node::Element(old) = root.children.remove(old_at) else {
+                unreachable!("found as an element")
+            };
+            let new_at = if new_at > old_at { new_at - 1 } else { new_at };
+            let existing = root.children[new_at]
+                .as_element_mut()
+                .expect("found as an element");
+            for child in old.children {
+                if let Some(e) = child.as_element()
+                    && keep(e)
+                    && existing.child(&e.name).is_none()
+                {
+                    existing.children.push(child);
+                }
+            }
+            for attr in old.attributes {
+                if existing.attribute(&attr.name).is_none() {
+                    existing.attributes.push(attr);
+                }
+            }
+            MovedEntry::Merged
         }
-        let Some(path) = entry.child_mut("path") else {
-            continue;
-        };
-        if file_system_util::resolve_relative_path(path.text(), relative_to, false, true)
-            != old_path
-        {
-            continue;
+        None => {
+            let entry = root.children[old_at]
+                .as_element_mut()
+                .expect("found as an element");
+            let rel_path =
+                file_system_util::create_relative_path(new_path, relative_to, false, true);
+            entry
+                .child_mut("path")
+                .expect("found by its path")
+                .set_text(rel_path);
+            entry
+                .children
+                .retain(|n| n.as_element().is_none_or(|e| e.name == "path" || keep(e)));
+            MovedEntry::Moved
         }
-        let rel_path = file_system_util::create_relative_path(new_path, relative_to, false, true);
-        path.set_text(rel_path);
-        entry.children.retain(|n| {
-            !n.as_element()
-                .is_some_and(|e| dropped.contains(&e.name.as_str()))
-        });
-        moved = true;
-    }
-    if moved {
-        log::info!("MoveEntry : {old_path} is now {new_path}");
-        save_tool_gamelist(system, part, &doc)
+    };
+    log::info!("MoveEntry : {old_path} is now {new_path} ({moved:?})");
+    if save_tool_gamelist(system, part, &doc) {
+        moved
     } else {
-        false
+        MovedEntry::Failed
     }
 }
 

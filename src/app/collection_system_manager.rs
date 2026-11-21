@@ -1329,15 +1329,17 @@ pub fn delete_collection_files(file: &FileDataRef) {
 /// every collection holding it. A populated collection swaps its entry (a
 /// custom one is saved at once); the file of a custom collection not
 /// loaded yet has its line rewritten, in the form it was written
-/// (absolute, or relative to the storage root).
-pub fn replace_game(old: &FileDataRef, new: &FileDataRef) {
+/// (absolute, or relative to the storage root). `false` when a
+/// collection file could not be written.
+pub fn replace_game(old: &FileDataRef, new: &FileDataRef) -> bool {
+    let mut saved = true;
     let old_key = old.get_full_path();
     let new_key = new.get_full_path();
     for (name, sys_data) in all_collections() {
         let custom = with(|s| s.custom_collection_systems_data.contains_key(&name));
         if !sys_data.is_populated {
             if custom && !is_dynamic_collection(&name) {
-                rewrite_custom_collection_file(&name, &old_key, &new_key);
+                saved &= rewrite_custom_collection_file(&name, &old_key, &new_key);
             }
             continue;
         }
@@ -1365,17 +1367,19 @@ pub fn replace_game(old: &FileDataRef, new: &FileDataRef) {
                     data.needs_save = true;
                 }
             });
-            save_custom_collection(&cur_sys);
+            saved &= save_custom_collection(&cur_sys);
         }
     }
+    saved
 }
 
 /// The line of `old_key` in the file of the custom collection `name`
-/// (not loaded) names `new_key`.
-fn rewrite_custom_collection_file(name: &str, old_key: &str, new_key: &str) {
+/// (not loaded) names `new_key`; `false` when the file could not be
+/// written.
+fn rewrite_custom_collection_file(name: &str, old_key: &str, new_key: &str) -> bool {
     let path = get_custom_collection_config_path(name);
     let Ok(text) = std::fs::read_to_string(&path) else {
-        return;
+        return true;
     };
     let mut root: Option<String> = None;
     let mut changed = false;
@@ -1403,7 +1407,9 @@ fn rewrite_custom_collection_file(name: &str, old_key: &str, new_key: &str) {
     }
     if changed && let Err(e) = file_system_util::write_file_atomic(&path, out.as_bytes()) {
         log::error!("Failed to update the custom collection {path}: {e}");
+        return false;
     }
+    true
 }
 
 /// `isThemeGenericCollectionCompatible(genericCustomCollections)`: returns

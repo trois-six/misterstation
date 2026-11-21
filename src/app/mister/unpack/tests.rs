@@ -318,13 +318,132 @@ fn free_space_is_checked_in_clusters() {
         .sum();
     let needed = files + cluster + SPACE_MARGIN;
     assert_eq!(space_needed(&plan, cluster), needed);
-    assert!(space_fits(&plan, cluster, needed).is_ok());
+    assert!(space_fits(&plan, cluster, needed, 0).is_ok());
     assert!(matches!(
-        space_fits(&plan, cluster, needed - 1),
+        space_fits(&plan, cluster, needed - 1, 0),
         Err(UnpackError::NoSpace { needed: n, available }) if n == needed && available == needed - 1
     ));
+    // the room the gamelist rewrite needs counts
+    let reserve = 3 * 1024 * 1024;
+    assert!(space_fits(&plan, cluster, needed + reserve, reserve).is_ok());
+    assert!(matches!(
+        space_fits(&plan, cluster, needed + reserve - 1, reserve),
+        Err(UnpackError::NoSpace { needed: n, .. }) if n == needed + reserve
+    ));
     // the real file system has room for a megabyte
-    assert!(check_space(&plan).is_ok());
+    assert!(check_space(&plan, 0).is_ok());
+}
+
+#[test]
+fn main_splits_paths_at_the_first_zip() {
+    assert_eq!(main_zip_split("/g/NES/Zelda.zip/Zelda.nes"), Some(16));
+    assert_eq!(main_zip_split("/g/NES/Zelda.ZIP"), Some(16));
+    assert_eq!(
+        main_zip_split("/g/Foo.zip.collection/Zelda.zip/Zelda.nes"),
+        Some(10)
+    );
+    assert_eq!(main_zip_split("/g/.zipper/Zelda.nes"), Some(7));
+    assert_eq!(main_zip_split("/g/NES/Zelda.nes"), None);
+    let path = "/g/NES/Zelda.zip/Zelda.nes";
+    assert!(check_main_path(path, Some(16)).is_ok());
+    assert!(check_main_path("/g/NES/Zelda.nes", None).is_ok());
+    assert!(matches!(
+        check_main_path("/g/.zipper/Zelda.nes", None),
+        Err(MisterError::InvalidMgl(_))
+    ));
+}
+
+#[test]
+fn paths_main_would_split_elsewhere_are_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let rom = |name: &str| build(&[ZipMember::file(name, b"n")]);
+    // a folder holding ".zip" before the archive
+    let folder = dir.path().join("Foo.zip.collection");
+    fs::create_dir(&folder).unwrap();
+    let zip = folder.join("Zelda.zip");
+    fs::write(&zip, rom("Zelda.nes")).unwrap();
+    assert!(matches!(
+        launch_path(&nes(), &zip),
+        Err(MisterError::InvalidMgl(_))
+    ));
+    let plain = folder.join("Zelda.nes");
+    fs::write(&plain, b"n").unwrap();
+    assert!(matches!(
+        launch_path(&nes(), &plain),
+        Err(MisterError::InvalidMgl(_))
+    ));
+    // a name holding ".zip" before its extension
+    let zip = dir.path().join("My.Zip.Game.zip");
+    fs::write(&zip, rom("Game.nes")).unwrap();
+    assert!(matches!(
+        launch_path(&nes(), &zip),
+        Err(MisterError::InvalidMgl(_))
+    ));
+    // and the plan refuses them too
+    assert!(
+        crate::app::mister::launcher::plan_with(
+            &nes(),
+            &zip,
+            PathStyle::Absolute,
+            &Default::default(),
+            None
+        )
+        .is_err()
+    );
+    // a disc whose unpacked path Main would read as a zip
+    let zip = dir.path().join("My.Zip.Disc.zip");
+    fs::write(
+        &zip,
+        build(&[
+            ZipMember::file("Disc.cue", b"c"),
+            ZipMember::file("Disc.bin", b"b"),
+        ]),
+    )
+    .unwrap();
+    assert!(matches!(
+        classify(&psx(), &zip),
+        Err(UnpackError::Unsupported(_))
+    ));
+    let zip = dir.path().join("Disc.zip");
+    fs::write(
+        &zip,
+        build(&[
+            ZipMember::file("Disc.zip.cue", b"c"),
+            ZipMember::file("Disc.bin", b"b"),
+        ]),
+    )
+    .unwrap();
+    assert!(matches!(
+        classify(&psx(), &zip),
+        Err(UnpackError::Unsupported(_))
+    ));
+}
+
+#[test]
+fn an_empty_folder_is_not_replaced_without_noreplace() {
+    let dir = tempfile::tempdir().unwrap();
+    let from = dir.path().join(".unpack-Game");
+    let to = dir.path().join("Game");
+    fs::create_dir(&from).unwrap();
+    fs::write(from.join("Game.cue"), b"c").unwrap();
+    // the fallback for file systems without RENAME_NOREPLACE
+    fs::create_dir(&to).unwrap();
+    assert!(matches!(
+        move_into_new_folder(&from, &to),
+        Err(UnpackError::Exists(_))
+    ));
+    assert!(from.join("Game.cue").is_file(), "nothing moved");
+    assert_eq!(fs::read_dir(&to).unwrap().count(), 0);
+    // and with it
+    assert!(matches!(
+        rename_no_replace(&from, &to),
+        Err(UnpackError::Exists(_))
+    ));
+    // without a folder there, the files move and the hidden one goes
+    fs::remove_dir(&to).unwrap();
+    move_into_new_folder(&from, &to).unwrap();
+    assert_eq!(fs::read(to.join("Game.cue")).unwrap(), b"c");
+    assert!(!from.exists());
 }
 
 // Unpacking -------------------------------------------------------------------
@@ -780,6 +899,35 @@ mod seven_zip {
             classify(&psx(), &archive),
             Err(UnpackError::Unsafe(_))
         ));
+    }
+
+    /// The methods this build does not decode (`sevenz-rust2` without its
+    /// optional features) are refused from the headers, before any write.
+    #[test]
+    fn methods_this_build_cannot_decode_are_refused_before_writing() {
+        for (args, what) in [
+            (&["-m0=BZip2"][..], "BZip2"),
+            (&["-m0=PPMd"][..], "PPMd"),
+            (&["-m0=Deflate"][..], "Deflate"),
+            (&["-psecret", "-mhe=off"][..], "encrypted"),
+            (&["-psecret", "-mhe=on"][..], "encrypted"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let (src, _) = disc(dir.path());
+            let archive = dir.path().join("Game.7z");
+            if !seven_zip(&src, &archive, args) {
+                return;
+            }
+            match classify(&psx(), &archive) {
+                Err(UnpackError::Unsupported(why)) => assert!(why.contains(what), "{why}"),
+                other => panic!("{args:?}: {other:?}"),
+            }
+            let names: Vec<_> = fs::read_dir(dir.path())
+                .unwrap()
+                .map(|e| e.unwrap().file_name())
+                .collect();
+            assert_eq!(names.len(), 2, "{args:?}: {names:?}");
+        }
     }
 
     #[test]
