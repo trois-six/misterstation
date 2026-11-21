@@ -711,7 +711,7 @@ fn suspend_suspends_then_ends_or_is_black() {
     ss.render_screen_saver();
     let frame = rec.frame();
     assert_eq!(frame.len(), 1);
-    assert!(frame[0].verts.iter().all(|v| v.col == 0x000000FF));
+    assert!(frame[0].verts.iter().all(|v| v.col == 0x0000_00FF));
     assert!(ss.hides_screen());
     ss.stop_screen_saver(false);
     assert!(

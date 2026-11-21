@@ -1522,21 +1522,7 @@ impl FileData {
                 expansion = expand_command(&template, &mut value);
             }
         }
-        if let Some(refused) = &expansion.refused {
-            log::error!(
-                "Launch of \"{}\" refused: its %{}% value cannot stand where the command \
-                 template puts it ({}): {template}",
-                self.path,
-                refused.placeholder,
-                refused.why
-            );
-        } else if !expansion.repaired.is_empty() {
-            log::info!(
-                "Launch of \"{}\": %{}% given ES's backslashes where its text would not hold",
-                self.path,
-                expansion.repaired.join("%, %")
-            );
-        }
+        log_expansion(&self.path, &template, &expansion);
 
         LaunchCommand {
             command: expansion.command,
@@ -1902,6 +1888,24 @@ pub(crate) fn launch_monitor() -> i32 {
     LAUNCH_MONITOR.with(Cell::get)
 }
 
+/// Logs why the launch of `path` was refused, or the placeholders given
+/// ES's backslashes ([`expand_command`]).
+fn log_expansion(path: &str, template: &str, expansion: &Expansion) {
+    if let Some(refused) = &expansion.refused {
+        log::error!(
+            "Launch of \"{path}\" refused: its %{}% value cannot stand where the command \
+             template puts it ({}): {template}",
+            refused.placeholder,
+            refused.why
+        );
+    } else if !expansion.repaired.is_empty() {
+        log::info!(
+            "Launch of \"{path}\": %{}% given ES's backslashes where its text would not hold",
+            expansion.repaired.join("%, %")
+        );
+    }
+}
+
 /// Whether a template holds one of the save-state placeholders (E7): its
 /// arguments then go where the template puts them, not at the end.
 fn has_state_placeholder(template: &str) -> bool {
@@ -1921,10 +1925,11 @@ fn appended_arguments(
     monitor: i32,
     states: Option<&crate::app::save_states::LaunchPlaceholders<'_>>,
 ) -> String {
-    let mut suffix = String::new();
-    if monitor >= 0 && command.contains(" -system ") {
-        suffix.push_str(&format!(" -monitor {monitor}"));
-    }
+    let mut suffix = if monitor >= 0 && command.contains(" -system ") {
+        format!(" -monitor {monitor}")
+    } else {
+        String::new()
+    };
     if states.is_some_and(crate::app::save_states::LaunchPlaceholders::has_arguments) {
         suffix.push_str(" %STATE_ARGS%");
     }

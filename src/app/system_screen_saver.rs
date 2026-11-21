@@ -597,22 +597,39 @@ impl Drop for SystemScreenSaver {
     }
 }
 
+/// Batocera (SV9): the "suspend" screensaver suspends the system, then
+/// ends; "black" where the system cannot suspend. Whether it suspended.
+fn suspend_instead() -> bool {
+    if !(settings::get_string_with("ScreenSaverBehavior", |b| b == "suspend")
+        && api_system::is_scripting_supported(ScriptId::Suspend))
+    {
+        return false;
+    }
+    api_system::suspend();
+    // Batocera bug fixed: Batocera cancelled the screensaver before the
+    // window marked it running, so the cancel did nothing and the first
+    // button pressed after the resume only ended an invisible screensaver.
+    // The cancel runs once the window has.
+    window::defer(window::cancel_screen_saver_after_suspend);
+    true
+}
+
+/// The state a video or slideshow screensaver starts in: fade out the
+/// windows, skip fading in Instant mode.
+fn fade_out_state() -> State {
+    if power_saver::get_mode() == power_saver::Mode::Instant {
+        State::ScreenSaverActive
+    } else {
+        State::FadeOutWindow
+    }
+}
+
 impl ScreenSaver for SystemScreenSaver {
     /// `startScreenSaver(system = NULL)`.
     fn start_screen_saver(&mut self, system: Option<SystemDataRef>) {
         self.system = system;
 
-        // Batocera (SV9): the "suspend" screensaver suspends the system,
-        // then ends; "black" where the system cannot suspend
-        if settings::get_string_with("ScreenSaverBehavior", |b| b == "suspend")
-            && api_system::is_scripting_supported(ScriptId::Suspend)
-        {
-            api_system::suspend();
-            // Batocera bug fixed: Batocera cancelled the screensaver before
-            // the window marked it running, so the cancel did nothing and
-            // the first button pressed after the resume only ended an
-            // invisible screensaver. The cancel runs once the window has.
-            window::defer(window::cancel_screen_saver_after_suspend);
+        if suspend_instead() {
             return;
         }
         // if set to index files in background, start thread
@@ -628,11 +645,7 @@ impl ScreenSaver for SystemScreenSaver {
         }
         if self.video_screensaver.is_none() && screensaver_behavior == "random video" {
             // Configure to fade out the windows, Skip Fading if Instant mode
-            self.state = if power_saver::get_mode() == power_saver::Mode::Instant {
-                State::ScreenSaverActive
-            } else {
-                State::FadeOutWindow
-            };
+            self.state = fade_out_state();
             self.swap_timeout = settings::get_int("ScreenSaverSwapVideoTimeout");
             self.opacity = 0.0;
 
@@ -676,11 +689,7 @@ impl ScreenSaver for SystemScreenSaver {
             }
         } else if screensaver_behavior == "slideshow" {
             // Configure to fade out the windows, Skip Fading if Instant mode
-            self.state = if power_saver::get_mode() == power_saver::Mode::Instant {
-                State::ScreenSaverActive
-            } else {
-                State::FadeOutWindow
-            };
+            self.state = fade_out_state();
             self.swap_timeout = settings::get_int("ScreenSaverSwapMediaTimeout");
             self.opacity = 0.0;
 
