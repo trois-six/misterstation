@@ -52,6 +52,7 @@ included[^decisions], as the study proposed[^study].
 | `src/app/guis/mister/ini_settings.rs` | VIDEO & AUDIO (`MiSTer.ini`) and its option groups |
 | `src/app/guis/mister/date_time.rs` | DATE & TIME, MAC ADDRESS |
 | `src/app/guis/mister/updates.rs` | UPDATES, UPDATES & DOWNLOADS, LINUX UPDATE |
+| `src/app/guis/mister/optional_databases.rs` | OPTIONAL DATABASES (UPDATES) |
 | `src/app/guis/mister/info.rs` | INFORMATION |
 | `src/app/guis/mister/controllers.rs` | CONTROLLERS and a pad's menu |
 
@@ -548,6 +549,12 @@ warning by itself.
 * LINUX VERSION, CHECK FOR UPDATES (its last result under it), START
   UPDATE, and the databases of `downloader.ini` with their last check
   ("3 FILES TO UPDATE", "UP TO DATE", "FAILED: ...").
+* OPTIONAL DATABASES (`optional_databases.rs`), first in the DATABASES
+  group: Batocera's content downloader on MiSTer, the optional databases
+  of Downloader / Update_All with INSTALLED or NOT INSTALLED, added to or
+  removed from `downloader.ini` after a confirmation; not selectable
+  while a job runs. Catalog, editing rules and cost: the
+  [updater notes](mister-system-update.md) ("Optional databases").
 * A check or an update is an `UpdateTask` (its own thread for the job's
   duration) with Batocera's progress card; it keeps running when the
   menus close, and reopening the screen shows it (CHECKING... or
