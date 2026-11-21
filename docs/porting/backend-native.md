@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T22:36:24Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T01:39:07Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1688,6 +1688,50 @@ attribute are outside the renderer).
 
 Memory: none on the heap (the runs' layers and 4 tables, 3.5 KB, in each
 thread's `Columns`; the split on the stack).
+
+#### Software sweep against the pre-wave build (2026-11-21)
+
+The theme sweep ([reference comparison](../es-reference.md), "Theme
+sweep"), MiSTerStation only, software renderer under Xvfb
+(`SWEEP_MS_RENDERER=software`, `--jobs 3`, release builds with
+`--no-default-features --features perf-stats,sdl,gl`), compared the
+1080p wave's tip (`e3a7304`) with the commit before it (`1249955c`):
+six full passes of each binary (139 screenshots each), four more of
+Hypermax-Plus-PixN, every pair compared pixel for pixel (any difference,
+no fuzz). A screen is *noise* when two runs of the same binary differ
+there (capture timing: animated backgrounds, carousels, scrolling
+descriptions, a selected tile's animation), a *change* when each binary
+is stable and they differ.
+
+**Result: no change.** 126 screens are identical in every run of both
+binaries. The 13 others are noise, and on each every pixel where an old
+and a new run differ also differs between two runs of the same binary
+(no difference outside the noise):
+
+| Screen | Old vs old | New vs new | Old vs new | Verdict |
+|---|---|---|---|---|
+| Alekfull-ARTFLIX system | 1,748-254,186 | 27,824-283,535 | 2,519-277,480 | noise (background animation) |
+| Hypermax-Plus-PixN basic: game list, OPTIONS, menu, system | up to 424,863 | up to 435,785 | 0-472,829 | noise (animated full-screen backgrounds; an old and a new OPTIONS run are identical) |
+| Hypermax-Plus-PixN grid, video | 5,135-180,388 | 9,651-220,509 | 4,670-214,434 | noise |
+| art-book video | 0-6,139 | 0-6,139 | 0-6,139 | noise (the description's scroll; once in twelve runs) |
+| carbon-batocera grid | 0-3,275 | 3,246-3,275 | 2,731-3,276 | noise (the selected tile's animation: every run differs from every other) |
+| ckau-book system, grid | 0-56,795 | 0-48,254 | 0-56,814 | noise (an old and a new run identical) |
+| knulli detailed | 182-195 | 108-194 | 155-195 | noise (a 20x15 animated corner icon) |
+| knulli grid | 5,899-5,945 | 5,676-5,945 | 0-5,945 | noise |
+
+The only stable difference of the first three passes was every main
+menu's footer, the version text (`V0.1.0-1249955` against
+`V0.1.0-E3A7304`, 336 to 2,939 pixels): the next passes were built with
+the same `MISTERSTATION_GIT_SHA`. The earlier sweep of the wave that
+counted 15 differing screens (against a point of the wave before its
+review fixes) also listed art-book's detailed view and retrorama's grid
+(416 K pixels): neither differs in any run here, nor in three runs of
+`c98ac82` (the appended commands before `1f17c66`), so they were
+capture timing too. Off ARM this sweep checks the flat layers, the
+column gradients, the appended commands and `frame_is_prev`; the NEON
+`GL_LINEAR` loop is ARMv7 only (its tests compare it with the scalar
+twins under qemu-arm) and the half-size motion frames run only with the
+menu core. Each pass took about 6 minutes (70 runs, three at a time).
 
 ### Video key (MiSTer compositor)
 

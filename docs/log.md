@@ -2,6 +2,7 @@
 
 ## 2026-11-21
 * **Update**: [launch notes](porting/batocera-launch.md) "Evaluating constructs": a placeholder in a duplication's target (`>&%X%`) takes only harmless values (bash 5.2 expands `>&word` twice).
+* **Update**: [backend notes](porting/backend-native.md) "Flat layers, column gradients and appended commands (1080p)": the software-renderer sweep of the 1080p wave's tip against `1249955c` (six passes of each binary): no screen changed, 13 noisy screens (capture timing) with every old-new difference inside the noise, the version footer as the only stable difference, the earlier sweep's art-book detailed and retrorama grid not reproduced.
 
 ## 2026-11-20
 * **Update**: [backend notes](porting/backend-native.md) "Half-size motion frames" and the appended commands' paragraph: after the rebase on P1080-2 to P1080-5, every half-size frame shown clears `frame_is_prev` (the frame that ends a motion is repainted whole, nothing drawn over the stale frame), and half-size flips are paced like full-size ones.
