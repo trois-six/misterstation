@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T09:58:55Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T18:41:17Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -256,7 +256,7 @@ before a push, after `just verify`) and in the release workflow.
 | `just deny` (`deny.toml`) | `just ci` | cargo-deny on every feature and the three targets: licenses compatible with the MIT binary (permissive only), RustSec advisories (unmaintained and yanked too; `chrono`'s unmaintained notice ignored with its reason), OpenSSL and `native-tls` banned (TLS is rustls and ring), duplicate crates as warnings (the small ones that cannot be unified skipped, so the warnings name the heavy ones), crates.io as the only source | ~2 s (+ the advisory database fetch) |
 | unsafe allow-list (`tests/unsafe_allowlist.rs`) | `just ci` | each listed file's `unsafe` count: above fails (new unsafe), below fails until the number is lowered (see CLAUDE.md, "Unsafe code"); it was already a per-file ratchet, so no baseline file | ~1 s |
 | `just guard-check` | `just ci` | the baseline files below are well formed | < 1 s |
-| `clippy-pedantic` | `just guard` | the warnings of clippy's pedantic group on every target of the default build, counted per lint: a lint's count may not rise, a new lint fails | 1 min warm, 2.5 min with its build (11,091 warnings, 75 lints on integration/2026-11-21) |
+| `clippy-pedantic` | `just guard` | the warnings of clippy's pedantic group on every target of the default build, counted per lint: a lint's count may not rise, a new lint fails; `doc_markdown` takes the proper names listed in `clippy.toml` (`doc-valid-idents`: MiSTer, Main_MiSTer, RetroPie, FFmpeg...) as words, not as code wanting backticks | 1 min warm, 2.5 min with its build (11,091 warnings, 75 lints on integration/2026-11-21; 9,804 once `clippy.toml` named the proper names, `doc_markdown` down from 1,391 to 107) |
 | `dead-code` | `just guard` | the items `scripts/dead-code-probe.sh` reports (below), by file, kind, name and tags (lines left out, so an edit above an item moves nothing): a new dead item fails | 2.5 min (155 items on integration/2026-11-21) |
 | `alloc` | `just guard` | the per-frame allocation tests (`ALLOC_TESTS`, or `GUARD_ALLOC_TESTS`: `animated_frames_allocate_nothing`), feature `perf-stats`, each test run alone (the counting allocator counts every thread): pass or fail, no baseline; skipped while none is in the tree (not a missing tool: `GUARD_REQUIRE` leaves that skip alone) | 5 min with its build, seconds warm (passes on integration/2026-11-21) |
 | `idle` | `just guard` | free when unused (CLAUDE.md): the default binary idle on the reference fixture home under Xvfb, measured after 8 s for 5 s: threads and open descriptors (exact), wakeups (context switches) per second, CPU time per second and resident memory (25 %, measured again once before failing; only shown on a CI runner, whose machine is not the baseline's) | 30 s (build warm), 3 min with it; on integration/2026-11-21 3 threads, 7 descriptors, about 540 wakeups per second (the main loop's frames), 18 ms of CPU per second, 31 MB |

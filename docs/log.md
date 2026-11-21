@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-21
+* **Update**: [development guide](development.md) "Regression guards": `clippy-pedantic`'s `doc_markdown` takes the proper names of `clippy.toml` (`doc-valid-idents`) as words (1,391 warnings down to 107), the counts after the guard fixes.
 * **Update**: [compositor notes](porting/mister-fpga.md) "Even frame pacing (P1080-5)": the final board campaign (the pace locked low: menus at 15-20 fps, ARTFLIX 24.8 and 26.7 fps, carbon on four refreshes) and the hysteresis redesign (up on the fifth slowest of sixteen frames or three in a row, down after six frames in a row with the margin or all but two of the window, a fresh start after an idle program, tries of one refresh less with a growing wait), the simulated traces against the previous rule, the costs and what to check on the board.
 * **Update**: [launch notes](porting/batocera-launch.md), [save states notes](porting/batocera-save-states-viewers.md): Batocera's appended launch arguments: ` -monitor N` after `--monitor N` when the command holds ` -system ` (L18), and on a Batocera installation the save-state arguments `-state_slot`, `-state_file`, `-autosave` (K6) through an appended `%STATE_ARGS%` (SEC-7 escaping kept); Batocera's RetroArch copies and MD5 checks left out pending an owner decision.
 * **Update**: [screensaver notes](porting/batocera-screensaver-video.md) "Suspend (SV9)": the `suspend` screensaver type, offered where the system can suspend, `black` elsewhere; Batocera bug fixed: the screensaver really ends after the resume.
