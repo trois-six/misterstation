@@ -5,10 +5,10 @@
  "tolerance": 0,
  "unit": "items",
  "taken": {
-  "commit": "6bb4402e",
-  "at": "2026-11-21T00:19:21Z",
+  "commit": "d131d9e6",
+  "at": "2026-11-21T18:46:07Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "seeded from integration/2026-11-21 (e3a73046); to be taken again at the end of the performance wave"
+  "note": "seeded from integration/2026-11-21 (e3a73046), lowered on guard-fixes; to be taken again at the end of the performance wave"
  },
  "values": {
   "src/app/api_system.rs variants GameSettings [tests]": 1,
@@ -22,8 +22,6 @@
   "src/app/api_system.rs variants VideoFilters": 1,
   "src/app/custom_features.rs function shell_quote [tests]": 1,
   "src/app/file_data.rs function command_line [tests]": 1,
-  "src/app/file_data.rs method get_system_env_data [tests]": 1,
-  "src/app/file_data.rs unused imports Expansion [tests]": 1,
   "src/app/file_data.rs unused imports Refused": 1,
   "src/app/file_data.rs unused imports es_escaped_path [tests]": 1,
   "src/app/file_data.rs variant FileAdded": 1,
