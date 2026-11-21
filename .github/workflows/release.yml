@@ -304,6 +304,9 @@ jobs:
           # shellcheck disable=SC2086 # a list of package names
           sudo apt-get install -y --no-install-recommends $HOST_TEST_PACKAGES qemu-user rsync
           pipx install "ziglang==$ZIG_VERSION"
+          # the measures' pinned toolchain (tools/guard/toolchain)
+          rustup toolchain install "$(cat tools/guard/toolchain)" --profile minimal --no-self-update \
+            -c clippy,llvm-tools -t armv7-unknown-linux-musleabihf
           # the fuzz targets: libFuzzer needs nightly
           rustup toolchain install nightly --profile minimal --no-self-update
           cargo install --locked "cargo-fuzz@$CARGO_FUZZ_VERSION"

@@ -4,9 +4,9 @@
 # private repositories, 2-vCPU Linux runners. The integrator runs the whole
 # verification list locally (`just verify`) before every push to main, so
 # this is a safety net for pull requests, kept under 5 minutes of wall
-# time with about a minute left for the cheap regression guards to come
-# (`just guard`): rustfmt, the unsafe allow-list, cargo-deny (deny.toml) and
-# clippy of the default build (every target type-checked, nothing linked or
+# time, the cheap regression guards included (a few seconds; the heavy ones
+# are `just guard`): rustfmt, the unsafe allow-list, cargo-deny (deny.toml),
+# the guard baselines' format and clippy of the default build (every target type-checked, nothing linked or
 # run). The test suite, the
 # ARM targets and the optional features run in the release workflow.
 # Minutes per run and per month: docs/development.md ("Continuous
