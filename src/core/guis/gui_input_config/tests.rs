@@ -639,7 +639,6 @@ fn ok_in_mister_mode_also_writes_main_s_mapping() {
     use crate::app::mister::system::input_map::MainMap;
     use crate::app::mister::system::input_map::convert::system_map_from_es;
     use crate::core::input_manager::mister_map;
-    use std::time::{Duration, Instant};
     type Loading = GuiLoading<std::io::Result<mister_map::Saved>>;
     let _lock = test_util::settings_lock();
     let _dir = setup(Some(&file_with(XBOX_360)), vec![xbox(0)]);
@@ -656,13 +655,17 @@ fn ok_in_mister_mode_also_writes_main_s_mapping() {
         || window::peek_gui().is_some_and(|top| top.borrow().as_any().is::<Loading>());
     assert!(top_is_loading());
     assert!(log.borrow().is_empty());
-    let start = Instant::now();
-    while top_is_loading() {
-        assert!(start.elapsed() < Duration::from_secs(10), "saving hangs");
-        window::update(16);
-        window::flush_deferred();
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            if !top_is_loading() {
+                return true;
+            }
+            window::update(16);
+            window::flush_deferred();
+            false
+        }),
+        "saving hangs"
+    );
     // written, the callback ran, then the message box replaced the screen
     assert_eq!(*log.borrow(), ["ok stack=1"]);
     assert_eq!(window::get_gui_stack_size(), 1);

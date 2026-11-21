@@ -1053,7 +1053,7 @@ mod tests {
         let quit = AtomicBool::new(false);
         assert!(ring.push(&[2000; 48_000], 0, &quit));
         ring.start();
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + crate::test_support::WAIT;
         while !lock(&WRITTEN).contains(&3000) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(5));
         }

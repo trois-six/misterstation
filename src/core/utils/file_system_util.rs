@@ -2081,14 +2081,14 @@ mod tests {
             std::fs::create_dir(format!("{base}/{media}")).unwrap();
         }
         preload_file_system_cache(&base);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        while !["images", "videos", "manuals"]
-            .iter()
-            .all(|m| is_directory_cached(&format!("{base}/{m}")))
-        {
-            assert!(std::time::Instant::now() < deadline, "not preloaded");
-            std::thread::yield_now();
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                ["images", "videos", "manuals"]
+                    .iter()
+                    .all(|m| is_directory_cached(&format!("{base}/{m}")))
+            }),
+            "not preloaded"
+        );
         // a second call does nothing
         assert!(!lock(&PRELOADED).insert(base.clone()));
         preload_file_system_cache("");

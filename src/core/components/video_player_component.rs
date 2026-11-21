@@ -401,12 +401,13 @@ mod tests {
         let mut player = Command::new("sleep").arg("10").spawn().unwrap();
         player.kill().unwrap();
         KILLED.with_borrow_mut(|killed| killed.push(player));
-        let start = std::time::Instant::now();
-        while KILLED.with_borrow(|k| !k.is_empty()) && start.elapsed().as_secs() < 10 {
-            reap_killed();
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        assert!(KILLED.with_borrow(Vec::is_empty));
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                reap_killed();
+                KILLED.with_borrow(Vec::is_empty)
+            }),
+            "the killed player was not reaped"
+        );
         assert_eq!(other.wait_with_output().unwrap().status.code(), Some(3));
     }
 

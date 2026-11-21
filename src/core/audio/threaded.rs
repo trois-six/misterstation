@@ -474,10 +474,11 @@ mod tests {
     }
 
     fn wait_paused(dev: &dyn AudioDevice) {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while dev.status() != AudioStatus::Paused && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || dev.status()
+                == AudioStatus::Paused),
+            "the device did not pause"
+        );
     }
 
     #[test]
@@ -509,18 +510,20 @@ mod tests {
 
     static SLOW_ENTERED: AtomicBool = AtomicBool::new(false);
     static SLOW_RELEASE: AtomicBool = AtomicBool::new(false);
+    static SLOW_LEFT: AtomicBool = AtomicBool::new(false);
     static SLOW_CALLS: AtomicUsize = AtomicUsize::new(0);
 
-    /// Blocks (a read from a stalled disk) until released, then asks to
-    /// pause.
+    /// Blocks (a read from a stalled disk) until released (60 s at most),
+    /// then asks to pause.
     fn slow(stream: &mut [u8]) -> bool {
         stream.fill(0);
         SLOW_CALLS.fetch_add(1, Ordering::SeqCst);
         SLOW_ENTERED.store(true, Ordering::SeqCst);
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + Duration::from_secs(60);
         while !SLOW_RELEASE.load(Ordering::SeqCst) && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(1));
         }
+        SLOW_LEFT.store(true, Ordering::SeqCst);
         false
     }
 
@@ -536,17 +539,16 @@ mod tests {
         };
         let mut dev = open(&spec, slow, || Ok(Box::new(NullSink::new(44100)))).unwrap();
         dev.pause(false);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !SLOW_ENTERED.load(Ordering::SeqCst) && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(1));
-        }
-        assert!(SLOW_ENTERED.load(Ordering::SeqCst));
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || SLOW_ENTERED
+                .load(Ordering::SeqCst)),
+            "the callback was not called"
+        );
         // the callback is stalled: querying and resuming the device don't
-        // wait for it
-        let start = Instant::now();
+        // wait for it (they would return only once it left)
         assert_eq!(dev.status(), AudioStatus::Playing);
         dev.pause(false);
-        assert!(start.elapsed() < Duration::from_secs(5));
+        assert!(!SLOW_LEFT.load(Ordering::SeqCst), "waited for the callback");
         SLOW_RELEASE.store(true, Ordering::SeqCst);
         // the callback asked to pause, but the device was resumed while it
         // ran: it is called once more, and pauses then
@@ -622,10 +624,11 @@ mod tests {
         wait_paused(&a);
         wait_paused(&b);
         // the last chunks queued are written after the pauses
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while lock(&written).len() < 3 * 128 && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || lock(&written).len()
+                >= 3 * 128),
+            "the last chunks were not written"
+        );
         drop(a);
         assert!(lock(&RUNNING).is_some(), "b still uses the output");
         drop(b);
@@ -765,10 +768,13 @@ mod tests {
         .unwrap();
         dev.pause(false);
         wait_paused(dev.as_ref());
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while lock(&writes).iter().sum::<usize>() < 4 * 441 && Instant::now() < deadline {
-            thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || lock(&writes)
+                .iter()
+                .sum::<usize>()
+                >= 4 * 441),
+            "not all chunks were written"
+        );
         drop(dev);
         join_pending();
         let writes = lock(&writes).clone();

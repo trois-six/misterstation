@@ -809,7 +809,7 @@ mod tests {
     #[test]
     fn missing_file_fails() {
         let s = Session::open("/nonexistent/file.mp4");
-        assert_eq!(s.wait_opened(Duration::from_secs(5)), Phase::Failed);
+        assert_eq!(s.wait_opened(crate::test_support::WAIT), Phase::Failed);
     }
 
     #[test]
@@ -817,7 +817,7 @@ mod tests {
         // a playing session whose frames nobody takes: its thread waits for
         // a free frame; joining it must not hang
         let s = Session::open(&fixture("red_blue_64x48.mp4"));
-        let Phase::Opened(_) = s.wait_opened(Duration::from_secs(5)) else {
+        let Phase::Opened(_) = s.wait_opened(crate::test_support::WAIT) else {
             panic!("not opened: {:?}", s.phase());
         };
         s.play(32, 24, None);
@@ -844,7 +844,7 @@ mod tests {
     #[test]
     fn decodes_scales_paces_and_loops() {
         let s = Session::open(&fixture("red_blue_64x48.mp4"));
-        let Phase::Opened(info) = s.wait_opened(Duration::from_secs(5)) else {
+        let Phase::Opened(info) = s.wait_opened(crate::test_support::WAIT) else {
             panic!("not opened: {:?}", s.phase());
         };
         assert_eq!((info.width, info.height, info.has_audio), (64, 48, 1));
@@ -852,7 +852,7 @@ mod tests {
 
         // decode at half size, no audio
         s.play(32, 24, None);
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + crate::test_support::WAIT;
         let mut first: Option<[u8; 4]> = None;
         while first.is_none() && Instant::now() < deadline {
             s.show_due_frame(|f| {
@@ -927,7 +927,7 @@ mod tests {
     fn a_start_time_skips_the_beginning_of_each_playback() {
         let s = Session::open(&fixture("red_blue_64x48.mp4"));
         assert!(matches!(
-            s.wait_opened(Duration::from_secs(5)),
+            s.wait_opened(crate::test_support::WAIT),
             Phase::Opened(_)
         ));
         // Batocera's playlists start 0.7 s in; here 1 s: the blue half
@@ -966,13 +966,13 @@ mod tests {
     fn audio_reaches_the_ring() {
         let s = Session::open(&fixture("red_blue_64x48.mp4"));
         assert!(matches!(
-            s.wait_opened(Duration::from_secs(5)),
+            s.wait_opened(crate::test_support::WAIT),
             Phase::Opened(_)
         ));
         let ring = AudioRing::new();
         ring.start();
         s.play(16, 12, Some(ring.clone()));
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + crate::test_support::WAIT;
         let mut pulled = 0;
         let mut buf = vec![0u8; 4096];
         while s.phase() != Phase::Ended && Instant::now() < deadline {
@@ -1000,12 +1000,12 @@ mod tests {
     fn the_sound_is_read_ahead_of_the_pictures() {
         let s = Session::open(&fixture("red_blue_64x48.mp4"));
         assert!(matches!(
-            s.wait_opened(Duration::from_secs(5)),
+            s.wait_opened(crate::test_support::WAIT),
             Phase::Opened(_)
         ));
         let ring = AudioRing::new();
         s.play(16, 12, Some(ring.clone()));
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + crate::test_support::WAIT;
         while (s.queued() < QUEUE_FRAMES || ring.len() < audio_out::AHEAD_FRAMES * 2)
             && Instant::now() < deadline
         {
@@ -1024,12 +1024,12 @@ mod tests {
     #[test]
     fn mpeg4_avi() {
         let s = Session::open(&fixture("green_64x48.avi"));
-        let Phase::Opened(info) = s.wait_opened(Duration::from_secs(5)) else {
+        let Phase::Opened(info) = s.wait_opened(crate::test_support::WAIT) else {
             panic!("not opened");
         };
         assert_eq!((info.width, info.height, info.has_audio), (64, 48, 0));
         s.play(64, 48, None);
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + crate::test_support::WAIT;
         let mut px = None;
         while px.is_none() && Instant::now() < deadline {
             s.show_due_frame(|f| px = Some(rgba_at(f, 32, 24)));

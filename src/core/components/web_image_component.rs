@@ -570,12 +570,16 @@ mod tests {
     }
 
     fn pump(c: &mut WebImageComponent) {
-        let start = Instant::now();
-        while c.request.is_some() {
-            assert!(start.elapsed() < Duration::from_secs(20));
-            std::thread::sleep(Duration::from_millis(5));
-            c.update(16);
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                if c.request.is_none() {
+                    return true;
+                }
+                c.update(16);
+                false
+            }),
+            "the download did not end"
+        );
     }
 
     #[test]
@@ -722,14 +726,11 @@ mod tests {
         // event is process-wide: the workers of tests running in parallel
         // may wake it first, and their frames do not take it as the test
         // lock is held here)
-        let start = std::time::Instant::now();
+        let start = Instant::now();
         while c.request.is_some() {
-            assert!(
-                start.elapsed() < std::time::Duration::from_secs(20),
-                "woken"
-            );
+            assert!(start.elapsed() < crate::test_support::WAIT, "woken");
             let fd = power_saver::refresh_eventfd().unwrap();
-            assert!(crate::core::sys::poll_in(fd, 20_000).unwrap(), "woken");
+            assert!(crate::core::sys::poll_in(fd, 30_000).unwrap(), "woken");
             // the backend reports the wake-up, draining the descriptor
             // (only this test can), then the frame takes the event (taken
             // already when another thread's push signalled the descriptor

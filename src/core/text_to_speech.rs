@@ -1163,9 +1163,8 @@ mod tests {
     /// Pulls the device until the utterance's end is posted; returns the
     /// left channel's bytes.
     fn play_to_end() -> Vec<u8> {
-        let deadline = Instant::now() + Duration::from_secs(10);
         let mut left = Vec::new();
-        loop {
+        let ended = crate::test_support::wait_until(crate::test_support::WAIT, || {
             let cb = CALLBACK.lock().unwrap().expect("output open");
             let mut buf = vec![0x55u8; 64];
             let more = cb(&mut buf);
@@ -1175,12 +1174,13 @@ mod tests {
             }
             if let Some(mut posted) = window::take_posted() {
                 window::process_posted_functions(&mut posted);
-                return left;
+                return true;
             }
             assert!(more, "paused before the end");
-            assert!(Instant::now() < deadline, "no end of stream");
-            std::thread::sleep(Duration::from_millis(5));
-        }
+            false
+        });
+        assert!(ended, "no end of stream");
+        left
     }
 
     fn samples_text(left: &[u8]) -> String {

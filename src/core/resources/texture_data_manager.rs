@@ -623,7 +623,6 @@ impl Default for TextureDataManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, Instant};
 
     fn shared() -> Arc<TextureDataShared> {
         Arc::new(TextureDataShared::default())
@@ -688,13 +687,13 @@ mod tests {
         missing.init_from_path("/nonexistent.png");
         loader.load(tex.shared());
         loader.load(missing.shared());
-        let start = Instant::now();
-        while (tex.load_status() == LoadStatus::Loading
-            || missing.load_status() == LoadStatus::Loading)
-            && start.elapsed() < Duration::from_secs(10)
-        {
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                tex.load_status() != LoadStatus::Loading
+                    && missing.load_status() != LoadStatus::Loading
+            }),
+            "still loading"
+        );
         assert_eq!(tex.load_status(), LoadStatus::Loaded);
         assert_eq!(missing.load_status(), LoadStatus::Failed);
         assert_eq!((tex.width(), tex.height()), (8, 4));

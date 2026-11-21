@@ -993,7 +993,7 @@ impl Drop for TextureResource {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, Instant};
+    use std::time::Duration;
 
     fn write_png(path: &std::path::Path, w: u32, h: u32) {
         let img = image::RgbaImage::from_pixel(w, h, image::Rgba([1, 2, 3, 255]));
@@ -1250,11 +1250,10 @@ mod tests {
 
     /// Binds `tex` until its (asynchronous) reload is done.
     fn bind_when_loaded(tex: &TextureResource) {
-        let start = Instant::now();
-        while !tex.bind() {
-            assert!(start.elapsed() < Duration::from_secs(10), "not reloaded");
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || tex.bind()),
+            "not reloaded"
+        );
     }
 
     #[test]
@@ -1434,10 +1433,11 @@ mod tests {
         let _lock = crate::core::test_lock::lock();
         let dir = tempfile::tempdir().unwrap();
         let wait_loaded = |t: &TextureResource| {
-            let start = Instant::now();
-            while !t.update_texture_size() && start.elapsed() < Duration::from_secs(10) {
-                std::thread::sleep(Duration::from_millis(1));
-            }
+            assert!(
+                crate::test_support::wait_until(crate::test_support::WAIT, || t
+                    .update_texture_size()),
+                "not loaded"
+            );
         };
 
         let a = dir.path().join("a.png");
@@ -1485,17 +1485,18 @@ mod tests {
         let png = dir.path().join("c.png");
         write_png(&png, 5, 3);
         let t = TextureResource::get(png.to_str().unwrap(), false, false, true, false);
-        let start = Instant::now();
-        while !t.update_texture_size() && start.elapsed() < Duration::from_secs(10) {
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || t.update_texture_size()),
+            "not loaded"
+        );
         assert_eq!(t.get_size(), Vec2i::new(5, 3));
 
         let missing = TextureResource::get("/nonexistent/x.png", false, false, true, false);
-        let start = Instant::now();
-        while !missing.update_texture_size() && start.elapsed() < Duration::from_secs(10) {
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || missing
+                .update_texture_size()),
+            "not failed"
+        );
         assert_eq!(missing.get_size(), Vec2i::new(0, 0));
         // Failed textures bind the blank texture.
         assert!(!missing.bind());

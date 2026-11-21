@@ -1062,18 +1062,22 @@ mod tests {
         let mut p = VideoVlcComponent::player();
         p.start_video(&mut v);
         let rendering = |p: &VideoVlcComponent| p.context.as_ref().is_some_and(|c| c.frames() > 0);
-        let start = std::time::Instant::now();
-        while !rendering(&p) && start.elapsed().as_secs() < 10 {
-            p.handle_parsing(&mut v);
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
-        assert!(rendering(&p), "libVLC rendered no frame");
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                if rendering(&p) {
+                    return true;
+                }
+                p.handle_parsing(&mut v);
+                false
+            }),
+            "libVLC rendered no frame"
+        );
         drop(p);
         let (tx, rx) = std::sync::mpsc::channel();
         VideoVlcComponent::post_cleanup_task(Box::new(move || {
             let _ = tx.send(());
         }));
-        rx.recv_timeout(std::time::Duration::from_secs(10))
+        rx.recv_timeout(crate::test_support::WAIT)
             .expect("the cleanup thread stopped the player");
         settings::set_bool("VideoAudio", true);
     }
@@ -1088,7 +1092,7 @@ mod tests {
         VideoVlcComponent::post_cleanup_task(Box::new(move || {
             let _ = tx.send(());
         }));
-        rx.recv_timeout(std::time::Duration::from_secs(10))
+        rx.recv_timeout(crate::test_support::WAIT)
             .expect("the cleanup worker ran the next task");
     }
 
@@ -1115,10 +1119,7 @@ mod tests {
             .unwrap()
             .join()
             .unwrap();
-        assert_eq!(
-            rx.recv_timeout(std::time::Duration::from_secs(10)),
-            Ok(true)
-        );
+        assert_eq!(rx.recv_timeout(crate::test_support::WAIT), Ok(true));
     }
 
     /// Plays a real clip through libVLC (skipped when libVLC cannot start,
@@ -1137,9 +1138,8 @@ mod tests {
         c.set_resize(64.0, 48.0);
         c.set_video(&fixture("red_blue_64x48.mp4"));
         c.on_show();
-        let start = std::time::Instant::now();
         let mut red = false;
-        while start.elapsed().as_secs() < 10 && !red {
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
             c.update(16);
             c.render(&Transform::IDENTITY);
             let frame = rec.frame();
@@ -1153,8 +1153,8 @@ mod tests {
                     red = (px >> 16) & 0xFF > 200 && px & 0xFF < 60;
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(16));
-        }
+            red
+        });
         assert!(red, "no red frame from libVLC");
         c.on_hide();
         assert!(!c.is_playing());
@@ -1191,9 +1191,8 @@ mod tests {
         c.set_resize(256.0, 192.0);
         c.set_video(media.to_str().unwrap());
         c.on_show();
-        let start = std::time::Instant::now();
         let mut white = false;
-        while start.elapsed().as_secs() < 10 && !white {
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
             c.update(16);
             c.render(&Transform::IDENTITY);
             let frame = rec.frame();
@@ -1207,8 +1206,8 @@ mod tests {
                     r > 200 && g > 200 && b > 200
                 });
             }
-            std::thread::sleep(std::time::Duration::from_millis(16));
-        }
+            white
+        });
         c.on_hide();
         settings::set_bool("VideoAudio", true);
         assert!(white, "libVLC drew no subtitle");

@@ -358,14 +358,18 @@ fn a_video_extra_plays_its_file() {
     let expected = (64, 48);
     let c = &extras[0];
     c.borrow_mut().on_show();
-    let start = std::time::Instant::now();
-    while !video(c).is_playing() && start.elapsed() < std::time::Duration::from_secs(10) {
-        c.borrow_mut().update(16);
-        c.borrow_mut().render(&Transform::IDENTITY);
-        let _ = rec.frame();
-        std::thread::sleep(std::time::Duration::from_millis(8));
-    }
-    assert!(video(c).is_playing());
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            if video(c).is_playing() {
+                return true;
+            }
+            c.borrow_mut().update(16);
+            c.borrow_mut().render(&Transform::IDENTITY);
+            let _ = rec.frame();
+            false
+        }),
+        "the video did not start"
+    );
     assert_eq!(video(c).video().video_size(), expected);
     c.borrow_mut().on_hide();
     assert!(!video(c).is_playing());

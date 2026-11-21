@@ -203,11 +203,11 @@ mod tests {
         .unwrap();
         raise_in_process(libc::SIGWINCH).unwrap();
         // delivered to some thread of the process
-        let start = std::time::Instant::now();
-        while !FLAG.load(Ordering::SeqCst) {
-            assert!(start.elapsed().as_secs() < 10, "signal not delivered");
-            std::thread::yield_now();
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || FLAG
+                .load(Ordering::SeqCst)),
+            "signal not delivered"
+        );
         assert!(wake.take().is_some());
         assert!(
             catch(

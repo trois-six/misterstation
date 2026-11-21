@@ -848,14 +848,14 @@ mod tests {
         }
     }
 
-    /// Renders frames until `until` is true or 10 s passed.
+    /// Renders frames until `until` is true or `test_support::WAIT` passed.
     fn pump(
         c: &mut VideoComponent,
         rec: &Recorder,
         mut until: impl FnMut(&mut VideoComponent, &[renderer::DrawCmd]) -> bool,
     ) -> bool {
         let start = Instant::now();
-        while start.elapsed() < Duration::from_secs(10) {
+        while start.elapsed() < crate::test_support::WAIT {
             c.update(16);
             c.render(&Transform::IDENTITY);
             let frame = rec.frame();
@@ -1077,7 +1077,7 @@ mod tests {
         let mut buffers = std::collections::HashSet::new();
         let mut frames = 0;
         let start = Instant::now();
-        while buffers.len() < 4 && start.elapsed() < Duration::from_secs(10) {
+        while buffers.len() < 4 && start.elapsed() < crate::test_support::WAIT {
             clear_request();
             c.update(16);
             if is_requested() {
@@ -1171,7 +1171,7 @@ mod tests {
         // the decoder fills its queue, then sleeps until a command (it
         // used to wake every 50 ms)
         let m = media(&c);
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + crate::test_support::WAIT;
         let mut queued = usize::MAX;
         while m.queued() != queued && Instant::now() < deadline {
             queued = m.queued();

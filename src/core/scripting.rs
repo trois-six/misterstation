@@ -565,16 +565,12 @@ mod tests {
         home
     }
 
-    /// Waits (up to 5 s) for the background scripts to write `path`.
+    /// Waits (up to [`WAIT`](crate::test_support::WAIT)) for the
+    /// background scripts to write `path`.
     fn wait_for(path: &str, expected: &str) -> String {
-        for _ in 0..500 {
-            if let Ok(text) = std::fs::read_to_string(path)
-                && text == expected
-            {
-                return text;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
+            std::fs::read_to_string(path).is_ok_and(|text| text == expected)
+        });
         std::fs::read_to_string(path).unwrap_or_default()
     }
 
@@ -648,19 +644,24 @@ mod tests {
             &format!("{scripts}/a.sh"),
             "echo to-stdout; echo to-stderr >&2; exit 3",
         );
+        // b.sh blocks until the test opens its gate (capped at 60 s):
+        // an event that waited for it would find `out` written
+        let gate = format!("{home}/gate");
         script(
             &format!("{scripts}/b.sh"),
-            &format!("sleep 1; echo \"$1:$2:$3:$4\" > {out}"),
+            &format!(
+                "i=0; while [ ! -e {gate} ] && [ $i -lt 6000 ]; do sleep 0.01; i=$((i+1)); done\n\
+                 echo \"$1:$2:$3:$4\" > {out}"
+            ),
         );
 
-        let start = std::time::Instant::now();
         assert_eq!(
             fire_event("game-select", &["snes", "/r/a.sfc", "A", "input"]),
             0
         );
-        // the UI thread did not wait for b.sh's second
-        assert!(start.elapsed() < std::time::Duration::from_millis(800));
+        // the UI thread did not wait for b.sh
         assert!(!std::path::Path::new(&out).exists());
+        std::fs::write(&gate, "").unwrap();
         assert_eq!(
             wait_for(&out, "snes:/r/a.sfc:A:input\n"),
             "snes:/r/a.sfc:A:input\n"
@@ -678,15 +679,13 @@ mod tests {
 
         // the main loop's idle path reaps the ended scripts (no zombies
         // until the next event)
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-        loop {
-            reap_children();
-            if CHILDREN.load(std::sync::atomic::Ordering::Acquire) == 0 {
-                break;
-            }
-            assert!(std::time::Instant::now() < deadline, "not reaped");
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                reap_children();
+                CHILDREN.load(std::sync::atomic::Ordering::Acquire) == 0
+            }),
+            "not reaped"
+        );
         assert!(lock().as_ref().unwrap().children.is_empty());
     }
 

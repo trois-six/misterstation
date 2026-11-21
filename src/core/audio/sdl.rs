@@ -468,14 +468,11 @@ mod tests {
             }
         };
         out.pause(false);
-        let start = std::time::Instant::now();
-        while OUTPUT_CALLS.load(std::sync::atomic::Ordering::SeqCst) < 2
-            && start.elapsed() < std::time::Duration::from_secs(5)
-        {
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+        let called = crate::test_support::wait_until(crate::test_support::WAIT, || {
+            OUTPUT_CALLS.load(std::sync::atomic::Ordering::SeqCst) >= 2
+        });
         drop(out);
-        assert!(OUTPUT_CALLS.load(std::sync::atomic::Ordering::SeqCst) >= 2);
+        assert!(called, "the output callback was not called twice");
     }
 
     #[test]

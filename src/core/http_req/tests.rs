@@ -103,11 +103,11 @@ fn server() -> String {
 }
 
 fn finish(req: &mut HttpReq) -> Status {
-    let start = Instant::now();
-    while req.status() == Status::InProgress {
-        assert!(start.elapsed() < Duration::from_secs(20));
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || req.status()
+            != Status::InProgress),
+        "the request did not end"
+    );
     req.status()
 }
 
@@ -207,7 +207,8 @@ fn stalled_transfers_time_out() {
             Err(Failure::io("Timeout was reached")),
             "{head:?}"
         );
-        assert!(start.elapsed() < Duration::from_secs(10));
+        // not the 60 s of `READ_TIMEOUT`
+        assert!(start.elapsed() < crate::test_support::WAIT);
     }
     assert_eq!(READ_TIMEOUT, Duration::from_secs(60));
 }
