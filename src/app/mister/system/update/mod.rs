@@ -3,7 +3,9 @@
 //! Downloader (and Update_All) stay usable afterwards (decisions,
 //! "Updates"; study, "Updates", waves 6 and 7).
 //!
-//! * [`config`]: `downloader.ini` and its drop-ins.
+//! * [`config`]: `downloader.ini` and its drop-ins; [`catalog`]: the
+//!   optional databases OPTIONAL DATABASES offers; [`ini_edit`]: their
+//!   sections added to and removed from `downloader.ini`.
 //! * [`db`]: a database (`db.json`/`db.json.zip`), validated.
 //! * [`filter`]: download filters.
 //! * [`paths`]: where entries go (SD card, system folder, external drives).
@@ -21,6 +23,7 @@
 //! through a progress card and hands the result to the UI thread. When no
 //! update is running there is no thread, file descriptor or timer.
 
+pub mod catalog;
 pub mod check;
 pub mod clock;
 pub mod config;
@@ -28,6 +31,7 @@ pub mod db;
 pub mod fetch;
 pub mod filter;
 pub mod importer;
+pub mod ini_edit;
 pub mod json;
 #[cfg(any(feature = "mister-linux-update", test))]
 pub mod linux;

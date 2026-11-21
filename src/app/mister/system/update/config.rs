@@ -24,9 +24,9 @@
 //!   sections only (`[MiSTer]` or `[distribution_mister]` is an error); a
 //!   database already defined earlier is skipped.
 //!
-//! Nothing here writes the files: the menus that enable or disable
-//! databases will edit them with the format-preserving approach of
-//! `ini.rs` (not part of this wave).
+//! Nothing here writes the files: OPTIONAL DATABASES adds and removes
+//! database sections through `ini_edit.rs`, which edits the text in place
+//! and checks the result with [`read_text`].
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -200,6 +200,9 @@ struct IniFile {
     sections: Vec<(String, Vec<(String, String)>)>,
     /// `(section, line, first line)` of skipped repeated headers.
     repeated: Vec<(String, usize, usize)>,
+    /// Every header line (`DEFAULT` and repeated ones too): its index
+    /// (from 0, the lines of `str::lines`) and its section name as written.
+    headers: Vec<(usize, String)>,
 }
 
 impl IniFile {
@@ -263,6 +266,7 @@ fn parse_ini(text: &str, file: &Path) -> Result<IniFile, ConfigError> {
         {
             let header = &stripped[1..close];
             cont = None;
+            ini.headers.push((n, header.to_owned()));
             if header == "DEFAULT" {
                 cur = Cur::Default;
                 continue;
@@ -384,16 +388,31 @@ fn valid_base_path(path: &str, key: &str) -> Result<String, ConfigError> {
     Ok(p)
 }
 
+/// The section headers of an INI text, as `configparser` finds them (an
+/// indented `[x]` continuing a value is not one): `(line index from 0,
+/// section name as written)`, `DEFAULT` and repeated headers included.
+/// An error when `configparser` would refuse the text.
+pub fn section_headers(text: &str, file: &Path) -> Result<Vec<(usize, String)>, ConfigError> {
+    parse_ini(text, file).map(|ini| ini.headers)
+}
+
 /// Reads `ini_path` (and its drop-ins) as Downloader does. `base` is
 /// `/media/fat` (Downloader's `base_path` default); a missing main file
 /// gives the defaults with Distribution's database.
 pub fn read(ini_path: &Path, base: &str) -> Result<Config, ConfigError> {
-    let mut config = Config::defaults(base, ini_path.to_path_buf());
     let text = match std::fs::read(ini_path) {
         Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
         Err(_) => String::new(),
     };
-    let ini = parse_ini(&text, ini_path)?;
+    read_text(ini_path, &text, base)
+}
+
+/// [`read`] with `text` as the content of `ini_path` (its drop-ins are
+/// read from the disk): what Downloader would run with once `text` is
+/// written there.
+pub fn read_text(ini_path: &Path, text: &str, base: &str) -> Result<Config, ConfigError> {
+    let mut config = Config::defaults(base, ini_path.to_path_buf());
+    let ini = parse_ini(text, ini_path)?;
 
     for (header, _, _) in &ini.repeated {
         if header.eq_ignore_ascii_case("mister") {
@@ -813,6 +832,28 @@ mod tests {
         assert_eq!(c.databases[0].db_url, "https://a\ncontinued");
         assert_eq!(c.databases[0].filter.as_deref(), Some("arcade"));
         assert_eq!(c.warnings.len(), 1);
+    }
+
+    #[test]
+    fn section_headers_are_configparsers() {
+        let text =
+            "; c\n[MiSTer]\nfilter = a\n  [not a header]\n[DEFAULT]\n\n [x] ; c\ndb_url = u\n[x]\n";
+        let h = section_headers(text, Path::new("d.ini")).unwrap();
+        assert_eq!(
+            h,
+            [
+                (1, "MiSTer".to_owned()),
+                (4, "DEFAULT".to_owned()),
+                (6, "x".to_owned()),
+                (8, "x".to_owned())
+            ]
+        );
+        assert!(section_headers("[a]\nk=1\nk=2\n", Path::new("d.ini")).is_err());
+        // the text is what is read, not the file
+        let t = tempfile::tempdir().unwrap();
+        let ini = write(t.path(), "downloader.ini", "[a]\ndb_url = https://x/a\n");
+        let c = read_text(&ini, "[b]\ndb_url = https://x/b\n", "/media/fat").unwrap();
+        assert_eq!(c.databases[0].id, "b");
     }
 
     #[test]

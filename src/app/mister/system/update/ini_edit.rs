@@ -1,0 +1,283 @@
+//! Adds and removes database sections of `downloader.ini`, as Update_All
+//! and Downloader edit it, keeping everything else byte for byte
+//! (OPTIONAL DATABASES; see `docs/porting/mister-system-update.md`,
+//! "Optional databases").
+//!
+//! * **Add**: `[<section>]` then `db_url = <url>` appended at the end of
+//!   the file (Update_All's text for a new section), after a blank line,
+//!   with the file's line endings (CRLF when its first line ends so). A
+//!   missing or empty file is created. When the file lists no database
+//!   (only `[MiSTer]`, or nothing), Downloader runs Distribution's
+//!   database implicitly, and stops doing so once a section appears: the
+//!   section Downloader used, `[distribution_mister]` with its `db_url`,
+//!   is written first so that it is not lost.
+//! * **Remove**: like Downloader's `update.sh --uninstall`
+//!   (`ini_section_remover.py`): the header line and every line after it
+//!   up to the next header (its keys, continuation lines, comments and
+//!   blank lines), for every header of that id (any case; a repeated one
+//!   too, which would otherwise take over). Comments above the header
+//!   belong to the section before and stay. Removing the last database
+//!   brings Distribution's back (Downloader's implicit default), as with
+//!   Downloader.
+//! * Headers are found as `configparser` finds them (`config::
+//!   section_headers`): an indented `[x]` continuing a value is not one.
+//! * Refused: a file Downloader would refuse (`config::read_text` fails:
+//!   repeated keys, a line that is not `key = value`...), `[MiSTer]`,
+//!   `[DEFAULT]` and `[distribution_mister]`, a database already listed
+//!   (add), a database only a drop-in file lists (remove: that file is not
+//!   `downloader.ini`, and may belong to another tool). The edited text is
+//!   read again before it is written: anything but the expected set of
+//!   databases is refused.
+//! * Only `downloader.ini` is written, atomically (`atomic::write_atomic`).
+//!
+//! Cost: nothing until the menu acts; an edit reads `downloader.ini` and
+//! its drop-ins twice (before and after, in memory) and writes once.
+
+use std::fmt;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use super::super::atomic;
+use super::catalog;
+use super::config::{self, Config, ConfigError, DISTRIBUTION_MISTER_DB_ID};
+
+/// Where a database is listed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Place {
+    /// Nowhere: Downloader does not install it.
+    Absent,
+    /// In `downloader.ini` (removable here).
+    Main,
+    /// Only in this drop-in file.
+    DropIn(PathBuf),
+}
+
+/// Where `id` (any case) is listed in `config` (read from `ini`).
+pub fn place(config: &Config, id: &str) -> Place {
+    let id = id.to_lowercase();
+    match config.database(&id) {
+        None => Place::Absent,
+        Some(d) if d.source == config.config_path => Place::Main,
+        Some(d) => Place::DropIn(d.source.clone()),
+    }
+}
+
+/// Why an edit was refused; the file is unchanged.
+#[derive(Debug)]
+pub enum EditError {
+    /// Downloader would refuse the file as it is.
+    Config(ConfigError),
+    /// `[MiSTer]`, `[DEFAULT]` or `[distribution_mister]`.
+    Reserved(String),
+    /// Add: already listed (in this file).
+    AlreadyListed(PathBuf),
+    /// Remove: not in `downloader.ini`.
+    NotListed(String),
+    /// Remove: only this drop-in file lists it.
+    InDropIn(PathBuf),
+    /// The edited text would not give the expected databases.
+    Check(String),
+    Io(io::Error),
+}
+
+impl fmt::Display for EditError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Config(e) => write!(f, "{e}"),
+            Self::Reserved(id) => write!(f, "section '{id}' is not an optional database"),
+            Self::AlreadyListed(p) => write!(f, "already listed in {}", p.display()),
+            Self::NotListed(id) => write!(f, "'{id}' is not in downloader.ini"),
+            Self::InDropIn(p) => write!(f, "listed in {}, not in downloader.ini", p.display()),
+            Self::Check(e) => write!(f, "the edited file would be wrong: {e}"),
+            Self::Io(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for EditError {}
+
+impl From<ConfigError> for EditError {
+    fn from(e: ConfigError) -> Self {
+        Self::Config(e)
+    }
+}
+
+/// What a removal changed besides the section.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Removed {
+    /// The file lists no database any more: Downloader runs Distribution's
+    /// again (it was not listed before).
+    pub distribution_back: bool,
+    /// A drop-in file lists it too: Downloader still installs it.
+    pub still_in_drop_in: bool,
+}
+
+/// `\r\n` when the first line ends so, else `\n`.
+fn newline(text: &[u8]) -> &'static [u8] {
+    match text.iter().position(|&b| b == b'\n') {
+        Some(i) if i > 0 && text[i - 1] == b'\r' => b"\r\n",
+        _ => b"\n",
+    }
+}
+
+/// `text` with `sections` (`(name, db_url)`) appended, each after a blank
+/// line (none at the start of an empty file), with `text`'s line endings.
+pub fn append_sections(text: &[u8], sections: &[(&str, &str)]) -> Vec<u8> {
+    let nl = newline(text);
+    let mut out = Vec::with_capacity(text.len() + 160 * sections.len());
+    out.extend_from_slice(text);
+    let blank = |s: &[u8]| s.iter().all(u8::is_ascii_whitespace);
+    if !blank(text) {
+        if !out.ends_with(b"\n") {
+            out.extend_from_slice(nl);
+        }
+        // the last line, without its line ending
+        let body = &out[..out.len() - 1];
+        let last = body
+            .iter()
+            .rposition(|&b| b == b'\n')
+            .map_or(body, |i| &body[i + 1..]);
+        if !blank(last) {
+            out.extend_from_slice(nl);
+        }
+    }
+    for (i, (name, url)) in sections.iter().enumerate() {
+        if i > 0 {
+            out.extend_from_slice(nl);
+        }
+        out.push(b'[');
+        out.extend_from_slice(name.as_bytes());
+        out.push(b']');
+        out.extend_from_slice(nl);
+        out.extend_from_slice(b"db_url = ");
+        out.extend_from_slice(url.as_bytes());
+        out.extend_from_slice(nl);
+    }
+    out
+}
+
+/// `text` without the sections of `id` (any case): each header and the
+/// lines after it up to the next header. `None` when no section has that
+/// id. An error when `configparser` would refuse the text.
+pub fn remove_sections(text: &[u8], id: &str, file: &Path) -> Result<Option<Vec<u8>>, ConfigError> {
+    let headers = config::section_headers(&String::from_utf8_lossy(text), file)?;
+    let id = id.to_lowercase();
+    let matches = |name: &str| name != "DEFAULT" && name.to_lowercase() == id;
+    if !headers.iter().any(|(_, name)| matches(name)) {
+        return Ok(None);
+    }
+    let mut out = Vec::with_capacity(text.len());
+    let mut removing = false;
+    let mut next = headers.iter().peekable();
+    // the lines of `str::lines` (a final line without `\n` included)
+    for (n, line) in text.split_inclusive(|&b| b == b'\n').enumerate() {
+        if let Some((_, name)) = next.next_if(|(i, _)| *i == n) {
+            removing = matches(name);
+        }
+        if !removing {
+            out.extend_from_slice(line);
+        }
+    }
+    Ok(Some(out))
+}
+
+/// Reads `ini` (missing: empty).
+fn read_bytes(ini: &Path) -> Result<Vec<u8>, EditError> {
+    match std::fs::read(ini) {
+        Ok(b) => Ok(b),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(EditError::Io(e)),
+    }
+}
+
+/// Whether the text of `ini` has a database section of its own.
+fn lists_databases(text: &str, ini: &Path) -> Result<bool, ConfigError> {
+    Ok(config::section_headers(text, ini)?
+        .iter()
+        .any(|(_, name)| name != "DEFAULT" && !name.eq_ignore_ascii_case("mister")))
+}
+
+/// `(id, db_url)` of every database of `config`.
+fn db_set(config: &Config) -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = config
+        .databases
+        .iter()
+        .map(|d| (d.id.clone(), d.db_url.clone()))
+        .collect();
+    v.sort();
+    v
+}
+
+/// Adds the database `section` with `db_url` to `ini` (see the module
+/// documentation). `base`: Downloader's `base_path` default.
+pub fn add_database(ini: &Path, base: &str, section: &str, db_url: &str) -> Result<(), EditError> {
+    let id = section.to_lowercase();
+    if catalog::is_reserved(section) {
+        return Err(EditError::Reserved(section.to_owned()));
+    }
+    let bytes = read_bytes(ini)?;
+    let text = String::from_utf8_lossy(&bytes);
+    let before = config::read_text(ini, &text, base)?;
+    if let Some(d) = before.database(&id) {
+        return Err(EditError::AlreadyListed(d.source.clone()));
+    }
+    let mut sections: Vec<(&str, &str)> = Vec::with_capacity(2);
+    if !lists_databases(&text, ini)? {
+        // Downloader's implicit default, written so that it stays
+        if let Some(d) = before.database(DISTRIBUTION_MISTER_DB_ID) {
+            sections.push((DISTRIBUTION_MISTER_DB_ID, d.db_url.as_str()));
+        }
+    }
+    sections.push((section, db_url));
+    let edited = append_sections(&bytes, &sections);
+    let after = config::read_text(ini, &String::from_utf8_lossy(&edited), base)?;
+    let mut expected = db_set(&before);
+    expected.push((id.clone(), db_url.to_owned()));
+    expected.sort();
+    if db_set(&after) != expected || place(&after, &id) != Place::Main {
+        return Err(EditError::Check(format!("'{id}' not added as expected")));
+    }
+    atomic::write_atomic(ini, &edited, None).map_err(EditError::Io)
+}
+
+/// Removes the database `id` (any case) from `ini` (see the module
+/// documentation). `base`: Downloader's `base_path` default.
+pub fn remove_database(ini: &Path, base: &str, id: &str) -> Result<Removed, EditError> {
+    if catalog::is_reserved(id) {
+        return Err(EditError::Reserved(id.to_owned()));
+    }
+    let id = id.to_lowercase();
+    let bytes = read_bytes(ini)?;
+    let before = config::read_text(ini, &String::from_utf8_lossy(&bytes), base)?;
+    let edited = remove_sections(&bytes, &id, ini)?;
+    let Some(edited) = edited else {
+        return Err(match place(&before, &id) {
+            Place::DropIn(p) => EditError::InDropIn(p),
+            _ => EditError::NotListed(id),
+        });
+    };
+    let after = config::read_text(ini, &String::from_utf8_lossy(&edited), base)?;
+    let removed = Removed {
+        distribution_back: before.database(DISTRIBUTION_MISTER_DB_ID).is_none()
+            && after.database(DISTRIBUTION_MISTER_DB_ID).is_some(),
+        still_in_drop_in: matches!(place(&after, &id), Place::DropIn(_)),
+    };
+    // every other database stays as it was
+    let others = |c: &Config| -> Vec<(String, String)> {
+        db_set(c)
+            .into_iter()
+            .filter(|(d, _)| {
+                *d != id && !(removed.distribution_back && d == DISTRIBUTION_MISTER_DB_ID)
+            })
+            .collect()
+    };
+    if others(&before) != others(&after) || place(&after, &id) == Place::Main {
+        return Err(EditError::Check(format!("'{id}' not removed as expected")));
+    }
+    atomic::write_atomic(ini, &edited, None).map_err(EditError::Io)?;
+    Ok(removed)
+}
+
+#[cfg(test)]
+#[path = "ini_edit_tests.rs"]
+mod tests;
