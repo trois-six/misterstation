@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T23:22:18Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T01:18:43Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -256,14 +256,14 @@ before a push, after `just verify`) and in the release workflow.
 | `just deny` (`deny.toml`) | `just ci` | cargo-deny on every feature and the three targets: licenses compatible with the MIT binary (permissive only), RustSec advisories (unmaintained and yanked too; `chrono`'s unmaintained notice ignored with its reason), OpenSSL and `native-tls` banned (TLS is rustls and ring), duplicate crates as warnings (the small ones that cannot be unified skipped, so the warnings name the heavy ones), crates.io as the only source | ~2 s (+ the advisory database fetch) |
 | unsafe allow-list (`tests/unsafe_allowlist.rs`) | `just ci` | each listed file's `unsafe` count: above fails (new unsafe), below fails until the number is lowered (see CLAUDE.md, "Unsafe code"); it was already a per-file ratchet, so no baseline file | ~1 s |
 | `just guard-check` | `just ci` | the baseline files below are well formed | < 1 s |
-| `clippy-pedantic` | `just guard` | the warnings of clippy's pedantic group on every target of the default build, counted per lint: a lint's count may not rise, a new lint fails | 2.5 min (11,086 warnings, 76 lints on main) |
-| `dead-code` | `just guard` | the items `scripts/dead-code-probe.sh` reports (below), by file, kind, name and tags (lines left out, so an edit above an item moves nothing): a new dead item fails | 4 min (147 items on main) |
-| `alloc` | `just guard` | the per-frame allocation tests (`ALLOC_TESTS`, or `GUARD_ALLOC_TESTS`: `animated_frames_allocate_nothing`), feature `perf-stats`, each test run alone (the counting allocator counts every thread): pass or fail, no baseline; skipped while none is in the tree (not a missing tool: `GUARD_REQUIRE` leaves that skip alone) | 6 min with its build, seconds warm |
-| `idle` | `just guard` | free when unused (CLAUDE.md): the default binary idle on the reference fixture home under Xvfb, measured after 8 s for 5 s: threads and open descriptors (exact), wakeups (context switches) per second, CPU time per second and resident memory (25 %, measured again once before failing; only shown on a CI runner, whose machine is not the baseline's) | 30 s (build warm); on main 3 threads, 8 descriptors, about 480 wakeups per second (the main loop's frames), 31 MB |
-| `insn` | `just guard` | ARMv7 instructions of one frame of each bench test under qemu-arm (`BENCHES` in `tools/guard/guard.py`: the run with `BENCH_N=1` minus the run with `BENCH_N=0`), counted from qemu's `-d in_asm,exec,nochain` log; the release test binary of `armv7-unknown-linux-musleabihf` with `mister-linux-update,music`; 1 % tolerance (two builds of the same code differ by up to 0.5 %) | 4 min for the ten counts (about 11 s per qemu run); its release build of the armv7 tests took 35 min on the loaded development PC |
-| `coverage` | `just guard` | the test suite under cargo-llvm-cov (as `just test-host` runs it: ES reference strict and required, no tool-related skip), line, function and region coverage, each a floor (0.3 % tolerance); a failed test is rerun 3 times (`--reruns`): one that passes is a flake, listed in `target/guard/flaky.txt` and in the summary, one that never passes fails the guard | 8.5 min with its instrumented build (lines 90.19 %, functions 90.42 %, regions 90.56 % on main) |
+| `clippy-pedantic` | `just guard` | the warnings of clippy's pedantic group on every target of the default build, counted per lint: a lint's count may not rise, a new lint fails | 1 min warm, 2.5 min with its build (11,091 warnings, 75 lints on integration/2026-11-21) |
+| `dead-code` | `just guard` | the items `scripts/dead-code-probe.sh` reports (below), by file, kind, name and tags (lines left out, so an edit above an item moves nothing): a new dead item fails | 2.5 min (155 items on integration/2026-11-21) |
+| `alloc` | `just guard` | the per-frame allocation tests (`ALLOC_TESTS`, or `GUARD_ALLOC_TESTS`: `animated_frames_allocate_nothing`), feature `perf-stats`, each test run alone (the counting allocator counts every thread): pass or fail, no baseline; skipped while none is in the tree (not a missing tool: `GUARD_REQUIRE` leaves that skip alone) | 5 min with its build, seconds warm (passes on integration/2026-11-21) |
+| `idle` | `just guard` | free when unused (CLAUDE.md): the default binary idle on the reference fixture home under Xvfb, measured after 8 s for 5 s: threads and open descriptors (exact), wakeups (context switches) per second, CPU time per second and resident memory (25 %, measured again once before failing; only shown on a CI runner, whose machine is not the baseline's) | 30 s (build warm), 3 min with it; on integration/2026-11-21 3 threads, 7 descriptors, about 540 wakeups per second (the main loop's frames), 18 ms of CPU per second, 31 MB |
+| `insn` | `just guard` | ARMv7 instructions of one frame of each bench test under qemu-arm (`BENCHES` in `tools/guard/guard.py`: the run with `BENCH_N=1` minus the run with `BENCH_N=0`), counted from qemu's `-d in_asm,exec,nochain` log; the release test binary of `armv7-unknown-linux-musleabihf` with `mister-linux-update,music`; 1 % tolerance (two builds of the same code differ by up to 0.5 %). Its build adds `-C target-feature=+neon` to the target's flags of `.cargo/config.toml`: rustc 1.97 does not enable NEON for the inline assembly of a *test* build from `target-cpu=cortex-a9` alone (the NEON kernels of `software/simd.rs` fail to assemble there; binaries are fine), and the code generated is the same | 13 min with its armv7 release test build on 4 cores, about 3 min for the ten counts; on integration/2026-11-21 e.g. `spans/game list` 2.06 M instructions per frame (11.3 M on main before the NEON kernels) |
+| `coverage` | `just guard` | the test suite under cargo-llvm-cov (as `just test-host` runs it: ES reference strict and required, no tool-related skip), line, function and region coverage, each a floor (0.3 % tolerance); a failed test is rerun 3 times (`--reruns`): one that passes is a flake, listed in `target/guard/flaky.txt` and in the summary, one that never passes fails the guard | 6.5 min with its instrumented build warm on 4 cores (3,090 tests; lines 90.46 %, functions 90.37 %, regions 90.77 % on integration/2026-11-21) |
 | `flaky` | `just guard-one flaky` | the same reruns on a plain `cargo test` (not in `just guard`: `coverage` does it) | the test suite |
-| `fuzz` | `just guard` | a 20 s run of each fuzz target (below, `--seconds`), the corpus kept between runs: no crash | about 30 s per target, 3.5 min (the first build of the targets: 15 min) |
+| `fuzz` | `just guard` | a 20 s run of each fuzz target (below, `--seconds`), the corpus kept between runs: no crash | 21 s per target, 2.6 min for the seven (the first build of the targets: 6 min on 4 cores) |
 
 `tools/guard/guard.py` holds them (Python 3, standard library only;
 `just guard-one NAME [options]` runs one, `just guard` all of them with
@@ -279,7 +279,22 @@ binary is the default one of `target/`, the dead code probe's
 never invalidates the verification's builds; they run one after the
 other (parallel builds made the session's memory run out).
 
-Tools: Python 3, `rsync` (dead code probe), `xvfb` (idle), the nightly
+**Pinned toolchain.** The measures depend on the compiler: clippy's
+lints come and go between releases (the same tree gave hundreds of
+pedantic warnings apart on two stable releases), rustc's dead code
+analysis changes, and the instructions of a bench are the code generator's.
+So every guard but `fuzz` (nightly) builds with the toolchain written in
+`tools/guard/toolchain` (`RUSTUP_TOOLCHAIN`), each baseline records the
+`rustc -V` it was taken with (`taken.toolchain`), and a guard whose
+baseline was taken with another toolchain fails without comparing
+("baseline of another toolchain"). Moving to a newer toolchain is one
+commit: the new version in `tools/guard/toolchain` and every baseline
+refreshed with it (`--update --force`, below). Install it with `rustup
+toolchain install $(cat tools/guard/toolchain) --profile minimal -c
+clippy,llvm-tools -t armv7-unknown-linux-musleabihf`; the guards skip
+(fail under `GUARD_REQUIRE`) without it.
+
+Tools: Python 3, the pinned toolchain (above), `rsync` (dead code probe), `xvfb` (idle), the nightly
 toolchain and `cargo install cargo-fuzz` (fuzz), `cargo install
 cargo-llvm-cov` with `rustup component add llvm-tools` (coverage),
 qemu-user, cargo-zigbuild, zig and the `armv7-unknown-linux-musleabihf`
@@ -296,7 +311,8 @@ target (insn), `cargo install cargo-deny` (or a prebuilt binary).
  "direction": "down",
  "tolerance": 0.01,
  "unit": "ARMv7 instructions per frame",
- "taken": { "commit": "1a2b3c4d", "at": "2026-11-20T22:00:00Z", "note": "..." },
+ "taken": { "commit": "1a2b3c4d", "at": "2026-11-20T22:00:00Z",
+            "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)", "note": "..." },
  "values": { "spans/game list": 11310000, "static_frame": 493200 }
 }
 ```
@@ -304,7 +320,8 @@ target (insn), `cargo install cargo-deny` (or a prebuilt binary).
 `direction` is `down` (lower is better: a key missing from the baseline
 counts as 0, so a new lint or dead item fails) or `up` (a floor:
 coverage); `tolerance` is relative. `taken` says where the values come
-from (`-dirty`: an uncommitted tree).
+from (`-dirty`: an uncommitted tree) and the toolchain they were measured
+with.
 
 * **Refreshing**: `just guard-one NAME --update [--note TEXT]` measures
   and writes the file. It refuses a worse baseline: `--force` writes one
@@ -313,12 +330,18 @@ from (`-dirty`: an uncommitted tree).
   while idle). A guard that reports improvements keeps passing; lower
   its baseline in the change that made them (`--update`), so the gain
   cannot be lost later.
-* **Seeded from main** (1249955c) on 2026-11-20 for the guards measured
-  here (`clippy-pedantic`, `dead-code`, `idle`, `insn`, `coverage`); the
-  owner's plan is to take them again from the final state of the
-  performance wave: run `just guard-one NAME --update --force --note
-  "end of the performance wave"` for each, on the merged main, and commit
-  the files in one `test(guard): ...` commit.
+* **Seeded from integration/2026-11-21** (e3a73046, the guards' commits
+  rebased on it) on 2026-11-21 with rustc 1.97.0, for the guards with a
+  baseline (`clippy-pedantic`, `dead-code`, `idle`, `insn`, `coverage`).
+  The owner's plan is to take them again from the final state of the
+  performance wave: on the merged main, with the pinned toolchain
+  installed, run `just guard --update --force --skip fuzz --note "end of
+  the performance wave"` (every guard measured and written in one run;
+  `just guard-one NAME --update --force` for one), check the values
+  (`git diff tools/guard/baselines`) and commit the files in one
+  `test(guard): ...` commit. `idle`'s rates are the measuring machine's:
+  take that baseline on the machine that runs `just guard` before
+  pushes.
 * **Adding a measure**: a new bench goes into `BENCHES` (`insn`), a new
   allocation test into `ALLOC_TESTS`, a new fuzz target into
   `fuzz/Cargo.toml` and `FUZZ_TARGETS`; then `--update` (a new key is not
@@ -338,13 +361,13 @@ launch command's expansion:
 | `es_settings` | `~/.emulationstation/es_settings.cfg` | loaded, read and saved without a panic |
 | `es_input` | the user's `es_input.cfg` | every `<inputConfig>` looked up and loaded without a panic; `<inputAction>` commands never run |
 | `theme` | a theme file next to the reference harness's theme fixtures (`<include>` targets) | loaded with the strict parser, `auto` and MiSTer's `auto` without a panic |
-| `expand_command` | a template, a NUL, a value | no panic; a template without `%` comes out as written; an empty template stays empty; the startup game's expansion of the result too |
-| `launch_command` | generated (`arbitrary`): the shipped placeholder forms with a value, or templates of commands whose name is never a placeholder, made of the accepted grammar's constructs and refused ones, with values made to break out of quotes | through `sh`, `bash` and busybox `sh` (`FUZZ_SHELLS`), with an empty environment and `touch` alone in `PATH`: the program gets exactly the intended arguments, and no value runs `touch ran` (the SEC-7 grid's invariants on new cases) |
+| `expand_command` | a template, a NUL, a value | no panic; a template without `%` comes out as written and is never refused (SEC-7 refuses games, never templates); a refused expansion is an empty command; an empty template stays empty; the startup game's expansion of the result at boot (the value as a pad's name) too |
+| `launch_command` | generated (`arbitrary`): the shipped placeholder forms with a value, or templates of commands whose name is never a placeholder, made of the accepted grammar's constructs and refused ones, with values made to break out of quotes | through `sh`, `dash`, `bash` and busybox `sh` (`FUZZ_SHELLS`), with an empty environment and `touch` alone in `PATH`: no value runs `touch ran` (a refused game is an empty command); where ES's text is one argument per value (bare `%ROM%`, `%GAMENAME%`, `%SYSTEMNAME%`, `%STATE_FILE%`, `%STATE_ARGS%`) or split at its blanks (raw `%ROM_RAW%`, `%BASENAME%`: ES quirk), a launched game gives the program exactly those arguments (inside the template's quotes ES's backslashes stay: ES quirk, only the first invariant) |
 
 Two entry points exist only in `--cfg fuzzing` builds (cargo-fuzz sets
 it; `build.rs` declares it): `file_data::fuzz_expand_launch_command`
-(each placeholder escaped as a launch escapes it, the SEC-7 grid's
-mapping) and `input_manager::fuzz_load_input_configs` (the private
+(each placeholder given as `launch_command_in` gives it, the SEC-7 grid
+test's mapping, the `Expansion` returned) and `input_manager::fuzz_load_input_configs` (the private
 `es_input.cfg` lookup); the other targets use the public API.
 
 ```sh
@@ -366,14 +389,19 @@ parser.
 
 * **Pull requests** (`just ci`): cargo-deny (installed prebuilt by
   `taiki-e/install-action`, a few seconds), the unsafe allow-list and the
-  baselines' format: well under the minute kept for them.
+  baselines' format: well under the minute kept for them (measured on
+  2026-11-21 on a 4-core development container: `just deny` 2.4 s with
+  the advisory database fetch, the unsafe allow-list 1.2 s with its
+  rustc build, `just guard-check` 0.05 s, the fuzz crate's rustfmt check
+  under a second; the whole `just ci` 56 s with clippy's build of the
+  crate, 5 s warm).
 * **Releases** (`release.yml`, job `guard`): `just guard` with
   `GUARD_REQUIRE=all`, the ES reference built from its cache (the
   coverage run is the test suite as `just test-host` runs it). Estimate on
   a 2-vCPU runner, dependencies cached: about 110 billed minutes (tools
   and setup 6, clippy pedantic 3, dead code 10, idle 5, insn 28 (mostly
   its armv7 release build), coverage 25, fuzz 22 (mostly the nightly
-  build of the targets), alloc 8 once its test is in the tree); a cold
+  build of the targets), alloc 8, the pinned toolchain 1); a cold
   cache adds up to 40. Its dependency cache (`release-guard`) holds
   several target directories: if the repository's 10 GB of caches
   overflow, GitHub evicts the oldest, and the next release rebuilds
