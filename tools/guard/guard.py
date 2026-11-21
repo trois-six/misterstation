@@ -27,6 +27,12 @@ Guards:
   flaky            the test suite, failed tests rerun (no coverage)
   fuzz             a short run of every fuzz target (scripts/fuzz.sh)
 
+The measures depend on the compiler (clippy's lints, rustc's dead code
+analysis, the code generated for the benches), so the guards build with
+the toolchain pinned in `tools/guard/toolchain` (fuzz: nightly), recorded
+in each baseline: a baseline taken with another toolchain is not compared
+(bump the pin and refresh every baseline in the same commit).
+
 Every guard prints one line `guard <name>: ok|FAILED|SKIPPED ...` last; a
 guard skips only for a missing tool, and says which (`GUARD_REQUIRE=all`
 or a list of guards makes those skips failures).
@@ -48,6 +54,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 BASELINES = os.path.join(ROOT, "tools", "guard", "baselines")
 WORK = os.path.join(ROOT, "target", "guard")
 FORMAT = 1
+# The toolchain the measures are taken with (`rustup toolchain install
+# <it> -c clippy,llvm-tools -t armv7-unknown-linux-musleabihf`).
+with open(os.path.join(ROOT, "tools", "guard", "toolchain")) as _f:
+    TOOLCHAIN = _f.read().strip()
 
 ARMV7 = "armv7-unknown-linux-musleabihf"
 # The DE10-Nano's features without FFmpeg (no FFmpeg build needed; the
@@ -123,6 +133,23 @@ def git_commit():
         return "unknown"
 
 
+def toolchain_version():
+    """`rustc -V` of the pinned toolchain, or None when not installed."""
+    p = subprocess.run(["rustup", "run", TOOLCHAIN, "rustc", "-V"], capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def pinned(**env):
+    """The environment running cargo with the pinned toolchain (plus `env`);
+    skips when it is not installed."""
+    if shutil.which("rustup") is None:
+        raise Skip("rustup not found: the guards build with the pinned toolchain")
+    if toolchain_version() is None:
+        raise Skip(f"toolchain {TOOLCHAIN} not installed (tools/guard/toolchain: rustup toolchain install "
+                   f"{TOOLCHAIN} -c clippy,llvm-tools -t {ARMV7})")
+    return dict(env, RUSTUP_TOOLCHAIN=TOOLCHAIN)
+
+
 def save_baseline(guard, spec, values, note):
     os.makedirs(BASELINES, exist_ok=True)
     data = {
@@ -134,6 +161,7 @@ def save_baseline(guard, spec, values, note):
         "taken": {
             "commit": git_commit(),
             "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "toolchain": toolchain_version() or TOOLCHAIN,
             "note": note,
         },
         "values": dict(sorted(values.items())),
@@ -193,6 +221,13 @@ def ratchet(guard, spec, current, args, note=""):
                 return "FAILED", "baseline not updated: worse"
         save_baseline(guard, spec, current, note or args.note)
         return "ok", f"baseline written ({len(current)} values)"
+    if base is not None and not args.update:
+        taken_with = base["taken"].get("toolchain", "")
+        current = toolchain_version() or TOOLCHAIN
+        if taken_with != current:
+            print(f"{guard}: baseline taken with {taken_with or 'an unrecorded toolchain'}, measured with {current}: "
+                  "refresh every baseline with the pin (--update --force)")
+            return "FAILED", "baseline of another toolchain"
     if base is None:
         print(f"{guard}: no baseline ({os.path.relpath(baseline_path(guard), ROOT)}): run with --update")
         return "FAILED", "no baseline"
@@ -266,7 +301,7 @@ def full_test_name(exe, short, env=None, wrapper=()):
 def guard_clippy_pedantic(args):
     need("cargo")
     out, _ = run(["cargo", "clippy", "--all-targets", "--message-format=json", "--", "-W", "clippy::pedantic"],
-                 env={"CARGO_TARGET_DIR": os.path.join(WORK, "clippy")})
+                 env=pinned(CARGO_TARGET_DIR=os.path.join(WORK, "clippy")))
     seen = set()
     counts = Counter()
     for m in cargo_messages(out):
@@ -292,7 +327,7 @@ def guard_clippy_pedantic(args):
 def guard_dead_code(args):
     need("cargo")
     need("rsync", "scripts/dead-code-probe.sh copies the crate with it")
-    out, _ = run(["sh", "-c", "scripts/dead-code-probe.sh 2>/dev/null"])
+    out, _ = run(["sh", "-c", "scripts/dead-code-probe.sh 2>/dev/null"], env=pinned())
     items = Counter()
     for line in out.splitlines():
         m = re.match(r"^(\S+):\d+ (.*)$", line)
@@ -313,7 +348,7 @@ def guard_alloc(args):
                          capture_output=True, text=True).stdout
     if not src:
         raise Absent(f"not in this tree: {', '.join(ALLOC_TESTS)}")
-    env = {"CARGO_TARGET_DIR": os.path.join(WORK, "perf-stats")}
+    env = pinned(CARGO_TARGET_DIR=os.path.join(WORK, "perf-stats"))
     out, _ = run(["cargo", "test", "--lib", "--features", "perf-stats", "--no-run",
                   "--message-format=json"], env=env)
     exes = test_executables(out, "lib")
@@ -368,7 +403,7 @@ def proc_sample(pid):
 def guard_idle(args):
     need("cargo")
     need("xvfb-run", "Debian package xvfb")
-    out, _ = run(["cargo", "build", "--message-format=json"])
+    out, _ = run(["cargo", "build", "--message-format=json"], env=pinned())
     exe = next((m["executable"] for m in cargo_messages(out)
                 if m.get("reason") == "compiler-artifact" and m.get("executable")
                 and m["target"]["name"] == "misterstation" and "bin" in m["target"]["kind"]), None)
@@ -490,12 +525,14 @@ def guard_insn(args):
         raise Skip("cargo-zigbuild not found")
     zig = os.environ.get("CARGO_ZIGBUILD_ZIG_PATH", "python-zig")
     need(zig.split()[0], "zig for cargo-zigbuild")
-    targets = subprocess.run(["rustup", "target", "list", "--installed"], capture_output=True, text=True).stdout
+    env = pinned(CARGO_TARGET_DIR=os.path.join(WORK, "armv7"), CARGO_ZIGBUILD_ZIG_PATH=zig)
+    targets = subprocess.run(["rustup", "target", "list", "--installed", "--toolchain", TOOLCHAIN],
+                             capture_output=True, text=True).stdout
     if ARMV7 not in targets.split():
-        raise Skip(f"Rust target {ARMV7} not installed")
+        raise Skip(f"Rust target {ARMV7} not installed for {TOOLCHAIN}")
     out, _ = run([zigbuild, "zigbuild", "--release", "--lib", "--tests", "--target", ARMV7, "--no-default-features",
                   "--features", ARMV7_FEATURES, "--message-format=json"],
-                 env={"CARGO_TARGET_DIR": os.path.join(WORK, "armv7"), "CARGO_ZIGBUILD_ZIG_PATH": zig})
+                 env=env)
     exes = test_executables(out, "lib")
     if not exes:
         raise Failed("no armv7 library test binary")
@@ -577,7 +614,7 @@ def guard_flaky(args):
     log = os.path.join(WORK, "flaky-tests.log")
     if os.path.exists(log):
         os.remove(log)
-    out, _ = run(["cargo", "test", "--no-fail-fast"], env=TEST_ENV, check=False, log=log)
+    out, _ = run(["cargo", "test", "--no-fail-fast"], env=pinned(**TEST_ENV), check=False, log=log)
     failed = failed_tests(out)
     if not failed and "test result: FAILED" in out:
         raise Failed("the test build or a doctest failed")
@@ -590,9 +627,15 @@ def guard_flaky(args):
 
 def guard_coverage(args):
     need("cargo")
-    if subprocess.run(["cargo", "llvm-cov", "--version"], capture_output=True).returncode != 0:
-        raise Skip("cargo-llvm-cov not found (cargo install cargo-llvm-cov; rustup component add llvm-tools)")
-    env = dict(TEST_ENV)
+    env = pinned(**TEST_ENV)
+    if subprocess.run(["cargo", "llvm-cov", "--version"], capture_output=True,
+                      env=dict(os.environ, **env)).returncode != 0:
+        raise Skip("cargo-llvm-cov not found (cargo install cargo-llvm-cov)")
+    llvm_tools = subprocess.run(["rustup", "component", "list", "--installed", "--toolchain", TOOLCHAIN],
+                                capture_output=True, text=True).stdout
+    if "llvm-tools" not in llvm_tools:
+        raise Skip(f"llvm-tools not installed for {TOOLCHAIN} (rustup component add llvm-tools --toolchain "
+                   f"{TOOLCHAIN})")
     log = os.path.join(WORK, "coverage-tests.log")
     if os.path.exists(log):
         os.remove(log)
@@ -664,6 +707,8 @@ def guard_check(args):
         taken = data.get("taken") or {}
         if not re.match(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$", taken.get("at", "")) or not taken.get("commit"):
             problems.append(f"{name}: taken.at (UTC) and taken.commit required")
+        if not taken.get("toolchain"):
+            problems.append(f"{name}: taken.toolchain required (the toolchain the measure was taken with)")
     for p in problems:
         print("  " + p)
     return ("FAILED", f"{len(problems)} problems") if problems else ("ok", "baseline files well formed")
