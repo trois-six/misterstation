@@ -25,6 +25,7 @@
 //! written only by [`MapFiles::save_map`] / [`MapFiles::save_kbd_remap`],
 //! i.e. when the user saves.
 
+pub mod advanced;
 pub mod convert;
 pub mod core_map;
 pub mod gcdb;
