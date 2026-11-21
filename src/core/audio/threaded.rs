@@ -519,7 +519,7 @@ mod tests {
         stream.fill(0);
         SLOW_CALLS.fetch_add(1, Ordering::SeqCst);
         SLOW_ENTERED.store(true, Ordering::SeqCst);
-        let deadline = Instant::now() + Duration::from_secs(60);
+        let deadline = Instant::now() + Duration::from_mins(1);
         while !SLOW_RELEASE.load(Ordering::SeqCst) && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(1));
         }

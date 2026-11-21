@@ -2269,6 +2269,59 @@ pub(crate) mod tests {
         bus
     }
 
+    /// The server of `real_bus_calls_and_match_rules`: answers one Echo
+    /// call from its loop, then sends a signal the client's match rule
+    /// takes and one it does not.
+    fn echo_once(mut server: Connection) -> Connection {
+        let mut got = Vec::new();
+        let mut echo = None;
+        assert!(
+            crate::test_support::wait_until(crate::test_support::WAIT, || {
+                server.read(&mut got).unwrap();
+                echo = got
+                    .iter()
+                    .position(|m| m.is("org.misterstation.Test", "Echo"));
+                echo.is_some()
+            }),
+            "no call"
+        );
+        let call = &got[echo.unwrap()];
+        let reply = Message::method_return(call).with_body(call.body.clone());
+        server.send(&reply).unwrap();
+        let signal = Message::signal("/org/misterstation", PROPERTIES, "PropertiesChanged")
+            .with_body(vec![
+                Value::str("org.misterstation.Test"),
+                Value::dict_sv([("Powered", Value::Bool(true))]),
+                Value::Array("s".into(), vec![]),
+            ]);
+        server.send(&signal).unwrap();
+        // a signal outside the client's match rule
+        server
+            .send(&Message::signal("/org/misterstation", "org.other", "Noise"))
+            .unwrap();
+        server
+    }
+
+    /// A value of every type the codec writes.
+    fn every_type() -> Value {
+        Value::Struct(vec![
+            Value::Byte(1),
+            Value::Bool(true),
+            Value::I16(-3),
+            Value::U16(4),
+            Value::I32(-5),
+            Value::U32(6),
+            Value::I64(-7),
+            Value::U64(8),
+            Value::Double(2.5),
+            Value::str("é"),
+            Value::path("/a/b"),
+            Value::Signature("a{sv}".into()),
+            Value::variant(Value::Bytes(vec![1, 2, 3])),
+            Value::dict_sv([("k", Value::Array("o".into(), vec![Value::path("/")]))]),
+        ])
+    }
+
     #[test]
     fn real_bus_calls_and_match_rules() {
         let Some(bus) = private_bus() else {
@@ -2297,51 +2350,8 @@ pub(crate) mod tests {
             .unwrap();
         // the client calls the server; the server answers from its loop
         let unique = server.unique_name().to_owned();
-        let t = std::thread::spawn(move || {
-            let mut got = Vec::new();
-            let mut echo = None;
-            assert!(
-                crate::test_support::wait_until(crate::test_support::WAIT, || {
-                    server.read(&mut got).unwrap();
-                    echo = got
-                        .iter()
-                        .position(|m| m.is("org.misterstation.Test", "Echo"));
-                    echo.is_some()
-                }),
-                "no call"
-            );
-            let call = &got[echo.unwrap()];
-            let reply = Message::method_return(call).with_body(call.body.clone());
-            server.send(&reply).unwrap();
-            let signal = Message::signal("/org/misterstation", PROPERTIES, "PropertiesChanged")
-                .with_body(vec![
-                    Value::str("org.misterstation.Test"),
-                    Value::dict_sv([("Powered", Value::Bool(true))]),
-                    Value::Array("s".into(), vec![]),
-                ]);
-            server.send(&signal).unwrap();
-            // a signal outside the client's match rule
-            server
-                .send(&Message::signal("/org/misterstation", "org.other", "Noise"))
-                .unwrap();
-            server
-        });
-        let all = Value::Struct(vec![
-            Value::Byte(1),
-            Value::Bool(true),
-            Value::I16(-3),
-            Value::U16(4),
-            Value::I32(-5),
-            Value::U32(6),
-            Value::I64(-7),
-            Value::U64(8),
-            Value::Double(2.5),
-            Value::str("é"),
-            Value::path("/a/b"),
-            Value::Signature("a{sv}".into()),
-            Value::variant(Value::Bytes(vec![1, 2, 3])),
-            Value::dict_sv([("k", Value::Array("o".into(), vec![Value::path("/")]))]),
-        ]);
+        let t = std::thread::spawn(move || echo_once(server));
+        let all = every_type();
         let reply = client
             .call(
                 &Message::method_call(

@@ -743,7 +743,7 @@ mod tests {
                 let _ = release_rx
                     .lock()
                     .unwrap()
-                    .recv_timeout(Duration::from_secs(300));
+                    .recv_timeout(Duration::from_mins(5));
                 busy_ended.store(true, Ordering::SeqCst);
             })
         };
