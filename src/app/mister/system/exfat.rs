@@ -556,6 +556,7 @@ pub fn format_disk(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
     use std::process::Command;
 
     fn u16_at(b: &[u8], at: usize) -> u16 {
@@ -802,26 +803,32 @@ mod tests {
         // exfatprogs, when installed (Debian: exfatprogs)
         let part = t.path().join("part.img");
         std::fs::write(&part, &img[vol..vol + (length as usize) * ss]).unwrap();
+        check_with_exfatprogs(&part, &f.uuid, g.volume_sectors);
+    }
+
+    /// exfatprogs' own checks of the volume `part`, each when its tool is
+    /// installed (Debian: exfatprogs).
+    fn check_with_exfatprogs(part: &Path, uuid: &str, volume_sectors: impl std::fmt::Display) {
         let installed = crate::test_support::on_path;
         if installed("fsck.exfat")
-            && let Ok(out) = Command::new("fsck.exfat").arg("-n").arg(&part).output()
+            && let Ok(out) = Command::new("fsck.exfat").arg("-n").arg(part).output()
         {
             let text = String::from_utf8_lossy(&out.stdout).into_owned()
                 + &String::from_utf8_lossy(&out.stderr);
             assert!(out.status.success(), "fsck.exfat:\n{text}");
         }
         if installed("dump.exfat")
-            && let Ok(out) = Command::new("dump.exfat").arg(&part).output()
+            && let Ok(out) = Command::new("dump.exfat").arg(part).output()
         {
             let text = String::from_utf8_lossy(&out.stdout).into_owned();
             assert!(out.status.success(), "dump.exfat:\n{text}");
             // (printed without leading zeros)
-            let serial = u32::from_str_radix(&f.uuid.replace('-', ""), 16).unwrap();
+            let serial = u32::from_str_radix(&uuid.replace('-', ""), 16).unwrap();
             assert!(
                 text.to_lowercase().contains(&format!("{serial:x}")),
                 "{text}"
             );
-            assert!(text.contains(&format!("{}", g.volume_sectors)), "{text}");
+            assert!(text.contains(&format!("{volume_sectors}")), "{text}");
         }
     }
 
