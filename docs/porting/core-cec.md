@@ -4,7 +4,7 @@ title: CEC input (CECInput with libCEC)
 description: How ES's HAVE_LIBCEC build of CECInput maps to the `cec` feature, with the libCEC FFI, the event path into InputManager, preserved quirks, deliberate differences and what still needs real hardware.
 tags: [porting, es-core, input, cec, libcec, ffi, raspberry-pi]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T00:30:00Z }
 sources:
   - { id: es-cecinput, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.cpp, title: CECInput.cpp }
   - { id: es-cecinput-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.h, title: CECInput.h }
@@ -97,6 +97,7 @@ of corrupting memory; `build.rs` warns for a major version above 8.
 | `CECInput::init()` / `deinit()` | `init()` / `deinit()`; `is_initialized()`; `is_open()` (`mlibCEC != nullptr`) |
 | `CECInput()` | `CecInput::new()` (one version per feature) |
 | `~CECInput()` | `Drop for CecInput` (`cec` only) |
+| `mlibCEC` and its `UnloadLibCec` / `Close` calls | `Connection` (`cec` only): the non-null handle, its `Drop` runs `libcec_close` when `libcec_open` succeeded, then `libcec_destroy` |
 | `onAlert`, `onCommand`, `onKeyPress`, `onLogMessage` | `unsafe extern "C" fn on_alert` ... (`cec` only) |
 | `vchi_tv_and_cec_init` / `_deinit` | same names (`cec-rpi` only) |
 | `getAlertTypeString`, `getOpCodeString`, `getKeyCodeString` | `get_alert_type_string`, `get_op_code_string` (`cec` only), `get_key_code_string`; values in `alert`, `opcode` (`cec` only), `user_control_code` |
@@ -109,12 +110,17 @@ callbacks; device name `MiSTerStation` in place of ES's `RetroPie ES`
 13 characters, within CEC's 14); `clientVersion = LIBCEC_VERSION_CURRENT`;
 `bActivateSource = 0`; device type playback device; initialise
 (`CECInput::LibCecInitialise failed` on null); detect up to 10 adapters
-(`CECInput::mAdapter->DetectAdapters failed`, destroy, on `<= 0`); log
-each (`CEC adapter: <i> path: <strComPath> name: <strComName>`); open the
-first one by its `strComName` (`CECInput::mAdapter->Open failed`,
-destroy). Destructor: close and destroy an open connection, then
-(`cec-rpi`) stop the VideoCore services "in case we are going to launch
-another app using cec (like Kodi)".
+(`CECInput::mAdapter->DetectAdapters failed`, destroy, on `<= 0`; the
+descriptors start zeroed, `bytemuck::Zeroable`); log each (`CEC adapter:
+<i> path: <strComPath> name: <strComName>`); open the first one by its
+`strComName` (`CECInput::mAdapter->Open failed`, destroy). Destructor:
+close and destroy an open connection, then (`cec-rpi`) stop the VideoCore
+services "in case we are going to launch another app using cec (like
+Kodi)". Both error paths' destroy (without close, as in ES) and the
+destructor's close and destroy are `Connection`'s `Drop`: the connection
+is dropped after the error is logged, and before the VideoCore services
+stop and the callbacks are freed (field order of `CecInput`; unsafe
+minimization, item 12).
 
 Callbacks (libCEC's threads), all `LogDebug` with ES's texts:
 

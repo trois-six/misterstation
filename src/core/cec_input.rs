@@ -37,14 +37,86 @@ use super::input_manager;
 
 /// The members of ES's `CECInput`.
 struct CecInput {
-    /// `mlibCEC`: the libCEC connection, null when it could not be opened.
+    /// `mlibCEC`: the libCEC connection, `None` (ES's null) when it could
+    /// not be opened. Declared before `callbacks`, so that it is closed
+    /// and destroyed before they are freed.
     #[cfg(feature = "cec")]
-    libcec: libcec::libcec_connection_t,
+    connection: Option<Connection>,
     /// The callbacks `config.callbacks` points to. ES points it at a
     /// local of its constructor; libCEC keeps the pointer, so here they
     /// live as long as the connection.
     #[cfg(feature = "cec")]
     callbacks: Option<Box<libcec::ICECCallbacks>>,
+}
+
+/// A libCEC connection (`libcec_connection_t`, never null). Dropping it
+/// runs `libcec_close` when [`Connection::open`] succeeded, then
+/// `libcec_destroy`: the cleanup ES writes out on each of its error paths
+/// and in its destructor.
+#[cfg(feature = "cec")]
+struct Connection {
+    handle: libcec::libcec_connection_t,
+    /// Whether `libcec_open` succeeded (ES only closes an opened
+    /// connection: its error paths destroy without closing).
+    opened: bool,
+}
+
+#[cfg(feature = "cec")]
+impl Connection {
+    /// `libcec_initialise`: `None` when libCEC returns null.
+    ///
+    /// The callbacks `config` points to must outlive the connection.
+    fn initialise(config: &mut libcec::libcec_configuration) -> Option<Self> {
+        // SAFETY: FFI call (no safe binding of libCEC exists); `config` is
+        // a valid configuration, and the caller keeps the callbacks it
+        // points to alive as long as the connection.
+        let handle = unsafe { libcec::libcec_initialise(config) };
+        (!handle.is_null()).then_some(Self {
+            handle,
+            opened: false,
+        })
+    }
+
+    /// `libcec_detect_adapters` into `adapters` (no device path, quick
+    /// scan): the number of adapters found, negative on error.
+    fn detect_adapters(&self, adapters: &mut [libcec::cec_adapter_descriptor]) -> i8 {
+        let len = u8::try_from(adapters.len()).unwrap_or(u8::MAX);
+        // SAFETY: FFI call (no safe binding of libCEC exists); the
+        // connection is valid and `adapters` holds at least `len`
+        // descriptors.
+        unsafe {
+            libcec::libcec_detect_adapters(
+                self.handle,
+                adapters.as_mut_ptr(),
+                len,
+                std::ptr::null(),
+                1,
+            )
+        }
+    }
+
+    /// `libcec_open` on the port `port`; whether it succeeded.
+    fn open(&mut self, port: &CStr, timeout: u32) -> bool {
+        // SAFETY: FFI call (no safe binding of libCEC exists); the
+        // connection is valid and `port` is NUL-terminated.
+        let opened = unsafe { libcec::libcec_open(self.handle, port.as_ptr(), timeout) } != 0;
+        self.opened = opened;
+        opened
+    }
+}
+
+#[cfg(feature = "cec")]
+impl Drop for Connection {
+    fn drop(&mut self) {
+        if self.opened {
+            // SAFETY: FFI call (no safe binding of libCEC exists); the
+            // connection is valid and open.
+            unsafe { libcec::libcec_close(self.handle) };
+        }
+        // SAFETY: FFI call (no safe binding of libCEC exists); the
+        // connection is valid, and dropping it is its last use.
+        unsafe { libcec::libcec_destroy(self.handle) };
+    }
 }
 
 thread_local! {
@@ -185,7 +257,7 @@ pub fn is_initialized() -> bool {
 pub fn is_open() -> bool {
     #[cfg(feature = "cec")]
     {
-        INSTANCE.with_borrow(|i| i.as_ref().is_some_and(|c| !c.libcec.is_null()))
+        INSTANCE.with_borrow(|i| i.as_ref().is_some_and(|c| c.connection.is_some()))
     }
     #[cfg(not(feature = "cec"))]
     {
@@ -203,10 +275,11 @@ impl CecInput {
     /// `CECInput::CECInput`.
     #[cfg(feature = "cec")]
     fn new() -> Self {
+        use bytemuck::Zeroable;
         use libcec::*;
 
         let mut this = Self {
-            libcec: std::ptr::null_mut(),
+            connection: None,
             callbacks: None,
         };
 
@@ -237,28 +310,20 @@ impl CecInput {
         config.callbacks = &raw mut *callbacks;
         config.deviceTypes.add(CEC_DEVICE_TYPE_PLAYBACK_DEVICE);
 
-        // SAFETY: `config` is a valid configuration; the callbacks it
-        // points to are kept in `this`, which outlives the connection.
-        this.libcec = unsafe { libcec_initialise(&raw mut *config) };
+        let connection = Connection::initialise(&mut config);
         this.callbacks = Some(callbacks);
 
-        if this.libcec.is_null() {
+        let Some(mut connection) = connection else {
             log::error!("CECInput::LibCecInitialise failed");
             return this;
-        }
-
-        // SAFETY: all-zero bytes are a valid descriptor.
-        let mut adapters: [cec_adapter_descriptor; 10] = unsafe { std::mem::zeroed() };
-        // SAFETY: `adapters` holds 10 descriptors.
-        let num_adapters = unsafe {
-            libcec_detect_adapters(this.libcec, adapters.as_mut_ptr(), 10, std::ptr::null(), 1)
         };
+
+        let mut adapters = [cec_adapter_descriptor::zeroed(); 10];
+        let num_adapters = connection.detect_adapters(&mut adapters);
 
         if num_adapters <= 0 {
             log::error!("CECInput::mAdapter->DetectAdapters failed");
-            // SAFETY: the connection is valid and not used afterwards.
-            unsafe { libcec_destroy(this.libcec) };
-            this.libcec = std::ptr::null_mut();
+            // `connection` is destroyed here
             return this;
         }
 
@@ -275,23 +340,15 @@ impl CecInput {
         if let Some(last) = adapters[0].strComName.last_mut() {
             *last = 0;
         }
-        // SAFETY: the connection is valid; the port name is NUL-terminated
-        // (its last byte at least).
-        let opened = unsafe {
-            libcec_open(
-                this.libcec,
-                adapters[0].strComName.as_ptr(),
-                CEC_DEFAULT_CONNECT_TIMEOUT,
-            )
-        };
-        if opened == 0 {
+        let port: &[u8] = bytemuck::cast_slice(&adapters[0].strComName);
+        let port = CStr::from_bytes_until_nul(port).unwrap_or_default();
+        if !connection.open(port, CEC_DEFAULT_CONNECT_TIMEOUT) {
             log::error!("CECInput::mAdapter->Open failed");
-            // SAFETY: the connection is valid and not used afterwards.
-            unsafe { libcec_destroy(this.libcec) };
-            this.libcec = std::ptr::null_mut();
+            // `connection` is destroyed here
             return this;
         }
 
+        this.connection = Some(connection);
         this
     } // CECInput
 }
@@ -300,13 +357,9 @@ impl CecInput {
 #[cfg(feature = "cec")]
 impl Drop for CecInput {
     fn drop(&mut self) {
-        if !self.libcec.is_null() {
-            // SAFETY: the connection is valid.
-            unsafe { libcec::libcec_close(self.libcec) };
-            // SAFETY: the connection is valid and not used afterwards.
-            unsafe { libcec::libcec_destroy(self.libcec) };
-            self.libcec = std::ptr::null_mut();
-        }
+        // closes and destroys the connection (before the VideoCore services
+        // stop, and before the callbacks it points to are freed)
+        self.connection = None;
 
         #[cfg(feature = "cec-rpi")]
         {

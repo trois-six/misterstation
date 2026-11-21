@@ -33,7 +33,7 @@ const ALLOWED: &[(&str, usize)] = &[
     ("src/core/backend/vulkan/painter.rs", 27),
     ("src/core/backend/vulkan/swapchain.rs", 4),
     ("src/core/backend/vulkan/tests.rs", 5),
-    ("src/core/cec_input.rs", 21),
+    ("src/core/cec_input.rs", 18),
     ("src/core/cec_input/libcec.rs", 12),
     ("src/core/cec_input/tests.rs", 2),
     ("src/core/components/video_vlc_component/ffi.rs", 39),

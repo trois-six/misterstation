@@ -1049,6 +1049,50 @@ mod with_libcec {
         assert!(!is_initialized());
     }
 
+    /// The descriptors `CECInput` hands to `libcec_detect_adapters` start
+    /// all zero (`Zeroable`, in place of `std::mem::zeroed`).
+    #[test]
+    fn adapter_descriptor_is_zeroed() {
+        use bytemuck::Zeroable;
+
+        let d = cec_adapter_descriptor::zeroed();
+        assert!(d.strComPath.iter().chain(&d.strComName).all(|&c| c == 0));
+        assert_eq!(
+            (
+                d.iVendorId,
+                d.iProductId,
+                d.iFirmwareBuildDate,
+                d.adapterType
+            ),
+            (0, 0, 0, 0)
+        );
+    }
+
+    /// A `Connection` that was never opened is destroyed without being
+    /// closed when dropped (ES's error paths); without an adapter, the
+    /// detection finds none.
+    #[test]
+    fn unopened_connection_is_destroyed_on_drop() {
+        use bytemuck::Zeroable;
+
+        let mut callbacks = Box::new(ICECCallbacks::default());
+        callbacks.logMessage = Some(on_log_message);
+        let mut config = libcec_configuration::cleared();
+        config.clientVersion = LIBCEC_VERSION_CURRENT;
+        config.callbacks = &raw mut *callbacks;
+        config.deviceTypes.add(CEC_DEVICE_TYPE_PLAYBACK_DEVICE);
+
+        let connection = Connection::initialise(&mut config).expect("libcec_initialise");
+        assert!(!connection.opened);
+        if !std::path::Path::new("/dev/cec0").exists() {
+            let mut adapters = [cec_adapter_descriptor::zeroed(); 10];
+            assert!(connection.detect_adapters(&mut adapters) <= 0);
+        }
+        // `libcec_destroy` only: the callbacks outlive the connection
+        drop(connection);
+        drop(callbacks);
+    }
+
     #[test]
     fn callbacks_other_than_key_press_only_log() {
         let null = std::ptr::null_mut::<c_void>();

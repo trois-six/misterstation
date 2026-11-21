@@ -67,8 +67,10 @@ pub struct cec_keypress {
     pub duration: c_uint,
 }
 
-/// `cec_adapter_descriptor`.
+/// `cec_adapter_descriptor`. All-zero bytes are a valid descriptor (the
+/// fields are integers and arrays of integers), so it derives `Zeroable`.
 #[repr(C)]
+#[derive(Clone, Copy, bytemuck::Zeroable)]
 pub struct cec_adapter_descriptor {
     pub strComPath: [c_char; 1024],
     pub strComName: [c_char; 1024],
