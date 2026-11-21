@@ -39,7 +39,7 @@ const ALLOWED: &[(&str, usize)] = &[
     ("src/core/components/video_vlc_component/ffi.rs", 39),
     ("src/core/guis/gui_text_edit_popup_keyboard/tests.rs", 1),
     ("src/core/input_manager/tests.rs", 1),
-    ("src/core/perf_stats.rs", 13),
+    ("src/core/perf_stats.rs", 12),
     ("src/core/renderer/software.rs", 7),
     ("src/core/renderer/software/simd.rs", 12),
     ("src/core/resources/font/ft.rs", 10),

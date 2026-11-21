@@ -29,6 +29,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::{Cell, RefCell};
 use std::fs::File;
 use std::io::Write;
+use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// Environment variable naming the frame log.
@@ -224,7 +225,8 @@ struct Log {
     last_allocs: u64,
     last_bytes: u64,
     last_frees: u64,
-    perf_fd: i32,
+    /// The instruction counter, `None` when the kernel refused it.
+    perf_fd: Option<OwnedFd>,
     vram: [usize; 4],
 }
 
@@ -260,9 +262,9 @@ fn clock_us(clock: libc::clockid_t) -> u64 {
     sec * 1_000_000 + nsec / 1000
 }
 
-/// Opens a user-space instruction counter on the calling thread, -1 when
-/// the kernel refuses (no PMU, `perf_event_paranoid`, valgrind).
-fn open_instruction_counter() -> i32 {
+/// Opens a user-space instruction counter on the calling thread, `None`
+/// when the kernel refuses (no PMU, `perf_event_paranoid`, valgrind).
+fn open_instruction_counter() -> Option<OwnedFd> {
     // struct perf_event_attr, PERF_ATTR_SIZE_VER0 (64 bytes): type,
     // size, config, sample_period, sample_type, read_format, flags.
     let mut attr = [0u64; 8];
@@ -272,29 +274,33 @@ fn open_instruction_counter() -> i32 {
     if cfg!(target_endian = "big") {
         attr[0] = 64;
     }
-    // SAFETY: perf_event_open with a valid attribute block; the result is
-    // a file descriptor or -1.
-    let fd = unsafe {
-        libc::syscall(
+    // SAFETY: neither std nor rustix wraps perf_event_open, and turning
+    // its result into an `OwnedFd` needs `from_raw_fd`. The attribute
+    // block is valid; a non-negative result is a new file descriptor that
+    // nothing else owns.
+    unsafe {
+        let fd = libc::syscall(
             libc::SYS_perf_event_open,
             attr.as_ptr(),
             0 as libc::pid_t,
             -1 as libc::c_int,
             -1 as libc::c_int,
             0 as libc::c_ulong,
-        )
-    };
-    fd as i32
+        );
+        (fd >= 0).then(|| OwnedFd::from_raw_fd(fd as RawFd))
+    }
 }
 
-fn read_counter(fd: i32) -> u64 {
-    if fd < 0 {
+/// The counter's value, 0 without a counter or when the read fails.
+fn read_counter(fd: Option<&OwnedFd>) -> u64 {
+    let Some(fd) = fd else {
         return 0;
+    };
+    let mut v = [0u8; 8];
+    match rustix::io::read(fd, &mut v) {
+        Ok(8) => u64::from_ne_bytes(v),
+        _ => 0,
     }
-    let mut v = 0u64;
-    // SAFETY: reading 8 bytes into a u64.
-    let n = unsafe { libc::read(fd, (&raw mut v).cast(), 8) };
-    if n == 8 { v } else { 0 }
 }
 
 extern "C" fn flush_at_exit() {
@@ -330,7 +336,7 @@ pub fn init() {
          peak_bytes cmds verts cleared_px drawn_px presented_px tex_vram_bytes font_vram_bytes \
          tex_total_bytes texel_bytes frames frame_us diff_us clear_us solid_us solid_blend_us \
          glyph_us image_us image_linear_us general_us triangle_us vsync_us blit_us",
-        if perf_fd >= 0 { "yes" } else { "no" }
+        if perf_fd.is_some() { "yes" } else { "no" }
     );
     let (allocs, bytes, frees, _, _) = heap();
     LOG.with(|l| {
@@ -342,7 +348,7 @@ pub fn init() {
             acc: Acc::default(),
             last_cpu_thread: clock_us(libc::CLOCK_THREAD_CPUTIME_ID),
             last_cpu_proc: clock_us(libc::CLOCK_PROCESS_CPUTIME_ID),
-            last_instr: read_counter(perf_fd),
+            last_instr: read_counter(perf_fd.as_ref()),
             last_allocs: allocs,
             last_bytes: bytes,
             last_frees: frees,
@@ -389,7 +395,7 @@ pub fn frame_end(cmds: usize, verts: usize) {
         let t = clock_us(libc::CLOCK_REALTIME);
         let cpu_t = clock_us(libc::CLOCK_THREAD_CPUTIME_ID);
         let cpu_p = clock_us(libc::CLOCK_PROCESS_CPUTIME_ID);
-        let instr = read_counter(log.perf_fd);
+        let instr = read_counter(log.perf_fd.as_ref());
         let (allocs, bytes, frees, live, peak) = heap();
         let a = &mut log.acc;
         a.frames += 1;
@@ -459,7 +465,7 @@ pub fn frame_end(cmds: usize, verts: usize) {
         log.last_frees = frees;
         log.last_cpu_thread = clock_us(libc::CLOCK_THREAD_CPUTIME_ID);
         log.last_cpu_proc = clock_us(libc::CLOCK_PROCESS_CPUTIME_ID);
-        log.last_instr = read_counter(log.perf_fd);
+        log.last_instr = read_counter(log.perf_fd.as_ref());
     });
 }
 
@@ -488,5 +494,37 @@ mod tests {
         assert_eq!((r.cleared, r.drawn, r.presented), (11, 22, 11));
         frame_end(0, 0); // no log open: only resets
         assert_eq!(RASTER.with(Cell::get).drawn, 0);
+    }
+
+    #[test]
+    fn read_counter_reads_eight_bytes_or_answers_zero() {
+        use std::io::Write as _;
+
+        assert_eq!(read_counter(None), 0);
+
+        // a full 8-byte value, as the kernel hands a counter
+        let (rd, wr) = rustix::pipe::pipe().unwrap();
+        File::from(wr)
+            .write_all(&0x0102_0304_0506_0708u64.to_ne_bytes())
+            .unwrap();
+        assert_eq!(read_counter(Some(&rd)), 0x0102_0304_0506_0708);
+
+        // a short read (end of file after 3 bytes) is not a value
+        let (rd, wr) = rustix::pipe::pipe().unwrap();
+        File::from(wr).write_all(&[1, 2, 3]).unwrap();
+        assert_eq!(read_counter(Some(&rd)), 0);
+    }
+
+    #[test]
+    fn instruction_counter_is_owned_and_readable_when_available() {
+        // the kernel may refuse (no PMU, perf_event_paranoid, container):
+        // then there is nothing to read
+        let Some(fd) = open_instruction_counter() else {
+            return;
+        };
+        let first = read_counter(Some(&fd));
+        let second = read_counter(Some(&fd));
+        assert!(second >= first);
+        // dropping the `OwnedFd` closes the counter
     }
 }
