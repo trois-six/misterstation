@@ -1045,6 +1045,9 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Déplacez le joystick droit vers le haut/bas pour changer le volume audio."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "TOLÉRANCE DE MOUVEMENT DES PISTOLETS"
+
 msgid "EMULATOR SETTINGS"
 msgstr "PARAMÈTRES DES EMULATEURS"
 
@@ -1472,6 +1475,9 @@ msgstr "vidéo"
 
 msgid "slideshow"
 msgstr "diaporama"
+
+msgid "suspend"
+msgstr "suspendre"
 
 msgid ""
 "The \"Random Video\" screensaver shows videos from your gamelist.\n"
@@ -3739,9 +3745,6 @@ msgstr ""
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CONTRÔLER MISTERSTATION AVEC LA 1ÈRE MANETTE UNIQUEMENT"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "TOLÉRANCE DE MOUVEMENT DES PISTOLETS"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "ACTIVER LE SUPPORT DU CONTRÔLEUR PS3"

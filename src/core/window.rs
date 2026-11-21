@@ -613,9 +613,9 @@ pub use window_impl::take_test_toasts;
 /// The parts of `Window.cpp` that need components, fonts and settings
 /// (init, render, loading screen, help prompts, screensaver, sleep).
 pub use window_impl::{
-    cancel_screen_saver, close_splash_screen, deinit, init, on_theme_changed,
-    render_help_prompts_early, render_loading_screen, render_screen_saver, render_splash_screen,
-    set_custom_splash_screen, start_screen_saver, stop_notification_popups,
+    cancel_screen_saver, cancel_screen_saver_after_suspend, close_splash_screen, deinit, init,
+    on_theme_changed, render_help_prompts_early, render_loading_screen, render_screen_saver,
+    render_splash_screen, set_custom_splash_screen, start_screen_saver, stop_notification_popups,
 };
 
 #[path = "window_impl.rs"]

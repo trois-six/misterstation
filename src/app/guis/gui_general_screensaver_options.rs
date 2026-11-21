@@ -9,6 +9,7 @@ use super::gui_screensaver_options::{
 };
 use super::gui_slideshow_screensaver_options::GuiSlideshowScreensaverOptions;
 use super::gui_video_screensaver_options::GuiVideoScreensaverOptions;
+use crate::app::api_system::{self, ScriptId};
 use crate::core::components::menu_component::entry_row;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
@@ -57,7 +58,11 @@ impl GuiGeneralScreensaverOptions {
         // screensaver behavior
         let screensaver_behavior =
             OptionListComponent::<String>::new(tr("SCREENSAVER BEHAVIOR"), false);
-        let screensavers = [n_("dim"), n_("black"), n_("random video"), n_("slideshow")];
+        let mut screensavers = vec![n_("dim"), n_("black"), n_("random video"), n_("slideshow")];
+        // Batocera (SV9): where the system can suspend
+        if api_system::is_scripting_supported(ScriptId::Suspend) {
+            screensavers.push(n_("suspend"));
+        }
         for it in screensavers {
             // Batocera: the behavior's name translated, the setting ES's value
             screensaver_behavior.borrow_mut().add(
@@ -238,6 +243,29 @@ mod tests {
         let s = GuiGeneralScreensaverOptions::new("SCREENSAVER SETTINGS");
         assert_eq!(labels(s.menu())[3], "VIDEO SCREENSAVER SETTINGS");
         settings::set_bool("audio.bgmusic", true);
+    }
+
+    /// Batocera (SV9): "suspend" offered where the system can suspend.
+    #[test]
+    fn suspend_is_offered_where_the_system_can_suspend() {
+        use crate::app::api_system::runner;
+        let _env = Env::new();
+        set_defaults();
+        runner::reset();
+        runner::add_files(&["/usr/sbin/pm-suspend", "/usr/bin/pm-is-supported"]);
+        settings::set_string("ScreenSaverBehavior", "suspend");
+        let s = GuiGeneralScreensaverOptions::new("SCREENSAVER SETTINGS");
+        assert_eq!(
+            options::<String>(s.menu(), 2),
+            (
+                ["dim", "black", "random video", "slideshow", "suspend"]
+                    .map(str::to_owned)
+                    .to_vec(),
+                vec!["suspend".to_owned()]
+            )
+        );
+        runner::reset();
+        set_defaults();
     }
 
     #[test]

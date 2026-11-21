@@ -911,6 +911,9 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Flytta den högra spaken uppåt eller nedåt för att höja eller sänka volymen."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "PISTOL FLYTTA TOLERENCE"
+
 msgid "EMULATOR SETTINGS"
 msgstr "emulatorINSTÄLLNINGAR"
 
@@ -1321,6 +1324,9 @@ msgstr "slumpmässig video"
 
 msgid "slideshow"
 msgstr "bildspel"
+
+msgid "suspend"
+msgstr "avbryta"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "STOPPA MUSIK PÅ SKÄRMSLÄCKARE"
@@ -3327,9 +3333,6 @@ msgstr "VÄXLA BEKRÄFTELSE- OCH AVBRYTKNAPPAR I EMULERINGSSTATIONEN"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "STYR EMULERINGSSTATION MED ENDAST FÖRSTA JOYSTICKEN"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "PISTOL FLYTTA TOLERENCE"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "AKTIVERA STÖD FÖR PS3-KONTROLLER"

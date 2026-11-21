@@ -910,6 +910,9 @@ msgstr "عصا التحكم التناظرية (ANALOG ) اليمنى تُغَي
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "حرّك العصا اليمنى للأعلى أو للأسفل لرفع مستوى الصوت أو خفضه."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "حساسية حركة المسدس"
+
 msgid "EMULATOR SETTINGS"
 msgstr "إعدادات المحاكي"
 
@@ -1322,6 +1325,9 @@ msgstr "فيديو عشوائي"
 
 msgid "slideshow"
 msgstr "عرض الشرائح"
+
+msgid "suspend"
+msgstr "تعليق"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "إيقاف الموسيقى في أثناء بدئ شاشة التوقف"
@@ -3313,9 +3319,6 @@ msgstr "تبديل زري الموافقة والرفض في MISTERSTATION"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "التحكم بـِMISTERSTATION بذراع التحكم الأولى فقط"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "حساسية حركة المسدس"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "تمكين دعم وحدة تحكم بلاي ستيشن 3"

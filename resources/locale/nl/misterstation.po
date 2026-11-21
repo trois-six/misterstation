@@ -910,6 +910,9 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Beweeg de rechterstick omhoog of omlaag om het audiovolume te verhogen of te verlagen."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "GUN BEWEGING TOLERANTIE"
+
 msgid "EMULATOR SETTINGS"
 msgstr "INSTELLINGEN EMULATOR"
 
@@ -1320,6 +1323,9 @@ msgstr "willekeurige video"
 
 msgid "slideshow"
 msgstr "diavoorstelling"
+
+msgid "suspend"
+msgstr "slaapstand"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "STOP MUZIEK TIJDENS SCHERMBEVEILIGING"
@@ -3321,9 +3327,6 @@ msgstr "VERWISSEL BEVESTIG EN ANNULEER KNOPPEN IN MISTERSTATION"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "BESTUUR MISTERSTATION ALLEEN MET DE EERSTE JOYSTICK"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "GUN BEWEGING TOLERANTIE"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "PS3 CONTROLLER SUPPORT INSCHAKELEN"

@@ -1040,6 +1040,9 @@ msgstr "ANALOGICO DESTRO REGOLA IL VOLUME"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "Muovi l'analogico destro su/giù per alzare o abbassare il volume."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "MUOVI LA TOLLERANZA DELLA PISTOLA"
+
 msgid "EMULATOR SETTINGS"
 msgstr "IMPOSTAZIONI EMULATORE"
 
@@ -1467,6 +1470,9 @@ msgstr "video casuale"
 
 msgid "slideshow"
 msgstr "presentazione"
+
+msgid "suspend"
+msgstr "sospendi"
 
 msgid ""
 "The \"Random Video\" screensaver shows videos from your gamelist.\n"
@@ -3706,9 +3712,6 @@ msgstr "SCAMBIA I BOTTONI CONFERMA & CANCELLA IN MISTERSTATION"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "UTILIZZO DI ES SOLO PER IL PRIMO CONTROLLER"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "MUOVI LA TOLLERANZA DELLA PISTOLA"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "ABILITA SUPPORTO CONTROLLER PS3"

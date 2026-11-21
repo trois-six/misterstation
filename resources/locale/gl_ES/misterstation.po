@@ -909,6 +909,9 @@ msgstr "A PANCA ANALÓXICADEREITA CAMBIA O VOLUME"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "Move a panca dereita cara arriba/abaixo para subir ou baixar o volume."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "TOLERANCIA O MOVEMENTO DA ARMA"
+
 msgid "EMULATOR SETTINGS"
 msgstr "AXUSTES DO EMULADOR"
 
@@ -1321,6 +1324,9 @@ msgstr "vídeo aleatorio"
 
 msgid "slideshow"
 msgstr "presentación"
+
+msgid "suspend"
+msgstr "suspender"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "DETER MÚSICA CO SALVAPANTALLAS"
@@ -3321,9 +3327,6 @@ msgstr "ALTERNAR BOTÓNS CONFIRMAR E CANCELAR NO MISTERSTATION"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CONTROLAR MISTERSTATION SÓ COA PANCA DE XOGOS PRINCIPAL"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "TOLERANCIA O MOVEMENTO DA ARMA"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "ACTIVAR COMPATIBILIDADE DO MANDO DE PS3"

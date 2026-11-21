@@ -951,6 +951,9 @@ msgstr ""
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 
+msgid "GUN MOVE TOLERENCE"
+msgstr ""
+
 msgid "EMULATOR SETTINGS"
 msgstr ""
 
@@ -1332,6 +1335,9 @@ msgid "random video"
 msgstr ""
 
 msgid "slideshow"
+msgstr ""
+
+msgid "suspend"
 msgstr ""
 
 msgid ""
@@ -3550,9 +3556,6 @@ msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
 msgstr ""
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr ""
-
-msgid "GUN MOVE TOLERENCE"
 msgstr ""
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"

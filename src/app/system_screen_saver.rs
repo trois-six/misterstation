@@ -28,6 +28,7 @@ use std::thread::JoinHandle;
 
 use rand::seq::SliceRandom;
 
+use crate::app::api_system::{self, ScriptId};
 use crate::app::collection_system_manager;
 use crate::app::file_data::{FileDataRef, FileType};
 use crate::app::system_data::{self, SystemDataRef};
@@ -600,6 +601,20 @@ impl ScreenSaver for SystemScreenSaver {
     /// `startScreenSaver(system = NULL)`.
     fn start_screen_saver(&mut self, system: Option<SystemDataRef>) {
         self.system = system;
+
+        // Batocera (SV9): the "suspend" screensaver suspends the system,
+        // then ends; "black" where the system cannot suspend
+        if settings::get_string_with("ScreenSaverBehavior", |b| b == "suspend")
+            && api_system::is_scripting_supported(ScriptId::Suspend)
+        {
+            api_system::suspend();
+            // Batocera bug fixed: Batocera cancelled the screensaver before
+            // the window marked it running, so the cancel did nothing and
+            // the first button pressed after the resume only ended an
+            // invisible screensaver. The cancel runs once the window has.
+            window::defer(window::cancel_screen_saver_after_suspend);
+            return;
+        }
         // if set to index files in background, start thread
         if settings::get_bool("BackgroundIndexing") {
             self.exit.store(false, Ordering::SeqCst);

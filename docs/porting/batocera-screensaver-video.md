@@ -4,7 +4,7 @@ title: "Batocera screensaver and video: game info overlay, decorations, clock, c
 description: "How MiSTerStation adds Batocera's screensaver options (clock, marquee, decorations, custom video folder, game info, stop music) and video behaviors (pause under menus, end-of-video reporting for the boot video and the screensaver, OptimizeVideo, libVLC options, video theme properties), with their costs on the DE10-Nano and what is not rendered without a GPU."
 tags: [batocera, screensaver, video, ffmpeg, vlc, boot-video, theme, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:19:31Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (SV1-SV9, VI1-VI6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -12,6 +12,8 @@ sources:
   - { id: rendering, resource: /porting/batocera-theme-rendering.md, title: "Rendering of Batocera theme extensions" }
   - { id: core-video, resource: /porting/core-video.md, title: "Video porting notes" }
   - { id: b-screensaver, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemScreenSaver.cpp, title: "Batocera SystemScreenSaver.cpp" }
+  - { id: b43-screensaver, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/SystemScreenSaver.cpp, title: "Batocera 43.1 SystemScreenSaver.cpp (suspend)" }
+  - { id: b43-ss-options, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiGeneralScreensaverOptions.cpp, title: "Batocera 43.1 GuiGeneralScreensaverOptions.cpp (suspend)" }
   - { id: b-ss-options, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiGeneralScreensaverOptions.cpp, title: "Batocera GuiGeneralScreensaverOptions.cpp" }
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp (getDecorationsSets, LAUNCH SCREENSAVER)" }
   - { id: b-video, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/VideoComponent.cpp, title: "Batocera VideoComponent.cpp" }
@@ -99,6 +101,30 @@ above the window (Batocera's `ScreenSaverOmxPlayer` branch).
 any screensaver runs and restores it after. The music player is wave 3d's:
 it registers `system_screen_saver::set_music_hooks(Some(MusicHooks { stop,
 restore }))`; without hooks nothing happens.
+
+## Suspend (SV9)
+
+Batocera's `suspend` screensaver type[^b43-screensaver]: SCREENSAVER
+BEHAVIOR offers it after SLIDESHOW[^b43-ss-options] when the system can suspend (`/usr/sbin/pm-suspend`
+and `/usr/bin/pm-is-supported` exist and `pm-is-supported --suspend`
+succeeds, `api_system::is_scripting_supported(ScriptId::Suspend)`, asked
+when the menu opens). When the screensaver starts with it and the system
+can suspend, `batocera-shutdown gui` suspends the system (the call
+returns after the resume), then the screensaver ends: the window
+cancels it, sets the idle time back to 0 (Batocera's `cancelScreenSaver`
+does) and wakes a sleeping window. Where the system cannot suspend (a
+MiSTer, a Pi, a stored `suspend` copied from another machine) it is
+`black`: the same opaque rectangle, music stop and timers.
+
+* Batocera bug fixed: Batocera cancels the screensaver from inside its
+  start, before the window marks it running, so the cancel does nothing:
+  after the resume an invisible screensaver stays "running" and the
+  first button pressed only ends it. The cancel is deferred
+  (`window::defer`) until the window has marked it running, so the
+  resumed system answers its first button.
+* Cost: one `pm-is-supported --suspend` per screensaver start with
+  `suspend` and per SCREENSAVER SETTINGS opening (Batocera's checks);
+  nothing otherwise.
 
 ## Menus (SV7)
 
@@ -250,7 +276,11 @@ already; VIDEO OPTIONS' FPS LIMIT is the overlays' row).
 * `system_screen_saver` tests: game info labels, overlay only when
   needed, marquee, clock and formats (Korean fixes), decorations and their
   viewport, custom videos and the next video at the end, music hooks.
-* Menu tests: the added rows, their saves, the file browser rows.
+* Menu tests: the added rows, their saves, the file browser rows,
+  `suspend` offered where the system can suspend.
+* Suspend (SV9): `suspend_suspends_then_ends_or_is_black` (the script
+  run, nothing drawn, `black` without `pm-suspend`),
+  `window_impl::a_suspend_ends_the_screensaver_and_restarts_the_idle_time`.
 
 [^features]: Inventory of Batocera EmulationStation features (SV1-SV9, VI1-VI6)
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
@@ -261,3 +291,5 @@ already; VIDEO OPTIONS' FPS LIMIT is the overlays' row).
 [^b-vlc]: Batocera VideoVlcComponent.cpp
 [^b-imageio]: Batocera ImageIO.cpp (adjustPictureSize)
 [^b-main]: Batocera main.cpp (playVideo)
+[^b43-screensaver]: Batocera 43.1 SystemScreenSaver.cpp (suspend)
+[^b43-ss-options]: Batocera 43.1 GuiGeneralScreensaverOptions.cpp (suspend)

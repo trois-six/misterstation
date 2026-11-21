@@ -1043,6 +1043,9 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Двигайте правый стик вверх/вниз, чтобы увеличить или уменьшить громкость."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "ДОПУСТИМОСТЬ ПЕРЕМЕЩЕНИЯ ПИСТОЛЕТА"
+
 msgid "EMULATOR SETTINGS"
 msgstr "НАСТРОЙКИ ЭМУЛЯТОРА"
 
@@ -1470,6 +1473,9 @@ msgstr "случайное видео"
 
 msgid "slideshow"
 msgstr "слайдшоу"
+
+msgid "suspend"
+msgstr "приостановить"
 
 msgid ""
 "The \"Random Video\" screensaver shows videos from your gamelist.\n"
@@ -3707,9 +3713,6 @@ msgstr "ПЕРЕКЛЮЧЕНИЕ КНОПОК ПОДТВЕРЖДЕНИЯ И ОТ
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "УПРАВЛЯТЬ MISTERSTATION ТОЛЬКО ПЕРВЫМ КОНТРОЛЛЕРОМ"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "ДОПУСТИМОСТЬ ПЕРЕМЕЩЕНИЯ ПИСТОЛЕТА"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "ВКЛЮЧИТЬ ПОДДЕРЖКУ PS3 КОНТРОЛЛЕРА"

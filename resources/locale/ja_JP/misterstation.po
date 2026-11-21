@@ -1035,6 +1035,9 @@ msgstr "右アナログスティックで音量調整をします"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "右スティックを上下に動かして、音量を上げ下げします"
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "ガンコン移動公差(許容誤差範囲)"
+
 msgid "EMULATOR SETTINGS"
 msgstr "エミュレーター設定"
 
@@ -1462,6 +1465,9 @@ msgstr "動画再生(ゲーム動画)"
 
 msgid "slideshow"
 msgstr "スライドショー(ゲーム画像)"
+
+msgid "suspend"
+msgstr "サスペンド"
 
 msgid ""
 "The \"Random Video\" screensaver shows videos from your gamelist.\n"
@@ -3698,9 +3704,6 @@ msgstr "ESメニューの 決定 とキャンセル のボタン入れ替え"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "最初のコントローラだけでESメニューを操作する"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "ガンコン移動公差(許容誤差範囲)"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "PS3コントローラーのサポートを有効"

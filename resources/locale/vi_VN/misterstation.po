@@ -833,6 +833,9 @@ msgstr "Chuyển đổi chức năng phím hướng Nam và Đông cho nhau"
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CHỈ TAY CẦM 1 CÓ THỂ ĐIỀU KHIỂN MISTERSTATION"
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "GUN MOVE TOLERENCE"
+
 msgid "EMULATOR SETTINGS"
 msgstr "CÀI ĐẶT TRÌNH GIẢ LẬP"
 
@@ -1245,6 +1248,9 @@ msgstr "video ngẫu nhiên"
 
 msgid "slideshow"
 msgstr "trình chiếu"
+
+msgid "suspend"
+msgstr "trì hoãn"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "DỪNG NHẠC TRÊN BẢO VỆ MÀN HÌNH"
@@ -2915,9 +2921,6 @@ msgstr "CHUYỂN ĐỔI NÚT XÁC NHẬN VÀ HỦY TRONG TRÌNH GIẢ LẬP"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CHỈ TAY CẦM 1 CÓ THỂ ĐIỀU KHIỂN HỆ THỐNG"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "GUN MOVE TOLERENCE"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "BẬT HỖ TRỢ TAY CẦM PS3"

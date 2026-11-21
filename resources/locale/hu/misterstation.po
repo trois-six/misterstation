@@ -899,6 +899,9 @@ msgstr "Váltás a Dél és Kelet gombok funkciói között"
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "A MISTERSTATION VEZÉRLÉSE CSAK AZ EGYES SZÁMÚ VEZÉRLŐVEL"
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "FEGYVERMOZGÁS TŰRÉSHATÁR"
+
 msgid "EMULATOR SETTINGS"
 msgstr "EMULÁTOR BEÁLLÍTÁSOK"
 
@@ -1311,6 +1314,9 @@ msgstr "véletlenszerű videó"
 
 msgid "slideshow"
 msgstr "diavetítés"
+
+msgid "suspend"
+msgstr "felfüggeszt"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "KÉPERNYŐVÉDŐ FUTTATÁSAKOR ZENE KIKAPCSOLÁSA"
@@ -3290,9 +3296,6 @@ msgstr "MEGERŐSÍTÉS ÉS MÉGSE GOMBOK VÁLTÁSA AZ MISTERSTATION ALKALMAZÁSB
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "AZ ES VEZÉRLÉSE CSAK AZ EGYES SZÁMÚ VEZÉRLŐVEL"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "FEGYVERMOZGÁS TŰRÉSHATÁR"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "PS3 VEZÉRLŐ TÁMOGATÁS ENGEDÉLYEZÉSE"

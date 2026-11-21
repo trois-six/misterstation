@@ -1126,6 +1126,19 @@ pub(super) fn wake_from_pointer() -> bool {
     false
 }
 
+/// Batocera's `Window::cancelScreenSaver` called by the screensaver once
+/// the system is back from a suspend: the idle time reset too, so that the
+/// screensaver does not start (and suspend) again at once, and a sleeping
+/// window woken.
+pub fn cancel_screen_saver_after_suspend() {
+    with(|w| w.time_since_last_input = 0);
+    cancel_screen_saver();
+    if with(|w| w.sleeping) {
+        with(|w| w.sleeping = false);
+        on_wake();
+    }
+}
+
 /// `Window::cancelScreenSaver`.
 pub fn cancel_screen_saver() -> bool {
     let Some(ss) = screen_saver() else {
@@ -2310,5 +2323,64 @@ mod tests {
         let back = with(|w| w.default_fonts.clone());
         assert!(es.iter().zip(&back).all(|(a, b)| Rc::ptr_eq(a, b)));
         deinit();
+    }
+
+    /// A screensaver that suspends the system when it starts (Batocera's
+    /// "suspend"): it asks the window to end it.
+    struct SuspendingSaver(Log);
+
+    impl ScreenSaver for SuspendingSaver {
+        fn start_screen_saver(&mut self, _system: Option<SystemDataRef>) {
+            self.0.borrow_mut().push("suspend".into());
+            window::defer(cancel_screen_saver_after_suspend);
+        }
+        fn stop_screen_saver(&mut self, _to_resume: bool) {
+            self.0.borrow_mut().push("saver stop".into());
+        }
+        fn render_screen_saver(&mut self) {}
+        fn allow_sleep(&mut self) -> bool {
+            true
+        }
+        fn update(&mut self, _delta_time: i32) {}
+        fn is_screen_saver_active(&mut self) -> bool {
+            false
+        }
+        fn get_current_game(&mut self) -> Option<FileDataRef> {
+            None
+        }
+        fn select_game(&mut self, _launch: bool) {}
+        fn input_during_screensaver(&mut self, _config: &InputConfig, _input: Input) -> bool {
+            false
+        }
+        fn hides_screen(&mut self) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn a_suspend_ends_the_screensaver_and_restarts_the_idle_time() {
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(1280, 720);
+        assert!(init());
+        let log = Log::default();
+        let _bottom = push("bottom", &log, &[]);
+        window::set_screen_saver(Rc::new(RefCell::new(SuspendingSaver(log.clone()))));
+        settings::set_int("ScreenSaverTime", 1000);
+        with(|w| w.time_since_last_input = 1000);
+        window::render();
+        window::flush_deferred();
+        assert!(!with(|w| w.render_screen_saver));
+        assert_eq!(with(|w| w.time_since_last_input), 0);
+        let events = take(&log);
+        assert_eq!(
+            events.iter().filter(|l| *l == "suspend").count(),
+            1,
+            "{events:?}"
+        );
+        assert!(events.iter().any(|l| l == "saver stop"), "{events:?}");
+        // not started (and suspended) again at the next frame
+        window::render();
+        assert!(!take(&log).iter().any(|l| l == "suspend"));
+        settings::set_int("ScreenSaverTime", 5 * settings::ONE_MINUTE_IN_MS);
     }
 }

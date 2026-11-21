@@ -1013,6 +1013,9 @@ msgstr "satunnainen video"
 msgid "slideshow"
 msgstr "diaesitys"
 
+msgid "suspend"
+msgstr "valmiustila"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "PYSÄYTÄ MUSIIKKI NÄYTÖNSÄÄSTÄJÄN AIKANA"
 

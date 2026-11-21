@@ -692,3 +692,50 @@ fn new_registers_with_the_window_and_creates_the_title_folder() {
     // destructor removes the title file of the current home)
     window::with(|w| w.screen_saver = None);
 }
+
+/// Batocera (SV9): "suspend" suspends the system, then the screensaver
+/// ends (once the window has marked it running); "black" where the system
+/// cannot suspend.
+#[test]
+fn suspend_suspends_then_ends_or_is_black() {
+    use crate::app::api_system::runner;
+    let fx = Fixture::new(&[("a", false, false)]);
+    let rec = Recorder::install(64, 48);
+    settings::set_string("ScreenSaverBehavior", "suspend");
+
+    // no pm-suspend: black
+    runner::reset();
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    assert_eq!(ss.state(), State::ScreenSaverActive);
+    ss.render_screen_saver();
+    let frame = rec.frame();
+    assert_eq!(frame.len(), 1);
+    assert!(frame[0].verts.iter().all(|v| v.col == 0x000000FF));
+    assert!(ss.hides_screen());
+    ss.stop_screen_saver(false);
+    assert!(
+        !runner::take_commands()
+            .iter()
+            .any(|c| c.contains("batocera-shutdown")),
+        "{:?}",
+        runner::take_commands()
+    );
+
+    // the system can suspend
+    runner::add_files(&["/usr/sbin/pm-suspend", "/usr/bin/pm-is-supported"]);
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    assert_eq!(ss.state(), State::Inactive);
+    let commands = runner::take_commands();
+    assert_eq!(
+        commands.last().map(String::as_str),
+        Some("/usr/bin/batocera-shutdown gui"),
+        "{commands:?}"
+    );
+    assert!(commands.contains(&"/usr/bin/pm-is-supported --suspend".to_owned()));
+    ss.render_screen_saver();
+    assert!(rec.frame().is_empty(), "nothing drawn");
+    runner::reset();
+    drop(renderer::deinit());
+}

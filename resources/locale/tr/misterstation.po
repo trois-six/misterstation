@@ -911,6 +911,9 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Ses seviyesini yükseltmek veya alçaltmak için sağ çubuğu yukarı/aşağı hareket ettirin."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "SİLAH HAREKET TÖLERANSI"
+
 msgid "EMULATOR SETTINGS"
 msgstr "EMÜLATÖR AYARLARI"
 
@@ -1323,6 +1326,9 @@ msgstr "RASGELE VİDEO"
 
 msgid "slideshow"
 msgstr "SLAYT GÖSTERİSİ"
+
+msgid "suspend"
+msgstr "ASKIYA AL"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "EKRAN KORUYUCUDA MÜZİĞİ DURDUR"
@@ -3327,9 +3333,6 @@ msgstr "MISTERSTATION ONAY & İPTAL TUŞLARINI DEĞİŞTİR"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "MISTERSTATION BİRİNCİL KONTROLCÜ İLE YÖNETİLSİN"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "SİLAH HAREKET TÖLERANSI"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "PS3 KONTROLCÜ DESTEĞİNİ ETKİNLEŞTİR"

@@ -1112,6 +1112,9 @@ msgstr "τυχαιο βιντεο"
 msgid "slideshow"
 msgstr "παρουσιαση διαφανειων"
 
+msgid "suspend"
+msgstr "αναστολη"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "ΔΙΑΚΟΠΗ ΜΟΥΣΙΚΗΣ ΣΤΗΝ ΠΡΟΦΥΛΑΞΗ ΟΘΟΝΗΣ"
 

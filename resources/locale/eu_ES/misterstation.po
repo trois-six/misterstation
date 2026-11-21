@@ -910,6 +910,9 @@ msgstr "ESKUINEKO PALANKAK BOLUMENA ALDATZEN DU"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "Mugitu eskuineko palanka gora/behera bolumena igo edo jaisteko."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "PISTOLAREN MUGITZE TOLERANTZIA"
+
 msgid "EMULATOR SETTINGS"
 msgstr "EMULADORE EZARPENAK"
 
@@ -1322,6 +1325,9 @@ msgstr "ausazko bideoa"
 
 msgid "slideshow"
 msgstr "aurkezpena"
+
+msgid "suspend"
+msgstr "suspenditu"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "GELDITU MUSIKA PANTIALA BABESLEAN"
@@ -3325,9 +3331,6 @@ msgstr "ALDATU ONARTU & UTZI BOTOIAK MISTERSTATION-EAN"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "KONTROLATU MISTERSTATION LEHENENGO JOYSTICK-AREKIN BAKARRIK"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "PISTOLAREN MUGITZE TOLERANTZIA"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "GAITU PS3 AGINTE-KONTROLEN EUSKARRIA"

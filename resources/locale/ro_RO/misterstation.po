@@ -913,6 +913,9 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 "Mișcă joystick-ul drept sus/jos pentru a crește sau scădea volumul audio."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "TOLERANȚA LA MIȘCAREA PUȘTII"
+
 msgid "EMULATOR SETTINGS"
 msgstr "SETĂRI EMULATOR"
 
@@ -1325,6 +1328,9 @@ msgstr "videoclip aleator"
 
 msgid "slideshow"
 msgstr "prezentare diapozitive"
+
+msgid "suspend"
+msgstr "suspendă"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "OPREȘTE MUZICA LA APARIȚIA ECONOMIZORULUI DE ECRAN"
@@ -3334,9 +3340,6 @@ msgstr "SCHIMBĂ BUTOANELE „CONFIRMĂ” ȘI „ANULEAZĂ”"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CONTROLEAZĂ ES DOAR CU PRIMUL JOYSTICK"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "TOLERANȚA LA MIȘCAREA PUȘTII"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "ACTIVEAZĂ SUPORT PENTRU CONTROLER PS3"

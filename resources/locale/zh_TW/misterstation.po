@@ -832,6 +832,9 @@ msgstr "調換南功能鍵與東功能鍵的按鍵功能"
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "僅透過第一支遊戲搖桿操作 MISTERSTATION"
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "光槍移動容忍度"
+
 msgid "EMULATOR SETTINGS"
 msgstr "模擬器設定"
 
@@ -1244,6 +1247,9 @@ msgstr "隨機影片"
 
 msgid "slideshow"
 msgstr "幻燈片"
+
+msgid "suspend"
+msgstr "暫停"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "在螢幕保護程式中停止音樂"
@@ -2926,9 +2932,6 @@ msgstr "在 MISTERSTATION 中調換確認鍵與取消鍵"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "僅透過第一支遊戲搖桿操作 MISTERSTATION"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "光槍移動容忍度"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "啟用 PS3 控制器支援"

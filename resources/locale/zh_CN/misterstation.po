@@ -1038,6 +1038,9 @@ msgstr "右侧模拟摇杆改变音量"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "向上/向下移动右侧操纵杆可提高或降低音量."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "枪支移动容忍度"
+
 msgid "EMULATOR SETTINGS"
 msgstr "模拟器设置"
 
@@ -1465,6 +1468,9 @@ msgstr "随机视频"
 
 msgid "slideshow"
 msgstr "幻灯片"
+
+msgid "suspend"
+msgstr "暂停"
 
 msgid ""
 "The \"Random Video\" screensaver shows videos from your gamelist.\n"
@@ -3690,9 +3696,6 @@ msgstr "在MiSTerStation中互换确认键和取消键"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "仅使用第一个手柄控制主界面"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "枪支移动容忍度"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "启用PS3控制器支持"

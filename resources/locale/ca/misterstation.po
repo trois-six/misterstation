@@ -913,6 +913,9 @@ msgstr "LA PALANCA ANALÒGICA DRETA AJUSTA EL VOLUM"
 msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr "Mou la palanca dreta amunt/avall per apujar o abaixar el volum."
 
+msgid "GUN MOVE TOLERENCE"
+msgstr "TOLERÀNCIA DE MOVIMENT DE LA PISTOLA"
+
 msgid "EMULATOR SETTINGS"
 msgstr "CONFIGURACIÓ DE L’EMULADOR"
 
@@ -1325,6 +1328,9 @@ msgstr "vídeo aleatori"
 
 msgid "slideshow"
 msgstr "presentació d’imatges"
+
+msgid "suspend"
+msgstr "suspendre"
 
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "ATURAR MÚSICA A L’ESTALVI DE PANTALLA"
@@ -3331,9 +3337,6 @@ msgstr "INTERCANVIAR ELS BOTONS SUD I EST A MISTERSTATION"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CONTROLAR MISTERSTATION NOMÉS AMB EL PRIMER COMANDAMENT"
-
-msgid "GUN MOVE TOLERENCE"
-msgstr "TOLERÀNCIA DE MOVIMENT DE LA PISTOLA"
 
 msgid "ENABLE PS3 CONTROLLER SUPPORT"
 msgstr "HABILITAR SUPORT DE COMANDAMENT DE PS3"
