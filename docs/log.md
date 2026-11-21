@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-21
+* **Update**: [development guide](development.md) "Regression guards": the `idle` and `insn` baselines taken again on the integrator's machine (the cloud seed's instruction counts came from another qemu, and its container had no `/dev/input` watch).
 * **Update**: [launch notes](porting/batocera-launch.md) "Evaluating constructs": a placeholder in a duplication's target (`>&%X%`) takes only harmless values (bash 5.2 expands `>&word` twice).
 * **Update**: [backend notes](porting/backend-native.md) "Flat layers, column gradients and appended commands (1080p)": the software-renderer sweep of the 1080p wave's tip against `1249955c` (six passes of each binary): no screen changed, 13 noisy screens (capture timing) with every old-new difference inside the noise, the version footer as the only stable difference, the earlier sweep's art-book detailed and retrorama grid not reproduced.
 * **Update**: [CEC notes](porting/core-cec.md): the libCEC handle behind a `Connection` whose `Drop` closes (when opened) and destroys it, replacing the error paths' explicit `libcec_destroy`; the adapter descriptors zeroed through `bytemuck::Zeroable` (unsafe minimization, item 12).
