@@ -219,6 +219,7 @@ impl<T: Send + 'static> GuiLoading<T> {
 
     /// The back button raises `cancel` (the call stops when it sees it,
     /// and still returns its result).
+    #[must_use]
     pub fn with_cancel(mut self, cancel: Arc<AtomicBool>) -> Self {
         self.cancel = Some(cancel);
         self

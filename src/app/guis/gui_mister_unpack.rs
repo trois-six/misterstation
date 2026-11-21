@@ -85,7 +85,7 @@ pub fn start(game: &FileDataRef, then: impl FnOnce(FileDataRef) + 'static) {
         tr("PREPARING GAME..."),
         move |handler| work(&spec, &archive, reserve, &journal, &flag, handler),
         Some(Box::new(move |outcome: Outcome| {
-            finish(&game, outcome, then)
+            finish(&game, outcome, then);
         })),
     )
     .with_cancel(cancel);
@@ -160,7 +160,7 @@ fn work(
                 archive.display(),
                 all.as_secs_f32(),
                 extracted.as_secs_f32(),
-                (all - extracted).as_secs_f32()
+                all.saturating_sub(extracted).as_secs_f32()
             );
             Outcome::Unpacked { plan, game }
         }
@@ -289,26 +289,23 @@ pub(crate) fn adopt(old: &FileDataRef, new_path: &str) -> Result<(FileDataRef, b
     // nothing in memory
     let existing = gamelist::find_file(&system, new_path);
     let new_name = crate::app::file_data::display_name(new_path, &system).into_owned();
-    let merged = match &existing {
-        Some(game) => {
-            let mut md = game.metadata.borrow().clone();
-            fill_unset(
-                &mut md,
-                &new_name,
-                &old.metadata.borrow(),
-                &old.get_display_name(),
-            );
-            md
-        }
-        None => {
-            let mut md = old.metadata.borrow().clone();
-            for key in ARCHIVE_HASHES {
-                if !md.get(key).is_empty() {
-                    md.set(key, "");
-                }
+    let merged = if let Some(game) = &existing {
+        let mut md = game.metadata.borrow().clone();
+        fill_unset(
+            &mut md,
+            &new_name,
+            &old.metadata.borrow(),
+            &old.get_display_name(),
+        );
+        md
+    } else {
+        let mut md = old.metadata.borrow().clone();
+        for key in ARCHIVE_HASHES {
+            if !md.get(key).is_empty() {
+                md.set(key, "");
             }
-            md
         }
+        md
     };
     if gamelist::move_entry(
         &system,

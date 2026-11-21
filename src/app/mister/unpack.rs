@@ -215,6 +215,7 @@ pub struct Plan {
 
 impl Plan {
     /// The game to launch once unpacked.
+    #[must_use]
     pub fn entry_path(&self) -> PathBuf {
         self.dest.join(&self.entry)
     }
@@ -274,6 +275,7 @@ pub const READS_7Z: bool = cfg!(feature = "mister-linux-update");
 
 /// The kind of archive `path` is (by its name), among those this build
 /// reads.
+#[must_use]
 pub fn archive_kind(path: &Path) -> Option<ArchiveKind> {
     let name = path.file_name()?.to_str()?;
     [ArchiveKind::Zip, ArchiveKind::SevenZip]
@@ -286,6 +288,7 @@ pub fn archive_kind(path: &Path) -> Option<ArchiveKind> {
 }
 
 /// Whether `path` is a zip archive (by its name).
+#[must_use]
 pub fn is_zip(path: &Path) -> bool {
     path.file_name()
         .and_then(|n| n.to_str())
@@ -294,6 +297,7 @@ pub fn is_zip(path: &Path) -> bool {
 
 /// Whether a launch of `path` must first look into the archive (no I/O):
 /// a zip (or a 7z) of a system whose core mounts disc images.
+#[must_use]
 pub fn may_unpack(spec: &MisterSpec, path: &Path) -> bool {
     spec.mode == LaunchMode::Mgl
         && archive_kind(path).is_some()
@@ -303,6 +307,7 @@ pub fn may_unpack(spec: &MisterSpec, path: &Path) -> bool {
 /// Where Main_MiSTer's `FileIsZipped` splits `path` into an archive and a
 /// member: after the first `.zip`, in any case, anywhere in the path
 /// (`strcasestr`). `None`: Main reads `path` as a plain file.
+#[must_use]
 pub fn main_zip_split(path: &str) -> Option<usize> {
     path.as_bytes()
         .windows(4)
@@ -314,6 +319,10 @@ pub fn main_zip_split(path: &str) -> Option<usize> {
 /// where the zip ends in it (the member after it), `None` for a plain
 /// file. A `.zip` elsewhere (`Foo.zip.collection/`, `My.Zip.Game.zip`,
 /// a folder called `.zipper`) would make Main open the wrong file.
+///
+/// # Errors
+///
+/// [`MisterError::InvalidMgl`] when Main would split `path` elsewhere.
 pub fn check_main_path(path: &str, archive_end: Option<usize>) -> Result<()> {
     if main_zip_split(path) == archive_end {
         return Ok(());
@@ -413,6 +422,12 @@ impl Listed {
 /// system of `spec`: reads its directory (a few KB) and, for a disc
 /// archive, checks its members and the game's folder (see the module
 /// documentation).
+///
+/// # Errors
+///
+/// The archive cannot be read, holds what Main cannot read or a member
+/// that would land outside the game's folder, or the game's folder exists
+/// with other content.
 pub fn classify(spec: &MisterSpec, archive: &Path) -> std::result::Result<Scope, UnpackError> {
     let (kind, entries) = list(archive)?;
     classify_entries(spec, archive, kind, &entries)
@@ -593,6 +608,10 @@ pub fn space_needed(plan: &Plan, cluster: u64) -> u64 {
 /// `reserve`: room the caller needs afterwards on the same card (the
 /// gamelist rewritten with its previous copy kept, see
 /// `gamelist::move_entry`).
+///
+/// # Errors
+///
+/// [`UnpackError::NoSpace`], or the file system cannot be queried.
 pub fn check_space(plan: &Plan, reserve: u64) -> std::result::Result<(), UnpackError> {
     if plan.resume {
         return Ok(());
@@ -610,6 +629,10 @@ pub fn check_space(plan: &Plan, reserve: u64) -> std::result::Result<(), UnpackE
 }
 
 /// [`check_space`] with known values.
+///
+/// # Errors
+///
+/// [`UnpackError::NoSpace`].
 pub fn space_fits(
     plan: &Plan,
     cluster: u64,
@@ -627,6 +650,11 @@ pub fn space_fits(
 /// launch. `progress(phase, done, total)` is called after each chunk;
 /// `cancel` is checked before each chunk until the rename. `journal` is
 /// the file naming the hidden folder while it exists.
+///
+/// # Errors
+///
+/// The unpack failed or was cancelled; the hidden folder is removed and
+/// the archive kept.
 pub fn unpack(
     plan: &Plan,
     journal: &Path,
@@ -1003,10 +1031,14 @@ fn set_journal(journal: &Path, temp: Option<&Path>, claimed: Option<&Path>) {
             if let Some(dir) = journal.parent() {
                 let _ = fs::create_dir_all(dir);
             }
-            let mut text = format!("{}\n", temp.display());
-            if let Some(claimed) = claimed {
-                text += &format!("{JOURNAL_CLAIMED}{}\n", claimed.display());
-            }
+            let text = match claimed {
+                Some(claimed) => format!(
+                    "{}\n{JOURNAL_CLAIMED}{}\n",
+                    temp.display(),
+                    claimed.display()
+                ),
+                None => format!("{}\n", temp.display()),
+            };
             file_system_util::write_file_atomic(&journal.to_string_lossy(), text.as_bytes())
         }
         None => match fs::remove_file(journal) {
@@ -1022,6 +1054,7 @@ fn set_journal(journal: &Path, temp: Option<&Path>, claimed: Option<&Path>) {
 
 /// The journal of the running unpack:
 /// `~/.emulationstation/unpack.journal`.
+#[must_use]
 pub fn journal_path() -> PathBuf {
     PathBuf::from(file_system_util::get_home_path()).join(".emulationstation/unpack.journal")
 }
@@ -1054,6 +1087,10 @@ pub fn cleanup_after_crash(journal: &Path) {
 }
 
 /// Deletes the archive once the game's data follows the unpacked game.
+///
+/// # Errors
+///
+/// The archive cannot be deleted.
 pub fn remove_archive(plan: &Plan) -> io::Result<()> {
     fs::remove_file(&plan.archive)?;
     file_system_util::sync_parent(&plan.archive);
@@ -1123,6 +1160,10 @@ pub fn migrate_saves(spec: &MisterSpec, plan: &Plan, saves_root: &Path) -> Optio
 /// are returned as they are. Reads the zip's central directory. A path
 /// Main would split elsewhere than at the zip's end ([`main_zip_split`])
 /// is refused.
+///
+/// # Errors
+///
+/// The path is refused, or the zip cannot be read.
 pub fn launch_path(spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
     let text = rom.to_string_lossy();
     let zip_end = is_zip(rom).then_some(text.len());

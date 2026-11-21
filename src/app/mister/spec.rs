@@ -200,6 +200,7 @@ impl MisterSpec {
     /// Whether `name` (a file name or a path) has an extension listed by a
     /// `<slot>` (the default slot, which takes any extension, does not
     /// count).
+    #[must_use]
     pub fn has_slot_for(&self, name: &str) -> bool {
         let name = name.to_ascii_lowercase();
         self.slots
@@ -210,6 +211,7 @@ impl MisterSpec {
     /// Whether `name` ends with one of `extensions` that a mounting
     /// (`type="s"`) `<slot>` lists: a disc image the core reads with
     /// random access (see `mister::unpack`).
+    #[must_use]
     pub fn mounts(&self, name: &str, extensions: &[&str]) -> bool {
         let name = name.to_ascii_lowercase();
         self.slots.iter().any(|s| {
@@ -222,6 +224,7 @@ impl MisterSpec {
 
     /// Whether a mounting `<slot>` lists one of `extensions` (the system's
     /// core reads disc images).
+    #[must_use]
     pub fn mounts_any(&self, extensions: &[&str]) -> bool {
         self.slots.iter().any(|s| {
             s.load_type == LoadType::Mount
@@ -692,14 +695,14 @@ mod tests {
     #[test]
     fn shipped_zips_are_listed_by_one_system_per_folder() {
         use std::collections::HashMap;
+        // folder (lowercase) -> systems scanning it: (name, lists zips,
+        // extensions, the folder is its <path>)
+        type Scan = (String, bool, Vec<String>, bool);
         let unpack_exts = &super::super::unpack::DISC_ENTRY_EXTENSIONS;
         let xml = include_str!("../../../resources/mister/es_systems.cfg");
         let mut doc = XmlDocument::new();
         assert!(doc.load_string(xml).ok());
         let list = doc.document_element().unwrap();
-        // folder (lowercase) -> systems scanning it: (name, lists zips,
-        // extensions, the folder is its <path>)
-        type Scan = (String, bool, Vec<String>, bool);
         let mut folders: HashMap<String, Vec<Scan>> = HashMap::new();
         let mut specs = HashMap::new();
         for sys in list.children_named("system") {
@@ -740,7 +743,7 @@ mod tests {
                     );
                 }
                 // what it unpacks, it lists
-                for ext in unpack_exts.iter() {
+                for ext in unpack_exts {
                     if spec.mounts(&format!("game{ext}"), unpack_exts) {
                         assert!(exts.contains(&(*ext).to_owned()), "{name}: {ext}");
                     }

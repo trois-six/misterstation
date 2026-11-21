@@ -406,6 +406,7 @@ fn conf_lookup(parts: &[&str]) -> Option<String> {
 
 /// `FileData::getConfigurationName`: `<system>["<file name>"]`, the file
 /// name without its `=` and `#` (they would break a `batocera.conf` line).
+#[must_use]
 pub fn configuration_name(system: &str, game_path: &str) -> String {
     let file_name = file_system_util::get_file_name(game_path).replace(['=', '#'], "");
     format!("{system}[\"{file_name}\"]")
@@ -415,6 +416,7 @@ pub fn configuration_name(system: &str, game_path: &str) -> String {
 /// game's own options (`<system>["<old file>"].<key>`) follow it to
 /// `new_path`. The caller saves (`save`, `settings::save_file`). Returns
 /// whether one moved.
+#[must_use]
 pub fn move_game_settings(system: &str, old_path: &str, new_path: &str) -> bool {
     let old = configuration_name(system, old_path) + ".";
     let new = configuration_name(system, new_path) + ".";

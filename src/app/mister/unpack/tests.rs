@@ -1,6 +1,7 @@
 use std::panic::{self, AssertUnwindSafe};
 
 use super::*;
+use crate::app::mister::launcher::GameChoice;
 use crate::app::mister::mgl::PathStyle;
 use crate::app::mister::spec::LaunchPlan;
 use crate::core::utils::pugixml::XmlDocument;
@@ -44,7 +45,11 @@ fn nes() -> MisterSpec {
 const CUE: &str = "FILE \"Game (Track 1).bin\" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\nFILE \"Game (Track 2).bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n";
 
 fn track(n: u8, len: usize) -> Vec<u8> {
-    (0..len).map(|i| (i as u8).wrapping_mul(31) ^ n).collect()
+    (0..=u8::MAX)
+        .cycle()
+        .take(len)
+        .map(|i| i.wrapping_mul(31) ^ n)
+        .collect()
 }
 
 /// A games folder holding `Game.zip` with a cue sheet and two tracks.
@@ -152,9 +157,9 @@ fn a_disc_archive_is_unpacked_into_a_folder_of_its_name() {
 
 #[test]
 fn other_archives_are_kept() {
+    type Case<'a> = (&'a MisterSpec, &'a [(&'a str, &'a [u8])]);
     let dir = tempfile::tempdir().unwrap();
     let zip = dir.path().join("x.zip");
-    type Case<'a> = (&'a MisterSpec, &'a [(&'a str, &'a [u8])]);
     let cases: [Case<'_>; 6] = [
         // a Neo Geo ROM set in a disc system's folder
         (&psx(), &[("201-p1.p1", b"p"), ("201-c1.c1", b"c")]),
@@ -385,7 +390,7 @@ fn paths_main_would_split_elsewhere_are_refused() {
             &nes(),
             &zip,
             PathStyle::Absolute,
-            &Default::default(),
+            &GameChoice::default(),
             None
         )
         .is_err()
@@ -448,7 +453,7 @@ fn an_empty_folder_is_not_replaced_without_noreplace() {
     assert!(!from.exists());
 }
 
-/// Runs `f` with RENAME_NOREPLACE taken as missing.
+/// Runs `f` with `RENAME_NOREPLACE` taken as missing.
 fn without_noreplace<T>(f: impl FnOnce() -> T) -> T {
     NO_RENAME_NOREPLACE.with(|n| n.set(true));
     let result = panic::catch_unwind(AssertUnwindSafe(f));
@@ -521,7 +526,7 @@ fn without_noreplace_a_failed_move_leaves_only_the_archive() {
                     Ok(())
                 },
             );
-        })
+        });
     }));
     assert!(crashed.is_err());
     assert!(plan.dest.is_dir() && plan.temp.is_dir());
@@ -863,7 +868,7 @@ fn a_zipped_cartridge_is_launched_through_its_member() {
         &nes(),
         &zip,
         PathStyle::Absolute,
-        &Default::default(),
+        &GameChoice::default(),
         None,
     )
     .unwrap();
