@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T22:06:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -425,14 +425,30 @@ the page status), so the frame shows steadily for `n` refreshes (a
 
 * `n` comes from the recent frame times: from the last table written to
   the next frame ready to be published, the wait for the core to leave
-  the page taken out (it is not the frame's own time). It goes up as
-  soon as two of the last eight frames need more refreshes (one slow
-  frame alone is just late), and down after eight frames in a row fit
-  in one refresh less with a 10 % margin (a frame ending right at a
-  blank does not make it oscillate).
+  the page taken out (it is not the frame's own time). The rule (since
+  2026-11-21, see "Hysteresis redesign" below), over the last sixteen
+  frames:
+  * **up** to what the fifth slowest frame needs (about a third of the
+    frames), or to what the last three frames in a row all need (a
+    sustained change): one or two slow frames, even four in sixteen, are
+    late, not a new pace;
+  * **down** as soon as the last six frames in a row fit in fewer
+    refreshes with a 10 % margin (straight to what they need, down to one:
+    no hold, 60 fps; the older frames then forgotten), or when all but two
+    frames of a full window fit (a heavy tail does not hold the pace);
+  * **a try of `n - 1`** (a paced frame covers more change, so it takes
+    longer than it would at `n - 1`): after 30 frames at `n`, when the
+    fifth slowest frame is within 15 % of `n - 1` refreshes, `n - 1` is
+    tried, judged on its own frames (the same third of them, at least
+    three, while fewer than sixteen); a try that goes back up within 16
+    frames makes the next one wait four times longer (120, then 480
+    frames);
 * At most four refreshes: slower frames, and the first frame after the
   program was idle (nothing to pace against), go out at once, as
-  before. A frame on page 0 (Main hiding the framebuffer, the core
+  before, and do not count; a frame eight refreshes or more after the
+  last one (the program was idle, or loaded a new screen) also starts
+  afresh (no hold, the window emptied), so a menu opened after the
+  carousel does not inherit its pace. A frame on page 0 (Main hiding the framebuffer, the core
   applying no table) resets the pacing.
 * The refresh period is measured from the frame counter's progress
   (every 120 output frames; 24 to 120 Hz; 60 Hz until measured), so a
@@ -460,6 +476,66 @@ the page status), so the frame shows steadily for `n` refreshes (a
   oops.
 * **The owner's decision** (2026-11-20): keep the steady pacing, at the
   cost of that tenth of the average rate for frames near a slot's end.
+* **Final board campaign** (rule of 2026-11-20: up as soon as two of the
+  last eight frames need more, down only after eight frames in a row fit
+  one refresh less with a 10 % margin): it locked low. After one slow
+  frame, menu animations ran at 15-20 fps with 2-5 ms of work a frame;
+  on Alekfull-ARTFLIX (a perpetually animated system view) the carousel
+  fell from 38.2 fps (unpaced, uneven) to 24.8 and the still animated
+  view from 41.1 to 26.7, a paced frame covering more change and never
+  getting back under the 15 ms needed for 60 fps; carbon-2021's
+  half-size carousel frames (40 ms median, a quarter above 45 ms) landed
+  on four refreshes (15 fps) instead of three (20 fps), since coming
+  down needed eight frames in a row under 45 ms.
+
+#### Hysteresis redesign (2026-11-21)
+
+Steady pacing kept, without the lock: `n` follows a robust share of the
+recent frames instead of two outliers in eight, comes down after a few
+frames, starts afresh after an idle program, and tries one refresh less
+when the frames are close to it (the rule above). Everything else is
+unchanged: the hold on the core's frame counter, ES's time equal to the
+time the frames are shown apart (the main loop still runs once the
+previous frame is published), nothing off the two-page path, no CPU
+spent waiting (the hold is the same `FBIO_WAITFORVSYNC` waits).
+
+Simulated against the previous rule (`fbdev/pacing/tests.rs`: the same
+simulated core as the 20 ms test, the previous rule kept there as
+`Legacy`, the same reproducible traces through both; steadiness: the
+share of frames shown as long as the one before):
+
+| Trace | Previous rule | New rule |
+|---|---|---|
+| carbon-2021 carousel: 40 ms median, a quarter above 45 ms, an eighth above 50 ms | 16.5 fps, 0.965 | 19.2 fps, 0.970 (three refreshes, late frames on four) |
+| menu animation, 2-5 ms, after the carousel and a 90 ms frame | 27.0 fps (held for 3-4, then fewer, 8 frames each) | 59.9 fps, 1.000 |
+| menu animation, 2-5 ms, after a 50 ms load and a 40 ms first frame | 27.0 fps | 59.9 fps, 1.000 |
+| Artflix-like perpetual animation: 12-17 ms, 3 ms more per extra refresh covered | 30.2 fps (locked on two) | 59.1 fps, 0.999 |
+| the same after a 24-30 ms opening burst | 30.0 fps (locked on two) | 59.1 fps, 0.999 |
+| list at 4-8 ms, one frame in ten at 30 ms | 45.5 fps, 0.950 | 58.6 fps, 0.977 |
+| half the frames at 18-22 ms, half at 8-12 ms (steadiness kept) | 30.2 fps, 0.994 | 31.4 fps, 0.978 (two refreshes, three tries of one) |
+| 20 ms frames; 15 and 18 ms in turn | two refreshes, steady | two refreshes, steady (15/18: three tries of a few frames in 1,000 frames, after 30, 120 and 480 frames at two) |
+
+* **Costs.** Per paced frame a copy and sort of sixteen durations instead
+  of eight counts (well under a microsecond on the Cortex-A9, estimated,
+  to be measured); the state grows from about 110 to about 350 bytes. No
+  allocation, no thread, no timer; nothing when the UI has one page.
+* **What a try costs.** Frames that need `n` whatever `n` (no inflation)
+  show a few frames at `n - 1` (late ones among them) at each try: three
+  tries in the first 700 frames of such a scene, then one every 480
+  frames (16 s at 30 fps). The tries reset after an idle program.
+* **To check on the board** (the integrator): the same campaign as
+  above (carbon-2021's carousel held 2.5 s, the refreshes between two
+  changes of the applied sequence; Alekfull-ARTFLIX's carousel and still
+  view; a menu opened right after the carousel; a list held), expecting
+  carbon on three refreshes (about 20 fps, fours only for late frames),
+  ARTFLIX on two refreshes (30 fps, even, instead of 24.8 and 26.7; its
+  unpaced 38-41 fps say most of its frames take more than one refresh),
+  or on one if its frames fit there once tried, the menu
+  at 60 fps from its first frames, the list at 60 fps; whether the tries
+  of one refresh less are visible on a scene that stays at two or three
+  refreshes (a short speed-up every 16 s); and the per-frame cost of the
+  rule (`perf-stats`).
+
 ## Half-size motion frames (P1080-6)
 
 **Owner's decision (P1080-6), accepted as a deviation from ES's pixels

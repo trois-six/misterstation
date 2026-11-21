@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-21
+* **Update**: [compositor notes](porting/mister-fpga.md) "Even frame pacing (P1080-5)": the final board campaign (the pace locked low: menus at 15-20 fps, ARTFLIX 24.8 and 26.7 fps, carbon on four refreshes) and the hysteresis redesign (up on the fifth slowest of sixteen frames or three in a row, down after six frames in a row with the margin or all but two of the window, a fresh start after an idle program, tries of one refresh less with a growing wait), the simulated traces against the previous rule, the costs and what to check on the board.
 * **Update**: [development guide](development.md) "Regression guards": the `idle` and `insn` baselines taken again on the integrator's machine (the cloud seed's instruction counts came from another qemu, and its container had no `/dev/input` watch).
 * **Update**: [launch notes](porting/batocera-launch.md) "Evaluating constructs": a placeholder in a duplication's target (`>&%X%`) takes only harmless values (bash 5.2 expands `>&word` twice).
 * **Update**: [backend notes](porting/backend-native.md) "Flat layers, column gradients and appended commands (1080p)": the software-renderer sweep of the 1080p wave's tip against `1249955c` (six passes of each binary): no screen changed, 13 noisy screens (capture timing) with every old-new difference inside the noise, the version footer as the only stable difference, the earlier sweep's art-book detailed and retrorama grid not reproduced.
