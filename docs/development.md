@@ -107,12 +107,15 @@ Trade-offs of that choice:
   resolution), so the lock is the same with and without the driver and
   `--locked` holds in both;
 * in exchange, `placeholder/sinden-driver/Cargo.toml` has to repeat the
-  private crate's `[dependencies]` and `[features]`: a path override may
-  not change the resolved dependency list. Cargo warns loudly
-  ("path override ... has altered the original list of dependencies")
-  and `--locked` fails when they drift, so a stale placeholder is noisy,
-  not silent; keep the two in sync (and the version, or the override is
-  ignored and the `compile_error!` fires).
+  private crate's `[features]`, `[dependencies]` **and**
+  `[dev-dependencies]`: a path override may not change the dependency
+  list cargo resolved, and cargo compares the two manifests, the
+  dev-dependencies of a local package included (nothing compiles those,
+  and they stay out of `Cargo.lock`). Cargo warns loudly ("path override
+  ... has altered the original list of dependencies") and `--locked`
+  fails when they drift, so a stale placeholder is noisy, not silent;
+  keep the two in sync (and the version, or the override is ignored and
+  the `compile_error!` fires).
 
 Moving to another commit of the driver is a `git pull` in the checkout
 (and the placeholder's manifest when its dependencies changed); the
