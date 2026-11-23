@@ -996,6 +996,66 @@ msgstr "СИНИЙ"
 msgid "BORDER RATIO"
 msgstr "СООТНОШЕНИЕ РАМКИ"
 
+msgid "CAMERA CONTRAST"
+msgstr "КОНТРАСТ КАМЕРЫ"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Дневное время/яркий солнечный свет (40)"
+
+msgid "Default (50)"
+msgstr "По умолчанию (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Тусклый дисплей/вечер (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "ЯРКОСТЬ КАМЕРЫ"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Дневное время/яркий солнечный свет (80)"
+
+msgid "Default (100)"
+msgstr "По умолчанию (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Тусклый дисплей/вечер (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "ЭКСПОЗИЦИЯ КАМЕРЫ"
+
+msgid "Projector/CRT (-5)"
+msgstr "Проектор/ЭЛТ (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Проектор/ЭЛТ (-6)"
+
+msgid "Default (-7)"
+msgstr "По умолчанию (-7)"
+
+msgid "Other (-8)"
+msgstr "Другой (-8)"
+
+msgid "Other (-9)"
+msgstr "Другой (-9)"
+
+msgid "RECOIL"
+msgstr "RECOIL"
+
+msgid "DISABLED"
+msgstr "ОТКЛЮЧЕНО"
+
+msgid "GUN"
+msgstr "GUN"
+
+msgid "MACHINE GUN"
+msgstr "MACHINE GUN"
+
+msgid "QUIET GUN"
+msgstr "QUIET GUN"
+
+msgid "QUIET MACHINE GUN"
+msgstr "QUIET MACHINE GUN"
+
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "СОПОСТАВЛЕНИЯ MAIN_MISTER"
 
@@ -2058,9 +2118,6 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "СГЛАЖИВАНИЕ (MSAA)"
-
-msgid "DISABLED"
-msgstr "ОТКЛЮЧЕНО"
 
 msgid "TOOLS"
 msgstr "ИНСТРУМЕНТЫ"
@@ -3976,17 +4033,17 @@ msgstr "НАСТРОЕНО"
 msgid "MISTER MAPPING"
 msgstr "СОПОСТАВЛЕНИЕ MISTER"
 
-msgid "NOT A MISTER INPUT DEVICE"
-msgstr "НЕ УСТРОЙСТВО ВВОДА MISTER"
-
-msgid "PER-CORE MAPPINGS"
-msgstr "СОПОСТАВЛЕНИЯ ЯДЕР"
-
 msgid "DEFINE BUTTONS"
 msgstr "НАЗНАЧИТЬ КНОПКИ"
 
 msgid "RESET MISTER MAPPINGS"
 msgstr "СБРОСИТЬ СОПОСТАВЛЕНИЯ MISTER"
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "НЕ УСТРОЙСТВО ВВОДА MISTER"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "СОПОСТАВЛЕНИЯ ЯДЕР"
 
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
@@ -5572,6 +5629,16 @@ msgid ""
 msgstr ""
 "НЕ УДАЛОСЬ ОТКЛЮЧИТЬ {}:\n"
 "{}"
+
+msgid ""
+"A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr ""
+"ПОДКЛЮЧЁН СВЕТОВОЙ ПИСТОЛЕТ SINDEN. ДОБАВИТЬ {} В DOWNLOADER.INI? СЛЕДУЮЩЕЕ ОБНОВЛЕНИЕ УСТАНОВИТ ОФИЦИАЛЬНЫЕ ЯДРА С РАМКОЙ SINDEN, КОТОРЫЕ ИГРЫ ДЛЯ ПИСТОЛЕТА БУДУТ ИСПОЛЬЗОВАТЬ, ПОКА ПИСТОЛЕТ ПОДКЛЮЧЁН."
+
+msgid ""
+"AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr ""
+"ИДЁТ ОБНОВЛЕНИЕ: ДОБАВЬТЕ БАЗУ В ДОПОЛНИТЕЛЬНЫХ БАЗАХ ДАННЫХ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
 
 msgid "NETWORK SHARE {}"
 msgstr "СЕТЕВАЯ ПАПКА {}"

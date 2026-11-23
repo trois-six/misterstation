@@ -3309,3 +3309,11 @@ msgstr "{}をDOWNLOADER.INIから削除しますか？ファイルはカード�
 # machine translation, to review
 msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
 msgstr "DOWNLOADER.INIに他のデータベースがありません：DOWNLOADERは再びDISTRIBUTION_MISTERを使用します。"
+
+# machine translation, to review
+msgid "A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr "SINDENライトガンが接続されています。{}をDOWNLOADER.INIに追加しますか？次回のアップデートでSINDEN枠付きの公式コアがインストールされ、ガンが接続されている間はガンゲームがそれを使用します。"
+
+# machine translation, to review
+msgid "AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr "アップデート中です：終了後にオプションのデータベースから追加してください。"

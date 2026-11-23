@@ -993,6 +993,66 @@ msgstr "파란색"
 msgid "BORDER RATIO"
 msgstr "테두리 비율"
 
+msgid "CAMERA CONTRAST"
+msgstr "카메라 대비"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "오후/밝은 일광 (40)"
+
+msgid "Default (50)"
+msgstr "기본 (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "저녁/흐린 시야 (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "카메라 밝기"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "오후/밝은 일광 (80)"
+
+msgid "Default (100)"
+msgstr "기본 (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "저녁/흐린 시야 (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "카메라 노출"
+
+msgid "Projector/CRT (-5)"
+msgstr "프로젝터/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "프로젝터/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "기본 (-7)"
+
+msgid "Other (-8)"
+msgstr "기타 (-8)"
+
+msgid "Other (-9)"
+msgstr "기타 (-9)"
+
+msgid "RECOIL"
+msgstr "리코일"
+
+msgid "DISABLED"
+msgstr "비활성화"
+
+msgid "GUN"
+msgstr "건"
+
+msgid "MACHINE GUN"
+msgstr "머신건"
+
+msgid "QUIET GUN"
+msgstr "조용한 건"
+
+msgid "QUIET MACHINE GUN"
+msgstr "조용한 머신건"
+
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAIN_MISTER 매핑"
 
@@ -2045,9 +2105,6 @@ msgstr "수직 동기화"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "안티에일리어싱 (MSAA)"
-
-msgid "DISABLED"
-msgstr "비활성화"
 
 msgid "TOOLS"
 msgstr "도구"
@@ -3955,17 +4012,17 @@ msgstr "설정됨"
 msgid "MISTER MAPPING"
 msgstr "MISTER 매핑"
 
-msgid "NOT A MISTER INPUT DEVICE"
-msgstr "MISTER 입력 장치가 아님"
-
-msgid "PER-CORE MAPPINGS"
-msgstr "코어별 매핑"
-
 msgid "DEFINE BUTTONS"
 msgstr "버튼 정의"
 
 msgid "RESET MISTER MAPPINGS"
 msgstr "MISTER 매핑 재설정"
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "MISTER 입력 장치가 아님"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "코어별 매핑"
 
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
@@ -5539,6 +5596,15 @@ msgid ""
 msgstr ""
 "{}을(를) 비활성화할 수 없음:\n"
 "{}"
+
+msgid ""
+"A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr ""
+"SINDEN 라이트건이 연결되었습니다. {}을(를) DOWNLOADER.INI에 추가할까요? 다음 업데이트에서 SINDEN 테두리가 있는 공식 코어가 설치되며, 건이 연결된 동안 건 게임이 이를 사용합니다."
+
+msgid ""
+"AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr "업데이트가 진행 중입니다: 끝난 후 선택적 데이터베이스에서 추가하세요."
 
 msgid "NETWORK SHARE {}"
 msgstr "네트워크 공유 {}"

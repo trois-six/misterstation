@@ -711,6 +711,36 @@ msgstr "ΠΡΑΣΙΝΟ"
 msgid "BLUE"
 msgstr "ΜΠΛΕ"
 
+msgid "Default (50)"
+msgstr "Προκαθορισμενο (50)"
+
+msgid "Default (100)"
+msgstr "Προκαθορισμενο (100)"
+
+msgid "Default (-7)"
+msgstr "Προκαθορισμενο (-7)"
+
+msgid "Other (-8)"
+msgstr "Αλλο (-8)"
+
+msgid "Other (-9)"
+msgstr "Αλλο (-9)"
+
+msgid "DISABLED"
+msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΟ"
+
+msgid "GUN"
+msgstr "ΠΙΣΤΟΛΙ"
+
+msgid "MACHINE GUN"
+msgstr "ΠΟΛΥΒΟΛΟ"
+
+msgid "QUIET GUN"
+msgstr "ΗΣΥΧΟ ΠΙΣΤΟΛΙ"
+
+msgid "QUIET MACHINE GUN"
+msgstr "ΗΣΥΧΟ ΠΟΛΥΒΟΛΟ"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Aγνωστο"
@@ -1415,9 +1445,6 @@ msgstr "ΓΛΩΣΣΑ (ΠΕΡΙΟΧΗ)"
 
 msgid "VIDEO OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ ΒΙΝΤΕΟ"
-
-msgid "DISABLED"
-msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΟ"
 
 msgid "TOOLS"
 msgstr "ΕΡΓΑΛΕΙΑ"

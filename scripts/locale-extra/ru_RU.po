@@ -3316,3 +3316,11 @@ msgstr "УДАЛИТЬ {} ИЗ DOWNLOADER.INI? ЕЁ ФАЙЛЫ ОСТАНУТС�
 # machine translation, to review
 msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
 msgstr "В DOWNLOADER.INI НЕТ ДРУГИХ БАЗ ДАННЫХ: DOWNLOADER СНОВА ИСПОЛЬЗУЕТ DISTRIBUTION_MISTER."
+
+# machine translation, to review
+msgid "A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr "ПОДКЛЮЧЁН СВЕТОВОЙ ПИСТОЛЕТ SINDEN. ДОБАВИТЬ {} В DOWNLOADER.INI? СЛЕДУЮЩЕЕ ОБНОВЛЕНИЕ УСТАНОВИТ ОФИЦИАЛЬНЫЕ ЯДРА С РАМКОЙ SINDEN, КОТОРЫЕ ИГРЫ ДЛЯ ПИСТОЛЕТА БУДУТ ИСПОЛЬЗОВАТЬ, ПОКА ПИСТОЛЕТ ПОДКЛЮЧЁН."
+
+# machine translation, to review
+msgid "AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr "ИДЁТ ОБНОВЛЕНИЕ: ДОБАВЬТЕ БАЗУ В ДОПОЛНИТЕЛЬНЫХ БАЗАХ ДАННЫХ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."

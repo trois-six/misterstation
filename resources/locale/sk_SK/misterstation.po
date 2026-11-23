@@ -886,6 +886,66 @@ msgstr "modrá"
 msgid "BORDER RATIO"
 msgstr "Percento okraja"
 
+msgid "CAMERA CONTRAST"
+msgstr "Kontrast fotoaparátu"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Deň/jasné slnečné svetlo (40)"
+
+msgid "Default (50)"
+msgstr "Predvolené (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Matný displej/večer (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "Jas fotoaparátu"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Deň/jasné slnečné svetlo (80)"
+
+msgid "Default (100)"
+msgstr "Predvolené (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Matný displej/večer (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "Expozícia fotoaparátu"
+
+msgid "Projector/CRT (-5)"
+msgstr "Projektor/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Projektor/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "Predvolené (-7)"
+
+msgid "Other (-8)"
+msgstr "Iné (-8)"
+
+msgid "Other (-9)"
+msgstr "Iné (-9)"
+
+msgid "RECOIL"
+msgstr "spätný ráz"
+
+msgid "DISABLED"
+msgstr "Zakázané"
+
+msgid "GUN"
+msgstr "Zbraň"
+
+msgid "MACHINE GUN"
+msgstr "Automatická zbraň"
+
+msgid "QUIET GUN"
+msgstr "Tichá zbraň"
+
+msgid "QUIET MACHINE GUN"
+msgstr "Tichá automatická zbraň"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Neznáme"
@@ -1768,9 +1828,6 @@ msgstr "Voľby videa"
 
 msgid "VSYNC"
 msgstr "Vsync"
-
-msgid "DISABLED"
-msgstr "Zakázané"
 
 msgid "TOOLS"
 msgstr "Nástroje"

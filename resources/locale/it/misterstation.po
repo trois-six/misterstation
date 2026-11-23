@@ -995,6 +995,66 @@ msgstr "BLU"
 msgid "BORDER RATIO"
 msgstr "PROPORZIONE BORDI"
 
+msgid "CAMERA CONTRAST"
+msgstr "CONTRASTO CINEPRESA"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Luce Diurna/Intensa (40)"
+
+msgid "Default (50)"
+msgstr "Default (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Luce Soffusa/Crepuscolare"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "LUMINOSITÀ CINEPRESA"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Luce Diurna/Intensa (80)"
+
+msgid "Default (100)"
+msgstr "Default (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Luce Soffusa/Crepuscolare"
+
+msgid "CAMERA EXPOSURE"
+msgstr "ESPOSIZIONE CINECAMERA"
+
+msgid "Projector/CRT (-5)"
+msgstr "Proiettore/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Proiettore/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "Default (-7)"
+
+msgid "Other (-8)"
+msgstr "Altro (-8)"
+
+msgid "Other (-9)"
+msgstr "Altro (-9)"
+
+msgid "RECOIL"
+msgstr "RITORNO"
+
+msgid "DISABLED"
+msgstr "DISATTIVATO"
+
+msgid "GUN"
+msgstr "PISTOLA"
+
+msgid "MACHINE GUN"
+msgstr "MITRAGLIATRICE"
+
+msgid "QUIET GUN"
+msgstr "SILENZIA PISTOLA"
+
+msgid "QUIET MACHINE GUN"
+msgstr "SILENZIA MITRAGLIATRICE"
+
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAPPATURE MAIN_MISTER"
 
@@ -2057,9 +2117,6 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTI-ALIASING (MSAA)"
-
-msgid "DISABLED"
-msgstr "DISATTIVATO"
 
 msgid "TOOLS"
 msgstr "STRUMENTI"
@@ -3975,17 +4032,17 @@ msgstr "CONFIGURATO"
 msgid "MISTER MAPPING"
 msgstr "MAPPATURA MISTER"
 
-msgid "NOT A MISTER INPUT DEVICE"
-msgstr "NON È UN DISPOSITIVO DI INPUT MISTER"
-
-msgid "PER-CORE MAPPINGS"
-msgstr "MAPPATURE PER CORE"
-
 msgid "DEFINE BUTTONS"
 msgstr "DEFINISCI PULSANTI"
 
 msgid "RESET MISTER MAPPINGS"
 msgstr "RESETTA MAPPATURE MISTER"
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "NON È UN DISPOSITIVO DI INPUT MISTER"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "MAPPATURE PER CORE"
 
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
@@ -5570,6 +5627,16 @@ msgid ""
 msgstr ""
 "IMPOSSIBILE DISATTIVARE {}:\n"
 "{}"
+
+msgid ""
+"A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr ""
+"È COLLEGATA UNA PISTOLA SINDEN. AGGIUNGERE {} A DOWNLOADER.INI? IL PROSSIMO AGGIORNAMENTO INSTALLERÀ I CORE UFFICIALI CON IL BORDO SINDEN, CHE I GIOCHI CON PISTOLA USERANNO FINCHÉ LA PISTOLA È COLLEGATA."
+
+msgid ""
+"AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr ""
+"È IN CORSO UN AGGIORNAMENTO: AGGIUNGI IL DATABASE IN DATABASE OPZIONALI AL SUO TERMINE."
 
 msgid "NETWORK SHARE {}"
 msgstr "CONDIVISIONE DI RETE {}"

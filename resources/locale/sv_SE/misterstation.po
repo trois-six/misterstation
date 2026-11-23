@@ -891,6 +891,66 @@ msgstr "BLÅ"
 msgid "BORDER RATIO"
 msgstr "GRÄNSRATIO"
 
+msgid "CAMERA CONTRAST"
+msgstr "KAMERANS KONTRAST"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Dagtid/blankt solljus (40)"
+
+msgid "Default (50)"
+msgstr "Standard (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Dim Display/Kväll (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "KAMERANS LJUSSTYRKA"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Dagtid/blankt solljus (80)"
+
+msgid "Default (100)"
+msgstr "Standard (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Dimma display/kväll (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "KAMERAEXPONERING"
+
+msgid "Projector/CRT (-5)"
+msgstr "Projektor/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Projektor/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "Standard (-7)"
+
+msgid "Other (-8)"
+msgstr "Övriga (-8)"
+
+msgid "Other (-9)"
+msgstr "Övriga (-9)"
+
+msgid "RECOIL"
+msgstr "REKYL"
+
+msgid "DISABLED"
+msgstr "AVSTÄNGD"
+
+msgid "GUN"
+msgstr "VAPEN"
+
+msgid "MACHINE GUN"
+msgstr "MASKINPISTOL"
+
+msgid "QUIET GUN"
+msgstr "TYST PISTOL"
+
+msgid "QUIET MACHINE GUN"
+msgstr "TYST KULSPRUTA"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Okänd"
@@ -1779,9 +1839,6 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "KANTUTJÄMNING (MSAA)"
-
-msgid "DISABLED"
-msgstr "AVSTÄNGD"
 
 msgid "TOOLS"
 msgstr "VERKTYG"

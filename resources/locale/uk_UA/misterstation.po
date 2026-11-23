@@ -673,6 +673,15 @@ msgstr "ЗЕЛЕНА"
 msgid "BLUE"
 msgstr "БЛАКИТНА"
 
+msgid "CAMERA CONTRAST"
+msgstr "КОНТРАСТ КАМЕРИ"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "ЯСКРАВІСТЬ КАМЕРИ"
+
+msgid "DISABLED"
+msgstr "СКАСОВАНО"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Невідомо"
@@ -1236,9 +1245,6 @@ msgstr "ОПЦІЇ ВІДЕО"
 
 msgid "VSYNC"
 msgstr "VSYNC"
-
-msgid "DISABLED"
-msgstr "СКАСОВАНО"
 
 msgid "TOOLS"
 msgstr "ІНСТРУМЕНТИ"

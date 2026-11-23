@@ -888,6 +888,66 @@ msgstr "BIRU"
 msgid "BORDER RATIO"
 msgstr "RASIO TEPI"
 
+msgid "CAMERA CONTRAST"
+msgstr "KONTRAS KAMERA"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Siang Hari/Kecerahan Sinar Matahari (40)"
+
+msgid "Default (50)"
+msgstr "Standar (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Tampilan Redup/Malam Hari (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "KECERAHAN KAMERA"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Siang Hari/Kecerahan Sinar Matahari (80)"
+
+msgid "Default (100)"
+msgstr "Standar (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Tampilan Redup/Malam Hari (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "EKSPOSUR KAMERA"
+
+msgid "Projector/CRT (-5)"
+msgstr "Proyektor/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Proyektor/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "Standar (-7)"
+
+msgid "Other (-8)"
+msgstr "Lain-nya (-8)"
+
+msgid "Other (-9)"
+msgstr "Lain-nya (-9)"
+
+msgid "RECOIL"
+msgstr "HILANG"
+
+msgid "DISABLED"
+msgstr "TIDAK AKTIF"
+
+msgid "GUN"
+msgstr "SENJATA"
+
+msgid "MACHINE GUN"
+msgstr "SENJATA MESIN"
+
+msgid "QUIET GUN"
+msgstr "SENJATA PEREDAM"
+
+msgid "QUIET MACHINE GUN"
+msgstr "SENJATA MESIN PEREDAM"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Tidak dikenal"
@@ -1780,9 +1840,6 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTI-ALIASING (MSAA)"
-
-msgid "DISABLED"
-msgstr "TIDAK AKTIF"
 
 msgid "TOOLS"
 msgstr "PERALATAN"

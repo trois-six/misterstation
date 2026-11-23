@@ -995,6 +995,66 @@ msgstr "蓝色"
 msgid "BORDER RATIO"
 msgstr "边框比率"
 
+msgid "CAMERA CONTRAST"
+msgstr "相机对比度"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "白天/明亮的阳光（40）"
+
+msgid "Default (50)"
+msgstr "默认（50）"
+
+msgid "Dim Display/Evening (60)"
+msgstr "昏暗的显示屏/夜间（60）"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "相机亮度"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "白天/明亮的阳光（80）"
+
+msgid "Default (100)"
+msgstr "默认（100）"
+
+msgid "Dim Display/Evening (120)"
+msgstr "昏暗的显示屏/夜间（120）"
+
+msgid "CAMERA EXPOSURE"
+msgstr "相机曝光"
+
+msgid "Projector/CRT (-5)"
+msgstr "投影仪/CRT（-5）"
+
+msgid "Projector/CRT (-6)"
+msgstr "投影仪/CRT（-6）"
+
+msgid "Default (-7)"
+msgstr "默认（-7）"
+
+msgid "Other (-8)"
+msgstr "其他（-8）"
+
+msgid "Other (-9)"
+msgstr "其他（-9）"
+
+msgid "RECOIL"
+msgstr "后坐力"
+
+msgid "DISABLED"
+msgstr "禁用"
+
+msgid "GUN"
+msgstr "光枪"
+
+msgid "MACHINE GUN"
+msgstr "机枪"
+
+msgid "QUIET GUN"
+msgstr "消音枪"
+
+msgid "QUIET MACHINE GUN"
+msgstr "消音机枪"
+
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAIN_MISTER 映射"
 
@@ -2049,9 +2109,6 @@ msgstr "垂直同步"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "抗锯齿 (MSAA)"
-
-msgid "DISABLED"
-msgstr "禁用"
 
 msgid "TOOLS"
 msgstr "工具"
@@ -3959,17 +4016,17 @@ msgstr "已配置"
 msgid "MISTER MAPPING"
 msgstr "MISTER 映射"
 
-msgid "NOT A MISTER INPUT DEVICE"
-msgstr "非 MISTER 输入设备"
-
-msgid "PER-CORE MAPPINGS"
-msgstr "各核心映射"
-
 msgid "DEFINE BUTTONS"
 msgstr "定义按键"
 
 msgid "RESET MISTER MAPPINGS"
 msgstr "重置 MISTER 映射"
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "非 MISTER 输入设备"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "各核心映射"
 
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
@@ -5542,6 +5599,15 @@ msgid ""
 msgstr ""
 "无法禁用 {}：\n"
 "{}"
+
+msgid ""
+"A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr ""
+"已连接 SINDEN 光枪。将 {} 添加到 DOWNLOADER.INI？下次更新将安装带有 SINDEN 边框的官方核心，光枪插入时光枪游戏将使用这些核心。"
+
+msgid ""
+"AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr "正在更新：更新结束后，请在可选数据库中添加该数据库。"
 
 msgid "NETWORK SHARE {}"
 msgstr "网络共享 {}"

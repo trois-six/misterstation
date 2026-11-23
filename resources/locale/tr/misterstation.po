@@ -889,6 +889,66 @@ msgstr "MAVİ"
 msgid "BORDER RATIO"
 msgstr "KENAR ORANI"
 
+msgid "CAMERA CONTRAST"
+msgstr "KAMERA KONTRASTI"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Gündüz/Parlak Güneş Işığı (40)"
+
+msgid "Default (50)"
+msgstr "Varsayılan (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Loş Ekran/Akşam (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "KAMERA PARLAKLIĞI"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Gündüz/Parlak Güneş Işığı (80)"
+
+msgid "Default (100)"
+msgstr "Varsayılan (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Loş Ekran/Akşam (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "KAMERA POZLAMASI"
+
+msgid "Projector/CRT (-5)"
+msgstr "Projektör/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Projektör/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "Varsayılan (-7)"
+
+msgid "Other (-8)"
+msgstr "Diğer (-8)"
+
+msgid "Other (-9)"
+msgstr "Diğer (-9)"
+
+msgid "RECOIL"
+msgstr "GERİ TEPME"
+
+msgid "DISABLED"
+msgstr "PASİF"
+
+msgid "GUN"
+msgstr "SİLAH"
+
+msgid "MACHINE GUN"
+msgstr "TARAMALI SİLAH"
+
+msgid "QUIET GUN"
+msgstr "SESSİZ SİLAH"
+
+msgid "QUIET MACHINE GUN"
+msgstr "SESSİZ TARAMALI SİLAH"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Bilinmeyen"
@@ -1781,9 +1841,6 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "KENAR YUMUŞATMA (MSAA)"
-
-msgid "DISABLED"
-msgstr "PASİF"
 
 msgid "TOOLS"
 msgstr "ARAÇLAR"

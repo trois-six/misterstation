@@ -1001,6 +1001,66 @@ msgstr "AZUL"
 msgid "BORDER RATIO"
 msgstr "RELACIÓN BORDE"
 
+msgid "CAMERA CONTRAST"
+msgstr "CONTRASTE DE CÁMARA"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Luz solar diurna/brillante (40)"
+
+msgid "Default (50)"
+msgstr "Defecto (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Pantalla tenue/Noche (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "BRILLO DE CÁMARA"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Luz solar diurna/brillante (80)"
+
+msgid "Default (100)"
+msgstr "Defecto (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Pantalla tenue/Noche (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "EXPOSICIÓN DE CÁMARA"
+
+msgid "Projector/CRT (-5)"
+msgstr "Proyector/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Proyector/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "Defecto (-7)"
+
+msgid "Other (-8)"
+msgstr "Otro (-8)"
+
+msgid "Other (-9)"
+msgstr "Otro (-9)"
+
+msgid "RECOIL"
+msgstr "RETROCESO"
+
+msgid "DISABLED"
+msgstr "DESACTIVADO"
+
+msgid "GUN"
+msgstr "PISTOLA"
+
+msgid "MACHINE GUN"
+msgstr "AMETRALLADORA"
+
+msgid "QUIET GUN"
+msgstr "PISTOLA SILENCIOSA"
+
+msgid "QUIET MACHINE GUN"
+msgstr "AMETRALLADORA SILENCIOSA"
+
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "ASIGNACIONES DE MAIN_MISTER"
 
@@ -2063,9 +2123,6 @@ msgstr "SINCRONIZACIÓN VERTICAL (VSYNC)"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTI-ALIASING (MSAA)"
-
-msgid "DISABLED"
-msgstr "DESACTIVADO"
 
 msgid "TOOLS"
 msgstr "HERRAMIENTAS"
@@ -3997,17 +4054,17 @@ msgstr "CONFIGURADO"
 msgid "MISTER MAPPING"
 msgstr "ASIGNACIÓN DE MISTER"
 
-msgid "NOT A MISTER INPUT DEVICE"
-msgstr "NO ES UN DISPOSITIVO DE ENTRADA DE MISTER"
-
-msgid "PER-CORE MAPPINGS"
-msgstr "ASIGNACIONES POR NÚCLEO"
-
 msgid "DEFINE BUTTONS"
 msgstr "DEFINIR BOTONES"
 
 msgid "RESET MISTER MAPPINGS"
 msgstr "RESTABLECER ASIGNACIONES DE MISTER"
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "NO ES UN DISPOSITIVO DE ENTRADA DE MISTER"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "ASIGNACIONES POR NÚCLEO"
 
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
@@ -5595,6 +5652,16 @@ msgid ""
 msgstr ""
 "NO SE PUDO DESACTIVAR {}:\n"
 "{}"
+
+msgid ""
+"A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr ""
+"HAY UNA PISTOLA SINDEN CONECTADA. ¿AÑADIR {} A DOWNLOADER.INI? LA PRÓXIMA ACTUALIZACIÓN INSTALARÁ LOS NÚCLEOS OFICIALES CON EL MARCO SINDEN, QUE LOS JUEGOS DE PISTOLA USARÁN MIENTRAS LA PISTOLA ESTÉ CONECTADA."
+
+msgid ""
+"AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr ""
+"HAY UNA ACTUALIZACIÓN EN CURSO: AÑADE LA BASE DE DATOS EN BASES DE DATOS OPCIONALES CUANDO TERMINE."
 
 msgid "NETWORK SHARE {}"
 msgstr "CARPETA DE RED {}"

@@ -3331,3 +3331,11 @@ msgstr "{}을(를) DOWNLOADER.INI에서 제거할까요? 파일은 카드에 남
 # machine translation, to review
 msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
 msgstr "DOWNLOADER.INI에 다른 데이터베이스가 없습니다: DOWNLOADER가 다시 DISTRIBUTION_MISTER를 사용합니다."
+
+# machine translation, to review
+msgid "A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr "SINDEN 라이트건이 연결되었습니다. {}을(를) DOWNLOADER.INI에 추가할까요? 다음 업데이트에서 SINDEN 테두리가 있는 공식 코어가 설치되며, 건이 연결된 동안 건 게임이 이를 사용합니다."
+
+# machine translation, to review
+msgid "AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr "업데이트가 진행 중입니다: 끝난 후 선택적 데이터베이스에서 추가하세요."

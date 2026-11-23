@@ -820,6 +820,66 @@ msgstr "XANH DƯƠNG"
 msgid "BORDER RATIO"
 msgstr "TỶ LỆ VIỀN"
 
+msgid "CAMERA CONTRAST"
+msgstr "TƯƠNG PHẢN CAMERA"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Ban ngày/Ánh nắng (40)"
+
+msgid "Default (50)"
+msgstr "Mặc định (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Màn hình mờ/Buổi tối (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "ĐỘ SÁNG CAMERA"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Ban ngày/Ánh nắng (80)"
+
+msgid "Default (100)"
+msgstr "Mặc định (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Màn hình mờ/Buổi tối (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "TIẾP XÚC CAMERA"
+
+msgid "Projector/CRT (-5)"
+msgstr "Máy chiếu/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Máy chiếu/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "Mặc định (-7)"
+
+msgid "Other (-8)"
+msgstr "Khác (-8)"
+
+msgid "Other (-9)"
+msgstr "Khác (-9)"
+
+msgid "RECOIL"
+msgstr "GIẢM"
+
+msgid "DISABLED"
+msgstr "VÔ HIỆU"
+
+msgid "GUN"
+msgstr "SÚNG"
+
+msgid "MACHINE GUN"
+msgstr "SÚNG MÁY"
+
+msgid "QUIET GUN"
+msgstr "SÚNG CÁCH ÂM"
+
+msgid "QUIET MACHINE GUN"
+msgstr "SÚNG MÁY CÁCH ÂM"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Không rõ"
@@ -1570,9 +1630,6 @@ msgstr "TÙY CHỌN VIDEO"
 
 msgid "VSYNC"
 msgstr "VSYNC"
-
-msgid "DISABLED"
-msgstr "VÔ HIỆU"
 
 msgid "TOOLS"
 msgstr "CÔNG CỤ"

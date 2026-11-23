@@ -786,6 +786,66 @@ msgstr "GREEN"
 msgid "BLUE"
 msgstr "BLUE"
 
+msgid "CAMERA CONTRAST"
+msgstr "CAMERA CONTRAST"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Daytime/Bright Sunlight (40)"
+
+msgid "Default (50)"
+msgstr "Default (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Dim Display/Evening (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "CAMERA BRIGHTNESS"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Daytime/Bright Sunlight (80)"
+
+msgid "Default (100)"
+msgstr "Default (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Dim Display/Evening (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "CAMERA EXPOSURE"
+
+msgid "Projector/CRT (-5)"
+msgstr "Projector/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Projector/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "Default (-7)"
+
+msgid "Other (-8)"
+msgstr "Other (-8)"
+
+msgid "Other (-9)"
+msgstr "Other (-9)"
+
+msgid "RECOIL"
+msgstr "RECOIL"
+
+msgid "DISABLED"
+msgstr "DISABLED"
+
+msgid "GUN"
+msgstr "GUN"
+
+msgid "MACHINE GUN"
+msgstr "MACHINE GUN"
+
+msgid "QUIET GUN"
+msgstr "QUITE GUN"
+
+msgid "QUIET MACHINE GUN"
+msgstr "QUITE MACHINE GUN"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Unknown"
@@ -1536,9 +1596,6 @@ msgstr "VIDEO OPTIONS"
 
 msgid "VSYNC"
 msgstr "VSYNC"
-
-msgid "DISABLED"
-msgstr "DISABLED"
 
 msgid "TOOLS"
 msgstr "TOOLS"

@@ -997,6 +997,66 @@ msgstr "BLEU"
 msgid "BORDER RATIO"
 msgstr "RATIO DE LA BORDURE"
 
+msgid "CAMERA CONTRAST"
+msgstr "CONTRASTE DE LA CAMÉRA"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "Journée/Lumière du soleil (40)"
+
+msgid "Default (50)"
+msgstr "Par défaut (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "Soirée/Lumière faible (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "LUMINOSITÉ DE LA CAMÉRA"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "Journée/Lumière du soleil (80)"
+
+msgid "Default (100)"
+msgstr "Par défaut (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "Soirée/Lumière faible (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "EXPOSITION DE LA CAMÉRA"
+
+msgid "Projector/CRT (-5)"
+msgstr "Projecteur/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "Projecteur/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "Par défaut (-7)"
+
+msgid "Other (-8)"
+msgstr "Autre (-8)"
+
+msgid "Other (-9)"
+msgstr "Autre (-9)"
+
+msgid "RECOIL"
+msgstr "RECUL"
+
+msgid "DISABLED"
+msgstr "DÉSACTIVÉ"
+
+msgid "GUN"
+msgstr "PISTOLET"
+
+msgid "MACHINE GUN"
+msgstr "MITRAILLETTE"
+
+msgid "QUIET GUN"
+msgstr "PISTOLET (BRUIT FAIBLE)"
+
+msgid "QUIET MACHINE GUN"
+msgstr "MITRAILLETTE (BRUIT FAIBLE)"
+
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAPPAGES MAIN_MISTER"
 
@@ -2065,9 +2125,6 @@ msgstr "SYNCHRONISATION VERTICALE"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTICRÉNELAGE (MSAA)"
-
-msgid "DISABLED"
-msgstr "DÉSACTIVÉ"
 
 msgid "TOOLS"
 msgstr "OUTILS"
@@ -4096,6 +4153,12 @@ msgstr "MAPPAGE MISTER"
 msgid "CONNECT THE CONTROLLER TO SEE ITS MISTER FILES"
 msgstr "BRANCHEZ LA MANETTE POUR VOIR SES FICHIERS MISTER"
 
+msgid "DEFINE BUTTONS"
+msgstr "DÉFINIR LES BOUTONS"
+
+msgid "RESET MISTER MAPPINGS"
+msgstr "RAZ DES MAPPAGES MISTER"
+
 msgid "NOT A MISTER INPUT DEVICE"
 msgstr "PAS UN PÉRIPHÉRIQUE D’ENTRÉE MISTER"
 
@@ -4107,12 +4170,6 @@ msgstr "BOUTONS DES JEUX ARCADE"
 
 msgid "BUTTON/KEY REMAP"
 msgstr "RÉASSIGNATION BOUTONS/TOUCHES"
-
-msgid "DEFINE BUTTONS"
-msgstr "DÉFINIR LES BOUTONS"
-
-msgid "RESET MISTER MAPPINGS"
-msgstr "RAZ DES MAPPAGES MISTER"
 
 msgid ""
 "DELETE THE {} MAPPING OF '{}'?\n"
@@ -5794,6 +5851,16 @@ msgid ""
 msgstr ""
 "IMPOSSIBLE DE DÉSACTIVER {} :\n"
 "{}"
+
+msgid ""
+"A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr ""
+"UN PISTOLET SINDEN EST CONNECTÉ. AJOUTER {} À DOWNLOADER.INI ? LA PROCHAINE MISE À JOUR INSTALLERA LES CORES OFFICIELS AVEC LA BORDURE SINDEN, QUE LES JEUX DE PISTOLET UTILISERONT TANT QUE LE PISTOLET EST BRANCHÉ."
+
+msgid ""
+"AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr ""
+"UNE MISE À JOUR EST EN COURS : AJOUTEZ LA BASE DANS BASES DE DONNÉES OPTIONNELLES UNE FOIS TERMINÉE."
 
 msgid "NETWORK SHARE {}"
 msgstr "PARTAGE RÉSEAU {}"

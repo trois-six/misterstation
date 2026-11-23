@@ -604,6 +604,24 @@ msgstr "VIHREÄ"
 msgid "BLUE"
 msgstr "SININEN"
 
+msgid "CAMERA CONTRAST"
+msgstr "KAMERAN KONTRASTI"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "KAMERAN KIRKKAUS"
+
+msgid "CAMERA EXPOSURE"
+msgstr "KAMERAN VALOITUS"
+
+msgid "RECOIL"
+msgstr "REKYYLI"
+
+msgid "DISABLED"
+msgstr "POISTETTU KÄYTÖSTÄ"
+
+msgid "GUN"
+msgstr "ASE"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Tuntematon"
@@ -1286,9 +1304,6 @@ msgstr "VIDEOASETUKSET"
 
 msgid "VSYNC"
 msgstr "VSYNC"
-
-msgid "DISABLED"
-msgstr "POISTETTU KÄYTÖSTÄ"
 
 msgid "TOOLS"
 msgstr "TYÖKALUT"

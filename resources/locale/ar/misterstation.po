@@ -889,6 +889,66 @@ msgstr "أزرق"
 msgid "BORDER RATIO"
 msgstr "نسبة الحدود"
 
+msgid "CAMERA CONTRAST"
+msgstr "تباين الكاميرا"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "النّهار/سطوع (40)"
+
+msgid "Default (50)"
+msgstr "الإفتراضي (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "تعتيم الشاشة/المساء (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "سطوع الكاميرا"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "النّهار/سطوع (80)"
+
+msgid "Default (100)"
+msgstr "افتراضي (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "تعتيم الشاشة/المساء (1)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "تعرض الكاميرا للضوء"
+
+msgid "Projector/CRT (-5)"
+msgstr "جهاز العرض/تلفاز قديم (5-)"
+
+msgid "Projector/CRT (-6)"
+msgstr "جهاز العرض/تلفاز قديم (6-)"
+
+msgid "Default (-7)"
+msgstr "افتراضي (7-)"
+
+msgid "Other (-8)"
+msgstr "أخرى (8-)"
+
+msgid "Other (-9)"
+msgstr "أخرى (9-)"
+
+msgid "RECOIL"
+msgstr "ارتداد"
+
+msgid "DISABLED"
+msgstr "معطل"
+
+msgid "GUN"
+msgstr "مسدس"
+
+msgid "MACHINE GUN"
+msgstr "رشاشة"
+
+msgid "QUIET GUN"
+msgstr "مسدس صامت"
+
+msgid "QUIET MACHINE GUN"
+msgstr "رشاشة صامتة"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "غير معروف"
@@ -1779,9 +1839,6 @@ msgstr "Vsync التزامن العمودي"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "مُنعِّم الحواف (MSAA)"
-
-msgid "DISABLED"
-msgstr "معطل"
 
 msgid "TOOLS"
 msgstr "الأدوات"

@@ -3496,3 +3496,11 @@ msgstr "从 DOWNLOADER.INI 移除 {}？其文件保留在存储卡上，更新�
 # machine translation, to review
 msgid "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
 msgstr "DOWNLOADER.INI 已不含其他数据库：DOWNLOADER 将重新使用 DISTRIBUTION_MISTER。"
+
+# machine translation, to review
+msgid "A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr "已连接 SINDEN 光枪。将 {} 添加到 DOWNLOADER.INI？下次更新将安装带有 SINDEN 边框的官方核心，光枪插入时光枪游戏将使用这些核心。"
+
+# machine translation, to review
+msgid "AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr "正在更新：更新结束后，请在可选数据库中添加该数据库。"

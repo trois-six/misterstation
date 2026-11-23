@@ -993,6 +993,66 @@ msgstr "青"
 msgid "BORDER RATIO"
 msgstr "境界サイズ"
 
+msgid "CAMERA CONTRAST"
+msgstr "カメラ コントラスト"
+
+msgid "Daytime/Bright Sunlight (40)"
+msgstr "昼間/明るい日差し (40)"
+
+msgid "Default (50)"
+msgstr "標準 (50)"
+
+msgid "Dim Display/Evening (60)"
+msgstr "薄暗い表示/夜 (60)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "カメラ 輝度"
+
+msgid "Daytime/Bright Sunlight (80)"
+msgstr "昼間/明るい日差し (80)"
+
+msgid "Default (100)"
+msgstr "標準 (100)"
+
+msgid "Dim Display/Evening (120)"
+msgstr "薄暗い表示/夜 (120)"
+
+msgid "CAMERA EXPOSURE"
+msgstr "カメラ 露出"
+
+msgid "Projector/CRT (-5)"
+msgstr "プロジェクター/CRT (-5)"
+
+msgid "Projector/CRT (-6)"
+msgstr "プロジェクター/CRT (-6)"
+
+msgid "Default (-7)"
+msgstr "標準 (-7)"
+
+msgid "Other (-8)"
+msgstr "その他 (-8)"
+
+msgid "Other (-9)"
+msgstr "その他 (-9)"
+
+msgid "RECOIL"
+msgstr "トリガーの反動"
+
+msgid "DISABLED"
+msgstr "無効"
+
+msgid "GUN"
+msgstr "ガンコン"
+
+msgid "MACHINE GUN"
+msgstr "マシンガン"
+
+msgid "QUIET GUN"
+msgstr "サイレントガン(弱反動)"
+
+msgid "QUIET MACHINE GUN"
+msgstr "サイレントマシンガン(弱反動)"
+
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAIN_MISTER ボタン設定"
 
@@ -2046,9 +2106,6 @@ msgstr "VSYNC(垂直同期)有効"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "アンチエイリアシング (MSAA)"
-
-msgid "DISABLED"
-msgstr "無効"
 
 msgid "TOOLS"
 msgstr "ツール"
@@ -3972,17 +4029,17 @@ msgstr "設定済み"
 msgid "MISTER MAPPING"
 msgstr "MISTER ボタン設定"
 
-msgid "NOT A MISTER INPUT DEVICE"
-msgstr "MISTER の入力デバイスではありません"
-
-msgid "PER-CORE MAPPINGS"
-msgstr "コア別ボタン設定"
-
 msgid "DEFINE BUTTONS"
 msgstr "ボタンを割り当て"
 
 msgid "RESET MISTER MAPPINGS"
 msgstr "MISTER ボタン設定をリセット"
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr "MISTER の入力デバイスではありません"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "コア別ボタン設定"
 
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
@@ -5555,6 +5612,15 @@ msgid ""
 msgstr ""
 "{} を無効にできませんでした:\n"
 "{}"
+
+msgid ""
+"A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN."
+msgstr ""
+"SINDENライトガンが接続されています。{}をDOWNLOADER.INIに追加しますか？次回のアップデートでSINDEN枠付きの公式コアがインストールされ、ガンが接続されている間はガンゲームがそれを使用します。"
+
+msgid ""
+"AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
+msgstr "アップデート中です：終了後にオプションのデータベースから追加してください。"
 
 msgid "NETWORK SHARE {}"
 msgstr "ネットワーク共有 {}"

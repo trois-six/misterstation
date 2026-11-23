@@ -606,6 +606,30 @@ msgstr "ירוק"
 msgid "BLUE"
 msgstr "כחול"
 
+msgid "Default (50)"
+msgstr "ברירת מחדל(50)"
+
+msgid "CAMERA BRIGHTNESS"
+msgstr "בהירות מצלמה"
+
+msgid "Default (100)"
+msgstr "ברירת מחדל(100)"
+
+msgid "Default (-7)"
+msgstr "ברירת מחדל(-7)"
+
+msgid "Other (-8)"
+msgstr "אחר(-8)"
+
+msgid "Other (-9)"
+msgstr "אחר(-9)"
+
+msgid "DISABLED"
+msgstr "מבוטל"
+
+msgid "GUN"
+msgstr "נשק"
+
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "לא ידוע"
@@ -1127,9 +1151,6 @@ msgstr "אפשרויות וידאו"
 
 msgid "VSYNC"
 msgstr "VSYNC"
-
-msgid "DISABLED"
-msgstr "מבוטל"
 
 msgid "TOOLS"
 msgstr "כלים"
