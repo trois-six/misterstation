@@ -10,7 +10,7 @@ repository = "https://github.com/trois-six/misterstation"
 readme = "README.md"
 
 [features]
-default = ["desktop", "music", "sinden"]
+default = ["desktop", "music"]
 # Windowed backend for development on a PC. The DE10-Nano build disables it
 # and renders straight into the MiSTer Linux framebuffer.
 desktop = ["dep:minifb"]
@@ -55,15 +55,20 @@ ffmpeg = ["dep:cc"]
 # DE10-Nano build (`--no-default-features --features
 # mister-linux-update,music,ffmpeg`, `mister-linux-update` enabling it);
 # pure Rust on libc and rustix, no new dependency.
-mister-system = ["sinden"]
+mister-system = []
 # Native Sinden light gun driver: the sinden-driver crate (the gun's
 # serial link, its camera through V4L2 and the border detection; a
-# private git dependency, see docs/development.md "Private
-# dependencies"), started by core::sinden while a Sinden is plugged
-# (nothing loaded, no thread, no descriptor otherwise). Pure Rust on
-# rustix, ring (already linked) and zune-jpeg (already built by
-# `image`). Part of the DE10-Nano build through `mister-system`.
+# private repository, so not a default feature and not part of
+# `mister-system`: see docs/development.md "Private dependencies"),
+# started by core::sinden while a Sinden is plugged (nothing loaded, no
+# thread, no descriptor otherwise). Pure Rust on rustix, ring (already
+# linked) and zune-jpeg (already built by `image`). The DE10-Nano
+# release adds it when the private crate is there
+# (scripts/sinden-driver.sh, `just build-mister`).
 sinden = ["dep:sinden-driver"]
+# Test support of `sinden`: the driver's fake sysfs tree (the gun
+# manager's Sinden tests), left out of the shipped binary.
+sinden-fake-sysfs = ["sinden", "sinden-driver/fake-sysfs"]
 # Linux image and bootloader update of the native updater
 # (src/app/mister/system/update/linux.rs): reads MiSTer's
 # linux_release_*.7z (LZMA2 + BCJ2) in pure Rust, no 7za.
@@ -140,8 +145,12 @@ lewton = { version = "0.10", optional = true }
 claxon = { version = "0.4", optional = true }
 hayro = { version = "0.8", optional = true }
 # The Sinden light gun driver (feature `sinden`), the library without its
-# command-line driver; a private repository pinned to a commit.
-sinden-driver = { git = "https://github.com/trois-six/sinden-driver", rev = "141c9c0068a0cc436ecb1c314921f9ade1836baa", default-features = false, optional = true }
+# command-line driver. A private repository, which cargo would fetch even
+# with the feature off: the path is a placeholder that every build
+# resolves and none compiles, replaced by a checkout of the private crate
+# through cargo's path override (placeholder/sinden-driver/Cargo.toml,
+# scripts/sinden-driver.sh, docs/development.md "Private dependencies").
+sinden-driver = { path = "placeholder/sinden-driver", default-features = false, optional = true }
 
 [build-dependencies]
 pkg-config = { version = "0.3", optional = true }
@@ -149,8 +158,6 @@ cc = { version = "1", optional = true }
 
 [dev-dependencies]
 tempfile = "3"
-# The Sinden driver's fake sysfs tree (gun manager tests).
-sinden-driver = { git = "https://github.com/trois-six/sinden-driver", rev = "141c9c0068a0cc436ecb1c314921f9ade1836baa", default-features = false, features = ["fake-sysfs"] }
 # Writes the CHD images of the RetroAchievements hash tests.
 chd = { version = "0.4", default-features = false, features = ["std", "want_raw_data_sector", "encode"] }
 

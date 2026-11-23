@@ -77,7 +77,4 @@ skip = [
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# The Sinden light gun driver (feature `sinden`): the owner's private
-# crate, pinned to a commit in Cargo.toml (docs/development.md, "Private
-# dependencies").
-allow-git = ["https://github.com/trois-six/sinden-driver"]
+allow-git = []

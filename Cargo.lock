@@ -1599,7 +1599,6 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 [[package]]
 name = "sinden-driver"
 version = "0.1.0"
-source = "git+https://github.com/trois-six/sinden-driver?rev=141c9c0068a0cc436ecb1c314921f9ade1836baa#141c9c0068a0cc436ecb1c314921f9ade1836baa"
 dependencies = [
  "bytemuck",
  "libc",
