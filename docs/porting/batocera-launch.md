@@ -520,8 +520,9 @@ notes](batocera-installation.md) ("Netplay").
   it, its quotes taken away) whose file name, in lower case, is
   `retroarch`, `retroarch.exe`, a `retroarch*.appimage` or the Flatpak's
   `org.libretro.retroarch`. *One command* (`appends_to_retroarch`): no
-  `;`, `&`, `|`, new line, backquote or `$(` outside single quotes (`>&`
-  and `&>` redirections allowed) and the quotes closed; the quoted script
+  `;`, `&`, `|`, new line, backquote, `$(` or `#` starting a word
+  outside single quotes (`>&` and `&>` redirections allowed) and the
+  quotes closed; the quoted script
   of an inner shell (`sh -c "retroarch ..."`) is one word and does not
   name RetroArch. RetroPie's `runcommand.sh` commands do not start
   RetroArch themselves and `runcommand.sh` does not pass arguments on, so

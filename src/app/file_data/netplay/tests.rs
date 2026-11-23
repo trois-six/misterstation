@@ -320,6 +320,9 @@ fn retroarch_commands() {
         ("retroarch %ROM% | tee log", true, false),
         ("retroarch %ROM% &", true, false),
         ("retroarch $(cat args) %ROM%", true, false),
+        // a comment: the shell would not read an appended argument
+        ("retroarch %ROM% # nowhere", true, false),
+        ("retroarch %ROM%#1.nes", true, true),
         // the script of an inner shell is one word
         ("sh -c \"retroarch -L x %ROM%\"", false, false),
         ("retroarch \"%ROM%", true, false),

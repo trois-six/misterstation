@@ -270,6 +270,9 @@ fn read_words(template: &str) -> (Vec<String>, bool) {
             i += 1;
             continue;
         }
+        // a `#` starting a word opens a comment: what follows it, an
+        // appended `%NETPLAY%` included, is not read by the shell
+        let word_start = word.is_none();
         let w = word.get_or_insert_with(Vec::new);
         match b {
             b'\'' if !double => single = !single,
@@ -289,6 +292,7 @@ fn read_words(template: &str) -> (Vec<String>, bool) {
                                 || (i > 0 && matches!(bytes[i - 1], b'>' | b'<'))
                                 || bytes.get(i + 1) == Some(&b'>')
                         }
+                        b'#' => double || !word_start,
                         _ => true,
                     };
                 }
