@@ -388,8 +388,8 @@ fn global_property(name: &str) -> Option<BoundValue> {
                 s("")
             }
         }
-        // netplay: Batocera's values on a Batocera installation, not
-        // supported elsewhere
+        // netplay: Batocera's values on a Batocera installation and in
+        // plain ES mode, not supported on a MiSTer
         "netplay" => s(if crate::app::file_data::netplay::is_enabled() {
             "true"
         } else {

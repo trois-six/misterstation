@@ -1397,8 +1397,16 @@ pub(crate) mod tests {
         let contra = test_util::child(system.get_root_folder(), "Contra");
         ext::set_custom_collections(&[]);
 
-        // not elsewhere than on a Batocera installation
+        // never on a MiSTer; in plain ES mode with netplay on, for a
+        // command with %NETPLAY% (the owner's decision of 2026-11-21)
         crate::core::system_conf::set("global.netplay", "1");
+        crate::app::mister::framebuffer::set_test_is_mister(Some(true));
+        assert!(!labels(&open(&contra)).contains(&"START A NETPLAY GAME".to_owned()));
+        test_util::clear_stack();
+        crate::app::mister::framebuffer::set_test_is_mister(None);
+        assert!(labels(&open(&contra)).contains(&"START A NETPLAY GAME".to_owned()));
+        test_util::clear_stack();
+        crate::core::system_conf::set("global.netplay", "0");
         assert!(!labels(&open(&contra)).contains(&"START A NETPLAY GAME".to_owned()));
         test_util::clear_stack();
 

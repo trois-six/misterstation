@@ -93,6 +93,15 @@ impl Piece {
         }
     }
 
+    /// A name Batocera writes as `%GAMENAME%` (`formatCommandLineArgument`:
+    /// between double quotes when it has a space).
+    pub fn name(text: impl Into<String>) -> Self {
+        Self {
+            data: text.into(),
+            style: Style::Name,
+        }
+    }
+
     /// A value Batocera writes between double quotes as is (a pad's name,
     /// a state's file).
     pub fn quoted(text: impl Into<String>) -> Self {

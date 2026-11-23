@@ -536,7 +536,7 @@ All RetroArch netplay; MiSTer has no netplay. An ES user with a RetroArch
 |---|---|---|---|---|
 | R1 | NETPLAY SETTINGS (enable, nickname, port, relay server incl. community list, auto-create lobby, show relay-only/missing games, index at startup) | `GuiNetPlaySettings.cpp`, `resources/community_relay_servers.xml` | RetroArch netplay | B |
 | R2 | Netplay lobby browser (libretro lobby JSON, LAN UDP discovery "RANQ"/"RANS", CRC/name matching, join or watch) from X on the system view | `GuiNetPlay.cpp:164-1109` | RetroArch rooms | B |
-| R3 | `%NETPLAY%` tag and host/client/spectator arguments; START A NETPLAY GAME popup; auto-host on launch | `FileData.cpp:602-641`, `GuiGameOptions.cpp:171-201` | emulatorlauncher arguments | B |
+| R3 | `%NETPLAY%` tag and host/client/spectator arguments; START A NETPLAY GAME popup; auto-host on launch | `FileData.cpp:602-641`, `GuiGameOptions.cpp:171-201` | emulatorlauncher arguments; plain ES mode: RetroArch's own arguments (`--host`, `--connect`), the owner's decision of 2026-11-21, `src/app/file_data/netplay.rs` | B |
 | R4 | Netplay CRC32 indexing (first 64 MB of each ROM) | `ThreadedHasher.cpp` | only useful for RetroArch netplay (the hashing utility itself is D11) | B |
 | R5 | Netplay theme variables | `SystemData.cpp:1597-1611` | depends on R1-R4 | B |
 

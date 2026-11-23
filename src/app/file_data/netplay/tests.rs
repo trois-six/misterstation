@@ -1,4 +1,4 @@
-//! Netplay launches of a Batocera installation.
+//! Netplay launches of a Batocera installation and of plain ES mode.
 
 use super::*;
 use crate::app::api_system::runner;
@@ -67,7 +67,7 @@ fn arguments_of_each_mode() {
     );
     let e = crate::app::file_data::expand_command("emulatorlauncher %NETPLAY%", |_| {
         Some(crate::app::file_data::PlaceholderValue::pieces(
-            argument_pieces(&o),
+            argument_pieces(&o, false),
         ))
     });
     assert_eq!(
@@ -84,9 +84,15 @@ fn netplay_needs_a_batocera_installation_and_a_netplay_core() {
 
     batocera(false);
     system_conf::set("global.netplay", "1");
+    // plain ES mode: on, but `emulatorlauncher` is not RetroArch
     assert!(!is_netplay_supported(&game(&nes)));
-    assert!(!is_enabled());
+    assert!(is_enabled());
     assert!(!is_activated());
+    // a MiSTer: never
+    crate::app::mister::framebuffer::set_test_is_mister(Some(true));
+    assert!(!is_enabled());
+    crate::app::mister::framebuffer::set_test_is_mister(None);
+    system_conf::set("global.netplay", "");
 
     batocera(true);
     assert!(is_available());
@@ -269,5 +275,247 @@ fn forced_core_needs_an_emulator_with_it() {
         forced_core(&nes, &o, "fceumm"),
         Some(("libretro".to_owned(), "nestopia".to_owned()))
     );
+    unload_systems();
+}
+
+/// A `nes` system whose `retroarch` emulator runs `command` (cores
+/// `fceumm`, default, and `nestopia`); one game.
+fn es_system(env: &Env, command: &str) -> SystemDataRef {
+    env.write("nes/Mario.nes", "");
+    let nes = format!(
+        "<emulators><emulator name=\"retroarch\" command=\"{command}\"><cores>\
+         <core default=\"true\">fceumm</core><core>nestopia</core></cores></emulator>\
+         </emulators>"
+    );
+    load_systems(env, &[("nes", &nes)])[0].clone()
+}
+
+#[test]
+fn retroarch_commands() {
+    for (template, launches, appends) in [
+        ("retroarch -L /cores/fceumm.so %ROM%", true, true),
+        ("/usr/bin/retroarch -L %CORE% %ROM% >/dev/null 2>&1", true, true),
+        ("\"/opt/My Apps/RetroArch\" %ROM%", true, true),
+        ("RetroArch.exe -L x %ROM%", true, true),
+        ("~/Apps/RetroArch-Linux-x86_64.AppImage %ROM%", true, true),
+        ("flatpak run org.libretro.RetroArch %ROM%", true, true),
+        // RetroArch is not the last program: %NETPLAY% is needed
+        ("retroarch %ROM%; echo done", true, false),
+        ("retroarch %ROM% && echo done", true, false),
+        ("retroarch %ROM% | tee log", true, false),
+        ("retroarch %ROM% &", true, false),
+        ("retroarch $(cat args) %ROM%", true, false),
+        // the script of an inner shell is one word
+        ("sh -c \"retroarch -L x %ROM%\"", false, false),
+        ("retroarch \"%ROM%", true, false),
+        // not RetroArch: its configuration, its folder, another program
+        ("mednafen --config ~/.config/retroarch/retroarch.cfg %ROM%", false, false),
+        ("/opt/retropie/supplementary/runcommand/runcommand.sh 0 _SYS_ nes %ROM%", false, false),
+        ("emulatorlauncher %ROM%", false, false),
+    ] {
+        assert_eq!(launches_retroarch(template), launches, "{template}");
+        assert_eq!(appends_to_retroarch(template), appends, "{template}");
+        assert_eq!(command_takes_netplay(template), appends, "{template}");
+    }
+    assert!(command_takes_netplay("runcommand.sh 0 nes %ROM% %NETPLAY%"));
+}
+
+#[test]
+fn retroarch_arguments_of_each_mode() {
+    let _lock = crate::core::test_lock::lock();
+    system_conf::set("global.netplay.nickname", "Joe Bloggs");
+    system_conf::set("global.netplay.port", "55435");
+    let text = |o: &LaunchGameOptions| {
+        crate::app::file_data::PlaceholderValue::pieces(argument_pieces(o, true)).text()
+    };
+    let mut o = LaunchGameOptions::default();
+    assert_eq!(text(&o), "");
+    o.net_play_mode = NetPlayMode::Server;
+    // Batocera's Windows text, the nickname quoted (Batocera bug fixed)
+    assert_eq!(text(&o), "--host --port 55435 --nick \"Joe Bloggs\"");
+    // Batocera bug fixed: no `--port` without a port
+    system_conf::set("global.netplay.port", "");
+    assert_eq!(text(&o), "--host --nick \"Joe Bloggs\"");
+    o = LaunchGameOptions {
+        net_play_mode: NetPlayMode::Client,
+        ip: "1.2.3.4".to_owned(),
+        port: 55436,
+        ..LaunchGameOptions::default()
+    };
+    assert_eq!(
+        text(&o),
+        "--connect 1.2.3.4 --port 55436 --nick \"Joe Bloggs\""
+    );
+    // watching: RetroArch has no argument for it (Batocera's Windows
+    // text); a relay's session added (Batocera bug fixed); no password
+    // argument in RetroArch
+    o.net_play_mode = NetPlayMode::Spectator;
+    o.session = "abc_12".to_owned();
+    o.netplay_client_password = "pass".to_owned();
+    assert_eq!(
+        text(&o),
+        "--connect 1.2.3.4 --port 55436 --nick \"Joe Bloggs\" --mitm-session abc_12"
+    );
+    system_conf::set("global.netplay.nickname", "");
+}
+
+#[test]
+fn plain_es_mode_launches() {
+    let env = setup();
+    let nes = es_system(&env, "retroarch -L /cores/%CORE%_libretro.so %ROM%");
+    let tmp = tempfile::tempdir().unwrap();
+    let tmp = tmp.path().to_str().unwrap();
+    let mario = game(&nes);
+    let rom = crate::core::utils::file_system_util::get_escaped_path(mario.get_path());
+    runner::reset();
+    runner::set_ip_address("192.168.1.2");
+    batocera(false);
+    system_conf::set("global.netplay.nickname", "");
+    system_conf::set("global.netplay.port", "55435");
+    settings::set_bool("NetPlayAutomaticallyCreateLobby", false);
+    let host = LaunchGameOptions {
+        net_play_mode: NetPlayMode::Server,
+        ..LaunchGameOptions::default()
+    };
+
+    // netplay off: nothing changes (no game supports it, the command as
+    // is, no nickname written, no CRC index for the system)
+    assert!(is_activated());
+    assert!(!is_available());
+    assert!(!is_netplay_supported(&mario));
+    assert!(!nes.is_netplay_supported());
+    assert_eq!(
+        resolve_launch_options(&mario, host.clone()),
+        LaunchGameOptions::default()
+    );
+    set_pending(&mario, host.clone());
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!("retroarch -L /cores/fceumm_libretro.so {rom}")
+    );
+    assert_eq!(system_conf::get("global.netplay.nickname"), "");
+
+    // netplay on
+    system_conf::set("global.netplay", "1");
+    assert!(is_available());
+    assert!(is_netplay_supported(&mario));
+    assert!(nes.is_netplay_supported());
+    assert_eq!(
+        resolve_launch_options(&mario, host.clone()).net_play_mode,
+        NetPlayMode::Server
+    );
+    // a plain launch: the command as is, no nickname written
+    clear_pending();
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!("retroarch -L /cores/fceumm_libretro.so {rom}")
+    );
+    assert_eq!(system_conf::get("global.netplay.nickname"), "");
+    // hosting: RetroArch's arguments at the end, the default nickname
+    set_pending(&mario, host);
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!(
+            "retroarch -L /cores/fceumm_libretro.so {rom} --host --port 55435 \
+             --nick \"MISTERSTATION Player\""
+        )
+    );
+    assert_eq!(
+        system_conf::get("global.netplay.nickname"),
+        "MISTERSTATION Player"
+    );
+    // joining with the host's core: the command's own %CORE% switches, no
+    // `-emulator` / `-core` added; the lobby's address escaped (SEC-7)
+    set_pending(
+        &mario,
+        LaunchGameOptions {
+            net_play_mode: NetPlayMode::Client,
+            ip: "10.0.0.5;reboot".to_owned(),
+            port: 55435,
+            core: "nestopia".to_owned(),
+            ..LaunchGameOptions::default()
+        },
+    );
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!(
+            "retroarch -L /cores/nestopia_libretro.so {rom} --connect 10.0.0.5\\;reboot \
+             --port 55435 --nick \"MISTERSTATION Player\""
+        )
+    );
+    // the startup game's command has no netplay
+    assert_eq!(
+        mario.launch_command_in(false, tmp).command,
+        format!("retroarch -L /cores/fceumm_libretro.so {rom}")
+    );
+
+    // a MiSTer: nothing
+    crate::app::mister::framebuffer::set_test_is_mister(Some(true));
+    assert!(!is_netplay_supported(&mario));
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!("retroarch -L /cores/fceumm_libretro.so {rom}")
+    );
+    crate::app::mister::framebuffer::set_test_is_mister(None);
+
+    clear_pending();
+    system_conf::set("global.netplay", "");
+    system_conf::set("global.netplay.nickname", "");
+    system_conf::set("global.netplay.port", "");
+    runner::reset();
+    unload_systems();
+}
+
+#[test]
+fn plain_es_mode_netplay_placeholder() {
+    let env = setup();
+    // a command RetroArch's arguments cannot be appended to: %NETPLAY%
+    // places them; another program gets Batocera's arguments
+    let nes = es_system(&env, "retroarch %NETPLAY% %ROM% > /tmp/log; sync");
+    let tmp = tempfile::tempdir().unwrap();
+    let tmp = tmp.path().to_str().unwrap();
+    let mario = game(&nes);
+    let rom = crate::core::utils::file_system_util::get_escaped_path(mario.get_path());
+    batocera(false);
+    system_conf::set("global.netplay", "1");
+    system_conf::set("global.netplay.nickname", "Joe");
+    system_conf::set("global.netplay.port", "55435");
+    assert!(is_netplay_supported(&mario));
+    let host = LaunchGameOptions {
+        net_play_mode: NetPlayMode::Server,
+        ..LaunchGameOptions::default()
+    };
+    set_pending(&mario, host.clone());
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!("retroarch --host --port 55435 --nick Joe {rom} > /tmp/log; sync")
+    );
+    // nothing while netplay is off
+    system_conf::set("global.netplay", "0");
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!("retroarch  {rom} > /tmp/log; sync")
+    );
+    unload_systems();
+
+    let nes = es_system(&env, "my-emulator %ROM% %NETPLAY%");
+    let mario = game(&nes);
+    let rom = crate::core::utils::file_system_util::get_escaped_path(mario.get_path());
+    system_conf::set("global.netplay", "1");
+    set_pending(&mario, host);
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!("my-emulator {rom} -netplaymode host")
+    );
+    // a command with neither: no netplay
+    unload_systems();
+    let nes = es_system(&env, "retroarch %ROM%; sync");
+    assert!(!is_netplay_supported(&game(&nes)));
+    assert!(!is_activated());
+
+    clear_pending();
+    system_conf::set("global.netplay", "");
+    system_conf::set("global.netplay.nickname", "");
+    system_conf::set("global.netplay.port", "");
     unload_systems();
 }

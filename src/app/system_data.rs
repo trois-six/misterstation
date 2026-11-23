@@ -730,7 +730,21 @@ impl SystemData {
     ///
     /// Batocera bug fixed: without `es_features.cfg`, `loadFeatures`
     /// cleared the `netplay` attribute, so it never counted.
+    ///
+    /// Plain ES mode, with ENABLE NETPLAY on only (so that nothing, the
+    /// netplay CRC index included, changes while it is off): also a game
+    /// system whose command starts RetroArch or holds `%NETPLAY%`
+    /// (`netplay::command_takes_netplay`).
     pub fn is_netplay_supported(&self) -> bool {
+        if crate::app::file_data::netplay::is_es_mode()
+            && crate::app::file_data::netplay::is_enabled()
+            && self.is_game_system()
+            && crate::app::file_data::netplay::command_takes_netplay(
+                &self.get_launch_command(&self.get_emulator(true), &self.get_core(true)),
+            )
+        {
+            return true;
+        }
         let catalog = if self.emulators.is_empty() {
             None
         } else {

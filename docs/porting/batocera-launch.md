@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -16,6 +16,7 @@ sources:
   - { id: batocera-main, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/main.cpp, title: "Batocera main.cpp" }
   - { id: b43-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/FileData.cpp, title: "Batocera 43.1 FileData.cpp (getlaunchCommand)" }
   - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
+  - { id: retroarch, resource: https://github.com/libretro/RetroArch/blob/v1.19.1/retroarch.c, title: "RetroArch 1.19.1 retroarch.c (command line options: --host, --connect, --port, --mitm-session, --nick)" }
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: "EmulationStation FileData.cpp" }
 ---
 
@@ -116,7 +117,7 @@ Batocera's own text for each value:
 | `%GAMENAME%`, `%SYSTEMNAME%` | Batocera's `formatCommandLineArgument`: `"` written `\"`, the whole between double quotes when it has a space[^batocera-filedata] | the name, one argument |
 | `%GAMEINFOXML%` | `getEscapedPath` of `/tmp/game.xml` (the game as a one-entry gamelist with absolute paths), nothing when the game has only its default name | the path, one argument |
 | `%CONTROLLERSCONFIG%` | Batocera's: `-p<n>index <i> -p<n>guid <g> -p<n>name "<name>" -p<n>devicepath <path> -p<n>nbbuttons <b> -p<n>nbhats <h> -p<n>nbaxes <a> ` per player[^batocera-input], mappings in `/tmp/es_input_players.cfg`; `-p<n>devicepath` (the pad's `/dev/input/eventN`, left out for a pad known only by its `index@guid` key) is Batocera 43's: its launcher opens each pad by it and fails without it (seen on a Batocera 43 cabinet) | the arguments |
-| `%NETPLAY%` | Batocera's arguments on a Batocera installation (R3), the lobby's values as is; nothing elsewhere | the arguments |
+| `%NETPLAY%` | Batocera's arguments on a Batocera installation (R3), the lobby's values as is; in plain ES mode with netplay on, RetroArch's for a RetroArch command (Batocera's Windows text, below) and Batocera's for another program; nothing elsewhere (a MiSTer, netplay off) | the arguments |
 | `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` | Batocera's save-state arguments (K3): `-state_slot <n> -state_file "<path>"`; `%STATE_FILE%` escaped as `%ROM%` | one argument each; the arguments |
 | `%OPTION:<key>%` | the options engine's: the game's value of an option (game, system, `global.`) in single quotes unless plain | the value, one argument (none when unset) |
 | `%RETROARCHCONFIG%` | the options engine's: a RetroArch config file of the game's `retroarch.` options, its path quoted as above | the path, one argument |
@@ -460,10 +461,15 @@ comparison](../es-reference.md)): 596 generated ROM paths (No-Intro and Redump s
     (Batocera's double quotes kept, ES's backslashes where its text would
     not hold); the text is Batocera's byte for byte otherwise. Not in the
     stored startup command (a slot fixed there would be written over at
-    every boot). Batocera's RetroArch copies around a launch (the state
-    copied over `state.auto` and back, the new slot's copy removed when
-    its MD5 did not change) are **not added**: an owner decision on them
-    is pending.
+    every boot). With Batocera's built-in RetroArch layout (a Batocera
+    installation without `es_savestates.cfg`), the RetroArch copies
+    around the launch too (the owner's decision of 2026-11-21: the
+    state copied over `state.auto` and put back after the game, the new
+    slot's copy removed when its MD5 did not change), see the [save
+    states notes](batocera-save-states-viewers.md).
+  * In plain ES mode with netplay on, ` %NETPLAY%` at the end of a
+    RetroArch command that lacks it (the owner's decision of 2026-11-21,
+    "Netplay in plain ES mode" below).
   * The other implicit additions (`-emulator`/`-core` for netplay
     clients outside a Batocera installation, `-lightgun`/`-wheel` flags)
     are not added: elsewhere an ES command only changes through its own
@@ -485,6 +491,84 @@ comparison](../es-reference.md)): 596 generated ROM paths (No-Intro and Redump s
   occurrence (its text read once per level, again after each repair: a
   few dozen passes at most), a few small allocations per launch. One
   small write on `/tmp` per placeholder that needs a file. Off: none.
+
+# Netplay in plain ES mode
+
+The owner's decision (2026-11-21): Batocera's netplay (NETPLAY SETTINGS,
+the lobby, START A NETPLAY GAME, the automatic lobby, the theme
+bindings) works in plain ES mode too, on RetroPie or any Linux desktop
+(neither a Batocera installation nor a MiSTer), for the games whose
+command starts RetroArch; never on a MiSTer. `file_data::netplay` holds
+it; the Batocera installation's netplay is in the [installation
+notes](batocera-installation.md) ("Netplay").
+
+* **Off by default, nothing changed while off**: ENABLE NETPLAY
+  (`global.netplay`, in `es_settings.cfg`) starts off. While it is off no
+  game supports netplay, no system counts as netplay for the CRC index
+  (FIND ALL GAMES WITH NETPLAY/ACHIEVEMENTS, INDEX NEW GAMES AT STARTUP),
+  `%NETPLAY%` is empty, no argument is appended and no nickname is
+  written. NETPLAY SETTINGS is in GAME SETTINGS > ACCOUNTS (after
+  RETROACHIEVEMENT SETTINGS, as Batocera's) when a game system's command
+  takes netplay (below). Batocera also requires `7zr` there; plain ES
+  mode does not (the hasher hashes a `.7z` itself when `7zr` is missing).
+* **Which commands** (`netplay::command_takes_netplay`): the command of
+  the game's emulator and core holds `%NETPLAY%`, or starts RetroArch and
+  is one command. *Starts RetroArch* (`launches_retroarch`) is the test
+  of Batocera's Windows build (`retroarch.exe` in the command) for every
+  platform, read in the template rather than the expanded command so that
+  a ROM's path never counts: a word of the template (as the shell splits
+  it, its quotes taken away) whose file name, in lower case, is
+  `retroarch`, `retroarch.exe`, a `retroarch*.appimage` or the Flatpak's
+  `org.libretro.retroarch`. *One command* (`appends_to_retroarch`): no
+  `;`, `&`, `|`, new line, backquote or `$(` outside single quotes (`>&`
+  and `&>` redirections allowed) and the quotes closed; the quoted script
+  of an inner shell (`sh -c "retroarch ..."`) is one word and does not
+  name RetroArch. RetroPie's `runcommand.sh` commands do not start
+  RetroArch themselves and `runcommand.sh` does not pass arguments on, so
+  they get no netplay (RetroPie's own netplay is `runcommand`'s menu).
+* **RetroArch's arguments** (Batocera's Windows build,
+  `FileData::getlaunchCommand`'s `#if WIN32` branch[^b43-filedata];
+  RetroArch's options[^retroarch]): hosting `--host --port <port> --nick
+  <nickname>` (`global.netplay.port`, `global.netplay.nickname`), joining
+  `--connect <ip> --port <port> --nick <nickname>`. RetroArch has no
+  option to watch a game nor to give a password: watching joins with
+  `--connect` as Batocera's Windows build does (RetroArch's own
+  `netplay_start_as_spectator` setting decides), a password stays
+  RetroArch's `netplay_password` setting. The lobby's address and session
+  are raw values (Batocera's text, SEC-7's escaping), the nickname is
+  written as `%GAMENAME%` is.
+* **Where they go**: at `%NETPLAY%`, else appended to the end of a
+  RetroArch command that is one command (`complete_command`), as
+  Batocera adds ` %NETPLAY%` to a command lacking it. A command placing
+  `%NETPLAY%` itself can be anything (`retroarch %NETPLAY% -L core %ROM%
+  > log; sync`); another program than RetroArch named by such a command
+  gets Batocera's `emulatorlauncher` arguments (`-netplaymode host`...).
+  Joining with the host's core switches the emulator and core (when the
+  system lists one with it) through the command's own `%EMULATOR%` /
+  `%CORE%`: `-emulator` / `-core` are never appended.
+* **Nickname**: empty, it becomes `MISTERSTATION Player` (Batocera writes
+  `BATOCERA Player`, its application name; the labels name MiSTerStation
+  where Batocera names itself) at the first netplay launch only.
+* Batocera bugs fixed (its Windows text): the nickname went unquoted, so
+  `BATOCERA Player` gave RetroArch `Player` as the content to load; an
+  empty port gave `--port --nick`, RetroArch reading `--nick` as the port
+  (`--port` is left out: RetroArch's own port); joining through a relay
+  lost the relay's session (Batocera's comment: "Should inject this into
+  retroarch -> --mitm-session=ID"): `--mitm-session <id>` is added.
+* **Using `%NETPLAY%`** in `es_systems.cfg` (users): put it where the
+  arguments go, e.g. `<command>retroarch -L
+  ~/.config/retroarch/cores/fceumm_libretro.so %NETPLAY% %ROM%</command>`.
+  A plain `retroarch ... %ROM%` command needs nothing; a command running
+  RetroArch through a script, a pipe or a list needs the placeholder
+  inside the RetroArch command.
+* Cost: one pass over a system's command when GAME SETTINGS opens or a
+  game menu or detail view asks (netplay on only), a few small strings
+  per netplay launch. Off: one setting lookup.
+* Tests (`file_data/netplay/tests.rs`): `retroarch_commands` (the
+  commands taking netplay or not), `retroarch_arguments_of_each_mode`,
+  `plain_es_mode_launches` (off: nothing changes; on: hosting, joining
+  with another core, an escaped address, the startup game, a MiSTer),
+  `plain_es_mode_netplay_placeholder`; each fails without its code.
 
 # Launching (`launch_game`)
 
@@ -512,7 +596,10 @@ The order follows Batocera's `launchGame`:
   says CORE IS MISSING), other failures 1. The play time is the time from
   the `load_core` to the return to the menu core.
 * E11: music is stopped and the window released as in ES; Batocera's
-  watchers and save-state repository do not exist yet; the file cache
+  watchers do not exist yet; on a Batocera installation the RetroArch
+  layout's state copies run right before the command
+  (`save_states::prepare_launch`) and are put back by
+  `save_states::on_game_ended`; the file cache
   reset is not done (see "Changes needed elsewhere").
 * E13: `show_launch_splash()` installs the game's launch splash (image and
   name, `window::set_custom_splash_screen`); `ViewController::launch`
@@ -724,3 +811,4 @@ folders.
 [^batocera-main]: Batocera main.cpp
 [^es-filedata]: EmulationStation FileData.cpp
 [^b43-filedata]: Batocera 43.1 FileData.cpp (getlaunchCommand)
+[^retroarch]: RetroArch 1.19.1 retroarch.c (command line options: --host, --connect, --port, --mitm-session, --nick)

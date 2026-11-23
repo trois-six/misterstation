@@ -851,7 +851,7 @@ impl SystemView {
         window::defer(move || window::push_gui(popup));
     }
 
-    /// Batocera's `showNetplay()` (a Batocera installation): the netplay
+    /// Batocera's `showNetplay()` (a Batocera installation, plain ES mode): the netplay
     /// lobby, or "YOU ARE NOT CONNECTED TO A NETWORK" without an address.
     ///
     /// Batocera bug fixed: Batocera returned only when netplay was on but
@@ -961,10 +961,13 @@ impl SystemView {
     /// Batocera's `onAction(action)`: the actions of theme elements (their
     /// `action` property) and mouse clicks on the system view. True if
     /// `action` is known. `netplay` (the netplay lobby) only on a
-    /// Batocera installation: unknown elsewhere, as any other name.
+    /// Batocera installation, and in plain ES mode with netplay on: unknown
+    /// elsewhere, as any other name.
     pub fn on_action(&mut self, action: &str) -> bool {
         match action {
-            "netplay" if crate::core::installation::is_batocera() => Self::show_netplay(),
+            "netplay" if crate::core::installation::is_batocera() || netplay::is_available() => {
+                Self::show_netplay();
+            }
             "navigationbar" | "back" => {
                 self.show_navigation_bar();
             }

@@ -1428,10 +1428,10 @@ impl FileData {
                 self.core_in(&*system, true),
             )
         });
-        // Batocera installation: the netplay launch (R3), joining with the
-        // host's core
+        // Batocera installation and plain ES mode: the netplay launch (R3),
+        // joining with the host's core
         let batocera = crate::core::installation::is_batocera();
-        let net_play = if batocera && include_controllers {
+        let net_play = if include_controllers && (batocera || netplay::is_enabled()) {
             netplay::pending_for(source.get_path())
         } else {
             netplay::LaunchGameOptions::default()
@@ -1442,7 +1442,12 @@ impl FileData {
             core.clone_from(c);
         }
         let mut template = system.get_launch_command(&emulator, &core);
-        if batocera {
+        // plain ES mode (netplay on): RetroArch's arguments for a
+        // RetroArch command (Batocera's Windows build); nothing done while
+        // netplay is off
+        let es_netplay = !batocera && net_play.net_play_mode != netplay::NetPlayMode::Disabled;
+        let retroarch = es_netplay && netplay::launches_retroarch(&template);
+        if batocera || es_netplay {
             template = netplay::complete_command(template, &net_play, forced.is_some(), source);
             netplay::ensure_nickname();
         }
@@ -1477,9 +1482,12 @@ impl FileData {
                 }
                 // the startup game's: filled in at boot
                 "CONTROLLERSCONFIG" => PlaceholderValue::kept(key),
-                // Batocera installation: the netplay arguments (R3);
-                // empty elsewhere
-                "NETPLAY" => PlaceholderValue::pieces(netplay::argument_pieces(&net_play)),
+                // Batocera installation and plain ES mode: the netplay
+                // arguments (R3), RetroArch's for a RetroArch command in
+                // plain ES mode; empty elsewhere
+                "NETPLAY" => {
+                    PlaceholderValue::pieces(netplay::argument_pieces(&net_play, retroarch))
+                }
                 // Batocera's save states (K3, E7): its `emulatorlauncher`
                 // arguments as placeholders
                 "STATE_SLOT" | "STATE_FILE" | "AUTOSAVE" | "STATE_ARGS" => match &states {

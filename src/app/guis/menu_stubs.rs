@@ -110,6 +110,20 @@ fn open_game_settings() {
         false,
         false,
     );
+    // plain ES mode: Batocera's NETPLAY SETTINGS, when a system's command
+    // starts RetroArch or holds `%NETPLAY%` (no `7zr` needed: the netplay
+    // CRC of a `.7z` falls back to the archive's own without it)
+    if crate::app::file_data::netplay::is_es_mode()
+        && crate::app::file_data::netplay::is_activated()
+    {
+        s.add_entry(
+            tr("NETPLAY SETTINGS"),
+            true,
+            Some(Rc::new(super::gui_net_play_settings::open)),
+            false,
+            false,
+        );
+    }
     crate::core::window::push_gui(crate::core::gui_component::make(s));
 }
 
