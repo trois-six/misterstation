@@ -1116,6 +1116,145 @@ fn batocera_retroarch_layout_copies_states_around_a_launch() {
     unload_systems();
 }
 
+/// SEC-14: a game interrupted (a crash, a power cut) left its backups
+/// behind; the next launch put them back instead of losing the user's
+/// own auto state.
+#[test]
+fn batocera_retroarch_layout_puts_back_what_an_interrupted_game_left() {
+    let env = setup();
+    let (mario, saves, _) = retroarch_layout_game(&env);
+    let file = |name: &str| format!("{saves}/{name}");
+
+    // a launch from slot 0, interrupted: the frontend never came back, so
+    // the auto state holds the copy of slot 0 and its `.bak` the user's own
+    pick_slot(&mario, 0);
+    prepare_launch(&mario);
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state")
+    );
+    assert_eq!(
+        read(&file("Mario.state.auto.bak")).as_deref(),
+        Some("Mario.state.auto")
+    );
+
+    // the next run, launching from slot 1: the backup is put back first,
+    // so the user's own auto state is the one backed up again
+    reset();
+    pick_slot(&mario, 1);
+    prepare_launch(&mario);
+    assert_eq!(
+        read(&file("Mario.state.auto.bak")).as_deref(),
+        Some("Mario.state.auto"),
+        "the user's own auto state, not the copy of a state"
+    );
+    assert_eq!(
+        read(&file("Mario.state.auto.png.bak")).as_deref(),
+        Some("Mario.state.auto.png")
+    );
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state1")
+    );
+    on_game_ended(&mario);
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state.auto")
+    );
+    assert_eq!(read(&file("Mario.state.auto.bak")), None);
+
+    // interrupted again, then a plain launch (no state chosen): the game's
+    // auto state says where the backups are, and they are put back
+    pick_slot(&mario, 1);
+    prepare_launch(&mario);
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state1")
+    );
+    reset();
+    prepare_launch(&mario);
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state.auto")
+    );
+    assert_eq!(read(&file("Mario.state.auto.bak")), None);
+    assert_eq!(read(&file("Mario.state.auto.png.bak")), None);
+    on_game_ended(&mario);
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state.auto")
+    );
+
+    crate::core::installation::set_batocera_for_test(false);
+    reset();
+    unload_systems();
+}
+
+/// SEC-14: a copy that cannot be made loses neither file, and the auto
+/// state a launch created (there was none before) is removed after the
+/// game, as Batocera does.
+#[test]
+fn batocera_retroarch_layout_copies_lose_nothing() {
+    let _env = setup();
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path().to_str().unwrap();
+    let (src, dst) = (format!("{d}/from"), format!("{d}/to"));
+
+    // the source cannot be read: the destination keeps its own bytes and
+    // no temporary file is left behind
+    fs::write(&dst, "the user's save").unwrap();
+    assert!(!state::copy_over(&format!("{d}/missing"), &dst));
+    assert_eq!(read(&dst).as_deref(), Some("the user's save"));
+    assert_eq!(read(&format!("{dst}.tmp")), None);
+    // a folder in the way of the temporary file: the destination again
+    fs::create_dir(format!("{dst}.tmp")).unwrap();
+    fs::write(&src, "the new save").unwrap();
+    assert!(!state::copy_over(&src, &dst));
+    assert_eq!(read(&dst).as_deref(), Some("the user's save"));
+    fs::remove_dir(format!("{dst}.tmp")).unwrap();
+    // it can be made: all of the new bytes, nothing left behind
+    assert!(state::copy_over(&src, &dst));
+    assert_eq!(read(&dst).as_deref(), Some("the new save"));
+    assert_eq!(read(&format!("{dst}.tmp")), None);
+}
+
+#[test]
+fn batocera_retroarch_layout_without_an_auto_state() {
+    let env = setup();
+    let (mario, saves, _) = retroarch_layout_game(&env);
+    let file = |name: &str| format!("{saves}/{name}");
+
+    // no auto state before the launch: its copy is removed afterwards
+    // (Batocera's own behavior), nothing is left to put back
+    for name in ["Mario.state.auto", "Mario.state.auto.png"] {
+        fs::remove_file(file(name)).unwrap();
+    }
+    reset();
+    pick_slot(&mario, 1);
+    prepare_launch(&mario);
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state1")
+    );
+    assert_eq!(read(&file("Mario.state.auto.bak")), None);
+    on_game_ended(&mario);
+    assert_eq!(read(&file("Mario.state.auto")), None);
+    assert_eq!(read(&file("Mario.state1")).as_deref(), Some("Mario.state1"));
+
+    // the state file disappeared between the choice and the launch: the
+    // auto state is not replaced by a truncated copy, the slot's own file
+    // is left alone
+    pick_slot(&mario, 1);
+    fs::remove_file(file("Mario.state1")).unwrap();
+    prepare_launch(&mario);
+    assert_eq!(read(&file("Mario.state.auto")), None);
+    on_game_ended(&mario);
+
+    crate::core::installation::set_batocera_for_test(false);
+    reset();
+    unload_systems();
+}
+
 #[test]
 fn batocera_retroarch_layout_other_launches() {
     let env = setup();

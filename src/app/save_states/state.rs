@@ -325,9 +325,31 @@ impl SaveState {
     /// lost the auto state; only real slots (0 and up) get the copies here
     /// (Batocera's pseudo states never have the layout, so nothing
     /// observable changes).
+    ///
+    /// Batocera bugs fixed, so that no save is ever lost (SEC-14):
+    ///
+    /// * a game interrupted (a crash, a power cut, the box switched off)
+    ///   left the backup behind and the auto state holding the copy of
+    ///   the state the launch loaded; the next launch's backup then
+    ///   removed that `.bak`, losing the user's own auto state for good.
+    ///   A backup left there is put back first ([`restore_backup`], what
+    ///   the end of the game does), by [`Self::restore_interrupted`] for
+    ///   every launch of the layout;
+    /// * the file in the next free slot was removed before the copy, so
+    ///   a copy that could not be made (no space left on the device) lost
+    ///   what the slot held; nothing is removed, the copy replaces it in
+    ///   one step ([`copy_over`]) or the slot keeps its file;
+    /// * a copy was written straight over its destination, so an
+    ///   interrupted copy left a truncated state (and `std::fs::copy`
+    ///   does not flush it to the device): the bytes go to a temporary
+    ///   file, are flushed, then renamed over the destination;
+    /// * every error was ignored: they are logged.
+    ///
+    /// A state without a file (never one of the repository) is left
+    /// alone: its folder is unknown, so the `.auto` path would be made up.
     #[must_use]
     pub fn setup_retroarch_files(&self, ctx: &SetupContext) -> Option<RetroArchFiles> {
-        if !self.racommands() || self.slot < 0 {
+        if !self.racommands() || self.slot < 0 || self.file_name.is_empty() {
             return None;
         }
         let incremental_save_states = ctx.incremental_setting && ctx.supports_incremental;
@@ -346,31 +368,102 @@ impl SaveState {
             new_slot_checksum: String::new(),
         };
 
-        if !self.file_name.is_empty() {
-            let _ = std::fs::copy(&self.file_name, &files.auto_file);
+        copy_over(&self.file_name, &files.auto_file);
 
-            if incremental_save_states && ctx.next_slot >= 0 && self.slot + 1 != ctx.next_slot {
-                // Copy file to new slot, if the users want to reload the
-                // saved game in the slot directly from retroach
-                files.new_slot_file = self.make_state_filename(ctx.next_slot, true, false);
-                let _ = std::fs::remove_file(&files.new_slot_file);
-                if std::fs::copy(&self.file_name, &files.new_slot_file).is_ok() {
-                    files.new_slot_checksum = crate::app::hasher::get_md5(&self.file_name, false);
-                }
+        if incremental_save_states && ctx.next_slot >= 0 && self.slot + 1 != ctx.next_slot {
+            // Copy file to new slot, if the users want to reload the
+            // saved game in the slot directly from retroach
+            let new_slot_file = self.make_state_filename(ctx.next_slot, true, false);
+            if copy_over(&self.file_name, &new_slot_file) {
+                files.new_slot_checksum = crate::app::hasher::get_md5(&self.file_name, false);
+                files.new_slot_file = new_slot_file;
             }
         }
         Some(files)
     }
+
+    /// The backups a game interrupted left behind, put back before this
+    /// launch of the RetroArch layout touches them (SEC-14): the auto
+    /// state and its screenshot of the launch that did not come back hold
+    /// the copy its state made, which the end of a game throws away
+    /// anyway, and their `.bak` the user's own files.
+    pub fn restore_interrupted(&self) {
+        if !self.racommands() || self.file_name.is_empty() {
+            return;
+        }
+        let auto_file = self.make_state_filename(SLOT_AUTO, true, false);
+        let auto_image = format!("{auto_file}.png");
+        for file in [&auto_file, &auto_image] {
+            if restore_backup(file) {
+                log::info!("SaveState - a game was interrupted: \"{file}\" put back");
+            }
+        }
+    }
 }
 
-/// `<path>` renamed `<path>.bak` (an older `.bak` removed first), when it
-/// exists.
+/// `<path>` renamed `<path>.bak`, when it exists. A `.bak` of a game
+/// interrupted is put back first (SEC-14): the rename never removes the
+/// user's own file.
 fn back_up(path: &str) {
+    restore_backup(path);
     if super::config::file_exists(path) {
         let backup = format!("{path}.bak");
-        let _ = std::fs::remove_file(&backup);
-        let _ = std::fs::rename(path, &backup);
+        if let Err(e) = std::fs::rename(path, &backup) {
+            log::error!("SaveState - \"{path}\" could not be backed up: {e}");
+        }
     }
+}
+
+/// `<path>.bak` renamed back to `<path>`, when it exists, and whether it
+/// was. The rename replaces `<path>` in one step, so neither file is ever
+/// the only copy left.
+fn restore_backup(path: &str) -> bool {
+    let backup = format!("{path}.bak");
+    if !super::config::file_exists(&backup) {
+        return false;
+    }
+    if let Err(e) = std::fs::rename(&backup, path) {
+        log::error!("SaveState - \"{backup}\" could not be put back: {e}");
+        return false;
+    }
+    true
+}
+
+/// A copy of `src` over `dst` that can lose neither (SEC-14): the bytes
+/// go to a temporary file next to `dst`, are flushed to the device, then
+/// renamed over `dst` in one step, so `dst` holds either its own bytes or
+/// all of the new ones. Whether it was copied; errors are logged.
+pub(super) fn copy_over(src: &str, dst: &str) -> bool {
+    let temp = format!("{dst}.tmp");
+    match copy_to_temp(src, &temp).and_then(|()| std::fs::rename(&temp, dst)) {
+        Ok(()) => true,
+        Err(e) => {
+            log::error!("SaveState - \"{src}\" could not be copied to \"{dst}\": {e}");
+            let _ = std::fs::remove_file(&temp);
+            false
+        }
+    }
+}
+
+/// `path` removed, when it is there; an error other than its absence is
+/// logged.
+fn remove(path: &str) {
+    if let Err(e) = std::fs::remove_file(path)
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        log::error!("SaveState - \"{path}\" could not be removed: {e}");
+    }
+}
+
+/// `src` copied to `temp` (an older one overwritten) and flushed to the
+/// device.
+fn copy_to_temp(src: &str, temp: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut from = std::fs::File::open(src)?;
+    let mut to = std::fs::File::create(temp)?;
+    std::io::copy(&mut from, &mut to)?;
+    to.flush()?;
+    to.sync_all()
 }
 
 /// The files a launch of the RetroArch layout changed
@@ -391,17 +484,24 @@ impl RetroArchFiles {
     /// `SaveState::onGameEnded`'s RetroArch part: the next slot's copy
     /// removed when the game did not change it (same MD5), then the auto
     /// state and its screenshot replaced by their `.bak`.
+    ///
+    /// Batocera bug fixed (SEC-14): Batocera removed the file and then
+    /// renamed the backup over it, so an interrupted rename left neither;
+    /// the backup is renamed over the file in one step ([`restore_backup`]),
+    /// and the file (the copy this launch made) is removed only when there
+    /// is no backup to put back, as Batocera does.
     pub fn on_game_ended(&self) {
         if !self.new_slot_checksum.is_empty() && super::config::file_exists(&self.new_slot_file) {
             // Check if the file in the slot has changed. If it's the same,
             // then delete it & clear the slot
             if crate::app::hasher::get_md5(&self.new_slot_file, false) == self.new_slot_checksum {
-                let _ = std::fs::remove_file(&self.new_slot_file);
+                remove(&self.new_slot_file);
             }
         }
         for file in [&self.auto_file, &self.auto_image] {
-            let _ = std::fs::remove_file(file);
-            let _ = std::fs::rename(format!("{file}.bak"), file);
+            if !restore_backup(file) {
+                remove(file);
+            }
         }
     }
 }

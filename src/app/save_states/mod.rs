@@ -419,6 +419,12 @@ fn setup_context(source: &FileData, state: &SaveState, repo: &SaveStateRepositor
 /// by [`on_game_ended`]. That layout exists on a Batocera installation
 /// only, without `es_savestates.cfg`: elsewhere (plain ES mode, MiSTer)
 /// and for every other layout, nothing is read or written.
+///
+/// Every launch of that layout first puts back the backups a game
+/// interrupted left behind (`SaveState::restore_interrupted`, SEC-14),
+/// the game's auto state telling where they are when this launch loads
+/// no state of its own (the states are already in memory: no folder is
+/// listed for that).
 pub fn prepare_launch(game: &FileDataRef) {
     if !crate::core::installation::is_batocera() || config::is_enabled() {
         return;
@@ -431,7 +437,16 @@ pub fn prepare_launch(game: &FileDataRef) {
         return;
     };
     let state = launch_state(&source);
-    if !state.racommands() {
+    if state.racommands() {
+        state.restore_interrupted();
+    } else {
+        repo.borrow()
+            .get_game_auto_save(
+                source.get_path(),
+                &source.get_emulator(true),
+                &source.get_core(true),
+            )
+            .restore_interrupted();
         return;
     }
     let ctx = setup_context(&source, &state, &repo.borrow());

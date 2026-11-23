@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T10:07:57Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -153,30 +153,67 @@ installation whose file was removed.
   (incremental) or `-state_slot <slot>`, then ` -autosave 1` when the
   state has a file (Batocera's order); no `-emulator` / `-core` switch.
 * Files, right before the command runs (`save_states::prepare_launch`,
-  `SaveState::setup_retroarch_files`): `<rom>.state.auto` and its `.png`
-  renamed `.bak` (an older `.bak` removed), the chosen state copied over
-  `<rom>.state.auto`; with incremental slots, also copied to the next
-  free slot (unless it is the slot right after the chosen one) and its
-  MD5 kept.
+  `SaveState::setup_retroarch_files`): the backups a game interrupted
+  left behind put back (SEC-14 below), `<rom>.state.auto` and its `.png`
+  renamed `.bak`, the chosen state copied over `<rom>.state.auto`; with
+  incremental slots, also copied to the next free slot (unless it is the
+  slot right after the chosen one) and its MD5 kept.
 * After the game (`save_states::on_game_ended`,
   `RetroArchFiles::on_game_ended`): the next slot's copy removed when its
   MD5 did not change (the player did not save), the auto state and its
-  `.png` removed and their `.bak` renamed back; then the incremental
-  slots renumbered as for every layout.
+  `.png` replaced by their `.bak` (removed when there is none to put
+  back, as Batocera does); then the incremental slots renumbered as for
+  every layout.
 * Batocera bug fixed: the backup was made for any state but the auto
   save while the restoration skips negative slots, so a START NEW GAME of
   this layout would have lost the auto state; the copies are made for
   real slots only (Batocera's pseudo states never carry the layout, so
   nothing observable changes).
+* **No save is ever lost** (SEC-14). Batocera's copies could lose the
+  player's own files, so:
+  * *An interrupted game* (a crash, a power cut, the box switched off)
+    left `<rom>.state.auto` holding the copy of the state the launch
+    loaded and `<rom>.state.auto.bak` holding the player's own auto
+    state; the next launch's backup removed that `.bak` first, losing it
+    for good. A `.bak` found before a launch is put back first
+    (`SaveState::restore_interrupted`, what the end of a game does),
+    whatever this launch loads: for a plain launch the game's auto state
+    says where the files are (they are already in memory, so no folder is
+    listed for it). Logged: `SaveState - a game was interrupted: "..."
+    put back`.
+  * *A copy is never written over its destination*: it goes to
+    `<destination>.tmp`, is flushed to the device (`fsync`) and renamed
+    over the destination in one step (`copy_over`), so the destination
+    holds either its own bytes or all of the new ones — where Batocera's
+    `copyFile` left a truncated state when the device filled up or the
+    power went, and left nothing flushed.
+  * *Nothing is removed to make room*: Batocera removed the file in the
+    next free slot before copying into it, so a copy that could not be
+    made lost it; the copy replaces it or the slot keeps its file. The
+    MD5 is kept only when the copy was made, so the end of the game
+    removes only a copy it made itself.
+  * *Renames replace*: the backup is renamed over the file instead of
+    Batocera's remove-then-rename, which left neither file when it was
+    interrupted between the two.
+  * *Errors are logged* (`SaveState - "..." could not be copied to
+    "...": ...`) where Batocera ignored every one of them.
+  * A state without a file (never one of the repository) is left alone:
+    its folder is unknown, so the `.auto` path would be made up.
 * Cost: on a Batocera installation without `es_savestates.cfg`, a launch
   from a state copies the state file (once, twice with incremental
-  slots), renames two files and reads two MD5s after the game. Elsewhere
-  `prepare_launch` returns after one flag test (no file read).
+  slots), flushes each copy, renames two files, and reads two MD5s after
+  the game; every launch of the layout also stats two `.bak` files.
+  Elsewhere `prepare_launch` returns after one flag test (no file read).
 * Tests (`save_states/tests.rs`): `retroarch_layout_arguments`,
   `batocera_retroarch_layout_copies_states_around_a_launch` (plain ES
   mode: nothing; the copies, the unchanged new slot removed, a saved one
   kept, the auto state and its screenshot restored, non-incremental
-  slots, a plain launch, `es_savestates.cfg` present: no copies).
+  slots, a plain launch, `es_savestates.cfg` present: no copies),
+  `batocera_retroarch_layout_puts_back_what_an_interrupted_game_left`,
+  `batocera_retroarch_layout_copies_lose_nothing` (an unreadable source,
+  a temporary file that cannot be written: the destination keeps its
+  bytes, nothing left behind),
+  `batocera_retroarch_layout_without_an_auto_state`.
 
 MiSTer: MGL cannot load a state. Main maps the game's `.ss` files into the
 core's memory when the game loads (`process_ss`[^main-userio]); the
