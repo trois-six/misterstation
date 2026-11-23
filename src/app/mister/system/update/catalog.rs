@@ -18,13 +18,17 @@
 //! shape (Ranny Snice), the manuals and artwork packs, and Update_All's
 //! own database.
 //!
-//! One entry is not Update_All's: MiSTerStation's own Sinden cores
-//! database ([`SINDEN_CORES_DB_ID`], `trois-six/misterstation-sinden-cores`),
-//! the official cores rebuilt with the white border a Sinden light gun
-//! needs, installed to `_LightGun/<Core>-Sinden_<date>.rbf` and updated
-//! with the other databases. It is offered once when a Sinden is first
-//! plugged in (`guis::mister::sinden_cores`), and light gun games use its
-//! cores when a Sinden is plugged in (`mister::sinden`).
+//! Two entries are MiSTerStation's, not Update_All's, at the end of their
+//! categories. The Sinden cores database ([`SINDEN_CORES_DB_ID`],
+//! `trois-six/misterstation-sinden-cores`): the official cores rebuilt
+//! with the white border a Sinden light gun needs, installed to
+//! `_LightGun/<Core>-Sinden_<date>.rbf` and updated with the other
+//! databases. It is offered once when a Sinden is first plugged in
+//! (`guis::mister::sinden_cores`), and light gun games use its cores when
+//! a Sinden is plugged in (`mister::sinden`). And the kernel modules of a
+//! Sinden's camera ([`KERNEL_MODULES_SECTION`],
+//! `trois-six/misterstation-kernel-modules`), offered the first time a
+//! Sinden's camera is seen (`system::kernel_modules`).
 //!
 //! A static table: nothing is read or allocated until the menu opens.
 
@@ -114,6 +118,16 @@ pub const SINDEN_CORES: CatalogDb = db(
     "For a Sinden light gun, with MrLightgun's MiSTerSindenDriver; light gun games use these cores while the gun is plugged in.",
     Cores,
 );
+
+/// The section of the Sinden camera's kernel modules database
+/// (MiSTerStation's).
+pub const KERNEL_MODULES_SECTION: &str = "misterstation_kernel_modules";
+
+/// The catalog entry of `section` (exact name).
+#[must_use]
+pub fn find(section: &str) -> Option<&'static CatalogDb> {
+    CATALOG.iter().find(|d| d.section == section)
+}
 
 /// The catalog, in Update_All's order within each category.
 pub static CATALOG: &[CatalogDb] = &[
@@ -344,6 +358,14 @@ pub static CATALOG: &[CatalogDb] = &[
         "",
         Tools,
     ),
+    db(
+        KERNEL_MODULES_SECTION,
+        "https://raw.githubusercontent.com/trois-six/misterstation-kernel-modules/db/db.json.zip",
+        "Sinden Lightgun Camera Driver (MiSTerStation)",
+        "Linux kernel modules for Sinden",
+        "For Sinden lightguns: the camera driver of each MiSTer Linux kernel, loaded while a gun is plugged.",
+        Tools,
+    ),
     // ---- BIOS and ROMs ----
     db(
         "bios_db",
@@ -428,6 +450,21 @@ mod tests {
         for c in Category::ALL {
             assert!(CATALOG.iter().any(|d| d.category == c), "{c:?} empty");
         }
+    }
+
+    #[test]
+    fn the_sinden_databases_are_listed() {
+        let cores = find(SINDEN_CORES_DB_ID).unwrap();
+        assert_eq!(*cores, SINDEN_CORES);
+        assert_eq!(cores.category, Category::Cores);
+        assert!(cores.db_url.contains("/misterstation-sinden-cores/db/"));
+        let modules = find(KERNEL_MODULES_SECTION).unwrap();
+        assert_eq!(modules.category, Category::Tools);
+        assert_eq!(
+            modules.db_url,
+            "https://raw.githubusercontent.com/trois-six/misterstation-kernel-modules/db/db.json.zip"
+        );
+        assert!(find("MiSTerStation_Kernel_Modules").is_none());
     }
 
     #[test]
