@@ -4,12 +4,12 @@ title: "Native Sinden light gun driver"
 description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the private sinden-driver crate: what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the key file and configuration under the ES folder, the message), the dependency and its pin, the key file, the costs and what needs the board."
 tags: [porting, sinden, light-gun, mister, v4l2, serial, camera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T16:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T17:30:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
   - { id: spec-config, resource: ../research/sinden/05-configuration.md, title: "Sinden specification, part 05: configuration" }
-  - { id: crate, resource: https://github.com/trois-six/sinden-driver, title: "sinden-driver (private): the driver crate, its README and docs/design.md" }
+  - { id: crate, resource: https://github.com/trois-six/sinden-driver, title: "sinden-driver (private): the driver crate, its README and its specification (docs/)" }
   - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: "Main_MiSTer input.cpp (Sinden USB identifiers)" }
   - { id: batocera-input, resource: batocera-input.md, title: "Batocera input porting notes (gun manager, Sinden border)" }
 ---
@@ -28,12 +28,10 @@ Main_MiSTer's scripts.
 Not part of ES. The driver is the `sinden-driver` crate[^crate], a
 private repository of the owner, written from the specification in
 `docs/research/sinden/`[^spec] (whose maintained copy now lives in the
-crate's `docs/spec/`). The code started here (`src/core/sinden/`,
-`src/core/sys/v4l2.rs`) and moved there with its history; the crate also
-builds a command-line driver that stands in for Sinden's own on other
-systems. Its design, costs, choices where the specification is
-ambiguous, tests and what needs a real gun are in its `docs/design.md`
-and README.
+crate's `docs/`). The code started here (`src/core/sinden/`,
+`src/core/sys/v4l2.rs`) and moved there; the crate also builds a
+command-line driver for other systems. Its use, key file and build are
+in its README.
 
 ## Provenance and the key file
 
@@ -147,8 +145,7 @@ The file is read when a gun appears.
 
 ## Costs
 
-Estimated, to be measured on the DE10-Nano (the crate's design notes
-detail them):
+Estimated, to be measured on the DE10-Nano:
 
 | Item | Cost |
 |---|---|
@@ -193,6 +190,6 @@ detail them):
 [^spec]: Sinden Lightgun driver specification
 [^spec-serial]: Sinden specification, part 01: serial protocol
 [^spec-config]: Sinden specification, part 05: configuration
-[^crate]: sinden-driver (private): the driver crate, its README and docs/design.md
+[^crate]: sinden-driver (private): the driver crate, its README and its specification (docs/)
 [^main-input]: Main_MiSTer input.cpp (Sinden USB identifiers)
 [^batocera-input]: Batocera input porting notes (gun manager, Sinden border)

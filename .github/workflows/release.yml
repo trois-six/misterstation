@@ -65,7 +65,7 @@ env:
   CARGO_FUZZ_VERSION: "0.13.2"
   # The commit of the private sinden-driver crate the release is built
   # from (feature `sinden`; moving the pin: change it here).
-  SINDEN_DRIVER_REF: "7ea6d53aee77e023e44be0c7f1595b1d9d857ee4"
+  SINDEN_DRIVER_REF: "8cc4fc6b82c0d32fc0ca12d3dd10bec4f0b7f5c3"
   # Debian/Ubuntu packages of the host tests (docs/development.md): the
   # D-Bus, 7z and CJK tests must run (MISTERSTATION_TESTS_REQUIRE).
   HOST_TEST_PACKAGES: >-
