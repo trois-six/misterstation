@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T18:41:17Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T10:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -42,6 +42,28 @@ oldest release the pinned dependencies build with) with the ARM targets
 aarch64-unknown-linux-gnu`), `cargo install cargo-zigbuild` and zig (`pip
 install ziglang`, which provides `python-zig`).
 
+## Private dependencies
+
+The Sinden light gun driver (feature `sinden`, a default feature and
+part of `mister-system`, so of the DE10-Nano build) is the
+`sinden-driver` crate, a **private** repository
+(`https://github.com/trois-six/sinden-driver`) that `Cargo.toml` takes as
+a git dependency pinned to a commit (`rev`), for the build and, with its
+`fake-sysfs` feature, for the tests. Cargo fetches it with git, so the
+machine needs read access to that repository over HTTPS:
+
+* on a development machine, a git credential for github.com that can
+  read it (e.g. `gh auth setup-git`, or a credential helper with a
+  fine-grained token), and `CARGO_NET_GIT_FETCH_WITH_CLI=true` (or
+  `net.git-fetch-with-cli = true` in `~/.cargo/config.toml`) so that
+  cargo uses git and its credentials instead of its own fetcher;
+* in CI, see "Secrets" under "Continuous integration".
+
+Moving the pin: commit in sinden-driver, then change both `rev` values
+of `Cargo.toml` (the dependency and the dev-dependency) to the new
+commit and run `cargo update -p sinden-driver`. cargo-deny allows that
+one git source (`deny.toml`, `[sources] allow-git`).
+
 # 2. Feature flags
 
 | Flag | Effect |
@@ -57,7 +79,7 @@ install ziglang`, which provides `python-zig`).
 | `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
 | `vulkan` | Vulkan renderer |
 | `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...); includes `sinden` |
-| `sinden` (default) | Native Sinden light gun driver (serial link, V4L2 camera, border detection), run only while a Sinden is plugged; needs the user's key file (see `porting/sinden.md`) |
+| `sinden` (default) | Native Sinden light gun driver (the private `sinden-driver` crate, see "Private dependencies"), run only while a Sinden is plugged; needs the user's key file (see `porting/sinden.md`) |
 | `mister-linux-update` | `mister-system` plus the Linux image and bootloader update (pure-Rust 7z) |
 | `pdf` | PDF manuals and magazines in the image viewer (hayro); PC and Raspberry Pi builds only |
 | `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`; `MISTERSTATION_PERF_TIMERS` adds the software renderer's timers, `MISTERSTATION_PERF_DUMP=n` logs every n-th frame's draw commands), see [the performance baseline](research/performance-baseline.md) |
@@ -230,6 +252,18 @@ locally anyway.
   the `menu_tag` input) and check the ABI fixture against that tag.
   Without it the release ships without the menu core (`install.sh` keeps
   the installed one), with a warning.
+* **Private dependency**: `SINDEN_DRIVER_TOKEN` (to be created by the
+  owner, not yet referenced by the workflows), a fine-grained token with
+  "Contents: read" on sinden-driver, is what every job that compiles
+  needs (the light `ci.yml` job's clippy included: `sinden` is a default
+  feature) for cargo to fetch the private git dependency (see "Private
+  dependencies"). Each such job sets `CARGO_NET_GIT_FETCH_WITH_CLI=true`
+  and, before cargo runs, `git config --global
+  url."https://x-access-token:${SINDEN_DRIVER_TOKEN}@github.com/trois-six/sinden-driver".insteadOf
+  https://github.com/trois-six/sinden-driver` with the secret in
+  `SINDEN_DRIVER_TOKEN`. Without it those jobs fail at the dependency
+  fetch; the documentation-only job compiles nothing and does not need
+  it.
 * **Every job has a timeout**, and runs of the same pull request or ref
   cancel the one in progress.
 
