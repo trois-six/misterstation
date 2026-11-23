@@ -45,6 +45,7 @@ doc-valid-idents = [
     "SipHash",
     "FxHash",
     "LibCrypt",
+    "AppImage",
     # hardware, consoles, formats and protocols
     "ARMv7",
     "AArch64",
