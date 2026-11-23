@@ -52,6 +52,7 @@ fn root() -> PathBuf {
 }
 
 /// The directory standing for `/` (the tests' fake tree in tests).
+#[must_use]
 pub fn root_dir() -> PathBuf {
     root()
 }

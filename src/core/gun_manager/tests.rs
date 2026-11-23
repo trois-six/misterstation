@@ -463,19 +463,17 @@ mod sinden {
     use super::*;
     use crate::core::sinden as driver;
 
-    fn no_thread(_job: driver::driver::Job) -> Option<std::thread::JoinHandle<()>> {
+    fn no_thread(_job: sinden_driver::Job) -> Option<std::thread::JoinHandle<()>> {
         None
     }
 
+    /// A key file of made-up keys of the right lengths (not the gun's).
     fn write_keys(home: &TempHome) {
         let dir = home.es_dir().join("sinden");
         std::fs::create_dir_all(&dir).unwrap();
-        let keys = driver::keys::tests::test_keys();
-        std::fs::write(
-            dir.join("sinden.keys"),
-            driver::keys::tests::key_file_text(&keys),
-        )
-        .unwrap();
+        let k1: String = (0..73u8).map(|i| char::from(b'a' + i % 26)).collect();
+        let k2: String = (0..70u8).map(|i| char::from(b'0' + i % 10)).collect();
+        std::fs::write(dir.join("sinden.keys"), format!("K1={k1}\nK2={k2}\n")).unwrap();
     }
 
     #[test]
