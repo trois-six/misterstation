@@ -118,12 +118,11 @@ fn executables(script: ScriptId) -> &'static [&'static str] {
 
 /// `isScriptingSupported`: every program the feature needs is in
 /// `/usr/bin`. SUSPEND: `pm-suspend` and `pm-is-supported` exist and
-/// `pm-is-supported --suspend` succeeds.
+/// `pm-is-supported --suspend` succeeds; in plain ES mode, else systemd's
+/// or elogind's suspend ([`es_suspend_command`]).
 pub fn is_scripting_supported(script: ScriptId) -> bool {
     if script == ScriptId::Suspend {
-        return runner::exists("/usr/sbin/pm-suspend")
-            && runner::exists("/usr/bin/pm-is-supported")
-            && execute_script("/usr/bin/pm-is-supported --suspend");
+        return pm_can_suspend() || (is_plain_es_mode() && es_suspend_command().is_some());
     }
     executables(script)
         .iter()
@@ -525,7 +524,14 @@ fn play_check_sound() {
 /// `getBrightness`: each `/sys/class/backlight` device with a non-zero
 /// `max_brightness`, its brightness in percent.
 pub fn get_brightness() -> Vec<BrightnessDevice> {
-    get_brightness_in("/sys/class/backlight")
+    #[cfg(test)]
+    {
+        get_brightness_in(&TEST_BACKLIGHT_ROOT.with(|r| r.borrow().clone()))
+    }
+    #[cfg(not(test))]
+    {
+        get_brightness_in("/sys/class/backlight")
+    }
 }
 
 /// A backlight (`BrightnessDevice`).
@@ -534,6 +540,33 @@ pub struct BrightnessDevice {
     pub path: String,
     pub path_max: String,
     pub value: i32,
+}
+
+/// Whether a backlight can be controlled ([`get_brightness`] finds one):
+/// looked up once per run, the first time a menu asks (backlights do not
+/// come and go while the frontend runs); in test builds, every time.
+pub fn has_backlight() -> bool {
+    #[cfg(test)]
+    {
+        !get_brightness_in(&TEST_BACKLIGHT_ROOT.with(|r| r.borrow().clone())).is_empty()
+    }
+    #[cfg(not(test))]
+    {
+        static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *FOUND.get_or_init(|| !get_brightness().is_empty())
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: the folder [`has_backlight`] reads (none by default).
+    static TEST_BACKLIGHT_ROOT: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// Tests: [`has_backlight`] and [`get_brightness`] read `root`.
+#[cfg(test)]
+pub fn set_backlight_root_for_test(root: &str) {
+    TEST_BACKLIGHT_ROOT.with(|r| root.clone_into(&mut r.borrow_mut()));
 }
 
 /// [`get_brightness`] on `root`.
@@ -762,9 +795,103 @@ pub fn set_plane_mode(enable: bool) -> bool {
     ))
 }
 
-/// `suspend()`.
+/// `suspend()`: Batocera's `batocera-shutdown gui`. In plain ES mode,
+/// systemd's or elogind's suspend ([`es_suspend_command`]), else
+/// `pm-suspend` (ES bug fixed: the earlier port ran Batocera's script,
+/// missing there, so the "suspend" screensaver did nothing).
 pub fn suspend() {
+    if is_plain_es_mode() {
+        execute_script(es_suspend_command().unwrap_or("/usr/sbin/pm-suspend"));
+        return;
+    }
     execute_script("/usr/bin/batocera-shutdown gui");
+}
+
+/// Plain ES mode: neither a Batocera installation nor a MiSTer (a RetroPie
+/// or generic Linux desktop).
+pub fn is_plain_es_mode() -> bool {
+    !crate::core::installation::is_batocera() && !crate::app::mister::framebuffer::is_mister()
+}
+
+/// Batocera's SUSPEND test: `pm-suspend` and `pm-is-supported` exist and
+/// `pm-is-supported --suspend` succeeds.
+fn pm_can_suspend() -> bool {
+    runner::exists("/usr/sbin/pm-suspend")
+        && runner::exists("/usr/bin/pm-is-supported")
+        && execute_script("/usr/bin/pm-is-supported --suspend")
+}
+
+/// logind's question whether this session may suspend (`CanSuspend`).
+pub const LOGIND_CAN_SUSPEND: &str = "busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+                                      org.freedesktop.login1.Manager CanSuspend";
+
+/// Plain ES mode: the command that suspends the system, `None` when it
+/// cannot. Found once per run, the first time a menu asks (no polling):
+/// the kernel can sleep (`mem`, `standby` or `freeze` in
+/// `/sys/power/state`, logind's own test), a suspend tool (`systemctl
+/// suspend` under a running systemd, else elogind's `loginctl suspend`),
+/// and, when `busctl` can ask logind, its `CanSuspend` answer is `yes`
+/// (not `challenge`: no password prompt exists in the frontend).
+pub fn es_suspend_command() -> Option<&'static str> {
+    #[cfg(test)]
+    {
+        find_es_suspend_command(&TEST_POWER_STATE.with(|p| p.borrow().clone()))
+    }
+    #[cfg(not(test))]
+    {
+        thread_local! {
+            static FOUND: std::cell::OnceCell<Option<&'static str>> =
+                const { std::cell::OnceCell::new() };
+        }
+        FOUND.with(|f| {
+            *f.get_or_init(|| {
+                find_es_suspend_command(
+                    &std::fs::read_to_string("/sys/power/state").unwrap_or_default(),
+                )
+            })
+        })
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: the text of `/sys/power/state`.
+    static TEST_POWER_STATE: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// Tests: what `/sys/power/state` lists.
+#[cfg(test)]
+pub fn set_power_state_for_test(states: &str) {
+    TEST_POWER_STATE.with(|p| states.clone_into(&mut p.borrow_mut()));
+}
+
+/// [`es_suspend_command`] with `power_states`, the text of
+/// `/sys/power/state`.
+fn find_es_suspend_command(power_states: &str) -> Option<&'static str> {
+    if !power_states
+        .split_ascii_whitespace()
+        .any(|s| matches!(s, "mem" | "standby" | "freeze"))
+    {
+        return None;
+    }
+    let found = |name: &str| {
+        runner::exists(&format!("/usr/bin/{name}")) || runner::exists(&format!("/bin/{name}"))
+    };
+    let command = if runner::exists("/run/systemd/system") && found("systemctl") {
+        "systemctl suspend"
+    } else if found("loginctl") {
+        "loginctl suspend"
+    } else {
+        return None;
+    };
+    if found("busctl") {
+        let (lines, code) = runner::popen(LOGIND_CAN_SUSPEND);
+        if code != 0 || lines.first().map(|l| l.trim()) != Some("s \"yes\"") {
+            log::info!("Suspend is not allowed by logind");
+            return None;
+        }
+    }
+    Some(command)
 }
 
 /// The `code description` lines of `command` (Batocera's

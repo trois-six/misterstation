@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -25,6 +25,7 @@ sources:
   - { id: core-guis, resource: /porting/core-guis.md, title: Core GUIs porting notes }
   - { id: core-lists, resource: /porting/core-components-lists.md, title: Lists, grids, menus and editors porting notes }
   - { id: batocera-menus, resource: /porting/batocera-menus.md, title: Settings-menu framework and file browser porting notes }
+  - { id: b43-guimenu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiMenu.cpp, title: "Batocera 43.1 GuiMenu.cpp (quit menu, SYSTEM SETTINGS > HARDWARE)" }
 ---
 
 # Main menu and settings menus: porting notes
@@ -287,7 +288,46 @@ tests, which derive the expected entries from the hooks).
 SYSTEM SETTINGS (main menu, before QUIT) is shown when
 `mister::system::enabled()` (MiSTer mode, no setting to turn it off;
 feature `mister-system`, always false without the feature) and one of its
-entries is filled in.
+entries is filled in, and in plain ES mode when a backlight can be set
+(below).
+
+### Plain ES mode: suspend and brightness
+
+The owner's decision (2026-11-21): in plain ES mode on generic Linux
+(neither a Batocera installation nor a MiSTer,
+`api_system::is_plain_es_mode`), Batocera's SUSPEND SYSTEM and
+BRIGHTNESS[^b43-guimenu], where the system has them; ES's quit menu is
+otherwise unchanged.
+
+* **SUSPEND SYSTEM**: in the QUIT menu (and QUICK ACCESS) after RESTART
+  SYSTEM, as Batocera places it; A asks "REALLY SUSPEND ?" (always, as
+  Batocera), YES closes the menu and suspends. Shown when
+  `is_scripting_supported(SUSPEND)`: Batocera's `pm-is-supported
+  --suspend` test, else `api_system::es_suspend_command`: the kernel can
+  sleep (`mem`, `standby` or `freeze` in `/sys/power/state`, logind's own
+  test), a suspend tool (`systemctl suspend` with a running systemd,
+  `/run/systemd/system`; else elogind's `loginctl suspend`), and, when
+  `busctl` exists, logind's `CanSuspend` answers `yes` (`challenge`
+  would need a password prompt the frontend does not have). Found once
+  per run, the first time a menu asks; nothing polls. The suspend runs
+  that command (else `pm-suspend`). ES bug fixed (the earlier port's): the
+  "suspend" screensaver ran Batocera's `batocera-shutdown gui` in plain
+  ES mode too, missing there.
+* **BRIGHTNESS**: SYSTEM SETTINGS > HARDWARE > BRIGHTNESS (one slider per
+  backlight, `BRIGHTNESS 2`... after the first, `display.brightness[n]`
+  saved as Batocera does) when `/sys/class/backlight` has a device with a
+  non-zero `max_brightness` (`api_system::has_backlight`: looked up once
+  per run, the first time the main menu is built). The slider writes the
+  device's `brightness` file at once (a user without write access to it,
+  no `video` group or udev rule, gets a log line and no change).
+* Cost: one read of `/sys/power/state`, a few `stat`s and at most one
+  `busctl` run per process for suspend; one `readdir` of
+  `/sys/class/backlight` and two small reads per device per process for
+  brightness. Nothing on a MiSTer or a Batocera installation (Batocera's
+  own menus).
+* Tests: `gui_menu::tests::plain_es_mode_suspend_and_brightness`,
+  `api_system::tests::plain_es_mode_suspend`, the screensaver's
+  `suspend_suspends_then_ends_or_is_black`.
 
 ### Closing a menu: reboot and reloads
 
@@ -458,3 +498,4 @@ THEME CONFIGURATION and VIEW CUSTOMIZATION menus with a Batocera theme.
 [^b-systemview]: Batocera SystemView.cpp
 [^b-log]: Batocera Log.cpp
 [^batocera-theme]: Batocera theme dialect porting notes
+[^b43-guimenu]: Batocera 43.1 GuiMenu.cpp (quit menu, SYSTEM SETTINGS > HARDWARE)

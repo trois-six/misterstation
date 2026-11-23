@@ -722,8 +722,23 @@ fn suspend_suspends_then_ends_or_is_black() {
         runner::take_commands()
     );
 
-    // the system can suspend
+    // the system can suspend: plain ES mode suspends with pm-suspend
+    // (ES bug fixed: Batocera's script, missing there, was run)
     runner::add_files(&["/usr/sbin/pm-suspend", "/usr/bin/pm-is-supported"]);
+    let mut ss = fx.saver();
+    ss.start_screen_saver(None);
+    assert_eq!(ss.state(), State::Inactive);
+    let commands = runner::take_commands();
+    assert_eq!(
+        commands.last().map(String::as_str),
+        Some("/usr/sbin/pm-suspend"),
+        "{commands:?}"
+    );
+    assert!(commands.contains(&"/usr/bin/pm-is-supported --suspend".to_owned()));
+    ss.stop_screen_saver(false);
+    window::flush_deferred();
+    // a Batocera installation: Batocera's script
+    crate::core::installation::set_batocera_for_test(true);
     let mut ss = fx.saver();
     ss.start_screen_saver(None);
     assert_eq!(ss.state(), State::Inactive);
@@ -733,7 +748,7 @@ fn suspend_suspends_then_ends_or_is_black() {
         Some("/usr/bin/batocera-shutdown gui"),
         "{commands:?}"
     );
-    assert!(commands.contains(&"/usr/bin/pm-is-supported --suspend".to_owned()));
+    crate::core::installation::set_batocera_for_test(false);
     ss.render_screen_saver();
     assert!(rec.frame().is_empty(), "nothing drawn");
     runner::reset();

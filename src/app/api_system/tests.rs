@@ -25,6 +25,52 @@ fn scripting_support_looks_for_the_programs() {
     assert!(take_commands().is_empty());
 }
 
+/// Plain ES mode: systemd's or elogind's suspend, found where the kernel
+/// can sleep and logind allows it.
+#[test]
+fn plain_es_mode_suspend() {
+    let _lock = test_lock::lock();
+    reset();
+    // nothing found
+    assert_eq!(find_es_suspend_command("mem"), None);
+    super::runner::fake::add_files(&["/run/systemd/system", "/bin/systemctl"]);
+    assert_eq!(find_es_suspend_command(""), None);
+    assert_eq!(find_es_suspend_command("disk"), None);
+    assert_eq!(find_es_suspend_command("freeze disk"), Some("systemctl suspend"));
+    assert!(take_commands().is_empty(), "no busctl: not asked");
+    // systemctl without a running systemd: elogind's loginctl
+    reset();
+    super::runner::fake::add_files(&["/usr/bin/systemctl", "/usr/bin/loginctl"]);
+    assert_eq!(find_es_suspend_command("mem"), Some("loginctl suspend"));
+    // logind asked when busctl is there
+    super::runner::fake::add_files(&["/usr/bin/busctl"]);
+    set_output(LOGIND_CAN_SUSPEND, &["s \"no\""], 0);
+    assert_eq!(find_es_suspend_command("mem"), None);
+    set_output(LOGIND_CAN_SUSPEND, &["s \"yes\""], 1);
+    assert_eq!(find_es_suspend_command("mem"), None);
+    set_output(LOGIND_CAN_SUSPEND, &["s \"yes\""], 0);
+    assert_eq!(find_es_suspend_command("mem"), Some("loginctl suspend"));
+    assert_eq!(take_commands(), [LOGIND_CAN_SUSPEND; 3]);
+
+    // the suspend runs it
+    set_power_state_for_test("mem");
+    assert!(is_scripting_supported(ScriptId::Suspend));
+    take_commands();
+    suspend();
+    assert_eq!(take_commands().last().map(String::as_str), Some("loginctl suspend"));
+    // a Batocera installation: Batocera's test and script only
+    crate::core::installation::set_batocera_for_test(true);
+    assert!(!is_scripting_supported(ScriptId::Suspend));
+    suspend();
+    assert_eq!(
+        take_commands().last().map(String::as_str),
+        Some("/usr/bin/batocera-shutdown gui")
+    );
+    crate::core::installation::set_batocera_for_test(false);
+    set_power_state_for_test("");
+    reset();
+}
+
 #[test]
 fn suspend_asks_pm_is_supported() {
     reset();

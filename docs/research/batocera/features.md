@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep and an implementation order in parallel waves."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -792,11 +792,11 @@ a hint for that research, not a design.
 | Y43 | OVERCLOCK | `batocera-overclock` | fixed ARM clock; FPGA clocks per core | B |
 | Y44 | CPU SECURITY MITIGATIONS | `batocera-mitigations` | x86 concept | B |
 | Y45 | OVERSCAN | `batocera-config overscan` (RPi `config.txt`) | Pi-only, outside the frontend | B |
-| Y46 | BRIGHTNESS (backlight) | `/sys/class/backlight` | no backlight | B |
+| Y46 | BRIGHTNESS (backlight) | `/sys/class/backlight` | no backlight; plain ES mode: SYSTEM SETTINGS > HARDWARE where a backlight exists (2026-11-21, `src/app/guis/gui_menu.rs`) | B |
 | Y47 | LED HARDWARE, button/power LED colors, multimedia keys | `batocera-led-handheld`, `batocera-gameforce` | handheld hardware | B |
 | Y48 | DMD settings (pinball dot matrix) | `batocera-services`, `SC:dmd.*` | pinball cabinets | B |
 | Y49 | MULTISCREENS (backglass themes, second/third outputs) | `batocera-backglass` | single output | B |
-| Y50 | SUSPEND SYSTEM (quit menu) | `batocera-shutdown gui` | no suspend | B |
+| Y50 | SUSPEND SYSTEM (quit menu) | `batocera-shutdown gui` | no suspend; plain ES mode: systemd's or elogind's suspend where allowed (2026-11-21, `src/app/api_system.rs`) | B |
 | Y51 | HDR | `batocera-resolution supportHdr` | HDMI HDR output of Main is a core-side setting | B |
 
 The hardware PS3-controller toggle, the file manager (F1), `batocera-nfc`,

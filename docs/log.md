@@ -3,6 +3,7 @@
 ## 2026-11-23
 * **Update**: [backend notes](porting/backend-native.md) "Layer cache": a frame saving into the cache counts as using it (no free between a save and the copy a few frames later, no zeroed reallocation of the frame-sized buffer; the alloc guard's `animated_frames_allocate_nothing` now moves the game grid on top, which the hidden-head drop keeps visible).
 * **Update**: [backend notes](porting/backend-native.md) "Half-size motion frames": the 2x2 box filter tried before `rect_spans` (`half_frame_box`) instead of from its `GL_LINEAR` branch, and its test's weight snapping moved from `Sampler::taps` to the general loop's coordinates (the insn guard's `spans/game list` and `triangles` back to their baselines).
+* **Update**: [menu notes](porting/app-guis-menu.md) "Plain ES mode: suspend and brightness" (new): SUSPEND SYSTEM in the quit menu where systemd or elogind can suspend (found once per run, no polling), BRIGHTNESS in SYSTEM SETTINGS > HARDWARE where `/sys/class/backlight` has a device; the "suspend" screensaver no longer runs Batocera's script in plain ES mode.
 
 ## 2026-11-21
 * **Update**: [development guide](development.md) "Regression guards": `clippy-pedantic`'s `doc_markdown` takes the proper names of `clippy.toml` (`doc-valid-idents`) as words (1,391 warnings down to 107), the counts after the guard fixes.

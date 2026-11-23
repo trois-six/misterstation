@@ -41,6 +41,8 @@ mod network;
 mod rendering;
 mod store;
 mod system;
+
+pub(super) use system::add_brightness_rows;
 mod update;
 
 #[cfg(test)]
@@ -1415,6 +1417,27 @@ pub(crate) fn mega_bytes_to_string(mut size: u64) -> String {
 // QUIT
 // ---------------------------------------------------------------------------
 
+/// SUSPEND SYSTEM (Batocera's quit menu; plain ES mode's too): "REALLY
+/// SUSPEND ?", then the menu closes and the system suspends.
+pub(super) fn add_suspend_row(s: &mut GuiSettings) {
+    let id = s.id();
+    s.add_entry(
+        tr("SUSPEND SYSTEM"),
+        false,
+        Some(Rc::new(move || {
+            window::push_gui(gui_component::make(GuiMsgBox::yes_no(
+                tr("REALLY SUSPEND ?"),
+                move || {
+                    gui_settings::delete_gui(id);
+                    api_system::suspend();
+                },
+            )));
+        })),
+        false,
+        false,
+    );
+}
+
 /// The quit rows of Batocera's `openQuitMenu_static` (no RESTART or QUIT
 /// of the frontend on Linux; every action asks first).
 pub(super) fn add_quit_rows(s: &mut GuiSettings) {
@@ -1431,22 +1454,7 @@ pub(super) fn add_quit_rows(s: &mut GuiSettings) {
     );
 
     if api_system::is_scripting_supported(ScriptId::Suspend) {
-        let id = s.id();
-        s.add_entry(
-            tr("SUSPEND SYSTEM"),
-            false,
-            Some(Rc::new(move || {
-                window::push_gui(gui_component::make(GuiMsgBox::yes_no(
-                    tr("REALLY SUSPEND ?"),
-                    move || {
-                        gui_settings::delete_gui(id);
-                        api_system::suspend();
-                    },
-                )));
-            })),
-            false,
-            false,
-        );
+        add_suspend_row(s);
     }
 
     s.add_entry(

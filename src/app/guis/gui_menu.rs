@@ -1113,6 +1113,14 @@ fn add_quit_rows(s: &mut GuiSettings) {
     );
     s.add_row(&row);
 
+    // plain ES mode: Batocera's SUSPEND SYSTEM where the system can
+    // suspend (`api_system::es_suspend_command`)
+    if crate::app::api_system::is_plain_es_mode()
+        && crate::app::api_system::is_scripting_supported(crate::app::api_system::ScriptId::Suspend)
+    {
+        batocera::add_suspend_row(s);
+    }
+
     row.elements.clear();
     make_quit_handler(
         &mut row,
@@ -1195,17 +1203,30 @@ fn mister_system_enabled() -> bool {
 /// Whether the main menu shows SYSTEM SETTINGS: the MiSTer system menus
 /// are on and one of their entries exists.
 fn has_system_settings() -> bool {
-    mister_system_enabled()
+    (mister_system_enabled()
         && (menu_stubs::system_information().is_some()
             || menu_stubs::MISTER_SYSTEM_ENTRIES
                 .iter()
-                .any(|(_, hook)| hook().is_some()))
+                .any(|(_, hook)| hook().is_some())))
+        || es_mode_brightness()
+}
+
+/// Plain ES mode with a controllable backlight
+/// (`api_system::has_backlight`): Batocera's BRIGHTNESS, in SYSTEM
+/// SETTINGS > HARDWARE as Batocera shows it.
+fn es_mode_brightness() -> bool {
+    crate::app::api_system::is_plain_es_mode() && crate::app::api_system::has_backlight()
 }
 
 /// SYSTEM SETTINGS (MiSTer system menus): INFORMATION, then the entries
-/// of [`menu_stubs::MISTER_SYSTEM_ENTRIES`] that exist.
+/// of [`menu_stubs::MISTER_SYSTEM_ENTRIES`] that exist. In plain ES mode,
+/// HARDWARE > BRIGHTNESS when the system has a backlight.
 fn open_system_settings() {
     let mut s = GuiSettings::new(tr("SYSTEM SETTINGS"));
+    if es_mode_brightness() {
+        s.add_group(tr("HARDWARE"));
+        batocera::add_brightness_rows(&mut s);
+    }
     if let Some(func) = menu_stubs::system_information() {
         s.add_entry(tr("INFORMATION"), true, action(func), false, false);
     }
@@ -3185,6 +3206,99 @@ pub(crate) mod tests {
             top_settings_labels(),
             ["RESTART SYSTEM", "SHUTDOWN SYSTEM", "FAST SHUTDOWN SYSTEM"]
         );
+        set_defaults();
+    }
+
+    /// Plain ES mode on generic Linux: Batocera's SUSPEND SYSTEM where
+    /// systemd (or elogind) can suspend, BRIGHTNESS in SYSTEM SETTINGS
+    /// where a backlight can be set; neither elsewhere.
+    #[test]
+    fn plain_es_mode_suspend_and_brightness() {
+        use crate::app::api_system::{self, runner};
+        let env = Env::new();
+        set_defaults();
+        take_quit_requests();
+        runner::reset();
+        let es_rows = [
+            "RESTART MISTERSTATION",
+            "QUIT MISTERSTATION",
+            "RESTART SYSTEM",
+            "SHUTDOWN SYSTEM",
+            "FAST SHUTDOWN SYSTEM",
+        ];
+
+        // the kernel cannot sleep: ES's quit menu
+        runner::add_files(&["/run/systemd/system", "/usr/bin/systemctl"]);
+        api_system::set_power_state_for_test("disk");
+        open_quit_menu();
+        assert_eq!(top_settings_labels(), es_rows);
+        env.press(KEY_B);
+
+        // logind refuses: no row either
+        api_system::set_power_state_for_test("freeze mem disk");
+        runner::add_files(&["/usr/bin/busctl"]);
+        runner::set_output(api_system::LOGIND_CAN_SUSPEND, &["s \"challenge\""], 0);
+        open_quit_menu();
+        assert_eq!(top_settings_labels(), es_rows);
+        env.press(KEY_B);
+
+        // it can: SUSPEND SYSTEM after RESTART SYSTEM, as Batocera
+        runner::set_output(api_system::LOGIND_CAN_SUSPEND, &["s \"yes\""], 0);
+        open_quit_menu();
+        assert_eq!(
+            top_settings_labels(),
+            [
+                "RESTART MISTERSTATION",
+                "QUIT MISTERSTATION",
+                "RESTART SYSTEM",
+                "SUSPEND SYSTEM",
+                "SHUTDOWN SYSTEM",
+                "FAST SHUTDOWN SYSTEM",
+            ]
+        );
+        go_to_row(&env, 3);
+        env.press(KEY_A);
+        with_top(|m: &GuiMsgBox| assert_eq!(m.msg().borrow().text(), "REALLY SUSPEND ?"));
+        runner::take_commands();
+        env.press(KEY_A);
+        window::flush_deferred();
+        assert_eq!(runner::take_commands(), ["systemctl suspend"]);
+        assert!(take_quit_requests().is_empty());
+        assert!(!top_is::<GuiSettings>(), "the quit menu closed");
+
+        // elogind without systemd
+        runner::reset();
+        runner::add_files(&["/usr/bin/loginctl"]);
+        assert_eq!(api_system::es_suspend_command(), Some("loginctl suspend"));
+        // a MiSTer: never
+        crate::app::mister::framebuffer::set_test_is_mister(Some(true));
+        assert!(!api_system::is_scripting_supported(api_system::ScriptId::Suspend));
+        crate::app::mister::framebuffer::set_test_is_mister(None);
+
+        // no backlight: no SYSTEM SETTINGS
+        assert!(!has_system_settings());
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_str().unwrap();
+        std::fs::create_dir_all(format!("{root}/acpi_video0")).unwrap();
+        std::fs::write(format!("{root}/acpi_video0/brightness"), "3\n").unwrap();
+        std::fs::write(format!("{root}/acpi_video0/max_brightness"), "0\n").unwrap();
+        api_system::set_backlight_root_for_test(root);
+        assert!(!has_system_settings(), "a backlight without steps");
+        std::fs::create_dir_all(format!("{root}/intel_backlight")).unwrap();
+        std::fs::write(format!("{root}/intel_backlight/brightness"), "60\n").unwrap();
+        std::fs::write(format!("{root}/intel_backlight/max_brightness"), "120\n").unwrap();
+        assert!(has_system_settings());
+        assert!(labels(GuiMenu::new().menu()).iter().any(|l| l == "SYSTEM SETTINGS"));
+        open_system_settings();
+        assert_eq!(top_settings_labels().last().map(String::as_str), Some("BRIGHTNESS"));
+        // a MiSTer: its own system settings only
+        crate::app::mister::framebuffer::set_test_is_mister(Some(true));
+        assert!(!es_mode_brightness());
+        crate::app::mister::framebuffer::set_test_is_mister(None);
+
+        api_system::set_backlight_root_for_test("");
+        api_system::set_power_state_for_test("");
+        runner::reset();
         set_defaults();
     }
 }

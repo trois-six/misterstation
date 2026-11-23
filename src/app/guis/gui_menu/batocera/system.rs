@@ -327,8 +327,8 @@ fn add_ui_mode_row(s: &mut GuiSettings) {
 }
 
 /// BRIGHTNESS (one slider per backlight, `display.brightness[<n>]`): the
-/// backlight follows the slider.
-fn add_brightness_rows(s: &mut GuiSettings) {
+/// backlight follows the slider. Also plain ES mode's SYSTEM SETTINGS.
+pub(crate) fn add_brightness_rows(s: &mut GuiSettings) {
     for (i, device) in api_system::get_brightness().into_iter().enumerate() {
         let n = i + 1;
         let slider = gui_component::make(SliderComponent::new(1.0, 100.0, 1.0, "%"));
