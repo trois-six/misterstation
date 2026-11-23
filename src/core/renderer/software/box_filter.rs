@@ -185,18 +185,28 @@ fn fill_row(
 thread_local! {
     /// Tests: quads drawn by [`draw`] on this thread.
     static TAKEN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-    /// Tests: [`Sampler::taps`] gives the weights in [`NEAR_HALF`] as 128
-    /// on this thread (the general loop then draws what [`draw`] does).
+    /// Tests: the general pixel loop ([`super::rect_general`]) samples
+    /// with the weights in [`NEAR_HALF`] taken as 128 on this thread (it
+    /// then draws what [`draw`] does).
     static SNAP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Tests: the weight `w` as [`Sampler::taps`] gives it ([`SNAP`]).
+/// Tests: whether [`SNAP`] is set (read once per quad: the hook stays out
+/// of [`Sampler::taps`], which every linear span loop runs per pixel).
 #[cfg(test)]
-pub(super) fn snapped(w: u32) -> u32 {
-    if SNAP.get() && NEAR_HALF.contains(&w) {
-        128
+pub(super) fn snapping() -> bool {
+    SNAP.get()
+}
+
+/// Tests: the 24.8 fixed-point texel coordinate `t` of a `GL_LINEAR`
+/// sample, its weight (`t & 0xFF`, see [`Sampler::taps`]) set to 128 when
+/// it is in [`NEAR_HALF`] (the texel it falls in unchanged).
+#[cfg(test)]
+pub(super) fn snapped(t: i32) -> i32 {
+    if NEAR_HALF.contains(&(t.cast_unsigned() & 0xFF)) {
+        (t & !0xFF) | 128
     } else {
-        w
+        t
     }
 }
 

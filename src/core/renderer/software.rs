@@ -1749,8 +1749,6 @@ impl Sampler<'_> {
     #[inline(always)]
     fn taps(&self, t: i32, n: i32) -> (u32, u32, u32) {
         let (i, w) = (t >> 8, (t & 0xFF) as u32);
-        #[cfg(test)]
-        let w = box_filter::snapped(w);
         let (a, b) = if self.repeat {
             (i.rem_euclid(n), (i + 1).rem_euclid(n))
         } else {
@@ -2188,10 +2186,19 @@ fn rect_general(t: &mut Target<'_>, cmd: &ListCmd, quad: &Quad, sampler: Option<
     } = *quad;
     #[cfg(feature = "perf-stats")]
     note_path(Timer::General);
+    // tests: the box filter's reference, the weights near 128 taken as 128
+    #[cfg(test)]
+    let snap = box_filter::snapping();
     for py in py0..py1 {
         let ty = (py as f32 + 0.5 - y0) / (y1 - y0);
         let v = quad.v(py);
         let v_linear = quad.v_linear(py);
+        #[cfg(test)]
+        let v_linear = if snap {
+            box_filter::snapped(v_linear)
+        } else {
+            v_linear
+        };
         let row = t.row(py);
         let (left, right) = (
             lerp_col(colors[0], colors[1], ty),
@@ -2206,7 +2213,14 @@ fn rect_general(t: &mut Target<'_>, cmd: &ListCmd, quad: &Quad, sampler: Option<
             };
             let s = match sampler {
                 Some(sm) if quad.linear => {
-                    modulate(sm.fetch_linear(quad.u_linear(px), v_linear), c)
+                    let u_linear = quad.u_linear(px);
+                    #[cfg(test)]
+                    let u_linear = if snap {
+                        box_filter::snapped(u_linear)
+                    } else {
+                        u_linear
+                    };
+                    modulate(sm.fetch_linear(u_linear, v_linear), c)
                 }
                 Some(sm) => modulate(sm.fetch(u, v), c),
                 None => c,
