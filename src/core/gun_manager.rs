@@ -24,8 +24,11 @@
 //!
 //! * no gun: nothing is kept (no fd, no thread). The scan
 //!   ([`rescan`]) lists `/sys/class/input` and reads udev's database entry
-//!   of each event node (small files in RAM, well under 1 ms), at
-//!   [`init`] (start, return from a game) and on each joystick hotplug;
+//!   of each event node (small files in RAM, well under 1 ms) and, where
+//!   Batocera's gun rules are missing (MiSTer Linux), the USB ids of the
+//!   nodes udev does not mark a gun (`sysfs::gun`: one more small read
+//!   each, none on a Batocera installation), at [`init`] (start, return
+//!   from a game) and on each joystick hotplug;
 //! * guns present: one thread blocked in `poll` on their event nodes reads
 //!   their events and hands them to the UI thread (one wake per burst,
 //!   coalesced); a last wake 5 s after the last event hides the

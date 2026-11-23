@@ -12,7 +12,8 @@
 //! * a Sinden light gun without udev's gun rules (MiSTer Linux, a PC): the
 //!   USB ids of the input device (`/sys/class/input/eventN/device/id/`
 //!   `vendor` and `product`), read only for a node udev does not mark a
-//!   gun, see [`gun`].
+//!   gun, and not at all on a Batocera installation, which has the rules,
+//!   see [`gun`].
 //! * the parent: the device's sysfs directory and its ancestors, the first
 //!   one whose `subsystem` is `bluetooth`, else `usb`
 //!   (`udev_device_get_parent_with_subsystem_devtype`).
@@ -105,10 +106,25 @@ pub fn is_sinden_id(vendor: u16, product: u16) -> bool {
     SINDEN_VENDORS.contains(&vendor) && SINDEN_PRODUCTS.contains(&product)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many nodes had their USB ids read (tests).
+    static ID_READS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// How many nodes had their USB ids read on this thread (tests): a gun
+/// scan reads them only where Batocera's udev rules are missing.
+#[cfg(test)]
+pub(crate) fn id_read_count() -> u32 {
+    ID_READS.with(std::cell::Cell::get)
+}
+
 /// The vendor and product ids of an event node's input device (hex text
 /// in `device/id/vendor` and `device/id/product`); the product is read
 /// only when `want_vendor` accepts the vendor.
 fn input_ids(devnode: &str, want_vendor: impl Fn(u16) -> bool) -> Option<(u16, u16)> {
+    #[cfg(test)]
+    ID_READS.with(|c| c.set(c.get() + 1));
     let id = class_dir(&root(), devnode)?.join("device/id");
     let read = |name: &str| -> Option<u16> {
         let text = std::fs::read_to_string(id.join(name)).ok()?;
@@ -126,6 +142,9 @@ fn input_ids(devnode: &str, want_vendor: impl Fn(u16) -> bool) -> Option<(u16, u
 /// installation, whose rules merge the Sinden's raw nodes into one virtual
 /// gun), a node with a Sinden's USB ids ([`is_sinden_id`]) is a gun that
 /// needs the border: one more small read per node, at a gun scan.
+///
+/// A Batocera installation has the rules, so the ids are not read there at
+/// all (an atomic load per node instead of a read, at every scan).
 #[must_use]
 pub fn gun(devnode: &str) -> Option<bool> {
     if let Some(props) = udev_properties(devnode)
@@ -133,8 +152,11 @@ pub fn gun(devnode: &str) -> Option<bool> {
     {
         return Some(udev_flag(&props, "ID_INPUT_GUN_NEED_BORDERS"));
     }
+    if crate::core::installation::is_batocera() {
+        return None;
+    }
     let (vendor, product) = input_ids(devnode, |v| SINDEN_VENDORS.contains(&v))?;
-    (is_sinden_id(vendor, product) && !crate::core::installation::is_batocera()).then_some(true)
+    is_sinden_id(vendor, product).then_some(true)
 }
 
 /// The device's sysfs directory and its ancestors, from the device up.
@@ -329,13 +351,19 @@ mod tests {
         crate::core::installation::set_batocera_for_test(false);
         assert_eq!(gun("/dev/input/event1"), Some(true));
         assert_eq!(gun("/dev/input/event2"), Some(false));
+        // a gun udev knows: no id read at all
+        assert_eq!(id_read_count(), 0);
         assert_eq!(gun("/dev/input/event3"), Some(true));
         assert_eq!(gun("/dev/input/event4"), None);
         assert_eq!(gun("/dev/input/event9"), None);
-        // Batocera merges the raw nodes into its virtual gun
+        assert_eq!(id_read_count(), 3);
+        // Batocera merges the raw nodes into its virtual gun, and its rules
+        // mark it: no node's ids are read there
         crate::core::installation::set_batocera_for_test(true);
         assert_eq!(gun("/dev/input/event3"), None);
+        assert_eq!(gun("/dev/input/event4"), None);
         assert_eq!(gun("/dev/input/event1"), Some(true));
+        assert_eq!(id_read_count(), 3);
         crate::core::installation::set_batocera_for_test(false);
         set_test_root(None);
     }

@@ -870,6 +870,9 @@ fn a_device_can_be_a_keyboard_and_a_mouse() {
 
 #[test]
 fn pointers_are_not_read_without_a_window() {
+    // `reads_as` asks `sysfs::gun` whether a pointer is a light gun, which
+    // reads the installation (`installation::is_batocera`)
+    let _lock = crate::core::test_lock::lock();
     let dir = tempfile::tempdir().unwrap();
     let src = EvdevEventSource::new(EvdevOptions {
         input_dir: dir.path().to_path_buf(),
