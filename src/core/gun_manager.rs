@@ -3,7 +3,9 @@
 //!
 //! A light gun is an input device udev marks `ID_INPUT_GUN=1` (Batocera's
 //! udev rules; `ID_INPUT_GUN_NEED_BORDERS=1` for a Sinden, which finds the
-//! screen by a white border) with absolute X and Y axes. For each gun:
+//! screen by a white border) with absolute X and Y axes. Without those
+//! rules (MiSTer Linux, a PC), a device with a Sinden's USB ids is a
+//! Sinden (`sysfs::gun`). For each gun:
 //!
 //! * its d-pad (`BTN_5`..`BTN_8`), start (`BTN_MIDDLE`) and select
 //!   (`BTN_1`) are ES inputs of the fixed gun configuration
@@ -324,6 +326,19 @@ pub fn rescan() {
 }
 
 thread_local! {
+    /// Called when a scan finds a new Sinden (see [`set_on_sinden_added`]).
+    static ON_SINDEN_ADDED: std::cell::Cell<Option<fn()>> = const { std::cell::Cell::new(None) };
+}
+
+/// Sets what runs (on the UI thread, during the scan: defer GUI work) each
+/// time a scan finds a new gun needing the Sinden border, the guns present
+/// at startup included: MiSTer mode's offer of the Sinden cores
+/// (`guis::mister::sinden_cores`). `None` by default: nothing runs.
+pub fn set_on_sinden_added(hook: Option<fn()>) {
+    ON_SINDEN_ADDED.with(|h| h.set(hook));
+}
+
+thread_local! {
     static RESCAN_REQUESTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
@@ -379,15 +394,9 @@ fn candidates() -> Vec<(String, bool)> {
             continue;
         }
         let devnode = format!("/dev/input/{name}");
-        let Some(props) = sysfs::udev_properties(&devnode) else {
-            continue;
-        };
-        // ID_INPUT_GUN and ID_INPUT_MOUSE for some tests
-        if sysfs::udev_flag(&props, "ID_INPUT_GUN") {
-            found.push((
-                devnode,
-                sysfs::udev_flag(&props, "ID_INPUT_GUN_NEED_BORDERS"),
-            ));
+        // ID_INPUT_GUN (and a Sinden's USB ids without udev's gun rules)
+        if let Some(need_borders) = sysfs::gun(&devnode) {
+            found.push((devnode, need_borders));
         }
     }
     found.sort();
@@ -431,6 +440,7 @@ fn scan(notify: bool) {
     // new guns
     let opener = opener();
     let mut opened: Vec<(String, OwnedFd)> = Vec::new();
+    let mut sinden_added = false;
     for (devnode, need_borders) in found {
         if with(|s| s.guns.iter().any(|g| g.devnode == devnode)) {
             continue;
@@ -462,11 +472,15 @@ fn scan(notify: bool) {
         new_gun.data.y = new_gun.y_range.normalize(gun.y);
         with(|s| s.guns.push(new_gun));
         opened.push((devnode, gun.fd));
+        sinden_added |= need_borders;
     }
 
     if changed {
         renumber_guns();
         restart_reader(opened);
+    }
+    if sinden_added && let Some(hook) = ON_SINDEN_ADDED.with(std::cell::Cell::get) {
+        hook();
     }
 }
 

@@ -1894,12 +1894,11 @@ impl EventSource for EvdevEventSource {
     }
 }
 
-/// Whether udev marks the device a light gun (`ID_INPUT_GUN`).
+/// Whether the device is a light gun (udev's `ID_INPUT_GUN`, or a
+/// Sinden's USB ids without udev's gun rules: `sysfs::gun`).
 fn is_gun(path: &Path) -> bool {
     use crate::core::input_manager::sysfs;
-    path.to_str()
-        .and_then(sysfs::udev_properties)
-        .is_some_and(|p| sysfs::udev_flag(&p, "ID_INPUT_GUN"))
+    path.to_str().and_then(sysfs::gun).is_some()
 }
 
 /// `SDL_atoi` on a byte string (leading digits).

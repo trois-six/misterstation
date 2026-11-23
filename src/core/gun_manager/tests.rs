@@ -320,3 +320,55 @@ fn guns_are_found_in_udev_s_database_and_send_inputs() {
     set_test_opener(None);
     sysfs::set_test_root(None);
 }
+
+thread_local! {
+    static SINDENS_ADDED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+fn count_sinden() {
+    SINDENS_ADDED.with(|c| c.set(c.get() + 1));
+}
+
+#[test]
+fn a_new_sinden_runs_the_hook_a_plain_gun_does_not() {
+    let _home = TempHome::new();
+    let tree = tempfile::tempdir().unwrap();
+    sysfs::fake::add_event(
+        tree.path(),
+        3,
+        false,
+        "usb1/1-1",
+        "E:ID_INPUT_GUN=1\n",
+        None,
+    );
+    sysfs::set_test_root(Some(tree.path().to_path_buf()));
+    set_test_opener(Some(fake_open));
+    set_on_sinden_added(Some(count_sinden));
+    SINDENS_ADDED.with(|c| c.set(0));
+
+    // a plain gun at startup: no hook
+    input_manager::init(Box::new(NoDevices));
+    assert_eq!(guns().len(), 1);
+    assert_eq!(SINDENS_ADDED.with(std::cell::Cell::get), 0);
+
+    // a Sinden without udev's gun rules (MiSTer): found by its USB ids
+    sysfs::fake::add_event(tree.path(), 4, false, "usb1/1-2", "E:ID_INPUT=1\n", None);
+    sysfs::fake::set_input_ids(tree.path(), 4, 0x16c0, 0x0f01);
+    rescan();
+    assert!(has_sinden());
+    assert_eq!(SINDENS_ADDED.with(std::cell::Cell::get), 1);
+    // still there at the next scan: not new
+    rescan();
+    assert_eq!(SINDENS_ADDED.with(std::cell::Cell::get), 1);
+
+    // present at startup (return from a game): the hook runs again, the
+    // offer itself remembers it was made
+    drop(input_manager::deinit());
+    input_manager::init(Box::new(NoDevices));
+    assert_eq!(SINDENS_ADDED.with(std::cell::Cell::get), 2);
+    drop(input_manager::deinit());
+
+    set_on_sinden_added(None);
+    set_test_opener(None);
+    sysfs::set_test_root(None);
+}
