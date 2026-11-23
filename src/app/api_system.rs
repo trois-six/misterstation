@@ -553,8 +553,10 @@ pub fn has_backlight() -> bool {
     }
     #[cfg(not(test))]
     {
-        static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        *FOUND.get_or_init(|| !get_brightness().is_empty())
+        thread_local! {
+            static FOUND: std::cell::OnceCell<bool> = const { std::cell::OnceCell::new() };
+        }
+        FOUND.with(|f| *f.get_or_init(|| !get_brightness().is_empty()))
     }
 }
 
