@@ -31,6 +31,8 @@ struct State {
     service: Option<Service>,
     /// The key file's error was shown (once a run).
     key_error_shown: bool,
+    /// The key file's mode was warned about (once a run).
+    mode_warned: bool,
     #[cfg(test)]
     spawner: Option<sinden_driver::Spawner>,
 }
@@ -61,6 +63,7 @@ pub(crate) fn set_test_spawner(spawner: Option<sinden_driver::Spawner>) {
         s.spawner = spawner;
         s.service = None;
         s.key_error_shown = false;
+        s.mode_warned = false;
     });
 }
 
@@ -85,8 +88,10 @@ pub fn sync(present: &[PathBuf], root: &Path) -> Option<String> {
     }
     let mut service = service.unwrap_or_else(new_service);
     let setup = || -> Result<(Keys, Config), KeyError> {
+        let path = key_file_path();
+        warn_once_on_key_file_mode(&path);
         Ok((
-            sinden_driver::keys::load(&key_file_path())?,
+            sinden_driver::keys::load(&path)?,
             Config::load(&config_path()),
         ))
     };
@@ -96,6 +101,32 @@ pub fn sync(present: &[PathBuf], root: &Path) -> Option<String> {
     log::error!("{error}");
     let first = STATE.with(|s| !std::mem::replace(&mut s.borrow_mut().key_error_shown, true));
     first.then(|| error.to_string())
+}
+
+/// The keys are the user's: a key file other users of the board can read
+/// is a leak (the handshake strings are what the gun answers to).
+/// Returns the warning for such a file, `None` when only its owner can
+/// read and write it, when it is not there, or when its mode cannot be
+/// read. Never names the keys, only the file.
+fn key_file_mode_warning(path: &Path) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    let mode = std::fs::metadata(path).ok()?.mode() & 0o777;
+    (mode & 0o077 != 0).then(|| {
+        format!(
+            "Sinden key file {} can be read by other users (mode {mode:04o}): chmod 600 it",
+            path.display()
+        )
+    })
+}
+
+/// Logs [`key_file_mode_warning`] once a run.
+fn warn_once_on_key_file_mode(path: &Path) {
+    let Some(warning) = key_file_mode_warning(path) else {
+        return;
+    };
+    if !STATE.with(|s| std::mem::replace(&mut s.borrow_mut().mode_warned, true)) {
+        log::warn!("{warning}");
+    }
 }
 
 fn new_service() -> Service {
@@ -115,13 +146,22 @@ mod tests {
         None
     }
 
-    /// A key file of made-up keys of the right lengths (not the gun's).
-    fn write_test_keys(home: &TempHome) {
+    /// A key file of made-up keys of the right lengths (not the gun's),
+    /// readable by its owner alone; returns the two values.
+    fn write_test_keys(home: &TempHome) -> (String, String) {
         let dir = home.es_dir().join("sinden");
         std::fs::create_dir_all(&dir).unwrap();
         let k1: String = (0..73u8).map(|i| char::from(b'a' + i % 26)).collect();
         let k2: String = (0..70u8).map(|i| char::from(b'0' + i % 10)).collect();
-        std::fs::write(dir.join("sinden.keys"), format!("K1={k1}\nK2={k2}\n")).unwrap();
+        let path = dir.join("sinden.keys");
+        std::fs::write(&path, format!("K1={k1}\nK2={k2}\n")).unwrap();
+        set_mode(&path, 0o600);
+        (k1, k2)
+    }
+
+    fn set_mode(path: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
     }
 
     #[test]
@@ -175,6 +215,48 @@ mod tests {
         assert_eq!(driven(), [(b, 1), (c, 0)]);
         sync(&[], Path::new("/"));
         assert!(driven().is_empty());
+        set_test_spawner(None);
+    }
+
+    #[test]
+    fn a_key_file_other_users_can_read_is_warned_about() {
+        let home = TempHome::new();
+        write_test_keys(&home);
+        let path = key_file_path();
+        assert_eq!(key_file_mode_warning(&path), None);
+        for mode in [0o640, 0o604, 0o666] {
+            set_mode(&path, mode);
+            let warning = key_file_mode_warning(&path).unwrap();
+            assert!(
+                warning.contains(&format!("{mode:04o}")) && warning.contains("chmod 600"),
+                "{warning}"
+            );
+        }
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(key_file_mode_warning(&path), None);
+    }
+
+    /// The handshake's strings never reach the log (nor a message): only
+    /// the file is named.
+    #[test]
+    fn the_keys_are_never_logged_and_the_mode_is_warned_about_once() {
+        let home = TempHome::new();
+        let (k1, k2) = write_test_keys(&home);
+        set_mode(&key_file_path(), 0o644);
+        set_test_spawner(Some(no_thread));
+        let guns = [PathBuf::from("/sys/a")];
+
+        crate::core::log::init();
+        crate::core::log::open();
+        assert_eq!(sync(&guns, Path::new("/")), None);
+        sync(&[], Path::new("/"));
+        assert_eq!(sync(&guns, Path::new("/")), None);
+        crate::core::log::flush();
+        let log = std::fs::read_to_string(crate::core::log::get_log_path()).unwrap_or_default();
+        crate::core::log::close();
+
+        assert_eq!(log.matches("chmod 600").count(), 1, "{log}");
+        assert!(!log.contains(&k1) && !log.contains(&k2));
         set_test_spawner(None);
     }
 
