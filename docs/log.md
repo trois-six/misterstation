@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-23
+* **Update**: [backend notes](porting/backend-native.md) "Layer cache": a frame saving into the cache counts as using it (no free between a save and the copy a few frames later, no zeroed reallocation of the frame-sized buffer; the alloc guard's `animated_frames_allocate_nothing` now moves the game grid on top, which the hidden-head drop keeps visible).
 * **Update**: [backend notes](porting/backend-native.md) "Half-size motion frames": the 2x2 box filter tried before `rect_spans` (`half_frame_box`) instead of from its `GL_LINEAR` branch, and its test's weight snapping moved from `Sampler::taps` to the general loop's coordinates (the insn guard's `spans/game list` and `triangles` back to their baselines).
 
 ## 2026-11-21

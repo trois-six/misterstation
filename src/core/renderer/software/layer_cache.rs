@@ -35,8 +35,9 @@
 //!
 //! **Bounded and free when unused.** One buffer of the frame's size at
 //! most (8 MB at 1920x1080, 2 MB at 960x540), allocated by the first frame
-//! that saves into it, freed after [`IDLE_FRAMES`] frames that did not use
-//! it (the frames the main loop still renders after an animation stops) or
+//! that saves into it, freed after [`IDLE_FRAMES`] frames that neither
+//! copied from it nor saved into it (the frames the main loop still
+//! renders after an animation stops) or
 //! as soon as the layers under the animation change.
 
 use super::{Base, DisplayList, ListCmd, Rect, area};
@@ -279,7 +280,15 @@ impl LayerCache {
             }
         }
         let pieces = &out.bases[..out.len];
-        if pieces.iter().any(|b| matches!(b, Base::Copy(_))) {
+        // a frame saving into the cache uses it too: an animation whose
+        // repaints come a few frames apart (a box shown every third frame)
+        // saves on one and copies on the next, and counting the saves as
+        // idle freed the buffer between the two, allocated again by the
+        // next save
+        if pieces
+            .iter()
+            .any(|b| matches!(b, Base::Copy(_) | Base::Capture(_)))
+        {
             self.idle = 0;
         } else {
             self.idle_frame();

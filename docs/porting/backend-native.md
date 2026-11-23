@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T10:46:09Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1241,7 +1241,13 @@ rest of the list over them.
   copies are timed against the saves (the time the bands spent drawing
   the layers they saved): if copying is not faster (a read of memory the
   CPU no longer has in its caches), the cache is dropped and not tried
-  again until the layers under the animation change. `--debug` logs each
+  again until the layers under the animation change. The buffer is
+  freed after four frames that neither copy from it nor save into it (a
+  frame that saves uses it: an animation whose repaints come a few
+  frames apart, such as a box shown every third frame, saves on one and
+  copies on the next; counting the saves as idle freed the buffer in
+  between and allocated it again, zeroed, at the next save: test
+  `animated_frames_allocate_nothing`, the alloc guard). `--debug` logs each
   cache's start, rejection and release (`Layer cache: ...`). On the
   NeoGeo cabinet at 1080p: the main menu opening cached the 10 layers of
   the view under it (0.93 M pixels saved, 3.27 M copied); a single

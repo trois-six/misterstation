@@ -7603,8 +7603,10 @@ mod allocations {
     }
 
     /// Frames of the benchmark scenes recorded through the renderer and
-    /// drawn by the software backend, the system view moving and a box
-    /// appended over them every third frame: no allocation once warm.
+    /// drawn by the software backend, the game grid on top moving (the
+    /// scenes under its opaque background are hidden, the head dropped
+    /// when it covers the screen) and a box appended over them every
+    /// third frame: no allocation once warm.
     #[test]
     #[ignore = "process-wide counters: run alone"]
     fn animated_frames_allocate_nothing() {
@@ -7624,7 +7626,7 @@ mod allocations {
         let frame = |i: u32| {
             for (k, (_, list)) in scenes.iter().enumerate() {
                 let mut trans = Transform::IDENTITY;
-                if k == 0 {
+                if k == scenes.len() - 1 {
                     trans.translate(Vec3::new((i % 7) as f32, 0.0, 0.0));
                 }
                 renderer::set_matrix(&trans);
