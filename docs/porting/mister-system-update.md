@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:21:18Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -224,12 +224,24 @@ lowercased section name (Downloader's id). What a database needs
 | `anime0t4ku_wallpapers` | `https://raw.githubusercontent.com/Anime0t4ku/MiSTerWallpapers/db/db/0t4kuwallpapers.json.zip` | Unrestricted 16:9 menu wallpapers |
 | `pcn_challenge_wallpapers` | `https://raw.githubusercontent.com/Anime0t4ku/MiSTerWallpapers/db/db/pcnchallenge.json.zip` | 16:9 menu wallpapers |
 
-One more entry is not Update_All's, in CORES after Solarus: MiSTerStation's
-own Sinden cores database[^sinden-cores] ([below](#the-sinden-cores-database)).
+Two entries are MiSTerStation's own, not Update_All's: its Sinden cores
+database[^sinden-cores] in CORES after Solarus
+([below](#the-sinden-cores-database)), and the kernel modules of a
+Sinden's camera at the end of TOOLS.
 
 | Section (as written) | `db_url` | Adds |
 |---|---|---|
-| `misterstation_sinden_cores` | `https://raw.githubusercontent.com/trois-six/misterstation-sinden-cores/db/db.json.zip` | Official cores with a Sinden border |
+| `misterstation_sinden_cores` | `https://raw.githubusercontent.com/trois-six/misterstation-sinden-cores/db/db.json.zip` | Official cores with a Sinden border (`_LightGun/`) |
+| `misterstation_kernel_modules` | `https://raw.githubusercontent.com/trois-six/misterstation-kernel-modules/db/db.json.zip` | The V4L2/UVC kernel modules of a Sinden's camera (`linux_modules/`) |
+
+Besides the list, each is offered once the first time a Sinden is seen,
+when `downloader.ini` does not list it: the cores when the gun manager
+first finds the gun ([below](#the-sinden-cores-database),
+`SindenCoresOffered`), the kernel modules when the camera is first seen
+and the kernel has no UVC driver of its own
+(`MiSTerStationSindenDatabasesOffered`, see the
+[kernel modules notes](mister-kernel-modules.md)); no database is
+offered twice.
 
 Left out, because enabling them takes more than a section with a
 `db_url` in Update_All, or because they are not optional content:
