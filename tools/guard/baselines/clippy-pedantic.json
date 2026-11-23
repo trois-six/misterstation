@@ -5,10 +5,10 @@
  "tolerance": 0,
  "unit": "warnings",
  "taken": {
-  "commit": "d131d9e6",
-  "at": "2026-11-21T18:44:41Z",
+  "commit": "6e9e58e0-dirty",
+  "at": "2026-11-23T08:53:26Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "seeded from integration/2026-11-21 (e3a73046), lowered on guard-fixes (clippy.toml: the proper names doc_markdown takes as words); to be taken again at the end of the performance wave"
+  "note": "seeded from integration/2026-11-21 (e3a73046), lowered on guard-fixes (clippy.toml: the proper names doc_markdown takes as words), lowered on sinden-cores-client; to be taken again at the end of the performance wave"
  },
  "values": {
   "clippy::assigning_clones": 227,
@@ -22,7 +22,7 @@
   "clippy::comparison_chain": 2,
   "clippy::decimal_bitwise_operands": 11,
   "clippy::default_trait_access": 5,
-  "clippy::doc_markdown": 107,
+  "clippy::doc_markdown": 102,
   "clippy::duration_suboptimal_units": 30,
   "clippy::elidable_lifetime_names": 1,
   "clippy::enum_glob_use": 9,
