@@ -78,6 +78,7 @@ BENCHES = [
     ("spans/game list", "bench_spans", {"BENCH_SPANS_ONLY": "1", "BENCH_SCENE": "game list"}),
     ("spans/batocera game list", "bench_spans", {"BENCH_SPANS_ONLY": "1", "BENCH_SCENE": "batocera game list"}),
     ("spans/game grid", "bench_spans", {"BENCH_SPANS_ONLY": "1", "BENCH_SCENE": "game grid"}),
+    ("half/carousel", "bench_half_frame", {}),
     ("static_frame", "bench_static_frame", {}),
     ("triangles", "bench_triangles", {"BENCH_SPANS_ONLY": "1"}),
     ("video_update/rgba", "bench_video_update", {}),
@@ -176,7 +177,8 @@ def compare(spec, base, current):
     """(regressions, improvements): lists of text lines.
 
     `direction` "down": lower is better (a missing key counts as 0, so a new
-    lint or a new dead item is a regression); "up": higher is better (a
+    lint or a new dead item is a regression, unless `new_ok`: a key the
+    baseline does not have is then new); "up": higher is better (a
     floor). `tolerance` is relative (0.01: 1 %); `slack` an absolute
     difference below which nothing counts (the jitter of small measures)."""
     tol = spec.get("tolerance", 0)
@@ -185,6 +187,11 @@ def compare(spec, base, current):
     for key in sorted(set(base) | set(current)):
         b, c = base.get(key), current.get(key)
         if spec["direction"] == "down":
+            if b is None and spec.get("new_ok") and c is not None:
+                # a measure the baseline does not have yet (a new bench):
+                # reported, taken by the next --update
+                better.append(f"{key}: new, {fmt(c)}")
+                continue
             b = b if b is not None else 0
             c = c if c is not None else 0
             if c > b * (1 + tol) and c - b > slack:
@@ -493,7 +500,11 @@ def guard_idle(args):
 # Two builds of the same code differ by up to 0.5 %, and two runs of the
 # same binary by up to ~2,000 instructions (allocator and hash state): 1 %
 # and 1,000 instructions.
-INSN_SPEC = {"direction": "down", "tolerance": 0.01, "slack": 1000, "unit": "ARMv7 instructions per frame"}
+# A bench new to `BENCHES` is reported as new until the baseline is
+# refreshed on the integrator's machine (counts compare only from the same
+# qemu).
+INSN_SPEC = {"direction": "down", "tolerance": 0.01, "slack": 1000, "unit": "ARMv7 instructions per frame",
+             "new_ok": True}
 
 
 def count_qemu(cmd, env):

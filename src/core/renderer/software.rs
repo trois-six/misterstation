@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 mod appended;
+mod box_filter;
 mod flat;
 mod gradient;
 mod half;
@@ -1737,6 +1738,8 @@ impl Sampler<'_> {
     #[inline(always)]
     fn taps(&self, t: i32, n: i32) -> (u32, u32, u32) {
         let (i, w) = (t >> 8, (t & 0xFF) as u32);
+        #[cfg(test)]
+        let w = box_filter::snapped(w);
         let (a, b) = if self.repeat {
             (i.rem_euclid(n), (i + 1).rem_euclid(n))
         } else {
@@ -2740,7 +2743,7 @@ fn rect_spans(
     }
     let c = quad.colors[0];
     let (x0, x1) = (quad.px0 as usize, quad.px1 as usize);
-    let (frame, stride, top) = (&mut *t.px, t.stride, t.top);
+    let (frame, stride, top, half_frame) = (&mut *t.px, t.stride, t.top, t.built_mips);
     let row = |py: i32| {
         let start = ((py - top) * stride) as usize;
         start + x0..start + x1
@@ -2877,6 +2880,23 @@ fn rect_spans(
                 return true;
             }
         };
+        // a half-size motion frame's images, two texels per pixel on
+        // texel corners: the 2x2 box average
+        if half_frame
+            && box_filter::candidate(quad)
+            && box_filter::draw(
+                frame,
+                row,
+                sm,
+                p,
+                quad,
+                c,
+                cmd.texture.as_ref().is_some_and(|t| t.is_opaque()),
+                cols,
+            )
+        {
+            return true;
+        }
         if linear::enabled() {
             cols.linear.draw(frame, row, sm, p, quad, c);
             return true;

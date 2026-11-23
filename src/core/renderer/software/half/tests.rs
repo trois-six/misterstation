@@ -1144,3 +1144,114 @@ fn the_full_size_frame_after_a_motion_is_not_drawn_over() {
     assert!(b.frame() == crate::core::renderer::software::rasterize(&prev, W, H).as_slice());
     appended::TEST_MIN_PIXELS.set(None);
 }
+
+/// Half-size frames of a carousel at 1920x1080 (carbon's system view: a
+/// full-screen system image, a translucent band, three logos at their
+/// size, one cut by the screen's edge, a line of text and the help bar),
+/// every frame a whole half-size repaint, on one thread. For instruction counts under
+/// qemu (`tools/guard/guard.py insn`, key `half/carousel`):
+/// `BENCH_N=<frames>` (10 by default; 0 measures the scene's
+/// construction alone).
+#[test]
+#[ignore]
+fn bench_half_frame() {
+    let (w, h) = (1920, 1080);
+    let n: u32 = std::env::var("BENCH_N")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(10);
+    let mut x = 0x5EED_CA20u32;
+    let mut rng = move || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    let mut image = |tw: u32, th: u32, alpha: &dyn Fn(u32, u32) -> u8| {
+        let data: Vec<u8> = (0..tw * th)
+            .flat_map(|i| {
+                let [r, g, b, _] = rng().to_le_bytes();
+                [r, g, b, alpha(i % tw, i / tw)]
+            })
+            .collect();
+        Texture::new(TextureType::Rgba, true, false, tw, th, Some(&data))
+    };
+    let art = image(1920, 1080, &|_, _| 255);
+    // a logo: opaque letters with soft edges over transparent texels
+    let logo = image(512, 256, &|x, y| match (x / 24 + y / 24) % 3 {
+        0 => 0,
+        1 => 255,
+        _ => (x * 7 + y * 3) as u8,
+    });
+    let atlas_data: Vec<u8> = (0..256 * 256u32)
+        .map(|i| if (i % 7) < 3 { 255 } else { (i * 13) as u8 })
+        .collect();
+    let atlas = Texture::new(
+        TextureType::Alpha,
+        false,
+        false,
+        256,
+        256,
+        Some(&atlas_data),
+    );
+    let screen_rect = Rect::new(0, 0, w, h);
+    let mut cmds = vec![
+        quad(
+            0.0,
+            0.0,
+            1920.0,
+            1080.0,
+            0xFFFF_FFFF,
+            screen_rect,
+            Some(&art),
+        ),
+        solid(0.0, 340.0, 1920.0, 400.0, 0xFFFF_FFC0, screen_rect),
+    ];
+    for x in [-170.0, 704.0, 1578.0] {
+        cmds.push(quad(
+            x,
+            412.0,
+            512.0,
+            256.0,
+            0xFFFF_FFFF,
+            screen_rect,
+            Some(&logo),
+        ));
+    }
+    // 40 glyphs of 17x30 texels at their size, and the help bar's 30
+    for (i, y) in (0..70).map(|i| (i, if i < 40 { 780.0 } else { 1030.0 })) {
+        let x = 300.0 + (i % 40) as f32 * 20.0;
+        let mut glyph = quad(x, y, 17.0, 30.0, 0xE0E0_E0FF, screen_rect, Some(&atlas));
+        let (u0, v0) = ((i % 14) as f32 * 18.0 / 256.0, 0.25);
+        let (u1, v1) = (u0 + 17.0 / 256.0, v0 + 30.0 / 256.0);
+        for (v, (u, t)) in glyph
+            .verts
+            .iter_mut()
+            .zip([(u0, v0), (u0, v1), (u1, v0), (u1, v1)])
+        {
+            v.tex = Vec2::new(u, t);
+        }
+        cmds.push(glyph);
+    }
+    let list = DisplayList::from_cmds(&cmds);
+    let screen = Screen::new(true, true);
+    let mut b = {
+        let _lock = crate::core::test_lock::lock();
+        SoftwareBackend::new(w, h, Box::new(screen.clone()))
+    };
+    // on this thread only (an instruction count sees all of the work)
+    b.test_bands = Some((band_rows(w / 2), u64::MAX));
+    // the second large frame starts the motion
+    b.render_list(&list, &DisplayList::new(), true);
+    let start = std::time::Instant::now();
+    for _ in 0..n {
+        b.render_list(&list, &list, true);
+    }
+    if n > 0 {
+        assert_eq!(b.half_frames_shown(), (n, true));
+        println!(
+            "half-size frame: {:.2} ms",
+            start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+        );
+    }
+}

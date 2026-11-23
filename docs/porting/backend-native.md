@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T01:39:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T16:47:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1794,6 +1794,54 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   vectors are emptied as they are, not shrunk: no allocation from a
   half-size frame to the next (test
   `the_halved_list_is_not_reallocated_per_frame`).
+* **The 2x2 box filter** (`software/box_filter.rs`). On the board the
+  half-size frames of carbon's, carbon-2021's, tft's, ComicBook's and
+  art-book-next's carousels ran at 15 fps: an image drawn at its 1080p
+  size is sampled at two texels per pixel, which overflows the NEON
+  loop's 16-texel windows (every group spilled to the scalar taps,
+  40 to 100 ns per pixel against 14 for the nearest loop; 66 of 71 ms on
+  carbon). There `GL_LINEAR`'s sample point falls on the corner of four
+  texels: both weights are 128 (127 to 129 where the float coordinate
+  rounds off the corner). A half-size frame's `GL_LINEAR` RGBA quads
+  whose footprint is two texels per pixel and whose columns' weights are
+  all within two 256ths of 128 are drawn as the floor average of each
+  row's two texels, then of the two rows (`(a & b) + ((a ^ b) >> 1)`
+  per byte, which is `lerp_texel` at 128), from the texel rows read in
+  order: a contiguous loop the compiler vectorizes, then the tint and
+  the blend of the other loops. Rows whose weight is further from 128
+  interpolate the two row averages exactly; columns that are not pairs
+  of consecutive texels (an edge clamped, a tiled texture wrapping) are
+  read one by one. Where both weights are 128 the pixels are the
+  bilinear filter's, bit for bit; where a weight is 127 to 129 (126 to
+  130 taken) they are the exact box average, at most three steps per
+  channel from the bilinear sample (the tint and the blend included): motion frames only (the owner's
+  decision accepts their pixels, not ES's). Images on quarter pixels or
+  scaled keep the other loops. No mip level built, no memory (the taps,
+  runs and a row of texels in `Columns`). Still frames never take it
+  (`Target::built_mips`, and a full-size `GL_LINEAR` quad's footprint is
+  below two). Tests `box_filtered_quads_draw_what_the_general_loop_draws`
+  (3,000 random images at two texels per pixel on whole, half and
+  quarter pixels, clamped and tiled, tinted, clipped: what the general
+  loop draws with the weights near 128 taken as 128 where the box loop
+  draws, as it is elsewhere; most at 128 exactly; at most three steps
+  from the bilinear filter) and `average_is_lerp_texel_at_half_weight`.
+  Measured with `bench_half_frame` (a whole half-size frame of carbon's
+  system view at 1080p: a full-screen image, a band, three logos at
+  their size, text; one thread): 17.63 M ARMv7 instructions before,
+  12.84 M after, of which the images' filter went from 8.7 M to 4.1 M
+  (counted by function; the rest is the test surface's copy, the band
+  and the glyphs); x86 2.3 to 1.1 ms (a loaded machine). Counted under
+  qemu-arm 8.2 with one instruction per translation block
+  (`-one-insn-per-tb -d exec,nochain`): this qemu's ordinary log misses
+  the executions of most loops (the `insn` guard counted 2.71 M and
+  2.77 M for the same frames), see the [development
+  guide](../development.md). The board's 40 to 100 ns per pixel came
+  from the NEON loop's spilled gathers rather than its instructions; the
+  box loop reads two texel rows in order (a `vld2.32` and four-lane
+  operations per four pixels on the Cortex-A9): its time is to be
+  measured on the DE10-Nano (carbon's carousel, `perf-stats` timers;
+  the target is a quarter of the 66 ms the filter took per half-size
+  frame).
 * **The rule** (`Motion::plan`). Half-size frames start on the second
   frame in a row whose dirty area covers at least half of the screen
   (empty frames in between, up to two, are an animation skipping frames,
