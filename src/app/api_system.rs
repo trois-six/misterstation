@@ -545,6 +545,7 @@ pub struct BrightnessDevice {
 /// Whether a backlight can be controlled ([`get_brightness`] finds one):
 /// looked up once per run, the first time a menu asks (backlights do not
 /// come and go while the frontend runs); in test builds, every time.
+#[must_use]
 pub fn has_backlight() -> bool {
     #[cfg(test)]
     {
@@ -809,6 +810,7 @@ pub fn suspend() {
 
 /// Plain ES mode: neither a Batocera installation nor a MiSTer (a RetroPie
 /// or generic Linux desktop).
+#[must_use]
 pub fn is_plain_es_mode() -> bool {
     !crate::core::installation::is_batocera() && !crate::app::mister::framebuffer::is_mister()
 }
@@ -832,6 +834,7 @@ pub const LOGIND_CAN_SUSPEND: &str = "busctl call org.freedesktop.login1 /org/fr
 /// suspend` under a running systemd, else elogind's `loginctl suspend`),
 /// and, when `busctl` can ask logind, its `CanSuspend` answer is `yes`
 /// (not `challenge`: no password prompt exists in the frontend).
+#[must_use]
 pub fn es_suspend_command() -> Option<&'static str> {
     #[cfg(test)]
     {

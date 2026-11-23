@@ -258,6 +258,7 @@ impl SaveStateConfig {
     /// `es_savestates.cfg`: `<saves>/<system>/<rom>.state<n>` and its
     /// `.png`, the auto save `<rom>.state.auto`, incremental slots, and
     /// RetroArch's own commands (`racommands`).
+    #[must_use]
     pub fn retroarch() -> Self {
         let mut c = Self {
             directory: "{{system}}".to_owned(),

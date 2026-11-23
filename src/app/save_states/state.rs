@@ -243,6 +243,7 @@ pub struct SetupContext {
 impl SaveState {
     /// The state's layout is Batocera's built-in RetroArch one
     /// (`racommands`).
+    #[must_use]
     pub fn racommands(&self) -> bool {
         self.config.as_ref().is_some_and(|c| c.racommands)
     }
@@ -324,6 +325,7 @@ impl SaveState {
     /// lost the auto state; only real slots (0 and up) get the copies here
     /// (Batocera's pseudo states never have the layout, so nothing
     /// observable changes).
+    #[must_use]
     pub fn setup_retroarch_files(&self, ctx: &SetupContext) -> Option<RetroArchFiles> {
         if !self.racommands() || self.slot < 0 {
             return None;

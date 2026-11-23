@@ -1430,27 +1430,13 @@ impl FileData {
         });
         // Batocera installation and plain ES mode: the netplay launch (R3),
         // joining with the host's core
-        let batocera = crate::core::installation::is_batocera();
-        let net_play = if include_controllers && (batocera || netplay::is_enabled()) {
-            netplay::pending_for(source.get_path())
-        } else {
-            netplay::LaunchGameOptions::default()
-        };
-        let forced = netplay::forced_core(&system, &net_play, &core);
-        if let Some((e, c)) = &forced {
-            emulator.clone_from(e);
-            core.clone_from(c);
-        }
-        let mut template = system.get_launch_command(&emulator, &core);
-        // plain ES mode (netplay on): RetroArch's arguments for a
-        // RetroArch command (Batocera's Windows build); nothing done while
-        // netplay is off
-        let es_netplay = !batocera && net_play.net_play_mode != netplay::NetPlayMode::Disabled;
-        let retroarch = es_netplay && netplay::launches_retroarch(&template);
-        if batocera || es_netplay {
-            template = netplay::complete_command(template, &net_play, forced.is_some(), source);
-            netplay::ensure_nickname();
-        }
+        let (mut template, net_play, retroarch) = netplay::launch_template(
+            &system,
+            source,
+            include_controllers,
+            &mut emulator,
+            &mut core,
+        );
 
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
         // ES's text for each value, with ES's backslashes added where it
@@ -1521,9 +1507,9 @@ impl FileData {
         };
         let mut expansion = expand_command(&template, &mut value);
         if expansion.refused.is_none() {
-            let state_args = states
-                .as_ref()
-                .filter(|_| batocera && !has_state_placeholder(&template));
+            let state_args = states.as_ref().filter(|_| {
+                crate::core::installation::is_batocera() && !has_state_placeholder(&template)
+            });
             let suffix = appended_arguments(&expansion.command, launch_monitor(), state_args);
             if !suffix.is_empty() {
                 template.push_str(&suffix);

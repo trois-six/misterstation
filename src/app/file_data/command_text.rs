@@ -95,6 +95,7 @@ impl Piece {
 
     /// A name Batocera writes as `%GAMENAME%` (`formatCommandLineArgument`:
     /// between double quotes when it has a space).
+    #[must_use]
     pub fn name(text: impl Into<String>) -> Self {
         Self {
             data: text.into(),

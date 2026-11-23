@@ -1001,13 +1001,16 @@ fn read(path: &str) -> Option<String> {
     fs::read_to_string(path).ok()
 }
 
-#[test]
-fn batocera_retroarch_layout_copies_states_around_a_launch() {
-    let env = setup();
+/// A Batocera installation without `es_savestates.cfg` (Batocera's
+/// RetroArch layout): `snes` with `Mario` and its states (slots 0 and 1,
+/// the auto save, screenshots, each file holding its own name); the game,
+/// the folder and the command without arguments. Plain ES mode first:
+/// nothing.
+fn retroarch_layout_game(env: &Env) -> (FileDataRef, String, String) {
     reset();
     env.write("snes/Mario.nes", "");
     let systems = load_systems(
-        &env,
+        env,
         &[(
             "snes",
             "<emulators><emulator name=\"libretro\" command=\"emulatorlauncher -system %SYSTEM% -rom %ROM%\">\
@@ -1016,14 +1019,11 @@ fn batocera_retroarch_layout_copies_states_around_a_launch() {
     );
     let mario = game(&systems[0], "Mario");
     let rom = crate::core::utils::file_system_util::get_escaped_path(mario.get_path());
-    let base = format!("emulatorlauncher -system snes -rom {rom}");
 
     // plain ES mode without es_savestates.cfg: no save states, nothing done
     assert!(!is_enabled(&mario));
     prepare_launch(&mario);
 
-    // a Batocera installation without es_savestates.cfg: Batocera's
-    // built-in RetroArch layout
     crate::core::installation::set_batocera_for_test(true);
     reset();
     let saves = SaveStateConfig::retroarch().get_directory("snes");
@@ -1037,21 +1037,35 @@ fn batocera_retroarch_layout_copies_states_around_a_launch() {
             "Mario.state.auto.png",
         ],
     );
-    let file = |name: &str| format!("{saves}/{name}");
     assert!(is_enabled(&mario));
     assert_eq!(get_save_states(&mario).len(), 3);
-    let slot = |n: i32| {
-        (*get_save_states(&mario)
-            .into_iter()
-            .find(|s| s.slot == n)
-            .unwrap())
-        .clone()
-    };
+    (
+        mario,
+        saves,
+        format!("emulatorlauncher -system snes -rom {rom}"),
+    )
+}
+
+/// The state of `game` in `slot`, chosen in the picker.
+fn pick_slot(game: &FileDataRef, slot: i32) {
+    let state = (*get_save_states(game)
+        .into_iter()
+        .find(|s| s.slot == slot)
+        .unwrap())
+    .clone();
+    launch_from(game, state);
+    take_launched_for_tests();
+}
+
+#[test]
+fn batocera_retroarch_layout_copies_states_around_a_launch() {
+    let env = setup();
+    let (mario, saves, base) = retroarch_layout_game(&env);
+    let file = |name: &str| format!("{saves}/{name}");
 
     // slot 0, incremental: RetroArch loads the auto state and saves into
     // the next free slot
-    launch_from(&mario, slot(0));
-    take_launched_for_tests();
+    pick_slot(&mario, 0);
     assert_eq!(
         mario.launch_command().command,
         format!("{base} -state_slot 2 -autosave 1")
@@ -1088,8 +1102,7 @@ fn batocera_retroarch_layout_copies_states_around_a_launch() {
     assert_eq!(read(&file("Mario.state.auto.png.bak")), None);
 
     // the game saved into slot 2: kept
-    launch_from(&mario, slot(0));
-    take_launched_for_tests();
+    pick_slot(&mario, 0);
     prepare_launch(&mario);
     fs::write(file("Mario.state2"), "saved in the game").unwrap();
     on_game_ended(&mario);
@@ -1098,10 +1111,20 @@ fn batocera_retroarch_layout_copies_states_around_a_launch() {
         Some("saved in the game")
     );
 
+    crate::core::installation::set_batocera_for_test(false);
+    reset();
+    unload_systems();
+}
+
+#[test]
+fn batocera_retroarch_layout_other_launches() {
+    let env = setup();
+    let (mario, saves, base) = retroarch_layout_game(&env);
+    let file = |name: &str| format!("{saves}/{name}");
+
     // not incremental: the state's own slot, no copy to a new slot
     crate::core::system_conf::set("global.incrementalsavestates", "0");
-    launch_from(&mario, slot(1));
-    take_launched_for_tests();
+    pick_slot(&mario, 1);
     assert_eq!(
         mario.launch_command().command,
         format!("{base} -state_slot 1 -autosave 1")
@@ -1135,8 +1158,7 @@ fn batocera_retroarch_layout_copies_states_around_a_launch() {
     )
     .unwrap();
     reset();
-    launch_from(&mario, slot(0));
-    take_launched_for_tests();
+    pick_slot(&mario, 0);
     assert!(mario.launch_command().command.contains(" -state_file "));
     prepare_launch(&mario);
     assert_eq!(read(&file("Mario.state.auto.bak")), None);

@@ -90,12 +90,14 @@ pub struct LaunchGameOptions {
 }
 
 /// Plain ES mode: neither a Batocera installation nor a MiSTer.
+#[must_use]
 pub fn is_es_mode() -> bool {
     api_system::is_plain_es_mode()
 }
 
 /// Netplay exists here: a Batocera installation or plain ES mode (never on
 /// a MiSTer).
+#[must_use]
 pub fn is_offered() -> bool {
     installation::is_batocera() || is_es_mode()
 }
@@ -193,6 +195,7 @@ fn read_words(template: &str) -> (Vec<String>, bool) {
 /// platform: a word of the template names it ([`names_retroarch`]). Read
 /// in the template, not in the expanded command (Batocera's), so that a
 /// ROM's path never counts.
+#[must_use]
 pub fn launches_retroarch(template: &str) -> bool {
     read_words(template).0.iter().any(|w| names_retroarch(w))
 }
@@ -201,6 +204,7 @@ pub fn launches_retroarch(template: &str) -> bool {
 /// `template`: it starts RetroArch ([`launches_retroarch`]: not the quoted
 /// script of an inner shell, one word then) and is a single command
 /// ([`read_words`]). Otherwise the template places `%NETPLAY%` itself.
+#[must_use]
 pub fn appends_to_retroarch(template: &str) -> bool {
     let (words, simple) = read_words(template);
     simple && words.iter().any(|w| names_retroarch(w))
@@ -208,6 +212,7 @@ pub fn appends_to_retroarch(template: &str) -> bool {
 
 /// Plain ES mode: a game launched by `template` can play over the network:
 /// it holds `%NETPLAY%`, or RetroArch's arguments can go at its end.
+#[must_use]
 pub fn command_takes_netplay(template: &str) -> bool {
     template.contains("%NETPLAY%") || appends_to_retroarch(template)
 }
@@ -381,6 +386,43 @@ pub(crate) fn complete_command(
         command.push_str(" %NETPLAY%");
     }
     command
+}
+
+/// The command template of a launch of `source` with its netplay part
+/// (`FileData::getlaunchCommand`'s): the pending options (none for the
+/// startup game's stored command, nor in plain ES mode with netplay off),
+/// `emulator` and `core` switched to the host's when joining, the
+/// template completed ([`complete_command`]) and the nickname set. Also
+/// whether `%NETPLAY%` takes RetroArch's arguments (plain ES mode, a
+/// RetroArch command).
+pub(crate) fn launch_template(
+    system: &SystemData,
+    source: &FileData,
+    include_controllers: bool,
+    emulator: &mut String,
+    core: &mut String,
+) -> (String, LaunchGameOptions, bool) {
+    let batocera = installation::is_batocera();
+    let options = if include_controllers && (batocera || is_enabled()) {
+        pending_for(source.get_path())
+    } else {
+        LaunchGameOptions::default()
+    };
+    let forced = forced_core(system, &options, core);
+    if let Some((e, c)) = &forced {
+        emulator.clone_from(e);
+        core.clone_from(c);
+    }
+    let mut template = system.get_launch_command(emulator, core);
+    // plain ES mode (netplay on): RetroArch's arguments for a RetroArch
+    // command (Batocera's Windows build); nothing done while netplay is off
+    let es_netplay = !batocera && options.net_play_mode != NetPlayMode::Disabled;
+    let retroarch = es_netplay && launches_retroarch(&template);
+    if batocera || es_netplay {
+        template = complete_command(template, &options, forced.is_some(), source);
+        ensure_nickname();
+    }
+    (template, options, retroarch)
 }
 
 /// Batocera's application name (`ApiSystem::getApplicationName`, no
