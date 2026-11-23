@@ -118,7 +118,9 @@ pub fn is_activated() -> bool {
     is_es_mode()
         && system_data::system_vector().iter().any(|s| {
             s.is_game_system()
-                && command_takes_netplay(&s.get_launch_command(&s.get_emulator(true), &s.get_core(true)))
+                && command_takes_netplay(
+                    &s.get_launch_command(&s.get_emulator(true), &s.get_core(true)),
+                )
         })
 }
 
@@ -147,7 +149,10 @@ fn read_words(template: &str) -> (Vec<String>, bool) {
     while i < bytes.len() {
         let b = bytes[i];
         if !single && !double && b.is_ascii_whitespace() {
-            words.extend(word.take().map(|w| String::from_utf8_lossy(&w).into_owned()));
+            words.extend(
+                word.take()
+                    .map(|w| String::from_utf8_lossy(&w).into_owned()),
+            );
             simple &= b != b'\n';
             i += 1;
             continue;

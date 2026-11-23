@@ -36,7 +36,10 @@ fn plain_es_mode_suspend() {
     super::runner::fake::add_files(&["/run/systemd/system", "/bin/systemctl"]);
     assert_eq!(find_es_suspend_command(""), None);
     assert_eq!(find_es_suspend_command("disk"), None);
-    assert_eq!(find_es_suspend_command("freeze disk"), Some("systemctl suspend"));
+    assert_eq!(
+        find_es_suspend_command("freeze disk"),
+        Some("systemctl suspend")
+    );
     assert!(take_commands().is_empty(), "no busctl: not asked");
     // systemctl without a running systemd: elogind's loginctl
     reset();
@@ -57,7 +60,10 @@ fn plain_es_mode_suspend() {
     assert!(is_scripting_supported(ScriptId::Suspend));
     take_commands();
     suspend();
-    assert_eq!(take_commands().last().map(String::as_str), Some("loginctl suspend"));
+    assert_eq!(
+        take_commands().last().map(String::as_str),
+        Some("loginctl suspend")
+    );
     // a Batocera installation: Batocera's test and script only
     crate::core::installation::set_batocera_for_test(true);
     assert!(!is_scripting_supported(ScriptId::Suspend));
@@ -73,6 +79,7 @@ fn plain_es_mode_suspend() {
 
 #[test]
 fn suspend_asks_pm_is_supported() {
+    let _lock = test_lock::lock();
     reset();
     assert!(!is_scripting_supported(ScriptId::Suspend));
     assert!(take_commands().is_empty());

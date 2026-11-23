@@ -3262,7 +3262,11 @@ pub(crate) mod tests {
         runner::take_commands();
         env.press(KEY_A);
         window::flush_deferred();
-        assert_eq!(runner::take_commands(), ["systemctl suspend"]);
+        // (test builds ask logind again; the program asks once per run)
+        assert_eq!(
+            runner::take_commands().last().map(String::as_str),
+            Some("systemctl suspend")
+        );
         assert!(take_quit_requests().is_empty());
         assert!(!top_is::<GuiSettings>(), "the quit menu closed");
 
@@ -3272,7 +3276,9 @@ pub(crate) mod tests {
         assert_eq!(api_system::es_suspend_command(), Some("loginctl suspend"));
         // a MiSTer: never
         crate::app::mister::framebuffer::set_test_is_mister(Some(true));
-        assert!(!api_system::is_scripting_supported(api_system::ScriptId::Suspend));
+        assert!(!api_system::is_scripting_supported(
+            api_system::ScriptId::Suspend
+        ));
         crate::app::mister::framebuffer::set_test_is_mister(None);
 
         // no backlight: no SYSTEM SETTINGS
@@ -3288,9 +3294,16 @@ pub(crate) mod tests {
         std::fs::write(format!("{root}/intel_backlight/brightness"), "60\n").unwrap();
         std::fs::write(format!("{root}/intel_backlight/max_brightness"), "120\n").unwrap();
         assert!(has_system_settings());
-        assert!(labels(GuiMenu::new().menu()).iter().any(|l| l == "SYSTEM SETTINGS"));
+        assert!(
+            labels(GuiMenu::new().menu())
+                .iter()
+                .any(|l| l == "SYSTEM SETTINGS")
+        );
         open_system_settings();
-        assert_eq!(top_settings_labels().last().map(String::as_str), Some("BRIGHTNESS"));
+        assert_eq!(
+            top_settings_labels().last().map(String::as_str),
+            Some("BRIGHTNESS")
+        );
         // a MiSTer: its own system settings only
         crate::app::mister::framebuffer::set_test_is_mister(Some(true));
         assert!(!es_mode_brightness());

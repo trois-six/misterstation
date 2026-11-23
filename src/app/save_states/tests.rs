@@ -975,12 +975,20 @@ fn retroarch_layout_arguments() {
         "-state_slot 1 -autosave 1"
     );
     assert_eq!(
-        state(1, "").setup_save_state(&not_incremental).to_command_line(),
+        state(1, "")
+            .setup_save_state(&not_incremental)
+            .to_command_line(),
         "-state_slot 1"
     );
     // no file side for pseudo states, the auto save or another layout
-    assert_eq!(state(SLOT_AUTO, "/s/G.state.auto").setup_retroarch_files(&ctx), None);
-    assert_eq!(SaveState::pseudo(SLOT_NEW_GAME).setup_retroarch_files(&ctx), None);
+    assert_eq!(
+        state(SLOT_AUTO, "/s/G.state.auto").setup_retroarch_files(&ctx),
+        None
+    );
+    assert_eq!(
+        SaveState::pseudo(SLOT_NEW_GAME).setup_retroarch_files(&ctx),
+        None
+    );
     let mut other = state(1, "/s/G.state1");
     other.config = Some(Rc::new(layout(
         r#"<emulator name="libretro" file="{{romfilename}}.state{{slot}}"/>"#,
@@ -1049,7 +1057,10 @@ fn batocera_retroarch_layout_copies_states_around_a_launch() {
         format!("{base} -state_slot 2 -autosave 1")
     );
     prepare_launch(&mario);
-    assert_eq!(read(&file("Mario.state.auto")).as_deref(), Some("Mario.state"));
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state")
+    );
     assert_eq!(
         read(&file("Mario.state.auto.bak")).as_deref(),
         Some("Mario.state.auto")
@@ -1096,7 +1107,10 @@ fn batocera_retroarch_layout_copies_states_around_a_launch() {
         format!("{base} -state_slot 1 -autosave 1")
     );
     prepare_launch(&mario);
-    assert_eq!(read(&file("Mario.state.auto")).as_deref(), Some("Mario.state1"));
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state1")
+    );
     assert_eq!(read(&file("Mario.state3")), None);
     on_game_ended(&mario);
     assert_eq!(

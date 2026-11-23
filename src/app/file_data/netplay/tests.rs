@@ -294,7 +294,11 @@ fn es_system(env: &Env, command: &str) -> SystemDataRef {
 fn retroarch_commands() {
     for (template, launches, appends) in [
         ("retroarch -L /cores/fceumm.so %ROM%", true, true),
-        ("/usr/bin/retroarch -L %CORE% %ROM% >/dev/null 2>&1", true, true),
+        (
+            "/usr/bin/retroarch -L %CORE% %ROM% >/dev/null 2>&1",
+            true,
+            true,
+        ),
         ("\"/opt/My Apps/RetroArch\" %ROM%", true, true),
         ("RetroArch.exe -L x %ROM%", true, true),
         ("~/Apps/RetroArch-Linux-x86_64.AppImage %ROM%", true, true),
@@ -309,8 +313,16 @@ fn retroarch_commands() {
         ("sh -c \"retroarch -L x %ROM%\"", false, false),
         ("retroarch \"%ROM%", true, false),
         // not RetroArch: its configuration, its folder, another program
-        ("mednafen --config ~/.config/retroarch/retroarch.cfg %ROM%", false, false),
-        ("/opt/retropie/supplementary/runcommand/runcommand.sh 0 _SYS_ nes %ROM%", false, false),
+        (
+            "mednafen --config ~/.config/retroarch/retroarch.cfg %ROM%",
+            false,
+            false,
+        ),
+        (
+            "/opt/retropie/supplementary/runcommand/runcommand.sh 0 _SYS_ nes %ROM%",
+            false,
+            false,
+        ),
         ("emulatorlauncher %ROM%", false, false),
     ] {
         assert_eq!(launches_retroarch(template), launches, "{template}");

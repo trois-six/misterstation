@@ -43,10 +43,10 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::app::system_data::EmulatorData;
-use crate::core::{installation, paths};
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 use crate::core::utils::string_util;
+use crate::core::{installation, paths};
 
 /// The configuration file's name.
 pub const SAVESTATES_FILENAME: &str = "es_savestates.cfg";
@@ -610,7 +610,10 @@ pub fn get_save_state_configs(
         file.configs_for(system_name, emulators, &emulator, &core)
     } else if installation::is_batocera() {
         // Batocera's built-in layout, one for every system (its `_default`)
-        vec![RETROARCH_DEFAULT.with(|d| d.get_or_init(|| Rc::new(SaveStateConfig::retroarch())).clone())]
+        vec![RETROARCH_DEFAULT.with(|d| {
+            d.get_or_init(|| Rc::new(SaveStateConfig::retroarch()))
+                .clone()
+        })]
     } else {
         Vec::new()
     };
