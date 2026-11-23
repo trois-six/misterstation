@@ -1606,7 +1606,20 @@ the same pixels bit for bit.
   they cover every dirty rectangle), and cuts each dirty rectangle into
   the parts outside them (drawn over the frame) and the parts inside
   (replayed, and planned with the layer cache as before): where the old
-  help bar or a closing menu drew, the rectangle is replayed. Parts
+  help bar or a closing menu drew, the rectangle is replayed. When
+  cutting a rectangle around those rectangles takes more than 16 parts,
+  it is cut around their bounding box instead (more pixels replayed,
+  none drawn over where an old command drew): ES's main menu opening
+  over carbon-2021's game list replaced a help bar of 16 icons and
+  labels, merged into 8 rectangles side by side, and the whole screen
+  was replayed (the board's 7.46 M pixel-layers, 92 ms; the theme
+  sweep's frame at 1080p: prefix 19 of 35, `over` empty). Test
+  `the_main_menu_opening_over_carbon_is_drawn_over_the_frame` (the real
+  frames' rectangles). `bench_carbon_menu` (the opening frame, one
+  thread): 57.6 M ARMv7 instructions before, 24.4 M after (one
+  instruction per translation block, as for `bench_half_frame`); in the
+  theme sweep's run at 1080p the opening now draws four parts over the
+  frame and replays only the old help bar's box (1576x39). Parts
   under 4 K pixels are replayed with the rest; nothing is walked when
   the new list has no command past the prefix or the repaint is under
   4 K pixels (a list scroll, a cursor). The frame's alpha byte

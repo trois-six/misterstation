@@ -6751,6 +6751,230 @@ mod tests {
         assert!(small > 50, "{small}");
     }
 
+    /// ES's main menu opening over carbon-2021's game list at 1920x1080,
+    /// with the commands' rectangles of the real frames (the theme sweep's
+    /// run, `prev=35 cur=55`): the game list (tiled background, bars,
+    /// logo, list rows), its help bar of 16 icons and labels, then the
+    /// dimming image stretched over the screen, the menu (box, rows, the
+    /// selected row's two blends, separators, the version line) and the
+    /// menu's help bar. Returns the screen's size, the game list and the
+    /// list with the menu.
+    fn carbon_menu() -> ((i32, i32), DisplayList, DisplayList) {
+        let (w, h) = (1920, 1080);
+        let mut rng = Rng(0xCA4B_0A20_2100_0001);
+        let mut tex = |tw: u32, th: u32, repeat: bool| {
+            let data: Vec<u8> = (0..tw * th)
+                .flat_map(|_| {
+                    let c = rng.next().to_le_bytes();
+                    [c[0], c[1], c[2], c[3] | 0x80]
+                })
+                .collect();
+            Texture::new(TextureType::Rgba, true, repeat, tw, th, Some(&data))
+        };
+        let (tile, top, bottom, logo, system, icon, dim, frame9, sel) = (
+            tex(32, 32, true),
+            tex(2, 174, false),
+            tex(2, 70, false),
+            tex(229, 134, false),
+            tex(454, 134, false),
+            tex(35, 35, false),
+            tex(576, 324, false),
+            tex(48, 48, false),
+            tex(5, 5, false),
+        );
+        // a command over `[x, y, w, h]`, its bounds one pixel wider, as
+        // the renderer records them
+        let cmd = |t: Option<&TextureRef>, r: [i32; 4], uv: [f32; 4], col: u32, clip: Rect| {
+            let [x, y, rw, rh] = r;
+            let mut c = quad(
+                t,
+                [x as f32, y as f32, (x + rw) as f32, (y + rh) as f32],
+                uv,
+                col,
+                w,
+                h,
+            );
+            c.clip = clip;
+            c.bounds = Rect::new(x - 1, y - 1, rw + 2, rh + 2).intersect(&clip);
+            c
+        };
+        let screen = Rect::new(0, 0, w, h);
+        let list_clip = Rect::new(20, 184, 1880, 816);
+        let whole = [0.0, 0.0, 1.0, 1.0];
+        let mut view = vec![
+            cmd(
+                Some(&tile),
+                [0, 0, 1920, 1080],
+                [0.0, 33.75, 60.0, 0.0],
+                0xFFFF_FFFF,
+                screen,
+            ),
+            cmd(
+                Some(&tile),
+                [0, 0, 1920, 1080],
+                [0.0, 33.75, 60.0, 0.0],
+                0xFFFF_FFFF,
+                screen,
+            ),
+            cmd(Some(&top), [0, 0, 1920, 174], whole, 0x8B00_00FF, screen),
+            cmd(
+                Some(&bottom),
+                [0, 1010, 1920, 70],
+                whole,
+                0x8B00_00FF,
+                screen,
+            ),
+            cmd(
+                Some(&logo),
+                [1326, 20, 229, 134],
+                whole,
+                0x8B00_00FF,
+                screen,
+            ),
+            cmd(None, [20, 184, 1880, 48], whole, 0x1C1C_1CFF, screen),
+        ];
+        // the list's rows of text (a solid rectangle each: only where they
+        // draw matters here)
+        for (i, (x, rw)) in [
+            (860, 201),
+            (833, 254),
+            (851, 219),
+            (846, 230),
+            (828, 265),
+            (857, 207),
+            (869, 185),
+            (851, 218),
+            (868, 185),
+            (453, 1012),
+            (855, 209),
+            (851, 218),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let y = 196 + 48 * i as i32;
+            view.push(cmd(None, [x, y, rw, 23], whole, 0x9696_96FF, list_clip));
+        }
+        view.push(cmd(
+            Some(&system),
+            [253, 20, 454, 134],
+            whole,
+            0xFFFF_FFFF,
+            screen,
+        ));
+        let help = |labels: &[(i32, i32)], col: u32| {
+            let mut cmds = Vec::new();
+            for &(x, label) in labels {
+                cmds.push(cmd(Some(&icon), [x, 1028, 35, 35], whole, col, screen));
+                cmds.push(cmd(None, [x + 44, 1032, label, 28], whole, col, screen));
+            }
+            cmds
+        };
+        let game_list_help = help(
+            &[
+                (23, 113),
+                (197, 77),
+                (337, 228),
+                (627, 118),
+                (807, 64),
+                (931, 300),
+                (1292, 96),
+                (1450, 103),
+            ],
+            0x7777_77FF,
+        );
+        let menu_clip = Rect::new(420, 297, 1080, 516);
+        let mut menu = vec![
+            cmd(Some(&dim), [0, 0, 1920, 1080], whole, 0xFFFF_FFFF, screen),
+            cmd(
+                Some(&frame9),
+                [420, 162, 1080, 756],
+                whole,
+                0xFFFF_FFFF,
+                screen,
+            ),
+            cmd(None, [769, 198, 383, 66], whole, 0x5555_55FF, screen),
+        ];
+        for i in 0..7 {
+            let y = 317 + 73 * i;
+            menu.push(cmd(None, [431, y, 280, 36], whole, 0x7777_77FF, menu_clip));
+            menu.push(cmd(
+                Some(&sel),
+                [1470, y, 20, 36],
+                whole,
+                0xFFFF_FF00,
+                menu_clip,
+            ));
+        }
+        let mut selected = cmd(None, [420, 297, 1080, 76], whole, 0xFFFF_FFFF, menu_clip);
+        (selected.src, selected.dst) = (Blend::OneMinusDstColor, Blend::Zero);
+        menu.push(selected.clone());
+        (selected.src, selected.dst) = (Blend::One, Blend::One);
+        selected.verts.iter_mut().for_each(|v| v.col = 0x7777_77FF);
+        menu.push(selected);
+        for i in 0..8 {
+            let y = 297 + 73 * i + i / 2;
+            menu.push(cmd(None, [420, y, 1080, 3], whole, 0xC6C7_C6FF, menu_clip));
+        }
+        menu.push(cmd(None, [755, 876, 412, 28], whole, 0x5E5E_5EFF, screen));
+        let menu_help = help(
+            &[(23, 78), (162, 88), (310, 103), (470, 140), (650, 96)],
+            0x7D7D_7DFF,
+        );
+        let prev = DisplayList::from_cmds(&[view.clone(), game_list_help].concat());
+        let next = DisplayList::from_cmds(&[view, menu, menu_help].concat());
+        ((w, h), prev, next)
+    }
+
+    /// [`carbon_menu`]: the old help bar's commands merge into 8
+    /// rectangles side by side, which cut the screen into more parts than
+    /// `MAX_OVER`: the split then goes around their bounding box, and the
+    /// rest of the screen is drawn over the frame (it was all replayed).
+    #[test]
+    fn the_main_menu_opening_over_carbon_is_drawn_over_the_frame() {
+        let ((w, h), prev, next) = carbon_menu();
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        backend.render_list(&prev, &DisplayList::new(), false);
+        let over = backend.test_over;
+        backend.render_list(&next, &prev, false);
+        assert!(backend.frame() == rasterize(&next, w, h).as_slice());
+        assert!(backend.test_over > over, "the menu drawn over the frame");
+    }
+
+    /// [`carbon_menu`]'s opening frame, on one thread. For instruction
+    /// counts under qemu (`tools/guard/guard.py insn`, key
+    /// `menu/carbon`): `BENCH_N=<frames>` (10 by default, each opening
+    /// after a closing; 0 measures the scene and the game list's frame
+    /// alone).
+    #[test]
+    #[ignore]
+    fn bench_carbon_menu() {
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10);
+        let ((w, h), prev, next) = carbon_menu();
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        backend.test_bands = Some((band_rows(w), u64::MAX));
+        backend.render_list(&prev, &DisplayList::new(), false);
+        let mut opening = std::time::Duration::ZERO;
+        for i in 0..n {
+            if i > 0 {
+                backend.render_list(&prev, &next, false);
+            }
+            let start = std::time::Instant::now();
+            backend.render_list(&next, &prev, false);
+            opening += start.elapsed();
+        }
+        if n > 0 {
+            println!(
+                "carbon menu: {:.2} ms per opening, {} parts drawn over the frame",
+                opening.as_secs_f64() * 1000.0 / f64::from(n),
+                backend.test_over
+            );
+        }
+    }
+
     /// A frame the backend did not draw was shown (a half-size motion
     /// frame): the next frame, a popup appended to a list the frame does
     /// not hold, is repainted whole, not drawn over the stale pixels.
