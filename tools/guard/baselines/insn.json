@@ -8,10 +8,10 @@
   "commit": "e8bb5991",
   "at": "2026-11-23T11:54:09Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "taken again after the performance pass 2 (e8bb5991) on the integrator's machine; a value that measured worse within tolerance keeps the previous one"
+  "note": "taken again after the performance pass 2 (e8bb5991) on the integrator's machine; a value that measured worse within tolerance keeps the previous one; copy_from put back to its previous 50,611: the 48,038 of e8bb5991 is not reproduced on that commit (50,510 to 50,569 in four runs on main and on the Sinden integration)"
  },
  "values": {
-  "copy_from": 48038,
+  "copy_from": 50611,
   "half/carousel": 12793805,
   "knulli/row": 22543357,
   "menu/carbon": 24324795,
