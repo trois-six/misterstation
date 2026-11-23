@@ -403,6 +403,17 @@ impl Backend for SoftwareBackend {
     fn last_swap(&self) -> Swap {
         self.last_swap
     }
+
+    fn hidden_head(&self, list: &DisplayList) -> usize {
+        // the last command covering the screen with opaque pixels: what
+        // the ones before it draw is never seen (`repaint` already starts
+        // there; dropped, they also leave the diff and the common prefix)
+        covering(
+            list,
+            Rect::new(0, 0, self.width, self.height),
+            list.cmds().len(),
+        )
+    }
 }
 
 impl SoftwareBackend {
@@ -6971,6 +6982,219 @@ mod tests {
                 "carbon menu: {:.2} ms per opening, {} parts drawn over the frame",
                 opening.as_secs_f64() * 1000.0 / f64::from(n),
                 backend.test_over
+            );
+        }
+    }
+
+    /// knulli's detailed game list at `k` quarters of 1920x1080 (the
+    /// screen's size returned with it), from the theme sweep's frames:
+    /// frame `(game, fade)` draws the game's details (17 labels and
+    /// rating stars) before the opaque full-screen background, which
+    /// hides them, then the background's other layers (two gradient
+    /// masks, a translucent color, a pattern scaled 3x, the two panels'
+    /// frames and fills, a shine stretched 2x and its reflection), the
+    /// list's selection bar and rows, and the game's image fading in
+    /// (`fade`: its alpha).
+    fn knulli_details(k: i32) -> ((i32, i32), impl Fn(usize, u32) -> DisplayList) {
+        let (w, h) = (480 * k, 270 * k);
+        let s = k as f32 / 4.0;
+        let mut rng = Rng(0x4B0E_1100_0000_0001);
+        let mut tex = |tw: u32, th: u32, alpha: Option<u8>| {
+            let data: Vec<u8> = (0..tw * th)
+                .flat_map(|_| {
+                    let c = rng.next().to_le_bytes();
+                    [c[0], c[1], c[2], alpha.unwrap_or(c[3])]
+                })
+                .collect();
+            Texture::new(TextureType::Rgba, true, false, tw, th, Some(&data))
+        };
+        let white = Texture::new(
+            TextureType::Rgba,
+            true,
+            false,
+            24,
+            24,
+            Some(&[255; 24 * 24 * 4]),
+        );
+        let (pattern, shine, bar) = (
+            tex(640, 360, None),
+            tex(905, 360, None),
+            tex(750, 75, Some(255)),
+        );
+        let (label, image) = (tex(256, 38, None), tex(450, 300, Some(255)));
+        let whole = [0.0, 0.0, 1.0, 1.0];
+        let frame = move |game: usize, fade: u32| {
+            // `[x0, y0, x1, y1]` at 1080p, scaled
+            let q = |t: Option<&TextureRef>, r: [f32; 4], uv: [f32; 4], col: u32| {
+                quad(t, r.map(|x| x * s), uv, col, w, h)
+            };
+            let gradient = |r: [f32; 4], top: u32, bottom: u32| {
+                let mut c = q(Some(&white), r, whole, top);
+                c.verts[1].col = bottom;
+                c.verts[3].col = bottom;
+                c
+            };
+            let mut cmds = Vec::new();
+            // the details under the background: their sizes change
+            for i in 0..17 {
+                let (x, y) = (20.0 + 460.0 * (i % 4) as f32, 690.0 + 68.0 * (i / 4) as f32);
+                let rw = 80.0 + ((game * 7 + i * 13) % 120) as f32;
+                cmds.push(q(
+                    Some(&label),
+                    [x, y, x + rw, y + 30.0],
+                    whole,
+                    0x0000_00FF,
+                ));
+            }
+            let screen = [0.0, 0.0, 1920.0, 1080.0];
+            cmds.extend([
+                q(Some(&white), screen, whole, 0x1212_12FF),
+                gradient([0.0, 0.0, 1920.0, 540.0], 0x4E97_D100, 0x4E97_D113),
+                gradient([0.0, 540.0, 1920.0, 1080.0], 0x4E97_D113, 0x4E97_D100),
+                q(
+                    Some(&white),
+                    screen,
+                    [0.0, 0.78125, 1.0, 0.21875],
+                    0x1212_127F,
+                ),
+                q(Some(&pattern), screen, whole, 0x0000_0026),
+                q(
+                    Some(&white),
+                    [47.0, 80.0, 797.8, 1000.0],
+                    whole,
+                    0x4E97_D133,
+                ),
+                q(
+                    Some(&white),
+                    [834.2, 80.0, 1873.0, 1000.0],
+                    whole,
+                    0x4E97_D133,
+                ),
+                q(Some(&white), [48.0, 81.0, 796.8, 999.0], whole, 0x1616_1680),
+                q(
+                    Some(&white),
+                    [835.2, 81.0, 1872.0, 999.0],
+                    whole,
+                    0x1616_1680,
+                ),
+                q(
+                    Some(&shine),
+                    [48.0, 177.2, 1872.0, 902.8],
+                    whole,
+                    0xCACA_6E15,
+                ),
+                q(
+                    Some(&shine),
+                    [48.0, 902.8, 1872.0, 1628.4],
+                    [0.0, 1.0, 1.0, 0.0],
+                    0xCACA_6E01,
+                ),
+            ]);
+            let list_clip = Rect::new(48, 81, 749, 918);
+            let list_clip = Rect::new(
+                (list_clip.x as f32 * s) as i32,
+                (list_clip.y as f32 * s) as i32,
+                (list_clip.w as f32 * s) as i32,
+                (list_clip.h as f32 * s) as i32,
+            );
+            let y = 81.0 + 57.0 * (game % 15) as f32;
+            let mut sel = q(Some(&bar), [48.0, y, 798.0, y + 75.0], whole, 0x5261_1BFF);
+            sel.clip = list_clip;
+            cmds.push(sel);
+            for row in 0..15 {
+                let y = 92.0 + 57.0 * row as f32;
+                let rw = 190.0 + ((row * 37) % 120) as f32;
+                let col = if row == game % 15 {
+                    0x0000_00FF
+                } else {
+                    0xFFFF_FFFF
+                };
+                let mut text = q(Some(&label), [69.0, y, 69.0 + rw, y + 38.0], whole, col);
+                text.clip = list_clip;
+                cmds.push(text);
+            }
+            let img = [900.0, 150.0, 1800.0, 750.0];
+            cmds.push(q(Some(&image), img, whole, 0xFFFF_FF00 | fade));
+            for cmd in &mut cmds {
+                cmd.bounds = random_bounds(cmd);
+            }
+            DisplayList::from_cmds(&cmds)
+        };
+        ((w, h), frame)
+    }
+
+    /// The image's fade in knulli's detailed view ([`knulli_details`]).
+    const FADE: [u32; 8] = [0, 40, 80, 120, 160, 200, 240, 255];
+
+    /// [`knulli_details`]: the game's details change with the game, so
+    /// without dropping what the background hides
+    /// ([`Backend::hidden_head`], as `swap_buffers` does) the frames
+    /// shared no prefix past them and the layer cache never held the
+    /// background's layers. Each frame is the list as recorded drawn
+    /// whole.
+    #[test]
+    fn layers_hidden_under_an_opaque_background_leave_the_cache_its_prefix() {
+        let ((w, h), frame) = knulli_details(2);
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        let mut prev = DisplayList::new();
+        for game in 0..4 {
+            for fade in FADE {
+                let recorded = frame(game, fade);
+                let mut list = frame(game, fade);
+                list.drop_head(backend.hidden_head(&list));
+                assert_eq!(list.cmds().len(), recorded.cmds().len() - 17);
+                backend.render_list(&list, &prev, false);
+                let want = rasterize(&recorded, w, h);
+                assert!(
+                    backend.frame() == want.as_slice(),
+                    "game {game} fade {fade}"
+                );
+                prev = list;
+            }
+        }
+        assert!(
+            backend.layers.copies > 10,
+            "{} copies",
+            backend.layers.copies
+        );
+    }
+
+    /// knulli's detailed view at 1920x1080 ([`knulli_details`]): the
+    /// frames of a row change (the next game, its image fading in) after
+    /// the first game's, through `swap_buffers`' [`Backend::hidden_head`],
+    /// on one thread. For instruction counts under qemu
+    /// (`tools/guard/guard.py insn`, key `knulli/row`): `BENCH_N=<frames>`
+    /// (8 by default; 0 measures the scene and the first game's frames
+    /// alone).
+    #[test]
+    #[ignore]
+    fn bench_knulli_row() {
+        let n: usize = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(8);
+        let ((w, h), frame) = knulli_details(4);
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        backend.test_bands = Some((band_rows(w), u64::MAX));
+        let mut prev = DisplayList::new();
+        let mut show = |backend: &mut SoftwareBackend, game: usize, fade: u32| {
+            let mut list = frame(game, fade);
+            list.drop_head(backend.hidden_head(&list));
+            backend.render_list(&list, &prev, false);
+            prev = list;
+        };
+        for fade in FADE {
+            show(&mut backend, 0, fade);
+        }
+        let start = std::time::Instant::now();
+        for i in 0..n {
+            show(&mut backend, 1 + i / FADE.len(), FADE[i % FADE.len()]);
+        }
+        if n > 0 {
+            println!(
+                "knulli row: {:.2} ms per frame, {} copies from the layer cache",
+                start.elapsed().as_secs_f64() * 1000.0 / n as f64,
+                backend.layers.copies
             );
         }
     }

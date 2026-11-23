@@ -1247,6 +1247,42 @@ rest of the list over them.
   the view under it (0.93 M pixels saved, 3.27 M copied); a single
   background layer under a game list was dropped by the timing (a copy
   at 21 ns per pixel against 7.4 to draw it).
+- **Commands an opaque background hides** (`Backend::hidden_head`,
+  `DisplayList::drop_head`). knulli's detailed game list draws the
+  selected game's details (labels, rating stars: 17 commands) *before*
+  its opaque full-screen background, which hides them (as in ES: the
+  theme's `zIndex` order). They change with every game, so a row change
+  shared a prefix of two commands with the frame before: the layer cache
+  could never hold the background stack under the list and the fading
+  image (6.3 M pixel-layers per row on the board, 117 ms), and the
+  details' bounds made the dirty area larger than what changes. Before
+  the software renderer draws a frame, `swap_buffers` now drops the
+  commands before the last one that writes every pixel of the screen
+  with a value independent of what is under it (`covering` over the
+  screen, the test `repaint` already used to start its replay there):
+  nothing they draw can show, so the frame's pixels are the same, and
+  the list kept as the previous frame's is the one drawn. Not when the
+  video key is one of them (the key's command stays where the compositor
+  looks for it). GPU backends keep the list as recorded (the default
+  `hidden_head` is 0). Cost: one walk of the commands per frame from the
+  end, a rectangle comparison each (the `layer` test only for commands
+  covering the screen), and a move of the list's head in place when
+  something is dropped (no allocation). Test
+  `layers_hidden_under_an_opaque_background_leave_the_cache_its_prefix`
+  (knulli's detailed view: four games, the image fading in; every frame
+  against the list as recorded drawn whole; the cache copies), bench
+  `bench_knulli_row` (knulli's detailed view at 1080p rebuilt from the
+  theme sweep's frames: 17 hidden details, the 11 background layers, the
+  list, the game's image; the frame of a row change, one thread): 28.09 M
+  ARMv7 instructions before, 22.57 M after (one instruction per
+  translation block, as for `bench_half_frame`); x86 3.8 to 2.4 ms per
+  frame over the row change and the image's fade. In the theme sweep's
+  run at 1080p each row change now copies the 11 layers from the cache
+  (`Copy(11)`; before, a common prefix of 2 and every layer drawn). Not
+  changed: knulli's basic list moved by
+  a held key repaints one frame every five to six frames (ES's key
+  repeat), more than the cache's animation gap, so no cache starts there
+  (165 K pixels per row at 1080p).
 - **Memory, free when unused.** One buffer of the frame's size at most
   (8 MB at 1920x1080, 2 MB at 960x540, 0.9 MB at 640x360), allocated by
   the first frame that saves into it, freed after four rendered frames

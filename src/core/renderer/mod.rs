@@ -1331,6 +1331,29 @@ impl DisplayList {
         self.video_key = None;
     }
 
+    /// Drops the first `n` commands and their vertices (in place, no
+    /// allocation), unless the video key is one of them (its command is
+    /// MiSTer's video, which the key's area keeps): the list then stays
+    /// as it is.
+    pub fn drop_head(&mut self, n: usize) {
+        if n == 0 || n > self.cmds.len() || self.video_key.is_some_and(|k| k.cmd < n) {
+            return;
+        }
+        let start = self
+            .cmds
+            .get(n)
+            .map_or(self.verts.len() as u32, |c| c.verts.start);
+        self.verts.drain(..start as usize);
+        self.cmds.drain(..n);
+        for c in &mut self.cmds {
+            c.verts.start -= start;
+            c.verts.end -= start;
+        }
+        if let Some(key) = &mut self.video_key {
+            key.cmd -= n;
+        }
+    }
+
     /// Appends a command with its own vertices.
     pub fn push(&mut self, cmd: &DrawCmd) {
         let start = self.verts.len() as u32;
@@ -1421,6 +1444,18 @@ pub trait Backend {
     /// [`render_list`](Self::render_list), with nothing to compare them
     /// with.
     fn render(&mut self, cmds: &[DrawCmd], force: bool);
+
+    /// How many of the first commands of `list` (a complete frame) the
+    /// backend's pixels do not depend on: a later command writes every
+    /// pixel of the screen with a value that does not depend on what is
+    /// under it. [`swap_buffers`] drops them before the frame is drawn,
+    /// so that they neither change the frame's diff with the previous one
+    /// nor break the common prefix the software renderer's caches rely on.
+    /// The default (GPU backends): none, the list as recorded.
+    fn hidden_head(&self, list: &DisplayList) -> usize {
+        let _ = list;
+        0
+    }
 
     /// What the last [`render_list`](Self::render_list) did. The default is the GPU
     /// backends': they redraw and swap every frame, and the swap waits for
@@ -2024,6 +2059,9 @@ pub fn swap_buffers() -> Swap {
     if !(0..=3).contains(&rotate) {
         list.clear();
     }
+    // commands a full-screen opaque one hides (knulli's game details
+    // drawn under its background): nothing they draw shows
+    list.drop_head(backend.hidden_head(&list));
     backend.render_list(&list, &prev, force);
     let swap = backend.last_swap();
     // MiSTer: the FPGA compositor's table follows the frame just presented

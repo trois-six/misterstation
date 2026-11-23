@@ -80,6 +80,7 @@ BENCHES = [
     ("spans/game grid", "bench_spans", {"BENCH_SPANS_ONLY": "1", "BENCH_SCENE": "game grid"}),
     ("half/carousel", "bench_half_frame", {}),
     ("menu/carbon", "bench_carbon_menu", {}),
+    ("knulli/row", "bench_knulli_row", {}),
     ("static_frame", "bench_static_frame", {}),
     ("triangles", "bench_triangles", {"BENCH_SPANS_ONLY": "1"}),
     ("video_update/rgba", "bench_video_update", {}),
