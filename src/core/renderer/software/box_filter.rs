@@ -45,7 +45,7 @@ const NEAR_HALF: std::ops::RangeInclusive<u32> = 126..=130;
 /// b, 128)` (`(a * 128 + b * 128) >> 8` per channel), without the
 /// multiplications. The common bits plus half the differing ones, the
 /// shift masked so that no bit crosses into the byte below.
-#[inline(always)]
+#[inline]
 fn average(a: u32, b: u32) -> u32 {
     (a & b) + (((a ^ b) >> 1) & 0x7F7F_7F7F)
 }
@@ -58,23 +58,24 @@ pub(super) fn candidate(quad: &Quad) -> bool {
     quad.linear && near(quad.du_dx * quad.sw) && near(quad.dv_dy * quad.sh)
 }
 
-/// Draws the `GL_LINEAR` RGBA quad of a half-size frame (`p`: its texels,
-/// `c`: its flat color, blended source-over; `opaque`: the texture's
-/// texels are all opaque) when every pixel column's taps have a weight in
-/// [`NEAR_HALF`], from the texel rows of each pixel row (see the module
-/// documentation): returns false (nothing drawn) otherwise.
+/// Draws the `GL_LINEAR` RGBA quad of a half-size frame (`pixels`: its
+/// texels, `color`: its flat color, blended source-over; `opaque`: the
+/// texture's texels are all opaque) when every pixel column's taps have a
+/// weight in [`NEAR_HALF`], from the texel rows of each pixel row (see the
+/// module documentation): returns false (nothing drawn) otherwise.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw(
     frame: &mut [u32],
     row: impl Fn(i32) -> std::ops::Range<usize>,
     sm: &Sampler<'_>,
-    p: &[u32],
+    pixels: &[u32],
     quad: &Quad,
-    c: [u32; 4],
+    color: [u32; 4],
     opaque: bool,
     cols: &mut Columns,
 ) -> bool {
-    let n = (quad.px1 - quad.px0) as usize;
+    // (the pixel columns, counted as the runs below store them)
+    let columns = quad.px1.abs_diff(quad.px0);
     let Columns {
         cols: taps,
         texels,
@@ -83,8 +84,8 @@ pub(super) fn draw(
     } = cols;
     taps.clear();
     for px in quad.px0..quad.px1 {
-        let (a, b, w) = sm.taps(quad.u_linear(px), sm.w);
-        if !NEAR_HALF.contains(&w) {
+        let (a, b, weight) = sm.taps(quad.u_linear(px), sm.w);
+        if !NEAR_HALF.contains(&weight) {
             return false;
         }
         taps.extend([a, b]);
@@ -96,26 +97,26 @@ pub(super) fn draw(
     let pairs = taps.as_chunks::<2>().0;
     runs.clear();
     let mut k = 0;
-    while k < n {
-        let [a, b] = pairs[k];
+    while k < columns {
+        let [a, b] = pairs[k as usize];
         let mut end = k + 1;
         if b == a + 1 {
-            let next = |i: usize| a + 2 * (i - k) as u32;
-            while end < n && pairs[end] == [next(end), next(end) + 1] {
+            let next = |i: u32| a + 2 * (i - k);
+            while end < columns && pairs[end as usize] == [next(end), next(end) + 1] {
                 end += 1;
             }
         }
-        runs.push((k as u32, end as u32, a));
+        runs.push((k, end, a));
         k = end;
     }
-    let tw = sm.w as usize;
-    let texel_row = |y: u32| &p[y as usize * tw..][..tw];
-    let tint = (c != [255; 4]).then(|| super::argb(c));
+    let tw = sm.w.unsigned_abs() as usize;
+    let texel_row = |y: u32| &pixels[y as usize * tw..][..tw];
+    let tint = (color != [255; 4]).then(|| super::argb(color));
     // opaque texels under an opaque color stay opaque: `over` is the
     // texel itself, written straight into the frame
-    let direct = opaque && c[3] == 255;
+    let direct = opaque && color[3] == 255;
     if !direct {
-        texels.resize(n, 0);
+        texels.resize(columns as usize, 0);
     }
     for py in quad.py0..quad.py1 {
         let (y0, y1, wy) = sm.taps(quad.v_linear(py), sm.h);
@@ -124,13 +125,13 @@ pub(super) fn draw(
         if direct {
             let out = &mut frame[row(py)];
             fill_row(out, runs, pairs, rows, wy);
-            if let Some(k) = tint {
-                simd::tint(out, k);
+            if let Some(factor) = tint {
+                simd::tint(out, factor);
             }
         } else {
             fill_row(texels, runs, pairs, rows, wy);
-            if let Some(k) = tint {
-                simd::tint(texels, k);
+            if let Some(factor) = tint {
+                simd::tint(texels, factor);
             }
             simd::over(&mut frame[row(py)], texels);
         }

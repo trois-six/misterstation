@@ -1339,10 +1339,12 @@ impl DisplayList {
         if n == 0 || n > self.cmds.len() || self.video_key.is_some_and(|k| k.cmd < n) {
             return;
         }
-        let start = self
-            .cmds
-            .get(n)
-            .map_or(self.verts.len() as u32, |c| c.verts.start);
+        let Some(start) = self.cmds.get(n).map(|c| c.verts.start) else {
+            // every command (the video key is not one of them: none)
+            self.verts.clear();
+            self.cmds.clear();
+            return;
+        };
         self.verts.drain(..start as usize);
         self.cmds.drain(..n);
         for c in &mut self.cmds {
