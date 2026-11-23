@@ -5427,15 +5427,15 @@ msgstr ""
 msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
 msgstr "{} УКАЗАНА В {}, А НЕ В DOWNLOADER.INI: ЗДЕСЬ ЕЁ НЕЛЬЗЯ УДАЛИТЬ."
 
-msgid "{} ADDED: START UPDATE TO INSTALL IT"
-msgstr "{} ДОБАВЛЕНА: ЗАПУСТИТЕ ОБНОВЛЕНИЕ, ЧТОБЫ УСТАНОВИТЬ ЕЁ"
-
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
 "{}"
 msgstr ""
 "НЕ УДАЛОСЬ ИЗМЕНИТЬ DOWNLOADER.INI:\n"
 "{}"
+
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{} ДОБАВЛЕНА: ЗАПУСТИТЕ ОБНОВЛЕНИЕ, ЧТОБЫ УСТАНОВИТЬ ЕЁ"
 
 msgid "{} REMOVED"
 msgstr "{} УДАЛЕНА"

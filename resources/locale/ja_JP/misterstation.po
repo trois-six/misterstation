@@ -5413,15 +5413,15 @@ msgstr "{}をDOWNLOADER.INIから削除しますか？ファイルはカード�
 msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
 msgstr "{}は{}に記載されており、DOWNLOADER.INIにはありません：ここでは削除できません。"
 
-msgid "{} ADDED: START UPDATE TO INSTALL IT"
-msgstr "{}を追加しました：「更新 開始」でインストールします"
-
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
 "{}"
 msgstr ""
 "DOWNLOADER.INIを変更できませんでした：\n"
 "{}"
+
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{}を追加しました：「更新 開始」でインストールします"
 
 msgid "{} REMOVED"
 msgstr "{}を削除しました"

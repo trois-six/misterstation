@@ -5396,15 +5396,15 @@ msgstr "{}을(를) DOWNLOADER.INI에서 제거할까요? 파일은 카드에 남
 msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
 msgstr "{}은(는) DOWNLOADER.INI가 아닌 {}에 있습니다: 여기서 제거할 수 없습니다."
 
-msgid "{} ADDED: START UPDATE TO INSTALL IT"
-msgstr "{} 추가됨: 업데이트 시작으로 설치하세요"
-
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
 "{}"
 msgstr ""
 "DOWNLOADER.INI를 변경할 수 없습니다:\n"
 "{}"
+
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{} 추가됨: 업데이트 시작으로 설치하세요"
 
 msgid "{} REMOVED"
 msgstr "{} 제거됨"
