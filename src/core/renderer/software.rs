@@ -6776,6 +6776,148 @@ mod tests {
         assert!(small > 50, "{small}");
     }
 
+    /// A command of `t` over `[x, y, w, h]` (whole pixels) of a 1920x1080
+    /// screen in `col`, clipped to `clip`, its bounds one pixel wider, as
+    /// the renderer records them ([`carbon_menu`]).
+    fn carbon_cmd(
+        t: Option<&TextureRef>,
+        r: [i16; 4],
+        uv: [f32; 4],
+        col: u32,
+        clip: Rect,
+    ) -> DrawCmd {
+        let [x, y, rw, rh] = r;
+        let pos = [x, y, x + rw, y + rh].map(f32::from);
+        let mut cmd = quad(t, pos, uv, col, 1920, 1080);
+        let [x, y, rw, rh] = r.map(i32::from);
+        cmd.clip = clip;
+        cmd.bounds = Rect::new(x - 1, y - 1, rw + 2, rh + 2).intersect(&clip);
+        cmd
+    }
+
+    /// The whole of a texture.
+    const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+
+    /// [`carbon_menu`]'s game list: the tiled background (twice), the
+    /// bars, the logo, the list's rows of text (a solid rectangle each:
+    /// only where they draw matters here) and the system's logo.
+    fn carbon_game_list(textures: [&TextureRef; 5]) -> Vec<DrawCmd> {
+        let [tile, top, bottom, logo, system] = textures.map(Some);
+        let screen = Rect::new(0, 0, 1920, 1080);
+        let list_clip = Rect::new(20, 184, 1880, 816);
+        let tiled = [0.0, 33.75, 60.0, 0.0];
+        let mut view = vec![
+            carbon_cmd(tile, [0, 0, 1920, 1080], tiled, 0xFFFF_FFFF, screen),
+            carbon_cmd(tile, [0, 0, 1920, 1080], tiled, 0xFFFF_FFFF, screen),
+            carbon_cmd(top, [0, 0, 1920, 174], WHOLE, 0x8B00_00FF, screen),
+            carbon_cmd(bottom, [0, 1010, 1920, 70], WHOLE, 0x8B00_00FF, screen),
+            carbon_cmd(logo, [1326, 20, 229, 134], WHOLE, 0x8B00_00FF, screen),
+            carbon_cmd(None, [20, 184, 1880, 48], WHOLE, 0x1C1C_1CFF, screen),
+        ];
+        let rows = [
+            (860, 201),
+            (833, 254),
+            (851, 219),
+            (846, 230),
+            (828, 265),
+            (857, 207),
+            (869, 185),
+            (851, 218),
+            (868, 185),
+            (453, 1012),
+            (855, 209),
+            (851, 218),
+        ];
+        for (i, (x, rw)) in (0..).zip(rows) {
+            let y = 196 + 48 * i;
+            view.push(carbon_cmd(
+                None,
+                [x, y, rw, 23],
+                WHOLE,
+                0x9696_96FF,
+                list_clip,
+            ));
+        }
+        view.push(carbon_cmd(
+            system,
+            [253, 20, 454, 134],
+            WHOLE,
+            0xFFFF_FFFF,
+            screen,
+        ));
+        view
+    }
+
+    /// [`carbon_menu`]'s help bar: an icon and a label for each `(x,
+    /// label's width)`, in `col`.
+    fn carbon_help(icon: &TextureRef, labels: &[(i16, i16)], col: u32) -> Vec<DrawCmd> {
+        let screen = Rect::new(0, 0, 1920, 1080);
+        labels
+            .iter()
+            .flat_map(|&(x, label)| {
+                [
+                    carbon_cmd(Some(icon), [x, 1028, 35, 35], WHOLE, col, screen),
+                    carbon_cmd(None, [x + 44, 1032, label, 28], WHOLE, col, screen),
+                ]
+            })
+            .collect()
+    }
+
+    /// [`carbon_menu`]'s main menu: the dimming image stretched over the
+    /// screen, the menu's box and title, its rows, the selected row's two
+    /// blends, the separators and the version line.
+    fn carbon_main_menu(textures: [&TextureRef; 3]) -> Vec<DrawCmd> {
+        let [dim, frame9, sel] = textures.map(Some);
+        let screen = Rect::new(0, 0, 1920, 1080);
+        let menu_clip = Rect::new(420, 297, 1080, 516);
+        let mut menu = vec![
+            carbon_cmd(dim, [0, 0, 1920, 1080], WHOLE, 0xFFFF_FFFF, screen),
+            carbon_cmd(frame9, [420, 162, 1080, 756], WHOLE, 0xFFFF_FFFF, screen),
+            carbon_cmd(None, [769, 198, 383, 66], WHOLE, 0x5555_55FF, screen),
+        ];
+        for i in 0..7 {
+            let y = 317 + 73 * i;
+            menu.push(carbon_cmd(
+                None,
+                [431, y, 280, 36],
+                WHOLE,
+                0x7777_77FF,
+                menu_clip,
+            ));
+            menu.push(carbon_cmd(
+                sel,
+                [1470, y, 20, 36],
+                WHOLE,
+                0xFFFF_FF00,
+                menu_clip,
+            ));
+        }
+        let mut selected = carbon_cmd(None, [420, 297, 1080, 76], WHOLE, 0xFFFF_FFFF, menu_clip);
+        (selected.src, selected.dst) = (Blend::OneMinusDstColor, Blend::Zero);
+        menu.push(selected.clone());
+        (selected.src, selected.dst) = (Blend::One, Blend::One);
+        selected.verts.iter_mut().for_each(|v| v.col = 0x7777_77FF);
+        menu.push(selected);
+        for i in 0..8 {
+            let y = 297 + 73 * i + i / 2;
+            menu.push(carbon_cmd(
+                None,
+                [420, y, 1080, 3],
+                WHOLE,
+                0xC6C7_C6FF,
+                menu_clip,
+            ));
+        }
+        menu.push(carbon_cmd(
+            None,
+            [755, 876, 412, 28],
+            WHOLE,
+            0x5E5E_5EFF,
+            screen,
+        ));
+        menu
+    }
+
     /// ES's main menu opening over carbon-2021's game list at 1920x1080,
     /// with the commands' rectangles of the real frames (the theme sweep's
     /// run, `prev=35 cur=55`): the game list (tiled background, bars,
@@ -6785,13 +6927,13 @@ mod tests {
     /// menu's help bar. Returns the screen's size, the game list and the
     /// list with the menu.
     fn carbon_menu() -> ((i32, i32), DisplayList, DisplayList) {
-        let (w, h) = (1920, 1080);
         let mut rng = Rng(0xCA4B_0A20_2100_0001);
         let mut tex = |tw: u32, th: u32, repeat: bool| {
             let data: Vec<u8> = (0..tw * th)
                 .flat_map(|_| {
-                    let c = rng.next().to_le_bytes();
-                    [c[0], c[1], c[2], c[3] | 0x80]
+                    let mut texel = rng.next().to_le_bytes();
+                    texel[3] |= 0x80;
+                    texel
                 })
                 .collect();
             Texture::new(TextureType::Rgba, true, repeat, tw, th, Some(&data))
@@ -6807,95 +6949,9 @@ mod tests {
             tex(48, 48, false),
             tex(5, 5, false),
         );
-        // a command over `[x, y, w, h]`, its bounds one pixel wider, as
-        // the renderer records them
-        let cmd = |t: Option<&TextureRef>, r: [i32; 4], uv: [f32; 4], col: u32, clip: Rect| {
-            let [x, y, rw, rh] = r;
-            let mut c = quad(
-                t,
-                [x as f32, y as f32, (x + rw) as f32, (y + rh) as f32],
-                uv,
-                col,
-                w,
-                h,
-            );
-            c.clip = clip;
-            c.bounds = Rect::new(x - 1, y - 1, rw + 2, rh + 2).intersect(&clip);
-            c
-        };
-        let screen = Rect::new(0, 0, w, h);
-        let list_clip = Rect::new(20, 184, 1880, 816);
-        let whole = [0.0, 0.0, 1.0, 1.0];
-        let mut view = vec![
-            cmd(
-                Some(&tile),
-                [0, 0, 1920, 1080],
-                [0.0, 33.75, 60.0, 0.0],
-                0xFFFF_FFFF,
-                screen,
-            ),
-            cmd(
-                Some(&tile),
-                [0, 0, 1920, 1080],
-                [0.0, 33.75, 60.0, 0.0],
-                0xFFFF_FFFF,
-                screen,
-            ),
-            cmd(Some(&top), [0, 0, 1920, 174], whole, 0x8B00_00FF, screen),
-            cmd(
-                Some(&bottom),
-                [0, 1010, 1920, 70],
-                whole,
-                0x8B00_00FF,
-                screen,
-            ),
-            cmd(
-                Some(&logo),
-                [1326, 20, 229, 134],
-                whole,
-                0x8B00_00FF,
-                screen,
-            ),
-            cmd(None, [20, 184, 1880, 48], whole, 0x1C1C_1CFF, screen),
-        ];
-        // the list's rows of text (a solid rectangle each: only where they
-        // draw matters here)
-        for (i, (x, rw)) in [
-            (860, 201),
-            (833, 254),
-            (851, 219),
-            (846, 230),
-            (828, 265),
-            (857, 207),
-            (869, 185),
-            (851, 218),
-            (868, 185),
-            (453, 1012),
-            (855, 209),
-            (851, 218),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let y = 196 + 48 * i as i32;
-            view.push(cmd(None, [x, y, rw, 23], whole, 0x9696_96FF, list_clip));
-        }
-        view.push(cmd(
-            Some(&system),
-            [253, 20, 454, 134],
-            whole,
-            0xFFFF_FFFF,
-            screen,
-        ));
-        let help = |labels: &[(i32, i32)], col: u32| {
-            let mut cmds = Vec::new();
-            for &(x, label) in labels {
-                cmds.push(cmd(Some(&icon), [x, 1028, 35, 35], whole, col, screen));
-                cmds.push(cmd(None, [x + 44, 1032, label, 28], whole, col, screen));
-            }
-            cmds
-        };
-        let game_list_help = help(
+        let view = carbon_game_list([&tile, &top, &bottom, &logo, &system]);
+        let game_list_help = carbon_help(
+            &icon,
             &[
                 (23, 113),
                 (197, 77),
@@ -6908,47 +6964,15 @@ mod tests {
             ],
             0x7777_77FF,
         );
-        let menu_clip = Rect::new(420, 297, 1080, 516);
-        let mut menu = vec![
-            cmd(Some(&dim), [0, 0, 1920, 1080], whole, 0xFFFF_FFFF, screen),
-            cmd(
-                Some(&frame9),
-                [420, 162, 1080, 756],
-                whole,
-                0xFFFF_FFFF,
-                screen,
-            ),
-            cmd(None, [769, 198, 383, 66], whole, 0x5555_55FF, screen),
-        ];
-        for i in 0..7 {
-            let y = 317 + 73 * i;
-            menu.push(cmd(None, [431, y, 280, 36], whole, 0x7777_77FF, menu_clip));
-            menu.push(cmd(
-                Some(&sel),
-                [1470, y, 20, 36],
-                whole,
-                0xFFFF_FF00,
-                menu_clip,
-            ));
-        }
-        let mut selected = cmd(None, [420, 297, 1080, 76], whole, 0xFFFF_FFFF, menu_clip);
-        (selected.src, selected.dst) = (Blend::OneMinusDstColor, Blend::Zero);
-        menu.push(selected.clone());
-        (selected.src, selected.dst) = (Blend::One, Blend::One);
-        selected.verts.iter_mut().for_each(|v| v.col = 0x7777_77FF);
-        menu.push(selected);
-        for i in 0..8 {
-            let y = 297 + 73 * i + i / 2;
-            menu.push(cmd(None, [420, y, 1080, 3], whole, 0xC6C7_C6FF, menu_clip));
-        }
-        menu.push(cmd(None, [755, 876, 412, 28], whole, 0x5E5E_5EFF, screen));
-        let menu_help = help(
+        let menu = carbon_main_menu([&dim, &frame9, &sel]);
+        let menu_help = carbon_help(
+            &icon,
             &[(23, 78), (162, 88), (310, 103), (470, 140), (650, 96)],
             0x7D7D_7DFF,
         );
         let prev = DisplayList::from_cmds(&[view.clone(), game_list_help].concat());
         let next = DisplayList::from_cmds(&[view, menu, menu_help].concat());
-        ((w, h), prev, next)
+        ((1920, 1080), prev, next)
     }
 
     /// [`carbon_menu`]: the old help bar's commands merge into 8
@@ -6962,7 +6986,10 @@ mod tests {
         backend.render_list(&prev, &DisplayList::new(), false);
         let over = backend.test_over;
         backend.render_list(&next, &prev, false);
-        assert!(backend.frame() == rasterize(&next, w, h).as_slice());
+        assert!(
+            backend.frame() == rasterize(&next, w, h).as_slice(),
+            "the frame with the menu"
+        );
         assert!(backend.test_over > over, "the menu drawn over the frame");
     }
 
@@ -6972,7 +6999,7 @@ mod tests {
     /// after a closing; 0 measures the scene and the game list's frame
     /// alone).
     #[test]
-    #[ignore]
+    #[ignore = "benchmark"]
     fn bench_carbon_menu() {
         let n: u32 = std::env::var("BENCH_N")
             .ok()
@@ -7000,24 +7027,68 @@ mod tests {
         }
     }
 
-    /// knulli's detailed game list at `k` quarters of 1920x1080 (the
-    /// screen's size returned with it), from the theme sweep's frames:
-    /// frame `(game, fade)` draws the game's details (17 labels and
-    /// rating stars) before the opaque full-screen background, which
-    /// hides them, then the background's other layers (two gradient
-    /// masks, a translucent color, a pattern scaled 3x, the two panels'
-    /// frames and fills, a shine stretched 2x and its reflection), the
-    /// list's selection bar and rows, and the game's image fading in
-    /// (`fade`: its alpha).
-    fn knulli_details(k: i32) -> ((i32, i32), impl Fn(usize, u32) -> DisplayList) {
-        let (w, h) = (480 * k, 270 * k);
-        let s = k as f32 / 4.0;
+    /// A small integer (below 2^16) as a float, exactly.
+    fn small(v: usize) -> f32 {
+        f32::from(u16::try_from(v).expect("a small integer"))
+    }
+
+    /// knulli's background over the 1920x1080 screen, scaled by `scale`:
+    /// an opaque color, two gradient masks, a translucent color, a pattern
+    /// scaled 3x, the two panels' frames and fills, a shine stretched 2x
+    /// and its reflection ([`knulli_details`]).
+    fn knulli_background(
+        [white, pattern, shine]: [&TextureRef; 3],
+        (w, h): (i32, i32),
+        scale: f32,
+    ) -> Vec<DrawCmd> {
+        let q = |t: &TextureRef, r: [f32; 4], uv: [f32; 4], col: u32| {
+            quad(Some(t), r.map(|x| x * scale), uv, col, w, h)
+        };
+        let gradient = |r: [f32; 4], top: u32, bottom: u32| {
+            let mut cmd = q(white, r, WHOLE, top);
+            cmd.verts[1].col = bottom;
+            cmd.verts[3].col = bottom;
+            cmd
+        };
+        let screen = [0.0, 0.0, 1920.0, 1080.0];
+        vec![
+            q(white, screen, WHOLE, 0x1212_12FF),
+            gradient([0.0, 0.0, 1920.0, 540.0], 0x4E97_D100, 0x4E97_D113),
+            gradient([0.0, 540.0, 1920.0, 1080.0], 0x4E97_D113, 0x4E97_D100),
+            q(white, screen, [0.0, 0.78125, 1.0, 0.21875], 0x1212_127F),
+            q(pattern, screen, WHOLE, 0x0000_0026),
+            q(white, [47.0, 80.0, 797.8, 1000.0], WHOLE, 0x4E97_D133),
+            q(white, [834.2, 80.0, 1873.0, 1000.0], WHOLE, 0x4E97_D133),
+            q(white, [48.0, 81.0, 796.8, 999.0], WHOLE, 0x1616_1680),
+            q(white, [835.2, 81.0, 1872.0, 999.0], WHOLE, 0x1616_1680),
+            q(shine, [48.0, 177.2, 1872.0, 902.8], WHOLE, 0xCACA_6E15),
+            q(
+                shine,
+                [48.0, 902.8, 1872.0, 1628.4],
+                [0.0, 1.0, 1.0, 0.0],
+                0xCACA_6E01,
+            ),
+        ]
+    }
+
+    /// knulli's detailed game list at `quarters` quarters of 1920x1080
+    /// (the screen's size returned with it), from the theme sweep's
+    /// frames: frame `(game, fade)` draws the game's details (17 labels
+    /// and rating stars) before the opaque full-screen background, which
+    /// hides them, then the background's other layers
+    /// ([`knulli_background`]), the list's selection bar and rows, and the
+    /// game's image fading in (`fade`: its alpha).
+    fn knulli_details(quarters: u8) -> ((i32, i32), impl Fn(usize, u32) -> DisplayList) {
+        let units = i32::from(quarters);
+        let size = (480 * units, 270 * units);
+        let scale = f32::from(quarters) / 4.0;
         let mut rng = Rng(0x4B0E_1100_0000_0001);
         let mut tex = |tw: u32, th: u32, alpha: Option<u8>| {
             let data: Vec<u8> = (0..tw * th)
                 .flat_map(|_| {
-                    let c = rng.next().to_le_bytes();
-                    [c[0], c[1], c[2], alpha.unwrap_or(c[3])]
+                    let mut texel = rng.next().to_le_bytes();
+                    texel[3] = alpha.unwrap_or(texel[3]);
+                    texel
                 })
                 .collect();
             Texture::new(TextureType::Rgba, true, false, tw, th, Some(&data))
@@ -7036,105 +7107,49 @@ mod tests {
             tex(750, 75, Some(255)),
         );
         let (label, image) = (tex(256, 38, None), tex(450, 300, Some(255)));
-        let whole = [0.0, 0.0, 1.0, 1.0];
+        // (the list's clip at 1080p, `[48, 81, 749, 918]`, scaled)
+        let list_clip = Rect::new(
+            48 * units / 4,
+            81 * units / 4,
+            749 * units / 4,
+            918 * units / 4,
+        );
         let frame = move |game: usize, fade: u32| {
             // `[x0, y0, x1, y1]` at 1080p, scaled
-            let q = |t: Option<&TextureRef>, r: [f32; 4], uv: [f32; 4], col: u32| {
-                quad(t, r.map(|x| x * s), uv, col, w, h)
-            };
-            let gradient = |r: [f32; 4], top: u32, bottom: u32| {
-                let mut c = q(Some(&white), r, whole, top);
-                c.verts[1].col = bottom;
-                c.verts[3].col = bottom;
-                c
+            let q = |t: &TextureRef, r: [f32; 4], col: u32| {
+                quad(Some(t), r.map(|x| x * scale), WHOLE, col, size.0, size.1)
             };
             let mut cmds = Vec::new();
             // the details under the background: their sizes change
             for i in 0..17 {
-                let (x, y) = (20.0 + 460.0 * (i % 4) as f32, 690.0 + 68.0 * (i / 4) as f32);
-                let rw = 80.0 + ((game * 7 + i * 13) % 120) as f32;
-                cmds.push(q(
-                    Some(&label),
-                    [x, y, x + rw, y + 30.0],
-                    whole,
-                    0x0000_00FF,
-                ));
+                let (x, y) = (20.0 + 460.0 * small(i % 4), 690.0 + 68.0 * small(i / 4));
+                let rw = 80.0 + small((game * 7 + i * 13) % 120);
+                cmds.push(q(&label, [x, y, x + rw, y + 30.0], 0x0000_00FF));
             }
-            let screen = [0.0, 0.0, 1920.0, 1080.0];
-            cmds.extend([
-                q(Some(&white), screen, whole, 0x1212_12FF),
-                gradient([0.0, 0.0, 1920.0, 540.0], 0x4E97_D100, 0x4E97_D113),
-                gradient([0.0, 540.0, 1920.0, 1080.0], 0x4E97_D113, 0x4E97_D100),
-                q(
-                    Some(&white),
-                    screen,
-                    [0.0, 0.78125, 1.0, 0.21875],
-                    0x1212_127F,
-                ),
-                q(Some(&pattern), screen, whole, 0x0000_0026),
-                q(
-                    Some(&white),
-                    [47.0, 80.0, 797.8, 1000.0],
-                    whole,
-                    0x4E97_D133,
-                ),
-                q(
-                    Some(&white),
-                    [834.2, 80.0, 1873.0, 1000.0],
-                    whole,
-                    0x4E97_D133,
-                ),
-                q(Some(&white), [48.0, 81.0, 796.8, 999.0], whole, 0x1616_1680),
-                q(
-                    Some(&white),
-                    [835.2, 81.0, 1872.0, 999.0],
-                    whole,
-                    0x1616_1680,
-                ),
-                q(
-                    Some(&shine),
-                    [48.0, 177.2, 1872.0, 902.8],
-                    whole,
-                    0xCACA_6E15,
-                ),
-                q(
-                    Some(&shine),
-                    [48.0, 902.8, 1872.0, 1628.4],
-                    [0.0, 1.0, 1.0, 0.0],
-                    0xCACA_6E01,
-                ),
-            ]);
-            let list_clip = Rect::new(48, 81, 749, 918);
-            let list_clip = Rect::new(
-                (list_clip.x as f32 * s) as i32,
-                (list_clip.y as f32 * s) as i32,
-                (list_clip.w as f32 * s) as i32,
-                (list_clip.h as f32 * s) as i32,
-            );
-            let y = 81.0 + 57.0 * (game % 15) as f32;
-            let mut sel = q(Some(&bar), [48.0, y, 798.0, y + 75.0], whole, 0x5261_1BFF);
+            cmds.extend(knulli_background([&white, &pattern, &shine], size, scale));
+            let y = 81.0 + 57.0 * small(game % 15);
+            let mut sel = q(&bar, [48.0, y, 798.0, y + 75.0], 0x5261_1BFF);
             sel.clip = list_clip;
             cmds.push(sel);
             for row in 0..15 {
-                let y = 92.0 + 57.0 * row as f32;
-                let rw = 190.0 + ((row * 37) % 120) as f32;
+                let y = 92.0 + 57.0 * small(row);
+                let rw = 190.0 + small((row * 37) % 120);
                 let col = if row == game % 15 {
                     0x0000_00FF
                 } else {
                     0xFFFF_FFFF
                 };
-                let mut text = q(Some(&label), [69.0, y, 69.0 + rw, y + 38.0], whole, col);
+                let mut text = q(&label, [69.0, y, 69.0 + rw, y + 38.0], col);
                 text.clip = list_clip;
                 cmds.push(text);
             }
-            let img = [900.0, 150.0, 1800.0, 750.0];
-            cmds.push(q(Some(&image), img, whole, 0xFFFF_FF00 | fade));
+            cmds.push(q(&image, [900.0, 150.0, 1800.0, 750.0], 0xFFFF_FF00 | fade));
             for cmd in &mut cmds {
                 cmd.bounds = random_bounds(cmd);
             }
             DisplayList::from_cmds(&cmds)
         };
-        ((w, h), frame)
+        (size, frame)
     }
 
     /// The image's fade in knulli's detailed view ([`knulli_details`]).
@@ -7181,9 +7196,9 @@ mod tests {
     /// (8 by default; 0 measures the scene and the first game's frames
     /// alone).
     #[test]
-    #[ignore]
+    #[ignore = "benchmark"]
     fn bench_knulli_row() {
-        let n: usize = std::env::var("BENCH_N")
+        let n: u32 = std::env::var("BENCH_N")
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(8);
@@ -7201,13 +7216,13 @@ mod tests {
             show(&mut backend, 0, fade);
         }
         let start = std::time::Instant::now();
-        for i in 0..n {
+        for i in 0..n as usize {
             show(&mut backend, 1 + i / FADE.len(), FADE[i % FADE.len()]);
         }
         if n > 0 {
             println!(
                 "knulli row: {:.2} ms per frame, {} copies from the layer cache",
-                start.elapsed().as_secs_f64() * 1000.0 / n as f64,
+                start.elapsed().as_secs_f64() * 1000.0 / f64::from(n),
                 backend.layers.copies
             );
         }

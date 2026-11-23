@@ -250,6 +250,11 @@ mod tests {
         }
     }
 
+    /// A small integer (below 2^16) as a float, exactly.
+    fn float(v: u32) -> f32 {
+        f32::from(u16::try_from(v).expect("a small integer"))
+    }
+
     /// An RGBA texture of random texels, alphas biased to 0 and 255, or
     /// all opaque (one in three: drawn straight into the frame).
     fn texture(rng: &mut Rng, (w, h): (u32, u32), repeat: bool) -> TextureRef {
@@ -314,31 +319,36 @@ mod tests {
             let size = (1 + rng.below(90), 1 + rng.below(60));
             let repeat = rng.below(3) == 0;
             let tex = texture(&mut rng, size, repeat);
-            // on a whole or half pixel, sometimes a quarter one
+            // on a whole or half pixel, sometimes a quarter one (and
+            // whether it is)
             let off = |rng: &mut Rng, n: i32| {
                 let q = if rng.below(8) == 0 { 4 } else { 2 };
-                (rng.below((n + 40) as u32 * q) as f32) / q as f32 - 20.0
+                let k = rng.below((n + 40).cast_unsigned() * q);
+                (float(k) / float(q) - 20.0, q == 4 && k % 2 == 1)
             };
-            let (x0, y0) = (off(&mut rng, w), off(&mut rng, h));
-            quarter += u32::from(x0.fract().abs() == 0.25 || x0.fract().abs() == 0.75);
-            let (pw, ph) = (size.0 as f32 / 2.0, size.1 as f32 / 2.0);
+            let ((x0, on_quarter), (y0, _)) = (off(&mut rng, w), off(&mut rng, h));
+            quarter += u32::from(on_quarter);
+            let (pw, ph) = (float(size.0) / 2.0, float(size.1) / 2.0);
             // shifted by whole texels (a tiled texture's offset)
             let (du, dv) = if repeat {
                 (
-                    rng.below(2 * size.0) as f32 / size.0 as f32,
-                    rng.below(2 * size.1) as f32 / size.1 as f32,
+                    float(rng.below(2 * size.0)) / float(size.0),
+                    float(rng.below(2 * size.1)) / float(size.1),
                 )
             } else {
                 (0.0, 0.0)
             };
             let col = [0xFFFF_FFFF, rng.next(), rng.next() | 0xFF][rng.below(3) as usize];
             let clip = if rng.below(3) == 0 {
-                let (cx, cy) = (rng.below(w as u32) as i32, rng.below(h as u32) as i32);
+                let (cx, cy) = (
+                    rng.below(w.cast_unsigned()).cast_signed(),
+                    rng.below(h.cast_unsigned()).cast_signed(),
+                );
                 Rect::new(
                     cx,
                     cy,
-                    1 + rng.below((w - cx) as u32) as i32,
-                    1 + rng.below((h - cy) as u32) as i32,
+                    1 + rng.below((w - cx).cast_unsigned()).cast_signed(),
+                    1 + rng.below((h - cy).cast_unsigned()).cast_signed(),
                 )
             } else {
                 Rect::new(0, 0, w, h)

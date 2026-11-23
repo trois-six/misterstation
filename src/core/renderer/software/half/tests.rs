@@ -1145,33 +1145,24 @@ fn the_full_size_frame_after_a_motion_is_not_drawn_over() {
     appended::TEST_MIN_PIXELS.set(None);
 }
 
-/// Half-size frames of a carousel at 1920x1080 (carbon's system view: a
-/// full-screen system image, a translucent band, three logos at their
-/// size, one cut by the screen's edge, a line of text and the help bar),
-/// every frame a whole half-size repaint, on one thread. For instruction counts under
-/// qemu (`tools/guard/guard.py insn`, key `half/carousel`):
-/// `BENCH_N=<frames>` (10 by default; 0 measures the scene's
-/// construction alone).
-#[test]
-#[ignore]
-fn bench_half_frame() {
+/// A carousel at 1920x1080 (carbon's system view: a full-screen system
+/// image, a translucent band, three logos at their size, one cut by the
+/// screen's edge, a line of text and the help bar).
+fn half_carousel() -> DisplayList {
     let (w, h) = (1920, 1080);
-    let n: u32 = std::env::var("BENCH_N")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(10);
-    let mut x = 0x5EED_CA20u32;
+    let mut state = 0x5EED_CA20u32;
     let mut rng = move || {
-        x ^= x << 13;
-        x ^= x >> 17;
-        x ^= x << 5;
-        x
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state
     };
     let mut image = |tw: u32, th: u32, alpha: &dyn Fn(u32, u32) -> u8| {
         let data: Vec<u8> = (0..tw * th)
             .flat_map(|i| {
-                let [r, g, b, _] = rng().to_le_bytes();
-                [r, g, b, alpha(i % tw, i / tw)]
+                let mut texel = rng().to_le_bytes();
+                texel[3] = alpha(i % tw, i / tw);
+                texel
             })
             .collect();
         Texture::new(TextureType::Rgba, true, false, tw, th, Some(&data))
@@ -1181,10 +1172,16 @@ fn bench_half_frame() {
     let logo = image(512, 256, &|x, y| match (x / 24 + y / 24) % 3 {
         0 => 0,
         1 => 255,
-        _ => (x * 7 + y * 3) as u8,
+        _ => (x * 7 + y * 3).to_le_bytes()[0],
     });
     let atlas_data: Vec<u8> = (0..256 * 256u32)
-        .map(|i| if (i % 7) < 3 { 255 } else { (i * 13) as u8 })
+        .map(|i| {
+            if (i % 7) < 3 {
+                255
+            } else {
+                (i * 13).to_le_bytes()[0]
+            }
+        })
         .collect();
     let atlas = Texture::new(
         TextureType::Alpha,
@@ -1219,10 +1216,10 @@ fn bench_half_frame() {
         ));
     }
     // 40 glyphs of 17x30 texels at their size, and the help bar's 30
-    for (i, y) in (0..70).map(|i| (i, if i < 40 { 780.0 } else { 1030.0 })) {
-        let x = 300.0 + (i % 40) as f32 * 20.0;
+    for (i, y) in (0..70u8).map(|i| (i, if i < 40 { 780.0 } else { 1030.0 })) {
+        let x = 300.0 + f32::from(i % 40) * 20.0;
         let mut glyph = quad(x, y, 17.0, 30.0, 0xE0E0_E0FF, screen_rect, Some(&atlas));
-        let (u0, v0) = ((i % 14) as f32 * 18.0 / 256.0, 0.25);
+        let (u0, v0) = (f32::from(i % 14) * 18.0 / 256.0, 0.25);
         let (u1, v1) = (u0 + 17.0 / 256.0, v0 + 30.0 / 256.0);
         for (v, (u, t)) in glyph
             .verts
@@ -1233,22 +1230,37 @@ fn bench_half_frame() {
         }
         cmds.push(glyph);
     }
-    let list = DisplayList::from_cmds(&cmds);
+    DisplayList::from_cmds(&cmds)
+}
+
+/// Half-size frames of [`half_carousel`], every frame a whole half-size
+/// repaint, on one thread. For instruction counts under qemu
+/// (`tools/guard/guard.py insn`, key `half/carousel`): `BENCH_N=<frames>`
+/// (10 by default; 0 measures the scene's construction alone).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_frame() {
+    let (w, h) = (1920, 1080);
+    let n: u32 = std::env::var("BENCH_N")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(10);
+    let list = half_carousel();
     let screen = Screen::new(true, true);
-    let mut b = {
+    let mut backend = {
         let _lock = crate::core::test_lock::lock();
         SoftwareBackend::new(w, h, Box::new(screen.clone()))
     };
     // on this thread only (an instruction count sees all of the work)
-    b.test_bands = Some((band_rows(w / 2), u64::MAX));
+    backend.test_bands = Some((band_rows(w / 2), u64::MAX));
     // the second large frame starts the motion
-    b.render_list(&list, &DisplayList::new(), true);
+    backend.render_list(&list, &DisplayList::new(), true);
     let start = std::time::Instant::now();
     for _ in 0..n {
-        b.render_list(&list, &list, true);
+        backend.render_list(&list, &list, true);
     }
     if n > 0 {
-        assert_eq!(b.half_frames_shown(), (n, true));
+        assert_eq!(backend.half_frames_shown(), (n, true));
         println!(
             "half-size frame: {:.2} ms",
             start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
