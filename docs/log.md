@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-23
+* **Update**: [development guide](development.md), [Sinden notes](porting/sinden.md) and the verification list: sinden-driver comes from crates.io (MIT, public), so the placeholder package, `scripts/sinden-driver.sh`, the path override, the release's private checkout and `SINDEN_DRIVER_TOKEN` are gone ("Private dependencies" removed); `sinden` is in the DE10-Nano feature set, `just verify-sinden` in `just verify-host`. No key file any more: the crate carries the handshake strings, so `core::sinden` loses the key file, its mode warning and its toast (the gun manager's toast and the tests with it), and the notes say so.
 * **Update**: [Sinden notes](porting/sinden.md): the crate's specification now in its `docs/` and its design notes gone (the README for use, key file and build); the release takes sinden-driver 8cc4fc6.
 * **Update**: [Sinden notes](porting/sinden.md), [Sinden specification overview](research/sinden/overview.md) and [architecture](research/sinden/00-architecture.md): sinden-driver is MIT (the owner's decision), the provenance caveat removed, as in sinden-driver.
 * **Update**: Sinden aiming specification: follows sinden-driver 2f31d88, which the release builds.

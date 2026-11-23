@@ -487,10 +487,7 @@ fn scan(notify: bool) {
     SCANS.with(|c| c.set(c.get() + 1));
     let found = candidates();
     #[cfg(feature = "sinden")]
-    if let Some(message) = crate::core::sinden::sync(&found.sindens, &sysfs::root_dir()) {
-        // (shown at start too: once a run)
-        window::display_notification_message(&message, -1);
-    }
+    crate::core::sinden::sync(&found.sindens, &sysfs::root_dir());
     let found = found.guns;
     let mut changed = false;
 

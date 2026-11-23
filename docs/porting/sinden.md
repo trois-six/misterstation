@@ -1,15 +1,15 @@
 ---
 type: Porting Notes
 title: "Native Sinden light gun driver"
-description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the private sinden-driver crate: what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the key file and configuration under the ES folder, the message), the dependency and its pin, the key file, the costs and what needs the board."
+description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the sinden-driver crate (crates.io): what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder), the dependency, the handshake, the costs and what needs the board."
 tags: [porting, sinden, light-gun, mister, v4l2, serial, camera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T17:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T18:40:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
   - { id: spec-config, resource: ../research/sinden/05-configuration.md, title: "Sinden specification, part 05: configuration" }
-  - { id: crate, resource: https://github.com/trois-six/sinden-driver, title: "sinden-driver (private): the driver crate, its README and its specification (docs/)" }
+  - { id: crate, resource: https://github.com/trois-six/sinden-driver, title: "sinden-driver: the driver crate (MIT, crates.io), its README and its specification (docs/)" }
   - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: "Main_MiSTer input.cpp (Sinden USB identifiers)" }
   - { id: batocera-input, resource: batocera-input.md, title: "Batocera input porting notes (gun manager, Sinden border)" }
 ---
@@ -25,15 +25,15 @@ runs Sinden's own driver (a Mono program); MiSTerStation drives the gun
 itself, in Rust, so it works on MiSTer without Mono and without
 Main_MiSTer's scripts.
 
-Not part of ES. The driver is the `sinden-driver` crate[^crate], a
-private repository of the owner, written from the specification in
+Not part of ES. The driver is the `sinden-driver` crate[^crate] (MIT,
+published on crates.io), written from the specification in
 `docs/research/sinden/`[^spec] (whose maintained copy now lives in the
 crate's `docs/`). The code started here (`src/core/sinden/`,
 `src/core/sys/v4l2.rs`) and moved there; the crate also builds a
-command-line driver for other systems. Its use, key file and build are
-in its README.
+command-line driver for other systems. Its use and build are in its
+README.
 
-## Provenance and the key file
+## Provenance and the handshake
 
 The specification was derived from analysis of the official Sinden
 driver, for interoperability with the user's own hardware. It describes
@@ -41,33 +41,9 @@ behavior, protocols and formats, and the driver was written from it
 alone; sinden-driver is MIT, as MiSTerStation.
 
 The gun only answers a driver that knows two constant ASCII strings of
-the handshake, `K1` (73 characters) and `K2` (70 characters)[^spec-serial].
-They are **not** in this repository nor in the crate (code, tests,
-documentation, history). The user provides them in a key file:
-
-* path: `~/.emulationstation/sinden/sinden.keys`
-  (`core::sinden::key_file_path`);
-* format: text, one `K1=` line and one `K2=` line; empty lines and lines
-  starting with `#` are ignored; the value is everything after the first
-  `=` to the end of the line (a final `\r` removed, nothing trimmed),
-  printable ASCII, exactly 73 and 70 characters:
-
-```text
-# Sinden handshake strings
-K1=<the 73 characters>
-K2=<the 70 characters>
-```
-
-The file holds the user's keys: when its mode lets other users read it,
-the reason is logged once a run (`chmod 600`), without ever naming the
-values.
-
-Without a valid file, the gun is still a plain gun for the gun manager
-(its HID interfaces, its border), but no driver starts: the reason
-(file missing with its path, a line that is neither `K1=` nor `K2=`, a
-missing or duplicated key, a wrong length, a non-ASCII character) is
-logged as an error and shown once per run as a toast. The values are
-never logged. The tests use made-up keys.
+the handshake[^spec-serial]. The crate carries them (`Keys::SINDEN`):
+there is no key file, nothing to provide, and MiSTerStation never names
+them.
 
 ## Configuration file
 
@@ -83,9 +59,9 @@ The file is read when a gun appears.
 
 | File | Role |
 |---|---|
-| `src/core/sinden.rs` | the integration: the key file and configuration paths under the ES folder, the crate's `Service` created at the first Sinden (thread-local, like ES's singletons), `sync` from the gun manager's scan, the key file's message once a run |
+| `src/core/sinden.rs` | the integration: the configuration path under the ES folder, the crate's `Service` created at the first Sinden (thread-local, like ES's singletons), `sync` from the gun manager's scan |
 | `src/core/gun_manager.rs`, `src/core/input_manager/sysfs.rs` | recognise a Sinden by its USB identifiers and keep one gun per Sinden in every build (the Sinden cores need it without the driver, see the [input notes](batocera-input.md)); with the feature, the gun manager calls `sinden::sync` with the Sindens' USB devices |
-| `Cargo.toml` | `sinden = ["dep:sinden-driver"]`: the crate without its command-line driver (`default-features = false`), through the placeholder package of `placeholder/sinden-driver` |
+| `Cargo.toml` | `sinden = ["dep:sinden-driver"]`: the crate without its command-line driver (`default-features = false`), from crates.io |
 
 ### Lifecycle (free when unused)
 
@@ -108,8 +84,7 @@ The file is read when a gun appears.
 * `sinden::sync(present)` creates the crate's `Service` at the first
   Sinden, which stops the drivers of the guns gone (stop event, then
   join) and starts one thread per new gun (two at most, player 1 and 2:
-  the lowest free number). The key file and the configuration are read
-  only then.
+  the lowest free number). The configuration is read only then.
 * No Sinden plugged: no service, no thread, no descriptor, no
   allocation, nothing read beyond the one `id/vendor` file per event node
   udev does not mark a gun at a scan (none on a Batocera installation).
@@ -122,18 +97,13 @@ The file is read when a gun appears.
 
 ### The dependency
 
-* `sinden-driver` is a private repository of the owner, and `sinden` is
-  **not** a default feature and not part of `mister-system`: the default
-  build, clippy, the test suite and `just ci` compile without it and need
-  no access to it. `Cargo.toml` depends on `placeholder/sinden-driver`, a
-  package that stands in for the crate (same name, version, dependencies
-  and features, no code) because cargo resolves an optional dependency
-  even with its feature off; a build with the feature replaces it with a
-  checkout of the private crate through cargo's path override
-  (`scripts/sinden-driver.sh`, `just verify-sinden`,
-  `just build-mister`). Why, and the trade-offs: "Private dependencies"
-  in the [development guide](../development.md) (the
-  `SINDEN_DRIVER_TOKEN` secret for CI, to be created by the owner).
+* `sinden-driver` comes from crates.io (`version = "0.1"` in
+  `Cargo.toml`, the exact release in `Cargo.lock`; cargo-deny checks its
+  licence and source like every other crate). `sinden` is **not** a
+  default feature and not part of `mister-system`; the DE10-Nano set
+  ships it (`just build-mister`, `just verify-armv7`), and `just
+  verify-sinden` (in `just verify-host`) lints the host sets with it and
+  runs the Sinden tests.
 * The crate's own unsafe code (the raw `ioctl` and the capture buffers'
   mappings) is counted by its own allow-list test. Here, nothing changed
   in `tests/unsafe_allowlist.rs`: the driver never added unsafe code to
@@ -156,16 +126,13 @@ Estimated, to be measured on the DE10-Nano:
 
 ## Tests
 
-* `core::sinden`: the files under the ES folder; nothing created while
-  no Sinden is plugged; without a key file nothing starts and the message
-  is given once; drivers follow the guns present (two at most, the free
-  player); a real driver thread stops at once with its gun; a key file
-  other users can read is warned about once and the keys never reach the
-  log.
+* `core::sinden`: the configuration under the ES folder; nothing
+  created while no Sinden is plugged; drivers follow the guns present
+  (two at most, the free player); a real driver thread stops at once
+  with its gun.
 * Gun manager (with the feature): a Sinden found by its USB identifiers
   (one node: the first with X and Y), its driver started and stopped
-  with it; without the key file the gun is a plain gun and the toast
-  names the file; another device of the same vendor is not a gun (the
+  with it; another device of the same vendor is not a gun (the
   gun manager's fake sysfs tree). Without the feature, the detection's
   own tests (one gun per Sinden, udev's node first, nothing on
   Batocera) are in the [input notes](batocera-input.md).
@@ -176,8 +143,7 @@ Estimated, to be measured on the DE10-Nano:
 
 ## What needs the board
 
-* The whole chain with a real gun: handshake with the user's key file,
-  positions in a MiSTer core and in the menu (the gun manager's
+* The whole chain with a real gun: handshake, positions in a MiSTer core and in the menu (the gun manager's
   crosshair), calibration, recoil.
 * V4L2 on the MiSTer kernel (the time32 `v4l2_buffer` layout on ARMv7),
   the camera pairing with two guns.
@@ -190,6 +156,6 @@ Estimated, to be measured on the DE10-Nano:
 [^spec]: Sinden Lightgun driver specification
 [^spec-serial]: Sinden specification, part 01: serial protocol
 [^spec-config]: Sinden specification, part 05: configuration
-[^crate]: sinden-driver (private): the driver crate, its README and its specification (docs/)
+[^crate]: sinden-driver: the driver crate (MIT, crates.io), its README and its specification (docs/)
 [^main-input]: Main_MiSTer input.cpp (Sinden USB identifiers)
 [^batocera-input]: Batocera input porting notes (gun manager, Sinden border)

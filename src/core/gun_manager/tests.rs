@@ -467,19 +467,9 @@ mod sinden {
         None
     }
 
-    /// A key file of made-up keys of the right lengths (not the gun's).
-    fn write_keys(home: &TempHome) {
-        let dir = home.es_dir().join("sinden");
-        std::fs::create_dir_all(&dir).unwrap();
-        let k1: String = (0..73u8).map(|i| char::from(b'a' + i % 26)).collect();
-        let k2: String = (0..70u8).map(|i| char::from(b'0' + i % 10)).collect();
-        std::fs::write(dir.join("sinden.keys"), format!("K1={k1}\nK2={k2}\n")).unwrap();
-    }
-
     #[test]
     fn a_sinden_is_recognised_by_its_usb_ids_and_driven_while_plugged() {
-        let home = TempHome::new();
-        write_keys(&home);
+        let _home = TempHome::new();
         let tree = tempfile::tempdir().unwrap();
         let root = tree.path();
         // the gun's keyboard, mouse and joystick nodes, and a pad
@@ -513,28 +503,6 @@ mod sinden {
         rescan();
         assert!(guns().is_empty());
         assert!(driver::driven().is_empty());
-
-        input_manager::deinit();
-        driver::set_test_spawner(None);
-        set_test_opener(None);
-        sysfs::set_test_root(None);
-    }
-
-    #[test]
-    fn without_the_key_file_the_sinden_is_a_plain_gun_and_it_is_said() {
-        let _home = TempHome::new();
-        let tree = tempfile::tempdir().unwrap();
-        let root = tree.path();
-        raw_sinden(root, "usb1/1-1", (0x16d0, 0x0f01), &[(2, true)]);
-        sysfs::set_test_root(Some(root.to_path_buf()));
-        set_test_opener(Some(fake_open));
-        driver::set_test_spawner(Some(no_thread));
-
-        input_manager::init(Box::new(NoDevices));
-        assert_eq!(guns().len(), 1);
-        assert!(driver::driven().is_empty());
-        let shown = toasts();
-        assert!(shown.iter().any(|t| t.contains("sinden.keys")), "{shown:?}");
 
         input_manager::deinit();
         driver::set_test_spawner(None);
