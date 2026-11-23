@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T16:47:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1868,12 +1868,21 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   scaled keep the other loops. No mip level built, no memory (the taps,
   runs and a row of texels in `Columns`). Still frames never take it
   (`Target::built_mips`, and a full-size `GL_LINEAR` quad's footprint is
-  below two). Tests `box_filtered_quads_draw_what_the_general_loop_draws`
+  below two). The quads take it before `rect_spans`
+  (`half_frame_box`, with `rect_spans`' conditions: flat color, blended
+  source-over, RGBA texels, more than one texel), not from its
+  `GL_LINEAR` branch: there the call slowed the code of its other loops
+  (`spans/game list`, which draws no half-size frame, 2 % more ARMv7
+  instructions per frame). Tests `box_filtered_quads_draw_what_the_general_loop_draws`
   (3,000 random images at two texels per pixel on whole, half and
   quarter pixels, clamped and tiled, tinted, clipped: what the general
   loop draws with the weights near 128 taken as 128 where the box loop
   draws, as it is elsewhere; most at 128 exactly; at most three steps
-  from the bilinear filter) and `average_is_lerp_texel_at_half_weight`.
+  from the bilinear filter; the weights are snapped by moving the
+  general loop's texel coordinates in test builds, not in
+  `Sampler::taps`, whose hook cost every linear loop of the test build
+  the insn guard counts 3 % on `triangles`) and
+  `average_is_lerp_texel_at_half_weight`.
   Measured with `bench_half_frame` (a whole half-size frame of carbon's
   system view at 1080p: a full-screen image, a band, three logos at
   their size, text; one thread): 17.63 M ARMv7 instructions before,

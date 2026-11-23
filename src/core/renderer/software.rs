@@ -2025,11 +2025,75 @@ impl Quad {
 /// `cols: None` draws on the general pixel loop only (see [`draw_quads`]).
 fn rect(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, q: &[Vertex], cols: Option<&mut Columns>) {
     with_quad(clip, cmd, q, t.prepare, t.built_mips, |quad, sampler| {
-        let fast = cols.is_some_and(|cols| rect_spans(t, cmd, quad, sampler, cols));
+        let fast = cols.is_some_and(|cols| flat_spans(t, cmd, quad, sampler, cols));
         if !fast {
             rect_general(t, cmd, quad, sampler);
         }
     });
+}
+
+/// [`rect_spans`], a half-size frame's quads trying [`half_frame_box`]
+/// first.
+fn flat_spans(
+    t: &mut Target<'_>,
+    cmd: &ListCmd,
+    quad: &Quad,
+    sampler: Option<&Sampler<'_>>,
+    cols: &mut Columns,
+) -> bool {
+    (t.built_mips && half_frame_box(t, cmd, quad, sampler, cols))
+        || rect_spans(t, cmd, quad, sampler, cols)
+}
+
+/// A half-size motion frame's image ([`Target::built_mips`]) at two
+/// texels per pixel on texel corners: the 2x2 box average
+/// ([`box_filter::draw`]), for the quads [`rect_spans`] would sample with
+/// `GL_LINEAR` from RGBA texels (a flat color blended source-over, more
+/// than one texel). Returns false (nothing drawn) for any other quad.
+///
+/// Called before [`rect_spans`], not from its `GL_LINEAR` branch: there,
+/// the call made the code of its other loops slower (2 % more
+/// instructions per frame on `spans/game list` under qemu-arm, which
+/// draws no half-size frame).
+fn half_frame_box(
+    t: &mut Target<'_>,
+    cmd: &ListCmd,
+    quad: &Quad,
+    sampler: Option<&Sampler<'_>>,
+    cols: &mut Columns,
+) -> bool {
+    let Some(sm) = sampler else {
+        return false;
+    };
+    let Texels::Rgba(p) = sm.texels else {
+        return false;
+    };
+    if !quad.flat
+        || !quad.linear
+        || (cmd.src, cmd.dst) != (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+        || !box_filter::candidate(quad)
+        || uniform_texel(sm, p, quad).is_some()
+    {
+        return false;
+    }
+    #[cfg(feature = "perf-stats")]
+    note_path(Timer::ImageLinear);
+    let (x0, x1) = (quad.px0.unsigned_abs(), quad.px1.unsigned_abs());
+    let (stride, top) = (t.stride, t.top);
+    let row = move |py: i32| {
+        let start = ((py - top) * stride).unsigned_abs();
+        start as usize + x0 as usize..start as usize + x1 as usize
+    };
+    box_filter::draw(
+        t.px,
+        row,
+        sm,
+        p,
+        quad,
+        quad.colors[0],
+        cmd.texture.as_ref().is_some_and(|t| t.is_opaque()),
+        cols,
+    )
 }
 
 /// Sets up the axis-aligned quad `q` of `cmd` drawn inside `clip` for its
@@ -2768,7 +2832,7 @@ fn rect_spans(
     }
     let c = quad.colors[0];
     let (x0, x1) = (quad.px0 as usize, quad.px1 as usize);
-    let (frame, stride, top, half_frame) = (&mut *t.px, t.stride, t.top, t.built_mips);
+    let (frame, stride, top) = (&mut *t.px, t.stride, t.top);
     let row = |py: i32| {
         let start = ((py - top) * stride) as usize;
         start + x0..start + x1
@@ -2905,23 +2969,8 @@ fn rect_spans(
                 return true;
             }
         };
-        // a half-size motion frame's images, two texels per pixel on
-        // texel corners: the 2x2 box average
-        if half_frame
-            && box_filter::candidate(quad)
-            && box_filter::draw(
-                frame,
-                row,
-                sm,
-                p,
-                quad,
-                c,
-                cmd.texture.as_ref().is_some_and(|t| t.is_opaque()),
-                cols,
-            )
-        {
-            return true;
-        }
+        // (a half-size frame's images at two texels per pixel took
+        // `half_frame_box` before)
         if linear::enabled() {
             cols.linear.draw(frame, row, sm, p, quad, c);
             return true;
@@ -3178,7 +3227,7 @@ fn gradient_spans(
                 flat: true,
                 ..*quad
             };
-            if !rect_spans(t, cmd, &band, sampler, cols) {
+            if !flat_spans(t, cmd, &band, sampler, cols) {
                 rect_general(t, cmd, &band, sampler);
             }
             py = end;
