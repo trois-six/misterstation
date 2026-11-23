@@ -5,21 +5,24 @@
  "tolerance": 0.01,
  "unit": "ARMv7 instructions per frame",
  "taken": {
-  "commit": "fd7ac5b7-dirty",
-  "at": "2026-11-21T09:58:40Z",
+  "commit": "e8bb5991",
+  "at": "2026-11-23T11:54:09Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "taken on the integrator's machine (the cloud seed counted differently: qemu 8.2's instruction log, no /dev/input watch); to be taken again at the end of the performance wave"
+  "note": "taken again after the performance pass 2 (e8bb5991) on the integrator's machine; a value that measured worse within tolerance keeps the previous one"
  },
  "values": {
-  "copy_from": 50611,
-  "sort_by_name": 62443888,
+  "copy_from": 48038,
+  "half/carousel": 12793805,
+  "knulli/row": 22543357,
+  "menu/carbon": 24324795,
+  "sort_by_name": 62443755,
   "spans/batocera game list": 25481346,
-  "spans/game grid": 13531893,
+  "spans/game grid": 13523702,
   "spans/game list": 11232169,
   "spans/system view": 16556480,
-  "static_frame": 494989,
+  "static_frame": 492741,
   "triangles": 105089949,
-  "video_update/argb": 172083,
-  "video_update/rgba": 1008891
+  "video_update/argb": 171880,
+  "video_update/rgba": 1006398
  }
 }

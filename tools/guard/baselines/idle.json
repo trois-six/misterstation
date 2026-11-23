@@ -5,13 +5,13 @@
  "tolerance": 0.25,
  "unit": "idle process",
  "taken": {
-  "commit": "fd7ac5b7-dirty",
-  "at": "2026-11-21T09:48:55Z",
+  "commit": "e8bb5991",
+  "at": "2026-11-23T11:51:31Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "taken on the integrator's machine (the cloud seed counted differently: qemu 8.2's instruction log, no /dev/input watch); to be taken again at the end of the performance wave"
+  "note": "taken again after the performance pass 2 (e8bb5991) on the integrator's machine; a value that measured worse within tolerance keeps the previous one"
  },
  "values": {
-  "cpu_ms_per_s": 28.0,
+  "cpu_ms_per_s": 24.0,
   "fds": 8,
   "rss_kb": 32020,
   "threads": 3,
