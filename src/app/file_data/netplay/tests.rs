@@ -55,16 +55,10 @@ fn arguments_of_each_mode() {
         "-netplaymode spectator -netplayport 55435 -netplayip 1.2.3.4 \
          -netplaysession abc_12 -netplaypass pass"
     );
-    // Batocera's text (a launch adds backslashes where it would run
-    // anything: `expand_command`)
-    o.ip = "1.2.3.4;reboot".to_owned();
-    o.session = "x'y".to_owned();
-    o.netplay_client_password = String::new();
-    assert_eq!(
-        argument(&o),
-        "-netplaymode spectator -netplayport 55435 -netplayip 1.2.3.4;reboot \
-         -netplaysession x'y"
-    );
+    // a host name
+    o.ip = "host-2.lan".to_owned();
+    o.session = "YWJjZGVmZ2hpams=".to_owned();
+    o.netplay_client_password = "p a s s".to_owned();
     let e = crate::app::file_data::expand_command("emulatorlauncher %NETPLAY%", |_| {
         Some(crate::app::file_data::PlaceholderValue::pieces(
             argument_pieces(&o, false),
@@ -73,8 +67,11 @@ fn arguments_of_each_mode() {
     assert_eq!(
         e.command,
         "emulatorlauncher -netplaymode spectator -netplayport 55435 -netplayip \
-         1.2.3.4\\;reboot -netplaysession x\\'y"
+         host-2.lan -netplaysession YWJjZGVmZ2hpams= -netplaypass \"p a s s\""
     );
+    // SEC-13: a room announcing anything else adds no argument at all
+    o.ip = "1.2.3.4;reboot".to_owned();
+    assert_eq!(argument(&o), "");
 }
 
 #[test]
@@ -124,6 +121,8 @@ fn launch_rules() {
     batocera(false);
     let client = LaunchGameOptions {
         net_play_mode: NetPlayMode::Client,
+        ip: "1.2.3.4".to_owned(),
+        port: 55435,
         ..LaunchGameOptions::default()
     };
     assert_eq!(
@@ -150,6 +149,18 @@ fn launch_rules() {
     // not for a game without netplay
     assert_eq!(
         resolve_launch_options(&game(&snes), client.clone()).net_play_mode,
+        NetPlayMode::Disabled
+    );
+    // nor for a room announcing what no emulator can be given (SEC-13)
+    assert_eq!(
+        resolve_launch_options(
+            &game(&nes),
+            LaunchGameOptions {
+                ip: "1.2.3.4 --appendconfig /tmp/x".to_owned(),
+                ..client.clone()
+            }
+        )
+        .net_play_mode,
         NetPlayMode::Disabled
     );
     // nor without an address
@@ -371,6 +382,131 @@ fn retroarch_arguments_of_each_mode() {
     system_conf::set("global.netplay.nickname", "");
 }
 
+/// SEC-13: the lobby is fetched over plain HTTP, so its rooms choose the
+/// address, port and relay session a launch would hand the emulator.
+#[test]
+fn hostile_rooms_are_refused() {
+    for host in [
+        "1.2.3.4",
+        "::1",
+        "fe80::1%eth0",
+        "host",
+        "host-2.lan",
+        "RetroArch.example.com.",
+    ] {
+        // a trailing dot ends with an empty label, as a host name cannot
+        assert_eq!(
+            is_valid_host(host),
+            host != "RetroArch.example.com." && host != "fe80::1%eth0",
+            "{host}"
+        );
+    }
+    for host in [
+        "",
+        " ",
+        "1.2.3.4 --appendconfig /tmp/x",
+        "1.2.3.4;reboot",
+        "$(reboot)",
+        "`reboot`",
+        "1.2.3.4\n--verbose",
+        "-L/tmp/x",
+        "a..b",
+        "a_b",
+        "host/../x",
+    ] {
+        assert!(!is_valid_host(host), "{host}");
+    }
+    assert!(is_valid_host(&"a".repeat(MAX_LABEL_LEN)));
+    assert!(!is_valid_host(&"a".repeat(MAX_LABEL_LEN + 1)));
+    assert!(!is_valid_host(&vec!["ab"; 100].join(".")));
+
+    // the relay session: RetroArch's base64 of a 12-byte identifier
+    for session in ["YWJjZGVmZ2hpams=", "abc_12", "a-b"] {
+        assert!(is_valid_session(session), "{session}");
+    }
+    for session in ["", " ", "a b", "a;b", "a$b", "a\"b", &"a".repeat(32)] {
+        assert!(!is_valid_session(session), "{session}");
+    }
+
+    assert!(is_valid_port(1) && is_valid_port(65535));
+    for port in [0, -1, 65536, i32::MAX, i32::MIN] {
+        assert!(!is_valid_port(port), "{port}");
+    }
+
+    // a joining launch takes them; hosting and a local game take nothing
+    // from the network
+    let hostile = LaunchGameOptions {
+        net_play_mode: NetPlayMode::Client,
+        ip: "1.2.3.4 --appendconfig /tmp/x".to_owned(),
+        port: 55435,
+        ..LaunchGameOptions::default()
+    };
+    assert!(!are_options_usable(&hostile));
+    assert!(are_options_usable(&LaunchGameOptions {
+        net_play_mode: NetPlayMode::Server,
+        ..hostile.clone()
+    }));
+    assert!(are_options_usable(&LaunchGameOptions {
+        net_play_mode: NetPlayMode::Disabled,
+        ..hostile.clone()
+    }));
+    let usable = |ip: &str, port, session: &str| {
+        are_options_usable(&LaunchGameOptions {
+            ip: ip.to_owned(),
+            port,
+            session: session.to_owned(),
+            ..hostile.clone()
+        })
+    };
+    assert!(usable("1.2.3.4", 55435, ""));
+    assert!(usable("1.2.3.4", 55435, "YWJjZGVmZ2hpams="));
+    assert!(!usable("1.2.3.4", 0, ""));
+    assert!(!usable("1.2.3.4", 70000, ""));
+    assert!(!usable("1.2.3.4", 55435, "x --appendconfig /tmp/x"));
+    // watching is checked as joining is
+    assert!(!are_options_usable(&LaunchGameOptions {
+        net_play_mode: NetPlayMode::Spectator,
+        ..hostile
+    }));
+}
+
+/// SEC-13: a hostile room reaching a launch adds no argument, and the
+/// hosting port of the settings is a port or nothing.
+#[test]
+fn hostile_values_add_no_argument() {
+    let _lock = crate::core::test_lock::lock();
+    system_conf::set("global.netplay.nickname", "Joe");
+    let client = |ip: &str, port, session: &str| LaunchGameOptions {
+        net_play_mode: NetPlayMode::Client,
+        ip: ip.to_owned(),
+        port,
+        session: session.to_owned(),
+        ..LaunchGameOptions::default()
+    };
+    let text = |o: &LaunchGameOptions, retroarch| {
+        crate::app::file_data::PlaceholderValue::pieces(argument_pieces(o, retroarch)).text()
+    };
+    for retroarch in [false, true] {
+        assert_eq!(text(&client("1.2.3.4 --flag", 55435, ""), retroarch), "");
+        assert_eq!(text(&client("1.2.3.4", 0, ""), retroarch), "");
+        assert_eq!(text(&client("1.2.3.4", 55435, "a b"), retroarch), "");
+        assert!(!text(&client("1.2.3.4", 55435, ""), retroarch).is_empty());
+    }
+    // the hosting port: `--port` left out when the setting holds no port
+    let host = LaunchGameOptions {
+        net_play_mode: NetPlayMode::Server,
+        ..LaunchGameOptions::default()
+    };
+    system_conf::set("global.netplay.port", "55435 --appendconfig /tmp/x");
+    assert_eq!(text(&host, true), "--host --nick Joe");
+    system_conf::set("global.netplay.port", "0");
+    assert_eq!(text(&host, true), "--host --nick Joe");
+    system_conf::set("global.netplay.port", "55435");
+    assert_eq!(text(&host, true), "--host --port 55435 --nick Joe");
+    system_conf::set("global.netplay.port", "");
+    system_conf::set("global.netplay.nickname", "");
+}
+
 #[test]
 fn plain_es_mode_launches() {
     let env = setup();
@@ -437,23 +573,34 @@ fn plain_es_mode_launches() {
         "MISTERSTATION Player"
     );
     // joining with the host's core: the command's own %CORE% switches, no
-    // `-emulator` / `-core` added; the lobby's address escaped (SEC-7)
-    set_pending(
-        &mario,
-        LaunchGameOptions {
-            net_play_mode: NetPlayMode::Client,
-            ip: "10.0.0.5;reboot".to_owned(),
-            port: 55435,
-            core: "nestopia".to_owned(),
-            ..LaunchGameOptions::default()
-        },
-    );
+    // `-emulator` / `-core` added
+    let join = |ip: &str| LaunchGameOptions {
+        net_play_mode: NetPlayMode::Client,
+        ip: ip.to_owned(),
+        port: 55435,
+        core: "nestopia".to_owned(),
+        ..LaunchGameOptions::default()
+    };
+    set_pending(&mario, join("10.0.0.5"));
     assert_eq!(
         mario.launch_command_in(true, tmp).command,
         format!(
-            "retroarch -L /cores/nestopia_libretro.so {rom} --connect 10.0.0.5\\;reboot \
+            "retroarch -L /cores/nestopia_libretro.so {rom} --connect 10.0.0.5 \
              --port 55435 --nick \"MISTERSTATION Player\""
         )
+    );
+    // SEC-13: a hostile room is refused, the game launches without netplay
+    // (and without `%NETPLAY%` added to its command)
+    let hostile = join("10.0.0.5 --appendconfig /tmp/x");
+    assert_eq!(
+        resolve_launch_options(&mario, hostile.clone()),
+        LaunchGameOptions::default()
+    );
+    set_pending(&mario, hostile);
+    assert_eq!(
+        mario.launch_command_in(true, tmp).command,
+        format!("retroarch -L /cores/fceumm_libretro.so {rom}"),
+        "the game's own core, no netplay argument"
     );
     // the startup game's command has no netplay
     assert_eq!(

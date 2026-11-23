@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T10:07:57Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -534,9 +534,10 @@ notes](batocera-installation.md) ("Netplay").
   option to watch a game nor to give a password: watching joins with
   `--connect` as Batocera's Windows build does (RetroArch's own
   `netplay_start_as_spectator` setting decides), a password stays
-  RetroArch's `netplay_password` setting. The lobby's address and session
-  are raw values (Batocera's text, SEC-7's escaping), the nickname is
-  written as `%GAMENAME%` is.
+  RetroArch's `netplay_password` setting. The address, port and session a
+  room announces are checked before they reach a command (SEC-13 below);
+  what reaches it goes in as one word, the nickname written as
+  `%GAMENAME%` is.
 * **Where they go**: at `%NETPLAY%`, else appended to the end of a
   RetroArch command that is one command (`complete_command`), as
   Batocera adds ` %NETPLAY%` to a command lacking it. A command placing
@@ -555,6 +556,29 @@ notes](batocera-installation.md) ("Netplay").
   (`--port` is left out: RetroArch's own port); joining through a relay
   lost the relay's session (Batocera's comment: "Should inject this into
   retroarch -> --mitm-session=ID"): `--mitm-session <id>` is added.
+* **The lobby's values are checked** (SEC-13, `netplay::are_options_usable`):
+  the address, port and relay session of a room come from the libretro
+  lobby, fetched over plain HTTP (`http://lobby.libretro.com/list/`), or
+  from a host answering the LAN discovery, so a lobby host, a host on the
+  network or anyone between chooses them, and Batocera put them into the
+  launch command as arguments: a room announcing the address
+  `1.2.3.4 --appendconfig /tmp/x` added arguments to RetroArch (and
+  SEC-7's escaping only kept them from running a second command). A room
+  is joined or watched only when its address is an IP address or a host
+  name (letters, digits, `.` and `-`, labels of 63 bytes at most, 253 in
+  all), its port a non-zero `u16` and its relay session RetroArch's
+  `mitm_session` shape (base64 characters, 31 bytes at most). A room
+  announcing anything else is logged
+  (`Netplay - refused: ... is not an address`) and left out of the lobby
+  and LAN lists (`gui_net_play::is_room_joinable`, a LAN answer without a
+  port is not a room at all); should such options reach a launch anyway,
+  the launch drops them and the game starts as a local game
+  (`resolve_launch_options`, `launch_template`, `argument_pieces`: no
+  argument, not even an added `%NETPLAY%`). `global.netplay.port` is read
+  the same way (`--port` left out when the setting holds anything else
+  than a port), and each value that does reach the command goes in as one
+  word (`Piece::name`, Batocera's `%GAMENAME%` text) on top of SEC-7's
+  escaping.
 * **Using `%NETPLAY%`** in `es_systems.cfg` (users): put it where the
   arguments go, e.g. `<command>retroarch -L
   ~/.config/retroarch/cores/fceumm_libretro.so %NETPLAY% %ROM%</command>`.
@@ -567,8 +591,13 @@ notes](batocera-installation.md) ("Netplay").
 * Tests (`file_data/netplay/tests.rs`): `retroarch_commands` (the
   commands taking netplay or not), `retroarch_arguments_of_each_mode`,
   `plain_es_mode_launches` (off: nothing changes; on: hosting, joining
-  with another core, an escaped address, the startup game, a MiSTer),
-  `plain_es_mode_netplay_placeholder`; each fails without its code.
+  with another core, a hostile room refused, the startup game, a MiSTer),
+  `plain_es_mode_netplay_placeholder`, `hostile_rooms_are_refused` (the
+  addresses, ports and sessions accepted and refused),
+  `hostile_values_add_no_argument` (no argument at all, the hosting port
+  of the settings); the lobby's own refusals in
+  `guis/gui_net_play/tests.rs` (`hostile_rooms_are_left_out`). Each fails
+  without its code.
 
 # Launching (`launch_game`)
 

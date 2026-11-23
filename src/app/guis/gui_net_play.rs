@@ -1,6 +1,7 @@
-//! The netplay lobby of a Batocera installation (Batocera 43.1's
-//! `GuiNetPlay`, feature R2 of the Batocera inventory), re-implemented
-//! from its behavior. Not part of RetroPie ES.
+//! The netplay lobby of a Batocera installation and of plain ES mode
+//! (Batocera 43.1's `GuiNetPlay`, feature R2 of the Batocera inventory),
+//! re-implemented from its behavior. Not part of RetroPie ES, never shown
+//! on a MiSTer (`netplay::is_offered`).
 //!
 //! CONNECT TO NETPLAY lists the RetroArch games open to join: the rooms
 //! of the libretro lobby (`global.netplay.lobby`, else
@@ -42,13 +43,17 @@
 //!   could make JOIN use the empty relay fields): 0;
 //! * the rooms were sorted with a comparator that is not a strict weak
 //!   ordering (undefined behavior of `std::sort`): a stable sort on the
-//!   same keys (same ROM first, then core here among the others).
+//!   same keys (same ROM first, then core here among the others);
+//! * the address, port and relay session of a room went into the launch
+//!   command as arguments, straight from a list fetched over plain HTTP
+//!   (SEC-13): a room announcing a value an emulator cannot be given
+//!   ([`is_room_joinable`]) is logged and left out of the list.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
-use crate::app::file_data::netplay::{LaunchGameOptions, NetPlayMode};
+use crate::app::file_data::netplay::{self, LaunchGameOptions, NetPlayMode};
 use crate::app::file_data::{FileDataRef, FileType};
 use crate::app::gamelist;
 #[cfg(not(test))]
@@ -234,6 +239,12 @@ pub fn parse_lobby(json: &str, only_relay: bool) -> Option<Vec<Room>> {
         if only_relay && room.host_method != 3 {
             continue;
         }
+        // SEC-13: the list comes over plain HTTP; a room announcing an
+        // address, a port or a relay session an emulator cannot be given
+        // is refused here, so that it is never shown nor joined
+        if !is_room_joinable(&room) {
+            continue;
+        }
         rooms.push(room);
     }
     Some(rooms)
@@ -270,6 +281,12 @@ pub fn parse_ad_packet(packet: &[u8], ip: &str) -> Option<Room> {
     let content = field(NETPLAY_HOST_LONGSTR_LEN);
     let subsystem_name = field(NETPLAY_HOST_LONGSTR_LEN);
     let has_password = be(12) != 0;
+    // SEC-13: the port is read from the answer of a host on the network
+    let port = i32::try_from(be(8)).unwrap_or(0);
+    if !netplay::is_valid_port(port) {
+        log::error!("GuiNetPlay - a LAN host announced {port} as its port");
+        return None;
+    }
     Some(Room {
         core_name: core,
         game_crc: format!("{:08X}", be(4)),
@@ -283,7 +300,7 @@ pub fn parse_ad_packet(packet: &[u8], ip: &str) -> Option<Room> {
         game_name: content,
         retroarch_version,
         core_version,
-        port: be(8) as i32,
+        port,
         // Batocera bug fixed: left uninitialized
         host_method: 0,
         ..Room::default()
@@ -947,6 +964,10 @@ impl State {
         let Some(file) = entry.file_data.clone() else {
             return;
         };
+        // SEC-13: the lists leave such a room out; the last barrier
+        if !is_room_joinable(&entry.room) {
+            return;
+        }
         let options = client_options(&entry.room);
 
         let mut msg_box = GuiSettings::new(tr("CONNECT TO NETPLAY"));
@@ -990,6 +1011,15 @@ impl State {
         );
         window::push_gui(gui_component::make(msg_box));
     }
+}
+
+/// Whether `room` can be joined: the address, port and relay session it
+/// announces are ones an emulator can be given
+/// ([`netplay::are_options_usable`], SEC-13). A room that cannot is
+/// logged once and left out of the list.
+#[must_use]
+pub fn is_room_joinable(room: &Room) -> bool {
+    netplay::are_options_usable(&client_options(room))
 }
 
 /// The launch options of joining `room`: its relay's address, port and

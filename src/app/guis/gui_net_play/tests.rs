@@ -15,7 +15,7 @@ const LOBBY: &str = r#"[
     "host_method": 3, "mitm_ip": "9.9.9.9", "mitm_port": 55000, "mitm_session": "s1",
     "has_password": true, "has_spectate_password": false, "fixed": true}},
   {"fields": {"username": "cyd", "game_name": "Unknown Game", "game_crc": "11111111",
-    "core_name": "Snes9x"}},
+    "core_name": "Snes9x", "ip": "3.3.3.3", "port": 55437}},
   {"nofields": 1}
 ]"#;
 
@@ -63,6 +63,52 @@ fn lobby_json() {
     assert_eq!(relay[0].username, "bob");
     assert!(parse_lobby("[{", false).is_none());
     assert_eq!(parse_lobby("{}", false).unwrap().len(), 0);
+}
+
+/// Rooms a lobby host (or a man in the middle: plain HTTP) can announce
+/// to add arguments to the launch command (SEC-13).
+const HOSTILE_LOBBY: &str = r#"[
+  {"fields": {"username": "eve", "game_name": "G", "core_name": "FCEUmm",
+    "ip": "1.2.3.4 --appendconfig /tmp/x", "port": 55435, "host_method": 0}},
+  {"fields": {"username": "eve", "game_name": "G", "core_name": "FCEUmm",
+    "ip": "1.2.3.4;reboot", "port": 55435, "host_method": 0}},
+  {"fields": {"username": "eve", "game_name": "G", "core_name": "FCEUmm",
+    "ip": "4.4.4.4", "port": 0, "host_method": 0}},
+  {"fields": {"username": "eve", "game_name": "G", "core_name": "FCEUmm",
+    "ip": "4.4.4.4", "port": 99999, "host_method": 0}},
+  {"fields": {"username": "eve", "game_name": "G", "core_name": "FCEUmm",
+    "ip": "4.4.4.4", "port": 55435, "host_method": 3, "mitm_ip": "5.5.5.5",
+    "mitm_port": 55000, "mitm_session": "s1 --appendconfig /tmp/x"}},
+  {"fields": {"username": "eve", "game_name": "G", "core_name": "FCEUmm",
+    "ip": "4.4.4.4", "port": 55435, "host_method": 3, "mitm_ip": "-L/tmp/x",
+    "mitm_port": 55000, "mitm_session": "s1"}},
+  {"fields": {"username": "ann", "game_name": "G", "core_name": "FCEUmm",
+    "ip": "4.4.4.4", "port": 55435, "host_method": 3, "mitm_ip": "relay.lan",
+    "mitm_port": 55000, "mitm_session": "YWJjZGVmZ2hpams="}}
+]"#;
+
+/// SEC-13: a room whose address, port or relay session an emulator cannot
+/// be given is left out of the list, so it is never shown nor joined; a
+/// room whose relay fields are sound is kept.
+#[test]
+fn hostile_rooms_are_left_out() {
+    let rooms = parse_lobby(HOSTILE_LOBBY, false).unwrap();
+    assert_eq!(rooms.len(), 1);
+    assert_eq!(rooms[0].username, "ann");
+    assert!(is_room_joinable(&rooms[0]));
+    // the fields the room does not use are not read: a relay room's own
+    // address is not the one a launch takes
+    let mut room = rooms[0].clone();
+    room.ip = "1.2.3.4 --flag".to_owned();
+    assert!(is_room_joinable(&room));
+    room.host_method = 0;
+    assert!(!is_room_joinable(&room));
+    // SHOW RELAY SERVER GAMES ONLY leaves them out too
+    assert_eq!(parse_lobby(HOSTILE_LOBBY, true).unwrap().len(), 1);
+    // a LAN host announcing no port
+    assert!(parse_ad_packet(&packet(DISCOVERY_RESPONSE_MAGIC, 1, 0, 0), "10.0.0.2").is_none());
+    assert!(parse_ad_packet(&packet(DISCOVERY_RESPONSE_MAGIC, 1, 99999, 0), "10.0.0.2").is_none());
+    assert!(parse_ad_packet(&packet(DISCOVERY_RESPONSE_MAGIC, 1, 55435, 0), "10.0.0.2").is_some());
 }
 
 fn packet(magic: u32, crc: u32, port: u32, password: u32) -> Vec<u8> {
