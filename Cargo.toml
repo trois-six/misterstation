@@ -66,9 +66,6 @@ mister-system = []
 # release adds it when the private crate is there
 # (scripts/sinden-driver.sh, `just build-mister`).
 sinden = ["dep:sinden-driver"]
-# Test support of `sinden`: the driver's fake sysfs tree (the gun
-# manager's Sinden tests), left out of the shipped binary.
-sinden-fake-sysfs = ["sinden", "sinden-driver/fake-sysfs"]
 # Linux image and bootloader update of the native updater
 # (src/app/mister/system/update/linux.rs): reads MiSTer's
 # linux_release_*.7z (LZMA2 + BCJ2) in pure Rust, no 7za.

@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T09:56:56Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:14:24Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -138,7 +138,6 @@ release workflow pins the commit it builds (`SINDEN_DRIVER_REF` in
 | `vulkan` | Vulkan renderer |
 | `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...) |
 | `sinden` | Native Sinden light gun driver (the private `sinden-driver` crate, see "Private dependencies"), run only while a Sinden is plugged; needs the user's key file (see `porting/sinden.md`). Not a default feature; `just verify-sinden` |
-| `sinden-fake-sysfs` | Test support of `sinden`: the driver's fake sysfs tree (the gun manager's Sinden tests) |
 | `mister-linux-update` | `mister-system` plus the Linux image and bootloader update (pure-Rust 7z) |
 | `pdf` | PDF manuals and magazines in the image viewer (hayro); PC and Raspberry Pi builds only |
 | `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`; `MISTERSTATION_PERF_TIMERS` adds the software renderer's timers, `MISTERSTATION_PERF_DUMP=n` logs every n-th frame's draw commands), see [the performance baseline](research/performance-baseline.md) |

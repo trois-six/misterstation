@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-23
+* **Update**: [development guide](development.md) "Feature flags" and [Sinden notes](porting/sinden.md): no `sinden-fake-sysfs` feature any more, the gun manager's Sinden tests build their tree with its own fake sysfs (`just verify-sinden` passes `sinden`).
 * **Update**: [input notes](porting/batocera-input.md) "Light guns (I12)": one gun per raw Sinden in every build (its nodes grouped by USB device, udev's node if it marks one, else the first node with absolute axes), the scan the native driver also uses; the tests; the hardware check narrowed to which node reports the axes first.
 * **Update**: [backend notes](porting/backend-native.md) "Layer cache": a frame saving into the cache counts as using it (no free between a save and the copy a few frames later, no zeroed reallocation of the frame-sized buffer; the alloc guard's `animated_frames_allocate_nothing` now moves the game grid on top, which the hidden-head drop keeps visible).
 * **Update**: [backend notes](porting/backend-native.md) "Half-size motion frames": the 2x2 box filter tried before `rect_spans` (`half_frame_box`) instead of from its `GL_LINEAR` branch, and its test's weight snapping moved from `Sampler::taps` to the general loop's coordinates (the insn guard's `spans/game list` and `triangles` back to their baselines).

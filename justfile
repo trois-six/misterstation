@@ -185,9 +185,9 @@ verify-sinden:
     set -euo pipefail
     # the override after the subcommand: see scripts/sinden-driver.sh
     cfg=$(scripts/sinden-driver.sh --config)
-    cargo clippy "$cfg" --all-targets --features sinden-fake-sysfs -- -D warnings
+    cargo clippy "$cfg" --all-targets --features sinden -- -D warnings
     cargo clippy "$cfg" --all-targets --no-default-features --features {{mister_host_features}},sinden -- -D warnings
-    cargo test "$cfg" --lib --features sinden-fake-sysfs sinden
+    cargo test "$cfg" --lib --features sinden sinden
 
 # The test suite includes the Linux image extractor's fixture test
 # (tests/mister_linux_7z.rs), which needs `mister-linux-update`.
