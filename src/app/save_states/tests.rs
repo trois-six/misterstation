@@ -935,3 +935,200 @@ fn a_monitor_given_comes_before_the_state_arguments() {
     reset();
     unload_systems();
 }
+
+#[test]
+fn retroarch_layout_arguments() {
+    let config = Rc::new(SaveStateConfig::retroarch());
+    assert!(config.racommands && config.incremental && config.autosave);
+    let ctx = SetupContext {
+        other_emulator: true,
+        supports_incremental: true,
+        next_slot: 3,
+        incremental_setting: true,
+        use_current_slot: false,
+    };
+    let state = |slot: i32, file: &str| {
+        let mut s = SaveState::pseudo(slot);
+        s.file_name = file.to_owned();
+        s.config = Some(config.clone());
+        s
+    };
+    // RetroArch loads its auto state: `-autosave 1`, never `-state_file`,
+    // no emulator switch
+    let args = state(SLOT_AUTO, "/s/G.state.auto").setup_save_state(&ctx);
+    assert_eq!(args.to_command_line(), "-autosave 1 -state_slot 3");
+    assert_eq!(args.emulator_core, None);
+    assert_eq!(
+        state(1, "/s/G.state1")
+            .setup_save_state(&ctx)
+            .to_command_line(),
+        "-state_slot 3 -autosave 1"
+    );
+    let not_incremental = SetupContext {
+        incremental_setting: false,
+        ..ctx
+    };
+    assert_eq!(
+        state(1, "/s/G.state1")
+            .setup_save_state(&not_incremental)
+            .to_command_line(),
+        "-state_slot 1 -autosave 1"
+    );
+    assert_eq!(
+        state(1, "").setup_save_state(&not_incremental).to_command_line(),
+        "-state_slot 1"
+    );
+    // no file side for pseudo states, the auto save or another layout
+    assert_eq!(state(SLOT_AUTO, "/s/G.state.auto").setup_retroarch_files(&ctx), None);
+    assert_eq!(SaveState::pseudo(SLOT_NEW_GAME).setup_retroarch_files(&ctx), None);
+    let mut other = state(1, "/s/G.state1");
+    other.config = Some(Rc::new(layout(
+        r#"<emulator name="libretro" file="{{romfilename}}.state{{slot}}"/>"#,
+    )));
+    assert_eq!(other.setup_retroarch_files(&ctx), None);
+}
+
+/// The text of a file, `None` when it does not exist.
+fn read(path: &str) -> Option<String> {
+    fs::read_to_string(path).ok()
+}
+
+#[test]
+fn batocera_retroarch_layout_copies_states_around_a_launch() {
+    let env = setup();
+    reset();
+    env.write("snes/Mario.nes", "");
+    let systems = load_systems(
+        &env,
+        &[(
+            "snes",
+            "<emulators><emulator name=\"libretro\" command=\"emulatorlauncher -system %SYSTEM% -rom %ROM%\">\
+             <cores><core default=\"true\">snes9x</core></cores></emulator></emulators>",
+        )],
+    );
+    let mario = game(&systems[0], "Mario");
+    let rom = crate::core::utils::file_system_util::get_escaped_path(mario.get_path());
+    let base = format!("emulatorlauncher -system snes -rom {rom}");
+
+    // plain ES mode without es_savestates.cfg: no save states, nothing done
+    assert!(!is_enabled(&mario));
+    prepare_launch(&mario);
+
+    // a Batocera installation without es_savestates.cfg: Batocera's
+    // built-in RetroArch layout
+    crate::core::installation::set_batocera_for_test(true);
+    reset();
+    let saves = SaveStateConfig::retroarch().get_directory("snes");
+    touch(
+        &saves,
+        &[
+            "Mario.state",
+            "Mario.state1",
+            "Mario.state1.png",
+            "Mario.state.auto",
+            "Mario.state.auto.png",
+        ],
+    );
+    let file = |name: &str| format!("{saves}/{name}");
+    assert!(is_enabled(&mario));
+    assert_eq!(get_save_states(&mario).len(), 3);
+    let slot = |n: i32| {
+        (*get_save_states(&mario)
+            .into_iter()
+            .find(|s| s.slot == n)
+            .unwrap())
+        .clone()
+    };
+
+    // slot 0, incremental: RetroArch loads the auto state and saves into
+    // the next free slot
+    launch_from(&mario, slot(0));
+    take_launched_for_tests();
+    assert_eq!(
+        mario.launch_command().command,
+        format!("{base} -state_slot 2 -autosave 1")
+    );
+    prepare_launch(&mario);
+    assert_eq!(read(&file("Mario.state.auto")).as_deref(), Some("Mario.state"));
+    assert_eq!(
+        read(&file("Mario.state.auto.bak")).as_deref(),
+        Some("Mario.state.auto")
+    );
+    assert_eq!(read(&file("Mario.state.auto.png")), None);
+    assert_eq!(
+        read(&file("Mario.state.auto.png.bak")).as_deref(),
+        Some("Mario.state.auto.png")
+    );
+    assert_eq!(read(&file("Mario.state2")).as_deref(), Some("Mario.state"));
+    // the game ends without saving: the copy in slot 2 goes, the auto
+    // state and its screenshot come back
+    fs::write(file("Mario.state.auto"), "written by RetroArch").unwrap();
+    on_game_ended(&mario);
+    assert_eq!(read(&file("Mario.state2")), None);
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state.auto")
+    );
+    assert_eq!(
+        read(&file("Mario.state.auto.png")).as_deref(),
+        Some("Mario.state.auto.png")
+    );
+    assert_eq!(read(&file("Mario.state.auto.bak")), None);
+    assert_eq!(read(&file("Mario.state.auto.png.bak")), None);
+
+    // the game saved into slot 2: kept
+    launch_from(&mario, slot(0));
+    take_launched_for_tests();
+    prepare_launch(&mario);
+    fs::write(file("Mario.state2"), "saved in the game").unwrap();
+    on_game_ended(&mario);
+    assert_eq!(
+        read(&file("Mario.state2")).as_deref(),
+        Some("saved in the game")
+    );
+
+    // not incremental: the state's own slot, no copy to a new slot
+    crate::core::system_conf::set("global.incrementalsavestates", "0");
+    launch_from(&mario, slot(1));
+    take_launched_for_tests();
+    assert_eq!(
+        mario.launch_command().command,
+        format!("{base} -state_slot 1 -autosave 1")
+    );
+    prepare_launch(&mario);
+    assert_eq!(read(&file("Mario.state.auto")).as_deref(), Some("Mario.state1"));
+    assert_eq!(read(&file("Mario.state3")), None);
+    on_game_ended(&mario);
+    assert_eq!(
+        read(&file("Mario.state.auto")).as_deref(),
+        Some("Mario.state.auto")
+    );
+    crate::core::system_conf::set("global.incrementalsavestates", "");
+
+    // a plain launch: nothing copied
+    prepare_launch(&mario);
+    assert_eq!(read(&file("Mario.state.auto.bak")), None);
+    on_game_ended(&mario);
+
+    // with es_savestates.cfg (Batocera 43.1 installs one): its layouts,
+    // `-state_file`, no copies
+    let user_es = crate::core::paths::get().user_emulation_station.clone();
+    fs::create_dir_all(&user_es).unwrap();
+    fs::write(
+        format!("{user_es}/es_savestates.cfg"),
+        r#"<savestates><emulator name="libretro" directory="{{system}}" file="{{romfilename}}.state{{slot}}"
+           autosave="true" autosave_file="{{romfilename}}.state.auto" incremental="true"/></savestates>"#,
+    )
+    .unwrap();
+    reset();
+    launch_from(&mario, slot(0));
+    take_launched_for_tests();
+    assert!(mario.launch_command().command.contains(" -state_file "));
+    prepare_launch(&mario);
+    assert_eq!(read(&file("Mario.state.auto.bak")), None);
+    on_game_ended(&mario);
+
+    crate::core::installation::set_batocera_for_test(false);
+    reset();
+    unload_systems();
+}

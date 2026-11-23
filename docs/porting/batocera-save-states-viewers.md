@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -20,6 +20,9 @@ sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp (SAVESTATES rows, VIEW USER MANUAL)" }
   - { id: b-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: "Batocera FileData.cpp (getFileMedias, launch)" }
   - { id: b-vc, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/ViewController.cpp, title: "Batocera ViewController.cpp (image viewer system)" }
+  - { id: b43-ss, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/SaveState.cpp, title: "Batocera 43.1 SaveState.cpp (setupSaveState, onGameEnded)" }
+  - { id: b43-ssconfig, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/SaveStateConfigFile.cpp, title: "Batocera 43.1 SaveStateConfigFile.cpp (Default, getSaveStateConfigs)" }
+  - { id: b43-linux, resource: https://github.com/batocera-linux/batocera.linux/blob/batocera-43.1/package/batocera/emulationstation/batocera-emulationstation/batocera-emulationstation.mk, title: "batocera.linux 43.1 batocera-emulationstation.mk (installs es_savestates.cfg)" }
   - { id: main-fileio, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp, title: "Main_MiSTer file_io.cpp (FileGenerateSavestatePath)" }
   - { id: main-userio, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/user_io.cpp, title: "Main_MiSTer user_io.cpp (process_ss)" }
   - { id: hayro, resource: https://github.com/LaurenzV/hayro, title: "hayro, a pure-Rust PDF rasterizer" }
@@ -67,8 +70,9 @@ the core, `defaultCoreDirectory` for the default core.
 
 Gate-file: without the file there are no save states. Batocera falls back
 to a built-in RetroArch layout and copies states around launches
-(`racommands`); MiSTerStation never does (decision K1), so none of that
-code exists.
+(`racommands`)[^b43-ssconfig]; MiSTerStation does so **on a Batocera
+installation only** (the owner's decision of 2026-11-21, "RetroArch
+layout" below), never on a MiSTer nor in plain ES mode (decision K1).
 
 On a MiSTer the layout is Main_MiSTer's own[^main-fileio][^main-userio]:
 `/media/fat/savestates/<core>/<rom stem>_<1..4>.ss`, slot 1 read from
@@ -129,6 +133,50 @@ INCREMENT). A state of another emulator or core launches with that
 emulator's command (`LaunchPlaceholders::emulator_core`). After the game
 (`on_game_ended`) an incremental layout is renumbered and the folders
 listed again, if they were listed before.
+
+## RetroArch layout (Batocera installation)
+
+The owner's decision (2026-11-21): on a Batocera installation, Batocera
+43.1's RetroArch save-state file handling[^b43-ss]. It belongs to
+Batocera's built-in layout (`SaveStateConfig::Default()`,
+`SaveStateConfig::retroarch` here: `<saves>/<system>/<rom>.state<n>`
+and `.png`, auto save `<rom>.state.auto`, incremental slots,
+`racommands`), which serves every system when `es_savestates.cfg` is
+missing. Batocera 43.1 installs its own `es_savestates.cfg` in
+`/usr/share/emulationstation`[^b43-linux] (its `libretro` layout has no
+`racommands`), so, as in Batocera, the copies only run on an
+installation whose file was removed.
+
+* Arguments (`SaveState::setup_save_state`): RetroArch loads its auto
+  state, so a state of this layout never gets `-state_file`: the auto
+  save `-autosave 1 -state_slot <next>`; a slot `-state_slot <next>`
+  (incremental) or `-state_slot <slot>`, then ` -autosave 1` when the
+  state has a file (Batocera's order); no `-emulator` / `-core` switch.
+* Files, right before the command runs (`save_states::prepare_launch`,
+  `SaveState::setup_retroarch_files`): `<rom>.state.auto` and its `.png`
+  renamed `.bak` (an older `.bak` removed), the chosen state copied over
+  `<rom>.state.auto`; with incremental slots, also copied to the next
+  free slot (unless it is the slot right after the chosen one) and its
+  MD5 kept.
+* After the game (`save_states::on_game_ended`,
+  `RetroArchFiles::on_game_ended`): the next slot's copy removed when its
+  MD5 did not change (the player did not save), the auto state and its
+  `.png` removed and their `.bak` renamed back; then the incremental
+  slots renumbered as for every layout.
+* Batocera bug fixed: the backup was made for any state but the auto
+  save while the restoration skips negative slots, so a START NEW GAME of
+  this layout would have lost the auto state; the copies are made for
+  real slots only (Batocera's pseudo states never carry the layout, so
+  nothing observable changes).
+* Cost: on a Batocera installation without `es_savestates.cfg`, a launch
+  from a state copies the state file (once, twice with incremental
+  slots), renames two files and reads two MD5s after the game. Elsewhere
+  `prepare_launch` returns after one flag test (no file read).
+* Tests (`save_states/tests.rs`): `retroarch_layout_arguments`,
+  `batocera_retroarch_layout_copies_states_around_a_launch` (plain ES
+  mode: nothing; the copies, the unchanged new slot removed, a saved one
+  kept, the auto state and its screenshot restored, non-incremental
+  slots, a plain launch, `es_savestates.cfg` present: no copies).
 
 MiSTer: MGL cannot load a state. Main maps the game's `.ss` files into the
 core's memory when the game loads (`process_ss`[^main-userio]); the
@@ -241,7 +289,7 @@ never enables it (decision).
 
 | Batocera | MiSTerStation | Why |
 |---|---|---|
-| Built-in RetroArch layout without `es_savestates.cfg`, state files copied over RetroArch's auto state, MD5 checks | no layout without the file; nothing copied (the copies and MD5 checks of a launch are left out until the owner decides on them) | decision K1; E7 |
+| Built-in RetroArch layout without `es_savestates.cfg`, state files copied over RetroArch's auto state, MD5 checks | as Batocera on a Batocera installation; elsewhere no layout without the file and nothing copied | decision K1; the owner's decision of 2026-11-21 |
 | Arguments appended to every command | appended on a Batocera installation (K6); elsewhere `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` placeholders | ES commands are never changed (E7) |
 | States in temporary files, pages extracted to `/tmp` | pages rendered in memory, three at most | RAM on a MiSTer |
 | PDF through poppler's tools | `hayro`, feature `pdf` | decision: PC / Pi only; no external tool |
@@ -262,6 +310,9 @@ never enables it (decision).
   can be deleted, as the help prompts say.
 * CBZ pages were the `.jpg` entries only: every picture type is a page.
 * A zooms on every picture but the ZOOM prompt showed for documents only.
+* The RetroArch layout backed RetroArch's auto state up for a START NEW
+  GAME but restored it for real slots only: the copies are made for real
+  slots only.
 
 # Wiring
 
@@ -271,7 +322,7 @@ Where the save states and viewers reach the application:
 |---|---|
 | `es_main::register_save_states_and_viewers`, next to `register_game_options` | `save_states::register` and `gui_image_viewer::register`: two pointers at startup |
 | `FileData::launch_command_in` | `LaunchPlaceholders`: a picked state of another emulator or core launches with that one's command (`emulator_core`, a test of the picked state only); `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` expanded when the command holds them (listed in `expand_command`'s table), and on a Batocera installation a ` %STATE_ARGS%` appended to a template without them when the launch has arguments (`LaunchPlaceholders::has_arguments`); empty in the stored startup command (LAUNCH THIS GAME AT STARTUP), whose Batocera counterpart has no save-state arguments |
-| `FileData::launch_game` | `on_game_ended` after the game, before `game-end`, for commands and MiSTer cores alike (Batocera's order) |
+| `FileData::launch_game` | `prepare_launch` once the command is built (Batocera installation, RetroArch layout: the state copies); `on_game_ended` after the game, before `game-end`, for commands and MiSTer cores alike (Batocera's order) |
 | `ViewController::launch_ex`, after the "isn't a game" check | an image viewer system's item opens (`open_item`) instead of launching |
 | `GuiGameOptions` | a GAME MEDIA group first (`game_media_entries`: each entry opens its viewer, then the menu closes); in GAME, SAVESTATES instead of LAUNCH when the game keeps save states (the SAVESTATE MANAGER, then the menu closes)[^b-options] |
 | `gui_image_viewer::cbz` | reads the archive with the shared zip reader (`core::utils::zip`, [core utilities](core-utils.md)): only the central directory is kept, pages (entry indexes) are read one at a time, checked against their CRC and size, at most one byte past the declared size is inflated, a page over 64 MiB is refused unread |
@@ -332,3 +383,6 @@ game has).
 [^main-userio]: Main_MiSTer user_io.cpp (process_ss)
 [^hayro]: hayro, a pure-Rust PDF rasterizer
 [^b-options]: Batocera GuiGameOptions.cpp (GAME MEDIA, SAVESTATES)
+[^b43-ss]: Batocera 43.1 SaveState.cpp (setupSaveState, onGameEnded)
+[^b43-ssconfig]: Batocera 43.1 SaveStateConfigFile.cpp (Default, getSaveStateConfigs)
+[^b43-linux]: batocera.linux 43.1 batocera-emulationstation.mk (installs es_savestates.cfg)

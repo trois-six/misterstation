@@ -16,7 +16,9 @@
 //! Two modes, decided per game:
 //!
 //! * **Emulators** (ES's `<command>`): Batocera's behavior, with the
-//!   layouts of `es_savestates.cfg` (no file, no save states). A launch
+//!   layouts of `es_savestates.cfg` (no file, no save states; on a
+//!   Batocera installation, Batocera's built-in RetroArch layout and its
+//!   file copies around the game, [`prepare_launch`]). A launch
 //!   from a state reaches the command through placeholders (E7: ES
 //!   commands are never changed): `%STATE_SLOT%`, `%STATE_FILE%`,
 //!   `%AUTOSAVE%` and `%STATE_ARGS%` (Batocera's `emulatorlauncher`
@@ -49,7 +51,9 @@ use std::rc::Rc;
 
 use self::config::SaveStateConfig;
 use self::repository::SaveStateRepository;
-use self::state::{LaunchArgs, SLOT_AUTO, SLOT_NEW_GAME, SLOT_NONE, SaveState, SetupContext};
+use self::state::{
+    LaunchArgs, RetroArchFiles, SLOT_AUTO, SLOT_NEW_GAME, SLOT_NONE, SaveState, SetupContext,
+};
 use crate::app::file_data::{FileData, FileDataRef, FileType, PlaceholderValue};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister;
@@ -74,6 +78,9 @@ thread_local! {
     /// The state the next launch of a game uses (Batocera's
     /// `LaunchGameOptions::saveStateInfo`): its path, the state.
     static PENDING: RefCell<Option<(String, SaveState)>> = const { RefCell::new(None) };
+    /// The files the running game's launch changed (RetroArch layout of a
+    /// Batocera installation): the game's path, them.
+    static RETROARCH_FILES: RefCell<Option<(String, RetroArchFiles)>> = const { RefCell::new(None) };
     /// Tests: games with a `<mister>` spec are MiSTer games.
     #[cfg(test)]
     static FORCE_MISTER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -297,6 +304,7 @@ pub fn reset() {
     REPOSITORIES.with(|r| r.borrow_mut().clear());
     MISTER_DIRS.with(|d| d.borrow_mut().clear());
     PENDING.with(|p| p.borrow_mut().take());
+    RETROARCH_FILES.with(|f| f.borrow_mut().take());
     config::reset();
 }
 
@@ -385,8 +393,13 @@ pub fn launch_args(source: &FileData) -> LaunchArgs {
         return LaunchArgs::default();
     };
     let state = launch_state(source);
-    let repo = repo.borrow();
-    let ctx = SetupContext {
+    let ctx = setup_context(source, &state, &repo.borrow());
+    state.setup_save_state(&ctx)
+}
+
+/// What `setupSaveState` needs to know of `source` and its states.
+fn setup_context(source: &FileData, state: &SaveState, repo: &SaveStateRepository) -> SetupContext {
+    SetupContext {
         other_emulator: state.config.as_ref().is_some_and(|c| {
             !c.is_active_config(&source.get_emulator(true), &source.get_core(true))
         }),
@@ -397,8 +410,35 @@ pub fn launch_args(source: &FileData) -> LaunchArgs {
         next_slot: repo.get_next_free_slot(source.get_path(), state.config.as_deref()),
         incremental_setting: incremental_setting(),
         use_current_slot: use_current_slot_setting(),
+    }
+}
+
+/// Right before a command runs (Batocera does it while building the
+/// command): the file copies of a launch from a state of Batocera's
+/// built-in RetroArch layout (`SaveState::setup_retroarch_files`), undone
+/// by [`on_game_ended`]. That layout exists on a Batocera installation
+/// only, without `es_savestates.cfg`: elsewhere (plain ES mode, MiSTer)
+/// and for every other layout, nothing is read or written.
+pub fn prepare_launch(game: &FileDataRef) {
+    if !crate::core::installation::is_batocera() || config::is_enabled() {
+        return;
+    }
+    let source = game.get_source_file_data();
+    if is_mister_game(&source) {
+        return;
+    }
+    let Some(repo) = repository(&source) else {
+        return;
     };
-    state.setup_save_state(&ctx)
+    let state = launch_state(&source);
+    if !state.racommands() {
+        return;
+    }
+    let ctx = setup_context(&source, &state, &repo.borrow());
+    let files = state.setup_retroarch_files(&ctx);
+    RETROARCH_FILES.with(|f| {
+        *f.borrow_mut() = files.map(|files| (source.get_path().to_owned(), files));
+    });
 }
 
 /// The save-state placeholders of a game's `<command>` (E7), computed on
@@ -482,9 +522,9 @@ impl<'a> LaunchPlaceholders<'a> {
 }
 
 /// The end of a game (`SaveState::onGameEnded`, then the repository's
-/// `refresh`): an incremental layout's slots are renumbered, the folders
-/// listed again when they were listed before. Nothing for a game without
-/// save states.
+/// `refresh`): the RetroArch layout's files put back ([`prepare_launch`]),
+/// an incremental layout's slots renumbered, the folders listed again
+/// when they were listed before. Nothing for a game without save states.
 pub fn on_game_ended(game: &FileDataRef) {
     let source = game.get_source_file_data();
     let chosen = PENDING.with(|p| {
@@ -494,6 +534,18 @@ pub fn on_game_ended(game: &FileDataRef) {
             _ => None,
         }
     });
+
+    // the RetroArch layout's files put back (`SaveState::onGameEnded`)
+    let files = RETROARCH_FILES.with(|f| {
+        let mut f = f.borrow_mut();
+        match f.as_ref() {
+            Some((path, _)) if path == source.get_path() => f.take().map(|(_, files)| files),
+            _ => None,
+        }
+    });
+    if let Some(files) = files {
+        files.on_game_ended();
+    }
 
     if is_mister_game(&source) {
         // a first state may have created the core's folder

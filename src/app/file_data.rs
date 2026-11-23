@@ -1574,6 +1574,10 @@ impl FileData {
         if mister_spec.is_none() && command.is_empty() {
             return false;
         }
+        if mister_spec.is_none() {
+            // Batocera installation: the RetroArch layout's state copies
+            crate::app::save_states::prepare_launch(self);
+        }
 
         // Batocera (T1): the screen reader is silenced (`say(" ")`)
         crate::core::text_to_speech::stop();

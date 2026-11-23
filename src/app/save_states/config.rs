@@ -24,10 +24,16 @@
 //! the `saves` folder (`core::paths`).
 //!
 //! Gate-file: without `es_savestates.cfg` there are no save states.
-//! Batocera then falls back to a built-in RetroArch layout; MiSTerStation
-//! never does (owner's decision K1), so a missing file costs one failed
-//! `stat` per folder, once per run. The file is parsed once, on the first
-//! question; the configurations of a system are computed once.
+//! Batocera then falls back to a built-in RetroArch layout
+//! ([`SaveStateConfig::retroarch`], `racommands`); MiSTerStation does so
+//! **on a Batocera installation only** (the owner's decision of
+//! 2026-11-21; never on a MiSTer nor in plain ES mode, decision K1), so
+//! elsewhere a missing file costs one failed `stat` per folder, once per
+//! run. Batocera 43.1 installs its own `es_savestates.cfg` in
+//! `/usr/share/emulationstation`, so the built-in layout only serves a
+//! Batocera installation whose file is missing, as in Batocera. The file
+//! is parsed once, on the first question; the configurations of a system
+//! are computed once.
 //!
 //! On a MiSTer the layout is Main_MiSTer's own, built in:
 //! [`SaveStateConfig::mister`].
@@ -37,7 +43,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::app::system_data::EmulatorData;
-use crate::core::paths;
+use crate::core::{installation, paths};
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 use crate::core::utils::string_util;
@@ -190,6 +196,10 @@ pub struct SaveStateConfig {
     pub emulator: String,
     pub core: String,
 
+    /// `racommands`: the built-in RetroArch layout, whose launches copy
+    /// the state over RetroArch's auto state (`state::RetroArchFiles`).
+    pub racommands: bool,
+
     /// MiSTer: the last slot (Main keeps four); 0 for no limit.
     pub last_slot: i32,
     /// MiSTer: the name Main reads slot 1 from when the numbered file is
@@ -223,6 +233,7 @@ impl Default for SaveStateConfig {
             incremental: false,
             emulator: String::new(),
             core: String::new(),
+            racommands: false,
             last_slot: 0,
             first_slot_fallback: String::new(),
             core_configs: Vec::new(),
@@ -242,6 +253,29 @@ pub const MISTER_SAVESTATES_DIR: &str = "/media/fat/savestates";
 pub const MISTER_SLOTS: i32 = 4;
 
 impl SaveStateConfig {
+    /// `SaveStateConfig::Default()`: Batocera's built-in RetroArch layout,
+    /// used for every system of a Batocera installation without
+    /// `es_savestates.cfg`: `<saves>/<system>/<rom>.state<n>` and its
+    /// `.png`, the auto save `<rom>.state.auto`, incremental slots, and
+    /// RetroArch's own commands (`racommands`).
+    pub fn retroarch() -> Self {
+        let mut c = Self {
+            directory: "{{system}}".to_owned(),
+            file: "{{romfilename}}.state{{slot}}".to_owned(),
+            image: "{{romfilename}}.state{{slot}}.png".to_owned(),
+            nofileextension: true,
+            firstslot: 0,
+            incremental: true,
+            autosave: true,
+            autosave_file: "{{romfilename}}.state.auto".to_owned(),
+            autosave_image: "{{romfilename}}.state.auto.png".to_owned(),
+            racommands: true,
+            ..Self::default()
+        };
+        c.setup_reg_ex();
+        c
+    }
+
     /// Main_MiSTer's layout (`FileGenerateSavestatePath`): the states of
     /// `core` in `<root>/<core>/<rom stem>_<1..4>.ss`, slot 1 read from
     /// `<rom stem>.ss` when `_1` is missing; no screenshots, no auto-save,
@@ -540,6 +574,8 @@ thread_local! {
     static INSTANCE: RefCell<Option<Rc<SaveStateConfigFile>>> = const { RefCell::new(None) };
     /// `_cache`: the layouts of each system, by name.
     static CACHE: RefCell<HashMap<String, Vec<Rc<SaveStateConfig>>>> = RefCell::new(HashMap::new());
+    /// `SaveStateConfig::Default()`'s `_default`: made on first use.
+    static RETROARCH_DEFAULT: std::cell::OnceCell<Rc<SaveStateConfig>> = const { std::cell::OnceCell::new() };
 }
 
 /// `SaveStateConfigFile::Instance()`.
@@ -572,6 +608,9 @@ pub fn get_save_state_configs(
         let emulator = default_emulator();
         let core = default_core(&emulator);
         file.configs_for(system_name, emulators, &emulator, &core)
+    } else if installation::is_batocera() {
+        // Batocera's built-in layout, one for every system (its `_default`)
+        vec![RETROARCH_DEFAULT.with(|d| d.get_or_init(|| Rc::new(SaveStateConfig::retroarch())).clone())]
     } else {
         Vec::new()
     };

@@ -7,10 +7,10 @@
 //! arguments to every command (its `emulatorlauncher` protocol), and with
 //! its built-in RetroArch layout (`racommands`) copies the chosen state
 //! over RetroArch's auto state, backs files up and compares MD5s after
-//! the game. MiSTerStation never changes an ES command (E7) and has no
-//! built-in layout (K1): the same values are offered as `<command>`
-//! placeholders ([`LaunchArgs`]) and no file is copied around a launch.
-
+//! the game ([`RetroArchFiles`]). MiSTerStation never changes an ES
+//! command (E7): the same values are offered as `<command>` placeholders
+//! ([`LaunchArgs`]). The built-in layout, and so the copies, exist on a
+//! Batocera installation only (`config::get_save_state_configs`).
 use std::rc::Rc;
 
 use super::config::SaveStateConfig;
@@ -177,6 +177,9 @@ pub struct LaunchArgs {
     /// `-emulator` / `-core`: the state belongs to another emulator or
     /// core than the game's current one.
     pub emulator_core: Option<(String, String)>,
+    /// `-autosave` written after `-state_slot` (the RetroArch layout's
+    /// `-state_slot <n> -autosave 1`, Batocera's order).
+    pub autosave_after_slot: bool,
 }
 
 impl LaunchArgs {
@@ -197,11 +200,17 @@ impl LaunchArgs {
     /// (`file_data::expand_command`).
     pub fn to_pieces(&self) -> Vec<Piece> {
         let mut parts: Vec<String> = Vec::new();
-        if let Some(autosave) = self.autosave {
-            parts.push(format!("-autosave {}", i32::from(autosave)));
+        let autosave = self
+            .autosave
+            .map(|autosave| format!("-autosave {}", i32::from(autosave)));
+        if !self.autosave_after_slot {
+            parts.extend(autosave.clone());
         }
         if let Some(slot) = self.state_slot {
             parts.push(format!("-state_slot {slot}"));
+        }
+        if self.autosave_after_slot {
+            parts.extend(autosave);
         }
         let mut pieces = vec![Piece::literal(parts.join(" "))];
         if let Some(file) = &self.state_file {
@@ -232,14 +241,22 @@ pub struct SetupContext {
 }
 
 impl SaveState {
-    /// `setupSaveState(game, command)` without the RetroArch
-    /// (`racommands`) branches: what the launch adds.
+    /// The state's layout is Batocera's built-in RetroArch one
+    /// (`racommands`).
+    pub fn racommands(&self) -> bool {
+        self.config.as_ref().is_some_and(|c| c.racommands)
+    }
+
+    /// `setupSaveState(game, command)`: what the launch adds (the files
+    /// of the RetroArch layout are [`setup_retroarch_files`](Self::setup_retroarch_files)).
     pub fn setup_save_state(&self, ctx: &SetupContext) -> LaunchArgs {
         let mut args = LaunchArgs::default();
+        let racommands = self.racommands();
 
         // Savestate has core information ? Setup correct emulator/core
         if self.slot >= SLOT_AUTO
             && ctx.other_emulator
+            && !racommands
             && let Some(config) = &self.config
         {
             args.emulator_core = Some((config.emulator.clone(), config.core.clone()));
@@ -262,7 +279,7 @@ impl SaveState {
 
         if self.slot == SLOT_AUTO {
             // Run current AutoSave
-            if self.file_name.is_empty() {
+            if racommands || self.file_name.is_empty() {
                 args.autosave = Some(true);
                 args.state_slot = Some(next_slot);
             } else {
@@ -273,14 +290,116 @@ impl SaveState {
             // Run new game without AutoSave
             args.autosave = Some(false);
             args.state_slot = Some(next_slot);
-        } else if incremental_save_states {
-            args.state_slot = Some(next_slot);
-            args.state_file = Some(self.file_name.clone());
         } else {
-            args.state_slot = Some(self.slot);
-            args.state_file = Some(self.file_name.clone());
+            let slot = if incremental_save_states {
+                next_slot
+            } else {
+                self.slot
+            };
+            args.state_slot = Some(slot);
+            if racommands {
+                // Run game, and activate AutoSave to load it
+                if !self.file_name.is_empty() {
+                    args.autosave = Some(true);
+                    args.autosave_after_slot = true;
+                }
+            } else {
+                args.state_file = Some(self.file_name.clone());
+            }
         }
 
         args
+    }
+
+    /// The file side of `setupSaveState` for the RetroArch layout
+    /// (`racommands`), run right before the game: RetroArch's auto state
+    /// (`<rom>.state.auto`) and its `.png` are renamed `.bak`, the chosen
+    /// state copied over the auto state (which `-autosave 1` makes
+    /// RetroArch load) and, with incremental slots, to the next free slot,
+    /// its MD5 kept. `None` for another layout or a pseudo state.
+    ///
+    /// Batocera bug fixed: Batocera made the backup for any state but the
+    /// auto save while its restoration ([`RetroArchFiles::on_game_ended`])
+    /// skips negative slots, so a START NEW GAME of this layout would have
+    /// lost the auto state; only real slots (0 and up) get the copies here
+    /// (Batocera's pseudo states never have the layout, so nothing
+    /// observable changes).
+    pub fn setup_retroarch_files(&self, ctx: &SetupContext) -> Option<RetroArchFiles> {
+        if !self.racommands() || self.slot < 0 {
+            return None;
+        }
+        let incremental_save_states = ctx.incremental_setting && ctx.supports_incremental;
+
+        // Copy to state.auto file
+        let auto_file = self.make_state_filename(SLOT_AUTO, true, false);
+        back_up(&auto_file);
+        // Copy to state.auto.png file
+        let auto_image = format!("{auto_file}.png");
+        back_up(&auto_image);
+
+        let mut files = RetroArchFiles {
+            auto_file,
+            auto_image,
+            new_slot_file: String::new(),
+            new_slot_checksum: String::new(),
+        };
+
+        if !self.file_name.is_empty() {
+            let _ = std::fs::copy(&self.file_name, &files.auto_file);
+
+            if incremental_save_states && ctx.next_slot >= 0 && self.slot + 1 != ctx.next_slot {
+                // Copy file to new slot, if the users want to reload the
+                // saved game in the slot directly from retroach
+                files.new_slot_file = self.make_state_filename(ctx.next_slot, true, false);
+                let _ = std::fs::remove_file(&files.new_slot_file);
+                if std::fs::copy(&self.file_name, &files.new_slot_file).is_ok() {
+                    files.new_slot_checksum = crate::app::hasher::get_md5(&self.file_name, false);
+                }
+            }
+        }
+        Some(files)
+    }
+}
+
+/// `<path>` renamed `<path>.bak` (an older `.bak` removed first), when it
+/// exists.
+fn back_up(path: &str) {
+    if super::config::file_exists(path) {
+        let backup = format!("{path}.bak");
+        let _ = std::fs::remove_file(&backup);
+        let _ = std::fs::rename(path, &backup);
+    }
+}
+
+/// The files a launch of the RetroArch layout changed
+/// ([`SaveState::setup_retroarch_files`]), put back after the game.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RetroArchFiles {
+    /// RetroArch's auto state (`mAutoFileBackup`).
+    pub auto_file: String,
+    /// Its screenshot (`mAutoImageBackup`).
+    pub auto_image: String,
+    /// The copy in the next free slot (`mNewSlotFile`), `""` for none.
+    pub new_slot_file: String,
+    /// The MD5 of the copied state (`mNewSlotCheckSum`), `""` for none.
+    pub new_slot_checksum: String,
+}
+
+impl RetroArchFiles {
+    /// `SaveState::onGameEnded`'s RetroArch part: the next slot's copy
+    /// removed when the game did not change it (same MD5), then the auto
+    /// state and its screenshot replaced by their `.bak`.
+    pub fn on_game_ended(&self) {
+        if !self.new_slot_checksum.is_empty() && super::config::file_exists(&self.new_slot_file) {
+            // Check if the file in the slot has changed. If it's the same,
+            // then delete it & clear the slot
+            if crate::app::hasher::get_md5(&self.new_slot_file, false) == self.new_slot_checksum {
+                let _ = std::fs::remove_file(&self.new_slot_file);
+            }
+        }
+        for file in [&self.auto_file, &self.auto_image] {
+            let _ = std::fs::remove_file(file);
+            let _ = std::fs::rename(format!("{file}.bak"), file);
+        }
     }
 }
