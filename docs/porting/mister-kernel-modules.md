@@ -110,15 +110,31 @@ MiSTer installs (Main_MiSTer, the cores, the Linux image itself):
   sources, and every release carries its build's corresponding source
   and recipe.
 
+## Why no signature
+
 The Ed25519 signature of the earlier design (a signing key held as a
-repository secret, its public key built into MiSTerStation, checked
-before each load) is **dropped**. It protected the download MiSTerStation
-made itself; with Downloader installing the files, it would only protect
-the copy on the SD card, and anyone who can write the card can already
-replace the kernel (`linux/zImage_dtb`), Main_MiSTer or any script run
-as root, so it would add a key to manage without closing any path. What
-the signature also checked is kept as consistency checks, made before
-anything is loaded:
+secret of the kernel-modules workflow, its public key built into
+MiSTerStation, checked before each load) is **dropped**: taken threat by
+threat, it closes nothing that is open.
+
+| Threat | With a pinned key | Without |
+|---|---|---|
+| The repository or its workflow is taken over (a push to `main`, a changed workflow) | the signature is made by that same workflow from its own secret, so the attacker signs too | same reach; the released source and recipe of every build are what makes this auditable, not a key |
+| The network (database or release asset) | nothing: the key would catch it only after TLS already did | HTTPS, plus Downloader's MD5 and size from a database fetched over HTTPS |
+| The SD card is written (another machine, a script, a core, a USB drive plugged in) | the modules would be refused, but the attacker who can write `linux_modules/` can write `linux/zImage_dtb` (the kernel itself), `MiSTer` (Main) and `linux/user-startup.sh`, each run as root by the next boot with no signature anywhere | the checks below: the manifest must name the running kernel and every module must match it byte for byte |
+| A file half-written or damaged on the card | refused | refused (size and SHA-256 against the manifest) |
+
+The last line is the whole argument: the Linux image and Main_MiSTer
+reach the card through the same Downloader chain and are run by the
+system with no signature, so a signature on the modules alone would
+raise the cost of an attack by nothing while adding a key to hold, to
+rotate and to lose. It would make sense only together with a signed boot
+chain for the kernel and Main, which is not MiSTer's design and is not
+ours to add. **Decision: not implemented**; the `db` branch's MD5 chain
+and the checks below are what the loader relies on.
+
+What the signature also checked is kept as consistency checks, made
+before anything is loaded:
 
 * **exact kernel**: the manifest's `kernel_release` equals `uname -r`,
   its `proc_version` equals `/proc/version` (compiler, build number and
@@ -135,7 +151,21 @@ anything is loaded:
   checks;
 * **bounded**: the manifest is read up to 64 KB, each module up to its
   manifest size (at most 4 MB), at most 32 modules, file names
-  `[A-Za-z0-9_-]+.ko`, the release a plain folder name.
+  `[A-Za-z0-9_-]+.ko`, the release a plain folder name;
+* **only files of that folder**: the three folders down to the kernel's
+  (`linux_modules`, the release, the id) must be folders and none a
+  symbolic link, and each file is opened with `O_NOFOLLOW` and must be a
+  regular file. With the file names above, nothing outside
+  `<media_fat>/linux_modules/<release>/<id>/` can be read, whatever the
+  manifest says and whatever was put in the folder;
+* **owner and mode**: every one of them must be owned by root (what
+  `/media/fat` is mounted with and what Downloader runs as) or by the
+  user running MiSTerStation, and must not be writable by group or
+  others. That last bit is only checked where the file system's modes
+  mean something, which `/media/fat` tells us: exFAT gives every file the
+  mount's mode, so when the mount point itself is writable by everyone
+  the bits carry no information and only the owner is checked (on an ext4
+  USB drive, where they do carry information, they are enforced).
 
 What remains trusted: the public repository and its workflow (the
 owner should keep workflow changes to themselves), GitHub, and the stock
@@ -208,7 +238,11 @@ The log has the detail (which file, which vermagic, the errno).
 refusal (format, missing id, unsafe file names, sizes, hashes,
 duplicates), the exact kernel match (release, rebuilt kernel, id,
 vermagic), the `.modinfo` vermagic reader, module checks (size, hash,
-vermagic of another kernel), a kernel with UVC, "not installed" against
+vermagic of another kernel), a link in the kernel's folder or in its
+path, a module file writable by other users (and the same file accepted
+once the mount point itself is writable by everyone, as on exFAT), a
+module that is not a regular file, the owners a module may have, a kernel
+with UVC, "not installed" against
 "no modules for this kernel", loading in order, a folder holding another
 kernel's manifest, a damaged, missing or longer module, a refused module
 unloading the others, a module already loaded, unloading order and a
