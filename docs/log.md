@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-23
+* **Update**: [Sinden notes](porting/sinden.md), [Sinden specification overview](research/sinden/overview.md) and [architecture](research/sinden/00-architecture.md): sinden-driver is MIT (the owner's decision), the provenance caveat removed, as in sinden-driver.
 * **Update**: Sinden aiming specification: follows sinden-driver 2f31d88, which the release builds.
 * **Update**: [Sinden notes](porting/sinden.md): the detection is the gun manager's and `sysfs`'s, in every build (one gun per Sinden, shared with the Sinden cores), the driver only added by the feature; no id read and no driver on a Batocera installation; the costs, tests and board check to match.
 * **Update**: [development guide](development.md) "Feature flags" and [Sinden notes](porting/sinden.md): no `sinden-fake-sysfs` feature any more, the gun manager's Sinden tests build their tree with its own fake sysfs (`just verify-sinden` passes `sinden`).
