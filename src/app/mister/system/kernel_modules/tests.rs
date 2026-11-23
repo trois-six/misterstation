@@ -62,6 +62,19 @@ fn install(media_fat: &Path, manifest: &str, modules: &[(&str, Vec<u8>)]) -> Pat
     for (f, b) in modules {
         std::fs::write(dir.join(f), b).unwrap();
     }
+    // the modes a umask of 022 gives, whatever the tests' umask (with 002
+    // every folder is group-writable, and the mode checks would not apply)
+    let mode = |path: &Path, mode: u32| {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for folder in dir.ancestors().take(4) {
+        mode(folder, 0o755);
+    }
+    mode(&dir.join("manifest.json"), 0o644);
+    for (f, _) in modules {
+        mode(&dir.join(f), 0o644);
+    }
     dir
 }
 
@@ -489,6 +502,16 @@ fn each_failure_has_its_own_message() {
     assert!(messages[0].contains("OPTIONAL DATABASES"));
     assert!(messages[1].contains(RELEASE));
     assert!(messages[2].contains("NOTHING WAS LOADED"));
+    // a file refused before it is read says what the kernel's own
+    // refusal says (the log names the file and the check)
+    assert_eq!(
+        Error::Rejected {
+            path: "/media/fat/linux_modules/x/y/mc.ko".to_owned(),
+            why: "a symbolic link",
+        }
+        .user_message(),
+        messages[3]
+    );
     for e in [
         Error::BadManifest(String::new()),
         Error::OtherKernel {
@@ -619,4 +642,108 @@ fn the_offer_replaces_the_not_installed_toast() {
     );
     let done = run(Job::Unload(all_ours()), &system, dir.path());
     assert!(done.loaded.is_empty());
+}
+
+/// Only root and the user running us may own what is loaded as a kernel
+/// module.
+#[test]
+fn the_owner_of_a_module_must_be_trusted() {
+    assert!(owner_is_trusted(0));
+    let us = rustix::process::geteuid().as_raw();
+    assert!(owner_is_trusted(us));
+    for other in [1u32, 1000, 65534] {
+        assert_eq!(owner_is_trusted(other), other == us);
+    }
+}
+
+/// A link put in the kernel's folder (or in its path) loads nothing,
+/// whatever it points at: the folders are checked, and the files are
+/// opened with `O_NOFOLLOW`.
+#[test]
+fn a_link_in_the_folder_loads_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let media_fat = dir.path();
+    let modules = module_files();
+    let kernel_dir = install_good(media_fat);
+    let system = FakeSystem::default();
+
+    // a module replaced by a link to a copy of itself, elsewhere
+    let elsewhere = media_fat.join("elsewhere.ko");
+    std::fs::write(&elsewhere, &modules[1].1).unwrap();
+    let module = kernel_dir.join(modules[1].0);
+    std::fs::remove_file(&module).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &module).unwrap();
+    match ensure_loaded(&system, media_fat) {
+        Err(Error::Rejected { path, why }) => {
+            assert!(path.ends_with(modules[1].0), "{path}");
+            assert_eq!(why, "a symbolic link");
+        }
+        r => panic!("{r:?}"),
+    }
+
+    // the kernel's folder itself a link to a folder with everything in it
+    let other_dir = media_fat.join("other");
+    std::fs::rename(&kernel_dir, &other_dir).unwrap();
+    std::os::unix::fs::symlink(&other_dir, &kernel_dir).unwrap();
+    match ensure_loaded(&system, media_fat) {
+        Err(Error::Rejected { path, why }) => {
+            assert_eq!(path, kernel_dir.display().to_string());
+            assert_eq!(why, "a symbolic link");
+        }
+        r => panic!("{r:?}"),
+    }
+    assert!(system.loaded.lock().unwrap().is_empty());
+}
+
+/// A module file anyone can write loads nothing, unless the whole mount
+/// is writable like that (an exFAT card gives every file the mount's
+/// mode: there the bits say nothing).
+#[test]
+fn a_module_other_users_may_write_loads_nothing() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let media_fat = dir.path();
+    let modules = module_files();
+    let kernel_dir = install_good(media_fat);
+    let system = FakeSystem::default();
+    let module = kernel_dir.join(modules[2].0);
+    std::fs::set_permissions(&module, std::fs::Permissions::from_mode(0o666)).unwrap();
+    match ensure_loaded(&system, media_fat) {
+        Err(Error::Rejected { path, why }) => {
+            assert!(path.ends_with(modules[2].0), "{path}");
+            assert_eq!(why, "writable by other users");
+        }
+        r => panic!("{r:?}"),
+    }
+    assert!(system.loaded.lock().unwrap().is_empty());
+
+    // the mount point itself writable by everyone: the modes say nothing
+    assert!(modes_are_meaningful(media_fat));
+    std::fs::set_permissions(media_fat, std::fs::Permissions::from_mode(0o777)).unwrap();
+    assert!(!modes_are_meaningful(media_fat));
+    assert!(ensure_loaded(&system, media_fat).is_ok());
+    assert_eq!(*system.loaded.lock().unwrap(), [1, 2, 3, 4]);
+    std::fs::set_permissions(media_fat, std::fs::Permissions::from_mode(0o700)).unwrap();
+}
+
+/// Nothing but a regular file is read as a module.
+#[test]
+fn a_module_that_is_not_a_regular_file_loads_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let media_fat = dir.path();
+    let modules = module_files();
+    let kernel_dir = install_good(media_fat);
+    let system = FakeSystem::default();
+    let module = kernel_dir.join(modules[0].0);
+    std::fs::remove_file(&module).unwrap();
+    // a folder of that name: opening it succeeds, reading it would not
+    std::fs::create_dir(&module).unwrap();
+    match ensure_loaded(&system, media_fat) {
+        Err(Error::Rejected { path, why }) => {
+            assert!(path.ends_with(modules[0].0), "{path}");
+            assert_eq!(why, "not a regular file");
+        }
+        r => panic!("{r:?}"),
+    }
+    assert!(system.loaded.lock().unwrap().is_empty());
 }

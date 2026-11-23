@@ -22,12 +22,18 @@
 //!    `/media/fat/linux_modules/<uname -r>/<id>/`, `<id>` being the first
 //!    16 hex digits of the SHA-256 of `/proc/version` (without its final
 //!    newline): one folder per kernel build, found by path alone.
-//! 3. Nothing is loaded unless all of these hold: its `manifest.json`
-//!    names exactly the running kernel (`kernel_release` equals
-//!    `uname -r`, `proc_version` equals `/proc/version`, `id` is its
-//!    hash); every module's size and SHA-256 equal the manifest's; every
-//!    module's `vermagic` (its `.modinfo`) equals the manifest's, which
-//!    starts with the running release.
+//! 3. Nothing is loaded unless all of these hold: the three folders down
+//!    to the kernel's are folders and not symbolic links, and each file
+//!    read is a regular file (opened with `O_NOFOLLOW`), owned by root or
+//!    by the user running us, and not writable by group or others where
+//!    the file system's modes mean anything (every file of the exFAT card
+//!    has the mount's mode: there the bits say nothing); its
+//!    `manifest.json` names exactly the running kernel (`kernel_release`
+//!    equals `uname -r`, `proc_version` equals `/proc/version`, `id` is
+//!    its hash); every module's size and SHA-256 equal the manifest's;
+//!    every module's `vermagic` (its `.modinfo`) equals the manifest's,
+//!    which starts with the running release. The manifest can only name
+//!    files of that folder (`[A-Za-z0-9_-]+.ko`).
 //! 4. The modules are loaded in the manifest's order with `init_module`
 //!    from the very bytes checked (no file read between the check and the
 //!    load). A module already loaded (`EEXIST`) is left as it is and
@@ -149,6 +155,10 @@ pub enum Error {
     BadManifest(String),
     /// The manifest is for another kernel.
     OtherKernel { manifest: String, running: String },
+    /// A file or folder of the modules is not what it must be before it
+    /// is even read (a link, not a regular file, another user's, writable
+    /// by other users).
+    Rejected { path: String, why: &'static str },
     /// A module's size or hash differs from the manifest's.
     BadModule { file: String },
     /// A module's vermagic is not the running kernel's.
@@ -171,6 +181,7 @@ impl fmt::Display for Error {
                 f,
                 "the manifest is for \"{manifest}\", the running kernel is \"{running}\""
             ),
+            Error::Rejected { path, why } => write!(f, "{path} is not used: {why}"),
             Error::BadModule { file } => write!(f, "{file} does not match the manifest"),
             Error::Vermagic { file, found } => {
                 write!(f, "{file} has the vermagic \"{found}\", not the kernel's")
@@ -205,7 +216,7 @@ impl Error {
                 "SINDEN LIGHTGUN: THE INSTALLED CAMERA DRIVER DOES NOT MATCH THIS KERNEL, NOTHING WAS LOADED",
             )
             .to_owned(),
-            Error::Load { .. } | Error::Io(_) => {
+            Error::Rejected { .. } | Error::Load { .. } | Error::Io(_) => {
                 tr("SINDEN LIGHTGUN: CANNOT LOAD THE CAMERA DRIVER").to_owned()
             }
         }
@@ -456,11 +467,86 @@ pub fn modules_dir(media_fat: &Path, running: &RunningKernel) -> PathBuf {
         .join(kernel_id(&running.proc_version))
 }
 
-/// Reads a file, at most `limit` bytes.
-fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>, Error> {
+/// The owners a file of the modules may have: root, which is what
+/// Downloader runs as and what `/media/fat` is mounted with, or the user
+/// running us (a run as a user, and the tests).
+fn owner_is_trusted(uid: u32) -> bool {
+    uid == 0 || uid == rustix::process::geteuid().as_raw()
+}
+
+/// Whether the mode bits of one file say anything about who may write it
+/// on the file system `media_fat` is on. `/media/fat` is an exFAT card:
+/// every file there has the mount's mode, so a module is "writable by
+/// everyone" exactly as the mount point itself is and the bits mean
+/// nothing; where they do mean something (ext4 on a USB drive), the mount
+/// point is not writable by other users.
+fn modes_are_meaningful(media_fat: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(media_fat).is_ok_and(|m| m.mode() & 0o022 == 0)
+}
+
+/// Checks what a file or folder of the modules is before it is used: the
+/// expected kind (never a symbolic link: `meta` is an `lstat`, or the
+/// `fstat` of a descriptor opened with `O_NOFOLLOW`), an owner of
+/// [`owner_is_trusted`], and, where the modes mean something, no write
+/// bit for group or others.
+///
+/// # Errors
+///
+/// [`Error::Rejected`], naming the check that failed.
+fn check_entry(
+    path: &Path,
+    meta: &std::fs::Metadata,
+    dir: bool,
+    strict_mode: bool,
+) -> Result<(), Error> {
+    use std::os::unix::fs::MetadataExt;
+    let rejected = |why: &'static str| {
+        Err(Error::Rejected {
+            path: path.display().to_string(),
+            why,
+        })
+    };
+    if meta.is_symlink() {
+        return rejected("a symbolic link");
+    }
+    if dir && !meta.is_dir() {
+        return rejected("not a folder");
+    }
+    if !dir && !meta.is_file() {
+        return rejected("not a regular file");
+    }
+    if !owner_is_trusted(meta.uid()) {
+        return rejected("owned by another user");
+    }
+    if strict_mode && meta.mode() & 0o022 != 0 {
+        return rejected("writable by other users");
+    }
+    Ok(())
+}
+
+/// Reads a file of the modules, at most `limit` bytes, checked by
+/// [`check_entry`] first: opened with `O_NOFOLLOW` and checked through
+/// that descriptor, so what is read is what was checked.
+fn read_bounded(path: &Path, limit: u64, strict_mode: bool) -> Result<Vec<u8>, Error> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(path)
+        .map_err(|e| match e.raw_os_error() {
+            // O_NOFOLLOW on a symbolic link
+            Some(libc::ELOOP) => Error::Rejected {
+                path: path.display().to_string(),
+                why: "a symbolic link",
+            },
+            _ => Error::Io(e),
+        })?;
+    let meta = file.metadata().map_err(Error::Io)?;
+    check_entry(path, &meta, false, strict_mode)?;
     let mut data = Vec::new();
-    std::fs::File::open(path)
-        .and_then(|f| f.take(limit + 1).read_to_end(&mut data))
+    file.take(limit + 1)
+        .read_to_end(&mut data)
         .map_err(Error::Io)?;
     if data.len() as u64 > limit {
         return Err(Error::BadManifest(format!(
@@ -497,8 +583,22 @@ pub fn read_installed(media_fat: &Path, running: &RunningKernel) -> Result<Packa
     if !is_release_name(&running.release) {
         return Err(no_modules());
     }
+    // The three folders down to the kernel's: real folders, no link out
+    // of `linux_modules`, the right owner (the names cannot escape it:
+    // MODULES_FOLDER and the id are ours, the release is checked above).
+    let strict_mode = modes_are_meaningful(media_fat);
     let dir = modules_dir(media_fat, running);
-    let manifest_bytes = match read_bounded(&dir.join("manifest.json"), MAX_MANIFEST) {
+    // the id, the release, `linux_modules`, outermost first
+    let mut chain: Vec<&Path> = dir.ancestors().take(3).collect();
+    chain.reverse();
+    for folder in chain {
+        match std::fs::symlink_metadata(folder) {
+            Ok(meta) => check_entry(folder, &meta, true, strict_mode)?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(no_modules()),
+            Err(e) => return Err(Error::Io(e)),
+        }
+    }
+    let manifest_bytes = match read_bounded(&dir.join("manifest.json"), MAX_MANIFEST, strict_mode) {
         Err(Error::Io(e)) if e.kind() == io::ErrorKind::NotFound => return Err(no_modules()),
         r => r?,
     };
@@ -506,7 +606,7 @@ pub fn read_installed(media_fat: &Path, running: &RunningKernel) -> Result<Packa
     check_kernel(&manifest, running)?;
     let mut modules = Vec::with_capacity(manifest.modules.len());
     for entry in &manifest.modules {
-        let bytes = read_bounded(&dir.join(&entry.file), entry.size)?;
+        let bytes = read_bounded(&dir.join(&entry.file), entry.size, strict_mode)?;
         verify_module(entry, &bytes, &manifest.vermagic)?;
         modules.push(bytes);
     }
