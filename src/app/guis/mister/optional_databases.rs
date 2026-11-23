@@ -150,7 +150,9 @@ fn choose(
     }
 }
 
-fn added(title: &str, result: Result<(), String>) {
+/// The end of an addition: a toast, or why `downloader.ini` was left
+/// unchanged (also for the Sinden cores' offer).
+pub(super) fn added(title: &str, result: Result<(), String>) {
     match result {
         Ok(()) => {
             system_screen::toast(&locale::fmt(

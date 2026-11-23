@@ -18,6 +18,14 @@
 //! shape (Ranny Snice), the manuals and artwork packs, and Update_All's
 //! own database.
 //!
+//! One entry is not Update_All's: MiSTerStation's own Sinden cores
+//! database ([`SINDEN_CORES_DB_ID`], `trois-six/misterstation-sinden-cores`),
+//! the official cores rebuilt with the white border a Sinden light gun
+//! needs, installed to `_LightGun/<Core>-Sinden_<date>.rbf` and updated
+//! with the other databases. It is offered once when a Sinden is first
+//! plugged in (`guis::mister::sinden_cores`), and light gun games use its
+//! cores when a Sinden is plugged in (`mister::sinden`).
+//!
 //! A static table: nothing is read or allocated until the menu opens.
 
 use super::config::DISTRIBUTION_MISTER_DB_ID;
@@ -88,6 +96,24 @@ const fn db(
 }
 
 use Category::{Cores, Extras, Roms, Tools};
+
+/// The id (and `downloader.ini` section) of MiSTerStation's Sinden cores
+/// database; it never changes.
+pub const SINDEN_CORES_DB_ID: &str = "misterstation_sinden_cores";
+
+/// Its `db_url`: `db.json.zip` on the `db` branch of the repository.
+pub const SINDEN_CORES_DB_URL: &str =
+    "https://raw.githubusercontent.com/trois-six/misterstation-sinden-cores/db/db.json.zip";
+
+/// MiSTerStation's Sinden cores database (in [`CATALOG`], with the cores).
+pub const SINDEN_CORES: CatalogDb = db(
+    SINDEN_CORES_DB_ID,
+    SINDEN_CORES_DB_URL,
+    "MiSTerStation Sinden Cores",
+    "Official cores with a Sinden border",
+    "For a Sinden light gun, with MrLightgun's MiSTerSindenDriver; light gun games use these cores while the gun is plugged in.",
+    Cores,
+);
 
 /// The catalog, in Update_All's order within each category.
 pub static CATALOG: &[CatalogDb] = &[
@@ -204,6 +230,7 @@ pub static CATALOG: &[CatalogDb] = &[
         "Needs a 128 MB SDRAM board and quests in games/Solarus/quests/; run Scripts/Solarus.sh once after the update.",
         Cores,
     ),
+    SINDEN_CORES,
     db(
         "MiSTerOrganize/MiSTer_Frontier",
         "https://raw.githubusercontent.com/MiSTerOrganize/MiSTer_Frontier/db/db.json.zip",
@@ -428,5 +455,18 @@ mod tests {
         assert!(CATALOG.iter().all(|d| d.id() != DISTRIBUTION_MISTER_DB_ID));
         assert!(is_reserved("MiSTer") && is_reserved("Distribution_MiSTer"));
         assert!(is_reserved("DEFAULT") && !is_reserved("default"));
+    }
+
+    #[test]
+    fn the_sinden_cores_database_is_listed() {
+        let d = CATALOG.iter().find(|d| **d == SINDEN_CORES).unwrap();
+        assert_eq!(d.section, "misterstation_sinden_cores");
+        assert_eq!(d.id(), d.section);
+        assert_eq!(
+            d.db_url,
+            "https://raw.githubusercontent.com/trois-six/misterstation-sinden-cores/db/db.json.zip"
+        );
+        assert_eq!(d.category, Category::Cores);
+        assert!(!d.requires.is_empty());
     }
 }

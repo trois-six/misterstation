@@ -277,6 +277,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("ShowTags", S("")),
         ("ShowTrackballIconOnGames", B(true)),
         ("ShowWheelIconOnGames", B(true)),
+        // MiSTer mode: the Sinden cores database was offered
+        // (`guis::mister::sinden_cores`)
+        ("SindenCoresOffered", B(false)),
         ("SlideshowScreenSaverCustomVideoSource", B(false)),
         ("SlideshowScreenSaverGameName", B(true)),
         ("SlideshowScreenSaverVideoDir", S("")),

@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -26,6 +26,7 @@ sources:
   - { id: ua-doc, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/b3be1812a827f94afa2b70018730f58da8eb3324/src/update_all/downloader_ini_document.py", title: "Update_All_MiSTer downloader_ini_document.py (section text)" }
   - { id: release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (updateboot, linux.img)" }
   - { id: main-fpga, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/fpga_io.cpp", title: "Main_MiSTer fpga_io.cpp (app_restart, reboot)" }
+  - { id: sinden-cores, resource: "https://github.com/trois-six/misterstation-sinden-cores/blob/main/README.md", title: "misterstation-sinden-cores README (the Sinden cores database)" }
 ---
 
 # Scope
@@ -223,6 +224,13 @@ lowercased section name (Downloader's id). What a database needs
 | `anime0t4ku_wallpapers` | `https://raw.githubusercontent.com/Anime0t4ku/MiSTerWallpapers/db/db/0t4kuwallpapers.json.zip` | Unrestricted 16:9 menu wallpapers |
 | `pcn_challenge_wallpapers` | `https://raw.githubusercontent.com/Anime0t4ku/MiSTerWallpapers/db/db/pcnchallenge.json.zip` | 16:9 menu wallpapers |
 
+One more entry is not Update_All's, in CORES after Solarus: MiSTerStation's
+own Sinden cores database[^sinden-cores] ([below](#the-sinden-cores-database)).
+
+| Section (as written) | `db_url` | Adds |
+|---|---|---|
+| `misterstation_sinden_cores` | `https://raw.githubusercontent.com/trois-six/misterstation-sinden-cores/db/db.json.zip` | Official cores with a Sinden border |
+
 Left out, because enabling them takes more than a section with a
 `db_url` in Update_All, or because they are not optional content:
 
@@ -308,16 +316,54 @@ every other byte:
   confirmation says so: "ITS FILES STAY ON THE CARD, UPDATES NO LONGER
   CHANGE THEM".
 
+## The Sinden cores database
+
+`trois-six/misterstation-sinden-cores`[^sinden-cores] rebuilds the
+official cores MrLightgun's driver ships Sinden builds of (NES, SNES,
+Genesis, MegaDrive, MegaCD, SMS, Atari7800, PSX, PSX_DualSDRAM, Saturn,
+Saturn_DS, InputTest) every day with the white border a Sinden light gun
+needs, and publishes them as a Downloader database: id
+`misterstation_sinden_cores` (it never changes), the cores installed to
+`_LightGun/<Core>-Sinden_<YYYYMMDD>.rbf`, a folder no other database uses,
+each file carrying Distribution's filter tags for its core plus
+`lightgun` and `sinden`.
+
+The owner's decisions: these cores are installed and updated by the same
+system as the other cores (this updater, Downloader, Update_All), through
+`downloader.ini` like every optional database; a gun being plugged in
+never downloads or updates anything; at plug-in MiSTerStation only uses
+what is installed.
+
+* **Offer** (`src/app/guis/mister/sinden_cores.rs`): in MiSTer mode, the
+  first time the gun manager finds a Sinden (at startup or plugged in
+  later), `downloader.ini` is read once on the background worker; if the
+  database is not listed, a message box asks once whether to add it
+  ("A SINDEN LIGHT GUN IS CONNECTED. ADD MISTERSTATION SINDEN CORES TO
+  DOWNLOADER.INI? ..."). YES adds the section exactly as OPTIONAL
+  DATABASES does (`ini_edit::add_database`, under the run lock, after
+  the same "an update is running" check), and the cores arrive with the
+  next START UPDATE (or Downloader, Update_All). The offer is remembered
+  in `es_settings.cfg` (`SindenCoresOffered`) whatever the answer, and
+  also when the database is listed already (nothing is asked then); an
+  unreadable `downloader.ini` asks nothing and is tried again at the next
+  Sinden. Declined, the database stays in OPTIONAL DATABASES.
+* **Use**: a light gun game launched while a Sinden is plugged in loads
+  the core's Sinden build when it is installed (see the
+  [MiSTer notes](mister.md), "Light gun games with a Sinden").
+
 ## Cost of the optional databases
 
-Free when unused: the catalog is a static table (34 entries of
+Free when unused: the catalog is a static table (35 entries of
 `&'static str`), nothing is read until OPTIONAL DATABASES opens. Opening
 reads `downloader.ini` and its drop-ins once on the background worker
 (as the update screen's opening already does); an edit reads them twice
 in memory (before and after the edit) and writes `downloader.ini` once,
 under the run lock. No thread, timer or descriptor of its own. On the
 DE10-Nano: a few milliseconds of SD reads per action (estimate, to be
-measured on the board).
+measured on the board). The Sinden offer adds one function pointer the
+gun scan calls when it finds a new Sinden; once the offer was made, that
+call is one settings lookup; before, it reads `downloader.ini` once on the
+background worker (estimate: a few milliseconds, to be measured).
 
 
 # Downloader behaviors reproduced
@@ -663,6 +709,13 @@ well-formed database.
   backend: states and descriptions, the confirmations (what a database
   needs, files kept), an add and a removal reloading both menus, a
   drop-in database explained, nothing changed while an update runs.
+* `catalog.rs` (`the_sinden_cores_database_is_listed`): the Sinden cores
+  database's id, URL and category.
+* `src/app/guis/mister/sinden_cores.rs`: the offer on a fake backend:
+  asked once and remembered as soon as asked, YES adds the section with
+  the database's URL, NO is not asked again, a database listed already
+  (a drop-in included) is not offered, an unreadable `downloader.ini`
+  asks at the next Sinden, nothing added while an update runs.
 
 * units: JSON (Python output, order, escapes), INI (configparser
   rules, drop-ins), databases and paths rules, filters, target paths,
@@ -746,3 +799,4 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
 [^dl-pc]: Downloader_MiSTer PC launcher
 [^release]: MiSTer Linux release 260912 (updateboot, linux.img)
 [^main-fpga]: Main_MiSTer fpga_io.cpp (app_restart, reboot)
+[^sinden-cores]: misterstation-sinden-cores README (the Sinden cores database)

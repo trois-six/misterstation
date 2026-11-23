@@ -18,6 +18,7 @@ pub mod network;
 pub mod optional_databases;
 pub mod security;
 pub mod services;
+pub mod sinden_cores;
 pub mod storage;
 pub mod system_screen;
 pub mod updates;
