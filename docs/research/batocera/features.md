@@ -638,7 +638,7 @@ GuiScraperMulti with "user decides on conflicts").
 | I18 | JOYSTICK HOTKEYS (per-button hotkey actions) | `GuiControllersSettings.cpp:516-653` | `batocera-joysticks-hotkeys` | B | n/a | Emulator hotkeys; MiSTer has fixed OSD combos. | — |
 | I19 | GLOBAL HOTKEYS | `GuiControllersSettings.cpp:681-790` | `batocera-hotkeys` | B | n/a | Batocera daemon. | — |
 | I20 | Hotkey + button opens the control center | `main.cpp:726-757` | `batocera-controlcenter` | B | n/a | Batocera tool. | — |
-| I21 | Sinden camera (contrast, brightness, exposure, recoil), Wiimote gun mode, Steam Deck gun | `GuiControllersSettings.cpp:791-920` | Batocera remap daemons | B | n/a | Batocera daemons; MiSTer's Sinden support lives in Main. | — |
+| I21 | Sinden camera (contrast, brightness, exposure, recoil), Wiimote gun mode, Steam Deck gun | `GuiControllersSettings.cpp:791-920` | Batocera remap daemons | B | Sinden rows ported (Batocera 43.1's keys; its remap script on a Batocera installation, values kept elsewhere); Wiimote and Steam Deck n/a | Batocera daemons; MiSTer's Sinden support lives in Main. | `src/app/guis/gui_controllers_settings.rs` |
 
 ## 20. Audio and music
 

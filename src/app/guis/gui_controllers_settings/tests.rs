@@ -289,3 +289,107 @@ fn other_settings_control_rows() {
     assert!(flags.reload_all.get());
     settings::set_bool("InvertButtons", false);
 }
+
+/// SINDEN GUN SETTINGS: Batocera 43.1's rows, and Batocera's Sinden
+/// software re-plugged when a row it reads changed (BORDER RATIO
+/// included), on a Batocera installation only.
+#[test]
+fn sinden_rows_and_their_replug() {
+    use crate::app::api_system::runner;
+    use crate::core::system_conf;
+    let env = Env::new();
+    runner::reset();
+    let open_menu = || {
+        open_sinden_gun_settings();
+        with_top(|s: &GuiSettings| s.menu().clone())
+    };
+    let menu = open_menu();
+    let labels = labels(&menu);
+    assert_eq!(
+        labels,
+        [
+            "BORDER SIZE",
+            "BORDER MODE",
+            "BORDER COLOR",
+            "BORDER RATIO",
+            "CAMERA CONTRAST",
+            "CAMERA BRIGHTNESS",
+            "CAMERA EXPOSURE",
+            "RECOIL"
+        ]
+    );
+    let row = |l: &str| labels.iter().position(|x| x == l).unwrap();
+    assert_eq!(
+        options::<String>(&menu, row("CAMERA EXPOSURE")).0,
+        [
+            "AUTO",
+            "Projector/CRT (-5)",
+            "Projector/CRT (-6)",
+            "Default (-7)",
+            "Other (-8)",
+            "Other (-9)"
+        ]
+    );
+    assert_eq!(
+        options::<String>(&menu, row("RECOIL")).0,
+        [
+            "AUTO",
+            "DISABLED",
+            "GUN",
+            "MACHINE GUN",
+            "QUIET GUN",
+            "QUIET MACHINE GUN"
+        ]
+    );
+
+    // elsewhere: kept in MiSTerStation's settings, nothing run
+    go_to_row(&env, row("CAMERA CONTRAST"));
+    env.press(KEY_RIGHT);
+    env.press(KEY_B);
+    assert_eq!(system_conf::get("controllers.guns.sinden.contrast"), "40");
+    assert!(
+        env.settings_file()
+            .contains("controllers.guns.sinden.contrast")
+    );
+    assert!(runner::take_commands().is_empty());
+
+    // on Batocera: closing unchanged (RECOIL at AUTO) runs nothing
+    crate::core::installation::set_batocera_for_test(true);
+    std::fs::write(env.home.path().join("batocera.conf"), "").unwrap();
+    system_conf::reset_conf();
+    open_menu();
+    clear_stack();
+    let c = runner::take_commands();
+    assert!(c.is_empty(), "{c:?}");
+    // the border's size, color, mode: drawn here, nothing to re-plug
+    open_menu();
+    env.press(KEY_RIGHT);
+    clear_stack();
+    assert_eq!(system_conf::get("controllers.guns.borderssize"), "thin");
+    assert!(runner::take_commands().is_empty());
+    // BORDER RATIO re-plugs the guns, after saving
+    open_menu();
+    go_to_row(&env, row("BORDER RATIO"));
+    env.press(KEY_RIGHT);
+    clear_stack();
+    assert_eq!(system_conf::get("controllers.guns.bordersratio"), "4:3");
+    assert_eq!(
+        runner::take_commands(),
+        ["/usr/bin/virtual-sindenlightgun-remap"]
+    );
+    // the recoil too
+    open_menu();
+    go_to_row(&env, row("RECOIL"));
+    env.press(KEY_RIGHT);
+    clear_stack();
+    assert_eq!(system_conf::get("controllers.guns.recoil"), "disabled");
+    assert_eq!(
+        runner::take_commands(),
+        ["/usr/bin/virtual-sindenlightgun-remap"]
+    );
+    // saved to batocera.conf before the script runs (it reads them there)
+    let conf = std::fs::read_to_string(env.home.path().join("batocera.conf")).unwrap();
+    assert!(conf.contains("controllers.guns.bordersratio=4:3"), "{conf}");
+    assert!(conf.contains("controllers.guns.recoil=disabled"), "{conf}");
+    system_conf::reset_conf();
+}

@@ -423,3 +423,12 @@ pub fn restart_backglass() {
     log::debug!("ApiSystem::restartBackglass");
     execute_script("/usr/bin/batocera-backglass restart");
 }
+
+// ---- light guns -------------------------------------------------------------
+
+/// `replugControllers_sindenguns`: Batocera's script restarts its Sinden
+/// software, which reads the gun settings (`controllers.guns.*`) again.
+pub fn replug_controllers_sinden_guns() {
+    log::debug!("ApiSystem::replugControllers_sindenguns");
+    execute_script("/usr/bin/virtual-sindenlightgun-remap");
+}

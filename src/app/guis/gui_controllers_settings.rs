@@ -3,7 +3,7 @@
 //!
 //! * SETTINGS: CONTROLLER MAPPING (the device detection, then the input
 //!   configuration, coming back here), SINDEN GUN SETTINGS when a Sinden
-//!   is plugged (its border);
+//!   is plugged (its border, camera and recoil);
 //! * BLUETOOTH: the Bluetooth menu when the system menus provide one;
 //! * DISPLAY OPTIONS: controller and gun toasts, controller activity and
 //!   battery, gun crosshair;
@@ -424,9 +424,35 @@ fn add_player_assignments(s: &mut GuiSettings) {
     });
 }
 
-/// SINDEN GUN SETTINGS: the border the gun needs to find the screen
-/// (`controllers.guns.borders*`). Batocera's camera and recoil rows drive
-/// its Sinden daemon (class B, not added).
+/// The Sinden rows Batocera's daemon reads (`batocera.conf` keys): a
+/// change re-plugs the guns with them ([`open_sinden_gun_settings`]).
+const SINDEN_DAEMON_KEYS: [&str; 5] = [
+    "controllers.guns.bordersratio",
+    "controllers.guns.sinden.contrast",
+    "controllers.guns.sinden.brightness",
+    "controllers.guns.sinden.exposure",
+    "controllers.guns.recoil",
+];
+
+/// SINDEN GUN SETTINGS (Batocera 43.1's
+/// `openControllersSpecificSettings_sindengun`): the border the gun needs
+/// to find the screen (`controllers.guns.borders*`), the gun's camera
+/// (contrast, brightness, exposure) and its recoil
+/// (`controllers.guns.sinden.*`, `controllers.guns.recoil`), with
+/// Batocera's choices and keys (`core::system_conf`: `batocera.conf` on a
+/// Batocera installation, MiSTerStation's settings elsewhere).
+///
+/// When the ratio, a camera row or the recoil was changed in the menu, the
+/// keys are saved and, on a Batocera installation, Batocera's
+/// `virtual-sindenlightgun-remap` restarts its Sinden software with them
+/// (`replugControllers_sindenguns`). Elsewhere the values are only kept
+/// (MiSTer's Sinden driver has its own configuration file).
+///
+/// Batocera bug fixed: its save compared the RECOIL list's `auto` with the
+/// unset key (`""`), so the first close of the menu re-plugged the guns
+/// (restarting the Sinden software) with nothing changed; here only a
+/// choice changed in the menu does. The keys themselves are written as
+/// Batocera writes them (`auto`, `""`).
 fn open_sinden_gun_settings() {
     let mut s = GuiSettings::new(tr(TITLE));
     let on_changed: Option<Rc<dyn Fn()>> = Some(Rc::new(gun_manager::reload_settings));
@@ -468,17 +494,87 @@ fn open_sinden_gun_settings() {
         ],
         "controllers.guns.borderscolor",
         false,
-        on_changed.clone(),
-    );
-    s.add_option_list(
-        tr("BORDER RATIO"),
-        "",
-        &[(tr("AUTO"), ""), ("4:3", "4:3")],
-        "controllers.guns.bordersratio",
-        false,
         on_changed,
     );
+
+    add_sinden_daemon_rows(&mut s);
     window::push_gui(gui_component::make(s));
+}
+
+/// SINDEN GUN SETTINGS' rows Batocera's Sinden software reads (ratio,
+/// camera, recoil): a choice changed in the menu saves the keys and, on a
+/// Batocera installation, re-plugs the guns.
+fn add_sinden_daemon_rows(s: &mut GuiSettings) {
+    let rows: [(&str, &[(&str, &str)]); 5] = [
+        (tr("BORDER RATIO"), &[(tr("AUTO"), ""), ("4:3", "4:3")]),
+        (
+            tr("CAMERA CONTRAST"),
+            &[
+                (tr("AUTO"), ""),
+                (tr("Daytime/Bright Sunlight (40)"), "40"),
+                (tr("Default (50)"), "50"),
+                (tr("Dim Display/Evening (60)"), "60"),
+            ],
+        ),
+        (
+            tr("CAMERA BRIGHTNESS"),
+            &[
+                (tr("AUTO"), ""),
+                (tr("Daytime/Bright Sunlight (80)"), "80"),
+                (tr("Default (100)"), "100"),
+                (tr("Dim Display/Evening (120)"), "120"),
+            ],
+        ),
+        (
+            tr("CAMERA EXPOSURE"),
+            &[
+                (tr("AUTO"), ""),
+                (tr("Projector/CRT (-5)"), "-5"),
+                (tr("Projector/CRT (-6)"), "-6"),
+                (tr("Default (-7)"), "-7"),
+                (tr("Other (-8)"), "-8"),
+                (tr("Other (-9)"), "-9"),
+            ],
+        ),
+        (
+            tr("RECOIL"),
+            &[
+                (tr("AUTO"), "auto"),
+                (tr("DISABLED"), "disabled"),
+                (tr("GUN"), "gun"),
+                (tr("MACHINE GUN"), "machinegun"),
+                (tr("QUIET GUN"), "gun-quiet"),
+                (tr("QUIET MACHINE GUN"), "machinegun-quiet"),
+            ],
+        ),
+    ];
+    let ratio_changed: Option<Rc<dyn Fn()>> = Some(Rc::new(gun_manager::reload_settings));
+    let lists: Vec<_> = rows
+        .into_iter()
+        .zip(SINDEN_DAEMON_KEYS)
+        .map(|((label, choices), key)| {
+            let on_changed = if key == SINDEN_DAEMON_KEYS[0] {
+                ratio_changed.clone()
+            } else {
+                None
+            };
+            let list = s.add_option_list(label, "", choices, key, false, on_changed);
+            let shown = list.borrow().get_selected();
+            (list, shown)
+        })
+        .collect();
+    // after the rows' own save functions
+    s.add_save_func(move || {
+        if lists
+            .iter()
+            .any(|(list, shown)| list.borrow().get_selected() != *shown)
+        {
+            crate::core::system_conf::save();
+            if crate::core::installation::is_batocera() {
+                crate::app::api_system::replug_controllers_sinden_guns();
+            }
+        }
+    });
 }
 
 /// The pads and Main_MiSTer's mapping state of each (its status and the

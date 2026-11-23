@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T13:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -17,6 +17,9 @@ sources:
   - { id: b-gdd, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiDetectDevice.cpp, title: "Batocera GuiDetectDevice.cpp" }
   - { id: b-gun, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/GunManager.cpp, title: "Batocera GunManager.cpp" }
   - { id: b-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp, title: "Batocera Window.cpp" }
+  - { id: b-gcs-43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera 43.1 GuiControllersSettings.cpp (openControllersSpecificSettings_sindengun)" }
+  - { id: b-sinden, resource: https://github.com/batocera-linux/batocera.linux/tree/batocera-43.1/package/batocera/controllers/guns/sinden-guns, title: "Batocera 43.1 sinden-guns package (udev rules, virtual-sindenlightgun-add, -remap)" }
+  - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: "Main_MiSTer input.cpp (Sinden quirk)" }
   - { id: b-gcs, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera GuiControllersSettings.cpp" }
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: es-im, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: "EmulationStation InputManager.cpp" }
@@ -183,7 +186,13 @@ charging pad shows no level (Batocera's `-1`).
 `gun_manager` re-implements Batocera's Linux `GunManager`[^b-gun]:
 
 * a gun is an event node with `ID_INPUT_GUN=1` and absolute X and Y
-  axes; `ID_INPUT_GUN_NEED_BORDERS=1` marks a Sinden;
+  axes; `ID_INPUT_GUN_NEED_BORDERS=1` marks a Sinden. Without Batocera's
+  udev rules (MiSTer Linux runs eudev without them, a PC), a node whose
+  input device has a Sinden's USB ids (`device/id/vendor` `16c0` or
+  `16d0`, `product` `0f01`, `0f02`, `0f38` or `0f39`: the ids Main_MiSTer
+  gives its Sinden quirk[^main-input]) is a Sinden (`sysfs::gun`, also the
+  evdev source's `is_gun`); not on a Batocera installation, whose rules
+  merge the Sinden's raw nodes into one virtual gun;
 * its d-pad (`BTN_5`..`BTN_8`), start (`BTN_MIDDLE`) and select (`BTN_1`)
   are inputs of the fixed gun configuration (`DEVICE_GUN`); the trigger
   and the second button are mouse buttons 1 and 3, the mouse
@@ -244,11 +253,48 @@ The main menu's CONTROLLER SETTINGS (after CONFIGURE INPUT) opens
 
 | Group | Rows |
 |---|---|
-| SETTINGS | CONTROLLER MAPPING (message, device detection, then back to a rebuilt menu); SINDEN GUN SETTINGS when a Sinden is plugged: BORDER SIZE, MODE, COLOR, RATIO |
+| SETTINGS | CONTROLLER MAPPING (message, device detection, then back to a rebuilt menu); SINDEN GUN SETTINGS when a Sinden is plugged: BORDER SIZE, MODE, COLOR, RATIO, CAMERA CONTRAST, CAMERA BRIGHTNESS, CAMERA EXPOSURE, RECOIL (below) |
 | BLUETOOTH | BLUETOOTH DEVICES, when the MiSTer system menus provide Bluetooth (`menu_stubs::mister_bluetooth`) |
 | DISPLAY OPTIONS | SHOW CONTROLLER NOTIFICATIONS, SHOW CONTROLLER ACTIVITY, SHOW CONTROLLER BATTERY LEVEL, SHOW GUN NOTIFICATIONS, DRAW GUN CROSSHAIR |
 | PLAYER ASSIGNMENTS | P1'S CONTROLLER ... P8'S CONTROLLER: "default" or a configured pad, `#<device index> <name>` (as Batocera: no battery level, it is in the activity bar) |
 | MAIN_MISTER MAPPINGS | MiSTer mode with the system menus on: each pad and where Main's mapping comes from (DEFINED, GAMECONTROLLERDB, MAIN'S DEFAULT); A on a defined pad deletes its mapping files (system and per-core) after a confirmation |
+
+SINDEN GUN SETTINGS are Batocera 43.1's rows[^b-gcs-43], in its order,
+with its choices and `SystemConf` keys (`batocera.conf` on a Batocera
+installation, `es_settings.cfg` elsewhere, as every `core::system_conf`
+key):
+
+| Row | Key | Choices (value) |
+|---|---|---|
+| BORDER SIZE | `controllers.guns.borderssize` | AUTO, THIN, MEDIUM, BIG |
+| BORDER MODE | `controllers.guns.bordersmode` | AUTO, NORMAL, IN GAME ONLY (`gameonly`), HIDDEN |
+| BORDER COLOR | `controllers.guns.borderscolor` | AUTO, WHITE, RED, GREEN, BLUE |
+| BORDER RATIO | `controllers.guns.bordersratio` | AUTO (`""`), 4:3 |
+| CAMERA CONTRAST | `controllers.guns.sinden.contrast` | AUTO (`""`), Daytime/Bright Sunlight (40), Default (50), Dim Display/Evening (60) |
+| CAMERA BRIGHTNESS | `controllers.guns.sinden.brightness` | AUTO (`""`), Daytime/Bright Sunlight (80), Default (100), Dim Display/Evening (120) |
+| CAMERA EXPOSURE | `controllers.guns.sinden.exposure` | AUTO (`""`), Projector/CRT (-5), Projector/CRT (-6), Default (-7), Other (-8), Other (-9) |
+| RECOIL | `controllers.guns.recoil` | AUTO, DISABLED, GUN, MACHINE GUN (`machinegun`), QUIET GUN (`gun-quiet`), QUIET MACHINE GUN (`machinegun-quiet`) |
+
+The border rows change MiSTerStation's own drawing (`gun_manager`
+reloads its mode). When the ratio, a camera row or the recoil was changed
+in the menu,
+the menu saves the keys and, on a Batocera installation, runs Batocera's
+`/usr/bin/virtual-sindenlightgun-remap`
+(`api_system::replug_controllers_sinden_guns`, Batocera's
+`replugControllers_sindenguns`), which restarts its Sinden software with
+them; Batocera's `virtual-sindenlightgun-add` reads these keys
+(`batocera-settings-get`)[^b-sinden]. On MiSTer and in plain ES mode the
+values are kept in MiSTerStation's settings and nothing runs (MiSTer's
+Sinden driver, MrLightgun's, has its own `LightgunMono.exe.config`).
+
+* Fixed (this port's bug): BORDER RATIO used to be a plain row, so
+  changing it on a Batocera installation never ran the remap script,
+  which Batocera runs for it.
+* Batocera bug fixed: its save compared RECOIL's `auto` with the unset
+  key (`""`), so the first close of the menu re-plugged the guns
+  (killing and restarting the Sinden software) with nothing changed; here
+  only a choice changed in the menu does. The keys are still written as
+  Batocera writes them (`auto`, `""`).
 
 The players' lists follow Batocera's non-Windows menu: the pad the
 settings name (path, else name and GUID) and no earlier player took is
@@ -274,7 +320,9 @@ three small reads), dropped when closed.
 | libudev enumeration and monitor | sysfs and udev database reads, on hotplug | no libudev, no per-frame polling |
 | Gun position by `ioctl` each frame | `ABS` events, reader thread only with a gun | free when no gun |
 | SHOW CONTROLLER ACTIVITY rebuilds the menu to show or hide the battery row | the battery row is always shown | switches have no change callback; the row has no effect while the activity is off |
-| Sinden camera, recoil, Wiimote and Steam Deck guns, joystick / global hotkeys, keyboard-to-pads, LEDs | not added | class B (Batocera's daemons) |
+| Wiimote and Steam Deck guns, joystick / global hotkeys, keyboard-to-pads, LEDs | not added | class B (Batocera's daemons) |
+| Sinden camera and recoil | Batocera's rows; Batocera's script runs on a Batocera installation only | elsewhere the values are only kept (no Batocera daemon) |
+| Guns only from udev's `ID_INPUT_GUN` | also a Sinden's USB ids without Batocera's rules | MiSTer Linux has no gun rules |
 | `es_last_input.cfg` copy of each saved configuration | not written | ES's `es_temporaryinput.cfg` role kept |
 | SDL mapping ids read with `toInteger`: an inverted axis (`a2~`) is axis 0 | the leading number (`c_num::atoi`): axis 2 | Batocera bug fixed |
 | Mouse: hit test composed `getTransform() * parentTransform` (reverse of rendering) | the rendering's order | Batocera bug fixed: a scaled element in a moved parent was hit away from where it is drawn |
@@ -384,19 +432,26 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
 * `gun_manager`: event decoding, crosshair timeout and calibration,
   border geometry and modes, colors, and the scan of a fake udev tree
   with fake devices (startup without toast, plug with toast, inputs,
-  unplug, rescan requested by the source, no thread without a gun).
+  unplug, rescan requested by the source, no thread without a gun), the
+  new-Sinden hook (not for a plain gun nor a Sinden already there, a
+  Sinden found by its USB ids); `sysfs`: the Sinden ids, a gun from
+  udev or from a Sinden's ids, not on a Batocera installation.
 * `GuiInputConfig`: skippable rows per device, d-pad skipped on a pad
   without hat, trigger mapped to its axis; `GuiDetectDevice`: hotkey and
   mouse.
 * `gui_controllers_settings`: the player lists, saving an assignment,
   CONTROLLER MAPPING, Main_MiSTer's mapping status and reset, the OTHER
-  SETTINGS rows.
+  SETTINGS rows, SINDEN GUN SETTINGS' rows and choices, a camera row kept
+  in the settings outside Batocera, and on a Batocera installation the
+  remap script run after BORDER RATIO or RECOIL changed, not after the
+  border size nor with nothing changed.
 
 ## To check on hardware
 
-* A gun on MiSTer Linux: whether its udev rules set `ID_INPUT_GUN`
-  (Batocera's rules may need to be installed), crosshair latency with
-  the reader thread, the Sinden border with the software renderer.
+* A gun on MiSTer Linux: a Sinden found by its USB ids (which of its
+  nodes has the absolute axes once MrLightgun's driver runs), crosshair
+  latency with the reader thread, the Sinden border with the software
+  renderer; other guns need udev rules setting `ID_INPUT_GUN`.
 * Battery levels of a DS4 / Xbox pad over Bluetooth (`power_supply`
   under the HID device).
 * `getSortDevicePath` stability across reboots for USB and Bluetooth
@@ -414,6 +469,9 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
 [^b-gun]: Batocera GunManager.cpp
 [^b-window]: Batocera Window.cpp
 [^b-gcs]: Batocera GuiControllersSettings.cpp
+[^b-gcs-43]: Batocera 43.1 GuiControllersSettings.cpp (openControllersSpecificSettings_sindengun)
+[^b-sinden]: Batocera 43.1 sinden-guns package (udev rules, virtual-sindenlightgun-add, -remap)
+[^main-input]: Main_MiSTer input.cpp (Sinden quirk)
 [^b-menu]: Batocera GuiMenu.cpp
 [^es-im]: EmulationStation InputManager.cpp
 [^udev-db]: systemd sd-device (udev database files under /run/udev/data)
