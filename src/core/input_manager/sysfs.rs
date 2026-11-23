@@ -51,7 +51,9 @@ fn root() -> PathBuf {
     }
 }
 
-/// The directory standing for `/` (the tests' fake tree in tests).
+/// The directory standing for `/` (the tests' fake tree in tests). Only
+/// the Sinden driver's scan needs it outside this module.
+#[cfg(feature = "sinden")]
 #[must_use]
 pub fn root_dir() -> PathBuf {
     root()
