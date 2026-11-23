@@ -586,9 +586,13 @@ notes](batocera-installation.md) ("Netplay").
   A plain `retroarch ... %ROM%` command needs nothing; a command running
   RetroArch through a script, a pipe or a list needs the placeholder
   inside the RetroArch command.
-* Cost: one pass over a system's command when GAME SETTINGS opens or a
-  game menu or detail view asks (netplay on only), a few small strings
-  per netplay launch. Off: one setting lookup.
+* Cost: a command that does not hold `retroarch` (case insensitive) is
+  answered by one scan of its bytes, without allocating
+  (`may_name_retroarch`), which is what the question costs for most
+  systems; a command that may name RetroArch is split into words (one
+  pass, a few small strings) when GAME SETTINGS opens or a game menu,
+  detail view or theme binding asks (netplay on only), and a few small
+  strings go per netplay launch. Off: one setting lookup.
 * Tests (`file_data/netplay/tests.rs`): `retroarch_commands` (the
   commands taking netplay or not), `retroarch_arguments_of_each_mode`,
   `plain_es_mode_launches` (off: nothing changes; on: hosting, joining

@@ -305,6 +305,19 @@ fn read_words(template: &str) -> (Vec<String>, bool) {
     (words, simple && !single && !double)
 }
 
+/// Whether `template` can name RetroArch at all: every form
+/// [`names_retroarch`] takes holds `retroarch`. Read without allocating,
+/// so that a command that is not RetroArch's costs no word splitting:
+/// the question is asked for each system every time a menu opens and
+/// every time a theme reads `isNetplaySupported`.
+fn may_name_retroarch(template: &str) -> bool {
+    const NEEDLE: &[u8] = b"retroarch";
+    template
+        .as_bytes()
+        .windows(NEEDLE.len())
+        .any(|w| w.eq_ignore_ascii_case(NEEDLE))
+}
+
 /// Plain ES mode: whether `template` starts RetroArch, the test of
 /// Batocera's Windows build (`retroarch.exe` in the command) for every
 /// platform: a word of the template names it ([`names_retroarch`]). Read
@@ -312,7 +325,7 @@ fn read_words(template: &str) -> (Vec<String>, bool) {
 /// ROM's path never counts.
 #[must_use]
 pub fn launches_retroarch(template: &str) -> bool {
-    read_words(template).0.iter().any(|w| names_retroarch(w))
+    may_name_retroarch(template) && read_words(template).0.iter().any(|w| names_retroarch(w))
 }
 
 /// Plain ES mode: whether RetroArch's arguments can go at the end of
@@ -321,6 +334,9 @@ pub fn launches_retroarch(template: &str) -> bool {
 /// ([`read_words`]). Otherwise the template places `%NETPLAY%` itself.
 #[must_use]
 pub fn appends_to_retroarch(template: &str) -> bool {
+    if !may_name_retroarch(template) {
+        return false;
+    }
     let (words, simple) = read_words(template);
     simple && words.iter().any(|w| names_retroarch(w))
 }
