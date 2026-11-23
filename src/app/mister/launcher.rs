@@ -581,8 +581,10 @@ pub fn sinden_reference(fat: &Path, rbf: &str) -> Option<String> {
 /// [`MisterSpec::plan`] with the game's choices: for an MGL plan, the
 /// core choice replaces `<rbf>` ([`Mgl::set_core`]), pinned to the core's
 /// own file when `fat` (the storage root) is given so that Main does not
-/// pick a longer-named core ([`mgl::pinned_rbf_reference`]), then the
-/// options are merged. Games loaded directly (`.mra`, `.mgl`, `.rbf`,
+/// pick a longer-named core ([`mgl::pinned_rbf_reference`]); a light gun
+/// game launched with a Sinden plugged in (`choice.sinden`) then takes the
+/// core's installed Sinden build ([`sinden_reference`]), and the options
+/// are merged. Games loaded directly (`.mra`, `.mgl`, `.rbf`,
 /// `mode="direct"`) are not changed.
 ///
 /// [`Mgl::set_core`]: super::mgl::Mgl::set_core
