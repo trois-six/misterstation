@@ -8,9 +8,10 @@
 //! (Batocera's behavior; the `MiSTerSystemMenus` setting of earlier
 //! versions is gone).
 //!
-//! Nothing here runs by itself. There is no thread, socket, timer or file
-//! read until a system menu calls one of these APIs, and each menu closes
-//! what it opened when it is popped:
+//! Nothing here runs by itself, except [`kernel_modules`]' USB watch
+//! (started with the frontend in MiSTer mode, see its cost). There is no
+//! thread, socket, timer or file read until a system menu calls one of
+//! these APIs, and each menu closes what it opened when it is popped:
 //!
 //! * [`worker`]: the per-menu worker thread that sleeps in `poll(2)` until
 //!   one of its event sources (or the stop `eventfd`) is ready, and posts
@@ -39,6 +40,11 @@
 //!   updates; [`input_map`]: controller mappings shared with Main.
 //! * [`wpa`]: wpa_supplicant control client, first-time Wi-Fi configuration
 //!   and daemon start, and the Wi-Fi menu's worker.
+//! * [`kernel_modules`]: the V4L2/UVC kernel modules a Sinden lightgun
+//!   needs on a stock kernel, installed by Downloader from their database,
+//!   checked (exact kernel, hashes, vermagic) and loaded while one is
+//!   plugged (started at startup in MiSTer mode: one uevent socket, see
+//!   its cost).
 //! * [`netconfig`]: static IP, DNS and hostname (`dhcpcd.conf`, `hostname`,
 //!   `hosts` and their `/media/fat/linux/` copies), dhcpcd reload.
 //!
@@ -58,6 +64,7 @@ pub mod game_drive;
 pub mod info;
 pub mod ini;
 pub mod input_map;
+pub mod kernel_modules;
 pub mod net;
 pub mod netconfig;
 pub mod output;

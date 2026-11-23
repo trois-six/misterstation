@@ -11,16 +11,21 @@
 //! Nothing changes while an update runs. Cost: nothing until opened;
 //! opening reads `downloader.ini` and its drop-ins on the background
 //! worker, an edit reads them and writes `downloader.ini` there too.
+//!
+//! [`offer_for_sinden`]: the first time a Sinden lightgun is seen
+//! (`system::kernel_modules`), its databases not listed yet are offered
+//! in one question.
 
 use std::sync::Arc;
 
 use super::system_screen::{self, Loaded};
-use super::updates::{self, UpdatesBackend};
+use super::updates::{self, SystemUpdates, UpdatesBackend};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::update::catalog::{CATALOG, CatalogDb, Category};
 use crate::app::mister::system::update::ini_edit::{Place, Removed};
 use crate::core::locale::{self, tr};
 use crate::core::utils::string_util::to_upper;
+use crate::core::window;
 
 /// What the screen shows: where each database of [`CATALOG`] is listed
 /// (same order), or why `downloader.ini` cannot be read.
@@ -148,6 +153,47 @@ fn choose(
             ));
         }
     }
+}
+
+/// A Sinden lightgun was seen for the first time and `dbs` (its camera
+/// driver; the Sinden cores have their own offer, `sinden_cores`) are not
+/// in `downloader.ini`: YES adds them
+/// (on a worker thread, under the updater's run lock), each confirmed
+/// like an addition from the list.
+pub fn offer_for_sinden(dbs: &[&'static CatalogDb]) {
+    let titles: Vec<String> = dbs.iter().map(|d| to_upper(d.title)).collect();
+    let text = locale::fmt(
+        tr(
+            "SINDEN LIGHTGUN DETECTED. ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS THEM, AND LATER UPDATES KEEP THEM UP TO DATE.",
+        ),
+        &[&titles.join(", ")],
+    );
+    let dbs = dbs.to_vec();
+    system_screen::confirm(&text, tr("YES"), tr("NO"), move || {
+        let dbs = dbs.clone();
+        let ui = window::ui_thread();
+        let spawned = std::thread::Builder::new()
+            .name("optional-databases".into())
+            .stack_size(crate::app::mister::system::update::STACK_SIZE)
+            .spawn(move || {
+                let backend = SystemUpdates::default();
+                let results: Vec<(String, Result<(), String>)> = dbs
+                    .iter()
+                    .map(|d| (to_upper(d.title), backend.add_database(d)))
+                    .collect();
+                ui.post(move || {
+                    for (title, result) in results {
+                        added(&title, result);
+                    }
+                });
+            });
+        if let Err(e) = spawned {
+            system_screen::message_fmt(
+                tr("COULD NOT CHANGE DOWNLOADER.INI:\n{}"),
+                &to_upper(&e.to_string()),
+            );
+        }
+    });
 }
 
 /// The end of an addition: a toast, or why `downloader.ini` was left

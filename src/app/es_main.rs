@@ -2167,6 +2167,10 @@ pub fn run(argv: &[String]) -> i32 {
     // block device arrivals watched by the main loop's wait)
     #[cfg(feature = "mister-system")]
     crate::app::guis::mister::game_drives::start();
+    // MiSTer: the kernel modules of a Sinden lightgun's camera, loaded
+    // while one is plugged (USB uevents watched by the main loop's wait)
+    #[cfg(feature = "mister-system")]
+    crate::app::mister::system::kernel_modules::start();
     // RetroAchievements: hashes new games only when INDEX NEW GAMES AT
     // STARTUP is on
     crate::app::retro_achievements::index_at_startup();
@@ -2176,6 +2180,8 @@ pub fn run(argv: &[String]) -> i32 {
     crate::app::services::stop();
     #[cfg(feature = "mister-system")]
     crate::app::guis::mister::game_drives::stop();
+    #[cfg(feature = "mister-system")]
+    crate::app::mister::system::kernel_modules::stop();
     text_to_speech::shutdown();
 
     while let Some(top) = window::peek_gui_id() {
