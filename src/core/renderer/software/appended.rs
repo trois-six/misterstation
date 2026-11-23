@@ -151,11 +151,14 @@ pub(super) fn split(prev: &DisplayList, prefix: usize, rects: &[Rect], out: &mut
         // cut a full-screen rectangle into more parts than `MAX_OVER`:
         // then around their bounding box in `r` (more pixels replayed,
         // none drawn over where an old command drew)
+        if split_one(r, tail.rects(), reserve, out) {
+            continue;
+        }
         let around = tail
             .rects()
             .iter()
             .fold(Rect::default(), |acc, t| acc.union(&t.intersect(r)));
-        if !split_one(r, tail.rects(), reserve, out) && !split_one(r, &[around], reserve, out) {
+        if !split_one(r, &[around], reserve, out) {
             out.push_rest(*r);
         }
     }
