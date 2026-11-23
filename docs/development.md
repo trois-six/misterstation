@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T09:56:56Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -44,25 +44,80 @@ install ziglang`, which provides `python-zig`).
 
 ## Private dependencies
 
-The Sinden light gun driver (feature `sinden`, a default feature and
-part of `mister-system`, so of the DE10-Nano build) is the
-`sinden-driver` crate, a **private** repository
-(`https://github.com/trois-six/sinden-driver`) that `Cargo.toml` takes as
-a git dependency pinned to a commit (`rev`), for the build and, with its
-`fake-sysfs` feature, for the tests. Cargo fetches it with git, so the
-machine needs read access to that repository over HTTPS:
+The Sinden light gun driver (feature `sinden`) is the `sinden-driver`
+crate, a **private** repository of the owner
+(`https://github.com/trois-six/sinden-driver`). Nothing of the default
+build, of clippy, of the test suite or of `just ci` needs it: it is
+compiled by the `sinden` feature alone, which is not a default feature
+and not part of `mister-system`.
 
-* on a development machine, a git credential for github.com that can
-  read it (e.g. `gh auth setup-git`, or a credential helper with a
-  fine-grained token), and `CARGO_NET_GIT_FETCH_WITH_CLI=true` (or
-  `net.git-fetch-with-cli = true` in `~/.cargo/config.toml`) so that
-  cargo uses git and its credentials instead of its own fetcher;
-* in CI, see "Secrets" under "Continuous integration".
+### Why not a git dependency
 
-Moving the pin: commit in sinden-driver, then change both `rev` values
-of `Cargo.toml` (the dependency and the dev-dependency) to the new
-commit and run `cargo update -p sinden-driver`. cargo-deny allows that
-one git source (`deny.toml`, `[sources] allow-git`).
+Cargo resolves every dependency a manifest declares, *including an
+optional one whose feature is off*: with the crate as a
+`{ git = ..., optional = true }` dependency, `cargo check` (default
+features, `sinden` off) runs `git fetch` on the private URL and fails
+without access to it — with a `Cargo.lock`, without one, and with
+`--offline` (measured: a fresh `CARGO_HOME` and the URL made unreachable
+with `git config url.<unreachable>.insteadOf`). That broke every build,
+clippy run, test and `just ci` of anyone without access to the private
+repository, CI included. A path dependency on a sibling checkout fails
+the same way when the checkout is not there (cargo reads the manifest of
+an optional path dependency too), and `[patch]` does not apply to a path
+dependency.
+
+### How it is done
+
+`Cargo.toml` depends on `placeholder/sinden-driver`, an in-tree package
+named `sinden-driver`: the same name, version, dependencies and features
+as the private crate, no code. Every build resolves it; none compiles it
+(the feature is off), so a checkout of the private repository is needed
+by nobody. Compiling it (the `sinden` feature without the private crate)
+fails with what is missing (`compile_error!`).
+
+A build that wants the driver replaces the placeholder with a checkout of
+the private crate through cargo's **path override**:
+
+```sh
+cargo build --config=paths=["/path/to/sinden-driver"] --features sinden
+```
+
+The option goes **after** the subcommand: `cargo clippy` and
+`cargo zigbuild` are programs of their own that run cargo again and pass
+on what follows the subcommand, not the global options before it, so
+`cargo --config=... clippy` would check the placeholder.
+
+`scripts/sinden-driver.sh` finds that checkout — `$SINDEN_DRIVER_PATH`,
+else `./sinden-driver` (ignored by git), else `../sinden-driver` — and
+prints the option (`--config`) or the path (`--path`); `--optional`
+prints nothing instead of failing when there is none. The recipes use it:
+
+| Recipe | Without a checkout |
+|---|---|
+| `just verify-sinden` (clippy of the host and DE10-Nano sets, the Sinden tests) | fails, saying what is missing |
+| `just sinden-check` (in `just verify-host`) | `SKIPPED verify-sinden` |
+| `just verify-armv7`, `just build-mister` | the feature is left out, with a line saying so |
+
+Trade-offs of that choice:
+
+* no committed path or URL that has to exist, so a tree without the
+  private repository is complete and `cargo deny --locked` needs no git
+  source (`[sources] allow-git` is empty again);
+* a path override leaves `Cargo.lock` alone (it is applied after the
+  resolution), so the lock is the same with and without the driver and
+  `--locked` holds in both;
+* in exchange, `placeholder/sinden-driver/Cargo.toml` has to repeat the
+  private crate's `[dependencies]` and `[features]`: a path override may
+  not change the resolved dependency list. Cargo warns loudly
+  ("path override ... has altered the original list of dependencies")
+  and `--locked` fails when they drift, so a stale placeholder is noisy,
+  not silent; keep the two in sync (and the version, or the override is
+  ignored and the `compile_error!` fires).
+
+Moving to another commit of the driver is a `git pull` in the checkout
+(and the placeholder's manifest when its dependencies changed); the
+release workflow pins the commit it builds (`SINDEN_DRIVER_REF` in
+`.github/workflows/release.yml`).
 
 # 2. Feature flags
 
@@ -78,8 +133,9 @@ one git source (`deny.toml`, `[sources] allow-git`).
 | `vlc` / `omxplayer` / `ffmpeg` | Video players: libVLC, omxplayer subprocess, FFmpeg software decoding (static FFmpeg for ARM: `scripts/build-ffmpeg.sh`) |
 | `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
 | `vulkan` | Vulkan renderer |
-| `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...); includes `sinden` |
-| `sinden` (default) | Native Sinden light gun driver (the private `sinden-driver` crate, see "Private dependencies"), run only while a Sinden is plugged; needs the user's key file (see `porting/sinden.md`) |
+| `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...) |
+| `sinden` | Native Sinden light gun driver (the private `sinden-driver` crate, see "Private dependencies"), run only while a Sinden is plugged; needs the user's key file (see `porting/sinden.md`). Not a default feature; `just verify-sinden` |
+| `sinden-fake-sysfs` | Test support of `sinden`: the driver's fake sysfs tree (the gun manager's Sinden tests) |
 | `mister-linux-update` | `mister-system` plus the Linux image and bootloader update (pure-Rust 7z) |
 | `pdf` | PDF manuals and magazines in the image viewer (hayro); PC and Raspberry Pi builds only |
 | `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`; `MISTERSTATION_PERF_TIMERS` adds the software renderer's timers, `MISTERSTATION_PERF_DUMP=n` logs every n-th frame's draw commands), see [the performance baseline](research/performance-baseline.md) |
@@ -197,7 +253,7 @@ net, not the gate, and **nothing runs on a push to main**.
 |---|---|---|---|
 | `ci.yml` | pull request | `changes` (paths filter), `docs` (`just docs`), `light` (`just ci`, the cheap guards included) | code change: 1 + 1 + 4 = **6**; documentation only: **2** |
 | `ci.yml` | by hand on main | the same, saving the dependency cache pull requests restore | ~10 (dependencies cold) |
-| `release.yml` | `v*` tag, or by hand | `host` (ES reference build, `just verify-host`), `armv7` (`just verify-armv7`, `just build-mister`), `aarch64` (`just verify-aarch64`, `just build-pi`), `features` (`just verify-features` under Xvfb), `msrv`, `menu` (menu core download, `just abi-fixture`), `guard` (`just guard`), `package` (tarballs, draft release) | ~45 + 55 + 50 + 35 + 12 + 1 + 110 + 2 = **~310** |
+| `release.yml` | `v*` tag, or by hand | `host` (ES reference build, `just verify-host`, the private Sinden crate checked out with `SINDEN_DRIVER_TOKEN`), `armv7` (`just verify-armv7`, `just build-mister`, that crate too), `aarch64` (`just verify-aarch64`, `just build-pi`), `features` (`just verify-features` under Xvfb), `msrv`, `menu` (menu core download, `just abi-fixture`), `guard` (`just guard`), `package` (tarballs, draft release) | ~55 + 60 + 50 + 35 + 12 + 1 + 110 + 2 = **~325** |
 
 Expected month for misterstation, with 30 pull requests (one run each on
 average, a third of them documentation only), 2 manual cache runs and
@@ -214,7 +270,7 @@ average, a third of them documentation only), 2 manual cache runs and
 | **both repositories** | | **~900-1,550** |
 
 That keeps 20-55 % of the quota free for re-runs and extra releases. A
-release is the expensive unit (about 310 minutes, a third of it the
+release is the expensive unit (about 325 minutes, a third of it the
 regression guards): more than five in a month is what would reach the
 quota. A run by hand can leave guards out (`guard_skip` input, e.g.
 `insn,coverage`: about 55 minutes less), which the integrator ran
@@ -253,17 +309,13 @@ locally anyway.
   Without it the release ships without the menu core (`install.sh` keeps
   the installed one), with a warning.
 * **Private dependency**: `SINDEN_DRIVER_TOKEN` (to be created by the
-  owner, not yet referenced by the workflows), a fine-grained token with
-  "Contents: read" on sinden-driver, is what every job that compiles
-  needs (the light `ci.yml` job's clippy included: `sinden` is a default
-  feature) for cargo to fetch the private git dependency (see "Private
-  dependencies"). Each such job sets `CARGO_NET_GIT_FETCH_WITH_CLI=true`
-  and, before cargo runs, `git config --global
-  url."https://x-access-token:${SINDEN_DRIVER_TOKEN}@github.com/trois-six/sinden-driver".insteadOf
-  https://github.com/trois-six/sinden-driver` with the secret in
-  `SINDEN_DRIVER_TOKEN`. Without it those jobs fail at the dependency
-  fetch; the documentation-only job compiles nothing and does not need
-  it.
+  owner), a fine-grained token with "Contents: read" on sinden-driver, is
+  what the release workflow's `sinden` job and its DE10-Nano job use to
+  check the private crate out next to the tree (`sinden-driver/`, as the
+  menu core's token is used for misterstation-menu). Without it the
+  `sinden` job and the feature are skipped with a warning, and the
+  release ships without the light gun driver; nothing else needs it (the
+  light `ci.yml` builds without the feature, as everyone does).
 * **Every job has a timeout**, and runs of the same pull request or ref
   cancel the one in progress.
 
