@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -15,6 +15,9 @@ sources:
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp" }
   - { id: kernel-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb kernel driver" }
   - { id: zaparoo-catalog, resource: "https://github.com/ZaparooProject/zaparoo-core/blob/main/mister/catalog/catalog.json", title: "Zaparoo MiSTer core catalog" }
+  - { id: sinden-cores, resource: "https://github.com/trois-six/misterstation-sinden-cores/blob/main/README.md", title: "misterstation-sinden-cores README (the Sinden cores database)" }
+  - { id: sinden-driver, resource: "https://github.com/MrLightgun/MiSTerSindenDriver", title: "MrLightgun's MiSTerSindenDriver (Sinden MGLs and cores)" }
+  - { id: bato-filedata, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/FileData.cpp", title: "Batocera 43.1 FileData.cpp (isLightGunGame)" }
 ---
 
 # Scope
@@ -118,6 +121,58 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   `shutdown` command, so `platform::set_power_commands` replaces ES's
   `sudo shutdown -r/-h now` with `SIGTERM` / `SIGUSR2` to BusyBox init.
 
+# Light gun games with a Sinden
+
+A Sinden light gun finds the screen by a white border, which Main_MiSTer
+does not draw; the border has to come from the core. The Sinden cores
+database ([updater notes](mister-system-update.md), "The Sinden cores
+database"[^sinden-cores]) installs the official cores rebuilt with the
+border as `_LightGun/<Core>-Sinden_<date>.rbf`. At a launch in MiSTer
+mode (`FileData::mister_launch_choice`, `launcher::plan_with`):
+
+* **When**: a Sinden is plugged in (`gun_manager::has_sinden`: udev's
+  `ID_INPUT_GUN_NEED_BORDERS`, or, without Batocera's udev rules as on
+  MiSTer Linux, a Sinden's USB ids, `16c0` or `16d0` with
+  `0f01`/`0f02`/`0f38`/`0f39`, the ids Main_MiSTer's `input.cpp` gives
+  its Sinden quirk[^main-input]) and the game is a light gun game.
+* **Which games**: Batocera's own decision, `isLightGunGame`
+  (`FileData::is_lightgun_game`, already ported for its LIGHTGUN filter,
+  gun icon and `lightgun` collection): the games of Batocera's
+  `resources/gamesdb.xml` with a `<gun/>` element, an arcade set by its
+  MAME name, any other game by the ids of its system that its normalized
+  name contains (`nes`: `duckhunt`, `gumshoe`...; `snes`, `megadrive`,
+  `mastersystem`, `megacd`, `psx`, `saturn`, `atari7800`...). Batocera 43.1
+  decides the same way (its `FileData::isLightGunGame` calls
+  `MameNames::isLightgun`; the genre test is commented out); MrLightgun's
+  MiSTer driver[^sinden-driver] has no game list (one MGL per core, the
+  user picks the game in the core's menu). The bundled `gamesdb.xml`
+  names the Sega CD `megacd` where Batocera 43.1's names it `segacd`: an
+  ES system named `segacd` finds no light gun game there (the gun table
+  follows the bundled file, refreshed with it).
+* **What**: the core the MGL names (the system's, or the game's own core
+  choice) is replaced by its Sinden build, `_LightGun/<name>-Sinden`,
+  `<name>` being the core's file name without folder or date
+  (`_Console/NES`, `_Console/NES_20240101` → `_LightGun/NES-Sinden`), when
+  such a file is installed (`launcher::sinden_reference`: one listing of
+  `_LightGun`, through `mgl::pinned_rbf_reference`); Main's `get_rbf` then
+  loads the newest `NES-Sinden_<date>.rbf`. Otherwise (not installed, a
+  core without a Sinden build such as `NES_YC`, no Sinden, not a light gun
+  game, a game loaded directly as `.mra`/`.mgl`/`.rbf`) the MGL is
+  unchanged. Only `<rbf>` changes: the core keeps its own name
+  (`CONF_STR`), so its settings, saves and per-core input maps stay the
+  official core's; MrLightgun's setnames (`NES Light Gun`...) and their
+  configuration files are not used.
+* **Never downloaded at plug-in**: the cores come from the user's
+  updates only (the owner's decision); a missing core is logged ("no
+  Sinden build of ... installed") and the official core loads.
+* **Cost**: nothing at startup or at the scan; at a launch, one
+  thread-local read when no Sinden is plugged; with one, the game's
+  gamesdb.xml lookup (the file is parsed once, at the first lookup, ~60 ms
+  on the DE10-Nano estimated in the
+  [data notes](app-data.md)) and, for a light gun game, one listing of
+  `_LightGun`. The startup game (launched at boot, before any gun is
+  known) keeps its plain MGL.
+
 # Zipped games
 
 A zipped cartridge is launched through Main's zip path
@@ -168,3 +223,6 @@ costs and board measurements: [zipped games](mister-unpack.md).
 [^main-file-io]: Main_MiSTer file_io.cpp
 [^kernel-fb]: MiSTer_fb kernel driver
 [^zaparoo-catalog]: Zaparoo MiSTer core catalog
+[^sinden-cores]: misterstation-sinden-cores README (the Sinden cores database)
+[^sinden-driver]: MrLightgun's MiSTerSindenDriver (Sinden MGLs and cores)
+[^bato-filedata]: Batocera 43.1 FileData.cpp (isLightGunGame)

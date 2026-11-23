@@ -551,6 +551,31 @@ pub struct GameChoice {
     pub core: String,
     /// The MGL options of the game (`custom_features::mister_options`).
     pub options: Vec<MglOption>,
+    /// A light gun game launched while a Sinden is plugged in: the core's
+    /// Sinden build, when installed, replaces it ([`sinden_reference`]).
+    pub sinden: bool,
+}
+
+/// Where the Sinden cores database installs its cores
+/// (`_LightGun/<Core>-Sinden_<date>.rbf`).
+pub const SINDEN_CORES_DIR: &str = "_LightGun";
+
+/// The `<rbf>` reference of the Sinden build of the core `rbf` names
+/// (`_Console/NES` → `_LightGun/NES-Sinden`, the newest
+/// `NES-Sinden_<date>.rbf`), or `None` when it is not installed under
+/// `fat`: the core's own name (its folder and date left out) followed by
+/// `-Sinden`, which a reference to the official core never matches. One
+/// listing of `_LightGun`, at the launch.
+#[must_use]
+pub fn sinden_reference(fat: &Path, rbf: &str) -> Option<String> {
+    let file = rbf.rsplit('/').next().unwrap_or(rbf);
+    // a pinned reference keeps its date: `NES_20240101` is `NES`
+    let name = format!("{file}.rbf");
+    let base = cores::rbf_base_name(&name);
+    if base.is_empty() {
+        return None;
+    }
+    mgl::pinned_rbf_reference(fat, &format!("{SINDEN_CORES_DIR}/{base}-Sinden"))
 }
 
 /// [`MisterSpec::plan`] with the game's choices: for an MGL plan, the
@@ -577,6 +602,17 @@ pub fn plan_with(
             mgl.set_core(core)?;
             if let Some(reference) = fat.and_then(|fat| mgl::pinned_rbf_reference(fat, &mgl.rbf)) {
                 mgl.rbf = reference;
+            }
+        }
+        if choice.sinden
+            && let Some(fat) = fat
+        {
+            match sinden_reference(fat, &mgl.rbf) {
+                Some(reference) => {
+                    log::info!("MiSTer: light gun game, Sinden core {reference}");
+                    mgl.rbf = reference;
+                }
+                None => log::info!("MiSTer: no Sinden build of {} installed", mgl.rbf),
             }
         }
         mgl.merge_options(choice.options.iter().cloned());
@@ -970,6 +1006,7 @@ mod tests {
                 page: None,
                 default: false,
             }],
+            sinden: false,
         };
         let mgl = |choice: &GameChoice, fat: Option<&Path>| match plan_with(
             &s,
@@ -1003,9 +1040,83 @@ mod tests {
         // arcade sets load as they are
         let mra = Path::new("/media/fat/_Arcade/Pac.mra");
         assert_eq!(
+            plan_with(
+                &s,
+                mra,
+                PathStyle::Absolute,
+                &GameChoice {
+                    sinden: true,
+                    ..choice("X")
+                },
+                Some(t.path())
+            )
+            .unwrap(),
+            LaunchPlan::Direct(mra.to_path_buf())
+        );
+        assert_eq!(
             plan_with(&s, mra, PathStyle::Absolute, &choice("X"), None).unwrap(),
             LaunchPlan::Direct(mra.to_path_buf())
         );
+    }
+
+    #[test]
+    fn a_sinden_launches_the_installed_sinden_build() {
+        let s = spec(
+            r#"<system><name>nes</name><mister rbf="_Console/NES" type="f" index="1"/></system>"#,
+        );
+        let rom = Path::new("/media/fat/games/NES/Duck Hunt.nes");
+        let t = tempfile::tempdir().unwrap();
+        let fat = t.path();
+        fs::create_dir_all(fat.join("_Console")).unwrap();
+        fs::write(fat.join("_Console/NES_20240101.rbf"), b"").unwrap();
+        let rbf =
+            |choice: &GameChoice| match plan_with(&s, rom, PathStyle::Absolute, choice, Some(fat))
+                .unwrap()
+            {
+                LaunchPlan::Mgl(mgl) => mgl.rbf,
+                LaunchPlan::Direct(p) => panic!("direct {}", p.display()),
+            };
+        let sinden = GameChoice {
+            sinden: true,
+            ..GameChoice::default()
+        };
+        // not installed: the official core
+        assert_eq!(rbf(&sinden), "_Console/NES");
+        fs::create_dir_all(fat.join("_LightGun")).unwrap();
+        assert_eq!(rbf(&sinden), "_Console/NES");
+        // installed: the newest build, through Main's own lookup
+        fs::write(fat.join("_LightGun/NES-Sinden_20261120.rbf"), b"").unwrap();
+        fs::write(fat.join("_LightGun/NES-Sinden_20261121.rbf"), b"").unwrap();
+        fs::write(fat.join("_LightGun/SNES-Sinden_20261121.rbf"), b"").unwrap();
+        assert_eq!(rbf(&sinden), "_LightGun/NES-Sinden");
+        assert_eq!(
+            cores::resolve_rbf_in(fat, "_LightGun/NES-Sinden").unwrap(),
+            fat.join("_LightGun/NES-Sinden_20261121.rbf")
+        );
+        // no Sinden plugged, or not a light gun game: unchanged
+        assert_eq!(rbf(&GameChoice::default()), "_Console/NES");
+        // the game's own core choice: its Sinden build, if any
+        let chosen = |core: &str| GameChoice {
+            core: core.to_owned(),
+            ..sinden.clone()
+        };
+        assert_eq!(rbf(&chosen("NES")), "_LightGun/NES-Sinden");
+        assert_eq!(rbf(&chosen("NES_YC")), "_Console/NES_YC");
+        // a reference with its date, or another folder
+        assert_eq!(
+            sinden_reference(fat, "_Console/NES_20240101").as_deref(),
+            Some("_LightGun/NES-Sinden")
+        );
+        assert_eq!(
+            sinden_reference(fat, "SNES").as_deref(),
+            Some("_LightGun/SNES-Sinden")
+        );
+        assert_eq!(sinden_reference(fat, "_Console/PSX"), None);
+        // no storage root (save states' core name): unchanged
+        match plan_with(&s, rom, PathStyle::Absolute, &sinden, None).unwrap() {
+            LaunchPlan::Mgl(mgl) => assert_eq!(mgl.rbf, "_Console/NES"),
+            LaunchPlan::Direct(p) => panic!("direct {}", p.display()),
+        }
     }
 
     #[test]
@@ -1023,6 +1134,7 @@ mod tests {
         let choice = GameChoice {
             core: "NES_alt".into(),
             options: Vec::new(),
+            sinden: false,
         };
         assert_eq!(l.prepare_startup(&s, rom, &choice, &file).unwrap(), file);
         assert!(

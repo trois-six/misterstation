@@ -120,6 +120,7 @@ fn mister_core(source: &FileData) -> Option<String> {
     let choice = mister::launcher::GameChoice {
         core: source.get_core(true),
         options: Vec::new(),
+        sinden: false,
     };
     let plan = mister::launcher::plan_with(
         spec,

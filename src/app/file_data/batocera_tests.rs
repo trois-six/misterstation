@@ -2286,3 +2286,57 @@ fn save_state_placeholders_and_the_end_of_a_game() {
     save_states::reset();
     unload_systems();
 }
+
+/// MiSTer mode: a light gun game asks for the core's Sinden build only
+/// while a Sinden is plugged in.
+#[test]
+fn a_light_gun_game_with_a_sinden_asks_for_the_sinden_core() {
+    use crate::core::gun_manager::{self, AxisRange, OpenedGun};
+    use crate::core::input_manager::sysfs;
+
+    fn open(devnode: &str) -> Option<OpenedGun> {
+        let range = AxisRange {
+            minimum: 0,
+            maximum: 100,
+        };
+        devnode.starts_with("/dev/input/event").then(|| OpenedGun {
+            fd: std::os::fd::OwnedFd::from(crate::core::sys::EventFd::new().unwrap()),
+            name: "SindenLightgun".to_owned(),
+            x_range: range,
+            y_range: range,
+            x: 50,
+            y: 50,
+        })
+    }
+
+    let env = setup();
+    let nes = system_with(
+        &env,
+        "nes",
+        &[".nes"],
+        &["Duck Hunt (World).nes", "Zelda.nes"],
+    );
+    let duck = child(&nes, "Duck Hunt (World)");
+    let zelda = child(&nes, "Zelda");
+    // no gun
+    assert!(!duck.mister_launch_choice().sinden);
+
+    // a Sinden, found by its USB ids (MiSTer Linux has no gun rules)
+    let tree = tempfile::tempdir().unwrap();
+    sysfs::fake::add_event(tree.path(), 6, false, "usb1/1-1", "E:ID_INPUT=1\n", None);
+    sysfs::fake::set_input_ids(tree.path(), 6, 0x16c0, 0x0f39);
+    sysfs::set_test_root(Some(tree.path().to_path_buf()));
+    gun_manager::set_test_opener(Some(open));
+    gun_manager::init();
+    assert!(gun_manager::has_sinden());
+    let choice = duck.mister_launch_choice();
+    assert!(choice.sinden);
+    assert_eq!(choice.core, duck.mister_choice().core);
+    assert!(!zelda.mister_launch_choice().sinden);
+    // the startup game keeps its plain choice
+    assert!(!duck.mister_choice().sinden);
+
+    gun_manager::deinit();
+    gun_manager::set_test_opener(None);
+    sysfs::set_test_root(None);
+}

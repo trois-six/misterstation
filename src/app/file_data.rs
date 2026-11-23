@@ -1377,6 +1377,20 @@ impl FileData {
         mister::launcher::GameChoice {
             core: self.get_core(true),
             options: custom_features::mister_options(&self.source().get_system_name(), &self.path),
+            sinden: false,
+        }
+    }
+
+    /// [`Self::mister_choice`] for a launch now: a light gun game
+    /// (Batocera's `isLightGunGame`, its gamesdb.xml) launched while a
+    /// Sinden is plugged in asks for the core's Sinden build
+    /// (`mister::launcher::sinden_reference`). The game is looked up only
+    /// when a Sinden is plugged in; the startup game (launched at boot,
+    /// before any gun is known) keeps the plain choice.
+    fn mister_launch_choice(&self) -> mister::launcher::GameChoice {
+        mister::launcher::GameChoice {
+            sinden: crate::core::gun_manager::has_sinden() && self.is_lightgun_game(),
+            ..self.mister_choice()
         }
     }
 
@@ -1548,7 +1562,7 @@ impl FileData {
         // no RetroArch options nor command in MiSTer mode: the core choice
         // goes through the MGL
         let (args, choice) = match mister_spec {
-            Some(_) => (self.launch_event_args(), self.mister_choice()),
+            Some(_) => (self.launch_event_args(), self.mister_launch_choice()),
             None => (self.launch_command(), Default::default()),
         };
         let LaunchCommand {
