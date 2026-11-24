@@ -24,8 +24,8 @@
 //!   `cur_status`, bit `n` in byte `n / 8`, bit `n % 8`, the options at
 //!   their defaults (0) but the gun's. No Sinden core's `CONF_STR` has a
 //!   `v,` line, so Main reads `<setname>.CFG` without a version suffix.
-//! * **The game's peripheral**, where a core offers several (PSX GunCon or
-//!   Justifier, SNES Super Scope or Justifier, MegaCD Justifier or
+//! * **The game's peripheral**, where a core offers several (PSX: `GunCon`
+//!   or Justifier, SNES: Super Scope or Justifier, `MegaCD`: Justifier or
 //!   Menacer): an MGL `<option>` at each launch, from the game's
 //!   `<gun type>` in `gamesdb.xml` ([`mgl_options`]); the `.CFG` is shared
 //!   by every game of the core.
@@ -34,7 +34,7 @@
 //! and logged: the user's own mapping or settings are never replaced.
 //!
 //! The codes are those of a Sinden in joystick mode with Sinden's default
-//! `JoystickMode` buttons (MrLightgun's MiSTer guide and the native driver,
+//! `JoystickMode` buttons (`MrLightgun`'s MiSTer guide and the native driver,
 //! `core::sinden`, use that mode on a MiSTer): joystick button `N` is
 //! evdev code `0x11f + N`.
 //!
@@ -47,12 +47,12 @@
 //! | NES | MiSTer-devel/NES_MiSTer `NES.sv` @ cf7fe6c |
 //! | SNES | MiSTer-devel/SNES_MiSTer `SNES.sv` @ 3ac236a |
 //! | Genesis | MiSTer-devel/Genesis_MiSTer `Genesis.sv` @ adc0c42 |
-//! | MegaDrive | MiSTer-devel/MegaDrive_MiSTer `MegaDrive.sv` @ 8f2716f |
-//! | MegaCD | MiSTer-devel/MegaCD_MiSTer `MegaCD.sv` @ a3a3da8 |
+//! | `MegaDrive` | MiSTer-devel/MegaDrive_MiSTer `MegaDrive.sv` @ 8f2716f |
+//! | `MegaCD` | MiSTer-devel/MegaCD_MiSTer `MegaCD.sv` @ a3a3da8 |
 //! | SMS | MiSTer-devel/SMS_MiSTer `SMS.sv` @ bb77fbd |
 //! | Atari7800 | MiSTer-devel/Atari7800_MiSTer `Atari7800.sv` @ 0dc8ad2 |
-//! | PSX, PSX_DualSDRAM | MiSTer-devel/PSX_MiSTer `PSX.sv` @ 4708b47 |
-//! | Saturn, Saturn_DS | MiSTer-devel/Saturn_MiSTer `Saturn.sv` @ 964714a |
+//! | PSX, `PSX_DualSDRAM` | MiSTer-devel/PSX_MiSTer `PSX.sv` @ 4708b47 |
+//! | Saturn, `Saturn_DS` | MiSTer-devel/Saturn_MiSTer `Saturn.sv` @ 964714a |
 //!
 //! Cost: nothing unless a light gun game is launched on a Sinden core;
 //! then a `stat` per file and, the first time, the writes (128 or 16
@@ -227,7 +227,7 @@ const SNES: SindenCore = SindenCore {
     }],
 };
 
-/// Genesis, MegaDrive, MegaCD: "J1,A,B,C,Start,Mode,X,Y,Z;"
+/// Genesis, `MegaDrive`, `MegaCD`: `"J1,A,B,C,Start,Mode,X,Y,Z;"`
 /// (Genesis.sv:313, MegaDrive.sv:133, MegaCD.sv:238); the gun fires with
 /// A, B is the Justifier's reload, Start its start (`lightgun.sv`:
 /// `JOY[4]`, `JOY[5]`, `JOY[6]`, `JOY[7]`).
@@ -254,7 +254,7 @@ const GENESIS: SindenCore = SindenCore {
     peripheral: &[],
 };
 
-/// MegaDrive: Menacer or Justifier, chosen by the core per cartridge.
+/// `MegaDrive`: Menacer or Justifier, chosen by the core per cartridge.
 const MEGADRIVE: SindenCore = SindenCore {
     core: "MegaDrive",
     status: &[
@@ -269,7 +269,7 @@ const MEGADRIVE: SindenCore = SindenCore {
     peripheral: &[],
 };
 
-/// MegaCD: the Justifier (the Sega CD gun games' and MrLightgun's
+/// `MegaCD`: the Justifier (the Sega CD gun games' and `MrLightgun`'s
 /// choice), the Menacer an option.
 const MEGACD: SindenCore = SindenCore {
     core: "MegaCD",
@@ -330,7 +330,7 @@ const ATARI7800: SindenCore = SindenCore {
     peripheral: &[],
 };
 
-/// PSX's options and buttons (PSX and PSX_DualSDRAM, one `PSX.sv`):
+/// PSX's options and buttons (PSX and `PSX_DualSDRAM`, one `PSX.sv`):
 /// checked with Time Crisis on the board, 2026-11-23.
 const PSX_STATUS: &[StatusField] = &[
     // PSX.sv:225 "D8O[48:45],Pad1,Dualshock,Off,Digital,Analog,GunCon,..."
@@ -338,8 +338,8 @@ const PSX_STATUS: &[StatusField] = &[
     // PSX.sv:226 "D8O[52:49],Pad2,Dualshock,Off,Digital,Analog,GunCon,..."
     field("Pad2", 49, 52, 4),
 ];
-/// PSX.sv:299 "J1,Triangle(NeGcon B),O(Gun Fire|NeGcon A),X(Gun B|NeGcon
-/// I),[](NeGcon II),Select,Start(Gun A),...".
+/// PSX.sv:299 `"J1,Triangle(NeGcon B),O(Gun Fire|NeGcon A),X(Gun B|NeGcon
+/// I),[](NeGcon II),Select,Start(Gun A),..."`.
 const PSX_BUTTONS: &[(usize, u32)] = &[
     (4, FRONT_RIGHT),
     (5, FIRE),
@@ -361,7 +361,7 @@ const PSX_PERIPHERAL: &[Peripheral] = &[
     },
 ];
 
-/// Saturn's options and buttons (Saturn and Saturn_DS, one `Saturn.sv`):
+/// Saturn's options and buttons (Saturn and `Saturn_DS`, one `Saturn.sv`):
 /// the Virtua Gun on both pads, each driven by its joystick.
 const SATURN_STATUS: &[StatusField] = &[
     // Saturn.sv:187 "D5P2O[18:15],Pad 1,Digital,Virt LGun,Wheel,..."
@@ -382,7 +382,7 @@ const SATURN_STATUS: &[StatusField] = &[
 const SATURN_BUTTONS: &[(usize, u32)] =
     &[(4, FIRE), (5, FRONT_LEFT), (6, REAR_LEFT), (7, FRONT_RIGHT)];
 
-/// Every core of the Sinden cores database with a light gun (InputTest
+/// Every core of the Sinden cores database with a light gun (`InputTest`
 /// has no gun option: it only gets the menu map).
 pub const CORES: &[SindenCore] = &[
     ATARI7800,
@@ -547,6 +547,7 @@ pub fn files(fat: &Path, set: &str, guns: &[UsbId]) -> Vec<(PathBuf, Vec<u8>)> {
 /// Writes the [`files`] that do not exist yet (atomically: a temporary
 /// file renamed), never replacing the user's own; logs each one written
 /// and each failure (the launch goes on). Returns the paths written.
+#[must_use = "the paths written, for the tests and the log"]
 pub fn write_missing(fat: &Path, set: &str, guns: &[UsbId]) -> Vec<PathBuf> {
     let mut written = Vec::new();
     for (path, data) in files(fat, set, guns) {

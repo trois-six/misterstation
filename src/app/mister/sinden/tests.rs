@@ -68,7 +68,7 @@ fn the_psx_core_map_is_the_one_checked_on_the_board() {
 }
 
 /// The `.CFG` bytes expected per core (byte, value), computed by hand from
-/// the CONF_STR lines cited in the table.
+/// the `CONF_STR` lines cited in the table.
 const EXPECTED_STATUS: &[(&str, &[(usize, u8)])] = &[
     // Port1 Input o[41:38] = 3
     ("Atari7800", &[(4, 0xc0)]),

@@ -390,6 +390,7 @@ pub fn has_sinden() -> bool {
 /// once, in gun order: what Main_MiSTer names a gun's input maps after.
 /// Read at the call (two small reads per Sinden), only for a light gun
 /// game launched on a MiSTer Sinden core; nothing is kept.
+#[must_use]
 pub fn sinden_usb_ids() -> Vec<(u16, u16)> {
     let nodes: Vec<String> = with(|s| {
         s.guns

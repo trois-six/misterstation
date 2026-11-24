@@ -312,7 +312,11 @@ impl Launcher {
                     && let Some(set) = mgl.setname.as_deref()
                     && super::sinden::setname(&mgl.rbf) == Some(set)
                 {
-                    super::sinden::write_missing(&self.cfg.storage.fat, set, &choice.sinden_guns);
+                    let _written = super::sinden::write_missing(
+                        &self.cfg.storage.fat,
+                        set,
+                        &choice.sinden_guns,
+                    );
                 }
                 let xml = mgl.to_xml()?;
                 if clean {

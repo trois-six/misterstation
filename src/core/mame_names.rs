@@ -1109,7 +1109,7 @@ impl GamesDb {
                 if let Some(kind) = game_node
                     .child("gun")
                     .and_then(|gun| gun.attribute("type"))
-                    .map(|a| a.value())
+                    .map(crate::core::utils::pugixml::XmlAttribute::value)
                     .filter(|kind| !kind.is_empty())
                 {
                     gun_peripherals.insert(game_id, kind);
@@ -1305,6 +1305,7 @@ pub fn input_flags(name: &str, system_name: &str, is_arcade: bool) -> ArcadeRomT
 /// file stem `name` and the name of its system, matched as
 /// [`input_flags`] does. Not in Batocera's ES; read only for a light gun
 /// game launched on a MiSTer Sinden core.
+#[must_use]
 pub fn gun_type(name: &str, system_name: &str) -> Option<&'static str> {
     games_db().gun_type(name, system_name)
 }
