@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T10:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -114,6 +114,14 @@ scanning the system's list): for an arcade system, the `arcade` entry of
 the set, otherwise (as for other systems) the union of the flags of the
 system's ids its normalized name contains. Callers should cache the
 result per game (one `u8`).
+
+`gun_type(name, system)` (not in Batocera's ES, whose `configgen` reads
+it) returns the peripheral a non-arcade game's `<gun type="...">` names
+(`justifier`), from the longest id its normalized name contains: the
+MiSTer Sinden cores choose the game's gun with it ([MiSTer
+notes](mister.md), "Sinden cores: the gun set up"). It is read only for
+a light gun game launched on a Sinden core; the dozen such entries are
+kept with the parsed file.
 
 Cost, free when unused:
 

@@ -1012,6 +1012,9 @@ impl ArcadeRoms {
 /// A game of `gamesdb.xml`: its id and input device flags.
 type GameEntry = (Box<str>, ArcadeRomType);
 
+/// A game of `gamesdb.xml` whose gun names its peripheral: id, peripheral.
+type GunTypeEntry = (Box<str>, Box<str>);
+
 /// An `arcade` game of `gamesdb.xml`: id, name, input device flags.
 type ArcadeGame = (Box<str>, Box<str>, ArcadeRomType);
 
@@ -1025,6 +1028,11 @@ pub struct GamesDb {
     /// `mNonArcadeTrackballGames`, `mNonArcadeSpinnerGames`: per system
     /// name, the ids of the games with at least one input device.
     systems: HashMap<String, Vec<GameEntry>>,
+    /// Not in Batocera's ES (its `configgen` reads them): per system name,
+    /// the ids of the games whose `<gun>` names a peripheral
+    /// (`type="justifier"`), for the MiSTer Sinden cores' gun option
+    /// ([`gun_type`]).
+    gun_types: HashMap<String, Vec<GunTypeEntry>>,
 }
 
 impl GamesDb {
@@ -1061,6 +1069,7 @@ impl GamesDb {
 
         let mut arcade: BTreeMap<Box<str>, (Box<str>, ArcadeRomType)> = BTreeMap::new();
         let mut non_arcade: HashMap<String, BTreeMap<Box<str>, ArcadeRomType>> = HashMap::new();
+        let mut gun_types: HashMap<String, BTreeMap<Box<str>, Box<str>>> = HashMap::new();
 
         for system_node in systems.children_named("system") {
             let Some(system_names) = system_node.attribute("id") else {
@@ -1070,6 +1079,8 @@ impl GamesDb {
             // The games of the node: last name of an id, union of its
             // flags (Batocera's per-kind sets and `allGamesNames`).
             let mut all_games: BTreeMap<&str, (&str, ArcadeRomType)> = BTreeMap::new();
+            // the games whose gun names its peripheral (last one wins)
+            let mut gun_peripherals: BTreeMap<&str, &str> = BTreeMap::new();
             for game_node in system_node.children_named("game") {
                 let Some(game_id) = game_node.attribute("id") else {
                     continue;
@@ -1095,6 +1106,14 @@ impl GamesDb {
                 let entry = all_games.entry(game_id).or_insert((game_name, flags));
                 entry.0 = game_name;
                 entry.1 |= flags;
+                if let Some(kind) = game_node
+                    .child("gun")
+                    .and_then(|gun| gun.attribute("type"))
+                    .map(|a| a.value())
+                    .filter(|kind| !kind.is_empty())
+                {
+                    gun_peripherals.insert(game_id, kind);
+                }
             }
 
             for system_name in system_names.value().split(',') {
@@ -1118,6 +1137,12 @@ impl GamesDb {
                             *games.entry(id.into()).or_default() |= flags;
                         }
                     }
+                    if !gun_peripherals.is_empty() {
+                        let types = gun_types.entry(trim(system_name).to_owned()).or_default();
+                        for (&id, &kind) in &gun_peripherals {
+                            types.insert(id.into(), kind.into());
+                        }
+                    }
                 }
             }
         }
@@ -1130,6 +1155,10 @@ impl GamesDb {
             systems: non_arcade
                 .into_iter()
                 .filter(|(_, games)| !games.is_empty())
+                .map(|(system, games)| (system, games.into_iter().collect()))
+                .collect(),
+            gun_types: gun_types
+                .into_iter()
                 .map(|(system, games)| (system, games.into_iter().collect()))
                 .collect(),
         }
@@ -1161,6 +1190,19 @@ impl GamesDb {
                 .filter(|(id, _)| indexed_name.contains(&**id))
                 .fold(ArcadeRomType::NONE, |acc, (_, flags)| acc | *flags),
         )
+    }
+
+    /// The peripheral the gun of a game of `system` (not `arcade`) is
+    /// (`<gun type="justifier"/>`): that of the longest id its normalized
+    /// name contains, matched as [`Self::non_arcade_flags`] does.
+    fn gun_type(&self, name: &str, system: &str) -> Option<&str> {
+        let games = self.gun_types.get(system)?;
+        let indexed_name = get_indexed_name(name);
+        games
+            .iter()
+            .filter(|(id, _)| indexed_name.contains(&**id))
+            .max_by_key(|(id, _)| id.len())
+            .map(|(_, kind)| &**kind)
     }
 }
 
@@ -1256,6 +1298,15 @@ pub fn input_flags(name: &str, system_name: &str, is_arcade: bool) -> ArcadeRomT
 
     db.non_arcade_flags(name, system_name)
         .unwrap_or(ArcadeRomType::NONE)
+}
+
+/// The peripheral `gamesdb.xml` names for the gun of a game of a
+/// non-arcade system (`<gun type="justifier"/>`), when it names one: its
+/// file stem `name` and the name of its system, matched as
+/// [`input_flags`] does. Not in Batocera's ES; read only for a light gun
+/// game launched on a MiSTer Sinden core.
+pub fn gun_type(name: &str, system_name: &str) -> Option<&'static str> {
+    games_db().gun_type(name, system_name)
 }
 
 /// Batocera's `isLightgun(name, systemName, isArcade)`.
@@ -1521,6 +1572,12 @@ mod tests {
     <game id="default"><gun/></game>
   </system>
   <system id="psx, ps2"><game id="gcon"><gun/><trackball/></game></system>
+  <system id="megacd">
+    <game id="lethalenforcers"><gun type="justifier"/></game>
+    <game id="lethalenforcersii"><gun type="other"/></game>
+    <game id="battleclash"><gun/></game>
+    <game id="emptytype"><gun type=""/></game>
+  </system>
   <system id="empty"><game id="x"><video/></game></system>
   <system><game id="y"><gun/></game></system>
 </systems>"#;
@@ -1588,6 +1645,15 @@ mod tests {
         assert!(flags("GCon", "psx").is_some());
         // a system without input device games has no table
         assert_eq!(flags("x", "empty"), None);
+
+        // the gun's peripheral, by the longest id the name contains
+        let kind = |name: &str, system: &str| db.gun_type(name, system);
+        assert_eq!(kind("Lethal Enforcers (USA)", "megacd"), Some("justifier"));
+        assert_eq!(kind("Lethal Enforcers II (USA)", "megacd"), Some("other"));
+        assert_eq!(kind("Battle Clash (USA)", "megacd"), None);
+        assert_eq!(kind("Empty Type", "megacd"), None);
+        assert_eq!(kind("Lethal Enforcers", "nes"), None);
+        assert_eq!(kind("GCon", "psx"), None);
         assert!(GamesDb::load_string("<nope/>").systems.is_empty());
     }
 
@@ -1649,6 +1715,22 @@ mod tests {
         );
         let ids: usize = db.systems.values().map(Vec::len).sum();
         assert!(ids > 1000, "{ids}");
+        // the Justifier games of the Sinden cores' systems
+        assert_eq!(
+            db.gun_type("Lethal Enforcers (USA)", "psx"),
+            Some("justifier")
+        );
+        assert_eq!(db.gun_type("Area 51 (USA)", "psx"), Some("justifier"));
+        assert_eq!(db.gun_type("Time Crisis (USA)", "psx"), None);
+        assert_eq!(
+            db.gun_type("Lethal Enforcers II - Gun Fighters (USA)", "megacd"),
+            Some("justifier")
+        );
+        assert_eq!(
+            db.gun_type("Lethal Enforcers (USA)", "snes"),
+            Some("justifier")
+        );
+        assert_eq!(db.gun_type("Battle Clash (USA)", "snes"), None);
     }
 
     #[test]
