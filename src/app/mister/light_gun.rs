@@ -1,20 +1,32 @@
-//! `mister::sinden`: not an ES file (platform layer).
+//! `mister::light_gun`: not an ES file (platform layer).
 //!
-//! What a light gun game launched on a core's Sinden build
-//! (`launcher::sinden_reference`) needs on the MiSTer side, so that the
-//! user never defines buttons nor changes a core option by hand:
+//! What a light gun game launched with a light gun Main_MiSTer knows
+//! (`sysfs::main_gun`: a gun Main gives `QUIRK_LIGHTGUN`,
+//! `QUIRK_LIGHTGUN_CRT` or `QUIRK_LIGHTGUN_MOUSE`) needs on the MiSTer
+//! side, so that the user never defines buttons nor changes a core option
+//! by hand:
 //!
+//! * **Its core**: a Sinden finds the screen by a white border, which
+//!   only the core's Sinden build draws (`launcher::sinden_reference`,
+//!   `_LightGun/<Core>-Sinden`); every other gun uses the official core.
+//!   With a Sinden and another gun, the Sinden build (the official core
+//!   plus the border: the other gun works there too).
 //! * **A settings name of its own**: the MGL says `<setname
-//!   same_dir="1"><Core>-Sinden</setname>` ([`prepare_mgl`]). Main uses the
-//!   setname as the core's name for its `.CFG` and input maps
-//!   (`user_io_name_override`, `user_io_create_config_name`,
-//!   `get_map_name`), so nothing below changes the official core's
-//!   settings; `same_dir` keeps the core's games folder. Main writes the
-//!   setname to `/tmp/CORENAME` too.
+//!   same_dir="1"><Core>-Sinden</setname>` for a Sinden build and
+//!   `<Core>-Gun` for the official core of a core of [`CORES`]
+//!   ([`prepare_mgl`]). Main uses the setname as the core's name for its
+//!   `.CFG` and input maps (`user_io_name_override`,
+//!   `user_io_create_config_name`, `get_map_name`), so nothing below
+//!   changes the official core's settings; `same_dir` keeps the core's
+//!   games folder. Main writes the setname to `/tmp/CORENAME` too. One
+//!   name for every gun of a core: the gun options are the same for all
+//!   of them (below), and the maps are per gun already (their names carry
+//!   the gun's USB ids), so several kinds of guns share one setname.
 //! * **Main's menu map per gun**, `config/inputs/input_<vid>_<pid>_v3.map`:
 //!   Main gives a device a player only when a pressed button matches it
-//!   (`input.cpp`, `assign_btn` over `mmap[SYS_BTN_RIGHT..START]`), and a
-//!   Sinden is not in its controller database.
+//!   (`input.cpp`, `assign_btn` over `mmap[SYS_BTN_RIGHT..START]`; a
+//!   `QUIRK_LIGHTGUN_MOUSE` gun also by its trigger), and the guns are not
+//!   in its controller database.
 //! * **The core's button map per gun**,
 //!   `config/inputs/<setname>_input_<vid>_<pid>_v3.map`: index `i` is the
 //!   core's joystick bit `i` (0-3 the d-pad, then the `J1` names); an
@@ -22,8 +34,8 @@
 //!   and `map[i] >> 16`).
 //! * **The core's options**, `config/<setname>.CFG`: Main's 16-byte
 //!   `cur_status`, bit `n` in byte `n / 8`, bit `n % 8`, the options at
-//!   their defaults (0) but the gun's. No Sinden core's `CONF_STR` has a
-//!   `v,` line, so Main reads `<setname>.CFG` without a version suffix.
+//!   their defaults (0) but the gun's. No gun core's `CONF_STR` has a `v,`
+//!   line, so Main reads `<setname>.CFG` without a version suffix.
 //! * **The game's peripheral**, where a core offers several (PSX: `GunCon`
 //!   or Justifier, SNES: Super Scope or Justifier, `MegaCD`: Justifier or
 //!   Menacer): an MGL `<option>` at each launch, from the game's
@@ -33,14 +45,42 @@
 //! Each file is written only when missing ([`write_missing`]), atomically,
 //! and logged: the user's own mapping or settings are never replaced.
 //!
-//! The codes are those of a Sinden in joystick mode with Sinden's default
-//! `JoystickMode` buttons (`MrLightgun`'s MiSTer guide and the native driver,
-//! `core::sinden`, use that mode on a MiSTer): joystick button `N` is
-//! evdev code `0x11f + N`.
+//! # How Main delivers a gun, and the core options
+//!
+//! Main gives every gun it recognises the `lightgun` flag: its `ABS_X` /
+//! `ABS_Y` become the player's joystick analog (`input.cpp` @ `ac2e102`,
+//! lines 3624-3631), never the mouse. Its buttons go through the joystick
+//! map (`QUIRK_LIGHTGUN_MOUSE` guns' mouse buttons included, line 2867).
+//! So every gun is selected the same way in each core: "Gun Control"
+//! Joy1 and "Gun Fire" Joy (or the core's equivalent), the values of the
+//! Sinden table checked on the board, for player 1's gun.
+//!
+//! # The guns' buttons
+//!
+//! The maps use each gun's codes as Main receives them on MiSTer Linux
+//! ([`layout`], the gun's buttons by role: fire, A, B, Start, Select, the
+//! d-pad); a gun whose codes depend on a closed firmware's mode gets the
+//! core's options but no map (the user defines its buttons once in
+//! Main's menu):
+//!
+//! | Gun | Main quirk (`input.cpp`) | Codes (source) | Maps |
+//! |---|---|---|---|
+//! | Sinden | `LIGHTGUN` (5389-5403) | joystick mode: button `N` = `0x11f + N` (Sinden's `JoystickMode`, checked on the board 2026-11-23) | yes |
+//! | `GunCon` 2 | `LIGHTGUN_CRT` (5299-5309) | `hid-guncon2.c`: trigger `BTN_X`, A `BTN_A`, B `BTN_B`, C `BTN_Y`, Start `BTN_START`, Select `BTN_SELECT`, d-pad `ABS_HAT0X/Y` read by Main as `KEY_EMU` keys (6038-6078, `input.h`:120) | yes |
+//! | `GunCon` 3 | `LIGHTGUN` (5311-5321) | `hid-guncon3.c`: trigger `BTN_A`, A1 `BTN_B`, B1 `BTN_Y`, C1 (Select) `BTN_SELECT`, C2 (Start) `BTN_THUMBL`, stick B as `BTN_TRIGGER_HAPPY1-4` | yes |
+//! | X-Gunner | `LIGHTGUN_MOUSE` (5323-5333) | trigger `BTN_LEFT` (Main's `BTN_MOUSE`, 3066), `BTN_MIDDLE` (Batocera's `xgunner-lightguns-add`); its other buttons are keyboard keys, Main's keyboard | yes |
+//! | Retro Shooter | `LIGHTGUN_MOUSE` (5377-5387) | trigger `BTN_LEFT`, reload `BTN_RIGHT`, stick `BTN_MIDDLE` (Batocera's `retroshooter-guns-add`); the others are keyboard keys | yes |
+//! | GUN4IR, `OpenFIRE`, Blamcon, `GunCon` adapters | `LIGHTGUN` | the firmware's gamepad mode: not in the sources | no |
+//!
+//! The kernel drivers are MiSTer-devel/Linux-Kernel_MiSTer
+//! `drivers/hid/hid-guncon2.c` and `hid-guncon3.c` @ `2917c67`
+//! (`MiSTer-v6.18`).
 //!
 //! The per-core data ([`CORES`]) comes from each core's `CONF_STR` in the
-//! source the Sinden cores database builds it from (the official
-//! MiSTer-devel repositories, checked 2026-11-23):
+//! official MiSTer-devel repositories (checked 2026-11-23; the other cores
+//! of the light gun systems of `es_systems.cfg`, 3DO, Amstrad, Atari800 /
+//! 5200, C64, `ColecoVision`, MSX, X68000, `TurboGrafx16`, have no gun
+//! option, checked 2026-11-24):
 //!
 //! | Core | Source |
 //! |---|---|
@@ -54,13 +94,15 @@
 //! | PSX, `PSX_DualSDRAM` | MiSTer-devel/PSX_MiSTer `PSX.sv` @ 4708b47 |
 //! | Saturn, `Saturn_DS` | MiSTer-devel/Saturn_MiSTer `Saturn.sv` @ 964714a |
 //!
-//! Cost: nothing unless a light gun game is launched on a Sinden core;
+//! Cost: nothing unless a light gun game is launched with such a gun;
 //! then a `stat` per file and, the first time, the writes (128 or 16
 //! bytes each).
 
 use std::path::{Path, PathBuf};
 
 use super::mgl::{Mgl, MglOption};
+use crate::core::input_manager::light_guns::GunKind;
+use crate::core::input_manager::sysfs::MainGun;
 
 /// A gun's USB vendor and product ids (Main's `<vid>_<pid>` device id).
 pub type UsbId = (u16, u16);
@@ -68,6 +110,54 @@ pub type UsbId = (u16, u16);
 /// The suffix of a Sinden build's name (`PSX-Sinden_<date>.rbf`), which
 /// is also its settings name (`PSX-Sinden`).
 pub const SUFFIX: &str = "-Sinden";
+
+/// The suffix of the settings name of an official core with a light gun
+/// (`PSX-Gun`).
+pub const GUN_SUFFIX: &str = "-Gun";
+
+/// A gun's button codes as Main receives them, by role (0: none).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Layout {
+    /// The trigger: the menu's A.
+    pub trigger: u32,
+    /// The cores' fire: the trigger, with a second code when the gun has
+    /// one for a shot off screen.
+    pub fire: u32,
+    /// The gun's first side button (the Sinden's front left).
+    pub a: u32,
+    /// The second one (the Sinden's rear left).
+    pub b: u32,
+    /// Start (the Sinden's front right).
+    pub start: u32,
+    /// Select (the Sinden's rear right).
+    pub select: u32,
+    /// The d-pad: right, left, down, up.
+    pub dpad: [u32; 4],
+}
+
+/// The role of a core map's entry (see [`Layout`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    Fire,
+    A,
+    B,
+    Start,
+    Select,
+}
+
+impl Layout {
+    /// The code of `role`.
+    #[must_use]
+    pub fn code(&self, role: Role) -> u32 {
+        match role {
+            Role::Fire => self.fire,
+            Role::A => self.a,
+            Role::B => self.b,
+            Role::Start => self.start,
+            Role::Select => self.select,
+        }
+    }
+}
 
 /// Main's joystick codes of a Sinden in joystick mode, Sinden's default
 /// `JoystickMode` buttons (joystick button `N` = evdev `0x11f + N`).
@@ -97,32 +187,150 @@ pub mod button {
     pub const FIRE: u32 = TRIGGER | (TRIGGER_OFFSCREEN << 16);
 }
 
-use button::{FIRE, FRONT_LEFT, FRONT_RIGHT, REAR_LEFT, REAR_RIGHT};
+/// Linux input codes (`linux/input-event-codes.h`) and Main's codes for
+/// an axis's directions.
+mod code {
+    pub const BTN_LEFT: u32 = 0x110;
+    pub const BTN_RIGHT: u32 = 0x111;
+    pub const BTN_MIDDLE: u32 = 0x112;
+    pub const BTN_A: u32 = 0x130;
+    pub const BTN_B: u32 = 0x131;
+    pub const BTN_X: u32 = 0x133;
+    pub const BTN_Y: u32 = 0x134;
+    pub const BTN_SELECT: u32 = 0x13a;
+    pub const BTN_START: u32 = 0x13b;
+    pub const BTN_THUMBL: u32 = 0x13d;
+    pub const BTN_TRIGGER_HAPPY1: u32 = 0x2c0;
+    pub const ABS_HAT0X: u32 = 0x10;
+    pub const ABS_HAT0Y: u32 = 0x11;
+    /// Main's `KEY_EMU` (`input.h`:120, `KEY_MAX + 1`).
+    const KEY_EMU: u32 = 0x300;
+    /// The key Main makes of an axis at its minimum (`edge` 1) or maximum
+    /// (2): `KEY_EMU + (code << 1) - 1 + edge` (`input.cpp`:6068-6076).
+    pub const fn axis_key(axis: u32, edge: u32) -> u32 {
+        KEY_EMU + (axis << 1) - 1 + edge
+    }
+}
+
+/// The Sinden in joystick mode (`MrLightgun`'s MiSTer guide and the native
+/// driver, `core::sinden`, use that mode on a MiSTer).
+pub const SINDEN: Layout = Layout {
+    trigger: button::TRIGGER,
+    fire: button::FIRE,
+    a: button::FRONT_LEFT,
+    b: button::REAR_LEFT,
+    start: button::FRONT_RIGHT,
+    select: button::REAR_RIGHT,
+    dpad: [button::RIGHT, button::LEFT, button::DOWN, button::UP],
+};
+
+/// The `GunCon` 2 with MiSTer Linux's `hid-guncon2` (lines 116-121; the
+/// d-pad is `ABS_HAT0X` / `ABS_HAT0Y`, -1 to 1, lines 98-113).
+pub const GUNCON2: Layout = Layout {
+    trigger: code::BTN_X,
+    fire: code::BTN_X,
+    a: code::BTN_A,
+    b: code::BTN_B,
+    start: code::BTN_START,
+    select: code::BTN_SELECT,
+    dpad: [
+        code::axis_key(code::ABS_HAT0X, 2),
+        code::axis_key(code::ABS_HAT0X, 1),
+        code::axis_key(code::ABS_HAT0Y, 2),
+        code::axis_key(code::ABS_HAT0Y, 1),
+    ],
+};
+
+/// The `GunCon` 3 with MiSTer Linux's `hid-guncon3` (`guncon3_buttons`,
+/// lines 85-91: the trigger, A1/A2, B1/B2, C1/C2, the sticks' buttons;
+/// C1 is Select and C2 Start, as Batocera's `guncon3-add` names them).
+/// Its stick B is four buttons (`hat_to_buttons`, lines 214-219: right,
+/// left, then the high and low Y; low Y is up, as Batocera's
+/// `guncon3-add` maps it).
+pub const GUNCON3: Layout = Layout {
+    trigger: code::BTN_A,
+    fire: code::BTN_A,
+    a: code::BTN_B,
+    b: code::BTN_Y,
+    start: code::BTN_THUMBL,
+    select: code::BTN_SELECT,
+    dpad: [
+        code::BTN_TRIGGER_HAPPY1,
+        code::BTN_TRIGGER_HAPPY1 + 1,
+        code::BTN_TRIGGER_HAPPY1 + 2,
+        code::BTN_TRIGGER_HAPPY1 + 3,
+    ],
+};
+
+/// The X-Gunner (`QUIRK_LIGHTGUN_MOUSE`: its mouse buttons are joystick
+/// buttons for Main): the trigger and its middle button (Batocera's
+/// `xgunner-lightguns-add` merges `BTN_MIDDLE`); Start, Select and the
+/// d-pad are keyboard keys, Main's keyboard.
+pub const XGUNNER: Layout = Layout {
+    trigger: code::BTN_LEFT,
+    fire: code::BTN_LEFT,
+    a: code::BTN_MIDDLE,
+    b: 0,
+    start: 0,
+    select: 0,
+    dpad: [0; 4],
+};
+
+/// The Retro Shooter (`QUIRK_LIGHTGUN_MOUSE`): the trigger, the reload
+/// on the right side and the stick's button (Batocera's
+/// `retroshooter-guns-add`, lines 46-51); the others are keyboard keys.
+pub const RETRO_SHOOTER: Layout = Layout {
+    trigger: code::BTN_LEFT,
+    fire: code::BTN_LEFT,
+    a: code::BTN_RIGHT,
+    b: code::BTN_MIDDLE,
+    start: 0,
+    select: 0,
+    dpad: [0; 4],
+};
+
+/// The buttons of a gun Main sets up, when its codes are known.
+#[must_use]
+pub fn layout(kind: GunKind) -> Option<&'static Layout> {
+    match kind {
+        GunKind::Sinden => Some(&SINDEN),
+        GunKind::GunCon2 => Some(&GUNCON2),
+        GunKind::GunCon3 => Some(&GUNCON3),
+        GunKind::XGunner => Some(&XGUNNER),
+        GunKind::RetroShooter => Some(&RETRO_SHOOTER),
+        _ => None,
+    }
+}
 
 /// Entries of a Main input map (`NUMBUTTONS`).
 const MAP_ENTRIES: usize = 32;
 /// Size of Main's `cur_status`, the `.CFG` file.
 const STATUS_BYTES: usize = 16;
 
+/// Main's menu map (`SYS_BTN_*`, `input.h`): A the trigger, B the gun's
+/// B, X its A, Select, Start (the Sinden's checked on the board,
+/// 2026-11-23: B rear left, X front left, Select rear right, Start front
+/// right); Y, L and R unused.
+fn menu_buttons(layout: &Layout) -> [(usize, u32); 5] {
+    [
+        (4, layout.trigger), // SYS_BTN_A
+        (5, layout.b),       // SYS_BTN_B
+        (6, layout.a),       // SYS_BTN_X
+        (10, layout.select), // SYS_BTN_SELECT
+        (11, layout.start),  // SYS_BTN_START
+    ]
+}
+
 /// The d-pad, joystick bits 0-3 of every core and `SYS_BTN_RIGHT` to
 /// `SYS_BTN_UP` of the menu map.
-const DPAD: [(usize, u32); 4] = [
-    (0, button::RIGHT),
-    (1, button::LEFT),
-    (2, button::DOWN),
-    (3, button::UP),
-];
-
-/// Main's menu map (`SYS_BTN_*`, `input.h`): A the trigger, B rear left,
-/// X front left, Select rear right, Start front right (checked on the
-/// board, 2026-11-23); Y, L and R unused.
-const MENU_BUTTONS: [(usize, u32); 5] = [
-    (4, button::TRIGGER), // SYS_BTN_A
-    (5, REAR_LEFT),       // SYS_BTN_B
-    (6, FRONT_LEFT),      // SYS_BTN_X
-    (10, REAR_RIGHT),     // SYS_BTN_SELECT
-    (11, FRONT_RIGHT),    // SYS_BTN_START
-];
+fn dpad(layout: &Layout) -> [(usize, u32); 4] {
+    [
+        (0, layout.dpad[0]),
+        (1, layout.dpad[1]),
+        (2, layout.dpad[2]),
+        (3, layout.dpad[3]),
+    ]
+}
 
 /// One option of a core's `.CFG`: bits `start..=end` of `cur_status`
 /// (`o` options already have their 32 added) set to `value`.
@@ -147,15 +355,15 @@ pub struct Peripheral {
     pub justifier: &'static str,
 }
 
-/// What a Sinden core needs for a light gun game.
+/// What a core needs for a light gun game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SindenCore {
-    /// The core's file name without `-Sinden` and date (`PSX`).
+pub struct GunCore {
+    /// The core's file name without suffix and date (`PSX`).
     pub core: &'static str,
     /// The `.CFG` options (the others stay at 0, their default).
     pub status: &'static [StatusField],
-    /// The core map's buttons beyond the d-pad: (joystick bit, codes).
-    pub buttons: &'static [(usize, u32)],
+    /// The core map's buttons beyond the d-pad: (joystick bit, role).
+    pub buttons: &'static [(usize, Role)],
     /// The options choosing the peripheral per game.
     pub peripheral: &'static [Peripheral],
 }
@@ -174,12 +382,13 @@ const fn field(label: &'static str, start: u8, end: u8, value: u8) -> StatusFiel
 // 0-9 then A-V (10-31), `o` the same plus 32, `O[n:m]` explicit bits; a
 // choice's value is its position in the list (the first is 0). The gun
 // settings follow MrLightgun's MiSTerSindenDriver README per core (Gun
-// Control Joy1, Gun Fire Joy, its Swap Joysticks values); the buttons put
-// the gun's fire on the trigger, Start (or the core's start button) on
-// the front right button and the side buttons on the core's gun buttons.
+// Control Joy1, Gun Fire Joy, its Swap Joysticks values), which is how
+// Main delivers every gun (see the module documentation); the buttons
+// put the gun's fire on the trigger, Start (or the core's start button)
+// on the gun's Start and its side buttons on the core's gun buttons.
 
 /// NES: the Zapper on joystick 1, fired by the joystick.
-const NES: SindenCore = SindenCore {
+const NES: GunCore = GunCore {
     core: "NES",
     status: &[
         // NES.sv:114 "P2o02,Peripheral,None,Zapper(Mouse),Zapper(Joy1),..."
@@ -190,17 +399,17 @@ const NES: SindenCore = SindenCore {
     // NES.sv:143 "J1,A,B,Select,Start,FDS,Mic,Zapper/Vaus Btn,...": the
     // Zapper's trigger is joystick bit 10 (NES.sv:598 `joyA[10]`)
     buttons: &[
-        (4, FRONT_LEFT),
-        (5, REAR_LEFT),
-        (6, REAR_RIGHT),
-        (7, FRONT_RIGHT),
-        (10, FIRE),
+        (4, Role::A),
+        (5, Role::B),
+        (6, Role::Select),
+        (7, Role::Start),
+        (10, Role::Fire),
     ],
     peripheral: &[],
 };
 
 /// SNES: the Super Scope (or Justifier) on joystick 1, joystick buttons.
-const SNES: SindenCore = SindenCore {
+const SNES: GunCore = GunCore {
     core: "SNES",
     status: &[
         // SNES.sv:192 "P2OPQ,Super Scope,Disabled,Joy1,Joy2,Mouse;"
@@ -213,11 +422,11 @@ const SNES: SindenCore = SindenCore {
     // SNES.sv:211 "J1,A(SS Fire),B(SS Cursor),X(SS TurboSw),Y(SS Pause),
     // LT(SS Cursor),RT(SS Fire),Select,Start,SaveState;"
     buttons: &[
-        (4, FIRE),
-        (5, FRONT_LEFT),
-        (6, REAR_LEFT),
-        (7, REAR_RIGHT),
-        (11, FRONT_RIGHT),
+        (4, Role::Fire),
+        (5, Role::A),
+        (6, Role::B),
+        (7, Role::Select),
+        (11, Role::Start),
     ],
     // SNES.sv:195 "Gun Type,Super Scope,Justifier"
     peripheral: &[Peripheral {
@@ -231,16 +440,16 @@ const SNES: SindenCore = SindenCore {
 /// (Genesis.sv:313, MegaDrive.sv:133, MegaCD.sv:238); the gun fires with
 /// A, B is the Justifier's reload, Start its start (`lightgun.sv`:
 /// `JOY[4]`, `JOY[5]`, `JOY[6]`, `JOY[7]`).
-const SEGA_16BIT_BUTTONS: &[(usize, u32)] = &[
-    (4, FIRE),
-    (5, FRONT_LEFT),
-    (6, REAR_LEFT),
-    (7, FRONT_RIGHT),
-    (8, REAR_RIGHT),
+const SEGA_16BIT_BUTTONS: &[(usize, Role)] = &[
+    (4, Role::Fire),
+    (5, Role::A),
+    (6, Role::B),
+    (7, Role::Start),
+    (8, Role::Select),
 ];
 
 /// Genesis: Menacer or Justifier, chosen by the core per cartridge.
-const GENESIS: SindenCore = SindenCore {
+const GENESIS: GunCore = GunCore {
     core: "Genesis",
     status: &[
         // Genesis.sv:287 "P2O4,Swap Joysticks,No,Yes;"
@@ -255,7 +464,7 @@ const GENESIS: SindenCore = SindenCore {
 };
 
 /// `MegaDrive`: Menacer or Justifier, chosen by the core per cartridge.
-const MEGADRIVE: SindenCore = SindenCore {
+const MEGADRIVE: GunCore = GunCore {
     core: "MegaDrive",
     status: &[
         // MegaDrive.sv:115 "P2O[4],Swap Joysticks,No,Yes;"
@@ -271,7 +480,7 @@ const MEGADRIVE: SindenCore = SindenCore {
 
 /// `MegaCD`: the Justifier (the Sega CD gun games' and `MrLightgun`'s
 /// choice), the Menacer an option.
-const MEGACD: SindenCore = SindenCore {
+const MEGACD: GunCore = GunCore {
     core: "MegaCD",
     status: &[
         // MegaCD.sv:212 "P2O4,Swap Joysticks,No,Yes;"
@@ -293,7 +502,7 @@ const MEGACD: SindenCore = SindenCore {
 };
 
 /// SMS: the Light Phaser on port 1, joystick 1.
-const SMS: SindenCore = SindenCore {
+const SMS: GunCore = GunCore {
     core: "SMS",
     status: &[
         // SMS.sv:247 "P2O1,Swap Joysticks,No,Yes;"
@@ -307,12 +516,12 @@ const SMS: SindenCore = SindenCore {
     ],
     // SMS.sv:270 "J1,Fire 1,Fire 2,Pause,..."; the trigger is Fire 1
     // (`lightgun.sv`: `JOY[4]|JOY[9]`)
-    buttons: &[(4, FIRE), (5, FRONT_LEFT), (6, FRONT_RIGHT)],
+    buttons: &[(4, Role::Fire), (5, Role::A), (6, Role::Start)],
     peripheral: &[],
 };
 
 /// Atari7800: the light gun on port 1, joystick 1.
-const ATARI7800: SindenCore = SindenCore {
+const ATARI7800: GunCore = GunCore {
     core: "Atari7800",
     status: &[
         // Atari7800.sv:125 "P2O7,Swap Joysticks,No,Yes;"
@@ -326,7 +535,12 @@ const ATARI7800: SindenCore = SindenCore {
     ],
     // Atari7800.sv:160 "J,Fire1,Fire2,Pause/B&W,Select,Reset(Start),...";
     // Fire2 also fires the gun (Atari7800.sv:866), so it stays unmapped
-    buttons: &[(4, FIRE), (6, REAR_LEFT), (7, REAR_RIGHT), (8, FRONT_RIGHT)],
+    buttons: &[
+        (4, Role::Fire),
+        (6, Role::B),
+        (7, Role::Select),
+        (8, Role::Start),
+    ],
     peripheral: &[],
 };
 
@@ -340,12 +554,12 @@ const PSX_STATUS: &[StatusField] = &[
 ];
 /// PSX.sv:299 `"J1,Triangle(NeGcon B),O(Gun Fire|NeGcon A),X(Gun B|NeGcon
 /// I),[](NeGcon II),Select,Start(Gun A),..."`.
-const PSX_BUTTONS: &[(usize, u32)] = &[
-    (4, FRONT_RIGHT),
-    (5, FIRE),
-    (6, REAR_LEFT),
-    (8, REAR_RIGHT),
-    (9, FRONT_LEFT),
+const PSX_BUTTONS: &[(usize, Role)] = &[
+    (4, Role::Start),
+    (5, Role::Fire),
+    (6, Role::B),
+    (8, Role::Select),
+    (9, Role::A),
 ];
 /// PSX.sv:225-226 "Pad1/Pad2,...,GunCon,...,Justifier,...".
 const PSX_PERIPHERAL: &[Peripheral] = &[
@@ -379,12 +593,17 @@ const SATURN_STATUS: &[StatusField] = &[
 ];
 /// Saturn.sv:213 "J1,A,B,C,Start,R,X,Y,Z,L,Coin;": the gun fires with A,
 /// B is its reload, Start its start (`lightgun.sv`).
-const SATURN_BUTTONS: &[(usize, u32)] =
-    &[(4, FIRE), (5, FRONT_LEFT), (6, REAR_LEFT), (7, FRONT_RIGHT)];
+const SATURN_BUTTONS: &[(usize, Role)] = &[
+    (4, Role::Fire),
+    (5, Role::A),
+    (6, Role::B),
+    (7, Role::Start),
+];
 
-/// Every core of the Sinden cores database with a light gun (`InputTest`
-/// has no gun option: it only gets the menu map).
-pub const CORES: &[SindenCore] = &[
+/// Every core with a light gun option (of the Sinden cores database, and
+/// of the light gun systems of `es_systems.cfg`; `InputTest`, a Sinden
+/// build without a gun option, only gets the menu map).
+pub const CORES: &[GunCore] = &[
     ATARI7800,
     GENESIS,
     MEGADRIVE,
@@ -392,25 +611,25 @@ pub const CORES: &[SindenCore] = &[
     SMS,
     NES,
     SNES,
-    SindenCore {
+    GunCore {
         core: "PSX",
         status: PSX_STATUS,
         buttons: PSX_BUTTONS,
         peripheral: PSX_PERIPHERAL,
     },
-    SindenCore {
+    GunCore {
         core: "PSX_DualSDRAM",
         status: PSX_STATUS,
         buttons: PSX_BUTTONS,
         peripheral: PSX_PERIPHERAL,
     },
-    SindenCore {
+    GunCore {
         core: "Saturn",
         status: SATURN_STATUS,
         buttons: SATURN_BUTTONS,
         peripheral: &[],
     },
-    SindenCore {
+    GunCore {
         core: "Saturn_DS",
         status: SATURN_STATUS,
         buttons: SATURN_BUTTONS,
@@ -420,7 +639,7 @@ pub const CORES: &[SindenCore] = &[
 
 /// The data of the core named `core` (`PSX`), case-insensitively.
 #[must_use]
-pub fn find(core: &str) -> Option<&'static SindenCore> {
+pub fn find(core: &str) -> Option<&'static GunCore> {
     CORES.iter().find(|c| c.core.eq_ignore_ascii_case(core))
 }
 
@@ -435,17 +654,35 @@ pub fn setname(rbf: &str) -> Option<&str> {
     .then_some(name)
 }
 
-/// The core a Sinden settings name stands for (`PSX-Sinden` → `PSX`); any
-/// other name as is. Main writes the setname to `/tmp/CORENAME`.
+/// The settings name a light gun launch of `<rbf>` uses: a Sinden
+/// build's ([`setname`]), else `<Core>-Gun` for an official core of
+/// [`CORES`] (`_Console/PSX`, `_Console/PSX_20240101` → `PSX-Gun`, the
+/// core's name as [`find`] knows it); `None` for any other core.
+#[must_use]
+pub fn gun_setname(rbf: &str) -> Option<String> {
+    if let Some(set) = setname(rbf) {
+        return Some(set.to_owned());
+    }
+    let file = rbf.rsplit('/').next().unwrap_or(rbf);
+    let name = format!("{file}.rbf");
+    let core = find(super::cores::rbf_base_name(&name))?;
+    Some(format!("{}{GUN_SUFFIX}", core.core))
+}
+
+/// The core a gun settings name stands for (`PSX-Sinden`, `PSX-Gun` →
+/// `PSX`); any other name as is. Main writes the setname to
+/// `/tmp/CORENAME`.
 #[must_use]
 pub fn core_of(name: &str) -> &str {
-    name.strip_suffix(SUFFIX).unwrap_or(name)
+    name.strip_suffix(SUFFIX)
+        .or_else(|| name.strip_suffix(GUN_SUFFIX))
+        .unwrap_or(name)
 }
 
 /// The MGL options choosing the peripheral of a game whose gun
 /// `gamesdb.xml` describes as `gun_type` (`justifier`), for `core`.
 #[must_use]
-pub fn mgl_options(core: &SindenCore, gun_type: Option<&str>) -> Vec<MglOption> {
+pub fn mgl_options(core: &GunCore, gun_type: Option<&str>) -> Vec<MglOption> {
     let justifier = gun_type.is_some_and(|t| t.eq_ignore_ascii_case("justifier"));
     core.peripheral
         .iter()
@@ -458,12 +695,13 @@ pub fn mgl_options(core: &SindenCore, gun_type: Option<&str>) -> Vec<MglOption> 
         .collect()
 }
 
-/// Makes `mgl`, whose `<rbf>` is a Sinden build, use the build's own
-/// settings name (`same_dir`: the official core's games folder) and the
-/// game's peripheral. Returns the setname; `None` (nothing changed) when
-/// `<rbf>` is no Sinden build.
+/// Makes `mgl` use its core's light gun settings name ([`gun_setname`]:
+/// a Sinden build's, or `<Core>-Gun` for an official core with a gun
+/// option; `same_dir`: the official core's games folder) and the game's
+/// peripheral. Returns the setname; `None` (nothing changed) for a core
+/// without one.
 pub fn prepare_mgl(mgl: &mut Mgl, gun_type: Option<&str>) -> Option<String> {
-    let set = setname(&mgl.rbf)?.to_owned();
+    let set = gun_setname(&mgl.rbf)?;
     if let Some(core) = find(core_of(&set)) {
         for option in mgl_options(core, gun_type) {
             mgl.set_option(option);
@@ -483,21 +721,25 @@ fn map_bytes(entries: impl IntoIterator<Item = (usize, u32)>) -> Vec<u8> {
     map.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
-/// Main's menu map of a Sinden (`input_<vid>_<pid>_v3.map`).
+/// Main's menu map of a gun (`input_<vid>_<pid>_v3.map`).
 #[must_use]
-pub fn menu_map() -> Vec<u8> {
-    map_bytes(DPAD.into_iter().chain(MENU_BUTTONS))
+pub fn menu_map(layout: &Layout) -> Vec<u8> {
+    map_bytes(dpad(layout).into_iter().chain(menu_buttons(layout)))
 }
 
-/// The core map of `core` (`<setname>_input_<vid>_<pid>_v3.map`).
+/// The core map of `core` for a gun (`<setname>_input_<vid>_<pid>_v3.map`).
 #[must_use]
-pub fn core_map(core: &SindenCore) -> Vec<u8> {
-    map_bytes(DPAD.into_iter().chain(core.buttons.iter().copied()))
+pub fn core_map(core: &GunCore, layout: &Layout) -> Vec<u8> {
+    map_bytes(
+        dpad(layout)
+            .into_iter()
+            .chain(core.buttons.iter().map(|&(i, role)| (i, layout.code(role)))),
+    )
 }
 
 /// The `.CFG` of `core`: Main's `cur_status` with the gun's options.
 #[must_use]
-pub fn status_bytes(core: &SindenCore) -> [u8; STATUS_BYTES] {
+pub fn status_bytes(core: &GunCore) -> [u8; STATUS_BYTES] {
     let mut status = [0u8; STATUS_BYTES];
     for f in core.status {
         for bit in f.start..=f.end {
@@ -510,30 +752,38 @@ pub fn status_bytes(core: &SindenCore) -> [u8; STATUS_BYTES] {
 }
 
 /// Main's id of a device: `<vid>_<pid>`, lowercase hexadecimal
-/// (`input.cpp`, `idstr`).
+/// (`input.cpp`, `idstr`, line 5468). Main adds the device's `UNIQ` for
+/// some vendors (lines 5446-5465: Arduino `2341`, some Teensy and Reflex
+/// Adapt, `RetroZord` and `ControllaBLE` ids): none of them is a gun of
+/// [`layout`], the only ones with maps.
 fn device_id((vendor, product): UsbId) -> String {
     format!("{vendor:04x}_{product:04x}")
 }
 
-/// The files a Sinden launch of the setname `set` needs under `fat`
+/// The files a light gun launch of the setname `set` needs under `fat`
 /// (Main's root), for the guns `guns`: `(path, content)`, the menu maps
-/// first. Only the menu maps for a core missing from [`CORES`].
+/// first. The maps only for the guns whose codes are known ([`layout`]),
+/// the core's map and `.CFG` only for a core of [`CORES`].
 #[must_use]
-pub fn files(fat: &Path, set: &str, guns: &[UsbId]) -> Vec<(PathBuf, Vec<u8>)> {
+pub fn files(fat: &Path, set: &str, guns: &[MainGun]) -> Vec<(PathBuf, Vec<u8>)> {
     let config = fat.join("config");
     let inputs = config.join("inputs");
     let core = find(core_of(set));
-    let mut out = Vec::with_capacity(2 * guns.len() + 1);
-    for &gun in guns {
-        let id = device_id(gun);
-        out.push((inputs.join(format!("input_{id}_v3.map")), menu_map()));
+    let mapped: Vec<(UsbId, &Layout)> = guns
+        .iter()
+        .filter_map(|g| Some((g.ids, layout(g.kind)?)))
+        .collect();
+    let mut out = Vec::with_capacity(2 * mapped.len() + 1);
+    for &(ids, layout) in &mapped {
+        let id = device_id(ids);
+        out.push((inputs.join(format!("input_{id}_v3.map")), menu_map(layout)));
     }
     if let Some(core) = core {
-        for &gun in guns {
-            let id = device_id(gun);
+        for &(ids, layout) in &mapped {
+            let id = device_id(ids);
             out.push((
                 inputs.join(format!("{set}_input_{id}_v3.map")),
-                core_map(core),
+                core_map(core, layout),
             ));
         }
         out.push((
@@ -548,7 +798,7 @@ pub fn files(fat: &Path, set: &str, guns: &[UsbId]) -> Vec<(PathBuf, Vec<u8>)> {
 /// file renamed), never replacing the user's own; logs each one written
 /// and each failure (the launch goes on). Returns the paths written.
 #[must_use = "the paths written, for the tests and the log"]
-pub fn write_missing(fat: &Path, set: &str, guns: &[UsbId]) -> Vec<PathBuf> {
+pub fn write_missing(fat: &Path, set: &str, guns: &[MainGun]) -> Vec<PathBuf> {
     let mut written = Vec::new();
     for (path, data) in files(fat, set, guns) {
         // a symbolic link or anything else at the path is the user's
@@ -558,7 +808,7 @@ pub fn write_missing(fat: &Path, set: &str, guns: &[UsbId]) -> Vec<PathBuf> {
         if let Some(dir) = path.parent()
             && let Err(e) = std::fs::create_dir_all(dir)
         {
-            log::warn!("MiSTer: Sinden: cannot create {}: {e}", dir.display());
+            log::warn!("MiSTer: light gun: cannot create {}: {e}", dir.display());
             continue;
         }
         match crate::core::utils::file_system_util::write_file_atomic(
@@ -566,10 +816,10 @@ pub fn write_missing(fat: &Path, set: &str, guns: &[UsbId]) -> Vec<PathBuf> {
             &data,
         ) {
             Ok(()) => {
-                log::info!("MiSTer: Sinden: wrote {}", path.display());
+                log::info!("MiSTer: light gun: wrote {}", path.display());
                 written.push(path);
             }
-            Err(e) => log::warn!("MiSTer: Sinden: cannot write {}: {e}", path.display()),
+            Err(e) => log::warn!("MiSTer: light gun: cannot write {}: {e}", path.display()),
         }
     }
     written

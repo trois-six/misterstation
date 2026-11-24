@@ -23,7 +23,7 @@
 //!
 //! On a MiSTer the guns are driven in joystick mode (`Joystick` = 1)
 //! unless the user's file sets `Joystick`: Main_MiSTer's input maps for a
-//! Sinden (`mister::sinden`) and MrLightgun's MiSTer guide assume it.
+//! Sinden (`mister::light_gun`) and MrLightgun's MiSTer guide assume it.
 //! Elsewhere the file (or Sinden's default, mouse mode) decides; a
 //! Batocera installation never starts this driver.
 

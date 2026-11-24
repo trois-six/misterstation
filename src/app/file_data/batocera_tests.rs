@@ -2287,11 +2287,12 @@ fn save_state_placeholders_and_the_end_of_a_game() {
     unload_systems();
 }
 
-/// MiSTer mode: a light gun game asks for the core's Sinden build only
-/// while a Sinden is plugged in.
+/// MiSTer mode: a light gun game asks for the light gun set up only while
+/// a gun Main_MiSTer knows is plugged in.
 #[test]
-fn a_light_gun_game_with_a_sinden_asks_for_the_sinden_core() {
+fn a_light_gun_game_with_a_gun_asks_for_the_light_gun_core() {
     use crate::core::gun_manager::{self, AxisRange, OpenedGun};
+    use crate::core::input_manager::light_guns::GunKind;
     use crate::core::input_manager::sysfs;
 
     fn open(devnode: &str) -> Option<OpenedGun> {
@@ -2308,6 +2309,9 @@ fn a_light_gun_game_with_a_sinden_asks_for_the_sinden_core() {
             y: 50,
         })
     }
+    let ids = |choice: &crate::app::mister::launcher::GameChoice| -> Vec<(GunKind, (u16, u16))> {
+        choice.guns.iter().map(|g| (g.kind, g.ids)).collect()
+    };
 
     let env = setup();
     let nes = system_with(
@@ -2319,7 +2323,7 @@ fn a_light_gun_game_with_a_sinden_asks_for_the_sinden_core() {
     let duck = child(&nes, "Duck Hunt (World)");
     let zelda = child(&nes, "Zelda");
     // no gun
-    assert!(!duck.mister_launch_choice().sinden);
+    assert!(duck.mister_launch_choice().guns.is_empty());
 
     // a Sinden, found by its USB ids (MiSTer Linux has no gun rules)
     let tree = tempfile::tempdir().unwrap();
@@ -2331,20 +2335,43 @@ fn a_light_gun_game_with_a_sinden_asks_for_the_sinden_core() {
     gun_manager::init();
     assert!(gun_manager::has_sinden());
     let choice = duck.mister_launch_choice();
-    assert!(choice.sinden);
+    assert!(choice.has_sinden());
     assert_eq!(choice.core, duck.mister_choice().core);
     // the gun's ids for its input maps; Duck Hunt's gun names no peripheral
-    assert_eq!(choice.sinden_guns, [(0x16c0, 0x0f39)]);
+    assert_eq!(ids(&choice), [(GunKind::Sinden, (0x16c0, 0x0f39))]);
     assert_eq!(choice.gun_type, None);
     // a Justifier game
     let psx = system_with(&env, "psx", &[".cue"], &["Lethal Enforcers (USA).cue"]);
     let lethal = child(&psx, "Lethal Enforcers (USA)").mister_launch_choice();
-    assert!(lethal.sinden);
+    assert!(lethal.has_sinden());
     assert_eq!(lethal.gun_type, Some("justifier"));
     let zelda_choice = zelda.mister_launch_choice();
-    assert!(!zelda_choice.sinden && zelda_choice.sinden_guns.is_empty());
+    assert!(zelda_choice.guns.is_empty());
     // the startup game keeps its plain choice
-    assert!(!duck.mister_choice().sinden);
+    assert!(duck.mister_choice().guns.is_empty());
+    gun_manager::deinit();
+
+    // a GunCon 2 instead: the same set up, without the Sinden build
+    std::fs::remove_file(tree.path().join("sys/class/input/event6")).unwrap();
+    sysfs::fake::add_event(tree.path(), 7, false, "usb1/1-2", "E:ID_INPUT=1\n", None);
+    sysfs::fake::set_input_ids(tree.path(), 7, 0x0b9a, 0x016a);
+    sysfs::fake::set_abs_xy(tree.path(), 7, true);
+    gun_manager::init();
+    assert!(!gun_manager::has_sinden());
+    let choice = duck.mister_launch_choice();
+    assert!(!choice.has_sinden());
+    assert_eq!(ids(&choice), [(GunKind::GunCon2, (0x0b9a, 0x016a))]);
+    gun_manager::deinit();
+
+    // a gun Main_MiSTer has no quirk for (an AE lightgun): nothing
+    std::fs::remove_file(tree.path().join("sys/class/input/event7")).unwrap();
+    sysfs::fake::add_event(tree.path(), 8, false, "usb1/1-3", "E:ID_INPUT=1\n", None);
+    sysfs::fake::set_input_ids(tree.path(), 8, 0x2341, 0x8037);
+    sysfs::fake::set_name(tree.path(), 8, "Arduino LLC Arduino Micro Mouse");
+    sysfs::fake::set_abs_xy(tree.path(), 8, true);
+    gun_manager::init();
+    assert_eq!(gun_manager::gun_count(), 1);
+    assert!(duck.mister_launch_choice().guns.is_empty());
 
     gun_manager::deinit();
     gun_manager::set_test_opener(None);

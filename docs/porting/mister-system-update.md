@@ -361,7 +361,7 @@ what is installed.
   Sinden. Declined, the database stays in OPTIONAL DATABASES.
 * **Use**: a light gun game launched while a Sinden is plugged in loads
   the core's Sinden build when it is installed (see the
-  [MiSTer notes](mister.md), "Light gun games with a Sinden").
+  [MiSTer notes](mister.md), "Light gun games").
 
 ## Cost of the optional databases
 

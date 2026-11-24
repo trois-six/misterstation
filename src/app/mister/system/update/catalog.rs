@@ -25,7 +25,7 @@
 //! `_LightGun/<Core>-Sinden_<date>.rbf` and updated with the other
 //! databases. It is offered once when a Sinden is first plugged in
 //! (`guis::mister::sinden_cores`), and light gun games use its cores when
-//! a Sinden is plugged in (`mister::sinden`). And the kernel modules of a
+//! a Sinden is plugged in (`mister::light_gun`). And the kernel modules of a
 //! Sinden's camera ([`KERNEL_MODULES_SECTION`],
 //! `trois-six/misterstation-kernel-modules`), offered the first time a
 //! Sinden's camera is seen (`system::kernel_modules`).

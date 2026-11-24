@@ -38,11 +38,11 @@ pub mod framebuffer;
 pub mod fs_probe;
 pub mod game_drives;
 pub mod launcher;
+pub mod light_gun;
 pub mod menu_core;
 pub mod mgl;
 pub mod mounts;
 pub mod power;
-pub mod sinden;
 pub mod spec;
 mod sys;
 #[cfg(any(feature = "mister-system", test))]

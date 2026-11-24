@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T15:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -18,6 +18,9 @@ sources:
   - { id: sinden-cores, resource: "https://github.com/trois-six/misterstation-sinden-cores/blob/main/README.md", title: "misterstation-sinden-cores README (the Sinden cores database)" }
   - { id: sinden-driver, resource: "https://github.com/MrLightgun/MiSTerSindenDriver", title: "MrLightgun's MiSTerSindenDriver (Sinden MGLs and cores)" }
   - { id: bato-filedata, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/FileData.cpp", title: "Batocera 43.1 FileData.cpp (isLightGunGame)" }
+  - { id: main-gun, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/input.cpp", title: "Main_MiSTer input.cpp at ac2e102 (light gun quirks)" }
+  - { id: kernel-guncon2, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/2917c67b8d70df39c7b4992543597bdf0ae3340c/drivers/hid/hid-guncon2.c", title: "MiSTer Linux hid-guncon2.c" }
+  - { id: kernel-guncon3, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/2917c67b8d70df39c7b4992543597bdf0ae3340c/drivers/hid/hid-guncon3.c", title: "MiSTer Linux hid-guncon3.c" }
 ---
 
 # Scope
@@ -121,20 +124,27 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   `shutdown` command, so `platform::set_power_commands` replaces ES's
   `sudo shutdown -r/-h now` with `SIGTERM` / `SIGUSR2` to BusyBox init.
 
-# Light gun games with a Sinden
+# Light gun games
 
-A Sinden light gun finds the screen by a white border, which Main_MiSTer
-does not draw; the border has to come from the core. The Sinden cores
-database ([updater notes](mister-system-update.md), "The Sinden cores
-database"[^sinden-cores]) installs the official cores rebuilt with the
-border as `_LightGun/<Core>-Sinden_<date>.rbf`. At a launch in MiSTer
-mode (`FileData::mister_launch_choice`, `launcher::plan_with`):
+A light gun game launched with a light gun Main_MiSTer knows plugged in
+gets its core set up for the gun, so the user never defines buttons nor
+changes a core option. A Sinden light gun finds the screen by a white
+border, which Main_MiSTer does not draw; the border has to come from the
+core. The Sinden cores database ([updater notes](mister-system-update.md),
+"The Sinden cores database"[^sinden-cores]) installs the official cores
+rebuilt with the border as `_LightGun/<Core>-Sinden_<date>.rbf`. Every
+other gun uses the official core ("Other light guns" below). At a launch
+in MiSTer mode (`FileData::mister_launch_choice`, `launcher::plan_with`):
 
-* **When**: a Sinden is plugged in (`gun_manager::has_sinden`: udev's
-  `ID_INPUT_GUN_NEED_BORDERS`, or, without Batocera's udev rules as on
-  MiSTer Linux, a Sinden's USB ids, `16c0` or `16d0` with
-  `0f01`/`0f02`/`0f38`/`0f39`, the ids Main_MiSTer's `input.cpp` gives
-  its Sinden quirk[^main-input]) and the game is a light gun game.
+* **When**: a gun Main_MiSTer gives a light gun quirk is plugged in
+  (`gun_manager::main_guns`: the guns of the gun manager whose device
+  Main_MiSTer's `input.cpp` gives `QUIRK_LIGHTGUN`, `QUIRK_LIGHTGUN_CRT`
+  or `QUIRK_LIGHTGUN_MOUSE`[^main-input], found without Batocera's udev
+  rules as on MiSTer Linux by their USB ids, see the
+  [input notes](batocera-input.md), "Light guns without Batocera's udev
+  rules") and the game is a light gun game. Only a Sinden (the guns
+  needing the border, `GameChoice::has_sinden`: `16c0` or `16d0` with
+  `0f01`/`0f02`/`0f38`/`0f39`) takes a Sinden build.
 * **Which games**: Batocera's own decision, `isLightGunGame`
   (`FileData::is_lightgun_game`, already ported for its LIGHTGUN filter,
   gun icon and `lightgun` collection): the games of Batocera's
@@ -149,40 +159,43 @@ mode (`FileData::mister_launch_choice`, `launcher::plan_with`):
   names the Sega CD `megacd` where Batocera 43.1's names it `segacd`: an
   ES system named `segacd` finds no light gun game there (the gun table
   follows the bundled file, refreshed with it).
-* **What**: the core the MGL names (the system's, or the game's own core
-  choice) is replaced by its Sinden build, `_LightGun/<name>-Sinden`,
-  `<name>` being the core's file name without folder or date
-  (`_Console/NES`, `_Console/NES_20240101` → `_LightGun/NES-Sinden`), when
-  such a file is installed (`launcher::sinden_reference`: one listing of
-  `_LightGun`, through `mgl::pinned_rbf_reference`); Main's `get_rbf` then
-  loads the newest `NES-Sinden_<date>.rbf`. Otherwise (not installed, a
-  core without a Sinden build such as `NES_YC`, no Sinden, not a light gun
-  game, a game loaded directly as `.mra`/`.mgl`/`.rbf`) the MGL is
-  unchanged. MrLightgun's setnames (`NES Light Gun`...) and their
-  configuration files are not used.
-* **Set up by itself** (`mister::sinden`, "Sinden cores: the gun set up"
-  below): the MGL names the build's own settings, the gun's maps and the
-  core's gun options are written when missing, and the game's gun
-  peripheral is chosen, so the user never defines buttons nor changes a
-  core option.
+* **What**: with a Sinden, the core the MGL names (the system's, or the
+  game's own core choice) is replaced by its Sinden build,
+  `_LightGun/<name>-Sinden`, `<name>` being the core's file name without
+  folder or date (`_Console/NES`, `_Console/NES_20240101` →
+  `_LightGun/NES-Sinden`), when such a file is installed
+  (`launcher::sinden_reference`: one listing of `_LightGun`, through
+  `mgl::pinned_rbf_reference`); Main's `get_rbf` then loads the newest
+  `NES-Sinden_<date>.rbf`. With another gun (and no Sinden build: not
+  installed, or no Sinden), the official core of a core with a gun
+  option. Otherwise (a Sinden alone whose build is not installed, a core
+  without a Sinden build such as `NES_YC`, a core without a gun option,
+  no gun, not a light gun game, a game loaded directly as
+  `.mra`/`.mgl`/`.rbf`) the MGL is unchanged. MrLightgun's setnames
+  (`NES Light Gun`...) and their configuration files are not used.
+* **Set up by itself** (`mister::light_gun`, "Sinden cores: the gun set
+  up" and "Other light guns" below): the MGL names the core's own light
+  gun settings, the guns' maps and the core's gun options are written
+  when missing, and the game's gun peripheral is chosen, so the user
+  never defines buttons nor changes a core option.
 * **Never downloaded at plug-in**: the cores come from the user's
   updates only (the owner's decision); a missing core is logged ("no
   Sinden build of ... installed") and the official core loads.
 * **Cost**: nothing at startup or at the scan; at a launch, one
-  thread-local read when no Sinden is plugged; with one, the game's
+  thread-local read when no gun is plugged; with one, the game's
   gamesdb.xml lookup (the file is parsed once, at the first lookup, ~60 ms
   on the DE10-Nano estimated in the
-  [data notes](app-data.md)) and, for a light gun game, one listing of
-  `_LightGun`. The startup game (launched at boot, before any gun is
-  known) keeps its plain MGL.
+  [data notes](app-data.md)) and, for a light gun game, one `uevent`
+  read per gun and, with a Sinden, one listing of `_LightGun`. The
+  startup game (launched at boot, before any gun is known) keeps its
+  plain MGL.
 
 ## Sinden cores: the gun set up
 
 Checked on the board on 2026-11-23: Time Crisis only worked once Main's
 menu map, the core's map and its options had been written by hand. A
-Sinden launch (`GameChoice::sinden`, the build found) now does it
-(`mister::sinden`, called by `launcher::plan_with` and
-`Launcher::prepare_with`):
+light gun launch (`GameChoice::guns`) now does it (`mister::light_gun`,
+called by `launcher::plan_with` and `Launcher::prepare_with`):
 
 * **Its own settings**: the MGL gets `<setname
   same_dir="1"><Core>-Sinden</setname>` (`PSX-Sinden`). Main takes the
@@ -191,14 +204,14 @@ Sinden launch (`GameChoice::sinden`, the build found) now does it
   and writes it to `/tmp/CORENAME`; `same_dir` keeps the core's games
   folder[^main-mra-loader]. The official core's settings never change.
   The save-state shortcuts (`launcher::state_load_keys`) read a
-  `-Sinden` name as its core's.
+  `-Sinden` (or `-Gun`) name as its core's.
 * **Main's menu map per gun**, `config/inputs/input_<vid>_<pid>_v3.map`
   (`<vid>_<pid>` lowercase, Main's `idstr`): Main gives a device a player
   only when a pressed button matches it (`assign_btn` over
   `mmap[SYS_BTN_RIGHT..START]`), and a Sinden is not in its controller
   database[^main-input]. Without it no core receives anything from the
   gun. The guns' ids are read when the launch asks
-  (`gun_manager::sinden_usb_ids`: two small reads per Sinden).
+  (`gun_manager::main_guns`: one small `uevent` read per gun).
 * **The core's map per gun**, `config/inputs/<setname>_input_<vid>_<pid>_v3.map`,
   and **its options**, `config/<setname>.CFG` (Main's 16-byte
   `cur_status`; no Sinden core has a `v,` line, so no version suffix).
@@ -211,7 +224,7 @@ Sinden launch (`GameChoice::sinden`, the build found) now does it
   over; a game's own MiSTer options (E6) come after and win.
 * **Never the user's files**: each file is written only when nothing is
   at its path (a symbolic link included), atomically (temporary file
-  renamed), and logged ("MiSTer: Sinden: wrote ..."); a failure is
+  renamed), and logged ("MiSTer: light gun: wrote ..."); a failure is
   logged and the launch goes on.
 
 The codes are those of a gun in joystick mode with Sinden's default
@@ -270,21 +283,93 @@ its player slot until "Reset player assignment" in Main's menu; Main's
 F10 calibration mixes every gun's positions (calibrate one gun at a
 time).
 
-Tests (`mister::sinden`, `launcher`): every core's three files on a fake
-`/media/fat` (the `.CFG` bytes computed by hand from the `CONF_STR`
-lines, the fire bit of each core), the board's menu and PSX maps, files
-already there (and a symbolic link) never replaced, a core without gun
-data, the setname and peripheral in the MGL (a game's own option wins),
-a whole Sinden launch writing its MGL and files while a plain launch
-writes nothing; `mame_names` (the `<gun type>` lookup, the bundled
-file's Justifier games), `gun_manager` (the Sinden ids),
-`file_data` (the launch choice).
+Tests (`mister::light_gun`, `launcher`): every core's three files on a
+fake `/media/fat` under both settings names (the `.CFG` bytes computed by
+hand from the `CONF_STR` lines, the fire bit of each core for a Sinden
+and a GunCon 2), the board's menu and PSX maps, the GunCon 2's, GunCon
+3's, X-Gunner's and Retro Shooter's maps, maps only for the guns whose
+codes are known (and none of them with an id Main adds `UNIQ` to),
+several kinds of guns under one setname, files already there (and a
+symbolic link) never replaced, a core without gun data, the setnames,
+the setname and peripheral in the MGL (a game's own option wins), a
+whole Sinden launch and a whole GunCon 2 + GUN4IR launch writing their
+MGL and files while a plain launch writes nothing, a Sinden and another
+gun taking the Sinden build, a core without a gun option left alone;
+`mame_names` (the `<gun type>` lookup, the bundled file's Justifier
+games), `gun_manager` (`main_guns`), `file_data` (the launch choice for
+a Sinden, a GunCon 2, and nothing for a gun Main has no quirk for).
 
-Cost: nothing when no Sinden is plugged or the game is no light gun
-game; for a Sinden launch, the guns' ids (two reads per gun), one
-`lstat` per file and, the first time only, the writes (128 bytes per
-map, 16 per `.CFG`). The `<gun type>` entries add a dozen strings to the
-parsed `gamesdb.xml`.
+Cost: nothing when no gun is plugged or the game is no light gun game;
+for a light gun launch, one `uevent` read per gun, one `lstat` per file
+and, the first time only, the writes (128 bytes per map, 16 per
+`.CFG`). The `<gun type>` entries add a dozen strings to the parsed
+`gamesdb.xml`.
+
+## Other light guns
+
+Every gun Main_MiSTer gives a light gun quirk is set up the same way on
+the official core (`launcher::prepare_light_gun`,
+`light_gun::gun_setname`), never on a Sinden build (only a Sinden needs
+its border):
+
+* **Its own settings**: `<setname same_dir="1"><Core>-Gun</setname>`
+  (`PSX-Gun`), for a core of the table above only (a core without a gun
+  option keeps its plain MGL: a light gun game of 3DO, Amstrad, Atari800
+  / 5200, C64, ColecoVision, MSX, X68000 or TurboGrafx16, whose official
+  cores have no gun option, checked on 2026-11-24 in their MiSTer-devel
+  sources). One name for every non-Sinden gun of a core: the official
+  core's settings never change, the gun options are the same for every
+  gun (below), and the maps are per gun already (their file names carry
+  the gun's ids), so a GunCon 2 and a GUN4IR share `PSX-Gun` without a
+  conflict; a name per family would split the `.CFG` for nothing and
+  could not serve two kinds of guns in one MGL. `-Gun` parallels
+  `-Sinden` and fits Main's 32-character core name.
+* **Its options**: the Sinden table's (Gun Control Joy1, Gun Fire Joy or
+  each core's equivalent, the peripheral per game). Main gives every gun
+  it recognises the `lightgun` flag, which makes its `ABS_X` / `ABS_Y`
+  the player's joystick analog[^main-gun] (`input.cpp` lines 3624-3631),
+  never the mouse; its buttons go through the joystick map, a
+  `QUIRK_LIGHTGUN_MOUSE` gun's mouse buttons included (line 2867). So
+  "Joy1" and "Joy" are right for every quirk.
+* **Its maps**: only for a gun whose codes, as Main receives them on
+  MiSTer Linux, are in the sources; the others get the options and the
+  user defines their buttons once in Main's menu (Main's maps are then
+  the user's, never replaced).
+* **Mixed guns**: a Sinden with its build installed takes the build for
+  every gun (the official core plus the border, under `<Core>-Sinden`,
+  every gun's maps written there); without the build, the other guns
+  take `<Core>-Gun` (the Sinden's maps are written too: its buttons work,
+  it cannot aim without the border); a Sinden alone without its build
+  keeps the plain MGL, as before. The first gun pressed after the core
+  loads is player 1, as on the board.
+
+| Gun | Main quirk (`input.cpp` @ ac2e102) | How Main delivers it | Codes (source) | Maps |
+|---|---|---|---|---|
+| Sinden | `QUIRK_LIGHTGUN` (5389-5403) | aim: joystick analog; buttons: joystick (joystick mode) | button `N` = `0x11f + N` (board, 2026-11-23) | yes |
+| GunCon 2 | `QUIRK_LIGHTGUN_CRT` (5299-5309: aim held 50 ms off screen, 5966-6018) | aim: joystick analog; buttons: joystick | MiSTer Linux `hid-guncon2.c`[^kernel-guncon2] 116-121: trigger `BTN_X`, A `BTN_A`, B `BTN_B`, C `BTN_Y` (unused), Start `BTN_START`, Select `BTN_SELECT`; d-pad `ABS_HAT0X/Y` (-1..1, 98-113), which Main turns into keys `KEY_EMU + (code << 1) - 1 + edge` (`input.cpp` 6038-6078, `KEY_EMU` = `KEY_MAX + 1`, `input.h`:120): left `0x320`, right `0x321`, up `0x322`, down `0x323` | yes |
+| GunCon 3 | `QUIRK_LIGHTGUN` (5311-5321) | aim: joystick analog; buttons: joystick | `hid-guncon3.c`[^kernel-guncon3] 85-91, 214-233: trigger `BTN_A`, A1 `BTN_B`, A2 `BTN_X` (unused), B1 `BTN_Y`, B2 `BTN_START` (unused), C1 `BTN_SELECT` (Select), C2 `BTN_THUMBL` (Start: C1/C2 named Select/Start as in Batocera's `guncon3-add`); stick B as `BTN_TRIGGER_HAPPY1`-`4`: right, left, high Y (down), low Y (up, as `guncon3-add` maps the hat) | yes |
+| X-Gunner | `QUIRK_LIGHTGUN_MOUSE` (5323-5333) | aim: joystick analog; mouse buttons: joystick (2867), the trigger alone assigns a player (3066); keys: Main's keyboard | trigger `BTN_LEFT` (`BTN_MOUSE`), `BTN_MIDDLE` (Batocera's `xgunner-lightguns-add`: the raw node's `btn:middle`); Start, Select, d-pad are keys (`1`, `5`, `w a s d`) | yes (trigger and A) |
+| Retro Shooter | `QUIRK_LIGHTGUN_MOUSE` (5377-5387) | as X-Gunner | trigger `BTN_LEFT`, reload `BTN_RIGHT`, stick button `BTN_MIDDLE` (Batocera's `retroshooter-guns-add` 46-51); the others are keys | yes (trigger, A reload, B) |
+| GUN4IR | `QUIRK_LIGHTGUN` (5335-5345) | aim: joystick analog; buttons: depend on the firmware's mode (mouse buttons would go to the PS/2 mouse, 2867) | not in the sources (closed firmware; Batocera's comments describe its mouse/keyboard mode) | no |
+| OpenFIRE | `QUIRK_LIGHTGUN` (5347-5363, its gamepad node) | aim: joystick analog; buttons: its gamepad | the firmware's gamepad report: not determined here | no |
+| Blamcon | `QUIRK_LIGHTGUN` (5365-5375) | as GUN4IR | not in the sources | no |
+| GunCon via RetroZord / Reflex Adapt | `QUIRK_LIGHTGUN` (5286-5297) | aim: joystick analog; buttons: the adapter's gamepad | the adapters' firmware: not in the sources; Main also adds `UNIQ` to their id (5446-5455) | no |
+
+The `.CFG` is written for every gun of the table, maps or not. Main's
+id of the mapped guns is `<vid>_<pid>` (none of their ids is one Main
+adds `UNIQ` to, lines 5446-5465, checked by a test).
+
+Not set up (Main has no light gun quirk for them): the AimTrak (Main's
+`lightgun` flag only, 5280-5284: aim as joystick analog, trigger as the
+PS/2 mouse; `input_has_lightgun` does not count it), the Wiimote
+(`QUIRK_WIIMOTE`, a light gun only once its user toggles it in Main),
+and the guns Main does not know (AE lightgun, DolphinBar, Fusion,
+OneHit, Samco).
+
+To check on hardware (no such gun to test with): the GunCon 3's C1/C2
+and stick-B directions, and whether GUN4IR, OpenFIRE and Blamcon guns
+fire through the joystick (Gun Fire Joy) in the mode their makers
+recommend for MiSTer.
 
 # Zipped games
 
@@ -339,3 +424,6 @@ costs and board measurements: [zipped games](mister-unpack.md).
 [^sinden-cores]: misterstation-sinden-cores README (the Sinden cores database)
 [^sinden-driver]: MrLightgun's MiSTerSindenDriver (Sinden MGLs and cores)
 [^bato-filedata]: Batocera 43.1 FileData.cpp (isLightGunGame)
+[^main-gun]: Main_MiSTer input.cpp at ac2e102 (light gun quirks)
+[^kernel-guncon2]: MiSTer Linux hid-guncon2.c
+[^kernel-guncon3]: MiSTer Linux hid-guncon3.c

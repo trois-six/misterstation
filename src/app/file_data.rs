@@ -1382,26 +1382,25 @@ impl FileData {
     }
 
     /// [`Self::mister_choice`] for a launch now: a light gun game
-    /// (Batocera's `isLightGunGame`, its gamesdb.xml) launched while a
-    /// Sinden is plugged in asks for the core's Sinden build
-    /// (`mister::launcher::sinden_reference`), with the guns' USB ids
-    /// (their input maps) and the peripheral gamesdb.xml names for the
-    /// game's gun (`mister::sinden`). The game is looked up only when a
-    /// Sinden is plugged in; the startup game (launched at boot, before
+    /// (Batocera's `isLightGunGame`, its gamesdb.xml) launched while light
+    /// guns Main_MiSTer knows are plugged in (`gun_manager::main_guns`)
+    /// asks for the core's light gun set up (`mister::light_gun`: a
+    /// Sinden's build, else the official core under its own settings), with
+    /// the guns' kinds and USB ids (their input maps) and the peripheral
+    /// gamesdb.xml names for the game's gun. The game is looked up only
+    /// when a gun is plugged in; the startup game (launched at boot, before
     /// any gun is known) keeps the plain choice.
     fn mister_launch_choice(&self) -> mister::launcher::GameChoice {
-        let sinden = crate::core::gun_manager::has_sinden() && self.is_lightgun_game();
-        if !sinden {
+        if crate::core::gun_manager::gun_count() == 0 || !self.is_lightgun_game() {
+            return self.mister_choice();
+        }
+        let guns = crate::core::gun_manager::main_guns();
+        if guns.is_empty() {
             return self.mister_choice();
         }
         let source = self.source();
         mister::launcher::GameChoice {
-            sinden,
-            sinden_guns: crate::core::gun_manager::main_guns()
-                .into_iter()
-                .filter(|g| g.kind == crate::core::input_manager::light_guns::GunKind::Sinden)
-                .map(|g| g.ids)
-                .collect(),
+            guns,
             gun_type: mame_names::gun_type(
                 &file_system_util::get_stem(source.get_path()),
                 &source.get_system_name(),
