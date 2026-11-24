@@ -411,12 +411,15 @@ fn a_raw_sinden_is_one_gun_whatever_its_number_of_nodes() {
         ("/dev/input/event4", true)
     );
     assert!(has_sinden());
+    // Main_MiSTer's id of the gun, read when asked (a Sinden launch)
+    assert_eq!(sinden_usb_ids(), [(0x16c0, 0x0f38)]);
 
     // a second Sinden: a second gun
     raw_sinden(root, "usb1/1-2", (0x16d0, 0x0f39), &[(7, true), (8, true)]);
     rescan();
     let list: Vec<String> = guns().into_iter().map(|g| g.devnode).collect();
     assert_eq!(list, ["/dev/input/event4", "/dev/input/event7"]);
+    assert_eq!(sinden_usb_ids(), [(0x16c0, 0x0f38), (0x16d0, 0x0f39)]);
     drop(input_manager::deinit());
 
     set_test_opener(None);
@@ -442,6 +445,7 @@ fn a_sinden_node_udev_marks_is_the_sinden_s_gun() {
     let list = guns();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].devnode, "/dev/input/event5");
+    assert_eq!(sinden_usb_ids(), [(0x16c0, 0x0f01)]);
 
     // on Batocera only udev's guns count (its rules merge a Sinden's raw
     // nodes into a virtual gun, which they mark)

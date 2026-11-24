@@ -192,6 +192,16 @@ pub fn gun_node(devnode: &str) -> Option<GunNode> {
     is_sinden_id(vendor, product).then_some(GunNode::SindenIds)
 }
 
+/// The USB vendor and product ids of an event node when they are a
+/// Sinden's ([`is_sinden_id`]): Main_MiSTer names its input maps after
+/// them (`input_<vid>_<pid>_v3.map`). Two small reads, made only when
+/// asked (a light gun game launched on a MiSTer Sinden core).
+#[must_use]
+pub fn sinden_ids(devnode: &str) -> Option<(u16, u16)> {
+    input_ids(devnode, |v| SINDEN_VENDORS.contains(&v))
+        .filter(|&(vendor, product)| is_sinden_id(vendor, product))
+}
+
 /// Whether an event node belongs to a light gun, and then whether it
 /// needs the Sinden border ([`gun_node`]).
 #[must_use]

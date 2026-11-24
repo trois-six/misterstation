@@ -306,6 +306,14 @@ impl Launcher {
                 if self.cfg.check_installed && self.cfg.storage.resolve_rbf(&mgl.rbf).is_none() {
                     return Err(MisterError::CoreNotFound(mgl.rbf.clone()));
                 }
+                // a Sinden build: the gun's maps and the core's gun
+                // options, when missing
+                if choice.sinden
+                    && let Some(set) = mgl.setname.as_deref()
+                    && super::sinden::setname(&mgl.rbf) == Some(set)
+                {
+                    super::sinden::write_missing(&self.cfg.storage.fat, set, &choice.sinden_guns);
+                }
                 let xml = mgl.to_xml()?;
                 if clean {
                     write_mgl(&self.cfg.mgl_dir, file, &xml)?;
@@ -552,8 +560,15 @@ pub struct GameChoice {
     /// The MGL options of the game (`custom_features::mister_options`).
     pub options: Vec<MglOption>,
     /// A light gun game launched while a Sinden is plugged in: the core's
-    /// Sinden build, when installed, replaces it ([`sinden_reference`]).
+    /// Sinden build, when installed, replaces it ([`sinden_reference`]),
+    /// with its own settings name and files ([`super::sinden`]).
     pub sinden: bool,
+    /// With `sinden`: the USB ids of the Sinden guns plugged in, whose
+    /// input maps are written when missing.
+    pub sinden_guns: Vec<super::sinden::UsbId>,
+    /// With `sinden`: the peripheral `gamesdb.xml` names for the game's
+    /// gun (`justifier`), for the cores offering several.
+    pub gun_type: Option<&'static str>,
 }
 
 /// Where the Sinden cores database installs its cores
@@ -583,9 +598,11 @@ pub fn sinden_reference(fat: &Path, rbf: &str) -> Option<String> {
 /// own file when `fat` (the storage root) is given so that Main does not
 /// pick a longer-named core ([`mgl::pinned_rbf_reference`]); a light gun
 /// game launched with a Sinden plugged in (`choice.sinden`) then takes the
-/// core's installed Sinden build ([`sinden_reference`]), and the options
-/// are merged. Games loaded directly (`.mra`, `.mgl`, `.rbf`,
-/// `mode="direct"`) are not changed.
+/// core's installed Sinden build ([`sinden_reference`]) under its own
+/// settings name with the game's gun peripheral
+/// ([`super::sinden::prepare_mgl`]), and the options are merged (the
+/// game's own options last: they win). Games loaded directly (`.mra`,
+/// `.mgl`, `.rbf`, `mode="direct"`) are not changed.
 ///
 /// [`Mgl::set_core`]: super::mgl::Mgl::set_core
 pub fn plan_with(
@@ -613,6 +630,7 @@ pub fn plan_with(
                 Some(reference) => {
                     log::info!("MiSTer: light gun game, Sinden core {reference}");
                     mgl.rbf = reference;
+                    super::sinden::prepare_mgl(mgl, choice.gun_type);
                 }
                 None => log::info!("MiSTer: no Sinden build of {} installed", mgl.rbf),
             }
@@ -776,11 +794,14 @@ pub const STATE_LOAD_KEYS: &[StateLoadKeys] = &[
     },
 ];
 
-/// The load-state shortcut of `core`, when known.
+/// The load-state shortcut of `core`, when known. A Sinden build's
+/// settings name (`PSX-Sinden`, which Main writes to `/tmp/CORENAME`) is
+/// its core's.
 pub fn state_load_keys(core: &str) -> Option<&'static StateLoadKeys> {
+    let core = super::sinden::core_of(core.trim());
     STATE_LOAD_KEYS
         .iter()
-        .find(|k| k.core.eq_ignore_ascii_case(core.trim()))
+        .find(|k| k.core.eq_ignore_ascii_case(core))
 }
 
 /// A save state to load once the game's core runs.
@@ -1008,7 +1029,7 @@ mod tests {
                 page: None,
                 default: false,
             }],
-            sinden: false,
+            ..GameChoice::default()
         };
         let mgl = |choice: &GameChoice, fat: Option<&Path>| match plan_with(
             &s,
@@ -1122,6 +1143,73 @@ mod tests {
     }
 
     #[test]
+    fn a_sinden_launch_sets_up_the_gun_for_the_core() {
+        let t = tempfile::tempdir().unwrap();
+        let l = test_launcher(t.path());
+        let fat = l.cfg.storage.fat.clone();
+        let s = spec(
+            r#"<system><name>psx</name><mister rbf="_Console/PSX" type="s" index="1" delay="1"/></system>"#,
+        );
+        let rom = Path::new("/media/fat/games/PSX/Lethal Enforcers.chd");
+        fs::create_dir_all(fat.join("_Console")).unwrap();
+        fs::write(fat.join("_Console/PSX_20240101.rbf"), b"").unwrap();
+        fs::create_dir_all(fat.join("_LightGun")).unwrap();
+        fs::write(fat.join("_LightGun/PSX-Sinden_20261121.rbf"), b"").unwrap();
+        let config = fat.join("config");
+
+        // no Sinden plugged: the official core, nothing written
+        let plain = l.prepare_with(&s, rom, &GameChoice::default()).unwrap();
+        let xml = fs::read_to_string(&plain).unwrap();
+        assert!(xml.contains("<rbf>_Console/PSX</rbf>") && !xml.contains("setname"));
+        assert!(!config.exists());
+
+        // a Sinden: its build, its own settings, the gun's maps; the
+        // game's own option wins over the peripheral
+        let choice = GameChoice {
+            sinden: true,
+            sinden_guns: vec![(0x16c0, 0x0f39)],
+            gun_type: Some("justifier"),
+            options: vec![MglOption {
+                name: "Pad2".into(),
+                value: "Off".into(),
+                page: None,
+                default: false,
+            }],
+            ..GameChoice::default()
+        };
+        let mgl = l.prepare_with(&s, rom, &choice).unwrap();
+        assert_eq!(
+            fs::read_to_string(&mgl).unwrap(),
+            "<mistergamedescription>\n\
+             \t<rbf>_LightGun/PSX-Sinden</rbf>\n\
+             \t<setname same_dir=\"1\">PSX-Sinden</setname>\n\
+             \t<file delay=\"1\" type=\"s\" index=\"1\" path=\"/media/fat/games/PSX/Lethal Enforcers.chd\"/>\n\
+             \t<option name=\"Pad1\" value=\"Justifier\"/>\n\
+             \t<option name=\"Pad2\" value=\"Off\"/>\n\
+             </mistergamedescription>\n"
+        );
+        let psx = super::super::sinden::find("PSX").unwrap();
+        assert_eq!(
+            fs::read(config.join("inputs/input_16c0_0f39_v3.map")).unwrap(),
+            super::super::sinden::menu_map()
+        );
+        assert_eq!(
+            fs::read(config.join("inputs/PSX-Sinden_input_16c0_0f39_v3.map")).unwrap(),
+            super::super::sinden::core_map(psx)
+        );
+        assert_eq!(
+            fs::read(config.join("PSX-Sinden.CFG")).unwrap(),
+            super::super::sinden::status_bytes(psx)
+        );
+        // the official core's files are not touched
+        assert!(!config.join("PSX.CFG").exists());
+
+        // Main names the core by its setname: its save-state keys are PSX's
+        assert_eq!(state_load_keys("PSX-Sinden"), state_load_keys("PSX"));
+        assert!(state_load_keys("PSX-Sinden").is_some());
+    }
+
+    #[test]
     fn startup_mgl_is_written_aside() {
         let t = tempfile::tempdir().unwrap();
         let mut l = test_launcher(t.path());
@@ -1135,8 +1223,7 @@ mod tests {
         let rom = Path::new("/media/fat/games/NES/Game.nes");
         let choice = GameChoice {
             core: "NES_alt".into(),
-            options: Vec::new(),
-            sinden: false,
+            ..GameChoice::default()
         };
         assert_eq!(l.prepare_startup(&s, rom, &choice, &file).unwrap(), file);
         assert!(

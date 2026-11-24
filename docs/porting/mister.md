@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T10:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -158,10 +158,13 @@ mode (`FileData::mister_launch_choice`, `launcher::plan_with`):
   loads the newest `NES-Sinden_<date>.rbf`. Otherwise (not installed, a
   core without a Sinden build such as `NES_YC`, no Sinden, not a light gun
   game, a game loaded directly as `.mra`/`.mgl`/`.rbf`) the MGL is
-  unchanged. Only `<rbf>` changes: the core keeps its own name
-  (`CONF_STR`), so its settings, saves and per-core input maps stay the
-  official core's; MrLightgun's setnames (`NES Light Gun`...) and their
+  unchanged. MrLightgun's setnames (`NES Light Gun`...) and their
   configuration files are not used.
+* **Set up by itself** (`mister::sinden`, "Sinden cores: the gun set up"
+  below): the MGL names the build's own settings, the gun's maps and the
+  core's gun options are written when missing, and the game's gun
+  peripheral is chosen, so the user never defines buttons nor changes a
+  core option.
 * **Never downloaded at plug-in**: the cores come from the user's
   updates only (the owner's decision); a missing core is logged ("no
   Sinden build of ... installed") and the official core loads.
@@ -172,6 +175,116 @@ mode (`FileData::mister_launch_choice`, `launcher::plan_with`):
   [data notes](app-data.md)) and, for a light gun game, one listing of
   `_LightGun`. The startup game (launched at boot, before any gun is
   known) keeps its plain MGL.
+
+## Sinden cores: the gun set up
+
+Checked on the board on 2026-11-23: Time Crisis only worked once Main's
+menu map, the core's map and its options had been written by hand. A
+Sinden launch (`GameChoice::sinden`, the build found) now does it
+(`mister::sinden`, called by `launcher::plan_with` and
+`Launcher::prepare_with`):
+
+* **Its own settings**: the MGL gets `<setname
+  same_dir="1"><Core>-Sinden</setname>` (`PSX-Sinden`). Main takes the
+  setname as the core's name for its `.CFG` and input maps
+  (`user_io_name_override`, `user_io_create_config_name`, `get_map_name`)
+  and writes it to `/tmp/CORENAME`; `same_dir` keeps the core's games
+  folder[^main-mra-loader]. The official core's settings never change.
+  The save-state shortcuts (`launcher::state_load_keys`) read a
+  `-Sinden` name as its core's.
+* **Main's menu map per gun**, `config/inputs/input_<vid>_<pid>_v3.map`
+  (`<vid>_<pid>` lowercase, Main's `idstr`): Main gives a device a player
+  only when a pressed button matches it (`assign_btn` over
+  `mmap[SYS_BTN_RIGHT..START]`), and a Sinden is not in its controller
+  database[^main-input]. Without it no core receives anything from the
+  gun. The guns' ids are read when the launch asks
+  (`gun_manager::sinden_usb_ids`: two small reads per Sinden).
+* **The core's map per gun**, `config/inputs/<setname>_input_<vid>_<pid>_v3.map`,
+  and **its options**, `config/<setname>.CFG` (Main's 16-byte
+  `cur_status`; no Sinden core has a `v,` line, so no version suffix).
+* **The game's peripheral**: where a core offers several (PSX GunCon or
+  Justifier, SNES Super Scope or Justifier, MegaCD Justifier or
+  Menacer), an MGL `<option>` at each launch, from the game's `<gun
+  type>` in `gamesdb.xml` (`mame_names::gun_type`: `justifier`), else the
+  system's most common gun. The `.CFG` is shared by every game of the
+  core, so a setting saved while a Justifier game ran does not carry
+  over; a game's own MiSTer options (E6) come after and win.
+* **Never the user's files**: each file is written only when nothing is
+  at its path (a symbolic link included), atomically (temporary file
+  renamed), and logged ("MiSTer: Sinden: wrote ..."); a failure is
+  logged and the launch goes on.
+
+The codes are those of a gun in joystick mode with Sinden's default
+`JoystickMode` buttons (joystick button `N` = evdev `0x11f + N`): trigger
+`0x120`, trigger off screen (and pump) `0x121`, front left `0x122`, front
+right `0x123`, rear left `0x124`, rear right `0x125`, d-pad up, down,
+left, right `0x126` to `0x129`. The native driver uses joystick mode on a
+MiSTer ([Sinden notes](sinden.md)). An entry's high 16 bits are a second
+code (Main tests `map[i] & 0xFFFF` and `map[i] >> 16`): the fire button
+of each core is `0x120 | 0x121 << 16`, so a shot off screen fires too
+(the reload of the gun games).
+
+Menu map (`SYS_BTN_*`): right `0x129`, left `0x128`, down `0x127`, up
+`0x126`, A the trigger, B rear left, X front left, Select rear right,
+Start front right (the board's).
+
+Per core (the official MiSTer-devel sources the Sinden cores database
+builds, checked 2026-11-23; values are the choice's position, `o` bits
+counted from 32; the gun settings follow MrLightgun's
+README[^sinden-driver], Gun Control Joy1 and Gun Fire Joy):
+
+| Core | `.CFG` options (bits = value) | Core map (joystick bit: button) | Peripheral per game (MGL) | `CONF_STR` source |
+|---|---|---|---|---|
+| NES | Peripheral o[34:32] = 2 Zapper(Joy1); Zapper Trigger O[21] = 1 Joystick | 4 A: front left, 5 B: rear left, 6 Select: rear right, 7 Start: front right, 10 Zapper: fire | | `NES.sv` @ cf7fe6c, lines 114, 117, 143 |
+| SNES | Super Scope O[26:25] = 1 Joy1; Super Scope Btn O[27] = 0 Joy; Gun Type o[34] = 0 Super Scope | 4 A (SS Fire): fire, 5 B (Cursor): front left, 6 X (Turbo): rear left, 7 Y (Pause): rear right, 11 Start: front right | Gun Type: Super Scope / Justifier | `SNES.sv` @ 3ac236a, lines 192, 193, 195, 211 |
+| Genesis | Swap Joysticks O[4] = 1; Gun Control o[41:40] = 1 Joy1; Gun Fire o[42] = 0 Joy | 4 A: fire, 5 B: front left, 6 C: rear left, 7 Start: front right, 8 Mode: rear right | (the core picks Menacer or Justifier per cartridge) | `Genesis.sv` @ adc0c42, lines 287, 295, 296, 313 |
+| MegaDrive | Swap Joysticks O[4] = 1; Gun Control O[41:40] = 1; Gun Fire O[42] = 0 | as Genesis | (per cartridge) | `MegaDrive.sv` @ 8f2716f, lines 115, 124, 125, 133 |
+| MegaCD | Swap Joysticks O[4] = 1; Gun Control o[41:40] = 1; Gun Fire o[42] = 0; Gun Type o[45] = 0 Justifier | as Genesis | Gun Type: Justifier | `MegaCD.sv` @ a3a3da8, lines 212, 219, 220, 222, 238 |
+| SMS | Swap Joysticks O[1] = 0; Gun Control O[19:18] = 1 Joy1; Gun Fire O[20] = 0; Gun Port O[21] = 0 Port1 | 4 Fire 1: fire, 5 Fire 2: front left, 6 Pause: front right | | `SMS.sv` @ bb77fbd, lines 247, 254-256, 270 |
+| Atari7800 | Swap Joysticks O[7] = 0; Port1 Input o[41:38] = 3 Lightgun; Gun Control o[33:32] = 0 Joy1; Gun Fire o[34] = 0 Joy | 4 Fire1: fire, 6 Pause: rear left, 7 Select: rear right, 8 Reset(Start): front right (Fire2 also fires: unmapped) | | `Atari7800.sv` @ 0dc8ad2, lines 125, 127, 136, 137, 160 |
+| PSX, PSX_DualSDRAM | Pad1 O[48:45] = 4 GunCon; Pad2 O[52:49] = 4 GunCon | 4 Triangle: front right, 5 O (Gun Fire): fire, 6 X (Gun B): rear left, 8 Select: rear right, 9 Start (Gun A): front left (the board's) | Pad1, Pad2: GunCon / Justifier | `PSX.sv` @ 4708b47, lines 225, 226, 299 |
+| Saturn, Saturn_DS | Pad 1 O[18:15] = 1 Virt LGun; Pad 2 O[45:42] = 1; LGun P1/P2 XY Ctrl O[46], O[57] = 0 Joy; Buttons O[47], O[58] = 0 Joy | 4 A: fire, 5 B (reload): front left, 6 C: rear left, 7 Start: front right | | `Saturn.sv` @ 964714a, lines 187, 189, 190, 194, 196, 197, 213 |
+
+InputTest has no gun option: it gets the menu map only (Main then
+guesses its core map from it).
+
+Choices made where the sources disagree or say nothing (to check on the
+board): Swap Joysticks Yes on Genesis, MegaDrive and MegaCD as
+MrLightgun's README says for all three (his MegaDrive and MegaCD `.CFG`
+files leave it off; with it, the gun's buttons do not also act as the
+port 1 pad, and a pad as player 2 drives port 1); MegaCD's Justifier
+(his README: "Justifier works so much better than Menacer"; his `.CFG`
+had the Menacer); Pad2 set to the gun on PSX and Saturn for a second gun
+(his PSX `.CFG` had Pad2 off; the board's Time Crisis setup had it on);
+the side buttons follow one rule (fire on the trigger, Start on the
+front right, the core's other gun buttons on the side buttons) where
+MrLightgun's files used his driver's own button numbering.
+
+Not handled (Main's options that change the map names): `_m` maps
+(controllers with a mode switch) and `controller_unique_mapping` in
+`MiSTer.ini` (a hash added to the id).
+
+Lessons from the board (2026-11-23): the first gun pressed after a core
+loads becomes player 1 (use the gun's d-pad first); a gun unplugged keeps
+its player slot until "Reset player assignment" in Main's menu; Main's
+F10 calibration mixes every gun's positions (calibrate one gun at a
+time).
+
+Tests (`mister::sinden`, `launcher`): every core's three files on a fake
+`/media/fat` (the `.CFG` bytes computed by hand from the `CONF_STR`
+lines, the fire bit of each core), the board's menu and PSX maps, files
+already there (and a symbolic link) never replaced, a core without gun
+data, the setname and peripheral in the MGL (a game's own option wins),
+a whole Sinden launch writing its MGL and files while a plain launch
+writes nothing; `mame_names` (the `<gun type>` lookup, the bundled
+file's Justifier games), `gun_manager` (the Sinden ids),
+`file_data` (the launch choice).
+
+Cost: nothing when no Sinden is plugged or the game is no light gun
+game; for a Sinden launch, the guns' ids (two reads per gun), one
+`lstat` per file and, the first time only, the writes (128 bytes per
+map, 16 per `.CFG`). The `<gun type>` entries add a dozen strings to the
+parsed `gamesdb.xml`.
 
 # Zipped games
 

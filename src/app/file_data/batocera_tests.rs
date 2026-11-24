@@ -2333,7 +2333,16 @@ fn a_light_gun_game_with_a_sinden_asks_for_the_sinden_core() {
     let choice = duck.mister_launch_choice();
     assert!(choice.sinden);
     assert_eq!(choice.core, duck.mister_choice().core);
-    assert!(!zelda.mister_launch_choice().sinden);
+    // the gun's ids for its input maps; Duck Hunt's gun names no peripheral
+    assert_eq!(choice.sinden_guns, [(0x16c0, 0x0f39)]);
+    assert_eq!(choice.gun_type, None);
+    // a Justifier game
+    let psx = system_with(&env, "psx", &[".cue"], &["Lethal Enforcers (USA).cue"]);
+    let lethal = child(&psx, "Lethal Enforcers (USA)").mister_launch_choice();
+    assert!(lethal.sinden);
+    assert_eq!(lethal.gun_type, Some("justifier"));
+    let zelda_choice = zelda.mister_launch_choice();
+    assert!(!zelda_choice.sinden && zelda_choice.sinden_guns.is_empty());
     // the startup game keeps its plain choice
     assert!(!duck.mister_choice().sinden);
 

@@ -385,6 +385,30 @@ pub fn has_sinden() -> bool {
     with(|s| s.guns.iter().any(|g| g.need_borders))
 }
 
+/// The USB vendor and product ids of the Sinden guns plugged in (the guns
+/// needing the border whose event node has a Sinden's ids), each pair
+/// once, in gun order: what Main_MiSTer names a gun's input maps after.
+/// Read at the call (two small reads per Sinden), only for a light gun
+/// game launched on a MiSTer Sinden core; nothing is kept.
+pub fn sinden_usb_ids() -> Vec<(u16, u16)> {
+    let nodes: Vec<String> = with(|s| {
+        s.guns
+            .iter()
+            .filter(|g| g.need_borders)
+            .map(|g| g.devnode.clone())
+            .collect()
+    });
+    let mut ids = Vec::with_capacity(nodes.len());
+    for node in &nodes {
+        if let Some(id) = sysfs::sinden_ids(node)
+            && !ids.contains(&id)
+        {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
 /// What a scan found: the event nodes of the guns (with whether they
 /// need the border) and the USB devices of the Sinden guns (whose driver
 /// runs while they are plugged).

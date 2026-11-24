@@ -119,8 +119,7 @@ fn mister_core(source: &FileData) -> Option<String> {
     let spec = system.get_mister_spec()?;
     let choice = mister::launcher::GameChoice {
         core: source.get_core(true),
-        options: Vec::new(),
-        sinden: false,
+        ..Default::default()
     };
     let plan = mister::launcher::plan_with(
         spec,

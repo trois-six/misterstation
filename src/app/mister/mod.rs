@@ -21,6 +21,8 @@
 //! * [`launcher`]: the MiSTer equivalent of `FileData::launchGame` and the
 //!   wait for the return to the menu core.
 //! * [`power`]: reboot and power-off through BusyBox init.
+//! * [`sinden`]: what a light gun game on a core's Sinden build needs
+//!   (its settings name, the gun's input maps and the core's gun options).
 //! * [`unpack`]: zipped games: the member Main loads from a cartridge
 //!   zip, disc archives unpacked in place on their first launch.
 //! * [`system`]: native MiSTer Linux system integration (system menus'
@@ -40,6 +42,7 @@ pub mod menu_core;
 pub mod mgl;
 pub mod mounts;
 pub mod power;
+pub mod sinden;
 pub mod spec;
 mod sys;
 #[cfg(any(feature = "mister-system", test))]

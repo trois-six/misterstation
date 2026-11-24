@@ -1,5 +1,10 @@
 # Directory Update Log
 
+## 2026-11-24
+* **Update**: [MiSTer notes](porting/mister.md) "Sinden cores: the gun set up" (new): a light gun game launched on a core's Sinden build gets its own settings name (`<setname same_dir="1"><Core>-Sinden</setname>`), Main's menu map and the core's map per gun and the core's gun options (`.CFG`), each written only when missing, and the game's gun peripheral (GunCon, Super Scope or Justifier from gamesdb.xml's `<gun type>`) as an MGL option; the per-core table (options, maps, `CONF_STR` sources), the choices made, the board's lessons, tests and cost; "Light gun games with a Sinden" no longer says the core keeps the official settings.
+* **Update**: [Batocera data notes](porting/batocera-data.md): `mame_names::gun_type`, the peripheral of a game's `<gun type>` in gamesdb.xml.
+* **Update**: [Sinden notes](porting/sinden.md): joystick mode by default on a MiSTer (the user's `Joystick` kept), its test and board check; [porting index](porting/index.md) entry updated.
+
 ## 2026-11-23
 * **Update**: [development guide](development.md), [Sinden notes](porting/sinden.md) and the verification list: sinden-driver comes from crates.io (MIT, public), so the placeholder package, `scripts/sinden-driver.sh`, the path override, the release's private checkout and `SINDEN_DRIVER_TOKEN` are gone ("Private dependencies" removed); `sinden` is in the DE10-Nano feature set, `just verify-sinden` in `just verify-host`. No key file any more: the crate carries the handshake strings, so `core::sinden` loses the key file, its mode warning and its toast (the gun manager's toast and the tests with it), and the notes say so.
 * **Update**: [Sinden notes](porting/sinden.md): the crate's specification now in its `docs/` and its design notes gone (the README for use, key file and build); the release takes sinden-driver 8cc4fc6.

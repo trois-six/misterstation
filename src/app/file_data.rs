@@ -1377,19 +1377,31 @@ impl FileData {
         mister::launcher::GameChoice {
             core: self.get_core(true),
             options: custom_features::mister_options(&self.source().get_system_name(), &self.path),
-            sinden: false,
+            ..Default::default()
         }
     }
 
     /// [`Self::mister_choice`] for a launch now: a light gun game
     /// (Batocera's `isLightGunGame`, its gamesdb.xml) launched while a
     /// Sinden is plugged in asks for the core's Sinden build
-    /// (`mister::launcher::sinden_reference`). The game is looked up only
-    /// when a Sinden is plugged in; the startup game (launched at boot,
-    /// before any gun is known) keeps the plain choice.
+    /// (`mister::launcher::sinden_reference`), with the guns' USB ids
+    /// (their input maps) and the peripheral gamesdb.xml names for the
+    /// game's gun (`mister::sinden`). The game is looked up only when a
+    /// Sinden is plugged in; the startup game (launched at boot, before
+    /// any gun is known) keeps the plain choice.
     fn mister_launch_choice(&self) -> mister::launcher::GameChoice {
+        let sinden = crate::core::gun_manager::has_sinden() && self.is_lightgun_game();
+        if !sinden {
+            return self.mister_choice();
+        }
+        let source = self.source();
         mister::launcher::GameChoice {
-            sinden: crate::core::gun_manager::has_sinden() && self.is_lightgun_game(),
+            sinden,
+            sinden_guns: crate::core::gun_manager::sinden_usb_ids(),
+            gun_type: mame_names::gun_type(
+                &file_system_util::get_stem(source.get_path()),
+                &source.get_system_name(),
+            ),
             ..self.mister_choice()
         }
     }
