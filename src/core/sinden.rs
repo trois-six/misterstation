@@ -18,6 +18,14 @@
 //! stopped when a game starts: the games need the gun. A thread that
 //! ended (handshake refused, camera missing) is not restarted until its
 //! gun is plugged again.
+//!
+//! # Joystick mode on a MiSTer
+//!
+//! On a MiSTer the guns are driven in joystick mode (`Joystick` = 1)
+//! unless the user's file sets `Joystick`: Main_MiSTer's input maps for a
+//! Sinden (`mister::sinden`) and MrLightgun's MiSTer guide assume it.
+//! Elsewhere the file (or Sinden's default, mouse mode) decides; a
+//! Batocera installation never starts this driver.
 
 use std::cell::RefCell;
 use std::convert::Infallible;
@@ -74,9 +82,22 @@ pub fn sync(present: &[PathBuf], root: &Path) {
     }
     let mut service = service.unwrap_or_else(new_service);
     let Ok(()) = service.sync(present, root, || {
-        Ok::<_, Infallible>(Config::load(&config_path()))
+        Ok::<_, Infallible>(load_config(
+            &config_path(),
+            crate::app::mister::framebuffer::is_mister(),
+        ))
     });
     STATE.with(|s| s.borrow_mut().service = Some(service));
+}
+
+/// The drivers' configuration: the file at `path`, in joystick mode on a
+/// MiSTer (`mister`) unless the file sets `Joystick`.
+fn load_config(path: &Path, mister: bool) -> Config {
+    let mut config = Config::load(path);
+    if mister && config.own("Joystick").is_none() {
+        config.set("Joystick", "1");
+    }
+    config
 }
 
 fn new_service() -> Service {
@@ -100,6 +121,34 @@ mod tests {
     fn the_configuration_is_under_the_es_folder() {
         let home = TempHome::new();
         assert_eq!(config_path(), home.es_dir().join("sinden/sinden.config"));
+    }
+
+    #[test]
+    fn joystick_mode_by_default_on_a_mister_only() {
+        use sinden_driver::config::GunSettings;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sinden.config");
+        let joystick = |mister: bool| {
+            let c = load_config(&path, mister);
+            (
+                GunSettings::from_config(&c, 0).joystick,
+                GunSettings::from_config(&c, 1).joystick,
+            )
+        };
+        // no file: joystick mode on a MiSTer, Sinden's mouse mode elsewhere
+        assert_eq!(joystick(true), (true, true));
+        assert_eq!(joystick(false), (false, false));
+        // the user's value is kept
+        let write = |keys: &str| {
+            std::fs::write(&path, format!("<appSettings>{keys}</appSettings>")).unwrap();
+        };
+        write(r#"<add key="Joystick" value="0" />"#);
+        assert_eq!(joystick(true), (false, false));
+        write(r#"<add key="Joystick" value="1" />"#);
+        assert_eq!(joystick(false), (true, true));
+        // an empty value is unset; the second gun's own key is kept
+        write(r#"<add key="Joystick" value="" /><add key="JoystickP2" value="0" />"#);
+        assert_eq!(joystick(true), (true, false));
     }
 
     #[test]

@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Native Sinden light gun driver"
-description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the sinden-driver crate (crates.io): what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder), the dependency, the handshake, the costs and what needs the board."
+description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the sinden-driver crate (crates.io): what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board."
 tags: [porting, sinden, light-gun, mister, v4l2, serial, camera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T18:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T10:00:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -54,6 +54,15 @@ read[^spec-config], `...P2` keys for the second gun. The driver's
 command-line arguments are keys of the same file: `ResourceMode` (`max`,
 `medium`, `low`; default `medium`), `Joystick` (0/1) and `Smooth` (0/1).
 The file is read when a gun appears.
+
+On a MiSTer the guns are driven in **joystick mode** unless the file sets
+`Joystick` (`core::sinden::load_config`: the crate's `Config::set`, over
+the file's keys): Main_MiSTer's input maps for a Sinden, which a Sinden
+launch writes ([MiSTer notes](mister.md), "Sinden cores: the gun set
+up"), and MrLightgun's MiSTer guide assume it. The user's `Joystick`
+(even `0`) is kept, and `JoystickP2` still applies to the second gun.
+Elsewhere the file, or Sinden's default (mouse mode), decides; the
+driver never starts on a Batocera installation.
 
 ## What stays in MiSTerStation
 
@@ -126,8 +135,9 @@ Estimated, to be measured on the DE10-Nano:
 
 ## Tests
 
-* `core::sinden`: the configuration under the ES folder; nothing
-  created while no Sinden is plugged; drivers follow the guns present
+* `core::sinden`: the configuration under the ES folder; joystick mode
+  by default on a MiSTer only, the user's `Joystick` and `JoystickP2`
+  kept; nothing created while no Sinden is plugged; drivers follow the guns present
   (two at most, the free player); a real driver thread stops at once
   with its gun.
 * Gun manager (with the feature): a Sinden found by its USB identifiers
@@ -145,6 +155,9 @@ Estimated, to be measured on the DE10-Nano:
 
 * The whole chain with a real gun: handshake, positions in a MiSTer core and in the menu (the gun manager's
   crosshair), calibration, recoil.
+* Joystick mode set by the driver (no `Joystick` key in the file) giving
+  the button codes the Sinden cores' maps use (trigger `0x120`, d-pad
+  `0x126` to `0x129`), core by core ([MiSTer notes](mister.md)).
 * V4L2 on the MiSTer kernel (the time32 `v4l2_buffer` layout on ARMv7),
   the camera pairing with two guns.
 * Which HID node the gun manager should follow (mouse or joystick mode)
