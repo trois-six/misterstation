@@ -9,11 +9,13 @@
 //!   own rules set `ID_INPUT_WHEEL`, `ID_INPUT_GUN` and
 //!   `ID_INPUT_GUN_NEED_BORDERS`; without them (or without udev) nothing is
 //!   found and the device is a plain pad.
-//! * a Sinden light gun without udev's gun rules (MiSTer Linux, a PC): the
-//!   USB ids of the input device (`/sys/class/input/eventN/device/id/`
-//!   `vendor` and `product`), read only for a node udev does not mark a
+//! * a light gun without udev's gun rules (MiSTer Linux, a PC): the input
+//!   device's `uevent` (`/sys/class/input/eventN/device/uevent`: its USB
+//!   ids, name, `UNIQ` and absolute axes, one read), matched against the
+//!   guns of Batocera's rules and Main_MiSTer's quirks
+//!   ([`super::light_guns`]); read only for a node udev does not mark a
 //!   gun, and not at all on a Batocera installation, which has the rules,
-//!   see [`gun`].
+//!   see [`gun_node`].
 //! * the parent: the device's sysfs directory and its ancestors, the first
 //!   one whose `subsystem` is `bluetooth`, else `usb`
 //!   (`udev_device_get_parent_with_subsystem_devtype`).
@@ -24,6 +26,8 @@
 //! never per frame. Tests point [`set_test_root`] at a fake tree.
 
 use std::path::{Path, PathBuf};
+
+use super::light_guns::{self, GunKind, GunMatch, InputDevice, MainQuirk};
 
 #[cfg(test)]
 thread_local! {
@@ -102,44 +106,26 @@ pub fn is_wheel(devnode: &str) -> bool {
     udev_properties(devnode).is_some_and(|p| udev_flag(&p, "ID_INPUT_WHEEL"))
 }
 
-/// The USB vendor and product ids Main_MiSTer recognizes as a Sinden light
-/// gun (`input.cpp`: vendor `16c0` or `16d0`, one product per gun color
-/// and configuration).
-const SINDEN_VENDORS: [u16; 2] = [0x16c0, 0x16d0];
-const SINDEN_PRODUCTS: [u16; 4] = [0x0f01, 0x0f02, 0x0f38, 0x0f39];
-
-/// Whether `vendor:product` is a Sinden light gun's.
-#[must_use]
-pub fn is_sinden_id(vendor: u16, product: u16) -> bool {
-    SINDEN_VENDORS.contains(&vendor) && SINDEN_PRODUCTS.contains(&product)
-}
-
 #[cfg(test)]
 thread_local! {
-    /// How many nodes had their USB ids read (tests).
+    /// How many nodes had their input device read (tests).
     static ID_READS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-/// How many nodes had their USB ids read on this thread (tests): a gun
-/// scan reads them only where Batocera's udev rules are missing.
+/// How many nodes had their input device read on this thread (tests): a
+/// gun scan reads them only where Batocera's udev rules are missing.
 #[cfg(test)]
 pub(crate) fn id_read_count() -> u32 {
     ID_READS.with(std::cell::Cell::get)
 }
 
-/// The vendor and product ids of an event node's input device (hex text
-/// in `device/id/vendor` and `device/id/product`); the product is read
-/// only when `want_vendor` accepts the vendor.
-fn input_ids(devnode: &str, want_vendor: impl Fn(u16) -> bool) -> Option<(u16, u16)> {
+/// The input device of an event node, from its `uevent` (one small read
+/// of the kernel's text: USB ids, name, `UNIQ`, absolute axes).
+fn input_device(devnode: &str) -> Option<InputDevice> {
     #[cfg(test)]
     ID_READS.with(|c| c.set(c.get() + 1));
-    let id = class_dir(&root(), devnode)?.join("device/id");
-    let read = |name: &str| -> Option<u16> {
-        let text = std::fs::read_to_string(id.join(name)).ok()?;
-        u16::from_str_radix(text.trim(), 16).ok()
-    };
-    let vendor = read("vendor").filter(|v| want_vendor(*v))?;
-    Some((vendor, read("product")?))
+    let uevent = class_dir(&root(), devnode)?.join("device/uevent");
+    Some(InputDevice::parse(&std::fs::read_to_string(uevent).ok()?))
 }
 
 /// What makes an event node a light gun (see [`gun_node`]).
@@ -148,9 +134,10 @@ pub enum GunNode {
     /// udev marks it `ID_INPUT_GUN` (Batocera's rules), with whether it
     /// needs the Sinden border (`ID_INPUT_GUN_NEED_BORDERS`).
     Udev { need_borders: bool },
-    /// A Sinden's USB ids without udev's gun rules: one of the raw nodes
-    /// (keyboard, mouse, joystick) of the gun, which needs the border.
-    SindenIds,
+    /// A node of a gun of [`super::light_guns`] (its ids or name), without
+    /// udev's gun rules: one of the raw nodes (keyboard, mouse, joystick)
+    /// of the gun.
+    Known(GunMatch),
 }
 
 impl GunNode {
@@ -159,7 +146,7 @@ impl GunNode {
     pub fn need_borders(self) -> bool {
         match self {
             Self::Udev { need_borders } => need_borders,
-            Self::SindenIds => true,
+            Self::Known(found) => found.family.need_borders,
         }
     }
 }
@@ -168,14 +155,16 @@ impl GunNode {
 /// (Batocera's `ID_INPUT_GUN` and `ID_INPUT_GUN_NEED_BORDERS`).
 ///
 /// Without Batocera's udev rules (MiSTer Linux, a PC; not on a Batocera
-/// installation, whose rules merge the Sinden's raw nodes into one virtual
-/// gun), a node with a Sinden's USB ids ([`is_sinden_id`]) belongs to a
-/// gun that needs the border: one more small read per node, at a gun
-/// scan. A raw Sinden has several such nodes: the gun manager keeps one
-/// gun per USB device ([`usb_device`], [`has_abs_xy`]).
+/// installation, whose rules merge a gun's raw nodes into one virtual
+/// gun), a node whose input device is a gun of [`super::light_guns`] (by
+/// Main_MiSTer's ids or Batocera's names) belongs to that gun: one small
+/// read per node (its `uevent`), at a gun scan. A raw gun has several
+/// such nodes: the gun manager keeps one gun per USB device
+/// ([`usb_device`], [`GunMatch::aims`]).
 ///
-/// A Batocera installation has the rules, so the ids are not read there at
-/// all (an atomic load per node instead of a read, at every scan).
+/// A Batocera installation has the rules, so the devices are not read
+/// there at all (an atomic load per node instead of a read, at every
+/// scan).
 #[must_use]
 pub fn gun_node(devnode: &str) -> Option<GunNode> {
     if let Some(props) = udev_properties(devnode)
@@ -188,18 +177,32 @@ pub fn gun_node(devnode: &str) -> Option<GunNode> {
     if crate::core::installation::is_batocera() {
         return None;
     }
-    let (vendor, product) = input_ids(devnode, |v| SINDEN_VENDORS.contains(&v))?;
-    is_sinden_id(vendor, product).then_some(GunNode::SindenIds)
+    let device = input_device(devnode)?;
+    light_guns::find(&device, crate::core::system_conf::get).map(GunNode::Known)
 }
 
-/// The USB vendor and product ids of an event node when they are a
-/// Sinden's ([`is_sinden_id`]): Main_MiSTer names its input maps after
-/// them (`input_<vid>_<pid>_v3.map`). Two small reads, made only when
-/// asked (a light gun game launched on a MiSTer Sinden core).
+/// A gun Main_MiSTer sets up as a light gun: what it is, its quirk and
+/// the USB vendor and product ids Main names its input maps after
+/// (`input_<vid>_<pid>_v3.map`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MainGun {
+    pub kind: GunKind,
+    pub quirk: MainQuirk,
+    pub ids: (u16, u16),
+}
+
+/// The gun Main_MiSTer sees in an event node's device, if it gives it a
+/// light gun quirk ([`GunMatch::main_quirk`]). One small read, made only
+/// when asked (a light gun game launched on a MiSTer).
 #[must_use]
-pub fn sinden_ids(devnode: &str) -> Option<(u16, u16)> {
-    input_ids(devnode, |v| SINDEN_VENDORS.contains(&v))
-        .filter(|&(vendor, product)| is_sinden_id(vendor, product))
+pub fn main_gun(devnode: &str) -> Option<MainGun> {
+    let device = input_device(devnode)?;
+    let found = light_guns::find(&device, crate::core::system_conf::get)?;
+    Some(MainGun {
+        kind: found.family.kind,
+        quirk: found.main_quirk()?,
+        ids: (device.vendor, device.product),
+    })
 }
 
 /// Whether an event node belongs to a light gun, and then whether it
@@ -211,30 +214,14 @@ pub fn gun(devnode: &str) -> Option<bool> {
 
 /// The USB device an event node belongs to: its sysfs directory (the
 /// ancestor holding `idVendor`), the same for all the nodes of a device
-/// (a Sinden's keyboard, mouse and joystick), and where the Sinden
-/// driver finds the gun's serial port. Stats only, no read.
+/// (a gun's keyboard, mouse and joystick), and where the Sinden driver
+/// finds the gun's serial port. Stats only, no read.
 #[must_use]
 pub fn usb_device(devnode: &str) -> Option<PathBuf> {
     let real = std::fs::canonicalize(class_dir(&root(), devnode)?).ok()?;
     real.ancestors()
         .find(|d| d.join("idVendor").is_file())
         .map(Path::to_path_buf)
-}
-
-/// Whether an event node's device reports absolute X and Y
-/// (`device/capabilities/abs`, hex words, the lowest last): the node of a
-/// raw Sinden that aims.
-#[must_use]
-pub fn has_abs_xy(devnode: &str) -> bool {
-    let Some(dir) = class_dir(&root(), devnode) else {
-        return false;
-    };
-    std::fs::read_to_string(dir.join("device/capabilities/abs")).is_ok_and(|text| {
-        text.split_whitespace()
-            .last()
-            .and_then(|w| u64::from_str_radix(w, 16).ok())
-            .is_some_and(|bits| bits & 0b11 == 0b11)
-    })
 }
 
 /// The device's sysfs directory and its ancestors, from the device up.
@@ -372,27 +359,52 @@ pub(crate) mod fake {
         }
     }
 
-    /// Gives `eventN` (made by [`add_event`]) the USB ids of its input
-    /// device (`device/id/vendor`, `product`), as the kernel writes them.
-    pub fn set_input_ids(root: &Path, n: u32, vendor: u16, product: u16) {
+    /// `eventN`'s input device directory (made by [`add_event`]), linked
+    /// as the node's `device`.
+    fn input_dir(root: &Path, n: u32) -> std::path::PathBuf {
         let event = std::fs::canonicalize(root.join(format!("sys/class/input/event{n}"))).unwrap();
-        let input = event.parent().unwrap();
-        std::fs::create_dir_all(input.join("id")).unwrap();
-        std::fs::write(input.join("id/vendor"), format!("{vendor:04x}\n")).unwrap();
-        std::fs::write(input.join("id/product"), format!("{product:04x}\n")).unwrap();
-        std::os::unix::fs::symlink(input, event.join("device")).unwrap();
-        // the USB device: the port directory (all the nodes of a port)
+        let input = event.parent().unwrap().to_path_buf();
+        if !event.join("device").exists() {
+            std::os::unix::fs::symlink(&input, event.join("device")).unwrap();
+        }
+        input
+    }
+
+    /// Sets `KEY=value` in `eventN`'s input device `uevent`.
+    fn set_uevent(root: &Path, n: u32, key: &str, value: &str) {
+        let path = input_dir(root, n).join("uevent");
+        let old = std::fs::read_to_string(&path).unwrap_or_default();
+        let prefix = format!("{key}=");
+        let mut lines: Vec<String> = old
+            .lines()
+            .filter(|l| !l.starts_with(&prefix))
+            .map(str::to_owned)
+            .collect();
+        lines.push(format!("{key}={value}"));
+        std::fs::write(&path, lines.join("\n") + "\n").unwrap();
+    }
+
+    /// Gives `eventN` (made by [`add_event`]) the USB ids of its input
+    /// device (`PRODUCT=` of its `uevent`, as the kernel writes it) and
+    /// its USB device (the port directory: all the nodes of a port).
+    pub fn set_input_ids(root: &Path, n: u32, vendor: u16, product: u16) {
+        set_uevent(root, n, "PRODUCT", &format!("3/{vendor:x}/{product:x}/111"));
+        let input = input_dir(root, n);
         let port = input.ancestors().nth(3).unwrap();
         std::fs::write(port.join("idVendor"), format!("{vendor:04x}\n")).unwrap();
         std::fs::write(port.join("idProduct"), format!("{product:04x}\n")).unwrap();
     }
 
-    /// Gives `eventN` (made by [`add_event`] and [`set_input_ids`])
-    /// absolute X and Y axes, or none (`device/capabilities/abs`).
+    /// Gives `eventN` (made by [`add_event`]) absolute X and Y axes, or
+    /// none (`ABS=` of its input device's `uevent`).
     pub fn set_abs_xy(root: &Path, n: u32, abs_xy: bool) {
-        let caps = root.join(format!("sys/class/input/event{n}/device/capabilities"));
-        std::fs::create_dir_all(&caps).unwrap();
-        std::fs::write(caps.join("abs"), if abs_xy { "3\n" } else { "0\n" }).unwrap();
+        set_uevent(root, n, "ABS", if abs_xy { "3" } else { "4" });
+    }
+
+    /// Gives `eventN` (made by [`add_event`]) its input device's name
+    /// (`NAME=` of its `uevent`).
+    pub fn set_name(root: &Path, n: u32, name: &str) {
+        set_uevent(root, n, "NAME", &format!("\"{name}\""));
     }
 }
 
@@ -401,18 +413,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sinden_ids_are_main_misters() {
-        for product in [0x0f01, 0x0f02, 0x0f38, 0x0f39] {
-            assert!(is_sinden_id(0x16c0, product));
-            assert!(is_sinden_id(0x16d0, product));
-        }
-        assert!(!is_sinden_id(0x16c0, 0x0487)); // a Teensy
-        assert!(!is_sinden_id(0x16c1, 0x0f01));
-        assert!(!is_sinden_id(0x16c0, 0x0f03));
-    }
-
-    #[test]
-    fn a_gun_is_udevs_or_a_sinden_by_its_ids() {
+    fn a_gun_is_udevs_or_known_by_its_ids_or_name() {
         let _lock = crate::core::test_lock::lock();
         let tree = tempfile::tempdir().unwrap();
         // Batocera's virtual gun, a plain gun, a raw Sinden (no rules), a pad
@@ -436,24 +437,32 @@ mod tests {
         fake::set_input_ids(tree.path(), 3, 0x16c0, 0x0f38);
         fake::add_event(tree.path(), 4, false, "usb1/1-4", "E:ID_INPUT=1\n", None);
         fake::set_input_ids(tree.path(), 4, 0x16c0, 0x0487);
+        // a GunCon 2 and an AE lightgun's node, by their ids and name
+        fake::add_event(tree.path(), 5, false, "usb1/1-5", "E:ID_INPUT=1\n", None);
+        fake::set_input_ids(tree.path(), 5, 0x0b9a, 0x016a);
+        fake::add_event(tree.path(), 6, false, "usb1/1-6", "", None);
+        fake::set_input_ids(tree.path(), 6, 0x2341, 0x8037);
+        fake::set_name(tree.path(), 6, "Arduino LLC Arduino Micro Mouse");
         set_test_root(Some(tree.path().to_path_buf()));
 
         crate::core::installation::set_batocera_for_test(false);
         assert_eq!(gun("/dev/input/event1"), Some(true));
         assert_eq!(gun("/dev/input/event2"), Some(false));
-        // a gun udev knows: no id read at all
+        // a gun udev knows: no device read at all
         assert_eq!(id_read_count(), 0);
         assert_eq!(gun("/dev/input/event3"), Some(true));
         assert_eq!(gun("/dev/input/event4"), None);
+        assert_eq!(gun("/dev/input/event5"), Some(false));
+        assert_eq!(gun("/dev/input/event6"), Some(false));
         assert_eq!(gun("/dev/input/event9"), None);
-        assert_eq!(id_read_count(), 3);
+        assert_eq!(id_read_count(), 5);
         // Batocera merges the raw nodes into its virtual gun, and its rules
-        // mark it: no node's ids are read there
+        // mark it: no node's device is read there
         crate::core::installation::set_batocera_for_test(true);
         assert_eq!(gun("/dev/input/event3"), None);
-        assert_eq!(gun("/dev/input/event4"), None);
+        assert_eq!(gun("/dev/input/event5"), None);
         assert_eq!(gun("/dev/input/event1"), Some(true));
-        assert_eq!(id_read_count(), 3);
+        assert_eq!(id_read_count(), 5);
         crate::core::installation::set_batocera_for_test(false);
 
         // the USB device groups a device's nodes; the axes pick the gun's
@@ -462,11 +471,30 @@ mod tests {
         assert_eq!(usb_device("/dev/input/event3"), Some(port));
         assert_eq!(usb_device("/dev/input/event1"), None);
         assert_eq!(usb_device("/dev/input/event9"), None);
-        assert!(!has_abs_xy("/dev/input/event3"));
+        let aims = |n: u32| match gun_node(&format!("/dev/input/event{n}")) {
+            Some(GunNode::Known(found)) => found.aims,
+            other => panic!("{other:?}"),
+        };
+        assert!(!aims(3));
         fake::set_abs_xy(tree.path(), 3, true);
-        assert!(has_abs_xy("/dev/input/event3"));
+        assert!(aims(3));
         fake::set_abs_xy(tree.path(), 3, false);
-        assert!(!has_abs_xy("/dev/input/event3"));
+        assert!(!aims(3));
+
+        // what Main_MiSTer sets up: the GunCon and the Sinden, not the AE
+        // lightgun (Main has no quirk for it) nor the pad
+        assert_eq!(
+            main_gun("/dev/input/event5"),
+            Some(MainGun {
+                kind: GunKind::GunCon2,
+                quirk: MainQuirk::LightgunCrt,
+                ids: (0x0b9a, 0x016a),
+            })
+        );
+        assert_eq!(main_gun("/dev/input/event3").unwrap().kind, GunKind::Sinden);
+        assert_eq!(main_gun("/dev/input/event6"), None);
+        assert_eq!(main_gun("/dev/input/event4"), None);
+        assert_eq!(main_gun("/dev/input/event9"), None);
         set_test_root(None);
     }
 

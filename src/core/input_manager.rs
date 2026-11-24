@@ -1671,6 +1671,7 @@ pub fn is_text_input_active() -> bool {
     with(|s| s.text_input_active)
 }
 
+pub mod light_guns;
 #[cfg(any(feature = "mister-system", test))]
 pub mod mister_map;
 pub mod sdl_mapping;

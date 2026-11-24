@@ -384,6 +384,121 @@ fn raw_sinden(root: &std::path::Path, port: &str, ids: (u16, u16), nodes: &[(u32
     }
 }
 
+/// The USB ids of the guns Main_MiSTer sets up ([`main_guns`]).
+fn main_ids() -> Vec<(u16, u16)> {
+    main_guns().into_iter().map(|g| g.ids).collect()
+}
+
+/// A raw gun's node `eventN` on USB port `port`: its ids, name and
+/// whether it has absolute X and Y axes.
+fn raw_node(root: &std::path::Path, port: &str, n: u32, ids: (u16, u16), name: &str, abs: bool) {
+    sysfs::fake::add_event(root, n, false, port, "E:ID_INPUT=1\n", None);
+    sysfs::fake::set_input_ids(root, n, ids.0, ids.1);
+    sysfs::fake::set_name(root, n, name);
+    sysfs::fake::set_abs_xy(root, n, abs);
+}
+
+#[test]
+fn every_gun_of_batocera_and_main_is_one_gun_without_udev_s_rules() {
+    use crate::core::input_manager::light_guns::{GunKind, MainQuirk};
+    let _home = TempHome::new();
+    let tree = tempfile::tempdir().unwrap();
+    let root = tree.path();
+    // a GunCon 2: one node (Main's ids)
+    raw_node(
+        root,
+        "usb1/1-1",
+        20,
+        (0x0b9a, 0x016a),
+        "Namco GunCon 2",
+        true,
+    );
+    // an OpenFIRE: its gamepad node (first, with axes) never aims, its
+    // mouse does
+    let openfire = (0xf143, 0x1998);
+    raw_node(root, "usb1/1-2", 5, openfire, "OpenFIRE FIRECon P1", true);
+    raw_node(
+        root,
+        "usb1/1-2",
+        6,
+        openfire,
+        "OpenFIRE FIRECon P1 Mouse",
+        true,
+    );
+    raw_node(
+        root,
+        "usb1/1-2",
+        7,
+        openfire,
+        "OpenFIRE FIRECon P1 Keyboard",
+        false,
+    );
+    // a Fusion gun by Batocera's name alone (no id Main knows)
+    raw_node(
+        root,
+        "usb1/1-3",
+        9,
+        (0x1234, 0x5678),
+        "Fusion Mini P1 Keyboard",
+        false,
+    );
+    raw_node(
+        root,
+        "usb1/1-3",
+        10,
+        (0x1234, 0x5678),
+        "Fusion Mini P1 Mouse",
+        true,
+    );
+    // a gun of a known family whose nodes never aim: none
+    raw_node(
+        root,
+        "usb1/1-4",
+        12,
+        (0x0483, 0x5750),
+        "3AGAME 3A-3H Retro Shooter 1",
+        true,
+    );
+    // a pad
+    raw_node(root, "usb1/1-5", 1, (0x045e, 0x028e), "Xbox 360 Pad", true);
+    sysfs::set_test_root(Some(root.to_path_buf()));
+    set_test_opener(Some(fake_open));
+
+    input_manager::init(Box::new(NoDevices));
+    let list: Vec<(String, bool)> = guns()
+        .into_iter()
+        .map(|g| (g.devnode, g.need_borders))
+        .collect();
+    let gun = |n: u32| (format!("/dev/input/event{n}"), false);
+    assert_eq!(list, [gun(10), gun(20), gun(6)]);
+    // none needs the border: no Sinden
+    assert!(!has_sinden());
+    // what Main_MiSTer sets up: the GunCon 2 and the OpenFIRE, not the
+    // Fusion (no quirk in Main)
+    let main: Vec<(GunKind, MainQuirk, (u16, u16))> = main_guns()
+        .into_iter()
+        .map(|g| (g.kind, g.quirk, g.ids))
+        .collect();
+    assert_eq!(
+        main,
+        [
+            (GunKind::GunCon2, MainQuirk::LightgunCrt, (0x0b9a, 0x016a)),
+            (GunKind::OpenFire, MainQuirk::Lightgun, openfire),
+        ]
+    );
+
+    // a Sinden next to them: the only one needing the border
+    raw_sinden(root, "usb1/1-6", (0x16c0, 0x0f38), &[(30, true)]);
+    rescan();
+    assert!(has_sinden());
+    assert_eq!(guns().iter().filter(|g| g.need_borders).count(), 1);
+    assert_eq!(main_ids(), [(0x0b9a, 0x016a), openfire, (0x16c0, 0x0f38)]);
+    drop(input_manager::deinit());
+
+    set_test_opener(None);
+    sysfs::set_test_root(None);
+}
+
 #[test]
 fn a_raw_sinden_is_one_gun_whatever_its_number_of_nodes() {
     let _home = TempHome::new();
@@ -412,14 +527,14 @@ fn a_raw_sinden_is_one_gun_whatever_its_number_of_nodes() {
     );
     assert!(has_sinden());
     // Main_MiSTer's id of the gun, read when asked (a Sinden launch)
-    assert_eq!(sinden_usb_ids(), [(0x16c0, 0x0f38)]);
+    assert_eq!(main_ids(), [(0x16c0, 0x0f38)]);
 
     // a second Sinden: a second gun
     raw_sinden(root, "usb1/1-2", (0x16d0, 0x0f39), &[(7, true), (8, true)]);
     rescan();
     let list: Vec<String> = guns().into_iter().map(|g| g.devnode).collect();
     assert_eq!(list, ["/dev/input/event4", "/dev/input/event7"]);
-    assert_eq!(sinden_usb_ids(), [(0x16c0, 0x0f38), (0x16d0, 0x0f39)]);
+    assert_eq!(main_ids(), [(0x16c0, 0x0f38), (0x16d0, 0x0f39)]);
     drop(input_manager::deinit());
 
     set_test_opener(None);
@@ -445,7 +560,7 @@ fn a_sinden_node_udev_marks_is_the_sinden_s_gun() {
     let list = guns();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].devnode, "/dev/input/event5");
-    assert_eq!(sinden_usb_ids(), [(0x16c0, 0x0f01)]);
+    assert_eq!(main_ids(), [(0x16c0, 0x0f01)]);
 
     // on Batocera only udev's guns count (its rules merge a Sinden's raw
     // nodes into a virtual gun, which they mark)

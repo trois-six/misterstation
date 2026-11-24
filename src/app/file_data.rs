@@ -1397,7 +1397,11 @@ impl FileData {
         let source = self.source();
         mister::launcher::GameChoice {
             sinden,
-            sinden_guns: crate::core::gun_manager::sinden_usb_ids(),
+            sinden_guns: crate::core::gun_manager::main_guns()
+                .into_iter()
+                .filter(|g| g.kind == crate::core::input_manager::light_guns::GunKind::Sinden)
+                .map(|g| g.ids)
+                .collect(),
             gun_type: mame_names::gun_type(
                 &file_system_util::get_stem(source.get_path()),
                 &source.get_system_name(),

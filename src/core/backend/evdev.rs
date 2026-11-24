@@ -1894,8 +1894,8 @@ impl EventSource for EvdevEventSource {
     }
 }
 
-/// Whether the device is a light gun (udev's `ID_INPUT_GUN`, or a
-/// Sinden's USB ids without udev's gun rules: `sysfs::gun`).
+/// Whether the device is a light gun (udev's `ID_INPUT_GUN`, or a gun's
+/// USB ids or name without udev's gun rules: `sysfs::gun`).
 fn is_gun(path: &Path) -> bool {
     use crate::core::input_manager::sysfs;
     path.to_str().and_then(sysfs::gun).is_some()

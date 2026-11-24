@@ -4,7 +4,7 @@ title: "Native Sinden light gun driver"
 description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the sinden-driver crate (crates.io): what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board."
 tags: [porting, sinden, light-gun, mister, v4l2, serial, camera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T14:00:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -77,14 +77,16 @@ driver never starts on a Batocera installation.
 * The gun manager's scan (start, return from a game, joystick hotplug,
   the evdev source's `/dev/input` watch) already lists
   `/sys/class/input`. For each event node udev does not mark a gun it
-  also reads `device/id/vendor` (and `device/id/product` only for vendors
-  16c0 and 16d0; `sysfs::gun_node`); a Sinden is vendor 16c0 or 16d0 with
-  product 0f01, 0f02, 0f38 or 0f39, as Main_MiSTer recognises
-  it[^main-input]. The gun's USB device is found by walking up its sysfs
-  path to the directory holding `idVendor` (`sysfs::usb_device`). One
-  event node per gun becomes a gun of the gun manager (udev's
+  also reads its input device's `device/uevent` (`sysfs::gun_node`, the
+  table of `input_manager::light_guns`); a Sinden is vendor 16c0 or 16d0
+  with product 0f01, 0f02, 0f38 or 0f39, as Main_MiSTer recognises
+  it[^main-input], or a device named `Unknown SindenLightgun*`, as
+  Batocera's rule does. The gun's USB device is found by walking up its
+  sysfs path to the directory holding `idVendor` (`sysfs::usb_device`).
+  One event node per gun becomes a gun of the gun manager (udev's
   `ID_INPUT_GUN` node when udev marks one, else the first node whose
-  `capabilities/abs` has X and Y), with the border[^batocera-input].
+  `uevent` has absolute X and Y), with the border[^batocera-input]; the
+  native driver gets the Sindens only, never another gun.
   This detection is the gun manager's, in every build; the feature only
   adds the driver. On a Batocera installation no id is read: its udev
   rules merge a Sinden's raw nodes into one virtual gun, and its own
@@ -95,7 +97,7 @@ driver never starts on a Batocera installation.
   join) and starts one thread per new gun (two at most, player 1 and 2:
   the lowest free number). The configuration is read only then.
 * No Sinden plugged: no service, no thread, no descriptor, no
-  allocation, nothing read beyond the one `id/vendor` file per event node
+  allocation, nothing read beyond the one `device/uevent` file per event node
   udev does not mark a gun at a scan (none on a Batocera installation).
 * The drivers are not stopped by `gun_manager::deinit` (game launch): the
   games need the gun. A driver that fails (handshake refused, no camera)
@@ -128,7 +130,7 @@ Estimated, to be measured on the DE10-Nano:
 
 | Item | Cost |
 |---|---|
-| No Sinden plugged | nothing at run time; one small `id/vendor` read per event node udev does not mark a gun, per scan (none on a Batocera installation) |
+| No Sinden plugged | nothing at run time; one small `device/uevent` read per event node udev does not mark a gun, per scan (none on a Batocera installation) |
 | Binary (feature `sinden`) | the driver's code (tens of KB); its dependencies are already linked |
 | Memory per gun at 320x240 | about 1.2 MB (RGB frame, mask, labels, statistics, mmap buffers) plus a 256 KB thread stack |
 | CPU per processed frame | dominated by the MJPEG decode of 320x240; medium mode (default) decodes every other frame, low mode none while the trigger is up |

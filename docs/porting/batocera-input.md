@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:02:29Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T14:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -20,6 +20,8 @@ sources:
   - { id: b-gcs-43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera 43.1 GuiControllersSettings.cpp (openControllersSpecificSettings_sindengun)" }
   - { id: b-sinden, resource: https://github.com/batocera-linux/batocera.linux/tree/batocera-43.1/package/batocera/controllers/guns/sinden-guns, title: "Batocera 43.1 sinden-guns package (udev rules, virtual-sindenlightgun-add, -remap)" }
   - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: "Main_MiSTer input.cpp (Sinden quirk)" }
+  - { id: main-gun, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/input.cpp, title: "Main_MiSTer input.cpp at ac2e102 (the light gun quirks, lines 5280-5403)" }
+  - { id: b-guns, resource: https://github.com/batocera-linux/batocera.linux/tree/batocera-43.1/package/batocera/controllers/guns, title: "Batocera 43.1 gun packages (udev rules and merge scripts)" }
   - { id: b-gcs, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera GuiControllersSettings.cpp" }
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: es-im, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: "EmulationStation InputManager.cpp" }
@@ -188,13 +190,14 @@ charging pad shows no level (Batocera's `-1`).
 * a gun is an event node with `ID_INPUT_GUN=1` and absolute X and Y
   axes; `ID_INPUT_GUN_NEED_BORDERS=1` marks a Sinden. Without Batocera's
   udev rules (MiSTer Linux runs eudev without them, a PC), a node whose
-  input device has a Sinden's USB ids (`device/id/vendor` `16c0` or
-  `16d0`, `product` `0f01`, `0f02`, `0f38` or `0f39`: the ids Main_MiSTer
-  gives its Sinden quirk[^main-input]) belongs to a Sinden
+  input device is one of the guns Batocera 43.1's rules or Main_MiSTer's
+  quirks know, by its USB ids or its name, belongs to that gun
   (`sysfs::gun_node`; `sysfs::gun`, the evdev source's `is_gun`, for each
-  node); not on a Batocera installation, whose rules
-  merge the Sinden's raw nodes into one virtual gun, and where the ids are
-  never read (an atomic load per node instead of a read);
+  node; the table and its sources in
+  [light guns without Batocera's udev rules](#light-guns-without-batoceras-udev-rules));
+  not on a Batocera installation, whose rules merge a gun's raw nodes
+  into one virtual gun, and where the devices are never read (an atomic
+  load per node instead of a read);
 * a raw Sinden (no Batocera rules) is several event nodes with the same
   USB ids: a mouse (the absolute position and the trigger, pump and rear
   left as mouse buttons 1, 3 and 2), a keyboard (`KEY_1`, `KEY_2` and the
@@ -207,14 +210,15 @@ charging pad shows no level (Batocera's `-1`).
   elsewhere: on MiSTer the gun's position and its three left-hand buttons
   are the gun's, while its d-pad and its two right-hand buttons stay
   keyboard keys (they navigate the menus as a keyboard, they are not
-  `DEVICE_GUN` inputs). The scan keeps one gun per Sinden, in every
-  build (the Sinden cores and `has_sinden` need it without the native
-  driver): its nodes are grouped by their USB device (`sysfs::usb_device`,
-  the sysfs ancestor holding `idVendor`, also what the native driver
-  takes), and the gun is the node udev marks if it marks one (rules
-  installed outside Batocera), else the first node, by event number,
-  reporting absolute X and Y axes (`sysfs::has_abs_xy`,
-  `device/capabilities/abs`); a Sinden node without a USB device is a gun
+  `DEVICE_GUN` inputs). The scan keeps one gun per raw gun (a Sinden or
+  any other gun of the table), in every build (the light gun cores and
+  `has_sinden` need it without the native driver): its nodes are
+  grouped by their USB device (`sysfs::usb_device`, the sysfs ancestor
+  holding `idVendor`, also what the native driver takes), and the gun is
+  the node udev marks if it marks one (rules installed outside Batocera),
+  else the first node, by event number, that aims: absolute X and Y axes
+  (`ABS=` of the input device's `uevent`) and not a node Batocera's rules
+  disable (`GunMatch::aims`); a gun's node without a USB device is a gun
   of its own (see [to check on hardware](#to-check-on-hardware));
 * its d-pad (`BTN_5`..`BTN_8`), start (`BTN_MIDDLE`) and select (`BTN_1`)
   are inputs of the fixed gun configuration (`DEVICE_GUN`); the trigger
@@ -244,6 +248,104 @@ and lost such clicks). The node's `EVIOCG*` requests, its events and the
 thread's stop `eventfd` go through `core::sys` (`input`, `EventFd`,
 `poll`): `gun_manager` holds no `unsafe` code, and the thread owns a
 clone of its stop descriptor instead of a raw number.
+
+## Light guns without Batocera's udev rules
+
+Batocera finds its guns through udev: its rules (one package per gun
+family, `package/batocera/controllers/guns/*/99-*.rules`[^b-guns]) mark
+the raw event nodes of a gun, run a script that merges them with
+`evsieve` into one virtual gun, and mark that virtual device
+`ID_INPUT_GUN=1`. Outside Batocera neither the rules nor the scripts
+exist. `input_manager::light_guns` re-implements what the rules
+recognise as one table (`FAMILIES`), joined with the guns Main_MiSTer
+gives a light gun quirk[^main-gun] (the MiSTer launch needs those, see
+the [MiSTer notes](mister.md)). Batocera 43.1 is the reference: tag
+`batocera-43.1` (commit `155c2d8`); the 17 rule files are identical on
+`master` (checked 2026-11-24). Main_MiSTer's `input.cpp` is at
+`ac2e102`.
+
+**Cost**: for each event node udev does not mark a gun (never on a
+Batocera installation), one read of its input device's `uevent`
+(`/sys/class/input/eventN/device/uevent`: `PRODUCT=` bus/vendor/
+product/version, `NAME=`, `UNIQ=`, `ABS=`), at a scan or when the evdev
+source asks `sysfs::gun` about a pointer. It replaces the former reads of
+`id/vendor`, `id/product` and `capabilities/abs`: one read per node as
+before, the axes included. A `batocera.conf` key is read only for a node
+whose name needs one (the Samco Leonardo).
+
+| Family | USB ids (Main_MiSTer `input.cpp` line) | Names (Batocera 43.1 rule, line) | Gun node | Border | Main quirk |
+|---|---|---|---|---|---|
+| Sinden | `16c0`/`16d0` with `0f01`, `0f02`, `0f38`, `0f39` (5389-5403) | `Unknown SindenLightgun*` (`99-sinden.rules`:3) | first aiming node | yes (`99-sinden.rules`:7) | `LIGHTGUN` |
+| GunCon 2 | `0b9a:016a` (5299-5309; `99-guncon.rules`:2) | | the kernel driver's single node | | `LIGHTGUN_CRT` |
+| GunCon 3 | `0b9a:0800` (5311-5321; `99-guncon3.rules`:2) | | the driver's node | | `LIGHTGUN` |
+| GunCon through RetroZord / Reflex Adapt | `2341:*` or `1209:595a` with `RZordPsGun` in `UNIQ` or the name; `16d0:127e` with `ReflexPSGun` (5286-5297) | | first aiming node | | `LIGHTGUN` |
+| X-Gunner | `1209:0001`-`0004` (5323-5333) | `HONGWEIHUA XGUNNER-P[1-4] *` (`99-xgunner-lightguns.rules`:4-7) | not `HONGWEIHUA XGUNNER-P[1-4]` (line 13) | | `LIGHTGUN_MOUSE` |
+| GUN4IR | `2341:8042`-`8049` (5335-5345) | `Arduino LLC GUN4IR Pro Micro P*`, `Arduino LLC GUN4IR Micro P*`, `Arduino LLC GUN4IR P*` (`99-gun4ir.rules`:3-5) | first aiming node | | `LIGHTGUN` |
+| OpenFIRE | `f143:*` with `OpenFIRE ` in the name (5347-5363) | `OpenFIRE FIRECon P[1-4] *` (`99-openfire-guns.rules`:3-6) | not `OpenFIRE FIRECon P[1-4]` (line 9) | | `LIGHTGUN` |
+| Blamcon | `3673:0100`-`0103`, `0200`-`0203` (5365-5375) | `Props3D Blamcon Lightgun - P[1-4]*` (`99-blamcon.rules`:3-6) | first aiming node | | `LIGHTGUN` |
+| Retro Shooter | `0483:5750`-`5753` (5377-5387) | `3AGAME 3A-3H Retro Shooter [1-4]*` (`99-retroshooter-guns.rules`:4-7) | not `3AGAME 3A-3H Retro Shooter [1-4]` (line 14) | | `LIGHTGUN_MOUSE` |
+| AimTrak | `d209:1601` (5280-5284: the `lightgun` flag, no quirk) | `Aimtrak ATRAK Device #*`, `Ultimarc Ultimarc`, `Ultimarc ATRAK Device #*` (`99-Aimtrak_ATRAK.rules`:3-5) | first aiming node | | (none) |
+| AE lightgun | | `Arduino LLC Arduino Micro*` (`99-aelightgun.rules`:2) | first aiming node | | |
+| DolphinBar | | `HJZ Mayflash Wiimote PC Adapter Mouse` (`99-dolphinbar.rules`:1) | the node itself | | |
+| Fusion | | `Fusion Mini P[1-2]*` (lines 3-4), `Fusion Piggie [1-4]*` (lines 7-10) of `99-fusion-lightguns.rules` | not `Fusion Piggie [1-4]` (line 14) | | |
+| OneHit | | `OneHit OneHit #*` (`99-onehit.rules`:2) | first aiming node | | |
+| Samco | | `Adafruit ItsyBitsy 32u4 3V 8MHz` (`99-samco-guns.rules`:3); `Arduino LLC Arduino Leonardo` when `controllers.samco-guns.mode` is `gun` (line 2) | first aiming node | | |
+
+* **Matching**: a node belongs to a family when its ids match one of
+  Main's rules (with its name or `UNIQ` tag) or its name matches one of
+  Batocera's `ATTRS{name}` globs (`*` and `[a-b]`, udev's `fnmatch` for
+  these patterns). The families are tried in order; the tagged adapters
+  come before the AE lightgun and Samco, whose Arduino names they may
+  share.
+* **One gun per device**: the raw nodes Batocera's scripts merge
+  (`evsieve-helper children` of the USB parent) are the nodes of one USB
+  device here; the gun manager keeps one gun per device, the first node
+  by event number with absolute X and Y axes that is not a node the
+  rules disable (`ID_INPUT_MOUSE=0` and `ID_INPUT_JOYSTICK=0` on the
+  gamepad nodes of OpenFIRE, Fusion Piggie, Retro Shooter and X-Gunner).
+* **Buttons**: Batocera's scripts also rename the raw buttons to what
+  `GunManager` reads (`KEY_1` to `BTN_MIDDLE` for Start, `KEY_5` to
+  `BTN_1` for Select, the arrows to `BTN_5`..`BTN_8`...). Without a
+  daemon the raw node's own codes reach the gun manager: the trigger and
+  the mouse buttons a raw mouse node reports (`BTN_LEFT`, `BTN_RIGHT`,
+  `BTN_MIDDLE`) are the gun's, as for the raw Sinden above; the buttons a
+  gun sends as keyboard keys stay keyboard keys.
+* **Batocera bug fixed**: `virtual-samco-gun-status` reads the mode into
+  `SAMCOGUNMODE` but tests `SAMCOGUN`, so a Leonardo was never a gun in
+  Batocera 43.1; here it is one when `controllers.samco-guns.mode` is
+  `gun`, as the script means.
+* **ES quirk kept** (Batocera's): every node named `Arduino LLC Arduino
+  Micro*` is an AE lightgun's (its pointer is not a mouse for the evdev
+  source), as Batocera's rule disables every Arduino Micro's mouse.
+
+Gaps (need Batocera's daemons, not reproduced):
+
+* **Wiimote** (`pads/wiimotes-rules/99-wiimote.rules`): Batocera merges
+  the remote, its IR camera and accelerometer into a `Wii Gun` with
+  `virtual-wii-mouse-bar-add` (gun mode of `controllers.wiimote.mode`),
+  then calibrates it (`batocera-gun-calibrator-daemon`). The IR node
+  reports the camera's dots on `ABS_HAT*`, no `ABS_X`/`ABS_Y`, so
+  without the daemon there is no gun. Main_MiSTer drives a Wiimote
+  itself (`QUIRK_WIIMOTE`, a light gun when its user toggles it); its
+  menus are a documented class-B gap.
+* **Steam Deck** (`steamdeckgun`): its gun is the trackpad remapped to
+  absolute axes by `steamdeckgun-add` (`controllers.steamdeckmouse.gun`);
+  the raw node's `ABS_X`/`ABS_Y` are the left stick: not a gun here.
+* **Calibration daemons** (`batocera-gun-calibrator`, the GunCon 3's and
+  the Retro Shooter's): their output (`* calibrated`, `Retro Shooter
+  Lightgun`) does not exist here; the raw gun is used uncalibrated.
+* `ID_INPUT_GUN_NEED_CROSS` (DolphinBar, Steam Deck), set by the rules,
+  is not read by this port (the crosshair is drawn for every gun with
+  `DrawGunCrosshair`).
+* A gun's gamepad node (OpenFIRE, Fusion Piggie, Retro Shooter,
+  X-Gunner) is still a pad for the input manager: Batocera's
+  `ID_INPUT_JOYSTICK=0` has no equivalent without udev's rules.
+* The OneHit's d-pad node also reports `ABS_X`/`ABS_Y`
+  (`onehit-add` reads it as a d-pad): the first aiming node is assumed to
+  be its mouse (to check on hardware).
+* With Batocera's rules and daemons installed outside Batocera, a gun's
+  raw nodes are found by the table besides the virtual gun udev marks
+  (two guns, the virtual one having no USB device to group them by).
 
 ## Sinden border (I13)
 
@@ -458,12 +560,20 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   with fake devices (startup without toast, plug with toast, inputs,
   unplug, rescan requested by the source, no thread without a gun), the
   new-Sinden hook (not for a plain gun nor a Sinden already there, a
-  Sinden found by its USB ids); `sysfs`: the Sinden ids, a gun from
-  udev or from a Sinden's ids, not on a Batocera installation, how
-  many nodes had their ids read (none for a gun udev marks, none at all on
-  a Batocera installation), the USB device and the absolute axes of a
-  node; one gun per raw Sinden whatever its number of nodes (two Sindens,
-  two guns), the node udev marks winning, none on Batocera.
+  Sinden found by its USB ids); `sysfs`: a gun from udev or from a
+  gun's ids or name, not on a Batocera installation, how many nodes had
+  their device read (none for a gun udev marks, none at all on a
+  Batocera installation), the USB device and the axes of a node, the gun
+  Main_MiSTer sets up (`main_gun`); one gun per raw Sinden whatever its
+  number of nodes (two Sindens, two guns), the node udev marks winning,
+  none on Batocera; a GunCon 2, an OpenFIRE (its gamepad node never
+  the gun), a Fusion by its name alone and a Retro Shooter whose only
+  node is disabled, next to a Sinden (the only one with the border).
+  `light_guns`: the `uevent` parsing, the globs, every family by Main's
+  ids (and the ids next to them, not guns), the tagged ids, every family
+  by Batocera's names (and names that are not guns), the disabled
+  gamepad nodes, the Samco Leonardo in gun mode only, the border for the
+  Sinden only.
 * `GuiInputConfig`: skippable rows per device, d-pad skipped on a pad
   without hat, trigger mapped to its axis; `GuiDetectDevice`: hotkey and
   mouse.
@@ -478,7 +588,8 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
 
 * A gun on MiSTer Linux: a Sinden found by its USB ids, crosshair
   latency with the reader thread, the Sinden border with the software
-  renderer; other guns need udev rules setting `ID_INPUT_GUN`.
+  renderer; the other families of the table are known from the sources
+  only (no gun but the Sinden to test with).
 * **Which of a Sinden's nodes report absolute X and Y axes on MiSTer**
   (with the firmware's joystick mode and MrLightgun's driver running).
   The scan keeps one gun per Sinden (its first node with the axes), so a
@@ -510,6 +621,8 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
 [^b-gcs-43]: Batocera 43.1 GuiControllersSettings.cpp (openControllersSpecificSettings_sindengun)
 [^b-sinden]: Batocera 43.1 sinden-guns package (udev rules, virtual-sindenlightgun-add, -remap)
 [^main-input]: Main_MiSTer input.cpp (Sinden quirk)
+[^main-gun]: Main_MiSTer input.cpp at ac2e102 (the light gun quirks, lines 5280-5403)
+[^b-guns]: Batocera 43.1 gun packages (udev rules and merge scripts)
 [^b-menu]: Batocera GuiMenu.cpp
 [^es-im]: EmulationStation InputManager.cpp
 [^udev-db]: systemd sd-device (udev database files under /run/udev/data)
