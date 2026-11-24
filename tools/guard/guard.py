@@ -72,7 +72,11 @@ ALLOC_TESTS = os.environ.get("GUARD_ALLOC_TESTS", "animated_frames_allocate_noth
 
 # The bench tests counted under qemu-arm: (key, test, environment). The
 # count is one frame's: the run with BENCH_N=1 minus the run with
-# BENCH_N=0 (the setup alone).
+# BENCH_N=0 (the setup alone). A `BENCH_N` in the environment runs that
+# many frames instead and divides: a bench whose one frame is small next
+# to the run-to-run noise of its setup (copy_from: about 50 k
+# instructions a frame, the setup's count moving by up to 2.5 k between
+# builds) is counted over ten.
 BENCHES = [
     ("spans/system view", "bench_spans", {"BENCH_SPANS_ONLY": "1", "BENCH_SCENE": "system view"}),
     ("spans/game list", "bench_spans", {"BENCH_SPANS_ONLY": "1", "BENCH_SCENE": "game list"}),
@@ -86,7 +90,7 @@ BENCHES = [
     ("video_update/rgba", "bench_video_update", {}),
     ("video_update/argb", "bench_video_update", {"BENCH_MODE": "argb"}),
     ("sort_by_name", "bench_sort_by_name", {}),
-    ("copy_from", "bench_copy_from", {}),
+    ("copy_from", "bench_copy_from", {"BENCH_N": "10"}),
 ]
 
 # The fuzz targets (fuzz/Cargo.toml) and their run in `guard.py fuzz`.
@@ -579,9 +583,10 @@ def guard_insn(args):
             missing.append(short)
             continue
         cmd = [exe, "--ignored", "--exact", name, "--test-threads=1", "--nocapture"]
+        frames = int(env.get("BENCH_N", "1"))
         setup = count_qemu(cmd, dict(env, BENCH_N="0"))
-        total = count_qemu(cmd, dict(env, BENCH_N="1"))
-        values[key] = total - setup
+        total = count_qemu(cmd, dict(env, BENCH_N=str(frames)))
+        values[key] = (total - setup) // frames
         print(f"insn: {key}: {values[key]:,} instructions", flush=True)
     if missing:
         print(f"insn: benches not in this tree: {', '.join(sorted(set(missing)))}")

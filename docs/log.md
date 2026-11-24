@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-24
+* **Update**: [development guide](development.md) "Regression guards": the insn guard counts `copy_from` over ten frames (its one frame, about 50 k instructions, moved by up to 2.5 k between runs and builds with its setup).
 * **Update**: [MiSTer notes](porting/mister.md) "Sinden cores: the gun set up" (new): a light gun game launched on a core's Sinden build gets its own settings name (`<setname same_dir="1"><Core>-Sinden</setname>`), Main's menu map and the core's map per gun and the core's gun options (`.CFG`), each written only when missing, and the game's gun peripheral (GunCon, Super Scope or Justifier from gamesdb.xml's `<gun type>`) as an MGL option; the per-core table (options, maps, `CONF_STR` sources), the choices made, the board's lessons, tests and cost; "Light gun games with a Sinden" no longer says the core keeps the official settings.
 * **Update**: [Batocera data notes](porting/batocera-data.md): `mame_names::gun_type`, the peripheral of a game's `<gun type>` in gamesdb.xml.
 * **Update**: [Sinden notes](porting/sinden.md): joystick mode by default on a MiSTer (the user's `Joystick` kept), its test and board check; [porting index](porting/index.md) entry updated.
