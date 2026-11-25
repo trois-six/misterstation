@@ -2461,6 +2461,22 @@ mod checked {
 
 use checked::CheckedCols;
 
+/// `out[i]` = the texel of `row` at the column `cols[i]`, four columns at
+/// a time (the compiler unrolls the loop over a chunk: 6 ARMv7
+/// instructions a pixel became 4 on a game list's images).
+fn gather_into(cols: CheckedCols<'_>, row: &[u32], out: &mut [u32]) {
+    let body = out.len() - out.len() % 4;
+    let (head, tail) = out.split_at_mut(body);
+    let chunks = cols.slice(0..body).gather::<4, _>(row);
+    for (o, texels) in head.as_chunks_mut::<4>().0.iter_mut().zip(chunks) {
+        *o = texels;
+    }
+    let rest = cols.slice(body..body + tail.len()).gather::<1, _>(row);
+    for (o, [texel]) in tail.iter_mut().zip(rest) {
+        *o = texel;
+    }
+}
+
 /// [`over`] of each source of `src` onto `dst` (a destination pixel is
 /// always opaque), in chunks of [`OVER_CHUNK`] pixels: a chunk of
 /// transparent sources is skipped, a chunk of opaque ones copied, any other
@@ -3136,10 +3152,7 @@ fn rect_spans(
                         continue;
                     }
                     let (a, b) = (a as usize, b as usize);
-                    let gathered = checked.slice(a..b).gather::<1, _>(texel_row);
-                    for (t, [x]) in texels[a..b].iter_mut().zip(gathered) {
-                        *t = x;
-                    }
+                    gather_into(checked.slice(a..b), texel_row, &mut texels[a..b]);
                     if tinted {
                         simd::tint(&mut texels[a..b], k);
                     }
@@ -3194,7 +3207,8 @@ fn rect_spans(
                         Layout::Tiled(_) | Layout::Gather => {
                             let cols =
                                 *checked.get_or_insert_with(|| CheckedCols::new(&cols.cols, tw));
-                            px.extend(cols.gather::<1, _>(texel_row).map(|[t]| t));
+                            px.resize(n, 0);
+                            gather_into(cols, texel_row, px);
                         }
                     }
                     if tinted {
