@@ -333,6 +333,16 @@ pub fn get(name: &str) -> String {
     settings::get_string_or(map_settings_name(name), "")
 }
 
+/// Whether [`get`]`(name)` is `expected`, without the allocation (what a
+/// frame asks of a setting it already knows).
+pub fn is(name: &str, expected: &str) -> bool {
+    test_lock::assert_read("system_conf::is");
+    if let Some(same) = with_conf(|c| c.get(name) == expected) {
+        return same;
+    }
+    settings::get_string_or(map_settings_name(name), "") == expected
+}
+
 /// `SystemConf::set`: stores `value`, `""` and `auto` removing the key
 /// (an added setting such as `Language` keeps `""` as a value when it
 /// has another default). Returns whether the value changed.
@@ -520,6 +530,18 @@ mod tests {
         assert_eq!(get("global.mstest.core"), "");
         assert!(keys_starting_with("global.mstest.").is_empty());
         assert!(!set("global.mstest.core", ""));
+    }
+
+    /// `is` is `get` compared, without the allocation.
+    #[test]
+    fn is_compares_the_value() {
+        let _env = Env::new();
+        assert!(is("global.mstest.core", ""));
+        assert!(!is("global.mstest.core", "fceumm"));
+        assert!(set("global.mstest.core", "fceumm"));
+        assert!(is("global.mstest.core", "fceumm"));
+        assert!(!is("global.mstest.core", ""));
+        assert!(!is("global.mstest.core", "fceum"));
     }
 
     #[test]

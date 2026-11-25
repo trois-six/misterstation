@@ -22,6 +22,9 @@ struct Shown {
     half_on_display: bool,
     /// Half-size frames declined.
     declined: u32,
+    /// The size and the border of the last half-size frame.
+    half_size: (i32, i32),
+    border: Option<FrameBorder>,
 }
 
 /// A surface that can show half-size frames (`half`), and takes them
@@ -31,6 +34,8 @@ struct Screen {
     shown: Rc<RefCell<Shown>>,
     half: bool,
     accept: bool,
+    /// Can show a half-size frame inside a border.
+    border: bool,
 }
 
 impl Screen {
@@ -39,7 +44,14 @@ impl Screen {
             shown: Rc::default(),
             half,
             accept,
+            border: false,
         }
+    }
+
+    /// A surface that also shows the border around a half-size frame.
+    fn with_border(mut self) -> Self {
+        self.border = true;
+        self
     }
 }
 
@@ -74,7 +86,18 @@ impl Surface for Screen {
         self.half
     }
 
-    fn present_half(&mut self, frame: &[u32], width: i32, height: i32, rects: &[Rect]) -> bool {
+    fn half_border(&self) -> bool {
+        self.border
+    }
+
+    fn present_half(
+        &mut self,
+        frame: &[u32],
+        width: i32,
+        height: i32,
+        rects: &[Rect],
+        border: Option<FrameBorder>,
+    ) -> bool {
         if !self.accept {
             self.shown.borrow_mut().declined += 1;
             return false;
@@ -83,6 +106,8 @@ impl Surface for Screen {
         let mut s = self.shown.borrow_mut();
         copy_rects(&mut s.half, frame, width, rects);
         s.halves += 1;
+        s.half_size = (width, height);
+        s.border = border;
         s.half_on_display = true;
         true
     }
@@ -352,7 +377,7 @@ fn random_frames(seed: u64, n: usize) -> Vec<DisplayList> {
 /// below check the halving against references of their own.
 fn halved_frame(list: &DisplayList) -> Vec<u32> {
     let mut halved = DisplayList::new();
-    halve(list, &mut halved);
+    halve(list, &mut halved, None);
     let mut b = SoftwareBackend::new(W / 2, H / 2, Box::new(NoSurface));
     BUILT_MIPS_ONLY.set(true);
     b.render_list(&halved, &DisplayList::new(), true);
@@ -1522,7 +1547,7 @@ fn a_moving_carbon_carousel_is_the_bilinear_filter_to_three_steps() {
     let (mut differ, mut pixels, mut worst) = (0, 0, 0);
     BUILT_MIPS_ONLY.set(true);
     for cam in CARBON_CAMS {
-        halve(&carbon_carousel(&textures, cam), &mut halved);
+        halve(&carbon_carousel(&textures, cam), &mut halved, None);
         let mut got = vec![0xFF00_0000; 960 * 540];
         let mut bilinear = got.clone();
         for (cmd, verts) in halved.iter() {
@@ -1590,4 +1615,191 @@ fn bench_half_carbon_slide() {
             start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
         );
     }
+}
+
+/// The Sinden border: `t` pixels of white on the four sides, drawn by the
+/// frame's last commands, and told to the renderer as a frame.
+fn with_border(mut cmds: Vec<DrawCmd>, t: i32) -> DisplayList {
+    let (w, h, t) = (W as f32, H as f32, t as f32);
+    let white = 0xFFFF_FFFF;
+    cmds.extend([
+        solid(0.0, 0.0, w, t, white, SCREEN),
+        solid(w - t, 0.0, t, h, white, SCREEN),
+        solid(0.0, h - t, w, t, white, SCREEN),
+        solid(0.0, 0.0, t, h, white, SCREEN),
+    ]);
+    let mut list = DisplayList::from_cmds(&cmds);
+    list.frame_border = Some(FrameBorder {
+        left: t as i32,
+        top: t as i32,
+        right: t as i32,
+        bottom: t as i32,
+        color: 0xFF_FFFF,
+    });
+    list
+}
+
+/// Half-size frames of a slide inside the border a surface shows itself:
+/// the screen inside the border, halved, whole or repainted in parts, is
+/// the full-size frame at the sample points; the border is handed to the
+/// surface; the full-size frames have the border as any frame.
+#[test]
+fn half_size_frames_leave_the_border_to_the_surface() {
+    for t in [4, 5, 7] {
+        let screen = Screen::new(true, true).with_border();
+        let mut b = backend(&screen);
+        let mut prev = DisplayList::new();
+        let (iw, ih) = ((W - 2 * t) / 2, (H - 2 * t) / 2);
+        let mut halves = 0;
+        for i in 0..10 {
+            let list = with_border(slide_cmds(-40.0 + 6.0 * i as f32), t);
+            let full = crate::core::renderer::software::rasterize(&list, W, H);
+            b.render_list(&list, &prev, false);
+            prev = list;
+            let s = screen.shown.borrow();
+            if !b.half_frames_shown().1 || !s.half_on_display {
+                continue;
+            }
+            halves += 1;
+            assert_eq!(s.half_size, (iw, ih), "border {t}");
+            assert_eq!(
+                s.border,
+                Some(FrameBorder {
+                    left: t,
+                    top: t,
+                    right: t,
+                    bottom: t,
+                    color: 0xFF_FFFF
+                })
+            );
+            for hy in 0..ih {
+                for hx in 0..iw {
+                    assert_eq!(
+                        s.half[(hy * iw + hx) as usize] & 0x00FF_FFFF,
+                        full[((t + 2 * hy + 1) * W + t + 2 * hx + 1) as usize] & 0x00FF_FFFF,
+                        "border {t}, frame {i}, pixel {hx}, {hy}"
+                    );
+                }
+            }
+        }
+        assert!(halves >= 5, "border {t}: {halves} half-size frames");
+    }
+}
+
+/// The motion ends: the full-size frame has the border drawn in it, as
+/// without half-size frames, and the one after a change of the border
+/// repaints the whole half-size frame.
+#[test]
+fn full_size_frames_keep_the_border_and_a_changed_border_repaints() {
+    let screen = Screen::new(true, true).with_border();
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    for i in 0..4 {
+        play(
+            &mut b,
+            &mut prev,
+            [with_border(slide_cmds(-30.0 + 10.0 * i as f32), 5)],
+        );
+    }
+    assert!(b.half_frames_shown().1);
+    // the border grows (another size setting) while the slide goes on:
+    // a half-size frame of the new size, repainted whole
+    let list = with_border(slide_cmds(20.0), 7);
+    let full = crate::core::renderer::software::rasterize(&list, W, H);
+    play(&mut b, &mut prev, [list]);
+    {
+        let s = screen.shown.borrow();
+        assert_eq!(s.half_size, ((W - 14) / 2, (H - 14) / 2));
+        assert_eq!(s.border.map(|b| b.left), Some(7));
+        let iw = (W - 14) / 2;
+        for hy in 0..(H - 14) / 2 {
+            for hx in 0..iw {
+                assert_eq!(
+                    s.half[(hy * iw + hx) as usize] & 0x00FF_FFFF,
+                    full[((7 + 2 * hy + 1) * W + 7 + 2 * hx + 1) as usize] & 0x00FF_FFFF,
+                    "pixel {hx}, {hy}"
+                );
+            }
+        }
+    }
+    // the slide stops: calm frames, then the whole screen at the full
+    // size, border included
+    let still = || with_border(slide_cmds(0.0), 7);
+    for _ in 0..CALM {
+        play(&mut b, &mut prev, [still()]);
+    }
+    play(&mut b, &mut prev, [still()]);
+    assert!(!b.half_frames_shown().1);
+    let want = crate::core::renderer::software::rasterize(&still(), W, H);
+    assert!(b.frame() == want.as_slice());
+    let s = screen.shown.borrow();
+    assert!(!s.half_on_display);
+    assert!(s.full == want, "the frame presented");
+    // the border's pixels are white in it (the 1080p border is exact)
+    for y in 0..H {
+        for x in 0..W {
+            let on_border = x < 7 || y < 7 || x >= W - 7 || y >= H - 7;
+            if on_border {
+                assert_eq!(want[(y * W + x) as usize] & 0x00FF_FFFF, 0xFF_FFFF);
+            }
+        }
+    }
+}
+
+/// A surface that cannot show the border (or a border with an odd inside,
+/// or one that is not a frame) gets the whole screen halved, as before.
+#[test]
+fn without_a_surface_for_the_border_the_whole_screen_is_halved() {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    for i in 0..6 {
+        play(
+            &mut b,
+            &mut prev,
+            [with_border(slide_cmds(-30.0 + 8.0 * i as f32), 5)],
+        );
+    }
+    let s = screen.shown.borrow();
+    assert!(s.halves > 0);
+    assert_eq!(s.half_size, (W / 2, H / 2));
+    assert_eq!(s.border, None);
+    drop(s);
+    // (the sides of a frame that fits: an even inside, not empty)
+    let f = |l, t, r, bt| FrameBorder {
+        left: l,
+        top: t,
+        right: r,
+        bottom: bt,
+        color: 0,
+    };
+    assert!(border_fits(&f(5, 5, 5, 5), W, H));
+    assert!(border_fits(&f(5, 3, 7, 1), W, H));
+    assert!(!border_fits(&f(5, 5, 4, 5), W, H));
+    assert!(!border_fits(&f(5, 5, 5, 4), W, H));
+    assert!(!border_fits(&f(-2, 5, 5, 5), W, H));
+    assert!(!border_fits(&f(W / 2, 5, W / 2, 5), W, H));
+}
+
+/// `halve` with an inside: the origin moves to its corner, what lies
+/// outside is clipped away (the border's own commands among it).
+#[test]
+fn halving_the_inside_of_a_border_clips_the_border_away() {
+    let list = with_border(slide_cmds(3.0), 6);
+    let mut halved = DisplayList::new();
+    let inside = Rect::new(6, 6, W - 12, H - 12);
+    halve(&list, &mut halved, Some(inside));
+    assert_eq!(halved.cmds().len(), list.cmds().len());
+    let buf = Rect::new(0, 0, (W - 12) / 2, (H - 12) / 2);
+    for c in halved.cmds() {
+        assert!(buf.intersect(&c.clip) == c.clip, "{:?}", c.clip);
+        assert!(c.clip.intersect(&c.bounds) == c.bounds, "{:?}", c.bounds);
+    }
+    // (the four commands of the border keep, at most, the row of pixels
+    // their bounds' margin puts inside; their quads draw nothing there:
+    // the pixels of `half_size_frames_leave_the_border_to_the_surface`)
+    // the vertices are moved and halved
+    let (a, b) = (&list.vertices()[0], &halved.vertices()[0]);
+    assert_eq!(b.pos.x, (a.pos.x - 6.0) * 0.5);
+    assert_eq!(b.pos.y, (a.pos.y - 6.0) * 0.5);
 }

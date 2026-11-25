@@ -16,8 +16,8 @@
 
 use super::effects::{self, ScreenEffectRegion};
 use super::{
-    AlphaRuns, Backend, Blend, DisplayList, DrawCmd, ListCmd, Pixels, Primitive, Rect, Swap,
-    TextureType, Vertex, VideoKey,
+    AlphaRuns, Backend, Blend, DisplayList, DrawCmd, FrameBorder, ListCmd, Pixels, Primitive, Rect,
+    Swap, TextureType, Vertex, VideoKey,
 };
 use crate::core::math;
 #[cfg(test)]
@@ -110,12 +110,32 @@ pub trait Surface {
         false
     }
 
-    /// Shows `frame`, `width` x `height` pixels (half the screen's size),
-    /// scaled 2x. Only `rects` changed since the last call when no other
-    /// present came between. Returns false when it was not shown (the
-    /// frame is then drawn and presented at the full size).
-    fn present_half(&mut self, frame: &[u32], width: i32, height: i32, rects: &[Rect]) -> bool {
-        let _ = (frame, width, height, rects);
+    /// Whether the surface can show a half-size frame inside a frame of
+    /// one color at the full size ([`present_half`](Self::present_half)'s
+    /// `border`) now: the screen is the whole output (MiSTer's menu core
+    /// shows the picture in a window and the color around it).
+    fn half_border(&self) -> bool {
+        false
+    }
+
+    /// Shows `frame`, `width` x `height` pixels, scaled 2x: half the
+    /// screen's size, or, with a `border` ([`half_border`](Self::half_border)),
+    /// half the screen inside it (`width * 2` and `height * 2` pixels
+    /// right of the border's `left` and below its `top`), the border's
+    /// pixels around that window in its color, at the full size. Only
+    /// `rects` changed since the last call when no other present came
+    /// between (and the border did not change). Returns false when it was
+    /// not shown (the frame is then drawn and presented at the full
+    /// size).
+    fn present_half(
+        &mut self,
+        frame: &[u32],
+        width: i32,
+        height: i32,
+        rects: &[Rect],
+        border: Option<FrameBorder>,
+    ) -> bool {
+        let _ = (frame, width, height, rects, border);
         false
     }
 }

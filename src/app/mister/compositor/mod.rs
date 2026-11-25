@@ -58,6 +58,7 @@ use std::time::Duration;
 
 use abi::{Descriptor, RgbFormat, RgbLayer, Status};
 
+use crate::core::renderer::FrameBorder;
 use crate::core::sys::mmap::DeviceMap;
 
 /// Where the physical memory is reached.
@@ -168,12 +169,23 @@ struct State {
     pages: Option<UiPages>,
     /// The page the wanted table shows.
     ui_page: usize,
-    /// That page holds a half-size frame, shown scaled 2x (P1080-6).
-    ui_half: bool,
+    /// What that page holds (P1080-6).
+    ui_size: PageSize,
     /// The page the last written table shows, and the sequence of the
     /// first table that showed it: the other page is free once the core
     /// applied that sequence.
     page_shown: Option<(usize, u32)>,
+}
+
+/// What the UI page shown holds (P1080-6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PageSize {
+    /// A frame of the framebuffer's size.
+    Full,
+    /// A frame of half that size, scaled 2x: of the whole screen, or of
+    /// what lies inside a frame of one color the layer leaves to the
+    /// table's background color.
+    Half(Option<FrameBorder>),
 }
 
 /// Two UI pages one after the other in the framebuffer's memory
@@ -275,7 +287,7 @@ impl Compositor {
                 two_pages: false,
                 pages: None,
                 ui_page: 0,
-                ui_half: false,
+                ui_size: PageSize::Full,
                 page_shown: None,
             }),
         }
@@ -292,8 +304,11 @@ impl Compositor {
         let mut want = st.want;
         if let Some(p) = &st.pages {
             want.ui = page_layer(p, st.ui_page, st.fb, st.out);
-            if st.ui_half {
-                want.ui = half_page_layer(want.ui);
+            if let PageSize::Half(border) = st.ui_size {
+                want.ui = half_page_layer(want.ui, border.as_ref());
+                if let Some(b) = border {
+                    want.bg_color = b.color;
+                }
             }
         }
         video::table(st, &mut want);
@@ -389,15 +404,39 @@ fn page_layer(p: &UiPages, page: usize, fb: (u32, u32), out: (u32, u32)) -> RgbL
 /// and `offs = step / 2` (0x8000 and 0x4000 for a 1920x1080 framebuffer
 /// on a 1080p output: each pixel shown 2x2, as the official menu's 960x540
 /// framebuffer is).
-fn half_page_layer(layer: RgbLayer) -> RgbLayer {
+///
+/// With a `border` (a frame of one color around the screen, which the
+/// display shows itself), the window shrinks to what lies inside it, the
+/// frame read is half of that, and the color of the table's background
+/// shows around the window ([`Compositor::publish_locked`] sets it): the
+/// border at the full size, whatever the page holds.
+fn half_page_layer(layer: RgbLayer, border: Option<&FrameBorder>) -> RgbLayer {
     let step = |src: u32, dst: u32| {
         (((u64::from(src) << 16) / u64::from(dst.max(1))) as u32) & 0x0FFF_FFFF
     };
-    let (src_w, src_h) = (layer.src_w / 2, layer.src_h / 2);
-    let (step_x, step_y) = (step(src_w, layer.dst_w), step(src_h, layer.dst_h));
+    let side = |v: i32| u32::try_from(v).unwrap_or(0);
+    let (left, top, right, bottom) = border.map_or((0, 0, 0, 0), |b| {
+        (side(b.left), side(b.top), side(b.right), side(b.bottom))
+    });
+    // (the window is the framebuffer scaled by a whole number: the
+    // border's pixels are the framebuffer's)
+    let (kx, ky) = (
+        (layer.dst_w / layer.src_w.max(1)).max(1),
+        (layer.dst_h / layer.src_h.max(1)).max(1),
+    );
+    let dst_w = layer.dst_w.saturating_sub((left + right) * kx);
+    let dst_h = layer.dst_h.saturating_sub((top + bottom) * ky);
+    // (half of the screen inside the border, in the framebuffer's pixels)
+    let src_w = layer.src_w.saturating_sub(left + right) / 2;
+    let src_h = layer.src_h.saturating_sub(top + bottom) / 2;
+    let (step_x, step_y) = (step(src_w, dst_w), step(src_h, dst_h));
     RgbLayer {
         src_w,
         src_h,
+        dst_x: layer.dst_x + left * kx,
+        dst_y: layer.dst_y + top * ky,
+        dst_w,
+        dst_h,
         step_x,
         step_y,
         offs_x: (step_x >> 1) as i32,
@@ -574,7 +613,7 @@ pub fn use_pages(pages: UiPages) -> bool {
     }
     st.pages = Some(pages);
     st.ui_page = 0;
-    st.ui_half = false;
+    st.ui_size = PageSize::Full;
     st.page_shown = None;
     c.publish_locked(&mut st);
     log::info!(
@@ -636,7 +675,7 @@ pub fn set_two_pages(on: bool) -> bool {
     st.two_pages = on;
     if !on && st.pages.take().is_some() {
         st.ui_page = 0;
-        st.ui_half = false;
+        st.ui_size = PageSize::Full;
         st.page_shown = None;
         c.publish_locked(&mut st);
     }
@@ -646,24 +685,42 @@ pub fn set_two_pages(on: bool) -> bool {
 /// The UI layer shows `page` from the next table (written at the end of
 /// the frame, [`frame_end`]).
 pub fn show_page(page: usize) {
-    show(page, false);
+    show(page, PageSize::Full);
 }
 
 /// The UI layer shows `page`, holding a frame of half the framebuffer's
 /// size in its top-left corner (the framebuffer's stride), scaled 2x from
-/// the next table (P1080-6, [`half_page_layer`]).
-pub fn show_half_page(page: usize) {
-    show(page, true);
+/// the next table (P1080-6, [`half_page_layer`]); with a `border` (see
+/// [`half_border`]), a frame of half the size of what lies inside it,
+/// shown in the window the border leaves, over the border's color.
+pub fn show_half_page(page: usize, border: Option<FrameBorder>) {
+    show(page, PageSize::Half(border));
 }
 
-fn show(page: usize, half: bool) {
+fn show(page: usize, size: PageSize) {
     CURRENT.with(|c| {
         if let Some(c) = c.borrow().as_ref() {
             let mut st = lock(&c.state);
             st.ui_page = page;
-            st.ui_half = half;
+            st.ui_size = size;
         }
     });
+}
+
+/// Whether a half-size frame can be shown inside a frame of one color
+/// ([`show_half_page`]'s `border`): the UI window covers the whole output,
+/// so that nothing else shows the background color (the black bars of a
+/// framebuffer smaller than the output stay black).
+pub fn half_border() -> bool {
+    CURRENT.with(|c| {
+        c.borrow().as_ref().is_some_and(|c| {
+            let st = lock(&c.state);
+            st.pages.is_some() && {
+                let win = video::Window::new(st.fb.0, st.fb.1, st.out.0, st.out.1);
+                (win.x, win.y, win.width, win.height) == (0, 0, st.out.0, st.out.1)
+            }
+        })
+    })
 }
 
 #[cfg(test)]

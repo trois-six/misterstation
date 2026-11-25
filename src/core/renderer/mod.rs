@@ -1235,8 +1235,29 @@ const LIST_KEEP_CMDS: usize = 1024;
 pub struct DisplayList {
     cmds: Vec<ListCmd>,
     verts: Vec<Vertex>,
+    /// The solid frame the commands draw around the screen, when they
+    /// draw one ([`set_frame_border`]).
+    frame_border: Option<FrameBorder>,
     /// The video drawn by MiSTer's FPGA compositor ([`draw_video_key`]).
     video_key: Option<VideoKey>,
+}
+
+/// A solid frame of one opaque color around the screen, drawn by the
+/// frame's last commands (the Sinden light gun's border, Batocera's
+/// `renderSindenBorders`): `left`, `top`, `right` and `bottom` pixels wide
+/// on each side. Not part of ES. A display that shows half-size motion
+/// frames (MiSTer's menu core, see the software renderer's `half`) can
+/// leave these pixels out of the frame it draws and show them itself, at
+/// the full size, so that the frame stays sharp and exact while the screen
+/// moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameBorder {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+    /// `0xRRGGBB`.
+    pub color: u32,
 }
 
 /// A video the FPGA compositor of MiSTerStation's menu core shows under
@@ -1259,8 +1280,15 @@ impl DisplayList {
         Self {
             cmds: Vec::new(),
             verts: Vec::new(),
+            frame_border: None,
             video_key: None,
         }
+    }
+
+    /// The frame the commands draw around the screen, if any
+    /// ([`set_frame_border`]).
+    pub fn frame_border(&self) -> Option<FrameBorder> {
+        self.frame_border
     }
 
     /// The video key of the frame, if any ([`draw_video_key`]).
@@ -1328,6 +1356,7 @@ impl DisplayList {
         }
         trim(&mut self.cmds, LIST_KEEP_CMDS);
         trim(&mut self.verts, LIST_KEEP_VERTS);
+        self.frame_border = None;
         self.video_key = None;
     }
 
@@ -1929,6 +1958,13 @@ pub fn draw_video_key(verts: &[Vertex; 4]) {
             });
         }
     });
+}
+
+/// Not in ES (the Sinden border of Batocera's `renderSindenBorders`):
+/// says that the commands of this frame draw `border` around the screen
+/// (see [`FrameBorder`]). The frame's pixels are the same without it.
+pub fn set_frame_border(border: FrameBorder) {
+    with(|s| s.list.frame_border = Some(border));
 }
 
 /// The scissor rectangle commands are clipped to now (screen pixels).

@@ -647,3 +647,55 @@ mod sinden {
         sysfs::set_test_root(None);
     }
 }
+
+/// The border is told to the renderer as a frame (so that a display
+/// showing half-size motion frames shows it itself, at the full size) when
+/// its rectangles are exactly that frame: no outer black border, the full
+/// width.
+#[test]
+fn the_border_is_a_frame_without_an_outer_border() {
+    let frame = |size: &str, color: &str, ratio: &str, w: i32, h: i32| {
+        let settings = BorderSettings {
+            size: size.to_owned(),
+            color: color.to_owned(),
+            ratio: ratio.to_owned(),
+        };
+        sinden_frame_border(w, h, &settings)
+    };
+    let f = |n: i32, color: u32| renderer::FrameBorder {
+        left: n,
+        top: n,
+        right: n,
+        bottom: n,
+        color,
+    };
+    // 2% of 1920 wide (38.4, rounded up) on the four sides, white
+    assert_eq!(frame("", "", "", 1920, 1080), Some(f(39, 0xFF_FFFF)));
+    assert_eq!(
+        frame("medium", "red", "", 1920, 1080),
+        Some(f(39, 0xFF_0000))
+    );
+    assert_eq!(
+        frame("thin", "green", "", 1920, 1080),
+        Some(f(20, 0x00_FF00))
+    );
+    assert_eq!(frame("", "blue", "", 1280, 720), Some(f(26, 0x00_00FF)));
+    // an outer black border, or a 4:3 frame: the pixels stay in the frame
+    assert_eq!(frame("big", "", "", 1920, 1080), None);
+    assert_eq!(frame("", "", "4:3", 1920, 1080), None);
+    // and the rectangles drawn are that frame
+    for (w, h) in [(1920, 1080), (1280, 720), (640, 480)] {
+        let (rects, _) = sinden_border_rects(w, h, &BorderSettings::default());
+        let n = frame("", "", "", w, h).unwrap().left as f32;
+        let (w, h) = (w as f32, h as f32);
+        let white = 0xFFFFFFFF;
+        assert_eq!(rects[4], (0.0, 0.0, w, n, white));
+        assert_eq!(rects[5], (w - n, 0.0, n, h, white));
+        assert_eq!(rects[6], (0.0, h - n, w, n, white));
+        assert_eq!(rects[7], (0.0, 0.0, n, h, white));
+        // (the four outer rectangles have no size)
+        for r in &rects[..4] {
+            assert_eq!(r.2 * r.3, 0.0);
+        }
+    }
+}

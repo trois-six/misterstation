@@ -59,7 +59,7 @@
 //! list holds the frame's textures only while it is drawn.
 
 use super::{
-    BUILT_MIPS_ONLY, Bands, Base, DirtyRects, DisplayList, ListCmd, Rect, RenderJob,
+    BUILT_MIPS_ONLY, Bands, Base, DirtyRects, DisplayList, FrameBorder, ListCmd, Rect, RenderJob,
     SoftwareBackend, Surface, Swap, Vertex, area, band_rows, key_alpha_into, layer_cache,
     parallel_pixels, prepare_frame,
 };
@@ -114,6 +114,10 @@ pub(super) struct Motion {
     small: u32,
     /// `buf` holds the previous frame's half-size rendering, as shown.
     valid: bool,
+    /// The frame around the screen that `buf` was drawn without (the
+    /// surface shows it at the full size, see [`halve`]); `buf` is the
+    /// half-size screen inside it, or the whole screen without one.
+    border: Option<FrameBorder>,
     /// A capture is drawing the shown list at the full size
     /// ([`SoftwareBackend::full_size_for_capture`]): the frame is drawn
     /// as is, the state left alone.
@@ -238,16 +242,33 @@ fn half_bounds(r: Rect) -> Rect {
 /// `dst`'s allocations: emptied as is (`DisplayList::clear` would shrink
 /// an empty list's large vectors, to grow them again here on every
 /// frame).
-fn halve(src: &DisplayList, dst: &mut DisplayList) {
+///
+/// `inside`: the part of the screen drawn (the screen inside the frame
+/// around it, [`FrameBorder`]), whose top-left corner becomes the origin:
+/// the half-size pixel (`hx`, `hy`) samples the 1080p point
+/// (`x0 + 2hx + 1`, `y0 + 2hy + 1`), the corner of the four pixels the
+/// display shows it on; what lies outside it (the frame's own commands
+/// among it) is clipped away. `None`: the whole screen.
+fn halve(src: &DisplayList, dst: &mut DisplayList, inside: Option<Rect>) {
     dst.cmds.clear();
     dst.verts.clear();
     dst.video_key = None;
+    let (ox, oy) = inside.map_or((0, 0), |r| (r.x, r.y));
+    let (fx, fy) = (ox as f32, oy as f32);
     dst.verts.extend(src.verts.iter().map(|v| Vertex {
-        pos: Vec2::new(v.pos.x * 0.5, v.pos.y * 0.5),
+        pos: Vec2::new((v.pos.x - fx) * 0.5, (v.pos.y - fy) * 0.5),
         ..*v
     }));
+    // a rectangle of the screen inside, relative to the origin
+    let shift = |r: Rect| match inside {
+        None => r,
+        Some(i) => {
+            let r = r.intersect(&i);
+            Rect::new(r.x - ox, r.y - oy, r.w, r.h)
+        }
+    };
     dst.cmds.extend(src.cmds.iter().map(|c| {
-        let clip = half_clip(c.clip);
+        let clip = half_clip(shift(c.clip));
         ListCmd {
             kind: c.kind,
             verts: c.verts,
@@ -256,11 +277,26 @@ fn halve(src: &DisplayList, dst: &mut DisplayList) {
             src: c.src,
             dst: c.dst,
             clip,
-            bounds: half_bounds(c.bounds).intersect(&clip),
+            bounds: half_bounds(shift(c.bounds)).intersect(&clip),
             smooth: c.smooth,
         }
     }));
     dst.video_key = src.video_key;
+}
+
+/// Whether a half-size frame can leave `border` out: its sides are not
+/// negative and what is left inside is not empty and has an even size
+/// (every half-size pixel is shown on 2 x 2).
+fn border_fits(b: &FrameBorder, width: i32, height: i32) -> bool {
+    let (w, h) = (width - b.left - b.right, height - b.top - b.bottom);
+    b.left >= 0
+        && b.top >= 0
+        && b.right >= 0
+        && b.bottom >= 0
+        && w >= 2
+        && h >= 2
+        && w % 2 == 0
+        && h % 2 == 0
 }
 
 /// A surface that shows nothing: a capture's 1080p repaint.
@@ -334,7 +370,21 @@ impl SoftwareBackend {
     /// `dirty` covers when the buffer holds the previous frame, else all
     /// of it) and shows it. False when the surface did not show it.
     fn half_frame(&mut self, list: &DisplayList, dirty: &DirtyRects, force: bool) -> bool {
-        let (w, h) = (self.width / 2, self.height / 2);
+        // the frame around the screen the surface shows itself, when it
+        // can: the half-size frame is the screen inside it
+        let border = list
+            .frame_border()
+            .filter(|b| self.surface.half_border() && border_fits(b, self.width, self.height));
+        let inside = border.map(|b| {
+            Rect::new(
+                b.left,
+                b.top,
+                self.width - b.left - b.right,
+                self.height - b.top - b.bottom,
+            )
+        });
+        let (w, h) = inside.map_or((self.width, self.height), |r| (r.w, r.h));
+        let (w, h) = (w / 2, h / 2);
         let screen = Rect::new(0, 0, w, h);
         let m = &mut self.motion;
         m.idle = 0;
@@ -342,9 +392,21 @@ impl SoftwareBackend {
             m.buf = vec![0; (w * h) as usize];
             m.valid = false;
         }
+        if m.border != border {
+            // another frame (or none): the buffer holds another picture
+            m.border = border;
+            m.valid = false;
+        }
         let mut rects = DirtyRects::default();
         if m.valid && !force {
             for &r in dirty.rects() {
+                let r = match inside {
+                    None => r,
+                    Some(i) => {
+                        let r = r.intersect(&i);
+                        Rect::new(r.x - i.x, r.y - i.y, r.w, r.h)
+                    }
+                };
                 rects.add(half_bounds(r).intersect(&screen));
             }
         } else {
@@ -355,7 +417,7 @@ impl SoftwareBackend {
             self.last_swap = Swap::Unchanged;
             return true;
         }
-        halve(list, &mut m.halved);
+        halve(list, &mut m.halved, inside);
         self.frames += 1;
         // no mip level built by a half-size frame (its targets, made on
         // this thread, read the flag; see `Target::built_mips`)
@@ -408,7 +470,9 @@ impl SoftwareBackend {
         BUILT_MIPS_ONLY.set(false);
         // (the frame's textures are not held past it)
         m.halved.clear();
-        let shown = self.surface.present_half(&m.buf, w, h, rects.rects());
+        let shown = self
+            .surface
+            .present_half(&m.buf, w, h, rects.rects(), border);
         m.valid = shown;
         if shown {
             m.run += 1;

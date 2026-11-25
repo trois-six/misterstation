@@ -188,7 +188,7 @@ fn a_half_size_page_shows_like_a_framebuffer_of_half_the_size() {
         page_bytes: 7680 * 1080,
         stride: 7680,
     };
-    let l = half_page_layer(page_layer(&p, 1, (1920, 1080), (1920, 1080)));
+    let l = half_page_layer(page_layer(&p, 1, (1920, 1080), (1920, 1080)), None);
     assert_eq!(
         l,
         page_ui(0x227E_A000, 7680, (960, 540), (0, 0, 1920, 1080))
@@ -204,7 +204,7 @@ fn a_half_size_page_shows_like_a_framebuffer_of_half_the_size() {
         stride: 5120,
     };
     assert_eq!(
-        half_page_layer(page_layer(&p, 0, (1280, 720), (1920, 1080))),
+        half_page_layer(page_layer(&p, 0, (1280, 720), (1920, 1080)), None),
         page_ui(0x2200_1000, 5120, (640, 360), (320, 180, 1280, 720))
     );
 }
@@ -217,7 +217,7 @@ fn half_size_frames_flip_through_the_table() {
     set_applied(&mut file, 10);
     let window = (0, 0, 1920, 1080);
     let page = |n: u32| 0x2200_1000 + n * 3840 * 540;
-    show_half_page(1);
+    show_half_page(1, None);
     frame_end();
     let (d, _) = table(&mut file);
     assert_eq!(d.ui, page_ui(page(1), 3840, (480, 270), window));
@@ -229,7 +229,7 @@ fn half_size_frames_flip_through_the_table() {
     let (d, _) = table(&mut file);
     assert_eq!(d.ui, page_ui(page(0), 3840, (960, 540), window));
     set_applied(&mut file, d.seq);
-    show_half_page(1);
+    show_half_page(1, None);
     frame_end();
     // released while half-size: the next pages start full-size
     release();
@@ -239,6 +239,101 @@ fn half_size_frames_flip_through_the_table() {
         table(&mut file).0.ui,
         page_ui(page(0), 3840, (960, 540), window)
     );
+}
+
+/// A half-size frame inside a frame of one color (the Sinden border): the
+/// window shrinks to what lies inside it, the frame read is half of that
+/// (each pixel shown 2x2, at 0x8000), the color shows around it from the
+/// table's background, and a full-size page brings the whole window and
+/// the black background back.
+#[test]
+fn a_half_size_page_inside_a_border_leaves_the_border_to_the_background() {
+    let p = UiPages {
+        base: 0x2200_1000,
+        page_bytes: 7680 * 1080,
+        stride: 7680,
+    };
+    let b = FrameBorder {
+        left: 39,
+        top: 39,
+        right: 39,
+        bottom: 39,
+        color: 0xFF_FFFF,
+    };
+    let l = half_page_layer(page_layer(&p, 1, (1920, 1080), (1920, 1080)), Some(&b));
+    assert_eq!(
+        l,
+        page_ui(0x227E_A000, 7680, (921, 501), (39, 39, 1842, 1002))
+    );
+    assert_eq!(
+        (l.step_x, l.offs_x, l.step_y, l.offs_y),
+        (0x8000, 0x4000, 0x8000, 0x4000)
+    );
+    // a framebuffer drawn at 2x (960x540 on a 1080p output): the border's
+    // pixels are the framebuffer's, two output pixels each
+    let q = UiPages {
+        base: 0x2200_1000,
+        page_bytes: 3840 * 540,
+        stride: 3840,
+    };
+    let b = FrameBorder {
+        left: 10,
+        top: 6,
+        right: 10,
+        bottom: 6,
+        color: 0,
+    };
+    let l = half_page_layer(page_layer(&q, 0, (960, 540), (1920, 1080)), Some(&b));
+    assert_eq!(
+        (l.src_w, l.src_h, l.dst_x, l.dst_y, l.dst_w, l.dst_h),
+        (470, 264, 20, 12, 1880, 1056)
+    );
+    // the same step for the two sizes: the nearest 2x2 of a 2x window
+    // is 4x4 output pixels per half-size pixel
+    assert_eq!((l.step_x, l.step_y), (0x4000, 0x4000));
+}
+
+#[test]
+fn a_half_size_frame_inside_a_border_flips_through_the_table() {
+    let (tmp, mut file) = dev_mem();
+    let pages = with_pages(tmp.path(), &mut file);
+    assert!(use_pages(pages));
+    // the window covers the output: the border can be left to the
+    // background (a smaller framebuffer would leave black bars the
+    // background color would fill)
+    assert!(half_border());
+    set_applied(&mut file, 10);
+    // (the test pages hold a 960x540 framebuffer in a 1920x1080 window:
+    // the border's pixels are two output pixels wide)
+    let b = FrameBorder {
+        left: 10,
+        top: 10,
+        right: 10,
+        bottom: 10,
+        color: 0x12_3456,
+    };
+    show_half_page(1, Some(b));
+    frame_end();
+    let (d, _) = table(&mut file);
+    assert_eq!(d.bg_color, 0x12_3456);
+    assert_eq!(
+        (d.ui.dst_x, d.ui.dst_y, d.ui.dst_w, d.ui.dst_h),
+        (20, 20, 1880, 1040)
+    );
+    assert_eq!((d.ui.src_w, d.ui.src_h), (470, 260));
+    set_applied(&mut file, d.seq);
+    // a full-size page: the whole window, the black background
+    show_page(0);
+    frame_end();
+    let (d, _) = table(&mut file);
+    assert_eq!(d.bg_color, 0);
+    assert_eq!(
+        (d.ui.dst_x, d.ui.dst_y, d.ui.dst_w, d.ui.dst_h),
+        (0, 0, 1920, 1080)
+    );
+    // no pages: no border to leave to the background
+    release();
+    assert!(!half_border());
 }
 
 fn with_pages(path: &Path, file: &mut File) -> UiPages {

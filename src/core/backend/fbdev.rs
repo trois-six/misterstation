@@ -1029,10 +1029,23 @@ mod device {
             })
         }
 
+        /// With the UI window covering the whole output
+        /// ([`compositor::half_border`]).
+        fn half_border(&self) -> bool {
+            self.half.is_some() && compositor::half_border()
+        }
+
         /// [`HalfPages::present`] into the two pages, the table showing
-        /// the page at the end of the frame, paced as a full-size flip
-        /// (P1080-5).
-        fn present_half(&mut self, frame: &[u32], width: i32, height: i32, rects: &[Rect]) -> bool {
+        /// the page at the end of the frame (inside `border`'s window, over
+        /// its color, if any), paced as a full-size flip (P1080-5).
+        fn present_half(
+            &mut self,
+            frame: &[u32],
+            width: i32,
+            height: i32,
+            rects: &[Rect],
+            border: Option<crate::core::renderer::FrameBorder>,
+        ) -> bool {
             let (Some(flip), Some(half)) = (&mut self.flip, &mut self.half) else {
                 return false;
             };
@@ -1049,7 +1062,7 @@ mod device {
                 &mut CoreFlip { fd: &self.fd },
                 pages,
                 (frame, width, height, rects),
-                &mut compositor::show_half_page,
+                &mut |page| compositor::show_half_page(page, border),
                 &mut flip_wait,
             );
             // (declined: the full-size present that follows paces)

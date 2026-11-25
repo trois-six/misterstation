@@ -285,6 +285,8 @@ struct State {
     /// `controllers.guns.bordersmode`, read at the scan and when the
     /// menu changes it (Batocera reads it every frame).
     borders_mode: String,
+    /// The border in use ([`render_borders`]).
+    border: Option<BorderCache>,
     #[cfg(test)]
     opener: Option<Opener>,
 }
@@ -968,6 +970,28 @@ pub fn borders_shown(need_borders: bool, mode: &str) -> bool {
     }
 }
 
+/// The outer (black) and inner (colored) border widths for a `width`
+/// screen.
+fn border_widths(width: i32, settings: &BorderSettings) -> (i32, i32) {
+    let w = width as f32;
+    let ceil = |f: f32| (w * f).ceil() as i32;
+    match settings.size.as_str() {
+        "thin" => (ceil(0.00), ceil(0.01)),
+        "big" => (ceil(0.01), ceil(0.02)),
+        _ => (ceil(0.00), ceil(0.02)),
+    }
+}
+
+/// The inner border's color (`0xRRGGBBAA`).
+fn border_color(settings: &BorderSettings) -> u32 {
+    match settings.color.as_str() {
+        "red" => 0xFF0000FF,
+        "green" => 0x00FF00FF,
+        "blue" => 0x0000FFFF,
+        _ => 0xFFFFFFFF,
+    }
+}
+
 /// The rectangles of `renderSindenBorders` for a `width` x `height` screen
 /// and the margin the UI is shrunk by (x, y).
 pub fn sinden_border_rects(
@@ -975,21 +999,9 @@ pub fn sinden_border_rects(
     height: i32,
     settings: &BorderSettings,
 ) -> (Vec<BorderRect>, (i32, i32)) {
-    let w = width as f32;
-    let ceil = |f: f32| (w * f).ceil() as i32;
-    let (outer, inner) = match settings.size.as_str() {
-        "thin" => (ceil(0.00), ceil(0.01)),
-        "big" => (ceil(0.01), ceil(0.02)),
-        _ => (ceil(0.00), ceil(0.02)),
-    };
-
+    let (outer, inner) = border_widths(width, settings);
     let outer_color = 0x000000FF;
-    let inner_color = match settings.color.as_str() {
-        "red" => 0xFF0000FF,
-        "green" => 0x00FF00FF,
-        "blue" => 0x0000FFFF,
-        _ => 0xFFFFFFFF,
-    };
+    let inner_color = border_color(settings);
 
     let (border_width, border_offset) = if settings.ratio == "4:3" {
         let bw = height / 3 * 4;
@@ -1027,33 +1039,100 @@ pub fn sinden_border_rects(
     (rects, (bo + ow + iw, ow + iw))
 }
 
+/// What a display showing half-size motion frames can do with the border
+/// ([`renderer::FrameBorder`]): the border when it is one colored frame
+/// of the same width on the four sides of the whole screen (the `thin` and
+/// `medium` sizes at the full width, which have no outer black border);
+/// `None` for the others, whose pixels stay in the frame.
+pub fn sinden_frame_border(
+    width: i32,
+    height: i32,
+    settings: &BorderSettings,
+) -> Option<renderer::FrameBorder> {
+    let (outer, inner) = border_widths(width, settings);
+    if outer != 0 || settings.ratio == "4:3" || inner <= 0 || inner * 2 >= width.min(height) {
+        return None;
+    }
+    Some(renderer::FrameBorder {
+        left: inner,
+        top: inner,
+        right: inner,
+        bottom: inner,
+        color: border_color(settings) >> 8,
+    })
+}
+
+/// The border of the screen size and settings in use: what a frame draws,
+/// kept until they change (so that a frame with a border reads its three
+/// settings without allocating).
+struct BorderCache {
+    width: i32,
+    height: i32,
+    settings: BorderSettings,
+    rects: Vec<BorderRect>,
+    margin: (i32, i32),
+    frame: Option<renderer::FrameBorder>,
+}
+
+const BORDER_SIZE: &str = "controllers.guns.borderssize";
+const BORDER_COLOR: &str = "controllers.guns.borderscolor";
+const BORDER_RATIO: &str = "controllers.guns.bordersratio";
+
 /// `renderSindenBorders`: the white border a Sinden gun needs, drawn over
 /// the frame when a gun needs it (or `controllers.guns.bordersmode` is
 /// `force`), not over the screensaver. Returns the margin (x, y) the UI
 /// should be shrunk by (Batocera's `Renderer::setScreenMargin`), `(0, 0)`
 /// when no border is drawn. Nothing is read when no gun needs it and the
 /// mode is not `force`.
+///
+/// The border is also told to the renderer as a [`renderer::FrameBorder`]
+/// when it is one frame of a color around the screen
+/// ([`sinden_frame_border`]): while the screen moves (MiSTer's half-size
+/// motion frames), the display then shows it at the full size itself.
 pub fn render_borders(screensaver_shown: bool) -> (i32, i32) {
     // (no allocation per frame: the mode is read in place)
     let shown = with(|s| borders_shown(s.guns.iter().any(|g| g.need_borders), &s.borders_mode));
     if !shown || screensaver_shown {
         return (0, 0);
     }
-    let settings = BorderSettings {
-        size: system_conf::get("controllers.guns.borderssize"),
-        color: system_conf::get("controllers.guns.borderscolor"),
-        ratio: system_conf::get("controllers.guns.bordersratio"),
-    };
-    let (rects, margin) = sinden_border_rects(
-        renderer::get_screen_width(),
-        renderer::get_screen_height(),
-        &settings,
-    );
-    renderer::set_matrix(&Transform::IDENTITY);
-    for (x, y, w, h, color) in rects {
-        renderer::draw_rect(x, y, w, h, color, color);
-    }
-    margin
+    let (width, height) = (renderer::get_screen_width(), renderer::get_screen_height());
+    with(|s| {
+        let fresh = s.border.as_ref().is_some_and(|c| {
+            c.width == width
+                && c.height == height
+                && system_conf::is(BORDER_SIZE, &c.settings.size)
+                && system_conf::is(BORDER_COLOR, &c.settings.color)
+                && system_conf::is(BORDER_RATIO, &c.settings.ratio)
+        });
+        if !fresh {
+            let settings = BorderSettings {
+                size: system_conf::get(BORDER_SIZE),
+                color: system_conf::get(BORDER_COLOR),
+                ratio: system_conf::get(BORDER_RATIO),
+            };
+            let (rects, margin) = sinden_border_rects(width, height, &settings);
+            let frame = sinden_frame_border(width, height, &settings);
+            s.border = Some(BorderCache {
+                width,
+                height,
+                settings,
+                rects,
+                margin,
+                frame,
+            });
+        }
+        let Some(cache) = &s.border else {
+            return (0, 0);
+        };
+        renderer::set_matrix(&Transform::IDENTITY);
+        if let Some(frame) = cache.frame {
+            renderer::set_frame_border(frame);
+        }
+        for &(x, y, w, h, color) in &cache.rects {
+            renderer::draw_rect(x, y, w, h, color, color);
+        }
+        cache.margin
+    })
 }
 
 /// The crosshair color of gun `index` of `count` (`aimColor`), pressed or
