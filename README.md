@@ -20,25 +20,11 @@ The target sets the bar. The DE10-Nano behind the MiSTer FPGA has two
 MiSTer itself. A frontend that is smooth there is light anywhere. Where
 a GPU exists, MiSTerStation uses it.
 
-> **Status:** not released yet. MiSTerStation runs in place of
-> Batocera's EmulationStation on a Batocera 43.1 Raspberry Pi 4 cabinet,
-> and in place of Main_MiSTer's menu on a DE10-Nano: there, 23 RetroPie
-> and Batocera themes were checked screen by screen against the PC, games
-> start as cores and MiSTerStation takes the screen back, and its own
-> FPGA menu core was tested on the board. A second full review's fixes
-> are in progress. The [Roadmap](docs/roadmap.md) lists what is done and
-> what remains.
-
 ## Light and fast
 
 - **No GPU needed.** A software renderer redraws only the part of the
   screen that changed. A static screen costs almost nothing.
   OpenGL 2.1, OpenGL ES 2.0 and Vulkan are used where a GPU exists.
-- **Measured against the original.** On the same homes, the first frame
-  comes in 80–260 ms against EmulationStation's 250–1,200 ms, with far
-  fewer allocations and less memory. The
-  [performance baseline](docs/research/performance-baseline.md) has the
-  method and the numbers.
 - **Free when unused.** A feature loads, polls and spawns nothing until
   you open it. The system integration waits on kernel events instead of
   timers.
