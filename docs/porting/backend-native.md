@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T10:46:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T12:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1906,6 +1906,57 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   measured on the DE10-Nano (carbon's carousel, `perf-stats` timers;
   the target is a quarter of the 66 ms the filter took per half-size
   frame).
+* **Upside-down images** (2026-11-25). The board run after the box
+  filter still showed carbon's and carbon-2021's carousels at 20 fps,
+  `image_linear` 62.8 ms per half-size frame (the box filter counts
+  under the same timer): the box filter drew none of carbon's quads. Not
+  because of fractional positions: with ES's rendering `setMatrix`
+  rounds the translations, so carbon's extras slide on whole 1080p
+  pixels and the weights are 128. ES draws every image upside down (its
+  top row at `v` = 1, or the tile count, its bottom at 0:
+  `ImageComponent::updateVertices`[^es-image-component]), so `dv_dy` is
+  negative, and the filter's footprint test asked for plus two;
+  `bench_half_frame`'s images were drawn upright. Measured on a moving
+  carbon carousel (`carbon_carousel`: ES's vertices, the extras of the
+  two systems on screen translated by `(i - cam) * 1920` rounded, five
+  logos scaled from 1/1.2 to 1 by their distance, eight cameras of a
+  slide, all fractional): per half-size frame, 518,400 pixels of carbon
+  fiber (32x32 tiled, two texels per pixel) and 48,384 of controller
+  overlay (an SVG at its size), all at two texels per pixel upside down
+  and on texel corners, none taken (0 of 26 quads over the eight
+  frames); the logos (about 50,000 pixels at 2.0 to 2.4 texels per
+  pixel: scaled) and the bottom bar (33,600 at 1.66) are not two
+  texels per pixel and keep the bilinear loops. The filter now takes
+  both vertical directions (each pixel row picks its own two texel
+  rows, the box average is the same); mirrored images (`u` right to
+  left) keep the other loops, the runs read the texel rows left to
+  right. Pixels: the eight frames differ from the bilinear filter in
+  9,130 of 4,147,200 pixels, by at most two steps per channel (the
+  carbon fiber's float coordinates, `v` from 33.75 down, round one or
+  two 256ths off the corners); still and full-size frames are
+  unchanged. Snapping image quads to the texel grid, or a 2:1 filter
+  with a bilinear phase, was not needed: no quad of carbon's slide is
+  off the corners. Fractional positions come only with Batocera's
+  rendering (no rounding), and the two such themes measured are not two
+  texels per pixel where their time goes: carbon-batocera's carousel
+  draws its system backgrounds from 1280x720 JPEGs stretched to cover
+  the screen (1.33 texels per half-size pixel) and its logos scaled by
+  a `logoScale` of 1.6 (only its static 1920x1080 `backfade.png` is two
+  texels per pixel, on whole pixels: the filter now takes it);
+  art-book-next's seven 454x1080 strips are drawn about 502 pixels wide
+  (1.8 texels per half-size pixel). Neither has a 2x2 average to take.
+  Bench `bench_half_carbon_slide` (insn guard key `half/carbon slide`,
+  the first frame of the slide, one thread): 53.40 M ARMv7
+  instructions before, 26.23 M after (-51 %); `half/carousel` (upright
+  images) unchanged, 12.80 M. What is left there: the logos and the
+  bottom bar on the bilinear loops, the center fade (magnified), the
+  band, the glyphs and the test surface's copy. Tests
+  `a_moving_carbon_carousel_takes_the_box_filter` (every quad of the
+  carbon fiber and the controller overlays on screen, 26 over the
+  slide), `a_moving_carbon_carousel_is_the_bilinear_filter_to_three_steps`,
+  and `box_filtered_quads_draw_what_the_general_loop_draws` with half
+  of its images upside down. The time is to be measured on the
+  DE10-Nano (carbon's carousel, the 30 fps the box filter was for).
 * **The rule** (`Motion::plan`). Half-size frames start on the second
   frame in a row whose dirty area covers at least half of the screen
   (empty frames in between, up to two, are an animation skipping frames,

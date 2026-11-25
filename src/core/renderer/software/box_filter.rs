@@ -51,11 +51,17 @@ fn average(a: u32, b: u32) -> u32 {
 }
 
 /// The quad's footprint is two texels per pixel each way, to within
-/// float rounding (the taps decide, see [`draw`]).
+/// float rounding (the taps decide, see [`draw`]): left to right, and
+/// down or up the texture. ES draws every image upside down (its top row
+/// at `v` = 1, its bottom at 0, `ImageComponent::updateVertices`); each
+/// pixel row takes its own two texel rows ([`Sampler::taps`]), so either
+/// direction gives the same box average. Mirrored images (`u` right to
+/// left, a theme's `flipX`) keep the other loops: the runs of [`draw`]
+/// read the texel rows left to right.
 #[inline]
 pub(super) fn candidate(quad: &Quad) -> bool {
     let near = |x: f32| (x - 2.0).abs() < 1.0 / 1024.0;
-    quad.linear && near(quad.du_dx * quad.sw) && near(quad.dv_dy * quad.sh)
+    quad.linear && near(quad.du_dx * quad.sw) && near((quad.dv_dy * quad.sh).abs())
 }
 
 /// Draws the `GL_LINEAR` RGBA quad of a half-size frame (`pixels`: its
@@ -192,6 +198,12 @@ thread_local! {
     static SNAP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+/// Tests: the quads [`draw`] drew on this thread.
+#[cfg(test)]
+pub(super) fn taken() -> u32 {
+    TAKEN.get()
+}
+
 /// Tests: whether [`SNAP`] is set (read once per quad: the hook stays out
 /// of [`Sampler::taps`], which every linear span loop runs per pixel).
 #[cfg(test)]
@@ -295,7 +307,8 @@ mod tests {
 
     /// Random images drawn as a half-size frame draws them (no mip level
     /// built, [`BUILT_MIPS_ONLY`]): at two texels per pixel, on whole and
-    /// half pixels (the 1080p frame's whole pixels), clamped and tiled,
+    /// half pixels (the 1080p frame's whole pixels), upright and upside
+    /// down (ES's images), clamped and tiled,
     /// shifted by whole texels, tinted or not, clipped anywhere, and some
     /// on quarter pixels (the weights are not 128 one way or both): each
     /// what the general loop draws with the weights near 128 taken as 128
@@ -353,10 +366,16 @@ mod tests {
             } else {
                 Rect::new(0, 0, w, h)
             };
+            // upside down half of the time, as ES draws its images
+            let (v0, v1) = if rng.below(2) == 0 {
+                (dv + 1.0, dv)
+            } else {
+                (dv, dv + 1.0)
+            };
             let cmd = quad(
                 &tex,
                 [x0, y0, x0 + pw, y0 + ph],
-                [du, dv, du + 1.0, dv + 1.0],
+                [du, v0, du + 1.0, v1],
                 col,
                 clip,
             );

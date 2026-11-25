@@ -1267,3 +1267,327 @@ fn bench_half_frame() {
         );
     }
 }
+
+/// The textures of [`carbon_carousel`]: carbon's tiled carbon fiber
+/// (32x32, opaque, `GL_REPEAT`), its center fade (32x32) and bottom bar
+/// (2x58), a system's controller overlay (an SVG rasterized at 576x337),
+/// three logos (SVGs rasterized at their maximum size times the
+/// carousel's `logoScale`, 1.2: 576 wide) and a font atlas.
+struct CarbonTextures {
+    fiber: TextureRef,
+    fade: TextureRef,
+    bar: TextureRef,
+    controller: TextureRef,
+    logos: [TextureRef; 3],
+    atlas: TextureRef,
+}
+
+impl CarbonTextures {
+    fn new() -> Self {
+        let mut state = 0xCA2B_0A11u32;
+        let mut rng = move || {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            state
+        };
+        let mut image = |tw: u32, th: u32, repeat: bool, alpha: &dyn Fn(u32, u32) -> u8| {
+            let data: Vec<u8> = (0..tw * th)
+                .flat_map(|i| {
+                    let mut texel = rng().to_le_bytes();
+                    texel[3] = alpha(i % tw, i / tw);
+                    texel
+                })
+                .collect();
+            Texture::new(TextureType::Rgba, true, repeat, tw, th, Some(&data))
+        };
+        // opaque shapes with soft edges over transparent texels
+        let shapes = |x: u32, y: u32| match (x / 24 + y / 24) % 3 {
+            0 => 0,
+            1 => 255,
+            _ => (x * 7 + y * 3).to_le_bytes()[0],
+        };
+        let atlas_data: Vec<u8> = (0..256 * 256u32)
+            .map(|i| {
+                if (i % 7) < 3 {
+                    255
+                } else {
+                    (i * 13).to_le_bytes()[0]
+                }
+            })
+            .collect();
+        Self {
+            fiber: image(32, 32, true, &|_, _| 255),
+            fade: image(32, 32, false, &|x, _| (x * 8).to_le_bytes()[0]),
+            bar: image(2, 58, false, &|_, _| 255),
+            controller: image(576, 337, false, &shapes),
+            logos: [
+                image(576, 170, false, &shapes),
+                image(576, 142, false, &shapes),
+                image(575, 131, false, &shapes),
+            ],
+            atlas: Texture::new(
+                TextureType::Alpha,
+                false,
+                false,
+                256,
+                256,
+                Some(&atlas_data),
+            ),
+        }
+    }
+}
+
+/// An `ImageComponent`'s quad as ES draws it: the texture's top row at
+/// `v` = `py` (1 unless tiled), its bottom at 0 (`updateVertices`), from
+/// (`x`, `y`) to (`x1`, `y1`) in screen pixels, `u` up to `pu`.
+fn es_image(
+    tex: &TextureRef,
+    [x, y, x1, y1]: [f32; 4],
+    [pu, pv]: [f32; 2],
+    col: u32,
+    clip: Rect,
+) -> DrawCmd {
+    let v = |px: f32, py: f32, u: f32, t: f32| Vertex::new(Vec2::new(px, py), Vec2::new(u, t), col);
+    bounded(
+        vec![
+            v(x, y, 0.0, pv),
+            v(x, y1, 0.0, 0.0),
+            v(x1, y, pu, pv),
+            v(x1, y1, pu, 0.0),
+        ],
+        clip,
+        Some(tex),
+    )
+}
+
+/// A screen coordinate as a float, exactly.
+fn coord(v: i32) -> f32 {
+    f32::from(i16::try_from(v).expect("a screen coordinate"))
+}
+
+/// carbon's system view at 1920x1080 while the carousel scrolls, its
+/// camera at `cam` thousandths of a system (fractional during the
+/// slide), as ES's
+/// `SystemView::render` draws it with ES's rendering: the background
+/// extras of the two systems on screen (carbon fiber tiled over the
+/// screen, the center fade, the bottom bar, the controller overlay), each
+/// system's translated by `(i - cam) * 1920` (rounded by `setMatrix`);
+/// then the carousel's band and its five logos (the three of
+/// `maxLogoCount` and the scrolling buffers), each scaled between
+/// `1 / 1.2` and 1 by its distance to the camera (the translation rounded,
+/// the scaled size not), the system's line of text and the help bar.
+fn carbon_carousel(t: &CarbonTextures, cam: i16) -> DisplayList {
+    let screen = Rect::new(0, 0, 1920, 1080);
+    let mut cmds = Vec::new();
+    let cam = i32::from(cam);
+    let first = cam.div_euclid(1000);
+    for i in [first, first + 1] {
+        // (rounded)
+        let left = ((i * 1000 - cam) * 1920 + 500).div_euclid(1000);
+        let clip = Rect::new(left, 0, 1920, 1080).intersect(&screen);
+        let x = coord(left);
+        cmds.extend([
+            es_image(
+                &t.fiber,
+                [x, 0.0, x + 1920.0, 1080.0],
+                [60.0, 33.75],
+                0xFFFF_FFFF,
+                clip,
+            ),
+            es_image(
+                &t.fade,
+                [x, 270.0, x + 1920.0, 810.0],
+                [1.0, 1.0],
+                0x8B00_0050,
+                clip,
+            ),
+            es_image(
+                &t.bar,
+                [x, 1010.0, x + 1920.0, 1080.0],
+                [1.0, 1.0],
+                0x8B00_00C0,
+                clip,
+            ),
+            es_image(
+                &t.controller,
+                [x + 672.0, 48.0, x + 1248.0, 385.0],
+                [1.0, 1.0],
+                0x8B00_00FF,
+                clip,
+            ),
+        ]);
+    }
+    let band = Rect::new(0, 414, 1920, 251);
+    cmds.push(solid(0.0, 414.0, 1920.0, 251.0, 0xFFFF_FFD8, band));
+    let center = cam / 1000;
+    for i in center - 2..=center + 2 {
+        // in thousandths, then in systems
+        let away = (i * 1000 - cam).unsigned_abs().min(1000);
+        let distance = coord(i * 1000 - cam) / 1000.0;
+        let scale = (1.0 + 0.2 * (1.0 - distance.abs())).clamp(1.0, 1.2) / 1.2;
+        let tex = &t.logos[i.rem_euclid(3) as usize];
+        let size = |v: u32| f32::from(u16::try_from(v).expect("a texture size"));
+        let (tw, th) = (size(tex.width()), size(tex.height()));
+        let x = (960.0 + distance * 640.0 - scale * tw / 2.0).round();
+        let y = (539.5 - scale * th / 2.0).round();
+        // 0x80 to 0xFF, rounded
+        let opacity = 128 + (127 * (1000 - away) + 500) / 1000;
+        cmds.push(es_image(
+            tex,
+            [x, y, x + scale * tw, y + scale * th],
+            [1.0, 1.0],
+            0xFFFF_FF00 | opacity,
+            band,
+        ));
+    }
+    // the system's line of text (22 glyphs) and the help bar's 30, 17x30
+    // texels at their size
+    for (i, y) in (0..52u8).map(|i| (i, if i < 22 { 682.0 } else { 1031.0 })) {
+        let x = 700.0 + f32::from(i % 30) * 20.0;
+        let mut glyph = quad(x, y, 17.0, 30.0, 0x7D7D_7DFF, screen, Some(&t.atlas));
+        let (u0, v0) = (f32::from(i % 14) * 18.0 / 256.0, 0.25);
+        let (u1, v1) = (u0 + 17.0 / 256.0, v0 + 30.0 / 256.0);
+        for (v, (u, t)) in glyph
+            .verts
+            .iter_mut()
+            .zip([(u0, v0), (u0, v1), (u1, v0), (u1, v1)])
+        {
+            v.tex = Vec2::new(u, t);
+        }
+        cmds.push(glyph);
+    }
+    DisplayList::from_cmds(&cmds)
+}
+
+/// The cameras of [`carbon_carousel`]'s frames (thousandths of a
+/// system): a slide from one system to the next as the eased cursor
+/// animation gives them, all fractional.
+const CARBON_CAMS: [i16; 8] = [3137, 3291, 3418, 3533, 3652, 3771, 3884, 3962];
+
+/// carbon's carousel sliding ([`CARBON_CAMS`]) drawn as half-size
+/// frames: the box filter ([`box_filter`](super::super::box_filter))
+/// draws each quad of the carbon fiber and of the controller overlays,
+/// images drawn at their size upside down (ES's textures: `v` from 1 at
+/// the top to 0) on whole 1080p pixels (`setMatrix` rounds the
+/// translations); the logos, scaled by their distance to the camera, keep
+/// the bilinear filter. One band (each quad drawn once per frame).
+#[test]
+fn a_moving_carbon_carousel_takes_the_box_filter() {
+    let (w, h) = (1920, 1080);
+    let textures = CarbonTextures::new();
+    let screen = Screen::new(true, true);
+    let mut backend = {
+        let _lock = crate::core::test_lock::lock();
+        SoftwareBackend::new(w, h, Box::new(screen.clone()))
+    };
+    backend.test_bands = Some((h / 2, u64::MAX));
+    let mut prev = carbon_carousel(&textures, 3000);
+    backend.render_list(&prev, &DisplayList::new(), true);
+    let before = super::super::box_filter::taken();
+    let mut images = 0;
+    for cam in CARBON_CAMS {
+        let list = carbon_carousel(&textures, cam);
+        // the carbon fiber and the controller overlays on screen
+        images += list
+            .iter()
+            .filter(|(cmd, _)| {
+                cmd.texture.as_ref().is_some_and(|t| {
+                    Rc::ptr_eq(t, &textures.fiber) || Rc::ptr_eq(t, &textures.controller)
+                }) && !cmd.bounds.intersect(&cmd.clip).is_empty()
+            })
+            .count();
+        backend.render_list(&list, &prev, true);
+        prev = list;
+    }
+    assert_eq!(backend.half_frames_shown(), (8, true));
+    assert!(images >= 3 * CARBON_CAMS.len(), "{images} images");
+    let taken = super::super::box_filter::taken() - before;
+    assert_eq!(taken as usize, images, "quads box-filtered");
+}
+
+/// carbon's sliding carousel's half-size frames are the bilinear
+/// filter's ([`super::super::draw_quads`] on the general loop) to within
+/// three steps per channel: the box filter's weights taken as 128 where
+/// the float texture coordinates round one or two 256ths off the texel
+/// corner (the carbon fiber, `v` from 33.75 down to 0, does).
+#[test]
+fn a_moving_carbon_carousel_is_the_bilinear_filter_to_three_steps() {
+    use super::super::{Columns, Target, draw, draw_quads, prepare};
+    let (w, h) = (960, 540);
+    let textures = CarbonTextures::new();
+    let screen = Rect::new(0, 0, w, h);
+    let mut cols = Columns::default();
+    let mut halved = DisplayList::new();
+    let (mut differ, mut pixels, mut worst) = (0, 0, 0);
+    BUILT_MIPS_ONLY.set(true);
+    for cam in CARBON_CAMS {
+        halve(&carbon_carousel(&textures, cam), &mut halved);
+        let mut got = vec![0xFF00_0000; 960 * 540];
+        let mut bilinear = got.clone();
+        for (cmd, verts) in halved.iter() {
+            let clip = cmd.clip.intersect(&screen);
+            if clip.is_empty() || cmd.bounds.intersect(&clip).is_empty() {
+                continue;
+            }
+            prepare(cmd, verts, clip);
+            draw(&mut Target::new(&mut got, w), clip, cmd, verts, &mut cols);
+            draw_quads(&mut Target::new(&mut bilinear, w), clip, cmd, verts, None);
+        }
+        pixels += got.len();
+        for (&g, &b) in got.iter().zip(&bilinear) {
+            differ += u32::from(g != b);
+            for (g, b) in g.to_le_bytes().into_iter().zip(b.to_le_bytes()) {
+                worst = worst.max(g.abs_diff(b));
+            }
+        }
+    }
+    BUILT_MIPS_ONLY.set(false);
+    eprintln!("{differ} of {pixels} pixels differ, by at most {worst}");
+    assert!(worst <= 3, "the largest difference: {worst}");
+}
+
+/// Half-size frames of [`carbon_carousel`] sliding ([`CARBON_CAMS`] in
+/// turn), every frame a whole half-size repaint, on one thread. For
+/// instruction counts under qemu (`tools/guard/guard.py insn`, key
+/// `half/carbon slide`): `BENCH_N=<frames>` (8 by default; 0 measures
+/// the scene's construction and the first, full-size frame alone).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_carbon_slide() {
+    let (w, h) = (1920, 1080);
+    let n: u32 = std::env::var("BENCH_N")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(8);
+    let textures = CarbonTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| carbon_carousel(&textures, cam))
+        .collect();
+    let screen = Screen::new(true, true);
+    let mut backend = {
+        let _lock = crate::core::test_lock::lock();
+        SoftwareBackend::new(w, h, Box::new(screen.clone()))
+    };
+    // on this thread only (an instruction count sees all of the work)
+    backend.test_bands = Some((band_rows(w / 2), u64::MAX));
+    // the second large frame starts the motion
+    backend.render_list(&lists[0], &DisplayList::new(), true);
+    let start = std::time::Instant::now();
+    let mut prev = 0;
+    for k in (1..lists.len())
+        .cycle()
+        .take(n.try_into().expect("a frame count"))
+    {
+        backend.render_list(&lists[k], &lists[prev], true);
+        prev = k;
+    }
+    if n > 0 {
+        assert!(backend.half_frames_shown().1);
+        println!(
+            "half-size frame: {:.2} ms",
+            start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+        );
+    }
+}
