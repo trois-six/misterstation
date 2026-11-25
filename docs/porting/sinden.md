@@ -4,7 +4,7 @@ title: "Native Sinden light gun driver"
 description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the sinden-driver crate (crates.io): what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board."
 tags: [porting, sinden, light-gun, mister, v4l2, serial, camera]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T13:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T16:30:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -163,9 +163,9 @@ that gives a position brings the full rate back at once (for the next 30
 processed frames at least after an activity). A gun raised to the screen
 is found within a quarter of a second, a trigger press within a frame.
 This is in the crate (`Session::is_idle`, `AutoExposure::IDLE_MISSES`,
-sinden-driver's `docs/architecture.md` § 2.1) and needs its next release
-(0.1.2): until then MiSTerStation builds from crates.io's 0.1.1, whose
-driver always decodes at the mode's rate.
+sinden-driver's `docs/architecture.md` § 2.1), released in 0.1.2
+(2026-11-25), which `Cargo.lock` takes; 0.1.1 always decoded at the
+mode's rate.
 
 The driver's messages reach the log: `core::log` let through the records
 of the crate's own target (`sinden_driver`: the gun found, its firmware

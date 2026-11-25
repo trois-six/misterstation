@@ -1598,9 +1598,9 @@ checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
 
 [[package]]
 name = "sinden-driver"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f742025c18dce0032081d717fc5e6bd04074bcc9e97d3cdca43305112ed6daa"
+checksum = "a9284be91aa945e11ddaef75e0e9c6b8e7fae9546bc1b846c8a1ca83d0ba7e95"
 dependencies = [
  "bytemuck",
  "libc",
