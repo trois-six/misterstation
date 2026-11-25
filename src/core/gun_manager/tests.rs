@@ -653,6 +653,7 @@ mod sinden {
 /// its rectangles are exactly that frame: no outer black border, the full
 /// width.
 #[test]
+#[allow(clippy::cast_precision_loss)]
 fn the_border_is_a_frame_without_an_outer_border() {
     let frame = |size: &str, color: &str, ratio: &str, w: i32, h: i32| {
         let settings = BorderSettings {
@@ -688,7 +689,7 @@ fn the_border_is_a_frame_without_an_outer_border() {
         let (rects, _) = sinden_border_rects(w, h, &BorderSettings::default());
         let n = frame("", "", "", w, h).unwrap().left as f32;
         let (w, h) = (w as f32, h as f32);
-        let white = 0xFFFFFFFF;
+        let white = 0xFFFF_FFFF;
         assert_eq!(rects[4], (0.0, 0.0, w, n, white));
         assert_eq!(rects[5], (w - n, 0.0, n, h, white));
         assert_eq!(rects[6], (0.0, h - n, w, n, white));

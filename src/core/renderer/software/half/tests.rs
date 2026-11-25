@@ -1619,6 +1619,7 @@ fn bench_half_carbon_slide() {
 
 /// The Sinden border: `t` pixels of white on the four sides, drawn by the
 /// frame's last commands, and told to the renderer as a frame.
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
 fn with_border(mut cmds: Vec<DrawCmd>, t: i32) -> DisplayList {
     let (w, h, t) = (W as f32, H as f32, t as f32);
     let white = 0xFFFF_FFFF;
@@ -1644,6 +1645,7 @@ fn with_border(mut cmds: Vec<DrawCmd>, t: i32) -> DisplayList {
 /// the full-size frame at the sample points; the border is handed to the
 /// surface; the full-size frames have the border as any frame.
 #[test]
+#[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
 fn half_size_frames_leave_the_border_to_the_surface() {
     for t in [4, 5, 7] {
         let screen = Screen::new(true, true).with_border();
@@ -1690,6 +1692,7 @@ fn half_size_frames_leave_the_border_to_the_surface() {
 /// without half-size frames, and the one after a change of the border
 /// repaints the whole half-size frame.
 #[test]
+#[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
 fn full_size_frames_keep_the_border_and_a_changed_border_repaints() {
     let screen = Screen::new(true, true).with_border();
     let mut b = backend(&screen);
@@ -1731,7 +1734,7 @@ fn full_size_frames_keep_the_border_and_a_changed_border_repaints() {
     play(&mut b, &mut prev, [still()]);
     assert!(!b.half_frames_shown().1);
     let want = crate::core::renderer::software::rasterize(&still(), W, H);
-    assert!(b.frame() == want.as_slice());
+    assert!(b.frame() == want.as_slice(), "the frame drawn");
     let s = screen.shown.borrow();
     assert!(!s.half_on_display);
     assert!(s.full == want, "the frame presented");
@@ -1749,6 +1752,7 @@ fn full_size_frames_keep_the_border_and_a_changed_border_repaints() {
 /// A surface that cannot show the border (or a border with an odd inside,
 /// or one that is not a frame) gets the whole screen halved, as before.
 #[test]
+#[allow(clippy::cast_precision_loss)]
 fn without_a_surface_for_the_border_the_whole_screen_is_halved() {
     let screen = Screen::new(true, true);
     let mut b = backend(&screen);
@@ -1784,6 +1788,7 @@ fn without_a_surface_for_the_border_the_whole_screen_is_halved() {
 /// `halve` with an inside: the origin moves to its corner, what lies
 /// outside is clipped away (the border's own commands among it).
 #[test]
+#[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
 fn halving_the_inside_of_a_border_clips_the_border_away() {
     let list = with_border(slide_cmds(3.0), 6);
     let mut halved = DisplayList::new();
@@ -1792,8 +1797,8 @@ fn halving_the_inside_of_a_border_clips_the_border_away() {
     assert_eq!(halved.cmds().len(), list.cmds().len());
     let buf = Rect::new(0, 0, (W - 12) / 2, (H - 12) / 2);
     for c in halved.cmds() {
-        assert!(buf.intersect(&c.clip) == c.clip, "{:?}", c.clip);
-        assert!(c.clip.intersect(&c.bounds) == c.bounds, "{:?}", c.bounds);
+        assert_eq!(buf.intersect(&c.clip), c.clip);
+        assert_eq!(c.clip.intersect(&c.bounds), c.bounds);
     }
     // (the four commands of the border keep, at most, the row of pixels
     // their bounds' margin puts inside; their quads draw nothing there:

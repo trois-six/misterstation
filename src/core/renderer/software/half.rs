@@ -236,6 +236,19 @@ fn half_bounds(r: Rect) -> Rect {
     Rect::new(x0, y0, x1 - x0, y1 - y0)
 }
 
+/// `r` as the half-size frame of the screen inside `inside` sees it: the
+/// part of it inside, its origin at the inside's corner (`r` itself
+/// without an inside).
+fn relative(r: Rect, inside: Option<Rect>) -> Rect {
+    match inside {
+        None => r,
+        Some(area) => {
+            let part = r.intersect(&area);
+            Rect::new(part.x - area.x, part.y - area.y, part.w, part.h)
+        }
+    }
+}
+
 /// `dst` becomes `src` at half the size: the vertices halved (exact in
 /// `f32`), the clip rectangles as [`half_clip`], the bounds as
 /// [`half_bounds`] within them, the same textures and video key. Reuses
@@ -249,6 +262,7 @@ fn half_bounds(r: Rect) -> Rect {
 /// (`x0 + 2hx + 1`, `y0 + 2hy + 1`), the corner of the four pixels the
 /// display shows it on; what lies outside it (the frame's own commands
 /// among it) is clipped away. `None`: the whole screen.
+#[allow(clippy::cast_precision_loss)] // (screen coordinates: far below 2^24)
 fn halve(src: &DisplayList, dst: &mut DisplayList, inside: Option<Rect>) {
     dst.cmds.clear();
     dst.verts.clear();
@@ -259,16 +273,8 @@ fn halve(src: &DisplayList, dst: &mut DisplayList, inside: Option<Rect>) {
         pos: Vec2::new((v.pos.x - fx) * 0.5, (v.pos.y - fy) * 0.5),
         ..*v
     }));
-    // a rectangle of the screen inside, relative to the origin
-    let shift = |r: Rect| match inside {
-        None => r,
-        Some(i) => {
-            let r = r.intersect(&i);
-            Rect::new(r.x - ox, r.y - oy, r.w, r.h)
-        }
-    };
     dst.cmds.extend(src.cmds.iter().map(|c| {
-        let clip = half_clip(shift(c.clip));
+        let clip = half_clip(relative(c.clip, inside));
         ListCmd {
             kind: c.kind,
             verts: c.verts,
@@ -277,7 +283,7 @@ fn halve(src: &DisplayList, dst: &mut DisplayList, inside: Option<Rect>) {
             src: c.src,
             dst: c.dst,
             clip,
-            bounds: half_bounds(shift(c.bounds)).intersect(&clip),
+            bounds: half_bounds(relative(c.bounds, inside)).intersect(&clip),
             smooth: c.smooth,
         }
     }));
@@ -287,12 +293,15 @@ fn halve(src: &DisplayList, dst: &mut DisplayList, inside: Option<Rect>) {
 /// Whether a half-size frame can leave `border` out: its sides are not
 /// negative and what is left inside is not empty and has an even size
 /// (every half-size pixel is shown on 2 x 2).
-fn border_fits(b: &FrameBorder, width: i32, height: i32) -> bool {
-    let (w, h) = (width - b.left - b.right, height - b.top - b.bottom);
-    b.left >= 0
-        && b.top >= 0
-        && b.right >= 0
-        && b.bottom >= 0
+fn border_fits(edge: &FrameBorder, width: i32, height: i32) -> bool {
+    let (w, h) = (
+        width - edge.left - edge.right,
+        height - edge.top - edge.bottom,
+    );
+    edge.left >= 0
+        && edge.top >= 0
+        && edge.right >= 0
+        && edge.bottom >= 0
         && w >= 2
         && h >= 2
         && w % 2 == 0
@@ -366,23 +375,29 @@ impl SoftwareBackend {
         false
     }
 
+    /// The frame around the screen that a half-size frame of `list` leaves
+    /// to the surface (when the list has one the surface can show), and
+    /// the screen inside it, which the half-size frame is of.
+    fn half_inside(&self, list: &DisplayList) -> (Option<FrameBorder>, Option<Rect>) {
+        let border = list.frame_border().filter(|edge| {
+            self.surface.half_border() && border_fits(edge, self.width, self.height)
+        });
+        let inside = border.map(|edge| {
+            Rect::new(
+                edge.left,
+                edge.top,
+                self.width - edge.left - edge.right,
+                self.height - edge.top - edge.bottom,
+            )
+        });
+        (border, inside)
+    }
+
     /// Draws `list` at half the size over the half-size buffer (the parts
     /// `dirty` covers when the buffer holds the previous frame, else all
     /// of it) and shows it. False when the surface did not show it.
     fn half_frame(&mut self, list: &DisplayList, dirty: &DirtyRects, force: bool) -> bool {
-        // the frame around the screen the surface shows itself, when it
-        // can: the half-size frame is the screen inside it
-        let border = list
-            .frame_border()
-            .filter(|b| self.surface.half_border() && border_fits(b, self.width, self.height));
-        let inside = border.map(|b| {
-            Rect::new(
-                b.left,
-                b.top,
-                self.width - b.left - b.right,
-                self.height - b.top - b.bottom,
-            )
-        });
+        let (border, inside) = self.half_inside(list);
         let (w, h) = inside.map_or((self.width, self.height), |r| (r.w, r.h));
         let (w, h) = (w / 2, h / 2);
         let screen = Rect::new(0, 0, w, h);
@@ -399,15 +414,8 @@ impl SoftwareBackend {
         }
         let mut rects = DirtyRects::default();
         if m.valid && !force {
-            for &r in dirty.rects() {
-                let r = match inside {
-                    None => r,
-                    Some(i) => {
-                        let r = r.intersect(&i);
-                        Rect::new(r.x - i.x, r.y - i.y, r.w, r.h)
-                    }
-                };
-                rects.add(half_bounds(r).intersect(&screen));
+            for &changed in dirty.rects() {
+                rects.add(half_bounds(relative(changed, inside)).intersect(&screen));
             }
         } else {
             rects.add(screen);

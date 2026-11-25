@@ -1287,6 +1287,7 @@ impl DisplayList {
 
     /// The frame the commands draw around the screen, if any
     /// ([`set_frame_border`]).
+    #[must_use]
     pub fn frame_border(&self) -> Option<FrameBorder> {
         self.frame_border
     }

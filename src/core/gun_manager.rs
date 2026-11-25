@@ -985,10 +985,10 @@ fn border_widths(width: i32, settings: &BorderSettings) -> (i32, i32) {
 /// The inner border's color (`0xRRGGBBAA`).
 fn border_color(settings: &BorderSettings) -> u32 {
     match settings.color.as_str() {
-        "red" => 0xFF0000FF,
-        "green" => 0x00FF00FF,
-        "blue" => 0x0000FFFF,
-        _ => 0xFFFFFFFF,
+        "red" => 0xFF00_00FF,
+        "green" => 0x00FF_00FF,
+        "blue" => 0x0000_FFFF,
+        _ => 0xFFFF_FFFF,
     }
 }
 
@@ -1000,7 +1000,7 @@ pub fn sinden_border_rects(
     settings: &BorderSettings,
 ) -> (Vec<BorderRect>, (i32, i32)) {
     let (outer, inner) = border_widths(width, settings);
-    let outer_color = 0x000000FF;
+    let outer_color = 0x0000_00FF;
     let inner_color = border_color(settings);
 
     let (border_width, border_offset) = if settings.ratio == "4:3" {
@@ -1044,6 +1044,7 @@ pub fn sinden_border_rects(
 /// of the same width on the four sides of the whole screen (the `thin` and
 /// `medium` sizes at the full width, which have no outer black border);
 /// `None` for the others, whose pixels stay in the frame.
+#[must_use]
 pub fn sinden_frame_border(
     width: i32,
     height: i32,

@@ -711,6 +711,7 @@ fn show(page: usize, size: PageSize) {
 /// ([`show_half_page`]'s `border`): the UI window covers the whole output,
 /// so that nothing else shows the background color (the black bars of a
 /// framebuffer smaller than the output stay black).
+#[must_use]
 pub fn half_border() -> bool {
     CURRENT.with(|c| {
         c.borrow().as_ref().is_some_and(|c| {

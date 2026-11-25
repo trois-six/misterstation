@@ -335,6 +335,7 @@ pub fn get(name: &str) -> String {
 
 /// Whether [`get`]`(name)` is `expected`, without the allocation (what a
 /// frame asks of a setting it already knows).
+#[must_use]
 pub fn is(name: &str, expected: &str) -> bool {
     test_lock::assert_read("system_conf::is");
     if let Some(same) = with_conf(|c| c.get(name) == expected) {
