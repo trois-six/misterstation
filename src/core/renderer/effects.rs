@@ -826,28 +826,63 @@ pub fn glow_alpha(
         // the last step comes back to the start: Batocera draws it twice
     }
     let a = u32::from(alpha);
-    let mut out = vec![0u8; w * h];
-    for y in 0..h as i32 {
-        for x in 0..w as i32 {
-            // transparency left, in 1/65025 units
-            let mut left: u32 = 255;
-            for &(ox, oy) in &offsets {
-                let (sx, sy) = (x - ox, y - oy);
-                if sx < 0 || sy < 0 || sx >= w as i32 || sy >= h as i32 {
-                    continue;
-                }
-                let c = u32::from(coverage[sy as usize * w + sx as usize]);
-                if c == 0 {
-                    continue;
-                }
-                let ca = (c * a + 127) / 255;
-                left = (left * (255 - ca) + 127) / 255;
-                if left == 0 {
-                    break;
-                }
+    // The text is mostly empty: each pixel it covers keeps the transparency
+    // it leaves, then is moved onto the layer's pixels one ring offset at a
+    // time. A pixel of the layer gets the same compositing steps in the same
+    // order (the ring's offsets) as when it gathers them (`reference` in
+    // the tests), and a pixel at 0 stays there: the same layer, for the
+    // work of the covered pixels only (about a seventh of a row's).
+    if w == 0 || h == 0 {
+        return Vec::new();
+    }
+    let mut covered: Vec<(usize, u32)> = Vec::new();
+    let (mut x0, mut x1, mut y0, mut y1) = (usize::MAX, 0, usize::MAX, 0);
+    for (y, row) in coverage.chunks_exact(w).take(h).enumerate() {
+        for (x, &c) in row.iter().enumerate() {
+            let ca = (u32::from(c) * a + 127) / 255;
+            // (a coverage too faint for the glow's alpha takes nothing)
+            if ca != 0 {
+                covered.push((y * w + x, 255 - ca));
+                (x0, x1, y0, y1) = (x0.min(x), x1.max(x), y0.min(y), y1.max(y));
             }
-            out[y as usize * w + x as usize] = (255 - left) as u8;
         }
+    }
+    // transparency left, 255 for none taken
+    let mut out = vec![255u8; w * h];
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "255 * 255 + 127 over 255 is at most 255: it fits a byte"
+    )]
+    let mut take = |index: usize, keep: u32| {
+        let left = &mut out[index];
+        *left = ((u32::from(*left) * keep + 127) / 255) as u8;
+    };
+    let stride = isize::try_from(w).unwrap_or(isize::MAX);
+    for &(ox, oy) in &offsets {
+        let (ox, oy) = (ox as isize, oy as isize);
+        // every covered pixel stays in the layer (the text is drawn inside
+        // a margin of the ring's radius): no test on each
+        let inside = !covered.is_empty()
+            && x0.checked_add_signed(ox).is_some()
+            && y0.checked_add_signed(oy).is_some()
+            && x1.checked_add_signed(ox).is_some_and(|x| x < w)
+            && y1.checked_add_signed(oy).is_some_and(|y| y < h);
+        let delta = oy.wrapping_mul(stride).wrapping_add(ox);
+        for &(index, keep) in &covered {
+            if inside {
+                take(index.wrapping_add_signed(delta), keep);
+            } else if let (Some(x), Some(y)) = (
+                (index % w).checked_add_signed(ox),
+                (index / w).checked_add_signed(oy),
+            ) && x < w
+                && y < h
+            {
+                take(y * w + x, keep);
+            }
+        }
+    }
+    for left in &mut out {
+        *left = 255 - *left;
     }
     out
 }
@@ -1631,6 +1666,150 @@ mod tests {
         assert_eq!(theme_glow_size(64.0), 64);
         assert_eq!(theme_glow_size(900.0), MAX_GLOW_SIZE);
         assert_eq!(theme_glow_size(f32::INFINITY), MAX_GLOW_SIZE);
+    }
+
+    /// `glow_alpha` as it was first written (each pixel of the layer takes
+    /// the copies of the ring that reach it): the layer the scattered
+    /// version must give to the last byte.
+    fn glow_alpha_reference(
+        coverage: &[u8],
+        (width, height): (usize, usize),
+        size: i32,
+        alpha: u8,
+        cross: bool,
+    ) -> Vec<u8> {
+        let mut offsets: Vec<(i32, i32)> = Vec::new();
+        if cross {
+            offsets.extend([(1, 0), (0, 1), (-1, 0), (0, -1)]);
+        } else {
+            let (mut dx, mut dy) = (-size, -size);
+            offsets.push((dx, dy));
+            for _ in 0..2 * size {
+                dx += 1;
+                offsets.push((dx, dy));
+            }
+            for _ in 0..2 * size {
+                dy += 1;
+                offsets.push((dx, dy));
+            }
+            for _ in 0..2 * size {
+                dx -= 1;
+                offsets.push((dx, dy));
+            }
+            for _ in 0..2 * size {
+                dy -= 1;
+                offsets.push((dx, dy));
+            }
+        }
+        let opacity = u32::from(alpha);
+        let mut out = vec![0u8; width * height];
+        for row in 0..height {
+            for col in 0..width {
+                let mut left: u32 = 255;
+                for &(ox, oy) in &offsets {
+                    let source = col
+                        .checked_add_signed(-(ox as isize))
+                        .zip(row.checked_add_signed(-(oy as isize)));
+                    let Some((sx, sy)) = source.filter(|&(sx, sy)| sx < width && sy < height)
+                    else {
+                        continue;
+                    };
+                    let covered = u32::from(coverage[sy * width + sx]);
+                    if covered == 0 {
+                        continue;
+                    }
+                    let taken = (covered * opacity + 127) / 255;
+                    left = (left * (255 - taken) + 127) / 255;
+                    if left == 0 {
+                        break;
+                    }
+                }
+                out[row * width + col] = u8::try_from(255 - left).unwrap();
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn glow_layer_is_the_ring_of_copies_of_the_reference() {
+        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut below = move |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        for round in 0..60 {
+            let width = 1 + usize::try_from(below(70)).unwrap();
+            let height = 1 + usize::try_from(below(24)).unwrap();
+            // sparse like a text, with every coverage level, or dense
+            let density = [3, 8, 2, 1][round % 4];
+            let cov: Vec<u8> = (0..width * height)
+                .map(|_| {
+                    if below(16) < density {
+                        u8::try_from(below(256)).unwrap()
+                    } else {
+                        0
+                    }
+                })
+                .collect();
+            let size = 1 + i32::try_from(below(4)).unwrap();
+            let alpha = [255, 128, 77, 3, 0][round % 5];
+            for cross in [false, true] {
+                assert_eq!(
+                    glow_alpha(&cov, width, height, size, alpha, cross),
+                    glow_alpha_reference(&cov, (width, height), size, alpha, cross),
+                    "{width}x{height} size {size} alpha {alpha} cross {cross}"
+                );
+            }
+        }
+        assert_eq!(glow_alpha(&[], 0, 0, 2, 255, false), Vec::<u8>::new());
+    }
+
+    /// The bake of one text list row's glow at 1080p (about 700 x 50
+    /// pixels of coverage, a fifth of them covered, glow size 2) with the
+    /// scattered version and the reference. For instruction counts under
+    /// qemu (`tools/guard/guard.py insn`, key `glow_alpha`): `BENCH_N`
+    /// bakes (1 by default; the count of one bake is the run with 1 minus
+    /// the run with 0), `BENCH_MODE=reference` the reference's.
+    #[test]
+    #[ignore = "benchmark"]
+    fn bench_glow_alpha() {
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1);
+        let reference = std::env::var("BENCH_MODE").is_ok_and(|m| m == "reference");
+        let (width, height) = (700usize, 50usize);
+        // strokes of a few pixels, as the glyphs of a line of text
+        let cov: Vec<u8> = (0..width * height)
+            .map(|i| {
+                let (col, row) = (i % width, i / width);
+                if (10..38).contains(&row) && col % 14 < 5 && (col / 14 + row) % 3 != 0 {
+                    255
+                } else if (10..38).contains(&row) && col % 14 == 5 {
+                    96
+                } else {
+                    0
+                }
+            })
+            .collect();
+        let start = std::time::Instant::now();
+        let mut sum = 0u64;
+        for _ in 0..n {
+            let layer = if reference {
+                glow_alpha_reference(&cov, (width, height), 2, 255, false)
+            } else {
+                glow_alpha(&cov, width, height, 2, 255, false)
+            };
+            sum += layer.iter().map(|&v| u64::from(v)).sum::<u64>();
+        }
+        if n > 0 {
+            println!(
+                "glow bake: {:.2} ms per row ({sum})",
+                start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+            );
+        }
     }
 
     #[test]

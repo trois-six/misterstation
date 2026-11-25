@@ -87,6 +87,7 @@ BENCHES = [
     ("half/hypermax", "bench_half_hypermax", {}),
     ("menu/carbon", "bench_carbon_menu", {}),
     ("knulli/row", "bench_knulli_row", {}),
+    ("glow_alpha", "bench_glow_alpha", {}),
     ("static_frame", "bench_static_frame", {}),
     ("triangles", "bench_triangles", {"BENCH_SPANS_ONLY": "1"}),
     ("video_update/rgba", "bench_video_update", {}),
