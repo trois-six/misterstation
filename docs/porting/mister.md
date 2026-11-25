@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T15:00:00Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T12:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -21,6 +21,9 @@ sources:
   - { id: main-gun, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/input.cpp", title: "Main_MiSTer input.cpp at ac2e102 (light gun quirks)" }
   - { id: kernel-guncon2, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/2917c67b8d70df39c7b4992543597bdf0ae3340c/drivers/hid/hid-guncon2.c", title: "MiSTer Linux hid-guncon2.c" }
   - { id: kernel-guncon3, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/2917c67b8d70df39c7b4992543597bdf0ae3340c/drivers/hid/hid-guncon3.c", title: "MiSTer Linux hid-guncon3.c" }
+  - { id: bato-hotkeys, resource: "https://github.com/batocera-linux/batocera.linux/blob/master/python-src/batocera-launch/resources/hotkeys.keys", title: "Batocera hotkeys.keys (the default HOTKEY combos)" }
+  - { id: bato-evmapy, resource: "https://github.com/batocera-linux/batocera.linux/blob/master/python-src/batocera-launch/batocera_launch/devices/evmapy.py", title: "Batocera evmapy.py (how a hotkey combo is armed)" }
+  - { id: evmapy-source, resource: "https://github.com/kempniu/evmapy/blob/bd65338c236cd30b4f2d7835733ea5d6b108b75d/evmapy/source.py", title: "evmapy source.py (when a combo fires)" }
 ---
 
 # Scope
@@ -305,6 +308,61 @@ and, the first time only, the writes (128 bytes per map, 16 per
 `.CFG`). The `<gun type>` entries add a dozen strings to the parsed
 `gamesdb.xml`.
 
+## Leaving a core with the pad (open: blocked by Main's grab)
+
+Batocera's HOTKEY + START ends the running game. The wanted MiSTer
+version, `hotkey + Start` on any pad or gun ending the core and loading
+the menu core, **cannot be built on reading the devices**, which is what
+its design assumed. Findings of 2026-11-25:
+
+* **Batocera**: `hotkeys.keys` binds `["hotkey", "start"]` to `KEY_EXIT`
+  (exit the emulator), `["hotkey", "b"]` to `KEY_MENU` (the emulator's
+  menu: RetroArch's), `["hotkey", "a"]` to the control center, `x` and
+  `y` to the state load and save[^bato-hotkeys]. `evmapy` fires an
+  action with several triggers (mode `all`) on the press that completes
+  the set, whatever the order, with no hold; releasing the hotkey before
+  the second button arms nothing. The pad's `hotkey` input is the
+  `es_input.cfg` one; when it shares its code with another input
+  (Select as hotkey: the ES configuration's question), the second name is
+  an alias of the first, and a trigger that names one code twice is
+  dropped[^bato-evmapy][^evmapy-source]. A gun's only default action
+  is `left + right + middle` held 2 s.
+* **Main grabs every input device while a core runs.** `input_switch(1)`
+  (`video_fb_enable(0)`, every core start) and the initial `grabbed = 1`
+  put `EVIOCGRAB` on every `/dev/input/event*` Main opened, and
+  `input_switch(-1)` keeps it while the OSD is visible; only the menu
+  core with the Linux framebuffer shown ungrabs
+  (`input_switch(0)`)[^main-input][^main-video]. A grab is exclusive: the
+  other readers of the node get nothing, not even through
+  `EVIOCSMASK`. Checked on a uinput device: with no grab two readers
+  each got both events; with one reader grabbing, the other got none.
+  MiSTerStation's own `grabbed_by_other` probe relies on the same
+  exclusivity. So a watcher opening the pads and guns while the core
+  runs sees no press, and there is no other descriptor to read them from
+  (the joystick node and hidraw are no better: hidraw would need each
+  device's report layout and wake for every report).
+* What does see the presses is Main: its OSD combo
+  (`SYS_BTN_OSD_1` / `SYS_BTN_OSD_2`, two different codes make a combo),
+  and Main tells only that the OSD opened (`/tmp/OSD_VISIBLE`, written
+  with `log_file_entry=1` only, [`MiSTer.ini` setting](../MISTER.md)).
+  The conversion's `HotkeyCombo` already puts the OSD on hotkey + Start
+  for a pad whose hotkey is Select, which is the combo of Batocera's
+  exit, not of its menu.
+
+Owner decisions needed, nothing of this is built: (a) exit through the
+OSD: hotkey + Start (or Select + Start) stays Main's OSD combo and
+MiSTerStation, watching `/tmp/OSD_VISIBLE` on the inotify it already has
+on `/tmp`, loads the menu core as soon as it reads `1` (no new
+descriptor, no wake-up beyond the OSD's; the OSD shows for the time Main
+takes to draw and the load starts; needs `log_file_entry=1` in
+`MiSTer.ini`, which MiSTerStation would set; Batocera's menu combo
+(hotkey + B) then has no equivalent, the OSD being the exit); (b) a
+change to Main_MiSTer (an OSD-like map entry that loads `menu.rbf`, or
+one that writes a file), the one clean way to have both combos at no
+run-time cost; (c) a user-space proxy (grab each device, re-inject it
+through uinput): rejected, it doubles every event of a gun's ABS stream
+through the 800 MHz cores and changes the device Main sees.
+
 ## Other light guns
 
 Every gun Main_MiSTer gives a light gun quirk is set up the same way on
@@ -427,3 +485,6 @@ costs and board measurements: [zipped games](mister-unpack.md).
 [^main-gun]: Main_MiSTer input.cpp at ac2e102 (light gun quirks)
 [^kernel-guncon2]: MiSTer Linux hid-guncon2.c
 [^kernel-guncon3]: MiSTer Linux hid-guncon3.c
+[^bato-hotkeys]: Batocera hotkeys.keys (the default HOTKEY combos)
+[^bato-evmapy]: Batocera evmapy.py (how a hotkey combo is armed)
+[^evmapy-source]: evmapy source.py (when a combo fires)
