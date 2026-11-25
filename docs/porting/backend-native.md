@@ -1614,6 +1614,29 @@ ARMv7 (`cfg(neon_asm)`); other targets keep the interleaved loop of
   allocated by the first `GL_LINEAR` quad and kept with the other
   column buffers.
 
+**The same code without the assembly.** `cfg(neon_asm)` is not a
+feature: `.cargo/config.toml` sets `--cfg=neon_asm` in the `rustflags` of
+`armv7-unknown-linux-musleabihf` (and `-gnueabihf`); `build.rs` only
+declares it. Without it every kernel of `simd.rs` is its scalar twin and
+`linear::enabled()` is false, so `GL_LINEAR` quads take the interleaved
+loop of `rect_spans`, which is the safe version of the whole loop. To
+build that on the DE10-Nano, replace the target's flags from the
+environment (it replaces the config's, which is not merged):
+
+```sh
+CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUSTFLAGS="-C target-cpu=cortex-a9 --cfg=libc_unstable_musl_v1_2" \
+  CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
+  --target armv7-unknown-linux-musleabihf --no-default-features \
+  --features mister-linux-update,music,ffmpeg,sinden
+```
+
+and the default command of the verification list for the asm build.
+(The guard's test build adds `-C target-feature=+neon`: not needed
+without the assembly.) The benches `bench_half_batocera_slide`,
+`bench_half_art_book_slide` and `bench_half_carbon_slide` give the
+frame times of both builds; `bench_linear` and `bench_over` the per-quad
+and per-kernel ones.
+
 **Exactness.** Each kernel is tested against its scalar twin
 (`filter_windows_is_filter_window_scalar`,
 `lerp_tint_over_is_lerp_tint_over_scalar`, under qemu-arm with

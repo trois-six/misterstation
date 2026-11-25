@@ -16,6 +16,14 @@
 //! stable), hence `asm!`, which is stable: each loop is one assembly block
 //! working on pointers and a count, the tails in Rust.
 //!
+//! The same code without the assembly (the safe twins and the interleaved
+//! loops, to measure one against the other on the board): build without
+//! `--cfg=neon_asm`, which `.cargo/config.toml` sets for the ARMv7 targets
+//! (`build.rs` only declares it), by replacing the target's flags, e.g.
+//! `CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUSTFLAGS="-C
+//! target-cpu=cortex-a9 --cfg=libc_unstable_musl_v1_2"` (see "`GL_LINEAR`
+//! with NEON" in `docs/porting/backend-native.md`).
+//!
 //! Measured on the DE10-Nano (1920x1080 carbon system view): see
 //! `docs/research/mister-fpga-acceleration.md`.
 
@@ -343,6 +351,7 @@ fn filter(
     }
     for (w, o) in w.iter().zip(out) {
         let filtered = match average {
+            None if windows.wide => filter_window_wide_scalar(w, row),
             None => filter_window_scalar(w, row),
             Some(row1) => filter_window_averaged_scalar(w, row, row1),
         };
@@ -363,7 +372,18 @@ pub(super) fn filter_window_averaged_scalar(w: &Window, row0: &[u32], row1: &[u3
 /// each channel of the texels `row[base + a]` and `row[base + b]` by the
 /// lane's weight. Panics when the window reaches past `row`.
 pub(super) fn filter_window_scalar(w: &Window, row: &[u32]) -> [u8; 32] {
-    let texels = &row[w.base as usize..];
+    filter_window_span(w, row, 16)
+}
+
+/// [`filter_window_scalar`] of a wide window: its taps index 32 texels.
+pub(super) fn filter_window_wide_scalar(w: &Window, row: &[u32]) -> [u8; 32] {
+    filter_window_span(w, row, 32)
+}
+
+/// The window's `span` texels from its base (`vtbl` gives 0 for a tap
+/// past them, which no window built by `Setup::fill` has: the twin panics).
+fn filter_window_span(w: &Window, row: &[u32], span: usize) -> [u8; 32] {
+    let texels = &row[w.base as usize..][..span];
     let mut out = [0; 32];
     for j in 0..8 {
         let a = texels[usize::from(w.a[j])].to_le_bytes();
@@ -407,7 +427,7 @@ pub(super) fn lerp_tint_store(
     wy: u8,
     tint: Option<[u8; 4]>,
 ) {
-    debug_assert!(tint.is_none_or(|k| k[3] == 255));
+    assert!(tint.is_none_or(|k| k[3] == 255), "an opaque tint");
     lerp_rows(dst, h0, h1, wy, tint, true);
 }
 
@@ -787,6 +807,12 @@ mod neon {
         // of `out` (`4 * n`); `vld2.32` and `vst1.32` without an
         // alignment hint take any alignment of normal memory; `&mut` and
         // `&` slices don't overlap; only the listed registers are written.
+        //
+        // No safe alternative: the 32-bit ARM NEON intrinsics are unstable,
+        // and LLVM's loop for the same average (`average_rows_scalar`)
+        // took 17 instructions a pixel (a byte-per-lane form 29) against
+        // this loop's 2 (qemu-arm counts; to be measured on the board
+        // against the build without `neon_asm`).
         unsafe {
             asm!(
                 "1:",
@@ -1092,8 +1118,8 @@ mod neon {
     /// by texel, `(a + b) >> 1` per channel).
     ///
     /// Panics unless `out` holds as many entries as there are windows (at
-    /// least one) and every window's 16 texels are in `row` (and in
-    /// `average`'s).
+    /// least one) and every window's texels (16 from its base, 32 for
+    /// wide windows) are in `row` (and in `average`'s).
     ///
     /// `opaque`: only the three color planes are filtered and written (the
     /// first 24 bytes of each entry: the alpha plane is left as it is).
@@ -1110,13 +1136,23 @@ mod neon {
         assert!(average.is_none_or(|r| windows.reach <= r.len()));
         let (w, o, r) = (windows.windows.as_ptr(), out.as_mut_ptr(), row.as_ptr());
         // SAFETY: each iteration reads one window (32 bytes, `n` of them),
-        // the 16 texels from its base (in `row` and in `average`, checked
-        // above: `reach` is the furthest window's end, saturated, or
-        // `usize::MAX` after a `fill` that unwound, which no row
-        // satisfies) and writes one entry of `out` (`n` of them); the next
-        // window's base is read only while one is left; `pld` never
-        // faults; `&mut` and `&` slices don't overlap; only the listed
-        // registers are written (d8-d15 are saved by the compiler).
+        // the 16 texels from its base (32 for a wide window: `windows.wide`,
+        // the arms with `vld4.8` of d8-d15) in `row` and in `average`,
+        // checked above: `reach` is the furthest window's end (`base` + 16,
+        // or `base` + 32 when wide, as `Windows::fill` measures it),
+        // saturated, or `usize::MAX` after a `fill` that unwound, which no
+        // row satisfies; it writes one entry of `out` (`n` of them); the
+        // next window's base is read only while one is left; a tap past the
+        // texels loaded picks 0 (`vtbl`) or keeps the register (`vtbx`),
+        // reading nothing; `pld` never faults; `&mut` and `&` slices don't
+        // overlap; only the listed registers are written (d8-d15 are saved
+        // by the compiler).
+        //
+        // No safe alternative: the 32-bit ARM NEON intrinsics are unstable,
+        // and the safe loop (`filter_window_scalar`, per window) is a gather
+        // of two texels per column that LLVM does not vectorize (measured
+        // 40 to 100 ns a pixel on the DE10-Nano against 14 for the nearest
+        // loop, "`GL_LINEAR` with NEON" in `docs/porting/backend-native.md`).
         //
         // The loops: the three planes (`opaque`) or four, along one row or
         // the average of two (`vhadd` of the texels loaded, before the
@@ -1364,6 +1400,15 @@ mod neon {
         // only write them); `pld` never faults; `&mut` and `&` slices
         // don't overlap; only the listed registers are written (d8-d12
         // are saved by the compiler).
+        //
+        // No safe alternative: the 32-bit ARM NEON intrinsics are unstable,
+        // and the safe loop (`lerp_tint_over_scalar`, `lerp_tint_store_scalar`,
+        // the interleaved bytes' passes of `rect_spans`) measured 1.6 to 2
+        // times the NEON loop's time on the DE10-Nano ("`GL_LINEAR` with
+        // NEON" in `docs/porting/backend-native.md`: 53.9 to 89.7 ns a
+        // pixel interleaved against 29.2 to 47.5 NEON); the stores and
+        // averages added here are the same loop's arms, to be measured on
+        // the board against the build without `neon_asm`.
         //
         // Loops rather than one with a white tint (`mul255(x, 255)` is x,
         // bit for bit): the tint's 12 instructions per 8 pixels cost 2.4 ns
@@ -1639,10 +1684,16 @@ mod tests {
     /// Random windows: bases anywhere in the row, taps anywhere in the
     /// window, any weights, 0 included.
     fn windows(rng: &mut Rng, count: usize, row_len: usize) -> Windows {
+        windows_of(rng, count, row_len, false)
+    }
+
+    /// [`windows`], wide ones (taps 0 to 31) if `wide`.
+    fn windows_of(rng: &mut Rng, count: usize, row_len: usize, wide: bool) -> Windows {
+        let span: u8 = if wide { 32 } else { 16 };
         let mut windows = Windows::default();
-        windows.fill(false, |w| {
+        windows.fill(wide, |w| {
             for _ in 0..count {
-                let base = rng.next() % (row_len as u32 - 15);
+                let base = rng.next() % (row_len as u32 - u32::from(span - 1));
                 let mut lanes = [[0u8; 8]; 3];
                 for lane in &mut lanes {
                     for x in lane.iter_mut() {
@@ -1655,13 +1706,64 @@ mod tests {
                 }
                 w.push(Window::new(
                     base,
-                    a.map(|x| x % 16),
-                    b.map(|x| x % 16),
+                    a.map(|x| x % span),
+                    b.map(|x| x % span),
                     weights,
                 ));
             }
         });
         windows
+    }
+
+    /// Wide windows (taps 0 to 31, `vtbl` then `vtbx`): the scalar twin,
+    /// with and without the alpha plane, whatever the row's length.
+    #[test]
+    fn wide_filter_windows_are_filter_window_wide_scalar() {
+        let mut rng = Rng(0x7AB1_E5ED_0000_0009);
+        for count in [1, 2, 7, 8, 9, 31, 240] {
+            for row_len in [32, 33, 40, 961] {
+                let row = rng.pixels(row_len);
+                let windows = windows_of(&mut rng, count, row_len, true);
+                assert!(windows.wide());
+                for opaque in [false, true] {
+                    let mut out = vec![[0xA5; 32]; count + 1];
+                    filter(&windows, &row, None, &mut out, opaque);
+                    let n = if opaque { 24 } else { 32 };
+                    for (i, w) in windows.get().iter().enumerate() {
+                        let want = filter_window_wide_scalar(w, &row);
+                        assert_eq!(out[i][..n], want[..n], "{count} {row_len} {i} {opaque}");
+                        assert_eq!(out[i][n..], [0xA5; 32][n..], "alpha {count} {row_len} {i}");
+                    }
+                    assert_eq!(out[count], [0xA5; 32], "written past the windows");
+                }
+            }
+        }
+    }
+
+    /// A wide window reads 32 texels from its base: a row ending at base +
+    /// 32 holds it, one texel less does not.
+    #[test]
+    fn wide_filter_windows_check_the_row() {
+        let mut windows = Windows::default();
+        windows.fill(true, |w| w.push(Window::new(5, [31; 8], [30; 8], [128; 8])));
+        let row: Vec<u32> = (0..37).collect();
+        let mut out = [[0; 32]; 1];
+        filter_windows(&windows, &row, &mut out);
+        assert_eq!(out[0], filter_window_wide_scalar(&windows.get()[0], &row));
+        let short = std::panic::catch_unwind(|| {
+            let mut windows = Windows::default();
+            windows.fill(true, |w| w.push(Window::new(5, [31; 8], [30; 8], [128; 8])));
+            filter_windows(&windows, &row[..36], &mut [[0; 32]; 1]);
+        });
+        assert!(short.is_err(), "a row of base + 31 texels was accepted");
+    }
+
+    /// The narrow twin indexes 16 texels only, as `vtbl` of two registers.
+    #[test]
+    #[should_panic(expected = "index out of bounds")]
+    fn the_narrow_twin_does_not_read_past_16_texels() {
+        let row: Vec<u32> = (0..64).collect();
+        filter_window_scalar(&Window::new(0, [16; 8], [0; 8], [0; 8]), &row);
     }
 
     #[test]

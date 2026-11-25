@@ -246,6 +246,15 @@ mod tests {
         Blend, DisplayList, DrawCmd, Primitive, Rect, Texture, TextureRef, TextureType, Vertex,
     };
 
+    /// Every channel of `got` is within `steps` of `bilinear`'s.
+    fn assert_within(got: &[u32], bilinear: &[u32], steps: u8, round: u32) {
+        for (&g, &b) in got.iter().zip(bilinear) {
+            for (g, b) in g.to_le_bytes().into_iter().zip(b.to_le_bytes()) {
+                assert!(g.abs_diff(b) <= steps, "round {round}");
+            }
+        }
+    }
+
     /// `average` is `lerp_texel` at the weight 128, for every pair of
     /// channel values (each byte of the packed texels at once).
     #[test]
@@ -414,14 +423,7 @@ mod tests {
                 // loop ([`super::linear`]) of a half-size frame averages
                 // the rows of an image two texel rows per pixel row first:
                 // at most two steps per channel from them.
-                for (&g, &b) in got.iter().zip(&bilinear) {
-                    for (g, b) in g.to_le_bytes().into_iter().zip(b.to_le_bytes()) {
-                        assert!(
-                            g.abs_diff(b) <= 2,
-                            "round {round}: {size:?} at {x0},{y0} {du},{dv}"
-                        );
-                    }
-                }
+                assert_within(&got, &bilinear, 2, round);
                 if !cfg!(neon_asm) {
                     assert!(got == bilinear, "round {round}");
                 }
