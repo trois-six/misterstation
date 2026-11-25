@@ -84,6 +84,7 @@ BENCHES = [
     ("spans/game grid", "bench_spans", {"BENCH_SPANS_ONLY": "1", "BENCH_SCENE": "game grid"}),
     ("half/carousel", "bench_half_frame", {}),
     ("half/carbon slide", "bench_half_carbon_slide", {}),
+    ("half/hypermax", "bench_half_hypermax", {}),
     ("menu/carbon", "bench_carbon_menu", {}),
     ("knulli/row", "bench_knulli_row", {}),
     ("static_frame", "bench_static_frame", {}),

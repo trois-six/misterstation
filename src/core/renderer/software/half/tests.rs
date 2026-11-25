@@ -1258,6 +1258,169 @@ fn half_carousel() -> DisplayList {
     DisplayList::from_cmds(&cmds)
 }
 
+/// The system view of Hypermax-Plus-PixN at 1920x1080 (one frame of the
+/// theme sweep's dump, its animations at one moment; the textures are the
+/// size they are drawn at, as ES loads them): the wallpaper scaled by 1.17
+/// (an opaque image), two full-screen overlays (half of the first one
+/// transparent, most of the second one translucent), the boxer turned by
+/// -5.5 degrees (a 624x1080 image, two thirds transparent, `GL_NEAREST`),
+/// the carousel wheel's ten translucent logos (357x178, `GL_LINEAR`, each
+/// turned a little more), the system's logo turned by -4 degrees (539x181),
+/// a rotated line of text (an alpha image, `GL_LINEAR`) and the console's
+/// picture.
+#[allow(
+    clippy::too_many_lines,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    reason = "a scene of synthetic images and one command per layer"
+)]
+fn half_hypermax() -> DisplayList {
+    let (w, h) = (1920, 1080);
+    let mut state = 0x7E57_ED05u32;
+    let mut rng = move || {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state
+    };
+    let mut image = |tw: u32, th: u32, alpha: &dyn Fn(u32, u32, u32) -> u8| {
+        let data: Vec<u8> = (0..tw * th)
+            .flat_map(|i| {
+                let mut texel = rng().to_le_bytes();
+                texel[3] = alpha(i % tw, i / tw, texel[3].into());
+                texel
+            })
+            .collect();
+        Texture::new(TextureType::Rgba, true, false, tw, th, Some(&data))
+    };
+    let wallpaper = image(1920, 1080, &|_, _, _| 255);
+    // `player.png`: half of it transparent, the rest translucent
+    let player = image(1920, 1080, &|x, y, r| {
+        if (x / 64 + y / 64) % 2 == 0 {
+            0
+        } else {
+            (r % 200) as u8 + 20
+        }
+    });
+    // `fondos/batocera.png`: a vignette, translucent but for a few runs
+    let fondo = image(1920, 1080, &|x, y, r| {
+        let (dx, dy) = (
+            (x as i32 - 960).unsigned_abs(),
+            (y as i32 - 540).unsigned_abs(),
+        );
+        match (dx * 255 / 960).max(dy * 255 / 540) {
+            0..=60 => 0,
+            m => (m / 2 + r % 8).min(255) as u8,
+        }
+    });
+    // a figure on a transparent box, soft edges
+    let boxer = image(624, 1080, &|x, y, r| match (x * 7 / 624, y * 9 / 1080) {
+        (0 | 6, _) | (_, 0) => 0,
+        (1 | 5, _) => r as u8,
+        _ => 255,
+    });
+    let logo = image(357, 178, &|x, y, r| match (x * 7 / 357, y * 9 / 178) {
+        (0 | 6, _) | (_, 0) => 0,
+        (1 | 5, _) | (_, 1) => r as u8,
+        _ => 255,
+    });
+    let system = image(539, 181, &|x, y, r| match (x * 5 / 539, y * 5 / 181) {
+        (0, _) | (_, 0) => 0,
+        (1, 1) => r as u8,
+        _ => 255,
+    });
+    let console = image(480, 261, &|x, y, r| {
+        if (x + y) % 9 < 3 { 0 } else { r as u8 | 0x80 }
+    });
+    let text_data: Vec<u8> = (0..360 * 43u32)
+        .map(|i| {
+            if (i % 360) % 9 < 5 {
+                255
+            } else {
+                (i * 13).to_le_bytes()[0]
+            }
+        })
+        .collect();
+    let text = Texture::new(TextureType::Alpha, true, false, 360, 43, Some(&text_data));
+    let screen = Rect::new(0, 0, w, h);
+    // `quad`, turned by `deg` degrees about `center` (ES's transform: the
+    // angle in degrees, then sine and cosine in f32)
+    let turned = |tex: &TextureRef, center: Vec2, scale: f32, deg: f32, col: u32, smooth: bool| {
+        let size = Vec2::new(tex.width() as f32, tex.height() as f32) * scale;
+        let mut cmd = quad(0.0, 0.0, size.x, size.y, col, screen, Some(tex));
+        let (sin, cos) = deg.to_radians().sin_cos();
+        for v in &mut cmd.verts {
+            let d = v.pos - size * 0.5;
+            v.pos = center + Vec2::new(d.x * cos - d.y * sin, d.x * sin + d.y * cos);
+        }
+        let mut cmd = bounded(cmd.verts, screen, Some(tex));
+        cmd.smooth = smooth;
+        cmd
+    };
+    let full = |tex: &TextureRef| quad(0.0, 0.0, 1920.0, 1080.0, 0xFFFF_FFFF, screen, Some(tex));
+    let mut cmds = vec![
+        quad(
+            0.0,
+            0.0,
+            2240.0,
+            1260.0,
+            0xFFFF_FFFF,
+            screen,
+            Some(&wallpaper),
+        ),
+        full(&player),
+        full(&fondo),
+        turned(
+            &boxer,
+            Vec2::new(225.0, 570.0),
+            1.08,
+            -5.5,
+            0xFFFF_FFFF,
+            false,
+        ),
+    ];
+    for i in 0..10 {
+        let t = i as f32 - 4.5;
+        let center = Vec2::new(1650.0 + t * t * 9.0, 540.0 + t * 93.0);
+        cmds.push(turned(&logo, center, 1.0, t * 9.0, 0xFFFF_FF80, true));
+    }
+    cmds.push(turned(
+        &system,
+        Vec2::new(740.0, 100.0),
+        1.0,
+        -4.0,
+        0xFFFF_FFFF,
+        false,
+    ));
+    cmds.push(turned(
+        &text,
+        Vec2::new(680.0, 930.0),
+        1.0,
+        -4.0,
+        0x0000_00FF,
+        true,
+    ));
+    cmds.push(quad(
+        960.0,
+        756.0,
+        480.0,
+        261.0,
+        0xFFFF_FFFF,
+        screen,
+        Some(&console),
+    ));
+    DisplayList::from_cmds(&cmds)
+}
+
+/// Half-size frames of [`half_hypermax`], as [`bench_half_frame`] does
+/// (`tools/guard/guard.py insn`, key `half/hypermax`; `BENCH_N=<frames>`).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_hypermax() {
+    bench_half_list(&half_hypermax());
+}
+
 /// Half-size frames of [`half_carousel`], every frame a whole half-size
 /// repaint, on one thread. For instruction counts under qemu
 /// (`tools/guard/guard.py insn`, key `half/carousel`): `BENCH_N=<frames>`
@@ -1265,12 +1428,18 @@ fn half_carousel() -> DisplayList {
 #[test]
 #[ignore = "benchmark"]
 fn bench_half_frame() {
+    bench_half_list(&half_carousel());
+}
+
+/// The half-size frames of `list`, every frame a whole half-size repaint
+/// on one thread, timed.
+fn bench_half_list(list: &DisplayList) {
     let (w, h) = (1920, 1080);
     let n: u32 = std::env::var("BENCH_N")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(10);
-    let list = half_carousel();
+    super::super::triangle::NO_AFFINE.set(std::env::var_os("BENCH_NO_AFFINE").is_some());
     let screen = Screen::new(true, true);
     let mut backend = {
         let _lock = crate::core::test_lock::lock();
@@ -1279,10 +1448,10 @@ fn bench_half_frame() {
     // on this thread only (an instruction count sees all of the work)
     backend.test_bands = Some((band_rows(w / 2), u64::MAX));
     // the second large frame starts the motion
-    backend.render_list(&list, &DisplayList::new(), true);
+    backend.render_list(list, &DisplayList::new(), true);
     let start = std::time::Instant::now();
     for _ in 0..n {
-        backend.render_list(&list, &list, true);
+        backend.render_list(list, list, true);
     }
     if n > 0 {
         assert_eq!(backend.half_frames_shown(), (n, true));
