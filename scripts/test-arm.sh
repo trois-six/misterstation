@@ -5,7 +5,7 @@
 #
 # Usage: scripts/test-arm.sh [extra cargo arguments]
 #   The verification list runs it with the shipped feature set,
-#   `--features mister-linux-update,music,ffmpeg,sinden` (CLAUDE.md). With
+#   `--features mister-linux-update,music,ffmpeg` (CLAUDE.md). With
 #   `ffmpeg`, the static FFmpeg of scripts/build-ffmpeg-armv7.sh is linked:
 #   built on the first run (a few minutes) when FFMPEG_DIR is not set.
 set -eu

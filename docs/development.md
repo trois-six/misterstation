@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T19:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -42,6 +42,86 @@ oldest release the pinned dependencies build with) with the ARM targets
 aarch64-unknown-linux-gnu`), `cargo install cargo-zigbuild` and zig (`pip
 install ziglang`, which provides `python-zig`).
 
+## Private dependencies
+
+The Sinden light gun driver (feature `sinden`) is the `sinden-driver`
+crate, a **private** repository of the owner
+(`https://github.com/trois-six/sinden-driver`). Nothing of the default
+build, of clippy, of the test suite or of `just ci` needs it: it is
+compiled by the `sinden` feature alone, which is not a default feature
+and not part of `mister-system`.
+
+### Why not a git dependency
+
+Cargo resolves every dependency a manifest declares, *including an
+optional one whose feature is off*: with the crate as a
+`{ git = ..., optional = true }` dependency, `cargo check` (default
+features, `sinden` off) runs `git fetch` on the private URL and fails
+without access to it — with a `Cargo.lock`, without one, and with
+`--offline` (measured: a fresh `CARGO_HOME` and the URL made unreachable
+with `git config url.<unreachable>.insteadOf`). That broke every build,
+clippy run, test and `just ci` of anyone without access to the private
+repository, CI included. A path dependency on a sibling checkout fails
+the same way when the checkout is not there (cargo reads the manifest of
+an optional path dependency too), and `[patch]` does not apply to a path
+dependency.
+
+### How it is done
+
+`Cargo.toml` depends on `placeholder/sinden-driver`, an in-tree package
+named `sinden-driver`: the same name, version, dependencies and features
+as the private crate, no code. Every build resolves it; none compiles it
+(the feature is off), so a checkout of the private repository is needed
+by nobody. Compiling it (the `sinden` feature without the private crate)
+fails with what is missing (`compile_error!`).
+
+A build that wants the driver replaces the placeholder with a checkout of
+the private crate through cargo's **path override**:
+
+```sh
+cargo build --config=paths=["/path/to/sinden-driver"] --features sinden
+```
+
+The option goes **after** the subcommand: `cargo clippy` and
+`cargo zigbuild` are programs of their own that run cargo again and pass
+on what follows the subcommand, not the global options before it, so
+`cargo --config=... clippy` would check the placeholder.
+
+`scripts/sinden-driver.sh` finds that checkout — `$SINDEN_DRIVER_PATH`,
+else `./sinden-driver` (ignored by git), else `../sinden-driver` — and
+prints the option (`--config`) or the path (`--path`); `--optional`
+prints nothing instead of failing when there is none. The recipes use it:
+
+| Recipe | Without a checkout |
+|---|---|
+| `just verify-sinden` (clippy of the host and DE10-Nano sets, the Sinden tests) | fails, saying what is missing |
+| `just sinden-check` (in `just verify-host`) | `SKIPPED verify-sinden` |
+| `just verify-armv7`, `just build-mister` | the feature is left out, with a line saying so |
+
+Trade-offs of that choice:
+
+* no committed path or URL that has to exist, so a tree without the
+  private repository is complete and `cargo deny --locked` needs no git
+  source (`[sources] allow-git` is empty again);
+* a path override leaves `Cargo.lock` alone (it is applied after the
+  resolution), so the lock is the same with and without the driver and
+  `--locked` holds in both;
+* in exchange, `placeholder/sinden-driver/Cargo.toml` has to repeat the
+  private crate's `[features]`, `[dependencies]` **and**
+  `[dev-dependencies]`: a path override may not change the dependency
+  list cargo resolved, and cargo compares the two manifests, the
+  dev-dependencies of a local package included (nothing compiles those,
+  and they stay out of `Cargo.lock`). Cargo warns loudly ("path override
+  ... has altered the original list of dependencies") and `--locked`
+  fails when they drift, so a stale placeholder is noisy, not silent;
+  keep the two in sync (and the version, or the override is ignored and
+  the `compile_error!` fires).
+
+Moving to another commit of the driver is a `git pull` in the checkout
+(and the placeholder's manifest when its dependencies changed); the
+release workflow pins the commit it builds (`SINDEN_DRIVER_REF` in
+`.github/workflows/release.yml`).
+
 # 2. Feature flags
 
 | Flag | Effect |
@@ -57,7 +137,7 @@ install ziglang`, which provides `python-zig`).
 | `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
 | `vulkan` | Vulkan renderer |
 | `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...) |
-| `sinden` | Native Sinden light gun driver (the `sinden-driver` crate from crates.io), run only while a Sinden is plugged (see `porting/sinden.md`). Not a default feature, shipped on the DE10-Nano; `just verify-sinden` (in `just verify-host`) |
+| `sinden` | Native Sinden light gun driver (the private `sinden-driver` crate, see "Private dependencies"), run only while a Sinden is plugged (see `porting/sinden.md`). Not a default feature; `just verify-sinden` |
 | `mister-linux-update` | `mister-system` plus the Linux image and bootloader update (pure-Rust 7z) |
 | `pdf` | PDF manuals and magazines in the image viewer (hayro); PC and Raspberry Pi builds only |
 | `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`; `MISTERSTATION_PERF_TIMERS` adds the software renderer's timers, `MISTERSTATION_PERF_DUMP=n` logs every n-th frame's draw commands), see [the performance baseline](research/performance-baseline.md) |
@@ -95,17 +175,14 @@ cargo clippy --all-targets -- -D warnings
 cargo clippy --all-targets --no-default-features -- -D warnings
 cargo clippy --all-targets --no-default-features --features mister-linux-update,music -- -D warnings
 ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE=dbus,7z,cjk cargo test
-cargo clippy --all-targets --features sinden -- -D warnings   # just verify-sinden
-cargo clippy --all-targets --no-default-features --features mister-linux-update,music,sinden -- -D warnings
-cargo test --lib --features sinden sinden
 # DE10-Nano: just verify-armv7 build-mister
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo-zigbuild clippy --all-targets \
   --target armv7-unknown-linux-musleabihf --no-default-features \
-  --features mister-linux-update,music,ffmpeg,sinden -- -D warnings
-scripts/test-arm.sh --features mister-linux-update,music,ffmpeg,sinden
+  --features mister-linux-update,music,ffmpeg -- -D warnings
+scripts/test-arm.sh --features mister-linux-update,music,ffmpeg
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
   --target armv7-unknown-linux-musleabihf --no-default-features \
-  --features mister-linux-update,music,ffmpeg,sinden
+  --features mister-linux-update,music,ffmpeg
 # Raspberry Pi: just verify-aarch64 build-pi
 CARGO_ZIGBUILD_ZIG_PATH=python-zig FFMPEG_DIR=$PWD/target/ffmpeg/aarch64-unknown-linux-gnu \
   cargo-zigbuild clippy --all-targets --target aarch64-unknown-linux-gnu.2.17 \
@@ -178,7 +255,7 @@ net, not the gate, and **nothing runs on a push to main**.
 |---|---|---|---|
 | `ci.yml` | pull request | `changes` (paths filter), `docs` (`just docs`), `light` (`just ci`, the cheap guards included) | code change: 1 + 1 + 4 = **6**; documentation only: **2** |
 | `ci.yml` | by hand on main | the same, saving the dependency cache pull requests restore | ~10 (dependencies cold) |
-| `release.yml` | `v*` tag, or by hand | `host` (ES reference build, `just verify-host`), `armv7` (`just verify-armv7`, `just build-mister`), `aarch64` (`just verify-aarch64`, `just build-pi`), `features` (`just verify-features` under Xvfb), `msrv`, `menu` (menu core download, `just abi-fixture`), `guard` (`just guard`), `package` (tarballs, draft release) | ~55 + 60 + 50 + 35 + 12 + 1 + 110 + 2 = **~325** |
+| `release.yml` | `v*` tag, or by hand | `host` (ES reference build, `just verify-host`, the private Sinden crate checked out with `SINDEN_DRIVER_TOKEN`), `armv7` (`just verify-armv7`, `just build-mister`, that crate too), `aarch64` (`just verify-aarch64`, `just build-pi`), `features` (`just verify-features` under Xvfb), `msrv`, `menu` (menu core download, `just abi-fixture`), `guard` (`just guard`), `package` (tarballs, draft release) | ~55 + 60 + 50 + 35 + 12 + 1 + 110 + 2 = **~325** |
 
 Expected month for misterstation, with 30 pull requests (one run each on
 average, a third of them documentation only), 2 manual cache runs and
@@ -233,6 +310,14 @@ locally anyway.
   the `menu_tag` input) and check the ABI fixture against that tag.
   Without it the release ships without the menu core (`install.sh` keeps
   the installed one), with a warning.
+* **Private dependency**: `SINDEN_DRIVER_TOKEN` (set by the owner on
+  2026-11-25), a fine-grained token with "Contents: read" on sinden-driver, is
+  what the release workflow's host and DE10-Nano jobs use to
+  check the private crate out next to the tree (`sinden-driver/`, as the
+  menu core's token is used for misterstation-menu). Without it the
+  checkout and the feature are skipped with a warning, and the
+  release ships without the light gun driver; nothing else needs it (the
+  light `ci.yml` builds without the feature, as everyone does).
 * **Every job has a timeout**, and runs of the same pull request or ref
   cancel the one in progress.
 
@@ -670,7 +755,7 @@ scripts/dead-code-probe.sh --optional  # also every optional feature, built and 
 It copies the crate into `target/dead-code-probe/crate`, makes the copy a
 binary only (`src/lib.rs` becomes the root of `src/main.rs`), and runs
 `cargo check --bin misterstation` on it for the default build,
-`--no-default-features`, the DE10-Nano set (`mister-linux-update,music,ffmpeg,sinden`),
+`--no-default-features`, the DE10-Nano set (`mister-linux-update,music,ffmpeg`),
 the Raspberry Pi set (`gles,music,ffmpeg`) and `--profile test`. It prints
 each item reported dead in every shipping build that compiles its file
 (`file:line kind name`; a module gated to one build, such as

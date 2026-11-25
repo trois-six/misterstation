@@ -60,7 +60,7 @@ check() {
 }
 check default
 check none --no-default-features
-check armv7 --no-default-features --features mister-linux-update,music,ffmpeg,sinden
+check armv7 --no-default-features --features mister-linux-update,music,ffmpeg
 check aarch64 --no-default-features --features gles,music,ffmpeg
 check test --profile test
 if [ -n "$optional" ]; then

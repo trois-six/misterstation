@@ -1,7 +1,7 @@
 //! Native Sinden light gun driver (not part of ES; Batocera's
 //! EmulationStation relies on Sinden's own driver, run as a service).
 //!
-//! The driver itself is the `sinden-driver` crate (from crates.io, see
+//! The driver itself is the private `sinden-driver` crate (see
 //! `docs/porting/sinden.md`): the serial link, the V4L2
 //! camera, the border detection and the aim, one thread per gun. This
 //! module is MiSTerStation's integration: where the configuration is

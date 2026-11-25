@@ -1,15 +1,15 @@
 ---
 type: Porting Notes
 title: "Native Sinden light gun driver"
-description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the sinden-driver crate (crates.io): what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board."
+description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the private sinden-driver crate: what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board."
 tags: [porting, sinden, light-gun, mister, v4l2, serial, camera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T16:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T19:00:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
   - { id: spec-config, resource: ../research/sinden/05-configuration.md, title: "Sinden specification, part 05: configuration" }
-  - { id: crate, resource: https://github.com/trois-six/sinden-driver, title: "sinden-driver: the driver crate (MIT, crates.io), its README and its specification (docs/)" }
+  - { id: crate, resource: https://github.com/trois-six/sinden-driver, title: "sinden-driver (private): the driver crate, its README and its specification (docs/)" }
   - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: "Main_MiSTer input.cpp (Sinden USB identifiers)" }
   - { id: batocera-input, resource: batocera-input.md, title: "Batocera input porting notes (gun manager, Sinden border)" }
 ---
@@ -25,8 +25,8 @@ runs Sinden's own driver (a Mono program); MiSTerStation drives the gun
 itself, in Rust, so it works on MiSTer without Mono and without
 Main_MiSTer's scripts.
 
-Not part of ES. The driver is the `sinden-driver` crate[^crate] (MIT,
-published on crates.io), written from the specification in
+Not part of ES. The driver is the `sinden-driver` crate[^crate], a
+private repository of the owner, written from the specification in
 `docs/research/sinden/`[^spec] (whose maintained copy now lives in the
 crate's `docs/`). The code started here (`src/core/sinden/`,
 `src/core/sys/v4l2.rs`) and moved there; the crate also builds a
@@ -38,12 +38,14 @@ README.
 The specification was derived from analysis of the official Sinden
 driver, for interoperability with the user's own hardware. It describes
 behavior, protocols and formats, and the driver was written from it
-alone; sinden-driver is MIT, as MiSTerStation.
+alone. The crate was public (MIT, on crates.io) from 2026-11-23 to
+2026-11-25; at the request of Sinden's maker, whose living it is, it is
+private again and deleted from crates.io.
 
 The gun only answers a driver that knows two constant ASCII strings of
-the handshake[^spec-serial]. The crate carries them (`Keys::SINDEN`):
-there is no key file, nothing to provide, and MiSTerStation never names
-them.
+the handshake[^spec-serial]. The private crate carries them
+(`Keys::SINDEN`): there is no key file, nothing to provide, and
+MiSTerStation never names them.
 
 ## Configuration file
 
@@ -70,7 +72,7 @@ driver never starts on a Batocera installation.
 |---|---|
 | `src/core/sinden.rs` | the integration: the configuration path under the ES folder, the crate's `Service` created at the first Sinden (thread-local, like ES's singletons), `sync` from the gun manager's scan |
 | `src/core/gun_manager.rs`, `src/core/input_manager/sysfs.rs` | recognise a Sinden by its USB identifiers and keep one gun per Sinden in every build (the Sinden cores need it without the driver, see the [input notes](batocera-input.md)); with the feature, the gun manager calls `sinden::sync` with the Sindens' USB devices |
-| `Cargo.toml` | `sinden = ["dep:sinden-driver"]`: the crate without its command-line driver (`default-features = false`), from crates.io |
+| `Cargo.toml` | `sinden = ["dep:sinden-driver"]`: the crate without its command-line driver (`default-features = false`), through the placeholder package of `placeholder/sinden-driver` |
 
 ### Lifecycle (free when unused)
 
@@ -108,13 +110,18 @@ driver never starts on a Batocera installation.
 
 ### The dependency
 
-* `sinden-driver` comes from crates.io (`version = "0.1"` in
-  `Cargo.toml`, the exact release in `Cargo.lock`; cargo-deny checks its
-  licence and source like every other crate). `sinden` is **not** a
-  default feature and not part of `mister-system`; the DE10-Nano set
-  ships it (`just build-mister`, `just verify-armv7`), and `just
-  verify-sinden` (in `just verify-host`) lints the host sets with it and
-  runs the Sinden tests.
+* `sinden-driver` is a private repository of the owner, and `sinden` is
+  **not** a default feature and not part of `mister-system`: the default
+  build, clippy, the test suite and `just ci` compile without it and need
+  no access to it. `Cargo.toml` depends on `placeholder/sinden-driver`, a
+  package that stands in for the crate (same name, version, dependencies
+  and features, no code) because cargo resolves an optional dependency
+  even with its feature off; a build with the feature replaces it with a
+  checkout of the private crate through cargo's path override
+  (`scripts/sinden-driver.sh`, `just verify-sinden`, `just verify-armv7`,
+  `just build-mister`). Why, and the trade-offs: "Private dependencies"
+  in the [development guide](../development.md) (the
+  `SINDEN_DRIVER_TOKEN` secret of the release workflow).
 * The crate's own unsafe code (the raw `ioctl` and the capture buffers'
   mappings) is counted by its own allow-list test. Here, nothing changed
   in `tests/unsafe_allowlist.rs`: the driver never added unsafe code to
@@ -163,9 +170,8 @@ that gives a position brings the full rate back at once (for the next 30
 processed frames at least after an activity). A gun raised to the screen
 is found within a quarter of a second, a trigger press within a frame.
 This is in the crate (`Session::is_idle`, `AutoExposure::IDLE_MISSES`,
-sinden-driver's `docs/architecture.md` § 2.1), released in 0.1.2
-(2026-11-25), which `Cargo.lock` takes; 0.1.1 always decoded at the
-mode's rate.
+sinden-driver's `docs/architecture.md` § 2.1), from its 0.1.2; 0.1.1
+always decoded at the mode's rate.
 
 The driver's messages reach the log: `core::log` let through the records
 of the crate's own target (`sinden_driver`: the gun found, its firmware
@@ -214,6 +220,6 @@ it dropped with the other dependencies' before.
 [^spec]: Sinden Lightgun driver specification
 [^spec-serial]: Sinden specification, part 01: serial protocol
 [^spec-config]: Sinden specification, part 05: configuration
-[^crate]: sinden-driver: the driver crate (MIT, crates.io), its README and its specification (docs/)
+[^crate]: sinden-driver (private): the driver crate, its README and its specification (docs/)
 [^main-input]: Main_MiSTer input.cpp (Sinden USB identifiers)
 [^batocera-input]: Batocera input porting notes (gun manager, Sinden border)

@@ -53,15 +53,18 @@ ffmpeg = ["dep:cc"]
 # Native MiSTer Linux system integration (src/app/mister/system): the
 # system menus' network, INI, information... support. Enabled for the
 # DE10-Nano build (`--no-default-features --features
-# mister-linux-update,music,ffmpeg,sinden`, `mister-linux-update` enabling it);
+# mister-linux-update,music,ffmpeg`, `mister-linux-update` enabling it);
 # pure Rust on libc and rustix, no new dependency.
 mister-system = []
 # Native Sinden light gun driver: the sinden-driver crate (the gun's
-# serial link, its camera through V4L2 and the border detection),
+# serial link, its camera through V4L2 and the border detection; a
+# private repository, so not a default feature and not part of
+# `mister-system`: see docs/development.md "Private dependencies"),
 # started by core::sinden while a Sinden is plugged (nothing loaded, no
 # thread, no descriptor otherwise). Pure Rust on rustix, ring (already
-# linked) and zune-jpeg (already built by `image`). Shipped in the
-# DE10-Nano build (`just build-mister`).
+# linked) and zune-jpeg (already built by `image`). The DE10-Nano
+# release adds it when the private crate is there
+# (scripts/sinden-driver.sh, `just build-mister`).
 sinden = ["dep:sinden-driver"]
 # Linux image and bootloader update of the native updater
 # (src/app/mister/system/update/linux.rs): reads MiSTer's
@@ -139,8 +142,12 @@ lewton = { version = "0.10", optional = true }
 claxon = { version = "0.4", optional = true }
 hayro = { version = "0.8", optional = true }
 # The Sinden light gun driver (feature `sinden`), the library without its
-# command-line driver.
-sinden-driver = { version = "0.1", default-features = false, optional = true }
+# command-line driver. A private repository, which cargo would fetch even
+# with the feature off: the path is a placeholder that every build
+# resolves and none compiles, replaced by a checkout of the private crate
+# through cargo's path override (placeholder/sinden-driver/Cargo.toml,
+# scripts/sinden-driver.sh, docs/development.md "Private dependencies").
+sinden-driver = { path = "placeholder/sinden-driver", default-features = false, optional = true }
 
 [build-dependencies]
 pkg-config = { version = "0.3", optional = true }

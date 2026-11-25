@@ -14,7 +14,7 @@ export CARGO_ZIGBUILD_ZIG_PATH := env("CARGO_ZIGBUILD_ZIG_PATH", "python-zig")
 
 # The shipped feature sets: DE10-Nano, Raspberry Pi, and the Pi tests
 # under qemu (gles left out: its SDL2 cannot be loaded there).
-mister_features := "mister-linux-update,music,ffmpeg,sinden"
+mister_features := "mister-linux-update,music,ffmpeg"
 pi_features := "gles,music,ffmpeg"
 pi_test_features := "music,ffmpeg"
 
@@ -24,8 +24,8 @@ mister_host_features := "mister-linux-update,music"
 # Every optional feature but cec-rpi (the Pi firmware's libraries) and
 # sdl-bundled (SDL built from source); the tests run with the ones that
 # work on a PC (GL and Vulkan through Mesa, offscreen).
-all_features := "sdl,gl,vulkan,gl14,gles1,cec,vlc,omxplayer,pdf,perf-stats,ffmpeg,mister-linux-update,sinden"
-all_test_features := "sdl,gl,vulkan,cec,vlc,pdf,ffmpeg,mister-linux-update,sinden"
+all_features := "sdl,gl,vulkan,gl14,gles1,cec,vlc,omxplayer,pdf,perf-stats,ffmpeg,mister-linux-update"
+all_test_features := "sdl,gl,vulkan,cec,vlc,pdf,ffmpeg,mister-linux-update"
 
 # What the verification environment must provide: a test that would skip
 # for lack of one of these fails instead (MISTERSTATION_TESTS_REQUIRE,
@@ -140,7 +140,7 @@ verify:
     scripts/verify.sh
 
 [doc("Host group: rustfmt, clippy of the host builds, the test suite")]
-verify-host: fmt clippy-host test-host verify-sinden
+verify-host: fmt clippy-host test-host sinden-check
 
 # Default, no default features, the DE10-Nano features (FFmpeg aside).
 # Also what `cargo build` and `cargo build --no-default-features` used to
@@ -156,20 +156,51 @@ clippy-host: clippy-default
 test-host:
     ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE={{required}} cargo test
 
-# The Sinden light gun driver (feature `sinden`, shipped on the DE10-Nano,
-# not a default feature). The tests are the Sinden ones alone: the rest
-# of the suite does not change with the feature.
+# The Sinden light gun driver is a private crate (feature `sinden`, not a
+# default feature, see docs/development.md, "Private dependencies"):
+# scripts/sinden-driver.sh finds a checkout (SINDEN_DRIVER_PATH,
+# ./sinden-driver, ../sinden-driver) and prints cargo's path override for
+# it. The recipes that can do without it (this one, `verify-armv7`,
+# `build-mister`) leave the feature out when there is none, with a visible
+# line; `sinden` is out of `all_features` for the same reason.
+#
+# A visible SKIPPED line without a checkout, like scripts/verify.sh's for
+# the menu core repository.
+[doc("`verify-sinden` when the private sinden-driver crate is checked out, else a SKIPPED line")]
+sinden-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "$(scripts/sinden-driver.sh --path --optional)" ]; then
+      just verify-sinden
+    else
+      echo 'SKIPPED verify-sinden: no sinden-driver checkout (SINDEN_DRIVER_PATH; docs/development.md, "Private dependencies")'
+    fi
+
+# Needs the private crate (scripts/sinden-driver.sh says what is missing
+# when it is not there). The tests are the Sinden ones alone: the rest of
+# the suite does not change with the feature.
 [doc("The `sinden` feature: clippy of the host and DE10-Nano sets, the Sinden tests")]
 verify-sinden:
-    cargo clippy --all-targets --features sinden -- -D warnings
-    cargo clippy --all-targets --no-default-features --features {{mister_host_features}},sinden -- -D warnings
-    cargo test --lib --features sinden sinden
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # the override after the subcommand: see scripts/sinden-driver.sh
+    cfg=$(scripts/sinden-driver.sh --config)
+    cargo clippy "$cfg" --all-targets --features sinden -- -D warnings
+    cargo clippy "$cfg" --all-targets --no-default-features --features {{mister_host_features}},sinden -- -D warnings
+    cargo test "$cfg" --lib --features sinden sinden
 
 # The test suite includes the Linux image extractor's fixture test
 # (tests/mister_linux_7z.rs), which needs `mister-linux-update`.
 [doc("DE10-Nano group: armv7 clippy and the tests under qemu-arm, shipped features")]
 verify-armv7: _ffmpeg-armv7
-    "$({{zigbuild}})" clippy --all-targets --target {{armv7}} --no-default-features --features {{mister_features}} -- -D warnings
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # the Sinden driver is cross-compiled for the board when its private
+    # crate is there; its own tests are the crate's, not run under qemu here
+    mapfile -t cfg < <(scripts/sinden-driver.sh --config --optional)
+    features={{mister_features}}
+    if [ ${#cfg[@]} -gt 0 ]; then features=$features,sinden; else echo "SKIPPED sinden: no sinden-driver checkout"; fi
+    "$({{zigbuild}})" clippy "${cfg[@]}" --all-targets --target {{armv7}} --no-default-features --features "$features" -- -D warnings
     scripts/test-arm.sh --features {{mister_features}}
 
 [doc("Raspberry Pi group: aarch64 clippy (shipped features) and the tests under qemu-aarch64")]
@@ -204,7 +235,18 @@ msrv:
 # the release workflow set the commit).
 [doc("The DE10-Nano release binary (static FFmpeg built on the first run)")]
 build-mister: _ffmpeg-armv7
-    cargo zigbuild --release --target {{armv7}} --no-default-features --features {{mister_features}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # `sinden` only when the private crate is there: the binary then
+    # drives a Sinden light gun itself (docs/porting/sinden.md)
+    mapfile -t cfg < <(scripts/sinden-driver.sh --config --optional)
+    features={{mister_features}}
+    if [ ${#cfg[@]} -gt 0 ]; then
+      features=$features,sinden
+    else
+      echo "warning: no sinden-driver checkout: the binary ships without the Sinden light gun driver"
+    fi
+    cargo zigbuild "${cfg[@]}" --release --target {{armv7}} --no-default-features --features "$features"
 
 [doc("The Raspberry Pi release binary (scripts/build-aarch64.sh)")]
 build-pi:

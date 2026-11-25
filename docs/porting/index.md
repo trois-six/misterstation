@@ -67,7 +67,7 @@
 
 # MiSTer integration
 
-* [Native Sinden light gun driver](sinden.md) - How MiSTerStation drives a Sinden light gun itself (feature sinden) through the sinden-driver crate (crates.io): what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board.
+* [Native Sinden light gun driver](sinden.md) - How MiSTerStation drives a Sinden light gun itself (feature sinden) through the private sinden-driver crate: what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board.
 * [MiSTer system integration foundations](mister-system.md) - API, cost and Main_MiSTer behaviors reproduced by the foundations of the native MiSTer Linux system menus (worker, read-write root, atomic writer, system information, MiSTer.ini parser, network status).
 * [MiSTer system settings writers](mister-system-settings.md) - API, threads, costs and Main_MiSTer or Scripts behaviors of the MiSTer system settings writers that only touch the exFAT card (MiSTer.ini editor and typed output settings, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 * [MiSTer native updater](mister-system-update.md) - How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader.

@@ -48,7 +48,7 @@ Consequences for every module:
 * I/O on SD cards is slow: never re-read or re-stat files ES doesn't.
 * Prefer `std` and small pure-Rust crates; any C dependency must be behind a
   feature flag and must cross-compile for `armv7-unknown-linux-musleabihf`
-  (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music,ffmpeg,sinden`).
+  (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music,ffmpeg`).
   Exceptions, bundled and statically linked because ES needs them: FreeType
   (exact glyph metrics drive ES's layout) and `ring` (scraper TLS).
 

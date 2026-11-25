@@ -220,17 +220,21 @@ cargo clippy --all-targets -- -D warnings
 cargo clippy --all-targets --no-default-features -- -D warnings
 cargo clippy --all-targets --no-default-features --features mister-linux-update,music -- -D warnings
 ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE=dbus,7z,cjk cargo test
-cargo clippy --all-targets --features sinden -- -D warnings   # just verify-sinden
-cargo clippy --all-targets --no-default-features --features mister-linux-update,music,sinden -- -D warnings
-cargo test --lib --features sinden sinden
+# the Sinden driver, a private crate (docs/development.md, "Private dependencies"):
+# with its checkout next to this repository, `just verify-sinden` (in `just
+# verify-host`; `just verify-armv7` and `just build-mister` add `sinden` too)
+cfg=$(scripts/sinden-driver.sh --config)
+cargo clippy "$cfg" --all-targets --features sinden -- -D warnings
+cargo clippy "$cfg" --all-targets --no-default-features --features mister-linux-update,music,sinden -- -D warnings
+cargo test "$cfg" --lib --features sinden sinden
 # DE10-Nano (just verify-armv7 build-mister); FFmpeg: scripts/build-ffmpeg-armv7.sh once
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo-zigbuild clippy --all-targets \
   --target armv7-unknown-linux-musleabihf --no-default-features \
-  --features mister-linux-update,music,ffmpeg,sinden -- -D warnings
-scripts/test-arm.sh --features mister-linux-update,music,ffmpeg,sinden   # tests under qemu-arm
+  --features mister-linux-update,music,ffmpeg -- -D warnings
+scripts/test-arm.sh --features mister-linux-update,music,ffmpeg   # tests under qemu-arm
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
   --target armv7-unknown-linux-musleabihf --no-default-features \
-  --features mister-linux-update,music,ffmpeg,sinden
+  --features mister-linux-update,music,ffmpeg
 # Raspberry Pi / Batocera on Pi (just verify-aarch64 build-pi)
 CARGO_ZIGBUILD_ZIG_PATH=python-zig FFMPEG_DIR=$PWD/target/ffmpeg/aarch64-unknown-linux-gnu \
   cargo-zigbuild clippy --all-targets --target aarch64-unknown-linux-gnu.2.17 \

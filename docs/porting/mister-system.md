@@ -47,7 +47,7 @@ are submodules of their own instead, so each stays small and testable.
   test))`), so `cargo test` and `scripts/test-arm.sh` run its tests while
   desktop builds do not contain it.
 * The DE10-Nano build enables it:
-  `cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music,ffmpeg,sinden`
+  `cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music,ffmpeg`
   (`mister-linux-update` enables `mister-system`).
   Cargo has no per-target default features, so the flag must be given.
 * `system::enabled()`: MiSTer mode (`MiSTer_fb` present), with no setting

@@ -6,3 +6,6 @@
 /fuzz/artifacts/
 /fuzz/coverage/
 __pycache__/
+# A checkout of the private sinden-driver crate (feature `sinden`:
+# scripts/sinden-driver.sh, docs/development.md "Private dependencies").
+/sinden-driver/
