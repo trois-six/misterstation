@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T12:00:00Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T18:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -228,7 +228,9 @@ called by `launcher::plan_with` and `Launcher::prepare_with`):
 * **Never the user's files**: each file is written only when nothing is
   at its path (a symbolic link included), atomically (temporary file
   renamed), and logged ("MiSTer: light gun: wrote ..."); a failure is
-  logged and the launch goes on.
+  logged and the launch goes on. The one change to an existing file is
+  the OSD combo of a gun's menu map when both OSD entries are 0 (see
+  "Leaving a core with the pad").
 
 The codes are those of a gun in joystick mode with Sinden's default
 `JoystickMode` buttons (joystick button `N` = evdev `0x11f + N`): trigger
@@ -308,60 +310,80 @@ and, the first time only, the writes (128 bytes per map, 16 per
 `.CFG`). The `<gun type>` entries add a dozen strings to the parsed
 `gamesdb.xml`.
 
-## Leaving a core with the pad (open: blocked by Main's grab)
+## Leaving a core with the pad
 
-Batocera's HOTKEY + START ends the running game. The wanted MiSTer
-version, `hotkey + Start` on any pad or gun ending the core and loading
-the menu core, **cannot be built on reading the devices**, which is what
-its design assumed. Findings of 2026-11-25:
+Batocera ends the running game with HOTKEY + START. MiSTerStation cannot
+do it, and gives the user Main's OSD by a combo instead. Decided by the
+owner on 2026-11-25; the research behind it:
 
-* **Batocera**: `hotkeys.keys` binds `["hotkey", "start"]` to `KEY_EXIT`
-  (exit the emulator), `["hotkey", "b"]` to `KEY_MENU` (the emulator's
-  menu: RetroArch's), `["hotkey", "a"]` to the control center, `x` and
-  `y` to the state load and save[^bato-hotkeys]. `evmapy` fires an
+* **Batocera's combos**: `hotkeys.keys` binds `["hotkey", "start"]` to
+  `KEY_EXIT` (exit the emulator), `["hotkey", "b"]` to `KEY_MENU` (the
+  emulator's menu: RetroArch's), `["hotkey", "a"]` to the control center,
+  `x` and `y` to the state load and save[^bato-hotkeys]. `evmapy` fires an
   action with several triggers (mode `all`) on the press that completes
   the set, whatever the order, with no hold; releasing the hotkey before
   the second button arms nothing. The pad's `hotkey` input is the
   `es_input.cfg` one; when it shares its code with another input
   (Select as hotkey: the ES configuration's question), the second name is
   an alias of the first, and a trigger that names one code twice is
-  dropped[^bato-evmapy][^evmapy-source]. A gun's only default action
-  is `left + right + middle` held 2 s.
-* **Main grabs every input device while a core runs.** `input_switch(1)`
-  (`video_fb_enable(0)`, every core start) and the initial `grabbed = 1`
-  put `EVIOCGRAB` on every `/dev/input/event*` Main opened, and
-  `input_switch(-1)` keeps it while the OSD is visible; only the menu
-  core with the Linux framebuffer shown ungrabs
-  (`input_switch(0)`)[^main-input][^main-video]. A grab is exclusive: the
-  other readers of the node get nothing, not even through
-  `EVIOCSMASK`. Checked on a uinput device: with no grab two readers
-  each got both events; with one reader grabbing, the other got none.
-  MiSTerStation's own `grabbed_by_other` probe relies on the same
-  exclusivity. So a watcher opening the pads and guns while the core
-  runs sees no press, and there is no other descriptor to read them from
-  (the joystick node and hidraw are no better: hidraw would need each
-  device's report layout and wake for every report).
-* What does see the presses is Main: its OSD combo
-  (`SYS_BTN_OSD_1` / `SYS_BTN_OSD_2`, two different codes make a combo),
-  and Main tells only that the OSD opened (`/tmp/OSD_VISIBLE`, written
-  with `log_file_entry=1` only, [`MiSTer.ini` setting](../MISTER.md)).
-  The conversion's `HotkeyCombo` already puts the OSD on hotkey + Start
-  for a pad whose hotkey is Select, which is the combo of Batocera's
-  exit, not of its menu.
-
-Owner decisions needed, nothing of this is built: (a) exit through the
-OSD: hotkey + Start (or Select + Start) stays Main's OSD combo and
-MiSTerStation, watching `/tmp/OSD_VISIBLE` on the inotify it already has
-on `/tmp`, loads the menu core as soon as it reads `1` (no new
-descriptor, no wake-up beyond the OSD's; the OSD shows for the time Main
-takes to draw and the load starts; needs `log_file_entry=1` in
-`MiSTer.ini`, which MiSTerStation would set; Batocera's menu combo
-(hotkey + B) then has no equivalent, the OSD being the exit); (b) a
-change to Main_MiSTer (an OSD-like map entry that loads `menu.rbf`, or
-one that writes a file), the one clean way to have both combos at no
-run-time cost; (c) a user-space proxy (grab each device, re-inject it
-through uinput): rejected, it doubles every event of a gun's ABS stream
-through the 800 MHz cores and changes the device Main sees.
+  dropped[^bato-evmapy][^evmapy-source]. A gun's only default action is
+  `left + right + middle` held 2 s.
+* **Why the exit cannot be done**: Main grabs every input device while a
+  core runs. `input_switch(1)` (`video_fb_enable(0)`, `video.cpp:3628-3647`)
+  and the initial `grabbed = 1` (`input.cpp:1589`) put `EVIOCGRAB` on every
+  `/dev/input/event*` Main opened (`input.cpp:5478`, `:6414-6431`);
+  `input_switch(-1)` keeps it while the OSD is visible
+  (`user_io.cpp:3977`); only the menu core with the Linux framebuffer
+  shown ungrabs (`input_switch(0)`, `fpga_io.cpp:625`)[^main-input]
+  [^main-video]. A grab is exclusive: the other readers of the node get
+  nothing, `EVIOCSMASK` or not. Checked on a uinput device: with no grab
+  two readers each got both events; with one reader grabbing, the other
+  got none. MiSTerStation's own `grabbed_by_other` probe relies on the
+  same exclusivity. A watcher on the pads and guns would see no press,
+  and there is no other node to read them from (the joystick node is
+  blocked the same way; hidraw needs each device's report layout and
+  wakes for every report). Only Main sees the presses. Reading them
+  through a proxy (grab each device, re-inject through uinput) was
+  rejected: it doubles every event of a gun's ABS stream through the
+  800 MHz cores and changes the device Main sees.
+* **The decision**: no exit watcher, no change to Main, the OSD is not
+  the exit. A pad or a gun opens Main's OSD by a combo set in its menu
+  map; to leave the game, the user opens the OSD and goes to System,
+  Reboot (short press).
+* **A pad**: ES configuration saved in MiSTerStation's input screen (or
+  Main's map) already gets it: `OsdChoice::HotkeyCombo` puts the OSD on
+  hotkey + Start when the hotkey is Select (the conversion is unchanged,
+  [input mapping notes](mister-system-input.md)).
+* **A gun**: a Sinden's map has no hotkey nor guide button, and Main's
+  menu map for it, `config/inputs/input_<vid>_<pid>_v3.map`, has entries
+  21 and 22 (`SYS_BTN_OSD_1`, `SYS_BTN_OSD_2`) at 0, so nothing opens the
+  OSD and with only a gun plugged the user could not leave a core. Every
+  light gun launch (`Launcher::prepare_to`, after `write_missing`)
+  calls `light_gun::fill_osd`: for each gun of a known layout whose map
+  is a whole regular file with **both** entries at 0 and a Select and a
+  Start (each a single code, not the same), it writes those two entries
+  with the conversion's own rule for a device without hotkey and guide
+  button (`osd::no_hotkey_osd`, shared with `convert`): Select + Start,
+  the gun's own codes from the same map (the Sinden's `0x125` + `0x123`).
+  Nothing else changes (the file is the same bytes; tested byte for
+  byte); the write is atomic (temporary file renamed); a map with either
+  entry set (the user's button, a combo, a hold OSD), a symbolic link, a
+  short or long file, or a map without Select or Start (the X-Gunner's
+  and Retro Shooter's keyboard keys) is never touched. The log line:
+  `MiSTer: light gun: wrote the OSD combo of <file>: SELECT + START
+  (0x125 + 0x123)`. A new map written by the same launch gets the combo at
+  once. Cost: one `lstat` and one 128-byte read per gun and launch, a
+  write once.
+* **When it takes effect**: before the launch's `load_core`, so for that
+  launch. `load_core` makes Main `app_restart` (`fpga_io.cpp:620-647`:
+  `input_switch(0)`, fork, `setsid`, `execl` of a new Main), and the new
+  Main opens every `/dev/input/event*` with its state zeroed
+  (`input.cpp:5106`); it reads a device's system map into `mmap` at the
+  device's first event after that (`input_cb`: `has_mmap`, `input.cpp:
+  2900-2950`), and the OSD combo (`osd_combo_event`, `input.cpp:2764-2799`)
+  uses `mmap[SYS_BTN_OSD_1/2]`: opening the OSD takes both buttons held
+  together, either order. The press of Select or Start that is also a
+  core button reaches the core too. Not checked on the board yet.
 
 ## Other light guns
 
