@@ -42,6 +42,7 @@ pub mod light_gun;
 pub mod menu_core;
 pub mod mgl;
 pub mod mounts;
+pub mod osd;
 pub mod power;
 pub mod spec;
 mod sys;

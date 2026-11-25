@@ -25,11 +25,11 @@ use crate::core::backend::hat;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, InputType};
 
 use super::{AXIS_FLAG, MainCode, MainMap, NUMBUTTONS, slot};
+pub use crate::app::mister::osd::OsdChoice;
+use crate::app::mister::osd::{BTN_MODE, no_hotkey_osd};
 
 /// `KEY_MAX`.
 const KEY_MAX: u16 = 0x2ff;
-/// `BTN_MODE`: the guide button, Main's default OSD button.
-const BTN_MODE: u16 = 0x13c;
 /// `ABS_HAT0X` / `ABS_HAT3Y`.
 const ABS_HAT0X: u16 = 0x10;
 const ABS_HAT3Y: u16 = 0x17;
@@ -65,24 +65,6 @@ pub struct Skipped {
     /// The ES name (`"leftshoulder"`).
     pub name: &'static str,
     pub reason: SkipReason,
-}
-
-/// Where the OSD button of the written mapping comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OsdChoice {
-    /// ES's hotkey, on a button no other entry uses.
-    Hotkey,
-    /// ES's hotkey shares its button (usually with Select): the OSD is the
-    /// combo of the hotkey and Start (Select when the hotkey is Start).
-    HotkeyCombo,
-    /// The existing file's OSD button or combo, kept.
-    Kept,
-    /// No hotkey: the guide button (`BTN_MODE`), Main's own default.
-    Guide,
-    /// No hotkey nor guide button: the Select + Start combo.
-    SelectStart,
-    /// No OSD button (keyboard F12 or the MiSTer's OSD button only).
-    None,
 }
 
 /// The result of [`system_map_from_es`].
@@ -429,15 +411,10 @@ pub fn system_map_from_es(
         }
     } else if let Some(old) = kept {
         (old.0[slot::OSD], old.0[slot::OSD_COMBO], OsdChoice::Kept)
-    } else if caps.has_key(usize::from(BTN_MODE))
-        && !map[..=slot::START].contains(&u32::from(BTN_MODE))
-    {
-        let g = u32::from(BTN_MODE);
-        (g, g, OsdChoice::Guide)
-    } else if select != 0 && start != 0 {
-        (select, start, OsdChoice::SelectStart)
     } else {
-        (0, 0, OsdChoice::None)
+        let guide = caps.has_key(usize::from(BTN_MODE))
+            && !map[..=slot::START].contains(&u32::from(BTN_MODE));
+        no_hotkey_osd(select, start, guide)
     };
     map[slot::OSD] = osd;
     map[slot::OSD_COMBO] = if combo != 0 { combo } else { osd };
