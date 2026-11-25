@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T20:56:17Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T12:56:11Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -69,7 +69,7 @@ sources:
 | The atomic writers (`write_file_atomic`, `mister::system::atomic`, the scraper's `write_file_replacing`, the updater's `replace_file` / `copy_synced`) still each build their own temporary file | a shared temporary-file helper if a later change touches them; only the folder sync is shared (F-X-2) |
 | Status components (battery, network, clock, date/time, web image) forward 8-10 GuiComponent methods each by hand (F-UI-5) | factor only if a delegation that shows the overridden methods stays readable; skipped in R3-B |
 | Theme sweep, MiSTer pass[^es-reference]: carbon-batocera and ckau-book not re-run on the DE10-Nano after the fixes of 2026-11-15 (Alekfull-ARTFLIX, Hypermax-Plus-PixN and knulli were, official menu, `runs-recheck`: ARTFLIX's players icon identical to the PC; Hypermax's system view 355 -> 199 ms per frame with its background video, still about 5 frames per second; knulli's screen changes 420-430 -> 85-105 ms, list scrolling 68 -> 10 ms) | `SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py run carbon-batocera ckau-book`; Hypermax's system view: profile the frame with its video on the board (decode against drawing) |
-| Software renderer's rotated quads: the per-pixel `f32` work left is the reference loop's own (two weights, the color, the texture coordinates per pixel, `GL_LINEAR`'s four texels); lines (`line`) are unchanged | measure Hypermax-Plus-PixN on the DE10-Nano first; an incremental form of the weights would change pixels (the reference's rounding) |
+| Software renderer's rotated quads: textured triangles of one flat color step their texel coordinates since 2026-11-25 (`triangle/affine.rs`: same coverage, samples within three levels of the reference loop's, [backend notes](backend-native.md) "Rotated images: stepped texel coordinates"); gradient-colored and untextured triangles and lines (`line`) are unchanged | measure Hypermax-Plus-PixN on the DE10-Nano (`triangle` was 193 ms per half-size frame over the two threads, 162 ms of work per carousel frame, before; the estimate is 80-90 ms); what is left of its frames is the three full-screen images' filter (`image_linear`, 115 ms) |
 | Gradients the spans do not take: four different corners, textured horizontal gradients, other blend factors (`rect_general`) | a per-column color row for textured horizontal gradients if a theme draws large ones |
 | `scripts/compare-screens.sh` reads ImageMagick's `compare -metric AE`, which ImageMagick 7.1.2 no longer reports as a pixel count (the theme sweep counts the pixels itself since the MiSTer pass) | count the pixels as `theme_sweep.py`'s `pixel_diff` does |
 | Basic/detailed/video views repeat the IGameListView and GuiComponent forwards (F-UI-4) | a macro saved ~18 lines net and hid the overrides; revisit with trait defaults if IGameListView gets a `basic()` accessor |

@@ -1428,6 +1428,124 @@ from 70 to about 25-30 ms. To be measured on the board (see the
 the stack; the horizontal gradient's row in the existing texel row
 buffer).
 
+### Rotated images: stepped texel coordinates (Hypermax-Plus-PixN, 2026-11-25)
+
+Board data (DE10-Nano, 1080p, the menu core's half-size motion frames):
+Hypermax-Plus-PixN's carousel at 5.8 frames per second (162 ms of work
+per frame; the loops' sums over the two render threads: `triangle`
+193 ms, `image_linear` 115 ms), its still system view rendering 31 to 59
+frames in the idle window at 95 % CPU on both cores (every other theme:
+no frame, 1 %), its list at 180 ms per frame. Reproduced on the PC with
+the theme sweep (`MISTERSTATION_PERF_DUMP=20`, one frame's commands):
+
+- **Why the still screen keeps rendering: it is not still.** The default
+  `Animation on` subset (`Animation-on.xml`) gives the system view
+  storyboards that `repeat="forever"`: `wallpaper1` scales from 1 to 1.2
+  and back in 3.2 s (the whole screen changes with it), `char` scales and
+  turns by -5.5 degrees in 0.9 s, `char1`, `logoz`, `logotype2`,
+  `systemInfo` and `consoles` scale in 0.2 to 0.8 s, `logotype1` bounces,
+  the arrows slide. Batocera's ES redraws the same frames at its refresh
+  rate on a GPU; nothing is invalidated needlessly. Nothing cached can
+  cover it either: the layer under every moving element, the wallpaper,
+  moves itself, so each frame repaints all 1080p of it (and half-size
+  frames are drawn since the second one). The frames come as fast as
+  they are drawn, hence 95 % CPU; a cheaper frame raises the frame rate
+  until the main loop's own pacing, it does not lower the CPU. The
+  theme's `Animation off` subset stops it (see the MiSTer guide).
+- **What takes the `triangle` path** (one frame at 1280x720: 21.8 ms of
+  `triangle` and 7.9 ms of `image` on the PC, the dump's own times): the character (a 416x720 image
+  turned by an animated angle, `GL_NEAREST`, two thirds transparent: 6 ms),
+  the carousel wheel's logos (ten 238x119 images turned by
+  `logoRotation`, 50 % alpha, `GL_LINEAR`: 14 ms), the system's logo
+  (359x121, turned by -4 degrees: 1 ms), the "12 GAMES AVAILABLE" text
+  (an alpha image and a glyph run, turned by -4 degrees) and a transparent
+  rotated rectangle (skipped). The wallpaper and the two full-screen
+  overlays (`player.png` half transparent, `fondos/batocera.png` mostly
+  translucent) are axis-aligned images: the `image` and `image_linear`
+  loops, which at half size filter 3 x 518,400 pixels per frame.
+- **Why they cost so much.** Every pixel of a triangle evaluated three
+  barycentric weights in `f32`, the texture coordinates from them, the
+  four taps of `GL_LINEAR` (clamped or wrapped), the interpolation of the
+  three equal vertex colors (a gray `c` becomes `c` or `c - 1` by the
+  weights' rounding, one pixel in ten for random weights: even white
+  images were multiplied by 254/255 on part of their pixels), the tint
+  and the blend.
+
+`software/triangle/affine.rs` takes the textured triangles of one flat
+color (every image, rotated or sheared, and rotated text):
+
+- **Same coverage.** The pixels drawn are those of the reference loop:
+  the row spans of `RowBounds` and, for the pixels near an edge, the
+  reference's own `f32` inside test, top-left ownership included.
+- **Stepped coordinates.** The texel coordinates are an affine function of
+  the pixel center, computed once per triangle in `f64` from `RowBounds`'
+  exact weights; a row starts from the exact value at its first pixel and
+  adds a constant step (an `i64` with 32 fraction bits: 2^-33 texel of
+  rounding per pixel). The sampled texel is the one at those coordinates:
+  `GL_LINEAR`'s 24.8 position (half a texel off) or the texel containing
+  them.
+- **Flat color is the color.** No interpolation of three equal colors: a
+  white opaque color leaves the texel as it is, a white translucent one
+  (the unselected logos) only scales its alpha, any other `tinted`.
+- **Direct texel reads.** Where a row's taps all stay inside the level
+  (checked at the row's ends: the coordinates are monotonic along it), a
+  pixel loads its four texels (one for nearest) by index; a pixel whose
+  texels are all transparent (the empty part of a sprite's box) is
+  skipped before filter, tint and blend: its alpha is 0 and a source-over
+  blend of it changes nothing. Alpha textures (text) and rows reaching
+  the level's border take the clamped or wrapped fetch.
+- **Not taken** (the reference's pixels, bit for bit): gradient colors,
+  untextured triangles, a triangle too thin for row bounds, a texture
+  coordinate equal at the three vertices (a row or a column of texels:
+  on a texel's edge the reference's rounding chooses a neighbor row after
+  row), a vertex beyond 4096 pixels, coordinates beyond 2^20 texels.
+
+**Deviation from the reference loop, kept in the pixels.** A sample can
+differ by one 1/256 step of its texel coordinates (the reference's `f32`
+weights err by a few parts in 2^24 of the coordinate; it also truncates a
+negative coordinate toward zero where this floors it), which `GL_LINEAR`
+turns into at most three levels of a channel (two filtering steps and the
+second one's weight); a nearest sample on a texel's edge, to within
+1/1000 texel, picks either neighbor, as the reference's rounding does;
+and a white color is white, not 254 on part of the pixels (the
+reference's interpolation error). In the test about one pixel in a
+hundred of the stepped triangles differs, by three levels at most, 22 in
+1,531 quads on a texel's edge. `triangle::draw` of every other triangle
+is still the reference's pixels bit for bit. ES's GL gives a flat color
+exactly and a texel on an edge to either neighbor, so the stepped pixels
+are no further from ES's than the reference loop's.
+
+Tests: `rotated_quads_draw_what_the_general_loop_draws` compares the
+draw with the reference loop on 6,000 random quads: bit for bit where
+`triangle::draws_exactly`, to within three levels (six for the blend
+pairs that multiply the difference) elsewhere, with the texel-edge pixels
+checked in `f64` (`on_texel_edge`); `bench_triangles` asserts the same on
+Hypermax's rotated layers. Benches: `triangles` (the rotated layers at
+1280x720) and `half/hypermax` (`bench_half_hypermax`: the whole system
+view as half-size frames at 1080p, textures at their drawn size: the
+wallpaper, two overlays, the character, ten logos, the system's logo, text
+and the console, on one thread; `BENCH_NO_AFFINE=1` keeps the reference
+loop's pixel loop for a count to compare with). ARMv7 instructions per
+frame under qemu-arm:
+
+| Bench | Reference loop | Stepped |
+|---|---|---|
+| `triangles` (Hypermax's rotated layers, 1280x720) | 105.09 M | 45.93 M (-56 %) |
+| `half/hypermax` (the system view as a half-size frame, 1080p) | 91.27 M | 55.47 M (-39 %) |
+
+PC (`bench_triangles`, 1280x720, one thread): 17.7 ms to 8.1 ms. Of the
+half-size frame's 55.5 M instructions about half (estimated from the `triangles` ratio) are still the rotated
+images (the character's and the logos' pixels), the rest the three
+full-screen images. Memory: none (the
+coefficients and the row's counters on the stack). Free when unused: only
+triangles of a rotated or sheared image take it. DE10-Nano estimate, from
+the instruction counts: Hypermax's `triangle` loops from about 190 ms of a
+half-size frame (sum of the two threads) to 80-90 ms, its carousel frames
+from 162 ms to about 110-120 ms, if the loops' cycles per instruction stay
+(to be measured on the board). What is left of the frame is the three
+full-screen images' filter (`image_linear`, 115 ms: the box and bilinear
+loops of the half-size frames), not specific to the theme.
+
 ### `GL_LINEAR` with NEON
 
 The 1080p study (P1080-2) found `GL_LINEAR` the largest single cost
