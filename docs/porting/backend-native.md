@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T16:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1587,11 +1587,7 @@ ARMv7 (`cfg(neon_asm)`); other targets keep the interleaved loop of
   and two stores per column and the interleaved bytes' passes. Groups
   whose taps don't fit (a tiled texture wrapping inside the group) are
   filtered one by one from their taps; a texture narrower than 16
-  texels is read from a padded copy of its row. A footprint of two texels per
-  pixel or more (half-size motion frames, `Target::built_mips`) takes
-  windows of 32 texels where 16 spill (see "Minifying bilinear quads"
-  under "Half-size motion frames"); opaque textures filter three planes
-  and store their pixels, and a vertical weight of 128 is a `vhadd`.
+  texels is read from a padded copy of its row.
 - **Planar rows, one pass per pixel row.** The filtered rows are kept
   planar (eight blue bytes, eight green, eight red, eight alpha), as the
   second kernel (`simd::lerp_tint_over`) reads them: the interpolation
@@ -2141,118 +2137,124 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   502 pixels wide 1.8 across and exactly two rows down, carbon's logos 2.0
   to 2.4. They stay on the general `GL_LINEAR` loops, which two benches
   reproduce, modelled from the board's frames (drawn pixels, scales; the
-  theme assets are not at hand, the texels are random): `bench_half_batocera_slide`
-  (`batocera_carousel`: Batocera's rendering, nothing rounded; two
-  opaque 1280x720 backgrounds translated by a fractional
-  `(i - cam) * 1920`, the overlay at alpha `0x0C`, `backfade.png`, five
-  logos scaled by 1.25) and `bench_half_art_book_slide`
-  (`art_book_carousel`: seven opaque 454x1080 strips at 502 pixels). Where
-  the instructions went, counted per code region under qemu-arm (one
-  instruction per translation block):
-  * **Held rows.** The loop keeps the filtered texel rows from one pixel
+  theme assets are not at hand, the texels are random):
+  `bench_half_batocera_slide` (`batocera_carousel`: Batocera's rendering,
+  nothing rounded; two opaque 1280x720 backgrounds translated by a
+  fractional `(i - cam) * 1920`, the overlay at alpha `0x0C`,
+  `backfade.png`, five logos scaled by 1.25) and
+  `bench_half_art_book_slide` (`art_book_carousel`: seven opaque
+  454x1080 strips at 502 pixels). They warm up with one pass through the
+  slide, which drops what the first half-size frames do once (a C library
+  byte loop over 2,073,600 bytes, 6.2 M instructions, the half-size
+  buffer's allocation it seems, and the textures' alpha runs); the
+  surface copies nothing. `half/carbon slide` keeps its first frame.
+  Counted per code region under qemu-arm, the instructions went to:
+  * **Held rows.** The loops keep the filtered texel rows from one pixel
     row to the next when the next pair starts at the lower one, which is
     ascending texture coordinates. ES draws every image upside down, so
     the pairs step up and none was ever held: a pixel row filtered two
     texel rows where 1.33 are new (carbon-batocera: 2.0 filters a row).
-  * **art-book-next's rows**: two texel rows per pixel row, filtered
-    separately, interpolated at the weight 128, then blended: 14
-    instructions a pixel.
-  * **carbon's logos at 2.0 to 2.4 texels per pixel**: groups of eight
+  * art-book-next's rows: two texel rows per pixel row, filtered
+    separately, interpolated at the weight 128, then blended.
+  * carbon's logos at 2.0 to 2.4 texels per pixel: groups of eight
     columns spill the 16-texel windows, every group filtered by the
-    scalar taps, 55 instructions a pixel (3.96 M of the slide's 26.2 M),
-    and the tiled carbon fiber's box filter, 15.8 instructions a pixel.
+    scalar taps (55 instructions a pixel); the box filter's tiled carbon
+    fiber (15.8 instructions a pixel).
 
-  What changed. Every pixel is the same as before except where said.
-  * **Upside-down rows held** (`linear.rs`, and the interleaved loops of
-    `rect_spans`, which hold rows the same way on x86 and AArch64): the
-    pair ending at the held upper row swaps and filters one new row.
-  * **Opaque texels on three planes** (`Texture::is_opaque`): the window
-    filter takes six table lookups and three interpolations instead of
-    eight and four (`filter_windows_opaque`, the alpha plane left alone,
-    preset to 255 once per quad under a translucent color); under an
-    opaque color the pixels are stored without reading the destination
-    (`lerp_tint_store`).
-  * **The weight 128 by `vhadd.u8`**: `lerp_channel` at 128 is
-    `(a + b) >> 1`, one instruction a plane instead of four.
-  * **32-texel windows** for the quads whose groups of eight columns span
-    more than 16 texels (a footprint of two texels per pixel or more,
-    tiled textures wrapping inside a group): `vld4.8` loads 32 texels and
-    the taps from 16 on are looked up in the second 16 (`vtbx.8` after
-    `vtbl.8`, which gives 0 there): 16 more instructions a group than a
-    window of 16, against the scalar taps' 440. Taken when the quad's
-    windows spill (a second fill, kept with the set-up); groups spanning
-    more than 32 texels still spill.
-  * **The box filter's rows by NEON** (`simd::average_rows`: two
-    `vld2.32`, three `vhadd.u8` and a store per four pixels). The loop of
-    a run is 8 instructions per four pixels, but the tiled fiber's runs
-    are 16 pixels long and the code around a run (the bounds, the call)
-    is about 100 instructions: the fiber went from 15.8 to about 12
-    instructions a pixel only.
-  * **Half-size frames: rows averaged before the table lookups** (an
-    image whose rows are exactly two texel rows per pixel row, its
-    weights 126 to 130 taken as 128 as the box filter does, no spilled
-    group, a texture of 16 texels or more): the two rows' texels are
-    averaged (`vhadd.u8` of the window's 16 texels,
-    `filter_windows_averaged`) and the columns' taps interpolate in the
-    average, one window pass per pixel row instead of two. This is not the
-    bilinear sample's rounding (it averages first, the bilinear filter
-    interpolates along the rows first), at most two steps per channel
-    from it, in motion frames only (the owner's decision, P1080-6, accepts
-    the box filter's three): `a_moving_art_book_carousel_is_the_bilinear_filter_to_two_steps`
-    (random texels, the worst case for rounding: 8 frames, 2,148,284 of
-    4,147,200 pixels differ, by at most 2) and
-    `a_moving_batocera_carousel_is_the_bilinear_filter_to_three_steps`
-    (174,930 differ by at most 2: the backfade's box filter). Carbon's
-    frames differ by the same 9,130 pixels as before. Still and full-size
-    frames are not changed.
+  **What was kept** (safe code, every pixel the same as before): the rows
+  of a quad stepping up the texture are held (`linear.rs`, and the
+  interleaved loops of `rect_spans`, RGBA and glyph atlases), tested with
+  half of the random quads of `bands_and_kept_setups_draw_what_the_general_loop_draws`
+  upside down; the two benches; the comparison tests of both carousels
+  with the bilinear filter (`a_moving_art_book_carousel_is_the_bilinear_filter`,
+  exact, `a_moving_batocera_carousel_is_the_bilinear_filter_to_three_steps`).
 
-  Counted by the insn guard (qemu-arm 11.1, one frame; the two new
-  benches after a warm-up pass through the slide, which drops what the
-  first half-size frames do once: a C library byte loop over 2,073,600
-  bytes, 6.2 M instructions (the half-size buffer's allocation, it
-  seems), and the textures' alpha runs; `half/carbon slide` keeps its first frame and those 6.2 M):
+  **`spans/game list` and the held-row arm.** Adding the arm to
+  `rect_spans` moved its register allocation: the glyph loop
+  (`alpha_span`, inlined) reloaded one more value from the stack, +1.3 to
+  +2.3 % on `spans/game list` (11,357,055 to 11,504,729 with the arm,
+  11,615,085 without it, 11,602,978 with `alpha_span` out of line: the
+  cost follows the function's layout, not the arm). The arm stays, and
+  the loop that costs most in that bench is shortened instead:
+  `gather_into` fills a row of nearest-sampled texels four columns at a
+  time (the texel gather of a scaled or tiled image, 6 ARMv7 instructions
+  a pixel, 0.39 M fewer on the game list's 336 K gathered pixels), exact,
+  safe code.
 
-  | bench | before | after |
-  |---|---|---|
-  | `half/carbon slide` | 26,228,882 | 20,908,970 (-20 %) |
-  | `half/batocera slide` | 23,352,374 | 15,821,321 (-32 %) |
-  | `half/art-book slide` | 8,630,328 | 3,630,843 (-58 %) |
-  | `half/carousel` (upright, opaque images) | 12,797,655 | 11,018,561 (-14 %) |
+  Counts after it, insn guard (qemu-arm, one frame), before the work and
+  now: `spans/game list` 11,357,055 to 11,122,542, `spans/system view`
+  16,556,480 to 15,090,014, `spans/game grid` 13,523,702 to 12,407,145,
+  `spans/batocera game list` 25,481,346 to 25,096,211, `half/hypermax`
+  55,466,133 to 55,469,994, `half/carousel` 12,793,805 to 12,795,937,
+  `half/carbon slide` 26,228,882 to 26,126,664, `half/batocera slide`
+  23,352,374 to 20,226,779, `half/art-book slide` 8,630,328 to 8,641,656
+  (the held rows take the batocera backgrounds' filters from 2.0 to 1.33 a
+  pixel row; art-book-next's strips step two texel rows a pixel row,
+  nothing to hold there: unchanged).
 
-  Checks: `opaque_textures_draw_what_the_general_loop_draws` and
-  `wide_windows_draw_what_the_general_loop_draws` (clamped and tiled,
-  narrower and wider than a window, upside down or not, white, tinted and
-  translucent), the kernels against their scalar twins (`filter_windows_opaque_...`,
-  `lerp_tint_store_...`, `filter_windows_averaged_...`, `average_rows_...`,
-  under qemu-arm with `scripts/test-arm.sh`), the existing random loops
-  now drawing half of their quads upside down, and the unsafe allow list
-  (`simd.rs` 12 to 13: one more assembly block, `average_rows`; the other
-  kernels gained `asm!` arms inside their existing blocks, made from
-  shared instruction strings).
+  **What was tried and removed: new NEON assembly.** The first version
+  also added assembly kernels: three planes for opaque texels with the
+  pixels stored without reading the destination, `vhadd.u8` at the weight
+  128, 32-texel windows (`vtbl` then `vtbx`), the rows of an image two
+  texel rows per pixel row averaged before the table lookups (weights
+  126 to 130 taken as 128: two steps from the bilinear sample) and a NEON
+  box filter row loop (`average_rows`). By instruction count under
+  qemu-arm they were cheaper (`half/carbon slide` 26,228,882 to 20,908,970,
+  `half/batocera slide` 23,352,374 to 15,821,321, `half/art-book slide`
+  8,630,328 to 3,630,843, `half/carousel` 12,797,655 to 11,018,561).
+  **The DE10-Nano says otherwise** (1080p carousels, gun plugged, work
+  p50 per frame, ms; "no NEON": the same code built without
+  `--cfg=neon_asm`, every kernel its scalar twin and `linear::enabled()`
+  false, see "The same code without the assembly" under "`GL_LINEAR` with
+  NEON"):
 
-  Not done, with the reasons. **Mip levels for footprints of two and
-  more**: a half-size frame builds none (the motion adds nothing to the
-  textures' memory, `Target::built_mips`) and the levels that exist were
-  built by full-size frames drawing a footprint of two; a logo at 1.0 to
-  1.2 texels per pixel at 1080p has none, building one adds a third to
-  the texture under `MaxVRAM`, and it would box-filter where `GL_LINEAR`
-  of the base level does not: not the pixels the filter gives.
-  **Interpolating between the rows before the columns for any weight**:
-  an estimated 8 % fewer instructions at 1.33 texels per pixel, not exact, left.
-  **Skipping the blend of a translucent overlay** (carbon-batocera's
-  alpha 12): exact only by blending both operands. **Interleaving two
-  groups of eight pixels per iteration** against the Cortex-A9's NEON
-  latencies: the kernels run at about 8 to 14 instructions a pixel while
-  the board's 30 to 47 ns (24 to 38 cycles) say they wait on something;
-  only the board can say what. What is left: the tiled fiber's per-run
-  overhead (65 K runs of 16 pixels a half-size frame, 100 instructions
-  each: the first run of a pixel row copied along the row instead), the
-  translucent overlays' four-plane passes, and the byte loop of the
-  first half-size frame (6.2 M instructions under qemu-arm, a 2 MB zeroing
-  by the C library it seems: to confirm, and whether the board's
-  allocator takes the same path).
-  Measured on the DE10-Nano: not yet (the integrator's board run: carbon,
-  carbon-batocera, art-book-next carousels, `perf-stats` timers).
+  | carousel | before | with the new NEON | without NEON |
+  |---|---|---|---|
+  | carbon | 25.0 | 21.5 | 20.1 |
+  | carbon-2021 | 25.2 | 20.9 | 20.1 |
+  | carbon-batocera | 70.4 | 61.6 | 63.2 (loops 119.7 / 105.2 / 106.6) |
+  | art-book-next | 46.1 | 48.2 | 44.8 (loops ~80 / 77.6 / 74.2) |
+  | Hypermax | 150.0 | 145.1 | 129.9 (loops 289 / 263 / 232) |
+  | knulli | 21.6 | 21.1 | 20.4 |
+
+  The gains are the algorithmic ones (the held rows); the new assembly is
+  not faster than the scalar build on the board, slower on art-book-next
+  and Hypermax, and the unsafe policy keeps assembly only where it is
+  measured faster on the DE10-Nano. It is gone (`simd.rs` back to 12
+  `unsafe` blocks, with the kernels it had): the 3-plane, wide-window and
+  averaged-row paths of `linear.rs`, `average_rows`, the 128 weight's
+  `vhadd`, and their tests. The instruction counts above do not predict
+  the Cortex-A9's time: the NEON loops are held back by something the
+  counts do not show (latencies, the write-combined or shared memory),
+  which the board has to say.
+
+  **The kernels that were already there and run on these paths**, whose
+  value the board build without NEON puts in question (to be measured on
+  their own): with `linear::enabled()` (`cfg(neon_asm)`), every
+  `GL_LINEAR` RGBA quad of the software renderer goes through
+  `simd::filter_windows` (16-texel windows, `vld4.8`, `vtbl.8`, four
+  planes) and `simd::lerp_tint_over` (interpolation between the rows, the
+  tint and the blend over the frame, white and tinted loops); the box
+  filter and the nearest image loops use `simd::over` and `simd::tint`;
+  rows reach the frame with `simd::copy_pixels` and
+  `simd::copy_to_device`; solid translucent rectangles use
+  `simd::over_const`.
+
+  Not done: prebuilt mip levels for footprints of two and more (a
+  half-size frame builds none, and a level costs a third of the texture
+  under `MaxVRAM` and box-filters where `GL_LINEAR` of the base level
+  does not). What is left: the tiled carbon fiber's box runs (about 65 K
+  runs of 16 pixels a half-size frame, 100 instructions around each: the
+  first run of a pixel row copied along the row instead), the translucent
+  overlays' blend passes, the 6.2 M-instruction byte loop of the first
+  half-size frame (to confirm what it is, and whether the board's
+  allocator takes the same path). On art-book-next the board's frame
+  draws about 1.69 M pixels in the linear loops (`drawn_px`), the
+  bench's 0.52 M: the real theme draws more layers than the seven
+  strips the bench models (which ones is not known: a dump of the real
+  draw list would say; strips with alpha or a translucent tint would
+  also take the blend of the four-plane loops), so the bench understates
+  its time; the bench is left as it is until then.
 * **The rule** (`Motion::plan`). Half-size frames start on the second
   frame in a row whose dirty area covers at least half of the screen
   (empty frames in between, up to two, are an animation skipping frames,
