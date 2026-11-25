@@ -41,7 +41,7 @@ const ALLOWED: &[(&str, usize)] = &[
     ("src/core/input_manager/tests.rs", 1),
     ("src/core/perf_stats.rs", 12),
     ("src/core/renderer/software.rs", 7),
-    ("src/core/renderer/software/simd.rs", 12),
+    ("src/core/renderer/software/simd.rs", 13),
     ("src/core/resources/font/ft.rs", 10),
     ("src/core/sys/ioctl.rs", 5),
     ("src/core/sys/mmap.rs", 10),

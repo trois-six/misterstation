@@ -2969,6 +2969,10 @@ fn rect_spans(
                             std::mem::swap(&mut h0, &mut h1);
                             filter_alpha_row(taps, weights, texel_row(y1), h1, scratch);
                         }
+                        Some((above, _)) if above == y1 => {
+                            std::mem::swap(&mut h0, &mut h1);
+                            filter_alpha_row(taps, weights, texel_row(y0), h0, scratch);
+                        }
                         _ => {
                             filter_alpha_row(taps, weights, texel_row(y0), h0, scratch);
                             filter_alpha_row(taps, weights, texel_row(y1), h1, scratch);
@@ -2992,7 +2996,12 @@ fn rect_spans(
         // (a half-size frame's images at two texels per pixel took
         // `half_frame_box` before)
         if linear::enabled() {
-            cols.linear.draw(frame, row, sm, p, quad, c);
+            let style = linear::Style {
+                color: c,
+                opaque: cmd.texture.as_ref().is_some_and(|t| t.is_opaque()),
+                half: t.built_mips,
+            };
+            cols.linear.draw(frame, row, sm, p, quad, style);
             return true;
         }
         let weighted = cols.fill_linear(sm, quad);
@@ -3018,8 +3027,9 @@ fn rect_spans(
         let taps = CheckedCols::new(taps, tw);
         // The texel rows filtered along the row in `h0` and `h1`: kept
         // from one pixel row to the next when the next one blends the same
-        // rows, or starts at the lower one (a footprint below 2 steps one
-        // texel row or less on most pixel rows). The same arithmetic as
+        // rows, or starts at the lower one, or ends at the upper one (an
+        // image drawn upside down) (a footprint below 2 steps one texel
+        // row or less on most pixel rows). The same arithmetic as
         // `bilinear`, in the same order: bit for bit the general loop.
         let mut held = None;
         for py in quad.py0..quad.py1 {
@@ -3029,6 +3039,11 @@ fn rect_spans(
                 Some((_, below)) if below == y0 => {
                     std::mem::swap(h0, h1);
                     Columns::filter_row(taps, weights, texel_row(y1), h1, scratch);
+                }
+                // (upside down, as ES draws images: the lower row is held)
+                Some((above, _)) if above == y1 => {
+                    std::mem::swap(h0, h1);
+                    Columns::filter_row(taps, weights, texel_row(y0), h0, scratch);
                 }
                 _ => {
                     Columns::filter_row(taps, weights, texel_row(y0), h0, scratch);
