@@ -1955,8 +1955,19 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   carbon fiber and the controller overlays on screen, 26 over the
   slide), `a_moving_carbon_carousel_is_the_bilinear_filter_to_three_steps`,
   and `box_filtered_quads_draw_what_the_general_loop_draws` with half
-  of its images upside down. The time is to be measured on the
-  DE10-Nano (carbon's carousel, the 30 fps the box filter was for).
+  of its images upside down. Measured on the DE10-Nano (2026-11-25,
+  1080p, menu core's compositor, the same campaign as above, Right held,
+  the last 1.3 s): carbon's carousel 20 -> 30 fps (work p50 38.5 ->
+  20.2 ms, `image_linear` 62.8 -> 26.6 ms over the two threads, both
+  CPUs 80/72 % -> 60/67 %), carbon-2021's 20 -> 30 fps (39.7 -> 21.1
+  ms); carbon-batocera 11.1 -> 12.0 fps (work 65.3 -> 57.9 ms, the
+  backfade), art-book-next unchanged at 15 fps, knulli at 30 fps,
+  Alekfull-ARTFLIX 27 -> 30 fps, Hypermax-Plus-PixN 5.5 -> 5.8 fps
+  (its triangles, 193 ms, untouched). A second run of carbon and
+  carbon-batocera gave the same carousel (30.0 fps, 20.6 ms); the list,
+  menu and transition phases moved within their run-to-run spread (the
+  game list's frames per second vary by 2x between runs of the same
+  build).
 * **The rule** (`Motion::plan`). Half-size frames start on the second
   frame in a row whose dirty area covers at least half of the screen
   (empty frames in between, up to two, are an animation skipping frames,
