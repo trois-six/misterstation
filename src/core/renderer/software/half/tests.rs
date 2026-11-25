@@ -1741,39 +1741,69 @@ fn a_moving_carbon_carousel_is_the_bilinear_filter_to_three_steps() {
     assert!(worst <= 3, "the largest difference: {worst}");
 }
 
-/// Half-size frames of [`carbon_carousel`] sliding ([`CARBON_CAMS`] in
-/// turn), every frame a whole half-size repaint, on one thread. For
-/// instruction counts under qemu (`tools/guard/guard.py insn`, key
-/// `half/carbon slide`): `BENCH_N=<frames>` (8 by default; 0 measures
-/// the scene's construction and the first, full-size frame alone).
-#[test]
-#[ignore = "benchmark"]
-fn bench_half_carbon_slide() {
+/// A surface showing half-size frames, copying nothing.
+struct Discard;
+
+impl Surface for Discard {
+    fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
+
+    fn half_frames(&self) -> bool {
+        true
+    }
+
+    fn present_half(
+        &mut self,
+        _: &[u32],
+        _: i32,
+        _: i32,
+        _: &[Rect],
+        _: Option<FrameBorder>,
+    ) -> bool {
+        true
+    }
+}
+
+/// Half-size frames of `lists` in turn (the first one drawn at full
+/// size to start the motion, then `BENCH_N` frames cycling through the
+/// others, 8 by default; 0 measures the scene's construction and the
+/// first, full-size frame alone), every frame a whole half-size repaint,
+/// on one thread (an instruction count sees all of the work). `copy`: the
+/// surface copies the frames it is shown, as the other tests' (the copy
+/// is 6.2 M ARMv7 instructions of a half-size frame, byte by byte: the
+/// carbon bench keeps it for its baseline); without it the surface
+/// discards them and the count is the drawing's.
+fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool) {
     let (w, h) = (1920, 1080);
     let n: u32 = std::env::var("BENCH_N")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
-    let textures = CarbonTextures::new();
-    let lists: Vec<DisplayList> = std::iter::once(3000)
-        .chain(CARBON_CAMS)
-        .map(|cam| carbon_carousel(&textures, cam))
-        .collect();
-    let screen = Screen::new(true, true);
+    let surface: Box<dyn Surface> = if copy {
+        Box::new(Screen::new(true, true))
+    } else {
+        Box::new(Discard)
+    };
     let mut backend = {
         let _lock = crate::core::test_lock::lock();
-        SoftwareBackend::new(w, h, Box::new(screen.clone()))
+        SoftwareBackend::new(w, h, surface)
     };
     // on this thread only (an instruction count sees all of the work)
     backend.test_bands = Some((band_rows(w / 2), u64::MAX));
     // the second large frame starts the motion
     backend.render_list(&lists[0], &DisplayList::new(), true);
-    let start = std::time::Instant::now();
     let mut prev = 0;
-    for k in (1..lists.len())
-        .cycle()
-        .take(n.try_into().expect("a frame count"))
-    {
+    let mut frames = (1..lists.len()).cycle();
+    if warm {
+        // one pass through the slide before the frames counted: what the
+        // first half-size frames do once (the half-size buffer, the
+        // textures' alpha runs) is not a frame of the motion
+        for k in frames.by_ref().take(lists.len() - 1) {
+            backend.render_list(&lists[k], &lists[prev], true);
+            prev = k;
+        }
+    }
+    let start = std::time::Instant::now();
+    for k in frames.take(n.try_into().expect("a frame count")) {
         backend.render_list(&lists[k], &lists[prev], true);
         prev = k;
     }
@@ -1976,4 +2006,263 @@ fn halving_the_inside_of_a_border_clips_the_border_away() {
     let (a, b) = (&list.vertices()[0], &halved.vertices()[0]);
     assert_eq!(b.pos.x, (a.pos.x - 6.0) * 0.5);
     assert_eq!(b.pos.y, (a.pos.y - 6.0) * 0.5);
+}
+
+/// Half-size frames of [`carbon_carousel`] sliding ([`CARBON_CAMS`] in
+/// turn). For instruction counts under qemu (`tools/guard/guard.py insn`,
+/// key `half/carbon slide`): `BENCH_N=<frames>` (see [`bench_slide`]).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_carbon_slide() {
+    let textures = CarbonTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| carbon_carousel(&textures, cam))
+        .collect();
+    bench_slide(&lists, true, false);
+}
+
+/// A random RGBA texture (`opaque`: alpha 255, else alphas biased to 0
+/// and 255, as the other scenes' textures).
+fn random_texture(seed: u32, (w, h): (u32, u32), opaque: bool) -> TextureRef {
+    let mut state = seed;
+    let mut rng = move || {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        state
+    };
+    let data: Vec<u8> = (0..w * h)
+        .flat_map(|_| {
+            let mut texel = rng().to_le_bytes();
+            texel[3] = match (opaque, texel[3] % 4) {
+                (true, _) | (_, 1) => 255,
+                (_, 0) => 0,
+                _ => texel[3],
+            };
+            texel
+        })
+        .collect();
+    Texture::new(TextureType::Rgba, true, false, w, h, Some(&data))
+}
+
+/// An image drawn with Batocera's rendering (every texture `GL_LINEAR`,
+/// the translations not rounded): [`es_image`]'s quad, `smooth`.
+fn smooth_image(tex: &TextureRef, pos: [f32; 4], col: u32, clip: Rect) -> DrawCmd {
+    let mut cmd = es_image(tex, pos, [1.0, 1.0], col, clip);
+    cmd.smooth = true;
+    cmd
+}
+
+/// `thousandths` of a pixel as a screen coordinate.
+fn thousandths(thousandths: i32) -> f32 {
+    coord(thousandths.div_euclid(1000)) + f32::from(thousandths.rem_euclid(1000) as i16) / 1000.0
+}
+
+/// The textures of [`batocera_carousel`]: carbon-batocera's system
+/// backgrounds (1280x720 JPEGs, opaque), its overlay (1280x720, mostly
+/// transparent), `backfade.png` (1920x1080) and three logos.
+struct BatoceraTextures {
+    backgrounds: [TextureRef; 2],
+    overlay: TextureRef,
+    backfade: TextureRef,
+    logos: [TextureRef; 3],
+}
+
+impl BatoceraTextures {
+    fn new() -> Self {
+        Self {
+            backgrounds: [
+                random_texture(0xBA70_0001, (1280, 720), true),
+                random_texture(0xBA70_0002, (1280, 720), true),
+            ],
+            overlay: random_texture(0xBA70_0003, (1280, 720), false),
+            backfade: random_texture(0xBA70_0004, (1920, 1080), false),
+            logos: [
+                random_texture(0xBA70_0005, (576, 170), false),
+                random_texture(0xBA70_0006, (576, 142), false),
+                random_texture(0xBA70_0007, (575, 131), false),
+            ],
+        }
+    }
+}
+
+/// carbon-batocera's system view at 1920x1080 while the carousel scrolls,
+/// its camera at `cam` thousandths of a system, with Batocera's rendering
+/// (nothing rounded): each system's background (a 1280x720 JPEG
+/// stretched over the screen, 1.33 texels per half-size pixel) translated
+/// by `(i - cam) * 1920`, the static overlay (alpha `0x0C`, stretched
+/// too) and `backfade.png` (two texels per pixel on whole pixels), five
+/// logos scaled by the theme's `logoScale` (a texel per 1.25 pixels at
+/// 1080p) fading with their distance. The textured gradient and the list
+/// rows of the real theme are not drawn.
+fn batocera_carousel(t: &BatoceraTextures, cam: i16) -> DisplayList {
+    let screen = Rect::new(0, 0, 1920, 1080);
+    let mut cmds = Vec::new();
+    let cam = i32::from(cam);
+    for i in [cam.div_euclid(1000), cam.div_euclid(1000) + 1] {
+        let left = thousandths((i * 1000 - cam) * 1920);
+        let clip = Rect::new(left.max(0.0).floor() as i32, 0, 1920, 1080).intersect(&screen);
+        cmds.push(smooth_image(
+            &t.backgrounds[i.rem_euclid(2) as usize],
+            [left, 0.0, left + 1920.0, 1080.0],
+            0xFFFF_FFFF,
+            clip,
+        ));
+    }
+    cmds.push(smooth_image(
+        &t.overlay,
+        [0.0, 0.0, 1920.0, 1080.0],
+        0xFFFF_FF0C,
+        screen,
+    ));
+    cmds.push(smooth_image(
+        &t.backfade,
+        [0.0, 0.0, 1920.0, 1080.0],
+        0xFFFF_FFFF,
+        screen,
+    ));
+    let center = cam / 1000;
+    for i in center - 2..=center + 2 {
+        let away = (i * 1000 - cam).unsigned_abs().min(1000);
+        let distance = coord(i * 1000 - cam) / 1000.0;
+        let tex = &t.logos[i.rem_euclid(3) as usize];
+        let size = |v: u32| f32::from(u16::try_from(v).expect("a texture size"));
+        let (w, h) = (size(tex.width()) * 1.25, size(tex.height()) * 1.25);
+        let x = 960.0 + distance * 700.0 - w / 2.0;
+        let y = 539.5 - h / 2.0;
+        let opacity = 128 + (127 * (1000 - away) + 500) / 1000;
+        cmds.push(smooth_image(
+            tex,
+            [x, y, x + w, y + h],
+            0xFFFF_FF00 | opacity,
+            screen,
+        ));
+    }
+    DisplayList::from_cmds(&cmds)
+}
+
+/// carbon-batocera's carousel sliding ([`CARBON_CAMS`]): for instruction
+/// counts under qemu (insn guard key `half/batocera slide`).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_batocera_slide() {
+    let textures = BatoceraTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| batocera_carousel(&textures, cam))
+        .collect();
+    bench_slide(&lists, false, true);
+}
+
+/// art-book-next's system view at 1920x1080 while its carousel scrolls,
+/// its camera at `cam` thousandths of a strip, with Batocera's rendering:
+/// seven 454x1080 opaque strips drawn 502 pixels wide (1.8 texels per
+/// half-size pixel across, exactly two down), side by side.
+fn art_book_carousel(strips: &[TextureRef; 7], cam: i16) -> DisplayList {
+    let screen = Rect::new(0, 0, 1920, 1080);
+    let cam = i32::from(cam);
+    let mut cmds = Vec::new();
+    for (i, tex) in (0..).zip(strips) {
+        let x = thousandths((i * 1000 - cam) * 502 + 90_000);
+        let clip = Rect::new(x.max(0.0).floor() as i32, 0, 503, 1080).intersect(&screen);
+        if clip.is_empty() {
+            continue;
+        }
+        cmds.push(smooth_image(
+            tex,
+            [x, 0.0, x + 502.0, 1080.0],
+            0xFFFF_FFFF,
+            clip,
+        ));
+    }
+    DisplayList::from_cmds(&cmds)
+}
+
+/// art-book-next's carousel sliding (insn guard key `half/art-book
+/// slide`).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_art_book_slide() {
+    let strips: [TextureRef; 7] =
+        std::array::from_fn(|i| random_texture(0xA27B_0000 + i as u32, (454, 1080), true));
+    let lists: Vec<DisplayList> = std::iter::once(0)
+        .chain(ART_BOOK_CAMS)
+        .map(|cam| art_book_carousel(&strips, cam))
+        .collect();
+    bench_slide(&lists, false, true);
+}
+
+/// The cameras of [`art_book_carousel`]'s frames after the first.
+const ART_BOOK_CAMS: [i16; 7] = [137, 291, 418, 533, 652, 771, 884];
+
+/// The half-size frames of `lists` drawn as a half-size frame draws them
+/// (the span loops, `linear` the NEON loop's scalar twins) and by the
+/// general loop (the bilinear filter): the pixels that differ, the pixels
+/// compared and the largest difference of a channel.
+fn half_frames_against_bilinear(lists: &[DisplayList]) -> (u32, usize, u8) {
+    use super::super::{Columns, Target, draw, draw_quads, linear, prepare};
+    let (w, h) = (960, 540);
+    let screen = Rect::new(0, 0, w, h);
+    let mut cols = Columns::default();
+    let mut halved = DisplayList::new();
+    let (mut differ, mut pixels, mut worst) = (0, 0, 0);
+    BUILT_MIPS_ONLY.set(true);
+    linear::force(Some(true));
+    for list in lists {
+        halve(list, &mut halved, None);
+        let mut got = vec![0xFF00_0000; 960 * 540];
+        let mut bilinear = got.clone();
+        for (cmd, verts) in halved.iter() {
+            let clip = cmd.clip.intersect(&screen);
+            if clip.is_empty() || cmd.bounds.intersect(&clip).is_empty() {
+                continue;
+            }
+            prepare(cmd, verts, clip);
+            draw(&mut Target::new(&mut got, w), clip, cmd, verts, &mut cols);
+            draw_quads(&mut Target::new(&mut bilinear, w), clip, cmd, verts, None);
+        }
+        pixels += got.len();
+        for (&g, &b) in got.iter().zip(&bilinear) {
+            differ += u32::from(g != b);
+            for (g, b) in g.to_le_bytes().into_iter().zip(b.to_le_bytes()) {
+                worst = worst.max(g.abs_diff(b));
+            }
+        }
+    }
+    linear::force(None);
+    BUILT_MIPS_ONLY.set(false);
+    (differ, pixels, worst)
+}
+
+/// art-book-next's sliding carousel's half-size frames are the bilinear
+/// filter's to within two steps per channel: its strips are exactly two
+/// texel rows per pixel row (`GL_LINEAR`'s weights 127 to 129 taken as
+/// 128, the rows averaged), 1.8 texels per pixel across.
+#[test]
+fn a_moving_art_book_carousel_is_the_bilinear_filter_to_two_steps() {
+    let strips: [TextureRef; 7] =
+        std::array::from_fn(|i| random_texture(0xA27B_0000 + i as u32, (454, 1080), true));
+    let lists: Vec<DisplayList> = std::iter::once(0)
+        .chain(ART_BOOK_CAMS)
+        .map(|cam| art_book_carousel(&strips, cam))
+        .collect();
+    let (differ, pixels, worst) = half_frames_against_bilinear(&lists);
+    eprintln!("{differ} of {pixels} pixels differ, by at most {worst}");
+    assert!(worst <= 2, "the largest difference: {worst}");
+}
+
+/// carbon-batocera's sliding carousel's half-size frames are the bilinear
+/// filter's to within three steps per channel (the backfade's weights near
+/// 128 taken as 128 by the box filter, as in carbon's).
+#[test]
+fn a_moving_batocera_carousel_is_the_bilinear_filter_to_three_steps() {
+    let textures = BatoceraTextures::new();
+    let lists: Vec<DisplayList> = CARBON_CAMS
+        .into_iter()
+        .map(|cam| batocera_carousel(&textures, cam))
+        .collect();
+    let (differ, pixels, worst) = half_frames_against_bilinear(&lists);
+    eprintln!("{differ} of {pixels} pixels differ, by at most {worst}");
+    assert!(worst <= 3, "the largest difference: {worst}");
 }
