@@ -21,7 +21,10 @@
 //! Differences: `log::trace!` has no ES equivalent and is ignored, and only
 //! records emitted by this crate are written (dependencies such as the
 //! HTTP/TLS stack also log through the facade; ES's log only ever contains
-//! ES's own messages).
+//! ES's own messages), with one dependency's: the Sinden light gun driver's
+//! (`sinden_driver`, its own messages: the gun found, the camera, the
+//! errors that end a driver thread), which are the log of a feature of
+//! MiSTerStation's.
 
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -89,11 +92,14 @@ static LOGGER: EsLogger = EsLogger;
 
 /// Crate whose records are written (see the module documentation).
 const CRATE_TARGET: &str = env!("CARGO_CRATE_NAME");
+/// The Sinden light gun driver's target (the crate's own module paths).
+const SINDEN_TARGET: &str = "sinden_driver";
 
 impl log::Log for EsLogger {
     fn enabled(&self, metadata: &log::Metadata<'_>) -> bool {
         LogLevel::from_log(metadata.level()).is_some_and(|level| level <= get_reporting_level())
-            && metadata.target().starts_with(CRATE_TARGET)
+            && (metadata.target().starts_with(CRATE_TARGET)
+                || metadata.target().starts_with(SINDEN_TARGET))
     }
 
     fn log(&self, record: &log::Record<'_>) {
@@ -351,6 +357,25 @@ mod tests {
                 .unwrap()
                 .contains("after close")
         );
+    }
+
+    /// The Sinden light gun driver's records are written, other
+    /// dependencies' are not.
+    #[test]
+    fn the_sinden_driver_s_records_are_written() {
+        let _home = test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().to_str().unwrap();
+        set_home_path(home);
+        std::fs::create_dir(format!("{home}/.emulationstation")).unwrap();
+        open();
+        log::info!(target: "sinden_driver::driver", "gun found");
+        log::info!(target: "ureq::run", "a request");
+        flush();
+        let content = std::fs::read_to_string(get_log_path()).unwrap();
+        close();
+        assert!(content.contains(" lvl2: \tgun found\n"), "{content}");
+        assert!(!content.contains("a request"), "{content}");
     }
 
     /// A panic is written to the log, flushed, before the program goes
