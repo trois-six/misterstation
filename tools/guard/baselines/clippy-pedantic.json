@@ -8,7 +8,7 @@
   "commit": "1af052fb",
   "at": "2026-11-25T14:26:27Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": ""
+  "note": "seeded from integration/2026-11-21 (e3a73046), lowered on guard-fixes (clippy.toml: the proper names doc_markdown takes as words), lowered on sinden-cores-client; to be taken again at the end of the performance wave; cast_possible_wrap lowered to 465 after the Sinden integration (one gun per Sinden); taken again on 2026-11-25 (1af052fb) after the Sinden border, the layer cache and the glow"
  },
  "values": {
   "clippy::assigning_clones": 227,
