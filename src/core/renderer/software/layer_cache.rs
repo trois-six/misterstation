@@ -35,12 +35,29 @@
 //!
 //! **Bounded and free when unused.** One buffer of the frame's size at
 //! most (8 MB at 1920x1080, 2 MB at 960x540), allocated by the first frame
-//! that saves into it, freed after [`IDLE_FRAMES`] frames that neither
-//! copied from it nor saved into it (the frames the main loop still
-//! renders after an animation stops) or
-//! as soon as the layers under the animation change.
+//! that saves into it, freed once [`IDLE_FRAMES`] frames neither copied
+//! from it nor saved into it (the frames the main loop still renders
+//! after an animation stops) *and* [`KEEP`] passed since the last frame
+//! that did, or as soon as the layers under the animation change.
+//!
+//! **Kept between the steps of a list.** A buffer of that size is not
+//! free to make: the DE10-Nano build's `calloc` (zig's libc) writes every
+//! byte of a fresh block, 2,000 page faults that took 40-65 ms of the main
+//! thread on the board (the frames of a game list scrolling that made one
+//! had 40-48 ms of main thread time outside the pixel loops, against 0-4 ms
+//! for the others, on every theme measured). A list scrolling at ES's slow
+//! tiers (a step every 500 then 114 ms) or a menu walked one key at a time
+//! stops drawing for more than [`IDLE_FRAMES`] frames between two moves,
+//! so each move made the buffer again. Kept for [`KEEP`], the buffer *and
+//! what it holds* (the layers are still those of every frame since, by the
+//! rule above) serve the next move, which copies the layers instead of
+//! drawing them and saving them. The peak of memory is the same (the
+//! buffer existed during the animation); it stays resident for [`KEEP`]
+//! after it, which the main loop's frames end (it renders at least every
+//! `SAFETY_MS` milliseconds, see `frame_elision`).
 
 use super::{Base, DisplayList, ListCmd, Rect, area};
+use std::time::{Duration, Instant};
 
 /// Rectangles the cache holds at most (a few moving elements); a new one
 /// replaces the oldest.
@@ -58,8 +75,13 @@ const TIMED_PIXELS: u64 = 128 * 1024;
 /// to matter (a cursor, a few glyphs).
 const MIN_PIXELS: u64 = 32 * 1024;
 
-/// Frames rendered without using the cache before it is freed.
+/// Frames rendered without using the cache before it may be freed.
 pub(super) const IDLE_FRAMES: u32 = 4;
+
+/// Time since the cache was last used before it may be freed: covers the
+/// pauses between the steps of a list scrolling at ES's slow tiers (500 and
+/// 114 ms), and a key pressed again after a look at the screen.
+pub(super) const KEEP: Duration = Duration::from_secs(2);
 
 /// Frames without a repaint between two repaints that still make an
 /// animation (a 24 or 30 frames per second video on a 60 Hz display skips
@@ -87,9 +109,15 @@ pub(super) struct LayerCache {
     timing: Timing,
     /// Frames rendered without a copy from the cache.
     idle: u32,
+    /// When a frame last copied from the cache or saved into it (`None`:
+    /// never, or since the buffer was freed).
+    last_use: Option<Instant>,
     /// Tests: try every prefix (no area or cost rule) and never reject.
     #[cfg(test)]
     pub(super) force: bool,
+    /// Tests: [`KEEP`] replaced.
+    #[cfg(test)]
+    pub(super) keep: Option<Duration>,
     /// Tests: the rectangles copied from the cache and saved into it.
     #[cfg(test)]
     pub(super) copies: u64,
@@ -102,6 +130,12 @@ impl LayerCache {
     #[cfg(test)]
     pub(super) fn bytes(&self) -> usize {
         self.px.capacity() * 4
+    }
+
+    /// Where the buffer is (the tests: the same block, not made again).
+    #[cfg(test)]
+    pub(super) fn ptr(&self) -> *const u32 {
+        self.px.as_ptr()
     }
 
     /// Drops the cached pixels' meaning (the buffer is kept until idle).
@@ -123,12 +157,22 @@ impl LayerCache {
         }
         self.invalidate();
         self.px = Vec::new();
+        self.last_use = None;
+    }
+
+    /// Whether [`KEEP`] passed since the cache was last used.
+    fn kept_long_enough(&self) -> bool {
+        #[cfg(test)]
+        let keep = self.keep.unwrap_or(KEEP);
+        #[cfg(not(test))]
+        let keep = KEEP;
+        self.last_use.is_none_or(|t| t.elapsed() >= keep)
     }
 
     /// A frame rendered without a copy from the cache.
     fn idle_frame(&mut self) {
         self.idle = self.idle.saturating_add(1);
-        if self.idle >= IDLE_FRAMES && !self.px.is_empty() {
+        if self.idle >= IDLE_FRAMES && !self.px.is_empty() && self.kept_long_enough() {
             self.free();
         }
     }
@@ -290,6 +334,7 @@ impl LayerCache {
             .any(|b| matches!(b, Base::Copy(_) | Base::Capture(_)))
         {
             self.idle = 0;
+            self.last_use = Some(Instant::now());
         } else {
             self.idle_frame();
         }

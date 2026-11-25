@@ -5612,6 +5612,8 @@ mod tests {
         let (w, h) = (64, 32);
         let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
         backend.layers.force = true;
+        // (no time to keep the buffer: the frames alone decide)
+        backend.layers.keep = Some(std::time::Duration::ZERO);
         let bg = quad(None, [0.0, 0.0, 64.0, 32.0], [0.0; 4], 0x2040_60FF, w, h);
         let mover = |x: f32| {
             let mut q = quad(None, [x, 4.0, x + 8.0, 12.0], [0.0; 4], 0xFFFF_FF80, w, h);
@@ -5644,6 +5646,65 @@ mod tests {
         bg2.verts[0].col = 0x2040_61FF;
         let copies = backend.layers.copies;
         frame(&mut backend, &[bg2.clone(), mover(9.0)]);
+        assert_eq!(backend.layers.copies, copies);
+    }
+
+    /// A list scrolling at ES's slow tiers stops drawing for more than
+    /// [`layer_cache::IDLE_FRAMES`] frames between two steps: the buffer
+    /// (8 MB at 1920x1080, whose first touch cost 40-65 ms of the main
+    /// thread on the board) and the layers it holds are kept for
+    /// [`layer_cache::KEEP`], and the next step copies them instead of
+    /// saving them again; the pixels are those of a full repaint.
+    #[test]
+    fn layer_cache_is_kept_between_two_steps() {
+        let (w, h) = (64, 32);
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        backend.layers.force = true;
+        backend.layers.keep = Some(std::time::Duration::from_secs(3600));
+        let bg = quad(None, [0.0, 0.0, 64.0, 32.0], [0.0; 4], 0x2040_60FF, w, h);
+        let mover = |x: f32| {
+            let mut q = quad(None, [x, 4.0, x + 8.0, 12.0], [0.0; 4], 0xFFFF_FF80, w, h);
+            q.bounds = random_bounds(&q);
+            q
+        };
+        let mut prev = DisplayList::new();
+        let mut frame = |backend: &mut SoftwareBackend, cmds: &[DrawCmd]| {
+            let list = DisplayList::from_cmds(cmds);
+            backend.render_list(&list, &prev, false);
+            assert!(backend.frame() == rasterize(&list, w, h).as_slice());
+            prev = list;
+        };
+        for x in 0..4 {
+            frame(&mut backend, &[bg.clone(), mover(x as f32)]);
+        }
+        assert!(backend.layers.copies > 0);
+        // a pause of many frames (a step every 500 ms)
+        for _ in 0..4 * layer_cache::IDLE_FRAMES {
+            frame(&mut backend, &[bg.clone(), mover(3.0)]);
+        }
+        assert_eq!(backend.layers.bytes(), (w * h * 4) as usize);
+        // the next step copies the layers: nothing is saved again
+        let (copies, saves) = (backend.layers.copies, backend.layers.saves);
+        // (inside the rectangles it holds: the mover went there)
+        frame(&mut backend, &[bg.clone(), mover(2.0)]);
+        assert!(backend.layers.copies > copies);
+        assert_eq!(backend.layers.saves, saves);
+        // once the time is up, the idle frames free it
+        backend.layers.keep = Some(std::time::Duration::ZERO);
+        for _ in 0..layer_cache::IDLE_FRAMES {
+            frame(&mut backend, &[bg.clone(), mover(2.0)]);
+        }
+        assert_eq!(backend.layers.bytes(), 0);
+        // changing layers under it still drops what it holds
+        backend.layers.keep = Some(std::time::Duration::from_secs(3600));
+        for x in 5..9 {
+            frame(&mut backend, &[bg.clone(), mover(x as f32)]);
+        }
+        assert!(backend.layers.bytes() > 0);
+        let mut bg2 = bg.clone();
+        bg2.verts[0].col = 0x2040_61FF;
+        let copies = backend.layers.copies;
+        frame(&mut backend, &[bg2, mover(9.0)]);
         assert_eq!(backend.layers.copies, copies);
     }
 
@@ -7399,6 +7460,58 @@ mod tests {
                 start.elapsed().as_secs_f64() * 1000.0 / f64::from(n),
                 backend.layers.copies
             );
+        }
+    }
+
+    /// Rendered frames of the pause between two steps in
+    /// [`knulli_steps_after_pauses_make_the_cache_buffer_once`]: more than
+    /// the layer cache's idle frames (ES's slow scroll tiers put 500 then
+    /// 114 ms between two steps, which the main loop fills with the still
+    /// frames its frame elision keeps).
+    const PAUSE_FRAMES: u32 = 8;
+
+    /// knulli's game list stepped at ES's slow scroll tiers
+    /// ([`knulli_details`]): each step is a burst of frames (the game's
+    /// image fading in), a pause of still frames follows. The cache of
+    /// the burst's layers is made once: the buffer (8.3 MB at 1920x1080,
+    /// whose zeroed first touch took 40-65 ms of the main thread on the
+    /// DE10-Nano each time, see [`layer_cache::KEEP`]) is the same block
+    /// through the pauses and the bursts, and the frames are those of a
+    /// full repaint.
+    #[test]
+    fn knulli_steps_after_pauses_make_the_cache_buffer_once() {
+        let ((w, h), frame) = knulli_details(2);
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        // (a slow test machine must not outlast the time kept)
+        backend.layers.keep = Some(std::time::Duration::from_secs(3600));
+        let mut prev = DisplayList::new();
+        let mut show = |backend: &mut SoftwareBackend, game: usize, fade: u32| {
+            let recorded = frame(game, fade);
+            let mut list = frame(game, fade);
+            list.drop_head(backend.hidden_head(&list));
+            backend.render_list(&list, &prev, false);
+            let want = rasterize(&recorded, w, h);
+            assert!(
+                backend.frame() == want.as_slice(),
+                "game {game} fade {fade}"
+            );
+            prev = list;
+        };
+        for fade in FADE {
+            show(&mut backend, 0, fade);
+        }
+        assert!(backend.layers.copies > 0);
+        let buffer = backend.layers.ptr();
+        assert_eq!(backend.layers.bytes(), (w * h * 4) as usize);
+        for game in 1..6 {
+            for _ in 0..PAUSE_FRAMES {
+                show(&mut backend, game - 1, 255);
+            }
+            assert_eq!(backend.layers.bytes(), (w * h * 4) as usize);
+            for fade in FADE {
+                show(&mut backend, game, fade);
+            }
+            assert_eq!(backend.layers.ptr(), buffer, "step {game}");
         }
     }
 

@@ -1242,12 +1242,31 @@ rest of the list over them.
   the layers they saved): if copying is not faster (a read of memory the
   CPU no longer has in its caches), the cache is dropped and not tried
   again until the layers under the animation change. The buffer is
-  freed after four frames that neither copy from it nor save into it (a
-  frame that saves uses it: an animation whose repaints come a few
-  frames apart, such as a box shown every third frame, saves on one and
-  copies on the next; counting the saves as idle freed the buffer in
-  between and allocated it again, zeroed, at the next save: test
-  `animated_frames_allocate_nothing`, the alloc guard). `--debug` logs each
+  freed after four frames that neither copy from it nor save into it
+  *and* two seconds (`KEEP`) since the last that did (a frame that saves
+  uses it: an animation whose repaints come a few frames apart, such as a
+  box shown every third frame, saves on one and copies on the next;
+  counting the saves as idle freed the buffer in between and allocated it
+  again, zeroed, at the next save: test `animated_frames_allocate_nothing`,
+  the alloc guard). The two seconds are for the steps of a list: at ES's
+  slow scroll tiers (a step every 500 ms, then every 114 ms) the main loop
+  renders more than four still frames between two steps, so each step
+  freed the buffer and the next one made it again, and the layers under
+  the list were drawn and saved again instead of copied. The first touch
+  of a frame-sized buffer is what costs: the armv7 build's libc is zig's,
+  whose `calloc` is `malloc` and a `memset` of the whole block (the
+  allocator serves blocks this large from `mmap`, unmapped at `free`), so
+  `vec![0; pixels]` takes 2,000 page faults at 1080p, 40-65 ms of the main
+  thread on the DE10-Nano (the 2026-11-21 board runs, game list scrolling:
+  the frames that allocate the 8.3 MB block had 40-48 ms of main-thread
+  time outside the pixel loops on carbon, carbon-2021, carbon-batocera,
+  art-book-next and Alekfull-ARTFLIX, 64 ms on knulli, against 0-4 ms for
+  the other frames). Kept, the buffer and the layers it holds (valid by
+  the rule above while every frame shares the first `len` commands) serve
+  the next step; the memory peak is the same (the buffer already existed
+  during the animation), the buffer stays resident two seconds longer
+  (the main loop renders at least every 250 ms, so the check runs
+  without a timer). `--debug` logs each
   cache's start, rejection and release (`Layer cache: ...`). On the
   NeoGeo cabinet at 1080p: the main menu opening cached the 10 layers of
   the view under it (0.93 M pixels saved, 3.27 M copied); a single
