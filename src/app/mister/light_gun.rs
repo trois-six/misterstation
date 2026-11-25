@@ -43,7 +43,9 @@
 //!   by every game of the core.
 //!
 //! Each file is written only when missing ([`write_missing`]), atomically,
-//! and logged: the user's own mapping or settings are never replaced.
+//! and logged: the user's own mapping or settings are never replaced. The
+//! one change to an existing file is [`fill_osd`]: the OSD combo of a
+//! gun's menu map that has none.
 //!
 //! # How Main delivers a gun, and the core options
 //!
@@ -101,6 +103,7 @@
 use std::path::{Path, PathBuf};
 
 use super::mgl::{Mgl, MglOption};
+use super::osd::{OsdChoice, no_hotkey_osd};
 use crate::core::input_manager::light_guns::GunKind;
 use crate::core::input_manager::sysfs::MainGun;
 
@@ -823,6 +826,112 @@ pub fn write_missing(fat: &Path, set: &str, guns: &[MainGun]) -> Vec<PathBuf> {
         }
     }
     written
+}
+
+/// The entries of a menu map the OSD combo is made of (`SYS_BTN_SELECT`,
+/// `SYS_BTN_START`, `SYS_BTN_OSD_1`, `SYS_BTN_OSD_2`, `input.h`).
+const SELECT: usize = 10;
+const START: usize = 11;
+const OSD: usize = 21;
+const OSD_COMBO: usize = 22;
+
+/// Entry `i` of the map `bytes` (at least `MAP_ENTRIES * 4` of them).
+fn entry_of(bytes: &[u8], i: usize) -> u32 {
+    u32::from_le_bytes([
+        bytes[i * 4],
+        bytes[i * 4 + 1],
+        bytes[i * 4 + 2],
+        bytes[i * 4 + 3],
+    ])
+}
+
+/// What [`osd_fill`] decides for a menu map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OsdFill {
+    /// Main's two OSD entries (`SYS_BTN_OSD_1`, `SYS_BTN_OSD_2`).
+    pub osd: (u32, u32),
+    /// Where the combo comes from.
+    pub choice: OsdChoice,
+}
+
+/// Main's OSD combo for the menu map `bytes` of a gun, when it has none:
+/// both OSD entries (21 and 22) are 0 and the map has a Select and a Start
+/// (the conversion's rule for a device with no ES hotkey and no guide
+/// button, [`no_hotkey_osd`]: the Select + Start combo). `None` when the
+/// file is not a whole map, when either entry is set (the user's own
+/// choice, or a hold OSD), or when no combo can be made (no Select or no
+/// Start, an entry with a second code, both on one button).
+#[must_use]
+pub fn osd_fill(bytes: &[u8]) -> Option<OsdFill> {
+    if bytes.len() != MAP_ENTRIES * 4 {
+        return None;
+    }
+    let entry = |i: usize| entry_of(bytes, i);
+    if entry(OSD) != 0 || entry(OSD_COMBO) != 0 {
+        return None;
+    }
+    let (select, start) = (entry(SELECT), entry(START));
+    // Main compares a whole entry with the code of an event
+    if select > 0xFFFF || start > 0xFFFF || select == start {
+        return None;
+    }
+    let (first, second, choice) = no_hotkey_osd(select, start, false);
+    (choice == OsdChoice::SelectStart).then_some(OsdFill {
+        osd: (first, second),
+        choice,
+    })
+}
+
+/// Gives the guns' existing menu maps an OSD combo when they have none.
+///
+/// A gun's menu map (`input_<vid>_<pid>_v3.map`) the user defined in
+/// Main's menu, or one written before MiSTerStation filled the OSD
+/// entries, has entries 21 and 22 at 0: no button opens Main's OSD, and
+/// with only a gun plugged the user cannot leave the core. For each gun
+/// of [`layout`] whose map [`osd_fill`] gives a combo, only those two
+/// entries are written (the file is otherwise the same bytes),
+/// atomically, and logged. A map with either entry set, a symbolic link
+/// or anything but a regular file is the user's and is never touched.
+/// Returns the paths written.
+///
+/// Called before `load_core`: Main's new process reopens every device and
+/// reads each system map at the device's first event (`input_cb`,
+/// `has_mmap`), so the combo works from that launch on.
+#[must_use = "the paths written, for the tests and the log"]
+pub fn fill_osd(fat: &Path, guns: &[MainGun]) -> Vec<PathBuf> {
+    let inputs = fat.join("config/inputs");
+    let mut done: Vec<PathBuf> = Vec::new();
+    for gun in guns.iter().filter(|g| layout(g.kind).is_some()) {
+        let path = inputs.join(format!("input_{}_v3.map", device_id(gun.ids)));
+        if done.contains(&path) || !path.symlink_metadata().is_ok_and(|m| m.is_file()) {
+            continue;
+        }
+        let Ok(mut bytes) = std::fs::read(&path) else {
+            continue;
+        };
+        let Some(fill) = osd_fill(&bytes) else {
+            continue;
+        };
+        for (entry, code) in [(OSD, fill.osd.0), (OSD_COMBO, fill.osd.1)] {
+            bytes[entry * 4..entry * 4 + 4].copy_from_slice(&code.to_le_bytes());
+        }
+        match crate::core::utils::file_system_util::write_file_atomic(
+            &path.to_string_lossy(),
+            &bytes,
+        ) {
+            Ok(()) => {
+                log::info!(
+                    "MiSTer: light gun: wrote the OSD combo of {}: SELECT + START (0x{:x} + 0x{:x})",
+                    path.display(),
+                    fill.osd.0,
+                    fill.osd.1
+                );
+                done.push(path);
+            }
+            Err(e) => log::warn!("MiSTer: light gun: cannot write {}: {e}", path.display()),
+        }
+    }
+    done
 }
 
 #[cfg(test)]

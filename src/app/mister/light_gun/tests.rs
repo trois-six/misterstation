@@ -465,3 +465,167 @@ fn the_mgl_gets_the_settings_name_and_the_peripheral() {
     assert_eq!(test.setname.as_deref(), Some("InputTest-Sinden"));
     assert!(test.options.is_empty());
 }
+
+// ---- the OSD combo of an existing menu map ------------------------------
+
+/// A menu map with `entries` set (index, code) and the rest 0.
+fn map_with(entries: &[(usize, u32)]) -> Vec<u8> {
+    map_bytes(entries.iter().copied())
+}
+
+/// The board's Sinden map, as it was before the OSD entries.
+fn board_map() -> Vec<u8> {
+    menu_map(&SINDEN)
+}
+
+fn menu_path(fat: &Path) -> PathBuf {
+    fat.join("config/inputs/input_16c0_0f39_v3.map")
+}
+
+fn put(fat: &Path, bytes: &[u8]) -> PathBuf {
+    let path = menu_path(fat);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, bytes).unwrap();
+    path
+}
+
+#[test]
+fn a_map_without_osd_entries_gets_select_and_start() {
+    let tree = tempfile::tempdir().unwrap();
+    let path = put(tree.path(), &board_map());
+    let filled = fill_osd(tree.path(), &[sinden(GUN)]);
+    assert_eq!(filled, std::slice::from_ref(&path));
+    let after = fs::read(&path).unwrap();
+    let e = entries(&after);
+    // the Sinden's rear right (Select) and front right (Start)
+    assert_eq!((e[21], e[22]), (0x125, 0x123));
+    assert_eq!((e[10], e[11]), (0x125, 0x123));
+    // nothing else changed: byte for byte, but the two entries
+    let before = board_map();
+    for (i, (a, b)) in before.iter().zip(&after).enumerate() {
+        if !(84..92).contains(&i) {
+            assert_eq!(a, b, "byte {i}");
+        }
+    }
+    let mut expected = entries(&before);
+    expected[21] = 0x125;
+    expected[22] = 0x123;
+    assert_eq!(
+        after,
+        expected
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect::<Vec<u8>>()
+    );
+    // nothing is left beside the map (the write is a rename)
+    assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+    // a second launch has nothing to do
+    assert!(fill_osd(tree.path(), &[sinden(GUN)]).is_empty());
+    assert_eq!(fs::read(&path).unwrap(), after);
+}
+
+#[test]
+fn the_conversions_rule_picks_the_combo() {
+    let fill = osd_fill(&board_map()).unwrap();
+    assert_eq!(fill.osd, (0x125, 0x123));
+    assert_eq!(fill.choice, OsdChoice::SelectStart);
+    assert_eq!(
+        no_hotkey_osd(0x125, 0x123, false),
+        (0x125, 0x123, OsdChoice::SelectStart)
+    );
+}
+
+#[test]
+fn osd_entries_the_user_set_are_never_touched() {
+    for set in [
+        // the OSD button alone (one code in both, as Main writes it)
+        [(21, 0x13c), (22, 0x13c)],
+        // a combo of the user's
+        [(21, 0x122), (22, 0x124)],
+        // a hold OSD (Main's `OSD_HOLD_MARKER`)
+        [(21, 0xFFFF), (22, 0x124)],
+        // only one of the two
+        [(21, 0), (22, 0x124)],
+        [(21, 0x124), (22, 0)],
+    ] {
+        let tree = tempfile::tempdir().unwrap();
+        let mut entries = vec![(10, 0x125), (11, 0x123)];
+        entries.extend(set);
+        let bytes = map_with(&entries);
+        let path = put(tree.path(), &bytes);
+        assert!(fill_osd(tree.path(), &[sinden(GUN)]).is_empty(), "{set:?}");
+        assert_eq!(fs::read(&path).unwrap(), bytes, "{set:?}");
+    }
+}
+
+#[test]
+fn a_map_without_select_or_start_is_left_alone() {
+    for entries in [
+        vec![(4, 0x120)],
+        vec![(4, 0x120), (10, 0x125)],
+        vec![(4, 0x120), (11, 0x123)],
+        // both on one button: no combo
+        vec![(10, 0x123), (11, 0x123)],
+        // a second code in an entry: Main would never match it
+        vec![(10, 0x125 | (0x124 << 16)), (11, 0x123)],
+    ] {
+        let tree = tempfile::tempdir().unwrap();
+        let bytes = map_with(&entries);
+        let path = put(tree.path(), &bytes);
+        assert!(
+            fill_osd(tree.path(), &[sinden(GUN)]).is_empty(),
+            "{entries:?}"
+        );
+        assert_eq!(fs::read(&path).unwrap(), bytes, "{entries:?}");
+    }
+}
+
+#[test]
+fn only_a_regular_whole_map_is_filled() {
+    let tree = tempfile::tempdir().unwrap();
+    let fat = tree.path();
+    // no file: nothing is written (write_missing's job)
+    assert!(fill_osd(fat, &[sinden(GUN)]).is_empty());
+    assert!(!menu_path(fat).exists());
+    // a short or a long file
+    for bytes in [
+        board_map()[..100].to_vec(),
+        [board_map(), vec![0; 4]].concat(),
+    ] {
+        let path = put(fat, &bytes);
+        assert!(fill_osd(fat, &[sinden(GUN)]).is_empty());
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+    }
+    // a link is the user's, whatever it points to
+    let path = menu_path(fat);
+    fs::remove_file(&path).unwrap();
+    let target = fat.join("elsewhere.map");
+    fs::write(&target, board_map()).unwrap();
+    std::os::unix::fs::symlink(&target, &path).unwrap();
+    assert!(fill_osd(fat, &[sinden(GUN)]).is_empty());
+    assert_eq!(fs::read(&target).unwrap(), board_map());
+}
+
+#[test]
+fn each_gun_of_a_known_layout_is_filled_once() {
+    let tree = tempfile::tempdir().unwrap();
+    let fat = tree.path();
+    let first = put(fat, &board_map());
+    let second = fat.join("config/inputs/input_16c0_0f38_v3.map");
+    fs::write(&second, menu_map(&SINDEN)).unwrap();
+    // a gun twice is one write
+    let guns = [sinden(GUN), sinden(GUN), sinden((0x16c0, 0x0f38))];
+    assert_eq!(fill_osd(fat, &guns), [first, second]);
+    // a GunCon 2's Select and Start are BTN_SELECT / BTN_START
+    let guncon = fat.join("config/inputs/input_0b9a_0800_v3.map");
+    fs::write(&guncon, menu_map(&GUNCON2)).unwrap();
+    let guncon2 = gun(GunKind::GunCon2, (0x0b9a, 0x0800));
+    assert_eq!(fill_osd(fat, &[guncon2]), std::slice::from_ref(&guncon));
+    let e = entries(&fs::read(&guncon).unwrap());
+    assert_eq!((e[21], e[22]), (0x13a, 0x13b));
+    // X-Gunner: Start and Select are keyboard keys, no combo
+    let xg = fat.join("config/inputs/input_1111_2222_v3.map");
+    fs::write(&xg, menu_map(&XGUNNER)).unwrap();
+    let xgunner = gun(GunKind::XGunner, (0x1111, 0x2222));
+    assert!(fill_osd(fat, &[xgunner]).is_empty());
+}

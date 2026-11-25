@@ -316,6 +316,8 @@ impl Launcher {
                 {
                     let _written =
                         super::light_gun::write_missing(&self.cfg.storage.fat, set, &choice.guns);
+                    // before `load_core`: the new Main reads the maps
+                    let _filled = super::light_gun::fill_osd(&self.cfg.storage.fat, &choice.guns);
                 }
                 let xml = mgl.to_xml()?;
                 if clean {
@@ -1205,6 +1207,14 @@ mod tests {
         }
     }
 
+    /// A menu map with its OSD combo (entries 21 and 22) set: what a light
+    /// gun launch leaves, the combo being filled once the map is written.
+    fn with_osd(mut map: Vec<u8>, first: u32, second: u32) -> Vec<u8> {
+        map[84..88].copy_from_slice(&first.to_le_bytes());
+        map[88..92].copy_from_slice(&second.to_le_bytes());
+        map
+    }
+
     #[test]
     fn a_sinden_launch_sets_up_the_gun_for_the_core() {
         use super::super::light_gun::{self, SINDEN};
@@ -1254,7 +1264,7 @@ mod tests {
         let psx = light_gun::find("PSX").unwrap();
         assert_eq!(
             fs::read(config.join("inputs/input_16c0_0f39_v3.map")).unwrap(),
-            light_gun::menu_map(&SINDEN)
+            with_osd(light_gun::menu_map(&SINDEN), 0x125, 0x123)
         );
         assert_eq!(
             fs::read(config.join("inputs/PSX-Sinden_input_16c0_0f39_v3.map")).unwrap(),
@@ -1310,7 +1320,7 @@ mod tests {
         let psx = light_gun::find("PSX").unwrap();
         assert_eq!(
             fs::read(config.join("inputs/input_0b9a_016a_v3.map")).unwrap(),
-            light_gun::menu_map(&GUNCON2)
+            with_osd(light_gun::menu_map(&GUNCON2), 0x13a, 0x13b)
         );
         assert_eq!(
             fs::read(config.join("inputs/PSX-Gun_input_0b9a_016a_v3.map")).unwrap(),
