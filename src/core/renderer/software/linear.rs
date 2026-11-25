@@ -58,18 +58,6 @@ struct Setup {
     spill: Vec<(usize, [u32; 16])>,
 }
 
-/// How a quad is drawn ([`Linear::draw`]): its flat color and what its
-/// pixels allow.
-#[derive(Clone, Copy)]
-pub(super) struct Style {
-    /// The quad's flat color, `[r, g, b, a]`.
-    pub(super) color: [u32; 4],
-    /// The texels are all opaque.
-    pub(super) opaque: bool,
-    /// A half-size motion frame ([`super::Target::built_mips`]).
-    pub(super) half: bool,
-}
-
 /// What a quad's columns depend on: its pixel columns, the terms of
 /// [`Quad::u_linear`] (bits), the sampled level's width (`Quad::sw` is the
 /// same width as a float) and wrapping.
@@ -100,29 +88,13 @@ impl Key {
 
 impl Setup {
     /// The windows of the quad's pixel columns `px0..px1`, the last group
-    /// padded with the last column: 16 texels each, or 32 when a footprint
-    /// of two texels per pixel or more (the logos of a carousel, scaled
-    /// down by a bit more than half) spills groups of 16 and 32 spills
-    /// fewer.
+    /// padded with the last column.
     fn fill(&mut self, sm: &Sampler<'_>, quad: &Quad) {
-        self.fill_windows(sm, quad, false);
-        let spilled = self.spill.len();
-        if spilled > 0 {
-            self.fill_windows(sm, quad, true);
-            if self.spill.len() >= spilled {
-                self.fill_windows(sm, quad, false);
-            }
-        }
-    }
-
-    /// [`fill`](Self::fill) with windows of 16 texels, or 32 if `wide`.
-    fn fill_windows(&mut self, sm: &Sampler<'_>, quad: &Quad, wide: bool) {
         let n = (quad.px1 - quad.px0) as usize;
         let tw = sm.w as u32;
-        let span = if wide { 32 } else { 16 };
         let spill = &mut self.spill;
         spill.clear();
-        self.windows.fill(wide, |windows| {
+        self.windows.fill(|windows| {
             for g in 0..n.div_ceil(LANES) {
                 let (mut taps, mut w) = ([0u32; 16], [0u8; LANES]);
                 for j in 0..LANES {
@@ -133,9 +105,9 @@ impl Setup {
                 let lo = taps.iter().fold(u32::MAX, |m, &t| m.min(t));
                 let hi = taps.iter().fold(0, |m, &t| m.max(t));
                 // a texture narrower than a window is read from a copy of
-                // its row padded to the window (see `Linear::draw`)
-                let base = if tw >= span { lo.min(tw - span) } else { 0 };
-                if hi - base < span {
+                // its row padded to 16 texels (see `Linear::draw`)
+                let base = if tw >= 16 { lo.min(tw - 16) } else { 0 };
+                if hi - base < 16 {
                     let tap = |k: usize| (taps[k] - base) as u8;
                     let a = std::array::from_fn(|j| tap(2 * j));
                     let b = std::array::from_fn(|j| tap(2 * j + 1));
@@ -197,7 +169,7 @@ impl Linear {
         sm: &Sampler<'_>,
         p: &[u32],
         quad: &Quad,
-        style: Style,
+        c: [u32; 4],
     ) {
         self.setup(sm, quad);
         let Self {
@@ -209,44 +181,20 @@ impl Linear {
         // overwritten before they are read: no clearing
         h0.resize(groups, [0; 32]);
         h1.resize(groups, [0; 32]);
-        // Opaque texels: three planes are filtered. Under a translucent
-        // color the rows still go through the blend of four planes, whose
-        // alpha plane is the texels' (255, `lerp_channel` of two 255s):
-        // set once for the quad.
-        let Style {
-            color: c,
-            opaque,
-            half,
-        } = style;
-        let store = opaque && c[3] == 255;
-        // a half-size frame's image two texel rows per pixel row: the
-        // weights near 128 are taken as 128, as `box_filter` does (the
-        // rows are then averaged, one `vhadd` per eight bytes)
-        let snap = half && super::box_filter::two_rows(quad);
-        if opaque && !store {
-            for g in h0.iter_mut().chain(h1.iter_mut()) {
-                g[24..].fill(255);
-            }
-        }
         // the flat color as `modulate` factors in the texels' byte order
         // (`mul255(x, 255)` is x: a white color changes nothing)
         let tint = (c != [255; 4]).then(|| argb(c).to_le_bytes());
         let tw = sm.w as usize;
-        let span = if setup.windows.wide() { 32 } else { 16 };
-        let mut padded = [0u32; 32];
+        let mut padded = [0u32; 16];
         let mut filter = |y: u32, out: &mut [[u8; 32]]| {
             let texels = &p[y as usize * tw..][..tw];
-            let texels = if tw >= span {
+            let texels = if tw >= 16 {
                 texels
             } else {
                 padded[..tw].copy_from_slice(texels);
-                &padded[..span]
+                &padded[..]
             };
-            if opaque {
-                simd::filter_windows_opaque(&setup.windows, texels, out);
-            } else {
-                simd::filter_windows(&setup.windows, texels, out);
-            }
+            simd::filter_windows(&setup.windows, texels, out);
             for (g, taps) in &setup.spill {
                 out[*g] = filter_taps(taps, &setup.windows.get()[*g].w, texels);
             }
@@ -254,31 +202,8 @@ impl Linear {
         // the texel rows filtered in `h0` and `h1`, kept as in the
         // interleaved loop
         let mut held = None;
-        // (no taps that spill, texels enough for a window: the rows
-        // averaged window by window)
-        let average = snap && setup.spill.is_empty() && !setup.windows.wide() && tw >= 16;
         for py in quad.py0..quad.py1 {
             let (y0, y1, wy) = sm.taps(quad.v_linear(py), sm.h);
-            let wy = if snap && super::box_filter::NEAR_HALF.contains(&wy) {
-                128
-            } else {
-                wy
-            };
-            if average && wy == 128 {
-                // the texels of the two rows averaged, then the columns'
-                // taps picked and interpolated in the average: the rows
-                // are one pass, not two (the filtered rows held are not)
-                let texel_row = |y: u32| &p[y as usize * tw..][..tw];
-                let rows = [texel_row(y0), texel_row(y1)];
-                simd::filter_windows_averaged(&setup.windows, rows, h0, opaque);
-                held = None;
-                if store {
-                    simd::lerp_tint_store(&mut frame[row(py)], h0, h0, 128, tint);
-                } else {
-                    simd::lerp_tint_over(&mut frame[row(py)], h0, h0, 128, tint);
-                }
-                continue;
-            }
             match held {
                 Some(rows) if rows == (y0, y1) => {}
                 Some((_, below)) if below == y0 => {
@@ -297,11 +222,7 @@ impl Linear {
                 }
             }
             held = Some((y0, y1));
-            if store {
-                simd::lerp_tint_store(&mut frame[row(py)], h0, h1, wy as u8, tint);
-            } else {
-                simd::lerp_tint_over(&mut frame[row(py)], h0, h1, wy as u8, tint);
-            }
+            simd::lerp_tint_over(&mut frame[row(py)], h0, h1, wy as u8, tint);
         }
     }
 }
@@ -576,39 +497,9 @@ mod tests {
                 &mut fast,
             );
             force(None);
-            // (16 texels: a wrapping group still fits the window from 0;
-            // wider, the groups wrapping inside the texture took 32)
-            let setup = &fast.linear.setups[0];
-            assert!(setup.spill.is_empty(), "{tw} texels");
-            assert_eq!(setup.windows.wide(), tw > 16, "{tw} texels");
-        }
-        // 33 to 36 texels, a wrapping group spans more than 32: spilled
-        for tw in 33..=36 {
-            let tex = texture(&mut rng, (tw, 5), true, None);
-            let pw = tw as f32 * 1.1 * 4.0;
-            let cmd = quad(
-                &tex,
-                [0.3, 0.2, 0.3 + pw, 9.2],
-                [0.3, 0.0, 4.3, 1.0],
-                0xFFFF_FFFF,
-                true,
-            );
-            draw_each_like_the_general_loop(std::slice::from_ref(&cmd), (200, 12), "tiled, wide");
-            let mut fast = Columns::default();
-            force(Some(true));
-            let list = DisplayList::from_cmds(&[cmd]);
-            let (cmd, verts) = list.iter().next().unwrap();
-            let clip = Rect::new(0, 0, 200, 12);
-            let mut frame = vec![0xFF00_0000; 2400];
-            draw(
-                &mut Target::new(&mut frame, 200),
-                clip,
-                cmd,
-                verts,
-                &mut fast,
-            );
-            force(None);
-            assert!(!fast.linear.setups[0].spill.is_empty(), "{tw} texels");
+            // (16 texels: a wrapping group still fits the window from 0)
+            let spilled = !fast.linear.setups[0].spill.is_empty();
+            assert_eq!(spilled, tw > 16, "{tw} texels");
         }
         // minified by 1.99 (ES), clamped and tiled
         let cmds: Vec<DrawCmd> = [false, true]
@@ -625,87 +516,6 @@ mod tests {
             })
             .collect();
         draw_each_like_the_general_loop(&cmds, (101, 6), "minified");
-    }
-
-    /// Opaque textures (three planes filtered, the pixels stored under an
-    /// opaque color, blended under a translucent one), magnified and
-    /// minified (footprints of two texel rows per pixel row included: the
-    /// rows averaged), clamped and tiled, white, tinted and translucent:
-    /// what the general loop draws.
-    #[test]
-    fn opaque_textures_draw_what_the_general_loop_draws() {
-        let mut rng = Rng(0x11_7EA8_5E70_0005);
-        let (w, h) = (211, 97);
-        let cmds: Vec<DrawCmd> = (0..60)
-            .map(|i| {
-                let size = (1 + rng.below(90), 1 + rng.below(60));
-                let repeat = rng.below(2) == 0;
-                let tex = texture(&mut rng, size, repeat, Some(255));
-                assert!(tex.is_opaque());
-                let scale = match i % 3 {
-                    0 => rng.coord(0.55, 1.0),
-                    1 => rng.coord(1.0, 6.0),
-                    // about two texels per pixel
-                    _ => 0.52,
-                };
-                let (x0, y0) = (rng.coord(-30.0, w as f32), rng.coord(-30.0, h as f32));
-                let (pw, ph) = (size.0 as f32 * scale, size.1 as f32 * scale);
-                let col = match rng.below(3) {
-                    0 => 0xFFFF_FFFF,
-                    1 => rng.next() | 0xFF,
-                    _ => rng.next(),
-                };
-                quad(
-                    &tex,
-                    [x0, y0, x0 + pw, y0 + ph],
-                    if i % 2 == 0 {
-                        [0.0, 0.0, 1.0, 1.0]
-                    } else {
-                        [0.0, 1.0, 1.0, 0.0]
-                    },
-                    col,
-                    true,
-                )
-            })
-            .collect();
-        draw_each_like_the_general_loop(&cmds, (w, h), "opaque textures");
-    }
-
-    /// Half-size frames' minified images (two to four texels per pixel,
-    /// which `GL_LINEAR` samples from the base level there): windows of 32
-    /// texels where 16 do not hold the taps of eight columns, clamped and
-    /// tiled, narrower and wider than a window, opaque or not, white,
-    /// tinted and translucent, upside down or not: what the general loop
-    /// draws.
-    #[test]
-    fn wide_windows_draw_what_the_general_loop_draws() {
-        use super::super::BUILT_MIPS_ONLY;
-        let mut rng = Rng(0x11_7EA8_5E70_0006);
-        let (w, h) = (211, 97);
-        let cmds: Vec<DrawCmd> = (0..60)
-            .map(|i| {
-                let size = (1 + rng.below(250), 1 + rng.below(60));
-                let repeat = rng.below(2) == 0;
-                let alpha = (i % 3 == 0).then_some(255);
-                let tex = texture(&mut rng, size, repeat, alpha);
-                // 2.04 to 3.7 texels per pixel
-                let scale = rng.coord(0.27, 0.49);
-                let (x0, y0) = (rng.coord(-30.0, w as f32), rng.coord(-30.0, h as f32));
-                let (pw, ph) = (size.0 as f32 * scale, size.1 as f32 * scale);
-                let col = [0xFFFF_FFFF, rng.next() | 0xFF, rng.next()][rng.below(3) as usize];
-                let v = if i % 2 == 0 { (0.0, 1.0) } else { (1.0, 0.0) };
-                quad(
-                    &tex,
-                    [x0, y0, x0 + pw, y0 + ph],
-                    [0.0, v.0, 1.0, v.1],
-                    col,
-                    i % 5 == 0,
-                )
-            })
-            .collect();
-        BUILT_MIPS_ONLY.set(true);
-        draw_each_like_the_general_loop(&cmds, (w, h), "wide windows");
-        BUILT_MIPS_ONLY.set(false);
     }
 
     /// A set-up whose fill panics (caught by an unwind: the helper thread

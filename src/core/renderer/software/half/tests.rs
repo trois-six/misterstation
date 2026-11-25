@@ -2056,7 +2056,8 @@ fn smooth_image(tex: &TextureRef, pos: [f32; 4], col: u32, clip: Rect) -> DrawCm
 
 /// `thousandths` of a pixel as a screen coordinate.
 fn thousandths(thousandths: i32) -> f32 {
-    coord(thousandths.div_euclid(1000)) + f32::from(thousandths.rem_euclid(1000) as i16) / 1000.0
+    let (whole, part) = (thousandths.div_euclid(1000), thousandths.rem_euclid(1000));
+    coord(whole) + f32::from(i16::try_from(part).expect("below 1000")) / 1000.0
 }
 
 /// The textures of [`batocera_carousel`]: carbon-batocera's system
@@ -2096,28 +2097,29 @@ impl BatoceraTextures {
 /// logos scaled by the theme's `logoScale` (a texel per 1.25 pixels at
 /// 1080p) fading with their distance. The textured gradient and the list
 /// rows of the real theme are not drawn.
-fn batocera_carousel(t: &BatoceraTextures, cam: i16) -> DisplayList {
+fn batocera_carousel(textures: &BatoceraTextures, cam: i16) -> DisplayList {
     let screen = Rect::new(0, 0, 1920, 1080);
     let mut cmds = Vec::new();
     let cam = i32::from(cam);
     for i in [cam.div_euclid(1000), cam.div_euclid(1000) + 1] {
-        let left = thousandths((i * 1000 - cam) * 1920);
-        let clip = Rect::new(left.max(0.0).floor() as i32, 0, 1920, 1080).intersect(&screen);
+        let at = (i * 1000 - cam) * 1920;
+        let left = thousandths(at);
+        let clip = Rect::new(at.div_euclid(1000).max(0), 0, 1920, 1080).intersect(&screen);
         cmds.push(smooth_image(
-            &t.backgrounds[i.rem_euclid(2) as usize],
+            &textures.backgrounds[i.rem_euclid(2) as usize],
             [left, 0.0, left + 1920.0, 1080.0],
             0xFFFF_FFFF,
             clip,
         ));
     }
     cmds.push(smooth_image(
-        &t.overlay,
+        &textures.overlay,
         [0.0, 0.0, 1920.0, 1080.0],
         0xFFFF_FF0C,
         screen,
     ));
     cmds.push(smooth_image(
-        &t.backfade,
+        &textures.backfade,
         [0.0, 0.0, 1920.0, 1080.0],
         0xFFFF_FFFF,
         screen,
@@ -2126,15 +2128,15 @@ fn batocera_carousel(t: &BatoceraTextures, cam: i16) -> DisplayList {
     for i in center - 2..=center + 2 {
         let away = (i * 1000 - cam).unsigned_abs().min(1000);
         let distance = coord(i * 1000 - cam) / 1000.0;
-        let tex = &t.logos[i.rem_euclid(3) as usize];
+        let tex = &textures.logos[i.rem_euclid(3) as usize];
         let size = |v: u32| f32::from(u16::try_from(v).expect("a texture size"));
-        let (w, h) = (size(tex.width()) * 1.25, size(tex.height()) * 1.25);
-        let x = 960.0 + distance * 700.0 - w / 2.0;
-        let y = 539.5 - h / 2.0;
+        let (width, height) = (size(tex.width()) * 1.25, size(tex.height()) * 1.25);
+        let x = 960.0 + distance * 700.0 - width / 2.0;
+        let y = 539.5 - height / 2.0;
         let opacity = 128 + (127 * (1000 - away) + 500) / 1000;
         cmds.push(smooth_image(
             tex,
-            [x, y, x + w, y + h],
+            [x, y, x + width, y + height],
             0xFFFF_FF00 | opacity,
             screen,
         ));
@@ -2164,8 +2166,9 @@ fn art_book_carousel(strips: &[TextureRef; 7], cam: i16) -> DisplayList {
     let cam = i32::from(cam);
     let mut cmds = Vec::new();
     for (i, tex) in (0..).zip(strips) {
-        let x = thousandths((i * 1000 - cam) * 502 + 90_000);
-        let clip = Rect::new(x.max(0.0).floor() as i32, 0, 503, 1080).intersect(&screen);
+        let at = (i * 1000 - cam) * 502 + 90_000;
+        let x = thousandths(at);
+        let clip = Rect::new(at.div_euclid(1000).max(0), 0, 503, 1080).intersect(&screen);
         if clip.is_empty() {
             continue;
         }
@@ -2184,8 +2187,9 @@ fn art_book_carousel(strips: &[TextureRef; 7], cam: i16) -> DisplayList {
 #[test]
 #[ignore = "benchmark"]
 fn bench_half_art_book_slide() {
-    let strips: [TextureRef; 7] =
-        std::array::from_fn(|i| random_texture(0xA27B_0000 + i as u32, (454, 1080), true));
+    let strips: [TextureRef; 7] = std::array::from_fn(|i| {
+        random_texture(0xA27B_0000 + u32::try_from(i).unwrap(), (454, 1080), true)
+    });
     let lists: Vec<DisplayList> = std::iter::once(0)
         .chain(ART_BOOK_CAMS)
         .map(|cam| art_book_carousel(&strips, cam))
@@ -2236,20 +2240,21 @@ fn half_frames_against_bilinear(lists: &[DisplayList]) -> (u32, usize, u8) {
 }
 
 /// art-book-next's sliding carousel's half-size frames are the bilinear
-/// filter's to within two steps per channel: its strips are exactly two
-/// texel rows per pixel row (`GL_LINEAR`'s weights 127 to 129 taken as
-/// 128, the rows averaged), 1.8 texels per pixel across.
+/// filter's, bit for bit: its strips (exactly two texel rows per pixel row,
+/// 1.8 texels per pixel across) are not the box filter's, and no loop takes
+/// a shortcut on their rows.
 #[test]
-fn a_moving_art_book_carousel_is_the_bilinear_filter_to_two_steps() {
-    let strips: [TextureRef; 7] =
-        std::array::from_fn(|i| random_texture(0xA27B_0000 + i as u32, (454, 1080), true));
+fn a_moving_art_book_carousel_is_the_bilinear_filter() {
+    let strips: [TextureRef; 7] = std::array::from_fn(|i| {
+        random_texture(0xA27B_0000 + u32::try_from(i).unwrap(), (454, 1080), true)
+    });
     let lists: Vec<DisplayList> = std::iter::once(0)
         .chain(ART_BOOK_CAMS)
         .map(|cam| art_book_carousel(&strips, cam))
         .collect();
     let (differ, pixels, worst) = half_frames_against_bilinear(&lists);
     eprintln!("{differ} of {pixels} pixels differ, by at most {worst}");
-    assert!(worst <= 2, "the largest difference: {worst}");
+    assert_eq!(differ, 0);
 }
 
 /// carbon-batocera's sliding carousel's half-size frames are the bilinear

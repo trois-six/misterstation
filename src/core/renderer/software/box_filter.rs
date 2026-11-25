@@ -39,16 +39,14 @@ use super::{Columns, Quad, Sampler, lerp_texel, simd};
 
 /// The weights (in 256ths) taken as 128: the sample point within two
 /// 256ths of a texel corner.
-pub(super) const NEAR_HALF: std::ops::RangeInclusive<u32> = 126..=130;
+const NEAR_HALF: std::ops::RangeInclusive<u32> = 126..=130;
 
 /// `floor((a + b) / 2)` of each byte of two packed texels: `lerp_texel(a,
 /// b, 128)` (`(a * 128 + b * 128) >> 8` per channel), without the
 /// multiplications. The common bits plus half the differing ones, the
-/// shift masked so that no bit crosses into the byte below. (The rows of
-/// a quad are averaged by [`simd::average_rows`], a NEON halving add per
-/// four texels; written per byte, LLVM did not vectorize it better.)
+/// shift masked so that no bit crosses into the byte below.
 #[inline]
-pub(super) fn average(a: u32, b: u32) -> u32 {
+fn average(a: u32, b: u32) -> u32 {
     (a & b) + (((a ^ b) >> 1) & 0x7F7F_7F7F)
 }
 
@@ -62,21 +60,8 @@ pub(super) fn average(a: u32, b: u32) -> u32 {
 /// read the texel rows left to right.
 #[inline]
 pub(super) fn candidate(quad: &Quad) -> bool {
-    quad.linear && two_texels(quad.du_dx * quad.sw) && two_rows(quad)
-}
-
-/// [`candidate`]'s rows alone: two texel rows per pixel row, either
-/// direction (the weights of the rows' taps are then near 128: see
-/// [`NEAR_HALF`]).
-#[inline]
-pub(super) fn two_rows(quad: &Quad) -> bool {
-    two_texels((quad.dv_dy * quad.sh).abs())
-}
-
-/// A footprint (texels per pixel) of two, to within float rounding.
-#[inline]
-fn two_texels(x: f32) -> bool {
-    (x - 2.0).abs() < 1.0 / 1024.0
+    let near = |x: f32| (x - 2.0).abs() < 1.0 / 1024.0;
+    quad.linear && near(quad.du_dx * quad.sw) && near((quad.dv_dy * quad.sh).abs())
 }
 
 /// Draws the `GL_LINEAR` RGBA quad of a half-size frame (`pixels`: its
@@ -192,7 +177,9 @@ fn fill_row(
             r1[first..first + len].as_chunks::<2>().0,
         );
         if wy == 128 {
-            simd::average_rows(out, &r0[first..first + len], &r1[first..first + len]);
+            for ((t, &[a, b]), &[c, d]) in out.iter_mut().zip(s0).zip(s1) {
+                *t = average(average(a, b), average(c, d));
+            }
         } else {
             for ((t, &[a, b]), &[c, d]) in out.iter_mut().zip(s0).zip(s1) {
                 *t = lerp_texel(average(a, b), average(c, d), wy);
@@ -245,15 +232,6 @@ mod tests {
     use crate::core::renderer::{
         Blend, DisplayList, DrawCmd, Primitive, Rect, Texture, TextureRef, TextureType, Vertex,
     };
-
-    /// Every channel of `got` is within `steps` of `bilinear`'s.
-    fn assert_within(got: &[u32], bilinear: &[u32], steps: u8, round: u32) {
-        for (&g, &b) in got.iter().zip(bilinear) {
-            for (g, b) in g.to_le_bytes().into_iter().zip(b.to_le_bytes()) {
-                assert!(g.abs_diff(b) <= steps, "round {round}");
-            }
-        }
-    }
 
     /// `average` is `lerp_texel` at the weight 128, for every pair of
     /// channel values (each byte of the packed texels at once).
@@ -412,22 +390,16 @@ mod tests {
             exact += u32::from(want == bilinear);
             let taken = TAKEN.get();
             draw_cmd(&mut Target::new(&mut got, w), clip, cmd, verts, &mut cols);
-            if TAKEN.get() > taken {
-                assert!(
-                    got == want,
-                    "round {round}: {size:?} at {x0},{y0} {du},{dv}"
-                );
+            // (a quad the box loop leaves draws the bilinear filter's pixels)
+            let want = if TAKEN.get() > taken {
+                want
             } else {
-                // A quad the box loop leaves (a quarter pixel across)
-                // draws the bilinear filter's pixels, except that the NEON
-                // loop ([`super::linear`]) of a half-size frame averages
-                // the rows of an image two texel rows per pixel row first:
-                // at most two steps per channel from them.
-                assert_within(&got, &bilinear, 2, round);
-                if !cfg!(neon_asm) {
-                    assert!(got == bilinear, "round {round}");
-                }
-            }
+                bilinear.clone()
+            };
+            assert!(
+                got == want,
+                "round {round}: {size:?} at {x0},{y0} {du},{dv}"
+            );
             // a few steps per channel from the bilinear sample
             for (&g, &b) in got.iter().zip(&bilinear) {
                 for (g, b) in g.to_le_bytes().into_iter().zip(b.to_le_bytes()) {

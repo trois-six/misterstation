@@ -2996,12 +2996,7 @@ fn rect_spans(
         // (a half-size frame's images at two texels per pixel took
         // `half_frame_box` before)
         if linear::enabled() {
-            let style = linear::Style {
-                color: c,
-                opaque: cmd.texture.as_ref().is_some_and(|t| t.is_opaque()),
-                half: t.built_mips,
-            };
-            cols.linear.draw(frame, row, sm, p, quad, style);
+            cols.linear.draw(frame, row, sm, p, quad, c);
             return true;
         }
         let weighted = cols.fill_linear(sm, quad);
