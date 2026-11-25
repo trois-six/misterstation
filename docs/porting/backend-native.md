@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T13:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T14:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1587,7 +1587,11 @@ ARMv7 (`cfg(neon_asm)`); other targets keep the interleaved loop of
   and two stores per column and the interleaved bytes' passes. Groups
   whose taps don't fit (a tiled texture wrapping inside the group) are
   filtered one by one from their taps; a texture narrower than 16
-  texels is read from a padded copy of its row.
+  texels is read from a padded copy of its row. A footprint of two texels per
+  pixel or more (half-size motion frames, `Target::built_mips`) takes
+  windows of 32 texels where 16 spill (see "Minifying bilinear quads"
+  under "Half-size motion frames"); opaque textures filter three planes
+  and store their pixels, and a vertical weight of 128 is a `vhadd`.
 - **Planar rows, one pass per pixel row.** The filtered rows are kept
   planar (eight blue bytes, eight green, eight red, eight alpha), as the
   second kernel (`simd::lerp_tint_over`) reads them: the interpolation
@@ -2105,6 +2109,127 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   menu and transition phases moved within their run-to-run spread (the
   game list's frames per second vary by 2x between runs of the same
   build).
+* **Minifying bilinear quads** (2026-11-25). The board's carousels
+  after the upside-down box filter: carbon-batocera 12 fps (`image_linear`
+  92.5 ms over the two threads), art-book-next 15 fps (74.2 ms), carbon
+  30 fps (26.6 ms left). None of them is two texels per pixel both ways:
+  carbon-batocera's 1280x720 backgrounds stretched over the screen are
+  1.33 texels per half-size pixel, art-book-next's 454x1080 strips drawn
+  502 pixels wide 1.8 across and exactly two rows down, carbon's logos 2.0
+  to 2.4. They stay on the general `GL_LINEAR` loops, which two benches
+  reproduce, modelled from the board's frames (drawn pixels, scales; the
+  theme assets are not at hand, the texels are random): `bench_half_batocera_slide`
+  (`batocera_carousel`: Batocera's rendering, nothing rounded; two
+  opaque 1280x720 backgrounds translated by a fractional
+  `(i - cam) * 1920`, the overlay at alpha `0x0C`, `backfade.png`, five
+  logos scaled by 1.25) and `bench_half_art_book_slide`
+  (`art_book_carousel`: seven opaque 454x1080 strips at 502 pixels). Where
+  the instructions went, counted per code region under qemu-arm (one
+  instruction per translation block):
+  * **Held rows.** The loop keeps the filtered texel rows from one pixel
+    row to the next when the next pair starts at the lower one, which is
+    ascending texture coordinates. ES draws every image upside down, so
+    the pairs step up and none was ever held: a pixel row filtered two
+    texel rows where 1.33 are new (carbon-batocera: 2.0 filters a row).
+  * **art-book-next's rows**: two texel rows per pixel row, filtered
+    separately, interpolated at the weight 128, then blended: 14
+    instructions a pixel.
+  * **carbon's logos at 2.0 to 2.4 texels per pixel**: groups of eight
+    columns spill the 16-texel windows, every group filtered by the
+    scalar taps, 55 instructions a pixel (3.96 M of the slide's 26.2 M),
+    and the tiled carbon fiber's box filter, 15.8 instructions a pixel.
+
+  What changed. Every pixel is the same as before except where said.
+  * **Upside-down rows held** (`linear.rs`, and the interleaved loops of
+    `rect_spans`, which hold rows the same way on x86 and AArch64): the
+    pair ending at the held upper row swaps and filters one new row.
+  * **Opaque texels on three planes** (`Texture::is_opaque`): the window
+    filter takes six table lookups and three interpolations instead of
+    eight and four (`filter_windows_opaque`, the alpha plane left alone,
+    preset to 255 once per quad under a translucent color); under an
+    opaque color the pixels are stored without reading the destination
+    (`lerp_tint_store`).
+  * **The weight 128 by `vhadd.u8`**: `lerp_channel` at 128 is
+    `(a + b) >> 1`, one instruction a plane instead of four.
+  * **32-texel windows** for the quads whose groups of eight columns span
+    more than 16 texels (a footprint of two texels per pixel or more,
+    tiled textures wrapping inside a group): `vld4.8` loads 32 texels and
+    the taps from 16 on are looked up in the second 16 (`vtbx.8` after
+    `vtbl.8`, which gives 0 there): 16 more instructions a group than a
+    window of 16, against the scalar taps' 440. Taken when the quad's
+    windows spill (a second fill, kept with the set-up); groups spanning
+    more than 32 texels still spill.
+  * **The box filter's rows by NEON** (`simd::average_rows`: two
+    `vld2.32`, three `vhadd.u8` and a store per four pixels). The loop of
+    a run is 8 instructions per four pixels, but the tiled fiber's runs
+    are 16 pixels long and the code around a run (the bounds, the call)
+    is about 100 instructions: the fiber went from 15.8 to about 12
+    instructions a pixel only.
+  * **Half-size frames: rows averaged before the table lookups** (an
+    image whose rows are exactly two texel rows per pixel row, its
+    weights 126 to 130 taken as 128 as the box filter does, no spilled
+    group, a texture of 16 texels or more): the two rows' texels are
+    averaged (`vhadd.u8` of the window's 16 texels,
+    `filter_windows_averaged`) and the columns' taps interpolate in the
+    average, one window pass per pixel row instead of two. This is not the
+    bilinear sample's rounding (it averages first, the bilinear filter
+    interpolates along the rows first), at most two steps per channel
+    from it, in motion frames only (the owner's decision, P1080-6, accepts
+    the box filter's three): `a_moving_art_book_carousel_is_the_bilinear_filter_to_two_steps`
+    (random texels, the worst case for rounding: 8 frames, 2,148,284 of
+    4,147,200 pixels differ, by at most 2) and
+    `a_moving_batocera_carousel_is_the_bilinear_filter_to_three_steps`
+    (174,930 differ by at most 2: the backfade's box filter). Carbon's
+    frames differ by the same 9,130 pixels as before. Still and full-size
+    frames are not changed.
+
+  Counted by the insn guard (qemu-arm 11.1, one frame; the two new
+  benches after a warm-up pass through the slide, which drops what the
+  first half-size frames do once: a C library byte loop over 2,073,600
+  bytes, 6.2 M instructions (the half-size buffer's allocation, it
+  seems), and the textures' alpha runs; `half/carbon slide` keeps its first frame and those 6.2 M):
+
+  | bench | before | after |
+  |---|---|---|
+  | `half/carbon slide` | 26,228,882 | 20,908,970 (-20 %) |
+  | `half/batocera slide` | 23,352,374 | 15,821,321 (-32 %) |
+  | `half/art-book slide` | 8,630,328 | 3,630,843 (-58 %) |
+  | `half/carousel` (upright, opaque images) | 12,797,655 | 11,018,561 (-14 %) |
+
+  Checks: `opaque_textures_draw_what_the_general_loop_draws` and
+  `wide_windows_draw_what_the_general_loop_draws` (clamped and tiled,
+  narrower and wider than a window, upside down or not, white, tinted and
+  translucent), the kernels against their scalar twins (`filter_windows_opaque_...`,
+  `lerp_tint_store_...`, `filter_windows_averaged_...`, `average_rows_...`,
+  under qemu-arm with `scripts/test-arm.sh`), the existing random loops
+  now drawing half of their quads upside down, and the unsafe allow list
+  (`simd.rs` 12 to 13: one more assembly block, `average_rows`; the other
+  kernels gained `asm!` arms inside their existing blocks, made from
+  shared instruction strings).
+
+  Not done, with the reasons. **Mip levels for footprints of two and
+  more**: a half-size frame builds none (the motion adds nothing to the
+  textures' memory, `Target::built_mips`) and the levels that exist were
+  built by full-size frames drawing a footprint of two; a logo at 1.0 to
+  1.2 texels per pixel at 1080p has none, building one adds a third to
+  the texture under `MaxVRAM`, and it would box-filter where `GL_LINEAR`
+  of the base level does not: not the pixels the filter gives.
+  **Interpolating between the rows before the columns for any weight**:
+  an estimated 8 % fewer instructions at 1.33 texels per pixel, not exact, left.
+  **Skipping the blend of a translucent overlay** (carbon-batocera's
+  alpha 12): exact only by blending both operands. **Interleaving two
+  groups of eight pixels per iteration** against the Cortex-A9's NEON
+  latencies: the kernels run at about 8 to 14 instructions a pixel while
+  the board's 30 to 47 ns (24 to 38 cycles) say they wait on something;
+  only the board can say what. What is left: the tiled fiber's per-run
+  overhead (65 K runs of 16 pixels a half-size frame, 100 instructions
+  each: the first run of a pixel row copied along the row instead), the
+  translucent overlays' four-plane passes, and the byte loop of the
+  first half-size frame (6.2 M instructions under qemu-arm, a 2 MB zeroing
+  by the C library it seems: to confirm, and whether the board's
+  allocator takes the same path).
+  Measured on the DE10-Nano: not yet (the integrator's board run: carbon,
+  carbon-batocera, art-book-next carousels, `perf-stats` timers).
 * **The rule** (`Motion::plan`). Half-size frames start on the second
   frame in a row whose dirty area covers at least half of the screen
   (empty frames in between, up to two, are an animation skipping frames,
