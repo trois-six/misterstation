@@ -4766,9 +4766,63 @@ mod tests {
         assert!(linear > 15, "{linear}");
     }
 
+    /// Whether the exact (`f64`) texture coordinate of the pixel center
+    /// `(x, y)` in either triangle of the strip `verts` is within a
+    /// thousandth of a texel of a texel's edge, on any of the first five
+    /// mip levels (the stepped triangles and the reference round such a
+    /// pixel to either neighbor).
+    fn on_texel_edge(verts: &[Vertex], tex: &TextureRef, x: f64, y: f64) -> bool {
+        verts.windows(3).any(|tri| {
+            let [p0, p1, p2] =
+                [0, 1, 2].map(|i| (f64::from(tri[i].pos.x), f64::from(tri[i].pos.y)));
+            let area = (p1.0 - p0.0) * (p2.1 - p0.1) - (p1.1 - p0.1) * (p2.0 - p0.0);
+            if area == 0.0 {
+                return false;
+            }
+            let w0 = ((p2.0 - p1.0) * (y - p1.1) - (p2.1 - p1.1) * (x - p1.0)) / area;
+            let w1 = ((p0.0 - p2.0) * (y - p2.1) - (p0.1 - p2.1) * (x - p2.0)) / area;
+            let weights = [w0, w1, 1.0 - w0 - w1];
+            if weights.iter().any(|&w| w < -1e-3) {
+                return false;
+            }
+            let at = |axis: fn(&Vertex) -> f32| -> f64 {
+                tri.iter()
+                    .zip(weights)
+                    .map(|(vert, w)| f64::from(axis(vert)) * w)
+                    .sum()
+            };
+            let (tu, tv) = (at(|vert| vert.tex.x), at(|vert| vert.tex.y));
+            (0..5).any(|level| {
+                let near = |coord: f64, size: u32| {
+                    let coord = coord * f64::from((size >> level).max(1));
+                    (coord - coord.round()).abs() < 1e-3
+                };
+                near(tu, tex.width()) || near(tv, tex.height())
+            })
+        })
+    }
+
+    /// [`on_texel_edge`] for the pixel `k` of a frame `width` pixels wide.
+    fn pixel_on_texel_edge(cmd: &ListCmd, verts: &[Vertex], k: usize, width: usize) -> bool {
+        let center = |n: usize| f64::from(u32::try_from(n).unwrap()) + 0.5;
+        cmd.texture
+            .as_ref()
+            .is_some_and(|tex| on_texel_edge(verts, tex, center(k % width), center(k / width)))
+    }
+
+    /// The largest difference of a channel between two pixels.
+    fn worst_channel_difference(got: u32, want: u32) -> u32 {
+        (0..4)
+            .map(|c| ((got >> (8 * c)) & 0xFF).abs_diff((want >> (8 * c)) & 0xFF))
+            .max()
+            .unwrap()
+    }
+
     /// Rotated quads and triangles: `triangle::draw` (row spans, flat
     /// colors, packed texels, `over`) draws what the reference loop
-    /// (`triangle::general`) draws, bit for bit: images rotated by any
+    /// (`triangle::general`) draws, bit for bit (the textured triangles of
+    /// one flat color, which step their texel coordinates, to within the
+    /// three levels `triangle::affine` documents): images rotated by any
     /// angle (Hypermax-Plus-PixN's characters and carousel wheel), at
     /// their size, magnified and minified (mip levels, `GL_LINEAR`),
     /// clipped, tinted, transparent, with gradients and every blend pair;
@@ -4779,7 +4833,8 @@ mod tests {
         let (w, h) = (73, 59);
         let mut rng = Rng(0x7A1A_96E5_0F0F_1234);
         let mut fast = Columns::default();
-        let mut drawn = 0usize;
+        let (mut drawn, mut stepped, mut differing, mut most, mut on_edge) =
+            (0usize, 0usize, 0usize, 0u32, 0usize);
         for i in 0..6000 {
             let mut cmd = random_quad(&mut rng, w, h);
             let center = Vec2::new(
@@ -4841,10 +4896,51 @@ mod tests {
             prepare(cmd, verts, cmd.clip);
             draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
             draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
-            assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
+            // the triangles of flat color and texture step their texel
+            // coordinates (`triangle::affine`): the reference's pixels to
+            // within the rounding it documents (three levels of a channel);
+            // the others are the same bit for bit
+            let exact = verts
+                .windows(3)
+                .all(|t| triangle::draws_exactly(cmd.clip, cmd, [&t[0], &t[1], &t[2]], false));
+            if exact {
+                assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
+            } else {
+                stepped += 1;
+                let width = usize::try_from(w).unwrap();
+                for (k, (got, want)) in a.iter().zip(&b).enumerate() {
+                    let worst = worst_channel_difference(*got, *want);
+                    // (another blend multiplies the difference of the
+                    // sources by its factors: at most twice)
+                    let src_over = (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+                    if worst > if src_over { 3 } else { 6 } {
+                        // (a pixel on a texel's edge, nearest: the reference's
+                        // rounding picks either neighbor, as it does in the
+                        // other direction elsewhere)
+                        assert!(
+                            pixel_on_texel_edge(cmd, verts, k, width),
+                            "quad {i} pixel {k}: {got:08x} {want:08x} {verts:?} {:?}",
+                            (cmd.src, cmd.dst)
+                        );
+                        on_edge += 1;
+                        continue;
+                    }
+                    if src_over {
+                        most = most.max(worst);
+                    }
+                    differing += usize::from(worst > 0);
+                }
+            }
             drawn += usize::from(a != base);
         }
         assert!(drawn > 2000, "{drawn}");
+        assert!(stepped > 500, "{stepped}");
+        // (the rounding is rare: a pixel in thirty at most)
+        assert!(differing < stepped * 73 * 59 / 10, "{differing}");
+        println!(
+            "stepped quads: {stepped}, pixels differing: {differing}, by {most} at most, \
+             on a texel's edge: {on_edge}"
+        );
     }
 
     /// Quads sampling texels that are all the same (a nine-patch's middle,
@@ -6342,6 +6438,7 @@ mod tests {
             .and_then(|v| v.parse().ok())
             .unwrap_or(10);
         let only = std::env::var_os("BENCH_SPANS_ONLY").is_some();
+        triangle::NO_AFFINE.set(std::env::var_os("BENCH_NO_AFFINE").is_some());
         let mut cols = Columns::default();
         let mut frames = [
             vec![0xFF20_4060; (w * h) as usize],
@@ -6363,7 +6460,15 @@ mod tests {
                 times[k] += start.elapsed().as_secs_f64() * 1000.0 / f64::from(n);
             }
         }
-        assert!(only || frames[0] == frames[1]);
+        // (the stepped triangles' samples differ by one 1/256 texel at times:
+        // a level or three)
+        assert!(
+            only || frames[0]
+                .iter()
+                .zip(&frames[1])
+                .all(|(&got, &want)| worst_channel_difference(got, want) <= 3),
+            "the reference loop and the stepped triangles differ by more than three levels"
+        );
         let hash = frames[1].iter().fold(0xCBF2_9CE4_8422_2325u64, |h, &p| {
             (h ^ u64::from(p)).wrapping_mul(0x0100_0000_01B3)
         });

@@ -7,7 +7,10 @@
 //! bounding box it computes the barycentric weights in `f32`, tests the
 //! top-left fill rule, interpolates the vertex colors and texture
 //! coordinates, samples, modulates and blends. [`draw`] gives the same
-//! pixels, bit for bit, faster:
+//! pixels, bit for bit, faster, except for the textured triangles of one
+//! flat color (every image: [`affine`] steps their texel coordinates and
+//! gives the same pixels to within the rounding it documents, which the
+//! tests allow for with `draws_exactly`):
 //!
 //! * **Row spans.** Each row only visits the pixels near the triangle,
 //!   not its whole bounding box (half of which a quad's triangle does not
@@ -29,12 +32,22 @@
 //!   0): it is skipped.
 
 use super::{
-    Blend, ListCmd, Rect, Sampler, Target, Texels, TextureType, Vertex, argb, blend, math,
-    modulate, mul255, over, rgba, span, with_sampler,
+    Blend, ListCmd, Rect, Sampler, Target, Texels, TextureType, Vertex, argb, bilinear, blend,
+    math, modulate, mul255, over, rgba, span, with_sampler,
 };
 #[cfg(feature = "perf-stats")]
 use super::{Timer, note_path};
 use crate::core::math::Vec2;
+
+mod affine;
+use affine::Affine;
+
+#[cfg(test)]
+thread_local! {
+    /// Benchmarks only (`BENCH_NO_AFFINE`): every triangle keeps the
+    /// reference's per-pixel weights, for a count to compare with.
+    pub(super) static NO_AFFINE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// The barycentric weights of a pixel center.
 type Weights = (f32, f32, f32);
@@ -348,7 +361,9 @@ pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vert
             bounds: bounds.as_ref(),
             cmd,
         };
-        if s.cols[1] == c && s.cols[2] == c && c[1] == c[0] && c[2] == c[0] {
+        if let (Some(sm), Some(aff)) = (sampler, affine_of(&s, bounds.as_ref(), sampler)) {
+            r.affine(target, sm, &aff, c);
+        } else if s.cols[1] == c && s.cols[2] == c && c[1] == c[0] && c[2] == c[0] {
             r.textured(target, sampler, Gray::new(c));
         } else {
             r.textured(
@@ -358,6 +373,42 @@ pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vert
             );
         }
     });
+}
+
+/// The affine stepping of a textured triangle of one flat color (see
+/// [`affine`]), when it takes that path.
+fn affine_of(
+    s: &Setup<'_>,
+    bounds: Option<&RowBounds>,
+    sampler: Option<&Sampler<'_>>,
+) -> Option<Affine> {
+    #[cfg(test)]
+    if NO_AFFINE.get() {
+        return None;
+    }
+    let c = s.cols[0];
+    let flat = s.cols[1] == c && s.cols[2] == c;
+    let sm = sampler?;
+    if !flat {
+        return None;
+    }
+    Affine::new(s, bounds?, sm)
+}
+
+/// Whether [`draw`] gives [`general`]'s pixels bit for bit for the
+/// triangle `t`: false when it takes the affine stepping, whose samples
+/// differ by the rounding the module documents.
+#[cfg(test)]
+pub(super) fn draws_exactly(clip: Rect, cmd: &ListCmd, t: [&Vertex; 3], built_mips: bool) -> bool {
+    let Some(s) = Setup::new(clip, cmd, t) else {
+        return true;
+    };
+    let bounds = RowBounds::new(&s);
+    let mut exact = true;
+    with_sampler(cmd, s.footprint, false, built_mips, |sampler| {
+        exact = affine_of(&s, bounds.as_ref(), sampler).is_none();
+    });
+    exact
 }
 
 /// The interpolated color of a pixel from its weights, as `0xAARRGGBB`:

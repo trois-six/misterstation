@@ -1,0 +1,357 @@
+//! The affine texture stepping of [`super::draw`] (MiSTerStation, not in
+//! ES): a textured triangle of one flat color (every image, rotated or
+//! sheared: Hypermax-Plus-PixN's character, its carousel wheel's logos,
+//! rotated text) takes its texel coordinates along each row by adding a
+//! constant step, instead of evaluating the three barycentric weights and
+//! the sum of the vertices' coordinates at every pixel.
+//!
+//! * **Coverage as the reference's.** Which pixels a triangle covers is
+//!   decided as before ([`super::RowBounds`] spans, the reference's own
+//!   `f32` inside test for the pixels near an edge): the same pixels are
+//!   drawn, edge ownership included.
+//! * **Texel coordinates in fixed point.** The coordinates are an affine
+//!   function of the pixel center, `u = k + gx * x + gy * y` (in the
+//!   sampled level's texels): each row starts from the exact value (`f64`)
+//!   at its first pixel and adds the step (32 fraction bits in an `i64`: a
+//!   rounding of at most 2^-33 texel per pixel, a few 2^-24 over a row).
+//!   The reference's `f32` weights err by a few parts in 2^24 of the
+//!   coordinate, a few thousandths of the 1/256-texel step `GL_LINEAR`
+//!   quantizes to: a sample differs from the reference's by one 1/256 step
+//!   of its coordinates on a few pixels in a hundred (a channel by at most
+//!   three levels: one for each of the two filtering steps and one for the
+//!   second one's weight), nowhere else. The reference also truncates a
+//!   negative coordinate toward zero where this floors it: the same one
+//!   1/256 step, only off the texture.
+//! * **A flat color is the color.** The reference interpolates the three
+//!   equal vertex colors as `f32` (`c * w0 + c * w1 + c * w2`, truncated):
+//!   a channel one level under `c` on part of the pixels, which GL's flat
+//!   color is not. Here the color is `c`. A white opaque color then leaves
+//!   the texel as it is (no tint), and a white translucent one (the
+//!   carousel's unselected logos) only scales its alpha.
+//! * **Interior rows read the texture directly.** Where the row's taps all
+//!   stay inside the level (almost every row of a sprite), a pixel loads
+//!   its four texels (one for `GL_NEAREST`) by index, with no clamping or
+//!   wrapping; a pixel whose texels are all transparent (the empty part of
+//!   a sprite's box) is skipped before it is filtered, tinted and
+//!   blended: the result's alpha is 0 and a source-over blend of it
+//!   changes nothing.
+//!
+//! The triangles this does not take (gradient colors, untextured, a
+//! thin triangle without row bounds, a texture coordinate that is the
+//! same at the three vertices, a vertex beyond 4096 pixels of the origin,
+//! coordinates beyond 2^20 texels) keep the reference's pixels bit for
+//! bit.
+
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::float_cmp,
+    clippy::inline_always,
+    clippy::many_single_char_names,
+    reason = "pixel and fixed-point arithmetic: every cast is of a coordinate or a \
+              texel index range-checked by the caller, the loops are inlined by hand \
+              (see `super`) and the exact comparisons are intended"
+)]
+
+use super::{
+    Blend, ListCmd, Raster, RowBounds, Sampler, Setup, Target, Texels, argb, bilinear, mul255, put,
+    tinted,
+};
+
+/// Fraction bits of the stepped texel coordinates.
+const FRAC: u32 = 32;
+
+/// Coordinates (in texels of the sampled level) beyond which the
+/// reference's pixels are kept: far off the texture the fixed point of an
+/// `i64` is no longer a rounding, and the pixels there are clamped or
+/// wrapped garbage anyway.
+const LIMIT: f64 = 1_048_576.0;
+
+/// Vertex coordinates (pixels) beyond which the reference's pixels are
+/// kept: an `f32` of that size resolves 1/2048 pixel, an eighth of
+/// the 1/256 texel step on a texture as large as the screen's.
+const REACH: f32 = 4096.0;
+
+/// The texel coordinates `(u, v)` of a triangle's pixels as functions of
+/// the pixel center: `u = k[0] + gx[0] * x + gy[0] * y`, `v` with `[1]`,
+/// in the sampled level's texels.
+pub(super) struct Affine {
+    k: [f64; 2],
+    gx: [f64; 2],
+    gy: [f64; 2],
+    /// Per pixel along a row, `FRAC` fraction bits.
+    step: [i64; 2],
+}
+
+impl Affine {
+    /// The stepping of the triangle `s` over the sampled level `sm`,
+    /// from the exact barycentric weights of `bounds`; `None` when a
+    /// coordinate leaves [`LIMIT`] on the triangle's box.
+    pub(super) fn new(s: &Setup<'_>, bounds: &RowBounds, sm: &Sampler<'_>) -> Option<Self> {
+        // (a vertex far off the screen: the reference's own `f32` weights
+        // are then too coarse for the two to agree to a level)
+        if [s.a, s.b, s.c]
+            .iter()
+            .any(|p| p.x.abs() > REACH || p.y.abs() > REACH)
+        {
+            return None;
+        }
+        // (a coordinate the same at the three vertices, a row or a column
+        // of texels: on a texel's edge the reference's `f32` rounding
+        // picks either neighbor, row after row; no theme draws one)
+        let [t0, t1, t2] = s.t.map(|v| v.tex);
+        if (t0.x == t1.x && t1.x == t2.x) || (t0.y == t1.y && t1.y == t2.y) {
+            return None;
+        }
+        let size = [f64::from(sm.w), f64::from(sm.h)];
+        let mut k = [0.0; 2];
+        let mut gx = [0.0; 2];
+        let mut gy = [0.0; 2];
+        for axis in 0..2 {
+            for (i, v) in s.t.iter().enumerate() {
+                let t = f64::from(if axis == 0 { v.tex.x } else { v.tex.y }) * size[axis];
+                k[axis] += t * bounds.k[i];
+                gx[axis] += t * bounds.gx[i];
+                gy[axis] += t * bounds.gy[i];
+            }
+        }
+        let this = Self {
+            k,
+            gx,
+            gy,
+            step: gx.map(|g| (g * (1u64 << FRAC) as f64).round() as i64),
+        };
+        let (xs, ys) = (
+            [f64::from(s.x0) + 0.5, f64::from(s.x1) - 0.5],
+            [f64::from(s.y0) + 0.5, f64::from(s.y1) - 0.5],
+        );
+        let ok = (0..2).all(|axis| {
+            this.gx[axis].abs() < LIMIT
+                && this.gy[axis].abs() < LIMIT
+                && xs.iter().all(|&x| {
+                    ys.iter().all(|&y| {
+                        let t = this.k[axis] + this.gx[axis] * x + this.gy[axis] * y;
+                        t.abs() < LIMIT
+                    })
+                })
+        });
+        ok.then_some(this)
+    }
+
+    /// The coordinates at the center of pixel `(x, y)`, `FRAC` fraction
+    /// bits.
+    fn start(&self, x: i32, y: i32) -> [i64; 2] {
+        let (x, y) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
+        [0, 1].map(|a| {
+            let t = self.k[a] + self.gx[a] * x + self.gy[a] * y;
+            (t * (1u64 << FRAC) as f64).round() as i64
+        })
+    }
+}
+
+/// What a texel becomes under the triangle's flat color `k`
+/// (`0xAARRGGBB`): [`tinted`] without the work a color of 255s skips.
+trait Tint: Copy {
+    fn apply(self, t: u32) -> u32;
+}
+
+/// White and opaque: the texel as it is.
+#[derive(Clone, Copy)]
+struct Keep;
+
+impl Tint for Keep {
+    #[inline(always)]
+    fn apply(self, t: u32) -> u32 {
+        t
+    }
+}
+
+/// White with an alpha: [`tinted`] of a color whose channels are 255 only
+/// scales the texel's alpha (`mul255(x, 255)` is `x`).
+#[derive(Clone, Copy)]
+struct Fade(u32);
+
+impl Tint for Fade {
+    #[inline(always)]
+    fn apply(self, t: u32) -> u32 {
+        (t & 0x00FF_FFFF) | mul255(t >> 24, self.0) << 24
+    }
+}
+
+/// Any color.
+#[derive(Clone, Copy)]
+struct Full(u32);
+
+impl Tint for Full {
+    #[inline(always)]
+    fn apply(self, t: u32) -> u32 {
+        tinted(t, self.0)
+    }
+}
+
+impl Raster<'_> {
+    /// The rows of a flat-colored textured triangle with `aff`'s
+    /// stepping (see the module documentation), `c` = `[r, g, b, a]`.
+    pub(super) fn affine(
+        self,
+        target: &mut Target<'_>,
+        sm: &Sampler<'_>,
+        aff: &Affine,
+        c: [u32; 4],
+    ) {
+        let k = argb(c);
+        if k == u32::MAX {
+            self.affine_tinted(target, sm, aff, Keep);
+        } else if c[..3] == [255; 3] {
+            self.affine_tinted(target, sm, aff, Fade(c[3]));
+        } else {
+            self.affine_tinted(target, sm, aff, Full(k));
+        }
+    }
+
+    fn affine_tinted<T: Tint>(
+        self,
+        target: &mut Target<'_>,
+        sm: &Sampler<'_>,
+        aff: &Affine,
+        tint: T,
+    ) {
+        if self.s.linear {
+            self.affine_rows::<T, true>(target, sm, aff, tint);
+        } else {
+            self.affine_rows::<T, false>(target, sm, aff, tint);
+        }
+    }
+
+    #[inline(always)]
+    fn affine_rows<T: Tint, const LINEAR: bool>(
+        self,
+        target: &mut Target<'_>,
+        sm: &Sampler<'_>,
+        aff: &Affine,
+        tint: T,
+    ) {
+        let (s, cmd, bounds) = (self.s, self.cmd, self.bounds);
+        let inv = 1.0 / s.area;
+        let owned = s.owned();
+        let src_over = (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+        let [sx, sy] = aff.step;
+        for py in s.y0..s.y1 {
+            let y = py as f32 + 0.5;
+            let (x0, x1, i0, i1) = match bounds {
+                Some(b) => {
+                    let (x0, x1) = b.row(f64::from(y), s.x0, s.x1);
+                    let (i0, i1) = b.inside(f64::from(y), x0, x1);
+                    (x0, x1, i0, i1)
+                }
+                None => (s.x0, s.x1, s.x0, s.x0),
+            };
+            if x0 >= x1 {
+                continue;
+            }
+            let row = target.row(py);
+            let [u0, v0] = aff.start(x0, py);
+            let at = |px: i32| {
+                let n = i64::from(px - x0);
+                [u0 + n * sx, v0 + n * sy]
+            };
+            // the pixels near an edge: the reference's inside test
+            for px in (x0..i0).chain(i1..x1) {
+                if s.weights(px as f32 + 0.5, y, inv, owned).is_some() {
+                    let [u, v] = at(px);
+                    let t = sample::<LINEAR>(sm, u, v);
+                    put(&mut row[px as usize], tint.apply(t), src_over, cmd);
+                }
+            }
+            if i0 < i1 {
+                let [u, v] = at(i0);
+                let span = &mut row[i0 as usize..i1 as usize];
+                interior::<T, LINEAR>(sm, tint, span, [u, v], [sx, sy], src_over, cmd);
+            }
+        }
+    }
+}
+
+/// The texel at fixed-point coordinates `(u, v)` (`FRAC` fraction bits), as
+/// `0xAARRGGBB`: `GL_LINEAR` (half a texel off, 24.8) or the texel
+/// containing them.
+#[inline(always)]
+fn sample<const LINEAR: bool>(sm: &Sampler<'_>, u: i64, v: i64) -> u32 {
+    if LINEAR {
+        sm.fetch_linear_argb(fixed_linear(u), fixed_linear(v))
+    } else {
+        sm.fetch_argb(u >> 16, v >> 16)
+    }
+}
+
+/// A coordinate as 24.8 fixed point with half a texel subtracted
+/// (`Sampler::taps`' input).
+#[inline(always)]
+fn fixed_linear(t: i64) -> i32 {
+    (t >> (FRAC - 8)) as i32 - 128
+}
+
+/// The pixels of one row's interior span: each one's source blended over
+/// it, the coordinates starting at `uv` and stepping by `step`.
+#[inline(always)]
+fn interior<T: Tint, const LINEAR: bool>(
+    sm: &Sampler<'_>,
+    tint: T,
+    span: &mut [u32],
+    [u, v]: [i64; 2],
+    [su, sv]: [i64; 2],
+    src_over: bool,
+    cmd: &ListCmd,
+) {
+    let n = span.len() as i64 - 1;
+    if let Texels::Rgba(p) = &sm.texels {
+        // the texel rows and columns the span's ends (so all of it: the
+        // coordinates are monotonic along a row) read
+        let range = |a: i64, b: i64, size: i32| {
+            let (lo, hi) = if LINEAR {
+                let (a, b) = (fixed_linear(a) >> 8, fixed_linear(b) >> 8);
+                (a.min(b), a.max(b) + 1)
+            } else {
+                let (a, b) = ((a >> FRAC) as i32, (b >> FRAC) as i32);
+                (a.min(b), a.max(b))
+            };
+            lo >= 0 && hi < size
+        };
+        if range(u, u + n * su, sm.w) && range(v, v + n * sv, sm.h) {
+            let (mut u, mut v) = (u, v);
+            let w = sm.w as usize;
+            for d in span {
+                if LINEAR {
+                    let (iu, iv) = (fixed_linear(u), fixed_linear(v));
+                    let i = (iv >> 8) as usize * w + (iu >> 8) as usize;
+                    let (top, bottom) = (&p[i..i + 2], &p[i + w..i + w + 2]);
+                    let (a, b, c, e) = (top[0], top[1], bottom[0], bottom[1]);
+                    // (all four transparent: a transparent result)
+                    if src_over && (a | b | c | e) >> 24 == 0 {
+                        u += su;
+                        v += sv;
+                        continue;
+                    }
+                    let t = bilinear([a, b], [c, e], (iu & 0xFF) as u32, (iv & 0xFF) as u32);
+                    put(d, tint.apply(t), src_over, cmd);
+                } else {
+                    let t = p[(v >> FRAC) as usize * w + (u >> FRAC) as usize];
+                    if !(src_over && t >> 24 == 0) {
+                        put(d, tint.apply(t), src_over, cmd);
+                    }
+                }
+                u += su;
+                v += sv;
+            }
+            return;
+        }
+    }
+    let (mut u, mut v) = (u, v);
+    for d in span {
+        put(d, tint.apply(sample::<LINEAR>(sm, u, v)), src_over, cmd);
+        u += su;
+        v += sv;
+    }
+}
