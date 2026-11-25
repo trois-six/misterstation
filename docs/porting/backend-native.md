@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T12:00:00Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T13:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -2004,6 +2004,49 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   frame (the frame is then drawn and presented at 1080p, whole). Frames
   with screen effects (Batocera's `screenshader`, applied on 1080p rows)
   and odd screen sizes stay 1080p.
+* **The Sinden border stays at the full size.** A light gun that needs
+  Batocera's border (`gun_manager::render_borders`) draws it over every
+  frame, and it is part of the list: in a half-size frame it would be
+  drawn at half the size, 38 pixels thick on the left and top and 40 on
+  the right and bottom instead of 39 on all four sides (a half-size
+  pixel samples the 1080p point `2h + 1`). When the border is one frame of
+  one color on the four sides of the whole screen (the `thin` and `medium`
+  sizes, which have no outer black border, at the full width: Batocera's
+  default), `render_borders` also tells the renderer
+  (`renderer::set_frame_border`, a `FrameBorder` of the list, next to the
+  video key) and a surface that can show it (`Surface::half_border`)
+  gets the half-size frame **of what lies inside it**: the list is
+  translated by the border's corner before it is halved (`halve`'s
+  `inside`: vertices, clips, bounds, the dirty rectangles; what lies
+  outside, the border's own commands among it, is clipped away), the
+  buffer is `(width - left - right) / 2` by `(height - top - bottom) / 2`
+  (921x501 for 39 pixels at 1080p: 0.46 million pixels, not 0.52), and
+  `present_half` passes the border on. The menu core shows the frame in
+  a window shrunk by the border (`half_page_layer`: `dst` the interior,
+  `src` half of it, the same 0x8000 step) over the table's
+  `bg_color` set to the border's color (the core's ABI, `bg_color`:
+  "under every layer"): the border is the core's own background, at the
+  full size, sharp, on every frame, and nothing is drawn or copied for it.
+  Only where the UI window covers the whole output
+  (`compositor::half_border`: a smaller framebuffer would have its black
+  bars take the color); the `big` size (a black outer border and a
+  colored one), the `4:3` ratio, a surface that cannot and a border
+  whose inside has an odd size keep the whole screen halved, the border
+  in it at half the resolution. A border that changes (size, color, a
+  screen resolution) repaints the whole half-size frame. The full-size
+  frames, before and after the motion, draw the border as before: still
+  frames are bit for bit the same (the existing tests, and
+  `full_size_frames_keep_the_border_and_a_changed_border_repaints`).
+  What the half-size frame no longer shows: whatever is drawn over the
+  border after it (the crosshair, a notification at the screen's edge)
+  is clipped at the window's edge while the screen moves. Tests
+  `half_size_frames_leave_the_border_to_the_surface` (borders of 4, 5 and
+  7 pixels: every pixel of the half-size frame is the full-size frame's
+  at the sample points of the inside, with the frame repainted in
+  parts), `without_a_surface_for_the_border_the_whole_screen_is_halved`,
+  `halving_the_inside_of_a_border_clips_the_border_away`, the
+  compositor's `a_half_size_page_inside_a_border_leaves_the_border_to_the_background`
+  and `a_half_size_frame_inside_a_border_flips_through_the_table`.
 * **Captures are 1080p.** `capture_shown` (Batocera's `fadeShader`, the
   frozen screen behind a menu, screenshots) with a half-size frame on
   display first draws the shown list again over the whole 1080p frame
@@ -2034,6 +2077,20 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   that arena; a quarter of the pixels to draw and to copy. No mip level
   and no texture memory: nothing outlives the motion. One full 1080p
   repaint at the end of each motion. To measure on the DE10-Nano.
+* **With a Sinden plugged (board, 2026-11-25, carbon's carousel at
+  1080p, Right held 2.5 s).** The half-size frames were never switched off
+  by the border: with the gun plugged and its border drawn they were 100 %
+  of the held carousel's frames (an earlier run with a gun showed 0 %;
+  its log has no "menu core detected" line: the official menu was
+  showing, which has no half-size frames; the border is in the list like
+  any command and halves with it). What a gun did cost was the
+  driver (35 % of a core, see the [Sinden notes](sinden.md)) and the border
+  drawn at half the resolution. Gun plugged, before / after (the current
+  main, then the idle driver and the border around the half-size frame):
+  23.7 -> 30.0 frames per second (no gun: 30.1), pixel loops 42.6 -> 36.8 ms
+  (32.2 without a gun), pixels drawn per frame 1,133 k -> 971 k, presented
+  518 k -> 461 k (the interior, 921x501), the system view's idle process
+  CPU 19 % -> 3.8 % (0.8 % without a gun). Still frames unchanged.
 
 ## Desktop window
 

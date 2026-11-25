@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T13:30:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -572,6 +572,24 @@ frames gives each half-size frame the rectangles its page missed (this
 frame's and the previous one's; the whole frame after a full-size one).
 A test replays runs of both sizes, with the core stalling now and then,
 and checks that the page shown always holds the last frame at its size.
+
+**The Sinden border around the half-size frame.** The core's
+background color shows around a UI window that does not cover the
+output (ABI: `bg_color`, "under every layer"). For a light gun's border
+(one colored frame around the screen, see the [backend
+notes](backend-native.md)) the half-size frame's table shrinks the UI
+window to the screen inside the border (`dst_pos` = the border's corner,
+`dst_size` = the output less the border), `src` is half of that
+(`src_w = (fb_w - left - right) / 2`), the step stays 0x8000, and
+`bg_color` is the border's color: the border at the full size, from the
+core, for no pixel drawn or copied. `compositor::half_border` allows it
+only when the window covers the whole output (otherwise the letterbox
+bars would take the color); a full-size page puts the whole window and the
+black background back in the same table. Checked on the board (a half-size
+carousel frame held on screen, `mstctl verify`): the table shows `dst_pos`
+39, 39, `dst_size` 1842x1002, `bg_color` 0xFFFFFF, and the model of the
+tool matches the core's checksum of the composed frame (when the frame
+is on page 0, the only page the tool reads).
 
 **Only where it fits.** Two UI pages in use (the menu core, not the
 official menu nor a window), the core applying the tables, Main showing

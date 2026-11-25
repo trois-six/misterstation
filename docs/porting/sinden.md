@@ -4,7 +4,7 @@ title: "Native Sinden light gun driver"
 description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the sinden-driver crate (crates.io): what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board."
 tags: [porting, sinden, light-gun, mister, v4l2, serial, camera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T14:00:00Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T13:30:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -126,14 +126,52 @@ driver never starts on a Batocera installation.
 
 ## Costs
 
-Estimated, to be measured on the DE10-Nano:
+Measured on the DE10-Nano (2026-11-25, a gun lying on its side, not aimed
+at the screen, the menu core, 1080p; the thread's `utime + stime` over 40
+s):
 
 | Item | Cost |
 |---|---|
 | No Sinden plugged | nothing at run time; one small `device/uevent` read per event node udev does not mark a gun, per scan (none on a Batocera installation) |
 | Binary (feature `sinden`) | the driver's code (tens of KB); its dependencies are already linked |
 | Memory per gun at 320x240 | about 1.2 MB (RGB frame, mask, labels, statistics, mmap buffers) plus a 256 KB thread stack |
-| CPU per processed frame | dominated by the MJPEG decode of 320x240; medium mode (default) decodes every other frame, low mode none while the trigger is up |
+| CPU per processed frame | 11.7 ms (the MJPEG decode of 320x240 and the border search, the camera's syscalls included) |
+| Gun plugged, aimed away, before | **35 % of one core** (camera at 60 frames a second, the medium mode decoding 30 of them: 567 ticks in 40.3 s; the process was at 19 % in the system view's idle, 0.8 % without the gun) |
+| Gun plugged, aimed away, after | **2.4 % of one core** (98 ticks: 3.8 frames decoded a second, the rest of the camera's 60 dequeued and given back; the process at 3.9 % in the idle) |
+
+The medium mode (default) decodes every other frame, the low mode none
+while the trigger is up: neither is enough for a gun plugged and not
+used, which is the frontend's usual case: the camera runs at 60 frames a
+second whatever the mode, the medium mode still decodes 30 of them, and
+while no border is found the driver also cycles the camera's exposure.
+A gun lying on a table sees the room: the noise passes the white test
+somewhere often enough that the driver finds "a border" and aims
+*off the screen* (the board's gun, lying against a sofa, gave 145
+off-screen positions in 5 s and no "no border" frame), so only counting
+the frames without a border would not have caught it.
+
+### While the gun is aimed away
+
+The driver takes a gun for aimed away after 150 processed frames in a
+row that gave no position (no border, or the aim off the screen): 5 s in
+the medium mode with a camera at 60 frames a second, 10 s at 30. While
+the trigger and the buttons are idle (and no calibration runs, and the
+mode is not low), one frame is decoded each quarter second, and the
+exposure search steps every 4 decoded frames (a second) instead of every
+30. A trigger press, a button change, a calibration or the first frame
+that gives a position brings the full rate back at once (for the next 30
+processed frames at least after an activity). A gun raised to the screen
+is found within a quarter of a second, a trigger press within a frame.
+This is in the crate (`Session::is_idle`, `AutoExposure::IDLE_MISSES`,
+sinden-driver's `docs/architecture.md` § 2.1) and needs its next release
+(0.1.2): until then MiSTerStation builds from crates.io's 0.1.1, whose
+driver always decodes at the mode's rate.
+
+The driver's messages reach the log: `core::log` let through the records
+of the crate's own target (`sinden_driver`: the gun found, its firmware
+and camera, the errors that end a driver thread, and, with `--debug`, the
+frame counts every 5 s and the changes to and from "aimed away"), which
+it dropped with the other dependencies' before.
 
 ## Tests
 
@@ -148,6 +186,11 @@ Estimated, to be measured on the DE10-Nano:
   gun manager's fake sysfs tree). Without the feature, the detection's
   own tests (one gun per Sinden, udev's node first, nothing on
   Batocera) are in the [input notes](batocera-input.md).
+* `core::log`: the Sinden driver's records are written, another
+  dependency's are not. `system_conf::is`. Gun manager: the border is a
+  frame (to the renderer) exactly when its rectangles are one (thin and
+  medium sizes, full width), and those rectangles are the frame
+  (`the_border_is_a_frame_without_an_outer_border`).
 * The driver itself: the crate's tests (protocol on pseudo-terminals with
   a simulated gun, the image pipeline on synthetic frames, the aim, the
   camera decoding, the service, the command-line driver), also under
