@@ -66,8 +66,6 @@ On a Batocera installation, MiSTerStation takes Batocera's conventions:
 - netplay, game options, save states, and the rest of Batocera's
   features.
 
-It was first tested on a Batocera 43.1 Raspberry Pi 4 cabinet.
-
 ## Batocera's experience on MiSTer
 
 On a MiSTer, games start as FPGA cores instead of emulators: MGL files
