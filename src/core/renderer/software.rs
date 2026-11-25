@@ -5657,32 +5657,53 @@ mod tests {
     /// saving them again; the pixels are those of a full repaint.
     #[test]
     fn layer_cache_is_kept_between_two_steps() {
-        let (w, h) = (64, 32);
-        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        let (width, height) = (64, 32);
+        let mut backend = SoftwareBackend::new(width, height, Box::new(Probe::default()));
         backend.layers.force = true;
-        backend.layers.keep = Some(std::time::Duration::from_secs(3600));
-        let bg = quad(None, [0.0, 0.0, 64.0, 32.0], [0.0; 4], 0x2040_60FF, w, h);
-        let mover = |x: f32| {
-            let mut q = quad(None, [x, 4.0, x + 8.0, 12.0], [0.0; 4], 0xFFFF_FF80, w, h);
-            q.bounds = random_bounds(&q);
-            q
+        backend.layers.keep = Some(std::time::Duration::from_hours(1));
+        let bg = quad(
+            None,
+            [0.0, 0.0, 64.0, 32.0],
+            [0.0; 4],
+            0x2040_60FF,
+            width,
+            height,
+        );
+        let mover = |left: f32| {
+            let mut moved = quad(
+                None,
+                [left, 4.0, left + 8.0, 12.0],
+                [0.0; 4],
+                0xFFFF_FF80,
+                width,
+                height,
+            );
+            moved.bounds = random_bounds(&moved);
+            moved
         };
         let mut prev = DisplayList::new();
         let mut frame = |backend: &mut SoftwareBackend, cmds: &[DrawCmd]| {
             let list = DisplayList::from_cmds(cmds);
             backend.render_list(&list, &prev, false);
-            assert!(backend.frame() == rasterize(&list, w, h).as_slice());
+            assert!(
+                backend
+                    .frame()
+                    .eq(rasterize(&list, width, height).as_slice())
+            );
             prev = list;
         };
-        for x in 0..4 {
-            frame(&mut backend, &[bg.clone(), mover(x as f32)]);
+        for step in 0..4 {
+            frame(&mut backend, &[bg.clone(), mover(small(step))]);
         }
         assert!(backend.layers.copies > 0);
         // a pause of many frames (a step every 500 ms)
         for _ in 0..4 * layer_cache::IDLE_FRAMES {
             frame(&mut backend, &[bg.clone(), mover(3.0)]);
         }
-        assert_eq!(backend.layers.bytes(), (w * h * 4) as usize);
+        assert_eq!(
+            backend.layers.bytes(),
+            usize::try_from(width * height * 4).unwrap()
+        );
         // the next step copies the layers: nothing is saved again
         let (copies, saves) = (backend.layers.copies, backend.layers.saves);
         // (inside the rectangles it holds: the mover went there)
@@ -5696,9 +5717,9 @@ mod tests {
         }
         assert_eq!(backend.layers.bytes(), 0);
         // changing layers under it still drops what it holds
-        backend.layers.keep = Some(std::time::Duration::from_secs(3600));
-        for x in 5..9 {
-            frame(&mut backend, &[bg.clone(), mover(x as f32)]);
+        backend.layers.keep = Some(std::time::Duration::from_hours(1));
+        for step in 5..9 {
+            frame(&mut backend, &[bg.clone(), mover(small(step))]);
         }
         assert!(backend.layers.bytes() > 0);
         let mut bg2 = bg.clone();
@@ -7480,19 +7501,19 @@ mod tests {
     /// full repaint.
     #[test]
     fn knulli_steps_after_pauses_make_the_cache_buffer_once() {
-        let ((w, h), frame) = knulli_details(2);
-        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        let ((width, height), frame) = knulli_details(2);
+        let mut backend = SoftwareBackend::new(width, height, Box::new(Probe::default()));
         // (a slow test machine must not outlast the time kept)
-        backend.layers.keep = Some(std::time::Duration::from_secs(3600));
+        backend.layers.keep = Some(std::time::Duration::from_hours(1));
         let mut prev = DisplayList::new();
         let mut show = |backend: &mut SoftwareBackend, game: usize, fade: u32| {
             let recorded = frame(game, fade);
             let mut list = frame(game, fade);
             list.drop_head(backend.hidden_head(&list));
             backend.render_list(&list, &prev, false);
-            let want = rasterize(&recorded, w, h);
+            let want = rasterize(&recorded, width, height);
             assert!(
-                backend.frame() == want.as_slice(),
+                backend.frame().eq(want.as_slice()),
                 "game {game} fade {fade}"
             );
             prev = list;
@@ -7502,12 +7523,13 @@ mod tests {
         }
         assert!(backend.layers.copies > 0);
         let buffer = backend.layers.ptr();
-        assert_eq!(backend.layers.bytes(), (w * h * 4) as usize);
+        let bytes = usize::try_from(width * height * 4).unwrap();
+        assert_eq!(backend.layers.bytes(), bytes);
         for game in 1..6 {
             for _ in 0..PAUSE_FRAMES {
                 show(&mut backend, game - 1, 255);
             }
-            assert_eq!(backend.layers.bytes(), (w * h * 4) as usize);
+            assert_eq!(backend.layers.bytes(), bytes);
             for fade in FADE {
                 show(&mut backend, game, fade);
             }
