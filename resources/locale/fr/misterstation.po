@@ -912,6 +912,15 @@ msgstr "NAVIGUER DANS LES MENUS AVEC UN PISTOLET"
 msgid "SINDEN DRIVER"
 msgstr "PILOTE SINDEN"
 
+msgid "AIMED-AWAY DELAY"
+msgstr "DÉLAI AVANT VEILLE DU PISTOLET"
+
+msgid "Without the screen in sight for this long, the gun looks for it four times a second only, to spare the CPU."
+msgstr "Sans l'écran en vue pendant ce temps, le pistolet ne le cherche plus que quatre fois par seconde, pour épargner le processeur."
+
+msgid "NEEDS DRIVER {}"
+msgstr "NÉCESSITE LE PILOTE {}"
+
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
 

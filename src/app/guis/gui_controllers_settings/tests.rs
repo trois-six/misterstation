@@ -630,3 +630,150 @@ fn sinden_rows_go_to_the_driver() {
     clear_stack();
     sinden::reset();
 }
+
+/// AIMED-AWAY DELAY's choices for the driver's `AimedAwayDelay`: the
+/// list's choice equal to it as a number, a value of the file without a
+/// choice kept in its place, the default for a value the driver does not
+/// take.
+#[test]
+fn aimed_away_choices_follow_the_driver_s_value() {
+    let _lock = crate::core::test_lock::lock();
+    let list = |value: &str| {
+        let (choices, shown) = aimed_away_choices(value);
+        let labels: Vec<String> = choices.iter().map(|(l, _)| l.clone()).collect();
+        let values: Vec<String> = choices.into_iter().map(|(_, v)| v).collect();
+        (labels, values, shown)
+    };
+    let (labels, values, shown) = list("5");
+    assert_eq!(labels, ["NEVER", "2 S", "5 S", "10 S", "20 S", "30 S"]);
+    assert_eq!(values, ["0", "2", "5", "10", "20", "30"]);
+    assert_eq!(shown, "5");
+    // numbers compared as numbers
+    assert_eq!(list("0.0").2, "0");
+    assert_eq!(list(" 10.00 ").2, "10");
+    // a value without a choice: shown in its place, as the file has it
+    let (labels, values, shown) = list("7.50");
+    assert_eq!(
+        labels,
+        ["NEVER", "2 S", "5 S", "7.5 S", "10 S", "20 S", "30 S"]
+    );
+    assert_eq!(values[3], "7.50");
+    assert_eq!(shown, "7.50");
+    let (labels, _, shown) = list("45");
+    assert_eq!(labels.last().unwrap(), "45 S");
+    assert_eq!(shown, "45");
+    // the driver takes its default for these
+    for bad in ["-1", "abc", "", "inf", "NaN"] {
+        let (labels, _, shown) = list(bad);
+        assert_eq!(labels.len(), AIMED_AWAY_CHOICES.len(), "{bad}");
+        assert_eq!(shown, AIMED_AWAY_DEFAULT, "{bad}");
+    }
+}
+
+/// AIMED-AWAY DELAY (MiSTerStation's row): the driver's value shown, a
+/// change sent with `set_config`; with a driver older than 0.2.3 (no
+/// `AimedAwayDelay` reported) the row says which driver it needs; with no
+/// driver, no row.
+#[test]
+fn sinden_aimed_away_delay_goes_to_the_driver() {
+    use crate::core::sinden;
+    let env = Env::new();
+    sinden::reset();
+    let run = tempfile::tempdir().unwrap();
+    let device = run.path().join("usb1-1");
+    std::fs::create_dir_all(&device).unwrap();
+    let start = |scenario: &str, program: bool| {
+        sinden::reset();
+        sinden::fake::scenario(
+            run.path(),
+            &format!("guns=1:{}:joystick\n{scenario}", device.display()),
+        );
+        let mut plan = sinden::fake::plan(run.path());
+        if !program {
+            plan.program = None;
+        }
+        sinden::set_test_plan(Some(plan));
+        sinden::sync(std::slice::from_ref(&device));
+    };
+    let running = || matches!(sinden::phase(), sinden::Phase::Running { .. });
+    let aimed_away =
+        || sinden::get_config().and_then(|c| c.get("AimedAwayDelay").map(str::to_owned));
+
+    // a value of the file without a choice: shown as it is
+    start("file=AimedAwayDelay=7.5\n", true);
+    assert!(crate::test_support::wait_until(
+        crate::test_support::WAIT,
+        running
+    ));
+    open_sinden_gun_settings();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let rows = labels(&menu);
+    // after RECOIL (its label is drawn with its description)
+    let row = rows.len() - 1;
+    assert_eq!(rows[row - 1], "RECOIL");
+    let (names, selected) = options::<String>(&menu, row);
+    assert_eq!(
+        names,
+        ["NEVER", "2 S", "5 S", "7.5 S", "10 S", "20 S", "30 S"]
+    );
+    assert_eq!(selected, ["7.5"]);
+    // closed unchanged: nothing sent, the file keeps its value
+    clear_stack();
+    assert_eq!(aimed_away().as_deref(), Some("7.5"));
+    // one step right: 10 s, written by the driver
+    open_sinden_gun_settings();
+    go_to_row(&env, row);
+    env.press(KEY_RIGHT);
+    clear_stack();
+    assert!(crate::test_support::wait_until(
+        crate::test_support::WAIT,
+        || aimed_away().as_deref() == Some("10")
+    ));
+    // the menu opened again shows it
+    open_sinden_gun_settings();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    assert_eq!(options::<String>(&menu, row).1, ["10"]);
+    // back to NEVER
+    go_to_row(&env, row);
+    for _ in 0..3 {
+        env.press(KEY_LEFT);
+    }
+    clear_stack();
+    assert!(crate::test_support::wait_until(
+        crate::test_support::WAIT,
+        || aimed_away().as_deref() == Some("0")
+    ));
+
+    // a driver older than 0.2.3: no value to show, nothing to change
+    start("", true);
+    assert!(crate::test_support::wait_until(
+        crate::test_support::WAIT,
+        running
+    ));
+    open_sinden_gun_settings();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let rows = labels(&menu);
+    let last = row_component(&menu, rows.len() - 1);
+    let text = last
+        .borrow()
+        .as_any()
+        .downcast_ref::<crate::core::components::text_component::TextComponent>()
+        .map(|t| t.text().to_owned());
+    assert_eq!(text.as_deref(), Some("NEEDS DRIVER 0.2.3"));
+    clear_stack();
+    assert_eq!(aimed_away(), None);
+
+    // no program: no row
+    start("", false);
+    assert!(crate::test_support::wait_until(
+        crate::test_support::WAIT,
+        || { sinden::phase() == sinden::Phase::NotInstalled }
+    ));
+    open_sinden_gun_settings();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let rows = labels(&menu);
+    assert_eq!(rows.last().unwrap(), "RECOIL");
+    assert!(rows.iter().any(|l| l == "SINDEN DRIVER"));
+    clear_stack();
+    sinden::reset();
+}

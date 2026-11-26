@@ -461,7 +461,9 @@ const SINDEN_DAEMON_KEYS: [&str; 5] = [
 /// driver's values (`get_config`) and a changed row sets the driver's keys
 /// Batocera's `virtual-sindenlightgun-add` sets for it (`set_config`,
 /// [`driver_values`]); without the driver's program a SINDEN DRIVER row
-/// says NOT INSTALLED.
+/// says NOT INSTALLED. While a driver answers, AIMED-AWAY DELAY
+/// (MiSTerStation's row, not Batocera's) follows its `AimedAwayDelay`
+/// ([`add_aimed_away_row`]).
 ///
 /// Batocera bug fixed: its save compared the RECOIL list's `auto` with the
 /// unset key (`""`), so the first close of the menu re-plugged the guns
@@ -600,6 +602,10 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
             (key, list, shown)
         })
         .collect();
+    // never on a Batocera installation (no driver read there)
+    let aimed_away = driver
+        .as_ref()
+        .and_then(|config| add_aimed_away_row(s, config));
     // after the rows' own save functions
     s.add_save_func(move || {
         let changed: Vec<(&str, String)> = lists
@@ -608,22 +614,119 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
             .filter(|(_, selected, shown)| selected != *shown)
             .map(|(key, selected, _)| (key, selected))
             .collect();
-        if changed.is_empty() {
-            return;
+        if !changed.is_empty() {
+            crate::core::system_conf::save();
+            if batocera {
+                crate::app::api_system::replug_controllers_sinden_guns();
+                return;
+            }
         }
-        crate::core::system_conf::save();
-        if batocera {
-            crate::app::api_system::replug_controllers_sinden_guns();
-            return;
-        }
-        let values: Vec<(String, String)> = changed
+        let mut values: Vec<(String, String)> = changed
             .iter()
             .flat_map(|(key, choice)| driver_values(key, choice))
             .map(|(k, v)| (k.to_owned(), v))
             .collect();
-        // the driver writes its file and restarts the guns
+        if let Some((list, shown)) = &aimed_away {
+            let selected = list.borrow().get_selected();
+            if selected != *shown {
+                values.push((AIMED_AWAY_KEY.to_owned(), selected));
+            }
+        }
+        if values.is_empty() {
+            return;
+        }
+        // the driver writes its file and restarts the guns (one request
+        // for every row changed)
         sinden::set_config(values, |_| {});
     });
+}
+
+/// The Sinden driver's key behind AIMED-AWAY DELAY: how many seconds
+/// (decimals allowed, `0` never) a gun goes without the screen in sight
+/// before the driver takes it for aimed away and decodes a frame each
+/// quarter second only. A key of `sinden-driver` from 0.2.3, not of
+/// Sinden's driver nor of Batocera.
+const AIMED_AWAY_KEY: &str = "AimedAwayDelay";
+
+/// The first driver version reading [`AIMED_AWAY_KEY`].
+const AIMED_AWAY_DRIVER: &str = "0.2.3";
+
+/// The driver's default for [`AIMED_AWAY_KEY`], also what it takes for a
+/// negative or unreadable value.
+const AIMED_AWAY_DEFAULT: &str = "5";
+
+/// AIMED-AWAY DELAY's choices, in seconds (`0`: never).
+const AIMED_AWAY_CHOICES: [&str; 6] = ["0", "2", "5", "10", "20", "30"];
+
+/// AIMED-AWAY DELAY (MiSTerStation's row, not Batocera's), added while a
+/// driver answers, with its `config`: its list and the value it shows
+/// (sent with `set_config` when the menu closes with another one). A
+/// driver older than 0.2.3 does not report the key (it reports every key
+/// it reads): the row only says which driver it needs, as such a driver
+/// would write the key in its file and restart the guns for nothing.
+fn add_aimed_away_row(
+    s: &mut GuiSettings,
+    config: &crate::core::sinden::DriverConfig,
+) -> Option<(Rc<std::cell::RefCell<OptionListComponent<String>>>, String)> {
+    let label = tr("AIMED-AWAY DELAY");
+    let description = tr(
+        "Without the screen in sight for this long, the gun looks for it four times a second only, to spare the CPU.",
+    );
+    let Some(value) = config.get(AIMED_AWAY_KEY) else {
+        use crate::core::components::menu_theme::{menu_text, menu_theme};
+        use crate::core::resources::font::Alignment;
+        let _theme = menu_theme();
+        let needs = locale::fmt(tr("NEEDS DRIVER {}"), &[&AIMED_AWAY_DRIVER]);
+        let text = menu_text(&needs, Alignment::Right);
+        s.add_with_description(label, description, Some(text), None, false, true);
+        return None;
+    };
+    let (choices, shown) = aimed_away_choices(value);
+    let choices: Vec<(&str, &str)> = choices
+        .iter()
+        .map(|(label, value)| (label.as_str(), value.as_str()))
+        .collect();
+    let list = OptionListComponent::<String>::new(label, false);
+    list.borrow_mut().add_range(&choices, &shown);
+    s.add_labelled(label, description, list.clone());
+    Some((list, shown))
+}
+
+/// AIMED-AWAY DELAY's choices `(label, value)` for the driver's `value`,
+/// and the one shown: the choice equal to it as a number; the default
+/// for a value the driver does not take (negative, unreadable: it uses
+/// its default); else the file's value itself, added in its place among
+/// the choices (`7.5 S`), so that the menu never changes it unasked.
+fn aimed_away_choices(value: &str) -> (Vec<(String, String)>, String) {
+    let same = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    let mut choices: Vec<(f64, String)> = AIMED_AWAY_CHOICES
+        .iter()
+        .filter_map(|v| Some((v.parse().ok()?, (*v).to_owned())))
+        .collect();
+    let shown = match value.trim().parse::<f64>() {
+        Ok(seconds) if seconds.is_finite() && seconds >= 0.0 => {
+            if let Some((_, v)) = choices.iter().find(|(c, _)| same(*c, seconds)) {
+                v.clone()
+            } else {
+                let at = choices.partition_point(|(c, _)| *c < seconds);
+                choices.insert(at, (seconds, value.to_owned()));
+                value.to_owned()
+            }
+        }
+        _ => AIMED_AWAY_DEFAULT.to_owned(),
+    };
+    let label = |seconds: f64| {
+        if same(seconds, 0.0) {
+            tr("NEVER").to_owned()
+        } else {
+            format!("{seconds} S")
+        }
+    };
+    let choices = choices
+        .into_iter()
+        .map(|(seconds, v)| (label(seconds), v))
+        .collect();
+    (choices, shown)
 }
 
 /// The keys of the Sinden driver's configuration a SINDEN GUN SETTINGS

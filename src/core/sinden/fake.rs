@@ -8,6 +8,7 @@
 //! * `guns=PLAYER:DEVICE:MODE,...`: the guns it reports (`MODE`
 //!   `joystick` or `mouse`; `Joystick` in the configuration changes it);
 //! * `exit-at-once`: ends at once, status 3 (a broken driver);
+//! * `file=KEY=VALUE`: a key of its file (`get_config` reports it);
 //! * `--default KEY=VALUE` applies when the scenario does not set the key,
 //!   `--set KEY=VALUE` over it (and `set_config` refuses to change it);
 //! * `ignore-term`: ignores `SIGTERM` and its standard input's end (only
@@ -234,6 +235,14 @@ fn state(args: &[String], scenario: &str, config: String) -> Fake {
             }
         })
         .collect();
+    // `file=KEY=VALUE`: a key of the file (a driver from 0.2.3 reports
+    // `AimedAwayDelay` with its default; an older one only from its file)
+    for (k, v) in scenario
+        .lines()
+        .filter_map(|l| l.strip_prefix("file=")?.split_once('='))
+    {
+        values.insert(k.to_owned(), v.to_owned());
+    }
     // `--default KEY=VALUE`: when the file does not set the key;
     // `--set KEY=VALUE`: over the file, for both players
     let mut forced = BTreeMap::new();

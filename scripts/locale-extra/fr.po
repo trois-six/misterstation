@@ -3937,3 +3937,15 @@ msgstr "NAVIGUER DANS LES MENUS AVEC UN PISTOLET"
 # machine translation, to review
 msgid "SINDEN DRIVER"
 msgstr "PILOTE SINDEN"
+
+# machine translation, to review
+msgid "AIMED-AWAY DELAY"
+msgstr "DÉLAI AVANT VEILLE DU PISTOLET"
+
+# machine translation, to review
+msgid "Without the screen in sight for this long, the gun looks for it four times a second only, to spare the CPU."
+msgstr "Sans l'écran en vue pendant ce temps, le pistolet ne le cherche plus que quatre fois par seconde, pour épargner le processeur."
+
+# machine translation, to review
+msgid "NEEDS DRIVER {}"
+msgstr "NÉCESSITE LE PILOTE {}"
