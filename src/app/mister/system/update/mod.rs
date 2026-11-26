@@ -17,6 +17,8 @@
 //!   free space; [`clock`]: the wait for a usable clock before HTTPS.
 //! * `linux` (cargo feature `mister-linux-update`): the Linux image and
 //!   bootloader update.
+//! * [`sinden_driver`]: the Sinden light gun driver's program, installed
+//!   and updated after the databases once a Sinden was plugged.
 //!
 //! Nothing runs by itself: a menu calls [`UpdateTask::spawn`] (one worker
 //! thread for the whole check or update, ended with it), which reports
@@ -36,6 +38,7 @@ pub mod json;
 #[cfg(any(feature = "mister-linux-update", test))]
 pub mod linux;
 pub mod paths;
+pub mod sinden_driver;
 pub mod space;
 pub mod store;
 
@@ -146,6 +149,9 @@ pub struct Setup {
     /// Skip the free space reservation (Downloader's
     /// `SKIP_FREE_SPACE_CHECKS`).
     pub skip_free_space_checks: bool,
+    /// The Sinden driver's program, installed or updated after the
+    /// databases ([`sinden_driver`]); `None`: left alone.
+    pub sinden_driver: Option<sinden_driver::DriverSetup>,
 }
 
 impl Setup {
@@ -161,7 +167,21 @@ impl Setup {
             tmp: roots.root.join("tmp"),
             roots,
             skip_free_space_checks: false,
+            sinden_driver: None,
         }
+    }
+
+    /// With the Sinden driver's step when a Sinden was ever plugged here
+    /// (`core::sinden::ever_seen`) or `SindenDriverInstall` asks (free
+    /// otherwise: nothing fetched). On the UI thread (settings).
+    #[must_use]
+    pub fn with_sinden_driver(mut self) -> Self {
+        if crate::core::sinden::ever_seen()
+            || crate::core::settings::get_bool(sinden_driver::INSTALL_SETTING)
+        {
+            self.sinden_driver = Some(sinden_driver::DriverSetup::system());
+        }
+        self
     }
 }
 
@@ -342,6 +362,8 @@ pub struct UpdateOutcome {
     /// database (INI order) that has one: `(current, version)`. Installing
     /// it is a separate, confirmed step (`linux`).
     pub linux: Option<(String, String)>,
+    /// The Sinden driver's step, when it ran ([`Setup::sinden_driver`]).
+    pub sinden_driver: Option<Result<sinden_driver::DriverUpdate, String>>,
 }
 
 /// Installs every database's updates. Blocking: call it on a worker
@@ -399,10 +421,25 @@ pub fn run_update(
     if matches!(reboot, RebootAdvice::Recommended { .. }) {
         let _ = store::touch(&setup.tmp.join("MiSTer_downloader_needs_reboot"));
     }
+    let sinden_driver = setup.sinden_driver.as_ref().map(|driver| {
+        progress.step("Sinden driver");
+        let result = sinden_driver::update(driver, fetcher, &sinden_driver::run_version, cancel);
+        match &result {
+            Ok(sinden_driver::DriverUpdate::UpToDate(v)) => {
+                log::info!("MiSTer: the Sinden driver {v} is up to date");
+            }
+            Ok(sinden_driver::DriverUpdate::Installed { version, .. }) => {
+                log::info!("MiSTer: Sinden driver {version} installed");
+            }
+            Err(e) => log::warn!("MiSTer: Sinden driver: {e}"),
+        }
+        result
+    });
     Ok(UpdateOutcome {
         report,
         reboot,
         linux,
+        sinden_driver,
     })
 }
 

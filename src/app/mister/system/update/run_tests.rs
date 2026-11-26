@@ -115,6 +115,57 @@ fn an_update_follows_the_reboot_and_linux_settings() {
     assert_eq!(outcome.linux, None);
 }
 
+/// The Sinden driver's step: after the databases, when the setup asks for
+/// it (a Sinden was plugged), from a local sinden-ui (not public yet);
+/// left out otherwise.
+#[test]
+fn an_update_installs_the_sinden_driver_when_asked() {
+    let server = FixtureServer::start();
+    let t = tempfile::tempdir().unwrap();
+    let mut setup = system(t.path(), &ini(""));
+    let fetcher = NetFetcher::new(180, &server.proxy()).unwrap();
+    let outcome = run_update(&setup, Some(&fetcher), &NoProgress, &AtomicBool::new(false)).unwrap();
+    assert_eq!(outcome.sinden_driver, None);
+
+    let ui = t.path().join("sinden-ui");
+    let file = format!("sinden-driver-1.0.0-{}", sinden_driver::TARGET);
+    std::fs::create_dir_all(ui.join("driver-v1.0.0")).unwrap();
+    let program = b"#!/bin/sh\necho sinden-driver 1.0.0\n";
+    std::fs::write(ui.join("driver-v1.0.0").join(&file), program).unwrap();
+    let sha: String = ring::digest::digest(&ring::digest::SHA256, program)
+        .as_ref()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    std::fs::write(
+        ui.join("driver.lock"),
+        format!(
+            r#"{{"version":"1.0.0","tag":"driver-v1.0.0","assets":{{"{}":{{"file":"{file}","sha256":"{sha}"}}}}}}"#,
+            sinden_driver::TARGET
+        ),
+    )
+    .unwrap();
+    let installed = setup.roots.media_fat.join("misterstation/sinden-driver");
+    setup.sinden_driver = Some(sinden_driver::DriverSetup {
+        program: installed.clone(),
+        lock_url: format!("file://{}", ui.join("driver.lock").display()),
+        releases_url: ui.display().to_string(),
+    });
+    let outcome = run_update(&setup, Some(&fetcher), &NoProgress, &AtomicBool::new(false)).unwrap();
+    assert_eq!(
+        outcome.sinden_driver,
+        Some(Ok(sinden_driver::DriverUpdate::Installed {
+            version: "1.0.0".into(),
+            previous: None
+        }))
+    );
+    assert_eq!(
+        sinden_driver::run_version(&installed).as_deref(),
+        Some("1.0.0")
+    );
+    assert_the_lock_is_free(&setup);
+}
+
 #[test]
 fn an_update_waits_for_no_other_updater() {
     let server = FixtureServer::start();

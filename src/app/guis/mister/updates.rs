@@ -188,12 +188,22 @@ impl UpdatesBackend for SystemUpdates {
         let mut task = self.task.lock().unwrap_or_else(PoisonError::into_inner);
         // the previous task has ended: join it
         drop(task.take());
-        let on_done: update::DoneCallback =
-            Box::new(move |r: &TaskResult| done(Outcome::from_task(r)));
+        let on_done: update::DoneCallback = Box::new(move |r: &TaskResult| {
+            // a new Sinden driver: the running one replaced
+            if let TaskResult::Update(Ok(o)) = r
+                && matches!(
+                    o.sinden_driver,
+                    Some(Ok(update::sinden_driver::DriverUpdate::Installed { .. }))
+                )
+            {
+                crate::core::sinden::restart();
+            }
+            done(Outcome::from_task(r));
+        });
         *task = Some(
             UpdateTask::spawn(
                 job,
-                Setup::system(),
+                Setup::system().with_sinden_driver(),
                 Some(window::ui_thread()),
                 Some(on_done),
             )
@@ -1084,6 +1094,7 @@ mod tests {
             },
             reboot: RebootAdvice::Reboot { linux: false },
             linux: linux.then(|| ("260912".to_owned(), "261001".to_owned())),
+            sinden_driver: None,
         }
     }
 
