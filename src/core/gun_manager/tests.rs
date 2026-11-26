@@ -557,7 +557,8 @@ fn sinden_open(devnode: &str) -> Option<OpenedGun> {
         minimum: 0,
         maximum: max,
     };
-    Some(OpenedGun {
+    // an event node only, as `open_device`
+    devnode.starts_with("/dev/input/event").then(|| OpenedGun {
         fd: OwnedFd::from(crate::core::sys::EventFd::new().unwrap()),
         name: "SindenLightgun".to_owned(),
         x_range: range,

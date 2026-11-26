@@ -41,6 +41,10 @@ pub const K_UNICODE: libc::c_int = 3;
 pub const K_OFF: libc::c_int = 4;
 
 /// `KDSKBMODE`: sets the console keyboard's mode.
+///
+/// # Errors
+///
+/// The `ioctl` fails (not a virtual console, or no permission).
 pub fn set_kb_mode(fd: impl AsFd, mode: libc::c_int) -> io::Result<()> {
     ioctl::value(fd, ValueRequest::KdSkbMode, mode).map(|_| ())
 }
@@ -63,6 +67,10 @@ pub fn get_kb_led(fd: impl AsFd) -> io::Result<u8> {
 
 /// `KDSETLED`: lights the keyboard's LEDs (`K_*LOCK` bits; the LEDs then
 /// stop following the console's lock flags).
+///
+/// # Errors
+///
+/// The `ioctl` fails (not a virtual console, or no permission).
 pub fn set_led(fd: impl AsFd, leds: u8) -> io::Result<()> {
     ioctl::value(fd, ValueRequest::KdSetLed, libc::c_int::from(leds)).map(|_| ())
 }

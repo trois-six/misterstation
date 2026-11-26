@@ -562,6 +562,10 @@ pub struct ConsoleGuard {
 impl ConsoleGuard {
     /// Puts VT `vt` in graphics mode. `kbd_marker`: where its keyboard's
     /// mute is noted for the next start after a kill.
+    ///
+    /// # Errors
+    ///
+    /// The terminal cannot be opened or put in graphics mode.
     pub fn graphics(vt: u32, kbd_marker: PathBuf) -> Result<Self> {
         let path = PathBuf::from(format!("/dev/tty{vt}"));
         let tty = Self::open_tty(vt)

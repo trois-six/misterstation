@@ -133,6 +133,10 @@ extern "C" fn fatal_handler(sig: libc::c_int, _: *mut libc::siginfo_t, _: *mut l
 /// `SIGPIPE`), a signal that already has a handler (or is ignored) is
 /// left to it. Installed once per signal: true when installed by this
 /// call.
+///
+/// # Errors
+///
+/// `sig` is not a signal number up to 64, or `sigaction` fails.
 pub fn on_fatal(sig: libc::c_int, cleanup: fn(), only_if_default: bool) -> io::Result<bool> {
     let slot = usize::try_from(sig)
         .ok()

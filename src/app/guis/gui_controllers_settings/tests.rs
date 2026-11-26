@@ -303,14 +303,17 @@ fn the_light_gun_navigation_row_shows_while_a_gun_is_plugged() {
             minimum: 0,
             maximum: 100,
         };
-        Some(gun_manager::OpenedGun {
-            fd: std::os::fd::OwnedFd::from(crate::core::sys::EventFd::new().unwrap()),
-            name: devnode.to_owned(),
-            x_range: range,
-            y_range: range,
-            x: 50,
-            y: 50,
-        })
+        // an event node only, as `open_device`
+        devnode
+            .starts_with("/dev/input/event")
+            .then(|| gun_manager::OpenedGun {
+                fd: std::os::fd::OwnedFd::from(crate::core::sys::EventFd::new().unwrap()),
+                name: devnode.to_owned(),
+                x_range: range,
+                y_range: range,
+                x: 50,
+                y: 50,
+            })
     }
     let env = Env::new();
     let tree = tempfile::tempdir().unwrap();

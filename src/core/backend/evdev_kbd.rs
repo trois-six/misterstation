@@ -125,6 +125,7 @@ impl KbdState {
     /// mode can be read (a virtual console), the keymap read in Unicode
     /// and the console muted. `None` when it cannot be read: SDL keeps
     /// its built-in US tables.
+    #[must_use]
     pub fn new(mut console: Box<dyn Console>, shift_state: u8, ledflagstate: u8) -> Option<Self> {
         let accents = console.accents().unwrap_or_default();
         let mut mute = KbdMute::new(Tty::Controlling, None);

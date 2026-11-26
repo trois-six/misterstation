@@ -249,11 +249,13 @@ impl Gun {
     }
 
     /// Whether `devnode` is one of the gun's nodes.
+    #[must_use]
     pub fn reads(&self, devnode: &str) -> bool {
         self.inputs.iter().any(|i| i.devnode == devnode)
     }
 
     /// The gun's nodes, `devnode` first.
+    #[must_use]
     pub fn inputs(&self) -> &[GunInput] {
         &self.inputs
     }

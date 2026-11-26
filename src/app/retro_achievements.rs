@@ -659,7 +659,7 @@ pub fn login(transport: &dyn Transport, user: &str, password: &str) -> Result<St
 
 /// How long a token is trusted before it is renewed (Batocera's
 /// `NetworkThread` renews it every 120 minutes).
-pub const TOKEN_REFRESH: Duration = Duration::from_secs(120 * 60);
+pub const TOKEN_REFRESH: Duration = Duration::from_hours(2);
 
 thread_local! {
     /// When the token was last checked in this session.
@@ -1121,7 +1121,7 @@ pub mod cache {
 
     /// How long a result is reused: a game played meanwhile updates the
     /// site.
-    pub const LIFETIME: Duration = Duration::from_secs(5 * 60);
+    pub const LIFETIME: Duration = Duration::from_mins(5);
     /// The most games kept.
     pub const MAX_GAMES: usize = 16;
 

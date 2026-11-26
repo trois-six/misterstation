@@ -75,7 +75,7 @@ pub const MAX_SCRAPER_RESULTS: usize = 7;
 
 /// Batocera's `OVERQUOTA_RETRY_DELAY`: the wait before retrying a request
 /// answered "429 too many requests" without `Retry-After`.
-pub const OVERQUOTA_RETRY_DELAY: Duration = Duration::from_millis(15000);
+pub const OVERQUOTA_RETRY_DELAY: Duration = Duration::from_secs(15);
 
 /// Batocera's `OVERQUOTA_RETRY_COUNT`: the tries of such a request.
 pub const OVERQUOTA_RETRY_COUNT: u32 = 5;

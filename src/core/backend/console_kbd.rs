@@ -77,6 +77,10 @@ impl Tty {
     /// Opened read-only, not made the controlling terminal (as SDL's
     /// `open("/dev/tty", O_RDONLY | O_CLOEXEC)`; root may set the mode
     /// through any descriptor). Async-signal-safe.
+    ///
+    /// # Errors
+    ///
+    /// The terminal cannot be opened.
     pub fn open(self) -> io::Result<OwnedFd> {
         use rustix::fs::{Mode, OFlags};
         let mut buf = [0u8; 24];
@@ -107,7 +111,17 @@ impl Tty {
 
 /// A console keyboard's mode (`KDGKBMODE` / `KDSKBMODE`; a fake in tests).
 pub trait KbdIo {
+    /// The keyboard's mode.
+    ///
+    /// # Errors
+    ///
+    /// The mode cannot be read (not a virtual console).
     fn get(&mut self) -> io::Result<libc::c_int>;
+    /// Sets the keyboard's mode.
+    ///
+    /// # Errors
+    ///
+    /// The mode cannot be set.
     fn set(&mut self, mode: libc::c_int) -> io::Result<()>;
 }
 
@@ -165,6 +179,7 @@ pub struct KbdMute {
 pub const MARKER: &str = "/tmp/misterstation.kbd_mode";
 
 impl KbdMute {
+    #[must_use]
     pub fn new(tty: Tty, marker: Option<PathBuf>) -> Self {
         Self {
             tty,
@@ -175,11 +190,13 @@ impl KbdMute {
     }
 
     /// The saved mode, if any.
+    #[must_use]
     pub fn saved(&self) -> Option<libc::c_int> {
         self.saved
     }
 
     /// Whether [`Self::mute`] turned the keyboard off.
+    #[must_use]
     pub fn muted(&self) -> bool {
         self.muted
     }

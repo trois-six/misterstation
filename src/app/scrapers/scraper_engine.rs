@@ -242,7 +242,7 @@ impl MediaOptions {
 // Requests -----------------------------------------------------------------
 
 /// `OVERQUOTA_RETRY_DELAY`: the wait after a `429` without `Retry-After`.
-pub const OVERQUOTA_RETRY_DELAY: Duration = Duration::from_millis(15000);
+pub const OVERQUOTA_RETRY_DELAY: Duration = Duration::from_secs(15);
 /// `OVERQUOTA_RETRY_COUNT`.
 pub const OVERQUOTA_RETRY_COUNT: u32 = 5;
 /// A manual search does not wait longer than this for a `Retry-After`.
@@ -454,7 +454,7 @@ pub const INVALID_CREDENTIALS: &str = "INVALID CREDENTIALS";
 
 /// How long a token is reused after its last use (Batocera: "make Token
 /// expire after 30mn").
-pub const TOKEN_LIFETIME: Duration = Duration::from_secs(1800);
+pub const TOKEN_LIFETIME: Duration = Duration::from_mins(30);
 
 /// An access token and when it was last used (Batocera's `mToken` and
 /// `mTokenDate`), for the credentials it was obtained with.
