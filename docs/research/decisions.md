@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T17:42:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:00:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -29,6 +29,13 @@ reports[^features][^theme-format][^mister-system].
 * ES bugs are fixed, not copied.
 * Everything is held to the target's budgets and is free when unused
   (CLAUDE.md, "Target constraints").
+* Decided 2026-11-26 (an exception to the rule above): NAVIGATE THE MENUS
+  WITH A LIGHT GUN (`GunMenuNavigation`), a switch of CONTROLLER SETTINGS
+  shown while a gun is plugged, on by default (Batocera's behavior: the
+  gun moves the pointer, clicks, its d-pad and buttons are inputs); off,
+  the guns neither move the pointer nor send inputs, their crosshair
+  still drawn. See the [input notes](../porting/batocera-input.md),
+  "Navigating the menus with a light gun".
 * Decided 2026-11-08: what the user sees names MiSTerStation where ES
   and Batocera name EmulationStation ("MISTERSTATION" in ES's uppercase
   menus), in every language: window title, menu labels, the main menu

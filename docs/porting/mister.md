@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -237,7 +237,8 @@ The codes are those of a gun in joystick mode with Sinden's default
 `0x120`, trigger off screen (and pump) `0x121`, front left `0x122`, front
 right `0x123`, rear left `0x124`, rear right `0x125`, d-pad up, down,
 left, right `0x126` to `0x129`. The native driver uses joystick mode on a
-MiSTer ([Sinden notes](sinden.md)). An entry's high 16 bits are a second
+MiSTer ([Sinden notes](sinden.md)); the maps follow each gun's mode
+("The Sinden's mode" below). An entry's high 16 bits are a second
 code (Main tests `map[i] & 0xFFFF` and `map[i] >> 16`): the fire button
 of each core is `0x120 | 0x121 << 16`, so a shot off screen fires too
 (the reload of the gun games).
@@ -288,7 +289,10 @@ its player slot until "Reset player assignment" in Main's menu; Main's
 F10 calibration mixes every gun's positions (calibrate one gun at a
 time).
 
-Tests (`mister::light_gun`, `launcher`): every core's three files on a
+Tests (`mister::light_gun`, `launcher`): the Sinden's codes in both
+modes (the joystick mode's the gun manager's table), its maps by its mode
+(none in mouse mode, the `.CFG` always, player 1 and 2 in different
+modes, the same ids in both, no OSD combo for a mouse-mode map); every core's three files on a
 fake `/media/fat` under both settings names (the `.CFG` bytes computed by
 hand from the `CONF_STR` lines, the fire bit of each core for a Sinden
 and a GunCon 2), the board's menu and PSX maps, the GunCon 2's, GunCon
@@ -309,6 +313,68 @@ for a light gun launch, one `uevent` read per gun, one `lstat` per file
 and, the first time only, the writes (128 bytes per map, 16 per
 `.CFG`). The `<gun type>` entries add a dozen strings to the parsed
 `gamesdb.xml`.
+
+### The Sinden's mode
+
+The maps are keyed on the mode each Sinden is actually in
+(`MainGun::sinden_mode`, set by `gun_manager::main_guns`: the mode the
+native driver started the gun in, `core::sinden::mode`; joystick mode
+when the native driver does not drive it, as MrLightgun's driver sets it
+on a MiSTer); `light_gun::gun_layout` picks the layout:
+
+* **Joystick mode** (MiSTerStation's default on a MiSTer): the table
+  above (`SINDEN`; the same codes as the gun manager's
+  `light_guns::SINDEN_JOYSTICK_BUTTONS`, checked by a test).
+* **Mouse and keyboard mode** (`Joystick` 0 in `sinden.config`): **no
+  map** (`SINDEN_MOUSE_MAPPED` is `None`), the `.CFG` still written, and
+  the log says `MiSTer: light gun: the Sinden 16c0_0f38 is in mouse and
+  keyboard mode: Main_MiSTer gives it no player, its maps are not
+  written (set Joystick to 1 in the Sinden configuration)`. Main_MiSTer
+  (`input.cpp` @ `ac2e102`)[^main-gun] cannot use the gun in that mode
+  whatever its maps: a `QUIRK_LIGHTGUN` device's mouse buttons go to the
+  PS/2 mouse before any map (line 2867), its keyboard keys (codes under
+  256) to the keyboard (2880, 3224; unless `keyboard_as_joystick` in
+  `MiSTer.ini`, the user's file), a device gets a player only by a button
+  of code 256 or more found in its menu map (3066-3086), and its aim
+  reaches a core only as the analog of a device with a player
+  (`joy_analog`, 2259-2264, from 3624-3631). The relative mouse Main
+  reads from `/dev/input/mouseN` moves the cores' "Mouse" guns like a
+  pointer, not where the gun aims. A map written for that mode would
+  also sit, never replaced, at the path the joystick mode's map needs
+  (Main names maps after the USB ids, not the mode). The layout is kept
+  (`SINDEN_MOUSE`: left click, off screen right click, right click, key
+  `1`, middle click, key `5`, the arrows) so that, if the board shows
+  otherwise, `SINDEN_MOUSE_MAPPED = Some(&SINDEN_MOUSE)` writes it.
+* **Two Sindens**: each gun's maps by its own mode (player 1 in
+  joystick mode and player 2 in mouse mode: player 1's maps only); two
+  guns with the same USB ids share Main's files, so the joystick mode's
+  are written if either gun is in that mode.
+* The `fill_osd` combo follows the same layouts: a mouse-mode Sinden's
+  existing map is not touched.
+* Main's gun calibration (`<setname>_gun_cal_<vid>_<pid>_v2.cfg`, F10)
+  is left to the user: its Sinden default (0 to 65535 on both axes,
+  `input.cpp` 5397-5401) is the joystick mode's range.
+
+To check on hardware with the Sinden (MiSTer, the native driver, a
+Sinden build installed, `--debug`; delete `config/inputs/input_16c0_*`,
+`config/inputs/*-Sinden_input_16c0_*` and `config/*-Sinden.CFG` first,
+or the files already there are kept):
+
+* **Joystick mode** (no `Joystick` key): the log says `Sinden gun 1:
+  Joystick mode` at the plug; launch a light gun game (Time Crisis on
+  PSX): `MiSTer: light gun: wrote` the menu map, the core map and the
+  `.CFG`; in the core the trigger fires where the gun aims, front right
+  is Start, the d-pad moves, rear right + front right opens the OSD.
+* **Mouse and keyboard mode** (`<add key="Joystick" value="0" />`, the gun
+  plugged again): the log says `Sinden gun 1: MouseKeyboard mode`; at
+  the launch the warning above and only the `.CFG` written. Expected in
+  the core, from Main's source: no player for the gun (no "P1" Info
+  when a button is pressed), no aim. If the gun does get a player and
+  aims, set `SINDEN_MOUSE_MAPPED` to `Some(&SINDEN_MOUSE)` and check the
+  maps it writes; if it gets a player but the trigger does not fire,
+  the cores need "Gun Fire: Mouse" for that mode.
+* **Two Sindens**, player 1 in joystick mode and player 2 in mouse mode
+  (`JoystickP2` 0): only player 1's maps written.
 
 ## Leaving a core with the pad
 
@@ -425,7 +491,7 @@ its border):
 
 | Gun | Main quirk (`input.cpp` @ ac2e102) | How Main delivers it | Codes (source) | Maps |
 |---|---|---|---|---|
-| Sinden | `QUIRK_LIGHTGUN` (5389-5403) | aim: joystick analog; buttons: joystick (joystick mode) | button `N` = `0x11f + N` (board, 2026-11-23) | yes |
+| Sinden | `QUIRK_LIGHTGUN` (5389-5403) | aim: joystick analog; buttons: joystick (joystick mode); mouse and keyboard mode: no player (see "The Sinden's mode") | button `N` = `0x11f + N` (board, 2026-11-23) | joystick mode |
 | GunCon 2 | `QUIRK_LIGHTGUN_CRT` (5299-5309: aim held 50 ms off screen, 5966-6018) | aim: joystick analog; buttons: joystick | MiSTer Linux `hid-guncon2.c`[^kernel-guncon2] 116-121: trigger `BTN_X`, A `BTN_A`, B `BTN_B`, C `BTN_Y` (unused), Start `BTN_START`, Select `BTN_SELECT`; d-pad `ABS_HAT0X/Y` (-1..1, 98-113), which Main turns into keys `KEY_EMU + (code << 1) - 1 + edge` (`input.cpp` 6038-6078, `KEY_EMU` = `KEY_MAX + 1`, `input.h`:120): left `0x320`, right `0x321`, up `0x322`, down `0x323` | yes |
 | GunCon 3 | `QUIRK_LIGHTGUN` (5311-5321) | aim: joystick analog; buttons: joystick | `hid-guncon3.c`[^kernel-guncon3] 85-91, 214-233: trigger `BTN_A`, A1 `BTN_B`, A2 `BTN_X` (unused), B1 `BTN_Y`, B2 `BTN_START` (unused), C1 `BTN_SELECT` (Select), C2 `BTN_THUMBL` (Start: C1/C2 named Select/Start as in Batocera's `guncon3-add`); stick B as `BTN_TRIGGER_HAPPY1`-`4`: right, left, high Y (down), low Y (up, as `guncon3-add` maps the hat) | yes |
 | X-Gunner | `QUIRK_LIGHTGUN_MOUSE` (5323-5333) | aim: joystick analog; mouse buttons: joystick (2867), the trigger alone assigns a player (3066); keys: Main's keyboard | trigger `BTN_LEFT` (`BTN_MOUSE`), `BTN_MIDDLE` (Batocera's `xgunner-lightguns-add`: the raw node's `btn:middle`); Start, Select, d-pad are keys (`1`, `5`, `w a s d`) | yes (trigger and A) |

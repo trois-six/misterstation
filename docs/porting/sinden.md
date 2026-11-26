@@ -4,7 +4,7 @@ title: "Native Sinden light gun driver"
 description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the private sinden-driver crate: what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board."
 tags: [porting, sinden, light-gun, mister, v4l2, serial, camera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:00:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -66,6 +66,23 @@ up"), and MrLightgun's MiSTer guide assume it. The user's `Joystick`
 Elsewhere the file, or Sinden's default (mouse mode), decides; the
 driver never starts on a Batocera installation.
 
+The mode each gun's driver was started in is kept with it
+(`core::sinden::mode`, by the gun's USB device, from the configuration
+read when the gun appeared) and configures the gun's inputs, so the user
+never maps it:
+
+* MiSTerStation's own: the gun manager reads a raw Sinden from its mouse
+  and its joystick nodes, the joystick mode's buttons with the mouse
+  mode's roles, and its joystick is never a pad (the
+  [input notes](batocera-input.md), "A raw Sinden's two modes"); this
+  part needs no mode, so it works the same with another driver.
+* Main_MiSTer's, at a light gun launch: `gun_manager::main_guns` gives
+  each Sinden its mode (joystick mode when the native driver does not
+  drive it: another driver, MrLightgun's, sets it on a MiSTer), and the
+  maps are written for the joystick mode only; a gun in mouse and keyboard
+  mode gets no map and a warning in the log, since Main_MiSTer gives it
+  no player ([MiSTer notes](mister.md), "Sinden cores: the gun set up").
+
 ## What stays in MiSTerStation
 
 | File | Role |
@@ -85,9 +102,9 @@ driver never starts on a Batocera installation.
   it[^main-input], or a device named `Unknown SindenLightgun*`, as
   Batocera's rule does. The gun's USB device is found by walking up its
   sysfs path to the directory holding `idVendor` (`sysfs::usb_device`).
-  One event node per gun becomes a gun of the gun manager (udev's
-  `ID_INPUT_GUN` node when udev marks one, else the first node whose
-  `uevent` has absolute X and Y), with the border[^batocera-input]; the
+  Each Sinden becomes one gun of the gun manager (udev's `ID_INPUT_GUN`
+  node when udev marks one, else every node whose `uevent` has absolute X
+  and Y: its mouse and its joystick), with the border[^batocera-input]; the
   native driver gets the Sindens only, never another gun.
   This detection is the gun manager's, in every build; the feature only
   adds the driver. On a Batocera installation no id is read: its udev
@@ -184,12 +201,13 @@ it dropped with the other dependencies' before.
 * `core::sinden`: the configuration under the ES folder; joystick mode
   by default on a MiSTer only, the user's `Joystick` and `JoystickP2`
   kept; nothing created while no Sinden is plugged; drivers follow the guns present
-  (two at most, the free player); a real driver thread stops at once
-  with its gun.
+  (two at most, the free player); each gun's mode the one its driver
+  started in (per player, a file changed later applying to the guns
+  started after it); a real driver thread stops at once with its gun.
 * Gun manager (with the feature): a Sinden found by its USB identifiers
-  (one node: the first with X and Y), its driver started and stopped
-  with it; another device of the same vendor is not a gun (the
-  gun manager's fake sysfs tree). Without the feature, the detection's
+  (named by its first node with X and Y), its driver started and stopped
+  with it, its driver's mode in `main_guns`; another device of the same
+  vendor is not a gun (the gun manager's fake sysfs tree). Without the feature, the detection's
   own tests (one gun per Sinden, udev's node first, nothing on
   Batocera) are in the [input notes](batocera-input.md).
 * `core::log`: the Sinden driver's records are written, another
@@ -208,13 +226,15 @@ it dropped with the other dependencies' before.
   crosshair), calibration, recoil.
 * Joystick mode set by the driver (no `Joystick` key in the file) giving
   the button codes the Sinden cores' maps use (trigger `0x120`, d-pad
-  `0x126` to `0x129`), core by core ([MiSTer notes](mister.md)).
+  `0x126` to `0x129`), core by core ([MiSTer notes](mister.md)); the log
+  line `Sinden gun 1: Joystick mode` at the plug.
 * V4L2 on the MiSTer kernel (the time32 `v4l2_buffer` layout on ARMv7),
   the camera pairing with two guns.
-* Which HID node the gun manager should follow (mouse or joystick mode)
-  when no udev rule marks one: the first with X and Y today, the one also
-  reporting `BTN_LEFT` if the joystick node comes first (see the
-  [input notes](batocera-input.md), "To check on hardware").
+* Both modes in the menus (the gun is read from its mouse and joystick
+  nodes, so the node order no longer matters), and a Sinden in mouse and
+  keyboard mode at a light gun launch: the steps in the
+  [input notes](batocera-input.md) and the [MiSTer notes](mister.md),
+  "To check on hardware".
 * The costs above, measured.
 
 [^spec]: Sinden Lightgun driver specification
