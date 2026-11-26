@@ -178,6 +178,34 @@ fn main(args: &[String]) -> ! {
         .unwrap();
     }
 
+    let fake: FakeRef = Arc::new(Mutex::new(state(args, &scenario, config)));
+
+    let ignore_eof = has("ignore-term");
+    std::thread::spawn(move || {
+        let mut sink = Vec::new();
+        let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut sink);
+        if !ignore_eof {
+            log("INFO sinden_driver::fake: standard input closed, stopping");
+            std::process::exit(0);
+        }
+    });
+
+    let _ = std::fs::remove_file(&socket);
+    let listener = UnixListener::bind(&socket).unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600));
+    }
+    for stream in listener.incoming() {
+        let Ok(stream) = stream else { continue };
+        let fake = fake.clone();
+        std::thread::spawn(move || serve(&fake, stream));
+    }
+    std::process::exit(0);
+}
+
+/// The fake's state from its command line and its scenario.
+fn state(args: &[String], scenario: &str, config: String) -> Fake {
     // the file: each gun's mode as the scenario gives it
     let mut values = BTreeMap::new();
     let guns = scenario
@@ -227,36 +255,13 @@ fn main(args: &[String]) -> ! {
         .entry("Joystick".to_owned())
         .or_insert_with(|| "0".to_owned());
     values.insert("CameraContrast".to_owned(), "50".to_owned());
-    let fake: FakeRef = Arc::new(Mutex::new(Fake {
+    Fake {
         config,
         values,
         forced,
         guns,
         subscribers: Vec::new(),
-    }));
-
-    let ignore_eof = has("ignore-term");
-    std::thread::spawn(move || {
-        let mut sink = Vec::new();
-        let _ = std::io::Read::read_to_end(&mut std::io::stdin(), &mut sink);
-        if !ignore_eof {
-            log("INFO sinden_driver::fake: standard input closed, stopping");
-            std::process::exit(0);
-        }
-    });
-
-    let _ = std::fs::remove_file(&socket);
-    let listener = UnixListener::bind(&socket).unwrap();
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600));
     }
-    for stream in listener.incoming() {
-        let Ok(stream) = stream else { continue };
-        let fake = fake.clone();
-        std::thread::spawn(move || serve(&fake, stream));
-    }
-    std::process::exit(0);
 }
 
 fn mode(fake: &Fake, player: u8) -> &'static str {

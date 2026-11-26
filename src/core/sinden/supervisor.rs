@@ -189,8 +189,7 @@ pub fn run(plan: &Plan, shared: &SharedRef, stop: &EventFd) {
         failures += 1;
         if failures > plan.timing.max_failures {
             log::error!(
-                "Sinden driver: stopped {} times in a row, not restarted until a Sinden is plugged again",
-                failures
+                "Sinden driver: stopped {failures} times in a row, not restarted until a Sinden is plugged again"
             );
             lock(shared).phase = Phase::Failed;
             return;
@@ -212,10 +211,9 @@ fn wait_stop(stop: &EventFd, timeout: Option<Duration>) -> bool {
     loop {
         let ms = deadline.map_or(-1, remaining_ms);
         match sys::poll_in(stop, ms) {
-            Ok(true) => return true,
-            Ok(false) => return false,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
-            Err(_) => return true,
+            // a failed wait stops too: never a busy loop
+            result => return result.unwrap_or(true),
         }
     }
 }
@@ -327,15 +325,12 @@ fn apply(message: Message, shared: &SharedRef) {
         }
         Message::Gun(gun) => {
             let gun = canonical(gun);
-            match s.guns.iter_mut().find(|g| g.player == gun.player) {
-                Some(old) => {
-                    log_change(Some(old), &gun);
-                    *old = gun;
-                }
-                None => {
-                    log_change(None, &gun);
-                    s.guns.push(gun);
-                }
+            if let Some(old) = s.guns.iter_mut().find(|g| g.player == gun.player) {
+                log_change(Some(old), &gun);
+                *old = gun;
+            } else {
+                log_change(None, &gun);
+                s.guns.push(gun);
             }
             s.guns.sort_by_key(|g| g.player);
         }
@@ -437,14 +432,10 @@ impl Running {
         let deadline = Instant::now() + wait;
         loop {
             match sys::poll_in(&self.stderr, remaining_ms(deadline)) {
-                Ok(true) => {
-                    if !self.read_log() {
-                        break;
-                    }
-                }
-                Ok(false) => break,
+                Ok(true) if self.read_log() => {}
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
-                Err(_) => break,
+                // its log closed, the deadline passed or the wait failed
+                _ => break,
             }
         }
         self.reap(deadline);

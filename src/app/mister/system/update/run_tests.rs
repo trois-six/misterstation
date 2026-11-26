@@ -132,11 +132,7 @@ fn an_update_installs_the_sinden_driver_when_asked() {
     std::fs::create_dir_all(ui.join("driver-v1.0.0")).unwrap();
     let program = b"#!/bin/sh\necho sinden-driver 1.0.0\n";
     std::fs::write(ui.join("driver-v1.0.0").join(&file), program).unwrap();
-    let sha: String = ring::digest::digest(&ring::digest::SHA256, program)
-        .as_ref()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let sha = sinden_driver::sha256_hex(program);
     std::fs::write(
         ui.join("driver.lock"),
         format!(

@@ -100,6 +100,12 @@ pub struct Lock {
 }
 
 /// Reads `driver.lock` for `target`.
+///
+/// # Errors
+///
+/// The lock is not JSON, misses a field or the target, names a file or
+/// tag that is not a plain name, or gives a SHA-256 that is not 64 hex
+/// digits.
 pub fn parse_lock(bytes: &[u8], target: &str) -> Result<Lock, String> {
     let root = json::parse(bytes).map_err(|e| format!("driver.lock: {e}"))?;
     let text = |v: Option<&Json>, what: &str| {
@@ -158,11 +164,11 @@ pub fn run_version(program: &Path) -> Option<String> {
                     _ => None,
                 };
             }
-            Ok(_) => return None,
             Err(e) if e.raw_os_error() == Some(libc::ETXTBSY) => {
                 std::thread::sleep(std::time::Duration::from_millis(50));
             }
-            Err(_) => return None,
+            // a failure, or it did not run
+            _ => return None,
         }
     }
     None
@@ -170,6 +176,11 @@ pub fn run_version(program: &Path) -> Option<String> {
 
 /// Installs or updates the program (see the module documentation).
 /// `version_of` runs a program's `--version` ([`run_version`]).
+///
+/// # Errors
+///
+/// Why nothing was installed (the lock, the download, its SHA-256, the
+/// new program not running, the rename), the previous program kept.
 pub fn update(
     setup: &DriverSetup,
     fetcher: &dyn Fetcher,
@@ -262,16 +273,27 @@ fn download(
         .map_err(fail)?;
     file.sync_all().map_err(fail)?;
     drop(file);
-    let got: String = ctx
-        .finish()
-        .as_ref()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let got = hex(ctx.finish().as_ref());
     if got != sha256 {
         return Err(format!("Bad hash on {url} ({sha256} != {got})"));
     }
     Ok(())
+}
+
+/// `bytes` in lowercase hex.
+fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::with_capacity(2 * bytes.len());
+    for b in bytes {
+        let _ = write!(out, "{b:02x}");
+    }
+    out
+}
+
+/// The SHA-256 of `bytes`, in lowercase hex (tests).
+#[cfg(test)]
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
+    hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref())
 }
 
 #[cfg(test)]
@@ -282,11 +304,7 @@ mod tests {
     const LOCK: &str = "https://lock/driver.lock";
 
     fn sha(bytes: &[u8]) -> String {
-        ring::digest::digest(&ring::digest::SHA256, bytes)
-            .as_ref()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
+        sha256_hex(bytes)
     }
 
     fn lock_json(version: &str, file: &str, sha256: &str) -> String {

@@ -4,6 +4,7 @@
 //! parts (the program found, the command line, the socket's folder).
 
 use std::ffi::OsString;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -140,7 +141,6 @@ fn the_socket_is_in_a_private_folder_on_a_tmpfs() {
     );
     assert_eq!(socket_dirs(Some("relative".into()), |_| true).len(), 2);
 
-    use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
     // made 0700; an existing folder of this user's made private

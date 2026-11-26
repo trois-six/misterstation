@@ -30,7 +30,7 @@
 //! 2026-11-26): the driver is started with `--set Joystick=1`, which
 //! forces it for both players over the user's file (and makes the driver
 //! refuse a `set_config` of `Joystick` or `JoystickP2`). Main_MiSTer's
-//! input maps for a Sinden (`mister::light_gun`), MrLightgun's MiSTer
+//! input maps for a Sinden (`mister::light_gun`), `MrLightgun`'s MiSTer
 //! guide and the gun manager's button roles assume it. The buttons keep
 //! Sinden's default `JoystickModeButton*` table: MiSTerStation never
 //! writes a `Button*` or `JoystickModeButton*` key (a layout is set in
@@ -237,6 +237,7 @@ fn start_supervisor() {
 }
 
 /// What the supervisor runs. Tests: the plan they set, or nothing.
+#[cfg_attr(not(test), allow(clippy::unnecessary_wraps))]
 fn plan() -> Option<Plan> {
     #[cfg(test)]
     {
@@ -352,7 +353,8 @@ fn socket() -> Option<PathBuf> {
 #[must_use]
 pub fn get_config() -> Option<DriverConfig> {
     let socket = socket()?;
-    match protocol::config(&socket, None, protocol::REQUEST_TIMEOUT) {
+    // on the UI thread: a second at most (the driver answers at once)
+    match protocol::config(&socket, None, std::time::Duration::from_secs(1)) {
         Ok(config) => Some(config),
         Err(e) => {
             log::warn!("Sinden driver: get_config: {e}");

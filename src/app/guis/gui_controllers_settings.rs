@@ -693,7 +693,7 @@ fn shown_choice(
 ) -> String {
     let same = |a: &str, b: &str| {
         a == b
-            || matches!((a.trim().parse::<f64>(), b.trim().parse::<f64>()), (Ok(x), Ok(y)) if x == y)
+            || matches!((a.trim().parse::<f64>(), b.trim().parse::<f64>()), (Ok(x), Ok(y)) if (x - y).abs() < 1e-9)
     };
     let matches = |choice: &str| {
         let mut values = driver_values(key, choice);
