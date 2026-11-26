@@ -19,7 +19,7 @@
 //!
 //! Development and tests: [`LOCK_ENV`] and [`RELEASES_ENV`] replace the
 //! two URLs (a local path or `file://` URL works: the fetcher reads files),
-//! for a sinden-ui that is not public yet.
+//! for the tests and a release not published yet.
 
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -430,8 +430,9 @@ mod tests {
 
     #[test]
     fn local_files_stand_for_sinden_ui() {
-        // a sinden-ui that is not public yet: the lock and the release
-        // from a folder (`file://` or a plain path), a real program run
+        // a local copy of sinden-ui (a release not published yet): the
+        // lock and the release from a folder (`file://` or a plain path),
+        // a real program run
         let dir = tempfile::tempdir().unwrap();
         let rel = dir.path().join("releases/driver-v9.9.9");
         std::fs::create_dir_all(&rel).unwrap();

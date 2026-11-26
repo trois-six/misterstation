@@ -116,7 +116,7 @@ fn an_update_follows_the_reboot_and_linux_settings() {
 }
 
 /// The Sinden driver's step: after the databases, when the setup asks for
-/// it (a Sinden was plugged), from a local sinden-ui (not public yet);
+/// it (a Sinden was plugged), from a local copy of sinden-ui;
 /// left out otherwise.
 #[test]
 fn an_update_installs_the_sinden_driver_when_asked() {

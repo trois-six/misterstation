@@ -4,7 +4,7 @@ title: "Sinden light gun driver"
 description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T23:30:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -29,10 +29,10 @@ scripts.
 
 Not part of ES. The driver is the owner's private repository
 `sinden-driver`, written from the specification in
-`docs/research/sinden/`[^spec]; its binaries are published on the public
-`trois-six/sinden-ui`[^releasing]. Until 2026-11-26 MiSTerStation linked
-it as a crate (feature `sinden`, a placeholder package and a path
-override); **the owner's decision of 2026-11-26**[^decisions] is to run
+`docs/research/sinden/`[^spec]; its binaries are published on
+`trois-six/sinden-ui`, public since 2026-11-26[^releasing]. Until
+2026-11-26 MiSTerStation linked it as a crate (feature `sinden`, a
+placeholder package and a path override); **the owner's decision of 2026-11-26**[^decisions] is to run
 its program as a child process instead, so contributors need no private
 access and no build flag, and every build has the Sinden support (it
 costs nothing without a gun).
@@ -149,8 +149,12 @@ Sinden service drives the gun, so this driver never starts there.
   (`LEVEL target: message`) is logged again under its own target, which
   `core::log` writes for `sinden_driver` (its records: the gun found, its
   firmware and camera, the errors ending a gun's driver) at the reporting
-  level; a line of another form (a panic) as a warning; another target's
+  level (a gun's error in its status is not logged again: the driver's
+  record says it); a line of another form (a panic) as a warning; another target's
   record is dropped, as before.
+* **Exit**: MiSTerStation's exit stops the driver the same way and waits
+  for it (`sinden::shutdown`, after the input manager's end, before the
+  log closes), which logs `Sinden driver: stopped`.
 * **Stop**: when the last Sinden goes (`sync([])`), the thread is told
   through its `eventfd` (the UI thread does not wait for it; a new start
   joins it first, so two drivers never run at once): `SIGTERM` and the
@@ -205,9 +209,10 @@ allocation while no Sinden is plugged.
 | No Sinden plugged | nothing at run time (no thread, no descriptor, no process); one small `device/uevent` read per event node udev does not mark a gun, per scan, as before |
 | Binary | `core::sinden` and its JSON lines: a few tens of KB of MiSTerStation's code (the driver's code and its JPEG decoder left MiSTerStation's binary) |
 | Sinden plugged, MiSTerStation's side | one thread (128 KiB of stack, mostly untouched), four descriptors (its `eventfd`, the child's two pipes, the `inotify` watch until the socket appears, then the subscription), a few KB; a wake per log line and per status change (changes only, never per frame) |
-| Sinden plugged, the driver's process | estimate, to measure on the board (`VmRSS` of `/proc/<pid>/status`): its static binary (about 1 MB, mapped, about half of it resident) plus about 1.2 MB per gun at 320x240 (RGB frame, mask, labels, statistics, V4L2 buffers) and its threads' stacks: about 2.5 to 3 MB with one gun |
+| Sinden plugged, the driver's process | measured on the DE10-Nano (2026-11-26, driver 0.2.0, two guns plugged, nobody holding them): `VmRSS` 12.3 MB, the cameras' V4L2 `mmap` buffers included (the estimate before the board, 2.5 to 3 MB for one gun, left them out) |
 | CPU per processed frame | 11.7 ms (the MJPEG decode of 320x240 and the border search; measured 2026-11-25 with the driver in MiSTerStation's process, the same code) |
-| Gun plugged, aimed away | 2.4 % of one core (measured 2026-11-25, in-process: 3.8 frames decoded a second while the gun gives no position, the driver's idle mode), plus the process's own scheduling (negligible) |
+| Guns plugged, aimed away | **5.6 % of one core** for two guns (measured 2026-11-26, driver 0.2.0 as a child process); 2.4 % for one gun in MiSTerStation's process before (2026-11-25): 3.8 frames decoded a second per gun while it gives no position, the driver's idle mode |
+| MiSTerStation's process | RSS 36 MB with the two guns plugged (2026-11-26) |
 
 ### While the gun is aimed away
 
@@ -260,38 +265,36 @@ The driver reports it (`state`: `aimed_away`).
 
 ## What needs the board
 
-* The whole chain with a real gun and the real program (installed by
-  START UPDATE once the gun was plugged): `Sinden driver: started
-  /media/fat/misterstation/sinden-driver (pid N)` and `Sinden gun 1:
-  joystick mode` at the plug, positions in a MiSTer core and in the menu
-  (the gun manager's crosshair), calibration, recoil.
-* The socket in `/run/misterstation` (MiSTer Linux's `/run` a tmpfs?
-  else `/tmp/misterstation`), mode 0700, the socket 0600.
-* Unplug the last gun: no `sinden-driver` left in `ps`, no zombie;
-  plug it again: started again. Kill the driver (`kill -9`): restarted
-  after 1 s. Quit MiSTerStation (or kill it): the driver ends with it
-  (its standard input).
-* A light gun game: the driver keeps running and the gun keeps aiming
-  during the game; its log lines keep coming in `es_log.txt` with
-  `--debug`.
-* The joystick mode forced: `<add key="Joystick" value="0" />` in
-  `sinden.config` still gives the joystick mode and the button codes the
-  Sinden cores' maps use (trigger `0x120`, d-pad `0x126` to `0x129`),
-  core by core ([MiSTer notes](mister.md)).
-* SINDEN GUN SETTINGS: a camera row changed reaches `sinden.config` and
-  the gun keeps aiming after the driver restarted its thread; without
-  the program, NOT INSTALLED and the gun still a pointer.
-* The costs above: the driver's `VmRSS` and CPU (`/proc/<pid>/stat`)
-  with a gun aimed away and aimed at the screen, and MiSTerStation's idle
-  process unchanged with the gun plugged.
+Checked on the DE10-Nano on 2026-11-26 with the released driver 0.2.0
+and two guns plugged (nobody holding them):
+
+* [x] the driver spawned with the command line above; the socket's
+  folder `/run/misterstation` (MiSTer Linux's `/run` is a tmpfs) mode
+  0700, the socket 0600;
+* [x] both guns in joystick mode (`--set Joystick=1`); a `set_config` of
+  `Joystick` 0 refused by the driver;
+* [x] `kill -9` of the driver: restarted after 1 s;
+* [x] one gun's USB device unbound: the driver kept; both: the driver
+  stopped (exit status 0), its socket removed, no zombie; bound again:
+  started again, the joystick axes' filter cleared;
+* [x] MiSTerStation stopped (`--stop`): the driver gone;
+* [x] the costs above.
+
+Still to check, with a gun in hand:
+
+* [ ] navigating the menus (the gun manager's crosshair, the trigger,
+  the d-pad, Start, Select), calibration, recoil;
+* [ ] a light gun game: the driver keeps running and the gun keeps aiming
+  during the game, the Sinden cores' maps' button codes (trigger
+  `0x120`, d-pad `0x126` to `0x129`) core by core
+  ([MiSTer notes](mister.md));
+* [ ] SINDEN GUN SETTINGS: a camera row changed reaches `sinden.config`
+  and the gun keeps aiming after the driver restarted its thread;
+  without the program, NOT INSTALLED and the gun still a pointer;
+* [ ] the program installed by START UPDATE from sinden-ui's release.
 
 ## Open questions
 
-* The driver's contract is coded from its documentation and the owner's
-  description while its `service run` options (`--socket`, `--set`,
-  `--exit-on-stdin-eof`) and the status fields `mode`, `device`,
-  `vendor`, `product` are being added: to check against the released
-  program (the fake driver follows that description).
 * `get_config` with `--set`: the values reported are taken to be the
   forced ones (`Joystick` 1).
 

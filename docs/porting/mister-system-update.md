@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T23:30:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -403,12 +403,13 @@ branch[^sinden-releasing].
   A new program restarts a running driver (`core::sinden::restart`, on
   the UI thread when the update ends). The update screen shows nothing
   more.
-* **Not public yet**: sinden-ui is private for now, so the default URLs
-  fail (logged) until it is published. `MISTERSTATION_SINDEN_DRIVER_LOCK`
-  and `MISTERSTATION_SINDEN_DRIVER_RELEASES` replace the two URLs: a local
+* **Overrides** (tests, a release not published yet):
+  `MISTERSTATION_SINDEN_DRIVER_LOCK` and
+  `MISTERSTATION_SINDEN_DRIVER_RELEASES` replace the two URLs: a local
   path or a `file://` URL works (the fetcher reads files), e.g. a copy of
   a release (`driver.lock` and `<tag>/<file>`) on the SD card for a test
-  on the board.
+  on the board. sinden-ui is public (since 2026-11-26): the default URLs
+  need no token.
 * **Cost**: with a Sinden seen, one small HTTPS read (`driver.lock`)
   and one `--version` run per update; a download of about 1 MB when a
   release is new.
@@ -853,8 +854,8 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
   running, and no `load_core` before it.
 * The clock wait on a cold boot without RTC.
 * The Sinden driver's step: with a Sinden plugged once, START UPDATE
-  installs `/media/fat/misterstation/sinden-driver` (or, while sinden-ui
-  is private, with `MISTERSTATION_SINDEN_DRIVER_LOCK` and
+  installs `/media/fat/misterstation/sinden-driver` (from sinden-ui's
+  release, or with `MISTERSTATION_SINDEN_DRIVER_LOCK` and
   `MISTERSTATION_SINDEN_DRIVER_RELEASES` pointing at a copy on the card),
   the next update says it is up to date, and a plugged gun's driver is
   restarted on the new program.

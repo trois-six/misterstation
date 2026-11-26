@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T23:30:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -58,7 +58,8 @@ the Sinden support.
   from sinden-ui's releases ([updater notes](porting/mister-system-update.md),
   "The Sinden driver"); `MISTERSTATION_SINDEN_DRIVER_LOCK` and
   `MISTERSTATION_SINDEN_DRIVER_RELEASES` point the updater at a local
-  copy (a path or a `file://` URL) while sinden-ui is not public.
+  copy (a path or a `file://` URL), e.g. a release not published yet on
+  the public `trois-six/sinden-ui`.
 * The tests use a fake driver (`core::sinden::fake`: the test binary run
   again, speaking the control API), so no driver is needed to test.
 
