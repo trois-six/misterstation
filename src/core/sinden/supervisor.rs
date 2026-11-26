@@ -105,8 +105,8 @@ pub struct Plan {
     pub socket_dirs: Vec<PathBuf>,
     /// The system service's control socket.
     pub system_socket: PathBuf,
-    /// `--default KEY=VALUE` arguments.
-    pub defaults: Vec<(String, String)>,
+    /// `--set KEY=VALUE` arguments: keys forced over the file.
+    pub set: Vec<(String, String)>,
     pub timing: Timing,
     pub command: CommandBuilder,
 }
@@ -123,7 +123,7 @@ pub fn plain_command(program: &Path, args: &[OsString]) -> Command {
 
 /// The driver's command line (after the program).
 #[must_use]
-pub fn arguments(config: &Path, socket: &Path, defaults: &[(String, String)]) -> Vec<OsString> {
+pub fn arguments(config: &Path, socket: &Path, set: &[(String, String)]) -> Vec<OsString> {
     let mut args: Vec<OsString> = vec![
         "service".into(),
         "run".into(),
@@ -132,8 +132,8 @@ pub fn arguments(config: &Path, socket: &Path, defaults: &[(String, String)]) ->
         "--socket".into(),
         socket.into(),
     ];
-    for (key, value) in defaults {
-        args.push("--default".into());
+    for (key, value) in set {
+        args.push("--set".into());
         args.push(format!("{key}={value}").into());
     }
     args.push("--exit-on-stdin-eof".into());
@@ -290,12 +290,22 @@ fn canonical(mut gun: GunStatus) -> GunStatus {
     gun
 }
 
-/// Logs what changed for a gun: its mode, and why its driver stopped.
+/// Logs what changed for a gun: its mode (the joystick mode is the only
+/// one MiSTerStation supports: a system's service may have another), and
+/// why its driver stopped.
 fn log_change(old: Option<&GunStatus>, new: &GunStatus) {
-    if let Some(mode) = new.mode
-        && old.and_then(|o| o.mode) != Some(mode)
+    if let Some(mode) = &new.mode
+        && old.and_then(|o| o.mode.as_ref()) != Some(mode)
     {
-        log::info!("Sinden gun {}: {mode:?} mode", new.player);
+        if mode == "joystick" {
+            log::info!("Sinden gun {}: joystick mode", new.player);
+        } else {
+            log::warn!(
+                "Sinden gun {}: {mode} mode, MiSTerStation supports the joystick mode only \
+                 (Joystick=1 in the driver's configuration)",
+                new.player
+            );
+        }
     }
     if let Some(error) = &new.error
         && old.and_then(|o| o.error.as_ref()) != Some(error)
@@ -494,7 +504,7 @@ fn run_child(plan: &Plan, shared: &SharedRef, stop: &EventFd) -> End {
     if let Some(parent) = plan.config.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let args = arguments(&plan.config, &socket, &plan.defaults);
+    let args = arguments(&plan.config, &socket, &plan.set);
     let mut command = (plan.command)(program, &args);
     command
         .stdin(Stdio::piped())

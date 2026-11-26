@@ -61,14 +61,15 @@
 //!
 //! The maps use each gun's codes as Main receives them on MiSTer Linux
 //! ([`gun_layout`], the gun's buttons by role: fire, A, B, Start, Select,
-//! the d-pad; a Sinden's from the mode its driver set, `MainGun::
-//! sinden_mode`); a gun whose codes depend on a closed firmware's mode
+//! the d-pad; a Sinden's in joystick mode, the only mode MiSTerStation
+//! supports, which its driver forces); a gun whose codes depend on a
+//! closed firmware's mode
 //! gets the core's options but no map (the user defines its buttons once
 //! in Main's menu):
 //!
 //! | Gun | Main quirk (`input.cpp`) | Codes (source) | Maps |
 //! |---|---|---|---|
-//! | Sinden | `LIGHTGUN` (5389-5403) | joystick mode: button `N` = `0x11f + N` (Sinden's `JoystickMode`, checked on the board 2026-11-23); mouse and keyboard mode: Main gives the gun no player ([`SINDEN_MOUSE_MAPPED`]) | joystick mode only |
+//! | Sinden | `LIGHTGUN` (5389-5403) | joystick mode (forced by its driver): button `N` = `0x11f + N` (Sinden's default `JoystickModeButton*` keys, checked on the board 2026-11-23) | yes |
 //! | `GunCon` 2 | `LIGHTGUN_CRT` (5299-5309) | `hid-guncon2.c`: trigger `BTN_X`, A `BTN_A`, B `BTN_B`, C `BTN_Y`, Start `BTN_START`, Select `BTN_SELECT`, d-pad `ABS_HAT0X/Y` read by Main as `KEY_EMU` keys (6038-6078, `input.h`:120) | yes |
 //! | `GunCon` 3 | `LIGHTGUN` (5311-5321) | `hid-guncon3.c`: trigger `BTN_A`, A1 `BTN_B`, B1 `BTN_Y`, C1 (Select) `BTN_SELECT`, C2 (Start) `BTN_THUMBL`, stick B as `BTN_TRIGGER_HAPPY1-4` | yes |
 //! | X-Gunner | `LIGHTGUN_MOUSE` (5323-5333) | trigger `BTN_LEFT` (Main's `BTN_MOUSE`, 3066), `BTN_MIDDLE` (Batocera's `xgunner-lightguns-add`); its other buttons are keyboard keys, Main's keyboard | yes |
@@ -105,7 +106,7 @@ use std::path::{Path, PathBuf};
 
 use super::mgl::{Mgl, MglOption};
 use super::osd::{OsdChoice, no_hotkey_osd};
-use crate::core::input_manager::light_guns::{GunKind, SindenMode};
+use crate::core::input_manager::light_guns::GunKind;
 use crate::core::input_manager::sysfs::MainGun;
 
 /// A gun's USB vendor and product ids (Main's `<vid>_<pid>` device id).
@@ -194,12 +195,6 @@ pub mod button {
 /// Linux input codes (`linux/input-event-codes.h`) and Main's codes for
 /// an axis's directions.
 mod code {
-    pub const KEY_1: u32 = 2;
-    pub const KEY_5: u32 = 6;
-    pub const KEY_UP: u32 = 103;
-    pub const KEY_LEFT: u32 = 105;
-    pub const KEY_RIGHT: u32 = 106;
-    pub const KEY_DOWN: u32 = 108;
     pub const BTN_LEFT: u32 = 0x110;
     pub const BTN_RIGHT: u32 = 0x111;
     pub const BTN_MIDDLE: u32 = 0x112;
@@ -222,8 +217,10 @@ mod code {
     }
 }
 
-/// The Sinden in joystick mode (`MrLightgun`'s MiSTer guide and the native
-/// driver, `core::sinden`, use that mode on a MiSTer).
+/// The Sinden in joystick mode, the only mode MiSTerStation supports (its
+/// driver, `core::sinden`, forces it; `MrLightgun`'s MiSTer guide uses it
+/// too), with Sinden's default `JoystickModeButton*` keys: MiSTerStation
+/// never writes the button keys (the owner's decision of 2026-11-26).
 pub const SINDEN: Layout = Layout {
     trigger: button::TRIGGER,
     fire: button::FIRE,
@@ -233,41 +230,6 @@ pub const SINDEN: Layout = Layout {
     select: button::REAR_RIGHT,
     dpad: [button::RIGHT, button::LEFT, button::DOWN, button::UP],
 };
-
-/// The Sinden in mouse and keyboard mode (Sinden's default, `Joystick` 0)
-/// with Sinden's default `Button*` keys (sinden-driver's
-/// `docs/configuration.md` § 2.7): the trigger the left click (off screen
-/// the right click), front left the right click, front right the middle
-/// click, rear left the key `1`, rear right the key `5`, the d-pad the
-/// arrows. Not written ([`SINDEN_MOUSE_MAPPED`]): kept for the maps if the
-/// board shows Main_MiSTer can use them.
-pub const SINDEN_MOUSE: Layout = Layout {
-    trigger: code::BTN_LEFT,
-    fire: code::BTN_LEFT | (code::BTN_RIGHT << 16),
-    a: code::BTN_RIGHT,
-    b: code::KEY_1,
-    start: code::BTN_MIDDLE,
-    select: code::KEY_5,
-    dpad: [
-        code::KEY_RIGHT,
-        code::KEY_LEFT,
-        code::KEY_DOWN,
-        code::KEY_UP,
-    ],
-};
-
-/// The maps of a Sinden in mouse and keyboard mode: none. Main_MiSTer
-/// (`input.cpp` @ `ac2e102`) sends a `QUIRK_LIGHTGUN` device's mouse
-/// buttons to the PS/2 mouse before any map (line 2867), its keyboard keys
-/// (codes under 256) to the keyboard (lines 2880, 3224), and gives a device
-/// a player only for a button of 256 or more matching its menu map
-/// (3066-3086); its aim reaches a core only as the analog of a device with
-/// a player (`joy_analog`, 2259-2264; 3624-3631). So no map makes a Sinden
-/// in mouse mode a light gun of the cores, and a map written for that mode
-/// would stay at the path the joystick mode's map needs (the maps are
-/// named after the USB ids only, and never replaced). To check on the
-/// board (see the porting notes); `Some(&SINDEN_MOUSE)` writes them.
-pub const SINDEN_MOUSE_MAPPED: Option<&Layout> = None;
 
 /// The `GunCon` 2 with MiSTer Linux's `hid-guncon2` (lines 116-121; the
 /// d-pad is `ABS_HAT0X` / `ABS_HAT0Y`, -1 to 1, lines 98-113).
@@ -335,14 +297,11 @@ pub const RETRO_SHOOTER: Layout = Layout {
 };
 
 /// The buttons of `gun` as Main receives them, when they are known and
-/// mapped: [`layout`] of its kind, a Sinden's from its mode (joystick
-/// mode when not known: what `MrLightgun`'s MiSTer guide sets).
+/// mapped: [`layout`] of its kind (a Sinden in joystick mode, the only
+/// mode MiSTerStation supports: its driver forces it).
 #[must_use]
 pub fn gun_layout(gun: &MainGun) -> Option<&'static Layout> {
-    match (gun.kind, gun.sinden_mode) {
-        (GunKind::Sinden, Some(SindenMode::MouseKeyboard)) => SINDEN_MOUSE_MAPPED,
-        (kind, _) => layout(kind),
-    }
+    layout(gun.kind)
 }
 
 /// The buttons of a gun Main sets up, when its codes are known (a Sinden
@@ -861,16 +820,6 @@ pub fn files(fat: &Path, set: &str, guns: &[MainGun]) -> Vec<(PathBuf, Vec<u8>)>
 /// and each failure (the launch goes on). Returns the paths written.
 #[must_use = "the paths written, for the tests and the log"]
 pub fn write_missing(fat: &Path, set: &str, guns: &[MainGun]) -> Vec<PathBuf> {
-    for gun in guns.iter().filter(|g| gun_layout(g).is_none()) {
-        if gun.sinden_mode == Some(SindenMode::MouseKeyboard) {
-            log::warn!(
-                "MiSTer: light gun: the Sinden {} is in mouse and keyboard mode: \
-                 Main_MiSTer gives it no player, its maps are not written \
-                 (set Joystick to 1 in the Sinden configuration)",
-                device_id(gun.ids)
-            );
-        }
-    }
     let mut written = Vec::new();
     for (path, data) in files(fat, set, guns) {
         // a symbolic link or anything else at the path is the user's

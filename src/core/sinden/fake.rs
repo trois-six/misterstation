@@ -57,7 +57,7 @@ pub fn command(program: &Path, args: &[OsString]) -> Command {
 
 /// A plan running the fake driver, everything under `dir` (the
 /// configuration and the scenario in `dir/sinden`, the socket in
-/// `dir/run`, no system service), as on a MiSTer (`--default
+/// `dir/run`, no system service), the joystick mode forced (`--set
 /// Joystick=1`), with short delays.
 pub fn plan(dir: &Path) -> super::supervisor::Plan {
     use super::supervisor::{Plan, Timing};
@@ -68,7 +68,7 @@ pub fn plan(dir: &Path) -> super::supervisor::Plan {
         config: dir.join("sinden/sinden.config"),
         socket_dirs: vec![dir.join("run")],
         system_socket: dir.join("system.sock"),
-        defaults: super::defaults(true),
+        set: super::forced_keys(),
         timing: Timing {
             restart: Duration::from_millis(20),
             max_failures: 2,

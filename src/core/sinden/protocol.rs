@@ -14,7 +14,6 @@ use std::time::Duration;
 
 use crate::app::scrapers::rapid_json::{Document, Value};
 use crate::app::services::json::push_string;
-use crate::core::input_manager::light_guns::SindenMode;
 
 /// The longest line read from the driver (the API's own request limit is
 /// 64 KiB; `get_config` stays well under it).
@@ -29,8 +28,8 @@ pub struct GunStatus {
     pub state: String,
     /// Why its driver stopped.
     pub error: Option<String>,
-    /// The mode set on the gun, once known.
-    pub mode: Option<SindenMode>,
+    /// The mode set on the gun (`joystick`, `mouse`), once known.
+    pub mode: Option<String>,
     /// The sysfs directory of the gun's USB device, as the driver gives it.
     pub device: Option<PathBuf>,
     pub port: Option<String>,
@@ -95,16 +94,11 @@ pub fn gun(value: &Value) -> Option<GunStatus> {
         Value::Int(p) => u8::try_from(*p).ok()?,
         _ => return None,
     };
-    let mode = match string(value, "mode").as_deref() {
-        Some("joystick") => Some(SindenMode::Joystick),
-        Some("mouse") => Some(SindenMode::MouseKeyboard),
-        _ => None,
-    };
     Some(GunStatus {
         player,
         state: string(value, "state").unwrap_or_default(),
         error: string(value, "error"),
-        mode,
+        mode: string(value, "mode"),
         device: string(value, "device").map(PathBuf::from),
         port: string(value, "port"),
         camera: string(value, "camera"),
@@ -344,7 +338,7 @@ mod tests {
         };
         assert_eq!(gun.player, 1);
         assert_eq!(gun.state, "starting");
-        assert_eq!(gun.mode, Some(SindenMode::Joystick));
+        assert_eq!(gun.mode.as_deref(), Some("joystick"));
         assert_eq!(
             gun.device.as_deref(),
             Some(Path::new("/sys/devices/x/usb1/1-1"))
@@ -356,7 +350,7 @@ mod tests {
             panic!()
         };
         assert_eq!(gun.player, 2);
-        assert_eq!(gun.mode, Some(SindenMode::MouseKeyboard));
+        assert_eq!(gun.mode.as_deref(), Some("mouse"));
         assert_eq!(
             gun.error.as_deref(),
             Some("serial port closed (gun unplugged?)")

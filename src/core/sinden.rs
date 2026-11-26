@@ -5,9 +5,8 @@
 //! (`sinden-driver service run`, see `docs/porting/sinden.md`): the
 //! serial link, the camera, the border detection and the aim are its own.
 //! This module supervises it: where its configuration is (under the ES
-//! folder), when it runs, the guns' status it reports (their mode keys the
-//! Main_MiSTer maps of a light gun launch), its configuration read and
-//! changed through its control API, and its log, which goes into
+//! folder), when it runs, the guns' status it reports, its configuration
+//! read and changed through its control API, and its log, which goes into
 //! MiSTerStation's.
 //!
 //! # Lifecycle (free when unused)
@@ -25,14 +24,20 @@
 //! driver follows the guns itself (hotplug): it is not restarted when a
 //! second gun comes, and keeps running during a game.
 //!
-//! # Joystick mode on a MiSTer
+//! # Joystick mode only
 //!
-//! On a MiSTer the driver is started with `--default Joystick=1`: the
-//! guns are in joystick mode unless the user's file sets `Joystick`.
-//! Main_MiSTer's input maps for a Sinden (`mister::light_gun`) and
-//! MrLightgun's MiSTer guide assume it. Elsewhere the file (or Sinden's
-//! default, mouse mode) decides; a Batocera installation never starts this
-//! driver (its own Sinden service drives the gun).
+//! MiSTerStation supports the joystick mode only (the owner's decision of
+//! 2026-11-26): the driver is started with `--set Joystick=1`, which
+//! forces it for both players over the user's file (and makes the driver
+//! refuse a `set_config` of `Joystick` or `JoystickP2`). Main_MiSTer's
+//! input maps for a Sinden (`mister::light_gun`), MrLightgun's MiSTer
+//! guide and the gun manager's button roles assume it. The buttons keep
+//! Sinden's default `JoystickModeButton*` table: MiSTerStation never
+//! writes a `Button*` or `JoystickModeButton*` key (a layout is set in
+//! MiSTerStation's own mapping). A system's service (a desktop) keeps its
+//! own configuration: a gun it reports in another mode is logged. A
+//! Batocera installation never starts this driver (its own Sinden service
+//! drives the gun).
 
 mod protocol;
 mod supervisor;
@@ -52,7 +57,6 @@ pub use supervisor::Phase;
 use supervisor::Timing;
 use supervisor::{Plan, SharedRef};
 
-use crate::core::input_manager::light_guns::SindenMode;
 use crate::core::sys::EventFd;
 
 /// The system service's control socket (sinden-driver's
@@ -254,7 +258,7 @@ fn plan() -> Option<Plan> {
             config: config_path(),
             socket_dirs: socket_dirs(std::env::var_os("XDG_RUNTIME_DIR"), is_tmpfs),
             system_socket: PathBuf::from(SYSTEM_SOCKET),
-            defaults: defaults(mister),
+            set: forced_keys(),
             timing: Timing::default(),
             command: supervisor::plain_command,
         })
@@ -290,14 +294,13 @@ fn is_executable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
-/// The `--default` arguments: joystick mode on a MiSTer.
+/// The `--set` arguments: the joystick mode, for both players, over the
+/// user's file (the only mode MiSTerStation supports: the owner's
+/// decision of 2026-11-26; the driver refuses a `set_config` of
+/// `Joystick` or `JoystickP2` then).
 #[must_use]
-pub fn defaults(mister: bool) -> Vec<(String, String)> {
-    if mister {
-        vec![("Joystick".to_owned(), "1".to_owned())]
-    } else {
-        Vec::new()
-    }
+pub fn forced_keys() -> Vec<(String, String)> {
+    vec![("Joystick".to_owned(), "1".to_owned())]
 }
 
 /// Where the socket's private folder may go, best first: the user's
@@ -333,18 +336,6 @@ pub fn phase() -> Phase {
 #[must_use]
 pub fn guns() -> Vec<GunStatus> {
     with(|s| s.shared.clone()).map_or_else(Vec::new, |sh| supervisor::lock(&sh).guns.clone())
-}
-
-/// The mode of the Sinden whose USB device is `usb`, as its driver
-/// reports it (`None` while it does not).
-#[must_use]
-pub fn mode(usb: &Path) -> Option<SindenMode> {
-    let shared = with(|s| s.shared.clone())?;
-    let s = supervisor::lock(&shared);
-    s.guns
-        .iter()
-        .find(|g| g.device.as_deref() == Some(usb))
-        .and_then(|g| g.mode)
 }
 
 /// The control socket of the driver in use, while one answers.

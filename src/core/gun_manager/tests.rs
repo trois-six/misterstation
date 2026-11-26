@@ -795,12 +795,10 @@ mod sinden {
         let usb = std::fs::canonicalize(&gun).unwrap();
         sysfs::set_test_root(Some(root.to_path_buf()));
         set_test_opener(Some(fake_open));
-        // the fake driver reports the gun's USB device in mouse mode
+        // the fake driver reports the gun's USB device
         let run = tempfile::tempdir().unwrap();
         driver::fake::scenario(run.path(), &format!("guns=1:{}:mouse\n", usb.display()));
-        let mut plan = driver::fake::plan(run.path());
-        plan.defaults.clear();
-        driver::set_test_plan(Some(plan));
+        driver::set_test_plan(Some(driver::fake::plan(run.path())));
 
         input_manager::init(Box::new(NoDevices));
         let _ = toasts();
@@ -811,15 +809,17 @@ mod sinden {
             ("/dev/input/event4", true)
         );
         assert_eq!(driver::starts(), 1);
+        // driven in joystick mode, whatever its file says
         assert!(
-            wait_until(WAIT, || driver::mode(&usb).is_some()),
+            wait_until(WAIT, || driver::guns().iter().any(|g| {
+                g.device.as_deref() == Some(usb.as_path()) && g.mode.as_deref() == Some("joystick")
+            })),
             "the driver's status"
         );
-        // the mode its driver reports reaches the Main_MiSTer launch
-        let main = main_guns();
+        // the gun Main_MiSTer sets up
         assert_eq!(
-            main.iter().map(|g| g.sinden_mode).collect::<Vec<_>>(),
-            [Some(light_guns::SindenMode::MouseKeyboard)]
+            main_guns().iter().map(|g| g.kind).collect::<Vec<_>>(),
+            [light_guns::GunKind::Sinden]
         );
 
         // unplugged: the driver stops at the next scan
@@ -832,33 +832,8 @@ mod sinden {
             wait_until(WAIT, || driver::phase() == driver::Phase::Idle),
             "the driver's stop"
         );
-        assert_eq!(driver::mode(&usb), None);
+        assert!(driver::guns().is_empty());
 
-        input_manager::deinit();
-        driver::reset();
-        set_test_opener(None);
-        sysfs::set_test_root(None);
-    }
-
-    #[test]
-    fn a_sinden_without_its_driver_s_status_is_in_joystick_mode_for_main() {
-        // another driver (MrLightgun's) sets joystick mode on a MiSTer
-        let _home = TempHome::new();
-        driver::reset();
-        let tree = tempfile::tempdir().unwrap();
-        let root = tree.path();
-        raw_sinden(root, "usb1/1-1", (0x16c0, 0x0f01), &[(4, true)]);
-        sysfs::set_test_root(Some(root.to_path_buf()));
-        set_test_opener(Some(fake_open));
-        input_manager::init(Box::new(NoDevices));
-        assert_eq!(guns().len(), 1);
-        assert_eq!(
-            main_guns()
-                .iter()
-                .map(|g| g.sinden_mode)
-                .collect::<Vec<_>>(),
-            [Some(light_guns::SindenMode::Joystick)]
-        );
         input_manager::deinit();
         driver::reset();
         set_test_opener(None);

@@ -28,6 +28,16 @@ fn exists(pid: i32) -> bool {
         .is_some_and(|p| rustix::process::test_kill_process(p).is_ok())
 }
 
+/// The mode the driver reports for `player`'s gun.
+fn gun_mode(player: u8) -> Option<String> {
+    guns().into_iter().find(|g| g.player == player)?.mode
+}
+
+/// The USB device the driver reports for `player`'s gun.
+fn gun_device(player: u8) -> Option<PathBuf> {
+    guns().into_iter().find(|g| g.player == player)?.device
+}
+
 fn running() -> bool {
     matches!(phase(), Phase::Running { .. })
 }
@@ -90,11 +100,11 @@ fn the_program_is_found_by_env_setting_mister_then_path() {
 }
 
 #[test]
-fn the_command_line_asks_for_joystick_mode_on_a_mister() {
+fn the_command_line_forces_the_joystick_mode() {
     let args = supervisor::arguments(
         Path::new("/home/x/sinden.config"),
         Path::new("/run/misterstation/sinden-driver.sock"),
-        &defaults(true),
+        &forced_keys(),
     );
     assert_eq!(
         args,
@@ -105,13 +115,12 @@ fn the_command_line_asks_for_joystick_mode_on_a_mister() {
             "/home/x/sinden.config",
             "--socket",
             "/run/misterstation/sinden-driver.sock",
-            "--default",
+            "--set",
             "Joystick=1",
             "--exit-on-stdin-eof"
         ]
         .map(OsString::from)
     );
-    assert!(defaults(false).is_empty());
 }
 
 #[test]
@@ -166,7 +175,6 @@ fn nothing_runs_while_no_sinden_is_plugged() {
     assert_eq!(starts(), 0);
     assert_eq!(phase(), Phase::Idle);
     assert!(with(|s| s.shared.is_none()));
-    assert_eq!(mode(Path::new("/sys/a")), None);
     assert!(get_config().is_none());
     assert!(!set_config(Vec::new(), |_| {}));
 }
@@ -185,10 +193,12 @@ fn the_driver_runs_while_a_sinden_is_plugged() {
     sync(std::slice::from_ref(&a));
     wait_for("the driver", || running() && guns().len() == 2);
     assert_eq!(phase(), Phase::Running { system: false });
-    // each gun's mode, by its USB device
-    assert_eq!(mode(&a), Some(SindenMode::Joystick));
-    assert_eq!(mode(&b), Some(SindenMode::MouseKeyboard));
-    assert_eq!(mode(&dir.path().join("c")), None);
+    // each gun's USB device; the joystick mode forced over the file's
+    // (player 2's file says mouse)
+    assert_eq!(gun_device(1).as_deref(), Some(a.as_path()));
+    assert_eq!(gun_device(2).as_deref(), Some(b.as_path()));
+    assert_eq!(gun_mode(1).as_deref(), Some("joystick"));
+    assert_eq!(gun_mode(2).as_deref(), Some("joystick"));
     let pid = runs(dir.path())[0];
     assert!(exists(pid));
     // its socket in the private folder, nobody else's
@@ -219,7 +229,6 @@ fn the_driver_runs_while_a_sinden_is_plugged() {
     wait_for("the stop", || !exists(pid));
     wait_for("the thread", || phase() == Phase::Idle);
     assert!(guns().is_empty());
-    assert_eq!(mode(&a), None);
     assert_eq!(runs(dir.path()).len(), 1);
     reset();
 }
@@ -241,7 +250,7 @@ fn a_driver_that_stops_is_restarted() {
     let first = runs(dir.path())[0];
     // the first one reaped, no zombie
     assert!(!exists(first));
-    assert_eq!(mode(&a), Some(SindenMode::Joystick));
+    assert_eq!(gun_device(1).as_deref(), Some(a.as_path()));
     shutdown();
     assert!(runs(dir.path()).iter().all(|&p| !exists(p)));
     reset();
@@ -286,7 +295,7 @@ fn a_missing_program_is_said_once_and_the_gun_stays_a_pointer() {
     wait_for("the end", || {
         phase() == Phase::NotInstalled && !supervising()
     });
-    assert_eq!(mode(&a), None);
+    assert!(guns().is_empty());
     assert!(get_config().is_none());
     // not tried again for the same gun
     sync(std::slice::from_ref(&a));
@@ -334,7 +343,7 @@ fn the_driver_stops_when_its_standard_input_ends() {
     let args = supervisor::arguments(
         &plan.config,
         &socket_dir.join(supervisor::SOCKET_NAME),
-        &plan.defaults,
+        &plan.set,
     );
     assert_eq!(args.last().unwrap(), "--exit-on-stdin-eof");
     let mut child = fake::command(&fake::program(), &args)
@@ -381,7 +390,7 @@ fn the_system_s_driver_is_used_when_it_answers() {
     wait_for("the service's guns", || {
         phase() == Phase::Running { system: true } && !guns().is_empty()
     });
-    assert_eq!(mode(&a), Some(SindenMode::Joystick));
+    assert_eq!(gun_mode(1).as_deref(), Some("joystick"));
     // no driver of MiSTerStation's
     assert!(runs(dir.path()).is_empty());
     // the configuration goes to the service
@@ -412,27 +421,28 @@ fn the_configuration_is_read_and_changed_through_the_driver() {
         config.path,
         dir.path().join("sinden/sinden.config").to_str().unwrap()
     );
-    // `--default Joystick=1` (a MiSTer)
+    // `--set Joystick=1`
     assert_eq!(config.get("Joystick"), Some("1"));
     assert_eq!(config.get("CameraContrast"), Some("50"));
 
     let (tx, rx) = std::sync::mpsc::channel();
     assert!(set_config(
-        vec![
-            ("Joystick".into(), "0".into()),
-            ("CameraContrast".into(), "60".into())
-        ],
+        vec![("CameraContrast".into(), "60".into())],
         move |r| tx
             .send(r.map(|c| c.get("CameraContrast").map(str::to_owned)))
             .unwrap(),
     ));
     let changed = rx.recv_timeout(WAIT).unwrap().unwrap();
     assert_eq!(changed.as_deref(), Some("60"));
-    // the guns restarted in the new mode
-    wait_for("the new mode", || {
-        mode(&a) == Some(SindenMode::MouseKeyboard)
-    });
-    assert_eq!(get_config().unwrap().get("Joystick"), Some("0"));
+    // the mode cannot be changed: the driver refuses
+    let (tx, rx) = std::sync::mpsc::channel();
+    assert!(set_config(
+        vec![("JoystickP2".into(), "0".into())],
+        move |r| tx.send(r.is_err()).unwrap()
+    ));
+    assert!(rx.recv_timeout(WAIT).unwrap());
+    assert_eq!(get_config().unwrap().get("Joystick"), Some("1"));
+    assert_eq!(gun_mode(1).as_deref(), Some("joystick"));
     reset();
 }
 
@@ -454,14 +464,14 @@ fn the_driver_s_log_reaches_misterstation_s() {
     // its own records, its arguments among them
     assert!(
         log.contains("lvl2: \tstarted: service run --config ")
-            && log.contains("--default Joystick=1 --exit-on-stdin-eof"),
+            && log.contains("--set Joystick=1 --exit-on-stdin-eof"),
         "{log}"
     );
     // a line of another form, as a warning; another target's, dropped
     assert!(log.contains("lvl1: \ta line of another form"), "{log}");
     assert!(!log.contains("not MiSTerStation's"), "{log}");
     // MiSTerStation's own lines about it
-    assert!(log.contains("Sinden gun 1: Joystick mode"), "{log}");
+    assert!(log.contains("Sinden gun 1: joystick mode"), "{log}");
     assert!(log.contains("Sinden driver: started "), "{log}");
     reset();
 }

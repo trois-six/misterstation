@@ -11,13 +11,7 @@ fn gun(kind: GunKind, ids: UsbId) -> MainGun {
         GunKind::XGunner | GunKind::RetroShooter => MainQuirk::LightgunMouse,
         _ => MainQuirk::Lightgun,
     };
-    let sinden_mode = (kind == GunKind::Sinden).then_some(SindenMode::Joystick);
-    MainGun {
-        kind,
-        quirk,
-        ids,
-        sinden_mode,
-    }
+    MainGun { kind, quirk, ids }
 }
 
 fn sinden(ids: UsbId) -> MainGun {
@@ -190,18 +184,11 @@ fn only_guns_with_known_codes_get_maps() {
     }
 }
 
-fn sinden_in(ids: UsbId, mode: SindenMode) -> MainGun {
-    MainGun {
-        sinden_mode: Some(mode),
-        ..sinden(ids)
-    }
-}
-
-/// The joystick mode's codes are the gun manager's table
-/// (`light_guns::SINDEN_JOYSTICK_BUTTONS`), the mouse mode's Sinden's
-/// default `Button*` keys.
+/// The joystick mode's codes (the only mode MiSTerStation supports) are
+/// the gun manager's table (`light_guns::SINDEN_JOYSTICK_BUTTONS`), with
+/// Main_MiSTer's menu map's roles.
 #[test]
-fn the_sinden_s_codes_in_both_modes() {
+fn the_sinden_s_codes_in_joystick_mode() {
     use crate::core::input_manager::light_guns::{SINDEN_JOYSTICK_BUTTONS, SindenButton as B};
     let joy = |b: B| {
         SINDEN_JOYSTICK_BUTTONS
@@ -222,85 +209,7 @@ fn the_sinden_s_codes_in_both_modes() {
             dpad: [joy(B::Right), joy(B::Left), joy(B::Down), joy(B::Up)],
         }
     );
-    // left click (right click off screen), right click, key 1, middle
-    // click, key 5, the arrows
-    assert_eq!(
-        SINDEN_MOUSE,
-        Layout {
-            trigger: 0x110,
-            fire: 0x110 | 0x111 << 16,
-            a: 0x111,
-            b: 2,
-            start: 0x112,
-            select: 6,
-            dpad: [106, 105, 108, 103],
-        }
-    );
-}
-
-/// The maps follow each Sinden's mode: the joystick mode's, none for the
-/// mouse mode (Main gives it no player: [`SINDEN_MOUSE_MAPPED`]), the
-/// joystick mode when the mode is not known; the `.CFG` in every case.
-#[test]
-fn a_sinden_s_maps_follow_its_mode() {
-    let fat = Path::new("/media/fat");
-    let names = |guns: &[MainGun]| -> Vec<String> {
-        files(fat, "PSX-Sinden", guns)
-            .into_iter()
-            .map(|(p, _)| p.strip_prefix(fat).unwrap().display().to_string())
-            .collect()
-    };
-    let (p1, p2) = ((0x16c0, 0x0f38), (0x16c0, 0x0f39));
-    assert_eq!(
-        gun_layout(&sinden_in(p1, SindenMode::Joystick)),
-        Some(&SINDEN)
-    );
-    assert_eq!(gun_layout(&sinden_in(p1, SindenMode::MouseKeyboard)), None);
-    let unknown = MainGun {
-        sinden_mode: None,
-        ..sinden(p1)
-    };
-    assert_eq!(gun_layout(&unknown), Some(&SINDEN));
-
-    // mouse mode alone: the core's options only
-    assert_eq!(
-        names(&[sinden_in(p1, SindenMode::MouseKeyboard)]),
-        ["config/PSX-Sinden.CFG"]
-    );
-    // player 1 in joystick mode, player 2 in mouse mode
-    assert_eq!(
-        names(&[
-            sinden_in(p1, SindenMode::Joystick),
-            sinden_in(p2, SindenMode::MouseKeyboard)
-        ]),
-        [
-            "config/inputs/input_16c0_0f38_v3.map",
-            "config/inputs/PSX-Sinden_input_16c0_0f38_v3.map",
-            "config/PSX-Sinden.CFG"
-        ]
-    );
-    // the same ids in both modes: the joystick mode's maps, once
-    let both = files(
-        fat,
-        "PSX-Sinden",
-        &[
-            sinden_in(p1, SindenMode::MouseKeyboard),
-            sinden_in(p1, SindenMode::Joystick),
-        ],
-    );
-    assert_eq!(both.len(), 3);
-    assert_eq!(both[0].1, menu_map(&SINDEN));
-
-    // nor is a mouse-mode Sinden's existing map given an OSD combo
-    let tree = tempfile::tempdir().unwrap();
-    let map = tree.path().join("config/inputs/input_16c0_0f38_v3.map");
-    fs::create_dir_all(map.parent().unwrap()).unwrap();
-    fs::write(&map, menu_map(&SINDEN)).unwrap();
-    assert!(fill_osd(tree.path(), &[sinden_in(p1, SindenMode::MouseKeyboard)]).is_empty());
-    assert_eq!(
-        fill_osd(tree.path(), &[sinden_in(p1, SindenMode::Joystick)]),
-        [map]
-    );
+    assert_eq!(gun_layout(&sinden((0x16c0, 0x0f38))), Some(&SINDEN));
 }
 
 /// The `.CFG` bytes expected per core (byte, value), computed by hand from

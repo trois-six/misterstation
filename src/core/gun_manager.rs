@@ -14,8 +14,11 @@
 //!   ([`DEVICE_GUN`]); the trigger (`BTN_LEFT`) and the second button
 //!   (`BTN_RIGHT`) are the mouse's buttons 1 and 3 (confirm and back), as
 //!   SDL reports them for Batocera;
-//! * a raw Sinden is read from its mouse and its joystick nodes (the
-//!   driver's mode sets which one reports); in joystick mode its buttons
+//! * a raw Sinden is read from its mouse and its joystick nodes: its
+//!   driver forces the joystick mode (the only one MiSTerStation
+//!   supports), but the gun reports on its mouse until the driver set it
+//!   up, and a system's driver (a desktop) may keep the mouse mode, the
+//!   pointer then coming from the mouse node; in joystick mode its buttons
 //!   1 to 10 take the same roles (trigger confirm, the off screen trigger,
 //!   pump and left side buttons back, front right Start, rear right
 //!   Select, the d-pad), sent by the gun manager on every platform;
@@ -194,9 +197,8 @@ pub struct Gun {
 /// What a Sinden's joystick-mode button does in the menus (the trigger
 /// confirms; the off screen trigger, the pump and the left side buttons go
 /// back; front right is Start and rear right Select, as in Main_MiSTer's
-/// menu map; the d-pad moves). The mouse mode gives the same buttons the
-/// same roles where Sinden's default `Button*` keys allow it (left click,
-/// right click, middle click as Start, the arrows), see the porting notes.
+/// menu map; the d-pad moves), with Sinden's default `JoystickModeButton*`
+/// table, which MiSTerStation never changes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum JoyRole {
     Ok,
@@ -551,39 +553,20 @@ pub fn has_sinden() -> bool {
 
 /// The guns Main_MiSTer sets up as light guns
 /// (`sysfs::main_gun`: its quirks), in gun order, each USB id once: what
-/// it is, the ids Main names a gun's input maps after and a Sinden's mode
-/// ([`sinden_mode`]; of two Sindens with the same ids, the joystick mode,
-/// the one Main can use). Read at the call (one small read per gun), only
-/// for a light gun game launched on a MiSTer; nothing is kept.
+/// it is and the ids Main names a gun's input maps after (a Sinden is in
+/// joystick mode, the only mode MiSTerStation supports: its driver forces
+/// it). Read at the call (one small read per gun), only for a light gun
+/// game launched on a MiSTer; nothing is kept.
 #[must_use]
 pub fn main_guns() -> Vec<sysfs::MainGun> {
     let nodes: Vec<String> = with(|s| s.guns.iter().map(|g| g.devnode.clone()).collect());
     let mut guns: Vec<sysfs::MainGun> = Vec::with_capacity(nodes.len());
-    for node in &nodes {
-        let Some(mut gun) = sysfs::main_gun(node) else {
-            continue;
-        };
-        if gun.kind == light_guns::GunKind::Sinden {
-            gun.sinden_mode = Some(sinden_mode(node));
-        }
-        match guns.iter_mut().find(|g| g.ids == gun.ids) {
-            None => guns.push(gun),
-            Some(same) if gun.sinden_mode == Some(light_guns::SindenMode::Joystick) => {
-                same.sinden_mode = gun.sinden_mode;
-            }
-            Some(_) => {}
+    for gun in nodes.iter().filter_map(|node| sysfs::main_gun(node)) {
+        if !guns.iter().any(|g| g.ids == gun.ids) {
+            guns.push(gun);
         }
     }
     guns
-}
-
-/// The mode of the Sinden whose node is `devnode`: the one the native
-/// driver set (feature `sinden`), else joystick mode, which another
-/// driver sets on a MiSTer (`MrLightgun`'s MiSTer guide).
-fn sinden_mode(devnode: &str) -> light_guns::SindenMode {
-    sysfs::usb_device(devnode)
-        .and_then(|usb| crate::core::sinden::mode(&usb))
-        .unwrap_or(light_guns::SindenMode::Joystick)
 }
 
 /// A gun a scan found: its event nodes (the one naming it first) and

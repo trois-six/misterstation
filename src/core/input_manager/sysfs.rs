@@ -181,9 +181,6 @@ pub struct MainGun {
     pub kind: GunKind,
     pub quirk: MainQuirk,
     pub ids: (u16, u16),
-    /// A Sinden's mode (`None` for another gun, and from [`main_gun`]:
-    /// the gun manager knows it, see `gun_manager::main_guns`).
-    pub sinden_mode: Option<light_guns::SindenMode>,
 }
 
 /// The gun Main_MiSTer sees in an event node's device, if it gives it a
@@ -197,7 +194,6 @@ pub fn main_gun(devnode: &str) -> Option<MainGun> {
         kind: found.family.kind,
         quirk: found.main_quirk()?,
         ids: (device.vendor, device.product),
-        sinden_mode: None,
     })
 }
 
@@ -485,7 +481,6 @@ mod tests {
                 kind: GunKind::GunCon2,
                 quirk: MainQuirk::LightgunCrt,
                 ids: (0x0b9a, 0x016a),
-                sinden_mode: None,
             })
         );
         assert_eq!(main_gun("/dev/input/event3").unwrap().kind, GunKind::Sinden);

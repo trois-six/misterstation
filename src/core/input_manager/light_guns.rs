@@ -465,21 +465,6 @@ pub fn is_sinden_ids(vendor: u16, product: u16) -> bool {
         .any(|f| f.ids.iter().any(|r| r.matches(&device)))
 }
 
-/// How a Sinden reports itself, the driver's `Joystick` key (per player:
-/// `JoystickP2`), sent to the gun at the handshake.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SindenMode {
-    /// Sinden's default: the position on its absolute mouse (0 to 32767),
-    /// the buttons as mouse buttons and keyboard keys (`Button*` keys:
-    /// trigger left click, pump and front left right click, front right
-    /// middle click, rear left `1`, rear right `5`, the d-pad the arrows).
-    MouseKeyboard,
-    /// The position on its joystick's X and Y (0 to 65535), the buttons as
-    /// joystick buttons 1 to 10 (`JoystickModeButton*` keys, see
-    /// [`SINDEN_JOYSTICK_BUTTONS`]).
-    Joystick,
-}
-
 /// What a Sinden button does, by its role in MiSTerStation and in
 /// Main_MiSTer's maps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
