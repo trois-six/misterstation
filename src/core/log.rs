@@ -21,10 +21,11 @@
 //! Differences: `log::trace!` has no ES equivalent and is ignored, and only
 //! records emitted by this crate are written (dependencies such as the
 //! HTTP/TLS stack also log through the facade; ES's log only ever contains
-//! ES's own messages), with one dependency's: the Sinden light gun driver's
-//! (`sinden_driver`, its own messages: the gun found, the camera, the
-//! errors that end a driver thread), which are the log of a feature of
-//! MiSTerStation's.
+//! ES's own messages), with one exception: the Sinden light gun driver's
+//! (target `sinden_driver`: the gun found, the camera, the errors that end
+//! a gun's driver), which `core::sinden` reads from the driver's standard
+//! error (a child process) and logs again under the driver's own target:
+//! the log of a feature of MiSTerStation's.
 
 use std::fs::File;
 use std::io::{BufWriter, Write};

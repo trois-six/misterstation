@@ -283,6 +283,12 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         // MiSTer mode: the Sinden cores database was offered
         // (`guis::mister::sinden_cores`)
         ("SindenCoresOffered", B(false)),
+        // the Sinden driver's program (`core::sinden::program`; empty:
+        // next to MiSTerStation on a MiSTer, else in PATH), and the MiSTer
+        // updater installing it before a Sinden was ever plugged
+        // (`update::sinden_driver`); in the file only, no menu row
+        ("SindenDriverInstall", B(false)),
+        ("SindenDriverPath", S("")),
         ("SlideshowScreenSaverCustomVideoSource", B(false)),
         ("SlideshowScreenSaverGameName", B(true)),
         ("SlideshowScreenSaverVideoDir", S("")),

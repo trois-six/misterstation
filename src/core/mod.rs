@@ -33,7 +33,6 @@ pub mod renderer;
 pub mod resources;
 pub mod scripting;
 pub mod settings;
-#[cfg(feature = "sinden")]
 pub mod sinden;
 pub mod sound;
 pub mod splash;

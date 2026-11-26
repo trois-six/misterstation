@@ -581,12 +581,9 @@ pub fn main_guns() -> Vec<sysfs::MainGun> {
 /// driver set (feature `sinden`), else joystick mode, which another
 /// driver sets on a MiSTer (`MrLightgun`'s MiSTer guide).
 fn sinden_mode(devnode: &str) -> light_guns::SindenMode {
-    #[cfg(feature = "sinden")]
-    if let Some(mode) = sysfs::usb_device(devnode).and_then(|usb| crate::core::sinden::mode(&usb)) {
-        return mode;
-    }
-    let _ = devnode;
-    light_guns::SindenMode::Joystick
+    sysfs::usb_device(devnode)
+        .and_then(|usb| crate::core::sinden::mode(&usb))
+        .unwrap_or(light_guns::SindenMode::Joystick)
 }
 
 /// A gun a scan found: its event nodes (the one naming it first) and
@@ -602,7 +599,6 @@ struct FoundGun {
 #[derive(Default)]
 struct Found {
     guns: Vec<FoundGun>,
-    #[cfg(feature = "sinden")]
     sindens: Vec<std::path::PathBuf>,
 }
 
@@ -684,7 +680,6 @@ fn candidates() -> Found {
     // that aims
     device_nodes.sort_by_key(|n| n.number);
     let mut devices: Vec<&std::path::Path> = Vec::new();
-    #[cfg(feature = "sinden")]
     let mut sindens: Vec<&std::path::Path> = Vec::new();
     for node in &device_nodes {
         if devices.contains(&node.usb.as_path()) {
@@ -693,7 +688,6 @@ fn candidates() -> Found {
         devices.push(&node.usb);
         let nodes = || device_nodes.iter().filter(|n| n.usb == node.usb);
         let need_borders = nodes().any(|n| n.need_borders);
-        #[cfg(feature = "sinden")]
         if need_borders {
             sindens.push(&node.usb);
         }
@@ -711,13 +705,10 @@ fn candidates() -> Found {
             }
         }
     }
-    #[cfg(feature = "sinden")]
-    {
-        found.sindens = sindens
-            .into_iter()
-            .map(std::path::Path::to_path_buf)
-            .collect();
-    }
+    found.sindens = sindens
+        .into_iter()
+        .map(std::path::Path::to_path_buf)
+        .collect();
     found.guns.sort();
     found
 }
@@ -738,8 +729,7 @@ fn scan(notify: bool) {
     #[cfg(test)]
     SCANS.with(|c| c.set(c.get() + 1));
     let found = candidates();
-    #[cfg(feature = "sinden")]
-    crate::core::sinden::sync(&found.sindens, &sysfs::root_dir());
+    crate::core::sinden::sync(&found.sindens);
     let found = found.guns;
     let mut changed = false;
 

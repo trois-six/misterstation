@@ -772,18 +772,15 @@ fn a_sinden_node_udev_marks_is_the_sinden_s_gun() {
     sysfs::set_test_root(None);
 }
 
-#[cfg(feature = "sinden")]
 mod sinden {
     use super::*;
     use crate::core::sinden as driver;
-
-    fn no_thread(_job: sinden_driver::Job) -> Option<std::thread::JoinHandle<()>> {
-        None
-    }
+    use crate::test_support::{WAIT, wait_until};
 
     #[test]
     fn a_sinden_is_recognised_by_its_usb_ids_and_driven_while_plugged() {
         let _home = TempHome::new();
+        driver::reset();
         let tree = tempfile::tempdir().unwrap();
         let root = tree.path();
         // the gun's keyboard, mouse and joystick nodes, and a pad
@@ -795,9 +792,15 @@ mod sinden {
         );
         raw_sinden(root, "usb1/1-2", (0x045e, 0x028e), &[(1, true)]);
         let gun = root.join("sys/devices/platform/usb1/1-1/1-1.1");
+        let usb = std::fs::canonicalize(&gun).unwrap();
         sysfs::set_test_root(Some(root.to_path_buf()));
         set_test_opener(Some(fake_open));
-        driver::set_test_spawner(Some(no_thread));
+        // the fake driver reports the gun's USB device in mouse mode
+        let run = tempfile::tempdir().unwrap();
+        driver::fake::scenario(run.path(), &format!("guns=1:{}:mouse\n", usb.display()));
+        let mut plan = driver::fake::plan(run.path());
+        plan.defaults.clear();
+        driver::set_test_plan(Some(plan));
 
         input_manager::init(Box::new(NoDevices));
         let _ = toasts();
@@ -807,10 +810,12 @@ mod sinden {
             (list[0].devnode.as_str(), list[0].need_borders),
             ("/dev/input/event4", true)
         );
-        let usb = std::fs::canonicalize(&gun).unwrap();
-        assert_eq!(driver::driven(), [(usb, 0)]);
-        // the mode its driver set (Sinden's default off a MiSTer) reaches
-        // the Main_MiSTer launch
+        assert_eq!(driver::starts(), 1);
+        assert!(
+            wait_until(WAIT, || driver::mode(&usb).is_some()),
+            "the driver's status"
+        );
+        // the mode its driver reports reaches the Main_MiSTer launch
         let main = main_guns();
         assert_eq!(
             main.iter().map(|g| g.sinden_mode).collect::<Vec<_>>(),
@@ -823,10 +828,39 @@ mod sinden {
         std::fs::remove_file(root.join("sys/class/input/event12")).unwrap();
         rescan();
         assert!(guns().is_empty());
-        assert!(driver::driven().is_empty());
+        assert!(
+            wait_until(WAIT, || driver::phase() == driver::Phase::Idle),
+            "the driver's stop"
+        );
+        assert_eq!(driver::mode(&usb), None);
 
         input_manager::deinit();
-        driver::set_test_spawner(None);
+        driver::reset();
+        set_test_opener(None);
+        sysfs::set_test_root(None);
+    }
+
+    #[test]
+    fn a_sinden_without_its_driver_s_status_is_in_joystick_mode_for_main() {
+        // another driver (MrLightgun's) sets joystick mode on a MiSTer
+        let _home = TempHome::new();
+        driver::reset();
+        let tree = tempfile::tempdir().unwrap();
+        let root = tree.path();
+        raw_sinden(root, "usb1/1-1", (0x16c0, 0x0f01), &[(4, true)]);
+        sysfs::set_test_root(Some(root.to_path_buf()));
+        set_test_opener(Some(fake_open));
+        input_manager::init(Box::new(NoDevices));
+        assert_eq!(guns().len(), 1);
+        assert_eq!(
+            main_guns()
+                .iter()
+                .map(|g| g.sinden_mode)
+                .collect::<Vec<_>>(),
+            [Some(light_guns::SindenMode::Joystick)]
+        );
+        input_manager::deinit();
+        driver::reset();
         set_test_opener(None);
         sysfs::set_test_root(None);
     }
@@ -834,17 +868,17 @@ mod sinden {
     #[test]
     fn other_devices_of_the_same_vendor_are_not_guns() {
         let _home = TempHome::new();
+        driver::reset();
         let tree = tempfile::tempdir().unwrap();
         let root = tree.path();
         raw_sinden(root, "usb1/1-1", (0x16c0, 0x05e1), &[(2, true)]);
         sysfs::set_test_root(Some(root.to_path_buf()));
         set_test_opener(Some(fake_open));
-        driver::set_test_spawner(Some(no_thread));
         input_manager::init(Box::new(NoDevices));
         assert!(guns().is_empty());
-        assert!(driver::driven().is_empty());
+        assert_eq!(driver::starts(), 0);
         input_manager::deinit();
-        driver::set_test_spawner(None);
+        driver::reset();
         set_test_opener(None);
         sysfs::set_test_root(None);
     }
