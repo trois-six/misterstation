@@ -3933,3 +3933,7 @@ msgstr "PISTOLET SINDEN DÉTECTÉ. AJOUTER {} À DOWNLOADER.INI ? LANCER LA MISE
 # machine translation, to review
 msgid "NAVIGATE THE MENUS WITH A LIGHT GUN"
 msgstr "NAVIGUER DANS LES MENUS AVEC UN PISTOLET"
+
+# machine translation, to review
+msgid "SINDEN DRIVER"
+msgstr "PILOTE SINDEN"

@@ -823,6 +823,9 @@ msgstr ""
 msgid "NAVIGATE THE MENUS WITH A LIGHT GUN"
 msgstr ""
 
+msgid "SINDEN DRIVER"
+msgstr ""
+
 msgid "BLUETOOTH"
 msgstr ""
 

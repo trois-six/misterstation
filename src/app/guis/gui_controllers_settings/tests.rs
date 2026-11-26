@@ -465,3 +465,165 @@ fn sinden_rows_and_their_replug() {
     assert!(conf.contains("controllers.guns.recoil=disabled"), "{conf}");
     system_conf::reset_conf();
 }
+
+/// The keys a SINDEN GUN SETTINGS row sets in the driver's file, as
+/// Batocera's `virtual-sindenlightgun-add` sets them, and the choice a
+/// row shows for the driver's values.
+#[test]
+fn sinden_rows_map_to_the_driver_s_keys() {
+    use crate::core::sinden::DriverConfig;
+    let v = |key: &str, choice: &str| {
+        driver_values(key, choice)
+            .into_iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        v("controllers.guns.sinden.contrast", ""),
+        ["CameraContrast=60"]
+    );
+    assert_eq!(
+        v("controllers.guns.sinden.contrast", "40"),
+        ["CameraContrast=40"]
+    );
+    assert_eq!(
+        v("controllers.guns.sinden.brightness", ""),
+        ["CameraBrightness=120"]
+    );
+    assert_eq!(
+        v("controllers.guns.sinden.exposure", ""),
+        ["CameraExposure=-7"]
+    );
+    assert_eq!(
+        v("controllers.guns.bordersratio", "4:3"),
+        [
+            "OffsetX=12.5",
+            "OffsetXRatio=0.75",
+            "OffsetY=0",
+            "OffsetYRatio=1"
+        ]
+    );
+    assert_eq!(
+        v("controllers.guns.recoil", "machinegun-quiet"),
+        [
+            "EnableRecoil=1",
+            "TriggerRecoilNormalOrRepeat=1",
+            "AutoRecoilStrength=40",
+            "AutoRecoilStartDelay=1",
+            "AutoRecoilDelayBetweenPulses=10"
+        ]
+    );
+    assert_eq!(v("controllers.guns.recoil", "auto")[0], "EnableRecoil=0");
+    // never a button key: the gun's buttons keep Sinden's defaults
+    for key in SINDEN_DAEMON_KEYS {
+        for choice in ["", "auto", "4:3", "40", "gun", "machinegun"] {
+            assert!(v(key, choice).iter().all(|kv| !kv.contains("Button")));
+        }
+    }
+
+    let config = |pairs: &[(&str, &str)]| DriverConfig {
+        path: String::new(),
+        values: pairs
+            .iter()
+            .map(|&(k, v)| (k.to_owned(), v.to_owned()))
+            .collect(),
+    };
+    let contrast = [("AUTO", ""), ("40", "40"), ("50", "50"), ("60", "60")];
+    let key = "controllers.guns.sinden.contrast";
+    // the stored choice when the driver has its value
+    assert_eq!(
+        shown_choice(key, "", &contrast, &config(&[("CameraContrast", "60")])),
+        ""
+    );
+    // else the driver's
+    assert_eq!(
+        shown_choice(key, "", &contrast, &config(&[("CameraContrast", "50")])),
+        "50"
+    );
+    // a value without a choice: the stored one
+    assert_eq!(
+        shown_choice(key, "40", &contrast, &config(&[("CameraContrast", "77")])),
+        "40"
+    );
+    // numbers compared as numbers
+    let ratio = [("AUTO", ""), ("4:3", "4:3")];
+    let off = config(&[
+        ("OffsetX", "012.5"),
+        ("OffsetXRatio", "0.75"),
+        ("OffsetY", "00"),
+        ("OffsetYRatio", "01"),
+    ]);
+    assert_eq!(
+        shown_choice("controllers.guns.bordersratio", "", &ratio, &off),
+        "4:3"
+    );
+    // the recoil off whatever its other keys
+    let recoil = [("AUTO", "auto"), ("DISABLED", "disabled"), ("GUN", "gun")];
+    let sinden_default = config(&[
+        ("EnableRecoil", "0"),
+        ("TriggerRecoilNormalOrRepeat", "0"),
+        ("AutoRecoilStrength", "40"),
+    ]);
+    assert_eq!(
+        shown_choice("controllers.guns.recoil", "gun", &recoil, &sinden_default),
+        "auto"
+    );
+}
+
+/// Outside Batocera, SINDEN GUN SETTINGS read the driver's values and
+/// change them through its control API; without the driver's program a
+/// row says so.
+#[test]
+fn sinden_rows_go_to_the_driver() {
+    use crate::core::sinden;
+    let env = Env::new();
+    sinden::reset();
+    let run = tempfile::tempdir().unwrap();
+    let device = run.path().join("usb1-1");
+    std::fs::create_dir_all(&device).unwrap();
+    sinden::fake::scenario(
+        run.path(),
+        &format!("guns=1:{}:joystick\n", device.display()),
+    );
+    sinden::set_test_plan(Some(sinden::fake::plan(run.path())));
+    sinden::sync(std::slice::from_ref(&device));
+    assert!(crate::test_support::wait_until(
+        crate::test_support::WAIT,
+        || { matches!(sinden::phase(), sinden::Phase::Running { .. }) }
+    ));
+
+    open_sinden_gun_settings();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let rows = labels(&menu);
+    assert!(!rows.iter().any(|l| l == "SINDEN DRIVER"));
+    let row = rows.iter().position(|l| l == "CAMERA CONTRAST").unwrap();
+    // the driver's file has 50, AUTO would set 60: "Default (50)" shown
+    assert_eq!(options::<String>(&menu, row).1, ["50"]);
+    go_to_row(&env, row);
+    env.press(KEY_RIGHT);
+    clear_stack();
+    assert_eq!(
+        crate::core::system_conf::get("controllers.guns.sinden.contrast"),
+        "60"
+    );
+    assert!(crate::test_support::wait_until(
+        crate::test_support::WAIT,
+        || { sinden::get_config().is_some_and(|c| c.get("CameraContrast") == Some("60")) }
+    ));
+    sinden::reset();
+
+    // no program: the row says it, the values are only kept
+    let mut plan = sinden::fake::plan(run.path());
+    plan.program = None;
+    sinden::set_test_plan(Some(plan));
+    sinden::sync(std::slice::from_ref(&device));
+    assert!(crate::test_support::wait_until(
+        crate::test_support::WAIT,
+        || { sinden::phase() == sinden::Phase::NotInstalled }
+    ));
+    open_sinden_gun_settings();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    assert_eq!(labels(&menu)[3], "SINDEN DRIVER");
+    clear_stack();
+    sinden::reset();
+}

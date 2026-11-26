@@ -456,8 +456,12 @@ const SINDEN_DAEMON_KEYS: [&str; 5] = [
 /// When the ratio, a camera row or the recoil was changed in the menu, the
 /// keys are saved and, on a Batocera installation, Batocera's
 /// `virtual-sindenlightgun-remap` restarts its Sinden software with them
-/// (`replugControllers_sindenguns`). Elsewhere the values are only kept
-/// (MiSTer's Sinden driver has its own configuration file).
+/// (`replugControllers_sindenguns`). Elsewhere the Sinden driver
+/// (`core::sinden`) gets them through its control API: the rows show the
+/// driver's values (`get_config`) and a changed row sets the driver's keys
+/// Batocera's `virtual-sindenlightgun-add` sets for it (`set_config`,
+/// [`driver_values`]); without the driver's program a SINDEN DRIVER row
+/// says NOT INSTALLED.
 ///
 /// Batocera bug fixed: its save compared the RECOIL list's `auto` with the
 /// unset key (`""`), so the first close of the menu re-plugged the guns
@@ -514,8 +518,21 @@ fn open_sinden_gun_settings() {
 
 /// SINDEN GUN SETTINGS' rows Batocera's Sinden software reads (ratio,
 /// camera, recoil): a choice changed in the menu saves the keys and, on a
-/// Batocera installation, re-plugs the guns.
+/// Batocera installation, re-plugs the guns; elsewhere sets the driver's
+/// keys.
 fn add_sinden_daemon_rows(s: &mut GuiSettings) {
+    use crate::core::sinden;
+    let batocera = crate::core::installation::is_batocera();
+    // the driver's file is the truth: read once when the menu opens (one
+    // local request, only while a driver answers)
+    let driver = if batocera { None } else { sinden::get_config() };
+    if !batocera && sinden::phase() == sinden::Phase::NotInstalled {
+        use crate::core::components::menu_theme::{menu_text, menu_theme};
+        use crate::core::resources::font::Alignment;
+        let _theme = menu_theme();
+        let value = menu_text(tr("NOT INSTALLED"), Alignment::Right);
+        s.add_with_label_ex(tr("SINDEN DRIVER"), Some(value), false, None);
+    }
     let rows: [(&str, &[(&str, &str)]); 5] = [
         (tr("BORDER RATIO"), &[(tr("AUTO"), ""), ("4:3", "4:3")]),
         (
@@ -570,22 +587,137 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
                 None
             };
             let list = s.add_option_list(label, "", choices, key, false, on_changed);
+            if let Some(config) = &driver {
+                let stored = list.borrow().get_selected();
+                let shown = shown_choice(key, &stored, choices, config);
+                if shown != stored {
+                    let mut l = list.borrow_mut();
+                    l.clear();
+                    l.add_range(choices, &shown);
+                }
+            }
             let shown = list.borrow().get_selected();
-            (list, shown)
+            (key, list, shown)
         })
         .collect();
     // after the rows' own save functions
     s.add_save_func(move || {
-        if lists
+        let changed: Vec<(&str, String)> = lists
             .iter()
-            .any(|(list, shown)| list.borrow().get_selected() != *shown)
-        {
-            crate::core::system_conf::save();
-            if crate::core::installation::is_batocera() {
-                crate::app::api_system::replug_controllers_sinden_guns();
-            }
+            .map(|(key, list, shown)| (*key, list.borrow().get_selected(), shown))
+            .filter(|(_, selected, shown)| selected != *shown)
+            .map(|(key, selected, _)| (key, selected))
+            .collect();
+        if changed.is_empty() {
+            return;
         }
+        crate::core::system_conf::save();
+        if batocera {
+            crate::app::api_system::replug_controllers_sinden_guns();
+            return;
+        }
+        let values: Vec<(String, String)> = changed
+            .iter()
+            .flat_map(|(key, choice)| driver_values(key, choice))
+            .map(|(k, v)| (k.to_owned(), v))
+            .collect();
+        // the driver writes its file and restarts the guns
+        sinden::set_config(values, |_| {});
     });
+}
+
+/// The keys of the Sinden driver's configuration a SINDEN GUN SETTINGS
+/// row sets for `choice`, as Batocera 43.1's `virtual-sindenlightgun-add`
+/// sets them in `LightgunMono.exe.config` (its defaults for AUTO: contrast
+/// 60, brightness 120, exposure -7; the recoil off for AUTO and DISABLED).
+fn driver_values(key: &str, choice: &str) -> Vec<(&'static str, String)> {
+    let camera = |name: &'static str, auto: &str| {
+        vec![(
+            name,
+            if choice.is_empty() { auto } else { choice }.to_owned(),
+        )]
+    };
+    let list = |pairs: &[(&'static str, &str)]| {
+        pairs
+            .iter()
+            .map(|&(k, v)| (k, v.to_owned()))
+            .collect::<Vec<_>>()
+    };
+    match key {
+        "controllers.guns.bordersratio" if choice == "4:3" => list(&[
+            ("OffsetX", "12.5"),
+            ("OffsetXRatio", "0.75"),
+            ("OffsetY", "0"),
+            ("OffsetYRatio", "1"),
+        ]),
+        "controllers.guns.bordersratio" => list(&[
+            ("OffsetX", "0"),
+            ("OffsetXRatio", "1"),
+            ("OffsetY", "0"),
+            ("OffsetYRatio", "1"),
+        ]),
+        "controllers.guns.sinden.contrast" => camera("CameraContrast", "60"),
+        "controllers.guns.sinden.brightness" => camera("CameraBrightness", "120"),
+        "controllers.guns.sinden.exposure" => camera("CameraExposure", "-7"),
+        "controllers.guns.recoil" => {
+            // EnableRecoil, TriggerRecoilNormalOrRepeat, AutoRecoilStrength,
+            // AutoRecoilStartDelay, AutoRecoilDelayBetweenPulses
+            let (on, strength, delay) = match choice {
+                "machinegun" => ("1", "100", "1"),
+                "machinegun-quiet" => ("1", "40", "1"),
+                "gun" => ("1", "100", "150"),
+                "gun-quiet" => ("1", "40", "150"),
+                _ => ("0", "100", "150"),
+            };
+            list(&[
+                ("EnableRecoil", on),
+                ("TriggerRecoilNormalOrRepeat", "1"),
+                ("AutoRecoilStrength", strength),
+                ("AutoRecoilStartDelay", delay),
+                ("AutoRecoilDelayBetweenPulses", "10"),
+            ])
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The choice a row shows with the driver's configuration `config`: the
+/// stored one when the driver has its values, else the first choice whose
+/// values the driver has, else the stored one (a value the menu has no
+/// choice for).
+fn shown_choice(
+    key: &str,
+    stored: &str,
+    choices: &[(&str, &str)],
+    config: &crate::core::sinden::DriverConfig,
+) -> String {
+    let same = |a: &str, b: &str| {
+        a == b
+            || matches!((a.trim().parse::<f64>(), b.trim().parse::<f64>()), (Ok(x), Ok(y)) if x == y)
+    };
+    let matches = |choice: &str| {
+        let mut values = driver_values(key, choice);
+        // the recoil off: its other keys do not matter
+        if values
+            .first()
+            .is_some_and(|(k, v)| *k == "EnableRecoil" && v == "0")
+        {
+            values.truncate(1);
+        }
+        !values.is_empty()
+            && values
+                .iter()
+                .all(|(k, v)| config.get(k).is_some_and(|c| same(c, v)))
+    };
+    if matches(stored) {
+        return stored.to_owned();
+    }
+    choices
+        .iter()
+        .map(|&(_, v)| v)
+        .find(|v| matches(v))
+        .unwrap_or(stored)
+        .to_owned()
 }
 
 /// The pads and Main_MiSTer's mapping state of each (its status and the
