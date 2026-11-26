@@ -473,5 +473,8 @@ fn the_driver_s_log_reaches_misterstation_s() {
     // MiSTerStation's own lines about it
     assert!(log.contains("Sinden gun 1: joystick mode"), "{log}");
     assert!(log.contains("Sinden driver: started "), "{log}");
+    // the stop said, the driver's end too
+    assert!(log.contains("lvl2: \tSinden driver: stopped\n"), "{log}");
+    assert!(log.contains("Sinden driver: ended ("), "{log}");
     reset();
 }

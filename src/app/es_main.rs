@@ -2201,6 +2201,9 @@ pub fn run(argv: &[String]) -> i32 {
     view_controller::save_state();
 
     let events = input_manager::deinit();
+    // the Sinden driver (a child process) stopped and reaped, logged
+    // while the log is open
+    crate::core::sinden::shutdown();
     window::deinit();
     // Window::deinit ends with Renderer::deinit
     match &platform_state {

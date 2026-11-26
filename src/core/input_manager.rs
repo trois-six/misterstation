@@ -120,6 +120,10 @@ struct InputManagerState {
     /// Batocera's `InputConfig::getDeviceIndex` / `getDevicePath` of each
     /// open joystick.
     devices: BTreeMap<JoystickId, DeviceSlot>,
+    /// The Sinden joysticks left to the gun manager (their instance ids):
+    /// logged once, not again at the "device added" event SDL and the evdev
+    /// source send for a joystick present at startup.
+    gun_joysticks: Vec<JoystickId>,
     /// Configurations read from Main_MiSTer's mappings while `init` opens
     /// the joysticks, saved once `init` is done (`writeDeviceConfig`
     /// needs an initialized manager).
@@ -179,6 +183,7 @@ thread_local! {
         text_input_active: true,
         pushed_events: VecDeque::new(),
         devices: BTreeMap::new(),
+        gun_joysticks: Vec::new(),
         pending_writes: Vec::new(),
         axis_initial_values: BTreeMap::new(),
         gun_input_config: None,
@@ -276,6 +281,28 @@ fn load_default_gun_config(cfg: &InputConfig) {
     cfg.map_input("select", button(BTN_1));
 }
 
+/// A Sinden's joystick, left to the gun manager: closed, logged the first
+/// time only (`InputManagerState::gun_joysticks`).
+fn leave_to_gun_manager(joy: &JoystickInfo, id: i32) {
+    let joy_id = joy.instance_id;
+    let known = with(|s| {
+        if let Some(events) = s.events.as_mut() {
+            events.close_joystick(joy_id);
+        }
+        if s.gun_joysticks.contains(&joy_id) {
+            return true;
+        }
+        s.gun_joysticks.push(joy_id);
+        false
+    });
+    if !known {
+        log::info!(
+            "Joystick '{}' (device index: {id}) is a Sinden light gun: left to the gun manager",
+            joy.name
+        );
+    }
+}
+
 /// `addJoystickByDeviceIndex`. Returns the joystick's name and whether
 /// it is a wheel when it was not open yet (Batocera's "connected" toast),
 /// `None` otherwise.
@@ -295,16 +322,7 @@ fn add_joystick_by_device_index(id: i32) -> Option<(String, bool)> {
     if light_guns::is_sinden_ids(joy.vendor, joy.product)
         && !crate::core::installation::is_batocera()
     {
-        log::info!(
-            "Joystick '{}' (device index: {id}) is a Sinden light gun: left to the gun manager",
-            joy.name
-        );
-        let joy_id = joy.instance_id;
-        with(|s| {
-            if let Some(events) = s.events.as_mut() {
-                events.close_joystick(joy_id);
-            }
-        });
+        leave_to_gun_manager(&joy, id);
         return None;
     }
 
@@ -765,6 +783,7 @@ pub fn parse_event(ev: &Event) -> bool {
         }
 
         Event::JoyDeviceRemoved { which } => {
+            with(|s| s.gun_joysticks.retain(|&j| j != which));
             let removed = remove_joystick_by_joystick_id(which); // ev.jdevice.which is an SDL_JoystickID (instance ID)
             compute_last_known_players_device_indexes();
             if let Some((name, is_wheel)) = removed {

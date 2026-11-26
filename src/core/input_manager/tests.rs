@@ -745,10 +745,12 @@ fn a_sinden_s_joystick_is_not_a_pad() {
         button: 0,
     });
     assert!(take(&rec).is_empty());
-    // plugged later: no toast
+    // its "device added" event at startup (or plugged later): no toast,
+    // and logged once
     let _ = window::take_posted();
     assert!(parse_event(&Event::JoyDeviceAdded { device_index: 0 }));
     assert_eq!(log.borrow().closed, [0, 0]);
+    assert_eq!(with(|s| s.gun_joysticks.clone()), [0]);
     assert!(window::take_posted().is_none_or(|p| p.messages.is_empty()));
     assert_eq!(get_num_joysticks(), 1);
 

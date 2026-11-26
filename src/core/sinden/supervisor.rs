@@ -288,9 +288,10 @@ fn canonical(mut gun: GunStatus) -> GunStatus {
     gun
 }
 
-/// Logs what changed for a gun: its mode (the joystick mode is the only
-/// one MiSTerStation supports: a system's service may have another), and
-/// why its driver stopped.
+/// Logs a gun's mode when it changes (the joystick mode is the only one
+/// MiSTerStation supports: a system's service may have another). Why a
+/// gun's driver stopped is the driver's own record, re-logged from its
+/// standard error: not logged a second time from the status.
 fn log_change(old: Option<&GunStatus>, new: &GunStatus) {
     if let Some(mode) = &new.mode
         && old.and_then(|o| o.mode.as_ref()) != Some(mode)
@@ -304,11 +305,6 @@ fn log_change(old: Option<&GunStatus>, new: &GunStatus) {
                 new.player
             );
         }
-    }
-    if let Some(error) = &new.error
-        && old.and_then(|o| o.error.as_ref()) != Some(error)
-    {
-        log::warn!("Sinden gun {}: {error}", new.player);
     }
 }
 

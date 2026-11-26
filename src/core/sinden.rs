@@ -179,14 +179,19 @@ pub fn restart() {
     }
 }
 
-/// Stops the driver and waits for it (exit; tests).
+/// Stops the driver and waits for it (MiSTerStation's exit, before the
+/// log closes; tests), saying so in the log when one ran.
 pub fn shutdown() {
     let (running, stopping) = with(|s| {
         s.present.clear();
         (s.supervisor.take(), s.stopping.take())
     });
+    let ran = running.is_some() || stopping.is_some();
     for sup in [running, stopping].into_iter().flatten() {
         sup.join();
+    }
+    if ran {
+        log::info!("Sinden driver: stopped");
     }
 }
 
