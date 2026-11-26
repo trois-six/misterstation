@@ -25,18 +25,26 @@
 //! unless the user's file sets `Joystick`: Main_MiSTer's input maps for a
 //! Sinden (`mister::light_gun`) and MrLightgun's MiSTer guide assume it.
 //! Elsewhere the file (or Sinden's default, mouse mode) decides; a
-//! Batocera installation never starts this driver.
+//! Batocera installation never starts this driver. The mode each gun was
+//! started in ([`mode`]) keys the Main_MiSTer maps of a light gun launch
+//! (`gun_manager::main_guns`).
 
 use std::cell::RefCell;
 use std::convert::Infallible;
 use std::path::{Path, PathBuf};
 
-use sinden_driver::{Config, Service};
+use sinden_driver::config::GunSettings;
+use sinden_driver::{Config, MAX_GUNS, Service};
+
+use crate::core::input_manager::light_guns::SindenMode;
 
 #[derive(Default)]
 struct State {
     /// Created at the first Sinden.
     service: Option<Service>,
+    /// The mode each driven gun was started in (its USB device), from the
+    /// configuration read when it started.
+    modes: Vec<(PathBuf, SindenMode)>,
     #[cfg(test)]
     spawner: Option<sinden_driver::Spawner>,
 }
@@ -59,6 +67,7 @@ pub(crate) fn set_test_spawner(spawner: Option<sinden_driver::Spawner>) {
         let mut s = s.borrow_mut();
         s.spawner = spawner;
         s.service = None;
+        s.modes.clear();
     });
 }
 
@@ -81,13 +90,47 @@ pub fn sync(present: &[PathBuf], root: &Path) {
         return;
     }
     let mut service = service.unwrap_or_else(new_service);
+    let before = service.driven();
+    // each player's mode, when the configuration is read (a new gun)
+    let mut joystick: Option<[bool; MAX_GUNS]> = None;
     let Ok(()) = service.sync(present, root, || {
-        Ok::<_, Infallible>(load_config(
-            &config_path(),
-            crate::app::mister::framebuffer::is_mister(),
-        ))
+        let config = load_config(&config_path(), crate::app::mister::framebuffer::is_mister());
+        joystick = Some(std::array::from_fn(|player| {
+            GunSettings::from_config(&config, player).joystick
+        }));
+        Ok::<_, Infallible>(config)
     });
-    STATE.with(|s| s.borrow_mut().service = Some(service));
+    let driven = service.driven();
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        s.modes
+            .retain(|(gun, _)| driven.iter().any(|(g, _)| g == gun));
+        if let Some(joystick) = joystick {
+            for (gun, player) in driven.iter().filter(|d| !before.contains(d)) {
+                let mode = if joystick[*player] {
+                    SindenMode::Joystick
+                } else {
+                    SindenMode::MouseKeyboard
+                };
+                log::info!("Sinden gun {}: {mode:?} mode", player + 1);
+                s.modes.push((gun.clone(), mode));
+            }
+        }
+        s.service = Some(service);
+    });
+}
+
+/// The mode the driver set on the Sinden whose USB device is `usb`, while
+/// it drives it (`None` otherwise).
+#[must_use]
+pub fn mode(usb: &Path) -> Option<SindenMode> {
+    STATE.with(|s| {
+        s.borrow()
+            .modes
+            .iter()
+            .find(|(gun, _)| gun == usb)
+            .map(|&(_, mode)| mode)
+    })
 }
 
 /// The drivers' configuration: the file at `path`, in joystick mode on a
@@ -181,6 +224,39 @@ mod tests {
         assert_eq!(driven(), [(b, 1), (c, 0)]);
         sync(&[], Path::new("/"));
         assert!(driven().is_empty());
+        set_test_spawner(None);
+    }
+
+    #[test]
+    fn each_gun_s_mode_is_the_one_its_driver_started_in() {
+        let home = TempHome::new();
+        set_test_spawner(Some(no_thread));
+        let dir = home.es_dir().join("sinden");
+        std::fs::create_dir_all(&dir).unwrap();
+        // player 1 in mouse mode, player 2 in joystick mode
+        std::fs::write(
+            dir.join("sinden.config"),
+            r#"<appSettings><add key="Joystick" value="0" /><add key="JoystickP2" value="1" /></appSettings>"#,
+        )
+        .unwrap();
+        let (a, b) = (PathBuf::from("/sys/a"), PathBuf::from("/sys/b"));
+        assert_eq!(mode(&a), None);
+        sync(&[a.clone(), b.clone()], Path::new("/"));
+        assert_eq!(mode(&a), Some(SindenMode::MouseKeyboard));
+        assert_eq!(mode(&b), Some(SindenMode::Joystick));
+        // a changed file applies to the guns started after it
+        std::fs::write(
+            dir.join("sinden.config"),
+            r#"<appSettings><add key="Joystick" value="1" /></appSettings>"#,
+        )
+        .unwrap();
+        sync(std::slice::from_ref(&b), Path::new("/"));
+        assert_eq!(mode(&a), None);
+        assert_eq!(mode(&b), Some(SindenMode::Joystick));
+        sync(&[a.clone(), b.clone()], Path::new("/"));
+        assert_eq!(mode(&a), Some(SindenMode::Joystick));
+        sync(&[], Path::new("/"));
+        assert_eq!((mode(&a), mode(&b)), (None, None));
         set_test_spawner(None);
     }
 

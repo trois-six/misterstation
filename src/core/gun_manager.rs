@@ -529,21 +529,42 @@ pub fn has_sinden() -> bool {
 
 /// The guns Main_MiSTer sets up as light guns
 /// (`sysfs::main_gun`: its quirks), in gun order, each USB id once: what
-/// it is and the ids Main names a gun's input maps after. Read at the
-/// call (one small read per gun), only for a light gun game launched on a
-/// MiSTer; nothing is kept.
+/// it is, the ids Main names a gun's input maps after and a Sinden's mode
+/// ([`sinden_mode`]; of two Sindens with the same ids, the joystick mode,
+/// the one Main can use). Read at the call (one small read per gun), only
+/// for a light gun game launched on a MiSTer; nothing is kept.
 #[must_use]
 pub fn main_guns() -> Vec<sysfs::MainGun> {
     let nodes: Vec<String> = with(|s| s.guns.iter().map(|g| g.devnode.clone()).collect());
     let mut guns: Vec<sysfs::MainGun> = Vec::with_capacity(nodes.len());
     for node in &nodes {
-        if let Some(gun) = sysfs::main_gun(node)
-            && !guns.iter().any(|g| g.ids == gun.ids)
-        {
-            guns.push(gun);
+        let Some(mut gun) = sysfs::main_gun(node) else {
+            continue;
+        };
+        if gun.kind == light_guns::GunKind::Sinden {
+            gun.sinden_mode = Some(sinden_mode(node));
+        }
+        match guns.iter_mut().find(|g| g.ids == gun.ids) {
+            None => guns.push(gun),
+            Some(same) if gun.sinden_mode == Some(light_guns::SindenMode::Joystick) => {
+                same.sinden_mode = gun.sinden_mode;
+            }
+            Some(_) => {}
         }
     }
     guns
+}
+
+/// The mode of the Sinden whose node is `devnode`: the one the native
+/// driver set (feature `sinden`), else joystick mode, which another
+/// driver sets on a MiSTer (`MrLightgun`'s MiSTer guide).
+fn sinden_mode(devnode: &str) -> light_guns::SindenMode {
+    #[cfg(feature = "sinden")]
+    if let Some(mode) = sysfs::usb_device(devnode).and_then(|usb| crate::core::sinden::mode(&usb)) {
+        return mode;
+    }
+    let _ = devnode;
+    light_guns::SindenMode::Joystick
 }
 
 /// A gun a scan found: its event nodes (the one naming it first) and

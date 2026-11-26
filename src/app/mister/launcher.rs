@@ -1118,13 +1118,19 @@ mod tests {
 
     /// A gun Main_MiSTer knows, as `gun_manager::main_guns` gives it.
     fn main_gun(kind: GunKind, ids: (u16, u16)) -> MainGun {
-        use crate::core::input_manager::light_guns::MainQuirk;
+        use crate::core::input_manager::light_guns::{MainQuirk, SindenMode};
         let quirk = match kind {
             GunKind::GunCon2 => MainQuirk::LightgunCrt,
             GunKind::XGunner | GunKind::RetroShooter => MainQuirk::LightgunMouse,
             _ => MainQuirk::Lightgun,
         };
-        MainGun { kind, quirk, ids }
+        let sinden_mode = (kind == GunKind::Sinden).then_some(SindenMode::Joystick);
+        MainGun {
+            kind,
+            quirk,
+            ids,
+            sinden_mode,
+        }
     }
 
     const SINDEN_IDS: (u16, u16) = (0x16c0, 0x0f39);

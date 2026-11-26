@@ -746,6 +746,13 @@ mod sinden {
         );
         let usb = std::fs::canonicalize(&gun).unwrap();
         assert_eq!(driver::driven(), [(usb, 0)]);
+        // the mode its driver set (Sinden's default off a MiSTer) reaches
+        // the Main_MiSTer launch
+        let main = main_guns();
+        assert_eq!(
+            main.iter().map(|g| g.sinden_mode).collect::<Vec<_>>(),
+            [Some(light_guns::SindenMode::MouseKeyboard)]
+        );
 
         // unplugged: the driver stops at the next scan
         std::fs::remove_file(root.join("sys/class/input/event3")).unwrap();
