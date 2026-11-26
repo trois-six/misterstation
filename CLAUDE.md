@@ -4,7 +4,7 @@ title: MiSTerStation project rules
 description: Mandatory rules for anyone, human or agent, working on MiSTerStation, a 1:1 Rust port of EmulationStation for emulators and MiSTer FPGA.
 tags: [rules, porting, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -220,13 +220,6 @@ cargo clippy --all-targets -- -D warnings
 cargo clippy --all-targets --no-default-features -- -D warnings
 cargo clippy --all-targets --no-default-features --features mister-linux-update,music -- -D warnings
 ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE=dbus,7z,cjk cargo test
-# the Sinden driver, a private crate (docs/development.md, "Private dependencies"):
-# with its checkout next to this repository, `just verify-sinden` (in `just
-# verify-host`; `just verify-armv7` and `just build-mister` add `sinden` too)
-cfg=$(scripts/sinden-driver.sh --config)
-cargo clippy "$cfg" --all-targets --features sinden -- -D warnings
-cargo clippy "$cfg" --all-targets --no-default-features --features mister-linux-update,music,sinden -- -D warnings
-cargo test "$cfg" --lib --features sinden sinden
 # DE10-Nano (just verify-armv7 build-mister); FFmpeg: scripts/build-ffmpeg-armv7.sh once
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo-zigbuild clippy --all-targets \
   --target armv7-unknown-linux-musleabihf --no-default-features \

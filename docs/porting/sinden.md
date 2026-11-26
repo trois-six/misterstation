@@ -1,245 +1,305 @@
 ---
 type: Porting Notes
-title: "Native Sinden light gun driver"
-description: "How MiSTerStation drives a Sinden light gun itself (feature sinden) through the private sinden-driver crate: what stays in MiSTerStation (detection in the gun manager, in every build, the drivers' lifecycle, the configuration under the ES folder, joystick mode on a MiSTer), the dependency, the handshake, the costs and what needs the board."
-tags: [porting, sinden, light-gun, mister, v4l2, serial, camera]
+title: "Sinden light gun driver"
+description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the costs, the tests and what needs the board."
+tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
   - { id: spec-config, resource: ../research/sinden/05-configuration.md, title: "Sinden specification, part 05: configuration" }
-  - { id: crate, resource: https://github.com/trois-six/sinden-driver, title: "sinden-driver (private): the driver crate, its README and its specification (docs/)" }
+  - { id: service, resource: https://github.com/trois-six/sinden-driver/blob/master/docs/service.md, title: "sinden-driver (private): service and control API (docs/service.md)" }
+  - { id: releasing, resource: https://github.com/trois-six/sinden-driver/blob/master/docs/releasing.md, title: "sinden-driver (private): releasing, driver.lock (docs/releasing.md)" }
   - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: "Main_MiSTer input.cpp (Sinden USB identifiers)" }
   - { id: batocera-input, resource: batocera-input.md, title: "Batocera input porting notes (gun manager, Sinden border)" }
+  - { id: decisions, resource: ../research/decisions.md, title: "Decisions (the Sinden light gun driver, 2026-11-26)" }
 ---
 
-# Native Sinden light gun driver
+# Sinden light gun driver
 
 A Sinden light gun is a USB device with a serial port (`ttyACM*`), HID
 interfaces (mouse, keyboard, joystick) and a camera in its barrel. The gun
 only knows where it aims when a driver on the computer finds the screen's
 white border in the camera's frames and sends it the aimed position;
 the gun then reports that position through its HID interfaces. Batocera
-runs Sinden's own driver (a Mono program); MiSTerStation drives the gun
-itself, in Rust, so it works on MiSTer without Mono and without
-Main_MiSTer's scripts.
+runs Sinden's own driver (a Mono program); MiSTerStation runs the
+`sinden-driver` program, so a MiSTer needs neither Mono nor Main_MiSTer's
+scripts.
 
-Not part of ES. The driver is the `sinden-driver` crate[^crate], a
-private repository of the owner, written from the specification in
-`docs/research/sinden/`[^spec] (whose maintained copy now lives in the
-crate's `docs/`). The code started here (`src/core/sinden/`,
-`src/core/sys/v4l2.rs`) and moved there; the crate also builds a
-command-line driver for other systems. Its use and build are in its
-README.
+Not part of ES. The driver is the owner's private repository
+`sinden-driver`, written from the specification in
+`docs/research/sinden/`[^spec]; its binaries are published on the public
+`trois-six/sinden-ui`[^releasing]. Until 2026-11-26 MiSTerStation linked
+it as a crate (feature `sinden`, a placeholder package and a path
+override); **the owner's decision of 2026-11-26**[^decisions] is to run
+its program as a child process instead, so contributors need no private
+access and no build flag, and every build has the Sinden support (it
+costs nothing without a gun).
 
 ## Provenance and the handshake
 
 The specification was derived from analysis of the official Sinden
 driver, for interoperability with the user's own hardware. It describes
 behavior, protocols and formats, and the driver was written from it
-alone. The crate was public (MIT, on crates.io) from 2026-11-23 to
-2026-11-25; at the request of Sinden's maker, whose living it is, it is
-private again and deleted from crates.io.
+alone. The gun only answers a driver that knows two constant ASCII
+strings of the handshake[^spec-serial]: the driver's program carries
+them; MiSTerStation never names them.
 
-The gun only answers a driver that knows two constant ASCII strings of
-the handshake[^spec-serial]. The private crate carries them
-(`Keys::SINDEN`): there is no key file, nothing to provide, and
-MiSTerStation never names them.
+## Joystick mode only
+
+MiSTerStation supports the Sinden's **joystick mode only** (the owner's
+decisions of 2026-11-26[^decisions]):
+
+* the driver is started with `--set Joystick=1`: the mode is forced for
+  both players over the user's file, and the driver refuses a
+  `set_config` of `Joystick` or `JoystickP2`. Main_MiSTer cannot use a
+  Sinden in mouse and keyboard mode ([MiSTer notes](mister.md), "The
+  Sinden's mode"), and the gun manager's button roles assume the
+  joystick mode;
+* the joystick mode's button roles are Main_MiSTer's menu map's (rear
+  left back, front right Start; [input notes](batocera-input.md), "A raw
+  Sinden's nodes");
+* custom `JoystickModeButton*` keys are not supported: the driver's
+  button table stays Sinden's default and MiSTerStation never writes a
+  `Button*` or `JoystickModeButton*` key (SINDEN GUN SETTINGS write the
+  camera, recoil and offset keys only, a test checks it); a button layout
+  is set in MiSTerStation's own mapping.
+
+A system's service (below) keeps its own configuration: a gun it
+reports in another mode is logged (`Sinden gun 1: mouse mode,
+MiSTerStation supports the joystick mode only ...`); the gun manager
+still reads the gun's mouse node for the pointer.
 
 ## Configuration file
 
-`~/.emulationstation/sinden/sinden.config` (`core::sinden::config_path`),
-in the format of Sinden's `LightgunMono.exe.config`, so the user's
-existing file can be copied as is; every key of part 05 is
-read[^spec-config], `...P2` keys for the second gun. The driver's
-command-line arguments are keys of the same file: `ResourceMode` (`max`,
-`medium`, `low`; default `medium`), `Joystick` (0/1) and `Smooth` (0/1).
-The file is read when a gun appears.
+`~/.emulationstation/sinden/sinden.config` (`core::sinden::config_path`,
+the driver's `--config`), in the format of Sinden's
+`LightgunMono.exe.config`, so the user's existing file can be copied as
+is; every key of part 05 is read by the driver[^spec-config], `...P2`
+keys for the second gun. The driver creates it, empty, when it is
+missing. MiSTerStation never writes it itself: SINDEN GUN SETTINGS
+change it through the driver's `set_config` ([input
+notes](batocera-input.md), "CONTROLLER SETTINGS"), which keeps the
+rest of the file (comments, order, other keys). Its folder existing
+marks a Sinden seen (`core::sinden::ever_seen`, for the updater).
 
-On a MiSTer the guns are driven in **joystick mode** unless the file sets
-`Joystick` (`core::sinden::load_config`: the crate's `Config::set`, over
-the file's keys): Main_MiSTer's input maps for a Sinden, which a Sinden
-launch writes ([MiSTer notes](mister.md), "Sinden cores: the gun set
-up"), and MrLightgun's MiSTer guide assume it. The user's `Joystick`
-(even `0`) is kept, and `JoystickP2` still applies to the second gun.
-Elsewhere the file, or Sinden's default (mouse mode), decides; the
-driver never starts on a Batocera installation.
-
-The mode each gun's driver was started in is kept with it
-(`core::sinden::mode`, by the gun's USB device, from the configuration
-read when the gun appeared) and configures the gun's inputs, so the user
-never maps it:
-
-* MiSTerStation's own: the gun manager reads a raw Sinden from its mouse
-  and its joystick nodes, the joystick mode's buttons with the mouse
-  mode's roles, and its joystick is never a pad (the
-  [input notes](batocera-input.md), "A raw Sinden's two modes"); this
-  part needs no mode, so it works the same with another driver.
-* Main_MiSTer's, at a light gun launch: `gun_manager::main_guns` gives
-  each Sinden its mode (joystick mode when the native driver does not
-  drive it: another driver, MrLightgun's, sets it on a MiSTer), and the
-  maps are written for the joystick mode only; a gun in mouse and keyboard
-  mode gets no map and a warning in the log, since Main_MiSTer gives it
-  no player ([MiSTer notes](mister.md), "Sinden cores: the gun set up").
-
-## What stays in MiSTerStation
+## What is in MiSTerStation
 
 | File | Role |
 |---|---|
-| `src/core/sinden.rs` | the integration: the configuration path under the ES folder, the crate's `Service` created at the first Sinden (thread-local, like ES's singletons), `sync` from the gun manager's scan |
-| `src/core/gun_manager.rs`, `src/core/input_manager/sysfs.rs` | recognise a Sinden by its USB identifiers and keep one gun per Sinden in every build (the Sinden cores need it without the driver, see the [input notes](batocera-input.md)); with the feature, the gun manager calls `sinden::sync` with the Sindens' USB devices |
-| `Cargo.toml` | `sinden = ["dep:sinden-driver"]`: the crate without its command-line driver (`default-features = false`), through the placeholder package of `placeholder/sinden-driver` |
+| `src/core/sinden.rs` | the UI thread's side: `sync` from the gun manager's scan, the supervisor started and stopped, the program found, the plan (paths, `--set`), the guns' status (`guns`, `phase`), `get_config` and `set_config`, `restart` after an update |
+| `src/core/sinden/supervisor.rs` | the supervisor thread: the system's service probed, the child run, its socket waited for, the subscription, the stop, the restart |
+| `src/core/sinden/protocol.rs` | the control API's JSON lines (requests, status, configuration) and the driver's log lines |
+| `src/core/sinden/fake.rs` | tests: a fake driver (the test binary run again) |
+| `src/core/gun_manager.rs`, `src/core/input_manager/sysfs.rs` | recognise a Sinden by its USB identifiers, one gun per Sinden, in every build; the gun manager calls `sinden::sync` with the Sindens' USB devices at each scan |
+| `src/app/guis/gui_controllers_settings.rs` | SINDEN GUN SETTINGS through `get_config` / `set_config`, the NOT INSTALLED row |
+| `src/app/mister/system/update/sinden_driver.rs` | the MiSTer updater's step installing and updating the program ([updater notes](mister-system-update.md), "The Sinden driver") |
 
-### Lifecycle (free when unused)
+### Detection (unchanged)
 
-* The gun manager's scan (start, return from a game, joystick hotplug,
-  the evdev source's `/dev/input` watch) already lists
-  `/sys/class/input`. For each event node udev does not mark a gun it
-  also reads its input device's `device/uevent` (`sysfs::gun_node`, the
-  table of `input_manager::light_guns`); a Sinden is vendor 16c0 or 16d0
-  with product 0f01, 0f02, 0f38 or 0f39, as Main_MiSTer recognises
-  it[^main-input], or a device named `Unknown SindenLightgun*`, as
-  Batocera's rule does. The gun's USB device is found by walking up its
-  sysfs path to the directory holding `idVendor` (`sysfs::usb_device`).
-  Each Sinden becomes one gun of the gun manager (udev's `ID_INPUT_GUN`
-  node when udev marks one, else every node whose `uevent` has absolute X
-  and Y: its mouse and its joystick), with the border[^batocera-input]; the
-  native driver gets the Sindens only, never another gun.
-  This detection is the gun manager's, in every build; the feature only
-  adds the driver. On a Batocera installation no id is read: its udev
-  rules merge a Sinden's raw nodes into one virtual gun, and its own
-  Sinden service drives the gun, so the native driver never starts
-  there.
-* `sinden::sync(present)` creates the crate's `Service` at the first
-  Sinden, which stops the drivers of the guns gone (stop event, then
-  join) and starts one thread per new gun (two at most, player 1 and 2:
-  the lowest free number). The configuration is read only then.
-* No Sinden plugged: no service, no thread, no descriptor, no
-  allocation, nothing read beyond the one `device/uevent` file per event node
-  udev does not mark a gun at a scan (none on a Batocera installation).
-* The drivers are not stopped by `gun_manager::deinit` (game launch): the
-  games need the gun. A driver that fails (handshake refused, no camera)
-  logs why and ends; it is started again only when its gun is plugged
-  again. While a game runs no scan runs: a gun unplugged then is seen by
-  its thread (serial hang-up), a gun plugged then is driven after the
-  game.
+The gun manager's scan (start, return from a game, joystick hotplug, the
+evdev source's `/dev/input` watch) already lists `/sys/class/input`. For
+each event node udev does not mark a gun it also reads its input
+device's `device/uevent` (`sysfs::gun_node`, the table of
+`input_manager::light_guns`); a Sinden is vendor 16c0 or 16d0 with
+product 0f01, 0f02, 0f38 or 0f39, as Main_MiSTer recognises
+it[^main-input], or a device named `Unknown SindenLightgun*`, as
+Batocera's rule does. The gun's USB device is found by walking up its
+sysfs path to the directory holding `idVendor` (`sysfs::usb_device`).
+Each Sinden becomes one gun of the gun manager, with the
+border[^batocera-input]. On a Batocera installation no id is read: its
+udev rules merge a Sinden's raw nodes into one virtual gun and its own
+Sinden service drives the gun, so this driver never starts there.
 
-### The dependency
+### The process and its lifecycle
 
-* `sinden-driver` is a private repository of the owner, and `sinden` is
-  **not** a default feature and not part of `mister-system`: the default
-  build, clippy, the test suite and `just ci` compile without it and need
-  no access to it. `Cargo.toml` depends on `placeholder/sinden-driver`, a
-  package that stands in for the crate (same name, version, dependencies
-  and features, no code) because cargo resolves an optional dependency
-  even with its feature off; a build with the feature replaces it with a
-  checkout of the private crate through cargo's path override
-  (`scripts/sinden-driver.sh`, `just verify-sinden`, `just verify-armv7`,
-  `just build-mister`). Why, and the trade-offs: "Private dependencies"
-  in the [development guide](../development.md) (the
-  `SINDEN_DRIVER_TOKEN` secret of the release workflow).
-* The crate's own unsafe code (the raw `ioctl` and the capture buffers'
-  mappings) is counted by its own allow-list test. Here, nothing changed
-  in `tests/unsafe_allowlist.rs`: the driver never added unsafe code to
-  MiSTerStation (it used `core::sys::ioctl` and `core::sys::mmap`, whose
-  helpers other modules still use).
-* The crate's dependencies are already in MiSTerStation's tree (rustix,
-  libc, bytemuck, ring, zune-jpeg, log): the feature adds the driver's
-  code only.
+* **Start**: `sinden::sync(present)` with a first Sinden (none running)
+  starts the supervisor thread `sinden` (128 KiB stack). It first asks
+  `/run/sinden-driver/control.sock` for `version` (500 ms at most): when
+  the system's service answers (a Linux desktop with the sinden-ui
+  package), it is followed, nothing is spawned (two drivers would fight
+  over the gun's serial port). Else the program runs:
+
+  ```text
+  sinden-driver service run --config ~/.emulationstation/sinden/sinden.config \
+    --socket <private dir>/sinden-driver.sock --set Joystick=1 --exit-on-stdin-eof
+  ```
+
+  standard input a pipe MiSTerStation keeps open (its end, MiSTerStation
+  gone even by a crash or an `exec`, stops the driver: every MiSTerStation
+  descriptor is close-on-exec, so a game launched never holds it),
+  standard output null, standard error a pipe.
+* **The socket**: in a private folder MiSTerStation makes (mode 0700,
+  its own, not a link; else the next): `$XDG_RUNTIME_DIR/misterstation`,
+  `/run/misterstation` when `/run` is a tmpfs (MiSTer Linux), else
+  `/tmp/misterstation`; the driver makes the socket mode 0600. A stale
+  socket is removed before the start. The thread waits for it with an
+  `inotify` watch of the folder set before the spawn (`IN_CREATE`,
+  `IN_ATTRIB`, `IN_MOVED_TO`), 10 s at most; a socket bound but not yet
+  listening is tried again every 20 ms until then.
+* **Status**: one connection `subscribe`s (its answer, then one event
+  per change: `gun_added`, `state`, `gun_removed`, each with the gun's
+  whole status[^service]); the guns' status (player, state, error, mode,
+  USB device, port, camera, firmware) is kept for the UI thread
+  (`sinden::guns`), the mode and the errors logged when they change.
+  Requests (`get_config`, `set_config`) go on connections of their own,
+  3 s at most each.
+* **The log**: each line of the child's standard error
+  (`LEVEL target: message`) is logged again under its own target, which
+  `core::log` writes for `sinden_driver` (its records: the gun found, its
+  firmware and camera, the errors ending a gun's driver) at the reporting
+  level; a line of another form (a panic) as a warning; another target's
+  record is dropped, as before.
+* **Stop**: when the last Sinden goes (`sync([])`), the thread is told
+  through its `eventfd` (the UI thread does not wait for it; a new start
+  joins it first, so two drivers never run at once): `SIGTERM` and the
+  end of its standard input, its log read until it closes, `SIGKILL`
+  past 3 s, then reaped (`waitpid`), no zombie. A system's service is
+  left running.
+* **During a game** nothing changes: the driver follows the guns itself
+  (hotplug), is not stopped by `gun_manager::deinit`, and the thread
+  keeps reading its log (a full pipe would block the driver's logging).
+  While a game runs no scan runs: a gun unplugged then stops the driver
+  at the next scan, after the game.
+* **Restart**: a driver that ends by itself (its log closes, its socket
+  never appears, its subscription closes) is reaped and started again
+  after 1, 2, 4, 8 then 16 s; a run of 60 s resets the count; after 5
+  failures in a row the thread ends (`Phase::Failed`, logged) and the
+  driver is tried again only when a new Sinden is plugged. A system's
+  service that goes away is waited for the same way, then the program
+  started if it does not answer again.
+* **The program**: `$MISTERSTATION_SINDEN_DRIVER`, else the setting
+  `SindenDriverPath` (development), else
+  `/media/fat/misterstation/sinden-driver` on a MiSTer (next to
+  MiSTerStation, `resources/mister/install.sh`'s folder; installed by
+  the updater), else `sinden-driver` in `PATH`. Missing (or not
+  runnable): one log line (`Sinden driver: cannot run ...: the Sinden
+  only works as a pointer`), the thread ends (`Phase::NotInstalled`), the
+  gun stays a pointer in the menus (the gun manager), SINDEN GUN
+  SETTINGS show SINDEN DRIVER: NOT INSTALLED, and the program is looked
+  for again only when a new Sinden is plugged or an update installed it
+  (`sinden::restart`).
+
+### How it fits the event loop
+
+The UI thread never waits on the driver: `sync` signals or starts the
+thread, `guns` and `phase` read a mutex-guarded copy of the status, and
+only SINDEN GUN SETTINGS make requests (`get_config` when the menu opens,
+one local request; `set_config` on a short-lived thread). The thread
+follows the gun manager's reader thread's design (`poll(2)` on its
+descriptors and a stop `eventfd`), but is a thread of its own: the
+reader thread is stopped at a game launch and restarted at each gun
+change, while the driver must run through games and its log must be
+read all along. It waits in `poll` on its stop event, the child's
+standard error, then the socket's `inotify` watch until the driver
+listens, then the subscription: no timer while things run, a timeout
+only as the deadline of a step (the socket, a stop) or the wait before a
+restart. It posts nothing to the UI thread. No thread, descriptor or
+allocation while no Sinden is plugged.
 
 ## Costs
 
-Measured on the DE10-Nano (2026-11-25, a gun lying on its side, not aimed
-at the screen, the menu core, 1080p; the thread's `utime + stime` over 40
-s):
-
 | Item | Cost |
 |---|---|
-| No Sinden plugged | nothing at run time; one small `device/uevent` read per event node udev does not mark a gun, per scan (none on a Batocera installation) |
-| Binary (feature `sinden`) | the driver's code (tens of KB); its dependencies are already linked |
-| Memory per gun at 320x240 | about 1.2 MB (RGB frame, mask, labels, statistics, mmap buffers) plus a 256 KB thread stack |
-| CPU per processed frame | 11.7 ms (the MJPEG decode of 320x240 and the border search, the camera's syscalls included) |
-| Gun plugged, aimed away, before | **35 % of one core** (camera at 60 frames a second, the medium mode decoding 30 of them: 567 ticks in 40.3 s; the process was at 19 % in the system view's idle, 0.8 % without the gun) |
-| Gun plugged, aimed away, after | **2.4 % of one core** (98 ticks: 3.8 frames decoded a second, the rest of the camera's 60 dequeued and given back; the process at 3.9 % in the idle) |
-
-The medium mode (default) decodes every other frame, the low mode none
-while the trigger is up: neither is enough for a gun plugged and not
-used, which is the frontend's usual case: the camera runs at 60 frames a
-second whatever the mode, the medium mode still decodes 30 of them, and
-while no border is found the driver also cycles the camera's exposure.
-A gun lying on a table sees the room: the noise passes the white test
-somewhere often enough that the driver finds "a border" and aims
-*off the screen* (the board's gun, lying against a sofa, gave 145
-off-screen positions in 5 s and no "no border" frame), so only counting
-the frames without a border would not have caught it.
+| No Sinden plugged | nothing at run time (no thread, no descriptor, no process); one small `device/uevent` read per event node udev does not mark a gun, per scan, as before |
+| Binary | `core::sinden` and its JSON lines: a few tens of KB of MiSTerStation's code (the driver's code and its JPEG decoder left MiSTerStation's binary) |
+| Sinden plugged, MiSTerStation's side | one thread (128 KiB of stack, mostly untouched), four descriptors (its `eventfd`, the child's two pipes, the `inotify` watch until the socket appears, then the subscription), a few KB; a wake per log line and per status change (changes only, never per frame) |
+| Sinden plugged, the driver's process | estimate, to measure on the board (`VmRSS` of `/proc/<pid>/status`): its static binary (about 1 MB, mapped, about half of it resident) plus about 1.2 MB per gun at 320x240 (RGB frame, mask, labels, statistics, V4L2 buffers) and its threads' stacks: about 2.5 to 3 MB with one gun |
+| CPU per processed frame | 11.7 ms (the MJPEG decode of 320x240 and the border search; measured 2026-11-25 with the driver in MiSTerStation's process, the same code) |
+| Gun plugged, aimed away | 2.4 % of one core (measured 2026-11-25, in-process: 3.8 frames decoded a second while the gun gives no position, the driver's idle mode), plus the process's own scheduling (negligible) |
 
 ### While the gun is aimed away
 
 The driver takes a gun for aimed away after 150 processed frames in a
 row that gave no position (no border, or the aim off the screen): 5 s in
-the medium mode with a camera at 60 frames a second, 10 s at 30. While
-the trigger and the buttons are idle (and no calibration runs, and the
-mode is not low), one frame is decoded each quarter second, and the
-exposure search steps every 4 decoded frames (a second) instead of every
-30. A trigger press, a button change, a calibration or the first frame
-that gives a position brings the full rate back at once (for the next 30
-processed frames at least after an activity). A gun raised to the screen
-is found within a quarter of a second, a trigger press within a frame.
-This is in the crate (`Session::is_idle`, `AutoExposure::IDLE_MISSES`,
-sinden-driver's `docs/architecture.md` § 2.1), from its 0.1.2; 0.1.1
-always decoded at the mode's rate.
-
-The driver's messages reach the log: `core::log` let through the records
-of the crate's own target (`sinden_driver`: the gun found, its firmware
-and camera, the errors that end a driver thread, and, with `--debug`, the
-frame counts every 5 s and the changes to and from "aimed away"), which
-it dropped with the other dependencies' before.
+the medium mode with a camera at 60 frames a second. While the trigger
+and the buttons are idle, one frame is decoded each quarter second; a
+trigger press, a button change, a calibration or the first frame giving
+a position brings the full rate back at once. A gun lying on a table
+sees the room and may "find" a border out of the noise and aim off the
+screen: it is counted as aimed away all the same. Measured on the
+DE10-Nano on 2026-11-25: 35 % of a core before that mode, 2.4 % with it.
+The driver reports it (`state`: `aimed_away`).
 
 ## Tests
 
-* `core::sinden`: the configuration under the ES folder; joystick mode
-  by default on a MiSTer only, the user's `Joystick` and `JoystickP2`
-  kept; nothing created while no Sinden is plugged; drivers follow the guns present
-  (two at most, the free player); each gun's mode the one its driver
-  started in (per player, a file changed later applying to the guns
-  started after it); a real driver thread stops at once with its gun.
-* Gun manager (with the feature): a Sinden found by its USB identifiers
-  (named by its first node with X and Y), its driver started and stopped
-  with it, its driver's mode in `main_guns`; another device of the same
-  vendor is not a gun (the gun manager's fake sysfs tree). Without the feature, the detection's
-  own tests (one gun per Sinden, udev's node first, nothing on
-  Batocera) are in the [input notes](batocera-input.md).
+* `core::sinden` with the fake driver (`core::sinden::fake`: the test
+  binary run again with only `fake_driver_process` selected, its command
+  line in an environment variable, a scenario file next to its
+  `--config`): the driver started at the first Sinden, its socket in the
+  private folder, the status and each gun's USB device, the joystick
+  mode forced over the file, no second start for a second gun, a state
+  event, stopped and reaped at the last gun (no process left); a driver
+  stopping by itself restarted (the first one reaped); a driver failing
+  at once given up after the restarts and tried again for a new Sinden
+  only; a missing program (and none in `PATH`) reported once, nothing
+  else started; a driver ignoring `SIGTERM` killed past the bound and
+  reaped; the driver stopping at the end of its standard input; the
+  system's service used (nothing spawned, the configuration its own, left
+  running at the stop); `get_config` and `set_config` (a change applied,
+  the mode refused); the driver's log in MiSTerStation's (its records,
+  another form as a warning, another target dropped, MiSTerStation's
+  lines). Pure parts: the program found (environment, setting, MiSTer,
+  `PATH`, a file that cannot run), the command line, the socket's
+  folders and the private folder (mode, a link refused), the JSON lines
+  (requests, status events, answers, the bounded line splitter, log
+  records).
+* Gun manager: a Sinden found by its USB identifiers, the fake driver
+  started, its status naming the gun's USB device in joystick mode, the
+  gun in `main_guns`, stopped at the unplug; another device of the same
+  vendor is not a gun and starts nothing.
 * `core::log`: the Sinden driver's records are written, another
-  dependency's are not. `system_conf::is`. Gun manager: the border is a
-  frame (to the renderer) exactly when its rectangles are one (thin and
-  medium sizes, full width), and those rectangles are the frame
-  (`the_border_is_a_frame_without_an_outer_border`).
-* The driver itself: the crate's tests (protocol on pseudo-terminals with
-  a simulated gun, the image pipeline on synthetic frames, the aim, the
-  camera decoding, the service, the command-line driver), also under
-  qemu-arm.
+  dependency's are not.
+* SINDEN GUN SETTINGS and the updater: see the
+  [input notes](batocera-input.md) and the
+  [updater notes](mister-system-update.md).
+* The driver itself: its own repository's tests (protocol on
+  pseudo-terminals with a simulated gun, the image pipeline, the aim, the
+  camera decoding, the service and its control API), also under qemu-arm.
 
 ## What needs the board
 
-* The whole chain with a real gun: handshake, positions in a MiSTer core and in the menu (the gun manager's
-  crosshair), calibration, recoil.
-* Joystick mode set by the driver (no `Joystick` key in the file) giving
-  the button codes the Sinden cores' maps use (trigger `0x120`, d-pad
-  `0x126` to `0x129`), core by core ([MiSTer notes](mister.md)); the log
-  line `Sinden gun 1: Joystick mode` at the plug.
-* V4L2 on the MiSTer kernel (the time32 `v4l2_buffer` layout on ARMv7),
-  the camera pairing with two guns.
-* Both modes in the menus (the gun is read from its mouse and joystick
-  nodes, so the node order no longer matters), and a Sinden in mouse and
-  keyboard mode at a light gun launch: the steps in the
-  [input notes](batocera-input.md) and the [MiSTer notes](mister.md),
-  "To check on hardware".
-* The costs above, measured.
+* The whole chain with a real gun and the real program (installed by
+  START UPDATE once the gun was plugged): `Sinden driver: started
+  /media/fat/misterstation/sinden-driver (pid N)` and `Sinden gun 1:
+  joystick mode` at the plug, positions in a MiSTer core and in the menu
+  (the gun manager's crosshair), calibration, recoil.
+* The socket in `/run/misterstation` (MiSTer Linux's `/run` a tmpfs?
+  else `/tmp/misterstation`), mode 0700, the socket 0600.
+* Unplug the last gun: no `sinden-driver` left in `ps`, no zombie;
+  plug it again: started again. Kill the driver (`kill -9`): restarted
+  after 1 s. Quit MiSTerStation (or kill it): the driver ends with it
+  (its standard input).
+* A light gun game: the driver keeps running and the gun keeps aiming
+  during the game; its log lines keep coming in `es_log.txt` with
+  `--debug`.
+* The joystick mode forced: `<add key="Joystick" value="0" />` in
+  `sinden.config` still gives the joystick mode and the button codes the
+  Sinden cores' maps use (trigger `0x120`, d-pad `0x126` to `0x129`),
+  core by core ([MiSTer notes](mister.md)).
+* SINDEN GUN SETTINGS: a camera row changed reaches `sinden.config` and
+  the gun keeps aiming after the driver restarted its thread; without
+  the program, NOT INSTALLED and the gun still a pointer.
+* The costs above: the driver's `VmRSS` and CPU (`/proc/<pid>/stat`)
+  with a gun aimed away and aimed at the screen, and MiSTerStation's idle
+  process unchanged with the gun plugged.
+
+## Open questions
+
+* The driver's contract is coded from its documentation and the owner's
+  description while its `service run` options (`--socket`, `--set`,
+  `--exit-on-stdin-eof`) and the status fields `mode`, `device`,
+  `vendor`, `product` are being added: to check against the released
+  program (the fake driver follows that description).
+* `get_config` with `--set`: the values reported are taken to be the
+  forced ones (`Joystick` 1).
 
 [^spec]: Sinden Lightgun driver specification
 [^spec-serial]: Sinden specification, part 01: serial protocol
 [^spec-config]: Sinden specification, part 05: configuration
-[^crate]: sinden-driver (private): the driver crate, its README and its specification (docs/)
+[^service]: sinden-driver (private): service and control API (docs/service.md)
+[^releasing]: sinden-driver (private): releasing, driver.lock (docs/releasing.md)
 [^main-input]: Main_MiSTer input.cpp (Sinden USB identifiers)
 [^batocera-input]: Batocera input porting notes (gun manager, Sinden border)
+[^decisions]: Decisions (the Sinden light gun driver, 2026-11-26)

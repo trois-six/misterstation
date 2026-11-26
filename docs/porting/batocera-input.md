@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -207,12 +207,12 @@ charging pad shows no level (Batocera's `-1`).
   `virtual-sindenlightgun-add` merges the two with `evsieve` into one
   "Sinden lightgun" gun, mapping `key:1`/`key:2` and the arrows to
   `btn:1`/`btn:2` and `btn:5`..`btn:8`[^b-sinden]. Nothing merges them
-  elsewhere; see [a raw Sinden's two modes](#a-raw-sindens-two-modes)
+  elsewhere; see [a raw Sinden's nodes](#a-raw-sindens-nodes)
   for what the gun manager reads of it. The scan keeps one gun per raw gun (a Sinden or
   any other gun of the table), in every build (the light gun cores and
-  `has_sinden` need it without the native driver): its nodes are
+  `has_sinden` need it without the Sinden driver): its nodes are
   grouped by their USB device (`sysfs::usb_device`, the sysfs ancestor
-  holding `idVendor`, also what the native driver takes), and the gun is
+  holding `idVendor`, also what the Sinden driver reports), and the gun is
   the node udev marks if it marks one (rules installed outside Batocera),
   else the first node, by event number, that aims: absolute X and Y axes
   (`ABS=` of the input device's `uevent`) and not a node Batocera's rules
@@ -248,40 +248,42 @@ thread's stop `eventfd` go through `core::sys` (`input`, `EventFd`,
 `poll`): `gun_manager` holds no `unsafe` code, and the thread owns a
 clone of its stop descriptor instead of a raw number.
 
-## A raw Sinden's two modes
+## A raw Sinden's nodes
 
-The Sinden's driver (MiSTerStation's own with the feature `sinden`, see
-the [Sinden notes](sinden.md); MrLightgun's on a MiSTer without it) puts
-the gun in one of two modes, per gun (`Joystick`, `JoystickP2`): the
-mouse and keyboard mode (Sinden's default; MiSTerStation's off a MiSTer)
-or the joystick mode (MiSTerStation's default on a MiSTer). The gun's
-three HID interfaces are there in both modes; the mode decides which ones
-report:
+MiSTerStation supports the Sinden's **joystick mode only** (the owner's
+decision of 2026-11-26): its driver, which MiSTerStation runs (the
+[Sinden notes](sinden.md)), forces it for both players
+(`--set Joystick=1`), with Sinden's default `JoystickModeButton*` table
+(custom button keys are not supported, MiSTerStation never writes a
+button key; a layout is set in MiSTerStation's own mapping). The gun's
+three HID interfaces (mouse, keyboard, joystick) are always there; in
+joystick mode the joystick reports:
 
-| | Mouse and keyboard mode | Joystick mode |
-|---|---|---|
-| Position | mouse node, `ABS_X` / `ABS_Y` 0 to 32767 | joystick node, `ABS_X` / `ABS_Y` 0 to 65535 |
-| Trigger | `BTN_LEFT` (off screen `BTN_RIGHT`) | button 1, `0x120` (off screen button 2, `0x121`) |
-| Pump, front left | `BTN_RIGHT` | buttons 2 and 3, `0x121`, `0x122` |
-| Front right | `BTN_MIDDLE` | button 4, `0x123` |
-| Rear left, rear right | keys `1` and `5` (keyboard node) | buttons 5 and 6, `0x124`, `0x125` |
-| D-pad | the arrow keys (keyboard node) | buttons 7 to 10, `0x126` to `0x129` |
+| | Joystick mode |
+|---|---|
+| Position | joystick node, `ABS_X` / `ABS_Y` 0 to 65535 |
+| Trigger | button 1, `0x120` (off screen button 2, `0x121`) |
+| Pump, front left | buttons 2 and 3, `0x121`, `0x122` |
+| Front right | button 4, `0x123` |
+| Rear left, rear right | buttons 5 and 6, `0x124`, `0x125` |
+| D-pad | buttons 7 to 10, `0x126` to `0x129` |
 
-(Sinden's default `Button*` and `JoystickModeButton*` keys; a user's own
-keys change the codes.) What MiSTerStation does with them
-(`gun_manager`, `input_manager`), without any mapping by the user:
+What MiSTerStation does with them (`gun_manager`, `input_manager`),
+without any mapping by the user:
 
-* **Both nodes are the gun**: the scan makes a raw Sinden one gun read
-  from every node that aims (`Gun::inputs`: the mouse and the joystick
-  node, each with its own axis range), so the gun aims and clicks in
-  either mode, and a mode changed by the driver needs no new scan. One
-  more descriptor in the gun thread's `poll`, only while a Sinden is
-  plugged. The node naming the gun is the first by event number, as
-  before (Main_MiSTer's ids and the toasts are read from it).
+* **Both aiming nodes are the gun**: the scan makes a raw Sinden one gun
+  read from every node that aims (`Gun::inputs`: the mouse and the
+  joystick node, each with its own axis range). The mouse node is still
+  read for the pointer: the gun reports on its mouse (Sinden's default,
+  `ABS_X` / `ABS_Y` 0 to 32767, the trigger `BTN_LEFT`) until the driver
+  set it up, and a system's driver (a desktop with the sinden-ui
+  package, whose configuration MiSTerStation does not force) may keep
+  the mouse mode. One more descriptor in the gun thread's `poll`, only
+  while a Sinden is plugged. The node naming the gun is the first by
+  event number (Main_MiSTer's ids and the toasts are read from it).
 * **The joystick mode's buttons** (`light_guns::SINDEN_JOYSTICK_BUTTONS`,
   read only for a gun needing the border, so another gun's `BTN_TRIGGER`
-  is not one) get the mouse mode's roles where Sinden's defaults give it
-  one, and Main_MiSTer's menu map's elsewhere (`gun_manager::joy_role`):
+  is not one) get Main_MiSTer's menu map's roles (`gun_manager::joy_role`):
   the trigger confirms (mouse button 1 where the gun aims), the off
   screen trigger, the pump and the left side buttons go back (mouse
   button 3; several held are one press), front right is Start and rear
@@ -297,12 +299,6 @@ keys change the codes.) What MiSTerStation does with them
   `read_main_mapping` configured it from the menu map a Sinden launch
   writes (`input_<vid>_<pid>_v3.map`), so its buttons would have navigated
   a second time as a pad's and the gun taken a player.
-* **The keyboard node stays a keyboard** (mouse and keyboard mode): its
-  arrows navigate as the keyboard's, its `1` and `5` are not mapped in
-  ES's keyboard configuration. SDL merges the keyboards, so a gun's keys
-  cannot be told from the keyboard's there; on the framebuffer the evdev
-  source could leave the gun's keyboard node to the gun manager (not
-  done: see [to check on hardware](#to-check-on-hardware)).
 * `es_input.cfg` holds nothing for the gun: `DEVICE_GUN` and the mouse
   keep their fixed configurations (Batocera's), and nothing is written.
 
@@ -473,8 +469,30 @@ the menu saves the keys and, on a Batocera installation, runs Batocera's
 `replugControllers_sindenguns`), which restarts its Sinden software with
 them; Batocera's `virtual-sindenlightgun-add` reads these keys
 (`batocera-settings-get`)[^b-sinden]. On MiSTer and in plain ES mode the
-values are kept in MiSTerStation's settings and nothing runs (MiSTer's
-Sinden driver, MrLightgun's, has its own `LightgunMono.exe.config`).
+values are kept in MiSTerStation's settings and go to the Sinden driver
+MiSTerStation runs (the [Sinden notes](sinden.md)) through its control
+API:
+
+* when the menu opens, while a driver answers, its configuration is read
+  (`get_config`, one local request); each of these rows shows the stored
+  choice when the driver's file has its values, else the choice matching
+  the driver's values (a value with no choice: the stored one);
+* a row changed in the menu sets, in one `set_config` (on a short-lived
+  thread), the keys `virtual-sindenlightgun-add` sets for it
+  (`gui_controllers_settings::driver_values`): CAMERA CONTRAST,
+  BRIGHTNESS and EXPOSURE `CameraContrast`, `CameraBrightness`,
+  `CameraExposure` (AUTO: Batocera's 60, 120 and -7); RECOIL
+  `EnableRecoil`, `TriggerRecoilNormalOrRepeat`, `AutoRecoilStrength`,
+  `AutoRecoilStartDelay`, `AutoRecoilDelayBetweenPulses` (GUN 1, 1, 100,
+  150, 10; MACHINE GUN a start delay of 1; the QUIET ones a strength of
+  40; AUTO and DISABLED `EnableRecoil` 0); BORDER RATIO 4:3 `OffsetX`
+  12.5, `OffsetXRatio` 0.75, `OffsetY` 0, `OffsetYRatio` 1 (AUTO 0, 1,
+  0, 1). The driver writes its file (under the ES folder; the system's
+  file when a system's service is used) and restarts the guns. No mode
+  and no button key is ever written (joystick mode only, Sinden's
+  default buttons);
+* with no driver program installed (`core::sinden::Phase::NotInstalled`),
+  a SINDEN DRIVER row says NOT INSTALLED; the values are only kept.
 
 * Fixed (this port's bug): BORDER RATIO used to be a plain row, so
   changing it on a Batocera installation never ran the remap script,
@@ -541,9 +559,9 @@ three small reads), dropped when closed.
 | Gun position by `ioctl` each frame | `ABS` events, reader thread only with a gun | free when no gun |
 | SHOW CONTROLLER ACTIVITY rebuilds the menu to show or hide the battery row | the battery row is always shown | switches have no change callback; the row has no effect while the activity is off |
 | Wiimote and Steam Deck guns, joystick / global hotkeys, keyboard-to-pads, LEDs | not added | class B (Batocera's daemons) |
-| Sinden camera and recoil | Batocera's rows; Batocera's script runs on a Batocera installation only; elsewhere the native driver (feature `sinden`, [Sinden notes](sinden.md)) reads its own `sinden.config` | elsewhere the rows' values are only kept (no Batocera daemon); the driver runs only while a Sinden is plugged |
+| Sinden camera and recoil | Batocera's rows; Batocera's script runs on a Batocera installation only; elsewhere they go to the Sinden driver through its control API ([Sinden notes](sinden.md)) | the same keys as Batocera's script; the driver runs only while a Sinden is plugged |
 | Guns only from udev's `ID_INPUT_GUN` | also a Sinden's USB ids, read only where the rules are missing (never on a Batocera installation) | MiSTer Linux has no gun rules |
-| A Sinden's raw nodes merged into one virtual gun by `evsieve` | not merged: the gun is read from its mouse and joystick nodes (either mode); its joystick node is not a pad; in mouse and keyboard mode its keyboard keys stay keyboard keys | Batocera's daemon (class B); the keys still navigate the menus |
+| A Sinden's raw nodes merged into one virtual gun by `evsieve` | not merged: the gun is read from its mouse and joystick nodes (joystick mode, forced by its driver); its joystick node is not a pad | Batocera's daemon (class B) |
 | No switch for the guns in the menus | NAVIGATE THE MENUS WITH A LIGHT GUN (`GunMenuNavigation`, on by default) | the owner's decision (2026-11-26), see [above](#navigating-the-menus-with-a-light-gun) |
 | `es_last_input.cfg` copy of each saved configuration | not written | ES's `es_temporaryinput.cfg` role kept |
 | SDL mapping ids read with `toInteger`: an inverted axis (`a2~`) is axis 0 | the leading number (`c_num::atoi`): axis 2 | Batocera bug fixed |
@@ -682,7 +700,10 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   SETTINGS rows, SINDEN GUN SETTINGS' rows and choices, a camera row kept
   in the settings outside Batocera, and on a Batocera installation the
   remap script run after BORDER RATIO or RECOIL changed, not after the
-  border size nor with nothing changed; NAVIGATE THE MENUS WITH A LIGHT
+  border size nor with nothing changed; the driver's keys of each row
+  (never a button key) and the choice shown for the driver's values; the
+  menu with the fake Sinden driver (its values read, a change sent, the
+  NOT INSTALLED row without a program); NAVIGATE THE MENUS WITH A LIGHT
   GUN shown only with a gun, under SINDEN GUN SETTINGS, saved and taken
   by the gun manager.
 * `input_manager`: a Sinden's joystick is closed, never a pad (at
@@ -694,28 +715,31 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   latency with the reader thread, the Sinden border with the software
   renderer; the other families of the table are known from the sources
   only (no gun but the Sinden to test with).
-* **A raw Sinden in both modes** (the gun is now read from every node
-  with absolute X and Y, so the node order no longer matters). On the
-  MiSTer, with `--debug`: plug the gun; the log shows `Gun found at
-  /dev/input/eventN` once and, for the joystick node, `Joystick
+* **A raw Sinden in joystick mode** (the gun read from every node with
+  absolute X and Y, so the node order does not matter). On the MiSTer,
+  with `--debug`: plug the gun; the log shows `Gun found at
+  /dev/input/eventN` once, `Sinden driver: started ...` and `Sinden gun
+  1: joystick mode` and, for the joystick node, `Joystick
   'SindenLightgun...' (device index: N) is a Sinden light gun: left to
-  the gun manager`, and no "connected" controller toast. In joystick mode
-  (no `Joystick` key in `sinden.config`): the crosshair follows the aim,
-  the trigger selects, the pump or a left side button goes back, the
-  d-pad moves, front right is Start (the main menu), rear right Select.
-  With `<add key="Joystick" value="0" />` (mouse and keyboard mode), after
-  plugging the gun again: the same, but the d-pad moves through the
-  keyboard node. Expected in both: CONTROLLER SETTINGS' players lists and
-  MAIN_MISTER MAPPINGS show no Sinden pad. `evtest` on each node confirms
-  which reports what (expected: the table of
-  [a raw Sinden's two modes](#a-raw-sindens-two-modes)).
+  the gun manager`, and no "connected" controller toast. The crosshair
+  follows the aim, the trigger selects, the pump or a left side button
+  goes back, the d-pad moves, front right is Start (the main menu), rear
+  right Select, also with `<add key="Joystick" value="0" />` in
+  `sinden.config` (the driver forces the joystick mode). CONTROLLER
+  SETTINGS' players lists and MAIN_MISTER MAPPINGS show no Sinden pad.
+  `evtest` on each node confirms which reports what (expected: the table
+  of [a raw Sinden's nodes](#a-raw-sindens-nodes)).
+* **SINDEN GUN SETTINGS through the driver**: CAMERA CONTRAST changed,
+  the log says `Sinden driver: configuration changed`, `sinden.config`
+  under the ES folder has the new `CameraContrast` and the gun keeps
+  aiming after the driver restarted its thread; the menu opened again
+  shows the choice. Without `/media/fat/misterstation/sinden-driver`,
+  the SINDEN DRIVER row says NOT INSTALLED and the gun still moves the
+  pointer.
 * **NAVIGATE THE MENUS WITH A LIGHT GUN**: shown in CONTROLLER SETTINGS
   only with the gun plugged; off, the gun's trigger, d-pad and buttons do
   nothing in the menus and the pointer does not follow it, the crosshair
-  still does; on again, everything back. In mouse and keyboard mode
-  (above), whether the keyboard node's arrows should also stop: if so,
-  the evdev source leaves a gun's keyboard node to the gun manager
-  (`EvdevSource::reads_as`, the pointer test's `is_gun`).
+  still does; on again, everything back.
 * Battery levels of a DS4 / Xbox pad over Bluetooth (`power_supply`
   under the HID device).
 * `getSortDevicePath` stability across reboots for USB and Bluetooth

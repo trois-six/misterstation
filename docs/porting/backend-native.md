@@ -1657,7 +1657,7 @@ environment (it replaces the config's, which is not merged):
 CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUSTFLAGS="-C target-cpu=cortex-a9 --cfg=libc_unstable_musl_v1_2" \
   CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
   --target armv7-unknown-linux-musleabihf --no-default-features \
-  --features mister-linux-update,music,ffmpeg,sinden
+  --features mister-linux-update,music,ffmpeg
 ```
 
 and the default command of the verification list for the asm build.

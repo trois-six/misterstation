@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -219,6 +219,20 @@ showed 703116c6a's translations next to a Batocera 43.1 using its own
 |---|---|
 | Rule | Whenever Batocera 43.1 translates a msgid, its translation wins over 703116c6a's, in every language; 703116c6a's is kept where 43.1 has none or only a different (reworded) msgid. Replaces the per-message `PREFER_43` list of `scripts/gen-locale.py` |
 | Scope | Every catalog, regenerated: 1,943 translations changed, 203 in French (129 in wording, 74 in typography); the input configuration's button names too. 43.1's own slips are kept as the cabinet shows them; a translation that does not name MiSTerStation is replaced in the extra files, as before |
+
+# The Sinden light gun driver (2026-11-26)
+
+Decided by the project owner when the driver became a program of its
+own with a control API ([Sinden notes](../porting/sinden.md)):
+
+| Topic | Decision |
+|---|---|
+| Process | MiSTerStation stops embedding the private sinden-driver crate and runs the driver's program as a child process while a Sinden is plugged (the system's service instead when one answers, a desktop with the sinden-ui package): no private access and no build flag for contributors, every build with the Sinden support |
+| Socket | The child's control socket in a private folder MiSTerStation makes, mode 0700, on a tmpfs (`$XDG_RUNTIME_DIR`, `/run` when a tmpfs, else `/tmp`), a stale socket removed before the start; the driver makes the socket mode 0600 |
+| Mode | The joystick mode only: the driver is started with `--set Joystick=1` (both players, over the user's file; the driver refuses a `set_config` of the mode); the mouse and keyboard mode's maps, warning and mode-dependent choices are removed; SINDEN GUN SETTINGS have no mode choice |
+| Buttons | The joystick mode's roles stay Main_MiSTer's menu map's (rear left back, front right Start); custom `JoystickModeButton*` keys are not supported: the driver's table stays Sinden's default, MiSTerStation never writes a `Button*` or `JoystickModeButton*` key, and a layout is set in MiSTerStation's own mapping |
+| Navigation off | Nothing more for a keyboard node's arrows (no mouse mode any more) |
+| Install | On a MiSTer the updater installs and updates the program from sinden-ui's releases (`driver.lock`), once a Sinden was plugged or the setting asks |
 
 [^features]: Inventory of Batocera EmulationStation features
 [^theme-format]: Batocera theme format specification

@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:21:18Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -27,6 +27,7 @@ sources:
   - { id: release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (updateboot, linux.img)" }
   - { id: main-fpga, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/fpga_io.cpp", title: "Main_MiSTer fpga_io.cpp (app_restart, reboot)" }
   - { id: sinden-cores, resource: "https://github.com/trois-six/misterstation-sinden-cores/blob/main/README.md", title: "misterstation-sinden-cores README (the Sinden cores database)" }
+  - { id: sinden-releasing, resource: "https://github.com/trois-six/sinden-driver/blob/master/docs/releasing.md", title: "sinden-driver (private): releasing, driver.lock (docs/releasing.md)" }
 ---
 
 # Scope
@@ -62,6 +63,7 @@ below.
 | `space.rs` | free space reservation and the `balanced` snapshot |
 | `clock.rs` | the wait for a usable clock before HTTPS |
 | `linux.rs` | the Linux image and bootloader update (feature `mister-linux-update`) |
+| `sinden_driver.rs` | the Sinden light gun driver's program installed and updated ([below](#the-sinden-driver)) |
 | `tests.rs` | end-to-end and differential tests |
 
 # Gating, build and cost
@@ -362,6 +364,54 @@ what is installed.
 * **Use**: a light gun game launched while a Sinden is plugged in loads
   the core's Sinden build when it is installed (see the
   [MiSTer notes](mister.md), "Light gun games").
+
+## The Sinden driver
+
+The Sinden light gun's driver is the `sinden-driver` program, which
+MiSTerStation runs while a Sinden is plugged ([Sinden notes](sinden.md));
+on a MiSTer it is `/media/fat/misterstation/sinden-driver`, next to
+MiSTerStation (`resources/mister/install.sh`'s folder). The updater
+installs and updates it (`sinden_driver.rs`), not a database: its
+binaries are published on `trois-six/sinden-ui`'s releases, named by
+`driver.lock` on that repository's default
+branch[^sinden-releasing].
+
+* **When**: as the last step of an update (`run_update`, START UPDATE),
+  after the databases, only when the setup asks for it
+  (`Setup::with_sinden_driver`, called by the update screen on the UI
+  thread): a Sinden was ever plugged here (its configuration's folder
+  `~/.emulationstation/sinden/` exists, `core::sinden::ever_seen`) or the
+  setting `SindenDriverInstall` (in `es_settings.cfg`, no menu row) is
+  true. Otherwise nothing is read or fetched: free when unused. A check
+  (`run_check`) does not look at it.
+* **Steps**: `driver.lock` is read (`https://raw.githubusercontent.com/trois-six/sinden-ui/master/driver.lock`:
+  `version`, `tag`, and per target `file` and `sha256`; the
+  `armv7-unknown-linux-musleabihf-cortex-a9` target, NEON on, the
+  DE10-Nano's; names that are not plain names and a SHA-256 that is not
+  64 hex digits are refused). When the installed program's `--version`
+  prints that version (`sinden-driver X.Y.Z`), nothing more. Else
+  `https://github.com/trois-six/sinden-ui/releases/download/<tag>/<file>`
+  is downloaded next to the program as `sinden-driver.new` (at most
+  32 MiB, its SHA-256 computed on the way, mode 0755, `fsync`ed), its
+  SHA-256 compared, `sinden-driver.new --version` run, which must print
+  the version, then renamed over the program (atomic) and the folder
+  synced: **the previous program stays in place until the new one ran**;
+  any failure removes `sinden-driver.new` and keeps it.
+* **After**: the outcome is logged (`MiSTer: Sinden driver 0.2.0
+  installed`, `... is up to date`, or the error) and returned
+  (`UpdateOutcome::sinden_driver`); its failure does not fail the update.
+  A new program restarts a running driver (`core::sinden::restart`, on
+  the UI thread when the update ends). The update screen shows nothing
+  more.
+* **Not public yet**: sinden-ui is private for now, so the default URLs
+  fail (logged) until it is published. `MISTERSTATION_SINDEN_DRIVER_LOCK`
+  and `MISTERSTATION_SINDEN_DRIVER_RELEASES` replace the two URLs: a local
+  path or a `file://` URL works (the fetcher reads files), e.g. a copy of
+  a release (`driver.lock` and `<tag>/<file>`) on the SD card for a test
+  on the board.
+* **Cost**: with a Sinden seen, one small HTTPS read (`driver.lock`)
+  and one `--version` run per update; a download of about 1 MB when a
+  release is new.
 
 ## Cost of the optional databases
 
@@ -728,6 +778,14 @@ well-formed database.
   the database's URL, NO is not asked again, a database listed already
   (a drop-in included) is not offered, an unreadable `downloader.ini`
   asks at the next Sinden, nothing added while an update runs.
+* `sinden_driver.rs`: `driver.lock` read and checked (the DE10-Nano's
+  target, plain names, the SHA-256's form); a first install, up to date
+  (only the lock read), an update; a wrong SHA-256 and a program that
+  does not run (or prints another version) keeping the previous one and
+  leaving no `sinden-driver.new`; no lock; a local sinden-ui (`file://`
+  lock, a release folder) with a real program run. `run_tests.rs`
+  (`an_update_installs_the_sinden_driver_when_asked`): no step without
+  the setup's request, the program installed by `run_update` with it.
 
 * units: JSON (Python output, order, escapes), INI (configparser
   rules, drop-ins), databases and paths rules, filters, target paths,
@@ -794,6 +852,12 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
 * `MiSTer` replaced, `.MiSTer.old` written, restart through init with Main
   running, and no `load_core` before it.
 * The clock wait on a cold boot without RTC.
+* The Sinden driver's step: with a Sinden plugged once, START UPDATE
+  installs `/media/fat/misterstation/sinden-driver` (or, while sinden-ui
+  is private, with `MISTERSTATION_SINDEN_DRIVER_LOCK` and
+  `MISTERSTATION_SINDEN_DRIVER_RELEASES` pointing at a copy on the card),
+  the next update says it is up to date, and a plugged gun's driver is
+  restarted on the new program.
 * The Linux update on a sacrificial card, both partition layouts: peak
   memory with Main idle on the menu core, the loop mount of the new image,
   the u-boot read-back through `BLKFLSBUF`, the boot after the restart.
@@ -812,3 +876,4 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
 [^release]: MiSTer Linux release 260912 (updateboot, linux.img)
 [^main-fpga]: Main_MiSTer fpga_io.cpp (app_restart, reboot)
 [^sinden-cores]: misterstation-sinden-cores README (the Sinden cores database)
+[^sinden-releasing]: sinden-driver (private): releasing, driver.lock (docs/releasing.md)
