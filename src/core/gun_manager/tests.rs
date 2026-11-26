@@ -34,14 +34,18 @@ fn gun(index: usize) -> Gun {
         devnode: format!("/dev/input/event{index}"),
         need_borders: true,
         data: GunData::default(),
-        x_range: AxisRange {
-            minimum: 0,
-            maximum: 1000,
-        },
-        y_range: AxisRange {
-            minimum: -500,
-            maximum: 500,
-        },
+        inputs: vec![GunInput {
+            devnode: format!("/dev/input/event{index}"),
+            x_range: AxisRange {
+                minimum: 0,
+                maximum: 1000,
+            },
+            y_range: AxisRange {
+                minimum: -500,
+                maximum: 500,
+            },
+        }],
+        joy_held: 0,
         last_tick: None,
         is_calibrating: false,
     }
@@ -539,6 +543,134 @@ fn a_raw_sinden_is_one_gun_whatever_its_number_of_nodes() {
 
     set_test_opener(None);
     sysfs::set_test_root(None);
+}
+
+/// Opens a raw Sinden's mouse (`event4`, 0 to 32767) and joystick
+/// (`event12`, 0 to 65535) nodes, at the screen's center.
+fn sinden_open(devnode: &str) -> Option<OpenedGun> {
+    let max = if devnode.ends_with("event12") {
+        65535
+    } else {
+        32767
+    };
+    let range = AxisRange {
+        minimum: 0,
+        maximum: max,
+    };
+    Some(OpenedGun {
+        fd: OwnedFd::from(crate::core::sys::EventFd::new().unwrap()),
+        name: "SindenLightgun".to_owned(),
+        x_range: range,
+        y_range: range,
+        x: max / 2,
+        y: max / 2,
+    })
+}
+
+/// A raw Sinden is read from its mouse and joystick nodes, whichever mode
+/// the driver set: each node's position on its own range, the joystick
+/// mode's buttons as the mouse mode's (trigger and back as mouse buttons
+/// 1 and 3, front right Start, rear right Select, the d-pad).
+#[test]
+fn a_raw_sinden_is_read_from_its_mouse_and_joystick_nodes() {
+    let _home = TempHome::new();
+    let tree = tempfile::tempdir().unwrap();
+    let root = tree.path();
+    raw_sinden(
+        root,
+        "usb1/1-1",
+        (0x16c0, 0x0f38),
+        &[(3, false), (4, true), (12, true)],
+    );
+    sysfs::set_test_root(Some(root.to_path_buf()));
+    set_test_opener(Some(sinden_open));
+    input_manager::init(Box::new(NoDevices));
+    let list = guns();
+    assert_eq!(list.len(), 1);
+    let nodes: Vec<&str> = list[0]
+        .inputs()
+        .iter()
+        .map(|i| i.devnode.as_str())
+        .collect();
+    assert_eq!(nodes, ["/dev/input/event4", "/dev/input/event12"]);
+    // one reader for both nodes
+    assert!(with(|s| s.reader.is_some()));
+
+    let log = Rc::new(RefCell::new(Vec::new()));
+    window::push_gui(gui_component::as_ref(&gui_component::make(Recorder {
+        base: GuiComponentBase::new(),
+        log: log.clone(),
+    })));
+    let pos = || {
+        let g = &guns()[0];
+        (g.data.x, g.data.y)
+    };
+    // mouse mode: the mouse node
+    on_events(vec![(
+        "/dev/input/event4".to_owned(),
+        Some(vec![abs(ABS_X, 32767), abs(ABS_Y, 0)]),
+    )]);
+    assert_eq!(pos(), (1.0, 0.0));
+    // joystick mode: the joystick node, on its own range
+    on_events(vec![(
+        "/dev/input/event12".to_owned(),
+        Some(vec![abs(ABS_X, 0), abs(ABS_Y, 65535)]),
+    )]);
+    assert_eq!(pos(), (0.0, 1.0));
+    let _ = std::mem::take(&mut *log.borrow_mut());
+    let joy = |code: u16, value: i32| {
+        on_events(vec![(
+            "/dev/input/event12".to_owned(),
+            Some(vec![key(code, value)]),
+        )]);
+    };
+    // trigger: confirm; pump then front left held, released one by one:
+    // one back press, released with the last
+    joy(0x120, 1);
+    joy(0x120, 0);
+    joy(0x121, 1);
+    joy(0x122, 1);
+    joy(0x121, 0);
+    assert!(guns()[0].data.joy_back);
+    joy(0x122, 0);
+    // front right Start, rear right Select, the d-pad
+    joy(0x123, 1);
+    joy(0x125, 1);
+    joy(0x126, 1);
+    joy(0x129, 1);
+    assert_eq!(
+        *log.borrow(),
+        [
+            "Button 1 1=a",
+            "Button 1 0=a",
+            "Button 3 1=b",
+            "Button 3 0=b",
+            "Button 274 1=start",
+            "Button 257 1=select",
+            "Button 261 1=up",
+            "Button 264 1=right",
+        ]
+    );
+
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    drop(input_manager::deinit());
+    set_test_opener(None);
+    sysfs::set_test_root(None);
+}
+
+/// A joystick button is a Sinden's only: another gun's `BTN_TRIGGER` is
+/// not read as one.
+#[test]
+fn joystick_buttons_are_a_sinden_s_only() {
+    let t0 = Instant::now();
+    let mut sinden = gun(0);
+    sinden.apply(&[key(0x120, 1), key(0x126, 1)], t0);
+    assert!(sinden.data.joy_ok && sinden.data.dpad_up);
+    let mut other = gun(1);
+    other.need_borders = false;
+    other.apply(&[key(0x120, 1), key(0x126, 1)], t0);
+    assert!(!other.data.joy_ok && !other.data.dpad_up);
 }
 
 #[test]

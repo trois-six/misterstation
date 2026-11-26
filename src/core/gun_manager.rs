@@ -14,6 +14,11 @@
 //!   ([`DEVICE_GUN`]); the trigger (`BTN_LEFT`) and the second button
 //!   (`BTN_RIGHT`) are the mouse's buttons 1 and 3 (confirm and back), as
 //!   SDL reports them for Batocera;
+//! * a raw Sinden is read from its mouse and its joystick nodes (the
+//!   driver's mode sets which one reports); in joystick mode its buttons
+//!   1 to 10 take the same roles (trigger confirm, the off screen trigger,
+//!   pump and left side buttons back, front right Start, rear right
+//!   Select, the d-pad), sent by the gun manager on every platform;
 //! * a crosshair (`:/gun.png`) is drawn where it aims, tinted per gun when
 //!   there are several, hidden 5 s after its last move or button;
 //! * `KEY_CONFIG` (the Sinden's calibration) shows "CALIBRATING GUN";
@@ -57,7 +62,7 @@ use super::components::text_component::TextComponent;
 use super::gui_component::GuiComponent;
 use super::input_config::{DEVICE_GUN, Input, InputType};
 use super::input_manager;
-use super::input_manager::sysfs;
+use super::input_manager::{light_guns, sysfs};
 use super::math::{Transform, Vec2};
 use super::renderer::{self, Vertex};
 use super::resources::font::{Alignment, Font, font_size_medium};
@@ -137,6 +142,13 @@ pub struct GunData {
     pub dpad_down: bool,
     pub dpad_left: bool,
     pub dpad_right: bool,
+    /// A Sinden in joystick mode: its trigger, mouse button 1 (confirm)
+    /// where it aims, sent by the gun manager on every platform (SDL
+    /// reports a gun's mouse buttons only).
+    pub joy_ok: bool,
+    /// A Sinden in joystick mode: its back buttons (off screen trigger and
+    /// pump, front left, rear left), mouse button 3 (back).
+    pub joy_back: bool,
 }
 
 /// What a burst of events asked about calibration (`readGunEvents`'s
@@ -147,31 +159,155 @@ pub enum Calibration {
     Stop,
 }
 
+/// One event node a gun is read from, with its axes' ranges.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GunInput {
+    /// `/dev/input/eventN`.
+    pub devnode: String,
+    pub x_range: AxisRange,
+    pub y_range: AxisRange,
+}
+
 /// `Gun`.
 #[derive(Debug, Clone)]
 pub struct Gun {
     pub index: usize,
     pub name: String,
-    /// `/dev/input/eventN`.
+    /// `/dev/input/eventN`: the gun's first node, which names it.
     pub devnode: String,
     /// A Sinden: draw the white border it needs.
     pub need_borders: bool,
     pub data: GunData,
-    x_range: AxisRange,
-    y_range: AxisRange,
+    /// The nodes read, `devnode` first: one, but a raw Sinden's mouse and
+    /// joystick nodes (whichever mode the driver set, the gun reports on
+    /// one of them).
+    inputs: Vec<GunInput>,
+    /// The joystick buttons of a Sinden in joystick mode held, bit `n` for
+    /// button `n + 1` ([`light_guns::SINDEN_JOYSTICK_BUTTONS`]).
+    joy_held: u16,
     last_tick: Option<Instant>,
     is_calibrating: bool,
 }
 
+/// What a Sinden's joystick-mode button does in the menus (the trigger
+/// confirms; the off screen trigger, the pump and the left side buttons go
+/// back; front right is Start and rear right Select, as in Main_MiSTer's
+/// menu map; the d-pad moves). The mouse mode gives the same buttons the
+/// same roles where Sinden's default `Button*` keys allow it (left click,
+/// right click, middle click as Start, the arrows), see the porting notes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum JoyRole {
+    Ok,
+    Back,
+    Start,
+    Select,
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+const fn joy_role(button: light_guns::SindenButton) -> JoyRole {
+    use light_guns::SindenButton as B;
+    match button {
+        B::Trigger => JoyRole::Ok,
+        B::TriggerOffscreen | B::FrontLeft | B::RearLeft => JoyRole::Back,
+        B::FrontRight => JoyRole::Start,
+        B::RearRight => JoyRole::Select,
+        B::Up => JoyRole::Up,
+        B::Down => JoyRole::Down,
+        B::Left => JoyRole::Left,
+        B::Right => JoyRole::Right,
+    }
+}
+
 impl Gun {
-    /// `readGunEvents` and `updateGunPosition`: applies a burst of events.
+    /// `readGunEvents` and `updateGunPosition`: applies a burst of events
+    /// of the gun's first node.
     pub fn apply(&mut self, events: &[RawEvent], now: Instant) -> Option<Calibration> {
+        let ranges = self.inputs.first().map(|i| (i.x_range, i.y_range));
+        self.apply_ranged(events, ranges, now)
+    }
+
+    /// [`Self::apply`] for the events of the gun's node `devnode`.
+    pub fn apply_from(
+        &mut self,
+        devnode: &str,
+        events: &[RawEvent],
+        now: Instant,
+    ) -> Option<Calibration> {
+        let ranges = self
+            .inputs
+            .iter()
+            .find(|i| i.devnode == devnode)
+            .map(|i| (i.x_range, i.y_range));
+        self.apply_ranged(events, ranges, now)
+    }
+
+    /// Whether `devnode` is one of the gun's nodes.
+    pub fn reads(&self, devnode: &str) -> bool {
+        self.inputs.iter().any(|i| i.devnode == devnode)
+    }
+
+    /// The gun's nodes, `devnode` first.
+    pub fn inputs(&self) -> &[GunInput] {
+        &self.inputs
+    }
+
+    /// A Sinden's joystick-mode button pressed or released: the held
+    /// buttons, then the roles they give.
+    fn apply_joystick_button(&mut self, button: light_guns::SindenButton, code: u16, down: bool) {
+        let Some(index) = light_guns::SINDEN_JOYSTICK_BUTTONS
+            .iter()
+            .position(|&(c, _)| c == code)
+        else {
+            return;
+        };
+        let bit = 1u16 << index;
+        if down {
+            self.joy_held |= bit;
+        } else {
+            self.joy_held &= !bit;
+        }
+        let role = joy_role(button);
+        // a role held while any of its buttons is
+        let held = light_guns::SINDEN_JOYSTICK_BUTTONS
+            .iter()
+            .enumerate()
+            .any(|(i, &(_, b))| self.joy_held & (1 << i) != 0 && joy_role(b) == role);
+        let d = &mut self.data;
+        let field = match role {
+            JoyRole::Ok => &mut d.joy_ok,
+            JoyRole::Back => &mut d.joy_back,
+            JoyRole::Start => &mut d.start,
+            JoyRole::Select => &mut d.select,
+            JoyRole::Up => &mut d.dpad_up,
+            JoyRole::Down => &mut d.dpad_down,
+            JoyRole::Left => &mut d.dpad_left,
+            JoyRole::Right => &mut d.dpad_right,
+        };
+        *field = held;
+    }
+
+    fn apply_ranged(
+        &mut self,
+        events: &[RawEvent],
+        ranges: Option<(AxisRange, AxisRange)>,
+        now: Instant,
+    ) -> Option<Calibration> {
         let mut calibration = None;
         for ev in events {
             match ev.kind {
                 EV_KEY => {
                     self.last_tick = Some(now);
                     let down = ev.value != 0;
+                    // a Sinden (the gun needing the border) in joystick mode
+                    if self.need_borders
+                        && let Some(button) = light_guns::sinden_joystick_button(ev.code)
+                    {
+                        self.apply_joystick_button(button, ev.code, down);
+                        continue;
+                    }
                     match ev.code {
                         KEY_CONFIG => {
                             // starting / stopping calibration
@@ -194,10 +330,13 @@ impl Gun {
                     }
                 }
                 EV_ABS if ev.code == ABS_X || ev.code == ABS_Y => {
+                    let Some((x_range, y_range)) = ranges else {
+                        continue;
+                    };
                     let (pos, range) = if ev.code == ABS_X {
-                        (&mut self.data.x, self.x_range)
+                        (&mut self.data.x, x_range)
                     } else {
-                        (&mut self.data.y, self.y_range)
+                        (&mut self.data.y, y_range)
                     };
                     let value = range.normalize(ev.value);
                     if value != *pos {
@@ -407,12 +546,19 @@ pub fn main_guns() -> Vec<sysfs::MainGun> {
     guns
 }
 
-/// What a scan found: the event nodes of the guns (with whether they
-/// need the border) and the USB devices of the Sinden guns (whose driver
-/// runs while they are plugged).
+/// A gun a scan found: its event nodes (the one naming it first) and
+/// whether it needs the border.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct FoundGun {
+    nodes: Vec<String>,
+    need_borders: bool,
+}
+
+/// What a scan found: the guns and the USB devices of the Sinden guns
+/// (whose driver runs while they are plugged).
 #[derive(Default)]
 struct Found {
-    guns: Vec<(String, bool)>,
+    guns: Vec<FoundGun>,
     #[cfg(feature = "sinden")]
     sindens: Vec<std::path::PathBuf>,
 }
@@ -436,7 +582,9 @@ struct DeviceNode {
 /// rules do (`sysfs::gun_node`). A raw gun is several event nodes
 /// (keyboard, mouse, joystick) of one USB device: it is one gun, udev's
 /// node if it marks one, else its first node (by event number) that aims
-/// (absolute X and Y axes, not a node Batocera disables).
+/// (absolute X and Y axes, not a node Batocera disables). A raw Sinden is
+/// read from every node that aims (its mouse and its joystick: the driver
+/// sets which one reports, see the porting notes).
 fn candidates() -> Found {
     let mut found = Found::default();
     let Ok(entries) = std::fs::read_dir(sysfs::class_input_dir()) else {
@@ -471,7 +619,10 @@ fn candidates() -> Found {
             sysfs::GunNode::Udev { .. } => None,
         };
         if marked || (usb.is_none() && aims) {
-            found.guns.push((devnode.clone(), node.need_borders()));
+            found.guns.push(FoundGun {
+                nodes: vec![devnode.clone()],
+                need_borders: node.need_borders(),
+            });
         }
         if let Some(usb) = usb
             && let Ok(number) = name["event".len()..].parse()
@@ -503,10 +654,18 @@ fn candidates() -> Found {
         if need_borders {
             sindens.push(&node.usb);
         }
-        if !nodes().any(|n| n.marked)
-            && let Some(gun) = nodes().find(|n| n.aims)
-        {
-            found.guns.push((gun.devnode.clone(), need_borders));
+        if !nodes().any(|n| n.marked) {
+            // a Sinden: every node that aims; another gun: the first
+            let aiming = nodes()
+                .filter(|n| n.aims)
+                .take(if need_borders { usize::MAX } else { 1 });
+            let gun: Vec<String> = aiming.map(|n| n.devnode.clone()).collect();
+            if !gun.is_empty() {
+                found.guns.push(FoundGun {
+                    nodes: gun,
+                    need_borders,
+                });
+            }
         }
     }
     #[cfg(feature = "sinden")]
@@ -545,7 +704,7 @@ fn scan(notify: bool) {
     let removed: Vec<Gun> = with(|s| {
         let (gone, kept): (Vec<Gun>, Vec<Gun>) = std::mem::take(&mut s.guns)
             .into_iter()
-            .partition(|g| !found.iter().any(|(d, _)| *d == g.devnode));
+            .partition(|g| !found.iter().any(|f| f.nodes.contains(&g.devnode)));
         s.guns = kept;
         gone
     });
@@ -561,35 +720,56 @@ fn scan(notify: bool) {
     let opener = opener();
     let mut opened: Vec<(String, OwnedFd)> = Vec::new();
     let mut sinden_added = false;
-    for (devnode, need_borders) in found {
-        if with(|s| s.guns.iter().any(|g| g.devnode == devnode)) {
+    for FoundGun {
+        nodes,
+        need_borders,
+    } in found
+    {
+        if with(|s| s.guns.iter().any(|g| nodes.contains(&g.devnode))) {
             continue;
         }
-        let Some(gun) = opener(&devnode) else {
+        // the nodes that open; the first one names the gun
+        let mut first: Option<OpenedGun> = None;
+        let mut inputs = Vec::with_capacity(nodes.len());
+        for devnode in nodes {
+            let Some(gun) = opener(&devnode) else {
+                continue;
+            };
+            inputs.push(GunInput {
+                devnode: devnode.clone(),
+                x_range: gun.x_range,
+                y_range: gun.y_range,
+            });
+            if first.is_none() {
+                first = Some(gun);
+            } else {
+                opened.push((devnode, gun.fd));
+            }
+        }
+        let Some(gun) = first else {
             continue;
         };
+        let devnode = inputs[0].devnode.clone();
         log::info!("Gun found at {devnode}");
         changed = true;
         if notify {
             notify_gun(&gun.name, "connected");
         }
-        let mut new_gun = Gun {
+        let new_gun = Gun {
             index: 0,
             name: gun.name,
             devnode: devnode.clone(),
             need_borders,
             data: GunData {
-                x: -1.0,
-                y: -1.0,
+                x: inputs[0].x_range.normalize(gun.x),
+                y: inputs[0].y_range.normalize(gun.y),
                 ..GunData::default()
             },
-            x_range: gun.x_range,
-            y_range: gun.y_range,
+            inputs,
+            joy_held: 0,
             last_tick: Some(Instant::now()),
             is_calibrating: false,
         };
-        new_gun.data.x = new_gun.x_range.normalize(gun.x);
-        new_gun.data.y = new_gun.y_range.normalize(gun.y);
         with(|s| s.guns.push(new_gun));
         opened.push((devnode, gun.fd));
         sinden_added |= need_borders;
@@ -690,7 +870,12 @@ fn open_device(devnode: &str) -> Option<OpenedGun> {
 fn restart_reader(opened: Vec<(String, OwnedFd)>) {
     let old = with(|s| s.reader.take());
     let mut fds = old.map(Reader::stop_and_take).unwrap_or_default();
-    let present: Vec<String> = with(|s| s.guns.iter().map(|g| g.devnode.clone()).collect());
+    let present: Vec<String> = with(|s| {
+        s.guns
+            .iter()
+            .flat_map(|g| g.inputs.iter().map(|i| i.devnode.clone()))
+            .collect()
+    });
     fds.retain(|(d, _)| present.contains(d));
     fds.extend(opened);
     if fds.is_empty() {
@@ -829,7 +1014,7 @@ pub fn on_events(batch: Vec<(String, Option<Vec<RawEvent>>)>) {
         let Some(events) = events else {
             // the device went away
             let gun = with(|s| {
-                let i = s.guns.iter().position(|g| g.devnode == devnode)?;
+                let i = s.guns.iter().position(|g| g.reads(&devnode))?;
                 Some(s.guns.remove(i))
             });
             if let Some(gun) = gun {
@@ -843,9 +1028,9 @@ pub fn on_events(batch: Vec<(String, Option<Vec<RawEvent>>)>) {
         // two inputs (Batocera compared the states once per frame)
         for ev in events {
             let Some((old, new)) = with(|s| {
-                let gun = s.guns.iter_mut().find(|g| g.devnode == devnode)?;
+                let gun = s.guns.iter_mut().find(|g| g.reads(&devnode))?;
                 let old = gun.data;
-                if let Some(c) = gun.apply(&[ev], now) {
+                if let Some(c) = gun.apply_from(&devnode, &[ev], now) {
                     calibration = Some(c);
                 }
                 Some((old, gun.data))
@@ -909,17 +1094,18 @@ pub fn send_inputs(old: &GunData, new: &GunData) {
     }
     // SDL reports the trigger and the second button as mouse buttons 1 and
     // 3 where the gun aims (`processMouseButton`, then `DEVICE_MOUSE`
-    // inputs); here the gun manager does when the platform does not
-    if input_manager::platform_reports_gun_buttons() {
-        return;
-    }
+    // inputs); here the gun manager does when the platform does not, and
+    // always for a Sinden in joystick mode (no mouse button for SDL)
+    let mouse = !input_manager::platform_reports_gun_buttons();
     let (w, h) = crate::core::mouse::window_size();
     let (x, y) = ((new.x * w as f32) as i32, (new.y * h as f32) as i32);
-    for (was, is, button) in [
-        (old.l_button, new.l_button, 1),
-        (old.r_button, new.r_button, 3),
+    for (was, is, button, sent) in [
+        (old.l_button, new.l_button, 1, mouse),
+        (old.r_button, new.r_button, 3, mouse),
+        (old.joy_ok, new.joy_ok, 1, true),
+        (old.joy_back, new.joy_back, 3, true),
     ] {
-        if was != is {
+        if sent && was != is {
             input_manager::parse_mouse_button(button, is, x, y);
         }
     }
@@ -1220,7 +1406,7 @@ pub fn render_overlays(transform: &Transform, screensaver_shown: bool) {
             let color = aim_color(
                 gun.index,
                 guns.len(),
-                gun.data.l_button || gun.data.r_button,
+                gun.data.l_button || gun.data.r_button || gun.data.joy_ok || gun.data.joy_back,
             );
             let vertices = [
                 Vertex::new(Vec2::new(tl.x, tl.y), Vec2::new(0.0, 0.0), color),

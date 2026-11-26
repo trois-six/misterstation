@@ -716,6 +716,47 @@ fn device_added_and_removed() {
     drop(deinit());
 }
 
+/// A Sinden's joystick (its joystick mode) is the gun manager's light gun,
+/// not a pad: closed at once, no player, no toast, no configuration, and
+/// its buttons reach nobody as a pad's; on a hotplug too.
+#[test]
+fn a_sinden_s_joystick_is_not_a_pad() {
+    let _home = test_home_lock();
+    let _dir = home(Some(&es_input_cfg()));
+    let sinden = |instance_id| JoystickInfo {
+        instance_id,
+        name: "SindenLightgun".to_owned(),
+        guid: "03000000c01600003f0f000001010000".to_owned(),
+        num_axes: 2,
+        num_buttons: 32,
+        num_hats: 0,
+        vendor: 0x16c0,
+        product: 0x0f38,
+    };
+    let (source, log) = FakeSource::new(vec![sinden(0), xbox(1)], vec![]);
+    init(source);
+    let rec = push_recorder();
+    assert_eq!(log.borrow().opened, [0, 1]);
+    assert_eq!(log.borrow().closed, [0]);
+    assert_eq!(get_num_joysticks(), 1);
+    assert!(get_input_config_by_device(0).is_none());
+    parse_event(&Event::JoyButtonDown {
+        which: 0,
+        button: 0,
+    });
+    assert!(take(&rec).is_empty());
+    // plugged later: no toast
+    let _ = window::take_posted();
+    assert!(parse_event(&Event::JoyDeviceAdded { device_index: 0 }));
+    assert_eq!(log.borrow().closed, [0, 0]);
+    assert!(window::take_posted().is_none_or(|p| p.messages.is_empty()));
+    assert_eq!(get_num_joysticks(), 1);
+
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    drop(deinit());
+}
+
 #[test]
 fn default_keyboard_config() {
     let _home = test_home_lock();

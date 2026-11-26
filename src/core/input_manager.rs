@@ -288,6 +288,26 @@ fn add_joystick_by_device_index(id: i32) -> Option<(String, bool)> {
         return None;
     };
 
+    // a Sinden's joystick (its joystick mode) is the gun manager's light
+    // gun, not a pad: no player, no toast, no configuration (Main_MiSTer's
+    // menu map for the gun would make it one); outside a Batocera
+    // installation, whose rules make the gun's raw nodes a virtual gun
+    if light_guns::is_sinden_ids(joy.vendor, joy.product)
+        && !crate::core::installation::is_batocera()
+    {
+        log::info!(
+            "Joystick '{}' (device index: {id}) is a Sinden light gun: left to the gun manager",
+            joy.name
+        );
+        let joy_id = joy.instance_id;
+        with(|s| {
+            if let Some(events) = s.events.as_mut() {
+                events.close_joystick(joy_id);
+            }
+        });
+        return None;
+    }
+
     // add it to our list so we can close it again later
     let joy_id = joy.instance_id;
 

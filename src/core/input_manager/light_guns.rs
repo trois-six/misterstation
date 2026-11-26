@@ -449,6 +449,79 @@ pub fn find(device: &InputDevice, setting: impl Fn(&str) -> String) -> Option<Gu
     })
 }
 
+/// Whether `vendor:product` are a Sinden's USB ids (Main_MiSTer's rule,
+/// [`FAMILIES`]): every event node of the gun has them (its mouse,
+/// keyboard and joystick interfaces).
+#[must_use]
+pub fn is_sinden_ids(vendor: u16, product: u16) -> bool {
+    let device = InputDevice {
+        vendor,
+        product,
+        ..InputDevice::default()
+    };
+    FAMILIES
+        .iter()
+        .filter(|f| f.kind == GunKind::Sinden)
+        .any(|f| f.ids.iter().any(|r| r.matches(&device)))
+}
+
+/// How a Sinden reports itself, the driver's `Joystick` key (per player:
+/// `JoystickP2`), sent to the gun at the handshake.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SindenMode {
+    /// Sinden's default: the position on its absolute mouse (0 to 32767),
+    /// the buttons as mouse buttons and keyboard keys (`Button*` keys:
+    /// trigger left click, pump and front left right click, front right
+    /// middle click, rear left `1`, rear right `5`, the d-pad the arrows).
+    MouseKeyboard,
+    /// The position on its joystick's X and Y (0 to 65535), the buttons as
+    /// joystick buttons 1 to 10 (`JoystickModeButton*` keys, see
+    /// [`SINDEN_JOYSTICK_BUTTONS`]).
+    Joystick,
+}
+
+/// What a Sinden button does, by its role in MiSTerStation and in
+/// Main_MiSTer's maps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SindenButton {
+    Trigger,
+    /// The trigger pulled off screen, and the pump action.
+    TriggerOffscreen,
+    FrontLeft,
+    FrontRight,
+    RearLeft,
+    RearRight,
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// The evdev codes of a Sinden in joystick mode with Sinden's default
+/// `JoystickModeButton*` keys (joystick button `N` is `0x11f + N`, checked
+/// on the board on 2026-11-23): buttons 1 to 10.
+pub const SINDEN_JOYSTICK_BUTTONS: [(u16, SindenButton); 10] = [
+    (0x120, SindenButton::Trigger),
+    (0x121, SindenButton::TriggerOffscreen),
+    (0x122, SindenButton::FrontLeft),
+    (0x123, SindenButton::FrontRight),
+    (0x124, SindenButton::RearLeft),
+    (0x125, SindenButton::RearRight),
+    (0x126, SindenButton::Up),
+    (0x127, SindenButton::Down),
+    (0x128, SindenButton::Left),
+    (0x129, SindenButton::Right),
+];
+
+/// The button of a Sinden's joystick-mode code, if it is one.
+#[must_use]
+pub fn sinden_joystick_button(code: u16) -> Option<SindenButton> {
+    SINDEN_JOYSTICK_BUTTONS
+        .iter()
+        .find(|(c, _)| *c == code)
+        .map(|&(_, b)| b)
+}
+
 /// udev's glob (`fnmatch`) for the patterns of the rules: `*` any text,
 /// `[a-b]` one character of a range, any other character itself.
 #[must_use]
