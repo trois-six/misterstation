@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T23:59:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -438,7 +438,7 @@ The main menu's CONTROLLER SETTINGS (after CONFIGURE INPUT) opens
 
 | Group | Rows |
 |---|---|
-| SETTINGS | CONTROLLER MAPPING (message, device detection, then back to a rebuilt menu); SINDEN GUN SETTINGS when a Sinden is plugged: BORDER SIZE, MODE, COLOR, RATIO, CAMERA CONTRAST, CAMERA BRIGHTNESS, CAMERA EXPOSURE, RECOIL (below); NAVIGATE THE MENUS WITH A LIGHT GUN when a gun is plugged ([below](#navigating-the-menus-with-a-light-gun)) |
+| SETTINGS | CONTROLLER MAPPING (message, device detection, then back to a rebuilt menu); SINDEN GUN SETTINGS when a Sinden is plugged: BORDER SIZE, MODE, COLOR, RATIO, CAMERA CONTRAST, CAMERA BRIGHTNESS, CAMERA EXPOSURE, RECOIL (below), then MiSTerStation's AIMED-AWAY DELAY while a Sinden driver answers; NAVIGATE THE MENUS WITH A LIGHT GUN when a gun is plugged ([below](#navigating-the-menus-with-a-light-gun)) |
 | BLUETOOTH | BLUETOOTH DEVICES, when the MiSTer system menus provide Bluetooth (`menu_stubs::mister_bluetooth`) |
 | DISPLAY OPTIONS | SHOW CONTROLLER NOTIFICATIONS, SHOW CONTROLLER ACTIVITY, SHOW CONTROLLER BATTERY LEVEL, SHOW GUN NOTIFICATIONS, DRAW GUN CROSSHAIR |
 | PLAYER ASSIGNMENTS | P1'S CONTROLLER ... P8'S CONTROLLER: "default" or a configured pad, `#<device index> <name>` (as Batocera: no battery level, it is in the activity bar) |
@@ -493,6 +493,34 @@ API:
   default buttons);
 * with no driver program installed (`core::sinden::Phase::NotInstalled`),
   a SINDEN DRIVER row says NOT INSTALLED; the values are only kept.
+
+**AIMED-AWAY DELAY** is a MiSTerStation addition, not Batocera's (its
+Sinden software has no such key; never on a Batocera installation). It
+needs `sinden-driver` 0.2.3 or later, whose `AimedAwayDelay` key is the
+time without the screen in sight (no border, or the aim off the screen)
+before the driver takes a gun for aimed away and decodes a frame each
+quarter second only, to spare the CPU; a position, a trigger press, a
+button change or a calibration brings the full rate back. The row has no
+MiSTerStation setting: the driver's file is the truth.
+
+* shown only while a driver answers (`get_config` when the menu opens,
+  the request the other rows use), after RECOIL, with a description
+  line; choices NEVER (`0`), 2 S, 5 S (the driver's default), 10 S,
+  20 S, 30 S; the driver's value matched as a number, a value of the
+  file without a choice shown in its place as the file has it (`7.5`
+  as 7.5 S, so the menu never changes it unasked), a value the driver
+  does not take (negative, unreadable) shown as its default, 5 S;
+* a different choice when the menu closes is sent with `set_config` on
+  the short-lived thread, in the same request as the other rows changed
+  (one restart of the guns);
+* a driver older than 0.2.3 does not report the key (`get_config`
+  reports every key the driver reads, and only the file's other keys);
+  its `set_config` would accept the key (any well-formed key), write it
+  into the file and restart the guns for nothing, so the row is then a
+  plain label saying NEEDS DRIVER 0.2.3 and sends nothing;
+* without a driver answering (not installed, starting, failed) the row
+  is not there (SINDEN DRIVER says NOT INSTALLED when the program is
+  missing).
 
 * Fixed (this port's bug): BORDER RATIO used to be a plain row, so
   changing it on a Batocera installation never ran the remap script,
@@ -703,7 +731,12 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   border size nor with nothing changed; the driver's keys of each row
   (never a button key) and the choice shown for the driver's values; the
   menu with the fake Sinden driver (its values read, a change sent, the
-  NOT INSTALLED row without a program); NAVIGATE THE MENUS WITH A LIGHT
+  NOT INSTALLED row without a program); AIMED-AWAY DELAY's choices for
+  the driver's value (as numbers, a value without a choice kept, the
+  default for a value the driver does not take) and the row with the
+  fake driver (the file's 7.5 shown, nothing sent when unchanged, 10 s
+  and NEVER written, NEEDS DRIVER 0.2.3 with an older driver, no row
+  without the program); NAVIGATE THE MENUS WITH A LIGHT
   GUN shown only with a gun, under SINDEN GUN SETTINGS, saved and taken
   by the gun manager.
 * `input_manager`: a Sinden's joystick is closed, never a pad (at

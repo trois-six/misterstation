@@ -4,7 +4,7 @@ title: "Sinden light gun driver"
 description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T23:59:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -93,7 +93,7 @@ marks a Sinden seen (`core::sinden::ever_seen`, for the updater).
 | `src/core/sinden/protocol.rs` | the control API's JSON lines (requests, status, configuration) and the driver's log lines |
 | `src/core/sinden/fake.rs` | tests: a fake driver (the test binary run again) |
 | `src/core/gun_manager.rs`, `src/core/input_manager/sysfs.rs` | recognise a Sinden by its USB identifiers, one gun per Sinden, in every build; the gun manager calls `sinden::sync` with the Sindens' USB devices at each scan |
-| `src/app/guis/gui_controllers_settings.rs` | SINDEN GUN SETTINGS through `get_config` / `set_config`, the NOT INSTALLED row |
+| `src/app/guis/gui_controllers_settings.rs` | SINDEN GUN SETTINGS through `get_config` / `set_config`, the NOT INSTALLED row, AIMED-AWAY DELAY (`AimedAwayDelay`, driver 0.2.3 or later) |
 | `src/app/mister/system/update/sinden_driver.rs` | the MiSTer updater's step installing and updating the program ([updater notes](mister-system-update.md), "The Sinden driver") |
 
 ### Detection (unchanged)
@@ -216,9 +216,14 @@ allocation while no Sinden is plugged.
 
 ### While the gun is aimed away
 
-The driver takes a gun for aimed away after 150 processed frames in a
-row that gave no position (no border, or the aim off the screen): 5 s in
-the medium mode with a camera at 60 frames a second. While the trigger
+The driver takes a gun for aimed away after `AimedAwayDelay` seconds of
+processed frames that gave no position (no border, or the aim off the
+screen): 5 s by default, `0` never, measured with the frames' times since
+driver 0.2.3 (150 processed frames before). MiSTerStation's AIMED-AWAY
+DELAY row in SINDEN GUN SETTINGS sets it (NEVER, 2, 5, 10, 20, 30 s; a
+MiSTerStation addition, not Batocera's; an older driver gets nothing and
+the row says NEEDS DRIVER 0.2.3, see the [input
+notes](batocera-input.md)). While the trigger
 and the buttons are idle, one frame is decoded each quarter second; a
 trigger press, a button change, a calibration or the first frame giving
 a position brings the full rate back at once. A gun lying on a table
