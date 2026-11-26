@@ -655,6 +655,12 @@ pub fn queue_motion(x: i32, y: i32, touch_screen: bool) {
     frame_elision::request();
 }
 
+/// Tests: the motion [`queue_motion`] recorded, taken.
+#[cfg(test)]
+pub(crate) fn take_queued_motion() -> Option<(i32, i32, bool)> {
+    with(|s| s.pending_motion.take())
+}
+
 /// Dispatches the motion [`queue_motion`] recorded.
 pub fn flush_motion() {
     if let Some((x, y, touch)) = with(|s| s.pending_motion.take()) {

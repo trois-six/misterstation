@@ -19,6 +19,8 @@
 //!   1 to 10 take the same roles (trigger confirm, the off screen trigger,
 //!   pump and left side buttons back, front right Start, rear right
 //!   Select, the d-pad), sent by the gun manager on every platform;
+//! * `GunMenuNavigation` ([`MENU_NAVIGATION`], on by default, the owner's
+//!   decision) off: the guns neither move the pointer nor send inputs;
 //! * a crosshair (`:/gun.png`) is drawn where it aims, tinted per gun when
 //!   there are several, hidden 5 s after its last move or button;
 //! * `KEY_CONFIG` (the Sinden's calibration) shows "CALIBRATING GUN";
@@ -424,6 +426,9 @@ struct State {
     /// `controllers.guns.bordersmode`, read at the scan and when the
     /// menu changes it (Batocera reads it every frame).
     borders_mode: String,
+    /// `GunMenuNavigation`: the guns move the pointer and send inputs
+    /// (read with the border mode).
+    menu_navigation: bool,
     /// The border in use ([`render_borders`]).
     border: Option<BorderCache>,
     #[cfg(test)]
@@ -503,11 +508,28 @@ pub fn rescan_if_requested() {
     }
 }
 
-/// Reads the settings the drawing uses (the Sinden border mode); called by
-/// the menu that changes them.
+/// Reads the settings the drawing and the inputs use (the Sinden border
+/// mode, `GunMenuNavigation`); called by the menu that changes them.
 pub fn reload_settings() {
     let mode = system_conf::get("controllers.guns.bordersmode");
-    with(|s| s.borders_mode = mode);
+    let navigation = settings::get_bool(MENU_NAVIGATION);
+    with(|s| {
+        s.borders_mode = mode;
+        s.menu_navigation = navigation;
+    });
+}
+
+/// The setting letting the light guns navigate the menus (on by default):
+/// off, a gun neither moves the pointer nor sends inputs, its crosshair
+/// still drawn (`DrawGunCrosshair`). Not Batocera's: the owner's decision
+/// (see the porting notes).
+pub const MENU_NAVIGATION: &str = "GunMenuNavigation";
+
+/// Whether the guns navigate the menus ([`MENU_NAVIGATION`], as last read
+/// by [`reload_settings`]).
+#[must_use]
+pub fn menu_navigation() -> bool {
+    with(|s| s.menu_navigation)
 }
 
 /// The guns (Batocera's `getGuns`).
@@ -1029,6 +1051,8 @@ fn read_loop(
 /// Applies what the reader collected (`updateGuns`), on the UI thread.
 pub fn on_events(batch: Vec<(String, Option<Vec<RawEvent>>)>) {
     let now = Instant::now();
+    // off: the guns' state (crosshair, calibration) still follows them
+    let navigation = menu_navigation();
     let mut calibration = None;
     let mut removed = false;
     for (devnode, events) in batch {
@@ -1058,7 +1082,9 @@ pub fn on_events(batch: Vec<(String, Option<Vec<RawEvent>>)>) {
             }) else {
                 break;
             };
-            send_inputs(&old, &new);
+            if navigation {
+                send_inputs(&old, &new);
+            }
         }
     }
     if removed {

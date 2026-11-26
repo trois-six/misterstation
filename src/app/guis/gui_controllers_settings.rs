@@ -3,7 +3,8 @@
 //!
 //! * SETTINGS: CONTROLLER MAPPING (the device detection, then the input
 //!   configuration, coming back here), SINDEN GUN SETTINGS when a Sinden
-//!   is plugged (its border, camera and recoil);
+//!   is plugged (its border, camera and recoil), NAVIGATE THE MENUS WITH
+//!   A LIGHT GUN while a gun is (the owner's decision, not Batocera's);
 //! * BLUETOOTH: the Bluetooth menu when the system menus provide one;
 //! * DISPLAY OPTIONS: controller and gun toasts, controller activity and
 //!   battery, gun crosshair;
@@ -143,6 +144,16 @@ fn add_mapping_entry(
             Some(Rc::new(open_sinden_gun_settings)),
             false,
             false,
+        );
+    }
+    // not Batocera's: the owner's decision, shown while a gun is plugged
+    if gun_manager::gun_count() > 0 {
+        s.add_switch(
+            tr("NAVIGATE THE MENUS WITH A LIGHT GUN"),
+            "",
+            gun_manager::MENU_NAVIGATION,
+            true,
+            Some(Rc::new(gun_manager::reload_settings)),
         );
     }
 

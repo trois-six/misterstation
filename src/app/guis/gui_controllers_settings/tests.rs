@@ -290,6 +290,78 @@ fn other_settings_control_rows() {
     settings::set_bool("InvertButtons", false);
 }
 
+/// NAVIGATE THE MENUS WITH A LIGHT GUN: shown while a gun is plugged,
+/// under SINDEN GUN SETTINGS; on by default, its change saved and taken by
+/// the gun manager.
+#[test]
+fn the_light_gun_navigation_row_shows_while_a_gun_is_plugged() {
+    use crate::core::components::switch_component::SwitchComponent;
+    use crate::core::input_manager::sysfs;
+    const ROW: &str = "NAVIGATE THE MENUS WITH A LIGHT GUN";
+    fn open_gun(devnode: &str) -> Option<gun_manager::OpenedGun> {
+        let range = gun_manager::AxisRange {
+            minimum: 0,
+            maximum: 100,
+        };
+        Some(gun_manager::OpenedGun {
+            fd: std::os::fd::OwnedFd::from(crate::core::sys::EventFd::new().unwrap()),
+            name: devnode.to_owned(),
+            x_range: range,
+            y_range: range,
+            x: 50,
+            y: 50,
+        })
+    }
+    let env = Env::new();
+    let tree = tempfile::tempdir().unwrap();
+    sysfs::set_test_root(Some(tree.path().to_path_buf()));
+    gun_manager::set_test_opener(Some(open_gun));
+    input_manager::init(Box::new(Pads(vec![])));
+    let open_menu = || {
+        open();
+        with_top(|s: &GuiSettings| s.menu().clone())
+    };
+    // no gun: no row
+    assert!(!labels(&open_menu()).contains(&ROW.to_owned()));
+    clear_stack();
+
+    // a Sinden
+    sysfs::fake::add_event(
+        tree.path(),
+        5,
+        false,
+        "usb1/1-2",
+        "E:ID_INPUT_GUN=1\nE:ID_INPUT_GUN_NEED_BORDERS=1\n",
+        None,
+    );
+    gun_manager::rescan();
+    let menu = open_menu();
+    let labels = labels(&menu);
+    let row = labels.iter().position(|l| l == ROW).unwrap();
+    assert_eq!(labels[row - 1], "SINDEN GUN SETTINGS");
+    assert!(switch_state(&menu, row));
+    assert!(gun_manager::menu_navigation());
+    // switched off and saved: the gun manager reads it
+    row_component(&menu, row)
+        .borrow_mut()
+        .as_any_mut()
+        .downcast_mut::<SwitchComponent>()
+        .unwrap()
+        .set_state(false);
+    clear_stack();
+    assert!(!settings::get_bool(gun_manager::MENU_NAVIGATION));
+    assert!(!gun_manager::menu_navigation());
+    assert!(
+        env.settings_file()
+            .contains(r#"<bool name="GunMenuNavigation" value="false" />"#)
+    );
+    settings::set_bool(gun_manager::MENU_NAVIGATION, true);
+
+    drop(input_manager::deinit());
+    gun_manager::set_test_opener(None);
+    sysfs::set_test_root(None);
+}
+
 /// SINDEN GUN SETTINGS: Batocera 43.1's rows, and Batocera's Sinden
 /// software re-plugged when a row it reads changed (BORDER RATIO
 /// included), on a Batocera installation only.

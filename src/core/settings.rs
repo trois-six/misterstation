@@ -164,6 +164,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("FullScreenMenu", S("")),
         ("GameOptionsAtNorth", B(false)),
         ("GameTransitionStyle", S("auto")),
+        // the owner's decision (not Batocera's): the light guns navigate
+        // the menus (`gun_manager::MENU_NAVIGATION`)
+        ("GunMenuNavigation", B(true)),
         ("GunMoveTolerence", F(2.5)),
         // Batocera: the button opening the control center with HOTKEY (a
         // Batocera installation)

@@ -820,6 +820,9 @@ msgstr ""
 msgid "SINDEN GUN SETTINGS"
 msgstr ""
 
+msgid "NAVIGATE THE MENUS WITH A LIGHT GUN"
+msgstr ""
+
 msgid "BLUETOOTH"
 msgstr ""
 

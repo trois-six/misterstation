@@ -673,6 +673,69 @@ fn joystick_buttons_are_a_sinden_s_only() {
     assert!(!other.data.joy_ok && !other.data.dpad_up);
 }
 
+/// NAVIGATE THE MENUS WITH A LIGHT GUN off: the gun neither moves the
+/// pointer nor sends inputs, its state (the crosshair) still follows it;
+/// back on, the inputs again.
+#[test]
+fn the_menu_navigation_setting_stops_the_gun_s_inputs_only() {
+    let _home = TempHome::new();
+    let tree = tempfile::tempdir().unwrap();
+    sysfs::fake::add_event(
+        tree.path(),
+        5,
+        false,
+        "usb1/1-2",
+        "E:ID_INPUT_GUN=1\nE:ID_INPUT_GUN_NEED_BORDERS=1\n",
+        None,
+    );
+    sysfs::set_test_root(Some(tree.path().to_path_buf()));
+    set_test_opener(Some(fake_open));
+    assert!(settings::get_bool(MENU_NAVIGATION));
+    settings::set_bool(MENU_NAVIGATION, false);
+    input_manager::init(Box::new(NoDevices));
+    assert!(!menu_navigation());
+    let log = Rc::new(RefCell::new(Vec::new()));
+    window::push_gui(gui_component::as_ref(&gui_component::make(Recorder {
+        base: GuiComponentBase::new(),
+        log: log.clone(),
+    })));
+    let _ = crate::core::mouse::take_queued_motion();
+    let press = |value: i32| {
+        on_events(vec![(
+            "/dev/input/event5".to_owned(),
+            Some(vec![
+                abs(ABS_X, if value == 1 { 90 } else { 10 }),
+                key(BTN_LEFT, value),
+                key(BTN_MIDDLE, value),
+            ]),
+        )]);
+    };
+    press(1);
+    assert!(log.borrow().is_empty());
+    assert!(crate::core::mouse::take_queued_motion().is_none());
+    let g = &guns()[0];
+    assert!(g.data.l_button && g.data.start);
+    assert_eq!(g.data.x, 0.9);
+    press(0);
+
+    // back on (the menu reloads the settings)
+    settings::set_bool(MENU_NAVIGATION, true);
+    reload_settings();
+    on_events(vec![(
+        "/dev/input/event5".to_owned(),
+        Some(vec![abs(ABS_X, 90)]),
+    )]);
+    assert!(crate::core::mouse::take_queued_motion().is_some());
+    press(1);
+    assert_eq!(*log.borrow(), ["Button 1 1=a", "Button 274 1=start"]);
+
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    drop(input_manager::deinit());
+    set_test_opener(None);
+    sysfs::set_test_root(None);
+}
+
 #[test]
 fn a_sinden_node_udev_marks_is_the_sinden_s_gun() {
     let _home = TempHome::new();
