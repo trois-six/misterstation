@@ -1,0 +1,551 @@
+---
+type: Research Report
+title: "A background layer composed by the MiSTer's FPGA"
+description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
+tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T20:30:00Z }
+sources:
+  - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
+  - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
+  - { id: backend-notes, resource: ../porting/backend-native.md, title: "Native platform backend notes (idle screens and Hypermax's frame element by element, kept sources of turned images, half-size motion frames, layer cache)" }
+  - { id: decisions, resource: decisions.md, title: "Owner's decisions (FPGA composition of RetroPie themes, ambient animations at rest, 2026-11-27)" }
+  - { id: sweep, resource: ../es-reference.md, title: "Reference comparison and theme sweep" }
+  - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/223ced7/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.2 (private repository, not published yet)" }
+  - { id: design, resource: "https://github.com/trois-six/misterstation-menu/blob/223ced7/docs/design.md", title: "MiSTerStation menu core: design (line fetching, DDR budget, build results, timing)" }
+  - { id: rtl, resource: "https://github.com/trois-six/misterstation-menu/tree/223ced7/rtl/mst", title: "MiSTerStation menu core: compositor RTL (mst_compositor.sv, mst_rgb_layer.sv, mst_yuv_layer.sv, mst_bilin_plane.sv, mst_blend.sv)" }
+  - { id: fit, resource: "https://github.com/trois-six/misterstation-menu/tree/223ced7", title: "MiSTerStation menu core: Quartus 17.0.2 fitter report of the 2026-11-14 build (output_files/menu.fit.rpt, kept locally, not in the repository), resources by entity" }
+  - { id: hypermax, resource: "https://github.com/PixelNostalgia/Hypermax-Plus-PixN/blob/8856b6522acc1fdb5134a3f7d5a4f79839b90b1b/Animation-on.xml", title: "Hypermax-Plus-PixN at the sweep's pin: Animation-on.xml (the system view's and game lists' storyboards)" }
+  - { id: carbon-batocera, resource: "https://github.com/fabricecaruso/es-theme-carbon/blob/b921e1734d88d6bc7b9e8cb97dd8f8b91ba2058a/subsets/systembackground/animatedbackground.xml", title: "carbon-batocera at the sweep's pin: the \"carbon controllers\" background subset (a full-screen image turning forever)" }
+  - { id: es-vc, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp", title: "EmulationStation ViewController.cpp (the fade transition's full-screen rectangle)" }
+  - { id: es-window, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Window.cpp", title: "EmulationStation Window.cpp (only the top GUI updates; the background overlay under a menu)" }
+  - { id: es-list, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentList.cpp", title: "EmulationStation ComponentList.cpp (the selector bar drawn with ONE_MINUS_DST_COLOR / ZERO, then ONE / ONE)" }
+---
+
+# A background layer composed by the MiSTer's FPGA
+
+> Part of the [research notes](index.md). Status: design study, nothing
+> implemented. It follows the [FPGA acceleration study](mister-fpga-acceleration.md)[^study],
+> whose step 3 left "the background layer" undone, and the owner's
+> decision of 2026-11-27 that what the FPGA composes may differ from ES's
+> pixels by its filtering and rounding, RetroPie themes included (the
+> software and GL renderers stay exact)[^decisions].
+
+## Recommendation, in short
+
+* **Yes, but narrowly**: one layer, under the UI, for the **bottom-most
+  full-screen image of a frame while it moves** (scale, position,
+  opacity), axis-aligned, with nothing visible under it but a flat
+  colour. That is the only class of theme element where the FPGA removes
+  work software cannot avoid; static backgrounds are already free in
+  software (dirty rectangles, layer cache), and everything above the
+  bottom stays in the UI layer.
+* The core already has a background layer (ABI 1.2, at `0x060`), but
+  with **nearest** sampling only: fine for a still or whole-pixel
+  translated image, visibly crawling for Hypermax's 1.0 to 1.2 zoom. The
+  RTL work is **bilinear sampling on that layer** (the video layer's
+  bilinear plane, three times) and a **master fade** register, as ABI
+  1.3 (minor version, table layout unchanged).
+* A **prototype needs no RTL**: the wallpaper converted once to I420 and
+  shown by the existing bilinear video layer (when no video plays on
+  that view), to measure the CPU and DDR effects on the board before
+  any core work.
+* **Format**: full-resolution XRGB8888 while the UI shows its half-size
+  motion frames (622 MB/s at most, within the core's 853 MB/s cap); a
+  1080p UI over a full-resolution background fits only in RGB565 (747
+  MB/s, too close to the cap) or from a 960x540 source.
+* **Estimated gain** on Hypermax-Plus-PixN's system view: the half-size
+  frame from 26.6 M to about 13.6 to 14.9 M ARMv7 instructions (-44 to
+  -49 %), to about 9.1 to 9.5 M (-65 %) if the layer cache also keeps
+  the two static overlays; about 10 frames a second today (estimate) to
+  about 17 to 20, then about 30. The idle CPU does not drop much: the theme's frames
+  still come as fast as they are drawn. A fade transition becomes free
+  (a table write per frame). Carousel slides and Batocera's default
+  slide transition gain nothing (two backgrounds move at once).
+
+# 1. What exists today
+
+* **The core** composes, bottom to top: `bg_color`, the background RGB
+  layer, the video (I420, bilinear, colour matrix), the UI (by default
+  Main's framebuffer; `VIDEO_ABOVE_UI` swaps the last two), each with an
+  opacity, at the HDMI pixel clock after `ascal`[^abi][^design].
+* **The background layer** is described in the table (`0x060`, 64
+  bytes, the UI's layout): formats XRGB8888, ARGB8888 straight or
+  premultiplied, RGB565, ARGB1555, `SWAP_RB`, a position, a size, 16.16
+  steps and offsets, an opacity. Its pixel path is `mst_rgb_layer`, the
+  UI's: four line slots of 1024 x 64 bits, **nearest-neighbour**
+  sampling, source lines up to 2,040 pixels[^rtl][^abi]. The 2026-11-15
+  board test showed it (an RGB565 test layer from `mstctl`) with `verify`
+  MATCH and no underrun[^design]. MiSTerStation never enables it: its
+  table has the background off[^fpga-notes].
+* **The fetcher** reads each source line once (`src_w` times the pixel
+  size), even when several output lines show it, up to three output
+  lines ahead when lines are shared and one line ahead when every
+  output line needs new ones; at most three bursts in flight, and the
+  line bursts are spaced so that the compositor never reads more than
+  853 MB/s on average (80 % of its port's 1.07 GB/s)[^design][^rtl].
+* **Memory the layer can use**: the region `0x21801000` -
+  `0x21FFFFFF` (8,384,512 bytes) is free (the video ring lives in the
+  second region, the UI's second page in Main's buffers). CPU writes go
+  through the uncached `/dev/mem` mapping: 98 MB/s measured[^design].
+* **The UI side**: the software renderer writes `0xFF` in every pixel's
+  top byte; only the video key's second pass computes an alpha (the
+  premultiplied "hole" the video shows through)[^fpga-notes]. While a
+  full-screen animation runs at 1080p, the UI is a 960x540 frame shown
+  2x by the core (P1080-6)[^fpga-notes][^backend-notes].
+
+# 2. Element classes (question 1)
+
+Method: the XML of the 23 themes pinned by the theme sweep (13 RetroPie,
+10 Batocera, `tools/theme-sweep/theme_sweep.py`)[^sweep], fetched at
+their pins for the sweep's systems, read without ES's include, variable
+and subset resolution: a theme counts when one of its files gives the
+element in that view. "Full screen" is a `size`, `maxSize` or `minSize`
+of at least 1 x 1 placed over the whole screen; "bottom" is the lowest
+`zIndex` (or, without one, the first defined). Heuristic, enough to rank
+the classes; the per-view truth is the display list (section 6).
+
+| Class | Themes (of 23) | Which | What the FPGA can do |
+|---|---|---|---|
+| A. Static full-screen image at the bottom (system view or game lists) | 22 | all but knulli (gradients and colour masks); simple, nbba and clean-look in their game lists only; **tiled** in 12: carbon-2021, pixel-metadata, tft, ComicBook, art-book, art-book-next, retrorama, eudora, switch, epicnoir, carbon-batocera, ckau-book | nothing to gain while it is still: no frame redraws it, and the layer cache copies it under what moves[^backend-notes] |
+| B. Bottom full-screen image animated in scale, position or opacity | 2 | **Hypermax**: `wallpaper1` scales 1 to 1.2 and back forever (3.2 s) after a 350 ms fade-in, in the system view; `md_fanart` and `wallpapaer001`-`005` the same in game lists[^hypermax]. **Alekfull-ARTFLIX**: `art` moves and scales at the view's activation (transient) | the background layer: a scale and an offset per frame, the opacity register for the fade-in |
+| C. Static full-screen overlays above the bottom | 14 | carbon-2021 (`top`), nbba (`filter`), pixel-metadata, ComicBook, eudora, retrorama, carbon-batocera, ckau-book, Alekfull-NX, Alekfull-ARTFLIX (`background`, `hue`, `crt`, `phosphore`), Hypermax (`player`, `fondos/batocera.png`...), minimal, iconic, knulli (`colorMask` at 0.5, frame shadows) | stay in the UI layer; with class B under them they are no longer redrawn where nothing above them moves |
+| D. Full-screen moving layers not at the bottom | 3 | Hypermax game lists (`system-background`, a translucent full-screen character, bobs forever over other full-screen images); carbon-batocera's optional "carbon controllers" subset (`animBk`, translucent, turns forever)[^carbon-batocera]; ckau-book's `transitionMaskUp/Down` (top-most masks sliding at activation) | nothing in version 1: a second RGB layer would be needed under the UI, and the core does not rotate |
+| E. Full-screen videos as backgrounds | 3 | Hypermax and carbon-batocera (subsets), Alekfull-ARTFLIX | already the video layer, when no effect needs the software path[^fpga-notes] |
+| F. View transitions | all | ES's `fade` (RetroPie's default; Hypermax's `defaultTransition` in 5 layouts): a full-screen black rectangle whose alpha moves[^es-vc]; `slide` (Batocera's `auto`, Alekfull-NX, carbon-batocera, iconic, art-book-next as `fade & slide`): two views move; `instant` (Alekfull-ARTFLIX in 19 layouts, canvas, ckau-book) | `fade`: a master fade register; `slide`: nothing (two backgrounds on screen) |
+| G. Carousel slides of the system view | all | the selected and next systems' extras slide together, backgrounds included | nothing: two backgrounds on screen; half-size software frames as today |
+| H. Screensaver dim and black, the menu's background overlay | all | a full-screen translucent rectangle fading in | the master fade for the screensaver; the menu's overlay stays in the UI |
+
+Storyboards that repeat forever on the system view (the 2026-11-27
+review's counts): Hypermax 38, carbon-batocera 21 (in its subsets),
+ckau-book 19, Alekfull-ARTFLIX 12, canvas 4, knulli 2[^backend-notes];
+only Hypermax animates its bottom image forever.
+
+# 3. Bandwidth (question 2)
+
+1080p60 (CEA timing, a line every 14.81 us), each source line read once
+per frame[^design]. A layer reads `src_w x src_h x bytes x 60`; a zoomed
+background can be fetched cropped (the base moved to the first visible
+column, `src_w` the visible width), so at 1.2 it reads 1600 x 900.
+
+| Layer | at 1.0 | at 1.2 |
+|---|---|---|
+| UI 1920x1080 (X/PARGB8888, two pages) | 498 MB/s | |
+| UI half-size motion frame (960x540 shown 2x) | 132 MB/s (measured figure of the notes)[^fpga-notes] | |
+| Background 1920x1080 XRGB8888 | 498 | 346 |
+| Background 1920x1080 RGB888 packed (needs RTL) | 373 | 259 |
+| Background 1920x1080 RGB565 | 249 | 173 |
+| Background 1920x1080 I420 (the video layer) | 187 | 130 |
+| Background 1920x540, lines doubled, XRGB8888 / RGB565 | 249 / 124 | 173 / 86 |
+| Background 960x540 XRGB8888 / RGB565, upscaled 2x to 2.4x | 124 / 62 | 86 / 43 |
+| Video 640x480 I420 | 28 | |
+
+Against the compositor's cap of 853 MB/s, and per output line (at 1.0
+every output line needs a new background line; the budget is 12.6 KB a
+line at the cap):
+
+| Combination | Average | Per line, worst | Verdict |
+|---|---|---|---|
+| UI 1080p + XRGB8888 1080p background | 996 MB/s | 15,360 B (122 %) | impossible: underruns every line |
+| UI 1080p + RGB565 1080p | 747 (88 %) | 11,520 B (91 %) | fits on paper; no margin for latency and the other masters |
+| UI 1080p + I420 1080p (prototype) | 685 (80 %) | 11,520 B on luma-and-chroma lines | fits, tight |
+| UI 1080p + 960x540 XRGB8888 | 622 (73 %) | 11,520 B every other line, 9,600 average (the background's lines are shared, fetched ahead) | fits |
+| UI half-size + XRGB8888 1080p | 630 (74 %) | 11,520 B on even lines, 9,600 average (the UI's lines are shared, fetched ahead) | fits |
+| UI half-size + RGB565 1080p | 381 (45 %) | 5,760 B average | comfortable |
+
+For scale: the official menu showing a 1080p framebuffer reads 530 MB/s;
+the CPU's cached RAM gives 760 MB/s of reads and 1.35 GB/s of fill on
+the same DDR3, and the renderer is bound by memory[^study]. Every MB/s
+the FPGA reads is shared with the CPU: section 8's first board step
+measures how much it slows the renderer.
+
+**What each format looks like** (Batocera, for comparison, draws the
+wallpaper's RGBA8888 texture with `GL_LINEAR` at the output resolution,
+8 bits per channel, every frame):
+
+* **XRGB8888, full resolution, bilinear**: Batocera's picture to within
+  the rounding of 8-bit fractions (a level or two per channel). No
+  banding.
+* **RGB888 packed**: the same picture for three quarters of the
+  traffic; needs a 3-byte unpacking across 64-bit words in the RTL (two
+  neighbours span at most two words, which the even and odd banks
+  already give).
+* **RGB565**: 32 levels of red and blue, 64 of green: bands of 8 and 4
+  levels on smooth gradients (dark vignettes, skies). An ordered dither
+  at upload turns them into a fixed fine pattern of 2 to 4 levels,
+  which the bilinear zoom smooths partly; photographic wallpapers hide
+  it, flat gradients show it.
+* **I420** (the prototype): luma at full resolution and 8 bits, chroma
+  at 960x540: coloured edges (pixel art, text drawn into the wallpaper)
+  bleed by a pixel; the full-range BT.601 matrix of the core gives back
+  the colours to a level or two. No banding.
+* **960x540 source upscaled**: half of Batocera's detail, uniformly
+  soft. Under Hypermax's two overlays and a half-size UI it still beats
+  what the MiSTer shows today: the wallpaper inside today's half-size
+  frames is a 960x540 picture shown 2x2 by nearest.
+* **Lines doubled (1920x540)**: full horizontal detail, half vertical:
+  horizontal edges soft, a visible vertical staircase while zooming. Not
+  recommended.
+
+# 4. Composition order and correctness (question 3)
+
+## The UI over the background is the video key's "over"
+
+The core draws the UI (premultiplied, opacity 255) over what is under
+it as `out = min(255, (UI * 256 + d * (256 - a9) + 128) >> 8)`, `a9 = a
++ (a >> 7)`, for `d` the video or, without one, the background (the
+blend chain is base, background, lower, upper)[^abi][^rtl]. With ES's
+`SRC_ALPHA, ONE_MINUS_SRC_ALPHA` blending, every pixel of the frame is
+affine in the bottom image's value `W`: `P(W) = B + W * k`, with `B` the
+frame drawn without the bottom image (over transparent black) and `k`
+the product of `1 - alpha` of every layer above it. So the UI layer must
+hold `B` and `a = 255 * (1 - k)`: exactly what the video key gives the
+video layer, whose test checks 20,000 random stacks to within 3 levels
+(two roundings instead of one)[^fpga-notes]. The same test with `W` in
+place of the video's value covers the background.
+
+**One pass, not two.** The key draws its area twice (black, then white)
+because the video sits in the middle of the stack. For a bottom image,
+`k` is what an "over" of the alphas accumulates from 0:
+`A' = a + A * (255 - a) / 255`. The renderer's blend `mix` already
+computes the alpha lane of each pixel pair and drops it (it writes
+`0xFF`); forcing the source's alpha lane to 255 before the blend makes
+that lane exactly `A'`. So the UI is drawn once, from a transparent
+black clear (`0x00000000`) instead of the bottom image, with a variant
+of the blend that keeps the lane; the opaque copy (`a = 255`) and the
+transparent skip (`a = 0`) are already right. The variant has to reach
+every pixel loop (scalar, NEON kernels, box filter, stepped triangles,
+kept sources, glyphs): one more monomorphization per loop, chosen per
+frame, so that frames without the layer run today's code (the insn
+guard checks it).
+
+## Cases
+
+* **Elements under the background.** An opaque full-screen image hides
+  them: the renderer's skip of layers hidden under an opaque one already
+  leaves them out (they still update). Under a translucent one (a
+  fade-in, an image with alpha), only a flat colour can show through:
+  it becomes `bg_color`; anything else visible below makes the frame
+  ineligible (drawn in software, as today).
+* **A background that is not at the bottom** (class D) is ineligible in
+  version 1. It would take a second RGB layer under the UI (the video
+  layer is opaque YUV) and up to another 498 MB/s.
+* **Elements that read what is under them.**
+  * ES's menu selector bar draws with `ONE_MINUS_DST_COLOR, ZERO` and
+    then `ONE, ONE`[^es-list] (the tab bar alike): over a pixel whose
+    UI alpha is below 255 the destination is a partial sum without the
+    background, and the inversion would be wrong.
+  * Batocera's `screenshader`, the menu theme's `fadeShader` and blur,
+    and the screenshots read the composed frame.
+  * Rule: a frame with a destination-reading blend over pixels that
+    are not opaque in the UI, with a screen effect, or asked for a
+    capture, draws the background in software (the layer off for that
+    frame; a capture renders once with it, as the half-size frames'
+    captures already re-render at full size)[^backend-notes].
+* **Menus and popups.** ES updates only the top GUI[^es-window], so the
+  view freezes under a menu, and the background with it. Simplest
+  exact rule: while a GUI other than the view is open, the layer is off
+  and the bottom image is drawn in software. The menu's first frame
+  repaints the whole screen anyway (the background overlay covers it).
+  Batocera's toasts and progress cards draw source-over and keep the
+  layer.
+* **Videos.** An opaque video in the video layer hides the background
+  under it, and the key's alpha there is `1 - k_above`: one alpha
+  channel serves both layers, since they never show at the same pixel.
+  A translucent video (Batocera's snapshot fading out) would lose the
+  background under it in hardware: while the layer is on, such a video
+  takes the texture path, where the one-pass alpha handles it.
+* **The Sinden border** around a half-size frame uses `bg_color` and a
+  smaller UI window[^fpga-notes]: the background layer gets the same
+  inner window.
+* `ScreenOffset`, `ScreenRotate`, other framebuffer layouts and the
+  official menu core keep the software path, as for the two UI pages.
+
+## The master fade
+
+ES's fade transition, the game launch fades and the screensaver's dim
+draw a black rectangle over everything[^es-vc]. The layers' own
+opacities cannot do it once a background is in hardware: the UI at
+opacity `op` over the background at `op` gives `op * UI + op * W * (1 -
+a * op)` instead of `op * (UI + W * (1 - a))`, up to a quarter of `W`
+too bright under translucent overlays mid-fade. One more blend stage
+after the UI's (towards black, an 8-bit factor in a reserved header
+word, `0x018`) gives the exact fade, and a still view needs no repaint
+while it fades. Without a hardware background, the UI's opacity alone
+already does it (an opaque UI over black).
+
+# 5. Hardware cost (question 4)
+
+Current core (ABI 1.2, build of 2026-11-16): 10,996 of 41,910 ALMs (26
+%), 163 of 553 M10K blocks (29 %), 62 of 112 DSP blocks (55 %); the
+compositor 3,724 ALMs, 103 M10K, 29 DSP. Timing at the slow 100 C
+corner: worst setup slack +0.099 ns on the 148.5 MHz HDMI clock (in
+`ascal`, framework code), the compositor's own paths +0.816 ns; modes 12
+and 13 (185 and 209 MHz) already fail in `ascal` and in the UI layer's
+line address into its 32 M10K blocks[^design]. By module (fitter report
+of the 2026-11-14 build, the last one kept)[^fit]: background
+`mst_rgb_layer` 143 ALMs, 34 M10K (32 for its line slots), 0 DSP; video
+`mst_yuv_layer` 655 ALMs, 35 M10K, 15 DSP, of which each
+`mst_bilin_plane` about 160 ALMs, 3 DSP and 8 to 16 M10K; each
+`mst_blend` about 60 ALMs and 4 DSP.
+
+| Option | RTL | Added | Notes |
+|---|---|---|---|
+| N. The existing layer, nearest | none | none | exact for a still image at 1:1 and for whole-pixel moves; a zoom crawls (rows and columns doubled at moving places): not for class B |
+| P. Prototype: I420 in the video layer | none | none | bilinear and opacity exist; no video on that view meanwhile; chroma at half resolution |
+| B1. Bilinear background (`BILINEAR` bit in the layer's `ctrl`) | a `mst_bilin_rgb`: the bilinear plane's even and odd banks and two copies (top and bottom lines) over packed pixels, three channels (four with alpha) | +32 M10K for 32-bit pixels (64 instead of 32; none for 16-bit only), +9 DSP (+12 with alpha), about +600 ALMs | totals about 195 M10K (35 %), 71 to 74 DSP (63 to 66 %), 11,600 ALMs (28 %); latency 7 to about 12, under the video path's 15, so the existing pipeline length holds |
+| B2. A second YUV layer as the background | a copy of `mst_yuv_layer` | +35 M10K, +15 DSP, +655 ALMs | opaque only, chroma at half resolution; no gain over B1 |
+| Master fade | one blend stage after the UI's | about +60 ALMs, +4 DSP, +5 clocks of latency | ABI header word `0x018` |
+
+Scaler reuse: the video layer's bilinear path is a full pipeline for one
+layer, one pixel per clock; sharing it between two layers would need it
+at twice the HDMI clock (297 MHz), out of reach. B1 reuses its design
+(`mst_bilin_plane`, already timed at 148.5 MHz) as a second instance,
+not its logic.
+
+Timing risk, B1 and the fade: moderate at 148.5 MHz. The logic depth is
+that of paths that already close (+0.816 ns), but 32 more M10K and up to
+16 more DSP blocks spread the placement, and the background's line
+address would fan out to 64 blocks: pipeline it one more stage from the
+start (the design already lists that change for the UI layer), and
+sweep fitter seeds, since `ascal`'s +0.10 ns is the global margin.
+Modes 12 and 13 stay as they are (failing in `ascal` already).
+
+# 6. MiSTerStation's side (question 5)
+
+## Choosing the element: per frame, from the display list
+
+A decision per view from the theme cannot see what runs: subsets,
+`ifSubset`, the selected system, a storyboard's state, an image still
+loading, a video starting. The video key is decided frame by frame from
+the display list; the background should be too, with the theme only as
+a hint (upload the image when the view activates). The first visible
+command of the frame is taken when:
+
+* it is a textured axis-aligned quad (scale and translation only, not
+  mirrored), source-over, of one flat colour (white with an alpha
+  becomes the layer's opacity; a grey or coloured tint is baked into
+  the upload, or makes it ineligible), with no picture effect
+  (Batocera's `saturation`, `roundCorners`, `tint`, `pixelate`), and it
+  covers the screen (or what it does not cover shows a flat colour);
+* its texture is opaque (the textures' alpha runs already tell), or
+  only a flat colour is under it;
+* it is not tiled, or the tiles are rendered once into the upload
+  (12 themes tile their backgrounds, class A);
+* its texture is at most 2,040 pixels wide (else downscaled at upload);
+* the frame has no screen effect, no capture, no destination-reading
+  blend over a non-opaque pixel, no menu open, and the core reports
+  ABI 1.3 (B1) or the prototype applies (P: no video in the layer);
+* and **it moves**: its transform or opacity changed in two frames in a
+  row. A still bottom image stays in software: no frame redraws it,
+  the still frames stay ES's pixels at 1080p, and the bandwidth stays
+  today's. The layer stops a few frames after the motion stops (the
+  half-size frames' `CALM` rule), with one full repaint that puts the
+  image back into the frame.
+
+Hypermax's wallpaper moves forever, so it is taken from its second
+moving frame and kept; Alekfull-ARTFLIX's `art` only during its
+activation motion.
+
+## The upload
+
+* The texture stays in RAM (counted under `MaxVRAM`): the software path
+  still needs it (carousel slides, menus, captures, the frames before
+  the upload ends). The layer's copy lives in the reserved DDR region,
+  which costs no RAM.
+* Uploaded only when the image (texture id and version) changes, from a
+  helper thread, row by row from the cached texture into the mapping
+  (no scratch buffer): XRGB8888 1080p 8.3 MB in about 85 ms at 98 MB/s,
+  RGB565 4.1 MB in about 42 ms (dither and conversion on the way), I420
+  3.1 MB in about 32 ms. A source smaller than the screen (carbon-batocera's
+  1280x720 JPEGs) is uploaded at its own size and scaled by the core.
+* Room: the free region holds one XRGB8888 1080p image (8,294,400 of
+  8,384,512 bytes), two RGB565 or I420 ones. With one buffer, the layer
+  is off while a new image uploads (the software draws it meanwhile), so
+  nothing tears.
+* Faster uploads need a write-combined mapping (760 MB/s: 11 ms for
+  8.3 MB). The two UI pages get theirs from `MiSTer_fb`'s mode with
+  twice the rows[^fpga-notes]; a mode with three would map Main's third
+  buffer too, with that page's rules (the console's 8 MiB, Main drawing
+  its menu background there while the OSD is open) and a 4 KiB move of
+  the video ring, or a kernel change[^study]. An owner's decision; the
+  helper thread makes the slow path acceptable.
+
+## Dirty rectangles, frame elision, the two pages, half-size frames
+
+* The background command leaves the display list's comparison: its
+  transform and opacity go to the table at `frame_end`, in the same
+  sequence as the UI's page flip, so the background and the UI change
+  on the same output frame (no skew, unlike a moving video in one-page
+  mode).
+* A frame where only the background moved repaints and copies nothing:
+  the table alone, as `publish_unrendered` does for video pictures
+  (Alekfull-ARTFLIX's activation, the fade-in of a wallpaper over a
+  still view).
+* Turning the layer on or off makes the whole screen dirty once (the
+  UI's alpha changes everywhere).
+* **The half-size rule must count the hardware background's motion as
+  the screen moving.** Without the wallpaper, Hypermax's UI changes on
+  about half the screen (the turned character's box alone is about 783
+  x 1080 pixels): around the rule's 1/2 threshold, it would switch
+  between 1080p and half-size frames, and a 1080p repaint of half the
+  screen costs more than today's whole half-size frame (two overlays
+  and the character at four times the pixels). With the background's
+  motion counted, the UI keeps its half-size frames while the
+  background moves (P1080-6's intent: the screen moves), and the
+  background itself stays sharp, at full resolution.
+* The layer cache keeps what the first commands draw "over black"; with
+  the bottom image gone and the alpha kept, that is the premultiplied
+  form the UI layer wants, so it can keep Hypermax's two static
+  overlays (to check: it must accept a frame-sized prefix and the
+  half-size frames)[^backend-notes]. The kept sources of turned images
+  blend through the same variant and keep their pixels.
+
+## Fallbacks and free when unused
+
+* Official menu core, or no compositor: nothing of this runs (today's
+  path). A core of ABI 1.2: the prototype path P or nothing.
+* Per frame without an eligible bottom command: a few comparisons on
+  the first command of the list. No thread, no mapping, no allocation
+  until a background moves; the helper thread lives for an upload.
+
+# 7. Estimated gains (question 6)
+
+## Hypermax-Plus-PixN, the system view's half-size frame
+
+From the per-element instruction counts of `bench_half_hypermax` after
+the kept sources (ARMv7, one steady half-size frame, each element alone
+including about 1.0 M of per-frame constant)[^backend-notes], with the
+UI's dirty area `f` = 0.5 to 0.6 of the screen (the character's turned
+box, the console, the pulsing logo and text):
+
+| Part | Today (M) | Background in the layer (M) | + overlays in the layer cache (M) |
+|---|---|---|---|
+| per-frame constant | 1.0 | 1.0 | 1.0 |
+| wallpaper (moves) | 6.85 | 0 | 0 |
+| two overlays (static) | 9.92 | 9.92 x f = 5.0 to 6.0 | copied: about 0.4 to 0.5 |
+| boxer (turns, scales) | 4.30 | 4.30 | 4.30 |
+| ten logos (kept sources) | 0.39 | at most 0.39 | at most 0.39 |
+| system logo, text, console | 1.28 | 1.28 | 1.28 |
+| the rest (bands, alpha runs, the list) | 2.82 | 2.82 x f = 1.4 to 1.7 | 1.4 to 1.7 |
+| alpha-keeping blend (estimate) | | +0.3 | +0.3 |
+| **frame** | **26.56** | **13.6 to 14.9 (-44 to -49 %)** | **9.1 to 9.5 (-64 to -66 %)** |
+
+On the board, if the time follows the instructions as it did for the
+last fixes (142 to 152 ms per frame measured at about 37 M; about 92 ms
+estimated at 26.6 M)[^backend-notes], 3.5 to 4 ms per million: from
+about 92 to 105 ms (9 to 11 frames a second) to about 48 to 58 ms (17
+to 21), then 32 to 37 ms (about 30, the even pacing's step). The board may gain more than the count: the wallpaper's texels
+(8 MB of a 1080p texture filtered at 1.7 to 2 texels a pixel) are the
+loads it no longer makes; the FPGA's 249 to 498 MB/s of new reads may
+take some back. Both are to measure (section 8, step 0).
+
+What the motivating case expected, checked:
+
+* "each frame would only update a scale register": yes for the
+  wallpaper (one table per frame, already written for the page flip);
+* "the static overlays would stop being repainted": only where nothing
+  moves over them; under the character's box (half the screen) they are
+  drawn again, unless the layer cache keeps them;
+* "the CPU would redraw only what really moves": yes, plus the overlays
+  under it.
+
+## Its still system view
+
+The CPU stays high: the theme's storyboards never stop, the frames
+come as fast as they are drawn, and a rate limit at rest is rejected by
+the owner[^decisions]. What changes is the frame rate (6.5 measured
+today, 9 to 11 estimated after the kept sources, 17 to 30 with the
+layer) and the wallpaper's sharpness. The CPU falls only when a frame
+fits a pacing step: at about 33 ms, the even pacing at 30 frames a
+second (P1080-5) would leave the cores some idle time; from about 155 %
+to perhaps 110 to 150 %. `Animation off` stays the theme's 1 % floor.
+
+## Other themes and transitions
+
+| Case | Today | With the layer | Themes |
+|---|---|---|---|
+| A bottom image that moves alone (activation Ken Burns, a wallpaper's fade-in) | a full half-size repaint per frame | a table per frame, no UI frame | Alekfull-ARTFLIX (`art`), Hypermax (the 350 ms fade-ins) |
+| ES `fade` transition, screensaver dim (master fade) | a full half-size repaint per frame for about 0.6 s (carbon's half-size frames cost about 20 ms of work[^backend-notes]) | a table per frame: 60 frames a second, cores idle, with or without a hardware background | every theme with `TransitionStyle` = `fade` (RetroPie's default under ES defaults); Hypermax's 5 `fade` layouts |
+| Carousel slides, `slide` transitions (Batocera's `auto`) | half-size software frames | unchanged (two backgrounds on screen) | all |
+| Still views, list scrolling, menus | dirty rectangles and the layer cache | unchanged | all |
+| Hypermax's game lists | the full-screen character bobbing over other images (class D), `md_fanart` zooming (class B) | `md_fanart` when it is the visible bottom, the bobbing layer not | Hypermax |
+
+# 8. Plan, risks and decisions (question 7)
+
+## Steps
+
+| Step | Work | Where | Checks |
+|---|---|---|---|
+| 0 | Measure on the board, no new code: `bench_half_hypermax` and `devmem_bw` while `mstctl` shows a 1080p XRGB8888 test background under the UI (and RGB565, and the half-size UI case): the CPU slowdown from the FPGA's reads, underruns | board | underruns 0; the renderer's time with and without the layer's reads |
+| 1 | Prototype P (no RTL): the eligibility rule, the alpha-keeping blend variant, the transparent clear, the half-size rule's change, the upload thread, the wallpaper as I420 in the video layer | MiSTerStation | tests: the one-pass alpha against the software frame (the key's 20,000-stack test with `W`), eligibility cases, frames identical without a layer, insn and allocation guards; board: Hypermax's frame rate, CPU, underruns, the webcam |
+| 2 | Core: `BILINEAR` on the background layer (32 and 16 bits), the master fade (`0x018`), ABI 1.3 (`0x00010003` in the status block), the C model and its tests | core | Verilator: bilinear backgrounds at 1.0 to 1.2 with fractional offsets, the half-size UI over a 1080p XRGB8888 background, a 1080p UI over RGB565 at the cap, with a video, fades, DDR stress (`MST_BUSY`, `MST_LAT`); `ascal`'s load; lint |
+| 3 | Core build: Quartus 17.0.2, fitter seeds, `sta-hdmi.tcl` at 148.5, 185 and 209 MHz; resources against section 5 | core | timing met at 148.5 MHz |
+| 4 | MiSTerStation: ABI 1.3 port and its fixture regenerated from the new model; the layer instead of the prototype when the core reports 1.3; the fade register for ES's fades and the screensaver; the deviations documented | MiSTerStation | tests as step 1, the ABI fixture |
+| 5 | Board: `mstctl verify` MATCH with a bilinear background; the 1080p campaign on Hypermax, Alekfull-ARTFLIX and a fade-transition theme; the theme sweep's FPGA pass on all 23 themes (no change at rest); audio over 60 s; underruns | board | the webcam, `mstctl status` |
+
+Steps 0 and 1 decide whether 2 to 5 are worth doing.
+
+## Risks
+
+* **The shared DDR.** The renderer is memory-bound; 250 to 500 MB/s
+  more of FPGA reads may eat part of the gain. Step 0 measures it
+  before any work.
+* **The port's margin.** The 1080p UI with a full-resolution background
+  leaves 9 to 12 % of the cap; latency spikes from the other masters
+  (ALSA on its own port, the CPU) would show as underruns (late lines
+  shown without their layer).
+* **Timing** at 148.5 MHz (section 5), and the core's untested modes 12
+  and 13.
+* **The renderer's blend variant** touches every pixel loop: a slowdown
+  of the frames without the layer (as hooks in those loops did before,
+  2 to 3 %) must be avoided by monomorphization and watched by the insn
+  guard; code size grows.
+* **Visible switches**: the frames before the upload ends draw the
+  wallpaper in software (half-size, softer), then the layer shows it
+  sharp: a step in sharpness once per image, and at the end of the
+  motion, when the 1080p software frame takes it back.
+* **Correctness corners**: destination-reading blends, captures, screen
+  effects, translucent videos, the Sinden border, layout changes; each
+  has a rule above, each needs a test.
+* **Uploads at 98 MB/s**: 42 to 85 ms per image on a helper thread,
+  competing for the bus while the carousel settles.
+
+## What the owner must decide
+
+1. **Go or no-go**: the prototype only (steps 0 and 1), or the RTL work
+   too (bilinear background, master fade, ABI 1.3).
+2. **When the layer is used**: only while the bottom image moves (the
+   recommendation: still frames keep ES's exact pixels and today's
+   bandwidth), or whenever a frame is eligible.
+3. **The pixel format**: XRGB8888 only with half-size UI frames
+   (recommended), RGB565 dithered (any UI size, banding), or a
+   960x540 source (soft, cheapest).
+4. **The half-size rule**: whether a moving hardware background counts
+   as the screen moving (recommended; the UI keeps its half-size motion
+   frames under Hypermax's wallpaper).
+5. **Menus**: the layer off while a menu is open (simple and exact,
+   recommended) or the per-pixel opacity checks needed to keep it.
+6. **The write-combined upload path** (`MiSTer_fb` with a third page,
+   a 4 KiB move of the video ring) or the slow `/dev/mem` copies on a
+   helper thread.
+7. **Class D** (a moving full-screen layer over another image, a
+   second RGB layer under the UI): left out, or a later step.
+8. The deviations to document: the core's bilinear rounding and, with
+   the prototype, its chroma at half resolution, only while the
+   background moves.
+
+[^study]: FPGA acceleration on the DE10-Nano
+[^fpga-notes]: MiSTer FPGA compositor porting notes
+[^backend-notes]: Native platform backend notes
+[^decisions]: Owner's decisions
+[^sweep]: Reference comparison and theme sweep
+[^abi]: MiSTerStation menu core: compositor descriptor ABI
+[^design]: MiSTerStation menu core: design
+[^rtl]: MiSTerStation menu core: compositor RTL
+[^fit]: MiSTerStation menu core: fitter report of the 2026-11-14 build
+[^hypermax]: Hypermax-Plus-PixN, Animation-on.xml
+[^carbon-batocera]: carbon-batocera, the "carbon controllers" subset
+[^es-vc]: EmulationStation ViewController.cpp
+[^es-window]: EmulationStation Window.cpp
+[^es-list]: EmulationStation ComponentList.cpp
