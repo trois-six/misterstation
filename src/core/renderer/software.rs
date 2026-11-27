@@ -6115,7 +6115,7 @@ mod tests {
                     let mut sources = SourceCache::default();
                     for frame_number in 0..3 {
                         sources.frame();
-                        let mut frame = vec![UNTOUCHED; (w * h) as usize];
+                        let mut frame = vec![UNTOUCHED; usize::try_from(w * h).expect("a size")];
                         for &r in &rects {
                             prepare_list(&list, r);
                         }
@@ -6133,7 +6133,7 @@ mod tests {
                         }
                         for y in 0..h {
                             for x in 0..w {
-                                let i = (y * w + x) as usize;
+                                let i = usize::try_from(y * w + x).expect("an index");
                                 let want = if inside(x, y) { full[i] } else { UNTOUCHED };
                                 assert!(
                                     frame[i] == want,
@@ -6646,7 +6646,13 @@ mod tests {
         for f in 0..4u32 {
             let mut frames = [0, 1].map(|_| {
                 (0..w * h)
-                    .map(|i| 0xFF00_0000 | (i as u32).wrapping_mul(0x9E37_79B9 ^ f) >> 8)
+                    .map(|i| {
+                        0xFF00_0000
+                            | u32::try_from(i)
+                                .expect("an index")
+                                .wrapping_mul(0x9E37_79B9 ^ f)
+                                >> 8
+                    })
                     .collect::<Vec<u32>>()
             });
             sources.frame();

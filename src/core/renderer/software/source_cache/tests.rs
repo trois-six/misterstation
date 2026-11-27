@@ -113,13 +113,14 @@ fn turned(
 
 /// An axis-aligned quad.
 fn quad(x: f32, y: f32, w: f32, h: f32, col: u32, tex: Option<&TextureRef>) -> DrawCmd {
-    let v = |px: f32, py: f32, u: f32, t: f32| Vertex::new(Vec2::new(px, py), Vec2::new(u, t), col);
+    let vert =
+        |px: f32, py: f32, tx: f32, ty: f32| Vertex::new(Vec2::new(px, py), Vec2::new(tx, ty), col);
     bounded(
         vec![
-            v(x, y, 0.0, 0.0),
-            v(x, y + h, 0.0, 1.0),
-            v(x + w, y, 1.0, 0.0),
-            v(x + w, y + h, 1.0, 1.0),
+            vert(x, y, 0.0, 0.0),
+            vert(x, y + h, 0.0, 1.0),
+            vert(x + w, y, 1.0, 0.0),
+            vert(x + w, y + h, 1.0, 1.0),
         ],
         SCREEN,
         tex,
@@ -284,7 +285,7 @@ fn moments() -> Vec<Moment> {
                 m.wallpaper = f;
                 m.square = None;
             }
-            _ => m.square = Some(170 + (f as i32 - 10) * 5),
+            _ => m.square = Some(170 + (i32::try_from(f).expect("a frame number") - 10) * 5),
         }
         if f == 6 {
             m.turn = 2.5;
@@ -425,7 +426,7 @@ fn unused_sources_are_freed() {
     assert!(b.sources.stats().0 > 0);
     b.render_list(&prev, &prev, false);
     assert_eq!(b.sources.stats().0, 0);
-    assert!(b.sources.lock().slots.capacity() == 0);
+    assert_eq!(b.sources.lock().slots.capacity(), 0);
 }
 
 #[test]
