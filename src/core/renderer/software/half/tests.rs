@@ -1268,6 +1268,8 @@ fn half_carousel() -> DisplayList {
 /// turned a little more), the system's logo turned by -4 degrees (539x181),
 /// a rotated line of text (an alpha image, `GL_LINEAR`) and the console's
 /// picture.
+///
+/// One command per layer, in drawing order.
 #[allow(
     clippy::too_many_lines,
     clippy::cast_possible_truncation,
@@ -1275,7 +1277,7 @@ fn half_carousel() -> DisplayList {
     clippy::cast_precision_loss,
     reason = "a scene of synthetic images and one command per layer"
 )]
-fn half_hypermax() -> DisplayList {
+fn half_hypermax_cmds() -> Vec<DrawCmd> {
     let (w, h) = (1920, 1080);
     let mut state = 0x7E57_ED05u32;
     let mut rng = move || {
@@ -1410,15 +1412,27 @@ fn half_hypermax() -> DisplayList {
         screen,
         Some(&console),
     ));
-    DisplayList::from_cmds(&cmds)
+    cmds
 }
 
-/// Half-size frames of [`half_hypermax`], as [`bench_half_frame`] does
+/// Half-size frames of [`half_hypermax_cmds`], as [`bench_half_frame`] does
 /// (`tools/guard/guard.py insn`, key `half/hypermax`; `BENCH_N=<frames>`).
 #[test]
 #[ignore = "benchmark"]
 fn bench_half_hypermax() {
-    bench_half_list(&half_hypermax());
+    // `BENCH_ELEMENT=<i>`: the layer `i` alone (0 the wallpaper, 1 and 2
+    // the overlays, 3 the boxer, 4..=13 the logos, 14 the system's logo, 15
+    // the text, 16 the console), for the cost of each element of the
+    // frame
+    let cmds = half_hypermax_cmds();
+    let list = match std::env::var("BENCH_ELEMENT")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+    {
+        Some(i) => DisplayList::from_cmds(&cmds[i..=i]),
+        None => DisplayList::from_cmds(&cmds),
+    };
+    bench_half_list(&list);
 }
 
 /// Half-size frames of [`half_carousel`], every frame a whole half-size
