@@ -4,7 +4,7 @@ title: "Kernel modules for a Sinden lightgun on a stock MiSTer kernel"
 description: How the V4L2/UVC kernel modules a Sinden lightgun needs reach a stock MiSTer Linux kernel without changing it (built for every kernel by a public repository, installed by Downloader from its database like every other MiSTer file, loaded by MiSTerStation only while a Sinden is plugged), with the security model, the costs and what needs the board.
 tags: [porting, mister, system, kernel, modules, sinden, lightgun, uvc, v4l2, downloader, security]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:21:31Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T12:00:00Z }
 sources:
   - { id: repo, resource: "https://github.com/trois-six/misterstation-kernel-modules", title: "misterstation-kernel-modules (the build recipe, its workflow and the Downloader database)" }
   - { id: cores, resource: "https://github.com/trois-six/misterstation-sinden-cores", title: "misterstation-sinden-cores (the Sinden cores' Downloader database)" }
@@ -32,12 +32,21 @@ matching it, and:
   the other MiSTer files: a Downloader database the user enables (MiSTer's
   `downloader`/`update_all`, or MiSTerStation's native
   updater[^update]), exactly like the Sinden cores' database[^cores].
-  **Nothing is ever downloaded because a gun is plugged**;
+  **Nothing is ever downloaded because a gun is plugged** (the one
+  exception, the Sinden driver's program, is not a kernel module: see the
+  [Sinden notes](sinden.md), "The Sinden without its driver");
 * **loaded by MiSTerStation** (`src/app/mister/system/kernel_modules.rs`,
   feature `mister-system`) only while a Sinden is plugged, from what is
   installed, and unloaded when the last one leaves.
 
 Not an ES or Batocera feature: nothing here changes ES's behavior.
+
+The camera's modules are **not** part of the Sinden's try-then-disable
+path: when the driver cannot run (its program missing, given up), the
+modules are still loaded while the Sinden is plugged and the toasts below
+still show, as before the owner's decision of 2026-11-27 ([Sinden
+notes](sinden.md), "The Sinden without its driver"); a gun whose camera
+cannot be opened by a running driver is disabled by the driver's status.
 
 # The database
 

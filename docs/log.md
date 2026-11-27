@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-27
+* **Update**: [Sinden notes](porting/sinden.md) "The Sinden without its driver (air-gapped)" (new): the owner's decision of 2026-11-27: when the driver cannot run (its program missing, given up after its failures, a gun's camera that cannot be opened) a plugged Sinden is disabled and MiSTerStation behaves as with no Sinden, with one warning per plug and no popup; one source of truth (`core::sinden::serves`, read by the gun manager's scan, so the border, crosshair, gun navigation, SINDEN GUN SETTINGS (hidden), gun toasts and the light gun launch follow), the states and their log lines, no polling or timer, the databases' offers and the updater's driver step kept, a missing program downloaded once per plug on the background worker before disabling (the updater's step, the only download a plug makes), what a pad-less user can do, the costs (none while disabled), the tests and the board checks; the former SINDEN DRIVER: NOT INSTALLED row is removed; [updater notes](porting/mister-system-update.md): the driver's download on a plug, and the cores' rule that a plug downloads nothing else; [kernel modules notes](porting/mister-kernel-modules.md): the modules are not part of that path; [input notes](porting/batocera-input.md): SINDEN GUN SETTINGS hidden without a driver.
 * **Update**: [decisions](research/decisions.md) "Theme of an offline installation" (new): no theme shipped, the owner's decision of 2026-11-27 (carbon's non-commercial license); the project's air-gap rule is in `CLAUDE.md`.
 
 ## 2026-11-26

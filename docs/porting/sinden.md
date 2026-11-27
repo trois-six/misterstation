@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Sinden light gun driver"
-description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the costs, the tests and what needs the board."
+description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the Sinden without its driver (air-gapped: disabled, one warning, a download tried once per plug), the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T23:59:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T12:00:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -92,9 +92,9 @@ marks a Sinden seen (`core::sinden::ever_seen`, for the updater).
 | `src/core/sinden/supervisor.rs` | the supervisor thread: the system's service probed, the child run, its socket waited for, the subscription, the stop, the restart |
 | `src/core/sinden/protocol.rs` | the control API's JSON lines (requests, status, configuration) and the driver's log lines |
 | `src/core/sinden/fake.rs` | tests: a fake driver (the test binary run again) |
-| `src/core/gun_manager.rs`, `src/core/input_manager/sysfs.rs` | recognise a Sinden by its USB identifiers, one gun per Sinden, in every build; the gun manager calls `sinden::sync` with the Sindens' USB devices at each scan |
-| `src/app/guis/gui_controllers_settings.rs` | SINDEN GUN SETTINGS through `get_config` / `set_config`, the NOT INSTALLED row, AIMED-AWAY DELAY (`AimedAwayDelay`, driver 0.2.3 or later) |
-| `src/app/mister/system/update/sinden_driver.rs` | the MiSTer updater's step installing and updating the program ([updater notes](mister-system-update.md), "The Sinden driver") |
+| `src/core/gun_manager.rs`, `src/core/input_manager/sysfs.rs` | recognise a Sinden by its USB identifiers, one gun per Sinden, in every build; the gun manager calls `sinden::sync` with the Sindens' USB devices at each scan and lists only the Sindens `sinden::serves` ("The Sinden without its driver") |
+| `src/app/guis/gui_controllers_settings.rs` | SINDEN GUN SETTINGS through `get_config` / `set_config`, AIMED-AWAY DELAY (`AimedAwayDelay`, driver 0.2.3 or later) |
+| `src/app/mister/system/update/sinden_driver.rs` | the MiSTer updater's step installing and updating the program ([updater notes](mister-system-update.md), "The Sinden driver"), and downloading a missing one when a Sinden is plugged (`install_on_plug`) |
 
 ### Detection (unchanged)
 
@@ -169,8 +169,9 @@ Sinden service drives the gun, so this driver never starts there.
 * **Restart**: a driver that ends by itself (its log closes, its socket
   never appears, its subscription closes) is reaped and started again
   after 1, 2, 4, 8 then 16 s; a run of 60 s resets the count; after 5
-  failures in a row the thread ends (`Phase::Failed`, logged) and the
-  driver is tried again only when a new Sinden is plugged. A system's
+  failures in a row the thread ends (`Phase::Failed`, logged: `gave up
+  after N failures`, the Sinden disabled) and the driver is tried again
+  only when a new Sinden is plugged. A system's
   service that goes away is waited for the same way, then the program
   started if it does not answer again.
 * **The program**: `$MISTERSTATION_SINDEN_DRIVER`, else the setting
@@ -178,12 +179,9 @@ Sinden service drives the gun, so this driver never starts there.
   `/media/fat/misterstation/sinden-driver` on a MiSTer (next to
   MiSTerStation, `resources/mister/install.sh`'s folder; installed by
   the updater), else `sinden-driver` in `PATH`. Missing (or not
-  runnable): one log line (`Sinden driver: cannot run ...: the Sinden
-  only works as a pointer`), the thread ends (`Phase::NotInstalled`), the
-  gun stays a pointer in the menus (the gun manager), SINDEN GUN
-  SETTINGS show SINDEN DRIVER: NOT INSTALLED, and the program is looked
-  for again only when a new Sinden is plugged or an update installed it
-  (`sinden::restart`).
+  runnable): the Sinden is disabled, see "The Sinden without its driver"
+  below (the program is looked for again only when a new Sinden is
+  plugged or an update installed it, `sinden::restart`).
 
 ### How it fits the event loop
 
@@ -199,8 +197,193 @@ read all along. It waits in `poll` on its stop event, the child's
 standard error, then the socket's `inotify` watch until the driver
 listens, then the subscription: no timer while things run, a timeout
 only as the deadline of a step (the socket, a stop) or the wait before a
-restart. It posts nothing to the UI thread. No thread, descriptor or
+restart. It posts to the UI thread only when which guns are usable changes (the driver given up, its program missing, a gun's driver stopped or started again: the gun manager scans again), never per frame or per status. No thread, descriptor or
 allocation while no Sinden is plugged.
+
+## The Sinden without its driver (air-gapped)
+
+The driver's program is not part of the release: the updater downloads
+it from sinden-ui's releases, and the camera's kernel modules come from a
+Downloader database. An air-gapped MiSTer may never get either. **The
+owner's decision of 2026-11-27**: when the driver cannot run, **a
+plugged Sinden is simply disabled, and that is all**. MiSTerStation then
+behaves exactly as with no Sinden plugged: no error popup, no restart
+loop, one log line saying why. The refinement of the same day: **before
+disabling, MiSTerStation tries to download the program once** (below).
+This is the air-gapped rule of `CLAUDE.md` applied to the Sinden: nothing
+needs the network to start, configure or play, and a network feature
+fails fast and quietly.
+
+### One source of truth
+
+`core::sinden::serves(usb)` is true only while the driver runs, or is
+starting, for the Sinden at that USB device: `Phase::Starting`, or
+`Phase::Running` with no `stopped` state reported for that device. It is
+false in `Idle`, `Installing` (the download), `NotInstalled` and `Failed`,
+and for a gun whose own driver stopped (its camera cannot be opened, its
+serial port failed: the status's `state: stopped` and `error`). The
+gun manager asks it at each scan (`gun_manager::scan`, after
+`sinden::sync`) and **does not list a Sinden it does not serve**, the same
+as a Sinden not plugged (the scan keeps the USB device of each Sinden
+MiSTerStation supervises; the Sindens of a Batocera installation, driven
+by Batocera's own service, are never filtered). Everything that follows
+from a gun being listed is gated by that one place:
+
+| Behaviour | Gated how |
+|---|---|
+| the border (`render_borders`, the renderer's and the compositor's `FrameBorder`, the full-size border around half-size frames) | `has_sinden()` reads the listed guns |
+| the crosshair, the pointer, the trigger and d-pad navigation | the gun is not in `guns` |
+| NAVIGATE THE MENUS WITH A LIGHT GUN | shown only with `gun_count() > 0` |
+| SINDEN GUN SETTINGS and AIMED-AWAY DELAY | the entry is shown only with `has_sinden()`: **hidden**, as with no Sinden (the evidence: the entry's condition in `gui_controllers_settings.rs`; the former SINDEN DRIVER: NOT INSTALLED row could then never be seen and is removed) |
+| the gun toasts ("connected", "disconnected", "CALIBRATING GUN") | none for a gun never listed; a gun unlisted because its driver stopped goes without a "disconnected" toast (it was not unplugged) |
+| the light gun launch (`launcher`, `light_gun`: the maps, the OSD combo fill, the MGL setname, the Sinden core) | `main_guns()` is read from the listed guns: a launch is one without a Sinden |
+| the controller activity bar, the light gun game prompts (`file_data`) | `gun_count()` |
+| the Sinden's joystick left to the gun manager (`input_manager`) | unchanged: it is closed and never a pad, so it shows nothing |
+
+Kept working, because they are how an online user gets the driver:
+
+* the databases' offers (`sinden_cores::on_sinden_added`, and the kernel
+  modules' `offer_for_sinden`): the first only writes `downloader.ini`,
+  and runs for each *new Sinden plugged* (`sinden::sync` says so) even
+  when it is not listed, so an air-gapped user without the driver still
+  sees it once (harmless: it only edits the file);
+* the updater's driver step, and `ever_seen` (the configuration's folder
+  is made at the first plug, before anything is checked);
+* the camera's kernel modules loader (`kernel_modules`), unchanged: it
+  looks at USB uevents and the modules, not at the driver. Its toasts
+  still show for a missing database or modules; whether it should follow
+  the same try-then-disable path is left to the owner.
+
+### The states and their log lines
+
+One warning per plug, in the log's own words, no popup (a toast only for
+a success). `<path>` is where the program was looked for.
+
+| State | When | Phase | Log (a warning unless said) |
+|---|---|---|---|
+| no program | the program is not at `<path>` (MiSTer: `/media/fat/misterstation/sinden-driver`) and no system service answers | `NotInstalled` (`Installing` first on a MiSTer) | `Sinden driver: program not found at <path>, the Sinden is disabled` |
+| no program in `PATH` | elsewhere, none of the `PATH` folders has it | `NotInstalled` | `Sinden driver: no sinden-driver program found in PATH, the Sinden is disabled` |
+| not runnable | the program is there, not executable or `exec` fails (`EACCES`, `ENOEXEC`) | `NotInstalled` | `Sinden driver: cannot run <path>: ..., the Sinden is disabled` |
+| downloading | the MiSTer's program is missing, the first time this plug | `Installing` | `Sinden driver: program not found at <path>, downloading it` (info) |
+| download failed | the download ended with an error | `NotInstalled` | `Sinden driver: program not found at <path> and its download failed: <why>, the Sinden is disabled` |
+| downloaded | the download succeeded | `Starting`, then `Running` | `Sinden driver: <version> downloaded` (info), and the toast SINDEN LIGHTGUN: DRIVER INSTALLED |
+| given up | the driver stopped by itself six times in a row (a broken program) | `Failed` | `Sinden driver: gave up after N failures in a row, the Sinden is disabled until it is plugged again` |
+| a gun's driver stopped | the running driver reports `state: stopped` for a gun still plugged (its camera cannot be opened, a bad device) | `Running` | `Sinden gun N: its driver stopped (<the driver's error>), the Sinden is disabled` |
+
+The camera failure **cannot be told apart by MiSTerStation** from any
+other reason the driver stops a gun: the status carries a free-text
+`error` (`serial port closed (gun unplugged?)` is the one the sources
+show), not a code, and the driver's repository is private.
+MiSTerStation disables on the `stopped` state and relays the driver's own
+words (its stderr records, re-logged under `sinden_driver`, say more). A
+gun stopped because it was unplugged (its sysfs device gone) logs
+nothing. Whether a driver without a camera exits instead (then it is
+"given up", after the restarts' 31 s) is not observable here: it needs
+the board (below).
+
+### No polling, no timer
+
+* A missing program is checked **once per gun plug**: `sync` runs from the
+  gun manager's existing scan; with the program missing it costs two
+  `stat`s (the program, the system's socket) and starts no thread
+  (`unrunnable`). A scan that does not bring a new Sinden does nothing
+  (`State::attempted`), whatever the state: a scan after a game, a
+  joystick hotplug, a `/dev/input` event.
+* A driver given up stays so until the Sinden is plugged again or the
+  driver is installed (`restart`).
+* The supervisor thread tells the UI thread by posted functions, only
+  when a state changes; nothing wakes it while disabled (it has ended).
+* The download runs on the shared background worker
+  (`gui_loading::run_in_background`), never on the UI thread, and never
+  delays the start of MiSTerStation or of the UI. It occupies that worker
+  for as long as it takes; the jobs queued behind it wait.
+
+### The download (try first, then disable)
+
+By the owner's refinement of 2026-11-27, **when a Sinden is plugged and
+the program is missing (or does not run), MiSTerStation tries to install it
+at once**, once per plug, and disables the Sinden if that fails. On a
+MiSTer `es_main` sets the installer (`core::sinden::set_installer`, MiSTer
+mode only) to `update::sinden_driver::install_on_plug`: the updater's
+driver step (`driver.lock` of sinden-ui, SHA-256, the 32 MiB bound,
+`--version`, the atomic rename; [updater notes](mister-system-update.md)).
+During the download, and if it fails, the Sinden is disabled as above.
+With no network it fails fast (no address or no route ends at once;
+otherwise the 15 s connect timeout); the clock is not waited for (a TLS
+failure with a clock at 1970 ends the same way). It handles only the
+MiSTer's own program path: a program set with
+`MISTERSTATION_SINDEN_DRIVER` or `SindenDriverPath` is never written.
+Tried **once per plug** (a rescan does not retry, a replug or the next
+start does); a download that ends after the unplug is dropped. On success
+the driver starts and the Sinden becomes active **without restarting
+MiSTerStation** (`installed` starts the supervisor and asks the gun
+manager to scan). The "a gun being plugged never downloads anything" rule
+of the databases ([cores](mister-system-update.md), [kernel
+modules](mister-kernel-modules.md)) is unchanged except for this one
+program: the offers of the cores and the kernel modules databases still
+only write `downloader.ini`.
+
+The toast: the kernel modules' loader shows a toast for the comparable
+background events (CAMERA DRIVER LOADED, and its failures); the driver's
+success gets one (DRIVER INSTALLED), its failure none, by the owner's "no
+error popups".
+
+### When the driver appears later
+
+* installed by the updater (START UPDATE: `core::sinden::restart`) or by
+  the plug's download: the driver starts and the Sinden is listed at once,
+  **no restart of MiSTerStation**;
+* copied to the SD card by hand: nothing watches for it (no polling): it
+  is seen at the next plug (replug the gun) or the next start.
+
+### A pad-less user with only a Sinden and no driver
+
+Nothing waits for a gun: no screen or dialog is gated on gun input (the
+only prompts a gun raises, the databases' offers, are ordinary message
+boxes any input device answers and, offline, only write `downloader.ini`),
+and plugging or unplugging the gun changes nothing. With the Sinden
+disabled it is not an input device for MiSTerStation (its joystick is
+closed, the gun not listed): the user is in ES's own position with no
+device at all. A first run still shows ES's "hold a button on your
+device" screen (`GuiDetectDevice`), which any keyboard or pad answers;
+nothing is trapped, since a keyboard or pad plugged in later is seen by
+the joystick hotplug scan and works at once. The gun's mouse node, if it
+reports one, still reaches SDL as a mouse (the firmware's uncalibrated
+position, its trigger a click): MiSTerStation does not rely on it. Such a
+user can therefore do nothing with the gun alone, which is the owner's
+rule ("simply disabled"). Online, the plug's download needs no input:
+it installs the driver by itself and the gun then navigates the menus
+without another device (the first-run screen, if shown, is then left
+by the gun's trigger as by any button).
+
+### Costs while disabled
+
+None: no thread (it never started, or it ended), no descriptor, no timer,
+no process, no allocation beyond the `State` (a few words and paths); one
+`stat` of the program and one of the system's socket per gun plug; a scan
+per hotplug as before. While downloading: the background worker (one HTTPS
+read of `driver.lock`, then about 1 MB) once per plug, nothing if the
+program is there.
+
+### Tests
+
+`core::sinden::tests`: a missing program disables the Sinden with one
+warning (and none for the scans that follow, one more per new plug), no
+program in `PATH`, a program that cannot run, a driver that kept failing
+(given up, not tried again, tried for a new plug), a gun whose driver
+stopped disabled alone and served again (the camera case, with the fake
+driver's `fake_state` carrying an `error`), the program appearing later
+(`restart`), the download (started once, not again by the scans, the
+driver started at its end, the toast; a failure disabled with one
+warning, no toast, a replug tries again; a download ending after the
+unplug changes nothing; an installer declining a program), and a system
+service serving a Sinden without a program. `gun_manager::tests::sinden`:
+the disabled Sinden is not a gun (no border, no `main_guns`, no toast), the
+offer is still made, the gun is listed when the program arrives and
+unlisted quietly (listed again) when its driver stops. `update::sinden_driver`:
+a missing program installed from a local sinden-ui fixture (`file://`
+sources), a bad hash and no network leaving nothing, only the MiSTer's
+program handled.
 
 ## Costs
 
@@ -295,8 +478,29 @@ Still to check, with a gun in hand:
   ([MiSTer notes](mister.md));
 * [ ] SINDEN GUN SETTINGS: a camera row changed reaches `sinden.config`
   and the gun keeps aiming after the driver restarted its thread;
-  without the program, NOT INSTALLED and the gun still a pointer;
-* [ ] the program installed by START UPDATE from sinden-ui's release.
+  without the program (nothing downloaded), no SINDEN GUN SETTINGS and no gun;
+* [ ] the program installed by START UPDATE from sinden-ui's release;
+* [ ] the disabled Sinden, below.
+
+For the integrator, with the program renamed away
+(`mv /media/fat/misterstation/sinden-driver /media/fat/misterstation/sinden-driver.off`)
+and a gun plugged, with and without the network:
+
+1. offline: the log has one `program not found at ..., downloading it`,
+   then one `... and its download failed: ..., the Sinden is disabled`
+   within a few seconds; no popup, no border, no crosshair, no SINDEN GUN
+   SETTINGS, no NAVIGATE THE MENUS WITH A LIGHT GUN row; a light gun game
+   launches as one without a Sinden; the menus answer at once; `top`
+   shows no `sinden` thread, no `sinden-driver` process; a joystick
+   hotplug or a game does not add a line; unplug and replug: one more;
+2. online: the program is downloaded, the toast DRIVER INSTALLED shows,
+   the driver starts (`pgrep sinden-driver`), the border appears, SINDEN
+   GUN SETTINGS is there, without restarting MiSTerStation;
+3. with the program present: nothing downloaded, the driver runs as in
+   the checks above;
+4. the camera's modules absent (no `/sys/module/uvcvideo`) with the
+   driver present: note the driver's behaviour (the gun's `stopped` state
+   and error, or an exit and the restarts) and the log lines.
 
 ## Open questions
 

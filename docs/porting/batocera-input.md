@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T23:59:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -491,8 +491,13 @@ API:
   file when a system's service is used) and restarts the guns. No mode
   and no button key is ever written (joystick mode only, Sinden's
   default buttons);
-* with no driver program installed (`core::sinden::Phase::NotInstalled`),
-  a SINDEN DRIVER row says NOT INSTALLED; the values are only kept.
+* with no driver able to run (no program, given up, a gun's camera that
+  cannot be opened) the Sinden is disabled and the gun is not listed
+  (the owner's decision of 2026-11-27, [Sinden notes](sinden.md), "The
+  Sinden without its driver"): SINDEN GUN SETTINGS is not offered, as
+  with no Sinden plugged; its former SINDEN DRIVER: NOT INSTALLED row is
+  gone (the menu was only reachable while a gun is listed, so the row
+  could no longer be seen).
 
 **AIMED-AWAY DELAY** is a MiSTerStation addition, not Batocera's (its
 Sinden software has no such key; never on a Batocera installation). It
@@ -518,9 +523,9 @@ MiSTerStation setting: the driver's file is the truth.
   its `set_config` would accept the key (any well-formed key), write it
   into the file and restart the guns for nothing, so the row is then a
   plain label saying NEEDS DRIVER 0.2.3 and sends nothing;
-* without a driver answering (not installed, starting, failed) the row
-  is not there (SINDEN DRIVER says NOT INSTALLED when the program is
-  missing).
+* without a driver answering (starting, a system's service gone) the row
+  is not there; with no driver able to run the whole menu is not
+  offered.
 
 * Fixed (this port's bug): BORDER RATIO used to be a plain row, so
   changing it on a Batocera installation never ran the remap script,
@@ -730,8 +735,7 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   remap script run after BORDER RATIO or RECOIL changed, not after the
   border size nor with nothing changed; the driver's keys of each row
   (never a button key) and the choice shown for the driver's values; the
-  menu with the fake Sinden driver (its values read, a change sent, the
-  NOT INSTALLED row without a program); AIMED-AWAY DELAY's choices for
+  menu with the fake Sinden driver (its values read, a change sent); AIMED-AWAY DELAY's choices for
   the driver's value (as numbers, a value without a choice kept, the
   default for a value the driver does not take) and the row with the
   fake driver (the file's 7.5 shown, nothing sent when unchanged, 10 s
@@ -766,9 +770,9 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   the log says `Sinden driver: configuration changed`, `sinden.config`
   under the ES folder has the new `CameraContrast` and the gun keeps
   aiming after the driver restarted its thread; the menu opened again
-  shows the choice. Without `/media/fat/misterstation/sinden-driver`,
-  the SINDEN DRIVER row says NOT INSTALLED and the gun still moves the
-  pointer.
+  shows the choice. Without `/media/fat/misterstation/sinden-driver`
+  (and nothing downloaded), the Sinden is disabled: no SINDEN GUN
+  SETTINGS, no crosshair, no border, as with no gun.
 * **NAVIGATE THE MENUS WITH A LIGHT GUN**: shown in CONTROLLER SETTINGS
   only with the gun plugged; off, the gun's trigger, d-pad and buttons do
   nothing in the menus and the pointer does not follow it, the crosshair

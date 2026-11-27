@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T12:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -345,8 +345,10 @@ each file carrying Distribution's filter tags for its core plus
 The owner's decisions: these cores are installed and updated by the same
 system as the other cores (this updater, Downloader, Update_All), through
 `downloader.ini` like every optional database; a gun being plugged in
-never downloads or updates anything; at plug-in MiSTerStation only uses
-what is installed.
+never downloads the cores or updates anything (the Sinden driver's
+program alone is downloaded when missing, the owner's decision of
+2026-11-27: [Sinden notes](sinden.md)); at plug-in MiSTerStation only
+uses what is installed.
 
 * **Offer** (`src/app/guis/mister/sinden_cores.rs`): in MiSTer mode, the
   first time the gun manager finds a Sinden (at startup or plugged in
@@ -410,9 +412,27 @@ branch[^sinden-releasing].
   a release (`driver.lock` and `<tag>/<file>`) on the SD card for a test
   on the board. sinden-ui is public (since 2026-11-26): the default URLs
   need no token.
+* **On a plug** (the owner's decision of 2026-11-27): when a Sinden is
+  plugged and the program is missing (or cannot run), `core::sinden`
+  asks `install_on_plug` for it, **once per plug**, instead of waiting
+  for START UPDATE: the same step (`driver.lock`, SHA-256, size bound,
+  `--version`, atomic rename), on the shared background worker
+  (`run_in_background`), never on the UI thread, with `downloader.ini`'s
+  timeout and proxy. It does not wait for the clock or the network: with
+  no address or no route it fails at once, else at the 15 s connect
+  timeout, and the Sinden stays disabled (one warning, no popup, no
+  retry, no timer; a replug or the next start tries again). Success logs
+  `Sinden driver: <version> downloaded`, shows one toast (SINDEN
+  LIGHTGUN: DRIVER INSTALLED, as the kernel modules' loader shows
+  one), starts the driver and makes the Sinden active without a
+  restart. It handles only `/media/fat/misterstation/sinden-driver`: a
+  program chosen with `MISTERSTATION_SINDEN_DRIVER` or `SindenDriverPath`
+  is never written. The databases (the cores, the kernel modules) are
+  not downloaded on a plug: their offers only write `downloader.ini`.
 * **Cost**: with a Sinden seen, one small HTTPS read (`driver.lock`)
   and one `--version` run per update; a download of about 1 MB when a
-  release is new.
+  release is new. On a plug with the program missing: the same, once, on
+  the background worker; nothing at all with the program there.
 
 ## Cost of the optional databases
 
