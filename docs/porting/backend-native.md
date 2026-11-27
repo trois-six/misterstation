@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T19:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1774,6 +1774,30 @@ confirm that the decoder threads and the texture path explain the 134 %
 (`ls roms/*/media/*.mp4` on the sweep home); (4) Hypermax with `Animation
 off`: the CPU floor of the theme; (5) the time to read 8 MB twice in a row,
 to tell whether the full-screen layers are memory-bound (ranked 2).
+
+**Measured on the board** (2026-11-27 evening; perf-stats builds of main
+before, f3fdf16e, and after, 6d01bce5; the `frun.sh` run of the 1080p
+campaign on the sweep home, two passes interleaved, the menu core, a pad
+and two Sindens plugged with the driver running; medians of the phase):
+
+| Theme, phase | before (two passes) | after (two passes) |
+|---|---|---|
+| carbon-batocera, still system view: process CPU | 5.5 %, 5.5 % | 1.8 %, 2.4 % |
+| Hypermax, still system view: frames in 5 s | 29, 28 (5.6 fps) | 33, 33 (6.5 fps) |
+| Hypermax, still system view: frame | 172, 173 ms | 152, 142 ms |
+| Hypermax, still system view: `triangle` (two threads) | 126, 125 ms | 104, 104 ms |
+| Hypermax, list held: fps | 8.3, 8.6 | 9.0, 8.8 |
+
+Fix (1) confirmed: carbon-batocera's still view no longer spends CPU on
+frames that change nothing. Fix (2) as estimated: `triangle` -17 %, the
+still system view +16 % frames a second, at the same process CPU (about
+155 %, the frames come as fast as they are drawn). knulli and carbon:
+unchanged within the noise (their phases move by up to 20 % between
+passes of the same binary). The absolute frame times are higher than the
+campaign of 2026-11-25 (one Sinden): with two guns the driver keeps a core
+18 to 38 % busy while MiSTerStation sleeps, and the frames share the two
+cores with it. Runs: `.claude/handoff/review2/perf-1080p-data/final-2026-11-21/runs/hm-*`
+(not in the repository).
 
 ### `GL_LINEAR` with NEON
 
