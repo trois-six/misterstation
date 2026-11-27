@@ -32,6 +32,7 @@ pub const DEVICE_GUN: i32 = -4;
 /// ([`DEVICE_GUN`]) and the mouse ([`DEVICE_MOUSE`]) have fixed
 /// configurations, and a user holding only a gun has nothing to press on
 /// a configuration screen.
+#[must_use]
 pub fn is_configurable_device(device: i32) -> bool {
     device != DEVICE_GUN && device != DEVICE_MOUSE
 }
@@ -227,6 +228,7 @@ impl InputConfig {
     /// The mapped inputs, to put back with [`InputConfig::restore`] when a
     /// reconfiguration is abandoned (Batocera has no such thing: its
     /// `GuiInputConfig` clears the configuration at once).
+    #[must_use]
     pub fn snapshot(&self) -> BTreeMap<String, Input> {
         self.name_map.borrow().clone()
     }
