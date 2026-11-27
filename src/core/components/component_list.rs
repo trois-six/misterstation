@@ -1621,6 +1621,52 @@ mod tests {
         crate::core::mouse::test_util::deinit();
     }
 
+    /// Owner's decision (2026-11-27), a deviation from Batocera: over the
+    /// views a gun's shot that is on no selectable row is no list's (the
+    /// menu's GUI confirms the selected row); on a row, and with no GUI
+    /// over the views (the lists of a view are Batocera's), it is a
+    /// mouse's.
+    #[test]
+    fn a_gun_shot_off_the_rows_is_no_list_s_only_in_a_menu() {
+        use crate::core::mouse::as_gun_shot;
+        let _home = crate::test_support::TempHome::new();
+        test_util::screen();
+        crate::core::mouse::test_util::init();
+        let (list, _probes) = list_with_rows(200.0, 100.0, &[30.0; 2]);
+        let list_ref: ComponentRef = list.clone();
+        let hit = |y: i32| {
+            let mut hits = crate::core::mouse::HitTest::new();
+            crate::core::mouse::hit_test_child(&list_ref, 10, y, &Transform::IDENTITY, &mut hits);
+        };
+        let shot = |y: i32| -> (bool, bool) {
+            hit(y);
+            as_gun_shot(|| {
+                let pressed = list.borrow_mut().mouse_click(1, true, 10, y);
+                let released = list.borrow_mut().mouse_click(1, false, 10, y);
+                (pressed, released)
+            })
+        };
+        // the view alone: a mouse's click, taken wherever it is
+        window::push_gui(gui_component::make(BasicComponent::default()));
+        window::flush_deferred();
+        assert_eq!(shot(90), (true, true));
+        assert_eq!(shot(10), (true, true));
+        window::flush_deferred();
+
+        // a menu over it: only a row's shot is the list's
+        window::push_gui(gui_component::make(BasicComponent::default()));
+        window::flush_deferred();
+        assert_eq!(shot(90), (false, false));
+        assert!(!crate::core::mouse::has_mouse_capture(list.borrow().id()));
+        assert_eq!(shot(10), (true, true));
+        assert_eq!(list.borrow().get_cursor_id(), 0);
+        // other buttons are not the list's, as before
+        assert!(!as_gun_shot(|| list
+            .borrow_mut()
+            .mouse_click(3, true, 10, 10)));
+        crate::core::mouse::test_util::deinit();
+    }
+
     #[test]
     fn input_routing() {
         let _lock = crate::core::test_lock::lock();

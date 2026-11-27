@@ -65,6 +65,18 @@ pub(crate) fn click(x: i32, y: i32) {
     release(x, y);
 }
 
+/// A light gun's shot at `(x, y)`: a press and a release of button 1 as
+/// the gun manager sends them.
+pub(crate) fn gun_click(x: i32, y: i32) {
+    gun_button(1, true, x, y);
+    gun_button(1, false, x, y);
+}
+
+/// A light gun's button event (the gun manager's mouse buttons).
+pub(crate) fn gun_button(button: i32, down: bool, x: i32, y: i32) {
+    input_manager::parse_gun_button(button, down, x, y);
+}
+
 /// The pointer moved to `(x, y)` (dispatched at once, not at the next
 /// frame).
 pub(crate) fn move_to(x: i32, y: i32) {

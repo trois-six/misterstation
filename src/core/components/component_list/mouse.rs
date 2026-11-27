@@ -81,6 +81,19 @@ impl ComponentList {
             return false;
         }
         let id = self.id();
+        // Owner's decision (2026-11-27), a deviation from Batocera: in a
+        // menu a gun's shot that is not on a selectable row (or the end of
+        // one that was not) is no element's: the GUI takes it as OK on the
+        // selected row, see `mouse::gun_menu_shot`
+        if mouse::gun_menu_shot()
+            && if pressed {
+                self.mouse.hot_row < 0
+            } else {
+                !mouse::has_mouse_capture(id)
+            }
+        {
+            return false;
+        }
         if pressed {
             let hot = self.mouse.hot_row;
             if hot >= 0 {

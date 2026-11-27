@@ -54,7 +54,8 @@
 //! The window draws [`render_borders`] (before the help prompts) and
 //! [`render_overlays`] (last). A gun moving by more than `GunMoveTolerence`
 //! moves the mouse pointer (hovering, the pointer not shown), and its
-//! trigger clicks where it aims (`core::mouse`, I8).
+//! trigger clicks where it aims (`core::mouse`, I8); in a menu a shot that hits
+//! no element confirms the selected row (owner's decision, `mouse::gun_menu_shot`).
 
 use std::cell::RefCell;
 use std::os::fd::{AsFd, OwnedFd};
@@ -1148,7 +1149,7 @@ pub fn send_inputs(old: &GunData, new: &GunData) {
         (old.joy_back, new.joy_back, 3, true),
     ] {
         if sent && was != is {
-            input_manager::parse_mouse_button(button, is, x, y);
+            input_manager::parse_gun_button(button, is, x, y);
         }
     }
 }

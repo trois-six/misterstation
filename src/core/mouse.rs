@@ -300,6 +300,61 @@ pub fn set_debug_mouse(on: bool) {
     frame_elision::request();
 }
 
+thread_local! {
+    /// A light gun's shot is being dispatched while a GUI is stacked over
+    /// the views (see [`gun_menu_shot`]).
+    static GUN_MENU_SHOT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the button event being dispatched is a light gun's trigger and a
+/// GUI is stacked over the views (a menu, an option list, a message box).
+///
+/// Owner's decision (2026-11-27), a documented deviation from Batocera:
+/// in a menu a gun's shot that hits no element confirms the selected row,
+/// as the accept button does. Batocera's gun clicks where it aims like a
+/// mouse: a menu's background, title and empty list space take the click
+/// without confirming, and a click outside the frame closes the menu. A
+/// real mouse, the views and the off-screen trigger (button 3) keep
+/// Batocera's behavior.
+pub fn gun_menu_shot() -> bool {
+    GUN_MENU_SHOT.with(std::cell::Cell::get)
+}
+
+/// Runs `f` (a button event) as a light gun's shot: [`gun_menu_shot`] holds
+/// while it runs when a GUI is stacked over the views, as
+/// `getGuiStackSize() > 1` (`VideoComponent`'s own test).
+pub fn as_gun_shot<R>(f: impl FnOnce() -> R) -> R {
+    GUN_MENU_SHOT.with(|g| g.set(window::get_gui_stack_size() > 1));
+    let result = f();
+    GUN_MENU_SHOT.with(|g| g.set(false));
+    result
+}
+
+/// What a menu GUI's `onMouseClick` returns for a button that reached the
+/// GUI itself (no element under the pointer took it): `close` runs for a
+/// press of button 1 outside the menu's frame (`menu_over` false), as
+/// Batocera's does. The button is taken (button 1) so that the OK the
+/// mouse's configuration sends is not.
+///
+/// Gun shots confirm instead (see [`gun_menu_shot`]): the button is not
+/// taken, the OK follows and confirms the selected row, inside the frame
+/// or outside it.
+pub fn menu_background_click(
+    button: i32,
+    pressed: bool,
+    menu_over: bool,
+    close: impl FnOnce(),
+) -> Option<bool> {
+    if button == 1 && gun_menu_shot() {
+        return Some(false);
+    }
+    if pressed && button == 1 && !menu_over {
+        close();
+        return Some(true);
+    }
+    Some(button == 1)
+}
+
 /// How long the pointer stays shown after the last move.
 pub const CURSOR_HIDE_MS: i32 = 5000;
 

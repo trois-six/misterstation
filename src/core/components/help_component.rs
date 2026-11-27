@@ -370,6 +370,12 @@ impl GuiComponent for HelpComponent {
             });
             return Some(true);
         }
+        // Owner's decision (2026-11-27), a deviation from Batocera: in a
+        // menu a gun's shot on the bar but on no prompt is no element's
+        // (see `mouse::gun_menu_shot`)
+        if button == 1 && crate::core::mouse::gun_menu_shot() {
+            return Some(false);
+        }
         Some(button == 1 && self.base.mouse_over)
     }
 }

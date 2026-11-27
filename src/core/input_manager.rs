@@ -1672,6 +1672,15 @@ pub fn parse_mouse_button(button: i32, down: bool, x: i32, y: i32) {
     }
 }
 
+/// A light gun's trigger or second button as a mouse button where the gun
+/// aims (`GunManager`'s `processMouseButton`, then the mouse's inputs):
+/// [`parse_mouse_button`], but in a menu a shot that hits no element
+/// confirms the selected row (owner's decision, see
+/// [`super::mouse::gun_menu_shot`]).
+pub fn parse_gun_button(button: i32, down: bool, x: i32, y: i32) {
+    super::mouse::as_gun_shot(|| parse_mouse_button(button, down, x, y));
+}
+
 /// `InputManager::sendMouseClick`: a press and a release of a mouse button
 /// as inputs of the mouse's configuration (a list row clicked twice acts
 /// as OK).
