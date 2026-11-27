@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T21:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1743,7 +1743,7 @@ net), ten times a full-screen pixel. Why a turned image costs that:
 | 1 | (Done, see "Kept sources of turned images" below.) A source cache for turned or filtered quads that do not change while what is under them moves: the ten logos are the same pixels every frame, only the wallpaper moves; keep each quad's filtered and tinted source (before the blend, so the blend's rounding is unchanged) and blend it 1:1 | engine, general | Hypermax's frame -30 % (about 125 to 90 ms: the logos' 25 M instructions become ten 1:1 blends of 16 K pixels) | every wheel carousel over moving content: Hypermax, Alekfull-ARTFLIX, ckau-book (animated system views); canvas, carbon-batocera, minimal only while something under their wheel moves |
 | 2 | The same for the static full-screen overlays of a half-size frame: keep the 2x2 box average of a 1920x1080 image drawn 1:1 (960x540, 2 MB) and blend that 1:1, for a quarter of the texture reads | engine, general | up to -20 % of Hypermax's frame if the board is memory-bound (8 MB read per overlay), -10 % if compute-bound | any theme with full-screen 1080p art under a full-screen motion: Hypermax; the sweep's other themes use 1280x720 art (a footprint of 1.33, not 2) |
 | 3 | A rate for ambient animations (no input for a few seconds, nothing the user caused moves): at most N frames a second. **Rejected by the owner on 2026-11-27** (it changes the rendering completely; [decisions](../research/decisions.md)) | engine policy | Hypermax's and ARTFLIX's idle CPU in proportion to the rate (164 % to about 80 % at 4 fps) | themes with `repeat="forever"` storyboards on the system view: Hypermax (38), ckau-book (19), carbon-batocera (21 in its subsets), ARTFLIX (12), canvas (4), knulli (2) |
-| 4 | The layer cache accepting knulli's list background | engine | knulli list rows 117 to about 20 ms | themes with stacked full-screen gradients |
+| 4 | (Already done before this review, see "knulli's game list and the layer cache" below.) The layer cache accepting knulli's list background | engine | knulli list rows 117 to about 20 ms | themes with stacked full-screen gradients |
 | 5 | The wallpaper scaled 1.0 to 1.2 at half size: 1.7 to 2.0 texels a pixel, not the exact 2.0 of the box filter, so the general loops (`image_linear`, about 46 ms a layer over the two threads) | engine | nothing safe found: the NEON variants were slower on the board (2026-11-25) | Hypermax |
 
 Theme-specific, with the change that would fix each:
@@ -1956,6 +1956,60 @@ costs anything when the two threads draw (uncontended: each band its own
 slots); the memory at 1080p full-size frames (the logos at four times the
 pixels: about 2.7 MB, more than the cap: the first triangles are kept, the
 rest drawn as before) and at 1280x720 (about 1.1 MB).
+
+### knulli's game list and the layer cache (2026-11-27 check)
+
+The review's fourth item came from the 2026-11-21 campaign report
+("knulli 117 ms, 6.3 M pixel-layers a row, the layer cache rejects its
+background"). Checked against the board's frame logs and on the PC
+(Xvfb, software renderer, 1920x1080, the sweep home with and without
+videos, `--debug` for the cache's log lines), it was already fixed
+before the review, and no further change to the cache pays.
+
+**What the 117 ms was.** The list phase's median (Down held 2.5 s on
+the game list, the detailed view with the game's video, MiSTer mode)
+mixes three kinds of frames. Board frame logs, frames of the list phase
+by kind, median frame time and pixels drawn:
+
+| Build (run) | row changes | video pictures | first row change of the burst |
+|---|---|---|---|
+| c0216bec (2026-11-21, `main`) | 16: 12.4 ms, 503 K drawn | 39: 130.6 ms, **6.26 M** drawn on 810 K shown | 172 ms, 11.0 M drawn |
+| f3fdf16e (2026-11-27, `hm-before`, two passes) | 8 and 9: 11.8 and 11.0 ms | 35 and 40: 84 and 80 ms, **810 K** drawn | 226 ms (second pass), 7.5 M drawn |
+| 6d01bce5 (2026-11-27, `hm-after`, two passes) | 5 and 9: 7.8 and 10.4 ms, 221 and 317 K drawn | 4 and 39: 91 and 72 ms, **810 K** drawn | 184 and 220 ms, 7.5-8.3 M drawn |
+
+The 117 ms were the video's pictures: each repainted its 810 K-pixel
+box with the 7.7 layers under it. Since the 2026-11-23 and 2026-11-25
+changes ("Commands an opaque background hides", which keeps the common
+prefix past the hidden details, and the buffer kept between the steps
+of a list) a picture draws the video alone; the rows already took 11 to
+12 ms and take 8 to 10 now, copying the 11 background layers (`Copy(11)`
+on the PC: "Layer cache: the first 11 layers", no rejection by the
+timing in any run). The video pictures' 72 to 91 ms are the video's own
+`GL_LINEAR` scaling (`image_linear`) while the decoder threads share the
+cores: theme-specific (`roundCorners` and `saturation` keep the picture
+off the FPGA video layer, see "Idle screens" above), not the cache.
+
+**What the cache still refuses, and why it stays so.**
+
+* The first row change of a burst (7.5 to 8.3 M pixels drawn on 1.8 M
+  shown, about 200 ms on the board): the cache holds only the rectangles
+  repainted before (the video's box); a row change dirties the list and
+  the details, which no frame drew since the layers last changed, so they
+  are drawn and saved. Holding the whole screen's background would mean
+  drawing it whole once (11 layers over 2 M pixels) for a gain on that
+  one frame.
+* knulli's basic view (no image fading in) stepped one row at a time or
+  at ES's 114 ms scroll tier: the repaints come more than
+  `ANIMATION_GAP` frames apart, so no cache starts (PC: 0.88 to 1.0 M
+  pixels drawn for each 165 K-pixel step, about 0.6 M with the cache's
+  copy). Letting the cache start on such steps would save about 0.35 M
+  pixel-layers a step, an estimated 4 to 7 ms on the board, against the
+  40 to 65 ms the first touch of the 8 MB buffer costs the main thread
+  (see "Layer cache"): it pays back only after ten steps or more, and ES's
+  fastest tier (a step every frame) already starts the cache. Not done.
+
+Not measured on the board: the basic view's step time (the campaign runs
+the automatic view, detailed with videos).
 
 ### `GL_LINEAR` with NEON
 
