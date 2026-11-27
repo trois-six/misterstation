@@ -59,6 +59,7 @@ use super::{
     Blend, ListCmd, Raster, RowBounds, Sampler, Setup, Target, Texels, argb, bilinear, mul255, put,
     tinted,
 };
+use crate::core::renderer::software::{OVER_CHUNK, Sources, over_span};
 
 /// Fraction bits of the stepped texel coordinates.
 const FRAC: u32 = 32;
@@ -320,27 +321,39 @@ fn interior<T: Tint, const LINEAR: bool>(
             lo >= 0 && hi < size
         };
         if range(u, u + n * su, sm.w) && range(v, v + n * sv, sm.h) {
-            let (mut u, mut v) = (u, v);
             let w = sm.w as usize;
+            if src_over {
+                // chunks of pixels: the sources gathered and filtered
+                // (one lane of work each, which the compiler vectorizes)
+                // before each chunk's blend, as [`over_span`] blends any
+                // run of sources; the transparent pixels change nothing
+                // there as they changed nothing before
+                let src = Stepped {
+                    texels: p,
+                    w,
+                    tint,
+                    at: [u, v],
+                    step: [su, sv],
+                };
+                if LINEAR {
+                    over_span(span, Linear(src));
+                } else {
+                    over_span(span, Nearest(src));
+                }
+                return;
+            }
+            let (mut u, mut v) = (u, v);
             for d in span {
                 if LINEAR {
                     let (iu, iv) = (fixed_linear(u), fixed_linear(v));
                     let i = (iv >> 8) as usize * w + (iu >> 8) as usize;
                     let (top, bottom) = (&p[i..i + 2], &p[i + w..i + w + 2]);
                     let (a, b, c, e) = (top[0], top[1], bottom[0], bottom[1]);
-                    // (all four transparent: a transparent result)
-                    if src_over && (a | b | c | e) >> 24 == 0 {
-                        u += su;
-                        v += sv;
-                        continue;
-                    }
                     let t = bilinear([a, b], [c, e], (iu & 0xFF) as u32, (iv & 0xFF) as u32);
                     put(d, tint.apply(t), src_over, cmd);
                 } else {
                     let t = p[(v >> FRAC) as usize * w + (u >> FRAC) as usize];
-                    if !(src_over && t >> 24 == 0) {
-                        put(d, tint.apply(t), src_over, cmd);
-                    }
+                    put(d, tint.apply(t), src_over, cmd);
                 }
                 u += su;
                 v += sv;
@@ -353,5 +366,91 @@ fn interior<T: Tint, const LINEAR: bool>(
         put(d, tint.apply(sample::<LINEAR>(sm, u, v)), src_over, cmd);
         u += su;
         v += sv;
+    }
+}
+
+/// The texel coordinates of a run of pixels stepping along a row, over
+/// the rows of a level whose reads [`interior`] checked.
+struct Stepped<'a, T: Tint> {
+    texels: &'a [u32],
+    w: usize,
+    tint: T,
+    at: [i64; 2],
+    step: [i64; 2],
+}
+
+/// [`Stepped`] filtered with `GL_LINEAR`.
+struct Linear<'a, T: Tint>(Stepped<'a, T>);
+
+/// [`Stepped`] with the texel containing the coordinates.
+struct Nearest<'a, T: Tint>(Stepped<'a, T>);
+
+impl<T: Tint> Linear<'_, T> {
+    /// The four texels and the two weights of the next pixel.
+    #[inline(always)]
+    fn taps(&mut self) -> ([u32; 4], [u32; 2]) {
+        let s = &mut self.0;
+        let (iu, iv) = (fixed_linear(s.at[0]), fixed_linear(s.at[1]));
+        let i = (iv >> 8) as usize * s.w + (iu >> 8) as usize;
+        let (top, bottom) = (&s.texels[i..i + 2], &s.texels[i + s.w..i + s.w + 2]);
+        s.at = [s.at[0] + s.step[0], s.at[1] + s.step[1]];
+        (
+            [top[0], top[1], bottom[0], bottom[1]],
+            [(iu & 0xFF) as u32, (iv & 0xFF) as u32],
+        )
+    }
+}
+
+impl<T: Tint> Sources for Linear<'_, T> {
+    #[inline(always)]
+    fn chunk(&mut self) -> [u32; OVER_CHUNK] {
+        // the loads first, then the arithmetic of the whole chunk
+        let mut t = [[0u32; 4]; OVER_CHUNK];
+        let mut w = [[0u32; 2]; OVER_CHUNK];
+        for (t, w) in t.iter_mut().zip(&mut w) {
+            (*t, *w) = self.taps();
+        }
+        let tint = self.0.tint;
+        let mut out = [0u32; OVER_CHUNK];
+        for ((o, t), w) in out.iter_mut().zip(&t).zip(&w) {
+            *o = tint.apply(bilinear([t[0], t[1]], [t[2], t[3]], w[0], w[1]));
+        }
+        out
+    }
+
+    #[inline(always)]
+    fn one(&mut self) -> u32 {
+        let (t, w) = self.taps();
+        self.0
+            .tint
+            .apply(bilinear([t[0], t[1]], [t[2], t[3]], w[0], w[1]))
+    }
+}
+
+impl<T: Tint> Nearest<'_, T> {
+    #[inline(always)]
+    fn texel(&mut self) -> u32 {
+        let s = &mut self.0;
+        let t = s.texels[(s.at[1] >> FRAC) as usize * s.w + (s.at[0] >> FRAC) as usize];
+        s.at = [s.at[0] + s.step[0], s.at[1] + s.step[1]];
+        t
+    }
+}
+
+impl<T: Tint> Sources for Nearest<'_, T> {
+    #[inline(always)]
+    fn chunk(&mut self) -> [u32; OVER_CHUNK] {
+        let mut t = [0u32; OVER_CHUNK];
+        for t in &mut t {
+            *t = self.texel();
+        }
+        let tint = self.0.tint;
+        t.map(|t| tint.apply(t))
+    }
+
+    #[inline(always)]
+    fn one(&mut self) -> u32 {
+        let t = self.texel();
+        self.0.tint.apply(t)
     }
 }
