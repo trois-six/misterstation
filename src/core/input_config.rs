@@ -27,6 +27,15 @@ pub const DEVICE_MOUSE: i32 = -3;
 /// (`core::gun_manager`), with a fixed configuration.
 pub const DEVICE_GUN: i32 = -4;
 
+/// Whether `device` is a pad, a keyboard or CEC: something a user can
+/// configure with `GuiInputConfig`. The light guns' pseudo-device
+/// ([`DEVICE_GUN`]) and the mouse ([`DEVICE_MOUSE`]) have fixed
+/// configurations, and a user holding only a gun has nothing to press on
+/// a configuration screen.
+pub fn is_configurable_device(device: i32) -> bool {
+    device != DEVICE_GUN && device != DEVICE_MOUSE
+}
+
 /// `enum InputType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InputType {
@@ -213,6 +222,18 @@ impl InputConfig {
     /// `clear`.
     pub fn clear(&self) {
         self.name_map.borrow_mut().clear();
+    }
+
+    /// The mapped inputs, to put back with [`InputConfig::restore`] when a
+    /// reconfiguration is abandoned (Batocera has no such thing: its
+    /// `GuiInputConfig` clears the configuration at once).
+    pub fn snapshot(&self) -> BTreeMap<String, Input> {
+        self.name_map.borrow().clone()
+    }
+
+    /// Puts back what [`InputConfig::snapshot`] returned.
+    pub fn restore(&self, snapshot: BTreeMap<String, Input>) {
+        *self.name_map.borrow_mut() = snapshot;
     }
 
     /// `isConfigured`.

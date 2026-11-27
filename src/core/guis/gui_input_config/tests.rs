@@ -10,6 +10,7 @@ use crate::core::backend::hat;
 use crate::core::backend::keycodes::{SDLK_DOWN, SDLK_RETURN};
 use crate::core::backend::{Event, EventSource, JoystickId, JoystickInfo};
 use crate::core::components::test_util;
+use crate::core::input_config::DEVICE_GUN;
 use crate::core::utils::file_system_util::set_home_path;
 
 const XBOX_GUID: &str = "030003f05e0400008e02000014010000";
@@ -816,5 +817,47 @@ fn a_pad_without_hat_skips_the_d_pad_and_triggers_map_to_their_axis() {
     );
 
     clear_stack();
+    drop(input_manager::deinit());
+}
+
+/// MiSTerStation: the mouse's cancel button (a gun's second button) leaves
+/// the screen without saving and gives back the mappings that
+/// reconfiguring everything cleared, so a user left with only a gun is not
+/// trapped; the gun's own buttons configure nothing.
+#[test]
+fn the_mouse_cancel_button_leaves_and_restores_the_mappings() {
+    let _lock = test_util::settings_lock();
+    let _dir = setup(Some(&file_with(XBOX_360)), vec![xbox(0)]);
+    let target = input_manager::get_input_config_by_device(0).unwrap();
+    assert!(target.is_configured());
+    let before = target.snapshot();
+
+    let _gui = push(&target, true, &Log::default());
+    // reconfiguring everything cleared the mappings
+    assert!(!target.is_configured());
+
+    // the gun's Start, Select and d-pad go nowhere
+    let gun = input_manager::get_input_config_by_device(DEVICE_GUN).unwrap();
+    let gun_button = |id, value| Input::new(DEVICE_GUN, InputType::Button, id, value, true);
+    window::input(&gun, gun_button(0x112, 1));
+    window::input(&gun, gun_button(0x112, 0));
+    assert_eq!(window::get_gui_stack_size(), 1);
+    assert!(!target.is_configured());
+
+    // the mouse's left button (the gun's trigger) does not leave
+    let mouse = input_manager::get_input_config_by_device(DEVICE_MOUSE).unwrap();
+    let mouse_button = |id, value| Input::new(DEVICE_MOUSE, InputType::Button, id, value, false);
+    window::input(&mouse, mouse_button(1, 1));
+    window::input(&mouse, mouse_button(1, 0));
+    assert_eq!(window::get_gui_stack_size(), 1);
+
+    // the cancel button (right button, the gun's second button) does
+    window::input(&mouse, mouse_button(3, 1));
+    window::flush_deferred();
+    assert_eq!(window::get_gui_stack_size(), 0);
+    assert_eq!(target.snapshot(), before);
+    // nothing was written
+    assert_eq!(config_file(), file_with(XBOX_360));
+
     drop(input_manager::deinit());
 }

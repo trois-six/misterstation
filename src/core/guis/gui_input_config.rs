@@ -48,7 +48,9 @@ use crate::core::gui_component::{
     self, BasicComponent, ComponentId, GuiComponent, GuiComponentBase,
 };
 use crate::core::guis::gui_msg_box::GuiMsgBox;
-use crate::core::input_config::{DEVICE_CEC, DEVICE_KEYBOARD, Input, InputConfig, InputType};
+use crate::core::input_config::{
+    DEVICE_CEC, DEVICE_KEYBOARD, DEVICE_MOUSE, Input, InputConfig, InputType, button_back,
+};
 use crate::core::input_manager;
 use crate::core::locale::{self, n_, tr, tr_ctx};
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
@@ -164,6 +166,10 @@ pub struct GuiInputConfig {
     button_grid: Rc<RefCell<ComponentGrid>>,
 
     state: Rc<State>,
+    /// MiSTerStation: the target's mappings before `reconfigure_all`
+    /// cleared them, put back when the screen is left by the cancel button
+    /// of the mouse.
+    previous: std::collections::BTreeMap<String, Input>,
 
     /// ES quirk: never added as a child (never drawn); only sized.
     busy_anim: BusyComponent,
@@ -221,6 +227,7 @@ impl GuiInputConfig {
             target.get_device_name()
         );
 
+        let previous = target.snapshot();
         if reconfigure_all {
             target.clear();
         }
@@ -492,6 +499,7 @@ impl GuiInputConfig {
             subtitle1,
             button_grid,
             state,
+            previous,
             busy_anim: BusyComponent::new(),
             menu_shader: MenuFrameShader::from_menu_theme(),
         };
@@ -568,6 +576,26 @@ impl GuiComponent for GuiInputConfig {
                 .render(&mut self.background.borrow_mut(), &trans);
         }
         self.base.render_children(&trans);
+    }
+
+    /// MiSTerStation: the mouse's cancel button (its right button, a
+    /// light gun's second button, off screen trigger or pump) leaves
+    /// without saving, the mappings as they were: ES has no way out but OK,
+    /// which a user left with only a gun cannot reach. Everything else is
+    /// `GuiComponent::input`.
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        if input.device == DEVICE_MOUSE
+            && input.r#type == InputType::Button
+            && input.value != 0
+            && config.is_mapped_to(button_back(), input)
+        {
+            self.state
+                .target_config
+                .restore(std::mem::take(&mut self.previous));
+            window::remove_gui(self.state.id);
+            return true;
+        }
+        self.base.input_children(config, input)
     }
 
     fn on_size_changed(&mut self) {

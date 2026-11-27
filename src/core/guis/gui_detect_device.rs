@@ -17,7 +17,10 @@ use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_input_config::GuiInputConfig;
-use crate::core::input_config::{DEVICE_KEYBOARD, DEVICE_MOUSE, Input, InputConfig, InputType};
+use crate::core::input_config::{
+    DEVICE_GUN, DEVICE_KEYBOARD, DEVICE_MOUSE, Input, InputConfig, InputType, button_back,
+    is_configurable_device,
+};
 use crate::core::input_manager;
 use crate::core::locale::{self, tr};
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
@@ -257,8 +260,36 @@ impl GuiComponent for GuiDetectDevice {
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         power_saver::pause();
 
+        // Batocera bug not kept: the light guns' pseudo-device configures
+        // nothing either. Batocera let a gun's d-pad, Start or Select held
+        // for a second open "CONFIGURING GAMEPAD -3" for the fixed gun
+        // configuration, with no way out for a user holding only a gun.
+        if input.device == DEVICE_GUN {
+            return true;
+        }
+
         // Batocera: the mouse (and a gun's trigger) configures nothing
         if input.device == DEVICE_MOUSE {
+            // MiSTerStation: but its cancel button (the right button, a
+            // gun's second button, off screen trigger or pump) leaves, the
+            // only way out of here for a user holding only a gun; on the
+            // first run, which has nothing to go back to, it skips the
+            // configuration only while no gamepad is plugged
+            if input.r#type == InputType::Button
+                && input.value != 0
+                && config.is_mapped_to(button_back(), input)
+            {
+                if !self.first_run {
+                    power_saver::resume();
+                    window::remove_gui(self.id());
+                } else if input_manager::get_num_joysticks() == 0 {
+                    if let Some(done_callback) = &self.done_callback {
+                        done_callback();
+                    }
+                    power_saver::resume();
+                    window::remove_gui(self.id());
+                }
+            }
             return true;
         }
 
@@ -288,7 +319,10 @@ impl GuiComponent for GuiDetectDevice {
                 .holding_config
                 .as_ref()
                 .is_some_and(|c| std::ptr::eq(Rc::as_ptr(c), config));
-            if input.value != 0 && self.holding_config.is_none() {
+            if input.value != 0
+                && self.holding_config.is_none()
+                && is_configurable_device(config.get_device_id())
+            {
                 // started holding
                 // (configs reaching Window::input are the input manager's)
                 self.holding_config =
@@ -524,6 +558,99 @@ mod tests {
         window::flush_deferred();
         assert_eq!(window::peek_gui_id(), None);
         assert!(log.borrow().is_empty());
+        drop(input_manager::deinit());
+    }
+
+    /// Batocera bug not kept: a gun's d-pad, Start and Select (the fixed
+    /// configuration of `DEVICE_GUN`) held for a second opened "CONFIGURING
+    /// GAMEPAD -3" for it. A gun configures nothing, while a pad still
+    /// does.
+    #[test]
+    fn a_light_gun_is_never_detected_but_a_pad_still_is() {
+        let _lock = test_util::settings_lock();
+        let _dir = setup(None, vec![pad(0)]);
+        let log = Log::default();
+        let (id, gui) = push(false, &log);
+        let gun = input_manager::get_input_config_by_device(DEVICE_GUN).unwrap();
+        let gun_button = |code, value| Input::new(DEVICE_GUN, InputType::Button, code, value, true);
+
+        // Start (BTN_MIDDLE), Select (BTN_1) and the d-pad (BTN_5..BTN_8)
+        for code in [0x112, 0x101, 0x105, 0x106, 0x107, 0x108] {
+            window::input(&gun, gun_button(code, 1));
+            assert_eq!(held_text(&gui), "", "gun button {code:#x} held");
+            window::update(2000);
+            assert_eq!(window::peek_gui_id(), Some(id));
+            assert!(!top_is_input_config());
+            window::input(&gun, gun_button(code, 0));
+        }
+        assert_eq!(window::get_gui_stack_size(), 1);
+
+        // the pad is held and detected as before, a gun button pressed
+        // meanwhile neither takes over nor cancels the hold
+        let pad0 = input_manager::get_input_config_by_device(0).unwrap();
+        window::input(&pad0, button(0, 3, 1));
+        assert_eq!(held_text(&gui), "XBOX 360 CONTROLLER");
+        window::input(&gun, gun_button(0x112, 1));
+        window::input(&gun, gun_button(0x112, 0));
+        assert_eq!(held_text(&gui), "XBOX 360 CONTROLLER");
+        window::update(1000);
+        assert!(top_is_input_config());
+        assert_eq!(window::get_gui_stack_size(), 1);
+
+        while let Some(id) = window::peek_gui_id() {
+            window::remove_gui(id);
+        }
+        window::flush_deferred();
+        drop(input_manager::deinit());
+    }
+
+    /// A user holding only a gun leaves the screen with the gun's second
+    /// button (the mouse's cancel button); on the first run, that skips
+    /// the configuration when no gamepad is plugged.
+    #[test]
+    fn the_mouse_cancel_button_leaves_for_a_user_with_only_a_gun() {
+        let _lock = test_util::settings_lock();
+        let _dir = setup(None, vec![]);
+        let log = Log::default();
+        let mouse = input_manager::get_input_config_by_device(DEVICE_MOUSE).unwrap();
+        let mouse_button =
+            |id, value| Input::new(DEVICE_MOUSE, InputType::Button, id, value, false);
+
+        let (_id, gui) = push(false, &log);
+        // the trigger (left button) configures nothing and does not leave
+        window::input(&mouse, mouse_button(1, 1));
+        window::input(&mouse, mouse_button(1, 0));
+        assert_eq!(held_text(&gui), "");
+        assert_eq!(window::get_gui_stack_size(), 1);
+        // the release of the cancel button does not leave, its press does
+        window::input(&mouse, mouse_button(3, 0));
+        assert_eq!(window::get_gui_stack_size(), 1);
+        window::input(&mouse, mouse_button(3, 1));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), 0);
+        assert!(log.borrow().is_empty());
+
+        // first run, no gamepad: the gun skips the configuration
+        let (_id, _gui) = push(true, &log);
+        window::input(&mouse, mouse_button(3, 1));
+        window::flush_deferred();
+        assert_eq!(*log.borrow(), ["done stack=1"]);
+        assert_eq!(window::get_gui_stack_size(), 0);
+        drop(input_manager::deinit());
+
+        // first run with a gamepad plugged: it has to be configured
+        let _dir = setup(None, vec![pad(0)]);
+        let log = Log::default();
+        let mouse = input_manager::get_input_config_by_device(DEVICE_MOUSE).unwrap();
+        let (_id, _gui) = push(true, &log);
+        window::input(&mouse, mouse_button(3, 1));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), 1);
+        assert!(log.borrow().is_empty());
+        while let Some(id) = window::peek_gui_id() {
+            window::remove_gui(id);
+        }
+        window::flush_deferred();
         drop(input_manager::deinit());
     }
 
