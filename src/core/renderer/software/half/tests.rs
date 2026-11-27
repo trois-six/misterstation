@@ -1258,18 +1258,21 @@ fn half_carousel() -> DisplayList {
     DisplayList::from_cmds(&cmds)
 }
 
-/// The system view of Hypermax-Plus-PixN at 1920x1080 (one frame of the
-/// theme sweep's dump, its animations at one moment; the textures are the
-/// size they are drawn at, as ES loads them): the wallpaper scaled by 1.17
-/// (an opaque image), two full-screen overlays (half of the first one
-/// transparent, most of the second one translucent), the boxer turned by
-/// -5.5 degrees (a 624x1080 image, two thirds transparent, `GL_NEAREST`),
-/// the carousel wheel's ten translucent logos (357x178, `GL_LINEAR`, each
-/// turned a little more), the system's logo turned by -4 degrees (539x181),
-/// a rotated line of text (an alpha image, `GL_LINEAR`) and the console's
+/// The system view of Hypermax-Plus-PixN at 1920x1080 (the theme sweep's
+/// dump; the textures are the size they are drawn at, as ES loads them),
+/// at [`HYPERMAX_PHASES`] moments of its storyboards: the wallpaper scaled
+/// by 1.0 to 1.175 about the screen's center (an opaque image), two
+/// full-screen overlays (half of the first one transparent, most of the
+/// second one translucent), the boxer turned by -5.5 to -0.6 degrees and
+/// scaled (a 624x1080 image, two thirds transparent, `GL_NEAREST`), the
+/// carousel wheel's ten translucent logos (357x178, `GL_LINEAR`, each
+/// turned a little more: the same at every moment, as the wheel is still),
+/// the system's logo turned by -4 degrees (539x181) and a rotated line of
+/// text (an alpha image, `GL_LINEAR`), both pulsing, and the console's
 /// picture.
 ///
-/// One command per layer, in drawing order.
+/// One command per layer, in drawing order, for each moment; the moments
+/// share the textures.
 #[allow(
     clippy::too_many_lines,
     clippy::cast_possible_truncation,
@@ -1277,7 +1280,7 @@ fn half_carousel() -> DisplayList {
     clippy::cast_precision_loss,
     reason = "a scene of synthetic images and one command per layer"
 )]
-fn half_hypermax_cmds() -> Vec<DrawCmd> {
+fn half_hypermax_cmds() -> Vec<Vec<DrawCmd>> {
     let (w, h) = (1920, 1080);
     let mut state = 0x7E57_ED05u32;
     let mut rng = move || {
@@ -1361,62 +1364,84 @@ fn half_hypermax_cmds() -> Vec<DrawCmd> {
         cmd
     };
     let full = |tex: &TextureRef| quad(0.0, 0.0, 1920.0, 1080.0, 0xFFFF_FFFF, screen, Some(tex));
-    let mut cmds = vec![
-        quad(
-            0.0,
-            0.0,
-            2240.0,
-            1260.0,
-            0xFFFF_FFFF,
-            screen,
-            Some(&wallpaper),
-        ),
-        full(&player),
-        full(&fondo),
-        turned(
-            &boxer,
-            Vec2::new(225.0, 570.0),
-            1.08,
-            -5.5,
-            0xFFFF_FFFF,
-            false,
-        ),
-    ];
-    for i in 0..10 {
-        let t = i as f32 - 4.5;
-        let center = Vec2::new(1650.0 + t * t * 9.0, 540.0 + t * 93.0);
-        cmds.push(turned(&logo, center, 1.0, t * 9.0, 0xFFFF_FF80, true));
-    }
-    cmds.push(turned(
-        &system,
-        Vec2::new(740.0, 100.0),
-        1.0,
-        -4.0,
-        0xFFFF_FFFF,
-        false,
-    ));
-    cmds.push(turned(
-        &text,
-        Vec2::new(680.0, 930.0),
-        1.0,
-        -4.0,
-        0x0000_00FF,
-        true,
-    ));
-    cmds.push(quad(
-        960.0,
-        756.0,
-        480.0,
-        261.0,
-        0xFFFF_FFFF,
-        screen,
-        Some(&console),
-    ));
-    cmds
+    (0..HYPERMAX_PHASES)
+        .map(|p| {
+            let p = p as f32;
+            // `wallpaper1` scales 1 to 1.2 and back in 3.2 s, `char` scales
+            // and turns, `logoz` and `systemInfo` pulse: a few frames apart
+            // at the board's frame rate
+            let scale = 1.0 + 0.025 * p;
+            let (ww, wh) = (1920.0 * scale, 1080.0 * scale);
+            let mut cmds = vec![
+                quad(
+                    960.0 - ww / 2.0,
+                    540.0 - wh / 2.0,
+                    ww,
+                    wh,
+                    0xFFFF_FFFF,
+                    screen,
+                    Some(&wallpaper),
+                ),
+                full(&player),
+                full(&fondo),
+                turned(
+                    &boxer,
+                    Vec2::new(225.0, 570.0),
+                    1.08 + 0.005 * p,
+                    -5.5 + 0.7 * p,
+                    0xFFFF_FFFF,
+                    false,
+                ),
+            ];
+            for i in 0..10 {
+                let t = i as f32 - 4.5;
+                let center = Vec2::new(1650.0 + t * t * 9.0, 540.0 + t * 93.0);
+                cmds.push(turned(&logo, center, 1.0, t * 9.0, 0xFFFF_FF80, true));
+            }
+            cmds.push(turned(
+                &system,
+                Vec2::new(740.0, 100.0),
+                1.0 + 0.01 * p,
+                -4.0,
+                0xFFFF_FFFF,
+                false,
+            ));
+            cmds.push(turned(
+                &text,
+                Vec2::new(680.0, 930.0),
+                1.0 + 0.01 * p,
+                -4.0,
+                0x0000_00FF,
+                true,
+            ));
+            cmds.push(quad(
+                960.0,
+                756.0,
+                480.0,
+                261.0,
+                0xFFFF_FFFF,
+                screen,
+                Some(&console),
+            ));
+            cmds
+        })
+        .collect()
 }
 
-/// Half-size frames of [`half_hypermax_cmds`], as [`bench_half_frame`] does
-/// (`tools/guard/guard.py insn`, key `half/hypermax`; `BENCH_N=<frames>`).
+/// The moments of [`half_hypermax_cmds`].
+const HYPERMAX_PHASES: usize = 8;
+
+/// The frames [`bench_half_hypermax`] draws before it counts: the
+/// full-size one, then two half-size ones (the motion starts, then every
+/// still layer is drawn as in any later frame).
+const HYPERMAX_WARM_FRAMES: usize = 3;
+
+/// Half-size frames of [`half_hypermax_cmds`], each a moment later than
+/// the one before (the wallpaper, the boxer, the system's logo and the text
+/// move; the carousel's logos do not), every frame a whole half-size
+/// repaint on one thread, after [`HYPERMAX_WARM_FRAMES`] frames: steady
+/// frames of the animation (`tools/guard/guard.py insn`, key
+/// `half/hypermax`; `BENCH_N=<frames>`).
 #[test]
 #[ignore = "benchmark"]
 fn bench_half_hypermax() {
@@ -1424,15 +1449,49 @@ fn bench_half_hypermax() {
     // the overlays, 3 the boxer, 4..=13 the logos, 14 the system's logo, 15
     // the text, 16 the console), for the cost of each element of the
     // frame
-    let cmds = half_hypermax_cmds();
-    let list = match std::env::var("BENCH_ELEMENT")
+    let element = std::env::var("BENCH_ELEMENT")
         .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-    {
-        Some(i) => DisplayList::from_cmds(&cmds[i..=i]),
-        None => DisplayList::from_cmds(&cmds),
+        .and_then(|v| v.parse::<usize>().ok());
+    let lists: Vec<DisplayList> = half_hypermax_cmds()
+        .iter()
+        .map(|cmds| match element {
+            Some(i) => DisplayList::from_cmds(&cmds[i..=i]),
+            None => DisplayList::from_cmds(cmds),
+        })
+        .collect();
+    let (w, h) = (1920, 1080);
+    let n: usize = std::env::var("BENCH_N")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(10);
+    super::super::triangle::NO_AFFINE.set(std::env::var_os("BENCH_NO_AFFINE").is_some());
+    let screen = Screen::new(true, true);
+    let mut backend = {
+        let _lock = crate::core::test_lock::lock();
+        SoftwareBackend::new(w, h, Box::new(screen.clone()))
     };
-    bench_half_list(&list);
+    // on this thread only (an instruction count sees all of the work)
+    backend.test_bands = Some((band_rows(w / 2), u64::MAX));
+    // the first frame is full-size (the second large frame starts the
+    // motion), the next ones half-size
+    let moment = |i: usize| &lists[i % lists.len()];
+    backend.render_list(moment(0), &DisplayList::new(), true);
+    for i in 1..HYPERMAX_WARM_FRAMES {
+        backend.render_list(moment(i), moment(i - 1), true);
+    }
+    let start = std::time::Instant::now();
+    for i in HYPERMAX_WARM_FRAMES..HYPERMAX_WARM_FRAMES + n {
+        backend.render_list(moment(i), moment(i - 1), true);
+    }
+    let shown = u32::try_from(HYPERMAX_WARM_FRAMES - 1 + n).expect("a few frames");
+    assert_eq!(backend.half_frames_shown(), (shown, true));
+    if n > 0 {
+        println!(
+            "half-size frame: {:.2} ms",
+            start.elapsed().as_secs_f64() * 1000.0
+                / f64::from(u32::try_from(n).expect("a few frames"))
+        );
+    }
 }
 
 /// Half-size frames of [`half_carousel`], every frame a whole half-size
