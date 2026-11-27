@@ -20,7 +20,7 @@
 //! A second way in, by the owner's decision of 2026-11-27: when a Sinden is
 //! plugged and the program is missing (or does not run), `core::sinden`
 //! asks for it through `sinden_provision` ([`install_now`]), once per plug,
-//! on the shared background worker (never the UI thread), together with the
+//! on a thread of its own (never the UI thread), together with the
 //! camera's kernel modules: the same step, without waiting for a database
 //! update or the network beforehand. Without a network it fails at once
 //! (no address, no route) or at the connect timeout (15 s); the Sinden then
@@ -252,9 +252,9 @@ pub fn install_now(
     setup: &DriverSetup,
     fetcher: &dyn Fetcher,
     version_of: &dyn Fn(&Path) -> Option<String>,
+    cancel: &AtomicBool,
 ) -> Result<String, String> {
-    let cancel = AtomicBool::new(false);
-    match update(setup, fetcher, version_of, &cancel)? {
+    match update(setup, fetcher, version_of, cancel)? {
         DriverUpdate::UpToDate(version) | DriverUpdate::Installed { version, .. } => Ok(version),
     }
 }
@@ -511,7 +511,7 @@ mod tests {
         let fetcher = fetch::NetFetcher::new(60, "").unwrap();
         assert!(!setup.program.exists());
         assert_eq!(
-            install_now(&setup, &fetcher, &run_version),
+            install_now(&setup, &fetcher, &run_version, &AtomicBool::new(false)),
             Ok("9.9.9".to_owned())
         );
         assert_eq!(run_version(&setup.program).as_deref(), Some("9.9.9"));
@@ -527,7 +527,7 @@ mod tests {
             b"#!/bin/sh\necho sinden-driver 9.9.9\n",
             Some(&"0".repeat(64)),
         );
-        let e = install_now(&setup, &fetcher, &run_version).unwrap_err();
+        let e = install_now(&setup, &fetcher, &run_version, &AtomicBool::new(false)).unwrap_err();
         assert!(e.contains("Bad hash"), "{e}");
         assert!(!setup.program.exists());
         assert!(!setup.program.with_file_name("sinden-driver.new").exists());
@@ -539,7 +539,7 @@ mod tests {
             releases_url: "http://127.0.0.1:9/releases".to_owned(),
         };
         let start = std::time::Instant::now();
-        let e = install_now(&offline, &fetcher, &run_version).unwrap_err();
+        let e = install_now(&offline, &fetcher, &run_version, &AtomicBool::new(false)).unwrap_err();
         assert!(e.contains("driver.lock"), "{e}");
         assert!(start.elapsed() < std::time::Duration::from_secs(10));
         assert!(!offline.program.exists());

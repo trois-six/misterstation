@@ -4,8 +4,10 @@
 //! The owner's decision of 2026-11-27: **no internet means no modules and
 //! no driver, so no Sinden support**. When a Sinden is plugged
 //! (`core::sinden`, from the gun manager's scan) and either is missing,
-//! `core::sinden` hands one job to [`PROVISION`], on the shared background
-//! worker (never the UI thread, once per plug):
+//! `core::sinden` hands one job to [`PROVISION`], on **a thread of its
+//! own** (`sinden-provision`: never the UI thread, and not the shared
+//! background worker either, which loading screens the user waits on
+//! queue behind; once per plug):
 //!
 //! 1. the driver's program, when missing or not runnable: downloaded by
 //!    the updater's step (`update::sinden_driver`: `driver.lock`, SHA-256,
@@ -26,28 +28,36 @@
 //! disables the Sinden with one warning). The loaded modules are recorded
 //! with `kernel_modules`, which unloads them at the last Sinden's unplug.
 //!
+//! The thread is spawned when a plug needs a fetch and ends with the job:
+//! none exists while idle. At most one runs: a plug while one runs joins
+//! it (its `done` gets the same result, which counts as that plug's one
+//! attempt). At exit [`cancel`] stops its waits and transfers and joins it
+//! for a moment.
+//!
 //! # Cost
 //!
 //! Free without a Sinden: nothing is read until one is plugged. A plug
 //! with both there: one `stat` (`/sys/module/uvcvideo`) when the modules
 //! are loaded, else one job that reads and checks them (about 0.6 MB, as
-//! before). A plug with something missing: one job on the background
-//! worker, once, which may download about 1 MB (the driver) and 2 MB (the
+//! before). A plug with something missing: one short-lived thread (512 KB
+//! of stack, ending with its job), once, which may download about 1 MB (the driver) and 2 MB (the
 //! three newest kernels' modules) over HTTPS; fails at once with no
 //! address, route or clock, else at the 15 s connect timeout; no timer, no
 //! retry until the next plug.
 
+use std::cell::RefCell;
 use std::io::{self, Read};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::sync::{Mutex, PoisonError};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use super::Roots;
 use super::kernel_modules::{self, Error, LinuxSystem, Loaded, System};
 use super::update::fetch::{Fetcher, NetFetcher};
 use super::update::sinden_driver::{self, DriverSetup};
 use super::update::{self, Setup};
-use crate::app::guis::gui_loading::run_in_background;
 use crate::core::sinden::{Done, Failed, Provided, Provision};
 use crate::core::window;
 
@@ -62,19 +72,65 @@ fn camera_ready() -> bool {
     .has_uvc()
 }
 
+/// What a job leaves: the result, and the modules it loaded.
+type Outcome = (Result<Provided, Failed>, Vec<String>);
+
+/// The `done`s waiting for the job running now; `None` when none runs.
+static RUNNING: Mutex<Option<Vec<Done>>> = Mutex::new(None);
+
+thread_local! {
+    /// The job's thread (UI thread's), for [`cancel`].
+    static THREAD: RefCell<Option<JoinHandle<()>>> = const { RefCell::new(None) };
+}
+
 /// Starts the job for the driver at `program`; its end goes to the UI
 /// thread, which records the modules loaded and calls `done`.
 fn run(program: &Path, done: Done) -> bool {
     let program = program.to_path_buf();
+    start(move || provision_system(&program), done)
+}
+
+/// Runs `job` on a thread of its own, unless one runs: then `done` waits
+/// for that one's result. `false` when the thread cannot be spawned.
+fn start(job: impl FnOnce() -> Outcome + Send + 'static, done: Done) -> bool {
+    {
+        let mut running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(waiters) = running.as_mut() {
+            waiters.push(done);
+            return true;
+        }
+        *running = Some(vec![done]);
+    }
     let ui = window::ui_thread();
-    run_in_background(move || {
-        let (result, loaded) = provision_system(&program);
-        ui.post(move || {
-            kernel_modules::record_loaded(loaded);
-            done(result);
+    let spawned = std::thread::Builder::new()
+        .name("sinden-provision".to_owned())
+        .stack_size(update::STACK_SIZE)
+        .spawn(move || {
+            let (result, loaded) = job();
+            let waiters = RUNNING
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .take()
+                .unwrap_or_default();
+            ui.post(move || {
+                kernel_modules::record_loaded(loaded);
+                for done in waiters {
+                    done(result.clone());
+                }
+            });
         });
-    });
-    true
+    match spawned {
+        Ok(handle) => {
+            // the previous one has ended (or is about to): not waited for
+            THREAD.with_borrow_mut(|t| *t = Some(handle));
+            true
+        }
+        Err(e) => {
+            log::error!("Sinden: cannot start the provisioning thread: {e}");
+            *RUNNING.lock().unwrap_or_else(PoisonError::into_inner) = None;
+            false
+        }
+    }
 }
 
 /// A fetcher that fails the same way every time (no usable settings).
@@ -117,12 +173,24 @@ fn provision_system(program: &Path) -> (Result<Provided, Failed>, Vec<String>) {
 }
 
 /// Set when MiSTerStation quits ([`cancel`]): a job waiting for the clock
-/// stops.
+/// or transferring stops.
 static CANCEL: AtomicBool = AtomicBool::new(false);
 
-/// Stops what a job is waiting for (MiSTerStation's exit).
+/// Stops the job (MiSTerStation's exit, on the UI thread): its waits and
+/// transfers end, and its thread is joined for up to two seconds (a
+/// connection being opened is not interrupted: the process ends anyway).
 pub fn cancel() {
     CANCEL.store(true, Ordering::Relaxed);
+    let Some(handle) = THREAD.with_borrow_mut(Option::take) else {
+        return;
+    };
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !handle.is_finished() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    if handle.is_finished() {
+        let _ = handle.join();
+    }
 }
 
 /// Everything [`provision`] needs (the tests' fakes).
@@ -195,7 +263,7 @@ pub fn provision(p: &Parts) -> (Result<Provided, Failed>, Vec<String>) {
             );
         }
         let installed = clock_ok(p, &p.driver.lock_url)
-            .and_then(|()| sinden_driver::install_now(p.driver, p.fetcher, p.version_of));
+            .and_then(|()| sinden_driver::install_now(p.driver, p.fetcher, p.version_of, p.cancel));
         match installed {
             Ok(version) => {
                 log::info!("Sinden driver: {version} downloaded");
@@ -236,9 +304,10 @@ fn modules(p: &Parts) -> Result<Vec<String>, String> {
         .map(|k| k.release)
         .unwrap_or_default();
     log::info!("Sinden: no camera modules for kernel {release}, downloading them");
-    let cancel = AtomicBool::new(false);
     clock_ok(p, p.db_url)
-        .and_then(|()| kernel_modules::install_modules(p.setup, p.db_url, Some(p.fetcher), &cancel))
+        .and_then(|()| {
+            kernel_modules::install_modules(p.setup, p.db_url, Some(p.fetcher), p.cancel)
+        })
         .map_err(|why| {
             format!("no camera modules for kernel {release}, and their download failed: {why}")
         })?;

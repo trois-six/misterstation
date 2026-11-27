@@ -4,7 +4,7 @@ title: "Sinden light gun driver"
 description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the Sinden without its driver or camera modules (air-gapped: disabled, one warning, a fetch tried once per plug), the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T23:00:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -304,10 +304,20 @@ not observable here: it needs the board (below).
   be had.
 * The supervisor thread tells the UI thread by posted functions, only
   when a state changes; nothing wakes it while disabled (it has ended).
-* The job runs on the shared background worker
-  (`gui_loading::run_in_background`), never on the UI thread, and never
-  delays the start of MiSTerStation or of the UI. It occupies that worker
-  for as long as it takes; the jobs queued behind it wait.
+* The job runs on **a thread of its own**, `sinden-provision`
+  (`sinden_provision::start`), never on the UI thread and **not on the
+  shared background worker** (`gui_loading::run_in_background`: a single,
+  serial worker that loading screens the user waits on queue behind, and
+  that a 90 s clock wait plus the downloads would hold). It is spawned
+  when a plug needs a fetch (512 KB of stack) and ends with the job, so
+  no thread exists while idle. At most one runs: a plug while one runs
+  does not start a second but takes its result (its one attempt, as the
+  plug's rule says); the old plug's own wait is dropped by the generation
+  check. The result is posted to the UI thread as before. At exit
+  `sinden_provision::cancel` ends its waits and transfers (the clock wait,
+  the importer's and the driver step's cancel flags) and joins it for up to
+  two seconds. A test queues a loading-screen-style job on the shared
+  worker during a slow provisioning and checks it runs without waiting.
 
 ### The job (try first, then disable)
 
@@ -358,8 +368,8 @@ HTTPS source whose clock is not usable yet:
   disabled;
 * **an address gained later**: a network that comes up after the plug is
   not watched; the next plug or start tries again. A plug whose network
-  is there but whose clock never comes costs the worker for up to 90 s,
-  once.
+  is there but whose clock never comes costs its thread up to 90 s,
+  once, and nothing else waits for it.
 
 Otherwise `downloader.ini`'s timeout (15 s to connect) and its proxy
 apply. Tried **once per plug** (a rescan does not retry, a replug
@@ -414,10 +424,11 @@ None: no thread (it never started, or it ended), no descriptor, no timer,
 no process, no module loaded, no allocation beyond the `State` (a few
 words and paths); one `stat` of the program, one of the system's socket
 and one of `/sys/module/uvcvideo` per gun plug; a scan per hotplug as
-before. While fetching: the background worker, once per plug (one HTTPS
-read of `driver.lock` and about 1 MB for the driver; one of the modules'
-database and about 2 MB for its three kernels), nothing if both are
-there.
+before. While fetching: **one short-lived thread per fetching plug**
+(`sinden-provision`, 512 KB of stack, ending with the job; none while
+idle), once per plug (one HTTPS read of `driver.lock` and about 1 MB for
+the driver; one of the modules' database and about 2 MB for its three
+kernels), nothing if both are there.
 
 ### Tests
 

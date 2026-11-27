@@ -4,7 +4,7 @@ title: "Kernel modules for a Sinden lightgun on a stock MiSTer kernel"
 description: How the V4L2/UVC kernel modules a Sinden lightgun needs reach a stock MiSTer Linux kernel without changing it (built for every kernel by a public repository, installed by Downloader from its database like every other MiSTer file, loaded by MiSTerStation only while a Sinden is plugged), with the security model, the costs and what needs the board.
 tags: [porting, mister, system, kernel, modules, sinden, lightgun, uvc, v4l2, downloader, security]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T23:00:00Z }
 sources:
   - { id: repo, resource: "https://github.com/trois-six/misterstation-kernel-modules", title: "misterstation-kernel-modules (the build recipe, its workflow and the Downloader database)" }
   - { id: cores, resource: "https://github.com/trois-six/misterstation-sinden-cores", title: "misterstation-sinden-cores (the Sinden cores' Downloader database)" }
@@ -197,8 +197,8 @@ drives):
    `/sys/bus/usb/devices/*/idVendor`/`idProduct`. The watcher no longer
    loads anything: it offers the database (4) and unloads (3).
 2. **The plug's job** (`core::sinden` asks for it when the gun manager's
-   scan finds a Sinden whose driver or modules are missing; one job on the
-   shared background worker, once per plug, see below): the driver's
+   scan finds a Sinden whose driver or modules are missing; one job on its
+   own short-lived thread, `sinden-provision`, once per plug, see below): the driver's
    program first, then, **only once the driver is there**, the camera's
    modules, unless the kernel has UVC built in or the modules are loaded
    (`/sys/module/uvcvideo`). The installed modules of the running kernel
@@ -254,8 +254,9 @@ support**.
   loader's own checks (manifest, sizes, SHA-256, vermagic, owners) then
   run before any module is loaded, as for modules installed by an
   update. The database lists the three newest kernels, about 2 MB.
-* **Constraints**, the driver's: on the shared background worker, never
-  the UI thread, never delaying anything; one attempt per plug (a rescan
+* **Constraints**, the driver's: on a thread of its own (not the shared
+  background worker, which loading screens wait on), never the UI thread,
+  never delaying anything; one attempt per plug (a rescan
   does not retry, a replug or the next start does), no retry loop, no
   timer; with no network address it fails at once, with an address but
   no clock yet (no RTC: a cold boot scans before NTP) it waits for the
@@ -279,8 +280,8 @@ support**.
   file of the modules or of `downloader.ini` read, no module loaded, no
   polling.
 * A Sinden plugged on a kernel without UVC, with the driver and the
-  modules there: one `stat` on the UI thread, then one job on the shared
-  background worker reading about 0.6 MB from the card (held while
+  modules there: one `stat` on the UI thread, then one job on a
+  short-lived thread reading about 0.6 MB from the card (held while
   checked and loaded, then freed), the first time also `downloader.ini`
   for the offer on this module's worker; about 0.6 MB of kernel memory
   while loaded. The database itself costs about 0.6 MB per kernel on the
@@ -289,8 +290,9 @@ support**.
   downloaded or loaded, no kernel memory.
 * With the modules missing: once per plug, one HTTPS read of the
   database (a few KB) and its files (about 0.6 MB for the running kernel's
-  folder, the others of the 3 newest about 1.4 MB more) on the
-  background worker; nothing while no Sinden is plugged.
+  folder, the others of the 3 newest about 1.4 MB more) on that thread
+  (one short-lived thread per fetching plug); nothing while no Sinden is
+  plugged.
 * To measure on the DE10-Nano (estimates until then): the start-up sysfs
   scan (under 1 ms expected), the read and SHA-256 of 0.6 MB (a few ms
   on a Cortex-A9 after the card read), the load time.

@@ -601,3 +601,78 @@ fn the_exit_cancels_the_wait_for_the_clock() {
     };
     assert!(why.contains("cancelled"), "{why}");
 }
+
+#[test]
+fn the_job_has_a_thread_of_its_own_and_the_shared_worker_stays_free() {
+    use crate::app::guis::gui_loading::run_in_background;
+    use std::sync::mpsc;
+    let _lock = crate::core::test_lock::lock();
+    let (release, released) = mpsc::channel::<()>();
+    let (started_tx, started) = mpsc::channel::<String>();
+    let results: Arc<Mutex<Vec<Result<Provided, Failed>>>> = Arc::default();
+    let keep = |results: &Arc<Mutex<Vec<_>>>| -> Done {
+        let results = results.clone();
+        Box::new(move |r| results.lock().unwrap().push(r))
+    };
+
+    // a slow job (a clock that takes its time, a download)
+    assert!(start(
+        move || {
+            let name = std::thread::current().name().unwrap_or_default().to_owned();
+            started_tx.send(name).unwrap();
+            released.recv().unwrap();
+            (
+                Ok(Provided {
+                    driver_installed: false,
+                    modules_loaded: true,
+                }),
+                vec!["mc".to_owned()],
+            )
+        },
+        keep(&results),
+    ));
+    assert_eq!(
+        started.recv_timeout(crate::test_support::WAIT).unwrap(),
+        "sinden-provision"
+    );
+
+    // a loading screen's job queued on the shared worker meanwhile runs
+    // at once, not behind the provisioning
+    let (tx, shared_ran) = mpsc::channel();
+    run_in_background(move || tx.send(()).unwrap());
+    shared_ran
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the shared worker waited for the provisioning");
+
+    // a plug while it runs does not start a second one: it gets the same
+    // result
+    assert!(start(
+        || panic!("a second provisioning thread"),
+        keep(&results)
+    ));
+    assert!(results.lock().unwrap().is_empty());
+
+    release.send(()).unwrap();
+    crate::test_support::run_posted_until(|| results.lock().unwrap().len() == 2);
+    let got = results.lock().unwrap().clone();
+    assert_eq!(got[0], got[1]);
+    assert_eq!(
+        got[0],
+        Ok(Provided {
+            driver_installed: false,
+            modules_loaded: true
+        })
+    );
+    // idle again: the next plug starts a new one, and exit joins it
+    assert!(RUNNING.lock().unwrap().is_none());
+    let (tx, ran) = mpsc::channel();
+    assert!(start(
+        move || {
+            tx.send(()).unwrap();
+            (Ok(Provided::default()), Vec::new())
+        },
+        keep(&results)
+    ));
+    ran.recv_timeout(crate::test_support::WAIT).unwrap();
+    crate::test_support::run_posted_until(|| results.lock().unwrap().len() == 3);
+}

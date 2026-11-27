@@ -143,7 +143,7 @@ pub enum Failed {
 pub type Done = Box<dyn FnOnce(Result<Provided, Failed>) + Send>;
 
 /// What a MiSTer does for a Sinden whose driver or camera modules are
-/// missing ([`set_provision`]): all on the shared background worker, never
+/// missing ([`set_provision`]): all on a thread of its own, never
 /// on the UI thread, once per plug.
 #[derive(Clone, Copy)]
 pub struct Provision {

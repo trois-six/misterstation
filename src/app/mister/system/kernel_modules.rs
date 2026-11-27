@@ -15,7 +15,7 @@
 //! driver, so no Sinden support), fetched alone by the Sinden's
 //! provisioning when a Sinden is plugged and none are installed for the
 //! running kernel ([`install_modules`], `sinden_provision`: the updater's
-//! run over that one database, once per plug, on the background worker).
+//! run over that one database, once per plug, on its own thread).
 //! See `docs/porting/mister-kernel-modules.md`.
 //!
 //! The modules are loaded by that provisioning, only **once the driver's
