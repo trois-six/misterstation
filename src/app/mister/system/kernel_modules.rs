@@ -690,13 +690,12 @@ pub fn database_url() -> String {
 
 /// Installs the modules database at `db_url` on its own (the updater's run
 /// over that database alone: its checks and atomic installs), whether or
-/// not `downloader.ini` lists it. Blocking: a worker thread. A clock that
-/// is not set fails at once for an HTTPS source (no waiting: with no
-/// network there is nothing to wait for).
+/// not `downloader.ini` lists it. Blocking: a worker thread. The clock is
+/// the caller's concern (`sinden_provision` waits for it).
 ///
 /// # Errors
 ///
-/// Why nothing was installed (no clock, no network, another update
+/// Why nothing was installed (no network, another update
 /// running, a file that failed its checks).
 pub fn install_modules(
     setup: &Setup,
@@ -704,9 +703,6 @@ pub fn install_modules(
     fetcher: Option<&dyn super::update::fetch::Fetcher>,
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<(), String> {
-    if db_url.starts_with("https") && !super::update::clock::status(&setup.roots.sys).usable() {
-        return Err("the clock is not set".to_owned());
-    }
     let section = config::DbSection {
         id: catalog::KERNEL_MODULES_SECTION.to_owned(),
         db_url: db_url.to_owned(),

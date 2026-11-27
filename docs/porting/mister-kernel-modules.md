@@ -4,7 +4,7 @@ title: "Kernel modules for a Sinden lightgun on a stock MiSTer kernel"
 description: How the V4L2/UVC kernel modules a Sinden lightgun needs reach a stock MiSTer Linux kernel without changing it (built for every kernel by a public repository, installed by Downloader from its database like every other MiSTer file, loaded by MiSTerStation only while a Sinden is plugged), with the security model, the costs and what needs the board.
 tags: [porting, mister, system, kernel, modules, sinden, lightgun, uvc, v4l2, downloader, security]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T21:00:00Z }
 sources:
   - { id: repo, resource: "https://github.com/trois-six/misterstation-kernel-modules", title: "misterstation-kernel-modules (the build recipe, its workflow and the Downloader database)" }
   - { id: cores, resource: "https://github.com/trois-six/misterstation-sinden-cores", title: "misterstation-sinden-cores (the Sinden cores' Downloader database)" }
@@ -257,9 +257,12 @@ support**.
 * **Constraints**, the driver's: on the shared background worker, never
   the UI thread, never delaying anything; one attempt per plug (a rescan
   does not retry, a replug or the next start does), no retry loop, no
-  timer; with no clock set (HTTPS) or no network it fails at once, else at
-  `downloader.ini`'s timeout (15 s to connect) and proxy; one log line; no
-  popup. One job fetches the driver, then the modules, sequentially, so
+  timer; with no network address it fails at once, with an address but
+  no clock yet (no RTC: a cold boot scans before NTP) it waits for the
+  clock with the updater's bounded wait (90 s, cancelled at exit), then
+  fetches, else at `downloader.ini`'s timeout (15 s to connect) and
+  proxy; a network that comes up after the plug is not watched (the next
+  plug or start tries again); one log line; no popup. One job fetches the driver, then the modules, sequentially, so
   that a driver that cannot be had costs no module download and no load.
 * **A Linux update** that brings a new kernel is fetched the same way at
   the next plug if the database was not enabled: the modules of the new

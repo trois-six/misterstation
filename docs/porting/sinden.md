@@ -4,7 +4,7 @@ title: "Sinden light gun driver"
 description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the Sinden without its driver or camera modules (air-gapped: disabled, one warning, a fetch tried once per plug), the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T21:00:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -272,7 +272,7 @@ a success). `<path>` is where the program was looked for.
 | not runnable | the program is there, not executable or `exec` fails (`EACCES`, `ENOEXEC`) | `NotInstalled` | `Sinden driver: cannot run <path>: ..., the Sinden is disabled` |
 | fetching | the program or the camera's modules are missing, the first time this plug (MiSTer) | `Installing` | `Sinden driver: program not found at <path>, downloading it` or `Sinden: the camera's modules are not loaded, getting them` (info) |
 | driver not had | the download of the program failed (then no module is downloaded or loaded) | `NotInstalled` | `Sinden driver: program not found at <path> and its download failed: <why>, the Sinden is disabled` |
-| no camera modules | none for the running kernel and their download failed (no network, no clock, a failed check, none in the database for this kernel) | `NotInstalled` | `Sinden: no camera modules for kernel <release>, and their download failed: <why>, the Sinden is disabled` (or `..., and the database has none for it, ...`) |
+| no camera modules | none for the running kernel and their download failed (no network address, a clock that never came, no route, a failed check, none in the database for this kernel) | `NotInstalled` | `Sinden: no camera modules for kernel <release>, and their download failed: <why>, the Sinden is disabled` (or `..., and the database has none for it, ...`) |
 | modules not loaded | installed, but a check failed or the kernel refused one | `NotInstalled` | `Sinden: camera modules not loaded: <the check or the errno>, the Sinden is disabled` |
 | ready | the job succeeded | `Starting`, then `Running` | `Sinden: ready (driver downloaded: <bool>, camera modules loaded: <bool>)` (info); toasts SINDEN LIGHTGUN: DRIVER INSTALLED (a driver downloaded) and CAMERA DRIVER LOADED (modules loaded) |
 | given up | the driver stopped by itself six times in a row (a broken program) | `Failed` | `Sinden driver: gave up after N failures in a row, the Sinden is disabled until it is plugged again` |
@@ -339,10 +339,30 @@ modules second, sequentially, one attempt for both**:
 
 The UI thread then starts the driver (or disables the Sinden with one
 warning). The modules loaded are recorded with `kernel_modules`, which
-unloads them at the last Sinden's unplug. With no network it fails fast
-(no address, no route or no clock set ends at once; otherwise
-`downloader.ini`'s timeout, 15 s to connect, and its proxy); the clock is
-not waited for. Tried **once per plug** (a rescan does not retry, a replug
+unloads them at the last Sinden's unplug. With no network it fails fast, and a MiSTer powered on with the gun
+plugged does not lose its Sinden to the clock: it has no RTC, and
+MiSTerStation scans before NTP has set the clock even when the network is
+fine. So, **in the background job only** (never the UI thread), for an
+HTTPS source whose clock is not usable yet:
+
+* **no network address at all** (offline: `system_status::
+  ip_address_connected`, a netlink listing, no file): fails at once, with
+  one warning (`... the clock is not set and there is no network
+  address`);
+* **an address but the clock not usable**: waits for it with the updater's
+  own bounded wait (`clock::wait_until_usable`: a `timerfd` that wakes
+  when the clock is set, `CLOCK_TIMEOUT` of 90 s, cancelled at
+  MiSTerStation's exit by `sinden_provision::cancel`), then fetches; a
+  timeout is the failure of any download (`... their download failed: The
+  clock is not set (no network time yet)`), one warning and the Sinden
+  disabled;
+* **an address gained later**: a network that comes up after the plug is
+  not watched; the next plug or start tries again. A plug whose network
+  is there but whose clock never comes costs the worker for up to 90 s,
+  once.
+
+Otherwise `downloader.ini`'s timeout (15 s to connect) and its proxy
+apply. Tried **once per plug** (a rescan does not retry, a replug
 or the next start does); a job that ends after the unplug is dropped.
 On success the Sinden becomes active **without restarting MiSTerStation**
 (`installed` starts the supervisor and asks the gun manager to scan). The
@@ -550,11 +570,16 @@ without the network (the commands run over ssh by the integrator):
    disabled`; no driver process started, no popup; the same, online: the
    modules downloaded under `/media/fat/linux_modules`, loaded, the
    driver started, `downloader.ini` untouched;
-4. **both removed**, offline: only the driver line (`... download failed`),
+4. **cold boot, gun plugged, network up, nothing set** (no RTC: the clock
+   at 1970 when the scan runs): the job waits for the clock (NTP), then
+   fetches and the Sinden comes up by itself; with the cable pulled
+   instead: an immediate `... the clock is not set and there is no network
+   address`, no 90 s wait (`top`);
+5. **both removed**, offline: only the driver line (`... download failed`),
    no module line, no module loaded or downloaded;
-5. **both present**: nothing downloaded, the modules loaded
+6. **both present**: nothing downloaded, the modules loaded
    (CAMERA DRIVER LOADED), then the driver started, as before;
-6. the modules absent with the driver present and the kernel's UVC
+7. the modules absent with the driver present and the kernel's UVC
    somehow loaded (`/sys/module/uvcvideo`): the driver runs; note how it
    behaves when its camera cannot be opened (the gun's `stopped` state and
    error, or an exit and the restarts) and the log lines.

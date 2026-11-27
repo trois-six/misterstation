@@ -4,7 +4,9 @@
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use super::kernel_modules::{RunningKernel, kernel_id};
 use super::update::tests::FixtureServer;
@@ -191,16 +193,72 @@ fn run(
     setup: &Setup,
 ) -> (Result<Provided, Failed>, Vec<String>) {
     let fetcher = NetFetcher::new(60, &server.proxy()).unwrap();
+    // the clock is set and the machine has an address
+    run_with(
+        program,
+        driver,
+        &fetcher,
+        db_url,
+        system,
+        setup,
+        &Clock::default(),
+    )
+}
+
+/// What the machine says about its clock and its network.
+struct Clock {
+    usable: Arc<AtomicBool>,
+    connected: bool,
+    timeout: Duration,
+}
+
+impl Default for Clock {
+    fn default() -> Self {
+        Self {
+            usable: Arc::new(AtomicBool::new(true)),
+            connected: true,
+            timeout: Duration::from_secs(30),
+        }
+    }
+}
+
+fn run_with(
+    program: &Path,
+    driver: &DriverSetup,
+    fetcher: &dyn Fetcher,
+    db_url: &str,
+    system: &FakeSystem,
+    setup: &Setup,
+    clock: &Clock,
+) -> (Result<Provided, Failed>, Vec<String>) {
+    let usable = clock.usable.clone();
+    let cancel = AtomicBool::new(false);
     provision(&Parts {
         program,
         driver,
-        fetcher: &fetcher,
+        fetcher,
         version_of: &sinden_driver::run_version,
         setup,
         db_url,
         system,
+        clock_usable: &move || usable.load(Ordering::Relaxed),
+        connected: &|| clock.connected,
+        clock_timeout: clock.timeout,
+        cancel: &cancel,
     })
 }
+
+/// Serves the fixture server's `http://` sources under `https://` (a real
+/// HTTPS source is what asks for a clock).
+struct AsHttps(NetFetcher);
+
+impl Fetcher for AsHttps {
+    fn open(&self, url: &str) -> io::Result<Box<dyn Read + '_>> {
+        self.0.open(&url.replacen("https://", "http://", 1))
+    }
+}
+
+const HTTPS_DB: &str = "https://fixture.mister.test/mods/db.json";
 
 #[test]
 fn both_there_the_modules_are_loaded_and_nothing_is_downloaded() {
@@ -417,4 +475,129 @@ fn the_camera_is_ready_when_uvc_is_there() {
     assert!(system.uvc_builtin());
     std::fs::write(sys.join("module/uvcvideo/initstate"), "live\n").unwrap();
     assert!(!system.uvc_builtin());
+}
+
+/// A fake MiSTer with its driver and an HTTPS modules database to fetch.
+fn modules_to_fetch(t: &Path) -> (Setup, PathBuf, DriverSetup, FixtureServer) {
+    let setup = card(t);
+    let program = t.join("fat/misterstation/sinden-driver");
+    put_program(&program);
+    modules_database(&t.join("server"), false);
+    let server = FixtureServer::start_at(t.join("server"));
+    let driver = driver_setup(t, program.clone(), true);
+    (setup, program, driver, server)
+}
+
+#[test]
+fn with_no_network_address_an_unset_clock_fails_at_once() {
+    let t = tempfile::tempdir().unwrap();
+    let (setup, program, driver, server) = modules_to_fetch(t.path());
+    let fetcher = AsHttps(NetFetcher::new(60, &server.proxy()).unwrap());
+    let system = FakeSystem::default();
+    let clock = Clock {
+        usable: Arc::new(AtomicBool::new(false)),
+        connected: false,
+        // far longer than the test: it must not be waited
+        timeout: Duration::from_mins(10),
+    };
+    let start = Instant::now();
+    let (result, loaded) = run_with(
+        &program, &driver, &fetcher, HTTPS_DB, &system, &setup, &clock,
+    );
+    let Err(Failed::Camera(why)) = result else {
+        panic!("{result:?}");
+    };
+    assert!(why.contains("no network address"), "{why}");
+    assert!(start.elapsed() < Duration::from_secs(2));
+    assert!(loaded.is_empty() && system.loaded.lock().unwrap().is_empty());
+    // nothing was asked of the network
+    assert!(!setup.roots.media_fat.join("linux_modules").exists());
+}
+
+#[test]
+fn an_address_and_a_clock_that_comes_later_fetch_the_modules() {
+    let t = tempfile::tempdir().unwrap();
+    let (setup, program, driver, server) = modules_to_fetch(t.path());
+    let fetcher = AsHttps(NetFetcher::new(60, &server.proxy()).unwrap());
+    let system = FakeSystem::default();
+    let clock = Clock {
+        usable: Arc::new(AtomicBool::new(false)),
+        connected: true,
+        timeout: Duration::from_mins(1),
+    };
+    // NTP sets the clock a moment after the job started waiting
+    let usable = clock.usable.clone();
+    let setter = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        usable.store(true, Ordering::Relaxed);
+    });
+    let start = Instant::now();
+    let (result, loaded) = run_with(
+        &program, &driver, &fetcher, HTTPS_DB, &system, &setup, &clock,
+    );
+    setter.join().unwrap();
+    assert_eq!(
+        result,
+        Ok(Provided {
+            driver_installed: false,
+            modules_loaded: true
+        })
+    );
+    assert_eq!(loaded, ["mc", "videodev", "uvcvideo"]);
+    // it did wait for the clock, and no longer than its next look
+    assert!(start.elapsed() >= Duration::from_millis(250));
+    assert!(start.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn a_clock_that_never_comes_is_one_failure_with_nothing_loaded() {
+    let t = tempfile::tempdir().unwrap();
+    let (setup, program, driver, server) = modules_to_fetch(t.path());
+    let fetcher = AsHttps(NetFetcher::new(60, &server.proxy()).unwrap());
+    let system = FakeSystem::default();
+    let clock = Clock {
+        usable: Arc::new(AtomicBool::new(false)),
+        connected: true,
+        timeout: Duration::from_millis(300),
+    };
+    let (result, loaded) = run_with(
+        &program, &driver, &fetcher, HTTPS_DB, &system, &setup, &clock,
+    );
+    let Err(Failed::Camera(why)) = result else {
+        panic!("{result:?}");
+    };
+    assert!(
+        why.starts_with(&format!(
+            "no camera modules for kernel {RELEASE}, and their download failed: "
+        )) && why.contains("clock is not set"),
+        "{why}"
+    );
+    assert!(loaded.is_empty() && system.loaded.lock().unwrap().is_empty());
+    assert!(!setup.roots.media_fat.join("linux_modules").exists());
+}
+
+#[test]
+fn the_exit_cancels_the_wait_for_the_clock() {
+    let t = tempfile::tempdir().unwrap();
+    let (setup, program, driver, server) = modules_to_fetch(t.path());
+    let fetcher = AsHttps(NetFetcher::new(60, &server.proxy()).unwrap());
+    let system = FakeSystem::default();
+    let cancel = AtomicBool::new(true);
+    let (result, _) = provision(&Parts {
+        program: &program,
+        driver: &driver,
+        fetcher: &fetcher,
+        version_of: &sinden_driver::run_version,
+        setup: &setup,
+        db_url: HTTPS_DB,
+        system: &system,
+        clock_usable: &|| false,
+        connected: &|| true,
+        clock_timeout: Duration::from_mins(10),
+        cancel: &cancel,
+    });
+    let Err(Failed::Camera(why)) = result else {
+        panic!("{result:?}");
+    };
+    assert!(why.contains("cancelled"), "{why}");
 }

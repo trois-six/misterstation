@@ -39,7 +39,8 @@
 
 use std::io::{self, Read};
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use super::Roots;
 use super::kernel_modules::{self, Error, LinuxSystem, Loaded, System};
@@ -108,7 +109,20 @@ fn provision_system(program: &Path) -> (Result<Provided, Failed>, Vec<String>) {
         setup: &setup,
         db_url: &kernel_modules::database_url(),
         system: &system,
+        clock_usable: &|| update::clock::status(&setup.roots.sys).usable(),
+        connected: &crate::core::components::system_status::ip_address_connected,
+        clock_timeout: update::CLOCK_TIMEOUT,
+        cancel: &CANCEL,
     })
+}
+
+/// Set when MiSTerStation quits ([`cancel`]): a job waiting for the clock
+/// stops.
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+/// Stops what a job is waiting for (MiSTerStation's exit).
+pub fn cancel() {
+    CANCEL.store(true, Ordering::Relaxed);
 }
 
 /// Everything [`provision`] needs (the tests' fakes).
@@ -125,6 +139,14 @@ pub struct Parts<'a> {
     /// The modules database ([`kernel_modules::database_url`]).
     pub db_url: &'a str,
     pub system: &'a dyn System,
+    /// Whether the clock is set (HTTPS certificates are checked against it).
+    pub clock_usable: &'a dyn Fn() -> bool,
+    /// Whether the machine has a network address at all.
+    pub connected: &'a dyn Fn() -> bool,
+    /// How long to wait for the clock when there is an address.
+    pub clock_timeout: Duration,
+    /// Set at exit: the wait ends.
+    pub cancel: &'a AtomicBool,
 }
 
 /// A program that can be run.
@@ -134,11 +156,28 @@ fn runnable(program: &Path) -> bool {
 }
 
 /// Whether HTTPS can be tried: a source that is not HTTPS needs no clock.
-fn clock_ok(url: &str, setup: &Setup) -> Result<(), String> {
-    if url.starts_with("https") && !update::clock::status(&setup.roots.sys).usable() {
-        return Err("the clock is not set".to_owned());
+///
+/// A MiSTer has no RTC: powered on with the gun plugged, MiSTerStation
+/// scans before NTP has set the clock, even with a network. So, in the
+/// background job only:
+///
+/// * **no network address at all** (offline): fails at once;
+/// * **an address but the clock not usable yet**: waits for it with the
+///   updater's own bounded wait (`clock::wait_until_usable`,
+///   [`update::CLOCK_TIMEOUT`], cancelled at exit), then fetches; a
+///   timeout is the failure of any download.
+///
+/// A network that comes up after the plug is not watched: the next plug or
+/// start tries again.
+fn clock_ok(p: &Parts, url: &str) -> Result<(), String> {
+    if !url.starts_with("https") || (p.clock_usable)() {
+        return Ok(());
     }
-    Ok(())
+    if !(p.connected)() {
+        return Err("the clock is not set and there is no network address".to_owned());
+    }
+    update::clock::wait_until_usable(p.clock_usable, p.clock_timeout, p.cancel)
+        .map_err(|e| e.to_string())
 }
 
 /// The job (see the module documentation): the driver, then the modules.
@@ -155,7 +194,7 @@ pub fn provision(p: &Parts) -> (Result<Provided, Failed>, Vec<String>) {
                 Vec::new(),
             );
         }
-        let installed = clock_ok(&p.driver.lock_url, p.setup)
+        let installed = clock_ok(p, &p.driver.lock_url)
             .and_then(|()| sinden_driver::install_now(p.driver, p.fetcher, p.version_of));
         match installed {
             Ok(version) => {
@@ -198,7 +237,7 @@ fn modules(p: &Parts) -> Result<Vec<String>, String> {
         .unwrap_or_default();
     log::info!("Sinden: no camera modules for kernel {release}, downloading them");
     let cancel = AtomicBool::new(false);
-    clock_ok(p.db_url, p.setup)
+    clock_ok(p, p.db_url)
         .and_then(|()| kernel_modules::install_modules(p.setup, p.db_url, Some(p.fetcher), &cancel))
         .map_err(|why| {
             format!("no camera modules for kernel {release}, and their download failed: {why}")

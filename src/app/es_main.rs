@@ -2191,6 +2191,9 @@ pub fn run(argv: &[String]) -> i32 {
     crate::app::guis::mister::game_drives::stop();
     #[cfg(feature = "mister-system")]
     crate::app::mister::system::kernel_modules::stop();
+    // a Sinden's job waiting for the clock stops
+    #[cfg(feature = "mister-system")]
+    crate::app::mister::system::sinden_provision::cancel();
     text_to_speech::shutdown();
 
     while let Some(top) = window::peek_gui_id() {
