@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T20:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1740,7 +1740,7 @@ net), ten times a full-screen pixel. Why a turned image costs that:
 
 | # | What | tag | Estimated gain | Themes |
 |---|---|---|---|---|
-| 1 | A source cache for turned or filtered quads that do not change while what is under them moves: the ten logos are the same pixels every frame, only the wallpaper moves; keep each quad's filtered and tinted source (before the blend, so the blend's rounding is unchanged) and blend it 1:1 | engine, general | Hypermax's frame -30 % (about 125 to 90 ms: the logos' 25 M instructions become ten 1:1 blends of 16 K pixels) | every wheel carousel over moving content: Hypermax, Alekfull-ARTFLIX, ckau-book (animated system views); canvas, carbon-batocera, minimal only while something under their wheel moves |
+| 1 | (Done, see "Kept sources of turned images" below.) A source cache for turned or filtered quads that do not change while what is under them moves: the ten logos are the same pixels every frame, only the wallpaper moves; keep each quad's filtered and tinted source (before the blend, so the blend's rounding is unchanged) and blend it 1:1 | engine, general | Hypermax's frame -30 % (about 125 to 90 ms: the logos' 25 M instructions become ten 1:1 blends of 16 K pixels) | every wheel carousel over moving content: Hypermax, Alekfull-ARTFLIX, ckau-book (animated system views); canvas, carbon-batocera, minimal only while something under their wheel moves |
 | 2 | The same for the static full-screen overlays of a half-size frame: keep the 2x2 box average of a 1920x1080 image drawn 1:1 (960x540, 2 MB) and blend that 1:1, for a quarter of the texture reads | engine, general | up to -20 % of Hypermax's frame if the board is memory-bound (8 MB read per overlay), -10 % if compute-bound | any theme with full-screen 1080p art under a full-screen motion: Hypermax; the sweep's other themes use 1280x720 art (a footprint of 1.33, not 2) |
 | 3 | A rate for ambient animations (no input for a few seconds, nothing the user caused moves): at most N frames a second; an owner decision, since Batocera draws them at the refresh rate | engine policy | Hypermax's and ARTFLIX's idle CPU in proportion to the rate (164 % to about 80 % at 4 fps) | themes with `repeat="forever"` storyboards on the system view: Hypermax (38), ckau-book (19), carbon-batocera (21 in its subsets), ARTFLIX (12), canvas (4), knulli (2) |
 | 4 | The layer cache accepting knulli's list background | engine | knulli list rows 117 to about 20 ms | themes with stacked full-screen gradients |
@@ -1798,6 +1798,164 @@ campaign of 2026-11-25 (one Sinden): with two guns the driver keeps a core
 18 to 38 % busy while MiSTerStation sleeps, and the frames share the two
 cores with it. Runs: `.claude/handoff/review2/perf-1080p-data/final-2026-11-21/runs/hm-*`
 (not in the repository).
+
+### Kept sources of turned images (2026-11-27)
+
+The first item ranked above: Hypermax-Plus-PixN's system view redraws the
+whole screen on every frame (its wallpaper scales forever), and the
+carousel wheel's ten logos (357x178, turned by `logoRotation`, alpha
+0x80, `GL_LINEAR`) are drawn again each time with the same pixels: 36 % of
+a half-size frame net of its constant, about 90 instructions per covered
+pixel against 12 to 16 for the full-screen layers. Code:
+`software/source_cache.rs`, its use in `triangle::draw` (`kept_sources`,
+out of line, as `affine_sources` in `triangle/affine.rs`: the stepped
+loop's own code is unchanged) and `Texture::id`.
+
+- **What is kept.** For each triangle of a turned image drawn by the
+  stepped loop (`affine`, see "Rotated images: stepped texel
+  coordinates"), blended source-over, of one flat color, whose box holds
+  at least 64 pixels: the source of every pixel of each of its rows
+  (filtered and tinted, before the blend) in screen space, with each
+  row's span (`[x0, x1)`), its interior (`[i0, i1)`, every pixel inside,
+  blended in chunks when the loop takes them in chunks) and its edges
+  (blended one by one; a pixel the reference's inside test leaves out
+  has a source of 0, which source-over leaves as it is). A frame drawing
+  the triangle again blends those sources 1:1 with `over` and
+  `over_span`, as the stepped loop blends what it computes: no texel
+  read, no filter, no tint, no row bounds.
+- **The key.** What the sources depend on, compared bit for bit: the
+  three vertices (positions, texture coordinates, color), the triangle's
+  box within its clip (`[x0, x1) x [y0, y1)`: it decides the row spans
+  and where each row's stepping starts, so a band or a dirty rectangle
+  cutting the triangle has its own key), the texture (a number no other
+  texture of the process has, `Texture::id`, and its version: an
+  address can be reused once a texture is dropped), the sampled level's
+  size (the mip level chosen, also by a half-size frame's
+  `built_mips`), the filter, the wrapping and the kind of texels. The
+  blend (source-over only) and the flat color are checked before.
+  Anything else changing (a texture update, a turn, a tint, a clip, a
+  half-size frame's halved vertices, another band height) gives another
+  key: the triangle is drawn as before.
+- **Only what repeats.** A frame remembers the hashes of the keys it drew
+  without finding them (256 at most, on the stack); a triangle drawn with
+  a key the frame before drew is kept: its sources are computed into the
+  cache, then blended from there; the frames after only blend. An
+  animated image (Hypermax's boxer, its pulsing system logo and text)
+  never repeats and never allocates. A triangle that does not take the
+  stepped loop is remembered without sources (drawn as before).
+- **Bands and the helper thread.** The slots are behind a mutex held only
+  to find, take and give back a slot: the thread drawing a triangle takes
+  the slot's buffers out, fills or blends them outside the lock and gives
+  them back. A band draws a triangle with its own box, so the two threads
+  never want the same slot (one found taken is drawn as before). No
+  `unsafe`.
+- **Memory.** At most 2 MB of sources and row descriptions (`CAP_BYTES`)
+  and 256 triangles; a new triangle only takes the room of those not
+  drawn in this frame or the one before (when the images on screen need
+  more than the cap, the first ones are kept and the others drawn as
+  before, frame after frame: no thrashing); a triangle not drawn for four
+  frames gives its slot and buffers to the next one; everything is freed
+  by the first frame after four frames in a row without a use (the frames
+  the main loop still renders after the animation stops), and nothing is
+  allocated before a triangle repeats. Hypermax's half-size frame keeps
+  685 KB (63 triangles: the ten logos' two triangles in each 51-row band
+  they cross). Not counted under `MaxVRAM`
+  (which counts textures): a fixed cap, like the layer cache's frame.
+- **Not kept.** Axis-aligned quads (their loops already run at 12 to 16
+  instructions a pixel with the NEON kernels), triangles of gradient
+  colors or other blends, the reference loop (`BENCH_NO_AFFINE`), the
+  offscreen rasterizations (glow baking, the video key's white pass, the
+  prepare pass).
+
+**Same pixels, the proofs.** `bench_triangles` prints the frame hash
+`19ced869efa627ee` with and without `BENCH_SOURCE_CACHE=1` (from its third
+frame every turned layer is blended from the cache), on x86 and under
+qemu-arm; `turned_layers_from_kept_sources_are_the_frame_drawn_without`
+draws that scene over a background changing every frame, with and without
+the cache, four frames, equal bit for bit;
+`kept_sources_draw_what_the_stepped_loop_draws` (and its half-size and
+two-thread variants) runs two backends, one with the cache switched off,
+through 32 frames of a scene with every kind of turned image (filtered and
+nearest, white, faded and tinted colors, a tiled texture, alpha texels,
+cut by a clip and by the screen's edge) while the wallpaper moves, then
+stands still under a small square moving over a logo (partial repaints
+cutting it), then moves again, with the logos' texels updated, one turned,
+one tinted and one clipped differently along the way: the full-size and
+the half-size frames are equal after every frame, with one thread and the
+default bands, and with bands of 7 rows drawn by the helper thread;
+`bands_and_the_helper_thread_draw_the_whole_repaint` now includes the
+rotated scene and draws each case three times with a cache (seen, filled,
+blended) against the whole rasterization;
+`a_triangle_is_kept_from_its_second_frame`, `unused_sources_are_freed`
+and `kept_sources_stay_within_the_cap` (eight 400x300 images at 1280x720,
+more than the cap: within it, filled once, every pixel as without the
+cache).
+
+**The bench.** `bench_half_hypermax` drew the same list on every frame;
+it now cycles through eight moments of the storyboards (the wallpaper
+scaling 1.0 to 1.175, the boxer turning and scaling, the system's logo and
+the text pulsing; the carousel's logos still), after three warm-up frames
+(the full-size one and two half-size ones), so that the insn guard's
+`half/hypermax` counts a steady frame of the animation instead of the
+first half-size frame (55.5 M in the guard's baseline, its first-frame
+costs included).
+
+**Measured** (ARMv7 instructions of one steady half-size frame of
+`bench_half_hypermax` on one thread under qemu-arm, insn guard; each
+element alone with `BENCH_ELEMENT`, which includes about 1.0 M of per-frame
+constant; the bench's frame before the change and after it):
+
+| Element | before | after |
+|---|---|---|
+| whole frame (`half/hypermax`) | 37,646,708 | 26,562,768 (-29.4 %) |
+| 0 wallpaper (moves) | 7,851,791 | 7,853,450 |
+| 1, 2 overlays | 5,958,521, 5,958,638 | 5,961,331, 5,961,309 |
+| 3 boxer (turns: never kept) | 5,281,758 | 5,296,771 (+0.3 %: a lookup per band) |
+| 4 to 13 the carousel's logos (still: kept) | 1,969,186 to 2,422,048, 21.53 M in all | 1,010,244 to 1,063,886, 10.39 M in all |
+| 14 system logo (pulses: never kept) | 1,566,547 | 1,572,045 |
+| 15 text (pulses: never kept) | 1,527,763 | 1,537,249 |
+| 16 console (axis-aligned) | 1,166,099 | 1,168,459 |
+
+A logo now costs its 1:1 blend, 30 to 60 K instructions net of the
+constant (2 to 4 a pixel) instead of 1.0 to 1.4 M; the elements that
+move pay the lookup that misses (about 500 instructions per triangle and
+band); the others are unchanged but for the bench's own line of output
+(about 2 K). The other benches (`spans/system view`, `spans/game list`,
+`spans/batocera game list`, `spans/game grid`, `video_update/rgba`,
+`video_update/argb`; no turned image): 15,083,536 / 11,110,518 /
+25,080,999 / 12,410,863 / 1,008,934 / 172,375 before, 15,095,338 /
+11,124,991 / 25,103,943 / 12,401,824 / 1,006,158 / 169,335 after (the
+run-to-run spread of the qemu counts); `triangles` (Hypermax's turned
+layers drawn without a cache) 36,196,292 and 36,198,756. A first version
+that also moved the stepped loop's range check into a shared function
+cost `triangles` 0.3 % and the boxer 1.3 %: the loop was put back as it
+was. The guard's `allocations` test (animated frames allocate nothing)
+passes. PC (x86, loaded machine): `bench_triangles` 3.24 ms per frame
+without the cache, 1.33 with it (ten frames, the first two filling).
+
+DE10-Nano estimate, if the cycles follow the instructions: Hypermax's
+half-size frame from about 130 ms of the two threads' work to about 92 ms
+(the review's 7.7 frames a second to about 10.5; its still system view
+keeps rendering as fast as it draws, its CPU unchanged). The blend reads
+the kept sources in order (685 KB a frame, one pass) where the loop read
+four texels a pixel along a turned line: the board may gain more than the
+count says; to be measured (`perf-stats`, `triangle` and frame times).
+
+**Themes that benefit**: the turned images that stay still while what is
+under or over them moves. Of the sweep's themes that turn images
+(`logoRotation` and `rotation`): Hypermax-Plus-PixN (its wheel over the
+forever storyboards: every frame), ckau-book and Alekfull-ARTFLIX (turned
+images on animated system views), and carbon-batocera, minimal and canvas
+while something moves under their wheel (a video, a fade, a storyboard).
+Not while the wheel itself scrolls (the logos move: new keys every
+frame), nor the images whose own storyboard turns or scales them.
+
+Left uncertain, for the board: the time per frame (the counts above are
+instructions); whether the mutex taken twice per kept triangle and band
+costs anything when the two threads draw (uncontended: each band its own
+slots); the memory at 1080p full-size frames (the logos at four times the
+pixels: about 2.7 MB, more than the cap: the first triangles are kept, the
+rest drawn as before) and at 1280x720 (about 1.1 MB).
 
 ### `GL_LINEAR` with NEON
 
