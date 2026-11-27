@@ -430,6 +430,31 @@ border is drawn.
   too ("PRESS ESC OR A HOTKEY TO CANCEL."); mouse inputs are ignored.
   Batocera bug not kept: its operator precedence let the hotkey cancel
   the first run[^b-gdd].
+* **A light gun is never configured as a pad.** Batocera sends a gun's
+  d-pad, Start and Select as inputs of `DEVICE_GUN` (`GunManager`)[^b-gun],
+  and `GuiDetectDevice::input` only ignores `DEVICE_MOUSE`[^b-gdd]: holding
+  one of those buttons for a second opened `GuiInputConfig` for the fixed
+  gun configuration, titled "GAMEPAD -3" (the device id, `-4`, plus one,
+  as for any pad), where a gun cannot press anything the screen waits for.
+  Batocera bug not kept: `DEVICE_GUN`'s inputs configure nothing
+  (`input_config::is_configurable_device` is false for the gun and the
+  mouse), so no screen opens for the gun. A raw Sinden's own nodes were
+  already out of reach (its joystick is closed, see
+  [a raw Sinden's nodes](#a-raw-sindens-nodes)).
+* **The way back of a user holding only a gun** (MiSTerStation's, Batocera
+  has none: its screens leave by a pad's or the keyboard's buttons). The
+  mouse's cancel button (`button_back()`, mouse button 3: the gun's
+  second button, off screen trigger, pump or left side button, or a
+  mouse's right button) leaves `GuiDetectDevice` outside the first run,
+  and, on the first run, skips the configuration while no gamepad is
+  plugged (the done callback runs: the start screen opens; the next start
+  asks again, there is still no `es_input.cfg`). It also leaves
+  `GuiInputConfig`, for a pad whose screen was opened before the user
+  was left with the gun: nothing is saved and the mappings that
+  reconfiguring everything had cleared are put back
+  (`InputConfig::snapshot` / `restore`, taken when the screen opens).
+  The trigger (mouse button 1) still configures and confirms nothing in
+  `GuiDetectDevice`.
 
 ## CONTROLLER SETTINGS
 
@@ -445,6 +470,10 @@ The main menu's CONTROLLER SETTINGS (after CONFIGURE INPUT) opens
 | MAIN_MISTER MAPPINGS | MiSTer mode with the system menus on: each pad and where Main's mapping comes from (DEFINED, GAMECONTROLLERDB, MAIN'S DEFAULT); A on a defined pad deletes its mapping files (system and per-core) after a confirmation |
 
 SINDEN GUN SETTINGS are Batocera 43.1's rows[^b-gcs-43], in its order,
+under their own title, SINDEN GUN SETTINGS, the label of the row that
+opens them (Batocera bug fixed: its Sinden, Wiimote and Steamdeck
+submenus are all built with `controllers_settings_label`, the
+controllers settings' title, so the screen read like its parent[^b-gcs]),
 with its choices and `SystemConf` keys (`batocera.conf` on a Batocera
 installation, `es_settings.cfg` elsewhere, as every `core::system_conf`
 key):
@@ -726,8 +755,12 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   gamepad nodes, the Samco Leonardo in gun mode only, the border for the
   Sinden only.
 * `GuiInputConfig`: skippable rows per device, d-pad skipped on a pad
-  without hat, trigger mapped to its axis; `GuiDetectDevice`: hotkey and
-  mouse.
+  without hat, trigger mapped to its axis, the mouse's cancel button
+  leaving without saving and restoring the mappings; `GuiDetectDevice`:
+  hotkey and mouse, a gun's d-pad, Start and Select held for longer than
+  the hold time opening nothing while a pad's still does, the mouse's
+  cancel button leaving (and skipping the first run only without a
+  gamepad).
 * `gui_controllers_settings`: the player lists, saving an assignment,
   CONTROLLER MAPPING, Main_MiSTer's mapping status and reset, the OTHER
   SETTINGS rows, SINDEN GUN SETTINGS' rows and choices, a camera row kept
@@ -766,6 +799,11 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   SETTINGS' players lists and MAIN_MISTER MAPPINGS show no Sinden pad.
   `evtest` on each node confirms which reports what (expected: the table
   of [a raw Sinden's nodes](#a-raw-sindens-nodes)).
+* **CONFIGURE INPUT with only a gun**: CONTROLLER SETTINGS > CONTROLLER
+  MAPPING (or the main menu's CONFIGURE INPUT), hold the gun's Start,
+  Select or a d-pad direction for two seconds: nothing happens (before,
+  "GAMEPAD -3" opened); the gun's second button or off screen trigger
+  closes the screen.
 * **SINDEN GUN SETTINGS through the driver**: CAMERA CONTRAST changed,
   the log says `Sinden driver: configuration changed`, `sinden.config`
   under the ES folder has the new `CameraContrast` and the gun keeps
