@@ -17,6 +17,8 @@ sources:
   - { id: b-gdd, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiDetectDevice.cpp, title: "Batocera GuiDetectDevice.cpp" }
   - { id: b-gun, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/GunManager.cpp, title: "Batocera GunManager.cpp" }
   - { id: b-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp, title: "Batocera Window.cpp" }
+  - { id: b-gs, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiSettings.cpp, title: "Batocera GuiSettings.cpp (onMouseClick)" }
+  - { id: b-cl, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: "Batocera ComponentList.cpp (onMouseClick)" }
   - { id: b-gcs-43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera 43.1 GuiControllersSettings.cpp (openControllersSpecificSettings_sindengun)" }
   - { id: b-sinden, resource: https://github.com/batocera-linux/batocera.linux/tree/batocera-43.1/package/batocera/controllers/guns/sinden-guns, title: "Batocera 43.1 sinden-guns package (udev rules, virtual-sindenlightgun-add, -remap)" }
   - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: "Main_MiSTer input.cpp (Sinden quirk)" }
@@ -596,6 +598,69 @@ pad may want the gun for the games only.
   only when a gun's events arrive; the menu tests the gun count when it
   opens.
 
+### A gun's shot in a menu
+
+**The owner's decision of 2026-11-27, a documented deviation from
+Batocera.** Batocera's gun clicks where it aims, as a mouse: on Linux
+its trigger reaches `Window::processMouseButton` as SDL's mouse button 1
+(`GunManager` only moves the pointer, and sends the button itself on
+Windows)[^b-gun][^b-im]. The window hit-tests the top GUI and its
+components take the click from the deepest up[^b-window]; a button
+nobody takes is an input of the mouse's configuration (button 1 OK, 3
+BACK). In a menu that means[^b-gs][^b-cl]:
+
+* on a selectable row of a menu's list: the row is selected and, on the
+  release, confirmed (`ComponentList::onMouseClick`);
+* anywhere else in a menu GUI (`GuiSettings`, `GuiMenu` and the other
+  full-screen menu GUIs are hit everywhere): the title and empty list
+  space take the click and do nothing (`onMouseClick` returns true for
+  button 1); a press outside the menu's frame **closes the menu**
+  (`delete this`). A user who selected a row with the gun's d-pad and
+  fires anywhere else did not confirm it.
+* In the views (as ported, I8): the system view takes any click in the
+  view as the carousel's, a press and a release without a drag send OK
+  on the selected system; a game list's text list takes a press inside
+  its area and sends OK only for a click on the selected row, a shot
+  elsewhere in the view falls through to the mouse's OK (or to the
+  element under the pointer, a theme `onclick`).
+* The off-screen trigger is the gun's second button, mouse button 3,
+  BACK.
+
+**Here**, a gun's shot (button 1 sent by the gun manager:
+`input_manager::parse_gun_button`, which marks the dispatch,
+`mouse::as_gun_shot`) with a GUI stacked over the views
+(`getGuiStackSize() > 1`, as `VideoComponent`'s test):
+
+* on a selectable row (or any element: a button, a slider, a tab, a help
+  prompt): unchanged;
+* on no element: the menu GUI does not take it (a menu list's empty
+  space, the title, the frame's inside and outside, the help bar's blank
+  part; `mouse::menu_background_click`, `ComponentList::mouse_click`,
+  `HelpComponent::on_mouse_click`, `GuiSaveState`: not on a state's tile)
+  and the mouse's OK follows, so the selected row (the focused button of
+  a message box, the selected state) is confirmed as the accept button
+  would. **Outside the menu's frame it confirms too** and no longer
+  closes the menu: a gun's aim is imprecise, and the decision's intent
+  is that a shot confirms the selection; the way out with a gun is the
+  off-screen trigger (BACK, mouse button 3, unchanged) or the menu's
+  BACK button, not a stray shot. A real mouse's click outside still
+  closes the menu, as Batocera's;
+* with no selectable row the OK reaches a list with nothing to confirm:
+  nothing happens, and the menu stays open;
+* the views (no GUI over them) are Batocera's, unchanged, as are the
+  off-screen trigger and a real mouse (the flag is set only around the
+  gun manager's own button events). The image viewer, which has no
+  selection, keeps Batocera's clicks.
+
+Limit: where the platform reports the gun's mouse buttons itself (SDL),
+the shot of a gun in mouse mode is an SDL mouse event, indistinguishable
+from a mouse's, so it keeps Batocera's behavior; the gun manager's own
+shots (the framebuffer, and a Sinden in joystick mode on every platform,
+MiSTerStation's only mode) get the decision.
+
+**Cost**: none while idle: a thread-local flag read in the click
+handlers of a menu, set around the gun manager's button events.
+
 The players' lists follow Batocera's non-Windows menu: the pad the
 settings name (path, else name and GUID) and no earlier player took is
 selected; saving writes `INPUT P<n>NAME` / `GUID` / `PATH` (`DEFAULT`
@@ -625,6 +690,7 @@ three small reads), dropped when closed.
 | Guns only from udev's `ID_INPUT_GUN` | also a Sinden's USB ids, read only where the rules are missing (never on a Batocera installation) | MiSTer Linux has no gun rules |
 | A Sinden's raw nodes merged into one virtual gun by `evsieve` | not merged: the gun is read from its mouse and joystick nodes (joystick mode, forced by its driver); its joystick node is not a pad | Batocera's daemon (class B) |
 | No switch for the guns in the menus | NAVIGATE THE MENUS WITH A LIGHT GUN (`GunMenuNavigation`, on by default) | the owner's decision (2026-11-26), see [above](#navigating-the-menus-with-a-light-gun) |
+| A gun's shot on no element of a menu: taken by the menu (title, empty list space) or closing it (outside the frame) | confirms the selected row, inside the frame or outside it; the views, the off-screen trigger and a real mouse are Batocera's | the owner's decision (2026-11-27), see [above](#a-guns-shot-in-a-menu) |
 | `es_last_input.cfg` copy of each saved configuration | not written | ES's `es_temporaryinput.cfg` role kept |
 | SDL mapping ids read with `toInteger`: an inverted axis (`a2~`) is axis 0 | the leading number (`c_num::atoi`): axis 2 | Batocera bug fixed |
 | Mouse: hit test composed `getTransform() * parentTransform` (reverse of rendering) | the rendering's order | Batocera bug fixed: a scaled element in a moved parent was hit away from where it is drawn |
@@ -754,6 +820,12 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   by Batocera's names (and names that are not guns), the disabled
   gamepad nodes, the Samco Leonardo in gun mode only, the border for the
   Sinden only.
+* A gun's shot in a menu (`mouse`, `component_list`, `gui_settings`): on
+  a row it selects and confirms it; on the title and outside the frame
+  it confirms the selected row and the menu stays open (a mouse click
+  outside still closes it); with no row it does nothing; the off-screen
+  trigger is BACK; with no GUI over the views a list's shot is a mouse's
+  (taken, no OK), over them only a row's shot is the list's.
 * `GuiInputConfig`: skippable rows per device, d-pad skipped on a pad
   without hat, trigger mapped to its axis, the mouse's cancel button
   leaving without saving and restoring the mappings; `GuiDetectDevice`:
@@ -815,6 +887,14 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   only with the gun plugged; off, the gun's trigger, d-pad and buttons do
   nothing in the menus and the pointer does not follow it, the crosshair
   still does; on again, everything back.
+* **A gun's shot in a menu** (a Sinden in joystick mode): open SETTINGS,
+  move to a row with the gun's d-pad, then fire at the title, at the
+  blank space around the menu and at the border of the screen: the
+  selected row is confirmed each time (a switch toggles, a submenu
+  opens) and the menu is not closed; fire at another row: it is
+  selected and confirmed; fire at the gun's off-screen trigger: back. In
+  the system view and a game list, fire at an empty part of the screen
+  (as before: OK on the selection, or the element under it).
 * Battery levels of a DS4 / Xbox pad over Bluetooth (`power_supply`
   under the HID device).
 * `getSortDevicePath` stability across reboots for USB and Bluetooth
@@ -831,6 +911,8 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
 [^b-gdd]: Batocera GuiDetectDevice.cpp
 [^b-gun]: Batocera GunManager.cpp
 [^b-window]: Batocera Window.cpp
+[^b-gs]: Batocera GuiSettings.cpp (onMouseClick)
+[^b-cl]: Batocera ComponentList.cpp (onMouseClick)
 [^b-gcs]: Batocera GuiControllersSettings.cpp
 [^b-gcs-43]: Batocera 43.1 GuiControllersSettings.cpp (openControllersSpecificSettings_sindengun)
 [^b-sinden]: Batocera 43.1 sinden-guns package (udev rules, virtual-sindenlightgun-add, -remap)
