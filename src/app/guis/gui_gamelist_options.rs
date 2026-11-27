@@ -1351,11 +1351,10 @@ impl GuiComponent for GuiGamelistOptions {
     /// Batocera's `onMouseClick` (I8): a click outside the menu closes it
     /// (`delete this`).
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
-        if pressed && button == 1 && !self.menu.borrow().base().mouse_over {
+        let over = self.menu.borrow().base().mouse_over;
+        crate::core::mouse::menu_background_click(button, pressed, over, || {
             window::remove_gui(self.base.id());
-            return Some(true);
-        }
-        Some(button == 1)
+        })
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {

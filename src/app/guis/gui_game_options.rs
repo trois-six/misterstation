@@ -1013,11 +1013,8 @@ impl GuiComponent for GuiGameOptions {
     /// Batocera's `onMouseClick` (I8): a press outside the menu closes
     /// it.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
-        if pressed && button == 1 && !self.menu.borrow().base().mouse_over {
-            self.state.close();
-            return Some(true);
-        }
-        Some(button == 1)
+        let over = self.menu.borrow().base().mouse_over;
+        crate::core::mouse::menu_background_click(button, pressed, over, || self.state.close())
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {

@@ -573,6 +573,19 @@ impl GuiComponent for GuiSaveState {
         if button != 1 {
             return Some(false);
         }
+        // Owner's decision (2026-11-27), a deviation from Batocera: a gun's
+        // shot that is not on a state's tile is no element's: it is OK on
+        // the selected state, inside the panel or outside it (see
+        // `mouse::gun_menu_shot`)
+        if mouse::gun_menu_shot()
+            && if pressed {
+                self.hot_item.is_none()
+            } else {
+                !mouse::has_mouse_capture(self.id())
+            }
+        {
+            return Some(false);
+        }
         if pressed {
             if !self.background_hot {
                 self.close();

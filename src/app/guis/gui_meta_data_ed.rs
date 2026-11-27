@@ -1039,11 +1039,10 @@ impl GuiComponent for GuiMetaDataEd {
     /// save the changes, when there are some); Batocera's `delete this`
     /// discarded them.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
-        if pressed && button == 1 && !self.background.borrow().base().mouse_over {
+        let over = self.background.borrow().base().mouse_over;
+        crate::core::mouse::menu_background_click(button, pressed, over, || {
             self.inner.close(false);
-            return Some(true);
-        }
-        Some(button == 1)
+        })
     }
 
     fn on_size_changed(&mut self) {

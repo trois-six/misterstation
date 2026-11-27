@@ -928,11 +928,8 @@ impl GuiComponent for GuiSettings {
     /// finalizing: the collections menu, the scraper settings or the
     /// keyboard-to-pads menu were left half applied.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
-        if pressed && button == 1 && !self.menu.borrow().base().mouse_over {
-            self.close();
-            return Some(true);
-        }
-        Some(button == 1)
+        let over = self.menu.borrow().base().mouse_over;
+        crate::core::mouse::menu_background_click(button, pressed, over, || self.close())
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
@@ -1284,6 +1281,99 @@ mod tests {
         window::flush_deferred();
         assert!(window::peek_gui_id() != Some(id));
         assert_eq!((calls.get(), finalized.get()), (1, 1));
+        mouse::deinit();
+    }
+
+    /// The center of row `i` of `n` equal rows of `menu`'s list.
+    fn row_point(menu: &Rc<RefCell<MenuComponent>>, i: usize, n: usize) -> (i32, i32) {
+        let list = menu.borrow().list().clone();
+        let trans = menu.borrow_mut().get_transform() * list.borrow_mut().get_transform();
+        let size = list.borrow_mut().get_size();
+        let p = trans
+            * crate::core::math::Vec3::new(size.x * 0.5, size.y * (i as f32 + 0.5) / n as f32, 0.0);
+        (p.x as i32, p.y as i32)
+    }
+
+    /// Owner's decision (2026-11-27), a deviation from Batocera: in a menu
+    /// a gun's shot that hits no element confirms the selected row, on
+    /// the menu's title or outside its frame (a mouse click there closes
+    /// it); a shot on a row selects and confirms it; the off-screen
+    /// trigger is BACK; with no row, a shot does nothing.
+    #[test]
+    fn a_gun_shot_on_no_element_confirms_the_selected_row() {
+        use crate::core::mouse::test_util as mouse;
+        let _env = Env::new();
+        mouse::init();
+        let switches: Vec<_> = (0..3)
+            .map(|_| gui_component::make(SwitchComponent::new(false)))
+            .collect();
+        let mut s = GuiSettings::new("test settings");
+        for (i, sw) in switches.iter().enumerate() {
+            s.add_with_label(&format!("row {i}"), sw.clone());
+        }
+        let gui = gui_component::make(s);
+        window::push_gui(gui.clone());
+        window::flush_deferred();
+        let id = gui.borrow().id();
+        let gui_ref: ComponentRef = gui.clone();
+        let typed_menu = gui.borrow().menu().clone();
+        let menu: ComponentRef = typed_menu.clone();
+        let states = || -> Vec<bool> { switches.iter().map(|s| s.borrow().get_state()).collect() };
+        assert_eq!(states(), [false; 3]);
+
+        // a shot on a row selects and confirms it
+        let (x, y) = row_point(&typed_menu, 1, 3);
+        mouse::move_to(x, y);
+        mouse::gun_click(x, y);
+        window::flush_deferred();
+        assert_eq!(states(), [false, true, false]);
+
+        // on the title: the selected row is confirmed again
+        let (x, y) = mouse::point_in(&gui_ref, &menu, 0.5, 0.02);
+        mouse::move_to(x, y);
+        mouse::gun_click(x, y);
+        window::flush_deferred();
+        assert_eq!(states(), [false; 3]);
+        assert_eq!(window::peek_gui_id(), Some(id));
+
+        // outside the frame: confirmed too, the menu stays open
+        mouse::move_to(1, 1);
+        mouse::gun_click(1, 1);
+        window::flush_deferred();
+        assert_eq!(states(), [false, true, false]);
+        assert_eq!(window::peek_gui_id(), Some(id));
+
+        // a mouse click outside still closes it, without confirming
+        mouse::click(1, 1);
+        window::flush_deferred();
+        assert!(window::peek_gui_id() != Some(id));
+        assert_eq!(states(), [false, true, false]);
+        mouse::deinit();
+    }
+
+    #[test]
+    fn a_gun_shot_in_a_menu_without_rows_does_nothing_and_the_off_screen_trigger_is_back() {
+        use crate::core::mouse::test_util as mouse;
+        let _env = Env::new();
+        mouse::init();
+        let gui = gui_component::make(GuiSettings::new("empty"));
+        window::push_gui(gui.clone());
+        window::flush_deferred();
+        let id = gui.borrow().id();
+        let gui_ref: ComponentRef = gui.clone();
+        let menu: ComponentRef = gui.borrow().menu().clone();
+        let (x, y) = mouse::point_in(&gui_ref, &menu, 0.5, 0.02);
+        for (x, y) in [(x, y), (1, 1)] {
+            mouse::move_to(x, y);
+            mouse::gun_click(x, y);
+            window::flush_deferred();
+            assert_eq!(window::peek_gui_id(), Some(id));
+        }
+        // the second button (off screen trigger): BACK, as before
+        mouse::gun_button(3, true, 1, 1);
+        mouse::gun_button(3, false, 1, 1);
+        window::flush_deferred();
+        assert!(window::peek_gui_id() != Some(id));
         mouse::deinit();
     }
 
