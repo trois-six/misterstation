@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T10:00:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -168,6 +168,7 @@ Batocera's EmulationStation.
 | `lang` | From a new language setting |
 | Saturation above 1 | Kept (intended over-saturation); `repeatAt` as Batocera |
 | Default theme | RetroPie's carbon, unchanged. The adaptation plan (`carbon-extended`) is dropped: it would render identically, and its one gain, loading one root file instead of 93, comes from the theme engine's file cache instead[^carbon] |
+| Theme of an offline installation | Decided 2026-11-27 by the owner: **no theme is shipped** (carbon is CC BY-NC-SA 4.0, MiSTerStation MIT; neither in the release archive nor as a separate one). An air-gapped installation shows ES's look without a theme until the user copies one to the SD card or a USB drive; online, the theme downloader installs one |
 | Effects without a GPU | Per-pixel effects folded into the per-dirty-rect copy to the framebuffer; menu blur computed once; saturation and glow baked once; `crt` and custom GLSL not rendered by the software renderer |
 
 # MiSTer system integration

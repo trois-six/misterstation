@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-27
+* **Update**: [decisions](research/decisions.md) "Theme of an offline installation" (new): no theme shipped, the owner's decision of 2026-11-27 (carbon's non-commercial license); the project's air-gap rule is in `CLAUDE.md`.
+
 ## 2026-11-26
 * **Update**: [input notes](porting/batocera-input.md), [Sinden notes](porting/sinden.md): SINDEN GUN SETTINGS' AIMED-AWAY DELAY (MiSTerStation's row, the driver's `AimedAwayDelay`, driver 0.2.3 or later; NEEDS DRIVER 0.2.3 with an older one).
 * **Update**: [Sinden notes](porting/sinden.md): the board's run of 2026-11-26 with driver 0.2.0 and two guns recorded (5.6 % of a core and a `VmRSS` of 12.3 MB for the driver with both guns aimed away, MiSTerStation at 36 MB), the hardware checks that passed ticked (spawn, socket folder and modes, joystick mode forced, restart, unbind and rebind, stop with MiSTerStation), the gun-in-hand ones left open; "Sinden driver: stopped" logged at MiSTerStation's exit; sinden-ui public; [updater notes](porting/mister-system-update.md) and [development guide](development.md): sinden-ui public, the URL overrides kept for tests and unpublished releases.
