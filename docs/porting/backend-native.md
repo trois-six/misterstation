@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T09:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T13:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1598,6 +1598,182 @@ from 162 ms to about 110-120 ms, if the loops' cycles per instruction stay
 (to be measured on the board). What is left of the frame is the three
 full-screen images' filter (`image_linear`, 115 ms: the box and bilinear
 loops of the half-size frames), not specific to the theme.
+
+### Idle screens and what a Hypermax frame costs (2026-11-27 review)
+
+The question: which Batocera themes keep the DE10-Nano busy on a screen
+where nothing should change, and why. Data: the board's 1080p campaign
+(`scalar-none-p1`, the menu core, half-size motion frames, a Sinden
+plugged; the sweep home, its games with generated videos), reproduced on
+the PC (Xvfb, software renderer, 1920x1080, `MISTERSTATION_PERF_LOG` with
+the timers, `MISTERSTATION_PERF_DUMP`; the PC draws full-size frames only,
+and its process CPU includes SDL's llvmpipe threads, so its main-thread
+time and frame counts are the figures to read). Each finding is tagged
+"engine, general" (helps every theme taking the path) or "theme-specific"
+(only the theme's files can change it).
+
+**Still system view, board, 5 s with no input** (the other 18 themes of
+the "main" run: 4 loop iterations a second at the 250 ms safety frame, 1 %
+CPU):
+
+| Theme | frames drawn | loop iterations a second | process CPU | what it is |
+|---|---|---|---|---|
+| Hypermax-Plus-PixN | 39 (7.7 fps) | 43 | 164 % | storyboards `repeat="forever"` (below): legitimate |
+| carbon-batocera | 0 | **61** | 6.4 % | hidden async-pending images: spurious, fixed |
+| canvas | 0 | **61** | 3 % | the same: spurious, fixed |
+| knulli | 0 | 4 | 3 % | nothing |
+| ckau-book, Alekfull-ARTFLIX | 0 / 27 fps | 4 / 27 | 70 % / 120 % | threads other than the main one (system videos, to confirm) and, for ARTFLIX, an animated background: theme-specific |
+
+**Game lists with no input** (the 10 s before the next key; the board):
+carbon-batocera 17 fps at 541 K pixels drawn and 157 K presented (127 %
+CPU), knulli 20 fps of 800-pixel frames plus 2 to 3 frames a second of
+810 K pixels (134 %), Hypermax 5 fps of 2.4 M pixels (154 %). None is a
+redraw without a visible change:
+
+* carbon-batocera's grid: Batocera's `animateColor` (`animateColorTime`
+  750 ms) pulses the selected tile's color and the tile image's alpha every
+  frame, a 448x351 area (the grid views of carbon-batocera and ckau-book).
+  Legitimate, as Batocera draws it; theme-specific cost (a time of 0 stops
+  it).
+* knulli's grid: a 32x25 hidden-game icon whose opacity pulses
+  (`repeat="forever"`): an 800-pixel dirty area, 6,400 pixels drawn, about
+  0.6 ms a frame. Legitimate and cheap.
+* knulli's and Hypermax's video previews: the 810,420 pixels are the video's
+  box repainted for each picture (reproduced on the PC with generated
+  videos: 30 frames a second of 810 K pixels and a `video-decoder` thread
+  at 43 %). The theme gives the video `roundCorners` and `saturation`
+  (Hypermax: `rotation` too), which the FPGA video layer cannot apply, so
+  the pictures take the texture path. Batocera does the same on its GPU
+  with shaders. The decoder threads are the likely rest of the process'
+  134 % (the main thread uses 29 % and the frame's pixel loops 27 %; to
+  confirm on the board, below). Theme-specific (a video without those
+  effects stays on the layer, with no frame at all) and an engine follow-up
+  (the layer cache for knulli's list background, ranked 4 in the
+  2026-11-21 report).
+
+**Why Hypermax redraws.** `Animation-on.xml` (the default `Animation`
+subset) gives its system view 38 storyboards that repeat forever: the
+wallpaper scales 1 to 1.2 and back in 3.2 s (the whole screen changes with
+it), the character scales and turns, the logos, the arrows and the text
+pulse. Batocera's ES animates the same, at the refresh rate on a GPU. Not
+spurious; no cheaper redraw keeps its pixels while the wallpaper (the layer
+under everything) moves, so every frame repaints the screen, and the frames
+come as fast as they are drawn: a cheaper frame raises the frame rate, not
+the idle CPU. `Animation off` (the theme's own subset) stops it.
+
+**The frame, element by element** (the 1080p dump of one frame; the
+board's half-size frames: 461 K pixels shown, 42 commands, 2.35 M pixels
+drawn, five times the pixels shown; `image_linear` 133 ms and `triangle`
+105 ms over the two threads, 130 ms a frame). ARMv7 instructions of one
+steady half-size frame on one thread under qemu-arm, each layer alone
+(`BENCH_ELEMENT=<i>` of `bench_half_hypermax`; every element alone also
+holds about 1.1 M instructions of per-frame constant: the whole frame is
+43.1 M, the elements' sum 56 M). Pixels at half size:
+
+| Element | tag | pixels | instructions alone | after the chunked loop |
+|---|---|---|---|---|
+| wallpaper, opaque 1920x1080 scaled 1.0 to 1.2 (moves) | theme | 460 K | 7.45 M | 7.45 M |
+| overlay `player.png`, 1920x1080 alpha, 1:1 (static) | theme | 518 K | 5.96 M | 5.96 M |
+| overlay `fondos/batocera.png`, the same (static) | theme | 518 K | 5.96 M | 5.96 M |
+| boxer, 624x1080 turned -5.5 degrees, nearest | engine | 170 K | 6.94 M | 5.27 M |
+| ten carousel logos, 357x178 turned, alpha 0x80, `GL_LINEAR` (static) | engine | 16 K each | 25.6 M (2.4 to 2.8 M each) | 2.2 to 2.4 M each |
+| system logo 539x181 turned -4 | engine | 24 K | 1.69 M | 1.54 M |
+| turned text, 360x43 | engine | 4 K | 1.48 M | 1.49 M |
+| console picture 480x261, 1:1 | | 31 K | 1.16 M | |
+
+The three full-screen layers take 12 to 16 instructions a pixel (NEON
+kernels, the box filter). The ten logos take 36 percent of the frame net of
+the constant: 16 K pixels each at 160 instructions a pixel gross (about 90
+net), ten times a full-screen pixel. Why a turned image costs that:
+
+* The NEON kernels (`filter_windows`, `lerp_tint_over`, the box filter) need
+  a texel window per group of pixels, which an axis-aligned quad has (its
+  columns are constants of the row). A turned quad's texel position changes
+  along both axes at every pixel, so every pixel is scalar: the stepped
+  coordinate (an `i64`: shifts and adds in pairs on ARMv7), its 24.8
+  conversion, four bounds-checked texel loads, three `lerp_texel` (about 12
+  operations each), the alpha tint (`mul255`), the source-over `mix`
+  (about 25) and the store: about 100 to 160 instructions.
+* The bounding box is 1.3 times the covered pixels (82 K against 63 K at
+  1080p for a logo turned 40 degrees); the row spans visit only covered
+  pixels, so the box costs nothing per pixel. The per-triangle set-up
+  (`RowBounds`, `f64`) repeats for each 25-row band of the repaint: about 3
+  percent.
+* `GL_LINEAR` plus alpha 0x80 is the full path: no opaque or transparent
+  shortcut, but the logos' empty corners.
+
+**Fixed (engine, general).**
+
+1. **Hidden async-pending images no longer ask for frames**
+   (`ImageComponent::update`; [frame elision](app-main.md)). A dynamic image
+   starts its load at its first draw; one that is not visible is never
+   drawn, stays pending, and asked for a frame on every loop. Found with a
+   trace of the callers of `frame_elision::request` (a temporary
+   `#[track_caller]` counter, not kept): 61 requests a second from this site
+   in carbon-batocera's and canvas's system views (selector and cover images
+   of a path no frame draws). Measured on the PC (loop iterations a second,
+   still system view): carbon-batocera 61.2 to 3.8, canvas 61.4 to 4.0, the
+   other themes measured (carbon-2021 to epicnoir, knulli, ckau-book,
+   art-book-next: 3.8 to 4.0 before) unchanged, Hypermax unchanged (43: its
+   storyboards). The board's main-thread CPU in that view: 34 to about 10 ms
+   a second expected. Pixels: none changed (the frames dropped drew
+   nothing); an image that becomes visible asks again on its next update.
+   Test: `a_hidden_loading_image_asks_for_no_frames`.
+2. **Turned images draw their interior in chunks** (`triangle/affine.rs`:
+   `Linear` and `Nearest` as `Sources` of `over_span`, the span loop of the
+   axis-aligned images). Eight pixels' texels are gathered, then filtered
+   and tinted as a block the compiler vectorizes, then blended by the same
+   `mix` and copy rules: every pixel is the one the per-pixel loop gave
+   (`bench_triangles`' frame hash `19ced869efa627ee` before and after;
+   `rotated_quads_draw_what_the_general_loop_draws` against the reference
+   loop). Steady half-size frame of `half/hypermax` under qemu-arm: 43.1 M
+   to 37.2 M instructions (-14 %); the boxer -24 %, a logo -14 %, the
+   system logo -9 %; `bench_triangles` 4.6 to 3.2 ms on the PC. No `unsafe`.
+   Themes that turn images: Hypermax (21 files with `logoRotation`, 48
+   rotation properties), ckau-book (6 and 71), Alekfull-ARTFLIX (5 and 23),
+   carbon-batocera (1 and 15), minimal (2), canvas (1), art-book-next and
+   knulli (a few storyboard rotations). (`bench_triangles --ignored` without
+   `BENCH_SPANS_ONLY` fails its three-level assertion on the PC, before this
+   change as well.)
+
+**Left, ranked** (estimates for the board; none measured):
+
+| # | What | tag | Estimated gain | Themes |
+|---|---|---|---|---|
+| 1 | A source cache for turned or filtered quads that do not change while what is under them moves: the ten logos are the same pixels every frame, only the wallpaper moves; keep each quad's filtered and tinted source (before the blend, so the blend's rounding is unchanged) and blend it 1:1 | engine, general | Hypermax's frame -30 % (about 125 to 90 ms: the logos' 25 M instructions become ten 1:1 blends of 16 K pixels) | every wheel carousel over moving content: Hypermax, Alekfull-ARTFLIX, ckau-book (animated system views); canvas, carbon-batocera, minimal only while something under their wheel moves |
+| 2 | The same for the static full-screen overlays of a half-size frame: keep the 2x2 box average of a 1920x1080 image drawn 1:1 (960x540, 2 MB) and blend that 1:1, for a quarter of the texture reads | engine, general | up to -20 % of Hypermax's frame if the board is memory-bound (8 MB read per overlay), -10 % if compute-bound | any theme with full-screen 1080p art under a full-screen motion: Hypermax; the sweep's other themes use 1280x720 art (a footprint of 1.33, not 2) |
+| 3 | A rate for ambient animations (no input for a few seconds, nothing the user caused moves): at most N frames a second; an owner decision, since Batocera draws them at the refresh rate | engine policy | Hypermax's and ARTFLIX's idle CPU in proportion to the rate (164 % to about 80 % at 4 fps) | themes with `repeat="forever"` storyboards on the system view: Hypermax (38), ckau-book (19), carbon-batocera (21 in its subsets), ARTFLIX (12), canvas (4), knulli (2) |
+| 4 | The layer cache accepting knulli's list background | engine | knulli list rows 117 to about 20 ms | themes with stacked full-screen gradients |
+| 5 | The wallpaper scaled 1.0 to 1.2 at half size: 1.7 to 2.0 texels a pixel, not the exact 2.0 of the box filter, so the general loops (`image_linear`, about 46 ms a layer over the two threads) | engine | nothing safe found: the NEON variants were slower on the board (2026-11-25) | Hypermax |
+
+Theme-specific, with the change that would fix each:
+
+* **Hypermax**: ship `Animation off` as the default (or without the
+  wallpaper's `scale` storyboard): the system view then draws nothing, 164 %
+  to 1 %; or keep the animations and merge the two full-screen overlays into
+  one image (one of three full-screen layers fewer, about -15 % of the
+  frame; the blend's rounding makes the pixels differ slightly), or ship the
+  wallpaper and overlays at 960x540 for the half-size frames.
+* **carbon-batocera, ckau-book** (grid `animateColor`): a time of 0 stops
+  the pulse, saving about 60 ms a frame at 17 fps on the grid.
+* **knulli, Hypermax, canvas video previews**: drop `roundCorners` and
+  `saturation` from `md_video` so that the video stays on the FPGA layer:
+  no UI frame per picture (810 K pixels at 3.5 fps removed) and no decode to
+  texture.
+* **ckau-book, Alekfull-ARTFLIX** system views: 70 % and 120 % of CPU in
+  threads other than the main one: lighter or lower-resolution videos.
+
+What the integrator should measure on the board: (1) carbon-batocera and
+canvas, still system view: expect 4 loop iterations a second and about 1 %
+CPU (before 61 and 6 %, 3 %); (2) Hypermax, still system view and list,
+perf-stats timers: `triangle` 105 ms expected near 85 ms over the two
+threads, 7.7 fps near 9 (instruction count -14 %, an estimate); (3)
+knulli's and carbon-batocera's list idle: per-thread CPU
+(`/proc/PID/task/*/stat`) and the compositor descriptor's `video.en`, to
+confirm that the decoder threads and the texture path explain the 134 %
+(`ls roms/*/media/*.mp4` on the sweep home); (4) Hypermax with `Animation
+off`: the CPU floor of the theme; (5) the time to read 8 MB twice in a row,
+to tell whether the full-screen layers are memory-bound (ranked 2).
 
 ### `GL_LINEAR` with NEON
 
