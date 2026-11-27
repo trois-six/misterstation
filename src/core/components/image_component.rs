@@ -1174,8 +1174,12 @@ impl GuiComponent for ImageComponent {
         // Batocera: "Required when preloading"
         self.watch_loading();
 
-        // (frame elision: the frame where the image appears)
-        if self.async_pending {
+        // (frame elision: the frame where the image appears; one that is
+        // not drawn starts no load and shows nothing, so it asks for
+        // nothing until it is shown: a theme's hidden image would keep
+        // the main loop rendering frames that change nothing, 60 a
+        // second, for as long as it exists)
+        if self.async_pending && self.is_visible() {
             crate::core::frame_elision::request();
         }
         if self.async_pending
@@ -2598,6 +2602,32 @@ mod tests {
             }
         }
         assert!(done(img), "timed out");
+    }
+
+    /// Frame elision: a loading image that is not drawn (hidden: its load
+    /// starts at its first draw, which never comes) asks for no frame, as
+    /// it can show nothing; shown, it asks for the frames that start and
+    /// show it.
+    #[test]
+    fn a_hidden_loading_image_asks_for_no_frames() {
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let path = detailed_png(dir.path(), "hidden-asks.png", 64, 48);
+        settings::set_bool("AsyncImages", true);
+        let mut img = sized(&path, Vec2::new(40.0, 40.0), false);
+        assert!(img.is_async_pending());
+        img.set_visible(false);
+        for _ in 0..3 {
+            crate::core::frame_elision::clear_request();
+            img.update(16);
+            assert!(!crate::core::frame_elision::is_requested());
+            assert!(img.is_async_pending());
+        }
+        img.set_visible(true);
+        crate::core::frame_elision::clear_request();
+        img.update(16);
+        assert!(crate::core::frame_elision::is_requested());
     }
 
     /// Batocera's `AsyncImages`: a dynamic image reads its file when it is

@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing, the frame elision and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T12:00:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -234,7 +234,12 @@ that cannot change is allowed; not in ES):
   which shows its last picture; nor one in MiSTer's FPGA video layer
   under an unchanged frame, whose pictures reach the core without
   frames: see the [compositor notes](mister-fpga.md#buffers-and-pictures)),
-  an image loading asynchronously, a list
+  an image loading asynchronously (one that is drawn: a hidden image
+  waits for its first draw, which starts its load, and shows nothing
+  meanwhile, so it asks for nothing until it is shown; before 2026-11-27
+  a theme's hidden image whose path was never drawn kept the loop
+  rendering frames that changed nothing at 60 a second: carbon-batocera's
+  and canvas's system views, 6 % of the DE10-Nano's CPU), a list
   stepping on its own while a direction is held or fading its title
   overlay (`IList::list_update`: between two steps the screen is static
   for up to 500 ms).
@@ -278,6 +283,7 @@ on a new display), `window_impl::tests::window_changes_ask_for_a_frame`
 `i_list::tests::a_held_direction_asks_for_the_frames_between_its_steps`,
 `video_component::tests::a_starting_or_playing_video_asks_for_its_frames`,
 `image_component::tests::async_images_load_at_first_draw`,
+`image_component::tests::a_hidden_loading_image_asks_for_no_frames`,
 `renderer::tests::texture_updates_ask_for_a_frame`.
 
 Under a screensaver that covers the screen with opaque pixels (black,
