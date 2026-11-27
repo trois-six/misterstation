@@ -5,8 +5,8 @@
  "tolerance": 0,
  "unit": "warnings",
  "taken": {
-  "commit": "adcc8d33",
-  "at": "2026-11-26T20:25:28Z",
+  "commit": "2061f1c0-dirty",
+  "at": "2026-11-27T20:01:39Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
   "note": ""
  },
@@ -18,7 +18,7 @@
   "clippy::cast_possible_truncation": 1466,
   "clippy::cast_possible_wrap": 461,
   "clippy::cast_precision_loss": 1139,
-  "clippy::cast_sign_loss": 765,
+  "clippy::cast_sign_loss": 763,
   "clippy::comparison_chain": 2,
   "clippy::decimal_bitwise_operands": 11,
   "clippy::default_trait_access": 5,
@@ -50,7 +50,7 @@
   "clippy::missing_errors_doc": 392,
   "clippy::missing_fields_in_debug": 1,
   "clippy::missing_panics_doc": 51,
-  "clippy::must_use_candidate": 2347,
+  "clippy::must_use_candidate": 2346,
   "clippy::naive_bytecount": 1,
   "clippy::needless_bitwise_bool": 2,
   "clippy::needless_continue": 4,
