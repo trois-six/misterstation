@@ -1285,6 +1285,7 @@ mod tests {
     }
 
     /// The center of row `i` of `n` equal rows of `menu`'s list.
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)] // (screen points)
     fn row_point(menu: &Rc<RefCell<MenuComponent>>, i: usize, n: usize) -> (i32, i32) {
         let list = menu.borrow().list().clone();
         let trans = menu.borrow_mut().get_transform() * list.borrow_mut().get_transform();
@@ -1346,7 +1347,7 @@ mod tests {
         // a mouse click outside still closes it, without confirming
         mouse::click(1, 1);
         window::flush_deferred();
-        assert!(window::peek_gui_id() != Some(id));
+        assert_ne!(window::peek_gui_id(), Some(id));
         assert_eq!(states(), [false, true, false]);
         mouse::deinit();
     }
@@ -1373,7 +1374,7 @@ mod tests {
         mouse::gun_button(3, true, 1, 1);
         mouse::gun_button(3, false, 1, 1);
         window::flush_deferred();
-        assert!(window::peek_gui_id() != Some(id));
+        assert_ne!(window::peek_gui_id(), Some(id));
         mouse::deinit();
     }
 
