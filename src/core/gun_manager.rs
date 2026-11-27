@@ -227,7 +227,8 @@ const fn joy_role(button: light_guns::SindenButton) -> JoyRole {
 
 impl Gun {
     /// `readGunEvents` and `updateGunPosition`: applies a burst of events
-    /// of the gun's first node.
+    /// of the gun's first node (the tests).
+    #[cfg(test)]
     pub fn apply(&mut self, events: &[RawEvent], now: Instant) -> Option<Calibration> {
         let ranges = self.inputs.first().map(|i| (i.x_range, i.y_range));
         self.apply_ranged(events, ranges, now)
@@ -254,7 +255,8 @@ impl Gun {
         self.inputs.iter().any(|i| i.devnode == devnode)
     }
 
-    /// The gun's nodes, `devnode` first.
+    /// The gun's nodes, `devnode` first (the tests).
+    #[cfg(test)]
     #[must_use]
     pub fn inputs(&self) -> &[GunInput] {
         &self.inputs

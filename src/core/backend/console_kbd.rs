@@ -195,7 +195,8 @@ impl KbdMute {
         self.saved
     }
 
-    /// Whether [`Self::mute`] turned the keyboard off.
+    /// Whether [`Self::mute`] turned the keyboard off (the tests).
+    #[cfg(test)]
     #[must_use]
     pub fn muted(&self) -> bool {
         self.muted
