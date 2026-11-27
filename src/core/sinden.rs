@@ -68,7 +68,9 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-pub use protocol::{DriverConfig, GunStatus};
+pub use protocol::DriverConfig;
+#[cfg(test)]
+pub use protocol::GunStatus;
 pub use supervisor::Phase;
 #[cfg(not(test))]
 use supervisor::Timing;
