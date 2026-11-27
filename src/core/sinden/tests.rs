@@ -532,38 +532,60 @@ fn put_program(program: &Path) {
     std::os::unix::fs::symlink(fake::program(), program).unwrap();
 }
 
-type Done = Box<dyn FnOnce(Result<String, String>) + Send>;
-
 thread_local! {
-    /// The downloads asked: the program, and what ends them.
+    /// The jobs asked: the program, and what ends them.
     static DOWNLOADS: std::cell::RefCell<Vec<(PathBuf, Done)>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// Whether the camera's modules are in.
+    static CAMERA: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
-/// An installer taking the download: it ends when the test says
+fn camera_ready() -> bool {
+    CAMERA.with(std::cell::Cell::get)
+}
+
+/// A provisioning taking the job: it ends when the test says
 /// ([`finish_download`]).
-fn slow_installer(program: &Path, done: Done) -> bool {
+fn slow_run(program: &Path, done: Done) -> bool {
     DOWNLOADS.with_borrow_mut(|d| d.push((program.to_owned(), done)));
     true
 }
 
-/// An installer for a program it does not handle.
-fn declining_installer(_: &Path, _: Done) -> bool {
+/// A provisioning for a program it does not handle.
+fn declining_run(_: &Path, _: Done) -> bool {
     false
+}
+
+fn slow_provision() -> Provision {
+    Provision {
+        camera_ready,
+        run: slow_run,
+    }
 }
 
 fn downloads() -> usize {
     DOWNLOADS.with_borrow(Vec::len)
 }
 
-/// Ends the oldest download: the program installed (`Ok`) or not.
-fn finish_download(result: Result<&str, &str>) {
+/// Ends the oldest job: what it did, or why not. A program downloaded
+/// appears, modules loaded make the camera ready.
+fn finish_download(result: Result<Provided, Failed>) {
     let (program, done) = DOWNLOADS.with_borrow_mut(|d| d.remove(0));
-    if result.is_ok() {
-        put_program(&program);
+    if let Ok(provided) = &result {
+        if provided.driver_installed {
+            put_program(&program);
+        }
+        if provided.modules_loaded {
+            CAMERA.with(|c| c.set(true));
+        }
     }
-    done(result.map(str::to_owned).map_err(str::to_owned));
+    done(result);
 }
+
+const BOTH: Provided = Provided {
+    driver_installed: true,
+    modules_loaded: true,
+};
 
 fn count(log: &str, text: &str) -> usize {
     log.matches(text).count()
@@ -808,7 +830,8 @@ fn a_missing_program_is_downloaded_once_per_plug_then_the_driver_starts() {
     let (plan, program) = plan_without_program(dir.path());
     scenario(dir.path(), &format!("guns=1:{}:joystick\n", a.display()));
     set_test_plan(Some(plan));
-    set_installer(Some(slow_installer));
+    set_provision(Some(slow_provision()));
+    CAMERA.with(|c| c.set(false));
     // the log is the process's, other tests write to it: lines with this
     // test's path only
     let here = program.display().to_string();
@@ -825,7 +848,7 @@ fn a_missing_program_is_downloaded_once_per_plug_then_the_driver_starts() {
     sync(std::slice::from_ref(&a));
     assert_eq!(downloads(), 1);
 
-    finish_download(Ok("0.2.0"));
+    finish_download(Ok(BOTH));
     let toasts = run_posted();
     // the driver starts, the Sinden is active without a restart
     assert!(serves(&a));
@@ -839,7 +862,11 @@ fn a_missing_program_is_downloaded_once_per_plug_then_the_driver_starts() {
         1,
         "{text}"
     );
-    assert_eq!(count(&text, "Sinden driver: 0.2.0 downloaded"), 1, "{text}");
+    // (the log is the process's: other tests write to it, a lower bound)
+    assert!(
+        count(&text, "Sinden: ready (driver downloaded: true") >= 1,
+        "{text}"
+    );
     // no warning at all
     assert_eq!(
         count(&text, &format!("{here} and its download")),
@@ -851,7 +878,13 @@ fn a_missing_program_is_downloaded_once_per_plug_then_the_driver_starts() {
         0,
         "{text}"
     );
-    assert_eq!(toasts, ["SINDEN LIGHTGUN: DRIVER INSTALLED"]);
+    assert_eq!(
+        toasts,
+        [
+            "SINDEN LIGHTGUN: DRIVER INSTALLED",
+            "SINDEN LIGHTGUN: CAMERA DRIVER LOADED"
+        ]
+    );
     // nothing more asked
     sync(std::slice::from_ref(&a));
     assert_eq!(downloads(), 0);
@@ -870,11 +903,11 @@ fn a_failed_download_disables_the_sinden_and_is_not_tried_again_in_the_plug() {
     let a = device(dir.path(), "a");
     let (plan, program) = plan_without_program(dir.path());
     set_test_plan(Some(plan));
-    set_installer(Some(slow_installer));
+    set_provision(Some(slow_provision()));
 
     sync(std::slice::from_ref(&a));
     assert_eq!(downloads(), 1);
-    finish_download(Err("driver.lock: Bad hash on x"));
+    finish_download(Err(Failed::Driver("driver.lock: Bad hash on x".to_owned())));
     // no popup for a failure
     assert!(run_posted().is_empty());
     assert_eq!(phase(), Phase::NotInstalled);
@@ -897,7 +930,7 @@ fn a_failed_download_disables_the_sinden_and_is_not_tried_again_in_the_plug() {
     sync(std::slice::from_ref(&a));
     assert_eq!(downloads(), 1);
     // the second one ends, with no network: still disabled, one more line
-    finish_download(Err("no network"));
+    finish_download(Err(Failed::Driver("no network".to_owned())));
     assert!(run_posted().is_empty());
     assert!(!serves(&a));
     let text = logged(&home);
@@ -927,12 +960,13 @@ fn a_download_that_ends_after_the_unplug_changes_nothing() {
     let a = device(dir.path(), "a");
     let (plan, _) = plan_without_program(dir.path());
     set_test_plan(Some(plan));
-    set_installer(Some(slow_installer));
+    set_provision(Some(slow_provision()));
+    CAMERA.with(|c| c.set(false));
     sync(std::slice::from_ref(&a));
     assert_eq!(phase(), Phase::Installing);
     sync(&[]);
     assert_eq!(phase(), Phase::Idle);
-    finish_download(Ok("0.2.0"));
+    finish_download(Ok(BOTH));
     run_posted();
     // nothing started for a gun that is gone
     assert_eq!(phase(), Phase::Idle);
@@ -950,7 +984,10 @@ fn a_program_the_installer_does_not_handle_is_only_disabled() {
     let a = device(dir.path(), "a");
     let (plan, program) = plan_without_program(dir.path());
     set_test_plan(Some(plan));
-    set_installer(Some(declining_installer));
+    set_provision(Some(Provision {
+        camera_ready,
+        run: declining_run,
+    }));
     sync(std::slice::from_ref(&a));
     assert_eq!(phase(), Phase::NotInstalled);
     assert!(!serves(&a));
@@ -994,6 +1031,154 @@ fn the_system_s_service_serves_a_sinden_without_a_program() {
         phase() == Phase::Running { system: true } && !guns().is_empty()
     });
     assert!(serves(&a));
+    sync(&[]);
+    wait_for("the thread", || phase() == Phase::Idle);
+    drop(service.stdin.take());
+    service.wait().unwrap();
+    reset();
+}
+
+#[test]
+fn with_both_there_nothing_is_fetched_and_the_driver_starts() {
+    reset();
+    let dir = tempfile::tempdir().unwrap();
+    let a = device(dir.path(), "a");
+    scenario(dir.path(), &format!("guns=1:{}:joystick\n", a.display()));
+    set_test_plan(Some(fake_plan(dir.path())));
+    set_provision(Some(slow_provision()));
+    CAMERA.with(|c| c.set(true));
+    sync(std::slice::from_ref(&a));
+    assert_eq!(downloads(), 0);
+    assert!(serves(&a));
+    wait_for("the driver", || running() && !guns().is_empty());
+    shutdown();
+    reset();
+}
+
+#[test]
+fn missing_camera_modules_are_fetched_once_per_plug_before_the_driver_starts() {
+    let _lock = crate::core::test_lock::lock();
+    let home = TempHome::new();
+    crate::core::log::open();
+    reset();
+    let dir = tempfile::tempdir().unwrap();
+    let a = device(dir.path(), "a");
+    scenario(dir.path(), &format!("guns=1:{}:joystick\n", a.display()));
+    set_test_plan(Some(fake_plan(dir.path())));
+    set_provision(Some(slow_provision()));
+    CAMERA.with(|c| c.set(false));
+
+    // the driver is there, the modules are not: disabled meanwhile, the
+    // driver not started (it would find no camera)
+    sync(std::slice::from_ref(&a));
+    assert_eq!(downloads(), 1);
+    assert_eq!(phase(), Phase::Installing);
+    assert!(!serves(&a) && !supervising());
+    for _ in 0..3 {
+        sync(std::slice::from_ref(&a));
+    }
+    assert_eq!(downloads(), 1);
+
+    finish_download(Ok(Provided {
+        driver_installed: false,
+        modules_loaded: true,
+    }));
+    // a toast for the modules, none for a driver that was there
+    assert_eq!(run_posted(), ["SINDEN LIGHTGUN: CAMERA DRIVER LOADED"]);
+    assert!(serves(&a));
+    wait_for("the driver", || running() && !guns().is_empty());
+    let text = logged(&home);
+    assert!(
+        count(
+            &text,
+            "Sinden: the camera's modules are not loaded, getting them"
+        ) >= 1,
+        "{text}"
+    );
+    crate::core::log::close();
+    shutdown();
+    reset();
+}
+
+#[test]
+fn camera_modules_that_cannot_be_had_disable_the_sinden_and_a_replug_tries_again() {
+    let _lock = crate::core::test_lock::lock();
+    let home = TempHome::new();
+    crate::core::log::open();
+    reset();
+    let dir = tempfile::tempdir().unwrap();
+    let a = device(dir.path(), "a");
+    set_test_plan(Some(fake_plan(dir.path())));
+    set_provision(Some(slow_provision()));
+    CAMERA.with(|c| c.set(false));
+    let why = format!(
+        "no camera modules for kernel k-{}, and their download failed: no network",
+        dir.path().display()
+    );
+
+    sync(std::slice::from_ref(&a));
+    finish_download(Err(Failed::Camera(why.clone())));
+    // no popup, no driver
+    assert!(run_posted().is_empty());
+    assert_eq!(phase(), Phase::NotInstalled);
+    assert!(!serves(&a) && !supervising());
+    assert!(runs(dir.path()).is_empty());
+    let text = logged(&home);
+    assert_eq!(
+        count(&text, &format!("Sinden: {why}, the Sinden is disabled")),
+        1,
+        "{text}"
+    );
+    // the scans that follow: no second attempt in this plug
+    for _ in 0..3 {
+        sync(std::slice::from_ref(&a));
+    }
+    assert_eq!(downloads(), 0);
+    assert!(!posted());
+    // a replug tries again
+    sync(&[]);
+    sync(std::slice::from_ref(&a));
+    assert_eq!(downloads(), 1);
+    finish_download(Err(Failed::Camera(why.clone())));
+    let _ = run_posted();
+    let text = logged(&home);
+    assert_eq!(
+        count(&text, &format!("Sinden: {why}, the Sinden is disabled")),
+        2,
+        "{text}"
+    );
+    crate::core::log::close();
+    reset();
+}
+
+#[test]
+fn the_system_s_service_needs_no_camera_modules_of_ours() {
+    reset();
+    let dir = tempfile::tempdir().unwrap();
+    let a = device(dir.path(), "a");
+    let system = dir.path().join("system");
+    scenario(&system, &format!("guns=1:{}:joystick\n", a.display()));
+    let system_socket = dir.path().join("system.sock");
+    let mut service = fake::command(
+        &fake::program(),
+        &supervisor::arguments(&system.join("sinden/sinden.config"), &system_socket, &[]),
+    )
+    .stdin(std::process::Stdio::piped())
+    .stdout(std::process::Stdio::null())
+    .stderr(std::process::Stdio::null())
+    .spawn()
+    .unwrap();
+    wait_for("the service", || {
+        protocol::answers_version(&system_socket, Duration::from_secs(1))
+    });
+    set_test_plan(Some(fake_plan(dir.path())));
+    set_provision(Some(slow_provision()));
+    CAMERA.with(|c| c.set(false));
+    sync(std::slice::from_ref(&a));
+    wait_for("the service's guns", || {
+        phase() == Phase::Running { system: true } && !guns().is_empty()
+    });
+    assert_eq!(downloads(), 0);
     sync(&[]);
     wait_for("the thread", || phase() == Phase::Idle);
     drop(service.stdin.take());

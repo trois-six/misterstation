@@ -475,72 +475,15 @@ fn plugged_sindens_are_counted_from_sysfs() {
 }
 
 #[test]
-fn each_failure_has_its_own_message() {
-    let messages = [
-        Error::NotInstalled.user_message(),
-        Error::NoModules {
-            release: RELEASE.to_owned(),
-        }
-        .user_message(),
-        Error::Vermagic {
-            file: "mc.ko".to_owned(),
-            found: String::new(),
-        }
-        .user_message(),
-        Error::Load {
-            file: "mc.ko".to_owned(),
-            error: io::Error::from_raw_os_error(libc::ENOEXEC),
-        }
-        .user_message(),
-    ];
-    for (i, a) in messages.iter().enumerate() {
-        assert!(a.starts_with("SINDEN LIGHTGUN: "), "{a}");
-        for b in &messages[i + 1..] {
-            assert_ne!(a, b);
-        }
-    }
-    assert!(messages[0].contains("OPTIONAL DATABASES"));
-    assert!(messages[1].contains(RELEASE));
-    assert!(messages[2].contains("NOTHING WAS LOADED"));
-    // a file refused before it is read says what the kernel's own
-    // refusal says (the log names the file and the check)
-    assert_eq!(
-        Error::Rejected {
-            path: "/media/fat/linux_modules/x/y/mc.ko".to_owned(),
-            why: "a symbolic link",
-        }
-        .user_message(),
-        messages[3]
-    );
-    for e in [
-        Error::BadManifest(String::new()),
-        Error::OtherKernel {
-            manifest: String::new(),
-            running: String::new(),
-        },
-        Error::BadModule {
-            file: String::new(),
-        },
-    ] {
-        assert_eq!(e.user_message(), messages[2]);
-    }
-}
-
-#[test]
 fn jobs_follow_the_guns() {
     let _g = crate::core::test_lock::lock();
     settings::set_bool(OFFERED_SETTING, false);
     let mut s = State::default();
     // no gun: nothing at all
     assert_eq!(next_job(&mut s, 0), None);
-    // the first gun: load, and offer the databases
-    assert_eq!(
-        next_job(&mut s, 1),
-        Some(Job::Load {
-            modules: true,
-            offer: true
-        })
-    );
+    // the first gun: the databases are looked at (the modules are loaded
+    // by the Sinden's provisioning, once its driver is there, not here)
+    assert_eq!(next_job(&mut s, 1), Some(Job::Offer));
     // a change while the worker runs: looked at again after it
     assert_eq!(next_job(&mut s, 2), None);
     assert_eq!(s.worker, Worker::BusyRescan);
@@ -553,31 +496,23 @@ fn jobs_follow_the_guns() {
     assert_eq!(next_job(&mut s, 0), Some(Job::Unload(all_ours())));
     assert!(s.loaded.is_empty());
     s.worker = Worker::Idle;
-    // a failure is not retried until every gun is unplugged
-    s.failed = true;
-    assert_eq!(next_job(&mut s, 1), None);
-    assert_eq!(next_job(&mut s, 0), None);
-    assert!(!s.failed);
-    // a kernel with UVC: never a module, the offer once
-    let mut s = State {
-        builtin: true,
-        ..State::default()
-    };
-    assert_eq!(
-        next_job(&mut s, 1),
-        Some(Job::Load {
-            modules: false,
-            offer: true
-        })
-    );
     // offered on an earlier run (the setting)
     settings::set_bool(OFFERED_SETTING, true);
-    let mut s = State {
-        builtin: true,
-        ..State::default()
-    };
+    let mut s = State::default();
     assert_eq!(next_job(&mut s, 1), None);
     settings::set_bool(OFFERED_SETTING, false);
+}
+
+#[test]
+fn modules_loaded_by_the_provisioning_are_unloaded_at_the_last_unplug() {
+    let _g = crate::core::test_lock::lock();
+    let mut s = State {
+        offered: true,
+        ..State::default()
+    };
+    // `record_loaded` extends the list the unplug unloads
+    s.loaded.extend(all_ours());
+    assert_eq!(next_job(&mut s, 0), Some(Job::Unload(all_ours())));
 }
 
 #[test]
@@ -601,44 +536,25 @@ fn the_databases_not_listed_are_offered() {
 }
 
 #[test]
-fn the_offer_replaces_the_not_installed_toast() {
+fn the_offer_job_loads_nothing_and_asks_nothing_of_the_kernel() {
     let dir = tempfile::tempdir().unwrap();
     let system = FakeSystem::default();
-    let done = run(
-        Job::Load {
-            modules: true,
-            offer: true,
-        },
-        &system,
-        dir.path(),
-    );
-    assert!(done.failed && done.message.is_none());
-    assert_eq!(done.offer.map(|o| o.len()), Some(1));
-    // already offered: the toast says where to enable it
-    let done = run(
-        Job::Load {
-            modules: true,
-            offer: false,
-        },
-        &system,
-        dir.path(),
-    );
-    assert_eq!(done.message, Some(Error::NotInstalled.user_message()));
-    assert!(done.offer.is_none());
-    // installed: loaded, and the toast says so
     install_good(dir.path());
-    let done = run(
-        Job::Load {
-            modules: true,
-            offer: true,
-        },
-        &system,
-        dir.path(),
-    );
-    assert_eq!(done.loaded, all_ours());
+    let done = run(Job::Offer, &system, dir.path());
+    // the modules are there but not loaded: only the databases are looked
+    // at (the kernel modules' one is not listed in downloader.ini)
+    assert_eq!(done.offer.map(|o| o.len()), Some(1));
+    assert!(system.loaded.lock().unwrap().is_empty());
+    assert!(done.loaded.is_empty());
+    // a kernel with UVC built in: nothing to offer; modules we loaded
+    // (an `initstate`) are not a built-in driver
+    let uvc = FakeSystem {
+        uvc: true,
+        ..FakeSystem::default()
+    };
     assert_eq!(
-        done.message.as_deref(),
-        Some("SINDEN LIGHTGUN: CAMERA DRIVER LOADED")
+        run(Job::Offer, &uvc, dir.path()).offer.map(|o| o.len()),
+        Some(0)
     );
     let done = run(Job::Unload(all_ours()), &system, dir.path());
     assert!(done.loaded.is_empty());

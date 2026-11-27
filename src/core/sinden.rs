@@ -39,22 +39,26 @@
 //! Batocera installation never starts this driver (its own Sinden service
 //! drives the gun).
 //!
-//! # Without the driver (air-gapped installations)
+//! # Without the driver or the camera's modules (air-gapped installations)
 //!
-//! The driver's program is not part of the release: the updater downloads
-//! it, and an air-gapped MiSTer may never get it. The owner's decision of
-//! 2026-11-27: **when the driver cannot run, a plugged Sinden is disabled,
-//! and that is all**: MiSTerStation behaves as with no Sinden plugged (the
-//! gun manager lists no such gun, so no border, crosshair, navigation or
-//! prompt; a game launches as one without a Sinden). [`serves`] is the one
-//! source of truth: true while the driver runs (or starts) for the gun.
-//! Before disabling, a MiSTer tries to download the program once per plug
-//! (the installer set by [`set_installer`], on the shared background
-//! worker, never on the UI thread). One warning per plug says why
-//! (`program not found at <path>`, `gave up after N failures`, a gun's
-//! driver stopped), no popup, no timer: a missing program is looked for
-//! once per gun plug (the scan), a driver given up stays so until the
-//! Sinden is plugged again or the program installed ([`restart`]).
+//! Neither the driver's program nor the camera's kernel modules are part
+//! of the release: both are downloaded, and an air-gapped MiSTer may never
+//! get them. The owner's decision of 2026-11-27: **no internet means no
+//! modules and no driver, so no Sinden support**: when the driver cannot
+//! run, or the camera's modules are not there, a plugged Sinden is
+//! disabled, and that is all. MiSTerStation behaves as with no Sinden
+//! plugged (the gun manager lists no such gun, so no border, crosshair,
+//! navigation or prompt; a game launches as one without a Sinden).
+//! [`serves`] is the one source of truth: true while the driver runs (or
+//! starts) for the gun, which it only does once both are there.
+//! Before disabling, a MiSTer tries to get what is missing once per plug
+//! (what [`set_provision`] set: the driver first, then the modules, loaded
+//! once the driver is there; one background job, never the UI thread). One
+//! warning per plug says why (`program not found at <path>`, `no camera
+//! modules for kernel <release>`, `gave up after N failures`, a gun's
+//! driver stopped), no popup, no timer: what is missing is looked for once
+//! per gun plug (the scan), a driver given up stays so until the Sinden is
+//! plugged again or the program installed ([`restart`]).
 
 mod protocol;
 mod supervisor;
@@ -114,11 +118,43 @@ impl Supervisor {
     }
 }
 
-/// Downloads the missing program to `program`, without blocking, then calls
-/// `done` (on any thread) with the version installed or why not; `false`
-/// when it does not handle that program (nothing is started, `done` is
-/// dropped). Set on a MiSTer ([`set_installer`]).
-pub type Installer = fn(&Path, Box<dyn FnOnce(Result<String, String>) + Send>) -> bool;
+/// What was done to make the Sinden servable (the owner's decision of
+/// 2026-11-27: the driver's program and the camera's kernel modules are
+/// both needed, and a MiSTer fetches what is missing once per plug).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Provided {
+    /// The driver's program was downloaded.
+    pub driver_installed: bool,
+    /// The camera's modules were loaded (downloaded first when missing).
+    pub modules_loaded: bool,
+}
+
+/// Why the Sinden cannot be served.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failed {
+    /// The program is missing and its download failed.
+    Driver(String),
+    /// The camera's modules are missing (their download failed) or cannot
+    /// be loaded: the whole sentence, after `Sinden: `.
+    Camera(String),
+}
+
+/// What ends a [`Provision`] job (on any thread).
+pub type Done = Box<dyn FnOnce(Result<Provided, Failed>) + Send>;
+
+/// What a MiSTer does for a Sinden whose driver or camera modules are
+/// missing ([`set_provision`]): all on the shared background worker, never
+/// on the UI thread, once per plug.
+#[derive(Clone, Copy)]
+pub struct Provision {
+    /// Whether the camera's modules are in: one `stat`, on the UI thread.
+    pub camera_ready: fn() -> bool,
+    /// Downloads the program when `program` (the MiSTer's own) is missing,
+    /// then the camera's modules when missing, then loads them, in one
+    /// job, calling `done` at its end. Loads nothing when the driver cannot
+    /// be had. `false`: not handled (nothing started, `done` dropped).
+    pub run: fn(&Path, Done) -> bool,
+}
 
 #[derive(Default)]
 struct State {
@@ -128,7 +164,7 @@ struct State {
     /// the Sinden is disabled): a scan does not try again, a new Sinden
     /// does.
     attempted: bool,
-    /// The download of the program was tried for this plug.
+    /// The download of what is missing was tried for this plug.
     install_tried: bool,
     /// The generation of the download running, if any.
     installing: Option<u64>,
@@ -150,13 +186,20 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
-    static INSTALLER: Cell<Option<Installer>> = const { Cell::new(None) };
+    static PROVISION: Cell<Option<Provision>> = const { Cell::new(None) };
 }
 
-/// Sets what downloads a missing program (MiSTer mode, the updater's step);
-/// `None` by default: a missing program only disables the Sinden.
-pub fn set_installer(installer: Option<Installer>) {
-    INSTALLER.with(|i| i.set(installer));
+/// Sets what fetches a missing program and camera modules (MiSTer mode);
+/// `None` by default: a missing one only disables the Sinden.
+pub fn set_provision(provision: Option<Provision>) {
+    PROVISION.with(|p| p.set(provision));
+}
+
+/// Whether the camera's modules are missing (a MiSTer only).
+fn camera_missing() -> bool {
+    PROVISION
+        .with(Cell::get)
+        .is_some_and(|p| !(p.camera_ready)())
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -315,7 +358,13 @@ fn start_supervisor() {
     }
     lock_starting(&shared);
     if let Some(why) = unrunnable(&plan) {
-        unavailable(plan.program.as_deref(), &why);
+        unavailable(plan.program.as_deref(), Some(&why));
+        return;
+    }
+    // our own driver needs the camera's modules (a system's service has
+    // its own)
+    if !plan.system_socket.exists() && camera_missing() {
+        unavailable(plan.program.as_deref(), None);
         return;
     }
     let stop = match EventFd::new() {
@@ -366,46 +415,55 @@ fn unrunnable(plan: &Plan) -> Option<String> {
     }
 }
 
-/// The driver cannot run (UI thread): the program is downloaded once per
-/// plug when a MiSTer can ([`set_installer`]), else the Sinden is
-/// disabled, with one warning saying why.
-fn unavailable(program: Option<&Path>, why: &str) {
+/// The Sinden cannot be served yet (UI thread): `driver_why` is why the
+/// driver cannot run, `None` when only the camera's modules are missing.
+/// A MiSTer fetches what is missing once per plug ([`set_provision`]);
+/// otherwise, or when that fails, the Sinden is disabled, with one warning
+/// saying why.
+fn unavailable(program: Option<&Path>, driver_why: Option<&str>) {
     let first = with(|s| !std::mem::replace(&mut s.install_tried, true));
     if first
         && let Some(path) = program
-        && let Some(installer) = INSTALLER.with(Cell::get)
+        && let Some(provision) = PROVISION.with(Cell::get)
     {
         let generation = with(|s| {
             s.installing = Some(s.generation);
             s.generation
         });
         let ui = crate::core::window::ui_thread();
-        let why_owned = why.to_owned();
-        let done = Box::new(move |result| {
-            ui.post(move || installed(generation, &why_owned, result));
+        let why = driver_why.map(str::to_owned);
+        let done: Done = Box::new(move |result| {
+            ui.post(move || installed(generation, why.as_deref(), result));
         });
-        if installer(path, done) {
+        if (provision.run)(path, done) {
             if let Some(shared) = with(|s| s.shared.clone()) {
                 supervisor::lock(&shared).phase = Phase::Installing;
             }
-            log::info!("Sinden driver: {why}, downloading it");
+            match driver_why {
+                Some(why) => log::info!("Sinden driver: {why}, downloading it"),
+                None => log::info!("Sinden: the camera's modules are not loaded, getting them"),
+            }
             return;
         }
         with(|s| s.installing = None);
     }
-    disable(why);
+    match driver_why {
+        Some(why) => disable("Sinden driver", why),
+        None => disable("Sinden", "no camera modules"),
+    }
 }
 
-/// The Sinden is disabled for this plug.
-fn disable(why: &str) {
+/// The Sinden is disabled for this plug: one warning, `who`'s own words.
+fn disable(who: &str, why: &str) {
     if let Some(shared) = with(|s| s.shared.clone()) {
         supervisor::lock(&shared).phase = Phase::NotInstalled;
     }
-    log::warn!("Sinden driver: {why}, the Sinden is disabled");
+    log::warn!("{who}: {why}, the Sinden is disabled");
 }
 
-/// The download ended (UI thread).
-fn installed(generation: u64, why: &str, result: Result<String, String>) {
+/// The provisioning ended (UI thread).
+fn installed(generation: u64, driver_why: Option<&str>, result: Result<Provided, Failed>) {
+    use crate::core::locale::tr;
     let current = with(|s| {
         let current = s.installing == Some(generation);
         if current {
@@ -415,19 +473,38 @@ fn installed(generation: u64, why: &str, result: Result<String, String>) {
     });
     if !current {
         // unplugged meanwhile, or the update installed it: nothing waits
-        log::info!("Sinden driver: download ended: {result:?}");
+        log::info!("Sinden: provisioning ended: {result:?}");
         return;
     }
     match result {
-        Ok(version) => {
-            log::info!("Sinden driver: {version} downloaded");
-            crate::core::window::display_notification_message(
-                crate::core::locale::tr("SINDEN LIGHTGUN: DRIVER INSTALLED"),
-                0,
+        Ok(provided) => {
+            log::info!(
+                "Sinden: ready (driver downloaded: {}, camera modules loaded: {})",
+                provided.driver_installed,
+                provided.modules_loaded
             );
+            if provided.driver_installed {
+                crate::core::window::display_notification_message(
+                    tr("SINDEN LIGHTGUN: DRIVER INSTALLED"),
+                    0,
+                );
+            }
+            if provided.modules_loaded {
+                crate::core::window::display_notification_message(
+                    tr("SINDEN LIGHTGUN: CAMERA DRIVER LOADED"),
+                    0,
+                );
+            }
             start_supervisor();
         }
-        Err(e) => disable(&format!("{why} and its download failed: {e}")),
+        Err(Failed::Driver(e)) => disable(
+            "Sinden driver",
+            &format!(
+                "{} and its download failed: {e}",
+                driver_why.unwrap_or("program not found")
+            ),
+        ),
+        Err(Failed::Camera(why)) => disable("Sinden", &why),
     }
     crate::core::gun_manager::rescan();
 }
@@ -438,7 +515,7 @@ fn on_missing(generation: u64, program: Option<&Path>, why: &str) {
     if with(|s| s.generation != generation || s.present.is_empty()) {
         return;
     }
-    unavailable(program, why);
+    unavailable(program, Some(why));
     crate::core::gun_manager::rescan();
 }
 
@@ -646,5 +723,5 @@ pub(crate) fn reset() {
         s.install_tried = false;
         s.installing = None;
     });
-    set_installer(None);
+    set_provision(None);
 }

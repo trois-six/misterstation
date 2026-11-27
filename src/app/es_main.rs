@@ -1925,8 +1925,8 @@ fn set_mister_sinden_hooks() {
         crate::core::gun_manager::set_on_sinden_added(Some(
             crate::app::guis::mister::sinden_cores::on_sinden_added,
         ));
-        crate::core::sinden::set_installer(Some(
-            crate::app::mister::system::update::sinden_driver::install_on_plug,
+        crate::core::sinden::set_provision(Some(
+            crate::app::mister::system::sinden_provision::PROVISION,
         ));
     }
 }

@@ -45,7 +45,7 @@ pub mod store;
 #[cfg(test)]
 mod run_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::fs::File;
 use std::io;
@@ -441,6 +441,52 @@ pub fn run_update(
         linux,
         sinden_driver,
     })
+}
+
+/// Installs one database on its own, whether or not `downloader.ini` lists
+/// it (the Sinden camera's kernel modules, fetched when a Sinden is
+/// plugged and none are installed for the running kernel): the same run as
+/// [`run_update`] (the run lock, the card's settings, the importer and its
+/// checks, the store) over that database alone. No Linux offer, no restart
+/// flag, and no wait for the clock (a clock that is not set fails at once:
+/// the caller asks). Blocking: call it on a worker thread.
+///
+/// # Errors
+///
+/// As [`run_update`].
+pub fn run_database(
+    setup: &Setup,
+    section: config::DbSection,
+    fetcher: Option<&dyn fetch::Fetcher>,
+    cancel: &AtomicBool,
+) -> Result<importer::Report, UpdateError> {
+    let _lock = acquire_lock(setup)?;
+    let (mut config, drives, mounts) = prepare(setup)?;
+    config.databases = vec![section];
+    let net;
+    let fetcher = match fetcher {
+        Some(f) => f,
+        None => {
+            net = fetch::NetFetcher::new(config.downloader_timeout, &config.http_proxy)
+                .map_err(UpdateError::Io)?;
+            &net
+        }
+    };
+    let roots = setup.roots.clone();
+    let map = move |p: &str| map_path(&roots, p);
+    let env = importer::Env {
+        config: &config,
+        fetcher,
+        space: &space::Statvfs,
+        drives,
+        mounts,
+        map: &map,
+        tmp_dir: setup.tmp.clone(),
+        cancel,
+        progress: &importer::NoProgress,
+        skip_free_space_checks: setup.skip_free_space_checks,
+    };
+    importer::run(&env, &store_paths(&config)).map_err(UpdateError::Run)
 }
 
 /// Whether a database may offer a Linux release (its `linux` entry).

@@ -44,7 +44,9 @@
 //!   needs on a stock kernel, installed by Downloader from their database,
 //!   checked (exact kernel, hashes, vermagic) and loaded while one is
 //!   plugged (started at startup in MiSTer mode: one uevent socket, see
-//!   its cost).
+//!   its cost); [`sinden_provision`]: what a plugged Sinden needs before it
+//!   is served (the driver's program, then those modules loaded), fetched
+//!   once per plug when missing.
 //! * [`netconfig`]: static IP, DNS and hostname (`dhcpcd.conf`, `hostname`,
 //!   `hosts` and their `/media/fat/linux/` copies), dhcpcd reload.
 //!
@@ -72,6 +74,7 @@ pub mod persist;
 pub mod root_rw;
 pub mod security;
 pub mod services;
+pub mod sinden_provision;
 pub mod storage;
 pub mod time;
 pub mod timezone;

@@ -10,13 +10,19 @@
 //! installed like every other MiSTer file: by Downloader (MiSTer's
 //! `downloader`/`update_all`, or this frontend's updater) from that
 //! repository's database, once the user has enabled it (OPTIONAL
-//! DATABASES, or the offer made when a Sinden is first seen). Nothing is
-//! ever downloaded here. See `docs/porting/mister-kernel-modules.md`.
+//! DATABASES, or the offer made when a Sinden is first seen), or, since the
+//! owner's decision of 2026-11-27 (no internet means no modules and no
+//! driver, so no Sinden support), fetched alone by the Sinden's
+//! provisioning when a Sinden is plugged and none are installed for the
+//! running kernel ([`install_modules`], `sinden_provision`: the updater's
+//! run over that one database, once per plug, on the background worker).
+//! See `docs/porting/mister-kernel-modules.md`.
 //!
-//! This module loads the installed modules while a Sinden is plugged:
+//! The modules are loaded by that provisioning, only **once the driver's
+//! program is there** (a Sinden without its driver loads no module and
+//! shows no module message), through [`ensure_loaded`]:
 //!
-//! 1. A Sinden arrives (a USB uevent, or one already plugged at start)
-//!    and the running kernel has no UVC driver (no `/sys/module/uvcvideo`,
+//! 1. The running kernel has no UVC driver (no `/sys/module/uvcvideo`,
 //!    which a kernel with UVC built in also has).
 //! 2. The modules of the running kernel are those of
 //!    `/media/fat/linux_modules/<uname -r>/<id>/`, `<id>` being the first
@@ -38,19 +44,18 @@
 //!    from the very bytes checked (no file read between the check and the
 //!    load). A module already loaded (`EEXIST`) is left as it is and
 //!    never unloaded by us.
-//! 5. When the last Sinden is unplugged, the modules loaded here are
-//!    unloaded in reverse order with `O_NONBLOCK`: one still in use
-//!    (`EWOULDBLOCK`/`EBUSY`) stops the unloading, the rest stays loaded.
 //!
-//! The first time a Sinden is seen, the kernel modules database is offered
-//! once if `downloader.ini` does not list it yet
-//! (`optional_databases::offer_for_sinden`); the Sinden cores database has
-//! its own offer, made when the gun manager first finds the gun
-//! (`guis::mister::sinden_cores`), so no database is offered twice. Every
-//! failure is a toast saying what happened: the modules are not
-//! installed, none is for this kernel yet (a kernel newer than the last
-//! build: they come with a later update), the installed ones fail their
-//! checks, or the kernel refused one.
+//! This module's own watcher (a USB uevent socket, [`start`]) keeps two
+//! jobs: when the last Sinden is unplugged, the modules loaded here
+//! ([`record_loaded`]) are unloaded in reverse order with `O_NONBLOCK`
+//! (one still in use, `EWOULDBLOCK`/`EBUSY`, stops the unloading, the rest
+//! stays loaded); and the first time a Sinden is seen, the kernel modules
+//! database is offered once if `downloader.ini` does not list it yet
+//! (`optional_databases::offer_for_sinden`; it only edits the file). The
+//! Sinden cores database has its own offer, made when the gun manager first
+//! finds the gun (`guis::mister::sinden_cores`), so no database is offered
+//! twice. No toast comes from here: a failure is a log line and a disabled
+//! Sinden (`core::sinden`).
 //!
 //! # Cost
 //!
@@ -60,10 +65,11 @@
 //! a Sinden's `PRODUCT=`; and once at start, a listing of
 //! `/sys/bus/usb/devices` with two small reads per USB device (RAM
 //! files). With no Sinden plugged nothing else runs: no file of the
-//! modules read, no module loaded, no poll. With one: a worker thread
-//! reads and checks the modules (about 0.6 MB, held until loaded) and,
-//! the first time, `downloader.ini`; the modules take about 0.6 MB of
-//! kernel memory while loaded.
+//! modules read, no module loaded, no poll. With one: the first time, a
+//! worker reads `downloader.ini` for the offer; the provisioning's job
+//! (`sinden_provision`) reads and checks the modules (about 0.6 MB, held
+//! until loaded) once the driver is there, and the modules take about
+//! 0.6 MB of kernel memory while loaded.
 
 use std::cell::RefCell;
 use std::ffi::CString;
@@ -75,9 +81,8 @@ use std::path::{Path, PathBuf};
 use super::Roots;
 use super::update::catalog::{self, CatalogDb};
 use super::update::json::{self, Json};
-use super::update::{config, ini_edit};
+use super::update::{Setup, config, ini_edit};
 use crate::core::components::system_status::events;
-use crate::core::locale::tr;
 use crate::core::settings;
 use crate::core::wait_fds::{self, Seen, Watch};
 use crate::core::window;
@@ -193,35 +198,6 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
-
-impl Error {
-    /// The toast shown for it.
-    #[must_use]
-    pub fn user_message(&self) -> String {
-        match self {
-            Error::NotInstalled => tr(
-                "SINDEN LIGHTGUN: ITS CAMERA DRIVER IS NOT INSTALLED. ADD ITS DATABASE IN UPDATES > OPTIONAL DATABASES, THEN START UPDATE",
-            )
-            .to_owned(),
-            Error::NoModules { release } => format!(
-                "{} ({release})",
-                tr(
-                    "SINDEN LIGHTGUN: NO CAMERA DRIVER FOR THIS LINUX KERNEL YET. IT COMES WITH A LATER UPDATE"
-                )
-            ),
-            Error::BadManifest(_)
-            | Error::OtherKernel { .. }
-            | Error::BadModule { .. }
-            | Error::Vermagic { .. } => tr(
-                "SINDEN LIGHTGUN: THE INSTALLED CAMERA DRIVER DOES NOT MATCH THIS KERNEL, NOTHING WAS LOADED",
-            )
-            .to_owned(),
-            Error::Rejected { .. } | Error::Load { .. } | Error::Io(_) => {
-                tr("SINDEN LIGHTGUN: CANNOT LOAD THE CAMERA DRIVER").to_owned()
-            }
-        }
-    }
-}
 
 /// A kernel's id: the first 16 hex digits of the SHA-256 of its
 /// `/proc/version` (no final newline), the name of its folder.
@@ -411,8 +387,14 @@ pub trait System: Send + Sync {
     ///
     /// Why `/proc/version` cannot be read.
     fn running_kernel(&self) -> io::Result<RunningKernel>;
-    /// Whether the kernel already drives UVC cameras.
+    /// Whether the kernel already drives UVC cameras (built in, or the
+    /// modules loaded).
     fn has_uvc(&self) -> bool;
+    /// Whether UVC is built into the kernel (no module to load, ever): a
+    /// loaded module has an `initstate`, a built-in one has none.
+    fn uvc_builtin(&self) -> bool {
+        self.has_uvc()
+    }
     /// `init_module` of a module image.
     ///
     /// # Errors
@@ -445,6 +427,11 @@ impl System for LinuxSystem {
 
     fn has_uvc(&self) -> bool {
         self.roots.sys.join("module/uvcvideo").exists()
+    }
+
+    fn uvc_builtin(&self) -> bool {
+        let module = self.roots.sys.join("module/uvcvideo");
+        module.exists() && !module.join("initstate").exists()
     }
 
     fn load(&self, image: &[u8]) -> io::Result<()> {
@@ -687,6 +674,61 @@ pub fn databases_to_offer(media_fat: &Path, builtin: bool) -> Vec<&'static Catal
         .collect()
 }
 
+/// Replaces [`catalog`]'s URL of the modules database (tests, a copy on the
+/// SD card).
+pub const DB_ENV: &str = "MISTERSTATION_KERNEL_MODULES_DB";
+
+/// Where the modules database is: [`DB_ENV`], else the catalog's.
+#[must_use]
+pub fn database_url() -> String {
+    std::env::var(DB_ENV)
+        .ok()
+        .filter(|v| !v.is_empty())
+        .or_else(|| catalog::find(catalog::KERNEL_MODULES_SECTION).map(|d| d.db_url.to_owned()))
+        .unwrap_or_default()
+}
+
+/// Installs the modules database at `db_url` on its own (the updater's run
+/// over that database alone: its checks and atomic installs), whether or
+/// not `downloader.ini` lists it. Blocking: a worker thread. A clock that
+/// is not set fails at once for an HTTPS source (no waiting: with no
+/// network there is nothing to wait for).
+///
+/// # Errors
+///
+/// Why nothing was installed (no clock, no network, another update
+/// running, a file that failed its checks).
+pub fn install_modules(
+    setup: &Setup,
+    db_url: &str,
+    fetcher: Option<&dyn super::update::fetch::Fetcher>,
+    cancel: &std::sync::atomic::AtomicBool,
+) -> Result<(), String> {
+    if db_url.starts_with("https") && !super::update::clock::status(&setup.roots.sys).usable() {
+        return Err("the clock is not set".to_owned());
+    }
+    let section = config::DbSection {
+        id: catalog::KERNEL_MODULES_SECTION.to_owned(),
+        db_url: db_url.to_owned(),
+        description: None,
+        filter: None,
+        source: setup.ini.clone(),
+    };
+    let report =
+        super::update::run_database(setup, section, fetcher, cancel).map_err(|e| e.to_string())?;
+    if report.cancelled {
+        return Err("cancelled".to_owned());
+    }
+    if !report.failed_dbs.is_empty() || !report.failed_files.is_empty() {
+        return Err(report
+            .warnings
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "the database could not be installed".to_owned()));
+    }
+    Ok(())
+}
+
 /// Unloads `modules` (in load order) in reverse order; stops at the first
 /// one the kernel keeps (in use). Returns the names still loaded.
 pub fn unload(system: &dyn System, modules: &[String]) -> Vec<String> {
@@ -776,11 +818,6 @@ struct State {
     worker: Worker,
     /// The modules loaded here, in load order.
     loaded: Vec<String>,
-    /// A failure was shown for this plug: not again until all Sindens are
-    /// unplugged.
-    failed: bool,
-    /// The kernel drives UVC cameras itself: no module to load, ever.
-    builtin: bool,
     /// The databases were offered (this run, or [`OFFERED_SETTING`]).
     offered: bool,
 }
@@ -850,12 +887,8 @@ fn on_uevent(failed: bool) {
 /// What a worker does.
 #[derive(Debug, PartialEq, Eq)]
 enum Job {
-    /// Load the modules (unless the kernel has UVC or they failed for
-    /// this plug); `offer`: also look for the databases to offer.
-    Load {
-        modules: bool,
-        offer: bool,
-    },
+    /// Look for the databases to offer.
+    Offer,
     Unload(Vec<String>),
 }
 
@@ -866,27 +899,26 @@ fn next_job(s: &mut State, sindens: usize) -> Option<Job> {
         return None;
     }
     if sindens == 0 {
-        s.failed = false;
         if s.loaded.is_empty() {
             return None;
         }
         s.worker = Worker::Busy;
         return Some(Job::Unload(std::mem::take(&mut s.loaded)));
     }
-    let modules = !s.builtin && s.loaded.is_empty() && !s.failed;
     if !s.offered && settings::get_bool_or(OFFERED_SETTING, false) {
         s.offered = true;
     }
-    let offer = !s.offered;
-    if !modules && !offer {
+    if s.offered {
         return None;
     }
     s.worker = Worker::Busy;
-    Some(Job::Load { modules, offer })
+    Some(Job::Offer)
 }
 
-/// Counts the Sindens and loads or unloads the modules on a worker thread
-/// (one at a time; a change meanwhile looks again after it).
+/// Counts the Sindens and offers the databases or unloads the modules on a
+/// worker thread (one at a time; a change meanwhile looks again after it).
+/// The modules are loaded by the Sinden's provisioning, once the driver is
+/// there ([`install_modules`], `sinden_provision`), never from here.
 fn look() {
     let job = with_state(|s| {
         let roots = s.roots.clone()?;
@@ -914,56 +946,25 @@ fn look() {
     }
 }
 
-/// What a job leaves: the modules loaded here, whether it failed, whether
-/// the kernel has UVC built in, the message to show, the databases to
-/// offer.
+/// What a job leaves: the modules still loaded after an unload, the
+/// databases to offer.
 #[derive(Debug, Default)]
 struct Done {
     loaded: Vec<String>,
-    failed: bool,
-    builtin: bool,
-    message: Option<String>,
     offer: Option<Vec<&'static CatalogDb>>,
 }
 
 fn run(job: Job, system: &dyn System, media_fat: &Path) -> Done {
-    let (modules, offer) = match job {
-        Job::Unload(modules) => {
-            return Done {
-                loaded: unload(system, &modules),
-                ..Done::default()
-            };
-        }
-        Job::Load { modules, offer } => (modules, offer),
-    };
-    let mut done = Done::default();
-    if modules {
-        match ensure_loaded(system, media_fat) {
-            Ok(Loaded::Builtin) => done.builtin = true,
-            Ok(Loaded::Modules { ours }) => {
-                if !ours.is_empty() {
-                    done.message = Some(tr("SINDEN LIGHTGUN: CAMERA DRIVER LOADED").to_owned());
-                }
-                done.loaded = ours;
-            }
-            Err(e) => {
-                log::error!("Sinden: kernel modules not loaded: {e}");
-                done.failed = true;
-                done.message = Some(e.user_message());
-            }
-        }
-    } else {
-        done.builtin = system.has_uvc();
+    match job {
+        Job::Unload(modules) => Done {
+            loaded: unload(system, &modules),
+            ..Done::default()
+        },
+        Job::Offer => Done {
+            offer: Some(databases_to_offer(media_fat, system.uvc_builtin())),
+            ..Done::default()
+        },
     }
-    if offer {
-        let dbs = databases_to_offer(media_fat, done.builtin);
-        // the offer says what the "not installed" toast would
-        if !dbs.is_empty() && done.failed && !media_fat.join(MODULES_FOLDER).is_dir() {
-            done.message = None;
-        }
-        done.offer = Some(dbs);
-    }
-    done
 }
 
 fn finished(done: Done) {
@@ -971,16 +972,11 @@ fn finished(done: Done) {
         let again = s.worker == Worker::BusyRescan;
         s.worker = Worker::Idle;
         s.loaded.extend(done.loaded);
-        s.failed |= done.failed;
-        s.builtin |= done.builtin;
         if done.offer.is_some() {
             s.offered = true;
         }
         again
     });
-    if let Some(message) = done.message {
-        window::display_notification_message(&message, 0);
-    }
     if let Some(dbs) = done.offer {
         settings::set_bool(OFFERED_SETTING, true);
         settings::save_file();
@@ -991,6 +987,12 @@ fn finished(done: Done) {
     if again == Some(true) {
         look();
     }
+}
+
+/// Records modules the Sinden's provisioning loaded, so that the last
+/// Sinden's unplug unloads them (UI thread).
+pub fn record_loaded(modules: Vec<String>) {
+    with_state(|s| s.loaded.extend(modules));
 }
 
 #[cfg(test)]
