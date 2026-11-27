@@ -6122,6 +6122,9 @@ msgstr ""
 msgid "SINDEN LIGHTGUN: CAMERA DRIVER LOADED"
 msgstr ""
 
+msgid "SINDEN LIGHTGUN: DRIVER INSTALLED"
+msgstr ""
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 

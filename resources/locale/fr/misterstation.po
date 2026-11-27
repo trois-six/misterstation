@@ -6462,6 +6462,9 @@ msgstr "PISTOLET SINDEN : IMPOSSIBLE DE CHARGER LE PILOTE DE CAMÉRA"
 msgid "SINDEN LIGHTGUN: CAMERA DRIVER LOADED"
 msgstr "PISTOLET SINDEN : PILOTE DE CAMÉRA CHARGÉ"
 
+msgid "SINDEN LIGHTGUN: DRIVER INSTALLED"
+msgstr "PISTOLET SINDEN : PILOTE INSTALLÉ"
+
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Charge la dernière sauvegarde d'état automatiquement et sauve en quittant le jeu."

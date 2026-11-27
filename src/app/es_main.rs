@@ -1915,6 +1915,22 @@ pub fn main() -> i32 {
     run(&argv)
 }
 
+/// MiSTer mode: the first Sinden light gun plugged in offers the Sinden
+/// cores database (a function pointer the gun scan calls), and its
+/// driver's program, when missing, is downloaded once per plug (the owner's
+/// decision of 2026-11-27) before the Sinden is disabled.
+fn set_mister_sinden_hooks() {
+    #[cfg(feature = "mister-system")]
+    if crate::app::mister::system::enabled() {
+        crate::core::gun_manager::set_on_sinden_added(Some(
+            crate::app::guis::mister::sinden_cores::on_sinden_added,
+        ));
+        crate::core::sinden::set_installer(Some(
+            crate::app::mister::system::update::sinden_driver::install_on_plug,
+        ));
+    }
+}
+
 /// The id of the GUI `ViewController::init` put at the bottom of the
 /// window stack (ES's `window.pushGui(ViewController::get())`).
 fn view_controller_gui(stack_before: usize) -> Option<ComponentId> {
@@ -2028,14 +2044,7 @@ pub fn run(argv: &[String]) -> i32 {
     // Batocera's save states (K3, K4) and media viewers (J1-J6): the
     // game lists' services, two pointers until a game list uses them
     register_save_states_and_viewers();
-    // MiSTer mode: the first Sinden light gun plugged in offers the Sinden
-    // cores database (a function pointer the gun scan calls)
-    #[cfg(feature = "mister-system")]
-    if crate::app::mister::system::enabled() {
-        crate::core::gun_manager::set_on_sinden_added(Some(
-            crate::app::guis::mister::sinden_cores::on_sinden_added,
-        ));
-    }
+    set_mister_sinden_hooks();
     // window.pushGui(ViewController::get()): the window holds the
     // controller's forwarding GUI, which `view_controller::init` pushes
     let view_controller_id = view_controller_gui(stack_before);

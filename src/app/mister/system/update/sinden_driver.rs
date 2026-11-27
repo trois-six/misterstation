@@ -17,6 +17,15 @@
 //! 4. renames it over the program (atomic): the previous program stays in
 //!    place until the new one ran.
 //!
+//! A second way in, by the owner's decision of 2026-11-27: when a Sinden is
+//! plugged and the program is missing (or does not run), `core::sinden`
+//! asks [`install_on_plug`] for it, once per plug, on the shared background
+//! worker (never the UI thread): the same step, without waiting for a
+//! database update, the clock or the network beforehand. Without a network
+//! it fails at once (no address, no route) or at the connect timeout (15 s);
+//! the Sinden then stays disabled (`core::sinden`). The rest of the updates
+//! never download anything on a plug.
+//!
 //! Development and tests: [`LOCK_ENV`] and [`RELEASES_ENV`] replace the
 //! two URLs (a local path or `file://` URL works: the fetcher reads files),
 //! for the tests and a release not published yet.
@@ -231,6 +240,54 @@ pub fn update(
         version: lock.version,
         previous,
     })
+}
+
+/// The step for a program that is missing: its version, or why not.
+///
+/// # Errors
+///
+/// What [`update`] reports.
+pub fn install_now(
+    setup: &DriverSetup,
+    fetcher: &dyn Fetcher,
+    version_of: &dyn Fn(&Path) -> Option<String>,
+) -> Result<String, String> {
+    let cancel = AtomicBool::new(false);
+    match update(setup, fetcher, version_of, &cancel)? {
+        DriverUpdate::UpToDate(version) | DriverUpdate::Installed { version, .. } => Ok(version),
+    }
+}
+
+/// The fetcher of the real places: `downloader.ini`'s timeout and proxy
+/// when it has them (the defaults otherwise).
+fn system_fetcher() -> Result<fetch::NetFetcher, String> {
+    let ini = super::Setup::system().ini;
+    let (timeout, proxy) = super::config::read(&ini, crate::app::mister::paths::MEDIA_FAT)
+        .map_or((180, String::new()), |c| {
+            (c.downloader_timeout, c.http_proxy)
+        });
+    fetch::NetFetcher::new(timeout, &proxy).map_err(|e| e.to_string())
+}
+
+/// `core::sinden`'s installer (MiSTer mode, [`crate::core::sinden::set_installer`]):
+/// downloads the program when `program` is the MiSTer's, on the shared
+/// background worker, then calls `done` there. `false` for another
+/// program (one the user chose: never overwritten); nothing is started.
+#[must_use]
+pub fn install_on_plug(
+    program: &Path,
+    done: Box<dyn FnOnce(Result<String, String>) + Send>,
+) -> bool {
+    if program != Path::new(crate::core::sinden::MISTER_PROGRAM) {
+        return false;
+    }
+    let setup = DriverSetup::system();
+    crate::app::guis::gui_loading::run_in_background(move || {
+        let result =
+            system_fetcher().and_then(|fetcher| install_now(&setup, &fetcher, &run_version));
+        done(result);
+    });
+    true
 }
 
 /// Downloads `url` to `dest` (mode 0755), at most [`MAX_SIZE`] bytes,
@@ -460,5 +517,71 @@ mod tests {
             update(&setup, &fetcher, &run_version, &cancel),
             Ok(DriverUpdate::UpToDate("9.9.9".into()))
         );
+    }
+    /// A local copy of sinden-ui under `dir` serving `script` as the
+    /// release `9.9.9`, whose lock says `lock_sha`; the setup using it.
+    fn local_release(dir: &Path, script: &[u8], lock_sha: Option<&str>) -> DriverSetup {
+        let rel = dir.join("releases/driver-v9.9.9");
+        std::fs::create_dir_all(&rel).unwrap();
+        let file = format!("sinden-driver-9.9.9-{TARGET}");
+        std::fs::write(rel.join(&file), script).unwrap();
+        let lock = dir.join("driver.lock");
+        let sha256 = lock_sha.map_or_else(|| sha(script), str::to_owned);
+        std::fs::write(&lock, lock_json("9.9.9", &file, &sha256)).unwrap();
+        DriverSetup {
+            program: dir.join("fat/misterstation/sinden-driver"),
+            lock_url: format!("file://{}", lock.display()),
+            releases_url: format!("file://{}", dir.join("releases").display()),
+        }
+    }
+
+    #[test]
+    fn a_missing_program_is_downloaded_on_a_plug() {
+        let dir = tempfile::tempdir().unwrap();
+        let setup = local_release(dir.path(), b"#!/bin/sh\necho sinden-driver 9.9.9\n", None);
+        let fetcher = fetch::NetFetcher::new(60, "").unwrap();
+        assert!(!setup.program.exists());
+        assert_eq!(
+            install_now(&setup, &fetcher, &run_version),
+            Ok("9.9.9".to_owned())
+        );
+        assert_eq!(run_version(&setup.program).as_deref(), Some("9.9.9"));
+    }
+
+    #[test]
+    fn a_download_that_fails_leaves_no_program() {
+        let fetcher = fetch::NetFetcher::new(60, "").unwrap();
+        // a bad hash
+        let dir = tempfile::tempdir().unwrap();
+        let setup = local_release(
+            dir.path(),
+            b"#!/bin/sh\necho sinden-driver 9.9.9\n",
+            Some(&"0".repeat(64)),
+        );
+        let e = install_now(&setup, &fetcher, &run_version).unwrap_err();
+        assert!(e.contains("Bad hash"), "{e}");
+        assert!(!setup.program.exists());
+        assert!(!setup.program.with_file_name("sinden-driver.new").exists());
+        // no network: nothing listens at the address, the connection is
+        // refused at once (no address and no route end as fast)
+        let offline = DriverSetup {
+            program: dir.path().join("offline/sinden-driver"),
+            lock_url: "http://127.0.0.1:9/driver.lock".to_owned(),
+            releases_url: "http://127.0.0.1:9/releases".to_owned(),
+        };
+        let start = std::time::Instant::now();
+        let e = install_now(&offline, &fetcher, &run_version).unwrap_err();
+        assert!(e.contains("driver.lock"), "{e}");
+        assert!(start.elapsed() < std::time::Duration::from_secs(10));
+        assert!(!offline.program.exists());
+    }
+
+    #[test]
+    fn only_the_mister_s_program_is_installed_on_a_plug() {
+        // a program the user chose is never written over
+        assert!(!install_on_plug(
+            Path::new("/opt/sinden-driver"),
+            Box::new(|_| panic!("not started"))
+        ));
     }
 }
