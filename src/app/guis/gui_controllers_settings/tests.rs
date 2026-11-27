@@ -365,6 +365,34 @@ fn the_light_gun_navigation_row_shows_while_a_gun_is_plugged() {
     sysfs::set_test_root(None);
 }
 
+/// Batocera bug fixed: the Sinden submenu was titled like the controllers
+/// settings (CONTROLLER SETTINGS); its title is its own, the label of the
+/// row opening it, in every language.
+#[test]
+fn the_sinden_submenu_has_its_own_title() {
+    use crate::core::locale::{self, Catalog};
+    let _env = Env::new();
+    let title = || {
+        open_sinden_gun_settings();
+        with_top(|s: &GuiSettings| s.menu().borrow().title().borrow().text().to_owned())
+    };
+    assert_eq!(title(), "SINDEN GUN SETTINGS");
+
+    // French: the row's label as Batocera translates it (the bundled
+    // catalog), not the controllers settings' title
+    let po = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("resources/locale/fr/misterstation.po"),
+    )
+    .unwrap();
+    locale::set_catalog(Some(Box::leak(Box::new(Catalog::parse("fr", &po)))));
+    let french = title();
+    let controllers = tr(TITLE).to_owned();
+    locale::set_catalog(None);
+    assert_eq!(french, "PARAMÈTRES DES PISTOLETS SINDEN");
+    assert_eq!(controllers, "PARAMÈTRES DES MANETTES");
+}
+
 /// SINDEN GUN SETTINGS: Batocera 43.1's rows, and Batocera's Sinden
 /// software re-plugged when a row it reads changed (BORDER RATIO
 /// included), on a Batocera installation only.

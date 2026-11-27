@@ -42,6 +42,9 @@ pub mod batocera;
 /// The menu's title.
 pub const TITLE: &str = n_("CONTROLLER SETTINGS");
 
+/// The title of SINDEN GUN SETTINGS, the label of the row opening it.
+const SINDEN_TITLE: &str = n_("SINDEN GUN SETTINGS");
+
 /// The menu's title on a Batocera installation (Batocera's Linux label).
 pub const BATOCERA_TITLE: &str = n_("CONTROLLER & BLUETOOTH SETTINGS");
 
@@ -139,7 +142,7 @@ fn add_mapping_entry(
 
     if gun_manager::has_sinden() {
         s.add_entry(
-            tr("SINDEN GUN SETTINGS"),
+            tr(SINDEN_TITLE),
             true,
             Some(Rc::new(open_sinden_gun_settings)),
             false,
@@ -467,13 +470,18 @@ const SINDEN_DAEMON_KEYS: [&str; 5] = [
 /// (MiSTerStation's row, not Batocera's) follows its `AimedAwayDelay`
 /// ([`add_aimed_away_row`]).
 ///
+/// Batocera bug fixed: its title was the controllers settings' (its
+/// Sinden, Wiimote and Steamdeck submenus all reuse
+/// `controllers_settings_label`); it is the row's own, SINDEN GUN
+/// SETTINGS, as every other submenu's.
+///
 /// Batocera bug fixed: its save compared the RECOIL list's `auto` with the
 /// unset key (`""`), so the first close of the menu re-plugged the guns
 /// (restarting the Sinden software) with nothing changed; here only a
 /// choice changed in the menu does. The keys themselves are written as
 /// Batocera writes them (`auto`, `""`).
 fn open_sinden_gun_settings() {
-    let mut s = GuiSettings::new(tr(TITLE));
+    let mut s = GuiSettings::new(tr(SINDEN_TITLE));
     let on_changed: Option<Rc<dyn Fn()>> = Some(Rc::new(gun_manager::reload_settings));
     s.add_option_list(
         tr("BORDER SIZE"),
