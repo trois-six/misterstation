@@ -4,7 +4,7 @@ title: "Kernel modules for a Sinden lightgun on a stock MiSTer kernel"
 description: How the V4L2/UVC kernel modules a Sinden lightgun needs reach a stock MiSTer Linux kernel without changing it (built for every kernel by a public repository, installed by Downloader from its database like every other MiSTer file, loaded by MiSTerStation only while a Sinden is plugged), with the security model, the costs and what needs the board.
 tags: [porting, mister, system, kernel, modules, sinden, lightgun, uvc, v4l2, downloader, security]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T18:00:00Z }
 sources:
   - { id: repo, resource: "https://github.com/trois-six/misterstation-kernel-modules", title: "misterstation-kernel-modules (the build recipe, its workflow and the Downloader database)" }
   - { id: cores, resource: "https://github.com/trois-six/misterstation-sinden-cores", title: "misterstation-sinden-cores (the Sinden cores' Downloader database)" }
@@ -32,21 +32,24 @@ matching it, and:
   the other MiSTer files: a Downloader database the user enables (MiSTer's
   `downloader`/`update_all`, or MiSTerStation's native
   updater[^update]), exactly like the Sinden cores' database[^cores].
-  **Nothing is ever downloaded because a gun is plugged** (the one
-  exception, the Sinden driver's program, is not a kernel module: see the
-  [Sinden notes](sinden.md), "The Sinden without its driver");
-* **loaded by MiSTerStation** (`src/app/mister/system/kernel_modules.rs`,
-  feature `mister-system`) only while a Sinden is plugged, from what is
+  Since **the owner's decision of 2026-11-27** (no internet means no
+  modules and no driver, so no Sinden support) a Sinden plugged on a card
+  with no modules for the running kernel also fetches them **by itself,
+  once per plug**: see "The modules fetched on a plug" below. That is
+  independent of the database being listed in `downloader.ini`, and the
+  offer (below) is unchanged;
+* **loaded by MiSTerStation** (`src/app/mister/system/kernel_modules.rs`
+  and `sinden_provision.rs`, feature `mister-system`) only while a Sinden
+  is plugged **and its driver's program is there**, from what is
   installed, and unloaded when the last one leaves.
 
 Not an ES or Batocera feature: nothing here changes ES's behavior.
 
-The camera's modules are **not** part of the Sinden's try-then-disable
-path: when the driver cannot run (its program missing, given up), the
-modules are still loaded while the Sinden is plugged and the toasts below
-still show, as before the owner's decision of 2026-11-27 ([Sinden
-notes](sinden.md), "The Sinden without its driver"); a gun whose camera
-cannot be opened by a running driver is disabled by the driver's status.
+The camera's modules follow the same rules as the Sinden's driver (the
+[Sinden notes](sinden.md), "The Sinden without its driver or camera
+modules"): both are needed, a MiSTer fetches what is missing once per
+plug, and if it cannot the Sinden is disabled, with one log line and no
+popup.
 
 # The database
 
@@ -182,46 +185,87 @@ kernel's own loader (`CONFIG_MODULE_SIG` is off in the stock kernel).
 
 # The client
 
-`src/app/mister/system/kernel_modules.rs`, started with the frontend in
-MiSTer mode (`es_main.rs`, next to the game drives):
+`src/app/mister/system/kernel_modules.rs` (the watcher and the loading
+checks) and `src/app/mister/system/sinden_provision.rs` (the plug's job),
+started with the frontend in MiSTer mode (`es_main.rs`, next to the game
+drives):
 
 1. **Detection.** A `NETLINK_KOBJECT_UEVENT` socket watched by the main
    loop's wait (`wait_fds`); its filter looks for `usb_device` uevents
    (`add`, `remove`) whose `PRODUCT=` is a Sinden's. At start, and on
    each such uevent, the Sindens are counted from
-   `/sys/bus/usb/devices/*/idVendor`/`idProduct`.
-2. **A Sinden and no UVC driver** (no `/sys/module/uvcvideo`, which a
-   kernel with UVC built in also has): a worker thread (512 KB stack)
-   reads `/media/fat/linux_modules/<uname -r>/<id>/`, makes the checks
-   above and loads the modules in the manifest's order. A module already
-   loaded (`EEXIST`, e.g. by hand) is used and never unloaded by us; a
-   module the kernel refuses unloads those loaded before it.
+   `/sys/bus/usb/devices/*/idVendor`/`idProduct`. The watcher no longer
+   loads anything: it offers the database (4) and unloads (3).
+2. **The plug's job** (`core::sinden` asks for it when the gun manager's
+   scan finds a Sinden whose driver or modules are missing; one job on the
+   shared background worker, once per plug, see below): the driver's
+   program first, then, **only once the driver is there**, the camera's
+   modules, unless the kernel has UVC built in or the modules are loaded
+   (`/sys/module/uvcvideo`). The installed modules of the running kernel
+   (`/media/fat/linux_modules/<uname -r>/<id>/`) are checked as above and
+   loaded in the manifest's order. A module already loaded (`EEXIST`, e.g.
+   by hand) is used and never unloaded by us; a module the kernel refuses
+   unloads those loaded before it.
 3. **The last Sinden unplugged**: the modules loaded here are unloaded in
    reverse order with `delete_module(O_NONBLOCK)`; one still in use
    stops the unloading (the rest stays, unloaded at the next unplug).
 4. **The first Sinden ever seen**: the kernel modules database, when
    `downloader.ini` does not list it and the kernel has no UVC driver of
-   its own, is offered; YES adds it as OPTIONAL DATABASES does (under the
-   updater's run lock), and START UPDATE (or Downloader, Update_All)
-   installs it. The question is asked once
-   (`MiSTerStationSindenDatabasesOffered` in `es_settings.cfg`); the
-   database stays in UPDATES > OPTIONAL DATABASES. The Sinden cores
-   database is not part of this question: it has its own offer, made
-   once when the gun manager first finds the gun
+   its own (built in: no `initstate` under `/sys/module/uvcvideo`), is
+   offered; YES adds it as OPTIONAL DATABASES does (under the updater's
+   run lock), and START UPDATE (or Downloader, Update_All) installs it. The
+   question is asked once (`MiSTerStationSindenDatabasesOffered` in
+   `es_settings.cfg`); the database stays in UPDATES > OPTIONAL
+   DATABASES. The Sinden cores database is not part of this question: it
+   has its own offer, made once when the gun manager first finds the gun
    (`guis::mister::sinden_cores`, `SindenCoresOffered`, see the
    [updater notes](mister-system-update.md)), so no database is offered
-   twice.
-5. **Messages** (toasts, `tr()`), one per plug (replugging retries):
+   twice. The offer is made whether or not the driver runs: it only edits
+   `downloader.ini`.
+5. **Messages**: the one toast of this path is CAMERA DRIVER LOADED when
+   the job loaded the modules (and DRIVER INSTALLED for a driver it
+   downloaded). **No failure is shown**: the toasts of the earlier
+   design (database not installed, no modules for this kernel, a check
+   failed, the kernel refused a module) are gone, by the owner's "no
+   error popups". A failure is one warning in the log and a disabled
+   Sinden (`Sinden: no camera modules for kernel <release>, and their
+   download failed: <why>, the Sinden is disabled`, or `Sinden: camera
+   modules not loaded: <why>, ...`, with the check that failed or the
+   errno).
 
-| Case | Message |
-|---|---|
-| loaded | SINDEN LIGHTGUN: CAMERA DRIVER LOADED |
-| no `linux_modules/` (database not installed) | ... ITS CAMERA DRIVER IS NOT INSTALLED. ADD ITS DATABASE IN UPDATES > OPTIONAL DATABASES, THEN START UPDATE (not shown when the offer is made instead) |
-| no folder for this kernel (a kernel newer than the last build: the workflow builds it within a day, the next update installs it; or not a stock kernel) | ... NO CAMERA DRIVER FOR THIS LINUX KERNEL YET. IT COMES WITH A LATER UPDATE (`<release>`) |
-| a check fails | ... THE INSTALLED CAMERA DRIVER DOES NOT MATCH THIS KERNEL, NOTHING WAS LOADED |
-| the kernel refuses a module, a file cannot be read | ... CANNOT LOAD THE CAMERA DRIVER |
+## The modules fetched on a plug
 
-The log has the detail (which file, which vermagic, the errno).
+By the owner's decision of 2026-11-27 the modules follow the driver's
+rules: **no internet means no modules and no driver, so no Sinden
+support**.
+
+* **When**: a Sinden plugged (the gun manager's scan, once per plug), the
+  driver's program present or downloaded, and `/sys/module/uvcvideo`
+  missing, and `read_installed` finding no modules for the running kernel
+  (`NotInstalled`: no `linux_modules/`, or `NoModules`: no folder for
+  this release and id).
+* **How**: `kernel_modules::install_modules` runs the updater's own run
+  over the modules database alone (`update::run_database`: the run lock,
+  `downloader.ini`'s settings, the importer with its MD5 and size checks,
+  its atomic installs and its store), from the catalog's URL
+  (`MISTERSTATION_KERNEL_MODULES_DB` replaces it: a local copy for a test
+  or the board), **whether or not `downloader.ini` lists the database**:
+  the file is not touched and the database is not added to it. The
+  loader's own checks (manifest, sizes, SHA-256, vermagic, owners) then
+  run before any module is loaded, as for modules installed by an
+  update. The database lists the three newest kernels, about 2 MB.
+* **Constraints**, the driver's: on the shared background worker, never
+  the UI thread, never delaying anything; one attempt per plug (a rescan
+  does not retry, a replug or the next start does), no retry loop, no
+  timer; with no clock set (HTTPS) or no network it fails at once, else at
+  `downloader.ini`'s timeout (15 s to connect) and proxy; one log line; no
+  popup. One job fetches the driver, then the modules, sequentially, so
+  that a driver that cannot be had costs no module download and no load.
+* **A Linux update** that brings a new kernel is fetched the same way at
+  the next plug if the database was not enabled: the modules of the new
+  kernel are not there yet, the job downloads them (the workflow builds a
+  new kernel's modules within a day; until then the database has none and
+  the Sinden stays disabled with `...the database has none for it`).
 
 ## Cost
 
@@ -231,11 +275,19 @@ The log has the detail (which file, which vermagic, the errno).
   `/sys/bus/usb/devices` with two small sysfs reads per USB device. No
   file of the modules or of `downloader.ini` read, no module loaded, no
   polling.
-* A Sinden plugged on a kernel without UVC: one short-lived worker
-  thread reading about 0.6 MB from the card (held while checked and
-  loaded, then freed), the first time also `downloader.ini`; about
-  0.6 MB of kernel memory while loaded. The database itself costs about
-  0.6 MB per kernel on the card (3 kernels at most).
+* A Sinden plugged on a kernel without UVC, with the driver and the
+  modules there: one `stat` on the UI thread, then one job on the shared
+  background worker reading about 0.6 MB from the card (held while
+  checked and loaded, then freed), the first time also `downloader.ini`
+  for the offer on this module's worker; about 0.6 MB of kernel memory
+  while loaded. The database itself costs about 0.6 MB per kernel on the
+  card (3 kernels at most).
+* With the driver missing and undownloadable: no module is read,
+  downloaded or loaded, no kernel memory.
+* With the modules missing: once per plug, one HTTPS read of the
+  database (a few KB) and its files (about 0.6 MB for the running kernel's
+  folder, the others of the 3 newest about 1.4 MB more) on the
+  background worker; nothing while no Sinden is plugged.
 * To measure on the DE10-Nano (estimates until then): the start-up sysfs
   scan (under 1 ms expected), the read and SHA-256 of 0.6 MB (a few ms
   on a Cortex-A9 after the card read), the load time.
@@ -255,22 +307,39 @@ with UVC, "not installed" against
 "no modules for this kernel", loading in order, a folder holding another
 kernel's manifest, a damaged, missing or longer module, a refused module
 unloading the others, a module already loaded, unloading order and a
-module in use, the uevent filter, the sysfs count, the messages, the job
-decisions (first gun, rescan, last gun, failure once per plug, the offer
-once), the databases offered from `downloader.ini`, and the offer taking
-the place of the "not installed" toast. `update/catalog.rs` checks the
-two catalog entries.
+module in use, the uevent filter, the sysfs count, the job decisions
+(the offer once, a second gun, the last gun unloading what the plug's job
+loaded), the databases offered from `downloader.ini`. `update/catalog.rs`
+checks the two catalog entries.
+
+`src/app/mister/system/sinden_provision/tests.rs`: both there (loaded, in
+order, nothing downloaded), a kernel with UVC, modules missing and
+downloaded from a local copy of the database served by the updater's
+fixture server (checked, installed under the card, loaded, `downloader.ini`
+untouched), the driver and the modules both downloaded in one job, the
+modules' download failing (no network, a wrong MD5: disabled, nothing
+loaded), the driver undownloadable (no network, a wrong SHA-256: no module
+downloaded or loaded), a program of the user's own never downloaded, the
+built-in and loaded UVC told apart. `core::sinden::tests` (the camera
+missing: once per plug, no retry, a replug tries again, no driver started
+before the modules, the system's service needing none of ours).
 
 # What needs the board
 
 * With 260912's Linux and the database enabled: START UPDATE installs
   `linux_modules/6.18.38-MiSTer/3a53fb98bca8210a/`; plug a Sinden, see
-  "CAMERA DRIVER LOADED", `/dev/video0`, `v4l2-ctl --list-formats-ext`,
+  "CAMERA DRIVER LOADED" (the driver's program present), `/dev/video0`, `v4l2-ctl --list-formats-ext`,
   the driver tracking at the expected frame rate; two guns on one
   controller (the payload cap); unplug and see the modules unloaded
   (`lsmod`); replug.
 * The first-Sinden question on a card without the databases, YES, then
   START UPDATE.
+* The plug's fetch: with `linux_modules/` renamed away and the network up,
+  plug a Sinden: one log line about downloading, the modules installed and
+  loaded, the toast, the driver started, `downloader.ini` untouched;
+  offline: one warning, no popup, no `lsmod` entry, no driver process;
+  the driver's program renamed away too: no module downloaded or
+  loaded, no module message.
 * The costs above.
 * Not done: a qemu boot test (no emulated board runs the socfpga kernel
   as configured).
