@@ -64,6 +64,24 @@ own while idle; event-driven (sockets, inotify, netlink) rather than
 polling; the cost of each one measured on the DE10-Nano (or estimated
 and recorded until then) in its notes. Also targeted: Raspberry Pi
 (GLES renderer), equally constrained.
+
+**Air-gapped installations are first-class.** Many MiSTers (and
+cabinets) never reach the internet. Installing, the first start and
+every use of what is installed must work with no network at all, and
+every change is designed and tested for that case:
+
+* nothing needs the network to start, configure or play; no network
+  access happens on its own at start or while idle (updates, scrapers,
+  theme and content downloads, netplay... run only when the user asks);
+* everything a feature can fetch (cores, databases, kernel modules, the
+  Sinden driver, themes...) also has an offline path: shipped in the
+  release, or installed from files the user copies to the SD card or a
+  USB drive (a local folder or `file://` source wherever a URL is used);
+* without the network, a network feature fails fast with a clear
+  message, never hangs, blocks the UI or loses data, and retries only
+  when the user asks;
+* no assumption of a correct clock (no RTC, no NTP offline): dates,
+  certificates and caches tolerate a clock at 1970 or far behind.
 C dependencies only behind feature flags and only if they cross-compile
 for ARMv7. Exceptions, built from bundled sources and statically linked
 because ES cannot work without them: FreeType (text layout depends on its
