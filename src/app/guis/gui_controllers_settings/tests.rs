@@ -598,7 +598,6 @@ fn sinden_rows_go_to_the_driver() {
     open_sinden_gun_settings();
     let menu = with_top(|s: &GuiSettings| s.menu().clone());
     let rows = labels(&menu);
-    assert!(!rows.iter().any(|l| l == "SINDEN DRIVER"));
     let row = rows.iter().position(|l| l == "CAMERA CONTRAST").unwrap();
     // the driver's file has 50, AUTO would set 60: "Default (50)" shown
     assert_eq!(options::<String>(&menu, row).1, ["50"]);
@@ -613,21 +612,6 @@ fn sinden_rows_go_to_the_driver() {
         crate::test_support::WAIT,
         || { sinden::get_config().is_some_and(|c| c.get("CameraContrast") == Some("60")) }
     ));
-    sinden::reset();
-
-    // no program: the row says it, the values are only kept
-    let mut plan = sinden::fake::plan(run.path());
-    plan.program = None;
-    sinden::set_test_plan(Some(plan));
-    sinden::sync(std::slice::from_ref(&device));
-    assert!(crate::test_support::wait_until(
-        crate::test_support::WAIT,
-        || { sinden::phase() == sinden::Phase::NotInstalled }
-    ));
-    open_sinden_gun_settings();
-    let menu = with_top(|s: &GuiSettings| s.menu().clone());
-    assert_eq!(labels(&menu)[3], "SINDEN DRIVER");
-    clear_stack();
     sinden::reset();
 }
 
@@ -763,17 +747,5 @@ fn sinden_aimed_away_delay_goes_to_the_driver() {
     clear_stack();
     assert_eq!(aimed_away(), None);
 
-    // no program: no row
-    start("", false);
-    assert!(crate::test_support::wait_until(
-        crate::test_support::WAIT,
-        || { sinden::phase() == sinden::Phase::NotInstalled }
-    ));
-    open_sinden_gun_settings();
-    let menu = with_top(|s: &GuiSettings| s.menu().clone());
-    let rows = labels(&menu);
-    assert_eq!(rows.last().unwrap(), "RECOIL");
-    assert!(rows.iter().any(|l| l == "SINDEN DRIVER"));
-    clear_stack();
     sinden::reset();
 }

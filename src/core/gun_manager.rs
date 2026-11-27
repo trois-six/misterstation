@@ -577,6 +577,10 @@ pub fn main_guns() -> Vec<sysfs::MainGun> {
 struct FoundGun {
     nodes: Vec<String>,
     need_borders: bool,
+    /// The USB device of a Sinden whose driver MiSTerStation runs: the gun
+    /// is listed only while the driver serves it
+    /// ([`crate::core::sinden::serves`]).
+    driven: Option<std::path::PathBuf>,
 }
 
 /// What a scan found: the guns and the USB devices of the Sinden guns
@@ -646,6 +650,7 @@ fn candidates() -> Found {
             found.guns.push(FoundGun {
                 nodes: vec![devnode.clone()],
                 need_borders: node.need_borders(),
+                driven: usb.clone().filter(|_| node.need_borders()),
             });
         }
         if let Some(usb) = usb
@@ -686,6 +691,7 @@ fn candidates() -> Found {
                 found.guns.push(FoundGun {
                     nodes: gun,
                     need_borders,
+                    driven: need_borders.then(|| node.usb.clone()),
                 });
             }
         }
@@ -714,8 +720,13 @@ fn scan(notify: bool) {
     #[cfg(test)]
     SCANS.with(|c| c.set(c.get() + 1));
     let found = candidates();
-    crate::core::sinden::sync(&found.sindens);
-    let found = found.guns;
+    let new_sinden = crate::core::sinden::sync(&found.sindens);
+    // a Sinden whose driver cannot run (no program, given up, its camera
+    // cannot be opened) is disabled: not listed, as if it were not plugged
+    let (found, disabled): (Vec<FoundGun>, Vec<FoundGun>) = found
+        .guns
+        .into_iter()
+        .partition(|g| g.driven.as_deref().is_none_or(crate::core::sinden::serves));
     let mut changed = false;
 
     // removed guns
@@ -729,7 +740,9 @@ fn scan(notify: bool) {
     for gun in &removed {
         log::info!("Gun removed found at {}", gun.devnode);
         changed = true;
-        if notify {
+        // a disabled Sinden goes quietly: it was never "unplugged"
+        let quiet = disabled.iter().any(|d| d.nodes.contains(&gun.devnode));
+        if notify && !quiet {
             notify_gun(&gun.name, "disconnected");
         }
     }
@@ -741,6 +754,7 @@ fn scan(notify: bool) {
     for FoundGun {
         nodes,
         need_borders,
+        ..
     } in found
     {
         if with(|s| s.guns.iter().any(|g| nodes.contains(&g.devnode))) {
@@ -797,7 +811,11 @@ fn scan(notify: bool) {
         renumber_guns();
         restart_reader(opened);
     }
-    if sinden_added && let Some(hook) = ON_SINDEN_ADDED.with(std::cell::Cell::get) {
+    // a Sinden plugged is offered its databases whether or not its driver
+    // runs: that is how an online user gets the driver and the cores
+    if (sinden_added || new_sinden)
+        && let Some(hook) = ON_SINDEN_ADDED.with(std::cell::Cell::get)
+    {
         hook();
     }
 }

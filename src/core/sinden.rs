@@ -38,6 +38,23 @@
 //! own configuration: a gun it reports in another mode is logged. A
 //! Batocera installation never starts this driver (its own Sinden service
 //! drives the gun).
+//!
+//! # Without the driver (air-gapped installations)
+//!
+//! The driver's program is not part of the release: the updater downloads
+//! it, and an air-gapped MiSTer may never get it. The owner's decision of
+//! 2026-11-27: **when the driver cannot run, a plugged Sinden is disabled,
+//! and that is all**: MiSTerStation behaves as with no Sinden plugged (the
+//! gun manager lists no such gun, so no border, crosshair, navigation or
+//! prompt; a game launches as one without a Sinden). [`serves`] is the one
+//! source of truth: true while the driver runs (or starts) for the gun.
+//! Before disabling, a MiSTer tries to download the program once per plug
+//! (the installer set by [`set_installer`], on the shared background
+//! worker, never on the UI thread). One warning per plug says why
+//! (`program not found at <path>`, `gave up after N failures`, a gun's
+//! driver stopped), no popup, no timer: a missing program is looked for
+//! once per gun plug (the scan), a driver given up stays so until the
+//! Sinden is plugged again or the program installed ([`restart`]).
 
 mod protocol;
 mod supervisor;
@@ -47,7 +64,7 @@ pub(crate) mod fake;
 #[cfg(test)]
 mod tests;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -55,7 +72,7 @@ pub use protocol::{DriverConfig, GunStatus};
 pub use supervisor::Phase;
 #[cfg(not(test))]
 use supervisor::Timing;
-use supervisor::{Plan, SharedRef};
+use supervisor::{Notifier, Plan, SharedRef};
 
 use crate::core::sys::EventFd;
 
@@ -95,10 +112,26 @@ impl Supervisor {
     }
 }
 
+/// Downloads the missing program to `program`, without blocking, then calls
+/// `done` (on any thread) with the version installed or why not; `false`
+/// when it does not handle that program (nothing is started, `done` is
+/// dropped). Set on a MiSTer ([`set_installer`]).
+pub type Installer = fn(&Path, Box<dyn FnOnce(Result<String, String>) + Send>) -> bool;
+
 #[derive(Default)]
 struct State {
     /// The Sindens present (their USB devices), as of the last scan.
     present: Vec<PathBuf>,
+    /// The driver was tried for the Sindens present (it runs, ended, or
+    /// the Sinden is disabled): a scan does not try again, a new Sinden
+    /// does.
+    attempted: bool,
+    /// The download of the program was tried for this plug.
+    install_tried: bool,
+    /// The generation of the download running, if any.
+    installing: Option<u64>,
+    /// Counts the starts, to drop what a start's late messages say.
+    generation: u64,
     supervisor: Option<Supervisor>,
     /// A supervisor stopping (the last Sinden went): joined before the
     /// next one starts.
@@ -115,6 +148,13 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
+    static INSTALLER: Cell<Option<Installer>> = const { Cell::new(None) };
+}
+
+/// Sets what downloads a missing program (MiSTer mode, the updater's step);
+/// `None` by default: a missing program only disables the Sinden.
+pub fn set_installer(installer: Option<Installer>) {
+    INSTALLER.with(|i| i.set(installer));
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -137,25 +177,42 @@ pub fn ever_seen() -> bool {
 }
 
 /// Follows the Sinden guns present (their USB devices): the driver starts
-/// with the first one and stops with the last one.
-pub fn sync(present: &[PathBuf]) {
-    let (stop, start) = with(|s| {
+/// with the first one and stops with the last one. Returns whether a Sinden
+/// came that was not there at the previous call.
+#[allow(clippy::must_use_candidate)]
+pub fn sync(present: &[PathBuf]) -> bool {
+    let (stop, start, new_sinden) = with(|s| {
         let had = std::mem::replace(&mut s.present, present.to_vec());
+        let new_sinden = present.iter().any(|p| !had.contains(p));
         if present.is_empty() {
-            return (s.supervisor.take(), false);
+            s.attempted = false;
+            s.install_tried = false;
+            s.installing = None;
+            s.generation += 1;
+            let stop = s.supervisor.take();
+            if stop.is_none()
+                && let Some(shared) = &s.shared
+            {
+                // nothing ran (disabled, downloading): nothing to wait for
+                supervisor::lock(shared).phase = Phase::Idle;
+            }
+            return (stop, false, false);
         }
-        let running = s
-            .supervisor
-            .as_ref()
-            .is_some_and(|sup| !sup.handle.is_finished());
+        let running = s.installing.is_some()
+            || s.supervisor
+                .as_ref()
+                .is_some_and(|sup| !sup.handle.is_finished());
         if running {
-            return (None, false);
+            return (None, false, new_sinden);
         }
-        // not running: never started, stopped, or ended (the program is
-        // missing, or it kept failing): started again for a new gun only
-        let ended = s.supervisor.is_some();
-        let new_gun = present.iter().any(|p| !had.contains(p));
-        (None, !ended || new_gun)
+        // not running: never tried, stopped, ended (the program is
+        // missing, or it kept failing) or disabled: tried again for a new
+        // gun only
+        let start = !s.attempted || new_sinden;
+        if start {
+            s.install_tried = false;
+        }
+        (None, start, new_sinden)
     });
     if let Some(sup) = stop {
         // not joined: the driver may take a moment to stop
@@ -165,17 +222,45 @@ pub fn sync(present: &[PathBuf]) {
     if start {
         start_supervisor();
     }
+    new_sinden
+}
+
+/// Whether the driver runs, or starts, for the Sinden at the USB device
+/// `usb`: the one source of truth of "the Sinden is active". False while no
+/// driver can run (its program missing or downloading, given up after
+/// failures) and for a gun whose driver stopped (its camera cannot be
+/// opened...): MiSTerStation then behaves as with no such Sinden plugged.
+#[must_use]
+pub fn serves(usb: &Path) -> bool {
+    let Some(shared) = with(|s| s.shared.clone()) else {
+        return false;
+    };
+    let s = supervisor::lock(&shared);
+    match s.phase {
+        Phase::Starting => true,
+        Phase::Running { .. } => !s
+            .guns
+            .iter()
+            .any(|g| g.state == "stopped" && g.device.as_deref() == Some(usb)),
+        Phase::Idle | Phase::Installing | Phase::NotInstalled | Phase::Failed => false,
+    }
 }
 
 /// Stops the driver and starts it again (a new program was installed),
-/// if a Sinden is plugged.
+/// if a Sinden is plugged. The gun manager lists the guns again.
 pub fn restart() {
-    let (old, present) = with(|s| (s.supervisor.take(), !s.present.is_empty()));
+    let (old, present) = with(|s| {
+        s.installing = None;
+        // the program was just installed: no download on top of it
+        s.install_tried = true;
+        (s.supervisor.take(), !s.present.is_empty())
+    });
     if let Some(sup) = old {
         sup.join();
     }
     if present {
         start_supervisor();
+        rescan_later();
     }
 }
 
@@ -184,6 +269,8 @@ pub fn restart() {
 pub fn shutdown() {
     let (running, stopping) = with(|s| {
         s.present.clear();
+        s.installing = None;
+        s.generation += 1;
         (s.supervisor.take(), s.stopping.take())
     });
     let ran = running.is_some() || stopping.is_some();
@@ -195,6 +282,11 @@ pub fn shutdown() {
     }
 }
 
+/// The gun manager scans again at the UI thread's next update.
+fn rescan_later() {
+    crate::core::window::ui_thread().post(crate::core::gun_manager::rescan);
+}
+
 fn start_supervisor() {
     // the previous one first: never two drivers at once
     if let Some(old) = with(|s| s.supervisor.take().or_else(|| s.stopping.take())) {
@@ -203,7 +295,14 @@ fn start_supervisor() {
     if let Some(old) = with(|s| s.stopping.take()) {
         old.join();
     }
+    let shared = with(|s| {
+        s.attempted = true;
+        s.generation += 1;
+        s.shared.get_or_insert_with(Default::default).clone()
+    });
     let Some(plan) = plan() else {
+        // tests without a plan: nothing runs, the Sinden counts as started
+        lock_starting(&shared);
         return;
     };
     // the configuration's folder marks a Sinden seen ([`ever_seen`])
@@ -212,26 +311,26 @@ fn start_supervisor() {
     {
         log::warn!("Sinden driver: cannot create {}: {e}", dir.display());
     }
-    let shared = with(|s| s.shared.get_or_insert_with(Default::default).clone());
-    {
-        let mut st = supervisor::lock(&shared);
-        st.phase = Phase::Starting;
-        st.guns.clear();
-        st.socket = None;
+    lock_starting(&shared);
+    if let Some(why) = unrunnable(&plan) {
+        unavailable(plan.program.as_deref(), &why);
+        return;
     }
     let stop = match EventFd::new() {
         Ok(stop) => Arc::new(stop),
         Err(e) => {
             log::error!("Sinden driver: eventfd: {e}");
+            supervisor::lock(&shared).phase = Phase::Failed;
             return;
         }
     };
     let thread_stop = stop.clone();
     let thread_shared = shared.clone();
+    let notify = Notifier::new(crate::core::window::ui_thread(), with(|s| s.generation));
     let handle = std::thread::Builder::new()
         .name("sinden".to_owned())
         .stack_size(128 * 1024)
-        .spawn(move || supervisor::run(&plan, &thread_shared, &thread_stop));
+        .spawn(move || supervisor::run(&plan, &thread_shared, &thread_stop, &notify));
     match handle {
         Ok(handle) => with(|s| s.supervisor = Some(Supervisor { stop, handle })),
         Err(e) => {
@@ -239,6 +338,106 @@ fn start_supervisor() {
             supervisor::lock(&shared).phase = Phase::Failed;
         }
     }
+}
+
+fn lock_starting(shared: &SharedRef) {
+    let mut st = supervisor::lock(shared);
+    st.phase = Phase::Starting;
+    st.guns.clear();
+    st.socket = None;
+}
+
+/// Why no driver can run, found without running anything (two `stat`s per
+/// plug): the program is not there, or not executable, and the system's
+/// service (which the thread probes) is not there either.
+fn unrunnable(plan: &Plan) -> Option<String> {
+    if plan.system_socket.exists() {
+        return None;
+    }
+    match &plan.program {
+        None => Some(supervisor::not_found(None)),
+        Some(program) if !program.exists() => Some(supervisor::not_found(Some(program))),
+        Some(program) if !is_executable(program) => {
+            Some(format!("cannot run {}: not executable", program.display()))
+        }
+        Some(_) => None,
+    }
+}
+
+/// The driver cannot run (UI thread): the program is downloaded once per
+/// plug when a MiSTer can ([`set_installer`]), else the Sinden is
+/// disabled, with one warning saying why.
+fn unavailable(program: Option<&Path>, why: &str) {
+    let first = with(|s| !std::mem::replace(&mut s.install_tried, true));
+    if first
+        && let Some(path) = program
+        && let Some(installer) = INSTALLER.with(Cell::get)
+    {
+        let generation = with(|s| {
+            s.installing = Some(s.generation);
+            s.generation
+        });
+        let ui = crate::core::window::ui_thread();
+        let why_owned = why.to_owned();
+        let done = Box::new(move |result| {
+            ui.post(move || installed(generation, &why_owned, result));
+        });
+        if installer(path, done) {
+            if let Some(shared) = with(|s| s.shared.clone()) {
+                supervisor::lock(&shared).phase = Phase::Installing;
+            }
+            log::info!("Sinden driver: {why}, downloading it");
+            return;
+        }
+        with(|s| s.installing = None);
+    }
+    disable(why);
+}
+
+/// The Sinden is disabled for this plug.
+fn disable(why: &str) {
+    if let Some(shared) = with(|s| s.shared.clone()) {
+        supervisor::lock(&shared).phase = Phase::NotInstalled;
+    }
+    log::warn!("Sinden driver: {why}, the Sinden is disabled");
+}
+
+/// The download ended (UI thread).
+fn installed(generation: u64, why: &str, result: Result<String, String>) {
+    let current = with(|s| {
+        let current = s.installing == Some(generation);
+        if current {
+            s.installing = None;
+        }
+        current
+    });
+    if !current {
+        // unplugged meanwhile, or the update installed it: nothing waits
+        log::info!("Sinden driver: download ended: {result:?}");
+        return;
+    }
+    match result {
+        Ok(version) => {
+            log::info!("Sinden driver: {version} downloaded");
+            crate::core::window::display_notification_message(
+                crate::core::locale::tr("SINDEN LIGHTGUN: DRIVER INSTALLED"),
+                0,
+            );
+            start_supervisor();
+        }
+        Err(e) => disable(&format!("{why} and its download failed: {e}")),
+    }
+    crate::core::gun_manager::rescan();
+}
+
+/// The supervisor thread found its program missing or not runnable (UI
+/// thread), unless that start is over.
+fn on_missing(generation: u64, program: Option<&Path>, why: &str) {
+    if with(|s| s.generation != generation || s.present.is_empty()) {
+        return;
+    }
+    unavailable(program, why);
+    crate::core::gun_manager::rescan();
 }
 
 /// What the supervisor runs. Tests: the plan they set, or nothing.
@@ -333,12 +532,15 @@ fn is_tmpfs(path: &Path) -> bool {
 }
 
 /// What the driver is doing ([`Phase::Idle`] while no Sinden is plugged).
+/// Tests: the menus ask [`serves`], which is all the program needs.
+#[cfg(test)]
 #[must_use]
 pub fn phase() -> Phase {
     with(|s| s.shared.clone()).map_or(Phase::Idle, |sh| supervisor::lock(&sh).phase)
 }
 
-/// The guns the driver reports.
+/// The guns the driver reports (tests).
+#[cfg(test)]
 #[must_use]
 pub fn guns() -> Vec<GunStatus> {
     with(|s| s.shared.clone()).map_or_else(Vec::new, |sh| supervisor::lock(&sh).guns.clone())
@@ -401,6 +603,19 @@ pub(crate) fn set_test_plan(plan: Option<Plan>) {
     });
 }
 
+/// Tests: one of the fake driver's own requests (`fake_state`) to the
+/// socket of its run.
+#[cfg(test)]
+pub(crate) fn protocol_call(socket: &Path, params: &str) {
+    protocol::call(
+        socket,
+        "fake_state",
+        Some(params),
+        std::time::Duration::from_secs(5),
+    )
+    .unwrap();
+}
+
 /// Tests: how many times a start was asked since [`set_test_plan`].
 #[cfg(test)]
 pub(crate) fn starts() -> u32 {
@@ -425,5 +640,9 @@ pub(crate) fn reset() {
         s.shared = None;
         s.test_plan = None;
         s.starts = 0;
+        s.attempted = false;
+        s.install_tried = false;
+        s.installing = None;
     });
+    set_installer(None);
 }

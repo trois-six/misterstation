@@ -460,8 +460,10 @@ const SINDEN_DAEMON_KEYS: [&str; 5] = [
 /// (`core::sinden`) gets them through its control API: the rows show the
 /// driver's values (`get_config`) and a changed row sets the driver's keys
 /// Batocera's `virtual-sindenlightgun-add` sets for it (`set_config`,
-/// [`driver_values`]); without the driver's program a SINDEN DRIVER row
-/// says NOT INSTALLED. While a driver answers, AIMED-AWAY DELAY
+/// [`driver_values`]); the menu itself is reachable only while the driver
+/// serves a Sinden (`core::sinden::serves`: a Sinden without a driver is
+/// not listed by the gun manager, as if it were not plugged, and there is
+/// no row saying so). While a driver answers, AIMED-AWAY DELAY
 /// (MiSTerStation's row, not Batocera's) follows its `AimedAwayDelay`
 /// ([`add_aimed_away_row`]).
 ///
@@ -518,28 +520,17 @@ fn open_sinden_gun_settings() {
     window::push_gui(gui_component::make(s));
 }
 
-/// SINDEN GUN SETTINGS' rows Batocera's Sinden software reads (ratio,
-/// camera, recoil): a choice changed in the menu saves the keys and, on a
-/// Batocera installation, re-plugs the guns; elsewhere sets the driver's
-/// keys.
-fn add_sinden_daemon_rows(s: &mut GuiSettings) {
-    use crate::core::sinden;
-    let batocera = crate::core::installation::is_batocera();
-    // the driver's file is the truth: read once when the menu opens (one
-    // local request, only while a driver answers)
-    let driver = if batocera { None } else { sinden::get_config() };
-    if !batocera && sinden::phase() == sinden::Phase::NotInstalled {
-        use crate::core::components::menu_theme::{menu_text, menu_theme};
-        use crate::core::resources::font::Alignment;
-        let _theme = menu_theme();
-        let value = menu_text(tr("NOT INSTALLED"), Alignment::Right);
-        s.add_with_label_ex(tr("SINDEN DRIVER"), Some(value), false, None);
-    }
-    let rows: [(&str, &[(&str, &str)]); 5] = [
-        (tr("BORDER RATIO"), &[(tr("AUTO"), ""), ("4:3", "4:3")]),
+/// A SINDEN GUN SETTINGS row: its label and its choices (label, value).
+type SindenRow = (&'static str, Vec<(&'static str, &'static str)>);
+
+/// The rows Batocera's Sinden software reads, in order (the keys are
+/// [`SINDEN_DAEMON_KEYS`]).
+fn sinden_rows() -> [SindenRow; 5] {
+    [
+        (tr("BORDER RATIO"), vec![(tr("AUTO"), ""), ("4:3", "4:3")]),
         (
             tr("CAMERA CONTRAST"),
-            &[
+            vec![
                 (tr("AUTO"), ""),
                 (tr("Daytime/Bright Sunlight (40)"), "40"),
                 (tr("Default (50)"), "50"),
@@ -548,7 +539,7 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
         ),
         (
             tr("CAMERA BRIGHTNESS"),
-            &[
+            vec![
                 (tr("AUTO"), ""),
                 (tr("Daytime/Bright Sunlight (80)"), "80"),
                 (tr("Default (100)"), "100"),
@@ -557,7 +548,7 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
         ),
         (
             tr("CAMERA EXPOSURE"),
-            &[
+            vec![
                 (tr("AUTO"), ""),
                 (tr("Projector/CRT (-5)"), "-5"),
                 (tr("Projector/CRT (-6)"), "-6"),
@@ -568,7 +559,7 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
         ),
         (
             tr("RECOIL"),
-            &[
+            vec![
                 (tr("AUTO"), "auto"),
                 (tr("DISABLED"), "disabled"),
                 (tr("GUN"), "gun"),
@@ -577,7 +568,20 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
                 (tr("QUIET MACHINE GUN"), "machinegun-quiet"),
             ],
         ),
-    ];
+    ]
+}
+
+/// SINDEN GUN SETTINGS' rows Batocera's Sinden software reads (ratio,
+/// camera, recoil): a choice changed in the menu saves the keys and, on a
+/// Batocera installation, re-plugs the guns; elsewhere sets the driver's
+/// keys.
+fn add_sinden_daemon_rows(s: &mut GuiSettings) {
+    use crate::core::sinden;
+    let batocera = crate::core::installation::is_batocera();
+    // the driver's file is the truth: read once when the menu opens (one
+    // local request, only while a driver answers)
+    let driver = if batocera { None } else { sinden::get_config() };
+    let rows = sinden_rows();
     let ratio_changed: Option<Rc<dyn Fn()>> = Some(Rc::new(gun_manager::reload_settings));
     let lists: Vec<_> = rows
         .into_iter()
@@ -588,14 +592,14 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
             } else {
                 None
             };
-            let list = s.add_option_list(label, "", choices, key, false, on_changed);
+            let list = s.add_option_list(label, "", &choices, key, false, on_changed);
             if let Some(config) = &driver {
                 let stored = list.borrow().get_selected();
-                let shown = shown_choice(key, &stored, choices, config);
+                let shown = shown_choice(key, &stored, &choices, config);
                 if shown != stored {
                     let mut l = list.borrow_mut();
                     l.clear();
-                    l.add_range(choices, &shown);
+                    l.add_range(&choices, &shown);
                 }
             }
             let shown = list.borrow().get_selected();

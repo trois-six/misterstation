@@ -12,6 +12,11 @@
 //!
 //! No timer while things run: a timeout is only the deadline of a step
 //! (the socket appearing, a stop) or the wait before a restart.
+//!
+//! The thread tells the UI thread (posted functions, [`Notifier`]) only
+//! what changes which guns are usable: the driver given up, its program
+//! missing, a gun's driver stopped or started again. The gun manager then
+//! scans again and drops (or lists) the guns the driver does not serve.
 
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
@@ -25,6 +30,7 @@ use std::time::{Duration, Instant};
 
 use super::protocol::{self, GunStatus, Lines, Message};
 use crate::core::sys::{self, EventFd};
+use crate::core::window::UiThread;
 
 /// What the supervisor is doing, for the menus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -34,11 +40,17 @@ pub enum Phase {
     Idle,
     /// Starting the driver, or waiting before a restart.
     Starting,
+    /// The program is missing and being downloaded (MiSTer): the Sinden is
+    /// disabled meanwhile.
+    Installing,
     /// A driver answers: MiSTerStation's child, or the system's service.
     Running { system: bool },
-    /// The driver's program is not there (or cannot be run).
+    /// The driver's program is not there (or cannot be run), and could not
+    /// be downloaded: the Sinden is disabled until a new Sinden is plugged
+    /// or the program installed.
     NotInstalled,
-    /// The driver kept stopping: not restarted until a new Sinden.
+    /// The driver kept stopping: the Sinden is disabled, the driver not
+    /// restarted until a new Sinden.
     Failed,
 }
 
@@ -141,19 +153,56 @@ pub fn arguments(config: &Path, socket: &Path, set: &[(String, String)]) -> Vec<
 }
 
 /// How a run of the driver ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum End {
     /// Asked to stop.
     Stopped,
     /// It stopped or failed: restart.
     Failed,
-    /// Its program is missing.
-    Missing,
+    /// Its program is missing or cannot be run: why.
+    Missing(String),
+}
+
+/// Why the driver's program is missing: `program` is where it was looked
+/// for (`None`: nowhere, not in `PATH`).
+#[must_use]
+pub fn not_found(program: Option<&Path>) -> String {
+    match program {
+        Some(path) => format!("program not found at {}", path.display()),
+        None => format!("no {} program found in PATH", super::PROGRAM_NAME),
+    }
+}
+
+/// How the supervisor thread tells the UI thread what changed (a posted
+/// function runs at its next update: no polling on either side).
+pub struct Notifier {
+    ui: UiThread,
+    /// The start the thread belongs to ([`super::start_supervisor`]).
+    generation: u64,
+}
+
+impl Notifier {
+    #[must_use]
+    pub fn new(ui: UiThread, generation: u64) -> Self {
+        Self { ui, generation }
+    }
+
+    /// The guns the driver serves changed: the gun manager scans again.
+    fn rescan(&self) {
+        self.ui.post(crate::core::gun_manager::rescan);
+    }
+
+    /// The program is missing or cannot be run.
+    fn missing(&self, program: Option<PathBuf>, why: String) {
+        let generation = self.generation;
+        self.ui
+            .post(move || super::on_missing(generation, program.as_deref(), &why));
+    }
 }
 
 /// The thread: probes the system's driver, else runs the program, and
 /// restarts with a growing delay until stopped or given up.
-pub fn run(plan: &Plan, shared: &SharedRef, stop: &EventFd) {
+pub fn run(plan: &Plan, shared: &SharedRef, stop: &EventFd, notify: &Notifier) {
     let mut failures = 0u32;
     loop {
         lock(shared).phase = Phase::Starting;
@@ -163,9 +212,9 @@ pub fn run(plan: &Plan, shared: &SharedRef, stop: &EventFd) {
                 "Sinden driver: the system's service answers at {}, using it",
                 plan.system_socket.display()
             );
-            follow_system(plan, shared, stop)
+            follow_system(plan, shared, stop, notify)
         } else {
-            run_child(plan, shared, stop)
+            run_child(plan, shared, stop, notify)
         };
         {
             let mut s = lock(shared);
@@ -177,8 +226,9 @@ pub fn run(plan: &Plan, shared: &SharedRef, stop: &EventFd) {
                 lock(shared).phase = Phase::Idle;
                 return;
             }
-            End::Missing => {
+            End::Missing(why) => {
                 lock(shared).phase = Phase::NotInstalled;
+                notify.missing(plan.program.clone(), why);
                 return;
             }
             End::Failed => {}
@@ -188,10 +238,11 @@ pub fn run(plan: &Plan, shared: &SharedRef, stop: &EventFd) {
         }
         failures += 1;
         if failures > plan.timing.max_failures {
-            log::error!(
-                "Sinden driver: stopped {failures} times in a row, not restarted until a Sinden is plugged again"
+            log::warn!(
+                "Sinden driver: gave up after {failures} failures in a row, the Sinden is disabled until it is plugged again"
             );
             lock(shared).phase = Phase::Failed;
+            notify.rescan();
             return;
         }
         let delay = plan.timing.restart * 2u32.saturating_pow(failures - 1);
@@ -226,7 +277,7 @@ fn remaining_ms(deadline: Instant) -> i32 {
 }
 
 /// Follows the system's service until stopped or until it goes away.
-fn follow_system(plan: &Plan, shared: &SharedRef, stop: &EventFd) -> End {
+fn follow_system(plan: &Plan, shared: &SharedRef, stop: &EventFd, notify: &Notifier) -> End {
     let socket = &plan.system_socket;
     let Ok(mut sub) = subscribe(socket, plan.timing.request) else {
         return End::Failed;
@@ -247,7 +298,7 @@ fn follow_system(plan: &Plan, shared: &SharedRef, stop: &EventFd) -> End {
         if fds[0].revents != 0 {
             return End::Stopped;
         }
-        if fds[1].revents != 0 && !read_messages(&mut sub, &mut lines, shared) {
+        if fds[1].revents != 0 && !read_messages(&mut sub, &mut lines, shared, notify) {
             log::warn!("Sinden driver: the system's service closed the connection");
             return End::Failed;
         }
@@ -265,7 +316,12 @@ fn subscribe(socket: &Path, timeout: Duration) -> io::Result<UnixStream> {
 }
 
 /// Reads what the subscription has and applies it; `false` at its end.
-fn read_messages(sub: &mut UnixStream, lines: &mut Lines, shared: &SharedRef) -> bool {
+fn read_messages(
+    sub: &mut UnixStream,
+    lines: &mut Lines,
+    shared: &SharedRef,
+    notify: &Notifier,
+) -> bool {
     let mut buf = [0u8; 4096];
     let n = match sub.read(&mut buf) {
         Ok(0) => return false,
@@ -273,7 +329,9 @@ fn read_messages(sub: &mut UnixStream, lines: &mut Lines, shared: &SharedRef) ->
         Err(e) if e.kind() == io::ErrorKind::Interrupted => return true,
         Err(_) => return false,
     };
-    lines.push(&buf[..n], |line| apply(protocol::message(line), shared));
+    lines.push(&buf[..n], |line| {
+        apply(protocol::message(line), shared, notify);
+    });
     true
 }
 
@@ -289,9 +347,11 @@ fn canonical(mut gun: GunStatus) -> GunStatus {
 }
 
 /// Logs a gun's mode when it changes (the joystick mode is the only one
-/// MiSTerStation supports: a system's service may have another). Why a
-/// gun's driver stopped is the driver's own record, re-logged from its
-/// standard error: not logged a second time from the status.
+/// MiSTerStation supports: a system's service may have another), and one
+/// warning when its driver stops while the gun is still plugged (the camera
+/// cannot be opened, the serial port failed...: the Sinden is then disabled,
+/// see [`super::serves`]), with the reason the driver gives. A gun's driver
+/// stopping because it was unplugged is not worth a line.
 fn log_change(old: Option<&GunStatus>, new: &GunStatus) {
     if let Some(mode) = &new.mode
         && old.and_then(|o| o.mode.as_ref()) != Some(mode)
@@ -306,11 +366,31 @@ fn log_change(old: Option<&GunStatus>, new: &GunStatus) {
             );
         }
     }
+    if new.state == "stopped"
+        && old.is_none_or(|o| o.state != "stopped")
+        && new.device.as_deref().is_none_or(Path::exists)
+    {
+        log::warn!(
+            "Sinden gun {}: its driver stopped ({}), the Sinden is disabled",
+            new.player,
+            new.error.as_deref().unwrap_or("no reason given")
+        );
+    }
 }
 
-/// Applies a message of the subscription to the shared status.
-fn apply(message: Message, shared: &SharedRef) {
+/// The USB devices of the guns whose driver is stopped.
+fn stopped(guns: &[GunStatus]) -> Vec<PathBuf> {
+    guns.iter()
+        .filter(|g| g.state == "stopped")
+        .filter_map(|g| g.device.clone())
+        .collect()
+}
+
+/// Applies a message of the subscription to the shared status; when it
+/// changes which guns are served, the UI thread is told.
+fn apply(message: Message, shared: &SharedRef, notify: &Notifier) {
     let mut s = lock(shared);
+    let before = stopped(&s.guns);
     match message {
         Message::Guns(guns) => {
             let guns: Vec<GunStatus> = guns.into_iter().map(canonical).collect();
@@ -333,6 +413,10 @@ fn apply(message: Message, shared: &SharedRef) {
         Message::Removed(gun) => s.guns.retain(|g| g.player != gun.player),
         Message::Error(e) => log::warn!("Sinden driver: {e}"),
         Message::Other => {}
+    }
+    if stopped(&s.guns) != before {
+        drop(s);
+        notify.rescan();
     }
 }
 
@@ -463,12 +547,9 @@ impl Running {
 }
 
 /// Runs the driver until stopped or until it ends.
-fn run_child(plan: &Plan, shared: &SharedRef, stop: &EventFd) -> End {
+fn run_child(plan: &Plan, shared: &SharedRef, stop: &EventFd, notify: &Notifier) -> End {
     let Some(program) = &plan.program else {
-        log::warn!(
-            "Sinden driver: no sinden-driver program found, the Sinden only works as a pointer"
-        );
-        return End::Missing;
+        return End::Missing(not_found(None));
     };
     let dir = match private_dir(&plan.socket_dirs) {
         Ok(dir) => dir,
@@ -500,11 +581,11 @@ fn run_child(plan: &Plan, shared: &SharedRef, stop: &EventFd) -> End {
     let mut child = match command.spawn() {
         Ok(child) => child,
         Err(e) if is_missing(&e) => {
-            log::warn!(
-                "Sinden driver: cannot run {}: {e}; the Sinden only works as a pointer",
-                program.display()
-            );
-            return End::Missing;
+            return End::Missing(if e.kind() == io::ErrorKind::NotFound {
+                not_found(Some(program))
+            } else {
+                format!("cannot run {}: {e}", program.display())
+            });
         }
         Err(e) => {
             log::error!("Sinden driver: cannot run {}: {e}", program.display());
@@ -527,7 +608,7 @@ fn run_child(plan: &Plan, shared: &SharedRef, stop: &EventFd) -> End {
         stderr,
         lines: Lines::default(),
     };
-    follow_child(plan, shared, stop, running, &socket, watch)
+    follow_child(plan, shared, stop, notify, running, &socket, watch)
 }
 
 /// `IN_CREATE | IN_ATTRIB | IN_MOVED_TO` on `dir`.
@@ -542,6 +623,7 @@ fn follow_child(
     plan: &Plan,
     shared: &SharedRef,
     stop: &EventFd,
+    notify: &Notifier,
     mut running: Running,
     socket: &Path,
     watch: OwnedFd,
@@ -614,7 +696,7 @@ fn follow_child(
             }
         } else if let Some((stream, lines)) = &mut sub
             && third_ready
-            && !read_messages(stream, lines, shared)
+            && !read_messages(stream, lines, shared, notify)
         {
             log::warn!("Sinden driver: its control connection closed");
             running.stop(plan.timing.stop_wait);

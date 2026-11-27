@@ -841,6 +841,133 @@ mod sinden {
         sysfs::set_test_root(None);
     }
 
+    /// Runs what other threads posted (the scans the driver asks for) and
+    /// returns the toasts shown meanwhile.
+    fn run_posted() -> Vec<String> {
+        let Some(mut posted) = window::take_posted() else {
+            return Vec::new();
+        };
+        window::process_posted_functions(&mut posted);
+        posted.messages.into_iter().map(|(m, _)| m).collect()
+    }
+
+    /// A Sinden on USB port `usb1/1-1/1-1.1` (a mouse and a joystick
+    /// node), its sysfs root set; the gun's USB device.
+    fn plugged_sinden(root: &std::path::Path) -> std::path::PathBuf {
+        raw_sinden(
+            root,
+            "usb1/1-1/1-1.1",
+            (0x16c0, 0x0f38),
+            &[(3, false), (4, true), (12, true)],
+        );
+        sysfs::set_test_root(Some(root.to_path_buf()));
+        set_test_opener(Some(fake_open));
+        std::fs::canonicalize(root.join("sys/devices/platform/usb1/1-1/1-1.1")).unwrap()
+    }
+
+    /// With no driver the Sinden is as if it were not plugged: not a gun
+    /// (no border, no crosshair, no navigation, no Main_MiSTer gun for a
+    /// launch, no toast), while its databases are still offered.
+    #[test]
+    fn a_sinden_without_its_driver_is_not_a_gun_but_is_still_offered_its_databases() {
+        let _lock = crate::core::test_lock::lock();
+        let _home = TempHome::new();
+        driver::reset();
+        let tree = tempfile::tempdir().unwrap();
+        let usb = plugged_sinden(tree.path());
+        let run = tempfile::tempdir().unwrap();
+        let mut plan = driver::fake::plan(run.path());
+        let program = run.path().join("bin/sinden-driver");
+        plan.program = Some(program.clone());
+        driver::set_test_plan(Some(plan));
+        set_on_sinden_added(Some(count_sinden));
+        SINDENS_ADDED.with(|c| c.set(0));
+
+        input_manager::init(Box::new(NoDevices));
+        let _ = run_posted();
+        assert!(guns().is_empty());
+        assert!(!has_sinden());
+        assert_eq!(gun_count(), 0);
+        assert!(main_guns().is_empty());
+        assert!(!driver::serves(&usb));
+        // the offers still come
+        assert_eq!(SINDENS_ADDED.with(std::cell::Cell::get), 1);
+        // later scans: no gun, no toast, no second offer, no second try
+        rescan();
+        rescan();
+        assert!(run_posted().is_empty());
+        assert!(guns().is_empty());
+        assert_eq!(SINDENS_ADDED.with(std::cell::Cell::get), 1);
+        assert_eq!(driver::starts(), 1);
+
+        // the program arrives (the updater): the gun is listed, no restart
+        std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(driver::fake::program(), &program).unwrap();
+        driver::restart();
+        let _ = run_posted();
+        assert_eq!(guns().len(), 1);
+        assert!(has_sinden());
+        assert!(driver::serves(&usb));
+
+        input_manager::deinit();
+        driver::reset();
+        set_on_sinden_added(None);
+        set_test_opener(None);
+        sysfs::set_test_root(None);
+    }
+
+    /// A gun whose driver stopped (its camera cannot be opened) goes as it
+    /// came back: unlisted without a "disconnected" toast, listed again
+    /// when the driver starts it again.
+    #[test]
+    fn a_gun_whose_driver_stopped_is_unlisted_quietly_and_listed_again() {
+        let _lock = crate::core::test_lock::lock();
+        let _home = TempHome::new();
+        driver::reset();
+        let tree = tempfile::tempdir().unwrap();
+        let usb = plugged_sinden(tree.path());
+        let run = tempfile::tempdir().unwrap();
+        driver::fake::scenario(run.path(), &format!("guns=1:{}:joystick\n", usb.display()));
+        driver::set_test_plan(Some(driver::fake::plan(run.path())));
+        input_manager::init(Box::new(NoDevices));
+        assert_eq!(guns().len(), 1);
+        assert!(wait_until(WAIT, || !driver::guns().is_empty()));
+        let _ = run_posted();
+        let socket = run.path().join("run/sinden-driver.sock");
+        let state = |json: &str| {
+            driver::protocol_call(&socket, json);
+        };
+
+        state(r#"{"player":1,"state":"stopped","error":"cannot open the camera"}"#);
+        let mut toasts = Vec::new();
+        assert!(
+            wait_until(WAIT, || {
+                toasts.extend(run_posted());
+                guns().is_empty()
+            }),
+            "the gun is unlisted"
+        );
+        assert!(!has_sinden());
+        assert!(
+            !toasts.iter().any(|t| t.contains("disconnected")),
+            "{toasts:?}"
+        );
+
+        state(r#"{"player":1,"state":"starting"}"#);
+        assert!(
+            wait_until(WAIT, || {
+                let _ = run_posted();
+                has_sinden()
+            }),
+            "the gun is listed again"
+        );
+
+        input_manager::deinit();
+        driver::reset();
+        set_test_opener(None);
+        sysfs::set_test_root(None);
+    }
+
     #[test]
     fn other_devices_of_the_same_vendor_are_not_guns() {
         let _home = TempHome::new();

@@ -15,7 +15,8 @@
 //!   `SIGKILL` stops it).
 //!
 //! Each run appends its pid to `fake-runs` there. Two methods of its own:
-//! `fake_state` (`{"player":1,"state":"aimed_away"}`: a `state` event)
+//! `fake_state` (`{"player":1,"state":"aimed_away"}`: a `state` event,
+//! with an `error` for a gun whose driver stopped)
 //! and `fake_exit` (ends, status 1).
 
 use std::collections::BTreeMap;
@@ -112,6 +113,8 @@ struct Gun {
     player: u8,
     device: String,
     state: String,
+    /// Why the gun's driver stopped (`fake_state`'s `error`).
+    error: Option<String>,
 }
 
 struct Fake {
@@ -232,6 +235,7 @@ fn state(args: &[String], scenario: &str, config: String) -> Fake {
                 player,
                 device,
                 state: "aiming".to_owned(),
+                error: None,
             }
         })
         .collect();
@@ -295,7 +299,12 @@ fn gun_json(fake: &Fake, gun: &Gun) -> String {
         gun.player - 1
     );
     push_string(&mut out, &gun.state);
-    out.push_str(",\"error\":null,\"mode\":");
+    out.push_str(",\"error\":");
+    match &gun.error {
+        Some(error) => push_string(&mut out, error),
+        None => out.push_str("null"),
+    }
+    out.push_str(",\"mode\":");
     push_string(&mut out, mode(fake, gun.player));
     out.push_str(",\"device\":");
     push_string(&mut out, &gun.device);
@@ -383,8 +392,10 @@ fn serve(fake: &FakeRef, stream: UnixStream) {
                 let params = root.get("params");
                 let player = u8::try_from(params.get("player").get_int()).unwrap_or(0);
                 let state = params.string_member("state").unwrap_or_default();
+                let error = params.string_member("error");
                 let gun = f.guns.iter_mut().find(|g| g.player == player).map(|g| {
                     g.state = state;
+                    g.error = error;
                     g.clone()
                 });
                 if let Some(gun) = gun {
