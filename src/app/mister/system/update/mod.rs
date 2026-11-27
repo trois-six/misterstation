@@ -464,13 +464,12 @@ pub fn run_database(
     let (mut config, drives, mounts) = prepare(setup)?;
     config.databases = vec![section];
     let net;
-    let fetcher = match fetcher {
-        Some(f) => f,
-        None => {
-            net = fetch::NetFetcher::new(config.downloader_timeout, &config.http_proxy)
-                .map_err(UpdateError::Io)?;
-            &net
-        }
+    let fetcher = if let Some(f) = fetcher {
+        f
+    } else {
+        net = fetch::NetFetcher::new(config.downloader_timeout, &config.http_proxy)
+            .map_err(UpdateError::Io)?;
+        &net
     };
     let roots = setup.roots.clone();
     let map = move |p: &str| map_path(&roots, p);
