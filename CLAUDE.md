@@ -35,7 +35,10 @@ off**, plus a native integration of MiSTer's Linux system side (network,
 Bluetooth, controllers, updates including the Linux image...) so the user
 never needs Main_MiSTer's menu or its scripts. Limits: ES's files stay
 compatible (`es_systems.cfg`, `es_input.cfg`, `gamelist.xml`, collections,
-settings), and RetroPie themes render exactly as in ES. Research and
+settings), and RetroPie themes render as in ES: exactly with the software
+and GL renderers, while what the MiSTer's FPGA composes in hardware
+(videos, background layers) may differ by its filtering and rounding, as
+Batocera's GPU rendering does (owner's decision, 2026-11-27). Research and
 decisions: `docs/research/batocera/`, `docs/research/mister-system.md`.
 
 It runs in two modes, both first-class:
