@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:16:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T12:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -61,6 +61,20 @@ English output stays exactly ES's text[^decisions].
 * **Lookup order**: `:/locale/<Language>/misterstation.po`, then the short
   form (`fr_FR` → `fr`), through the resource lookup (home, exe dir, cwd):
   a user can drop a catalog in `~/.emulationstation/resources/locale/`.
+  The catalogs are plain files, not embedded in the binary: a binary
+  replaced alone keeps showing the new messages in English (the lookup
+  falls back to the msgid) until `resources/locale/<language>/` next to
+  it is replaced too, and a copy in `~/.emulationstation/resources/`
+  shadows the one next to the binary. On the MiSTer, `HOME` is the
+  installation folder (`/media/fat/misterstation`), so the two places are
+  `/media/fat/misterstation/.emulationstation/resources/locale/` and
+  `/media/fat/misterstation/resources/locale/`; `install.sh` and
+  `package-release.sh` ship the whole `resources/` folder. Every message
+  the sources pass to `tr` has its French translation, checked by the
+  test `every_source_message_is_translated_in_french`; the other
+  languages have only what Batocera or their extra file translates (the
+  messages of the Sinden driver's rows, NAVIGATE THE MENUS WITH A LIGHT
+  GUN and AIMED-AWAY DELAY among them, are French only).
 * **Contexts**: `tr_ctx(ctx, msgid)` answers the context's translation,
   else the plain one; a translation with a context also answers its plain
   msgid when no entry without context does (Batocera's rule).
