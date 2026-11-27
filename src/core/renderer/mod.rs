@@ -28,7 +28,7 @@ pub mod software;
 
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicU64, AtomicUsize, Ordering};
 
 use super::math::{Transform, Vec2, Vec2i};
 
@@ -122,6 +122,9 @@ pub trait GpuHandle {
 
 static TEXTURE_BYTES: AtomicUsize = AtomicUsize::new(0);
 
+/// The next [`Texture::id`].
+static NEXT_TEXTURE_ID: AtomicU64 = AtomicU64::new(1);
+
 /// A texture: the equivalent of a GL texture object. Pixels live in system
 /// RAM; a GPU backend uploads them on first use and caches its handle.
 ///
@@ -133,6 +136,8 @@ static TEXTURE_BYTES: AtomicUsize = AtomicUsize::new(0);
 /// until the backend uploads them ([`Texture::take_pending`]). The
 /// software renderer never releases: its RAM copy is the texture.
 pub struct Texture {
+    /// No other texture of the process has it ([`Texture::id`]).
+    id: u64,
     kind: TextureType,
     linear: bool,
     repeat: bool,
@@ -336,6 +341,7 @@ impl Texture {
             }
         };
         let tex = Texture {
+            id: NEXT_TEXTURE_ID.fetch_add(1, Ordering::Relaxed),
             kind,
             linear,
             repeat,
@@ -382,6 +388,15 @@ impl Texture {
 
     pub fn version(&self) -> u32 {
         self.version.get()
+    }
+
+    /// A number no other texture of the process has had or will have:
+    /// what tells two textures apart across frames where an address can
+    /// be reused once a texture is dropped (the software renderer's source
+    /// cache keeps what it drew from a texture with it and the
+    /// [`version`](Self::version)).
+    pub fn id(&self) -> u64 {
+        self.id
     }
 
     /// The texels in RAM: empty once released ([`is_released`](Self::is_released)).
@@ -783,6 +798,7 @@ impl Texture {
             Pixels::Alpha(_) => false,
         };
         let tex = Texture {
+            id: NEXT_TEXTURE_ID.fetch_add(1, Ordering::Relaxed),
             kind,
             linear,
             repeat,

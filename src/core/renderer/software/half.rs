@@ -445,7 +445,7 @@ impl SoftwareBackend {
                 &m.halved,
                 rects.rects(),
                 &bases[..rects.rects().len()],
-                Bands::new(&mut m.buf, &mut [], w, bounds, rows),
+                Bands::new(&mut m.buf, &mut [], w, bounds, rows, &self.sources),
             );
             if pixels >= parallel && self.helper.is_none() && !self.no_helper {
                 self.helper = super::Helper::spawn();

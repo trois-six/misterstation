@@ -1486,8 +1486,9 @@ fn bench_half_hypermax() {
     let shown = u32::try_from(HYPERMAX_WARM_FRAMES - 1 + n).expect("a few frames");
     assert_eq!(backend.half_frames_shown(), (shown, true));
     if n > 0 {
+        let (bytes, hits, fills) = backend.sources.stats();
         println!(
-            "half-size frame: {:.2} ms",
+            "half-size frame: {:.2} ms; source cache: {bytes} bytes, {hits} hits, {fills} fills",
             start.elapsed().as_secs_f64() * 1000.0
                 / f64::from(u32::try_from(n).expect("a few frames"))
         );

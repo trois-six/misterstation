@@ -33,11 +33,13 @@ mod half;
 mod layer_cache;
 mod linear;
 mod simd;
+mod source_cache;
 mod triangle;
 #[cfg(feature = "perf-stats")]
 use crate::core::perf_stats::{self, Timer};
 use layer_cache::{LayerCache, Pieces};
 pub(crate) use simd::{copy_pixels, copy_to_device};
+use source_cache::SourceCache;
 
 #[cfg(feature = "perf-stats")]
 thread_local! {
@@ -166,6 +168,8 @@ pub struct SoftwareBackend {
     no_helper: bool,
     /// The layers under an animation, kept while it runs.
     layers: LayerCache,
+    /// The sources of the turned images drawn again from frame to frame.
+    sources: SourceCache,
     /// Frames drawn (the prepare pass's frame numbers).
     frames: u64,
     /// MiSTer's FPGA compositor ([`VideoKey`]): the dirty part of the
@@ -215,6 +219,7 @@ impl SoftwareBackend {
             helper: None,
             no_helper: false,
             layers: LayerCache::default(),
+            sources: SourceCache::default(),
             frames: 0,
             key_scratch: Vec::new(),
             key_verts: Vec::new(),
@@ -248,6 +253,7 @@ impl Backend for SoftwareBackend {
         let frame_start = timer_start();
         let screen = Rect::new(0, 0, self.width, self.height);
         let mut dirty = DirtyRects::default();
+        self.sources.frame();
         // the frame does not hold `prev` (a frame drawn elsewhere was
         // shown: a half-size motion frame): nothing can be kept, nothing
         // drawn over it, the frame is repainted whole below (after the
@@ -341,7 +347,14 @@ impl Backend for SoftwareBackend {
                 list,
                 pieces.rects(),
                 pieces.bases(),
-                Bands::new(&mut self.frame, cache, self.width, bounds, rows),
+                Bands::new(
+                    &mut self.frame,
+                    cache,
+                    self.width,
+                    bounds,
+                    rows,
+                    &self.sources,
+                ),
             );
             if pixels >= parallel && self.helper.is_none() && !self.no_helper {
                 self.helper = Helper::spawn();
@@ -616,6 +629,7 @@ fn rasterize_area_into(
         top: area.y,
         prepare: false,
         built_mips: BUILT_MIPS_ONLY.get(),
+        sources: None,
     };
     for (i, (cmd, verts)) in list.iter().enumerate() {
         let clip = cmd.clip.intersect(&area);
@@ -963,17 +977,21 @@ struct Bands<'a> {
     /// [`Target::built_mips`] of the bands (read on the main thread, which
     /// builds the job; the helper draws bands too).
     built_mips: bool,
+    /// [`Target::sources`] of the bands.
+    sources: &'a SourceCache,
 }
 
 impl<'a> Bands<'a> {
     /// The rows of `bounds` in bands of `rows` rows; `cache` is empty or
-    /// laid out as `frame`.
+    /// laid out as `frame`; the turned images keep their sources in
+    /// `sources`.
     fn new(
         frame: &'a mut [u32],
         cache: &'a mut [u32],
         stride: i32,
         bounds: Rect,
         rows: i32,
+        sources: &'a SourceCache,
     ) -> Self {
         let (top, end) = (bounds.y, bounds.y + bounds.h);
         let range = (top * stride) as usize..(end * stride) as usize;
@@ -990,6 +1008,7 @@ impl<'a> Bands<'a> {
             rows,
             stride,
             built_mips: BUILT_MIPS_ONLY.get(),
+            sources,
         }
     }
 
@@ -1011,6 +1030,7 @@ impl<'a> Bands<'a> {
             top: self.top,
             prepare: false,
             built_mips: self.built_mips,
+            sources: Some(self.sources),
         };
         self.top += h;
         Some((t, cache_band))
@@ -1534,6 +1554,10 @@ struct Target<'a> {
     /// the levels already built are sampled, the base level when none is
     /// ([`BUILT_MIPS_ONLY`]).
     built_mips: bool,
+    /// Where turned images keep their sources from a frame to the next
+    /// ([`SourceCache`]): the bands of a frame's repaint, not the other
+    /// rasterizations.
+    sources: Option<&'a SourceCache>,
 }
 
 impl<'a> Target<'a> {
@@ -1546,6 +1570,7 @@ impl<'a> Target<'a> {
             top: 0,
             prepare: false,
             built_mips: BUILT_MIPS_ONLY.get(),
+            sources: None,
         }
     }
 
@@ -1573,6 +1598,7 @@ fn prepare(cmd: &ListCmd, v: &[Vertex], clip: Rect) {
         top: 0,
         prepare: true,
         built_mips: BUILT_MIPS_ONLY.get(),
+        sources: None,
     };
     draw_quads(&mut t, clip, cmd, v, None);
 }
@@ -6078,35 +6104,47 @@ mod tests {
         const UNTOUCHED: u32 = 0x1234_5678;
         let mut helper = Helper::spawn().expect("the helper thread");
         let mut cols = Columns::default();
-        for (name, list) in bench_scenes() {
+        let mut scenes = bench_scenes();
+        scenes.push(("rotated", bench_rotated_scene()));
+        for (name, list) in scenes {
             let full = rasterize(&list, w, h);
             for rows in [1, 7, band_rows(w), h] {
                 for threads in [1, 2] {
-                    let mut frame = vec![UNTOUCHED; (w * h) as usize];
-                    for &r in &rects {
-                        prepare_list(&list, r);
-                    }
-                    let bases = [Base::Draw; 3];
-                    let job = RenderJob::new(
-                        &list,
-                        &rects,
-                        &bases,
-                        Bands::new(&mut frame, &mut [], w, bounds, rows),
-                    );
-                    if threads == 2 {
-                        helper.run(&job, &mut cols);
-                    } else {
-                        job.run(&mut cols);
-                    }
-                    for y in 0..h {
-                        for x in 0..w {
-                            let i = (y * w + x) as usize;
-                            let want = if inside(x, y) { full[i] } else { UNTOUCHED };
-                            assert!(
-                                frame[i] == want,
-                                "{name}: {rows} rows, {threads} threads, ({x}, {y})"
-                            );
+                    // three frames: the turned images' sources are seen,
+                    // kept, then blended from the cache
+                    let mut sources = SourceCache::default();
+                    for frame_number in 0..3 {
+                        sources.frame();
+                        let mut frame = vec![UNTOUCHED; (w * h) as usize];
+                        for &r in &rects {
+                            prepare_list(&list, r);
                         }
+                        let bases = [Base::Draw; 3];
+                        let job = RenderJob::new(
+                            &list,
+                            &rects,
+                            &bases,
+                            Bands::new(&mut frame, &mut [], w, bounds, rows, &sources),
+                        );
+                        if threads == 2 {
+                            helper.run(&job, &mut cols);
+                        } else {
+                            job.run(&mut cols);
+                        }
+                        for y in 0..h {
+                            for x in 0..w {
+                                let i = (y * w + x) as usize;
+                                let want = if inside(x, y) { full[i] } else { UNTOUCHED };
+                                assert!(
+                                    frame[i] == want,
+                                    "{name}: {rows} rows, {threads} threads, frame {frame_number}, ({x}, {y})"
+                                );
+                            }
+                        }
+                    }
+                    if name == "rotated" {
+                        let (_, hits, fills) = sources.stats();
+                        assert!(hits > 0 && fills > 0, "{rows} rows: no source kept");
                     }
                 }
             }
@@ -6268,6 +6306,7 @@ mod tests {
             .unwrap_or(60);
         let mut helper = Helper::spawn().expect("the helper thread");
         let mut cols = Columns::default();
+        let sources = SourceCache::default();
         let mut frame = vec![0xFF00_0000; (w * h) as usize];
         // the earlier path (video opacity unknown, no alpha runs), then
         // the opaque video, then with the foreground's alpha runs
@@ -6288,7 +6327,7 @@ mod tests {
                         &list,
                         &rects,
                         &bases,
-                        Bands::new(&mut frame, &mut [], w, dirty, band_rows(w)),
+                        Bands::new(&mut frame, &mut [], w, dirty, band_rows(w), &sources),
                     );
                     if threads == 2 {
                         helper.run(&job, &mut cols);
@@ -6534,6 +6573,9 @@ mod tests {
     /// Times [`bench_rotated_scene`] drawn by the reference triangle loop
     /// and by `triangle::draw` (`cargo test --release bench_triangles --
     /// --ignored --nocapture`), and prints a hash of the frame.
+    /// `BENCH_SOURCE_CACHE=1`: `triangle::draw` keeps the sources of the
+    /// turned images from a frame to the next (`source_cache`; from the
+    /// third frame on, every turned image is blended from the cache).
     #[test]
     #[ignore]
     fn bench_triangles() {
@@ -6545,6 +6587,8 @@ mod tests {
             .unwrap_or(10);
         let only = std::env::var_os("BENCH_SPANS_ONLY").is_some();
         triangle::NO_AFFINE.set(std::env::var_os("BENCH_NO_AFFINE").is_some());
+        let cached = std::env::var_os("BENCH_SOURCE_CACHE").is_some();
+        let mut sources = SourceCache::default();
         let mut cols = Columns::default();
         let mut frames = [
             vec![0xFF20_4060; (w * h) as usize],
@@ -6557,11 +6601,14 @@ mod tests {
             }
             for _ in 0..n {
                 frame.fill(0xFF20_4060);
+                sources.frame();
                 let start = std::time::Instant::now();
                 for (cmd, verts) in list.iter() {
                     prepare(cmd, verts, cmd.clip);
                     let cols = (k == 1).then_some(&mut cols);
-                    draw_quads(&mut Target::new(frame, w), cmd.clip, cmd, verts, cols);
+                    let mut t = Target::new(frame, w);
+                    t.sources = (cached && k == 1).then_some(&sources);
+                    draw_quads(&mut t, cmd.clip, cmd, verts, cols);
                 }
                 times[k] += start.elapsed().as_secs_f64() * 1000.0 / f64::from(n);
             }
@@ -6583,6 +6630,40 @@ mod tests {
             times[0],
             times[1],
             times[0] / times[1]
+        );
+    }
+
+    /// [`bench_rotated_scene`] (Hypermax's turned layers) drawn from the
+    /// source cache is the frame drawn without it, over a background that
+    /// changes from a frame to the next: the frame the cache saw, the one
+    /// it filled and the ones blended from it.
+    #[test]
+    fn turned_layers_from_kept_sources_are_the_frame_drawn_without() {
+        let (w, h) = (1280, 720);
+        let list = bench_rotated_scene();
+        let mut cols = Columns::default();
+        let mut sources = SourceCache::default();
+        for f in 0..4u32 {
+            let mut frames = [0, 1].map(|_| {
+                (0..w * h)
+                    .map(|i| 0xFF00_0000 | (i as u32).wrapping_mul(0x9E37_79B9 ^ f) >> 8)
+                    .collect::<Vec<u32>>()
+            });
+            sources.frame();
+            for (k, frame) in frames.iter_mut().enumerate() {
+                for (cmd, verts) in list.iter() {
+                    prepare(cmd, verts, cmd.clip);
+                    let mut t = Target::new(frame, w);
+                    t.sources = (k == 1).then_some(&sources);
+                    draw_quads(&mut t, cmd.clip, cmd, verts, Some(&mut cols));
+                }
+            }
+            assert!(frames[0] == frames[1], "frame {f}");
+        }
+        let (bytes, hits, fills) = sources.stats();
+        assert!(
+            bytes > 0 && fills > 0 && hits >= fills,
+            "{hits} hits, {fills} fills"
         );
     }
 

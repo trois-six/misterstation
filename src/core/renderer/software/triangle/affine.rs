@@ -59,6 +59,7 @@ use super::{
     Blend, ListCmd, Raster, RowBounds, Sampler, Setup, Target, Texels, argb, bilinear, mul255, put,
     tinted,
 };
+use crate::core::renderer::software::source_cache::{Kept, Row};
 use crate::core::renderer::software::{OVER_CHUNK, Sources, over_span};
 
 /// Fraction bits of the stepped texel coordinates.
@@ -275,6 +276,110 @@ impl Raster<'_> {
     }
 }
 
+impl Raster<'_> {
+    /// The sources of a flat-colored textured triangle blended source-over
+    /// (`c` = `[r, g, b, a]`), as [`affine`](Self::affine) computes them,
+    /// into `kept` (see `source_cache`): for each row of the triangle's box,
+    /// its span and the source of each pixel of it (0 where the reference's
+    /// inside test leaves an edge pixel out). Out of line: the frame that
+    /// fills a slot only, not the loop drawing every frame.
+    #[inline(never)]
+    pub(super) fn affine_sources(
+        self,
+        kept: &mut Kept,
+        sm: &Sampler<'_>,
+        aff: &Affine,
+        c: [u32; 4],
+    ) {
+        let k = argb(c);
+        if k == u32::MAX {
+            self.sources_tinted(kept, sm, aff, Keep);
+        } else if c[..3] == [255; 3] {
+            self.sources_tinted(kept, sm, aff, Fade(c[3]));
+        } else {
+            self.sources_tinted(kept, sm, aff, Full(k));
+        }
+    }
+
+    fn sources_tinted<T: Tint>(self, kept: &mut Kept, sm: &Sampler<'_>, aff: &Affine, tint: T) {
+        if self.s.linear {
+            self.source_rows::<T, true>(kept, sm, aff, tint);
+        } else {
+            self.source_rows::<T, false>(kept, sm, aff, tint);
+        }
+    }
+
+    /// [`affine_rows`](Self::affine_rows) writing each pixel's source
+    /// instead of blending it.
+    fn source_rows<T: Tint, const LINEAR: bool>(
+        self,
+        kept: &mut Kept,
+        sm: &Sampler<'_>,
+        aff: &Affine,
+        tint: T,
+    ) {
+        let (s, bounds) = (self.s, self.bounds);
+        let inv = 1.0 / s.area;
+        let owned = s.owned();
+        let [sx, sy] = aff.step;
+        // the rows' spans first: the sources' buffer is sized once
+        kept.y0 = s.y0;
+        kept.rows.clear();
+        kept.rows.reserve_exact((s.y1 - s.y0) as usize);
+        let mut total = 0;
+        for py in s.y0..s.y1 {
+            let y = py as f32 + 0.5;
+            let (x0, x1, i0, i1) = match bounds {
+                Some(b) => {
+                    let (x0, x1) = b.row(f64::from(y), s.x0, s.x1);
+                    let (i0, i1) = b.inside(f64::from(y), x0, x1);
+                    (x0, x1, i0, i1)
+                }
+                None => (s.x0, s.x1, s.x0, s.x0),
+            };
+            let x1 = x1.max(x0);
+            kept.rows.push(Row {
+                x0,
+                i0,
+                i1,
+                x1,
+                at: total,
+                chunked: false,
+            });
+            total += (x1 - x0) as u32;
+        }
+        kept.px.clear();
+        kept.px.reserve_exact(total as usize);
+        kept.px.resize(total as usize, 0);
+        for (py, r) in (s.y0..).zip(&mut kept.rows) {
+            if r.x0 >= r.x1 {
+                continue;
+            }
+            let (x0, i0, i1, x1) = (r.x0, r.i0, r.i1, r.x1);
+            let out = &mut kept.px[r.at as usize..r.at as usize + (x1 - x0) as usize];
+            let y = py as f32 + 0.5;
+            let [u0, v0] = aff.start(x0, py);
+            let at = |px: i32| {
+                let n = i64::from(px - x0);
+                [u0 + n * sx, v0 + n * sy]
+            };
+            // the pixels near an edge: the reference's inside test
+            for px in (x0..i0).chain(i1..x1) {
+                out[(px - x0) as usize] = if s.weights(px as f32 + 0.5, y, inv, owned).is_some() {
+                    let [u, v] = at(px);
+                    tint.apply(sample::<LINEAR>(sm, u, v))
+                } else {
+                    0
+                };
+            }
+            if i0 < i1 {
+                let span = &mut out[(i0 - x0) as usize..(i1 - x0) as usize];
+                r.chunked = interior_sources::<T, LINEAR>(sm, tint, span, at(i0), [sx, sy]);
+            }
+        }
+    }
+}
+
 /// The texel at fixed-point coordinates `(u, v)` (`FRAC` fraction bits), as
 /// `0xAARRGGBB`: `GL_LINEAR` (half a texel off, 24.8) or the texel
 /// containing them.
@@ -366,6 +471,81 @@ fn interior<T: Tint, const LINEAR: bool>(
         put(d, tint.apply(sample::<LINEAR>(sm, u, v)), src_over, cmd);
         u += su;
         v += sv;
+    }
+}
+
+/// Whether the taps of a span of `len` pixels from the coordinates `uv`,
+/// stepping by `step`, all read texels inside the level: the texel rows
+/// and columns the span's ends read (so all of it: the coordinates are
+/// monotonic along a row).
+#[inline(always)]
+fn reads_inside<const LINEAR: bool>(
+    sm: &Sampler<'_>,
+    [u, v]: [i64; 2],
+    [su, sv]: [i64; 2],
+    len: usize,
+) -> bool {
+    let n = len as i64 - 1;
+    let range = |a: i64, b: i64, size: i32| {
+        let (lo, hi) = if LINEAR {
+            let (a, b) = (fixed_linear(a) >> 8, fixed_linear(b) >> 8);
+            (a.min(b), a.max(b) + 1)
+        } else {
+            let (a, b) = ((a >> FRAC) as i32, (b >> FRAC) as i32);
+            (a.min(b), a.max(b))
+        };
+        lo >= 0 && hi < size
+    };
+    range(u, u + n * su, sm.w) && range(v, v + n * sv, sm.h)
+}
+
+/// The sources [`interior`] blends source-over, written into `out`;
+/// returns whether it blends them in chunks ([`over_span`]) rather than
+/// one by one.
+#[inline(always)]
+fn interior_sources<T: Tint, const LINEAR: bool>(
+    sm: &Sampler<'_>,
+    tint: T,
+    out: &mut [u32],
+    [u, v]: [i64; 2],
+    [su, sv]: [i64; 2],
+) -> bool {
+    if let Texels::Rgba(p) = &sm.texels
+        && reads_inside::<LINEAR>(sm, [u, v], [su, sv], out.len())
+    {
+        let src = Stepped {
+            texels: p,
+            w: sm.w as usize,
+            tint,
+            at: [u, v],
+            step: [su, sv],
+        };
+        if LINEAR {
+            write_sources(out, Linear(src));
+        } else {
+            write_sources(out, Nearest(src));
+        }
+        return true;
+    }
+    let (mut u, mut v) = (u, v);
+    for o in out {
+        *o = tint.apply(sample::<LINEAR>(sm, u, v));
+        u += su;
+        v += sv;
+    }
+    false
+}
+
+/// The sources of `src`, in order, into `out` ([`over_span`]'s order: a
+/// chunk at a time, then one by one).
+#[inline(always)]
+fn write_sources(out: &mut [u32], mut src: impl Sources) {
+    let (chunks, rest) = out.as_chunks_mut::<OVER_CHUNK>();
+    for c in chunks {
+        *c = src.chunk();
+    }
+    for o in rest {
+        *o = src.one();
     }
 }
 

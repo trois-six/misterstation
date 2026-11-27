@@ -31,6 +31,7 @@
 //!   blended source-over, changes no pixel ([`blend`] returns on alpha
 //!   0): it is skipped.
 
+use super::source_cache::{self, Back, Key, SourceCache, Take};
 use super::{
     Blend, ListCmd, Rect, Sampler, Target, Texels, TextureType, Vertex, argb, bilinear, blend,
     math, modulate, mul255, over, rgba, span, with_sampler,
@@ -126,6 +127,11 @@ impl<'a> Setup<'a> {
             footprint: du.max(dv),
             linear,
         })
+    }
+
+    /// The pixels of the bounding box (clipped).
+    fn pixels(&self) -> i64 {
+        i64::from(self.x1 - self.x0) * i64::from(self.y1 - self.y0)
     }
 
     /// The fill rule's edge ownership: top-left, so adjacent triangles
@@ -353,17 +359,49 @@ pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vert
         // the pixels as they are
         return;
     }
-    let bounds = RowBounds::new(&s);
     let c = s.cols[0];
+    // a source-over image of one flat color, large enough: its sources may
+    // be kept from a frame to the next (see `source_cache`)
+    let cache = target.sources.filter(|_| {
+        (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+            && s.cols[1] == c
+            && s.cols[2] == c
+            && s.pixels() >= source_cache::MIN_PIXELS
+    });
+    #[cfg(test)]
+    let cache = cache.filter(|_| !NO_AFFINE.get());
     with_sampler(cmd, s.footprint, false, target.built_mips, |sampler| {
+        let mut fill = None;
+        if let (Some(cache), Some(sm)) = (cache, sampler) {
+            match kept_sources(target, cache, &s, cmd, sm) {
+                Take::Hit(()) => return,
+                Take::Fill(kept) => fill = Some((cache, kept)),
+                Take::Draw => {}
+            }
+        }
+        let bounds = RowBounds::new(&s);
         let r = Raster {
             s: &s,
             bounds: bounds.as_ref(),
             cmd,
         };
         if let (Some(sm), Some(aff)) = (sampler, affine_of(&s, bounds.as_ref(), sampler)) {
-            r.affine(target, sm, &aff, c);
-        } else if s.cols[1] == c && s.cols[2] == c && c[1] == c[0] && c[2] == c[0] {
+            match fill {
+                // the sources computed into the cache, then blended from
+                // there as the next frames will
+                Some((cache, mut kept)) => {
+                    r.affine_sources(&mut kept, sm, &aff, c);
+                    kept.blend(target);
+                    cache.give_back(kept, Back::Kept);
+                }
+                None => r.affine(target, sm, &aff, c),
+            }
+            return;
+        }
+        if let Some((cache, kept)) = fill {
+            cache.give_back(kept, Back::Plain);
+        }
+        if s.cols[1] == c && s.cols[2] == c && c[1] == c[0] && c[2] == c[0] {
             r.textured(target, sampler, Gray::new(c));
         } else {
             r.textured(
@@ -373,6 +411,48 @@ pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vert
             );
         }
     });
+}
+
+/// The triangle `s` of `cmd`, sampled from `sm`, blended from the sources
+/// kept in `cache` when they are there (`Hit`), or the buffers to compute
+/// them into (`Fill`). Out of line: the loops of the triangles that are
+/// not kept stay as they were.
+#[inline(never)]
+fn kept_sources(
+    target: &mut Target<'_>,
+    cache: &SourceCache,
+    s: &Setup<'_>,
+    cmd: &ListCmd,
+    sm: &Sampler<'_>,
+) -> Take<()> {
+    let Some(key) = source_key(s, cmd, sm) else {
+        return Take::Draw;
+    };
+    match cache.take(&key) {
+        Take::Hit(kept) => {
+            kept.blend(target);
+            cache.give_back(kept, Back::Kept);
+            Take::Hit(())
+        }
+        Take::Fill(kept) => Take::Fill(kept),
+        Take::Draw => Take::Draw,
+    }
+}
+
+/// What the sources of the triangle `s` of `cmd`, sampled from `sm`, depend
+/// on (see `source_cache`): `None` without a texture.
+fn source_key(s: &Setup<'_>, cmd: &ListCmd, sm: &Sampler<'_>) -> Option<Key> {
+    let tex = cmd.texture.as_ref()?;
+    let flags = u32::from(s.linear)
+        | u32::from(sm.repeat) << 1
+        | u32::from(matches!(sm.texels, Texels::Alpha(_))) << 2;
+    Some(Key::new(
+        s.t,
+        [s.x0, s.x1, s.y0, s.y1],
+        (tex.id(), tex.version()),
+        [sm.w, sm.h],
+        flags,
+    ))
 }
 
 /// The affine stepping of a textured triangle of one flat color (see
