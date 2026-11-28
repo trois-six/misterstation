@@ -307,9 +307,11 @@ extern "C" fn flush_at_exit() {
     flush();
 }
 
-/// Starts the frame log when `MISTERSTATION_PERF_LOG` is set (call once,
+/// Starts the frame log when `MISTERSTATION_PERF_LOG` is set, and the
+/// display list census when `MISTERSTATION_PERF_CENSUS` is (call once,
 /// from the main thread, before the first frame).
 pub fn init() {
+    census_init();
     let Some(path) = std::env::var_os(LOG_ENV) else {
         return;
     };
@@ -469,8 +471,235 @@ pub fn frame_end(cmds: usize, verts: usize) {
     });
 }
 
+/// Environment variable naming the display list census
+/// ([`census`]).
+pub const CENSUS_ENV: &str = "MISTERSTATION_PERF_CENSUS";
+
+static CENSUS: AtomicBool = AtomicBool::new(false);
+
+thread_local! {
+    static CENSUS_OUT: RefCell<Option<std::io::BufWriter<File>>> = const { RefCell::new(None) };
+}
+
+fn census_init() {
+    let Some(path) = std::env::var_os(CENSUS_ENV) else {
+        return;
+    };
+    let Ok(file) = File::create(&path) else {
+        log::error!("perf-stats: cannot create {}", path.to_string_lossy());
+        return;
+    };
+    let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
+    let _ = writeln!(
+        out,
+        "# misterstation display list census v1\n\
+         # F frame t_us cmds video_key_cmd border(l,t,r,b or -)\n\
+         # per command: i prim tex_id tex_version tex_w tex_h kind(R/A/-) linear repeat smooth \
+         src dst clip(x,y,w,h) bounds(x,y,w,h) verts x0 y0 x1 y1 shape_hash nshape_hash \
+         tex_hash rgb_hash alpha_min alpha_max angle_deg u0 v0 u1 v1 opaque"
+    );
+    // written out when its buffer fills, by `flush` and, at exit, by the
+    // thread-local's destructor (`BufWriter`'s drop), as the frame log
+    CENSUS_OUT.with(|c| *c.borrow_mut() = Some(out));
+    CENSUS.store(true, Ordering::Relaxed);
+}
+
+/// FNV-1a over 32-bit words.
+#[derive(Clone, Copy)]
+struct Fnv(u64);
+
+impl Fnv {
+    const fn new() -> Self {
+        Self(0xcbf2_9ce4_8422_2325)
+    }
+
+    fn add(&mut self, w: u32) {
+        for b in w.to_le_bytes() {
+            self.0 ^= u64::from(b);
+            self.0 = self.0.wrapping_mul(0x0100_0000_01b3);
+        }
+    }
+}
+
+/// What the census records of a command's vertices.
+struct VertexSummary {
+    /// Bounds of the positions (screen space).
+    pos: [f32; 4],
+    /// Bounds of the texture coordinates.
+    tex: [f32; 4],
+    /// Positions relative to the bounds' corner, in sixteenths of a pixel
+    /// (a translation keeps it).
+    shape: u64,
+    /// Positions relative to the bounds, in 4096ths of their size (a scale
+    /// keeps it too).
+    nshape: u64,
+    /// Texture coordinates.
+    texh: u64,
+    /// Colors without their alpha.
+    rgb: u64,
+    alpha: (u32, u32),
+    /// Angle of the first quad's top edge (or the first line), degrees.
+    angle: f32,
+}
+
+impl VertexSummary {
+    fn of(kind: crate::core::renderer::Primitive, verts: &[crate::core::renderer::Vertex]) -> Self {
+        let bounds = |f: &dyn Fn(&crate::core::renderer::Vertex) -> (f32, f32)| {
+            verts
+                .iter()
+                .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, v| {
+                    let (x, y) = f(v);
+                    [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
+                })
+        };
+        let pos = bounds(&|v| (v.pos.x, v.pos.y));
+        let tex = bounds(&|v| (v.tex.x, v.tex.y));
+        let (w, h) = ((pos[2] - pos[0]).max(1e-6), (pos[3] - pos[1]).max(1e-6));
+        let (mut shape, mut nshape, mut texh, mut rgb) =
+            (Fnv::new(), Fnv::new(), Fnv::new(), Fnv::new());
+        let mut alpha = (255, 0);
+        for v in verts {
+            let (dx, dy) = (v.pos.x - pos[0], v.pos.y - pos[1]);
+            shape.add((dx * 16.0).round() as i32 as u32);
+            shape.add((dy * 16.0).round() as i32 as u32);
+            nshape.add((dx / w * 4096.0).round() as i32 as u32);
+            nshape.add((dy / h * 4096.0).round() as i32 as u32);
+            texh.add(v.tex.x.to_bits());
+            texh.add(v.tex.y.to_bits());
+            rgb.add(v.col >> 8);
+            alpha = (alpha.0.min(v.col & 0xFF), alpha.1.max(v.col & 0xFF));
+        }
+        let edge = match kind {
+            crate::core::renderer::Primitive::TriangleStrip if verts.len() >= 3 => {
+                Some((verts[0].pos, verts[2].pos))
+            }
+            _ if verts.len() >= 2 => Some((verts[0].pos, verts[1].pos)),
+            _ => None,
+        };
+        Self {
+            pos,
+            tex,
+            shape: shape.0,
+            nshape: nshape.0,
+            texh: texh.0,
+            rgb: rgb.0,
+            alpha,
+            angle: edge.map_or(0.0, |(a, b)| (b.y - a.y).atan2(b.x - a.x).to_degrees()),
+        }
+    }
+}
+
+/// One census line: `i`-th command `cmd` with its vertices `verts` (see
+/// [`census_init`]'s header for the columns).
+fn census_cmd(
+    out: &mut impl Write,
+    i: usize,
+    cmd: &crate::core::renderer::ListCmd,
+    verts: &[crate::core::renderer::Vertex],
+) {
+    use crate::core::renderer::{Primitive, TextureType};
+    let s = VertexSummary::of(cmd.kind, verts);
+    let prim = if cmd.kind == Primitive::Lines {
+        'L'
+    } else {
+        'S'
+    };
+    let _ = write!(out, "{i}\t{prim}\t");
+    match cmd.texture.as_ref() {
+        Some(t) => {
+            let kind = if t.kind() == TextureType::Alpha {
+                'A'
+            } else {
+                'R'
+            };
+            let _ = write!(
+                out,
+                "{}\t{}\t{}\t{}\t{kind}\t{}\t{}\t",
+                t.id(),
+                cmd.tex_version,
+                t.width(),
+                t.height(),
+                u8::from(t.linear()),
+                u8::from(t.repeat()),
+            );
+        }
+        None => {
+            let _ = write!(out, "0\t0\t0\t0\t-\t0\t0\t");
+        }
+    }
+    let (c, b) = (cmd.clip, cmd.bounds);
+    let [x0, y0, x1, y1] = s.pos;
+    let [u0, v0, u1, v1] = s.tex;
+    let _ = writeln!(
+        out,
+        "{}\t{:?}\t{:?}\t{},{},{},{}\t{},{},{},{}\t{}\t{x0:.3}\t{y0:.3}\t{x1:.3}\t{y1:.3}\t\
+         {:016x}\t{:016x}\t{:016x}\t{:016x}\t{}\t{}\t{:.2}\t{u0:.4}\t{v0:.4}\t{u1:.4}\t{v1:.4}\t{}",
+        u8::from(cmd.smooth),
+        cmd.src,
+        cmd.dst,
+        c.x,
+        c.y,
+        c.w,
+        c.h,
+        b.x,
+        b.y,
+        b.w,
+        b.h,
+        verts.len(),
+        s.shape,
+        s.nshape,
+        s.texh,
+        s.rgb,
+        s.alpha.0,
+        s.alpha.1,
+        s.angle,
+        u8::from(cmd.texture.as_ref().is_some_and(|t| t.is_opaque())),
+    );
+}
+
+/// `MISTERSTATION_PERF_CENSUS=path`: the whole display list of every
+/// presented frame (`presented`), one line per command, for the layered
+/// composition census (`tools/layer-census`, see
+/// `docs/research/mister-fpga-layered-composition.md`). Per command, what
+/// tells its change from a frame to the next: the texture object and
+/// version, the bounds of its vertices and texture coordinates, hashes of
+/// the vertex positions relative to those bounds (a translation keeps
+/// them), relative to the bounds' size (a scale keeps them too), of the
+/// texture coordinates and of the colors without their alpha, the
+/// alpha's range and the angle of the first quad's top edge. Nothing is
+/// done when the variable is unset (one relaxed load per frame).
+pub fn census(list: &crate::core::renderer::DisplayList, presented: bool) {
+    if !CENSUS.load(Ordering::Relaxed) || !presented {
+        return;
+    }
+    let n = FRAME.load(Ordering::Relaxed);
+    let t = clock_us(libc::CLOCK_REALTIME);
+    CENSUS_OUT.with(|c| {
+        let mut c = c.borrow_mut();
+        let Some(out) = c.as_mut() else { return };
+        let key = list
+            .video_key()
+            .map_or(-1, |k| i64::try_from(k.cmd).unwrap_or(-1));
+        let _ = write!(out, "F\t{n}\t{t}\t{}\t{key}\t", list.len());
+        let _ = match list.frame_border() {
+            Some(b) => writeln!(out, "{},{},{},{}", b.left, b.top, b.right, b.bottom),
+            None => writeln!(out, "-"),
+        };
+        for (i, (cmd, verts)) in list.iter().enumerate() {
+            census_cmd(out, i, cmd, verts);
+        }
+    });
+}
+
 /// Writes the buffered frame lines out.
 pub fn flush() {
+    let _ = CENSUS_OUT.try_with(|c| {
+        if let Ok(mut c) = c.try_borrow_mut()
+            && let Some(out) = c.as_mut()
+        {
+            let _ = out.flush();
+        }
+    });
     let _ = LOG.try_with(|l| {
         if let Ok(mut l) = l.try_borrow_mut()
             && let Some(log) = l.as_mut()
@@ -526,5 +755,72 @@ mod tests {
         let second = read_counter(Some(&fd));
         assert!(second >= first);
         // dropping the `OwnedFd` closes the counter
+    }
+
+    #[test]
+    fn census_lines_describe_a_command_and_keep_their_hashes_under_a_translation() {
+        use crate::core::math::Vec2;
+        use crate::core::renderer::{Blend, DisplayList, DrawCmd, Primitive, Rect, Vertex};
+        // an untextured quad as ES's strip: top-left, bottom-left,
+        // top-right, bottom-right; alpha 0x80 and 0x40
+        let quad = |x: f32| {
+            let v = |px, py, a: u32| {
+                Vertex::new(Vec2::new(px, py), Vec2::new(0.0, 0.0), 0x1020_3000 | a)
+            };
+            vec![
+                v(x, 10.0, 0x80),
+                v(x, 30.0, 0x80),
+                v(x + 40.0, 10.0, 0x40),
+                v(x + 40.0, 30.0, 0x80),
+            ]
+        };
+        let line = |x: f32| {
+            let cmd = DrawCmd {
+                kind: Primitive::TriangleStrip,
+                verts: quad(x),
+                texture: None,
+                tex_version: 0,
+                src: Blend::SrcAlpha,
+                dst: Blend::OneMinusSrcAlpha,
+                clip: Rect::new(0, 0, 640, 480),
+                bounds: Rect::new(4, 9, 42, 22),
+                smooth: false,
+            };
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (c, v) = list.iter().next().unwrap();
+            let mut out = Vec::new();
+            census_cmd(&mut out, 3, c, v);
+            String::from_utf8(out).unwrap()
+        };
+        let a = line(5.0);
+        let f: Vec<&str> = a.trim_end().split('\t').collect();
+        // the columns the census tool reads (tools/layer-census)
+        assert_eq!(f.len(), 31, "{a}");
+        assert_eq!(
+            &f[..12],
+            [
+                "3",
+                "S",
+                "0",
+                "0",
+                "0",
+                "0",
+                "-",
+                "0",
+                "0",
+                "0",
+                "SrcAlpha",
+                "OneMinusSrcAlpha"
+            ]
+        );
+        assert_eq!((f[12], f[13], f[14]), ("0,0,640,480", "4,9,42,22", "4"));
+        assert_eq!(&f[15..19], ["5.000", "10.000", "45.000", "30.000"]);
+        assert_eq!((f[23], f[24], f[25]), ("64", "128", "0.00"));
+        assert_eq!(f[30], "0");
+        // moved: the same shapes, colors and texture coordinates
+        let b = line(105.5);
+        let g: Vec<&str> = b.trim_end().split('\t').collect();
+        assert_eq!(g[15], "105.500");
+        assert_eq!(&f[19..23], &g[19..23]);
     }
 }
