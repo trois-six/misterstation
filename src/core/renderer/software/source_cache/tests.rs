@@ -467,6 +467,12 @@ fn kept_sources_stay_within_the_cap() {
     };
     let mut on = SoftwareBackend::new(w, h, Box::new(Shows { half: false }));
     let mut off = SoftwareBackend::new(w, h, Box::new(Shows { half: false }));
+    // one thread: with the helper, a band can find a slot the other band
+    // is filling and fill it a frame later, so the count of fills would
+    // depend on the threads' timing (the two-thread cases are
+    // `kept_sources_draw_what_the_stepped_loop_draws_in_bands_on_two_threads`)
+    on.no_helper = true;
+    off.no_helper = true;
     off.sources.switch_off();
     let mut prev = DisplayList::new();
     let mut fills = vec![];
