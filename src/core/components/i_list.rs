@@ -705,6 +705,50 @@ mod tests {
         assert_eq!(l.list.scroll_tier_accumulator, 0);
     }
 
+    /// The moves of a slow list (the system view's carousel, 7 systems
+    /// looping) for a key held `hold` ms, the main loop starting a frame
+    /// every `frame` ms from the press on, the frame before the press
+    /// having started `before` ms before it. ES's loop parses the events
+    /// before its update: the press's update counts the `before` ms, and
+    /// the frame that parses the release runs no stepping update.
+    fn carousel_after_a_hold(before: i32, frame: i32, hold: i32) -> i32 {
+        let mut l = TestList::new(7, &LIST_SCROLL_STYLE_SLOW, ListLoopType::AlwaysLoop);
+        l.list_input(1);
+        l.list_update(before);
+        let mut start = frame;
+        while start < hold {
+            l.list_update(frame);
+            start += frame;
+        }
+        l.list_input(0);
+        l.list.cursor
+    }
+
+    #[test]
+    fn a_hold_of_2500_ms_on_the_carousel_ends_on_a_frame_race() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        // moves at 0, 500 ms, then every 200 ms: the 12th at exactly 2500 ms
+        // of updates, which a 2.5 s hold reaches or not depending on where
+        // the frames fall (the board's 2026-11-28 campaign: Super Nintendo,
+        // the 5th system, after 11 moves; All Games, the 6th, after 12)
+        assert_eq!(carousel_after_a_hold(0, 50, 2500), 11 % 7);
+        assert_eq!(carousel_after_a_hold(10, 16, 2500), 12 % 7);
+        assert_eq!(carousel_after_a_hold(20, 33, 2500), 11 % 7);
+        assert_eq!(carousel_after_a_hold(30, 33, 2500), 12 % 7);
+        // 2.4 s: 100 ms from the moves on each side, 11 moves for any
+        // frame up to 100 ms
+        for frame in [16, 17, 20, 25, 33, 40, 50, 67, 84, 100] {
+            for before in [0, 1, 8, 16, 17, 33, 50, 99] {
+                assert_eq!(
+                    carousel_after_a_hold(before, frame, 2400),
+                    11 % 7,
+                    "{before} ms before, frames of {frame} ms"
+                );
+            }
+        }
+    }
+
     #[test]
     fn pause_at_end_loops_only_single_steps_at_tier_0() {
         let _lock = crate::core::test_lock::lock();
