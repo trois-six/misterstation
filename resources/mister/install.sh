@@ -8,6 +8,8 @@
 #   mister/misterstation.sh    launcher
 #   misterstation-menu.rbf     MiSTerStation's menu core (optional; built
 #                              from the misterstation-menu repository)
+#   tools/convert_videos.py    the video conversion tool, run on a computer
+#                              over the SD card (docs/video-conversion.md)
 #
 # Options:
 #   --autostart   start MiSTerStation at boot (user-startup.sh)
@@ -40,6 +42,11 @@ fi
 mkdir -p "$MS_DIR" "$ES_HOME" /media/fat/Scripts
 install -m 0755 "$SRC/misterstation" "$MS_DIR/misterstation"
 [ -d "$SRC/resources" ] && cp -r "$SRC/resources" "$MS_DIR/"
+# Run on a computer, not on the MiSTer: installed where the card shows it.
+if [ -f "$SRC/tools/convert_videos.py" ]; then
+	mkdir -p "$MS_DIR/tools"
+	install -m 0755 "$SRC/tools/convert_videos.py" "$MS_DIR/tools/convert_videos.py"
+fi
 # The menu core, loaded by MiSTerStation itself (never as menu.rbf); a
 # release without it keeps the one installed.
 if [ -f "$SRC/misterstation-menu.rbf" ]; then

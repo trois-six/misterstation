@@ -7,7 +7,9 @@
 #     The DE10-Nano release, laid out as resources/mister/install.sh
 #     expects: misterstation (the armv7-unknown-linux-musleabihf binary),
 #     resources/ (without resources/mister/), mister/es_systems.cfg,
-#     mister/misterstation.sh, install.sh and, when given, the menu core
+#     mister/misterstation.sh, install.sh, tools/convert_videos.py (the
+#     video conversion tool users run on their computer, see
+#     docs/video-conversion.md) and, when given, the menu core
 #     misterstation-menu.rbf (built from the misterstation-menu
 #     repository; install.sh keeps the installed one when it is absent).
 #
@@ -71,6 +73,8 @@ if [ "$kind" = mister ]; then
   install -m 0644 resources/mister/es_systems.cfg "$dir/mister/es_systems.cfg"
   install -m 0755 resources/mister/misterstation.sh "$dir/mister/misterstation.sh"
   install -m 0755 resources/mister/install.sh "$dir/install.sh"
+  mkdir -p "$dir/tools"
+  install -m 0755 tools/convert-videos/convert_videos.py "$dir/tools/convert_videos.py"
   if [ -n "$rbf" ]; then
     install -m 0644 "$rbf" "$dir/misterstation-menu.rbf"
   fi
