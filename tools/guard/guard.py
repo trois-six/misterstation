@@ -193,10 +193,12 @@ def compare(spec, base, current):
     baseline does not have is then new); "up": higher is better (a
     floor). `tolerance` is relative (0.01: 1 %); `slack` an absolute
     difference below which nothing counts (the jitter of small measures)."""
-    tol = spec.get("tolerance", 0)
     slack = spec.get("slack", 0)
     worse, better = [], []
     for key in sorted(set(base) | set(current)):
+        # `key_tolerance`: a wider tolerance for the measures that move with
+        # the code's layout alone
+        tol = spec.get("key_tolerance", {}).get(key, spec.get("tolerance", 0))
         b, c = base.get(key), current.get(key)
         if spec["direction"] == "down":
             if b is None and spec.get("new_ok") and c is not None:
@@ -512,11 +514,15 @@ def guard_idle(args):
 # Two builds of the same code differ by up to 0.5 %, and two runs of the
 # same binary by up to ~2,000 instructions (allocator and hash state): 1 %
 # and 1,000 instructions.
+# `video_update/argb` (about 170,000 instructions, its loop a few dozen
+# instructions a pixel) moves by up to 2 % with the layout of code it does
+# not use (2026-11-21 to 11-28: 171,880, 175,131, 171,970, 169,314, 172,059
+# with no video code changed): 3 % for it (owner's decision, 2026-11-28).
 # A bench new to `BENCHES` is reported as new until the baseline is
 # refreshed on the integrator's machine (counts compare only from the same
 # qemu).
 INSN_SPEC = {"direction": "down", "tolerance": 0.01, "slack": 1000, "unit": "ARMv7 instructions per frame",
-             "new_ok": True}
+             "new_ok": True, "key_tolerance": {"video_update/argb": 0.03}}
 
 
 def count_qemu(cmd, env):

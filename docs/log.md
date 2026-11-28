@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-28
+* **Update**: [development guide](development.md) "Regression guards": the instruction guard's tolerance is 3 % for `video_update/argb`, whose count moves with the layout of code it does not use (owner's decision).
 * **Update**: [backend notes](porting/backend-native.md) "Kept box averages of still images" (new): the half-size motion frames keep, per texture drawn at two texels a pixel on texel corners in two frames in a row, the 2x2 box averages of the texel pairs it samples (texture space: parity and window, keyed by `Texture::id`, version and level), computed before the bands and read by the box filter instead of the texels: the same pixels bit for bit (frame hashes, characterization tests with updates, a replaced texture, odd moves, clips, bands, a Sinden border and partial repaints), a 6.2 MB fixed cap and 64x64-pixel minimum, freed with the half-size buffer; Hypermax's steady half-size frame 26.6 M to 21.3 M ARMv7 instructions (-19.6 %), `half/batocera slide` -12.5 %; the review's ranked item 2 marked done.
 
 ## 2026-11-27
