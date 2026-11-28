@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T14:45:35Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T17:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -87,6 +87,12 @@ sources:
   - id: es-reference
     resource: /es-reference.md
     title: Reference comparison (theme sweep, MiSTer pass)
+  - id: es-ilist
+    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/IList.h
+    title: EmulationStation IList.h
+  - id: es-detailed-view
+    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/DetailedGameListView.cpp
+    title: EmulationStation DetailedGameListView.cpp
 ---
 
 # Native platform backend
@@ -2195,6 +2201,69 @@ upper end) or compute-bound; the first frame that keeps an overlay
 pays its 2 MB of fresh pages (about 500 page faults, 10 to 15 ms on the
 board by the layer cache's measurements) once per motion.
 
+#### carbon's list phase in the board's before/after runs (2026-11-28 check)
+
+The board's interleaved runs of af6c3b84 ("cache") and c6295625 ("box",
+this change), `frun.sh` at 1920x1080 on the menu core, differed on
+carbon's list phase in both passes: "cache" presented about 140 frames,
+something scrolling about 20 frames a second for 6 s, "box" about 62
+frames, 2 s of scrolling. Hypermax and carbon-batocera did not differ.
+The change altered no behavior: the two builds were not on the same game
+list.
+
+- **The carousel stopped on another system.** `frun.sh` holds Right
+  2.5 s on the system view. The carousel uses ES's slow scroll tiers
+  (`LIST_SCROLL_STYLE_SLOW`[^es-ilist]): a move at the press, one at
+  500 ms, then one every 200 ms, so its 12th move falls at exactly
+  2,500 ms of updates. ES's loop parses the events before its update, so
+  the updates a hold gets run from the frame before the press to the
+  last frame that started before the release: a 2.5 s hold makes the
+  12th move or not depending on where the frames fall. The sweep's home
+  has seven systems (Arcade, Mega Drive, NES, PlayStation, Super
+  Nintendo, All Games, Favorites, checked on the PC): 11 moves end on
+  Super Nintendo (12 games), 12 moves on All Games (60). The carousel's
+  settled 1080p frame shows it: 4,336,687 pixels drawn in both "cache"
+  runs and in the earlier build's run (hm-after), 4,342,363 in both
+  "box" runs. The frames are paced on the menu core's refresh and each
+  build's frame costs repeat from run to run, so each build fell on the
+  same side every time; any change of the frame times can move it.
+- **What scrolled was the description.** On Super Nintendo the held Down
+  reaches the last game after about 1.6 s (a move every 114 ms) and the
+  list stops there (`LIST_PAUSE_AT_END`); that game's description is
+  three paragraphs long. On All Games the hold ends on the 19th game,
+  whose description overflows its box by about 32 pixels. The "scrolling"
+  after the release is the description's auto-scroll (one pixel every
+  50 ms: 20 frames a second): 6 s and more for the long one, 1.6 s then
+  a 3 s wait and a reset for the short one.
+- **The 5 s with nothing moving after the release** are ES's
+  `DESCRIPTION_SCROLL_DELAY` (5,000 ms[^es-detailed-view]): the release
+  stops the list (`stopScrolling`, a STOPPED cursor event), which updates
+  the info panel and resets the description's container. Not the input
+  path.
+- **On the PC** the box averages are never used (only the menu core
+  shows half-size frames), so both builds run the same code there.
+  Under Xvfb at 1920x1080 with the software renderer, the board's
+  sequence (`frun.sh`'s keys, `xdotool keydown` / `keyup`) on a loaded
+  development machine: af6c3b84 landed on All Games, and its list phase
+  then showed "box"'s pattern (the hold stepping through the release,
+  the description scrolling about 1.6 s, its reset 3 s later). Repeated
+  2.5 s holds of the same binary landed on several systems (af6c3b84:
+  All Games 3, Super Nintendo 2, Mega Drive, Arcade, Favorites over 8
+  runs; c6295625: All Games 5, PlayStation 1 over 6): with frames up to
+  1.3 s long under that load the PC cannot show the board's timings, only
+  that the system a hold ends on is a matter of time, not of build.
+- **Fixed in the harness.** The sweep's MiSTer pass now holds its keys
+  2.4 s (`HOLD` in `tools/theme-sweep/theme_sweep.py`): 100 ms from the
+  carousel's moves on each side, 11 moves for any frame up to 100 ms
+  (test `a_hold_of_2500_ms_on_the_carousel_ends_on_a_frame_race`), and
+  76 / 38 ms from the game list's steps. The board campaign's `frun.sh`
+  needs the same change; a run that compares builds should also check
+  that they entered the same list (the settled carousel frame's
+  `drawn_px`, or a capture). The margin holds on the board, whose
+  `keyd` writes the press and the release itself; on the loaded PC the
+  `xdotool` processes' own delays moved 2.4 s holds across the 12th move
+  too (Super Nintendo 4, All Games 3, Arcade 1 over 8 runs).
+
 ### `GL_LINEAR` with NEON
 
 The 1080p study (P1080-2) found `GL_LINEAR` the largest single cost
@@ -3080,6 +3149,8 @@ same `Blitter`.
 [^es-renderer]: EmulationStation Renderer.cpp
 [^es-renderer-gl21]: EmulationStation Renderer_GL21.cpp
 [^es-image-component]: EmulationStation ImageComponent.cpp
+[^es-ilist]: EmulationStation IList.h
+[^es-detailed-view]: EmulationStation DetailedGameListView.cpp
 [^sdl-sysjoystick]: SDL 2.26.5 Linux joystick driver
 [^sdl-sysjoystick-h]: SDL 2.26.5 struct joystick_hwdata
 [^sdl-sysjoystick-230]: SDL 2.30.0 Linux joystick driver

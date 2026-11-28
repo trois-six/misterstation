@@ -848,7 +848,14 @@ MISTER_DIR = os.environ.get("SWEEP_MISTER_DIR", "/media/fat/misterstation-sweep"
 MISTER_MNT = f"{MISTER_DIR}/mnt"
 MISTER_LAUNCHER = "/media/fat/Scripts/misterstation.sh"
 MISTER_STARTUP = float(os.environ.get("SWEEP_MISTER_STARTUP", "240"))
-HOLD = 2.5
+# Not 2.5 s: the system view's carousel (ES's slow scroll tiers) moves at
+# 0, 500 ms, then every 200 ms, its 12th move at exactly 2.5 s, which a
+# 2.5 s hold made or not depending on where the frames fell: two builds
+# that only rendered at a different speed entered different systems, then
+# held Down on different game lists (see the backend notes, "Kept box
+# averages of still images"). 2.4 s is 100 ms from the moves on each
+# side: 11 moves for any frame up to 100 ms.
+HOLD = 2.4
 
 
 def mister_bin():
