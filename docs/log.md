@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-28
+* **Update**: [decisions](research/decisions.md) "Video re-encoding": videos are converted beforehand on another computer, never on the MiSTer (the owner, replacing the background conversion).
 * **Update**: [FPGA background layer study](research/mister-fpga-background-layer.md) "Results": the board measurement of the NEON kernels' variants keeping the alpha (still view 10.8 to 12.2 fps, `image_linear` -30 %).
 * **Update**: [decisions](research/decisions.md) "FPGA layered composition": the owner's two decisions after the census (fades keep the help prompts as ES in stage A; half-size motion frames as the fallback where stage A does not compose).
 * **Creation**: [Video re-encoding study](research/mister-video-reencoding.md): measurements on the DE10-Nano before the owner's opt-in, in-place re-encoding of the videos. Its findings:
