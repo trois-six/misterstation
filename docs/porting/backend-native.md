@@ -3112,11 +3112,10 @@ see the [compositor notes](mister-fpga.md)).
   `Target::keep`, set on the frame's bands (from a thread-local the main
   thread sets for the frame, read where the bands are made, as the
   half-size frames' `built_mips`), passed to the kernels' wrappers, read
-  once per quad. A first version read the thread-local in the wrappers,
-  once per row: about 1 % more instructions on a game list's frame
-  (`spans/game list` under qemu-arm), gone with the field. Frames with a
-  blend reading the destination (ES's menu selector) are not drawn this
-  way (the choice below).
+  once per quad (a first version read the thread-local in the wrappers,
+  once per row: the same counts within 0.05 %). Frames with a blend
+  reading the destination (ES's menu selector) are not drawn this way
+  (the choice below).
 * **Which image, frame by frame** (`candidate`): the first command left
   after the hidden head (the last full-screen opaque one), a single
   axis-aligned quad, not mirrored, of an opaque RGBA texture not tiled,
@@ -3153,6 +3152,23 @@ see the [compositor notes](mister-fpga.md)).
   (only the first command is taken), moving full-screen images that are
   not at the bottom (class D, left out by the owner), tiled or tinted
   backgrounds.
+
+**Instruction counts** (ARMv7 under qemu-arm, the insn guard's benches,
+measured against the same tree without the change on the same machine,
+before the rebase onto the half-size box cache): the frames without the
+layer cost 0.2 to 1.8 % more (`spans/game list` 11.14 to 11.27 M,
+`triangles` 36.20 to 36.85 M, `half/hypermax` 26.56 to 26.77 M,
+`half/art-book slide` 8.64 to 8.73 M, the others within 0.6 %; the old
+`mix` alone takes `triangles` back to 36.41 M and the game list does not
+move, so part of it is code layout). Hypermax's half-size frame drawn
+without its wallpaper (`BENCH_BACKGROUND=1`, a whole repaint each frame)
+costs 27.08 M instructions against 26.77 M with it: the wallpaper's
+7.8 M saved come back as the Rust twins of the NEON kernels (the two
+full-screen overlays' blends); with the kernels left on (their alpha then
+wrong, a count only) the same frame is 19.68 M (-26 %). A NEON variant
+of `over`, `over_const` and `lerp_tint_over` keeping the alpha would
+take that gain; it is new `unsafe` (assembly), left to the owner's
+decision.
 
 **Free when unused.** On every platform but the menu core: one virtual
 call per frame (the surface's `background_layer`, false), a
