@@ -15,6 +15,7 @@ okf_version: "0.2"
 # MiSTer FPGA
 
 * [MiSTerStation on MiSTer FPGA](MISTER.md) - How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
+* [Converting videos for the MiSTer](video-conversion.md) - How to convert the game and theme videos of a MiSTer SD card or USB drive on a computer (Linux, Windows or macOS) with tools/convert_videos.py, so that the DE10-Nano plays them with less CPU, what the tool changes, how much space it takes and how it recovers from an interruption.
 
 # Development
 

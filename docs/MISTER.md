@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:55:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -44,6 +44,7 @@ with the game. The code is in `src/app/mister/`. The porting notes are in
 | `resources/` | `/media/fat/misterstation/resources/` |
 | `resources/mister/es_systems.cfg` | `/media/fat/misterstation/.emulationstation/es_systems.cfg` |
 | `resources/mister/misterstation.sh` | `/media/fat/Scripts/misterstation.sh` |
+| `tools/convert-videos/convert_videos.py`, the video conversion tool run on a computer ([guide](video-conversion.md)) | `/media/fat/misterstation/tools/convert_videos.py` |
 | MiSTerStation's menu core (optional, built from its own repository) | `/media/fat/misterstation/misterstation-menu.rbf` |
 
 `resources/mister/install.sh [--autostart]` does all of the above. It

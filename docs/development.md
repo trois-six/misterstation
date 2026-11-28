@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T18:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:55:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -33,7 +33,7 @@ sudo apt install just pkg-config cmake libsdl2-dev 7zip \
   libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
   libcec-dev dbus-daemon glslc spirv-tools vulkan-validationlayers \
   libfreeimage-dev libfreetype-dev libcurl4-openssl-dev rapidjson-dev \
-  libasound2-dev libgl1-mesa-dev fonts-droid-fallback xvfb
+  libasound2-dev libgl1-mesa-dev fonts-droid-fallback xvfb ffmpeg
 ```
 
 Plus Rust 1.93 or newer (the `rust-version` of `Cargo.toml`: the
@@ -98,6 +98,7 @@ recipes, so a local run and a CI run check the same things.
 | `just check` | `docs` when only `docs/` and markdown files changed since `origin/main`, `verify` otherwise |
 | `just verify` | the verification list below, as three parallel groups |
 | `just verify-host`, `just verify-armv7`, `just verify-aarch64` | one group each |
+| `just test-tools` | the tests of the shipped Python tool, `tools/convert-videos` (part of `verify-host`) |
 | `just abi-fixture` | the compositor ABI fixture against misterstation-menu's model |
 | `just verify-features` | every optional feature: clippy and the library tests (before a release) |
 | `just msrv` | `cargo check --all-targets` with Cargo.toml's `rust-version` (before a release) |
@@ -118,6 +119,7 @@ cargo clippy --all-targets -- -D warnings
 cargo clippy --all-targets --no-default-features -- -D warnings
 cargo clippy --all-targets --no-default-features --features mister-linux-update,music -- -D warnings
 ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE=dbus,7z,cjk cargo test
+MISTERSTATION_TESTS_REQUIRE=ffmpeg python3 -m unittest discover -s tools/convert-videos -t tools/convert-videos
 # DE10-Nano: just verify-armv7 build-mister
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo-zigbuild clippy --all-targets \
   --target armv7-unknown-linux-musleabihf --no-default-features \
@@ -447,8 +449,10 @@ the binary's ELF machine is checked (ARM for MiSTer, AArch64 for the Pi).
 * `scripts/package-release.sh mister <binary> <out.tar.gz> [misterstation-menu.rbf]`
   (`just package-mister`): the layout `resources/mister/install.sh`
   expects: `misterstation`, `resources/` (without `resources/mister/`),
-  `mister/es_systems.cfg`, `mister/misterstation.sh`, `install.sh`, and
-  the menu core when given (built on the PC from misterstation-menu, no
+  `mister/es_systems.cfg`, `mister/misterstation.sh`, `install.sh`,
+  `tools/convert_videos.py` (the video conversion tool users run on
+  their computer, [guide](video-conversion.md); `install.sh` copies it
+  to `/media/fat/misterstation/tools/`), and the menu core when given (built on the PC from misterstation-menu, no
   Quartus in CI).
 * `scripts/package-release.sh pi <binary> <out.tar.gz>` (`just
   package-pi`): `misterstation` and `resources/`.
@@ -629,6 +633,7 @@ turns those skips into failures: the verification list sets
 | `glslc` | the committed SPIR-V matches the shaders | `glslc` |
 | `libvlc` | the libVLC player | libVLC and its plugins |
 | `sdl-audio` | SDL audio | SDL's dummy audio driver |
+| `ffmpeg` | the video conversion tool's conversions (`just test-tools`, which requires it) | `ffmpeg` and `ffprobe` |
 
 The private `dbus-daemon` of the D-Bus tests gets 30 s to open its socket
 (a deadline, not a number of polls: under load it can take seconds); an

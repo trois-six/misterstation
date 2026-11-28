@@ -91,6 +91,11 @@ MiSTerStation also has its own menu core, a fork of the MiSTer menu core
   back to the official menu core otherwise. The official `menu.rbf` is
   never replaced.
 
+Videos play with less CPU once converted to MPEG-2. The MiSTer release
+ships a tool for that, `tools/convert_videos.py`, which runs on a
+computer (Linux, Windows or macOS) over the SD card. It needs Python and
+FFmpeg; see [Converting videos](docs/video-conversion.md).
+
 ## Controllers
 
 - Keyboards and gamepads keep their EmulationStation mappings, with or

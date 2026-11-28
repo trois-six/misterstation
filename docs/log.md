@@ -1,6 +1,10 @@
 # Directory Update Log
 
 ## 2026-11-28
+* **Creation**: [Converting videos for the MiSTer](video-conversion.md): the user guide of `tools/convert-videos/convert_videos.py`, the PC conversion tool of the "Video re-encoding" decision (installing FFmpeg and Python on each system, examples, what it changes, the space it takes, the replace and its recovery, irreversible without `--keep-originals`).
+* **Update**: [MiSTerStation on MiSTer FPGA](MISTER.md) "Installation": `tools/convert_videos.py`, installed in `/media/fat/misterstation/tools/`.
+* **Update**: [Development](development.md): `just test-tools` in the host group, the `ffmpeg` requirement of the tool's tests, the MiSTer tarball's `tools/convert_videos.py`.
+* **Update**: [decisions](research/decisions.md) "Video re-encoding": the tool that ships and its guide.
 * **Update**: [decisions](research/decisions.md) "Video re-encoding": the settings confirmed on the board (MPEG-2 q5) and a PC conversion tool to ship.
 * **Update**: [decisions](research/decisions.md) "Video re-encoding": videos are converted beforehand on another computer, never on the MiSTer (the owner, replacing the background conversion).
 * **Update**: [FPGA background layer study](research/mister-fpga-background-layer.md) "Results": the board measurement of the NEON kernels' variants keeping the alpha (still view 10.8 to 12.2 fps, `image_linear` -30 %).
