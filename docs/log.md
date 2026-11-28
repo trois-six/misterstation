@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-28
+* **Update**: [decisions](research/decisions.md) "FPGA layered composition": the owner's two decisions after the census (fades keep the help prompts as ES in stage A; half-size motion frames as the fallback where stage A does not compose).
 * **Update**: [decisions](research/decisions.md) "Video re-encoding on the MiSTer" (new): an opt-in, in-place re-encoding of the videos, 1080p ones down to 960x540.
 * **Update**: [backend notes](porting/backend-native.md) "Frames drawn over the FPGA's background layer": the alpha-keeping frames as a const generic (the other frames run their old code: the insn counts against main), the NEON kernels' variants keeping the alpha (14.92 M instructions for Hypermax's frame over the layer, -30 %); [FPGA background layer study](research/mister-fpga-background-layer.md) "Results": the board campaign of the prototype (Hypermax's still system view +30 %, carousel and transitions +25 to 30 %, no underrun).
 * **Update**: [FPGA background layer study](research/mister-fpga-background-layer.md) "Results", step 1: prototype P implemented (the one-pass alpha kept by `mix` and `blend`, the per-frame choice, the switches, the upload thread, the video layer as the background), its pixel checks and a first board run; [backend notes](porting/backend-native.md) "Frames drawn over the FPGA's background layer" (new) and [compositor notes](porting/mister-fpga.md) "A moving background in the video layer (prototype P)" (new), the module map, free when unused, the visible differences and the gaps.
