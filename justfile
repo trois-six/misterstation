@@ -139,8 +139,8 @@ check base="origin/main":
 verify:
     scripts/verify.sh
 
-[doc("Host group: rustfmt, clippy of the host builds, the test suite")]
-verify-host: fmt clippy-host test-host
+[doc("Host group: rustfmt, clippy of the host builds, the test suite, the shipped Python tools' tests")]
+verify-host: fmt clippy-host test-host test-tools
 
 # Default, no default features, the DE10-Nano features (FFmpeg aside).
 # Also what `cargo build` and `cargo build --no-default-features` used to
@@ -155,6 +155,14 @@ clippy-host: clippy-default
 [doc("The test suite, strict ES reference comparison, no tool-related skip")]
 test-host:
     ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE={{required}} cargo test
+
+# The PC video conversion tool shipped in the MiSTer release
+# (tools/convert-videos): unittest, clips made with ffmpeg's testsrc and
+# sine in target/convert-videos-tests; ffmpeg is required here, as the
+# `required` tools are for cargo test.
+[doc("Tests of the shipped Python tools (python3, ffmpeg)")]
+test-tools:
+    MISTERSTATION_TESTS_REQUIRE=ffmpeg python3 -m unittest discover -s tools/convert-videos -t tools/convert-videos
 
 # The test suite includes the Linux image extractor's fixture test
 # (tests/mister_linux_7z.rs), which needs `mister-linux-update`.

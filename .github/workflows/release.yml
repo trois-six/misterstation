@@ -54,11 +54,12 @@ env:
   CARGO_LLVM_COV_VERSION: "0.9.1"
   CARGO_FUZZ_VERSION: "0.13.2"
   # Debian/Ubuntu packages of the host tests (docs/development.md): the
-  # D-Bus, 7z and CJK tests must run (MISTERSTATION_TESTS_REQUIRE).
+  # D-Bus, 7z and CJK tests must run (MISTERSTATION_TESTS_REQUIRE), and the
+  # video conversion tool's (ffmpeg, `just test-tools`).
   HOST_TEST_PACKAGES: >-
     pkg-config cmake g++ libsdl2-dev dbus-daemon fonts-droid-fallback p7zip-full p7zip
     libfreeimage-dev libfreetype-dev libcurl4-openssl-dev rapidjson-dev
-    libasound2-dev libgl1-mesa-dev libvlc-dev xvfb
+    libasound2-dev libgl1-mesa-dev libvlc-dev xvfb ffmpeg
 
 jobs:
   # The test suite with the strict ES reference comparison: the host half
