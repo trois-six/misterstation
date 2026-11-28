@@ -3,6 +3,15 @@
 ## 2026-11-28
 * **Update**: [development guide](development.md) "Regression guards": the instruction guard's tolerance is 3 % for `video_update/argb`, whose count moves with the layout of code it does not use (owner's decision).
 * **Update**: [backend notes](porting/backend-native.md) "Kept box averages of still images" (new): the half-size motion frames keep, per texture drawn at two texels a pixel on texel corners in two frames in a row, the 2x2 box averages of the texel pairs it samples (texture space: parity and window, keyed by `Texture::id`, version and level), computed before the bands and read by the box filter instead of the texels: the same pixels bit for bit (frame hashes, characterization tests with updates, a replaced texture, odd moves, clips, bands, a Sinden border and partial repaints), a 6.2 MB fixed cap and 64x64-pixel minimum, freed with the half-size buffer; Hypermax's steady half-size frame 26.6 M to 21.3 M ARMv7 instructions (-19.6 %), `half/batocera slide` -12.5 %; the review's ranked item 2 marked done.
+* **Creation**: [FPGA layered composition study](research/mister-fpga-layered-composition.md): how the menu core could bring the UI to 30 fps at native 1920x1080. Views are composed at scanout as pages moved by a camera (carousel extras, view slides, launch zoom), sprites (logos, info bars, panel fades, storyboards) and affine sprites (turned storyboards, wheel carousels), and the CPU redraws only changing content. The study covers:
+  * every HPS-FPGA and memory path with its bandwidth and constraints: the f2sdram ports (all 256 bits already used; a second port by sharing `ram2` with ALSA), the DDR3 shared with the CPU (about 3.7 % renderer slowdown per 100 MB/s, step 0), the SDRAM add-on (3.5 to 4.4 KB a line, optional), M10K (499 KB free), the AXI bridges and the ACP (not needed), `/dev/mem` against write-combined uploads, and the 448 MB above `0x24000000`;
+  * per-scanline budgets at 1080p60 for each format;
+  * options (a) to (f) sized in ALMs, M10K and DSP blocks against the fitter report, with their timing risk;
+  * the software side and its fallbacks;
+  * the expected fps per theme and screen at each stage, from about 21 themes' carousels at 30 fps with software alone on today's core (RGB565 pages) to all 24 with the affine engine;
+  * the cases that stay impossible and their binding constraint, and what upscaling adds;
+  * the staged plan with efforts, and eleven decisions for the owner;
+  * a finding: the menu core never clears the cores' DDR and SDRAM while MiSTerStation shows the framebuffer.
 
 ## 2026-11-27
 * **Update**: [decisions](research/decisions.md) "FPGA background layer" (new): the owner validated every recommendation of the background layer study, the prototype first.
