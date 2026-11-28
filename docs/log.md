@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-28
+* **Update**: [decisions](research/decisions.md) "Clearing the cores' memory" (new): the owner's choices after the memory clearing study.
 * **Creation**: [Core memory clearing study](research/mister-core-memory-clearing.md): the layered study's finding checked against Menu_MiSTer, MiSTerStation's menu core, Main_MiSTer and the cores. Its findings:
   * the official menu clears with zeros the first 32 MiB of the SDRAM (10.7 s a pass) and the DDR3 `0x24000000` - `0x3FFFFFFF` (one byte every 32 clocks: 21.5 s before the first byte, 172 s a round), paused since October 2026 while the framebuffer is shown;
   * our core does the same at 133 MHz, so under MiSTerStation the DDR3 is never cleared and the SDRAM only in its lowest few MB;
