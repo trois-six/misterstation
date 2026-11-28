@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T17:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3112,7 +3112,8 @@ see the [compositor notes](mister-fpga.md)).
   `<const K: bool>`, and `draw_quads` and the flat runs' entry choose
   `K` from `Target::keep` once per command (set on the frame's bands
   from a thread-local the main thread sets for the frame, as the
-  half-size frames' `built_mips`). The frames without the layer run their
+  half-size frames' `built_mips`). The NEON kernels have their own
+  variant keeping the alpha (below). The frames without the layer run their
   own copy of the loops, the code they ran before (the owner's decision of
   2026-11-28, after a first version with the alpha kept in every frame
   and a runtime flag cost those frames 0.2 to 1.8 % more instructions);
@@ -3162,15 +3163,34 @@ The first version (the alpha kept in every frame, a runtime flag) cost
 the frames without the layer 0.2 to 1.8 % more (`spans/game list` 11.14
 to 11.27 M, `triangles` 36.20 to 36.85 M, `half/hypermax` 26.56 to
 26.77 M, `half/art-book slide` 8.64 to 8.73 M); with `K` they run their
-old code (the counts against main: see below). Hypermax's half-size frame drawn
-without its wallpaper (`BENCH_BACKGROUND=1`, a whole repaint each frame)
-costs 27.08 M instructions against 26.77 M with it: the wallpaper's
-7.8 M saved come back as the Rust twins of the NEON kernels (the two
-full-screen overlays' blends); with the kernels left on (their alpha then
-wrong, a count only) the same frame is 19.68 M (-26 %). A NEON variant
-of `over`, `over_const` and `lerp_tint_over` keeping the alpha would
-take that gain; it is new `unsafe` (assembly), left to the owner's
-decision.
+old code. Against main (c6295625, the half-size box cache, the same
+machine, `tools/guard/guard.py insn --only spans/,triangles,half/`):
+`spans/system view` 15,075,215 to 15,071,537, `spans/game list`
+11,018,617 to 10,993,316, `spans/batocera game list` 25,150,206 to
+25,102,394, `spans/game grid` 12,403,300 to 12,386,949, `half/carousel`
+12,854,508 to 12,851,819, `half/carbon slide` 26,275,928 to 25,130,420
+(-4.4 %: code layout, the frames are the same), `half/batocera slide`
+17,692,980 to 17,674,231, `half/art-book slide` 8,647,583 to
+8,623,441, `half/hypermax` 21,349,007 to 21,339,066 (the same frame
+hash), `triangles` 36,198,792 to 36,199,291: within the guard's noise or
+lower.
+
+**The frames over the layer.** Hypermax's half-size frame drawn without
+its wallpaper (`BENCH_BACKGROUND=1`, a whole repaint each frame, after
+the box cache): with the Rust twins of the NEON kernels, 21.76 M
+instructions against 21.34 M for the frame with its wallpaper (the
+wallpaper's work comes back as the twins' blends of the two full-screen
+overlays); with the NEON kernels' variants keeping the alpha (the
+owner's approval of 2026-11-28, after the board campaign below), 14.92 M
+(-30 %). The variants (`simd::neon::over`, `over_const`,
+`lerp_tint_over` with `K`): the same loop, the alpha byte written as
+`a + mul255(d_alpha, 255 - a)` instead of 255 (the destination's alpha
+saved in a spare register first: four more instructions per 8 pixels),
+inside each kernel's existing `unsafe` block (no new block: the
+allow-list count of `simd.rs` stays 12); bit for bit their Rust twins
+over destinations of any alpha (`kernels_keeping_the_alpha_are_their_rust_twins`,
+run on ARM under qemu-arm). Their time on the DE10-Nano against the
+twins is to measure before the merge (the unsafe policy).
 
 **Free when unused.** On every platform but the menu core: one virtual
 call per frame (the surface's `background_layer`, false), a

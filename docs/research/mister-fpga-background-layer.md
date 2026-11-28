@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -666,7 +666,29 @@ core's matrix within 2 levels.
 (1842x1002 at 39, 39), the UI in `PARGB8888`, no underrun, the picture
 looking as before through the webcam; about 8.7 frames a second in the
 still system view against 6.9 without it (two single runs, not
-interleaved). The interleaved campaign is still to run.
+interleaved).
+
+**The board campaign** (2026-11-28, run by the integrator: build
+d3a9e8b0, the prototype with the Rust twins of the NEON kernels, against
+main c6295625 with the half-size box cache; Hypermax-Plus-PixN at 1080p
+with half-size motion frames, two interleaved passes; the runs
+`pr-*` of the 1080p campaign, not in the repository):
+
+| Phase | main | prototype |
+|---|---|---|
+| Still system view | 9.2 / 8.9 fps, frame 97-101 ms | 11.4 / 12.0 fps, 72-80 ms (+30 %) |
+| Carousel | 7.6 / 8.2 fps | 9.9 / 10.7 fps |
+| Back transition | 8.1 / 8.5 fps | 10.2 / 9.9 fps |
+| Game lists | | unchanged |
+
+No underrun; carbon-batocera unchanged. The gain on the board (+30 %)
+is larger than the instruction counts said (the frame over the layer
+cost a few percent more instructions than the frame with its wallpaper
+before the NEON variants): the dirty rectangles no longer cover the whole
+screen when only the wallpaper and a few elements move, and the
+wallpaper's texel loads are gone. The owner then approved the NEON
+kernels' variants keeping the alpha: the same frame 21.76 M to 14.92 M
+instructions (-30 %), their board measurement before the merge.
 
 [^study]: FPGA acceleration on the DE10-Nano
 [^fpga-notes]: MiSTer FPGA compositor porting notes
