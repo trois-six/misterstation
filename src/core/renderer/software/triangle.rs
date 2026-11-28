@@ -33,8 +33,8 @@
 
 use super::source_cache::{self, Back, Key, SourceCache, Take};
 use super::{
-    Blend, ListCmd, Rect, Sampler, Target, Texels, TextureType, Vertex, argb, bilinear, blend,
-    math, modulate, mul255, over, rgba, span, with_sampler,
+    Blend, ListCmd, Rect, Sampler, Target, Texels, TextureType, Vertex, argb, bilinear, blend_k,
+    math, modulate, mul255, over_k, rgba, span, with_sampler,
 };
 #[cfg(feature = "perf-stats")]
 use super::{Timer, note_path};
@@ -289,7 +289,12 @@ fn channel_fast(v: [f32; 3], (w0, w1, w2): (f32, f32, f32)) -> u32 {
 /// pass (`target.prepare`: the mip level is built, nothing drawn).
 ///
 /// [`prepare`]: super::prepare
-pub(super) fn general(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vertex; 3]) {
+pub(super) fn general<const K: bool>(
+    target: &mut Target<'_>,
+    clip: Rect,
+    cmd: &ListCmd,
+    t: [&Vertex; 3],
+) {
     let Some(s) = Setup::new(clip, cmd, t) else {
         return;
     };
@@ -336,7 +341,7 @@ pub(super) fn general(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&V
                         }
                         None => col,
                     };
-                    blend(&mut row[px as usize], src, cmd.src, cmd.dst);
+                    blend_k::<K>(&mut row[px as usize], src, cmd.src, cmd.dst);
                 }
             }
         },
@@ -344,9 +349,14 @@ pub(super) fn general(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&V
 }
 
 /// [`general`]'s pixels, faster (see the module documentation).
-pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vertex; 3]) {
+pub(super) fn draw<const K: bool>(
+    target: &mut Target<'_>,
+    clip: Rect,
+    cmd: &ListCmd,
+    t: [&Vertex; 3],
+) {
     if target.prepare {
-        general(target, clip, cmd, t);
+        general::<K>(target, clip, cmd, t);
         return;
     }
     let Some(s) = Setup::new(clip, cmd, t) else {
@@ -373,7 +383,7 @@ pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vert
     with_sampler(cmd, s.footprint, false, target.built_mips, |sampler| {
         let mut fill = None;
         if let (Some(cache), Some(sm)) = (cache, sampler) {
-            match kept_sources(target, cache, &s, cmd, sm) {
+            match kept_sources::<K>(target, cache, &s, cmd, sm) {
                 Take::Hit(()) => return,
                 Take::Fill(kept) => fill = Some((cache, kept)),
                 Take::Draw => {}
@@ -391,10 +401,10 @@ pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vert
                 // there as the next frames will
                 Some((cache, mut kept)) => {
                     r.affine_sources(&mut kept, sm, &aff, c);
-                    kept.blend(target);
+                    kept.blend::<K>(target);
                     cache.give_back(kept, Back::Kept);
                 }
-                None => r.affine(target, sm, &aff, c),
+                None => r.affine::<K>(target, sm, &aff, c),
             }
             return;
         }
@@ -402,9 +412,9 @@ pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vert
             cache.give_back(kept, Back::Plain);
         }
         if s.cols[1] == c && s.cols[2] == c && c[1] == c[0] && c[2] == c[0] {
-            r.textured(target, sampler, Gray::new(c));
+            r.textured::<_, K>(target, sampler, Gray::new(c));
         } else {
-            r.textured(
+            r.textured::<_, K>(
                 target,
                 sampler,
                 AnyColor(s.cols.map(|c| c.map(|v| v as f32))),
@@ -418,7 +428,7 @@ pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vert
 /// them into (`Fill`). Out of line: the loops of the triangles that are
 /// not kept stay as they were.
 #[inline(never)]
-fn kept_sources(
+fn kept_sources<const K: bool>(
     target: &mut Target<'_>,
     cache: &SourceCache,
     s: &Setup<'_>,
@@ -430,7 +440,7 @@ fn kept_sources(
     };
     match cache.take(&key) {
         Take::Hit(kept) => {
-            kept.blend(target);
+            kept.blend::<K>(target);
             cache.give_back(kept, Back::Kept);
             Take::Hit(())
         }
@@ -612,9 +622,14 @@ struct Raster<'a> {
 
 impl Raster<'_> {
     /// The rows with the texture's [`Source`] (monomorphized per kind).
-    fn textured<C: Color>(self, target: &mut Target<'_>, sampler: Option<&Sampler<'_>>, color: C) {
+    fn textured<C: Color, const K: bool>(
+        self,
+        target: &mut Target<'_>,
+        sampler: Option<&Sampler<'_>>,
+        color: C,
+    ) {
         let Some(sm) = sampler else {
-            self.rows(target, &Solid(color));
+            self.rows::<K>(target, &Solid(color));
             return;
         };
         let s = self.s;
@@ -623,7 +638,7 @@ impl Raster<'_> {
         let units = found.unwrap_or_default();
         macro_rules! with {
             ($units:literal, $linear:literal, $small:literal) => {
-                self.rows(
+                self.rows::<K>(
                     target,
                     &Textured::<C, $units, $linear, $small> {
                         s,
@@ -649,7 +664,7 @@ impl Raster<'_> {
     /// at its weights blended as the reference does ([`put`]). The pixels
     /// [`RowBounds::inside`] proves inside skip the test.
     #[inline(always)]
-    fn rows(self, target: &mut Target<'_>, src: &impl Source) {
+    fn rows<const K: bool>(self, target: &mut Target<'_>, src: &impl Source) {
         let (s, cmd) = (self.s, self.cmd);
         let inv = 1.0 / s.area;
         let owned = s.owned();
@@ -670,12 +685,12 @@ impl Raster<'_> {
             let row = target.row(py);
             for px in (x0..i0).chain(i1..x1) {
                 if let Some(w) = s.weights(px as f32 + 0.5, y, inv, owned) {
-                    put(&mut row[px as usize], src.at(w), src_over, cmd);
+                    put::<K>(&mut row[px as usize], src.at(w), src_over, cmd);
                 }
             }
             let weights = RowWeights::new(s, y, inv);
             for (px, d) in (i0..i1).zip(&mut row[i0 as usize..i1 as usize]) {
-                put(d, src.at(weights.at(px as f32 + 0.5)), src_over, cmd);
+                put::<K>(d, src.at(weights.at(px as f32 + 0.5)), src_over, cmd);
             }
         }
     }
@@ -717,13 +732,14 @@ impl RowWeights {
 }
 
 /// The source `p` (`0xAARRGGBB`) blended onto `d` as the reference does:
-/// [`over`] for source-over (it is [`blend`] with those factors).
+/// [`over_k`] for source-over (it is [`blend_k`] with those factors),
+/// keeping the alpha with `K`.
 #[inline(always)]
-fn put(d: &mut u32, p: u32, src_over: bool, cmd: &ListCmd) {
+fn put<const K: bool>(d: &mut u32, p: u32, src_over: bool, cmd: &ListCmd) {
     if src_over {
-        over(d, p);
+        over_k::<K>(d, p);
     } else {
-        blend(d, rgba_of_argb(p), cmd.src, cmd.dst);
+        blend_k::<K>(d, rgba_of_argb(p), cmd.src, cmd.dst);
     }
 }
 

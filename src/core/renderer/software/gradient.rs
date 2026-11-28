@@ -38,7 +38,7 @@ thread_local! {
 /// source-over, sampling `sm`'s RGBA texels) into `t`. Returns false
 /// (nothing drawn) for an alpha texture (glyphs), left to the general
 /// loop.
-pub(super) fn columns(
+pub(super) fn columns<const K: bool>(
     t: &mut Target<'_>,
     quad: &Quad,
     sm: &Sampler<'_>,
@@ -47,7 +47,6 @@ pub(super) fn columns(
     let Texels::Rgba(p) = sm.texels else {
         return false;
     };
-    let keep = t.keep;
     #[cfg(feature = "perf-stats")]
     super::note_path(if quad.linear {
         crate::core::perf_stats::Timer::ImageLinear
@@ -117,7 +116,7 @@ pub(super) fn columns(
             );
             texels.clear();
             texels.extend(scratch.iter().map(|t| u32::from_ne_bytes(*t)));
-            simd::over(&mut t.row(py)[x0..x1], texels, keep);
+            simd::over::<K>(&mut t.row(py)[x0..x1], texels);
         }
         return true;
     }
@@ -144,7 +143,7 @@ pub(super) fn columns(
             }
             held = Some(ty);
         }
-        simd::over(&mut t.row(py)[x0..x1], texels, keep);
+        simd::over::<K>(&mut t.row(py)[x0..x1], texels);
     }
     true
 }

@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use super::super::{mix, mul255};
+use super::super::{mix, mix_k, mul255};
 use super::*;
 use crate::app::mister::compositor::abi;
 use crate::core::math::Vec2;
@@ -304,8 +304,9 @@ fn mix_keeps_the_coverage_and_opaque_pixels() {
         };
         let want = 0xFF00_0000 | ch(s, opaque, 16) << 16 | ch(s, opaque, 8) << 8 | ch(s, opaque, 0);
         assert_eq!(mix(opaque, s, a), want);
+        assert_eq!(mix_k::<true>(opaque, s, a), want);
         // over any pixel: the colors as before, the coverages' "over"
-        let got = mix(d, s, a);
+        let got = mix_k::<true>(d, s, a);
         assert_eq!(
             got & 0x00FF_FFFF,
             ch(s, d, 16) << 16 | ch(s, d, 8) << 8 | ch(s, d, 0)
@@ -327,10 +328,13 @@ fn a_one_pass_alpha_composes_what_the_software_draws() {
             .map(|_| (rng.next() & 0x00FF_FFFF, rng.next() & 0xFF))
             .collect();
         let draw = |d: u32| {
-            layers.iter().fold(
-                d,
-                |d, &(c, a)| if a == 0 { d } else { mix(d, c | a << 24, a) },
-            )
+            layers.iter().fold(d, |d, &(c, a)| {
+                if a == 0 {
+                    d
+                } else {
+                    mix_k::<true>(d, c | a << 24, a)
+                }
+            })
         };
         let ui = draw(0);
         for _ in 0..8 {

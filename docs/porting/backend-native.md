@@ -3100,22 +3100,25 @@ see the [compositor notes](mister-fpga.md)).
   (premultiplied) over the layer as `UI + W * (256 - a9) / 256`: the UI
   must hold `B` and `a = 255 * (1 - k)`. The frame is cleared to
   transparent black (`0x00000000`, `Target::clear`) instead of black, and
-  `mix`'s alpha lane, computed for free and dropped before, is now kept
-  with the source's alpha taken as 255: `a + mul255(d_alpha, 255 - a)`,
-  the "over" of the coverages, which is `255 * (1 - k)`. Over an opaque
-  pixel that is 255: every other frame (all of them on every other
-  platform) gets the pixels it always had, bit for bit, from the same
-  code (`mix_keeps_the_coverage_and_opaque_pixels`). `blend`'s
-  source-over keeps it the same way. What stores opaque pixels
-  regardless (the NEON `over`, `over_const` and `lerp_tint_over`
-  kernels, the flat runs' tables) takes its Rust twin in such a frame:
-  `Target::keep`, set on the frame's bands (from a thread-local the main
-  thread sets for the frame, read where the bands are made, as the
-  half-size frames' `built_mips`), passed to the kernels' wrappers, read
-  once per quad (a first version read the thread-local in the wrappers,
-  once per row: the same counts within 0.05 %). Frames with a blend
-  reading the destination (ES's menu selector) are not drawn this way
-  (the choice below).
+  `mix_k::<true>` keeps the alpha lane that `mix` computes for free and
+  drops, with the source's alpha taken as 255: `a + mul255(d_alpha, 255 -
+  a)`, the "over" of the coverages, which is `255 * (1 - k)` (over an
+  opaque pixel, 255: the pixel `mix` gives,
+  `mix_keeps_the_coverage_and_opaque_pixels`). `blend_k::<true>`'s
+  source-over keeps it the same way. What stores opaque pixels regardless
+  (the NEON `over`, `over_const` and `lerp_tint_over` kernels, the flat
+  runs' tables) takes its Rust twin in such a frame. **A const generic,
+  `K`**: every pixel loop under `draw_quads` (and the flat runs) takes
+  `<const K: bool>`, and `draw_quads` and the flat runs' entry choose
+  `K` from `Target::keep` once per command (set on the frame's bands
+  from a thread-local the main thread sets for the frame, as the
+  half-size frames' `built_mips`). The frames without the layer run their
+  own copy of the loops, the code they ran before (the owner's decision of
+  2026-11-28, after a first version with the alpha kept in every frame
+  and a runtime flag cost those frames 0.2 to 1.8 % more instructions);
+  the copy keeping the alpha exists only in the binary. Frames with a
+  blend reading the destination (ES's menu selector) are not drawn this
+  way (the choice below).
 * **Which image, frame by frame** (`candidate`): the first command left
   after the hidden head (the last full-screen opaque one), a single
   axis-aligned quad, not mirrored, of an opaque RGBA texture not tiled,
@@ -3154,13 +3157,12 @@ see the [compositor notes](mister-fpga.md)).
   backgrounds.
 
 **Instruction counts** (ARMv7 under qemu-arm, the insn guard's benches,
-measured against the same tree without the change on the same machine,
-before the rebase onto the half-size box cache): the frames without the
-layer cost 0.2 to 1.8 % more (`spans/game list` 11.14 to 11.27 M,
-`triangles` 36.20 to 36.85 M, `half/hypermax` 26.56 to 26.77 M,
-`half/art-book slide` 8.64 to 8.73 M, the others within 0.6 %; the old
-`mix` alone takes `triangles` back to 36.41 M and the game list does not
-move, so part of it is code layout). Hypermax's half-size frame drawn
+measured against the same tree without the change on the same machine).
+The first version (the alpha kept in every frame, a runtime flag) cost
+the frames without the layer 0.2 to 1.8 % more (`spans/game list` 11.14
+to 11.27 M, `triangles` 36.20 to 36.85 M, `half/hypermax` 26.56 to
+26.77 M, `half/art-book slide` 8.64 to 8.73 M); with `K` they run their
+old code (the counts against main: see below). Hypermax's half-size frame drawn
 without its wallpaper (`BENCH_BACKGROUND=1`, a whole repaint each frame)
 costs 27.08 M instructions against 26.77 M with it: the wallpaper's
 7.8 M saved come back as the Rust twins of the NEON kernels (the two
@@ -3173,7 +3175,8 @@ decision.
 **Free when unused.** On every platform but the menu core: one virtual
 call per frame (the surface's `background_layer`, false), a
 thread-local write per frame and one read per band, one flag tested per
-quad by the NEON kernels' wrappers; nothing allocated. On the menu core without an
+command (`K`'s choice); the pixel loops' code is the old one; nothing
+allocated. On the menu core without an
 eligible image: the same plus a few comparisons on the first command and
 one pass over the commands' blend factors. `mix` costs what it cost
 (the same operations, the alpha lane kept instead of masked).

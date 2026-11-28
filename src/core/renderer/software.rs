@@ -816,7 +816,12 @@ fn repaint(
             }
             #[cfg(feature = "perf-stats")]
             let tm = timer_start();
-            flat::draw(t, &mut cols.flat);
+            // (the frame's alpha kept, see `draw_quads`)
+            if t.keep {
+                flat::draw::<true>(t, &mut cols.flat);
+            } else {
+                flat::draw::<false>(t, &mut cols.flat);
+            }
             #[cfg(feature = "perf-stats")]
             {
                 if perf_stats::dumping() {
@@ -1709,6 +1714,24 @@ fn draw_quads(
     clip: Rect,
     cmd: &ListCmd,
     v: &[Vertex],
+    cols: Option<&mut Columns>,
+) {
+    // a frame drawn over the FPGA's background layer keeps each pixel's
+    // alpha (see `background`): its own copy of the pixel loops, so that
+    // the other frames run the loops they always ran
+    if t.keep {
+        draw_quads_k::<true>(t, clip, cmd, v, cols);
+    } else {
+        draw_quads_k::<false>(t, clip, cmd, v, cols);
+    }
+}
+
+/// [`draw_quads`], keeping each pixel's alpha with `K` (see [`mix_k`]).
+fn draw_quads_k<const K: bool>(
+    t: &mut Target<'_>,
+    clip: Rect,
+    cmd: &ListCmd,
+    v: &[Vertex],
     mut cols: Option<&mut Columns>,
 ) {
     match cmd.kind {
@@ -1716,21 +1739,21 @@ fn draw_quads(
         Primitive::Lines if t.prepare => {}
         Primitive::Lines => {
             for pair in v.as_chunks::<2>().0 {
-                line(t, clip, cmd, &pair[0], &pair[1]);
+                line::<K>(t, clip, cmd, &pair[0], &pair[1]);
             }
         }
         Primitive::TriangleStrip => {
             let mut i = 0;
             while i + 2 < v.len() {
                 if i + 3 < v.len() && is_rect(&v[i..i + 4]) {
-                    rect(t, clip, cmd, &v[i..i + 4], cols.as_deref_mut());
+                    rect::<K>(t, clip, cmd, &v[i..i + 4], cols.as_deref_mut());
                     i += 2;
                 } else {
                     let tri = [&v[i], &v[i + 1], &v[i + 2]];
                     if cols.is_some() {
-                        triangle::draw(t, clip, cmd, tri);
+                        triangle::draw::<K>(t, clip, cmd, tri);
                     } else {
-                        triangle::general(t, clip, cmd, tri);
+                        triangle::general::<K>(t, clip, cmd, tri);
                     }
                     i += 1;
                 }
@@ -1929,17 +1952,22 @@ fn bilinear(row0: [u32; 2], row1: [u32; 2], wx: u32, wy: u32) -> u32 {
 }
 
 /// Blends source `[r, g, b, a]` onto a `0xFFRRGGBB` destination pixel.
-/// Source-over keeps the alpha byte as [`mix`] does (255 over an opaque
-/// pixel); the other blends write an opaque pixel (frames composed over
-/// the FPGA's background layer have none, see `background`).
 #[inline(always)]
 fn blend(dst: &mut u32, s: [u32; 4], src_f: Blend, dst_f: Blend) {
+    blend_k::<false>(dst, s, src_f, dst_f);
+}
+
+/// [`blend`]; with `K`, source-over keeps the alpha byte as [`mix_k`]
+/// does (the other blends write an opaque pixel: frames drawn over the
+/// FPGA's background layer have none, see `background`).
+#[inline(always)]
+fn blend_k<const K: bool>(dst: &mut u32, s: [u32; 4], src_f: Blend, dst_f: Blend) {
     let d = [(*dst >> 16) & 0xFF, (*dst >> 8) & 0xFF, *dst & 0xFF];
     let out = if (src_f, dst_f) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) {
         match s[3] {
             0 => return,
             255 => [s[0], s[1], s[2]],
-            a => {
+            a if K => {
                 let ia = 255 - a;
                 let alpha = a + mul255(*dst >> 24, ia);
                 *dst = alpha << 24
@@ -1947,6 +1975,14 @@ fn blend(dst: &mut u32, s: [u32; 4], src_f: Blend, dst_f: Blend) {
                     | (mul255(s[1], a) + mul255(d[1], ia)) << 8
                     | (mul255(s[2], a) + mul255(d[2], ia));
                 return;
+            }
+            a => {
+                let ia = 255 - a;
+                [
+                    mul255(s[0], a) + mul255(d[0], ia),
+                    mul255(s[1], a) + mul255(d[1], ia),
+                    mul255(s[2], a) + mul255(d[2], ia),
+                ]
             }
         }
     } else {
@@ -2139,26 +2175,32 @@ impl Quad {
 }
 
 /// `cols: None` draws on the general pixel loop only (see [`draw_quads`]).
-fn rect(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, q: &[Vertex], cols: Option<&mut Columns>) {
+fn rect<const K: bool>(
+    t: &mut Target<'_>,
+    clip: Rect,
+    cmd: &ListCmd,
+    q: &[Vertex],
+    cols: Option<&mut Columns>,
+) {
     with_quad(clip, cmd, q, t.prepare, t.built_mips, |quad, sampler| {
-        let fast = cols.is_some_and(|cols| flat_spans(t, cmd, quad, sampler, cols));
+        let fast = cols.is_some_and(|cols| flat_spans::<K>(t, cmd, quad, sampler, cols));
         if !fast {
-            rect_general(t, cmd, quad, sampler);
+            rect_general::<K>(t, cmd, quad, sampler);
         }
     });
 }
 
 /// [`rect_spans`], a half-size frame's quads trying [`half_frame_box`]
 /// first.
-fn flat_spans(
+fn flat_spans<const K: bool>(
     t: &mut Target<'_>,
     cmd: &ListCmd,
     quad: &Quad,
     sampler: Option<&Sampler<'_>>,
     cols: &mut Columns,
 ) -> bool {
-    (t.built_mips && half_frame_box(t, cmd, quad, sampler, cols))
-        || rect_spans(t, cmd, quad, sampler, cols)
+    (t.built_mips && half_frame_box::<K>(t, cmd, quad, sampler, cols))
+        || rect_spans::<K>(t, cmd, quad, sampler, cols)
 }
 
 /// A half-size motion frame's image ([`Target::built_mips`]) at two
@@ -2172,7 +2214,7 @@ fn flat_spans(
 /// instructions per frame on `spans/game list` under qemu-arm, which
 /// draws no half-size frame). Out of line, for the same reason.
 #[inline(never)]
-fn half_frame_box(
+fn half_frame_box<const K: bool>(
     t: &mut Target<'_>,
     cmd: &ListCmd,
     quad: &Quad,
@@ -2198,7 +2240,7 @@ fn half_frame_box(
         let start = ((py - top) * stride).unsigned_abs();
         start as usize + x0 as usize..start as usize + x1 as usize
     };
-    box_filter::draw(
+    box_filter::draw::<K>(
         t.px,
         row,
         sm,
@@ -2206,7 +2248,6 @@ fn half_frame_box(
         quad,
         quad.colors[0],
         cmd.texture.as_ref().is_some_and(|t| t.is_opaque()),
-        t.keep,
         cols,
         kept,
     )
@@ -2364,7 +2405,12 @@ fn on_texel_centers(cmd: &ListCmd, q: &[Vertex], du_dx: f32, dv_dy: f32) -> bool
 
 /// The general pixel loop of [`rect`]: any colors, texture and blend
 /// factors, one texel fetch, modulation and blend per pixel.
-fn rect_general(t: &mut Target<'_>, cmd: &ListCmd, quad: &Quad, sampler: Option<&Sampler<'_>>) {
+fn rect_general<const K: bool>(
+    t: &mut Target<'_>,
+    cmd: &ListCmd,
+    quad: &Quad,
+    sampler: Option<&Sampler<'_>>,
+) {
     let Quad {
         px0,
         px1,
@@ -2421,7 +2467,7 @@ fn rect_general(t: &mut Target<'_>, cmd: &ListCmd, quad: &Quad, sampler: Option<
                 Some(sm) => modulate(sm.fetch(u, v), c),
                 None => c,
             };
-            blend(&mut row[px as usize], s, cmd.src, cmd.dst);
+            blend_k::<K>(&mut row[px as usize], s, cmd.src, cmd.dst);
             u += u_step;
         }
     }
@@ -2452,34 +2498,51 @@ fn mul255x2(xy: u32, a: u32) -> u32 {
 
 /// `0xAARRGGBB` source `s` over the `0xFFRRGGBB` pixel `d`, as [`blend`]
 /// with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`.
+#[cfg(test)]
 #[inline(always)]
 fn over(d: &mut u32, s: u32) {
+    over_k::<false>(d, s);
+}
+
+/// [`over`], keeping the alpha with `K` ([`mix_k`]).
+#[inline(always)]
+fn over_k<const K: bool>(d: &mut u32, s: u32) {
     match s >> 24 {
         0 => {}
         // the alpha byte is 0xFF: `s` is the opaque pixel
         255 => *d = s,
-        a => *d = mix(*d, s, a),
+        a => *d = mix_k::<K>(*d, s, a),
     }
 }
 
 /// `s * a + d * (255 - a)` per channel, [`blend`]'s source-over sum: each
 /// channel sum is at most `mul255(255, a) + mul255(255, 255 - a)` = 255,
-/// so the lanes don't carry.
-///
-/// The alpha lane of the `0x00AA00GG` pair is computed for free with the
-/// source's alpha taken as 255: `a + mul255(d_alpha, 255 - a)`, the
-/// "over" of the two coverages. Over an opaque pixel (every pixel of a
-/// frame drawn over the black clear) that is 255, so the result is the
-/// opaque pixel it always was; over the transparent clear of a frame
-/// composed over the FPGA's background layer (`background`) it is the
-/// alpha the core needs: how much the layers drawn so far hide what is
-/// under them, the color premultiplied by it.
+/// so the lanes don't carry. The alpha lane of the `0x00AA00GG` pair is
+/// computed for free and dropped.
+#[cfg(test)]
 #[inline(always)]
 fn mix(d: u32, s: u32, a: u32) -> u32 {
+    mix_k::<false>(d, s, a)
+}
+
+/// [`mix`]; with `K` (a frame drawn over the FPGA's background layer, see
+/// `background`) the alpha lane is kept, with the source's alpha taken as
+/// 255: `a + mul255(d_alpha, 255 - a)`, the "over" of the two coverages:
+/// how much the layers drawn so far hide what is under them, the color
+/// premultiplied by it (over an opaque pixel: 255, the pixel [`mix`]
+/// gives). Without `K`, the code of [`mix`] as it always was.
+#[inline(always)]
+fn mix_k<const K: bool>(d: u32, s: u32, a: u32) -> u32 {
     let ia = 255 - a;
     let rb = mul255x2(s & 0x00FF_00FF, a) + mul255x2(d & 0x00FF_00FF, ia);
-    let ag = mul255x2(((s >> 8) & 0xFF) | 0x00FF_0000, a) + mul255x2((d >> 8) & 0x00FF_00FF, ia);
-    rb | ag << 8
+    if K {
+        let ag =
+            mul255x2(((s >> 8) & 0xFF) | 0x00FF_0000, a) + mul255x2((d >> 8) & 0x00FF_00FF, ia);
+        rb | ag << 8
+    } else {
+        let ag = mul255x2((s >> 8) & 0x00FF_00FF, a) + mul255x2((d >> 8) & 0x00FF_00FF, ia);
+        0xFF00_0000 | rb | (ag & 0xFF) << 8
+    }
 }
 
 /// Pixels per chunk of [`over_span`].
@@ -2606,8 +2669,15 @@ fn gather_into(cols: CheckedCols<'_>, row: &[u32], out: &mut [u32]) {
 /// per-pixel [`over`], for the large images with soft edges or partial
 /// transparency that dominate drawn frames; not for glyphs (see
 /// [`alpha_span`]).
+#[cfg(test)]
 #[inline(always)]
-fn over_span(dst: &mut [u32], mut src: impl Sources) {
+fn over_span(dst: &mut [u32], src: impl Sources) {
+    over_span_k::<false>(dst, src);
+}
+
+/// [`over_span`], keeping the alpha with `K` ([`mix_k`]).
+#[inline(always)]
+fn over_span_k<const K: bool>(dst: &mut [u32], mut src: impl Sources) {
     let (chunks, rest) = dst.as_chunks_mut::<OVER_CHUNK>();
     for d in chunks {
         let s = src.chunk();
@@ -2621,11 +2691,11 @@ fn over_span(dst: &mut [u32], mut src: impl Sources) {
             continue;
         }
         for (d, &s) in d.iter_mut().zip(&s) {
-            *d = mix(*d, s, s >> 24);
+            *d = mix_k::<K>(*d, s, s >> 24);
         }
     }
     for d in rest {
-        over(d, src.one());
+        over_k::<K>(d, src.one());
     }
 }
 
@@ -2976,7 +3046,7 @@ fn uniform_texel(sm: &Sampler<'_>, p: &[u32], quad: &Quad) -> Option<u32> {
 // the alpha runs read during a frame (see the unsafe policy,
 // docs/ARCHITECTURE.md)
 #[allow(unsafe_code)]
-fn rect_spans(
+fn rect_spans<const K: bool>(
     t: &mut Target<'_>,
     cmd: &ListCmd,
     quad: &Quad,
@@ -2984,11 +3054,11 @@ fn rect_spans(
     cols: &mut Columns,
 ) -> bool {
     if !quad.flat {
-        return gradient_spans(t, cmd, quad, sampler, cols);
+        return gradient_spans::<K>(t, cmd, quad, sampler, cols);
     }
     let c = quad.colors[0];
     let (x0, x1) = (quad.px0 as usize, quad.px1 as usize);
-    let (frame, stride, top, keep) = (&mut *t.px, t.stride, t.top, t.keep);
+    let (frame, stride, top) = (&mut *t.px, t.stride, t.top);
     let row = |py: i32| {
         let start = ((py - top) * stride) as usize;
         start + x0..start + x1
@@ -3011,7 +3081,7 @@ fn rect_spans(
                 }
                 a => {
                     for py in quad.py0..quad.py1 {
-                        simd::over_const(&mut frame[row(py)], s, a, keep);
+                        simd::over_const::<K>(&mut frame[row(py)], s, a);
                     }
                 }
             }
@@ -3060,7 +3130,7 @@ fn rect_spans(
             }
             a => {
                 for py in quad.py0..quad.py1 {
-                    simd::over_const(&mut frame[row(py)], s & 0x00FF_FFFF, a, keep);
+                    simd::over_const::<K>(&mut frame[row(py)], s & 0x00FF_FFFF, a);
                 }
             }
         }
@@ -3124,7 +3194,7 @@ fn rect_spans(
                         }
                         scratch
                     };
-                    alpha_span(&mut frame[row(py)], texels.iter().copied(), c);
+                    alpha_span::<K>(&mut frame[row(py)], texels.iter().copied(), c);
                 }
                 return true;
             }
@@ -3132,7 +3202,7 @@ fn rect_spans(
         // (a half-size frame's images at two texels per pixel took
         // `half_frame_box` before)
         if linear::enabled() {
-            cols.linear.draw(frame, row, sm, p, quad, c, keep);
+            cols.linear.draw::<K>(frame, row, sm, p, quad, c);
             return true;
         }
         let weighted = cols.fill_linear(sm, quad);
@@ -3201,7 +3271,7 @@ fn rect_spans(
             let px = &mut cols.texels;
             px.clear();
             px.extend(texels.iter().map(|t| u32::from_ne_bytes(*t)));
-            simd::over(&mut frame[row(py)], px, keep);
+            simd::over::<K>(&mut frame[row(py)], px);
         }
         return true;
     }
@@ -3217,12 +3287,12 @@ fn rect_spans(
                 match layout {
                     Layout::Run(f) => {
                         let texels = &p[ty * tw + f..ty * tw + f + n];
-                        alpha_span(dst, texels.iter().copied(), c);
+                        alpha_span::<K>(dst, texels.iter().copied(), c);
                     }
                     Layout::Tiled(_) | Layout::Gather => {
                         let texels = &p[ty * tw..(ty + 1) * tw];
                         let cols = *checked.get_or_insert_with(|| CheckedCols::new(&cols.cols, tw));
-                        alpha_span(dst, cols.gather::<1, _>(texels).map(|[t]| t), c);
+                        alpha_span::<K>(dst, cols.gather::<1, _>(texels).map(|[t]| t), c);
                     }
                 }
             }
@@ -3285,7 +3355,7 @@ fn rect_spans(
                 match kind {
                     AlphaRuns::CLEAR => {}
                     AlphaRuns::OPAQUE => dst[a..b].copy_from_slice(&texels[a..b]),
-                    _ => simd::over(&mut dst[a..b], &texels[a..b], keep),
+                    _ => simd::over::<K>(&mut dst[a..b], &texels[a..b]),
                 }
             }
         }
@@ -3295,7 +3365,7 @@ fn rect_spans(
         if opaque {
             dst.copy_from_slice(src);
         } else {
-            simd::over(dst, src, keep);
+            simd::over::<K>(dst, src);
         }
     };
     // the texel row whose texels `cols.texels` holds (gathered, tinted):
@@ -3368,7 +3438,7 @@ fn left_color(quad: &Quad, py: i32) -> [u32; 4] {
 ///
 /// Anything else (four different corners, a horizontal gradient over an
 /// alpha texture) stays on the general loop.
-fn gradient_spans(
+fn gradient_spans<const K: bool>(
     t: &mut Target<'_>,
     cmd: &ListCmd,
     quad: &Quad,
@@ -3391,8 +3461,8 @@ fn gradient_spans(
                 flat: true,
                 ..*quad
             };
-            if !flat_spans(t, cmd, &band, sampler, cols) {
-                rect_general(t, cmd, &band, sampler);
+            if !flat_spans::<K>(t, cmd, &band, sampler, cols) {
+                rect_general::<K>(t, cmd, &band, sampler);
             }
             py = end;
         }
@@ -3410,7 +3480,7 @@ fn gradient_spans(
             Texels::Rgba(p) => match uniform_texel(sm, p, quad) {
                 Some(texel) => Some(texel),
                 // a tint per pixel column over any texture
-                None => return gradient::columns(t, quad, sm, cols),
+                None => return gradient::columns::<K>(t, quad, sm, cols),
             },
             Texels::Alpha(_) => return false,
         },
@@ -3438,13 +3508,8 @@ fn gradient_spans(
             }
         }
     }));
-    let keep = t.keep;
     for py in quad.py0..quad.py1 {
-        simd::over(
-            &mut t.row(py)[quad.px0 as usize..quad.px1 as usize],
-            src,
-            keep,
-        );
+        simd::over::<K>(&mut t.row(py)[quad.px0 as usize..quad.px1 as usize], src);
     }
     true
 }
@@ -3487,21 +3552,21 @@ impl SolidBlend {
 /// chunks cost more (measured: +11 % ARM instructions on a game list
 /// frame, +30 % on x86).
 #[inline(always)]
-fn alpha_span(dst: &mut [u32], texels: impl Iterator<Item = u8>, c: [u32; 4]) {
+fn alpha_span<const K: bool>(dst: &mut [u32], texels: impl Iterator<Item = u8>, c: [u32; 4]) {
     let rgb = argb(c) & 0x00FF_FFFF;
     let pixels = dst.iter_mut().zip(texels);
     if c[3] == 255 {
         for (d, t) in pixels {
-            over(d, rgb | u32::from(t) << 24);
+            over_k::<K>(d, rgb | u32::from(t) << 24);
         }
     } else {
         for (d, t) in pixels {
-            over(d, rgb | mul255(u32::from(t), c[3]) << 24);
+            over_k::<K>(d, rgb | mul255(u32::from(t), c[3]) << 24);
         }
     }
 }
 
-fn line(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, a: &Vertex, b: &Vertex) {
+fn line<const K: bool>(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, a: &Vertex, b: &Vertex) {
     #[cfg(feature = "perf-stats")]
     note_path(Timer::Triangle);
     let (mut x, mut y) = (a.pos.x as i32, a.pos.y as i32);
@@ -3513,7 +3578,7 @@ fn line(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, a: &Vertex, b: &Vertex) {
     let c = rgba(a.col);
     loop {
         if x >= clip.x && x < clip.x + clip.w && y >= clip.y && y < clip.y + clip.h {
-            blend(&mut t.row(y)[x as usize], c, cmd.src, cmd.dst);
+            blend_k::<K>(&mut t.row(y)[x as usize], c, cmd.src, cmd.dst);
         }
         if x == x1 && y == y1 {
             break;
@@ -4613,7 +4678,7 @@ mod tests {
             let mut got = base.clone();
             let mut tinted = texels.clone();
             simd::tint(&mut tinted, argb(c));
-            simd::over(&mut got, &tinted, false);
+            simd::over::<false>(&mut got, &tinted);
             assert!(got == expected, "{c:?} {n}");
         }
     }

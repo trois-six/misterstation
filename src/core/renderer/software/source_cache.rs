@@ -53,7 +53,7 @@
     reason = "the pixel columns of a kept row are inside the frame: not negative"
 )]
 
-use super::{Run, Target, Vertex, over, over_span};
+use super::{Run, Target, Vertex, over_k, over_span_k};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 /// Bytes of sources and row descriptions kept at most: the ten logos, the
@@ -170,7 +170,7 @@ impl Kept {
     /// Blends the sources onto `t` as the stepped loop does (see
     /// [`Row`]).
     #[inline(never)]
-    pub(super) fn blend(&self, t: &mut Target<'_>) {
+    pub(super) fn blend<const K: bool>(&self, t: &mut Target<'_>) {
         for (y, r) in (self.y0..).zip(&self.rows) {
             if r.x0 >= r.x1 {
                 continue;
@@ -183,16 +183,16 @@ impl Kept {
             let (left, rest) = row.split_at_mut(i0 - x0);
             let (mid, right) = rest.split_at_mut(i1 - i0);
             for (d, &s) in left.iter_mut().zip(src_left) {
-                over(d, s);
+                over_k::<K>(d, s);
             }
             for (d, &s) in right.iter_mut().zip(src_right) {
-                over(d, s);
+                over_k::<K>(d, s);
             }
             if r.chunked {
-                over_span(mid, Run(src_mid));
+                over_span_k::<K>(mid, Run(src_mid));
             } else {
                 for (d, &s) in mid.iter_mut().zip(src_mid) {
-                    over(d, s);
+                    over_k::<K>(d, s);
                 }
             }
         }

@@ -74,7 +74,7 @@ pub(super) fn candidate(quad: &Quad) -> bool {
 /// ([`super::box_cache`]), read instead of the texels where they cover a
 /// pixel row's runs (the same values: [`fill_row`] at the weight 128).
 #[allow(clippy::too_many_arguments)]
-pub(super) fn draw(
+pub(super) fn draw<const K: bool>(
     frame: &mut [u32],
     row: impl Fn(i32) -> std::ops::Range<usize>,
     sm: &Sampler<'_>,
@@ -82,7 +82,6 @@ pub(super) fn draw(
     quad: &Quad,
     color: [u32; 4],
     opaque: bool,
-    keep: bool,
     cols: &mut Columns,
     kept: Option<&Averages>,
 ) -> bool {
@@ -140,9 +139,8 @@ pub(super) fn draw(
             pairs,
             direct,
             tint,
-            keep,
         };
-        kept_rows(frame, sm, quad, texels, &rows, kept);
+        kept_rows::<K, _, _>(frame, sm, quad, texels, &rows, kept);
         #[cfg(test)]
         TAKEN.set(TAKEN.get() + 1);
         return true;
@@ -162,7 +160,7 @@ pub(super) fn draw(
             if let Some(factor) = tint {
                 simd::tint(texels, factor);
             }
-            simd::over(&mut frame[row(py)], texels, keep);
+            simd::over::<K>(&mut frame[row(py)], texels);
         }
     }
     #[cfg(test)]
@@ -232,15 +230,13 @@ struct Rows<'a, R, T> {
     pairs: &'a [[u32; 2]],
     direct: bool,
     tint: Option<u32>,
-    /// The frame keeps each pixel's alpha (see `background`).
-    keep: bool,
 }
 
 /// The pixel rows of [`draw`] with the texture's averages `kept`: each
 /// row at the weight 128 whose pair of texel rows they keep is drawn by
 /// [`kept_row`], the others as [`draw`] draws them.
 #[inline(never)]
-fn kept_rows<'p, R, T>(
+fn kept_rows<'p, const K: bool, R, T>(
     frame: &mut [u32],
     sm: &Sampler<'_>,
     quad: &Quad,
@@ -257,7 +253,7 @@ fn kept_rows<'p, R, T>(
         let rows = ((r.texel_row)(y0), (r.texel_row)(y1));
         let out = &mut frame[(r.row)(py)];
         if let Some(averages) = (wy == 128 && y1 == y0 + 1).then(|| kept.row(y0)).flatten() {
-            kept_row(out, texels, r, rows, averages);
+            kept_row::<K, _, _>(out, texels, r, rows, averages);
             continue;
         }
         if r.direct {
@@ -270,7 +266,7 @@ fn kept_rows<'p, R, T>(
             if let Some(factor) = r.tint {
                 simd::tint(texels, factor);
             }
-            simd::over(out, texels, r.keep);
+            simd::over::<K>(out, texels);
         }
     }
 }
@@ -282,7 +278,7 @@ fn kept_rows<'p, R, T>(
 /// other rows are. A row of one run, all kept and neither tinted nor
 /// written straight, is blended from the averages themselves.
 #[inline]
-fn kept_row<R, T>(
+fn kept_row<const K: bool, R, T>(
     out: &mut [u32],
     texels: &mut [u32],
     r: &Rows<'_, R, T>,
@@ -294,7 +290,6 @@ fn kept_row<R, T>(
         pairs,
         direct,
         tint,
-        keep,
         ..
     } = *r;
     let kept = |&(start, end, first): &(u32, u32, u32)| {
@@ -306,7 +301,7 @@ fn kept_row<R, T>(
     if let ([run], false, None) = (runs, direct, tint)
         && let Some(src) = kept(run)
     {
-        simd::over(out, src, keep);
+        simd::over::<K>(out, src);
         return;
     }
     let dst = if direct { &mut *out } else { &mut *texels };
@@ -322,7 +317,7 @@ fn kept_row<R, T>(
         simd::tint(dst, factor);
     }
     if !direct {
-        simd::over(out, texels, keep);
+        simd::over::<K>(out, texels);
     }
 }
 

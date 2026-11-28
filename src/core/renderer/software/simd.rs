@@ -21,14 +21,14 @@
 
 #![allow(unsafe_code)]
 
-use super::{mix, mul255};
+use super::{mix_k, mul255};
 
 /// Pixels per iteration of the NEON loops.
 #[cfg(neon_asm)]
 const LANES: usize = 8;
 
 /// `dst[i] = over(dst[i], src[i])`: each `0xAARRGGBB` source blended over
-/// its opaque destination pixel with its own alpha ([`mix`]).
+/// its opaque destination pixel with its own alpha ([`super::mix`]).
 ///
 /// Every pixel is blended, whatever its alpha: testing the alphas of each
 /// chunk first (moving them from NEON to core registers) costs more on the
@@ -39,56 +39,53 @@ const LANES: usize = 8;
 /// (`super::run_spans`). The destination is preloaded ahead (`pld`): 8.4
 /// instead of 12.6 ns per pixel over a band's rows in the L2 cache.
 ///
-/// `keep`: the frame keeps each pixel's alpha (see `background`): the
-/// Rust loop, whose [`mix`] computes it (the kernel stores opaque pixels).
+/// `K`: the frame keeps each pixel's alpha (see `background`): the Rust
+/// loop, whose [`super::mix_k`] computes it (the kernel stores opaque
+/// pixels).
 #[inline]
-pub(super) fn over(dst: &mut [u32], src: &[u32], keep: bool) {
-    #[cfg(not(neon_asm))]
-    let _ = keep;
+pub(super) fn over<const K: bool>(dst: &mut [u32], src: &[u32]) {
     let n = dst.len().min(src.len());
     let (dst, src) = (&mut dst[..n], &src[..n]);
     #[cfg(neon_asm)]
     let (dst, src) = {
-        let body = if keep { 0 } else { n - n % LANES };
+        let body = if K { 0 } else { n - n % LANES };
         if body > 0 {
             neon::over(&mut dst[..body], &src[..body]);
         }
         (&mut dst[body..], &src[body..])
     };
-    over_scalar(dst, src);
+    over_scalar::<K>(dst, src);
 }
 
 /// [`over`] in Rust: [`super::over_span`]'s chunks, which skip
 /// transparent sources and copy opaque ones.
-pub(super) fn over_scalar(dst: &mut [u32], src: &[u32]) {
-    super::over_span(dst, super::Run(src));
+pub(super) fn over_scalar<const K: bool>(dst: &mut [u32], src: &[u32]) {
+    super::over_span_k::<K>(dst, super::Run(src));
 }
 
 /// `dst[i] = mix(dst[i], s, a)`: the color `s` (`0x..RRGGBB`) with the
 /// alpha `a` blended over each pixel (the destination preloaded ahead, as
 /// in [`over`]: 5.6 instead of 10.4 ns per pixel over a band's rows).
-/// `keep`: as in [`over`].
+/// `K`: as in [`over`].
 #[inline]
-pub(super) fn over_const(dst: &mut [u32], s: u32, a: u32, keep: bool) {
-    #[cfg(not(neon_asm))]
-    let _ = keep;
+pub(super) fn over_const<const K: bool>(dst: &mut [u32], s: u32, a: u32) {
     #[cfg(neon_asm)]
     let dst = {
         let n = dst.len();
-        let body = if keep { 0 } else { n - n % LANES };
+        let body = if K { 0 } else { n - n % LANES };
         if body > 0 {
             let k = |shift: u32| mul255((s >> shift) & 0xFF, a);
             neon::over_const(&mut dst[..body], [k(0), k(8), k(16)], 255 - a);
         }
         &mut dst[body..]
     };
-    over_const_scalar(dst, s, a);
+    over_const_scalar::<K>(dst, s, a);
 }
 
 /// [`over_const`] in Rust.
-pub(super) fn over_const_scalar(dst: &mut [u32], s: u32, a: u32) {
+pub(super) fn over_const_scalar<const K: bool>(dst: &mut [u32], s: u32, a: u32) {
     for d in dst {
-        *d = mix(*d, s, a);
+        *d = mix_k::<K>(*d, s, a);
     }
 }
 
@@ -295,25 +292,22 @@ pub(super) fn filter_window_scalar(w: &Window, row: &[u32]) -> [u8; 32] {
 /// (blue, green, red, alpha factors: `mul255`) and blended over the pixel
 /// ([`super::mix`] by its alpha, as [`over`]): the row filtered, tinted
 /// and blended in one pass (NEON: eight pixels per iteration, the
-/// destination preloaded ahead). `keep`: as in [`over`].
+/// destination preloaded ahead). `K`: as in [`over`].
 ///
 /// Panics when `h0` or `h1` hold fewer groups than `dst` needs.
 #[inline]
-pub(super) fn lerp_tint_over(
+pub(super) fn lerp_tint_over<const K: bool>(
     dst: &mut [u32],
     h0: &[[u8; 32]],
     h1: &[[u8; 32]],
     wy: u8,
     tint: Option<[u8; 4]>,
-    keep: bool,
 ) {
     let groups = dst.len().div_ceil(LANES_LINEAR);
-    #[cfg(not(neon_asm))]
-    let _ = keep;
     assert!(h0.len() >= groups && h1.len() >= groups);
     #[cfg(neon_asm)]
     let (dst, h0, h1) = {
-        let body = if keep { 0 } else { dst.len() / LANES_LINEAR };
+        let body = if K { 0 } else { dst.len() / LANES_LINEAR };
         if body > 0 {
             neon::lerp_tint_over(
                 &mut dst[..body * LANES_LINEAR],
@@ -325,14 +319,14 @@ pub(super) fn lerp_tint_over(
         }
         (&mut dst[body * LANES_LINEAR..], &h0[body..], &h1[body..])
     };
-    lerp_tint_over_scalar(dst, h0, h1, wy, tint);
+    lerp_tint_over_scalar::<K>(dst, h0, h1, wy, tint);
 }
 
 /// Pixels per planar group of [`filter_windows`] and [`lerp_tint_over`].
 const LANES_LINEAR: usize = 8;
 
 /// [`lerp_tint_over`] in Rust.
-pub(super) fn lerp_tint_over_scalar(
+pub(super) fn lerp_tint_over_scalar<const K: bool>(
     dst: &mut [u32],
     h0: &[[u8; 32]],
     h1: &[[u8; 32]],
@@ -350,7 +344,7 @@ pub(super) fn lerp_tint_over_scalar(
             };
         }
         let s = u32::from_le_bytes(s);
-        *d = mix(*d, s, s >> 24);
+        *d = mix_k::<K>(*d, s, s >> 24);
     }
 }
 
@@ -793,6 +787,7 @@ mod neon {
 
 #[cfg(test)]
 mod tests {
+    use super::super::mix;
     use super::*;
 
     /// xorshift
@@ -842,7 +837,7 @@ mod tests {
                 .map(|p| p | 0xFF00_0000)
                 .collect();
             let (mut a, mut b) = (dst.clone(), dst);
-            over(&mut a[start..], &src[start..], false);
+            over::<false>(&mut a[start..], &src[start..]);
             for (d, &s) in b[start..].iter_mut().zip(&src[start..]) {
                 *d = mix(*d, s, s >> 24);
             }
@@ -852,7 +847,7 @@ mod tests {
         let src: Vec<u32> = (0..=255u32).map(|a| a << 24 | 0x00FF_00FF).collect();
         let dst = vec![0xFF00_FF00; 256];
         let (mut a, mut b) = (dst.clone(), dst);
-        over(&mut a, &src, false);
+        over::<false>(&mut a, &src);
         for (d, &s) in b.iter_mut().zip(&src) {
             *d = mix(*d, s, s >> 24);
         }
@@ -892,7 +887,7 @@ mod tests {
                         .map(|p| p | 0xFF00_0000)
                         .collect();
                     let (mut a, mut b) = (dst.clone(), dst);
-                    over(&mut a[start..], &src[start..], false);
+                    over::<false>(&mut a[start..], &src[start..]);
                     for (d, &s) in b[start..].iter_mut().zip(&src[start..]) {
                         *d = mix(*d, s, s >> 24);
                     }
@@ -928,7 +923,7 @@ mod tests {
         for (name, src) in &rows {
             let t = std::time::Instant::now();
             for _ in 0..reps {
-                over(&mut dst, std::hint::black_box(src), false);
+                over::<false>(&mut dst, std::hint::black_box(src));
             }
             let ns = t.elapsed().as_secs_f64() * 1e9 / (reps * n) as f64;
             println!("over {name}: {ns:.2} ns/pixel");
@@ -947,11 +942,7 @@ mod tests {
         for _ in 0..reps {
             for row in frame.chunks_exact_mut(width) {
                 for part in row.chunks_mut(n) {
-                    over(
-                        part,
-                        std::hint::black_box(&translucent[..part.len()]),
-                        false,
-                    );
+                    over::<false>(part, std::hint::black_box(&translucent[..part.len()]));
                 }
             }
         }
@@ -960,7 +951,7 @@ mod tests {
         let t = std::time::Instant::now();
         for _ in 0..reps {
             for row in frame.chunks_exact_mut(width) {
-                over_const(row, std::hint::black_box(0x00C0_8040), 0xD8, false);
+                over_const::<false>(row, std::hint::black_box(0x00C0_8040), 0xD8);
             }
         }
         let ns = t.elapsed().as_secs_f64() * 1e9 / (reps * width * band) as f64;
@@ -980,8 +971,8 @@ mod tests {
                     .map(|p| p | 0xFF00_0000)
                     .collect();
                 let (mut x, mut y) = (dst.clone(), dst);
-                over_const(&mut x[start..], s, a, false);
-                over_const_scalar(&mut y[start..], s, a);
+                over_const::<false>(&mut x[start..], s, a);
+                over_const_scalar::<false>(&mut y[start..], s, a);
                 assert_eq!(x, y, "alpha {a} start {start} len {len}");
             });
         }
@@ -1146,8 +1137,8 @@ mod tests {
             for wy in [0, 1, 127, 128, 255, rng.next() as u8] {
                 for tint in [None, Some([255; 4]), Some(rng.next().to_le_bytes())] {
                     let (mut a, mut b) = (dst.clone(), dst.clone());
-                    lerp_tint_over(&mut a[start..], &h0, &h1, wy, tint, false);
-                    lerp_tint_over_scalar(&mut b[start..], &h0, &h1, wy, tint);
+                    lerp_tint_over::<false>(&mut a[start..], &h0, &h1, wy, tint);
+                    lerp_tint_over_scalar::<false>(&mut b[start..], &h0, &h1, wy, tint);
                     assert_eq!(a, b, "start {start} len {len} wy {wy} {tint:?}");
                 }
             }
@@ -1169,7 +1160,7 @@ mod tests {
             let dst: Vec<u32> = rng.pixels(64).iter().map(|p| p | 0xFF00_0000).collect();
             let (wy, k) = (rng.next() as u8, rng.next());
             let mut got = dst.clone();
-            lerp_tint_over_scalar(&mut got, &h0, &h1, wy, Some(k.to_le_bytes()));
+            lerp_tint_over_scalar::<false>(&mut got, &h0, &h1, wy, Some(k.to_le_bytes()));
             for (i, (&d, &g)) in dst.iter().zip(&got).enumerate() {
                 let t = super::super::lerp_texel(texel(&h0, i), texel(&h1, i), u32::from(wy));
                 let s = super::super::argb(super::super::modulate(unpack(t), unpack(k)));

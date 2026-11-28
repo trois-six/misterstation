@@ -60,7 +60,7 @@ use super::{
     tinted,
 };
 use crate::core::renderer::software::source_cache::{Kept, Row};
-use crate::core::renderer::software::{OVER_CHUNK, Sources, over_span};
+use crate::core::renderer::software::{OVER_CHUNK, Sources, over_span_k};
 
 /// Fraction bits of the stepped texel coordinates.
 const FRAC: u32 = 32;
@@ -196,7 +196,7 @@ impl Tint for Full {
 impl Raster<'_> {
     /// The rows of a flat-colored textured triangle with `aff`'s
     /// stepping (see the module documentation), `c` = `[r, g, b, a]`.
-    pub(super) fn affine(
+    pub(super) fn affine<const K: bool>(
         self,
         target: &mut Target<'_>,
         sm: &Sampler<'_>,
@@ -205,15 +205,15 @@ impl Raster<'_> {
     ) {
         let k = argb(c);
         if k == u32::MAX {
-            self.affine_tinted(target, sm, aff, Keep);
+            self.affine_tinted::<_, K>(target, sm, aff, Keep);
         } else if c[..3] == [255; 3] {
-            self.affine_tinted(target, sm, aff, Fade(c[3]));
+            self.affine_tinted::<_, K>(target, sm, aff, Fade(c[3]));
         } else {
-            self.affine_tinted(target, sm, aff, Full(k));
+            self.affine_tinted::<_, K>(target, sm, aff, Full(k));
         }
     }
 
-    fn affine_tinted<T: Tint>(
+    fn affine_tinted<T: Tint, const K: bool>(
         self,
         target: &mut Target<'_>,
         sm: &Sampler<'_>,
@@ -221,14 +221,14 @@ impl Raster<'_> {
         tint: T,
     ) {
         if self.s.linear {
-            self.affine_rows::<T, true>(target, sm, aff, tint);
+            self.affine_rows::<T, true, K>(target, sm, aff, tint);
         } else {
-            self.affine_rows::<T, false>(target, sm, aff, tint);
+            self.affine_rows::<T, false, K>(target, sm, aff, tint);
         }
     }
 
     #[inline(always)]
-    fn affine_rows<T: Tint, const LINEAR: bool>(
+    fn affine_rows<T: Tint, const LINEAR: bool, const K: bool>(
         self,
         target: &mut Target<'_>,
         sm: &Sampler<'_>,
@@ -264,13 +264,13 @@ impl Raster<'_> {
                 if s.weights(px as f32 + 0.5, y, inv, owned).is_some() {
                     let [u, v] = at(px);
                     let t = sample::<LINEAR>(sm, u, v);
-                    put(&mut row[px as usize], tint.apply(t), src_over, cmd);
+                    put::<K>(&mut row[px as usize], tint.apply(t), src_over, cmd);
                 }
             }
             if i0 < i1 {
                 let [u, v] = at(i0);
                 let span = &mut row[i0 as usize..i1 as usize];
-                interior::<T, LINEAR>(sm, tint, span, [u, v], [sx, sy], src_over, cmd);
+                interior::<T, LINEAR, K>(sm, tint, span, [u, v], [sx, sy], src_over, cmd);
             }
         }
     }
@@ -402,7 +402,7 @@ fn fixed_linear(t: i64) -> i32 {
 /// The pixels of one row's interior span: each one's source blended over
 /// it, the coordinates starting at `uv` and stepping by `step`.
 #[inline(always)]
-fn interior<T: Tint, const LINEAR: bool>(
+fn interior<T: Tint, const LINEAR: bool, const K: bool>(
     sm: &Sampler<'_>,
     tint: T,
     span: &mut [u32],
@@ -441,9 +441,9 @@ fn interior<T: Tint, const LINEAR: bool>(
                     step: [su, sv],
                 };
                 if LINEAR {
-                    over_span(span, Linear(src));
+                    over_span_k::<K>(span, Linear(src));
                 } else {
-                    over_span(span, Nearest(src));
+                    over_span_k::<K>(span, Nearest(src));
                 }
                 return;
             }
@@ -455,10 +455,10 @@ fn interior<T: Tint, const LINEAR: bool>(
                     let (top, bottom) = (&p[i..i + 2], &p[i + w..i + w + 2]);
                     let (a, b, c, e) = (top[0], top[1], bottom[0], bottom[1]);
                     let t = bilinear([a, b], [c, e], (iu & 0xFF) as u32, (iv & 0xFF) as u32);
-                    put(d, tint.apply(t), src_over, cmd);
+                    put::<K>(d, tint.apply(t), src_over, cmd);
                 } else {
                     let t = p[(v >> FRAC) as usize * w + (u >> FRAC) as usize];
-                    put(d, tint.apply(t), src_over, cmd);
+                    put::<K>(d, tint.apply(t), src_over, cmd);
                 }
                 u += su;
                 v += sv;
@@ -468,7 +468,7 @@ fn interior<T: Tint, const LINEAR: bool>(
     }
     let (mut u, mut v) = (u, v);
     for d in span {
-        put(d, tint.apply(sample::<LINEAR>(sm, u, v)), src_over, cmd);
+        put::<K>(d, tint.apply(sample::<LINEAR>(sm, u, v)), src_over, cmd);
         u += su;
         v += sv;
     }

@@ -18,11 +18,12 @@
 //!   a) / 255`: the UI must hold `B` and `a = 255 * (1 - k)`. Drawn over
 //!   transparent black (`0x00000000`), each pixel's alpha byte becomes the
 //!   "over" of the coverages, `a + d * (255 - a) / 255`, which is `255 *
-//!   (1 - k)`: [`super::mix`] and [`super::blend`] compute it (255 over
-//!   the opaque pixels of every other frame, so those are unchanged), and
-//!   the frame's NEON kernels and flat tables, which store opaque pixels,
-//!   take their Rust twins while such a frame is drawn
-//!   (`Target::keep`). One pass, no second rasterization.
+//!   (1 - k)`: [`super::mix_k`] and [`super::blend_k`] compute it with
+//!   `K` (255 over an opaque pixel), and the frame's NEON kernels and flat
+//!   tables, which store opaque pixels, take their Rust twins. The pixel
+//!   loops take `K` as a const generic, chosen per command from
+//!   `Target::keep`: the other frames run the code they always ran. One
+//!   pass, no second rasterization.
 //! * **Which image** ([`candidate`]), frame by frame from the display
 //!   list: its first command (after the commands an opaque one hides): a
 //!   single axis-aligned quad, not mirrored, of an opaque RGBA texture not
