@@ -1952,7 +1952,7 @@ fn bilinear(row0: [u32; 2], row1: [u32; 2], wx: u32, wy: u32) -> u32 {
 }
 
 /// Blends source `[r, g, b, a]` onto a `0xFFRRGGBB` destination pixel.
-#[inline(always)]
+#[inline]
 fn blend(dst: &mut u32, s: [u32; 4], src_f: Blend, dst_f: Blend) {
     blend_k::<false>(dst, s, src_f, dst_f);
 }
@@ -2499,7 +2499,7 @@ fn mul255x2(xy: u32, a: u32) -> u32 {
 /// `0xAARRGGBB` source `s` over the `0xFFRRGGBB` pixel `d`, as [`blend`]
 /// with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`.
 #[cfg(test)]
-#[inline(always)]
+#[inline]
 fn over(d: &mut u32, s: u32) {
     over_k::<false>(d, s);
 }
@@ -2520,7 +2520,7 @@ fn over_k<const K: bool>(d: &mut u32, s: u32) {
 /// so the lanes don't carry. The alpha lane of the `0x00AA00GG` pair is
 /// computed for free and dropped.
 #[cfg(test)]
-#[inline(always)]
+#[inline]
 fn mix(d: u32, s: u32, a: u32) -> u32 {
     mix_k::<false>(d, s, a)
 }
@@ -2670,7 +2670,7 @@ fn gather_into(cols: CheckedCols<'_>, row: &[u32], out: &mut [u32]) {
 /// transparency that dominate drawn frames; not for glyphs (see
 /// [`alpha_span`]).
 #[cfg(test)]
-#[inline(always)]
+#[inline]
 fn over_span(dst: &mut [u32], src: impl Sources) {
     over_span_k::<false>(dst, src);
 }

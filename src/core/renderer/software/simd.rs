@@ -1461,7 +1461,7 @@ mod tests {
             // lerp_tint_over
             let groups = len.div_ceil(8);
             let (h0, h1) = (planar(rng, groups), planar(rng, groups));
-            for wy in [0, 1, 127, 128, 255, rng.next() as u8] {
+            for wy in [0, 1, 127, 128, 255, rng.next().to_le_bytes()[0]] {
                 for tint in [None, Some([255; 4]), Some(rng.next().to_le_bytes())] {
                     let (mut a, mut b) = (dst.clone(), dst.clone());
                     lerp_tint_over::<true>(&mut a[start..], &h0, &h1, wy, tint);

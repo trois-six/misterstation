@@ -43,7 +43,8 @@ const BG_ADDR: u32 = abi::BUF0_ADDR;
 /// Two buffers: one shown, one filled.
 const SLOTS: usize = 2;
 /// Bytes per buffer (4,190,208: a 1920x1080 picture takes 3,110,400).
-const SLOT_BYTES: u32 = (abi::BUF0_SIZE / SLOTS as u32) & !0xFFF;
+const SLOT_BYTES: u32 = (abi::BUF0_SIZE / 2) & !0xFFF;
+const _: () = assert!(SLOTS == 2);
 
 /// The picture of a texture, at a version and a size, its rows in that
 /// order or the other.
@@ -90,7 +91,7 @@ impl Mem {
                 let len = SLOT_BYTES as usize * SLOTS;
                 DeviceMap::map(&self.file, len, u64::from(BG_ADDR), true)
                     .map_err(|e| {
-                        log::error!("MiSTer compositor: cannot map the background buffers: {e}")
+                        log::error!("MiSTer compositor: cannot map the background buffers: {e}");
                     })
                     .ok()
             })
@@ -99,11 +100,12 @@ impl Mem {
 }
 
 fn slot_base(slot: usize) -> u32 {
-    BG_ADDR + slot as u32 * SLOT_BYTES
+    BG_ADDR + u32::try_from(slot).expect("one of the two buffers") * SLOT_BYTES
 }
 
 /// Whether the video layer can show a frame's bottom image now (see the
 /// module docs). False without the core: one thread-local read.
+#[must_use]
 pub fn background_possible() -> bool {
     current().is_some_and(|c| {
         c.active.load(Ordering::Acquire) && {
@@ -120,6 +122,7 @@ pub fn background_possible() -> bool {
 /// The video layer shows `quad` under this frame (see the module docs):
 /// true when its picture is ready; false while it is being made (an
 /// upload starts here when none runs), or when it cannot be.
+#[must_use]
 pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
     let Some(c) = current() else {
         return false;
@@ -276,15 +279,16 @@ pub(super) fn table(st: &State, want: &mut Descriptor) {
 /// Full-range BT.601 (JFIF) of a `0xAARRGGBB` texel's color: `[y, u, v]`
 /// with the coefficients in 16.16, rounded; what the layer's
 /// `CSC_BT601_FULL` turns back into the color within a level or two.
-fn yuv(r: i32, g: i32, b: i32) -> [u8; 3] {
-    let y = (19_595 * r + 38_470 * g + 7_471 * b + 32_768) >> 16;
-    let u = ((-11_059 * r - 21_709 * g + 32_768 * b + 32_768) >> 16) + 128;
-    let v = ((32_768 * r - 27_439 * g - 5_329 * b + 32_768) >> 16) + 128;
-    [y, u, v].map(|c| c.clamp(0, 255) as u8)
+fn yuv(red: i32, green: i32, blue: i32) -> [u8; 3] {
+    let luma = (19_595 * red + 38_470 * green + 7_471 * blue + 32_768) >> 16;
+    let cb = ((-11_059 * red - 21_709 * green + 32_768 * blue + 32_768) >> 16) + 128;
+    let cr = ((32_768 * red - 27_439 * green - 5_329 * blue + 32_768) >> 16) + 128;
+    [luma, cb, cr].map(|c| u8::try_from(c.clamp(0, 255)).unwrap_or(u8::MAX))
 }
 
 fn rgb(t: u32) -> [i32; 3] {
-    [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF].map(|c| c as i32)
+    let [blue, green, red, _] = t.to_le_bytes();
+    [red, green, blue].map(i32::from)
 }
 
 /// Converts two texel rows (`r1` the same as `r0` at an odd last row) into
@@ -329,25 +333,33 @@ fn upload(
     let base = (slot_base(slot) - BG_ADDR) as usize;
     let (sy, sc) = (layout.stride_y as usize, layout.stride_c as usize);
     let (mut y0, mut y1) = (vec![0u8; sy], vec![0u8; sy]);
-    let (mut u, mut v) = (vec![0u8; sc], vec![0u8; sc]);
+    // (the chroma rows: blue and red differences)
+    let (mut blue_diff, mut red_diff) = (vec![0u8; sc], vec![0u8; sc]);
     let (width, height) = (layout.width as usize, layout.height as usize);
     let start = std::time::Instant::now();
     for j in 0..height.div_ceil(2) {
         if !comp.active.load(Ordering::Acquire) {
             return false;
         }
-        let (a, b) = (2 * j, (2 * j + 1).min(height - 1));
+        let (top, bottom) = (2 * j, (2 * j + 1).min(height - 1));
         let row = |r: usize| {
             let r = if flipped { height - 1 - r } else { r };
             &texels[r * width..(r + 1) * width]
         };
-        convert_rows(row(a), row(b), &mut y0, &mut y1, &mut u, &mut v);
-        map.copy_from(base + a * sy, &y0);
-        if b != a {
-            map.copy_from(base + b * sy, &y1);
+        convert_rows(
+            row(top),
+            row(bottom),
+            &mut y0,
+            &mut y1,
+            &mut blue_diff,
+            &mut red_diff,
+        );
+        map.copy_from(base + top * sy, &y0);
+        if bottom != top {
+            map.copy_from(base + bottom * sy, &y1);
         }
-        map.copy_from(base + layout.off_u as usize + j * sc, &u);
-        map.copy_from(base + layout.off_v as usize + j * sc, &v);
+        map.copy_from(base + layout.off_u as usize + j * sc, &blue_diff);
+        map.copy_from(base + layout.off_v as usize + j * sc, &red_diff);
     }
     log::debug!(
         "MiSTer compositor: {}x{} background uploaded in {} ms",

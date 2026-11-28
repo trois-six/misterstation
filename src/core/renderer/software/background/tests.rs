@@ -12,6 +12,9 @@ use crate::core::renderer::{Backend, Texture, VideoKey};
 
 const W: i32 = 96;
 const H: i32 = 64;
+/// [`W`] and [`H`] as `f32`.
+const WF: f32 = 96.0;
+const HF: f32 = 64.0;
 const SCREEN: Rect = Rect::new(0, 0, W, H);
 
 /// What the surface was given.
@@ -53,8 +56,8 @@ impl Surface for Screen {
         s.frame.resize(frame.len(), 0);
         for r in rects {
             for y in r.y..r.y + r.h {
-                let row = (y * width) as usize;
-                let (a, b) = (row + r.x as usize, row + (r.x + r.w) as usize);
+                let at = |x: i32| usize::try_from(y * width + x).expect("on the screen");
+                let (a, b) = (at(r.x), at(r.x + r.w));
                 s.frame[a..b].copy_from_slice(&frame[a..b]);
             }
         }
@@ -103,8 +106,8 @@ fn texture(rng: &mut Rng, w: u32, h: u32, opaque: bool, linear: bool) -> Texture
                 _ => rng.next() & 0xFF,
             };
         }
-        let c = rng.next();
-        bytes.extend_from_slice(&[c as u8, (c >> 8) as u8, (c >> 16) as u8, alpha as u8]);
+        let [blue, green, red, _] = rng.next().to_le_bytes();
+        bytes.extend_from_slice(&[blue, green, red, alpha.to_le_bytes()[0]]);
     }
     Texture::new(TextureType::Rgba, linear, false, w, h, Some(&bytes))
 }
@@ -133,6 +136,7 @@ fn quad(
 }
 
 /// A triangle strip with the bounds the renderer records.
+#[allow(clippy::cast_possible_truncation)] // (screen coordinates)
 fn shape(verts: Vec<Vertex>, texture: Option<&TextureRef>, clip: Rect) -> DrawCmd {
     let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
     for v in &verts {
@@ -160,8 +164,8 @@ const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
 /// The wallpaper at `scale` about the screen's center, with `alpha`.
 fn wallpaper(tex: &TextureRef, scale: f32, alpha: u32) -> DrawCmd {
-    let (cx, cy) = (W as f32 / 2.0, H as f32 / 2.0);
-    let (hw, hh) = (W as f32 * scale / 2.0, H as f32 * scale / 2.0);
+    let (cx, cy) = (WF / 2.0, HF / 2.0);
+    let (hw, hh) = (WF * scale / 2.0, HF * scale / 2.0);
     quad(
         [cx - hw, cy - hh, cx + hw, cy + hh],
         WHOLE,
@@ -176,7 +180,7 @@ fn wallpaper(tex: &TextureRef, scale: f32, alpha: u32) -> DrawCmd {
 /// (`GL_LINEAR`), an image shrunk (the box filter), a turned image, a
 /// glyph atlas, stacked flat layers, a gradient, an opaque box, lines.
 fn overlays(rng: &mut Rng) -> Vec<DrawCmd> {
-    let full = [0.0, 0.0, W as f32, H as f32];
+    let full = [0.0, 0.0, WF, HF];
     let overlay = texture(rng, W as u32, H as u32, false, false);
     let scaled = texture(rng, 40, 30, false, true);
     let big = texture(rng, 120, 80, false, true);
@@ -271,17 +275,15 @@ fn overlays(rng: &mut Rng) -> Vec<DrawCmd> {
 /// The core's composition of the UI (premultiplied, its alpha in the top
 /// byte) over the layer's picture `w`, per channel.
 fn compose(ui: u32, w: u32) -> u32 {
-    let a = (ui >> 24) as u8;
-    let ch = |shift: u32| {
-        u32::from(abi::blend(
-            (ui >> shift) as u8,
-            (w >> shift) as u8,
-            a,
-            255,
-            true,
-        )) << shift
-    };
-    0xFF00_0000 | ch(16) | ch(8) | ch(0)
+    let (ui, w) = (ui.to_le_bytes(), w.to_le_bytes());
+    let out: [u8; 4] = std::array::from_fn(|c| {
+        if c == 3 {
+            255
+        } else {
+            abi::blend(ui[c], w[c], ui[3], 255, true)
+        }
+    });
+    u32::from_le_bytes(out)
 }
 
 fn worst(a: u32, b: u32) -> u32 {
@@ -452,14 +454,14 @@ fn the_layer_takes_a_bottom_image_from_its_second_move_until_it_stops() {
     let shown = screen.shown.borrow();
     assert_eq!(shown.quads.len(), 5);
     let (rect, tex_coords, clip, alpha) = shown.quads[0];
-    let hw = W as f32 * 1.02 / 2.0;
+    let hw = WF * 1.02 / 2.0;
     assert_eq!(
         rect,
         [
             48.0 - hw,
-            32.0 - H as f32 * 1.02 / 2.0,
+            32.0 - HF * 1.02 / 2.0,
             48.0 + hw,
-            32.0 + H as f32 * 1.02 / 2.0
+            32.0 + HF * 1.02 / 2.0
         ]
     );
     assert_eq!((tex_coords, clip, alpha), (WHOLE, SCREEN, 255));
@@ -470,7 +472,7 @@ fn frames_are_the_same_without_the_layer_and_after_it() {
     let mut rng = Rng(0xBAC6_0005);
     let tex = texture(&mut rng, 120, 80, true, true);
     let over = overlays(&mut rng);
-    let scales: Vec<f32> = (0..12).map(|i| 1.0 + 0.01 * i as f32).collect();
+    let scales: Vec<f32> = (0..12u8).map(|i| 1.0 + 0.01 * f32::from(i)).collect();
     // no layer on this surface, not allowed, or declined: today's frames
     for (layer, accept, allowed) in [
         (false, true, true),
@@ -502,8 +504,12 @@ fn frames_are_the_same_without_the_layer_and_after_it() {
     let mut r = backend(&reference);
     let (mut prev, mut rprev) = (DisplayList::new(), DisplayList::new());
     let mut seen = false;
-    for i in 0..16 {
-        let s = if i < 10 { 1.0 + 0.01 * i as f32 } else { 1.1 };
+    for i in 0..16u8 {
+        let s = if i < 10 {
+            1.0 + 0.01 * f32::from(i)
+        } else {
+            1.1
+        };
         let list = scene(&mut rng, &tex, &over, s);
         prev = frame(&mut b, &list, &prev, true);
         r.render_list(&list, &rprev, false);
@@ -526,8 +532,8 @@ fn captures_draw_the_bottom_image_back() {
     let mut b = backend(&screen);
     let mut prev = DisplayList::new();
     let mut list = DisplayList::new();
-    for i in 0..4 {
-        list = scene(&mut rng, &tex, &over, 1.0 + 0.01 * i as f32);
+    for i in 0..4u8 {
+        list = scene(&mut rng, &tex, &over, 1.0 + 0.01 * f32::from(i));
         prev = frame(&mut b, &list, &prev, true);
     }
     assert!(b.bg.active);
@@ -557,7 +563,7 @@ fn only_a_plain_bottom_image_is_taken() {
     let mut rng = Rng(0xBAC6_0007);
     let tex = texture(&mut rng, 120, 80, true, true);
     let alpha_tex = texture(&mut rng, 120, 80, false, true);
-    let full = [0.0, 0.0, W as f32, H as f32];
+    let full = [0.0, 0.0, WF, HF];
     let ok = |cmds: Vec<DrawCmd>| candidate(&DisplayList::from_cmds(&cmds), W, H).is_some();
     let top = quad([4.0, 4.0, 20.0, 20.0], WHOLE, 0xFFFF_FF80, None, SCREEN);
     let base = quad(full, WHOLE, 0xFFFF_FFFF, Some(&tex), SCREEN);
@@ -584,7 +590,7 @@ fn only_a_plain_bottom_image_is_taken() {
         SCREEN,
     )]);
     let c = candidate(&crop, W, H).expect("a cropped image");
-    assert!((c.quad.tex[1] - 0.1).abs() < 1e-6 && c.quad.tex[3] == 1.0);
+    assert!((c.quad.tex[1] - 0.1).abs() < 1e-6 && (c.quad.tex[3] - 1.0).abs() < 1e-6);
     // tinted, texels with alpha, untextured, mirrored, tiled, small
     assert!(!ok(vec![quad(
         full,
@@ -659,10 +665,10 @@ fn a_menu_or_another_image_gives_the_frame_its_bottom_image_back() {
     let screen = Screen::new(true, true);
     let mut b = backend(&screen);
     let mut prev = DisplayList::new();
-    for i in 0..4 {
+    for i in 0..4u8 {
         prev = frame(
             &mut b,
-            &scene(&mut rng, &tex, &over, 1.0 + 0.01 * i as f32),
+            &scene(&mut rng, &tex, &over, 1.0 + 0.01 * f32::from(i)),
             &prev,
             true,
         );
@@ -671,10 +677,10 @@ fn a_menu_or_another_image_gives_the_frame_its_bottom_image_back() {
     // a menu opens: off at once
     prev = frame(&mut b, &scene(&mut rng, &tex, &over, 1.05), &prev, false);
     assert!(!b.bg.active);
-    for i in 0..3 {
+    for i in 0..3u8 {
         prev = frame(
             &mut b,
-            &scene(&mut rng, &tex, &over, 1.06 + 0.01 * i as f32),
+            &scene(&mut rng, &tex, &over, 1.06 + 0.01 * f32::from(i)),
             &prev,
             true,
         );

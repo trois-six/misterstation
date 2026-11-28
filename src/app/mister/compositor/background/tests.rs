@@ -25,8 +25,8 @@ fn texture(w: u32, h: u32, f: impl Fn(u32, u32) -> u32) -> TextureRef {
     let mut bytes = Vec::new();
     for y in 0..h {
         for x in 0..w {
-            let c = f(x, y);
-            bytes.extend_from_slice(&[(c >> 16) as u8, (c >> 8) as u8, c as u8, 255]);
+            let [blue, green, red, _] = f(x, y).to_le_bytes();
+            bytes.extend_from_slice(&[red, green, blue, 255]);
         }
     }
     Texture::new(TextureType::Rgba, true, false, w, h, Some(&bytes))
@@ -109,12 +109,12 @@ fn a_moving_background_is_uploaded_then_shown_under_the_ui() {
     assert!(background_possible());
     // left half red, right half blue; 66 x 38 (an odd chroma width)
     let tex = texture(66, 38, |x, _| if x < 33 { 0xFF_0000 } else { 0x00_00FF });
-    let q = quad(&tex, 0xC0);
+    let wallpaper = quad(&tex, 0xC0);
     // the first frames draw it themselves: the picture is being made
-    assert!(!show_background(&q));
-    assert!(shown(&mut file, &q));
+    assert!(!show_background(&wallpaper));
+    assert!(shown(&mut file, &wallpaper));
     super::super::frame_end();
-    let (d, _) = table(&mut file);
+    let (desc, _) = table(&mut file);
     let slot = lock(&current().unwrap().state)
         .bg
         .pictures
@@ -122,19 +122,19 @@ fn a_moving_background_is_uploaded_then_shown_under_the_ui() {
         .position(Option::is_some)
         .unwrap();
     let base = slot_base(slot);
-    assert!(d.video.enable);
-    assert_eq!(d.ui.fmt, RgbFormat::Pargb8888);
+    assert!(desc.video.enable);
+    assert_eq!(desc.ui.fmt, RgbFormat::Pargb8888);
     assert_eq!(
-        (d.video.base_y, d.video.src_w, d.video.src_h),
+        (desc.video.base_y, desc.video.src_w, desc.video.src_h),
         (base, 66, 38)
     );
-    assert_eq!(d.video.opacity, 0xC0);
-    assert_eq!(d.video.csc, abi::CSC_BT601_FULL);
+    assert_eq!(desc.video.opacity, 0xC0);
+    assert_eq!(desc.video.csc, abi::CSC_BT601_FULL);
     // the quad starts off the screen: the layer at the output's corner,
     // the offsets moved; 1056 output pixels... at 2x: the whole output
-    assert_eq!((d.video.dst_x, d.video.dst_y), (0, 0));
-    assert_eq!((d.video.dst_w, d.video.dst_h), (1920, 1080));
-    assert!(d.video.offs_x > 0 && d.video.offs_y > 0);
+    assert_eq!((desc.video.dst_x, desc.video.dst_y), (0, 0));
+    assert_eq!((desc.video.dst_w, desc.video.dst_h), (1920, 1080));
+    assert!(desc.video.offs_x > 0 && desc.video.offs_y > 0);
     // the planes: luma of red then blue, chroma of each side
     let layout = PlaneLayout::new(66, 38);
     let y = bytes(&mut file, base, 66);
@@ -149,9 +149,9 @@ fn a_moving_background_is_uploaded_then_shown_under_the_ui() {
     assert_eq!(last, y);
     // a frame without it: the layer goes off, the UI opaque again
     super::super::frame_end();
-    let (d, _) = table(&mut file);
-    assert!(!d.video.enable);
-    assert_eq!(d.ui.fmt, RgbFormat::Xrgb8888);
+    let (desc, _) = table(&mut file);
+    assert!(!desc.video.enable);
+    assert_eq!(desc.ui.fmt, RgbFormat::Xrgb8888);
     // a new image goes into the other buffer
     let other = texture(16, 16, |_, _| 0x00_FF00);
     let q2 = quad(&other, 255);
