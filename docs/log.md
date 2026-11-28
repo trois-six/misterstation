@@ -1,6 +1,14 @@
 # Directory Update Log
 
 ## 2026-11-28
+* **Creation**: [Core memory clearing study](research/mister-core-memory-clearing.md): the layered study's finding checked against Menu_MiSTer, MiSTerStation's menu core, Main_MiSTer and the cores. Its findings:
+  * the official menu clears with zeros the first 32 MiB of the SDRAM (10.7 s a pass) and the DDR3 `0x24000000` - `0x3FFFFFFF` (one byte every 32 clocks: 21.5 s before the first byte, 172 s a round), paused since October 2026 while the framebuffer is shown;
+  * our core does the same at 133 MHz, so under MiSTerStation the DDR3 is never cleared and the SDRAM only in its lowest few MB;
+  * Main clears nothing before a core, only the save-state slots;
+  * the known victims are SDRAM computer cores (MSX, ZX Spectrum), while the C64, SNES, TurboGrafx-16, NGPC and Virtual Boy cores clear themselves, and NeoGeo needs only the menu's SDRAM probe;
+  * clear rates and their DDR cost;
+  * the recommendation: a full-speed clear when `misterstation-menu.rbf` loads, the SDRAM never paused, a done bit MiSTerStation waits for (bounded) before `load_core`, and stage B's pages cleared before each launch;
+  * eight board tests.
 * **Update**: [decisions](research/decisions.md) "FPGA layered composition" (new): the 30 fps at native 1080p target and the owner's validation of the layered composition study's recommendations.
 * **Update**: [development guide](development.md) "Regression guards": the instruction guard's tolerance is 3 % for `video_update/argb`, whose count moves with the layout of code it does not use (owner's decision).
 * **Update**: [backend notes](porting/backend-native.md) "carbon's list phase in the board's before/after runs" (new): the board's "cache" / "box" difference on carbon's list phase was no change of behavior: a 2.5 s Right hold makes the carousel's 12th move (ES's slow tiers, at exactly 2,500 ms) or not depending on the frame times, so the builds entered Super Nintendo (12 games: the list stops at its end, the last game's long description scrolls 6 s) or All Games (60: the hold ends mid-list on a short description); the settled carousel frames that show it, the 5 s wait explained (ES's `DESCRIPTION_SCROLL_DELAY`), the PC runs, a characterization test, and the sweep's MiSTer holds now 2.4 s; [reference comparison](es-reference.md) "Timings" follows.
