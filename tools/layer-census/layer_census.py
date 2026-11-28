@@ -315,9 +315,10 @@ def parse_census(path):
             # what the command draws, whatever its place, size and alpha: the
             # texture object (and for images its version: a video's new
             # picture is new content), the texture coordinates, the colors
-            # and the shape up to a scale
+            # and the shape up to a scale (not for a turned quad: its shape
+            # relative to its bounds changes with its angle)
             c.key = (c.prim, c.tex, c.ver if c.kind == "R" else 0, c.nv, c.texh, c.rgb,
-                     c.nshape, c.src, c.dst)
+                     "turned" if turned(c.angle) else c.nshape, c.src, c.dst)
             cur["cmds"].append(c)
     return frames
 
