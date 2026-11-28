@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -689,6 +689,24 @@ screen when only the wallpaper and a few elements move, and the
 wallpaper's texel loads are gone. The owner then approved the NEON
 kernels' variants keeping the alpha: the same frame 21.76 M to 14.92 M
 instructions (-30 %), their board measurement before the merge.
+
+The NEON variants on the board (2026-11-28; d3a9e8b0, the Rust twins,
+against 28c7485d, the variants; Hypermax-Plus-PixN, two passes
+interleaved, no underrun), kept by the unsafe policy as measured faster:
+
+| Phase | Rust twins | NEON variants |
+|---|---|---|
+| Still system view | 10.3 / 11.3 fps | 12.3 / 12.0 fps |
+| Carousel | 10.8 / 9.5 fps | 11.2 / 10.6 fps |
+| Back transition | 10.1 / 9.8 fps | 10.9 / 10.8 fps |
+| `image_linear` (two threads) | 70 to 76 ms | 48 to 54 ms (-30 %) |
+| `triangle` (two threads) | 60 to 62 ms | 65 to 72 ms |
+
+The `triangle` timer's rise is not in the instructions (the turned
+images run 1.3 % fewer over the layer than before); likely the two
+cores' turned-image work overlapping more and sharing the L2 and the
+DDR with the FPGA's reads, to confirm with one thread
+(`MISTERSTATION_PERF_PARALLEL_PIXELS`). The whole frame is faster.
 
 [^study]: FPGA acceleration on the DE10-Nano
 [^fpga-notes]: MiSTer FPGA compositor porting notes
