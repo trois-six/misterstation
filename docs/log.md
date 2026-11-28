@@ -2,6 +2,7 @@
 
 ## 2026-11-28
 * **Update**: [decisions](research/decisions.md) "Video re-encoding on the MiSTer" (new): an opt-in, in-place re-encoding of the videos, 1080p ones down to 960x540.
+* **Update**: [FPGA background layer study](research/mister-fpga-background-layer.md) "Results" (new, step 0 on the board): `bench_half_hypermax` and `devmem_bw` under each FPGA load the study's bandwidth table lists, written by a test tool: a 1080p UI over a 1080p XRGB8888 background underruns on every line, every other case none; with both cores loaded the renderer's half-size frame takes 4 % longer under today's half-size UI than with no reads, 6 % more with the prototype's I420 background, 8 % with RGB565, 16 % with XRGB8888 (the cached copy 387 to 323-334 MB/s).
 * **Update**: [decisions](research/decisions.md) "Clearing the cores' memory" (new): the owner's choices after the memory clearing study.
 * **Creation**: [Core memory clearing study](research/mister-core-memory-clearing.md): the layered study's finding checked against Menu_MiSTer, MiSTerStation's menu core, Main_MiSTer and the cores. Its findings:
   * the official menu clears with zeros the first 32 MiB of the SDRAM (10.7 s a pass) and the DDR3 `0x24000000` - `0x3FFFFFFF` (one byte every 32 clocks: 21.5 s before the first byte, 172 s a round), paused since October 2026 while the framebuffer is shown;

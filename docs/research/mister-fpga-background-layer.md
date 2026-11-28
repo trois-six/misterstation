@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T20:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T09:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -24,8 +24,8 @@ sources:
 
 # A background layer composed by the MiSTer's FPGA
 
-> Part of the [research notes](index.md). Status: design study, nothing
-> implemented. It follows the [FPGA acceleration study](mister-fpga-acceleration.md)[^study],
+> Part of the [research notes](index.md). Status: design study; step 0
+> measured on the board (section 9), the prototype in progress. It follows the [FPGA acceleration study](mister-fpga-acceleration.md)[^study],
 > whose step 3 left "the background layer" undone, and the owner's
 > decision of 2026-11-27 that what the FPGA composes may differ from ES's
 > pixels by its filtering and rounding, RetroPie themes included (the
@@ -534,6 +534,61 @@ Steps 0 and 1 decide whether 2 to 5 are worth doing.
 8. The deviations to document: the core's bilinear rounding and, with
    the prototype, its chroma at half resolution, only while the
    background moves.
+
+# 9. Results
+
+## Step 0: what the FPGA's reads cost the renderer (board, 2026-11-27)
+
+Method: the armv7 test binary of `bench_half_hypermax` (the insn
+guard's build: release, `target-cpu=cortex-a9`, NEON; 20 steady
+half-size frames of the Hypermax scene, one thread) and the menu core's
+`devmem_bw` (its cached-RAM lines: a `memcpy` copy, NEON stores, NEON
+loads of 4 MiB), on the menu core with MiSTerStation stopped, Main's
+console shown (the framebuffer on, nothing drawing), the Sinden driver
+not running. A test tool (not kept: the core's `mstctl` has no such
+case) wrote tables with the UI layer explicit (Main's framebuffer,
+opaque, 1920x1080 or its 960x540 corner shown 2x) and a test picture in
+`BUF0` as the background layer (XRGB8888 or RGB565 1920x1080, nearest
+1:1) or as the video layer (I420 1920x1080, the prototype's case). Each
+case three times, interleaved; the bench also ran as two copies at once
+(both cores loaded, as the renderer's two threads are), whose mean is the
+steadier figure. The UI's layer reads the same whatever it shows, so an
+opaque UI over the test layers measures the reads, not the picture.
+
+| FPGA reads (MB/s, section 3) | bench, one copy (ms, median of 3) | two copies at once (ms, mean of the pair, median of 3) | `memcpy` / NEON store / NEON load (MB/s, median of 3) | underruns |
+|---|---|---|---|---|
+| none (layers off) | 95.3 | 97.5 | 408 / 502 / 723 | 0 |
+| UI 1080p (498) | 101.8 | 111.4 | 333 / 423 / 702 | 0 |
+| UI half-size (124) | 96.8 | 101.7 | 387 / 478 / 738 | 0 |
+| UI 1080p + XRGB8888 1080p (996) | 107.1 | 126.9 | 278 / 367 / 675 | **about 730,000 per run** (every line) |
+| UI 1080p + RGB565 1080p (747) | 105.9 | 124.3 | 283 / 337 / 579 | 0 |
+| UI 1080p + I420 1080p (685) | 104.8 | 119.9 | 299 / 392 / 661 | 0 |
+| UI half-size + XRGB8888 1080p (622) | 95.1 (noisy: 94.8 to 104.3) | 118.3 | 334 / 403 / 703 | 0 |
+| UI half-size + RGB565 1080p (373) | 100.2 | 110.2 | 320 / 379 / 557 | 0 |
+| UI half-size + I420 1080p (311, prototype P) | 98.7 | 108.2 | 323 / 387 / 610 | 0 |
+
+What it says:
+
+* **The section 3 bandwidth table holds on the board.** The 1080p UI
+  over a full-resolution XRGB8888 background (996 MB/s) underruns on
+  every line; every other combination, RGB565 at 1080p (747 MB/s)
+  included, shows none over three runs of about 20 s (the status
+  block's counter is cumulative: 2,280,191 after the overload case).
+* **The renderer pays for the FPGA's reads**, roughly in proportion to
+  them, more with both cores loaded: with two copies of the bench, the
+  half-size UI alone (today's motion frames) costs 4 % over no reads,
+  the prototype's I420 background on top of it 6 % more (108.2 against
+  101.7 ms), the RTL's recommended XRGB8888 background 16 % more (118.3),
+  RGB565 8 % more (110.2). The cached `memcpy` drops from 387 to 323 MB/s
+  (I420) and 334 MB/s (XRGB8888). So the 30 % of Hypermax's half-size
+  frame that the wallpaper takes (7.85 M of 26.6 M instructions) comes
+  back as 6 to 16 % of the rest: the layer still pays, less than the
+  instruction count says.
+* **Between the formats**: per frame, at the same quality class, I420
+  (the prototype) costs the renderer least; XRGB8888 at full resolution
+  costs about twice as much as RGB565 for the renderer (16 against 8 %).
+  The owner's choice of XRGB8888 quality (decisions) holds, with that
+  price; RGB565 dithered would halve it.
 
 [^study]: FPGA acceleration on the DE10-Nano
 [^fpga-notes]: MiSTer FPGA compositor porting notes
