@@ -15,6 +15,14 @@
   * clear rates and their DDR cost;
   * the recommendation: a full-speed clear when `misterstation-menu.rbf` loads, the SDRAM never paused, a done bit MiSTerStation waits for (bounded) before `load_core`, and stage B's pages cleared before each launch;
   * eight board tests.
+* **Update**: [FPGA layered composition study](research/mister-fpga-layered-composition.md) section 7 "Census" (new, stage 0): section 7's estimates replaced by measured counts per theme and screen (the estimates kept for comparison), and the summary table at the top measured. The census (`tools/layer-census`, the new `MISTERSTATION_PERF_CENSUS` display list record of `perf-stats` builds) covers the 24 themes at 1920x1080 on the PC: the still system view, the carousel (one move, a 2.4 s hold, ES's `fade` style), the slides and fades into and out of a game list, list steps, the main menu and the launch effect. It classifies every draw command's change (camera, transform, turn, new content), fills each stage's layers within the 853 MB/s cap and converts the CPU's pixels to board milliseconds. Results at 30 fps or more:
+  * carousels: 4 themes today, 16 to 17 after A, 18 after C;
+  * slides into a game list: 18 after A, 21 after C;
+  * fades: 14 to 19 after A, 16 to 19 after B;
+  * launch zoom and fade: 16 and 19, from B;
+  * the main menu's first frame: none at any stage (ES's full-screen overlay image).
+
+  The [development guide](development.md)'s feature table names the new variable. Surprises: ES draws the help prompts over its fade rectangle (fades are not free in A), ES's carousel `fade` style, art-book-next's parallax carousel, a video on screen puts A over the cap, and C's sprites are bandwidth-bound on several carousels.
 * **Update**: [decisions](research/decisions.md) "FPGA layered composition" (new): the 30 fps at native 1080p target and the owner's validation of the layered composition study's recommendations.
 * **Update**: [development guide](development.md) "Regression guards": the instruction guard's tolerance is 3 % for `video_update/argb`, whose count moves with the layout of code it does not use (owner's decision).
 * **Update**: [backend notes](porting/backend-native.md) "carbon's list phase in the board's before/after runs" (new): the board's "cache" / "box" difference on carbon's list phase was no change of behavior: a 2.5 s Right hold makes the carousel's 12th move (ES's slow tiers, at exactly 2,500 ms) or not depending on the frame times, so the builds entered Super Nintendo (12 games: the list stops at its end, the last game's long description scrolls 6 s) or All Games (60: the hold ends mid-list on a short description); the settled carousel frames that show it, the 5 s wait explained (ES's `DESCRIPTION_SCROLL_DELAY`), the PC runs, a characterization test, and the sweep's MiSTer holds now 2.4 s; [reference comparison](es-reference.md) "Timings" follows.

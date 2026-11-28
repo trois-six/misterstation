@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "A layered composition in the MiSTer's FPGA"
-description: "Whether the menu core can make MiSTerStation's UI run at 30 frames a second at native 1920x1080 by composing views as layers at scanout (pages moved by a camera, sprites, affine sprites), which HPS-FPGA and memory paths it can use, the per-scanline DDR budget of each option, the FPGA resources, the software side, the expected frame rate per theme and screen at each stage, what stays impossible and why, the staged plan and the owner's decisions."
-tags: [research, mister, fpga, compositor, layers, sprites, bandwidth, de10-nano, renderer, 1080p, roadmap]
+description: "Whether the menu core can make MiSTerStation's UI run at 30 frames a second at native 1920x1080 by composing views as layers at scanout (pages moved by a camera, sprites, affine sprites), which HPS-FPGA and memory paths it can use, the per-scanline DDR budget of each option, the FPGA resources, the software side, the frame rate per theme and screen at each stage (measured by the stage 0 census of the 24 sweep themes), what stays impossible and why, the staged plan and the owner's decisions."
+tags: [research, mister, fpga, compositor, layers, sprites, bandwidth, de10-nano, renderer, 1080p, roadmap, census]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T18:10:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.1 measurements, §3.3 composition, §3.4 blitter not planned, §3.5 memory sharing)" }
   - { id: bgl, resource: mister-fpga-background-layer.md, title: "A background layer composed by the MiSTer's FPGA (element classes, bandwidth, one-pass alpha, the prototype, step 0's board measurements)" }
@@ -26,6 +26,8 @@ sources:
   - { id: es-renderer, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp", title: "EmulationStation Renderer.cpp (vertices rounded in local space, the matrix not)" }
   - { id: hps-trm, resource: "https://www.intel.com/content/www/us/en/docs/programmable/683126/", title: "Intel Cyclone V Hard Processor System Technical Reference Manual (SDRAM controller and its FPGA ports, HPS-FPGA bridges, ACP)" }
   - { id: hw, resource: "https://github.com/MiSTer-devel/Hardware_MiSTer", title: "MiSTer add-on hardware (SDRAM boards, I/O board)" }
+  - { id: census, resource: ../../tools/layer-census/layer_census.py, title: "The layer census (stage 0): runs, classification of the display lists, stage model, board milliseconds" }
+  - { id: perf-stats, resource: ../../src/core/perf_stats.rs, title: "perf-stats harness: the display list census (MISTERSTATION_PERF_CENSUS) and the frame log" }
 ---
 
 # A layered composition in the MiSTer's FPGA
@@ -56,11 +58,12 @@ sources:
     existing background layer, nearest, moved by whole pixels, as
     **RGB565** (the only full-width format that fits under a 1080p UI in
     the core's 853 MB/s, measured without underrun[^bgl]). The CPU draws
-    the logos, the info bar and the overlays into the UI layer. That
-    brings the carousel slides and slide transitions of **21 of the 24
-    sweep and campaign themes** (the 19 with static extras, canvas,
-    carbon-batocera's default subsets) to 30 fps at native 1080p, and
-    every fade to 60.
+    the logos, the info bar and the overlays into the UI layer. The
+    census (section 7) measured that this brings the carousel slides of
+    **16 to 17 of the 24 themes** and the slides into a game list of 18
+    to 30 fps at native 1080p (60 for most), the fades out of a game list
+    of 19 and into one of 14; fades are not free in A, because ES draws
+    the help prompts over its fade rectangle.
   * **B, small RTL (ABI 1.3).**
     * A **second DDR port** (the `ram2` port, shared with ALSA) for the
       background layer, so that **XRGB8888** pages fit under a 1080p UI.
@@ -102,15 +105,28 @@ sources:
   The binding constraint and the fallback of each are in section 7.
   Upscaling does not rescue the first two either.
 
-| Native 1080p, 30 fps reached | Today (software, half-size motion frames) | After A | After B | After C | After D |
-|---|---|---|---|---|---|
-| Native 1080p: which of the 24 themes reach 30 fps | Today | After A | After B | After C | After D |
-|---|---|---|---|---|---|
-| Carousel slide | none at native (4 at half size: nbba, pixel-metadata, art-book, retrorama) | 21 (the 19 static-extras themes, canvas, carbon-batocera's default subsets; iconic 20 to 30), RGB565 pages | 21 (iconic at 30), XRGB8888 pages | 23 (Alekfull-ARTFLIX, ckau-book 20 to 30), 60 fps for most | 24 (Hypermax-Plus-PixN, wheel carousels) |
-| View transition (fade) | none at native (7 to 19 fps measured) | all, 60 fps | all | all | all |
-| View transition (slide) | none at native | slide themes with static views | all but rotating views | all but rotating views | all but section 7's cases |
-| List scroll (work per step under 33 ms; the pace is ES's scroll tier) | 21 | 23 (tft, carbon-batocera) | 23 | 23 | 23 (Hypermax-Plus-PixN's turned video stays out) |
-| Animated still views | Alekfull-ARTFLIX near 27, Hypermax-Plus-PixN 8.5 (half size) | unchanged | Alekfull-ARTFLIX 30 | Alekfull-ARTFLIX 30 to 60 | Hypermax-Plus-PixN 30 |
+Measured by the census (section 7, "Census"): of the 24 themes, how many
+reach 30 fps or more at native 1080p (the 90th percentile frame, board
+milliseconds modeled from the PC's display lists); "today" is the native
+1080p software frame (the board's half-size motion frames reach 30 on the
+carousels of nbba, pixel-metadata, art-book and retrorama only).
+
+| Screen (themes measured) | Today | After A | After B | After C | After D | Still missing after D |
+|---|---|---|---|---|---|---|
+| Carousel slide, one move (24) | 4 | 17 | 18 | 18 | 18 | carbon-batocera, ckau-book, Alekfull-ARTFLIX, art-book-next, Hypermax-Plus-PixN, iconic |
+| Carousel slide, key held (24) | 4 | 16 | 17 | 18 | 18 | the same |
+| Carousel, ES's `fade` style (23) | 1 | 2 | 9 | 10 | 10 | the RetroPie themes whose extras crossfade over a moving logo band, and the Batocera themes above |
+| Slide into a game list (24) | 0 | 18 | 17 | 21 | 21 | carbon-2021, ckau-book, Alekfull-ARTFLIX, Hypermax-Plus-PixN |
+| Slide back to the system view (24) | 0 | 8 | 9 | 13 | 14 | 10: the system view fades its extras in while the camera moves, and B's second page plus the UI exceed one port |
+| Fade into a game list (24) | 0 | 14 | 16 | 17 | 17 | 7 |
+| Fade out of a game list (24) | 0 | 19 | 19 | 19 | 19 | ComicBook, carbon-batocera, Alekfull-NX, Alekfull-ARTFLIX, Hypermax-Plus-PixN |
+| Launch zoom (24) | 0 | 0 | 16 | 16 | 16 | 8 |
+| Launch fade (24) | 0 | 0 | 19 | 20 | 20 | carbon-batocera, Alekfull-NX, Alekfull-ARTFLIX, art-book-next |
+| List step, work under 33 ms (23) | 16 | 20 | 20 | 20 | 20 | tft (36 ms), ckau-book (87), Hypermax-Plus-PixN (147) |
+| Main menu, first frame under 33 ms (24) | 0 | 0 | 0 | 0 | 0 | ES draws a full-screen overlay image under its menu: 65 to 88 ms at every stage |
+| Animated still views | Alekfull-ARTFLIX 109 ms, Hypermax-Plus-PixN 192 ms | unchanged | Alekfull-ARTFLIX 5 ms (60), Hypermax-Plus-PixN 82 ms | the same | the same | Hypermax-Plus-PixN |
+
+The estimates this table replaces are kept in section 7.
 
 # 1. The yardstick and what limits it today
 
@@ -504,7 +520,297 @@ and the old clearing kept for what was not used.
 
 # 7. Gains (question 6)
 
-## Method
+## Census (stage 0, measured on the PC)
+
+The census replaces this section's estimates (kept below, "Estimates")
+with counts per theme and screen, taken from the display lists the
+software renderer draws[^census][^perf-stats].
+
+### Method
+
+* **Runs.** The 23 sweep themes and RetroPie's carbon (the campaign's
+  24th), each in two sessions: `TransitionStyle` and
+  `GameTransitionStyle` `slide` (carousel and view slides, launch zoom)
+  and `fade` (ES's carousel crossfade, view fades, launch fade). PC,
+  Xvfb, the software renderer at 1920x1080, a `perf-stats,sdl` release
+  build, the sweep's home (5 systems, 12 games each, no videos), starting
+  on the system view. Sequence: 3 s still; one carousel move; the
+  carousel key held 2.4 s (not 2.5: see the
+  [reference comparison](../es-reference.md), "Timings"); Return into
+  the game list; one list step; Down held 2.4 s; the main menu opened
+  and closed; a game launched (the command is
+  `true`); BackSpace back to the system view. The carousel key is Down
+  for the four vertical carousels (cyber, epicnoir, ckau-book,
+  Alekfull-ARTFLIX)[^census].
+* **What is recorded.** `MISTERSTATION_PERF_CENSUS` (new, `perf-stats`
+  only, one relaxed load a frame when unset) writes every presented
+  frame's whole display list: per command its texture object, version
+  and opacity, clip, bounds, vertex and texture-coordinate bounds, hashes
+  of its shape (up to a translation, up to a scale), texture coordinates
+  and colors, its alpha range and the angle of its first edge. The frame
+  log (`MISTERSTATION_PERF_LOG`) gives the renderer's own pixel
+  counts[^perf-stats].
+* **Classes.** Each command is matched to the previous frame's command
+  drawing the same thing (texture, version for images, texture
+  coordinates, colors, shape up to a scale; the nearest instance first)
+  and classified as section 2 defines: **static**; **moved by a camera**
+  (a translation shared by three commands or a tenth of the screen; the
+  members of one camera may differ by a pixel, since ES rounds each
+  element's translation on its own; commands entering or leaving the
+  screen with the camera belong to it); **transformed** (position alone,
+  scale, alpha or clip); **turned**; **new content** (text, an image, a
+  video picture). Invisible commands (alpha 0, off the screen) go with
+  any group.
+* **Stages.** Each frame's layers are filled from the bottom of the
+  list, as section 2's rules say, and checked against the 853 MB/s cap
+  (12,630 bytes a line per port):
+  * A: one page (a contiguous bottom range moving by one translation,
+    RGB565, 3,840 B a line) under the full XRGB UI layer (7,680 B); a
+    fade is free only when its rectangle is the frame's top command over
+    a frozen frame (the UI layer's opacity);
+  * B: page 1 on the second port (translation, scale and opacity,
+    bilinear), page 2 on the third plane (translation and opacity), a
+    full-screen black rectangle right above the pages as their opacity,
+    the master fade for a top one, the UI layer's occupancy map (64x8
+    blocks);
+  * C: rigid groups above the pages as sprites (64 at most, 8 a line,
+    nothing CPU-drawn under them, the fetcher reading the two ports'
+    spare bandwidth); D: turned commands too; "C uncapped": C without
+    the bandwidth cap, to show where C is bandwidth-bound.
+
+  Whatever is left is drawn by the CPU into the UI layer with the
+  renderer's dirty rectangles (the old and new bounds of what changed).
+* **Board milliseconds.** The CPU's pixels per draw path become
+  DE10-Nano time with the board's per-pixel costs (one thread: solid
+  fills 5.6 ns, glyphs 10, images at one texel a pixel 10.2 or 5.2 when
+  opaque, `GL_LINEAR` 30, turned quads 100, clearing 2; two threads at a
+  1.6 gain), the 3.5 ms per-frame constant, 7.0 ms per million copied
+  pixels (the 1080p campaign's median) and step 0's slowdown of 3.7 %
+  per 100 MB/s of FPGA reads[^backend-notes][^campaign][^bgl]. "fps" is
+  60 over the refreshes the 90th-percentile frame of the screen's main
+  motion takes (30 means two refreshes).
+* **Checks and limits.**
+  * The census's dirty-rectangle model gives the renderer's own counts
+    (carousel frames: carbon 4.14 M pixels against the frame log's
+    4.27 M, carbon-batocera 5.08 against 5.13, canvas 2.61 against
+    2.60).
+  * The milliseconds are within about 15 % of the last native board
+    frames: carbon's carousel frame is 57.4 ms modeled, 51.5 ms measured
+    on 2026-11-20[^fpga-notes]. art-book-next's 140 ms of that day
+    predates the NEON `GL_LINEAR` loop (82.8 modeled).
+  * Not modeled: per-frame work outside the pixel loops (a list step's
+    text layout), the one-off page renders and uploads (section 5), the
+    video layer (the sweep home has no videos; its bytes are given
+    below).
+  * Half-size motion frames are a MiSTer-mode path: "today" here is the
+    native frame. The board's half-size figures stay those of section
+    1.
+
+### Carousel slide, key held
+
+Per theme: the frames of the slide; the median commands a frame; the
+median pixels of each class; the frame time (median ms, fps at the 90th
+percentile) today and per stage; the extent of A's page; the bytes a line
+at A, B and C (port 1 + port 2 + sprites, KB).
+
+| Theme | Frames | Cmds a frame | Camera / transformed / turned / new (Mpx) | Today ms (fps) | A ms (fps) | A's page (px) | B | C | D | C uncapped | KB a line A / B / C |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| carbon | 134 | 24 | 3.45 / 0.18 / 0.0 / 0.0 | 57.4 (15) | 10.0 (60) | 3840x1080 | 10.3 (60) | 10.2 (60) | 10.2 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+7.7+12.4 |
+| carbon-2021 | 128 | 24 | 3.49 / 0.18 / 0.0 / 0.0 | 57.7 (15) | 9.9 (60) | 3840x1080 | 10.3 (60) | 10.2 (60) | 10.2 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+7.7+12.4 |
+| simple | 107 | 18 | 2.07 / 0.13 / 0.0 / 0.0 | 64.4 (12) | 7.3 (60) | 3840x1080 | 7.5 (60) | 7.3 (60) | 7.3 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+7.7+12.4 |
+| nbba | 43 | 22 | 2.19 / 0.15 / 0.0 / 0.0 | 67.7 (12) | 8.8 (60) | 3840x1080 | 9.0 (60) | 8.9 (60) | 8.9 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+9.0 |
+| clean-look | 63 | 18 | 2.07 / 0.11 / 0.0 / 0.0 | 64.4 (15) | 7.3 (60) | 3840x1080 | 7.5 (60) | 7.5 (60) | 7.5 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+7.7+7.7 |
+| pixel-metadata | 152 | 20 | 4.42 / 0.12 / 0.0 / 0.0 | 109.3 (8.6) | 7.4 (60) | 3840x1080 | 7.3 (60) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 12.5+7.7 / 7.7+7.7+13.0 |
+| tft | 51 | 8 | 2.58 / 0.0 / 0.0 / 0.0 | 31.0 (30) | 8.7 (30) | 3840x1080 | 3.8 (30) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 11.8+7.7 / 7.7+15.4 |
+| cyber | 54 | 21 | 2.3 / 0.2 / 0.0 / 0.0 | 35.9 (20) | 16.2 (30) | 1920x2160 | 14.2 (30) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 12.5+7.7 / 7.7+17.2 |
+| ComicBook | 54 | 21 | 4.15 / 0.31 / 0.0 / 0.0 | 82.8 (12) | 14.6 (30) | 3840x1080 | 15.2 (30) | 15.1 (60) | 15.1 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+13.6 |
+| art-book | 45 | 10 | 2.08 / 0.1 / 0.0 / 0.0 | 29.6 (30) | 7.0 (60) | 3840x1080 | 7.2 (60) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+7.7+16.8 |
+| retrorama | 41 | 15 | 2.07 / 0.0 / 0.0 / 0.0 | 61.3 (15) | 3.6 (60) | 3840x1080 | 3.6 (60) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+8.5 |
+| eudora | 61 | 24 | 2.44 / 0.19 / 0.0 / 0.0 | 37.2 (20) | 10.6 (60) | 3840x1080 | 10.9 (30) | 10.8 (60) | 10.8 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+12.4 |
+| switch | 42 | 16 | 2.84 / 0.0 / 0.0 / 0.0 | 42.4 (20) | 26.2 (30) | 3840x1080 | 27.4 (30) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+7.7+15.4 |
+| epicnoir | 63 | 15 | 3.76 / 0.0 / 0.0 / 0.0 | 69.8 (12) | 3.5 (60) | 1924x2160 | 3.5 (60) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 7.7+7.7 / 1.8+23.0 |
+| carbon-batocera | 106 | 33 | 2.22 / 2.35 / 0.0 / 0.0 | 83.8 (10) | 45.4 (20) | 3840x1080 | 47.4 (20) | 47.4 (20) | 47.4 (20) | 38.6 (20) | 11.5 / 7.7+7.7 / 7.7+7.7 |
+| ckau-book | 55 | 36 | 1.51 / 2.18 / 0.36 / 0.0 | 96.6 (7.5) | 93.8 (8.6) | 2112x1188 | 99.3 (7.5) | 97.6 (7.5) | 96.2 (7.5) | 97.6 (7.5) | 11.5 / 7.7+7.7 / 7.7+7.7+7.7 |
+| Alekfull-NX | 40 | 31 | 4.5 / 0.21 / 0.0 / 0.0 | 51.1 (15) | 20.1 (15) | 3840x1080 | 21.0 (15) | 3.6 (60) | 3.6 (60) | 3.6 (60) | 11.5 / 7.7+7.7 / 7.7+7.7+15.2 |
+| Alekfull-ARTFLIX | 18 | 41 | 4.16 / 2.08 / 0.24 / 0.02 | 108.8 (7.5) | 108.8 (7.5) | 2290x2160 | 62.0 (7.5) | 62.2 (7.5) | 62.0 (7.5) | 62.2 (12) | 11.5 / 7.7+7.7 / 7.7+7.7+16.9 |
+| art-book-next | 54 | 23 | 5.22 / 0.01 / 0.0 / 0.0 | 82.8 (12) | 80.4 (12) | 3840x1080 | 84.9 (10) | 84.7 (10) | 84.7 (10) | 3.6 (60) | 11.5 / 7.7+7.7 / 7.7+7.7+17.4 |
+| Hypermax-Plus-PixN | 83 | 33 | 0.0 / 2.21 / 0.74 / 0.0 | 193.6 (5) | 193.6 (5) | - | 82.5 (10) | 82.5 (10) | 82.5 (10) | 75.7 (12) | 7.7 / 7.7+7.7 / 7.7+7.7 |
+| minimal | 120 | 22 | 0.31 / 0.0 / 0.0 / 0.0 | 16.5 (30) | 9.1 (60) | 1920x1080 | 9.3 (60) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 11.3+7.7 / 7.7+7.7+9.0 |
+| iconic | 90 | 29 | 8.47 / 0.09 / 0.0 / 0.0 | 72.1 (12) | 37.8 (20) | 3840x1080 | 39.2 (20) | 3.5 (20) | 3.5 (20) | 3.5 (60) | 11.5 / 7.7+7.7 / 7.7+7.7+17.5 |
+| knulli | 103 | 23 | 6.49 / 0.0 / 0.0 / 0.0 | 145.2 (6) | 10.0 (20) | 3840x1080 | 5.3 (30) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 12.5+7.7 / 7.7+7.7+17.0 |
+| canvas | 125 | 18 | 2.08 / 0.03 / 0.0 / 0.0 | 29.8 (30) | 4.4 (60) | 3840x1080 | 4.3 (60) | 3.5 (60) | 3.5 (60) | 3.5 (60) | 11.5 / 11.5+7.7 / 11.3+7.7+15.4 |
+
+### Every screen
+
+fps today / A / B / C / D (90th-percentile frame of each screen's main
+motion; "-": the screen did not occur). "Launch" is the effect up to the
+game: the way back (textures loaded again fading in) is the PC's, since a
+core replaces the menu core on the MiSTer.
+
+| Theme | Carousel, one move | Carousel held | Carousel, `fade` style | Slide into list | Slide out | Fade into list | Fade out | Launch zoom | Launch fade |
+|---|---|---|---|---|---|---|---|---|---|
+| carbon | 15/60/60/60/60 | 15/60/60/60/60 | 15/20/30/30/30 | 15/30/30/60/60 | 15/60/60/60/60 | 15/30/60/60/60 | 15/60/60/60/60 | 8.6/8.6/30/60/60 | 15/20/60/60/60 |
+| carbon-2021 | 15/60/60/60/60 | 15/60/60/60/60 | 15/20/20/30/30 | 12/20/20/60/60 | 12/60/60/60/60 | 12/30/60/60/60 | 12/30/60/60/60 | 6/6/30/60/60 | 12/20/60/60/60 |
+| simple | 12/60/60/60/60 | 12/60/60/60/60 | 12/20/30/30/30 | 12/60/60/60/60 | 12/60/60/60/60 | 12/30/60/60/60 | 12/30/60/60/60 | 8.6/8.6/30/60/60 | 10/20/60/60/60 |
+| nbba | 12/60/60/60/60 | 12/60/60/60/60 | 12/20/20/20/20 | 7.5/30/30/60/60 | 10/10/8.6/12/12 | 7.5/30/60/60/60 | 7.5/60/60/60/60 | 6/6/30/60/60 | 6.7/20/60/60/60 |
+| clean-look | 12/60/60/60/60 | 15/60/60/60/60 | 12/20/30/30/30 | 12/60/60/60/60 | 12/60/60/60/60 | 10/30/60/60/60 | 10/60/60/60/60 | 8.6/8.6/30/60/60 | 8.6/20/60/60/60 |
+| pixel-metadata | 8.6/60/60/60/60 | 8.6/60/60/60/60 | 7.5/30/30/30/30 | 5/60/60/60/60 | 5.5/60/60/60/60 | 6/30/60/60/60 | 6/60/60/60/60 | 5/5/30/60/60 | 5.5/20/60/60/60 |
+| tft | 30/60/60/60/60 | 30/30/30/60/60 | 20/20/20/20/20 | 12/60/60/60/60 | 12/12/20/60/60 | 12/12/12/12/12 | 12/30/60/60/60 | 5/4.6/6.7/6.7/6.7 | 10/20/60/60/60 |
+| cyber | 20/60/60/60/60 | 20/30/30/60/60 | 20/20/30/60/60 | 20/60/60/60/60 | 20/20/20/20/20 | 20/30/60/60/60 | 20/30/60/60/60 | 8.6/8.6/30/60/60 | 15/20/60/60/60 |
+| ComicBook | 12/60/60/60/60 | 12/30/30/60/60 | 12/20/60/60/60 | 12/30/30/60/60 | 10/10/10/10/10 | 10/12/12/12/12 | 10/10/12/12/12 | 8.6/8.6/30/30/30 | 10/20/60/60/60 |
+| art-book | 30/60/60/60/60 | 30/60/60/60/60 | 20/20/20/20/20 | 15/60/60/60/60 | 20/60/60/60/60 | 15/15/20/20/20 | 15/30/60/60/60 | 8.6/8.6/30/60/60 | 15/20/60/60/60 |
+| retrorama | 15/60/60/60/60 | 15/60/60/60/60 | 12/12/12/12/12 | 12/60/60/60/60 | 12/12/12/60/60 | 12/30/60/60/60 | 12/30/60/60/60 | 8.6/8.6/60/60/60 | 10/20/60/60/60 |
+| eudora | 20/60/60/60/60 | 20/60/30/60/60 | 20/20/20/20/20 | 12/15/15/60/60 | 15/15/15/15/15 | 12/30/60/60/60 | 12/60/60/60/60 | 6/6/20/20/20 | 10/20/60/60/60 |
+| switch | 20/30/30/60/60 | 20/30/30/60/60 | 20/20/30/60/60 | 20/30/30/60/60 | 20/20/20/60/60 | 20/20/20/20/20 | 20/60/60/60/60 | 8.6/8.6/60/60/60 | 15/20/60/60/60 |
+| epicnoir | 12/60/60/60/60 | 12/60/60/60/60 | 12/12/12/12/12 | 15/60/60/60/60 | 10/10/15/20/20 | 12/30/60/60/60 | 12/60/60/60/60 | 8.6/8.6/30/60/60 | 15/20/60/60/60 |
+| carbon-batocera | 10/20/20/20/20 | 10/20/20/20/20 | 7.5/7.5/10/10/10 | 6/30/20/30/30 | 8.6/12/12/12/12 | 6/6/6/6/6 | 6.7/10/12/12/12 | 3.8/3.5/6.7/6.7/6.7 | 4/7.5/7.5/12/12 |
+| ckau-book | 10/8.6/8.6/8.6/8.6 | 7.5/8.6/7.5/7.5/7.5 | 8.6/10/10/10/10 | 6.7/6.7/6/6/6 | 10/20/20/20/60 | 6.7/20/20/60/60 | 8.6/30/30/60/60 | 5.5/5.5/20/20/20 | 7.5/20/20/60/60 |
+| Alekfull-NX | 15/30/30/60/60 | 15/15/15/60/60 | 12/12/15/15/15 | 10/60/60/60/60 | 12/15/30/30/30 | 8.6/8.6/10/10/10 | 8.6/15/15/15/15 | 4.3/4.3/12/12/12 | 6.7/12/12/12/12 |
+| Alekfull-ARTFLIX | 8.6/8.6/8.6/8.6/8.6 | 7.5/7.5/7.5/7.5/7.5 | 8.6/8.6/8.6/8.6/8.6 | 6.7/6.7/6.7/6.7/6.7 | 7.5/8.6/8.6/8.6/8.6 | 8.6/8.6/20/20/20 | 8.6/8.6/12/12/12 | 3.5/3.2/6.7/6.7/6.7 | 5/12/12/12/12 |
+| art-book-next | 10/12/10/10/10 | 12/12/10/10/10 | 10/10/8.6/8.6/8.6 | 15/60/60/60/60 | 12/30/20/60/60 | 10/20/30/30/30 | 10/30/60/60/60 | 8.6/8.6/20/20/20 | 15/20/20/20/20 |
+| Hypermax-Plus-PixN | 5/5/10/10/10 | 5/5/10/10/10 | 5/5/10/10/10 | 6.7/7.5/7.5/8.6/7.5 | 5/5/5.5/5.5/5.5 | 6/15/60/60/60 | 5/5/5.5/10/10 | 3.5/3.3/5/5/6 | 5/12/60/60/60 |
+| minimal | 30/60/60/60/60 | 30/60/60/60/60 | 30/60/60/60/60 | 6.7/60/60/60/60 | 8.6/8.6/60/60/60 | 8.6/30/60/60/60 | 8.6/30/60/60/60 | 6.7/6.7/30/60/60 | 7.5/20/60/60/60 |
+| iconic | 12/20/20/20/20 | 12/20/20/20/20 | 8.6/8.6/8.6/8.6/8.6 | 10/60/60/60/60 | 12/12/12/12/12 | 10/30/60/60/60 | 10/30/60/60/60 | 3.5/3.5/30/60/60 | 8.6/20/60/60/60 |
+| knulli | 5.5/20/60/60/60 | 6/20/30/60/60 | 8.6/20/60/60/60 | 3.3/60/60/60/60 | 3.8/4.3/4/4/4 | 3.3/30/30/30/30 | 3.3/30/30/60/60 | 2.9/2.9/30/60/60 | 3.2/20/60/60/60 |
+| canvas | 30/60/60/60/60 | 30/60/60/60/60 | - | 15/20/20/60/60 | 20/60/60/60/60 | 15/30/60/60/60 | 15/30/60/60/60 | 6.7/6.7/30/60/60 | 12/20/60/60/60 |
+
+Work per step and first frames, ms today / A / B / C (list step: the
+worst step; list held: the 90th percentile; menus: the first frame),
+and the frames a still system view drew in 3 s:
+
+| Theme | List step | List held | Menu open | Menu close | Still view frames |
+|---|---|---|---|---|---|
+| carbon | 17/16/16/16 | 16/15/15/6 | 103/83/88/88 | 46/21/21/21 | 0 |
+| carbon-2021 | 26/16/16/16 | 28/16/16/12 | 119/83/88/88 | 61/21/21/21 | 0 |
+| simple | 22/12/13/12 | 21/12/12/4 | 133/83/88/88 | 76/21/21/21 | 0 |
+| nbba | 56/24/26/25 | 56/24/26/4 | 181/83/88/88 | 123/21/21/21 | 0 |
+| clean-look | 32/21/22/22 | 32/21/22/4 | 141/83/88/88 | 83/21/21/21 | 0 |
+| pixel-metadata | 38/13/13/12 | 33/12/12/10 | 207/83/88/88 | 150/21/22/22 | 0 |
+| tft | 52/36/38/38 | 49/33/35/35 | 125/83/88/88 | - | 0 |
+| cyber | 13/12/12/12 | 14/13/13/8 | 93/83/88/88 | 35/21/21/21 | 0 |
+| ComicBook | 29/17/18/17 | 26/16/16/14 | 131/83/88/88 | 74/21/22/21 | 0 |
+| art-book | 14/13/13/13 | 15/13/13/12 | 103/83/88/88 | - | 0 |
+| retrorama | 22/14/14/13 | 22/14/15/4 | 128/83/88/88 | - | 0 |
+| eudora | 24/14/14/14 | 25/14/15/14 | 128/83/88/88 | 71/21/21/21 | 0 |
+| switch | 17/16/16/15 | 16/15/15/11 | 93/83/88/88 | - | 0 |
+| epicnoir | 24/23/23/23 | 24/23/24/22 | 98/83/88/88 | 40/21/21/21 | 0 |
+| carbon-batocera | 35/29/30/28 | 99/51/54/14 | 68/68/68/68 | 142/142/142/142 | 0 |
+| ckau-book | 106/87/92/92 | 74/63/67/68 | 73/73/73/73 | 139/139/139/139 | 0 |
+| Alekfull-NX | 31/15/15/15 | 31/15/15/15 | 140/66/69/69 | - | 0 |
+| Alekfull-ARTFLIX | - | 105/82/87/87 | 196/78/82/82 | - | 8 |
+| art-book-next | 17/16/17/17 | 8/7/8/6 | 85/68/72/72 | 42/21/21/21 | 0 |
+| Hypermax-Plus-PixN | 147/147/147/147 | 145/84/89/67 | 187/67/70/70 | 145/11/11/4 | 59 |
+| minimal | 14/6/6/6 | 16/7/7/7 | 147/68/71/71 | 104/21/21/21 | 0 |
+| iconic | 22/15/15/15 | 22/17/18/8 | 129/65/68/68 | - | 60 |
+| knulli | 135/28/28/28 | 135/28/28/28 | 330/65/68/68 | 290/21/21/21 | 0 |
+| canvas | 18/12/12/12 | 18/13/14/6 | 98/65/68/68 | 57/21/21/21 | 0 |
+
+Animated still views: Alekfull-ARTFLIX 109 ms a frame today and in A,
+5 ms from B (its moving background art is page 1, scaled and moved);
+Hypermax-Plus-PixN 192 ms today and in A, 82 ms from B to D (below);
+iconic 7 ms (a small change).
+
+### Bandwidth
+
+* **A** reads 11,520 B a line (RGB565 page and full UI): fits, as step 0
+  measured. **With a video on screen** (the video layer's I420 picture,
+  about 2,880 B a line for a game video shown 1440 wide) it reads
+  14,400 B, **over the cap**: A cannot keep its page while a theme or
+  game video plays (knulli's and ckau-book's system views, every video
+  game list).
+* **B** puts page 1 alone on the second port (7,680 B). Port 1 carries
+  the UI with its occupancy map, page 2 and the video: page 2 leaves
+  4,950 B a line to the UI, which a help bar or an info panel across the
+  screen exceeds. The census then keeps one page: cyber, tft,
+  pixel-metadata, knulli, canvas and minimal use both pages on their
+  carousels, the slides back to the system view mostly cannot.
+* **C**'s sprites need 7.7 to 23 KB a line on top of the pages
+  (carousel: 12.4 KB for carbon's five logos, 17.4 for art-book-next's
+  full-height cards, 23 for epicnoir's vertical logos). Even with the
+  fetcher reading both ports' spare (about 15.7 KB a line next to one
+  page, 8 KB next to two) several carousels are bandwidth-bound: art-book-next, iconic
+  and Alekfull-ARTFLIX reach 60 fps only uncapped.
+
+### What misses 30 fps, and why
+
+| Case | Themes | After | Why |
+|---|---|---|---|
+| Parallax carousel | art-book-next | D: 10 fps | two cameras at a 5:1 ratio: the background on one, the full-height cards on the other, each card with its own opacity; as sprites they need 17 KB a line (60 fps uncapped) |
+| Interleaved per-element animation | carbon-batocera (2.35 M pixels transformed a frame), ckau-book (turned storyboards between the extras) | D: 20 and 7.5 fps | transformed and turned elements interleave with static ones in z: no contiguous range for a page, and CPU-drawn commands under them block sprites |
+| Text logos | iconic | C: 20 fps | 8.5 M pixels of camera-moved logo text and images; C's sprites need 17.5 KB a line (60 uncapped) |
+| Wheel carousel with moving art | Alekfull-ARTFLIX | D: 7.5 fps | a vertical wheel (turned logos) over a background that scales: 62 ms from B to D |
+| Wallpaper scaling under everything | Hypermax-Plus-PixN | D: 10 to 12 fps | the bottom image scales forever (page 1 in B), but two static full-screen overlays and the wheel of turned logos lie between it and the turning character: with page 2 on port 1, the UI's help bar exceeds the port; what is left is 1.8 M pixels of images and 0.7 M turned pixels |
+| ES's carousel `fade` style | 13 of 23 after C | B: 9 themes at 30, C: 10 | the black rectangle fades between the extras and the logo band; B's page opacity takes it when the extras are a single page, not when the logos (moving and scaling) sit under the help bar's full UI line |
+| Slide back to the system view | nbba, cyber, ComicBook, eudora, epicnoir, carbon-batocera, Alekfull-ARTFLIX, Hypermax-Plus-PixN, iconic, knulli | D | the system view fades its info or extras in while the camera moves (an opacity A has not); B's second page plus the UI exceed port 1 |
+| Fades in A | 10 themes into a list, 5 out | A: 15 to 20 fps | ES draws the help prompts over its fade rectangle: the UI layer's opacity would fade them too, so A draws a full-screen translucent fill each frame (about 29 ms, 30 fps at best) |
+| Main menu, first frame | all | every stage: 65 to 88 ms | ES draws a full-screen overlay image (576x324 scaled) and the menu over the frozen view: 2 M pixels of `GL_LINEAR` once; Batocera's menu zoom and fade that follow are a group sprite from C |
+| List steps | tft (36 ms), ckau-book (87), Hypermax-Plus-PixN (147) | C | rows and panels drawn over their own changing backgrounds (tft), storyboards and a bobbing full-screen character redrawn with the list (ckau-book, Hypermax-Plus-PixN) |
+
+### Surprises against the estimates
+
+* **Today is slower than estimated.** The native frames cost 2 to 9
+  times the board's half-size work: knulli 145 ms (estimated 12 to 15
+  fps, census 6), pixel-metadata 109 ms (estimated 20 fps, census 8.6),
+  carbon 57 ms (estimated 18 fps, census 15).
+* **A reaches fewer carousels: 16 to 17, not 21.** The losses:
+  art-book-next (parallax, estimated 30), carbon-batocera (2.35 M
+  pixels transformed a frame, estimated 30), Alekfull-NX held (15 fps)
+  and knulli (20 fps in A, 30 from B). Where A works it works better
+  than estimated: 60 fps (4 to 10 ms a frame) for 12 themes, 30 for 4
+  more.
+* **Fades are not free in A**, because of the help prompts over ES's
+  fade rectangle; B's page opacity, not the master fade, is what takes
+  them (the fade rectangle sits under the help).
+* **ES's carousel `fade` style was not in the estimates.** With
+  `TransitionStyle` `fade`, ES crossfades the extras through black on
+  every carousel move: A gains little (2 themes at 30), B brings 9.
+* **The launch zoom and launch fade need B** (none in A, 16 and 19
+  from B), as estimated for the zoom; the fade too, for the same reason
+  as the view fades.
+* **The menu opening does not shrink** (estimated 15 to 30 ms): ES's
+  full-screen overlay image under the menu costs about 65 ms by itself
+  on the first frame. The menu closing does: 21 ms from A (Batocera
+  repaints its whole view when the menu closes: 140 ms at every stage).
+* **Bandwidth, not RTL, limits C.** Sprites at XRGB8888 exceed what
+  the ports leave on art-book-next, iconic, Alekfull-ARTFLIX and
+  Hypermax-Plus-PixN; D gains nothing over C on the sweep (one slide
+  back, ckau-book's).
+* **List steps are already met on 16 of 23 themes today** at native
+  1080p, and A brings 20 (estimated 23 in A): the misses are tft,
+  ckau-book and Hypermax-Plus-PixN.
+
+### What this changes for stage A's design
+
+* **Page geometry.** Every A page measured is two screens: 3,840x1080
+  for horizontal carousels, 1,920x2,160 for vertical ones and for the
+  view slides (ES places the game lists below the system view). In
+  RGB565 that is 8.29 MB: the double-wide buffer of section 5 fits it in
+  both orientations (as a 1,920-wide, 2,160-row buffer for the vertical
+  case).
+* **What goes in the page.** The bottom contiguous range moving with
+  the camera, within a pixel per element (ES rounds each element's
+  translation), including what enters and leaves the screen and what is
+  invisible this frame: the page is rendered from the motion's whole
+  extent, not from one frame.
+* **Static pages count too.** A page that does not move (a list's or a
+  menu's frozen view) lets the CPU redraw only what changes over a
+  transparent UI: list steps drop by a third to a half (nbba 56 to
+  24 ms, knulli 135 to 28).
+* **Fades.** A draws ES's fade as one translucent fill a frame (30 fps)
+  unless the help prompts may fade with the view, which is a deviation
+  for the owner to decide; B's page opacity removes it.
+* **Videos.** No page while the video layer shows a picture: the line
+  budget is exceeded (14,400 B).
+* **Where A is the end of the road at 853 MB/s:** carousels with
+  per-element opacity or parallax (art-book-next, carbon-batocera) and
+  the stages after A need the bandwidth more than new RTL. B's split
+  (page 1 alone on the second port) is right; C should be designed with
+  its sprites' bandwidth first (RGB565 or palettized sprites, or the
+  SDRAM of stage E).
+
+## Estimates (before the census, kept for comparison)
+
+### Method
 
 * "Today" is the board: the owner's figures of 2026-11-28 for carbon,
   knulli, carbon-batocera and Hypermax-Plus-PixN; the 2026-11-21
@@ -531,7 +837,7 @@ and the old clearing kept for what was not used.
   wheel is S. Step 0 of the plan replaces these estimates with a census
   per theme and screen.
 
-## Carousel slide, native 1080p (fps)
+### Carousel slide, native 1080p (fps)
 
 | Theme | Class | Today (half-size) | Native software | A | B | C | D | What limits the last stage |
 |---|---|---|---|---|---|---|---|---|
@@ -560,7 +866,7 @@ and the old clearing kept for what was not used.
 | ckau-book | T/R | not measured | | 15 or less | 15 to 20 | 20 to 30 | 30 to 60 | 71 rotation properties: D |
 | Hypermax-Plus-PixN | R | 5.5 | 2 to 3 | 3 to 5 | 4 to 6 | 6 to 10 | 30 | the boxer and ten wheel logos turn every frame: D |
 
-## Still views, view transitions, list scroll, native 1080p
+### Still views, view transitions, list scroll, native 1080p
 
 | Screen | Today | A | B | C | D |
 |---|---|---|---|---|---|
@@ -624,7 +930,7 @@ and the old clearing kept for what was not used.
 
 | Stage | Work | Measurable gain (native 1080p) | Effort (RTL / Verilator / Quartus / Rust, weeks) | Risks |
 |---|---|---|---|---|
-| 0 | **Census** on the PC: the sweep's themes and screens through the perf dump; the display list grouped by camera, transform-and-opacity-only, rotation and content changes; the per-line bytes of each stage's layer set and the CPU left. Board: the write-combined mapping's row limit (`MiSTer_fb` mode with 3 and 4 pages, console held). | replaces section 7's estimates with counts per theme | 0 / 0 / 0 / 1 | none |
+| 0 | **Census** on the PC (**done** 2026-11-28, section 7, `tools/layer-census`): the sweep's themes and screens through the display list census; the display list grouped by camera, transform-and-opacity-only, rotation and content changes; the per-line bytes of each stage's layer set and the CPU left. Board: the write-combined mapping's row limit (`MiSTer_fb` mode with 3 and 4 pages, console held), out of scope since uploads start with `/dev/mem` (owner's decision). | section 7's measured counts per theme and screen | 0 / 0 / 0 / 1 | none |
 | A | **Camera pages on ABI 1.2**: camera groups in the views; pages rendered in bands on the helper thread; the double-wide RGB565 page buffer in `0x21801000`; the background layer moved by whole pixels; the UI premultiplied over it (prototype P's path); fades by the UI's opacity; the end-of-motion exact frame on the helper thread; uploads through `/dev/mem` or the write-combined rows (decision 4) | carousel slides of 21 themes and slide transitions to 30; fades to 60; list steps 3 to 10 ms; menu opening 15 to 30 ms | 0 / 0 / 0 / 3 to 4 | RGB565 banding while moving; uncached uploads too slow for held keys; one-page cases (official menu, direct video) keep today's path |
 | B | **ABI 1.3**: the background layer on `ram2` with ALSA first; regions to `0x3FFFFFFF` and a clear-before-core command; wrap; bilinear background; master fade; UI occupancy map; video rounded corners and saturation; a third nearest plane for crossfades | the same at XRGB8888; crossfades, launch zoom, ARTFLIX's art, knulli's and canvas's previews back on the video layer; Hypermax-Plus-PixN's still view about 10 | 3 to 4 / 2 / 1 / 2 to 3 | ALSA's latency on a shared port (audio test as on 2026-11-15); timing with 235 M10K and 85 DSP; the CPU slowdown at 650 to 1,150 MB/s |
 | C | **Sprite layer** (ABI 2.0: a sprite list after the table, up to 64 sprites, 8 spans a line, bilinear scale, opacity, clip); promotion of animated components | carousels at 60; Batocera's activation storyboards, pulses, panel fades; Hypermax-Plus-PixN's lists 40 to 60 ms | 5 to 7 / 3 / 2 / 3 to 4 | DSP at about 90 %; span logic at 148.5 MHz; ordering corner cases |
@@ -695,3 +1001,5 @@ the webcam[^campaign][^design].
 [^es-renderer]: EmulationStation Renderer.cpp
 [^hps-trm]: Intel Cyclone V HPS Technical Reference Manual
 [^hw]: MiSTer add-on hardware
+[^census]: The layer census (stage 0)
+[^perf-stats]: perf-stats harness

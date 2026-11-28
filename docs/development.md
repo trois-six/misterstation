@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T18:10:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -83,7 +83,7 @@ the Sinden support.
 | `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...) |
 | `mister-linux-update` | `mister-system` plus the Linux image and bootloader update (pure-Rust 7z) |
 | `pdf` | PDF manuals and magazines in the image viewer (hayro); PC and Raspberry Pi builds only |
-| `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`; `MISTERSTATION_PERF_TIMERS` adds the software renderer's timers, `MISTERSTATION_PERF_DUMP=n` logs every n-th frame's draw commands), see [the performance baseline](research/performance-baseline.md) |
+| `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`; `MISTERSTATION_PERF_TIMERS` adds the software renderer's timers, `MISTERSTATION_PERF_DUMP=n` logs every n-th frame's draw commands; `MISTERSTATION_PERF_CENSUS=path` records every presented frame's whole display list for the [layer census](research/mister-fpga-layered-composition.md)), see [the performance baseline](research/performance-baseline.md) |
 
 # 3. Checks
 
