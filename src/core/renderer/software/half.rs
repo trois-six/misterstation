@@ -59,9 +59,9 @@
 //! list holds the frame's textures only while it is drawn.
 
 use super::{
-    BUILT_MIPS_ONLY, Bands, Base, DirtyRects, DisplayList, FrameBorder, ListCmd, Rect, RenderJob,
-    SoftwareBackend, Surface, Swap, Vertex, area, band_rows, key_alpha_into, layer_cache,
-    parallel_pixels, prepare_frame,
+    BUILT_MIPS_ONLY, Bands, Base, BoxCache, DirtyRects, DisplayList, FrameBorder, ListCmd, Rect,
+    RenderJob, SoftwareBackend, Surface, Swap, Vertex, area, band_rows, key_alpha_into,
+    layer_cache, parallel_pixels, prepare_frame,
 };
 use crate::core::math::Vec2;
 use crate::core::renderer::Backend as _;
@@ -130,6 +130,9 @@ pub(super) struct Motion {
     /// The frame's list with its coordinates halved, emptied after each
     /// frame (it holds references to the frame's textures).
     halved: DisplayList,
+    /// The 2x2 averages of the still images, kept while the motion lasts
+    /// (empty when unused).
+    boxes: BoxCache,
     /// Half-size frames shown since the motion started (logged when it
     /// stops).
     run: u32,
@@ -207,6 +210,7 @@ impl Motion {
         if self.idle >= layer_cache::IDLE_FRAMES {
             self.buf = Vec::new();
             self.halved = DisplayList::new();
+            self.boxes.free();
             self.idle = 0;
         }
     }
@@ -433,6 +437,9 @@ impl SoftwareBackend {
         for &r in rects.rects() {
             prepare_frame(&m.halved, r, self.frames);
         }
+        // the still images' averages kept for the bands (computed here,
+        // on this thread, when a texture repeats)
+        m.boxes.frame(&m.halved, rects.rects(), screen);
         let bounds = rects.bounds();
         let pixels: u64 = rects.rects().iter().map(area).sum();
         let (rows, parallel) = (band_rows(w), parallel_pixels());
@@ -445,7 +452,14 @@ impl SoftwareBackend {
                 &m.halved,
                 rects.rects(),
                 &bases[..rects.rects().len()],
-                Bands::new(&mut m.buf, &mut [], w, bounds, rows, &self.sources),
+                Bands::new(
+                    &mut m.buf,
+                    &mut [],
+                    w,
+                    bounds,
+                    rows,
+                    (&self.sources, Some(&m.boxes)),
+                ),
             );
             if pixels >= parallel && self.helper.is_none() && !self.no_helper {
                 self.helper = super::Helper::spawn();
@@ -526,6 +540,12 @@ impl SoftwareBackend {
     #[cfg(test)]
     pub(super) fn half_frame_pixels(&self) -> &[u32] {
         &self.motion.buf
+    }
+
+    /// Tests: the still images' kept averages.
+    #[cfg(test)]
+    pub(super) fn box_cache(&mut self) -> &mut BoxCache {
+        &mut self.motion.boxes
     }
 }
 

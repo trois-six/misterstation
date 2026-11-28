@@ -35,18 +35,19 @@
 //! [`super::Columns`] (`cols`, `spans`, `texels`): no allocation once they
 //! reached a screen row.
 
+use super::box_cache::{Averages, AveragesRow};
 use super::{Columns, Quad, Sampler, lerp_texel, simd};
 
 /// The weights (in 256ths) taken as 128: the sample point within two
 /// 256ths of a texel corner.
-const NEAR_HALF: std::ops::RangeInclusive<u32> = 126..=130;
+pub(super) const NEAR_HALF: std::ops::RangeInclusive<u32> = 126..=130;
 
 /// `floor((a + b) / 2)` of each byte of two packed texels: `lerp_texel(a,
 /// b, 128)` (`(a * 128 + b * 128) >> 8` per channel), without the
 /// multiplications. The common bits plus half the differing ones, the
 /// shift masked so that no bit crosses into the byte below.
 #[inline]
-fn average(a: u32, b: u32) -> u32 {
+pub(super) fn average(a: u32, b: u32) -> u32 {
     (a & b) + (((a ^ b) >> 1) & 0x7F7F_7F7F)
 }
 
@@ -69,6 +70,9 @@ pub(super) fn candidate(quad: &Quad) -> bool {
 /// texture's texels are all opaque) when every pixel column's taps have a
 /// weight in [`NEAR_HALF`], from the texel rows of each pixel row (see the
 /// module documentation): returns false (nothing drawn) otherwise.
+/// `kept`: the texture's 2x2 averages kept from a frame to the next
+/// ([`super::box_cache`]), read instead of the texels where they cover a
+/// pixel row's runs (the same values: [`fill_row`] at the weight 128).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn draw(
     frame: &mut [u32],
@@ -79,6 +83,7 @@ pub(super) fn draw(
     color: [u32; 4],
     opaque: bool,
     cols: &mut Columns,
+    kept: Option<&Averages>,
 ) -> bool {
     // (the pixel columns, counted as the runs below store them)
     let columns = quad.px1.abs_diff(quad.px0);
@@ -124,6 +129,22 @@ pub(super) fn draw(
     if !direct {
         texels.resize(columns as usize, 0);
     }
+    if let Some(kept) = kept {
+        // (out of line: the loop below stays as it is for the images
+        // nothing is kept of)
+        let rows = Rows {
+            row: &row,
+            texel_row: &texel_row,
+            runs,
+            pairs,
+            direct,
+            tint,
+        };
+        kept_rows(frame, sm, quad, texels, &rows, kept);
+        #[cfg(test)]
+        TAKEN.set(TAKEN.get() + 1);
+        return true;
+    }
     for py in quad.py0..quad.py1 {
         let (y0, y1, wy) = sm.taps(quad.v_linear(py), sm.h);
         let wy = if NEAR_HALF.contains(&wy) { 128 } else { wy };
@@ -156,35 +177,147 @@ fn fill_row(
     out: &mut [u32],
     runs: &[(u32, u32, u32)],
     pairs: &[[u32; 2]],
-    (r0, r1): (&[u32], &[u32]),
+    rows: (&[u32], &[u32]),
     wy: u32,
 ) {
     for &(start, end, first) in runs {
         let (start, end) = (start as usize, end as usize);
-        let out = &mut out[start..end];
-        let [a, b] = pairs[start];
-        if b != a + 1 {
-            // clamped to an edge or wrapped: one column
-            let (a, b) = (a as usize, b as usize);
-            out[0] = lerp_texel(average(r0[a], r0[b]), average(r1[a], r1[b]), wy);
+        fill_run(&mut out[start..end], pairs[start], first, rows, wy);
+    }
+}
+
+/// A run of [`fill_row`]: the pixel columns `out`, whose first column's
+/// taps are `[a, b]`, from the texel `first` on.
+#[allow(
+    clippy::inline_always,
+    reason = "the body of `fill_row`'s loop, as it was written inline before \
+              `kept_row` shared it"
+)]
+#[inline(always)]
+fn fill_run(out: &mut [u32], [a, b]: [u32; 2], first: u32, (r0, r1): (&[u32], &[u32]), wy: u32) {
+    if b != a + 1 {
+        // clamped to an edge or wrapped: one column
+        let (a, b) = (a as usize, b as usize);
+        out[0] = lerp_texel(average(r0[a], r0[b]), average(r1[a], r1[b]), wy);
+        return;
+    }
+    // two texels of each row per pixel, in order
+    let first = first as usize;
+    let len = 2 * out.len();
+    let (s0, s1) = (
+        r0[first..first + len].as_chunks::<2>().0,
+        r1[first..first + len].as_chunks::<2>().0,
+    );
+    if wy == 128 {
+        for ((t, &[a, b]), &[c, d]) in out.iter_mut().zip(s0).zip(s1) {
+            *t = average(average(a, b), average(c, d));
+        }
+    } else {
+        for ((t, &[a, b]), &[c, d]) in out.iter_mut().zip(s0).zip(s1) {
+            *t = lerp_texel(average(a, b), average(c, d), wy);
+        }
+    }
+}
+
+/// What [`kept_rows`] draws with, from [`draw`]: the frame's pixel row
+/// `py` (`row`), the texel row `y` (`texel_row`), the columns' runs and
+/// pairs of taps, whether the texels are written straight into the frame,
+/// the tint.
+struct Rows<'a, R, T> {
+    row: &'a R,
+    texel_row: &'a T,
+    runs: &'a [(u32, u32, u32)],
+    pairs: &'a [[u32; 2]],
+    direct: bool,
+    tint: Option<u32>,
+}
+
+/// The pixel rows of [`draw`] with the texture's averages `kept`: each
+/// row at the weight 128 whose pair of texel rows they keep is drawn by
+/// [`kept_row`], the others as [`draw`] draws them.
+#[inline(never)]
+fn kept_rows<'p, R, T>(
+    frame: &mut [u32],
+    sm: &Sampler<'_>,
+    quad: &Quad,
+    texels: &mut [u32],
+    r: &Rows<'_, R, T>,
+    kept: &Averages,
+) where
+    R: Fn(i32) -> std::ops::Range<usize>,
+    T: Fn(u32) -> &'p [u32],
+{
+    for py in quad.py0..quad.py1 {
+        let (y0, y1, wy) = sm.taps(quad.v_linear(py), sm.h);
+        let wy = if NEAR_HALF.contains(&wy) { 128 } else { wy };
+        let rows = ((r.texel_row)(y0), (r.texel_row)(y1));
+        let out = &mut frame[(r.row)(py)];
+        if let Some(averages) = (wy == 128 && y1 == y0 + 1).then(|| kept.row(y0)).flatten() {
+            kept_row(out, texels, r, rows, averages);
             continue;
         }
-        // two texels of each row per pixel, in order
-        let first = first as usize;
-        let len = 2 * (end - start);
-        let (s0, s1) = (
-            r0[first..first + len].as_chunks::<2>().0,
-            r1[first..first + len].as_chunks::<2>().0,
-        );
-        if wy == 128 {
-            for ((t, &[a, b]), &[c, d]) in out.iter_mut().zip(s0).zip(s1) {
-                *t = average(average(a, b), average(c, d));
+        if r.direct {
+            fill_row(out, r.runs, r.pairs, rows, wy);
+            if let Some(factor) = r.tint {
+                simd::tint(out, factor);
             }
         } else {
-            for ((t, &[a, b]), &[c, d]) in out.iter_mut().zip(s0).zip(s1) {
-                *t = lerp_texel(average(a, b), average(c, d), wy);
+            fill_row(texels, r.runs, r.pairs, rows, wy);
+            if let Some(factor) = r.tint {
+                simd::tint(texels, factor);
             }
+            simd::over(out, texels);
         }
+    }
+}
+
+/// A pixel row of [`draw`] at the weight 128 whose texel rows' averages
+/// are kept (`averages`): each run they cover is read from them, the
+/// others filtered from the texel `rows` as [`fill_row`] does, then
+/// tinted and blended (written straight into `out` when `direct`) as the
+/// other rows are. A row of one run, all kept and neither tinted nor
+/// written straight, is blended from the averages themselves.
+#[inline]
+fn kept_row<R, T>(
+    out: &mut [u32],
+    texels: &mut [u32],
+    r: &Rows<'_, R, T>,
+    rows: (&[u32], &[u32]),
+    averages: AveragesRow<'_>,
+) {
+    let Rows {
+        runs,
+        pairs,
+        direct,
+        tint,
+        ..
+    } = *r;
+    let kept = |&(start, end, first): &(u32, u32, u32)| {
+        let [a, b] = pairs[start as usize];
+        (b == a + 1)
+            .then(|| averages.get(first, (end - start) as usize))
+            .flatten()
+    };
+    if let ([run], false, None) = (runs, direct, tint)
+        && let Some(src) = kept(run)
+    {
+        simd::over(out, src);
+        return;
+    }
+    let dst = if direct { &mut *out } else { &mut *texels };
+    for run in runs {
+        let (start, end) = (run.0 as usize, run.1 as usize);
+        let dst = &mut dst[start..end];
+        match kept(run) {
+            Some(src) => dst.copy_from_slice(src),
+            None => fill_run(dst, pairs[start], run.2, rows, 128),
+        }
+    }
+    if let Some(factor) = tint {
+        simd::tint(dst, factor);
+    }
+    if !direct {
+        simd::over(out, texels);
     }
 }
 

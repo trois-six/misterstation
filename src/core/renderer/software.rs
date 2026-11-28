@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 mod appended;
+mod box_cache;
 mod box_filter;
 mod flat;
 mod gradient;
@@ -37,6 +38,7 @@ mod source_cache;
 mod triangle;
 #[cfg(feature = "perf-stats")]
 use crate::core::perf_stats::{self, Timer};
+use box_cache::BoxCache;
 use layer_cache::{LayerCache, Pieces};
 pub(crate) use simd::{copy_pixels, copy_to_device};
 use source_cache::SourceCache;
@@ -353,7 +355,7 @@ impl Backend for SoftwareBackend {
                     self.width,
                     bounds,
                     rows,
-                    &self.sources,
+                    (&self.sources, None),
                 ),
             );
             if pixels >= parallel && self.helper.is_none() && !self.no_helper {
@@ -630,6 +632,7 @@ fn rasterize_area_into(
         prepare: false,
         built_mips: BUILT_MIPS_ONLY.get(),
         sources: None,
+        boxes: None,
     };
     for (i, (cmd, verts)) in list.iter().enumerate() {
         let clip = cmd.clip.intersect(&area);
@@ -979,19 +982,22 @@ struct Bands<'a> {
     built_mips: bool,
     /// [`Target::sources`] of the bands.
     sources: &'a SourceCache,
+    /// [`Target::boxes`] of the bands.
+    boxes: Option<&'a BoxCache>,
 }
 
 impl<'a> Bands<'a> {
     /// The rows of `bounds` in bands of `rows` rows; `cache` is empty or
     /// laid out as `frame`; the turned images keep their sources in
-    /// `sources`.
+    /// `sources`, a half-size frame's still images their averages in
+    /// `boxes`.
     fn new(
         frame: &'a mut [u32],
         cache: &'a mut [u32],
         stride: i32,
         bounds: Rect,
         rows: i32,
-        sources: &'a SourceCache,
+        (sources, boxes): (&'a SourceCache, Option<&'a BoxCache>),
     ) -> Self {
         let (top, end) = (bounds.y, bounds.y + bounds.h);
         let range = (top * stride) as usize..(end * stride) as usize;
@@ -1009,6 +1015,7 @@ impl<'a> Bands<'a> {
             stride,
             built_mips: BUILT_MIPS_ONLY.get(),
             sources,
+            boxes,
         }
     }
 
@@ -1031,6 +1038,7 @@ impl<'a> Bands<'a> {
             prepare: false,
             built_mips: self.built_mips,
             sources: Some(self.sources),
+            boxes: self.boxes,
         };
         self.top += h;
         Some((t, cache_band))
@@ -1558,6 +1566,9 @@ struct Target<'a> {
     /// ([`SourceCache`]): the bands of a frame's repaint, not the other
     /// rasterizations.
     sources: Option<&'a SourceCache>,
+    /// The still images' 2x2 averages kept by the half-size frames
+    /// ([`BoxCache`]): their bands only.
+    boxes: Option<&'a BoxCache>,
 }
 
 impl<'a> Target<'a> {
@@ -1571,6 +1582,7 @@ impl<'a> Target<'a> {
             prepare: false,
             built_mips: BUILT_MIPS_ONLY.get(),
             sources: None,
+            boxes: None,
         }
     }
 
@@ -1599,6 +1611,7 @@ fn prepare(cmd: &ListCmd, v: &[Vertex], clip: Rect) {
         prepare: true,
         built_mips: BUILT_MIPS_ONLY.get(),
         sources: None,
+        boxes: None,
     };
     draw_quads(&mut t, clip, cmd, v, None);
 }
@@ -2100,7 +2113,8 @@ fn flat_spans(
 /// Called before [`rect_spans`], not from its `GL_LINEAR` branch: there,
 /// the call made the code of its other loops slower (2 % more
 /// instructions per frame on `spans/game list` under qemu-arm, which
-/// draws no half-size frame).
+/// draws no half-size frame). Out of line, for the same reason.
+#[inline(never)]
 fn half_frame_box(
     t: &mut Target<'_>,
     cmd: &ListCmd,
@@ -2111,19 +2125,16 @@ fn half_frame_box(
     let Some(sm) = sampler else {
         return false;
     };
-    let Texels::Rgba(p) = sm.texels else {
+    let Some(p) = box_texels(cmd, quad, sm) else {
         return false;
     };
-    if !quad.flat
-        || !quad.linear
-        || (cmd.src, cmd.dst) != (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
-        || !box_filter::candidate(quad)
-        || uniform_texel(sm, p, quad).is_some()
-    {
-        return false;
-    }
     #[cfg(feature = "perf-stats")]
     note_path(Timer::ImageLinear);
+    // (the averages of a still image kept from the frame before)
+    let kept = t
+        .boxes
+        .zip(cmd.texture.as_ref())
+        .and_then(|(boxes, tex)| boxes.find((tex.id(), tex.version()), [sm.w, sm.h]));
     let (x0, x1) = (quad.px0.unsigned_abs(), quad.px1.unsigned_abs());
     let (stride, top) = (t.stride, t.top);
     let row = move |py: i32| {
@@ -2139,7 +2150,24 @@ fn half_frame_box(
         quad.colors[0],
         cmd.texture.as_ref().is_some_and(|t| t.is_opaque()),
         cols,
+        kept,
     )
+}
+
+/// The RGBA texels `sm` gives the quad `quad` of `cmd` when it is one
+/// [`half_frame_box`] may draw with the box filter: a flat color blended
+/// source-over, `GL_LINEAR` at two texels per pixel ([`box_filter::candidate`]),
+/// more than one texel.
+fn box_texels<'s>(cmd: &ListCmd, quad: &Quad, sm: &Sampler<'s>) -> Option<&'s [u32]> {
+    let Texels::Rgba(p) = sm.texels else {
+        return None;
+    };
+    (quad.flat
+        && quad.linear
+        && (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+        && box_filter::candidate(quad)
+        && uniform_texel(sm, p, quad).is_none())
+    .then_some(p)
 }
 
 /// Sets up the axis-aligned quad `q` of `cmd` drawn inside `clip` for its
@@ -6124,7 +6152,7 @@ mod tests {
                             &list,
                             &rects,
                             &bases,
-                            Bands::new(&mut frame, &mut [], w, bounds, rows, &sources),
+                            Bands::new(&mut frame, &mut [], w, bounds, rows, (&sources, None)),
                         );
                         if threads == 2 {
                             helper.run(&job, &mut cols);
@@ -6327,7 +6355,14 @@ mod tests {
                         &list,
                         &rects,
                         &bases,
-                        Bands::new(&mut frame, &mut [], w, dirty, band_rows(w), &sources),
+                        Bands::new(
+                            &mut frame,
+                            &mut [],
+                            w,
+                            dirty,
+                            band_rows(w),
+                            (&sources, None),
+                        ),
                     );
                     if threads == 2 {
                         helper.run(&job, &mut cols);
@@ -8024,5 +8059,97 @@ mod allocations {
             frame(i);
         }
         assert_eq!(crate::core::perf_stats::heap().0, before);
+    }
+
+    /// Half-size motion frames (MiSTer's menu core) of two still
+    /// full-screen overlays and an image over a moving background, their
+    /// 2x2 averages kept (`box_cache`) and read: no allocation once warm.
+    #[test]
+    #[ignore = "process-wide counters: run alone"]
+    fn half_size_frames_allocate_nothing() {
+        use crate::core::renderer::{Texture, TextureRef};
+        struct Half;
+        impl Surface for Half {
+            fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
+            fn half_frames(&self) -> bool {
+                true
+            }
+            fn present_half(
+                &mut self,
+                _: &[u32],
+                _: i32,
+                _: i32,
+                _: &[Rect],
+                _: Option<FrameBorder>,
+            ) -> bool {
+                true
+            }
+        }
+        let _lock = crate::core::test_lock::lock();
+        let (w, h) = (640, 360);
+        let texture = |seed: u32, tw: u32, th: u32| {
+            let data: Vec<u8> = (0..tw * th * 4)
+                .map(|i| (i.wrapping_mul(seed) >> 3) as u8)
+                .collect();
+            Texture::new(TextureType::Rgba, true, false, tw, th, Some(&data))
+        };
+        let (a, b, c) = (
+            texture(7, 640, 360),
+            texture(13, 640, 360),
+            texture(5, 300, 200),
+        );
+        let screen = Rect::new(0, 0, w, h);
+        let image = |t: &TextureRef, x: f32, y: f32| {
+            let (x1, y1) = (x + t.width() as f32, y + t.height() as f32);
+            let v = |px: f32, py: f32, u: f32, tv: f32| {
+                Vertex::new(Vec2::new(px, py), Vec2::new(u, tv), 0xFFFF_FFFF)
+            };
+            DrawCmd {
+                kind: Primitive::TriangleStrip,
+                verts: vec![
+                    v(x, y, 0.0, 1.0),
+                    v(x, y1, 0.0, 0.0),
+                    v(x1, y, 1.0, 1.0),
+                    v(x1, y1, 1.0, 0.0),
+                ],
+                tex_version: t.version(),
+                texture: Some(t.clone()),
+                src: Blend::SrcAlpha,
+                dst: Blend::OneMinusSrcAlpha,
+                clip: screen,
+                bounds: screen,
+                smooth: false,
+            }
+        };
+        let lists: Vec<DisplayList> = (0..8u32)
+            .map(|i| {
+                let mut back = image(&c, 0.0, 0.0);
+                for v in &mut back.verts {
+                    v.pos = Vec2::new(v.pos.x * 640.0 / 300.0, v.pos.y * 360.0 / 200.0);
+                    v.col = 0xFFFF_FF00 | (0x80 + i * 9);
+                }
+                DisplayList::from_cmds(&[
+                    back,
+                    image(&a, 0.0, 0.0),
+                    image(&b, 0.0, 0.0),
+                    image(&c, 171.0, 64.0),
+                ])
+            })
+            .collect();
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Half));
+        let frame = |backend: &mut SoftwareBackend, i: usize| {
+            backend.render_list(&lists[i % 8], &lists[(i + 7) % 8], false);
+        };
+        for i in 0..10 {
+            frame(&mut backend, i);
+        }
+        let before = crate::core::perf_stats::heap().0;
+        for i in 10..40 {
+            frame(&mut backend, i);
+        }
+        assert_eq!(crate::core::perf_stats::heap().0, before);
+        assert_eq!(backend.half_frames_shown(), (39, true));
+        let (_, kept, _, rows) = backend.box_cache().stats();
+        assert!(kept == 3 && rows > 0, "{kept} kept, {rows} rows read");
     }
 }

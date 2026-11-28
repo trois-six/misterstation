@@ -638,6 +638,7 @@ mod tests {
                                     prepare: false,
                                     built_mips: false,
                                     sources: None,
+                                    boxes: None,
                                 };
                                 let clip = Rect::new(0, top, stride, band);
                                 draw(&mut target, clip, cmd, verts, &mut cols);
