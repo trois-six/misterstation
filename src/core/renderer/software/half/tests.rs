@@ -1472,6 +1472,12 @@ fn bench_half_hypermax() {
     };
     // on this thread only (an instruction count sees all of the work)
     backend.test_bands = Some((band_rows(w / 2), u64::MAX));
+    // `BENCH_NO_BOX_CACHE=1`: the still images box-filtered from their
+    // texels on every frame (the frame's hash, `BENCH_HASH=1`, is the
+    // same)
+    if std::env::var_os("BENCH_NO_BOX_CACHE").is_some() {
+        backend.box_cache().switch_off();
+    }
     // the first frame is full-size (the second large frame starts the
     // motion), the next ones half-size
     let moment = |i: usize| &lists[i % lists.len()];
@@ -1487,8 +1493,21 @@ fn bench_half_hypermax() {
     assert_eq!(backend.half_frames_shown(), (shown, true));
     if n > 0 {
         let (bytes, hits, fills) = backend.sources.stats();
+        let (box_bytes, kept, box_fills, rows) = backend.box_cache().stats();
+        // (`BENCH_HASH=1`: a hash of the last half-size frame, left out of
+        // the instruction counts otherwise)
+        let hash = std::env::var_os("BENCH_HASH").map_or(0, |_| {
+            backend
+                .half_frame_pixels()
+                .iter()
+                .fold(0xCBF2_9CE4_8422_2325u64, |h, &p| {
+                    (h ^ u64::from(p)).wrapping_mul(0x0100_0000_01B3)
+                })
+        });
         println!(
-            "half-size frame: {:.2} ms; source cache: {bytes} bytes, {hits} hits, {fills} fills",
+            "half-size frame: {:.2} ms; source cache: {bytes} bytes, {hits} hits, {fills} fills; \
+             box cache: {box_bytes} bytes, {kept} textures, {box_fills} fills, {rows} rows; \
+             frame {hash:016x}",
             start.elapsed().as_secs_f64() * 1000.0
                 / f64::from(u32::try_from(n).expect("a few frames"))
         );
