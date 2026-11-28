@@ -402,8 +402,8 @@ pub fn video_layer(
 
 /// The video part of the compositor's state.
 pub(super) struct VideoState {
-    display: Option<Display>,
-    owner: Option<u64>,
+    pub(super) display: Option<Display>,
+    pub(super) owner: Option<u64>,
     slots: [SlotState; SLOTS],
     /// The shown buffer and its picture.
     shown: Option<(usize, PictureInfo)>,
@@ -659,6 +659,8 @@ pub fn frame_end() {
             c.publish_locked(&mut st);
             // a video not drawn in a frame has no hole to show through
             st.video.last_placement = st.video.placement.take().zip(st.video.owner);
+            // nor a bottom image not shown by it
+            st.bg.placement = None;
         }
     });
 }

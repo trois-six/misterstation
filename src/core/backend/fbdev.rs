@@ -1035,6 +1035,17 @@ mod device {
             self.half.is_some() && compositor::half_border()
         }
 
+        /// With two pages and the video layer free
+        /// ([`compositor::background_possible`]).
+        fn background_layer(&self) -> bool {
+            self.half.is_some() && compositor::background_possible()
+        }
+
+        /// In the video layer ([`compositor::show_background`]).
+        fn show_background(&mut self, quad: &crate::core::renderer::BackgroundQuad<'_>) -> bool {
+            compositor::show_background(quad)
+        }
+
         /// [`HalfPages::present`] into the two pages, the table showing
         /// the page at the end of the frame (inside `border`'s window, over
         /// its color, if any), paced as a full-size flip (P1080-5).

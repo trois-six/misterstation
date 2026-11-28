@@ -1,0 +1,362 @@
+//! The bottom image of a frame shown by the video layer of
+//! `mister::compositor` (prototype P of
+//! `docs/research/mister-fpga-background-layer.md`): while a theme's
+//! full-screen background moves (Hypermax-Plus-PixN's wallpaper), the
+//! software renderer draws the frame without it, keeping each pixel's
+//! alpha (its `background` module), and the core composes the UI
+//! premultiplied over the picture, which its video layer scales
+//! (bilinear) and places from the table, and fades with its opacity.
+//!
+//! * **The picture**: the texture's texels converted once to planar 4:2:0
+//!   (full-range BT.601, chroma centred: the `yuvj420p` layout the layer
+//!   already shows), by a thread of its own that lives for the upload,
+//!   into one of two buffers in the free region before Main's framebuffers
+//!   (`BUF0`: the video ring is in `BUF1`), through the uncached
+//!   `/dev/mem` mapping (98 MB/s: about 32 ms for 1920x1080). The texels
+//!   are copied first on the UI thread (the texture is not shared with
+//!   other threads): 8.3 MB of RAM for 1920x1080, freed with the upload.
+//!   A new picture goes into the buffer the core does not read; the frames
+//!   before it is ready draw the image themselves.
+//! * **Only with the video layer free** ([`background_possible`]): two UI
+//!   pages (the menu core, the layouts they allow), no video playing (a
+//!   view with a video keeps its background in the frame), a framebuffer
+//!   that keeps the renderer's alpha, no rotation, no screen effect.
+//! * **Per frame**: the renderer gives the quad ([`show_background`]);
+//!   the table at the end of the frame shows it (the UI premultiplied),
+//!   in the same table as the frame's page, so both change on the same
+//!   output frame. A frame that does not give it turns the layer off.
+//!
+//! Nothing is mapped, allocated or started before a background moves.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::thread::JoinHandle;
+
+use super::abi::{self, Descriptor, RgbFormat};
+use super::video::{PictureInfo, Placement, PlaneLayout, Window, video_layer};
+use super::{Compositor, Mem, State, current, lock};
+use crate::core::renderer::{BackgroundQuad, Pixels};
+use crate::core::sys::mmap::DeviceMap;
+
+/// The pictures: in the free region before Main's framebuffers.
+const BG_ADDR: u32 = abi::BUF0_ADDR;
+/// Two buffers: one shown, one filled.
+const SLOTS: usize = 2;
+/// Bytes per buffer (4,190,208: a 1920x1080 picture takes 3,110,400).
+const SLOT_BYTES: u32 = (abi::BUF0_SIZE / SLOTS as u32) & !0xFFF;
+
+/// The picture of a texture, at a version and a size, its rows in that
+/// order or the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Key {
+    texture: u64,
+    version: u32,
+    width: u32,
+    height: u32,
+    flipped: bool,
+}
+
+/// An upload's state, shared with its thread.
+const UPLOADING: u8 = 0;
+const DONE: u8 = 1;
+const FAILED: u8 = 2;
+
+struct Upload {
+    slot: usize,
+    key: Key,
+    state: Arc<AtomicU8>,
+    thread: Option<JoinHandle<()>>,
+}
+
+/// The background part of the compositor's state.
+#[derive(Default)]
+pub(super) struct BgState {
+    /// The picture in each buffer.
+    pictures: [Option<Key>; SLOTS],
+    upload: Option<Upload>,
+    /// A picture that could not be made (too large, no mapping): not tried
+    /// again while the image stays the same.
+    failed: Option<Key>,
+    /// This frame's: the buffer shown, where, and the layer's opacity
+    /// (cleared at the end of each frame).
+    pub(super) placement: Option<(usize, Placement, u8)>,
+}
+
+impl Mem {
+    /// The pictures' mapping, made at the first one.
+    fn bg(&self) -> Option<&DeviceMap> {
+        self.bg
+            .get_or_init(|| {
+                let len = SLOT_BYTES as usize * SLOTS;
+                DeviceMap::map(&self.file, len, u64::from(BG_ADDR), true)
+                    .map_err(|e| {
+                        log::error!("MiSTer compositor: cannot map the background buffers: {e}")
+                    })
+                    .ok()
+            })
+            .as_ref()
+    }
+}
+
+fn slot_base(slot: usize) -> u32 {
+    BG_ADDR + slot as u32 * SLOT_BYTES
+}
+
+/// Whether the video layer can show a frame's bottom image now (see the
+/// module docs). False without the core: one thread-local read.
+pub fn background_possible() -> bool {
+    current().is_some_and(|c| {
+        c.active.load(Ordering::Acquire) && {
+            let st = lock(&c.state);
+            st.pages.is_some()
+                && st.out.0 > 0
+                && st.out.1 > 0
+                && st.video.owner.is_none()
+                && st.video.display.is_some_and(|d| d.alpha && d.rotate == 0)
+        }
+    }) && !crate::core::renderer::has_screen_effects()
+}
+
+/// The video layer shows `quad` under this frame (see the module docs):
+/// true when its picture is ready; false while it is being made (an
+/// upload starts here when none runs), or when it cannot be.
+pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
+    let Some(c) = current() else {
+        return false;
+    };
+    if !c.active.load(Ordering::Acquire) {
+        return false;
+    }
+    let tex = quad.texture;
+    let key = Key {
+        texture: tex.id(),
+        version: tex.version(),
+        width: tex.width(),
+        height: tex.height(),
+        flipped: quad.flipped,
+    };
+    let mut st = lock(&c.state);
+    finish_upload(&mut st.bg);
+    if let Some(slot) = st.bg.pictures.iter().position(|p| *p == Some(key)) {
+        st.bg.placement = Some((
+            slot,
+            Placement {
+                rect: quad.rect,
+                tex: quad.tex,
+                clip: quad.clip,
+            },
+            quad.alpha,
+        ));
+        return true;
+    }
+    if st.bg.upload.is_some() || st.bg.failed == Some(key) {
+        return false;
+    }
+    let layout = PlaneLayout::new(key.width, key.height);
+    if key.width == 0
+        || key.height == 0
+        || key.width > abi::MAX_VIDEO_W
+        || key.height > 4095
+        || layout.bytes() > SLOT_BYTES
+    {
+        log::info!(
+            "MiSTer compositor: a {}x{} background is too large for the video layer",
+            key.width,
+            key.height
+        );
+        st.bg.failed = Some(key);
+        return false;
+    }
+    // the buffer the core does not read: not in the last table, which the
+    // core applied (an empty one first)
+    let shown = st
+        .published
+        .filter(|p| p.video.enable)
+        .map(|p| p.video.base_y);
+    let Some(slot) = (0..SLOTS)
+        .filter(|&s| shown != Some(slot_base(s)))
+        .min_by_key(|&s| st.bg.pictures[s].is_some())
+    else {
+        return false;
+    };
+    if !abi::seq_reached(c.mem.status().applied_seq, st.seq) {
+        return false;
+    }
+    let texels = match &*tex.pixels() {
+        Pixels::Rgba(p) if p.len() == key.width as usize * key.height as usize => p.clone(),
+        _ => {
+            st.bg.failed = Some(key);
+            return false;
+        }
+    };
+    if c.mem.bg().is_none() {
+        st.bg.failed = Some(key);
+        return false;
+    }
+    st.bg.pictures[slot] = None;
+    let state = Arc::new(AtomicU8::new(UPLOADING));
+    let comp = c.clone();
+    let done = state.clone();
+    let thread = std::thread::Builder::new()
+        .name("bg-upload".into())
+        .spawn(move || {
+            let ok = upload(&comp, slot, &layout, &texels, key.flipped);
+            done.store(if ok { DONE } else { FAILED }, Ordering::Release);
+        });
+    match thread {
+        Ok(thread) => {
+            st.bg.upload = Some(Upload {
+                slot,
+                key,
+                state,
+                thread: Some(thread),
+            });
+        }
+        Err(e) => {
+            log::error!("MiSTer compositor: cannot start the background upload: {e}");
+            st.bg.failed = Some(key);
+        }
+    }
+    false
+}
+
+/// An upload that ended: its picture is ready (or failed).
+fn finish_upload(bg: &mut BgState) {
+    let Some(u) = &bg.upload else {
+        return;
+    };
+    let state = u.state.load(Ordering::Acquire);
+    if state == UPLOADING {
+        return;
+    }
+    let Some(mut u) = bg.upload.take() else {
+        return;
+    };
+    if let Some(t) = u.thread.take() {
+        // (finished: the join does not wait)
+        let _ = t.join();
+    }
+    if state == DONE {
+        bg.pictures[u.slot] = Some(u.key);
+    } else {
+        bg.failed = Some(u.key);
+    }
+}
+
+/// The video layer of the table to write when no video uses it and the
+/// frame gave a bottom image (the UI then premultiplied).
+pub(super) fn table(st: &State, want: &mut Descriptor) {
+    if want.video.enable {
+        return;
+    }
+    let Some((slot, p, alpha)) = st.bg.placement else {
+        return;
+    };
+    let (Some(key), Some(d)) = (st.bg.pictures[slot], st.video.display) else {
+        return;
+    };
+    let pic = PictureInfo {
+        layout: PlaneLayout::new(key.width, key.height),
+        full_range: true,
+    };
+    if let Some(mut layer) = video_layer(
+        &pic,
+        &p,
+        &d,
+        &Window::new(st.fb.0, st.fb.1, st.out.0, st.out.1),
+        st.out,
+        slot_base(slot),
+    ) {
+        layer.opacity = alpha;
+        want.video = layer;
+        want.ui.fmt = RgbFormat::Pargb8888;
+    }
+}
+
+/// Full-range BT.601 (JFIF) of a `0xAARRGGBB` texel's color: `[y, u, v]`
+/// with the coefficients in 16.16, rounded; what the layer's
+/// `CSC_BT601_FULL` turns back into the color within a level or two.
+fn yuv(r: i32, g: i32, b: i32) -> [u8; 3] {
+    let y = (19_595 * r + 38_470 * g + 7_471 * b + 32_768) >> 16;
+    let u = ((-11_059 * r - 21_709 * g + 32_768 * b + 32_768) >> 16) + 128;
+    let v = ((32_768 * r - 27_439 * g - 5_329 * b + 32_768) >> 16) + 128;
+    [y, u, v].map(|c| c.clamp(0, 255) as u8)
+}
+
+fn rgb(t: u32) -> [i32; 3] {
+    [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF].map(|c| c as i32)
+}
+
+/// Converts two texel rows (`r1` the same as `r0` at an odd last row) into
+/// two luma rows and one row of each chroma plane (the 2x2 average,
+/// centred; the last column repeated at an odd width).
+fn convert_rows(r0: &[u32], r1: &[u32], y0: &mut [u8], y1: &mut [u8], u: &mut [u8], v: &mut [u8]) {
+    let w = r0.len();
+    for (x, (&a, &b)) in r0.iter().zip(r1).enumerate() {
+        let (ca, cb) = (rgb(a), rgb(b));
+        y0[x] = yuv(ca[0], ca[1], ca[2])[0];
+        y1[x] = yuv(cb[0], cb[1], cb[2])[0];
+    }
+    for cx in 0..w.div_ceil(2) {
+        let (xa, xb) = (2 * cx, (2 * cx + 1).min(w - 1));
+        let mut sum = [0i32; 3];
+        for t in [r0[xa], r0[xb], r1[xa], r1[xb]] {
+            for (s, c) in sum.iter_mut().zip(rgb(t)) {
+                *s += c;
+            }
+        }
+        let [_, cu, cv] = yuv((sum[0] + 2) >> 2, (sum[1] + 2) >> 2, (sum[2] + 2) >> 2);
+        u[cx] = cu;
+        v[cx] = cv;
+    }
+}
+
+/// The upload thread: `texels` (the layout's size, bottom row first when
+/// `flipped`) as 4:2:0 planes into buffer `slot`, top row first, two rows
+/// at a time through row buffers (whole aligned rows, so that the
+/// uncached stores stay aligned). False once the compositor was released
+/// (the mapping may be a core that is gone) or without the mapping.
+fn upload(
+    comp: &Compositor,
+    slot: usize,
+    layout: &PlaneLayout,
+    texels: &[u32],
+    flipped: bool,
+) -> bool {
+    let Some(map) = comp.mem.bg() else {
+        return false;
+    };
+    let base = (slot_base(slot) - BG_ADDR) as usize;
+    let (sy, sc) = (layout.stride_y as usize, layout.stride_c as usize);
+    let (mut y0, mut y1) = (vec![0u8; sy], vec![0u8; sy]);
+    let (mut u, mut v) = (vec![0u8; sc], vec![0u8; sc]);
+    let (width, height) = (layout.width as usize, layout.height as usize);
+    let start = std::time::Instant::now();
+    for j in 0..height.div_ceil(2) {
+        if !comp.active.load(Ordering::Acquire) {
+            return false;
+        }
+        let (a, b) = (2 * j, (2 * j + 1).min(height - 1));
+        let row = |r: usize| {
+            let r = if flipped { height - 1 - r } else { r };
+            &texels[r * width..(r + 1) * width]
+        };
+        convert_rows(row(a), row(b), &mut y0, &mut y1, &mut u, &mut v);
+        map.copy_from(base + a * sy, &y0);
+        if b != a {
+            map.copy_from(base + b * sy, &y1);
+        }
+        map.copy_from(base + layout.off_u as usize + j * sc, &u);
+        map.copy_from(base + layout.off_v as usize + j * sc, &v);
+    }
+    log::debug!(
+        "MiSTer compositor: {}x{} background uploaded in {} ms",
+        layout.width,
+        layout.height,
+        start.elapsed().as_millis()
+    );
+    true
+}
+
+#[cfg(test)]
+mod tests;

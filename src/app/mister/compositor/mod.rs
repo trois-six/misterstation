@@ -39,8 +39,10 @@
 //! ([`frame_end`]) when it changed.
 
 pub mod abi;
+mod background;
 mod video;
 
+pub use background::{background_possible, show_background};
 #[cfg(all(test, feature = "ffmpeg"))]
 pub(crate) use video::install_for_test;
 pub use video::{
@@ -78,11 +80,13 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 // Physical memory
 
 /// The `/dev/mem` mappings: the descriptor's page from detection on, the
-/// video ring from the first video.
+/// video ring from the first video, the background pictures from the
+/// first one.
 struct Mem {
     file: File,
     desc: DeviceMap,
     ring: OnceLock<Option<DeviceMap>>,
+    bg: OnceLock<Option<DeviceMap>>,
 }
 
 impl Mem {
@@ -100,6 +104,7 @@ impl Mem {
             file,
             desc,
             ring: OnceLock::new(),
+            bg: OnceLock::new(),
         })
     }
 
@@ -161,6 +166,8 @@ struct State {
     fb: (u32, u32),
     out: (u32, u32),
     video: video::VideoState,
+    /// The bottom image of the frame in the video layer (prototype).
+    bg: background::BgState,
     /// The framebuffer owner doubled the rows of `MiSTer_fb`'s mode: the
     /// display backend may map two UI pages ([`page_mode`]).
     two_pages: bool,
@@ -284,6 +291,7 @@ impl Compositor {
                 fb,
                 out: (status.out_w, status.out_h),
                 video: video::VideoState::new(),
+                bg: background::BgState::default(),
                 two_pages: false,
                 pages: None,
                 ui_page: 0,
@@ -312,6 +320,7 @@ impl Compositor {
             }
         }
         video::table(st, &mut want);
+        background::table(st, &mut want);
         let unchanged = st
             .published
             .is_some_and(|p| Descriptor { seq: 0, ..p } == want);

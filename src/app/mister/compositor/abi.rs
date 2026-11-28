@@ -29,11 +29,9 @@ pub const STAT_ADDR: u32 = DESC_ADDR + 0x100;
 pub const STAT_SIZE: usize = 40;
 
 /// Free DDR the core never touches, for MiSTerStation's buffers: from
-/// right after the descriptor's page to `0x21FFFFFF` (unused: the video
-/// ring is in the second region)...
-#[cfg(test)]
+/// right after the descriptor's page to `0x21FFFFFF` (the pictures of a
+/// moving background; the video ring is in the second region)...
 pub const BUF0_ADDR: u32 = DESC_ADDR + 0x1000;
-#[cfg(test)]
 pub const BUF0_SIZE: u32 = 0x0080_0000 - 0x1000;
 /// ... and after Main's three framebuffers, to `0x23FFFFFF`.
 pub const BUF1_ADDR: u32 = 0x237B_B000;
