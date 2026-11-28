@@ -39,18 +39,18 @@ const LANES: usize = 8;
 /// (`super::run_spans`). The destination is preloaded ahead (`pld`): 8.4
 /// instead of 12.6 ns per pixel over a band's rows in the L2 cache.
 ///
-/// `K`: the frame keeps each pixel's alpha (see `background`): the Rust
-/// loop, whose [`super::mix_k`] computes it (the kernel stores opaque
-/// pixels).
+/// `K`: the frame keeps each pixel's alpha (see `background`), as
+/// [`super::mix_k`] computes it: `a + mul255(d_alpha, 255 - a)` in the
+/// alpha byte, the kernel's own variant.
 #[inline]
 pub(super) fn over<const K: bool>(dst: &mut [u32], src: &[u32]) {
     let n = dst.len().min(src.len());
     let (dst, src) = (&mut dst[..n], &src[..n]);
     #[cfg(neon_asm)]
     let (dst, src) = {
-        let body = if K { 0 } else { n - n % LANES };
+        let body = n - n % LANES;
         if body > 0 {
-            neon::over(&mut dst[..body], &src[..body]);
+            neon::over::<K>(&mut dst[..body], &src[..body]);
         }
         (&mut dst[body..], &src[body..])
     };
@@ -72,10 +72,10 @@ pub(super) fn over_const<const K: bool>(dst: &mut [u32], s: u32, a: u32) {
     #[cfg(neon_asm)]
     let dst = {
         let n = dst.len();
-        let body = if K { 0 } else { n - n % LANES };
+        let body = n - n % LANES;
         if body > 0 {
             let k = |shift: u32| mul255((s >> shift) & 0xFF, a);
-            neon::over_const(&mut dst[..body], [k(0), k(8), k(16)], 255 - a);
+            neon::over_const::<K>(&mut dst[..body], [k(0), k(8), k(16)], 255 - a);
         }
         &mut dst[body..]
     };
@@ -307,9 +307,9 @@ pub(super) fn lerp_tint_over<const K: bool>(
     assert!(h0.len() >= groups && h1.len() >= groups);
     #[cfg(neon_asm)]
     let (dst, h0, h1) = {
-        let body = if K { 0 } else { dst.len() / LANES_LINEAR };
+        let body = dst.len() / LANES_LINEAR;
         if body > 0 {
-            neon::lerp_tint_over(
+            neon::lerp_tint_over::<K>(
                 &mut dst[..body * LANES_LINEAR],
                 &h0[..body],
                 &h1[..body],
@@ -354,107 +354,203 @@ mod neon {
 
     use super::Windows;
 
-    /// The blend of `n` pixels of `src` over `dst`.
+    /// The blend of `n` pixels of `src` over `dst`, opaque, or with `K`
+    /// the alpha `a + mul255(d_alpha, 255 - a)` (see `background`).
     ///
     /// Panics unless both hold the same non-zero multiple of 8 pixels.
-    pub(super) fn over(dst: &mut [u32], src: &[u32]) {
+    pub(super) fn over<const K: bool>(dst: &mut [u32], src: &[u32]) {
         let n = dst.len();
         assert!(n == src.len() && n > 0 && n.is_multiple_of(8));
         let (dst, src) = (dst.as_mut_ptr(), src.as_ptr());
         // SAFETY: the loop reads and writes `n` pixels from each slice
         // (checked above), 8 at a time; `pld` never faults; `&mut` and `&`
-        // slices don't overlap; only the listed NEON registers are written.
+        // slices don't overlap; only the listed NEON registers are written
+        // (d8, the destination's alpha kept with `K`, is saved by the
+        // compiler). The two loops differ only in the alpha byte.
         unsafe {
-            asm!(
-                "1:",
-                "pld [{d}, #192]",
-                "vld4.8 {{d0-d3}}, [{s}]!",
-                "vld4.8 {{d4-d7}}, [{d}]",
-                "vmvn d7, d3",
-                "vmull.u8 q8, d0, d3",
-                "vmull.u8 q9, d1, d3",
-                "vmull.u8 q10, d2, d3",
-                "vmull.u8 q11, d4, d7",
-                "vmull.u8 q12, d5, d7",
-                "vmull.u8 q13, d6, d7",
-                "vrshr.u16 q14, q8, #8",
-                "vrshr.u16 q15, q9, #8",
-                "vraddhn.u16 d0, q8, q14",
-                "vraddhn.u16 d1, q9, q15",
-                "vrshr.u16 q14, q10, #8",
-                "vrshr.u16 q15, q11, #8",
-                "vraddhn.u16 d2, q10, q14",
-                "vraddhn.u16 d4, q11, q15",
-                "vrshr.u16 q14, q12, #8",
-                "vrshr.u16 q15, q13, #8",
-                "vraddhn.u16 d5, q12, q14",
-                "vraddhn.u16 d6, q13, q15",
-                "vadd.i8 d4, d4, d0",
-                "vadd.i8 d5, d5, d1",
-                "vadd.i8 d6, d6, d2",
-                "vmov.i8 d7, #255",
-                "vst4.8 {{d4-d7}}, [{d}]!",
-                "subs {n}, {n}, #8",
-                "bne 1b",
-                s = inout(reg) src => _,
-                d = inout(reg) dst => _,
-                n = inout(reg) n => _,
-                out("q0") _, out("q1") _, out("q2") _, out("q3") _,
-                out("q8") _, out("q9") _, out("q10") _, out("q11") _,
-                out("q12") _, out("q13") _, out("q14") _, out("q15") _,
-                options(nostack),
-            );
+            if K {
+                asm!(
+                    "1:",
+                    "pld [{d}, #192]",
+                    "vld4.8 {{d0-d3}}, [{s}]!",
+                    "vld4.8 {{d4-d7}}, [{d}]",
+                    "vmov d8, d7",
+                    "vmvn d7, d3",
+                    "vmull.u8 q8, d0, d3",
+                    "vmull.u8 q9, d1, d3",
+                    "vmull.u8 q10, d2, d3",
+                    "vmull.u8 q11, d4, d7",
+                    "vmull.u8 q12, d5, d7",
+                    "vmull.u8 q13, d6, d7",
+                    "vrshr.u16 q14, q8, #8",
+                    "vrshr.u16 q15, q9, #8",
+                    "vraddhn.u16 d0, q8, q14",
+                    "vraddhn.u16 d1, q9, q15",
+                    "vrshr.u16 q14, q10, #8",
+                    "vrshr.u16 q15, q11, #8",
+                    "vraddhn.u16 d2, q10, q14",
+                    "vraddhn.u16 d4, q11, q15",
+                    "vrshr.u16 q14, q12, #8",
+                    "vrshr.u16 q15, q13, #8",
+                    "vraddhn.u16 d5, q12, q14",
+                    "vraddhn.u16 d6, q13, q15",
+                    "vadd.i8 d4, d4, d0",
+                    "vadd.i8 d5, d5, d1",
+                    "vadd.i8 d6, d6, d2",
+                    // the alpha: a + mul255(d_alpha, 255 - a)
+                    "vmull.u8 q8, d8, d7",
+                    "vrshr.u16 q9, q8, #8",
+                    "vraddhn.u16 d7, q8, q9",
+                    "vadd.i8 d7, d7, d3",
+                    "vst4.8 {{d4-d7}}, [{d}]!",
+                    "subs {n}, {n}, #8",
+                    "bne 1b",
+                    s = inout(reg) src => _,
+                    d = inout(reg) dst => _,
+                    n = inout(reg) n => _,
+                    out("q0") _, out("q1") _, out("q2") _, out("q3") _,
+                    out("q8") _, out("q9") _, out("q10") _, out("q11") _,
+                    out("q12") _, out("q13") _, out("q14") _, out("q15") _,
+                    out("d8") _,
+                    options(nostack),
+                );
+            } else {
+                asm!(
+                    "1:",
+                    "pld [{d}, #192]",
+                    "vld4.8 {{d0-d3}}, [{s}]!",
+                    "vld4.8 {{d4-d7}}, [{d}]",
+                    "vmvn d7, d3",
+                    "vmull.u8 q8, d0, d3",
+                    "vmull.u8 q9, d1, d3",
+                    "vmull.u8 q10, d2, d3",
+                    "vmull.u8 q11, d4, d7",
+                    "vmull.u8 q12, d5, d7",
+                    "vmull.u8 q13, d6, d7",
+                    "vrshr.u16 q14, q8, #8",
+                    "vrshr.u16 q15, q9, #8",
+                    "vraddhn.u16 d0, q8, q14",
+                    "vraddhn.u16 d1, q9, q15",
+                    "vrshr.u16 q14, q10, #8",
+                    "vrshr.u16 q15, q11, #8",
+                    "vraddhn.u16 d2, q10, q14",
+                    "vraddhn.u16 d4, q11, q15",
+                    "vrshr.u16 q14, q12, #8",
+                    "vrshr.u16 q15, q13, #8",
+                    "vraddhn.u16 d5, q12, q14",
+                    "vraddhn.u16 d6, q13, q15",
+                    "vadd.i8 d4, d4, d0",
+                    "vadd.i8 d5, d5, d1",
+                    "vadd.i8 d6, d6, d2",
+                    "vmov.i8 d7, #255",
+                    "vst4.8 {{d4-d7}}, [{d}]!",
+                    "subs {n}, {n}, #8",
+                    "bne 1b",
+                    s = inout(reg) src => _,
+                    d = inout(reg) dst => _,
+                    n = inout(reg) n => _,
+                    out("q0") _, out("q1") _, out("q2") _, out("q3") _,
+                    out("q8") _, out("q9") _, out("q10") _, out("q11") _,
+                    out("q12") _, out("q13") _, out("q14") _, out("q15") _,
+                    options(nostack),
+                );
+            }
         }
     }
 
     /// `n` pixels of `dst` become `k + mul255(d, ia)` per channel (`k`:
     /// the source's channels already multiplied by its alpha, blue first),
-    /// opaque.
+    /// opaque, or with `K` the alpha `a + mul255(d_alpha, ia)` (`a` = 255 -
+    /// `ia`, see `background`).
     ///
     /// Panics unless `dst` holds a non-zero multiple of 8 pixels.
-    pub(super) fn over_const(dst: &mut [u32], k: [u32; 3], ia: u32) {
+    pub(super) fn over_const<const K: bool>(dst: &mut [u32], k: [u32; 3], ia: u32) {
         let n = dst.len();
         assert!(n > 0 && n.is_multiple_of(8));
         let dst = dst.as_mut_ptr();
         // SAFETY: the loop reads and writes `n` pixels at `dst` (checked
         // above), 8 at a time; `pld` never faults; only the listed NEON
-        // registers are written.
+        // registers are written. The two loops differ only in the alpha
+        // byte.
         unsafe {
-            asm!(
-                "vdup.8 d16, {kb}",
-                "vdup.8 d17, {kg}",
-                "vdup.8 d18, {kr}",
-                "vdup.8 d19, {ia}",
-                "1:",
-                "pld [{d}, #192]",
-                "vld4.8 {{d0-d3}}, [{d}]",
-                "vmull.u8 q10, d0, d19",
-                "vmull.u8 q11, d1, d19",
-                "vmull.u8 q12, d2, d19",
-                "vrshr.u16 q13, q10, #8",
-                "vrshr.u16 q14, q11, #8",
-                "vrshr.u16 q15, q12, #8",
-                "vraddhn.u16 d0, q10, q13",
-                "vraddhn.u16 d1, q11, q14",
-                "vraddhn.u16 d2, q12, q15",
-                "vadd.i8 d0, d0, d16",
-                "vadd.i8 d1, d1, d17",
-                "vadd.i8 d2, d2, d18",
-                "vmov.i8 d3, #255",
-                "vst4.8 {{d0-d3}}, [{d}]!",
-                "subs {n}, {n}, #8",
-                "bne 1b",
-                kb = in(reg) k[0],
-                kg = in(reg) k[1],
-                kr = in(reg) k[2],
-                ia = in(reg) ia,
-                d = inout(reg) dst => _,
-                n = inout(reg) n => _,
-                out("q0") _, out("q1") _, out("q8") _, out("q9") _,
-                out("q10") _, out("q11") _, out("q12") _, out("q13") _,
-                out("q14") _, out("q15") _,
-                options(nostack),
-            );
+            if K {
+                asm!(
+                    "vdup.8 d16, {kb}",
+                    "vdup.8 d17, {kg}",
+                    "vdup.8 d18, {kr}",
+                    "vdup.8 d19, {ia}",
+                    "1:",
+                    "pld [{d}, #192]",
+                    "vld4.8 {{d0-d3}}, [{d}]",
+                    "vmull.u8 q10, d0, d19",
+                    "vmull.u8 q11, d1, d19",
+                    "vmull.u8 q12, d2, d19",
+                    "vrshr.u16 q13, q10, #8",
+                    "vrshr.u16 q14, q11, #8",
+                    "vrshr.u16 q15, q12, #8",
+                    "vraddhn.u16 d0, q10, q13",
+                    "vraddhn.u16 d1, q11, q14",
+                    "vraddhn.u16 d2, q12, q15",
+                    "vadd.i8 d0, d0, d16",
+                    "vadd.i8 d1, d1, d17",
+                    "vadd.i8 d2, d2, d18",
+                    // the alpha: a + mul255(d_alpha, 255 - a)
+                    "vmull.u8 q10, d3, d19",
+                    "vrshr.u16 q11, q10, #8",
+                    "vraddhn.u16 d3, q10, q11",
+                    "vmvn d24, d19",
+                    "vadd.i8 d3, d3, d24",
+                    "vst4.8 {{d0-d3}}, [{d}]!",
+                    "subs {n}, {n}, #8",
+                    "bne 1b",
+                    kb = in(reg) k[0],
+                    kg = in(reg) k[1],
+                    kr = in(reg) k[2],
+                    ia = in(reg) ia,
+                    d = inout(reg) dst => _,
+                    n = inout(reg) n => _,
+                    out("q0") _, out("q1") _, out("q8") _, out("q9") _,
+                    out("q10") _, out("q11") _, out("q12") _, out("q13") _,
+                    out("q14") _, out("q15") _,
+                    options(nostack),
+                );
+            } else {
+                asm!(
+                    "vdup.8 d16, {kb}",
+                    "vdup.8 d17, {kg}",
+                    "vdup.8 d18, {kr}",
+                    "vdup.8 d19, {ia}",
+                    "1:",
+                    "pld [{d}, #192]",
+                    "vld4.8 {{d0-d3}}, [{d}]",
+                    "vmull.u8 q10, d0, d19",
+                    "vmull.u8 q11, d1, d19",
+                    "vmull.u8 q12, d2, d19",
+                    "vrshr.u16 q13, q10, #8",
+                    "vrshr.u16 q14, q11, #8",
+                    "vrshr.u16 q15, q12, #8",
+                    "vraddhn.u16 d0, q10, q13",
+                    "vraddhn.u16 d1, q11, q14",
+                    "vraddhn.u16 d2, q12, q15",
+                    "vadd.i8 d0, d0, d16",
+                    "vadd.i8 d1, d1, d17",
+                    "vadd.i8 d2, d2, d18",
+                    "vmov.i8 d3, #255",
+                    "vst4.8 {{d0-d3}}, [{d}]!",
+                    "subs {n}, {n}, #8",
+                    "bne 1b",
+                    kb = in(reg) k[0],
+                    kg = in(reg) k[1],
+                    kr = in(reg) k[2],
+                    ia = in(reg) ia,
+                    d = inout(reg) dst => _,
+                    n = inout(reg) n => _,
+                    out("q0") _, out("q1") _, out("q8") _, out("q9") _,
+                    out("q10") _, out("q11") _, out("q12") _, out("q13") _,
+                    out("q14") _, out("q15") _,
+                    options(nostack),
+                );
+            }
         }
     }
 
@@ -581,7 +677,7 @@ mod neon {
     ///
     /// Panics unless `dst` holds a non-zero multiple of 8 pixels and `h0`
     /// and `h1` a group for each 8.
-    pub(super) fn lerp_tint_over(
+    pub(super) fn lerp_tint_over<const K: bool>(
         dst: &mut [u32],
         h0: &[[u8; 32]],
         h1: &[[u8; 32]],
@@ -599,15 +695,18 @@ mod neon {
         // SAFETY: each iteration reads a group of `h0` and of `h1` and
         // reads and writes 8 pixels of `dst` (`n` of each, checked above);
         // `pld` never faults; `&mut` and `&` slices don't overlap; only the
-        // listed registers are written (d8-d12 are saved by the compiler).
+        // listed registers are written (d8-d13 are saved by the compiler).
+        // With `K`, the destination's alpha is kept in d13 and the alpha
+        // written is `a + mul255(d_alpha, 255 - a)` (see `background`): the
+        // loops differ only in the alpha byte.
         //
         // Two loops rather than one with a white tint (`mul255(x, 255)` is
         // x, bit for bit): the tint's 12 instructions per 8 pixels cost
         // 2.4 ns per pixel on the DE10-Nano (12.7 against 15.1), about a
         // tenth of the whole `GL_LINEAR` loop, and most quads are white.
         unsafe {
-            match tint {
-                None => asm!(
+            match (tint, K) {
+                (None, false) => asm!(
                     "vdup.8 d8, {w}",
                     "1:",
                     "pld [{d}, #192]",
@@ -667,7 +766,7 @@ mod neon {
                     out("q12") _, out("q13") _, out("q14") _, out("q15") _,
                     options(nostack),
                 ),
-                Some(k) => asm!(
+                (Some(k), false) => asm!(
                     "vdup.8 d8, {w}",
                     "vdup.8 d9, {kb}",
                     "vdup.8 d10, {kg}",
@@ -747,6 +846,160 @@ mod neon {
                     out("d8") _, out("d9") _, out("d10") _, out("d11") _, out("d12") _,
                     out("q8") _, out("q9") _, out("q10") _, out("q11") _,
                     out("q12") _, out("q13") _, out("q14") _, out("q15") _,
+                    options(nostack),
+                ),
+                (None, true) => asm!(
+                    "vdup.8 d8, {w}",
+                    "1:",
+                    "pld [{d}, #192]",
+                    "vld4.8 {{d20, d21, d22, d23}}, [{d}]",
+                    "vld1.8 {{d0, d1, d2, d3}}, [{a}]!",
+                    "vld1.8 {{d4, d5, d6, d7}}, [{b}]!",
+                    "vshll.u8 q8, d0, #8",
+                    "vshll.u8 q9, d1, #8",
+                    "vshll.u8 q12, d2, #8",
+                    "vshll.u8 q13, d3, #8",
+                    "vmlal.u8 q8, d4, d8",
+                    "vmlal.u8 q9, d5, d8",
+                    "vmlal.u8 q12, d6, d8",
+                    "vmlal.u8 q13, d7, d8",
+                    "vmlsl.u8 q8, d0, d8",
+                    "vmlsl.u8 q9, d1, d8",
+                    "vmlsl.u8 q12, d2, d8",
+                    "vmlsl.u8 q13, d3, d8",
+                    "vshrn.u16 d0, q8, #8",
+                    "vshrn.u16 d1, q9, #8",
+                    "vshrn.u16 d2, q12, #8",
+                    "vshrn.u16 d3, q13, #8",
+                    // over: mul255(s, a) + mul255(d, 255 - a)
+                    "vmov d13, d23",
+                    "vmvn d23, d3",
+                    "vmull.u8 q8, d0, d3",
+                    "vmull.u8 q9, d1, d3",
+                    "vmull.u8 q12, d2, d3",
+                    "vmull.u8 q13, d20, d23",
+                    "vmull.u8 q14, d21, d23",
+                    "vmull.u8 q15, d22, d23",
+                    "vrshr.u16 q2, q8, #8",
+                    "vrshr.u16 q3, q9, #8",
+                    "vraddhn.u16 d0, q8, q2",
+                    "vraddhn.u16 d1, q9, q3",
+                    "vrshr.u16 q2, q12, #8",
+                    "vrshr.u16 q3, q13, #8",
+                    "vraddhn.u16 d2, q12, q2",
+                    "vraddhn.u16 d20, q13, q3",
+                    "vrshr.u16 q2, q14, #8",
+                    "vrshr.u16 q3, q15, #8",
+                    "vraddhn.u16 d21, q14, q2",
+                    "vraddhn.u16 d22, q15, q3",
+                    "vadd.i8 d20, d20, d0",
+                    "vadd.i8 d21, d21, d1",
+                    "vadd.i8 d22, d22, d2",
+                    // the alpha: a + mul255(d_alpha, 255 - a)
+                    "vmull.u8 q8, d13, d23",
+                    "vrshr.u16 q9, q8, #8",
+                    "vraddhn.u16 d23, q8, q9",
+                    "vadd.i8 d23, d23, d3",
+                    "vst4.8 {{d20, d21, d22, d23}}, [{d}]!",
+                    "subs {n}, {n}, #1",
+                    "bne 1b",
+                    w = in(reg) wy,
+                    a = inout(reg) a => _,
+                    b = inout(reg) b => _,
+                    d = inout(reg) d => _,
+                    n = inout(reg) n => _,
+                    out("q0") _, out("q1") _, out("q2") _, out("q3") _, out("d8") _,
+                    out("q8") _, out("q9") _, out("q10") _, out("q11") _,
+                    out("q12") _, out("q13") _, out("q14") _, out("q15") _,
+                    out("d13") _,
+                    options(nostack),
+                ),
+                (Some(k), true) => asm!(
+                    "vdup.8 d8, {w}",
+                    "vdup.8 d9, {kb}",
+                    "vdup.8 d10, {kg}",
+                    "vdup.8 d11, {kr}",
+                    "vdup.8 d12, {ka}",
+                    "1:",
+                    "pld [{d}, #192]",
+                    "vld4.8 {{d20, d21, d22, d23}}, [{d}]",
+                    "vld1.8 {{d0, d1, d2, d3}}, [{a}]!",
+                    "vld1.8 {{d4, d5, d6, d7}}, [{b}]!",
+                    "vshll.u8 q8, d0, #8",
+                    "vshll.u8 q9, d1, #8",
+                    "vshll.u8 q12, d2, #8",
+                    "vshll.u8 q13, d3, #8",
+                    "vmlal.u8 q8, d4, d8",
+                    "vmlal.u8 q9, d5, d8",
+                    "vmlal.u8 q12, d6, d8",
+                    "vmlal.u8 q13, d7, d8",
+                    "vmlsl.u8 q8, d0, d8",
+                    "vmlsl.u8 q9, d1, d8",
+                    "vmlsl.u8 q12, d2, d8",
+                    "vmlsl.u8 q13, d3, d8",
+                    "vshrn.u16 d0, q8, #8",
+                    "vshrn.u16 d1, q9, #8",
+                    "vshrn.u16 d2, q12, #8",
+                    "vshrn.u16 d3, q13, #8",
+                    // tint: mul255(x, k)
+                    "vmull.u8 q8, d0, d9",
+                    "vmull.u8 q9, d1, d10",
+                    "vmull.u8 q12, d2, d11",
+                    "vmull.u8 q13, d3, d12",
+                    "vrshr.u16 q14, q8, #8",
+                    "vrshr.u16 q15, q9, #8",
+                    "vrshr.u16 q2, q12, #8",
+                    "vrshr.u16 q3, q13, #8",
+                    "vraddhn.u16 d0, q8, q14",
+                    "vraddhn.u16 d1, q9, q15",
+                    "vraddhn.u16 d2, q12, q2",
+                    "vraddhn.u16 d3, q13, q3",
+                    // over
+                    "vmov d13, d23",
+                    "vmvn d23, d3",
+                    "vmull.u8 q8, d0, d3",
+                    "vmull.u8 q9, d1, d3",
+                    "vmull.u8 q12, d2, d3",
+                    "vmull.u8 q13, d20, d23",
+                    "vmull.u8 q14, d21, d23",
+                    "vmull.u8 q15, d22, d23",
+                    "vrshr.u16 q2, q8, #8",
+                    "vrshr.u16 q3, q9, #8",
+                    "vraddhn.u16 d0, q8, q2",
+                    "vraddhn.u16 d1, q9, q3",
+                    "vrshr.u16 q2, q12, #8",
+                    "vrshr.u16 q3, q13, #8",
+                    "vraddhn.u16 d2, q12, q2",
+                    "vraddhn.u16 d20, q13, q3",
+                    "vrshr.u16 q2, q14, #8",
+                    "vrshr.u16 q3, q15, #8",
+                    "vraddhn.u16 d21, q14, q2",
+                    "vraddhn.u16 d22, q15, q3",
+                    "vadd.i8 d20, d20, d0",
+                    "vadd.i8 d21, d21, d1",
+                    "vadd.i8 d22, d22, d2",
+                    // the alpha: a + mul255(d_alpha, 255 - a)
+                    "vmull.u8 q8, d13, d23",
+                    "vrshr.u16 q9, q8, #8",
+                    "vraddhn.u16 d23, q8, q9",
+                    "vadd.i8 d23, d23, d3",
+                    "vst4.8 {{d20, d21, d22, d23}}, [{d}]!",
+                    "subs {n}, {n}, #1",
+                    "bne 1b",
+                    w = in(reg) wy,
+                    kb = in(reg) u32::from(k[0]),
+                    kg = in(reg) u32::from(k[1]),
+                    kr = in(reg) u32::from(k[2]),
+                    ka = in(reg) u32::from(k[3]),
+                    a = inout(reg) a => _,
+                    b = inout(reg) b => _,
+                    d = inout(reg) d => _,
+                    n = inout(reg) n => _,
+                    out("q0") _, out("q1") _, out("q2") _, out("q3") _,
+                    out("d8") _, out("d9") _, out("d10") _, out("d11") _, out("d12") _,
+                    out("q8") _, out("q9") _, out("q10") _, out("q11") _,
+                    out("q12") _, out("q13") _, out("q14") _, out("q15") _,
+                    out("d13") _,
                     options(nostack),
                 ),
             }
@@ -1169,6 +1422,71 @@ mod tests {
                 assert_eq!(g, want, "pixel {i}");
             }
         }
+    }
+
+    /// The kernels keeping the alpha (`K`, a frame drawn over the FPGA's
+    /// background layer) against their Rust twins, over destinations of
+    /// any alpha (transparent black, translucent, opaque) and sources
+    /// transparent, opaque and translucent: bit for bit.
+    #[test]
+    fn kernels_keeping_the_alpha_are_their_rust_twins() {
+        let mut rng = Rng(0xA1FA_0000_0000_0001);
+        rows(&mut rng, &mut |rng, start, len| {
+            let dst: Vec<u32> = rng
+                .pixels(start + len)
+                .iter()
+                .map(|&p| match p % 3 {
+                    0 => 0,
+                    1 => p | 0xFF00_0000,
+                    _ => p,
+                })
+                .collect();
+            // over
+            for src in [rng.pixels(start + len), runs(rng, start + len)] {
+                let (mut a, mut b) = (dst.clone(), dst.clone());
+                over::<true>(&mut a[start..], &src[start..]);
+                for (d, &s) in b[start..].iter_mut().zip(&src[start..]) {
+                    *d = mix_k::<true>(*d, s, s >> 24);
+                }
+                assert_eq!(a, b, "over: start {start} len {len}");
+            }
+            // over_const
+            for alpha in [1, 2, 127, 128, 216, 253, 254, rng.next() % 254 + 1] {
+                let s = rng.next() & 0x00FF_FFFF;
+                let (mut a, mut b) = (dst.clone(), dst.clone());
+                over_const::<true>(&mut a[start..], s, alpha);
+                over_const_scalar::<true>(&mut b[start..], s, alpha);
+                assert_eq!(a, b, "over_const: alpha {alpha} start {start} len {len}");
+            }
+            // lerp_tint_over
+            let groups = len.div_ceil(8);
+            let (h0, h1) = (planar(rng, groups), planar(rng, groups));
+            for wy in [0, 1, 127, 128, 255, rng.next() as u8] {
+                for tint in [None, Some([255; 4]), Some(rng.next().to_le_bytes())] {
+                    let (mut a, mut b) = (dst.clone(), dst.clone());
+                    lerp_tint_over::<true>(&mut a[start..], &h0, &h1, wy, tint);
+                    lerp_tint_over_scalar::<true>(&mut b[start..], &h0, &h1, wy, tint);
+                    assert_eq!(
+                        a, b,
+                        "lerp_tint_over: start {start} len {len} wy {wy} {tint:?}"
+                    );
+                }
+            }
+        });
+        // every source alpha over every destination alpha (the extremes of
+        // the channels): the alpha lane of each
+        let src: Vec<u32> = (0..256 * 256u32)
+            .map(|i| (i & 0xFF) << 24 | 0x00FF_00FF)
+            .collect();
+        let dst: Vec<u32> = (0..256 * 256u32)
+            .map(|i| (i >> 8) << 24 | 0x0000_FF00)
+            .collect();
+        let (mut a, mut b) = (dst.clone(), dst);
+        over::<true>(&mut a, &src);
+        for (d, &s) in b.iter_mut().zip(&src) {
+            *d = mix_k::<true>(*d, s, s >> 24);
+        }
+        assert_eq!(a, b);
     }
 
     #[test]
