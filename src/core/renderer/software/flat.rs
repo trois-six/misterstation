@@ -452,6 +452,7 @@ pub(super) fn draw(t: &mut Target<'_>, scratch: &mut Scratch) {
         }
         let edges = &mut edges[..m];
         edges.sort_unstable();
+        let keep = t.keep;
         let pixels = t.row(py);
         for pair in edges.windows(2) {
             let (a, b) = (pair[0], pair[1]);
@@ -472,6 +473,7 @@ pub(super) fn draw(t: &mut Target<'_>, scratch: &mut Scratch) {
                     constant_rows,
                     luts,
                     next,
+                    keep,
                 );
             }
         }
@@ -480,13 +482,16 @@ pub(super) fn draw(t: &mut Target<'_>, scratch: &mut Scratch) {
 
 /// Draws the stack of layers over the pixels of a span (see the module
 /// documentation). `constant_rows`: the stack stays the same on the next
-/// rows (no gradient), so a table built for it is used again.
+/// rows (no gradient), so a table built for it is used again. `keep`:
+/// the frame keeps each pixel's alpha (see `background`): the layers in
+/// turn (a table stores opaque pixels).
 fn span(
     pixels: &mut [u32],
     stack: &[Layer],
     constant_rows: bool,
     luts: &mut [Lut; LUTS],
     next: &mut usize,
+    keep: bool,
 ) {
     // an opaque bottom: the layers above it over its color, once
     if let Some(j) = stack.iter().rposition(Layer::constant) {
@@ -505,7 +510,7 @@ fn span(
         .iter()
         .map(|l| if l.over() { OVER_COST } else { LUT_COST })
         .sum();
-    if stack.len() > 1 && in_turn > LUT_COST {
+    if stack.len() > 1 && in_turn > LUT_COST && !keep {
         let cached = luts.iter().any(|t| t.holds(stack));
         let saved = u64::from(in_turn - LUT_COST) * pixels.len() as u64;
         let build = u64::from(BUILD_COST) * 256 * stack.len() as u64;
@@ -520,7 +525,7 @@ fn span(
     }
     for l in stack {
         if l.over() {
-            simd::over_const(pixels, argb(l.s), l.s[3]);
+            simd::over_const(pixels, argb(l.s), l.s[3], keep);
         } else {
             lut(std::slice::from_ref(l), luts, next).apply(pixels);
         }

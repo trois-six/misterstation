@@ -1452,10 +1452,14 @@ fn bench_half_hypermax() {
     let element = std::env::var("BENCH_ELEMENT")
         .ok()
         .and_then(|v| v.parse::<usize>().ok());
+    // `BENCH_BACKGROUND=1`: the wallpaper in the FPGA's layer, the frame
+    // drawn without it, keeping its alpha (see `background`)
+    let layer = std::env::var_os("BENCH_BACKGROUND").is_some();
     let lists: Vec<DisplayList> = half_hypermax_cmds()
         .iter()
         .map(|cmds| match element {
             Some(i) => DisplayList::from_cmds(&cmds[i..=i]),
+            None if layer => DisplayList::from_cmds(&cmds[1..]),
             None => DisplayList::from_cmds(cmds),
         })
         .collect();
@@ -1478,6 +1482,7 @@ fn bench_half_hypermax() {
     if std::env::var_os("BENCH_NO_BOX_CACHE").is_some() {
         backend.box_cache().switch_off();
     }
+    backend.bg.active = layer;
     // the first frame is full-size (the second large frame starts the
     // motion), the next ones half-size
     let moment = |i: usize| &lists[i % lists.len()];

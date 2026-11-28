@@ -574,6 +574,14 @@ pub(super) fn render() {
     let hidden = with(|w| w.render_screen_saver)
         && screen_saver().is_some_and(|ss| ss.borrow_mut().hides_screen());
 
+    // MiSTer's menu core: the view alone may show its moving bottom image
+    // in the FPGA's layer (never under a menu or a screensaver)
+    renderer::allow_background_layer(
+        !hidden
+            && !with(|w| w.render_screen_saver)
+            && matches!((&bottom, &top), (Some(b), Some(t)) if Rc::ptr_eq(b, t)),
+    );
+
     // draw only bottom and top of GuiStack (if they are different)
     if hidden {
         // (only the screensaver shows)

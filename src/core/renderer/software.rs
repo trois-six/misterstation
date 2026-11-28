@@ -16,8 +16,8 @@
 
 use super::effects::{self, ScreenEffectRegion};
 use super::{
-    AlphaRuns, Backend, Blend, DisplayList, DrawCmd, FrameBorder, ListCmd, Pixels, Primitive, Rect,
-    Swap, TextureType, Vertex, VideoKey,
+    AlphaRuns, Backend, BackgroundQuad, Blend, DisplayList, DrawCmd, FrameBorder, ListCmd, Pixels,
+    Primitive, Rect, Swap, TextureType, Vertex, VideoKey,
 };
 use crate::core::math;
 #[cfg(test)]
@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
 mod appended;
+mod background;
 mod box_cache;
 mod box_filter;
 mod flat;
@@ -142,6 +143,21 @@ pub trait Surface {
         let _ = (frame, width, height, rects, border);
         false
     }
+
+    /// Whether the surface can show a frame's bottom image in a layer
+    /// under the frame now (MiSTer's menu core, see `background`): asked
+    /// first, once per frame.
+    fn background_layer(&self) -> bool {
+        false
+    }
+
+    /// Shows `quad` in the layer under this frame (the frame, drawn
+    /// without it, keeps each pixel's alpha). False when it cannot yet
+    /// (its picture is being prepared): the frame keeps it.
+    fn show_background(&mut self, quad: &BackgroundQuad<'_>) -> bool {
+        let _ = quad;
+        false
+    }
 }
 
 pub struct SoftwareBackend {
@@ -194,6 +210,9 @@ pub struct SoftwareBackend {
     frame_is_prev: bool,
     /// Full-screen motion drawn at half the size (MiSTer's menu core).
     motion: half::Motion,
+    /// The bottom image shown by the FPGA under the frame (MiSTer's menu
+    /// core).
+    bg: background::Background,
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
@@ -229,6 +248,7 @@ impl SoftwareBackend {
             // (black: the empty list drawn)
             frame_is_prev: true,
             motion: half::Motion::default(),
+            bg: background::Background::default(),
             #[cfg(test)]
             test_bands: None,
             #[cfg(test)]
@@ -253,6 +273,9 @@ impl Backend for SoftwareBackend {
     fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
         #[cfg(feature = "perf-stats")]
         let frame_start = timer_start();
+        // MiSTer's menu core: drawn without its bottom image, over the
+        // FPGA's layer (a switch either way repaints everything)
+        let force = self.background_frame() || force;
         let screen = Rect::new(0, 0, self.width, self.height);
         let mut dirty = DirtyRects::default();
         self.sources.frame();
@@ -399,6 +422,7 @@ impl Backend for SoftwareBackend {
             };
         }
         self.free_key_buffers(list);
+        KEEP_ALPHA.set(false);
         #[cfg(feature = "perf-stats")]
         timer_end(frame_start, Timer::Frame);
     }
@@ -430,8 +454,10 @@ impl Backend for SoftwareBackend {
     }
 
     fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
-        // a frame read back is the full size's
-        self.full_size_for_capture(shown);
+        // a frame read back is the full size's, with its bottom image
+        if !self.background_for_capture(shown) {
+            self.full_size_for_capture(shown);
+        }
         self.capture_frame(f)
     }
 
@@ -448,6 +474,10 @@ impl Backend for SoftwareBackend {
             Rect::new(0, 0, self.width, self.height),
             list.cmds().len(),
         )
+    }
+
+    fn background_head(&mut self, list: &DisplayList, allowed: bool) -> usize {
+        self.background(list, allowed)
     }
 }
 
@@ -633,6 +663,7 @@ fn rasterize_area_into(
         built_mips: BUILT_MIPS_ONLY.get(),
         sources: None,
         boxes: None,
+        keep: false,
     };
     for (i, (cmd, verts)) in list.iter().enumerate() {
         let clip = cmd.clip.intersect(&area);
@@ -984,6 +1015,9 @@ struct Bands<'a> {
     sources: &'a SourceCache,
     /// [`Target::boxes`] of the bands.
     boxes: Option<&'a BoxCache>,
+    /// [`Target::keep`] of the bands (read on the main thread, as
+    /// `built_mips`).
+    keep: bool,
 }
 
 impl<'a> Bands<'a> {
@@ -1016,6 +1050,7 @@ impl<'a> Bands<'a> {
             built_mips: BUILT_MIPS_ONLY.get(),
             sources,
             boxes,
+            keep: KEEP_ALPHA.get(),
         }
     }
 
@@ -1039,6 +1074,7 @@ impl<'a> Bands<'a> {
             built_mips: self.built_mips,
             sources: Some(self.sources),
             boxes: self.boxes,
+            keep: self.keep,
         };
         self.top += h;
         Some((t, cache_band))
@@ -1343,7 +1379,7 @@ impl Pending {
                 continue;
             }
             if clear {
-                fill(t, o, 0xFF00_0000);
+                fill(t, o, t.clear());
                 cleared += area(&o);
             }
             // this one goes; its bands around `o` are added at the end
@@ -1364,7 +1400,7 @@ impl Pending {
                     self.rects[self.len] = b;
                     self.len += 1;
                 } else {
-                    fill(t, b, 0xFF00_0000);
+                    fill(t, b, t.clear());
                     cleared += area(&b);
                 }
             }
@@ -1569,9 +1605,20 @@ struct Target<'a> {
     /// The still images' 2x2 averages kept by the half-size frames
     /// ([`BoxCache`]): their bands only.
     boxes: Option<&'a BoxCache>,
+    /// The frame keeps each pixel's alpha (see `background`): cleared to
+    /// transparent black, drawn by the loops that compute the alpha
+    /// ([`KEEP_ALPHA`] of the thread that made the frame's bands).
+    keep: bool,
 }
 
 impl<'a> Target<'a> {
+    /// The color a repaint clears to: black, or transparent black in a
+    /// frame keeping its alpha ([`keep`](Self::keep)).
+    #[inline]
+    fn clear(&self) -> u32 {
+        if self.keep { 0 } else { 0xFF00_0000 }
+    }
+
     /// The whole frame, `stride` pixels wide.
     fn new(px: &'a mut [u32], stride: i32) -> Self {
         Self {
@@ -1583,6 +1630,7 @@ impl<'a> Target<'a> {
             built_mips: BUILT_MIPS_ONLY.get(),
             sources: None,
             boxes: None,
+            keep: false,
         }
     }
 
@@ -1612,6 +1660,7 @@ fn prepare(cmd: &ListCmd, v: &[Vertex], clip: Rect) {
         built_mips: BUILT_MIPS_ONLY.get(),
         sources: None,
         boxes: None,
+        keep: false,
     };
     draw_quads(&mut t, clip, cmd, v, None);
 }
@@ -1626,6 +1675,10 @@ thread_local! {
     /// targets made meanwhile build no mip level ([`Target::built_mips`]),
     /// so motion frames add no memory to the textures.
     static BUILT_MIPS_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The main thread draws a frame composed over the FPGA's background
+    /// layer (`background`): the bands made meanwhile keep each pixel's
+    /// alpha ([`Target::keep`]).
+    static KEEP_ALPHA: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// [`prepare_list`] for the frame numbered `frame` (see `PREPARE_FRAME`).
@@ -1876,6 +1929,9 @@ fn bilinear(row0: [u32; 2], row1: [u32; 2], wx: u32, wy: u32) -> u32 {
 }
 
 /// Blends source `[r, g, b, a]` onto a `0xFFRRGGBB` destination pixel.
+/// Source-over keeps the alpha byte as [`mix`] does (255 over an opaque
+/// pixel); the other blends write an opaque pixel (frames composed over
+/// the FPGA's background layer have none, see `background`).
 #[inline(always)]
 fn blend(dst: &mut u32, s: [u32; 4], src_f: Blend, dst_f: Blend) {
     let d = [(*dst >> 16) & 0xFF, (*dst >> 8) & 0xFF, *dst & 0xFF];
@@ -1885,11 +1941,12 @@ fn blend(dst: &mut u32, s: [u32; 4], src_f: Blend, dst_f: Blend) {
             255 => [s[0], s[1], s[2]],
             a => {
                 let ia = 255 - a;
-                [
-                    mul255(s[0], a) + mul255(d[0], ia),
-                    mul255(s[1], a) + mul255(d[1], ia),
-                    mul255(s[2], a) + mul255(d[2], ia),
-                ]
+                let alpha = a + mul255(*dst >> 24, ia);
+                *dst = alpha << 24
+                    | (mul255(s[0], a) + mul255(d[0], ia)) << 16
+                    | (mul255(s[1], a) + mul255(d[1], ia)) << 8
+                    | (mul255(s[2], a) + mul255(d[2], ia));
+                return;
             }
         }
     } else {
@@ -2149,6 +2206,7 @@ fn half_frame_box(
         quad,
         quad.colors[0],
         cmd.texture.as_ref().is_some_and(|t| t.is_opaque()),
+        t.keep,
         cols,
         kept,
     )
@@ -2406,14 +2464,22 @@ fn over(d: &mut u32, s: u32) {
 
 /// `s * a + d * (255 - a)` per channel, [`blend`]'s source-over sum: each
 /// channel sum is at most `mul255(255, a) + mul255(255, 255 - a)` = 255,
-/// so the lanes don't carry. The alpha lane of the `0x00AA00GG` pair is
-/// computed for free and dropped.
+/// so the lanes don't carry.
+///
+/// The alpha lane of the `0x00AA00GG` pair is computed for free with the
+/// source's alpha taken as 255: `a + mul255(d_alpha, 255 - a)`, the
+/// "over" of the two coverages. Over an opaque pixel (every pixel of a
+/// frame drawn over the black clear) that is 255, so the result is the
+/// opaque pixel it always was; over the transparent clear of a frame
+/// composed over the FPGA's background layer (`background`) it is the
+/// alpha the core needs: how much the layers drawn so far hide what is
+/// under them, the color premultiplied by it.
 #[inline(always)]
 fn mix(d: u32, s: u32, a: u32) -> u32 {
     let ia = 255 - a;
     let rb = mul255x2(s & 0x00FF_00FF, a) + mul255x2(d & 0x00FF_00FF, ia);
-    let ag = mul255x2((s >> 8) & 0x00FF_00FF, a) + mul255x2((d >> 8) & 0x00FF_00FF, ia);
-    0xFF00_0000 | rb | (ag & 0xFF) << 8
+    let ag = mul255x2(((s >> 8) & 0xFF) | 0x00FF_0000, a) + mul255x2((d >> 8) & 0x00FF_00FF, ia);
+    rb | ag << 8
 }
 
 /// Pixels per chunk of [`over_span`].
@@ -2922,7 +2988,7 @@ fn rect_spans(
     }
     let c = quad.colors[0];
     let (x0, x1) = (quad.px0 as usize, quad.px1 as usize);
-    let (frame, stride, top) = (&mut *t.px, t.stride, t.top);
+    let (frame, stride, top, keep) = (&mut *t.px, t.stride, t.top, t.keep);
     let row = |py: i32| {
         let start = ((py - top) * stride) as usize;
         start + x0..start + x1
@@ -2945,7 +3011,7 @@ fn rect_spans(
                 }
                 a => {
                     for py in quad.py0..quad.py1 {
-                        simd::over_const(&mut frame[row(py)], s, a);
+                        simd::over_const(&mut frame[row(py)], s, a, keep);
                     }
                 }
             }
@@ -2994,7 +3060,7 @@ fn rect_spans(
             }
             a => {
                 for py in quad.py0..quad.py1 {
-                    simd::over_const(&mut frame[row(py)], s & 0x00FF_FFFF, a);
+                    simd::over_const(&mut frame[row(py)], s & 0x00FF_FFFF, a, keep);
                 }
             }
         }
@@ -3066,7 +3132,7 @@ fn rect_spans(
         // (a half-size frame's images at two texels per pixel took
         // `half_frame_box` before)
         if linear::enabled() {
-            cols.linear.draw(frame, row, sm, p, quad, c);
+            cols.linear.draw(frame, row, sm, p, quad, c, keep);
             return true;
         }
         let weighted = cols.fill_linear(sm, quad);
@@ -3135,7 +3201,7 @@ fn rect_spans(
             let px = &mut cols.texels;
             px.clear();
             px.extend(texels.iter().map(|t| u32::from_ne_bytes(*t)));
-            simd::over(&mut frame[row(py)], px);
+            simd::over(&mut frame[row(py)], px, keep);
         }
         return true;
     }
@@ -3219,7 +3285,7 @@ fn rect_spans(
                 match kind {
                     AlphaRuns::CLEAR => {}
                     AlphaRuns::OPAQUE => dst[a..b].copy_from_slice(&texels[a..b]),
-                    _ => simd::over(&mut dst[a..b], &texels[a..b]),
+                    _ => simd::over(&mut dst[a..b], &texels[a..b], keep),
                 }
             }
         }
@@ -3229,7 +3295,7 @@ fn rect_spans(
         if opaque {
             dst.copy_from_slice(src);
         } else {
-            simd::over(dst, src);
+            simd::over(dst, src, keep);
         }
     };
     // the texel row whose texels `cols.texels` holds (gathered, tinted):
@@ -3372,8 +3438,13 @@ fn gradient_spans(
             }
         }
     }));
+    let keep = t.keep;
     for py in quad.py0..quad.py1 {
-        simd::over(&mut t.row(py)[quad.px0 as usize..quad.px1 as usize], src);
+        simd::over(
+            &mut t.row(py)[quad.px0 as usize..quad.px1 as usize],
+            src,
+            keep,
+        );
     }
     true
 }
@@ -4542,7 +4613,7 @@ mod tests {
             let mut got = base.clone();
             let mut tinted = texels.clone();
             simd::tint(&mut tinted, argb(c));
-            simd::over(&mut got, &tinted);
+            simd::over(&mut got, &tinted, false);
             assert!(got == expected, "{c:?} {n}");
         }
     }

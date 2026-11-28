@@ -161,7 +161,9 @@ impl Linear {
     /// the interleaved loop of [`super::rect_spans`] draws, step by step
     /// (the texel rows filtered along the row, kept from one pixel row to
     /// the next while they serve, then interpolated between them,
-    /// modulated and blended).
+    /// modulated and blended). `keep`: the frame keeps each pixel's alpha
+    /// (see `background`).
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn draw(
         &mut self,
         frame: &mut [u32],
@@ -170,6 +172,7 @@ impl Linear {
         p: &[u32],
         quad: &Quad,
         c: [u32; 4],
+        keep: bool,
     ) {
         self.setup(sm, quad);
         let Self {
@@ -222,7 +225,7 @@ impl Linear {
                 }
             }
             held = Some((y0, y1));
-            simd::lerp_tint_over(&mut frame[row(py)], h0, h1, wy as u8, tint);
+            simd::lerp_tint_over(&mut frame[row(py)], h0, h1, wy as u8, tint, keep);
         }
     }
 }
@@ -639,6 +642,7 @@ mod tests {
                                     built_mips: false,
                                     sources: None,
                                     boxes: None,
+                                    keep: false,
                                 };
                                 let clip = Rect::new(0, top, stride, band);
                                 draw(&mut target, clip, cmd, verts, &mut cols);

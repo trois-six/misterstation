@@ -47,6 +47,7 @@ pub(super) fn columns(
     let Texels::Rgba(p) = sm.texels else {
         return false;
     };
+    let keep = t.keep;
     #[cfg(feature = "perf-stats")]
     super::note_path(if quad.linear {
         crate::core::perf_stats::Timer::ImageLinear
@@ -116,7 +117,7 @@ pub(super) fn columns(
             );
             texels.clear();
             texels.extend(scratch.iter().map(|t| u32::from_ne_bytes(*t)));
-            simd::over(&mut t.row(py)[x0..x1], texels);
+            simd::over(&mut t.row(py)[x0..x1], texels, keep);
         }
         return true;
     }
@@ -143,7 +144,7 @@ pub(super) fn columns(
             }
             held = Some(ty);
         }
-        simd::over(&mut t.row(py)[x0..x1], texels);
+        simd::over(&mut t.row(py)[x0..x1], texels, keep);
     }
     true
 }

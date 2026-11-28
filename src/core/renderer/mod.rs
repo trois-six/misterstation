@@ -1505,6 +1505,19 @@ pub trait Backend {
         0
     }
 
+    /// MiSTer's menu core (not in ES): how many of the first commands of
+    /// `list` (a complete frame, its hidden head already dropped) a
+    /// hardware layer under the frame shows instead (the bottom image of
+    /// the frame while it moves, see the software renderer's
+    /// `background`); [`swap_buffers`] drops them, and the backend draws
+    /// the rest over transparent black, keeping each pixel's alpha.
+    /// `allowed`: the frame is the view alone (no menu, no screensaver
+    /// hiding it). The default: none.
+    fn background_head(&mut self, list: &DisplayList, allowed: bool) -> usize {
+        let _ = (list, allowed);
+        0
+    }
+
     /// What the last [`render_list`](Self::render_list) did. The default is the GPU
     /// backends': they redraw and swap every frame, and the swap waits for
     /// the vertical blank when `VSync` is on (with `VSync` off ES's swap
@@ -1605,6 +1618,9 @@ thread_local! {
     /// own, read without borrowing the state (one load where ES's
     /// rendering is kept).
     static BATOCERA: Cell<bool> = const { Cell::new(false) };
+    /// The frame being recorded may show its bottom image in a hardware
+    /// layer ([`allow_background_layer`]); taken by [`swap_buffers`].
+    static BACKGROUND_ALLOWED: Cell<bool> = const { Cell::new(false) };
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -1984,6 +2000,36 @@ pub fn set_frame_border(border: FrameBorder) {
     with(|s| s.list.frame_border = Some(border));
 }
 
+/// Not in ES (MiSTer's menu core): the frame being recorded is the view
+/// alone, with no menu or screensaver over it, so its bottom image may be
+/// shown by a hardware layer under the frame while it moves
+/// ([`Backend::background_head`]). The window says it for each frame it
+/// draws; any other frame (a loading screen, a splash) keeps it in the
+/// frame.
+pub fn allow_background_layer(allowed: bool) {
+    BACKGROUND_ALLOWED.set(allowed);
+}
+
+/// The bottom image of a frame, which a hardware layer under the frame
+/// shows ([`Backend::background_head`]; MiSTer's menu core): an
+/// axis-aligned, opaque texture, white with an alpha.
+#[derive(Clone, Copy)]
+pub struct BackgroundQuad<'a> {
+    pub texture: &'a TextureRef,
+    /// The texels' rows are stored bottom row first (an image's: ES flips
+    /// them at load), the picture shown is their top row first.
+    pub flipped: bool,
+    /// Left, top, right, bottom, in screen pixels.
+    pub rect: [f32; 4],
+    /// `u0, v0, u1, v1` of the picture shown (top row first).
+    pub tex: [f32; 4],
+    /// What it is clipped to (its scissor, inside a frame around the
+    /// screen, [`FrameBorder`]).
+    pub clip: Rect,
+    /// The vertex colors' alpha.
+    pub alpha: u8,
+}
+
 /// The scissor rectangle commands are clipped to now (screen pixels).
 pub fn scissor() -> Rect {
     with(|s| s.scissor)
@@ -2117,6 +2163,8 @@ pub fn swap_buffers() -> Swap {
     // commands a full-screen opaque one hides (knulli's game details
     // drawn under its background): nothing they draw shows
     list.drop_head(backend.hidden_head(&list));
+    // MiSTer's menu core: a moving bottom image shown by the FPGA
+    list.drop_head(backend.background_head(&list, BACKGROUND_ALLOWED.replace(false)));
     backend.render_list(&list, &prev, force);
     let swap = backend.last_swap();
     // MiSTer: the FPGA compositor's table follows the frame just presented

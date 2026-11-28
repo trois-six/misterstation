@@ -82,6 +82,7 @@ pub(super) fn draw(
     quad: &Quad,
     color: [u32; 4],
     opaque: bool,
+    keep: bool,
     cols: &mut Columns,
     kept: Option<&Averages>,
 ) -> bool {
@@ -139,6 +140,7 @@ pub(super) fn draw(
             pairs,
             direct,
             tint,
+            keep,
         };
         kept_rows(frame, sm, quad, texels, &rows, kept);
         #[cfg(test)]
@@ -160,7 +162,7 @@ pub(super) fn draw(
             if let Some(factor) = tint {
                 simd::tint(texels, factor);
             }
-            simd::over(&mut frame[row(py)], texels);
+            simd::over(&mut frame[row(py)], texels, keep);
         }
     }
     #[cfg(test)]
@@ -230,6 +232,8 @@ struct Rows<'a, R, T> {
     pairs: &'a [[u32; 2]],
     direct: bool,
     tint: Option<u32>,
+    /// The frame keeps each pixel's alpha (see `background`).
+    keep: bool,
 }
 
 /// The pixel rows of [`draw`] with the texture's averages `kept`: each
@@ -266,7 +270,7 @@ fn kept_rows<'p, R, T>(
             if let Some(factor) = r.tint {
                 simd::tint(texels, factor);
             }
-            simd::over(out, texels);
+            simd::over(out, texels, r.keep);
         }
     }
 }
@@ -290,6 +294,7 @@ fn kept_row<R, T>(
         pairs,
         direct,
         tint,
+        keep,
         ..
     } = *r;
     let kept = |&(start, end, first): &(u32, u32, u32)| {
@@ -301,7 +306,7 @@ fn kept_row<R, T>(
     if let ([run], false, None) = (runs, direct, tint)
         && let Some(src) = kept(run)
     {
-        simd::over(out, src);
+        simd::over(out, src, keep);
         return;
     }
     let dst = if direct { &mut *out } else { &mut *texels };
@@ -317,7 +322,7 @@ fn kept_row<R, T>(
         simd::tint(dst, factor);
     }
     if !direct {
-        simd::over(out, texels);
+        simd::over(out, texels, keep);
     }
 }
 

@@ -121,7 +121,7 @@ pub(super) struct Motion {
     /// A capture is drawing the shown list at the full size
     /// ([`SoftwareBackend::full_size_for_capture`]): the frame is drawn
     /// as is, the state left alone.
-    capturing: bool,
+    pub(super) capturing: bool,
     /// Rendered frames since the last half-size one (the buffers are
     /// freed after [`layer_cache::IDLE_FRAMES`]).
     idle: u32,
@@ -348,8 +348,13 @@ impl SoftwareBackend {
             self.motion.full_frame();
             return false;
         }
-        let pixels: u64 = dirty.rects().iter().map(area).sum();
         let screen = area(&Rect::new(0, 0, self.width, self.height));
+        // (a bottom image moving in the FPGA's layer moves the screen)
+        let pixels: u64 = if self.background_moves() {
+            screen
+        } else {
+            dirty.rects().iter().map(area).sum()
+        };
         let plan = self.motion.plan(pixels, screen, eligible);
         if plan == Plan::Half && self.half_frame(list, dirty, force) {
             *dirty = DirtyRects::default();
