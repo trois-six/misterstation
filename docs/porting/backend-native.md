@@ -3078,6 +3078,91 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   518 k -> 461 k (the interior, 921x501), the system view's idle process
   CPU 19 % -> 3.8 % (0.8 % without a gun). Still frames unchanged.
 
+### Frames drawn over the FPGA's background layer (MiSTer menu core, prototype)
+
+**Owner's decisions of 2026-11-27** (the [background layer
+study](../research/mister-fpga-background-layer.md), its steps 0 and 1:
+the prototype P). While the bottom full-screen image of a frame moves
+(Hypermax-Plus-PixN's wallpaper scales 1.0 to 1.2 and back forever), the
+menu core's video layer shows it, scaled bilinearly and placed by the
+table, and the software renderer draws the frame without it. Code:
+`src/core/renderer/software/background.rs` (the choice, the switches,
+the capture), the alpha kept by `mix` and `blend` in `software.rs`, the
+NEON kernels' and flat tables' Rust twins chosen per frame (`simd.rs`,
+`flat.rs`), `Backend::background_head` (called by `swap_buffers` after
+the hidden head), `renderer::allow_background_layer` (the window, each
+frame), and the compositor's side (`app/mister/compositor/background.rs`,
+see the [compositor notes](mister-fpga.md)).
+
+* **One pass, the alpha kept.** Under ES's `SRC_ALPHA,
+  ONE_MINUS_SRC_ALPHA` every pixel of the frame is affine in the bottom
+  image's value `W`: `P(W) = B + W * k`. The core composes the UI
+  (premultiplied) over the layer as `UI + W * (256 - a9) / 256`: the UI
+  must hold `B` and `a = 255 * (1 - k)`. The frame is cleared to
+  transparent black (`0x00000000`, `Target::clear`) instead of black, and
+  `mix`'s alpha lane, computed for free and dropped before, is now kept
+  with the source's alpha taken as 255: `a + mul255(d_alpha, 255 - a)`,
+  the "over" of the coverages, which is `255 * (1 - k)`. Over an opaque
+  pixel that is 255: every other frame (all of them on every other
+  platform) gets the pixels it always had, bit for bit, from the same
+  code (`mix_keeps_the_coverage_and_opaque_pixels`). `blend`'s
+  source-over keeps it the same way. What stores opaque pixels
+  regardless (the NEON `over`, `over_const` and `lerp_tint_over`
+  kernels, the flat runs' tables) takes its Rust twin in such a frame:
+  `Target::keep`, set on the frame's bands (from a thread-local the main
+  thread sets for the frame, read where the bands are made, as the
+  half-size frames' `built_mips`), passed to the kernels' wrappers, read
+  once per quad. A first version read the thread-local in the wrappers,
+  once per row: about 1 % more instructions on a game list's frame
+  (`spans/game list` under qemu-arm), gone with the field. Frames with a
+  blend reading the destination (ES's menu selector) are not drawn this
+  way (the choice below).
+* **Which image, frame by frame** (`candidate`): the first command left
+  after the hidden head (the last full-screen opaque one), a single
+  axis-aligned quad, not mirrored, of an opaque RGBA texture not tiled,
+  white (its alpha becomes the layer's opacity), blended source-over,
+  over at least half the screen; every other command of the frame
+  source-over; no video key (the prototype's layer is the video's); no
+  screen effect; the window allowing it (the view alone: no menu, no
+  screensaver; `renderer::allow_background_layer`, taken by each
+  `swap_buffers`). A light gun's border (`FrameBorder`) clips the layer
+  to the screen inside it.
+* **Only while it moves**: from the second frame in a row that moves it
+  (position, size, opacity, compared bit for bit, the same texels) to
+  three frames in a row without a move (`RUN`, `CALM`); a new image is
+  drawn in the frame until it moved twice. The surface says whether the
+  layer can show it now (`Surface::show_background`: the menu core with
+  two UI pages, no video playing, the picture uploaded); the frames
+  before that draw it themselves.
+* **Switches** (on, off, a capture): the whole screen is repainted (the
+  alpha changes everywhere) and the layer cache emptied (what it kept
+  was drawn over the other clear). The dropped command leaves the
+  display list before `render_list`, so the diff, the layer cache's
+  prefix and the half-size frames see a frame without it: a frame where
+  only the wallpaper moved repaints nothing (the table moves it).
+* **The half-size rule** counts the whole screen as moving while the
+  layer shows the image (`background_moves` in `half::motion_frame`):
+  Hypermax's UI keeps its half-size frames, the wallpaper stays at the
+  layer's full resolution.
+* **Captures** (a menu's frozen background, a screenshot,
+  `capture_shown`) draw the frame again with its bottom image (kept with
+  the frame on display) at the full size, not shown; the next frame
+  repaints everything.
+* **Not kept by this prototype**: a frame whose bottom image does not
+  move, a translucent bottom image over something else than the clear
+  (only the first command is taken), moving full-screen images that are
+  not at the bottom (class D, left out by the owner), tiled or tinted
+  backgrounds.
+
+**Free when unused.** On every platform but the menu core: one virtual
+call per frame (the surface's `background_layer`, false), a
+thread-local write per frame and one read per band, one flag tested per
+quad by the NEON kernels' wrappers; nothing allocated. On the menu core without an
+eligible image: the same plus a few comparisons on the first command and
+one pass over the commands' blend factors. `mix` costs what it cost
+(the same operations, the alpha lane kept instead of masked).
+
+
 ## Desktop window
 
 `desktop_window::create` opens a `minifb` window. The size comes from the

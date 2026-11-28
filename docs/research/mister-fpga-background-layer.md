@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T09:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T12:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -24,8 +24,8 @@ sources:
 
 # A background layer composed by the MiSTer's FPGA
 
-> Part of the [research notes](index.md). Status: design study; step 0
-> measured on the board (section 9), the prototype in progress. It follows the [FPGA acceleration study](mister-fpga-acceleration.md)[^study],
+> Part of the [research notes](index.md). Status: design study; steps 0
+> and 1 done (section 9), the RTL steps not started. It follows the [FPGA acceleration study](mister-fpga-acceleration.md)[^study],
 > whose step 3 left "the background layer" undone, and the owner's
 > decision of 2026-11-27 that what the FPGA composes may differ from ES's
 > pixels by its filtering and rounding, RetroPie themes included (the
@@ -535,7 +535,7 @@ Steps 0 and 1 decide whether 2 to 5 are worth doing.
    the prototype, its chroma at half resolution, only while the
    background moves.
 
-# 9. Results
+# 9. Results of steps 0 and 1
 
 ## Step 0: what the FPGA's reads cost the renderer (board, 2026-11-27)
 
@@ -589,6 +589,84 @@ What it says:
   costs about twice as much as RGB565 for the renderer (16 against 8 %).
   The owner's choice of XRGB8888 quality (decisions) holds, with that
   price; RGB565 dithered would halve it.
+
+## Step 1: prototype P
+
+Implemented as section 6 and the owner's decisions describe, with the
+existing video layer as the background (the [backend
+notes](../porting/backend-native.md), "Frames drawn over the FPGA's
+background layer", and the [compositor notes](../porting/mister-fpga.md),
+"A moving background in the video layer (prototype P)"):
+
+* **The one-pass alpha** needed no new loop: `mix`'s alpha lane, which
+  the renderer computed and dropped, is kept with the source's alpha
+  taken as 255, so it is the "over" of the coverages; over an opaque
+  pixel that is 255, so every other frame is unchanged bit for bit from
+  the same code, with no monomorphization. `blend`'s source-over keeps
+  it too. What stores opaque pixels whatever the destination (the NEON
+  `over`, `over_const` and `lerp_tint_over` kernels, the flat runs'
+  tables) takes its existing Rust twin in such a frame, per quad
+  (`Target::keep`); the clear is `0x00000000`. A NEON variant that keeps
+  the alpha would be new `unsafe` (not done, see below).
+* **Eligibility** per frame from the display list (`candidate`): the
+  first command after the hidden head, a single axis-aligned opaque RGBA
+  quad, white with an alpha, not mirrored or tiled, over half the screen
+  or more; every command source-over; no video key; no screen effect;
+  the view alone (`renderer::allow_background_layer`, set by the window:
+  no menu, no screensaver). An image's texels are stored bottom row
+  first (ES flips them at load, its top vertex samples `v` = 1): the
+  upload turns them over and the texture coordinates follow (the first
+  board run took no image until this was seen in a perf dump).
+* **Only while it moves**: from its second moving frame to three frames
+  without a move; a switch repaints everything and empties the layer
+  cache. The half-size rule counts the screen as moving while the layer
+  shows the image.
+* **The picture**: the texels copied on the UI thread, converted to
+  full-range 4:2:0 and written into one of two 4 MB buffers in `BUF0`
+  by a thread living for the upload (1920x1080: 194 ms on the board,
+  the conversion included, while the frames draw the image themselves);
+  shown by the video layer with its opacity, clipped inside a light gun's
+  border, in the same table as the UI's page.
+* **Fallbacks**: the official menu core, no two UI pages, a video on the
+  view, a menu, a screen effect, a capture (drawn again with the image),
+  a non-source-over blend: today's frame.
+* **Free when unused**: one virtual call per frame off the menu core, a
+  thread-local per frame and per band, a flag per quad; nothing mapped,
+  allocated or started before an image moved twice.
+
+**Pixel checks** (`software/background/tests.rs`,
+`compositor/background/tests.rs`): `mix` gives the opaque pixel it
+always gave over an opaque destination and the coverages' "over" in its
+alpha lane, on 20,000 random pairs; 20,000 random stacks of up to four
+source-over layers drawn over transparent black and composed over a
+random `W` by the core's model (`abi::blend`, premultiplied) are within
+3 levels of the stack drawn over `W` (the video key's check); whole
+frames (a wallpaper at 1.0, 1.13 and 1.2, opaque and faded, under an
+overlay of alpha runs 1:1, a scaled translucent image, a shrunk image
+(box filter), a turned image, a glyph atlas, stacked flat layers, a
+gradient, an opaque box and lines), drawn with the wallpaper and drawn
+without it then composed over the wallpaper drawn alone, are within 3
+levels everywhere, on one thread and with bands of 7 rows on two
+threads; a frame drawn without anything is transparent black; frames
+without a layer (no layer on the surface, not allowed, declined) are
+bit for bit the reference backend's, and so is the frame after the
+layer stops; a capture is the full frame with the image; the choice's
+cases (faded, image, cropped, tinted, texels with alpha, untextured,
+mirrored, tiled, small, turned, a destination-reading blend, a video
+key, a border); the upload's planes, rows turned over for an image, the
+table (`PARGB8888` UI, the layer's opacity, placement off screen, the
+full-range matrix), the layer off with a video or without two pages,
+pictures too large not tried again; the YUV round trip through the
+core's matrix within 2 levels.
+
+**On the board**: a first run of Hypermax-Plus-PixN with the prototype
+(2026-11-27, `--debug`) took the wallpaper from its second moving frame:
+"1920x1080 background uploaded in 194 ms", the table showing the
+1920x1080 picture from `BUF0` in the video layer inside the gun's border
+(1842x1002 at 39, 39), the UI in `PARGB8888`, no underrun, the picture
+looking as before through the webcam; about 8.7 frames a second in the
+still system view against 6.9 without it (two single runs, not
+interleaved). The interleaved campaign is still to run.
 
 [^study]: FPGA acceleration on the DE10-Nano
 [^fpga-notes]: MiSTer FPGA compositor porting notes

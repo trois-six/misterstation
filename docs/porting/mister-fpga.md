@@ -43,9 +43,11 @@ pixels as before (see [Free when unused](#free-when-unused)).
 | `framebuffer.rs` | `FbOwner::acquire`: shows the framebuffer, probes, and takes the screen again after a load (or after Main rewrote the mode) |
 | `fb_pages.rs` | The two-page mode and the console it depends on: `Hold` (the console in `KD_GRAPHICS` and the doubled mode, given back in the safe order), the shared record of the doubled mode, the display declining page 1, the panic hook, the kill marker, the display's hands off the console |
 | `compositor/video.rs` | The video layer: the ring of buffers, Main's window, the mapping of the video's quad to output pixels, what the player and the decoder call, the end-of-frame table |
+| `compositor/background.rs` | The bottom image of a moving background in the video layer (prototype P of the [background layer study](../research/mister-fpga-background-layer.md)): the picture's upload thread, its two buffers in `BUF0`, the table |
 | `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
 | `core/renderer/software.rs` | the key's second pass and the alpha it leaves in the frame's top byte |
+| `core/renderer/software/background.rs` | which bottom image the layer shows, frame by frame; the frame drawn without it, its alpha kept |
 | `core/backend/fbdev.rs` | `Blitter::passes_alpha`; tells the compositor where the screen is in the framebuffer; `PageFlip`: which page each frame goes to and what it copies there |
 | `core/video/decoder.rs`, `ffmpeg_sys.rs`, `ffmpeg_shim.c` | the 4:2:0 planes copied into the compositor's buffers |
 | `core/video/ffmpeg.rs`, `core/components/video_component.rs` | the player's choice between the layer and the texture; `draw_picture_key` |
@@ -780,6 +782,57 @@ otherwise the picture is converted to RGBA and drawn as before:
 * the quad axis-aligned on the screen and not mirrored (no rotation);
 * no other player holds the layer.
 
+## A moving background in the video layer (prototype P)
+
+The owner's decisions of 2026-11-27 ([decisions](../research/decisions.md),
+"FPGA background layer"; the [study](../research/mister-fpga-background-layer.md),
+steps 0 and 1): while the bottom full-screen image of a frame moves
+(Hypermax-Plus-PixN's wallpaper, scaling 1.0 to 1.2 and back forever),
+the core's existing video layer shows it and the software renderer draws
+the frame without it, its alpha kept (the renderer's side: the [backend
+notes](backend-native.md), "Frames drawn over the FPGA's background
+layer"). No RTL: the layer already scales bilinearly, places and fades
+(its opacity register, used for the first time here). The RTL steps of
+the study (a bilinear background RGB layer, ABI 1.3) are what would free
+the video layer for videos again.
+
+* **When** (`background_possible`, per frame): two UI pages (the menu
+  core, the layouts they allow), no video player holding the layer (a
+  view playing a video keeps its background in the frame), a
+  framebuffer keeping the renderer's alpha, no rotation, no screen
+  effect; the renderer's own rules (the image moving, the view alone, no
+  destination-reading blend) in the backend notes.
+* **The picture** (`show_background`): the first time a moving image is
+  asked for (its texture's id, version and size), its texels are copied
+  on the UI thread (the texture is not shared between threads: 8.3 MB of
+  RAM for 1920x1080, for the upload's time) and a thread of its own
+  (`bg-upload`, gone with the upload) converts them two rows at a time to
+  planar 4:2:0, full-range BT.601 (JFIF, the `yuvj420p` layout the layer
+  already shows: `CSC_BT601_FULL`, chroma centred, the 2x2 average), and
+  writes them through the uncached `/dev/mem` mapping (aligned whole
+  rows, `DeviceMap::copy_from`) into one of two buffers of 4 MB in the
+  free region before Main's framebuffers (`BUF0`, `0x21801000`; the video
+  ring is in `BUF1`). The buffer written is one the last table does not
+  show, once the core applied that table; nothing is shown from it before
+  the upload ends (the frames meanwhile draw the image themselves). A
+  picture the layer cannot take (wider than 2,032 or taller than 4,095
+  texels, larger than a buffer) is not tried again while the image
+  stays the same. The mapping (8 MB of device memory, no RAM) is made at
+  the first upload.
+* **The table**: the frame's quad (its screen rectangle, texture
+  coordinates and clip, inside a light gun's border when there is one)
+  goes through the video's own placement (`video_layer`: Main's window,
+  the screen offset, the output, the offsets of a quad starting off
+  screen), the layer's opacity is the quad's alpha, and the UI is
+  `PARGB8888`. It is written at the end of the frame with the page flip:
+  the UI and the background change on the same output frame. A frame that
+  does not give the quad turns the layer off (the frame draws the image
+  again, whole).
+* **Frames where only the background moves** (the wallpaper alone in
+  motion under a still view) repaint and copy nothing: the table moves
+  it.
+
+
 ## Free when unused
 
 * ES-replacement mode: `is_mister` is false, nothing is detected; per
@@ -799,6 +852,12 @@ otherwise the picture is converted to RGBA and drawn as before:
 * Half-size motion frames (P1080-6): only with two UI pages; otherwise
   the renderer asks the surface once per frame (false) and allocates
   nothing.
+* A moving background (prototype P): per frame on the menu core, one
+  `Option` read and the compositor's lock (`background_possible`) before
+  anything else, only when two pages are in use; nothing mapped,
+  allocated or started before an image moved twice; then the upload's
+  thread and its texel copy for the upload's time, two 4 MB buffers of
+  device memory (no RAM) kept mapped while the compositor is.
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
   key, 4 bytes per pixel, plus one pixel per column left of it,
@@ -865,6 +924,15 @@ official menu); known deviations:
   decision of 2026-11-20, no time limit); an animation of a quarter to a
   half of the screen after a slide returns to 1080p within eight frames;
   still frames are ES's pixels at 1080p.
+* **A moving background** (prototype P, the owner's decision of
+  2026-11-27, only while the bottom image moves): the core's bilinear
+  scaling and rounding instead of the renderer's filtering, its chroma at
+  half the resolution (4:2:0: coloured edges drawn into the wallpaper
+  bleed by a pixel), the full-range BT.601 round trip (a level or two),
+  and up to 3 levels under translucent layers (two blends instead of
+  one); the image is at the output's full resolution under half-size
+  motion frames. Still frames keep the image in the frame, ES's pixels.
+  Captures draw it back in software.
 * **Colorimetry**: BT.601 for every limited-range picture, like
   libswscale's default today; chroma siting chosen as above where
   libswscale interpolates its own way.
@@ -1169,9 +1237,14 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
   muted while the UI is shown (see below). The menu core's `mstctl
   verify` snapshots only page 0 (`fbx verify` does both).
 
-* The background layer (a theme's still background converted once to
-  RGB565 in the free region, scaled by the core) is not used yet.
-* The video layer's opacity register is not used: fades go through the
+* The background layer (`0x060`) is still not used: a moving background
+  goes through the video layer (prototype P), so a view with a video
+  keeps its background in the frame; the bilinear background layer and
+  the master fade of the [study](../research/mister-fpga-background-layer.md)
+  (ABI 1.3, RTL) are its next steps. A still background stays in the
+  frame (the owner's decision).
+* The video layer's opacity register is used only for a moving
+  background's own alpha (prototype P); a video's fades go through the
   UI's alpha, which also covers the fade from black the register cannot
   express.
 * Direct video (`direct_video=1`): Main offsets its window by the
