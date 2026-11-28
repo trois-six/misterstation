@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T14:45:35Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1741,7 +1741,7 @@ net), ten times a full-screen pixel. Why a turned image costs that:
 | # | What | tag | Estimated gain | Themes |
 |---|---|---|---|---|
 | 1 | (Done, see "Kept sources of turned images" below.) A source cache for turned or filtered quads that do not change while what is under them moves: the ten logos are the same pixels every frame, only the wallpaper moves; keep each quad's filtered and tinted source (before the blend, so the blend's rounding is unchanged) and blend it 1:1 | engine, general | Hypermax's frame -30 % (about 125 to 90 ms: the logos' 25 M instructions become ten 1:1 blends of 16 K pixels) | every wheel carousel over moving content: Hypermax, Alekfull-ARTFLIX, ckau-book (animated system views); canvas, carbon-batocera, minimal only while something under their wheel moves |
-| 2 | The same for the static full-screen overlays of a half-size frame: keep the 2x2 box average of a 1920x1080 image drawn 1:1 (960x540, 2 MB) and blend that 1:1, for a quarter of the texture reads | engine, general | up to -20 % of Hypermax's frame if the board is memory-bound (8 MB read per overlay), -10 % if compute-bound | any theme with full-screen 1080p art under a full-screen motion: Hypermax; the sweep's other themes use 1280x720 art (a footprint of 1.33, not 2) |
+| 2 | (Done, see "Kept box averages of still images" below.) The same for the static full-screen overlays of a half-size frame: keep the 2x2 box average of a 1920x1080 image drawn 1:1 (960x540, 2 MB) and blend that 1:1, for a quarter of the texture reads | engine, general | up to -20 % of Hypermax's frame if the board is memory-bound (8 MB read per overlay), -10 % if compute-bound | any theme with full-screen 1080p art under a full-screen motion: Hypermax; the sweep's other themes use 1280x720 art (a footprint of 1.33, not 2) |
 | 3 | A rate for ambient animations (no input for a few seconds, nothing the user caused moves): at most N frames a second. **Rejected by the owner on 2026-11-27** (it changes the rendering completely; [decisions](../research/decisions.md)) | engine policy | Hypermax's and ARTFLIX's idle CPU in proportion to the rate (164 % to about 80 % at 4 fps) | themes with `repeat="forever"` storyboards on the system view: Hypermax (38), ckau-book (19), carbon-batocera (21 in its subsets), ARTFLIX (12), canvas (4), knulli (2) |
 | 4 | (Already done before this review, see "knulli's game list and the layer cache" below.) The layer cache accepting knulli's list background | engine | knulli list rows 117 to about 20 ms | themes with stacked full-screen gradients |
 | 5 | The wallpaper scaled 1.0 to 1.2 at half size: 1.7 to 2.0 texels a pixel, not the exact 2.0 of the box filter, so the general loops (`image_linear`, about 46 ms a layer over the two threads) | engine | nothing safe found: the NEON variants were slower on the board (2026-11-25) | Hypermax |
@@ -2010,6 +2010,190 @@ off the FPGA video layer, see "Idle screens" above), not the cache.
 
 Not measured on the board: the basic view's step time (the campaign runs
 the automatic view, detailed with videos).
+
+### Kept box averages of still images (2026-11-28)
+
+The second item ranked above. Hypermax-Plus-PixN's half-size frames draw
+two still full-screen overlays (`player.png`, `fondos/batocera.png`,
+1920x1080 with alpha) at their size: the 2x2 box filter reads their 8 MB
+of texels each, on every frame, for the same averages (5.96 M ARMv7
+instructions an overlay). Code: `software/box_cache.rs`, its call in
+`half_frame` (`half.rs`, before the bands) and in the box filter
+(`box_filter::draw`'s `kept`, `kept_row`).
+
+- **What is kept: texture space, not screen space.** For a texture, the
+  box filter's value of each pair of texel columns `ox + 2i`, `ox + 2i + 1`
+  and rows `oy + 2j`, `oy + 2j + 1` (`average(average(a, b), average(c,
+  d))`, the expression of its runs at the weight 128), over the window
+  of pairs a quad samples: a quarter of the texels (960x540 for a
+  1920x1080 image, 2 MB). `ox`, `oy` is the parity of the pairs: even for
+  an image on an even 1080p pixel, odd for one on an odd pixel, and odd
+  for every full-screen image inside a Sinden border of odd width (the
+  half-size frame of the inside starts at pixel 39). Because the averages belong to the
+  texture and not to a place on the screen, a band, a dirty rectangle, a
+  clip or a tiled texture (carbon's fiber: a 16x16 window read by every
+  run of 16 pixels) reads them wherever it cuts the image.
+- **Where they are read.** The box filter, for each pixel row at the
+  weight 128 (the texel rows `y0`, `y0 + 1`) whose pair has the parity
+  and lies in the window: each run of consecutive pairs of the parity in
+  the window is copied from the averages, the other columns (an edge
+  clamped, a tile's seam, pairs of the other parity) filtered from the
+  texels as before; then the row is tinted and blended by the same calls
+  as the other rows. A row of one run that is neither tinted nor written
+  straight into the frame (an overlay) is blended from the averages
+  directly (`over` over 960 sources: no copy). Rows off the weight 128
+  (an image a quarter pixel off) and quads the box filter does not take
+  are drawn as before.
+- **The key.** The texture's `Texture::id` (no other texture of the
+  process has it: an address reused after a texture is dropped is
+  another id) and version (an update), the sampled level's size (a mip
+  level built since), the parity and the window. Looked up per quad and
+  band by id, version and level; the parity and the window are checked
+  per row and run.
+- **Only still images, only what repeats.** Before the bands of a
+  half-size frame (`BoxCache::frame`, on the main thread after the
+  prepare pass), the halved list's quads that the box filter takes
+  (`box_texels`: the same test as `half_frame_box`) and that draw at
+  least `MIN_PIXELS` give their window (from the taps of the quad's first
+  and last columns and rows: a constant cost per quad; the commands the
+  box filter never takes, font atlases among them, and the quads of
+  several colors or under the minimum area are skipped before any
+  set-up); a window the frame before also drew (64 hashes remembered
+  per frame, on the stack) is kept: its
+  averages are computed then, and read by this frame's bands and the
+  next frames'. The bands and the helper thread only read them: no lock.
+  An image that moves by an odd pixel, is partly off the screen and
+  moves, or is updated, samples another window or version: nothing kept
+  until it holds still for two frames. One window per texture and frame
+  (when one texture is drawn twice, the second quad reads what the
+  first one's window covers).
+- **The minimum: 64x64 half-size pixels** (`MIN_PIXELS`, a 128x128 image
+  at 1080p). Below it the box filter costs less than about 25 K
+  instructions a frame (6 a pixel) and the averages save a fraction of
+  that, near what setting up the quad's window (once per frame) and the
+  lookup (per band) cost; it also bounds the textures one frame can
+  keep.
+- **The cap: 6.2 MB, a fixed cap** (`CAP_BYTES`: three full-screen images
+  of a 1080p screen at half size) and 16 textures. Not counted under
+  `MaxVRAM`: the averages exist only while the screen moves (like the
+  half-size buffer and the layer cache's frame, which are fixed too);
+  counting them there would make the texture manager unload textures
+  (reloads from the SD card) for a copy freed a few frames after the
+  motion. When the images need more, the first ones keep their averages
+  and the others are drawn as before, frame after frame (a new window
+  only takes the room of averages not drawn this frame or the one
+  before: no thrashing). Hypermax's system view keeps its two overlays
+  and its console picture: 4.27 MB (4,272,000 bytes; about 3.8 MB inside a
+  Sinden border, whose inside is 921x501 half-size pixels).
+- **Free when unused.** Nothing allocated before an image repeats in two
+  half-size frames; averages not drawn for four half-size frames are
+  freed, and all of them with the half-size buffer, after four frames at
+  the full size (`Motion::full_frame`). Steady frames allocate nothing
+  (test `half_size_frames_allocate_nothing`, `perf-stats`, in the guard's
+  allocation list).
+
+**Same pixels, the proofs.** The averages are the values `fill_run`
+computes at the weight 128, and every row is tinted and blended by the
+calls it had: the half-size frames are those drawn without the cache, bit
+for bit. `bench_half_hypermax` prints the hash of its last half-size frame
+with `BENCH_HASH=1`: `684940fa2c34c474` with and without
+`BENCH_NO_BOX_CACHE=1` on x86, `051bbb046194fba0` both ways under qemu-arm
+(the NEON kernels; three textures, 4,272,000 bytes kept). The
+characterization tests (`box_cache/tests.rs`) run two backends, one with
+the cache switched off, through 60 frames of a scene with every kind of
+still image the box filter draws (a full-screen overlay with alpha drawn
+upside down as ES does, an opaque image of odd size on an odd pixel with
+its last column and row clamped, written straight into the frame, a
+tinted and faded one of odd size, a tiled 32x32 texture, a clipped image)
+over a background changing every frame, with, along the way: the
+overlay's texels updated where nothing covers them (its version), the
+tinted image dropped and another one made in its place (its id; perhaps
+the same address), the opaque image moved by two pixels (same window,
+still read), then by one across and one down (the other parity: kept
+again), the clip moved within a half-size pixel (same window) and by
+nine pixels (another window), a bar moving over still images (partial
+repaints of a third of the screen), the motion ending (the averages
+freed) and starting again: the full-size and half-size frames are equal
+after every frame, with one thread, with bands of 7 rows on the helper
+thread, and inside a 5-pixel border (`kept_averages_draw_what_the_box_filter_draws`
+and its two variants; at least 11 fills and 30 frames of rows read).
+Each test was checked to fail when the averages are wrong by one bit,
+when the lookup ignores the version, or when the parity is not checked.
+`averages_are_kept_once_repeated_within_the_cap_and_freed` (fourteen
+960x540 images: nothing on the first frame, twelve kept within the cap,
+filled once, the others drawn as before, freed after four frames
+unused) and `small_and_moving_images_are_not_kept`. The existing tests
+(`half_frames_are_the_list_drawn_at_half_the_size`, the carousels
+against the bilinear filter, `box_filtered_quads_draw_what_the_general_loop_draws`)
+pass unchanged.
+
+**Measured** (ARMv7 instructions of one steady half-size frame on one
+thread under qemu-arm, insn guard; elements alone with `BENCH_ELEMENT`,
+about 1.0 M of per-frame constant included):
+
+| Bench (insn guard key) | before | after |
+|---|---|---|
+| `half/hypermax` (steady frame) | 26,562,693 | 21,348,486 (-19.6 %) |
+| `BENCH_ELEMENT=1`, overlay `player.png` | 5,961,196 | 3,432,127 |
+| `BENCH_ELEMENT=2`, overlay `fondos/batocera.png` | 5,961,421 | 3,432,020 |
+| `BENCH_ELEMENT=16`, console picture 480x261 | 1,168,582 | 1,027,588 |
+| `half/batocera slide` (warmed up: `backfade.png` kept) | 20,226,283 | 17,694,625 (-12.5 %) |
+| `half/carousel` (first half-size frame: nothing kept yet) | 12,800,673 | 12,856,493 (+0.44 %) |
+| `half/carbon slide` (first frame of the slide: nothing kept yet) | 26,134,379 | 26,274,770 (+0.54 %) |
+| `half/art-book slide` (nothing at two texels a pixel) | 8,643,737 | 8,647,177 |
+| `spans/system view` | 15,088,836 | 15,077,574 |
+| `spans/game list` | 11,127,861 | 11,014,682 |
+| `spans/batocera game list` | 25,114,021 | 25,146,046 |
+| `spans/game grid` | 12,416,620 | 12,402,412 |
+
+An overlay now costs 2.43 M instructions net of the constant instead of
+4.96 M (-51 %): its 518 K pixels blended from the averages (`over`, about
+4.7 instructions a pixel) where the box filter read four texels, averaged
+them and blended. Counted on one machine, before on af6c3b84 and after on
+the change (main's commits between them touch documents and tests only); PC (x86, a loaded machine, 40 frames):
+`bench_half_hypermax` 9.5 to 9.9 ms a frame with `BENCH_NO_BOX_CACHE=1`,
+7.4 to 7.8 ms without.
+
+What it costs where it does not apply: the frames that keep nothing yet
+pay the walk of the halved list (`half/carousel` and `half/carbon slide`
+count the first half-size frame of their motion: +0.44 % and +0.54 %);
+the frames without half-size frames draw as before (`spans/*`, within
+the run-to-run spread). A first version cost `spans/game list` +2.0 %,
+`spans/batocera game list` +1.0 %, `half/carousel` +1.5 % and
+`half/carbon slide` +2.0 % (the kept rows' branch inside the box
+filter's row loop, `half_frame_box` inlined, every column's taps for the
+window, the glyphs' quads set up): the kept rows moved to a loop of
+their own (`kept_rows`, out of line) and `half_frame_box` out of line,
+the window taken from the quad's ends, and the commands and quads the
+box filter never takes skipped before any set-up.
+
+DE10-Nano estimate, if the cycles follow the instructions: Hypermax's half-size frame
+-19.6 % of its instructions, and 12 MB fewer texel reads a frame (the two
+overlays read 2 MB of averages each instead of 8 MB of texels, the console
+picture a quarter of its own): from the about 92 ms of two threads' work
+estimated after the source cache (see "Kept sources of turned images") to
+about 74 ms, more if the overlays were memory-bound; carbon-batocera's
+carousel (57.9 ms of work measured on 2026-11-25) about -12 % while it
+slides.
+
+**Themes that benefit**: still images drawn at their 1080p size on whole
+pixels (the box filter's case) during a full-screen motion that does not
+move them. Hypermax-Plus-PixN's system view (two overlays and the
+console picture, on every frame: its wallpaper scales forever);
+carbon-batocera's `backfade.png` (1920x1080, still) during its
+carousel slide (`half/batocera slide`, below); carbon's and
+carbon-2021's carbon fiber (32x32 tiled: a 16x16 window, read by every
+16-pixel run) on the frames where it keeps the parity of the frame
+before (their slide moves it); the sweep's other themes draw 1280x720
+full-screen art (a footprint of 1.33, not the box filter's 2): nothing
+to keep, and nothing kept.
+
+Left for the board: the time per frame (`perf-stats`, `image_linear`
+and the frame times on Hypermax's still system view, before and after),
+which tells whether the overlays were memory-bound (the estimate's
+upper end) or compute-bound; the first frame that keeps an overlay
+pays its 2 MB of fresh pages (about 500 page faults, 10 to 15 ms on the
+board by the layer cache's measurements) once per motion.
 
 ### `GL_LINEAR` with NEON
 
