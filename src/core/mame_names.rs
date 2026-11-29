@@ -236,11 +236,7 @@ const fn id_bytes(upper: bool, extra: &[u8]) -> [bool; 256] {
     let mut t = [false; 256];
     let mut c = 0;
     while c < 128 {
-        let b = c as u8;
-        t[c] = b.is_ascii_lowercase()
-            || b.is_ascii_digit()
-            || b == b'_'
-            || (upper && b.is_ascii_uppercase());
+        t[c] = matches!(c, 0x61..=0x7A | 0x30..=0x39 | 0x5F) || (upper && matches!(c, 0x41..=0x5A));
         c += 1;
     }
     let mut i = 0;
@@ -1064,62 +1060,8 @@ impl ArcadeRoms {
                 return None;
             }
             i += 4;
-            // the first value of each attribute read (pugixml's
-            // `attribute(name)`)
-            let (mut id, mut name, mut device, mut bios, mut vert) = (None, None, None, None, None);
-            loop {
-                let before = i;
-                i = skip_space(i);
-                if b[i..].starts_with(b"/>") {
-                    i += 2;
-                    break;
-                }
-                // attributes are separated by whitespace
-                if i == before {
-                    return None;
-                }
-                let name_start = i;
-                while b.get(i).is_some_and(|&c| {
-                    c.is_ascii_alphanumeric() || matches!(c, b'_' | b':' | b'-' | b'.')
-                }) {
-                    i += 1;
-                }
-                let attribute = &b[name_start..i];
-                i = skip_space(i);
-                if attribute.is_empty() || b.get(i) != Some(&b'=') {
-                    return None;
-                }
-                i = skip_space(i + 1);
-                let quote = *b.get(i)?;
-                if quote != b'"' && quote != b'\'' {
-                    return None;
-                }
-                let value_start = i + 1;
-                let len = b[value_start..].iter().position(|&c| c == quote)?;
-                let value = &text[value_start..value_start + len];
-                i = value_start + len + 1;
-                if value
-                    .bytes()
-                    .any(|c| matches!(c, b'<' | b'\t' | b'\n' | b'\r'))
-                {
-                    return None;
-                }
-                // a flag compared undecoded: a reference could spell "true"
-                if matches!(attribute, b"device" | b"bios" | b"vert") && value.contains('&') {
-                    return None;
-                }
-                let slot = match attribute {
-                    b"id" => &mut id,
-                    b"name" => &mut name,
-                    b"device" => &mut device,
-                    b"bios" => &mut bios,
-                    b"vert" => &mut vert,
-                    _ => continue,
-                };
-                if slot.is_none() {
-                    *slot = Some(value);
-                }
-            }
+            let ([id, name, device, bios, vert], after) = rom_attributes(text, i)?;
+            i = after;
 
             let Some(id) = id else {
                 continue;
@@ -1474,6 +1416,78 @@ impl GamesDb {
             .filter(|(id, _)| indexed_name.contains(&**id))
             .max_by_key(|(id, _)| id.len())
             .map(|(_, kind)| &**kind)
+    }
+}
+
+/// The attributes [`ArcadeRoms::read_flat`] reads of a `<rom` element
+/// whose attributes start at `i` (`id`, `name`, `device`, `bios`, `vert`:
+/// the first value of each, pugixml's `attribute(name)`), and the
+/// position after its `/>`; `None` for what that reader leaves to
+/// pugixml.
+fn rom_attributes(text: &str, mut i: usize) -> Option<([Option<&str>; 5], usize)> {
+    let b = text.as_bytes();
+    let skip_space = |mut i: usize| {
+        while b
+            .get(i)
+            .is_some_and(|&c| matches!(c, b' ' | b'\t' | b'\n' | b'\r'))
+        {
+            i += 1;
+        }
+        i
+    };
+    let mut values = [None; 5];
+    loop {
+        let before = i;
+        i = skip_space(i);
+        if b[i..].starts_with(b"/>") {
+            return Some((values, i + 2));
+        }
+        // attributes are separated by whitespace
+        if i == before {
+            return None;
+        }
+        let name_start = i;
+        while b
+            .get(i)
+            .is_some_and(|&c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b':' | b'-' | b'.'))
+        {
+            i += 1;
+        }
+        let attribute = &b[name_start..i];
+        i = skip_space(i);
+        if attribute.is_empty() || b.get(i) != Some(&b'=') {
+            return None;
+        }
+        i = skip_space(i + 1);
+        let quote = *b.get(i)?;
+        if quote != b'"' && quote != b'\'' {
+            return None;
+        }
+        let value_start = i + 1;
+        let len = b[value_start..].iter().position(|&c| c == quote)?;
+        let value = &text[value_start..value_start + len];
+        i = value_start + len + 1;
+        if value
+            .bytes()
+            .any(|c| matches!(c, b'<' | b'\t' | b'\n' | b'\r'))
+        {
+            return None;
+        }
+        // a flag compared undecoded: a reference could spell "true"
+        if matches!(attribute, b"device" | b"bios" | b"vert") && value.contains('&') {
+            return None;
+        }
+        let slot = match attribute {
+            b"id" => 0,
+            b"name" => 1,
+            b"device" => 2,
+            b"bios" => 3,
+            b"vert" => 4,
+            _ => continue,
+        };
+        if values[slot].is_none() {
+            values[slot] = Some(value);
+        }
     }
 }
 

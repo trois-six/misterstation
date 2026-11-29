@@ -950,17 +950,7 @@ impl FileData {
         let stamp = DisplayStamp::now();
         if folder.display_stamp.get() == Some(stamp) {
             #[cfg(test)]
-            {
-                let mut fresh = Vec::new();
-                assert!(self.make_list_to_display(folder, &mut fresh));
-                let kept = folder.filtered_children.borrow();
-                assert!(
-                    fresh.len() == kept.len()
-                        && fresh.iter().zip(kept.iter()).all(|(a, b)| Rc::ptr_eq(a, b)),
-                    "the displayed list kept for {} is out of date",
-                    self.path
-                );
-            }
+            self.check_kept_list(folder);
             return folder.filtered_children.borrow();
         }
         folder.display_stamp.set(None);
@@ -976,6 +966,20 @@ impl FileData {
             folder.display_stamp.set(Some(stamp));
         }
         folder.filtered_children.borrow()
+    }
+
+    /// Tests: the list kept is the one made again now.
+    #[cfg(test)]
+    fn check_kept_list(&self, folder: &FolderData) {
+        let mut fresh = Vec::new();
+        assert!(self.make_list_to_display(folder, &mut fresh));
+        let kept = folder.filtered_children.borrow();
+        assert!(
+            fresh.len() == kept.len()
+                && fresh.iter().zip(kept.iter()).all(|(a, b)| Rc::ptr_eq(a, b)),
+            "the displayed list kept for {} is out of date",
+            self.path
+        );
     }
 
     /// The list [`get_children_list_to_display`] shows, made in `out`;

@@ -911,7 +911,7 @@ mod tests {
 
     /// `sort_files`' order of `keys` (indices), sorted for real.
     fn sorted_order(keys: &[SortKey], ascending: bool) -> Vec<u32> {
-        let mut order: Vec<u32> = (0..keys.len() as u32).collect();
+        let mut order: Vec<u32> = (0..u32::try_from(keys.len()).unwrap()).collect();
         if !ascending {
             order.reverse();
         }
@@ -934,17 +934,17 @@ mod tests {
             let kind = n % 4;
             let keys: Vec<SortKey> = (0..len)
                 .map(|_| {
-                    let v = rng.random_range(0..4);
+                    let v: u8 = rng.random_range(0..4);
                     match kind {
-                        0 => SortKey::Str(["A", "B", "BB", "C"][v as usize].to_owned()),
-                        1 => SortKey::Int(v),
-                        2 => SortKey::TimesPlayed((v != 0 || len % 3 != 0).then_some(v)),
-                        _ => SortKey::Float(v as f32 / 2.0),
+                        0 => SortKey::Str(["A", "B", "BB", "C"][usize::from(v)].to_owned()),
+                        1 => SortKey::Int(i32::from(v)),
+                        2 => SortKey::TimesPlayed((v != 0 || len % 3 != 0).then_some(i32::from(v))),
+                        _ => SortKey::Float(f32::from(v) / 2.0),
                     }
                 })
                 .collect();
             for ascending in [true, false] {
-                let identity: Vec<u32> = (0..len as u32).collect();
+                let identity: Vec<u32> = (0..len).collect();
                 let unchanged = sorted_order(&keys, ascending) == identity;
                 if is_in_order(&keys, ascending) {
                     accepted += 1;
