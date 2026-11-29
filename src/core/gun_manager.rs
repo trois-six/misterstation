@@ -1321,6 +1321,7 @@ const BORDER_RATIO: &str = "controllers.guns.bordersratio";
 /// the next frame's: the frame where the border appeared had the UI on
 /// the whole screen under it, and the one where it went away the UI
 /// shrunk without a border. The margin of the frame's own border is used.
+#[must_use]
 pub fn border_margin(screensaver_shown: bool) -> Option<(i32, i32)> {
     // (no allocation per frame: the mode is read in place)
     let shown = with(|s| borders_shown(s.guns.iter().any(|g| g.need_borders), &s.borders_mode));

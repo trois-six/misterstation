@@ -2017,9 +2017,9 @@ fn half_size_frames_of_the_ui_shrunk_inside_the_border() {
                 assert_eq!(c.clip.intersect(&inside), c.clip);
             }
             let list = with_border(ui.to_draw_cmds(), t);
-            let mut halved = DisplayList::new();
-            halve(&list, &mut halved, Some(inside));
-            let want = crate::core::renderer::software::rasterize(&halved, iw, ih);
+            let mut expected = DisplayList::new();
+            halve(&list, &mut expected, Some(inside));
+            let want = crate::core::renderer::software::rasterize(&expected, iw, ih);
             b.render_list(&list, &prev, false);
             prev = list;
             let s = screen.shown.borrow();

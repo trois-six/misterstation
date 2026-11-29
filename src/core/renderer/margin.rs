@@ -20,6 +20,12 @@
 //! backend (software, GL, GLES, Vulkan) draws the same frame without a
 //! viewport of its own. See the renderer's `set_screen_margin`.
 
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    reason = "Batocera's int and float conversions of screen coordinates, far below 2^24"
+)]
+
 use super::Rect;
 use crate::core::math::{Transform, Vec2};
 
@@ -41,6 +47,7 @@ pub struct Viewport {
 impl Viewport {
     /// The viewport of margin `(x, y)` on a `width` x `height` screen;
     /// `None` for no margin (or no screen): the screen is drawn as it is.
+    #[must_use]
     pub fn new(x: i32, y: i32, width: i32, height: i32) -> Option<Self> {
         if (x, y) == (0, 0) || width <= 0 || height <= 0 {
             return None;
@@ -56,6 +63,7 @@ impl Viewport {
 
     /// `screenToviewport`: a rectangle of the screen to the pixels showing
     /// it, truncated toward zero as Batocera's `int` conversions.
+    #[must_use]
     pub fn map_rect(&self, r: Rect) -> Rect {
         let (mx, my) = (self.margin.0 as f32, self.margin.1 as f32);
         Rect::new(
@@ -68,6 +76,7 @@ impl Viewport {
 
     /// `m` followed by the viewport's scale and offset: a draw placed by
     /// `m` on the screen, placed in the pixels showing it.
+    #[must_use]
     pub fn map_matrix(&self, m: &Transform) -> Transform {
         let mut out = *m;
         let (mx, my) = (self.margin.0 as f32, self.margin.1 as f32);
@@ -82,6 +91,7 @@ impl Viewport {
     }
 
     /// A point of the screen to the pixel position showing it.
+    #[must_use]
     pub fn map_point(&self, p: Vec2) -> Vec2 {
         Vec2::new(
             self.margin.0 as f32 + p.x * self.dx,
@@ -90,12 +100,14 @@ impl Viewport {
     }
 
     /// A size on the screen to its size in pixels.
+    #[must_use]
     pub fn map_size(&self, s: Vec2) -> Vec2 {
         Vec2::new(s.x * self.dx, s.y * self.dy)
     }
 
     /// The point of the screen shown at pixel position `(x, y)` (the
     /// inverse of [`Self::map_point`]).
+    #[must_use]
     pub fn unmap_point(&self, x: f32, y: f32) -> Vec2 {
         let unscale = |v: f32, m: i32, d: f32| {
             if d > 0.0 { (v - m as f32) / d } else { v }
@@ -180,23 +192,22 @@ mod tests {
             assert!((w - 2 * mx - all.w).abs() <= 1 && all.w <= w - 2 * mx);
             assert!((h - 2 * my - all.h).abs() <= 1 && all.h <= h - 2 * my);
             // a rectangle: Batocera's formula, truncated
-            let r = Rect::new(101, 57, 333, 91);
-            let m = v.map_rect(r);
-            assert_eq!(m.x, (mx as f32 + 101.0 * v.dx) as i32);
-            assert_eq!(m.y, (my as f32 + 57.0 * v.dy) as i32);
-            assert_eq!(m.w, (333.0 * v.dx) as i32);
-            assert_eq!(m.h, (91.0 * v.dy) as i32);
+            let mapped = v.map_rect(Rect::new(101, 57, 333, 91));
+            assert_eq!(mapped.x, (mx as f32 + 101.0 * v.dx) as i32);
+            assert_eq!(mapped.y, (my as f32 + 57.0 * v.dy) as i32);
+            assert_eq!(mapped.w, (333.0 * v.dx) as i32);
+            assert_eq!(mapped.h, (91.0 * v.dy) as i32);
             // the matrix places points where the viewport shows them
-            let mut t = Transform::IDENTITY;
-            t.translate(crate::core::math::Vec3::new(10.5, -3.0, 0.0));
-            t.scale(2.0);
-            let p = Vec2::new(17.0, 23.0);
-            let a = v.map_matrix(&t).apply2(p);
-            let b = v.map_point(t.apply2(p));
-            assert!((a.x - b.x).abs() < 1e-3 && (a.y - b.y).abs() < 1e-3);
+            let mut trans = Transform::IDENTITY;
+            trans.translate(crate::core::math::Vec3::new(10.5, -3.0, 0.0));
+            trans.scale(2.0);
+            let point = Vec2::new(17.0, 23.0);
+            let by_matrix = v.map_matrix(&trans).apply2(point);
+            let shown = v.map_point(trans.apply2(point));
+            assert!((by_matrix.x - shown.x).abs() < 1e-3 && (by_matrix.y - shown.y).abs() < 1e-3);
             // and back
-            let back = v.unmap_point(b.x, b.y);
-            let want = t.apply2(p);
+            let back = v.unmap_point(shown.x, shown.y);
+            let want = trans.apply2(point);
             assert!((back.x - want.x).abs() < 1e-3 && (back.y - want.y).abs() < 1e-3);
         }
     }
@@ -358,7 +369,7 @@ mod tests {
             assert_eq!(plain.len(), shrunk.len(), "{w}x{h} margin {mx}, {my}");
             for (a, b) in plain.iter().zip(&shrunk) {
                 assert_eq!(b.clip, v.map_rect(a.clip).intersect(&v.rect));
-                assert!(b.bounds.intersect(&v.rect) == b.bounds);
+                assert_eq!(b.bounds.intersect(&v.rect), b.bounds);
                 for (p, q) in a.verts.iter().zip(&b.verts) {
                     let want = v.map_point(p.pos);
                     assert!(

@@ -88,6 +88,7 @@ pub fn screen_rect(trans: &Transform, size: Vec2) -> ScreenRect {
 
 /// `Renderer::getScreenRect(transform, size)`: the rectangle on the screen
 /// as laid out (before a screen margin's scale).
+#[must_use]
 pub fn layout_rect(trans: &Transform, size: Vec2) -> ScreenRect {
     let t = trans.translation();
     ScreenRect {
@@ -100,6 +101,8 @@ pub fn layout_rect(trans: &Transform, size: Vec2) -> ScreenRect {
 
 /// The point of the screen, as laid out, shown at pixel `(x, y)`: `(x,
 /// y)` itself without a screen margin (see [`renderer::set_screen_margin`]).
+#[must_use]
+#[allow(clippy::cast_precision_loss, reason = "screen pixels, far below 2^24")]
 pub fn layout_point(x: i32, y: i32) -> Vec2 {
     let (fx, fy) = (x as f32, y as f32);
     renderer::viewport().map_or(Vec2::new(fx, fy), |v| v.unmap_point(fx, fy))

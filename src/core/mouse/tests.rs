@@ -645,6 +645,7 @@ fn inside_a_screen_margin_the_pointer_hits_what_is_drawn_under_it() {
 /// A light gun's shot inside the border clicks the element drawn where it
 /// aims (its `onclick` action runs).
 #[test]
+#[allow(clippy::cast_precision_loss, reason = "screen pixels")]
 fn a_gun_shot_inside_the_border_clicks_what_is_drawn_where_it_aims() {
     use crate::core::gun_manager::{GunData, send_inputs};
     let _home = TempHome::new();

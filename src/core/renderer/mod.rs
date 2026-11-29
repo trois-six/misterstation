@@ -1881,11 +1881,13 @@ pub fn set_screen_margin(x: i32, y: i32) -> (i32, i32) {
 }
 
 /// The screen margin [`set_screen_margin`] set (`(0, 0)` without one).
+#[must_use]
 pub fn screen_margin() -> (i32, i32) {
     with(|s| s.viewport.map_or((0, 0), |v| v.margin))
 }
 
 /// The screen margin's viewport, `None` without a margin.
+#[must_use]
 pub fn viewport() -> Option<margin::Viewport> {
     with(|s| s.viewport)
 }
@@ -1893,12 +1895,14 @@ pub fn viewport() -> Option<margin::Viewport> {
 /// `Renderer::getScreenRect(..., viewPort = true)`'s `screenToviewport`:
 /// a rectangle of the screen (as laid out) to the pixels showing it, `r`
 /// itself without a screen margin.
+#[must_use]
 pub fn to_viewport(r: Rect) -> Rect {
     with(|s| s.viewport.map_or(r, |v| v.map_rect(r)))
 }
 
 /// A matrix placing draws on the screen (as laid out) to the matrix placing
 /// them in the pixels showing them: `m` itself without a screen margin.
+#[must_use]
 pub fn screen_transform(m: &Transform) -> Transform {
     with(|s| s.viewport.map_or(*m, |v| v.map_matrix(m)))
 }

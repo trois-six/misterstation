@@ -2408,6 +2408,11 @@ mod tests {
 mod sinden_tests {
     //! Batocera (I13): the UI inside a light gun's Sinden border.
 
+    #![allow(
+        clippy::cast_precision_loss,
+        reason = "test screens: small pixel counts"
+    )]
+
     use super::*;
     use crate::core::components::test_util::{self, Recorder};
     use crate::core::gui_component::{self as gc, GuiComponentBase};
@@ -2513,10 +2518,10 @@ mod sinden_tests {
             assert_eq!(m, margin, "{what}");
             let inside = Rect::new(m.0, m.1, 1280 - 2 * m.0, 720 - 2 * m.1);
             // the view, scaled into the inside
-            let (x, y, w, h) = corners(&framed[0]);
-            assert_eq!((x, y), (m.0 as f32, m.1 as f32), "{what}");
-            assert!((x + w - (1280 - m.0) as f32).abs() < 1e-3, "{what}");
-            assert!((y + h - (720 - m.1) as f32).abs() < 1e-3, "{what}");
+            let (left, top, width, height) = corners(&framed[0]);
+            assert_eq!((left, top), (m.0 as f32, m.1 as f32), "{what}");
+            assert!((left + width - (1280 - m.0) as f32).abs() < 1e-3, "{what}");
+            assert!((top + height - (720 - m.1) as f32).abs() < 1e-3, "{what}");
             assert_eq!(framed[0].bounds, inside, "{what}");
             // the border on the whole screen, then the help bar inside it
             let at = border_at(&framed, &rects);
