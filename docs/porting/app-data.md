@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:06:16Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -454,7 +454,10 @@ Deviations from Batocera (its bugs fixed):
   games that changed (Batocera marks every game; its menu then reloads
   everything, which saves in "on exit" mode only).
 * Batocera's tools skip its hidden systems unless their games feed
-  collections; the port has no hidden systems yet (D28).
+  collections. The port has hidden systems (D28, `HiddenSystems`), but
+  its tools (`gui_menu::game_systems`) do not check them: a hidden system
+  is still scanned (with `HiddenSystemsShowGames` off, its gamelist is
+  not read at start-up), so the tools also run on it.
 
 The menu entries (confirmation box, progress per system, reload),
 UPDATE GAMELISTS' reload and `update-gamelists` event, and RESET FILE

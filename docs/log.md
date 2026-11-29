@@ -2,6 +2,7 @@
 
 ## 2026-11-29
 * **Update**: [decisions](research/decisions.md) "Automatic update check" (new): on by default, can be turned off, silent and non-blocking without a network; CLAUDE.md's air-gap rule lists it as an exception.
+* **Update**: [data model notes](porting/app-data.md) "Gamelist tools": hidden systems exist (D28), but the tools do not skip them as Batocera's do; the gap added to the [porting follow-ups](porting/follow-ups.md).
 * **Update**: [data notes](porting/batocera-data.md): the genre filter, the per-genre collections and the shown genre names use the genre ids (it said the filter did not).
 * **Update**: [installation notes](porting/batocera-installation.md) "Pad to keyboard": the import of ScreenScraper's `.p2k.cfg` files is ported (it was listed as not ported).
 * **Update**: [porting follow-ups](porting/follow-ups.md): "Batocera features (audit of 2026-11-29)" (new), the partial and not ported rows of the Batocera inventory with their planned fixes, and one item for the features never tried on hardware; removed as done: the Batocera genre names (`genres::display_genre`, after the theme sweep that found them), the `evdev` empty-source test's timing (commit `f2c60e9e`) and the import of ScreenScraper's `.p2k.cfg` files (`screen_scraper.rs`, `keyboard_mapping::game_import_p2k`); the 2026-11-16 MiSTer menu texts item reworded (in the catalogs, translated in French only).
