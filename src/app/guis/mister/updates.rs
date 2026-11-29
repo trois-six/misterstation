@@ -11,6 +11,12 @@
 //!   must restart before a game starts (Main could only cold-reset the
 //!   board): the menu asks to restart now, and keeps a RESTART MISTER
 //!   entry until then.
+//! * START LOCAL MEDIA UPDATE (Batocera's entry): the same update read
+//!   from a `misterstation-offline-update` folder on the SD card, a USB
+//!   drive or a share, picked in LOCAL MEDIA UPDATE (the folders found when
+//!   it opens, with what each holds) after Batocera's question REALLY
+//!   UPDATE FROM LOCAL MEDIA?, with no network at all. A MiSTerStation
+//!   release in the folder is installed too, then a restart is offered.
 //! * OPTIONAL DATABASES (`optional_databases.rs`): Batocera's content
 //!   downloader, the well-known optional databases added to or removed
 //!   from `downloader.ini`; START UPDATE installs them.
@@ -21,18 +27,22 @@
 //!   after a final explicit confirmation.
 //!
 //! Cost: nothing until opened; opening reads `downloader.ini` (and its
-//! drop-ins) on the background worker. A check or an update is one thread
-//! for its duration (`UpdateTask`); no thread, timer or descriptor
-//! otherwise.
+//! drop-ins) on the background worker; LOCAL MEDIA UPDATE looks for its
+//! folders only when it opens (one `stat` per drive). A check or an update
+//! is one thread for its duration (`UpdateTask`); no thread, timer or
+//! descriptor otherwise.
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::system_screen::{self, Loaded};
 use crate::app::guis::gui_settings::GuiSettings;
+use crate::app::mister::system::info::StorageKind;
 use crate::app::mister::system::update::catalog::{CATALOG, CatalogDb};
 use crate::app::mister::system::update::check::{self, CheckReport, DbState};
 use crate::app::mister::system::update::ini_edit::{self, Removed};
+use crate::app::mister::system::update::local::LocalSource;
 use crate::app::mister::system::update::{
     self, Job, RebootAdvice, Setup, TaskResult, UpdateOutcome, UpdateTask, config,
 };
@@ -148,9 +158,26 @@ pub trait UpdatesBackend: Send + Sync {
     /// Checks the Linux update's preconditions (background).
     #[cfg(any(feature = "mister-linux-update", test))]
     fn linux_checks(&self, release: &Release) -> LinuxChecks;
-    /// Starts the Linux update; `done` runs on the GUI thread.
+    /// Starts the Linux update, read from the offline update folder
+    /// `local` when the release came from one; `done` runs on the GUI
+    /// thread.
     #[cfg(any(feature = "mister-linux-update", test))]
-    fn linux_start(&self, release: Release, done: LinuxDone) -> Result<(), String>;
+    fn linux_start(
+        &self,
+        release: Release,
+        local: Option<PathBuf>,
+        done: LinuxDone,
+    ) -> Result<(), String>;
+    /// The offline update folders of the card and the drives, with what
+    /// each holds (background).
+    fn local_sources(&self) -> Vec<LocalSource>;
+    /// Starts START LOCAL MEDIA UPDATE from `folder`; `done` runs on the
+    /// GUI thread.
+    ///
+    /// # Errors
+    ///
+    /// Why the update could not start (its thread), as shown.
+    fn start_local(&self, folder: PathBuf, done: JobDone) -> Result<(), String>;
 }
 
 /// The real system.
@@ -159,6 +186,32 @@ pub struct SystemUpdates {
     task: Mutex<Option<UpdateTask>>,
     #[cfg(any(feature = "mister-linux-update", test))]
     linux_cancel: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl SystemUpdates {
+    /// Starts `job` on `setup` (START UPDATE's or the local one's).
+    fn spawn(&self, job: Job, setup: Setup, done: JobDone) -> Result<(), String> {
+        let mut task = self.task.lock().unwrap_or_else(PoisonError::into_inner);
+        // the previous task has ended: join it
+        drop(task.take());
+        let on_done: update::DoneCallback = Box::new(move |r: &TaskResult| {
+            // a new Sinden driver: the running one replaced
+            if let TaskResult::Update(Ok(o)) = r
+                && matches!(
+                    o.sinden_driver,
+                    Some(Ok(update::sinden_driver::DriverUpdate::Installed { .. }))
+                )
+            {
+                crate::core::sinden::restart();
+            }
+            done(Outcome::from_task(r));
+        });
+        *task = Some(
+            UpdateTask::spawn(job, setup, Some(window::ui_thread()), Some(on_done))
+                .map_err(|e| e.to_string())?,
+        );
+        Ok(())
+    }
 }
 
 impl UpdatesBackend for SystemUpdates {
@@ -185,31 +238,23 @@ impl UpdatesBackend for SystemUpdates {
     }
 
     fn start(&self, job: Job, done: JobDone) -> Result<(), String> {
-        let mut task = self.task.lock().unwrap_or_else(PoisonError::into_inner);
-        // the previous task has ended: join it
-        drop(task.take());
-        let on_done: update::DoneCallback = Box::new(move |r: &TaskResult| {
-            // a new Sinden driver: the running one replaced
-            if let TaskResult::Update(Ok(o)) = r
-                && matches!(
-                    o.sinden_driver,
-                    Some(Ok(update::sinden_driver::DriverUpdate::Installed { .. }))
-                )
-            {
-                crate::core::sinden::restart();
-            }
-            done(Outcome::from_task(r));
-        });
-        *task = Some(
-            UpdateTask::spawn(
-                job,
-                Setup::system().with_sinden_driver(),
-                Some(window::ui_thread()),
-                Some(on_done),
-            )
-            .map_err(|e| e.to_string())?,
-        );
-        Ok(())
+        self.spawn(job, Setup::system().with_sinden_driver(), done)
+    }
+
+    fn local_sources(&self) -> Vec<LocalSource> {
+        let setup = Setup::system();
+        let base = setup.roots.media_fat.to_string_lossy().into_owned();
+        // an unreadable downloader.ini: the folders are still listed
+        let config = config::read(&setup.ini, &base).ok();
+        update::local::find_sources(&setup.roots, config.as_ref())
+    }
+
+    fn start_local(&self, folder: PathBuf, done: JobDone) -> Result<(), String> {
+        self.spawn(
+            Job::Update,
+            Setup::system().with_sinden_driver().with_local(folder),
+            done,
+        )
     }
 
     fn cancel(&self) {
@@ -276,11 +321,18 @@ impl UpdatesBackend for SystemUpdates {
     }
 
     #[cfg(any(feature = "mister-linux-update", test))]
-    fn linux_start(&self, release: Release, done: LinuxDone) -> Result<(), String> {
+    fn linux_start(
+        &self,
+        release: Release,
+        local: Option<PathBuf>,
+        done: LinuxDone,
+    ) -> Result<(), String> {
         #[cfg(feature = "mister-linux-update")]
         {
             use std::sync::atomic::Ordering;
+            use update::fetch::{Fetcher, NetFetcher};
             use update::linux::{self, LinuxSetup, RealSystem, SevenZip};
+            use update::local::MirrorFetcher;
             let cancel = self.linux_cancel.clone();
             cancel.store(false, Ordering::Relaxed);
             let ui = window::ui_thread();
@@ -297,13 +349,19 @@ impl UpdatesBackend for SystemUpdates {
                     // linux/ and u-boot at the same time
                     let result = update::with_run_lock(&setup, || {
                         let c = config::read(&setup.ini, &base).map_err(|e| failed(&e))?;
-                        let fetcher =
-                            update::fetch::NetFetcher::new(c.downloader_timeout, &c.http_proxy)
-                                .map_err(|e| failed(&e))?;
+                        // from the offline update folder the release came
+                        // from: no network
+                        let fetcher: Box<dyn Fetcher> = match &local {
+                            Some(folder) => Box::new(MirrorFetcher::new(folder)),
+                            None => Box::new(
+                                NetFetcher::new(c.downloader_timeout, &c.http_proxy)
+                                    .map_err(|e| failed(&e))?,
+                            ),
+                        };
                         linux::update(
                             &LinuxSetup::system(),
                             &release,
-                            &fetcher,
+                            fetcher.as_ref(),
                             &SevenZip,
                             &RealSystem,
                             &card,
@@ -320,7 +378,7 @@ impl UpdatesBackend for SystemUpdates {
         }
         #[cfg(not(feature = "mister-linux-update"))]
         {
-            let _ = (release, done);
+            let _ = (release, local, done);
             Err("this build has no Linux update".to_owned())
         }
     }
@@ -342,9 +400,10 @@ struct State {
     backend: Arc<dyn UpdatesBackend>,
     running: Option<Running>,
     check: Option<Result<CheckReport, String>>,
-    /// The Linux release the last update offered.
+    /// The Linux release the last update offered, and the offline update
+    /// folder it came from (START LOCAL MEDIA UPDATE).
     #[cfg(any(feature = "mister-linux-update", test))]
-    release: Option<Release>,
+    release: Option<(Release, Option<PathBuf>)>,
     screen: Option<Loaded<Overview>>,
 }
 
@@ -505,6 +564,7 @@ fn build(
                 "",
                 move || start(&backend2, &screen, Job::Update),
             );
+            add_local_row(s, backend);
         }
     }
     if let Some(Ok(report)) = &check {
@@ -559,7 +619,7 @@ fn linux_rows(
     available: &str,
     idle: bool,
 ) {
-    let release = with_state(|s| s.release.clone()).flatten();
+    let release = with_state(|s| s.release.as_ref().map(|(r, _)| r.clone())).flatten();
     match release {
         Some(release) if idle => {
             let description = locale::fmt(tr("{} TO {}"), &[&current, &release.version]);
@@ -704,11 +764,44 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
             &lines.join("\n"),
         );
     }
+    if !outcome.not_in_folder.is_empty() {
+        system_screen::message_fmt(
+            tr("NOT IN THE UPDATE FOLDER, LEFT AS THEY ARE:\n{}"),
+            &to_upper(&outcome.not_in_folder.join(", ")),
+        );
+    }
+    // a MiSTerStation release of the offline update folder: it runs from
+    // the next start (its restart question below the Linux offer)
+    let misterstation = match &outcome.misterstation {
+        Some(Ok(installed)) => {
+            let mut text = locale::fmt(
+                tr("MISTERSTATION {} IS INSTALLED: IT RUNS FROM THE NEXT START."),
+                &[&to_upper(&installed.name)],
+            );
+            if installed.es_systems_new {
+                text.push('\n');
+                text.push_str(tr(
+                    "YOUR ES_SYSTEMS.CFG WAS KEPT: THE RELEASE'S IS ES_SYSTEMS.CFG.NEW.",
+                ));
+            }
+            text.push('\n');
+            text.push_str(tr("RESTART MISTER NOW?"));
+            ask_restart(&text, backend);
+            true
+        }
+        Some(Err(e)) => {
+            system_screen::message_fmt(tr("MISTERSTATION WAS NOT UPDATED:\n{}"), &to_upper(e));
+            false
+        }
+        None => false,
+    };
 
     #[cfg(any(feature = "mister-linux-update", test))]
     {
         let release = linux_release(outcome);
-        with_state(|s| s.release.clone_from(&release));
+        with_state(|s| {
+            s.release = release.clone().map(|r| (r, outcome.local.clone()));
+        });
         if let Some(release) = release {
             let backend = backend.clone();
             let current = outcome
@@ -729,8 +822,119 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
             return;
         }
     }
-    if outcome.reboot != RebootAdvice::None || report.needs_reboot {
+    if !misterstation && (outcome.reboot != RebootAdvice::None || report.needs_reboot) {
         offer_restart(backend, true);
+    }
+}
+
+// ---------------------------------------------------------------------
+// START LOCAL MEDIA UPDATE
+// ---------------------------------------------------------------------
+
+/// START LOCAL MEDIA UPDATE, Batocera's "Start manual update"; the
+/// folders are looked for when it opens.
+fn add_local_row(s: &mut GuiSettings, backend: &Arc<dyn UpdatesBackend>) {
+    let backend = backend.clone();
+    system_screen::add_action(
+        s,
+        tr("START LOCAL MEDIA UPDATE"),
+        tr(
+            "FROM A MISTERSTATION-OFFLINE-UPDATE FOLDER ON THE SD CARD OR A USB DRIVE, \
+            WITHOUT THE NETWORK",
+        ),
+        "",
+        move || open_local(&backend),
+    );
+}
+
+/// The picker's title.
+const LOCAL_TITLE: &str = "LOCAL MEDIA UPDATE";
+
+/// Opens LOCAL MEDIA UPDATE: the offline update folders found now.
+fn open_local(backend: &Arc<dyn UpdatesBackend>) {
+    let load = backend.clone();
+    let backend = backend.clone();
+    Loaded::open(
+        tr(LOCAL_TITLE),
+        move || load.local_sources(),
+        move |s, sources, _| build_local(s, &backend, &sources),
+    );
+}
+
+/// A folder's row: its drive and what it holds.
+fn local_row(source: &LocalSource) -> (String, String) {
+    let drive = source.drive.rsplit('/').next().unwrap_or("");
+    let label = match source.kind {
+        StorageKind::Sd => tr("SD CARD").to_owned(),
+        StorageKind::Usb => locale::fmt(tr("USB DRIVE {}"), &[&to_upper(drive)]),
+        StorageKind::Network => locale::fmt(tr("NETWORK SHARE {}"), &[&to_upper(drive)]),
+    };
+    let mut what: Vec<String> = Vec::new();
+    if !source.databases.is_empty() {
+        what.push(to_upper(&source.databases.join(", ")));
+    }
+    if let Some(release) = &source.release {
+        what.push(to_upper(release));
+    }
+    let description = if what.is_empty() {
+        tr("NOTHING FOR THIS MISTER: NO DATABASE OF DOWNLOADER.INI, NO RELEASE").to_owned()
+    } else {
+        what.join(" + ")
+    };
+    (label, description)
+}
+
+fn build_local(s: &mut GuiSettings, backend: &Arc<dyn UpdatesBackend>, sources: &[LocalSource]) {
+    if sources.is_empty() {
+        system_screen::add_info(
+            s,
+            tr("NO UPDATE FOLDER FOUND"),
+            tr("COPY A MISTERSTATION-OFFLINE-UPDATE FOLDER TO THE SD CARD OR A USB DRIVE"),
+            "",
+        );
+        return;
+    }
+    for source in sources {
+        let (label, description) = local_row(source);
+        if source.is_empty() {
+            system_screen::add_info(s, &label, &description, "");
+            continue;
+        }
+        let backend = backend.clone();
+        let folder = source.path.clone();
+        system_screen::add_action(s, &label, &description, "", move || {
+            let backend = backend.clone();
+            let folder = folder.clone();
+            // Batocera's question
+            system_screen::confirm(
+                tr("REALLY UPDATE FROM LOCAL MEDIA?"),
+                tr("YES"),
+                tr("NO"),
+                move || start_local(&backend, folder.clone()),
+            );
+        });
+    }
+}
+
+/// Starts the local update; the picker closes, the update screen shows it
+/// running.
+fn start_local(backend: &Arc<dyn UpdatesBackend>, folder: PathBuf) {
+    if running().is_some() {
+        system_screen::message(tr("AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."));
+        return;
+    }
+    match backend.start_local(folder, Box::new(finished)) {
+        Ok(()) => {
+            with_state(|s| s.running = Some(Running::Update));
+            if let Some(top) = window::peek_gui_id()
+                && system_screen::is_titled(top, tr(LOCAL_TITLE))
+            {
+                crate::app::guis::gui_settings::delete_gui(top);
+            }
+            system_screen::toast(tr("UPDATE STARTED"));
+            refresh_screen();
+        }
+        Err(e) => system_screen::message_fmt(tr("COULD NOT START:\n{}"), &e),
     }
 }
 
@@ -904,7 +1108,15 @@ fn start_linux(backend: &Arc<dyn UpdatesBackend>, release: Release) {
         system_screen::message(tr("AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."));
         return;
     }
-    match backend.linux_start(release, Box::new(linux_finished)) {
+    // the offline update folder the release came from, if any
+    let local = with_state(|s| {
+        s.release
+            .as_ref()
+            .filter(|(r, _)| *r == release)
+            .and_then(|(_, local)| local.clone())
+    })
+    .flatten();
+    match backend.linux_start(release, local, Box::new(linux_finished)) {
         Ok(()) => {
             with_state(|s| s.running = Some(Running::Linux));
             // back to the update screen, which shows the update running
@@ -971,6 +1183,8 @@ mod tests {
         /// The optional databases' places (empty: JTCORES in
         /// `downloader.ini`, BIOS in a drop-in, the others absent).
         places: Mutex<Vec<Place>>,
+        /// What LOCAL MEDIA UPDATE finds.
+        sources: Mutex<Vec<LocalSource>>,
     }
 
     impl FakeUpdates {
@@ -1061,12 +1275,30 @@ mod tests {
                 boot_disk: Ok(()),
             }
         }
-        fn linux_start(&self, release: Release, done: LinuxDone) -> Result<(), String> {
+        fn linux_start(
+            &self,
+            release: Release,
+            local: Option<PathBuf>,
+            done: LinuxDone,
+        ) -> Result<(), String> {
+            let from = local.map_or_else(String::new, |l| format!(" from {}", l.display()));
             self.calls
                 .lock()
                 .unwrap()
-                .push(format!("linux {}", release.version));
+                .push(format!("linux {}{from}", release.version));
             *self.linux_done.lock().unwrap() = Some(done);
+            Ok(())
+        }
+        fn local_sources(&self) -> Vec<LocalSource> {
+            self.calls.lock().unwrap().push("scan".into());
+            self.sources.lock().unwrap().clone()
+        }
+        fn start_local(&self, folder: PathBuf, done: JobDone) -> Result<(), String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("local {}", folder.display()));
+            *self.done.lock().unwrap() = Some(done);
             Ok(())
         }
     }
@@ -1095,6 +1327,9 @@ mod tests {
             reboot: RebootAdvice::Reboot { linux: false },
             linux: linux.then(|| ("260912".to_owned(), "261001".to_owned())),
             sinden_driver: None,
+            local: None,
+            not_in_folder: Vec::new(),
+            misterstation: None,
         }
     }
 
@@ -1111,11 +1346,14 @@ mod tests {
                 "LINUX VERSION",
                 "CHECK FOR UPDATES",
                 "START UPDATE",
+                "START LOCAL MEDIA UPDATE",
                 "OPTIONAL DATABASES",
                 "DISTRIBUTION_MISTER",
                 "JTCORES"
             ]
         );
+        // nothing looked for until START LOCAL MEDIA UPDATE opens
+        assert!(f.calls.lock().unwrap().is_empty());
         select(&env, &gui, "CHECK FOR UPDATES");
         pump_until(|| labels(&gui).contains(&"CHECKING FOR UPDATES...".to_owned()));
         assert_eq!(*f.jobs.lock().unwrap(), [Job::Check]);
@@ -1301,6 +1539,104 @@ mod tests {
         assert!(top_message().unwrap().contains("MUST RESTART"));
         press_button("RESTART");
         pump_until(|| f.calls.lock().unwrap().len() == 2);
+        reset();
+    }
+
+    #[test]
+    fn a_local_media_update_picks_a_folder_then_runs_from_it() {
+        use crate::app::mister::system::update::release::Installed;
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        open_with("UPDATES", f.clone());
+        let gui = wait_for_menu("UPDATES");
+
+        // no folder: said so
+        select(&env, &gui, "START LOCAL MEDIA UPDATE");
+        let picker = wait_for_menu("LOCAL MEDIA UPDATE");
+        assert_eq!(labels(&picker), ["NO UPDATE FOLDER FOUND"]);
+        assert_eq!(*f.calls.lock().unwrap(), ["scan"]);
+        back(&env);
+
+        // the card's folder holds nothing usable, the USB drive's does
+        let usb = PathBuf::from("/media/usb0/misterstation-offline-update");
+        *f.sources.lock().unwrap() = vec![
+            LocalSource {
+                path: "/media/fat/misterstation-offline-update".into(),
+                drive: "/media/fat".into(),
+                kind: StorageKind::Sd,
+                databases: Vec::new(),
+                release: None,
+            },
+            LocalSource {
+                path: usb.clone(),
+                drive: "/media/usb0".into(),
+                kind: StorageKind::Usb,
+                databases: vec!["distribution_mister".into(), "jtcores".into()],
+                release: Some("misterstation-v9-mister.tar.gz".into()),
+            },
+        ];
+        select(&env, &gui, "START LOCAL MEDIA UPDATE");
+        let picker = wait_for_menu("LOCAL MEDIA UPDATE");
+        assert_eq!(labels(&picker), ["SD CARD", "USB DRIVE USB0"]);
+        assert!(row(&picker, "SD CARD")[1].starts_with("NOTHING FOR THIS MISTER"));
+        assert_eq!(
+            row(&picker, "USB DRIVE USB0")[1],
+            "DISTRIBUTION_MISTER, JTCORES + MISTERSTATION-V9-MISTER.TAR.GZ"
+        );
+        // Batocera's question; NO starts nothing
+        select(&env, &picker, "USB DRIVE USB0");
+        assert_eq!(top_message().unwrap(), "REALLY UPDATE FROM LOCAL MEDIA?");
+        press_button("NO");
+        assert_eq!(f.calls.lock().unwrap().len(), 2);
+        select(&env, &picker, "USB DRIVE USB0");
+        press_button("YES");
+        assert_eq!(
+            f.calls.lock().unwrap()[2],
+            "local /media/usb0/misterstation-offline-update"
+        );
+        assert_eq!(running(), Some(Running::Update));
+        // the picker closed, the update screen shows the update running
+        pump_until(|| labels(&gui).contains(&"UPDATING...".to_owned()));
+        assert_eq!(top_menu_title().as_deref(), Some("UPDATES"));
+
+        // the end: Linux offered, MiSTerStation installed, a database not
+        // in the folder named
+        let mut outcome = report(true);
+        outcome.local = Some(usb.clone());
+        outcome.not_in_folder = vec!["other_db".into()];
+        outcome.misterstation = Some(Ok(Installed {
+            name: "misterstation-v9-mister".into(),
+            files: 120,
+            es_systems_new: true,
+        }));
+        f.finish(Outcome::Update(Ok(Box::new(outcome))));
+        assert!(top_message().unwrap().contains("LINUX 261001 IS AVAILABLE"));
+        press_button("NO");
+        let restart = top_message().unwrap();
+        assert!(
+            restart.starts_with("MISTERSTATION MISTERSTATION-V9-MISTER IS INSTALLED"),
+            "{restart}"
+        );
+        assert!(restart.contains("ES_SYSTEMS.CFG.NEW"));
+        press_button("LATER");
+        assert_eq!(
+            top_message().unwrap(),
+            "NOT IN THE UPDATE FOLDER, LEFT AS THEY ARE:\nOTHER_DB"
+        );
+        press_button("OK");
+
+        // the Linux release is read from the same folder
+        *f.checks_ok.lock().unwrap() = true;
+        wait_for_menu("UPDATES");
+        select(&env, &gui, "LINUX UPDATE");
+        let linux = wait_for_menu("LINUX UPDATE");
+        select(&env, &linux, "INSTALL LINUX 261001");
+        press_button("INSTALL");
+        assert_eq!(
+            f.calls.lock().unwrap().last().unwrap(),
+            "linux 261001 from /media/usb0/misterstation-offline-update"
+        );
         reset();
     }
 

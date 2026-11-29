@@ -183,7 +183,18 @@ mod tests {
         fn linux_checks(&self, _: &Release) -> LinuxChecks {
             unreachable!()
         }
-        fn linux_start(&self, _: Release, _: LinuxDone) -> Result<(), String> {
+        fn linux_start(
+            &self,
+            _: Release,
+            _: Option<std::path::PathBuf>,
+            _: LinuxDone,
+        ) -> Result<(), String> {
+            unreachable!()
+        }
+        fn local_sources(&self) -> Vec<crate::app::mister::system::update::local::LocalSource> {
+            unreachable!()
+        }
+        fn start_local(&self, _: std::path::PathBuf, _: JobDone) -> Result<(), String> {
             unreachable!()
         }
     }
