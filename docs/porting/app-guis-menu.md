@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:00:00Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -235,6 +235,7 @@ with the GuiSettings framework[^batocera-menus].
 | E10 | OTHER SETTINGS, tools (when set); `gui_menu::add_startup_game_switch` for game menus | STOP LAUNCHING THIS GAME AT STARTUP (`<game> [<folder>]`); LAUNCH THIS GAME AT STARTUP | `file_data::clear_startup_game` / `set_startup_game`, settings file saved |
 | AU8 | SOUND SETTINGS > SYSTEM VOLUME | the volume follows the slider while it moves | `audio.volume` (system configuration) saved on close |
 | T5 | UI SETTINGS | LANGUAGE (REGION): native names | `system.language` (`Language`), views reloaded |
+| F4, F5, V4 to V7 | UI SETTINGS, last (after the display rows), under the GAMELIST OPTIONS and ICONS headers | SHOW FAVORITES ON TOP, SHOW FOLDERS, SHOW FOLDERS FIRST, SHOW '..' PARENT FOLDER, SHOW FILENAMES INSTEAD; SHOW TAGS ICONS, SHOW REGION FLAG, SHOW SAVESTATE ICON, SHOW MANUAL ICON, SHOW RETROACHIEVEMENTS ICON, SHOW GUN / WHEEL / TRACKBALL / SPINNER ICON | `FavoritesFirst`, `FolderViewMode`, `ShowFoldersFirst`, `ShowParentFolder`, `ShowFilenames`, `ShowTags`, `ShowFlags`, `ShowSaveStates`, `ShowManualIcon`, `ShowCheevosIcon`, `Show{Gun,Wheel,Trackball,Spinner}IconOnGames`; see below |
 | U3 | | "Basic" UI mode | not added (decision) |
 
 OTHER SETTINGS is ES's counterpart of Batocera's FRONTEND DEVELOPER
@@ -248,6 +249,50 @@ installation's FRONTEND DEVELOPER OPTIONS and SYSTEM SETTINGS
 (`add_loading_rows`, `add_enable_filters_row`,
 `confirm_restricted_ui_mode`): the Batocera copies had drifted (see
 [the installation notes](batocera-installation.md)).
+
+### Global game list rows (F4, F5, V4 to V7)
+
+Batocera's USER INTERFACE SETTINGS ends with the groups GAMELIST OPTIONS
+and ICONS[^b-menu]: the global values of the rows VIEW CUSTOMIZATION
+overrides per system. They are built by one function,
+`gui_menu::batocera::add_gamelist_option_groups`, for a Batocera
+installation's USER INTERFACE SETTINGS and for ES's UI SETTINGS in
+every other mode (RetroPie / ES files, MiSTer), where they come last,
+after the display rows, as in Batocera's menu:
+
+* Order, wording and values are Batocera's: SHOW FAVORITES ON TOP, SHOW
+  FOLDERS (always, never, having multiple games), SHOW FOLDERS FIRST, SHOW
+  '..' PARENT FOLDER, SHOW FILENAMES INSTEAD; SHOW TAGS ICONS, SHOW REGION
+  FLAG (NO, BEFORE NAME, AFTER NAME), then the save state, manual,
+  RetroAchievements, gun, wheel, trackball and spinner switches. SHOW
+  FOLDERS FIRST has only this global row (Batocera has no per-system one).
+* In ES's UI SETTINGS, Batocera's SHOW HIDDEN FILES and IGNORE LEADING
+  ARTICLES WHEN SORTING are left out: ES's own rows of the same settings
+  stay where ES has them (OTHER SETTINGS > SHOW HIDDEN FILES, UI SETTINGS
+  > IGNORE ARTICLES (NAME SORT ONLY)).
+* The keys and their defaults are unchanged (`settings::ADDED_DEFAULTS`,
+  Batocera's in every mode: `FolderViewMode` `never`, `ShowFoldersFirst`
+  and `ShowParentFolder` on, `FavoritesFirst` and `ShowFilenames` off).
+  ES has no such settings ("no favorites first sorting in ES at this
+  commit", [data model notes](app-data.md)), and a row is stored only when
+  its value changes, a value at its default not being written: a home that
+  never touches the rows reads and writes exactly what it did before.
+* A change reloads the views when the menu closes (Batocera's
+  `reloadAll`); SHOW FILENAMES INSTEAD also updates the collections first
+  (`reloadCollections`). The per-system rows of VIEW CUSTOMIZATION
+  (`<system>.<key>`, A2) still win over the global value, and the game's
+  own value over the system's where one exists (game, system, global).
+* SHOW TAGS ICONS with a RetroPie theme, outside a Batocera installation:
+  tags are an opt-in decoration there (V4, the owner's decision on the
+  name decorations, [views notes](batocera-views.md)), so an empty or
+  `auto` `ShowTags` (Batocera's BEFORE NAME) draws no tag; the row shows
+  what applies, NO, and its BEFORE NAME stores `0` (before the name for
+  Batocera too), as VIEW CUSTOMIZATION's row does. With a `batocera`
+  theme, and on a Batocera installation, the row is Batocera's (BEFORE
+  NAME `auto`, AFTER NAME `1`, NO `2`). The gun, wheel, trackball, spinner
+  and RetroAchievements switches do nothing with a RetroPie theme (same
+  decision); they are shown, as in VIEW CUSTOMIZATION.
+* Cost: fourteen rows built when UI SETTINGS opens; nothing else.
 
 ### Hooks of later features (`menu_stubs`)
 
@@ -484,6 +529,15 @@ RESET USAGE progress, REDETECT in its loading popup, CLEAR CACHES, the
 startup game entries, SYSTEM SETTINGS, the "Files sorted" toast, the view
 style values, grid sizes, the per-theme memory file and reset, and the
 THEME CONFIGURATION and VIEW CUSTOMIZATION menus with a Batocera theme.
+`gui_menu/gamelist_options_tests.rs` covers the global game list rows
+outside a Batocera installation: their place and Batocera's defaults in
+RetroPie and MiSTer modes, nothing saved or reloaded when untouched, each
+key saved and the views (and for SHOW FILENAMES INSTEAD the collections)
+reloaded, the values back at their defaults leaving the settings file,
+SHOW TAGS ICONS with a RetroPie and a `batocera` theme, and the game
+list following each row (favorites and folders first, folder modes, the
+parent folder entry, file names, region flags, tags, the save state
+icon) with the per-system overrides winning.
 
 [^es-menu]: GuiMenu.cpp
 [^es-ss-video]: GuiVideoScreensaverOptions.cpp
