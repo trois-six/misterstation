@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:13:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -354,6 +354,17 @@ and password scrambled with a XOR key, identified as softname
 `Emulationstation 2.12.0rp-dev`. They are ported unchanged (strict port);
 whether MiSTerStation may use them, or needs its own keys and softname,
 is a decision for the project owner.
+
+Security fix (not in ES or Batocera): ScreenScraper's media URLs carry
+the developer and user logins in their query (`devid`, `devpassword`,
+`ssid`, `sspassword`), and ES logs the URL of each download
+(`downloadImageAsync : <url> -> <path>`) and Batocera the URL of a
+failed one. Every log line or error message printing a URL (the media
+downloads, the MiSTer updater's and Sinden driver's transfers) passes it
+through `core::utils::redact::url`: the user information of its
+authority and the values of `ssid`, `sspassword`, `devid`,
+`devpassword`, `apikey`, `api_key`, `token`, `client_secret` and
+`password` are written `<redacted>`.
 
 ## Verification
 

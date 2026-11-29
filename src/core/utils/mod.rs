@@ -7,6 +7,7 @@ pub mod fx_hasher;
 pub mod nanosvg;
 pub mod nanosvgrast;
 pub mod pugixml;
+pub mod redact;
 pub mod string_util;
 pub mod thread_pool;
 pub mod time_util;

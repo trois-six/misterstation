@@ -37,6 +37,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::fetch::{self, Fetcher};
 use super::json::{self, Json};
+use crate::core::utils::redact;
 
 /// sinden-ui's `driver.lock`.
 pub const LOCK_URL: &str =
@@ -269,7 +270,7 @@ fn download(
     cancel: &AtomicBool,
 ) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
-    let fail = |e: io::Error| format!("{url}: {e}");
+    let fail = |e: io::Error| format!("{}: {e}", redact::url(url));
     let mut reader = fetcher.open(url).map_err(fail)?;
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).map_err(fail)?;
@@ -290,7 +291,7 @@ fn download(
         };
         size += n as u64;
         if size > MAX_SIZE {
-            return Err(format!("{url}: more than {MAX_SIZE} bytes"));
+            return Err(format!("{}: more than {MAX_SIZE} bytes", redact::url(url)));
         }
         ctx.update(&buf[..n]);
         file.write_all(&buf[..n]).map_err(fail)?;

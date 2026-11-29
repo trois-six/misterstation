@@ -66,7 +66,7 @@ use crate::core::async_handle::{AsyncHandle, AsyncHandleBase, AsyncHandleStatus}
 use crate::core::http_req::{HttpReq, HttpReqOptions, Status as HttpStatus};
 use crate::core::renderer;
 use crate::core::settings;
-use crate::core::utils::{file_system_util, string_util};
+use crate::core::utils::{file_system_util, redact, string_util};
 
 use super::{games_db_json_scraper, scraper_engine, screen_scraper};
 
@@ -1332,7 +1332,11 @@ impl MDResolveHandle {
             return;
         };
 
-        log::debug!("downloadImageAsync : {} -> {}", next.url, next.path);
+        log::debug!(
+            "downloadImageAsync : {} -> {}",
+            redact::url(&next.url),
+            next.path
+        );
         let handle = match next.resize {
             MediaResize::Thumb => {
                 ImageDownloadHandle::new(&next.url, &next.path, self.max_size.0, self.max_size.1)
@@ -1631,7 +1635,7 @@ fn image_request(
     fit: bool,
 ) -> HttpReq {
     let save_path = save_path.to_owned();
-    let log_url = url.to_owned();
+    let log_url = redact::url(url).into_owned();
     HttpReq::with_options_then(
         url,
         request_options(),

@@ -19,6 +19,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use crate::core::utils::redact;
+
 /// Read buffer of a transfer.
 pub const CHUNK: usize = 64 * 1024;
 
@@ -107,11 +109,12 @@ fn get(agent: &ureq::Agent, url: &str) -> io::Result<Box<dyn Read + 'static>> {
     let response = agent
         .get(url)
         .call()
-        .map_err(|e| io::Error::other(format!("{url}: {e}")))?;
+        .map_err(|e| io::Error::other(format!("{}: {e}", redact::url(url))))?;
     let status = response.status().as_u16();
     if status != 200 {
         return Err(io::Error::other(format!(
-            "Bad http status! {url}: {status}"
+            "Bad http status! {}: {status}",
+            redact::url(url)
         )));
     }
     Ok(Box::new(response.into_body().into_reader()))
@@ -129,7 +132,7 @@ impl Fetcher for NetFetcher {
         if !super::db::is_url_valid(url) {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                format!("{url}: not a public http(s) URL"),
+                format!("{}: not a public http(s) URL", redact::url(url)),
             ));
         }
         get(&self.public, url)

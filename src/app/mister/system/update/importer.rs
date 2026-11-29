@@ -43,7 +43,7 @@ use super::json::{self, Json, Map};
 use super::paths::{Op, PathPkg, PextKind, RealLocations, TargetPaths};
 use super::space::{Reservation, SpaceProbe};
 use super::store::{self, Fragment, LocalStore, Sel, StorePaths, View};
-use crate::core::utils::zip;
+use crate::core::utils::{redact, zip};
 
 /// Progress of a run, for the progress card.
 pub trait Progress: Send + Sync {
@@ -1290,7 +1290,9 @@ impl<'e, 'a> Run<'e, 'a> {
             if matches!(e, FetchError::Cancelled) {
                 self.out.cancelled = true;
             }
-            self.out.warnings.push(format!("{url}: {e}"));
+            self.out
+                .warnings
+                .push(format!("{}: {e}", redact::url(&url)));
             self.out.failed_files.push(url);
             for p in &pkgs {
                 self.out.failed_files.push(p.rel_path.clone());
