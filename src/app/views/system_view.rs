@@ -674,7 +674,14 @@ impl SystemView {
     fn activate_extras(&mut self, hold_videos: bool) {
         let cursor = self.list.cursor as usize;
         let kept = self.extras_kept;
+        // Not in Batocera (performance): not while the cursor moves fast
+        // (`hold_videos`), only once it settles: Batocera queues the image
+        // extras of the 5 systems around each system passed, mostly of
+        // systems already left by the time the loader decodes them (a
+        // 1080p PNG layer: 150-300 ms on the DE10-Nano), which delays the
+        // selected system's own images
         if self.showing
+            && !hold_videos
             && self
                 .list
                 .entries
@@ -722,6 +729,8 @@ impl SystemView {
     /// image whose texture was loaded, and stopped at a child without a
     /// texture.
     fn preload_extra_neighbours(&self) {
+        #[cfg(test)]
+        PRELOAD_PASSES.with(|p| p.set(p.get() + 1));
         let Ok(n) = i32::try_from(self.list.entries.len()) else {
             return;
         };
@@ -2692,6 +2701,12 @@ fn set_video_playlists(extras: &[ComponentRef], system: &SystemDataRef) {
 }
 
 #[cfg(test)]
+thread_local! {
+    /// The times [`SystemView::preload_extra_neighbours`] ran.
+    static PRELOAD_PASSES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::app::views::view_controller::test_util::*;
@@ -3258,6 +3273,43 @@ mod tests {
         // released: the system it stopped on
         v.input(&keyboard(), key("right", 0));
         assert!(decoding(&v, cursor, 0));
+        v.on_hide();
+    }
+
+    /// The neighbours' image extras are queued once the cursor settles,
+    /// not at each system passed while it moves fast.
+    #[test]
+    fn batocera_neighbour_extras_are_preloaded_once_the_cursor_settles() {
+        let env = setup();
+        let theme = "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <image name=\"layer\" extra=\"true\"><path>./layer.png</path></image>\
+             </view></theme>";
+        let names = ["a", "b", "c", "d", "e", "f"];
+        for system in names {
+            env.write(&format!("{system}/theme.xml"), theme);
+            add_system(&env, system, &["a.nes"]);
+        }
+        let passes = || PRELOAD_PASSES.with(std::cell::Cell::get);
+        let mut v = SystemView::new();
+        v.on_show();
+        let shown = passes();
+        assert!(shown > 0);
+        // a press: the next system's neighbours at once
+        assert!(v.input(&keyboard(), key("right", 1)));
+        assert_eq!(passes(), shown + 1);
+        // held past the first scroll tier: none while it moves fast
+        for _ in 0..40 {
+            v.update(16);
+        }
+        let (held, cursor) = (passes(), v.list.cursor);
+        for _ in 0..20 {
+            v.update(16);
+        }
+        assert_ne!(v.list.cursor, cursor);
+        assert_eq!(passes(), held);
+        // released: once, for the system it stopped on
+        v.input(&keyboard(), key("right", 0));
+        assert_eq!(passes(), held + 1);
         v.on_hide();
     }
 

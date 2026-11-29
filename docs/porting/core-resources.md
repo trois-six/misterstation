@@ -1136,6 +1136,23 @@ In the port (`ImageComponent::set_file_image`,
   `ensureTexture` skipped the children of an image whose texture was
   loaded, and stopped at a child without a texture. The logos are
   decoded when the view is built (below), so they are not preloaded.
+  Not in Batocera (performance): nothing is preloaded while the cursor
+  moves fast (a held direction past the first scroll tier, the moves
+  whose videos already wait), only once it settles (and at each step of
+  slow moves, as before). Batocera queued the extras of the five systems
+  around each system passed: a held scroll across N systems queued about
+  N + 4 systems' images, mostly of systems already left when the loader
+  decodes them (a 1080p PNG layer: 150-300 ms on the A9, several per
+  system with themes like Animatics-DX; seconds of decoding per long
+  scroll, estimated), delaying the images of the system the cursor
+  stops on and slowing the carousel (the loader shares the second core
+  with the software renderer's helper). The selected system's own images
+  still load at their first draw. Queued loads of systems that left the
+  window are not cancelled (their images never showed, see above). To
+  measure on the board: frame times holding a direction for 3 s with a
+  heavy Batocera theme, before and after; the test
+  `batocera_neighbour_extras_are_preloaded_once_the_cursor_settles`
+  counts the preload passes.
   Measured on the PC (Animatics-DX, 16 systems, 1920x1080, software
   renderer, `MaxVRAM` 128): one step down the wheel showed the selected
   system's images 27 to 165 ms after the key (62 ms on average, the
