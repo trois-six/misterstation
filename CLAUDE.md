@@ -241,6 +241,7 @@ cargo clippy --all-targets -- -D warnings
 cargo clippy --all-targets --no-default-features -- -D warnings
 cargo clippy --all-targets --no-default-features --features mister-linux-update,music -- -D warnings
 ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE=dbus,7z,cjk cargo test
+MISTERSTATION_TESTS_REQUIRE=ffmpeg python3 -m unittest discover -s tools/convert-videos -t tools/convert-videos   # just test-tools
 # DE10-Nano (just verify-armv7 build-mister); FFmpeg: scripts/build-ffmpeg-armv7.sh once
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo-zigbuild clippy --all-targets \
   --target armv7-unknown-linux-musleabihf --no-default-features \
@@ -295,7 +296,7 @@ scripts/check-compositor-fixture.sh ../misterstation-menu   # just abi-fixture
 Development machine packages (Debian): `just pkg-config libsdl2-dev
 qemu-user qemu-user-binfmt libc6-arm64-cross libvlc-dev libavcodec-dev
 libavformat-dev libavutil-dev libswscale-dev libswresample-dev libcec-dev
-dbus-daemon 7zip glslc spirv-tools vulkan-validationlayers cmake curl make
+dbus-daemon 7zip ffmpeg glslc spirv-tools vulkan-validationlayers cmake curl make
 llvm`, plus, for the reference ES build: `libfreeimage-dev
 libfreetype-dev libcurl4-openssl-dev rapidjson-dev libasound2-dev
 libgl1-mesa-dev fonts-droid-fallback xvfb`, plus `cargo-zigbuild`, zig
