@@ -2495,8 +2495,33 @@ mod sinden_tests {
         window::push_gui(gc::as_ref(&painter));
         window::flush_deferred();
         mode("", "", "");
+        let bits = |c: &DrawCmd| {
+            c.verts
+                .iter()
+                .map(|v| (v.pos.x.to_bits(), v.pos.y.to_bits(), v.col))
+                .collect::<Vec<_>>()
+        };
+        let same = |a: &[DrawCmd], b: &[DrawCmd]| {
+            a.len() == b.len()
+                && a.iter()
+                    .zip(b)
+                    .all(|(a, b)| (bits(a), a.clip, a.bounds) == (bits(b), b.clip, b.bounds))
+        };
+        // the help's icons load on the helper thread: wait until two frames
+        // in a row are the same (a slow machine, qemu, may need several)
         window::render();
-        let plain = rec.frame();
+        let mut plain = rec.frame();
+        let start = std::time::Instant::now();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            window::render();
+            let next = rec.frame();
+            let settled = same(&plain, &next);
+            plain = next;
+            if settled || start.elapsed() > std::time::Duration::from_secs(30) {
+                break;
+            }
+        }
         assert_eq!(corners(&plain[0]), (0.0, 0.0, 1280.0, 720.0));
 
         for (size, ratio, margin) in [
@@ -2544,12 +2569,6 @@ mod sinden_tests {
         let again = rec.frame();
         assert_eq!(renderer::screen_margin(), (0, 0));
         assert_eq!(again.len(), plain.len());
-        let bits = |c: &DrawCmd| {
-            c.verts
-                .iter()
-                .map(|v| (v.pos.x.to_bits(), v.pos.y.to_bits(), v.col))
-                .collect::<Vec<_>>()
-        };
         for (a, b) in plain.iter().zip(&again) {
             assert_eq!((bits(a), a.clip, a.bounds), (bits(b), b.clip, b.bounds));
         }
