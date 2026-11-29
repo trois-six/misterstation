@@ -26,6 +26,7 @@ pub const URL_VAR: &str = "MISTERSTATION_RELEASES_URL";
 pub const MAX_SIZE: u64 = 256 * 1024;
 
 /// The address to ask: [`URL_VAR`], else [`LATEST_URL`].
+#[must_use]
 pub fn url() -> String {
     std::env::var(URL_VAR)
         .ok()
@@ -34,11 +35,13 @@ pub fn url() -> String {
 }
 
 /// The notice's text for MiSTerStation `version`.
+#[must_use]
 pub fn notice_text(version: &str) -> String {
     format!("MISTERSTATION {version}")
 }
 
 /// The release's tag (`tag_name`), `None` when the answer has none.
+#[must_use]
 pub fn latest_tag(body: &[u8]) -> Option<String> {
     let doc = Document::parse(body);
     if doc.has_parse_error() {
@@ -114,7 +117,7 @@ pub fn fetch(url: &str) -> io::Result<Vec<u8>> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .timeout_connect(Some(Duration::from_secs(15)))
-        .timeout_global(Some(Duration::from_secs(60)))
+        .timeout_global(Some(Duration::from_mins(1)))
         .build()
         .into();
     let response = agent

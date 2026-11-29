@@ -88,7 +88,7 @@ pub const SETTING: &str = "updates.enabled";
 pub const FIRST_DELAY: Duration = Duration::from_secs(30);
 
 /// Between two checks (Batocera's `updateTime`: 24 hours).
-pub const INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+pub const INTERVAL: Duration = Duration::from_hours(24);
 
 /// The soonest a check runs after the setting is turned on.
 pub const ENABLE_DELAY: Duration = Duration::from_secs(1);
@@ -217,11 +217,13 @@ fn plan_for_installation() -> Plan {
 }
 
 /// Whether the automatic check is on.
+#[must_use]
 pub fn enabled() -> bool {
     system_conf::get_bool(SETTING, false)
 }
 
 /// The notice of an update (Batocera's `OnWatcherChanged`).
+#[must_use]
 pub fn notice(text: &str) -> String {
     format!("\u{F019}  {}: {text}", tr("UPDATE AVAILABLE"))
 }
@@ -542,11 +544,13 @@ mod wait {
     }
 
     #[cfg(test)]
+    #[allow(clippy::unnecessary_wraps)]
     pub(super) fn timer(delay: Duration) -> Option<Wait> {
         Some(Wait::Test(delay))
     }
 
     #[cfg(test)]
+    #[allow(clippy::unnecessary_wraps)]
     pub(super) fn network() -> Option<Wait> {
         Some(Wait::Test(Duration::ZERO))
     }

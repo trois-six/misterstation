@@ -134,10 +134,6 @@ mod tests {
         setup
     }
 
-    fn up_to_date() -> Result<Option<String>, String> {
-        Ok(None)
-    }
-
     #[test]
     fn no_address_asks_nothing() {
         let t = tempfile::tempdir().unwrap();
@@ -190,7 +186,7 @@ mod tests {
         run_ours(&card, STEPS[0], &server);
         std::fs::write(t.path().join("MiSTer.version"), "261011").unwrap();
         let parts = Parts {
-            release: &up_to_date,
+            release: &|| Ok(None),
             ..parts
         };
         assert_eq!(
@@ -223,7 +219,7 @@ mod tests {
         // no downloader.ini: a failure too
         let parts = Parts {
             setup: Setup::for_roots(Roots::under(&t.path().join("empty"))),
-            release: &up_to_date,
+            release: &|| Ok(None),
             ..parts
         };
         assert!(matches!(

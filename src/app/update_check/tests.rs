@@ -129,7 +129,7 @@ fn on_by_default_the_first_check_waits_for_the_ui() {
     assert_eq!(system_conf::get(SETTING), "1");
     start_with(Some(PLAN));
     let delay = timer().expect("the first check is scheduled");
-    assert!(delay > FIRST_DELAY - Duration::from_secs(1) && delay <= FIRST_DELAY);
+    assert!(delay > FIRST_DELAY.saturating_sub(Duration::from_secs(1)) && delay <= FIRST_DELAY);
     assert_eq!(CALLS.load(Ordering::SeqCst), 0, "nothing runs at start");
     assert!(!network_watched());
 
@@ -138,7 +138,7 @@ fn on_by_default_the_first_check_waits_for_the_ui() {
     assert_eq!(CALLS.load(Ordering::SeqCst), 1);
     // the next one in 24 hours
     let delay = timer().expect("the next check is scheduled");
-    assert!(delay > INTERVAL - Duration::from_secs(5) && delay <= INTERVAL);
+    assert!(delay > INTERVAL.saturating_sub(Duration::from_secs(5)) && delay <= INTERVAL);
     stop();
 }
 
@@ -205,7 +205,7 @@ fn other_failures_wait_for_the_next_check() {
     assert!(finish().is_empty(), "silent");
     assert!(!network_watched());
     let delay = timer().expect("the next check is scheduled");
-    assert!(delay > INTERVAL - Duration::from_secs(5));
+    assert!(delay > INTERVAL.saturating_sub(Duration::from_secs(5)));
     stop();
 }
 
@@ -275,7 +275,7 @@ fn a_check_the_user_started_skips_the_scheduled_one() {
     assert!(!running());
     assert_eq!(CALLS.load(Ordering::SeqCst), 0);
     let delay = timer().expect("the next check is scheduled");
-    assert!(delay > INTERVAL - Duration::from_secs(5));
+    assert!(delay > INTERVAL.saturating_sub(Duration::from_secs(5)));
     stop();
 }
 
