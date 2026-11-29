@@ -426,14 +426,18 @@ def generate(meta, target, features, release=None, repo=REPO, sysroot=None):
         body += wrap(f"and, for {target}, these settings of the script ($arch, $arch_flags, "
                      "and the zig target and CPU of the compiler wrappers):")
         body += "\n".join("    " + line for line in dedent(ffmpeg["arch"])) + "\n\n"
+        if target.startswith("armv7"):
+            build = "the cargo zigbuild command of `just build-mister`"
+        else:
+            build = (f"the cargo zigbuild command of scripts/build-aarch64.sh (which "
+                     f"sets FFMPEG_DIR to target/ffmpeg/{target})")
         body += wrap(
             f"Relinking with another FFmpeg: MiSTerStation's complete source is "
-            f"public ({repository}, the tag of this release). Build the FFmpeg "
-            f"of your choice (scripts/build-ffmpeg.sh {target} <prefix> builds "
-            f"the one above, from a modified source tree as well), then build "
-            f"MiSTerStation against it with FFMPEG_DIR=<prefix> and the "
-            f"commands of docs/development.md (`just build-mister` for the "
-            f"DE10-Nano, `just build-pi` for the Raspberry Pi).")
+            f"public ({repository}, the tag of this release). Install the FFmpeg "
+            f"of your choice, modified or not (static libraries and headers), in "
+            f"a prefix, as scripts/build-ffmpeg.sh {target} <prefix> does with "
+            f"the configure command above, then build MiSTerStation against it "
+            f"with FFMPEG_DIR=<prefix> and {build} (docs/development.md).")
         sections.append(heading("FFmpeg") + body)
 
     if ft_version:

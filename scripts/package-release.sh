@@ -20,6 +20,15 @@
 #     aarch64-unknown-linux-gnu binary of scripts/build-aarch64.sh) and
 #     resources/ (without resources/mister/).
 #
+# Both also hold the licences: LICENSE, LICENSES/ (ported code, fonts,
+# data, FFmpeg, FreeType, musl) and the third-party notices of the binary,
+# THIRD-PARTY-NOTICES.txt and THIRD-PARTY-NOTICES-rust-std.html, generated
+# by tools/third-party-notices/third_party_notices.py for the tarball's
+# target and features (the justfile's mister_features / pi_features):
+# offline, from the crates the build put in the cargo registry; packaging
+# fails when a crate's licence text cannot be found. Needs python3 and
+# cargo.
+#
 # The tarball holds one top-level folder named after it (out.tar.gz ->
 # out/). The binary's architecture is checked (ARM for mister, AArch64
 # for pi), so a host binary is never shipped by mistake.
@@ -36,10 +45,16 @@ binary=$2
 out=$3
 rbf=${4:-}
 case $kind in
-  mister) machine=40 ;;  # EM_ARM
-  pi) machine=183 ;;     # EM_AARCH64
+  mister) machine=40 target=armv7-unknown-linux-musleabihf ;;  # EM_ARM
+  pi) machine=183 target=aarch64-unknown-linux-gnu ;;          # EM_AARCH64
   *) usage ;;
 esac
+# the shipped feature set, as the justfile builds it
+features=$(sed -n "s/^${kind}_features := \"\(.*\)\"\$/\1/p" justfile)
+if [ -z "$features" ]; then
+  echo "$0: no ${kind}_features in the justfile" >&2
+  exit 1
+fi
 [ "$kind" = mister ] || [ -z "$rbf" ] || usage
 case $out in
   *.tar.gz) ;;
@@ -70,6 +85,13 @@ install -m 0755 "$binary" "$dir/misterstation"
 # resources/ as the binary reads it; resources/mister/ is the installer's
 cp -R resources "$dir/resources"
 rm -rf "$dir/resources/mister"
+# licences: the repository's, then the binary's third-party notices
+install -m 0644 LICENSE "$dir/LICENSE"
+cp -R LICENSES "$dir/LICENSES"
+# musl is linked into the DE10-Nano binary only (the Pi's uses glibc)
+[ "$kind" = mister ] || rm "$dir/LICENSES/musl.txt"
+python3 tools/third-party-notices/third_party_notices.py --target "$target" \
+  --features "$features" --release "$name" --out-dir "$dir"
 if [ "$kind" = mister ]; then
   mkdir -p "$dir/mister"
   install -m 0644 resources/mister/es_systems.cfg "$dir/mister/es_systems.cfg"
@@ -80,6 +102,9 @@ if [ "$kind" = mister ]; then
   install -m 0755 tools/offline-update/prepare_offline_update.py "$dir/tools/prepare_offline_update.py"
   if [ -n "$rbf" ]; then
     install -m 0644 "$rbf" "$dir/misterstation-menu.rbf"
+    # TODO(owner): ship the menu core's licence next to it (MiSTer cores
+    # are usually GPL: its licence text, and its source or a written offer
+    # if so); not settled yet, see docs/development.md, "Release packaging".
   fi
 fi
 (cd "$dir" && find . -type f ! -name SHA256SUMS | LC_ALL=C sort | sed 's|^\./||' |
