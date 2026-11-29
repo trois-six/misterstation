@@ -27,6 +27,7 @@
 
 use std::cell::RefCell;
 use std::fs;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
@@ -125,14 +126,7 @@ pub fn extract_to(
 ) -> Result<PathBuf, UnpackError> {
     let root = dir.parent().unwrap_or(Path::new("/"));
     let io = |what: &str, p: &Path, e| UnpackError::io(format!("{what} {}", p.display()), e);
-    fs::create_dir_all(root).map_err(|e| io("create", root, e))?;
-    // `/tmp` is writable by all: never write through a link planted there
-    if !fs::symlink_metadata(root).is_ok_and(|m| m.is_dir()) {
-        return Err(UnpackError::Unsafe(format!(
-            "{} is not a folder",
-            root.display()
-        )));
-    }
+    make_private(root)?;
     fs::create_dir(dir).map_err(|e| io("create", dir, e))?;
     let placed = place(plan, dir);
     let mut buf = vec![0u8; BUFFER_SIZE];
@@ -147,6 +141,45 @@ pub fn extract_to(
             Err(e)
         }
     }
+}
+
+/// Creates `root` (mode 0700) when missing. `/tmp` is writable by all:
+/// never write through a link planted there, nor in a folder another user
+/// owns or can write to (who could swap a per-launch folder for a link
+/// between its creation and the writes): such a folder is removed (a link
+/// is refused) and created again.
+fn make_private(root: &Path) -> Result<(), UnpackError> {
+    let io = |what: &str, e| UnpackError::io(format!("{what} {}", root.display()), e);
+    let unsafe_root = || UnpackError::Unsafe(format!("{} is not a private folder", root.display()));
+    let create = || match fs::DirBuilder::new().mode(0o700).create(root) {
+        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => Err(io("create", e)),
+        _ => Ok(()),
+    };
+    let private = |m: &fs::Metadata| {
+        m.uid() == rustix::process::geteuid().as_raw() && m.mode() & 0o022 == 0
+    };
+
+    if let Some(parent) = root.parent() {
+        fs::create_dir_all(parent).map_err(|e| io("create", e))?;
+    }
+    create()?;
+    let meta = fs::symlink_metadata(root).map_err(|e| io("stat", e))?;
+    if !meta.is_dir() {
+        return Err(UnpackError::Unsafe(format!(
+            "{} is not a folder",
+            root.display()
+        )));
+    }
+    if !private(&meta) {
+        log::warn!("MiSTer: {} is not private, created again", root.display());
+        remove(root);
+        create()?;
+        let meta = fs::symlink_metadata(root).map_err(|e| io("stat", e))?;
+        if !meta.is_dir() || !private(&meta) {
+            return Err(unsafe_root());
+        }
+    }
+    Ok(())
 }
 
 /// The current launch's game, extracted from `archive` to `entry` in the

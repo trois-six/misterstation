@@ -167,8 +167,10 @@ first launch, a game too large for RAM.
   goes earlier), when the launch fails, at the next launch of an archive
   (`gui_mister_unpack::start` empties the root) and at the next start
   (`es_main`, one failed `lstat` when there is nothing). The root is
-  created as a folder and refused when it is a link (`/tmp` is writable
-  by all); links are removed, never followed.
+  created as a folder (mode 0700) and refused when it is a link (`/tmp`
+  is writable by all); one another user owns or can write to (who could
+  swap a per-launch folder for a link before the writes) is removed and
+  created again; links are removed, never followed.
 * **Over the limit** (and a mounted image the core writes to, whatever
   its size: a `.vhd`, a floppy; a RAM copy would lose its changes): the
   archive is unpacked in place as a disc is (below), into `Game/` with its
