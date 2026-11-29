@@ -999,7 +999,12 @@ Bluetooth and Wi-Fi screens).
   saved while the row showed the new one: the former key is removed;
   `setJoysticksHotkeys` put each button name (read from `hotkeys.keys`
   through the script's XML) into the command unquoted: a button that is
-  not made of letters, digits, `_` and `-` is left out, with a warning.
+  not made of letters, digits, `_` and `-` is left out, with a warning;
+  saving the Wi-Fi logged `Running batocera-wifi enable 'ssid' 'KEY'
+  'country'` at the default level, the key in clear in `es_log.txt`
+  (which users attach to reports and `batocera-support` bundles): the
+  key is logged as `<redacted>` (`api_system::enable_wifi_command`, with
+  `core::utils::redact`, which MiSTer's own Wi-Fi code shares).
 * The owner's cabinet: `/userdata/system/configs/evmapy/any.keys` (player
   1's hotkeys copied to players 2 to 4) is not touched by JOYSTICKS
   HOTKEYS, which changes player 1's actions in `hotkeys.keys` only; a

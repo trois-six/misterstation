@@ -133,6 +133,15 @@ fn values_are_quoted_for_the_shell() {
     );
 }
 
+/// Batocera bug fixed: the Wi-Fi key is not logged.
+#[test]
+fn the_wifi_key_is_not_logged() {
+    let (command, logged) = enable_wifi_command("home", "s3cret key", "FR");
+    assert_eq!(command, "batocera-wifi enable 'home' 's3cret key' 'FR'");
+    assert_eq!(logged, "batocera-wifi enable 'home' <redacted> 'FR'");
+    assert!(!logged.contains("s3cret"));
+}
+
 #[test]
 fn scripts_report_failures() {
     reset();

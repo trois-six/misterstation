@@ -24,6 +24,7 @@ use crate::core::components::system_status;
 #[cfg(test)]
 use crate::core::system_conf;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
+use crate::core::utils::redact;
 
 mod content;
 mod disks;
@@ -136,11 +137,18 @@ pub fn shell_quote(value: &str) -> String {
 
 /// `executeScript(command)`: `system(command)`; whether it exited with 0.
 pub fn execute_script(command: &str) -> bool {
-    log::info!("Running {command}");
+    execute_script_logged(command, command)
+}
+
+/// [`execute_script`], logged as `logged`: the command with its secrets
+/// replaced (Batocera bug fixed: it logs the Wi-Fi key of
+/// `batocera-wifi enable` in clear, at the default level).
+fn execute_script_logged(command: &str, logged: &str) -> bool {
+    log::info!("Running {logged}");
     if runner::system(command) == 0 {
         return true;
     }
-    log::error!("Error executing {command}");
+    log::error!("Error executing {logged}");
     false
 }
 
@@ -261,12 +269,21 @@ pub const NOT_CONNECTED: &str = "NOT CONNECTED";
 
 /// `enableWifi(ssid, key, country)`.
 pub fn enable_wifi(ssid: &str, key: &str, country: &str) -> bool {
-    execute_script(&format!(
-        "batocera-wifi enable {} {} {}",
-        shell_quote(ssid),
-        shell_quote(key),
-        shell_quote(country)
-    ))
+    let (command, logged) = enable_wifi_command(ssid, key, country);
+    execute_script_logged(&command, &logged)
+}
+
+/// `batocera-wifi enable 'ssid' 'key' 'country'`, and the same command
+/// with the key replaced by [`redact::REDACTED`], as logged.
+fn enable_wifi_command(ssid: &str, key: &str, country: &str) -> (String, String) {
+    let command = |key: &str| {
+        format!(
+            "batocera-wifi enable {} {key} {}",
+            shell_quote(ssid),
+            shell_quote(country)
+        )
+    };
+    (command(&shell_quote(key)), command(redact::REDACTED))
 }
 
 /// `disableWifi()`.

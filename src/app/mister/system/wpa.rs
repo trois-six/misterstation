@@ -50,6 +50,7 @@ use std::time::{Duration, Instant};
 
 use crate::core::sys::EventFd;
 use crate::core::utils::c_num::atoi;
+use crate::core::utils::redact::REDACTED;
 
 use super::Roots;
 use super::atomic::write_atomic;
@@ -172,12 +173,14 @@ impl WpaError {
 }
 
 /// The command as kept in errors and logs: `SET_NETWORK <id> <name>`
-/// without its value (a key).
+/// with its value (a key) replaced by [`REDACTED`].
 pub fn redact(command: &str) -> String {
-    if command.starts_with("SET_NETWORK ") {
-        command.splitn(4, ' ').take(3).collect::<Vec<_>>().join(" ")
-    } else {
-        command.to_owned()
+    let mut words = command.splitn(4, ' ');
+    match (words.next(), words.next(), words.next(), words.next()) {
+        (Some("SET_NETWORK"), Some(id), Some(name), Some(_)) => {
+            format!("SET_NETWORK {id} {name} {REDACTED}")
+        }
+        _ => command.to_owned(),
     }
 }
 
@@ -911,8 +914,8 @@ impl fmt::Debug for NetworkKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             NetworkKey::Open => write!(f, "Open"),
-            NetworkKey::Passphrase(_) => write!(f, "Passphrase(<redacted>)"),
-            NetworkKey::Psk(_) => write!(f, "Psk(<redacted>)"),
+            NetworkKey::Passphrase(_) => write!(f, "Passphrase({REDACTED})"),
+            NetworkKey::Psk(_) => write!(f, "Psk({REDACTED})"),
         }
     }
 }
@@ -2604,7 +2607,10 @@ mod tests {
             .validate()
             .is_err()
         );
-        assert_eq!(redact("SET_NETWORK 0 psk \"secret\""), "SET_NETWORK 0 psk");
+        assert_eq!(
+            redact("SET_NETWORK 0 psk \"secret\""),
+            "SET_NETWORK 0 psk <redacted>"
+        );
         assert_eq!(redact("SET country FR"), "SET country FR");
     }
 
@@ -3044,7 +3050,7 @@ mod tests {
         };
         assert!(matches!(
             c.add_network(&bad),
-            Err(WpaError::Failed { ref command, .. }) if command == "SET_NETWORK 3 scan_ssid"
+            Err(WpaError::Failed { ref command, .. }) if command == "SET_NETWORK 3 scan_ssid <redacted>"
         ));
         assert_eq!(
             fake.log().last().map(String::as_str),
