@@ -636,6 +636,9 @@ fn writes_to(spec: &MisterSpec, member: &str) -> bool {
 fn checked_members(entries: &[Listed]) -> std::result::Result<(Vec<Member>, u64), UnpackError> {
     let mut members = Vec::with_capacity(entries.len());
     let mut seen = std::collections::HashMap::new();
+    // every folder some member is below: one lookup per file afterwards
+    // instead of a scan of `seen` (quadratic in the member count)
+    let mut folders = std::collections::HashSet::new();
     let mut total = 0u64;
     for (index, e) in entries.iter().enumerate() {
         if e.symlink {
@@ -656,12 +659,17 @@ fn checked_members(entries: &[Listed]) -> std::result::Result<(Vec<Member>, u64)
             }
             continue;
         }
-        // a file cannot be the folder of another member
+        // a file cannot be the folder of another member (each folder is
+        // walked once: the ones above a known folder were checked with it,
+        // and a file listed later is checked below)
         let mut parent = key.as_str();
         while let Some(i) = parent.rfind('/') {
             parent = &parent[..i];
             if seen.get(parent) == Some(&false) {
                 return Err(UnpackError::Unsafe(format!("\"{path}\": below a file")));
+            }
+            if !folders.insert(parent.to_owned()) {
+                break;
             }
         }
         seen.insert(key, dir);
@@ -679,8 +687,7 @@ fn checked_members(entries: &[Listed]) -> std::result::Result<(Vec<Member>, u64)
     }
     // a file listed after a member below it
     for m in members.iter().filter(|m| !m.dir) {
-        let prefix = format!("{}/", m.path.to_lowercase());
-        if seen.keys().any(|k| k.starts_with(&prefix)) {
+        if folders.contains(&m.path.to_lowercase()) {
             return Err(UnpackError::Unsafe(format!("\"{}\": below a file", m.path)));
         }
     }

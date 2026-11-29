@@ -276,6 +276,23 @@ fn unsafe_members_refuse_the_archive() {
             "{order:?}"
         );
     }
+    // deeper, with folders already known (each folder walked once)
+    for order in [
+        ["Game/Disc.bin/x.bin", "Game/Other/y.bin", "game/disc.bin"],
+        ["Game/Disc.bin", "Game/Other/y.bin", "Game/Disc.bin/x.bin"],
+        ["Game.bin/Other/y.bin", "Game.bin", "Game.bin/Disc/x.bin"],
+    ] {
+        f.write_zip(&[
+            ZipMember::file("Game.cue", b"c"),
+            ZipMember::file(order[0], b"1"),
+            ZipMember::file(order[1], b"2"),
+            ZipMember::file(order[2], b"3"),
+        ]);
+        assert!(
+            matches!(classify(&psx(), &f.archive()), Err(UnpackError::Unsafe(_))),
+            "{order:?}"
+        );
+    }
     // a folder entry next to its files is fine
     f.write_zip(&[
         ZipMember::file("Game/", b""),
