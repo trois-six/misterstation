@@ -2617,7 +2617,7 @@ mod tests {
     // thread may take seconds to reach this test's file
     fn wait_for(img: &mut ImageComponent, update: bool, done: impl Fn(&ImageComponent) -> bool) {
         let start = Instant::now();
-        while !done(img) && start.elapsed() < std::time::Duration::from_secs(60) {
+        while !done(img) && start.elapsed() < std::time::Duration::from_mins(1) {
             std::thread::sleep(std::time::Duration::from_millis(1));
             if update {
                 img.update(0);

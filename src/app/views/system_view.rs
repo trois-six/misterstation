@@ -722,7 +722,9 @@ impl SystemView {
     /// image whose texture was loaded, and stopped at a child without a
     /// texture.
     fn preload_extra_neighbours(&self) {
-        let n = self.list.entries.len() as i32;
+        let Ok(n) = i32::try_from(self.list.entries.len()) else {
+            return;
+        };
         if n == 0 {
             return;
         }
