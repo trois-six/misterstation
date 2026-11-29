@@ -1134,6 +1134,22 @@ pub fn template_extra_children(comp: &ComponentRef) -> Vec<ComponentRef> {
     out
 }
 
+/// [`template_extra_children`] without collecting them: `f` on each
+/// visible themed child at any depth (parents first), allocating nothing.
+pub fn for_each_extra_child(comp: &ComponentRef, f: &mut dyn FnMut(&ComponentRef)) {
+    let c = comp.borrow();
+    let Some(ext) = as_themed_ref(&*c).and_then(|t| t.theme_ext()) else {
+        return;
+    };
+    for child in &ext.children {
+        if !child.borrow().is_visible() {
+            continue;
+        }
+        f(child);
+        for_each_extra_child(child, f);
+    }
+}
+
 /// Runs `f` on the component's [`Themed`] side.
 fn with_themed<R>(comp: &ComponentRef, f: impl FnOnce(&mut dyn Themed) -> R) -> Option<R> {
     let mut c = comp.borrow_mut();

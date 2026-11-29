@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T16:43:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -1108,9 +1108,39 @@ In the port (`ImageComponent::set_file_image`,
   first frame of its transition, and ES's system view draws, clipped,
   the extras of the 2 systems on each side of the selected one (its
   texture loading buffers, `logoBuffersLeft` / `logoBuffersRight`, 5
-  while scrolling fast). Those are the images Batocera's `onShow` and
-  `preloadExtraNeighbours` queue, in the same frame, so the port has no
-  separate preloading.
+  while scrolling fast). Those are the images Batocera's `onShow`
+  queues, in the same frame.
+* Batocera's system view (a `batocera` theme) draws only the selected
+  system's extras (and the neighbour sliding in or out), so
+  `preloadExtraNeighbours` is ported
+  (`SystemView::preload_extra_neighbours`, `ImageComponent::preload_texture`,
+  `TextureResource::preload`): each time the selected system's extras
+  are shown, the textures of the image extras (and their themed
+  children) of the systems at distances -2, 2, -1, 1 and 0 that are not
+  in memory (never loaded, or evicted) are queued, the selected
+  system's last so that they come first in the loader thread's queue and
+  last in the eviction order. A preloaded image's first draw still
+  requests its texture (Batocera's `bind()`), and an image hidden without
+  having shown keeps its texture queued (Batocera's `onHide` cancels only
+  the loads of an image that showed). Not in Batocera: the textures of
+  the five systems first become the most recently used, then the loads
+  are queued. The eviction runs before each load here (ES's
+  `TextureDataManager::load`; Batocera's `cleanupVRAM` runs in
+  `Window::update` and spares the images shown): without that first
+  pass the first loads queued evicted the selected system's own
+  textures, drawn up to a few seconds earlier and so among the oldest,
+  which were loaded again right after. Batocera bugs fixed: its
+  `ensureTexture` skipped the children of an image whose texture was
+  loaded, and stopped at a child without a texture. The logos are
+  decoded when the view is built (below), so they are not preloaded.
+  Measured on the PC (Animatics-DX, 16 systems, 1920x1080, software
+  renderer, `MaxVRAM` 128): one step down the wheel showed the selected
+  system's images 27 to 165 ms after the key (62 ms on average, the
+  loader thread reading them after the first draw); with the preload
+  they are in memory before the key in every step. The loader thread
+  reads about twice as much (the system entering the window at distance
+  2, and the textures `MaxVRAM` evicts again with that theme's 1920x1080
+  layers), in the background.
 * Nothing is drawn until the texture is loaded (with the `batocera`
   dialect, not the children either), then the image is laid out and
   drawn as when loaded at once: a test compares the pixels. Images that

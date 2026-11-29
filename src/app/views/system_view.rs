@@ -674,6 +674,15 @@ impl SystemView {
     fn activate_extras(&mut self, hold_videos: bool) {
         let cursor = self.list.cursor as usize;
         let kept = self.extras_kept;
+        if self.showing
+            && self
+                .list
+                .entries
+                .get(cursor)
+                .is_some_and(|e| e.data.activate_extras)
+        {
+            self.preload_extra_neighbours();
+        }
         for i in 0..self.list.entries.len() {
             if !self.list.entries[i].data.activate_extras || (i as i32 == kept && i != cursor) {
                 continue;
@@ -688,6 +697,46 @@ impl SystemView {
                     extra.on_show();
                 } else {
                     extra.on_hide();
+                }
+            }
+        }
+    }
+
+    /// Batocera's `preloadExtraNeighbours`: the textures of the image
+    /// extras (and their themed children) of the selected system and of
+    /// the 2 systems on each side are queued for the loader thread, the
+    /// farthest first so that the selected system's come first in the
+    /// queue and last in the eviction order. Only the images that load on
+    /// demand (`AsyncImages`) and are not in memory; the logos are decoded
+    /// when the view is built (see `populate`).
+    ///
+    /// Not in Batocera: the textures of those systems first become the
+    /// most recently used, in the same order, then the loads are queued.
+    /// `MaxVRAM`'s eviction runs before each load here (ES's
+    /// `TextureDataManager::load`; Batocera evicts in `Window::update`):
+    /// without that first pass, the first loads queued evicted the
+    /// selected system's own textures (drawn 4 s earlier at most, so
+    /// among the oldest), loaded again right after.
+    ///
+    /// Batocera bugs fixed: its `ensureTexture` skipped the children of an
+    /// image whose texture was loaded, and stopped at a child without a
+    /// texture.
+    fn preload_extra_neighbours(&self) {
+        let n = self.list.entries.len() as i32;
+        if n == 0 {
+            return;
+        }
+        for queue in [false, true] {
+            let mut preload = |comp: &ComponentRef| {
+                if let Some(image) = comp.borrow().as_any().downcast_ref::<ImageComponent>() {
+                    image.preload_texture(queue);
+                }
+            };
+            for distance in [-2, 2, -1, 1, 0] {
+                let index = (self.list.cursor + distance).rem_euclid(n) as usize;
+                for extra in &self.list.entries[index].data.background_extras {
+                    preload(extra);
+                    theme_ext::for_each_extra_child(extra, &mut preload);
                 }
             }
         }
@@ -3809,6 +3858,73 @@ mod tests {
         crate::core::installation::set_batocera_for_test(false);
         assert!(v.batocera());
         assert_eq!(v.static_backgrounds().len(), 2);
+    }
+
+    #[test]
+    fn batocera_neighbour_extras_load_before_they_show() {
+        use crate::core::resources::texture_data::LoadStatus;
+        let env = setup();
+        settings::set_bool("AsyncImages", true);
+        let names = ["s0", "s1", "s2", "s3", "s4", "s5"];
+        for name in names {
+            env.write(
+                &format!("{name}/theme.xml"),
+                "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+                 <image name=\"bg\" extra=\"true\"><path>./bg.png</path>\
+                 <size>0.2 0.2</size>\
+                 <image name=\"kid\"><path>./kid.png</path></image></image>\
+                 </view></theme>",
+            );
+            write_png(&env, &format!("{name}/bg.png"), 6, 6);
+            write_png(&env, &format!("{name}/kid.png"), 4, 4);
+            add_system(&env, name, &["a.nes"]);
+        }
+        let mut v = SystemView::new();
+        // the status of system i's extra and of its themed child
+        let status = |v: &SystemView, i: usize| {
+            let extra = &v.entries()[i].data.background_extras[0];
+            let child = theme_ext::template_extra_children(extra);
+            assert_eq!(child.len(), 1);
+            [extra, &child[0]].map(|c| {
+                let c = c.borrow();
+                let image = c.as_any().downcast_ref::<ImageComponent>().unwrap();
+                image
+                    .get_texture()
+                    .and_then(|t| t.texture_data())
+                    .map(|d| d.load_status())
+            })
+        };
+        let loaded = [Some(LoadStatus::Loaded); 2];
+        let wait_loaded = |v: &SystemView, systems: &[usize]| {
+            let start = std::time::Instant::now();
+            while !systems.iter().all(|&i| status(v, i) == loaded)
+                && start.elapsed() < std::time::Duration::from_secs(60)
+            {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            for &i in systems {
+                assert_eq!(status(v, i), loaded, "system {i}");
+            }
+        };
+        // nothing is read before the view shows
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        assert!((0..6).all(|i| status(&v, i) == [Some(LoadStatus::Loading); 2]));
+
+        // shown: the selected system and the 2 on each side, their
+        // extras' themed children too, none drawn
+        v.on_show();
+        wait_loaded(&v, &[0, 1, 2, 4, 5]);
+        // 3 systems away, s3 waits for its first draw (the queue is
+        // empty once the others are loaded)
+        assert_eq!(status(&v, 3), [Some(LoadStatus::Loading); 2]);
+
+        // one system on: s3 comes within 2 systems of the cursor
+        assert!(v.input(&keyboard(), key("right", 1)));
+        v.input(&keyboard(), key("right", 0));
+        wait_loaded(&v, &[3]);
+        v.update(16);
+        v.on_hide();
+        settings::set_bool("AsyncImages", false);
     }
 
     #[test]

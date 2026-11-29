@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-29
+* **Update**: [resources notes](porting/core-resources.md) "Asynchronous image loading": Batocera's `preloadExtraNeighbours` ported for `batocera` themes (the system view draws only the selected system's extras, so the neighbours were read only after the key): the image extras of the 2 systems on each side are queued, touched first so that the eviction before each load spares them; Animatics-DX's selected system's images, read 27 to 165 ms after the key on the PC, are now in memory before it.
+
 ## 2026-11-28
 * **Creation**: [Converting videos for the MiSTer](video-conversion.md): the user guide of `tools/convert-videos/convert_videos.py`, the PC conversion tool of the "Video re-encoding" decision (installing FFmpeg and Python on each system, examples, what it changes, the space it takes, the replace and its recovery, irreversible without `--keep-originals`).
 * **Update**: [MiSTerStation on MiSTer FPGA](MISTER.md) "Installation": `tools/convert_videos.py`, installed in `/media/fat/misterstation/tools/`.

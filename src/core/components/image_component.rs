@@ -654,6 +654,23 @@ impl ImageComponent {
         self.resize();
     }
 
+    /// Batocera's `SystemView::ensureTexture` (`preloadExtraNeighbours`):
+    /// the image's texture, when it loads on demand (`AsyncImages`) and
+    /// its pixels are not in memory, is queued for the loader thread
+    /// before the image is drawn (`queue`; otherwise it only becomes the
+    /// most recently used texture). Its first draw still requests it
+    /// (Batocera's `bind()`), and an image never shown keeps it queued when
+    /// hidden (Batocera cancels only the loads of an image that showed).
+    pub fn preload_texture(&self, queue: bool) {
+        if let Some(texture) = &self.texture {
+            if queue {
+                texture.preload();
+            } else {
+                texture.touch();
+            }
+        }
+    }
+
     /// The draw of an image whose texture is pending: Batocera's
     /// `AsyncImages` load starts (its `bind()` of a texture not loaded
     /// yet), and a texture loaded since the last update is laid out.
@@ -2602,6 +2619,40 @@ mod tests {
             }
         }
         assert!(done(img), "timed out");
+    }
+
+    /// Batocera's `ensureTexture` (the system view's neighbours): an image
+    /// left for its first draw (`AsyncImages`) is read before it, kept
+    /// queued when hidden without having shown, then drawn as the image
+    /// loaded at once.
+    #[test]
+    fn preloaded_images_load_before_their_first_draw() {
+        use crate::core::resources::texture_data::LoadStatus;
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let path = detailed_png(dir.path(), "preloaded.png", 64, 48);
+        let size = Vec2::new(40.0, 40.0);
+
+        settings::set_bool("AsyncImages", false);
+        let mut at_once = sized(&path, size, false);
+        let expected = rasterize(&rec, &mut at_once, &Transform::IDENTITY);
+        drop(at_once);
+
+        settings::set_bool("AsyncImages", true);
+        let mut img = sized(&path, size, false);
+        let texture = img.get_texture().unwrap();
+        let status = |t: &TextureResource| t.texture_data().unwrap().load_status();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        assert_eq!(status(&texture), LoadStatus::Loading);
+        img.preload_texture(true);
+        img.on_hide();
+        wait_for(&mut img, false, |_| status(&texture) == LoadStatus::Loaded);
+        // loaded: nothing more to queue
+        assert!(!texture.preload());
+        assert_eq!(rasterize(&rec, &mut img, &Transform::IDENTITY), expected);
+        assert!(!img.is_async_pending());
+        settings::set_bool("AsyncImages", false);
     }
 
     /// Frame elision: a loading image that is not drawn (hidden: its load

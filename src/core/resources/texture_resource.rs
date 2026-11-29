@@ -562,6 +562,38 @@ impl TextureResource {
         }
     }
 
+    /// Batocera's `reload()` from `SystemView::ensureTexture` (its
+    /// `preloadExtraNeighbours`): a texture created by
+    /// [`TextureResource::get_on_draw`] whose pixels are not in memory
+    /// (never loaded, or evicted under `MaxVRAM`) is queued as by
+    /// [`TextureResource::request_load`]; a loaded one is left where it is.
+    /// Returns true when it was queued.
+    pub fn preload(&self) -> bool {
+        if self.texture_data.is_some() {
+            return false;
+        }
+        with_manager(|m| {
+            let unloaded = m
+                .peek(self.key)
+                .is_some_and(|d| d.load_status() == LoadStatus::Loading);
+            if unloaded {
+                m.get(self.key, true);
+            }
+            unloaded
+        })
+    }
+
+    /// The texture becomes the most recently used (the last one `MaxVRAM`
+    /// evicts), loaded or not, without being loaded (Batocera's
+    /// `MOVETOTOPONLY`).
+    pub fn touch(&self) {
+        if self.texture_data.is_none() {
+            with_manager(|m| {
+                m.get(self.key, false);
+            });
+        }
+    }
+
     /// Batocera's `cancelAsync`: the texture leaves the loader thread's
     /// queue (an image hidden before its texture was loaded).
     pub fn cancel_load(&self) {
