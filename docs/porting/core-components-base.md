@@ -4,7 +4,7 @@ title: Base components, HelpStyle and Window
 description: How ES's ImageComponent, NinePatchComponent, TextComponent, AnimatedImageComponent, BusyComponent, ButtonComponent, SwitchComponent, SliderComponent, HelpComponent, HelpStyle and the rendering half of Window map to MiSTerStation's Rust modules, with the quirks kept and the deviations.
 tags: [porting, es-core, components, window, help, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: es-image, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp, title: ImageComponent.cpp }
   - { id: es-ninepatch, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/NinePatchComponent.cpp, title: NinePatchComponent.cpp }
@@ -169,6 +169,7 @@ Theme additions, detailed in [the theme rendering notes](batocera-theme-renderin
 | `ButtonComponent::render` | `mTextCache->setColor` every frame | only when the color changed | same output, no per-frame vertex loop |
 | `NinePatchComponent` vertices | `new Vertex[54]` per rebuild | inline array | no allocation |
 | `TextComponent` derived classes | virtual `onTextChanged` | `set_text_provider` hook run first by `on_text_changed` | lets `DateTimeComponent` keep its override |
+| `Window::renderLoadingScreen` (ES's own screen, `SplashState::Es`) | makes an `ImageComponent` of `:/splash.svg` at each call (read, parsed and rasterized again: its weak texture expires) and draws and swaps the whole screen, every 10 ms while the systems load | the logo kept for the loading sequence (made again for another screen size, `EsLoadingScreen`), and a screen identical to the last one drawn (same text, percent, opacity and size) not drawn again | same pixels; the systems' loading asks every 10 ms and the screen changes once per system: the UI core spent about 70 % of its time on an unchanged picture (20-25 ms per call at 640x360, about 50 ms at 720p on the DE10-Nano, estimated), competing with the single loader worker for the L2 and the memory. Batocera's themed splash is still drawn at each call (every 50 ms on Batocera), its images may load asynchronously |
 | Per-frame settings reads (`DebugImage` in `ImageComponent::render`, `DebugText` in `TextComponent::render`, `DebugGrid` in `ComponentGrid::render`, `DrawFramerate`, `ScreenSaverTime` and `SystemSleepTime` in `Window::render`) | a `std::map` lookup each | the same calls, answered by the settings' per-thread lookup cache (see the [core utilities notes](core-utils.md), "Performance: the lookup cache") | same values; 85 instructions per read instead of 540: the settings went from 12 % to 2 % of an idle iteration of the system view (10,971 to 1,670 instructions) |
 
 ## ES bugs fixed

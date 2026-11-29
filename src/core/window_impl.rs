@@ -17,7 +17,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, btree_map};
 use std::rc::Rc;
 
-use super::{ScreenSaver, SplashState, gui_stack, peek_gui, with};
+use super::{EsLoadingScreen, ScreenSaver, SplashState, gui_stack, peek_gui, with};
 use crate::app::guis::gui_info_popup::GuiInfoPopup;
 use crate::app::system_data::SystemDataRef;
 use crate::core::backend::keycodes::{SDLK_g, SDLK_i, SDLK_m, SDLK_t};
@@ -552,7 +552,7 @@ pub(super) fn render() {
     // Batocera's `closeSplashScreen` after loading: the loading screen is
     // over once the main loop draws (the launch splash stays)
     drop(with(|w| match w.splash {
-        Some(SplashState::Es | SplashState::Splash { loading: true, .. }) => w.splash.take(),
+        Some(SplashState::Es(_) | SplashState::Splash { loading: true, .. }) => w.splash.take(),
         _ => None,
     }));
 
@@ -832,7 +832,7 @@ pub fn render_loading_screen(text: &str, percent: f32, opacity: u8) {
                 loading: true,
             }
         } else {
-            SplashState::Es
+            SplashState::Es(Box::default())
         };
         with(|w| w.splash = Some(state));
     }
@@ -847,10 +847,11 @@ pub fn render_loading_screen(text: &str, percent: f32, opacity: u8) {
             splash.render(f32::from(opacity) / 255.0, true);
             with(|w| w.splash = Some(SplashState::Splash { splash, loading }));
         }
-        state => {
-            with(|w| w.splash = state);
-            render_es_loading_screen(text, percent, opacity);
+        Some(SplashState::Es(mut screen)) => {
+            render_es_loading_screen(text, percent, opacity, &mut screen);
+            with(|w| w.splash = Some(SplashState::Es(screen)));
         }
+        None => {}
     }
 }
 
@@ -896,12 +897,23 @@ pub fn close_splash_screen() {
     drop(with(|w| w.splash.take()));
 }
 
-/// ES's `Window::renderLoadingScreen`, unchanged.
-fn render_es_loading_screen(text: &str, percent: f32, opacity: u8) {
-    let mut trans = Transform::IDENTITY;
-    renderer::set_matrix(&trans);
+/// ES's `Window::renderLoadingScreen`, with what it keeps for the loading
+/// sequence ([`EsLoadingScreen`]): the logo is made once per screen size,
+/// and the same screen (text, percent, opacity) is not drawn again (the
+/// systems' loading asks every 10 ms, the screen changes once per system).
+fn render_es_loading_screen(text: &str, percent: f32, opacity: u8, screen: &mut EsLoadingScreen) {
     let sw = renderer::get_screen_width();
     let sh = renderer::get_screen_height();
+    let drawn = |d: &(String, u32, u8, i32, i32)| {
+        d.0 == text && (d.1, d.2, d.3, d.4) == (percent.to_bits(), opacity, sw, sh)
+    };
+    if screen.drawn.as_ref().is_some_and(drawn) {
+        return;
+    }
+    screen.drawn = Some((text.to_owned(), percent.to_bits(), opacity, sw, sh));
+
+    let mut trans = Transform::IDENTITY;
+    renderer::set_matrix(&trans);
     renderer::draw_rect(0.0, 0.0, sw as f32, sh as f32, 0x000000FF, 0x000000FF);
 
     if percent >= 0.0 {
@@ -928,16 +940,21 @@ fn render_es_loading_screen(text: &str, percent: f32, opacity: u8) {
 
     // `:/splash.svg` is MiSTerStation's logo (the owner's decision), in
     // ES's 1280x720 viewBox, so it is laid out as ES's
-    let mut splash = ImageComponent::new_ex(true, true);
-    splash.set_resize(sw as f32 * 0.6, 0.0);
-    splash.set_image(":/splash.svg", false);
-    let splash_size = splash.get_size();
-    splash.set_position(
-        (sw as f32 - splash_size.x) / 2.0,
-        (sh as f32 - splash_size.y) / 2.0 * 0.6,
-        0.0,
-    );
-    splash.render(&trans);
+    if screen.logo.as_ref().is_none_or(|l| (l.1, l.2) != (sw, sh)) {
+        let mut splash = ImageComponent::new_ex(true, true);
+        splash.set_resize(sw as f32 * 0.6, 0.0);
+        splash.set_image(":/splash.svg", false);
+        let splash_size = splash.get_size();
+        splash.set_position(
+            (sw as f32 - splash_size.x) / 2.0,
+            (sh as f32 - splash_size.y) / 2.0 * 0.6,
+            0.0,
+        );
+        screen.logo = Some((splash, sw, sh));
+    }
+    if let Some((splash, _, _)) = &mut screen.logo {
+        splash.render(&trans);
+    }
 
     // ES bug fixed: ES throws (std::out_of_range, a crash) when init()
     // hasn't loaded the default fonts; the text is skipped instead.
@@ -1864,7 +1881,18 @@ mod tests {
         assert!(init());
         render_loading_screen("LOADING", 0.5, 255);
         assert!(matches!(with(|w| w.splash.as_ref().map(|_| ())), Some(())));
-        assert!(with(|w| matches!(w.splash, Some(SplashState::Es))));
+        assert!(with(|w| matches!(w.splash, Some(SplashState::Es(_)))));
+        let frames = rec.0.borrow().len();
+        // the same screen is not drawn again; the logo is kept
+        render_loading_screen("LOADING", 0.5, 255);
+        assert_eq!(rec.0.borrow().len(), frames);
+        render_loading_screen("LOADING", 0.75, 255);
+        assert_eq!(rec.0.borrow().len(), frames + 1);
+        assert!(with(|w| matches!(
+            &w.splash,
+            Some(SplashState::Es(screen)) if screen.logo.is_some()
+        )));
+        render_loading_screen("LOADING", 0.5, 255);
         let frame = rec.0.borrow_mut().pop().unwrap();
         // ES's own bar colors
         assert_eq!(frame[1].verts[0].col, 0x252525FF);

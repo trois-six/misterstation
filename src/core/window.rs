@@ -129,11 +129,25 @@ pub(crate) struct WindowState {
     pub(crate) screen_extras: Vec<ComponentRef>,
 }
 
+/// Not in ES (performance): what ES's loading screen keeps for the
+/// loading sequence. ES makes the logo (read, parsed and rasterized from
+/// `:/splash.svg`) and draws the screen at each call, every 10 ms while
+/// the systems load, although it changes once per system.
+#[derive(Default)]
+pub(crate) struct EsLoadingScreen {
+    /// The logo, laid out for the screen size (width, height) it was made
+    /// for.
+    pub(crate) logo: Option<(ImageComponent, i32, i32)>,
+    /// What was drawn last (text, percent's bits, opacity, screen size):
+    /// the same screen is not drawn again.
+    pub(crate) drawn: Option<(String, u32, u8, i32, i32)>,
+}
+
 /// What `mSplash` shows.
 pub(crate) enum SplashState {
     /// The loading screen is ES's own (RetroPie theme set, no alternate
     /// picture): decided once per loading sequence.
-    Es,
+    Es(Box<EsLoadingScreen>),
     /// Batocera's splash; `loading` for the loading screen (closed by the
     /// next frame of the main loop), not for the launch splash.
     Splash { splash: Box<Splash>, loading: bool },
