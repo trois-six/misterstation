@@ -98,7 +98,7 @@ recipes, so a local run and a CI run check the same things.
 | `just check` | `docs` when only `docs/` and markdown files changed since `origin/main`, `verify` otherwise |
 | `just verify` | the verification list below, as three parallel groups |
 | `just verify-host`, `just verify-armv7`, `just verify-aarch64` | one group each |
-| `just test-tools` | the tests of the shipped Python tool, `tools/convert-videos` (part of `verify-host`) |
+| `just test-tools` | the tests of the shipped Python tools, `tools/convert-videos` and `tools/offline-update` (part of `verify-host`) |
 | `just abi-fixture` | the compositor ABI fixture against misterstation-menu's model |
 | `just verify-features` | every optional feature: clippy and the library tests (before a release) |
 | `just msrv` | `cargo check --all-targets` with Cargo.toml's `rust-version` (before a release) |
@@ -120,6 +120,7 @@ cargo clippy --all-targets --no-default-features -- -D warnings
 cargo clippy --all-targets --no-default-features --features mister-linux-update,music -- -D warnings
 ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE=dbus,7z,cjk cargo test
 MISTERSTATION_TESTS_REQUIRE=ffmpeg python3 -m unittest discover -s tools/convert-videos -t tools/convert-videos
+python3 -m unittest discover -s tools/offline-update -t tools/offline-update
 # DE10-Nano: just verify-armv7 build-mister
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo-zigbuild clippy --all-targets \
   --target armv7-unknown-linux-musleabihf --no-default-features \

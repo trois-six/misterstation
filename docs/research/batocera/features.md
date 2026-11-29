@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep, an implementation order in parallel waves and each feature's port status (audit of 2026-11-29)."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -117,8 +117,8 @@ in the [porting follow-ups](../../porting/follow-ups.md)[^follow-ups].
 | Accessibility and localization | 23 | 3 | 1 | 0 | 0 | 1 | 5 |
 | Scripting events | 24 | 4 | 0 | 0 | 0 | 0 | 4 |
 | Web API, remote control, online content | 25 | 5 | 1 | 0 | 0 | 1 | 7 |
-| System integration | 26 | 12 | 9 | 1 | 5 | 24 | 51 |
-| **Total** | | **271** | **35** | **2** | **13** | **34** | **355** |
+| System integration | 26 | 12 | 9 | 0 | 5 | 25 | 51 |
+| **Total** | | **270** | **35** | **1** | **13** | **36** | **355** |
 
 ## 0. How to read this document
 
@@ -819,7 +819,7 @@ a hint for that research, not a design.
 | Y12 | CHECK FOR UPDATES with an "update available" toast | `batocera-upgrade --check-upgrade` (watcher every 24 h) | `update_all`/downloader check, once at startup when enabled | S | **partial**: Manual CHECK FOR UPDATES only; no automatic check with an UPDATE AVAILABLE toast (Batocera's 24 h watcher) on MiSTer or a Batocera installation |
 | Y13 | UPDATE TYPE (stable/beta) | `SC:updates.type` | downloader channels | S | **untested on hardware**: Batocera installation: UPDATE TYPE (updates.type); MiSTer: early-access cores through OPTIONAL DATABASES (unofficial distribution), not tried on a board |
 | Y14 | START UPDATE with progress, then APPLY (restart) | `batocera-upgrade` | downloader run + Main restart | S | **untested on hardware**: MiSTer START UPDATE, restart prompt and Linux update never run on a DE10-Nano (validated against Downloader on the PC) |
-| Y15 | START LOCAL MEDIA UPDATE (update from a file on a drive) | `batocera-upgrade --check-media-upgrade` | offline update file (to define) | S | **not ported**: No START LOCAL MEDIA UPDATE: no update from files on a drive on MiSTer (only a hand-edited local db_url) nor batocera-upgrade --check-media-upgrade |
+| Y15 | START LOCAL MEDIA UPDATE (update from a file on a drive) | `batocera-upgrade --check-media-upgrade` | a `misterstation-offline-update/` folder on the SD card or a USB drive: the files by URL (`mirror/`) and a MiSTerStation release, filled on a PC by `tools/offline-update/prepare_offline_update.py` | S | **untested on hardware**: MiSTer: START LOCAL MEDIA UPDATE in UPDATES runs START UPDATE's pipeline from the folder (databases, Main_MiSTer, Sinden driver, then the Linux image and a MiSTerStation release), no network, no clock (`update::local`, `update::release`, `guis::mister::updates`); Batocera installation: Batocera's entry, `--check-media-upgrade` then `--media-upgrade --media`. Unit tests only, see the [updater notes](../../porting/mister-system-update.md#start-local-media-update) |
 | Y16 | STORAGE DEVICE: where user data/games live | `batocera-config storage` | games root on `/media/fat` vs USB vs network share; done: Main's storage switch in STORAGE, and the games of the merged drives and shares shown with the SD card's in Main's order ([game drives](../../porting/mister-game-drives.md)) | S | **untested on hardware**: MiSTer STORAGE switch (device.bin then restart) and Main finding the USB root never tried on a board |
 | Y17 | BACKUP USER DATA to a drive with progress | `batocera-sync` | copy of `~/.emulationstation`, saves, MiSTer.ini | S | **partial**: Batocera installation only (batocera-sync); no MiSTer backup of ~/.emulationstation, saves and MiSTer.ini to a drive |
 | Y18 | EJECT AN EXTRA DISK (then reload game lists) | `batocera-storage-manager eject` | `umount` of `/media/usb*`; done: EJECT in STORAGE, the lists reloaded when a merged drive or share goes; an ejected drive's merge is forgotten, as Batocera's | S | **untested on hardware**: MiSTer EJECT in STORAGE and the reload never tried with a real USB drive or share |

@@ -45,6 +45,7 @@ with the game. The code is in `src/app/mister/`. The porting notes are in
 | `resources/mister/es_systems.cfg` | `/media/fat/misterstation/.emulationstation/es_systems.cfg` |
 | `resources/mister/misterstation.sh` | `/media/fat/Scripts/misterstation.sh` |
 | `tools/convert-videos/convert_videos.py`, the video conversion tool run on a computer ([guide](video-conversion.md)) | `/media/fat/misterstation/tools/convert_videos.py` |
+| `tools/offline-update/prepare_offline_update.py`, the offline update folder's tool run on a computer ([below](#offline-updates)) | `/media/fat/misterstation/tools/prepare_offline_update.py` |
 | MiSTerStation's menu core (optional, built from its own repository) | `/media/fat/misterstation/misterstation-menu.rbf` |
 
 `resources/mister/install.sh [--autostart]` does all of the above. It
@@ -479,6 +480,69 @@ MiSTerStation itself, without scripts. The design is in the
   (Main's exact rules and option table, alternative INIs), network status
   with netlink change events, the worker, the read-write remount of the
   root and the atomic writer.
+
+# Offline updates
+
+A MiSTer without the network updates from a folder on its SD card or on
+a USB drive: SYSTEM SETTINGS > UPDATES (or UPDATES & DOWNLOADS) > START
+LOCAL MEDIA UPDATE. It installs the same files START UPDATE downloads
+(the cores, Main_MiSTer, the other files of the databases of
+`downloader.ini`), and offers the Linux image afterwards, the same way;
+it can also install a MiSTerStation release. Nothing is read from the
+network and the clock does not matter. The details are in the
+[updater notes](porting/mister-system-update.md#start-local-media-update).
+
+## The folder
+
+```text
+misterstation-offline-update/              at the root of the SD card or a USB drive
+  mirror/<host>/<path>                     the files, by their download address
+  misterstation-<version>-mister.tar.gz    optional: a MiSTerStation release
+  misterstation-<version>-mister.tar.gz.sha256
+```
+
+Each file of `mirror/` is at the path of the address it is downloaded
+from: `https://raw.githubusercontent.com/MiSTer-devel/Distribution_MiSTer/main/db.json.zip`
+is `mirror/raw.githubusercontent.com/MiSTer-devel/Distribution_MiSTer/main/db.json.zip`.
+Only the databases of `downloader.ini` found in the folder are updated;
+the others stay as they are (the screen names them). A missing or
+damaged file is reported and not installed, the other files are.
+
+## Preparing it on a computer
+
+On a computer with the network and Python 3.9 or later (Windows, macOS
+or Linux: nothing else to install), with
+`prepare_offline_update.py` (in the release's `tools/` folder, installed
+as `/media/fat/misterstation/tools/prepare_offline_update.py`, so it is
+on the SD card too):
+
+1. Copy the MiSTer's `/media/fat/downloader.ini` to the computer (the
+   SD card in a card reader, or over the network once). Without it, the
+   tool prepares MiSTer Distribution alone.
+2. Run, with the USB drive (or the SD card) mounted on the computer:
+
+   ```sh
+   python3 prepare_offline_update.py /path/to/USBDRIVE --ini downloader.ini
+   ```
+
+   Options: `--misterstation misterstation-<version>-mister.tar.gz` adds a
+   MiSTerStation release (its `.sha256` is copied too, or computed);
+   `--sinden-driver` adds the Sinden light gun driver; `--no-linux` leaves
+   out the Linux image (about 130 MB); `--db ID=URL` adds a database. Each
+   file is checked against its MD5 and size. Run it again later: only
+   what changed is downloaded.
+3. Plug the drive into the MiSTer (or put the card back), then START
+   LOCAL MEDIA UPDATE, pick the drive (SD CARD, USB DRIVE USB0...) and
+   answer YES to REALLY UPDATE FROM LOCAL MEDIA?.
+4. When Main_MiSTer, its menu or MiSTerStation was updated, MiSTer
+   offers to restart; a new Linux image is offered as with START UPDATE.
+
+The folder holds every file of each database (filters are applied on the
+MiSTer), so plan for the size of the whole databases (MiSTer
+Distribution's cores, arcade files and Linux image, plus each optional
+database). On a Batocera installation,
+START LOCAL MEDIA UPDATE is Batocera's: a `boot.tar.xz` at the root of a
+drive (or in its `batocera/` folder).
 
 # Testing on the device
 

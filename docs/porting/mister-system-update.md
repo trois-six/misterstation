@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -28,6 +28,9 @@ sources:
   - { id: main-fpga, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/fpga_io.cpp", title: "Main_MiSTer fpga_io.cpp (app_restart, reboot)" }
   - { id: sinden-cores, resource: "https://github.com/trois-six/misterstation-sinden-cores/blob/main/README.md", title: "misterstation-sinden-cores README (the Sinden cores database)" }
   - { id: sinden-releasing, resource: "https://github.com/trois-six/sinden-driver/blob/master/docs/releasing.md", title: "sinden-driver (private): releasing, driver.lock (docs/releasing.md)" }
+  - { id: bato-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (START LOCAL MEDIA UPDATE)" }
+  - { id: bato-api, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ApiSystem.cpp", title: "Batocera ApiSystem.cpp (canLocalUpdate, updateSystem)" }
+  - { id: bato-upgrade, resource: "https://github.com/batocera-linux/batocera.linux/blob/8a4f764a8259955a06e1b3028a4a497e9f8f82e2/package/batocera/core/batocera-scripts/scripts/batocera-upgrade", title: "batocera-upgrade (--check-media-upgrade, --media-upgrade)" }
 ---
 
 # Scope
@@ -64,6 +67,8 @@ below.
 | `clock.rs` | the wait for a usable clock before HTTPS |
 | `linux.rs` | the Linux image and bootloader update (feature `mister-linux-update`) |
 | `sinden_driver.rs` | the Sinden light gun driver's program installed and updated ([below](#the-sinden-driver)) |
+| `local.rs` | START LOCAL MEDIA UPDATE: the offline update folders, the mirror fetcher, the plan of a local run ([below](#start-local-media-update)) |
+| `release.rs` | a MiSTerStation release tarball installed from an offline update folder ([below](#a-misterstation-release)) |
 | `tests.rs` | end-to-end and differential tests |
 
 # Gating, build and cost
@@ -161,6 +166,9 @@ entry point the GUIs need.
   `reboot_advice`: helpers for the menus (database list, versions).
 * `catalog::CATALOG`, `ini_edit::place`, `ini_edit::add_database`,
   `ini_edit::remove_database`: OPTIONAL DATABASES ([below](#optional-databases)).
+* `Setup::with_local(folder)`, `local::find_sources`: START LOCAL MEDIA
+  UPDATE ([below](#start-local-media-update)); `UpdateOutcome::local`,
+  `not_in_folder` and `misterstation` report it.
 
 # Optional databases
 
@@ -455,6 +463,187 @@ gun scan calls when it finds a new Sinden; once the offer was made, that
 call is one settings lookup; before, it reads `downloader.ini` once on the
 background worker (estimate: a few milliseconds, to be measured).
 
+
+# START LOCAL MEDIA UPDATE
+
+Batocera's UPDATES menu has START LOCAL MEDIA UPDATE[^bato-menu]: the
+update read from a drive instead of the network. On MiSTer it is the
+air-gap rule of the project: everything the updater can fetch also
+installs from files the user copies to the SD card or a USB drive, from
+the menu (before, only a hand-edited local `db_url` in `downloader.ini`
+did, and only for the database file: its files still came from the
+network).
+
+## The folder
+
+`misterstation-offline-update/` at the root of the SD card, of a USB
+drive or of a mounted share (`local::FOLDER`):
+
+```text
+misterstation-offline-update/
+  mirror/<host>/<path>                     every file by its URL
+  misterstation-<version>-mister.tar.gz    a MiSTerStation release (optional)
+  misterstation-<version>-mister.tar.gz.sha256
+```
+
+* `mirror/` holds what START UPDATE would download, each file at the path
+  of its URL (`local::mirror_path`): the scheme, the userinfo, the port,
+  the query and the fragment are dropped, the host is lowercased, the path
+  percent-decoded:
+  `https://raw.githubusercontent.com/MiSTer-devel/Distribution_MiSTer/main/db.json.zip`
+  is
+  `mirror/raw.githubusercontent.com/MiSTer-devel/Distribution_MiSTer/main/db.json.zip`.
+  A URL whose path would leave the mirror (`..`, `\`, a NUL, an empty
+  path) or whose host is not a plain name (an IPv6 literal: FAT refuses
+  its colons) has no place and fails.
+* The databases keep their own URLs: their bytes are the ones Downloader
+  downloads, so their MD5s, sizes and fingerprints, and the store written
+  from them, are Downloader's. The files of a database, its archives,
+  their summaries and members, Distribution's Linux release (its `linux`
+  entry) and the Sinden driver (`driver.lock` and its release,
+  [above](#the-sinden-driver)) are all found the same way, with no other
+  configuration.
+* Why this layout rather than databases rewritten to `file://` URLs: the
+  path rules refuse non-`http(s)` URLs in a database (and should), a
+  rewritten database would no longer match its fingerprint (every run
+  would reprocess it, Downloader's too), and a mirror by URL needs no
+  change to the importer: only the fetcher differs.
+
+## The run
+
+`run_update` with `Setup::local` (`Setup::with_local`) is START UPDATE's
+run, the source aside:
+
+1. The run lock and `downloader.ini` (with its drop-ins), as online.
+2. `local::plan`: the folder must exist (a removed drive fails here:
+   `<folder> is not there`) and hold a database of `downloader.ini` or a
+   release (`<folder> holds no database of downloader.ini and no
+   MiSTerStation release`); nothing is written before. The databases
+   whose file is in the mirror run, in the INI's order; the others are
+   left as they are (their store entries untouched, as for a database
+   removed from the INI) and listed in `UpdateOutcome::not_in_folder`.
+3. No wait for the clock and no network: the fetcher is
+   `local::MirrorFetcher`, which reads every `http(s)` URL from the mirror
+   and any other source (a `db_url` that is a path on the card, a
+   `file://` URL) as a local file, like `NetFetcher`. It never opens a
+   socket, so a wrong clock (1970, no RTC, no NTP) changes nothing.
+4. The importer as online: path rules, MD5 and size of every file,
+   temporary names and renames, archives, removals, the store and its
+   fingerprints, the restart flag and advice. A file missing from the
+   folder fails like a failed download (`<url>: not in the offline update
+   folder (<path>)`, in the report's failed files and warnings), a corrupt
+   one like a wrong download (MD5 or size mismatch); the other files
+   install.
+5. The Sinden driver's step, when a Sinden was seen (as online) and the
+   folder has its `driver.lock`.
+6. The release, when the folder has one ([below](#a-misterstation-release)).
+7. The Linux release Distribution offers is installed by LINUX UPDATE as
+   online (every safeguard, the final confirmation), from the same folder:
+   the update screen keeps the folder with the release
+   (`UpdatesBackend::linux_start(release, local, done)`).
+
+A cancel stops after the current read, as online. The kernel modules
+database (the Sinden camera's) runs when `downloader.ini` lists it, like
+any database: the plug-time fetch of the [kernel modules
+notes](mister-kernel-modules.md) still needs the network, so an
+air-gapped Sinden user adds it in OPTIONAL DATABASES and runs a local
+update.
+
+## A MiSTerStation release
+
+`release.rs` does what `resources/mister/install.sh` does over SSH, from
+the tarball of `scripts/package-release.sh mister` (one top-level folder,
+`SHA256SUMS` inside, `<tarball>.sha256` beside it):
+
+* The folder's release is the greatest name of the form
+  `misterstation*.tar.gz` (`local::find_release`).
+* Checks before anything is installed: `<tarball>.sha256` must exist and
+  match the tarball's SHA-256 (computed while unpacking); the gzip CRC and
+  each tar header's checksum; only regular files and folders (a link, a
+  device, an absolute path, `..`, or a member outside the top-level
+  folder refuses the release); at most 512 MiB unpacked; every file
+  listed in `SHA256SUMS` with its SHA-256 and every listed file present;
+  `misterstation` an ARM 32-bit ELF program (the Raspberry Pi's release
+  or a host build is refused). GNU long names and pax `path` records are
+  read (resources have paths over 100 bytes).
+* Unpacked to `/media/fat/misterstation/.offline-update.tmp` (the same
+  file system as every destination); a failure removes it and changes
+  nothing installed.
+* Installed by renames, after a `sync()`: `resources/`, `tools/`,
+  `misterstation-menu.rbf` when the release has one,
+  `mister/misterstation.sh` as `/media/fat/Scripts/misterstation.sh`,
+  `mister/es_systems.cfg` as `.emulationstation/es_systems.cfg`, or as
+  `es_systems.cfg.new` when the user has one (install.sh's rule), and the
+  program `misterstation` last; then `sync()`. `install.sh` and
+  `SHA256SUMS` are not installed. The running process keeps its file: the
+  new version runs from the next start, so the menu offers to restart
+  MiSTer (RESTART MISTER NOW?; MiSTerStation comes back at boot when it
+  was installed with `--autostart`). Files `resources/` no longer has are
+  kept, as with `install.sh` (`cp -r`).
+
+## The menu
+
+UPDATES (and UPDATES & DOWNLOADS) has START LOCAL MEDIA UPDATE after START
+UPDATE (`src/app/guis/mister/updates.rs`), always shown: whether a folder
+exists is only known by looking, which waits for the user. It opens LOCAL
+MEDIA UPDATE, loaded on the background worker: one row per folder found,
+the SD card first, then the USB drives and shares of `/proc/self/mounts`
+(`storage::mounted_drives`), labelled SD CARD, USB DRIVE USB0 or NETWORK
+SHARE CIFS, with what the folder holds (the databases of `downloader.ini`
+it has, the release's file name) or NOTHING FOR THIS MISTER; NO UPDATE
+FOLDER FOUND when there is none. A row asks Batocera's REALLY UPDATE FROM
+LOCAL MEDIA?; YES starts the run as START UPDATE does (progress card, the
+screen showing UPDATING... and CANCEL, the picker closed). At the end, as
+START UPDATE, plus NOT IN THE UPDATE FOLDER, LEFT AS THEY ARE (the
+databases of `not_in_folder`), and for a release MISTERSTATION <NAME> IS
+INSTALLED: IT RUNS FROM THE NEXT START (with a line when the user's
+`es_systems.cfg` was kept) and RESTART MISTER NOW?, or MISTERSTATION WAS
+NOT UPDATED with the reason.
+
+## On a Batocera installation
+
+Batocera's own behavior[^bato-menu][^bato-api][^bato-upgrade], in
+`src/app/guis/gui_menu/batocera.rs` and `batocera/update.rs`: when the
+UPDATES & DOWNLOADS menu is built, `batocera-upgrade --check-media-upgrade`
+runs (it looks for a `boot.tar.xz` at the root of a drive mounted under
+`/media`, or in its `batocera/` folder); with an exit code 0, START LOCAL
+MEDIA UPDATE follows START UPDATE. It asks REALLY UPDATE FROM LOCAL
+MEDIA?, then runs `batocera-upgrade --media-upgrade --media` on the
+updater's thread and card (no network check), with the same end as START
+UPDATE (UPDATE IS READY / REBOOT TO APPLY, then APPLY UPDATE). Batocera
+bug fixed: Batocera started a second `batocera-upgrade` while one ran
+(two writers of `/boot`); the entry says UPDATER IS ALREADY RUNNING then,
+as START UPDATE does. The MiSTer folder above is not used there.
+
+## Preparing the folder on a computer
+
+`tools/offline-update/prepare_offline_update.py` (shipped in the MiSTer
+release as `tools/prepare_offline_update.py`; Python 3.9 or later, the
+standard library only) fills the folder from a computer that has the
+network: the databases of a copy of `downloader.ini` (Distribution alone
+without one), every file, archive, summary and archive member they name
+(the members are optional: the MiSTer fetches them one by one only for a
+small update of an archive) and Distribution's Linux release, each
+checked against its MD5 and size, the files already there with the right
+MD5 kept; `--sinden-driver` and `--misterstation <tarball>` add the
+others. The URL mapping is `local::mirror_path`'s (both tested on the
+same cases). The user guide is in [MiSTer](../MISTER.md), "Offline
+updates". Download filters are applied on the MiSTer: the folder holds
+every file of each database.
+
+## Cost
+
+Free when unused: one entry in a menu; no folder is looked for until
+START LOCAL MEDIA UPDATE opens. Opening reads `downloader.ini` and
+`/proc/self/mounts` on the background worker, then one `stat` per drive
+and, for each folder found, its listing and one `stat` per database of
+`downloader.ini` (estimate on the DE10-Nano: a few milliseconds with the
+card and one USB drive, to be measured on the board). The run is START
+UPDATE's (one thread for its duration), reading the drive instead of the
+network; a release adds one pass over the tarball (about 40 MB read,
+unpacked to the card, its SHA-256 computed on the way: estimated 10 to
+20 s on the DE10-Nano with a USB 2 drive, to be measured) and the
+renames.
 
 # Downloader behaviors reproduced
 
@@ -806,6 +995,35 @@ well-formed database.
   the database's URL, NO is not asked again, a database listed already
   (a drop-in included) is not offered, an unreadable `downloader.ini`
   asks at the next Sinden, nothing added while an update runs.
+* `local.rs`: the mirror paths (decoding, the parts dropped, every path
+  that would leave the mirror), the fetcher (a missing file named, local
+  `db_url`s), the release found by its name. `run_tests.rs`: a local
+  update installs the same files and the same store as the online one,
+  with no network and no clock (`a_local_update_installs_what_the_network_would`);
+  a removed folder and an empty one fail before anything is written; a
+  database not in the folder is named, a missing and a corrupt file fail
+  while the others install; a cancelled run installs nothing; a release
+  alone is installed without touching the store; the folders are found
+  on the card and on the mounted drives only.
+* `release.rs`: a release installed as `install.sh` does (long names, the
+  user's `es_systems.cfg` kept), and refused with nothing changed: no
+  `.sha256`, a changed byte, a truncated tarball, the Pi's program, a file
+  `SHA256SUMS` does not list, a link, `..`, an absolute path, two
+  top-level folders; a cancel; pax paths.
+* `src/app/guis/mister/updates.rs`
+  (`a_local_media_update_picks_a_folder_then_runs_from_it`): the entry,
+  nothing looked for before it opens, NO UPDATE FOLDER FOUND, the rows,
+  Batocera's question, the run started from the folder, the end's
+  messages, and LINUX UPDATE reading the same folder.
+  `src/app/guis/gui_menu/batocera/tools_tests.rs`
+  (`local_media_update_asks_then_runs_the_media_upgrade`): Batocera's
+  entry following `--check-media-upgrade`, its question, `--media-upgrade
+  --media`, and a second updater refused.
+* `tools/offline-update/test_prepare_offline_update.py` (`just
+  test-tools`): the PC tool on the fixture server's folder: databases,
+  files and archives mirrored, files kept on a second run, a missing Linux
+  release and a corrupt file failing, Distribution without an INI, a
+  release copied with its checksum, the Sinden driver checked.
 * `sinden_driver.rs`: `driver.lock` read and checked (the DE10-Nano's
   target, plain names, the SHA-256's form); a first install, up to date
   (only the lock read), an update; a wrong SHA-256 and a program that
@@ -886,6 +1104,15 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
   `MISTERSTATION_SINDEN_DRIVER_RELEASES` pointing at a copy on the card),
   the next update says it is up to date, and a plugged gun's driver is
   restarted on the new program.
+* START LOCAL MEDIA UPDATE, with the network unplugged and the clock at
+  1970 (`date -s @0`): a folder prepared on a PC with
+  `prepare_offline_update.py --ini downloader.ini --misterstation
+  <release> --sinden-driver` on a USB drive; LOCAL MEDIA UPDATE lists it
+  (and an SD card folder), the update installs what an online update would
+  (Downloader then reports nothing to do once the network is back), the
+  release is installed and runs after RESTART MISTER, LINUX UPDATE reads
+  the release from the drive; the drive pulled out during the run fails
+  that run cleanly; the time to open the picker and to install a release.
 * The Linux update on a sacrificial card, both partition layouts: peak
   memory with Main idle on the menu core, the loop mount of the new image,
   the u-boot read-back through `BLKFLSBUF`, the boot after the restart.
@@ -905,3 +1132,6 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
 [^main-fpga]: Main_MiSTer fpga_io.cpp (app_restart, reboot)
 [^sinden-cores]: misterstation-sinden-cores README (the Sinden cores database)
 [^sinden-releasing]: sinden-driver (private): releasing, driver.lock (docs/releasing.md)
+[^bato-menu]: Batocera GuiMenu.cpp (START LOCAL MEDIA UPDATE)
+[^bato-api]: Batocera ApiSystem.cpp (canLocalUpdate, updateSystem)
+[^bato-upgrade]: batocera-upgrade (--check-media-upgrade, --media-upgrade)

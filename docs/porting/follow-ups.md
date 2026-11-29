@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -69,7 +69,7 @@ existing items under "Other follow-ups".
 | Y3: MiSTer shows NETWORK STATUS from the addresses and the default route, never INTERNET STATUS (documented deviation) | an INTERNET STATUS row probing the public resolvers once when the menu opens, off the UI thread, bounded and failing fast offline |
 | Y7: no plane mode on MiSTer (only on a Batocera installation, through `batocera-planemode`) | ENABLE / DISABLE PLANE MODE through rfkill (`/dev/rfkill`, block all), with the network indicator's plane icon |
 | Y12: CHECK FOR UPDATES is manual only: no automatic check and "update available" toast on MiSTer or a Batocera installation (`updates.enabled` is stored, never read) | as the owner decided on 2026-11-29 ([decisions](../research/decisions.md), "Automatic update check"): the check runs on its own, on by default, can be turned off, only shows an UPDATE AVAILABLE notice, runs in the background, and without a network or a usable clock fails silently until its next scheduled check |
-| Y15 (not ported): no START LOCAL MEDIA UPDATE: no update from files on the SD card or a USB drive on MiSTer (only a hand-edited local `db_url` in `downloader.ini`), and `batocera-upgrade --check-media-upgrade` is not offered on a Batocera installation; an air-gapped MiSTer cannot update from the UI | START LOCAL UPDATE: the databases, Main_MiSTer and the Linux image read from a folder on the SD card or a USB drive (`file://` sources the fetcher already reads); on a Batocera installation, Batocera's media upgrade |
+| Y15: START LOCAL MEDIA UPDATE is ported (2026-11-29) but only tested against fake systems and the fixture databases; a release whose `resources/` dropped files leaves the old ones (as `install.sh`); the plug-time fetch of the Sinden camera's kernel modules still needs the network (offline, they come from a local update once `downloader.ini` lists their database) | run the board steps of the [updater notes](mister-system-update.md#to-validate-on-a-de10-nano) (network unplugged, clock at 1970) and record the timings; consider reading the kernel modules from an offline update folder at plug time |
 | Y17: BACKUP USER DATA exists only on a Batocera installation (`batocera-sync`) | BACKUP USER DATA in MiSTer STORAGE: `~/.emulationstation`, saves, save states and the INI files copied to a chosen drive or share, with a progress card |
 | Y22: no row rotates MiSTerStation's screen on MiSTer (`ScreenRotate` only from the command line; `osd_rotate` rotates Main's OSD) | SCREEN ROTATION in MiSTer SYSTEM SETTINGS storing `ScreenRotate` (the fbdev backend already rotates), applied at the next start |
 | Y31: no support file on MiSTer (only `batocera-support` on a Batocera installation) | CREATE A SUPPORT FILE: an archive of the log, `es_settings.cfg`, `MiSTer.ini`, `downloader.ini` and `dmesg` written to the SD card |
