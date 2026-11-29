@@ -1183,23 +1183,31 @@ fn all_collections() -> BTreeMap<String, CollectionSystemData> {
 
 /// `refreshCollectionSystems(FileData* file)`: updates all collection
 /// files related to the source file.
-pub fn refresh_collection_systems(file: &FileDataRef) {
+///
+/// Returns whether the view of `file`'s system was told the file changed
+/// (it was added to a collection): not in ES, see
+/// [`toggle_game_in_collection_named`].
+pub fn refresh_collection_systems(file: &FileDataRef) -> bool {
     if !file.get_system().is_game_system() || file.get_type() != FileType::Game {
-        return;
+        return false;
     }
 
     let all_collections = all_collections();
 
+    let mut source_notified = false;
     for sys_data in all_collections.values() {
-        update_collection_system(file, sys_data);
+        source_notified |= update_collection_system(file, sys_data);
     }
+    source_notified
 }
 
-/// `updateCollectionSystem(file, sysData)`.
-pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemData) {
+/// `updateCollectionSystem(file, sysData)`; returns whether the view of
+/// `file`'s system was told the file changed (it was added).
+pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemData) -> bool {
     if !sys_data.is_populated {
-        return;
+        return false;
     }
+    let mut source_notified = false;
 
     // collection files use the full path as key, to avoid clashes
     let key = file.get_full_path();
@@ -1244,6 +1252,7 @@ pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemD
             root_folder.add_child(&new_game);
             cur_sys.get_index().borrow_mut().add_to_index(&new_game);
             views::on_file_changed(file, FileChangeType::FileMetadataChanged);
+            source_notified = true;
             if let Some(view) = views::find_game_list_view(&cur_sys) {
                 view.borrow_mut()
                     .on_file_changed(&new_game, FileChangeType::FileMetadataChanged);
@@ -1264,6 +1273,7 @@ pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemD
     } else {
         views::on_file_changed(&root_folder, FileChangeType::FileSorted);
     }
+    source_notified
 }
 
 /// `trimCollectionCount(rootFolder, limit, shuffle)`: removes the last
@@ -1762,10 +1772,17 @@ fn toggle_game_in_collection_named_now(file: &FileDataRef, name: &str, favorites
 
         source_system.on_meta_data_save_point();
         crate::app::gamelist::save_to_gamelist_recovery(&source);
-        refresh_collection_systems(&source);
+        let source_notified = refresh_collection_systems(&source);
 
-        // the source system's view, if made
-        views::on_file_changed(&source, FileChangeType::FileMetadataChanged);
+        // the source system's view, if made. Not in Batocera
+        // (performance): not a second time when adding the favorite
+        // already told it (`updateCollectionSystem`'s add): nothing of the
+        // source system changed since, and the view's reload (a 20,000-game
+        // system: its display list, view-type scan and populate) would
+        // give the same view.
+        if !source_notified {
+            views::on_file_changed(&source, FileChangeType::FileMetadataChanged);
+        }
     } else {
         let Some(collection) = with(|s| s.custom_collection_systems_data.get(name).cloned()) else {
             return;

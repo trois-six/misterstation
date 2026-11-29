@@ -5,6 +5,7 @@
 * **Update**: [layered composition study](research/mister-fpga-layered-composition.md) "A rendering GPU in the FPGA" (new): Voodoo FPGA looked at; not usable (no published source, framebuffer bandwidth, device size, no driver); its texture cache and burst merging noted as inputs to stages C and D.
 
 ## 2026-11-29
+* **Update**: [collections notes](porting/app-collections.md), [data model notes](porting/app-data.md) "FileSorts" and [view notes](porting/app-views.md): the named favorite toggle no longer reloads the source system's view twice, lists already in order not sorted again, the automatic view type reads the media metadata in place.
 * **Update**: [save states notes](porting/batocera-save-states-viewers.md) "Repository" and [core utilities](porting/core-utils.md) "Zip archives": a MiSTer game's core planned once per game and core choice, and a zip's end record read first (22 bytes instead of up to 64 KiB).
 * **Update**: [data notes](porting/batocera-data.md): names no MAME id can be (MiSTer `.mra` stems) no longer read ES's MAME files nor `arcaderoms.xml`, and `arcaderoms.xml` is read without an XML document.
 * **Update**: [kernel modules notes](porting/mister-kernel-modules.md) "Why no signature": confirmed by the owner; the kernel modules database may only install under `linux_modules/`.

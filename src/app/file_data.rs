@@ -2625,6 +2625,13 @@ fn sort_files(
     ctx: &SortContext,
 ) {
     let keys: Vec<_> = files.iter().map(|c| comparator.key(c, ctx)).collect();
+    // Not in ES (performance): a list already in order is left as it is
+    // (the stable sort would give it back unchanged), without sorting nor
+    // copying it: a collection is sorted again after every launch and
+    // favorite toggle, mostly with an order that did not change.
+    if file_sorts::is_in_order(&keys, ascending) {
+        return;
+    }
     let mut order: Vec<u32> = (0..files.len() as u32).collect();
     if !ascending {
         // std::stable_sort(rbegin(), rend(), comparator)

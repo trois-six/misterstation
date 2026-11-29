@@ -363,12 +363,21 @@ fn named_toggle_of_the_favorites_needs_one_press() {
     add_new_custom_collection("mine", false);
     set_edit_mode("mine", true);
     toasts();
+    env.take_log();
+    // the times the source system's view is told the game changed
+    let source_told = |log: &[String]| {
+        log.iter()
+            .filter(|l| *l == "vc: FileMetadataChanged A")
+            .count()
+    };
 
     assert!(toggle_game_in_collection_named(&a, "Favorites"));
     window::flush_deferred();
     assert_eq!(md(&a, "favorite"), "true");
     assert_eq!(names(&favorites), ["A"]);
     assert_eq!(toasts(), ["Added 'A' to 'FAVORITES'"]);
+    // once (by the favorites' add), not again after the collections
+    assert_eq!(source_told(&env.take_log()), 1);
 
     // no double press
     assert!(toggle_game_in_collection_named(&a, "favorites"));
@@ -376,6 +385,8 @@ fn named_toggle_of_the_favorites_needs_one_press() {
     assert_eq!(md(&a, "favorite"), "false");
     assert!(names(&favorites).is_empty());
     assert_eq!(toasts(), ["Removed 'A' from 'FAVORITES'"]);
+    // removed: told after the collections
+    assert_eq!(source_told(&env.take_log()), 1);
     assert_eq!(get_editing_collection(), "mine");
     assert!(names(&custom("mine").system).is_empty());
     assert!(toasts().is_empty());

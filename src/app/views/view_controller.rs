@@ -1526,14 +1526,31 @@ impl ViewController {
                 let files = system
                     .get_root_folder()
                     .get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false);
+                // Not in ES (performance): without `LocalArt` (Batocera's
+                // local art), `getVideoPath()` and `getThumbnailPath()` are
+                // the `video` and `thumbnail` / `image` metadata: read in
+                // place instead of copied, the setting read once.
+                let local_art = settings::get_bool("LocalArt");
+                let has_video = |it: &FileDataRef| {
+                    if local_art {
+                        !it.get_video_path().is_empty()
+                    } else {
+                        !it.metadata.borrow().get("video").is_empty()
+                    }
+                };
+                let has_thumbnail = |it: &FileDataRef| {
+                    if local_art {
+                        !it.get_thumbnail_path().is_empty()
+                    } else {
+                        let md = it.metadata.borrow();
+                        !md.get("thumbnail").is_empty() || !md.get("image").is_empty()
+                    }
+                };
                 for it in &files {
-                    if !allow_detailed_downgrade
-                        && theme_has_video_view
-                        && !it.get_video_path().is_empty()
-                    {
+                    if !allow_detailed_downgrade && theme_has_video_view && has_video(it) {
                         selected_view_type = GameListViewType::Video;
                         break;
-                    } else if !it.get_thumbnail_path().is_empty() {
+                    } else if has_thumbnail(it) {
                         selected_view_type = GameListViewType::Detailed;
                         // Don't break out in case any subsequent files have video
                         if !theme_has_video_view {

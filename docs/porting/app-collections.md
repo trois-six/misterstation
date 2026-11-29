@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -551,6 +551,8 @@ in fakes) to:
 | `CollectionFileData` deleted on a random clash: `delete newGame` | `FileData::destroy()` (removes it from the index again) | same bookkeeping |
 | `toggleGameInCollection` runs inline | deferred to the end of the current event | re-entrancy (see above) |
 | `populateAutoCollection` calls `includeFileInAutoCollections` for every game, whose `getName() != "kodi"` looks the system's `ShowFilenames` up and copies the name | the system's `ShowFilenames` looked up once per system, the name compared in place (`FileData::has_name`, tested against `getName()`) | same games; 1.5 k instructions per game and collection: 55 M of the main thread's start-up with 20,010 games and "all games" and favorites on (wave 6, phase B) |
+| Batocera's named favorite toggle (`toggleGameInCollection`) tells the source system's view the game changed after `refreshCollectionSystems`, which already told it when the favorites collection added the game | told once: `refresh_collection_systems` returns whether it told the view, the toggle tells it only otherwise | nothing of the source system changes in between, so the second reload gave the same view; it rebuilt a whole view (display list, view-type scan, populate: estimated 0.1-0.4 s for a 20,000-game system on the DE10-Nano) |
+| `updateCollectionSystem` sorts every populated collection at each refresh (each launch, each favorite toggle) | the same sort, skipped when the list is already in order (`file_sorts::is_in_order`, see the [data model](app-data.md)) | same order; "all games" at 20,000 games is re-sorted after each launch, mostly unchanged (the sort itself, 286k comparisons: 35-50 ms estimated, saved; the keys are still built) |
 | `setInfoPopup(new GuiInfoPopup(...))` for the edit mode, add / remove, double press and creation failure messages | Batocera's notifications (toasts), same texts and durations, translated | owner's decision (see "Collection messages as Batocera's notifications") |
 
 ## Verification

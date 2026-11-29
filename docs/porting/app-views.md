@@ -4,7 +4,7 @@ title: Views (ViewController, SystemView, gamelist views, camera animations)
 description: How ES's ViewController, SystemView, IGameListView, ISimpleGameListView, Basic/Detailed/Video/GridGameListView, LaunchAnimation and MoveCameraAnimation map to MiSTerStation's Rust modules, with the re-entrancy design, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, views, viewcontroller, systemview, gamelist, animations, carousel]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: es-vc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp, title: ViewController.cpp }
   - { id: es-sv, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/SystemView.cpp, title: SystemView.cpp }
@@ -160,6 +160,7 @@ the type-dependent part of `renderCarousel`.
 | Removed views leave `mChildren` | when the last `shared_ptr` goes | when removed from the map | same children once the current view is reassigned |
 | `getCursor() == NULL` events in `goToStart` / `ISimpleGameListView::input` | "NULL" branches | not ported | the cursor is never null (a placeholder at least) |
 | `std::map` of views | keyed by pointer | vector sorted by address | same order, no allocation per lookup |
+| The automatic view type (`getGameListView`) | `getVideoPath()` and `getThumbnailPath()` of every game (two `std::string` copies, Batocera's `LocalArt` read up to four times per game), until a video is found | without `LocalArt`, the `video`, `thumbnail` and `image` metadata tested in place, the setting read once | the same answers (without local art they are those values); the scan runs at each view creation and reload, and with a theme that has a video view and a library without videos (usual on MiSTer) it reads every game: 20-40 ms at 20,000 games on the DE10-Nano (estimated), now a few ms |
 
 ## ES bugs fixed
 

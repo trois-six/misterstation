@@ -659,6 +659,43 @@ pub fn sort_by_relevance(files: &mut Vec<FileDataRef>, scores: &[i32], sort_type
     *files = sorted;
 }
 
+/// Whether sorting files of these `keys` (in this order) with
+/// [`stable_sort`] and [`key_less`], `ascending` or not as `sort_files`
+/// does, would leave them in this order. Not in ES (performance).
+///
+/// [`stable_sort`] only ever compares an element with one before it in
+/// the current order (`less(later, earlier)`), and moves one only when
+/// that is true: when no key is less than one before it, nothing moves.
+/// For keys of one kind ordered totally (strings, integers, times, play
+/// counts of games, ratings that are numbers), that is checked on each
+/// pair of neighbours; for the others (folders' play counts, which are
+/// never ordered, the system / year keys, a NaN), `false` (the caller
+/// sorts).
+pub(crate) fn is_in_order(keys: &[SortKey], ascending: bool) -> bool {
+    let Some(first) = keys.first() else {
+        return true;
+    };
+    let kind = std::mem::discriminant(first);
+    let total = keys.iter().all(|k| {
+        std::mem::discriminant(k) == kind
+            && match k {
+                SortKey::Str(_) | SortKey::Int(_) | SortKey::Time(_) => true,
+                SortKey::TimesPlayed(count) => count.is_some(),
+                SortKey::Float(f) => !f.is_nan(),
+                SortKey::SystemYear(_) | SortKey::YearSystem(_) => false,
+            }
+    });
+    // descending: `stable_sort` runs on the reversed list
+    total
+        && keys.windows(2).all(|w| {
+            if ascending {
+                !key_less(&w[1], &w[0])
+            } else {
+                !key_less(&w[0], &w[1])
+            }
+        })
+}
+
 // libstdc++ std::stable_sort ---------------------------------------------
 
 /// `_S_chunk_size`.
@@ -854,6 +891,65 @@ mod tests {
             std.sort_by_key(|e| e.0);
             assert_eq!(ours, std, "n = {n}");
         }
+    }
+
+    /// `sort_files`' order of `keys` (indices), sorted for real.
+    fn sorted_order(keys: &[SortKey], ascending: bool) -> Vec<u32> {
+        let mut order: Vec<u32> = (0..keys.len() as u32).collect();
+        if !ascending {
+            order.reverse();
+        }
+        stable_sort(&mut order, &mut |a, b| {
+            key_less(&keys[*a as usize], &keys[*b as usize])
+        });
+        if !ascending {
+            order.reverse();
+        }
+        order
+    }
+
+    /// A list `is_in_order` accepts is one the sort leaves unchanged.
+    #[test]
+    fn lists_in_order_are_the_ones_the_sort_leaves() {
+        let mut rng = StdRng::seed_from_u64(11);
+        let mut accepted = 0;
+        for n in 0..400 {
+            let len = n % 12;
+            let kind = n % 4;
+            let keys: Vec<SortKey> = (0..len)
+                .map(|_| {
+                    let v = rng.random_range(0..4);
+                    match kind {
+                        0 => SortKey::Str(["A", "B", "BB", "C"][v as usize].to_owned()),
+                        1 => SortKey::Int(v),
+                        2 => SortKey::TimesPlayed((v != 0 || len % 3 != 0).then_some(v)),
+                        _ => SortKey::Float(v as f32 / 2.0),
+                    }
+                })
+                .collect();
+            for ascending in [true, false] {
+                let identity: Vec<u32> = (0..len as u32).collect();
+                let unchanged = sorted_order(&keys, ascending) == identity;
+                if is_in_order(&keys, ascending) {
+                    accepted += 1;
+                    assert!(unchanged, "{keys:?} {ascending}");
+                } else if !matches!(kind, 2) {
+                    // keys ordered totally: refused only when the sort
+                    // moves something
+                    assert!(!unchanged, "{keys:?} {ascending}");
+                }
+            }
+        }
+        assert!(accepted > 100);
+        // never ordered: folders' play counts, NaN, mixed kinds
+        let none = [SortKey::TimesPlayed(Some(1)), SortKey::TimesPlayed(None)];
+        assert!(!is_in_order(&none, true));
+        assert!(!is_in_order(&[SortKey::Float(f32::NAN)], true));
+        assert!(!is_in_order(
+            &[SortKey::Int(1), SortKey::Str("A".into())],
+            true
+        ));
+        assert!(is_in_order(&[], false));
     }
 
     #[test]

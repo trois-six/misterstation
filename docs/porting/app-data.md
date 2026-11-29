@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -558,6 +558,21 @@ games are mixed; the tests check every sort type against the ES-style
 comparators.
 
 There is no "favorites first" sorting in ES at this commit.
+
+Not in ES (performance): a list whose keys are already in order is left
+as it is, without the sort nor its copy (`file_sorts::is_in_order`). The
+port of `stable_sort` only ever compares an element with one before it
+and moves one only when that comparison is true, so a list where no key
+is less than one before it comes back unchanged; for keys of one kind
+ordered totally (strings, integers, times, games' play counts, ratings
+that are numbers) that is checked on each pair of neighbours, and the
+other keys (folders' play counts, the system / year keys, a NaN) are
+always sorted. A test compares the check with the sort on random lists.
+The collections are sorted again after each launch and favorite toggle,
+mostly with an unchanged order ("all games" at 20,000 games: about 286k
+string comparisons over memory beyond the L2, 35-50 ms estimated on the
+DE10-Nano, saved; the keys are still built).
+
 
 ## FileFilterIndex
 
