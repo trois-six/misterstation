@@ -996,6 +996,7 @@ camera group", and the [compositor notes](../porting/mister-fpga.md),
 | Fades by the UI's opacity | not done: the frozen view as a static page, ES's fade rectangle and what is over it in the UI (30 fps at best, the owner's decision) |
 | The carousel's `fade` style, the launch zoom, menus over a frozen page | not done (the zoom needs B's bilinear page) |
 | Held keys | partly: one buffer, so the next pair's page waits until the camera leaves the current one and the layer is off while it uploads; a held carousel is drawn over pages for part of each step (to measure; two buffers need more memory than `BUF0`: B's 448 MB or a write-combined mapping) |
+| Pages drawn ahead at rest | done (decision 9, below): four slots in the cores' DDR3 (ABI 1.4), the pages of both moves drawn in the frames that present nothing |
 
 ### The census with pages (PC, 2026-11-29)
 
@@ -1039,6 +1040,46 @@ the logs for the next campaign. What stage A needs to gain on the
 carousel at native 1080p is a page ready when the move starts: drawn
 ahead (decision 9, the neighbours after a move: needs a buffer for each
 direction, more than `BUF0`) or much cheaper to draw.
+
+### Pages drawn ahead (decision 9, 2026-11-29)
+
+The owner approved drawing the neighbours' pages ahead while the screen
+rests, in the cores' DDR3, and dropped stage E's SDRAM add-on:
+
+* **The menu core, ABI 1.4**: layers may lie in `0x24000000` to
+  `0x3FFFFFFF` as well (the region rule's end moved from `0x24000000`;
+  the cores' DDR3 is free while the menu core runs, Main maps it for a
+  running core only, and the core clears it at its load: status bit
+  11). The model's bounds tests and the bench (a background read from
+  the region's end) pass; the bitstream is built with Quartus 17.0.2
+  Lite (its timing in the menu core's design notes).
+* **The slots**: four of 8 MiB at `0x24000000` on a 1.4 core whose clear
+  ended; one in `BUF0` on a 1.3 core, or while the clear runs. The
+  renderer keeps as many pages as the surface holds, the one used least
+  recently going first, and lets go the pages the surface no longer
+  holds.
+* **Drawing ahead**: at rest, the system view records the group of the
+  move to the next system, then of the move to the previous one (two
+  slots or more); Batocera's view draws the system the move brings for
+  the page only. The renderer draws the page in the frames that present
+  nothing, about 4 ms of rows a frame, written to the slot by the main
+  thread, and asks for frames until it is whole; nothing in a frame that
+  presented something (an animation), nothing more once both pages are
+  held, the work dropped as soon as the screen no longer rests, and at
+  most four pages before the camera moves again. A move then shows its
+  page from its first frame.
+* **Its idle cost**, estimated from the first board campaign's
+  measurements until the next one: 150 ns a pixel to draw and convert
+  carbon's 3840x1080 page in one piece (the conversion now in the bands:
+  about 40 ns, the board to confirm) and 20 ns to write it through
+  `/dev/mem`: 4 ms a frame is about 50 rows, so a page in about 22 still
+  frames (0.37 s at 60 Hz), both moves' pages in about 0.75 s of rest,
+  each still frame also recording the view (0.2 to 1.2 ms). The board
+  campaign measures it (the logs give each page's frames and idle
+  milliseconds).
+* **Not done**: the view controller's slides are not drawn ahead (their
+  game list is not built before the move); the carousel's `fade` style
+  and fades by the UI's opacity as before.
 
 ## What the owner must decide
 

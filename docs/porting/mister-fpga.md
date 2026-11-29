@@ -843,7 +843,8 @@ A): while a view's content moves with a camera, the core's **background
 layer** (`0x060`, used for the first time) shows it as a page, moved by
 whole pixels, and the software renderer draws only what lies above it,
 premultiplied (the prototype's path). Still frames keep the software's
-exact pixels. No RTL: ABI 1.2 as it is.
+exact pixels. No RTL beyond ABI 1.4's wider region (decision 9, below):
+a core of ABI 1.3 keeps one page in `BUF0`.
 
 * **Camera groups** (`core/renderer/pages.rs`). The views say where
   their camera is: the system view around the lowest band of its extras
@@ -866,15 +867,39 @@ exact pixels. No RTL: ABI 1.2 as it is.
 * **The page** (`upload_page`): the renderer's RGB565 pixels, 3840x1080
   or 1920x2160 at 1080p (8,294,400 bytes), written by a thread of its own
   (`page-upload`, gone with the upload) through the uncached `/dev/mem`
-  mapping into the whole of `BUF0` (`0x21801000`, 8,384,512 bytes), 16
-  rows at a time (aligned whole rows, `DeviceMap::copy_from`): about 85 ms
-  at 98 MB/s, uploads through `/dev/mem` first as the owner decided. One
-  buffer: a page is written only once no table the core may still apply
-  reads `BUF0` (`page_free`: no upload running, the last table, applied,
-  shows neither a page nor a prototype picture); the frames meanwhile are
-  drawn in software. `BUF0` is shared with prototype P's two pictures:
-  a page written there forgets them, a picture forgets the page, and a
-  picture is not written while a page is written or shown.
+  mapping, 16 rows at a time (aligned whole rows, `DeviceMap::copy_from`):
+  about 85 ms at 98 MB/s, uploads through `/dev/mem` first as the owner
+  decided. A page drawn ahead at rest (below) is written instead by the
+  renderer's thread, a few rows in each frame that presents nothing
+  (`write_page_rows`), and shows once its last rows are written.
+* **The slots** (the owner's decision 9 of 2026-11-29). On a core of ABI
+  1.4 whose clear of the cores' DDR3 ended (status bit 11), four slots
+  of 8 MiB from `0x24000000` (`page_slots`): the cores' DDR3
+  (`0x24000000` to `0x3FFFFFFF`) is free while the menu core runs (Main
+  maps it for a running core only: `ss_base`, `fpga_mem`, the network
+  mailboxes) and cleared at the core's load; ABI 1.4 lets layers lie
+  there. The 32 MiB are mapped at the first page there (device memory, no
+  RAM). A new page takes an empty slot, else the one used least recently
+  that neither the last table (until the core applied the next) nor this
+  frame shows (`free_slot`); `page_held` tells the renderer which pages
+  are still there (a core loaded since: none). Before 1.4, or while the
+  1.4 core still clears its DDR3, one slot: the whole of `BUF0`
+  (`0x21801000`, 8,384,512 bytes), shared with prototype P's two
+  pictures (a page written there forgets them, a picture forgets the
+  page, and a picture is not written while a page is written or shown);
+  the switch to the cores' DDR3 happens once the clear ended and no page
+  is written or shown in `BUF0`.
+* **Pages drawn ahead** (decision 9). While the screen is at rest, the
+  system view records the group of the page of its next move
+  (`PageSpec::ahead`): the move to the next system first, then to the
+  previous one when the surface holds two pages or more, none once both
+  are held (`renderer::page_ready`). Batocera's view, which draws only
+  the selected system at rest, draws the system the move brings for the
+  page only (`renderer::set_page_only`); the explicit page clips of the
+  views reach the page's end, so that the page of a still screen is the
+  page of the moving one. The renderer draws the page in the frames that
+  present nothing (backend notes, "Pages drawn ahead"); the move then
+  shows it from its first frame.
 * **The layer** (`show_camera_page`, `page::table`): `RGB565`, opacity
   255, nearest, `base` the screen's corner in the page (`y * stride + x *
   2`: whole pixels), the page's stride (7,680 or 3,840 bytes), the
@@ -918,8 +943,14 @@ exact pixels. No RTL: ABI 1.2 as it is.
   the views open no group when it says no. Nothing mapped, allocated or
   started before a page is made; then the upload's thread and the
   renderer's RGB565 page (8.3 MB of RAM at 1080p) for the upload's time;
-  `BUF0` (8 MB of device memory, no RAM) kept mapped while the
-  compositor is.
+  `BUF0` (8 MB of device memory, no RAM) or the four slots in the cores'
+  DDR3 (32 MiB of device memory) kept mapped while the compositor is.
+  Per rendered frame with a page layer: `page_slots` and one `page_held`
+  per page the renderer holds (the compositor's lock each). A page drawn
+  ahead takes RAM for one step's rows only (about 4 ms of drawing: 50
+  rows of 3,840 pixels, 1.1 MB), freed when it is whole; once the pages
+  of both moves are held, a still screen opens no group and asks for no
+  frame.
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
   key, 4 bytes per pixel, plus one pixel per column left of it,

@@ -3515,7 +3515,41 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   thread. Logged at the info level: each page made (its size, commands,
   milliseconds, the motion's time left), shown, left after N frames, and
   uploaded (the compositor); the perf-stats frame log has two more
-  columns, `over_page` and `page_build_us`.
+  columns, `over_page` and `page_build_us`. A page drawn ahead (below)
+  does not need this rule: it costs nothing to the motion.
+* **Pages drawn ahead** (the owner's decision 9 of 2026-11-29). A still
+  frame may carry a group for the page of the view's next move
+  (`PageSpec::ahead`, the camera on the page's first or second screen;
+  never shown in that frame). When the surface does not hold that page
+  (`Surface::page_slots`, `page_held`), once the group's first commands
+  held for two frames, the backend draws it in the frames that present
+  nothing (`Backend::page_ahead`, after the frame and its table): a
+  step of rows worth about 4 ms (`STEP_NS`, from the drawing measured on
+  the last page, and the upload's 20 ns a pixel), drawn and converted by
+  the bands as above and written to the surface by the main thread
+  (`Surface::write_page_rows`, no upload thread), and asks for the next
+  frame (`frame_elision::request`, `power_saver::wake_in(0)`) until the
+  page is whole. A frame that presented something (an animation on the
+  screen) gets no step: the idle time only. A frame without that group
+  (the camera moves, a menu opens, another view) or whose group no longer
+  starts with the page's commands drops it (`Surface::drop_page`). At
+  most four pages are drawn ahead before the camera moves over a page
+  again (`AHEAD_PAGES`), so that a page let go again and again is not
+  drawn forever. The pages held are told to the views
+  (`renderer::set_pages_ahead`, `page_ready`): once those of both moves
+  are held, a still screen opens no group, draws nothing more and asks
+  for no frame; the pages no view asks for while no group is recorded are
+  let go after `IDLE_FRAMES` rendered frames, as before. A move whose
+  group no longer starts with its page's commands (the view's content
+  changed) lets that page go, to be drawn again at rest. Logged at the
+  info level: each page drawn ahead (its size, commands, rows a frame),
+  whole (its frames, the idle milliseconds spent, the drawing's), or
+  dropped (its row, why).
+* **Page clips reach the page's end.** A clip a view places in the page
+  (`push_clip_rect_at`) reaches the page's end in page space, as ES's
+  clip quirk makes a clip starting left of the screen reach the screen's
+  end: a system's clip at rest and the same clip moving (left of the
+  screen then) give the same page.
 * **The frames over it.** While the frame's group still starts with the
   page's commands, the surface shows the page with the camera rounded to
   whole pixels (`PageLayout::offset`, `Surface::show_page`), the page's
