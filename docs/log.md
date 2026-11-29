@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-29
+* **Update**: [porting follow-ups](porting/follow-ups.md) Y12: the planned automatic update check follows the owner's decision of 2026-11-29 (on by default, can be turned off, silent offline).
 * **Update**: [decisions](research/decisions.md) "Automatic update check" (new): on by default, can be turned off, silent and non-blocking without a network; CLAUDE.md's air-gap rule lists it as an exception.
 * **Update**: [Sinden notes](porting/sinden.md) "What needs the board" and [input notes](porting/batocera-input.md) "To check on hardware": the owner's board tests with two Sindens (menus with the gun, the OSD combo, Time Crisis on the PSX core, the camera rows, the driver's download and the disabled Sinden) recorded as checked; calibration, recoil, the other cores' maps and START UPDATE's driver install left.
 * **Update**: [Batocera feature inventory](research/batocera/features.md): I12 (light guns) ported, tried on the DE10-Nano with two Sindens by the owner; I21 untested on hardware for its RECOIL row only (271 ported, 34 untested on hardware); the [porting follow-ups](porting/follow-ups.md)' hardware item follows.
