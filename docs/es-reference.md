@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself, with the official menu and with MiSTerStation's menu core), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T17:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -716,6 +716,10 @@ reference build itself does not dim the screen under menus
   pixels too low (system view). Its black background (`staticBackground`
   images) came with Batocera's system view, merged while the sweep ran;
   the figure above is with both.
+* Genre names: Batocera 43.1 shows its genre database's names ("Puzzle"
+  becomes "Puzzle-Game"); fixed after the sweep, `md_genre` and
+  `{game:genre}` show them with Batocera themes and on a Batocera
+  installation (`genres::display_genre`, views).
 
 ### Open
 
@@ -733,8 +737,6 @@ Found by the sweep, not fixed (see the porting follow-ups):
   knulli's selection bar height, iconic's backgrounds: not investigated.
 * carbon's `md_video` snapshot frame and border shader: the video work
   in progress elsewhere.
-* Genre names: Batocera 43.1 shows its genre database's names ("Puzzle"
-  becomes "Puzzle-Game").
 * With `PreloadUI` off (Batocera's default), RetroPie themes whose
   images share a file can be sized differently from ES by a pixel (the
   creation order of the views changes which size the quirk passes on).

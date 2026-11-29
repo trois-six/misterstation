@@ -2,6 +2,7 @@
 
 ## 2026-11-29
 * **Update**: [decisions](research/decisions.md) "Automatic update check" (new): on by default, can be turned off, silent and non-blocking without a network; CLAUDE.md's air-gap rule lists it as an exception.
+* **Update**: [reference comparison](es-reference.md) "Theme sweep": the genre names moved from "Open" to the fixed items (`genres::display_genre`).
 * **Update**: [overlays notes](porting/batocera-overlays.md) "Deviations": the message box's automatic icon recognizes translated YES / OK (row removed); [menu notes](porting/app-guis-menu.md): plane mode, the support file, FORMAT A DISK, OVERSCAN and PS3 controllers exist on a Batocera installation, the RetroArch menu driver and Kodi are not added.
 * **Update**: [save states and viewers notes](porting/batocera-save-states-viewers.md): the list's save-state icon (K5) is drawn by the name formatter; [RetroAchievements notes](porting/batocera-retroachievements.md): the system view's `netplay` action opens the lobby, and `on_action` runs on a mouse click of an `onclick` element.
 * **Update**: [game list GUI notes](porting/app-guis-gamelist.md) "Deliberate differences from Batocera" and [game list notes](porting/batocera-gamelist.md) "Bindings (V12)": the game menu's GAME MEDIA, SAVESTATES, ZAPAROO, GAMELIST VIEW STYLE and VIEW CUSTOMIZATION are shown (netplay and pad-to-key on a Batocera installation); the `fullName*` and gun / wheel bindings are resolved, and the `global` namespace's real answers recorded.
