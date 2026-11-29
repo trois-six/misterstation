@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and, on MiSTer, through a Main_MiSTer that supports it (else display only), with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -465,11 +465,12 @@ the game menu's GAME MEDIA has VIEW THIS GAME'S ACHIEVEMENTS
   `system_status::ip_address_connected`, the theme installer's check, as
   Batocera's `getIpAddress`), "YOU ARE NOT CONNECTED TO A NETWORK"
   instead. The other actions are Batocera's too (`navigationbar` / `back`, `search`,
-  `launch` / `open`, `random`, `prev`, `next`); `netplay` (Batocera's
-  netplay lobby) is unknown here. Nothing calls `on_action` until the
-  theme `action` property and mouse input exist (the game list's
-  `on_action` waits for the same, see the
-  [game list notes](batocera-gamelist.md)). Cost: none until an
+  `launch` / `open`, `random`, `prev`, `next`), and `netplay` opens
+  Batocera's netplay lobby (`show_netplay`) on a Batocera installation or
+  where netplay is available. `on_action` runs when the mouse (I8)
+  clicks a theme element with an `onclick` action (`mouse::run_action`),
+  as the game list's
+  (see the [game list notes](batocera-gamelist.md)). Cost: none until an
   action runs.
 
 Tests: `gui_game_options::tests::achievements_of_a_game_whose_core_is_not_compatible`,

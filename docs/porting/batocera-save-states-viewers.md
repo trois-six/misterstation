@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T10:07:57Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -243,8 +243,8 @@ MANAGER (`global.savestates`: NO `auto`, ALWAYS `1`, IF NOT EMPTY `2`)
 also on a MiSTer. No rows without save states.
 
 `system.savestates` (K5) was already a system variable; the list's
-save-state icon needs Batocera's game name formatter, not ported (see
-below).
+save-state icon is drawn by the game name formatter (V4,
+`game_name_formatter.rs`) under `ShowSaveStates`.
 
 # Media viewers
 
@@ -375,8 +375,8 @@ game has).
 * The media hook: done (`es_main::register_save_states_and_viewers`
   sends `MediaAction::Cheevos` to the achievements screen and the other
   actions to the viewers).
-* The list's save-state icon (K5, `ShowSaveStates`) needs Batocera's
-  `GameNameFormatter` glyphs (V4), not ported for any icon yet.
+* The list's save-state icon (K5, `ShowSaveStates`): done with the game
+  name formatter (V4, `game_name_formatter.rs`).
 
 # Verification
 

@@ -2,6 +2,7 @@
 
 ## 2026-11-29
 * **Update**: [decisions](research/decisions.md) "Automatic update check" (new): on by default, can be turned off, silent and non-blocking without a network; CLAUDE.md's air-gap rule lists it as an exception.
+* **Update**: [save states and viewers notes](porting/batocera-save-states-viewers.md): the list's save-state icon (K5) is drawn by the name formatter; [RetroAchievements notes](porting/batocera-retroachievements.md): the system view's `netplay` action opens the lobby, and `on_action` runs on a mouse click of an `onclick` element.
 * **Update**: [game list GUI notes](porting/app-guis-gamelist.md) "Deliberate differences from Batocera" and [game list notes](porting/batocera-gamelist.md) "Bindings (V12)": the game menu's GAME MEDIA, SAVESTATES, ZAPAROO, GAMELIST VIEW STYLE and VIEW CUSTOMIZATION are shown (netplay and pad-to-key on a Batocera installation); the `fullName*` and gun / wheel bindings are resolved, and the `global` namespace's real answers recorded.
 * **Update**: [data model notes](porting/app-data.md) "Gamelist tools": hidden systems exist (D28), but the tools do not skip them as Batocera's do; the gap added to the [porting follow-ups](porting/follow-ups.md).
 * **Update**: [data notes](porting/batocera-data.md): the genre filter, the per-genre collections and the shown genre names use the genre ids (it said the filter did not).
