@@ -1985,6 +1985,63 @@ fn half_size_frames_leave_the_border_to_the_surface() {
     }
 }
 
+/// Batocera's UI shrunk inside the border (I13, the renderer's screen
+/// margin): the slide is recorded inside the margin, the border around it
+/// on the whole screen. Nothing of the UI lies on the border; the
+/// half-size frame shown is the shrunk UI halved (the border left to the
+/// surface), repainted whole or in parts, for borders of odd and even
+/// widths. (The scaled slide's edges are not on whole pixels: a half-size
+/// pixel samples the point `2h + 1`, the full-size pixel `2h + 1.5`, so
+/// the two frames may differ along those edges.)
+#[test]
+#[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
+fn half_size_frames_of_the_ui_shrunk_inside_the_border() {
+    let _lock = crate::core::test_lock::lock();
+    for t in [4, 5, 7] {
+        let screen = Screen::new(true, true).with_border();
+        let mut b = backend(&screen);
+        let mut prev = DisplayList::new();
+        let inside = Rect::new(t, t, W - 2 * t, H - 2 * t);
+        let (iw, ih) = ((W - 2 * t) / 2, (H - 2 * t) / 2);
+        let mut halves = 0;
+        for i in 0..10 {
+            let ui = crate::core::renderer::margin::record_inside(
+                &slide(-40.0 + 6.0 * i as f32),
+                W,
+                H,
+                t,
+            );
+            assert!(ui.len() >= 2, "border {t}, frame {i}");
+            for (c, _) in ui.iter() {
+                assert_eq!(c.bounds.intersect(&inside), c.bounds);
+                assert_eq!(c.clip.intersect(&inside), c.clip);
+            }
+            let list = with_border(ui.to_draw_cmds(), t);
+            let mut halved = DisplayList::new();
+            halve(&list, &mut halved, Some(inside));
+            let want = crate::core::renderer::software::rasterize(&halved, iw, ih);
+            b.render_list(&list, &prev, false);
+            prev = list;
+            let s = screen.shown.borrow();
+            if !b.half_frames_shown().1 || !s.half_on_display {
+                continue;
+            }
+            halves += 1;
+            assert_eq!(s.half_size, (iw, ih), "border {t}");
+            for hy in 0..ih {
+                for hx in 0..iw {
+                    assert_eq!(
+                        s.half[(hy * iw + hx) as usize] & 0x00FF_FFFF,
+                        want[(hy * iw + hx) as usize] & 0x00FF_FFFF,
+                        "border {t}, frame {i}, pixel {hx}, {hy}"
+                    );
+                }
+            }
+        }
+        assert!(halves >= 3, "border {t}: {halves} half-size frames");
+    }
+}
+
 /// The motion ends: the full-size frame has the border drawn in it, as
 /// without half-size frames, and the one after a change of the border
 /// repaints the whole half-size frame.

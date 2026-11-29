@@ -295,9 +295,10 @@ enum Event {
 
 /// Draws [`moments`] with the cache and without it, frame by frame,
 /// within a border of `border` pixels (a Sinden's, the inside at an odd
-/// offset), and compares the frames (the full-size frame, the half-size
-/// one when it is shown); returns the cache's stats.
-fn compare(border: Option<i32>, bands: (i32, u64)) -> (usize, usize, u64, u64) {
+/// offset; with `shrunk`, the scene recorded inside it as Batocera's
+/// screen margin shrinks the UI), and compares the frames (the full-size
+/// frame, the half-size one when it is shown); returns the cache's stats.
+fn compare(border: Option<i32>, shrunk: bool, bands: (i32, u64)) -> (usize, usize, u64, u64) {
     let _lock = crate::core::test_lock::lock();
     let mut scene = Scene::new();
     let shows = || {
@@ -325,7 +326,10 @@ fn compare(border: Option<i32>, bands: (i32, u64)) -> (usize, usize, u64, u64) {
                 scene.tinted = image(f as u32, (149, 135), false, &overlay_alpha);
             }
         }
-        let list = scene.list(m, border);
+        let mut list = scene.list(m, border);
+        if let (Some(t), true) = (border, shrunk) {
+            list = crate::core::renderer::margin::record_inside(&list, W, H, t);
+        }
         on.render_list(&list, &prev, false);
         off.render_list(&list, &prev, false);
         assert_eq!(on.half_frames_shown(), off.half_frames_shown(), "frame {f}");
@@ -360,7 +364,8 @@ const ROWS: u64 = 120 + 66 + 67 + 55 + 65;
 #[test]
 fn kept_averages_draw_what_the_box_filter_draws() {
     // one thread, the default bands
-    let (bytes, kept, fills, reads) = compare(None, (super::super::band_rows(W / 2), u64::MAX));
+    let (bytes, kept, fills, reads) =
+        compare(None, false, (super::super::band_rows(W / 2), u64::MAX));
     // the five images, then the overlay updated, the tinted image
     // replaced, the opaque one moved by an odd pixel twice, the clip moved
     // twice
@@ -375,7 +380,7 @@ fn kept_averages_draw_what_the_box_filter_draws() {
 #[test]
 fn kept_averages_draw_what_the_box_filter_draws_in_bands_on_two_threads() {
     // bands of 7 rows, the helper thread drawing every repaint
-    let (_, _, fills, reads) = compare(None, (7, 0));
+    let (_, _, fills, reads) = compare(None, false, (7, 0));
     assert!(
         fills >= 11 && reads > 30 * ROWS,
         "{fills} fills, {reads} reads"
@@ -386,11 +391,26 @@ fn kept_averages_draw_what_the_box_filter_draws_in_bands_on_two_threads() {
 fn kept_averages_draw_what_the_box_filter_draws_inside_a_border() {
     // the inside of a 5-pixel border: every image samples pairs of the
     // other parity
-    let (_, _, fills, reads) = compare(Some(5), (super::super::band_rows(W / 2), u64::MAX));
+    let (_, _, fills, reads) = compare(Some(5), false, (super::super::band_rows(W / 2), u64::MAX));
     assert!(
         fills >= 11 && reads > 20 * ROWS,
         "{fills} fills, {reads} reads"
     );
+}
+
+/// Batocera's UI shrunk inside the border (I13): the images are drawn
+/// scaled into the inside, never at the box filter's weight 128, so no
+/// averages are kept (the parity rule is never reached) and the frames are
+/// the box filter's, for borders of odd and even widths, on one thread and
+/// in bands on two.
+#[test]
+fn nothing_is_kept_for_images_shrunk_inside_a_border() {
+    for t in [4, 5] {
+        for bands in [(super::super::band_rows(W / 2), u64::MAX), (7, 0)] {
+            let (bytes, kept, fills, reads) = compare(Some(t), true, bands);
+            assert_eq!((bytes, kept, fills, reads), (0, 0, 0, 0), "border {t}");
+        }
+    }
 }
 
 /// A cache fed half-size lists directly: `n` still 960x540 images with

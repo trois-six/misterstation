@@ -305,6 +305,12 @@ fn moments() -> Vec<Moment> {
 /// compares the frames (the full-size frame, the half-size one when it is
 /// shown); returns the cache's (bytes, hits, fills).
 fn compare(half: bool, bands: Option<(i32, u64)>) -> (usize, u64, u64) {
+    compare_inside(half, bands, None)
+}
+
+/// [`compare`], the scene recorded inside a screen margin of `margin`
+/// pixels (Batocera's UI shrunk inside a Sinden border) when one is given.
+fn compare_inside(half: bool, bands: Option<(i32, u64)>, margin: Option<i32>) -> (usize, u64, u64) {
     let _lock = crate::core::test_lock::lock();
     let scene = Scene::new();
     let mut on = SoftwareBackend::new(W, H, Box::new(Shows { half }));
@@ -319,7 +325,10 @@ fn compare(half: bool, bands: Option<(i32, u64)>) -> (usize, u64, u64) {
             let data = texels(f as u32, 96, 48, &sprite(96, 48));
             scene.logo.update(0, 0, 96, 48, &data);
         }
-        let list = scene.list(m);
+        let mut list = scene.list(m);
+        if let Some(t) = margin {
+            list = crate::core::renderer::margin::record_inside(&list, W, H, t);
+        }
         on.render_list(&list, &prev, false);
         off.render_list(&list, &prev, false);
         assert_eq!(on.half_frames_shown(), off.half_frames_shown(), "frame {f}");
@@ -361,6 +370,20 @@ fn kept_sources_draw_what_the_stepped_loop_draws_in_bands_on_two_threads() {
     for half in [false, true] {
         let (_, hits, fills) = compare(half, Some((7, 0)));
         assert!(hits > 0 && fills > 0, "{hits} hits, {fills} fills");
+    }
+}
+
+/// Batocera's UI shrunk inside a Sinden border (I13): every picture is
+/// drawn scaled into the inside; the sources kept still draw what the
+/// stepped loop draws, at both sizes, for margins of odd and even widths.
+#[test]
+fn kept_sources_draw_what_the_stepped_loop_draws_inside_a_screen_margin() {
+    for (t, half) in [(4, false), (5, true), (7, false)] {
+        let (_, hits, fills) = compare_inside(half, Some((band_rows(), u64::MAX)), Some(t));
+        assert!(
+            hits > 0 && fills > 0,
+            "margin {t}: {hits} hits, {fills} fills"
+        );
     }
 }
 
