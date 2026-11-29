@@ -12,9 +12,19 @@ models what each stage of the layered composition leaves to the CPU.
 
 Usage:
 
-  layer_census.py run [--jobs N] [--transitions slide,fade] [THEME...]
+  layer_census.py run [--jobs N] [--transitions slide,fade] [--pages MS] [THEME...]
   layer_census.py analyze [THEME...]   # target/layer-census/results.json
   layer_census.py report               # summary.{json,md}: per theme, screen and stage
+  layer_census.py pages [THEME...]     # pages.{json,md}: the runs with stage A's pages
+
+`run --pages MS` runs the build with stage A's camera pages
+(`MISTERSTATION_PERF_PAGES=MS`: a page layer simulated on the PC, each
+upload taking MS milliseconds, 85 for the menu core's `/dev/mem` copy of a
+3840x1080 page) into target/layer-census/runs-pages; `pages` reports, per
+theme and screen, the frames drawn over a page, the pages made and the
+CPU work the frames left (the census's board model of what the renderer
+still drew), next to the same screens of the runs without pages
+(results.json) when they were analyzed.
 
 Runs go to target/layer-census/runs/THEME/TRANSITION. The themes are the
 sweep's (`theme_sweep.py fetch` first) plus RetroPie's carbon; the home
@@ -118,9 +128,9 @@ def ms_bin():
     return Path(os.environ.get("MISTERSTATION_BIN", ROOT / "target" / "release" / "misterstation"))
 
 
-def run_one(theme, transition):
+def run_one(theme, transition, pages=None):
     _, dialect, _, _ = ts.theme_entry(theme)
-    out = OUT / "runs" / theme / transition
+    out = OUT / ("runs-pages" if pages is not None else "runs") / theme / transition
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -136,6 +146,8 @@ def run_one(theme, transition):
                XMODIFIERS="@im=none", HOME=str(home), LANG="C.UTF-8", LANGUAGE="",
                LC_ALL="C.UTF-8", MISTERSTATION_PERF_LOG=str(out / "frames.tsv"),
                MISTERSTATION_PERF_TIMERS="1", MISTERSTATION_PERF_CENSUS=str(out / "census.tsv"))
+    if pages is not None:
+        env["MISTERSTATION_PERF_PAGES"] = str(pages)
     cmd = [str(ms_bin()), "--home", str(home), "--windowed", "--resolution", str(W), str(H),
            "--no-splash", "--video", "sdl", "--renderer", "software"]
     marks = []
@@ -197,7 +209,7 @@ def cmd_run(args):
     for n in names:
         ts.fetch(n)
     ts.gen_home()
-    jobs = [(n, tr) for n in names for tr in args.transitions.split(",")]
+    jobs = [(n, tr, args.pages) for n in names for tr in args.transitions.split(",")]
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         for f in [pool.submit(run_one, *j) for j in jobs]:
             f.result()
@@ -286,7 +298,11 @@ def parse_census(path):
                 continue
             v = line.rstrip("\n").split("\t")
             if v[0] == "F":
-                cur = {"n": int(v[1]), "t": int(v[2]), "key": int(v[4]), "cmds": []}
+                # (census v2: the page shown under the frame, the pixels of
+                # a page made in it)
+                cur = {"n": int(v[1]), "t": int(v[2]), "key": int(v[4]), "cmds": [],
+                       "page": len(v) > 6 and v[6] != "-",
+                       "made": int(v[7]) if len(v) > 7 else 0}
                 frames.append(cur)
                 continue
             if cur is None or len(v) < 30:
@@ -922,7 +938,9 @@ def analyze_run(d):
                 counts[x["cls"]] = counts.get(x["cls"], 0) + 1
                 paths[c.path] = paths.get(c.path, 0) + c.area()
             st = {s: stage_model(cur, ch, prev, removed, s) for s in STAGES}
-            per.append({"t": frames[k]["t"], "cmds": len(cur), "counts": counts, "areas": areas,
+            per.append({"t": frames[k]["t"], "page": frames[k]["page"],
+                        "page_prev": frames[k - 1]["page"], "made": frames[k]["made"],
+                        "cmds": len(cur), "counts": counts, "areas": areas,
                         "paths": paths, "cams": [list(c) for c in cams],
                         "removed": len(removed), "stages": st})
         res[name] = {"frames": per, "log": [
@@ -1104,6 +1122,71 @@ def cmd_report(args):
     print(f"wrote {OUT / 'summary.md'}")
 
 
+# A page made in a frame: its pixels drawn by the frame's loops (an image a
+# pixel, two threads) and turned into RGB565 (2 ns a pixel, one thread).
+PAGE_NS_PER_PX = NS_PER_PX["image"] / THREADS + 2.0
+UI565_LINE = UI_LINE + PAGE565_LINE
+
+
+def pages_ms(f):
+    """The board milliseconds of a frame of a run with pages: what the
+    renderer drew (the census's model of its list, which lacks the
+    commands a page showed), the whole screen when the page came or went
+    (the alpha changes everywhere), and a page made in it."""
+    r = f["stages"]["today"]
+    drawn, dirty = r["drawn"], r["cpu_dirty"]
+    if f["page"] != f["page_prev"]:
+        drawn = dict(f["paths"])
+        dirty = W * H
+    read = mbps(UI565_LINE if f["page"] else UI_LINE)
+    return board_ms(drawn, dirty, read) + f["made"] * PAGE_NS_PER_PX / 1e6
+
+
+def summarize_pages(ph, name):
+    moving = {id(f) for f in motion_frames(ph, name)}
+    fr = [f for f in ph["frames"] if id(f) in moving or f["page"] or f["made"]]
+    if not fr:
+        return {"n": 0}
+    ms = [pages_ms(f) for f in fr]
+    return {"n": len(fr), "paged": sum(1 for f in fr if f["page"]),
+            "made": sum(1 for f in fr if f["made"]),
+            "ms_p50": round(pct(ms, 0.5), 1), "ms_p90": round(pct(ms, 0.9), 1),
+            "fps_p90": fps_of(pct(ms, 0.9)),
+            "drawn_p50": pct([f["stages"]["today"]["cpu_drawn"] for f in fr], 0.5)}
+
+
+def cmd_pages(args):
+    names = args.themes or [t[0] for t in ts.THEMES]
+    before = json.loads((OUT / "summary.json").read_text()) if (OUT / "summary.json").exists() else {}
+    out, lines = {}, []
+    for n in names:
+        for tr in ("slide", "fade"):
+            d = OUT / "runs-pages" / n / tr
+            if not (d / "census.tsv").exists():
+                continue
+            print(f"analyzing {n} {tr} (pages)", flush=True)
+            for name, ph in analyze_run(d).items():
+                s = summarize_pages(ph, name)
+                out.setdefault(n, {}).setdefault(tr, {})[name] = s
+                b = before.get(n, {}).get(tr, {}).get(name, {})
+                today = b.get("today", {})
+                a = b.get("A", {})
+                was = f"{today['ms_p90']} ({today['fps_p90']:g})" if today else "-"
+                model = f"{a['ms_p90']} ({a['fps_p90']:g})" if a else "-"
+                if not s["n"]:
+                    lines.append(f"| {n} | {tr} | {name} | 0 | | | | {was} | {model} |")
+                    continue
+                lines.append(f"| {n} | {tr} | {name} | {s['n']} | {s['paged']} | {s['made']} | "
+                             f"{s['drawn_p50'] / 1e6:.2f} | {s['ms_p50']} / {s['ms_p90']} "
+                             f"({s['fps_p90']:g}) | {was} | {model} |")
+    (OUT / "pages.json").write_text(json.dumps(out, indent=1))
+    hdr = ("| Theme | Tr. | Screen | Frames | Over a page | Pages made | CPU Mpx p50 | "
+           "ms p50 / p90 (fps) | Without pages: ms p90 (fps) | Census A model |\n|"
+           + "---|" * 10)
+    (OUT / "pages.md").write_text(hdr + "\n" + "\n".join(lines) + "\n")
+    print(f"wrote {OUT / 'pages.md'}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1111,11 +1194,16 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("--jobs", type=int, default=2)
     r.add_argument("--transitions", default="slide,fade")
+    r.add_argument("--pages", type=int, default=None,
+                   help="stage A's pages, simulated: an upload's milliseconds")
     r.add_argument("themes", nargs="*")
+    pg = sub.add_parser("pages")
+    pg.add_argument("themes", nargs="*")
     a = sub.add_parser("analyze")
     a.add_argument("themes", nargs="*")
     args = ap.parse_args()
-    {"run": cmd_run, "analyze": cmd_analyze, "report": cmd_report}[args.cmd](args)
+    {"run": cmd_run, "analyze": cmd_analyze, "report": cmd_report,
+     "pages": cmd_pages}[args.cmd](args)
 
 
 if __name__ == "__main__":
