@@ -3965,3 +3965,39 @@ msgstr "Sans l'écran en vue pendant ce temps, le pistolet ne le cherche plus qu
 # machine translation, to review
 msgid "NEEDS DRIVER {}"
 msgstr "NÉCESSITE LE PILOTE {}"
+
+# machine translation, to review
+msgid "NOT IN THE UPDATE FOLDER, LEFT AS THEY ARE:\n{}"
+msgstr "ABSENTS DU DOSSIER DE MISE À JOUR, LAISSÉS TELS QUELS :\n{}"
+
+# machine translation, to review
+msgid "MISTERSTATION {} IS INSTALLED: IT RUNS FROM THE NEXT START."
+msgstr "MISTERSTATION {} EST INSTALLÉ : IL SERA UTILISÉ AU PROCHAIN DÉMARRAGE."
+
+# machine translation, to review
+msgid "YOUR ES_SYSTEMS.CFG WAS KEPT: THE RELEASE'S IS ES_SYSTEMS.CFG.NEW."
+msgstr "VOTRE ES_SYSTEMS.CFG A ÉTÉ CONSERVÉ : CELUI DE LA VERSION EST ES_SYSTEMS.CFG.NEW."
+
+# machine translation, to review
+msgid "MISTERSTATION WAS NOT UPDATED:\n{}"
+msgstr "MISTERSTATION N'A PAS ÉTÉ MIS À JOUR :\n{}"
+
+# machine translation, to review
+msgid "FROM A MISTERSTATION-OFFLINE-UPDATE FOLDER ON THE SD CARD OR A USB DRIVE, WITHOUT THE NETWORK"
+msgstr "DEPUIS UN DOSSIER MISTERSTATION-OFFLINE-UPDATE SUR LA CARTE SD OU UNE CLÉ USB, SANS RÉSEAU"
+
+# machine translation, to review
+msgid "USB DRIVE {}"
+msgstr "CLÉ USB {}"
+
+# machine translation, to review
+msgid "NOTHING FOR THIS MISTER: NO DATABASE OF DOWNLOADER.INI, NO RELEASE"
+msgstr "RIEN POUR CE MISTER : AUCUNE BASE DE DOWNLOADER.INI, AUCUNE VERSION"
+
+# machine translation, to review
+msgid "NO UPDATE FOLDER FOUND"
+msgstr "AUCUN DOSSIER DE MISE À JOUR TROUVÉ"
+
+# machine translation, to review
+msgid "COPY A MISTERSTATION-OFFLINE-UPDATE FOLDER TO THE SD CARD OR A USB DRIVE"
+msgstr "COPIEZ UN DOSSIER MISTERSTATION-OFFLINE-UPDATE SUR LA CARTE SD OU UNE CLÉ USB"

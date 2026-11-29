@@ -404,6 +404,9 @@ msgstr "סורק בלו-טות'"
 msgid "Searching for devices..."
 msgstr "מחפש התקנים"
 
+msgid "UPDATE AVAILABLE"
+msgstr "עדכון זמין"
+
 msgid "CANCEL"
 msgstr "ביטול"
 
@@ -1134,6 +1137,9 @@ msgstr "בטוח?"
 msgid "SHUTDOWN SYSTEM"
 msgstr "כיבוי "
 
+msgid "HARDWARE"
+msgstr "חומרה"
+
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "הזן את הקוד בכדי לשחרר את הנעילה"
 
@@ -1845,9 +1851,6 @@ msgstr "משופר"
 #. Batocera 43.1: instant
 msgid "INSTANT"
 msgstr "מיידי"
-
-msgid "HARDWARE"
-msgstr "חומרה"
 
 msgid "ADVANCED"
 msgstr "מתקדם"

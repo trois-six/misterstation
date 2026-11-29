@@ -519,6 +519,9 @@ msgstr "ĐANG QUÉT BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Đang tìm thiết bị..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "BẢN CẬP NHẬT CÓ SẴN"
+
 msgid "CANCEL"
 msgstr "HUỶ"
 
@@ -733,6 +736,9 @@ msgstr "BỘ SƯU TẬP TRÒ CHƠI TÙY CHỈNH"
 msgid "CONTROLLER SETTINGS"
 msgstr "CÀI ĐẶT BỘ ĐIỀU KHIỂN"
 
+msgid "SINDEN GUN SETTINGS"
+msgstr "CÀI ĐẶT SÚNG SINDEN"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "CÀI ĐẶT BỘ ĐIỀU KHIỂN & BLUETOOTH"
 
@@ -746,9 +752,6 @@ msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
 msgstr ""
 "BẠN SẼ LẬP BẢN ĐỒ PHÍM. BẢN ĐỒ DỰA TRÊN VỊ TRÍ CỦA PHÍM, KHÔNG PHẢI NHÃN VẬT LÝ CỦA NÓ. NẾU BẠN KHÔNG CÓ PHÍM ĐẶC BIỆT CHO PHÍM NÓNG, HÃY SỬ DỤNG PHÍM CHỌN. BỎ QUA TẤT CẢ CÁC PHÍM/STICKS BẠN KHÔNG CÓ BẰNG CÁCH GIỮ PHÍM BẤT KỲ. NHẤN PHÍM HƯỚNG NAM ĐỂ XÁC NHẬN KHI HOÀN TẤT."
-
-msgid "SINDEN GUN SETTINGS"
-msgstr "CÀI ĐẶT SÚNG SINDEN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
@@ -1593,6 +1596,9 @@ msgstr "TẮT NGUỒN"
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "CHỨC NĂNG NÀY BỊ VÔ HIỆU HÓA TRONG KHI TRÌNH LẤY DỮ LIỆU ĐANG CHẠY"
+
+msgid "HARDWARE"
+msgstr "PHẦN CỨNG"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "NHẬP MÃ ĐỂ MỞ KHÓA"
@@ -2839,9 +2845,6 @@ msgstr "NGAY LẬP TỨC"
 msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr ""
 "Giảm mức tiêu thụ điện năng khi không hoạt động (hữu ích cho thiết bị cầm tay)."
-
-msgid "HARDWARE"
-msgstr "PHẦN CỨNG"
 
 msgid "ADVANCED"
 msgstr "NÂNG CAO"

@@ -357,6 +357,9 @@ msgstr "SGANIO'R BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Chwilio am rheolyddion..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "DIWEDDARIAD AR GAEL"
+
 msgid "CANCEL"
 msgstr "CANSLO"
 
@@ -1066,6 +1069,9 @@ msgstr "CAU LAWR SYSTEM GO IAWN?"
 msgid "SHUTDOWN SYSTEM"
 msgstr "CAU LAWR SYSTEM"
 
+msgid "HARDWARE"
+msgstr "CALEDWEDD"
+
 msgid "GAME LAUNCH TRANSITION"
 msgstr "TRAWSNEWIDIAD LANSIO GÊM"
 
@@ -1665,9 +1671,6 @@ msgstr "GWELL"
 #. Batocera 43.1: instant
 msgid "INSTANT"
 msgstr "amrantiad"
-
-msgid "HARDWARE"
-msgstr "CALEDWEDD"
 
 msgid "ADVANCED"
 msgstr "UWCH"

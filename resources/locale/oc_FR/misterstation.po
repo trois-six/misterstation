@@ -362,6 +362,9 @@ msgstr "SCAN. BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Recrca de manetas..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "MESA A JORN DISPONIBLA"
+
 msgid "CANCEL"
 msgstr "ANULLAR"
 
@@ -845,6 +848,9 @@ msgstr "ATUDAR PER DE BON ?"
 msgid "SHUTDOWN SYSTEM"
 msgstr "ATUDAR LO SISTÈMA"
 
+msgid "HARDWARE"
+msgstr "MATERIAL"
+
 msgid "TOOLS"
 msgstr "AISINAS"
 
@@ -1178,9 +1184,6 @@ msgstr "AUTRE"
 
 msgid "UPDATE INSTALLED CONTENT"
 msgstr "ACTUALIZAR CONTENGUT INSTALLAT"
-
-msgid "HARDWARE"
-msgstr "MATERIAL"
 
 msgid "ADVANCED"
 msgstr "AVANÇAT"

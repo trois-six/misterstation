@@ -803,6 +803,9 @@ msgstr ""
 msgid "CONTROLLER SETTINGS"
 msgstr ""
 
+msgid "SINDEN GUN SETTINGS"
+msgstr ""
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr ""
 
@@ -820,22 +823,7 @@ msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
 msgstr ""
 
-msgid "SINDEN GUN SETTINGS"
-msgstr ""
-
 msgid "NAVIGATE THE MENUS WITH A LIGHT GUN"
-msgstr ""
-
-msgid "SINDEN DRIVER"
-msgstr ""
-
-msgid "AIMED-AWAY DELAY"
-msgstr ""
-
-msgid "Without the screen in sight for this long, the gun looks for it four times a second only, to spare the CPU."
-msgstr ""
-
-msgid "NEEDS DRIVER {}"
 msgstr ""
 
 msgid "BLUETOOTH"
@@ -986,6 +974,16 @@ msgid "QUIET GUN"
 msgstr ""
 
 msgid "QUIET MACHINE GUN"
+msgstr ""
+
+msgid "AIMED-AWAY DELAY"
+msgstr ""
+
+msgid ""
+"Without the screen in sight for this long, the gun looks for it four times a second only, to spare the CPU."
+msgstr ""
+
+msgid "NEEDS DRIVER {}"
 msgstr ""
 
 msgid "MAIN_MISTER MAPPINGS"
@@ -1946,6 +1944,9 @@ msgid "SHUTDOWN SYSTEM"
 msgstr ""
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
+msgstr ""
+
+msgid "HARDWARE"
 msgstr ""
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
@@ -3166,6 +3167,9 @@ msgstr ""
 msgid "UPDATER IS ALREADY RUNNING"
 msgstr ""
 
+msgid "START LOCAL MEDIA UPDATE"
+msgstr ""
+
 msgid "VERSION"
 msgstr ""
 
@@ -3517,9 +3521,6 @@ msgstr ""
 msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr ""
 
-msgid "HARDWARE"
-msgstr ""
-
 msgid "ADVANCED"
 msgstr ""
 
@@ -3704,6 +3705,9 @@ msgid ""
 "UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
 "UPGRADING COULD BREAK YOUR SYSTEM.\n"
 "DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+
+msgid "REALLY UPDATE FROM LOCAL MEDIA?"
 msgstr ""
 
 msgid "UPDATING {}"
@@ -5892,16 +5896,49 @@ msgid ""
 msgstr ""
 
 msgid ""
+"NOT IN THE UPDATE FOLDER, LEFT AS THEY ARE:\n"
+"{}"
+msgstr ""
+
+msgid "MISTERSTATION {} IS INSTALLED: IT RUNS FROM THE NEXT START."
+msgstr ""
+
+msgid "YOUR ES_SYSTEMS.CFG WAS KEPT: THE RELEASE'S IS ES_SYSTEMS.CFG.NEW."
+msgstr ""
+
+msgid "RESTART MISTER NOW?"
+msgstr ""
+
+msgid ""
+"MISTERSTATION WAS NOT UPDATED:\n"
+"{}"
+msgstr ""
+
+msgid ""
 "LINUX {} IS AVAILABLE (INSTALLED: {}).\n"
 "SEE THE LINUX UPDATE?"
 msgstr ""
 
 msgid ""
-"MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\n"
-"RESTART NOW?"
+"FROM A MISTERSTATION-OFFLINE-UPDATE FOLDER ON THE SD CARD OR A USB DRIVE, WITHOUT THE NETWORK"
 msgstr ""
 
-msgid "RESTART MISTER NOW?"
+msgid "USB DRIVE {}"
+msgstr ""
+
+msgid "NOTHING FOR THIS MISTER: NO DATABASE OF DOWNLOADER.INI, NO RELEASE"
+msgstr ""
+
+msgid "NO UPDATE FOLDER FOUND"
+msgstr ""
+
+msgid ""
+"COPY A MISTERSTATION-OFFLINE-UPDATE FOLDER TO THE SD CARD OR A USB DRIVE"
+msgstr ""
+
+msgid ""
+"MAIN_MISTER OR ITS MENU WAS UPDATED: MISTER MUST RESTART BEFORE A GAME CAN START.\n"
+"RESTART NOW?"
 msgstr ""
 
 msgid "NOT MET"
@@ -6113,27 +6150,6 @@ msgid ""
 "ESCAPE CLEARS. ANOTHER CONTROLLER CANCELS."
 msgstr ""
 
-msgid ""
-"SINDEN LIGHTGUN: ITS CAMERA DRIVER IS NOT INSTALLED. ADD ITS DATABASE IN UPDATES > OPTIONAL DATABASES, THEN START UPDATE"
-msgstr ""
-
-msgid ""
-"SINDEN LIGHTGUN: NO CAMERA DRIVER FOR THIS LINUX KERNEL YET. IT COMES WITH A LATER UPDATE"
-msgstr ""
-
-msgid ""
-"SINDEN LIGHTGUN: THE INSTALLED CAMERA DRIVER DOES NOT MATCH THIS KERNEL, NOTHING WAS LOADED"
-msgstr ""
-
-msgid "SINDEN LIGHTGUN: CANNOT LOAD THE CAMERA DRIVER"
-msgstr ""
-
-msgid "SINDEN LIGHTGUN: CAMERA DRIVER LOADED"
-msgstr ""
-
-msgid "SINDEN LIGHTGUN: DRIVER INSTALLED"
-msgstr ""
-
 msgid "{} DATABASES"
 msgstr ""
 
@@ -6299,6 +6315,12 @@ msgstr ""
 msgid ""
 "CALIBRATING GUN\n"
 "Fire on targets to calibrate"
+msgstr ""
+
+msgid "SINDEN LIGHTGUN: DRIVER INSTALLED"
+msgstr ""
+
+msgid "SINDEN LIGHTGUN: CAMERA DRIVER LOADED"
 msgstr ""
 
 msgid "SCREEN READER ENABLED"

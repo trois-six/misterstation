@@ -590,6 +590,9 @@ msgstr "BLUETOOTH СКАНИРОВАНИЕ"
 msgid "Searching for devices..."
 msgstr "Поиск устройств..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "ДОСТУПНО ОБНОВЛЕНИЕ"
+
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
@@ -883,6 +886,9 @@ msgstr "ДИНАМИЧЕСКИЕ КОЛЛЕКЦИИ ИГР"
 msgid "CONTROLLER SETTINGS"
 msgstr "НАСТРОЙКИ КОНТРОЛЛЕРА"
 
+msgid "SINDEN GUN SETTINGS"
+msgstr "НАСТРОЙКИ SINDEN GUN"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "НАСТРОЙКИ КОНТРОЛЛЕРОВ И УСТРОЙСТВ"
 
@@ -901,9 +907,6 @@ msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
 msgstr ""
 "ВЫ СОБИРАЕТЕСЬ НАСТРОИТЬ КОНТРОЛЛЕР. НАЗНАЧАЙТЕ КНОПКИ ПО ИХ РАСПОЛОЖЕНИЮ, А НЕ ПО НАДПИСЯМ НА НИХ. ЕСЛИ У ВАС НЕТ ОТДЕЛЬНОЙ КНОПКИ ДЛЯ ХОТКЕЯ, ИСПОЛЬЗУЙТЕ КНОПКУ SELECT. ПРОПУСТИТЕ ВСЕ КНОПКИ/СТИКИ, КОТОРЫХ У ВАС НЕТ, УДЕРЖИВАЯ ЛЮБУЮ КНОПКУ. ПО ЗАВЕРШЕНИИ НАЖМИТЕ ВОСТОЧНУЮ КНОПКУ ДЛЯ ПОДТВЕРЖДЕНИЯ."
-
-msgid "SINDEN GUN SETTINGS"
-msgstr "НАСТРОЙКИ SINDEN GUN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
@@ -2079,6 +2082,9 @@ msgstr "ВЫКЛЮЧИТЬ СИСТЕМУ"
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "ЭТА ФУНКЦИЯ ОТКЛЮЧЕНА ВО ВРЕМЯ СКАНИРОВАНИЯ"
+
+msgid "HARDWARE"
+msgstr "ЖЕЛЕЗО"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ВВЕДИТЕ КОД ДЛЯ РАЗБЛОКИРОВКИ"
@@ -3282,6 +3288,9 @@ msgstr "ЗАПУСТИТЬ ОБНОВЛЕНИЕ"
 msgid "UPDATER IS ALREADY RUNNING"
 msgstr "ОБНОВЛЕНИЕ УЖЕ ЗАПУЩЕНО"
 
+msgid "START LOCAL MEDIA UPDATE"
+msgstr "ЗАПУСТИТЬ ОБНОВЛЕНИЕ ЛОКАЛЬНЫХ МЕДИА"
+
 msgid "VERSION"
 msgstr "ВЕРСИЯ"
 
@@ -3615,9 +3624,6 @@ msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr ""
 "Снижает энергопотребление в режиме ожидания (полезно для портативных уст-в)."
 
-msgid "HARDWARE"
-msgstr "ЖЕЛЕЗО"
-
 msgid "ADVANCED"
 msgstr "ДОПОЛНИТЕЛЬНО"
 
@@ -3809,6 +3815,9 @@ msgstr ""
 "ОБНАРУЖЕНЫ НЕОФИЦИАЛЬНЫЕ МОДИФИКАЦИИ СИСТЕМЫ.\n"
 "ОБНОВЛЕНИЕ МОЖЕТ СЛОМАТЬ ВАШУ СИСТЕМУ.\n"
 "ХОТИТЕ ЛИ ВЫ ОБНОВИТЬСЯ ДО ВЕРСИИ {}?"
+
+msgid "REALLY UPDATE FROM LOCAL MEDIA?"
+msgstr "ОБНОВИТЬ ЛОКАЛЬНЫЕ МЕДИА?"
 
 #. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"
@@ -5950,6 +5959,9 @@ msgstr ""
 "ОБНОВЛЕНИЕ УСТАНОВЛЕНО НЕ ПОЛНОСТЬЮ:\n"
 "{}"
 
+msgid "RESTART MISTER NOW?"
+msgstr "ПЕРЕЗАГРУЗИТЬ MISTER СЕЙЧАС?"
+
 msgid ""
 "LINUX {} IS AVAILABLE (INSTALLED: {}).\n"
 "SEE THE LINUX UPDATE?"
@@ -5963,9 +5975,6 @@ msgid ""
 msgstr ""
 "MAIN_MISTER ИЛИ ЕГО МЕНЮ ОБНОВЛЕНЫ: MISTER НУЖНО ПЕРЕЗАГРУЗИТЬ ПЕРЕД ЗАПУСКОМ ИГРЫ.\n"
 "ПЕРЕЗАГРУЗИТЬ СЕЙЧАС?"
-
-msgid "RESTART MISTER NOW?"
-msgstr "ПЕРЕЗАГРУЗИТЬ MISTER СЕЙЧАС?"
 
 msgid "NOT MET"
 msgstr "НЕ ВЫПОЛНЕНО"

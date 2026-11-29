@@ -539,6 +539,9 @@ msgstr "بحث بلوتوث"
 msgid "Searching for devices..."
 msgstr "...البحث عن وحدة تحكم"
 
+msgid "UPDATE AVAILABLE"
+msgstr "يوجد تحديث متوفر"
+
 msgid "NFC"
 msgstr "NFC"
 
@@ -784,6 +787,9 @@ msgstr "مجموعات ألعاب مخصصه"
 msgid "CONTROLLER SETTINGS"
 msgstr "خصائص وحدة التحكم"
 
+msgid "SINDEN GUN SETTINGS"
+msgstr "إعدادات مسدس سِينْدِن"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "إعدادات وحدات التحكم"
 
@@ -797,9 +803,6 @@ msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
 msgstr ""
 "ستقوم بتعديل لوحة التحكم. تلك التعديلات تعتمد على مكان الزر، ليس الاسم المكتوب عليه. إن لم يكن لديك زر خاص بزر الاختصار، استعمل الزر (SELECT). لتخطي (الأزرار) / (عصيان اللعب) التي ليست لديك اضغط مطولاً على اي زر. اضغط على زر الأسفل (الجنوب) للتأكيد عندما تنتهي من التعديل."
-
-msgid "SINDEN GUN SETTINGS"
-msgstr "إعدادات مسدس سِينْدِن"
 
 msgid "BLUETOOTH"
 msgstr "بلوتوث"
@@ -1799,6 +1802,9 @@ msgstr "إيقاف تشغيل النظام"
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "الوظيفة معطلة حينما يكون الجالِب شغّالا"
+
+msgid "HARDWARE"
+msgstr "العتاد"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "أدخل الكود الآن لكي للفتح"
@@ -2892,6 +2898,9 @@ msgstr "بدء التحديث"
 msgid "UPDATER IS ALREADY RUNNING"
 msgstr "التحديث شغال مسبقا"
 
+msgid "START LOCAL MEDIA UPDATE"
+msgstr "بدء التحديث من الوسائط المحلية"
+
 msgid "VERSION"
 msgstr "الإصدار"
 
@@ -3223,9 +3232,6 @@ msgstr "فوري"
 msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr "يخفض استهلاك الطاقة حين خمول النظام (مفيد للأجهزة المحمولة اليدوية)"
 
-msgid "HARDWARE"
-msgstr "العتاد"
-
 msgid "ADVANCED"
 msgstr "متقدم"
 
@@ -3415,6 +3421,9 @@ msgstr ""
 "تم اكتشاف تعديلات غير رسمية.\n"
 "قد يؤدي التحديث الى خسارة النظام الحالي\n"
 "؟ {} أترغب حقا في التحديث للنسخة"
+
+msgid "REALLY UPDATE FROM LOCAL MEDIA?"
+msgstr "هل تريد التحديث من الوسائط المحلية حقًا؟"
 
 #. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"

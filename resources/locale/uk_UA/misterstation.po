@@ -418,6 +418,9 @@ msgstr "BLUETOOTH СКАНУВАННЯ"
 msgid "Searching for devices..."
 msgstr "Пошук контролерів..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "ДОСТУПНЕ ОНОВЛЕННЯ"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ЗАПИШІТЬ NFC-МІТКУ ДЛЯ ЦІЄЇ ГРИ"
 
@@ -1237,6 +1240,9 @@ msgstr "ВИМКНУТИ СИСТЕМУ"
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "ЦЯ ФУНКЦІЯ ВИМКНЕНА ДОКИ ПРАЦЮЄ СКРАПЕР"
 
+msgid "HARDWARE"
+msgstr "ЗАЛІЗО"
+
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ВВЕДІТЬ КОД ЩОБ РОЗБЛОКУВАТИ"
 
@@ -1981,9 +1987,6 @@ msgstr "РАЗГОРНУТИЙ"
 #. Batocera 43.1: instant
 msgid "INSTANT"
 msgstr "миттєво"
-
-msgid "HARDWARE"
-msgstr "ЗАЛІЗО"
 
 msgid "ADVANCED"
 msgstr "РОЗШИРЕННІ"

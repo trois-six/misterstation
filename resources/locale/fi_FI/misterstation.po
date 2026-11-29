@@ -405,6 +405,9 @@ msgstr "BLUETOOTH-SKANNAUS KÄYNNISSÄ"
 msgid "Searching for devices..."
 msgstr "Etsitään laitteita..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "PÄIVITYS SAATAVILLA"
+
 msgid "CANCEL"
 msgstr "TAKAISIN"
 
@@ -1278,6 +1281,9 @@ msgstr "SAMMUTA JÄRJESTELMÄ"
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "TÄMÄ TOIMINTO ON POIS KÄYTÖSTÄ, KUN TIEDON ETSINTÄ ON KÄYNNISSÄ"
+
+msgid "HARDWARE"
+msgstr "LAITTEISTO"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "AVATAKSESI, SYÖTÄ KOODI NYT"
@@ -2156,9 +2162,6 @@ msgstr "VÄLITTÖMÄSTI"
 
 msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr "Vähentää virrankulutusta tarpeen mukaan (hyödyllinen käsikonsoleille)."
-
-msgid "HARDWARE"
-msgstr "LAITTEISTO"
 
 msgid "ADVANCED"
 msgstr "EDISTYNYT"

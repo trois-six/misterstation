@@ -587,6 +587,9 @@ msgstr "블루투스 검색"
 msgid "Searching for devices..."
 msgstr "장치를 검색 중..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "업데이트 가능"
+
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
@@ -880,6 +883,9 @@ msgstr "다이나믹 게임 컬렉션"
 msgid "CONTROLLER SETTINGS"
 msgstr "컨트롤러 설정"
 
+msgid "SINDEN GUN SETTINGS"
+msgstr "신덴 건 설정"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "컨트롤러 & 블루투스 설정"
 
@@ -898,9 +904,6 @@ msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
 msgstr ""
 "컨트롤러를 매핑합니다. 버튼에 적힌 이름이 아니라 버튼의 위치를 기준으로 매핑하세요. 단축키 전용 버튼이 없으면 SELECT 버튼을 사용하세요. 없는 버튼/스틱은 아무 버튼이나 길게 눌러 건너뛰세요. 완료되면 오른쪽 버튼을 눌러 확인하세요."
-
-msgid "SINDEN GUN SETTINGS"
-msgstr "신덴 건 설정"
 
 msgid "BLUETOOTH"
 msgstr "블루투스"
@@ -2067,6 +2070,9 @@ msgstr "시스템 종료"
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "스크레퍼가 실행되는 동안에는 이 기능이 비활성화됩니다"
+
+msgid "HARDWARE"
+msgstr "하드웨어"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "지금 코드를 입력하여 잠금 해제"
@@ -3265,6 +3271,9 @@ msgstr "업데이트 시작"
 msgid "UPDATER IS ALREADY RUNNING"
 msgstr "업데이트가 이미 실행 중"
 
+msgid "START LOCAL MEDIA UPDATE"
+msgstr "로컬 미디어 업데이트 시작"
+
 msgid "VERSION"
 msgstr "버전"
 
@@ -3599,9 +3608,6 @@ msgstr "즉시"
 msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr "동작 중이 아닐때 전원 소모를 감소시킵니다. (휴대기기에 유용)"
 
-msgid "HARDWARE"
-msgstr "하드웨어"
-
 msgid "ADVANCED"
 msgstr "고급"
 
@@ -3788,6 +3794,9 @@ msgstr ""
 "비공식 시스템 수정이 감지되었습니다.\n"
 "업그레이드하면 시스템이 손상될 수 있습니다.\n"
 "버전 {}로 업데이트 할까요?"
+
+msgid "REALLY UPDATE FROM LOCAL MEDIA?"
+msgstr "정말 로컬 미디어에서 업데이트인가요?"
 
 #. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"
@@ -5916,6 +5925,9 @@ msgstr ""
 "업데이트에서 일부 항목을 설치할 수 없음:\n"
 "{}"
 
+msgid "RESTART MISTER NOW?"
+msgstr "지금 MISTER를 다시 시작할까요?"
+
 msgid ""
 "LINUX {} IS AVAILABLE (INSTALLED: {}).\n"
 "SEE THE LINUX UPDATE?"
@@ -5929,9 +5941,6 @@ msgid ""
 msgstr ""
 "MAIN_MISTER 또는 메뉴가 업데이트되었습니다: 게임을 시작하려면 먼저 MISTER를 다시 시작해야 합니다.\n"
 "지금 다시 시작할까요?"
-
-msgid "RESTART MISTER NOW?"
-msgstr "지금 MISTER를 다시 시작할까요?"
 
 msgid "NOT MET"
 msgstr "충족되지 않음"

@@ -471,6 +471,9 @@ msgstr "ΑΝΙΧΝΕΥΣΗ BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Αναζητηση για συσκευες..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "ΔΙΑΘΕΣΙΜΗ ΑΝΑΒΑΘΜΙΣΗ"
+
 msgid "CANCEL"
 msgstr "ΑΚΥΡΩΣΗ"
 
@@ -1422,6 +1425,9 @@ msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΣΗ ΣΥΣΤΗΜΑΤΟΣ"
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "ΑΥΤΗ Η ΕΠΙΛΟΓΗ ΕΙΝΑΙ ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΗ ΟΤΑΝ ΤΡΕΧΕΙ Ο SCRAPER"
+
+msgid "HARDWARE"
+msgstr "ΥΛΙΚΟ"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ΠΛΗΚΤΡΟΛΟΓΗΣΤΕ ΚΩΔΙΚΟ ΓΙΑ ΞΕΚΛΕΙΔΩΜΑ"
@@ -2415,9 +2421,6 @@ msgstr "ΣΤΙΓΜΙΑΙΟ"
 msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr ""
 "Μειωνει την κατανάλωση ενεργειας οταν ειναι σε αδρανεια (χρησιμο για handhelds)."
-
-msgid "HARDWARE"
-msgstr "ΥΛΙΚΟ"
 
 msgid "ADVANCED"
 msgstr "ΠΡΟΧΩΡΗΜΕΝΟΣ"

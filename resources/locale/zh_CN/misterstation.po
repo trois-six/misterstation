@@ -587,6 +587,9 @@ msgstr "正在扫描蓝牙设备"
 msgid "Searching for devices..."
 msgstr "正在搜索设备..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "发现可用更新"
+
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
@@ -880,6 +883,9 @@ msgstr "动态游戏合辑"
 msgid "CONTROLLER SETTINGS"
 msgstr "手柄按键设置"
 
+msgid "SINDEN GUN SETTINGS"
+msgstr "SINDEN枪设置"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "手柄和蓝牙设置"
 
@@ -900,9 +906,6 @@ msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
 msgstr ""
 "即将为手柄设置按键映射。请按照按键的位置而非其上的标识进行映射。如果没有专用的热键按钮，请使用 SELECT 键。按住任意按键可跳过你没有的按键/摇杆。完成后按东侧按键确认。"
-
-msgid "SINDEN GUN SETTINGS"
-msgstr "SINDEN枪设置"
 
 msgid "BLUETOOTH"
 msgstr "蓝牙"
@@ -2071,6 +2074,9 @@ msgstr "关机"
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "抓取器运行时此功能被禁用"
+
+msgid "HARDWARE"
+msgstr "硬件"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "请输入解锁密码"
@@ -3269,6 +3275,9 @@ msgstr "开始更新"
 msgid "UPDATER IS ALREADY RUNNING"
 msgstr "更新程序已经运行"
 
+msgid "START LOCAL MEDIA UPDATE"
+msgstr "启动本地媒体更新"
+
 msgid "VERSION"
 msgstr "版本"
 
@@ -3603,9 +3612,6 @@ msgstr "实时"
 msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr "减少空闲时的功耗（对移动设备很有用）。"
 
-msgid "HARDWARE"
-msgstr "硬件"
-
 msgid "ADVANCED"
 msgstr "高级设置选项"
 
@@ -3792,6 +3798,9 @@ msgstr ""
 "检测到此版本为非官方系统。\n"
 "升级可能会破坏您的系统。\n"
 "您想把版本更新到 {} 吗?"
+
+msgid "REALLY UPDATE FROM LOCAL MEDIA?"
+msgstr "确定从本地介质更新？"
 
 #. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"
@@ -5919,6 +5928,9 @@ msgstr ""
 "更新未能安装全部内容：\n"
 "{}"
 
+msgid "RESTART MISTER NOW?"
+msgstr "立即重启 MISTER？"
+
 msgid ""
 "LINUX {} IS AVAILABLE (INSTALLED: {}).\n"
 "SEE THE LINUX UPDATE?"
@@ -5932,9 +5944,6 @@ msgid ""
 msgstr ""
 "MAIN_MISTER 或其菜单已更新：MISTER 必须重启后才能启动游戏。\n"
 "立即重启？"
-
-msgid "RESTART MISTER NOW?"
-msgstr "立即重启 MISTER？"
 
 msgid "NOT MET"
 msgstr "未通过"

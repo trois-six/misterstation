@@ -536,6 +536,9 @@ msgstr "Prehľadávam Bluetooth"
 msgid "Searching for devices..."
 msgstr "Hľadám zariadenia..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "Je dostupná aktualizácia"
+
 msgid "NFC"
 msgstr "NFC"
 
@@ -781,6 +784,9 @@ msgstr "Vlastné herné kolekcie"
 msgid "CONTROLLER SETTINGS"
 msgstr "Nastavenia ovládača"
 
+msgid "SINDEN GUN SETTINGS"
+msgstr "Nastavenia zbrane Sinden"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "Nastavenia ovládača a bluetooth"
 
@@ -794,9 +800,6 @@ msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
 msgstr ""
 "Idete namapovať ovládač. Mapujte podľa polohy tlačidiel, nie podľa fycizkého popisu. Ak nemáte osobitné tlačidlo pre HotKey, použite tlačidlo Select. Preskočte všetky tlačidlá a páčky, ktoré nemáte podržadním nejakého tlačidla. Stlačte južné tlačidlo na potvrdenie, až skončíte."
-
-msgid "SINDEN GUN SETTINGS"
-msgstr "Nastavenia zbrane Sinden"
 
 msgid "BLUETOOTH"
 msgstr "Bluetooth"
@@ -1791,6 +1794,9 @@ msgstr "Vypnúť systém"
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "Táto funkcia je nedostupná počas behu vyhľadávača"
+
+msgid "HARDWARE"
+msgstr "Hardvér"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "Zadajte teraz kód na odomknutie"
@@ -3206,9 +3212,6 @@ msgstr "Okamžité"
 
 msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr "Zníži spotrebu energie pri nečinnosti (vhodné pre prenosné konzoly)."
-
-msgid "HARDWARE"
-msgstr "Hardvér"
 
 msgid "ADVANCED"
 msgstr "Pokročilé"

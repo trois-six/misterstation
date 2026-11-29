@@ -513,6 +513,9 @@ msgstr "搜尋藍牙裝置"
 msgid "Searching for devices..."
 msgstr "搜尋遊戲控制器..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "有可用的更新"
+
 msgid "CANCEL"
 msgstr "取消"
 
@@ -727,6 +730,9 @@ msgstr "自定義遊戲合輯"
 msgid "CONTROLLER SETTINGS"
 msgstr "控制器設定"
 
+msgid "SINDEN GUN SETTINGS"
+msgstr "SINDEN 光線槍設定"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "控制器與藍牙設定"
 
@@ -740,9 +746,6 @@ msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
 msgstr ""
 "您即將要設定控制器按鍵對映。 按鍵對映將以超任遊戲控制器的按鈕位置做為參照，而並非它的實體標示。 如果您沒有專門的按鈕可指派為「熱鍵」， 請將它指派給「選擇鍵」。 長按任意按鈕可跳過您無法指派的按鍵。 完成時按南功能鍵確認。"
-
-msgid "SINDEN GUN SETTINGS"
-msgstr "SINDEN 光線槍設定"
 
 msgid "BLUETOOTH"
 msgstr "藍牙"
@@ -1593,6 +1596,9 @@ msgstr "系統關機"
 
 msgid "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgstr "這項功能在搜刮器執行時是停用的"
+
+msgid "HARDWARE"
+msgstr "硬體"
 
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "現在輸入代碼來解鎖"
@@ -2854,9 +2860,6 @@ msgstr "立即"
 
 msgid "Reduces power consumption when idle (useful for handhelds)."
 msgstr "在閒置時減少電力消耗（對掌機很有用）。"
-
-msgid "HARDWARE"
-msgstr "硬體"
 
 msgid "ADVANCED"
 msgstr "進階設定"
