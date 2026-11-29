@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-29
+* **Update**: [video notes](porting/core-video.md) "Static FFmpeg": FFmpeg is configured with `--disable-iconv` (musl's `iconv` and its CVE-2026-6042 out of the binary).
 * **Update**: [video notes](porting/core-video.md) and [Development](development.md): the static FFmpeg is 9.0.3 (bounds fixes in `mov`, `mpegts`, `swscale` and frame threading backported over 9.0.2).
 * **Update**: [installation notes](porting/batocera-installation.md): the Wi-Fi key of `batocera-wifi enable` is logged as `<redacted>`; `es_settings.cfg` is written with mode 0600 while it holds a password or a token.
 * **Update**: [scrapers notes](porting/app-scrapers.md) "Credentials": every log line printing a URL hides its credentials (`core::utils::redact::url`).

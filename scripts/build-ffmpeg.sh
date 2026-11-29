@@ -149,6 +149,7 @@ cd "$src"
   $arch_flags \
   --disable-runtime-cpudetect \
   --disable-autodetect \
+  --disable-iconv \
   --disable-programs \
   --disable-doc \
   --disable-debug \
