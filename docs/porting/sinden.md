@@ -4,7 +4,7 @@ title: "Sinden light gun driver"
 description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the Sinden without its driver or camera modules (air-gapped: disabled, one warning, a fetch tried once per plug), the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:45:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: service, resource: https://github.com/trois-six/sinden-ui/blob/master/README.md, title: "sinden-ui README (the driver's service and its configuration)" }
   - { id: releasing, resource: https://github.com/trois-six/sinden-ui/blob/master/driver.lock, title: "sinden-ui driver.lock (the driver's released binaries)" }
@@ -230,7 +230,7 @@ by that one place:
 
 | Behaviour | Gated how |
 |---|---|
-| the border (`render_borders`, the renderer's and the compositor's `FrameBorder`, the full-size border around half-size frames) | `has_sinden()` reads the listed guns |
+| the border (`render_borders`, the renderer's and the compositor's `FrameBorder`, the full-size border around half-size frames) and the UI shrunk inside it (`border_margin`, the renderer's screen margin) | `has_sinden()` reads the listed guns |
 | the crosshair, the pointer, the trigger and d-pad navigation | the gun is not in `guns` |
 | NAVIGATE THE MENUS WITH A LIGHT GUN | shown only with `gun_count() > 0` |
 | SINDEN GUN SETTINGS and AIMED-AWAY DELAY | the entry is shown only with `has_sinden()`: **hidden**, as with no Sinden (the evidence: the entry's condition in `gui_controllers_settings.rs`; the former SINDEN DRIVER: NOT INSTALLED row could then never be seen and is removed) |
@@ -593,6 +593,51 @@ without the network (the commands run over ssh by the integrator):
    somehow loaded (`/sys/module/uvcvideo`): the driver runs; note how it
    behaves when its camera cannot be opened (the gun's `stopped` state and
    error, or an exit and the restarts) and the log lines.
+
+### The UI inside the border on the board
+
+Batocera's UI shrunk inside the border (I13, see the
+[Batocera input notes](batocera-input.md#the-ui-inside-the-border)[^batocera-input]),
+with a Sinden plugged on the MiSTer, MiSTerStation running at 1080p
+(the menu core), `--debug`:
+
+1. **Medium border (the default)**: the white border is 39 pixels wide on
+   the four sides; the whole UI (system view, game list, the main menu,
+   a message box, the help bar, the clock) is inside it, scaled (the
+   carousel, the texts and the background a little smaller, nothing cut
+   at the edges); the camera's capture (the driver's debug image or
+   `sinden-driver --status`) still finds the border; the crosshair goes
+   to the screen's edges, over the border.
+2. **Shots**: aim at a menu row near each corner of the main menu and
+   fire: the row under the crosshair is selected and confirmed (a switch
+   toggles); aim at a help prompt: its action runs; aim at the border:
+   the selected row is confirmed (`gun_menu_shot`). In the system view,
+   aim at a carousel logo away from the center: the view goes to it.
+   Drag the volume slider of SOUND SETTINGS with the trigger held: the
+   knob stays under the crosshair.
+3. **Sizes and ratio**: CONTROLLER SETTINGS > SINDEN GUN SETTINGS, BORDER
+   SIZE THIN (20 pixels) and BIG (20 black + 39 white), BORDER RATIO 4:3
+   (the UI squeezed into the 4:3 frame's inside, black bars on the
+   sides): the UI follows at once, the shots still hit what is aimed at.
+4. **Modes**: BORDER MODE HIDDEN and IN GAME ONLY: no border and the UI on
+   the whole screen, as without a gun; NORMAL again: shrunk again. Unplug
+   the gun: the UI goes back to the whole screen in the next frame;
+   replug: shrunk again.
+5. **Screensaver**: let it start (dim, black, slideshow, video): no
+   border and the screensaver on the whole screen; a shot or a button
+   ends it and the UI is shrunk again.
+6. **Motion**: hold Right in the system view: the half-size frames keep
+   the border sharp at the full size (the core's background) and the UI
+   inside it; `perf-stats` shows the frame rate (30 fps before this
+   change with the border drawn over the whole UI) and the pixel loops;
+   note both, and the idle CPU of the system view, in the
+   [native backend notes](backend-native.md).
+7. **Menu with a blurred background** (a theme with a `fadeShader`, or
+   carbon's `menuShader`): the blurred frozen screen behind the menu is
+   the shrunk UI at its place (not shrunk a second time), the border
+   around it.
+8. A video in a game list (the FPGA's video layer): the video is inside
+   its frame, shrunk with the UI.
 
 ## Open questions
 

@@ -1,6 +1,10 @@
 # Directory Update Log
 
 ## 2026-11-29
+* **Update**: [Batocera input notes](porting/batocera-input.md) "The UI inside the border" (new): Batocera's `setScreenMargin` ported (I13): the whole UI is laid out on the screen and drawn scaled into the Sinden border's inside (the renderer's screen margin: matrices, scissors, screen effects; every backend gets the list in pixels), the border and the crosshairs on the whole screen, the hit tests mapped as Batocera's `getScreenRect(..., viewPort = true)` so a gun's shot hits what is drawn where it aims; Batocera bugs fixed (the margin of the previous frame, the menu shaders shrunk twice, the `screenshader` area, the slider's drag, the rotation); the tests, the deviations, nothing left in "Not done".
+* **Update**: [Sinden notes](porting/sinden.md) "The UI inside the border on the board" (new): the board steps with a Sinden plugged; the gating table lists the screen margin.
+* **Update**: [native backend notes](porting/backend-native.md): the screen margin in the software renderer (half-size frames, the box, source and layer caches, the FPGA background layer), the box cache's parity inside a border.
+* **Update**: [Batocera feature inventory](research/batocera/features.md): I13 from partial to untested on hardware (Input: 1 partial, 2 untested; in all 277 ported, 27 partial, 37 untested on hardware)..
 * **Update**: the Sinden driver's specification (`research/sinden/`) moved to the driver's own private repository; the [Sinden notes](porting/sinden.md) and the [updater notes](porting/mister-system-update.md) link sinden-ui's README and `driver.lock` instead of the private repository; the board campaign citations no longer name git-ignored notes.
 * **Update**: [decisions](research/decisions.md) "FreeType's security fixes" (new): FreeType 2.13.2 kept with its CVE fixes backported.
 * **Update**: [porting follow-ups](porting/follow-ups.md) Y12: the planned automatic update check follows the owner's decision of 2026-11-29 (on by default, can be turned off, silent offline).

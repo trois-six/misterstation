@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -415,10 +415,99 @@ Gaps (need Batocera's daemons, not reproduced):
 `controllers.guns.bordersmode` is `hidden` or `gameonly` (or always with
 `force`): an outer black and an inner white (or red, green, blue) frame,
 thin (1 %), medium (2 %) or big (1 % + 2 % of the screen width), over a
-4:3 area or the full width. It returns the margin Batocera shrinks the UI
-by (`Renderer::setScreenMargin`). The mode is cached (read at the scan
-and when the menu changes it); the other keys are read only while the
-border is drawn.
+4:3 area or the full width. The mode is cached (read at the scan and when
+the menu changes it); the other keys are read only while the border is
+drawn.
+
+### The UI inside the border
+
+Batocera shrinks the whole UI inside the border[^b-window]: after the
+border, `renderSindenBorders` calls `Renderer::setScreenMargin(offset +
+outer + inner, outer + inner)`, which keeps the screen's projection and
+sets the GL viewport to the screen less that margin on each side. The UI
+is therefore **scaled**, not cropped or moved: laid out on the whole
+screen as without a border and shown in the border's inside, scaled by
+`dx = (width - 2 * marginX) / width` across and `dy` down (anisotropic
+with the 4:3 ratio, whose horizontal margin is larger), every scissor
+mapped by `screenToviewport` (the same scale and offset, truncated to
+integers). The margin stays set between frames; the border itself and the
+crosshairs are drawn at `setScreenMargin(0, 0)`, on the whole screen.
+
+Here (`src/core/renderer/margin.rs`, `renderer::set_screen_margin`):
+
+* **Window** (`window_impl::render`): `gun_manager::border_margin` decides
+  at the frame's start whether the border is drawn (the same rule) and
+  gives its margin; the window sets it before drawing the GUIs, so the
+  views, the menus, the popups, the help bar, the FPS box, the clock and
+  indicators, the notifications, the screensaver's fade, the `screen`
+  extras, the volume box and the calibration screen are inside it;
+  `render_borders` draws the border at margin 0 and sets the margin back;
+  the crosshairs and the pointer the window draws are at margin 0. Under
+  the screensaver (no border) the margin is 0. The margin stays set after
+  the frame, so the hit tests between frames see it.
+* **Renderer**: the vertices are recorded in the screen's pixels, so the
+  scale and offset are folded into the matrix the vertices are transformed
+  by (`Viewport::map_matrix`: GL's viewport transform `x * w / W + vx`
+  is that product), the scissor of each clip rectangle is Batocera's
+  `screenToviewport` kept inside the viewport (GL clips every primitive to
+  the viewport), and the scissor with no clip rectangle is the viewport.
+  Every backend (software, GL, GLES, Vulkan) gets the same list, already
+  in pixels: no backend has a viewport of its own (see the
+  [native backend notes](backend-native.md)). `current_matrix` returns the
+  layout's matrix (a component reading it back and setting it again is
+  not scaled twice); offscreen recording (text glows, shader passes) has
+  no margin; screen effects (`screenshader`) cover the pixels showing
+  their rectangle; the FPGA compositor's video placement and the
+  scanlines of `scanlines.glsl` (screen rows, as `gl_FragCoord`) are
+  computed in pixels (`renderer::screen_transform`,
+  `renderer::in_screen_pixels`).
+* **Input**: the gun's position, the mouse and touch stay in the screen's
+  pixels (Batocera's); the hit tests compare them with the rectangles
+  where the margin shows the components (`mouse::screen_rect`, Batocera's
+  `getScreenRect(..., viewPort = true)`), so a shot hits what is drawn
+  where the gun aims, a row of a menu as an element of a view
+  (`gun_menu_shot` keeps its rule: a shot on no element of a menu
+  confirms the selected row). The help bar's own test keeps Batocera's
+  mix of the mapped rectangle and the screen's height. Drags (lists,
+  grids, carousels, the image viewer) move by the pointer's pixels, as
+  Batocera's: inside a margin the content follows the pointer about 4 %
+  faster (a harmless quirk kept).
+* **Free when unused**: without a border, `border_margin` is the one test
+  it was in `render_borders`, `set_screen_margin(0, 0)` returns at its
+  first comparison, and the renderer adds one branch per `set_matrix`,
+  `push_clip_rect` and `pop_clip_rect` (the margin's `Option`); the
+  frames are bit for bit the same (tests below). With a border: no
+  allocation, the matrix product once per `set_matrix`; the software
+  renderer draws every picture scaled (no 1:1 copies: the backgrounds,
+  the fonts and the images are resampled, as Batocera's GPU does), see
+  the costs in the [native backend notes](backend-native.md).
+
+Batocera bugs fixed (classified as deviations):
+
+* The margin is the frame's own: Batocera set it after the GUIs, for the
+  next frame, so the frame where the border appeared had the UI on the
+  whole screen under it and the one where it went away the UI shrunk
+  without a border.
+* The frozen screen behind the menus (`fadeShader`) and a menu frame's
+  `menuShader` were read back in pixels and drawn back through the
+  viewport, shrunk a second time (and the `menuShader` read the frame's
+  place as laid out, not where it is shown): they are read and drawn in
+  the screen's pixels.
+* A `screenshader` covered the component's rectangle as laid out (its
+  `getScreenRect` without the viewport): it covers the pixels showing it.
+* The slider's knob, dragged, compared the pointer's pixel with the
+  line's place as laid out (the knob ran away from the pointer): the
+  pointer is taken back to the layout (`mouse::layout_point`).
+* Batocera's `setScreenMargin` ignores `ScreenRotate` (its viewport is
+  the unrotated one): the margin is applied on the screen before the
+  rotation.
+* Batocera maps scissors and hit rectangles only when both margins are
+  non-zero; the border always gives both, the mapping is applied for any
+  margin.
+
+Not done: omxplayer (ES's Raspberry Pi player, no Batocera counterpart)
+places its video window from the layout when the video starts, not inside
+the margin.
 
 ## Input configuration and device detection (I9, I10)
 
@@ -710,6 +799,10 @@ three small reads), dropped when closed.
 | Image viewer: a grid of the pages (a drag scrolls them, the wheel and a click on the shown page as the grid's) | the viewer shows one page: a drag across half the screen turns a page, the wheel turns one per notch, a click without a drag zooms (OK) | the viewer is a single picture here |
 | Slider: the value is `min + t * max` | `min + t * (max - min)` | Batocera bug fixed: past the range for a slider not starting at 0 |
 | Slider: the knob, once under the pointer, stays "hot" (`mIsKnobHot` never cleared) | follows the pointer | Batocera bug fixed |
+| Sinden border: the screen margin set after the GUIs, for the next frame | the frame's own margin, set before the GUIs | Batocera bug fixed: a frame of the UI at the wrong size when the border appears or goes |
+| Sinden border: `fadeShader`, `menuShader` and `screenshader` areas read or drawn as laid out, through the viewport | in the screen's pixels showing them | Batocera bug fixed: shrunk twice, or off the drawn frame |
+| Sinden border: the slider's drag compares the pointer's pixel with the layout | the pointer taken back to the layout | Batocera bug fixed |
+| Sinden border: the margin's viewport ignores `ScreenRotate` | applied before the rotation | Batocera bug fixed |
 | Tab bar: the release compares the tab with the hover it has just cleared, so no OK follows | kept | Batocera quirk kept: A on a tab bar does nothing anyway |
 | `DebugMouse` is a static setting | a runtime flag of `core::mouse` | it is never saved (Batocera's "don't save" list); ES's files stay unchanged |
 
@@ -770,14 +863,10 @@ descriptor in the main loop's `poll`. While moving, one hit test of the
 top GUI per frame (the views: every component of the loaded views, as
 Batocera; a few microseconds per hundred components on the PC).
 
-## Not done (deferred)
-
-* **UI shrunk inside the Sinden border**: needs a screen margin in the
-  renderer (`Renderer::setScreenMargin`); `render_borders` returns it.
-
 ## Left to other files
 
-All done: `window_impl::render` draws the gun borders
+All done: `window_impl::render` sets the screen margin
+(`gun_manager::border_margin`), draws the gun borders
 (`gun_manager::render_borders`) and overlays
 (`gun_manager::render_overlays`); the evdev source's `inotify_detect`
 calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
@@ -797,6 +886,25 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   unknown pads, players sorted by USB parent, wheels and battery (fake
   sysfs tree), gun and mouse configurations; `sdl_mapping` names and
   database lines; `sysfs` properties, parents and battery.
+* The UI inside the Sinden border (I13): `renderer::margin` (the scale,
+  the inside and Batocera's rectangle mapping for margins of odd and even
+  widths and the 4:3 frame's; the frames without a margin, or after one,
+  bit for bit the ones before, with ES's and Batocera's rendering; every
+  vertex, scissor and bound of a scene inside the margin, nothing drawn
+  outside it; the layout's matrix read back, offscreen lists, screen
+  effects, the margin kept over the frames and dropped by a new screen),
+  `window_impl::sinden_tests` (the GUI and the help bar inside thin,
+  medium, big and 4:3 borders of a 1280x720 screen, the border's eight
+  rectangles on the whole screen, the frame after the border bit for bit
+  the frame before it, no margin with `gameonly`),
+  `gun_manager::the_ui_margin_is_the_border_s_inside` (13, 26, 39, 186 x
+  26 and 173 x 13 at 1280x720, 20, 39, 59 at 1920x1080; none under the
+  screensaver or without a gun), `mouse` (the hit rectangles where the
+  margin shows them for margins of 13, 26, 39, the border hitting
+  nothing, the layout's point of a pixel; a gun's shot at the drawn place
+  of an element runs its action, at its laid-out place misses), the
+  half-size frames, the box cache and the source cache with the scene
+  recorded inside a margin ([native backend notes](backend-native.md)).
 * `gun_manager`: event decoding, crosshair timeout and calibration,
   border geometry and modes, colors, and the scan of a fake udev tree
   with fake devices (startup without toast, plug with toast, inputs,
@@ -864,7 +972,8 @@ families, the changes made after that run).
 
 * A gun on MiSTer Linux: a Sinden found by its USB ids, crosshair
   latency with the reader thread, the Sinden border with the software
-  renderer; the other families of the table are known from the sources
+  renderer and the UI shrunk inside it (the steps in the
+  [Sinden notes](sinden.md#the-ui-inside-the-border-on-the-board)); the other families of the table are known from the sources
   only (no gun but the Sinden to test with).
 * **A raw Sinden in joystick mode** (the gun read from every node with
   absolute X and Y, so the node order does not matter). On the MiSTer,

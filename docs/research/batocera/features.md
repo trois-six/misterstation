@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep, an implementation order in parallel waves and each feature's port status (audit of 2026-11-29)."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -110,7 +110,7 @@ in the [porting follow-ups](../../porting/follow-ups.md)[^follow-ups].
 | RetroAchievements | 16 | 6 | 0 | 0 | 0 | 1 | 7 |
 | Media viewers | 17 | 4 | 2 | 0 | 0 | 0 | 6 |
 | Scrapers and media | 18 | 27 | 2 | 0 | 2 | 3 | 34 |
-| Input | 19 | 18 | 2 | 0 | 0 | 1 | 21 |
+| Input | 19 | 18 | 1 | 0 | 0 | 2 | 21 |
 | Audio and music | 20 | 9 | 1 | 0 | 0 | 0 | 10 |
 | Screensaver, video, power | 21 | 14 | 2 | 0 | 1 | 0 | 17 |
 | Overlays and popups | 22 | 10 | 0 | 0 | 0 | 0 | 10 |
@@ -118,7 +118,7 @@ in the [porting follow-ups](../../porting/follow-ups.md)[^follow-ups].
 | Scripting events | 24 | 4 | 0 | 0 | 0 | 0 | 4 |
 | Web API, remote control, online content | 25 | 5 | 1 | 0 | 0 | 1 | 7 |
 | System integration | 26 | 12 | 8 | 0 | 5 | 26 | 51 |
-| **Total** | | **277** | **28** | **1** | **13** | **36** | **355** |
+| **Total** | | **277** | **27** | **1** | **13** | **37** | **355** |
 
 ## 0. How to read this document
 
@@ -216,7 +216,7 @@ patterns used in the "off" half of the cost column:
 | Scripting events | 24 | 4 | 0 | 0 | 4 |
 | Web API, remote control, online content | 25 | 7 | 0 | 0 | 7 |
 | System integration | 26 | 0 | 36 | 15 | 51 |
-| **Total** | | **277** | **28** | **1** | **13** | **36** | **355** |
+| **Total** | | **277** | **27** | **1** | **13** | **37** | **355** |
 
 (Counts are re-derived from the tables; section 28 lists the RetroPie
 features Batocera removed, which the port keeps and are not counted.)
@@ -688,7 +688,7 @@ GuiScraperMulti with "user decides on conflicts").
 | I10 | Device detection: hotkey cancels outside first run, mouse ignored | `GuiDetectDevice.cpp` | | G | add | None. | `src/core/guis/gui_detect_device.rs` | **ported** |
 | I11 | Axis resting-state offset for triggers that rest at -32768 | `InputManager.cpp:683-735` | SDL `JoystickGetAxisInitialState` | G | add (fixes spurious trigger inputs) | Cached per axis per GUID. | `src/core/input_manager.rs` | **ported** |
 | I12 | Light guns: detection, one crosshair per gun, gun as pointer (move tolerance), gun buttons as ES inputs, connect toasts, "calibrating" screen | `GunManager.cpp:240-1134`, `Window.cpp:545-629, 791-905`; `ST:DrawGunCrosshair`, `ShowGunsNotifications`, `GunMoveTolerence` | udev properties `ID_INPUT_GUN`; lean: read them from netlink uevents / sysfs, no libudev polling | G | add (nothing happens without a gun) | Lean: gun evdev fds in the main `poll` only while a gun is present (Batocera polls the udev monitor every loop). · Off: no fd | `src/core/gun_manager.rs` (new), `src/core/window_impl.rs` | **ported**: tried on the DE10-Nano with two Sindens (detection, crosshairs, menu navigation with the gun, the OSD combo, Time Crisis on the PSX core, the driver as a child process with its download and the disabled Sinden); the CALIBRATING GUN screen and gun families other than the Sinden are known from the sources only (no such gun to try) |
-| I13 | Sinden border drawing (thin/medium/big, colors, 4:3 or full, game-only) with the UI shrunk inside | `Window.cpp:545-629`; `SC:controllers.guns.borders*` | | G | add (only with a Sinden) | One rectangle frame per frame while shown. | `src/core/window_impl.rs`, `src/core/renderer/mod.rs` | **partial**: Border drawn, but the UI is not shrunk inside it (no renderer screen margin; the margin render_borders returns is ignored). |
+| I13 | Sinden border drawing (thin/medium/big, colors, 4:3 or full, game-only) with the UI shrunk inside | `Window.cpp:545-629`; `SC:controllers.guns.borders*` | | G | add (only with a Sinden) | One rectangle frame per frame while shown; the UI drawn scaled into it (no allocation, the matrix product once per `set_matrix`). | `src/core/window_impl.rs`, `src/core/renderer/margin.rs`, `src/core/renderer/mod.rs`, `src/core/gun_manager.rs`, `src/core/mouse.rs` | **untested on hardware**: border drawn and the whole UI (views, menus, help bar, popups) shrunk inside it as Batocera's `setScreenMargin` (the renderer's screen margin: vertices, scissors and hit tests mapped; border and crosshairs on the whole screen), tested on every renderer path; never tried with a Sinden on the board (steps in the [Sinden notes](../../porting/sinden.md#the-ui-inside-the-border-on-the-board)). |
 | I14 | Wheel recognition (udev `ID_INPUT_WHEEL`) for notifications and launch flags | `InputManager.cpp:803-866`, `InputConfig.cpp:126-160` | udev | S | add | Property read once per hotplug. | `src/core/input_manager.rs` | **partial**: Wheels recognized only through udev's ID_INPUT_WHEEL (Batocera's rules): none on MiSTer Linux or a plain Pi OS. |
 | I15 | Ctrl-M mouse hit-test debug view | `Window.cpp:262-281` | | G | only with `--debug` (ES gating kept for Ctrl-G/T/I) | None. | `src/core/window_impl.rs` | **ported** |
 | I16 | Pad-to-keyboard profiles (`.keys` JSON, legacy `.p2k.cfg`) and their editor | `KeyboardMapping.cpp`, `GuiKeyMappingEditor.cpp` | executed by Batocera's evmapy daemon | B | n/a | Needs an evdev→uinput remapper at runtime; MiSTer's Main owns input. | — | **ported**: On a Batocera installation only (evmapy key files); nothing on MiSTer or elsewhere (Batocera daemon). |

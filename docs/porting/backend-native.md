@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:45:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -2033,9 +2033,15 @@ instructions an overlay). Code: `software/box_cache.rs`, its call in
   d))`, the expression of its runs at the weight 128), over the window
   of pairs a quad samples: a quarter of the texels (960x540 for a
   1920x1080 image, 2 MB). `ox`, `oy` is the parity of the pairs: even for
-  an image on an even 1080p pixel, odd for one on an odd pixel, and odd
-  for every full-screen image inside a Sinden border of odd width (the
-  half-size frame of the inside starts at pixel 39). Because the averages belong to the
+  an image on an even 1080p pixel, odd for one on an odd pixel, the
+  pixel counted from the half-size frame's origin: the inside of a
+  Sinden border when the display shows the border itself (an image at
+  its size on pixel 39 of a 39-pixel border takes the even parity, one on
+  pixel 0 the odd one). Inside a Sinden border the UI is scaled into the
+  border's inside (the screen margin, below): a full-screen image is no
+  longer drawn at its size, never at the weight 128, and keeps no
+  averages (test `nothing_is_kept_for_images_shrunk_inside_a_border`).
+  Because the averages belong to the
   texture and not to a place on the screen, a band, a dirty rectangle, a
   clip or a tiled texture (carbon's fiber: a 16x16 window read by every
   run of 16 pixels) reads them wherever it cuts the image.
@@ -2089,8 +2095,8 @@ instructions an overlay). Code: `software/box_cache.rs`, its call in
   and the others are drawn as before, frame after frame (a new window
   only takes the room of averages not drawn this frame or the one
   before: no thrashing). Hypermax's system view keeps its two overlays
-  and its console picture: 4.27 MB (4,272,000 bytes; about 3.8 MB inside a
-  Sinden border, whose inside is 921x501 half-size pixels).
+  and its console picture: 4.27 MB (4,272,000 bytes; nothing inside a
+  Sinden border, where the UI is drawn scaled).
 - **Free when unused.** Nothing allocated before an image repeats in two
   half-size frames; averages not drawn for four half-size frames are
   freed, and all of them with the half-size buffer, after four frames at
@@ -2647,6 +2653,52 @@ column gradients, the appended commands and `frame_is_prev`; the NEON
 twins under qemu-arm) and the half-size motion frames run only with the
 menu core. Each pass took about 6 minutes (70 runs, three at a time).
 
+### Screen margin: the UI inside a Sinden border (I13)
+
+Batocera shrinks the whole UI into a Sinden light gun's border
+(`Renderer::setScreenMargin`: the projection kept, the GL viewport set to
+the screen less the margin), see the
+[Batocera input notes](batocera-input.md#the-ui-inside-the-border). The
+renderer does it when recording (`src/core/renderer/margin.rs`): the
+margin's scale and offset are folded into the matrix the vertices are
+recorded with, the scissors are Batocera's `screenToviewport` kept inside
+the viewport, so the list every backend gets is already in the screen's
+pixels.
+
+* **GL, GLES and Vulkan**: nothing of their own. The viewport stays the
+  screen's and the projection `0..width` by `0..height`; the vertices
+  arrive scaled into the inside and the scissor (`cmd.clip`) is the
+  mapped clip rectangle inside the viewport: GL's viewport transform
+  (`x * w / W + vx`) is the same product, done on the CPU once per
+  `set_matrix` instead of per vertex on the GPU. Rotated screens
+  (`ScreenRotate`) rotate the inside as the rest of the frame.
+* **Software**: the dirty rectangles, the layer cache, the source cache
+  (turned and scaled images), the box cache, the half-size frames and
+  the FPGA compositor's video key and background layer take the list as
+  any list: their bounds and clips are in pixels. The background layer
+  prototype already clipped its layer to the screen inside a
+  `FrameBorder`; the bottom image's clip is now that inside itself (the
+  intersection changes nothing) and its rectangle the image scaled into
+  it, which the layer shows at that place and size. Tests: the source
+  and box caches drawing the same frames on and off with the scene
+  recorded inside margins (`kept_sources_draw_what_the_stepped_loop_draws_inside_a_screen_margin`,
+  `nothing_is_kept_for_images_shrunk_inside_a_border`), the half-size
+  frames above, and the renderer's own (`renderer::margin`).
+* **Unused**: no margin is no `Viewport` (`None`): `set_matrix`,
+  `push_clip_rect` and `pop_clip_rect` test it once, nothing else changes
+  and the lists are bit for bit the same (test
+  `without_a_margin_the_frames_are_unchanged`; the guard's `static_frame`,
+  `spans/` and `half/` instruction counts within their tolerance).
+* **Cost with a border**: no allocation; per frame, the matrix product of
+  each `set_matrix` (a few multiplications). The pictures are all drawn
+  scaled (by 0.959 across and 0.928 down for the default border at
+  1080p): a full-screen background or an image at its size is no longer
+  a 1:1 copy but a resampled draw, the text resampled too, as Batocera's
+  GPU does; the inside has 11 % fewer pixels than the screen. The
+  software renderer's hidden head (commands under a full-screen opaque
+  one) is not found inside a border (a follow-up). To measure on the
+  DE10-Nano with a Sinden (the [Sinden notes](sinden.md)' board steps).
+
 ### Video key (MiSTer compositor)
 
 With MiSTerStation's menu core, the FFmpeg player draws a video's quad
@@ -3023,9 +3075,14 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   frames, before and after the motion, draw the border as before: still
   frames are bit for bit the same (the existing tests, and
   `full_size_frames_keep_the_border_and_a_changed_border_repaints`).
-  What the half-size frame no longer shows: whatever is drawn over the
-  border after it (the crosshair, a notification at the screen's edge)
-  is clipped at the window's edge while the screen moves. Tests
+  The UI itself is drawn inside the border (Batocera's screen margin,
+  below): the half-size frame of the inside holds all of it. What the
+  half-size frame no longer shows: whatever is drawn over the border
+  after it on the whole screen (the crosshairs, the pointer) is clipped
+  at the window's edge while the screen moves. Tests
+  `half_size_frames_of_the_ui_shrunk_inside_the_border` (the slide
+  recorded inside margins of 4, 5 and 7 pixels: nothing of the UI on
+  the border, the half-size frame the halved list), the earlier tests
   `half_size_frames_leave_the_border_to_the_surface` (borders of 4, 5 and
   7 pixels: every pixel of the half-size frame is the full-size frame's
   at the sample points of the inside, with the frame repainted in
