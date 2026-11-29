@@ -500,6 +500,13 @@ fn replace_folder(staged: &str, target: &str, work: &str) -> Result<(), String> 
     Ok(())
 }
 
+/// Whether `name` can be a theme's folder in the themes' folder: not
+/// empty, no `/`, not starting with `.` (`.`, `..`, the `.tmp` work
+/// folder).
+fn is_theme_folder_name(name: &str) -> bool {
+    !name.is_empty() && !name.starts_with('.') && !name.contains('/')
+}
+
 /// `installBatoceraTheme`: downloads and installs `theme` into
 /// `install_folder` (see the module docs). Blocks: for the worker.
 pub fn install_theme(
@@ -508,7 +515,9 @@ pub fn install_theme(
     progress: Progress<'_>,
 ) -> Result<(), String> {
     let folder_name = theme.folder_name();
-    if folder_name.is_empty() {
+    // (as uninstall: `..`, `.` or a dot folder, from a URL ending in
+    // `/..`, would place the theme outside the themes' folder or hide it)
+    if !is_theme_folder_name(&folder_name) {
         return Err(tr("INVALID THEME URL").to_owned());
     }
 
@@ -612,7 +621,7 @@ pub fn uninstall_theme(
     ];
     let Some(folder) = candidates
         .iter()
-        .filter(|c| !c.is_empty() && !c.starts_with('.') && !c.contains('/'))
+        .filter(|c| is_theme_folder_name(c))
         .map(|c| format!("{install_folder}/{c}"))
         .find(|p| std::path::Path::new(p).is_dir())
     else {

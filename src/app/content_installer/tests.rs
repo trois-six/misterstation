@@ -297,6 +297,25 @@ fn an_archive_without_a_theme_folder_is_an_error() {
     assert!(!env.themes().join(".tmp").exists());
 }
 
+/// A catalog URL ending in `/..`, `/.` or a dot folder names no folder
+/// of the themes' folder: refused before any download, as uninstall
+/// refuses it.
+#[test]
+fn a_theme_url_naming_a_dot_folder_is_refused() {
+    let env = Env::new();
+    let server = Server::start(vec![]);
+    for repo in ["..", ".", ".hidden"] {
+        let t = theme(&server.base, repo, "T");
+        assert_eq!(
+            install_theme(&t, env.themes().to_str().unwrap(), &|_: &str, _: i32| {}).unwrap_err(),
+            "INVALID THEME URL",
+            "{repo}"
+        );
+    }
+    assert!(server.requests().is_empty());
+    assert!(!env.themes().join(".tmp").exists());
+}
+
 #[test]
 fn a_theme_larger_than_the_free_space_is_not_downloaded() {
     let env = Env::new();

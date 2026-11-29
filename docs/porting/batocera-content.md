@@ -4,7 +4,7 @@ title: Batocera content installer and theme downloader (features A13, W7)
 description: How MiSTerStation adds Batocera's background download and install queue with its progress card and toasts, and its theme downloader (Batocera's public theme list, previews, install, update and remove into ES's theme folder), with atomic replacement, free-space checks, costs and the differences from Batocera.
 tags: [batocera, porting, content, themes, downloads, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:46:01Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -70,6 +70,11 @@ and `/etc/emulationstation/themes`.
 
 ### Install and update
 
+0. The repository's name (the URL's last part) must name a folder of the
+   theme folder, as for a removal: not empty, no `/`, not starting with
+   `.`. A catalog entry whose URL ends in `/..` or `/.` gives "INVALID
+   THEME URL" before any request (Batocera checks only that it is not
+   empty).
 1. The repository's default branch and size come from GitHub's API
    (`api.github.com/repos/<owner>/<repo>`, one request); "master" and the
    list's size otherwise.
