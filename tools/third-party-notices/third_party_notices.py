@@ -26,7 +26,10 @@ cannot be found, when LICENSES/FreeType.txt (or README.md's FreeType
 credit) or LICENSES/FFmpeg.txt no longer match the FreeType bundled or
 the FFmpeg built, when FFmpeg is
 configured with a GPL, version 3 or non-free part, or when a feature
-whose notices are not handled here (cec, pdf) is enabled.
+whose notices are not handled here (cec, sdl-bundled) is enabled. The
+data some crates embed under other licences (hayro's fonts, CMaps and
+ICC profiles, `pdf` feature) is covered by a LICENSES/ file checked
+against the crate's version (EMBEDDED_NOTICES).
 
 Python 3 standard library only; the tests are test_third_party_notices.py
 (`just test-tools`).
@@ -58,6 +61,19 @@ TEXT_SOURCES = {
     # MIT AND Zlib: the rust-sdl2 repository's MIT (sdl2's LICENSE) and
     # SDL's zlib licence (its bindings are generated from SDL's headers)
     "sdl2-sys": ["crate:sdl2", "file:SDL/LICENSE.txt"],
+    # same repository as alloc-no-stdlib, whose LICENSE (BSD-3-Clause)
+    # covers it (brotli, `pdf` feature)
+    "alloc-stdlib": ["crate:alloc-no-stdlib"],
+}
+
+# Crates that embed data under other licences than their own (fonts,
+# CMaps, ICC profiles): the LICENSES/ file holding those notices, added to
+# the crate's texts. The file names each crate with the version it was
+# checked for ("<crate> <version>"): another version must be checked again.
+EMBEDDED_NOTICES = {
+    "hayro-interpret": "LICENSES/hayro.txt",
+    "hayro-jpeg2000": "LICENSES/hayro.txt",
+    "hayro-cmap": "LICENSES/hayro.txt",
 }
 
 # Features whose third-party notices this generator does not produce: a
@@ -66,7 +82,6 @@ TEXT_SOURCES = {
 UNSUPPORTED_FEATURES = {
     "cec": "links libCEC (GPL-2.0-or-later): the binary would be distributed under the GPL",
     "cec-rpi": "links libCEC (GPL-2.0-or-later) and the Pi firmware's libraries",
-    "pdf": "hayro embeds the Foxit fonts and Adobe CMaps (BSD-3-Clause) and an ICC profile (CC0), not collected here",
     "sdl-bundled": "links SDL2 statically: its notices are not collected here",
 }
 
@@ -220,6 +235,13 @@ def crate_texts(pkg, all_pkgs, repo=REPO):
     else:
         raise Problems(f"{name} {pkg['version']} ({pkg.get('license')}): no licence text found in "
                         f"{root}; add the text's source to TEXT_SOURCES in {os.path.relpath(__file__, repo)}")
+    if name in EMBEDDED_NOTICES:
+        rel = EMBEDDED_NOTICES[name]
+        notice = read_text(os.path.join(repo, rel))
+        if f"{name} {pkg['version']}" not in re.sub(r"\s+", " ", notice):
+            raise Problems(f"{name} {pkg['version']}: {rel} was checked for another version; check "
+                           f"the data it embeds and their notices again")
+        texts.append((f"{rel} (the data it embeds; MiSTerStation's repository)", notice))
     if len(texts) < and_terms(pkg.get("license")):
         raise Problems(f"{name} {pkg['version']}: licence {pkg.get('license')} needs "
                         f"{and_terms(pkg.get('license'))} texts, found {len(texts)}")

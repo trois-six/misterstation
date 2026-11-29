@@ -21,7 +21,8 @@
 #     resources/ (without resources/mister/).
 #
 # Both also hold the licences: LICENSE, LICENSES/ (ported code, fonts,
-# data, FFmpeg, FreeType, musl) and the third-party notices of the binary,
+# data, FFmpeg, FreeType, musl for the DE10-Nano, hayro's embedded data
+# with the pdf feature) and the third-party notices of the binary,
 # THIRD-PARTY-NOTICES.txt and THIRD-PARTY-NOTICES-rust-std.html, generated
 # by tools/third-party-notices/third_party_notices.py for the tarball's
 # target and features (the justfile's mister_features / pi_features):
@@ -90,6 +91,11 @@ install -m 0644 LICENSE "$dir/LICENSE"
 cp -R LICENSES "$dir/LICENSES"
 # musl is linked into the DE10-Nano binary only (the Pi's uses glibc)
 [ "$kind" = mister ] || rm "$dir/LICENSES/musl.txt"
+# hayro's embedded data: only with the pdf feature
+case ",$features," in
+  *,pdf,*) ;;
+  *) rm "$dir/LICENSES/hayro.txt" ;;
+esac
 python3 tools/third-party-notices/third_party_notices.py --target "$target" \
   --features "$features" --release "$name" --out-dir "$dir"
 if [ "$kind" = mister ]; then

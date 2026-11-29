@@ -12,6 +12,7 @@ registry.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -24,11 +25,27 @@ import third_party_notices as tpn
 REPO = os.path.dirname(os.path.dirname(HERE))
 BASE = os.path.join(REPO, "target", "third-party-notices-tests")
 
-# The release tarballs' sets: justfile's mister_features and pi_features.
+
+
+def justfile_features(kind):
+    """The justfile's <kind>_features, as scripts/package-release.sh
+    reads them."""
+    with open(os.path.join(REPO, "justfile"), encoding="utf-8") as f:
+        for line in f:
+            m = re.match(rf'^{kind}_features := "(.*)"$', line.rstrip("\n"))
+            if m:
+                return m.group(1)
+    raise AssertionError(f"no {kind}_features in the justfile")
+
+
+# The release tarballs' sets, and the Pi's with `pdf` whatever the
+# justfile says (hayro's embedded data).
 SHIPPED = [
-    ("armv7-unknown-linux-musleabihf", "mister-linux-update,music,ffmpeg"),
-    ("aarch64-unknown-linux-gnu", "gles,music,ffmpeg"),
+    ("armv7-unknown-linux-musleabihf", justfile_features("mister")),
+    ("aarch64-unknown-linux-gnu", justfile_features("pi")),
 ]
+if "pdf" not in SHIPPED[1][1].split(","):
+    SHIPPED.append(("aarch64-unknown-linux-gnu", SHIPPED[1][1] + ",pdf"))
 
 
 class Fake:
@@ -157,6 +174,19 @@ class CrateTextsTest(unittest.TestCase):
             tpn.crate_texts(f.pkg(pid), f.packages)
         self.assertIn("remove its TEXT_SOURCES entry", e.exception.problems[0])
 
+    def test_embedded_data_notice(self):
+        f = Fake(self)
+        with open(os.path.join(REPO, "LICENSES", "hayro.txt"), encoding="utf-8") as h:
+            version = re.search(r"hayro-cmap (\d+\.\d+\.\d+)", h.read()).group(1)
+        pid = f.crate("hayro-cmap", version=version, license="Apache-2.0 OR MIT", files={"LICENSE-MIT": "m"})
+        texts = tpn.crate_texts(f.pkg(pid), f.packages)
+        self.assertEqual(len(texts), 2)
+        self.assertIn("Adobe", texts[1][1])
+        pid = f.crate("hayro-cmap", version="99.0.0", files={"LICENSE-MIT": "m"})
+        with self.assertRaises(tpn.Problems) as e:
+            tpn.crate_texts(f.pkg(pid), f.packages)
+        self.assertIn("checked for another version", e.exception.problems[0])
+
     def test_text_from_the_repository_and_a_crate_file(self):
         f = Fake(self)
         pid = f.crate("chd", license="BSD-3-Clause")
@@ -234,9 +264,9 @@ class GenerateTest(unittest.TestCase):
         f.dep(f.root, f.crate("bare1"))
         f.dep(f.root, f.crate("bare2"))
         with self.assertRaises(tpn.Problems) as e:
-            tpn.generate(f.meta(), "aarch64-unknown-linux-gnu", "pdf,cec", sysroot=f.sysroot())
+            tpn.generate(f.meta(), "aarch64-unknown-linux-gnu", "sdl-bundled,cec", sysroot=f.sysroot())
         joined = "\n".join(e.exception.problems)
-        for want in ("bare1", "bare2", "feature pdf", "feature cec"):
+        for want in ("bare1", "bare2", "feature sdl-bundled", "feature cec"):
             self.assertIn(want, joined)
 
     def test_missing_std_notice_fails(self):
@@ -250,13 +280,13 @@ class ShippedTest(unittest.TestCase):
     def test_shipped_tarballs(self):
         """Every crate compiled into a release binary has its licence text."""
         for target, features in SHIPPED:
-            with self.subTest(target=target):
+            with self.subTest(target=target, features=features):
                 fetch = subprocess.run(
                     [os.environ.get("CARGO", "cargo"), "fetch", "--locked", "--target", target,
                      "--manifest-path", os.path.join(REPO, "Cargo.toml")],
                     check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                 self.assertEqual(fetch.returncode, 0, fetch.stdout)
-                out = os.path.join(BASE, "shipped", target)
+                out = os.path.join(BASE, "shipped", target + "-" + features.replace(",", "-"))
                 self.assertEqual(tpn.main(["--target", target, "--features", features,
                                            "--out-dir", out, "--release", "test"]), 0)
                 with open(os.path.join(out, "THIRD-PARTY-NOTICES.txt"), encoding="utf-8") as f:
@@ -264,6 +294,9 @@ class ShippedTest(unittest.TestCase):
                 for want in ("FFmpeg\n", "Portions of this software are copyright ©",
                              "\nring ", "\nwebpki-roots ", "LICENSE-BoringSSL", "CDLA-Permissive-2.0"):
                     self.assertIn(want, text)
+                if "pdf" in features.split(","):
+                    for want in ("\nhayro-interpret ", "PDFium Authors", "Adobe", "CC0 1.0 Universal"):
+                        self.assertIn(want, text)
                 self.assertEqual("musl" in target, "musl libc\n===" in text)
                 self.assertTrue(os.path.isfile(os.path.join(out, "THIRD-PARTY-NOTICES-rust-std.html")))
 

@@ -72,7 +72,7 @@ the Sinden support.
 |---|---|
 | `desktop` (default) | Development window, software renderer |
 | `music` (default) | MP3, Ogg Vorbis and FLAC background music decoders (pure Rust); without it only WAV plays |
-| `pdf` (default) | PDF manuals and magazines in the image viewer, QUICK ACCESS's VIEW USER MANUAL (hayro, pure Rust, rendered in memory); the PC (default) and Raspberry Pi builds, never the DE10-Nano's (owner's decision). hayro embeds the Foxit standard fonts (BSD-3-Clause, from PDFium), Adobe's CMaps (BSD-3-Clause) and an ICC profile (CC0) inside crates declared MIT / Apache-2.0: a tarball enabling `pdf` must ship their notices, which the notices generator does not collect yet (it refuses the feature) |
+| `pdf` (default) | PDF manuals and magazines in the image viewer, QUICK ACCESS's VIEW USER MANUAL (hayro, pure Rust, rendered in memory); the PC (default) and Raspberry Pi builds, never the DE10-Nano's (owner's decision). hayro embeds the Foxit standard fonts (BSD-3-Clause, from PDFium), Adobe's CMaps (BSD-3-Clause) and ICC profiles (CC0) inside crates declared MIT / Apache-2.0: their notices are `LICENSES/hayro.txt`, added to those crates' entries of the third-party notices and shipped in the tarballs of builds with `pdf` (checked for the hayro versions it names: an update must check them again) |
 | `sdl` | SDL2 window, input and audio, linked to the system libSDL2 |
 | `sdl-bundled` | SDL2 built from source and linked statically |
 | `gl` / `gles` | OpenGL 2.1 / OpenGL ES 2.0 renderer |
@@ -102,7 +102,8 @@ The feature sets of the builds that ship:
   fonts and data in `resources/` (each file names the resources it
   covers), Batocera's data and catalogs, FreeType (the FTL credit, its BDF,
   PCF and zlib parts), FFmpeg (its `LICENSE.md`, the notices of the
-  non-LGPL files `scripts/build-ffmpeg.sh` compiles, the LGPL 2.1) and musl.
+  non-LGPL files `scripts/build-ffmpeg.sh` compiles, the LGPL 2.1), musl
+  and the data hayro embeds (`pdf` feature: fonts, CMaps, ICC profiles).
 * The crates: `deny.toml` allows permissive licences only (`just deny`);
   their texts are collected from the cargo registry for each release
   binary by `tools/third-party-notices/third_party_notices.py`, with the
@@ -485,8 +486,8 @@ the binary's ELF machine is checked (ARM for MiSTer, AArch64 for the Pi).
 * `scripts/package-release.sh pi <binary> <out.tar.gz>` (`just
   package-pi`): `misterstation` and `resources/`.
 
-Both tarballs also hold the licences: `LICENSE`, `LICENSES/` (without
-`musl.txt` in the Pi's) and the binary's third-party notices,
+Both tarballs also hold the licences: `LICENSE`, `LICENSES/` (`musl.txt`
+in the DE10-Nano's only, `hayro.txt` only with the `pdf` feature) and the binary's third-party notices,
 `THIRD-PARTY-NOTICES.txt` and `THIRD-PARTY-NOTICES-rust-std.html`.
 `tools/third-party-notices/third_party_notices.py` writes them for the
 tarball's target and feature set (the justfile's `mister_features` /
@@ -501,6 +502,9 @@ crate with its licence texts, each text once. Packaging fails when:
 * a crate has no licence file: when the crate ships none, add where its
   text comes from to `TEXT_SOURCES` in the generator (another crate of
   the same repository, a file of the crate, or a `LICENSES/` file);
+* a crate that embeds data under another licence (`EMBEDDED_NOTICES`:
+  hayro's fonts, CMaps and ICC profiles) has another version than the one
+  its `LICENSES/` file names: check the data and update the file;
 * `LICENSES/FreeType.txt` no longer names the bundled FreeType (an update
   of `freetype-sys-nopng`: update the file from the crate's
   `freetype2/`);
@@ -509,10 +513,11 @@ crate with its licence texts, each text once. Packaging fails when:
   non-LGPL notices of the files it compiles must be collected again;
 * FFmpeg is configured with `--enable-gpl`, `--enable-version3` or
   `--enable-nonfree`, or a feature whose notices are not handled (`cec`,
-  `cec-rpi`, `pdf`, `sdl-bundled`) is in the tarball's set.
+  `cec-rpi`, `sdl-bundled`) is in the tarball's set.
 
-`just test-tools` runs the generator on both release sets, so a crate
-update without a licence text fails before a release.
+`just test-tools` runs the generator on both release sets (the Pi's with
+`pdf` too), so a crate update without a licence text fails before a
+release.
 
 FFmpeg is linked statically under the LGPL 2.1: `just ffmpeg-source`
 (`scripts/build-ffmpeg.sh --source dist`) copies the exact source tarball
