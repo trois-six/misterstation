@@ -30,7 +30,7 @@ fn psx() -> &'static MisterSpec {
             )
             .ok()
         );
-        MisterSpec::from_system_node(doc.document_element().unwrap())
+        MisterSpec::from_system_node(doc.child("system").unwrap())
             .unwrap()
             .unwrap()
     })
