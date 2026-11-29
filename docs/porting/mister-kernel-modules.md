@@ -4,7 +4,7 @@ title: "Kernel modules for a Sinden lightgun on a stock MiSTer kernel"
 description: How the V4L2/UVC kernel modules a Sinden lightgun needs reach a stock MiSTer Linux kernel without changing it (built for every kernel by a public repository, installed by Downloader from its database like every other MiSTer file, loaded by MiSTerStation only while a Sinden is plugged), with the security model, the costs and what needs the board.
 tags: [porting, mister, system, kernel, modules, sinden, lightgun, uvc, v4l2, downloader, security]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T19:38:53Z }
 sources:
   - { id: repo, resource: "https://github.com/trois-six/misterstation-kernel-modules", title: "misterstation-kernel-modules (the build recipe, its workflow and the Downloader database)" }
   - { id: cores, resource: "https://github.com/trois-six/misterstation-sinden-cores", title: "misterstation-sinden-cores (the Sinden cores' Downloader database)" }
@@ -144,6 +144,17 @@ rotate and to lose. It would make sense only together with a signed boot
 chain for the kernel and Main, which is not MiSTer's design and is not
 ours to add. **Decision: not implemented**; the `db` branch's MD5 chain
 and the checks below are what the loader relies on.
+
+The owner confirmed it on 2026-11-29, after the third security review
+proposed an offline signing key ([decisions](../research/decisions.md),
+"Signing the fetched driver and modules"). What that review found open
+is closed another way: MiSTerStation installs this database with no
+prompt when a Sinden is plugged, and any path Downloader accepts was
+allowed, so a changed database could replace a program run as root
+(MiSTerStation, the Sinden driver, a script). Its files may now only go
+under `linux_modules/` (`update::db::validate_path`, checked before
+Downloader's exceptions); not a Downloader rule, a deviation of
+MiSTerStation's updater.
 
 What the signature also checked is kept as consistency checks, made
 before anything is loaded:

@@ -498,8 +498,8 @@ pub fn validate_path(db_id: &str, path: &str) -> Result<Vec<String>, DbError> {
     // with no prompt when a Sinden is plugged (`kernel_modules`,
     // `sinden_provision`); confined to its own folder, a database changed
     // by whoever can push to its repository cannot replace a program run
-    // as root (MiSTerStation, the Sinden driver, a script), and its
-    // modules load only with a signed manifest (security review, SEC3-2).
+    // as root (MiSTerStation, the Sinden driver, a script) (security
+    // review, SEC3-2; the manifests stay unsigned by the owner's decision).
     if db_id == super::catalog::KERNEL_MODULES_SECTION && parts[0] != KERNEL_MODULES_ROOT {
         return Err(e("Path should be in linux_modules/."));
     }
