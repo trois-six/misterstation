@@ -10,7 +10,8 @@ scripts/package-release.sh):
 
 * <dir>/THIRD-PARTY-NOTICES.txt: what is linked into the binary besides
   MiSTerStation's own code, with the licence texts: FFmpeg (version,
-  configure line, where its source is, how to relink), FreeType, musl,
+  configure line, where its source is, how to relink), FreeType (vendored
+  in third_party/freetype: its version, upstream commit and patches), musl,
   Rust's standard library, and every crate compiled into the binary
   (from `cargo metadata` for that target and those features, the licence
   files each crate ships in the cargo registry);
@@ -23,7 +24,7 @@ the cargo registry already (the build of the binary put them there; or
 
 It fails (exit 1, every problem listed) when a crate's licence text
 cannot be found, when LICENSES/FreeType.txt (or README.md's FreeType
-credit) or LICENSES/FFmpeg.txt no longer match the FreeType bundled or
+credit) or LICENSES/FFmpeg.txt no longer match the FreeType vendored or
 the FFmpeg built, when FFmpeg is
 configured with a GPL, version 3 or non-free part, or when a feature
 whose notices are not handled here (cec, sdl-bundled) is enabled. The
@@ -84,6 +85,10 @@ UNSUPPORTED_FEATURES = {
     "cec-rpi": "links libCEC (GPL-2.0-or-later) and the Pi firmware's libraries",
     "sdl-bundled": "links SDL2 statically: its notices are not collected here",
 }
+
+# The path crate that builds the FreeType vendored in third_party/freetype:
+# not listed with the crates, but in a FreeType section of its own.
+FREETYPE_CRATE = "misterstation-freetype-sys"
 
 LICENCE_FILE = re.compile(r"^(licen[cs]es?|copying|copyright|notice|unlicense)([._-].*)?$", re.IGNORECASE)
 RULE = "=" * 78
@@ -303,26 +308,39 @@ def check_ffmpeg_licence(path, version):
 
 
 def freetype_version(pkg):
-    """FreeType's version and copyright year in a freetype-sys crate."""
-    header = os.path.join(os.path.dirname(pkg["manifest_path"]), "freetype2/include/freetype/freetype.h")
+    """FreeType's version, copyright year, upstream commit and backported
+    CVE fixes, from the vendored crate (third_party/freetype): its
+    freetype.h, its Cargo.toml's [package.metadata.freetype] upstream and
+    the names of its patches/."""
+    root = os.path.dirname(pkg["manifest_path"])
+    header = os.path.join(root, "freetype2/include/freetype/freetype.h")
     text = read_text(header)
     parts = [re.search(rf"#define FREETYPE_{p}\s+(\d+)", text) for p in ("MAJOR", "MINOR", "PATCH")]
     year = re.search(r"Copyright \(C\) \d+-(\d+)", text)
     if not all(parts) or not year:
         raise Problems(f"{header}: FreeType version not found")
-    return ".".join(m.group(1) for m in parts), year.group(1)
+    upstream = ((pkg.get("metadata") or {}).get("freetype") or {}).get("upstream")
+    if not upstream:
+        raise Problems(f"{pkg['manifest_path']}: no [package.metadata.freetype] upstream")
+    patches = os.path.join(root, "patches")
+    cves = sorted({m.group(0) for name in (os.listdir(patches) if os.path.isdir(patches) else [])
+                   for m in [re.search(r"CVE-\d{4}-\d+", name)] if m and name.endswith(".patch")})
+    return {"version": ".".join(m.group(1) for m in parts), "year": year.group(1),
+            "upstream": upstream, "cves": cves}
 
 
 def check_freetype_licence(path, pkg):
-    """LICENSES/FreeType.txt must name the bundling crate's version, the
-    FreeType version and the FTL credit with its year."""
-    version, year = freetype_version(pkg)
-    text = read_text(path)
-    want = [f"{pkg['name']} {pkg['version']}", f"FreeType {version}", f"copyright © {year} The FreeType"]
-    missing = [w for w in want if w not in re.sub(r"\s+", " ", text)]
+    """LICENSES/FreeType.txt must name the FreeType version, its upstream
+    commit, the CVE of each backported fix and the FTL credit with its
+    year."""
+    ft = freetype_version(pkg)
+    text = re.sub(r"\s+", " ", read_text(path))
+    want = [f"FreeType {ft['version']}", ft["upstream"], *ft["cves"],
+            f"copyright © {ft['year']} The FreeType"]
+    missing = [w for w in want if w not in text]
     if missing:
-        raise Problems(f"{path} does not match the bundled FreeType (missing: {', '.join(missing)})")
-    return version, year
+        raise Problems(f"{path} does not match the vendored FreeType (missing: {', '.join(missing)})")
+    return ft
 
 
 def rust_std(sysroot=None):
@@ -369,6 +387,8 @@ def generate(meta, target, features, release=None, repo=REPO, sysroot=None):
     features_set = {f for f in features.split(",") if f}
     problems = [f"feature {f}: {why}" for f, why in UNSUPPORTED_FEATURES.items() if f in features_set]
     pkgs = distributed_packages(meta)
+    freetype = next((p for p in pkgs if p["name"] == FREETYPE_CRATE), None)
+    pkgs = [p for p in pkgs if p["name"] != FREETYPE_CRATE]
     root_pkg = next(p for p in meta["packages"] if p["id"] == meta["resolve"]["root"])
     repository = root_pkg.get("repository") or ""
     crates = []
@@ -386,14 +406,15 @@ def generate(meta, target, features, release=None, repo=REPO, sysroot=None):
             check_ffmpeg_licence(os.path.join(repo, "LICENSES", "FFmpeg.txt"), ffmpeg["version"])
         except Problems as e:
             problems += e.problems
-    freetype = next((p for p in pkgs if p["name"].startswith("freetype-sys")), None)
-    ft_version = None
+    ft = None
+    ft_declarations = []
     if freetype:
         try:
-            ft_version = check_freetype_licence(os.path.join(repo, "LICENSES", "FreeType.txt"), freetype)
-            credit = f"copyright © {ft_version[1]} The FreeType Project"
+            ft = check_freetype_licence(os.path.join(repo, "LICENSES", "FreeType.txt"), freetype)
+            credit = f"copyright © {ft['year']} The FreeType Project"
             if credit not in re.sub(r"\s+", " ", read_text(os.path.join(repo, "README.md"))):
                 problems.append(f"README.md lacks the FreeType credit \"{credit}\" (FTL)")
+            ft_declarations = crate_texts(freetype, meta["packages"], repo)
         except Problems as e:
             problems += e.problems
     try:
@@ -421,7 +442,7 @@ def generate(meta, target, features, release=None, repo=REPO, sysroot=None):
     toc = []
     if ffmpeg:
         toc.append("FFmpeg")
-    if ft_version:
+    if ft:
         toc.append("FreeType")
     if "musl" in target:
         toc.append("musl libc")
@@ -466,15 +487,23 @@ def generate(meta, target, features, release=None, repo=REPO, sysroot=None):
             f"with FFMPEG_DIR=<prefix> and {build} (docs/development.md).")
         sections.append(heading("FFmpeg") + body)
 
-    if ft_version:
-        version, year = ft_version
-        sections.append(heading("FreeType") + wrap(
-            f"This binary links FreeType {version} statically ({freetype['name']} "
-            f"{freetype['version']}, built from its bundled sources), under the "
-            f"FreeType License:") + "    Portions of this software are copyright © "
-            f"{year} The FreeType\n    Project (www.freetype.org).  All rights reserved.\n\n"
-            + wrap("The FreeType License and the licences of FreeType's BDF and PCF "
-                   "drivers and of its zlib copy are in LICENSES/FreeType.txt."))
+    if ft:
+        fixes = ", ".join(ft["cves"]) or "none"
+        body = wrap(
+            f"This binary links FreeType {ft['version']} statically, built from "
+            f"the sources in third_party/freetype of MiSTerStation's source: "
+            f"FreeType's git at commit {ft['upstream']}, with fixes backported "
+            f"from later FreeType releases ({fixes}; "
+            f"third_party/freetype/patches/), under the FreeType License:")
+        body += ("    Portions of this software are copyright © "
+                 f"{ft['year']} The FreeType\n    Project (www.freetype.org).  All rights reserved.\n\n")
+        body += wrap("The FreeType License and the licences of FreeType's BDF and PCF "
+                     "drivers and of its zlib copy are in LICENSES/FreeType.txt.")
+        body += wrap(f"The Rust declarations of FreeType's functions ({freetype['name']}, "
+                     f"taken from the freetype-sys crate) are under the {freetype.get('license')} "
+                     f"licence:")
+        body += "".join(f"{label}:\n\n{text.rstrip()}\n\n" for label, text in ft_declarations)
+        sections.append(heading("FreeType") + body)
 
     if "musl" in target:
         sections.append(heading("musl libc") + wrap(

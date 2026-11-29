@@ -21,3 +21,9 @@ path = "src/lib.rs"
 
 [build-dependencies]
 cc = "1"
+
+# The FreeType commit freetype2/ is taken from (README.md, "Which
+# FreeType"); tools/third-party-notices checks LICENSES/FreeType.txt
+# against it and against patches/.
+[package.metadata.freetype]
+upstream = "37cefe33b284d0bad4ec52bcccc1a8c2d8704340"

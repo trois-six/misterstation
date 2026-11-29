@@ -245,6 +245,58 @@ class FfmpegTest(unittest.TestCase):
             tpn.check_ffmpeg_licence(licence, "99.1.0")
 
 
+class FreetypeTest(unittest.TestCase):
+    def test_real_vendored_tree(self):
+        """LICENSES/FreeType.txt and README.md match third_party/freetype."""
+        pkg = {"name": tpn.FREETYPE_CRATE, "manifest_path": os.path.join(REPO, "third_party", "freetype",
+                                                                          "Cargo.toml"),
+               "metadata": {"freetype": {"upstream": "37cefe33b284d0bad4ec52bcccc1a8c2d8704340"}}}
+        with open(pkg["manifest_path"], encoding="utf-8") as f:
+            self.assertIn(f'upstream = "{pkg["metadata"]["freetype"]["upstream"]}"', f.read())
+        ft = tpn.check_freetype_licence(os.path.join(REPO, "LICENSES", "FreeType.txt"), pkg)
+        self.assertEqual(ft["version"], "2.13.2")
+        self.assertEqual(ft["cves"], ["CVE-2026-23865", "CVE-2026-95512"])
+        with open(os.path.join(REPO, "README.md"), encoding="utf-8") as f:
+            readme = re.sub(r"\s+", " ", f.read())
+        self.assertIn(f"copyright © {ft['year']} The FreeType Project", readme)
+
+    def fake(self, test, licence):
+        f = Fake(self)
+        pid = f.crate(tpn.FREETYPE_CRATE, files={
+            "LICENSE-MIT": "declarations mit",
+            "freetype2/include/freetype/freetype.h":
+                " * Copyright (C) 1996-2024 by\n#define FREETYPE_MAJOR  2\n"
+                "#define FREETYPE_MINOR  13\n#define FREETYPE_PATCH  2\n",
+            "patches/0001-CVE-2099-1-a-fix.patch": "",
+            "patches/README": "",
+        })
+        f.pkg(pid)["metadata"] = {"freetype": {"upstream": "abc123"}}
+        f.dep(f.root, pid)
+        repo = os.path.join(f.dir, "repo")
+        os.makedirs(os.path.join(repo, "LICENSES"))
+        with open(os.path.join(repo, "LICENSES", "FreeType.txt"), "w", encoding="utf-8") as h:
+            h.write(licence)
+        with open(os.path.join(repo, "README.md"), "w", encoding="utf-8") as h:
+            h.write("Portions of this software are copyright © 2024 The FreeType\nProject.")
+        return f, repo
+
+    def test_section_of_its_own(self):
+        f, repo = self.fake(self, "FreeType 2.13.2 at abc123, fixed: CVE-2099-1. copyright © 2024 The\nFreeType")
+        text, _ = tpn.generate(f.meta(), "aarch64-unknown-linux-gnu", "", repo=repo, sysroot=f.sysroot())
+        self.assertIn("FreeType\n===", text)
+        self.assertIn("FreeType's git at commit abc123", re.sub(r"\s+", " ", text))
+        self.assertIn("CVE-2099-1", text)
+        self.assertIn("declarations mit", text)
+        self.assertNotIn(f"\n{tpn.FREETYPE_CRATE} 1.0.0", text)
+        self.assertIn("Rust crates (0)", text)
+
+    def test_licence_must_match(self):
+        f, repo = self.fake(self, "FreeType 2.13.2, copyright © 2024 The FreeType")
+        with self.assertRaises(tpn.Problems) as e:
+            tpn.generate(f.meta(), "aarch64-unknown-linux-gnu", "", repo=repo, sysroot=f.sysroot())
+        self.assertIn("missing: abc123, CVE-2099-1", e.exception.problems[0])
+
+
 class GenerateTest(unittest.TestCase):
     def test_texts_printed_once(self):
         f = Fake(self)
@@ -291,6 +343,10 @@ class ShippedTest(unittest.TestCase):
                                            "--out-dir", out, "--release", "test"]), 0)
                 with open(os.path.join(out, "THIRD-PARTY-NOTICES.txt"), encoding="utf-8") as f:
                     text = f.read()
+                flat = re.sub(r"\s+", " ", text)
+                for want in ("FreeType's git at commit 37cefe33", "CVE-2026-23865", "CVE-2026-95512"):
+                    self.assertIn(want, flat)
+                self.assertNotIn("freetype-sys-nopng", flat)
                 for want in ("FFmpeg\n", "Portions of this software are copyright ©",
                              "\nring ", "\nwebpki-roots ", "LICENSE-BoringSSL", "CDLA-Permissive-2.0"):
                     self.assertIn(want, text)
