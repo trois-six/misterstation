@@ -4,7 +4,7 @@ title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, s
 description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiGameScraper, GuiScraperStart and ScraperSearchComponent map to MiSTerStation's Rust modules, why GuiScraperMulti, GuiFastSelect and AsyncReqComponent are not ported, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -390,8 +390,7 @@ release is remembered for the system (settings written when it changed).
 | Text filter icon | a search icon of the menu theme | ES's arrow | no search icon in the resources |
 | FIND SIMILAR GAMES | a temporary "all games" list view ordered by relevance | a menu of the 100 most relevant games, picking one shows it in its list | no temporary list view in the view controller yet (see integration); no "all games" collection built |
 | Custom collection toggle | its own `toggleGameInCollection(game, name)` | ES's edit mode for one toggle; ES's popup | the manager's API (see integration) |
-| GAME MEDIA, save states, netplay, NFC / Zaparoo, pad-to-key entries | shown when available | not shown | their features are not there yet (waves 3 and 4) |
-| GAMELIST VIEW STYLE, VIEW CUSTOMIZATION | VIEW OPTIONS group | not shown | per-system view mode and theme configuration belong to the view controller and main menu agents |
+| START A NETPLAY GAME, pad-to-key entries | shown when available | shown on a Batocera installation only (START A NETPLAY GAME, EDIT / CREATE PADTOKEY PROFILE with `evmapy`); GAME MEDIA, SAVESTATES, ZAPAROO, GAMELIST VIEW STYLE and VIEW CUSTOMIZATION are shown as in Batocera | the features behind them need Batocera's netplay launcher and `evmapy` |
 | `switchauto` | a switch with an AUTO state | an AUTO / ON / OFF list | `SwitchComponent` has no AUTO state |
 | Sliders | write their value at every close | write only when moved | no default written to `es_settings.cfg` |
 | Metadata editor rows | Batocera's order, no genre text row, emulator and core rows on Windows | ES's rows in ES's order, then Batocera's; ES's genre row kept | ES's rows kept |

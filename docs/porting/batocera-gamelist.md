@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview and its thumbnail grid, Batocera's new info panel elements and the detailed view's `md_video`, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:03:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -307,13 +307,19 @@ Batocera's bindables[^b-filedata][^b-binding]:
 |---|---|
 | `game` | Batocera's `FileData::getProperty`: `name`, `rom`, `stem`, `path`, `image`, `thumbnail`, `video`, `marquee`, `favorite`, `hidden`, `kidGame`, `cheevos`, `genre`, `systemName`, `fullName`, `nameShort`, `nameExtra`, `collection`, `system`, `directory`, `type`, `stars`, `folder`, `virtualfolder`, `placeholder`, `playerCount`, `hasManual`, `hasSaveState`, `releaseYear`, then any metadata typed by its declaration (path, int, rating as float, bool, dates as `%Y%m%d`); `system:x` and `collection:x` chains |
 | `system` | the game's (source) system: `SystemData::get_property` |
-| `global` | `help`, `clock`, `architecture` (theme environment), `cheevos`, `cheevosUser`, `netplay` (`false`), `screenWidth`, `screenHeight`, `screenRatio`, `vertical` |
+| `global` | `help`, `clock`, `architecture` (theme environment), `cheevos`, `cheevosUser`, `netplay` (whether netplay is enabled), `screenWidth`, `screenHeight`, `screenRatio`, `vertical` |
 | `settings` | the theme environment's setting lookup (`true` / `false` as booleans) |
 
-* `fullName*` are the plain name until the name formatter (V4) exists;
-  `gunGame`, `wheelGame`, `trackballGame`, `spinnerGame` are false until
-  the arcade and controller tables (D34) are reachable (see below); `ip`,
-  `network`, `battery*` are unresolved.
+* `fullName`, `fullNameNoFavorite` and `fullNameNoTags` are the name
+  formatter's (V4) decorated names; `gunGame`, `wheelGame`,
+  `trackballGame` and `spinnerGame` come from the arcade and controller
+  tables (D34, `game_has_trait`).
+* `global`: the theme environment's `global_value`
+  (`core/components/theme_ext.rs`) answers first, with `network`,
+  `battery` and `batteryLevel` from `system_status`; it also answers
+  `cheevos` (always false) and `cheevosUser` and `ip` (always empty),
+  which hides this source's `cheevos` / `cheevosUser` (an open gap, V12
+  in the [follow-ups](follow-ups.md)).
 * The extras of a Batocera theme are bound on every cursor change (basic
   view: its own cursor flag; detailed, video, grid: their info panel
   update) through the registered bindings updater; nothing happens for a
