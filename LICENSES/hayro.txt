@@ -13,7 +13,7 @@ licences, checked for these versions:
   (LAB.icc) generated with Little CMS, CC0 1.0;
 * hayro-jpeg2000 0.4.1: ICC profiles (CGATS001Compat-v2-micro.icc and
   ProPhoto-v2-micro.icc from Compact-ICC-Profiles, LAB.icc), CC0 1.0;
-* hayro-cmap 0.1.0: Adobe's predefined CMaps (cmaps.brotli), BSD-3-Clause.
+* hayro-cmap 0.1.1: Adobe's predefined CMaps (cmaps.brotli), BSD-3-Clause.
 
 Their notices, from hayro's repository (the assets/ folders of those
 crates and the NOTICE.md of the release they come from), follow.
