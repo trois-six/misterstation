@@ -7,6 +7,17 @@ use crate::app::mister::spec::LaunchPlan;
 use crate::core::utils::pugixml::XmlDocument;
 use crate::core::utils::zip::test_zip::{Member as ZipMember, build};
 
+/// The unpack in place whatever the size: the tests of the unpack use
+/// small archives, which the shipped limit would extract in RAM.
+fn classify(spec: &MisterSpec, archive: &Path) -> std::result::Result<Scope, UnpackError> {
+    classify_with(spec, archive, 0)
+}
+
+/// [`super::classify`]: the shipped RAM limit.
+fn scope(spec: &MisterSpec, archive: &Path) -> std::result::Result<Scope, UnpackError> {
+    super::classify(spec, archive)
+}
+
 fn spec(xml: &str) -> MisterSpec {
     let mut doc = XmlDocument::new();
     assert!(doc.load_string(xml).ok());
@@ -1148,7 +1159,7 @@ mod seven_zip_cartridges {
         let Some((archive, rom)) = zelda(dir.path()) else {
             return;
         };
-        let Scope::Ram(plan) = classify(&nes(), &archive).unwrap() else {
+        let Scope::Ram(plan) = scope(&nes(), &archive).unwrap() else {
             panic!("not in RAM");
         };
         assert_eq!(plan.kind, ArchiveKind::SevenZip);
@@ -1181,7 +1192,7 @@ mod seven_zip_cartridges {
         // nothing the system loads
         let none = make_7z(dir.path(), "Notes.7z", &[("readme.txt", b"r")], &[]).unwrap();
         assert!(matches!(
-            classify(&nes(), &none),
+            scope(&nes(), &none),
             Err(UnpackError::Unsupported(_))
         ));
     }
@@ -1194,7 +1205,7 @@ mod seven_zip_cartridges {
         let Some((archive, rom)) = zelda(dir.path()) else {
             return;
         };
-        let Scope::Ram(plan) = classify(&nes(), &archive).unwrap() else {
+        let Scope::Ram(plan) = scope(&nes(), &archive).unwrap() else {
             panic!("not in RAM");
         };
         // not extracted: the archive cannot be launched as it is
@@ -1285,7 +1296,7 @@ mod seven_zip_cartridges {
         );
         assert_eq!(from_plain, from_zip);
 
-        let Scope::Ram(plan) = classify(&nes(), &archive).unwrap() else {
+        let Scope::Ram(plan) = scope(&nes(), &archive).unwrap() else {
             panic!("not in RAM");
         };
         let root = dir.path().join("tmp/misterstation-archives");
@@ -1352,13 +1363,13 @@ mod seven_zip_cartridges {
         let Some(archive) = make_7z(dir.path(), "Disk.7z", &[("Disk.vhd", b"v")], &[]) else {
             return;
         };
-        let Scope::Unpack(plan) = classify(&msx2(), &archive).unwrap() else {
+        let Scope::Unpack(plan) = scope(&msx2(), &archive).unwrap() else {
             panic!("not unpacked");
         };
         assert_eq!(plan.entry, "Disk.vhd");
         // a cartridge of the same system: in RAM
         let rom = archive_rom(dir.path());
-        assert!(matches!(classify(&msx2(), &rom).unwrap(), Scope::Ram(_)));
+        assert!(matches!(scope(&msx2(), &rom).unwrap(), Scope::Ram(_)));
     }
 
     fn archive_rom(dir: &Path) -> PathBuf {
@@ -1379,7 +1390,7 @@ mod seven_zip_cartridges {
             else {
                 return;
             };
-            match classify(&nes(), &archive) {
+            match scope(&nes(), &archive) {
                 Err(UnpackError::Unsupported(why)) => assert!(why.contains(what), "{why}"),
                 other => panic!("{args:?}: {other:?}"),
             }
@@ -1393,7 +1404,7 @@ mod seven_zip_cartridges {
         let mut bytes = fs::read(&archive).unwrap();
         bytes[32 + 10_000] ^= 0xff;
         fs::write(&archive, &bytes).unwrap();
-        let Scope::Ram(plan) = classify(&nes(), &archive).unwrap() else {
+        let Scope::Ram(plan) = scope(&nes(), &archive).unwrap() else {
             panic!("not in RAM");
         };
         let launch = ram::launch_dir(&dir.path().join("ram"));
@@ -1404,4 +1415,152 @@ mod seven_zip_cartridges {
         assert!(!launch.exists());
         assert_eq!(fs::read(&archive).unwrap(), bytes);
     }
+}
+
+// Discs in RAM ----------------------------------------------------------------
+
+/// A small zipped disc: every file of the image extracted in RAM below a
+/// folder of the archive's name, the zip untouched (Main reads a zipped
+/// image, but re-inflates it from its start on every backward seek).
+#[test]
+fn a_small_disc_is_extracted_in_ram_with_every_file() {
+    let f = Fixture::new();
+    assert!(may_unpack(&psx(), &f.archive()));
+    let Scope::Ram(plan) = scope(&psx(), &f.archive()).unwrap() else {
+        panic!("not in RAM");
+    };
+    assert_eq!(plan.dest, Path::new("Game"));
+    assert_eq!(plan.entry, "Game.cue");
+    assert_eq!(plan.members.iter().filter(|m| !m.dir).count(), 4);
+    let launch = ram::launch_dir(&f.games().join("ram"));
+    let game = ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {}).unwrap();
+    assert_eq!(game, launch.join("Game/Game.cue"));
+    assert_eq!(fs::read(&game).unwrap(), CUE.as_bytes());
+    assert_eq!(
+        fs::read(launch.join("Game/Game (Track 1).bin")).unwrap(),
+        f.t1
+    );
+    assert_eq!(
+        fs::read(launch.join("Game/Game (Track 2).bin")).unwrap(),
+        f.t2
+    );
+    ram::register(&f.archive(), &launch, &game);
+    assert_eq!(launch_path(&psx(), &f.archive()).unwrap(), game);
+    ram::release();
+    f.assert_untouched(&["ram"]);
+}
+
+/// A multi-disc archive: its total counts against the limit, and every
+/// disc lands in the one folder.
+#[test]
+fn a_multi_disc_set_counts_as_a_whole() {
+    let f = Fixture::new();
+    let d1 = track(1, 30_000);
+    let d2 = track(2, 30_000);
+    f.write_zip(&[
+        ZipMember::file("Game.m3u", b"Game (Disc 1).cue\nGame (Disc 2).cue\n"),
+        ZipMember::file("Game (Disc 1).cue", b"c1"),
+        ZipMember::file("Game (Disc 1).bin", &d1),
+        ZipMember::file("Game (Disc 2).cue", b"c2"),
+        ZipMember::file("Game (Disc 2).bin", &d2),
+    ]);
+    let total = 2 * 30_000 + 4 + "Game (Disc 1).cue\nGame (Disc 2).cue\n".len() as u64;
+    let Scope::Ram(plan) = classify_with(&psx(), &f.archive(), total).unwrap() else {
+        panic!("not in RAM");
+    };
+    assert_eq!(plan.total, total);
+    assert_eq!(plan.entry, "Game (Disc 1).cue");
+    let launch = ram::launch_dir(&f.games().join("ram"));
+    ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {}).unwrap();
+    let mut names: Vec<_> = fs::read_dir(launch.join("Game"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            "Game (Disc 1).bin",
+            "Game (Disc 1).cue",
+            "Game (Disc 2).bin",
+            "Game (Disc 2).cue",
+            "Game.m3u"
+        ]
+    );
+    // one byte more than the limit: the whole set unpacked in place
+    let Scope::Unpack(plan) = classify_with(&psx(), &f.archive(), total - 1).unwrap() else {
+        panic!("not unpacked");
+    };
+    assert_eq!(plan.dest, f.games().join("Game"));
+}
+
+/// The PSX memory card a launch through the zip made follows the disc in
+/// RAM as it does an unpack: the folder is the archive's name in both.
+#[test]
+fn the_memory_card_is_the_same_in_ram_and_unpacked() {
+    let f = Fixture::new();
+    let saves = f.games().join("saves");
+    fs::create_dir_all(saves.join("PSX")).unwrap();
+    fs::write(saves.join("PSX/Game.zip.sav"), b"card").unwrap();
+    let Scope::Ram(plan) = scope(&psx(), &f.archive()).unwrap() else {
+        panic!("not in RAM");
+    };
+    let launch = ram::launch_dir(&f.games().join("ram"));
+    let game = ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {}).unwrap();
+    let placed = ram::place(&plan, &launch);
+    assert_eq!(
+        migrate_saves(&psx(), &placed, &saves),
+        Some(saves.join("PSX/Game.sav"))
+    );
+    // Main names the card after the cue's folder: `Game`, as unpacked
+    assert_eq!(
+        game.parent().unwrap().file_name().unwrap(),
+        f.plan().dest.file_name().unwrap()
+    );
+}
+
+/// An unpack in place a power loss cut after its rename is finished in
+/// place, even for a small disc.
+#[test]
+fn an_unpacked_folder_is_finished_in_place_whatever_its_size() {
+    let f = Fixture::new();
+    let plan = f.plan();
+    let journal = f.journal();
+    run(&plan, &journal).unwrap();
+    let Scope::Unpack(again) = scope(&psx(), &f.archive()).unwrap() else {
+        panic!("not finished in place");
+    };
+    assert!(again.resume);
+}
+
+/// A small 7z disc: in RAM too, its tracks with it.
+#[cfg(feature = "mister-linux-update")]
+#[test]
+fn a_small_7z_disc_is_extracted_in_ram() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = dir.path().join("src");
+    fs::create_dir_all(&src).unwrap();
+    fs::write(src.join("Game.cue"), CUE).unwrap();
+    let t1 = track(1, 60_000);
+    fs::write(src.join("Game (Track 1).bin"), &t1).unwrap();
+    fs::write(src.join("Game (Track 2).bin"), b"").unwrap();
+    let archive = dir.path().join("Game.7z");
+    if !seven_zip::seven_zip(&src, &archive, &[]) {
+        return;
+    }
+    let Scope::Ram(plan) = scope(&psx(), &archive).unwrap() else {
+        panic!("not in RAM");
+    };
+    let launch = ram::launch_dir(&dir.path().join("ram"));
+    let game = ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {}).unwrap();
+    assert_eq!(game, launch.join("Game/Game.cue"));
+    assert_eq!(
+        fs::read(launch.join("Game/Game (Track 1).bin")).unwrap(),
+        t1
+    );
+    assert_eq!(
+        fs::read(launch.join("Game/Game (Track 2).bin")).unwrap(),
+        b""
+    );
+    assert!(archive.exists());
 }

@@ -136,7 +136,10 @@ pub fn extract_to(
     fs::create_dir(dir).map_err(|e| io("create", dir, e))?;
     let placed = place(plan, dir);
     let mut buf = vec![0u8; BUFFER_SIZE];
-    let result = extract(&placed, cancel, progress, &mut |_| Ok(()), &mut buf);
+    // a disc's folder of the archive's name
+    let result = fs::create_dir_all(&placed.temp)
+        .map_err(|e| io("create", &placed.temp, e))
+        .and_then(|()| extract(&placed, cancel, progress, &mut |_| Ok(()), &mut buf));
     match result {
         Ok(()) => Ok(placed.entry_path()),
         Err(e) => {

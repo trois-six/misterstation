@@ -11,6 +11,10 @@ sources:
   - { id: main-psx, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/psx/psx.cpp", title: "Main_MiSTer support/psx/psx.cpp (load_cue, psx_mount_save)" }
   - { id: main-cdi, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/cdi/cdi.cpp", title: "Main_MiSTer support/cdi/cdi.cpp (cdi_mount_save)" }
   - { id: main-saturn, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/saturn/saturn.cpp", title: "Main_MiSTer support/saturn/saturn.cpp (saturn_mount_save)" }
+  - { id: main-chd, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/chd/mister_chd.cpp", title: "Main_MiSTer support/chd/mister_chd.cpp (CHD images read through libchdr)" }
+  - { id: main-uef, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/uef/uef_reader.cpp", title: "Main_MiSTer support/uef/uef_reader.cpp (gzipped UEF tapes inflated)" }
+  - { id: main-user-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/user_io.cpp", title: "Main_MiSTer user_io.cpp (user_io_file_tx, process_ss)" }
+  - { id: msx-core, resource: "https://github.com/MiSTer-devel/MSX1_MiSTer/blob/master/MSX.sv", title: "MSX core MSX.sv (CONF_STR: slot 1 ROM load, F3)" }
   - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "EmulationStation Gamelist.cpp" }
   - { id: es-csm, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp", title: "EmulationStation CollectionSystemManager.cpp" }
   - { id: bato-loading, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiLoading.h", title: "Batocera GuiLoading.h" }
@@ -27,13 +31,51 @@ goes through the archive (`<game>.zip/<member>`, `FileIsZipped`)[^main-file-io].
 
 | Module | Role |
 |---|---|
-| `mister::unpack` | archive scope, member paths, the unpack (classify, space, extract, verify, rename), the journal, memory cards, the member of a cartridge zip |
+| `mister::unpack` | archive scope, member paths, the tiers (`classify`), the unpack (space, extract, verify, rename), the journal, memory cards, the member of a cartridge zip |
+| `mister::unpack::ram` | the RAM tier: per-launch folders in `/tmp`, the launch's extracted game, its cleanup |
 | `mister::unpack::sevenz` | 7z disc archives (`sevenz-rust2`, feature `mister-linux-update`) |
 | `mister::spec` | `has_slot_for`, `mounts`, `mounts_any`: which slots read what |
 | `mister::launcher::plan_with` | a zip launched through its member |
 | `guis::gui_mister_unpack` | the launch hook, the progress popup, the error messages, the data follow-up (`adopt`) |
 | `guis::gui_loading` | Batocera's busy popup, with a cancel added (`with_cancel`) |
 | `gamelist::move_entry`, `collection_system_manager::replace_game`, `system_conf::move_game_settings` | the game's data moved to the new path |
+
+# The rule (owner's decisions, 2026-11-21 to 2026-11-29)
+
+**Extraction applies only to what MiSTer cannot read directly, or cannot
+read at a usable speed.** What Main_MiSTer or a core opens itself is
+launched as it is, never touched:
+
+| Format | Read by | Treatment |
+|---|---|---|
+| zip, a member loaded whole (`type="f"`: a cartridge) | Main, through `<game>.zip/<member>` (`FileIsZipped`, miniz)[^main-file-io] | launched through the zip, at no cost (the "archive untouched" tier for free) |
+| CHD (`.chd`) | Main (libchdr in `lib/libchdr`, `support/chd/mister_chd.cpp`) for the CD cores: PSX, Saturn, Mega CD, PC Engine CD, PC-FX, 3DO, CD-i, Minimig (CD32)[^main-chd] | launched as it is; never an archive (`unpack::archive_kind` knows `.zip` and `.7z` only) |
+| UEF tapes (`.uef`, gzipped) | Main inflates them itself (`support/uef/uef_reader.cpp`, zlib)[^main-uef] | launched as it is (`.uef` is not an archive extension) |
+| zip, a disc image (`type="s"`, mounted) | Main, but `FileSeek` backwards inflates the member again from its start[^main-file-io] (still so in the checked-out Main): every seek back on a 700 MB track costs seconds | not usable: extracted (below) |
+| 7z | neither Main nor a core | extracted (below) |
+| RAR | neither | not supported (owner's decision, 2026-11-29: no UnRAR dependency); the PC conversion tool could repack such archives as 7z later |
+
+What is extracted follows one rule for cartridges and discs alike:
+
+* **at most 64 MiB** (`ram::LIMIT`; a disc counts all its files, a
+  multi-disc set all its discs): extracted at each launch to a
+  per-launch folder of the tmpfs `/tmp`, the archive never changed
+  ("7z cartridges" below for the details, which hold for discs too);
+* **larger**, or an image the core mounts and writes to (a `.vhd`, a
+  floppy: a RAM copy would lose its changes): unpacked in place on the
+  first launch, with the journal, the space check, the read-back, the
+  rename and the data that follows the game ("Disc images" below).
+
+Exception: a zip cartridge always goes through Main's zip path, whatever
+its size (Main reads it whole at the core's start; nothing to gain).
+
+The limit: the largest cartridges of the listed systems are the N64's
+(512 Mbit, 64 MiB; GBA 32 MiB, MSX 16 MiB, the others less), and the
+DE10-Nano has about 440 MB available, shared with Main (board check of
+2026-11-21: `MemAvailable` 442 MB), the tmpfs being half of the RAM: 64
+MiB in tmpfs while the game runs, plus the 7z decoder's dictionary while
+extracting (128 MiB at most, refused above), leaves Main and the core
+their room. Most CD images are larger and keep the unpack in place.
 
 # Cartridges: launched through the zip
 
@@ -100,7 +142,7 @@ first launch, a game too large for RAM.
 
 * **Listed**: `.7z .7Z` for every system listing `.zip` in the shipped
   `es_systems.cfg` (46, MSX2 included: its `.rom .mx2` cartridges at the
-  MSX core's slot 1 ROM loader, `F3`), with the zips' rules: not for the
+  MSX core's slot 1 ROM loader, `F3`[^msx-core]), with the zips' rules: not for the
   Neo Geo and arcade systems, one system per shared folder
   (`system_data::assign_archive_owners` counts `.7z` as an archive). The
   gamelist entry, favorites, collections and the game's options stay the
@@ -119,7 +161,7 @@ first launch, a game too large for RAM.
   names that file (`ram::register`, then `launch_path`). Not read back:
   the archive stays, nothing is lost if the copy is bad.
 * **Cleanup**: the per-launch folder is removed once the menu core is
-  back (`file_data::launch_mister_core`; Main reads a `type="f"` file
+  back (`file_data::launch_mister_core`; Main reads a `type="f"` file[^main-user-io]
   whole at the core's start, and a disc while the core runs, so nothing
   goes earlier), when the launch fails, at the next launch of an archive
   (`gui_mister_unpack::start` empties the root) and at the next start
@@ -158,9 +200,14 @@ A CD core (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, 3DO, CD-i, CD32)
 mounts its image (`type="s"`) and reads sectors where the
 game asks. Main reads a zipped image too, but `FileSeek` backwards inflates
 the member again from its start[^main-file-io]: every seek back on a
-700 MB track costs seconds, the core is unusable. So the first launch of
-a zipped disc unpacks it **in place** and replaces the zip: the card
-never holds two copies once done.
+700 MB track costs seconds, the core is unusable. So a zipped disc of at
+most 64 MiB is extracted in RAM at each launch (every file of the image,
+below `<launch>/<archive's name>/`, the folder an unpack in place makes,
+so the PSX and CD-i memory cards keep one name; the card a launch
+through the zip made is renamed as below), and the first launch of a
+larger one unpacks it **in place** and replaces the zip: the card never
+holds two copies once done. A folder an unpack cut after its rename left
+is finished in place whatever the size.
 
 ## What is unpacked
 
@@ -446,3 +493,7 @@ second buffer and a thread for a one-time job).
 [^main-psx]: Main_MiSTer support/psx/psx.cpp (load_cue, psx_mount_save)
 [^main-cdi]: Main_MiSTer support/cdi/cdi.cpp (cdi_mount_save)
 [^main-saturn]: Main_MiSTer support/saturn/saturn.cpp (saturn_mount_save)
+[^main-chd]: Main_MiSTer support/chd/mister_chd.cpp (CHD images read through libchdr)
+[^main-uef]: Main_MiSTer support/uef/uef_reader.cpp (gzipped UEF tapes inflated)
+[^main-user-io]: Main_MiSTer user_io.cpp (user_io_file_tx, process_ss)
+[^msx-core]: MSX core MSX.sv (CONF_STR: slot 1 ROM load, F3)

@@ -540,6 +540,20 @@ fn classify_entries(
     // the entry: the shallowest, then the first by name (disc 1 first)
     candidates.sort_by_key(|n| (n.matches(['/', '\\']).count(), n.to_lowercase()));
     let entry = member_path(candidates[0])?.0;
+    // a small disc in RAM, every file of the image in one folder of the
+    // archive's name (the folder an unpack in place makes: the PSX and
+    // CD-i memory cards keep their name), unless an unpack in place cut
+    // after its rename is to be finished
+    if total <= ram_limit {
+        let stem = archive_stem(archive)
+            .ok_or_else(|| UnpackError::Unsupported(format!("{}: no name", archive.display())))?;
+        let dest = archive.parent().unwrap_or(Path::new(".")).join(stem);
+        let unpacked =
+            fs::symlink_metadata(&dest).is_ok_and(|m| m.is_dir()) && holds_members(&dest, &members);
+        if !unpacked {
+            return ram_plan(archive, kind, members, entry, total, Some(stem));
+        }
+    }
     in_place(archive, kind, members, entry, total)
 }
 
