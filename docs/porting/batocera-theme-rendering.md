@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T12:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -646,7 +646,15 @@ RetroPie theme's image shows a `.gif`'s first frame, as ES; so does a
   shows for its own delay (0: 100 ms, as Batocera); the animation loops
   forever; loading is synchronous and the image doesn't fade in
   (Batocera's `setAllowFading(false)`, kept for the image afterwards).
-  Setting the same file again keeps the running animation.
+  Setting the same file again keeps the running animation. Hidden
+  (`onHide`: the system view's other systems, a closed view), an
+  animation releases its texture's pixels and its frame buffer; it keeps
+  the canvas, the decoder and the "restore to previous" area, so it goes
+  on from the same frame, its texture set again from the canvas at its
+  next draw (the same pixels; a copy, not a decode). With Animatics-DX's
+  35 GIFs of 16 systems, the animations counted 55.3 MB under `MaxVRAM`
+  and their textures 23.6 MB; once their systems were left, 32.0 MB and
+  only the shown system's textures.
 * **`.m3u` lists**: one image per line, relative to the list's folder,
   kept if it exists; `#RANDOM`, `#RESETONSHOW` (a new image each time the
   image is shown), `#EXT-X-TARGETDURATION:<ms>` (default 10000), `##`,

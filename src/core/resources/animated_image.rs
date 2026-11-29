@@ -12,7 +12,10 @@
 //! `Texture::update` once uploaded). Memory is bounded whatever the number
 //! of frames: the file, the canvas, one decoded frame and the area saved
 //! for "restore to previous" disposals, counted in `MaxVRAM`
-//! ([`texture_resource::add_animation_mem`]) along with the texture.
+//! ([`texture_resource::add_animation_mem`]) along with the texture. While
+//! the image is hidden (the system view's other systems), the texture's
+//! pixels and the frame's buffer are released ([`AnimatedImage::release`]):
+//! half of that memory or more, for a copy of the canvas when it shows.
 //!
 //! Deliberate differences from Batocera (bugs fixed):
 //! * each frame shows for its own delay (Batocera shows every frame for
@@ -293,6 +296,18 @@ impl AnimatedImage {
         }
     }
 
+    /// The image is hidden (`onHide`: its system left the system view, its
+    /// view closed): the texture's pixels and the decoded frame's buffer
+    /// are released until it is drawn again. The canvas, the decoder and
+    /// the saved area stay: the animation goes on from the same frame, its
+    /// texture set again from the canvas at the next draw (the same
+    /// pixels, a copy of the canvas instead of a decode).
+    pub fn release(&mut self) {
+        self.texture.release_frame_pixels();
+        self.frame = Vec::new();
+        self.count_memory();
+    }
+
     /// Batocera's playlist `update`: while the image is drawn, advances the
     /// time and shows the next frame once the current one's delay is over
     /// (the time left over is dropped, as Batocera's timer reset). Returns
@@ -536,7 +551,8 @@ impl AnimatedImage {
     }
 
     /// Keeps the `MaxVRAM` count of the file and the buffers up to date
-    /// (they only grow).
+    /// (they grow while the image is shown; [`Self::release`] drops the
+    /// frame's).
     fn count_memory(&mut self) {
         let bytes = self.bytes.len() + self.canvas.len() + self.frame.len() + self.saved.len();
         if bytes != self.counted {
@@ -770,6 +786,42 @@ pub(crate) mod tests {
         assert!(texture_resource::get_total_mem_usage() >= before + len + 2 * 8 * 8 * 4);
         drop(a);
         assert_eq!(texture_resource::get_total_mem_usage(), before);
+    }
+
+    /// Hidden, an animation releases its texture's pixels and its frame
+    /// buffer, then goes on from the same frame when drawn again: the
+    /// same canvas, step by step, as an animation never hidden (the
+    /// "restore to previous" area included).
+    #[test]
+    fn released_while_hidden_and_resumed_unchanged() {
+        let _g = test_lock::lock();
+        let bytes = gif_bytes(
+            8,
+            8,
+            &[
+                ((0, 0, 8, 8), RED, 1, gif::DisposalMethod::Keep),
+                ((0, 0, 4, 8), BLUE, 1, gif::DisposalMethod::Previous),
+                ((4, 0, 4, 8), BLUE, 1, gif::DisposalMethod::Background),
+                ((2, 2, 2, 2), BLUE, 1, gif::DisposalMethod::Keep),
+            ],
+        );
+        let mut hidden = AnimatedImage::from_bytes(Rc::from(bytes.clone())).unwrap();
+        let mut shown = AnimatedImage::from_bytes(Rc::from(bytes)).unwrap();
+        for step in 0..9 {
+            let before = texture_resource::get_total_mem_usage();
+            hidden.release();
+            assert!(!hidden.texture().has_pixels(), "step {step}");
+            let released = before - texture_resource::get_total_mem_usage();
+            // the 8x8 texture's pixels (the first frame's buffer too, once
+            // decoded)
+            assert!(released >= 8 * 8 * 4, "step {step}: {released}");
+            hidden.on_draw();
+            assert!(hidden.texture().has_pixels());
+            shown.on_draw();
+            assert!(hidden.update(10));
+            assert!(shown.update(10));
+            assert_eq!(hidden.canvas, shown.canvas, "step {step}");
+        }
     }
 
     /// An APNG of two frames: a red 2x2 default image that is frame 0, a

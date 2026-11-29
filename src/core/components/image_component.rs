@@ -1367,6 +1367,11 @@ impl GuiComponent for ImageComponent {
         }
         if let Some(b) = &mut self.bato {
             b.showing = false;
+            // an animation keeps only what it needs to go on (its
+            // texture is set again at its next draw)
+            if let Some(Playlist::Animated(_, anim)) = &mut b.playlist {
+                anim.release();
+            }
         }
         self.base.hide_children();
         if self.ext.is_some() {
@@ -3129,7 +3134,7 @@ mod tests {
     #[test]
     fn batocera_gifs_animate_while_drawn() {
         let _lock = test_util::settings_lock();
-        let _rec = Recorder::install(W, H);
+        let rec = Recorder::install(W, H);
         let dir = tempfile::tempdir().unwrap();
         let gif = two_frame_gif(dir.path(), "a.gif");
         let mut img = ImageComponent::new();
@@ -3151,6 +3156,14 @@ mod tests {
         // the frame changed in place
         assert_ne!(version(&img), v0);
         assert!(Rc::ptr_eq(&img.get_texture().unwrap(), &texture));
+        // hidden, the texture's pixels are released; drawn again, the same
+        // frame is drawn
+        let expected = rasterize(&rec, &mut img, &Transform::IDENTITY);
+        img.on_hide();
+        assert!(!texture.has_pixels());
+        img.on_show();
+        assert_eq!(rasterize(&rec, &mut img, &Transform::IDENTITY), expected);
+        assert!(texture.has_pixels());
         // setting the same file keeps the animation
         img.set_image(&gif, false);
         assert!(Rc::ptr_eq(&img.get_texture().unwrap(), &texture));

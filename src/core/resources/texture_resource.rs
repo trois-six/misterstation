@@ -594,6 +594,16 @@ impl TextureResource {
         }
     }
 
+    /// Releases the pixels of a texture without a path (an animation's
+    /// frame, see `animated_image`): its owner sets them again
+    /// ([`TextureResource::set_frame_pixels`]) before it is drawn next.
+    pub fn release_frame_pixels(&self) {
+        if let Some(data) = &self.texture_data {
+            data.release_vram();
+            data.release_ram();
+        }
+    }
+
     /// Batocera's `cancelAsync`: the texture leaves the loader thread's
     /// queue (an image hidden before its texture was loaded).
     pub fn cancel_load(&self) {
