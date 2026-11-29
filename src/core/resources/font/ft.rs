@@ -196,11 +196,12 @@ pub(super) struct GlyphBitmap<'a> {
 mod tests {
     use super::{Face, FaceData, Library, sys};
     use crate::core::resources::resource_manager::ResourceData;
+    use std::fmt::Write as _;
     use std::mem::{offset_of, size_of};
 
     /// The vendored declarations (`third_party/freetype/src/lib.rs`) have
     /// FreeType 2.13's layout: the sizes and the offsets read here, as C
-    /// gives them for the 64-bit targets (x86_64, aarch64) and the 32-bit
+    /// gives them for the 64-bit targets (`x86_64`, `aarch64`) and the 32-bit
     /// one (armv7).
     #[test]
     fn declarations_have_freetype_layout() {
@@ -363,14 +364,16 @@ mod tests {
              /CIDFontType 0 def\n/FontBBox [0 0 1000 1000] def\n\
              /CIDMapOffset 0 def\n/FDBytes 0 def\n/GDBytes 1 def\n/CIDCount 1 def\n",
         );
-        ps += &format!("/FDArray {dicts} array\n");
+        writeln!(ps, "/FDArray {dicts} array").unwrap();
         for i in 0..dicts {
-            ps += &format!(
+            write!(
+                ps,
                 "dup {i}\n%ADOBeginFontDict\n/FontMatrix [0.001 0 0 0.001 0 0] def\n\
                  /SubrMapOffset 1 def /SDBytes 2 def /SubrCount 1 def\n%ADOEndFontDict\nput\n"
-            );
+            )
+            .unwrap();
         }
-        ps += &format!("(Binary) {DATA} StartData ");
+        write!(ps, "(Binary) {DATA} StartData ").unwrap();
         let mut font = ps.into_bytes();
         // the CID map (one byte), the subroutine map (two 2-byte offsets:
         // 5 and the end of the data), then the subroutine
