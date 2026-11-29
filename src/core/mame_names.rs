@@ -32,10 +32,12 @@
 //! estimated on the DE10-Nano) into a table of ~2,900 ids (~100 KB).
 //! `arcaderoms.xml` is parsed once, and only for arcade lookups ES's files
 //! cannot answer, into one string arena (2.2 MB) and a sorted array of
-//! 12-byte records (0.6 MB): 2.8 MB resident, ~11 MB more at the peak
-//! while the XML document exists, 0.1 s on the development PC (~1 s
-//! estimated on the DE10-Nano); Batocera keeps ~8 MB of hash map. A
-//! lookup is a binary search. The input flags of a non-arcade game cost one scan of
+//! 12-byte records (0.6 MB): 2.8 MB resident, read by a flat scan of the
+//! file (no XML document at the peak; pugixml only for a file of another
+//! shape); Batocera keeps ~8 MB of hash map. A lookup is a binary search.
+//! A name no id of the bundled files can be (a MiSTer `.mra` stem, with
+//! spaces or parentheses) reads neither ES's files nor `arcaderoms.xml`
+//! (see [`may_be_es_id`]). The input flags of a non-arcade game cost one scan of
 //! its system's ids (a few microseconds); callers cache them per game.
 
 use std::collections::{BTreeMap, HashMap};
@@ -178,10 +180,17 @@ fn with<R>(f: impl FnOnce(&mut MameNames) -> R) -> R {
 /// ES's files know, otherwise Batocera's display name (the name itself
 /// when neither knows it, or for a BIOS / device set).
 pub fn get_real_name(mame_name: &str) -> String {
-    if let Some(name) = with(|m| m.knows(mame_name).then(|| m.get_real_name(mame_name))) {
+    if may_be_es_id(mame_name)
+        && let Some(name) = with(|m| m.knows(mame_name).then(|| m.get_real_name(mame_name)))
+    {
         return name;
     }
-    match arcade_roms().display_name(mame_name) {
+    let display_name = if may_be_rom_id(mame_name) {
+        arcade_roms().display_name(mame_name)
+    } else {
+        None
+    };
+    match display_name {
         Some(name) if !name.is_empty() => name.to_owned(),
         Some(_) => mame_name.to_owned(),
         None => match games_db().arcade_name(mame_name) {
@@ -194,18 +203,122 @@ pub fn get_real_name(mame_name: &str) -> String {
 /// `MameNames::getInstance()->isBios(name)`: ES's answer for a set ES's
 /// files know, otherwise Batocera's BIOS flag.
 pub fn is_bios(bios_name: &str) -> bool {
-    with(|m| m.knows(bios_name).then(|| m.is_bios(bios_name)))
-        .unwrap_or_else(|| arcade_roms().flags(bios_name).contains(ArcadeRomType::BIOS))
+    may_be_es_id(bios_name)
+        .then(|| with(|m| m.knows(bios_name).then(|| m.is_bios(bios_name))))
+        .flatten()
+        .unwrap_or_else(|| rom_flags(bios_name).contains(ArcadeRomType::BIOS))
 }
 
 /// `MameNames::getInstance()->isDevice(name)`: ES's answer for a set ES's
 /// files know, otherwise Batocera's device flag.
 pub fn is_device(device_name: &str) -> bool {
-    with(|m| m.knows(device_name).then(|| m.is_device(device_name))).unwrap_or_else(|| {
-        arcade_roms()
-            .flags(device_name)
-            .contains(ArcadeRomType::DEVICE)
-    })
+    may_be_es_id(device_name)
+        .then(|| with(|m| m.knows(device_name).then(|| m.is_device(device_name))))
+        .flatten()
+        .unwrap_or_else(|| rom_flags(device_name).contains(ArcadeRomType::DEVICE))
+}
+
+/// The flags `arcaderoms.xml` gives `name` (none for a set it does not
+/// list), read only when it may list it ([`may_be_rom_id`]).
+fn rom_flags(name: &str) -> ArcadeRomType {
+    if may_be_rom_id(name) {
+        arcade_roms().flags(name)
+    } else {
+        ArcadeRomType::NONE
+    }
+}
+
+// Names no set can have ---------------------------------------------------------
+
+/// The bytes the ids of a database use: ASCII letters (`upper`: capitals
+/// too), digits, `_` and the bytes of `extra`.
+const fn id_bytes(upper: bool, extra: &[u8]) -> [bool; 256] {
+    let mut t = [false; 256];
+    let mut c = 0;
+    while c < 128 {
+        let b = c as u8;
+        t[c] = b.is_ascii_lowercase()
+            || b.is_ascii_digit()
+            || b == b'_'
+            || (upper && b.is_ascii_uppercase());
+        c += 1;
+    }
+    let mut i = 0;
+    while i < extra.len() {
+        t[extra[i] as usize] = true;
+        i += 1;
+    }
+    t
+}
+
+/// The shape of the ids of the bundled copies of some resource files: the
+/// bytes they use and the longest one. A name of another shape is in none
+/// of these files.
+struct IdShape {
+    /// The files (resource paths) and the sizes of their bundled copies.
+    files: &'static [(&'static str, u64)],
+    bytes: [bool; 256],
+    max_len: usize,
+}
+
+/// ES's files (MAME short names: `[a-z0-9_]`).
+static ES_IDS: IdShape = IdShape {
+    files: &[
+        (":/mamenames.xml", 4_133_659),
+        (":/mamebioses.xml", 1_989),
+        (":/mamedevices.xml", 110_784),
+    ],
+    bytes: id_bytes(false, b""),
+    max_len: 30,
+};
+
+/// `arcaderoms.xml` (MAME, FBNeo and device ids: a few with capitals or
+/// `-`).
+static ROM_IDS: IdShape = IdShape {
+    files: &[(":/arcaderoms.xml", 3_565_631)],
+    bytes: id_bytes(true, b"-"),
+    max_len: 32,
+};
+
+impl IdShape {
+    /// Whether the files are the bundled copies (by their size): only then
+    /// is the shape known. One `stat` per file, once.
+    fn applies(&self) -> bool {
+        self.files.iter().all(|&(resource, size)| {
+            std::fs::metadata(resource_manager::get_resource_path(resource))
+                .is_ok_and(|m| m.len() == size)
+        })
+    }
+
+    /// Whether `name` has the shape of an id.
+    fn fits(&self, name: &str) -> bool {
+        name.len() <= self.max_len && name.bytes().all(|c| self.bytes[usize::from(c)])
+    }
+}
+
+/// Whether ES's files ([`ES_IDS`]) are the bundled copies.
+static ES_IDS_APPLY: OnceLock<bool> = OnceLock::new();
+/// Whether `arcaderoms.xml` ([`ROM_IDS`]) is the bundled copy.
+static ROM_IDS_APPLY: OnceLock<bool> = OnceLock::new();
+
+/// Not in ES nor Batocera (performance): false when ES's files certainly
+/// do not list `name`, without reading them.
+///
+/// MiSTer's `arcade` system names its `.mra` files through MAME names, and
+/// most installations have no gamelist for it: every file is looked up.
+/// MRA stems (`Pac-Man (Midway)`, `1942 (Revision B)`) have spaces,
+/// parentheses or capitals, which no MAME id has, so the lookups would
+/// read and parse ES's three files (4.2 MB) and `arcaderoms.xml` (3.5 MB)
+/// at every start for no match. A name outside the bundled files' id
+/// shape (pinned by a test) answers as an unknown set does. A changed copy
+/// of a file (another size) is always read.
+fn may_be_es_id(name: &str) -> bool {
+    !*ES_IDS_APPLY.get_or_init(|| ES_IDS.applies()) || ES_IDS.fits(name)
+}
+
+/// [`may_be_es_id`] for `arcaderoms.xml`.
+fn may_be_rom_id(name: &str) -> bool {
+    !*ROM_IDS_APPLY.get_or_init(|| ROM_IDS.applies()) || ROM_IDS.fits(name)
 }
 
 /// Batocera's `isBiosOrDevice(name)`: a set hidden from arcade gamelists.
@@ -863,9 +976,25 @@ pub struct ArcadeRoms {
 
 impl ArcadeRoms {
     /// Reads `arcaderoms.xml` (the first part of Batocera's `MameNames()`).
+    ///
+    /// The file is first read by [`ArcadeRoms::read_flat`], which takes the
+    /// sets of a file of the bundled one's shape without building a
+    /// document (no 11 MB tree at the peak); any other content is parsed
+    /// by the pugixml port, as before. The two give the same sets: see the
+    /// tests.
     fn load_file(xmlpath: &str) -> Self {
+        let bytes = std::fs::read(xmlpath).ok();
+        if let Some(roms) = bytes.as_deref().and_then(Self::read_flat) {
+            log::info!("Parsing XML file \"{xmlpath}\"...");
+            return roms;
+        }
         let mut doc = XmlDocument::new();
-        let result = doc.load_file(xmlpath);
+        // the bytes read: the same parse as `load_file`'s, without reading
+        // the file again
+        let result = match &bytes {
+            Some(bytes) => doc.load_buffer(bytes),
+            None => doc.load_file(xmlpath),
+        };
         if !result.ok() {
             log::error!(
                 "Error parsing XML file \"{xmlpath}\"!\n\t{}",
@@ -875,6 +1004,148 @@ impl ArcadeRoms {
         }
         log::info!("Parsing XML file \"{xmlpath}\"...");
         Self::from_document(&doc, xmlpath)
+    }
+
+    /// [`ArcadeRoms::from_document`] read straight from the bytes of a
+    /// file of the bundled one's shape: valid UTF-8 without BOM, an
+    /// optional `<?xml ...?>` declaration, comments and whitespace, then a
+    /// `<roms>` element without attributes holding only whitespace,
+    /// comments and empty `<rom .../>` elements; attribute values without
+    /// `<`, tabs or line breaks, and with the five named references only.
+    /// `None` for anything else (the caller parses the file with pugixml).
+    fn read_flat(bytes: &[u8]) -> Option<Self> {
+        // a NUL ends pugixml's buffer early (an error, or less content)
+        if bytes.starts_with(b"\xef\xbb\xbf") || bytes.contains(&0) {
+            return None;
+        }
+        let text = std::str::from_utf8(bytes).ok()?;
+        let b = text.as_bytes();
+        let is_space = |c: u8| matches!(c, b' ' | b'\t' | b'\n' | b'\r');
+        let skip_space = |mut i: usize| {
+            while b.get(i).is_some_and(|&c| is_space(c)) {
+                i += 1;
+            }
+            i
+        };
+        // whitespace and comments from `i`: the position after them
+        let skip_misc = |mut i: usize| -> Option<usize> {
+            loop {
+                i = skip_space(i);
+                if !b[i..].starts_with(b"<!--") {
+                    return Some(i);
+                }
+                i += 4 + text[i + 4..].find("-->")? + 3;
+            }
+        };
+
+        let mut i = 0;
+        if b.starts_with(b"<?xml") && b.get(5).is_some_and(|&c| is_space(c)) {
+            i = text.find("?>")? + 2;
+        }
+        i = skip_misc(i)?;
+        if !b[i..].starts_with(b"<roms>") {
+            return None;
+        }
+        i += 6;
+
+        let mut roms = Self::default();
+        let mut decoded = String::new();
+        let mut name_decoded = String::new();
+        loop {
+            i = skip_misc(i)?;
+            if b[i..].starts_with(b"</roms") {
+                i = skip_space(i + 6);
+                if b.get(i) != Some(&b'>') {
+                    return None;
+                }
+                break;
+            }
+            if !(b[i..].starts_with(b"<rom") && b.get(i + 4).is_some_and(|&c| is_space(c))) {
+                return None;
+            }
+            i += 4;
+            // the first value of each attribute read (pugixml's
+            // `attribute(name)`)
+            let (mut id, mut name, mut device, mut bios, mut vert) = (None, None, None, None, None);
+            loop {
+                let before = i;
+                i = skip_space(i);
+                if b[i..].starts_with(b"/>") {
+                    i += 2;
+                    break;
+                }
+                // attributes are separated by whitespace
+                if i == before {
+                    return None;
+                }
+                let name_start = i;
+                while b.get(i).is_some_and(|&c| {
+                    c.is_ascii_alphanumeric() || matches!(c, b'_' | b':' | b'-' | b'.')
+                }) {
+                    i += 1;
+                }
+                let attribute = &b[name_start..i];
+                i = skip_space(i);
+                if attribute.is_empty() || b.get(i) != Some(&b'=') {
+                    return None;
+                }
+                i = skip_space(i + 1);
+                let quote = *b.get(i)?;
+                if quote != b'"' && quote != b'\'' {
+                    return None;
+                }
+                let value_start = i + 1;
+                let len = b[value_start..].iter().position(|&c| c == quote)?;
+                let value = &text[value_start..value_start + len];
+                i = value_start + len + 1;
+                if value
+                    .bytes()
+                    .any(|c| matches!(c, b'<' | b'\t' | b'\n' | b'\r'))
+                {
+                    return None;
+                }
+                // a flag compared undecoded: a reference could spell "true"
+                if matches!(attribute, b"device" | b"bios" | b"vert") && value.contains('&') {
+                    return None;
+                }
+                let slot = match attribute {
+                    b"id" => &mut id,
+                    b"name" => &mut name,
+                    b"device" => &mut device,
+                    b"bios" => &mut bios,
+                    b"vert" => &mut vert,
+                    _ => continue,
+                };
+                if slot.is_none() {
+                    *slot = Some(value);
+                }
+            }
+
+            let Some(id) = id else {
+                continue;
+            };
+            let id = decode_references(id, &mut decoded)?;
+            if device == Some("true") {
+                roms.push(id, "", ArcadeRomType::DEVICE);
+            } else if bios == Some("true") {
+                roms.push(id, "", ArcadeRomType::BIOS);
+            } else if let Some(name) = name {
+                let name = decode_references(name, &mut name_decoded)?;
+                let flags = if vert == Some("true") {
+                    ArcadeRomType::VERTICAL
+                } else {
+                    ArcadeRomType::NONE
+                };
+                roms.push(id, name, flags);
+            }
+        }
+        // after the root: whitespace and comments only
+        if skip_misc(i + 1)? != b.len() {
+            return None;
+        }
+
+        roms.finish();
+        Some(roms)
     }
 
     /// Reads the text of an `arcaderoms.xml`.
@@ -1206,6 +1477,34 @@ impl GamesDb {
     }
 }
 
+/// An attribute value with its references decoded (in `buf` when it has
+/// some); `None` for a reference other than the five named ones.
+fn decode_references<'a>(value: &'a str, buf: &'a mut String) -> Option<&'a str> {
+    if !value.contains('&') {
+        return Some(value);
+    }
+    buf.clear();
+    let mut rest = value;
+    while let Some(amp) = rest.find('&') {
+        buf.push_str(&rest[..amp]);
+        rest = &rest[amp..];
+        let (c, len) = [
+            ("&amp;", '&'),
+            ("&lt;", '<'),
+            ("&gt;", '>'),
+            ("&quot;", '"'),
+            ("&apos;", '\''),
+        ]
+        .iter()
+        .find(|(entity, _)| rest.starts_with(entity))
+        .map(|(entity, c)| (*c, entity.len()))?;
+        buf.push(c);
+        rest = &rest[len..];
+    }
+    buf.push_str(rest);
+    Some(buf)
+}
+
 /// Batocera's `trim`: spaces, tabs and line breaks.
 fn trim(s: &str) -> &str {
     s.trim_matches([' ', '\t', '\r', '\n'])
@@ -1268,7 +1567,7 @@ fn get_indexed_name(name: &str) -> String {
 
 /// Batocera's `isVertical(name)`: a vertical arcade game.
 pub fn is_vertical(name: &str) -> bool {
-    arcade_roms().flags(name).contains(ArcadeRomType::VERTICAL)
+    rom_flags(name).contains(ArcadeRomType::VERTICAL)
 }
 
 /// The input device flags ([`ArcadeRomType::INPUTS`]) of a game: its file
@@ -1290,7 +1589,9 @@ pub fn input_flags(name: &str, system_name: &str, is_arcade: bool) -> ArcadeRomT
         // arcaderoms.xml has no input flags: it is only read to know
         // whether the set is a known arcade set (no fallback then), and
         // only when the system has games of its own.
-        if !db.systems.contains_key(system_name) || arcade_roms().contains(name) {
+        if !db.systems.contains_key(system_name)
+            || (may_be_rom_id(name) && arcade_roms().contains(name))
+        {
             return ArcadeRomType::NONE;
         }
         // if none is found : test on non normed names (aka triforce, teknoparrot)
@@ -1604,6 +1905,130 @@ mod tests {
         assert_eq!(roms.flags("nope"), ArcadeRomType::NONE);
         assert!(ArcadeRoms::load_string("<nope/>").is_empty());
         assert!(ArcadeRoms::load_file("/nonexistent/arcaderoms.xml").is_empty());
+    }
+
+    /// The sets of two readings, compared.
+    fn same_roms(a: &ArcadeRoms, b: &ArcadeRoms) -> bool {
+        a.arena == b.arena
+            && a.entries.len() == b.entries.len()
+            && a.entries.iter().zip(&b.entries).all(|(x, y)| {
+                (x.start, x.id_len, x.name_len, x.flags) == (y.start, y.id_len, y.name_len, y.flags)
+            })
+    }
+
+    #[test]
+    fn flat_arcade_roms_match_the_document() {
+        let flat = ArcadeRoms::read_flat(ROMS.as_bytes()).unwrap();
+        assert!(same_roms(&flat, &ArcadeRoms::load_string(ROMS)));
+        // references, single quotes, comments, spaces around `=`
+        let xml = "<!-- c --><roms>\n<!-- <rom id=\"no\"/> -->\n\
+            <rom id='q&amp;a' name = \"Q &quot;&amp;&quot; A\"/>\
+            <rom  id=\"v\" vert=\"true\" vert=\"false\" name=\"V\" other=\"&#1;\"/></roms>\n<!-- end -->";
+        let flat = ArcadeRoms::read_flat(xml.as_bytes()).unwrap();
+        assert!(same_roms(&flat, &ArcadeRoms::load_string(xml)));
+        assert_eq!(flat.display_name("q&a"), Some("Q \"&\" A"));
+        assert_eq!(flat.flags("v"), ArcadeRomType::VERTICAL);
+        // anything else is left to pugixml
+        for xml in [
+            "\u{feff}<roms></roms>",
+            "<roms a=\"1\"></roms>",
+            "<other/>",
+            "<roms><rom id=\"x\" name=\"X\"></rom></roms>",
+            "<roms><rom id=\"x\"name=\"X\"/></roms>",
+            "<roms><rom id=\"x\" name=\"&#88;\"/></roms>",
+            "<roms><rom id=\"x\" device=\"&#116;rue\"/></roms>",
+            "<roms><rom id=\"x\" name=\"a\tb\"/></roms>",
+            "<roms>text<rom id=\"x\"/></roms>",
+            "<roms><rom id=\"x\"/></roms><roms/>",
+            "<roms><rom id=\"x\"/>",
+        ] {
+            assert!(ArcadeRoms::read_flat(xml.as_bytes()).is_none(), "{xml}");
+        }
+    }
+
+    #[test]
+    fn bundled_arcade_roms_are_flat() {
+        let path = format!("{}/resources/arcaderoms.xml", env!("CARGO_MANIFEST_DIR"));
+        let bytes = std::fs::read(&path).unwrap();
+        let flat = ArcadeRoms::read_flat(&bytes).expect("arcaderoms.xml");
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_buffer(&bytes).ok());
+        assert!(same_roms(&flat, &ArcadeRoms::from_document(&doc, &path)));
+        assert!(same_roms(&flat, &ArcadeRoms::load_file(&path)));
+    }
+
+    /// The bundled files have the sizes and id shapes [`ES_IDS`] and
+    /// [`ROM_IDS`] pin: when a file is updated, update them.
+    #[test]
+    fn bundled_ids_have_the_pinned_shapes() {
+        let read = |file: &str| {
+            std::fs::read(format!("{}/resources/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+        };
+        for shape in [&ES_IDS, &ROM_IDS] {
+            for (resource, size) in shape.files {
+                let file = resource.trim_start_matches(":/");
+                assert_eq!(read(file).len() as u64, *size, "{file}: update its size");
+            }
+        }
+        let mut longest = 0;
+        for (file, tag, fields) in [
+            ("mamenames.xml", "game", &["mamename"][..]),
+            ("mamebioses.xml", "bios", &[]),
+            ("mamedevices.xml", "device", &[]),
+        ] {
+            let list = read_flat_list(&read(file), tag, fields).unwrap().remove(0);
+            for i in 0..list.len() {
+                assert!(ES_IDS.fits(list.get(i)), "{file}: {}", list.get(i));
+                longest = longest.max(list.get(i).len());
+            }
+        }
+        assert_eq!(longest, ES_IDS.max_len);
+        let roms = ArcadeRoms::read_flat(&read("arcaderoms.xml")).unwrap();
+        let ids: Vec<&str> = roms
+            .entries
+            .iter()
+            .map(|e| ArcadeRoms::id_in(&roms.arena, e))
+            .collect();
+        assert!(ids.iter().all(|id| ROM_IDS.fits(id)));
+        assert_eq!(ids.iter().map(|id| id.len()).max(), Some(ROM_IDS.max_len));
+
+        // MiSTer's MRA stems are of neither shape: no file is read for them
+        for stem in [
+            "Pac-Man (Midway)",
+            "1942 (Revision B)",
+            "Donkey Kong",
+            "Ms. Pac-Man",
+        ] {
+            assert!(!ES_IDS.fits(stem) && !ROM_IDS.fits(stem), "{stem}");
+        }
+        assert!(ES_IDS.fits("sf2") && ROM_IDS.fits("KL5C80A12") && !ES_IDS.fits("KL5C80A12"));
+        assert!(!ES_IDS.fits(&"a".repeat(31)) && !ROM_IDS.fits(&"a".repeat(33)));
+    }
+
+    /// A name of neither shape answers as a set the files do not list.
+    #[test]
+    fn names_of_no_id_shape_are_unknown_sets() {
+        let _lock = crate::core::test_lock::lock();
+        assert!(ES_IDS.applies() && ROM_IDS.applies());
+        let mut names = MameNames::new();
+        let roms = arcade_roms();
+        for stem in [
+            "Pac-Man (Midway)",
+            "Donkey Kong",
+            "SF2",
+            " sf2",
+            "sf2 ",
+            "Sf-2",
+        ] {
+            if !ES_IDS.fits(stem) {
+                assert!(!names.knows(stem), "{stem}");
+            }
+            if !ROM_IDS.fits(stem) {
+                assert!(!roms.contains(stem), "{stem}");
+            }
+            assert_eq!(get_real_name(stem), stem);
+            assert!(!is_bios(stem) && !is_device(stem) && !is_vertical(stem));
+        }
     }
 
     #[test]

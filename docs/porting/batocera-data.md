@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -132,11 +132,38 @@ Cost, free when unused:
   answer, `is_vertical`, or an arcade system that has games of its own in
   `gamesdb.xml`: one string arena and a sorted array of 12-byte records,
   binary-searched: 2.8 MB resident (2.2 MB of strings, 0.6 MB of
-  records), ~11 MB more at the peak while the XML document exists,
-  parsed in 0.1 s on the development PC (~1 s estimated on the
-  DE10-Nano's Cortex-A9, once, during the first arcade gamelist load
-  with sets ES's list lacks). Batocera loads it for any system,
-  into a hash map of ~8 MB.
+  records). It is read by a flat scan of the file's bytes
+  (`ArcadeRoms::read_flat`, the shape of the bundled file: a `<roms>`
+  root of empty `<rom .../>` elements, the five named references), the
+  pugixml port parsing any other content as before; the test
+  `bundled_arcade_roms_are_flat` checks both give the same sets. Before,
+  the document cost ~11 MB more at the peak and ~1 s on the DE10-Nano's
+  Cortex-A9 (0.1 s on the development PC); the flat scan keeps only the
+  3.5 MB file in memory beside the tables and does a fraction of the
+  work (estimated 0.1-0.2 s on the A9, to measure). Batocera loads it
+  for any system, into a hash map of ~8 MB.
+* Names no id can be (not in ES nor Batocera): MiSTer's `arcade` system
+  names its `.mra` files through MAME names, and most installations have
+  no gamelist for it, so every file was looked up at each start, and
+  read and parsed ES's three files (4.2 MB) and `arcaderoms.xml`
+  (3.5 MB) for stems (`Pac-Man (Midway)`, `1942 (Revision B)`) that no
+  MAME id can match: about 8 MB read from the SD card (0.4-0.8 s cold),
+  1-1.5 s of the loader's CPU before the first frame, 11 MB of peak heap
+  and ~4 MB kept (estimated, to measure with `perf-stats` on the board).
+  `get_real_name`, `is_bios`, `is_device`, `is_vertical` and the arcade
+  branch of `input_flags` now first check the name against the shape of
+  the ids of the bundled files (`ES_IDS`: `[a-z0-9_]`, at most 30 bytes;
+  `ROM_IDS`: letters, digits, `_` and `-`, at most 32 bytes; pinned with
+  the files' sizes by the test `bundled_ids_have_the_pinned_shapes`): a
+  name of another shape answers as a set the files do not list, without
+  reading them. The shape is used only when the files are the bundled
+  copies (one `stat` each, once: a copy of another size, such as a
+  user's override, is always read). `gamesdb.xml`, whose `arcade` ids
+  have spaces and capitals, is still asked (~60 ms, already read for the
+  input-device icons). Names and hidden sets are unchanged; the "Parsing
+  XML file" lines of those four files are no longer logged on such a
+  setup (ES logs them at every start, MiSTerStation already at the
+  first lookup that needs them).
 * A non-arcade lookup scans the system's ids (a few hundred `contains`
   on a short string: a few microseconds).
 * Loading an arcade or Neo Geo system needs neither table when its

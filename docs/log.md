@@ -5,6 +5,7 @@
 * **Update**: [layered composition study](research/mister-fpga-layered-composition.md) "A rendering GPU in the FPGA" (new): Voodoo FPGA looked at; not usable (no published source, framebuffer bandwidth, device size, no driver); its texture cache and burst merging noted as inputs to stages C and D.
 
 ## 2026-11-29
+* **Update**: [data notes](porting/batocera-data.md): names no MAME id can be (MiSTer `.mra` stems) no longer read ES's MAME files nor `arcaderoms.xml`, and `arcaderoms.xml` is read without an XML document.
 * **Update**: [kernel modules notes](porting/mister-kernel-modules.md) "Why no signature": confirmed by the owner; the kernel modules database may only install under `linux_modules/`.
 * **Update**: [decisions](research/decisions.md): "FPGA composition, next stages", "Licences in the releases", "Signing the fetched driver and modules" and "Going public" (new).
 * **Update**: [video notes](porting/core-video.md) "Static FFmpeg": FFmpeg is configured with `--disable-iconv` (musl's `iconv` and its CVE-2026-6042 out of the binary).
