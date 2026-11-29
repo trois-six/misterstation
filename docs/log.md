@@ -5,6 +5,7 @@
 * **Update**: [layered composition study](research/mister-fpga-layered-composition.md) "A rendering GPU in the FPGA" (new): Voodoo FPGA looked at; not usable (no published source, framebuffer bandwidth, device size, no driver); its texture cache and burst merging noted as inputs to stages C and D.
 
 ## 2026-11-29
+* **Update**: [MiSTer input notes](porting/mister-system-input.md) "Unconfigured pad": Main's `gamecontrollerdb` files are read (Batocera's automatic configuration), and a pad without a complete mapping is read again at each input init; the cost and why the answer is not kept.
 * **Update**: [collections notes](porting/app-collections.md) "Deliberate differences": `recreateCollection` and `trimCollectionCount` made linear (the random collection shuffled once).
 * **Update**: [resources notes](porting/core-resources.md): Batocera's system view preloads the neighbours' extras once the cursor settles, not at each system passed while it moves fast.
 * **Update**: [game list notes](porting/batocera-gamelist.md) "Costs" and [game list GUI notes](porting/app-guis-gamelist.md): the letters of the quick jump and of JUMP TO read the names in place, without an allocation per game.

@@ -4,7 +4,7 @@ title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mist
 description: Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both, and the advanced button maps of Main's Button/Key remap it edits.
 tags: [porting, mister, system, input, controllers, batocera]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -520,15 +520,29 @@ the pad's first event in the menu).
   file.
 * **Unconfigured pad** (`InputManager` when a joystick without ES
   configuration is added, before `GuiDetectDevice` asks for one):
-  `read_main_mapping` loads the system mapping **file** only (the
-  `gamecontrollerdb` and the built-in default are not definitions the
-  user made, and are not read: no `gamecontrollerdb` I/O), and when
-  `ReadBack::is_complete()` applies it and saves it in `es_input.cfg`
-  (`writeDeviceConfig`, deferred to the end of `InputManager::init` for
-  the pads present at startup); otherwise ES's screen as usual. It stays
-  on the GUI thread (the configuration is needed at once); Main's root
-  and INI are read once per pad (they were read twice when the
-  `gamecontrollerdb` was tried after the file).
+  `read_main_mapping` loads the system mapping **file** first, and
+  without one, Batocera's automatic configuration (I4): the entry of
+  Main's `gamecontrollerdb` files for the pad
+  (`MainEnv::read_gamecontrollerdb`, which reads Main's two
+  `linux/gamecontrollerdb*.txt` files in full); the built-in default is
+  never used. When the `ReadBack` is complete (`is_complete()`) it is
+  applied and saved in `es_input.cfg` (`writeDeviceConfig`, deferred to
+  the end of `InputManager::init` for the pads present at startup);
+  otherwise ES's screen as usual. It stays on the GUI thread (the
+  configuration is needed at once); Main's root and INI are read once
+  per pad. Cost: a pad whose mapping is complete is read once, then
+  has its ES configuration. A pad without a complete mapping (no Main
+  file, and a `gamecontrollerdb` entry missing or incomplete: arcade
+  encoders, DIY pads) is read again at each `InputManager::init`
+  (start-up, each return from a game or from Main's OSD, each hotplug):
+  `device.bin`, a page of `/dev/mem`, `MiSTer.ini`,
+  `/proc/bus/input/devices` and both `gamecontrollerdb` files, about
+  5-15 ms with a warm page cache and 20-60 ms cold on the DE10-Nano
+  (estimated, to measure). The answer is not kept for the session:
+  Main_MiSTer writes the pad's mapping file when its buttons are defined
+  in its OSD, during a game, and the return from that game must find it;
+  a key on the files' dates would need the INI read to know their
+  paths, most of the cost.
 * **Tests**: `mister_map::set_test_env` replaces the live system with a
   fake tree (`Roots::under`) and a fixed identity; the input manager and
   `GuiInputConfig` tests run the whole flow on it. The jobs carry the
