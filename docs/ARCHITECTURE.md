@@ -50,7 +50,8 @@ Consequences for every module:
   feature flag and must cross-compile for `armv7-unknown-linux-musleabihf`
   (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music,ffmpeg`).
   Exceptions, bundled and statically linked because ES needs them: FreeType
-  (exact glyph metrics drive ES's layout) and `ring` (scraper TLS).
+  (exact glyph metrics drive ES's layout; vendored in `third_party/freetype`
+  with backported security fixes) and `ring` (scraper TLS).
 
 ## Layout: one ES file = one Rust file
 

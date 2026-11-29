@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -114,9 +114,12 @@ quirks are kept and marked `// ES quirk:` in the code.
 
 ## Dependencies
 
-* **FreeType**: `freetype-sys-nopng` 0.24 with its `bundled` feature
-  compiles the FreeType 2.13.2 sources it ships with `cc`, statically, with
-  no system library and without libpng/zlib[^freetype-sys-nopng]. ES's calls
+* **FreeType**: the FreeType 2.13.2 sources vendored in `third_party/freetype`
+  (the tree `freetype-sys-nopng` 0.24 bundled[^freetype-sys-nopng], with the
+  fixes of CVE-2026-23865 and CVE-2026-95512 backported; see
+  [the development guide](../development.md), "Bundled C sources") are
+  compiled with `cc`, statically, with no system library and without
+  libpng or a system zlib. ES's calls
   are made unchanged (`FT_New_Memory_Face`,
   `FT_Set_Pixel_Sizes(face, 0, size)`, `FT_Get_Char_Index`,
   `FT_Load_Char(face, c, FT_LOAD_RENDER)`), so glyph bitmaps, bearings and

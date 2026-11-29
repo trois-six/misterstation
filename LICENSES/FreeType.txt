@@ -1,11 +1,16 @@
-FreeType (bundled in freetype-sys-nopng 0.24.0)
-===============================================
+FreeType (vendored in third_party/freetype)
+===========================================
 
-MiSTerStation's binary links FreeType statically: the freetype-sys-nopng
-crate, version 0.24.0, builds the FreeType 2.13.2 sources it bundles
-(a snapshot taken after the 2.13.2 release, copyright 1996-2024) with its
-`bundled` feature, without libpng, HarfBuzz, bzip2 or Brotli. FreeType
-renders every glyph of the user interface (src/core/resources/font.rs).
+MiSTerStation's binary links FreeType statically, built from the sources
+in third_party/freetype/freetype2 of MiSTerStation's repository: FreeType
+2.13.2 as FreeType's git has it at commit
+37cefe33b284d0bad4ec52bcccc1a8c2d8704340 (2.13.2 and 173 later commits,
+copyright 1996-2024; the tree the freetype-sys-nopng 0.24.0 crate bundled),
+without libpng, HarfBuzz, bzip2 or Brotli, with two security fixes
+backported from later FreeType releases (third_party/freetype/patches/):
+CVE-2026-23865 (upstream fc85a255) and CVE-2026-95512 (upstream
+f3ca71c9). FreeType renders every glyph of the user interface
+(src/core/resources/font.rs).
 
 FreeType is dual-licensed under the FreeType License (FTL) or the GNU
 General Public License version 2; MiSTerStation uses it under the FTL,

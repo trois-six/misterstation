@@ -66,6 +66,37 @@ the Sinden support.
 * The tests use a fake driver (`core::sinden::fake`: the test binary run
   again, speaking the control API), so no driver is needed to test.
 
+## Bundled C sources
+
+C code compiled into every build from sources in the repository or in a
+crate, never from the system:
+
+* **FreeType**, vendored in `third_party/freetype/`: a path dependency
+  (`misterstation-freetype-sys`, `freetype_sys` in the code) whose
+  `build.rs` compiles `freetype2/` with `cc` into a static library, with
+  the Rust declarations of the few functions `resources/font/ft.rs`
+  calls. It is the tree the former `freetype-sys-nopng` 0.24.0 crate
+  bundled as "2.13.2" (FreeType's git at 37cefe33, 2.13.2 plus 173
+  commits), with the same configuration and file list, so glyph bitmaps
+  and metrics are unchanged; `scripts/build-es-reference.sh` builds the
+  reference ES against the same directory. The fixes of the CVEs that
+  reach it are backported as separate patches, already applied
+  (`third_party/freetype/patches/`): CVE-2026-23865 (an MVAR, HVAR or
+  VVAR item variation store overflowing, upstream
+  [fc85a255](https://gitlab.freedesktop.org/freetype/freetype/-/commit/fc85a255849229c024c8e65f536fe1875d84841c))
+  and CVE-2026-95512 (CID fonts with overlapping subroutines, upstream
+  [f3ca71c9](https://gitlab.freedesktop.org/freetype/freetype/-/commit/f3ca71c9900fe860849b3163a6e2c1e765b291d9));
+  CVE-2026-50811 does not affect this FreeType (its bug came with 2.14.0).
+  The [vendored FreeType's README](../third_party/freetype/README.md)
+  gives the layout, the configuration, the checks made and how to update
+  it or add a fix; the licence and the FreeType Project's credit are in
+  `LICENSES/FreeType.txt` and the README's credits.
+* **ring**'s BoringSSL-derived C and assembly (TLS for the scrapers),
+  built by the `ring` crate.
+* The FFmpeg shim (`src/core/video/ffmpeg_shim.c`, feature `ffmpeg`),
+  built by the root `build.rs`; FFmpeg itself comes from
+  `scripts/build-ffmpeg.sh` or the system.
+
 # 2. Feature flags
 
 | Flag | Effect |
@@ -496,7 +527,8 @@ compiled into the binary (normal dependencies, not procedural macros or
 build scripts), whose licence files are read from the cargo registry the
 build filled. The notice gives FFmpeg's version, SHA-256, configure
 command and relinking steps read from `scripts/build-ffmpeg.sh`, the
-FreeType credit, musl (DE10-Nano), the Rust standard library and every
+FreeType (vendored: version, upstream commit, backported fixes) and its
+credit, musl (DE10-Nano), the Rust standard library and every
 crate with its licence texts, each text once. Packaging fails when:
 
 * a crate has no licence file: when the crate ships none, add where its
@@ -505,9 +537,14 @@ crate with its licence texts, each text once. Packaging fails when:
 * a crate that embeds data under another licence (`EMBEDDED_NOTICES`:
   hayro's fonts, CMaps and ICC profiles) has another version than the one
   its `LICENSES/` file names: check the data and update the file;
-* `LICENSES/FreeType.txt` no longer names the bundled FreeType (an update
-  of `freetype-sys-nopng`: update the file from the crate's
-  `freetype2/`);
+* `LICENSES/FreeType.txt` no longer names the vendored FreeType: its
+  version (`third_party/freetype/freetype2`), its upstream commit
+  (`[package.metadata.freetype] upstream` of
+  `third_party/freetype/Cargo.toml`), the CVE of each patch in
+  `third_party/freetype/patches/` and the credit's year (also checked in
+  `README.md`); the notice's FreeType section says the same, with the
+  MIT licence of the crate's Rust declarations, and the crate is not
+  listed with the others;
 * `scripts/build-ffmpeg.sh` builds another FFmpeg series than the one
   `LICENSES/FFmpeg.txt` was checked against (a patch release passes): the
   non-LGPL notices of the files it compiles must be collected again;

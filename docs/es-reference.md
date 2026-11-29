@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself, with the official menu and with MiSTerStation's menu core), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -155,8 +155,9 @@ them once after checkout (and re-checks out when they change).
 ### FreeType
 
 By default ES and the harness are linked against **the same FreeType
-sources MiSTerStation compiles**: the `freetype-sys-nopng` crate's bundled
-FreeType 2.13.2[^freetype-sys-nopng], located with `cargo metadata` and
+sources MiSTerStation compiles**: FreeType 2.13.2 as the
+`freetype-sys-nopng` crate bundled it[^freetype-sys-nopng], vendored with
+its security fixes in `third_party/freetype/freetype2`, and
 built statically with CMake (no zlib, PNG, HarfBuzz, Brotli or bzip2).
 Glyph bitmaps, bearings and advances drive every text layout in ES, and
 they change between FreeType releases: against Debian's FreeType 2.14.3,

@@ -147,6 +147,8 @@ MiSTerStation builds on these projects:
   its features are re-implemented here from their behavior.
 - [Main_MiSTer](https://github.com/MiSTer-devel/Main_MiSTer): MiSTerStation
   works with it.
+- [FreeType](https://freetype.org): renders all text, built in from
+  [`third_party/freetype`](third_party/freetype) (its credit is below).
 
 MiSTerStation is not affiliated with RetroPie, Batocera or the MiSTer
 project. Third-party licenses are in [`LICENSES/`](LICENSES/).
