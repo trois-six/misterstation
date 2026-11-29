@@ -1161,6 +1161,32 @@ mod device {
             compositor::show_camera_page(id, x, y)
         }
 
+        /// The background layer's slots ([`compositor::page_slots`]).
+        fn page_slots(&mut self) -> usize {
+            compositor::page_slots()
+        }
+
+        fn page_held(&mut self, id: u64) -> bool {
+            compositor::page_held(id)
+        }
+
+        /// Into a slot of the background layer
+        /// ([`compositor::write_page_rows`]).
+        fn write_page_rows(
+            &mut self,
+            id: u64,
+            width: u32,
+            height: u32,
+            top: u32,
+            rows: &[u16],
+        ) -> bool {
+            compositor::write_page_rows(id, width, height, top, rows)
+        }
+
+        fn drop_page(&mut self, id: u64) {
+            compositor::drop_page(id);
+        }
+
         /// [`HalfPages::present`] into the two pages, the table showing
         /// the page at the end of the frame (inside `border`'s window, over
         /// its color, if any), paced as a full-size flip (P1080-5).

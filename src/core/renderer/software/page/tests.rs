@@ -26,6 +26,9 @@ use crate::core::renderer::{
 thread_local! {
     /// The scene's [`PageSpec::left_ms`].
     static LEFT: std::cell::Cell<u32> = const { std::cell::Cell::new(60_000) };
+    /// A still frame opens a group for the page of the move to the next
+    /// system ([`PageSpec::ahead`]).
+    static AHEAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 const W: i32 = 96;
@@ -48,6 +51,11 @@ struct Shown {
     uploads: u32,
     /// This frame's page and offset.
     placement: Option<(u64, i32, i32)>,
+    /// A page drawn ahead: `(id, width, height, pixels, next row)`.
+    writing: Option<(u64, u32, u32, Vec<u16>, u32)>,
+    /// Rows of pages drawn ahead written, and pages drawn ahead dropped.
+    rows: u32,
+    drops: u32,
 }
 
 /// A surface with a page layer (`layer`) whose uploads take `delay`
@@ -140,6 +148,62 @@ impl Surface for Screen {
             false
         }
     }
+
+    fn page_slots(&mut self) -> usize {
+        1
+    }
+
+    fn page_held(&mut self, id: u64) -> bool {
+        let s = self.shown.borrow();
+        s.page.as_ref().is_some_and(|p| p.0 == id)
+            || s.pending.as_ref().is_some_and(|p| p.0.id == id)
+            || s.writing.as_ref().is_some_and(|w| w.0 == id)
+    }
+
+    fn write_page_rows(
+        &mut self,
+        id: u64,
+        width: u32,
+        height: u32,
+        top: u32,
+        rows: &[u16],
+    ) -> bool {
+        let mut s = self.shown.borrow_mut();
+        if top == 0 {
+            if s.pending.is_some() || s.writing.is_some() {
+                return false;
+            }
+            s.page = None;
+            s.writing = Some((id, width, height, vec![0; (width * height) as usize], 0));
+        }
+        let Some(w) = &mut s.writing else {
+            return false;
+        };
+        let start = (top * width) as usize;
+        if w.0 != id || w.4 != top || start + rows.len() > w.3.len() {
+            return false;
+        }
+        w.3[start..start + rows.len()].copy_from_slice(rows);
+        w.4 += rows.len() as u32 / width;
+        let n = rows.len() as u32 / width;
+        if w.4 == height {
+            let (id, width, height, pixels, _) = s.writing.take().unwrap();
+            s.page = Some((id, width, height, pixels));
+        }
+        s.rows += n;
+        true
+    }
+
+    fn drop_page(&mut self, id: u64) {
+        let mut s = self.shown.borrow_mut();
+        if s.writing.as_ref().is_some_and(|w| w.0 == id) {
+            s.writing = None;
+            s.drops += 1;
+        }
+        if s.page.as_ref().is_some_and(|p| p.0 == id) {
+            s.page = None;
+        }
+    }
 }
 
 struct Rng(u32);
@@ -209,11 +273,13 @@ fn frame(s: &Scene, cam: f32, moving: bool, bare: bool, over: (renderer::Blend, 
     let first = crate::core::math::floor(cam);
     #[allow(clippy::cast_possible_truncation)]
     let p = first as i32;
-    if moving {
+    let ahead = !moving && AHEAD.get();
+    if moving || ahead {
         renderer::begin_page_group(PageSpec {
             key: u64::from(p.unsigned_abs()),
             layout: renderer::PageLayout::Wide,
-            left_ms: LEFT.get(),
+            left_ms: if ahead { 0 } else { LEFT.get() },
+            ahead,
             camera: Vec2::new((cam - first) * WF, 0.0),
         });
     }
@@ -239,7 +305,7 @@ fn frame(s: &Scene, cam: f32, moving: bool, bare: bool, over: (renderer::Blend, 
         renderer::draw_rect(60.0, 40.0, 30.0, 20.0, 0x3080_C080, 0x3080_C080);
         renderer::pop_clip_rect();
     }
-    if moving {
+    if moving || ahead {
         renderer::end_page_group();
     }
     renderer::pop_clip_rect();
@@ -703,4 +769,141 @@ fn no_page_is_made_for_a_motion_ending_before_it_would_show() {
     LEFT.set(60_000);
     assert_eq!(got.shown.borrow().uploads, 0);
     assert!(got.screens.iter().all(|s| !s.1));
+}
+
+/// The renderer on `screen`.
+fn start(screen: &Screen) {
+    renderer::init(
+        Geometry {
+            window_width: W,
+            window_height: H,
+            screen_width: W,
+            screen_height: H,
+            screen_offset_x: 0,
+            screen_offset_y: 0,
+            screen_rotate: 0,
+        },
+        Box::new(SoftwareBackend::new(W, H, Box::new(screen.clone()))),
+    );
+}
+
+/// Still frames at `cam`: with the group of the page drawn ahead when
+/// `ahead`.
+fn still(scene: &Scene, cam: f32, ahead: bool, n: usize) {
+    AHEAD.set(ahead);
+    for _ in 0..n {
+        frame(scene, cam, false, false, OVER);
+    }
+    AHEAD.set(false);
+}
+
+#[test]
+fn a_page_drawn_ahead_at_rest_shows_from_the_first_moving_frame() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    let mut cams = vec![(2.0, false); 8];
+    cams.extend(slide()[2..].iter().copied());
+    let want = reference(&scene, &cams);
+    // uploads that never end: the motion can only show the page drawn
+    // ahead; 16 rows a frame
+    AHEAD.set(true);
+    STEP_ROWS.set(16);
+    let got = run(&Screen::new(true, 1000), &scene, &cams, OVER);
+    AHEAD.set(false);
+    STEP_ROWS.set(0);
+    let paged: Vec<bool> = got.screens.iter().map(|s| s.1).collect();
+    let mut expect = vec![false; cams.len()];
+    for e in &mut expect[8..19] {
+        *e = true;
+    }
+    assert_eq!(paged, expect);
+    let s = got.shown.borrow();
+    assert_eq!(s.uploads, 0);
+    // the page in 4 frames at rest (from the second, whose group held);
+    // at rest again, the next system's page begins
+    assert_eq!((s.rows, s.drops), (64 + 16, 0));
+    for (i, ((frame, paged), want)) in got.screens.iter().zip(&want).enumerate() {
+        if *paged {
+            let (worst, mean) = diff(frame, want);
+            assert!(
+                worst[0] <= 11 && worst[1] <= 7 && worst[2] <= 11,
+                "frame {i}: {worst:?}"
+            );
+            assert!(mean.abs() < 1.5, "frame {i}: mean {mean}");
+        } else {
+            // (the still frames drawing ahead: the software frames)
+            assert!(frame == want, "frame {i} differs");
+        }
+    }
+}
+
+#[test]
+fn a_page_drawn_ahead_is_the_page_a_motion_draws() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    let made = run(&Screen::new(true, 0), &scene, &slide(), OVER);
+    let (_, _, _, want) = made.shown.borrow().page.clone().unwrap();
+    let screen = Screen::new(true, 0);
+    start(&screen);
+    STEP_ROWS.set(20);
+    still(&scene, 2.0, true, 6);
+    STEP_ROWS.set(0);
+    drop(renderer::deinit());
+    let (_, w, h, got) = screen.shown.borrow().page.clone().unwrap();
+    assert_eq!((w, h), (192, 64));
+    assert!(got == want);
+}
+
+#[test]
+fn a_page_drawn_ahead_stops_with_the_rest_and_not_after_it_is_whole() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    let screen = Screen::new(true, 0);
+    start(&screen);
+    STEP_ROWS.set(16);
+    // two steps (the first two frames present the screen), then a frame
+    // without the group (a menu, another view)
+    still(&scene, 2.0, true, 4);
+    assert_eq!(screen.shown.borrow().rows, 32);
+    still(&scene, 2.0, false, 1);
+    assert_eq!(screen.shown.borrow().drops, 1);
+    assert!(screen.shown.borrow().writing.is_none());
+    // at rest again: drawn from its first row
+    still(&scene, 2.0, true, 6);
+    assert_eq!(screen.shown.borrow().rows, 32 + 64);
+    assert!(screen.shown.borrow().page.is_some());
+    // whole: no more rows, no more frames asked for
+    for _ in 0..5 {
+        crate::core::frame_elision::clear_request();
+        still(&scene, 2.0, true, 1);
+        assert!(!crate::core::frame_elision::is_requested());
+    }
+    assert_eq!(screen.shown.borrow().rows, 32 + 64);
+    STEP_ROWS.set(0);
+    drop(renderer::deinit());
+}
+
+#[test]
+fn pages_drawn_ahead_are_bounded_until_the_camera_moves() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    let screen = Screen::new(true, 0);
+    start(&screen);
+    STEP_ROWS.set(16);
+    // a page dropped again and again: four, then none
+    for _ in 0..8 {
+        still(&scene, 2.0, true, 2);
+        still(&scene, 2.0, false, 1);
+    }
+    assert_eq!(screen.shown.borrow().drops, 4);
+    // the camera moves over a page: drawn ahead again
+    for &(cam, moving) in &slide() {
+        frame(&scene, cam, moving, false, OVER);
+        screen.shown.borrow_mut().placement = None;
+    }
+    still(&scene, 3.0, true, 2);
+    still(&scene, 3.0, false, 1);
+    assert_eq!(screen.shown.borrow().drops, 5);
+    STEP_ROWS.set(0);
+    drop(renderer::deinit());
 }

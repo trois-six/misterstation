@@ -95,6 +95,12 @@ pub struct PageSpec {
     /// will leave them sooner, a held key): a page is made only when
     /// enough of the motion is left to show it.
     pub left_ms: u32,
+    /// The camera is at rest: the group is recorded for a page of the
+    /// view's next move, drawn ahead while nothing changes on the screen
+    /// ([`super::pages_ahead`]), not shown in this frame. What the move
+    /// brings on the screen may be drawn for the page only
+    /// ([`super::set_page_only`]).
+    pub ahead: bool,
 }
 
 /// A frame's camera group, handed to [`super::Backend::page_head`].
@@ -195,6 +201,8 @@ pub(super) struct Recorder {
     pub(super) cur: usize,
     /// The previous frame's group: its key and layout.
     pub(super) prev: Option<(u64, PageLayout)>,
+    /// What is recorded goes to the page only ([`super::set_page_only`]).
+    pub(super) page_only: bool,
 }
 
 impl Recorder {
@@ -246,6 +254,7 @@ impl Recorder {
         if self.depth > 0 {
             return;
         }
+        self.page_only = false;
         if let Some(open) = self.open.take()
             && !open.spoiled
         {
@@ -338,6 +347,7 @@ impl Recorder {
     /// At the start of a frame (or after [`super::init`]): no group open.
     pub(super) fn reset(&mut self) {
         self.depth = 0;
+        self.page_only = false;
         self.open = None;
         self.mark = None;
         self.prev = None;
@@ -354,6 +364,7 @@ impl Recorder {
     pub(super) fn next_frame(&mut self) {
         self.prev = self.mark.take().map(|m| (m.spec.key, m.spec.layout));
         self.depth = 0;
+        self.page_only = false;
         self.open = None;
         self.cur ^= 1;
         let list = &mut self.lists[self.cur];
@@ -444,16 +455,32 @@ pub mod spy {
     /// Each frame's group: its spec, its first and end command.
     pub type Groups = Rc<RefCell<Vec<Option<(PageSpec, usize, usize)>>>>;
 
-    struct Spy(Groups);
+    /// Each frame's group in page space (empty without one).
+    pub type Lists = Rc<RefCell<Vec<DisplayList>>>;
+
+    /// The pages drawn ahead the backend says it holds (their keys).
+    pub type Ready = Rc<RefCell<Vec<u64>>>;
+
+    struct Spy {
+        groups: Groups,
+        lists: Lists,
+        /// The pages it holds at once, and those ready.
+        ahead: (usize, Ready),
+    }
 
     impl Backend for Spy {
         fn render(&mut self, _: &[DrawCmd], _: bool) {}
 
         fn page_head(&mut self, _: &DisplayList, page: Option<&PageFrame<'_>>, _: bool) -> usize {
-            self.0
+            self.groups
                 .borrow_mut()
                 .push(page.map(|p| (p.spec, p.start, p.end)));
+            self.lists
+                .borrow_mut()
+                .push(page.map_or_else(DisplayList::new, |p| p.list.copy()));
             crate::core::renderer::set_pages_wanted(true);
+            let (slots, ready) = &self.ahead;
+            crate::core::renderer::set_pages_ahead(*slots, ready.borrow().iter().copied());
             0
         }
     }
@@ -461,7 +488,15 @@ pub mod spy {
     /// Installs the renderer on a `w` x `h` screen, pages wanted.
     #[must_use]
     pub fn install(w: i32, h: i32) -> Groups {
+        install_ahead(w, h, 0, Ready::default()).0
+    }
+
+    /// [`install`], the backend holding `slots` pages drawn ahead, those
+    /// of `ready` ready; with each frame's group in page space.
+    #[must_use]
+    pub fn install_ahead(w: i32, h: i32, slots: usize, ready: Ready) -> (Groups, Lists) {
         let groups = Groups::default();
+        let lists = Lists::default();
         crate::core::renderer::init(
             Geometry {
                 window_width: w,
@@ -472,10 +507,15 @@ pub mod spy {
                 screen_offset_y: 0,
                 screen_rotate: 0,
             },
-            Box::new(Spy(groups.clone())),
+            Box::new(Spy {
+                groups: groups.clone(),
+                lists: lists.clone(),
+                ahead: (slots, ready.clone()),
+            }),
         );
         crate::core::renderer::set_pages_wanted(true);
-        groups
+        crate::core::renderer::set_pages_ahead(slots, ready.borrow().iter().copied());
+        (groups, lists)
     }
 }
 

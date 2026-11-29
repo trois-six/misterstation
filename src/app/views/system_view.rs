@@ -1453,10 +1453,12 @@ impl SystemView {
         let area = Vec2i::new(size.x as i32, size.y as i32);
         let at = trans.translation();
         renderer::push_clip_rect_at(Vec2i::new(0, 0), area, Vec2::new(at.x, at.y), area);
-        // MiSTer's menu core: the lowest extras slide with the camera
+        // MiSTer's menu core: the lowest extras slide with the camera (at
+        // rest, the systems next to it are drawn already: in the page too)
         let page = (lower <= f32::from(i16::MIN))
             .then(|| self.extras_page(trans, extras_cam_offset, self.carousel_horizontal()))
-            .flatten();
+            .flatten()
+            .map(|(spec, _)| spec);
         if let Some(spec) = page {
             renderer::begin_page_group(spec);
         }
@@ -1531,14 +1533,26 @@ impl SystemView {
     /// screen at `cam`'s fraction of the way. Only for a view covering
     /// the screen at its place (not while the views slide: their own
     /// group holds it), when the renderer can show pages.
+    ///
+    /// At rest (the owner's decision 9 of 2026-11-29), the group of a page
+    /// of the next move, drawn ahead by the renderer while nothing
+    /// changes on the screen ([`renderer::pages_ahead`]): the move to the
+    /// next system first (the camera at the page's start), then the move
+    /// to the previous one (the camera at its second screen) when the
+    /// renderer holds two pages; none once they are ready. With the
+    /// system the page starts with (relative to the cursor's, unwrapped).
     #[allow(clippy::cast_possible_truncation)] // (the camera: a system's index)
     fn extras_page(
         &self,
         trans: &Transform,
         cam: f32,
         horizontal: bool,
-    ) -> Option<renderer::PageSpec> {
-        if !self.extras_slide || !self.base.is_animation_playing(0) || !renderer::pages_wanted() {
+    ) -> Option<(renderer::PageSpec, i32)> {
+        if !self.extras_slide || !renderer::pages_wanted() {
+            return None;
+        }
+        let moving = self.base.is_animation_playing(0);
+        if !moving && (!self.showing || renderer::pages_ahead() == 0) {
             return None;
         }
         let at = trans.translation();
@@ -1553,30 +1567,71 @@ impl SystemView {
         {
             return None;
         }
-        let first = math::floor(cam);
-        let a = (first as i32).rem_euclid(n);
-        let b = (a + 1).rem_euclid(n);
-        let f = cam - first;
-        let (layout, camera) = if horizontal {
-            (renderer::PageLayout::Wide, Vec2::new(f * size.x, 0.0))
+        let layout = if horizontal {
+            renderer::PageLayout::Wide
         } else {
-            (renderer::PageLayout::Tall, Vec2::new(0.0, f * size.y))
+            renderer::PageLayout::Tall
         };
-        Some(renderer::PageSpec {
-            // (the system view's extras of systems `a` and `b`)
-            key: 1 << 56
+        // (the system view's extras of systems `a` and `a + 1`)
+        let key = |first: i32| {
+            let a = first.rem_euclid(n);
+            let b = (a + 1).rem_euclid(n);
+            1 << 56
                 | u64::from(horizontal) << 48
                 | u64::from(a.unsigned_abs()) << 24
-                | u64::from(b.unsigned_abs()),
-            layout,
-            camera,
-            // (a held key moves the camera past these two systems first)
-            left_ms: if self.get_scrolling_velocity() == 0 {
-                self.base.animation_time_left(0)
+                | u64::from(b.unsigned_abs())
+        };
+        // the camera `f` of the way from the page's first system
+        let camera = |f: f32| {
+            if horizontal {
+                Vec2::new(f * size.x, 0.0)
             } else {
-                0
+                Vec2::new(0.0, f * size.y)
+            }
+        };
+        if moving {
+            let first = math::floor(cam);
+            return Some((
+                renderer::PageSpec {
+                    key: key(first as i32),
+                    layout,
+                    camera: camera(cam - first),
+                    // (a held key moves the camera past these two systems
+                    // first)
+                    left_ms: if self.get_scrolling_velocity() == 0 {
+                        self.base.animation_time_left(0)
+                    } else {
+                        0
+                    },
+                    ahead: false,
+                },
+                first as i32,
+            ));
+        }
+        // at rest: the camera on a system
+        let at = math::round(cam);
+        if (cam - at).abs() > 1e-3 {
+            return None;
+        }
+        let c = at as i32;
+        let next = key(c);
+        let first = if !renderer::page_ready(next) {
+            c
+        } else if renderer::pages_ahead() > 1 && !renderer::page_ready(key(c - 1)) {
+            c - 1
+        } else {
+            return None;
+        };
+        Some((
+            renderer::PageSpec {
+                key: key(first),
+                layout,
+                camera: camera(if first == c { 0.0 } else { 1.0 }),
+                left_ms: 0,
+                ahead: true,
             },
-        })
+            first,
+        ))
     }
 
     fn render_fade(&mut self, trans: &Transform) {
@@ -1787,23 +1842,47 @@ impl SystemView {
         }
 
         // MiSTer's menu core: the lowest extras slide with the camera, when
-        // none of the systems shown keeps an extra in place (`static`)
-        let statics = (min..=max).any(|i| {
-            let data = &self.list.entries[i.rem_euclid(n.max(1)) as usize].data;
-            data.background_extras
-                .iter()
-                .zip(&data.extra_info)
-                .any(|(extra, info)| info.is_static && in_band(extra.borrow().get_z_index()))
-        });
-        let page = (lower <= f32::from(i16::MIN) && fade <= 0.0 && !statics)
+        // none of the systems shown keeps an extra in place (`static`); at
+        // rest, the page of the next move (`extras_page`), the system it
+        // brings drawn for the page only, when neither of the two plays a
+        // video (a video in the group: no page)
+        let keeps = |lo: i32, hi: i32, video: bool| {
+            (lo..=hi).any(|i| {
+                let data = &self.list.entries[i.rem_euclid(n.max(1)) as usize].data;
+                data.background_extras
+                    .iter()
+                    .zip(&data.extra_info)
+                    .any(|(extra, info)| {
+                        (info.is_static || (video && info.kind == ExtraKind::Video))
+                            && in_band(extra.borrow().get_z_index())
+                    })
+            })
+        };
+        let page = (lower <= f32::from(i16::MIN) && fade <= 0.0)
             .then(|| self.extras_page(trans, cam, self.extra_transition_horizontal))
-            .flatten();
-        if let Some(spec) = page {
+            .flatten()
+            .filter(|&(spec, first)| {
+                if spec.ahead {
+                    !keeps(first, first + 1, true)
+                } else {
+                    !keeps(min, max, false)
+                }
+            });
+        let (lo, hi) = match page {
+            Some((spec, first)) if spec.ahead => (first, first + 1),
+            _ => (min, max),
+        };
+        if let Some((spec, _)) = page {
             renderer::begin_page_group(spec);
         }
         let whole = Vec2i::new(math::round(size.x) as i32, math::round(size.y) as i32);
-        for i in min..=max {
+        for i in lo..=hi {
             let index = i.rem_euclid(n.max(1));
+            // (at rest, the system the next move brings: in the page only)
+            let page_only = !(min..=max).contains(&i);
+            if page.is_some() && renderer::set_page_only(page_only) != page_only {
+                continue;
+            }
             if fade != 0.0 && (index == old || index != cursor) {
                 continue;
             }
@@ -1827,7 +1906,7 @@ impl SystemView {
                     clip.y = (screen_h - y) as i32 as f32;
                 }
             }
-            if !is_on_screen(&extras_trans, size) {
+            if !page_only && !is_on_screen(&extras_trans, size) {
                 continue;
             }
             let at = extras_trans.translation();
@@ -2288,6 +2367,15 @@ impl GuiComponent for SystemView {
 
     fn on_show(&mut self) {
         self.showing = true;
+        // MiSTer's menu core: the extras' next move slides (pages drawn
+        // ahead at rest, see `extras_page`), as the next cursor change
+        // will tell
+        let style = if self.batocera {
+            batocera_transition_style(&self.extra_transition)
+        } else {
+            system_view_transition_style(&self.extra_transition)
+        };
+        self.extras_slide = style == "slide";
         // Batocera: the selected system's extras start their storyboards
         self.activate_extras(false);
         for background in &self.static_backgrounds {
@@ -3071,6 +3159,83 @@ mod tests {
         v.update(100);
         assert!(frame(&mut v).is_none());
         drop(renderer::deinit());
+    }
+
+    /// At rest, the page of the next move to the right, then of the one
+    /// to the left, then none: the same page as the move's (`format`: the
+    /// themes' format version, 7 for Batocera's).
+    fn the_extras_at_rest_record_the_pages_of_the_next_moves(format: u32) {
+        use crate::core::renderer::pages::{common_prefix, spy};
+        let env = setup();
+        settings::set_string("TransitionStyle", "slide");
+        settings::set_bool("AsyncImages", false);
+        for (system, games) in [
+            ("nes", &["a.nes", "b.nes"][..]),
+            ("snes", &["c.nes"]),
+            ("retropie", &["d.nes"]),
+        ] {
+            let xml = theme("<type>horizontal</type>").replace(
+                "<formatVersion>6</formatVersion>",
+                &format!("<formatVersion>{format}</formatVersion>"),
+            );
+            env.write(&format!("{system}/theme.xml"), &xml);
+            write_png(&env, &format!("{system}/bg.png"), 4, 4);
+            write_png(&env, &format!("{system}/fg.png"), 4, 4);
+            add_system(&env, system, games);
+        }
+        let ready = spy::Ready::default();
+        let (groups, lists) = spy::install_ahead(1280, 720, 2, ready.clone());
+        let mut v = SystemView::new();
+        v.on_show();
+        let config = keyboard();
+        let frame = |v: &mut SystemView| {
+            v.render(&Transform::IDENTITY);
+            renderer::swap_buffers();
+            let list = lists.borrow_mut().pop().unwrap();
+            groups.borrow_mut().pop().unwrap().map(|g| (g.0, list))
+        };
+        let page_key = |a: u64, b: u64| 1 << 56 | 1 << 48 | a << 24 | b;
+        // the move to the right: systems 0 and 1, the camera on the first
+        let (spec, rest) = frame(&mut v).unwrap();
+        assert!(spec.ahead);
+        assert_eq!(
+            (spec.key, spec.camera),
+            (page_key(0, 1), Vec2::new(0.0, 0.0))
+        );
+        assert!(!rest.cmds().is_empty());
+        // ready: the move to the left, systems 2 and 0, the camera on the
+        // second
+        ready.borrow_mut().push(page_key(0, 1));
+        frame(&mut v);
+        let (spec, _) = frame(&mut v).unwrap();
+        assert!(spec.ahead);
+        assert_eq!(
+            (spec.key, spec.camera),
+            (page_key(2, 0), Vec2::new(1280.0, 0.0))
+        );
+        // both ready: none
+        ready.borrow_mut().push(page_key(2, 0));
+        frame(&mut v);
+        assert!(frame(&mut v).is_none());
+        // the move to the right draws the page drawn at rest
+        assert!(v.input(&config, key("right", 1)));
+        v.input(&config, key("right", 0));
+        v.update(100);
+        let (spec, moving) = frame(&mut v).unwrap();
+        assert!(!spec.ahead && spec.key == page_key(0, 1));
+        assert_eq!(common_prefix(&rest, &moving), rest.cmds().len());
+        assert_eq!(moving.cmds().len(), rest.cmds().len());
+        drop(renderer::deinit());
+    }
+
+    #[test]
+    fn the_extras_at_rest_record_the_pages_of_the_next_moves_retropie() {
+        the_extras_at_rest_record_the_pages_of_the_next_moves(6);
+    }
+
+    #[test]
+    fn the_extras_at_rest_record_the_pages_of_the_next_moves_batocera() {
+        the_extras_at_rest_record_the_pages_of_the_next_moves(7);
     }
 
     #[test]

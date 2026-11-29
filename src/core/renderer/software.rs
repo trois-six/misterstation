@@ -211,6 +211,39 @@ pub trait Surface {
         let _ = (id, x, y);
         false
     }
+
+    /// How many pages the surface holds at once (0: none).
+    fn page_slots(&mut self) -> usize {
+        0
+    }
+
+    /// Whether page `id` is held (or on its way there): false once
+    /// another page took its place.
+    fn page_held(&mut self, id: u64) -> bool {
+        let _ = id;
+        false
+    }
+
+    /// Takes rows `top..` of page `id` (`width` x `height`, `rows` whole
+    /// rows in RGB565), drawn ahead a few at a time; the first rows (`top`
+    /// 0) take a place for it, and the page shows once its last rows are
+    /// written. False when it cannot: the page is dropped.
+    fn write_page_rows(
+        &mut self,
+        id: u64,
+        width: u32,
+        height: u32,
+        top: u32,
+        rows: &[u16],
+    ) -> bool {
+        let _ = (id, width, height, top, rows);
+        false
+    }
+
+    /// Lets page `id` go (a page drawn ahead and left unfinished).
+    fn drop_page(&mut self, id: u64) {
+        let _ = id;
+    }
 }
 
 pub struct SoftwareBackend {
@@ -615,6 +648,10 @@ impl Backend for SoftwareBackend {
         allowed: bool,
     ) -> usize {
         SoftwareBackend::page_head(self, list, page, allowed)
+    }
+
+    fn page_ahead(&mut self, presented: bool) {
+        SoftwareBackend::page_ahead(self, presented);
     }
 }
 

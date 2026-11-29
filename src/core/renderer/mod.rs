@@ -1583,6 +1583,13 @@ pub trait Backend {
         0
     }
 
+    /// MiSTer's menu core (not in ES): after the frame (`presented`: it
+    /// changed the screen), a step of the page drawn ahead of the
+    /// camera's next move (see [`pages`]), if any. The default: none.
+    fn page_ahead(&mut self, presented: bool) {
+        let _ = presented;
+    }
+
     /// What the last [`render_list`](Self::render_list) did. The default is the GPU
     /// backends': they redraw and swap every frame, and the swap waits for
     /// the vertical blank when `VSync` is on (with `VSync` off ES's swap
@@ -1703,6 +1710,28 @@ thread_local! {
     /// The backend can show pages of camera groups now
     /// ([`pages_wanted`]); set by the backend at each frame.
     static PAGES_WANTED: Cell<bool> = const { Cell::new(false) };
+    /// The pages drawn ahead ([`pages_ahead`], [`page_ready`]); set by
+    /// the backend.
+    static PAGES_AHEAD: Cell<PagesAhead> = const { Cell::new(PagesAhead::NONE) };
+}
+
+/// What the backend tells the views of the pages it draws ahead.
+#[derive(Clone, Copy)]
+struct PagesAhead {
+    /// The pages the surface holds at once (0: none drawn ahead).
+    slots: u8,
+    /// The keys of the pages ready (0: none).
+    ready: [u64; 4],
+    /// A view asked for one since the backend last looked.
+    asked: bool,
+}
+
+impl PagesAhead {
+    const NONE: Self = Self {
+        slots: 0,
+        ready: [0; 4],
+        asked: false,
+    };
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -1780,6 +1809,7 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
         s.pages.reset();
     });
     PAGES_WANTED.set(false);
+    PAGES_AHEAD.set(PagesAhead::NONE);
 }
 
 /// `Renderer::getDriverInformation()`: the backend's
@@ -2129,15 +2159,19 @@ fn page_clip(s: &mut State, b: Rect, page: Option<(Vec2, Vec2i)>) {
     // width (height) kept, so it reaches further right (down) by what it was cut:
     // the frame draws what lies past its right edge, as far as the
     // screen goes. The screen moves over the page: in the page,
-    // such a clip reaches the page's end.
-    if let Some(top) = s.clip_stack.last() {
-        const END: i32 = 1 << 20;
-        if top.x > b.x {
-            r.w = END - r.x;
-        }
-        if top.y > b.y {
-            r.h = END - r.y;
-        }
+    // such a clip reaches the page's end. A clip the view places in the
+    // page always does: where it does not start left of (above) the
+    // screen, its end lies past the screen's (it is a system's or a
+    // view's whole screen), so the page is the same with the camera at
+    // rest or moving (a page drawn ahead, see `pages`).
+    const END: i32 = 1 << 20;
+    let explicit = page.is_some();
+    let top = s.clip_stack.last();
+    if explicit || top.is_some_and(|t| t.x > b.x) {
+        r.w = END - r.x;
+    }
+    if explicit || top.is_some_and(|t| t.y > b.y) {
+        r.h = END - r.y;
     }
     s.pages.push_clip(r);
 }
@@ -2288,6 +2322,59 @@ pub fn set_pages_wanted(on: bool) {
     PAGES_WANTED.set(on);
 }
 
+/// Not in ES (MiSTer's menu core, see [`pages`]): how many pages the
+/// backend keeps drawn ahead at once while the camera is at rest (0:
+/// none). A view at rest then opens a group ([`PageSpec::ahead`]) for a
+/// page of its next move that is not [`page_ready`].
+#[must_use]
+pub fn pages_ahead() -> usize {
+    usize::from(PAGES_AHEAD.get().slots)
+}
+
+/// Not in ES (MiSTer's menu core): whether the page `key` is drawn and
+/// held (see [`pages_ahead`]). Asking keeps the pages held: those no view
+/// asks for while no group is recorded are let go.
+#[must_use]
+pub fn page_ready(key: u64) -> bool {
+    let mut a = PAGES_AHEAD.get();
+    a.asked = true;
+    PAGES_AHEAD.set(a);
+    key != 0 && a.ready.contains(&key)
+}
+
+/// The backend: how many pages it holds at once, and those ready
+/// ([`pages_ahead`], [`page_ready`]).
+pub fn set_pages_ahead(slots: usize, ready: impl IntoIterator<Item = u64>) {
+    let mut a = PAGES_AHEAD.get();
+    a.slots = u8::try_from(slots.min(4)).unwrap_or(4);
+    a.ready = [0; 4];
+    for (r, key) in a.ready.iter_mut().zip(ready) {
+        *r = key;
+    }
+    PAGES_AHEAD.set(a);
+}
+
+/// The backend: whether a view asked for a page ([`page_ready`]) since
+/// the last call.
+pub fn take_pages_asked() -> bool {
+    let mut a = PAGES_AHEAD.get();
+    let asked = std::mem::replace(&mut a.asked, false);
+    PAGES_AHEAD.set(a);
+    asked
+}
+
+/// Not in ES (MiSTer's menu core): what is drawn until `false` goes to
+/// the open camera group's page only, not to the frame (a view at rest
+/// drawing ahead what its next move brings on the screen, see
+/// [`PageSpec::ahead`]); false when no group is open (nothing then to
+/// draw).
+pub fn set_page_only(on: bool) -> bool {
+    with(|s| {
+        s.pages.page_only = on && s.pages.recording();
+        s.pages.page_only
+    })
+}
+
 /// Not in ES (MiSTer's menu core, see [`pages`]): what the view draws
 /// until [`end_page_group`] moves with the camera `spec` describes; it is
 /// recorded in the frame as before and in the page's space too. A group
@@ -2392,7 +2479,7 @@ fn record_paged(
     cmd: &Recording<'_>,
 ) {
     let before = list.cmds.len();
-    if !scissor.is_empty() {
+    if !scissor.is_empty() && !pages.page_only {
         push_transformed::<true>(list, m, scissor, cmd);
     }
     let frame = (list.cmds.len() > before).then_some(before);
@@ -2568,6 +2655,9 @@ pub fn swap_buffers() -> Swap {
     let swap = backend.last_swap();
     // MiSTer: the FPGA compositor's table follows the frame just presented
     crate::app::mister::compositor::frame_end();
+    // MiSTer's menu core: a step of a page drawn ahead, in the time a
+    // frame that presented nothing leaves
+    backend.page_ahead(swap != Swap::Unchanged || paged > 0);
     #[cfg(feature = "perf-stats")]
     // (a frame where only a page moved changes the screen too)
     crate::core::perf_stats::census(&list, swap != Swap::Unchanged || paged > 0);

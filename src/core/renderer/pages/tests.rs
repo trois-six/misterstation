@@ -130,6 +130,7 @@ fn frame(cam: f32, grouped: bool) {
             key: u64::from(first.unsigned_abs()),
             layout: PageLayout::Wide,
             left_ms: 60_000,
+            ahead: false,
             camera: Vec2::new((cam - p) * WF, 0.0),
         });
     }
@@ -243,6 +244,7 @@ fn a_group_inside_a_group_is_part_of_it_and_a_second_group_is_left_out() {
         key,
         layout: PageLayout::Tall,
         left_ms: 60_000,
+        ahead: false,
         camera: Vec2::new(0.0, 10.0),
     };
     begin_page_group(spec(1));
@@ -272,6 +274,7 @@ fn a_video_key_leaves_the_group_out() {
         key: 7,
         layout: PageLayout::Wide,
         left_ms: 60_000,
+        ahead: false,
         camera: Vec2::new(3.0, 0.0),
     });
     draw_rect(0.0, 0.0, 8.0, 8.0, 0xFF00_00FF, 0xFF00_00FF);
@@ -353,6 +356,7 @@ fn an_element_on_a_half_pixel_rounds_the_same_in_every_frame() {
             key: 2,
             layout: PageLayout::Wide,
             left_ms: 60_000,
+            ahead: false,
             camera: Vec2::new(f * WF, 0.0),
         });
         let mut t = Transform::from_translation(Vec3::new(tx, 0.0, 0.0));
@@ -379,6 +383,7 @@ fn a_page_of_the_first_commands_holds_the_frame_s_first_commands() {
             key: 0,
             layout: PageLayout::Wide,
             left_ms: 60_000,
+            ahead: false,
             camera: Vec2::default(),
         },
         start: 0,

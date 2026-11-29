@@ -1881,6 +1881,7 @@ impl ViewController {
             layout,
             camera: Vec2::new(cam.x - origin.x, cam.y - origin.y),
             left_ms: self.animations.time_left(0),
+            ahead: false,
         })
     }
 
