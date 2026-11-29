@@ -1018,6 +1018,28 @@ at once), so the share over a page is the PC's, to measure on the board.
 | Slide back to the system view | simple, clean-look, tft, art-book, eudora, canvas 3.5 to 11 ms (60), cyber 19.6 (30) | carbon-2021 56 ms, pixel-metadata 116, carbon-batocera 44, minimal 35 | carbon, nbba, ComicBook, retrorama, switch, epicnoir and the Batocera themes |
 | Fades (the `fade` transition) | none: not done in this delivery | | all |
 
+### The first board campaign (2026-11-29)
+
+`frun.sh` at 1080p, two Sindens, the fast-clear core, 47fdbf18 against
+its base 9e0c3822, two interleaved passes: every carousel presented
+fewer frames (carbon 15.7 to 13.1 fps, knulli held 30 to 22.9,
+carbon-batocera 16.3 to 10.6), carbon-2021's slide into its list gained
+(26 to 35 fps). The frame logs show why: each page was drawn and
+converted on the main thread in one frame of 450 to 970 ms (carbon,
+carbon-2021, knulli), made at the start of the held key and again for
+the move after it (once more as the motion ended, never shown); over the
+page the frames cost 21 to 44 ms of CPU and were held to three
+refreshes by the pacing that the half-size frames before had set; a page
+was shown for 3 frames at a time. knulli's slide into its list stopped
+after 2.6 s in the first pass (the campaign's idle detector ended the
+phase: no video started) but played as the base in the second: not
+reproduced. The fix: pages only when they pay (the backend notes, "Only
+when it pays"), the conversion in the bands, and the page's activity in
+the logs for the next campaign. What stage A needs to gain on the
+carousel at native 1080p is a page ready when the move starts: drawn
+ahead (decision 9, the neighbours after a move: needs a buffer for each
+direction, more than `BUF0`) or much cheaper to draw.
+
 ## What the owner must decide
 
 1. **The model**: views composed as pages, sprites and affine sprites by

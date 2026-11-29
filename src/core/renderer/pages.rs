@@ -90,6 +90,11 @@ pub struct PageSpec {
     /// Where the screen's top-left corner lies in the page (the camera),
     /// in pixels: page coordinates are the screen's plus this.
     pub camera: Vec2,
+    /// How long the camera keeps moving over these two screens, in
+    /// milliseconds (what is left of the view's animation; 0 when it
+    /// will leave them sooner, a held key): a page is made only when
+    /// enough of the motion is left to show it.
+    pub left_ms: u32,
 }
 
 /// A frame's camera group, handed to [`super::Backend::page_head`].

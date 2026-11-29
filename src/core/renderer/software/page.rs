@@ -65,6 +65,18 @@ pub struct PageImage {
 /// Pixels of a chunk of rows drawn at a time: eight bands.
 const CHUNK_PIXELS: i32 = 8 * super::BAND_PIXELS;
 
+/// What a page costs before it shows, nanoseconds a pixel, until one was
+/// made ([`Pages::cost`]): a guess at the drawing with the conversion in
+/// the bands (40; the DE10-Nano's first measurement, 2026-11-29, gave
+/// 150 for carbon's 3840x1080 page with the conversion on one thread
+/// after the drawing) and the `/dev/mem` upload of its two bytes (20).
+/// The first page made measures the drawing: a board where it costs more
+/// makes no other until the motion is long enough.
+const COST_NS: u64 = 40 + UPLOAD_NS;
+/// The upload's nanoseconds a pixel (two bytes at 98 MB/s), added to the
+/// drawing measured.
+const UPLOAD_NS: u64 = 20;
+
 /// The page the surface holds or uploads.
 struct Built {
     id: u64,
@@ -92,6 +104,23 @@ pub(super) struct Pages {
     /// Frames shown over pages since the last frame without one (logged
     /// when they stop).
     run: u32,
+    /// The last page made: its drawing's nanoseconds a pixel (0 before
+    /// one), what a page costs before it can show ([`COST_NS`]).
+    drawn_ns: u64,
+}
+
+impl Pages {
+    /// What a page of `pixels` pixels costs before it shows, in
+    /// microseconds: its drawing (as the last page measured) and its
+    /// upload.
+    fn cost(&self, pixels: u64) -> u64 {
+        let ns = if self.drawn_ns == 0 {
+            COST_NS
+        } else {
+            self.drawn_ns + UPLOAD_NS
+        };
+        pixels * ns / 1000
+    }
 }
 
 impl SoftwareBackend {
@@ -141,7 +170,7 @@ impl SoftwareBackend {
                 return self.page_off(true);
             }
             if !self.pages.active {
-                log::debug!("Software renderer: the camera group moves to the FPGA's page");
+                log::info!("Software renderer: page {id} shown under the frames");
             }
             self.pages.active = true;
             self.pages.run += 1;
@@ -156,13 +185,29 @@ impl SoftwareBackend {
         }
         // another page (or its content changed): made of the first
         // commands that held for two frames, when the surface can take it
+        // and the camera moves long enough for the page to be worth it:
+        // half of what is left of the motion at least over it, after its
+        // drawing and its upload (a held key's camera leaves the page's
+        // two screens before: none)
         let held = p.prev.map_or(0, |q| common_prefix(q, p.list).min(p.limit));
-        if p.frame_head(held).is_some() && self.surface.page_free() {
+        let (w, h) = layout.size(self.width, self.height);
+        let area = u64::from(w.unsigned_abs()) * u64::from(h.unsigned_abs());
+        let cost = self.pages.cost(area);
+        let worth = u64::from(p.spec.left_ms) * 1000 >= 2 * cost;
+        if worth && p.frame_head(held).is_some() && self.surface.page_free() {
             self.pages.made += 1;
             let id = self.pages.made;
-            let (w, h) = layout.size(self.width, self.height);
             let content = p.list.copy_prefix(held);
+            let start = std::time::Instant::now();
             let pixels = self.render_page(&content, w, h);
+            let ns = u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX);
+            self.pages.drawn_ns = (ns / area.max(1)).max(1);
+            log::info!(
+                "Software renderer: page {id} ({w}x{h}, {held} of {} commands) drawn in {} ms, {} ms of the motion left",
+                p.list.cmds().len(),
+                ns / 1_000_000,
+                p.spec.left_ms
+            );
             let image = PageImage {
                 id,
                 width: w.unsigned_abs(),
@@ -170,7 +215,7 @@ impl SoftwareBackend {
                 pixels,
             };
             #[cfg(feature = "perf-stats")]
-            crate::core::perf_stats::page_made(u64::from(image.width) * u64::from(image.height));
+            crate::core::perf_stats::page_made(area, ns / 1000);
             self.pages.built = self.surface.upload_page(image).then_some(Built {
                 id,
                 key,
@@ -184,8 +229,8 @@ impl SoftwareBackend {
     /// No page under this frame (`group`: the frame had a camera group).
     fn page_off(&mut self, group: bool) -> usize {
         if self.pages.active {
-            log::debug!(
-                "Software renderer: {} frames over the FPGA's page, then the whole screen",
+            log::info!(
+                "Software renderer: {} frames over the page, then the whole screen",
                 std::mem::take(&mut self.pages.run)
             );
             self.pages.active = false;
@@ -224,6 +269,7 @@ impl SoftwareBackend {
         }
         let chunk_rows = (CHUNK_PIXELS / w).clamp(1, h);
         let mut chunk = vec![0u32; pixels(chunk_rows)];
+        let mut out_rest: &mut [u16] = &mut out;
         // the page is the bottom layer: opaque, over the core's black,
         // the mip levels built as a full-size frame builds them
         let keep = super::KEEP_ALPHA.replace(false);
@@ -235,12 +281,14 @@ impl SoftwareBackend {
             let n = chunk_rows.min(h - top);
             let area = [Rect::new(0, top, w, n)];
             let px = &mut chunk[..pixels(n)];
+            let (rows_out, rest) = std::mem::take(&mut out_rest).split_at_mut(pixels(n));
+            out_rest = rest;
             {
                 let job = RenderJob::new(
                     content,
                     &area,
                     &[Base::Draw],
-                    Bands::rows(px, w, top, n, rows, &self.sources),
+                    Bands::rows((px, rows_out), w, top, n, rows, &self.sources),
                 );
                 if self.helper.is_none() && !self.no_helper {
                     self.helper = super::Helper::spawn();
@@ -251,8 +299,6 @@ impl SoftwareBackend {
                     None => job.run(&mut self.cols),
                 }
             }
-            let start = pixels(top);
-            to_rgb565(px, w, top, &mut out[start..start + px.len()]);
             top += n;
         }
         super::KEEP_ALPHA.set(keep);
@@ -306,17 +352,58 @@ pub fn decode565(p: u16) -> u32 {
     0xFF00_0000 | (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2)
 }
 
+/// [`rgb565`] as tables: for each of the 16 Bayer thresholds, each
+/// 8-bit value's red, green and blue bits in place (24 KB, built at
+/// compile time).
+static LUT: [[[u16; 256]; 3]; 16] = lut();
+
+#[allow(clippy::large_stack_arrays)] // (evaluated at compile time only)
+const fn lut() -> [[[u16; 256]; 3]; 16] {
+    let mut t = [[[0u16; 256]; 3]; 16];
+    let mut phase = 0;
+    while phase < 16 {
+        let threshold = (2 * BAYER[phase / 4][phase % 4] + 1) * 255 / 32;
+        let mut c = 0;
+        while c < 256 {
+            #[allow(clippy::cast_possible_truncation)] // (5 and 6 bits)
+            {
+                t[phase][0][c] = (((c as u32 * 31 + threshold) / 255) << 11) as u16;
+                t[phase][1][c] = (((c as u32 * 63 + threshold) / 255) << 5) as u16;
+                t[phase][2][c] = ((c as u32 * 31 + threshold) / 255) as u16;
+            }
+            c += 1;
+        }
+        phase += 1;
+    }
+    t
+}
+
 /// Rows `top..` of a page (`px`, `w` pixels a row) into `out`, the same
-/// rows in RGB565.
-fn to_rgb565(px: &[u32], w: i32, top: i32, out: &mut [u16]) {
+/// rows in RGB565 ([`rgb565`], through [`LUT`]).
+pub(super) fn to_rgb565(px: &[u32], w: i32, top: i32, out: &mut [u16]) {
     let w = usize::try_from(w.max(1)).unwrap_or(1);
     for (y, (row, dst)) in px.chunks_exact(w).zip(out.chunks_exact_mut(w)).enumerate() {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
-        let y = top + y as i32;
-        for (x, (&p, d)) in row.iter().zip(dst).enumerate() {
-            #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
-            let x = x as i32;
-            *d = rgb565(p, x, y);
+        let phase_y = (usize::try_from(top).unwrap_or(0) + y) % 4 * 4;
+        // (the four thresholds of the row, in turn along it)
+        let lut = [
+            &LUT[phase_y],
+            &LUT[phase_y + 1],
+            &LUT[phase_y + 2],
+            &LUT[phase_y + 3],
+        ];
+        let (pixels, rest) = row.as_chunks::<4>();
+        let (outs, out_rest) = dst.as_chunks_mut::<4>();
+        for (p, d) in pixels.iter().zip(outs) {
+            for k in 0..4 {
+                let [blue, green, red, _] = p[k].to_le_bytes();
+                let l = lut[k];
+                d[k] = l[0][usize::from(red)] | l[1][usize::from(green)] | l[2][usize::from(blue)];
+            }
+        }
+        for (k, (&p, d)) in rest.iter().zip(out_rest).enumerate() {
+            let [blue, green, red, _] = p.to_le_bytes();
+            let l = lut[k];
+            *d = l[0][usize::from(red)] | l[1][usize::from(green)] | l[2][usize::from(blue)];
         }
     }
 }

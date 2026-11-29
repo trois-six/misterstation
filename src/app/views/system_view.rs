@@ -1570,6 +1570,12 @@ impl SystemView {
                 | u64::from(b.unsigned_abs()),
             layout,
             camera,
+            // (a held key moves the camera past these two systems first)
+            left_ms: if self.get_scrolling_velocity() == 0 {
+                self.base.animation_time_left(0)
+            } else {
+                0
+            },
         })
     }
 

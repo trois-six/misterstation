@@ -23,6 +23,11 @@ use crate::core::renderer::{
     self, FrameBorder, Geometry, PageSpec, Texture, TextureRef, TextureType, Vertex,
 };
 
+thread_local! {
+    /// The scene's [`PageSpec::left_ms`].
+    static LEFT: std::cell::Cell<u32> = const { std::cell::Cell::new(60_000) };
+}
+
 const W: i32 = 96;
 const H: i32 = 64;
 const WF: f32 = 96.0;
@@ -208,6 +213,7 @@ fn frame(s: &Scene, cam: f32, moving: bool, bare: bool, over: (renderer::Blend, 
         renderer::begin_page_group(PageSpec {
             key: u64::from(p.unsigned_abs()),
             layout: renderer::PageLayout::Wide,
+            left_ms: LEFT.get(),
             camera: Vec2::new((cam - first) * WF, 0.0),
         });
     }
@@ -685,4 +691,16 @@ fn page_frames_allocate_nothing() {
     assert_eq!(crate::core::perf_stats::heap().0, before);
     assert_eq!(screen.shown.borrow().uploads, 1);
     drop(renderer::deinit());
+}
+
+#[test]
+fn no_page_is_made_for_a_motion_ending_before_it_would_show() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    // (a 192x64 page costs at least 0.7 ms before it shows)
+    LEFT.set(1);
+    let got = run(&Screen::new(true, 0), &scene, &slide(), OVER);
+    LEFT.set(60_000);
+    assert_eq!(got.shown.borrow().uploads, 0);
+    assert!(got.screens.iter().all(|s| !s.1));
 }

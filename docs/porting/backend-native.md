@@ -3500,6 +3500,22 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   translucent image new at every frame: the page holds the background
   under it, within the same tolerance as below) and
   `a_group_whose_first_command_changes_stays_in_software`.
+* **Only when it pays** (after the first board campaign, 2026-11-29:
+  carbon's 3840x1080 page took 450 to 970 ms to draw and convert on the
+  main thread, a stall at the start of every move and of every pair of
+  systems a held key passed, for 3 to 4 frames over the page: every
+  carousel lost frames). A page is made only when the camera keeps moving
+  over its two screens at least twice as long as the page costs before
+  it shows (`PageSpec::left_ms`, what is left of the view's animation; 0
+  while a key is held: the camera leaves the pair first): its drawing,
+  measured on the last page made (a guess of 40 ns a pixel before one),
+  and its upload (20 ns a pixel). The RGB565 conversion is done by each
+  band's thread right after the band, from tables built at compile time
+  (`LUT`: three loads and two ORs a pixel), not after the drawing on one
+  thread. Logged at the info level: each page made (its size, commands,
+  milliseconds, the motion's time left), shown, left after N frames, and
+  uploaded (the compositor); the perf-stats frame log has two more
+  columns, `over_page` and `page_build_us`.
 * **The frames over it.** While the frame's group still starts with the
   page's commands, the surface shows the page with the camera rounded to
   whole pixels (`PageLayout::offset`, `Surface::show_page`), the page's

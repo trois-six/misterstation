@@ -268,8 +268,9 @@ fn upload(comp: &Compositor, image: &PageImage) -> bool {
         }
         map.copy_from(i * chunk, part);
     }
-    log::debug!(
-        "MiSTer compositor: {}x{} page uploaded in {} ms",
+    log::info!(
+        "MiSTer compositor: page {} ({}x{}) uploaded in {} ms",
+        image.id,
         image.width,
         image.height,
         start.elapsed().as_millis()

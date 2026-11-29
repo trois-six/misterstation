@@ -256,6 +256,15 @@ impl GuiComponentBase {
         self.animation_map[slot].is_some()
     }
 
+    /// Not in ES (MiSTer's camera pages, `renderer::pages`): what is left
+    /// of the animation playing in `slot`, in milliseconds (0 for none).
+    #[must_use]
+    pub fn animation_time_left(&self, slot: usize) -> u32 {
+        self.animation_map[slot].as_ref().map_or(0, |a| {
+            u32::try_from(a.get_animation().get_duration() - a.get_time()).unwrap_or(0)
+        })
+    }
+
     /// `updateSelf`: advances animations.
     pub fn update_self(&mut self, delta_time: i32) {
         for i in 0..MAX_ANIMATIONS {

@@ -211,6 +211,10 @@ struct Acc {
     cmds: u64,
     verts: u64,
     raster: Raster,
+    /// Frames drawn over the page of their camera group, and the
+    /// microseconds spent making pages (the software renderer's `page`).
+    paged: u64,
+    page_us: u64,
 }
 
 struct Log {
@@ -337,7 +341,8 @@ pub fn init() {
          # columns t_us thread_cpu_us proc_cpu_us instr allocs alloc_bytes frees live_bytes \
          peak_bytes cmds verts cleared_px drawn_px presented_px tex_vram_bytes font_vram_bytes \
          tex_total_bytes texel_bytes frames frame_us diff_us clear_us solid_us solid_blend_us \
-         glyph_us image_us image_linear_us general_us triangle_us vsync_us blit_us",
+         glyph_us image_us image_linear_us general_us triangle_us vsync_us blit_us \
+         over_page page_build_us",
         if perf_fd.is_some() { "yes" } else { "no" }
     );
     let (allocs, bytes, frees, _, _) = heap();
@@ -391,6 +396,7 @@ pub fn frame_end(cmds: usize, verts: usize) {
     }
     DUMPING.store(every > 0 && n.is_multiple_of(every), Ordering::Relaxed);
     let raster = RASTER.with(|r| r.replace(Raster::default()));
+    let (page, page_us) = PAGE.with(|p| p.replace((None, 0)));
     LOG.with(|l| {
         let mut l = l.borrow_mut();
         let Some(log) = l.as_mut() else { return };
@@ -412,6 +418,8 @@ pub fn frame_end(cmds: usize, verts: usize) {
         a.raster.cleared += raster.cleared;
         a.raster.drawn += raster.drawn;
         a.raster.presented += raster.presented;
+        a.paged += u64::from(page.is_some());
+        a.page_us += page_us;
         for (acc, t) in a.timers.iter_mut().zip(&TIMERS) {
             *acc += t.swap(0, Ordering::Relaxed);
         }
@@ -443,6 +451,7 @@ pub fn frame_end(cmds: usize, verts: usize) {
             for t in a.timers {
                 let _ = write!(log.buf, "\t{}", t / 1000);
             }
+            let _ = write!(log.buf, "\t{}\t{}", a.paged, a.page_us);
             log.buf.push(b'\n');
             log.last_line_us = t;
         }
@@ -481,20 +490,25 @@ thread_local! {
     static CENSUS_OUT: RefCell<Option<std::io::BufWriter<File>>> = const { RefCell::new(None) };
     /// This frame's page of its camera group (the software renderer's
     /// `page`): the camera's offset in the page when one was shown, and
-    /// the pixels of a page made; the census's frame line.
+    /// the microseconds spent making one; the census's and the frame
+    /// log's lines (emptied by [`frame_end`]).
     static PAGE: Cell<(Option<(i32, i32)>, u64)> = const { Cell::new((None, 0)) };
+    /// The pixels of the page made in this frame (the census's line).
+    static PAGE_MADE: Cell<u64> = const { Cell::new(0) };
 }
 
 /// The software renderer showed the page of the frame's camera group, the
-/// screen's corner at (`x`, `y`) of it (the census's frame line).
+/// screen's corner at (`x`, `y`) of it (the census's and the frame log's
+/// lines).
 pub fn page_shown(x: i32, y: i32) {
     PAGE.with(|p| p.set((Some((x, y)), p.get().1)));
 }
 
-/// The software renderer made a page of `pixels` pixels in this frame (the
-/// census's frame line).
-pub fn page_made(pixels: u64) {
-    PAGE.with(|p| p.set((p.get().0, p.get().1 + pixels)));
+/// The software renderer made a page of `pixels` pixels in this frame, in
+/// `us` microseconds (the census's and the frame log's lines).
+pub fn page_made(pixels: u64, us: u64) {
+    PAGE.with(|p| p.set((p.get().0, p.get().1 + us)));
+    PAGE_MADE.with(|p| p.set(p.get() + pixels));
 }
 
 fn census_init() {
@@ -685,7 +699,8 @@ fn census_cmd(
 /// alpha's range and the angle of the first quad's top edge. Nothing is
 /// done when the variable is unset (one relaxed load per frame).
 pub fn census(list: &crate::core::renderer::DisplayList, presented: bool) {
-    let (page, made) = PAGE.with(|p| p.replace((None, 0)));
+    let page = PAGE.with(|p| p.get().0);
+    let made = PAGE_MADE.with(|p| p.replace(0));
     if !CENSUS.load(Ordering::Relaxed) || !presented {
         return;
     }

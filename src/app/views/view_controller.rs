@@ -199,6 +199,14 @@ impl AnimationSlots {
     fn is_playing(&self, slot: usize) -> bool {
         self.slots[slot].borrow().is_some()
     }
+
+    /// What is left of the animation playing in `slot`, in milliseconds
+    /// (0 for none).
+    fn time_left(&self, slot: usize) -> u32 {
+        self.slots[slot].borrow().as_ref().map_or(0, |a| {
+            u32::try_from(a.get_animation().get_duration() - a.get_time()).unwrap_or(0)
+        })
+    }
 }
 
 /// `class ViewController : public GuiComponent`.
@@ -1872,6 +1880,7 @@ impl ViewController {
                 ^ u64::from(origin.y.to_bits()),
             layout,
             camera: Vec2::new(cam.x - origin.x, cam.y - origin.y),
+            left_ms: self.animations.time_left(0),
         })
     }
 

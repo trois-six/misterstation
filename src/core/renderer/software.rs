@@ -1193,6 +1193,10 @@ struct Bands<'a> {
     /// every `page_stride` pixels (empty without one).
     page: &'a mut [u32],
     page_stride: usize,
+    /// A camera page's chunk (see `page`): the same rows in RGB565,
+    /// written by the thread that drew each band, right after it (empty
+    /// for a frame).
+    out: &'a mut [u16],
     top: i32,
     end: i32,
     rows: i32,
@@ -1245,11 +1249,13 @@ struct Band<'a> {
     frame: &'a mut [u32],
     cache: &'a mut [u32],
     page: &'a mut [u32],
+    /// A camera page's rows in RGB565 (empty for a frame).
+    out: &'a mut [u16],
 }
 
 /// The first `n` pixels of `rest` (all of them when fewer), the rest left
 /// in it.
-fn take_rows<'a>(rest: &mut &'a mut [u32], n: usize) -> &'a mut [u32] {
+fn take_rows<'a, T>(rest: &mut &'a mut [T], n: usize) -> &'a mut [T] {
     let all = std::mem::take(rest);
     let (head, tail) = all.split_at_mut(n.min(all.len()));
     *rest = tail;
@@ -1284,6 +1290,7 @@ impl<'a> Bands<'a> {
             cache: rows_of(cache),
             page: &mut [],
             page_stride: 0,
+            out: &mut [],
             top,
             end,
             rows,
@@ -1306,10 +1313,11 @@ impl<'a> Bands<'a> {
     }
 
     /// The rows `top..top + h` that `px` holds exactly (`stride` pixels
-    /// each, no layer cache), in bands of `rows` rows: a chunk of a
+    /// each, no layer cache), in bands of `rows` rows, each band turned
+    /// into RGB565 into the same rows of `out` once drawn: a chunk of a
     /// camera page (see `page`).
     fn rows(
-        px: &'a mut [u32],
+        (px, out): (&'a mut [u32], &'a mut [u16]),
         stride: i32,
         top: i32,
         h: i32,
@@ -1317,11 +1325,13 @@ impl<'a> Bands<'a> {
         sources: &'a SourceCache,
     ) -> Self {
         debug_assert_eq!(Some(px.len()), usize::try_from(stride * h).ok());
+        debug_assert_eq!(px.len(), out.len());
         Self {
             rest: px,
             cache: &mut [],
             page: &mut [],
             page_stride: 0,
+            out,
             top,
             end: top + h,
             rows,
@@ -1347,6 +1357,7 @@ impl<'a> Bands<'a> {
             frame: take_rows(&mut self.rest, n),
             cache: take_rows(&mut self.cache, n),
             page: take_rows(&mut self.page, h as usize * self.page_stride),
+            out: take_rows(&mut self.out, n),
         };
         self.top += h;
         Some(band)
@@ -1471,6 +1482,7 @@ impl<'a> RenderJob<'a> {
                 frame,
                 cache,
                 page,
+                out,
             }) = band
             else {
                 break;
@@ -1494,6 +1506,10 @@ impl<'a> RenderJob<'a> {
             if !last.is_some_and(|(.., from_cache)| from_cache) {
                 let end = last.map_or(self.list.cmds().len(), |(f, ..)| f);
                 self.draw_band(&mut t, area, end, cols, cache);
+            }
+            // a camera page's band, still in the cache
+            if !out.is_empty() {
+                page::to_rgb565(t.px, t.stride, t.top, out);
             }
             if page.is_empty() {
                 continue;
