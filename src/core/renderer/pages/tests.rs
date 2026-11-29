@@ -327,3 +327,33 @@ fn the_camera_s_whole_pixel_offset_stays_in_the_page() {
     assert_eq!(PageLayout::Tall.offset(c(0.0, 47.6), 64, 48), (0, 48));
     assert_eq!(PageLayout::Tall.size(64, 48), (64, 96));
 }
+
+#[test]
+fn an_element_on_a_half_pixel_rounds_the_same_in_every_frame() {
+    // a centered text at rest on x = 30.5 (ES rounds it to 31), the
+    // camera's fractions leaving a few ulps either way
+    let seen = start(0, true);
+    for k in 1..200 {
+        let f = k as f32 / 200.0;
+        let cam = 2.0 + f;
+        let tx = (2.0 - cam) * WF;
+        begin_page_group(PageSpec {
+            key: 2,
+            layout: PageLayout::Wide,
+            camera: Vec2::new(f * WF, 0.0),
+        });
+        let mut t = Transform::from_translation(Vec3::new(tx, 0.0, 0.0));
+        t.translate(Vec3::new(30.5, 10.5, 0.0));
+        set_matrix(&t);
+        // (wide enough to stay on the screen: the frame keeps the group)
+        draw_rect(0.0, 0.0, 64.0, 4.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        end_page_group();
+        swap_buffers();
+    }
+    drop(deinit());
+    let seen = seen.take();
+    for s in &seen {
+        let page = &s.page.as_ref().unwrap().3;
+        assert_eq!(page[0].verts[0].pos, Vec2::new(31.0, 11.0));
+    }
+}

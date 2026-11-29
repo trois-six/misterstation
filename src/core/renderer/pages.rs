@@ -302,10 +302,18 @@ impl Recorder {
 
 /// `m` moved by `camera` (page space), with ES's rounding of the
 /// translation (none with Batocera's rendering).
+///
+/// The sum is snapped to 1/64 of a pixel first: the frame's translation
+/// holds the camera's fraction, and adding the page's back leaves a few
+/// ulps that change from a frame to the next. An element whose still
+/// screen places it on a half pixel (a centered text) would round one
+/// frame up and the next down: snapped, it rounds where the still screen
+/// rounds it, in every frame.
 fn page_matrix(m: &Transform, camera: Vec2) -> Transform {
+    let snap = |v: f32| crate::core::math::round(v * 64.0) / 64.0;
     let mut p = *m;
-    p.m[12] += camera.x;
-    p.m[13] += camera.y;
+    p.m[12] = snap(p.m[12] + camera.x);
+    p.m[13] = snap(p.m[13] + camera.y);
     if !super::batocera_rendering() {
         p.round();
     }
