@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-29
+* **Update**: [theme rendering notes](porting/batocera-theme-rendering.md) "Animated GIFs in the system view: timeline" (new): from the key to each GIF's frames on Animatics-DX, the theme's delays apart from ours, Batocera's behavior, the board estimate and the board check to run.
 * **Update**: [theme rendering notes](porting/batocera-theme-rendering.md) "Image playlists and `shared`": a hidden animation releases its texture's pixels and frame buffer (Animatics-DX, 16 systems: 55.3 to 32.0 MB under `MaxVRAM`, plus the 23.6 MB of textures).
 * **Update**: [resources notes](porting/core-resources.md) "Asynchronous image loading": Batocera's `preloadExtraNeighbours` ported for `batocera` themes (the system view draws only the selected system's extras, so the neighbours were read only after the key): the image extras of the 2 systems on each side are queued, touched first so that the eviction before each load spares them; Animatics-DX's selected system's images, read 27 to 165 ms after the key on the PC, are now in memory before it.
 

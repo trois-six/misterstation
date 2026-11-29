@@ -670,6 +670,80 @@ RetroPie theme's image shows a `.gif`'s first frame, as ES; so does a
   so an `OptimizeVRAM` bound isn't merged with the other images of the
   file. The texture map key carries the share id (0: shared).
 
+### Animated GIFs in the system view: timeline (Animatics-DX, 2026-11-29)
+
+What happens between a key and a system's GIFs animating, measured on
+the PC (Xvfb, 1920x1080, software renderer, `MaxVRAM` 128, 16 systems,
+the theme's default `wheel-animatics` view and `snap legacy`
+background, temporary trace points in the animation, the texture loader
+and the system view):
+
+| Step | When (PC) | Whose |
+|---|---|---|
+| Every system's GIFs read and their first frame decoded | at start-up, when the view is built (35 GIFs: 93-114 ms in all, 21 ms for the 1920x341 `mountain.gif`) | ours, as Batocera (`setImage` decodes frame 0 at once, "Disable async for animated gifs") |
+| Key to the cursor change | 4-45 ms (the frame being drawn) | ours |
+| The selected system's extras shown, storyboards started | the same frame (`activateExtras`) | Batocera's |
+| A GIF's first frame drawn | the next frame (13-44 ms after the key), or when its storyboard makes it visible: `avatar2.gif` (colecovision) at 536 ms (`opacity` to 1 at `begin="500"`), `avatar-hero.gif` (zxspectrum) at 1.5 s, the cow of `pc` at 24.5 s | the theme's |
+| Its second frame | after the first frame's own delay (100-400 ms in this theme) | the theme's (the file's) |
+| Next frames | each decoded when due, on the main thread: 0.04-3 ms for most, 10-21 ms for the large ones (`mountain.gif`, `avatar-kyo.gif`) | ours |
+| The selected system's PNG / JPEG extras (backgrounds, avatars moved by storyboards) | read by the loader thread after their first draw: 27-165 ms after the key (62 ms on average); with the neighbour preloading (see the [resources notes](core-resources.md)), in memory before the key | ours (Batocera preloads 2 systems on each side) |
+| The carousel's move | 500 ms (`transitionSpeed`; `instant` extras) | the theme's |
+
+The GIFs themselves never waited for our loading: they are decoded at
+start-up and kept. What came late after a key were the selected
+system's other images, which Batocera reads ahead for the 2 systems on
+each side; with Animatics-DX many of its "animations" are PNGs moved by
+storyboards that start when the system is selected, so an image read
+after the key missed the start of its own animation. Board estimate
+(the PC-to-board ratio of about 7 of the [backend
+notes](backend-native.md), decoders likely higher): those reads took
+0.2 to 1.2 s after the key, now none; a large GIF's frame takes 70 to
+150 ms, close to or above its delay, so such GIFs play slower than
+their delays on the board (as on Batocera, which decodes each frame on
+the main thread through FreeImage, composing the frames before it).
+
+Board check (to be run; the estimate above is not measured): the
+DE10-Nano binary with the frame log (`--features
+mister-linux-update,music,ffmpeg,perf-stats`), built once before this
+change (`ms-before`) and once with it (`ms-after`), copied with
+`tools/theme-sweep/mister_board.py` to `/media/fat/gifcheck`; then, on
+the board, with the menu core shown and Animatics-DX set in the
+owner's home:
+
+```sh
+D=/media/fat/gifcheck
+for B in before after; do
+  /media/fat/Scripts/misterstation.sh --stop
+  mkdir -p $D/$B; rm -f $D/$B/marks
+  (setsid python3 $D/mister_board.py keyd $D/$B </dev/null >$D/$B/keyd.log 2>&1 &)
+  sleep 1
+  MS_DIR=/media/fat/misterstation MS_BIN=$D/ms-$B \
+    MS_ARGS='--video fbdev --renderer software --no-splash' \
+    MISTERSTATION_PERF_LOG=$D/$B/frames.tsv /media/fat/Scripts/misterstation.sh
+  sleep 90   # start-up; on a game list: python3 $D/mister_board.py key $D/$B BackSpace
+  for i in 1 2 3 4 5 6 7 8; do
+    python3 $D/mister_board.py key $D/$B Down
+    sleep 0.3
+    python3 $D/mister_board.py shot > $D/$B/shot$i.raw
+    sleep 4
+  done
+  echo quit > $D/$B/keys
+done
+/media/fat/Scripts/misterstation.sh --stop
+```
+
+Each `shotN.raw` is the screen 0.4 s after the Nth key (`fb_png` of
+`theme_sweep.py` converts it): with `ms-before` the selected system's
+backgrounds and avatars still missing in some, with `ms-after` none;
+`frames.tsv` against `marks` gives the frames after each key and the
+GIFs' frame rate.
+
+Kept difference: an animation advances only while it is drawn
+(Batocera's while its image is shown, drawn or not): a GIF that a
+storyboard keeps transparent for its first 500 ms starts on its first
+frame here, on its fourth in Batocera. The phase only; nothing is
+decoded for an image nobody sees.
+
 ## Grid tiles
 
 Batocera's `GridTileComponent`[^batocera-gridtile] themes the parts of a
