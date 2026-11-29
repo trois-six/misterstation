@@ -348,7 +348,9 @@ pub fn draw_scanlines(vertices: &[Vertex; 4], alpha: u32) {
         renderer::in_screen_pixels(|| {
             renderer::set_matrix(&crate::core::math::Transform::IDENTITY);
             for y in (start..end).step_by(2) {
-                renderer::draw_rect(x0, y as f32, x1 - x0, 1.0, color, color);
+                #[allow(clippy::cast_precision_loss, reason = "screen rows, far below 2^24")]
+                let y = y as f32;
+                renderer::draw_rect(x0, y, x1 - x0, 1.0, color, color);
             }
         });
         renderer::set_matrix(&user);

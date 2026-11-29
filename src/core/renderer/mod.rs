@@ -1881,6 +1881,7 @@ pub fn set_screen_margin(x: i32, y: i32) -> (i32, i32) {
 }
 
 /// The screen margin [`set_screen_margin`] set (`(0, 0)` without one).
+#[cfg(test)]
 #[must_use]
 pub fn screen_margin() -> (i32, i32) {
     with(|s| s.viewport.map_or((0, 0), |v| v.margin))

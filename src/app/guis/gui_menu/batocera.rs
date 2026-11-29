@@ -1280,75 +1280,81 @@ fn open_updates_settings() {
     }
 
     if api_system::is_scripting_supported(ScriptId::Upgrade) {
-        s.add_group(tr("SOFTWARE UPDATES"));
-
-        // Enable updates
-        s.add_switch(
-            tr("CHECK FOR UPDATES"),
-            "",
-            crate::app::update_check::SETTING,
-            false,
-            Some(Rc::new(crate::app::update_check::setting_changed)),
-        );
-
-        let mut updates_type = system_conf::get("updates.type");
-        if updates_type != BETA_NAME {
-            updates_type = "stable".to_owned();
-        }
-        let list = option_list(
-            tr("UPDATE TYPE"),
-            &[("stable", "stable"), (BETA_NAME, BETA_NAME)],
-            &updates_type,
-        );
-        // Batocera saves the choice at once
-        list.borrow_mut()
-            .set_selected_changed_callback(Some(Rc::new(|name: &String| {
-                if system_conf::set("updates.type", name) {
-                    system_conf::save();
-                }
-            })));
-        s.add_with_label(tr("UPDATE TYPE"), list);
-
-        // Start update
-        s.add_entry(
-            if update::state() == update::UpdateState::UpdateReady {
-                tr("APPLY UPDATE")
-            } else {
-                tr("START UPDATE")
-            },
-            true,
-            Some(Rc::new(|| match update::state() {
-                update::UpdateState::UpdateReady => {
-                    quit_es(QuitMode::Restart);
-                }
-                update::UpdateState::UpdaterRunning => {
-                    window::push_gui(gui_component::make(GuiMsgBox::new(tr(
-                        "UPDATER IS ALREADY RUNNING",
-                    ))));
-                }
-                update::UpdateState::NoUpdate => {
-                    if check_network() {
-                        update::open();
-                    }
-                }
-            })),
-            false,
-            false,
-        );
-
-        // Start manual update
-        if api_system::can_local_update() {
-            s.add_entry(
-                tr("START LOCAL MEDIA UPDATE"),
-                false,
-                Some(Rc::new(update::open_local)),
-                false,
-                false,
-            );
-        }
+        add_software_updates(&mut s);
     }
 
     window::push_gui(gui_component::make(s));
+}
+
+/// `openUpdatesSettings`' SOFTWARE UPDATES group (Batocera's `upgrade`
+/// script present).
+fn add_software_updates(s: &mut GuiSettings) {
+    s.add_group(tr("SOFTWARE UPDATES"));
+
+    // Enable updates
+    s.add_switch(
+        tr("CHECK FOR UPDATES"),
+        "",
+        crate::app::update_check::SETTING,
+        false,
+        Some(Rc::new(crate::app::update_check::setting_changed)),
+    );
+
+    let mut updates_type = system_conf::get("updates.type");
+    if updates_type != BETA_NAME {
+        updates_type = "stable".to_owned();
+    }
+    let list = option_list(
+        tr("UPDATE TYPE"),
+        &[("stable", "stable"), (BETA_NAME, BETA_NAME)],
+        &updates_type,
+    );
+    // Batocera saves the choice at once
+    list.borrow_mut()
+        .set_selected_changed_callback(Some(Rc::new(|name: &String| {
+            if system_conf::set("updates.type", name) {
+                system_conf::save();
+            }
+        })));
+    s.add_with_label(tr("UPDATE TYPE"), list);
+
+    // Start update
+    s.add_entry(
+        if update::state() == update::UpdateState::UpdateReady {
+            tr("APPLY UPDATE")
+        } else {
+            tr("START UPDATE")
+        },
+        true,
+        Some(Rc::new(|| match update::state() {
+            update::UpdateState::UpdateReady => {
+                quit_es(QuitMode::Restart);
+            }
+            update::UpdateState::UpdaterRunning => {
+                window::push_gui(gui_component::make(GuiMsgBox::new(tr(
+                    "UPDATER IS ALREADY RUNNING",
+                ))));
+            }
+            update::UpdateState::NoUpdate => {
+                if check_network() {
+                    update::open();
+                }
+            }
+        })),
+        false,
+        false,
+    );
+
+    // Start manual update
+    if api_system::can_local_update() {
+        s.add_entry(
+            tr("START LOCAL MEDIA UPDATE"),
+            false,
+            Some(Rc::new(update::open_local)),
+            false,
+            false,
+        );
+    }
 }
 
 /// Batocera's beta channel.
