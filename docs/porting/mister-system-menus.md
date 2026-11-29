@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T13:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -549,6 +549,12 @@ warning by itself.
 * LINUX VERSION, CHECK FOR UPDATES (its last result under it), START
   UPDATE, and the databases of `downloader.ini` with their last check
   ("3 FILES TO UPDATE", "UP TO DATE", "FAILED: ...").
+* CHECK FOR UPDATES AUTOMATICALLY (Batocera's CHECK FOR UPDATES switch,
+  `updates.enabled`, on by default; named apart from the manual check
+  above it), applied when the menu closes. The last automatic check's
+  report fills the rows above as a manual check does, when the screen
+  opens. See the [updater notes](mister-system-update.md) ("Automatic
+  check for updates").
 * OPTIONAL DATABASES (`optional_databases.rs`), first in the DATABASES
   group: Batocera's content downloader on MiSTer, the optional databases
   of Downloader / Update_All with INSTALLED or NOT INSTALLED, added to or

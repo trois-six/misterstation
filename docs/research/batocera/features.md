@@ -117,8 +117,8 @@ in the [porting follow-ups](../../porting/follow-ups.md)[^follow-ups].
 | Accessibility and localization | 23 | 3 | 1 | 0 | 0 | 1 | 5 |
 | Scripting events | 24 | 4 | 0 | 0 | 0 | 0 | 4 |
 | Web API, remote control, online content | 25 | 5 | 1 | 0 | 0 | 1 | 7 |
-| System integration | 26 | 12 | 9 | 0 | 5 | 25 | 51 |
-| **Total** | | **270** | **35** | **1** | **13** | **36** | **355** |
+| System integration | 26 | 12 | 8 | 1 | 5 | 25 | 51 |
+| **Total** | | **270** | **34** | **2** | **13** | **36** | **355** |
 
 ## 0. How to read this document
 
@@ -282,7 +282,7 @@ at ES's value or put behind a setting defaulting to ES:
 |---|---|---|
 | Volume overlay polls the ALSA mixer every 40 ms on the UI thread (`VolumeInfoComponent`, `CHECKVOLUMEDELAY`) | 25 wakes/s forever | ALSA `snd_ctl` event fd in the main `poll` (the port already has `alsa_ctl.rs`); on MiSTer, react to our own volume commands only |
 | PowerSaver `default` mode returns a 40 ms timeout | 25 wakes/s idle | Keep ES's PowerSaver; overlays that animate request frames only while visible |
-| `WatchersManager` thread waking every second (battery 5 s, network 5 s + `fork` of `batocera-planemode`, pad battery 15 s + `fork` of `batocera-padsinfo`, update check 24 h) | 1 thread, 1 Hz, forks | No watcher thread: netlink route socket for IP changes, `power_supply` uevents (netlink) for batteries, a timerfd armed only while an indicator is visible, the update check run once at startup when enabled |
+| `WatchersManager` thread waking every second (battery 5 s, network 5 s + `fork` of `batocera-planemode`, pad battery 15 s + `fork` of `batocera-padsinfo`, update check 24 h) | 1 thread, 1 Hz, forks | No watcher thread: netlink route socket for IP changes, `power_supply` uevents (netlink) for batteries, a timerfd armed only while an indicator is visible, the update check on a timerfd (30 s after the start, then every 24 h) while it is enabled, on a thread of its own for each check |
 | HTTP server always started (listener + 2 pool threads) | 3 threads, a port | Off by default (`WebApi=false`); when on, one non-blocking listener in the main `poll`, requests served on the UI thread or one worker |
 | Background scraper coordinator spins without sleeping (`ThreadedScraper.cpp:188-190`) | one core at 100 % | Workers block on their HTTP reads; results go through a channel woken by an eventfd |
 | `game-selected` event forks scripts on every cursor move | fork+exec per move | Only when the event directory is non-empty (one `stat` at startup, inotify to refresh); debounce |
@@ -816,7 +816,7 @@ a hint for that research, not a design.
 | Y9 | PAIR BLUETOOTH PADS AUTOMATICALLY (scan + trust inputs, progress card) | `batocera-bluetooth trust input` | BlueZ D-Bus or MiSTer's pairing script | S | **untested on hardware**: MiSTer automatic pairing (Main's btpair after bt_reset_before_pair) never tried with real pads |
 | Y10 | PAIR A BLUETOOTH DEVICE MANUALLY (live device list) | `batocera-bluetooth live_devices` | as Y9 | S | **untested on hardware**: MiSTer SEARCH FOR DEVICES and pairing agent never tried on a DE10-Nano (8BitDo, DS4, keyboards to check) |
 | Y11 | BLUETOOTH DEVICE LIST: connect, disconnect, forget, forget all | `batocera-bluetooth list/connect/...` | as Y9 | S | **untested on hardware**: MiSTer DEVICE OPTIONS (connect, disconnect, forget, forget all) tested with a fake worker only |
-| Y12 | CHECK FOR UPDATES with an "update available" toast | `batocera-upgrade --check-upgrade` (watcher every 24 h) | `update_all`/downloader check, once at startup when enabled | S | **partial**: Manual CHECK FOR UPDATES only; no automatic check with an UPDATE AVAILABLE toast (Batocera's 24 h watcher) on MiSTer or a Batocera installation |
+| Y12 | CHECK FOR UPDATES with an "update available" toast | `batocera-upgrade --check-upgrade` (watcher every 24 h) | `update_all`/downloader check, once at startup when enabled | S | **untested on hardware**: automatic check on by default (`updates.enabled`), 30 s after the start then every 24 h, Batocera's UPDATE AVAILABLE toast; MiSTer: databases, Linux and MiSTerStation's release, the report shown in UPDATES; Batocera installation: `canupdate`; elsewhere: MiSTerStation's release; silent offline, one retry when the network comes up ([updater notes](../../porting/mister-system-update.md)); tested with fakes, not on a board |
 | Y13 | UPDATE TYPE (stable/beta) | `SC:updates.type` | downloader channels | S | **untested on hardware**: Batocera installation: UPDATE TYPE (updates.type); MiSTer: early-access cores through OPTIONAL DATABASES (unofficial distribution), not tried on a board |
 | Y14 | START UPDATE with progress, then APPLY (restart) | `batocera-upgrade` | downloader run + Main restart | S | **untested on hardware**: MiSTer START UPDATE, restart prompt and Linux update never run on a DE10-Nano (validated against Downloader on the PC) |
 | Y15 | START LOCAL MEDIA UPDATE (update from a file on a drive) | `batocera-upgrade --check-media-upgrade` | a `misterstation-offline-update/` folder on the SD card or a USB drive: the files by URL (`mirror/`) and a MiSTerStation release, filled on a PC by `tools/offline-update/prepare_offline_update.py` | S | **untested on hardware**: MiSTer: START LOCAL MEDIA UPDATE in UPDATES runs START UPDATE's pipeline from the folder (databases, Main_MiSTer, Sinden driver, then the Linux image and a MiSTerStation release), no network, no clock (`update::local`, `update::release`, `guis::mister::updates`); Batocera installation: Batocera's entry, `--check-media-upgrade` then `--media-upgrade --media`. Unit tests only, see the [updater notes](../../porting/mister-system-update.md#start-local-media-update) |

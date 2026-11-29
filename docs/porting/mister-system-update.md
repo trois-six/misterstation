@@ -31,6 +31,8 @@ sources:
   - { id: bato-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (START LOCAL MEDIA UPDATE)" }
   - { id: bato-api, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ApiSystem.cpp", title: "Batocera ApiSystem.cpp (canLocalUpdate, updateSystem)" }
   - { id: bato-upgrade, resource: "https://github.com/batocera-linux/batocera.linux/blob/8a4f764a8259955a06e1b3028a4a497e9f8f82e2/package/batocera/core/batocera-scripts/scripts/batocera-upgrade", title: "batocera-upgrade (--check-media-upgrade, --media-upgrade)" }
+  - { id: bato-network-thread, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/NetworkThread.cpp", title: "Batocera NetworkThread.cpp (CheckUpdatesComponent, the UPDATE AVAILABLE notice)" }
+  - { id: bato-watchers, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/watchers/WatchersManager.cpp", title: "Batocera WatchersManager.cpp (first check after 5 s, every 24 h, paused during games)" }
 ---
 
 # Scope
@@ -69,6 +71,7 @@ below.
 | `sinden_driver.rs` | the Sinden light gun driver's program installed and updated ([below](#the-sinden-driver)) |
 | `local.rs` | START LOCAL MEDIA UPDATE: the offline update folders, the mirror fetcher, the plan of a local run ([below](#start-local-media-update)) |
 | `release.rs` | a MiSTerStation release tarball installed from an offline update folder ([below](#a-misterstation-release)) |
+| `auto_check.rs` | the automatic check for updates' MiSTer check ([below](#automatic-check-for-updates)) |
 | `tests.rs` | end-to-end and differential tests |
 
 # Gating, build and cost
@@ -78,7 +81,9 @@ below.
   (implies `mister-system`, adds `sevenz-rust2`); its tests run in every
   test build with a zip-based extractor, the 7z reader itself only with the
   feature.
-* Nothing runs by itself. A check or an update is one thread
+* Nothing runs by itself, except the automatic check for updates
+  ([below](#automatic-check-for-updates)), on by default. A check or an
+  update is one thread
   (`misterstation-update`, 512 KiB stack) that lives for the job; when no
   job runs there is no thread, file descriptor, timer or file read.
 
@@ -169,6 +174,55 @@ entry point the GUIs need.
 * `Setup::with_local(folder)`, `local::find_sources`: START LOCAL MEDIA
   UPDATE ([below](#start-local-media-update)); `UpdateOutcome::local`,
   `not_in_folder` and `misterstation` report it.
+
+# Automatic check for updates
+
+Feature Y12, Batocera's `CheckUpdatesComponent`[^bato-network-thread]
+run by its `WatchersManager`[^bato-watchers], decided by the owner on
+2026-11-29[^decisions] (an exception to the air-gap rule's "no network
+access on its own"). The schedule is `app::update_check` (every
+installation); on MiSTer it runs `auto_check.rs`.
+
+## Behavior
+
+| | Batocera | MiSTerStation |
+|---|---|---|
+| Setting | `updates.enabled` in `batocera.conf`, `1` as shipped; CHECK FOR UPDATES in UPDATES & DOWNLOADS | the same key, `1` by default (`es_settings.cfg` on MiSTer, `batocera.conf` on a Batocera installation); MiSTer: CHECK FOR UPDATES AUTOMATICALLY in UPDATES, applied when the menu closes |
+| First check | 5 s after the start | 30 s after the main loop starts (deviation: not during the first screen's loads on the DE10-Nano, and after a MiSTer's Wi-Fi, DHCP and network time at boot) |
+| Next checks | every 24 h | every 24 h; turned on, an overdue check runs within 1 s |
+| During a game | paused | not run: the UI thread is blocked, a due check runs once back |
+| What is checked | `batocera-upgrade --check-upgrade` (43.1: `batocera-config canupdate`) | MiSTer: the databases of `downloader.ini` and the Linux release (`run_check`, no progress card), and MiSTerStation's release; Batocera installation: `batocera-config canupdate` as the manual check; elsewhere: MiSTerStation's release |
+| Update found | the toast `\uF019  UPDATE AVAILABLE: <lines>`, no more checks | the same toast (`<what>`: `MISTERSTATION 0.2.0`, the databases' ids, two at most, else `3 DATABASES`, `LINUX 261011`, comma-separated; Batocera's lines on a Batocera installation), no more checks until the next start; MiSTer's UPDATES menu shows the report as after CHECK FOR UPDATES (summary and each database's state) |
+| No network | the script fails | no network address: nothing is asked, one debug line; one retry when an address comes up (a netlink route socket in the main loop's wait until then), then the next scheduled check |
+| Other failures | silent | silent (one debug line): no internet, a clock too far behind for TLS (on MiSTer `run_check` first waits up to 90 s for the network time), a server; the next check in 24 h |
+| Thread | the watchers' thread, waking every second | a short-lived `update-check` thread per check (512 KiB stack), never the UI thread or the shared background worker; the wait is a `timerfd` in the main loop's wait |
+
+MiSTerStation's release: GitHub's latest release of
+`trois-six/misterstation` (`api.github.com/repos/.../releases/latest`,
+drafts and pre-releases left out), its `tag_name` compared by its numbers
+with the running version (`CARGO_PKG_VERSION`); only a later one is
+reported. `MISTERSTATION_RELEASES_URL` replaces the address (a server,
+or a path or `file://` on the SD card or a USB drive, for tests and
+air-gapped checks). It is only reported: installing MiSTerStation from
+the UI is not implemented ([follow-ups](follow-ups.md)).
+
+A check is skipped (the next in 24 h) while a check or an update started
+from the menu runs. At exit the check's waits and transfers are
+cancelled and its thread joined for up to 2 s.
+
+## Cost
+
+| State | Threads | Descriptors | Reads, network | SD writes |
+|---|---|---|---|---|
+| Off | 0 | 0 | one settings lookup at start | 0 |
+| On, waiting | 0 (SDL: `wait_fds`' helper thread, shared) | 1 `timerfd` | 0 | 0 |
+| Waiting for an address | 0 | the `timerfd` and 1 netlink socket | the route messages, drained | 0 |
+| Checking (MiSTer) | 1, for the check | the transfers' | as CHECK FOR UPDATES (above), plus about 5 KB from GitHub | 0 |
+| Checking (elsewhere) | 1, for the check | the transfer's | about 5 KB from GitHub, or Batocera's script | 0 |
+
+Measured on the PC only (estimate for the DE10-Nano, to measure on the
+board): the check's thread costs what CHECK FOR UPDATES costs, once a
+day.
 
 # Optional databases
 
@@ -1113,6 +1167,32 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
   release is installed and runs after RESTART MISTER, LINUX UPDATE reads
   the release from the drive; the drive pulled out during the run fails
   that run cleanly; the time to open the picker and to install a release.
+* The automatic check for updates (board steps):
+  1. Online, `updates.enabled` absent from `es_settings.cfg`: start
+     MiSTerStation; 30 s later `misterstation.log` shows `Update check:
+     checking (MiSTer)`; with a database behind, the UPDATE AVAILABLE
+     toast names it, and UPDATES shows UPDATES AVAILABLE and each
+     database's state without a manual check. `top -H` shows one
+     `update-check` thread during the check, none after.
+  2. Up to date (after START UPDATE, then a restart): no toast; the log
+     says `no update found`; `ls -l /proc/$(pidof misterstation)/fd`
+     shows one `anon_inode:[timerfd]`.
+  3. Off: CHECK FOR UPDATES AUTOMATICALLY off, close the menu, restart:
+     no `Update check` line, no `timerfd` in the descriptors; turned on
+     again, a check within a second of closing the menu.
+  4. Offline at start (Wi-Fi off, cable out): one `no network address`
+     debug line, no toast, no thread; then plug the cable: one check as
+     the address comes up (log), then nothing more until the next day.
+  5. Address but no internet (router unplugged from its uplink): the
+     check fails silently (debug line), the UI never stalls (menus,
+     launching a core), no retry until the next day.
+  6. Clock at 1970 (no RTC, no NTP server reachable): the check waits up
+     to 90 s on its thread, then fails silently; the UI stays responsive.
+  7. A game launched during the 30 s: the check runs after the return to
+     MiSTerStation, not during the game.
+  8. `MISTERSTATION_RELEASES_URL=/media/usb0/latest.json` holding
+     `{"tag_name":"v9.0.0"}` with the network unplugged but an address
+     (a direct cable): the toast says `MISTERSTATION 9.0.0`.
 * The Linux update on a sacrificial card, both partition layouts: peak
   memory with Main idle on the menu core, the loop mount of the new image,
   the u-boot read-back through `BLKFLSBUF`, the boot after the restart.
@@ -1135,3 +1215,5 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
 [^bato-menu]: Batocera GuiMenu.cpp (START LOCAL MEDIA UPDATE)
 [^bato-api]: Batocera ApiSystem.cpp (canLocalUpdate, updateSystem)
 [^bato-upgrade]: batocera-upgrade (--check-media-upgrade, --media-upgrade)
+[^bato-network-thread]: Batocera NetworkThread.cpp (CheckUpdatesComponent, the UPDATE AVAILABLE notice)
+[^bato-watchers]: Batocera WatchersManager.cpp (first check after 5 s, every 24 h, paused during games)
