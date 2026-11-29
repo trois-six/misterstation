@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-24T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -259,8 +259,11 @@ RetroAchievements indexing (`retro_achievements.rs`), and
 `genres::convert_genre_to_genre_ids` on first use by the collections and
 the metadata editor.
 
-Left: the genre filter does not use the genre ids (see the
-[sort and filter notes](batocera-sort-filter.md)).
+The genre filter and the per-genre collections use the genre ids
+(`genres::genre_filter_ids`, see the
+[sort and filter notes](batocera-sort-filter.md)), and `md_genre` and
+`{game:genre}` show the database's localized names
+(`genres::display_genre`).
 
 ## Verification
 

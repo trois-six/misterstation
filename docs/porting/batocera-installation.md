@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -881,9 +881,12 @@ binding `hasKeyboardMapping` is false).
   cursor stops at the row's last key. Lean: the recolored SVG is
   rasterized from memory at its drawn size on each move, where Batocera
   writes `/tmp/kblayout-1.svg` / `-2.svg` and loads them back.
-* Not ported: the import of ScreenScraper's `.p2k.cfg` files by the
-  scrapers (`FileData::importP2k`, the `PadToKey` media), which the
-  scrapers here do not fetch.
+* The import of ScreenScraper's `.p2k.cfg` files (`FileData::importP2k`,
+  the `PadToKey` media) under PADTOKEY SETTINGS (`ScrapePadToKey`):
+  ScreenScraper's `sp2kcfg` is taken with the result
+  (`screen_scraper.rs`) and written by `keyboard_mapping::game_import_p2k`
+  from the background scraper, the game menu's SCRAPE and the metadata
+  editor's save (see the [scraper notes](app-scrapers.md)).
 * The owner's cabinet: `/userdata/system/configs/evmapy/any.keys` is not
   a file the editor opens (only a game's and `<system>.keys` are), so it
   is never written; its hotkeys keep applying to players 2 to 4 through
