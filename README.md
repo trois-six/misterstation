@@ -154,3 +154,14 @@ project. Third-party licenses are in [`LICENSES/`](LICENSES/).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The release tarballs also hold [`LICENSES/`](LICENSES/) and
+`THIRD-PARTY-NOTICES.txt`, generated for each binary: the licenses of
+the Rust crates, the Rust standard library, FFmpeg (LGPL 2.1, linked
+statically; its exact source is attached to each release) and musl
+(see [`docs/development.md`](docs/development.md), "Where the licences
+come from").
+
+Portions of this software are copyright © 2024 The FreeType Project
+(www.freetype.org). All rights reserved. This software is based in part
+on the work of the Independent JPEG Group.

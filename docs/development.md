@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -72,12 +72,12 @@ the Sinden support.
 |---|---|
 | `desktop` (default) | Development window, software renderer |
 | `music` (default) | MP3, Ogg Vorbis and FLAC background music decoders (pure Rust); without it only WAV plays |
-| `pdf` (default) | PDF manuals and magazines in the image viewer, QUICK ACCESS's VIEW USER MANUAL (hayro, pure Rust, rendered in memory); the PC (default) and Raspberry Pi builds, never the DE10-Nano's (owner's decision) |
+| `pdf` (default) | PDF manuals and magazines in the image viewer, QUICK ACCESS's VIEW USER MANUAL (hayro, pure Rust, rendered in memory); the PC (default) and Raspberry Pi builds, never the DE10-Nano's (owner's decision). hayro embeds the Foxit standard fonts (BSD-3-Clause, from PDFium), Adobe's CMaps (BSD-3-Clause) and an ICC profile (CC0) inside crates declared MIT / Apache-2.0: a tarball enabling `pdf` must ship their notices, which the notices generator does not collect yet (it refuses the feature) |
 | `sdl` | SDL2 window, input and audio, linked to the system libSDL2 |
 | `sdl-bundled` | SDL2 built from source and linked statically |
 | `gl` / `gles` | OpenGL 2.1 / OpenGL ES 2.0 renderer |
-| `cec` | HDMI-CEC remotes through the system libCEC |
-| `cec-rpi` | `cec` plus ES's legacy Raspberry Pi firmware steps |
+| `cec` | HDMI-CEC remotes through the system libCEC. libCEC is GPL-2.0-or-later: a binary built with `cec` is distributed under the GPL 2.0 or later as a whole (MiSTerStation's MIT code allows it, its source is public); no release tarball enables it, and the notices generator refuses it |
+| `cec-rpi` | `cec` plus ES's legacy Raspberry Pi firmware steps (the same GPL consequence) |
 | `vlc` / `omxplayer` / `ffmpeg` | Video players: libVLC, omxplayer subprocess, FFmpeg software decoding (static FFmpeg for ARM: `scripts/build-ffmpeg.sh`) |
 | `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
 | `vulkan` | Vulkan renderer |
@@ -93,6 +93,24 @@ The feature sets of the builds that ship:
 | DE10-Nano (`just build-mister`) | `--no-default-features --features mister-linux-update,music,ffmpeg` (no PDF: CBZ and picture manuals) |
 | Raspberry Pi, Batocera on Pi (`just build-pi`) | `--no-default-features --features gles,music,ffmpeg,pdf`; its tests under qemu-aarch64 without `gles` |
 
+## Where the licences come from
+
+* `LICENSE`: MiSTerStation's own code (MIT).
+* `LICENSES/`: the texts of what is in the repository or linked from
+  bundled sources: the ported code (EmulationStation and the data and art
+  copied from its `resources/`, pugixml, nanosvg, SDL2, chd-rs), the
+  fonts and data in `resources/` (each file names the resources it
+  covers), Batocera's data and catalogs, FreeType (the FTL credit, its BDF,
+  PCF and zlib parts), FFmpeg (its `LICENSE.md`, the notices of the
+  non-LGPL files `scripts/build-ffmpeg.sh` compiles, the LGPL 2.1) and musl.
+* The crates: `deny.toml` allows permissive licences only (`just deny`);
+  their texts are collected from the cargo registry for each release
+  binary by `tools/third-party-notices/third_party_notices.py`, with the
+  Rust standard library's `COPYRIGHT-library.html` from the toolchain
+  (below, "Release packaging").
+* The menu core (`misterstation-menu.rbf`, MiSTer tarball): its licence
+  is not settled yet (a TODO in `scripts/package-release.sh`).
+
 # 3. Checks
 
 The checks are recipes of the `justfile` at the root (`just` lists them;
@@ -106,12 +124,13 @@ recipes, so a local run and a CI run check the same things.
 | `just check` | `docs` when only `docs/` and markdown files changed since `origin/main`, `verify` otherwise |
 | `just verify` | the verification list below, as three parallel groups |
 | `just verify-host`, `just verify-armv7`, `just verify-aarch64` | one group each |
-| `just test-tools` | the tests of the shipped Python tools, `tools/convert-videos` and `tools/offline-update` (part of `verify-host`) |
+| `just test-tools` | the tests of the shipped Python tools, `tools/convert-videos` and `tools/offline-update`, and of the third-party notices generator, `tools/third-party-notices` (part of `verify-host`) |
 | `just abi-fixture` | the compositor ABI fixture against misterstation-menu's model |
 | `just verify-features` | every optional feature: clippy and the library tests (before a release) |
 | `just msrv` | `cargo check --all-targets` with Cargo.toml's `rust-version` (before a release) |
 | `just build-mister`, `just build-pi` | the release binaries |
 | `just package-mister [rbf]`, `just package-pi` | the release tarballs in `dist/` (below) |
+| `just ffmpeg-source` | the pinned FFmpeg source tarball and its `.sha256` in `dist/`, a release asset (below) |
 | `just release [rbf]` | all of the above, as the release workflow |
 | `just deny` | cargo-deny (`deny.toml`): licenses, advisories, banned and duplicate crates, sources |
 | `just guard [--skip G,...]` | the heavy regression guards, summed up (below, "Regression guards"); `just guard-one NAME [--update]` one of them |
@@ -209,7 +228,7 @@ net, not the gate, and **nothing runs on a push to main**.
 |---|---|---|---|
 | `ci.yml` | pull request | `changes` (paths filter), `docs` (`just docs`), `light` (`just ci`, the cheap guards included) | code change: 1 + 1 + 4 = **6**; documentation only: **2** |
 | `ci.yml` | by hand on main | the same, saving the dependency cache pull requests restore | ~10 (dependencies cold) |
-| `release.yml` | `v*` tag, or by hand | `host` (ES reference build, `just verify-host`), `armv7` (`just verify-armv7`, `just build-mister`), `aarch64` (`just verify-aarch64`, `just build-pi`), `features` (`just verify-features` under Xvfb), `msrv`, `menu` (menu core download, `just abi-fixture`), `guard` (`just guard`), `package` (tarballs, draft release) | ~55 + 60 + 50 + 35 + 12 + 1 + 110 + 2 = **~325** |
+| `release.yml` | `v*` tag, or by hand | `host` (ES reference build, `just verify-host`), `armv7` (`just verify-armv7`, `just build-mister`), `aarch64` (`just verify-aarch64`, `just build-pi`), `features` (`just verify-features` under Xvfb), `msrv`, `menu` (menu core download, `just abi-fixture`), `guard` (`just guard`), `package` (toolchain and crates for the notices, tarballs, FFmpeg source, draft release) | ~55 + 60 + 50 + 35 + 12 + 1 + 110 + 3 = **~326** |
 
 Expected month for misterstation, with 30 pull requests (one run each on
 average, a third of them documentation only), 2 manual cache runs and
@@ -465,6 +484,47 @@ the binary's ELF machine is checked (ARM for MiSTer, AArch64 for the Pi).
   Quartus in CI).
 * `scripts/package-release.sh pi <binary> <out.tar.gz>` (`just
   package-pi`): `misterstation` and `resources/`.
+
+Both tarballs also hold the licences: `LICENSE`, `LICENSES/` (without
+`musl.txt` in the Pi's) and the binary's third-party notices,
+`THIRD-PARTY-NOTICES.txt` and `THIRD-PARTY-NOTICES-rust-std.html`.
+`tools/third-party-notices/third_party_notices.py` writes them for the
+tarball's target and feature set (the justfile's `mister_features` /
+`pi_features`), offline: `cargo metadata --offline` lists the crates
+compiled into the binary (normal dependencies, not procedural macros or
+build scripts), whose licence files are read from the cargo registry the
+build filled. The notice gives FFmpeg's version, SHA-256, configure
+command and relinking steps read from `scripts/build-ffmpeg.sh`, the
+FreeType credit, musl (DE10-Nano), the Rust standard library and every
+crate with its licence texts, each text once. Packaging fails when:
+
+* a crate has no licence file: when the crate ships none, add where its
+  text comes from to `TEXT_SOURCES` in the generator (another crate of
+  the same repository, a file of the crate, or a `LICENSES/` file);
+* `LICENSES/FreeType.txt` no longer names the bundled FreeType (an update
+  of `freetype-sys-nopng`: update the file from the crate's
+  `freetype2/`);
+* `scripts/build-ffmpeg.sh` builds another FFmpeg series than the one
+  `LICENSES/FFmpeg.txt` was checked against (a patch release passes): the
+  non-LGPL notices of the files it compiles must be collected again;
+* FFmpeg is configured with `--enable-gpl`, `--enable-version3` or
+  `--enable-nonfree`, or a feature whose notices are not handled (`cec`,
+  `cec-rpi`, `pdf`, `sdl-bundled`) is in the tarball's set.
+
+`just test-tools` runs the generator on both release sets, so a crate
+update without a licence text fails before a release.
+
+FFmpeg is linked statically under the LGPL 2.1: `just ffmpeg-source`
+(`scripts/build-ffmpeg.sh --source dist`) copies the exact source tarball
+(the pinned SHA-256, from `target/ffmpeg/` or downloaded once) to
+`dist/`, and the release workflow attaches it to the release with the
+tarballs. The notice points to it and to MiSTerStation's public source
+and `scripts/build-ffmpeg.sh` as the means to relink with another
+FFmpeg.
+
+The menu core's licence (its text, and its source or a written offer if
+it is GPL) is not shipped yet: a `TODO(owner)` in
+`scripts/package-release.sh` marks it.
 
 ## Raspberry Pi build (aarch64)
 

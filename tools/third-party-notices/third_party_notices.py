@@ -22,8 +22,9 @@ the cargo registry already (the build of the binary put them there; or
 `cargo fetch --locked --target <triple>`). Nothing is downloaded.
 
 It fails (exit 1, every problem listed) when a crate's licence text
-cannot be found, when LICENSES/FreeType.txt or LICENSES/FFmpeg.txt no
-longer match the FreeType bundled or the FFmpeg built, when FFmpeg is
+cannot be found, when LICENSES/FreeType.txt (or README.md's FreeType
+credit) or LICENSES/FFmpeg.txt no longer match the FreeType bundled or
+the FFmpeg built, when FFmpeg is
 configured with a GPL, version 3 or non-free part, or when a feature
 whose notices are not handled here (cec, pdf) is enabled.
 
@@ -368,6 +369,9 @@ def generate(meta, target, features, release=None, repo=REPO, sysroot=None):
     if freetype:
         try:
             ft_version = check_freetype_licence(os.path.join(repo, "LICENSES", "FreeType.txt"), freetype)
+            credit = f"copyright © {ft_version[1]} The FreeType Project"
+            if credit not in re.sub(r"\s+", " ", read_text(os.path.join(repo, "README.md"))):
+                problems.append(f"README.md lacks the FreeType credit \"{credit}\" (FTL)")
         except Problems as e:
             problems += e.problems
     try:
