@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:55:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -626,7 +626,7 @@ turns those skips into failures: the verification list sets
 | Requirement | Tests | Needs |
 |---|---|---|
 | `dbus` | the D-Bus and Bluetooth tests on a private bus | `dbus-daemon` |
-| `7z` | the hasher's `.7z` test | `7z` and `7zr` |
+| `7z` | the hasher's `.7z` test, the MiSTer 7z archive tests (`mister::unpack`) | `7z` and `7zr` |
 | `cjk` | the CJK labels of the on-screen keyboard | `DroidSansFallbackFull.ttf` |
 | `gl` | GL, GL screen effects, GL 1.4 / GLES 1.0 backends | an offscreen SDL display and GL context (Mesa, Xvfb) |
 | `vulkan` | the Vulkan backend | a Vulkan loader and device (lavapipe) |

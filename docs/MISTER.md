@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:55:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -432,18 +432,21 @@ the user says YES to Batocera's GAME DRIVE DETECTED box (a blank drive
 gets NEW DRIVE DETECTED and can be formatted as exFAT). See the
 [game drives notes](porting/mister-game-drives.md).
 
-Zipped games: the console and handheld systems list `.zip`; Main loads
-the ROM from the zip itself (the MGL names `<game>.zip/<rom>`). The CD
-systems (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, 3DO, CD-i, CD32) list
-`.zip` and `.7z`: a zipped disc
-image is unpacked in place on its first launch (a progress popup,
-cancellable), into a folder of the archive's name that replaces the
-archive, its metadata, collections, options and PSX/CD-i memory card
-following it. The Neo Geo and arcade systems never list zips (ROM sets);
+Archived games: the console, handheld and CD systems list `.zip`, `.7z`
+and `.gz` (one file: `Game.nes.gz`). Main loads a cartridge from a zip
+itself (the MGL names `<game>.zip/<rom>`), and CHD images as they are.
+Anything else Main cannot read (a 7z, a gzip) or cannot read at a usable
+speed (a zipped disc image) is extracted: a game of at most 64 MiB to
+`/tmp` at each launch (a progress popup; the archive is never changed,
+and the copy is removed once the game is over), a larger one in place on
+its first launch (a progress popup, cancellable), into a folder of the
+archive's name that replaces the archive, its metadata, collections,
+options and PSX/CD-i memory card following it. RAR is not supported.
+The Neo Geo and arcade systems never list archives (ROM sets);
 where systems share a folder, one of them lists its zips (Game Boy for
 Game Boy Color and Mega Duck, NES for FDS...; on a merged drive, the
 system whose folder it is); Jaguar CD discs are not unpacked. See the
-[zipped games notes](porting/mister-unpack.md).
+[archived games notes](porting/mister-unpack.md).
 
 # System integration (`mister-system`)
 

@@ -636,9 +636,9 @@ mod tests {
                     }
                     continue;
                 }
-                // a 7z (Main cannot read one, it is extracted): where a zip
-                // is listed
-                if ext.eq_ignore_ascii_case(".7z") {
+                // a 7z or a gzip (Main cannot read them, they are
+                // extracted): where a zip is listed
+                if ext.eq_ignore_ascii_case(".7z") || ext.eq_ignore_ascii_case(".gz") {
                     assert!(
                         child("extension")
                             .split_whitespace()
@@ -657,9 +657,9 @@ mod tests {
             count += 1;
         }
         assert!(count >= 60, "only {count} systems");
-        // .zip and .ZIP, .7z and .7Z: the same systems
+        // .zip and .ZIP, .7z and .7Z, .gz and .GZ: the same systems
         assert_eq!(zipped, 2 * 46);
-        assert_eq!(sevens, zipped);
+        assert_eq!(sevens, 2 * zipped);
         assert_eq!(
             discs,
             [
@@ -715,7 +715,7 @@ mod tests {
                 .split_whitespace()
                 .map(str::to_ascii_lowercase)
                 .collect();
-            let zips = exts.iter().any(|e| e == ".zip" || e == ".7z");
+            let zips = exts.iter().any(|e| e == ".zip" || e == ".7z" || e == ".gz");
             let spec = MisterSpec::from_system_node(sys).unwrap().unwrap();
             let own = child("path")
                 .rsplit('/')
@@ -736,7 +736,10 @@ mod tests {
                 }
             }
             if zips {
-                for ext in exts.iter().filter(|e| *e != ".zip" && *e != ".7z") {
+                for ext in exts
+                    .iter()
+                    .filter(|e| *e != ".zip" && *e != ".7z" && *e != ".gz")
+                {
                     let game = format!("game{ext}");
                     assert!(
                         spec.has_slot_for(&game)
@@ -772,7 +775,10 @@ mod tests {
             };
             let spec = &specs[&owner];
             for (other, _, exts, _) in systems {
-                for ext in exts.iter().filter(|e| *e != ".zip" && *e != ".7z") {
+                for ext in exts
+                    .iter()
+                    .filter(|e| *e != ".zip" && *e != ".7z" && *e != ".gz")
+                {
                     let game = format!("game{ext}");
                     // a disc of another system is not unpacked here
                     if unpack_exts.contains(&ext.as_str()) && !spec.mounts(&game, unpack_exts) {

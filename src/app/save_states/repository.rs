@@ -139,7 +139,7 @@ impl SaveStateRepository {
     /// The ROM name a layout files a game's states under.
     fn rom_name(config: &SaveStateConfig, game_path: &str) -> String {
         if config.nofileextension {
-            file_system_util::get_stem(game_path)
+            file_system_util::get_stem(loaded_path(config, game_path))
         } else {
             file_system_util::get_file_name(game_path)
         }
@@ -156,12 +156,13 @@ impl SaveStateRepository {
             return true;
         }
 
-        if self.configs.iter().any(|rs| rs.nofileextension) {
-            let stem = file_system_util::get_stem(game_path);
-            return self.states.contains_key(&stem);
-        }
-
-        false
+        self.configs
+            .iter()
+            .filter(|rs| rs.nofileextension)
+            .any(|rs| {
+                let stem = file_system_util::get_stem(loaded_path(rs, game_path));
+                self.states.contains_key(&stem)
+            })
     }
 
     /// `getSaveStates(game, config)`, for a game of this system: its
@@ -266,6 +267,22 @@ impl SaveStateRepository {
         }
 
         SaveState::pseudo(SLOT_AUTO)
+    }
+}
+
+/// The path whose name a layout gives a game's states: MiSTer extracts a
+/// gzip's one member (`Game.nes.gz` holds `Game.nes`) and Main names the
+/// states after the loaded file (`Game_1.ss`); otherwise `game_path`.
+fn loaded_path<'a>(config: &SaveStateConfig, game_path: &'a str) -> &'a str {
+    let n = game_path.len();
+    if config.emulator == "mister"
+        && n > 3
+        && game_path.is_char_boundary(n - 3)
+        && game_path[n - 3..].eq_ignore_ascii_case(".gz")
+    {
+        &game_path[..n - 3]
+    } else {
+        game_path
     }
 }
 

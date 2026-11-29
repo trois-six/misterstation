@@ -1564,3 +1564,138 @@ fn a_small_7z_disc_is_extracted_in_ram() {
     );
     assert!(archive.exists());
 }
+
+// Gzip ------------------------------------------------------------------------
+
+/// `data` gzipped (`level` 0: stored, so a flipped byte reaches the
+/// CRC-32).
+fn gzip(data: &[u8], level: u32) -> Vec<u8> {
+    use flate2::write::GzEncoder;
+    let mut enc = GzEncoder::new(Vec::new(), flate2::Compression::new(level));
+    enc.write_all(data).unwrap();
+    enc.finish().unwrap()
+}
+
+/// A cartridge `Game.nes.gz`: its member named like the archive without
+/// `.gz`, extracted under that name; saves and states as the zip's.
+#[test]
+fn a_gzip_cartridge_is_extracted_under_its_members_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let rom = track(5, 90_000);
+    let archive = dir.path().join("Zelda (USA).nes.gz");
+    fs::write(&archive, gzip(&rom, 6)).unwrap();
+    assert!(may_unpack(&nes(), &archive));
+    assert!(may_unpack(&nes(), Path::new("/g/NES/Zelda.NES.GZ")));
+    let Scope::Ram(plan) = scope(&nes(), &archive).unwrap() else {
+        panic!("not in RAM");
+    };
+    assert_eq!(plan.kind, ArchiveKind::Gzip);
+    assert_eq!(plan.entry, "Zelda (USA).nes");
+    assert_eq!(plan.total, rom.len() as u64);
+    assert_eq!(
+        planning_path(&nes(), &archive),
+        archive.join("Zelda (USA).nes")
+    );
+    let launch = ram::launch_dir(&dir.path().join("ram"));
+    let game = ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {}).unwrap();
+    assert_eq!(game, launch.join("Zelda (USA).nes"));
+    assert_eq!(fs::read(&game).unwrap(), rom);
+    ram::register(&archive, &launch, &game);
+    let names = main_save_names(Path::new(&mgl_file(&nes(), &archive)));
+    let zip = dir.path().join("Zelda (USA).zip");
+    fs::write(&zip, build(&[ZipMember::file("Zelda (USA).nes", &rom)])).unwrap();
+    assert_eq!(names, main_save_names(Path::new(&mgl_file(&nes(), &zip))));
+    assert_eq!(names.0, "Zelda (USA).sav");
+    ram::release();
+    assert!(!launch.exists());
+    assert!(archive.exists());
+}
+
+/// Over the limit: unpacked in place into a folder of the game's name,
+/// then a plain cartridge file.
+#[test]
+fn a_large_gzip_is_unpacked_in_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let rom = track(6, 70_000);
+    let archive = dir.path().join("Zelda (USA).nes.gz");
+    fs::write(&archive, gzip(&rom, 9)).unwrap();
+    let Scope::Unpack(plan) = classify(&nes(), &archive).unwrap() else {
+        panic!("not unpacked");
+    };
+    assert_eq!(plan.dest, dir.path().join("Zelda (USA)"));
+    let game = run(&plan, &dir.path().join("journal")).unwrap();
+    assert_eq!(game, dir.path().join("Zelda (USA)/Zelda (USA).nes"));
+    assert_eq!(fs::read(&game).unwrap(), rom);
+    assert_eq!(launch_path(&nes(), &game).unwrap(), game);
+    remove_archive(&plan).unwrap();
+    assert!(!archive.exists());
+}
+
+/// A gzipped disc image: in RAM below a folder of the game's name.
+#[test]
+fn a_gzip_disc_image_is_extracted_in_a_folder_of_its_name() {
+    let three_do = spec(
+        r#"<system><name>3do</name>
+           <mister rbf="_Console/3DO"><slot ext=".iso .cue .chd" type="s" index="0"/></mister>
+           </system>"#,
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("Game.iso.gz");
+    fs::write(&archive, gzip(&track(1, 20_000), 6)).unwrap();
+    let Scope::Ram(plan) = scope(&three_do, &archive).unwrap() else {
+        panic!("not in RAM");
+    };
+    assert_eq!(plan.dest, Path::new("Game"));
+    assert_eq!(plan.entry, "Game.iso");
+}
+
+/// The trailer's CRC-32 and size are checked, nothing larger than the
+/// trailer says is written, one member only.
+#[test]
+fn damaged_gzips_are_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("Game.nes.gz");
+    let rom = track(2, 30_000);
+    let extract = |bytes: &[u8]| {
+        fs::write(&archive, bytes).unwrap();
+        let plan = match scope(&nes(), &archive)? {
+            Scope::Ram(plan) => plan,
+            other => panic!("{other:?}"),
+        };
+        let launch = ram::launch_dir(&dir.path().join("ram"));
+        let result = ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {});
+        if result.is_err() {
+            assert!(!launch.exists(), "the launch folder is removed");
+        }
+        result
+    };
+    let good = gzip(&rom, 0);
+    assert!(extract(&good).is_ok());
+    // a flipped byte of the data: the CRC-32
+    let mut bad = good.clone();
+    bad[100] ^= 0xff;
+    assert!(matches!(extract(&bad), Err(UnpackError::Corrupt(_))));
+    // a trailer saying less: never more written (a member larger than the
+    // copy buffer, so the size check comes before the decoder's own)
+    let mut short = gzip(&track(4, 3 * 1024 * 1024), 1);
+    let n = short.len();
+    short[n - 4..].copy_from_slice(&1000u32.to_le_bytes());
+    assert!(matches!(extract(&short), Err(UnpackError::Corrupt(why)) if why.contains("larger")));
+    // two members, the last trailer giving the first one's CRC-32 and size
+    let mut two = good.clone();
+    two.extend_from_slice(&gzip(b"more", 6));
+    let m = two.len();
+    two[m - 8..].copy_from_slice(&good[good.len() - 8..]);
+    assert!(matches!(
+        extract(&two),
+        Err(UnpackError::Unsupported(why)) if why.contains("several")
+    ));
+    // not a gzip; flags this reader does not know
+    assert!(matches!(
+        extract(b"PK\x03\x04 not a gzip at all"),
+        Err(UnpackError::Corrupt(_))
+    ));
+    let mut flags = good;
+    flags[3] |= 0x80;
+    assert!(matches!(extract(&flags), Err(UnpackError::Unsupported(_))));
+}

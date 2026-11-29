@@ -457,6 +457,12 @@ fn mister_layout_has_four_fixed_slots() {
         SLOT_NONE
     );
     assert_eq!(repo.get_next_free_slot("/g/None.sfc", Some(&config)), 1);
+    // archived games: a 7z's stem, a gzip's member's (Main names the
+    // states after the extracted file)
+    assert_eq!(slots("/g/Game.7z"), [1, 3]);
+    assert_eq!(slots("/g/Game.sfc.gz"), [1, 3]);
+    assert!(repo.has_save_states("/g/Game.SFC.GZ"));
+    assert_eq!(repo.get_next_free_slot("/g/Game.sfc.gz", Some(&config)), 4);
 
     // the legacy slot 1 copies to a numbered file
     let other = &repo.get_save_states("/g/Other.sfc", None)[0];

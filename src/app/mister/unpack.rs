@@ -1,36 +1,45 @@
 //! `mister::unpack`: not an ES file (platform layer).
 //!
-//! Zipped games in MiSTer mode (MiSTerStation addition, the owner's
-//! decision of 2026-11-21):
+//! Archived games in MiSTer mode (MiSTerStation addition, the owner's
+//! decisions of 2026-11-21 to 2026-11-29). Extraction applies only to
+//! what MiSTer cannot read directly or cannot read at a usable speed:
 //!
-//! * **Whole-file games** (cartridges, `type="f"` slots): Main_MiSTer
-//!   reads a member of a zip in place (`file_io.cpp`, `FileIsZipped`:
-//!   `<path>.zip/<member>`), so the MGL names the member through the zip
-//!   ([`launch_path`]); the archive is never changed.
-//! * **Disc images** (`.cue`/`.chd`/... mounted by a `type="s"` slot of a
-//!   CD core: PSX, Saturn, Mega CD, PC Engine CD, PC-FX, Jaguar CD, 3DO,
-//!   CD-i, CD32): Main reads them from a zip too, but every backward seek
-//!   inflates the member again from its start (`FileSeek`), which makes
-//!   the core unusable. Such an archive is unpacked **in place** on its
-//!   first launch and replaces the zip ([`classify`], [`unpack`],
-//!   [`remove_archive`]), so the card never holds two copies. A 7z disc
-//!   archive (which Main cannot read at all) is unpacked the same way,
-//!   with `sevenz-rust2` (the `sevenz` module, feature
-//!   `mister-linux-update`, which every MiSTer build has).
+//! * **Zip cartridges** (`type="f"` slots): Main_MiSTer reads a member of
+//!   a zip in place (`file_io.cpp`, `FileIsZipped`: `<path>.zip/<member>`),
+//!   so the MGL names the member through the zip ([`launch_path`]); the
+//!   archive is never changed, whatever its size. CHD images and gzipped
+//!   UEF tapes are Main's too: not archives here.
+//! * **Zipped disc images** (`.cue`/`.chd`/... mounted by a `type="s"`
+//!   slot of a CD core): Main reads them from a zip, but every backward
+//!   seek inflates the member again from its start (`FileSeek`), which
+//!   makes the core unusable.
+//! * **7z** (`sevenz-rust2`, the `sevenz` module, feature
+//!   `mister-linux-update`, which every MiSTer build has) and **gzip**
+//!   (`flate2`, the `gzip` module): Main cannot read them.
 //!
-//! What is unpacked: an archive whose members are all disc image files
-//! (and a few harmless companions such as `.txt`) with at least one entry
-//! point a mounting slot of the system lists. Anything else (an arcade
-//! or Neo Geo ROM set, a cartridge, a mixed archive) is kept as it is
-//! ([`Scope::Keep`]) and launched through the zip.
+//! Those, cartridges and discs alike ([`classify`]): a game of at most
+//! [`ram::LIMIT`] bytes is extracted at each launch to a per-launch folder
+//! of the tmpfs `/tmp` ([`Scope::Ram`], the [`ram`] module), the archive
+//! untouched; a larger one, or an image the core mounts and writes to, is
+//! unpacked **in place** on its first launch and replaces the archive
+//! ([`Scope::Unpack`], [`unpack`], [`remove_archive`]), so the card never
+//! holds two copies.
 //!
-//! Where: the members go into a folder named after the archive
+//! What a disc is: an archive whose members are all disc image files (and
+//! a few harmless companions such as `.txt`) with at least one entry point
+//! a mounting slot of the system lists; every file is extracted. A
+//! cartridge: the member a slot lists, chosen as for a zip
+//! ([`pick_member`]). A zip of anything else (an arcade or Neo Geo ROM
+//! set, a cartridge, a mixed archive) is kept as it is ([`Scope::Keep`])
+//! and launched through the zip.
+//!
+//! Where (in place): the members go into a folder named after the archive
 //! (`Game.zip` → `Game/`), the archive's own layout kept below it, so a
 //! cue sheet's relative `FILE` names still resolve, and the cores that key
 //! their memory card on the game's folder (PSX, CD-i) keep one card per
 //! game ([`migrate_saves`] renames the card Main made for the zip).
 //!
-//! Safety (this replaces user data):
+//! Safety of an unpack in place (this replaces user data):
 //!
 //! 1. The central directory is read first: encrypted members, compression
 //!    methods Main cannot read either, symbolic links, absolute paths,
@@ -44,7 +53,7 @@
 //! 3. The folder is renamed into place with `RENAME_NOREPLACE` (an
 //!    existing folder is never merged nor replaced), the directory synced.
 //! 4. The caller moves the game's data to the new path, then
-//!    [`remove_archive`] deletes the zip.
+//!    [`remove_archive`] deletes the archive.
 //!
 //! On any error or cancel the hidden folder is removed and the archive is
 //! untouched. A journal (one line: the hidden folder) covers a power loss:
@@ -59,8 +68,9 @@
 //! `sync`: few large writes); every 32 MiB the written pages are dropped
 //! from the page cache (`fadvise(DONTNEED)`, the archive's pages with
 //! them), each file synced at its end, so a 700 MB disc
-//! does not fill the RAM Main_MiSTer shares. Nothing runs before a zip of
-//! a disc system is launched; at start, one failed `open` of the journal.
+//! does not fill the RAM Main_MiSTer shares. Nothing runs before such an
+//! archive is launched; at start, one failed `open` of the journal and
+//! one failed `lstat` of the RAM folder.
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -259,13 +269,18 @@ pub(crate) enum Step {
     Renamed,
 }
 
-/// The archives a disc can be unpacked from.
+/// The archives a game can be extracted from. CHD images and gzipped UEF
+/// tapes are not archives here: Main reads them itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ArchiveKind {
     Zip,
     /// Only with `sevenz-rust2` (feature `mister-linux-update`, which
     /// every MiSTer build has); Main cannot read a 7z at all.
     SevenZip,
+    /// One member, named like the archive without `.gz` (the `gzip`
+    /// module, `flate2`, in every build); Main reads a gzip only as a UEF
+    /// tape.
+    Gzip,
 }
 
 impl ArchiveKind {
@@ -274,6 +289,7 @@ impl ArchiveKind {
         match self {
             Self::Zip => ".zip",
             Self::SevenZip => ".7z",
+            Self::Gzip => ".gz",
         }
     }
 }
@@ -286,9 +302,9 @@ pub const READS_7Z: bool = cfg!(feature = "mister-linux-update");
 #[must_use]
 pub fn archive_kind(path: &Path) -> Option<ArchiveKind> {
     let name = path.file_name()?.to_str()?;
-    [ArchiveKind::Zip, ArchiveKind::SevenZip]
+    [ArchiveKind::Zip, ArchiveKind::SevenZip, ArchiveKind::Gzip]
         .into_iter()
-        .filter(|&k| k == ArchiveKind::Zip || READS_7Z)
+        .filter(|&k| k != ArchiveKind::SevenZip || READS_7Z)
         .find(|k| {
             let ext = k.extension();
             name.len() > ext.len() && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext)
@@ -386,10 +402,17 @@ fn member_path(name: &str) -> std::result::Result<(String, bool), UnpackError> {
 }
 
 /// The archive's name without its extension.
+/// The game's name for a gzip is its member's without the extension
+/// (`Game.nes.gz` is `Game`, as `Game.zip` holding `Game.nes`).
 fn archive_stem(archive: &Path) -> Option<&str> {
     let kind = archive_kind(archive)?;
     let name = archive.file_name()?.to_str()?;
-    let stem = &name[..name.len().checked_sub(kind.extension().len())?];
+    let mut stem = &name[..name.len().checked_sub(kind.extension().len())?];
+    if kind == ArchiveKind::Gzip
+        && let Some(i) = stem.rfind('.').filter(|&i| i > 0)
+    {
+        stem = &stem[..i];
+    }
     (!stem.is_empty() && !stem.starts_with('.')).then_some(stem)
 }
 
@@ -488,6 +511,7 @@ fn list(archive: &Path) -> std::result::Result<(ArchiveKind, Vec<Listed>), Unpac
         }
         #[cfg(feature = "mister-linux-update")]
         Some(ArchiveKind::SevenZip) => Ok((ArchiveKind::SevenZip, sevenz::list(archive)?)),
+        Some(ArchiveKind::Gzip) => Ok((ArchiveKind::Gzip, gzip::list(archive)?)),
         _ => Err(UnpackError::Unsupported(format!(
             "{}: not an archive this build reads",
             archive.display()
@@ -909,6 +933,7 @@ fn extract(
         ArchiveKind::SevenZip => sevenz::extract(plan, cancel, progress, fault, buf),
         #[cfg(not(feature = "mister-linux-update"))]
         ArchiveKind::SevenZip => Err(UnpackError::Unsupported("7z".to_owned())),
+        ArchiveKind::Gzip => gzip::extract(plan, cancel, progress, fault, buf),
     }
 }
 
@@ -1335,7 +1360,7 @@ fn listed_files(entries: impl Iterator<Item = (String, bool, bool)>) -> Vec<Stri
 ///   [`pick_member`]); reads the zip's central directory. A member the
 ///   core mounts and writes to (not part of a disc image) is refused:
 ///   Main would mount it from the zip, read only;
-/// * an archive Main cannot read (a 7z) is refused: it is extracted when
+/// * an archive Main cannot read (a 7z, a gzip) is refused: it is extracted when
 ///   it is launched from the game list;
 /// * other paths as they are.
 ///
@@ -1404,6 +1429,7 @@ pub fn planning_path(spec: &MisterSpec, rom: &Path) -> PathBuf {
     member.map_or_else(|| rom.to_path_buf(), |m| rom.join(m))
 }
 
+mod gzip;
 pub mod ram;
 #[cfg(feature = "mister-linux-update")]
 mod sevenz;

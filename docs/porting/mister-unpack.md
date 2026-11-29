@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
-title: "Porting notes: zipped games on MiSTer (src/app/mister/unpack.rs)"
-description: How MiSTer mode launches zipped cartridges through Main_MiSTer's zip paths and unpacks zipped (or 7z) disc images in place on their first launch, with the scope, the safety steps, the data that follows the game, the progress screen, the costs and the board measurements.
-tags: [porting, mister, zip, launcher, gamelist, collections, saves]
+title: "Porting notes: archived games on MiSTer (src/app/mister/unpack.rs)"
+description: "How MiSTer mode launches archived games: zip cartridges through Main_MiSTer's zip paths, CHD as it is, and what Main cannot read at a usable speed (zipped discs, 7z, gzip) extracted to /tmp at each launch up to 64 MiB or unpacked in place on its first launch, with the scope, the safety steps, the data that follows the game, the progress screen, the costs, the board measurements and steps."
+tags: [porting, mister, zip, 7z, gzip, launcher, gamelist, collections, saves]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-21T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (FileIsZipped, FileSeek, FileGenerateSavePath)" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (MGL file items)" }
@@ -49,10 +49,11 @@ launched as it is, never touched:
 | Format | Read by | Treatment |
 |---|---|---|
 | zip, a member loaded whole (`type="f"`: a cartridge) | Main, through `<game>.zip/<member>` (`FileIsZipped`, miniz)[^main-file-io] | launched through the zip, at no cost (the "archive untouched" tier for free) |
-| CHD (`.chd`) | Main (libchdr in `lib/libchdr`, `support/chd/mister_chd.cpp`) for the CD cores: PSX, Saturn, Mega CD, PC Engine CD, PC-FX, 3DO, CD-i, Minimig (CD32)[^main-chd] | launched as it is; never an archive (`unpack::archive_kind` knows `.zip` and `.7z` only) |
+| CHD (`.chd`) | Main (libchdr in `lib/libchdr`, `support/chd/mister_chd.cpp`) for the CD cores: PSX, Saturn, Mega CD, PC Engine CD, PC-FX, 3DO, CD-i, Minimig (CD32)[^main-chd] | launched as it is; never an archive (`unpack::archive_kind` knows `.zip`, `.7z` and `.gz` only) |
 | UEF tapes (`.uef`, gzipped) | Main inflates them itself (`support/uef/uef_reader.cpp`, zlib)[^main-uef] | launched as it is (`.uef` is not an archive extension) |
 | zip, a disc image (`type="s"`, mounted) | Main, but `FileSeek` backwards inflates the member again from its start[^main-file-io] (still so in the checked-out Main): every seek back on a 700 MB track costs seconds | not usable: extracted (below) |
 | 7z | neither Main nor a core | extracted (below) |
+| gzip (`.gz`, one member) other than a UEF tape | neither | extracted (below, "Gzip") |
 | RAR | neither | not supported (owner's decision, 2026-11-29: no UnRAR dependency); the PC conversion tool could repack such archives as 7z later |
 
 What is extracted follows one rule for cartridges and discs alike:
@@ -193,6 +194,38 @@ states service reads them to find the core (`unpack::planning_path`), as
 it reads a zip's central directory. The RAM used is the member's size in
 tmpfs while the game runs, plus the decoder's dictionary while
 extracting (128 MiB at most, refused above).
+
+# Gzip
+
+A `.gz` holds one file, named like the archive without `.gz`
+(`Zelda (USA).nes.gz` holds `Zelda (USA).nes`; the name stored in the
+gzip header is ignored), inflated with `flate2`'s pure Rust backend, the
+one the zips use (no new dependency, every build). Same tiers as a 7z:
+in RAM as `<launch>/Zelda (USA).nes` (saves `Zelda (USA).sav`, as the
+zip's), or, over the limit or for a written image (`Disk.dsk.gz`, on a
+system that lists `.gz`), unpacked in place into `Zelda (USA)/` (the
+game's name: the member's without its extension, as for `Game.zip`
+holding `Game.nes`). A gzipped disc image (`Game.iso.gz`, `Game.chd.gz`)
+is a disc: `<launch>/Game/Game.iso`. The save-state picker looks for a
+gzip game's states under its member's stem (`Zelda (USA)_1.ss`, the
+name Main gives them; `save_states::repository`, MiSTer layout only),
+where Batocera's rule (the game file's stem) would look for
+`Zelda (USA).nes_1.ss`.
+
+Checks (`unpack::gzip`): the header (`1f 8b 08`, no reserved flag), the
+trailer's CRC-32 and size (RFC 1952's ISIZE is the size modulo 2^32, so a
+gzip of 4 GiB or more is refused); never more than the trailer's size is
+written (a member larger than its trailer says is refused as damaged:
+neither a lying trailer nor a "gzip bomb" fills the tmpfs); `flate2`
+checks the CRC-32 at the end; a gzip of several members (concatenated
+files, `pigz -i`, `bgzip`) is refused. Listing costs nothing more (the
+extension); a launch reads the header and the trailer (18 bytes).
+
+Listed: `.gz .GZ` where `.zip` is, with the zips' rules (counted as an
+archive by `system_data::assign_archive_owners`). ES shows such a game
+by its file name without the last extension (`Zelda (USA).nes`) until it
+is scraped, as Batocera does (ES quirk kept: the display name strips one
+extension).
 
 # Disc images: unpacked in place
 
@@ -368,20 +401,41 @@ read back and checked.
 
 # Deviations from ES and Batocera
 
-* An addition: ES launches a zip through `<command>`; Batocera extracts
-  some archives to `/userdata/extractions` at each launch and never
-  changes the user's files. MiSTer mode replaces the zip of a disc game
-  with its unpacked folder, once.
-* `.zip` listed for the systems above in the shipped `es_systems.cfg`
-  (MiSTer mode only).
+* An addition: ES launches an archive through `<command>`; Batocera
+  extracts some archives to `/userdata/extractions` at each launch and
+  never changes the user's files. MiSTer mode does the same up to 64 MiB
+  (to `/tmp/misterstation-archives`), and replaces a larger archive with
+  its unpacked folder, once.
+* `.zip`, `.7z` and `.gz` listed for the systems above in the shipped
+  `es_systems.cfg` (MiSTer mode only); MSX2 lists its ROM cartridges.
 * `GuiLoading` can be cancelled when its caller asks (`with_cancel`).
+* ES bugs fixed: none in this module (ES has no such code). ES quirk
+  kept: a game's display name strips one extension (`Game.nes.gz` shows
+  as `Game.nes` until scraped), as in ES and Batocera.
 
 # Costs
 
-* Free when unused: nothing runs for a game that is not a zip of a disc
-  system; at start, one failed `open` of the journal (MiSTer mode).
+* Free when unused: nothing runs for a game that is not such an archive;
+  at start, one failed `open` of the journal and one failed `lstat` of
+  `/tmp/misterstation-archives` (MiSTer mode).
 * A cartridge zip: one read of the central directory per launch (the
   tail of the file and a few KB).
+* The RAM tier: the archive's directory (a zip's central directory, a
+  7z's headers, a gzip's 18 bytes of header and trailer), one 1 MiB
+  buffer and the decoder's state (32 KiB for inflate, the LZMA
+  dictionary for a 7z, 128 MiB at most), the game's size in tmpfs until
+  the menu core is back. On the worker, with the progress popup.
+  Estimated on the DE10-Nano (not measured there yet; the board steps
+  below measure it): the A9 inflates about 13.6 MB/s (the 2026-11-21
+  board check: 736 MB in 54 s of user CPU), and on the PC (2026-11-29,
+  release build, best of 20, one thread) the 7z decoder takes 4.4 times
+  as long as inflate for the same 4 MiB of machine code (LZMA2 at
+  7-Zip's default level, 1.03 MB: 55.4 ms; `gzip -6`, 1.32 MB: 12.6 ms),
+  so about 3.1 MB/s on the A9: a 4 MiB LZMA ROM in about 1.3 s, a 64 MiB
+  N64 ROM in about 21 s (zipped or gzipped, about 5 s), plus the card's
+  read of the compressed file (about 25 MB/s, 0.04 s for 1 MB); worth
+  the popup's EXTRACTING GAME text, which it shows from the first
+  megabyte.
 * An unpack: the central directory, one 1 MiB buffer and the inflater's
   32 KiB window; every 32 MiB the written pages and the archive's are
   dropped from the page cache (`fadvise(DONTNEED)`), each file synced at
@@ -443,7 +497,31 @@ the archives):
 * the progress and error texts; the shipped `es_systems.cfg` lists zips
   only where they are launched or unpacked, by one system per shared
   folder, which has the others' slots and an explicit slot for each of
-  its own extensions.
+  its own extensions, and `.7z` and `.gz` exactly where `.zip` is;
+* the tiers (the in-place tests above use a limit of 0, the tier tests
+  the shipped one): a 7z cartridge looked into at launch (a zip
+  cartridge not); its member chosen as in a zip of the same files, alone
+  extracted under its own name; planned without extracting for the save
+  states; extracted to a per-launch folder, the MGL naming it, removed
+  once the game is over, a crash's leftovers removed at start, a cancel
+  leaving nothing, a root that is a link refused (and removed, not
+  followed); both sides of the limit (at the limit in RAM, one byte more
+  unpacked in place with every file, then the archive removed); a
+  written image (`.vhd`) unpacked in place whatever its size, refused
+  from a zip; the 7z rules for cartridges (BZip2, PPMd, encrypted, a
+  damaged member leaving nothing);
+* save names: Main's save and state names (the loaded file's name, as
+  `FileGenerateSavePath` makes it) identical for the same cartridge
+  zipped, plain, extracted in RAM (7z and gzip) and unpacked in place;
+* discs in RAM: a small zipped disc with every file below
+  `<launch>/Game/`, a multi-disc set counted as a whole on both sides of
+  the limit, a small 7z disc, the PSX memory card of the zip renamed as
+  for an unpack (the cue's folder named as unpacked), an interrupted
+  unpack finished in place whatever its size;
+* gzip: the member named after the archive, in RAM and in place, a
+  gzipped disc image in a folder of its name; a CRC mismatch, a trailer
+  saying less than the data (never more written), two members, not a
+  gzip, unknown flags: refused, nothing left.
 
 # Board check
 
@@ -487,6 +565,52 @@ PSX core created were removed afterwards.
 A writer thread could overlap the inflating (54 s of CPU) with the
 synchronous writes for maybe 30 s less on such a disc; not done (a
 second buffer and a thread for a one-time job).
+
+# Board steps: archived games (to run)
+
+The RAM tier and the gzip and 7z cartridges are not checked on the
+board yet. With a release build (`mister-linux-update,music,ffmpeg`) and
+the shipped `es_systems.cfg`; the 7z archives are made on the PC
+(`7z a "<Game>.7z" "<Game>.<ext>"`, 7-Zip's default LZMA2), the
+originals moved out of the games folders (to `/media/fat/originals/`)
+for the test and put back after it. `es_log.txt` is MiSTerStation's log.
+
+1. **ColecoVision**: a game of `/media/fat/games/Coleco` as `<Game>.7z`.
+   Launch it from the list: the popup shows EXTRACTING GAME, the core
+   starts the game. While it runs, over SSH:
+   `ls -l /tmp/misterstation-archives/*/` shows `<Game>.col` alone, and
+   the MGL in `/tmp/misterstation/` names that path (`type="f"`). The log
+   has `... extracted to ... in N s`: record N and the archive's size.
+   Back on the menu: the per-launch folder is gone, the `.7z` is
+   unchanged (`md5sum` before and after), the gamelist entry is still
+   `./<Game>.7z` with its play count raised.
+2. **MSX2**: a ROM of `/media/fat/games/MSX` as `<Game>.7z`, with the MSX
+   core's ROM PACK and FW PACK already loaded once: it is listed by the
+   MSX2 system, launched in slot 1 (`F3`), the game runs; the same
+   checks as 1. Also the plain `<Game>.rom` from the list (now listed by
+   MSX2): it runs the same way.
+3. **Save names**: a cartridge with a battery save (an NES or Game Boy
+   game). Launch the plain file, save in the game and a save state (OSD,
+   slot 1): note `saves/<core>/<Game>.sav` and
+   `savestates/<core>/<Game>_1.ss`. Replace the file with its 7z and with
+   its `.gz` (`gzip -k`) in turn: the save is loaded, the state is
+   offered by the save-state picker (MiSTerStation's) and loads, and no
+   file of another name appears in `saves/` or `savestates/`. Same with a
+   zip of it (Main's zip path), as the reference.
+4. **Cleanup**: launch a 7z game and, while it runs, kill MiSTerStation
+   (`killall misterstation`) or cut the power. At the next start
+   `/tmp/misterstation-archives` is gone (`df /tmp` gives its room
+   back). Also launch a 7z game, decline the launch warning if one shows
+   (or let the launch fail): the next archive launch empties the folder.
+5. **Over the limit**: a 7z of a CD game larger than 64 MiB (PSX): it is
+   unpacked in place as a zip is (folder `<Game>/`, the 7z deleted, the
+   entry moved). A small zipped CD game (under 64 MiB, a PC Engine CD or
+   Mega CD homebrew): extracted in RAM below `<launch>/<Game>/` at each
+   launch, the zip untouched; the PSX memory card (with a PSX disc under
+   64 MiB, if there is one) is `saves/PSX/<Game>.sav`, as unpacked.
+6. **Timing**: the largest cartridge 7z of the library (a GBA 32 MiB or
+   an N64 game): record the log's extraction time, to compare with the
+   estimate in "Costs" (about 3 MB/s for LZMA2, 13 MB/s for inflate).
 
 [^main-file-io]: Main_MiSTer file_io.cpp (FileIsZipped, FileSeek, FileGenerateSavePath)
 [^main-menu]: Main_MiSTer menu.cpp (MGL file items)

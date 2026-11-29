@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -190,6 +190,7 @@ Batocera's EmulationStation.
 | Network shares | Mounted by MiSTerStation, reading the existing `cifs_mount.ini` |
 | Controllers | Configured in MiSTerStation, which also writes Main_MiSTer's mapping files; Bluetooth pairing and player order in MiSTerStation |
 | Security | A page showing the state (default password, shared SSH host keys, anonymous FTP) with fixes, without nagging; disabling SSH asks for confirmation |
+| Archived games on MiSTer | Decided by the owner from 2026-11-21 to 2026-11-29 ([archived games notes](../porting/mister-unpack.md)). **Extraction applies only to what MiSTer cannot read directly or cannot read at a usable speed**: what Main or a core opens itself is launched untouched (a zip cartridge through Main's `<game>.zip/<member>` path, whatever its size: the "archive untouched" tier at no cost; CHD images; gzipped UEF tapes). For every other archived game, cartridge or disc, in `.zip` (discs only: Main re-inflates a zipped image from its start on every backward seek), `.7z` and `.gz`: **at most 64 MiB** (the largest listed cartridge, N64; a disc set counts all its files) it is extracted at each launch to a per-launch folder of the tmpfs `/tmp`, the archive never changed (the card stays usable by Batocera), the folder removed once the menu core is back, at the next launch or at start; **larger**, or an image the core mounts and writes to, it is unpacked in place on its first launch (journal, space check, read-back, rename, the game's data following it, the progress screen). The extracted file keeps the member's name, so saves and states keep the names of the zip or plain-file launch. Each archive extension is listed where `.zip` is (Neo Geo and arcade excluded, one system per shared folder). RAR is not supported (2026-11-29: no UnRAR dependency; the PC conversion tool could repack such archives as 7z) |
 
 # Game drives on MiSTer (2026-11-10)
 

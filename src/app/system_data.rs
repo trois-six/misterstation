@@ -2390,9 +2390,11 @@ fn assign_game_drive_roots(systems: &mut [SystemNode], record: bool) {
     }
 }
 
-/// Whether `extension` (with its dot) is an archive's: `.zip`, `.7z`.
+/// Whether `extension` (with its dot) is an archive's: `.zip`, `.7z`, `.gz`.
 fn is_archive_extension(extension: &str) -> bool {
-    extension.eq_ignore_ascii_case(".zip") || extension.eq_ignore_ascii_case(".7z")
+    [".zip", ".7z", ".gz"]
+        .iter()
+        .any(|e| extension.eq_ignore_ascii_case(e))
 }
 
 /// MiSTerStation: the folder scan lists files by extension, and an
