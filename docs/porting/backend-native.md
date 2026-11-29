@@ -3460,7 +3460,11 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   group: `the_frame_is_recorded_as_without_a_group`) and to the group's
   page-space list: `set_matrix`'s translation moved by the camera
   *before* ES's rounding, so each element is rounded where a still screen
-  rounds it, and the clips moved with it. A view gives the place its own
+  rounds it (the sum snapped to 1/64 of a pixel first: the camera's
+  fraction leaves a few ulps that change from a frame to the next, and an
+  element on a half pixel, a centered text, would round up and down;
+  `an_element_on_a_half_pixel_rounds_the_same_in_every_frame`), and the
+  clips moved with it. A view gives the place its own
   clips move with (`renderer::push_clip_rect_at`: its float corner, and
   the size of a still screen's clip, Batocera cutting its clip at the
   screen's edge); other clips move by the camera in whole pixels (a pixel
@@ -3475,21 +3479,30 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   (`a_camera_group_is_recorded_where_the_still_screen_draws_it`: every
   frame of a slide records the same page-space commands, bit for bit,
   which are the still screens' at their place in the page).
-* **The page** (`page_head`). Once the group's page-space commands are
-  the same in two frames in a row (`pages::same_content`: textures and
-  versions, colors and texture coordinates bit for bit, positions within
-  1/64 pixel, clips within a pixel), and the surface can take a page
-  (`Surface::page_free`), they are drawn over black, a chunk of rows at a
+* **The page** (`page_head`). The page holds the group's first
+  page-space commands that are the same in two frames in a row
+  (`pages::common_prefix`: textures and versions, colors and texture
+  coordinates bit for bit, positions within 1/64 pixel, clips within a
+  pixel): from the first that changes (a game's image fading in as it
+  loads while the views slide, a text scrolling, a storyboard) the group
+  is drawn in software over the page with the rest of the frame. Each
+  page-space command knows the frame's command drawing it
+  (`PageFrame::pairs`, `frame_head`): the frame drops the commands the
+  page holds, and none of the others (a frame command the page drew
+  nothing of ends what a page may hold). When the surface can take a
+  page (`Surface::page_free`), those commands are drawn over black, a chunk of rows at a
   time (eight bands), by the frame's pixel loops, bands and helper
   thread, and turned into RGB565 with an ordered 4x4 Bayer dither (each
   channel `(c * max + t) / 255`, `t` from 7 to 247: the core's decoded
   levels average to `c` over the matrix, the error is noise that moves
-  with the picture); the surface uploads it (`Surface::upload_page`). An
-  image loading, a storyboard, a scrolling text keep the group changing:
-  no page is made (`a_group_whose_content_changes_stays_in_software`).
-* **The frames over it.** While the frame's group still draws the
-  page's content, the surface shows the page with the camera rounded to
-  whole pixels (`PageLayout::offset`, `Surface::show_page`), the group's
+  with the picture); the surface uploads it (`Surface::upload_page`).
+  Tests `a_group_whose_content_changes_keeps_a_page_of_what_holds` (a
+  translucent image new at every frame: the page holds the background
+  under it, within the same tolerance as below) and
+  `a_group_whose_first_command_changes_stays_in_software`.
+* **The frames over it.** While the frame's group still starts with the
+  page's commands, the surface shows the page with the camera rounded to
+  whole pixels (`PageLayout::offset`, `Surface::show_page`), the page's
   commands leave the frame, and the rest is drawn over transparent black
   keeping each pixel's alpha (`Target::keep`, the prototype's loops,
   below): the core composes it premultiplied over the page. The diff and
@@ -3503,7 +3516,9 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   the menu core with two UI pages, no video playing); the window's
   permission (the view alone: no menu, no screensaver); no screen effect;
   no video key in the frame; every command above the page source-over (a
-  destination-reading blend would read a partial sum,
+  destination-reading blend would read a partial sum: every command of
+  the frame is asked, the group's included, since a page may hold only
+  its first ones;
   `a_blend_reading_the_destination_over_the_page_keeps_the_frames_in_software`);
   the group the frame's first commands (the bottom of the frame). A page
   not ready yet (its upload runs), or whose content changed: the frame is
@@ -3538,6 +3553,21 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   while it is drawn, and a copy of its page-space commands (they hold
   the page's textures until four frames without a group). Nothing
   allocated per frame.
+* **Instruction counts** (the insn guard's benches, ARMv7 under
+  qemu-arm, 2026-11-29, against the baselines of main): `spans/system
+  view` 15,065,982 (15,075,215), `spans/game list` 10,977,951, `spans/game
+  grid` 12,394,696, `spans/batocera game list` 25,105,903, `half/carousel`
+  12,851,888, `half/carbon slide` 25,131,430, `half/batocera slide`
+  17,676,516, `half/art-book slide` 8,627,903, `half/hypermax` 21,340,205,
+  `triangles` 36,198,517: the same as main within its noise.
+  `static_frame` (a frame recorded and found unchanged) 502,733 against
+  main's 498,985 measured on the same machine (+0.75 %: a branch per
+  command recorded, clip pushed and popped; the baseline's 492,741 is
+  older, main measures 490 to 499 k). A first version shared the frame's
+  vertex loop with the group's recording, which LLVM then left out of
+  line: 586 k (+18 %); the group's recording has its own instance of the
+  loop, out of the way (`push_transformed::<GROUP>`, `record_paged` and
+  `page_clip` cold).
 * **The PC** (feature `perf-stats`): `MISTERSTATION_PERF_PAGES=MS`
   simulates a page layer whose uploads take `MS` milliseconds in the SDL
   backend (`page::simulated`, the frames composed over the page by the

@@ -987,7 +987,7 @@ camera group", and the [compositor notes](../porting/mister-fpga.md),
 | Part | State |
 |---|---|
 | Camera groups in the views | done: the system view's lowest extras while they slide (ES's and Batocera's `slide` style, the two systems the camera moves between: 3840x1080 for horizontal carousels, 1920x2160 for vertical ones); the view controller's `slide` transition (the system view and a game list stacked, two game lists side by side) |
-| Pages rendered in bands | done: the group recorded in page space (each element rounded where a still screen rounds it, the commands off the screen kept), drawn by the frame's pixel loops, bands and helper thread a chunk of rows at a time, once its content held for two frames, in RGB565 with a 4x4 ordered dither; on the main and helper threads in the frame that makes it (the textures are not shared with other threads: rendering while the main thread goes on would need new `unsafe`) |
+| Pages rendered in bands | done: the group recorded in page space (each element rounded where a still screen rounds it, the commands off the screen kept); its first commands that held for two frames (the census's contiguous bottom range: what changes above them, an image fading in, a scrolling text, is drawn over the page) drawn by the frame's pixel loops, bands and helper thread a chunk of rows at a time, in RGB565 with a 4x4 ordered dither; on the main and helper threads in the frame that makes it (the textures are not shared with other threads: rendering while the main thread goes on would need new `unsafe`) |
 | The page buffer and the upload | done: the whole of `BUF0` (`0x21801000`), shared with prototype P's pictures, written through `/dev/mem` by a thread of its own (about 85 ms for 8.3 MB), only once no applied table reads the buffer |
 | The background layer moved by whole pixels | done: ABI 1.2's background layer, `RGB565`, the screen's window of the page from `base`, in Main's window as the UI |
 | The UI premultiplied over it | done: the prototype's alpha-keeping frames; only what moves over the page is repainted |
@@ -996,6 +996,27 @@ camera group", and the [compositor notes](../porting/mister-fpga.md),
 | Fades by the UI's opacity | not done: the frozen view as a static page, ES's fade rectangle and what is over it in the UI (30 fps at best, the owner's decision) |
 | The carousel's `fade` style, the launch zoom, menus over a frozen page | not done (the zoom needs B's bilinear page) |
 | Held keys | partly: one buffer, so the next pair's page waits until the camera leaves the current one and the layer is off while it uploads; a held carousel is drawn over pages for part of each step (to measure; two buffers need more memory than `BUF0`: B's 448 MB or a write-combined mapping) |
+
+### The census with pages (PC, 2026-11-29)
+
+`layer_census.py run --pages 85` (the 24 themes, both transitions, the
+page layer simulated on the PC with uploads of 85 ms, the `/dev/mem`
+copy of a 3840x1080 page) and `pages`: per screen, the board
+milliseconds of the frames drawn over a page (the census's model of what
+the renderer still drew, the switches to the page left out) and the
+share of the motion's frames that were (the others: the frames before
+the page is made and uploaded, the frames after a held key's camera
+left it, drawn as today). `ms (fps)` is the 90th percentile frame; the
+PC's frames are slower than the board's half-size ones (Xvfb, three runs
+at once), so the share over a page is the PC's, to measure on the board.
+
+| Screen | Over a page at 30 fps or more | Over a page, slower | No page |
+|---|---|---|---|
+| Carousel, one move | carbon, carbon-2021, simple, nbba, clean-look, pixel-metadata, tft, cyber, ComicBook, art-book, retrorama, eudora, knulli: 7.6 to 16 ms (60); 40 to 75 % of the slide's frames | switch 44 ms (20), epicnoir 68 ms (12, a short page: its vertical carousel's extras change above the background), carbon-batocera 87 ms (10, its transformed elements) | Alekfull-NX, Alekfull-ARTFLIX, art-book-next, Hypermax-Plus-PixN, ckau-book, minimal, iconic, canvas (Batocera themes: a static background, `static` extras, or extras that change; to look at one by one) |
+| Carousel, key held | the same 13 and switch (26 ms, 30): 25 to 45 % of the frames (one buffer: each new pair of systems waits for the camera to leave the page shown, then for its upload) | epicnoir, carbon-batocera | the same |
+| Slide into a game list | carbon 19.6 ms (30) | the others: 40 to 300 ms, the page holding only the views' first commands (the game's image fading in as it loads, then the list) | carbon-batocera, ckau-book, Alekfull-*, art-book-next, Hypermax-Plus-PixN, canvas |
+| Slide back to the system view | simple, clean-look, tft, art-book, eudora, canvas 3.5 to 11 ms (60), cyber 19.6 (30) | carbon-2021 56 ms, pixel-metadata 116, carbon-batocera 44, minimal 35 | carbon, nbba, ComicBook, retrorama, switch, epicnoir and the Batocera themes |
+| Fades (the `fade` transition) | none: not done in this delivery | | all |
 
 ## What the owner must decide
 

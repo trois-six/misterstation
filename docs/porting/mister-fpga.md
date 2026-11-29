@@ -855,7 +855,8 @@ exact pixels. No RTL: ABI 1.2 as it is.
   game list, stacked, or two game lists side by side; a move of exactly
   one screen, straight). The renderer records each command of the group
   in the frame as before and in page space too, rounded where a still
-  screen rounds it (the backend notes).
+  screen rounds it; the page holds the group's first commands that do
+  not change, the rest of it is drawn over the page (the backend notes).
 * **When** (`page_possible`, per frame): two UI pages, the screen the
   whole framebuffer, no video playing (a page, the 1080p UI and a video
   read about 14,400 bytes a line, over the core's 12,630), a framebuffer
