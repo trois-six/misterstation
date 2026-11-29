@@ -1148,11 +1148,17 @@ def summarize_pages(ph, name):
     if not fr:
         return {"n": 0}
     ms = [pages_ms(f) for f in fr]
+    # the frames over a page, the switch to it left out
+    over = [pages_ms(f) for f in fr if f["page"] and f["page_prev"]]
+    drawn = [f["stages"]["today"]["cpu_drawn"] for f in fr if f["page"] and f["page_prev"]]
     return {"n": len(fr), "paged": sum(1 for f in fr if f["page"]),
             "made": sum(1 for f in fr if f["made"]),
             "ms_p50": round(pct(ms, 0.5), 1), "ms_p90": round(pct(ms, 0.9), 1),
             "fps_p90": fps_of(pct(ms, 0.9)),
-            "drawn_p50": pct([f["stages"]["today"]["cpu_drawn"] for f in fr], 0.5)}
+            "over_ms_p50": round(pct(over, 0.5), 1) if over else None,
+            "over_ms_p90": round(pct(over, 0.9), 1) if over else None,
+            "over_fps_p90": fps_of(pct(over, 0.9)) if over else None,
+            "over_drawn_p50": pct(drawn, 0.5) if drawn else None}
 
 
 def cmd_pages(args):
@@ -1176,13 +1182,15 @@ def cmd_pages(args):
                 if not s["n"]:
                     lines.append(f"| {n} | {tr} | {name} | 0 | | | | {was} | {model} |")
                     continue
+                ov = (f"{s['over_drawn_p50'] / 1e6:.2f} Mpx, {s['over_ms_p50']} / {s['over_ms_p90']} "
+                      f"({s['over_fps_p90']:g})" if s["over_ms_p50"] is not None else "-")
                 lines.append(f"| {n} | {tr} | {name} | {s['n']} | {s['paged']} | {s['made']} | "
-                             f"{s['drawn_p50'] / 1e6:.2f} | {s['ms_p50']} / {s['ms_p90']} "
-                             f"({s['fps_p90']:g}) | {was} | {model} |")
+                             f"{ov} | {s['ms_p50']} / {s['ms_p90']} ({s['fps_p90']:g}) | "
+                             f"{was} | {model} |")
     (OUT / "pages.json").write_text(json.dumps(out, indent=1))
-    hdr = ("| Theme | Tr. | Screen | Frames | Over a page | Pages made | CPU Mpx p50 | "
-           "ms p50 / p90 (fps) | Without pages: ms p90 (fps) | Census A model |\n|"
-           + "---|" * 10)
+    hdr = ("| Theme | Tr. | Screen | Frames | Over a page | Pages made | "
+           "Frames over a page: CPU Mpx p50, ms p50 / p90 (fps) | All frames: ms p50 / p90 (fps) | "
+           "Without pages: ms p90 (fps) | Census A model: ms p90 (fps) |\n|" + "---|" * 10)
     (OUT / "pages.md").write_text(hdr + "\n" + "\n".join(lines) + "\n")
     print(f"wrote {OUT / 'pages.md'}")
 
