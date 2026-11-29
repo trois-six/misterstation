@@ -2066,6 +2066,38 @@ fn all_games_leaves_out_hidden_extensions_and_counts_shown_games() {
     assert_eq!(names(&all), ["A", "B", "C"]);
 }
 
+/// A recreated collection's entries go from its view from the last one,
+/// the selected one last (no cursor move per removal), then come back.
+#[test]
+fn recreated_collections_remove_the_selected_game_last() {
+    let env = setup();
+    env.system("nes", &["A.nes", "B.nes", "C.nes"]);
+    settings::set_string("CollectionSystemsAuto", "all");
+    load_collection_systems(false);
+    let all = auto("all").system;
+    let b = all.get_root_folder().get_children()[1].clone();
+    views::find_game_list_view(&all)
+        .unwrap()
+        .borrow_mut()
+        .set_cursor(&b, false);
+    env.take_log();
+    recreate_collection(&all);
+    let removed: Vec<String> = env
+        .take_log()
+        .into_iter()
+        .filter(|l| l.starts_with("view all: remove"))
+        .collect();
+    assert_eq!(
+        removed,
+        [
+            "view all: remove C",
+            "view all: remove A",
+            "view all: remove B"
+        ]
+    );
+    assert_eq!(names(&all), ["A", "B", "C"]);
+}
+
 #[test]
 fn dynamic_collections_from_filters() {
     let env = setup();

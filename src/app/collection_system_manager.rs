@@ -1281,20 +1281,41 @@ pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemD
 /// `trimCollectionCount(rootFolder, limit, shuffle)`: removes the last
 /// (or, shuffled, random) displayed games until at most `limit` are
 /// displayed.
+///
+/// Not in ES (performance): ES makes the displayed list and the list of
+/// displayed games again after each removal (quadratic: 0.35 s for a
+/// thousand games played on the DE10-Nano, more for a random collection
+/// limited from a large pool). Removing a game of a collection (a flat
+/// folder) changes nothing else of either list, so both are made once:
+/// the same games are removed in the same order. For a random collection
+/// the games are shuffled once, not before each removal: the games
+/// removed are as random (each one uniformly among those left), drawn
+/// differently.
 pub fn trim_collection_count(root_folder: &FileDataRef, limit: i32, shuffle: bool) {
     let cur_sys = root_folder.get_system();
-    while root_folder.get_children_list_to_display().len() as i32 > limit {
+    let shown: Vec<*const FileData> = root_folder
+        .get_children_list_to_display()
+        .iter()
+        .map(Rc::as_ptr)
+        .collect();
+    let mut count = shown.len() as i32;
+    if count > limit {
+        let shown: std::collections::HashSet<*const FileData> = shown.into_iter().collect();
         let mut games = root_folder.get_files_recursive(FileType::Game.mask(), true);
         if shuffle {
             with_urng(|urng| games.shuffle(urng));
         }
-
-        // ES reads games.back() of an empty vector (undefined behavior)
-        // when the displayed children are folders only; stop instead
-        let Some(game_to_remove) = games.last().cloned() else {
-            break;
-        };
-        views::remove_entry(&cur_sys, &game_to_remove, false);
+        while count > limit {
+            // ES reads games.back() of an empty vector (undefined behavior)
+            // when the displayed children are folders only; stop instead
+            let Some(game_to_remove) = games.pop() else {
+                break;
+            };
+            if shown.contains(&Rc::as_ptr(&game_to_remove)) {
+                count -= 1;
+            }
+            views::remove_entry(&cur_sys, &game_to_remove, false);
+        }
     }
     views::on_file_changed(root_folder, FileChangeType::FileRemoved);
 }
@@ -1930,16 +1951,28 @@ pub fn recreate_collection(sys_data: &SystemDataRef) {
     let system_view_to_update = get_system_to_view(sys_data);
 
     // while there are games there, remove them from the view and system
-    loop {
-        let first = root_folder
-            .get_children_by_filename()
-            .values()
-            .next()
-            .cloned();
-        let Some(first) = first else {
-            break;
-        };
-        views::remove_entry(&system_view_to_update, &first, false);
+    //
+    // Not in ES (performance): ES takes the first child by file name at
+    // each step (here a hash map's first entry, found by scanning its
+    // table from the start, and then searched for in the folder: both
+    // quadratic, seconds for 20,000 games). The children are taken from a
+    // copy instead, the last first (its removal from the folder is then
+    // immediate), and the view's selected game last (the view moves its
+    // cursor to a neighbour when it is removed: once, not at each step).
+    // The view ends the same: empty (its placeholder), or as it was when
+    // it did not show the collection's games.
+    let mut games = root_folder.get_children().clone();
+    if !games.is_empty()
+        && let Some(view) = views::find_game_list_view(&system_view_to_update)
+    {
+        let cursor = view.borrow_mut().get_cursor();
+        if let Some(at) = games.iter().position(|g| *g == cursor) {
+            let selected = games.remove(at);
+            games.insert(0, selected);
+        }
+    }
+    while let Some(game) = games.pop() {
+        views::remove_entry(&system_view_to_update, &game, false);
     }
 
     sys_data.get_index().borrow_mut().reset_index();

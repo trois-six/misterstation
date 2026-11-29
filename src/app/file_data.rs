@@ -1184,7 +1184,9 @@ impl FileData {
             .0
             .remove(file.child_key().as_str());
         let mut children = folder.children.borrow_mut();
-        if let Some(i) = children.iter().position(|c| Rc::ptr_eq(c, file)) {
+        // (from the end: a child appears once, and the games removed in a
+        // row are taken from the end)
+        if let Some(i) = children.iter().rposition(|c| Rc::ptr_eq(c, file)) {
             *file.parent.borrow_mut() = Weak::new();
             children.remove(i);
             return;
