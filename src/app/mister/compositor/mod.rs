@@ -123,7 +123,7 @@ impl Mem {
                     true,
                 )
                 .map_err(|e| {
-                    log::error!("MiSTer compositor: cannot map {:#x}: {e}", abi::BUF0_ADDR)
+                    log::error!("MiSTer compositor: cannot map {:#x}: {e}", abi::BUF0_ADDR);
                 })
                 .ok()
             })

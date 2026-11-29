@@ -217,12 +217,13 @@ impl SoftwareBackend {
     /// `h` page, in chunks of rows by the frame's bands (and the helper
     /// thread), each chunk turned into RGB565 ([`rgb565`]).
     fn render_page(&mut self, content: &DisplayList, w: i32, h: i32) -> Vec<u16> {
-        let mut out = vec![0u16; (w * h).max(0) as usize];
+        let pixels = |rows: i32| usize::try_from(w * rows).unwrap_or(0);
+        let mut out = vec![0u16; pixels(h)];
         if w <= 0 || h <= 0 {
             return out;
         }
         let chunk_rows = (CHUNK_PIXELS / w).clamp(1, h);
-        let mut chunk = vec![0u32; (w * chunk_rows) as usize];
+        let mut chunk = vec![0u32; pixels(chunk_rows)];
         // the page is the bottom layer: opaque, over the core's black,
         // the mip levels built as a full-size frame builds them
         let keep = super::KEEP_ALPHA.replace(false);
@@ -233,7 +234,7 @@ impl SoftwareBackend {
         while top < h {
             let n = chunk_rows.min(h - top);
             let area = [Rect::new(0, top, w, n)];
-            let px = &mut chunk[..(w * n) as usize];
+            let px = &mut chunk[..pixels(n)];
             {
                 let job = RenderJob::new(
                     content,
@@ -250,7 +251,7 @@ impl SoftwareBackend {
                     None => job.run(&mut self.cols),
                 }
             }
-            let start = (top * w) as usize;
+            let start = pixels(top);
             to_rgb565(px, w, top, &mut out[start..start + px.len()]);
             top += n;
         }
@@ -287,12 +288,14 @@ const BAYER: [[u32; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15,
 /// rounding) average to `c` over the matrix.
 #[inline]
 #[must_use]
-pub fn rgb565(p: u32, x: i32, y: i32) -> u16 {
-    let t = (2 * BAYER[(y & 3) as usize][(x & 3) as usize] + 1) * 255 / 32;
-    let r = (((p >> 16) & 0xFF) * 31 + t) / 255;
-    let g = (((p >> 8) & 0xFF) * 63 + t) / 255;
-    let b = ((p & 0xFF) * 31 + t) / 255;
-    u16::try_from(r << 11 | g << 5 | b).unwrap_or(u16::MAX)
+pub fn rgb565(pixel: u32, x: i32, y: i32) -> u16 {
+    let threshold =
+        (2 * BAYER[(y & 3).unsigned_abs() as usize][(x & 3).unsigned_abs() as usize] + 1) * 255
+            / 32;
+    let [blue, green, red, _] = pixel.to_le_bytes();
+    let level = |c: u8, max: u32| (u32::from(c) * max + threshold) / 255;
+    u16::try_from(level(red, 31) << 11 | level(green, 63) << 5 | level(blue, 31))
+        .unwrap_or(u16::MAX)
 }
 
 /// The color the core shows for an RGB565 pixel (the ABI's decoding).
@@ -306,7 +309,7 @@ pub fn decode565(p: u16) -> u32 {
 /// Rows `top..` of a page (`px`, `w` pixels a row) into `out`, the same
 /// rows in RGB565.
 fn to_rgb565(px: &[u32], w: i32, top: i32, out: &mut [u16]) {
-    let w = w.max(1) as usize;
+    let w = usize::try_from(w.max(1)).unwrap_or(1);
     for (y, (row, dst)) in px.chunks_exact(w).zip(out.chunks_exact_mut(w)).enumerate() {
         #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
         let y = top + y as i32;

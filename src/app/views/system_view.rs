@@ -1454,7 +1454,7 @@ impl SystemView {
         let at = trans.translation();
         renderer::push_clip_rect_at(Vec2i::new(0, 0), area, Vec2::new(at.x, at.y), area);
         // MiSTer's menu core: the lowest extras slide with the camera
-        let page = (lower == f32::from(i16::MIN))
+        let page = (lower <= f32::from(i16::MIN))
             .then(|| self.extras_page(trans, extras_cam_offset, self.carousel_horizontal()))
             .flatten();
         if let Some(spec) = page {
@@ -1531,6 +1531,7 @@ impl SystemView {
     /// screen at `cam`'s fraction of the way. Only for a view covering
     /// the screen at its place (not while the views slide: their own
     /// group holds it), when the renderer can show pages.
+    #[allow(clippy::cast_possible_truncation)] // (the camera: a system's index)
     fn extras_page(
         &self,
         trans: &Transform,
@@ -1542,11 +1543,12 @@ impl SystemView {
         }
         let at = trans.translation();
         let size = self.base.size();
-        let n = self.list.entries.len() as i32;
-        if at.x != 0.0
-            || at.y != 0.0
-            || size.x != renderer::get_screen_width() as f32
-            || size.y != renderer::get_screen_height() as f32
+        // (the view's size is the screen's, set from it)
+        let screen = Vec2i::new(renderer::get_screen_width(), renderer::get_screen_height());
+        let n = i32::try_from(self.list.entries.len()).unwrap_or(i32::MAX);
+        if at.x.abs() > 0.0
+            || at.y.abs() > 0.0
+            || Vec2i::new(math::round(size.x) as i32, math::round(size.y) as i32) != screen
             || n < 2
         {
             return None;
@@ -1562,7 +1564,10 @@ impl SystemView {
         };
         Some(renderer::PageSpec {
             // (the system view's extras of systems `a` and `b`)
-            key: 1 << 56 | u64::from(horizontal) << 48 | (a as u64) << 24 | b as u64,
+            key: 1 << 56
+                | u64::from(horizontal) << 48
+                | u64::from(a.unsigned_abs()) << 24
+                | u64::from(b.unsigned_abs()),
             layout,
             camera,
         })
@@ -1784,7 +1789,7 @@ impl SystemView {
                 .zip(&data.extra_info)
                 .any(|(extra, info)| info.is_static && in_band(extra.borrow().get_z_index()))
         });
-        let page = (lower == f32::from(i16::MIN) && fade == 0.0 && !statics)
+        let page = (lower <= f32::from(i16::MIN) && fade <= 0.0 && !statics)
             .then(|| self.extras_page(trans, cam, self.extra_transition_horizontal))
             .flatten();
         if let Some(spec) = page {

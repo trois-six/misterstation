@@ -1848,12 +1848,14 @@ impl ViewController {
             return None;
         }
         let (sw, sh) = screen_size();
-        let (layout, origin) = if from.y == to.y && (from.x - to.x).abs() == sw {
+        // (the views lie on whole screens: a pixel is far enough)
+        let same = |a: f32, b: f32| (a - b).abs() < 0.5;
+        let (layout, origin) = if same(from.y, to.y) && same((from.x - to.x).abs(), sw) {
             (
                 renderer::PageLayout::Wide,
                 Vec2::new(from.x.min(to.x), from.y),
             )
-        } else if from.x == to.x && (from.y - to.y).abs() == sh {
+        } else if same(from.x, to.x) && same((from.y - to.y).abs(), sh) {
             (
                 renderer::PageLayout::Tall,
                 Vec2::new(from.x, from.y.min(to.y)),

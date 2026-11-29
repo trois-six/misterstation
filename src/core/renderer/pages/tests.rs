@@ -1,6 +1,15 @@
 //! Camera groups recorded in page space: where a still screen draws each
 //! element, the frame's list unchanged, what the backend is given.
 
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    clippy::many_single_char_names,
+    clippy::manual_assert_eq
+)] // (the test scenes' small screen coordinates; lists without `Debug`)
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

@@ -1407,12 +1407,17 @@ impl DisplayList {
 
     /// Appends `cmd`, a command of another list, with its vertices
     /// `verts` (no allocation once the capacity is there).
+    ///
+    /// # Panics
+    ///
+    /// With more than 4 G vertices.
     pub fn push_cmd(&mut self, cmd: &ListCmd, verts: &[Vertex]) {
-        let start = self.verts.len() as u32;
+        let index = |n: usize| u32::try_from(n).expect("a vertex arena under 4 G vertices");
+        let start = index(self.verts.len());
         self.verts.extend_from_slice(verts);
         let span = VertexSpan {
             start,
-            end: self.verts.len() as u32,
+            end: index(self.verts.len()),
         };
         self.cmds.push(cmd.with_verts(span));
     }
@@ -2106,21 +2111,18 @@ fn push_clip(pos: Vec2i, size: Vec2i, page: Option<(Vec2, Vec2i)>) {
 #[cold]
 #[inline(never)]
 fn page_clip(s: &mut State, b: Rect, page: Option<(Vec2, Vec2i)>) {
-    let mut r = match page {
-        #[allow(clippy::cast_possible_truncation)] // (page coordinates)
-        Some((p, size)) => {
-            let c = s.pages.camera();
-            Rect::new(
-                super::math::round(p.x + c.x) as i32,
-                super::math::round(p.y + c.y) as i32,
-                size.x,
-                size.y,
-            )
-        }
-        None => {
-            let (cx, cy) = s.pages.camera_px();
-            Rect::new(b.x + cx, b.y + cy, b.w, b.h)
-        }
+    #[allow(clippy::cast_possible_truncation)] // (page coordinates)
+    let mut r = if let Some((p, size)) = page {
+        let c = s.pages.camera();
+        Rect::new(
+            super::math::round(p.x + c.x) as i32,
+            super::math::round(p.y + c.y) as i32,
+            size.x,
+            size.y,
+        )
+    } else {
+        let (cx, cy) = s.pages.camera_px();
+        Rect::new(b.x + cx, b.y + cy, b.w, b.h)
     };
     // as ES's `pushClipRect` (below), a clip starting left of
     // (above) the one under it starts where that one does with its
@@ -2275,6 +2277,7 @@ pub fn allow_background_layer(allowed: bool) {
 /// show the page of a camera group now. A view opens a group
 /// ([`begin_page_group`]) only then: without a page layer, nothing is
 /// recorded twice.
+#[must_use]
 pub fn pages_wanted() -> bool {
     PAGES_WANTED.get()
 }
@@ -2415,6 +2418,7 @@ struct Recording<'a> {
 /// instance keeps the frame's vertex loop inlined in [`record`] alone (a
 /// loop shared with the group's recording was left out of line: 18 %
 /// more instructions for a frame recorded without a group).
+#[allow(clippy::inline_always)] // (the frame's recording loop, counted: see above)
 #[inline(always)]
 fn push_transformed<const GROUP: bool>(
     list: &mut DisplayList,

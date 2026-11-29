@@ -1316,7 +1316,7 @@ impl<'a> Bands<'a> {
         rows: i32,
         sources: &'a SourceCache,
     ) -> Self {
-        debug_assert_eq!(px.len(), (stride * h) as usize);
+        debug_assert_eq!(Some(px.len()), usize::try_from(stride * h).ok());
         Self {
             rest: px,
             cache: &mut [],

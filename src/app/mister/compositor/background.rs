@@ -101,7 +101,7 @@ impl BgState {
 }
 
 // (the pictures lie in `BUF0`, mapped whole by `Mem::buf0`)
-const _: () = assert!(BG_ADDR == abi::BUF0_ADDR && SLOT_BYTES * SLOTS as u32 <= abi::BUF0_SIZE);
+const _: () = assert!(BG_ADDR == abi::BUF0_ADDR && SLOT_BYTES * 2 <= abi::BUF0_SIZE);
 
 fn slot_base(slot: usize) -> u32 {
     BG_ADDR + u32::try_from(slot).expect("one of the two buffers") * SLOT_BYTES

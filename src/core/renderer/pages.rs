@@ -454,6 +454,7 @@ pub mod spy {
     }
 
     /// Installs the renderer on a `w` x `h` screen, pages wanted.
+    #[must_use]
     pub fn install(w: i32, h: i32) -> Groups {
         let groups = Groups::default();
         crate::core::renderer::init(
