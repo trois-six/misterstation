@@ -5,6 +5,7 @@
 * **Update**: [layered composition study](research/mister-fpga-layered-composition.md) "A rendering GPU in the FPGA" (new): Voodoo FPGA looked at; not usable (no published source, framebuffer bandwidth, device size, no driver); its texture cache and burst merging noted as inputs to stages C and D.
 
 ## 2026-11-29
+* **Update**: [installation notes](porting/batocera-installation.md): NETWORK SETTINGS' INTERNET STATUS filled from a background check, the three pings at once (air-gap rule).
 * **Update**: [components notes](porting/core-components-base.md) "Deliberate differences": ES's loading screen keeps its logo and does not draw an unchanged screen again.
 * **Update**: [data model notes](porting/app-data.md) "Performance" and "FileSorts": the displayed list kept until something changes (`DisplayStamp`, `ChangeCell`), creation dates read once per file.
 * **Update**: [collections notes](porting/app-collections.md), [data model notes](porting/app-data.md) "FileSorts" and [view notes](porting/app-views.md): the named favorite toggle no longer reloads the source system's view twice, lists already in order not sorted again, the automatic view type reads the media metadata in place.

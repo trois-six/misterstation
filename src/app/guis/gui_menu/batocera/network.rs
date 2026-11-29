@@ -4,7 +4,8 @@
 //! (its network, picked from the scanned ones ([`GuiWifi`]) or typed, its
 //! key and country in `batocera.conf`).
 
-use std::rc::Rc;
+use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
 
 use super::super::super::gui_settings::{self, GuiSettings};
 use crate::app::api_system;
@@ -12,11 +13,60 @@ use crate::app::guis::gui_wifi::GuiWifi;
 use crate::core::components::menu_theme::menu_text;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
+use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::locale::tr;
 use crate::core::resources::font::Alignment;
 use crate::core::{system_conf, window};
+
+thread_local! {
+    /// The INTERNET STATUS rows waiting for their pings, by request.
+    static STATUS_ROWS: RefCell<Vec<(u64, Weak<RefCell<TextComponent>>)>> =
+        const { RefCell::new(Vec::new()) };
+    /// The last request made.
+    static STATUS_REQUEST: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Fills `row` with Batocera's INTERNET STATUS once `ping()` answers on a
+/// thread of its own; the row is left as it is when the menu was closed.
+fn show_internet_status(row: &Rc<RefCell<TextComponent>>) {
+    let request = STATUS_REQUEST.with(|r| {
+        r.set(r.get() + 1);
+        r.get()
+    });
+    STATUS_ROWS.with(|rows| {
+        let mut rows = rows.borrow_mut();
+        rows.retain(|(_, w)| w.strong_count() > 0);
+        rows.push((request, Rc::downgrade(row)));
+    });
+    let ui = window::ui_thread();
+    let job = api_system::runner::carry(move || {
+        let connected = api_system::ping();
+        ui.post(move || internet_status_known(request, connected));
+    });
+    if let Err(e) = api_system::runner::spawn("network-status", job) {
+        log::error!("Could not check the Internet status: {e}");
+        internet_status_known(request, false);
+    }
+}
+
+/// The pings of request `request` answered: its row (if still shown)
+/// says so.
+fn internet_status_known(request: u64, connected: bool) {
+    let row = STATUS_ROWS.with(|rows| {
+        let mut rows = rows.borrow_mut();
+        let at = rows.iter().position(|(r, _)| *r == request)?;
+        rows.swap_remove(at).1.upgrade()
+    });
+    if let Some(row) = row {
+        row.borrow_mut().set_text(if connected {
+            tr("CONNECTED")
+        } else {
+            tr("NOT CONNECTED")
+        });
+    }
+}
 
 /// `openNetworkSettings(selectWifiEnable)`.
 pub(in super::super) fn open_network_settings(select_wifi_enable: bool) {
@@ -30,12 +80,12 @@ pub(in super::super) fn open_network_settings(select_wifi_enable: bool) {
         menu_text(&api_system::get_ip_address(), Alignment::start()),
     );
 
-    let status = if api_system::ping() {
-        tr("CONNECTED")
-    } else {
-        tr("NOT CONNECTED")
-    };
-    s.add_with_label(tr("INTERNET STATUS"), menu_text(status, Alignment::start()));
+    // Not in Batocera (air-gap rule): the pings run in the background
+    // (Batocera waits for them, up to 6 s without an uplink); the status
+    // shows once they answer
+    let status = menu_text("...", Alignment::start());
+    s.add_with_label(tr("INTERNET STATUS"), status.clone());
+    show_internet_status(&status);
 
     // Network Indicator
     s.add_switch(

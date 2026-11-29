@@ -309,15 +309,19 @@ fn network_settings_and_wifi() {
     assert!(!has(&labels, "WIFI SSID"));
     let menu = with_top(|s: &GuiSettings| s.menu().clone());
     let status = row_component(&menu, pos(&labels, "INTERNET STATUS"));
-    assert_eq!(
+    let status_text = || {
         status
             .borrow()
             .as_any()
             .downcast_ref::<TextComponent>()
             .unwrap()
-            .text(),
-        "NOT CONNECTED"
-    );
+            .text()
+            .to_owned()
+    };
+    // the pings answer in the background: the menu does not wait
+    assert_eq!(status_text(), "...");
+    run_posted();
+    assert_eq!(status_text(), "NOT CONNECTED");
     assert_eq!(take_commands().len(), 3);
 
     // the switch turns Wi-Fi on at once and reopens the menu with its rows

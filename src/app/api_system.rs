@@ -246,12 +246,30 @@ pub fn get_version(extra: bool) -> String {
 
 // ---- network -----------------------------------------------------------------
 
-/// `ping()`: Google's, Cloudflare's, then Quad9's DNS answers one ping
+/// `ping()`: Google's, Cloudflare's or Quad9's DNS answers one ping
 /// within 2 s.
+///
+/// Not in Batocera (air-gap rule): the three are asked at once, so the
+/// answer takes at most 2 s (Batocera asks them in turn: 6 s without an
+/// uplink); each is asked even when another answers.
 pub fn ping() -> bool {
-    ["8.8.8.8", "1.1.1.1", "9.9.9.9"]
-        .iter()
-        .any(|ip| execute_script(&format!("ping -c 1 -W 2 -t 255 {ip}")))
+    let pings = ["8.8.8.8", "1.1.1.1", "9.9.9.9"]
+        .map(|ip| runner::carry(move || execute_script(&format!("ping -c 1 -W 2 -t 255 {ip}"))));
+    std::thread::scope(|scope| {
+        let running: Vec<_> = pings
+            .into_iter()
+            .map(|ping| {
+                std::thread::Builder::new()
+                    .name("ping".to_owned())
+                    .spawn_scoped(scope, ping)
+            })
+            .collect();
+        running.into_iter().fold(false, |any, ping| {
+            // no thread: no answer
+            let answered = ping.is_ok_and(|p| p.join().unwrap_or(false));
+            any | answered
+        })
+    })
 }
 
 /// `getIpAddress()`: the first IPv4 address of a network link (else its
