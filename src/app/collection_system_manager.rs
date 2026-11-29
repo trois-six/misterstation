@@ -560,8 +560,7 @@ pub(crate) mod deps {
         has_flag(game, "spinner")
     }
 
-    /// `SystemData::isCheevosSupported()` (H6). Stub: every system, so
-    /// that the collection holds the games with a RetroAchievements id.
+    /// `SystemData::isCheevosSupported()` (H6): the system's own check.
     #[cfg(not(test))]
     pub fn is_cheevos_supported(system: &SystemData) -> bool {
         system.is_cheevos_supported()
