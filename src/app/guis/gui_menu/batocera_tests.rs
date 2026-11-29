@@ -156,6 +156,42 @@ fn quick_access_menu() {
     cleanup();
 }
 
+/// J6: with a `notice.pdf`, QUICK ACCESS has VIEW USER MANUAL (after
+/// LAUNCH SCREENSAVER) in a build with the `pdf` feature, which opens the
+/// manual's pages and closes the menu; without the feature, no entry.
+#[test]
+fn quick_access_view_user_manual() {
+    use crate::app::guis::gui_image_viewer::{GuiImageViewer, test_util::one_page_pdf};
+    let env = Env::new();
+    set_defaults();
+    let notice = env.home.path().join(".emulationstation/notice.pdf");
+    std::fs::write(&notice, one_page_pdf()).unwrap();
+    open_quick_access_menu();
+    let labels = top_settings_labels();
+    let has_entry = labels.iter().any(|l| l == "VIEW USER MANUAL");
+    assert_eq!(has_entry, cfg!(feature = "pdf"), "{labels:?}");
+    if has_entry {
+        assert_rows(
+            &labels,
+            &[],
+            &[
+                "LAUNCH SCREENSAVER",
+                "VIEW USER MANUAL",
+                "QUIT MISTERSTATION",
+            ],
+        );
+        go_to(&env, "VIEW USER MANUAL");
+        env.press(KEY_A);
+        window::flush_deferred();
+        // the stand-in for the view controller, then the viewer
+        assert_eq!(window::get_gui_stack_size(), 2);
+        with_top(|v: &GuiImageViewer| assert_eq!(v.count(), 1));
+    }
+    clear_stack();
+    std::fs::remove_file(&notice).unwrap();
+    cleanup();
+}
+
 #[test]
 fn live_volume_slider_is_persisted() {
     let env = Env::new();

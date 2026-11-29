@@ -423,39 +423,155 @@ fn user_manual_needs_a_viewable_file() {
     fs::remove_file(&path).unwrap();
 }
 
+/// The live page rendering threads (`es-pages`) of this process.
+fn page_threads() -> usize {
+    fs::read_dir("/proc/self/task")
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|t| {
+            fs::read_to_string(t.path().join("comm")).is_ok_and(|n| n.trim_end() == "es-pages")
+        })
+        .count()
+}
+
+/// Waits until no page rendering thread is left (a closed viewer's thread
+/// ends after the page it renders, not joined).
+fn wait_no_page_thread() {
+    assert!(
+        crate::test_support::wait_until(crate::test_support::WAIT, || page_threads() == 0),
+        "a page thread is left"
+    );
+}
+
+/// J1: a game's PDF manual, magazine and map are offered (GAME MEDIA, the
+/// game lists' `manual` action) and open the page viewer with the `pdf`
+/// feature; without it they are not offered and opening one does nothing.
+/// Offering one costs a `stat`: the PDF is parsed, and its thread started,
+/// only when it is opened, and the thread ends with the viewer.
+#[test]
+fn pdf_game_media_open_with_the_pdf_feature() {
+    let env = setup();
+    let media = format!("{}/media", env.roms);
+    fs::create_dir_all(&media).unwrap();
+    for f in ["manual.pdf", "magazine.PDF", "map.pdf"] {
+        fs::write(format!("{media}/{f}"), test_util::one_page_pdf()).unwrap();
+    }
+    // not a PDF: offered all the same (nothing is read to offer it)
+    fs::write(format!("{media}/broken.pdf"), b"not a pdf").unwrap();
+    env.write("snes/Mario.nes", "");
+    env.write("snes/Zelda.nes", "");
+    env.write(
+        "snes/gamelist.xml",
+        &format!(
+            "<gameList><game><path>./Mario.nes</path><name>Mario</name>\
+             <manual>{media}/manual.pdf</manual><magazine>{media}/magazine.PDF</magazine>\
+             <map>{media}/map.pdf</map></game>\
+             <game><path>./Zelda.nes</path><name>Zelda</name>\
+             <manual>{media}/broken.pdf</manual></game></gameList>"
+        ),
+    );
+    let systems = load_systems(&env, &[("snes", "")]);
+    let game = |name: &str| {
+        systems[0]
+            .get_root_folder()
+            .get_children()
+            .iter()
+            .find(|g| g.get_name() == name)
+            .unwrap()
+            .clone()
+    };
+    let (mario, zelda) = (game("Mario"), game("Zelda"));
+    wait_no_page_thread();
+
+    let entries = game_media_entries(&mario);
+    let labels: Vec<&str> = entries.iter().map(|(l, _)| *l).collect();
+    let zelda_labels: Vec<&str> = game_media_entries(&zelda).iter().map(|(l, _)| *l).collect();
+    if cfg!(feature = "pdf") {
+        assert_eq!(
+            labels,
+            ["VIEW GAME MANUAL", "VIEW GAME MAGAZINE", "VIEW GAME MAP"]
+        );
+        assert_eq!(zelda_labels, ["VIEW GAME MANUAL"]);
+    } else {
+        assert!(labels.is_empty(), "{labels:?}");
+        assert!(zelda_labels.is_empty(), "{zelda_labels:?}");
+    }
+    assert_eq!(page_threads(), 0);
+
+    // each entry, and the game lists' actions, open the one-page document
+    let before = window::get_gui_stack_size();
+    let opens: Vec<Rc<dyn Fn()>> = entries
+        .into_iter()
+        .map(|(_, open)| open)
+        .chain([MediaAction::Manual, MediaAction::Map].map(|action| {
+            let mario = mario.clone();
+            Rc::new(move || show_media(&mario, action)) as Rc<dyn Fn()>
+        }))
+        .collect();
+    for open in opens {
+        open();
+        if cfg!(feature = "pdf") {
+            assert_eq!(window::get_gui_stack_size(), before + 1);
+            crate::app::guis::gui_settings::test_util::with_top(|v: &GuiImageViewer| {
+                assert_eq!(v.count(), 1);
+            });
+            // (a thread names itself once started)
+            assert!(
+                crate::test_support::wait_until(crate::test_support::WAIT, || page_threads() == 1),
+                "no page thread"
+            );
+            wait_for(|| {
+                crate::app::guis::gui_settings::test_util::with_top(|v: &GuiImageViewer| {
+                    v.kept_pages() == [0] && v.image().has_image()
+                })
+            });
+            window::remove_gui(window::peek_gui_id().unwrap());
+            window::flush_deferred();
+            wait_no_page_thread();
+        }
+        assert_eq!(window::get_gui_stack_size(), before);
+    }
+
+    // an invalid PDF opens nothing
+    show_media(&zelda, MediaAction::Manual);
+    assert_eq!(window::get_gui_stack_size(), before);
+    assert_eq!(page_threads(), 0);
+    unload_systems();
+}
+
+/// J6: QUICK ACCESS > VIEW USER MANUAL opens `notice.pdf` with the `pdf`
+/// feature; without it the entry is not offered.
+#[test]
+fn user_manual_opens_the_pdf_notice() {
+    let _env = setup();
+    let path = paths::get().user_manual.clone();
+    assert!(path.ends_with("/.emulationstation/notice.pdf"), "{path}");
+    fs::write(&path, test_util::one_page_pdf()).unwrap();
+    wait_no_page_thread();
+    let open = user_manual();
+    assert_eq!(open.is_some(), cfg!(feature = "pdf"));
+    assert_eq!(page_threads(), 0);
+    if let Some(open) = open {
+        let before = window::get_gui_stack_size();
+        open();
+        assert_eq!(window::get_gui_stack_size(), before + 1);
+        wait_for(|| {
+            crate::app::guis::gui_settings::test_util::with_top(|v: &GuiImageViewer| {
+                v.count() == 1 && v.kept_pages() == [0]
+            })
+        });
+        window::remove_gui(window::peek_gui_id().unwrap());
+        window::flush_deferred();
+        wait_no_page_thread();
+    }
+    fs::remove_file(&path).unwrap();
+}
+
 #[cfg(feature = "pdf")]
 #[test]
 fn pdf_pages_render_in_memory() {
     // a one-page PDF filling its page with red
-    let content = b"1 0 0 rg 0 0 200 100 re f";
-    let objects = [
-        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
-        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Contents 4 0 R >>".to_owned(),
-        format!(
-            "<< /Length {} >>\nstream\n{}\nendstream",
-            content.len(),
-            std::str::from_utf8(content).unwrap()
-        ),
-    ];
-    let mut pdf = b"%PDF-1.4\n".to_vec();
-    let mut offsets = Vec::new();
-    for (i, o) in objects.iter().enumerate() {
-        offsets.push(pdf.len());
-        pdf.extend(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
-    }
-    let xref = pdf.len();
-    pdf.extend(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
-    for o in offsets {
-        pdf.extend(format!("{o:010} 00000 n \n").as_bytes());
-    }
-    pdf.extend(
-        format!(
-            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-            objects.len() + 1
-        )
-        .as_bytes(),
-    );
+    let pdf = test_util::one_page_pdf();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("manual.pdf");
     fs::write(&path, pdf).unwrap();
