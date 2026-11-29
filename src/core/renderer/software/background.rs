@@ -271,11 +271,12 @@ impl SoftwareBackend {
     }
 
     /// At the start of a frame: whether it is drawn without its bottom
-    /// image ([`super::KEEP_ALPHA`] set for it), and true when that
-    /// changed since the last frame drawn (the caller repaints
-    /// everything, the layer cache is emptied).
+    /// image, or over the page of its camera group (`page`)
+    /// ([`super::KEEP_ALPHA`] set for it), and true when that changed
+    /// since the last frame drawn (the caller repaints everything, the
+    /// layer cache is emptied).
     pub(super) fn background_frame(&mut self) -> bool {
-        let keep = self.bg.active && !self.bg.capturing;
+        let keep = (self.bg.active || self.over_page()) && !self.bg.capturing;
         super::KEEP_ALPHA.set(keep);
         if keep == self.bg.drawn {
             return false;
@@ -321,18 +322,25 @@ impl SoftwareBackend {
             full.push(&cmd);
         }
         full.frame_border = shown.frame_border;
+        self.draw_for_capture(&full);
+        true
+    }
+
+    /// A capture's frame: `full` (the frame on display with what a layer
+    /// showed under it) drawn whole into the full-size frame, opaque, not
+    /// shown; the next frame repaints everything.
+    pub(super) fn draw_for_capture(&mut self, full: &DisplayList) {
         let surface = std::mem::replace(&mut self.surface, Box::new(NoSurface));
         let swap = self.last_swap;
         self.motion.capturing = true;
         self.bg.capturing = true;
-        self.render_list(&full, &DisplayList::new(), true);
+        self.render_list(full, &DisplayList::new(), true);
         self.bg.capturing = false;
         self.motion.capturing = false;
         self.last_swap = swap;
         self.surface = surface;
         // the frame no longer holds the list shown
         self.frame_is_prev = false;
-        true
     }
 }
 

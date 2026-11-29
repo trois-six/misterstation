@@ -16,8 +16,8 @@
 
 use super::effects::{self, ScreenEffectRegion};
 use super::{
-    AlphaRuns, Backend, BackgroundQuad, Blend, DisplayList, DrawCmd, FrameBorder, ListCmd, Pixels,
-    Primitive, Rect, Swap, TextureType, Vertex, VideoKey,
+    AlphaRuns, Backend, BackgroundQuad, Blend, DisplayList, DrawCmd, FrameBorder, ListCmd,
+    PageFrame, Pixels, Primitive, Rect, Swap, TextureType, Vertex, VideoKey,
 };
 use crate::core::math;
 #[cfg(test)]
@@ -35,6 +35,7 @@ mod gradient;
 mod half;
 mod layer_cache;
 mod linear;
+pub mod page;
 mod simd;
 mod source_cache;
 mod stream;
@@ -180,6 +181,36 @@ pub trait Surface {
         let _ = quad;
         false
     }
+
+    /// Whether the surface can show the page of a camera group under the
+    /// frame now (MiSTer's menu core, see `page`): asked first, once per
+    /// frame.
+    fn page_layer(&self) -> bool {
+        false
+    }
+
+    /// Whether the surface can take a new page now
+    /// ([`upload_page`](Self::upload_page)): no upload running, and its
+    /// buffer no longer shown.
+    fn page_free(&mut self) -> bool {
+        false
+    }
+
+    /// Takes `page` to show it later ([`show_page`](Self::show_page)),
+    /// in place of the one it held; false when it cannot.
+    fn upload_page(&mut self, page: page::PageImage) -> bool {
+        let _ = page;
+        false
+    }
+
+    /// Shows page `id` under this frame, the screen's corner at (`x`,
+    /// `y`) of it (the frame, drawn without the page's commands, keeps
+    /// each pixel's alpha). False when the page is not ready (its upload
+    /// runs).
+    fn show_page(&mut self, id: u64, x: i32, y: i32) -> bool {
+        let _ = (id, x, y);
+        false
+    }
 }
 
 pub struct SoftwareBackend {
@@ -239,6 +270,9 @@ pub struct SoftwareBackend {
     /// The bottom image shown by the FPGA under the frame (MiSTer's menu
     /// core).
     bg: background::Background,
+    /// The page of the frame's camera group shown by the FPGA under the
+    /// frame (MiSTer's menu core).
+    pages: page::Pages,
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
@@ -277,6 +311,7 @@ impl SoftwareBackend {
             stream: stream::Streams::default(),
             warming: false,
             bg: background::Background::default(),
+            pages: page::Pages::default(),
             #[cfg(test)]
             test_bands: None,
             #[cfg(test)]
@@ -546,8 +581,9 @@ impl Backend for SoftwareBackend {
     }
 
     fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
-        // a frame read back is the full size's, with its bottom image
-        if !self.background_for_capture(shown) {
+        // a frame read back is the full size's, with its bottom image or
+        // its page's commands
+        if !self.page_for_capture(shown) && !self.background_for_capture(shown) {
             self.full_size_for_capture(shown);
         }
         self.capture_frame(f)
@@ -570,6 +606,15 @@ impl Backend for SoftwareBackend {
 
     fn background_head(&mut self, list: &DisplayList, allowed: bool) -> usize {
         self.background(list, allowed)
+    }
+
+    fn page_head(
+        &mut self,
+        list: &DisplayList,
+        page: Option<&PageFrame<'_>>,
+        allowed: bool,
+    ) -> usize {
+        SoftwareBackend::page_head(self, list, page, allowed)
     }
 }
 
@@ -1258,6 +1303,36 @@ impl<'a> Bands<'a> {
         let start = (self.top.max(0) as usize * stride).min(page.len());
         self.page = &mut page[start..];
         self.page_stride = stride;
+    }
+
+    /// The rows `top..top + h` that `px` holds exactly (`stride` pixels
+    /// each, no layer cache), in bands of `rows` rows: a chunk of a
+    /// camera page (see `page`).
+    fn rows(
+        px: &'a mut [u32],
+        stride: i32,
+        top: i32,
+        h: i32,
+        rows: i32,
+        sources: &'a SourceCache,
+    ) -> Self {
+        debug_assert_eq!(px.len(), (stride * h) as usize);
+        Self {
+            rest: px,
+            cache: &mut [],
+            page: &mut [],
+            page_stride: 0,
+            top,
+            end: top + h,
+            rows,
+            ctx: BandCtx {
+                stride,
+                built_mips: BUILT_MIPS_ONLY.get(),
+                sources,
+                boxes: None,
+                keep: KEEP_ALPHA.get(),
+            },
+        }
     }
 
     fn next(&mut self) -> Option<Band<'a>> {

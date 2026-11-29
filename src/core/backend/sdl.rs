@@ -437,12 +437,12 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                 let sdl = display.sdl.clone();
                 let geometry = display.geometry;
                 let refresh_rate = display.refresh_rate;
-                let surface = WindowSurface::new(display);
-                let backend = SoftwareBackend::new(
-                    geometry.screen_width,
-                    geometry.screen_height,
-                    Box::new(surface),
-                );
+                let surface: Box<dyn Surface> = Box::new(WindowSurface::new(display));
+                // (the measurement harness: a page layer simulated)
+                #[cfg(feature = "perf-stats")]
+                let surface = crate::core::renderer::software::page::simulated(surface);
+                let backend =
+                    SoftwareBackend::new(geometry.screen_width, geometry.screen_height, surface);
                 (geometry, refresh_rate, Box::new(backend), sdl)
             }
         };

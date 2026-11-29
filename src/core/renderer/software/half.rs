@@ -339,9 +339,12 @@ impl SoftwareBackend {
             // (the state stays that of the frames shown)
             return false;
         }
+        // (a frame over the page of its camera group is drawn at the full
+        // size: it draws only what moves over the page)
         let eligible = self.width % 2 == 0
             && self.height % 2 == 0
             && self.effects.is_empty()
+            && !self.over_page()
             && self.surface.half_frames();
         if !eligible && !self.motion.active {
             // (the common case: one branch)
