@@ -44,7 +44,10 @@ mod page;
 mod video;
 
 pub use background::{background_possible, show_background};
-pub use page::{page_free, page_possible, show_camera_page, upload_page};
+pub use page::{
+    drop_page, page_free, page_held, page_possible, page_slots, show_camera_page, upload_page,
+    write_page_rows,
+};
 #[cfg(all(test, feature = "ffmpeg"))]
 pub(crate) use video::install_for_test;
 pub use video::{
@@ -90,6 +93,7 @@ struct Mem {
     desc: DeviceMap,
     ring: OnceLock<Option<DeviceMap>>,
     buf0: OnceLock<Option<DeviceMap>>,
+    ddr3: OnceLock<Option<DeviceMap>>,
 }
 
 impl Mem {
@@ -108,7 +112,23 @@ impl Mem {
             desc,
             ring: OnceLock::new(),
             buf0: OnceLock::new(),
+            ddr3: OnceLock::new(),
         })
+    }
+
+    /// The camera pages' slots in the cores' DDR3 (ABI 1.4, see `page`),
+    /// mapped at the first page there (32 MiB of device memory, no RAM).
+    fn ddr3(&self) -> Option<&DeviceMap> {
+        self.ddr3
+            .get_or_init(|| {
+                let len = page::SLOTS * 0x0080_0000;
+                DeviceMap::map(&self.file, len, u64::from(page::DDR3_PAGES), true)
+                    .map_err(|e| {
+                        log::error!("MiSTer compositor: cannot map the cores' DDR3: {e}");
+                    })
+                    .ok()
+            })
+            .as_ref()
     }
 
     /// The free region before Main's framebuffers (`BUF0`), mapped at its

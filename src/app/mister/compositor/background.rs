@@ -160,7 +160,9 @@ pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
     if st.bg.upload.is_some()
         || st.bg.failed == Some(key)
         || st.page.uploading()
-        || st.published.is_some_and(|p| p.bg.enable)
+        || st.published.is_some_and(|p| {
+            p.bg.enable && (abi::BUF0_ADDR..abi::BUF0_ADDR + abi::BUF0_SIZE).contains(&p.bg.base)
+        })
     {
         return false;
     }

@@ -171,6 +171,11 @@ pub const ST_BAD_MAGIC: u32 = 1 << 5;
 pub const ST_DISABLED: u32 = 1 << 6;
 #[cfg(test)]
 pub const ST_NOISE: u32 = 1 << 7;
+/// The core cleared the cores' DDR3 since its load (ABI 1.3).
+pub const ST_DDR3_CLEARED: u32 = 1 << 11;
+/// The minor version from which layers may lie in the cores' DDR3
+/// (`0x24000000` to `0x3FFFFFFF`, ABI 1.4).
+pub const MINOR_DDR3_LAYERS: u32 = 4;
 
 // limits
 /// The HDMI mode's active size.

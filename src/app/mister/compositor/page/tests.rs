@@ -4,7 +4,7 @@
 
 use std::io::{Read, Seek, SeekFrom};
 
-use super::super::tests::{detect, dev_mem, put, status, table};
+use super::super::tests::{detect, dev_mem, get, put, status, table};
 use super::super::{install, release};
 use super::*;
 use crate::app::mister::compositor::video::Display;
@@ -33,10 +33,15 @@ fn core(path: &std::path::Path, file: &mut std::fs::File) {
     install(c);
 }
 
-/// What the core applied: the last table.
+/// What the core applied: the last table (its version and state kept).
 fn applied(file: &mut std::fs::File) {
     let seq = table(file).0.seq;
-    put(file, abi::STAT_ADDR, &status(2, seq));
+    let mut s = status(2, seq);
+    let now = get(file, abi::STAT_ADDR, 8);
+    if now[0] == abi::STAT_MAGIC {
+        (s[1], s[4]) = (now[1], now[4]);
+    }
+    put(file, abi::STAT_ADDR, &s);
 }
 
 fn bytes(file: &mut std::fs::File, addr: u32, n: usize) -> Vec<u8> {
@@ -85,7 +90,7 @@ fn a_page_is_uploaded_then_shown_in_the_background_layer() {
     assert!(bg.enable && !bg.follow_lfb && !bg.swap_rb);
     assert_eq!((bg.fmt, bg.opacity), (RgbFormat::Rgb565, 255));
     // the screen's window of the page, 100 pixels in, in Main's window
-    assert_eq!((bg.base, bg.stride), (PAGE_ADDR + 200, 3840));
+    assert_eq!((bg.base, bg.stride), (BUF0_PAGE + 200, 3840));
     assert_eq!((bg.src_w, bg.src_h), (960, 540));
     assert_eq!((bg.dst_x, bg.dst_y, bg.dst_w, bg.dst_h), (0, 0, 1920, 1080));
     assert_eq!(
@@ -99,7 +104,7 @@ fn a_page_is_uploaded_then_shown_in_the_background_layer() {
     // the pixels, row by row
     let want = image(1, 1920, 540);
     for y in [0u32, 1, 17, 539] {
-        let got = bytes(&mut file, PAGE_ADDR + y * 3840, 3840);
+        let got = bytes(&mut file, BUF0_PAGE + y * 3840, 3840);
         let row: Vec<u8> = want.pixels[(y * 1920) as usize..((y + 1) * 1920) as usize]
             .iter()
             .flat_map(|p| p.to_le_bytes())
@@ -124,7 +129,7 @@ fn a_new_page_waits_for_the_core_to_leave_the_buffer() {
     assert!(shown(&mut file, 1, 0, 540));
     super::super::frame_end();
     let (desc, _) = table(&mut file);
-    assert_eq!(desc.bg.base, PAGE_ADDR + 540 * 1920);
+    assert_eq!(desc.bg.base, BUF0_PAGE + 540 * 1920);
     // the table shows it: the buffer is not free, even once applied
     applied(&mut file);
     assert!(!page_free());
@@ -228,4 +233,145 @@ fn the_pictures_of_a_moving_bottom_image_and_a_page_share_the_buffer() {
     assert!(picture(&mut file));
     assert!(!show_camera_page(1, 0, 0));
     release();
+}
+
+/// The status of a core of ABI 1.4 (`cleared`: its clear of the cores'
+/// DDR3 ended).
+fn status14(applied: u32, cleared: bool) -> [u32; 8] {
+    let mut s = status(2, applied);
+    s[1] = 0x0001_0004;
+    if cleared {
+        s[4] |= abi::ST_DDR3_CLEARED;
+    }
+    s
+}
+
+/// The sparse file reaching the slots in the cores' DDR3.
+fn with_ddr3(file: &std::fs::File) {
+    file.set_len(u64::from(DDR3_PAGES) + u64::try_from(SLOTS).unwrap() * 0x0080_0000)
+        .unwrap();
+}
+
+/// A page put and shown in its slot, then a frame showing it.
+fn put_page(file: &mut std::fs::File, id: u64) {
+    applied(file);
+    assert!(upload_page(image(id, 1920, 540)), "page {id}");
+    assert!(shown(file, id, 0, 0), "page {id}");
+    super::super::frame_end();
+    applied(file);
+}
+
+#[test]
+fn pages_lie_in_four_slots_of_the_cores_ddr3_on_abi_1_4() {
+    let (tmp, mut file) = dev_mem();
+    with_ddr3(&file);
+    core(tmp.path(), &mut file);
+    put(&mut file, abi::STAT_ADDR, &status14(0, true));
+    assert_eq!(page_slots(), SLOTS);
+    for id in 1..=4u32 {
+        put_page(&mut file, u64::from(id));
+        // each in its slot, the table reading it there
+        let slot = DDR3_PAGES + (id - 1) * 0x0080_0000;
+        assert_eq!(table(&mut file).0.bg.base, slot);
+        let want = image(u64::from(id), 1920, 540);
+        let row: Vec<u8> = want.pixels[300 * 1920..301 * 1920]
+            .iter()
+            .flat_map(|p| p.to_le_bytes())
+            .collect();
+        assert_eq!(bytes(&mut file, slot + 300 * 3840, 3840), row);
+    }
+    // all four held
+    for id in 1..=4 {
+        assert!(page_held(id) && show_camera_page(id, 0, 0));
+    }
+    super::super::frame_end();
+    applied(&mut file);
+    // a fifth takes the slot used least recently (page 1's)
+    put_page(&mut file, 5);
+    assert_eq!(table(&mut file).0.bg.base, DDR3_PAGES);
+    assert!(!page_held(1) && !show_camera_page(1, 0, 0));
+    // the page the table shows and the one this frame shows stay, even
+    // used least recently: page 2 in the table, then 3, 4 and 5 shown
+    assert!(show_camera_page(2, 0, 0));
+    super::super::frame_end();
+    applied(&mut file);
+    for id in [3, 4, 5] {
+        assert!(show_camera_page(id, 0, 0));
+    }
+    assert!(upload_page(image(6, 1920, 540)));
+    assert!(page_held(2) && !page_held(3) && page_held(5) && page_held(6));
+    release();
+    assert!(!page_held(2));
+}
+
+#[test]
+fn a_core_before_1_4_or_still_clearing_keeps_the_pages_in_buf0() {
+    let (tmp, mut file) = dev_mem();
+    with_ddr3(&file);
+    core(tmp.path(), &mut file);
+    // ABI 1.3 with its clear over: one slot, BUF0
+    let mut s = status(2, 0);
+    s[1] = 0x0001_0003;
+    s[4] |= abi::ST_DDR3_CLEARED;
+    put(&mut file, abi::STAT_ADDR, &s);
+    assert_eq!(page_slots(), 1);
+    release();
+
+    let (tmp, mut file) = dev_mem();
+    with_ddr3(&file);
+    core(tmp.path(), &mut file);
+    // ABI 1.4 still clearing: BUF0 meanwhile
+    put(&mut file, abi::STAT_ADDR, &status14(0, false));
+    applied(&mut file);
+    assert_eq!(page_slots(), 1);
+    assert!(upload_page(image(1, 1920, 540)));
+    assert!(shown(&mut file, 1, 0, 0));
+    super::super::frame_end();
+    assert_eq!(table(&mut file).0.bg.base, BUF0_PAGE);
+    // the clear over, the page shown: BUF0 still
+    let seq = table(&mut file).0.seq;
+    put(&mut file, abi::STAT_ADDR, &status14(seq, true));
+    assert!(show_camera_page(1, 0, 0));
+    assert_eq!(page_slots(), 1);
+    // no page shown: the cores' DDR3 from now on, BUF0's page forgotten
+    super::super::frame_end();
+    assert_eq!(page_slots(), SLOTS);
+    assert!(!page_held(1));
+    release();
+}
+
+#[test]
+fn a_page_drawn_ahead_is_written_by_rows_and_shown_once_whole() {
+    let (tmp, mut file) = dev_mem();
+    with_ddr3(&file);
+    core(tmp.path(), &mut file);
+    put(&mut file, abi::STAT_ADDR, &status14(0, true));
+    applied(&mut file);
+    let page = image(7, 1920, 540);
+    let half = 270 * 1920;
+    // the first rows take a slot; the page is not shown before its last
+    assert!(write_page_rows(7, 1920, 540, 0, &page.pixels[..half]));
+    assert!(page_held(7));
+    assert!(!show_camera_page(7, 0, 0));
+    // rows out of turn, past the page or not whole are refused
+    assert!(!write_page_rows(7, 1920, 540, 100, &page.pixels[..1920]));
+    assert!(!write_page_rows(
+        7,
+        1920,
+        540,
+        539,
+        &page.pixels[..2 * 1920]
+    ));
+    assert!(!write_page_rows(7, 1920, 540, 270, &page.pixels[..1000]));
+    assert!(write_page_rows(7, 1920, 540, 270, &page.pixels[half..]));
+    assert!(show_camera_page(7, 960, 0));
+    super::super::frame_end();
+    assert_eq!(table(&mut file).0.bg.base, DDR3_PAGES + 960 * 2);
+    let row: Vec<u8> = page.pixels[400 * 1920..401 * 1920]
+        .iter()
+        .flat_map(|p| p.to_le_bytes())
+        .collect();
+    assert_eq!(bytes(&mut file, DDR3_PAGES + 400 * 3840, 3840), row);
+    release();
+    assert!(!write_page_rows(8, 1920, 540, 0, &page.pixels[..half]));
 }
