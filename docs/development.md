@@ -591,7 +591,7 @@ running a 64-bit system, Raspberry Pi OS or Batocera:
   native=` that directory. Linking against it also checks that no SDL
   function newer than 2.26 is used. The stub never goes to the board.
 * **FFmpeg, static**: `scripts/build-ffmpeg.sh aarch64-unknown-linux-gnu`
-  builds the same FFmpeg 9.0.2, with the same configure flags, as the
+  builds the same FFmpeg 9.0.3, with the same configure flags, as the
   DE10-Nano's (generic ARMv8-A with NEON, glibc 2.17), into
   `target/ffmpeg/aarch64-unknown-linux-gnu`. The build script runs it
   once (a few minutes, the tarball is downloaded once into

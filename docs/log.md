@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-29
+* **Update**: [video notes](porting/core-video.md) and [Development](development.md): the static FFmpeg is 9.0.3 (bounds fixes in `mov`, `mpegts`, `swscale` and frame threading backported over 9.0.2).
 * **Update**: [installation notes](porting/batocera-installation.md): the Wi-Fi key of `batocera-wifi enable` is logged as `<redacted>`; `es_settings.cfg` is written with mode 0600 while it holds a password or a token.
 * **Update**: [scrapers notes](porting/app-scrapers.md) "Credentials": every log line printing a URL hides its credentials (`core::utils::redact::url`).
 * **Update**: [web API notes](porting/batocera-web-api.md) "Access": a request without `Origin` is refused when `Sec-Fetch-Site` or `Referer` says it comes from another site (an `<img>` of a web page firing `/emukill`).

@@ -37,8 +37,8 @@
 #   Prints the tarball's path.
 set -eu
 
-FFMPEG_VERSION=9.0.2
-FFMPEG_SHA256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
+FFMPEG_VERSION=9.0.3
+FFMPEG_SHA256=ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da
 
 if [ $# -lt 1 ]; then
   echo "usage: $0 <armv7-unknown-linux-musleabihf|aarch64-unknown-linux-gnu> [prefix]" >&2

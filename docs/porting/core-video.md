@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T22:39:40Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -18,7 +18,7 @@ sources:
   - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp, title: Settings.cpp }
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: libvlc, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/include/vlc/libvlc_media.h, title: libVLC 3 libvlc_media.h }
-  - { id: ffmpeg, resource: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz, title: FFmpeg 9.0.2 }
+  - { id: ffmpeg, resource: https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz, title: FFmpeg 9.0.3 }
   - { id: vlc-subtitles, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/src/input/subtitles.c, title: "libVLC 3.0 subtitles_Detect (src/input/subtitles.c)" }
   - { id: vlc-input, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/src/input/input.c, title: "libVLC 3.0 LoadSlaves (src/input/input.c)" }
   - { id: vlc-subsdec, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/modules/codec/subsdec.c, title: "libVLC 3.0 text subtitle decoder (modules/codec/subsdec.c)" }
@@ -413,7 +413,7 @@ existed. No allocation per frame or chunk; the shim's 128 empty packets
 
 ## Static FFmpeg for the DE10-Nano and the Raspberry Pi
 
-`scripts/build-ffmpeg.sh <target>` builds FFmpeg 9.0.2 (tarball pinned by
+`scripts/build-ffmpeg.sh <target>` builds FFmpeg 9.0.3 (tarball pinned by
 SHA-256) as static libraries with zig cc into `target/ffmpeg/<target>`,
 where `build.rs` finds it by default (or point `FFMPEG_DIR` at another
 prefix), then deletes its source tree:
