@@ -40,9 +40,11 @@
 
 pub mod abi;
 mod background;
+mod page;
 mod video;
 
 pub use background::{background_possible, show_background};
+pub use page::{page_free, page_possible, show_camera_page, upload_page};
 #[cfg(all(test, feature = "ffmpeg"))]
 pub(crate) use video::install_for_test;
 pub use video::{
@@ -80,13 +82,14 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 // Physical memory
 
 /// The `/dev/mem` mappings: the descriptor's page from detection on, the
-/// video ring from the first video, the background pictures from the
-/// first one.
+/// video ring from the first video, the free region before Main's
+/// framebuffers (`BUF0`: the background pictures, a camera group's page)
+/// from the first one.
 struct Mem {
     file: File,
     desc: DeviceMap,
     ring: OnceLock<Option<DeviceMap>>,
-    bg: OnceLock<Option<DeviceMap>>,
+    buf0: OnceLock<Option<DeviceMap>>,
 }
 
 impl Mem {
@@ -104,8 +107,27 @@ impl Mem {
             file,
             desc,
             ring: OnceLock::new(),
-            bg: OnceLock::new(),
+            buf0: OnceLock::new(),
         })
+    }
+
+    /// The free region before Main's framebuffers (`BUF0`), mapped at its
+    /// first use (8 MB of device memory, no RAM).
+    fn buf0(&self) -> Option<&DeviceMap> {
+        self.buf0
+            .get_or_init(|| {
+                DeviceMap::map(
+                    &self.file,
+                    abi::BUF0_SIZE as usize,
+                    u64::from(abi::BUF0_ADDR),
+                    true,
+                )
+                .map_err(|e| {
+                    log::error!("MiSTer compositor: cannot map {:#x}: {e}", abi::BUF0_ADDR)
+                })
+                .ok()
+            })
+            .as_ref()
     }
 
     fn status(&self) -> Status {
@@ -168,6 +190,8 @@ struct State {
     video: video::VideoState,
     /// The bottom image of the frame in the video layer (prototype).
     bg: background::BgState,
+    /// The page of a camera group in the background layer (stage A).
+    page: page::PageState,
     /// The framebuffer owner doubled the rows of `MiSTer_fb`'s mode: the
     /// display backend may map two UI pages ([`page_mode`]).
     two_pages: bool,
@@ -292,6 +316,7 @@ impl Compositor {
                 out: (status.out_w, status.out_h),
                 video: video::VideoState::new(),
                 bg: background::BgState::default(),
+                page: page::PageState::default(),
                 two_pages: false,
                 pages: None,
                 ui_page: 0,
@@ -321,6 +346,7 @@ impl Compositor {
         }
         video::table(st, &mut want);
         background::table(st, &mut want);
+        page::table(st, &mut want);
         let unchanged = st
             .published
             .is_some_and(|p| Descriptor { seq: 0, ..p } == want);

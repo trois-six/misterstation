@@ -34,9 +34,8 @@ use std::thread::JoinHandle;
 
 use super::abi::{self, Descriptor, RgbFormat};
 use super::video::{PictureInfo, Placement, PlaneLayout, Window, video_layer};
-use super::{Compositor, Mem, State, current, lock};
+use super::{Compositor, State, current, lock};
 use crate::core::renderer::{BackgroundQuad, Pixels};
-use crate::core::sys::mmap::DeviceMap;
 
 /// The pictures: in the free region before Main's framebuffers.
 const BG_ADDR: u32 = abi::BUF0_ADDR;
@@ -83,21 +82,26 @@ pub(super) struct BgState {
     pub(super) placement: Option<(usize, Placement, u8)>,
 }
 
-impl Mem {
-    /// The pictures' mapping, made at the first one.
-    fn bg(&self) -> Option<&DeviceMap> {
-        self.bg
-            .get_or_init(|| {
-                let len = SLOT_BYTES as usize * SLOTS;
-                DeviceMap::map(&self.file, len, u64::from(BG_ADDR), true)
-                    .map_err(|e| {
-                        log::error!("MiSTer compositor: cannot map the background buffers: {e}");
-                    })
-                    .ok()
-            })
-            .as_ref()
+impl BgState {
+    /// A picture is being written into `BUF0`.
+    pub(super) fn uploading(&self) -> bool {
+        self.upload.is_some()
+    }
+
+    /// A camera group's page was written over the pictures (`page`).
+    pub(super) fn forget(&mut self) {
+        self.pictures = [None; SLOTS];
+    }
+
+    /// Tests: whether a picture is in the buffers.
+    #[cfg(test)]
+    pub(super) fn has_pictures(&self) -> bool {
+        self.pictures.iter().any(Option::is_some)
     }
 }
+
+// (the pictures lie in `BUF0`, mapped whole by `Mem::buf0`)
+const _: () = assert!(BG_ADDR == abi::BUF0_ADDR && SLOT_BYTES * SLOTS as u32 <= abi::BUF0_SIZE);
 
 fn slot_base(slot: usize) -> u32 {
     BG_ADDR + u32::try_from(slot).expect("one of the two buffers") * SLOT_BYTES
@@ -152,7 +156,12 @@ pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
         ));
         return true;
     }
-    if st.bg.upload.is_some() || st.bg.failed == Some(key) {
+    // (`BUF0` holds a camera group's page, being written or shown)
+    if st.bg.upload.is_some()
+        || st.bg.failed == Some(key)
+        || st.page.uploading()
+        || st.published.is_some_and(|p| p.bg.enable)
+    {
         return false;
     }
     let layout = PlaneLayout::new(key.width, key.height);
@@ -192,11 +201,12 @@ pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
             return false;
         }
     };
-    if c.mem.bg().is_none() {
+    if c.mem.buf0().is_none() {
         st.bg.failed = Some(key);
         return false;
     }
     st.bg.pictures[slot] = None;
+    st.page.forget();
     let state = Arc::new(AtomicU8::new(UPLOADING));
     let comp = c.clone();
     let done = state.clone();
@@ -327,7 +337,7 @@ fn upload(
     texels: &[u32],
     flipped: bool,
 ) -> bool {
-    let Some(map) = comp.mem.bg() else {
+    let Some(map) = comp.mem.buf0() else {
         return false;
     };
     let base = (slot_base(slot) - BG_ADDR) as usize;

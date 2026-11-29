@@ -1141,6 +1141,26 @@ mod device {
             compositor::show_background(quad)
         }
 
+        /// With two pages, the screen the whole framebuffer and the video
+        /// layer free ([`compositor::page_possible`]).
+        fn page_layer(&self) -> bool {
+            self.half.is_some() && compositor::page_possible()
+        }
+
+        fn page_free(&mut self) -> bool {
+            compositor::page_free()
+        }
+
+        /// Into the background layer's buffer ([`compositor::upload_page`]).
+        fn upload_page(&mut self, page: crate::core::renderer::software::page::PageImage) -> bool {
+            compositor::upload_page(page)
+        }
+
+        /// In the background layer ([`compositor::show_camera_page`]).
+        fn show_page(&mut self, id: u64, x: i32, y: i32) -> bool {
+            compositor::show_camera_page(id, x, y)
+        }
+
         /// [`HalfPages::present`] into the two pages, the table showing
         /// the page at the end of the frame (inside `border`'s window, over
         /// its color, if any), paced as a full-size flip (P1080-5).

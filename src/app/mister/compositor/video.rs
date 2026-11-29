@@ -659,8 +659,9 @@ pub fn frame_end() {
             c.publish_locked(&mut st);
             // a video not drawn in a frame has no hole to show through
             st.video.last_placement = st.video.placement.take().zip(st.video.owner);
-            // nor a bottom image not shown by it
+            // nor a bottom image or a page not shown by it
             st.bg.placement = None;
+            st.page.placement = None;
         }
     });
 }

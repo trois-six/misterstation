@@ -101,7 +101,6 @@ pub enum RgbFormat {
     /// `u32 0xAARRGGBB`, premultiplied alpha.
     Pargb8888 = 2,
     /// `u16 RRRRRGGGGGGBBBBB`, opaque.
-    #[cfg(test)]
     Rgb565 = 3,
     /// `u16 ARRRRRGGGGGBBBBB`, 1-bit alpha.
     #[cfg(test)]
