@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -113,6 +113,15 @@ restarted).
   request whose `Host` is not `localhost`, a loopback address or the
   machine's host name (DNS rebinding). Other clients (Zaparoo, scripts)
   send no `Origin` and name `localhost` or `127.0.0.1`.
+* Without an `Origin` (a browser loading `<img
+  src="http://localhost:1234/emukill">` from any page, which fires the GET
+  routes with side effects: `/emukill`, `/reloadgames`, `/quit?confirm=...`,
+  and on a Batocera installation `/quit` and `/restart`), a request is
+  refused (`403`) when `Sec-Fetch-Site` is `cross-site` or `same-site`,
+  or its `Referer` names another server. A page of the server, a bookmark
+  or a typed address send `same-origin` or `none`; scripts send neither
+  header. Security fix, not in Batocera (whose answer to such an `<img>`
+  is to run the route).
 * On a Batocera installation, clients of this machine get the
   destructive routes without the opt-in (`ApiConfig::local_destructive`),
   as from Batocera's ES; network clients still need it.

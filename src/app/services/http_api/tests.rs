@@ -164,6 +164,22 @@ fn origins_and_hosts() {
         ("Host", "localhost:1234"),
         ("Origin", "null")
     ])));
+    // no Origin (an <img> of another site's page): the fetch metadata and
+    // the referrer
+    for (headers, cross) in [
+        (&[("Sec-Fetch-Site", "cross-site")][..], true),
+        (&[("Sec-Fetch-Site", "same-site")][..], true),
+        (&[("Sec-Fetch-Site", "same-origin")][..], false),
+        (&[("Sec-Fetch-Site", "none")][..], false),
+        (&[("Referer", "https://evil.example/page?x=1")][..], true),
+        (&[("Referer", "http://localhost:1234/index.html")][..], false),
+        (&[("Referer", "http://LOCALHOST:1234")][..], false),
+        (&[("Referer", "http://localhost:8080/")][..], true),
+    ] {
+        let mut h = vec![("Host", "localhost:1234")];
+        h.extend_from_slice(headers);
+        assert_eq!(is_cross_origin(&req(&h)), cross, "{headers:?}");
+    }
 
     for (host, local) in [
         (None, true),

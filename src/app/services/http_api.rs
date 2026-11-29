@@ -200,12 +200,30 @@ fn host_of(value: &str) -> &str {
 
 /// Whether a browser sent the request from a page of another site (CSRF):
 /// its `Origin` is not this server.
+///
+/// Security fix (not in Batocera): a request without `Origin` (an
+/// `<img src="http://localhost:1234/emukill">` of any web page, which
+/// fires the GET routes with side effects) is also refused when the
+/// browser says it comes from another site (`Sec-Fetch-Site`
+/// `cross-site` or `same-site`), or its `Referer` is a page of another
+/// server. Scripts and `curl` send neither; a page of this server, a
+/// bookmark or a typed address are `same-origin` or `none`.
 pub fn is_cross_origin(req: &Request) -> bool {
-    let Some(origin) = req.header("origin") else {
-        return false;
-    };
     let host = req.header("host").unwrap_or("");
-    !host_of(origin).eq_ignore_ascii_case(host)
+    if let Some(origin) = req.header("origin") {
+        return !host_of(origin).eq_ignore_ascii_case(host);
+    }
+    if req
+        .header("sec-fetch-site")
+        .is_some_and(|site| site.eq_ignore_ascii_case("cross-site") || site.eq_ignore_ascii_case("same-site"))
+    {
+        return true;
+    }
+    req.header("referer").is_some_and(|referer| {
+        let page = host_of(referer);
+        let page_host = page.split(['/', '?', '#']).next().unwrap_or(page);
+        !page_host.eq_ignore_ascii_case(host)
+    })
 }
 
 /// Whether a `Host` header names this machine: `localhost`, a loopback
