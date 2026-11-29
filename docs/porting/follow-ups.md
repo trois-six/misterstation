@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T12:56:11Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -21,6 +21,9 @@ sources:
   - id: retroachievements
     resource: /porting/batocera-retroachievements.md
     title: Batocera RetroAchievements
+  - id: batocera-features
+    resource: /research/batocera/features.md
+    title: Inventory of Batocera EmulationStation features for MiSTerStation
 ---
 
 # Screen comparisons with the reference ES
@@ -33,6 +36,45 @@ sources:
 | Gap | ES behavior | Fix |
 |---|---|---|
 | `cec` / `cec-rpi` features only tested without an adapter, against libCEC 8.1.7[^core-cec] | libCEC with a real adapter, libCEC 4 to 7 on older distributions | Test on a USB adapter, `/dev/cec0` and a Raspberry Pi; run the layout test against the target's libCEC |
+
+# Batocera features (audit of 2026-11-29)
+
+The partial and not ported rows of the Batocera feature inventory's
+status column[^batocera-features], by inventory ID (the
+[inventory](../research/batocera/features.md) gives each row's note).
+M18 (SVGs under `OptimizeVRAM`) and T2 (texts still built in English) are
+existing items under "Other follow-ups".
+
+| Item | Fix |
+|---|---|
+| A16: the splash ignores `SplashScreenProgress`; `splash.xml`'s text glow, rounded corners, linear smoothing and `{game:...}` bindings are not rendered | read `SplashScreenProgress` where the loading steps are drawn; render those properties through the theme-dialect components |
+| M2: MENU FONT SCALE, THEME FONT SCALE, FULL SCREEN MENUS and FORCE SMALL SCREEN THEMING are rows of a Batocera installation's developer menu only, and `FontScale` applies only there | add the rows to the developer settings outside a Batocera installation (`FontScale` with `batocera` themes only, so that RetroPie themes keep ES's rendering) |
+| M10: ANTI-ALIASING and `--anti-aliasing` store `AntiAliasing`, but no GL backend asks SDL for multisample buffers: the setting has no effect | set SDL's multisample buffers and samples from `AntiAliasing` in the GL backends' window setup (GL renderers only, as Batocera) |
+| M22: HIDE MISTERSTATION WHEN RUNNING A GAME only drops the launch splash; `file_data::launch_game` still deinitializes the window at every launch, and `HideWindowFullReinit` is never read | with `HideWindow`, hide the window and keep the textures instead of `window::deinit`, with a full re-init per `HideWindowFullReinit` (not on MiSTer, which releases the framebuffer) |
+| D8: the LANGUAGE and REGION filters index only the stored `lang` / `region`; Batocera detects them from the file name when it builds the index (the port detects them for the region flags and REDETECT only) | call `detect_language_and_region(false)` (in memory, gamelist not marked changed) before `file_filter_index`'s `manage_extended_entries` indexes them, as Batocera's `addToIndex` |
+| F4, F5, V4 to V7: Batocera's global GAMELIST OPTIONS rows (SHOW FAVORITES ON TOP, SHOW FOLDERS, SHOW FOLDERS FIRST, SHOW '..' PARENT FOLDER, SHOW FILENAMES INSTEAD, SHOW REGION FLAG, the icon switches) exist only in a Batocera installation's USER INTERFACE SETTINGS; RetroPie and MiSTer homes have only the per-system rows of VIEW CUSTOMIZATION (and no SHOW FOLDERS FIRST at all) | add the group to ES's UI SETTINGS outside a Batocera installation, sharing `gui_menu/batocera.rs`'s rows |
+| V11: the system view's info text lacks Batocera's variants for collections and non-game items; the theme property `systemInfoCountOnly` is parsed but never read | port SystemView's info text variants and honour `systemInfoCountOnly` in `SystemView::set_info_text` |
+| V12: `{global:cheevos}` is always false and `{global:cheevosUser}` always empty (`theme_ext::WithGlobals` resolves the `global` namespace first and hides `game_binding::global_property`); `{global:ip}` is never resolved | let `theme_ext::global_value` defer `cheevos` / `cheevosUser` to the RetroAchievements settings and resolve `ip` from `system_status` |
+| L14: the Wine runners choice lists only `es_features.cfg`'s values, not the runners `batocera-wine-runners` reports (x86 Batocera only) | fill the runners list from `batocera-wine-runners` on a Batocera installation, as the shader and decoration lists are |
+| L17 (not ported): Batocera reloads all games after a `windows_installers` game exits; the port returns as after any game (x86 Batocera only) | after a launch from `windows_installers`, call `view_controller::reload_all_games(false)` instead of the return animation |
+| J1, J6: the PDF viewer and QUICK ACCESS's VIEW USER MANUAL are behind the `pdf` feature, which no release build enables (Pi tarball `gles,music,ffmpeg`, desktop default `desktop,music`): PDF manuals never open, against the decision "PDF only on PC and Raspberry Pi" | add `pdf` to the Pi release features (justfile `pi_features`, `scripts/build-aarch64.sh`) and the desktop default, and record the binary size |
+| S26: the metadata editor opens while a background scrape or hash runs; Batocera refuses it there (`GuiGamelistOptions::openMetaDataEd`), as the port already does for the collection settings and UPDATE GAMELISTS | refuse EDIT THIS GAME'S METADATA with Batocera's message while `threaded_scraper` or the hasher runs |
+| S31: the multi-engine manual search's result rows lack Batocera's media icons (the icon font is bundled now) | add the media icons (image, video, manual...) to each result row with `:/fonts/icons.ttf` |
+| I13: the Sinden border is drawn but the UI is not shrunk inside it: the margin `gun_manager::render_borders` returns is dropped (`window_impl.rs`, `let _margin`) and the renderer has no screen margin | add Batocera's screen margin (`Renderer::setScreenMargin`) to the renderer and apply the returned margin |
+| I14: wheels are recognized only through udev's `ID_INPUT_WHEEL` (Batocera's udev rules): none on MiSTer Linux or a plain Pi OS | recognize wheels from a table of wheel USB ids (as `light_guns` does for guns) or their evdev axes, read on hotplug |
+| AU1: Opus files and tracker modules (`.mod`, `.xm`, `.s3m`, `.it`...) are listed as music but not decoded, so they are skipped | pure-Rust Opus and tracker decoders behind the `music` feature |
+| VI5, VI6: the menu and screen shaders `crt`, `pixelate` and the region blurs are not rendered (the menu blur is approximated by box blurs; video shaders and theme GLSL files: see "Batocera theme properties not rendered yet") | port them on the GL, GLES and Vulkan backends, with CPU equivalents in the software renderer where affordable |
+| W7: outside a Batocera installation the theme selector lists only ES's two theme folders, so a themes folder set in `emulationstation.ini` is ignored | make `theme_data::theme_set_folders` read the directory layout's theme folders on every installation, as Batocera's `Paths` |
+| Y1: the MiSTer INFORMATION screen lacks the red free-space warning below 2 GB and the VIDEO DRIVER group | add both to `guis::mister::info` as the Batocera screen has them |
+| Y3: MiSTer shows NETWORK STATUS from the addresses and the default route, never INTERNET STATUS (documented deviation) | an INTERNET STATUS row probing the public resolvers once when the menu opens, off the UI thread, bounded and failing fast offline |
+| Y7: no plane mode on MiSTer (only on a Batocera installation, through `batocera-planemode`) | ENABLE / DISABLE PLANE MODE through rfkill (`/dev/rfkill`, block all), with the network indicator's plane icon |
+| Y12: CHECK FOR UPDATES is manual only: no automatic check and "update available" toast on MiSTer or a Batocera installation (`updates.enabled` is stored, never read) | the owner's decision first (CLAUDE.md: no network access on its own at start); if a check the user turns on is allowed, run one at startup once the network is up and fail silently offline |
+| Y15 (not ported): no START LOCAL MEDIA UPDATE: no update from files on the SD card or a USB drive on MiSTer (only a hand-edited local `db_url` in `downloader.ini`), and `batocera-upgrade --check-media-upgrade` is not offered on a Batocera installation; an air-gapped MiSTer cannot update from the UI | START LOCAL UPDATE: the databases, Main_MiSTer and the Linux image read from a folder on the SD card or a USB drive (`file://` sources the fetcher already reads); on a Batocera installation, Batocera's media upgrade |
+| Y17: BACKUP USER DATA exists only on a Batocera installation (`batocera-sync`) | BACKUP USER DATA in MiSTer STORAGE: `~/.emulationstation`, saves, save states and the INI files copied to a chosen drive or share, with a progress card |
+| Y22: no row rotates MiSTerStation's screen on MiSTer (`ScreenRotate` only from the command line; `osd_rotate` rotates Main's OSD) | SCREEN ROTATION in MiSTer SYSTEM SETTINGS storing `ScreenRotate` (the fbdev backend already rotates), applied at the next start |
+| Y31: no support file on MiSTer (only `batocera-support` on a Batocera installation) | CREATE A SUPPORT FILE: an archive of the log, `es_settings.cfg`, `MiSTer.ini`, `downloader.ini` and `dmesg` written to the SD card |
+| Y34, Y35: MISSING BIOS CHECK and the check at launch run only on a Batocera installation (`batocera-systems`); MiSTer has no BIOS table | a MiSTer BIOS table (`boot.rom` and the other per-core files) feeding MISSING BIOS CHECK and the launch check under `CheckBiosesAtLaunch` |
+| Untested on hardware (inventory status) and not covered by another item: E6 and E10 (MiSTer MGL core choice and `mister.` options, the startup game), S13 and S14 (real HfsDB and IGDB scrapes, HfsDB with the user's account), I12 and I21 (light gun navigation, calibration, recoil and the Sinden camera rows with a gun in hand), and the MiSTer system menus Y2, Y4 to Y6, Y8 to Y11, Y13, Y14, Y16, Y18 to Y21, Y23, Y24, Y26, Y29, Y30, Y32, Y33, Y36 and Y38 (unit tests against fake backends only) | try each on the DE10-Nano (the cabinet for the Batocera paths) and record the result in its notes |
 
 # Other follow-ups
 
@@ -80,7 +122,7 @@ sources:
 | The OptimizeVRAM gate of the developer menu is checked by unit tests only | capture the GL build's DEVELOPER menu (MS_FEATURES=sdl,gl) in the screenshot harness |
 | `cargo clippy --features cec-rpi` fails in `cec_input.rs`'s VideoCore init (implicit borrow as raw pointer, several unsafe operations per block) | pass explicit raw pointers (`&raw mut`) and split the unsafe blocks |
 | `mister::system::storage::switch_main_storage` (Main's `setStorage`: write `device.bin`, reload the menu core) has no caller: the STORAGE menu's `set_main_storage` writes `device.bin` and reboots instead | check Main's behavior on the board, then keep one path (the menu on `switch_main_storage`, or delete it with `CommandWriter::path`) |
-| MiSTer menu texts added on 2026-11-16 (DATE & TIME's NTP SERVERS, NETWORK SHARES' UNMOUNT ALL, BLUETOOTH's PAIRING AGENT and its choices, CANCEL PAIRING, CONTROLLERS' NOT CONNECTED and KEYBOARDS groups, PER-CORE MAPPINGS, ARCADE GAME BUTTONS, KEYBOARD REMAP) are not in the catalogs yet | run `scripts/gen-locale.py` once merged (the catalogs are generated, so not regenerated per branch) and translate them in `scripts/locale-extra/*.po` |
+| MiSTer menu texts added on 2026-11-16 (DATE & TIME's NTP SERVERS, NETWORK SHARES' UNMOUNT ALL, BLUETOOTH's PAIRING AGENT and its choices, CANCEL PAIRING, CONTROLLERS' NOT CONNECTED and KEYBOARDS groups, PER-CORE MAPPINGS, ARCADE GAME BUTTONS, KEYBOARD REMAP) are in `misterstation.pot` but translated in French only | translate them in the other `scripts/locale-extra/*.po` and regenerate the catalogs |
 | ARCADE GAME BUTTONS shows Main's default buttons of an `.mra`; no menu writes a per-core file with other buttons, and the core's own positional names (`jp`, `gamepad_defaults=1`) are not known offline | a per-button picker writing `MapFiles::save_map(core_map_name(..))`, once the core's configuration-string name can be known without running it |
 | Game drives: gamelist recovery covers only the SD card's gamelist | journal the other storages' changes too, keyed per storage gamelist |
 | Game drives: no UI lists the drives ignored forever (a merge is undone by EJECT) | add a GAME DRIVES list in STORAGE (ignored drives, forget) |
@@ -97,8 +139,6 @@ sources:
 | Runtime gains are instruction counts (x86 callgrind, qemu-arm) | measure cycles on a real DE10-Nano |
 | Harness: per-loop instruction counts read 0 without perf counters; the frame log merges skipped loops into the next drawn frame | document it or add a per-loop column |
 | ArcadeDB over HTTPS checked through CT logs and an external fetch only (TLS intercepted on the dev network) | one real scrape on the cabinet |
-| `evdev::tests::empty_source_has_no_events` asserts a 20 ms wait lasts 20 ms, but a process-wide wake-up from another test can end it early | assert the duration only when no wake-up happened |
-| ScreenScraper's `.p2k.cfg` pad-to-keyboard files: Batocera imports them when scraping | with the scraper's media downloads, on a Batocera installation |
 | Carbon's grid showed empty tiles (frames and favorite stars, no images or names) on the Batocera cabinet, not reproduced on a PC (software and GLES, the cabinet's gamelists, images and videos) | check on the cabinet after the environment, autoLayout and tile-loading fixes; if still there, an es_log at debug level |
 | NeoGeo (batocera dialect): the default md_description box is drawn over the theme's controls extra (zIndex 100); Batocera hides it | check the z-order of the info panel against the extras in the video view |
 | Batocera grid tiles: the label is drawn over the bottom of the image where Batocera's carbon draws it below | compare GridTileComponent's label layout with Batocera's |
@@ -122,7 +162,6 @@ sources:
 | Theme `resources/` overrides (theme-format P19), including `resources/fontoverrides/<code>.png` glyph images (carbon, ckau-book, knulli: the favorite star U+F006) | resource lookup in the theme set's `resources/` first, image glyphs in text caches |
 | Batocera's system view as an image grid (`<imagegrid>` in the system view: canvas's default layout) | port the grid system view |
 | ckau-book's system view: an extra column of logos at the right edge; art-book-next's system view (logo size, background panels), carbon's detailed icon column (offset, dimming, region flag), knulli's selection bar height, iconic's backgrounds | investigate with the theme sweep (`SWEEP_GL_DUMP`) |
-| Genre names: Batocera 43.1 shows its genre database's names ("Puzzle" becomes "Puzzle-Game") | map free-text genres to genre IDs as Batocera does |
 | RetroPie themes with `PreloadUI` off (Batocera's default): images sharing a file can be sized a pixel differently from ES (view creation order) | preload for RetroPie themes outside a Batocera installation (ES's behavior) |
 | CPU: Hypermax-Plus-PixN's system view redraws the whole screen every frame by design (its storyboards repeat forever: the wallpaper's scale, the character's scale and rotation, the logos), as Batocera's ES does on its GPU; about 4.3 M pixels per frame (wallpaper, two overlays, ten translucent carousel logos), 19-22 ms of CPU per frame on the PC since the rotated-quad loop | `Animation off` (the theme's own subset) is the light variant; nothing to skip without changing pixels |
 | MiSTer: no setting for 1000 Hz USB polling; MiSTer polls a pad at the rate it declares (DragonRise arcade encoders: 10 ms, so 5 ms of input lag on average) unless `u-boot.txt`'s `v=` line passes `usbhid.jspoll=1` (and `xpad.cpoll=1` for Xbox pads), as `u-boot.txt_example` does | A "USB polling at 1000 Hz" switch in the MiSTer controller settings that edits only the `v=` line of `u-boot.txt` through `mister::system::uboot` (keeping `ethaddr` and every other line), applied at the next boot (the menu says so); check on the DE10-Nano which pads follow a forced 1 ms rate (low-speed USB devices may not) |
@@ -133,3 +172,4 @@ sources:
 [^es-reference]: Reference comparison against the real EmulationStation
 [^theme-rendering]: Batocera theme dialect: rendering in the core components
 [^retroachievements]: Batocera RetroAchievements
+[^batocera-features]: Inventory of Batocera EmulationStation features for MiSTerStation
