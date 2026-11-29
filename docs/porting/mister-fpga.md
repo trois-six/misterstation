@@ -44,6 +44,8 @@ pixels as before (see [Free when unused](#free-when-unused)).
 | `fb_pages.rs` | The two-page mode and the console it depends on: `Hold` (the console in `KD_GRAPHICS` and the doubled mode, given back in the safe order), the shared record of the doubled mode, the display declining page 1, the panic hook, the kill marker, the display's hands off the console |
 | `compositor/video.rs` | The video layer: the ring of buffers, Main's window, the mapping of the video's quad to output pixels, what the player and the decoder call, the end-of-frame table |
 | `compositor/background.rs` | The bottom image of a moving background in the video layer (prototype P of the [background layer study](../research/mister-fpga-background-layer.md)): the picture's upload thread, its two buffers in `BUF0`, the table |
+| `compositor/page.rs` | The page of a camera group in the background layer (stage A of the [layered composition study](../research/mister-fpga-layered-composition.md)): the RGB565 page buffer (`BUF0`, shared with prototype P's pictures), its upload thread, the background layer of the table |
+| `core/renderer/pages.rs`, `core/renderer/software/page.rs` | The camera groups recorded in page space; the page made and the frames drawn over it (the [backend notes](backend-native.md), "Frames over the page of their camera group") |
 | `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
 | `core/renderer/software.rs` | the key's second pass and the alpha it leaves in the frame's top byte |
@@ -832,6 +834,58 @@ the video layer for videos again.
   motion under a still view) repaint and copy nothing: the table moves
   it.
 
+## Camera pages in the background layer (stage A)
+
+The owner's decisions of 2026-11-28 ([decisions](../research/decisions.md),
+"FPGA layered composition"; the [layered composition
+study](../research/mister-fpga-layered-composition.md), section 9, stage
+A): while a view's content moves with a camera, the core's **background
+layer** (`0x060`, used for the first time) shows it as a page, moved by
+whole pixels, and the software renderer draws only what lies above it,
+premultiplied (the prototype's path). Still frames keep the software's
+exact pixels. No RTL: ABI 1.2 as it is.
+
+* **Camera groups** (`core/renderer/pages.rs`). The views say where
+  their camera is: the system view around the lowest band of its extras
+  while they slide (`SystemView::extras_page`: ES's `render_extras` and
+  Batocera's, the `slide` style only, the systems `floor(camOffset)` and
+  the next, side by side for a horizontal carousel, stacked for a
+  vertical one); the view controller around the views while its `slide`
+  transition plays (`ViewController::views_page`: the system view over a
+  game list, stacked, or two game lists side by side; a move of exactly
+  one screen, straight). The renderer records each command of the group
+  in the frame as before and in page space too, rounded where a still
+  screen rounds it (the backend notes).
+* **When** (`page_possible`, per frame): two UI pages, the screen the
+  whole framebuffer, no video playing (a page, the 1080p UI and a video
+  read about 14,400 bytes a line, over the core's 12,630), a framebuffer
+  keeping the renderer's alpha, no rotation, no screen effect; the
+  renderer's own rules (the view alone, no video key, no blend reading
+  the destination over the page) in the backend notes.
+* **The page** (`upload_page`): the renderer's RGB565 pixels, 3840x1080
+  or 1920x2160 at 1080p (8,294,400 bytes), written by a thread of its own
+  (`page-upload`, gone with the upload) through the uncached `/dev/mem`
+  mapping into the whole of `BUF0` (`0x21801000`, 8,384,512 bytes), 16
+  rows at a time (aligned whole rows, `DeviceMap::copy_from`): about 85 ms
+  at 98 MB/s, uploads through `/dev/mem` first as the owner decided. One
+  buffer: a page is written only once no table the core may still apply
+  reads `BUF0` (`page_free`: no upload running, the last table, applied,
+  shows neither a page nor a prototype picture); the frames meanwhile are
+  drawn in software. `BUF0` is shared with prototype P's two pictures:
+  a page written there forgets them, a picture forgets the page, and a
+  picture is not written while a page is written or shown.
+* **The layer** (`show_camera_page`, `page::table`): `RGB565`, opacity
+  255, nearest, `base` the screen's corner in the page (`y * stride + x *
+  2`: whole pixels), the page's stride (7,680 or 3,840 bytes), the
+  framebuffer's size as its source, in Main's window with the UI's own
+  steps and offsets (`page_layer`: the same pixels at the same place);
+  the UI `PARGB8888`. Written in the frame's table with the page flip:
+  the page and the UI change on the same output frame. A frame that does
+  not give it turns the layer off.
+* **Bandwidth**: the 1080p UI (7,680 bytes a line) and the RGB565 page
+  (3,840): 11,520 bytes a line, 747 MB/s, which step 0 measured without
+  underrun ([background layer study](../research/mister-fpga-background-layer.md),
+  "Results").
 
 ## Free when unused
 
@@ -858,6 +912,13 @@ the video layer for videos again.
   allocated or started before an image moved twice; then the upload's
   thread and its texel copy for the upload's time, two 4 MB buffers of
   device memory (no RAM) kept mapped while the compositor is.
+* Camera pages (stage A): per frame on the menu core, the surface's
+  `page_layer` (the same `Option` and lock as `background_possible`);
+  the views open no group when it says no. Nothing mapped, allocated or
+  started before a page is made; then the upload's thread and the
+  renderer's RGB565 page (8.3 MB of RAM at 1080p) for the upload's time;
+  `BUF0` (8 MB of device memory, no RAM) kept mapped while the
+  compositor is.
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
   key, 4 bytes per pixel, plus one pixel per column left of it,
@@ -925,6 +986,14 @@ official menu); known deviations:
   decision of 2026-11-20, no time limit); an animation of a quarter to a
   half of the screen after a slide returns to 1080p within eight frames;
   still frames are ES's pixels at 1080p.
+* **Camera pages** (stage A, the owner's decisions of 2026-11-28, only
+  while a camera moves the carousel's extras or the views of a slide):
+  the page in RGB565 with an ordered 4x4 dither (red and blue to 8
+  levels, green to 4, noise rather than bands, moving with the picture),
+  the camera in whole pixels (each element at most a pixel from where
+  ES's frame puts it: ES rounds each element's translation on its own),
+  nearest, up to 3 levels under translucent layers (two blends instead of
+  one). The motion's last frame is the software's, exact.
 * **A moving background** (prototype P, the owner's decision of
   2026-11-27, only while the bottom image moves): the core's bilinear
   scaling and rounding instead of the renderer's filtering, its chroma at
@@ -1241,12 +1310,19 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
   muted while the UI is shown (see below). The menu core's `mstctl
   verify` snapshots only page 0 (`fbx verify` does both).
 
-* The background layer (`0x060`) is still not used: a moving background
-  goes through the video layer (prototype P), so a view with a video
-  keeps its background in the frame; the bilinear background layer and
-  the master fade of the [study](../research/mister-fpga-background-layer.md)
-  (ABI 1.3, RTL) are its next steps. A still background stays in the
-  frame (the owner's decision).
+* The background layer (`0x060`) shows only the camera pages of stage
+  A; a moving background still goes through the video layer (prototype
+  P), so a view with a video keeps its background in the frame; the
+  bilinear background layer and the master fade of the
+  [study](../research/mister-fpga-background-layer.md) (ABI 1.3, RTL)
+  are its next steps. A still background stays in the frame (the owner's
+  decision).
+* Camera pages (stage A), not done yet: fades (the frozen view as a
+  page, ES's fade rectangle and what is over it in the UI), the launch
+  zoom (needs B's bilinear page), the carousel's `fade` style, the
+  neighbours' pages made ahead of a held key (one buffer: a held key's
+  next page waits for the camera to leave the current one), a
+  write-combined upload (a decision after the `/dev/mem` measurement).
 * The video layer's opacity register is used only for a moving
   background's own alpha (prototype P); a video's fades go through the
   UI's alpha, which also covers the fade from black the register cannot

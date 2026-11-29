@@ -6,6 +6,9 @@
 * **Update**: [layered composition study](research/mister-fpga-layered-composition.md) "A rendering GPU in the FPGA" (new): Voodoo FPGA looked at; not usable (no published source, framebuffer bandwidth, device size, no driver); its texture cache and burst merging noted as inputs to stages C and D.
 
 ## 2026-11-29
+* **Update**: [layered composition study](research/mister-fpga-layered-composition.md) section 9, "Stage A: status" (new): stage A's first delivery, the camera pages (the carousel's sliding extras and the slide transitions as pages in the background layer, RGB565, whole-pixel moves, the UI premultiplied over them), what is done and what is left.
+* **Update**: [backend notes](porting/backend-native.md) "Frames over the page of their camera group" (new): the camera groups recorded in page space, the page, the frames over it, the switches, the fallbacks, the pixel checks, free when unused, the PC's simulated layer.
+* **Update**: [compositor notes](porting/mister-fpga.md) "Camera pages in the background layer (stage A)" (new), the module map, free when unused, the visible differences and the gaps.
 * **Update**: [data model notes](porting/app-data.md) "Threaded loading": the owner's no to the main thread loading systems at start-up.
 * **Update**: [collections notes](porting/app-collections.md) "ES bugs fixed": a sort saved for a collection is kept at load and after each launch or favorite toggle ("recent" stays on last played), the owner's decision.
 * **Update**: [MiSTer input notes](porting/mister-system-input.md) "Unconfigured pad": Main's `gamecontrollerdb` files are read (Batocera's automatic configuration), and a pad without a complete mapping is read again at each input init; the cost and why the answer is not kept.

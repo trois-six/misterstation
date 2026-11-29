@@ -3428,6 +3428,122 @@ eligible image: the same plus a few comparisons on the first command and
 one pass over the commands' blend factors. `mix` costs what it cost
 (the same operations, the alpha lane kept instead of masked).
 
+### Frames over the page of their camera group (MiSTer menu core, stage A)
+
+**Owner's decisions of 2026-11-28** ([decisions](../research/decisions.md),
+"FPGA layered composition"; the [layered composition
+study](../research/mister-fpga-layered-composition.md), section 9, stage
+A). Most full-screen motion in ES is a camera moving over content that
+does not change: the carousel's extras (`(i - camOffset) * screen width`),
+the slide between the system view and a game list (`MoveCameraAnimation`).
+While the camera moves, the menu core's background layer shows that
+content as a page and the software renderer draws only what lies above
+it. Code: `src/core/renderer/pages.rs` (the camera groups),
+`src/core/renderer/software/page.rs` (the page, the frames over it), the
+views' groups (`SystemView::extras_page`, `ViewController::views_page`),
+`Backend::page_head` (called by `swap_buffers` after the hidden head,
+before `background_head`), and the compositor's side
+(`app/mister/compositor/page.rs`, see the [compositor
+notes](mister-fpga.md), "Camera pages in the background layer").
+
+* **Camera groups, explicit.** A view opens a group around what moves
+  with its camera (`renderer::begin_page_group`, `end_page_group`) with a
+  `PageSpec`: a key (what the page shows: the systems or views of its two
+  screens), its layout (two screens side by side, `Wide`, or stacked,
+  `Tall`) and the camera, the screen's corner in the page (a float).
+  Only when the backend can show pages (`renderer::pages_wanted`, which
+  the backend sets at each frame): otherwise nothing is recorded twice.
+  A group inside a group is part of it; only a frame's first group is
+  kept. A video key drawn in it leaves it out.
+* **Recorded twice.** Each command of the group goes to the frame's list
+  exactly as before (the frame's list is the same with and without a
+  group: `the_frame_is_recorded_as_without_a_group`) and to the group's
+  page-space list: `set_matrix`'s translation moved by the camera
+  *before* ES's rounding, so each element is rounded where a still screen
+  rounds it, and the clips moved with it. A view gives the place its own
+  clips move with (`renderer::push_clip_rect_at`: its float corner, and
+  the size of a still screen's clip, Batocera cutting its clip at the
+  screen's edge); other clips move by the camera in whole pixels (a pixel
+  off where a component truncated a fraction: the comparison below allows
+  it). ES's `pushClipRect` starts a clip that begins left of (above) the
+  one under it at that one's edge with its width (height) kept, so the
+  frame draws a system's extras past its right edge while it slides off
+  to the left: in the page, such a clip reaches the page's end, which
+  gives the same pixels in every window of it. Commands the frame drops
+  (off the screen) are kept when they lie in the page: a page holds the
+  motion's two screens, not what one frame shows
+  (`a_camera_group_is_recorded_where_the_still_screen_draws_it`: every
+  frame of a slide records the same page-space commands, bit for bit,
+  which are the still screens' at their place in the page).
+* **The page** (`page_head`). Once the group's page-space commands are
+  the same in two frames in a row (`pages::same_content`: textures and
+  versions, colors and texture coordinates bit for bit, positions within
+  1/64 pixel, clips within a pixel), and the surface can take a page
+  (`Surface::page_free`), they are drawn over black, a chunk of rows at a
+  time (eight bands), by the frame's pixel loops, bands and helper
+  thread, and turned into RGB565 with an ordered 4x4 Bayer dither (each
+  channel `(c * max + t) / 255`, `t` from 7 to 247: the core's decoded
+  levels average to `c` over the matrix, the error is noise that moves
+  with the picture); the surface uploads it (`Surface::upload_page`). An
+  image loading, a storyboard, a scrolling text keep the group changing:
+  no page is made (`a_group_whose_content_changes_stays_in_software`).
+* **The frames over it.** While the frame's group still draws the
+  page's content, the surface shows the page with the camera rounded to
+  whole pixels (`PageLayout::offset`, `Surface::show_page`), the group's
+  commands leave the frame, and the rest is drawn over transparent black
+  keeping each pixel's alpha (`Target::keep`, the prototype's loops,
+  below): the core composes it premultiplied over the page. The diff and
+  the dirty rectangles see only the UI: a carousel frame over its page
+  repaints the logos' rows.
+* **Switches** repaint the whole screen (the alpha changes everywhere)
+  and empty the layer cache (`background_frame`, shared with the
+  prototype). The motion's last frame has no group: the software's exact
+  frame, the whole screen.
+* **Only where it can be shown.** The surface (`Surface::page_layer`:
+  the menu core with two UI pages, no video playing); the window's
+  permission (the view alone: no menu, no screensaver); no screen effect;
+  no video key in the frame; every command above the page source-over (a
+  destination-reading blend would read a partial sum,
+  `a_blend_reading_the_destination_over_the_page_keeps_the_frames_in_software`);
+  the group the frame's first commands (the bottom of the frame). A page
+  not ready yet (its upload runs), or whose content changed: the frame is
+  drawn in software, bit for bit as without pages
+  (`frames_without_a_page_are_the_software_frames_bit_for_bit`).
+* **Half-size frames** (P1080-6) stay the fallback, as the owner
+  decided: a frame over a page is drawn at the full size (it draws a
+  tenth of the pixels), the frames without one keep the motion rule
+  (`half_size_frames_are_the_fallback_not_the_frames_over_a_page`).
+* **Captures** (`capture_shown`) over a page draw the frame again with
+  the group's commands, kept from the frame on display in a list reused
+  from frame to frame (`a_capture_over_a_page_is_the_whole_frame`).
+* **Pixel checks** (`software/page/tests.rs`): a slide on whole camera
+  pixels composed by the core's formula (`abi::blend`, premultiplied,
+  over the page decoded as the ABI decodes RGB565) is the software frame
+  within 11 levels of red and blue and 7 of green (RGB565's step, 8.2 and
+  4.0, and 3 levels of the two blends), the mean error under 1.5 levels
+  (`frames_over_the_page_compose_to_the_software_frames`); the page is the
+  two still screens' pixels in RGB565, pixel for pixel
+  (`the_page_holds_the_two_still_screens_in_rgb565`); the dither stays
+  within a step and averages to the color. Fractional cameras: each
+  element is at most a pixel from where ES's frame draws it (ES rounds
+  each element's translation with the camera, the page without it, and
+  the layer moves by the camera rounded), the owner's whole-pixel moves.
+* **Free when unused**: without a page layer, one call to the surface
+  per frame and one thread-local write; the views open no group; per
+  `set_matrix`, clip and command recorded, one test of the recorder. With
+  pages: per frame in motion a copy of the group's commands in page
+  space (a list reused from frame to frame) and its comparison with the
+  page's; per page made, the RGB565 page (4 or 8.3 MB at 1080p) until the
+  surface uploaded it, a chunk of rows (1.5 MB at 3840 pixels a row)
+  while it is drawn, and a copy of its page-space commands (they hold
+  the page's textures until four frames without a group). Nothing
+  allocated per frame.
+* **The PC** (feature `perf-stats`): `MISTERSTATION_PERF_PAGES=MS`
+  simulates a page layer whose uploads take `MS` milliseconds in the SDL
+  backend (`page::simulated`, the frames composed over the page by the
+  core's formula); the display list census writes the page shown and the
+  pages made per frame (census v2), which `tools/layer-census` `pages`
+  reports.
 
 ## Desktop window
 

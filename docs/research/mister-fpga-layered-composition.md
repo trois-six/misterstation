@@ -33,8 +33,9 @@ sources:
 
 # A layered composition in the MiSTer's FPGA
 
-> Part of the [research notes](index.md). Status: design study, nothing
-> implemented. It follows the [FPGA acceleration study](mister-fpga-acceleration.md)[^study]
+> Part of the [research notes](index.md). Status: stage 0 (the census)
+> done; stage A's first delivery implemented, not measured on the board
+> yet (section 9, "Stage A: status"). It follows the [FPGA acceleration study](mister-fpga-acceleration.md)[^study]
 > and the [background layer study](mister-fpga-background-layer.md)[^bgl],
 > whose step 0 measured what the FPGA's DDR reads cost the renderer and
 > whose prototype (the moving wallpaper in the video layer) runs on the
@@ -975,6 +976,26 @@ cannot compose is drawn as today. A, B and C each have their own board
 campaign: the 1080p `frun.sh` run on the sweep home, interleaved with
 the previous build; underruns; the audio tone test; `mstctl verify`;
 the webcam[^campaign][^design].
+
+## Stage A: status (2026-11-29)
+
+The first delivery, the camera pages (the [backend
+notes](../porting/backend-native.md), "Frames over the page of their
+camera group", and the [compositor notes](../porting/mister-fpga.md),
+"Camera pages in the background layer"):
+
+| Part | State |
+|---|---|
+| Camera groups in the views | done: the system view's lowest extras while they slide (ES's and Batocera's `slide` style, the two systems the camera moves between: 3840x1080 for horizontal carousels, 1920x2160 for vertical ones); the view controller's `slide` transition (the system view and a game list stacked, two game lists side by side) |
+| Pages rendered in bands | done: the group recorded in page space (each element rounded where a still screen rounds it, the commands off the screen kept), drawn by the frame's pixel loops, bands and helper thread a chunk of rows at a time, once its content held for two frames, in RGB565 with a 4x4 ordered dither; on the main and helper threads in the frame that makes it (the textures are not shared with other threads: rendering while the main thread goes on would need new `unsafe`) |
+| The page buffer and the upload | done: the whole of `BUF0` (`0x21801000`), shared with prototype P's pictures, written through `/dev/mem` by a thread of its own (about 85 ms for 8.3 MB), only once no applied table reads the buffer |
+| The background layer moved by whole pixels | done: ABI 1.2's background layer, `RGB565`, the screen's window of the page from `base`, in Main's window as the UI |
+| The UI premultiplied over it | done: the prototype's alpha-keeping frames; only what moves over the page is repainted |
+| The exact end-of-motion frame | done: the motion's last frame has no group, drawn whole in software (on the main thread with the helper, as the half-size frames' last frame) |
+| Fallbacks | done: the official menu core, the Pi and the desktop (no page layer), a video playing or a video key, a screen effect, a menu or the screensaver, a blend reading the destination over the page, content that changes, a page not uploaded yet: today's frames, bit for bit; half-size frames only where no page is shown |
+| Fades by the UI's opacity | not done: the frozen view as a static page, ES's fade rectangle and what is over it in the UI (30 fps at best, the owner's decision) |
+| The carousel's `fade` style, the launch zoom, menus over a frozen page | not done (the zoom needs B's bilinear page) |
+| Held keys | partly: one buffer, so the next pair's page waits until the camera leaves the current one and the layer is off while it uploads; a held carousel is drawn over pages for part of each step (to measure; two buffers need more memory than `BUF0`: B's 448 MB or a write-combined mapping) |
 
 ## What the owner must decide
 
