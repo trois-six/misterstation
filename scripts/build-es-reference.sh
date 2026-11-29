@@ -23,8 +23,8 @@
 #                              one MiSTerStation bundles
 #
 # FreeType: by default ES and the harness are linked against the FreeType
-# sources MiSTerStation itself compiles (the `freetype-sys-nopng` crate,
-# FreeType 2.13.2, located with `cargo metadata`), built statically under
+# sources MiSTerStation itself compiles (third_party/freetype/freetype2:
+# FreeType 2.13.2 with backported security fixes), built statically under
 # target/es-reference/freetype. Glyph bitmaps and metrics then come from
 # the same FreeType on both sides, so text comparisons (and later golden
 # screenshots) test the port, not the distribution's FreeType version.
@@ -102,12 +102,7 @@ fi
 
 # 3. FreeType, from the sources MiSTerStation compiles.
 if [ "${ES_REFERENCE_SYSTEM_FREETYPE:-0}" != 1 ]; then
-  ft_manifest=$(cargo metadata --format-version 1 | python3 -c '
-import json, sys
-m = json.load(sys.stdin)
-print(next(p["manifest_path"] for p in m["packages"] if p["name"] == "freetype-sys-nopng"))
-')
-  ft_src=$(dirname "$ft_manifest")/freetype2
+  ft_src=$root_dir/third_party/freetype/freetype2
   ft=$out/freetype
   if ! { cmake -S "$ft_src" -B "$out/freetype-build" -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$ft" -DCMAKE_POSITION_INDEPENDENT_CODE=ON \

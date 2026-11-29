@@ -428,16 +428,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "freetype-sys-nopng"
-version = "0.24.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f62dff207fc71a4bf56014d992fb7ea8b1d6f1ff8d81129faaf3e82715bca130"
-dependencies = [
- "cc",
- "pkg-config",
-]
-
-[[package]]
 name = "futures"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1016,7 +1006,6 @@ dependencies = [
  "claxon",
  "crc32fast",
  "flate2",
- "freetype-sys-nopng",
  "gif",
  "glow",
  "hayro",
@@ -1026,6 +1015,7 @@ dependencies = [
  "log",
  "md5",
  "minifb",
+ "misterstation-freetype-sys",
  "nanomp3",
  "pkg-config",
  "png",
@@ -1037,6 +1027,13 @@ dependencies = [
  "tempfile",
  "unicode-bidi",
  "ureq",
+]
+
+[[package]]
+name = "misterstation-freetype-sys"
+version = "0.24.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]

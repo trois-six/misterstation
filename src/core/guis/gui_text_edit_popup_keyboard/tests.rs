@@ -1196,7 +1196,7 @@ fn japanese_keyboard_types_kana() {
 /// The glyph index of each character of `text` in a font file's bytes (0:
 /// missing), straight from FreeType.
 fn glyph_indices(font: &[u8], text: &str) -> Vec<(char, u32)> {
-    use freetype_sys_nopng as ft;
+    use freetype_sys as ft;
     let mut library: ft::FT_Library = std::ptr::null_mut();
     let mut face: ft::FT_Face = std::ptr::null_mut();
     // SAFETY: valid out pointers; `font` outlives the face, which is

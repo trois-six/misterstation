@@ -90,7 +90,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target/es-reference
-          key: es-reference-${{ hashFiles('scripts/build-es-reference.sh', 'tools/es-reference/**', 'Cargo.lock') }}
+          key: es-reference-${{ hashFiles('scripts/build-es-reference.sh', 'tools/es-reference/**', 'third_party/freetype/freetype2/**', 'Cargo.lock') }}
       - run: just es-reference
       - run: just verify-host
 
@@ -322,7 +322,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target/es-reference
-          key: es-reference-${{ hashFiles('scripts/build-es-reference.sh', 'tools/es-reference/**', 'Cargo.lock') }}
+          key: es-reference-${{ hashFiles('scripts/build-es-reference.sh', 'tools/es-reference/**', 'third_party/freetype/freetype2/**', 'Cargo.lock') }}
       - run: just es-reference
       - run: just guard --skip="$GUARD_SKIP"
 

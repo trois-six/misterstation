@@ -373,7 +373,7 @@ def verify(pairs):
     if hasattr(freetype.raw._lib, "hb_font_create"):
         sys.exit("--verify needs a FreeType built without HarfBuzz (freetype-py's wheel "
                  "bundles one with it: replace its libfreetype.so with a build of the "
-                 "sources freetype-sys-nopng bundles)")
+                 "sources vendored in third_party/freetype)")
 
     def render(face, c):
         face.load_char(c, freetype.FT_LOAD_RENDER)

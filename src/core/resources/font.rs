@@ -4,7 +4,7 @@
 //! initialized when it's needed.
 //!
 //! Glyphs are rendered by FreeType itself (2.13, built from the sources
-//! bundled by `freetype-sys-nopng`) with ES's exact calls,
+//! vendored in `third_party/freetype`) with ES's exact calls,
 //! `FT_Set_Pixel_Sizes(face, 0, size)` and
 //! `FT_Load_Char(face, c, FT_LOAD_RENDER)`, so bitmap sizes, bearings and
 //! advances, and with them every layout ES derives from them

@@ -248,16 +248,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "freetype-sys-nopng"
-version = "0.24.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f62dff207fc71a4bf56014d992fb7ea8b1d6f1ff8d81129faaf3e82715bca130"
-dependencies = [
- "cc",
- "pkg-config",
-]
-
-[[package]]
 name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -489,18 +479,25 @@ dependencies = [
  "chrono",
  "crc32fast",
  "flate2",
- "freetype-sys-nopng",
  "gif",
  "image",
  "libc",
  "log",
  "md5",
+ "misterstation-freetype-sys",
  "png",
  "rand",
  "ring",
  "rustix",
  "unicode-bidi",
  "ureq",
+]
+
+[[package]]
+name = "misterstation-freetype-sys"
+version = "0.24.0"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -559,12 +556,6 @@ name = "pin-project-lite"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
-
-[[package]]
-name = "pkg-config"
-version = "0.3.34"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "png"

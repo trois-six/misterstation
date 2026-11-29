@@ -1,0 +1,23 @@
+# FreeType, vendored (freetype2/, see README.md): built from these
+# sources with `cc` and linked statically, with the part of freetype-sys-nopng
+# 0.24.0's Rust declarations MiSTerStation uses (src/, MIT, LICENSE-MIT).
+# Same sources, configuration and file list as that crate's `bundled`
+# build, which this crate replaces, plus the security fixes of patches/.
+[package]
+name = "misterstation-freetype-sys"
+version = "0.24.0"
+edition = "2024"
+publish = false
+# the Rust declarations; FreeType itself: FTL OR GPL-2.0-or-later
+# (freetype2/LICENSE.TXT)
+license = "MIT"
+description = "FreeType (vendored, with backported security fixes) and its Rust declarations"
+links = "freetype"
+build = "build.rs"
+
+[lib]
+name = "freetype_sys"
+path = "src/lib.rs"
+
+[build-dependencies]
+cc = "1"
