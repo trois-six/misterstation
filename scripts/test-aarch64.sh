@@ -6,7 +6,7 @@
 # /usr/aarch64-linux-gnu).
 #
 # Usage: scripts/test-aarch64.sh [extra cargo arguments]
-#   e.g. `--features music,ffmpeg`: the release features but `gles`, whose
+#   e.g. `--features music,ffmpeg,pdf`: the release features but `gles`, whose
 #   SDL2 is not loadable under qemu-user (with `ffmpeg`, the static FFmpeg
 #   of scripts/build-aarch64.sh is linked, built first when missing and
 #   FFMPEG_DIR is not set).

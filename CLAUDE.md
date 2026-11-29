@@ -257,9 +257,9 @@ CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
 # Raspberry Pi / Batocera on Pi (just verify-aarch64 build-pi)
 CARGO_ZIGBUILD_ZIG_PATH=python-zig FFMPEG_DIR=$PWD/target/ffmpeg/aarch64-unknown-linux-gnu \
   cargo-zigbuild clippy --all-targets --target aarch64-unknown-linux-gnu.2.17 \
-  --no-default-features --features gles,music,ffmpeg -- -D warnings
-scripts/test-aarch64.sh --features music,ffmpeg   # tests under qemu-aarch64
-scripts/build-aarch64.sh   # release binary: gles,music,ffmpeg
+  --no-default-features --features gles,music,ffmpeg,pdf -- -D warnings
+scripts/test-aarch64.sh --features music,ffmpeg,pdf   # tests under qemu-aarch64
+scripts/build-aarch64.sh   # release binary: gles,music,ffmpeg,pdf
 # with misterstation-menu checked out next to this repository
 scripts/check-compositor-fixture.sh ../misterstation-menu   # just abi-fixture
 ```

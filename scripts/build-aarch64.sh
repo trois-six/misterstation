@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds the release binary for Raspberry Pi 3/4/5 (64-bit Raspberry Pi OS)
 # and Batocera on Pi: aarch64-unknown-linux-gnu, OpenGL ES 2.0 through the
-# board's system libSDL2, background music decoders and the FFmpeg video
-# player with a static FFmpeg.
+# board's system libSDL2, background music decoders, the FFmpeg video
+# player with a static FFmpeg, and PDF manuals (hayro, pure Rust).
 #
 # * glibc: the binary is linked against glibc $GLIBC (default 2.17, the
 #   oldest Rust supports on aarch64) with zig's glibc stubs, so it runs on
@@ -38,5 +38,5 @@ FFMPEG_DIR=$ffmpeg \
   CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-L native=$root/target/sdl2-stub/$target" \
   CARGO_ZIGBUILD_ZIG_PATH=$zig \
   cargo zigbuild --release --target "$target.$glibc" \
-  --no-default-features --features gles,music,ffmpeg "$@"
+  --no-default-features --features gles,music,ffmpeg,pdf "$@"
 echo "Built ${CARGO_TARGET_DIR:-target}/$target/release/misterstation"

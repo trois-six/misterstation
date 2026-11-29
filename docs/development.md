@@ -72,6 +72,7 @@ the Sinden support.
 |---|---|
 | `desktop` (default) | Development window, software renderer |
 | `music` (default) | MP3, Ogg Vorbis and FLAC background music decoders (pure Rust); without it only WAV plays |
+| `pdf` (default) | PDF manuals and magazines in the image viewer, QUICK ACCESS's VIEW USER MANUAL (hayro, pure Rust, rendered in memory); the PC (default) and Raspberry Pi builds, never the DE10-Nano's (owner's decision) |
 | `sdl` | SDL2 window, input and audio, linked to the system libSDL2 |
 | `sdl-bundled` | SDL2 built from source and linked statically |
 | `gl` / `gles` | OpenGL 2.1 / OpenGL ES 2.0 renderer |
@@ -82,8 +83,15 @@ the Sinden support.
 | `vulkan` | Vulkan renderer |
 | `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...) |
 | `mister-linux-update` | `mister-system` plus the Linux image and bootloader update (pure-Rust 7z) |
-| `pdf` | PDF manuals and magazines in the image viewer (hayro); PC and Raspberry Pi builds only |
 | `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`; `MISTERSTATION_PERF_TIMERS` adds the software renderer's timers, `MISTERSTATION_PERF_DUMP=n` logs every n-th frame's draw commands; `MISTERSTATION_PERF_CENSUS=path` records every presented frame's whole display list for the [layer census](research/mister-fpga-layered-composition.md)), see [the performance baseline](research/performance-baseline.md) |
+
+The feature sets of the builds that ship:
+
+| Build | Features |
+|---|---|
+| PC (`cargo build`, the ES replacement and the development window) | the defaults: `desktop`, `music`, `pdf` (plus `sdl`, `gl`... as the distribution needs) |
+| DE10-Nano (`just build-mister`) | `--no-default-features --features mister-linux-update,music,ffmpeg` (no PDF: CBZ and picture manuals) |
+| Raspberry Pi, Batocera on Pi (`just build-pi`) | `--no-default-features --features gles,music,ffmpeg,pdf`; its tests under qemu-aarch64 without `gles` |
 
 # 3. Checks
 
@@ -132,8 +140,8 @@ CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
 # Raspberry Pi: just verify-aarch64 build-pi
 CARGO_ZIGBUILD_ZIG_PATH=python-zig FFMPEG_DIR=$PWD/target/ffmpeg/aarch64-unknown-linux-gnu \
   cargo-zigbuild clippy --all-targets --target aarch64-unknown-linux-gnu.2.17 \
-  --no-default-features --features gles,music,ffmpeg -- -D warnings
-scripts/test-aarch64.sh --features music,ffmpeg
+  --no-default-features --features gles,music,ffmpeg,pdf -- -D warnings
+scripts/test-aarch64.sh --features music,ffmpeg,pdf
 scripts/build-aarch64.sh
 # misterstation-menu checked out next to this repository: just abi-fixture
 scripts/check-compositor-fixture.sh ../misterstation-menu
@@ -464,7 +472,7 @@ the binary's ELF machine is checked (ARM for MiSTer, AArch64 for the Pi).
 running a 64-bit system, Raspberry Pi OS or Batocera:
 `target/aarch64-unknown-linux-gnu/release/misterstation`, built with
 `cargo zigbuild --release --target aarch64-unknown-linux-gnu.2.17
---no-default-features --features gles,music,ffmpeg`.
+--no-default-features --features gles,music,ffmpeg,pdf`.
 
 * **glibc 2.17**: zig links the binary against the glibc 2.17 symbol
   stubs, the oldest glibc Rust supports on aarch64, so it runs on any
@@ -697,7 +705,7 @@ It copies the crate into `target/dead-code-probe/crate`, makes the copy a
 binary only (`src/lib.rs` becomes the root of `src/main.rs`), and runs
 `cargo check --bin misterstation` on it for the default build,
 `--no-default-features`, the DE10-Nano set (`mister-linux-update,music,ffmpeg`),
-the Raspberry Pi set (`gles,music,ffmpeg`) and `--profile test`. It prints
+the Raspberry Pi set (`gles,music,ffmpeg,pdf`) and `--profile test`. It prints
 each item reported dead in every shipping build that compiles its file
 (`file:line kind name`; a module gated to one build, such as
 `mister::system` or the GL backends, counts in that build alone), tagged `[tests]` when the unit tests use it and `[feature]` when

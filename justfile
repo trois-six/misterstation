@@ -12,11 +12,12 @@ export MISTERSTATION_GIT_SHA := env("MISTERSTATION_GIT_SHA", "verify")
 export CARGO_INCREMENTAL := env("CARGO_INCREMENTAL", "0")
 export CARGO_ZIGBUILD_ZIG_PATH := env("CARGO_ZIGBUILD_ZIG_PATH", "python-zig")
 
-# The shipped feature sets: DE10-Nano, Raspberry Pi, and the Pi tests
-# under qemu (gles left out: its SDL2 cannot be loaded there).
+# The shipped feature sets: DE10-Nano, Raspberry Pi (PDF manuals: PC and
+# Pi only, the owner's decision), and the Pi tests under qemu (gles left
+# out: its SDL2 cannot be loaded there).
 mister_features := "mister-linux-update,music,ffmpeg"
-pi_features := "gles,music,ffmpeg"
-pi_test_features := "music,ffmpeg"
+pi_features := "gles,music,ffmpeg,pdf"
+pi_test_features := "music,ffmpeg,pdf"
 
 # The DE10-Nano set on the host, without FFmpeg (needs no FFmpeg build).
 mister_host_features := "mister-linux-update,music"

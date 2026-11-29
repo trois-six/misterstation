@@ -61,7 +61,7 @@ check() {
 check default
 check none --no-default-features
 check armv7 --no-default-features --features mister-linux-update,music,ffmpeg
-check aarch64 --no-default-features --features gles,music,ffmpeg
+check aarch64 --no-default-features --features gles,music,ffmpeg,pdf
 check test --profile test
 if [ -n "$optional" ]; then
   features=sdl,gl,vulkan,gl14,gles1,cec,vlc,omxplayer,ffmpeg,pdf,mister-linux-update,music,perf-stats

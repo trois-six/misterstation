@@ -10,7 +10,7 @@ repository = "https://github.com/trois-six/misterstation"
 readme = "README.md"
 
 [features]
-default = ["desktop", "music"]
+default = ["desktop", "music", "pdf"]
 # Windowed backend for development on a PC. The DE10-Nano build disables it
 # and renders straight into the MiSTer Linux framebuffer.
 desktop = ["dep:minifb"]
@@ -65,11 +65,12 @@ mister-linux-update = ["mister-system", "dep:sevenz-rust2"]
 # (claxon), pure Rust, about 230 KB on armv7. Without it only WAV music
 # plays; the DE10-Nano build adds it.
 music = ["dep:nanomp3", "dep:lewton", "dep:claxon"]
-# PDF manuals and magazines in the image viewer (Batocera's showPdf, J1),
-# rendered in memory by hayro, a pure-Rust PDF rasterizer: for PC and
-# Raspberry Pi builds, never the DE10-Nano's (see
-# docs/porting/batocera-save-states-viewers.md for its size). Without it
-# only CBZ and picture manuals are shown.
+# PDF manuals and magazines in the image viewer (Batocera's showPdf, J1,
+# and QUICK ACCESS > VIEW USER MANUAL, J6), rendered in memory by hayro, a
+# pure-Rust PDF rasterizer: in the PC (default) and Raspberry Pi
+# (scripts/build-aarch64.sh) builds, never the DE10-Nano's (owner's
+# decision; see docs/porting/batocera-save-states-viewers.md for its size).
+# Without it only CBZ and picture manuals are shown.
 pdf = ["dep:hayro"]
 # Measurement harness (scripts/profile-screens.sh): counting allocator and
 # per-frame log of CPU time, allocations, pixels drawn and texture memory
