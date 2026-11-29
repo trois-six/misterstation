@@ -210,21 +210,37 @@ fn read_zip64_extra(entry: &mut Entry, mut extra: &[u8]) {
 fn read_directory(reader: &mut dyn ReadSeek, options: Options) -> io::Result<Vec<Entry>> {
     let len = reader.seek(SeekFrom::End(0))?;
     // the end record (22 bytes) is followed by a comment of at most 65535
-    // bytes
-    let tail_len = len.min((EOCD_LEN + 0xFFFF) as u64);
-    let mut tail = vec![0u8; usize::try_from(tail_len).map_err(|_| bad("too large"))?];
-    reader.seek(SeekFrom::Start(len - tail_len))?;
-    reader.read_exact(&mut tail)?;
+    // bytes. Nearly every zip has no comment: the last 22 bytes are read
+    // first, and are the record the search below finds last when they
+    // start with its signature; the whole tail (up to 64 KiB, the whole
+    // file for most cartridge zips) only otherwise.
+    let mut record = [0u8; EOCD_LEN];
+    let at_end = len >= EOCD_LEN as u64 && {
+        reader.seek(SeekFrom::Start(len - EOCD_LEN as u64))?;
+        reader.read_exact(&mut record)?;
+        u32_at(&record, 0) == EOCD_SIGNATURE
+    };
+    let mut whole_tail = Vec::new();
+    let tail: &[u8] = if at_end {
+        &record
+    } else {
+        let tail_len = len.min((EOCD_LEN + 0xFFFF) as u64);
+        whole_tail.resize(usize::try_from(tail_len).map_err(|_| bad("too large"))?, 0);
+        reader.seek(SeekFrom::Start(len - tail_len))?;
+        reader.read_exact(&mut whole_tail)?;
+        &whole_tail
+    };
+    let tail_start = len - tail.len() as u64;
     let eocd = (0..(tail.len() + 1).saturating_sub(EOCD_LEN))
         .rev()
-        .find(|&i| u32_at(&tail, i) == EOCD_SIGNATURE)
+        .find(|&i| u32_at(tail, i) == EOCD_SIGNATURE)
         .ok_or_else(|| bad("no end of central directory"))?;
-    let eocd_pos = len - tail_len + eocd as u64;
+    let eocd_pos = tail_start + eocd as u64;
 
-    let mut count = u64::from(u16_at(&tail, eocd + 10));
-    let mut cd_size = u64::from(u32_at(&tail, eocd + 12));
-    let mut cd_offset = u64::from(u32_at(&tail, eocd + 16));
-    drop(tail);
+    let mut count = u64::from(u16_at(tail, eocd + 10));
+    let mut cd_size = u64::from(u32_at(tail, eocd + 12));
+    let mut cd_offset = u64::from(u32_at(tail, eocd + 16));
+    drop(whole_tail);
 
     if count == 0xFFFF || cd_size == 0xFFFF_FFFF || cd_offset == 0xFFFF_FFFF {
         // ZIP64: the locator precedes the end record (without it, the

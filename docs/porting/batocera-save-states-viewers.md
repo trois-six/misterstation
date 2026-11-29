@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -93,6 +93,24 @@ fixed slots, the first gap once the last slot is used, none when all four
 are. `renumberSlots` moves a layout's states to consecutive slots after a
 delete and after a game on an incremental layout; MiSTer's slots are not
 renumbered.
+
+On a MiSTer, a game's states are those of its core, whose name comes
+from planning its launch (`save_states::mister_core`: a 7z or gzip
+archive's members listed, a zip's directory read). Not in Batocera, whose
+answer is a lookup in memory: the core is planned once per game and core
+choice for the session (`MISTER_CORES`, keyed by the game's path, with
+its system and core choice), and the repository is looked up by it
+before any layout is made. Before, every question planned the launch
+again: the list's save-state icon (SAVE STATES ICON) at each populate
+(two per favorite toggle), each cursor stop with a Batocera theme's
+`md_savestate` or `{game:hasSaveState}`, and the help prompts, so a
+2,000-game zipped set opened every zip at each populate (seconds on the
+SD card, 0.3-0.6 s warm, estimated) and each archived game cost 2-6
+opens per stop (10-30 ms cold). Now: one plan per game and session, and
+a zip open reads 22 bytes and the directory (see the [zip
+reader](core-utils.md#zip-archives)). The cache keeps one entry per game
+asked (path, system, core choice and core: about 150 bytes); a game
+whose archive is replaced during the session keeps its first core.
 
 ## SAVESTATE MANAGER (K3)
 

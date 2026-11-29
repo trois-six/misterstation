@@ -717,6 +717,46 @@ fn mister_games_list_main_states() {
     unload_systems();
 }
 
+/// The core of a MiSTer game is planned once per core choice: later
+/// questions (each list populate, cursor stop, help prompt) reuse it.
+#[test]
+fn mister_cores_are_planned_once_per_game_and_core_choice() {
+    let env = setup();
+    reset();
+    let root = tempfile::tempdir().unwrap();
+    let root_s = root.path().to_str().unwrap();
+    set_mister_for_tests(Some(root_s));
+    touch(&format!("{root_s}/SNES"), &["Mario_2.ss"]);
+    env.write("snes/Mario.nes", "");
+    let systems = load_systems(
+        &env,
+        &[(
+            "snes",
+            r#"<mister rbf="_Console/SNES" type="f" index="0"/>"#,
+        )],
+    );
+    let mario = game(&systems[0], "Mario");
+    let source = mario.get_source_file_data();
+    assert_eq!(mister_core(&source).as_deref(), Some("SNES"));
+    let cached = |f: &dyn Fn(&mut MisterCore)| {
+        MISTER_CORES.with(|c| f(c.borrow_mut().get_mut(source.get_path()).unwrap()));
+    };
+    // the answer kept is the one given (the plan is not made again)
+    cached(&|e| e.core = Some("Kept".to_owned()));
+    assert_eq!(mister_core(&source).as_deref(), Some("Kept"));
+    assert!(!has_save_states(&mario));
+    // another core choice (or system) plans again
+    cached(&|e| e.choice = "other".to_owned());
+    assert_eq!(mister_core(&source).as_deref(), Some("SNES"));
+    assert!(has_save_states(&mario));
+    cached(&|e| e.system = "other".to_owned());
+    assert_eq!(mister_core(&source).as_deref(), Some("SNES"));
+
+    set_mister_for_tests(None);
+    reset();
+    unload_systems();
+}
+
 #[test]
 fn service_shows_the_picker_before_a_launch() {
     let env = setup();

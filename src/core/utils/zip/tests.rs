@@ -445,3 +445,54 @@ fn members_after_a_long_comment_are_found() {
     let mut a = open(z, Options::MINIZ).unwrap();
     assert_eq!(a.read_to_vec(0, 1).unwrap(), b"x");
 }
+
+/// A reader counting the bytes read through it.
+struct Counting {
+    inner: Cursor<Vec<u8>>,
+    read: std::rc::Rc<std::cell::Cell<usize>>,
+}
+
+impl io::Read for Counting {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        self.read.set(self.read.get() + n);
+        Ok(n)
+    }
+}
+
+impl io::Seek for Counting {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.inner.seek(pos)
+    }
+}
+
+/// The bytes [`Archive::open`] reads of `zip`.
+fn bytes_read_by_open(zip: Vec<u8>) -> usize {
+    let read = std::rc::Rc::new(std::cell::Cell::new(0));
+    let reader = Counting {
+        inner: Cursor::new(zip),
+        read: read.clone(),
+    };
+    let a = Archive::open(reader, Options::MINIZ).unwrap();
+    assert_eq!(a.entries.len(), 1);
+    read.get()
+}
+
+#[test]
+fn an_archive_without_comment_reads_its_end_record_and_directory_only() {
+    let big = vec![b'y'; 100_000];
+    let mut z = entries(&[("a", &big, false)]);
+    // without the builder's 40-byte comment
+    let eocd = z.len() - EOCD_LEN - 40;
+    z.truncate(eocd + EOCD_LEN);
+    z[eocd + 20..eocd + 22].copy_from_slice(&0u16.to_le_bytes());
+    let mut a = open(z.clone(), Options::MINIZ).unwrap();
+    assert_eq!(a.read_to_vec(0, big.len() as u64).unwrap(), big);
+    // 22 bytes of end record and the directory, not the last 64 KiB
+    let read = bytes_read_by_open(z);
+    assert!(read < 200, "{read} bytes read");
+
+    // with a comment, the tail is searched as before
+    let read = bytes_read_by_open(entries(&[("a", &big, false)]));
+    assert!(read > 65_000, "{read} bytes read");
+}

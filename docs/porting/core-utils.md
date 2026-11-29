@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, printf, strtod, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:06:16Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -479,7 +479,14 @@ plus the name per member); a member streams through the caller's buffer
 (64 KiB in the installer and the updater, the hasher's 64 KiB hashing
 buffer) and the inflater's 32 KiB window; the only whole-member reads are
 the ones the callers ask for (a CBZ page, up to 64 MiB; a zipped JSON).
-The end record search reads up to 64 KiB once per open, as before. The
+The end record is looked for in the last 22 bytes first: nearly every zip
+has no comment, and those bytes are then the record the backward search
+finds; only otherwise is the tail read (up to 64 KiB, once per open, as
+before). Before, every open read `min(size, 64 KiB)` into a new buffer:
+most cartridge zips are smaller, so the whole file was read to plan a
+MiSTer launch or a save-state question (2,000 opens and up to 128 MB
+read for a populate with the save-state icon on, estimated; now 22 bytes
+and the directory per open). The
 parsing is compiled once (`&mut dyn Read + Seek`), only the member
 readers are generic. Nothing runs or is allocated until a caller opens
 an archive.
@@ -494,7 +501,8 @@ size and truncation errors, empty members, the size limit of
 `read_to_vec`, ZIP64 end records and extra fields, encrypted members per
 option, UTF-8 and CP437 names, extraction below the destination with
 progress, symbolic links skipped, partial files removed, cancel, path
-sanitizing, a long comment); the archives of the callers' tests come from
+sanitizing, a long comment, the bytes an open reads without and with a
+comment); the archives of the callers' tests come from
 its `test_zip` builder.
 
 ## System calls (`core::sys`)

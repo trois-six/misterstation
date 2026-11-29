@@ -75,6 +75,9 @@ thread_local! {
         RefCell::new(HashMap::new());
     /// MiSTer: whether each core's save-state folder exists.
     static MISTER_DIRS: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
+    /// MiSTer: the core of each game asked about so far ([`mister_core`]),
+    /// by path: its system, its core choice and the answer.
+    static MISTER_CORES: RefCell<HashMap<String, MisterCore>> = RefCell::new(HashMap::new());
     /// The state the next launch of a game uses (Batocera's
     /// `LaunchGameOptions::saveStateInfo`): its path, the state.
     static PENDING: RefCell<Option<(String, SaveState)>> = const { RefCell::new(None) };
@@ -114,25 +117,62 @@ fn is_mister_game(source: &FileData) -> bool {
 /// (`CoreName2`: the core's name, the name of its `.rbf` without date);
 /// `None` for games loaded directly (`.mra`, `.mgl`, `.rbf`), whose core
 /// is not known before it runs.
+///
+/// Planned once per game and core choice for the session (not in
+/// Batocera, whose answer is a lookup in memory): planning lists a 7z or
+/// gzip archive and reads a zip's directory, and the list's save-state
+/// icon, a Batocera theme's `md_savestate` and the help prompts ask for
+/// every game shown or selected. The answer depends on the system's
+/// `<mister>` spec, the game's path and archive members, and the core
+/// choice, which is part of the key.
 fn mister_core(source: &FileData) -> Option<String> {
     let system = source.get_system();
     let spec = system.get_mister_spec()?;
+    let core_choice = source.get_core(true);
+    let path = source.get_path();
+    let cached = MISTER_CORES.with(|c| {
+        c.borrow()
+            .get(path)
+            .filter(|e| e.system == system.get_name() && e.choice == core_choice)
+            .map(|e| e.core.clone())
+    });
+    if let Some(core) = cached {
+        return core;
+    }
     let choice = mister::launcher::GameChoice {
-        core: source.get_core(true),
+        core: core_choice,
         ..Default::default()
     };
     // an archive Main cannot read: planned from its member, not extracted
-    let rom = mister::unpack::planning_path(spec, Path::new(source.get_path()));
+    let rom = mister::unpack::planning_path(spec, Path::new(path));
     let plan =
         mister::launcher::plan_with(spec, &rom, mister::mgl::PathStyle::Absolute, &choice, None);
-    match plan {
+    let core = match plan {
         Ok(mister::spec::LaunchPlan::Mgl(mgl)) => {
             let file = mgl.rbf.rsplit('/').next().unwrap_or(&mgl.rbf);
             let name = mister::cores::rbf_base_name(file);
             (!name.is_empty()).then(|| name.to_owned())
         }
         _ => None,
-    }
+    };
+    MISTER_CORES.with(|c| {
+        c.borrow_mut().insert(
+            path.to_owned(),
+            MisterCore {
+                system: system.get_name().to_owned(),
+                choice: choice.core,
+                core: core.clone(),
+            },
+        )
+    });
+    core
+}
+
+/// An answer of [`mister_core`].
+struct MisterCore {
+    system: String,
+    choice: String,
+    core: Option<String>,
 }
 
 /// The layouts of a game's states and the repository key: the system's
@@ -160,11 +200,24 @@ fn layouts(source: &FileData) -> (String, Vec<Rc<SaveStateConfig>>) {
 /// `getSaveStateRepository()` of a game's system: made (and its folders
 /// listed) on first use.
 fn repository(source: &FileData) -> Option<Rc<RefCell<SaveStateRepository>>> {
+    // MiSTer: looked up by the core, its layout made only for a new one
+    let mister_key = if is_mister_game(source) {
+        let core = mister_core(source)?;
+        let key = format!("{}\u{1}{core}", source.get_system().get_name());
+        if let Some(repo) = REPOSITORIES.with(|r| r.borrow().get(&key).cloned()) {
+            return Some(repo);
+        }
+        Some(key)
+    } else {
+        None
+    };
     let (key, configs) = layouts(source);
     if configs.is_empty() {
         return None;
     }
-    if let Some(repo) = REPOSITORIES.with(|r| r.borrow().get(&key).cloned()) {
+    if mister_key.is_none()
+        && let Some(repo) = REPOSITORIES.with(|r| r.borrow().get(&key).cloned())
+    {
         return Some(repo);
     }
     let system = source.get_system();
@@ -300,6 +353,7 @@ pub fn new_auto_save_state() -> SaveState {
 pub fn reset() {
     REPOSITORIES.with(|r| r.borrow_mut().clear());
     MISTER_DIRS.with(|d| d.borrow_mut().clear());
+    MISTER_CORES.with(|c| c.borrow_mut().clear());
     PENDING.with(|p| p.borrow_mut().take());
     RETROARCH_FILES.with(|f| f.borrow_mut().take());
     config::reset();
