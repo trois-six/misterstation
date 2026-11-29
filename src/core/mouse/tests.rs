@@ -575,3 +575,119 @@ fn a_light_gun_moves_the_pointer_past_its_tolerance() {
     );
     assert!(!is_cursor_shown());
 }
+
+/// Inside a Sinden border's screen margin (Batocera's `getScreenRect(...,
+/// viewPort = true)`), the rectangles the pointer is compared with are
+/// where the margin shows them: the pointer, in the screen's pixels, hits
+/// what is drawn under it, not what the layout has there.
+#[test]
+fn inside_a_screen_margin_the_pointer_hits_what_is_drawn_under_it() {
+    let _lock = crate::core::test_lock::lock();
+    crate::core::components::test_util::screen();
+    reset_for_test();
+    let log = Log::default();
+    let view = probe(Probe::new("view", &log, (0.0, 0.0), (1280.0, 720.0)));
+    let row = probe(Probe::new("row", &log, (1000.0, 600.0), (200.0, 50.0)));
+    view.borrow_mut()
+        .base_mut()
+        .add_child(gui_component::as_ref(&row));
+    let view_ref = gui_component::as_ref(&view);
+    let names = |x: i32, y: i32| {
+        let mut hits = HitTest::new();
+        hit_test_child(&view_ref, x, y, &Transform::IDENTITY, &mut hits);
+        hits.components()
+            .map(|c| c.borrow().id())
+            .collect::<Vec<_>>()
+    };
+    let (view_id, row_id) = (view.borrow().id(), row.borrow().id());
+    // without a margin, the layout's rectangles
+    assert_eq!(names(1190, 640), [view_id, row_id]);
+    assert_eq!(names(5, 5), [view_id]);
+
+    for margin in [26, 13, 39] {
+        renderer::set_screen_margin(margin, margin);
+        let v = renderer::viewport().unwrap();
+        let drawn = v.map_rect(renderer::Rect::new(1000, 600, 200, 50));
+        assert_eq!(
+            screen_rect(
+                &Transform::from_translation(Vec3::new(1000.0, 600.0, 0.0)),
+                Vec2::new(200.0, 50.0)
+            ),
+            ScreenRect {
+                x: drawn.x,
+                y: drawn.y,
+                w: drawn.w,
+                h: drawn.h
+            }
+        );
+        // the row's drawn corners hit it, the layout's far corner does not
+        assert_eq!(names(drawn.x, drawn.y), [view_id, row_id], "{margin}");
+        assert_eq!(
+            names(drawn.x + drawn.w, drawn.y + drawn.h),
+            [view_id, row_id],
+            "{margin}"
+        );
+        assert_eq!(names(1190, 640), [view_id], "{margin}");
+        // the border hits nothing
+        assert!(names(margin - 1, margin - 1).is_empty(), "{margin}");
+        assert!(names(1280 - margin + 1, 360).is_empty(), "{margin}");
+        // the layout's place of a physical pointer (a slider's drag)
+        let p = layout_point(drawn.x, drawn.y);
+        assert!(
+            (p.x - 1000.0).abs() < 1.5 && (p.y - 600.0).abs() < 1.5,
+            "{p:?}"
+        );
+    }
+    renderer::set_screen_margin(0, 0);
+    assert_eq!(layout_point(17, 23), Vec2::new(17.0, 23.0));
+}
+
+/// A light gun's shot inside the border clicks the element drawn where it
+/// aims (its `onclick` action runs).
+#[test]
+fn a_gun_shot_inside_the_border_clicks_what_is_drawn_where_it_aims() {
+    use crate::core::gun_manager::{GunData, send_inputs};
+    let _home = TempHome::new();
+    crate::core::components::test_util::screen();
+    reset_for_test();
+    let log = Log::default();
+    let mut view = Probe::new("view", &log, (0.0, 0.0), (1280.0, 720.0));
+    view.actions = &["video"];
+    let view = probe(view);
+    let image = clickable_image("video", (1000.0, 600.0), (200.0, 50.0));
+    view.borrow_mut().base_mut().add_child(image);
+    window::push_gui(gui_component::as_ref(&view));
+    renderer::set_screen_margin(26, 26);
+    let v = renderer::viewport().unwrap();
+    let drawn = v.map_rect(renderer::Rect::new(1000, 600, 200, 50));
+    let (w, h) = window_size();
+    let shoot = |x: i32, y: i32| {
+        let aim = GunData {
+            x: (x as f32 + 0.5) / w as f32,
+            y: (y as f32 + 0.5) / h as f32,
+            ..GunData::default()
+        };
+        let fire = GunData {
+            l_button: true,
+            ..aim
+        };
+        send_inputs(&aim, &fire);
+        send_inputs(&fire, &aim);
+    };
+    take(&log);
+    // where the layout has the image's far corner: drawn elsewhere, missed
+    shoot(1195, 645);
+    assert!(!take(&log).iter().any(|l| l.contains("action")));
+    // where it is drawn: the action runs
+    shoot(drawn.x + drawn.w / 2, drawn.y + drawn.h / 2);
+    assert_eq!(
+        take(&log)
+            .into_iter()
+            .filter(|l| l.contains("action"))
+            .collect::<Vec<_>>(),
+        ["view action video"]
+    );
+    renderer::set_screen_margin(0, 0);
+    window::remove_gui(view.borrow().id());
+    window::flush_deferred();
+}

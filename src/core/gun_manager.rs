@@ -1308,22 +1308,24 @@ const BORDER_SIZE: &str = "controllers.guns.borderssize";
 const BORDER_COLOR: &str = "controllers.guns.borderscolor";
 const BORDER_RATIO: &str = "controllers.guns.bordersratio";
 
-/// `renderSindenBorders`: the white border a Sinden gun needs, drawn over
-/// the frame when a gun needs it (or `controllers.guns.bordersmode` is
-/// `force`), not over the screensaver. Returns the margin (x, y) the UI
-/// should be shrunk by (Batocera's `Renderer::setScreenMargin`), `(0, 0)`
-/// when no border is drawn. Nothing is read when no gun needs it and the
-/// mode is not `force`.
+/// `renderSindenBorders`'s decision: whether the white border a Sinden gun
+/// needs is drawn this frame (a gun needs it, or
+/// `controllers.guns.bordersmode` is `force`; never over the screensaver),
+/// and the margin (x, y) Batocera shrinks the UI by while it is
+/// (`Renderer::setScreenMargin`), `None` without a border. Nothing is read
+/// when no gun needs it and the mode is not `force`. The window sets the
+/// margin before drawing the frame and draws the border with
+/// [`render_borders`].
 ///
-/// The border is also told to the renderer as a [`renderer::FrameBorder`]
-/// when it is one frame of a color around the screen
-/// ([`sinden_frame_border`]): while the screen moves (MiSTer's half-size
-/// motion frames), the display then shows it at the full size itself.
-pub fn render_borders(screensaver_shown: bool) -> (i32, i32) {
+/// Batocera bug fixed: Batocera set the margin after drawing the GUIs, for
+/// the next frame's: the frame where the border appeared had the UI on
+/// the whole screen under it, and the one where it went away the UI
+/// shrunk without a border. The margin of the frame's own border is used.
+pub fn border_margin(screensaver_shown: bool) -> Option<(i32, i32)> {
     // (no allocation per frame: the mode is read in place)
     let shown = with(|s| borders_shown(s.guns.iter().any(|g| g.need_borders), &s.borders_mode));
     if !shown || screensaver_shown {
-        return (0, 0);
+        return None;
     }
     let (width, height) = (renderer::get_screen_width(), renderer::get_screen_height());
     with(|s| {
@@ -1351,18 +1353,35 @@ pub fn render_borders(screensaver_shown: bool) -> (i32, i32) {
                 frame,
             });
         }
+        s.border.as_ref().map(|c| c.margin)
+    })
+}
+
+/// `renderSindenBorders`: draws the border [`border_margin`] decided on
+/// this frame, on the whole screen (`setScreenMargin(0, 0)` while it
+/// draws), then sets the screen margin back to `margin` for what is drawn
+/// after it (the help bar, the popups, the screensaver's fade...).
+///
+/// The border is also told to the renderer as a [`renderer::FrameBorder`]
+/// when it is one frame of a color around the screen
+/// ([`sinden_frame_border`]): while the screen moves (MiSTer's half-size
+/// motion frames), the display then shows it at the full size itself.
+pub fn render_borders(margin: (i32, i32)) {
+    renderer::set_screen_margin(0, 0);
+    renderer::set_matrix(&Transform::IDENTITY);
+    with(|s| {
         let Some(cache) = &s.border else {
-            return (0, 0);
+            return;
         };
-        renderer::set_matrix(&Transform::IDENTITY);
         if let Some(frame) = cache.frame {
             renderer::set_frame_border(frame);
         }
         for &(x, y, w, h, color) in &cache.rects {
             renderer::draw_rect(x, y, w, h, color, color);
         }
-        cache.margin
-    })
+    });
+    renderer::set_screen_margin(margin.0, margin.1);
+    renderer::set_matrix(&Transform::IDENTITY);
 }
 
 /// The crosshair color of gun `index` of `count` (`aimColor`), pressed or
@@ -1429,6 +1448,9 @@ pub fn render_overlays(transform: &Transform, screensaver_shown: bool) {
     if !texture.bind() {
         return;
     }
+    // Batocera: the crosshairs aim at the screen's pixels, outside the
+    // screen margin of a Sinden border (`setScreenMargin(0, 0)`)
+    let margin = renderer::set_screen_margin(0, 0);
     renderer::set_matrix(&Transform::IDENTITY);
     let (w, h) = (renderer::get_screen_width(), renderer::get_screen_height());
     let vertical = h > w;
@@ -1460,6 +1482,7 @@ pub fn render_overlays(transform: &Transform, screensaver_shown: bool) {
             renderer::draw_triangle_strips(&vertices);
         }
     });
+    renderer::set_screen_margin(margin.0, margin.1);
 }
 
 #[cfg(test)]

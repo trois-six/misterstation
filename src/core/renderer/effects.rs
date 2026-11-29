@@ -1211,17 +1211,23 @@ impl MenuBackgroundShader {
         }
         let Some(texture) = &self.texture else { return };
         let (w, h) = (texture.width() as f32, texture.height() as f32);
-        super::set_matrix(&crate::core::math::Transform::IDENTITY);
-        super::bind_texture(Some(texture));
-        // the captured frame is top-down: v = 0 is the top row
-        let v = [
-            super::Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0), 0xFFFFFFFF),
-            super::Vertex::new(Vec2::new(0.0, h), Vec2::new(0.0, 1.0), 0xFFFFFFFF),
-            super::Vertex::new(Vec2::new(w, 0.0), Vec2::new(1.0, 0.0), 0xFFFFFFFF),
-            super::Vertex::new(Vec2::new(w, h), Vec2::new(1.0, 1.0), 0xFFFFFFFF),
-        ];
-        super::draw_triangle_strips(&v);
-        super::bind_texture(None);
+        // Batocera bug fixed: inside a Sinden border's screen margin, the
+        // frame read back (the UI already shrunk) was drawn through the
+        // margin's viewport, shrunk a second time; it is put back in the
+        // screen's pixels it was read from
+        super::in_screen_pixels(|| {
+            super::set_matrix(&crate::core::math::Transform::IDENTITY);
+            super::bind_texture(Some(texture));
+            // the captured frame is top-down: v = 0 is the top row
+            let v = [
+                super::Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0), 0xFFFFFFFF),
+                super::Vertex::new(Vec2::new(0.0, h), Vec2::new(0.0, 1.0), 0xFFFFFFFF),
+                super::Vertex::new(Vec2::new(w, 0.0), Vec2::new(1.0, 0.0), 0xFFFFFFFF),
+                super::Vertex::new(Vec2::new(w, h), Vec2::new(1.0, 1.0), 0xFFFFFFFF),
+            ];
+            super::draw_triangle_strips(&v);
+            super::bind_texture(None);
+        });
     }
 
     /// Frees the cached screen.
@@ -1315,6 +1321,34 @@ impl MenuShaderLayer {
         if size.x <= 0.0 || size.y <= 0.0 || draw_size.x <= 0.0 || draw_size.y <= 0.0 {
             return;
         }
+        // Batocera bug fixed: inside a Sinden border's screen margin, the
+        // area read back was the frame's place on the screen as laid out,
+        // not where the margin shows it (and was drawn back through the
+        // margin's viewport, shrunk again): the frame's place in the
+        // screen's pixels is processed and drawn there
+        if let Some(v) = super::viewport() {
+            let (pos, size) = (v.map_point(pos), v.map_size(size));
+            let corner = v.map_size(corner);
+            let (draw_pos, draw_size) = (v.map_point(draw_pos), v.map_size(draw_size));
+            super::in_screen_pixels(|| {
+                self.render_pixels(pos, size, corner, opacity, draw_pos, draw_size);
+            });
+            return;
+        }
+        self.render_pixels(pos, size, corner, opacity, draw_pos, draw_size);
+    }
+
+    /// [`render_onto`](Self::render_onto) with the frame's places in the
+    /// screen's pixels.
+    fn render_pixels(
+        &mut self,
+        pos: Vec2,
+        size: Vec2,
+        corner: Vec2,
+        opacity: u8,
+        draw_pos: Vec2,
+        draw_size: Vec2,
+    ) {
         // Batocera's integer conversions of the frame's inside
         let inner = Rect::new(
             (pos.x + corner.x / 2.0) as i32,

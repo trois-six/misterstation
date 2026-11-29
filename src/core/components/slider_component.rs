@@ -233,10 +233,16 @@ impl GuiComponent for SliderComponent {
     /// Batocera bug fixed: the value was `min + t * max`, past the range
     /// for a slider not starting at 0 (clamped to `max` before the line's
     /// end); it is `min + t * (max - min)`.
-    fn on_mouse_move(&mut self, x: i32, _y: i32) {
+    ///
+    /// Batocera bug fixed: inside a Sinden border's screen margin, the
+    /// pointer's pixel was compared with the line's place on the screen as
+    /// laid out (the knob ran away from the pointer toward the right); the
+    /// pointer is taken back to the layout first.
+    fn on_mouse_move(&mut self, x: i32, y: i32) {
         if !crate::core::mouse::has_mouse_capture(self.id()) {
             return;
         }
+        let x = crate::core::mouse::layout_point(x, y).x;
         let line_length = self.base.size().x
             - self.knob.get_size().x
             - self
@@ -246,7 +252,7 @@ impl GuiComponent for SliderComponent {
         if line_length == 0.0 {
             return;
         }
-        let pos = (x as f32 - self.screen_x).clamp(0.0, line_length.max(0.0)) as i32;
+        let pos = (x - self.screen_x).clamp(0.0, line_length.max(0.0)) as i32;
         let t = pos as f32 / line_length;
         self.set_value(self.min + t * (self.max - self.min));
     }

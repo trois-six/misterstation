@@ -326,7 +326,10 @@ pub fn draw_scanlines(vertices: &[Vertex; 4], alpha: u32) {
     if alpha == 0 {
         return;
     }
-    let m = renderer::current_matrix();
+    // (the screen's pixel rows, as `gl_FragCoord`: inside a Sinden border's
+    // screen margin, the rows of the pixels showing the picture)
+    let user = renderer::current_matrix();
+    let m = renderer::screen_transform(&user);
     let screen_height = renderer::screen_height();
     if m.is_axis_aligned() {
         // the dark rows as solid rectangles, in screen space: half the
@@ -342,11 +345,13 @@ pub fn draw_scanlines(vertices: &[Vertex; 4], alpha: u32) {
         // `mod(gl_FragCoord.y, 2.0) < 1.0`: even rows from the bottom
         let dark = (screen_height - 1) & 1;
         let start = first + ((dark - first) & 1);
-        renderer::set_matrix(&crate::core::math::Transform::IDENTITY);
-        for y in (start..end).step_by(2) {
-            renderer::draw_rect(x0, y as f32, x1 - x0, 1.0, color, color);
-        }
-        renderer::set_matrix(&m);
+        renderer::in_screen_pixels(|| {
+            renderer::set_matrix(&crate::core::math::Transform::IDENTITY);
+            for y in (start..end).step_by(2) {
+                renderer::draw_rect(x0, y as f32, x1 - x0, 1.0, color, color);
+            }
+        });
+        renderer::set_matrix(&user);
         return;
     }
     let verts = vertices.map(|v| {

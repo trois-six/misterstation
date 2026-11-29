@@ -556,6 +556,15 @@ pub(super) fn render() {
         _ => None,
     }));
 
+    // Batocera: inside a Sinden light gun's border, the whole UI (the
+    // GUIs, the help bar, the popups) is laid out on the screen and shown
+    // shrunk into the border (`Renderer::setScreenMargin`); the border and
+    // the crosshairs are on the whole screen. Without a border, one test
+    // and the margin left at (0, 0)
+    let border = crate::core::gun_manager::border_margin(with(|w| w.render_screen_saver));
+    let margin = border.unwrap_or((0, 0));
+    renderer::set_screen_margin(margin.0, margin.1);
+
     let (bottom, top) = with(|w| {
         w.rendered_help_prompts = false;
         (
@@ -606,7 +615,9 @@ pub(super) fn render() {
     }
 
     // Batocera: the Sinden border of a light gun (nothing without one)
-    let _margin = crate::core::gun_manager::render_borders(with(|w| w.render_screen_saver));
+    if border.is_some() {
+        crate::core::gun_manager::render_borders(margin);
+    }
 
     if !hidden && !with(|w| w.rendered_help_prompts) {
         help().borrow_mut().render(&transform);
@@ -2390,5 +2401,161 @@ mod tests {
         window::render();
         assert!(!take(&log).iter().any(|l| l == "suspend"));
         settings::set_int("ScreenSaverTime", 5 * settings::ONE_MINUTE_IN_MS);
+    }
+}
+
+#[cfg(test)]
+mod sinden_tests {
+    //! Batocera (I13): the UI inside a light gun's Sinden border.
+
+    use super::*;
+    use crate::core::components::test_util::{self, Recorder};
+    use crate::core::gui_component::{self as gc, GuiComponentBase};
+    use crate::core::gun_manager::{self, BorderSettings};
+    use crate::core::renderer::{DrawCmd, Rect};
+    use crate::core::system_conf;
+    use crate::core::window;
+
+    /// A GUI covering the screen with one color, with a help prompt (the
+    /// help bar is drawn after the border).
+    struct Painter {
+        base: GuiComponentBase,
+    }
+
+    impl GuiComponent for Painter {
+        fn base(&self) -> &GuiComponentBase {
+            &self.base
+        }
+        fn base_mut(&mut self) -> &mut GuiComponentBase {
+            &mut self.base
+        }
+        fn render(&mut self, parent_trans: &Transform) {
+            renderer::set_matrix(parent_trans);
+            let (w, h) = (renderer::get_screen_width(), renderer::get_screen_height());
+            renderer::draw_rect(0.0, 0.0, w as f32, h as f32, 0x1234_56FF, 0x1234_56FF);
+        }
+        fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+            vec![("a".to_owned(), "select".to_owned())]
+        }
+    }
+
+    fn corners(c: &DrawCmd) -> (f32, f32, f32, f32) {
+        let (a, b) = (c.verts[0].pos, c.verts[3].pos);
+        (a.x, a.y, b.x - a.x, b.y - a.y)
+    }
+
+    /// Where the border's eight rectangles are in `frame`.
+    fn border_at(frame: &[DrawCmd], rects: &[gun_manager::BorderRect]) -> usize {
+        (0..frame.len().saturating_sub(7))
+            .find(|&i| {
+                rects
+                    .iter()
+                    .zip(&frame[i..])
+                    .all(|(r, c)| corners(c) == (r.0, r.1, r.2, r.3))
+            })
+            .expect("the border is drawn")
+    }
+
+    fn mode(size: &str, ratio: &str, bordersmode: &str) {
+        system_conf::set("controllers.guns.borderssize", size);
+        system_conf::set("controllers.guns.bordersratio", ratio);
+        system_conf::set("controllers.guns.bordersmode", bordersmode);
+        gun_manager::reload_settings();
+    }
+
+    /// Batocera's clock and indicators off, as the window's other tests.
+    fn overlays_off() {
+        settings::set_bool("DrawClock", false);
+        settings::set_bool("ShowControllerActivity", false);
+        settings::set_bool("ShowNetworkIndicator", false);
+        settings::set_string("ShowBattery", "");
+        settings::set_bool("VolumePopup", false);
+        window_overlays::refresh();
+    }
+
+    /// The GUIs and the help bar are drawn on the screen's layout shrunk
+    /// into the border (thin: 13 pixels, medium: 26, big: 13 + 26, 4:3:
+    /// the 4:3 frame's inside), the border itself on the whole screen;
+    /// without a border, the frame is exactly the one before.
+    #[test]
+    #[allow(clippy::float_cmp)]
+    fn the_ui_is_shrunk_inside_a_sinden_border() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        overlays_off();
+        assert!(init());
+        let painter = gc::make(Painter {
+            base: GuiComponentBase::new(),
+        });
+        window::push_gui(gc::as_ref(&painter));
+        window::flush_deferred();
+        mode("", "", "");
+        window::render();
+        let plain = rec.frame();
+        assert_eq!(corners(&plain[0]), (0.0, 0.0, 1280.0, 720.0));
+
+        for (size, ratio, margin) in [
+            ("thin", "", (13, 13)),
+            ("", "", (26, 26)),
+            ("big", "", (39, 39)),
+            ("", "4:3", (160 + 26, 26)),
+        ] {
+            mode(size, ratio, "force");
+            window::render();
+            let framed = rec.frame();
+            let what = format!("size {size:?}, ratio {ratio:?}");
+            let settings = BorderSettings {
+                size: size.to_owned(),
+                color: String::new(),
+                ratio: ratio.to_owned(),
+            };
+            let (rects, m) = gun_manager::sinden_border_rects(1280, 720, &settings);
+            assert_eq!(m, margin, "{what}");
+            let inside = Rect::new(m.0, m.1, 1280 - 2 * m.0, 720 - 2 * m.1);
+            // the view, scaled into the inside
+            let (x, y, w, h) = corners(&framed[0]);
+            assert_eq!((x, y), (m.0 as f32, m.1 as f32), "{what}");
+            assert!((x + w - (1280 - m.0) as f32).abs() < 1e-3, "{what}");
+            assert!((y + h - (720 - m.1) as f32).abs() < 1e-3, "{what}");
+            assert_eq!(framed[0].bounds, inside, "{what}");
+            // the border on the whole screen, then the help bar inside it
+            let at = border_at(&framed, &rects);
+            assert_eq!(framed.len(), plain.len() + rects.len(), "{what}");
+            for (i, c) in framed.iter().enumerate() {
+                if (at..at + rects.len()).contains(&i) {
+                    assert_eq!(c.clip, Rect::new(0, 0, 1280, 720), "{what}");
+                } else {
+                    assert_eq!(c.bounds.intersect(&inside), c.bounds, "{what}: {i}");
+                }
+            }
+            assert!(at + rects.len() < framed.len(), "{what}: the help after it");
+            // the margin stays between frames (the hit tests see it)
+            assert_eq!(renderer::screen_margin(), m, "{what}");
+        }
+
+        // no border: the frame of before, bit for bit
+        mode("", "", "");
+        window::render();
+        let again = rec.frame();
+        assert_eq!(renderer::screen_margin(), (0, 0));
+        assert_eq!(again.len(), plain.len());
+        let bits = |c: &DrawCmd| {
+            c.verts
+                .iter()
+                .map(|v| (v.pos.x.to_bits(), v.pos.y.to_bits(), v.col))
+                .collect::<Vec<_>>()
+        };
+        for (a, b) in plain.iter().zip(&again) {
+            assert_eq!((bits(a), a.clip, a.bounds), (bits(b), b.clip, b.bounds));
+        }
+
+        // "gameonly": no border without a gun needing it, and no margin
+        mode("", "", "gameonly");
+        window::render();
+        assert_eq!(rec.frame().len(), plain.len());
+        assert_eq!(renderer::screen_margin(), (0, 0));
+        mode("", "", "");
+        window::remove_gui(painter.borrow().id());
+        window::flush_deferred();
     }
 }

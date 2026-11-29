@@ -1039,3 +1039,40 @@ fn the_border_is_a_frame_without_an_outer_border() {
         }
     }
 }
+
+/// The margin the UI is shrunk by: Batocera's `outer + inner` (plus the
+/// 4:3 frame's offset across), for borders of odd and even widths; none
+/// without a border, under the screensaver, or with a border mode hiding
+/// it.
+#[test]
+fn the_ui_margin_is_the_border_s_inside() {
+    let _home = TempHome::new();
+    crate::core::components::test_util::screen();
+    let margin = |size: &str, ratio: &str, mode: &str, screensaver: bool| {
+        system_conf::set(BORDER_SIZE, size);
+        system_conf::set(BORDER_RATIO, ratio);
+        system_conf::set("controllers.guns.bordersmode", mode);
+        reload_settings();
+        border_margin(screensaver)
+    };
+    // 1280x720: thin 1 % (12.8, rounded up: 13, odd), medium 2 % (26),
+    // big 1 % black + 2 % colored (39, odd)
+    assert_eq!(margin("thin", "", "force", false), Some((13, 13)));
+    assert_eq!(margin("", "", "force", false), Some((26, 26)));
+    assert_eq!(margin("medium", "", "force", false), Some((26, 26)));
+    assert_eq!(margin("big", "", "force", false), Some((39, 39)));
+    // 4:3: the frame is 960 wide from 160
+    assert_eq!(margin("", "4:3", "force", false), Some((186, 26)));
+    assert_eq!(margin("thin", "4:3", "force", false), Some((173, 13)));
+    // none under the screensaver, nor without a gun needing it
+    assert_eq!(margin("", "", "force", true), None);
+    assert_eq!(margin("", "", "", false), None);
+    assert_eq!(margin("", "", "gameonly", false), None);
+    // 1920x1080: 20, 39 and 59 (the half-size frames' 921x501 inside)
+    renderer::set_screen_size(1920, 1080);
+    assert_eq!(margin("thin", "", "force", false), Some((20, 20)));
+    assert_eq!(margin("", "", "force", false), Some((39, 39)));
+    assert_eq!(margin("big", "", "force", false), Some((59, 59)));
+    margin("", "", "", false);
+    crate::core::components::test_util::screen();
+}

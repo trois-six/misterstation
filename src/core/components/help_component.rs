@@ -270,7 +270,7 @@ impl GuiComponent for HelpComponent {
             // Batocera's Ctrl-M view (I15): the prompt under the pointer
             if self.hot_item >= 0 && crate::core::mouse::debug_mouse() {
                 let grid_trans = trans * grid.get_transform();
-                let height = crate::core::mouse::screen_rect(&grid_trans, grid.get_size()).h;
+                let height = crate::core::mouse::layout_rect(&grid_trans, grid.get_size()).h;
                 crate::core::renderer::set_matrix(&grid_trans);
                 let mut gx = 0.0;
                 let mut i = 0;

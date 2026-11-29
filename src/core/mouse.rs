@@ -69,8 +69,26 @@ impl ScreenRect {
     }
 }
 
-/// `Renderer::getScreenRect(transform, size)`.
+/// `Renderer::getScreenRect(transform, size, viewPort = true)`, what the
+/// hit tests compare the pointer with: [`layout_rect`] in the pixels
+/// showing it, inside a Sinden border's screen margin (Batocera's
+/// `screenToviewport`, see [`renderer::set_screen_margin`]); the pointer
+/// stays in the screen's pixels, so a gun's shot hits what is drawn
+/// where it aims.
 pub fn screen_rect(trans: &Transform, size: Vec2) -> ScreenRect {
+    let r = layout_rect(trans, size);
+    let m = renderer::to_viewport(renderer::Rect::new(r.x, r.y, r.w, r.h));
+    ScreenRect {
+        x: m.x,
+        y: m.y,
+        w: m.w,
+        h: m.h,
+    }
+}
+
+/// `Renderer::getScreenRect(transform, size)`: the rectangle on the screen
+/// as laid out (before a screen margin's scale).
+pub fn layout_rect(trans: &Transform, size: Vec2) -> ScreenRect {
     let t = trans.translation();
     ScreenRect {
         x: round(t.x) as i32,
@@ -78,6 +96,13 @@ pub fn screen_rect(trans: &Transform, size: Vec2) -> ScreenRect {
         w: round(size.x * trans.m[0]) as i32,
         h: round(size.y * trans.m[5]) as i32,
     }
+}
+
+/// The point of the screen, as laid out, shown at pixel `(x, y)`: `(x,
+/// y)` itself without a screen margin (see [`renderer::set_screen_margin`]).
+pub fn layout_point(x: i32, y: i32) -> Vec2 {
+    let (fx, fy) = (x as f32, y as f32);
+    renderer::viewport().map_or(Vec2::new(fx, fy), |v| v.unmap_point(fx, fy))
 }
 
 /// A component reached by a hit test, with the component above it in the
@@ -790,6 +815,9 @@ pub fn render_cursor() {
     let (x, y) = (x as f32, y as f32);
     let (r, b) = (x + sw as f32, y + sh as f32);
     let color = 0xFFFF_FFFF;
+    // (the pointer is in the screen's pixels, outside a Sinden border's
+    // screen margin, as the crosshairs)
+    let margin = renderer::set_screen_margin(0, 0);
     renderer::set_matrix(&Transform::IDENTITY);
     let vertices = [
         Vertex::new(Vec2::new(x, y), Vec2::new(0.0, 0.0), color),
@@ -798,6 +826,7 @@ pub fn render_cursor() {
         Vertex::new(Vec2::new(r, b), Vec2::new(1.0, 1.0), color),
     ];
     renderer::draw_triangle_strips(&vertices);
+    renderer::set_screen_margin(margin.0, margin.1);
 }
 
 #[cfg(test)]

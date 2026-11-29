@@ -304,6 +304,9 @@ impl VideoFfmpegComponent {
             return None;
         }
         // the quad's corners: top-left, bottom-left, top-right, bottom-right
+        // (in the screen's pixels: inside a Sinden border's screen margin,
+        // where the margin shows them)
+        let picture = renderer::screen_transform(picture);
         let p = vertices.map(|v| picture.apply2(v.pos));
         let t = vertices.map(|v| v.tex);
         let same = |a: f32, b: f32| (a - b).abs() < 1e-3;
