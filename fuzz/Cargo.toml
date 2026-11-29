@@ -19,6 +19,10 @@ libfuzzer-sys = "0.4"
 # no development window, no music decoders: the parsers only
 misterstation = { path = "..", default-features = false }
 
+[features]
+# the `sevenz` target: the crate's 7z reader (and what that feature links)
+sevenz = ["misterstation/mister-linux-update"]
+
 [workspace]
 members = ["."]
 
@@ -73,3 +77,13 @@ path = "fuzz_targets/launch_command.rs"
 test = false
 doc = false
 bench = false
+
+# the 7z reader is linked by the crate's `mister-linux-update` feature:
+# `scripts/fuzz.sh sevenz` turns it on for this target only
+[[bin]]
+name = "sevenz"
+path = "fuzz_targets/sevenz.rs"
+test = false
+doc = false
+bench = false
+required-features = ["sevenz"]

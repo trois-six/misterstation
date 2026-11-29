@@ -100,7 +100,8 @@ BENCHES = [
 ]
 
 # The fuzz targets (fuzz/Cargo.toml) and their run in `guard.py fuzz`.
-FUZZ_TARGETS = ["gamelist", "es_systems", "es_settings", "es_input", "theme", "expand_command", "launch_command"]
+FUZZ_TARGETS = ["gamelist", "es_systems", "es_settings", "es_input", "theme", "expand_command", "launch_command",
+                "sevenz"]
 
 # What the test suite runs with in `just test-host` (justfile).
 TEST_ENV = {"ES_REFERENCE_STRICT": "1", "ES_REFERENCE_REQUIRED": "1", "MISTERSTATION_TESTS_REQUIRE": "dbus,7z,cjk"}

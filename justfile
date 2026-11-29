@@ -120,7 +120,7 @@ guard-check:
 
 # The corpus grows in target/fuzz/corpus/<target>; a crash is saved in
 # target/fuzz/artifacts/<target>/. Targets: gamelist, es_systems,
-# es_settings, es_input, theme, expand_command, launch_command.
+# es_settings, es_input, theme, expand_command, launch_command, sevenz.
 [doc("Fuzz one target for SECONDS (cargo-fuzz, nightly; 0: until stopped)")]
 fuzz target seconds="60":
     scripts/fuzz.sh {{target}} {{seconds}}

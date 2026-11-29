@@ -35,6 +35,8 @@ seed() {
   return 0
 }
 dict=
+features=
+rss=2048
 case $target in
 gamelist)
   seed tools/es-reference/fixtures/home/roms/*/gamelist.xml
@@ -81,15 +83,34 @@ EOF
   dict=fuzz/dict/shell.dict
   ;;
 launch_command) ;;
+sevenz)
+  # seeds: a small disc archived by 7z (when installed), with encoded
+  # (compressed) headers, plain ones and stored data
+  if command -v 7z >/dev/null; then
+    mkdir -p "$work/disc"
+    printf 'FILE "Game.bin" BINARY\n  TRACK 01 MODE2/2352\n' >"$work/disc/Game.cue"
+    head -c 4096 /dev/zero >"$work/disc/Game.bin"
+    for opts in "" "-mhc=off" "-mx0" "-m0=LZMA"; do
+      name=$(echo "seed$opts" | tr -d =-)
+      [ -f "$seeds/$name.7z" ] ||
+        (cd "$work/disc" && 7z a -bd -y $opts "$seeds/$name.7z" Game.cue Game.bin >/dev/null)
+    done
+  fi
+  # the 7z reader needs its feature; a dictionary up to 128 MiB and a
+  # 16 MiB header are accepted
+  features="--features sevenz"
+  rss=512
+  ;;
 *)
   echo "$0: unknown target $target (fuzz/Cargo.toml)" >&2
   exit 2
   ;;
 esac
 
-set -- -max_total_time="$seconds" -timeout=20 -rss_limit_mb=2048 -print_final_stats=1 \
+set -- -max_total_time="$seconds" -timeout=20 -rss_limit_mb="$rss" -print_final_stats=1 \
   -artifact_prefix="$artifacts/"
 [ -n "$dict" ] && set -- "$@" -dict="$root/$dict"
 echo "fuzz $target: ${seconds}s (corpus $corpus)" >&2
+# shellcheck disable=SC2086 # $features: no option or one word pair
 MISTERSTATION_FUZZ_DIR=$work cargo +nightly fuzz run --fuzz-dir fuzz --target-dir "$out/build" \
-  "$target" "$corpus" "$seeds" -- "$@"
+  $features "$target" "$corpus" "$seeds" -- "$@"
