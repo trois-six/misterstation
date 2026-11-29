@@ -2687,8 +2687,12 @@ pixels.
 * **Unused**: no margin is no `Viewport` (`None`): `set_matrix`,
   `push_clip_rect` and `pop_clip_rect` test it once, nothing else changes
   and the lists are bit for bit the same (test
-  `without_a_margin_the_frames_are_unchanged`; the guard's `static_frame`,
-  `spans/` and `half/` instruction counts within their tolerance).
+  `without_a_margin_the_frames_are_unchanged`). The guard's ARMv7
+  instruction counts (2026-11-29, against the baselines): `static_frame`
+  492,741 -> 496,488 (+0.8 %, its clip pushes and pops), `half/carousel`
+  12,793,805 -> 12,851,731 (+0.5 %), the other `half/` and the `spans/`
+  benches equal or lower (`spans/game list` 10,999,746 -> 10,990,489):
+  within the guard's 1 % tolerance.
 * **Cost with a border**: no allocation; per frame, the matrix product of
   each `set_matrix` (a few multiplications). The pictures are all drawn
   scaled (by 0.959 across and 0.928 down for the default border at
