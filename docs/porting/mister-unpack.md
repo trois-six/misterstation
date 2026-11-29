@@ -503,6 +503,12 @@ the archives):
   refused with the archive untouched; a link refused; BZip2, PPMd,
   Deflate and encrypted archives (headers clear or not) refused before
   any write; the dictionary sizes read from LZMA and LZMA2 coders;
+  crafted start and encoded headers (too large a header, a 4 GiB
+  dictionary, a 1 GiB decoded header, truncated, counts past the end)
+  refused before `sevenz-rust2` reads them;
+* the member checks: a file holding another member, in every order and
+  below folders already seen (linear: each folder walked once);
+* the RAM tier's root: made 0700, made again when others can write to it;
 * the progress and error texts; the shipped `es_systems.cfg` lists zips
   only where they are launched or unpacked, by one system per shared
   folder, which has the others' slots and an explicit slot for each of
