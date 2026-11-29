@@ -357,3 +357,36 @@ fn an_element_on_a_half_pixel_rounds_the_same_in_every_frame() {
         assert_eq!(page[0].verts[0].pos, Vec2::new(31.0, 11.0));
     }
 }
+
+#[test]
+fn a_page_of_the_first_commands_holds_the_frame_s_first_commands() {
+    let list = DisplayList::new();
+    let page = |pairs: &'static [u32], hidden, limit| PageFrame {
+        spec: PageSpec {
+            key: 0,
+            layout: PageLayout::Wide,
+            camera: Vec2::default(),
+        },
+        start: 0,
+        end: 9,
+        list: &list,
+        prev: None,
+        pairs,
+        hidden,
+        limit,
+    };
+    // page commands 0..4 drawn by frame commands 0, -, 1, 2
+    let p = page(&[0, NONE, 1, 2], 0, usize::MAX);
+    assert_eq!(p.frame_head(1), Some(1));
+    assert_eq!(p.frame_head(2), Some(1));
+    assert_eq!(p.frame_head(4), Some(3));
+    assert_eq!(p.frame_head(0), None);
+    assert_eq!(p.frame_head(5), None);
+    // nothing on the screen
+    assert_eq!(page(&[NONE, NONE], 0, usize::MAX).frame_head(2), None);
+    // the frame's first command hidden: the rest moves up
+    assert_eq!(page(&[0, 1, 2], 1, usize::MAX).frame_head(3), Some(2));
+    // a frame command the page lacks before the third
+    assert_eq!(page(&[0, 1, 2], 0, 2).frame_head(3), None);
+    assert_eq!(page(&[0, 1, 2], 0, 2).frame_head(2), Some(2));
+}

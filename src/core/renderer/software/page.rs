@@ -8,9 +8,10 @@
 //! group**, recorded in page space as well (`renderer::pages`). While the
 //! camera moves:
 //!
-//! * **The page.** Once the group's page-space commands are the same in
-//!   two frames in a row (an image still loading, a text scrolling, a
-//!   storyboard keep it in software), they are drawn once, over black, by
+//! * **The page.** Once the group's first page-space commands are the
+//!   same in two frames in a row (from the first that changes, an image
+//!   fading in, a text scrolling, a storyboard, the group stays in
+//!   software over the page), they are drawn once, over black, by
 //!   the frame's own pixel loops, bands and helper thread, a chunk of rows
 //!   at a time, and turned into RGB565 with an ordered dither (the 4x4
 //!   Bayer matrix: the error is noise, not bands, and moves with the
@@ -48,7 +49,7 @@
 use super::{
     Bands, Base, DisplayList, RenderJob, SoftwareBackend, band_rows, layer_cache, prepare_list,
 };
-use crate::core::renderer::pages::{PageFrame, PageLayout, same_content};
+use crate::core::renderer::pages::{PageFrame, PageLayout, common_prefix};
 use crate::core::renderer::{Blend, Rect};
 
 /// An RGB565 page for the surface's layer ([`super::Surface::upload_page`]).
@@ -112,18 +113,28 @@ impl SoftwareBackend {
         };
         let over =
             |c: &super::ListCmd| (c.src, c.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
-        if list.video_key().is_some() || !list.cmds()[p.end..].iter().all(over) {
+        // (above the page: the whole frame from the group's first command
+        // a page may leave out)
+        if list.video_key().is_some() || !list.cmds().iter().all(over) {
             return self.page_off(true);
         }
         self.pages.idle = 0;
         let (key, layout) = (p.spec.key, p.spec.layout);
+        // the page holds the group's first commands while the frame's
+        // group starts with them
         let built = self
             .pages
             .built
             .as_ref()
-            .filter(|b| b.key == key && b.layout == layout && same_content(&b.content, p.list))
-            .map(|b| b.id);
-        if let Some(id) = built {
+            .filter(|b| b.key == key && b.layout == layout)
+            .and_then(|b| {
+                let k = b.content.cmds().len();
+                (common_prefix(&b.content, p.list) == k)
+                    .then(|| p.frame_head(k))
+                    .flatten()
+                    .map(|head| (b.id, head))
+            });
+        if let Some((id, head)) = built {
             let (x, y) = layout.offset(p.spec.camera, self.width, self.height);
             if !self.surface.show_page(id, x, y) {
                 // (still uploading)
@@ -138,18 +149,20 @@ impl SoftwareBackend {
             crate::core::perf_stats::page_shown(x, y);
             self.pages.head.cmds.clear();
             self.pages.head.verts.clear();
-            for (cmd, verts) in list.iter().take(p.end) {
+            for (cmd, verts) in list.iter().take(head) {
                 self.pages.head.push_cmd(cmd, verts);
             }
-            return p.end;
+            return head;
         }
-        // another page (or its content changed): made once its content
-        // held for two frames, when the surface can take it
-        if p.prev.is_some_and(|q| same_content(q, p.list)) && self.surface.page_free() {
+        // another page (or its content changed): made of the first
+        // commands that held for two frames, when the surface can take it
+        let held = p.prev.map_or(0, |q| common_prefix(q, p.list).min(p.limit));
+        if p.frame_head(held).is_some() && self.surface.page_free() {
             self.pages.made += 1;
             let id = self.pages.made;
             let (w, h) = layout.size(self.width, self.height);
-            let pixels = self.render_page(p.list, w, h);
+            let content = p.list.copy_prefix(held);
+            let pixels = self.render_page(&content, w, h);
             let image = PageImage {
                 id,
                 width: w.unsigned_abs(),
@@ -158,11 +171,11 @@ impl SoftwareBackend {
             };
             #[cfg(feature = "perf-stats")]
             crate::core::perf_stats::page_made(u64::from(image.width) * u64::from(image.height));
-            self.pages.built = self.surface.upload_page(image).then(|| Built {
+            self.pages.built = self.surface.upload_page(image).then_some(Built {
                 id,
                 key,
                 layout,
-                content: p.list.copy(),
+                content,
             });
         }
         self.page_off(true)

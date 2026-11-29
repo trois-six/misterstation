@@ -28,10 +28,13 @@
 //!   [`PageLayout`]), not what one frame shows.
 //!
 //! The backend ([`super::Backend::page_head`]) compares the page-space
-//! commands from frame to frame ([`same_content`]): content that does not
-//! change is rendered once into the page; a frame whose group differs from
-//! the page (an image loaded, a storyboard, a text scrolling) is drawn in
-//! software, as before.
+//! commands from frame to frame ([`common_prefix`]): the group's first
+//! commands that do not change are rendered once into the page; from the
+//! first one that changes (an image fading in as it loads, a text
+//! scrolling, a storyboard), the group is drawn in software over the page
+//! with the rest of the frame ([`PageFrame::frame_head`] tells which of
+//! the frame's commands the page holds); a frame whose group no longer
+//! starts with the page's commands is drawn in software, as before.
 //!
 //! **Free when unused**: the views ask [`super::pages_wanted`] (a
 //! thread-local the backend sets, false without a page layer) before
@@ -101,6 +104,40 @@ pub struct PageFrame<'a> {
     /// The previous frame's, when that frame recorded the same page (its
     /// key and layout).
     pub prev: Option<&'a DisplayList>,
+    /// For each command of `list`, the command of the frame's list (as
+    /// recorded, before `hidden` were dropped) drawing it, [`NONE`] where
+    /// the frame drew nothing of it.
+    pub pairs: &'a [u32],
+    /// The commands the frame's list lost at its head.
+    pub hidden: usize,
+    /// A page holds at most the first `limit` commands of `list`: the
+    /// frame drew a command of the group that the page drew nothing of
+    /// there.
+    pub limit: usize,
+}
+
+/// [`PageFrame::pairs`]: the frame drew nothing of that command.
+pub const NONE: u32 = u32::MAX;
+
+impl PageFrame<'_> {
+    /// How many of the frame's first commands a page of the first `k`
+    /// commands of [`list`](Self::list) holds, `None` when such a page
+    /// cannot replace any (`k` past [`limit`](Self::limit), nothing of
+    /// them on the screen). The frame's commands are recorded in the same
+    /// order as the page's: those of the `k` first, then the others.
+    #[must_use]
+    pub fn frame_head(&self, k: usize) -> Option<usize> {
+        if k == 0 || k > self.limit || k > self.pairs.len() {
+            return None;
+        }
+        let shown = self.pairs[..k]
+            .iter()
+            .filter(|&&f| f != NONE && f as usize >= self.hidden);
+        let (n, last) = shown.fold((0, 0), |(n, _), &f| (n + 1, f as usize - self.hidden));
+        // (every frame command before the last one the page holds is one
+        // of them: none left out)
+        (n > 0 && last + 1 == n).then_some(n)
+    }
 }
 
 /// The group being recorded.
@@ -118,6 +155,8 @@ struct Open {
     start: usize,
     /// A video key was drawn in the group: no page.
     spoiled: bool,
+    /// The page holds at most this many commands ([`PageFrame::limit`]).
+    limit: usize,
 }
 
 /// A recorded group: its spec and its commands in the frame's list.
@@ -126,6 +165,7 @@ pub(super) struct Mark {
     pub(super) spec: PageSpec,
     pub(super) start: usize,
     pub(super) end: usize,
+    pub(super) limit: usize,
 }
 
 /// The renderer's side of the camera groups (in its state).
@@ -144,6 +184,9 @@ pub(super) struct Recorder {
     /// This frame's page-space commands (`lists[cur]`) and the previous
     /// frame's.
     pub(super) lists: [DisplayList; 2],
+    /// The frame's command drawing each of this frame's page-space
+    /// commands ([`PageFrame::pairs`]; kept from a frame to the next).
+    pub(super) pairs: Vec<u32>,
     pub(super) cur: usize,
     /// The previous frame's group: its key and layout.
     pub(super) prev: Option<(u64, PageLayout)>,
@@ -182,12 +225,14 @@ impl Recorder {
             extent,
             start,
             spoiled: false,
+            limit: usize::MAX,
         };
         open.matrix = page_matrix(matrix, spec.camera);
         self.open = Some(open);
         let list = &mut self.lists[self.cur];
         list.cmds.clear();
         list.verts.clear();
+        self.pairs.clear();
     }
 
     /// Closes a group; `end`: the frame's next command.
@@ -203,6 +248,7 @@ impl Recorder {
                 spec: open.spec,
                 start: open.start,
                 end,
+                limit: open.limit,
             });
         }
     }
@@ -257,12 +303,22 @@ impl Recorder {
 
     /// Records a command drawn in the group, in page space: what the
     /// frame records with the page's matrix and scissor.
-    pub(super) fn record(&mut self, cmd: &super::Recording<'_>) {
-        let Some(open) = &self.open else {
+    /// `frame`: the frame's command it is, if the frame drew it.
+    pub(super) fn record(&mut self, cmd: &super::Recording<'_>, frame: Option<usize>) {
+        let Some(open) = &mut self.open else {
             return;
         };
-        let (m, scissor) = (open.matrix, open.scissor);
-        super::push_transformed(&mut self.lists[self.cur], &m, scissor, cmd);
+        let list = &mut self.lists[self.cur];
+        let before = list.cmds.len();
+        super::push_transformed(list, &open.matrix, open.scissor, cmd);
+        if list.cmds.len() > before {
+            self.pairs
+                .push(frame.map_or(NONE, |f| u32::try_from(f).unwrap_or(NONE)));
+        } else if frame.is_some() {
+            // (drawn by the frame, not by the page: a page holds only
+            // what comes before)
+            open.limit = open.limit.min(before);
+        }
     }
 
     /// A video key was drawn in the group: the group cannot be a page
@@ -284,6 +340,7 @@ impl Recorder {
             l.cmds.clear();
             l.verts.clear();
         }
+        self.pairs.clear();
     }
 
     /// After the frame was handed to the backend: this frame's list
@@ -333,11 +390,18 @@ const POS_EPSILON: f32 = 1.0 / 64.0;
 /// truncated moves by a pixel with the camera's fraction).
 #[must_use]
 pub fn same_content(a: &DisplayList, b: &DisplayList) -> bool {
-    a.cmds.len() == b.cmds.len()
-        && a.cmds
-            .iter()
-            .zip(&b.cmds)
-            .all(|(x, y)| same_cmd(x, a.verts(x), y, b.verts(y)))
+    a.cmds.len() == b.cmds.len() && common_prefix(a, b) == a.cmds.len()
+}
+
+/// How many first commands `a` and `b` have the same, as
+/// [`same_content`] compares them.
+#[must_use]
+pub fn common_prefix(a: &DisplayList, b: &DisplayList) -> usize {
+    a.cmds
+        .iter()
+        .zip(&b.cmds)
+        .take_while(|(x, y)| same_cmd(x, a.verts(x), y, b.verts(y)))
+        .count()
 }
 
 fn same_cmd(a: &ListCmd, va: &[Vertex], b: &ListCmd, vb: &[Vertex]) -> bool {

@@ -1417,6 +1417,20 @@ impl DisplayList {
         self.cmds.push(cmd.with_verts(span));
     }
 
+    /// A copy of the first `n` commands of the list (their textures
+    /// shared) and their vertices; no frame border, no video key.
+    #[must_use]
+    pub fn copy_prefix(&self, n: usize) -> Self {
+        let cmds = &self.cmds[..n.min(self.cmds.len())];
+        let end = cmds.last().map_or(0, |c| c.verts.end as usize);
+        Self {
+            cmds: cmds.to_vec(),
+            verts: self.verts[..end].to_vec(),
+            frame_border: None,
+            video_key: None,
+        }
+    }
+
     /// A copy of the list: its commands (their textures shared), vertices
     /// and frame border; no video key.
     #[must_use]
@@ -2341,15 +2355,16 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
             dst,
             smooth: s.smooth,
         };
+        let before = s.list.cmds.len();
+        if !s.scissor.is_empty() {
+            push_transformed(&mut s.list, &s.matrix, s.scissor, &cmd);
+        }
         // MiSTer's menu core: the camera group's command in page space
         // (also when the frame's scissor leaves nothing of it)
         if s.pages.recording() && !s.offscreen {
-            s.pages.record(&cmd);
+            let frame = (s.list.cmds.len() > before).then_some(before);
+            s.pages.record(&cmd, frame);
         }
-        if s.scissor.is_empty() {
-            return;
-        }
-        push_transformed(&mut s.list, &s.matrix, s.scissor, &cmd);
     });
 }
 
@@ -2480,10 +2495,11 @@ pub fn swap_buffers() -> Swap {
     let allowed = BACKGROUND_ALLOWED.replace(false);
     // MiSTer's menu core: the camera group shown by the FPGA as a page
     // (see `pages`)
-    let (mark, lists, cur, prev_page) = with(|s| {
+    let (mark, lists, pairs, cur, prev_page) = with(|s| {
         (
             s.pages.mark,
             std::mem::take(&mut s.pages.lists),
+            std::mem::take(&mut s.pages.pairs),
             s.pages.cur,
             s.pages.prev,
         )
@@ -2496,6 +2512,9 @@ pub fn swap_buffers() -> Swap {
             end: m.end - hidden,
             list: &lists[cur],
             prev: (prev_page == Some((m.spec.key, m.spec.layout))).then(|| &lists[cur ^ 1]),
+            pairs: &pairs,
+            hidden,
+            limit: m.limit,
         });
     let paged = backend.page_head(&list, page.as_ref(), allowed);
     list.drop_head(paged);
@@ -2519,6 +2538,7 @@ pub fn swap_buffers() -> Swap {
         s.prev = list;
         s.backend = Some(backend);
         s.pages.lists = lists;
+        s.pages.pairs = pairs;
         s.pages.next_frame();
         s.clip_stack.clear();
         s.scissor = scissor_of(None, s.viewport);

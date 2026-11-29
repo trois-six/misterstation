@@ -529,11 +529,63 @@ fn a_blend_reading_the_destination_over_the_page_keeps_the_frames_in_software() 
     assert_eq!(got.shown.borrow().uploads, 0);
 }
 
-#[test]
-fn a_group_whose_content_changes_stays_in_software() {
-    let _lock = crate::core::test_lock::lock();
+/// The slide's frames with a new translucent image in every system's
+/// extras at every frame (a video's pictures, an image fading in), on
+/// `screen`: what was shown, with the page under it.
+fn changing(screen: &Screen) -> Vec<(Vec<u32>, bool)> {
     let mut scene = Scene::new();
     let mut rng = Rng(7);
+    renderer::init(
+        Geometry {
+            window_width: W,
+            window_height: H,
+            screen_width: W,
+            screen_height: H,
+            screen_offset_x: 0,
+            screen_offset_y: 0,
+            screen_rotate: 0,
+        },
+        Box::new(SoftwareBackend::new(W, H, Box::new(screen.clone()))),
+    );
+    let mut out = Vec::new();
+    for &(cam, moving) in &slide() {
+        scene.image = texture(&mut rng, 40, 30, false);
+        frame(&scene, cam, moving, false, OVER);
+        out.push(screen_of(&screen.shown));
+    }
+    drop(renderer::deinit());
+    out
+}
+
+#[test]
+fn a_group_whose_content_changes_keeps_a_page_of_what_holds() {
+    let _lock = crate::core::test_lock::lock();
+    let want = changing(&Screen::new(false, 0));
+    let screen = Screen::new(true, 0);
+    let got = changing(&screen);
+    // the first system's background holds (the first commands of the
+    // group): the page is made of it alone, the rest of the group drawn
+    // over it
+    assert_eq!(screen.shown.borrow().uploads, 1);
+    assert!(got.iter().filter(|s| s.1).count() >= 8);
+    for (i, ((frame, paged), (want, _))) in got.iter().zip(&want).enumerate() {
+        if *paged {
+            let (worst, _) = diff(frame, want);
+            assert!(
+                worst[0] <= 11 && worst[1] <= 7 && worst[2] <= 11,
+                "frame {i}: {worst:?}"
+            );
+        } else {
+            assert!(frame == want, "frame {i} differs");
+        }
+    }
+}
+
+#[test]
+fn a_group_whose_first_command_changes_stays_in_software() {
+    let _lock = crate::core::test_lock::lock();
+    let mut scene = Scene::new();
+    let mut rng = Rng(9);
     let screen = Screen::new(true, 0);
     renderer::init(
         Geometry {
@@ -548,8 +600,8 @@ fn a_group_whose_content_changes_stays_in_software() {
         Box::new(SoftwareBackend::new(W, H, Box::new(screen.clone()))),
     );
     for &(cam, moving) in &slide() {
-        // a new image every frame (a video's pictures, an image loading)
-        scene.image = texture(&mut rng, 40, 30, false);
+        // a new background every frame: nothing holds
+        scene.backgrounds[2] = texture(&mut rng, 48, 32, true);
         frame(&scene, cam, moving, false, OVER);
         assert!(screen.shown.borrow_mut().placement.take().is_none());
     }
