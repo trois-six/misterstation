@@ -502,6 +502,9 @@ msgstr "SCANNING BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Searching for devices..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "UPDATE AVAILABLE"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "WRITE AN NFC TAG FOR THIS GAME"
 

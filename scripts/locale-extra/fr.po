@@ -1909,6 +1909,14 @@ msgid "UPDATES AVAILABLE"
 msgstr "MISES À JOUR DISPONIBLES"
 
 # machine translation, to review
+msgid "CHECK FOR UPDATES AUTOMATICALLY"
+msgstr "VÉRIFIER LES MISES À JOUR AUTOMATIQUEMENT"
+
+# machine translation, to review
+msgid "AFTER STARTING, THEN EVERY 24 HOURS. NOTHING IS DOWNLOADED"
+msgstr "AU DÉMARRAGE, PUIS TOUTES LES 24 HEURES. RIEN N'EST TÉLÉCHARGÉ"
+
+# machine translation, to review
 msgid "MISTER IS UP TO DATE"
 msgstr "MISTER EST À JOUR"
 
@@ -3802,6 +3810,10 @@ msgstr "APPUYEZ ENSEMBLE SUR 4 BOUTONS AU PLUS DE '{}' OU TOUCHES D'UN CLAVIER, 
 # machine translation, to review
 msgid "PRESS UP TO 4 BUTTONS ON '{}' TOGETHER, THEN RELEASE THEM.\nESCAPE CLEARS. ANOTHER CONTROLLER CANCELS."
 msgstr "APPUYEZ ENSEMBLE SUR 4 BOUTONS AU PLUS DE '{}', PUIS RELÂCHEZ-LES.\nÉCHAP EFFACE. UNE AUTRE MANETTE ANNULE."
+
+# machine translation, to review
+msgid "{} DATABASES"
+msgstr "{} BASES DE DONNÉES"
 
 # machine translation, to review
 msgid "REMAPS SAVED"

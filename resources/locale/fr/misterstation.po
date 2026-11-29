@@ -590,6 +590,9 @@ msgstr "DÉCOUVERTE BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Recherche de manettes..."
 
+msgid "UPDATE AVAILABLE"
+msgstr "MISE À JOUR DISPONIBLE"
+
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
@@ -6163,6 +6166,12 @@ msgstr "{} DISPONIBLE, ABSENT DE CETTE VERSION"
 msgid "UPDATE STARTED"
 msgstr "MISE À JOUR LANCÉE"
 
+msgid "CHECK FOR UPDATES AUTOMATICALLY"
+msgstr "VÉRIFIER LES MISES À JOUR AUTOMATIQUEMENT"
+
+msgid "AFTER STARTING, THEN EVERY 24 HOURS. NOTHING IS DOWNLOADED"
+msgstr "AU DÉMARRAGE, PUIS TOUTES LES 24 HEURES. RIEN N'EST TÉLÉCHARGÉ"
+
 msgid "MISTER IS UP TO DATE"
 msgstr "MISTER EST À JOUR"
 
@@ -6464,6 +6473,9 @@ msgstr "PISTOLET SINDEN : PILOTE DE CAMÉRA CHARGÉ"
 
 msgid "SINDEN LIGHTGUN: DRIVER INSTALLED"
 msgstr "PISTOLET SINDEN : PILOTE INSTALLÉ"
+
+msgid "{} DATABASES"
+msgstr "{} BASES DE DONNÉES"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

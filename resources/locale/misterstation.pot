@@ -524,6 +524,9 @@ msgstr ""
 msgid "Searching for devices..."
 msgstr ""
 
+msgid "UPDATE AVAILABLE"
+msgstr ""
+
 msgid "ZAPAROO"
 msgstr ""
 
@@ -5852,6 +5855,12 @@ msgstr ""
 msgid "UPDATE STARTED"
 msgstr ""
 
+msgid "CHECK FOR UPDATES AUTOMATICALLY"
+msgstr ""
+
+msgid "AFTER STARTING, THEN EVERY 24 HOURS. NOTHING IS DOWNLOADED"
+msgstr ""
+
 msgid "MISTER IS UP TO DATE"
 msgstr ""
 
@@ -6123,6 +6132,9 @@ msgid "SINDEN LIGHTGUN: CAMERA DRIVER LOADED"
 msgstr ""
 
 msgid "SINDEN LIGHTGUN: DRIVER INSTALLED"
+msgstr ""
+
+msgid "{} DATABASES"
 msgstr ""
 
 msgid "Load latest savestate on game launch and save state when exiting game."

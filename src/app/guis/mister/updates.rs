@@ -479,6 +479,7 @@ pub fn open_with(title: &str, backend: Arc<dyn UpdatesBackend>) {
             }
         }
     });
+    take_auto_check_report();
     let load = backend.clone();
     // the main menu's UPDATES & DOWNLOADS also offers the downloads
     let downloads = title == tr("UPDATES & DOWNLOADS");
@@ -574,6 +575,7 @@ fn build(
     } else {
         linux_rows(s, backend, &overview.linux_version, "", running.is_none());
     }
+    add_auto_check_switch(s);
 
     s.add_group(tr("DATABASES"));
     let optional = tr("ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY");
@@ -688,6 +690,31 @@ fn start(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Overview>, job: Job)
         }
         Err(e) => system_screen::message_fmt(tr("COULD NOT START:\n{}"), &e),
     }
+}
+
+/// The automatic check for updates' switch (Batocera's CHECK FOR UPDATES,
+/// `updates.enabled`; named apart from the manual CHECK FOR UPDATES above
+/// it), applied when the menu closes.
+fn add_auto_check_switch(s: &mut GuiSettings) {
+    s.add_switch(
+        tr("CHECK FOR UPDATES AUTOMATICALLY"),
+        tr("AFTER STARTING, THEN EVERY 24 HOURS. NOTHING IS DOWNLOADED"),
+        crate::app::update_check::SETTING,
+        false,
+        Some(std::rc::Rc::new(crate::app::update_check::setting_changed)),
+    );
+}
+
+/// The last automatic check's report, shown as a manual check's when no
+/// job runs.
+fn take_auto_check_report() {
+    with_state(|s| {
+        if s.running.is_none()
+            && let Some(report) = update::auto_check::take_report()
+        {
+            s.check = Some(Ok(report));
+        }
+    });
 }
 
 /// A check or an update ended (GUI thread).
@@ -1347,6 +1374,7 @@ mod tests {
                 "CHECK FOR UPDATES",
                 "START UPDATE",
                 "START LOCAL MEDIA UPDATE",
+                "CHECK FOR UPDATES AUTOMATICALLY",
                 "OPTIONAL DATABASES",
                 "DISTRIBUTION_MISTER",
                 "JTCORES"
@@ -1375,6 +1403,42 @@ mod tests {
             row(&gui, "LINUX UPDATE")[1],
             "261001 AVAILABLE, OFFERED AFTER START UPDATE"
         );
+        reset();
+    }
+
+    /// The automatic check's switch, on by default, and its last report
+    /// shown when the screen opens (feature Y12).
+    #[test]
+    fn the_automatic_check_shows_its_switch_and_report() {
+        use crate::app::mister::system::update::auto_check;
+        let _env = Env::new();
+        reset();
+        auto_check::set_report_for_tests(Some(CheckReport {
+            dbs: vec![
+                ("distribution_mister".into(), DbState::UpToDate),
+                (
+                    "jtcores".into(),
+                    DbState::UpdateAvailable { changed_files: 2 },
+                ),
+            ],
+            linux: None,
+        }));
+        let f = Arc::new(FakeUpdates::default());
+        open_with("UPDATES", f.clone());
+        let gui = wait_for_menu("UPDATES");
+        assert_eq!(row(&gui, "CHECK FOR UPDATES")[1], "UPDATES AVAILABLE");
+        assert_eq!(value(&gui, "JTCORES"), "2 FILES TO UPDATE");
+        assert_eq!(value(&gui, "DISTRIBUTION_MISTER"), "UP TO DATE");
+        assert!(f.jobs.lock().unwrap().is_empty(), "no check started");
+        assert_eq!(auto_check::take_report(), None, "taken by the screen");
+        let switch = row_component(&gui, "CHECK FOR UPDATES AUTOMATICALLY");
+        let on = switch
+            .borrow()
+            .as_any()
+            .downcast_ref::<crate::core::components::switch_component::SwitchComponent>()
+            .expect("a switch")
+            .get_state();
+        assert!(on, "on by default");
         reset();
     }
 

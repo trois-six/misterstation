@@ -1224,7 +1224,13 @@ fn open_updates_settings() {
         s.add_group(tr("SOFTWARE UPDATES"));
 
         // Enable updates
-        s.add_switch(tr("CHECK FOR UPDATES"), "", "updates.enabled", false, None);
+        s.add_switch(
+            tr("CHECK FOR UPDATES"),
+            "",
+            crate::app::update_check::SETTING,
+            false,
+            Some(Rc::new(crate::app::update_check::setting_changed)),
+        );
 
         let mut updates_type = system_conf::get("updates.type");
         if updates_type != BETA_NAME {
