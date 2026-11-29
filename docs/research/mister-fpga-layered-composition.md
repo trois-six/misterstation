@@ -4,14 +4,14 @@ title: "A layered composition in the MiSTer's FPGA"
 description: "Whether the menu core can make MiSTerStation's UI run at 30 frames a second at native 1920x1080 by composing views as layers at scanout (pages moved by a camera, sprites, affine sprites), which HPS-FPGA and memory paths it can use, the per-scanline DDR budget of each option, the FPGA resources, the software side, the frame rate per theme and screen at each stage (measured by the stage 0 census of the 24 sweep themes), what stays impossible and why, the staged plan and the owner's decisions."
 tags: [research, mister, fpga, compositor, layers, sprites, bandwidth, de10-nano, renderer, 1080p, roadmap, census]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T18:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:45:09Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.1 measurements, §3.3 composition, §3.4 blitter not planned, §3.5 memory sharing)" }
   - { id: bgl, resource: mister-fpga-background-layer.md, title: "A background layer composed by the MiSTer's FPGA (element classes, bandwidth, one-pass alpha, the prototype, step 0's board measurements)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, even pacing, half-size motion frames, video key)" }
   - { id: backend-notes, resource: ../porting/backend-native.md, title: "Native platform backend notes (dirty rectangles, layer cache, kept sources, idle screens and what a Hypermax frame costs)" }
   - { id: decisions, resource: decisions.md, title: "Owner's decisions (FPGA composition of RetroPie themes, the background layer, ambient animations)" }
-  - { id: campaign, resource: ".claude/handoff/review2/perf-1080p-data/final-2026-11-21 (not in the repository)", title: "Board campaign of 2026-11-21 and its follow-ups (frun.sh, fan.py, tables-main.md, tables-post.md): per theme carousel, list, menu, transitions, still screens" }
+  - { id: campaign, resource: "board campaign notes of 2026-11-21 (not published)", title: "Board campaign of 2026-11-21 and its follow-ups (frun.sh, fan.py, tables-main.md, tables-post.md): per theme carousel, list, menu, transitions, still screens" }
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/223ced7/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.2 (private repository, not published yet)" }
   - { id: design, resource: "https://github.com/trois-six/misterstation-menu/blob/223ced7/docs/design.md", title: "MiSTerStation menu core: design (clocks, ports, line fetching, 853 MB/s cap, build results, timing)" }
   - { id: fit, resource: "https://github.com/trois-six/misterstation-menu/tree/223ced7", title: "MiSTerStation menu core: Quartus 17.0.2 fitter report of the 2026-11-14 build (output_files/menu.fit.rpt, kept locally), resources by entity" }

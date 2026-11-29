@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:45:09Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -27,7 +27,7 @@ sources:
   - { id: release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (updateboot, linux.img)" }
   - { id: main-fpga, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/fpga_io.cpp", title: "Main_MiSTer fpga_io.cpp (app_restart, reboot)" }
   - { id: sinden-cores, resource: "https://github.com/trois-six/misterstation-sinden-cores/blob/main/README.md", title: "misterstation-sinden-cores README (the Sinden cores database)" }
-  - { id: sinden-releasing, resource: "https://github.com/trois-six/sinden-driver/blob/master/docs/releasing.md", title: "sinden-driver (private): releasing, driver.lock (docs/releasing.md)" }
+  - { id: sinden-releasing, resource: "https://github.com/trois-six/sinden-ui/blob/master/driver.lock", title: "sinden-ui driver.lock (the driver's released binaries)" }
   - { id: bato-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (START LOCAL MEDIA UPDATE)" }
   - { id: bato-api, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ApiSystem.cpp", title: "Batocera ApiSystem.cpp (canLocalUpdate, updateSystem)" }
   - { id: bato-upgrade, resource: "https://github.com/batocera-linux/batocera.linux/blob/8a4f764a8259955a06e1b3028a4a497e9f8f82e2/package/batocera/core/batocera-scripts/scripts/batocera-upgrade", title: "batocera-upgrade (--check-media-upgrade, --media-upgrade)" }
@@ -1211,7 +1211,7 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
 [^release]: MiSTer Linux release 260912 (updateboot, linux.img)
 [^main-fpga]: Main_MiSTer fpga_io.cpp (app_restart, reboot)
 [^sinden-cores]: misterstation-sinden-cores README (the Sinden cores database)
-[^sinden-releasing]: sinden-driver (private): releasing, driver.lock (docs/releasing.md)
+[^sinden-releasing]: sinden-ui driver.lock (the driver's released binaries)
 [^bato-menu]: Batocera GuiMenu.cpp (START LOCAL MEDIA UPDATE)
 [^bato-api]: Batocera ApiSystem.cpp (canLocalUpdate, updateSystem)
 [^bato-upgrade]: batocera-upgrade (--check-media-upgrade, --media-upgrade)

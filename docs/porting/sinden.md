@@ -4,13 +4,10 @@ title: "Sinden light gun driver"
 description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the Sinden without its driver or camera modules (air-gapped: disabled, one warning, a fetch tried once per plug), the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:45:09Z }
 sources:
-  - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
-  - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
-  - { id: spec-config, resource: ../research/sinden/05-configuration.md, title: "Sinden specification, part 05: configuration" }
-  - { id: service, resource: https://github.com/trois-six/sinden-driver/blob/master/docs/service.md, title: "sinden-driver (private): service and control API (docs/service.md)" }
-  - { id: releasing, resource: https://github.com/trois-six/sinden-driver/blob/master/docs/releasing.md, title: "sinden-driver (private): releasing, driver.lock (docs/releasing.md)" }
+  - { id: service, resource: https://github.com/trois-six/sinden-ui/blob/master/README.md, title: "sinden-ui README (the driver's service and its configuration)" }
+  - { id: releasing, resource: https://github.com/trois-six/sinden-ui/blob/master/driver.lock, title: "sinden-ui driver.lock (the driver's released binaries)" }
   - { id: main-input, resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp, title: "Main_MiSTer input.cpp (Sinden USB identifiers)" }
   - { id: batocera-input, resource: batocera-input.md, title: "Batocera input porting notes (gun manager, Sinden border)" }
   - { id: decisions, resource: ../research/decisions.md, title: "Decisions (the Sinden light gun driver, 2026-11-26)" }
@@ -27,24 +24,18 @@ runs Sinden's own driver (a Mono program); MiSTerStation runs the
 `sinden-driver` program, so a MiSTer needs neither Mono nor Main_MiSTer's
 scripts.
 
-Not part of ES. The driver is the owner's private repository
-`sinden-driver`, written from the specification in
-`docs/research/sinden/`[^spec]; its binaries are published on
-`trois-six/sinden-ui`, public since 2026-11-26[^releasing]. Until
+Not part of ES. The driver's source is not public; its binaries are
+published on `trois-six/sinden-ui`, public since 2026-11-26[^releasing]. Until
 2026-11-26 MiSTerStation linked it as a crate (feature `sinden`, a
 placeholder package and a path override); **the owner's decision of 2026-11-26**[^decisions] is to run
 its program as a child process instead, so contributors need no private
 access and no build flag, and every build has the Sinden support (it
 costs nothing without a gun).
 
-## Provenance and the handshake
+## The handshake
 
-The specification was derived from analysis of the official Sinden
-driver, for interoperability with the user's own hardware. It describes
-behavior, protocols and formats, and the driver was written from it
-alone. The gun only answers a driver that knows two constant ASCII
-strings of the handshake[^spec-serial]: the driver's program carries
-them; MiSTerStation never names them.
+The gun only answers a driver that knows its handshake: the driver's
+program carries it; MiSTerStation never names it.
 
 ## Joystick mode only
 
@@ -76,7 +67,7 @@ still reads the gun's mouse node for the pointer.
 `~/.emulationstation/sinden/sinden.config` (`core::sinden::config_path`,
 the driver's `--config`), in the format of Sinden's
 `LightgunMono.exe.config`, so the user's existing file can be copied as
-is; every key of part 05 is read by the driver[^spec-config], `...P2`
+is; every key of Sinden's file is read by the driver[^service], `...P2`
 keys for the second gun. The driver creates it, empty, when it is
 missing. MiSTerStation never writes it itself: SINDEN GUN SETTINGS
 change it through the driver's `set_config` ([input
@@ -608,11 +599,8 @@ without the network (the commands run over ssh by the integrator):
 * `get_config` with `--set`: the values reported are taken to be the
   forced ones (`Joystick` 1).
 
-[^spec]: Sinden Lightgun driver specification
-[^spec-serial]: Sinden specification, part 01: serial protocol
-[^spec-config]: Sinden specification, part 05: configuration
-[^service]: sinden-driver (private): service and control API (docs/service.md)
-[^releasing]: sinden-driver (private): releasing, driver.lock (docs/releasing.md)
+[^service]: sinden-ui README (the driver's service and its configuration)
+[^releasing]: sinden-ui driver.lock (the driver's released binaries)
 [^main-input]: Main_MiSTer input.cpp (Sinden USB identifiers)
 [^batocera-input]: Batocera input porting notes (gun manager, Sinden border)
 [^decisions]: Decisions (the Sinden light gun driver, 2026-11-26)

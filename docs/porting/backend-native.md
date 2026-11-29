@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:45:09Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1802,8 +1802,8 @@ unchanged within the noise (their phases move by up to 20 % between
 passes of the same binary). The absolute frame times are higher than the
 campaign of 2026-11-25 (one Sinden): with two guns the driver keeps a core
 18 to 38 % busy while MiSTerStation sleeps, and the frames share the two
-cores with it. Runs: `.claude/handoff/review2/perf-1080p-data/final-2026-11-21/runs/hm-*`
-(not in the repository).
+cores with it. Runs: the `hm-*` runs of the board campaign notes (not
+published).
 
 ### Kept sources of turned images (2026-11-27)
 
