@@ -225,6 +225,12 @@ package-mister rbf="" version=`git describe --tags --always --dirty` binary=(env
 package-pi version=`git describe --tags --always --dirty` binary=(env("CARGO_TARGET_DIR", "target") / aarch64 / "release/misterstation"):
     scripts/package-release.sh pi "{{binary}}" dist/misterstation-pi-{{version}}.tar.gz
 
+# Both binaries link FFmpeg statically under the LGPL 2.1: its exact
+# source goes with each release (LICENSES/FFmpeg.txt).
+[doc("Copy the pinned FFmpeg source tarball (and its .sha256) to dist/, a release asset")]
+ffmpeg-source:
+    scripts/build-ffmpeg.sh --source dist
+
 # What the release workflow runs, in one go (no draft release), the
 # binaries embedding the real commit.
 [doc("Locally, the whole release: verify, optional features, MSRV, binaries, tarballs")]
@@ -239,6 +245,7 @@ release rbf="":
     version=$(git describe --tags --always --dirty)
     just package-mister "{{rbf}}" "$version" target/verify-armv7/{{armv7}}/release/misterstation
     just package-pi "$version" target/verify-aarch64/{{aarch64}}/release/misterstation
+    just ffmpeg-source
 
 _ffmpeg-armv7:
     [ -n "${FFMPEG_DIR:-}" ] || [ -f target/ffmpeg/{{armv7}}/lib/libavcodec.a ] || ZIG="$CARGO_ZIGBUILD_ZIG_PATH" scripts/build-ffmpeg-armv7.sh

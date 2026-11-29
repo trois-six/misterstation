@@ -28,6 +28,13 @@
 # Requirements: curl, make, a POSIX shell, python-zig (or ZIG=<zig binary>)
 # and llvm-nm. No network access is needed when the tarball is already in
 # target/ffmpeg/.
+#
+# Usage: scripts/build-ffmpeg.sh --source [dir]
+#   only fetches the source tarball into target/ffmpeg/ (unless it is
+#   there), checks its SHA-256 and, when dir is given, copies it there
+#   with a <tarball>.sha256 file: the release workflow attaches it to the
+#   release (the LGPL's corresponding source, see LICENSES/FFmpeg.txt).
+#   Prints the tarball's path.
 set -eu
 
 FFMPEG_VERSION=9.0.2
@@ -35,9 +42,34 @@ FFMPEG_SHA256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
 
 if [ $# -lt 1 ]; then
   echo "usage: $0 <armv7-unknown-linux-musleabihf|aarch64-unknown-linux-gnu> [prefix]" >&2
+  echo "       $0 --source [dir]" >&2
   exit 2
 fi
 target=$1
+
+# The pinned source tarball in $work, downloaded once, checked every time.
+fetch_source() {
+  mkdir -p "$work"
+  tarball=$work/ffmpeg-$FFMPEG_VERSION.tar.xz
+  if [ ! -f "$tarball" ]; then
+    curl -sSfL -o "$tarball.part" "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
+    mv "$tarball.part" "$tarball"
+  fi
+  echo "$FFMPEG_SHA256  $tarball" | sha256sum -c - >&2
+}
+
+if [ "$target" = --source ]; then
+  cd "$(dirname "$0")/.."
+  work=$(pwd)/target/ffmpeg
+  fetch_source
+  if [ -n "${2:-}" ]; then
+    mkdir -p "$2"
+    cp "$tarball" "$2/"
+    (cd "$2" && sha256sum "ffmpeg-$FFMPEG_VERSION.tar.xz" >"ffmpeg-$FFMPEG_VERSION.tar.xz.sha256")
+  fi
+  echo "$tarball"
+  exit 0
+fi
 
 # zig's driver takes the subcommand first: the wrappers below make it look
 # like plain cc / ar / ranlib commands to configure. The CPU is set in the
@@ -72,13 +104,8 @@ zig=${ZIG:-python-zig}
 nm=${NM:-llvm-nm}
 jobs=${JOBS:-$(nproc 2>/dev/null || echo 4)}
 
-mkdir -p "$work" "$prefix"
-tarball=$work/ffmpeg-$FFMPEG_VERSION.tar.xz
-if [ ! -f "$tarball" ]; then
-  curl -sSfL -o "$tarball.part" "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
-  mv "$tarball.part" "$tarball"
-fi
-echo "$FFMPEG_SHA256  $tarball" | sha256sum -c -
+mkdir -p "$prefix"
+fetch_source
 
 build=$work/build-$target
 src=$build/ffmpeg-$FFMPEG_VERSION
