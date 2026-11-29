@@ -389,6 +389,10 @@ pub struct SystemView {
     fade_flags: Vec<bool>,
     /// Batocera (I8): a mouse press on the carousel.
     carousel_press: mouse::CarouselPress,
+    /// MiSTer's menu core (not in ES): the move playing in animation slot
+    /// 0 slides the extras (its style is `slide`): their lowest ones are
+    /// a camera group (`extras_page`).
+    extras_slide: bool,
 }
 
 impl SystemView {
@@ -423,6 +427,7 @@ impl SystemView {
             carousel_transition_speed: 500.0,
             extras_fade_move: Rc::new(Cell::new(0.0)),
             extras_fade_old_cursor: Rc::new(Cell::new(-1)),
+            extras_slide: false,
             last_cursor: 0,
             extras_kept: -1,
             extras_transition_done: Rc::new(Cell::new(false)),
@@ -1443,7 +1448,18 @@ impl SystemView {
         // Adding texture loading buffers depending on scrolling speed and status
         let buffer_index = (self.get_scrolling_velocity() + 1) as usize;
 
-        renderer::push_clip_rect(Vec2i::new(0, 0), Vec2i::new(size.x as i32, size.y as i32));
+        // (MiSTer's menu core: the view's area moves with a camera that
+        // slides the views, see `renderer::pages`)
+        let area = Vec2i::new(size.x as i32, size.y as i32);
+        let at = trans.translation();
+        renderer::push_clip_rect_at(Vec2i::new(0, 0), area, Vec2::new(at.x, at.y), area);
+        // MiSTer's menu core: the lowest extras slide with the camera
+        let page = (lower == f32::from(i16::MIN))
+            .then(|| self.extras_page(trans, extras_cam_offset, self.carousel_horizontal()))
+            .flatten();
+        if let Some(spec) = page {
+            renderer::begin_page_group(spec);
+        }
 
         let mut i = extras_center + LOGO_BUFFERS_LEFT[buffer_index];
         while i <= extras_center + LOGO_BUFFERS_RIGHT[buffer_index] {
@@ -1474,12 +1490,12 @@ impl SystemView {
                     ));
                 }
 
-                renderer::push_clip_rect(
-                    Vec2i::new(
-                        extras_trans.translation().x as i32,
-                        extras_trans.translation().y as i32,
-                    ),
-                    Vec2i::new(size.x as i32, size.y as i32),
+                let at = extras_trans.translation();
+                renderer::push_clip_rect_at(
+                    Vec2i::new(at.x as i32, at.y as i32),
+                    area,
+                    Vec2::new(at.x, at.y),
+                    area,
                 );
                 let data = &self.list.entries[index as usize].data;
                 for extra in &data.background_extras {
@@ -1492,7 +1508,64 @@ impl SystemView {
             }
             i += 1;
         }
+        if page.is_some() {
+            renderer::end_page_group();
+        }
         renderer::pop_clip_rect();
+    }
+
+    /// The carousel moves horizontally (and so do the extras of ES's
+    /// system view).
+    fn carousel_horizontal(&self) -> bool {
+        matches!(
+            self.carousel.r#type,
+            CarouselType::Horizontal | CarouselType::HorizontalWheel
+        )
+    }
+
+    /// MiSTer's menu core (not in ES; stage A of the FPGA layered
+    /// composition, see `renderer::pages`): while the extras slide (the
+    /// move's style is `slide`, its animation playing), the camera group
+    /// of their lowest ones: a page of the two systems the camera moves
+    /// between (`cam`'s floor and the next), side by side or stacked, the
+    /// screen at `cam`'s fraction of the way. Only for a view covering
+    /// the screen at its place (not while the views slide: their own
+    /// group holds it), when the renderer can show pages.
+    fn extras_page(
+        &self,
+        trans: &Transform,
+        cam: f32,
+        horizontal: bool,
+    ) -> Option<renderer::PageSpec> {
+        if !self.extras_slide || !self.base.is_animation_playing(0) || !renderer::pages_wanted() {
+            return None;
+        }
+        let at = trans.translation();
+        let size = self.base.size();
+        let n = self.list.entries.len() as i32;
+        if at.x != 0.0
+            || at.y != 0.0
+            || size.x != renderer::get_screen_width() as f32
+            || size.y != renderer::get_screen_height() as f32
+            || n < 2
+        {
+            return None;
+        }
+        let first = math::floor(cam);
+        let a = (first as i32).rem_euclid(n);
+        let b = (a + 1).rem_euclid(n);
+        let f = cam - first;
+        let (layout, camera) = if horizontal {
+            (renderer::PageLayout::Wide, Vec2::new(f * size.x, 0.0))
+        } else {
+            (renderer::PageLayout::Tall, Vec2::new(0.0, f * size.y))
+        };
+        Some(renderer::PageSpec {
+            // (the system view's extras of systems `a` and `b`)
+            key: 1 << 56 | u64::from(horizontal) << 48 | (a as u64) << 24 | b as u64,
+            layout,
+            camera,
+        })
     }
 
     fn render_fade(&mut self, trans: &Transform) {
@@ -1636,7 +1709,11 @@ impl SystemView {
         );
         let in_band = |z: f32| z >= lower && z < upper;
 
-        renderer::push_clip_rect(Vec2i::new(0, 0), Vec2i::new(size.x as i32, size.y as i32));
+        // (MiSTer's menu core: the view's area moves with a camera that
+        // slides the views, see `renderer::pages`)
+        let area = Vec2i::new(size.x as i32, size.y as i32);
+        let at = trans.translation();
+        renderer::push_clip_rect_at(Vec2i::new(0, 0), area, Vec2::new(at.x, at.y), area);
 
         // the cross-fade: which of the new system's extras are its own
         // (`paths` / `values`), drawn fading in below
@@ -1698,6 +1775,22 @@ impl SystemView {
             renderer::pop_clip_rect();
         }
 
+        // MiSTer's menu core: the lowest extras slide with the camera, when
+        // none of the systems shown keeps an extra in place (`static`)
+        let statics = (min..=max).any(|i| {
+            let data = &self.list.entries[i.rem_euclid(n.max(1)) as usize].data;
+            data.background_extras
+                .iter()
+                .zip(&data.extra_info)
+                .any(|(extra, info)| info.is_static && in_band(extra.borrow().get_z_index()))
+        });
+        let page = (lower == f32::from(i16::MIN) && fade == 0.0 && !statics)
+            .then(|| self.extras_page(trans, cam, self.extra_transition_horizontal))
+            .flatten();
+        if let Some(spec) = page {
+            renderer::begin_page_group(spec);
+        }
+        let whole = Vec2i::new(math::round(size.x) as i32, math::round(size.y) as i32);
         for i in min..=max {
             let index = i.rem_euclid(n.max(1));
             if fade != 0.0 && (index == old || index != cursor) {
@@ -1727,9 +1820,13 @@ impl SystemView {
                 continue;
             }
             let at = extras_trans.translation();
-            renderer::push_clip_rect(
+            // (in the page, the system's whole screen: Batocera cuts the
+            // clip at the screen's edge)
+            renderer::push_clip_rect_at(
                 Vec2i::new(math::round(at.x) as i32, math::round(at.y) as i32),
                 Vec2i::new(math::round(clip.x) as i32, math::round(clip.y) as i32),
+                Vec2::new(at.x, at.y),
+                whole,
             );
 
             let data = &self.list.entries[index as usize].data;
@@ -1821,6 +1918,9 @@ impl SystemView {
             }
 
             renderer::pop_clip_rect();
+        }
+        if page.is_some() {
+            renderer::end_page_group();
         }
 
         renderer::pop_clip_rect();
@@ -2014,6 +2114,7 @@ impl IListComponent for SystemView {
             system_view_transition_style(&self.extra_transition)
         };
         let go_fast = transition_style == "instant";
+        self.extras_slide = transition_style == "slide";
         let info_start_opacity = f32::from(self.system_info.borrow().get_opacity()) / 255.0;
 
         let info = self.system_info.clone();
@@ -2896,6 +2997,69 @@ mod tests {
         v.update(2000);
         v.update(300);
         assert_eq!(v.system_info().borrow().get_opacity(), 255);
+    }
+
+    #[test]
+    fn the_lowest_extras_of_a_slide_are_a_camera_group() {
+        use crate::core::renderer::{PageLayout, pages::spy};
+        let env = setup();
+        settings::set_string("TransitionStyle", "slide");
+        settings::set_bool("AsyncImages", false);
+        for (system, games) in [
+            ("nes", &["a.nes", "b.nes"][..]),
+            ("snes", &["c.nes"]),
+            ("retropie", &["d.nes"]),
+        ] {
+            env.write(
+                &format!("{system}/theme.xml"),
+                &theme("<type>horizontal</type>"),
+            );
+            write_png(&env, &format!("{system}/bg.png"), 4, 4);
+            write_png(&env, &format!("{system}/fg.png"), 4, 4);
+            add_system(&env, system, games);
+        }
+        // (the view takes the screen's size)
+        let groups = spy::install(1280, 720);
+        let mut v = SystemView::new();
+        v.on_show();
+        let config = keyboard();
+        let frame = |v: &mut SystemView| {
+            v.render(&Transform::IDENTITY);
+            renderer::swap_buffers();
+            groups.borrow_mut().pop().unwrap()
+        };
+        // still: none
+        assert!(frame(&mut v).is_none());
+        assert!(v.input(&config, key("right", 1)));
+        v.input(&config, key("right", 0));
+        v.update(250);
+        // systems 0 and 1 side by side, the screen 87.5 % of the way
+        let (spec, start, _) = frame(&mut v).unwrap();
+        assert_eq!(spec.layout, PageLayout::Wide);
+        assert_eq!(spec.camera, Vec2::new(1280.0 * 0.875, 0.0));
+        assert_eq!(spec.key, 1 << 56 | 1 << 48 | 1);
+        assert_eq!(start, 0);
+        // the move ended: none
+        v.update(250);
+        assert!(frame(&mut v).is_none());
+        // the other way round the end: systems 2 and 0
+        v.input(&config, key("left", 1));
+        v.input(&config, key("left", 0));
+        v.update(500);
+        v.input(&config, key("left", 1));
+        v.input(&config, key("left", 0));
+        v.update(250);
+        let (spec, _, _) = frame(&mut v).unwrap();
+        assert_eq!(spec.key, 1 << 56 | 1 << 48 | 2 << 24);
+        assert!((spec.camera.x - 1280.0 * 0.125).abs() < 0.01);
+        v.update(250);
+        // the fade style has no camera
+        settings::set_string("TransitionStyle", "fade");
+        v.input(&config, key("right", 1));
+        v.input(&config, key("right", 0));
+        v.update(100);
+        assert!(frame(&mut v).is_none());
+        drop(renderer::deinit());
     }
 
     #[test]

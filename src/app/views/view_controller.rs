@@ -218,6 +218,10 @@ pub struct ViewController {
     camera: Rc<Cell<Transform>>,
     fade_opacity: Rc<Cell<f32>>,
     lock_input: Cell<bool>,
+    /// MiSTer's menu core (not in ES): the `slide` transition playing, from
+    /// the camera's place to its target (the views' places): the views
+    /// are a camera group (`views_page`).
+    slide: Cell<Option<(Vec3, Vec3)>>,
 
     state: RefCell<State>,
 
@@ -716,6 +720,7 @@ impl ViewController {
             camera: Rc::new(Cell::new(Transform::IDENTITY)),
             fade_opacity: Rc::new(Cell::new(0.0)),
             lock_input: Cell::new(false),
+            slide: Cell::new(None),
             state: RefCell::new(State {
                 viewing: ViewMode::Nothing,
                 system: None,
@@ -1004,6 +1009,7 @@ impl ViewController {
 
         let theme = self.state.borrow().system.as_ref().map(|s| s.get_theme());
         let transition_style = view_transition_style(theme.as_deref());
+        self.slide.set(None);
         if transition_style == "fade" {
             // fade
             // stop whatever's currently playing, leaving mFadeOpacity wherever it is
@@ -1084,6 +1090,7 @@ impl ViewController {
                 }
             }
 
+            self.slide.set(Some((-camera_t, tgt)));
             let weak = self.weak_self.clone();
             self.animations.set(
                 0,
@@ -1093,6 +1100,7 @@ impl ViewController {
                     let Some(this) = weak.upgrade() else {
                         return;
                     };
+                    this.slide.set(None);
                     if this.lock_input.get() {
                         if let Some(current) = this.current() {
                             current.borrow_mut().set_position_v(position_orig);
@@ -1790,6 +1798,12 @@ impl ViewController {
             return;
         }
 
+        // MiSTer's menu core: the views slide with the camera
+        let page = self.views_page();
+        if let Some(spec) = page {
+            renderer::begin_page_group(spec);
+        }
+
         // draw systemview
         self.get_system_list_view().borrow_mut().render(&trans);
 
@@ -1814,8 +1828,49 @@ impl ViewController {
                 v.render(&trans);
             }
         }
+        if page.is_some() {
+            renderer::end_page_group();
+        }
 
         self.render_overlays(parent_trans);
+    }
+
+    /// MiSTer's menu core (not in ES; stage A of the FPGA layered
+    /// composition, see `renderer::pages`): while the `slide` transition
+    /// plays, the camera group of the views it moves between: a page of
+    /// the two screens, stacked (the system view and a game list, which
+    /// ES places below it) or side by side (two game lists), the screen
+    /// where the camera is. None for a move of more or less than a screen,
+    /// or one that is not straight (nothing else in ES).
+    fn views_page(&self) -> Option<renderer::PageSpec> {
+        let (from, to) = self.slide.get()?;
+        if !renderer::pages_wanted() || !self.animations.is_playing(0) {
+            return None;
+        }
+        let (sw, sh) = screen_size();
+        let (layout, origin) = if from.y == to.y && (from.x - to.x).abs() == sw {
+            (
+                renderer::PageLayout::Wide,
+                Vec2::new(from.x.min(to.x), from.y),
+            )
+        } else if from.x == to.x && (from.y - to.y).abs() == sh {
+            (
+                renderer::PageLayout::Tall,
+                Vec2::new(from.x, from.y.min(to.y)),
+            )
+        } else {
+            return None;
+        };
+        let cam = -self.camera.get().translation();
+        Some(renderer::PageSpec {
+            // (the views at these places)
+            key: 2 << 56
+                ^ u64::from(layout == renderer::PageLayout::Tall) << 48
+                ^ u64::from(origin.x.to_bits()) << 16
+                ^ u64::from(origin.y.to_bits()),
+            layout,
+            camera: Vec2::new(cam.x - origin.x, cam.y - origin.y),
+        })
     }
 
     /// The end of `render`: the help prompts, the fade.
@@ -2675,6 +2730,47 @@ mod tests {
         );
         // the camera moved by the same offset: no horizontal slide
         assert_eq!(cam(&vc), Vec3::new(2560.0, 720.0, 0.0));
+        deinit();
+    }
+
+    #[test]
+    fn the_views_of_a_slide_are_a_camera_group() {
+        use crate::core::renderer::{PageLayout, pages::spy};
+        let env = setup();
+        let systems = three_systems(&env);
+        let log = Log::default();
+        init();
+        let vc = get();
+        fake_views(&vc, &systems, &log);
+        let groups = spy::install(1280, 720);
+        let frame = || {
+            vc.render(&Transform::IDENTITY);
+            renderer::swap_buffers();
+            groups.borrow_mut().pop().unwrap()
+        };
+        // from nowhere to the system view: not a straight screen's move
+        vc.go_to_system_view(&systems[1]);
+        vc.update(200);
+        assert!(frame().is_none());
+        vc.update(200);
+        assert!(frame().is_none());
+        // into the game list: the system view over it, the screen 87.5 %
+        // of the way down
+        vc.go_to_game_list(&systems[1]);
+        vc.update(200);
+        let (spec, start, _) = frame().unwrap();
+        assert_eq!(spec.layout, PageLayout::Tall);
+        assert_eq!(spec.camera, Vec2::new(0.0, 720.0 * 0.875));
+        assert_eq!(start, 0);
+        vc.update(200);
+        assert!(frame().is_none());
+        // back up: the same page
+        vc.go_to_system_view(&systems[1]);
+        vc.update(100);
+        let (back, _, _) = frame().unwrap();
+        assert_eq!(back.key, spec.key);
+        assert!(back.camera.y > 0.0 && back.camera.y < 720.0);
+        drop(renderer::deinit());
         deinit();
     }
 
