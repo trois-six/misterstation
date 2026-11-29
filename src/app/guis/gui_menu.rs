@@ -1317,8 +1317,9 @@ impl GuiComponent for GuiUnlockUiMode {
 
 /// UI SETTINGS rows Batocera adds after ES's: language (T5), launch
 /// transition (M6), media while scrolling (M8), quick jump letter (M21),
-/// game options with the north button (M23), UI preloading (M16), then
-/// the display rows of later features.
+/// game options with the north button (M23), UI preloading (M16), the
+/// display rows of later features, then the global game list rows (F4,
+/// F5, V4 to V7: GAMELIST OPTIONS and ICONS).
 fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     // language
     let f = flags.clone();
@@ -1370,6 +1371,18 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     );
 
     menu_stubs::ui_display_rows(s, flags);
+
+    // Batocera (F4, F5, V4 to V7): its GAMELIST OPTIONS and ICONS groups,
+    // after the display rows as in its USER INTERFACE SETTINGS; the
+    // collections updated before the finalizer reloads the views
+    // (Batocera's `onFinalize`)
+    let reload_collections = Rc::new(Cell::new(false));
+    batocera::add_gamelist_option_groups(s, flags, &reload_collections, true);
+    s.add_save_func(move || {
+        if reload_collections.take() {
+            ext::update_systems_list();
+        }
+    });
 }
 
 /// Batocera's `reloadGuiMenu`: the main menu under the closing submenu is
@@ -2318,6 +2331,8 @@ pub(crate) use batocera::legacy::add_legacy_feature_rows;
 
 #[cfg(test)]
 mod batocera_tests;
+#[cfg(test)]
+mod gamelist_options_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -2875,6 +2890,21 @@ pub(crate) mod tests {
                 "QUICK JUMP LETTER",
                 "ACCESS GAME OPTIONS WITH NORTH BUTTON",
                 "PRELOAD UI ELEMENTS ON BOOT",
+                // F4, F5, V4 to V7 (gamelist_options_tests)
+                "SHOW FAVORITES ON TOP",
+                "SHOW FOLDERS",
+                "SHOW FOLDERS FIRST",
+                "SHOW '..' PARENT FOLDER",
+                "SHOW FILENAMES INSTEAD",
+                "SHOW TAGS ICONS",
+                "SHOW REGION FLAG",
+                "SHOW SAVESTATE ICON",
+                "SHOW MANUAL ICON",
+                "SHOW RETROACHIEVEMENTS ICON",
+                "SHOW GUN ICON",
+                "SHOW WHEEL ICON",
+                "SHOW TRACKBALL ICON",
+                "SHOW SPINNER ICON",
             ],
         );
         with_top(|s: &GuiSettings| {
