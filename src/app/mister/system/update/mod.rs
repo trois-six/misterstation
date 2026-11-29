@@ -19,6 +19,9 @@
 //!   bootloader update.
 //! * [`sinden_driver`]: the Sinden light gun driver's program, installed
 //!   and updated after the databases once a Sinden was plugged.
+//! * [`local`]: START LOCAL MEDIA UPDATE, the same update read from a
+//!   folder on the SD card or a USB drive ([`Setup::local`]);
+//!   [`release`]: a MiSTerStation release installed from that folder.
 //!
 //! Nothing runs by itself: a menu calls [`UpdateTask::spawn`] (one worker
 //! thread for the whole check or update, ended with it), which reports
@@ -37,7 +40,9 @@ pub mod ini_edit;
 pub mod json;
 #[cfg(any(feature = "mister-linux-update", test))]
 pub mod linux;
+pub mod local;
 pub mod paths;
+pub mod release;
 pub mod sinden_driver;
 pub mod space;
 pub mod store;
@@ -152,6 +157,9 @@ pub struct Setup {
     /// The Sinden driver's program, installed or updated after the
     /// databases ([`sinden_driver`]); `None`: left alone.
     pub sinden_driver: Option<sinden_driver::DriverSetup>,
+    /// START LOCAL MEDIA UPDATE: the offline update folder everything is
+    /// read from instead of the network ([`local`]); `None`: the network.
+    pub local: Option<PathBuf>,
 }
 
 impl Setup {
@@ -168,7 +176,15 @@ impl Setup {
             roots,
             skip_free_space_checks: false,
             sinden_driver: None,
+            local: None,
         }
+    }
+
+    /// Reading everything from the offline update `folder` ([`local`]).
+    #[must_use]
+    pub fn with_local(mut self, folder: PathBuf) -> Self {
+        self.local = Some(folder);
+        self
     }
 
     /// With the Sinden driver's step when a Sinden was ever plugged here
@@ -194,6 +210,9 @@ pub enum UpdateError {
     Clock(clock::ClockError),
     Run(importer::RunError),
     Io(io::Error),
+    /// START LOCAL MEDIA UPDATE: the folder is gone or holds nothing to
+    /// install.
+    Local(local::LocalError),
 }
 
 impl std::fmt::Display for UpdateError {
@@ -204,6 +223,7 @@ impl std::fmt::Display for UpdateError {
             UpdateError::Clock(e) => write!(f, "{e}"),
             UpdateError::Run(e) => write!(f, "{e}"),
             UpdateError::Io(e) => write!(f, "{e}"),
+            UpdateError::Local(e) => write!(f, "{e}"),
         }
     }
 }
@@ -364,10 +384,26 @@ pub struct UpdateOutcome {
     pub linux: Option<(String, String)>,
     /// The Sinden driver's step, when it ran ([`Setup::sinden_driver`]).
     pub sinden_driver: Option<Result<sinden_driver::DriverUpdate, String>>,
+    /// The offline update folder the update read ([`Setup::local`]): the
+    /// Linux release it offers comes from there too.
+    pub local: Option<PathBuf>,
+    /// The databases of `downloader.ini` the offline update folder did not
+    /// hold: left as they are.
+    pub not_in_folder: Vec<String>,
+    /// The MiSTerStation release of the offline update folder, when it had
+    /// one ([`release::install`]).
+    pub misterstation: Option<Result<release::Installed, String>>,
 }
 
 /// Installs every database's updates. Blocking: call it on a worker
 /// thread (see [`UpdateTask`]).
+///
+/// With [`Setup::local`] (START LOCAL MEDIA UPDATE), everything is read
+/// from that folder ([`local::MirrorFetcher`], unless `fetcher` is given):
+/// the databases of `downloader.ini` it holds (the others are left alone
+/// and named in [`UpdateOutcome::not_in_folder`]), the Sinden driver's
+/// step, then its MiSTerStation release ([`release::install`]); no network
+/// and no wait for the clock.
 pub fn run_update(
     setup: &Setup,
     fetcher: Option<&dyn fetch::Fetcher>,
@@ -375,15 +411,27 @@ pub fn run_update(
     cancel: &AtomicBool,
 ) -> Result<UpdateOutcome, UpdateError> {
     let _lock = acquire_lock(setup)?;
-    let (config, drives, mounts) = prepare(setup)?;
-    wait_for_clock(setup, &config, cancel)?;
+    let (mut config, drives, mounts) = prepare(setup)?;
     let net;
-    let fetcher = match fetcher {
-        Some(f) => f,
-        None => {
-            net = fetch::NetFetcher::new(config.downloader_timeout, &config.http_proxy)
-                .map_err(UpdateError::Io)?;
-            &net
+    let mirror;
+    let mut plan = None;
+    let fetcher = if let Some(folder) = &setup.local {
+        // fails before anything is written: the drive was removed, or the
+        // folder holds nothing for this MiSTer
+        let p = local::plan(folder, &config).map_err(UpdateError::Local)?;
+        config.databases.clone_from(&p.databases);
+        plan = Some(p);
+        mirror = local::MirrorFetcher::new(folder);
+        fetcher.unwrap_or(&mirror)
+    } else {
+        wait_for_clock(setup, &config, cancel)?;
+        match fetcher {
+            Some(f) => f,
+            None => {
+                net = fetch::NetFetcher::new(config.downloader_timeout, &config.http_proxy)
+                    .map_err(UpdateError::Io)?;
+                &net
+            }
         }
     };
     let roots = setup.roots.clone();
@@ -408,7 +456,13 @@ pub fn run_update(
         progress: &progress,
         skip_free_space_checks: setup.skip_free_space_checks,
     };
-    let report = importer::run(&env, &store_paths(&config)).map_err(UpdateError::Run)?;
+    // a local folder with a release alone: no database to run, the store
+    // is left as it is
+    let report = if config.databases.is_empty() {
+        importer::Report::default()
+    } else {
+        importer::run(&env, &store_paths(&config)).map_err(UpdateError::Run)?
+    };
     if report.needs_reboot {
         set_reboot_pending(&setup.tmp);
     }
@@ -421,26 +475,51 @@ pub fn run_update(
     if matches!(reboot, RebootAdvice::Recommended { .. }) {
         let _ = store::touch(&setup.tmp.join("MiSTer_downloader_needs_reboot"));
     }
-    let sinden_driver = setup.sinden_driver.as_ref().map(|driver| {
-        progress.step("Sinden driver");
-        let result = sinden_driver::update(driver, fetcher, &sinden_driver::run_version, cancel);
-        match &result {
-            Ok(sinden_driver::DriverUpdate::UpToDate(v)) => {
-                log::info!("MiSTer: the Sinden driver {v} is up to date");
+    let sinden_driver = setup
+        .sinden_driver
+        .as_ref()
+        // offline: only when the folder has the driver (prepared with it)
+        .filter(|d| setup.local.is_none() || fetcher_has(fetcher, &d.lock_url))
+        .map(|driver| {
+            progress.step("Sinden driver");
+            let result =
+                sinden_driver::update(driver, fetcher, &sinden_driver::run_version, cancel);
+            match &result {
+                Ok(sinden_driver::DriverUpdate::UpToDate(v)) => {
+                    log::info!("MiSTer: the Sinden driver {v} is up to date");
+                }
+                Ok(sinden_driver::DriverUpdate::Installed { version, .. }) => {
+                    log::info!("MiSTer: Sinden driver {version} installed");
+                }
+                Err(e) => log::warn!("MiSTer: Sinden driver: {e}"),
             }
-            Ok(sinden_driver::DriverUpdate::Installed { version, .. }) => {
-                log::info!("MiSTer: Sinden driver {version} installed");
-            }
-            Err(e) => log::warn!("MiSTer: Sinden driver: {e}"),
-        }
-        result
+            result
+        });
+    let (not_in_folder, tarball) = plan.map_or((Vec::new(), None), |p| (p.missing, p.release));
+    let misterstation = tarball.map(|tarball| {
+        progress.step("MiSTerStation");
+        release::install(
+            &tarball,
+            &release::ReleaseSetup::for_roots(&setup.roots),
+            cancel,
+        )
     });
     Ok(UpdateOutcome {
         report,
         reboot,
         linux,
         sinden_driver,
+        local: setup.local.clone(),
+        not_in_folder,
+        misterstation,
     })
+}
+
+/// Whether `url` can be opened (a local update's optional files).
+fn fetcher_has(fetcher: &dyn fetch::Fetcher, url: &str) -> bool {
+    fetcher
+        .open(url.strip_prefix("file://").unwrap_or(url))
+        .is_ok()
 }
 
 /// Installs one database on its own, whether or not `downloader.ini` lists

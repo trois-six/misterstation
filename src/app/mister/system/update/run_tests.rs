@@ -4,7 +4,7 @@
 //! advice, and the Linux release offer, with the fixture databases of
 //! [`super::tests`] served by its in-process proxy.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 use super::check::DbState;
@@ -251,4 +251,233 @@ fn a_broken_configuration_stops_before_anything_runs() {
     ));
     // the lock taken by the update is released with the error
     assert_the_lock_is_free(&setup);
+}
+
+// ---------------------------------------------------------------------
+// START LOCAL MEDIA UPDATE
+// ---------------------------------------------------------------------
+
+/// Copies the folder `from` to `to`.
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let dest = to.join(e.file_name());
+        if e.file_type().unwrap().is_dir() {
+            copy_tree(&e.path(), &dest);
+        } else {
+            std::fs::copy(e.path(), dest).unwrap();
+        }
+    }
+}
+
+/// An offline update folder on a USB drive of `base`, its mirror holding
+/// what the fixture server serves; the drive mounted in `/proc/self/mounts`.
+fn offline_folder(base: &Path) -> PathBuf {
+    let folder = base.join("media/usb0").join(local::FOLDER);
+    copy_tree(
+        &super::tests::fixture_dir().join("server"),
+        &folder.join(local::MIRROR).join("fixture.mister.test"),
+    );
+    std::fs::create_dir_all(base.join("proc/self")).unwrap();
+    std::fs::write(
+        base.join("proc/self/mounts"),
+        "/dev/mmcblk0p1 /media/fat exfat rw 0 0\n/dev/sda1 /media/usb0 vfat rw 0 0\n",
+    )
+    .unwrap();
+    folder
+}
+
+/// The card's files (relative path and content), the updater's own store
+/// files left out.
+fn card_files(fat: &Path) -> Vec<(String, Vec<u8>)> {
+    fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(root, &p, out);
+            } else {
+                let rel = p.strip_prefix(root).unwrap().to_string_lossy().into_owned();
+                if !rel.starts_with("Scripts/.config/downloader") {
+                    out.push((rel, std::fs::read(&p).unwrap()));
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(fat, fat, &mut out);
+    out.sort();
+    out
+}
+
+/// The same files as START UPDATE installs, read from the folder, with no
+/// network at all (no fetcher given, no proxy: a run that opened a socket
+/// would fail on `fixture.mister.test`) and the clock not consulted (the
+/// fake system has no clock: an online update would wait for it).
+#[test]
+fn a_local_update_installs_what_the_network_would() {
+    let server = FixtureServer::start();
+    let online = tempfile::tempdir().unwrap();
+    let setup = system(online.path(), &ini("allow_reboot = 0"));
+    std::fs::write(online.path().join("MiSTer.version"), "260912").unwrap();
+    let fetcher = NetFetcher::new(180, &server.proxy()).unwrap();
+    let net = run_update(&setup, Some(&fetcher), &NoProgress, &AtomicBool::new(false)).unwrap();
+
+    let t = tempfile::tempdir().unwrap();
+    let folder = offline_folder(t.path());
+    let setup = system(t.path(), &ini("allow_reboot = 0")).with_local(folder.clone());
+    std::fs::write(t.path().join("MiSTer.version"), "260912").unwrap();
+    let outcome = run_update(&setup, None, &NoProgress, &AtomicBool::new(false)).unwrap();
+
+    assert!(outcome.report.failed_dbs.is_empty(), "{:?}", outcome.report);
+    assert!(
+        outcome.report.failed_files.is_empty(),
+        "{:?}",
+        outcome.report
+    );
+    assert!(outcome.report.store_saved);
+    assert_eq!(outcome.local.as_deref(), Some(folder.as_path()));
+    assert_eq!(outcome.not_in_folder, Vec::<String>::new());
+    assert_eq!(outcome.misterstation, None);
+    assert_eq!(
+        card_files(&setup.roots.media_fat),
+        card_files(&online.path().join("media/fat"))
+    );
+    assert_eq!(
+        outcome.report.installed_files.len(),
+        net.report.installed_files.len()
+    );
+    // Downloader's store, as the online update wrote it
+    let store = |base: &Path| {
+        std::fs::read_to_string(base.join("media/fat/Scripts/.config/downloader/downloader.json"))
+            .unwrap()
+            .replace(base.to_string_lossy().as_ref(), "<BASE>")
+    };
+    assert_eq!(store(t.path()), store(online.path()));
+    // the restart and the Linux release, as online
+    assert!(outcome.report.needs_reboot);
+    assert_eq!(outcome.linux, net.linux);
+    assert_the_lock_is_free(&setup);
+}
+
+#[test]
+fn a_local_update_fails_fast_or_names_what_is_missing() {
+    let t = tempfile::tempdir().unwrap();
+    let folder = offline_folder(t.path());
+    let cancel = AtomicBool::new(false);
+
+    // the folder is gone (the drive removed): nothing written
+    let gone = t.path().join("media/usb1").join(local::FOLDER);
+    let setup = system(t.path(), &ini("")).with_local(gone.clone());
+    match run_update(&setup, None, &NoProgress, &cancel) {
+        Err(UpdateError::Local(local::LocalError::NoFolder(p))) => assert_eq!(p, gone),
+        r => panic!("{:?}", r.map(|o| o.report)),
+    }
+    // a folder with nothing for this MiSTer
+    std::fs::create_dir_all(&gone).unwrap();
+    assert!(matches!(
+        run_update(&setup, None, &NoProgress, &cancel),
+        Err(UpdateError::Local(local::LocalError::Nothing(_)))
+    ));
+    // only downloader.ini on the card
+    assert_eq!(card_files(&setup.roots.media_fat).len(), 1);
+    assert_the_lock_is_free(&setup);
+
+    // a database not in the folder is left alone and named; a missing file
+    // and a corrupt one fail as failed downloads do, the others install
+    let mirror = folder.join(local::MIRROR).join("fixture.mister.test");
+    std::fs::remove_file(mirror.join("other/db.json")).unwrap();
+    std::fs::remove_file(mirror.join("files/v1/_Arcade/Galaga.mra")).unwrap();
+    std::fs::write(
+        mirror.join("files/v1/_Console/NES_20250101.rbf"),
+        b"corrupt",
+    )
+    .unwrap();
+    let setup = system(t.path(), &ini("")).with_local(folder);
+    let outcome = run_update(&setup, None, &NoProgress, &cancel).unwrap();
+    assert_eq!(outcome.not_in_folder, ["other_db"]);
+    let failed = &outcome.report.failed_files;
+    assert!(
+        failed.iter().any(|f| f.contains("Galaga.mra")),
+        "{failed:?}"
+    );
+    assert!(
+        failed.iter().any(|f| f.contains("NES_20250101.rbf")),
+        "{failed:?}"
+    );
+    let fat = &setup.roots.media_fat;
+    assert!(fat.join("MiSTer").is_file());
+    assert!(!fat.join("_Arcade/Galaga.mra").exists());
+    assert!(!fat.join("_Console/NES_20250101.rbf").exists());
+}
+
+#[test]
+fn a_cancelled_local_update_installs_nothing() {
+    let t = tempfile::tempdir().unwrap();
+    let folder = offline_folder(t.path());
+    let setup = system(t.path(), &ini("")).with_local(folder);
+    let outcome = run_update(&setup, None, &NoProgress, &AtomicBool::new(true));
+    if let Ok(o) = &outcome {
+        assert!(o.report.cancelled, "{:?}", o.report);
+    }
+    assert!(!setup.roots.media_fat.join("MiSTer").exists());
+    assert_the_lock_is_free(&setup);
+}
+
+/// A folder with a MiSTerStation release only: the release is installed,
+/// the databases and their store are not touched.
+#[test]
+fn a_local_update_installs_a_misterstation_release() {
+    let t = tempfile::tempdir().unwrap();
+    let folder = t.path().join("media/fat").join(local::FOLDER);
+    std::fs::create_dir_all(&folder).unwrap();
+    release::tests::write_release(
+        &folder,
+        "misterstation-v9-mister",
+        &release::tests::release_files(),
+    );
+    let setup = system(t.path(), &ini("")).with_local(folder);
+    let outcome = run_update(&setup, None, &NoProgress, &AtomicBool::new(false)).unwrap();
+    let installed = outcome.misterstation.unwrap().unwrap();
+    assert_eq!(installed.name, "misterstation-v9-mister");
+    let fat = &setup.roots.media_fat;
+    assert_eq!(
+        std::fs::read(fat.join("misterstation/misterstation")).unwrap(),
+        release::tests::ARM_PROGRAM
+    );
+    assert!(fat.join("Scripts/misterstation.sh").is_file());
+    assert!(!fat.join("Scripts/.config/downloader").exists());
+    assert_eq!(outcome.not_in_folder, ["distribution_mister", "other_db"]);
+    assert!(!outcome.report.needs_reboot);
+}
+
+/// The menu's scan: the SD card's and the mounted drives' folders, with
+/// the databases of `downloader.ini` each holds and its release.
+#[test]
+fn the_folders_are_found_on_the_card_and_the_drives() {
+    let t = tempfile::tempdir().unwrap();
+    let roots = Roots::under(t.path());
+    assert_eq!(local::find_sources(&roots, None), []);
+    offline_folder(t.path());
+    let setup = system(t.path(), &ini(""));
+    let sd = setup.roots.media_fat.join(local::FOLDER);
+    std::fs::create_dir_all(&sd).unwrap();
+    std::fs::write(sd.join("misterstation-v1.tar.gz"), b"").unwrap();
+    // a drive not mounted is not looked at
+    std::fs::create_dir_all(t.path().join("media/usb3").join(local::FOLDER)).unwrap();
+    let base = setup.roots.media_fat.to_string_lossy().into_owned();
+    let config = config::read(&setup.ini, &base).unwrap();
+
+    let found = local::find_sources(&setup.roots, Some(&config));
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert_eq!(found[0].drive, "/media/fat");
+    assert_eq!(found[0].databases, Vec::<String>::new());
+    assert_eq!(found[0].release.as_deref(), Some("misterstation-v1.tar.gz"));
+    assert_eq!(found[1].drive, "/media/usb0");
+    assert_eq!(
+        found[1].kind,
+        crate::app::mister::system::info::StorageKind::Usb
+    );
+    assert_eq!(found[1].databases, ["distribution_mister", "other_db"]);
+    assert_eq!(found[1].release, None);
 }
