@@ -933,16 +933,12 @@ fn open_ui_settings() {
     let overlays: Option<Rc<dyn Fn()>> =
         Some(Rc::new(crate::core::components::window_overlays::refresh));
     s.add_switch(tr("SHOW CLOCK"), "", "DrawClock", true, overlays.clone());
-    let reload = |f: &MenuFlagsRef| -> Option<Rc<dyn Fn()>> {
-        let f = f.clone();
-        Some(Rc::new(move || f.reload_all.set(true)))
-    };
     s.add_switch(
         tr("ON-SCREEN HELP"),
         "",
         "ShowHelpPrompts",
         true,
-        reload(&flags),
+        reload_all_on_change(&flags),
     );
 
     if system_status::battery().has_battery {
@@ -960,100 +956,7 @@ fn open_ui_settings() {
         );
     }
 
-    s.add_group(tr("GAMELIST OPTIONS"));
-    s.add_switch(
-        tr("SHOW FAVORITES ON TOP"),
-        "",
-        "FavoritesFirst",
-        true,
-        reload(&flags),
-    );
-    s.add_switch(
-        tr("SHOW HIDDEN FILES"),
-        "",
-        "ShowHiddenFiles",
-        true,
-        reload(&flags),
-    );
-    s.add_option_list(
-        tr("SHOW FOLDERS"),
-        "",
-        &[
-            (tr("always"), "always"),
-            (tr("never"), "never"),
-            (tr("having multiple games"), "having multiple games"),
-        ],
-        "FolderViewMode",
-        true,
-        reload(&flags),
-    );
-    s.add_switch(
-        tr("SHOW FOLDERS FIRST"),
-        "",
-        "ShowFoldersFirst",
-        true,
-        reload(&flags),
-    );
-    s.add_switch(
-        tr("SHOW '..' PARENT FOLDER"),
-        "",
-        "ShowParentFolder",
-        true,
-        reload(&flags),
-    );
-    let (f, collections) = (flags.clone(), reload_collections.clone());
-    s.add_switch(
-        tr("SHOW FILENAMES INSTEAD"),
-        "",
-        "ShowFilenames",
-        true,
-        Some(Rc::new(move || {
-            collections.set(true);
-            f.reload_all.set(true);
-        })),
-    );
-    s.add_switch(
-        tr("IGNORE LEADING ARTICLES WHEN SORTING"),
-        tr("Ignore 'The' and 'A' if at the start."),
-        "IgnoreLeadingArticles",
-        true,
-        reload(&flags),
-    );
-
-    s.add_group(tr("ICONS"));
-    add_shown_option_list(
-        &mut s,
-        tr("SHOW TAGS ICONS"),
-        &[
-            (tr("BEFORE NAME"), "auto"),
-            (tr("AFTER NAME"), "1"),
-            (tr("NO"), "2"),
-        ],
-        "ShowTags",
-        &flags,
-    );
-    add_shown_option_list(
-        &mut s,
-        tr("SHOW REGION FLAG"),
-        &[
-            (tr("NO"), "auto"),
-            (tr("BEFORE NAME"), "1"),
-            (tr("AFTER NAME"), "2"),
-        ],
-        "ShowFlags",
-        &flags,
-    );
-    for (label, key) in [
-        (n_("SHOW SAVESTATE ICON"), "ShowSaveStates"),
-        (n_("SHOW MANUAL ICON"), "ShowManualIcon"),
-        (n_("SHOW RETROACHIEVEMENTS ICON"), "ShowCheevosIcon"),
-        (n_("SHOW GUN ICON"), "ShowGunIconOnGames"),
-        (n_("SHOW WHEEL ICON"), "ShowWheelIconOnGames"),
-        (n_("SHOW TRACKBALL ICON"), "ShowTrackballIconOnGames"),
-        (n_("SHOW SPINNER ICON"), "ShowSpinnerIconOnGames"),
-    ] {
-        s.add_switch(tr(label), "", key, true, reload(&flags));
-    }
+    add_gamelist_option_groups(&mut s, &flags, &reload_collections, false);
 
     // onFinalize: the collections, the views, then the main menu rebuilt
     s.add_save_func(move || {
@@ -1071,8 +974,158 @@ fn open_ui_settings() {
     window::push_gui(gui_component::make(s));
 }
 
-/// An option list of the string setting `key` whose views reload when
-/// it changes.
+/// A row's `onChanged` setting Batocera's `reloadAll` menu variable.
+fn reload_all_on_change(flags: &MenuFlagsRef) -> Option<Rc<dyn Fn()>> {
+    let f = flags.clone();
+    Some(Rc::new(move || f.reload_all.set(true)))
+}
+
+/// The GAMELIST OPTIONS and ICONS groups of Batocera's USER INTERFACE
+/// SETTINGS (F4, F5, F13, V4 to V7): the global values of the rows
+/// VIEW CUSTOMIZATION overrides per system (A2), in Batocera's order and
+/// wording, each saved under Batocera's key when it changes, the views
+/// reloaded then (with SHOW FILENAMES INSTEAD, the collections too:
+/// `reload_collections`, acted on by the caller before the views).
+///
+/// `es_menu`: ES's UI SETTINGS outside a Batocera installation (RetroPie /
+/// ES files, MiSTer), which keeps ES's own SHOW HIDDEN FILES (OTHER
+/// SETTINGS) and IGNORE ARTICLES (NAME SORT ONLY) rows: Batocera's two
+/// rows of the same settings are left out there. With a RetroPie theme
+/// there, SHOW TAGS ICONS shows what applies (V4, owner's decision: tags
+/// are opt-in with a RetroPie theme, so an unset `ShowTags`, Batocera's
+/// BEFORE NAME, reads NO) and its BEFORE NAME stores `0` (before the name
+/// for Batocera too), as VIEW CUSTOMIZATION's row does.
+pub(super) fn add_gamelist_option_groups(
+    s: &mut GuiSettings,
+    flags: &MenuFlagsRef,
+    reload_collections: &Rc<Cell<bool>>,
+    es_menu: bool,
+) {
+    s.add_group(tr("GAMELIST OPTIONS"));
+    s.add_switch(
+        tr("SHOW FAVORITES ON TOP"),
+        "",
+        "FavoritesFirst",
+        true,
+        reload_all_on_change(flags),
+    );
+    if !es_menu {
+        s.add_switch(
+            tr("SHOW HIDDEN FILES"),
+            "",
+            "ShowHiddenFiles",
+            true,
+            reload_all_on_change(flags),
+        );
+    }
+    s.add_option_list(
+        tr("SHOW FOLDERS"),
+        "",
+        &[
+            (tr("always"), "always"),
+            (tr("never"), "never"),
+            (tr("having multiple games"), "having multiple games"),
+        ],
+        "FolderViewMode",
+        true,
+        reload_all_on_change(flags),
+    );
+    s.add_switch(
+        tr("SHOW FOLDERS FIRST"),
+        "",
+        "ShowFoldersFirst",
+        true,
+        reload_all_on_change(flags),
+    );
+    s.add_switch(
+        tr("SHOW '..' PARENT FOLDER"),
+        "",
+        "ShowParentFolder",
+        true,
+        reload_all_on_change(flags),
+    );
+    let (f, collections) = (flags.clone(), reload_collections.clone());
+    s.add_switch(
+        tr("SHOW FILENAMES INSTEAD"),
+        "",
+        "ShowFilenames",
+        true,
+        Some(Rc::new(move || {
+            collections.set(true);
+            f.reload_all.set(true);
+        })),
+    );
+    if !es_menu {
+        s.add_switch(
+            tr("IGNORE LEADING ARTICLES WHEN SORTING"),
+            tr("Ignore 'The' and 'A' if at the start."),
+            "IgnoreLeadingArticles",
+            true,
+            reload_all_on_change(flags),
+        );
+    }
+
+    s.add_group(tr("ICONS"));
+    let tags = settings::get_string("ShowTags");
+    if es_menu && !ext::current_theme().is_some_and(|t| t.is_batocera()) {
+        let shown = if matches!(tags.as_str(), "" | "auto") {
+            "2"
+        } else {
+            tags.as_str()
+        };
+        add_shown_option_list(
+            s,
+            tr("SHOW TAGS ICONS"),
+            &[
+                (tr("BEFORE NAME"), "0"),
+                (tr("AFTER NAME"), "1"),
+                (tr("NO"), "2"),
+            ],
+            "ShowTags",
+            shown,
+            flags,
+        );
+    } else {
+        add_shown_option_list(
+            s,
+            tr("SHOW TAGS ICONS"),
+            &[
+                (tr("BEFORE NAME"), "auto"),
+                (tr("AFTER NAME"), "1"),
+                (tr("NO"), "2"),
+            ],
+            "ShowTags",
+            &tags,
+            flags,
+        );
+    }
+    add_shown_option_list(
+        s,
+        tr("SHOW REGION FLAG"),
+        &[
+            (tr("NO"), "auto"),
+            (tr("BEFORE NAME"), "1"),
+            (tr("AFTER NAME"), "2"),
+        ],
+        "ShowFlags",
+        &settings::get_string("ShowFlags"),
+        flags,
+    );
+    for (label, key) in [
+        (n_("SHOW SAVESTATE ICON"), "ShowSaveStates"),
+        (n_("SHOW MANUAL ICON"), "ShowManualIcon"),
+        (n_("SHOW RETROACHIEVEMENTS ICON"), "ShowCheevosIcon"),
+        (n_("SHOW GUN ICON"), "ShowGunIconOnGames"),
+        (n_("SHOW WHEEL ICON"), "ShowWheelIconOnGames"),
+        (n_("SHOW TRACKBALL ICON"), "ShowTrackballIconOnGames"),
+        (n_("SHOW SPINNER ICON"), "ShowSpinnerIconOnGames"),
+    ] {
+        s.add_switch(tr(label), "", key, true, reload_all_on_change(flags));
+    }
+}
+
+/// An option list of the string setting `key`, showing `current`, whose
+/// views reload when it changes.
 ///
 /// Batocera bug fixed: `ShowTags` and `ShowFlags` default to `""`, which
 /// none of the choices is: Batocera showed the first one and stored it at
@@ -1083,9 +1136,10 @@ fn add_shown_option_list(
     title: &str,
     values: &[(&str, &str)],
     key: &'static str,
+    current: &str,
     flags: &MenuFlagsRef,
 ) {
-    let list = option_list(title, values, &settings::get_string(key));
+    let list = option_list(title, values, current);
     let shown = list.borrow().get_selected();
     s.add_with_label(title, list.clone());
     let f = flags.clone();
