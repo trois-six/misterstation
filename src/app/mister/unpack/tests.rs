@@ -93,7 +93,7 @@ impl Fixture {
     fn plan(&self) -> Plan {
         match classify(&psx(), &self.archive()).unwrap() {
             Scope::Unpack(plan) => plan,
-            Scope::Keep => panic!("kept"),
+            other => panic!("{other:?}"),
         }
     }
 
@@ -901,7 +901,7 @@ mod seven_zip {
 
     /// `7z a <archive>` of the files of `src` (stored by name), with
     /// `args`; `false` (and a skip) without 7z.
-    fn seven_zip(src: &Path, archive: &Path, args: &[&str]) -> bool {
+    pub(super) fn seven_zip(src: &Path, archive: &Path, args: &[&str]) -> bool {
         let Ok(status) = Command::new("7z")
             .current_dir(src)
             .args(["a", "-bd", "-y"])
@@ -1040,5 +1040,368 @@ mod seven_zip {
         );
         assert_eq!(dictionary(&[0], &[]), None);
         assert!(dictionary(&[0x21], &[31]).unwrap() > MAX_DICTIONARY);
+    }
+}
+
+// Archived cartridges --------------------------------------------------------
+
+/// The name Main gives a game's save (`FileGenerateSavePath`, extension
+/// replaced) and its save states (`FileGenerateSavestatePath`): the
+/// loaded path's part after its last `/`, without its extension.
+fn main_save_names(loaded: &Path) -> (String, String) {
+    let text = loaded.to_string_lossy();
+    let name = text.rsplit('/').next().unwrap();
+    let stem = name.rfind('.').map_or(name, |i| &name[..i]);
+    (format!("{stem}.sav"), format!("{stem}_1.ss"))
+}
+
+/// The file the MGL of `spec`'s launch of `rom` loads.
+fn mgl_file(spec: &MisterSpec, rom: &Path) -> String {
+    let LaunchPlan::Mgl(mgl) = crate::app::mister::launcher::plan_with(
+        spec,
+        rom,
+        PathStyle::Absolute,
+        &GameChoice::default(),
+        None,
+    )
+    .unwrap() else {
+        panic!("direct");
+    };
+    let xml = mgl.to_xml().unwrap();
+    let start = xml.find("path=\"").unwrap() + 6;
+    xml[start..start + xml[start..].find('"').unwrap()].to_owned()
+}
+
+/// MSX2: ROM cartridges loaded, hard disk images mounted (written to).
+fn msx2() -> MisterSpec {
+    spec(
+        r#"<system><name>msx2</name>
+           <mister rbf="_Computer/MSX" folder="MSX">
+             <slot ext=".vhd" type="s" index="1" delay="1"/>
+             <slot ext=".rom .mx2" type="f" index="3" delay="1"/>
+           </mister></system>"#,
+    )
+}
+
+#[test]
+fn a_mounted_image_main_would_read_from_a_zip_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let zip = dir.path().join("Disk.zip");
+    fs::write(&zip, build(&[ZipMember::file("Disk.vhd", b"v")])).unwrap();
+    assert!(matches!(
+        launch_path(&msx2(), &zip),
+        Err(MisterError::InvalidMgl(why)) if why.contains("unzip")
+    ));
+    // a ROM of the same system: through the zip
+    fs::write(&zip, build(&[ZipMember::file("Game.rom", b"r")])).unwrap();
+    assert_eq!(launch_path(&msx2(), &zip).unwrap(), zip.join("Game.rom"));
+}
+
+#[cfg(feature = "mister-linux-update")]
+mod seven_zip_cartridges {
+    use super::seven_zip::seven_zip;
+    use super::*;
+
+    /// `<dir>/<name>` made by 7z of `files` (with `args`); `None` (and a
+    /// skip) without 7z.
+    fn make_7z(dir: &Path, name: &str, files: &[(&str, &[u8])], args: &[&str]) -> Option<PathBuf> {
+        let src = dir.join(format!("src-{name}"));
+        for (path, data) in files {
+            let path = src.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, data).unwrap();
+        }
+        let archive = dir.join(name);
+        seven_zip(&src, &archive, args).then_some(archive)
+    }
+
+    fn zelda(dir: &Path) -> Option<(PathBuf, Vec<u8>)> {
+        let rom = track(7, 40_000);
+        let archive = make_7z(
+            dir,
+            "Zelda (USA).7z",
+            &[
+                ("readme.txt", b"r"),
+                ("roms/Zelda (USA).nes", b"deep"),
+                ("Zelda (USA).NES", &rom),
+            ],
+            &[],
+        )?;
+        Some((archive, rom))
+    }
+
+    #[test]
+    fn a_7z_cartridge_is_looked_into_at_launch() {
+        // no I/O: a 7z of any system launched through an MGL
+        assert!(may_unpack(&nes(), Path::new("/g/NES/Game.7z")));
+        assert!(may_unpack(&nes(), Path::new("/g/NES/Game.7Z")));
+        assert!(!may_unpack(&nes(), Path::new("/g/NES/Game.zip")));
+        let arcade = spec(r#"<system><name>arcade</name><mister mode="direct"/></system>"#);
+        assert!(!may_unpack(&arcade, Path::new("/g/mame/pacman.7z")));
+    }
+
+    /// The member as a zip's: the shallowest a slot lists, first by name;
+    /// only it is extracted, under its own file name.
+    #[test]
+    fn the_member_is_chosen_as_in_a_zip() {
+        let dir = tempfile::tempdir().unwrap();
+        let Some((archive, rom)) = zelda(dir.path()) else {
+            return;
+        };
+        let Scope::Ram(plan) = classify(&nes(), &archive).unwrap() else {
+            panic!("not in RAM");
+        };
+        assert_eq!(plan.kind, ArchiveKind::SevenZip);
+        assert_eq!(plan.entry, "Zelda (USA).NES");
+        assert_eq!(plan.members.len(), 1);
+        assert_eq!(plan.members[0].source, "Zelda (USA).NES");
+        assert_eq!(plan.total, rom.len() as u64);
+        // the same member a zip of the same files gives
+        let zip = dir.path().join("Zelda (USA).zip");
+        fs::write(
+            &zip,
+            build(&[
+                ZipMember::file("readme.txt", b"r"),
+                ZipMember::file("roms/Zelda (USA).nes", b"deep"),
+                ZipMember::file("Zelda (USA).NES", &rom),
+            ]),
+        )
+        .unwrap();
+        assert_eq!(
+            launch_path(&nes(), &zip).unwrap(),
+            zip.join(&plan.entry),
+            "zip"
+        );
+        // planned without extracting (the core, its save states)
+        assert_eq!(
+            planning_path(&nes(), &archive),
+            archive.join("Zelda (USA).NES")
+        );
+        assert_eq!(planning_path(&nes(), &zip), zip);
+        // nothing the system loads
+        let none = make_7z(dir.path(), "Notes.7z", &[("readme.txt", b"r")], &[]).unwrap();
+        assert!(matches!(
+            classify(&nes(), &none),
+            Err(UnpackError::Unsupported(_))
+        ));
+    }
+
+    /// Extracted to a per-launch folder, the MGL names the extracted file;
+    /// removed once the game is over, and by a start's clean-up.
+    #[test]
+    fn a_7z_cartridge_is_extracted_to_tmp_and_cleaned_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let Some((archive, rom)) = zelda(dir.path()) else {
+            return;
+        };
+        let Scope::Ram(plan) = classify(&nes(), &archive).unwrap() else {
+            panic!("not in RAM");
+        };
+        // not extracted: the archive cannot be launched as it is
+        assert!(matches!(
+            launch_path(&nes(), &archive),
+            Err(MisterError::InvalidMgl(_))
+        ));
+        let root = dir.path().join("tmp/misterstation-archives");
+        fs::create_dir_all(root.parent().unwrap()).unwrap();
+        ram::check_space(&plan, &root).unwrap();
+        let launch = ram::launch_dir(&root);
+        let mut seen = 0;
+        let game = ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |p, d, t| {
+            assert_eq!(p, Phase::Extracting);
+            assert!(d <= t);
+            seen += 1;
+        })
+        .unwrap();
+        assert!(seen > 0);
+        assert_eq!(game, launch.join("Zelda (USA).NES"));
+        assert_eq!(fs::read(&game).unwrap(), rom);
+        // only the member
+        assert_eq!(fs::read_dir(&launch).unwrap().count(), 1);
+        ram::register(&archive, &launch, &game);
+        assert_eq!(launch_path(&nes(), &archive).unwrap(), game);
+        assert_eq!(mgl_file(&nes(), &archive), game.to_string_lossy());
+        // another archive is not this launch's
+        assert!(ram::entry_for(&dir.path().join("Other.7z")).is_none());
+        // the archive is untouched
+        assert!(archive.exists());
+
+        // the game is over: removed, the archive refused again
+        ram::release();
+        assert!(!launch.exists());
+        assert!(launch_path(&nes(), &archive).is_err());
+
+        // what a crash left is removed at start
+        let stale = ram::launch_dir(&root);
+        ram::extract_to(&plan, &stale, &AtomicBool::new(false), &mut |_, _, _| {}).unwrap();
+        ram::register(&archive, &stale, &stale.join("Zelda (USA).NES"));
+        ram::clean(&root);
+        assert!(!root.exists());
+        assert!(ram::entry_for(&archive).is_none());
+        // a cancel leaves nothing
+        let cancelled = ram::launch_dir(&root);
+        assert!(matches!(
+            ram::extract_to(&plan, &cancelled, &AtomicBool::new(true), &mut |_, _, _| {}),
+            Err(UnpackError::Cancelled)
+        ));
+        assert!(!cancelled.exists());
+        // the per-launch folders never go through a link
+        ram::clean(&root);
+        let elsewhere = dir.path().join("elsewhere");
+        fs::create_dir(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &root).unwrap();
+        assert!(matches!(
+            ram::extract_to(
+                &plan,
+                &ram::launch_dir(&root),
+                &AtomicBool::new(false),
+                &mut |_, _, _| {}
+            ),
+            Err(UnpackError::Unsafe(_))
+        ));
+        assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 0);
+        ram::clean(&root);
+        assert!(fs::symlink_metadata(&root).is_err());
+        assert!(elsewhere.exists(), "the link removed, not followed");
+    }
+
+    /// Main names saves and states after the loaded file's name: the
+    /// extracted cartridge gives the names of the same game zipped (Main's
+    /// zip path), as a plain file, and unpacked in place.
+    #[test]
+    fn saves_keep_the_names_of_the_zip_and_the_plain_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let Some((archive, rom)) = zelda(dir.path()) else {
+            return;
+        };
+        let zip = dir.path().join("Zelda (USA).zip");
+        fs::write(&zip, build(&[ZipMember::file("Zelda (USA).NES", &rom)])).unwrap();
+        let from_zip = main_save_names(Path::new(&mgl_file(&nes(), &zip)));
+        let plain = dir.path().join("Zelda (USA).NES");
+        let from_plain = main_save_names(Path::new(&mgl_file(&nes(), &plain)));
+        assert_eq!(
+            from_zip,
+            ("Zelda (USA).sav".to_owned(), "Zelda (USA)_1.ss".to_owned())
+        );
+        assert_eq!(from_plain, from_zip);
+
+        let Scope::Ram(plan) = classify(&nes(), &archive).unwrap() else {
+            panic!("not in RAM");
+        };
+        let root = dir.path().join("tmp/misterstation-archives");
+        let launch = ram::launch_dir(&root);
+        let game =
+            ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {}).unwrap();
+        ram::register(&archive, &launch, &game);
+        assert_eq!(
+            main_save_names(Path::new(&mgl_file(&nes(), &archive))),
+            from_zip
+        );
+        ram::release();
+
+        // over the limit: unpacked in place, then a plain cartridge file
+        let Scope::Unpack(plan) = classify_with(&nes(), &archive, 0).unwrap() else {
+            panic!("not unpacked");
+        };
+        let game = run(&plan, &dir.path().join("journal")).unwrap();
+        assert_eq!(game, dir.path().join("Zelda (USA)/Zelda (USA).NES"));
+        assert_eq!(launch_path(&nes(), &game).unwrap(), game);
+        assert_eq!(
+            main_save_names(Path::new(&mgl_file(&nes(), &game))),
+            from_zip
+        );
+    }
+
+    /// At most the limit: in RAM, the archive kept; one byte more: the
+    /// whole archive unpacked in place, checked, then the archive removed.
+    #[test]
+    fn the_limit_decides_between_ram_and_an_unpack_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let Some((archive, rom)) = zelda(dir.path()) else {
+            return;
+        };
+        let size = rom.len() as u64;
+        assert!(matches!(
+            classify_with(&nes(), &archive, size).unwrap(),
+            Scope::Ram(_)
+        ));
+        let Scope::Unpack(plan) = classify_with(&nes(), &archive, size - 1).unwrap() else {
+            panic!("not unpacked");
+        };
+        assert_eq!(plan.dest, dir.path().join("Zelda (USA)"));
+        assert_eq!(plan.entry, "Zelda (USA).NES");
+        // every file of the archive, in its layout
+        assert_eq!(plan.members.iter().filter(|m| !m.dir).count(), 3);
+        let game = run(&plan, &dir.path().join("journal")).unwrap();
+        assert_eq!(fs::read(&game).unwrap(), rom);
+        assert_eq!(
+            fs::read(dir.path().join("Zelda (USA)/roms/Zelda (USA).nes")).unwrap(),
+            b"deep"
+        );
+        remove_archive(&plan).unwrap();
+        assert!(!archive.exists());
+        // the shipped limit holds the largest cartridges (N64: 64 MiB)
+        assert_eq!(ram::LIMIT, 64 * 1024 * 1024);
+    }
+
+    /// A disk image the core mounts and writes to is unpacked in place
+    /// whatever its size: its changes must last.
+    #[test]
+    fn a_written_image_is_unpacked_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let Some(archive) = make_7z(dir.path(), "Disk.7z", &[("Disk.vhd", b"v")], &[]) else {
+            return;
+        };
+        let Scope::Unpack(plan) = classify(&msx2(), &archive).unwrap() else {
+            panic!("not unpacked");
+        };
+        assert_eq!(plan.entry, "Disk.vhd");
+        // a cartridge of the same system: in RAM
+        let rom = archive_rom(dir.path());
+        assert!(matches!(classify(&msx2(), &rom).unwrap(), Scope::Ram(_)));
+    }
+
+    fn archive_rom(dir: &Path) -> PathBuf {
+        make_7z(dir, "Game.7z", &[("Game.rom", b"r")], &[]).unwrap()
+    }
+
+    /// The 7z safety rules hold for cartridges: refused codecs, links,
+    /// a damaged member.
+    #[test]
+    fn cartridges_follow_the_7z_rules() {
+        for (args, what) in [
+            (&["-m0=BZip2"][..], "BZip2"),
+            (&["-m0=PPMd"][..], "PPMd"),
+            (&["-psecret", "-mhe=on"][..], "encrypted"),
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let Some(archive) = make_7z(dir.path(), "Game.7z", &[("Game.nes", b"nes")], args)
+            else {
+                return;
+            };
+            match classify(&nes(), &archive) {
+                Err(UnpackError::Unsupported(why)) => assert!(why.contains(what), "{why}"),
+                other => panic!("{args:?}: {other:?}"),
+            }
+        }
+        // a damaged member (stored, a flipped byte): refused, nothing left
+        let dir = tempfile::tempdir().unwrap();
+        let rom = track(3, 50_000);
+        let Some(archive) = make_7z(dir.path(), "Game.7z", &[("Game.nes", &rom)], &["-mx0"]) else {
+            return;
+        };
+        let mut bytes = fs::read(&archive).unwrap();
+        bytes[32 + 10_000] ^= 0xff;
+        fs::write(&archive, &bytes).unwrap();
+        let Scope::Ram(plan) = classify(&nes(), &archive).unwrap() else {
+            panic!("not in RAM");
+        };
+        let launch = ram::launch_dir(&dir.path().join("ram"));
+        assert!(matches!(
+            ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {}),
+            Err(UnpackError::Corrupt(_))
+        ));
+        assert!(!launch.exists());
+        assert_eq!(fs::read(&archive).unwrap(), bytes);
     }
 }

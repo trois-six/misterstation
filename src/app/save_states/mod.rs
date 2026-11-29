@@ -121,13 +121,10 @@ fn mister_core(source: &FileData) -> Option<String> {
         core: source.get_core(true),
         ..Default::default()
     };
-    let plan = mister::launcher::plan_with(
-        spec,
-        Path::new(source.get_path()),
-        mister::mgl::PathStyle::Absolute,
-        &choice,
-        None,
-    );
+    // an archive Main cannot read: planned from its member, not extracted
+    let rom = mister::unpack::planning_path(spec, Path::new(source.get_path()));
+    let plan =
+        mister::launcher::plan_with(spec, &rom, mister::mgl::PathStyle::Absolute, &choice, None);
     match plan {
         Ok(mister::spec::LaunchPlan::Mgl(mgl)) => {
             let file = mgl.rbf.rsplit('/').next().unwrap_or(&mgl.rbf);

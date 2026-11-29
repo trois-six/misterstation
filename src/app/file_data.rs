@@ -2206,13 +2206,17 @@ fn launch_mister_core(
         Ok(outcome) => {
             let mister::launcher::LaunchOutcome::Started { core, .. } = &outcome;
             log::info!("\tMiSTer core \"{core}\" running {path}");
-            // the game's MGL is removed once the menu core is back
-            if let Err(e) = mister::launcher::wait_until_menu_after(&outcome) {
-                log::error!("MiSTer: waiting for the menu core failed: {e}");
+            // the game's MGL is removed once the menu core is back, and
+            // the game extracted in RAM for it (Main read it while the
+            // core ran)
+            match mister::launcher::wait_until_menu_after(&outcome) {
+                Ok(_) => mister::unpack::ram::release(),
+                Err(e) => log::error!("MiSTer: waiting for the menu core failed: {e}"),
             }
             0
         }
         Err(e) => {
+            mister::unpack::ram::release();
             log::error!("...MiSTer launch of \"{path}\" failed: {e}");
             match e {
                 mister::MisterError::CoreNotFound(_) => 205,

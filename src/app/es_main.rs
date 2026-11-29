@@ -985,6 +985,9 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
         // a disc archive's unpack cut by a power loss: its hidden folder
         // (one failed `open` when there is none)
         mister::unpack::cleanup_after_crash(&mister::unpack::journal_path());
+        // a game extracted in RAM that a crash left (one failed `lstat`
+        // when there is none)
+        mister::unpack::ram::clean(std::path::Path::new(mister::unpack::ram::ROOT));
         // MiSTer Linux has no `shutdown` command
         platform::set_power_commands(platform::PowerCommands {
             shutdown: mister::power::shutdown,

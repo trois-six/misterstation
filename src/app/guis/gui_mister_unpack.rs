@@ -1,25 +1,30 @@
-//! MiSTer mode: the first launch of a zipped disc game. Not an ES file
-//! (MiSTerStation addition, the owner's decision of 2026-11-21); the
-//! archive work is `mister::unpack`'s.
+//! MiSTer mode: the launch of an archived game Main_MiSTer cannot read
+//! (a 7z) or cannot read at a usable speed (a zipped disc). Not an ES file
+//! (MiSTerStation addition, the owner's decisions of 2026-11-21 and
+//! 2026-11-28/29); the archive work is `mister::unpack`'s.
 //!
 //! [`ViewController::launch`](crate::app::views::view_controller) asks
-//! [`needs_check`] (no I/O: a zip of a system whose core mounts discs).
-//! When it does, [`start`] shows Batocera's busy popup (`GuiLoading`) and,
-//! on its worker, reads the archive's central directory:
+//! [`needs_check`] (no I/O: a zip of a system whose core mounts discs, or
+//! a 7z of any MGL system). When it does, [`start`] shows Batocera's busy
+//! popup (`GuiLoading`) and, on its worker, reads the archive's directory:
 //!
-//! * not a disc archive (a ROM set, a cartridge): the launch goes on with
+//! * a zip Main reads (a ROM set, a cartridge): the launch goes on with
 //!   the zip, which Main reads itself;
-//! * a disc archive: its free space is checked, then it is unpacked in
+//! * a game of at most `unpack::ram::LIMIT` bytes: extracted to a
+//!   per-launch folder of `/tmp` with its progress, then launched from
+//!   there; the archive, its gamelist entry, favorites and collections are
+//!   untouched, and the folder is removed once the menu core is back
+//!   (`file_data`), at the next launch of an archive or at the next start;
+//! * a larger game: its free space is checked, then it is unpacked in
 //!   place with its progress (percentage and megabytes, extracting then
 //!   checking) and the back button cancels until the folder is renamed
 //!   into place; once unpacked, the game's data follows it ([`adopt`]),
-//!   the zip is deleted and the unpacked game is launched;
+//!   the archive is deleted and the unpacked game is launched;
 //! * an error says why (no space, damaged archive, a folder of that name
 //!   exists...) and nothing is launched.
 //!
 //! No confirmation is asked (the owner's choice: the replacement is
-//! automatic). Nothing here runs for a game that is not a zip of a disc
-//! system.
+//! automatic). Nothing here runs for a game that is not such an archive.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -57,8 +62,14 @@ pub fn needs_check(game: &FileDataRef) -> bool {
 
 /// What the worker did.
 enum Outcome {
-    /// Not a disc archive: launched from the zip.
+    /// A zip Main reads: launched from the zip.
     Keep,
+    /// Extracted in RAM for this launch: `plan` placed in `dir`.
+    InRam {
+        plan: Plan,
+        dir: PathBuf,
+        game: PathBuf,
+    },
     Unpacked {
         plan: Plan,
         game: PathBuf,
@@ -76,6 +87,9 @@ pub fn start(game: &FileDataRef, then: impl FnOnce(FileDataRef) + 'static) {
         return;
     };
     let archive = PathBuf::from(source.get_path());
+    // the game an earlier launch extracted in RAM (or a crash left)
+    unpack::ram::release();
+    unpack::ram::clean(Path::new(unpack::ram::ROOT));
     let reserve = gamelist_reserve(&source);
     let journal = unpack::journal_path();
     let cancel = Arc::new(AtomicBool::new(false));
@@ -118,14 +132,8 @@ fn work(
     handler: &dyn GuiLoadingHandler,
 ) -> Outcome {
     let plan = match unpack::classify(spec, archive) {
-        // Main reads a zip, never a 7z
-        Ok(Scope::Keep) if !unpack::is_zip(archive) => {
-            return Outcome::Failed(UnpackError::Unsupported(format!(
-                "{}: not a disc image",
-                archive.display()
-            )));
-        }
         Ok(Scope::Keep) => return Outcome::Keep,
+        Ok(Scope::Ram(plan)) => return work_in_ram(&plan, cancel, handler),
         Ok(Scope::Unpack(plan)) => plan,
         Err(e) => return Outcome::Failed(e),
     };
@@ -163,6 +171,42 @@ fn work(
                 all.saturating_sub(extracted).as_secs_f32()
             );
             Outcome::Unpacked { plan, game }
+        }
+        Err(e) => Outcome::Failed(e),
+    }
+}
+
+/// The worker's part for a game extracted in RAM: the tmpfs's free space,
+/// then the extraction to a new per-launch folder.
+fn work_in_ram(plan: &Plan, cancel: &AtomicBool, handler: &dyn GuiLoadingHandler) -> Outcome {
+    let root = Path::new(unpack::ram::ROOT);
+    if let Err(e) = unpack::ram::check_space(plan, root) {
+        return Outcome::Failed(e);
+    }
+    let dir = unpack::ram::launch_dir(root);
+    let started = std::time::Instant::now();
+    let mut shown = None;
+    let result = unpack::ram::extract_to(plan, &dir, cancel, &mut |phase, done, total| {
+        let key = (percent(done, total), done / MB);
+        if shown != Some(key) {
+            shown = Some(key);
+            handler.set_text(&progress_text(phase, done, total));
+        }
+    });
+    match result {
+        Ok(game) => {
+            log::info!(
+                "MiSTer: {} ({} bytes) extracted to {} in {:.2} s",
+                plan.archive.display(),
+                plan.total,
+                game.display(),
+                started.elapsed().as_secs_f32()
+            );
+            Outcome::InRam {
+                plan: unpack::ram::place(plan, &dir),
+                dir,
+                game,
+            }
         }
         Err(e) => Outcome::Failed(e),
     }
@@ -222,6 +266,24 @@ fn error_text(error: &UnpackError) -> String {
 fn finish(game: &FileDataRef, outcome: Outcome, then: impl FnOnce(FileDataRef)) {
     match outcome {
         Outcome::Keep => then(game.clone()),
+        Outcome::InRam {
+            plan,
+            dir,
+            game: path,
+        } => {
+            // the game's entry, favorites and collections stay the
+            // archive's; `launch_path` hands the extracted file to Main
+            unpack::ram::register(&plan.archive, &dir, &path);
+            // a disc, in a folder of the archive's name: the memory card a
+            // launch through the zip made follows it, as for an unpack
+            let source = game.get_source_file_data();
+            if plan.dest != dir
+                && let Some(spec) = source.get_system_env_data().mister.as_ref()
+            {
+                unpack::migrate_saves(spec, &plan, Path::new(paths::SAVES));
+            }
+            then(game.clone());
+        }
         Outcome::Failed(UnpackError::Cancelled) => {
             log::info!("MiSTer: unpacking of {} cancelled", game.get_path());
         }

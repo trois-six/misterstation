@@ -90,6 +90,68 @@ a path is refused at launch with a message to rename it
 (`unpack::check_main_path`, for zips and plain files alike), and a disc
 is not unpacked to such a path.
 
+# 7z cartridges
+
+Batocera libraries ship cartridge games as `.7z` (ColecoVision, MSX2...)
+and Main cannot read a 7z, so the owner decided on 2026-11-28 to extract
+them at each launch and keep the archive untouched (the card stays
+usable under Batocera), and on 2026-11-29 to unpack in place, on its
+first launch, a game too large for RAM.
+
+* **Listed**: `.7z .7Z` for every system listing `.zip` in the shipped
+  `es_systems.cfg` (46, MSX2 included: its `.rom .mx2` cartridges at the
+  MSX core's slot 1 ROM loader, `F3`), with the zips' rules: not for the
+  Neo Geo and arcade systems, one system per shared folder
+  (`system_data::assign_archive_owners` counts `.7z` as an archive). The
+  gamelist entry, favorites, collections and the game's options stay the
+  archive's in the RAM tier, exactly as for a zip.
+* **The member**: the one a zip would give (`unpack::pick_member`, shared with
+  `launch_path`): the shallowest file a `<slot>` lists, first by name,
+  else the first file with a default slot. Every member is checked with
+  the 7z rules first (codecs, dictionary, CRC-32, links, encryption,
+  names), so an archive refused for a disc is refused for a cartridge.
+* **RAM tier** (the member at most `ram::LIMIT`, 64 MiB): on the
+  loading popup's worker, the tmpfs's free space is checked (`statvfs`,
+  the member plus 4 MiB), the member is extracted to
+  `/tmp/misterstation-archives/<pid>-<n>/<member's file name>` (one
+  decoder thread, the CRC-32 checked by the decoder at the member's end,
+  the other members of a solid block decoded and dropped), and the MGL
+  names that file (`ram::register`, then `launch_path`). Not read back:
+  the archive stays, nothing is lost if the copy is bad.
+* **Cleanup**: the per-launch folder is removed once the menu core is
+  back (`file_data::launch_mister_core`; Main reads a `type="f"` file
+  whole at the core's start, and a disc while the core runs, so nothing
+  goes earlier), when the launch fails, at the next launch of an archive
+  (`gui_mister_unpack::start` empties the root) and at the next start
+  (`es_main`, one failed `lstat` when there is nothing). The root is
+  created as a folder and refused when it is a link (`/tmp` is writable
+  by all); links are removed, never followed.
+* **Over the limit** (and a mounted image the core writes to, whatever
+  its size: a `.vhd`, a floppy; a RAM copy would lose its changes): the
+  archive is unpacked in place as a disc is (below), into `Game/` with its
+  layout, read back, the game's data moved to the unpacked file, then
+  the 7z deleted. The unpacked file is then a plain cartridge file.
+* **Saves and states**: Main names them after the loaded file's name
+  (the part after the last `/`: `FileGenerateSavePath`,
+  `FileGenerateSavestatePath`)[^main-file-io]; the extracted file has the
+  member's name, so `<member>.sav` and `<member>_1.ss` are those of the
+  same game launched through a zip (`Game.zip/<member>`), as a plain
+  file, or unpacked in place. Main's cheats lookup gives the same file as
+  for a zip (`cheats/<core>/<member>.zip`, nothing is next to the
+  extracted file).
+* **Not supported**: a 7z as the startup game (LAUNCH THIS GAME AT
+  STARTUP: `/tmp` is empty at boot; refused with a log line, as a game
+  whose MGL cannot be prepared); a zip whose member the core mounts and
+  writes to (a `.vhd` in an MSX2 zip) is refused at launch with "unzip
+  it" (Main would mount it from the zip, read only).
+
+Costs: free when unused (one failed `lstat` at start); a launch reads
+the 7z's headers (a few KB, LZMA-coded) once on the worker, and the save
+states service reads them to find the core (`unpack::planning_path`), as
+it reads a zip's central directory. The RAM used is the member's size in
+tmpfs while the game runs, plus the decoder's dictionary while
+extracting (128 MiB at most, refused above).
+
 # Disc images: unpacked in place
 
 A CD core (PSX, Saturn, Mega CD, PC Engine CD, PC-FX, 3DO, CD-i, CD32)

@@ -636,10 +636,13 @@ mod tests {
                     }
                     continue;
                 }
-                // a 7z (Main cannot read one): only where discs are unpacked
+                // a 7z (Main cannot read one, it is extracted): where a zip
+                // is listed
                 if ext.eq_ignore_ascii_case(".7z") {
                     assert!(
-                        spec.mounts_any(&super::super::unpack::DISC_ENTRY_EXTENSIONS),
+                        child("extension")
+                            .split_whitespace()
+                            .any(|e| e.eq_ignore_ascii_case(".zip")),
                         "{name}"
                     );
                     sevens += 1;
@@ -654,9 +657,9 @@ mod tests {
             count += 1;
         }
         assert!(count >= 60, "only {count} systems");
-        // .zip and .ZIP
-        assert_eq!(zipped, 2 * 45);
-        assert_eq!(sevens, 2 * 8);
+        // .zip and .ZIP, .7z and .7Z: the same systems
+        assert_eq!(zipped, 2 * 46);
+        assert_eq!(sevens, zipped);
         assert_eq!(
             discs,
             [

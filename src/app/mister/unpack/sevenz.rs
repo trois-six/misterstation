@@ -178,12 +178,13 @@ pub(super) fn extract(
     let mut reader = open(&plan.archive)?;
     reader.set_thread_count(1);
     let source = File::open(&plan.archive).ok();
+    // by their path in the archive (a cartridge in RAM is one of them)
     let by_path: HashMap<&str, usize> = plan
         .members
         .iter()
         .enumerate()
         .filter(|(_, m)| !m.dir)
-        .map(|(n, m)| (m.path.as_str(), n))
+        .map(|(n, m)| (m.source.as_str(), n))
         .collect();
     let mut failure: Option<UnpackError> = None;
     let mut done = 0u64;
@@ -199,10 +200,14 @@ pub(super) fn extract(
             .ok()
             .and_then(|(p, _)| by_path.get(p.as_str()))
         else {
-            return stop(
-                &mut failure,
-                UnpackError::Corrupt(format!("\"{}\" was not listed", entry.name)),
-            );
+            // not extracted (a solid block is decoded through it)
+            return match std::io::copy(data, &mut std::io::sink()) {
+                Ok(_) => Ok(true),
+                Err(e) => stop(
+                    &mut failure,
+                    UnpackError::Corrupt(format!("{}: {e}", plan.archive.display())),
+                ),
+            };
         };
         let path = plan.temp.join(&plan.members[n].path);
         let mut out = match OpenOptions::new().write(true).create_new(true).open(&path) {

@@ -186,7 +186,10 @@ impl std::error::Error for UnpackError {}
 pub struct Member {
     /// Index in the central directory.
     pub index: usize,
-    /// Path below the game's folder, `/`-separated, checked.
+    /// Its checked path in the archive, `/`-separated.
+    pub source: String,
+    /// Path below the game's folder, `/`-separated, checked: `source`, or
+    /// a cartridge's file name in the RAM tier.
     pub path: String,
     pub size: u64,
     pub crc: u32,
@@ -224,9 +227,14 @@ impl Plan {
 /// What to do with an archive.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Scope {
-    /// Not a disc archive: launched as Main reads it (through the zip).
+    /// A zip Main reads at a usable speed (a cartridge, a ROM set):
+    /// launched through the zip.
     Keep,
-    /// A disc archive of the system: unpack it.
+    /// At most [`ram::LIMIT`] bytes: extracted at each launch to a
+    /// per-launch folder of `/tmp` ([`ram`]). `temp` and `dest` are
+    /// relative to that folder (see [`ram::place`]).
+    Ram(Plan),
+    /// Larger (or a mounted image the core writes to): unpacked in place.
     Unpack(Plan),
 }
 
@@ -296,12 +304,18 @@ pub fn is_zip(path: &Path) -> bool {
 }
 
 /// Whether a launch of `path` must first look into the archive (no I/O):
-/// a zip (or a 7z) of a system whose core mounts disc images.
+/// a zip of a system whose core mounts disc images, or an archive Main
+/// cannot read (a 7z) of any system launched through an MGL. A zip of
+/// another system is launched through Main's zip path: Main reads the
+/// member itself, nothing to do.
 #[must_use]
 pub fn may_unpack(spec: &MisterSpec, path: &Path) -> bool {
     spec.mode == LaunchMode::Mgl
-        && archive_kind(path).is_some()
-        && spec.mounts_any(&DISC_ENTRY_EXTENSIONS)
+        && match archive_kind(path) {
+            Some(ArchiveKind::Zip) => spec.mounts_any(&DISC_ENTRY_EXTENSIONS),
+            Some(_) => true,
+            None => false,
+        }
 }
 
 /// Where Main_MiSTer's `FileIsZipped` splits `path` into an archive and a
@@ -418,19 +432,39 @@ impl Listed {
     }
 }
 
-/// Decides what to do with the archive `archive` (a zip, or a 7z) of the
-/// system of `spec`: reads its directory (a few KB) and, for a disc
-/// archive, checks its members and the game's folder (see the module
-/// documentation).
+/// Decides what to do with the archive `archive` of the system of `spec`,
+/// with the RAM limit [`ram::LIMIT`]: see [`classify_with`].
 ///
 /// # Errors
 ///
-/// The archive cannot be read, holds what Main cannot read or a member
-/// that would land outside the game's folder, or the game's folder exists
-/// with other content.
+/// See [`classify_with`].
 pub fn classify(spec: &MisterSpec, archive: &Path) -> std::result::Result<Scope, UnpackError> {
+    classify_with(spec, archive, ram::LIMIT)
+}
+
+/// Decides what to do with `archive`: reads its directory (a few KB) and
+/// checks its members (see the module documentation):
+///
+/// * a zip that is not a disc archive: [`Scope::Keep`], Main reads it;
+/// * a disc archive (every file belongs to the disc image), or an archive
+///   Main cannot read: the game (every file of a disc; a cartridge's
+///   member, chosen as [`launch_path`] does) is extracted in RAM when it
+///   holds at most `ram_limit` bytes ([`Scope::Ram`]), else unpacked in
+///   place ([`Scope::Unpack`]; also a mounted image other than a disc,
+///   which the core writes to).
+///
+/// # Errors
+///
+/// The archive cannot be read, holds what this build cannot extract or a
+/// member that would land outside the game's folder, nothing the system
+/// loads, or the game's folder exists with other content.
+pub fn classify_with(
+    spec: &MisterSpec,
+    archive: &Path,
+    ram_limit: u64,
+) -> std::result::Result<Scope, UnpackError> {
     let (kind, entries) = list(archive)?;
-    classify_entries(spec, archive, kind, &entries)
+    classify_entries(spec, archive, kind, &entries, ram_limit)
 }
 
 /// The members of `archive`.
@@ -466,6 +500,7 @@ fn classify_entries(
     archive: &Path,
     kind: ArchiveKind,
     entries: &[Listed],
+    ram_limit: u64,
 ) -> std::result::Result<Scope, UnpackError> {
     // what the archive is, from the names alone
     let mut disc = false;
@@ -484,7 +519,13 @@ fn classify_entries(
         .filter(|e| !e.is_dir() && spec.mounts(&e.name, &DISC_ENTRY_EXTENSIONS))
         .map(|e| e.name.as_str())
         .collect();
-    if !disc || other || candidates.is_empty() {
+    // a zip that is not only a disc is Main's to read; an archive Main
+    // cannot read holding a disc the system mounts is extracted whole
+    let zip = kind == ArchiveKind::Zip;
+    if !disc || candidates.is_empty() || (other && zip) {
+        if !zip {
+            return classify_cartridge(spec, archive, kind, entries, ram_limit);
+        }
         if disc && other {
             log::info!(
                 "MiSTer: {} holds other files than a disc image: not unpacked",
@@ -495,6 +536,66 @@ fn classify_entries(
     }
 
     // a disc archive: every member must be safe to write
+    let (members, total) = checked_members(entries)?;
+    // the entry: the shallowest, then the first by name (disc 1 first)
+    candidates.sort_by_key(|n| (n.matches(['/', '\\']).count(), n.to_lowercase()));
+    let entry = member_path(candidates[0])?.0;
+    in_place(archive, kind, members, entry, total)
+}
+
+/// A cartridge in an archive Main cannot read: its member (as
+/// [`launch_path`] chooses it) extracted in RAM, or the archive unpacked
+/// in place when the member is larger than `ram_limit` or a mounted image
+/// the core writes to (a floppy, a hard disk: its changes must last).
+fn classify_cartridge(
+    spec: &MisterSpec,
+    archive: &Path,
+    kind: ArchiveKind,
+    entries: &[Listed],
+    ram_limit: u64,
+) -> std::result::Result<Scope, UnpackError> {
+    let (members, total) = checked_members(entries)?;
+    let member = pick_member(
+        spec,
+        members.iter().filter(|m| !m.dir).map(|m| m.path.as_str()),
+    )
+    .ok_or_else(|| {
+        UnpackError::Unsupported(format!(
+            "{}: no file the {} system loads",
+            archive.display(),
+            spec.system
+        ))
+    })?
+    .to_owned();
+    let Some(chosen) = members.iter().find(|m| m.path == member).cloned() else {
+        return Err(UnpackError::Corrupt(format!("\"{member}\" was not listed")));
+    };
+    if !writes_to(spec, &member) && chosen.size <= ram_limit {
+        let name = member.rsplit('/').next().unwrap_or(&member).to_owned();
+        let size = chosen.size;
+        let one = Member {
+            path: name.clone(),
+            ..chosen
+        };
+        return ram_plan(archive, kind, vec![one], name, size, None);
+    }
+    in_place(archive, kind, members, member, total)
+}
+
+/// Whether the core mounts `member` with a `type="s"` slot and it is not
+/// part of a disc image: the core writes to it.
+fn writes_to(spec: &MisterSpec, member: &str) -> bool {
+    let ext = extension(member);
+    let ext = ext.as_str();
+    spec.select_slot(Path::new(member))
+        .is_some_and(|s| s.load_type == super::mgl::LoadType::Mount)
+        && !DISC_ENTRY_EXTENSIONS.contains(&ext)
+        && !DISC_DATA_EXTENSIONS.contains(&ext)
+}
+
+/// Every member checked (see the module documentation), and the bytes of
+/// the files.
+fn checked_members(entries: &[Listed]) -> std::result::Result<(Vec<Member>, u64), UnpackError> {
     let mut members = Vec::with_capacity(entries.len());
     let mut seen = std::collections::HashMap::new();
     let mut total = 0u64;
@@ -531,6 +632,7 @@ fn classify_entries(
         }
         members.push(Member {
             index,
+            source: path.clone(),
             path,
             size: if dir { 0 } else { e.size },
             crc: e.crc,
@@ -544,23 +646,58 @@ fn classify_entries(
             return Err(UnpackError::Unsafe(format!("\"{}\": below a file", m.path)));
         }
     }
+    Ok((members, total))
+}
 
-    // the entry: the shallowest, then the first by name (disc 1 first)
-    candidates.sort_by_key(|n| (n.matches(['/', '\\']).count(), n.to_lowercase()));
-    let entry = member_path(candidates[0])?.0;
-
-    let stem = archive_stem(archive)
-        .ok_or_else(|| UnpackError::Unsupported(format!("{}: no name", archive.display())))?;
-    let dir = archive.parent().unwrap_or(Path::new("."));
-    let dest = dir.join(stem);
-    // Main reads any path holding ".zip" as an archive's member
-    let launched = dest.join(&entry);
+/// Refuses `launched` when Main would read it as an archive's member.
+fn check_launched(launched: &Path) -> std::result::Result<(), UnpackError> {
     if main_zip_split(&launched.to_string_lossy()).is_some() {
         return Err(UnpackError::Unsupported(format!(
             "Main_MiSTer would read \"{}\" as a zip archive (\".zip\" in its name): rename it",
             launched.display()
         )));
     }
+    Ok(())
+}
+
+/// A RAM tier plan: `members` below `folder` (relative to the per-launch
+/// folder), `entry` launched.
+fn ram_plan(
+    archive: &Path,
+    kind: ArchiveKind,
+    members: Vec<Member>,
+    entry: String,
+    total: u64,
+    folder: Option<&str>,
+) -> std::result::Result<Scope, UnpackError> {
+    let rel = folder.map(PathBuf::from).unwrap_or_default();
+    check_launched(&rel.join(&entry))?;
+    Ok(Scope::Ram(Plan {
+        archive: archive.to_path_buf(),
+        kind,
+        dest: rel.clone(),
+        temp: rel,
+        members,
+        entry,
+        total,
+        resume: false,
+    }))
+}
+
+/// The plan of an unpack in place: `members` into a folder of the
+/// archive's name next to it, `entry` launched.
+fn in_place(
+    archive: &Path,
+    kind: ArchiveKind,
+    members: Vec<Member>,
+    entry: String,
+    total: u64,
+) -> std::result::Result<Scope, UnpackError> {
+    let stem = archive_stem(archive)
+        .ok_or_else(|| UnpackError::Unsupported(format!("{}: no name", archive.display())))?;
+    let dir = archive.parent().unwrap_or(Path::new("."));
+    let dest = dir.join(stem);
+    check_launched(&dest.join(&entry))?;
     let resume = match fs::symlink_metadata(&dest) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => false,
         Err(e) => return Err(UnpackError::io(format!("stat {}", dest.display()), e)),
@@ -1153,19 +1290,58 @@ pub fn migrate_saves(spec: &MisterSpec, plan: &Plan, saves_root: &Path) -> Optio
     }
 }
 
-/// The path to give Main for `rom`: a zip of a system loading files is
-/// launched through the member to load (`<rom>.zip/<member>`, the form
-/// Main's `FileIsZipped` reads): the shallowest member a `<slot>` lists,
-/// first by name, else (with a default slot) the first file. Other paths
-/// are returned as they are. Reads the zip's central directory. A path
-/// Main would split elsewhere than at the zip's end ([`main_zip_split`])
-/// is refused.
+/// The member a system loads from an archive holding `files` (checked
+/// paths): the shallowest one a `<slot>` lists, first by name, else (with
+/// a default slot) the first file.
+fn pick_member<'a>(spec: &MisterSpec, files: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let mut files: Vec<&str> = files.collect();
+    files.sort_by_key(|n| (n.matches('/').count(), n.to_lowercase()));
+    files
+        .iter()
+        .find(|n| spec.has_slot_for(n))
+        .or_else(|| files.first().filter(|_| spec.default_slot.is_some()))
+        .copied()
+}
+
+/// The files of a listing, as checked paths (links and refused names
+/// left out).
+fn listed_files(entries: impl Iterator<Item = (String, bool, bool)>) -> Vec<String> {
+    entries
+        .filter(|(_, dir, link)| !dir && !link)
+        .filter_map(|(name, _, _)| member_path(&name).ok().map(|(p, _)| p))
+        .collect()
+}
+
+/// The path to give Main for `rom`:
+///
+/// * the game the current launch extracted from `rom` in RAM
+///   ([`ram::entry_for`]);
+/// * a zip of a system loading files, through the member to load
+///   (`<rom>.zip/<member>`, the form Main's `FileIsZipped` reads; see
+///   [`pick_member`]); reads the zip's central directory. A member the
+///   core mounts and writes to (not part of a disc image) is refused:
+///   Main would mount it from the zip, read only;
+/// * an archive Main cannot read (a 7z) is refused: it is extracted when
+///   it is launched from the game list;
+/// * other paths as they are.
+///
+/// A path Main would split elsewhere than at the zip's end
+/// ([`main_zip_split`]) is refused.
 ///
 /// # Errors
 ///
 /// The path is refused, or the zip cannot be read.
 pub fn launch_path(spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
+    if let Some(entry) = ram::entry_for(rom) {
+        check_main_path(&entry.to_string_lossy(), None)?;
+        return Ok(entry);
+    }
     let text = rom.to_string_lossy();
+    if spec.mode != LaunchMode::Direct && archive_kind(rom).is_some_and(|k| k != ArchiveKind::Zip) {
+        return Err(MisterError::InvalidMgl(format!(
+            "\"{text}\" is extracted when it is launched from the game list"
+        )));
+    }
     let zip_end = is_zip(rom).then_some(text.len());
     if spec.mode == LaunchMode::Direct || zip_end.is_none() {
         check_main_path(&text, zip_end)?;
@@ -1176,24 +1352,45 @@ pub fn launch_path(spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
         File::open(rom).map_err(|e| MisterError::io(format!("open {}", rom.display()), e))?;
     let zip = Archive::open(file, ZIP_OPTIONS)
         .map_err(|e| MisterError::io(format!("read {}", rom.display()), e))?;
-    let mut files: Vec<String> = zip
-        .entries
-        .iter()
-        .filter(|e| !e.is_dir() && !e.symlink)
-        .filter_map(|e| member_path(&e.name).ok().map(|(p, _)| p))
-        .collect();
-    files.sort_by_key(|n| (n.matches('/').count(), n.to_lowercase()));
-    let member = files
-        .iter()
-        .find(|n| spec.has_slot_for(n))
-        .or_else(|| files.first().filter(|_| spec.default_slot.is_some()))
-        .ok_or_else(|| MisterError::NoSlot {
+    let files = listed_files(
+        zip.entries
+            .iter()
+            .map(|e| (e.name.clone(), e.is_dir(), e.symlink)),
+    );
+    let member =
+        pick_member(spec, files.iter().map(String::as_str)).ok_or_else(|| MisterError::NoSlot {
             system: spec.system.clone(),
             path: rom.to_path_buf(),
         })?;
+    if writes_to(spec, member) {
+        return Err(MisterError::InvalidMgl(format!(
+            "Main_MiSTer would mount \"{member}\" from \"{text}\", read only: unzip it"
+        )));
+    }
     Ok(rom.join(member))
 }
 
+/// The path that plans `rom`'s launch without extracting it (the core and
+/// its save-state folder, see `save_states`): for an archive Main cannot
+/// read, its member through the archive (`<rom>/<member>`, never given to
+/// Main); else `rom`. Reads the archive's headers.
+#[must_use]
+pub fn planning_path(spec: &MisterSpec, rom: &Path) -> PathBuf {
+    if spec.mode != LaunchMode::Mgl || !archive_kind(rom).is_some_and(|k| k != ArchiveKind::Zip) {
+        return rom.to_path_buf();
+    }
+    let member = list(rom).ok().and_then(|(_, entries)| {
+        let files = listed_files(
+            entries
+                .iter()
+                .map(|e| (e.name.clone(), e.is_dir(), e.symlink)),
+        );
+        pick_member(spec, files.iter().map(String::as_str)).map(str::to_owned)
+    });
+    member.map_or_else(|| rom.to_path_buf(), |m| rom.join(m))
+}
+
+pub mod ram;
 #[cfg(feature = "mister-linux-update")]
 mod sevenz;
 #[cfg(test)]
