@@ -2073,38 +2073,7 @@ fn push_clip(pos: Vec2i, size: Vec2i, page: Option<(Vec2, Vec2i)>) {
         }
         // MiSTer's menu core: the clip in the camera group's page space
         if s.pages.recording() && !s.offscreen {
-            let mut r = match page {
-                #[allow(clippy::cast_possible_truncation)] // (page coordinates)
-                Some((p, size)) => {
-                    let c = s.pages.camera();
-                    Rect::new(
-                        super::math::round(p.x + c.x) as i32,
-                        super::math::round(p.y + c.y) as i32,
-                        size.x,
-                        size.y,
-                    )
-                }
-                None => {
-                    let (cx, cy) = s.pages.camera_px();
-                    Rect::new(b.x + cx, b.y + cy, b.w, b.h)
-                }
-            };
-            // as ES's `pushClipRect` (below), a clip starting left of
-            // (above) the one under it starts where that one does with its
-            // width (height) kept, so it reaches further right (down) by what it was cut:
-            // the frame draws what lies past its right edge, as far as the
-            // screen goes. The screen moves over the page: in the page,
-            // such a clip reaches the page's end.
-            if let Some(top) = s.clip_stack.last() {
-                const END: i32 = 1 << 20;
-                if top.x > b.x {
-                    r.w = END - r.x;
-                }
-                if top.y > b.y {
-                    r.h = END - r.y;
-                }
-            }
-            s.pages.push_clip(r);
+            page_clip(s, b, page);
         }
         if let Some(top) = s.clip_stack.last() {
             // (as ES: the width and height are not cut with the corner)
@@ -2129,6 +2098,46 @@ fn push_clip(pos: Vec2i, size: Vec2i, page: Option<(Vec2, Vec2i)>) {
             Some(v) => v.map_rect(b).intersect(&v.rect),
         };
     });
+}
+
+/// [`push_clip`]'s part for the camera group (see [`pages`]): the clip
+/// `b` (the frame's, before the stack cuts it) in page space, or at
+/// `page`. Out of the way of the frames without a group.
+#[cold]
+#[inline(never)]
+fn page_clip(s: &mut State, b: Rect, page: Option<(Vec2, Vec2i)>) {
+    let mut r = match page {
+        #[allow(clippy::cast_possible_truncation)] // (page coordinates)
+        Some((p, size)) => {
+            let c = s.pages.camera();
+            Rect::new(
+                super::math::round(p.x + c.x) as i32,
+                super::math::round(p.y + c.y) as i32,
+                size.x,
+                size.y,
+            )
+        }
+        None => {
+            let (cx, cy) = s.pages.camera_px();
+            Rect::new(b.x + cx, b.y + cy, b.w, b.h)
+        }
+    };
+    // as ES's `pushClipRect` (below), a clip starting left of
+    // (above) the one under it starts where that one does with its
+    // width (height) kept, so it reaches further right (down) by what it was cut:
+    // the frame draws what lies past its right edge, as far as the
+    // screen goes. The screen moves over the page: in the page,
+    // such a clip reaches the page's end.
+    if let Some(top) = s.clip_stack.last() {
+        const END: i32 = 1 << 20;
+        if top.x > b.x {
+            r.w = END - r.x;
+        }
+        if top.y > b.y {
+            r.h = END - r.y;
+        }
+    }
+    s.pages.push_clip(r);
 }
 
 /// `Renderer::popClipRect`.
@@ -2355,17 +2364,36 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
             dst,
             smooth: s.smooth,
         };
-        let before = s.list.cmds.len();
-        if !s.scissor.is_empty() {
-            push_transformed(&mut s.list, &s.matrix, s.scissor, &cmd);
-        }
-        // MiSTer's menu core: the camera group's command in page space
-        // (also when the frame's scissor leaves nothing of it)
+        // MiSTer's menu core: the camera group's command in page space too
         if s.pages.recording() && !s.offscreen {
-            let frame = (s.list.cmds.len() > before).then_some(before);
-            s.pages.record(&cmd, frame);
+            record_paged(&mut s.list, &s.matrix, s.scissor, &mut s.pages, &cmd);
+            return;
         }
+        if s.scissor.is_empty() {
+            return;
+        }
+        push_transformed::<false>(&mut s.list, &s.matrix, s.scissor, &cmd);
     });
+}
+
+/// [`record`] in a camera group (see [`pages`]): the frame's command, then
+/// the page's (also when the frame's scissor leaves nothing of it). Out
+/// of the way of the frames without a group.
+#[cold]
+#[inline(never)]
+fn record_paged(
+    list: &mut DisplayList,
+    m: &Transform,
+    scissor: Rect,
+    pages: &mut pages::Recorder,
+    cmd: &Recording<'_>,
+) {
+    let before = list.cmds.len();
+    if !scissor.is_empty() {
+        push_transformed::<true>(list, m, scissor, cmd);
+    }
+    let frame = (list.cmds.len() > before).then_some(before);
+    pages.record(cmd, frame);
 }
 
 /// A command being recorded ([`record`]): what the frame's list and the
@@ -2382,8 +2410,20 @@ struct Recording<'a> {
 
 /// Appends `cmd` to `list`, its vertices transformed by `m` and its
 /// bounds clipped to `scissor` (nothing when that leaves nothing).
+///
+/// `GROUP`: for a camera group's commands (see [`pages`]). Its own
+/// instance keeps the frame's vertex loop inlined in [`record`] alone (a
+/// loop shared with the group's recording was left out of line: 18 %
+/// more instructions for a frame recorded without a group).
 #[inline(always)]
-fn push_transformed(list: &mut DisplayList, m: &Transform, scissor: Rect, cmd: &Recording<'_>) {
+fn push_transformed<const GROUP: bool>(
+    list: &mut DisplayList,
+    m: &Transform,
+    scissor: Rect,
+    cmd: &Recording<'_>,
+) {
+    // (a copy: the matrix stays in registers while the arena grows)
+    let m = *m;
     // the vertices go straight to the frame's arena, in screen space,
     // and their bounds are taken on the way: with plain comparisons
     // (the bounds only matter when every coordinate is finite, where
