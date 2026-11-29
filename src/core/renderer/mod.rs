@@ -24,6 +24,7 @@
 //! ([`DrawCmd::smooth`]). RetroPie themes keep ES's exact rendering.
 
 pub mod effects;
+pub mod margin;
 pub mod software;
 
 use std::cell::{Cell, Ref, RefCell};
@@ -1569,7 +1570,15 @@ struct State {
     #[cfg(feature = "omxplayer")]
     screen_offset_y: i32,
     screen_rotate: i32,
+    /// The matrix the vertices are recorded with: the last [`set_matrix`],
+    /// followed by the screen margin's scale and offset when there is one.
     matrix: Transform,
+    /// Batocera's screen margin ([`set_screen_margin`]): `None` without
+    /// one, the frames are then exactly ES's.
+    viewport: Option<margin::Viewport>,
+    /// The last [`set_matrix`] while there is a screen margin (`matrix`
+    /// is that matrix without one).
+    user_matrix: Transform,
     texture: Option<TextureRef>,
     clip_stack: Vec<Rect>,
     scissor: Rect,
@@ -1602,6 +1611,8 @@ thread_local! {
         screen_offset_y: 0,
         screen_rotate: 0,
         matrix: Transform::IDENTITY,
+        viewport: None,
+        user_matrix: Transform::IDENTITY,
         texture: None,
         clip_stack: Vec::new(),
         scissor: Rect::default(),
@@ -1683,6 +1694,10 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
             s.screen_offset_y = geometry.screen_offset_y;
         }
         s.screen_rotate = geometry.screen_rotate;
+        // (a new screen: the window sets the margin again for its size)
+        if s.viewport.take().is_some() {
+            s.matrix = s.user_matrix;
+        }
         s.scissor = Rect::new(0, 0, geometry.screen_width, geometry.screen_height);
         s.clip_stack.clear();
         s.list.clear();
@@ -1814,13 +1829,114 @@ pub fn set_matrix(m: &Transform) {
     if !batocera_rendering() {
         m.round();
     }
-    with(|s| s.matrix = m);
+    with(|s| match s.viewport {
+        None => s.matrix = m,
+        // Batocera: the viewport shows the screen inside the margin
+        Some(v) => {
+            s.user_matrix = m;
+            s.matrix = v.map_matrix(&m);
+        }
+    });
 }
 
 /// The matrix the next draws are transformed by (the last
-/// [`set_matrix`], rounded with ES's rendering).
+/// [`set_matrix`], rounded with ES's rendering), on the screen: without
+/// the screen margin's scale ([`screen_transform`] adds it).
 pub fn current_matrix() -> Transform {
-    with(|s| s.matrix)
+    with(|s| {
+        if s.viewport.is_some() {
+            s.user_matrix
+        } else {
+            s.matrix
+        }
+    })
+}
+
+/// Batocera's `Renderer::setScreenMargin` (not in ES): from now on what is
+/// drawn is laid out on the whole screen and shown inside the screen less
+/// `x` pixels on the left and right and `y` on the top and bottom (the
+/// inside of a Sinden light gun's border), scaled to it as Batocera's GL
+/// viewport scales it (see [`margin`]); `(0, 0)`, the default, draws on the
+/// whole screen. The matrix, the clip rectangles pushed and the scissor
+/// follow; the margin stays until set again (it is the window's, which sets
+/// it on every frame: the hit tests between frames see it too). Returns the
+/// margin before.
+pub fn set_screen_margin(x: i32, y: i32) -> (i32, i32) {
+    with(|s| {
+        let old = s.viewport.map_or((0, 0), |v| v.margin);
+        if old == (x, y) {
+            return old;
+        }
+        let user = if s.viewport.is_some() {
+            s.user_matrix
+        } else {
+            s.matrix
+        };
+        s.viewport = margin::Viewport::new(x, y, screen_width(), screen_height());
+        s.user_matrix = user;
+        s.matrix = s.viewport.map_or(user, |v| v.map_matrix(&user));
+        s.scissor = scissor_of(s.clip_stack.last().copied(), s.viewport);
+        old
+    })
+}
+
+/// The screen margin [`set_screen_margin`] set (`(0, 0)` without one).
+pub fn screen_margin() -> (i32, i32) {
+    with(|s| s.viewport.map_or((0, 0), |v| v.margin))
+}
+
+/// The screen margin's viewport, `None` without a margin.
+pub fn viewport() -> Option<margin::Viewport> {
+    with(|s| s.viewport)
+}
+
+/// `Renderer::getScreenRect(..., viewPort = true)`'s `screenToviewport`:
+/// a rectangle of the screen (as laid out) to the pixels showing it, `r`
+/// itself without a screen margin.
+pub fn to_viewport(r: Rect) -> Rect {
+    with(|s| s.viewport.map_or(r, |v| v.map_rect(r)))
+}
+
+/// A matrix placing draws on the screen (as laid out) to the matrix placing
+/// them in the pixels showing them: `m` itself without a screen margin.
+pub fn screen_transform(m: &Transform) -> Transform {
+    with(|s| s.viewport.map_or(*m, |v| v.map_matrix(m)))
+}
+
+/// Runs `f` with what it draws placed directly in the screen's pixels,
+/// without the screen margin's scale (the matrices it sets, and the one
+/// set before it, place its vertices in pixels); the scissor stays the
+/// margin's. For pictures computed in pixels (a frame read back, rows of
+/// scanlines). `f` pushes no clip rectangle. Without a screen margin, just
+/// `f`.
+pub fn in_screen_pixels<R>(f: impl FnOnce() -> R) -> R {
+    let Some(v) = with(|s| {
+        let v = s.viewport.take();
+        if v.is_some() {
+            s.matrix = s.user_matrix;
+        }
+        v
+    }) else {
+        return f();
+    };
+    let result = f();
+    with(|s| {
+        s.viewport = Some(v);
+        s.matrix = v.map_matrix(&s.user_matrix);
+    });
+    result
+}
+
+/// The scissor of clip rectangle `top` (the whole screen for none), in
+/// the screen's pixels: mapped by Batocera's `screenToviewport` and kept
+/// inside the viewport, which GL clips every primitive to.
+fn scissor_of(top: Option<Rect>, viewport: Option<margin::Viewport>) -> Rect {
+    match (top, viewport) {
+        (Some(b), None) => b,
+        (None, None) => Rect::new(0, 0, screen_width(), screen_height()),
+        (Some(b), Some(v)) => v.map_rect(b).intersect(&v.rect),
+        (None, Some(v)) => v.rect,
+    }
 }
 
 /// `Renderer::bindTexture`; `None` binds the implicit white texture
@@ -1875,7 +1991,10 @@ pub fn push_clip_rect(pos: Vec2i, size: Vec2i) {
         b.w = b.w.max(0);
         b.h = b.h.max(0);
         s.clip_stack.push(b);
-        s.scissor = b;
+        s.scissor = match s.viewport {
+            None => b,
+            Some(v) => v.map_rect(b).intersect(&v.rect),
+        };
     });
 }
 
@@ -1885,12 +2004,7 @@ pub fn pop_clip_rect() {
         if s.clip_stack.pop().is_none() {
             log::error!("Tried to popClipRect while the stack was empty!");
         }
-        s.scissor = s.clip_stack.last().copied().unwrap_or(Rect::new(
-            0,
-            0,
-            screen_width(),
-            screen_height(),
-        ));
+        s.scissor = scissor_of(s.clip_stack.last().copied(), s.viewport);
     });
 }
 
@@ -2182,8 +2296,14 @@ pub fn swap_buffers() -> Swap {
         s.prev = list;
         s.backend = Some(backend);
         s.clip_stack.clear();
-        s.scissor = Rect::new(0, 0, screen_width(), screen_height());
-        s.matrix = Transform::IDENTITY;
+        s.scissor = scissor_of(None, s.viewport);
+        match s.viewport {
+            None => s.matrix = Transform::IDENTITY,
+            Some(v) => {
+                s.user_matrix = Transform::IDENTITY;
+                s.matrix = v.map_matrix(&Transform::IDENTITY);
+            }
+        }
         s.texture = None;
     });
     swap
@@ -2198,6 +2318,8 @@ pub fn push_screen_effect(rect: Rect, effect: effects::ScreenEffect) {
         if s.backend.is_none() {
             return;
         }
+        // (inside a screen margin: the pixels showing `rect`)
+        let rect = s.viewport.map_or(rect, |v| v.map_rect(rect));
         let rect = rect.intersect(&s.scissor);
         if rect.is_empty() {
             return;
@@ -2269,6 +2391,9 @@ pub fn record_offscreen_into(list: &mut DisplayList, f: impl FnOnce()) {
             std::mem::take(&mut s.clip_stack),
             s.scissor,
             s.offscreen,
+            // (offscreen pictures are not shown inside the screen margin)
+            s.viewport.take(),
+            s.user_matrix,
         );
         s.matrix = Transform::IDENTITY;
         s.scissor = Rect::new(i32::MIN / 4, i32::MIN / 4, i32::MAX / 2, i32::MAX / 2);
@@ -2283,6 +2408,8 @@ pub fn record_offscreen_into(list: &mut DisplayList, f: impl FnOnce()) {
         s.clip_stack = saved.3;
         s.scissor = saved.4;
         s.offscreen = saved.5;
+        s.viewport = saved.6;
+        s.user_matrix = saved.7;
         cmds
     });
 }
