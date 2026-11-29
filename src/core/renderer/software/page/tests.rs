@@ -585,3 +585,43 @@ fn the_dither_stays_within_a_step_and_averages_to_the_color() {
     assert_eq!(decode565(rgb565(0xFF00_0000, 3, 1)), 0xFF00_0000);
     assert_eq!(decode565(rgb565(0xFFFF_FFFF, 2, 2)), 0xFFFF_FFFF);
 }
+
+/// Frames over a page allocate nothing once warm (the recorder's lists,
+/// the group's commands kept for a capture, the comparisons). The
+/// `perf-stats` feature's allocator counts every thread's allocations:
+/// run alone, as `cargo test --lib --features perf-stats -- --ignored
+/// --exact core::renderer::software::page::tests::page_frames_allocate_nothing`.
+#[cfg(feature = "perf-stats")]
+#[test]
+#[ignore = "process-wide counters: run alone"]
+fn page_frames_allocate_nothing() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    let screen = Screen::new(true, 0);
+    renderer::init(
+        Geometry {
+            window_width: W,
+            window_height: H,
+            screen_width: W,
+            screen_height: H,
+            screen_offset_x: 0,
+            screen_offset_y: 0,
+            screen_rotate: 0,
+        },
+        Box::new(SoftwareBackend::new(W, H, Box::new(screen.clone()))),
+    );
+    let cam = |i: u32| 2.05 + (i % 40) as f32 * 0.0217;
+    for i in 0..10 {
+        frame(&scene, cam(i), true, false, OVER);
+        screen.shown.borrow_mut().placement = None;
+    }
+    assert_eq!(screen.shown.borrow().uploads, 1);
+    let before = crate::core::perf_stats::heap().0;
+    for i in 10..40 {
+        frame(&scene, cam(i), true, false, OVER);
+        screen.shown.borrow_mut().placement = None;
+    }
+    assert_eq!(crate::core::perf_stats::heap().0, before);
+    assert_eq!(screen.shown.borrow().uploads, 1);
+    drop(renderer::deinit());
+}

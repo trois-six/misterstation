@@ -69,7 +69,8 @@ ARMV7_FEATURES = "mister-linux-update,music"
 # perf-stats, run alone: the counting allocator counts every thread).
 # GUARD_ALLOC_TESTS (comma-separated) replaces the list.
 ALLOC_TESTS = os.environ.get("GUARD_ALLOC_TESTS",
-                             "animated_frames_allocate_nothing,half_size_frames_allocate_nothing").split(",")
+                             "animated_frames_allocate_nothing,half_size_frames_allocate_nothing,"
+                             "page_frames_allocate_nothing").split(",")
 
 # The bench tests counted under qemu-arm: (key, test, environment). The
 # count is one frame's: the run with BENCH_N=1 minus the run with
