@@ -156,13 +156,16 @@ clippy-host: clippy-default
 test-host:
     ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE={{required}} cargo test
 
-# The PC video conversion tool shipped in the MiSTer release
-# (tools/convert-videos): unittest, clips made with ffmpeg's testsrc and
+# The PC tools shipped in the MiSTer release: the video conversion tool
+# (tools/convert-videos: unittest, clips made with ffmpeg's testsrc and
 # sine in target/convert-videos-tests; ffmpeg is required here, as the
-# `required` tools are for cargo test.
+# `required` tools are for cargo test) and the offline update folder's
+# (tools/offline-update: no network, the updater's fixture server folder
+# in target/offline-update-tests).
 [doc("Tests of the shipped Python tools (python3, ffmpeg)")]
 test-tools:
     MISTERSTATION_TESTS_REQUIRE=ffmpeg python3 -m unittest discover -s tools/convert-videos -t tools/convert-videos
+    python3 -m unittest discover -s tools/offline-update -t tools/offline-update
 
 # The test suite includes the Linux image extractor's fixture test
 # (tests/mister_linux_7z.rs), which needs `mister-linux-update`.

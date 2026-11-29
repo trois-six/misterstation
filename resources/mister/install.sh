@@ -10,6 +10,8 @@
 #                              from the misterstation-menu repository)
 #   tools/convert_videos.py    the video conversion tool, run on a computer
 #                              over the SD card (docs/video-conversion.md)
+#   tools/prepare_offline_update.py  fills an offline update folder on a
+#                              computer (docs/MISTER.md, "Offline updates")
 #
 # Options:
 #   --autostart   start MiSTerStation at boot (user-startup.sh)
@@ -46,6 +48,10 @@ install -m 0755 "$SRC/misterstation" "$MS_DIR/misterstation"
 if [ -f "$SRC/tools/convert_videos.py" ]; then
 	mkdir -p "$MS_DIR/tools"
 	install -m 0755 "$SRC/tools/convert_videos.py" "$MS_DIR/tools/convert_videos.py"
+fi
+if [ -f "$SRC/tools/prepare_offline_update.py" ]; then
+	mkdir -p "$MS_DIR/tools"
+	install -m 0755 "$SRC/tools/prepare_offline_update.py" "$MS_DIR/tools/prepare_offline_update.py"
 fi
 # The menu core, loaded by MiSTerStation itself (never as menu.rbf); a
 # release without it keeps the one installed.

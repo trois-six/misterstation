@@ -9,7 +9,9 @@
 #     resources/ (without resources/mister/), mister/es_systems.cfg,
 #     mister/misterstation.sh, install.sh, tools/convert_videos.py (the
 #     video conversion tool users run on their computer, see
-#     docs/video-conversion.md) and, when given, the menu core
+#     docs/video-conversion.md), tools/prepare_offline_update.py (the
+#     offline update folder's tool, docs/MISTER.md "Offline updates") and,
+#     when given, the menu core
 #     misterstation-menu.rbf (built from the misterstation-menu
 #     repository; install.sh keeps the installed one when it is absent).
 #
@@ -75,6 +77,7 @@ if [ "$kind" = mister ]; then
   install -m 0755 resources/mister/install.sh "$dir/install.sh"
   mkdir -p "$dir/tools"
   install -m 0755 tools/convert-videos/convert_videos.py "$dir/tools/convert_videos.py"
+  install -m 0755 tools/offline-update/prepare_offline_update.py "$dir/tools/prepare_offline_update.py"
   if [ -n "$rbf" ]; then
     install -m 0644 "$rbf" "$dir/misterstation-menu.rbf"
   fi
