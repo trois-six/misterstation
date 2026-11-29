@@ -204,6 +204,35 @@ pub fn update_system(func: &dyn Fn(&str)) -> (String, i32) {
     execute_logged_script("batocera-upgrade", "batocera-upgrade.log", true, func)
 }
 
+/// `canLocalUpdate()`: `batocera-upgrade --check-media-upgrade` exits with
+/// 0 (the script found a `boot.tar.xz` at the root of a drive mounted
+/// under `/media`, or in its `batocera/` folder).
+#[must_use]
+pub fn can_local_update() -> bool {
+    log::debug!("ApiSystem::canMediaUpgrade");
+    let (_, code) = runner::popen("batocera-upgrade --check-media-upgrade");
+    if code == 0 {
+        log::info!("Can media upgrade");
+        return true;
+    }
+    log::info!("Cannot media upgrade");
+    false
+}
+
+/// `updateSystem(func, fromlocalmedia = true)`: `batocera-upgrade
+/// --media-upgrade --media`, which installs that `boot.tar.xz`; as
+/// [`update_system`].
+#[must_use]
+pub fn update_system_from_media(func: &dyn Fn(&str)) -> (String, i32) {
+    log::debug!("ApiSystem::updateSystem");
+    execute_logged_script(
+        "batocera-upgrade --media-upgrade --media",
+        "batocera-upgrade.log",
+        true,
+        func,
+    )
+}
+
 /// `getApplicationName()`: Batocera's `about.info` up to its version, else
 /// `BATOCERA`.
 pub fn get_application_name() -> String {

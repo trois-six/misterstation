@@ -8,6 +8,11 @@
 //! says UPDATE IS READY / REBOOT TO APPLY until the restart, and the menu's
 //! entry becomes APPLY UPDATE (restarting); a failure is a toast.
 //!
+//! START LOCAL MEDIA UPDATE (shown when `batocera-upgrade
+//! --check-media-upgrade` finds a `boot.tar.xz` on a drive): REALLY UPDATE
+//! FROM LOCAL MEDIA?, then the same updater thread and card running
+//! `batocera-upgrade --media-upgrade --media`, no network check.
+//!
 //! Update progress without polling: the updater thread blocks on the
 //! script's pipe and wakes the UI only when a line changes the card. Once
 //! the update is ready the thread ends (Batocera's sleeps 12 hours to keep
@@ -69,6 +74,12 @@ pub(super) fn reset_for_test() {
     {
         card.close();
     }
+}
+
+/// Tests: an updater runs.
+#[cfg(test)]
+pub(super) fn set_running_for_test() {
+    set_state(UpdateState::UpdaterRunning);
 }
 
 /// What the check found (`mState` 1, 3 or 6, and `mUpdateVersion`).
@@ -145,8 +156,30 @@ fn ask(version: Option<String>) {
     window::push_gui(gui_component::make(GuiMsgBox::yes_no(&text, start_updater)));
 }
 
+/// START LOCAL MEDIA UPDATE: Batocera's question, then
+/// `new ThreadedUpdater(window, "LOCAL")`.
+///
+/// Batocera bug fixed: Batocera started a second `batocera-upgrade` while
+/// one was running (two writers of `/boot`); it says UPDATER IS ALREADY
+/// RUNNING then, as START UPDATE does.
+pub(in super::super) fn open_local() {
+    if state() == UpdateState::UpdaterRunning {
+        message(tr("UPDATER IS ALREADY RUNNING"));
+        return;
+    }
+    window::push_gui(gui_component::make(GuiMsgBox::yes_no(
+        tr("REALLY UPDATE FROM LOCAL MEDIA?"),
+        || start_updater_from(true),
+    )));
+}
+
 /// `new ThreadedUpdater(window)`.
 fn start_updater() {
+    start_updater_from(false);
+}
+
+/// `new ThreadedUpdater(window, local ? "LOCAL" : "WWW")`.
+fn start_updater_from(local: bool) {
     set_state(UpdateState::UpdaterRunning);
     let ui = window::ui_thread();
     let card = ui.create_async_notification(true);
@@ -158,7 +191,7 @@ fn start_updater() {
         .spawn({
             let card = card.clone();
             let ui = ui.clone();
-            move || thread_update(&card, &ui)
+            move || thread_update(&card, &ui, local)
         });
     if let Err(e) = spawned {
         log::error!("GuiUpdate: cannot start the updater thread: {e}");
@@ -167,11 +200,15 @@ fn start_updater() {
     }
 }
 
-/// `ThreadedUpdater::threadUpdate`.
-fn thread_update(card: &AsyncNotificationHandle, ui: &UiThread) {
-    let (last, code) = api_system::update_system(&|info| {
-        content_installer::update_notification_content(card, info);
-    });
+/// `ThreadedUpdater::threadUpdate` (`local`: from a `boot.tar.xz` on a
+/// drive).
+fn thread_update(card: &AsyncNotificationHandle, ui: &UiThread, local: bool) {
+    let progress = |info: &str| content_installer::update_notification_content(card, info);
+    let (last, code) = if local {
+        api_system::update_system_from_media(&progress)
+    } else {
+        api_system::update_system(&progress)
+    };
 
     if code == 0 {
         set_state(UpdateState::UpdateReady);

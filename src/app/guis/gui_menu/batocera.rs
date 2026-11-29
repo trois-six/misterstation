@@ -1270,6 +1270,17 @@ fn open_updates_settings() {
             false,
             false,
         );
+
+        // Start manual update
+        if api_system::can_local_update() {
+            s.add_entry(
+                tr("START LOCAL MEDIA UPDATE"),
+                false,
+                Some(Rc::new(update::open_local)),
+                false,
+                false,
+            );
+        }
     }
 
     window::push_gui(gui_component::make(s));

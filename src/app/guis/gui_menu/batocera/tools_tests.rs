@@ -479,6 +479,60 @@ fn software_update_asks_then_runs_batocera_upgrade() {
     cleanup();
 }
 
+/// START LOCAL MEDIA UPDATE: shown when `batocera-upgrade
+/// --check-media-upgrade` finds a `boot.tar.xz`; Batocera's question, then
+/// `--media-upgrade --media` on the updater's card, without the network.
+#[test]
+fn local_media_update_asks_then_runs_the_media_upgrade() {
+    let env = Env::new();
+    batocera_in(&env, &[], &["batocera-upgrade"]);
+    update::reset_for_test();
+
+    // no media: no entry (the check ran when the menu was built)
+    fake::set_output("batocera-upgrade --check-media-upgrade", &[], 1);
+    fake::take_commands();
+    open_updates_settings();
+    assert!(!top_settings_labels().contains(&"START LOCAL MEDIA UPDATE".to_owned()));
+    assert!(fake::take_commands().contains(&"batocera-upgrade --check-media-upgrade".to_owned()));
+    clear_stack();
+
+    // a boot.tar.xz on a drive: the entry follows START UPDATE
+    fake::set_output("batocera-upgrade --check-media-upgrade", &[], 0);
+    open_updates_settings();
+    let labels = top_settings_labels();
+    assert_eq!(
+        labels[labels.len() - 2..],
+        ["START UPDATE", "START LOCAL MEDIA UPDATE"]
+    );
+    go_to_row(&env, pos(&labels, "START LOCAL MEDIA UPDATE"));
+    env.press(KEY_B);
+    pump_until(top_is::<GuiMsgBox>);
+    assert_eq!(msg_text(), "REALLY UPDATE FROM LOCAL MEDIA?");
+
+    // YES: the media upgrade, no ping
+    fake::set_output(
+        "batocera-upgrade --media-upgrade --media",
+        &["Starting the upgrade...", "Extracting ... >>> 40%"],
+        0,
+    );
+    fake::take_commands();
+    env.press(KEY_B);
+    pump_until(|| update::state() == update::UpdateState::UpdateReady);
+    assert_eq!(
+        fake::take_commands(),
+        ["batocera-upgrade --media-upgrade --media"]
+    );
+
+    // Batocera bug fixed: not a second updater while one runs
+    clear_stack();
+    update::set_running_for_test();
+    update::open_local();
+    pump_until(top_is::<GuiMsgBox>);
+    assert_eq!(msg_text(), "UPDATER IS ALREADY RUNNING");
+    update::reset_for_test();
+    cleanup();
+}
+
 #[test]
 fn a_failed_update_is_a_toast() {
     let env = Env::new();
