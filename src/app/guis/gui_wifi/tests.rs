@@ -52,9 +52,9 @@ fn rows() -> Vec<String> {
 fn known_networks_are_listed_and_picked() {
     let env = Env::new();
     batocera();
-    fake::set_output("batocera-wifi list", &["babouns", "cafe"], 0);
+    fake::set_output("batocera-wifi list", &["home", "cafe"], 0);
     let picked = open("");
-    assert_eq!(rows(), ["babouns", "cafe"]);
+    assert_eq!(rows(), ["home", "cafe"]);
     // no scan when networks are known
     assert_eq!(take_commands(), ["batocera-wifi list"]);
     let prompts = top().borrow_mut().get_help_prompts();
@@ -102,8 +102,8 @@ fn nothing_found_offers_a_new_scan() {
 fn back_closes_without_a_pick() {
     let env = Env::new();
     batocera();
-    fake::set_output("batocera-wifi list", &["babouns"], 0);
-    let picked = open("babouns");
+    fake::set_output("batocera-wifi list", &["home"], 0);
+    let picked = open("home");
     // the cancel button: east (KEY_A here)
     env.press(KEY_A);
     window::flush_deferred();
