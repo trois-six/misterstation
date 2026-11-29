@@ -25,6 +25,7 @@
 
 pub mod effects;
 pub mod margin;
+pub mod pages;
 pub mod software;
 
 use std::cell::{Cell, Ref, RefCell};
@@ -32,6 +33,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicI32, AtomicU64, AtomicUsize, Ordering};
 
 use super::math::{Transform, Vec2, Vec2i};
+pub use pages::{PageFrame, PageLayout, PageSpec};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Blend {
@@ -1403,6 +1405,30 @@ impl DisplayList {
         }
     }
 
+    /// Appends `cmd`, a command of another list, with its vertices
+    /// `verts` (no allocation once the capacity is there).
+    pub fn push_cmd(&mut self, cmd: &ListCmd, verts: &[Vertex]) {
+        let start = self.verts.len() as u32;
+        self.verts.extend_from_slice(verts);
+        let span = VertexSpan {
+            start,
+            end: self.verts.len() as u32,
+        };
+        self.cmds.push(cmd.with_verts(span));
+    }
+
+    /// A copy of the list: its commands (their textures shared), vertices
+    /// and frame border; no video key.
+    #[must_use]
+    pub fn copy(&self) -> Self {
+        Self {
+            cmds: self.cmds.clone(),
+            verts: self.verts.clone(),
+            frame_border: self.frame_border,
+            video_key: None,
+        }
+    }
+
     /// Appends a command with its own vertices.
     pub fn push(&mut self, cmd: &DrawCmd) {
         let start = self.verts.len() as u32;
@@ -1519,6 +1545,25 @@ pub trait Backend {
         0
     }
 
+    /// MiSTer's menu core (not in ES): how many of the first commands of
+    /// `list` (a complete frame, its hidden head already dropped) the
+    /// page of the frame's camera group (`page`, see [`pages`]) shows
+    /// instead in a hardware layer under the frame; [`swap_buffers`] drops
+    /// them, and the backend draws the rest over transparent black,
+    /// keeping each pixel's alpha. Called for every frame (`page` is
+    /// `None` without a group), before [`background_head`](Self::background_head),
+    /// which is asked only when it returns 0. `allowed`: as there. The
+    /// default: none.
+    fn page_head(
+        &mut self,
+        list: &DisplayList,
+        page: Option<&PageFrame<'_>>,
+        allowed: bool,
+    ) -> usize {
+        let _ = (list, page, allowed);
+        0
+    }
+
     /// What the last [`render_list`](Self::render_list) did. The default is the GPU
     /// backends': they redraw and swap every frame, and the swap waits for
     /// the vertical blank when `VSync` is on (with `VSync` off ES's swap
@@ -1597,6 +1642,9 @@ struct State {
     /// The bound texture is sampled with `GL_LINEAR` both ways (only with
     /// Batocera's rendering, see [`set_texture_linear`]).
     smooth: bool,
+    /// Not in ES (MiSTer's menu core): the frame's camera group, recorded
+    /// in page space as well ([`begin_page_group`], see [`pages`]).
+    pages: pages::Recorder,
 }
 
 thread_local! {
@@ -1624,6 +1672,7 @@ thread_local! {
         had_screen_effects: false,
         offscreen: false,
         smooth: false,
+        pages: pages::Recorder::default(),
     });
     /// Batocera's rendering ([`set_batocera_rendering`]): a `Cell` of its
     /// own, read without borrowing the state (one load where ES's
@@ -1632,6 +1681,9 @@ thread_local! {
     /// The frame being recorded may show its bottom image in a hardware
     /// layer ([`allow_background_layer`]); taken by [`swap_buffers`].
     static BACKGROUND_ALLOWED: Cell<bool> = const { Cell::new(false) };
+    /// The backend can show pages of camera groups now
+    /// ([`pages_wanted`]); set by the backend at each frame.
+    static PAGES_WANTED: Cell<bool> = const { Cell::new(false) };
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -1706,7 +1758,9 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
         s.backend = Some(backend);
         s.screen_effects.clear();
         s.had_screen_effects = false;
+        s.pages.reset();
     });
+    PAGES_WANTED.set(false);
 }
 
 /// `Renderer::getDriverInformation()`: the backend's
@@ -1726,6 +1780,7 @@ pub fn deinit() -> Option<Box<dyn Backend>> {
         s.list.clear();
         s.prev.clear();
         s.texture = None;
+        s.pages.reset();
         s.backend.take()
     })
 }
@@ -1825,16 +1880,22 @@ pub fn batocera_rendering() -> bool {
 /// `Renderer::setMatrix`: the translation is rounded like the GL backends
 /// (ES; not with Batocera's rendering, see [`set_batocera_rendering`]).
 pub fn set_matrix(m: &Transform) {
-    let mut m = *m;
+    let mut r = *m;
     if !batocera_rendering() {
-        m.round();
+        r.round();
     }
-    with(|s| match s.viewport {
-        None => s.matrix = m,
-        // Batocera: the viewport shows the screen inside the margin
-        Some(v) => {
-            s.user_matrix = m;
-            s.matrix = v.map_matrix(&m);
+    with(|s| {
+        match s.viewport {
+            None => s.matrix = r,
+            // Batocera: the viewport shows the screen inside the margin
+            Some(v) => {
+                s.user_matrix = r;
+                s.matrix = v.map_matrix(&r);
+            }
+        }
+        // MiSTer's menu core: the camera group's page-space matrix
+        if s.pages.recording() && !s.offscreen {
+            s.pages.set_matrix(m);
         }
     });
 }
@@ -1970,6 +2031,23 @@ pub fn set_texture_linear(linear: bool) {
 /// `Renderer::pushClipRect`. Coordinates are in screen space; the backend
 /// applies `ScreenOffset`/`ScreenRotate` when presenting.
 pub fn push_clip_rect(pos: Vec2i, size: Vec2i) {
+    push_clip(pos, size, None);
+}
+
+/// Not in ES (MiSTer's menu core, see [`pages`]): [`push_clip_rect`], the
+/// clip moving with the camera from `page`, its corner in screen
+/// coordinates before ES's truncation to whole pixels, `page_size` pixels
+/// (what the clip of a still screen covers: a view that shrinks its clip
+/// at the screen's edge gives the whole size): in the camera group's page
+/// space, that corner moved by the camera, rounded, where the clip of a
+/// still screen is (a clip pushed with [`push_clip_rect`] moves by the
+/// camera rounded, a pixel off where the component truncated a
+/// fraction). The frame's clip is [`push_clip_rect`]'s.
+pub fn push_clip_rect_at(pos: Vec2i, size: Vec2i, page: Vec2, page_size: Vec2i) {
+    push_clip(pos, size, Some((page, page_size)));
+}
+
+fn push_clip(pos: Vec2i, size: Vec2i, page: Option<(Vec2, Vec2i)>) {
     with(|s| {
         let (sw, sh) = (screen_width(), screen_height());
         let mut b = Rect::new(pos.x, pos.y, size.x, size.y);
@@ -1979,7 +2057,43 @@ pub fn push_clip_rect(pos: Vec2i, size: Vec2i) {
         if b.h == 0 {
             b.h = sh - b.y;
         }
+        // MiSTer's menu core: the clip in the camera group's page space
+        if s.pages.recording() && !s.offscreen {
+            let mut r = match page {
+                #[allow(clippy::cast_possible_truncation)] // (page coordinates)
+                Some((p, size)) => {
+                    let c = s.pages.camera();
+                    Rect::new(
+                        super::math::round(p.x + c.x) as i32,
+                        super::math::round(p.y + c.y) as i32,
+                        size.x,
+                        size.y,
+                    )
+                }
+                None => {
+                    let (cx, cy) = s.pages.camera_px();
+                    Rect::new(b.x + cx, b.y + cy, b.w, b.h)
+                }
+            };
+            // as ES's `pushClipRect` (below), a clip starting left of
+            // (above) the one under it starts where that one does with its
+            // width (height) kept, so it reaches further right (down) by what it was cut:
+            // the frame draws what lies past its right edge, as far as the
+            // screen goes. The screen moves over the page: in the page,
+            // such a clip reaches the page's end.
+            if let Some(top) = s.clip_stack.last() {
+                const END: i32 = 1 << 20;
+                if top.x > b.x {
+                    r.w = END - r.x;
+                }
+                if top.y > b.y {
+                    r.h = END - r.y;
+                }
+            }
+            s.pages.push_clip(r);
+        }
         if let Some(top) = s.clip_stack.last() {
+            // (as ES: the width and height are not cut with the corner)
             if top.x > b.x {
                 b.x = top.x;
             }
@@ -2008,6 +2122,9 @@ pub fn pop_clip_rect() {
     with(|s| {
         if s.clip_stack.pop().is_none() {
             log::error!("Tried to popClipRect while the stack was empty!");
+        }
+        if s.pages.recording() && !s.offscreen {
+            s.pages.pop_clip();
         }
         s.scissor = scissor_of(s.clip_stack.last().copied(), s.viewport);
     });
@@ -2109,6 +2226,8 @@ pub fn draw_video_key(verts: &[Vertex; 4]) {
                 white: verts[0].col,
             });
         }
+        // (a video under a page is over the core's bandwidth)
+        s.pages.spoil();
     });
 }
 
@@ -2127,6 +2246,45 @@ pub fn set_frame_border(border: FrameBorder) {
 /// frame.
 pub fn allow_background_layer(allowed: bool) {
     BACKGROUND_ALLOWED.set(allowed);
+}
+
+/// Not in ES (MiSTer's menu core, see [`pages`]): whether the backend can
+/// show the page of a camera group now. A view opens a group
+/// ([`begin_page_group`]) only then: without a page layer, nothing is
+/// recorded twice.
+pub fn pages_wanted() -> bool {
+    PAGES_WANTED.get()
+}
+
+/// The backend says, at each frame, whether it can show pages
+/// ([`pages_wanted`]) for the next one.
+pub fn set_pages_wanted(on: bool) {
+    PAGES_WANTED.set(on);
+}
+
+/// Not in ES (MiSTer's menu core, see [`pages`]): what the view draws
+/// until [`end_page_group`] moves with the camera `spec` describes; it is
+/// recorded in the frame as before and in the page's space too. A group
+/// opened inside another is part of it; only the frame's first group is
+/// kept. Nothing is recorded when [`pages_wanted`] is false.
+pub fn begin_page_group(spec: PageSpec) {
+    let wanted = PAGES_WANTED.get();
+    with(|s| {
+        // (not inside Batocera's screen margin: the page is the screen's)
+        let ok = wanted && !s.offscreen && s.backend.is_some() && s.viewport.is_none();
+        let start = s.list.cmds.len();
+        let m = s.matrix;
+        s.pages
+            .begin(spec, &m, start, (screen_width(), screen_height()), ok);
+    });
+}
+
+/// Ends the group [`begin_page_group`] opened.
+pub fn end_page_group() {
+    with(|s| {
+        let end = s.list.cmds.len();
+        s.pages.end(end);
+    });
 }
 
 /// The bottom image of a frame, which a hardware layer under the frame
@@ -2172,66 +2330,100 @@ pub fn draw_lines(verts: &[Vertex]) {
 
 fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
     with(|s| {
-        if verts.len() < 2 || s.scissor.is_empty() || (s.backend.is_none() && !s.offscreen) {
+        if verts.len() < 2 || (s.backend.is_none() && !s.offscreen) {
             return;
         }
-        let m = s.matrix;
-        // the vertices go straight to the frame's arena, in screen space,
-        // and their bounds are taken on the way: with plain comparisons
-        // (the bounds only matter when every coordinate is finite, where
-        // they are `f32::min` / `max`'s), and one sum telling whether
-        // every coordinate is finite (`x * 0.0` is 0 for a finite x, NaN
-        // for an infinite or NaN one), instead of `f32::min` / `max`'s NaN
-        // handling and an `is_finite` per coordinate
-        let arena = &mut s.list.verts;
-        let start = arena.len();
-        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-        let mut zero = 0.0f32;
-        arena.extend(verts.iter().map(|v| {
-            let pos = m.apply2(v.pos);
-            zero += pos.x * 0.0 + pos.y * 0.0;
-            x0 = if pos.x < x0 { pos.x } else { x0 };
-            y0 = if pos.y < y0 { pos.y } else { y0 };
-            x1 = if pos.x > x1 { pos.x } else { x1 };
-            y1 = if pos.y > y1 { pos.y } else { y1 };
-            Vertex { pos, ..*v }
-        }));
-        let finite = zero == 0.0;
-        // Bug fixed: a vertex at an infinite or NaN position (a theme's
-        // `maxLogoCount` of 0 divides the carousel's spacing by zero) or
-        // far off screen overflowed the integer bounds, which then reached
-        // the presented area (an out-of-range panic with the SDL backend).
-        // GL clips such primitives away: they are dropped, and the bounds
-        // are clamped to the scissor box before the integer conversion.
-        let (sx0, sy0) = (s.scissor.x as f32, s.scissor.y as f32);
-        let (sx1, sy1) = (sx0 + s.scissor.w as f32, sy0 + s.scissor.h as f32);
-        let (floor, ceil) = (super::math::floor, super::math::ceil);
-        let bx = (floor(x0) - 1.0).clamp(sx0, sx1) as i32;
-        let by = (floor(y0) - 1.0).clamp(sy0, sy1) as i32;
-        let bx1 = (ceil(x1) + 1.0).clamp(sx0, sx1) as i32;
-        let by1 = (ceil(y1) + 1.0).clamp(sy0, sy1) as i32;
-        let bounds = Rect::new(bx, by, bx1 - bx, by1 - by).intersect(&s.scissor);
-        if !finite || bounds.is_empty() {
-            arena.truncate(start);
-            return;
-        }
-        let span = VertexSpan {
-            start: start as u32,
-            end: arena.len() as u32,
-        };
-        let texture = s.texture.clone();
-        let tex_version = texture.as_ref().map_or(0, |t| t.version());
-        s.list.cmds.push(DrawCmd {
+        let cmd = Recording {
             kind,
-            verts: span,
-            texture,
-            tex_version,
+            verts,
+            texture: s.texture.as_ref(),
             src,
             dst,
-            clip: s.scissor,
-            bounds,
             smooth: s.smooth,
-        });
+        };
+        // MiSTer's menu core: the camera group's command in page space
+        // (also when the frame's scissor leaves nothing of it)
+        if s.pages.recording() && !s.offscreen {
+            s.pages.record(&cmd);
+        }
+        if s.scissor.is_empty() {
+            return;
+        }
+        push_transformed(&mut s.list, &s.matrix, s.scissor, &cmd);
+    });
+}
+
+/// A command being recorded ([`record`]): what the frame's list and the
+/// camera group's page space ([`pages`]) both take.
+struct Recording<'a> {
+    kind: Primitive,
+    /// In the matrix's space.
+    verts: &'a [Vertex],
+    texture: Option<&'a TextureRef>,
+    src: Blend,
+    dst: Blend,
+    smooth: bool,
+}
+
+/// Appends `cmd` to `list`, its vertices transformed by `m` and its
+/// bounds clipped to `scissor` (nothing when that leaves nothing).
+#[inline(always)]
+fn push_transformed(list: &mut DisplayList, m: &Transform, scissor: Rect, cmd: &Recording<'_>) {
+    // the vertices go straight to the frame's arena, in screen space,
+    // and their bounds are taken on the way: with plain comparisons
+    // (the bounds only matter when every coordinate is finite, where
+    // they are `f32::min` / `max`'s), and one sum telling whether
+    // every coordinate is finite (`x * 0.0` is 0 for a finite x, NaN
+    // for an infinite or NaN one), instead of `f32::min` / `max`'s NaN
+    // handling and an `is_finite` per coordinate
+    let arena = &mut list.verts;
+    let start = arena.len();
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    let mut zero = 0.0f32;
+    arena.extend(cmd.verts.iter().map(|v| {
+        let pos = m.apply2(v.pos);
+        zero += pos.x * 0.0 + pos.y * 0.0;
+        x0 = if pos.x < x0 { pos.x } else { x0 };
+        y0 = if pos.y < y0 { pos.y } else { y0 };
+        x1 = if pos.x > x1 { pos.x } else { x1 };
+        y1 = if pos.y > y1 { pos.y } else { y1 };
+        Vertex { pos, ..*v }
+    }));
+    let finite = zero == 0.0;
+    // Bug fixed: a vertex at an infinite or NaN position (a theme's
+    // `maxLogoCount` of 0 divides the carousel's spacing by zero) or
+    // far off screen overflowed the integer bounds, which then reached
+    // the presented area (an out-of-range panic with the SDL backend).
+    // GL clips such primitives away: they are dropped, and the bounds
+    // are clamped to the scissor box before the integer conversion.
+    let (sx0, sy0) = (scissor.x as f32, scissor.y as f32);
+    let (sx1, sy1) = (sx0 + scissor.w as f32, sy0 + scissor.h as f32);
+    let (floor, ceil) = (super::math::floor, super::math::ceil);
+    let bx = (floor(x0) - 1.0).clamp(sx0, sx1) as i32;
+    let by = (floor(y0) - 1.0).clamp(sy0, sy1) as i32;
+    let bx1 = (ceil(x1) + 1.0).clamp(sx0, sx1) as i32;
+    let by1 = (ceil(y1) + 1.0).clamp(sy0, sy1) as i32;
+    let bounds = Rect::new(bx, by, bx1 - bx, by1 - by).intersect(&scissor);
+    if !finite || bounds.is_empty() {
+        arena.truncate(start);
+        return;
+    }
+    let span = VertexSpan {
+        start: start as u32,
+        end: arena.len() as u32,
+    };
+    let texture = cmd.texture.cloned();
+    let tex_version = texture.as_ref().map_or(0, |t| t.version());
+    list.cmds.push(DrawCmd {
+        kind: cmd.kind,
+        verts: span,
+        texture,
+        tex_version,
+        src: cmd.src,
+        dst: cmd.dst,
+        clip: scissor,
+        bounds,
+        smooth: cmd.smooth,
     });
 }
 
@@ -2263,6 +2455,7 @@ pub fn swap_buffers() -> Swap {
         with(|s| {
             s.list = list;
             s.prev = prev;
+            s.pages.next_frame();
         });
         return Swap::Unchanged;
     };
@@ -2281,15 +2474,40 @@ pub fn swap_buffers() -> Swap {
     }
     // commands a full-screen opaque one hides (knulli's game details
     // drawn under its background): nothing they draw shows
+    let recorded = list.cmds.len();
     list.drop_head(backend.hidden_head(&list));
+    let hidden = recorded - list.cmds.len();
+    let allowed = BACKGROUND_ALLOWED.replace(false);
+    // MiSTer's menu core: the camera group shown by the FPGA as a page
+    // (see `pages`)
+    let (mark, lists, cur, prev_page) = with(|s| {
+        (
+            s.pages.mark,
+            std::mem::take(&mut s.pages.lists),
+            s.pages.cur,
+            s.pages.prev,
+        )
+    });
+    let page = mark
+        .filter(|m| m.end > hidden && m.end - hidden <= list.cmds.len())
+        .map(|m| PageFrame {
+            spec: m.spec,
+            start: m.start.saturating_sub(hidden),
+            end: m.end - hidden,
+            list: &lists[cur],
+            prev: (prev_page == Some((m.spec.key, m.spec.layout))).then(|| &lists[cur ^ 1]),
+        });
+    let paged = backend.page_head(&list, page.as_ref(), allowed);
+    list.drop_head(paged);
     // MiSTer's menu core: a moving bottom image shown by the FPGA
-    list.drop_head(backend.background_head(&list, BACKGROUND_ALLOWED.replace(false)));
+    list.drop_head(backend.background_head(&list, allowed && paged == 0));
     backend.render_list(&list, &prev, force);
     let swap = backend.last_swap();
     // MiSTer: the FPGA compositor's table follows the frame just presented
     crate::app::mister::compositor::frame_end();
     #[cfg(feature = "perf-stats")]
-    crate::core::perf_stats::census(&list, swap != Swap::Unchanged);
+    // (a frame where only a page moved changes the screen too)
+    crate::core::perf_stats::census(&list, swap != Swap::Unchanged || paged > 0);
     #[cfg(feature = "perf-stats")]
     crate::core::perf_stats::frame_end(list.len(), list.vertices().len());
     // this frame's list becomes the previous one; the previous one, emptied,
@@ -2300,6 +2518,8 @@ pub fn swap_buffers() -> Swap {
         s.list = next;
         s.prev = list;
         s.backend = Some(backend);
+        s.pages.lists = lists;
+        s.pages.next_frame();
         s.clip_stack.clear();
         s.scissor = scissor_of(None, s.viewport);
         match s.viewport {

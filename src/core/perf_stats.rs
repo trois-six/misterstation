@@ -479,6 +479,22 @@ static CENSUS: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     static CENSUS_OUT: RefCell<Option<std::io::BufWriter<File>>> = const { RefCell::new(None) };
+    /// This frame's page of its camera group (the software renderer's
+    /// `page`): the camera's offset in the page when one was shown, and
+    /// the pixels of a page made; the census's frame line.
+    static PAGE: Cell<(Option<(i32, i32)>, u64)> = const { Cell::new((None, 0)) };
+}
+
+/// The software renderer showed the page of the frame's camera group, the
+/// screen's corner at (`x`, `y`) of it (the census's frame line).
+pub fn page_shown(x: i32, y: i32) {
+    PAGE.with(|p| p.set((Some((x, y)), p.get().1)));
+}
+
+/// The software renderer made a page of `pixels` pixels in this frame (the
+/// census's frame line).
+pub fn page_made(pixels: u64) {
+    PAGE.with(|p| p.set((p.get().0, p.get().1 + pixels)));
 }
 
 fn census_init() {
@@ -492,8 +508,8 @@ fn census_init() {
     let mut out = std::io::BufWriter::with_capacity(1 << 20, file);
     let _ = writeln!(
         out,
-        "# misterstation display list census v1\n\
-         # F frame t_us cmds video_key_cmd border(l,t,r,b or -)\n\
+        "# misterstation display list census v2\n\
+         # F frame t_us cmds video_key_cmd border(l,t,r,b or -) page(x,y or -) page_made_px\n\
          # per command: i prim tex_id tex_version tex_w tex_h kind(R/A/-) linear repeat smooth \
          src dst clip(x,y,w,h) bounds(x,y,w,h) verts x0 y0 x1 y1 shape_hash nshape_hash \
          tex_hash rgb_hash alpha_min alpha_max angle_deg u0 v0 u1 v1 opaque"
@@ -669,6 +685,7 @@ fn census_cmd(
 /// alpha's range and the angle of the first quad's top edge. Nothing is
 /// done when the variable is unset (one relaxed load per frame).
 pub fn census(list: &crate::core::renderer::DisplayList, presented: bool) {
+    let (page, made) = PAGE.with(|p| p.replace((None, 0)));
     if !CENSUS.load(Ordering::Relaxed) || !presented {
         return;
     }
@@ -682,8 +699,12 @@ pub fn census(list: &crate::core::renderer::DisplayList, presented: bool) {
             .map_or(-1, |k| i64::try_from(k.cmd).unwrap_or(-1));
         let _ = write!(out, "F\t{n}\t{t}\t{}\t{key}\t", list.len());
         let _ = match list.frame_border() {
-            Some(b) => writeln!(out, "{},{},{},{}", b.left, b.top, b.right, b.bottom),
-            None => writeln!(out, "-"),
+            Some(b) => write!(out, "{},{},{},{}\t", b.left, b.top, b.right, b.bottom),
+            None => write!(out, "-\t"),
+        };
+        let _ = match page {
+            Some((x, y)) => writeln!(out, "{x},{y}\t{made}"),
+            None => writeln!(out, "-\t{made}"),
         };
         for (i, (cmd, verts)) in list.iter().enumerate() {
             census_cmd(out, i, cmd, verts);
