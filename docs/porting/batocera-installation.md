@@ -180,6 +180,14 @@ defined[^b-paths], `/userdata/system` being the home folder and
     without default at its zero value, and the owner's choice flipped
     back to Batocera's default at the next start; the renamed keys and
     `VSync` were lost the same way.
+  * Security fix (not in ES or Batocera): while one of the secrets it can
+    hold is set (`ScreenScraperPass`, `HfsDBPass`, `IGDBSecret`,
+    `WebApiToken`), the file is written with mode 0600, its temporary
+    file created so (`file_system_util::write_file_atomic_private`);
+    without a secret the file keeps its mode. ES and Batocera write it
+    with the umask (0644: other local users of a desktop could read the
+    passwords). `batocera.conf` (the RetroAchievements password, the
+    Wi-Fi key) keeps Batocera's permissions.
 * `core::system_conf` (Batocera's `SystemConf`) is backed by
   `batocera.conf`[^b-systemconf]: `key=value` lines read once at the first
   lookup (`#` / `;` lines, lines without `=`, empty keys or values

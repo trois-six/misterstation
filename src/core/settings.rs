@@ -448,6 +448,10 @@ pub struct Settings {
     file_state: FileState,
 }
 
+/// The settings holding a secret: `es_settings.cfg` is written readable
+/// by its owner only (mode 0600) while one of them is set.
+const SECRET_SETTINGS: [&str; 4] = ["ScreenScraperPass", "HfsDBPass", "IGDBSecret", "WebApiToken"];
+
 /// What `es_settings.cfg` holds compared with the values of a
 /// [`Settings`] (Batocera's `mWasChanged`, by content).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -1028,6 +1032,13 @@ impl Settings {
         self.write_file(path, &self.file_content());
     }
 
+    /// Whether one of the [`SECRET_SETTINGS`] is set (not empty).
+    fn holds_secret(&self) -> bool {
+        SECRET_SETTINGS
+            .iter()
+            .any(|key| self.string_map.get(*key).is_some_and(|v| !v.is_empty()))
+    }
+
     /// Writes `xml` to `path`; whether it was written.
     fn write_file(&self, path: &str, xml: &str) -> bool {
         log::debug!("Settings::saveFile() : Saving Settings to file.");
@@ -1035,7 +1046,14 @@ impl Settings {
         // atomically so a power cut keeps the previous file (as
         // `Document::save_file`).
         // (ES does not report a failed save)
-        match file_system_util::write_file_atomic(path, xml.as_bytes()) {
+        // Security fix (not in ES or Batocera): a file holding a password
+        // or a token is readable by its owner only
+        let written = if self.holds_secret() {
+            file_system_util::write_file_atomic_private(path, xml.as_bytes())
+        } else {
+            file_system_util::write_file_atomic(path, xml.as_bytes())
+        };
+        match written {
             Ok(()) => true,
             Err(e) => {
                 log::error!("Could not save the settings to \"{path}\": {e}");
@@ -1966,6 +1984,34 @@ mod tests {
         std::fs::remove_file(format!("{path}.bak")).unwrap();
         s.load_file_from(path);
         assert!(!std::path::Path::new(&format!("{path}.bak")).exists());
+    }
+
+    /// Security fix: a file holding a password or a token is written
+    /// readable by its owner only; the others keep their mode.
+    #[test]
+    fn a_file_holding_a_secret_is_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let _home = file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("es_settings.cfg");
+        let path = path.to_str().unwrap();
+        let mode = || std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        std::fs::write(path, "").unwrap();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        let mut s = defaults();
+        s.save_file_to(path);
+        assert_eq!(mode(), 0o644);
+        for key in SECRET_SETTINGS {
+            s.set_string(key, "secret");
+            s.save_file_to(path);
+            assert_eq!(mode(), 0o600, "{key}");
+            s.set_string(key, "");
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
+        // no secret any more: the mode is the file's
+        s.save_file_to(path);
+        assert_eq!(mode(), 0o644);
     }
 
     #[test]

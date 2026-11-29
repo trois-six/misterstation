@@ -1053,7 +1053,7 @@ pub fn is_executable(path: &str) -> bool {
 /// asked for stayed missing after ES wrote it, which Batocera's gamelists
 /// next to the ROMs would hit).
 pub fn write_file_atomic(path: &str, data: &[u8]) -> std::io::Result<()> {
-    let result = write_file_atomic_inner(path, data, true, |file, data| {
+    let result = write_file_atomic_inner(path, data, true, false, |file, data| {
         std::io::Write::write_all(file, data)
     });
     if result.is_ok() {
@@ -1070,7 +1070,24 @@ pub fn write_file_atomic(path: &str, data: &[u8]) -> std::io::Result<()> {
 /// Security fix (not in ES or Batocera): following a link another user
 /// planted there had any file of ours overwritten.
 pub fn write_file_atomic_no_follow(path: &str, data: &[u8]) -> std::io::Result<()> {
-    let result = write_file_atomic_inner(path, data, false, |file, data| {
+    let result = write_file_atomic_inner(path, data, false, false, |file, data| {
+        std::io::Write::write_all(file, data)
+    });
+    if result.is_ok() {
+        note_file_created(path);
+    }
+    result
+}
+
+/// [`write_file_atomic`] for a file holding secrets (passwords, tokens):
+/// the file gets mode 0600 (its owner only), whatever its previous mode;
+/// the temporary file is created with it, so the data is never readable
+/// by others, even for a moment.
+///
+/// Security fix (not in ES or Batocera): `es_settings.cfg` with the
+/// scrapers' passwords was written with the default umask (0644).
+pub fn write_file_atomic_private(path: &str, data: &[u8]) -> std::io::Result<()> {
+    let result = write_file_atomic_inner(path, data, true, true, |file, data| {
         std::io::Write::write_all(file, data)
     });
     if result.is_ok() {
@@ -1092,15 +1109,28 @@ pub fn sync_parent(path: &std::path::Path) {
 }
 
 /// [`write_file_atomic`] (`follow_links`) or
-/// [`write_file_atomic_no_follow`], writing the data into the temporary file
-/// with `write` (the tests make it fail).
+/// [`write_file_atomic_no_follow`], with mode 0600 when `private`
+/// ([`write_file_atomic_private`]), writing the data into the temporary
+/// file with `write` (the tests make it fail).
 fn write_file_atomic_inner(
     path: &str,
     data: &[u8],
     follow_links: bool,
+    private: bool,
     write: fn(&mut std::fs::File, &[u8]) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
     use std::sync::atomic::{AtomicU32, Ordering};
+
+    // writing in place (a refusal of the temporary file): the file keeps
+    // its mode, made 0600 afterwards when private
+    let in_place = |target: &std::path::Path| {
+        std::fs::write(target, data)?;
+        if private {
+            std::fs::set_permissions(target, std::fs::Permissions::from_mode(0o600))?;
+        }
+        Ok(())
+    };
 
     static COUNTER: AtomicU32 = AtomicU32::new(0);
 
@@ -1110,20 +1140,25 @@ fn write_file_atomic_inner(
         let target = match std::fs::symlink_metadata(&generic) {
             Ok(m) if m.file_type().is_symlink() => match std::fs::canonicalize(&generic) {
                 Ok(p) => p,
-                Err(_) => return std::fs::write(&generic, data),
+                Err(_) => return in_place(std::path::Path::new(&*generic)),
             },
             _ => std::path::PathBuf::from(&generic),
         };
-        let permissions = std::fs::metadata(&target).ok().map(|m| m.permissions());
+        let permissions = if private {
+            Some(std::fs::Permissions::from_mode(0o600))
+        } else {
+            std::fs::metadata(&target).ok().map(|m| m.permissions())
+        };
         (target, permissions)
     } else {
         (std::path::PathBuf::from(&*generic), None)
     };
 
+    let mode = if private { 0o600 } else { 0o666 };
     let (tmp, file) =
-        match create_temporary_file(&target, || COUNTER.fetch_add(1, Ordering::Relaxed)) {
+        match create_temporary_file(&target, mode, || COUNTER.fetch_add(1, Ordering::Relaxed)) {
             Ok(created) => created,
-            Err(e) if follow_links && is_refusal(&e) => return std::fs::write(&target, data),
+            Err(e) if follow_links && is_refusal(&e) => return in_place(&target),
             Err(e) => return Err(e),
         };
 
@@ -1149,7 +1184,7 @@ fn write_file_atomic_inner(
             // a full disk or an I/O error would truncate the target in
             // place: only a refusal falls back
             if refusal && follow_links {
-                std::fs::write(&target, data)
+                in_place(&target)
             } else {
                 Err(e)
             }
@@ -1177,11 +1212,15 @@ pub fn keep_unparseable_copy(path: &str) {
 /// `n` from `next`. Security fix (not in ES): the file is created new
 /// (`O_EXCL`), so a file or a symbolic link already at that predictable
 /// name (another user's, or left by a crash) is never written through: the
-/// next name is tried, 16 at most.
+/// next name is tried, 16 at most. `mode`: its permissions before the
+/// umask (0666 is `std::fs`'s default).
 fn create_temporary_file(
     target: &std::path::Path,
+    mode: u32,
     mut next: impl FnMut() -> u32,
 ) -> std::io::Result<(std::path::PathBuf, std::fs::File)> {
+    use std::os::unix::fs::OpenOptionsExt;
+
     let mut attempts = 1;
     loop {
         let mut name = target.as_os_str().to_owned();
@@ -1190,6 +1229,7 @@ fn create_temporary_file(
         match std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
+            .mode(mode)
             .open(&tmp)
         {
             Ok(file) => return Ok((tmp, file)),
@@ -1291,7 +1331,7 @@ mod tests {
         let file = format!("{base}/gamelist.xml");
         std::fs::write(&file, "old").unwrap();
 
-        let error = write_file_atomic_inner(&file, b"new content", true, |file, data| {
+        let error = write_file_atomic_inner(&file, b"new content", true, false, |file, data| {
             std::io::Write::write_all(file, &data[..3])?;
             Err(std::io::Error::from_raw_os_error(libc::ENOSPC))
         })
@@ -1318,7 +1358,7 @@ mod tests {
         std::fs::write(format!("{base}/game.xml.{pid}.1.tmp"), "stale").unwrap();
 
         let mut n = 0;
-        let (tmp, _file) = create_temporary_file(&target, || {
+        let (tmp, _file) = create_temporary_file(&target, 0o666, || {
             n += 1;
             n - 1
         })
@@ -1331,7 +1371,7 @@ mod tests {
 
         // every name tried is taken: an error, after 16 tries
         let mut tries = 0;
-        let error = create_temporary_file(&target, || {
+        let error = create_temporary_file(&target, 0o666, || {
             tries += 1;
             0
         })
