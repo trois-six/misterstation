@@ -4,7 +4,7 @@ title: "Batocera theme format extensions: specification against RetroPie ES"
 description: "Every theme-format difference between Batocera's EmulationStation and RetroPie ES d9efd746 (parsing, variables, includes, filters, subsets, views, elements, properties, bindings, storyboards, menus, effects), with Batocera's implementation sites, the conflicts with RetroPie semantics and a lean design that keeps RetroPie themes rendering exactly as in ES."
 tags: [research, batocera, theme, specification, performance, software-renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -176,7 +176,7 @@ onThemeChanged`), and only when that theme is in the `batocera` dialect.
 |---|---|---|---|
 | System theme lookup | `<rom path>/theme.xml`, `<set>/<theme folder>/theme.xml`, `<set>/theme.xml` | same; rom-folder file only when the start path is non-empty | R (identical in practice) |
 | Theme set folders | `/etc/emulationstation/themes`, then `~/.emulationstation/themes` (user wins) | user themes path, system themes path, `~/.emulationstation/themes`, `/etc/emulationstation/themes`; later wins (**`/etc` wins**); dot-folders skipped (`B:ThemeData.cpp:2362 getThemeSets`) | R |
-| `<set>/resources/` | not a resource path | searched before ES's own resources for every `:/` path (`B:es-core/src/resources/ResourceManager.cpp:34-73`) | `batocera` dialect only; list the folder once at theme load (one `readdir`), never stat per lookup |
+| `<set>/resources/` | not a resource path | searched before ES's own resources for every `:/` path (`B:es-core/src/resources/ResourceManager.cpp:34-73`) | `batocera` dialect only; list the folder once at theme load (one `readdir`), never stat per lookup. **Port status (2026-11-29): not ported**: `resource_manager::get_resource_path` looks in the ES home, the program's and the working folders only, so a theme's `resources/` (and its `resources/fontoverrides/<code>.png` glyph images: carbon, ckau-book and knulli's favorite star) is ignored ([follow-ups](../../porting/follow-ups.md)) |
 | `$system`, `$language`, `$country` in paths (not `${}`) | literal | replaced, with folder aliases (sg-1000 to sg1000, msx to msx1, atarilynx to lynx, atarijaguar to jaguar, gameandwatch to gw, amiga/amiga500 to amiga600, auto-favorites to favorites, thomson to to8, prboom to doom) when the path does not exist (`B:ThemeData.cpp:874 resolveSystemVariable`) | `batocera` only |
 | Default theme file | `~/.emulationstation/es_theme_default.xml` | same | same |
 
@@ -503,6 +503,12 @@ by design (B logs one warning per system without a layout file).
 Supported features (`<feature supported>`): R `video`, `carousel`,
 `z-index`, `visible`; B adds `gamecarousel` and `manufacturer` (skipped
 unless `system.manufacturer` is non-empty). Features accept filters in B.
+
+B's `system` view also takes an `imagegrid` in place of the carousel (the
+system view as an image grid: canvas's default layout, found by the theme
+sweep). **Port status (2026-11-29): not ported**: the system view reads
+no `imagegrid` and draws its carousel (a text carousel for canvas); see
+the [follow-ups](../../porting/follow-ups.md).
 
 ### 8.2 `<view>` attributes
 
