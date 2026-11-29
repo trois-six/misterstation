@@ -938,7 +938,7 @@ fn open_ui_settings() {
         "",
         "ShowHelpPrompts",
         true,
-        reload_all_on_change(&flags),
+        Some(reload_all_on_change(&flags)),
     );
 
     if system_status::battery().has_battery {
@@ -975,9 +975,9 @@ fn open_ui_settings() {
 }
 
 /// A row's `onChanged` setting Batocera's `reloadAll` menu variable.
-fn reload_all_on_change(flags: &MenuFlagsRef) -> Option<Rc<dyn Fn()>> {
+fn reload_all_on_change(flags: &MenuFlagsRef) -> Rc<dyn Fn()> {
     let f = flags.clone();
-    Some(Rc::new(move || f.reload_all.set(true)))
+    Rc::new(move || f.reload_all.set(true))
 }
 
 /// The GAMELIST OPTIONS and ICONS groups of Batocera's USER INTERFACE
@@ -1007,7 +1007,7 @@ pub(super) fn add_gamelist_option_groups(
         "",
         "FavoritesFirst",
         true,
-        reload_all_on_change(flags),
+        Some(reload_all_on_change(flags)),
     );
     if !es_menu {
         s.add_switch(
@@ -1015,7 +1015,7 @@ pub(super) fn add_gamelist_option_groups(
             "",
             "ShowHiddenFiles",
             true,
-            reload_all_on_change(flags),
+            Some(reload_all_on_change(flags)),
         );
     }
     s.add_option_list(
@@ -1028,21 +1028,21 @@ pub(super) fn add_gamelist_option_groups(
         ],
         "FolderViewMode",
         true,
-        reload_all_on_change(flags),
+        Some(reload_all_on_change(flags)),
     );
     s.add_switch(
         tr("SHOW FOLDERS FIRST"),
         "",
         "ShowFoldersFirst",
         true,
-        reload_all_on_change(flags),
+        Some(reload_all_on_change(flags)),
     );
     s.add_switch(
         tr("SHOW '..' PARENT FOLDER"),
         "",
         "ShowParentFolder",
         true,
-        reload_all_on_change(flags),
+        Some(reload_all_on_change(flags)),
     );
     let (f, collections) = (flags.clone(), reload_collections.clone());
     s.add_switch(
@@ -1061,10 +1061,15 @@ pub(super) fn add_gamelist_option_groups(
             tr("Ignore 'The' and 'A' if at the start."),
             "IgnoreLeadingArticles",
             true,
-            reload_all_on_change(flags),
+            Some(reload_all_on_change(flags)),
         );
     }
 
+    add_icon_group(s, flags, es_menu);
+}
+
+/// The ICONS group of [`add_gamelist_option_groups`].
+fn add_icon_group(s: &mut GuiSettings, flags: &MenuFlagsRef, es_menu: bool) {
     s.add_group(tr("ICONS"));
     let tags = settings::get_string("ShowTags");
     if es_menu && !ext::current_theme().is_some_and(|t| t.is_batocera()) {
@@ -1120,7 +1125,7 @@ pub(super) fn add_gamelist_option_groups(
         (n_("SHOW TRACKBALL ICON"), "ShowTrackballIconOnGames"),
         (n_("SHOW SPINNER ICON"), "ShowSpinnerIconOnGames"),
     ] {
-        s.add_switch(tr(label), "", key, true, reload_all_on_change(flags));
+        s.add_switch(tr(label), "", key, true, Some(reload_all_on_change(flags)));
     }
 }
 
