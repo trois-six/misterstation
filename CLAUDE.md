@@ -246,6 +246,7 @@ cargo clippy --all-targets --no-default-features -- -D warnings
 cargo clippy --all-targets --no-default-features --features mister-linux-update,music -- -D warnings
 ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE=dbus,7z,cjk cargo test
 MISTERSTATION_TESTS_REQUIRE=ffmpeg python3 -m unittest discover -s tools/convert-videos -t tools/convert-videos   # just test-tools
+python3 -m unittest discover -s tools/third-party-notices -t tools/third-party-notices   # just test-tools
 # DE10-Nano (just verify-armv7 build-mister); FFmpeg: scripts/build-ffmpeg-armv7.sh once
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo-zigbuild clippy --all-targets \
   --target armv7-unknown-linux-musleabihf --no-default-features \

@@ -160,13 +160,17 @@ test-host:
 # The PC tools shipped in the MiSTer release: the video conversion tool
 # (tools/convert-videos: unittest, clips made with ffmpeg's testsrc and
 # sine in target/convert-videos-tests; ffmpeg is required here, as the
-# `required` tools are for cargo test) and the offline update folder's
+# `required` tools are for cargo test), the offline update folder's
 # (tools/offline-update: no network, the updater's fixture server folder
-# in target/offline-update-tests).
-[doc("Tests of the shipped Python tools (python3, ffmpeg)")]
+# in target/offline-update-tests) and the release tarballs' third-party
+# notices generator (tools/third-party-notices): fails when a crate of a
+# release binary has no licence text (`cargo fetch` of the ARM targets'
+# crates first, nothing downloaded when they are there).
+[doc("Tests of the shipped Python tools and the notices generator (python3, ffmpeg, cargo)")]
 test-tools:
     MISTERSTATION_TESTS_REQUIRE=ffmpeg python3 -m unittest discover -s tools/convert-videos -t tools/convert-videos
     python3 -m unittest discover -s tools/offline-update -t tools/offline-update
+    python3 -m unittest discover -s tools/third-party-notices -t tools/third-party-notices
 
 # The test suite includes the Linux image extractor's fixture test
 # (tests/mister_linux_7z.rs), which needs `mister-linux-update`.
