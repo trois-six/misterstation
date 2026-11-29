@@ -683,6 +683,11 @@ mod tests {
         );
     }
 
+    /// An archive's extension (lowercase): `.zip`, `.7z`, `.gz`.
+    fn is_archive(ext: &str) -> bool {
+        [".zip", ".7z", ".gz"].contains(&ext)
+    }
+
     /// Zips are opaque to the folder scan: a zip in a folder two systems
     /// scan would be listed by both. Systems with the same `<path>`: one
     /// of them lists zips (a Game Boy Color zip under Game Boy, never also
@@ -715,7 +720,7 @@ mod tests {
                 .split_whitespace()
                 .map(str::to_ascii_lowercase)
                 .collect();
-            let zips = exts.iter().any(|e| e == ".zip" || e == ".7z" || e == ".gz");
+            let zips = exts.iter().any(|e| is_archive(e));
             let spec = MisterSpec::from_system_node(sys).unwrap().unwrap();
             let own = child("path")
                 .rsplit('/')
@@ -736,10 +741,7 @@ mod tests {
                 }
             }
             if zips {
-                for ext in exts
-                    .iter()
-                    .filter(|e| *e != ".zip" && *e != ".7z" && *e != ".gz")
-                {
+                for ext in exts.iter().filter(|e| !is_archive(e)) {
                     let game = format!("game{ext}");
                     assert!(
                         spec.has_slot_for(&game)
@@ -775,10 +777,7 @@ mod tests {
             };
             let spec = &specs[&owner];
             for (other, _, exts, _) in systems {
-                for ext in exts
-                    .iter()
-                    .filter(|e| *e != ".zip" && *e != ".7z" && *e != ".gz")
-                {
+                for ext in exts.iter().filter(|e| !is_archive(e)) {
                     let game = format!("game{ext}");
                     // a disc of another system is not unpacked here
                     if unpack_exts.contains(&ext.as_str()) && !spec.mounts(&game, unpack_exts) {
