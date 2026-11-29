@@ -1299,8 +1299,88 @@ fn gamelists() {
         );
     }
 
+    deleted_media(&mut es, &mut diff, &base);
+
     eprintln!("compared {files_seen} files and {gamelist_bytes} bytes of written gamelists");
     diff.finish();
+}
+
+/// The porting-notes entry of DELETE GAME's media deviation.
+const DELETE_OWNED_MEDIA: &str =
+    "app-views ES bugs fixed: DELETE GAME removes media outside the system's folders";
+
+/// DELETE GAME's media (`BasicGameListView::remove`: `removeFile` of each
+/// media path): ES removes a media a gamelist places outside the system's
+/// folder, MiSTerStation keeps it (documented deviation), and both remove
+/// one inside it.
+fn deleted_media(es: &mut Harness, diff: &mut Diff, base: &str) {
+    let name = "delete";
+    for side in ["es", "rs"] {
+        let rom = format!("{base}/{side}/{name}/roms/sys");
+        fs::create_dir_all(format!("{rom}/images")).unwrap();
+        fs::create_dir_all(format!("{base}/{side}/{name}/outside")).unwrap();
+        fs::write(format!("{rom}/a.nes"), b"rom").unwrap();
+        fs::write(format!("{rom}/b.nes"), b"rom").unwrap();
+        fs::write(format!("{rom}/images/b.png"), b"png").unwrap();
+        fs::write(format!("{base}/{side}/{name}/outside/a.png"), b"png").unwrap();
+        fs::write(
+            format!("{rom}/gamelist.xml"),
+            "<gameList>\
+             <game><path>./a.nes</path><name>A</name><image>./../../outside/a.png</image></game>\
+             <game><path>./b.nes</path><name>B</name><image>./images/b.png</image></game>\
+             </gameList>",
+        )
+        .unwrap();
+    }
+    es.ok(
+        "system.create",
+        &[
+            name,
+            "Full Name",
+            &format!("{base}/es/{name}/roms/sys"),
+            ".nes",
+            "nes",
+            "nes",
+            "x",
+        ],
+    );
+    let env = Rc::new(SystemEnvironmentData {
+        start_path: format!("{base}/rs/{name}/roms/sys"),
+        search_extensions: vec![".nes".to_owned()],
+        launch_command: "x".to_owned(),
+        platform_ids: vec![platform_id::get_platform_id("nes")],
+        mister: None,
+        roots: Vec::new(),
+    });
+    let system = SystemData::new(name, "Full Name", env, "nes", false);
+    let es_dump = es.ok1("system.dump", &[name]);
+    let es_images: Vec<&str> = es_dump
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("image="))
+        .collect();
+    assert_eq!(es_images.len(), 2, "ES's dump: {es_dump}");
+    for (game, es_image) in ["a", "b"].into_iter().zip(es_images) {
+        let rom = format!("{base}/rs/{name}/roms/sys/{game}.nes");
+        let file = find_file(system.get_root_folder(), &rom).expect("the game is loaded");
+        let image = file.get_image_path();
+        diff.eq(
+            format!("image path of {game}"),
+            es_image.replace(&format!("{base}/es"), "$ROOT"),
+            image.replace(&format!("{base}/rs"), "$ROOT"),
+        );
+        es.ok("fs.removefile", &[es_image]);
+        file.delete_owned_file(&image);
+        let theirs = es.ok1("fs.exists", &[es_image]);
+        let ours = fmt_b(Path::new(&image).exists());
+        let deviation = game == "a" && theirs == fmt_b(false) && ours == fmt_b(true);
+        diff.eq_or_deviation(
+            format!("media of {game} after DELETE GAME"),
+            theirs,
+            ours,
+            deviation,
+            DELETE_OWNED_MEDIA,
+        );
+    }
 }
 
 fn catch_sort(

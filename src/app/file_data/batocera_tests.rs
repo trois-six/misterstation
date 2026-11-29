@@ -2038,6 +2038,110 @@ fn multi_file_games_are_deleted_whole() {
     assert!(!child(&single, "x").has_content_files());
 }
 
+/// ES bug fixed (SEC3-1): DELETE GAME removes only the media and content
+/// files inside the system's folders (or ES's scraped media folder), never
+/// what an absolute path or a `..` leads to.
+#[test]
+fn deleting_a_game_keeps_files_outside_its_system() {
+    let env = setup();
+    let outside = format!("{}/../outside", env.roms);
+    fs::create_dir_all(&outside).unwrap();
+    let exists = |p: &str| std::path::Path::new(p).exists();
+    let victim = |name: &str| {
+        let p = format!("{outside}/{name}");
+        fs::write(&p, "keep").unwrap();
+        p
+    };
+
+    // a `../` line of a .m3u, and an absolute one
+    let m3u_up = victim("m3u-up.bin");
+    let m3u_abs = victim("m3u-abs.bin");
+    env.write(
+        "psx/Set.m3u",
+        &format!("Game.cue\n../../outside/m3u-up.bin\n{m3u_abs}\n"),
+    );
+    env.write("psx/Game.cue", "");
+    // a .cue `FILE "../x"`
+    let cue_up = victim("cue-up.bin");
+    env.write(
+        "psx/Disc.cue",
+        "FILE \"../../outside/cue-up.bin\" BINARY\nFILE \"Disc.bin\" BINARY\n",
+    );
+    env.write("psx/Disc.bin", "");
+    // a link inside the system's folder to a file outside
+    let linked = victim("linked.bin");
+    env.write("psx/Linked.cue", "FILE \"Linked.bin\" BINARY\n");
+    std::os::unix::fs::symlink(&linked, format!("{}/psx/Linked.bin", env.roms)).unwrap();
+
+    settings::set_bool("RemoveMultiDiskContent", false);
+    let s = system_with(&env, "psx", &[".m3u", ".cue"], &[]);
+    let root = format!("{}/psx", env.roms);
+
+    child(&s, "Set").delete_game_files();
+    assert!(!exists(&format!("{root}/Set.m3u")));
+    assert!(!exists(&format!("{root}/Game.cue")));
+    assert!(exists(&m3u_up));
+    assert!(exists(&m3u_abs));
+
+    child(&s, "Disc").delete_game_files();
+    assert!(!exists(&format!("{root}/Disc.cue")));
+    assert!(!exists(&format!("{root}/Disc.bin")));
+    assert!(exists(&cue_up));
+
+    child(&s, "Linked").delete_game_files();
+    assert!(!exists(&format!("{root}/Linked.cue")));
+    assert!(fs::symlink_metadata(format!("{root}/Linked.bin")).is_ok());
+    assert!(exists(&linked));
+
+    // media: an absolute path outside is kept; the system's own media and
+    // ES's scraped media of the system are deleted
+    env.write("psx/Other.cue", "");
+    let s = system_with(&env, "psx", &[".m3u", ".cue"], &[]);
+    let game = child(&s, "Other");
+    let media_abs = victim("image.png");
+    game.delete_owned_file(&media_abs);
+    assert!(exists(&media_abs));
+    let media_up = format!("{root}/images/../../../outside/image.png");
+    env.write("psx/images/x.png", "");
+    game.delete_owned_file(&media_up);
+    assert!(exists(&media_abs));
+    game.delete_owned_file(&format!("{root}/images/x.png"));
+    assert!(!exists(&format!("{root}/images/x.png")));
+    let home = file_system_util::get_home_path();
+    let scraped = format!("{home}/.emulationstation/downloaded_images/psx/Other.png");
+    fs::create_dir_all(file_system_util::get_parent(&scraped)).unwrap();
+    fs::write(&scraped, "").unwrap();
+    game.delete_owned_file(&scraped);
+    assert!(!exists(&scraped));
+    // another system's scraped media is not this game's
+    let foreign = format!("{home}/.emulationstation/downloaded_images/snes/Other.png");
+    fs::create_dir_all(file_system_util::get_parent(&foreign)).unwrap();
+    fs::write(&foreign, "").unwrap();
+    game.delete_owned_file(&foreign);
+    assert!(exists(&foreign));
+    // a folder is never removed as a media
+    game.delete_owned_file(&format!("{root}/images"));
+    assert!(exists(&format!("{root}/images")));
+}
+
+#[test]
+fn mister_system_files_are_never_game_files() {
+    use std::path::Path;
+    assert!(super::is_mister_system_file(Path::new("/media/fat/MiSTer")));
+    assert!(super::is_mister_system_file(Path::new(
+        "/media/fat/menu.rbf"
+    )));
+    assert!(super::is_mister_system_file(Path::new(
+        "/media/fat/linux/linux.img"
+    )));
+    assert!(!super::is_mister_system_file(Path::new(
+        "/media/fat/games/PSX/x.bin"
+    )));
+    assert!(!super::is_mister_system_file(Path::new(
+        "/media/fat/MiSTer.ini.bak"
+    )));
+}
+
 #[test]
 fn directory_games_are_deleted_whole() {
     let env = setup();

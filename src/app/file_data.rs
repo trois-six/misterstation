@@ -1874,9 +1874,85 @@ impl FileData {
         let content = self.get_content_files();
         file_system_util::remove_file(path);
         for file in &content {
-            file_system_util::remove_file(file);
+            self.delete_owned_file(file);
         }
     }
+
+    /// Removes `path`, a media or content file of this game that DELETE
+    /// GAME removes with it, when the game owns it (see
+    /// [`Self::owned_file_check`]); logs and keeps it otherwise.
+    ///
+    /// ES bug fixed: ES removes the four media of the game's metadata and
+    /// Batocera the files its `.m3u`, `.cue` or `.gdi` names, whatever path
+    /// they hold: an absolute path or one climbing out with `..` in a
+    /// downloaded gamelist or sheet deleted any file (as root on MiSTer,
+    /// `/media/fat/MiSTer` or the Linux image), against the intent of
+    /// deleting the game's own "related/scraped files".
+    pub fn delete_owned_file(&self, path: &str) {
+        if path.is_empty() {
+            return;
+        }
+        match self.owned_file_check(path) {
+            Ok(true) => {
+                file_system_util::remove_file(path);
+            }
+            Ok(false) => {} // nothing to delete
+            Err(reason) => log::warn!("DELETE GAME: keeping \"{path}\": {reason}"),
+        }
+    }
+
+    /// Whether this game owns `path`: a regular file (not a link) whose
+    /// real folder is inside one of the system's folders, or inside the
+    /// system's folder of ES's scraped media
+    /// (`~/.emulationstation/downloaded_{images,videos,media}/<system>`),
+    /// and is not one of MiSTer's own files. `Ok(false)` when it does not
+    /// exist.
+    fn owned_file_check(&self, path: &str) -> Result<bool, &'static str> {
+        let generic = file_system_util::get_generic_path(path);
+        let file = Path::new(&generic);
+        let meta = match std::fs::symlink_metadata(file) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(_) => return Err("cannot read it"),
+        };
+        if !meta.file_type().is_file() {
+            return Err("not a regular file");
+        }
+        let (Some(parent), Some(name)) = (file.parent(), file.file_name()) else {
+            return Err("not a file path");
+        };
+        let Ok(parent) = std::fs::canonicalize(parent) else {
+            return Err("cannot resolve its folder");
+        };
+        if is_mister_system_file(&parent.join(name)) {
+            return Err("a MiSTer system file");
+        }
+
+        let inside = |root: &str| std::fs::canonicalize(root).is_ok_and(|r| parent.starts_with(r));
+        if self.env_data.storage_roots().iter().any(|r| inside(r)) {
+            return Ok(true);
+        }
+        let home = file_system_util::get_home_path();
+        let system = self.get_system_name();
+        let scraped = ["downloaded_images", "downloaded_videos", "downloaded_media"]
+            .iter()
+            .any(|kind| inside(&format!("{home}/.emulationstation/{kind}/{system}")));
+        if scraped {
+            Ok(true)
+        } else {
+            Err("not in the system's folders")
+        }
+    }
+}
+
+/// MiSTer's own files, which no game's deletion removes: Main
+/// (`/media/fat/MiSTer`), the menu core (`/media/fat/menu.rbf`) and the
+/// Linux system (`/media/fat/linux/`).
+fn is_mister_system_file(path: &Path) -> bool {
+    let fat = Path::new(mister::paths::MEDIA_FAT);
+    path == fat.join("MiSTer")
+        || path == fat.join("menu.rbf")
+        || path.starts_with(fat.join("linux"))
 }
 
 /// What [`FileData::launch_command`] computes.

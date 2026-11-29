@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T10:07:57Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -779,6 +779,12 @@ system. Cost: two settings lookups per call.
   the whole folder of a directory game. The media are left to the game
   list view, which keeps ES's check for media shared with another game
   (Batocera dropped it).
+* Batocera bug fixed (as ES's media, see the [views notes](app-views.md),
+  "ES bugs fixed"): the content files a `.m3u`, `.cue` or `.gdi` names are
+  removed only when they are regular files whose real folder is inside
+  one of the system's folders (`FileData::delete_owned_file`); an
+  absolute `.m3u` line, a `../` one or a `.cue` `FILE "../x"` no longer
+  deletes a file outside it, and MiSTer's own files are never removed.
 
 # Theme environment
 

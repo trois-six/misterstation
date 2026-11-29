@@ -29,7 +29,6 @@ use crate::core::input_config::{Input, InputConfig};
 use crate::core::math::{Transform, Vec3};
 use crate::core::renderer;
 use crate::core::theme_data::{ThemeData, theme_flags};
-use crate::core::utils::file_system_util;
 use crate::core::window;
 
 /// `TextListComponent<FileData*>`.
@@ -333,18 +332,19 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
                 }
             }
 
-            // delete the resources that are not shared
+            // delete the resources that are not shared (ES bug fixed: and
+            // that the game owns, see `FileData::delete_owned_file`)
             if !keep_video {
-                file_system_util::remove_file(&game.get_video_path());
+                game.delete_owned_file(&game.get_video_path());
             }
             if !keep_image {
-                file_system_util::remove_file(&game.get_image_path());
+                game.delete_owned_file(&game.get_image_path());
             }
             if !keep_thumbnail {
-                file_system_util::remove_file(&game.get_thumbnail_path());
+                game.delete_owned_file(&game.get_thumbnail_path());
             }
             if !keep_marquee {
-                file_system_util::remove_file(&game.get_marquee_path());
+                game.delete_owned_file(&game.get_marquee_path());
             }
         }
         let parent = game.get_parent().expect("a game has a parent");
