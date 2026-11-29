@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-23T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -449,7 +449,8 @@ The main menu's footer shows MiSTerStation's version, not ES's: `MISTERSTATION V
 | CLEAR CACHES | creates the folders it empties | skips missing folders | no work when unused |
 | Gamelist tools | every system, collections included | game systems only | collections have no gamelist |
 | LAUNCH SCREENSAVER | `postToUiThread` | deferred after the menu closes | same timing |
-| Plane mode, support file, disk format, overscan, RetroArch menu driver, PS3 controllers, Kodi | ApiSystem scripts | not added | Batocera system scripts (class B) or later waves |
+| Plane mode, support file, disk format, overscan, PS3 controllers | ApiSystem scripts | on a Batocera installation only, through Batocera's scripts (QUICK ACCESS's plane mode, SYSTEM SETTINGS' CREATE A SUPPORT FILE, FORMAT A DISK, OVERSCAN, ENABLE PS3 CONTROLLER SUPPORT); none on MiSTer (plane mode and the support file are open gaps, Y7 and Y31 in the [follow-ups](follow-ups.md)) | Batocera system scripts |
+| RetroArch menu driver, Kodi | ApiSystem scripts | not added | RetroArch only (M29); no Kodi on MiSTer nor in Batocera 43.1's build (Y37) |
 
 ### Batocera bugs fixed
 

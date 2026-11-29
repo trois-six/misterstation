@@ -4,7 +4,7 @@ title: Batocera window overlays, frame-rate box, frame limit and message box ico
 description: How MiSTerStation adds Batocera's on-screen clock, controller activity bar, network and battery indicator, volume box, frame-rate details, FPS limit and message box icons, event-driven and free when unused, with their costs on the DE10-Nano and the differences from Batocera.
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -333,7 +333,6 @@ descriptors (the route socket, the inotify watch) and nothing per frame.
 | Pad battery levels read per frame | read on `power_supply` uevents (and the minute tick of running frames) | budget, event-driven |
 | Icon quad bottom at `sz.y` | at `top + sz.y` | Batocera bug fixed (an icon shorter than the bar was squashed) |
 | Gun items lit per gun | all gun items lit by any gun button | the guns' buttons reach the window as mouse inputs |
-| Translated YES / OK in the automatic icon | English strings | the port has no translations yet |
 | Message text padding 1.5 % w | the icon column's padding | same layout without TextComponent padding |
 | SYSTEM / NETWORK / SOUND SETTINGS rows | in UI SETTINGS | those menus are not this feature's |
 
