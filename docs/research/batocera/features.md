@@ -117,8 +117,8 @@ in the [porting follow-ups](../../porting/follow-ups.md)[^follow-ups].
 | Accessibility and localization | 23 | 3 | 1 | 0 | 0 | 1 | 5 |
 | Scripting events | 24 | 4 | 0 | 0 | 0 | 0 | 4 |
 | Web API, remote control, online content | 25 | 5 | 1 | 0 | 0 | 1 | 7 |
-| System integration | 26 | 12 | 9 | 1 | 5 | 24 | 51 |
-| **Total** | | **276** | **29** | **2** | **13** | **35** | **355** |
+| System integration | 26 | 12 | 8 | 0 | 5 | 26 | 51 |
+| **Total** | | **277** | **28** | **1** | **13** | **36** | **355** |
 
 ## 0. How to read this document
 
@@ -216,7 +216,7 @@ patterns used in the "off" half of the cost column:
 | Scripting events | 24 | 4 | 0 | 0 | 4 |
 | Web API, remote control, online content | 25 | 7 | 0 | 0 | 7 |
 | System integration | 26 | 0 | 36 | 15 | 51 |
-| **Total** | | **264** | **38** | **53** | **355** |
+| **Total** | | **277** | **28** | **1** | **13** | **36** | **355** |
 
 (Counts are re-derived from the tables; section 28 lists the RetroPie
 features Batocera removed, which the port keeps and are not counted.)
