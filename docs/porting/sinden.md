@@ -4,7 +4,7 @@ title: "Sinden light gun driver"
 description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the Sinden without its driver or camera modules (air-gapped: disabled, one warning, a fetch tried once per plug), the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: spec, resource: ../research/sinden/overview.md, title: "Sinden Lightgun driver specification" }
   - { id: spec-serial, resource: ../research/sinden/01-serial-protocol.md, title: "Sinden specification, part 01: serial protocol" }
@@ -542,19 +542,27 @@ and two guns plugged (nobody holding them):
 * [x] MiSTerStation stopped (`--stop`): the driver gone;
 * [x] the costs above.
 
+Checked with the guns in hand by the owner on the DE10-Nano
+(2026-11-26 and 2026-11-27, two guns):
+
+* [x] navigating the menus (the gun manager's crosshair, the trigger,
+  the d-pad, Start, Select) and the OSD combo;
+* [x] a light gun game: Time Crisis on the PSX core, launched by
+  MiSTerStation, played for about 8 minutes; the driver follows a gun
+  unplugged and plugged back during the game;
+* [x] SINDEN GUN SETTINGS: the camera rows, and AIMED-AWAY DELAY (10 s
+  chosen in the menu reached `sinden.config` and the running driver);
+* [x] the driver as a child process, its download when it is missing and
+  the disabled Sinden without it.
+
 Still to check, with a gun in hand:
 
-* [ ] navigating the menus (the gun manager's crosshair, the trigger,
-  the d-pad, Start, Select), calibration, recoil;
-* [ ] a light gun game: the driver keeps running and the gun keeps aiming
-  during the game, the Sinden cores' maps' button codes (trigger
-  `0x120`, d-pad `0x126` to `0x129`) core by core
-  ([MiSTer notes](mister.md));
-* [ ] SINDEN GUN SETTINGS: a camera row changed reaches `sinden.config`
-  and the gun keeps aiming after the driver restarted its thread;
-  without the program (nothing downloaded), no SINDEN GUN SETTINGS and no gun;
+* [ ] calibration, recoil (the RECOIL row);
+* [ ] the other Sinden cores' maps' button codes (trigger `0x120`, d-pad
+  `0x126` to `0x129`) core by core ([MiSTer notes](mister.md));
 * [ ] the program installed by START UPDATE from sinden-ui's release;
-* [ ] the disabled Sinden, below.
+* [ ] the integrator's scenarios below not covered above (the camera
+  modules missing, the cold boot waiting for the clock).
 
 For the integrator, a gun plugged, MiSTerStation running, with and
 without the network (the commands run over ssh by the integrator):

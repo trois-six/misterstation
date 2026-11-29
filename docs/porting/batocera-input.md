@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -852,6 +852,15 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   startup and on a hotplug, no toast).
 
 ## To check on hardware
+
+Checked by the owner on the DE10-Nano with two Sindens (2026-11-26 and
+2026-11-27): the guns found, their crosshairs, the menus navigated with
+the gun, the OSD combo, Time Crisis on the PSX core, SINDEN GUN
+SETTINGS' camera rows through the driver, and the Sinden disabled
+without its driver (see the [Sinden notes](sinden.md), "What needs the
+board"). The items below are what is left, those parts included only
+where they name something else (calibration, recoil, the other gun
+families, the changes made after that run).
 
 * A gun on MiSTer Linux: a Sinden found by its USB ids, crosshair
   latency with the reader thread, the Sinden border with the software
