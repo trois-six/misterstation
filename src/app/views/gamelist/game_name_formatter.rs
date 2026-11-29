@@ -30,7 +30,7 @@
 //! [`GameNameFormatter::for_list`] gives no formatter: the list takes ES's
 //! names as they are.
 
-use crate::app::file_data::{FileData, FileDataRef, FileType};
+use crate::app::file_data::{FileData, FileDataRef, FileType, ShowFilenamesMemo};
 use crate::app::file_sorts::sort_id;
 use crate::app::file_tag;
 use crate::app::lang_parser;
@@ -177,12 +177,12 @@ fn prefix(s: &str, n: usize) -> &str {
 
 /// The plain name of an entry: a collection entry's name without ES's
 /// ` [SYSTEM]` suffix (the formatter places the system itself).
-fn plain_name(fd: &FileDataRef) -> String {
+fn plain_name(fd: &FileDataRef, names: &ShowFilenamesMemo, show_parenthesis: bool) -> String {
     if !fd.is_collection_file_data() {
-        return fd.get_name();
+        return fd.get_name_with(names);
     }
-    let source_name = fd.get_source_file_data().get_name();
-    if settings::get_bool("CollectionsShowParenthesisData") {
+    let source_name = fd.get_source_file_data().get_name_with(names);
+    if show_parenthesis {
         source_name
     } else {
         string_util::remove_parenthesis(&source_name)
@@ -215,6 +215,12 @@ pub struct GameNameFormatter {
 
     show_flags: i32,
     show_tags: i32,
+
+    /// Not in Batocera (performance): `CollectionsShowParenthesisData`,
+    /// and the `ShowFilenames` of the entries' systems, read once per
+    /// formatter (a list's populate) instead of once per entry.
+    collections_show_parenthesis: bool,
+    names: ShowFilenamesMemo,
 }
 
 impl GameNameFormatter {
@@ -346,6 +352,9 @@ impl GameNameFormatter {
 
             show_flags: system.get_show_flags(),
             show_tags,
+
+            collections_show_parenthesis: settings::get_bool("CollectionsShowParenthesisData"),
+            names: ShowFilenamesMemo::default(),
         }
     }
 
@@ -379,9 +388,9 @@ impl GameNameFormatter {
         // a RetroPie theme keeps ES's name (with its ` [SYSTEM]` suffix in
         // collections)
         let mut name = if self.batocera {
-            plain_name(fd)
+            plain_name(fd, &self.names, self.collections_show_parenthesis)
         } else {
-            fd.get_name()
+            fd.get_name_with(&self.names)
         };
         let source = fd.get_source_file_data();
         let source_md = || source.metadata.borrow();

@@ -154,6 +154,7 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
             if let Some(folder) = &parent_folder {
                 list.add(". .", folder.clone(), 1);
             }
+            let names = crate::app::file_data::ShowFilenamesMemo::default();
             for it in files {
                 let color = u32::from(it.get_type() == FileType::Folder);
                 match &formatter {
@@ -165,7 +166,7 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
                         });
                         list.add_with_icon(&name.text, it.clone(), color, icon);
                     }
-                    None => list.add(&it.get_name(), it.clone(), color),
+                    None => list.add(&it.get_name_with(&names), it.clone(), color),
                 }
             }
 

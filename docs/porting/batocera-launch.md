@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -767,7 +767,16 @@ With `LocalArt` (ES's setting, default off):
 `get_name()` of a game or sub-folder is its file name
 (`get_display_name`) with `ShowFilenames` (or `<system>.ShowFilenames`);
 the root keeps the system's name. A collection entry follows its source's
-system. Cost: two settings lookups per call.
+system. Cost: two settings lookups per call, and for a system of a
+`<group>` (Batocera) two more and the search of the group system (in
+place: `getParentGroupSystem` no longer copies the system list): about
+0.6-0.8 us per call on a plain system and 5-10 us in a group on the
+DE10-Nano (estimated), 12-16 ms and 100-200 ms per pass over 20,000
+games. A pass over a list (its populate with or without the name
+formatter, its letters) reads them once per system instead
+(`FileData::get_name_with` and a `ShowFilenamesMemo`, which keeps the
+last system's answer; Batocera caches it per system), and the formatter
+reads `CollectionsShowParenthesisData` once.
 
 # G-3: multi-file and directory games
 

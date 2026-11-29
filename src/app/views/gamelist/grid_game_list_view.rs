@@ -331,11 +331,12 @@ impl SimpleGameListView for GridGameListView {
             // (a tile's text has no image: no region flag)
             let system = self.simple.root.get_system();
             let formatter = game_name_formatter::GameNameFormatter::for_list(&system);
+            let names = crate::app::file_data::ShowFilenamesMemo::default();
             for it in files {
                 let image_path = self.get_image_path(it);
                 let name = match &formatter {
                     Some(f) => f.get_display_name(it).text,
-                    None => it.get_name(),
+                    None => it.get_name_with(&names),
                 };
                 self.grid.borrow_mut().add(&name, &image_path, it.clone());
             }

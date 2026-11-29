@@ -233,6 +233,18 @@ fn file_names_instead_of_names() {
     assert_eq!(game.get_name(), "Pretty Name");
     same("Pretty Name");
     same("game (USA)");
+
+    // a pass reads the system's ShowFilenames once: the memo gives
+    // `get_name()`'s answer, and keeps it (no lookup) for the pass
+    let memo = ShowFilenamesMemo::default();
+    assert_eq!(game.get_name_with(&memo), game.get_name());
+    game.with_name(&memo, |name| assert_eq!(name, "Pretty Name"));
+    system_conf::set("nes.ShowFilenames", "1");
+    assert_eq!(game.get_name(), "game (USA)");
+    assert_eq!(game.get_name_with(&memo), "Pretty Name");
+    let memo = ShowFilenamesMemo::default();
+    assert_eq!(game.get_name_with(&memo), "game (USA)");
+    game.with_name(&memo, |name| assert_eq!(name, "game (USA)"));
 }
 
 #[test]

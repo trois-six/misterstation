@@ -189,6 +189,29 @@ struct FolderData {
     sort_desc: ChangeCell<String>,
 }
 
+/// Not in ES (performance): the `ShowFilenames` of the last system asked
+/// ([`FileData::get_name_with`]), for a pass over many files (a list's
+/// populate, its letters). [`FileData::get_name`] looks it up at each
+/// call: two settings lookups, and for a system of a `<group>` a copy of
+/// the system list and two more.
+#[derive(Debug, Default, Clone)]
+pub struct ShowFilenamesMemo(Cell<Option<(usize, bool)>>);
+
+impl ShowFilenamesMemo {
+    /// `getShowFilenames()` of `file`'s system.
+    fn show_filenames(&self, file: &FileData) -> bool {
+        let system = file.system.as_ptr() as usize;
+        if let Some((known, value)) = self.0.get()
+            && known == system
+        {
+            return value;
+        }
+        let value = file.show_filenames();
+        self.0.set(Some((system, value)));
+        value
+    }
+}
+
 // The data generation -------------------------------------------------------
 
 thread_local! {
@@ -680,10 +703,16 @@ impl FileData {
     /// ([`get_display_name`](Self::get_display_name)); a collection entry
     /// follows its source's system.
     pub fn get_name(&self) -> String {
+        self.get_name_with(&ShowFilenamesMemo::default())
+    }
+
+    /// [`get_name`](Self::get_name) in a pass over many files: `memo`
+    /// keeps the last system's `ShowFilenames` (see [`ShowFilenamesMemo`]).
+    pub fn get_name_with(&self, memo: &ShowFilenamesMemo) -> String {
         let Some(c) = &self.collection else {
             if self.r#type != FileType::Placeholder
                 && self.parent.borrow().strong_count() > 0
-                && self.show_filenames()
+                && memo.show_filenames(self)
             {
                 return self.get_display_name();
             }
@@ -694,7 +723,7 @@ impl FileData {
             let collections_show_parenthesis_data =
                 settings::get_bool("CollectionsShowParenthesisData");
 
-            let source_name = c.source_file_data.get_name();
+            let source_name = c.source_file_data.get_name_with(memo);
             let mut name = if !collections_show_parenthesis_data {
                 string_util::remove_parenthesis(&source_name)
             } else {
@@ -712,6 +741,27 @@ impl FileData {
         }
 
         c.collection_file_name.borrow().clone()
+    }
+
+    /// [`get_name_with`](Self::get_name_with) lent to `f`: not copied
+    /// when it is stored (the `name` metadata, a collection entry's name).
+    /// Not in ES (performance): for a pass over a list's names (its
+    /// letters).
+    pub fn with_name<R>(&self, memo: &ShowFilenamesMemo, f: impl FnOnce(&str) -> R) -> R {
+        let Some(c) = &self.collection else {
+            if self.r#type != FileType::Placeholder
+                && self.parent.borrow().strong_count() > 0
+                && memo.show_filenames(self)
+            {
+                return f(&self.get_display_name());
+            }
+            return f(self.metadata.borrow().get("name"));
+        };
+        if c.dirty.get() {
+            // computes and keeps it
+            self.get_name_with(memo);
+        }
+        f(&c.collection_file_name.borrow())
     }
 
     /// `getName() == name` for a file that is not a collection entry,

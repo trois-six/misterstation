@@ -275,6 +275,12 @@ pub fn with_system_vector<R>(f: impl FnOnce(&mut Vec<SystemDataRef>) -> R) -> R 
     SYSTEM_VECTOR.with(|v| f(&mut v.borrow_mut()))
 }
 
+/// `SystemData::sSystemVector`, read for the duration of `f` (which may
+/// read it again, not change it): without copying it.
+pub fn read_system_vector<R>(f: impl FnOnce(&[SystemDataRef]) -> R) -> R {
+    SYSTEM_VECTOR.with(|v| f(&v.borrow()))
+}
+
 /// `SystemData::sURNG`, for the duration of `f`.
 pub fn with_urng<R>(f: impl FnOnce(&mut StdRng) -> R) -> R {
     URNG.with(|r| f(&mut r.borrow_mut()))
@@ -914,11 +920,14 @@ impl SystemData {
             return self.clone();
         }
 
-        let group = self.group.borrow().clone();
-        system_vector()
-            .into_iter()
-            .find(|sys| sys.is_group_system() && sys.name == group && !self.auto_ungroup.get())
-            .unwrap_or_else(|| self.clone())
+        let group = self.group.borrow();
+        // (searched in place: no copy of the system list)
+        read_system_vector(|v| {
+            v.iter()
+                .find(|sys| sys.is_group_system() && sys.name == *group && !self.auto_ungroup.get())
+                .cloned()
+        })
+        .unwrap_or_else(|| self.clone())
     }
 
     /// `getAllGroupNames()`: the group systems and the groups of the
