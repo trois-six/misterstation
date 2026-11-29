@@ -2,6 +2,7 @@
 
 ## 2026-11-29
 * **Update**: [decisions](research/decisions.md) "Automatic update check" (new): on by default, can be turned off, silent and non-blocking without a network; CLAUDE.md's air-gap rule lists it as an exception.
+* **Update**: [Batocera feature inventory](research/batocera/features.md): I12 (light guns) ported, tried on the DE10-Nano with two Sindens by the owner; I21 untested on hardware for its RECOIL row only (271 ported, 34 untested on hardware); the [porting follow-ups](porting/follow-ups.md)' hardware item follows.
 * **Update**: [theme format specification](research/batocera/theme-format.md): port status of the theme sweep's two open items, both not ported: the theme set's `resources/` override with `resources/fontoverrides` glyph images (section 3.1) and the system view as an `imagegrid` (section 8.1).
 * **Update**: [reference comparison](es-reference.md) "Theme sweep": the genre names moved from "Open" to the fixed items (`genres::display_genre`).
 * **Update**: [overlays notes](porting/batocera-overlays.md) "Deviations": the message box's automatic icon recognizes translated YES / OK (row removed); [menu notes](porting/app-guis-menu.md): plane mode, the support file, FORMAT A DISK, OVERSCAN and PS3 controllers exist on a Batocera installation, the RetroArch menu driver and Kodi are not added.

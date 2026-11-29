@@ -110,7 +110,7 @@ in the [porting follow-ups](../../porting/follow-ups.md)[^follow-ups].
 | RetroAchievements | 16 | 6 | 0 | 0 | 0 | 1 | 7 |
 | Media viewers | 17 | 4 | 2 | 0 | 0 | 0 | 6 |
 | Scrapers and media | 18 | 27 | 2 | 0 | 2 | 3 | 34 |
-| Input | 19 | 17 | 2 | 0 | 0 | 2 | 21 |
+| Input | 19 | 18 | 2 | 0 | 0 | 1 | 21 |
 | Audio and music | 20 | 9 | 1 | 0 | 0 | 0 | 10 |
 | Screensaver, video, power | 21 | 14 | 2 | 0 | 1 | 0 | 17 |
 | Overlays and popups | 22 | 10 | 0 | 0 | 0 | 0 | 10 |
@@ -118,7 +118,7 @@ in the [porting follow-ups](../../porting/follow-ups.md)[^follow-ups].
 | Scripting events | 24 | 4 | 0 | 0 | 0 | 0 | 4 |
 | Web API, remote control, online content | 25 | 5 | 1 | 0 | 0 | 1 | 7 |
 | System integration | 26 | 12 | 9 | 1 | 5 | 24 | 51 |
-| **Total** | | **270** | **35** | **2** | **13** | **35** | **355** |
+| **Total** | | **271** | **35** | **2** | **13** | **34** | **355** |
 
 ## 0. How to read this document
 
@@ -687,7 +687,7 @@ GuiScraperMulti with "user decides on conflicts").
 | I9 | Mapping wizard: "no hotkey assigned, use SELECT as hotkey?" prompt, auto-skip of inputs a pad lacks | `GuiInputConfig.cpp:85-93, 264-286` | | G | setting (off); ES list and names kept | None. | `src/core/guis/gui_input_config.rs` | **ported** |
 | I10 | Device detection: hotkey cancels outside first run, mouse ignored | `GuiDetectDevice.cpp` | | G | add | None. | `src/core/guis/gui_detect_device.rs` | **ported** |
 | I11 | Axis resting-state offset for triggers that rest at -32768 | `InputManager.cpp:683-735` | SDL `JoystickGetAxisInitialState` | G | add (fixes spurious trigger inputs) | Cached per axis per GUID. | `src/core/input_manager.rs` | **ported** |
-| I12 | Light guns: detection, one crosshair per gun, gun as pointer (move tolerance), gun buttons as ES inputs, connect toasts, "calibrating" screen | `GunManager.cpp:240-1134`, `Window.cpp:545-629, 791-905`; `ST:DrawGunCrosshair`, `ShowGunsNotifications`, `GunMoveTolerence` | udev properties `ID_INPUT_GUN`; lean: read them from netlink uevents / sysfs, no libudev polling | G | add (nothing happens without a gun) | Lean: gun evdev fds in the main `poll` only while a gun is present (Batocera polls the udev monitor every loop). · Off: no fd | `src/core/gun_manager.rs` (new), `src/core/window_impl.rs` | **untested on hardware**: Gun menu navigation, calibration and recoil not tried with a gun in hand; gun families other than the Sinden known from sources only. |
+| I12 | Light guns: detection, one crosshair per gun, gun as pointer (move tolerance), gun buttons as ES inputs, connect toasts, "calibrating" screen | `GunManager.cpp:240-1134`, `Window.cpp:545-629, 791-905`; `ST:DrawGunCrosshair`, `ShowGunsNotifications`, `GunMoveTolerence` | udev properties `ID_INPUT_GUN`; lean: read them from netlink uevents / sysfs, no libudev polling | G | add (nothing happens without a gun) | Lean: gun evdev fds in the main `poll` only while a gun is present (Batocera polls the udev monitor every loop). · Off: no fd | `src/core/gun_manager.rs` (new), `src/core/window_impl.rs` | **ported**: tried on the DE10-Nano with two Sindens (detection, crosshairs, menu navigation with the gun, the OSD combo, Time Crisis on the PSX core, the driver as a child process with its download and the disabled Sinden); the CALIBRATING GUN screen and gun families other than the Sinden are known from the sources only (no such gun to try) |
 | I13 | Sinden border drawing (thin/medium/big, colors, 4:3 or full, game-only) with the UI shrunk inside | `Window.cpp:545-629`; `SC:controllers.guns.borders*` | | G | add (only with a Sinden) | One rectangle frame per frame while shown. | `src/core/window_impl.rs`, `src/core/renderer/mod.rs` | **partial**: Border drawn, but the UI is not shrunk inside it (no renderer screen margin; the margin render_borders returns is ignored). |
 | I14 | Wheel recognition (udev `ID_INPUT_WHEEL`) for notifications and launch flags | `InputManager.cpp:803-866`, `InputConfig.cpp:126-160` | udev | S | add | Property read once per hotplug. | `src/core/input_manager.rs` | **partial**: Wheels recognized only through udev's ID_INPUT_WHEEL (Batocera's rules): none on MiSTer Linux or a plain Pi OS. |
 | I15 | Ctrl-M mouse hit-test debug view | `Window.cpp:262-281` | | G | only with `--debug` (ES gating kept for Ctrl-G/T/I) | None. | `src/core/window_impl.rs` | **ported** |
@@ -696,7 +696,7 @@ GuiScraperMulti with "user decides on conflicts").
 | I18 | JOYSTICK HOTKEYS (per-button hotkey actions) | `GuiControllersSettings.cpp:516-653` | `batocera-joysticks-hotkeys` | B | n/a | Emulator hotkeys; MiSTer has fixed OSD combos. | — | **ported**: On a Batocera installation only (batocera-joysticks-hotkeys); n/a on MiSTer. |
 | I19 | GLOBAL HOTKEYS | `GuiControllersSettings.cpp:681-790` | `batocera-hotkeys` | B | n/a | Batocera daemon. | — | **ported**: On a Batocera installation only (batocera-hotkeys); n/a on MiSTer. |
 | I20 | Hotkey + button opens the control center | `main.cpp:726-757` | `batocera-controlcenter` | B | n/a | Batocera tool. | — | **ported**: On a Batocera installation only (batocera-controlcenter); n/a on MiSTer. |
-| I21 | Sinden camera (contrast, brightness, exposure, recoil), Wiimote gun mode, Steam Deck gun | `GuiControllersSettings.cpp:791-920` | Batocera remap daemons | B | Sinden rows ported (Batocera 43.1's keys; its remap script on a Batocera installation, values kept elsewhere); Wiimote and Steam Deck n/a | Batocera daemons; MiSTer's Sinden support lives in Main. | `src/app/guis/gui_controllers_settings.rs` | **untested on hardware**: Sinden camera and recoil rows (Batocera's script on Batocera, the Sinden driver elsewhere) not tried with a gun in hand; Wiimote and Steam Deck guns n/a. |
+| I21 | Sinden camera (contrast, brightness, exposure, recoil), Wiimote gun mode, Steam Deck gun | `GuiControllersSettings.cpp:791-920` | Batocera remap daemons | B | Sinden rows ported (Batocera 43.1's keys; its remap script on a Batocera installation, values kept elsewhere); Wiimote and Steam Deck n/a | Batocera daemons; MiSTer's Sinden support lives in Main. | `src/app/guis/gui_controllers_settings.rs` | **untested on hardware**: only the RECOIL row was never tried with a gun; the camera rows were tried on the DE10-Nano through the Sinden driver (Batocera's script on a Batocera installation); Wiimote and Steam Deck guns n/a |
 
 ## 20. Audio and music
 
