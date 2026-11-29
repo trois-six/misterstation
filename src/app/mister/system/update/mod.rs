@@ -22,12 +22,18 @@
 //! * [`local`]: START LOCAL MEDIA UPDATE, the same update read from a
 //!   folder on the SD card or a USB drive ([`Setup::local`]);
 //!   [`release`]: a MiSTerStation release installed from that folder.
+//! * [`auto_check`]: the automatic check for updates' MiSTer check
+//!   (`app::update_check`), [`run_check`] without a progress card.
 //!
 //! Nothing runs by itself: a menu calls [`UpdateTask::spawn`] (one worker
 //! thread for the whole check or update, ended with it), which reports
 //! through a progress card and hands the result to the UI thread. When no
-//! update is running there is no thread, file descriptor or timer.
+//! update is running there is no thread, file descriptor or timer. The
+//! one exception is the automatic check for updates ([`auto_check`]):
+//! [`run_check`] on `app::update_check`'s thread, once a day while it is
+//! on.
 
+pub mod auto_check;
 pub mod catalog;
 pub mod check;
 pub mod clock;

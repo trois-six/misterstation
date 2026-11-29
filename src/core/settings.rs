@@ -321,6 +321,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("audio.persystem", B(false)),
         ("audio.thememusics", B(true)),
         ("audio.useFavoriteMusic", B(false)),
+        // Batocera's automatic check for updates (`batocera.conf`: 1),
+        // a `SystemConf` key (`app::update_check`)
+        ("updates.enabled", S("1")),
     ]
 };
 

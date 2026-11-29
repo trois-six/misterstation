@@ -2186,10 +2186,14 @@ pub fn run(argv: &[String]) -> i32 {
     // RetroAchievements: hashes new games only when INDEX NEW GAMES AT
     // STARTUP is on
     crate::app::retro_achievements::index_at_startup();
+    // Batocera's automatic check for updates (Y12): a timer for the first
+    // check while it is on, nothing otherwise
+    crate::app::update_check::start();
 
     main_loop(&mut EsLoop::new(platform_state.clone()));
 
     crate::app::services::stop();
+    crate::app::update_check::stop();
     #[cfg(feature = "mister-system")]
     crate::app::guis::mister::game_drives::stop();
     #[cfg(feature = "mister-system")]
