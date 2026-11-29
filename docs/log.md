@@ -5,6 +5,7 @@
 * **Update**: [layered composition study](research/mister-fpga-layered-composition.md) "A rendering GPU in the FPGA" (new): Voodoo FPGA looked at; not usable (no published source, framebuffer bandwidth, device size, no driver); its texture cache and burst merging noted as inputs to stages C and D.
 
 ## 2026-11-29
+* **Update**: [game list notes](porting/batocera-gamelist.md) "Costs" and [game list GUI notes](porting/app-guis-gamelist.md): the letters of the quick jump and of JUMP TO read the names in place, without an allocation per game.
 * **Update**: [launch notes](porting/batocera-launch.md) "V5": `ShowFilenames` read once per system in a pass over a list (`ShowFilenamesMemo`), the group system searched in place.
 * **Update**: [installation notes](porting/batocera-installation.md): NETWORK SETTINGS' INTERNET STATUS filled from a background check, the three pings at once (air-gap rule).
 * **Update**: [components notes](porting/core-components-base.md) "Deliberate differences": ES's loading screen keeps its logo and does not draw an unchanged screen again.

@@ -44,7 +44,6 @@
 //! COLLECTION.
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rand::Rng;
@@ -59,6 +58,9 @@ use crate::app::guis::{gui_system_options, gui_theme_configuration};
 use crate::app::scrapers::scraper::ScraperSearchParams;
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
+use crate::app::views::gamelist::i_simple_game_list_view::{
+    letter_position, letters_of, name_letter,
+};
 use crate::app::views::{ui_mode_controller, view_controller};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
@@ -236,46 +238,23 @@ pub(crate) fn is_dynamic_collection(name: &str) -> bool {
     file_system_util::exists(&CollectionFilter::path_for(name))
 }
 
-/// The compatibility jamo of the 19 initial consonants of Hangul
-/// syllables (`KOREAN_CHOSUNG_LIST`).
-const HANGUL_INITIALS: [char; 19] = [
-    'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ',
-    'ㅌ', 'ㅍ', 'ㅎ',
-];
-
 /// The letter a name is listed under in JUMP TO (Batocera's
 /// `getEntriesLetters`): the initial consonant of a Hangul syllable or
-/// consonant (`None` for a vowel), else the first character, upper-cased.
+/// consonant (`None` for a vowel), else the first character, upper-cased
+/// (the quick jump's [`name_letter`]).
 ///
 /// Batocera bug fixed: Batocera took the first byte (`toupper(name[0])`),
 /// so a name starting with a non-ASCII letter gave an invalid one-byte
 /// letter; the first character is taken, upper-cased like the Unicode
 /// sort (F3).
 pub fn initial_letter(name: &str) -> Option<String> {
-    let c = name.chars().next()?;
-    let code = u32::from(c);
-    match code {
-        // Hangul consonants
-        0x3131..=0x314E => Some(c.to_string()),
-        // Hangul vowels: no initial consonant (Batocera skips them)
-        0x314F..=0x3163 => None,
-        // Hangul syllables
-        0xAC00..=0xD7A3 => {
-            let index = ((code - 0xAC00) / (28 * 21)) as usize;
-            Some(HANGUL_INITIALS[index].to_string())
-        }
-        _ => Some(string_util::to_upper(&c.to_string())),
-    }
+    name_letter(name)
 }
 
-/// `getEntriesLetters()`: the initials of the games listed, sorted.
+/// `getEntriesLetters()`: the initials of the games listed, sorted (each
+/// name read in place, one allocation per letter).
 pub fn entries_letters(files: &[FileDataRef]) -> Vec<String> {
-    let letters: BTreeSet<String> = files
-        .iter()
-        .filter(|f| f.get_type() == FileType::Game)
-        .filter_map(|f| initial_letter(&f.get_name()))
-        .collect();
-    letters.into_iter().collect()
+    letters_of(files)
 }
 
 /// The translated description of a sort (`_("...")` in Batocera's sort
@@ -631,20 +610,7 @@ impl State {
         self.jump_to_selected.set(true);
 
         let files = self.displayed_entries();
-        let mut letter_index: Option<usize> = None;
-        for i in (0..files.len()).rev() {
-            let Some(check_letter) = initial_letter(&files[i].get_name()) else {
-                continue;
-            };
-            if letter_index.is_some() && check_letter != letter {
-                break;
-            }
-            if check_letter == letter {
-                letter_index = Some(i);
-            }
-        }
-
-        if let Some(i) = letter_index {
+        if let Some(i) = letter_position(&files, &letter) {
             gamelist.borrow_mut().set_cursor(&files[i], false);
         }
 
@@ -1569,6 +1535,29 @@ pub(crate) mod tests {
         assert_eq!(initial_letter("ㅋㅋ").as_deref(), Some("ㅋ"));
         assert_eq!(initial_letter("ㅏ"), None);
         assert_eq!(initial_letter(""), None);
+    }
+
+    /// The letters and the jump read the names in place: the same
+    /// answers as from `get_name()`.
+    #[test]
+    fn letters_and_jumps_of_a_list() {
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        let files = system.get_root_folder().get_children().clone();
+        let mut expected: Vec<String> = files
+            .iter()
+            .filter_map(|f| initial_letter(&f.get_name()))
+            .collect();
+        expected.sort();
+        expected.dedup();
+        assert_eq!(entries_letters(&files), expected);
+        for letter in &expected {
+            // the first entry of the last run of the letter
+            let i = letter_position(&files, letter).unwrap();
+            assert_eq!(initial_letter(&files[i].get_name()).as_ref(), Some(letter));
+            assert!(i == 0 || initial_letter(&files[i - 1].get_name()).as_ref() != Some(letter));
+        }
+        assert_eq!(letter_position(&files, "Q"), None);
     }
 
     #[test]

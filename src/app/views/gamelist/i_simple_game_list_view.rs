@@ -46,7 +46,7 @@ use super::game_binding::{self, GameBindingSource};
 use super::hooks::{self, MediaAction};
 use super::i_game_list_view::{self, IGameListView, add_child};
 use crate::app::collection_system_manager;
-use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
+use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType, ShowFilenamesMemo};
 use crate::app::file_filter_index::FilterIndexType;
 use crate::app::guis::gui_gamelist_options::GuiGamelistOptions;
 use crate::app::system_data::{self, SystemDataRef};
@@ -247,22 +247,82 @@ impl ISimpleGameListView {
 /// Batocera bug fixed: Batocera took the first byte, so a name starting
 /// with a non-ASCII letter gave a lone UTF-8 lead byte.
 pub fn name_letter(name: &str) -> Option<String> {
+    let mut letter = String::new();
+    name_letter_into(name, &mut letter).then_some(letter)
+}
+
+/// [`name_letter`] written into `out` (emptied first; false for none):
+/// no allocation for an ASCII initial, the case of nearly every name.
+pub fn name_letter_into(name: &str, out: &mut String) -> bool {
     /// The 19 initial consonants, as compatibility jamo.
     const CHOSUNG: [char; 19] = [
         'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ',
         'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
     ];
-    let c = name.chars().next()?;
+    out.clear();
+    let Some(c) = name.chars().next() else {
+        return false;
+    };
     let u = c as u32;
     match u {
         // consonants
-        0x3131..=0x314E => Some(c.to_string()),
+        0x3131..=0x314E => out.push(c),
         // vowels: Korean supports chosung search only
-        0x314F..=0x3163 => None,
+        0x314F..=0x3163 => return false,
         // syllables
-        0xAC00..=0xD7A3 => Some(CHOSUNG[((u - 0xAC00) / (28 * 21)) as usize].to_string()),
-        _ => Some(string_util::to_upper(c.encode_utf8(&mut [0; 4]))),
+        0xAC00..=0xD7A3 => out.push(CHOSUNG[((u - 0xAC00) / (28 * 21)) as usize]),
+        // (what `to_upper` gives an ASCII letter)
+        _ if c.is_ascii() => out.push(c.to_ascii_uppercase()),
+        _ => out.push_str(&string_util::to_upper(c.encode_utf8(&mut [0; 4]))),
     }
+    true
+}
+
+/// [`name_letter_into`] of `file`'s name (`getName()`), read in place:
+/// for a pass over a list's entries, `names` keeping their systems'
+/// `ShowFilenames`.
+pub fn file_letter(file: &FileData, names: &ShowFilenamesMemo, out: &mut String) -> bool {
+    file.with_name(names, |name| name_letter_into(name, out))
+}
+
+/// The sorted letters of the games of `files` (Batocera's
+/// `getEntriesLetters`), one allocation per letter.
+pub fn letters_of(files: &[FileDataRef]) -> Vec<String> {
+    let names = ShowFilenamesMemo::default();
+    let mut letters = BTreeSet::new();
+    let mut letter = String::new();
+    for file in files {
+        if file.get_type() == FileType::Game
+            && file_letter(file, &names, &mut letter)
+            && !letters.contains(letter.as_str())
+        {
+            letters.insert(letter.clone());
+        }
+    }
+    letters.into_iter().collect()
+}
+
+/// The first entry of the last run of entries of `files` starting with
+/// `letter` (Batocera's `moveToLetter` search).
+pub fn letter_position(files: &[FileDataRef], letter: &str) -> Option<usize> {
+    let names = ShowFilenamesMemo::default();
+    let mut check_letter = String::new();
+    let mut letter_index: Option<usize> = None;
+
+    for i in (0..files.len()).rev() {
+        if !file_letter(&files[i], &names, &mut check_letter) {
+            continue;
+        }
+
+        if letter_index.is_some() && check_letter != letter {
+            break;
+        }
+
+        if check_letter == letter {
+            letter_index = Some(i);
+        }
+    }
+    letter_index
 }
 
 /// ISimpleGameListView's virtual functions and code (see the module
@@ -571,39 +631,20 @@ pub trait SimpleGameListView: IGameListView {
     /// Batocera's `getEntriesLetters()`: the first letters of the games
     /// shown, sorted.
     fn get_entries_letters(&self) -> Vec<String> {
-        let mut letters = BTreeSet::new();
-        for file in self.get_file_data_entries() {
-            if file.get_type() != FileType::Game {
-                continue;
-            }
-            if let Some(letter) = name_letter(&file.get_name()) {
-                letters.insert(letter);
-            }
-        }
-        letters.into_iter().collect()
+        letters_of(&self.get_file_data_entries())
     }
 
     /// Batocera's `moveToLetter(letter)`: the first entry of the last run
     /// of entries starting with `letter`.
     fn move_to_letter(&mut self, letter: &str) -> bool {
         let files = self.get_file_data_entries();
-        let mut letter_index: Option<usize> = None;
+        self.move_to_letter_in(&files, letter)
+    }
 
-        for i in (0..files.len()).rev() {
-            let Some(check_letter) = name_letter(&files[i].get_name()) else {
-                continue;
-            };
-
-            if letter_index.is_some() && check_letter != letter {
-                break;
-            }
-
-            if check_letter == letter {
-                letter_index = Some(i);
-            }
-        }
-
-        if let Some(i) = letter_index {
+    /// [`move_to_letter`](Self::move_to_letter) in the entries `files`
+    /// already read.
+    fn move_to_letter_in(&mut self, files: &[FileDataRef], letter: &str) -> bool {
+        if let Some(i) = letter_position(files, letter) {
             self.set_cursor(&files[i], false);
             return true;
         }
@@ -612,9 +653,11 @@ pub trait SimpleGameListView: IGameListView {
     }
 
     /// Batocera's `moveToLetterByOffset(offset)` (M21): the previous or
-    /// next letter, wrapping.
+    /// next letter, wrapping. (The entries are read once for both
+    /// passes.)
     fn move_to_letter_by_offset(&mut self, offset: i32) {
-        let letters = self.get_entries_letters();
+        let files = self.get_file_data_entries();
+        let letters = letters_of(&files);
         if letters.is_empty() {
             return;
         }
@@ -631,7 +674,7 @@ pub trait SimpleGameListView: IGameListView {
                 index = 0;
             }
             let letter = letters[index as usize].clone();
-            self.move_to_letter(&letter);
+            self.move_to_letter_in(&files, &letter);
         }
     }
 

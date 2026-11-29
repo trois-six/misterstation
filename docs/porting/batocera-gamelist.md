@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview and its thumbnail grid, Batocera's new info panel elements and the detailed view's `md_video`, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -340,7 +340,7 @@ save states.
 | Feature | Cost when used | When unused |
 |---|---|---|
 | Long presses | four 8-byte states per view; one wake-up 500 ms after a press | one bool test per watched button per frame |
-| Letters | one pass over the displayed entries per L2/R2 press (a `BTreeSet` of first letters) | nothing |
+| Letters | one copy of the displayed entries and two passes over them per L2/R2 press (a `BTreeSet` of first letters, then the letter's run): each name read in place (`FileData::with_name`), the letter written into one buffer (`name_letter_into`: no allocation for an ASCII initial), one allocation per distinct letter, `ShowFilenames` read once per system (`ShowFilenamesMemo`). Batocera copies the entries twice and allocates the name and the letter per game: 30-90 ms per press or JUMP TO at 20,000 games, estimated; now one copy and no allocation per game | nothing |
 | Random, favorites only, text filter | one pass / one filter apply and view reload per press | nothing |
 | `. .` entry | one small `FileData` per populate inside a folder | nothing at the root |
 | Breadcrumb | one `TextComponent` and a walk to the root per populate | not created |
