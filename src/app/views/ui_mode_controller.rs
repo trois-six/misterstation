@@ -66,6 +66,8 @@ impl UIModeController {
         if changed {
             // UIMODE HAS CHANGED
             self.current_ui_mode = settings::get_string("UIMode");
+            // (the displayed lists depend on the kiosk mode)
+            crate::app::file_data::data_changed();
             return true;
         }
         false

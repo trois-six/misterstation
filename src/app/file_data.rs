@@ -179,10 +179,78 @@ impl std::ops::Index<&str> for ChildrenByFilename {
 /// What only folders use.
 #[derive(Default)]
 struct FolderData {
-    children_by_filename: RefCell<ChildrenByFilename>,
-    children: RefCell<Vec<FileDataRef>>,
+    children_by_filename: ChangeCell<ChildrenByFilename>,
+    children: ChangeCell<Vec<FileDataRef>>,
     filtered_children: RefCell<Vec<FileDataRef>>,
-    sort_desc: RefCell<String>,
+    /// The data generation `filtered_children` was made at
+    /// ([`FileData::get_children_list_to_display`]), `None` when it must
+    /// be made again.
+    display_stamp: Cell<Option<DisplayStamp>>,
+    sort_desc: ChangeCell<String>,
+}
+
+// The data generation -------------------------------------------------------
+
+thread_local! {
+    /// The number of changes of the data model on this thread so far
+    /// ([`data_changed`]), from a base of its own: the systems are loaded
+    /// on worker threads, whose generations never equal the UI thread's.
+    static DATA_GENERATION: Cell<u64> = Cell::new(
+        GENERATION_BASES.fetch_add(1 << 40, std::sync::atomic::Ordering::Relaxed),
+    );
+}
+
+/// The base of the next thread's [`DATA_GENERATION`].
+static GENERATION_BASES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1 << 40);
+
+/// Not in ES (performance): records a change of what the displayed lists
+/// are made of: metadata, children, sort description and filter index
+/// (every mutable borrow of a [`ChangeCell`]), the UI mode. The displayed
+/// list of a folder is kept while neither this, the settings nor the
+/// system settings changed (see [`FileData::get_children_list_to_display`]).
+pub fn data_changed() {
+    DATA_GENERATION.with(|g| g.set(g.get() + 1));
+}
+
+/// A `RefCell` whose mutable borrows count as a change of the data model
+/// ([`data_changed`]): what the displayed lists are made of.
+#[derive(Default)]
+pub struct ChangeCell<T>(RefCell<T>);
+
+impl<T> ChangeCell<T> {
+    pub fn new(value: T) -> Self {
+        Self(RefCell::new(value))
+    }
+
+    /// `RefCell::borrow`.
+    pub fn borrow(&self) -> Ref<'_, T> {
+        self.0.borrow()
+    }
+
+    /// `RefCell::borrow_mut`, recorded as a change.
+    pub fn borrow_mut(&self) -> std::cell::RefMut<'_, T> {
+        data_changed();
+        self.0.borrow_mut()
+    }
+}
+
+/// What a folder's displayed list depends on besides its system's data
+/// ([`data_changed`]): the settings and the system settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct DisplayStamp {
+    data: u64,
+    settings: u32,
+    system_conf: u32,
+}
+
+impl DisplayStamp {
+    fn now() -> Self {
+        Self {
+            data: DATA_GENERATION.with(Cell::get),
+            settings: settings::generation(),
+            system_conf: system_conf::generation(),
+        }
+    }
 }
 
 /// The `CollectionFileData` part of a [`FileData`].
@@ -205,7 +273,7 @@ pub struct FileData {
     parent: RefCell<Weak<FileData>>,
     folder: Option<Box<FolderData>>,
     collection: Option<Box<CollectionData>>,
-    pub metadata: RefCell<MetaDataList>,
+    pub metadata: ChangeCell<MetaDataList>,
     /// The game's arcade and controller flags (`mame_names`), looked up
     /// on first use ([`ARCADE_FLAGS_KNOWN`] set then): Batocera looks them
     /// up on every call. One byte, in the struct's padding.
@@ -234,8 +302,8 @@ impl Eq for FileData {}
 thread_local! {
     /// What `getChildren()` / `getChildrenByFilename()` return for
     /// non-folders (always empty, never borrowed mutably).
-    static NO_CHILDREN: &'static RefCell<Vec<FileDataRef>> = Box::leak(Box::default());
-    static NO_CHILDREN_BY_FILENAME: &'static RefCell<ChildrenByFilename> =
+    static NO_CHILDREN: &'static ChangeCell<Vec<FileDataRef>> = Box::leak(Box::default());
+    static NO_CHILDREN_BY_FILENAME: &'static ChangeCell<ChildrenByFilename> =
         Box::leak(Box::default());
 }
 
@@ -388,7 +456,7 @@ impl FileData {
             parent: RefCell::new(Weak::new()),
             folder: (r#type == FileType::Folder).then(Box::default),
             collection: None,
-            metadata: RefCell::new(metadata),
+            metadata: ChangeCell::new(metadata),
             arcade_flags: Cell::new(0),
             listed: Cell::new(false),
         })
@@ -421,7 +489,7 @@ impl FileData {
                 collection_file_name: RefCell::new(String::new()),
                 dirty: Cell::new(true),
             })),
-            metadata: RefCell::new(metadata),
+            metadata: ChangeCell::new(metadata),
             arcade_flags: Cell::new(0),
             listed: Cell::new(false),
         })
@@ -815,20 +883,63 @@ impl FileData {
     /// [`get_children`](Self::get_children) (what `sort` produced) is not
     /// changed.
     ///
-    /// The list is rebuilt on each call (in a buffer the folder keeps), as
-    /// ES does when a filter is active: one pointer per displayed entry.
+    /// The list is made in a buffer the folder keeps (one pointer per
+    /// displayed entry), as ES does when a filter is active. Not in ES
+    /// (performance): ES rebuilds it on each call; it is kept here while
+    /// nothing it depends on changed ([`DisplayStamp`]: the data model,
+    /// the settings, the system settings), since with Batocera's default
+    /// `FolderViewMode` (`never`) a system with sub-folders flattens and
+    /// sorts all its games at each call (each view creation, populate,
+    /// options menu and letter jump). Tests check every kept list against
+    /// a rebuilt one.
     pub fn get_children_list_to_display(&self) -> Ref<'_, Vec<FileDataRef>> {
         let Some(folder) = &self.folder else {
             return self.get_children();
         };
 
+        let stamp = DisplayStamp::now();
+        if folder.display_stamp.get() == Some(stamp) {
+            #[cfg(test)]
+            {
+                let mut fresh = Vec::new();
+                assert!(self.make_list_to_display(folder, &mut fresh));
+                let kept = folder.filtered_children.borrow();
+                assert!(
+                    fresh.len() == kept.len()
+                        && fresh.iter().zip(kept.iter()).all(|(a, b)| Rc::ptr_eq(a, b)),
+                    "the displayed list kept for {} is out of date",
+                    self.path
+                );
+            }
+            return folder.filtered_children.borrow();
+        }
+        folder.display_stamp.set(None);
+
+        let mut out = folder.filtered_children.borrow_mut();
+        if !self.make_list_to_display(folder, &mut out) {
+            drop(out);
+            return folder.children.borrow();
+        }
+        drop(out);
+        // (nothing changed while it was made)
+        if DisplayStamp::now() == stamp {
+            folder.display_stamp.set(Some(stamp));
+        }
+        folder.filtered_children.borrow()
+    }
+
+    /// The list [`get_children_list_to_display`] shows, made in `out`;
+    /// `false` (`out` untouched) when it is the children themselves.
+    ///
+    /// [`get_children_list_to_display`]: Self::get_children_list_to_display
+    fn make_list_to_display(&self, folder: &FolderData, out: &mut Vec<FileDataRef>) -> bool {
         let own_system = self.get_system();
         let system = collection_system_manager::get_system_to_view(&own_system);
         let idx = system.get_index().borrow();
         let filtered = idx.is_filtered();
         let options = DisplayOptions::of(&own_system);
         if !filtered && options.is_plain() {
-            return folder.children.borrow();
+            return false;
         }
 
         let children = folder.children.borrow();
@@ -846,7 +957,6 @@ impl FileData {
         let relevancy = filtered && idx.has_relevancy();
         let mut scores = Vec::new();
 
-        let mut out = folder.filtered_children.borrow_mut();
         out.clear();
         for it in items {
             if !options.show_hidden && it.is_hidden() {
@@ -898,9 +1008,8 @@ impl FileData {
                 .root_folder_opt()
                 .map(|root| get_sort_type_from_string(&root.get_sort_description()))
                 .unwrap_or(file_sorts::SORT_TYPES[0]);
-            file_sorts::sort_by_relevance(&mut out, &scores, &sort_type);
-            drop(out);
-            return folder.filtered_children.borrow();
+            file_sorts::sort_by_relevance(out, &scores, &sort_type);
+            return true;
         }
 
         if flatten {
@@ -910,7 +1019,7 @@ impl FileData {
                 .map(|root| get_sort_type_from_string(&root.get_sort_description()))
                 .unwrap_or(file_sorts::SORT_TYPES[0]);
             sort_files(
-                &mut out,
+                out,
                 sort_type.comparison_function,
                 sort_type.ascending,
                 &SortContext::new(),
@@ -926,9 +1035,7 @@ impl FileData {
                 )
             });
         }
-        drop(out);
-
-        folder.filtered_children.borrow()
+        true
     }
 
     /// `getHidden()`: the `hidden` metadata is `true`.

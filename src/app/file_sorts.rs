@@ -26,6 +26,7 @@
 //! game), and with such a comparator the result depends on the algorithm.
 
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::os::unix::fs::MetadataExt;
 
 use crate::app::file_data::{FileData, FileDataRef};
@@ -424,8 +425,23 @@ pub fn compare_file_creation_date(file1: &FileData, file2: &FileData) -> bool {
 
 /// `getFileCreationDate(path)`: `st_ctime`, the oldest date when `stat`
 /// fails (Batocera's empty `DateTime`).
+///
+/// Not in Batocera (performance): read once per file for the session
+/// (each sort and each displayed list of a system sorted by this
+/// comparator otherwise stats every game: 20,000 `stat`s, seconds on a
+/// cold SD card). A file changed during the session keeps its first
+/// date. Nothing is kept until this sort is used.
 fn file_creation_date(path: &str) -> i64 {
-    std::fs::metadata(path).map_or(i64::MIN, |m| m.ctime())
+    thread_local! {
+        static DATES: std::cell::RefCell<HashMap<Box<str>, i64>> =
+            std::cell::RefCell::new(HashMap::new());
+    }
+    if let Some(date) = DATES.with(|d| d.borrow().get(path).copied()) {
+        return date;
+    }
+    let date = std::fs::metadata(path).map_or(i64::MIN, |m| m.ctime());
+    DATES.with(|d| d.borrow_mut().insert(path.into(), date));
+    date
 }
 
 /// `compareGenre`.
@@ -1222,6 +1238,16 @@ mod tests {
             key_less(&k_old, &Comparator::FileCreationDate.key(&new, &ctx)),
             compare_file_creation_date(&old, &new)
         );
+
+        // read once for the session: a file gone keeps its date
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("game.nes");
+        std::fs::write(&path, "").unwrap();
+        let path = path.to_str().unwrap();
+        let date = file_creation_date(path);
+        assert_ne!(date, i64::MIN);
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(file_creation_date(path), date);
     }
 
     #[test]

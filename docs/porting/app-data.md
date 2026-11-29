@@ -573,6 +573,13 @@ mostly with an unchanged order ("all games" at 20,000 games: about 286k
 string comparisons over memory beyond the L2, 35-50 ms estimated on the
 DE10-Nano, saved; the keys are still built).
 
+Batocera's "file creation date" sort reads each file's `st_ctime` once
+per session (Batocera stats both files at every comparison, this port
+once per file and sort): with the displayed list sorted again at each
+change (`FolderViewMode` `never`, see "Performance"), it statted every
+game of the system each time (20,000 `stat`s on the UI thread, seconds on
+a cold SD card). A file changed during the session keeps its first date;
+nothing is kept until the sort is used.
 
 ## FileFilterIndex
 
@@ -680,6 +687,33 @@ Marked `// ES bug fixed:` in the code; the reference tests
   null here.
 
 ## Performance
+
+### The displayed list, kept until something changes
+
+Batocera's `getChildrenListToDisplay` (`FileData::get_children_list_to_display`)
+rebuilds the list at each call. With Batocera's default `FolderViewMode`
+(`never`) and any sub-folder (MiSTer packs split by letter or region),
+that flattens every game of the system, checks each one, builds a sort
+key per game, sorts, and groups favorites and folders first: 40-60 ms
+per call at 20,000 games on the DE10-Nano (estimated), one to three
+calls per action (each view creation, populate, options menu and letter
+jump). The list is now kept in the folder's buffer with a stamp
+(`DisplayStamp`): the data generation, the settings' and the system
+settings' generations (`settings::generation`,
+`system_conf::generation`), and reused while the stamp is unchanged.
+
+The data generation (`file_data::data_changed`) counts the changes of
+what the list is made of: every mutable borrow of a game's metadata,
+a folder's children, child map and sort description, and a system's
+filter index (they are `ChangeCell`s: a `RefCell` whose `borrow_mut`
+records a change), the UI mode and the custom collections bundle. It is
+per thread, each thread counting from a base of its own (the systems
+load on worker threads). A borrow that changes nothing also counts:
+only a rebuild more. In tests, every kept list is checked against a
+rebuilt one (an assertion on each reuse), so a change missed by the
+stamp fails the test that makes it; `displayed_list_is_kept_until_something_changes`
+checks the main changes. Cost: one `Cell` increment per mutable borrow,
+one stamp (24 bytes) per folder, the list itself was already kept.
 
 Wave 6 (hot spots #5, #9 and #13 of the
 [performance baseline](../research/performance-baseline.md)) measured

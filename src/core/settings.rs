@@ -1383,6 +1383,13 @@ fn with_mut<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
 /// suffices.
 static GENERATION: AtomicU32 = AtomicU32::new(1);
 
+/// The number of changes of the values so far ([`GENERATION`]): a value
+/// computed from the settings at generation `g` is current while it is
+/// still `g`.
+pub fn generation() -> u32 {
+    GENERATION.load(Ordering::Relaxed)
+}
+
 /// Invalidates every thread's cache (called under the instance lock).
 /// Skips 0 when the counter wraps (after 2^32 changes), which would make
 /// the empty entries current.

@@ -815,6 +815,8 @@ pub fn load_collection_systems(r#async: bool) {
     let decl = with(|s| s.decl_index(CUSTOM_COLL_ID));
     let bundle = create_new_collection_entry(&decl.name.clone(), decl, CollectionFlags::NONE);
     with(|s| s.custom_collections_bundle = Some(bundle));
+    // (the displayed lists of the bundled collections depend on it)
+    crate::app::file_data::data_changed();
     // we will also load custom systems here
     init_custom_collection_systems();
     if !settings::get_string("CollectionSystemsAuto").is_empty()

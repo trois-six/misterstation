@@ -63,7 +63,7 @@ pub use system_info::SystemMetadata;
 
 use crate::app::collection_system_manager;
 use crate::app::custom_features;
-use crate::app::file_data::{self, FileData, FileDataRef, FileType};
+use crate::app::file_data::{self, ChangeCell, FileData, FileDataRef, FileType};
 use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
 use crate::app::gamelist::{parse_gamelist, update_gamelist};
@@ -182,7 +182,7 @@ pub struct SystemData {
     env_data: Rc<SystemEnvironmentData>,
     theme_folder: String,
     theme: RefCell<Rc<ThemeData>>,
-    filter_index: RefCell<FileFilterIndex>,
+    filter_index: ChangeCell<FileFilterIndex>,
     root_folder: OnceCell<FileDataRef>,
     // for getRandomGame()
     games_shuffled: RefCell<Vec<FileDataRef>>,
@@ -371,7 +371,7 @@ impl SystemData {
             env_data,
             theme_folder: theme_folder.to_owned(),
             theme: RefCell::new(Rc::new(ThemeData::new())),
-            filter_index: RefCell::new(FileFilterIndex::new()),
+            filter_index: ChangeCell::new(FileFilterIndex::new()),
             root_folder: OnceCell::new(),
             games_shuffled: RefCell::new(Vec::new()),
             metadata: extra.metadata,
@@ -596,7 +596,7 @@ impl SystemData {
     }
 
     /// `getIndex()`.
-    pub fn get_index(&self) -> &RefCell<FileFilterIndex> {
+    pub fn get_index(&self) -> &ChangeCell<FileFilterIndex> {
         &self.filter_index
     }
 

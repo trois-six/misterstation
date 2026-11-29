@@ -140,6 +140,46 @@ fn flattened_list_follows_the_system_sort() {
     assert_eq!(displayed(&s), ["c", "b", "a"]);
 }
 
+/// The flattened list is kept while nothing it depends on changes, and
+/// made again after any change (every kept list is also checked against
+/// a rebuilt one in tests).
+#[test]
+fn displayed_list_is_kept_until_something_changes() {
+    let env = setup();
+    let s = add_system(&env, "nes", &["b.nes", "x/a.nes", "x/y/c.nes"]);
+    crate::app::collection_system_manager::ensure_init_for_tests();
+    let root = s.get_root_folder().clone();
+    let stamp = || root.folder.as_ref().unwrap().display_stamp.get();
+    assert_eq!(displayed(&s), ["a", "b", "c"]);
+    let kept = stamp();
+    assert!(kept.is_some());
+    // kept: not made again
+    assert_eq!(displayed(&s), ["a", "b", "c"]);
+    assert_eq!(stamp(), kept);
+
+    // the metadata of a game deep down
+    let c = root.get_files_recursive(FileType::Game.mask(), false)[2].clone();
+    c.metadata.borrow_mut().set("name", "0");
+    assert_ne!(Some(DisplayStamp::now()), kept);
+    assert_eq!(displayed(&s), ["0", "a", "b"]);
+    c.metadata.borrow_mut().set("hidden", "true");
+    assert_eq!(displayed(&s), ["a", "b"]);
+    // the filter index
+    s.get_index().borrow_mut().set_text_filter("b", true);
+    assert_eq!(displayed(&s), ["b"]);
+    s.get_index().borrow_mut().set_text_filter("", true);
+    // a setting, a system setting
+    settings::set_bool("ShowHiddenFiles", true);
+    assert_eq!(displayed(&s), ["0", "a", "b"]);
+    system_conf::set("nes.ShowHiddenFiles", "0");
+    assert_eq!(displayed(&s), ["a", "b"]);
+    system_conf::set("nes.ShowHiddenFiles", "");
+    // a child removed
+    let b = child(&s, "b");
+    root.remove_child(&b);
+    assert_eq!(displayed(&s), ["0", "a"]);
+}
+
 #[test]
 fn relevance_search_orders_by_score() {
     let env = setup();

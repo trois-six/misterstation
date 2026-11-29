@@ -44,6 +44,7 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use super::installation;
@@ -188,6 +189,7 @@ impl ConfFile {
         }
         self.map.insert(name.to_owned(), value.to_owned());
         self.changed.insert(name.to_owned());
+        GENERATION.fetch_add(1, Ordering::Relaxed);
         true
     }
 
@@ -290,6 +292,18 @@ impl ConfFile {
 /// The `batocera.conf` of the current home folder, loaded on first use.
 static CONF: Mutex<Option<ConfFile>> = Mutex::new(None);
 
+/// The number of changes of `batocera.conf`'s values so far (loads and
+/// changing [`set`]s).
+static GENERATION: AtomicU32 = AtomicU32::new(0);
+
+/// Not in Batocera (performance): the number of changes of
+/// `batocera.conf` so far, for values computed from the system settings
+/// (a folder's displayed list). Elsewhere the keys are settings: see
+/// [`settings::generation`].
+pub fn generation() -> u32 {
+    GENERATION.load(Ordering::Relaxed)
+}
+
 /// Calls `f` with `batocera.conf` on a Batocera installation (loaded on
 /// first use); `None` elsewhere, where the keys are settings.
 fn with_conf<R>(f: impl FnOnce(&mut ConfFile) -> R) -> Option<R> {
@@ -304,6 +318,7 @@ fn with_conf<R>(f: impl FnOnce(&mut ConfFile) -> R) -> Option<R> {
     };
     if stale {
         *conf = Some(ConfFile::load(&super::paths::get().system_conf));
+        GENERATION.fetch_add(1, Ordering::Relaxed);
     }
     conf.as_mut().map(f)
 }
@@ -320,6 +335,7 @@ pub fn save() -> bool {
 #[cfg(test)]
 pub(crate) fn reset_conf() {
     *CONF.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    GENERATION.fetch_add(1, Ordering::Relaxed);
 }
 
 // ---- the store ---------------------------------------------------------------
