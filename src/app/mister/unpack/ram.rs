@@ -155,9 +155,8 @@ fn make_private(root: &Path) -> Result<(), UnpackError> {
         Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => Err(io("create", e)),
         _ => Ok(()),
     };
-    let private = |m: &fs::Metadata| {
-        m.uid() == rustix::process::geteuid().as_raw() && m.mode() & 0o022 == 0
-    };
+    let private =
+        |m: &fs::Metadata| m.uid() == rustix::process::geteuid().as_raw() && m.mode() & 0o022 == 0;
 
     if let Some(parent) = root.parent() {
         fs::create_dir_all(parent).map_err(|e| io("create", e))?;

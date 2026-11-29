@@ -91,9 +91,7 @@ fn check_headers(archive: &Path) -> Result<(), UnpackError> {
     use std::io::{Read, Seek, SeekFrom};
 
     let fail = |e: HeaderError| match e {
-        HeaderError::Corrupt(why) => {
-            UnpackError::Corrupt(format!("{}: {why}", archive.display()))
-        }
+        HeaderError::Corrupt(why) => UnpackError::Corrupt(format!("{}: {why}", archive.display())),
         HeaderError::TooLarge(what, size) => UnpackError::Unsupported(format!(
             "{}: a {} MB {what} needs more memory than the MiSTer has",
             archive.display(),

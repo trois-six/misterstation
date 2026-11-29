@@ -98,7 +98,9 @@ mod tests {
     #[test]
     fn query_secrets_are_redacted() {
         assert_eq!(
-            url("https://api.screenscraper.fr/api2/mediaJeu.php?devid=a&devpassword=b&softname=es&ssid=me&sspassword=pw&media=box"),
+            url(
+                "https://api.screenscraper.fr/api2/mediaJeu.php?devid=a&devpassword=b&softname=es&ssid=me&sspassword=pw&media=box"
+            ),
             "https://api.screenscraper.fr/api2/mediaJeu.php?devid=<redacted>&devpassword=<redacted>&softname=es&ssid=<redacted>&sspassword=<redacted>&media=box"
         );
         assert_eq!(
@@ -106,7 +108,10 @@ mod tests {
             "https://x/?ApiKey=<redacted>&token=<redacted>&client_secret=<redacted>&password=<redacted>&api_key=<redacted>#f"
         );
         // a key without a value, and empty pairs, are kept
-        assert_eq!(url("https://x/?token&&ssid="), "https://x/?token&&ssid=<redacted>");
+        assert_eq!(
+            url("https://x/?token&&ssid="),
+            "https://x/?token&&ssid=<redacted>"
+        );
     }
 
     #[test]

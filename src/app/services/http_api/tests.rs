@@ -172,7 +172,10 @@ fn origins_and_hosts() {
         (&[("Sec-Fetch-Site", "same-origin")][..], false),
         (&[("Sec-Fetch-Site", "none")][..], false),
         (&[("Referer", "https://evil.example/page?x=1")][..], true),
-        (&[("Referer", "http://localhost:1234/index.html")][..], false),
+        (
+            &[("Referer", "http://localhost:1234/index.html")][..],
+            false,
+        ),
         (&[("Referer", "http://LOCALHOST:1234")][..], false),
         (&[("Referer", "http://localhost:8080/")][..], true),
     ] {

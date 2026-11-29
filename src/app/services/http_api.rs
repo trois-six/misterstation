@@ -213,10 +213,9 @@ pub fn is_cross_origin(req: &Request) -> bool {
     if let Some(origin) = req.header("origin") {
         return !host_of(origin).eq_ignore_ascii_case(host);
     }
-    if req
-        .header("sec-fetch-site")
-        .is_some_and(|site| site.eq_ignore_ascii_case("cross-site") || site.eq_ignore_ascii_case("same-site"))
-    {
+    if req.header("sec-fetch-site").is_some_and(|site| {
+        site.eq_ignore_ascii_case("cross-site") || site.eq_ignore_ascii_case("same-site")
+    }) {
         return true;
     }
     req.header("referer").is_some_and(|referer| {

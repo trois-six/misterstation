@@ -1367,13 +1367,19 @@ mod seven_zip_cartridges {
         use std::os::unix::fs::PermissionsExt;
         let launch = ram::launch_dir(&root);
         ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {}).unwrap();
-        assert_eq!(fs::metadata(&root).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(
+            fs::metadata(&root).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
         fs::set_permissions(&root, fs::Permissions::from_mode(0o777)).unwrap();
         let planted = root.join("planted");
         fs::write(&planted, "").unwrap();
         let launch = ram::launch_dir(&root);
         ram::extract_to(&plan, &launch, &AtomicBool::new(false), &mut |_, _, _| {}).unwrap();
-        assert_eq!(fs::metadata(&root).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(
+            fs::metadata(&root).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
         assert!(!planted.exists(), "the folder was made again");
         assert!(launch.join("Zelda (USA).NES").exists());
         ram::clean(&root);

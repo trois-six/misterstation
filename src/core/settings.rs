@@ -450,7 +450,12 @@ pub struct Settings {
 
 /// The settings holding a secret: `es_settings.cfg` is written readable
 /// by its owner only (mode 0600) while one of them is set.
-const SECRET_SETTINGS: [&str; 4] = ["ScreenScraperPass", "HfsDBPass", "IGDBSecret", "WebApiToken"];
+const SECRET_SETTINGS: [&str; 4] = [
+    "ScreenScraperPass",
+    "HfsDBPass",
+    "IGDBSecret",
+    "WebApiToken",
+];
 
 /// What `es_settings.cfg` holds compared with the values of a
 /// [`Settings`] (Batocera's `mWasChanged`, by content).
