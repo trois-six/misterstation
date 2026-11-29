@@ -276,7 +276,14 @@ from its headers, before anything is written, naming the method
 ("use LZMA or LZMA2"). One decoder thread; the LZMA/LZMA2
 dictionary of every block is read from the headers and an archive
 needing more than 128 MiB is refused (7-Zip's "ultra" level uses 64 MiB,
-its largest 1.5 GiB); a solid archive is decoded once, in order; a
+its largest 1.5 GiB). The headers themselves are checked before
+`sevenz-rust2` reads them (`sevenz::check_headers`: the 32-byte start
+header and at most 4 KiB of the next one): it reads the next header
+whole and decodes a compressed ("encoded") header with any dictionary,
+so a next header over 16 MiB, an encoded header decoding to more, or
+whose coder needs a dictionary over 128 MiB, is refused (a header takes
+about 100 bytes a file); the fuzz target `sevenz` runs the listing on
+crafted archives; a solid archive is decoded once, in order; a
 member without a CRC-32, a deletion item, encrypted content or a link
 (Windows reparse point or Unix mode) refuses the archive. A 7z that is
 not a disc archive is refused with a message (Main could not launch it).

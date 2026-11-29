@@ -30,6 +30,7 @@ const REPARSE_POINT: u32 = 0x400;
 const UNIX_EXTENSION: u32 = 0x8000;
 
 fn open(archive: &Path) -> Result<sevenz_rust2::ArchiveReader<File>, UnpackError> {
+    check_headers(archive)?;
     sevenz_rust2::ArchiveReader::open(archive, sevenz_rust2::Password::empty()).map_err(|e| {
         let text = e.to_string();
         let lower = text.to_ascii_lowercase();
@@ -45,6 +46,262 @@ fn open(archive: &Path) -> Result<sevenz_rust2::ArchiveReader<File>, UnpackError
             UnpackError::Corrupt(format!("{}: {text}", archive.display()))
         }
     })
+}
+
+/// The largest 7z header read: the next header as stored, and an encoded
+/// (compressed) header once decoded. A header takes about 100 bytes a
+/// file: 16 MiB is well over 100,000 files.
+pub(super) const MAX_HEADER: u64 = 16 * 1024 * 1024;
+
+/// What an encoded header's streams information is read from: its first
+/// bytes (a few dozen in practice).
+const ENCODED_HEADER_READ: u64 = 4096;
+
+/// The signature a 7z archive starts with.
+const SIGNATURE: [u8; 6] = [b'7', b'z', 0xBC, 0xAF, 0x27, 0x1C];
+
+// Property ids of 7z's headers (7-Zip's `7zFormat.txt`).
+const K_END: u8 = 0x00;
+const K_PACK_INFO: u8 = 0x06;
+const K_UNPACK_INFO: u8 = 0x07;
+const K_SIZE: u8 = 0x09;
+const K_CRC: u8 = 0x0A;
+const K_FOLDER: u8 = 0x0B;
+const K_CODERS_UNPACK_SIZE: u8 = 0x0C;
+const K_ENCODED_HEADER: u8 = 0x17;
+
+/// Why [`check_start_header`] or [`check_next_header`] refuse an archive.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum HeaderError {
+    /// Not a 7z archive, or a header that does not hold together.
+    Corrupt(&'static str),
+    /// A header or a dictionary needing more memory than the MiSTer has
+    /// (its size in bytes).
+    TooLarge(&'static str, u64),
+}
+
+/// Checks what `sevenz-rust2` allocates from the headers before it reads
+/// them: the stored next header ([`MAX_HEADER`]), and for an encoded
+/// header the dictionaries of its coders ([`MAX_DICTIONARY`]) and its
+/// decoded size ([`MAX_HEADER`]). `ArchiveReader::open` reads the next
+/// header whole and decodes an encoded one with any dictionary, so a
+/// crafted archive could otherwise exhaust the memory on a 32-bit board.
+/// One 32-byte read and one of at most 4 KiB.
+fn check_headers(archive: &Path) -> Result<(), UnpackError> {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let fail = |e: HeaderError| match e {
+        HeaderError::Corrupt(why) => {
+            UnpackError::Corrupt(format!("{}: {why}", archive.display()))
+        }
+        HeaderError::TooLarge(what, size) => UnpackError::Unsupported(format!(
+            "{}: a {} MB {what} needs more memory than the MiSTer has",
+            archive.display(),
+            size >> 20
+        )),
+    };
+    let io = |e| UnpackError::io(format!("read {}", archive.display()), e);
+    let mut file = File::open(archive).map_err(io)?;
+    let mut start = [0u8; 32];
+    if file.read_exact(&mut start).is_err() {
+        return Err(fail(HeaderError::Corrupt("not a 7z archive")));
+    }
+    let (offset, size) = check_start_header(&start).map_err(fail)?;
+    if size == 0 {
+        return Ok(());
+    }
+    let mut head = vec![0u8; size.min(ENCODED_HEADER_READ) as usize];
+    let at = offset
+        .checked_add(32)
+        .ok_or(HeaderError::Corrupt("next header out of range"))
+        .map_err(fail)?;
+    file.seek(SeekFrom::Start(at)).map_err(io)?;
+    if file.read_exact(&mut head).is_err() {
+        return Err(fail(HeaderError::Corrupt("next header out of range")));
+    }
+    check_next_header(&head).map_err(fail)
+}
+
+/// The next header's offset (after the 32 bytes of the signature header)
+/// and size, from the signature header, the size within [`MAX_HEADER`].
+pub(super) fn check_start_header(start: &[u8; 32]) -> Result<(u64, u64), HeaderError> {
+    if start[..6] != SIGNATURE {
+        return Err(HeaderError::Corrupt("not a 7z archive"));
+    }
+    let u64_at = |i: usize| {
+        let mut b = [0u8; 8];
+        b.copy_from_slice(&start[i..i + 8]);
+        u64::from_le_bytes(b)
+    };
+    let (offset, size) = (u64_at(12), u64_at(20));
+    if size > MAX_HEADER {
+        return Err(HeaderError::TooLarge("header", size));
+    }
+    Ok((offset, size))
+}
+
+/// Checks the start of the next header: when it is an encoded header,
+/// the dictionaries of its coders and the sizes it decodes to. A plain
+/// header is read by `sevenz-rust2` within its stored size, which bounds
+/// every count it holds.
+pub(super) fn check_next_header(head: &[u8]) -> Result<(), HeaderError> {
+    let mut r = HeaderReader { data: head };
+    if r.byte()? != K_ENCODED_HEADER {
+        return Ok(());
+    }
+    let mut nid = r.byte()?;
+    if nid == K_PACK_INFO {
+        r.number()?; // the position of the packed streams
+        let streams = r.count()?;
+        loop {
+            match r.byte()? {
+                K_SIZE => {
+                    for _ in 0..streams {
+                        r.number()?;
+                    }
+                }
+                K_CRC => r.digests(streams)?,
+                K_END => break,
+                _ => return Err(HeaderError::Corrupt("bad pack information")),
+            }
+        }
+        nid = r.byte()?;
+    }
+    if nid != K_UNPACK_INFO {
+        return Ok(());
+    }
+    if r.byte()? != K_FOLDER {
+        return Err(HeaderError::Corrupt("bad unpack information"));
+    }
+    let folders = r.count()?;
+    if r.byte()? != 0 {
+        return Err(HeaderError::Corrupt("external folders"));
+    }
+    let mut outputs = 0u64;
+    for _ in 0..folders {
+        outputs = outputs.saturating_add(r.folder()?);
+    }
+    if r.byte()? != K_CODERS_UNPACK_SIZE {
+        return Err(HeaderError::Corrupt("bad unpack information"));
+    }
+    for _ in 0..outputs {
+        let size = r.number()?;
+        if size > MAX_HEADER {
+            return Err(HeaderError::TooLarge("header", size));
+        }
+    }
+    Ok(())
+}
+
+/// Reads 7z's header encodings from a byte slice.
+struct HeaderReader<'a> {
+    data: &'a [u8],
+}
+
+impl<'a> HeaderReader<'a> {
+    fn byte(&mut self) -> Result<u8, HeaderError> {
+        let (&b, rest) = self
+            .data
+            .split_first()
+            .ok_or(HeaderError::Corrupt("truncated header"))?;
+        self.data = rest;
+        Ok(b)
+    }
+
+    fn bytes(&mut self, n: u64) -> Result<&'a [u8], HeaderError> {
+        let n = usize::try_from(n)
+            .ok()
+            .filter(|&n| n <= self.data.len())
+            .ok_or(HeaderError::Corrupt("truncated header"))?;
+        let (bytes, rest) = self.data.split_at(n);
+        self.data = rest;
+        Ok(bytes)
+    }
+
+    /// 7z's `NUMBER`: the first byte's leading one bits count the bytes
+    /// that follow (little-endian), its other bits are the high part.
+    fn number(&mut self) -> Result<u64, HeaderError> {
+        let first = self.byte()?;
+        let mut mask = 0x80u8;
+        let mut value = 0u64;
+        for i in 0..8 {
+            if first & mask == 0 {
+                let high = u64::from(first & mask.wrapping_sub(1));
+                return Ok(value | (high << (8 * i)));
+            }
+            value |= u64::from(self.byte()?) << (8 * i);
+            mask >>= 1;
+        }
+        Ok(value)
+    }
+
+    /// A count of items each taking at least one byte: at most what is
+    /// left.
+    fn count(&mut self) -> Result<u64, HeaderError> {
+        let n = self.number()?;
+        if n > self.data.len() as u64 {
+            return Err(HeaderError::Corrupt("count past the header's end"));
+        }
+        Ok(n)
+    }
+
+    /// `n` CRC-32 digests: the defined ones' bit field, then their values.
+    fn digests(&mut self, n: u64) -> Result<(), HeaderError> {
+        let defined = if self.byte()? == 0 {
+            let bits = self.bytes(n.div_ceil(8))?;
+            bits.iter().map(|b| u64::from(b.count_ones())).sum()
+        } else {
+            n
+        };
+        self.bytes(defined.saturating_mul(4))?;
+        Ok(())
+    }
+
+    /// A folder's coders, each dictionary checked: its number of output
+    /// streams (one unpack size each).
+    fn folder(&mut self) -> Result<u64, HeaderError> {
+        let coders = self.count()?;
+        let (mut inputs, mut outputs) = (0u64, 0u64);
+        for _ in 0..coders {
+            let flags = self.byte()?;
+            let id = self.bytes(u64::from(flags & 0x0F))?;
+            let (i, o) = if flags & 0x10 == 0 {
+                (1, 1)
+            } else {
+                (self.count()?, self.count()?)
+            };
+            inputs = inputs.saturating_add(i);
+            outputs = outputs.saturating_add(o);
+            if flags & 0x20 != 0 {
+                let size = self.count()?;
+                let props = self.bytes(size)?;
+                if let Some(dict) = dictionary(id, props)
+                    && dict > MAX_DICTIONARY
+                {
+                    return Err(HeaderError::TooLarge("dictionary", dict));
+                }
+            }
+            if flags & 0x80 != 0 {
+                return Err(HeaderError::Corrupt("alternative coder methods"));
+            }
+        }
+        let binds = outputs
+            .checked_sub(1)
+            .ok_or(HeaderError::Corrupt("a folder without output"))?;
+        for _ in 0..binds {
+            self.number()?;
+            self.number()?;
+        }
+        let packed = inputs
+            .checked_sub(binds)
+            .ok_or(HeaderError::Corrupt("bad bind pairs"))?;
+        if packed > 1 {
+            for _ in 0..packed {
+                self.number()?;
+            }
+        }
+        Ok(outputs)
+    }
 }
 
 /// The coders this build decodes (`sevenz-rust2` without its optional

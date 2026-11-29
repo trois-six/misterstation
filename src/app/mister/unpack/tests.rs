@@ -1037,6 +1037,77 @@ mod seven_zip {
         }
     }
 
+    /// What `sevenz-rust2` allocates from the headers is checked before it
+    /// reads them: the stored header's size, and an encoded header's
+    /// dictionary and decoded size.
+    #[test]
+    fn crafted_7z_headers_are_refused_before_decoding() {
+        use super::super::sevenz::{
+            HeaderError, MAX_HEADER, check_next_header, check_start_header,
+        };
+        let start = |size: u64| {
+            let mut s = [0u8; 32];
+            s[..6].copy_from_slice(&[b'7', b'z', 0xBC, 0xAF, 0x27, 0x1C]);
+            s[12..20].copy_from_slice(&5u64.to_le_bytes());
+            s[20..28].copy_from_slice(&size.to_le_bytes());
+            s
+        };
+        assert_eq!(check_start_header(&start(100)), Ok((5, 100)));
+        assert_eq!(
+            check_start_header(&start(MAX_HEADER + 1)),
+            Err(HeaderError::TooLarge("header", MAX_HEADER + 1))
+        );
+        let mut zip = start(1);
+        zip[..2].copy_from_slice(b"PK");
+        assert!(matches!(
+            check_start_header(&zip),
+            Err(HeaderError::Corrupt(_))
+        ));
+
+        // an encoded header: one packed stream, one LZMA2 folder
+        let encoded = |dict: u8, unpack: &[u8]| {
+            let mut h = vec![
+                0x17, 0x06, 0x00, 0x01, 0x09, 0x10, 0x00, 0x07, 0x0B, 0x01, 0x00, 0x01, 0x21, 0x21,
+                0x01, dict, 0x0C,
+            ];
+            h.extend_from_slice(unpack);
+            h.extend_from_slice(&[0x00, 0x00]);
+            h
+        };
+        // a 1 MiB dictionary, 0x50 bytes decoded
+        assert_eq!(check_next_header(&encoded(16, &[0x50])), Ok(()));
+        // a 4 GiB dictionary
+        assert_eq!(
+            check_next_header(&encoded(40, &[0x50])),
+            Err(HeaderError::TooLarge("dictionary", u64::from(u32::MAX)))
+        );
+        // 1 GiB decoded
+        assert_eq!(
+            check_next_header(&encoded(16, &[0xF0, 0, 0, 0, 0x40])),
+            Err(HeaderError::TooLarge("header", 1 << 30))
+        );
+        // truncated, and counts past the end
+        assert!(matches!(
+            check_next_header(&encoded(16, &[0x50])[..12]),
+            Err(HeaderError::Corrupt(_))
+        ));
+        assert!(matches!(
+            check_next_header(&[0x17, 0x06, 0x00, 0xFF, 0xFF, 0xFF]),
+            Err(HeaderError::Corrupt(_))
+        ));
+        // a plain header is left to sevenz-rust2 (bounded by its size)
+        assert_eq!(check_next_header(&[0x01, 0x04]), Ok(()));
+
+        // through classify: a header larger than the limit is refused
+        let dir = tempfile::tempdir().unwrap();
+        let archive = dir.path().join("Game.7z");
+        fs::write(&archive, start(1 << 30)).unwrap();
+        match classify(&psx(), &archive) {
+            Err(UnpackError::Unsupported(why)) => assert!(why.contains("1024 MB header"), "{why}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
     #[test]
     fn large_dictionaries_are_read_from_the_headers() {
         use super::super::sevenz::{MAX_DICTIONARY, dictionary};
