@@ -29,10 +29,29 @@
 //! frame after the bands) or with screen effects (applied by the
 //! surface's own copy) keep the copy after the frame.
 //!
+//! **Streamed frames.** A frame that repaints the whole screen right after
+//! another one did (a view fade, a slide, a carousel at native size: the
+//! half-size frames' moments when those are not shown) does not need the
+//! frame at all: each thread draws its bands into a band buffer of its own
+//! (`BAND_PIXELS`, 192 KB, the two of them in the L2 cache) and copies it
+//! into the page, then reuses it for its next band ([`Streams`]). The 8.3
+//! MB of a 1080p frame are no longer written to RAM as the cache evicts
+//! them, then read back for the copy: the page store is the frame's only
+//! traffic. The frame is then stale; a still frame leaves it so (the page
+//! holds the picture), the first frame that changes less than the whole
+//! screen repaints it whole (the path that already follows the half-size
+//! frames), and a capture draws it again first. The layer cache keeps
+//! working: it holds what the first commands draw whatever the frame
+//! holds. A single whole repaint (a view's first frame) still goes into
+//! the frame: the frame after it, often a small change, would otherwise
+//! repaint everything.
+//!
 //! **Free when unused**: a call to the surface per drawn frame (`None`
-//! without the menu core's two pages); no memory, no thread.
+//! without the menu core's two pages); the band buffers (2 x 192 KB at
+//! 1920x1080) are made by the first streamed frame and freed after
+//! [`layer_cache::IDLE_FRAMES`] frames without one; no thread.
 
-use super::{DirtyRects, Rect, Target, copy_pixels};
+use super::{DirtyRects, Rect, Target, copy_pixels, layer_cache};
 
 /// A page of the display the bands of a frame are copied into as they are
 /// drawn ([`Surface::band_page`](super::Surface::band_page)).
@@ -96,6 +115,75 @@ pub(super) fn copy_band(t: &Target<'_>, page: &mut [u32], stride: usize, copy: &
             let dst = y as usize * stride;
             copy_pixels(&mut page[dst + x0..dst + x1], &t.px[src + x0..src + x1]);
         }
+    }
+}
+
+/// The streamed frames' state across frames (see the module
+/// documentation).
+#[derive(Default)]
+pub(super) struct Streams {
+    /// The last full-size frame drawn repainted the whole screen.
+    prev_whole: bool,
+    /// The frame does not hold the last frame shown: it was streamed.
+    pub(super) stale: bool,
+    /// The two band buffers, one after the other (empty when unused).
+    bufs: Vec<u32>,
+    /// Rendered frames since the last streamed one (the buffers are freed
+    /// after [`layer_cache::IDLE_FRAMES`]).
+    idle: u32,
+    /// Tests: frames streamed.
+    #[cfg(test)]
+    pub(super) streamed: u32,
+}
+
+impl Streams {
+    /// Whether a frame repainting the whole screen (`whole`) may be
+    /// streamed: the previous full-size frame did too (a single whole
+    /// repaint, a view's first frame, goes into the frame: the next
+    /// frame, likely a small change, would otherwise repaint it whole).
+    pub(super) fn may_stream(&self, whole: bool) -> bool {
+        whole && self.prev_whole
+    }
+
+    /// The two band buffers, `pixels` each, made by the first streamed
+    /// frame and kept until unused for a while.
+    pub(super) fn buffers(&mut self, pixels: usize) -> [&mut [u32]; 2] {
+        self.idle = 0;
+        if self.bufs.len() != 2 * pixels {
+            self.bufs = vec![0; 2 * pixels];
+        }
+        let (a, b) = self.bufs.split_at_mut(pixels);
+        [a, b]
+    }
+
+    /// A full-size frame was drawn (`whole`: it repainted the whole
+    /// screen; `empty`: it changed nothing), `streamed` or into the frame.
+    pub(super) fn full_frame(&mut self, whole: bool, empty: bool, streamed: bool) {
+        if !empty {
+            self.prev_whole = whole;
+        }
+        if streamed {
+            self.stale = true;
+            #[cfg(test)]
+            {
+                self.streamed += 1;
+            }
+        } else if !empty {
+            self.stale = false;
+        }
+        if !streamed && !self.bufs.is_empty() {
+            self.idle += 1;
+            if self.idle >= layer_cache::IDLE_FRAMES {
+                self.bufs = Vec::new();
+                self.idle = 0;
+            }
+        }
+    }
+
+    /// A half-size frame was shown (P1080-6): not a whole full-size one.
+    pub(super) fn half_frame(&mut self) {
+        self.prev_whole = false;
+        self.stale = false;
     }
 }
 

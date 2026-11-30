@@ -2,7 +2,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::super::tests::{Rng, random_background, random_bounded_quad, random_bounds, tilt};
-use super::super::{Backend, DisplayList, Rect, SoftwareBackend, Surface, Swap, rasterize};
+use super::super::{
+    Backend, DisplayList, Rect, SoftwareBackend, Surface, Swap, layer_cache, rasterize,
+};
 use super::BandPage;
 use crate::core::backend::fbdev::{CoreState, FlipCore, NextPage, PageFlip};
 use crate::core::renderer::{Blend, DrawCmd};
@@ -176,12 +178,13 @@ impl Surface for Pages {
 
 /// Random screens (a background and still layers, some turned), layers
 /// moving, fading and turning over them, still frames, forced repaints,
-/// a whole-screen fade now and then; `refresh` decides whether a refresh
-/// passed before each frame.
-fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> (u32, u32) {
+/// captures, a whole-screen fade now and then and runs of a fading view
+/// (whole-screen frames, streamed); a refresh passes before two frames in
+/// three.
+fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> (u32, u32, u32) {
     let (w, h) = (83, 57);
     let mut rng = Rng(seed);
-    let (mut shown, mut banded) = (0, 0);
+    let (mut shown, mut banded, mut streamed) = (0, 0, 0);
     for &(rows, parallel) in bands {
         let (pages, shared) = Pages::new(w, h);
         let mut backend = SoftwareBackend::new(w, h, Box::new(pages));
@@ -226,10 +229,18 @@ fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> (u32, u32) {
                 }
             }
             let mut cmds: Vec<DrawCmd> = base.iter().chain(&movers).cloned().collect();
-            if rng.below(6) == 0 {
+            // a view fade running (whole-screen frames in a row, streamed),
+            // its alpha now and then the same (a still frame), or a fade
+            // now and then
+            let fading = (20..40).contains(&(i % 60));
+            if fading || rng.below(6) == 0 {
                 // a view fade: a translucent black rectangle over the screen
                 let mut fade = random_bounded_quad(&mut rng, w, h);
-                let alpha = rng.below(256);
+                let alpha = if fading && rng.below(5) != 0 {
+                    (i % 60 - 20) * 13
+                } else {
+                    rng.below(256)
+                };
                 for (v, (x, y)) in fade.verts.iter_mut().zip([
                     (0.0, 0.0),
                     (0.0, h as f32),
@@ -267,13 +278,20 @@ fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> (u32, u32) {
                 assert_eq!(backend.last_swap(), Swap::Synced, "frame {i}");
             }
             drop(s);
+            // a capture reads the frame on display, whole
+            if rng.below(30) == 0 {
+                let mut got = Vec::new();
+                assert!(backend.capture_shown(&list, &mut |px, _, _| got = px.to_vec()));
+                assert!(got == shared.borrow().expected, "capture, frame {i}");
+            }
             prev = list;
         }
         let s = shared.borrow();
         shown += s.shown;
         banded += s.banded;
+        streamed += backend.stream.streamed;
     }
-    (shown, banded)
+    (shown, banded, streamed)
 }
 
 /// The page shown holds the whole frame after every frame, whether it
@@ -290,9 +308,92 @@ fn bands_copied_as_drawn_give_the_frame() {
         (16, 0),
         (57, 0),
     ];
-    let (shown, banded) = check_pages(0x5EED_BA4D, &bands, 300);
+    let (shown, banded, streamed) = check_pages(0x5EED_BA4D, &bands, 300);
     assert!(banded > 500, "{banded} of {shown} frames copied band by band");
     assert!(shown - banded > 200, "{banded} of {shown} frames copied band by band");
+    assert!(streamed > 100, "{streamed} frames streamed");
+}
+
+/// Streamed frames: whole-screen frames in a row go to the page alone
+/// (the frame is stale, then repainted whole by the first frame that is
+/// not whole), through the band buffers, which are freed once unused.
+#[test]
+fn whole_frames_in_a_row_are_streamed() {
+    let (w, h) = (64, 40);
+    let (pages, shared) = Pages::new(w, h);
+    let mut backend = SoftwareBackend::new(w, h, Box::new(pages));
+    backend.test_bands = Some((6, 0));
+    let mut rng = Rng(7);
+    let mut bg = random_background(&mut rng, w, h);
+    bg.bounds = Rect::new(0, 0, w, h);
+    let mover = |x: f32| {
+        let mut q = random_bounded_quad(&mut Rng(3), w, h);
+        for (v, (px, py)) in q.verts.iter_mut().zip([
+            (x, 2.0),
+            (x, 9.0),
+            (x + 5.0, 2.0),
+            (x + 5.0, 9.0),
+        ]) {
+            v.pos.x = px;
+            v.pos.y = py;
+            v.col = 0x4080_C0FF;
+        }
+        q.texture = None;
+        q.tex_version = 0;
+        (q.src, q.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+        q.clip = Rect::new(0, 0, w, h);
+        q.bounds = random_bounds(&q);
+        q
+    };
+    let fade = |alpha: u32| {
+        let mut f = mover(0.0);
+        for (v, (x, y)) in f.verts.iter_mut().zip([
+            (0.0, 0.0),
+            (0.0, h as f32),
+            (w as f32, 0.0),
+            (w as f32, h as f32),
+        ]) {
+            v.pos.x = x;
+            v.pos.y = y;
+            v.col = alpha;
+        }
+        f.texture = None;
+        f.tex_version = 0;
+        (f.src, f.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+        f.bounds = Rect::new(0, 0, w, h);
+        f
+    };
+    let mut prev = DisplayList::new();
+    let mut frame = |backend: &mut SoftwareBackend, cmds: Vec<DrawCmd>| {
+        let list = DisplayList::from_cmds(&cmds);
+        {
+            let mut s = shared.borrow_mut();
+            s.expected = rasterize(&list, w, h);
+            s.refresh = true;
+        }
+        backend.render_list(&list, &prev, false);
+        assert!(shared.borrow().errors.is_empty(), "{:?}", shared.borrow().errors);
+        prev = list;
+    };
+    for a in 0..6 {
+        frame(&mut backend, vec![bg.clone(), mover(4.0), fade(a * 40)]);
+    }
+    // the first whole frame goes into the frame, the next ones streamed
+    assert_eq!(backend.stream.streamed, 5);
+    assert!(!backend.frame_is_prev && backend.stream.stale);
+    assert_eq!(backend.stream.bufs.len(), 2 * 6 * w as usize);
+    // a still frame: nothing drawn, the frame stays stale
+    frame(&mut backend, vec![bg.clone(), mover(4.0), fade(200)]);
+    assert!(!backend.frame_is_prev);
+    // a small change: the frame repainted whole, then frames as before
+    frame(&mut backend, vec![bg.clone(), mover(6.0), fade(200)]);
+    assert!(backend.frame_is_prev && !backend.stream.stale);
+    assert!(backend.frame() == shared.borrow().expected.as_slice());
+    for x in 0..layer_cache::IDLE_FRAMES {
+        frame(&mut backend, vec![bg.clone(), mover(7.0 + x as f32), fade(200)]);
+    }
+    assert_eq!(backend.stream.streamed, 5);
+    assert!(backend.stream.bufs.is_empty());
 }
 
 /// A page that cannot hold the screen as asked is refused.

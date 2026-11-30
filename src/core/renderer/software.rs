@@ -230,6 +230,8 @@ pub struct SoftwareBackend {
     frame_is_prev: bool,
     /// Full-screen motion drawn at half the size (MiSTer's menu core).
     motion: half::Motion,
+    /// Whole-screen frames streamed to the display's page (`stream`).
+    stream: stream::Streams,
     /// The bottom image shown by the FPGA under the frame (MiSTer's menu
     /// core).
     bg: background::Background,
@@ -268,6 +270,7 @@ impl SoftwareBackend {
             // (black: the empty list drawn)
             frame_is_prev: true,
             motion: half::Motion::default(),
+            stream: stream::Streams::default(),
             bg: background::Background::default(),
             #[cfg(test)]
             test_bands: None,
@@ -328,12 +331,25 @@ impl Backend for SoftwareBackend {
             }
         }
         self.last_swap = Swap::Unchanged;
+        // what the frame changes (before a stale frame's whole repaint),
+        // for the streamed frames' rule (`stream`); the layer cache keeps
+        // the real common prefix even when the frame is repainted whole:
+        // its pixels hold what the first commands draw whatever the frame
+        // holds
+        let whole = dirty.rects() == [screen];
+        let empty = dirty.is_empty();
+        let cache_prefix = prefix;
         // MiSTer's menu core: full-screen motion is drawn at half the size
         // (P1080-6, see `half`); a half-size frame shown leaves the frame
         // stale (nothing left to draw here), and the full-size frame
         // after it (the one that ends the motion) is a whole repaint
-        if self.motion_frame(list, &mut dirty, force) {
+        let half = self.motion_frame(list, &mut dirty, force);
+        if half {
             self.frame_is_prev = false;
+            self.stream.half_frame();
+        } else if stale && self.stream.stale && empty {
+            // nothing changed since a streamed frame: the page holds it,
+            // the frame stays stale until something changes
         } else {
             self.frame_is_prev = true;
             if stale {
@@ -366,7 +382,7 @@ impl Backend for SoftwareBackend {
         let mut pieces = Pieces::default();
         let cache = self
             .layers
-            .plan(list, prefix, replayed, &mut pieces, self.frame.len());
+            .plan(list, cache_prefix, replayed, &mut pieces, self.frame.len());
         if let Some(p) = over {
             for &r in split.over() {
                 pieces.push_over(r, p);
@@ -376,6 +392,7 @@ impl Backend for SoftwareBackend {
                 self.test_over += split.over().len() as u64;
             }
         }
+        let mut streamed = false;
         if !dirty.is_empty() {
             self.frames += 1;
             for &area in dirty.rects() {
@@ -402,13 +419,20 @@ impl Backend for SoftwareBackend {
                 Some(page) => page.into_parts(),
                 None => (&mut [][..], 0, DirtyRects::default()),
             };
+            // a whole-screen frame after another one goes to the page
+            // alone, through the threads' band buffers (`stream`): not
+            // into the frame, which is then stale
+            streamed = paged
+                && self.stream.may_stream(whole)
+                && pieces.bases().iter().all(|b| !matches!(b, Base::Over(_)));
+            let frame: &mut [u32] = if streamed { &mut [] } else { &mut self.frame };
             // (the rows the page misses are bands too, copied as they are)
-            let job = RenderJob::new(
+            let mut job = RenderJob::new(
                 list,
                 pieces.rects(),
                 pieces.bases(),
                 Bands::new(
-                    &mut self.frame,
+                    frame,
                     cache,
                     self.width,
                     bounds.union(&copy.bounds()),
@@ -417,6 +441,10 @@ impl Backend for SoftwareBackend {
                 ),
             )
             .with_page(page, page_stride, copy.rects());
+            if streamed {
+                let pixels = (rows * self.width) as usize;
+                job = job.streamed(self.stream.buffers(pixels));
+            }
             if pixels >= parallel && self.helper.is_none() && !self.no_helper {
                 self.helper = Helper::spawn();
                 self.no_helper = self.helper.is_none();
@@ -440,6 +468,9 @@ impl Backend for SoftwareBackend {
             if let Some(key) = list.video_key() {
                 self.key_alpha(list, key, dirty.rects());
             }
+            if streamed {
+                self.frame_is_prev = false;
+            }
             if paged {
                 self.surface.band_page_done(dirty.rects());
             } else if self.effects.is_empty() || self.surface_fuses {
@@ -458,6 +489,9 @@ impl Backend for SoftwareBackend {
             } else {
                 Swap::Presented
             };
+        }
+        if !half {
+            self.stream.full_frame(whole, empty, streamed);
         }
         self.free_key_buffers(list);
         KEEP_ALPHA.set(false);
@@ -1044,7 +1078,8 @@ fn perf_knob(name: &'static str, default: u64) -> u64 {
 /// layer cache (empty without one) and of the page the bands are copied
 /// into (empty without one).
 struct Bands<'a> {
-    /// The rows not handed out yet, from `top` to `end`.
+    /// The rows not handed out yet, from `top` to `end` (empty: a
+    /// streamed frame).
     rest: &'a mut [u32],
     /// The same rows of the layer cache (empty without one).
     cache: &'a mut [u32],
@@ -1096,7 +1131,8 @@ impl<'a> BandCtx<'a> {
 }
 
 /// A band of rows: `rows` rows from frame row `top`, with its slices of
-/// the frame, of the layer cache and of the page (empty without them).
+/// the frame (empty in a streamed frame), of the layer cache and of the
+/// page (empty without them).
 struct Band<'a> {
     top: i32,
     rows: i32,
@@ -1115,10 +1151,11 @@ fn take_rows<'a>(rest: &mut &'a mut [u32], n: usize) -> &'a mut [u32] {
 }
 
 impl<'a> Bands<'a> {
-    /// The rows of `bounds` in bands of `rows` rows; `cache` is empty or
-    /// laid out as `frame`; the turned images keep their sources in
-    /// `sources`, a half-size frame's still images their averages in
-    /// `boxes`.
+    /// The rows of `bounds` in bands of `rows` rows; `frame` is empty (a
+    /// streamed frame, see `stream`) or laid out as `cache`, which is
+    /// empty or laid out as the frame; the turned images keep their
+    /// sources in `sources`, a half-size frame's still images their
+    /// averages in `boxes`.
     fn new(
         frame: &'a mut [u32],
         cache: &'a mut [u32],
@@ -1129,14 +1166,16 @@ impl<'a> Bands<'a> {
     ) -> Self {
         let (top, end) = (bounds.y, bounds.y + bounds.h);
         let range = (top * stride) as usize..(end * stride) as usize;
-        let cache = if cache.is_empty() {
-            cache
-        } else {
-            &mut cache[range.clone()]
+        let rows_of = |px: &'a mut [u32]| {
+            if px.is_empty() {
+                px
+            } else {
+                &mut px[range.clone()]
+            }
         };
         Self {
-            rest: &mut frame[range],
-            cache,
+            rest: rows_of(frame),
+            cache: rows_of(cache),
             page: &mut [],
             page_stride: 0,
             top,
@@ -1192,6 +1231,10 @@ struct RenderJob<'a> {
     /// The rectangles each band copies into the page (its part of them).
     copy: &'a [Rect],
     page_stride: usize,
+    /// A streamed frame: the threads' band buffers, one taken by each
+    /// thread drawing (none otherwise).
+    buffers: Mutex<[Option<&'a mut [u32]>; 2]>,
+    streamed: bool,
     /// The harness's counters ([`repaint`]'s return).
     drawn: AtomicU64,
     cleared: AtomicU64,
@@ -1223,6 +1266,8 @@ impl<'a> RenderJob<'a> {
             bands: Mutex::new(bands),
             copy: &[],
             page_stride: 0,
+            buffers: Mutex::new([None, None]),
+            streamed: false,
             drawn: AtomicU64::new(0),
             cleared: AtomicU64::new(0),
             capture_ns: AtomicU64::new(0),
@@ -1242,8 +1287,30 @@ impl<'a> RenderJob<'a> {
         self
     }
 
+    /// A streamed frame (its bands without the frame): each thread draws
+    /// its bands into one of `buffers` (a band's pixels each).
+    fn streamed(mut self, buffers: [&'a mut [u32]; 2]) -> Self {
+        let [a, b] = buffers;
+        self.buffers = Mutex::new([Some(a), Some(b)]);
+        self.streamed = true;
+        self
+    }
+
     /// Draws bands until none is left.
     fn run(&self, cols: &mut Columns) {
+        // a streamed frame: this thread's band buffer
+        let mut own = None;
+        if self.streamed {
+            own = self
+                .buffers
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter_mut()
+                .find_map(Option::take);
+            if own.is_none() {
+                return;
+            }
+        }
         loop {
             let band = self
                 .bands
@@ -1260,7 +1327,11 @@ impl<'a> RenderJob<'a> {
             else {
                 break;
             };
-            let mut t = self.ctx.target(frame, top);
+            let px: &mut [u32] = match own.as_deref_mut() {
+                Some(buf) => &mut buf[..(rows * self.ctx.stride) as usize],
+                None => frame,
+            };
+            let mut t = self.ctx.target(px, top);
             self.draw_band(&mut t, Rect::new(0, top, self.ctx.stride, rows), cols, cache);
             if !page.is_empty() {
                 #[cfg(feature = "perf-stats")]
