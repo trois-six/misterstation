@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-30
+* **Update**: [layered composition study](research/mister-fpga-layered-composition.md) "A rendering GPU in the FPGA" (new): Voodoo FPGA looked at; not usable (no published source, framebuffer bandwidth, device size, no driver); its texture cache and burst merging noted as inputs to stages C and D.
+
 ## 2026-11-29
 * **Update**: [kernel modules notes](porting/mister-kernel-modules.md) "Why no signature": confirmed by the owner; the kernel modules database may only install under `linux_modules/`.
 * **Update**: [decisions](research/decisions.md): "FPGA composition, next stages", "Licences in the releases", "Signing the fetched driver and modules" and "Going public" (new).

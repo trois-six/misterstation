@@ -4,7 +4,7 @@ title: "A layered composition in the MiSTer's FPGA"
 description: "Whether the menu core can make MiSTerStation's UI run at 30 frames a second at native 1920x1080 by composing views as layers at scanout (pages moved by a camera, sprites, affine sprites), which HPS-FPGA and memory paths it can use, the per-scanline DDR budget of each option, the FPGA resources, the software side, the frame rate per theme and screen at each stage (measured by the stage 0 census of the 24 sweep themes), what stays impossible and why, the staged plan and the owner's decisions."
 tags: [research, mister, fpga, compositor, layers, sprites, bandwidth, de10-nano, renderer, 1080p, roadmap, census]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:45:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T06:14:53Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.1 measurements, §3.3 composition, §3.4 blitter not planned, §3.5 memory sharing)" }
   - { id: bgl, resource: mister-fpga-background-layer.md, title: "A background layer composed by the MiSTer's FPGA (element classes, bandwidth, one-pass alpha, the prototype, step 0's board measurements)" }
@@ -28,6 +28,7 @@ sources:
   - { id: hw, resource: "https://github.com/MiSTer-devel/Hardware_MiSTer", title: "MiSTer add-on hardware (SDRAM boards, I/O board)" }
   - { id: census, resource: ../../tools/layer-census/layer_census.py, title: "The layer census (stage 0): runs, classification of the display lists, stage model, board milliseconds" }
   - { id: perf-stats, resource: ../../src/core/perf_stats.rs, title: "perf-stats harness: the display list census (MISTERSTATION_PERF_CENSUS) and the frame log" }
+  - { id: voodoo, resource: "https://github.com/victor-fisyuk/voodoo-fpga-public", title: "Voodoo FPGA: a 3dfx Voodoo 1 in SystemVerilog (README only, source not published)" }
 ---
 
 # A layered composition in the MiSTer's FPGA
@@ -301,6 +302,37 @@ Unit costs from the fitter report[^fit][^bgl]:
   section 5). None is on the 30 fps path. **Still not planned**; to
   reconsider only if D is rejected and quantized pre-rotation (section 7)
   is chosen.
+
+## A rendering GPU in the FPGA (Voodoo FPGA, looked at 2026-11-30)
+
+The owner pointed to Voodoo FPGA[^voodoo], a SystemVerilog reimplementation
+of the 3dfx Voodoo 1 (triangle setup, rasterizer, texture unit with
+bilinear filtering and a texture cache, blending, depth buffer; about
+35,000 lines of RTL on a Lattice ECP5-85F at 83 % of its LUTs; 640x480
+RGB565, an 80 MHz core with its SDRAM at 160 MHz). **Not usable here,
+and not the model to follow**:
+
+* its source is not published (only a README and screenshots, no
+  licence); only its SDRAM controller, arbiter and display controller are
+  planned to be released, and the SDRAM add-on is not used here
+  ([decisions](decisions.md), "FPGA composition, next stages");
+* a GPU renders into a framebuffer: at native 1080p, 30 fps and 2 to 4
+  layers a pixel, the reads and writes are about 2 M pixels x 3 x 8 bytes
+  x 30, about 1.4 GB/s, over what the shared DDR3 gives one port (section
+  4), the same argument as the blitter's above; composing at scanout
+  writes nothing;
+* it fills about the whole of a device of the Cyclone V's size, where the
+  menu core already carries `ascal`, the compositor and the video layer
+  (stage C at about 90 % of the DSP blocks);
+* MiSTerStation draws its own display list, not Glide or OpenGL: a GPU
+  would also need a driver.
+
+What it does confirm: a textured, bilinear, cached triangle pipeline
+closes timing at 80 to 130 MHz on a device of this class, which is
+encouraging for D's affine engine (a simpler subset). Two of its design
+points are inputs to C and D: a **non-blocking texture cache** in front
+of the bilinear sampler, and **merging consecutive accesses into
+bursts** at the memory arbiter.
 
 # 4. The HPS-FPGA and memory paths (question 3)
 
@@ -1003,3 +1035,4 @@ the webcam[^campaign][^design].
 [^hw]: MiSTer add-on hardware
 [^census]: The layer census (stage 0)
 [^perf-stats]: perf-stats harness
+[^voodoo]: Voodoo FPGA: a 3dfx Voodoo 1 in SystemVerilog
