@@ -1086,6 +1086,11 @@ pub fn write_file_atomic_no_follow(path: &str, data: &[u8]) -> std::io::Result<(
 ///
 /// Security fix (not in ES or Batocera): `es_settings.cfg` with the
 /// scrapers' passwords was written with the default umask (0644).
+///
+/// # Errors
+///
+/// As [`write_file_atomic`]: the temporary file cannot be created,
+/// written, synced or renamed over `path`.
 pub fn write_file_atomic_private(path: &str, data: &[u8]) -> std::io::Result<()> {
     let result = write_file_atomic_inner(path, data, true, true, |file, data| {
         std::io::Write::write_all(file, data)
@@ -1122,6 +1127,8 @@ fn write_file_atomic_inner(
     use std::os::unix::fs::PermissionsExt;
     use std::sync::atomic::{AtomicU32, Ordering};
 
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
+
     // writing in place (a refusal of the temporary file): the file keeps
     // its mode, made 0600 afterwards when private
     let in_place = |target: &std::path::Path| {
@@ -1131,8 +1138,6 @@ fn write_file_atomic_inner(
         }
         Ok(())
     };
-
-    static COUNTER: AtomicU32 = AtomicU32::new(0);
 
     let generic = get_generic_path(path);
     let (target, permissions) = if follow_links {

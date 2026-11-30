@@ -5,8 +5,8 @@
  "tolerance": 0,
  "unit": "warnings",
  "taken": {
-  "commit": "2061f1c0-dirty",
-  "at": "2026-11-27T20:01:39Z",
+  "commit": "cdd720e1-dirty",
+  "at": "2026-11-30T15:45:52Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
   "note": ""
  },
@@ -47,7 +47,7 @@
   "clippy::match_same_arms": 30,
   "clippy::match_wildcard_for_single_variants": 6,
   "clippy::maybe_infinite_iter": 2,
-  "clippy::missing_errors_doc": 392,
+  "clippy::missing_errors_doc": 391,
   "clippy::missing_fields_in_debug": 1,
   "clippy::missing_panics_doc": 51,
   "clippy::must_use_candidate": 2346,
@@ -82,7 +82,7 @@
   "clippy::unnecessary_wraps": 17,
   "clippy::unnested_or_patterns": 7,
   "clippy::unreadable_literal": 1352,
-  "clippy::unused_self": 18,
+  "clippy::unused_self": 17,
   "clippy::used_underscore_binding": 12,
   "clippy::verbose_bit_mask": 4,
   "clippy::wildcard_imports": 47

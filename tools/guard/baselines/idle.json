@@ -5,14 +5,14 @@
  "tolerance": 0.25,
  "unit": "idle process",
  "taken": {
-  "commit": "e8bb5991",
-  "at": "2026-11-23T11:51:31Z",
+  "commit": "cdd720e1",
+  "at": "2026-11-30T15:48:37Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "taken again after the performance pass 2 (e8bb5991) on the integrator's machine; a value that measured worse within tolerance keeps the previous one"
+  "note": "owner's decision 2026-11-29: the automatic update check (on by default) keeps a timerfd in the main loop's wait: one more descriptor; the other values measured within tolerance keep the previous ones"
  },
  "values": {
-  "cpu_ms_per_s": 24.0,
-  "fds": 8,
+  "cpu_ms_per_s": 20.0,
+  "fds": 9,
   "rss_kb": 32020,
   "threads": 3,
   "wakeups_per_s": 515.4

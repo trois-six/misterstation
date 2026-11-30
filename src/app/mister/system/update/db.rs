@@ -493,16 +493,6 @@ pub fn validate_path(db_id: &str, path: &str) -> Result<Vec<String>, DbError> {
     }
     let lower = path.to_lowercase();
     let parts: Vec<String> = lower.split('/').map(str::to_owned).collect();
-    // Not in Downloader (before its exceptions, which any database may
-    // write): MiSTerStation installs the kernel modules database
-    // with no prompt when a Sinden is plugged (`kernel_modules`,
-    // `sinden_provision`); confined to its own folder, a database changed
-    // by whoever can push to its repository cannot replace a program run
-    // as root (MiSTerStation, the Sinden driver, a script) (security
-    // review, SEC3-2; the manifests stay unsigned by the owner's decision).
-    if db_id == super::catalog::KERNEL_MODULES_SECTION && parts[0] != KERNEL_MODULES_ROOT {
-        return Err(e("Path should be in linux_modules/."));
-    }
     const EXCEPTIONAL: [&str; 5] = [
         "linux",
         "linux/gamecontrollerdb",
@@ -522,6 +512,16 @@ pub fn validate_path(db_id: &str, path: &str) -> Result<Vec<String>, DbError> {
     ];
     const DISTRIBUTION_ONLY: [&str; 3] = ["mister", "menu.rbf", "scripts/update.sh"];
     const INVALID_ROOTS: [&str; 4] = ["linux", "screenshots", "savestates", "downloader"];
+    // Not in Downloader (before its exceptions, which any database may
+    // write): MiSTerStation installs the kernel modules database
+    // with no prompt when a Sinden is plugged (`kernel_modules`,
+    // `sinden_provision`); confined to its own folder, a database changed
+    // by whoever can push to its repository cannot replace a program run
+    // as root (MiSTerStation, the Sinden driver, a script) (security
+    // review, SEC3-2; the manifests stay unsigned by the owner's decision).
+    if db_id == super::catalog::KERNEL_MODULES_SECTION && parts[0] != KERNEL_MODULES_ROOT {
+        return Err(e("Path should be in linux_modules/."));
+    }
     let distribution = db_id == super::config::DISTRIBUTION_MISTER_DB_ID;
     if EXCEPTIONAL.contains(&lower.as_str())
         || (distribution && DISTRIBUTION_EXCEPTIONAL.contains(&lower.as_str()))

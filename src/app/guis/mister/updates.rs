@@ -161,6 +161,10 @@ pub trait UpdatesBackend: Send + Sync {
     /// Starts the Linux update, read from the offline update folder
     /// `local` when the release came from one; `done` runs on the GUI
     /// thread.
+    ///
+    /// # Errors
+    ///
+    /// Why the update could not start, as shown.
     #[cfg(any(feature = "mister-linux-update", test))]
     fn linux_start(
         &self,
