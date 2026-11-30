@@ -213,7 +213,10 @@ joined, thread-local destructors included, before the main thread touches
 the graphs; that join stays a second line of defense, and a debug build
 asserts that each received system has a single strong reference). ES queues `loadCollectionSystems(true)` on the pool;
 collection systems are `Rc`-based, so it runs on the main thread while the
-workers load.
+workers load. The main thread does not load systems itself between two
+splash updates (a second loader on the DE10-Nano's two cores, 0.4-0.6 s
+less on a large home, estimated): owner's decision of 2026-11-29, no (it
+raises the heap peak when two large gamelists are parsed at once).
 
 ## Gamelist
 
