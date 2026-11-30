@@ -2141,6 +2141,8 @@ fn push_clip(pos: Vec2i, size: Vec2i, page: Option<(Vec2, Vec2i)>) {
 #[cold]
 #[inline(never)]
 fn page_clip(s: &mut State, b: Rect, page: Option<(Vec2, Vec2i)>) {
+    /// Past any page's end.
+    const END: i32 = 1 << 20;
     #[allow(clippy::cast_possible_truncation)] // (page coordinates)
     let mut r = if let Some((p, size)) = page {
         let c = s.pages.camera();
@@ -2164,7 +2166,6 @@ fn page_clip(s: &mut State, b: Rect, page: Option<(Vec2, Vec2i)>) {
     // screen, its end lies past the screen's (it is a system's or a
     // view's whole screen), so the page is the same with the camera at
     // rest or moving (a page drawn ahead, see `pages`).
-    const END: i32 = 1 << 20;
     let explicit = page.is_some();
     let top = s.clip_stack.last();
     if explicit || top.is_some_and(|t| t.x > b.x) {
@@ -2356,6 +2357,7 @@ pub fn set_pages_ahead(slots: usize, ready: impl IntoIterator<Item = u64>) {
 
 /// The backend: whether a view asked for a page ([`page_ready`]) since
 /// the last call.
+#[must_use]
 pub fn take_pages_asked() -> bool {
     let mut a = PAGES_AHEAD.get();
     let asked = std::mem::replace(&mut a.asked, false);
@@ -2368,6 +2370,7 @@ pub fn take_pages_asked() -> bool {
 /// drawing ahead what its next move brings on the screen, see
 /// [`PageSpec::ahead`]); false when no group is open (nothing then to
 /// draw).
+#[must_use]
 pub fn set_page_only(on: bool) -> bool {
     with(|s| {
         s.pages.page_only = on && s.pages.recording();

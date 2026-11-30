@@ -3184,7 +3184,7 @@ mod tests {
             add_system(&env, system, games);
         }
         let ready = spy::Ready::default();
-        let (groups, lists) = spy::install_ahead(1280, 720, 2, ready.clone());
+        let (groups, lists) = spy::install_ahead(1280, 720, 2, &ready);
         let mut v = SystemView::new();
         v.on_show();
         let config = keyboard();

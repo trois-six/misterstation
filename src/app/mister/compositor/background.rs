@@ -123,6 +123,12 @@ pub fn background_possible() -> bool {
     }) && !crate::core::renderer::has_screen_effects()
 }
 
+/// Whether table `d` shows a layer from `BUF0`, the pictures' buffer (a
+/// camera page in the cores' DDR3 leaves it alone).
+fn shows_buf0(d: &Descriptor) -> bool {
+    d.bg.enable && (abi::BUF0_ADDR..abi::BUF0_ADDR + abi::BUF0_SIZE).contains(&d.bg.base)
+}
+
 /// The video layer shows `quad` under this frame (see the module docs):
 /// true when its picture is ready; false while it is being made (an
 /// upload starts here when none runs), or when it cannot be.
@@ -160,9 +166,7 @@ pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
     if st.bg.upload.is_some()
         || st.bg.failed == Some(key)
         || st.page.uploading()
-        || st.published.is_some_and(|p| {
-            p.bg.enable && (abi::BUF0_ADDR..abi::BUF0_ADDR + abi::BUF0_SIZE).contains(&p.bg.base)
-        })
+        || st.published.as_ref().is_some_and(shows_buf0)
     {
         return false;
     }

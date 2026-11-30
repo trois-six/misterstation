@@ -488,13 +488,13 @@ pub mod spy {
     /// Installs the renderer on a `w` x `h` screen, pages wanted.
     #[must_use]
     pub fn install(w: i32, h: i32) -> Groups {
-        install_ahead(w, h, 0, Ready::default()).0
+        install_ahead(w, h, 0, &Ready::default()).0
     }
 
     /// [`install`], the backend holding `slots` pages drawn ahead, those
     /// of `ready` ready; with each frame's group in page space.
     #[must_use]
-    pub fn install_ahead(w: i32, h: i32, slots: usize, ready: Ready) -> (Groups, Lists) {
+    pub fn install_ahead(w: i32, h: i32, slots: usize, ready: &Ready) -> (Groups, Lists) {
         let groups = Groups::default();
         let lists = Lists::default();
         crate::core::renderer::init(

@@ -290,12 +290,18 @@ impl SoftwareBackend {
             }
             return head;
         }
-        // another page (or its content changed): made of the first
-        // commands that held for two frames, when the surface can take it
-        // and the camera moves long enough for the page to be worth it:
-        // half of what is left of the motion at least over it, after its
-        // drawing and its upload (a held key's camera leaves the page's
-        // two screens before: none)
+        self.make_page(p);
+        self.page_off(true, asked)
+    }
+
+    /// Another page for a moving camera (or its content changed): made of
+    /// the first commands that held for two frames, when the surface can
+    /// take it and the camera moves long enough for the page to be worth
+    /// it: half of what is left of the motion at least over it, after its
+    /// drawing and its upload (a held key's camera leaves the page's two
+    /// screens before: none).
+    fn make_page(&mut self, p: &PageFrame<'_>) {
+        let (key, layout) = (p.spec.key, p.spec.layout);
         let held = p.prev.map_or(0, |q| common_prefix(q, p.list).min(p.limit));
         let (w, h) = layout.size(self.width, self.height);
         let area = u64::from(w.unsigned_abs()) * u64::from(h.unsigned_abs());
@@ -333,7 +339,6 @@ impl SoftwareBackend {
                 });
             }
         }
-        self.page_off(true, asked)
     }
 
     /// No page under this frame (`group`: the frame had a camera group;
