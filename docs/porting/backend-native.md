@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T12:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1362,23 +1362,189 @@ rest of the list over them.
   cache's own choices (`layer_cache_choices_change_no_pixel`), and
   `layer_cache_is_freed_when_idle`.
 
-#### Copying a band to the framebuffer while it is in the cache: not done
+#### Bands copied to the hidden page as they are drawn (S1, 2026-11-30)
 
-Bands already keep each band's rows in the L2 cache from one layer to the
-next (48 K pixels, 25 rows at 1920: the two threads' bands fit in the
-512 KB). Copying each band to the framebuffer as soon as it is drawn
-would read it from the cache (956 MB/s against 760 from RAM), but the
-copy has to stay where it is for VSync: the framebuffer has a single page
-that the scaler reads at scanout, and the copy waits for the vertical
-blank, then runs ahead of the beam (8 MB in 10.5-13 ms against 16 ms of
-scanout). A band copied while the frame is still being drawn shows in the
-refresh being scanned: a frame drawn in more than a refresh period (every
-full-screen 1080p animation) would tear at a moving line. With `VSync`
-off ES tears anyway, but that is not the default. What would hide the
-copy instead is presenting from the helper thread (the wait for the
-vertical blank and the copy) while the main thread updates and records
-the next frame; not done (a follow-up), as it adds a frame of latency
-when frames are fast.
+Bands keep each band's rows in the L2 cache from one layer to the next
+(48 K pixels, 25 rows at 1920: the two threads' bands fit in the 512
+KB). With one framebuffer page, copying a band as soon as it was drawn
+would have shown in the refresh being scanned (a frame drawn in more
+than a refresh tears at a moving line), so the copy stayed after the
+frame. MiSTer's two UI pages removed that reason: the page written is
+not the one shown. So (`renderer::software::stream`; S1 of a performance
+study, not published, approved by the owner):
+
+- **The band copy.** Before a frame is drawn, the surface is asked for
+  the hidden page (`Surface::band_page`). The fbdev surface gives it
+  only when the core already left it (`PageFlip::ready`: the status
+  block's last table applied, no wait), the frame is copied as is
+  (`Blitter::plain_origin`: 32 bits passed through, no rotation, no
+  screen effect, the screen inside the window) and Main shows the
+  framebuffer; with it come the rectangles the page needs
+  (`PageFlip::plan`: this frame's and the previous one's). Each band is
+  then copied into the page by the thread that drew it, right after
+  drawing it (`stream::copy_band`, the NEON `copy_pixels`), its rows still
+  in the L2 cache; the rows of the plan outside the dirty area are bands
+  too, copied from the frame as they are. The frame is shown at its end
+  as before (`band_page_done`: the table, the pacing). A page not free
+  yet (a frame published less than a refresh after the previous one: a
+  fast frame), a frame with a video key (its second pass changes the
+  frame after the bands), screen effects, the official menu and the
+  other surfaces keep the copy after the frame.
+- **Streamed frames.** A frame repainting the whole screen right after
+  another one did (`Streams::may_stream`; a view's first frame alone
+  still goes into the frame) does not write the frame: each thread
+  draws its bands into a band buffer of its own (the band's 192 KB, both
+  in the L2 cache) and copies it into the page, then reuses it. The
+  frame is then stale (`frame_is_prev`); a still frame leaves it so (the
+  page holds the picture), the first frame that changes less than the
+  whole screen repaints it whole (the path that follows the half-size
+  frames), a capture draws it again first. The layer cache keeps the real
+  common prefix of a stale frame (its pixels hold what the first
+  commands draw, whatever the frame holds): it keeps working through the
+  streamed frames, and after a half-size motion. Frames the half-size
+  path takes (P1080-6) stay half-size: streamed frames are the
+  whole-screen frames drawn at the full size.
+- **The last layer fused into the copy.** When a streamed frame's list
+  ends, over a band's rows, with one translucent layer of one color per
+  row across the whole width and nothing over it (ES's view and launch
+  fades, the `fade` carousel style outside its logos, the screensaver's
+  dim; `stream::fuse_candidate`, `band_layer`), the band is drawn without
+  it (`repaint` up to it) and the layer is applied to each row on its way to the
+  page (`flat::apply_row`: the flat layers' own kernels on a row in the
+  L1 cache). When the layer cache holds exactly what is under the layer
+  over the whole band, nothing is drawn: each row goes from the cache
+  through the layer into the page (`fused_from_cache`). Those copies are
+  not timed as the cache's copies: reading the cache's rows is the read
+  the page needs anyway. No new NEON kernel: a fused blend-and-store
+  kernel would only save the row's pass in the L1 cache, unmeasured on
+  the board.
+- **M9 (does the layer cache hold the view under ES's fade?)**: yes,
+  checked on the PC with carbon's system view at 1280x720 (the benchmark
+  scene) under a black rectangle whose alpha changes every frame
+  (`the_layer_cache_holds_the_view_under_a_fade`): the cache saves the
+  view on the fade's third frame (its second frame with the same view)
+  by its own area and cost rules, and from then on every streamed band
+  goes from the cache through the fade to the page. A view that moves
+  under the fade (a video, an animated element over the whole screen)
+  shortens the cached prefix to the layers under it; the bands then draw
+  the rest and fuse only the fade.
+- **Same pixels.** `bands_copied_as_drawn_give_the_frame` replays random
+  screens (backgrounds, turned and clipped layers, layers moving and
+  fading, forced repaints, captures, fades over still and moving views,
+  the layer cache forced on half of the runs) through the fbdev page flip
+  (`PageFlip`) with bands of 1 to 57 rows on one and two threads, the
+  core leaving the page before two frames in three: after every frame
+  the page shown holds the whole list drawn over black, and nothing
+  outside the screen is written. `whole_frames_in_a_row_are_streamed`
+  checks the rule (the first whole frame into the frame, still frames,
+  the whole repaint after, the buffers freed).
+- **Memory, free when unused.** The band copy: none (a call to the
+  surface per drawn frame, `None` without the two pages). Streamed
+  frames: the two band buffers (2 x 192 KB at 1920x1080, one block from
+  the pool, see below), made by the first streamed frame, freed four
+  frames after the last.
+
+Costs and gains (the board figures are the study's estimates, to measure
+with the M2 probe below):
+
+| | Today (measured on the board) | With S1 (estimated) |
+|---|---|---|
+| Copy of a 1080p frame into the page | 13 ms, main thread, from RAM (760 MB/s) | shared by the two threads, from the L2 (956 MB/s for one): 4.3 to 8.6 ms less on the frame's critical path |
+| A whole-screen 1080p frame's own DDR traffic | about 25 MB (eviction, read, page store) | 8.3 MB (page store) |
+| A fade frame over a still view (stage A's page off) | layer cache copy, fade pass, copy: about 29 to 40 ms | one pass cache to page: about 15 to 18 ms |
+
+Measured on the PC (`bench_fade_frames`, ES's fade over carbon's system
+view at 1280x720, the test profile, two threads; the PC's caches hold a
+whole frame, so this shows the work saved, not the board's memory
+traffic): 4.17 ms a frame with the copy after the frame, 3.32 ms with the
+bands copied as drawn and the frames streamed (20 % less); 1,083 of the
+1,121 fused bands went from the layer cache through the fade to the page.
+
+M2 decides it: `examples/probe_band_copy.rs` (see "Board probes").
+
+#### Large buffers from the kernel, populated ahead (S4, 2026-11-30)
+
+The frame that made the layer cache's 8.3 MB took 2,025 page faults and
+zig's `calloc` writing the block again: 40 to 65 ms of the main thread
+(measured on the board), the first frame of every list hold, menu or
+motion after a pause. So (`renderer::software::blocks`; the same study's
+S4, approved by the owner):
+
+- **From the kernel.** The layer cache, the half-size frame and the
+  streamed frames' band buffers are `blocks::Buffer`s: from 256 KB, an
+  anonymous mapping of their own (`sys::mmap::AnonMap`, zeroed by the
+  kernel, written by nobody else); a `Vec` below.
+- **Kept.** A buffer dropped gives its mapping to a pool of the main
+  thread, which the next buffer of the same size takes with its pages
+  present: the layer cache freed after an animation is made again
+  without a fault. At most four blocks and two 1080p frames (16.6 MB),
+  counted in `MaxVRAM` (`get_total_mem_usage`) and emptied first when the
+  textures need the room (as the resident SVG rasters), unmapped ten
+  seconds after their last use (checked on the frames the main loop
+  renders, at least every 250 ms: no timer) and when a game starts
+  (`window::deinit`).
+- **Populated ahead.** When a frame repaints at least half of the screen
+  (a view or a menu entered, a motion's first frame) and neither the
+  layer cache nor the pool holds a frame-sized block, the helper thread
+  maps one and makes its pages present between two jobs
+  (`madvise(MADV_POPULATE_WRITE)`, Linux 5.14; on an older kernel the
+  pages come at their first touch) and hands it back to the main
+  thread's pool. A job given meanwhile waits for the block (about the
+  time of a frame's copy, once per view entered).
+- **Unsafe.** One `unsafe` block more in `sys/mmap.rs` (the `madvise`
+  call: neither std nor rustix has a safe form, rustix's `madvise` is an
+  `unsafe fn` too); the anonymous mapping reuses the file mappings'
+  `mmap` block, and the slices of the mappings come from one shared
+  block each (`Mapping::bytes`, `bytes_mut`).
+- **Not done.** The texture blocks: texels are `Vec<u32>` in
+  `renderer::Pixels`, made by the decoders and the image utilities in
+  some twenty files; giving a texture evicted by `MaxVRAM` to the next
+  one loaded means a texel storage of its own (a follow-up). The box
+  cache's averages are many small blocks of varied sizes: not pooled.
+
+| | Today | With S4 |
+|---|---|---|
+| First frame of a list hold or a menu (layer cache made) | 40 to 65 ms of main thread outside the pixel loops (measured on the board) | the faults on the helper, between frames: about 8 to 12 ms of the helper (estimated, M4); none when a block is pooled |
+| `calloc` writing a fresh 8.3 MB block | part of the above | none |
+| Memory | the cache's 8.3 MB during and 2 s after an animation | the same, plus up to 16.6 MB of free blocks for 10 s, counted in `MaxVRAM` |
+
+Measured on the PC: in `bench_fade_frames` the frame that makes the
+layer cache (the fade's third) takes 0 or 1 minor fault, the block having
+been populated by the helper after the first frame (the band buffers'
+first streamed frame takes their 96 faults: not populated ahead, 2 to 3
+ms on the board by the measured rate). `probe_page_faults` on the PC (8.3
+MB, release build): calloc then write 1.03 ms (glibc reuses its heap: no
+fault), a fresh mapping written 0.93 ms (492 faults, transparent huge
+pages), populated ahead 0.28 ms then written 0.17 ms with no fault,
+populated on another thread 1.62 ms (thread start included), a reused
+block 0.23 ms. The PC has neither zig's `calloc` nor the A9's fault cost:
+the board's figures decide.
+
+M4 decides it: `examples/probe_page_faults.rs` (see "Board probes").
+
+#### Board probes (S1 and S4)
+
+Two examples of the crate, built for the DE10-Nano with the renderer's
+own kernels and run there by hand (MiSTerStation stopped):
+
+```sh
+CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
+  --target armv7-unknown-linux-musleabihf --no-default-features \
+  --example probe_band_copy --example probe_page_faults
+# copy target/armv7-unknown-linux-musleabihf/release/examples/probe_* to the board
+./probe_band_copy        # M2: writes test patterns into /dev/fb0's visible page
+./probe_page_faults      # M4: memory only
+```
+
+`probe_band_copy` (M2) times, for the framebuffer's visible page at
+1920x1080 32 bpp: today's copy of a whole frame from RAM by one thread
+and by two, then 192 KB bands drawn and copied right away by one and by
+two threads (the copy time is the difference with the bands drawn
+alone). `probe_page_faults` (M4) times writing a fresh 8.3 MB buffer
+made by `calloc`, by `mmap`, by `mmap` populated ahead (on this thread
+and on another) and reused, with the faults the writing thread takes,
+and the `munmap` of a written block. Their figures go in the tables
+above.
 
 ### Rotated quads and gradients
 

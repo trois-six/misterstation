@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-30
+* **Update**: [backend notes](porting/backend-native.md) "Bands copied to the hidden page as they are drawn (S1)", "Large buffers from the kernel, populated ahead (S4)" and "Board probes" (new, replacing "Copying a band to the framebuffer while it is in the cache: not done"); [FPGA notes](porting/mister-fpga.md) "Costs" and "Gaps and follow-ups": the band copy with two pages is done.
 * **Update**: [decisions](research/decisions.md) "Quality while the screen moves" (new, Q1 and Q2); [updater notes](porting/mister-system-update.md): the offline update installs the licences in `licenses/` next to MiSTerStation, as `install.sh` now does.
 * **Update**: [layered composition study](research/mister-fpga-layered-composition.md) "A rendering GPU in the FPGA" (new): Voodoo FPGA looked at; not usable (no published source, framebuffer bandwidth, device size, no driver); its texture cache and burst merging noted as inputs to stages C and D.
 

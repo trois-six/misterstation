@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T12:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -876,6 +876,7 @@ the video layer for videos again.
 | Core detected, no video | a 4 KiB mapping; per frame a mutex lock and a 256-byte comparison; no write |
 | Two UI pages (measured) | per acquisition: one more mode write (`res_count` + 1), Main's MiSTer.ini read for `direct_video`, a marker file in `/tmp`, both pages cleared (two 8.3 MB write-combined fills, about 11 ms) and the whole frame copied into each once; after a command that is not a core: one mode write each way (no new acquisition); per poll (once a second) one `res_count` read; per presented frame: one status read (uncached), the table (one per frame instead of none), the copy of this frame's and the last frame's rectangles instead of this frame's (a carousel frame copies the whole screen either way: 13 ms); 8 MB more of the reserved FPGA memory, no RAM; no thread, no timer. Saves the vertical-blank wait of every frame: 13-15 ms per 1080p carousel frame, 3-10 ms per list frame |
 | A table | 64 uncached word writes, about 3 us |
+| Bands copied into the hidden page, streamed whole-screen frames (S1, estimated) | per drawn frame one status read more (`PageFlip::ready`, uncached) before the drawing; the copy shared by the two threads and read from the L2 cache (a 1080p frame's 13 ms serial copy: 4.3 to 8.6 ms less on the frame, to measure with probe M2); a whole-screen frame after another one written to the page only (2 x 192 KB of band buffers, no write of the 8.3 MB frame), its last translucent full-width layer applied while copying; no thread, no reserved memory |
 | Half-size motion frames (P1080-6, estimated) | per frame in motion a quarter of the pixels drawn and copied (a carousel frame's 13 ms copy becomes about 3 ms), the list copied with halved coordinates into a reused arena; 2 MB of RAM (the half-size buffer) plus the halved list while the motion lasts and four frames after, no mip level built (no texture memory); one whole 1080p repaint when it stops; no reserved memory, no FPGA change |
 | Plane copy per picture (decoder thread, `/dev/mem` 98 MB/s measured with `memcpy`) | 320x240: 115 KB, about 1.2 ms; 640x480: 460 KB, about 4.7 ms (before the aligned NEON stores: to measure again) |
 | Frames while a video plays in the layer | none rendered while nothing else changes (one every 250 ms, frame elision's safety): each skipped loop saves recording and comparing the display list (about 0.1-0.3 ms for a video view's list, est.) |
@@ -1216,10 +1217,13 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
 
 ## Gaps and follow-ups
 
-* Two UI pages: the copy still runs after the drawing, on the main
-  thread (13 ms of a 1080p carousel frame); copying each band right after
-  it is drawn, on both threads (P1080-1's second half), is not done.
-  On F12 Main draws its menu background (into its buffer 1, under page
+* Two UI pages: copying each band right after it is drawn, on both
+  threads (P1080-1's second half), is done when the core already left
+  the hidden page before the frame (S1, see the [backend
+  notes](backend-native.md), "Bands copied to the hidden page as they
+  are drawn"); a frame published less than a refresh after the previous
+  one still copies after the drawing, on the main thread. Its gain is to
+  measure on the board (probe M2). On F12 Main draws its menu background (into its buffer 1, under page
   1) before it hides the framebuffer: until the status block says it is
   hidden (and one frame of status lag), a frame or two of ours can still
   be copied over the picture, until Main draws it again (cosmetic; a
