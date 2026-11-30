@@ -225,6 +225,17 @@ pub fn set_system_sort_id(system_name: &str, sort_id: u32) {
     settings::set_int_unless_default(&sort_setting(system_name), id, 0);
 }
 
+/// The sort type saved for this system (`<system>.sort`), `None` when
+/// none is (the setting is not stored, or holds no sort): for the
+/// collections, whose default is not always "name, ascending".
+pub fn get_saved_system_sort_type(system_name: &str) -> Option<SortType> {
+    let id = settings::get_int_or(&sort_setting(system_name), -1);
+    u32::try_from(id)
+        .ok()
+        .filter(|id| (*id as usize) < ALL_SORT_TYPES.len())
+        .map(get_sort_type)
+}
+
 /// The sort type remembered for this system (see [`get_system_sort_id`]).
 pub fn get_system_sort_type(system_name: &str) -> SortType {
     get_sort_type(get_system_sort_id(system_name))

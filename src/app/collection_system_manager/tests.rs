@@ -2066,6 +2066,70 @@ fn all_games_leaves_out_hidden_extensions_and_counts_shown_games() {
     assert_eq!(names(&all), ["A", "B", "C"]);
 }
 
+/// ES bug fixed: a sort saved for a collection is kept at load, after a
+/// launch (its refresh), a favorite toggle and a restart.
+#[test]
+fn a_saved_collection_sort_survives_launches_toggles_and_restarts() {
+    let env = setup();
+    let nes = env.system("nes", &["A.nes", "B.nes", "C.nes"]);
+    settings::set_string("CollectionSystemsAuto", "all,favorites");
+    file_sorts::set_system_sort_id("all", file_sorts::sort_id::FILENAME_DESCENDING);
+    load_collection_systems(false);
+    let all = auto("all").system;
+    assert_eq!(names(&all), ["C", "B", "A"]);
+
+    // a launch: the game's play count changes, its collections refresh
+    let a = game(&nes, "A.nes");
+    set_md(&a, "playcount", "1");
+    set_md(&a, "lastplayed", "20990101T000000");
+    refresh_collection_systems(&a);
+    assert_eq!(names(&all), ["C", "B", "A"]);
+
+    // a favorite toggle
+    assert!(toggle_game_in_collection_named(&a, "favorites"));
+    window::flush_deferred();
+    assert_eq!(md(&a, "favorite"), "true");
+    assert_eq!(names(&all), ["C", "B", "A"]);
+
+    // a restart
+    INSTANCE.with(|i| *i.borrow_mut() = None);
+    init();
+    load_collection_systems(false);
+    assert_eq!(names(&auto("all").system), ["C", "B", "A"]);
+
+    // without a saved sort: the default, name ascending
+    file_sorts::set_system_sort_id("all", 0);
+    refresh_collection_systems(&a);
+    assert_eq!(names(&auto("all").system), ["A", "B", "C"]);
+}
+
+/// "recent" stays on last played, descending, whatever sort was saved for
+/// it (Batocera's `sortLastPlayed`).
+#[test]
+fn recent_keeps_its_last_played_order() {
+    let env = setup();
+    let nes = env.system("nes", &["A.nes", "B.nes", "C.nes"]);
+    for (file, date) in [
+        ("A.nes", "20200101"),
+        ("B.nes", "20210101"),
+        ("C.nes", "20190101"),
+    ] {
+        let g = game(&nes, file);
+        set_md(&g, "playcount", "1");
+        set_md(&g, "lastplayed", &format!("{date}T000000"));
+    }
+    settings::set_string("CollectionSystemsAuto", "recent");
+    file_sorts::set_system_sort_id("recent", file_sorts::sort_id::FILENAME_ASCENDING + 1);
+    load_collection_systems(false);
+    let recent = auto("recent").system;
+    assert_eq!(names(&recent), ["B", "A", "C"]);
+    let c = game(&nes, "C.nes");
+    set_md(&c, "playcount", "2");
+    set_md(&c, "lastplayed", "20990101T000000");
+    refresh_collection_systems(&c);
+    assert_eq!(names(&recent), ["C", "B", "A"]);
+}
+
 /// A recreated collection's entries go from its view from the last one,
 /// the selected one last (no cursor move per removal), then come back.
 #[test]

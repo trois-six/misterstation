@@ -40,6 +40,7 @@ use super::file_data::{
     FileChangeType, FileData, FileDataRef, FileType, get_sort_type_from_string,
 };
 use super::file_filter_index::CollectionFilter;
+use super::file_sorts::{self, SortType};
 use super::platform_id::PlatformId;
 use super::system_data::{
     self, SystemData, SystemDataRef, SystemEnvironmentData, with_system_vector, with_urng,
@@ -986,7 +987,7 @@ fn push_custom_collections_bundle(already_pushed: bool) -> bool {
     let default_sort = with(|s| s.decl_index(CUSTOM_COLL_ID).default_sort);
     bundle
         .get_root_folder()
-        .sort(&get_sort_type_from_string(&default_sort));
+        .sort(&collection_sort_type(bundle.get_name(), &default_sort));
     if !already_pushed {
         with_system_vector(|v| v.push(bundle.clone()));
     }
@@ -1264,7 +1265,7 @@ pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemD
     // ES quirk: mCollectionSystemDeclsIndex[name] inserts a value-initialized
     // declaration (not custom, empty theme folder) for a custom collection
     let default_sort = with(|s| s.decl_index(&name).default_sort);
-    root_folder.sort(&get_sort_type_from_string(&default_sort));
+    root_folder.sort(&collection_sort_type(&name, &default_sort));
     if name == "recent" {
         trim_collection_count(&root_folder, LAST_PLAYED_MAX, false);
         views::on_file_changed(&root_folder, FileChangeType::FileMetadataChanged);
@@ -1276,6 +1277,27 @@ pub fn update_collection_system(file: &FileDataRef, sys_data: &CollectionSystemD
         views::on_file_changed(&root_folder, FileChangeType::FileSorted);
     }
     source_notified
+}
+
+/// The sort of a collection's games: the one saved for it
+/// (`<collection>.sort`, chosen in the game list options), else its
+/// declaration's `default_sort`; "recent" always its default, last
+/// played, descending (Batocera's `sortLastPlayed`).
+///
+/// ES bug fixed: ES sorts a collection with its default sort at load and
+/// at every refresh (each launch, each favorite toggle), so a sort the
+/// user chose is lost at the next launch. ES never saves the chosen
+/// sort, but this port does (Batocera's `<system>.sort`), applies it to
+/// the game systems at load and decorates the collections' names for it:
+/// the collections now keep it too, as Batocera's do (it sorts each
+/// displayed list with the saved sort, and "recent" by last played).
+fn collection_sort_type(name: &str, default_sort: &str) -> SortType {
+    if name != "recent"
+        && let Some(saved) = file_sorts::get_saved_system_sort_type(name)
+    {
+        return saved;
+    }
+    get_sort_type_from_string(default_sort)
 }
 
 /// `trimCollectionCount(rootFolder, limit, shuffle)`: removes the last
@@ -1389,7 +1411,7 @@ pub fn replace_game(old: &FileDataRef, new: &FileDataRef) -> bool {
         cur_sys.get_index().borrow_mut().add_to_index(&new_game);
         views::remove_entry(&get_system_to_view(&cur_sys), &entry, false);
         let default_sort = with(|s| s.decl_index(&name).default_sort);
-        root_folder.sort(&get_sort_type_from_string(&default_sort));
+        root_folder.sort(&collection_sort_type(&name, &default_sort));
         views::on_file_changed(&root_folder, FileChangeType::FileSorted);
         if custom {
             with(|s| {
@@ -1707,7 +1729,10 @@ fn toggle_game_in_collection_now(file: &FileDataRef) {
             // I might have been playing it safe back then, but it feels unnecessary, especially given following onFileChanged to sort
             // Commenting this out for now.
             //ViewController::get()->getGameListView(systemViewToUpdate)->onFileChanged(newGame, FILE_METADATA_CHANGED);
-            root_folder.sort(&get_sort_type_from_string(&editing.decl.default_sort));
+            root_folder.sort(&collection_sort_type(
+                sys_data.get_name(),
+                &editing.decl.default_sort,
+            ));
             views::on_file_changed(
                 system_view_to_update.get_root_folder(),
                 FileChangeType::FileSorted,
@@ -1838,7 +1863,10 @@ fn toggle_game_in_collection_named_now(file: &FileDataRef, name: &str, favorites
             let new_game = FileData::new_collection(&file.get_source_file_data(), &sys_data);
             root_folder.add_child(&new_game);
             sys_data.get_index().borrow_mut().add_to_index(&new_game);
-            root_folder.sort(&get_sort_type_from_string(&collection.decl.default_sort));
+            root_folder.sort(&collection_sort_type(
+                sys_data.get_name(),
+                &collection.decl.default_sort,
+            ));
             views::on_file_changed(
                 system_view_to_update.get_root_folder(),
                 FileChangeType::FileSorted,
@@ -1985,7 +2013,7 @@ pub fn recreate_collection(sys_data: &SystemDataRef) {
     populate_entry(kind, &name, sys_decl.is_custom);
 
     let default_sort = with(|s| s.entry(kind, &name).decl.default_sort);
-    root_folder.sort(&get_sort_type_from_string(&default_sort));
+    root_folder.sort(&collection_sort_type(&name, &default_sort));
     views::on_file_changed(
         system_view_to_update.get_root_folder(),
         FileChangeType::FileSorted,
@@ -2818,7 +2846,10 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
 
     // sort before optional trimming, if collection is displayed
     if sys_data.is_enabled {
-        root_folder.sort(&get_sort_type_from_string(&sys_decl.default_sort));
+        root_folder.sort(&collection_sort_type(
+            new_sys.get_name(),
+            &sys_decl.default_sort,
+        ));
     }
 
     if sys_data.is_enabled
@@ -2898,7 +2929,10 @@ fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
             log::info!("Couldn't find game referenced at '{game_key}' for system config '{path}'");
         }
     }
-    root_folder.sort(&get_sort_type_from_string(&sys_decl.default_sort));
+    root_folder.sort(&collection_sort_type(
+        new_sys.get_name(),
+        &sys_decl.default_sort,
+    ));
     update_collection_folder_metadata(&new_sys);
     sys_data.is_populated = true;
 }
@@ -2965,7 +2999,10 @@ fn populate_dynamic_collection(
         }
     }
 
-    root_folder.sort(&get_sort_type_from_string(&sys_data.decl.default_sort));
+    root_folder.sort(&collection_sort_type(
+        new_sys.get_name(),
+        &sys_data.decl.default_sort,
+    ));
     update_collection_folder_metadata(&new_sys);
 }
 
