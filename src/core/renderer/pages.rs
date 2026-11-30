@@ -324,7 +324,7 @@ impl Recorder {
         };
         let list = &mut self.lists[self.cur];
         let before = list.cmds.len();
-        super::push_transformed::<true>(list, &open.matrix, open.scissor, cmd);
+        super::push_transformed(list, &open.matrix, open.scissor, cmd);
         if list.cmds.len() > before {
             self.pairs
                 .push(frame.map_or(NONE, |f| u32::try_from(f).unwrap_or(NONE)));

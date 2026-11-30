@@ -3610,14 +3610,16 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   12,851,888, `half/carbon slide` 25,131,430, `half/batocera slide`
   17,676,516, `half/art-book slide` 8,627,903, `half/hypermax` 21,340,205,
   `triangles` 36,198,517: the same as main within its noise.
-  `static_frame` (a frame recorded and found unchanged) 502,733 against
-  main's 498,985 measured on the same machine (+0.75 %: a branch per
-  command recorded, clip pushed and popped; the baseline's 492,741 is
-  older, main measures 490 to 499 k). A first version shared the frame's
-  vertex loop with the group's recording, which LLVM then left out of
-  line: 586 k (+18 %); the group's recording has its own instance of the
-  loop, out of the way (`push_transformed::<GROUP>`, `record_paged` and
-  `page_clip` cold).
+  `static_frame` (a frame recorded and found unchanged) 497,698 against
+  main's 496,905 built and counted on the same machine (2026-11-30, with
+  the pages drawn ahead; +0.16 %: one flag tested per command recorded,
+  clip pushed and popped, `State::paging`). A first version shared the
+  frame's vertex loop with the group's recording, which LLVM then left
+  out of line: 586 k (+18 %); `record` keeps the frame's loop as before,
+  the group's recording its own copy out of the way (`push_transformed`,
+  `record_paged` and `page_clip` cold); `push_clip` has an instance per
+  caller (one shared instance of its closure was left out of line:
+  1.5 k more).
 * **The PC** (feature `perf-stats`): `MISTERSTATION_PERF_PAGES=MS`
   simulates a page layer whose uploads take `MS` milliseconds in the SDL
   backend (`page::simulated`, the frames composed over the page by the

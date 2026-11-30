@@ -1665,6 +1665,10 @@ struct State {
     had_screen_effects: bool,
     /// Recording into an offscreen list ([`record_offscreen`]).
     offscreen: bool,
+    /// MiSTer's menu core: a camera group is recorded in page space
+    /// (`pages.recording() && !offscreen`, kept up to date by
+    /// [`sync_paging`]: one load where a frame without a group records).
+    paging: bool,
     /// The bound texture is sampled with `GL_LINEAR` both ways (only with
     /// Batocera's rendering, see [`set_texture_linear`]).
     smooth: bool,
@@ -1697,6 +1701,7 @@ thread_local! {
         screen_effects: Vec::new(),
         had_screen_effects: false,
         offscreen: false,
+        paging: false,
         smooth: false,
         pages: pages::Recorder::default(),
     });
@@ -1732,6 +1737,12 @@ impl PagesAhead {
         ready: [0; 4],
         asked: false,
     };
+}
+
+/// [`State::paging`] after a group opened or closed, or the offscreen
+/// recording started or ended.
+fn sync_paging(s: &mut State) {
+    s.paging = s.pages.recording() && !s.offscreen;
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -1807,6 +1818,7 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
         s.screen_effects.clear();
         s.had_screen_effects = false;
         s.pages.reset();
+        sync_paging(s);
     });
     PAGES_WANTED.set(false);
     PAGES_AHEAD.set(PagesAhead::NONE);
@@ -1830,6 +1842,7 @@ pub fn deinit() -> Option<Box<dyn Backend>> {
         s.prev.clear();
         s.texture = None;
         s.pages.reset();
+        sync_paging(s);
         s.backend.take()
     })
 }
@@ -1943,7 +1956,7 @@ pub fn set_matrix(m: &Transform) {
             }
         }
         // MiSTer's menu core: the camera group's page-space matrix
-        if s.pages.recording() && !s.offscreen {
+        if s.paging {
             s.pages.set_matrix(m);
         }
     });
@@ -2080,7 +2093,7 @@ pub fn set_texture_linear(linear: bool) {
 /// `Renderer::pushClipRect`. Coordinates are in screen space; the backend
 /// applies `ScreenOffset`/`ScreenRotate` when presenting.
 pub fn push_clip_rect(pos: Vec2i, size: Vec2i) {
-    push_clip(pos, size, None);
+    push_clip::<false>(pos, size, None);
 }
 
 /// Not in ES (MiSTer's menu core, see [`pages`]): [`push_clip_rect`], the
@@ -2093,10 +2106,16 @@ pub fn push_clip_rect(pos: Vec2i, size: Vec2i) {
 /// camera rounded, a pixel off where the component truncated a
 /// fraction). The frame's clip is [`push_clip_rect`]'s.
 pub fn push_clip_rect_at(pos: Vec2i, size: Vec2i, page: Vec2, page_size: Vec2i) {
-    push_clip(pos, size, Some((page, page_size)));
+    push_clip::<true>(pos, size, Some((page, page_size)));
 }
 
-fn push_clip(pos: Vec2i, size: Vec2i, page: Option<(Vec2, Vec2i)>) {
+/// [`push_clip_rect`] and [`push_clip_rect_at`]: `AT` gives each its own
+/// instance, inlined whole there (one shared instance of the state's
+/// closure was left out of line: 1.5 k more instructions for a static
+/// frame on the DE10-Nano).
+#[allow(clippy::inline_always)] // (`push_clip_rect`'s code as ES's, the group's part cold)
+#[inline(always)]
+fn push_clip<const AT: bool>(pos: Vec2i, size: Vec2i, page: Option<(Vec2, Vec2i)>) {
     with(|s| {
         let (sw, sh) = (screen_width(), screen_height());
         let mut b = Rect::new(pos.x, pos.y, size.x, size.y);
@@ -2107,7 +2126,7 @@ fn push_clip(pos: Vec2i, size: Vec2i, page: Option<(Vec2, Vec2i)>) {
             b.h = sh - b.y;
         }
         // MiSTer's menu core: the clip in the camera group's page space
-        if s.pages.recording() && !s.offscreen {
+        if s.paging {
             page_clip(s, b, page);
         }
         if let Some(top) = s.clip_stack.last() {
@@ -2183,7 +2202,7 @@ pub fn pop_clip_rect() {
         if s.clip_stack.pop().is_none() {
             log::error!("Tried to popClipRect while the stack was empty!");
         }
-        if s.pages.recording() && !s.offscreen {
+        if s.paging {
             s.pages.pop_clip();
         }
         s.scissor = scissor_of(s.clip_stack.last().copied(), s.viewport);
@@ -2392,6 +2411,7 @@ pub fn begin_page_group(spec: PageSpec) {
         let m = s.matrix;
         s.pages
             .begin(spec, &m, start, (screen_width(), screen_height()), ok);
+        sync_paging(s);
     });
 }
 
@@ -2400,6 +2420,7 @@ pub fn end_page_group() {
     with(|s| {
         let end = s.list.cmds.len();
         s.pages.end(end);
+        sync_paging(s);
     });
 }
 
@@ -2449,23 +2470,71 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
         if verts.len() < 2 || (s.backend.is_none() && !s.offscreen) {
             return;
         }
-        let cmd = Recording {
-            kind,
-            verts,
-            texture: s.texture.as_ref(),
-            src,
-            dst,
-            smooth: s.smooth,
-        };
         // MiSTer's menu core: the camera group's command in page space too
-        if s.pages.recording() && !s.offscreen {
-            record_paged(&mut s.list, &s.matrix, s.scissor, &mut s.pages, &cmd);
+        if s.paging {
+            record_paged(s, kind, verts, src, dst);
             return;
         }
         if s.scissor.is_empty() {
             return;
         }
-        push_transformed::<false>(&mut s.list, &s.matrix, s.scissor, &cmd);
+        let m = s.matrix;
+        // the vertices go straight to the frame's arena, in screen space,
+        // and their bounds are taken on the way: with plain comparisons
+        // (the bounds only matter when every coordinate is finite, where
+        // they are `f32::min` / `max`'s), and one sum telling whether
+        // every coordinate is finite (`x * 0.0` is 0 for a finite x, NaN
+        // for an infinite or NaN one), instead of `f32::min` / `max`'s NaN
+        // handling and an `is_finite` per coordinate
+        let arena = &mut s.list.verts;
+        let start = arena.len();
+        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+        let mut zero = 0.0f32;
+        arena.extend(verts.iter().map(|v| {
+            let pos = m.apply2(v.pos);
+            zero += pos.x * 0.0 + pos.y * 0.0;
+            x0 = if pos.x < x0 { pos.x } else { x0 };
+            y0 = if pos.y < y0 { pos.y } else { y0 };
+            x1 = if pos.x > x1 { pos.x } else { x1 };
+            y1 = if pos.y > y1 { pos.y } else { y1 };
+            Vertex { pos, ..*v }
+        }));
+        let finite = zero == 0.0;
+        // Bug fixed: a vertex at an infinite or NaN position (a theme's
+        // `maxLogoCount` of 0 divides the carousel's spacing by zero) or
+        // far off screen overflowed the integer bounds, which then reached
+        // the presented area (an out-of-range panic with the SDL backend).
+        // GL clips such primitives away: they are dropped, and the bounds
+        // are clamped to the scissor box before the integer conversion.
+        let (sx0, sy0) = (s.scissor.x as f32, s.scissor.y as f32);
+        let (sx1, sy1) = (sx0 + s.scissor.w as f32, sy0 + s.scissor.h as f32);
+        let (floor, ceil) = (super::math::floor, super::math::ceil);
+        let bx = (floor(x0) - 1.0).clamp(sx0, sx1) as i32;
+        let by = (floor(y0) - 1.0).clamp(sy0, sy1) as i32;
+        let bx1 = (ceil(x1) + 1.0).clamp(sx0, sx1) as i32;
+        let by1 = (ceil(y1) + 1.0).clamp(sy0, sy1) as i32;
+        let bounds = Rect::new(bx, by, bx1 - bx, by1 - by).intersect(&s.scissor);
+        if !finite || bounds.is_empty() {
+            arena.truncate(start);
+            return;
+        }
+        let span = VertexSpan {
+            start: start as u32,
+            end: arena.len() as u32,
+        };
+        let texture = s.texture.clone();
+        let tex_version = texture.as_ref().map_or(0, |t| t.version());
+        s.list.cmds.push(DrawCmd {
+            kind,
+            verts: span,
+            texture,
+            tex_version,
+            src,
+            dst,
+            clip: s.scissor,
+            bounds,
+            smooth: s.smooth,
+        });
     });
 }
 
@@ -2474,19 +2543,22 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
 /// of the way of the frames without a group.
 #[cold]
 #[inline(never)]
-fn record_paged(
-    list: &mut DisplayList,
-    m: &Transform,
-    scissor: Rect,
-    pages: &mut pages::Recorder,
-    cmd: &Recording<'_>,
-) {
+fn record_paged(s: &mut State, kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
+    let cmd = Recording {
+        kind,
+        verts,
+        texture: s.texture.as_ref(),
+        src,
+        dst,
+        smooth: s.smooth,
+    };
+    let list = &mut s.list;
     let before = list.cmds.len();
-    if !scissor.is_empty() && !pages.page_only {
-        push_transformed::<true>(list, m, scissor, cmd);
+    if !s.scissor.is_empty() && !s.pages.page_only {
+        push_transformed(list, &s.matrix, s.scissor, &cmd);
     }
     let frame = (list.cmds.len() > before).then_some(before);
-    pages.record(cmd, frame);
+    s.pages.record(&cmd, frame);
 }
 
 /// A command being recorded ([`record`]): what the frame's list and the
@@ -2504,18 +2576,12 @@ struct Recording<'a> {
 /// Appends `cmd` to `list`, its vertices transformed by `m` and its
 /// bounds clipped to `scissor` (nothing when that leaves nothing).
 ///
-/// `GROUP`: for a camera group's commands (see [`pages`]). Its own
-/// instance keeps the frame's vertex loop inlined in [`record`] alone (a
-/// loop shared with the group's recording was left out of line: 18 %
-/// more instructions for a frame recorded without a group).
-#[allow(clippy::inline_always)] // (the frame's recording loop, counted: see above)
-#[inline(always)]
-fn push_transformed<const GROUP: bool>(
-    list: &mut DisplayList,
-    m: &Transform,
-    scissor: Rect,
-    cmd: &Recording<'_>,
-) {
+/// A camera group's commands only (see [`pages`]): the frames without a
+/// group keep [`record`]'s own loop, inlined there (a loop shared with
+/// the group's recording was left out of line: 18 % more instructions
+/// for a frame recorded without a group).
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)] // (`record`'s own casts, its copy)
+fn push_transformed(list: &mut DisplayList, m: &Transform, scissor: Rect, cmd: &Recording<'_>) {
     // (a copy: the matrix stays in registers while the arena grows)
     let m = *m;
     // the vertices go straight to the frame's arena, in screen space,
@@ -2605,6 +2671,7 @@ pub fn swap_buffers() -> Swap {
             s.list = list;
             s.prev = prev;
             s.pages.next_frame();
+            sync_paging(s);
         });
         return Swap::Unchanged;
     };
@@ -2629,24 +2696,28 @@ pub fn swap_buffers() -> Swap {
     let allowed = BACKGROUND_ALLOWED.replace(false);
     // MiSTer's menu core: the camera group shown by the FPGA as a page
     // (see `pages`)
-    let (mark, lists, pairs, cur, prev_page) = with(|s| {
-        (
-            s.pages.mark,
-            std::mem::take(&mut s.pages.lists),
-            std::mem::take(&mut s.pages.pairs),
-            s.pages.cur,
-            s.pages.prev,
-        )
+    // (the lists move out only when there is a group)
+    let group = with(|s| {
+        s.pages.mark.map(|m| {
+            (
+                m,
+                std::mem::take(&mut s.pages.lists),
+                std::mem::take(&mut s.pages.pairs),
+                s.pages.cur,
+                s.pages.prev,
+            )
+        })
     });
-    let page = mark
-        .filter(|m| m.end > hidden && m.end - hidden <= list.cmds.len())
-        .map(|m| PageFrame {
+    let page = group
+        .as_ref()
+        .filter(|(m, ..)| m.end > hidden && m.end - hidden <= list.cmds.len())
+        .map(|(m, lists, pairs, cur, prev_page)| PageFrame {
             spec: m.spec,
             start: m.start.saturating_sub(hidden),
             end: m.end - hidden,
-            list: &lists[cur],
-            prev: (prev_page == Some((m.spec.key, m.spec.layout))).then(|| &lists[cur ^ 1]),
-            pairs: &pairs,
+            list: &lists[*cur],
+            prev: (*prev_page == Some((m.spec.key, m.spec.layout))).then(|| &lists[*cur ^ 1]),
+            pairs,
             hidden,
             limit: m.limit,
         });
@@ -2674,9 +2745,12 @@ pub fn swap_buffers() -> Swap {
         s.list = next;
         s.prev = list;
         s.backend = Some(backend);
-        s.pages.lists = lists;
-        s.pages.pairs = pairs;
+        if let Some((_, lists, pairs, ..)) = group {
+            s.pages.lists = lists;
+            s.pages.pairs = pairs;
+        }
         s.pages.next_frame();
+        sync_paging(s);
         s.clip_stack.clear();
         s.scissor = scissor_of(None, s.viewport);
         match s.viewport {
@@ -2780,6 +2854,7 @@ pub fn record_offscreen_into(list: &mut DisplayList, f: impl FnOnce()) {
         s.matrix = Transform::IDENTITY;
         s.scissor = Rect::new(i32::MIN / 4, i32::MIN / 4, i32::MAX / 2, i32::MAX / 2);
         s.offscreen = true;
+        sync_paging(s);
         saved
     });
     f();
@@ -2790,6 +2865,7 @@ pub fn record_offscreen_into(list: &mut DisplayList, f: impl FnOnce()) {
         s.clip_stack = saved.3;
         s.scissor = saved.4;
         s.offscreen = saved.5;
+        sync_paging(s);
         s.viewport = saved.6;
         s.user_matrix = saved.7;
         cmds
