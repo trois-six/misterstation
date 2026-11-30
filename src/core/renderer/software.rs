@@ -443,7 +443,10 @@ impl Backend for SoftwareBackend {
             .with_page(page, page_stride, copy.rects());
             if streamed {
                 let pixels = (rows * self.width) as usize;
-                job = job.streamed(self.stream.buffers(pixels));
+                job = job.streamed(
+                    self.stream.buffers(pixels),
+                    stream::fuse_candidate(list, self.width),
+                );
             }
             if pixels >= parallel && self.helper.is_none() && !self.no_helper {
                 self.helper = Helper::spawn();
@@ -464,7 +467,17 @@ impl Backend for SoftwareBackend {
                 job.capture_ns.load(Ordering::Relaxed),
                 job.copy_ns.load(Ordering::Relaxed),
             );
+            #[cfg(test)]
+            let fused = (
+                job.fused.load(Ordering::Relaxed),
+                job.from_cache.load(Ordering::Relaxed),
+            );
             self.layers.done(&pieces, capture_ns, copy_ns);
+            #[cfg(test)]
+            {
+                self.stream.fused += fused.0;
+                self.stream.from_cache += fused.1;
+            }
             if let Some(key) = list.video_key() {
                 self.key_alpha(list, key, dirty.rects());
             }
@@ -795,7 +808,11 @@ struct Painted {
 /// Clears `dirty` and replays the commands of `list` over it, the first
 /// ones taken from or saved into `cache` (the cache's rows of `t`, empty
 /// with [`Base::Draw`]) or already in the frame ([`Base::Over`]) as `base`
-/// says.
+/// says, with the first `end` commands (the whole list but for a streamed
+/// band that leaves its last layer to its copy, see `stream`: what the
+/// whole list's repaint holds before command `end`, when the commands from
+/// `end` on draw over `dirty` only a layer reading every pixel there; the
+/// pixels still black are cleared, as that layer would clear them).
 fn repaint(
     t: &mut Target<'_>,
     list: &DisplayList,
@@ -803,7 +820,12 @@ fn repaint(
     cols: &mut Columns,
     base: Base,
     cache: &mut [u32],
+    end: usize,
 ) -> Painted {
+    debug_assert!(
+        !matches!(base, Base::Capture(n) | Base::Copy(n) | Base::Over(n) if n > end),
+        "{base:?} past command {end}"
+    );
     // The dirty area is cleared to black before the commands are replayed
     // over it, except where the first command drawing a pixel writes it
     // opaque (a background, or the two backgrounds of adjacent systems
@@ -818,7 +840,7 @@ fn repaint(
     // needs the commands before the save point)
     let below = match base {
         Base::Capture(n) => n,
-        Base::Draw | Base::Copy(_) | Base::Over(_) => list.cmds().len(),
+        Base::Draw | Base::Copy(_) | Base::Over(_) => end,
     };
     let mut first = covering(list, dirty, below);
     match base {
@@ -842,7 +864,7 @@ fn repaint(
         // a later command covers the cached layers
         Base::Copy(_) => {}
     }
-    let cmds = list.cmds();
+    let cmds = &list.cmds()[..end];
     let mut i = first;
     // the first command a run of flat layers may start at
     let mut probe = first;
@@ -1235,6 +1257,9 @@ struct RenderJob<'a> {
     /// thread drawing (none otherwise).
     buffers: Mutex<[Option<&'a mut [u32]>; 2]>,
     streamed: bool,
+    /// A streamed frame's last flat layer, applied while copying the bands
+    /// it is the last layer of ([`stream::band_layer`]).
+    fuse: Option<usize>,
     /// The harness's counters ([`repaint`]'s return).
     drawn: AtomicU64,
     cleared: AtomicU64,
@@ -1242,6 +1267,10 @@ struct RenderJob<'a> {
     /// layer cache, and copying them from it ([`Painted`]).
     capture_ns: AtomicU64,
     copy_ns: AtomicU64,
+    /// Bands whose last layer was applied while copying them, and those
+    /// of them copied from the layer cache.
+    fused: AtomicU64,
+    from_cache: AtomicU64,
 }
 
 // SAFETY: the display list (`Rc` textures with `Cell` and `RefCell` state)
@@ -1268,10 +1297,13 @@ impl<'a> RenderJob<'a> {
             page_stride: 0,
             buffers: Mutex::new([None, None]),
             streamed: false,
+            fuse: None,
             drawn: AtomicU64::new(0),
             cleared: AtomicU64::new(0),
             capture_ns: AtomicU64::new(0),
             copy_ns: AtomicU64::new(0),
+            fused: AtomicU64::new(0),
+            from_cache: AtomicU64::new(0),
         }
     }
 
@@ -1288,11 +1320,13 @@ impl<'a> RenderJob<'a> {
     }
 
     /// A streamed frame (its bands without the frame): each thread draws
-    /// its bands into one of `buffers` (a band's pixels each).
-    fn streamed(mut self, buffers: [&'a mut [u32]; 2]) -> Self {
+    /// its bands into one of `buffers` (a band's pixels each); `fuse`: the
+    /// last flat layer to apply while copying ([`stream::fuse_candidate`]).
+    fn streamed(mut self, buffers: [&'a mut [u32]; 2], fuse: Option<usize>) -> Self {
         let [a, b] = buffers;
         self.buffers = Mutex::new([Some(a), Some(b)]);
         self.streamed = true;
+        self.fuse = fuse;
         self
     }
 
@@ -1332,26 +1366,59 @@ impl<'a> RenderJob<'a> {
                 None => frame,
             };
             let mut t = self.ctx.target(px, top);
-            self.draw_band(&mut t, Rect::new(0, top, self.ctx.stride, rows), cols, cache);
-            if !page.is_empty() {
-                #[cfg(feature = "perf-stats")]
-                let tm = timer_start();
-                stream::copy_band(&t, page, self.page_stride, self.copy);
-                #[cfg(feature = "perf-stats")]
-                timer_end(tm, crate::core::perf_stats::Timer::Blit);
+            let area = Rect::new(0, top, self.ctx.stride, rows);
+            // a streamed band whose last layer is left to its copy (not in
+            // a frame keeping its alpha: the flat tables store opaque
+            // pixels)
+            let last = match self.fuse {
+                Some(f) if !t.keep && !page.is_empty() => {
+                    stream::band_layer(self.list, f, self.rects, self.bases, area, t.built_mips)
+                        .map(|(layer, from_cache)| (f, layer, from_cache))
+                }
+                _ => None,
+            };
+            if !last.is_some_and(|(.., from_cache)| from_cache) {
+                let end = last.map_or(self.list.cmds().len(), |(f, ..)| f);
+                self.draw_band(&mut t, area, end, cols, cache);
             }
+            if page.is_empty() {
+                continue;
+            }
+            #[cfg(feature = "perf-stats")]
+            let tm = timer_start();
+            match last {
+                Some((_, layer, true)) => {
+                    stream::fused_from_cache(cache, &mut t, page, self.page_stride, &layer, cols);
+                    self.fused.fetch_add(1, Ordering::Relaxed);
+                    self.from_cache.fetch_add(1, Ordering::Relaxed);
+                }
+                Some((_, layer, false)) => {
+                    stream::fused_copy(&mut t, page, self.page_stride, &layer, cols);
+                    self.fused.fetch_add(1, Ordering::Relaxed);
+                }
+                None => stream::copy_band(&t, page, self.page_stride, self.copy),
+            }
+            #[cfg(feature = "perf-stats")]
+            timer_end(tm, crate::core::perf_stats::Timer::Blit);
         }
     }
 
     /// Repaints the pieces of the rectangles over a band (`area`: its
-    /// rows).
-    fn draw_band(&self, t: &mut Target<'_>, area: Rect, cols: &mut Columns, cache: &mut [u32]) {
+    /// rows) with the first `end` commands.
+    fn draw_band(
+        &self,
+        t: &mut Target<'_>,
+        area: Rect,
+        end: usize,
+        cols: &mut Columns,
+        cache: &mut [u32],
+    ) {
         for (r, &base) in self.rects.iter().zip(self.bases) {
             let area = r.intersect(&area);
             if area.is_empty() {
                 continue;
             }
-            let p = repaint(t, self.list, area, cols, base, cache);
+            let p = repaint(t, self.list, area, cols, base, cache, end);
             self.drawn.fetch_add(p.drawn, Ordering::Relaxed);
             self.cleared.fetch_add(p.cleared, Ordering::Relaxed);
             match base {
@@ -3808,6 +3875,18 @@ mod tests {
     use crate::core::math::Vec2i;
     use crate::core::renderer::{self, Geometry, Texture, TextureRef};
 
+    /// [`repaint`] of the whole list.
+    fn repaint_all(
+        t: &mut Target<'_>,
+        list: &DisplayList,
+        dirty: Rect,
+        cols: &mut Columns,
+        base: Base,
+        cache: &mut [u32],
+    ) -> Painted {
+        repaint(t, list, dirty, cols, base, cache, list.cmds().len())
+    }
+
     /// Surface keeping a copy of the frame and the dirty rectangles.
     #[derive(Default, Clone)]
     struct Probe {
@@ -4659,7 +4738,7 @@ mod tests {
             );
             let mut frame: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
             prepare_list(&list, area);
-            repaint(
+            repaint_all(
                 &mut Target::new(&mut frame, w),
                 &list,
                 area,
@@ -7230,7 +7309,7 @@ mod tests {
             let area = random_area(&mut rng, w, h);
             let mut frame: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
             prepare_list(&list, area);
-            repaint(
+            repaint_all(
                 &mut Target::new(&mut frame, w),
                 &list,
                 area,
@@ -7300,7 +7379,7 @@ mod tests {
             let base: Vec<u32> = (0..w * h).map(|_| rng.next()).collect();
             let (mut a, mut b) = (base.clone(), base);
             prepare_list(&list, area);
-            repaint(
+            repaint_all(
                 &mut Target::new(&mut a, w),
                 &list,
                 area,
@@ -8195,7 +8274,7 @@ mod tests {
                             draw(t, cmd.clip, cmd, verts, &mut cols);
                         }
                     } else {
-                        repaint(t, &list, screen, &mut cols, Base::Draw, &mut []);
+                        repaint_all(t, &list, screen, &mut cols, Base::Draw, &mut []);
                     }
                 }
                 times[k] = start.elapsed().as_secs_f64() * 1000.0 / f64::from(n.max(1));
@@ -8310,7 +8389,7 @@ mod tests {
                     diff_rects(&view, &menu, screen, &mut dirty);
                     for &r in dirty.rects() {
                         prepare_list(&menu, r);
-                        repaint(
+                        repaint_all(
                             &mut Target::new(&mut backend.frame, w),
                             &menu,
                             r,

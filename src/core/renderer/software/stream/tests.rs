@@ -181,14 +181,17 @@ impl Surface for Pages {
 /// captures, a whole-screen fade now and then and runs of a fading view
 /// (whole-screen frames, streamed); a refresh passes before two frames in
 /// three.
-fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> (u32, u32, u32) {
+fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> Counts {
     let (w, h) = (83, 57);
     let mut rng = Rng(seed);
-    let (mut shown, mut banded, mut streamed) = (0, 0, 0);
-    for &(rows, parallel) in bands {
+    let mut counts = Counts::default();
+    for (k, &(rows, parallel)) in bands.iter().enumerate() {
         let (pages, shared) = Pages::new(w, h);
         let mut backend = SoftwareBackend::new(w, h, Box::new(pages));
         backend.test_bands = Some((rows, parallel));
+        // the layer cache on every frame half of the time (the screen is
+        // too small for its rules)
+        backend.layers.force = k % 2 == 0;
         let mut base: Vec<DrawCmd> = Vec::new();
         let mut movers: Vec<DrawCmd> = Vec::new();
         let mut prev = DisplayList::new();
@@ -207,7 +210,9 @@ fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> (u32, u32, u32) 
                 movers = (0..1 + rng.below(3))
                     .map(|_| random_bounded_quad(&mut rng, w, h))
                     .collect();
-            } else if rng.below(8) != 0 {
+            } else if rng.below(8) != 0 && !(25..40).contains(&(i % 60)) {
+                // (a still view under the fade's end: the layer cache
+                // holds it)
                 for m in &mut movers {
                     match rng.below(4) {
                         0 => {
@@ -287,11 +292,24 @@ fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> (u32, u32, u32) 
             prev = list;
         }
         let s = shared.borrow();
-        shown += s.shown;
-        banded += s.banded;
-        streamed += backend.stream.streamed;
+        counts.shown += s.shown;
+        counts.banded += s.banded;
+        counts.streamed += backend.stream.streamed;
+        counts.fused += backend.stream.fused;
+        counts.from_cache += backend.stream.from_cache;
     }
-    (shown, banded, streamed)
+    counts
+}
+
+/// What [`check_pages`] saw: frames shown, copied band by band, streamed;
+/// bands whose last layer was applied while copying, from the layer cache.
+#[derive(Debug, Default)]
+struct Counts {
+    shown: u32,
+    banded: u32,
+    streamed: u32,
+    fused: u64,
+    from_cache: u64,
 }
 
 /// The page shown holds the whole frame after every frame, whether it
@@ -308,10 +326,66 @@ fn bands_copied_as_drawn_give_the_frame() {
         (16, 0),
         (57, 0),
     ];
-    let (shown, banded, streamed) = check_pages(0x5EED_BA4D, &bands, 300);
-    assert!(banded > 500, "{banded} of {shown} frames copied band by band");
-    assert!(shown - banded > 200, "{banded} of {shown} frames copied band by band");
-    assert!(streamed > 100, "{streamed} frames streamed");
+    let c = check_pages(0x5EED_BA4D, &bands, 300);
+    assert!(c.banded > 500, "{c:?}");
+    assert!(c.shown - c.banded > 200, "{c:?}");
+    assert!(c.streamed > 100, "{c:?}");
+    // a fade's bands, from the band buffers and from the layer cache
+    assert!(c.fused > 200, "{c:?}");
+    assert!(c.from_cache > 20, "{c:?}");
+}
+
+/// M9 of the performance study: under ES's view fade (a still view, a
+/// black rectangle over the screen whose alpha changes every frame), the
+/// layer cache holds the view, by its own rules, from the fade's second
+/// frame: carbon's system view at 1280x720 (the benchmark scene). Its
+/// streamed bands then go from the cache through the fade to the page,
+/// and the page holds the frame.
+#[test]
+fn the_layer_cache_holds_the_view_under_a_fade() {
+    let _lock = crate::core::test_lock::lock();
+    let (w, h) = (1280, 720);
+    let (_, view) = super::super::tests::bench_scenes()
+        .into_iter()
+        .find(|(name, _)| *name == "system view")
+        .expect("carbon's system view");
+    let cmds = view.to_draw_cmds();
+    let (pages, shared) = Pages::new(w, h);
+    let mut backend = SoftwareBackend::new(w, h, Box::new(pages));
+    let mut prev = DisplayList::new();
+    for step in 0..12u32 {
+        let mut frame = cmds.clone();
+        let mut fade = cmds[0].clone();
+        for (v, (x, y)) in fade.verts.iter_mut().zip([
+            (0.0, 0.0),
+            (0.0, h as f32),
+            (w as f32, 0.0),
+            (w as f32, h as f32),
+        ]) {
+            v.pos.x = x;
+            v.pos.y = y;
+            v.col = 20 * step + 10;
+        }
+        fade.texture = None;
+        fade.tex_version = 0;
+        (fade.src, fade.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+        fade.clip = Rect::new(0, 0, w, h);
+        fade.bounds = Rect::new(0, 0, w, h);
+        frame.push(fade);
+        let list = DisplayList::from_cmds(&frame);
+        {
+            let mut s = shared.borrow_mut();
+            s.expected = rasterize(&list, w, h);
+            s.refresh = true;
+        }
+        backend.render_list(&list, &prev, false);
+        assert!(shared.borrow().errors.is_empty(), "{:?}", shared.borrow().errors);
+        prev = list;
+    }
+    assert!(backend.layers.saves > 0, "the view is not cached");
+    assert!(backend.layers.copies > 0, "the view is not copied");
+    assert!(backend.stream.streamed >= 10, "{}", backend.stream.streamed);
+    assert!(backend.stream.from_cache > 0, "{}", backend.stream.from_cache);
 }
 
 /// Streamed frames: whole-screen frames in a row go to the page alone

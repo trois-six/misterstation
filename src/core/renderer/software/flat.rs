@@ -268,7 +268,7 @@ impl Default for Scratch {
 /// before setting up its quad: a single axis-aligned quad, its top
 /// corners alike and its bottom ones, untextured or sampling a clamped
 /// RGBA texture.
-fn candidate(cmd: &ListCmd, v: &[Vertex]) -> bool {
+pub(super) fn candidate(cmd: &ListCmd, v: &[Vertex]) -> bool {
     cmd.kind == Primitive::TriangleStrip
         && v.len() == 4
         && is_rect(v)
@@ -527,6 +527,40 @@ fn span<const K: bool>(
             lut(std::slice::from_ref(l), luts, next).apply(pixels);
         }
     }
+}
+
+/// The layer `cmd` draws over `area` when it is flat over each of its rows
+/// and covers all of it (a streamed band's last layer, applied while the
+/// band is copied, see `stream`).
+pub(super) fn whole_rows(
+    cmd: &ListCmd,
+    v: &[Vertex],
+    area: Rect,
+    built_mips: bool,
+) -> Option<FlatLayer> {
+    if !candidate(cmd, v) {
+        return None;
+    }
+    let l = classify(cmd, v, cmd.clip.intersect(&area), built_mips)??;
+    let covers =
+        l.x0 <= area.x && l.x1 >= area.x + area.w && l.y0 <= area.y && l.y1 >= area.y + area.h;
+    covers.then_some(l)
+}
+
+/// Draws `layer` over `row`, the pixels from column 0 of frame row `py`
+/// that it covers: what [`draw`] does with that layer alone (a frame that
+/// does not keep its alpha).
+pub(super) fn apply_row(layer: &FlatLayer, row: &mut [u32], py: i32, scratch: &mut Scratch) {
+    let l = Layer {
+        s: layer.source(py),
+        src: layer.src,
+        dst: layer.dst,
+    };
+    if l.identity() {
+        return;
+    }
+    let Scratch { luts, next, .. } = scratch;
+    span::<false>(row, &[l], !layer.gradient, luts, next);
 }
 
 /// The table of `stack`: one of `luts`, built over the oldest one if no

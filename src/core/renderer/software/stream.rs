@@ -46,12 +46,34 @@
 //! the frame: the frame after it, often a small change, would otherwise
 //! repaint everything.
 //!
+//! **The last layer applied while copying.** When a streamed frame's list
+//! ends, over a band's rows, with one translucent layer of one color per
+//! row across the whole width and nothing over it (ES's view fade and
+//! launch fade, the `fade` carousel style outside its logos, the
+//! screensaver's dim: [`fuse_candidate`], [`band_layer`]), the band is
+//! drawn without it and the layer is applied to each row on its way to
+//! the page ([`fused_copy`]: the row in the L1 cache, the flat layers'
+//! own kernels, `flat::apply_row`), one pass over the band less. When
+//! the layer cache holds exactly what is under the layer over the whole
+//! band (a still view under ES's fade), nothing is drawn: each row goes
+//! from the cache through the layer into the page ([`fused_from_cache`]),
+//! instead of the cache copied into the band, the layer blended over it
+//! and the band copied. Those copies are not timed as the cache's copies
+//! (`LayerCache::done`): reading the cache's rows is the copy the page
+//! needs anyway. A dedicated NEON kernel fusing the blend with the store
+//! was not written: the composition of the existing kernels on a row in
+//! the L1 cache is what it would save, unmeasured on the board.
+//!
 //! **Free when unused**: a call to the surface per drawn frame (`None`
 //! without the menu core's two pages); the band buffers (2 x 192 KB at
 //! 1920x1080) are made by the first streamed frame and freed after
 //! [`layer_cache::IDLE_FRAMES`] frames without one; no thread.
 
-use super::{DirtyRects, Rect, Target, copy_pixels, layer_cache};
+use super::flat::{self, FlatLayer};
+use super::{
+    Base, Columns, DirtyRects, DisplayList, Layer, Rect, Target, copy_pixels, covering, layer,
+    layer_cache,
+};
 
 /// A page of the display the bands of a frame are copied into as they are
 /// drawn ([`Surface::band_page`](super::Surface::band_page)).
@@ -118,6 +140,101 @@ pub(super) fn copy_band(t: &Target<'_>, page: &mut [u32], stride: usize, copy: &
     }
 }
 
+/// The command a streamed frame of `list` may leave to its bands' copies
+/// ([`band_layer`]): the last one drawing across the whole width of a
+/// `width`-pixel screen, when it is a flat layer over each row that reads
+/// what is under it (ES's view and launch fades, the `fade` carousel
+/// style, the screensaver's dim).
+pub(super) fn fuse_candidate(list: &DisplayList, width: i32) -> Option<usize> {
+    let (i, cmd) = list.cmds().iter().enumerate().rev().find(|(_, c)| {
+        let r = c.bounds.intersect(&c.clip);
+        r.x <= 0 && r.x + r.w >= width && !r.is_empty()
+    })?;
+    let verts = list.verts(cmd);
+    let r = cmd.bounds.intersect(&cmd.clip);
+    (flat::candidate(cmd, verts) && !matches!(layer(cmd, verts, r), Layer::Opaque(_))).then_some(i)
+}
+
+/// The last layer of a streamed band (rows `band`, its pieces `rects` and
+/// their `bases`) left to its copy: command `f` of `list` when it covers
+/// the band's rows as one flat layer and no later command draws there, and
+/// the commands under it are drawn (or copied from the layer cache) in the
+/// band. With `true` when the layer cache holds exactly the commands under
+/// it over the whole band: the copy reads the cache's rows, nothing is
+/// drawn.
+pub(super) fn band_layer(
+    list: &DisplayList,
+    f: usize,
+    rects: &[Rect],
+    bases: &[Base],
+    band: Rect,
+    built_mips: bool,
+) -> Option<(FlatLayer, bool)> {
+    let cmds = list.cmds();
+    // nothing over it in these rows
+    if cmds[f + 1..].iter().any(|c| {
+        let clip = c.clip.intersect(&band);
+        !clip.is_empty() && !c.bounds.intersect(&clip).is_empty()
+    }) {
+        return None;
+    }
+    let mut from_cache = true;
+    for (r, &base) in rects.iter().zip(bases) {
+        let area = r.intersect(&band);
+        if area.is_empty() {
+            continue;
+        }
+        match base {
+            Base::Draw => from_cache = false,
+            Base::Capture(n) if n <= f => from_cache = false,
+            Base::Copy(n) if n <= f => from_cache &= n == f && covering(list, area, f) < n,
+            // the cached layers include it, or the frame holds them
+            Base::Capture(_) | Base::Copy(_) | Base::Over(_) => return None,
+        }
+    }
+    let cmd = &cmds[f];
+    let layer = flat::whole_rows(cmd, list.verts(cmd), band, built_mips)?;
+    Some((layer, from_cache))
+}
+
+/// Copies band `t` (drawn without its last layer) into `page` (the same
+/// rows, `stride` pixels apart), applying `layer` to each row on the way:
+/// the whole band's rows (a streamed frame copies whole rows).
+pub(super) fn fused_copy(
+    t: &mut Target<'_>,
+    page: &mut [u32],
+    stride: usize,
+    layer: &FlatLayer,
+    cols: &mut Columns,
+) {
+    let w = t.stride as usize;
+    for (k, row) in t.px.chunks_exact_mut(w).enumerate() {
+        flat::apply_row(layer, row, t.top + k as i32, &mut cols.flat);
+        copy_pixels(&mut page[k * stride..k * stride + w], row);
+    }
+}
+
+/// [`fused_copy`] of the band whose pixels under its last layer are the
+/// layer cache's rows (`cache`, laid out as the band): each row taken from
+/// the cache into the band's first row, the layer applied there, then
+/// copied into the page.
+pub(super) fn fused_from_cache(
+    cache: &[u32],
+    t: &mut Target<'_>,
+    page: &mut [u32],
+    stride: usize,
+    layer: &FlatLayer,
+    cols: &mut Columns,
+) {
+    let w = t.stride as usize;
+    let row = &mut t.px[..w];
+    for (k, cached) in cache.chunks_exact(w).enumerate() {
+        copy_pixels(row, cached);
+        flat::apply_row(layer, row, t.top + k as i32, &mut cols.flat);
+        copy_pixels(&mut page[k * stride..k * stride + w], row);
+    }
+}
+
 /// The streamed frames' state across frames (see the module
 /// documentation).
 #[derive(Default)]
@@ -131,9 +248,14 @@ pub(super) struct Streams {
     /// Rendered frames since the last streamed one (the buffers are freed
     /// after [`layer_cache::IDLE_FRAMES`]).
     idle: u32,
-    /// Tests: frames streamed.
+    /// Tests: frames streamed, bands whose last layer was applied while
+    /// copying them, and those of them copied from the layer cache.
     #[cfg(test)]
     pub(super) streamed: u32,
+    #[cfg(test)]
+    pub(super) fused: u64,
+    #[cfg(test)]
+    pub(super) from_cache: u64,
 }
 
 impl Streams {
