@@ -14,7 +14,9 @@
 //! 3. Every file must be listed in the release's `SHA256SUMS` with its
 //!    SHA-256, and `misterstation` must be an ARM (32-bit) ELF program:
 //!    the Raspberry Pi's release, or a host build, is refused.
-//! 4. Only then is anything installed: `resources/`, `tools/`, the menu core
+//! 4. Only then is anything installed: `resources/`, `tools/`, the licences
+//!    (`LICENSE`, `LICENSES/`, the third-party notices) in `licenses/`
+//!    next to MiSTerStation, the menu core
 //!    `misterstation-menu.rbf` (when the release has one), the launcher
 //!    `mister/misterstation.sh` as `/media/fat/Scripts/misterstation.sh`,
 //!    `mister/es_systems.cfg` as `.emulationstation/es_systems.cfg` or, when
@@ -508,6 +510,11 @@ fn destination(rel: &str, setup: &ReleaseSetup, es_systems_new: &mut bool) -> Op
         _ if rel.starts_with("resources/") || rel.starts_with("tools/") => {
             Some(setup.dir.join(rel))
         }
+        // the licences, as install.sh puts them
+        "LICENSE" | "THIRD-PARTY-NOTICES.txt" | "THIRD-PARTY-NOTICES-rust-std.html" => {
+            Some(setup.dir.join("licenses").join(rel))
+        }
+        _ if rel.starts_with("LICENSES/") => Some(setup.dir.join("licenses").join(rel)),
         _ => None,
     }
 }
@@ -638,6 +645,9 @@ pub(crate) mod tests {
             ("install.sh", b"#!/bin/bash\n"),
             ("tools/convert_videos.py", b"print()\n"),
             ("misterstation-menu.rbf", b"rbf"),
+            ("LICENSE", b"MIT"),
+            ("LICENSES/FreeType.txt", b"FTL"),
+            ("THIRD-PARTY-NOTICES.txt", b"notices"),
         ]
     }
 
@@ -663,7 +673,7 @@ pub(crate) mod tests {
         let installed = install(&tarball, &s, &no()).unwrap();
         assert_eq!(installed.name, "misterstation-v9-mister");
         assert!(!installed.es_systems_new);
-        assert_eq!(installed.files, 7);
+        assert_eq!(installed.files, 10);
         assert_eq!(
             std::fs::read(s.dir.join("misterstation")).unwrap(),
             ARM_PROGRAM
@@ -676,6 +686,12 @@ pub(crate) mod tests {
         assert!(s.scripts.join("misterstation.sh").is_file());
         assert!(s.dir.join("tools/convert_videos.py").is_file());
         assert!(s.dir.join("misterstation-menu.rbf").is_file());
+        assert_eq!(
+            std::fs::read(s.dir.join("licenses/LICENSE")).unwrap(),
+            b"MIT"
+        );
+        assert!(s.dir.join("licenses/LICENSES/FreeType.txt").is_file());
+        assert!(s.dir.join("licenses/THIRD-PARTY-NOTICES.txt").is_file());
         // not installed, no staging left
         assert!(!s.dir.join("install.sh").exists());
         assert!(!s.dir.join("SHA256SUMS").exists());

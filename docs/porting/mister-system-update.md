@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:45:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T15:53:02Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -623,7 +623,9 @@ the tarball of `scripts/package-release.sh mister` (one top-level folder,
 * Unpacked to `/media/fat/misterstation/.offline-update.tmp` (the same
   file system as every destination); a failure removes it and changes
   nothing installed.
-* Installed by renames, after a `sync()`: `resources/`, `tools/`,
+* Installed by renames, after a `sync()`: `resources/`, `tools/`, the
+  licences (`LICENSE`, `LICENSES/`, the third-party notices) in
+  `licenses/` next to MiSTerStation as `install.sh` puts them,
   `misterstation-menu.rbf` when the release has one,
   `mister/misterstation.sh` as `/media/fat/Scripts/misterstation.sh`,
   `mister/es_systems.cfg` as `.emulationstation/es_systems.cfg`, or as
