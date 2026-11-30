@@ -27,6 +27,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 mod appended;
 mod background;
+pub mod blocks;
 mod box_cache;
 mod box_filter;
 mod flat;
@@ -232,6 +233,8 @@ pub struct SoftwareBackend {
     motion: half::Motion,
     /// Whole-screen frames streamed to the display's page (`stream`).
     stream: stream::Streams,
+    /// The helper populates a block for the pool ([`blocks`]).
+    warming: bool,
     /// The bottom image shown by the FPGA under the frame (MiSTer's menu
     /// core).
     bg: background::Background,
@@ -271,6 +274,7 @@ impl SoftwareBackend {
             frame_is_prev: true,
             motion: half::Motion::default(),
             stream: stream::Streams::default(),
+            warming: false,
             bg: background::Background::default(),
             #[cfg(test)]
             test_bands: None,
@@ -366,6 +370,7 @@ impl Backend for SoftwareBackend {
         // small. (`prefix` is `None` when the frame does not hold `prev`.)
         let mut split = appended::Split::default();
         let pixels: u64 = dirty.rects().iter().map(area).sum();
+        let dirty_pixels = pixels;
         let appending = prefix.filter(|&p| list.cmds().len() > p && key == prev.video_key_area());
         let over = appending.filter(|_| appended::worth(pixels));
         #[cfg(test)]
@@ -506,6 +511,7 @@ impl Backend for SoftwareBackend {
         if !half {
             self.stream.full_frame(whole, empty, streamed);
         }
+        self.warm_blocks(half, dirty_pixels);
         self.free_key_buffers(list);
         KEEP_ALPHA.set(false);
         #[cfg(feature = "perf-stats")]
@@ -567,6 +573,38 @@ impl Backend for SoftwareBackend {
 }
 
 impl SoftwareBackend {
+    /// The pool of large blocks ([`blocks`]) after a frame that repainted
+    /// `pixels` pixels (at the full size unless `half`): blocks unused for
+    /// a while are unmapped; when the frame repainted most of the screen
+    /// (a view or a menu entered, a motion's first frame) and neither the
+    /// layer cache nor the pool holds a frame-sized block, the helper
+    /// thread populates one, so that the cache's first save takes no page
+    /// fault.
+    fn warm_blocks(&mut self, half: bool, pixels: u64) {
+        blocks::expire();
+        let Some(helper) = &self.helper else {
+            return;
+        };
+        if self.warming
+            && let Some(block) = helper.warmed()
+        {
+            if let Some(block) = block {
+                blocks::give(block);
+            }
+            self.warming = false;
+        }
+        if self.warming
+            || half
+            || pixels * 2 < self.frame.len() as u64
+            || self.layers.holds_buffer()
+            || blocks::holds(self.frame.len())
+        {
+            return;
+        }
+        helper.warm(self.frame.len());
+        self.warming = true;
+    }
+
     /// MiSTer's FPGA compositor: in the parts of `rects` (just repainted,
     /// the key drawn black) the key covers, the top byte of each pixel
     /// becomes how much of the video does not show through: 255 minus the
@@ -1450,6 +1488,11 @@ struct HelperState {
     /// Drawing panicked in the helper.
     panicked: bool,
     quit: bool,
+    /// A block of this many pixels to populate for the pool between two
+    /// jobs ([`blocks::populate`]; 0: none), and the block populated.
+    warm: usize,
+    populating: bool,
+    warmed: Option<crate::core::sys::mmap::AnonMap>,
 }
 
 /// A [`RenderJob`] borrowed by the helper thread.
@@ -1493,6 +1536,20 @@ impl Helper {
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Asks the helper to populate a block of `pixels` pixels for the
+    /// pool ([`blocks`]) when it has no job; returns at once.
+    fn warm(&self, pixels: usize) {
+        self.lock().warm = pixels;
+        self.shared.cv.notify_all();
+    }
+
+    /// `Some` once the helper is done with the block asked for: the block
+    /// (`None` if it could not be mapped).
+    fn warmed(&self) -> Option<Option<crate::core::sys::mmap::AnonMap>> {
+        let mut st = self.lock();
+        (st.warm == 0 && !st.populating).then(|| st.warmed.take())
     }
 
     /// Draws `job` on both threads; returns once both are done with it.
@@ -1561,6 +1618,18 @@ fn helper_main(shared: &HelperShared) {
                 }
                 if let Some(job) = st.job.take() {
                     break job;
+                }
+                let warm = std::mem::take(&mut st.warm);
+                if warm != 0 {
+                    // (a job given meanwhile waits for the block: one is
+                    // asked for between motions)
+                    st.populating = true;
+                    drop(st);
+                    let block = blocks::populate(warm);
+                    st = lock();
+                    st.populating = false;
+                    st.warmed = block;
+                    continue;
                 }
                 st = shared
                     .cv

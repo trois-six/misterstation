@@ -69,6 +69,7 @@
 //! 1920x1080) are made by the first streamed frame and freed after
 //! [`layer_cache::IDLE_FRAMES`] frames without one; no thread.
 
+use super::blocks::Buffer;
 use super::flat::{self, FlatLayer};
 use super::{
     Base, Columns, DirtyRects, DisplayList, Layer, Rect, Target, copy_pixels, covering, layer,
@@ -244,7 +245,7 @@ pub(super) struct Streams {
     /// The frame does not hold the last frame shown: it was streamed.
     pub(super) stale: bool,
     /// The two band buffers, one after the other (empty when unused).
-    bufs: Vec<u32>,
+    bufs: Buffer,
     /// Rendered frames since the last streamed one (the buffers are freed
     /// after [`layer_cache::IDLE_FRAMES`]).
     idle: u32,
@@ -272,7 +273,7 @@ impl Streams {
     pub(super) fn buffers(&mut self, pixels: usize) -> [&mut [u32]; 2] {
         self.idle = 0;
         if self.bufs.len() != 2 * pixels {
-            self.bufs = vec![0; 2 * pixels];
+            self.bufs = Buffer::new(2 * pixels);
         }
         let (a, b) = self.bufs.split_at_mut(pixels);
         [a, b]
@@ -296,7 +297,7 @@ impl Streams {
         if !streamed && !self.bufs.is_empty() {
             self.idle += 1;
             if self.idle >= layer_cache::IDLE_FRAMES {
-                self.bufs = Vec::new();
+                self.bufs = Buffer::default();
                 self.idle = 0;
             }
         }

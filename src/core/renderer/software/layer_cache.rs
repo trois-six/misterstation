@@ -54,8 +54,12 @@
 //! drawing them and saving them. The peak of memory is the same (the
 //! buffer existed during the animation); it stays resident for [`KEEP`]
 //! after it, which the main loop's frames end (it renders at least every
-//! `SAFETY_MS` milliseconds, see `frame_elision`).
+//! `SAFETY_MS` milliseconds, see `frame_elision`). The buffer itself is
+//! a mapping of its own ([`Buffer`], `blocks`): not written by `calloc`,
+//! given back to a small pool when freed and taken again by the next
+//! cache, populated ahead by the helper thread when none is at hand.
 
+use super::blocks::Buffer;
 use super::{Base, DisplayList, ListCmd, Rect, area};
 use std::time::{Duration, Instant};
 
@@ -92,7 +96,7 @@ const ANIMATION_GAP: u32 = 3;
 #[derive(Default)]
 pub(super) struct LayerCache {
     /// The pixels, laid out as the frame; empty when unused.
-    px: Vec<u32>,
+    px: Buffer,
     /// The commands whose composition it holds (0: none).
     len: usize,
     /// The rectangles of `px` that hold it, oldest first.
@@ -129,13 +133,18 @@ impl LayerCache {
     /// Bytes held (the tests).
     #[cfg(test)]
     pub(super) fn bytes(&self) -> usize {
-        self.px.capacity() * 4
+        self.px.len() * 4
     }
 
     /// Where the buffer is (the tests: the same block, not made again).
     #[cfg(test)]
     pub(super) fn ptr(&self) -> *const u32 {
         self.px.as_ptr()
+    }
+
+    /// Whether the cache holds its buffer.
+    pub(super) fn holds_buffer(&self) -> bool {
+        !self.px.is_empty()
     }
 
     /// Drops the cached pixels' meaning (the buffer is kept until idle).
@@ -156,7 +165,7 @@ impl LayerCache {
             );
         }
         self.invalidate();
-        self.px = Vec::new();
+        self.px = Buffer::default();
         self.last_use = None;
     }
 
@@ -347,7 +356,7 @@ impl LayerCache {
         }
         if self.px.len() != pixels {
             log::debug!("Layer cache: the first {} layers", self.len);
-            self.px = vec![0; pixels];
+            self.px = Buffer::new(pixels);
         }
         &mut self.px
     }

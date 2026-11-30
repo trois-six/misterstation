@@ -550,6 +550,10 @@ impl TextureDataManager {
             if size >= max_texture {
                 size = size.saturating_sub(svg_cache::clear());
             }
+            // so do the software renderer's free large blocks (not in ES)
+            if size >= max_texture {
+                size = size.saturating_sub(crate::core::renderer::software::blocks::clear());
+            }
             size = self.evict_pass(size, max_texture, Some(protect_gen));
             // Pass 2: if still over budget, evict on-screen textures too.
             // Rare (only when the working set itself is bigger than MaxVRAM),

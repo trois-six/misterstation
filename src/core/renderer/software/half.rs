@@ -58,6 +58,7 @@
 //! [`layer_cache::IDLE_FRAMES`] rendered frames without one; the halved
 //! list holds the frame's textures only while it is drawn.
 
+use super::blocks::Buffer;
 use super::{
     BUILT_MIPS_ONLY, Bands, Base, BoxCache, DirtyRects, DisplayList, FrameBorder, ListCmd, Rect,
     RenderJob, SoftwareBackend, Surface, Swap, Vertex, area, band_rows, key_alpha_into,
@@ -126,7 +127,7 @@ pub(super) struct Motion {
     /// freed after [`layer_cache::IDLE_FRAMES`]).
     idle: u32,
     /// The half-size frame (`width / 2` x `height / 2`), empty when unused.
-    buf: Vec<u32>,
+    buf: Buffer,
     /// The frame's list with its coordinates halved, emptied after each
     /// frame (it holds references to the frame's textures).
     halved: DisplayList,
@@ -203,12 +204,12 @@ impl Motion {
     /// once unused for a while.
     fn full_frame(&mut self) {
         self.valid = false;
-        if self.buf.capacity() == 0 {
+        if self.buf.is_empty() {
             return;
         }
         self.idle += 1;
         if self.idle >= layer_cache::IDLE_FRAMES {
-            self.buf = Vec::new();
+            self.buf = Buffer::default();
             self.halved = DisplayList::new();
             self.boxes.free();
             self.idle = 0;
@@ -413,7 +414,7 @@ impl SoftwareBackend {
         let m = &mut self.motion;
         m.idle = 0;
         if m.buf.len() != (w * h) as usize {
-            m.buf = vec![0; (w * h) as usize];
+            m.buf = Buffer::new((w * h) as usize);
             m.valid = false;
         }
         if m.border != border {

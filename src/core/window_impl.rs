@@ -150,6 +150,9 @@ pub fn deinit() {
         gui.borrow_mut().on_hide();
     }
     resource_manager::unload_all();
+    // the software renderer's free large blocks go back to the system
+    // while a game runs (not in ES)
+    crate::core::renderer::software::blocks::clear();
 }
 
 /// `Window::input`.

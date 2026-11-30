@@ -13,7 +13,7 @@
 
 use std::fs::File;
 use std::io;
-use std::os::fd::{AsFd, AsRawFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd};
 use std::path::Path;
 use std::ptr::NonNull;
 
@@ -25,9 +25,10 @@ struct Mapping {
 }
 
 impl Mapping {
-    /// `mmap(NULL, len, prot, flags, fd, offset)`.
+    /// `mmap(NULL, len, prot, flags, fd, offset)` (`fd` -1 without one:
+    /// an anonymous mapping).
     fn new(
-        fd: impl AsFd,
+        fd: Option<BorrowedFd<'_>>,
         len: usize,
         offset: u64,
         prot: libc::c_int,
@@ -46,7 +47,7 @@ impl Mapping {
                 len,
                 prot,
                 flags,
-                fd.as_fd().as_raw_fd(),
+                fd.map_or(-1, |fd| fd.as_raw_fd()),
                 offset,
             )
         };
@@ -55,6 +56,24 @@ impl Mapping {
         }
         let ptr = NonNull::new(ptr.cast::<u8>()).ok_or_else(|| io::Error::other("mmap: NULL"))?;
         Ok(Self { ptr, len })
+    }
+
+    /// The mapped bytes (a readable mapping).
+    fn bytes(&self) -> &[u8] {
+        // SAFETY: `len` readable bytes are mapped at `ptr` while `self`
+        // lives; `&self` gives no `&mut` to them meanwhile (a private
+        // read-only file mapping: see the module docs for files changed by
+        // other programs).
+        unsafe { std::slice::from_raw_parts(self.ptr.as_ptr(), self.len) }
+    }
+
+    /// The mapped bytes, to write (a writable mapping).
+    fn bytes_mut(&mut self) -> &mut [u8] {
+        // SAFETY: `len` bytes are mapped at `ptr` while `self` lives, and
+        // `&mut self` makes this the only reference to them in the program
+        // (a device's other users are outside it); the callers map them
+        // writable.
+        unsafe { std::slice::from_raw_parts_mut(self.ptr.as_ptr(), self.len) }
     }
 }
 
@@ -81,15 +100,19 @@ pub struct Mmap(Mapping);
 impl Mmap {
     /// Maps the `len` first bytes of `file` (`len > 0`).
     pub fn map(file: &File, len: usize) -> io::Result<Self> {
-        Mapping::new(file, len, 0, libc::PROT_READ, libc::MAP_PRIVATE).map(Self)
+        Mapping::new(
+            Some(file.as_fd()),
+            len,
+            0,
+            libc::PROT_READ,
+            libc::MAP_PRIVATE,
+        )
+        .map(Self)
     }
 
     /// The mapped bytes.
     pub fn as_slice(&self) -> &[u8] {
-        // SAFETY: `len` readable bytes are mapped at `ptr` while `self`
-        // lives; nothing writes to a private read-only mapping (see the
-        // module docs for files changed by other programs).
-        unsafe { std::slice::from_raw_parts(self.0.ptr.as_ptr(), self.0.len) }
+        self.0.bytes()
     }
 }
 
@@ -109,7 +132,8 @@ impl DeviceMap {
         } else {
             libc::PROT_READ
         };
-        Mapping::new(fd, len, offset, prot, libc::MAP_SHARED).map(|map| Self { map, writable })
+        Mapping::new(Some(fd.as_fd()), len, offset, prot, libc::MAP_SHARED)
+            .map(|map| Self { map, writable })
     }
 
     /// The mapping's length.
@@ -127,10 +151,7 @@ impl DeviceMap {
     /// mapping.
     pub fn as_mut_slice(&mut self) -> &mut [u8] {
         assert!(self.writable, "DeviceMap: read-only mapping");
-        // SAFETY: `len` writable bytes are mapped at `ptr` while `self`
-        // lives, and `&mut self` makes this the only reference to them in
-        // the program (the device's other users are outside it).
-        unsafe { std::slice::from_raw_parts_mut(self.map.ptr.as_ptr(), self.map.len) }
+        self.map.bytes_mut()
     }
 
     /// One byte at `offset`, read as the device holds it now (a volatile
@@ -205,6 +226,75 @@ impl DeviceMap {
     }
 }
 
+/// Memory of this process taken from the kernel directly (an anonymous
+/// private mapping): its pages read as zeros and are given (zeroed) by the
+/// kernel at their first touch, or all at once ahead of it
+/// ([`populate`](Self::populate)); unmapped on drop. For the large
+/// buffers of the software renderer (see `renderer::software::blocks`),
+/// which the C library's `calloc` would write once more after the kernel
+/// zeroed them (zig's musl on the DE10-Nano).
+#[derive(Debug)]
+pub struct AnonMap(Mapping);
+
+impl AnonMap {
+    /// `len` bytes (`len > 0`), rounded up to whole pages by the kernel.
+    pub fn new(len: usize) -> io::Result<Self> {
+        Mapping::new(
+            None,
+            len,
+            0,
+            libc::PROT_READ | libc::PROT_WRITE,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+        )
+        .map(Self)
+    }
+
+    /// The mapping's length.
+    pub fn len(&self) -> usize {
+        self.0.len
+    }
+
+    /// Always false: an empty mapping cannot be made.
+    pub fn is_empty(&self) -> bool {
+        false
+    }
+
+    /// The memory, to read.
+    pub fn as_slice(&self) -> &[u8] {
+        self.0.bytes()
+    }
+
+    /// The memory, to read and write.
+    pub fn as_mut_slice(&mut self) -> &mut [u8] {
+        self.0.bytes_mut()
+    }
+
+    /// Makes every page present and writable now
+    /// (`madvise(MADV_POPULATE_WRITE)`, Linux 5.14): the faults the first
+    /// writes would take, taken here at once (on a thread that is not
+    /// drawing). The pages keep what they hold. Fails on older kernels
+    /// (`EINVAL`), the pages then come at their first touch.
+    pub fn populate(&self) -> io::Result<()> {
+        // SAFETY: `madvise` on exactly this mapping; `MADV_POPULATE_WRITE`
+        // only faults its pages in (as writes would, without changing
+        // their contents: no Rust reference sees a difference) or fails.
+        // Neither std nor rustix has a safe form (rustix's `madvise` is an
+        // `unsafe fn` too).
+        let r = unsafe {
+            libc::madvise(
+                self.0.ptr.as_ptr().cast(),
+                self.0.len,
+                libc::MADV_POPULATE_WRITE,
+            )
+        };
+        if r == 0 {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+}
+
 /// A file's bytes: read into memory when the file is at most `map_above`
 /// bytes, mapped otherwise (see the module docs).
 #[derive(Debug)]
@@ -249,6 +339,19 @@ impl AsRef<[u8]> for FileBytes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Anonymous memory reads as zeros, holds what is written, and is
+    /// populated without a change (Linux 5.14 or later).
+    #[test]
+    fn anonymous_mappings() {
+        let mut m = AnonMap::new(10_000).unwrap();
+        assert_eq!(m.len(), 10_000);
+        assert!(m.as_slice().iter().all(|&b| b == 0));
+        m.as_mut_slice()[9_999] = 7;
+        m.populate().unwrap();
+        assert_eq!(m.as_slice()[9_999], 7);
+        assert!(AnonMap::new(0).is_err());
+    }
 
     #[test]
     fn small_files_are_read_large_ones_mapped() {

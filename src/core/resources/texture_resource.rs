@@ -974,7 +974,9 @@ pub fn get_total_mem_usage() -> usize {
     // Animated images' files and buffers (batocera themes; 0 otherwise)
     total += ANIMATION_BYTES.with(Cell::get);
     // The resident resource SVG rasters (not in ES)
-    total + svg_cache::mem_usage()
+    total += svg_cache::mem_usage();
+    // The software renderer's free large blocks (not in ES)
+    total + crate::core::renderer::software::blocks::pooled_bytes()
 }
 
 impl IReloadable for TextureResource {
