@@ -313,6 +313,30 @@ impl Blitter {
         self.line_length * self.placement.fb_height.max(0) as usize
     }
 
+    /// Where a `width` x `height` frame lies in the framebuffer when it is
+    /// copied as is (32-bit pixels passed through, no rotation, no screen
+    /// effect, the whole screen inside the visible window): the byte
+    /// offset of its first pixel and the pixels from a row to the next.
+    /// `None` otherwise ([`blit`](Self::blit) converts, turns or clips).
+    pub fn plain_origin(&self, width: i32, height: i32) -> Option<(usize, usize)> {
+        let p = &self.placement;
+        let (ox, oy) = (p.screen_offset_x, p.screen_offset_y);
+        let fits = ox >= 0
+            && oy >= 0
+            && ox + width <= p.window_width.min(p.fb_width)
+            && oy + height <= p.window_height.min(p.fb_height);
+        let plain = self.converter == Converter::Copy32
+            && p.screen_rotate == 0
+            && self.effects.is_empty()
+            && self.line_length.is_multiple_of(4);
+        (fits && plain).then(|| {
+            (
+                oy as usize * self.line_length + ox as usize * 4,
+                self.line_length / 4,
+            )
+        })
+    }
+
     /// Fills the visible framebuffer with black.
     pub fn clear(&mut self, dst: &mut [u8]) {
         let w = self.placement.fb_width.max(0) as usize;
@@ -714,6 +738,24 @@ impl PageFlip {
         NextPage::Single
     }
 
+    /// The page the next frame goes to when the core no longer reads it,
+    /// without waiting (the frame's bands are copied into it as they are
+    /// drawn, see `renderer::software::stream`): `None` when Main does not
+    /// show the framebuffer or the core has not applied the last table
+    /// yet ([`next`](Self::next) then decides, after the frame is drawn).
+    pub(crate) fn ready(&mut self, core: &mut dyn FlipCore) -> Option<usize> {
+        let s = core.state();
+        self.hidden = !s.shown;
+        if !s.shown || !s.applied {
+            return None;
+        }
+        if self.stalled {
+            log::info!("MiSTer compositor: the core applies the tables again");
+            self.stalled = false;
+        }
+        Some(1 - self.front)
+    }
+
     /// The rectangles (screen coordinates) to copy into `page` for a
     /// frame that changed `rects`; `screen` is the whole frame.
     pub(crate) fn plan(&self, page: usize, rects: &[Rect], screen: Rect) -> DirtyRects {
@@ -850,6 +892,9 @@ mod device {
         /// The half-size motion frames on those pages (P1080-6), when the
         /// screen is the whole framebuffer.
         half: Option<HalfPages>,
+        /// The page the frame being drawn is copied into band by band
+        /// ([`Surface::band_page`]).
+        banded: Option<usize>,
         _console: Option<ConsoleGuard>,
     }
 
@@ -1013,6 +1058,56 @@ mod device {
                     blit_start.elapsed().as_nanos() as u64,
                 );
             }
+        }
+
+        /// With two pages, the page the core no longer reads
+        /// ([`PageFlip::ready`], no wait) when the frame is copied as is
+        /// ([`Blitter::plain_origin`]): the frame's bands go into it with
+        /// what it misses ([`PageFlip::plan`]).
+        fn band_page(
+            &mut self,
+            width: i32,
+            height: i32,
+            rects: &[Rect],
+        ) -> Option<crate::core::renderer::software::BandPage<'_>> {
+            let flip = self.flip.as_mut()?;
+            if !compositor::pages_in_use() {
+                return None;
+            }
+            let (offset, stride) = self.blitter.plain_origin(width, height)?;
+            let page = flip.ready(&mut CoreFlip { fd: &self.fd })?;
+            let copy = flip.plan(page, rects, Rect::new(0, 0, width, height));
+            let size = self.blitter.memory_size();
+            let dst = &mut visible(&mut self.map, self.origin + page * size, size)[offset..];
+            let n = dst.len() / 4 * 4;
+            let px = bytemuck::try_cast_slice_mut(&mut dst[..n]).ok()?;
+            let band_page = crate::core::renderer::software::BandPage::new(
+                px,
+                stride,
+                width,
+                height,
+                copy.rects(),
+            )?;
+            self.banded = Some(page);
+            Some(band_page)
+        }
+
+        /// The page [`band_page`](Self::band_page) gave holds the frame:
+        /// the table moves the UI there at the end of the frame, paced as
+        /// the frames [`present_rects`](Self::present_rects) flips.
+        fn band_page_done(&mut self, rects: &[Rect]) {
+            let Some(page) = self.banded.take() else {
+                return;
+            };
+            if let Some(flip) = &mut self.flip {
+                flip.presented(page, rects);
+            }
+            if compositor::pages_in_use() {
+                compositor::show_page(page);
+            }
+            // shown at a blank, and the next frame waits for it
+            self.synced = true;
+            self.pace(true, std::time::Duration::ZERO);
         }
 
         fn synced(&self) -> bool {
@@ -1234,6 +1329,7 @@ mod device {
             half: two_pages
                 .then(|| HalfPages::new(format, fix.line_length as usize, &placement))
                 .flatten(),
+            banded: None,
             _console: console,
         };
         log::info!("Created window successfully.");
@@ -1712,6 +1808,68 @@ mod tests {
             (0x8000u16 | 2 << 10 | 6 << 5 | 10).to_ne_bytes()
         );
         assert_eq!(convert(PixelFormat::RGB888, p), [0x56, 0x34, 0x12]);
+    }
+
+    /// A frame's bands go into the page the core left, without a wait:
+    /// none while the core has not applied the last table or Main hides
+    /// the framebuffer (the frame then waits after it is drawn).
+    #[test]
+    fn a_page_is_ready_for_the_bands_only_once_the_core_left_it() {
+        let mut f = PageFlip::default();
+        let mut core = FakeCore::applying();
+        assert_eq!(f.ready(&mut core), Some(1));
+        f.presented(1, &[]);
+        assert_eq!(f.ready(&mut core), Some(0));
+        let mut late = FakeCore {
+            applied_after: Some(1),
+            ..FakeCore::default()
+        };
+        assert_eq!(f.ready(&mut late), None);
+        assert_eq!(late.waits, 0, "no wait");
+        let mut hidden = FakeCore {
+            hidden: true,
+            ..FakeCore::applying()
+        };
+        assert_eq!(f.ready(&mut hidden), None);
+        assert!(f.hidden);
+        // a stalled core applying again: the pages are back
+        f.stalled = true;
+        assert_eq!(f.ready(&mut core), Some(0));
+        assert!(!f.stalled && !f.hidden);
+    }
+
+    /// The frame is copied as is only at 32 bits passed through, without
+    /// rotation or screen effect, inside the window.
+    #[test]
+    fn plain_origin_of_the_frame() {
+        let line = 120 * 4;
+        let at = |format: PixelFormat, p: Placement, w: i32, h: i32| {
+            Blitter::new(format, line, p).unwrap().plain_origin(w, h)
+        };
+        let p = placement((120, 80), (120, 80), (0, 0), 0);
+        assert_eq!(at(PixelFormat::XRGB8888, p, 120, 80), Some((0, 120)));
+        assert_eq!(at(PixelFormat::ARGB8888, p, 120, 80), Some((0, 120)));
+        let p = placement((120, 80), (110, 80), (7, 3), 0);
+        assert_eq!(
+            at(PixelFormat::XRGB8888, p, 100, 70),
+            Some((3 * line + 7 * 4, 120))
+        );
+        // past the window, turned, converted
+        assert_eq!(at(PixelFormat::XRGB8888, p, 104, 70), None);
+        assert_eq!(at(PixelFormat::XRGB8888, p, 100, 78), None);
+        let p = placement((120, 80), (120, 80), (0, 0), 2);
+        assert_eq!(at(PixelFormat::XRGB8888, p, 120, 80), None);
+        let p = placement((120, 80), (120, 80), (0, 0), 0);
+        assert_eq!(at(PixelFormat::ABGR8888, p, 120, 80), None);
+        assert_eq!(at(PixelFormat::RGB565, p, 120, 80), None);
+        // a screen effect is applied by the blit
+        let mut b = Blitter::new(PixelFormat::XRGB8888, line, p).unwrap();
+        b.set_screen_effects(&[ScreenEffectRegion {
+            rect: Rect::new(0, 0, 10, 10),
+            effect: crate::core::renderer::effects::ScreenEffect::Grayscale { colorize: 0 },
+            screen_height: 80,
+        }]);
+        assert_eq!(b.plain_origin(120, 80), None);
     }
 
     #[test]

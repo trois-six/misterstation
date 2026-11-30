@@ -36,6 +36,7 @@ mod layer_cache;
 mod linear;
 mod simd;
 mod source_cache;
+mod stream;
 mod triangle;
 #[cfg(feature = "perf-stats")]
 use crate::core::perf_stats::{self, Timer};
@@ -43,6 +44,7 @@ use box_cache::BoxCache;
 use layer_cache::{LayerCache, Pieces};
 pub(crate) use simd::{copy_pixels, copy_to_device};
 use source_cache::SourceCache;
+pub use stream::BandPage;
 
 #[cfg(feature = "perf-stats")]
 thread_local! {
@@ -91,6 +93,24 @@ pub trait Surface {
     ) {
         let _ = rects;
         self.present(frame, width, height, bounds);
+    }
+
+    /// The page the bands of the next frame, `width` x `height` and
+    /// changing `rects`, can be copied into as they are drawn, by the
+    /// threads drawing them (MiSTer's two UI pages, when the core no
+    /// longer reads the hidden one, see `stream`); shown by
+    /// [`band_page_done`](Self::band_page_done) once the frame is in it.
+    /// `None` (the default): the frame is presented after it is drawn.
+    fn band_page(&mut self, width: i32, height: i32, rects: &[Rect]) -> Option<BandPage<'_>> {
+        let _ = (width, height, rects);
+        None
+    }
+
+    /// The frame changing `rects` that [`band_page`](Self::band_page)
+    /// gave the page for is in it: shown as
+    /// [`present_rects`](Self::present_rects) shows a frame.
+    fn band_page_done(&mut self, rects: &[Rect]) {
+        let _ = rects;
     }
 
     /// The screen effects to fold into the next presents (batocera
@@ -368,6 +388,21 @@ impl Backend for SoftwareBackend {
             let (rows, parallel) = (band_rows(self.width), parallel_pixels());
             #[cfg(test)]
             let (rows, parallel) = self.test_bands.unwrap_or((rows, parallel));
+            // the page each band is copied into once drawn (`stream`): not
+            // when the video key's pass or the screen effects change the
+            // frame after its bands
+            let page = if list.video_key().is_none() && self.effects.is_empty() {
+                self.surface
+                    .band_page(self.width, self.height, dirty.rects())
+            } else {
+                None
+            };
+            let paged = page.is_some();
+            let (page, page_stride, copy) = match page {
+                Some(page) => page.into_parts(),
+                None => (&mut [][..], 0, DirtyRects::default()),
+            };
+            // (the rows the page misses are bands too, copied as they are)
             let job = RenderJob::new(
                 list,
                 pieces.rects(),
@@ -376,11 +411,12 @@ impl Backend for SoftwareBackend {
                     &mut self.frame,
                     cache,
                     self.width,
-                    bounds,
+                    bounds.union(&copy.bounds()),
                     rows,
                     (&self.sources, None),
                 ),
-            );
+            )
+            .with_page(page, page_stride, copy.rects());
             if pixels >= parallel && self.helper.is_none() && !self.no_helper {
                 self.helper = Helper::spawn();
                 self.no_helper = self.helper.is_none();
@@ -404,7 +440,9 @@ impl Backend for SoftwareBackend {
             if let Some(key) = list.video_key() {
                 self.key_alpha(list, key, dirty.rects());
             }
-            if self.effects.is_empty() || self.surface_fuses {
+            if paged {
+                self.surface.band_page_done(dirty.rects());
+            } else if self.effects.is_empty() || self.surface_fuses {
                 self.surface.present_rects(
                     &self.frame,
                     self.width,
@@ -1002,16 +1040,28 @@ fn perf_knob(name: &'static str, default: u64) -> u64 {
 }
 
 /// The rows of a repaint cut into bands, handed out top to bottom, each
-/// one a [`Target`] of its own rows (disjoint slices of the frame) with
-/// the same rows of the layer cache (empty without one).
+/// one a [`Band`] of its own rows: disjoint slices of the frame, of the
+/// layer cache (empty without one) and of the page the bands are copied
+/// into (empty without one).
 struct Bands<'a> {
     /// The rows not handed out yet, from `top` to `end`.
     rest: &'a mut [u32],
     /// The same rows of the layer cache (empty without one).
     cache: &'a mut [u32],
+    /// The same rows of the display's page ([`stream::BandPage`]), a row
+    /// every `page_stride` pixels (empty without one).
+    page: &'a mut [u32],
+    page_stride: usize,
     top: i32,
     end: i32,
     rows: i32,
+    /// What the bands' targets share.
+    ctx: BandCtx<'a>,
+}
+
+/// What the targets of a repaint's bands share.
+#[derive(Clone, Copy)]
+struct BandCtx<'a> {
     stride: i32,
     /// [`Target::built_mips`] of the bands (read on the main thread, which
     /// builds the job; the helper draws bands too).
@@ -1023,6 +1073,45 @@ struct Bands<'a> {
     /// [`Target::keep`] of the bands (read on the main thread, as
     /// `built_mips`).
     keep: bool,
+}
+
+impl<'a> BandCtx<'a> {
+    /// The target of a band: `px` holds its rows from frame row `top`.
+    fn target<'b>(&self, px: &'b mut [u32], top: i32) -> Target<'b>
+    where
+        'a: 'b,
+    {
+        Target {
+            px,
+            stride: self.stride,
+            width: self.stride,
+            top,
+            prepare: false,
+            built_mips: self.built_mips,
+            sources: Some(self.sources),
+            boxes: self.boxes,
+            keep: self.keep,
+        }
+    }
+}
+
+/// A band of rows: `rows` rows from frame row `top`, with its slices of
+/// the frame, of the layer cache and of the page (empty without them).
+struct Band<'a> {
+    top: i32,
+    rows: i32,
+    frame: &'a mut [u32],
+    cache: &'a mut [u32],
+    page: &'a mut [u32],
+}
+
+/// The first `n` pixels of `rest` (all of them when fewer), the rest left
+/// in it.
+fn take_rows<'a>(rest: &mut &'a mut [u32], n: usize) -> &'a mut [u32] {
+    let all = std::mem::take(rest);
+    let (head, tail) = all.split_at_mut(n.min(all.len()));
+    *rest = tail;
+    head
 }
 
 impl<'a> Bands<'a> {
@@ -1048,46 +1137,50 @@ impl<'a> Bands<'a> {
         Self {
             rest: &mut frame[range],
             cache,
+            page: &mut [],
+            page_stride: 0,
             top,
             end,
             rows,
-            stride,
-            built_mips: BUILT_MIPS_ONLY.get(),
-            sources,
-            boxes,
-            keep: KEEP_ALPHA.get(),
+            ctx: BandCtx {
+                stride,
+                built_mips: BUILT_MIPS_ONLY.get(),
+                sources,
+                boxes,
+                keep: KEEP_ALPHA.get(),
+            },
         }
     }
 
-    fn next(&mut self) -> Option<(Target<'a>, &'a mut [u32])> {
+    /// The bands are also copied into `page`: the screen's rows from the
+    /// first, a row every `stride` pixels ([`stream::BandPage`]).
+    fn with_page(&mut self, page: &'a mut [u32], stride: usize) {
+        let start = (self.top.max(0) as usize * stride).min(page.len());
+        self.page = &mut page[start..];
+        self.page_stride = stride;
+    }
+
+    fn next(&mut self) -> Option<Band<'a>> {
         if self.top >= self.end {
             return None;
         }
         let h = self.rows.min(self.end - self.top);
-        let n = (h * self.stride) as usize;
-        let (band, rest) = std::mem::take(&mut self.rest).split_at_mut(n);
-        self.rest = rest;
-        let cache = std::mem::take(&mut self.cache);
-        let (cache_band, cache_rest) = cache.split_at_mut(n.min(cache.len()));
-        self.cache = cache_rest;
-        let t = Target {
-            px: band,
-            stride: self.stride,
-            width: self.stride,
+        let n = (h * self.ctx.stride) as usize;
+        let band = Band {
             top: self.top,
-            prepare: false,
-            built_mips: self.built_mips,
-            sources: Some(self.sources),
-            boxes: self.boxes,
-            keep: self.keep,
+            rows: h,
+            frame: take_rows(&mut self.rest, n),
+            cache: take_rows(&mut self.cache, n),
+            page: take_rows(&mut self.page, h as usize * self.page_stride),
         };
         self.top += h;
-        Some((t, cache_band))
+        Some(band)
     }
 }
 
 /// One frame's repaint: the dirty rectangles of `list`, drawn band by band
-/// by every thread calling [`run`](Self::run).
+/// by every thread calling [`run`](Self::run), each band copied into the
+/// display's page when there is one ([`stream`]).
 struct RenderJob<'a> {
     list: &'a DisplayList,
     rects: &'a [Rect],
@@ -1095,6 +1188,10 @@ struct RenderJob<'a> {
     /// them).
     bases: &'a [Base],
     bands: Mutex<Bands<'a>>,
+    ctx: BandCtx<'a>,
+    /// The rectangles each band copies into the page (its part of them).
+    copy: &'a [Rect],
+    page_stride: usize,
     /// The harness's counters ([`repaint`]'s return).
     drawn: AtomicU64,
     cleared: AtomicU64,
@@ -1122,12 +1219,27 @@ impl<'a> RenderJob<'a> {
             list,
             rects,
             bases,
+            ctx: bands.ctx,
             bands: Mutex::new(bands),
+            copy: &[],
+            page_stride: 0,
             drawn: AtomicU64::new(0),
             cleared: AtomicU64::new(0),
             capture_ns: AtomicU64::new(0),
             copy_ns: AtomicU64::new(0),
         }
+    }
+
+    /// Each band is copied into `page` once drawn, by the thread that drew
+    /// it: its part of `copy` ([`stream::BandPage`]).
+    fn with_page(mut self, page: &'a mut [u32], stride: usize, copy: &'a [Rect]) -> Self {
+        self.bands
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .with_page(page, stride);
+        self.copy = copy;
+        self.page_stride = stride;
+        self
     }
 
     /// Draws bands until none is left.
@@ -1138,25 +1250,46 @@ impl<'a> RenderJob<'a> {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .next();
-            let Some((mut t, cache)) = band else {
+            let Some(Band {
+                top,
+                rows,
+                frame,
+                cache,
+                page,
+            }) = band
+            else {
                 break;
             };
-            let rows = Rect::new(0, t.top, t.stride, t.px.len() as i32 / t.stride.max(1));
-            for (r, &base) in self.rects.iter().zip(self.bases) {
-                let area = r.intersect(&rows);
-                if !area.is_empty() {
-                    let p = repaint(&mut t, self.list, area, cols, base, cache);
-                    self.drawn.fetch_add(p.drawn, Ordering::Relaxed);
-                    self.cleared.fetch_add(p.cleared, Ordering::Relaxed);
-                    match base {
-                        Base::Draw | Base::Over(_) => {}
-                        Base::Capture(_) => {
-                            self.capture_ns.fetch_add(p.base_ns, Ordering::Relaxed);
-                        }
-                        Base::Copy(_) => {
-                            self.copy_ns.fetch_add(p.base_ns, Ordering::Relaxed);
-                        }
-                    }
+            let mut t = self.ctx.target(frame, top);
+            self.draw_band(&mut t, Rect::new(0, top, self.ctx.stride, rows), cols, cache);
+            if !page.is_empty() {
+                #[cfg(feature = "perf-stats")]
+                let tm = timer_start();
+                stream::copy_band(&t, page, self.page_stride, self.copy);
+                #[cfg(feature = "perf-stats")]
+                timer_end(tm, crate::core::perf_stats::Timer::Blit);
+            }
+        }
+    }
+
+    /// Repaints the pieces of the rectangles over a band (`area`: its
+    /// rows).
+    fn draw_band(&self, t: &mut Target<'_>, area: Rect, cols: &mut Columns, cache: &mut [u32]) {
+        for (r, &base) in self.rects.iter().zip(self.bases) {
+            let area = r.intersect(&area);
+            if area.is_empty() {
+                continue;
+            }
+            let p = repaint(t, self.list, area, cols, base, cache);
+            self.drawn.fetch_add(p.drawn, Ordering::Relaxed);
+            self.cleared.fetch_add(p.cleared, Ordering::Relaxed);
+            match base {
+                Base::Draw | Base::Over(_) => {}
+                Base::Capture(_) => {
+                    self.capture_ns.fetch_add(p.base_ns, Ordering::Relaxed);
+                }
+                Base::Copy(_) => {
+                    self.copy_ns.fetch_add(p.base_ns, Ordering::Relaxed);
                 }
             }
         }
@@ -4715,23 +4848,23 @@ mod tests {
     }
 
     /// xorshift64*: reproducible random quads.
-    struct Rng(u64);
+    pub(super) struct Rng(pub(super) u64);
 
     impl Rng {
-        fn next(&mut self) -> u32 {
+        pub(super) fn next(&mut self) -> u32 {
             self.0 ^= self.0 >> 12;
             self.0 ^= self.0 << 25;
             self.0 ^= self.0 >> 27;
             (self.0.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 32) as u32
         }
 
-        fn below(&mut self, n: u32) -> u32 {
+        pub(super) fn below(&mut self, n: u32) -> u32 {
             self.next() % n
         }
 
         /// A coordinate in `[lo, hi)`, integral half of the time, in
         /// quarters a quarter of the time.
-        fn coord(&mut self, lo: f32, hi: f32) -> f32 {
+        pub(super) fn coord(&mut self, lo: f32, hi: f32) -> f32 {
             let x = lo + (hi - lo) * (self.next() as f32 / u32::MAX as f32);
             match self.below(4) {
                 0 | 1 => x.floor(),
@@ -4875,7 +5008,7 @@ mod tests {
 
     /// The bounds the renderer records for `cmd` (`renderer::record`): its
     /// vertices' box grown by a pixel, clipped.
-    fn random_bounds(cmd: &DrawCmd) -> Rect {
+    pub(super) fn random_bounds(cmd: &DrawCmd) -> Rect {
         let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
         for v in &cmd.verts {
             x0 = x0.min(v.pos.x);
@@ -4888,7 +5021,7 @@ mod tests {
     }
 
     /// [`random_quad`] with the bounds the renderer would record.
-    fn random_bounded_quad(rng: &mut Rng, w: i32, h: i32) -> DrawCmd {
+    pub(super) fn random_bounded_quad(rng: &mut Rng, w: i32, h: i32) -> DrawCmd {
         let mut cmd = random_quad(rng, w, h);
         cmd.bounds = random_bounds(&cmd);
         cmd
@@ -5475,7 +5608,7 @@ mod tests {
     /// A random layer under the others: often a quad covering the
     /// screen (or the clip) with an opaque color or texture, the case
     /// where the clear is skipped.
-    fn random_background(rng: &mut Rng, w: i32, h: i32) -> DrawCmd {
+    pub(super) fn random_background(rng: &mut Rng, w: i32, h: i32) -> DrawCmd {
         let mut cmd = random_quad(rng, w, h);
         if rng.below(4) != 0 {
             let (x0, y0) = (-rng.coord(0.0, 0.6), -rng.coord(0.0, 0.6));
@@ -5678,7 +5811,7 @@ mod tests {
 
     /// Makes a quad a rotated one (drawn by `triangle`): its third vertex
     /// moved off the axis.
-    fn tilt(cmd: &mut DrawCmd, d: f32) {
+    pub(super) fn tilt(cmd: &mut DrawCmd, d: f32) {
         cmd.verts[2].pos.y += d;
         cmd.bounds = random_bounds(cmd);
     }
