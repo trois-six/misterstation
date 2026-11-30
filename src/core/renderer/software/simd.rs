@@ -125,7 +125,7 @@ pub(super) fn tint_scalar(buf: &mut [u32], k: u32) {
 /// bytes per NEON store pair with the source preloaded ahead, about 1.5
 /// times `copy_from_slice` there (measured: 760 against 500 MB/s).
 #[inline]
-pub(crate) fn copy_pixels(dst: &mut [u32], src: &[u32]) {
+pub fn copy_pixels(dst: &mut [u32], src: &[u32]) {
     let n = dst.len().min(src.len());
     let (dst, src) = (&mut dst[..n], &src[..n]);
     #[cfg(neon_asm)]

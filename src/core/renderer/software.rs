@@ -43,7 +43,8 @@ mod triangle;
 use crate::core::perf_stats::{self, Timer};
 use box_cache::BoxCache;
 use layer_cache::{LayerCache, Pieces};
-pub(crate) use simd::{copy_pixels, copy_to_device};
+pub use simd::copy_pixels;
+pub(crate) use simd::copy_to_device;
 use source_cache::SourceCache;
 pub use stream::BandPage;
 

@@ -127,8 +127,8 @@ pub fn online_cpus() -> usize {
     rustix::thread::sched_getaffinity(None).map_or(0, |set| set.count() as usize)
 }
 
-/// The minor page faults of the process so far (`getrusage`, benchmarks).
-#[cfg(test)]
+/// The minor page faults of the process so far (`getrusage`: the tests,
+/// the board probes in `examples/`).
 pub fn minor_page_faults() -> i64 {
     let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
     // SAFETY: getrusage fills the struct it is given.

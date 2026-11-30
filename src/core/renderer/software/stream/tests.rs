@@ -65,6 +65,8 @@ struct Pages {
     flip: PageFlip,
     core: Core,
     banded: Option<usize>,
+    /// Gives the page to the bands (false: today's copy after the frame).
+    bands: bool,
     shared: Rc<RefCell<Shared>>,
 }
 
@@ -81,6 +83,7 @@ impl Pages {
             flip: PageFlip::default(),
             core: Core { applied: true },
             banded: None,
+            bands: true,
             shared: Rc::clone(&shared),
         };
         (pages, shared)
@@ -132,9 +135,7 @@ impl Surface for Pages {
         let NextPage::Flip { page, .. } = self.flip.next(&mut self.core) else {
             panic!("frames go to page 0");
         };
-        let copy = self
-            .flip
-            .plan(page, rects, Rect::new(0, 0, width, height));
+        let copy = self.flip.plan(page, rects, Rect::new(0, 0, width, height));
         for r in copy.rects() {
             for y in r.y..r.y + r.h {
                 let src = (y * width + r.x) as usize;
@@ -149,11 +150,12 @@ impl Surface for Pages {
 
     fn band_page(&mut self, width: i32, height: i32, rects: &[Rect]) -> Option<BandPage<'_>> {
         assert_eq!((width, height), (self.width, self.height));
+        if !self.bands {
+            return None;
+        }
         self.blank();
         let page = self.flip.ready(&mut self.core)?;
-        let copy = self
-            .flip
-            .plan(page, rects, Rect::new(0, 0, width, height));
+        let copy = self.flip.plan(page, rects, Rect::new(0, 0, width, height));
         self.banded = Some(page);
         let start = TOP * self.stride + LEFT;
         BandPage::new(
@@ -379,13 +381,21 @@ fn the_layer_cache_holds_the_view_under_a_fade() {
             s.refresh = true;
         }
         backend.render_list(&list, &prev, false);
-        assert!(shared.borrow().errors.is_empty(), "{:?}", shared.borrow().errors);
+        assert!(
+            shared.borrow().errors.is_empty(),
+            "{:?}",
+            shared.borrow().errors
+        );
         prev = list;
     }
     assert!(backend.layers.saves > 0, "the view is not cached");
     assert!(backend.layers.copies > 0, "the view is not copied");
     assert!(backend.stream.streamed >= 10, "{}", backend.stream.streamed);
-    assert!(backend.stream.from_cache > 0, "{}", backend.stream.from_cache);
+    assert!(
+        backend.stream.from_cache > 0,
+        "{}",
+        backend.stream.from_cache
+    );
 }
 
 /// Streamed frames: whole-screen frames in a row go to the page alone
@@ -402,12 +412,11 @@ fn whole_frames_in_a_row_are_streamed() {
     bg.bounds = Rect::new(0, 0, w, h);
     let mover = |x: f32| {
         let mut q = random_bounded_quad(&mut Rng(3), w, h);
-        for (v, (px, py)) in q.verts.iter_mut().zip([
-            (x, 2.0),
-            (x, 9.0),
-            (x + 5.0, 2.0),
-            (x + 5.0, 9.0),
-        ]) {
+        for (v, (px, py)) in
+            q.verts
+                .iter_mut()
+                .zip([(x, 2.0), (x, 9.0), (x + 5.0, 2.0), (x + 5.0, 9.0)])
+        {
             v.pos.x = px;
             v.pos.y = py;
             v.col = 0x4080_C0FF;
@@ -446,7 +455,11 @@ fn whole_frames_in_a_row_are_streamed() {
             s.refresh = true;
         }
         backend.render_list(&list, &prev, false);
-        assert!(shared.borrow().errors.is_empty(), "{:?}", shared.borrow().errors);
+        assert!(
+            shared.borrow().errors.is_empty(),
+            "{:?}",
+            shared.borrow().errors
+        );
         prev = list;
     };
     for a in 0..6 {
@@ -464,7 +477,10 @@ fn whole_frames_in_a_row_are_streamed() {
     assert!(backend.frame_is_prev && !backend.stream.stale);
     assert!(backend.frame() == shared.borrow().expected.as_slice());
     for x in 0..layer_cache::IDLE_FRAMES {
-        frame(&mut backend, vec![bg.clone(), mover(7.0 + x as f32), fade(200)]);
+        frame(
+            &mut backend,
+            vec![bg.clone(), mover(7.0 + x as f32), fade(200)],
+        );
     }
     assert_eq!(backend.stream.streamed, 5);
     assert!(backend.stream.bufs.is_empty());
@@ -479,4 +495,79 @@ fn a_band_page_must_hold_the_screen() {
     assert!(BandPage::new(&mut px, 5, 6, 5, &[]).is_none());
     assert!(BandPage::new(&mut px, 10, 0, 5, &[]).is_none());
     assert!(BandPage::new(&mut px[..45], 10, 6, 5, &[]).is_none());
+}
+
+/// The PC's time per frame of ES's view fade over carbon's system view at
+/// 1280x720 (`cargo test --release -- --ignored bench_fade_frames
+/// --nocapture`): the copy after the frame, the bands copied as drawn,
+/// and the minor page faults of the frames that make the layer cache.
+#[test]
+#[ignore = "benchmark"]
+fn bench_fade_frames() {
+    let _lock = crate::core::test_lock::lock();
+    let (w, h) = (1280, 720);
+    let (_, view) = super::super::tests::bench_scenes()
+        .into_iter()
+        .find(|(name, _)| *name == "system view")
+        .expect("carbon's system view");
+    let cmds = view.to_draw_cmds();
+    let fade = |step: u32| {
+        let mut frame = cmds.clone();
+        let mut f = cmds[0].clone();
+        for (v, (x, y)) in f.verts.iter_mut().zip([
+            (0.0, 0.0),
+            (0.0, h as f32),
+            (w as f32, 0.0),
+            (w as f32, h as f32),
+        ]) {
+            v.pos.x = x;
+            v.pos.y = y;
+            v.col = step % 250 + 3;
+        }
+        f.texture = None;
+        f.tex_version = 0;
+        (f.src, f.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+        f.clip = Rect::new(0, 0, w, h);
+        f.bounds = Rect::new(0, 0, w, h);
+        frame.push(f);
+        DisplayList::from_cmds(&frame)
+    };
+    for bands in [false, true] {
+        super::super::blocks::clear();
+        let (mut pages, shared) = Pages::new(w, h);
+        pages.bands = bands;
+        let mut backend = SoftwareBackend::new(w, h, Box::new(pages));
+        let mut prev = DisplayList::new();
+        let mut times = Vec::new();
+        let mut faults = Vec::new();
+        for step in 0..60 {
+            let list = fade(step);
+            {
+                let mut s = shared.borrow_mut();
+                s.refresh = true;
+                s.expected = rasterize(&list, w, h);
+            }
+            let f0 = crate::core::sys::minor_page_faults();
+            let start = std::time::Instant::now();
+            backend.render_list(&list, &prev, false);
+            times.push(start.elapsed().as_secs_f64() * 1000.0);
+            faults.push(crate::core::sys::minor_page_faults() - f0);
+            prev = list;
+            // (the helper populates the block between two frames)
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let mut steady = times[10..].to_vec();
+        steady.sort_by(f64::total_cmp);
+        println!(
+            "bands {bands}: median {:.2} ms; first frames {:.2?} ms, faults {:?}; \
+             streamed {}, fused bands {} ({} from the cache)",
+            steady[steady.len() / 2],
+            &times[..5],
+            &faults[..5],
+            backend.stream.streamed,
+            backend.stream.fused,
+            backend.stream.from_cache
+        );
+    }
+    super::super::blocks::clear();
 }
