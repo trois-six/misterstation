@@ -352,14 +352,18 @@ mod tests {
     use super::*;
 
     /// Anonymous memory reads as zeros, holds what is written, and is
-    /// populated without a change (Linux 5.14 or later).
+    /// populated without a change (Linux 5.14 or later; older kernels and
+    /// qemu-user refuse `MADV_POPULATE_WRITE` with `EINVAL`, which the
+    /// callers take as "pages come at first touch").
     #[test]
     fn anonymous_mappings() {
         let mut m = AnonMap::new(10_000).unwrap();
         assert_eq!(m.len(), 10_000);
         assert!(m.as_slice().iter().all(|&b| b == 0));
         m.as_mut_slice()[9_999] = 7;
-        m.populate().unwrap();
+        if let Err(e) = m.populate() {
+            assert_eq!(e.raw_os_error(), Some(libc::EINVAL), "{e}");
+        }
         assert_eq!(m.as_slice()[9_999], 7);
         assert!(AnonMap::new(0).is_err());
     }
