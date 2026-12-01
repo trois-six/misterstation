@@ -153,11 +153,6 @@ impl ChildrenByFilename {
         self.0.contains_key(key.as_ref())
     }
 
-    /// The children, in no particular order.
-    pub fn values(&self) -> impl Iterator<Item = &FileDataRef> {
-        self.0.values()
-    }
-
     #[cfg(test)]
     pub fn len(&self) -> usize {
         self.0.len()

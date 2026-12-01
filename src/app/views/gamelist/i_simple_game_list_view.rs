@@ -629,20 +629,15 @@ pub trait SimpleGameListView: IGameListView {
     }
 
     /// Batocera's `getEntriesLetters()`: the first letters of the games
-    /// shown, sorted.
+    /// shown, sorted (the jumps read them in place: [`letters_of`]).
+    #[cfg(test)]
     fn get_entries_letters(&self) -> Vec<String> {
         letters_of(&self.get_file_data_entries())
     }
 
-    /// Batocera's `moveToLetter(letter)`: the first entry of the last run
-    /// of entries starting with `letter`.
-    fn move_to_letter(&mut self, letter: &str) -> bool {
-        let files = self.get_file_data_entries();
-        self.move_to_letter_in(&files, letter)
-    }
-
-    /// [`move_to_letter`](Self::move_to_letter) in the entries `files`
-    /// already read.
+    /// Batocera's `moveToLetter(letter)`, in the entries `files` already
+    /// read: the first entry of the last run of entries starting with
+    /// `letter`.
     fn move_to_letter_in(&mut self, files: &[FileDataRef], letter: &str) -> bool {
         if let Some(i) = letter_position(files, letter) {
             self.set_cursor(&files[i], false);

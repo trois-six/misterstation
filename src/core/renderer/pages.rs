@@ -84,7 +84,7 @@ impl PageLayout {
 pub struct PageSpec {
     /// What the page shows (the systems or views in its two screens): a
     /// page of another key is another page. The content itself is
-    /// compared too ([`same_content`]).
+    /// compared too (`same_content`).
     pub key: u64,
     pub layout: PageLayout,
     /// Where the screen's top-left corner lies in the page (the camera),
@@ -404,13 +404,14 @@ const POS_EPSILON: f32 = 1.0 / 64.0;
 /// same positions within [`POS_EPSILON`], clipped the same within a pixel
 /// (a clip rectangle a component pushes from its own float position
 /// truncated moves by a pixel with the camera's fraction).
+#[cfg(test)]
 #[must_use]
 pub fn same_content(a: &DisplayList, b: &DisplayList) -> bool {
     a.cmds.len() == b.cmds.len() && common_prefix(a, b) == a.cmds.len()
 }
 
 /// How many first commands `a` and `b` have the same, as
-/// [`same_content`] compares them.
+/// `same_content` compares them.
 #[must_use]
 pub fn common_prefix(a: &DisplayList, b: &DisplayList) -> usize {
     a.cmds

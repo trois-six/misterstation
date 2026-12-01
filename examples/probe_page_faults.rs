@@ -23,7 +23,6 @@
 
 use std::time::Instant;
 
-use misterstation::core::sys::minor_page_faults;
 use misterstation::core::sys::mmap::AnonMap;
 
 const PIXELS: usize = 1920 * 1080;
@@ -65,6 +64,17 @@ fn case(name: &str, mut f: impl FnMut(u32) -> (f64, f64, i64)) {
 }
 
 /// The time `f` takes in ms, and the minor faults during it.
+/// The minor page faults of the process so far: `minflt`, the tenth field
+/// of `/proc/self/stat` (the eighth after the command's closing
+/// parenthesis).
+fn minor_page_faults() -> i64 {
+    let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
+    stat.rsplit_once(')')
+        .and_then(|(_, rest)| rest.split_whitespace().nth(7))
+        .and_then(|f| f.parse().ok())
+        .unwrap_or(0)
+}
+
 fn timed(f: impl FnOnce()) -> (f64, i64) {
     let faults = minor_page_faults();
     let start = Instant::now();

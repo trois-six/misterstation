@@ -20,7 +20,7 @@
 //!   ([`super::Surface::upload_page`]: MiSTerStation's menu core, its background
 //!   layer, through `/dev/mem`).
 //! * **The frames over it.** While the frame's group still draws the
-//!   page's content ([`same_content`]), the surface shows the page under
+//!   page's content (`same_content`), the surface shows the page under
 //!   the frame with the camera in whole pixels ([`PageLayout::offset`]),
 //!   the group's commands leave the frame, and the rest is drawn over
 //!   transparent black keeping each pixel's alpha: the prototype's path
@@ -597,7 +597,7 @@ impl SoftwareBackend {
 
     /// `content` (a group in page space) drawn over black into a `w` x
     /// `h` page, in chunks of rows by the frame's bands (and the helper
-    /// thread), each chunk turned into RGB565 ([`rgb565`]).
+    /// thread), each chunk turned into RGB565 (`rgb565`).
     fn render_page(&mut self, content: &DisplayList, w: i32, h: i32) -> Vec<u16> {
         let pixels = |rows: i32| usize::try_from(w * rows).unwrap_or(0);
         let mut out = vec![0u16; pixels(h)];
@@ -617,7 +617,7 @@ impl SoftwareBackend {
 
     /// Rows `top..top + n` of a `w` pixels wide page of `content` drawn
     /// over black into `px` by the frame's bands (and the helper thread),
-    /// and in RGB565 into `out` ([`rgb565`]).
+    /// and in RGB565 into `out` (`rgb565`).
     fn render_rows(
         &mut self,
         content: &DisplayList,
@@ -679,6 +679,7 @@ const BAYER: [[u32; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15,
 /// threshold `(2b + 1) * 255 / 32` (7 to 247), so that the levels the core
 /// decodes (`v << 3 | v >> 2`, `v << 2 | v >> 4`: `v * 255 / max` to
 /// rounding) average to `c` over the matrix.
+#[cfg(test)]
 #[inline]
 #[must_use]
 pub fn rgb565(pixel: u32, x: i32, y: i32) -> u16 {
@@ -692,6 +693,7 @@ pub fn rgb565(pixel: u32, x: i32, y: i32) -> u16 {
 }
 
 /// The color the core shows for an RGB565 pixel (the ABI's decoding).
+#[cfg(any(test, feature = "perf-stats"))]
 #[must_use]
 pub fn decode565(p: u16) -> u32 {
     let p = u32::from(p);
@@ -699,7 +701,7 @@ pub fn decode565(p: u16) -> u32 {
     0xFF00_0000 | (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2)
 }
 
-/// [`rgb565`] as tables: for each of the 16 Bayer thresholds, each
+/// `rgb565` as tables: for each of the 16 Bayer thresholds, each
 /// 8-bit value's red, green and blue bits in place (24 KB, built at
 /// compile time).
 static LUT: [[[u16; 256]; 3]; 16] = lut();
@@ -726,7 +728,7 @@ const fn lut() -> [[[u16; 256]; 3]; 16] {
 }
 
 /// Rows `top..` of a page (`px`, `w` pixels a row) into `out`, the same
-/// rows in RGB565 ([`rgb565`], through [`LUT`]).
+/// rows in RGB565 (`rgb565`, through [`LUT`]).
 pub(super) fn to_rgb565(px: &[u32], w: i32, top: i32, out: &mut [u16]) {
     let w = usize::try_from(w.max(1)).unwrap_or(1);
     for (y, (row, dst)) in px.chunks_exact(w).zip(out.chunks_exact_mut(w)).enumerate() {

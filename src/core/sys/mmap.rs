@@ -143,6 +143,7 @@ impl DeviceMap {
     }
 
     /// Always false: an empty mapping cannot be made.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         false
     }
