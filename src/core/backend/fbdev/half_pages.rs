@@ -6,7 +6,10 @@
 //! ([`PageFlip::next`], the same wait), in the page's top-left corner with
 //! the framebuffer's stride, and the table shows that page as a
 //! framebuffer of half the size in the same window (the core's nearest
-//! 2x: `compositor::show_half_page`). No third page, no memory.
+//! 2x: `compositor::show_half_page`). No third page, no memory. The same
+//! goes for the frames halved along one axis only (960x1080 or 1920x540,
+//! Q1 of the software renderer's `ladder`): any frame up to the
+//! framebuffer's size goes into the page's corner.
 //!
 //! What each page holds is tracked apart for the two sizes: the
 //! full-size frames' [`PageFlip`] learns that the page no longer holds a
@@ -29,13 +32,17 @@ pub(crate) struct HalfPages {
     blitter: Blitter,
     /// What each page holds of the half-size frames.
     pages: PageFlip,
+    /// The size of the last half-size frame (a frame of another size
+    /// starts afresh: the pages hold another picture).
+    size: (i32, i32),
 }
 
 impl HalfPages {
     /// For a framebuffer of `format` with lines of `line_length` bytes,
     /// placed as `p`: only when the screen is the whole framebuffer, as
     /// is (no offset, no rotation, an even size), where a frame of half
-    /// its size shown 2x covers it.
+    /// its size shown 2x covers it (or half along one axis, scaled 2x
+    /// along that one).
     pub(crate) fn new(format: PixelFormat, line_length: usize, p: &Placement) -> Option<Self> {
         let whole = p.screen_offset_x == 0
             && p.screen_offset_y == 0
@@ -49,7 +56,9 @@ impl HalfPages {
         if !whole {
             return None;
         }
-        let (w, h) = (p.fb_width / 2, p.fb_height / 2);
+        // (the frames are copied as they are, into the page's corner: up
+        // to the framebuffer's size)
+        let (w, h) = (p.fb_width, p.fb_height);
         let placement = Placement {
             fb_width: w,
             fb_height: h,
@@ -62,6 +71,7 @@ impl HalfPages {
         Some(Self {
             blitter: Blitter::new(format, line_length, placement).ok()?,
             pages: PageFlip::default(),
+            size: (0, 0),
         })
     }
 
@@ -119,8 +129,9 @@ impl HalfPages {
     ) {
         // a full-size frame went to a page since the last half-size one:
         // neither page holds a recent half-size frame
-        if flip.valid.iter().any(|&v| v) {
+        if flip.valid.iter().any(|&v| v) || self.size != (width, height) {
             self.pages = PageFlip::default();
+            self.size = (width, height);
         }
         let copy = self.pages.plan(page, rects, Rect::new(0, 0, width, height));
         for &r in copy.rects() {

@@ -16,7 +16,7 @@
 
 use super::effects::{self, ScreenEffectRegion};
 use super::{
-    AlphaRuns, Backend, BackgroundQuad, Blend, DisplayList, DrawCmd, FrameBorder, ListCmd,
+    AlphaRuns, Backend, BackgroundQuad, Blend, DisplayList, DrawCmd, FrameBorder, Halved, ListCmd,
     PageFrame, Pixels, Primitive, Rect, Swap, TextureType, Vertex, VideoKey,
 };
 use crate::core::math;
@@ -33,6 +33,7 @@ mod box_filter;
 mod flat;
 mod gradient;
 mod half;
+mod ladder;
 mod layer_cache;
 mod linear;
 pub mod page;
@@ -146,15 +147,16 @@ pub trait Surface {
         false
     }
 
-    /// Shows `frame`, `width` x `height` pixels, scaled 2x: half the
-    /// screen's size, or, with a `border` ([`half_border`](Self::half_border)),
-    /// half the screen inside it (`width * 2` and `height * 2` pixels
+    /// Shows `frame`, `width` x `height` pixels, scaled 2x along the axes
+    /// `halved` names: half the screen's size along them, or, with a
+    /// `border` ([`half_border`](Self::half_border)), half the screen
+    /// inside it (for [`Halved::Both`], `width * 2` and `height * 2` pixels
     /// right of the border's `left` and below its `top`), the border's
     /// pixels around that window in its color, at the full size. Only
     /// `rects` changed since the last call when no other present came
-    /// between (and the border did not change). Returns false when it was
-    /// not shown (the frame is then drawn and presented at the full
-    /// size).
+    /// between (and neither the border nor `halved` changed). Returns false
+    /// when it was not shown (the frame is then drawn and presented at the
+    /// full size).
     fn present_half(
         &mut self,
         frame: &[u32],
@@ -162,9 +164,20 @@ pub trait Surface {
         height: i32,
         rects: &[Rect],
         border: Option<FrameBorder>,
+        halved: Halved,
     ) -> bool {
-        let _ = (frame, width, height, rects, border);
+        let _ = (frame, width, height, rects, border, halved);
         false
+    }
+
+    /// The own time of the last frame presented (from the end of the frame
+    /// before it, the wait for the display left out) and the refresh
+    /// period, as the frame pacing measured them (MiSTer's menu core,
+    /// P1080-5), once: `None` when no frame was measured since the last
+    /// call, or the surface does not pace its frames. The quality of the
+    /// frames while the screen moves follows it (`ladder`).
+    fn frame_time(&mut self) -> Option<(std::time::Duration, std::time::Duration)> {
+        None
     }
 
     /// Whether the surface can show a frame's bottom image in a layer
@@ -380,11 +393,6 @@ impl Backend for SoftwareBackend {
         let screen = Rect::new(0, 0, self.width, self.height);
         let mut dirty = DirtyRects::default();
         self.sources.frame();
-        // the frame does not hold `prev` (a frame drawn elsewhere was
-        // shown: a half-size motion frame): nothing can be kept, nothing
-        // drawn over it, the frame is repainted whole below (after the
-        // motion's rule, which measures the real changes)
-        let stale = !self.frame_is_prev;
         let mut prefix = if force {
             dirty.add(screen);
             None
@@ -417,11 +425,19 @@ impl Backend for SoftwareBackend {
         let whole = dirty.rects() == [screen];
         let empty = dirty.is_empty();
         let cache_prefix = prefix;
-        // MiSTer's menu core: full-screen motion is drawn at half the size
-        // (P1080-6, see `half`); a half-size frame shown leaves the frame
-        // stale (nothing left to draw here), and the full-size frame
-        // after it (the one that ends the motion) is a whole repaint
-        let half = self.motion_frame(list, &mut dirty, force);
+        // MiSTer's menu core: full-screen motion is drawn at the rung of the
+        // quality ladder (P1080-6, Q1, Q2, see `half` and `ladder`); a
+        // half-size frame shown leaves the frame stale (nothing left to draw
+        // here), and the full-size frame after it (the one that ends the
+        // motion) is a whole repaint, as after frames with nearest texels
+        let motion = self.motion_frame(list, prev, &mut dirty, force);
+        let half = motion == half::MotionFrame::Half;
+        // the frame does not hold `prev` (a frame drawn elsewhere was
+        // shown: a half-size motion frame; or not exactly: nearest texels):
+        // nothing can be kept, nothing drawn over it, the frame is repainted
+        // whole below (after the motion's rule, which measures the real
+        // changes)
+        let stale = !self.frame_is_prev;
         if half {
             self.frame_is_prev = false;
             self.stream.half_frame();
@@ -505,6 +521,13 @@ impl Backend for SoftwareBackend {
                 && self.stream.may_stream(whole)
                 && pieces.bases().iter().all(|b| !matches!(b, Base::Over(_)));
             let frame: &mut [u32] = if streamed { &mut [] } else { &mut self.frame };
+            // a motion's frame at the full size with the moving quads on the
+            // nearest texel (Q2, see `ladder`)
+            let moving: &[bool] = if motion == half::MotionFrame::Nearest {
+                &self.motion.quality.moving
+            } else {
+                &[]
+            };
             // (the rows the page misses are bands too, copied as they are)
             let mut job = RenderJob::new(
                 list,
@@ -517,7 +540,8 @@ impl Backend for SoftwareBackend {
                     bounds.union(&copy.bounds()),
                     rows,
                     (&self.sources, None),
-                ),
+                )
+                .motion(moving, false),
             )
             .with_page(page, page_stride, copy.rects());
             if streamed {
@@ -592,6 +616,8 @@ impl Backend for SoftwareBackend {
         self.warm_blocks(half, dirty_pixels);
         self.free_key_buffers(list);
         KEEP_ALPHA.set(false);
+        // (a motion's frame: its time to the quality ladder)
+        self.motion_measured();
         #[cfg(feature = "perf-stats")]
         timer_end(frame_start, Timer::Frame);
     }
@@ -870,6 +896,7 @@ fn rasterize_area_into(
         sources: None,
         boxes: None,
         keep: false,
+        motion: MotionDraw::default(),
     };
     for (i, (cmd, verts)) in list.iter().enumerate() {
         let clip = cmd.clip.intersect(&area);
@@ -1055,6 +1082,8 @@ fn repaint(
         out.drawn += (r.w as u64) * (r.h as u64);
         #[cfg(feature = "perf-stats")]
         let tm = timer_start();
+        // (a motion's frame: whether this command moves, Q2)
+        t.motion.nearest = t.motion.moving.get(i).is_some_and(|&m| m);
         draw(t, clip, cmd, verts, cols);
         #[cfg(feature = "perf-stats")]
         {
@@ -1255,6 +1284,8 @@ struct BandCtx<'a> {
     /// [`Target::keep`] of the bands (read on the main thread, as
     /// `built_mips`).
     keep: bool,
+    /// [`Target::motion`] of the bands.
+    motion: MotionDraw<'a>,
 }
 
 impl<'a> BandCtx<'a> {
@@ -1273,6 +1304,7 @@ impl<'a> BandCtx<'a> {
             sources: Some(self.sources),
             boxes: self.boxes,
             keep: self.keep,
+            motion: self.motion,
         }
     }
 }
@@ -1334,8 +1366,22 @@ impl<'a> Bands<'a> {
                 sources,
                 boxes,
                 keep: KEEP_ALPHA.get(),
+                motion: MotionDraw::default(),
             },
         }
+    }
+
+    /// The bands of a motion's frame (see `ladder`): the commands `moving`
+    /// flags take the nearest texel (Q2; empty: none), and `columns`, a
+    /// frame halved along its columns only (Q1), draws the images at two
+    /// texels per pixel across with the 2x1 box filter.
+    fn motion(mut self, moving: &'a [bool], columns: bool) -> Self {
+        self.ctx.motion = MotionDraw {
+            moving,
+            nearest: false,
+            columns,
+        };
+        self
     }
 
     /// The bands are also copied into `page`: the screen's rows from the
@@ -1376,6 +1422,7 @@ impl<'a> Bands<'a> {
                 sources,
                 boxes: None,
                 keep: KEEP_ALPHA.get(),
+                motion: MotionDraw::default(),
             },
         }
     }
@@ -2139,6 +2186,24 @@ struct Target<'a> {
     /// transparent black, drawn by the loops that compute the alpha
     /// ([`KEEP_ALPHA`] of the thread that made the frame's bands).
     keep: bool,
+    /// A motion's frame at the quality ladder's Q1 or Q2 (see `ladder`).
+    motion: MotionDraw<'a>,
+}
+
+/// What a frame of a motion at the quality ladder's Q1 or Q2 draws
+/// differently (see `ladder`; the default: nothing, every other frame).
+#[derive(Debug, Default, Clone, Copy)]
+struct MotionDraw<'a> {
+    /// The commands that move (Q2), one flag per command of the list
+    /// drawn (empty: none).
+    moving: &'a [bool],
+    /// The command being drawn is one of them: its `GL_LINEAR` quads take
+    /// the nearest texel ([`moving_quad`]). Set by [`repaint`].
+    nearest: bool,
+    /// A frame halved along its columns only (Q1, see `half`): images at
+    /// two texels per pixel across and one down take the 2x1 box filter
+    /// ([`box_filter::candidate_columns`]).
+    columns: bool,
 }
 
 impl<'a> Target<'a> {
@@ -2161,6 +2226,7 @@ impl<'a> Target<'a> {
             sources: None,
             boxes: None,
             keep: false,
+            motion: MotionDraw::default(),
         }
     }
 
@@ -2191,6 +2257,7 @@ fn prepare(cmd: &ListCmd, v: &[Vertex], clip: Rect) {
         sources: None,
         boxes: None,
         keep: false,
+        motion: MotionDraw::default(),
     };
     draw_quads(&mut t, clip, cmd, v, None);
 }
@@ -2646,6 +2713,7 @@ fn with_sampler(
 /// An axis-aligned quad, set up for its pixel loops: the pixels it covers
 /// (`[px0, px1)` x `[py0, py1)`, clipped), its edges, its corner colors
 /// and its 16.16 fixed-point texel stepping.
+#[derive(Clone, Copy)]
 struct Quad {
     px0: i32,
     px1: i32,
@@ -2708,11 +2776,46 @@ fn rect<const K: bool>(
     cols: Option<&mut Columns>,
 ) {
     with_quad(clip, cmd, q, t.prepare, t.built_mips, |quad, sampler| {
+        if t.motion.nearest && quad.linear {
+            moving_quad::<K>(t, cmd, quad, sampler, cols);
+            return;
+        }
         let fast = cols.is_some_and(|cols| flat_spans::<K>(t, cmd, quad, sampler, cols));
         if !fast {
             rect_general::<K>(t, cmd, quad, sampler);
         }
     });
+}
+
+/// A `GL_LINEAR` quad that moves in a motion's frame at the ladder's
+/// [`Rung::Nearest`](ladder::Rung::Nearest) or
+/// [`Rung::Axis`](ladder::Rung::Axis) (Q2, see `ladder`): drawn with the
+/// nearest texel of the level its footprint samples, by the loops that
+/// draw ES's nearest quads. In a frame halved along an axis, an image the
+/// box filter takes (at two texels per pixel on texel corners: no
+/// interpolation, contiguous reads) keeps it. Not ES's pixels: motion
+/// frames only (the owner's decision of 2026-11-29). Out of line and
+/// cold: the other frames' loops stay as they are.
+#[cold]
+#[inline(never)]
+fn moving_quad<const K: bool>(
+    t: &mut Target<'_>,
+    cmd: &ListCmd,
+    quad: &Quad,
+    sampler: Option<&Sampler<'_>>,
+    cols: Option<&mut Columns>,
+) {
+    let nearest = Quad {
+        linear: false,
+        ..*quad
+    };
+    let fast = cols.is_some_and(|cols| {
+        (t.built_mips && half_frame_box::<K>(t, cmd, quad, sampler, cols))
+            || rect_spans::<K>(t, cmd, &nearest, sampler, cols)
+    });
+    if !fast {
+        rect_general::<K>(t, cmd, &nearest, sampler);
+    }
 }
 
 /// [`rect_spans`], a half-size frame's quads trying [`half_frame_box`]
@@ -2749,7 +2852,7 @@ fn half_frame_box<const K: bool>(
     let Some(sm) = sampler else {
         return false;
     };
-    let Some(p) = box_texels(cmd, quad, sm) else {
+    let Some(p) = box_texels(cmd, quad, sm, t.motion.columns) else {
         return false;
     };
     #[cfg(feature = "perf-stats")]
@@ -2780,16 +2883,23 @@ fn half_frame_box<const K: bool>(
 
 /// The RGBA texels `sm` gives the quad `quad` of `cmd` when it is one
 /// [`half_frame_box`] may draw with the box filter: a flat color blended
-/// source-over, `GL_LINEAR` at two texels per pixel ([`box_filter::candidate`]),
-/// more than one texel.
-fn box_texels<'s>(cmd: &ListCmd, quad: &Quad, sm: &Sampler<'s>) -> Option<&'s [u32]> {
+/// source-over, `GL_LINEAR` at two texels per pixel ([`box_filter::candidate`];
+/// with `columns`, a frame halved along its columns only, also two
+/// across and one down, [`box_filter::candidate_columns`]), more than one
+/// texel.
+fn box_texels<'s>(
+    cmd: &ListCmd,
+    quad: &Quad,
+    sm: &Sampler<'s>,
+    columns: bool,
+) -> Option<&'s [u32]> {
     let Texels::Rgba(p) = sm.texels else {
         return None;
     };
     (quad.flat
         && quad.linear
         && (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
-        && box_filter::candidate(quad)
+        && (box_filter::candidate(quad) || (columns && box_filter::candidate_columns(quad)))
         && uniform_texel(sm, p, quad).is_none())
     .then_some(p)
 }
@@ -8754,6 +8864,7 @@ mod allocations {
                 _: i32,
                 _: &[Rect],
                 _: Option<FrameBorder>,
+                _: Halved,
             ) -> bool {
                 true
             }
@@ -8824,5 +8935,32 @@ mod allocations {
         assert_eq!(backend.half_frames_shown(), (39, true));
         let (_, kept, _, rows) = backend.box_cache().stats();
         assert!(kept == 3 && rows > 0, "{kept} kept, {rows} rows read");
+        // the quality ladder's rungs (Q2 at the full size, Q1 halved along
+        // the columns), an image moving: its flags and the larger buffer
+        // made by the first frames, nothing after
+        let moving: Vec<DisplayList> = (0..8u16)
+            .map(|i| {
+                let mut cmds = lists[usize::from(i)].to_draw_cmds();
+                for v in &mut cmds[3].verts {
+                    v.pos.x += f32::from(i) * 3.0;
+                }
+                DisplayList::from_cmds(&cmds)
+            })
+            .collect();
+        let frame = |backend: &mut SoftwareBackend, i: usize| {
+            backend.render_list(&moving[i % 8], &moving[(i + 7) % 8], false);
+        };
+        for rung in [ladder::Rung::Nearest, ladder::Rung::Axis] {
+            backend.motion.quality.ladder.force(Some(rung));
+            for i in 0..10 {
+                frame(&mut backend, i);
+            }
+            let before = crate::core::perf_stats::heap().0;
+            for i in 10..40 {
+                frame(&mut backend, i);
+            }
+            assert_eq!(crate::core::perf_stats::heap().0, before, "{rung:?}");
+            assert!(backend.motion.quality.moving.contains(&true));
+        }
     }
 }

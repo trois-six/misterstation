@@ -22,9 +22,11 @@ struct Shown {
     half_on_display: bool,
     /// Half-size frames declined.
     declined: u32,
-    /// The size and the border of the last half-size frame.
+    /// The size, the border and the axes halved of the last half-size
+    /// frame.
     half_size: (i32, i32),
     border: Option<FrameBorder>,
+    halved: Halved,
 }
 
 /// A surface that can show half-size frames (`half`), and takes them
@@ -36,6 +38,9 @@ struct Screen {
     accept: bool,
     /// Can show a half-size frame inside a border.
     border: bool,
+    /// The frame time the pacing measures for every frame (`None`: no
+    /// pacing), at 60 Hz.
+    busy: Rc<std::cell::Cell<Option<std::time::Duration>>>,
 }
 
 impl Screen {
@@ -45,6 +50,7 @@ impl Screen {
             half,
             accept,
             border: false,
+            busy: Rc::default(),
         }
     }
 
@@ -90,6 +96,12 @@ impl Surface for Screen {
         self.border
     }
 
+    fn frame_time(&mut self) -> Option<(std::time::Duration, std::time::Duration)> {
+        self.busy
+            .get()
+            .map(|busy| (busy, std::time::Duration::from_micros(16_667)))
+    }
+
     fn present_half(
         &mut self,
         frame: &[u32],
@@ -97,6 +109,7 @@ impl Surface for Screen {
         height: i32,
         rects: &[Rect],
         border: Option<FrameBorder>,
+        halved: Halved,
     ) -> bool {
         if !self.accept {
             self.shown.borrow_mut().declined += 1;
@@ -108,6 +121,7 @@ impl Surface for Screen {
         s.halves += 1;
         s.half_size = (width, height);
         s.border = border;
+        s.halved = halved;
         s.half_on_display = true;
         true
     }
@@ -276,7 +290,7 @@ fn halved_clips_and_bounds_keep_the_sample_points() {
             }
             // the bounds hold every half-size pixel a primitive within
             // `[a, b]` may cover (its center `h + 0.5` there)
-            let r = half_bounds(Rect::new(a, 0, b - a, 1));
+            let r = half_bounds(Rect::new(a, 0, b - a, 1), Halved::Both);
             for h in -4..8 {
                 let center = 2.0 * (h as f32 + 0.5);
                 if b > a && center >= a as f32 && center <= b as f32 {
@@ -377,7 +391,7 @@ fn random_frames(seed: u64, n: usize) -> Vec<DisplayList> {
 /// below check the halving against references of their own.
 fn halved_frame(list: &DisplayList) -> Vec<u32> {
     let mut halved = DisplayList::new();
-    halve(list, &mut halved, None);
+    halve(list, &mut halved, None, Halved::Both);
     let mut b = SoftwareBackend::new(W / 2, H / 2, Box::new(NoSurface));
     BUILT_MIPS_ONLY.set(true);
     b.render_list(&halved, &DisplayList::new(), true);
@@ -1814,7 +1828,12 @@ fn a_moving_carbon_carousel_is_the_bilinear_filter_to_three_steps() {
     let (mut differ, mut pixels, mut worst) = (0, 0, 0);
     BUILT_MIPS_ONLY.set(true);
     for cam in CARBON_CAMS {
-        halve(&carbon_carousel(&textures, cam), &mut halved, None);
+        halve(
+            &carbon_carousel(&textures, cam),
+            &mut halved,
+            None,
+            Halved::Both,
+        );
         let mut got = vec![0xFF00_0000; 960 * 540];
         let mut bilinear = got.clone();
         for (cmd, verts) in halved.iter() {
@@ -1856,6 +1875,7 @@ impl Surface for Discard {
         _: i32,
         _: &[Rect],
         _: Option<FrameBorder>,
+        _: Halved,
     ) -> bool {
         true
     }
@@ -1869,8 +1889,10 @@ impl Surface for Discard {
 /// surface copies the frames it is shown, as the other tests' (the copy
 /// is 6.2 M ARMv7 instructions of a half-size frame, byte by byte: the
 /// carbon bench keeps it for its baseline); without it the surface
-/// discards them and the count is the drawing's.
-fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool) {
+/// discards them and the count is the drawing's. `rung`: the quality
+/// ladder's rung of the motion's frames (`None`: the 960x540 frames, as
+/// without a frame time).
+fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool, rung: Option<Rung>) {
     let (w, h) = (1920, 1080);
     let n: u32 = std::env::var("BENCH_N")
         .ok()
@@ -1885,8 +1907,14 @@ fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool) {
         let _lock = crate::core::test_lock::lock();
         SoftwareBackend::new(w, h, surface)
     };
-    // on this thread only (an instruction count sees all of the work)
-    backend.test_bands = Some((band_rows(w / 2), u64::MAX));
+    // on this thread only (an instruction count sees all of the work),
+    // in the bands of the frame's width
+    let width = match rung {
+        Some(Rung::Native | Rung::Nearest) => w,
+        _ => w / 2,
+    };
+    backend.test_bands = Some((band_rows(width), u64::MAX));
+    backend.motion.quality.ladder.force(rung);
     // the second large frame starts the motion
     backend.render_list(&lists[0], &DisplayList::new(), true);
     let mut prev = 0;
@@ -1908,7 +1936,8 @@ fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool) {
     if n > 0 {
         assert!(backend.half_frames_shown().1);
         println!(
-            "half-size frame: {:.2} ms",
+            "motion frame ({:?}): {:.2} ms",
+            rung.unwrap_or(Rung::Half),
             start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
         );
     }
@@ -2018,7 +2047,7 @@ fn half_size_frames_of_the_ui_shrunk_inside_the_border() {
             }
             let list = with_border(ui.to_draw_cmds(), t);
             let mut expected = DisplayList::new();
-            halve(&list, &mut expected, Some(inside));
+            halve(&list, &mut expected, Some(inside), Halved::Both);
             let want = crate::core::renderer::software::rasterize(&expected, iw, ih);
             b.render_list(&list, &prev, false);
             prev = list;
@@ -2147,7 +2176,7 @@ fn halving_the_inside_of_a_border_clips_the_border_away() {
     let list = with_border(slide_cmds(3.0), 6);
     let mut halved = DisplayList::new();
     let inside = Rect::new(6, 6, W - 12, H - 12);
-    halve(&list, &mut halved, Some(inside));
+    halve(&list, &mut halved, Some(inside), Halved::Both);
     assert_eq!(halved.cmds().len(), list.cmds().len());
     let buf = Rect::new(0, 0, (W - 12) / 2, (H - 12) / 2);
     for c in halved.cmds() {
@@ -2174,7 +2203,7 @@ fn bench_half_carbon_slide() {
         .chain(CARBON_CAMS)
         .map(|cam| carbon_carousel(&textures, cam))
         .collect();
-    bench_slide(&lists, true, false);
+    bench_slide(&lists, true, false, None);
 }
 
 /// A random RGBA texture (`opaque`: alpha 255, else alphas biased to 0
@@ -2309,7 +2338,7 @@ fn bench_half_batocera_slide() {
         .chain(CARBON_CAMS)
         .map(|cam| batocera_carousel(&textures, cam))
         .collect();
-    bench_slide(&lists, false, true);
+    bench_slide(&lists, false, true, None);
 }
 
 /// art-book-next's system view at 1920x1080 while its carousel scrolls,
@@ -2349,7 +2378,7 @@ fn bench_half_art_book_slide() {
         .chain(ART_BOOK_CAMS)
         .map(|cam| art_book_carousel(&strips, cam))
         .collect();
-    bench_slide(&lists, false, true);
+    bench_slide(&lists, false, true, None);
 }
 
 /// The cameras of [`art_book_carousel`]'s frames after the first.
@@ -2369,7 +2398,7 @@ fn half_frames_against_bilinear(lists: &[DisplayList]) -> (u32, usize, u8) {
     BUILT_MIPS_ONLY.set(true);
     linear::force(Some(true));
     for list in lists {
-        halve(list, &mut halved, None);
+        halve(list, &mut halved, None, Halved::Both);
         let mut got = vec![0xFF00_0000; 960 * 540];
         let mut bilinear = got.clone();
         for (cmd, verts) in halved.iter() {
@@ -2424,5 +2453,435 @@ fn a_moving_batocera_carousel_is_the_bilinear_filter_to_three_steps() {
         .collect();
     let (differ, pixels, worst) = half_frames_against_bilinear(&lists);
     eprintln!("{differ} of {pixels} pixels differ, by at most {worst}");
+    assert!(worst <= 3, "the largest difference: {worst}");
+}
+
+// --- The quality ladder: frames halved along one axis (Q1), nearest texels
+// for what moves (Q2) ---------------------------------------------------
+
+/// The test screen's size as coordinates.
+const SCREEN_W: f32 = 64.0;
+const SCREEN_H: f32 = 48.0;
+
+/// `list` halved along `halved` and drawn whole (nothing moving): what a
+/// frame halved so draws at its sample points.
+fn axis_frame(list: &DisplayList, halved: Halved) -> Vec<u32> {
+    let mut l = DisplayList::new();
+    halve(list, &mut l, None, halved);
+    let w = if halved.x() { W / 2 } else { W };
+    let h = if halved.y() { H / 2 } else { H };
+    let mut b = SoftwareBackend::new(w, h, Box::new(NoSurface));
+    BUILT_MIPS_ONLY.set(true);
+    b.render_list(&l, &DisplayList::new(), true);
+    BUILT_MIPS_ONLY.set(false);
+    b.frame().to_vec()
+}
+
+/// A frame halved along the columns only samples each 1080p row at the
+/// pixel `2x + 1`, along the rows only each column at the row `2y + 1`.
+#[test]
+fn frames_halved_along_one_axis_sample_the_full_frame() {
+    let mut x = 11u32;
+    let mut next = move || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    // (below `n`, as an integer and as a float)
+    let mut below = |n: u32| i32::try_from(next() % n).expect("a small number");
+    let float = |v: i32| f32::from(i16::try_from(v).expect("a small number"));
+    let (w, h) = (usize::try_from(W).unwrap(), usize::try_from(H).unwrap());
+    for _ in 0..20 {
+        let cmds: Vec<DrawCmd> = (0..10)
+            .map(|_| {
+                let clip = Rect::new(below(40) - 4, below(30) - 4, below(50), below(40))
+                    .intersect(&SCREEN);
+                let (px, py) = (float(below(70) - 6), float(below(50) - 6));
+                let (cw, ch) = (float(below(40) + 1), float(below(30) + 1));
+                let col = (below(0x7FFF_FFFF).cast_unsigned() << 1) | 0x10;
+                solid(px, py, cw, ch, col, clip)
+            })
+            .collect();
+        let list = DisplayList::from_cmds(&cmds);
+        let full = crate::core::renderer::software::rasterize(&list, W, H);
+        let columns = axis_frame(&list, Halved::Columns);
+        let rows = axis_frame(&list, Halved::Rows);
+        let rgb = |p: u32| p & 0x00FF_FFFF;
+        for y in 0..h {
+            for hx in 0..w / 2 {
+                assert_eq!(
+                    rgb(columns[y * w / 2 + hx]),
+                    rgb(full[y * w + 2 * hx + 1]),
+                    "columns: pixel {hx}, {y}"
+                );
+            }
+        }
+        for hy in 0..h / 2 {
+            for x in 0..w {
+                assert_eq!(
+                    rgb(rows[hy * w + x]),
+                    rgb(full[(2 * hy + 1) * w + x]),
+                    "rows: pixel {x}, {hy}"
+                );
+            }
+        }
+    }
+}
+
+/// Frames halved along one axis (the ladder at Q1) repainted by their
+/// changes are the frames drawn whole, bit for bit, the moving quads with
+/// the nearest texel in both; they are shown halved along the motion's
+/// axis, which the frames' moving quads give.
+#[test]
+fn axis_frames_repaint_what_changed() {
+    for seed in 1..6 {
+        let screen = Screen::new(true, true);
+        let mut b = backend(&screen);
+        let mut whole = backend(&Screen::new(true, true));
+        b.motion.quality.ladder.force(Some(Rung::Axis));
+        whole.motion.quality.ladder.force(Some(Rung::Axis));
+        let mut prev = DisplayList::new();
+        for (i, list) in random_frames(seed, 6).into_iter().enumerate() {
+            b.render_list(&list, &prev, false);
+            whole.render_list(&list, &prev, true);
+            if i >= 1 {
+                assert!(b.half_frames_shown().1, "seed {seed} frame {i}");
+                let shown = screen.shown.borrow();
+                let halved = b.motion.quality.axis.expect("the motion's axis");
+                assert_eq!(shown.halved, halved);
+                let size = (
+                    if halved.x() { W / 2 } else { W },
+                    if halved.y() { H / 2 } else { H },
+                );
+                assert_eq!(shown.half_size, size);
+                assert_eq!(
+                    shown.half,
+                    whole.half_frame_pixels(),
+                    "seed {seed} frame {i}"
+                );
+                assert_eq!(b.half_frame_pixels(), &shown.half[..]);
+            }
+            prev = list;
+        }
+    }
+}
+
+/// A smooth (Batocera) image magnified 1.5x, still, and another at `x`,
+/// over a background whose color changes every frame (`k`: the whole
+/// screen repaints, a motion).
+fn nearest_scene(k: u32, x: f32, still: &TextureRef, moving: &TextureRef) -> Vec<DrawCmd> {
+    let image = |tex: &TextureRef, x: f32, y: f32| {
+        let size = |v: u32| f32::from(u16::try_from(v).expect("a small texture"));
+        let (w, h) = (size(tex.width()) * 1.5, size(tex.height()) * 1.5);
+        let mut cmd = quad(x, y, w, h, 0xFFFF_FFFF, SCREEN, Some(tex));
+        cmd.smooth = true;
+        cmd
+    };
+    vec![
+        solid(0.0, 0.0, SCREEN_W, SCREEN_H, 0x1020_30FF + (k << 8), SCREEN),
+        image(still, 2.0, 2.0),
+        image(moving, x, 20.0),
+    ]
+}
+
+/// The ladder at Q2: the quad that moves is drawn with the nearest texel,
+/// the still one with its filter; a capture during the motion and the
+/// frame that ends it are ES's frames, exact.
+#[test]
+fn nearest_frames_take_the_nearest_texel_for_what_moves() {
+    let (still, moving) = (texture(3, true), texture(8, true));
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    b.motion.quality.ladder.force(Some(Rung::Nearest));
+    let mut prev = DisplayList::new();
+    let mut differ = 0;
+    for i in 0..6u16 {
+        let cmds = nearest_scene(u32::from(i), 30.0 + f32::from(i) * 2.0, &still, &moving);
+        let list = DisplayList::from_cmds(&cmds);
+        b.render_list(&list, &prev, false);
+        if i >= 1 {
+            let full = screen.shown.borrow().full.clone();
+            // the moving image as ES draws a nearest one
+            let mut nearest = cmds.clone();
+            nearest[2].smooth = false;
+            let want =
+                crate::core::renderer::software::rasterize(&DisplayList::from_cmds(&nearest), W, H);
+            assert_eq!(full, want, "frame {i}");
+            differ += u32::from(full != crate::core::renderer::software::rasterize(&list, W, H));
+            assert!(b.motion.quality.degraded);
+        }
+        prev = list;
+    }
+    assert!(
+        differ >= 4,
+        "{differ} frames differ from the bilinear filter"
+    );
+    assert_eq!(screen.shown.borrow().halves, 0);
+    // a capture: the frame shown, exact (and nothing presented)
+    let presents = screen.shown.borrow().full_dirty.len();
+    let mut got = None;
+    assert!(b.capture_shown(&prev, &mut |px, _, _| got = Some(px.to_vec())));
+    assert_eq!(
+        got.unwrap(),
+        crate::core::renderer::software::rasterize(&prev, W, H)
+    );
+    assert_eq!(screen.shown.borrow().full_dirty.len(), presents);
+    // the motion goes on, then stops: the whole screen, exact
+    let mut last = DisplayList::new();
+    for i in 6..9u16 {
+        last = DisplayList::from_cmds(&nearest_scene(
+            u32::from(i),
+            30.0 + f32::from(i) * 2.0,
+            &still,
+            &moving,
+        ));
+        play(
+            &mut b,
+            &mut prev,
+            [DisplayList::from_cmds(&last.to_draw_cmds())],
+        );
+    }
+    assert!(b.motion.quality.degraded);
+    for _ in 0..CALM {
+        play(
+            &mut b,
+            &mut prev,
+            [DisplayList::from_cmds(&last.to_draw_cmds())],
+        );
+    }
+    assert!(!b.half_frames_shown().1);
+    assert!(!b.motion.quality.degraded);
+    let shown = screen.shown.borrow();
+    assert_eq!(shown.full_dirty.last(), Some(&SCREEN));
+    assert_eq!(
+        shown.full,
+        crate::core::renderer::software::rasterize(&last, W, H)
+    );
+}
+
+/// The ladder follows the frame times the surface measures: 960x540
+/// until one is measured, one rung up after frames with room, back down
+/// after frames over two refreshes.
+#[test]
+fn the_ladder_follows_the_frame_times() {
+    use std::time::Duration;
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    let mut k = 0u8;
+    let mut frames = |b: &mut SoftwareBackend, prev: &mut DisplayList, n: usize| {
+        for _ in 0..n {
+            k = (k + 1) % 5;
+            play(b, prev, [slide(-f32::from(k) * 8.0)]);
+        }
+    };
+    // no measure: the 960x540 frames
+    frames(&mut b, &mut prev, 12);
+    assert_eq!(screen.shown.borrow().halved, Halved::Both);
+    assert_eq!(screen.shown.borrow().half_size, (W / 2, H / 2));
+    // 12 ms frames: halved along the columns only (no quad moves: the
+    // columns)
+    screen.busy.set(Some(Duration::from_millis(12)));
+    frames(&mut b, &mut prev, 10);
+    assert_eq!(b.motion.quality.ladder.rung(), Rung::Axis);
+    assert_eq!(screen.shown.borrow().halved, Halved::Columns);
+    assert_eq!(screen.shown.borrow().half_size, (W / 2, H));
+    // 15 ms at Q1: Q2 at the full size, then 20 ms at Q2: native
+    screen.busy.set(Some(Duration::from_millis(15)));
+    frames(&mut b, &mut prev, 10);
+    assert_eq!(b.motion.quality.ladder.rung(), Rung::Nearest);
+    screen.busy.set(Some(Duration::from_millis(20)));
+    frames(&mut b, &mut prev, 10);
+    assert_eq!(b.motion.quality.ladder.rung(), Rung::Native);
+    let halves = screen.shown.borrow().halves;
+    assert!(!screen.shown.borrow().half_on_display);
+    // the native frames are the list's, exact
+    assert_eq!(
+        screen.shown.borrow().full,
+        crate::core::renderer::software::rasterize(&prev, W, H)
+    );
+    // 100 ms frames: two of them, then 960x540 again
+    screen.busy.set(Some(Duration::from_millis(100)));
+    frames(&mut b, &mut prev, 3);
+    assert_eq!(b.motion.quality.ladder.rung(), Rung::Half);
+    assert_eq!(screen.shown.borrow().halves, halves + 1);
+    assert_eq!(screen.shown.borrow().halved, Halved::Both);
+    assert!(b.half_frames_shown().1);
+}
+
+/// What moves: the commands paired with one of `prev` drawing the same
+/// texture elsewhere (at the same place of the list, or one place off).
+#[test]
+fn moving_quads_pair_the_commands_by_texture() {
+    let t: Vec<TextureRef> = (0..4).map(|i| texture(i + 1, true)).collect();
+    let image = |k: usize, x: f32| quad(x, 4.0, 6.0, 5.0, 0xFFFF_FFFF, SCREEN, Some(&t[k]));
+    let prev = DisplayList::from_cmds(&[
+        solid(0.0, 0.0, SCREEN_W, SCREEN_H, 0x0000_00FF, SCREEN),
+        image(0, 0.0),
+        image(1, 10.0),
+        image(2, 20.0),
+    ]);
+    // a new image before them, one moved by a pixel, one still, one by two
+    let cur = DisplayList::from_cmds(&[
+        solid(0.0, 0.0, SCREEN_W, SCREEN_H, 0x0000_10FF, SCREEN),
+        image(3, 40.0),
+        image(0, 1.0),
+        image(1, 10.0),
+        image(2, 22.0),
+    ]);
+    let mut out = vec![];
+    let (dx, dy) = moving_quads(&prev, &cur, &mut out);
+    assert_eq!(out, [false, false, true, false, true]);
+    assert_eq!((dx, dy), (3.0, 0.0));
+    // nothing moves between a list and itself
+    assert_eq!(moving_quads(&cur, &cur, &mut out), (0.0, 0.0));
+    assert!(!out.contains(&true));
+}
+
+/// The rung named by `BENCH_RUNG` (`native`, `nearest`, `columns`; the
+/// 960x540 frames otherwise).
+fn bench_rung() -> Option<Rung> {
+    match std::env::var("BENCH_RUNG").as_deref() {
+        Ok("native") => Some(Rung::Native),
+        Ok("nearest") => Some(Rung::Nearest),
+        Ok("columns") => Some(Rung::Axis),
+        _ => None,
+    }
+}
+
+/// The motion frames of carbon-batocera's sliding carousel at the ladder's
+/// rung `BENCH_RUNG` (insn guard keys `motion/batocera native`,
+/// `motion/batocera nearest`, `motion/batocera columns`: native, Q2, Q1;
+/// `half/batocera slide` is the 960x540 frames).
+#[test]
+#[ignore = "benchmark"]
+fn bench_motion_batocera_slide() {
+    let textures = BatoceraTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| batocera_carousel(&textures, cam))
+        .collect();
+    bench_slide(&lists, false, true, bench_rung());
+}
+
+/// art-book-next's sliding carousel at the rung `BENCH_RUNG` (insn guard
+/// keys `motion/art-book native`, `motion/art-book nearest`,
+/// `motion/art-book columns`).
+#[test]
+#[ignore = "benchmark"]
+fn bench_motion_art_book_slide() {
+    let strips: [TextureRef; 7] = std::array::from_fn(|i| {
+        random_texture(0xA27B_0000 + u32::try_from(i).unwrap(), (454, 1080), true)
+    });
+    let lists: Vec<DisplayList> = std::iter::once(0)
+        .chain(ART_BOOK_CAMS)
+        .map(|cam| art_book_carousel(&strips, cam))
+        .collect();
+    bench_slide(&lists, false, true, bench_rung());
+}
+
+/// carbon's sliding carousel (ES's rendering, whole pixels) at the rung
+/// `BENCH_RUNG` (insn guard key `motion/carbon columns`: Q1, its images
+/// on the 2x1 box filter; `half/carbon slide` is the 960x540 frames).
+#[test]
+#[ignore = "benchmark"]
+fn bench_motion_carbon_slide() {
+    let textures = CarbonTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| carbon_carousel(&textures, cam))
+        .collect();
+    bench_slide(&lists, false, true, bench_rung());
+}
+
+/// carbon's sliding carousel at Q1 (halved along the columns): its carbon
+/// fiber and controller overlays, two texels per pixel across and one
+/// down, take the 2x1 box filter, moving or not.
+#[test]
+fn a_carbon_carousel_halved_along_the_columns_takes_the_2x1_box_filter() {
+    let (w, h) = (1920, 1080);
+    let textures = CarbonTextures::new();
+    let screen = Screen::new(true, true);
+    let mut backend = {
+        let _lock = crate::core::test_lock::lock();
+        SoftwareBackend::new(w, h, Box::new(screen.clone()))
+    };
+    // (one band: each quad counted once)
+    backend.test_bands = Some((h, u64::MAX));
+    backend.motion.quality.ladder.force(Some(Rung::Axis));
+    let mut prev = carbon_carousel(&textures, 3000);
+    backend.render_list(&prev, &DisplayList::new(), true);
+    let before = super::super::box_filter::taken();
+    let mut images = 0;
+    for cam in CARBON_CAMS {
+        let list = carbon_carousel(&textures, cam);
+        images += list
+            .iter()
+            .filter(|(cmd, _)| {
+                cmd.texture.as_ref().is_some_and(|t| {
+                    Rc::ptr_eq(t, &textures.fiber) || Rc::ptr_eq(t, &textures.controller)
+                }) && !cmd.bounds.intersect(&cmd.clip).is_empty()
+            })
+            .count();
+        backend.render_list(&list, &prev, true);
+        prev = list;
+    }
+    assert_eq!(backend.half_frames_shown(), (8, true));
+    let shown = screen.shown.borrow();
+    assert_eq!(
+        (shown.halved, shown.half_size),
+        (Halved::Columns, (w / 2, h))
+    );
+    assert!(images >= 3 * CARBON_CAMS.len(), "{images} images");
+    let taken = super::super::box_filter::taken() - before;
+    assert_eq!(taken as usize, images, "quads box-filtered");
+}
+
+/// The 2x1 box filter of carbon's sliding carousel halved along the
+/// columns is the bilinear filter to within three steps per channel (the
+/// columns' weights near 128 taken as 128, the rows' exact).
+#[test]
+fn a_carbon_carousel_halved_along_the_columns_is_the_bilinear_filter_to_three_steps() {
+    use super::super::{Columns, Target, draw, draw_quads, prepare};
+    let (w, h) = (960, 1080);
+    let textures = CarbonTextures::new();
+    let screen = Rect::new(0, 0, w, h);
+    let mut cols = Columns::default();
+    let mut halved = DisplayList::new();
+    let (mut differ, mut pixels, mut worst) = (0, 0, 0);
+    let before = super::super::box_filter::taken();
+    BUILT_MIPS_ONLY.set(true);
+    for cam in CARBON_CAMS {
+        halve(
+            &carbon_carousel(&textures, cam),
+            &mut halved,
+            None,
+            Halved::Columns,
+        );
+        let mut got = vec![0xFF00_0000; 960 * 1080];
+        let mut bilinear = got.clone();
+        for (cmd, verts) in halved.iter() {
+            let clip = cmd.clip.intersect(&screen);
+            if clip.is_empty() || cmd.bounds.intersect(&clip).is_empty() {
+                continue;
+            }
+            prepare(cmd, verts, clip);
+            let mut t = Target::new(&mut got, w);
+            t.motion.columns = true;
+            draw(&mut t, clip, cmd, verts, &mut cols);
+            draw_quads(&mut Target::new(&mut bilinear, w), clip, cmd, verts, None);
+        }
+        pixels += got.len();
+        for (&g, &b) in got.iter().zip(&bilinear) {
+            differ += u32::from(g != b);
+            for (g, b) in g.to_le_bytes().into_iter().zip(b.to_le_bytes()) {
+                worst = worst.max(g.abs_diff(b));
+            }
+        }
+    }
+    BUILT_MIPS_ONLY.set(false);
+    eprintln!("{differ} of {pixels} pixels differ, by at most {worst}");
+    assert!(super::super::box_filter::taken() > before);
     assert!(worst <= 3, "the largest difference: {worst}");
 }

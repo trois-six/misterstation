@@ -86,9 +86,12 @@ fn the_page_shown_holds_the_last_frame_at_its_size() {
     let mut pages = vec![0u8; 2 * size];
     full.clear(&mut pages[..size]);
     full.clear(&mut pages[size..]);
-    let (hw, hh) = (W / 2, H / 2);
+    // the half-size frames, and those halved along one axis (Q1)
+    let shapes = [(W / 2, H / 2), (W / 2, H), (W, H / 2)];
+    let (mut hw, mut hh) = shapes[0];
     let mut frame = vec![0xFF00_0000u32; (W * H) as usize];
     let mut small = vec![0xFF00_0000u32; (hw * hh) as usize];
+    let mut reshaped = 0;
     let mut flip = PageFlip::default();
     let mut core = Core {
         reading: 0,
@@ -127,6 +130,16 @@ fn the_page_shown_holds_the_last_frame_at_its_size() {
         }
         if want_half {
             if half.eligible(&flip, true) {
+                // another shape now and then, even within a run (the pages
+                // then start afresh, whatever rectangles are named)
+                if !was_half || rand(16) == 0 {
+                    let shape = shapes[rand(3) as usize];
+                    if shape != (hw, hh) {
+                        (hw, hh) = shape;
+                        small = vec![0xFF00_0000 | rand(0x100_0000); (hw * hh) as usize];
+                        reshaped += 1;
+                    }
+                }
                 let mut rects = change(&mut small, hw, hh, &mut rand);
                 if !was_half {
                     rects = vec![Rect::new(0, 0, hw, hh)];
@@ -193,8 +206,9 @@ fn the_page_shown_holds_the_last_frame_at_its_size() {
         fulls += 1;
     }
     assert!(
-        halves > 1000 && fulls > 800 && declined > 0 && not_eligible > 50,
-        "{halves} half-size, {fulls} full-size, {declined} declined, {not_eligible} not eligible"
+        halves > 1000 && fulls > 800 && declined > 0 && not_eligible > 50 && reshaped > 100,
+        "{halves} half-size, {fulls} full-size, {declined} declined, {not_eligible} not eligible, \
+         {reshaped} reshaped"
     );
 }
 

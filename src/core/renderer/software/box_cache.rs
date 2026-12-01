@@ -348,7 +348,7 @@ impl BoxCache {
                     let Some(sm) = sm else {
                         return;
                     };
-                    let Some(texels) = box_texels(cmd, quad, sm) else {
+                    let Some(texels) = box_texels(cmd, quad, sm, false) else {
                         return;
                     };
                     if let Some(window) = Window::of(quad, sm, id) {

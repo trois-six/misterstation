@@ -31,6 +31,17 @@
 //! Only half-size frames take this loop
 //! ([`super::Target::built_mips`]): still frames draw what they drew.
 //!
+//! **The 2x1 form** (Q1 of the quality ladder, `ladder`). A frame halved
+//! along its columns only (960x1080) samples an image drawn at its size
+//! at two texels per pixel across and one down: [`candidate_columns`].
+//! The same loop draws it: each pixel row's sample falls on a texel row's
+//! center (the weight 0, one row read: the average of the row's two
+//! texels) or between two rows (interpolated between the two rows'
+//! averages, exactly as `bilinear`). The columns' weights are snapped to
+//! 128 as above, the rows' are not. A frame halved along its rows only
+//! (1920x540) has no such form: one texel per pixel across does not
+//! overflow the `GL_LINEAR` loops' windows, which draw it.
+//!
 //! Memory: the quad's taps, its runs and a row of texels in
 //! [`super::Columns`] (`cols`, `spans`, `texels`): no allocation once they
 //! reached a screen row.
@@ -63,6 +74,15 @@ pub(super) fn average(a: u32, b: u32) -> u32 {
 pub(super) fn candidate(quad: &Quad) -> bool {
     let near = |x: f32| (x - 2.0).abs() < 1.0 / 1024.0;
     quad.linear && near(quad.du_dx * quad.sw) && near((quad.dv_dy * quad.sh).abs())
+}
+
+/// The 2x1 form of [`candidate`] (a frame halved along its columns only,
+/// see the module documentation): two texels per pixel across, left to
+/// right, and one down, either way, to within float rounding.
+#[inline]
+pub(super) fn candidate_columns(quad: &Quad) -> bool {
+    let near = |x: f32, n: f32| (x - n).abs() < 1.0 / 1024.0;
+    quad.linear && near(quad.du_dx * quad.sw, 2.0) && near((quad.dv_dy * quad.sh).abs(), 1.0)
 }
 
 /// Draws the `GL_LINEAR` RGBA quad of a half-size frame (`pixels`: its
@@ -211,6 +231,12 @@ fn fill_run(out: &mut [u32], [a, b]: [u32; 2], first: u32, (r0, r1): (&[u32], &[
     if wy == 128 {
         for ((t, &[a, b]), &[c, d]) in out.iter_mut().zip(s0).zip(s1) {
             *t = average(average(a, b), average(c, d));
+        }
+    } else if wy == 0 {
+        // on a texel row's center (the 2x1 form, a frame halved along its
+        // columns only): that row alone (`lerp_texel` at the weight 0)
+        for (t, &[a, b]) in out.iter_mut().zip(s0) {
+            *t = average(a, b);
         }
     } else {
         for ((t, &[a, b]), &[c, d]) in out.iter_mut().zip(s0).zip(s1) {

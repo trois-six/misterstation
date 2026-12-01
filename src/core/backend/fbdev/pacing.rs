@@ -120,6 +120,9 @@ pub(super) struct Pacer {
     last: Option<(u32, Duration)>,
     /// The start of the current period measurement.
     sample: Option<(u32, Duration)>,
+    /// The last frame's own time, until [`take_measured`](Self::take_measured)
+    /// takes it (the software renderer's quality while the screen moves).
+    measured: Option<Duration>,
 }
 
 impl Default for Pacer {
@@ -135,6 +138,7 @@ impl Default for Pacer {
             period: DEFAULT_PERIOD,
             last: None,
             sample: None,
+            measured: None,
         }
     }
 }
@@ -159,11 +163,14 @@ impl Pacer {
     /// from the next output frame on), `None` to write it at once.
     pub(super) fn plan(&mut self, frame: u32, now: Duration, waited: Duration) -> Option<u32> {
         self.measure(frame, now);
+        self.measured = None;
         let (shown, at) = self.last?;
         // the frame's own time: from the last table to now, the flip's
         // wait taken out
         let busy = now.saturating_sub(at).saturating_sub(waited);
         let needed = refreshes(busy, self.period);
+        // (a frame after an idle program measures the wait, not the work)
+        self.measured = (needed < IDLE_REFRESHES).then_some(busy);
         if needed > MAX_REFRESHES {
             if needed >= IDLE_REFRESHES {
                 // the program was idle: start afresh
@@ -222,10 +229,18 @@ impl Pacer {
         self.last = Some((frame.wrapping_add(1), now));
     }
 
+    /// The own time of the last frame [`plan`](Self::plan) measured, and
+    /// the refresh period, once: `None` when no frame was measured since
+    /// the last call, or the last one followed an idle program.
+    pub(super) fn take_measured(&mut self) -> Option<(Duration, Duration)> {
+        self.measured.take().map(|busy| (busy, self.period))
+    }
+
     /// A frame went out without a flip (page 0, the core applying no
     /// table): the next one is not paced against it.
     pub(super) fn reset(&mut self) {
         self.last = None;
+        self.measured = None;
     }
 
     /// The valid frame times, newest first.

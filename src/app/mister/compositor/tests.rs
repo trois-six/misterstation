@@ -189,7 +189,11 @@ fn a_half_size_page_shows_like_a_framebuffer_of_half_the_size() {
         page_bytes: 7680 * 1080,
         stride: 7680,
     };
-    let l = half_page_layer(page_layer(&p, 1, (1920, 1080), (1920, 1080)), None);
+    let l = half_page_layer(
+        page_layer(&p, 1, (1920, 1080), (1920, 1080)),
+        None,
+        Halved::Both,
+    );
     assert_eq!(
         l,
         page_ui(0x227E_A000, 7680, (960, 540), (0, 0, 1920, 1080))
@@ -205,9 +209,58 @@ fn a_half_size_page_shows_like_a_framebuffer_of_half_the_size() {
         stride: 5120,
     };
     assert_eq!(
-        half_page_layer(page_layer(&p, 0, (1280, 720), (1920, 1080)), None),
+        half_page_layer(
+            page_layer(&p, 0, (1280, 720), (1920, 1080)),
+            None,
+            Halved::Both
+        ),
         page_ui(0x2200_1000, 5120, (640, 360), (320, 180, 1280, 720))
     );
+}
+
+/// Q1: a frame halved along one axis only is shown as a framebuffer of
+/// that size in the same window: 960x1080 with `step_x` 0x8000 and
+/// `step_y` 0x10000 (each pixel two output pixels wide), 1920x540 the
+/// other way; inside a border, half of its inside along that axis only.
+#[test]
+fn a_page_halved_along_one_axis_is_scaled_along_that_axis_only() {
+    let p = UiPages {
+        base: 0x2200_1000,
+        page_bytes: 7680 * 1080,
+        stride: 7680,
+    };
+    let full = page_layer(&p, 1, (1920, 1080), (1920, 1080));
+    let l = half_page_layer(full, None, Halved::Columns);
+    assert_eq!(
+        l,
+        page_ui(0x227E_A000, 7680, (960, 1080), (0, 0, 1920, 1080))
+    );
+    assert_eq!(
+        (l.step_x, l.offs_x, l.step_y, l.offs_y),
+        (0x8000, 0x4000, 0x1_0000, 0x8000)
+    );
+    let l = half_page_layer(full, None, Halved::Rows);
+    assert_eq!(
+        l,
+        page_ui(0x227E_A000, 7680, (1920, 540), (0, 0, 1920, 1080))
+    );
+    assert_eq!(
+        (l.step_x, l.offs_x, l.step_y, l.offs_y),
+        (0x1_0000, 0x8000, 0x8000, 0x4000)
+    );
+    let b = FrameBorder {
+        left: 39,
+        top: 39,
+        right: 39,
+        bottom: 39,
+        color: 0xFF_FFFF,
+    };
+    let l = half_page_layer(full, Some(&b), Halved::Columns);
+    assert_eq!(
+        (l.src_w, l.src_h, l.dst_x, l.dst_y, l.dst_w, l.dst_h),
+        (921, 1002, 39, 39, 1842, 1002)
+    );
+    assert_eq!((l.step_x, l.step_y), (0x8000, 0x1_0000));
 }
 
 #[test]
@@ -218,7 +271,7 @@ fn half_size_frames_flip_through_the_table() {
     set_applied(&mut file, 10);
     let window = (0, 0, 1920, 1080);
     let page = |n: u32| 0x2200_1000 + n * 3840 * 540;
-    show_half_page(1, None);
+    show_half_page(1, None, Halved::Both);
     frame_end();
     let (d, _) = table(&mut file);
     assert_eq!(d.ui, page_ui(page(1), 3840, (480, 270), window));
@@ -230,7 +283,7 @@ fn half_size_frames_flip_through_the_table() {
     let (d, _) = table(&mut file);
     assert_eq!(d.ui, page_ui(page(0), 3840, (960, 540), window));
     set_applied(&mut file, d.seq);
-    show_half_page(1, None);
+    show_half_page(1, None, Halved::Both);
     frame_end();
     // released while half-size: the next pages start full-size
     release();
@@ -261,7 +314,11 @@ fn a_half_size_page_inside_a_border_leaves_the_border_to_the_background() {
         bottom: 39,
         color: 0xFF_FFFF,
     };
-    let l = half_page_layer(page_layer(&p, 1, (1920, 1080), (1920, 1080)), Some(&b));
+    let l = half_page_layer(
+        page_layer(&p, 1, (1920, 1080), (1920, 1080)),
+        Some(&b),
+        Halved::Both,
+    );
     assert_eq!(
         l,
         page_ui(0x227E_A000, 7680, (921, 501), (39, 39, 1842, 1002))
@@ -284,7 +341,11 @@ fn a_half_size_page_inside_a_border_leaves_the_border_to_the_background() {
         bottom: 6,
         color: 0,
     };
-    let l = half_page_layer(page_layer(&q, 0, (960, 540), (1920, 1080)), Some(&b));
+    let l = half_page_layer(
+        page_layer(&q, 0, (960, 540), (1920, 1080)),
+        Some(&b),
+        Halved::Both,
+    );
     assert_eq!(
         (l.src_w, l.src_h, l.dst_x, l.dst_y, l.dst_w, l.dst_h),
         (470, 264, 20, 12, 1880, 1056)
@@ -313,7 +374,7 @@ fn a_half_size_frame_inside_a_border_flips_through_the_table() {
         bottom: 10,
         color: 0x12_3456,
     };
-    show_half_page(1, Some(b));
+    show_half_page(1, Some(b), Halved::Both);
     frame_end();
     let (d, _) = table(&mut file);
     assert_eq!(d.bg_color, 0x12_3456);

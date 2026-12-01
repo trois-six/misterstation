@@ -396,6 +396,33 @@ fn idle_and_slow_frames_are_published_at_once() {
     assert_eq!(p.plan(frame(t), t, Duration::ZERO), None);
 }
 
+/// Each frame's own time is given once to the renderer's quality ladder
+/// (the slow frames too, but not the wait of an idle program).
+#[test]
+fn frame_times_are_taken_once() {
+    let mut p = Pacer::default();
+    let mut t = Duration::ZERO;
+    let frame = |t: Duration| u32::try_from(t.as_nanos() / PERIOD.as_nanos()).unwrap();
+    let _ = p.plan(0, t, Duration::ZERO);
+    assert_eq!(p.take_measured(), None);
+    p.published(frame(t), t);
+    t += Duration::from_millis(25);
+    let _ = p.plan(frame(t), t, Duration::from_millis(3));
+    // (the wait for the core to leave the page taken out)
+    assert_eq!(p.take_measured(), Some((Duration::from_millis(22), PERIOD)));
+    assert_eq!(p.take_measured(), None);
+    // a frame too slow to pace is measured
+    p.published(frame(t), t);
+    t += Duration::from_millis(90);
+    let _ = p.plan(frame(t), t, Duration::ZERO);
+    assert_eq!(p.take_measured(), Some((Duration::from_millis(90), PERIOD)));
+    // an idle program is not
+    p.published(frame(t), t);
+    t += Duration::from_secs(1);
+    let _ = p.plan(frame(t), t, Duration::ZERO);
+    assert_eq!(p.take_measured(), None);
+}
+
 /// A 50 Hz output: the period is measured from the counter, and 30-ms
 /// frames then show steadily every two refreshes (25 fps).
 #[test]

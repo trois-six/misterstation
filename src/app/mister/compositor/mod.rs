@@ -65,7 +65,7 @@ use std::time::Duration;
 
 use abi::{Descriptor, RgbFormat, RgbLayer, Status};
 
-use crate::core::renderer::FrameBorder;
+use crate::core::renderer::{FrameBorder, Halved};
 use crate::core::sys::mmap::DeviceMap;
 
 /// Where the physical memory is reached.
@@ -236,8 +236,9 @@ enum PageSize {
     Full,
     /// A frame of half that size, scaled 2x: of the whole screen, or of
     /// what lies inside a frame of one color the layer leaves to the
-    /// table's background color.
-    Half(Option<FrameBorder>),
+    /// table's background color; halved both ways, or along one axis
+    /// (the software renderer's Q1).
+    Half(Option<FrameBorder>, Halved),
 }
 
 /// Two UI pages one after the other in the framebuffer's memory
@@ -358,8 +359,8 @@ impl Compositor {
         let mut want = st.want;
         if let Some(p) = &st.pages {
             want.ui = page_layer(p, st.ui_page, st.fb, st.out);
-            if let PageSize::Half(border) = st.ui_size {
-                want.ui = half_page_layer(want.ui, border.as_ref());
+            if let PageSize::Half(border, halved) = st.ui_size {
+                want.ui = half_page_layer(want.ui, border.as_ref(), halved);
                 if let Some(b) = border {
                     want.bg_color = b.color;
                 }
@@ -466,7 +467,12 @@ fn page_layer(p: &UiPages, page: usize, fb: (u32, u32), out: (u32, u32)) -> RgbL
 /// frame read is half of that, and the color of the table's background
 /// shows around the window ([`Compositor::publish_locked`] sets it): the
 /// border at the full size, whatever the page holds.
-fn half_page_layer(layer: RgbLayer, border: Option<&FrameBorder>) -> RgbLayer {
+///
+/// `halved`: the frame is half the size along these axes only, the other
+/// one read at its size (Q1 of the software renderer's `ladder`: 960x1080
+/// shown with `step_x` 0x8000 and `step_y` 0x10000 for a 1920x1080
+/// framebuffer on a 1080p output, or 1920x540 the other way).
+fn half_page_layer(layer: RgbLayer, border: Option<&FrameBorder>, halved: Halved) -> RgbLayer {
     let step = |src: u32, dst: u32| {
         (((u64::from(src) << 16) / u64::from(dst.max(1))) as u32) & 0x0FFF_FFFF
     };
@@ -482,9 +488,11 @@ fn half_page_layer(layer: RgbLayer, border: Option<&FrameBorder>) -> RgbLayer {
     );
     let dst_w = layer.dst_w.saturating_sub((left + right) * kx);
     let dst_h = layer.dst_h.saturating_sub((top + bottom) * ky);
-    // (half of the screen inside the border, in the framebuffer's pixels)
-    let src_w = layer.src_w.saturating_sub(left + right) / 2;
-    let src_h = layer.src_h.saturating_sub(top + bottom) / 2;
+    // (half of the screen inside the border, in the framebuffer's pixels,
+    // along the axes halved)
+    let half = |v: u32, halved: bool| if halved { v / 2 } else { v };
+    let src_w = half(layer.src_w.saturating_sub(left + right), halved.x());
+    let src_h = half(layer.src_h.saturating_sub(top + bottom), halved.y());
     let (step_x, step_y) = (step(src_w, dst_w), step(src_h, dst_h));
     RgbLayer {
         src_w,
@@ -749,8 +757,10 @@ pub fn show_page(page: usize) {
 /// the next table (P1080-6, [`half_page_layer`]); with a `border` (see
 /// [`half_border`]), a frame of half the size of what lies inside it,
 /// shown in the window the border leaves, over the border's color.
-pub fn show_half_page(page: usize, border: Option<FrameBorder>) {
-    show(page, PageSize::Half(border));
+/// `halved`: the axes along which the frame is half the size (the other
+/// one at the full size, Q1).
+pub fn show_half_page(page: usize, border: Option<FrameBorder>, halved: Halved) {
+    show(page, PageSize::Half(border, halved));
 }
 
 fn show(page: usize, size: PageSize) {

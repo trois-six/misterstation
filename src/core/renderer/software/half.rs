@@ -50,6 +50,19 @@
 //!   half-size frame is on display is drawn again at 1080p first
 //!   ([`SoftwareBackend::full_size_for_capture`]).
 //!
+//! **The quality ladder** (the owner's decision of 2026-11-29, Q1 and Q2
+//! of a performance study, not published; see [`super::ladder`]). The
+//! frames of a motion are no longer all drawn at 960x540: each one is
+//! drawn at the rung the frame times allow: natively, with the moving
+//! quads on the nearest texel (Q2, at the full size, by the frame's own
+//! path: bands, streamed frames, layer cache), the same at half the
+//! resolution along the motion's axis only (Q1: 960x1080 or 1920x540, this
+//! module's halved replay along one axis), or at 960x540 as before. The
+//! motion's rule (when a motion starts and ends) is unchanged, and so is
+//! its end: the frame after it is a whole 1080p repaint, exact (a frame
+//! drawn with nearest texels is never kept as a still frame, nor read
+//! back by a capture).
+//!
 //! **Free when unused.** Without a surface that shows half-size frames,
 //! one call and a branch per frame (on the menu core the surface's answer
 //! also takes the compositor's lock once). The 960x540 buffer (2 MB) and
@@ -59,9 +72,10 @@
 //! list holds the frame's textures only while it is drawn.
 
 use super::blocks::Buffer;
+use super::ladder::{Ladder, Rung};
 use super::{
-    BUILT_MIPS_ONLY, Bands, Base, BoxCache, DirtyRects, DisplayList, FrameBorder, ListCmd, Rect,
-    RenderJob, SoftwareBackend, Surface, Swap, Vertex, area, band_rows, key_alpha_into,
+    BUILT_MIPS_ONLY, Bands, Base, BoxCache, DirtyRects, DisplayList, FrameBorder, Halved, ListCmd,
+    Rect, RenderJob, SoftwareBackend, Surface, Swap, Vertex, area, band_rows, key_alpha_into,
     layer_cache, parallel_pixels, prepare_frame,
 };
 use crate::core::math::Vec2;
@@ -95,10 +109,49 @@ const CALM: u32 = 3;
 enum Plan {
     /// Drawn at the full size, as before.
     Full,
-    /// Drawn at half the size and shown scaled 2x.
+    /// A frame of the motion: drawn at the rung of the quality ladder
+    /// ([`Ladder`]), at half the size (both ways or along one axis) and
+    /// shown scaled 2x, or at the full size.
     Half,
     /// The motion stopped: the whole screen is drawn at the full size.
     Leave,
+}
+
+/// How the frame of [`SoftwareBackend::motion_frame`] is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum MotionFrame {
+    /// At the full size, as a still frame (no motion, the motion ended,
+    /// or a motion frame at [`Rung::Native`]).
+    Full,
+    /// At the full size, the quads that move with the nearest texel (Q2):
+    /// [`Quality::moving`] says which.
+    Nearest,
+    /// At half the size (both ways or along one axis), drawn and shown:
+    /// nothing left to draw.
+    Half,
+}
+
+/// The quality ladder's side of a motion (see [`Ladder`]).
+#[derive(Default)]
+pub(super) struct Quality {
+    /// The rung of each frame.
+    pub(super) ladder: Ladder,
+    /// The rung the frame being drawn is drawn at, if it is a frame of the
+    /// motion: its time, once presented, goes to the ladder.
+    drawing: Option<Rung>,
+    /// The motion's axis for its frames halved along one (Q1): taken from
+    /// the first of its frames whose quads move, the columns until then.
+    axis: Option<Halved>,
+    /// Which commands of the frame move (Q2, [`moving_quads`]): one flag
+    /// per command, filled for the frames at [`Rung::Nearest`] and
+    /// [`Rung::Axis`] (reused from frame to frame).
+    pub(super) moving: Vec<bool>,
+    /// The full-size frame holds quads drawn with the nearest texel (a Q2
+    /// frame): it is not a still frame. The frame that ends the motion,
+    /// and a capture, repaint it whole.
+    pub(super) degraded: bool,
+    /// The motion's frames at each rung (logged when it stops).
+    rungs: [u32; 4],
 }
 
 /// The half-size frames' state across frames (see the module
@@ -115,6 +168,8 @@ pub(super) struct Motion {
     small: u32,
     /// `buf` holds the previous frame's half-size rendering, as shown.
     valid: bool,
+    /// What the half-size rendering in `buf` is halved along.
+    form: Halved,
     /// The frame around the screen that `buf` was drawn without (the
     /// surface shows it at the full size, see [`halve`]); `buf` is the
     /// half-size screen inside it, or the whole screen without one.
@@ -126,17 +181,21 @@ pub(super) struct Motion {
     /// Rendered frames since the last half-size one (the buffers are
     /// freed after [`layer_cache::IDLE_FRAMES`]).
     idle: u32,
-    /// The half-size frame (`width / 2` x `height / 2`), empty when unused.
+    /// The half-size frame (`width / 2` x `height / 2`, or halved along
+    /// one axis: its first `len` pixels), empty when unused. Grown, never
+    /// shrunk while it is used: a motion that steps between 960x540 and
+    /// 960x1080 keeps one buffer.
     buf: Buffer,
+    /// The pixels of `buf` the frame in it uses.
+    len: usize,
+    /// The quality of the motion's frames (Q1, Q2).
+    pub(super) quality: Quality,
     /// The frame's list with its coordinates halved, emptied after each
     /// frame (it holds references to the frame's textures).
     halved: DisplayList,
     /// The 2x2 averages of the still images, kept while the motion lasts
     /// (empty when unused).
     boxes: BoxCache,
-    /// Half-size frames shown since the motion started (logged when it
-    /// stops).
-    run: u32,
     /// Tests: half-size frames presented.
     #[cfg(test)]
     shown: u32,
@@ -210,7 +269,9 @@ impl Motion {
         self.idle += 1;
         if self.idle >= layer_cache::IDLE_FRAMES {
             self.buf = Buffer::default();
+            self.len = 0;
             self.halved = DisplayList::new();
+            self.quality.moving = Vec::new();
             self.boxes.free();
             self.idle = 0;
         }
@@ -223,22 +284,87 @@ fn half_range(a: i32, b: i32) -> (i32, i32) {
     (a >> 1, b >> 1)
 }
 
-/// A clip rectangle at half the size ([`half_range`] each way).
-fn half_clip(r: Rect) -> Rect {
-    let (x0, x1) = half_range(r.x, r.x + r.w);
-    let (y0, y1) = half_range(r.y, r.y + r.h);
+/// A clip rectangle at half the size along the axes of `halved`
+/// ([`half_range`] along each one halved, as it is along the other).
+fn half_clip(r: Rect, halved: Halved) -> Rect {
+    let along = |a: i32, b: i32, halved: bool| if halved { half_range(a, b) } else { (a, b) };
+    let (x0, x1) = along(r.x, r.x + r.w, halved.x());
+    let (y0, y1) = along(r.y, r.y + r.h, halved.y());
     Rect::new(x0, y0, x1 - x0, y1 - y0)
 }
 
-/// A conservative area at half the size: every half-size pixel a
-/// primitive inside `r` may draw (`r` rounded outwards).
-fn half_bounds(r: Rect) -> Rect {
+/// A conservative area at half the size along the axes of `halved`:
+/// every half-size pixel a primitive inside `r` may draw (`r` rounded
+/// outwards along them, as it is along the other).
+fn half_bounds(r: Rect, halved: Halved) -> Rect {
     if r.is_empty() {
         return Rect::default();
     }
-    let (x0, y0) = (r.x >> 1, r.y >> 1);
-    let (x1, y1) = ((r.x + r.w + 1) >> 1, (r.y + r.h + 1) >> 1);
+    let along = |a: i32, b: i32, halved: bool| {
+        if halved {
+            (a >> 1, (b + 1) >> 1)
+        } else {
+            (a, b)
+        }
+    };
+    let (x0, x1) = along(r.x, r.x + r.w, halved.x());
+    let (y0, y1) = along(r.y, r.y + r.h, halved.y());
     Rect::new(x0, y0, x1 - x0, y1 - y0)
+}
+
+/// Which commands of `cur` move from `prev` (Q2, the [`Ladder`]'s
+/// [`Rung::Nearest`] and [`Rung::Axis`]), into `out` (one flag per
+/// command of `cur`, its allocation reused): past the commands both lists
+/// begin and end with (unchanged: they do not move), each command is
+/// paired with the command at the same place of `prev`'s rest, or one
+/// place before or after it (an element that entered or left the screen
+/// before it), that draws the same texture with as many vertices; it
+/// moves when a vertex is elsewhere. Untextured commands and commands
+/// with no such pair do not move (they keep their filters: a flat color
+/// has none). Returns the moving commands' displacements summed along
+/// each axis (their first vertex's), which give the motion's axis.
+fn moving_quads(prev: &DisplayList, cur: &DisplayList, out: &mut Vec<bool>) -> (f32, f32) {
+    let (p, c) = (prev.cmds(), cur.cmds());
+    out.clear();
+    out.resize(c.len(), false);
+    let same = |a: &ListCmd, b: &ListCmd| prev.same_cmd(a, cur, b);
+    let prefix = p.iter().zip(c).take_while(|(a, b)| same(a, b)).count();
+    let suffix = p[prefix..]
+        .iter()
+        .rev()
+        .zip(c[prefix..].iter().rev())
+        .take_while(|(a, b)| same(a, b))
+        .count();
+    let (p_end, c_end) = (p.len() - suffix, c.len() - suffix);
+    let (mut dx, mut dy) = (0.0f32, 0.0f32);
+    for (i, b) in c.iter().enumerate().take(c_end).skip(prefix) {
+        let Some(tex) = &b.texture else {
+            continue;
+        };
+        let pair = [Some(i), i.checked_sub(1), Some(i + 1)]
+            .into_iter()
+            .flatten()
+            .filter(|j| (prefix..p_end).contains(j))
+            .map(|j| &p[j])
+            .find(|a| {
+                a.verts.len() == b.verts.len()
+                    && a.texture
+                        .as_ref()
+                        .is_some_and(|t| std::rc::Rc::ptr_eq(t, tex))
+            });
+        let Some(a) = pair else {
+            continue;
+        };
+        let (va, vb) = (prev.verts(a), cur.verts(b));
+        if va.iter().zip(vb).any(|(x, y)| x.pos != y.pos) {
+            out[i] = true;
+            if let (Some(x), Some(y)) = (va.first(), vb.first()) {
+                dx += (y.pos.x - x.pos.x).abs();
+                dy += (y.pos.y - x.pos.y).abs();
+            }
+        }
+    }
+    (dx, dy)
 }
 
 /// `r` as the half-size frame of the screen inside `inside` sees it: the
@@ -267,19 +393,24 @@ fn relative(r: Rect, inside: Option<Rect>) -> Rect {
 /// (`x0 + 2hx + 1`, `y0 + 2hy + 1`), the corner of the four pixels the
 /// display shows it on; what lies outside it (the frame's own commands
 /// among it) is clipped away. `None`: the whole screen.
+///
+/// `halved`: the axes halved; the other one is kept as it is (Q1: a
+/// pixel samples the center of its 1080p pixel along it).
 #[allow(clippy::cast_precision_loss)] // (screen coordinates: far below 2^24)
-fn halve(src: &DisplayList, dst: &mut DisplayList, inside: Option<Rect>) {
+fn halve(src: &DisplayList, dst: &mut DisplayList, inside: Option<Rect>, halved: Halved) {
     dst.cmds.clear();
     dst.verts.clear();
     dst.video_key = None;
     let (ox, oy) = inside.map_or((0, 0), |r| (r.x, r.y));
     let (fx, fy) = (ox as f32, oy as f32);
+    let scale = |halved: bool| if halved { 0.5 } else { 1.0 };
+    let (sx, sy) = (scale(halved.x()), scale(halved.y()));
     dst.verts.extend(src.verts.iter().map(|v| Vertex {
-        pos: Vec2::new((v.pos.x - fx) * 0.5, (v.pos.y - fy) * 0.5),
+        pos: Vec2::new((v.pos.x - fx) * sx, (v.pos.y - fy) * sy),
         ..*v
     }));
     dst.cmds.extend(src.cmds.iter().map(|c| {
-        let clip = half_clip(relative(c.clip, inside));
+        let clip = half_clip(relative(c.clip, inside), halved);
         ListCmd {
             kind: c.kind,
             verts: c.verts,
@@ -288,7 +419,7 @@ fn halve(src: &DisplayList, dst: &mut DisplayList, inside: Option<Rect>) {
             src: c.src,
             dst: c.dst,
             clip,
-            bounds: half_bounds(relative(c.bounds, inside)).intersect(&clip),
+            bounds: half_bounds(relative(c.bounds, inside), halved).intersect(&clip),
             smooth: c.smooth,
         }
     }));
@@ -321,23 +452,30 @@ impl Surface for NoSurface {
 }
 
 impl SoftwareBackend {
-    /// The motion rule's part of a frame (`dirty`: what it repaints,
-    /// `force`: the display can't be trusted). A half-size frame is drawn
-    /// and shown here (`dirty` emptied: nothing left to draw at the full
-    /// size): returns true, and the caller marks the full-size frame
-    /// stale (`frame_is_prev`), so that the full-size frame that ends
-    /// the motion repaints the whole screen. False: the frame is drawn
-    /// at the full size (the motion stopped, the surface did not take the
-    /// half-size frame, or no motion).
+    /// The motion rule's part of a frame (`prev`: the list of the frame
+    /// before, `dirty`: what it repaints, `force`: the display can't be
+    /// trusted). A frame of a motion is drawn at the rung of the quality
+    /// ladder ([`Ladder`]): at half the size (both ways, or along the
+    /// motion's axis), drawn and shown here ([`MotionFrame::Half`], `dirty`
+    /// emptied: nothing left to draw at the full size; the caller marks the
+    /// full-size frame stale, `frame_is_prev`, so that the full-size frame
+    /// that ends the motion repaints the whole screen), or at the full size
+    /// by the caller, with the moving quads on the nearest texel
+    /// ([`MotionFrame::Nearest`]) or as a still frame. [`MotionFrame::Full`]
+    /// also when the motion stopped, the surface did not take the
+    /// half-size frame, or there is no motion; after frames drawn with the
+    /// nearest texel, the frame that ends the motion is then a whole
+    /// repaint (`frame_is_prev` cleared here).
     pub(super) fn motion_frame(
         &mut self,
         list: &DisplayList,
+        prev: &DisplayList,
         dirty: &mut DirtyRects,
         force: bool,
-    ) -> bool {
+    ) -> MotionFrame {
         if self.motion.capturing {
             // (the state stays that of the frames shown)
-            return false;
+            return MotionFrame::Full;
         }
         // (a frame over the page of its camera group is drawn at the full
         // size: it draws only what moves over the page)
@@ -350,7 +488,7 @@ impl SoftwareBackend {
             // (the common case: one branch)
             self.motion.large = 0;
             self.motion.full_frame();
-            return false;
+            return MotionFrame::Full;
         }
         let screen = area(&Rect::new(0, 0, self.width, self.height));
         // (a bottom image moving in the FPGA's layer moves the screen)
@@ -359,33 +497,133 @@ impl SoftwareBackend {
         } else {
             dirty.rects().iter().map(area).sum()
         };
+        let started = !self.motion.active;
         let plan = self.motion.plan(pixels, screen, eligible);
-        if plan == Plan::Half && self.half_frame(list, dirty, force) {
-            *dirty = DirtyRects::default();
-            // the motion goes on: the next frames must come, whatever the
-            // power saver's mode, until its 1080p frame
-            power_saver::wake_in(0);
-            frame_elision::request();
-            return true;
+        if plan == Plan::Half
+            && let Some(frame) = self.rung_frame(list, prev, dirty, force, started)
+        {
+            return frame;
         }
         if plan == Plan::Full {
             self.motion.full_frame();
-            return false;
+            return MotionFrame::Full;
         }
         // the motion stopped, or the surface could not show the frame:
         // drawn at the full size, the whole screen after a half-size frame
         // (`frame_is_prev`; a declined frame is tried again after two more
-        // large frames, not on every frame)
-        if self.motion.run > 0 {
+        // large frames, not on every frame) or one with nearest texels
+        let [native, nearest, axis, half] = std::mem::take(&mut self.motion.quality.rungs);
+        if native + nearest + axis + half > 0 {
             log::debug!(
-                "Software renderer: {} frames of motion at half the size, then the whole screen",
-                std::mem::take(&mut self.motion.run)
+                "Software renderer: {} frames of motion ({native} native, {nearest} with \
+                 nearest texels, {axis} halved along an axis, {half} at half the size), then \
+                 the whole screen",
+                native + nearest + axis + half
             );
         }
         self.motion.active = false;
         self.motion.large = 0;
         self.motion.full_frame();
-        false
+        if std::mem::take(&mut self.motion.quality.degraded) {
+            // (a streamed frame with nearest texels on display is not a
+            // still frame either, even when nothing changes now)
+            self.frame_is_prev = false;
+            self.stream.stale = false;
+        }
+        MotionFrame::Full
+    }
+
+    /// A frame of the motion (`started`: its first), drawn at the ladder's
+    /// rung: [`MotionFrame::Half`] when drawn and shown here (`dirty`
+    /// emptied), [`MotionFrame::Nearest`] or [`MotionFrame::Full`] for the
+    /// caller to draw at the full size; `None` when the surface did not
+    /// take the half-size frame.
+    fn rung_frame(
+        &mut self,
+        list: &DisplayList,
+        prev: &DisplayList,
+        dirty: &mut DirtyRects,
+        force: bool,
+        started: bool,
+    ) -> Option<MotionFrame> {
+        let q = &mut self.motion.quality;
+        if started {
+            q.ladder.start();
+            q.axis = None;
+        }
+        let rung = q.ladder.rung();
+        let frame = match rung {
+            Rung::Native => {
+                self.motion.full_frame();
+                MotionFrame::Full
+            }
+            Rung::Nearest => {
+                self.motion.full_frame();
+                let nearest = self.find_moving(list, prev);
+                // (the frame no longer holds only exact pixels)
+                self.motion.quality.degraded |= nearest;
+                if nearest {
+                    MotionFrame::Nearest
+                } else {
+                    MotionFrame::Full
+                }
+            }
+            Rung::Axis => {
+                let nearest = self.find_moving(list, prev);
+                let axis = self.motion.quality.axis.unwrap_or(Halved::Columns);
+                self.half_frame(list, dirty, force, axis, nearest)
+                    .then_some(MotionFrame::Half)?
+            }
+            Rung::Half => self
+                .half_frame(list, dirty, force, Halved::Both, false)
+                .then_some(MotionFrame::Half)?,
+        };
+        let q = &mut self.motion.quality;
+        if frame == MotionFrame::Half {
+            *dirty = DirtyRects::default();
+            // (the caller marks the frame stale: repainted whole before it
+            // is used again)
+            q.degraded = false;
+        }
+        q.drawing = Some(rung);
+        q.rungs[rung as usize] += 1;
+        // the motion goes on: the next frames must come, whatever the power
+        // saver's mode, until its 1080p frame
+        power_saver::wake_in(0);
+        frame_elision::request();
+        Some(frame)
+    }
+
+    /// Which commands of `list` move from `prev` ([`moving_quads`], into
+    /// [`Quality::moving`]), the motion's axis taken from the first frame
+    /// whose quads move: whether any does.
+    fn find_moving(&mut self, list: &DisplayList, prev: &DisplayList) -> bool {
+        let m = &mut self.motion.quality;
+        let (dx, dy) = moving_quads(prev, list, &mut m.moving);
+        if m.axis.is_none() && dx + dy > 0.0 {
+            // a horizontal motion halves the columns, a vertical one the
+            // rows
+            m.axis = Some(if dx >= dy {
+                Halved::Columns
+            } else {
+                Halved::Rows
+            });
+        }
+        m.moving.contains(&true)
+    }
+
+    /// After a frame of the motion was presented: its time, as the surface
+    /// measured it, to the ladder.
+    pub(super) fn motion_measured(&mut self) {
+        let Some(rung) = self.motion.quality.drawing.take() else {
+            return;
+        };
+        if self.last_swap == Swap::Unchanged {
+            return;
+        }
+        if let Some((busy, period)) = self.surface.frame_time() {
+            self.motion.quality.ladder.frame(rung, busy, period);
+        }
     }
 
     /// The frame around the screen that a half-size frame of `list` leaves
@@ -406,18 +644,35 @@ impl SoftwareBackend {
         (border, inside)
     }
 
-    /// Draws `list` at half the size over the half-size buffer (the parts
-    /// `dirty` covers when the buffer holds the previous frame, else all
-    /// of it) and shows it. False when the surface did not show it.
-    fn half_frame(&mut self, list: &DisplayList, dirty: &DirtyRects, force: bool) -> bool {
+    /// Draws `list` at half the size along the axes `halved` names over
+    /// the half-size buffer (the parts `dirty` covers when the buffer holds
+    /// the previous frame, else all of it) and shows it. `nearest`: the
+    /// quads [`Quality::moving`] flags take the nearest texel (Q2). False
+    /// when the surface did not show it.
+    fn half_frame(
+        &mut self,
+        list: &DisplayList,
+        dirty: &DirtyRects,
+        force: bool,
+        halved: Halved,
+        nearest: bool,
+    ) -> bool {
         let (border, inside) = self.half_inside(list);
         let (w, h) = inside.map_or((self.width, self.height), |r| (r.w, r.h));
-        let (w, h) = (w / 2, h / 2);
+        let half = |v: i32, halved: bool| if halved { v / 2 } else { v };
+        let (w, h) = (half(w, halved.x()), half(h, halved.y()));
         let screen = Rect::new(0, 0, w, h);
+        let n = (w * h) as usize;
         let m = &mut self.motion;
         m.idle = 0;
-        if m.buf.len() != (w * h) as usize {
-            m.buf = Buffer::new((w * h) as usize);
+        if m.buf.len() < n {
+            m.buf = Buffer::new(n);
+            m.valid = false;
+        }
+        if m.len != n || m.form != halved {
+            // another shape: the buffer holds another picture
+            m.len = n;
+            m.form = halved;
             m.valid = false;
         }
         if m.border != border {
@@ -428,7 +683,7 @@ impl SoftwareBackend {
         let mut rects = DirtyRects::default();
         if m.valid && !force {
             for &changed in dirty.rects() {
-                rects.add(half_bounds(relative(changed, inside)).intersect(&screen));
+                rects.add(half_bounds(relative(changed, inside), halved).intersect(&screen));
             }
         } else {
             rects.add(screen);
@@ -438,7 +693,7 @@ impl SoftwareBackend {
             self.last_swap = Swap::Unchanged;
             return true;
         }
-        halve(list, &mut m.halved, inside);
+        halve(list, &mut m.halved, inside, halved);
         self.frames += 1;
         // no mip level built by a half-size frame (its targets, made on
         // this thread, read the flag; see `Target::built_mips`)
@@ -447,8 +702,12 @@ impl SoftwareBackend {
             prepare_frame(&m.halved, r, self.frames);
         }
         // the still images' averages kept for the bands (computed here,
-        // on this thread, when a texture repeats)
-        m.boxes.frame(&m.halved, rects.rects(), screen);
+        // on this thread, when a texture repeats): 2x2 averages, for the
+        // frames halved both ways only
+        let both = halved == Halved::Both;
+        if both {
+            m.boxes.frame(&m.halved, rects.rects(), screen);
+        }
         let bounds = rects.bounds();
         let pixels: u64 = rects.rects().iter().map(area).sum();
         let (rows, parallel) = (band_rows(w), parallel_pixels());
@@ -457,18 +716,20 @@ impl SoftwareBackend {
         let bases = [Base::Draw; DirtyRects::MAX];
         // (the job borrows the buffer until it is drawn)
         {
+            let moving: &[bool] = if nearest { &m.quality.moving } else { &[] };
             let job = RenderJob::new(
                 &m.halved,
                 rects.rects(),
                 &bases[..rects.rects().len()],
                 Bands::new(
-                    &mut m.buf,
+                    &mut m.buf[..n],
                     &mut [],
                     w,
                     bounds,
                     rows,
-                    (&self.sources, Some(&m.boxes)),
-                ),
+                    (&self.sources, both.then_some(&m.boxes)),
+                )
+                .motion(moving, halved == Halved::Columns),
             );
             if pixels >= parallel && self.helper.is_none() && !self.no_helper {
                 self.helper = super::Helper::spawn();
@@ -486,13 +747,29 @@ impl SoftwareBackend {
                 crate::core::perf_stats::software_frame(cleared, drawn, area);
             }
         }
+        self.show_half((w, h), rects.rects(), border, halved)
+    }
+
+    /// The end of a half-size frame of `w` x `h` pixels (halved along
+    /// `halved`, inside `border`) that repainted `rects`: the video key's
+    /// alpha, the halved list let go, the frame shown. False when the
+    /// surface did not show it.
+    fn show_half(
+        &mut self,
+        (w, h): (i32, i32),
+        rects: &[Rect],
+        border: Option<FrameBorder>,
+        halved: Halved,
+    ) -> bool {
+        let m = &mut self.motion;
+        let n = m.len;
         if let Some(key) = m.halved.video_key() {
             key_alpha_into(
-                &mut m.buf,
+                &mut m.buf[..n],
                 w,
                 &m.halved,
                 key,
-                rects.rects(),
+                rects,
                 &mut self.key_scratch,
                 &mut self.cols,
                 &mut self.key_verts,
@@ -503,10 +780,9 @@ impl SoftwareBackend {
         m.halved.clear();
         let shown = self
             .surface
-            .present_half(&m.buf, w, h, rects.rects(), border);
+            .present_half(&m.buf[..n], w, h, rects, border, halved);
         m.valid = shown;
         if shown {
-            m.run += 1;
             #[cfg(test)]
             {
                 m.shown += 1;
@@ -521,12 +797,12 @@ impl SoftwareBackend {
     }
 
     /// Before the frame on display is read back (`shown`: its list): a
-    /// half-size frame on display is drawn again at the full size into
-    /// the frame, not shown (the display keeps the half-size frame until
-    /// the motion stops).
+    /// half-size frame on display, or a full-size one with nearest texels
+    /// (Q2), is drawn again at the full size into the frame, not shown
+    /// (the display keeps the frame of the motion until the motion stops).
     pub(super) fn full_size_for_capture(&mut self, shown: &DisplayList) {
-        // (the full-size frame holds the list shown)
-        if self.frame_is_prev {
+        // (the full-size frame holds the list shown, exactly)
+        if self.frame_is_prev && !self.motion.quality.degraded {
             return;
         }
         let surface = std::mem::replace(&mut self.surface, Box::new(NoSurface));
@@ -534,6 +810,7 @@ impl SoftwareBackend {
         self.motion.capturing = true;
         self.render_list(shown, &DisplayList::new(), true);
         self.motion.capturing = false;
+        self.motion.quality.degraded = false;
         self.last_swap = swap;
         self.surface = surface;
     }
@@ -548,7 +825,7 @@ impl SoftwareBackend {
     /// Tests: the half-size buffer.
     #[cfg(test)]
     pub(super) fn half_frame_pixels(&self) -> &[u32] {
-        &self.motion.buf
+        &self.motion.buf[..self.motion.len]
     }
 
     /// Tests: the still images' kept averages.

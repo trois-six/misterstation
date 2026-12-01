@@ -1114,6 +1114,11 @@ mod device {
             self.synced
         }
 
+        /// What the pacing measured ([`pacing::Pacer::take_measured`]).
+        fn frame_time(&mut self) -> Option<(std::time::Duration, std::time::Duration)> {
+            self.pacer.take_measured()
+        }
+
         /// With two pages, while the core applies the tables and Main shows
         /// the framebuffer (P1080-6, [`HalfPages::eligible`]).
         fn half_frames(&self) -> bool {
@@ -1194,7 +1199,8 @@ mod device {
 
         /// [`HalfPages::present`] into the two pages, the table showing
         /// the page at the end of the frame (inside `border`'s window, over
-        /// its color, if any), paced as a full-size flip (P1080-5).
+        /// its color, if any, scaled 2x along the axes `halved` names),
+        /// paced as a full-size flip (P1080-5).
         fn present_half(
             &mut self,
             frame: &[u32],
@@ -1202,6 +1208,7 @@ mod device {
             height: i32,
             rects: &[Rect],
             border: Option<crate::core::renderer::FrameBorder>,
+            halved: crate::core::renderer::Halved,
         ) -> bool {
             let (Some(flip), Some(half)) = (&mut self.flip, &mut self.half) else {
                 return false;
@@ -1219,7 +1226,7 @@ mod device {
                 &mut CoreFlip { fd: &self.fd },
                 pages,
                 (frame, width, height, rects),
-                &mut |page| compositor::show_half_page(page, border),
+                &mut |page| compositor::show_half_page(page, border, halved),
                 &mut flip_wait,
             );
             // (declined: the full-size present that follows paces)

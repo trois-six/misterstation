@@ -641,6 +641,7 @@ mod tests {
                                     sources: None,
                                     boxes: None,
                                     keep: false,
+                                    motion: super::super::MotionDraw::default(),
                                 };
                                 let clip = Rect::new(0, top, stride, band);
                                 draw(&mut target, clip, cmd, verts, &mut cols);

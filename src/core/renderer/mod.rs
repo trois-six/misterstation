@@ -1279,6 +1279,34 @@ pub struct FrameBorder {
     pub color: u32,
 }
 
+/// The axes along which a motion frame of the software renderer is drawn
+/// at half the size, and which the display scales 2x (MiSTer's menu core;
+/// not part of ES, see the software renderer's `half` and `ladder`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Halved {
+    /// Both ways: 960x540 at 1080p (P1080-6).
+    #[default]
+    Both,
+    /// The columns only: 960x1080 (Q1, a horizontal motion).
+    Columns,
+    /// The rows only: 1920x540 (Q1, a vertical motion).
+    Rows,
+}
+
+impl Halved {
+    /// Whether the columns are halved (the frame is half as wide).
+    #[must_use]
+    pub fn x(self) -> bool {
+        self != Self::Rows
+    }
+
+    /// Whether the rows are halved (the frame is half as high).
+    #[must_use]
+    pub fn y(self) -> bool {
+        self != Self::Columns
+    }
+}
+
 /// A video the FPGA compositor of MiSTerStation's menu core shows under
 /// the UI (MiSTer only, see `app::mister::compositor`): its quad is
 /// command `cmd` of the list, drawn untextured in black (the vertex
