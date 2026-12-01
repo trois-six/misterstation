@@ -12,19 +12,24 @@ models what each stage of the layered composition leaves to the CPU.
 
 Usage:
 
-  layer_census.py run [--jobs N] [--transitions slide,fade] [--pages MS] [THEME...]
+  layer_census.py run [--jobs N] [--transitions slide,fade] [--pages MS] [--page-abi MINOR] [THEME...]
   layer_census.py analyze [THEME...]   # target/layer-census/results.json
   layer_census.py report               # summary.{json,md}: per theme, screen and stage
-  layer_census.py pages [THEME...]     # pages.{json,md}: the runs with stage A's pages
+  layer_census.py pages [--page-abi MINOR] [THEME...]   # pages.{json,md}: the runs with stage A's pages
 
 `run --pages MS` runs the build with stage A's camera pages
 (`MISTERSTATION_PERF_PAGES=MS`: a page layer simulated on the PC, each
 upload taking MS milliseconds, 85 for the menu core's `/dev/mem` copy of a
-3840x1080 page) into target/layer-census/runs-pages; `pages` reports, per
-theme and screen, the frames drawn over a page, the pages made and the
-CPU work the frames left (the census's board model of what the renderer
-still drew), next to the same screens of the runs without pages
-(results.json) when they were analyzed.
+3840x1080 RGB565 page, 170 for an XRGB8888 one) into
+target/layer-census/runs-pages; `pages` reports, per theme and screen,
+the frames drawn over a page, the pages made and the CPU work the frames
+left (the census's board model of what the renderer still drew), next to
+the same screens of the runs without pages (results.json) when they were
+analyzed. `--page-abi 5` (both commands) simulates the menu core of ABI
+1.5 (`MISTERSTATION_PERF_PAGE_ABI`): XRGB8888 pages shown bilinear at
+fractions of a pixel, read through the core's second port; its runs go
+to runs-pages-1.5 and its report to pages-1.5.{json,md} (the page's
+reads counted as 7,680 bytes a line, no RGB565 conversion).
 
 Runs go to target/layer-census/runs/THEME/TRANSITION. The themes are the
 sweep's (`theme_sweep.py fetch` first) plus RetroPie's carbon; the home
@@ -128,9 +133,14 @@ def ms_bin():
     return Path(os.environ.get("MISTERSTATION_BIN", ROOT / "target" / "release" / "misterstation"))
 
 
-def run_one(theme, transition, pages=None):
+def pages_dir(abi):
+    """The runs with pages of the core of ABI 1.`abi`."""
+    return "runs-pages" if abi < 5 else f"runs-pages-1.{abi}"
+
+
+def run_one(theme, transition, pages=None, abi=4):
     _, dialect, _, _ = ts.theme_entry(theme)
-    out = OUT / ("runs-pages" if pages is not None else "runs") / theme / transition
+    out = OUT / (pages_dir(abi) if pages is not None else "runs") / theme / transition
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
@@ -148,6 +158,7 @@ def run_one(theme, transition, pages=None):
                MISTERSTATION_PERF_TIMERS="1", MISTERSTATION_PERF_CENSUS=str(out / "census.tsv"))
     if pages is not None:
         env["MISTERSTATION_PERF_PAGES"] = str(pages)
+        env["MISTERSTATION_PERF_PAGE_ABI"] = str(abi)
     cmd = [str(ms_bin()), "--home", str(home), "--windowed", "--resolution", str(W), str(H),
            "--no-splash", "--video", "sdl", "--renderer", "software"]
     marks = []
@@ -209,7 +220,7 @@ def cmd_run(args):
     for n in names:
         ts.fetch(n)
     ts.gen_home()
-    jobs = [(n, tr, args.pages) for n in names for tr in args.transitions.split(",")]
+    jobs = [(n, tr, args.pages, args.page_abi) for n in names for tr in args.transitions.split(",")]
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         for f in [pool.submit(run_one, *j) for j in jobs]:
             f.result()
@@ -1123,12 +1134,17 @@ def cmd_report(args):
 
 
 # A page made in a frame: its pixels drawn by the frame's loops (an image a
-# pixel, two threads) and turned into RGB565 (2 ns a pixel, one thread).
+# pixel, two threads) and turned into RGB565 (2 ns a pixel, one thread);
+# ABI 1.5's XRGB8888 page is the frame's own pixels (no conversion).
 PAGE_NS_PER_PX = NS_PER_PX["image"] / THREADS + 2.0
+PAGE8888_NS_PER_PX = NS_PER_PX["image"] / THREADS
 UI565_LINE = UI_LINE + PAGE565_LINE
+# ABI 1.5: the XRGB8888 page on the second port (the DDR3's reads, which
+# slow the CPU down, are both ports' together)
+UI8888_LINE = UI_LINE + 2 * PAGE565_LINE
 
 
-def pages_ms(f):
+def pages_ms(f, abi=4):
     """The board milliseconds of a frame of a run with pages: what the
     renderer drew (the census's model of its list, which lacks the
     commands a page showed), the whole screen when the page came or went
@@ -1138,18 +1154,19 @@ def pages_ms(f):
     if f["page"] != f["page_prev"]:
         drawn = dict(f["paths"])
         dirty = W * H
-    read = mbps(UI565_LINE if f["page"] else UI_LINE)
-    return board_ms(drawn, dirty, read) + f["made"] * PAGE_NS_PER_PX / 1e6
+    page_line, make_ns = (UI565_LINE, PAGE_NS_PER_PX) if abi < 5 else (UI8888_LINE, PAGE8888_NS_PER_PX)
+    read = mbps(page_line if f["page"] else UI_LINE)
+    return board_ms(drawn, dirty, read) + f["made"] * make_ns / 1e6
 
 
-def summarize_pages(ph, name):
+def summarize_pages(ph, name, abi=4):
     moving = {id(f) for f in motion_frames(ph, name)}
     fr = [f for f in ph["frames"] if id(f) in moving or f["page"] or f["made"]]
     if not fr:
         return {"n": 0}
-    ms = [pages_ms(f) for f in fr]
+    ms = [pages_ms(f, abi) for f in fr]
     # the frames over a page, the switch to it left out
-    over = [pages_ms(f) for f in fr if f["page"] and f["page_prev"]]
+    over = [pages_ms(f, abi) for f in fr if f["page"] and f["page_prev"]]
     drawn = [f["stages"]["today"]["cpu_drawn"] for f in fr if f["page"] and f["page_prev"]]
     return {"n": len(fr), "paged": sum(1 for f in fr if f["page"]),
             "made": sum(1 for f in fr if f["made"]),
@@ -1167,12 +1184,12 @@ def cmd_pages(args):
     out, lines = {}, []
     for n in names:
         for tr in ("slide", "fade"):
-            d = OUT / "runs-pages" / n / tr
+            d = OUT / pages_dir(args.page_abi) / n / tr
             if not (d / "census.tsv").exists():
                 continue
             print(f"analyzing {n} {tr} (pages)", flush=True)
             for name, ph in analyze_run(d).items():
-                s = summarize_pages(ph, name)
+                s = summarize_pages(ph, name, args.page_abi)
                 out.setdefault(n, {}).setdefault(tr, {})[name] = s
                 b = before.get(n, {}).get(tr, {}).get(name, {})
                 today = b.get("today", {})
@@ -1187,12 +1204,13 @@ def cmd_pages(args):
                 lines.append(f"| {n} | {tr} | {name} | {s['n']} | {s['paged']} | {s['made']} | "
                              f"{ov} | {s['ms_p50']} / {s['ms_p90']} ({s['fps_p90']:g}) | "
                              f"{was} | {model} |")
-    (OUT / "pages.json").write_text(json.dumps(out, indent=1))
+    report = "pages" if args.page_abi < 5 else f"pages-1.{args.page_abi}"
+    (OUT / f"{report}.json").write_text(json.dumps(out, indent=1))
     hdr = ("| Theme | Tr. | Screen | Frames | Over a page | Pages made | "
            "Frames over a page: CPU Mpx p50, ms p50 / p90 (fps) | All frames: ms p50 / p90 (fps) | "
            "Without pages: ms p90 (fps) | Census A model: ms p90 (fps) |\n|" + "---|" * 10)
-    (OUT / "pages.md").write_text(hdr + "\n" + "\n".join(lines) + "\n")
-    print(f"wrote {OUT / 'pages.md'}")
+    (OUT / f"{report}.md").write_text(hdr + "\n" + "\n".join(lines) + "\n")
+    print(f"wrote {OUT / (report + '.md')}")
 
 
 def main():
@@ -1204,8 +1222,12 @@ def main():
     r.add_argument("--transitions", default="slide,fade")
     r.add_argument("--pages", type=int, default=None,
                    help="stage A's pages, simulated: an upload's milliseconds")
+    r.add_argument("--page-abi", type=int, default=4,
+                   help="the menu core's minor ABI version the pages simulate (5: XRGB8888, bilinear)")
     r.add_argument("themes", nargs="*")
     pg = sub.add_parser("pages")
+    pg.add_argument("--page-abi", type=int, default=4,
+                    help="report the runs of `run --page-abi` (5: runs-pages-1.5)")
     pg.add_argument("themes", nargs="*")
     a = sub.add_parser("analyze")
     a.add_argument("themes", nargs="*")
