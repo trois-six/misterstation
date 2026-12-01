@@ -298,8 +298,6 @@ pub struct SoftwareBackend {
     motion: half::Motion,
     /// Whole-screen frames streamed to the display's page (`stream`).
     stream: stream::Streams,
-    /// The helper populates a block for the pool ([`blocks`]).
-    warming: bool,
     /// The bottom image shown by the FPGA under the frame (MiSTer's menu
     /// core).
     bg: background::Background,
@@ -342,7 +340,6 @@ impl SoftwareBackend {
             frame_is_prev: true,
             motion: half::Motion::default(),
             stream: stream::Streams::default(),
-            warming: false,
             bg: background::Background::default(),
             pages: page::Pages::default(),
             #[cfg(test)]
@@ -516,6 +513,10 @@ impl Backend for SoftwareBackend {
             )
             .with_page(page, page_stride, copy.rects());
             if streamed {
+                #[allow(
+                    clippy::cast_sign_loss,
+                    reason = "a band's rows and the screen's width: positive"
+                )]
                 let pixels = (rows * self.width) as usize;
                 job = job.streamed(
                     self.stream.buffers(pixels),
@@ -665,18 +666,10 @@ impl SoftwareBackend {
     /// fault.
     fn warm_blocks(&mut self, half: bool, pixels: u64) {
         blocks::expire();
-        let Some(helper) = &self.helper else {
+        let Some(helper) = &mut self.helper else {
             return;
         };
-        if self.warming
-            && let Some(block) = helper.warmed()
-        {
-            if let Some(block) = block {
-                blocks::give(block);
-            }
-            self.warming = false;
-        }
-        if self.warming
+        if helper.warming()
             || half
             || pixels * 2 < self.frame.len() as u64
             || self.layers.holds_buffer()
@@ -685,7 +678,6 @@ impl SoftwareBackend {
             return;
         }
         helper.warm(self.frame.len());
-        self.warming = true;
     }
 
     /// MiSTer's FPGA compositor: in the parts of `rects` (just repainted,
@@ -1290,13 +1282,10 @@ struct Band<'a> {
     out: &'a mut [u16],
 }
 
-/// The first `n` pixels of `rest` (all of them when fewer), the rest left
-/// in it.
-fn take_rows<'a, T>(rest: &mut &'a mut [T], n: usize) -> &'a mut [T] {
-    let all = std::mem::take(rest);
-    let (head, tail) = all.split_at_mut(n.min(all.len()));
-    *rest = tail;
-    head
+/// The first `n` pixels of `all` (all of them when fewer), and the rest.
+fn take_rows<T>(all: &mut [T], n: usize) -> (&mut [T], &mut [T]) {
+    let n = n.min(all.len());
+    all.split_at_mut(n)
 }
 
 impl<'a> Bands<'a> {
@@ -1344,7 +1333,7 @@ impl<'a> Bands<'a> {
     /// The bands are also copied into `page`: the screen's rows from the
     /// first, a row every `stride` pixels ([`stream::BandPage`]).
     fn with_page(&mut self, page: &'a mut [u32], stride: usize) {
-        let start = (self.top.max(0) as usize * stride).min(page.len());
+        let start = (usize::try_from(self.top).unwrap_or(0) * stride).min(page.len());
         self.page = &mut page[start..];
         self.page_stride = stride;
     }
@@ -1382,19 +1371,34 @@ impl<'a> Bands<'a> {
         }
     }
 
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "a band's rows and the screen's width: positive"
+    )]
     fn next(&mut self) -> Option<Band<'a>> {
         if self.top >= self.end {
             return None;
         }
         let h = self.rows.min(self.end - self.top);
         let n = (h * self.ctx.stride) as usize;
+        let frame;
+        let cache;
+        let page;
+        let out;
+        (frame, self.rest) = take_rows(std::mem::take(&mut self.rest), n);
+        (cache, self.cache) = take_rows(std::mem::take(&mut self.cache), n);
+        (page, self.page) = take_rows(
+            std::mem::take(&mut self.page),
+            h as usize * self.page_stride,
+        );
+        (out, self.out) = take_rows(std::mem::take(&mut self.out), n);
         let band = Band {
             top: self.top,
             rows: h,
-            frame: take_rows(&mut self.rest, n),
-            cache: take_rows(&mut self.cache, n),
-            page: take_rows(&mut self.page, h as usize * self.page_stride),
-            out: take_rows(&mut self.out, n),
+            frame,
+            cache,
+            page,
+            out,
         };
         self.top += h;
         Some(band)
@@ -1524,6 +1528,10 @@ impl<'a> RenderJob<'a> {
             else {
                 break;
             };
+            #[allow(
+                clippy::cast_sign_loss,
+                reason = "a band's rows and the screen's width: positive"
+            )]
             let px: &mut [u32] = match own.as_deref_mut() {
                 Some(buf) => &mut buf[..(rows * self.ctx.stride) as usize],
                 None => frame,
@@ -1617,11 +1625,23 @@ struct HelperState {
     /// Drawing panicked in the helper.
     panicked: bool,
     quit: bool,
-    /// A block of this many pixels to populate for the pool between two
-    /// jobs ([`blocks::populate`]; 0: none), and the block populated.
-    warm: usize,
-    populating: bool,
-    warmed: Option<crate::core::sys::mmap::AnonMap>,
+    /// A block to populate for the pool between two jobs
+    /// ([`blocks::populate`]).
+    warm: Warm,
+}
+
+/// Where the helper is with the block of the pool asked for.
+#[derive(Default)]
+enum Warm {
+    /// None asked for, or the last one taken.
+    #[default]
+    Idle,
+    /// A block of this many pixels asked for.
+    Asked(usize),
+    /// The helper populates it.
+    Populating,
+    /// Done: the block (`None` if it could not be mapped).
+    Done(Option<crate::core::sys::mmap::AnonMap>),
 }
 
 /// A [`RenderJob`] borrowed by the helper thread.
@@ -1637,6 +1657,8 @@ unsafe impl Send for JobPtr {}
 struct Helper {
     shared: Arc<HelperShared>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// The helper populates a block for the pool ([`blocks`]).
+    warming: bool,
 }
 
 impl Helper {
@@ -1652,6 +1674,7 @@ impl Helper {
             Ok(thread) => Some(Self {
                 shared,
                 thread: Some(thread),
+                warming: false,
             }),
             Err(e) => {
                 log::warn!("Software renderer: no helper thread ({e}), one thread draws");
@@ -1669,16 +1692,42 @@ impl Helper {
 
     /// Asks the helper to populate a block of `pixels` pixels for the
     /// pool ([`blocks`]) when it has no job; returns at once.
-    fn warm(&self, pixels: usize) {
-        self.lock().warm = pixels;
+    fn warm(&mut self, pixels: usize) {
+        if pixels != 0 {
+            self.lock().warm = Warm::Asked(pixels);
+        }
         self.shared.cv.notify_all();
+        self.warming = true;
     }
 
-    /// `Some` once the helper is done with the block asked for: the block
-    /// (`None` if it could not be mapped).
-    fn warmed(&self) -> Option<Option<crate::core::sys::mmap::AnonMap>> {
-        let mut st = self.lock();
-        (st.warm == 0 && !st.populating).then(|| st.warmed.take())
+    /// Whether the helper still populates the block asked for. Once it is
+    /// done, the block (when it could be mapped) goes to the pool
+    /// ([`blocks::give`]).
+    fn warming(&mut self) -> bool {
+        if self.warming && self.warmed() {
+            self.warming = false;
+        }
+        self.warming
+    }
+
+    /// Whether the helper is done with the block asked for; the block,
+    /// when it could be mapped, then goes to the pool ([`blocks::give`]).
+    fn warmed(&self) -> bool {
+        let block = {
+            let mut st = self.lock();
+            match std::mem::take(&mut st.warm) {
+                Warm::Done(block) => block,
+                Warm::Idle => None,
+                busy @ (Warm::Asked(_) | Warm::Populating) => {
+                    st.warm = busy;
+                    return false;
+                }
+            }
+        };
+        if let Some(block) = block {
+            blocks::give(block);
+        }
+        true
     }
 
     /// Draws `job` on both threads; returns once both are done with it.
@@ -1748,16 +1797,14 @@ fn helper_main(shared: &HelperShared) {
                 if let Some(job) = st.job.take() {
                     break job;
                 }
-                let warm = std::mem::take(&mut st.warm);
-                if warm != 0 {
+                if let Warm::Asked(pixels) = st.warm {
                     // (a job given meanwhile waits for the block: one is
                     // asked for between motions)
-                    st.populating = true;
+                    st.warm = Warm::Populating;
                     drop(st);
-                    let block = blocks::populate(warm);
+                    let block = blocks::populate(pixels);
                     st = lock();
-                    st.populating = false;
-                    st.warmed = block;
+                    st.warm = Warm::Done(block);
                     continue;
                 }
                 st = shared

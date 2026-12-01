@@ -107,6 +107,7 @@ pub(super) fn give(map: AnonMap) {
 }
 
 /// Bytes held by the pool's free blocks (counted in `MaxVRAM`).
+#[must_use]
 pub fn pooled_bytes() -> usize {
     with_pool(|p| p.bytes)
 }
@@ -300,6 +301,10 @@ mod tests {
         fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "test sizes: whole pixels, small"
+    )]
     fn solid(w: f32, h: f32, col: u32) -> DrawCmd {
         let v = |x: f32, y: f32| Vertex::new(Vec2::new(x, y), Vec2::new(0.0, 0.0), col);
         DrawCmd {
@@ -325,8 +330,9 @@ mod tests {
         let mut backend = SoftwareBackend::new(w, h, Box::new(NoSurface));
         let list = DisplayList::from_cmds(&[solid(640.0, 400.0, 0x2040_60FF)]);
         backend.render_list(&list, &DisplayList::new(), false);
-        assert!(backend.warming, "a block asked for");
-        let pixels = (w * h) as usize;
+        let warming = |b: &SoftwareBackend| b.helper.as_ref().is_some_and(|h| h.warming);
+        assert!(warming(&backend), "a block asked for");
+        let pixels = usize::try_from(w * h).expect("a test screen's pixels");
         for _ in 0..2000 {
             if holds(pixels) {
                 break;
@@ -335,10 +341,10 @@ mod tests {
             backend.render_list(&list, &list, false);
         }
         assert!(holds(pixels), "the block is in the pool");
-        assert!(!backend.warming);
+        assert!(!warming(&backend));
         // not asked for again while the pool holds it
         backend.render_list(&list, &DisplayList::new(), true);
-        assert!(!backend.warming);
+        assert!(!warming(&backend));
         clear();
     }
 }

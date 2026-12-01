@@ -1,3 +1,9 @@
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss,
+    reason = "test screens: small, non-negative sizes and coordinates"
+)]
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -61,7 +67,7 @@ struct Pages {
     width: i32,
     height: i32,
     stride: usize,
-    pages: [Vec<u32>; 2],
+    px: [Vec<u32>; 2],
     flip: PageFlip,
     core: Core,
     banded: Option<usize>,
@@ -79,7 +85,7 @@ impl Pages {
             width,
             height,
             stride,
-            pages: [vec![MARGIN; len], vec![MARGIN; len]],
+            px: [vec![MARGIN; len], vec![MARGIN; len]],
             flip: PageFlip::default(),
             core: Core { applied: true },
             banded: None,
@@ -105,8 +111,8 @@ impl Pages {
         shared.banded += u32::from(banded);
         let frame = shared.shown;
         let (w, h) = (self.width as usize, self.height as usize);
-        let px = &self.pages[page];
-        for y in 0..TOP + h + 1 {
+        let px = &self.px[page];
+        for y in 0..=TOP + h {
             for x in 0..self.stride {
                 let got = px[y * self.stride + x];
                 let inside = (TOP..TOP + h).contains(&y) && (LEFT..LEFT + w).contains(&x);
@@ -140,7 +146,7 @@ impl Surface for Pages {
             for y in r.y..r.y + r.h {
                 let src = (y * width + r.x) as usize;
                 let dst = (TOP + y as usize) * self.stride + LEFT + r.x as usize;
-                self.pages[page][dst..dst + r.w as usize]
+                self.px[page][dst..dst + r.w as usize]
                     .copy_from_slice(&frame[src..src + r.w as usize]);
             }
         }
@@ -159,7 +165,7 @@ impl Surface for Pages {
         self.banded = Some(page);
         let start = TOP * self.stride + LEFT;
         BandPage::new(
-            &mut self.pages[page][start..],
+            &mut self.px[page][start..],
             self.stride,
             width,
             height,
@@ -176,6 +182,28 @@ impl Surface for Pages {
     fn synced(&self) -> bool {
         true
     }
+}
+
+/// `f` made ES's view fade over the whole `w` x `h` screen: a rectangle
+/// of color `col` (black and its alpha), untextured, blended over what is
+/// under it.
+fn screen_fade(mut f: DrawCmd, w: i32, h: i32, col: u32) -> DrawCmd {
+    let (fw, fh) = (w as f32, h as f32);
+    for (v, (x, y)) in f
+        .verts
+        .iter_mut()
+        .zip([(0.0, 0.0), (0.0, fh), (fw, 0.0), (fw, fh)])
+    {
+        v.pos.x = x;
+        v.pos.y = y;
+        v.col = col;
+    }
+    f.texture = None;
+    f.tex_version = 0;
+    (f.src, f.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+    f.clip = Rect::new(0, 0, w, h);
+    f.bounds = Rect::new(0, 0, w, h);
+    f
 }
 
 /// Random screens (a background and still layers, some turned), layers
@@ -209,7 +237,7 @@ fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> Counts {
                     }
                     base.push(q);
                 }
-                movers = (0..1 + rng.below(3))
+                movers = (0..=rng.below(3))
                     .map(|_| random_bounded_quad(&mut rng, w, h))
                     .collect();
             } else if rng.below(8) != 0 && !(25..40).contains(&(i % 60)) {
@@ -242,26 +270,13 @@ fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> Counts {
             let fading = (20..40).contains(&(i % 60));
             if fading || rng.below(6) == 0 {
                 // a view fade: a translucent black rectangle over the screen
-                let mut fade = random_bounded_quad(&mut rng, w, h);
+                let quad = random_bounded_quad(&mut rng, w, h);
                 let alpha = if fading && rng.below(5) != 0 {
                     (i % 60 - 20) * 13
                 } else {
                     rng.below(256)
                 };
-                for (v, (x, y)) in fade.verts.iter_mut().zip([
-                    (0.0, 0.0),
-                    (0.0, h as f32),
-                    (w as f32, 0.0),
-                    (w as f32, h as f32),
-                ]) {
-                    v.pos.x = x;
-                    v.pos.y = y;
-                    v.col = alpha;
-                }
-                fade.texture = None;
-                fade.tex_version = 0;
-                (fade.src, fade.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
-                fade.clip = Rect::new(0, 0, w, h);
+                let mut fade = screen_fade(quad, w, h, alpha);
                 fade.bounds = random_bounds(&fade);
                 cmds.push(fade);
             }
@@ -289,7 +304,7 @@ fn check_pages(seed: u64, bands: &[(i32, u64)], frames: u32) -> Counts {
             if rng.below(30) == 0 {
                 let mut got = Vec::new();
                 assert!(backend.capture_shown(&list, &mut |px, _, _| got = px.to_vec()));
-                assert!(got == shared.borrow().expected, "capture, frame {i}");
+                assert_eq!(got, shared.borrow().expected, "capture, frame {i}");
             }
             prev = list;
         }
@@ -357,23 +372,7 @@ fn the_layer_cache_holds_the_view_under_a_fade() {
     let mut prev = DisplayList::new();
     for step in 0..12u32 {
         let mut frame = cmds.clone();
-        let mut fade = cmds[0].clone();
-        for (v, (x, y)) in fade.verts.iter_mut().zip([
-            (0.0, 0.0),
-            (0.0, h as f32),
-            (w as f32, 0.0),
-            (w as f32, h as f32),
-        ]) {
-            v.pos.x = x;
-            v.pos.y = y;
-            v.col = 20 * step + 10;
-        }
-        fade.texture = None;
-        fade.tex_version = 0;
-        (fade.src, fade.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
-        fade.clip = Rect::new(0, 0, w, h);
-        fade.bounds = Rect::new(0, 0, w, h);
-        frame.push(fade);
+        frame.push(screen_fade(cmds[0].clone(), w, h, 20 * step + 10));
         let list = DisplayList::from_cmds(&frame);
         {
             let mut s = shared.borrow_mut();
@@ -428,24 +427,7 @@ fn whole_frames_in_a_row_are_streamed() {
         q.bounds = random_bounds(&q);
         q
     };
-    let fade = |alpha: u32| {
-        let mut f = mover(0.0);
-        for (v, (x, y)) in f.verts.iter_mut().zip([
-            (0.0, 0.0),
-            (0.0, h as f32),
-            (w as f32, 0.0),
-            (w as f32, h as f32),
-        ]) {
-            v.pos.x = x;
-            v.pos.y = y;
-            v.col = alpha;
-        }
-        f.texture = None;
-        f.tex_version = 0;
-        (f.src, f.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
-        f.bounds = Rect::new(0, 0, w, h);
-        f
-    };
+    let fade = |alpha: u32| screen_fade(mover(0.0), w, h, alpha);
     let mut prev = DisplayList::new();
     let mut frame = |backend: &mut SoftwareBackend, cmds: Vec<DrawCmd>| {
         let list = DisplayList::from_cmds(&cmds);
@@ -475,7 +457,7 @@ fn whole_frames_in_a_row_are_streamed() {
     // a small change: the frame repainted whole, then frames as before
     frame(&mut backend, vec![bg.clone(), mover(6.0), fade(200)]);
     assert!(backend.frame_is_prev && !backend.stream.stale);
-    assert!(backend.frame() == shared.borrow().expected.as_slice());
+    assert_eq!(backend.frame(), shared.borrow().expected.as_slice());
     for x in 0..layer_cache::IDLE_FRAMES {
         frame(
             &mut backend,
@@ -513,23 +495,7 @@ fn bench_fade_frames() {
     let cmds = view.to_draw_cmds();
     let fade = |step: u32| {
         let mut frame = cmds.clone();
-        let mut f = cmds[0].clone();
-        for (v, (x, y)) in f.verts.iter_mut().zip([
-            (0.0, 0.0),
-            (0.0, h as f32),
-            (w as f32, 0.0),
-            (w as f32, h as f32),
-        ]) {
-            v.pos.x = x;
-            v.pos.y = y;
-            v.col = step % 250 + 3;
-        }
-        f.texture = None;
-        f.tex_version = 0;
-        (f.src, f.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
-        f.clip = Rect::new(0, 0, w, h);
-        f.bounds = Rect::new(0, 0, w, h);
-        frame.push(f);
+        frame.push(screen_fade(cmds[0].clone(), w, h, step % 250 + 3));
         DisplayList::from_cmds(&frame)
     };
     for bands in [false, true] {

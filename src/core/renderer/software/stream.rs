@@ -124,6 +124,12 @@ impl<'a> BandPage<'a> {
 /// Copies the parts of `copy` (screen rectangles) inside the rows of band
 /// `t` (drawn: all its rows hold the frame's pixels) into `page`, the same
 /// rows of the display's page, a row every `stride` pixels.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "a band's rows and columns: inside the screen, from 0 to far below 2^31"
+)]
 pub(super) fn copy_band(t: &Target<'_>, page: &mut [u32], stride: usize, copy: &[Rect]) {
     let rows = (t.px.len() / t.stride.max(1) as usize) as i32;
     let band = Rect::new(0, t.top, t.stride, rows);
@@ -201,6 +207,12 @@ pub(super) fn band_layer(
 /// Copies band `t` (drawn without its last layer) into `page` (the same
 /// rows, `stride` pixels apart), applying `layer` to each row on the way:
 /// the whole band's rows (a streamed frame copies whole rows).
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the screen's width and a band's rows: from 0 to far below 2^31"
+)]
 pub(super) fn fused_copy(
     t: &mut Target<'_>,
     page: &mut [u32],
@@ -219,6 +231,12 @@ pub(super) fn fused_copy(
 /// layer cache's rows (`cache`, laid out as the band): each row taken from
 /// the cache into the band's first row, the layer applied there, then
 /// copied into the page.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    reason = "the screen's width and a band's rows: from 0 to far below 2^31"
+)]
 pub(super) fn fused_from_cache(
     cache: &[u32],
     t: &mut Target<'_>,
