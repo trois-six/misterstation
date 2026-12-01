@@ -32,8 +32,8 @@ const RUNS: usize = 15;
 /// A pattern written into a band as the renderer's last layer would be
 /// (the band then sits in the L2 cache).
 fn draw(band: &mut [u32], seed: u32) {
-    for (i, p) in band.iter_mut().enumerate() {
-        *p = 0xFF00_0000 | (i as u32).wrapping_mul(2_654_435_761) ^ seed;
+    for (p, i) in band.iter_mut().zip(0u32..) {
+        *p = 0xFF00_0000 | i.wrapping_mul(2_654_435_761) ^ seed;
     }
 }
 
@@ -72,9 +72,9 @@ fn bands(
             for part in parts {
                 s.spawn(move || {
                     let mut buf = vec![0u32; rows * width];
-                    for (n, (h, dst)) in part.into_iter().enumerate() {
+                    for (n, (h, dst)) in (0u32..).zip(part) {
                         let band = &mut buf[..h * width];
-                        draw(band, n as u32);
+                        draw(band, n);
                         if copy {
                             for r in 0..h {
                                 copy_pixels(
@@ -117,7 +117,7 @@ fn main() {
     let mut map = DeviceMap::map(&file, len, 0, true).expect("mmap");
     let bytes = &mut map.as_mut_slice()[origin..len];
     let page: &mut [u32] = bytemuck::cast_slice_mut(bytes);
-    let mb = (width * height * 4) as f64 / 1e6;
+    let mb = f64::from(var.xres) * f64::from(var.yres) * 4.0 / 1e6;
     let report =
         |name: &str, ms: f64| println!("{name:<44} {ms:7.2} ms  {:6.0} MB/s", mb / ms * 1000.0);
 
@@ -125,8 +125,8 @@ fn main() {
     // then copied row by row by the main thread
     let mut frame = vec![0u32; width * height];
     let mut copies = Vec::new();
-    for n in 0..RUNS {
-        draw(&mut frame, n as u32);
+    for n in (0u32..).take(RUNS) {
+        draw(&mut frame, n);
         let start = Instant::now();
         for y in 0..height {
             copy_pixels(
@@ -140,8 +140,8 @@ fn main() {
 
     // the same copy from RAM shared by two threads
     let mut copies = Vec::new();
-    for n in 0..RUNS {
-        draw(&mut frame, n as u32);
+    for n in (0u32..).take(RUNS) {
+        draw(&mut frame, n);
         let start = Instant::now();
         let half = height / 2;
         let (top, bottom) = page.split_at_mut(half * stride);

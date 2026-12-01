@@ -32,8 +32,8 @@ const RUNS: usize = 9;
 /// Writes every pixel (as a frame-sized repaint or a save into the layer
 /// cache does).
 fn write_all(px: &mut [u32], seed: u32) {
-    for (i, p) in px.iter_mut().enumerate() {
-        *p = i as u32 ^ seed;
+    for (p, i) in px.iter_mut().zip(0u32..) {
+        *p = i ^ seed;
     }
 }
 
@@ -45,17 +45,21 @@ fn median(mut v: Vec<f64>) -> f64 {
 /// Runs `f` (which returns its own times in ms and its faults) `RUNS`
 /// times and prints the medians.
 fn case(name: &str, mut f: impl FnMut(u32) -> (f64, f64, i64)) {
-    let (mut a, mut b, mut faults) = (Vec::new(), Vec::new(), Vec::new());
-    for n in 0..RUNS {
-        let (x, y, z) = f(n as u32);
-        a.push(x);
-        b.push(y);
-        faults.push(z as f64);
+    let (mut ahead, mut writing, mut faults) = (Vec::new(), Vec::new(), Vec::new());
+    for seed in (0u32..).take(RUNS) {
+        let (ahead_ms, writing_ms, writing_faults) = f(seed);
+        ahead.push(ahead_ms);
+        writing.push(writing_ms);
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "the page faults of one buffer: about 2,000, far below 2^52"
+        )]
+        faults.push(writing_faults as f64);
     }
     println!(
         "{name:<40} {:7.2} ms ahead  {:7.2} ms writing  {:6.0} faults writing",
-        median(a),
-        median(b),
+        median(ahead),
+        median(writing),
         median(faults)
     );
 }
