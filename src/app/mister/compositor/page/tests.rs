@@ -397,7 +397,7 @@ fn status15(applied: u32) -> [u32; 8] {
 /// A `w` x `h` XRGB8888 page's pixels.
 fn px8888(w: u32, h: u32) -> Vec<u32> {
     (0..w * h)
-        .map(|i| 0xFF00_0000 | ((i % w) * 0x0001_0203 ^ (i / w) * 0x0007_0B05) & 0x00FF_FFFF)
+        .map(|i| 0xFF00_0000 | ((((i % w) * 0x0001_0203) ^ ((i / w) * 0x0007_0B05)) & 0x00FF_FFFF))
         .collect()
 }
 
