@@ -318,6 +318,7 @@ impl Blitter {
     /// effect, the whole screen inside the visible window): the byte
     /// offset of its first pixel and the pixels from a row to the next.
     /// `None` otherwise ([`blit`](Self::blit) converts, turns or clips).
+    #[must_use]
     pub fn plain_origin(&self, width: i32, height: i32) -> Option<(usize, usize)> {
         let p = &self.placement;
         let (ox, oy) = (p.screen_offset_x, p.screen_offset_y);
@@ -329,12 +330,11 @@ impl Blitter {
             && p.screen_rotate == 0
             && self.effects.is_empty()
             && self.line_length.is_multiple_of(4);
-        (fits && plain).then(|| {
-            (
-                oy as usize * self.line_length + ox as usize * 4,
-                self.line_length / 4,
-            )
-        })
+        if !(fits && plain) {
+            return None;
+        }
+        let (x, y) = (usize::try_from(ox).ok()?, usize::try_from(oy).ok()?);
+        Some((y * self.line_length + x * 4, self.line_length / 4))
     }
 
     /// Fills the visible framebuffer with black.
