@@ -900,7 +900,7 @@ pub(super) fn to_rgb565(px: &[u32], w: i32, top: i32, out: &mut [u16]) {
 
 /// The color the menu core shows at screen pixel (`sx`, `sy`) of a
 /// `screen`-sized window at 1:1 over a `pw` x `ph` page of `pixels`, the
-/// screen's corner at (`x`, `y`) of it in 16.16 (the compositor's table,
+/// screen's corner at (`px`, `py`) of it in 16.16 (the compositor's table,
 /// `mister::compositor::page`): an RGB565 page nearest from the nearest
 /// whole pixel, an XRGB8888 page bilinear (ABI 1.5) from a window one
 /// pixel wider and taller where the page has it, with the core's
@@ -911,25 +911,26 @@ pub fn page_pixel(
     pixels: &PagePixels,
     (pw, ph): (u32, u32),
     screen: (u32, u32),
-    (x, y): (u32, u32),
+    (px, py): (u32, u32),
     (sx, sy): (u32, u32),
 ) -> u32 {
     use crate::app::mister::compositor::abi;
-    let at = |i: u32, j: u32| (j * pw + i) as usize;
+    let at = |col: u32, row: u32| (row * pw + col) as usize;
     match pixels {
-        PagePixels::Rgb565(p) => {
-            let (wx, wy) = ((x + 0x8000) >> 16, (y + 0x8000) >> 16);
-            decode565(p[at(wx + sx, wy + sy)])
+        PagePixels::Rgb565(page) => {
+            let (wx, wy) = ((px + 0x8000) >> 16, (py + 0x8000) >> 16);
+            decode565(page[at(wx + sx, wy + sy)])
         }
-        PagePixels::Xrgb8888(p) => {
-            let (wx, wy) = (x >> 16, y >> 16);
+        PagePixels::Xrgb8888(page) => {
+            let (wx, wy) = (px >> 16, py >> 16);
             let (sw, sh) = ((screen.0 + 1).min(pw - wx), (screen.1 + 1).min(ph - wy));
             let acc = |frac: u32, s: u32| i32::try_from((frac & 0xFFFF) + (s << 16)).unwrap_or(0);
-            let (x0, x1, fx) = abi::bilinear_index(acc(x, sx), sw);
-            let (y0, y1, fy) = abi::bilinear_index(acc(y, sy), sh);
-            let texel = |i: u32, j: u32| p[at(wx + i, wy + j)].to_le_bytes();
-            let (a, b, c, d) = (texel(x0, y0), texel(x1, y0), texel(x0, y1), texel(x1, y1));
-            let ch = |k: usize| abi::bilinear(a[k], b[k], c[k], d[k], fx, fy);
+            let (x0, x1, fx) = abi::bilinear_index(acc(px, sx), sw);
+            let (y0, y1, fy) = abi::bilinear_index(acc(py, sy), sh);
+            let texel = |col: u32, row: u32| page[at(wx + col, wy + row)].to_le_bytes();
+            let (top_l, top_r) = (texel(x0, y0), texel(x1, y0));
+            let (bot_l, bot_r) = (texel(x0, y1), texel(x1, y1));
+            let ch = |k: usize| abi::bilinear(top_l[k], top_r[k], bot_l[k], bot_r[k], fx, fy);
             u32::from_le_bytes([ch(0), ch(1), ch(2), 255])
         }
     }

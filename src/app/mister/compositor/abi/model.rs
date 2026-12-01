@@ -190,6 +190,11 @@ pub fn layer_bounded(base: u32, w: u32, h: u32, stride: u32, bytes: u32) -> bool
     w != 0 && h != 0 && base >= LAYER_MIN && end <= LAYER_END
 }
 
+/// The low byte of `v` (C's `(uint8_t)v`).
+fn low(v: u32) -> u8 {
+    v.to_le_bytes()[0]
+}
+
 /// `rgb_texel`: pixel `idx` of line `line` of `l`'s source, decoded to
 /// R, G, B, A (`rd` reads a byte of DDR). Main's 8 bpp framebuffer, which
 /// only a `FOLLOW_LFB` UI reads, is left out.
@@ -202,50 +207,49 @@ pub fn rgb_texel(rd: &dyn Fn(u32) -> u8, l: &RgbLayer, line: u32, idx: u32) -> [
         .base
         .wrapping_add(line.wrapping_mul(l.stride))
         .wrapping_add(idx.wrapping_mul(if b32 { 4 } else { 2 }));
-    let mut p = u32::from(rd(addr)) | u32::from(rd(addr.wrapping_add(1))) << 8;
+    let byte = |k: u32| u32::from(rd(addr.wrapping_add(k)));
+    let mut p = byte(0) | byte(1) << 8;
     if b32 {
-        p |= u32::from(rd(addr.wrapping_add(2))) << 16 | u32::from(rd(addr.wrapping_add(3))) << 24;
+        p |= byte(2) << 16 | byte(3) << 24;
     }
-    let (r, g, b, a) = match l.fmt {
-        RgbFormat::Xrgb8888 | RgbFormat::Argb8888 | RgbFormat::Pargb8888 => (
-            (p >> 16) as u8,
-            (p >> 8) as u8,
-            p as u8,
-            if l.fmt == RgbFormat::Xrgb8888 {
-                255
-            } else {
-                (p >> 24) as u8
-            },
-        ),
-        RgbFormat::Rgb565 => (
-            ((p >> 11 & 31) << 3 | (p >> 13 & 7)) as u8,
-            ((p >> 5 & 63) << 2 | (p >> 9 & 3)) as u8,
-            ((p & 31) << 3 | (p >> 2 & 7)) as u8,
+    let [blue, green, red, alpha] = p.to_le_bytes();
+    let mut px = match l.fmt {
+        RgbFormat::Xrgb8888 => [red, green, blue, 255],
+        RgbFormat::Argb8888 | RgbFormat::Pargb8888 => [red, green, blue, alpha],
+        RgbFormat::Rgb565 => [
+            low(((p >> 11) & 31) << 3 | ((p >> 13) & 7)),
+            low(((p >> 5) & 63) << 2 | ((p >> 9) & 3)),
+            low((p & 31) << 3 | ((p >> 2) & 7)),
             255,
-        ),
-        RgbFormat::Argb1555 => (
-            ((p >> 10 & 31) << 3 | (p >> 12 & 7)) as u8,
-            ((p >> 5 & 31) << 3 | (p >> 7 & 7)) as u8,
-            ((p & 31) << 3 | (p >> 2 & 7)) as u8,
+        ],
+        RgbFormat::Argb1555 => [
+            low(((p >> 10) & 31) << 3 | ((p >> 12) & 7)),
+            low(((p >> 5) & 31) << 3 | ((p >> 7) & 7)),
+            low((p & 31) << 3 | ((p >> 2) & 7)),
             if (p >> 15) & 1 != 0 { 255 } else { 0 },
-        ),
+        ],
     };
     if l.swap_rb {
-        [b, g, r, a]
-    } else {
-        [r, g, b, a]
+        px.swap(0, 2);
     }
+    px
 }
 
 /// `rgb_pixel`: `l`'s pixel at output (`x`, `y`): nearest, or (ABI 1.5,
 /// the background) bilinear over the four decoded neighbours, each
 /// channel (alpha too) as the video's planes.
 pub fn rgb_pixel(rd: &dyn Fn(u32) -> u8, l: &RgbLayer, x: u32, y: u32) -> [u8; 4] {
-    let ay = (l.offs_y as u32).wrapping_add(y.wrapping_sub(l.dst_y).wrapping_mul(l.step_y));
-    let ax = (l.offs_x as u32).wrapping_add(x.wrapping_sub(l.dst_x).wrapping_mul(l.step_x));
+    // (32-bit, wrapping)
+    let acc = |offs: i32, n: u32, n0: u32, step: u32| {
+        offs.cast_unsigned()
+            .wrapping_add(n.wrapping_sub(n0).wrapping_mul(step))
+            .cast_signed()
+    };
+    let ay = acc(l.offs_y, y, l.dst_y, l.step_y);
+    let ax = acc(l.offs_x, x, l.dst_x, l.step_x);
     if l.bilinear {
-        let (x0, x1, fx) = bilinear_index(ax as i32, l.src_w);
-        let (y0, y1, fy) = bilinear_index(ay as i32, l.src_h);
+        let (x0, x1, fx) = bilinear_index(ax, l.src_w);
+        let (y0, y1, fy) = bilinear_index(ay, l.src_h);
         let t = [
             rgb_texel(rd, l, y0, x0),
             rgb_texel(rd, l, y0, x1),
@@ -257,8 +261,8 @@ pub fn rgb_pixel(rd: &dyn Fn(u32) -> u8, l: &RgbLayer, x: u32, y: u32) -> [u8; 4
     rgb_texel(
         rd,
         l,
-        nearest_index(ay as i32, l.src_h),
-        nearest_index(ax as i32, l.src_w),
+        nearest_index(ay, l.src_h),
+        nearest_index(ax, l.src_w),
     )
 }
 
@@ -267,23 +271,28 @@ pub fn rgb_pixel(rd: &dyn Fn(u32) -> u8, l: &RgbLayer, x: u32, y: u32) -> [u8; 4
 /// UI and the video off) and Main shows its framebuffer: `bg_color`, then
 /// the background layer over it where it lies in the regions. `w` x `h`
 /// RGB bytes, in raster order.
+///
+/// # Panics
+///
+/// When the table enables the UI or the video layer.
 pub fn compose_background(rd: &dyn Fn(u32) -> u8, d: &Descriptor, w: u32, h: u32) -> Vec<u8> {
     assert!(!d.ui.enable && !d.video.enable, "only the background layer");
     let mut bg = d.bg;
     bg.follow_lfb = false;
-    let bytes = if (bg.fmt as u32) <= 2 { 4 } else { 2 };
+    let b32 = matches!(
+        bg.fmt,
+        RgbFormat::Xrgb8888 | RgbFormat::Argb8888 | RgbFormat::Pargb8888
+    );
+    let bytes = if b32 { 4 } else { 2 };
     bg.enable = d.flags & FLAG_ENABLE != 0
         && bg.enable
         && layer_bounded(bg.base, bg.src_w, bg.src_h, bg.stride, bg.src_w * bytes);
     let inside = |v: u32, v0: u32, n: u32| v >= v0 && v < v0 + n;
-    let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+    let [color_b, color_g, color_r, _] = d.bg_color.to_le_bytes();
+    let mut rgb = Vec::new();
     for y in 0..h {
         for x in 0..w {
-            let mut o = [
-                (d.bg_color >> 16) as u8,
-                (d.bg_color >> 8) as u8,
-                d.bg_color as u8,
-            ];
+            let mut o = [color_r, color_g, color_b];
             if bg.enable && inside(y, bg.dst_y, bg.dst_h) && inside(x, bg.dst_x, bg.dst_w) {
                 let px = rgb_pixel(rd, &bg, x, y);
                 let premul = bg.fmt == RgbFormat::Pargb8888;

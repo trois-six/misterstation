@@ -256,6 +256,10 @@ pub fn bilinear_index(acc: i32, n: u32) -> (u32, u32, u8) {
 // ---- descriptor -------------------------------------------------------
 
 /// An RGB layer (`struct mst_rgb_layer`).
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "the ctrl word's flags, as the model's struct holds them"
+)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct RgbLayer {
     pub enable: bool,
