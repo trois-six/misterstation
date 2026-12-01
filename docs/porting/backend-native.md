@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T09:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T18:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3574,6 +3574,37 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   not ready yet (its upload runs), or whose content changed: the frame is
   drawn in software, bit for bit as without pages
   (`frames_without_a_page_are_the_software_frames_bit_for_bit`).
+* **XRGB8888 pages at fractions of a pixel** (the menu core of ABI 1.5,
+  stage B; the [compositor notes](mister-fpga.md), "Bilinear camera
+  pages"). The surface says which pixels its pages take
+  (`Surface::page_format`: `PageFormat::Rgb565` by default,
+  `Xrgb8888` on a core of 1.5 with its pages in the cores' DDR3), asked
+  for each page made or drawn ahead and kept with it (`Built::format`,
+  `Ahead::format`). An XRGB8888 page is the frame's own pixels: the
+  bands draw straight into the page (`render_page`) or into the step's
+  rows (`page_ahead`, `PageRows::Xrgb8888`), without the RGB565
+  conversion (`Bands::rows` with no `out`), drawn over black, opaque.
+  `show_page` takes the screen's corner in 16.16: for an XRGB8888 page
+  the camera itself (`PageLayout::offset_fx`, clamped to the page), for
+  an RGB565 one its nearest whole pixel shifted (`PageLayout::offset`,
+  as before); the core then moves the page by fractions of a pixel,
+  bilinear. The cost model counts the upload at 10 ns a byte (20 ns a
+  pixel in RGB565, 40 in XRGB8888) next to the drawing measured on the
+  last page. Checks (`software/page/tests.rs`): the page is the two
+  still screens' pixels exactly
+  (`the_1_5_page_holds_the_two_still_screens_exactly`); a slide on whole
+  camera pixels composes to the software frames within the core's blend
+  of the UI (3 levels, mean under 0.5;
+  `frames_over_a_1_5_page_compose_to_the_software_frames`); at fractions
+  of a pixel, every pixel of a frame over the page is exactly the core's
+  bilinear sample between the frames drawn whole at the camera's whole
+  pixel and the next one
+  (`frames_over_a_1_5_page_interpolate_the_frames_drawn_whole`); the
+  sample the PC's simulated layer and the tests use (`page_pixel`) is
+  the model's bilinear background layer, pixel for pixel
+  (`the_page_pixel_is_the_models_bilinear_background_layer`). Frames
+  over an XRGB8888 page allocate nothing either
+  (`page_frames_allocate_nothing` runs both formats).
 * **Half-size frames** (P1080-6) stay the fallback, as the owner
   decided: a frame over a page is drawn at the full size (it draws a
   tenth of the pixels), the frames without one keep the motion rule
@@ -3598,11 +3629,12 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   `set_matrix`, clip and command recorded, one test of the recorder. With
   pages: per frame in motion a copy of the group's commands in page
   space (a list reused from frame to frame) and its comparison with the
-  page's; per page made, the RGB565 page (4 or 8.3 MB at 1080p) until the
-  surface uploaded it, a chunk of rows (1.5 MB at 3840 pixels a row)
-  while it is drawn, and a copy of its page-space commands (they hold
-  the page's textures until four frames without a group). Nothing
-  allocated per frame.
+  page's; per page made, the RGB565 page (4 or 8.3 MB at 1080p; the
+  XRGB8888 page of ABI 1.5: 8.3 or 16.6 MB, drawn in place, no chunk)
+  until the surface uploaded it, a chunk of rows (1.5 MB at 3840 pixels
+  a row) while an RGB565 page is drawn, and a copy of its page-space
+  commands (they hold the page's textures until four frames without a
+  group). Nothing allocated per frame.
 * **Instruction counts** (the insn guard's benches, ARMv7 under
   qemu-arm, 2026-11-29, against the baselines of main): `spans/system
   view` 15,065,982 (15,075,215), `spans/game list` 10,977,951, `spans/game
@@ -3627,9 +3659,17 @@ notes](mister-fpga.md), "Camera pages in the background layer").
 * **The PC** (feature `perf-stats`): `MISTERSTATION_PERF_PAGES=MS`
   simulates a page layer whose uploads take `MS` milliseconds in the SDL
   backend (`page::simulated`, the frames composed over the page by the
-  core's formula); the display list census writes the page shown and the
-  pages made per frame (census v2), which `tools/layer-census` `pages`
-  reports.
+  core's formula); `MISTERSTATION_PERF_PAGE_ABI=5` makes it a core of
+  ABI 1.5 (XRGB8888 pages composed bilinear at fractions of a pixel by
+  the core's formulas, `page_pixel`;
+  `the_simulated_1_5_layer_shows_the_bilinear_page` checks it against
+  the model). The display list census writes the page shown (its
+  position with its fraction) and the pages made per frame (census v2),
+  which `tools/layer-census` `pages` reports; `run --page-abi 5` and
+  `pages --page-abi 5` run and report the same with 1.5's pages
+  (`runs-pages-1.5`, `pages-1.5.md`: the page's 7,680 bytes a line on
+  the second port counted in the DDR3's reads that slow the CPU down,
+  no RGB565 conversion in a page's cost).
 
 ## Desktop window
 

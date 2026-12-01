@@ -4,7 +4,7 @@ title: "A layered composition in the MiSTer's FPGA"
 description: "Whether the menu core can make MiSTerStation's UI run at 30 frames a second at native 1920x1080 by composing views as layers at scanout (pages moved by a camera, sprites, affine sprites), which HPS-FPGA and memory paths it can use, the per-scanline DDR budget of each option, the FPGA resources, the software side, the frame rate per theme and screen at each stage (measured by the stage 0 census of the 24 sweep themes), what stays impossible and why, the staged plan and the owner's decisions."
 tags: [research, mister, fpga, compositor, layers, sprites, bandwidth, de10-nano, renderer, 1080p, roadmap, census]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T06:14:53Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T18:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.1 measurements, §3.3 composition, §3.4 blitter not planned, §3.5 memory sharing)" }
   - { id: bgl, resource: mister-fpga-background-layer.md, title: "A background layer composed by the MiSTer's FPGA (element classes, bandwidth, one-pass alpha, the prototype, step 0's board measurements)" }
@@ -1080,6 +1080,35 @@ rests, in the cores' DDR3, and dropped stage E's SDRAM add-on:
 * **Not done**: the view controller's slides are not drawn ahead (their
   game list is not built before the move); the carousel's `fade` style
   and fades by the UI's opacity as before.
+
+## Stage B, first part: MiSTerStation's side (ABI 1.5, 2026-12-01)
+
+The menu core's ABI 1.5 (its design notes, section 14) reads the
+background layer through a second DDR port and samples it bilinearly
+(`BILINEAR`). MiSTerStation uses it for the camera pages ([compositor
+notes](../porting/mister-fpga.md), "Bilinear camera pages"; [backend
+notes](../porting/backend-native.md), "XRGB8888 pages at fractions of a
+pixel"), not tested on the board yet:
+
+* from `0x00010005`, the pages in the cores' DDR3 are XRGB8888 (no
+  dither) and move by fractions of a pixel: the base by the camera's
+  whole pixels, the fraction in the layer's offsets, a window one pixel
+  wider or taller than the screen for the right or bottom neighbour; a
+  frame over the page is, pixel for pixel, the core's interpolation of
+  the frames drawn whole at the two whole positions around the camera;
+  only at 1:1 (a scaled window stays nearest);
+* the slots grow to 16 MiB, four of them (64 MiB of the cores' 448), the
+  count kept; a page made during a motion takes 16.6 MB of RAM until its
+  upload (about 170 ms through `/dev/mem`);
+* before 1.5, and on a 1.5 core still clearing its DDR3 (one slot in
+  `BUF0`), stage A's RGB565 page as before;
+* the PC's census runs the same with `--page-abi 5`; the model's
+  bilinear background layer is ported and checked against the C model's
+  frames.
+
+Not done: a page under a playing video (now within the two ports'
+bandwidth), the launch zoom, and ABI 1.6's sprite layer (stage C, what
+it needs is listed in the compositor notes, "Gaps and follow-ups").
 
 ## What the owner must decide
 

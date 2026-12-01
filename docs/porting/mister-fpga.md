@@ -1,14 +1,14 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
+description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, what the board tests and the theme sweep with the core found, and what ABI 1.6's sprite layer would need.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T18:00:00Z }
 sources:
-  - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
-  - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
-  - { id: design, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/design.md", title: "MiSTerStation menu core: design, board test of 2026-11-15, what step 3 needs" }
+  - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
+  - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
+  - { id: design, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/design.md", title: "MiSTerStation menu core: design, board test of 2026-11-15, what step 3 needs, stages B (ABI 1.5) and C (ABI 1.6)" }
   - { id: study, resource: ../research/mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano" }
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/7912f7693a2328ef5b53ac83be74d5c99b932a47", title: "Main_MiSTer at 7912f76 (input.cpp load_core and the FIFO, fpga_io.cpp fpga_load_rbf and app_restart, main.cpp, user_io.cpp user_io_init and CORENAME, video.cpp video_init)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/video.cpp", title: "Main_MiSTer video.cpp (video_cmd fb_cmd1 window, video_fb_enable)" }
@@ -37,14 +37,14 @@ pixels as before (see [Free when unused](#free-when-unused)).
 
 | File | Role |
 |---|---|
-| `compositor/abi.rs` | Port of `model/mst_abi.h` (addresses, offsets, bits, limits) and of the formulas of `model/mst_ref.c` MiSTerStation needs: descriptor packing (`mst_desc_pack` / `unpack`), `mst_scale_centered` / `mst_scale_nearest`, the three colour matrices, and the per-pixel formulas (blend, bilinear, YUV to RGB, source indices) the tests use[^model] |
+| `compositor/abi.rs` | Port of `model/mst_abi.h` (addresses, offsets, bits, limits) and of the formulas of `model/mst_ref.c` MiSTerStation needs: descriptor packing (`mst_desc_pack` / `unpack`, `BILINEAR` from ABI 1.5), `mst_scale_centered` / `mst_scale_nearest`, the three colour matrices, and the per-pixel formulas (blend, bilinear, YUV to RGB, source indices, the RGB layers' pixels nearest and bilinear, the background layer's frames) the tests use[^model] |
 | `compositor/mod.rs` | Detection, the descriptor writer (sequence lock), the UI layer and its two pages (`page_mode`, `use_pages`, `page_applied`, `show_page`), the release, the crash path and the stale table |
 | `menu_core.rs` | The core's automatic load: its file, the decision after each probe, `load_core` and the wait for Main's restart, the failed-file record |
 | `framebuffer.rs` | `FbOwner::acquire`: shows the framebuffer, probes, and takes the screen again after a load (or after Main rewrote the mode) |
 | `fb_pages.rs` | The two-page mode and the console it depends on: `Hold` (the console in `KD_GRAPHICS` and the doubled mode, given back in the safe order), the shared record of the doubled mode, the display declining page 1, the panic hook, the kill marker, the display's hands off the console |
 | `compositor/video.rs` | The video layer: the ring of buffers, Main's window, the mapping of the video's quad to output pixels, what the player and the decoder call, the end-of-frame table |
 | `compositor/background.rs` | The bottom image of a moving background in the video layer (prototype P of the [background layer study](../research/mister-fpga-background-layer.md)): the picture's upload thread, its two buffers in `BUF0`, the table |
-| `compositor/page.rs` | The page of a camera group in the background layer (stage A of the [layered composition study](../research/mister-fpga-layered-composition.md)): the RGB565 page buffer (`BUF0`, shared with prototype P's pictures), its upload thread, the background layer of the table |
+| `compositor/page.rs` | The page of a camera group in the background layer (stage A of the [layered composition study](../research/mister-fpga-layered-composition.md), and stage B's bilinear page): the slots (`BUF0`, shared with prototype P's pictures, or four in the cores' DDR3), the pages' format (RGB565, or XRGB8888 from ABI 1.5), the upload thread, the background layer of the table |
 | `core/renderer/pages.rs`, `core/renderer/software/page.rs` | The camera groups recorded in page space; the page made and the frames drawn over it (the [backend notes](backend-native.md), "Frames over the page of their camera group") |
 | `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
@@ -60,12 +60,18 @@ pixels as before (see [Free when unused](#free-when-unused)).
 against outputs of the C model itself, recorded as a fixture
 (`tests/fixtures/mister/compositor_model.txt`, printed by
 `compositor_model_gen.c` built against the menu core's `model/mst_ref.c`
-at commit `cb71861`): 17 scale pairs (centred and nearest), 400 blends
-(straight and premultiplied), 200 bilinear samples, 450 YUV conversions
-over the three matrices, 52 source-index cases, and three whole packed
-descriptors word for word. The fixture is regenerated by building the
-generator against a newer model; MiSTerStation does not read the status
-block's checksum, whose definition is changing.
+at commit `fdfaa4f`, ABI 1.6): 17 scale pairs (centred and nearest), 400
+blends (straight and premultiplied), 200 bilinear samples, 450 YUV
+conversions over the three matrices, 52 source-index cases, three whole
+packed descriptors word for word, and (from ABI 1.5) ten whole 12x8
+frames of the background layer composed by the model's
+`mst_ref_config` and `mst_ref_compose`, nearest and bilinear, with their
+tables and source (see "Bilinear camera pages"). The descriptors'
+version word is recorded as MiSTerStation writes it (1.0: the core
+accepts any 1.x). `scripts/check-compositor-fixture.sh
+../misterstation-menu` regenerates it against the menu repository and
+fails on any difference but that word. MiSTerStation does not read the
+status block's checksum, whose definition is changing.
 
 The descriptor is written as 32-bit words through the uncached `/dev/mem`
 mapping under the ABI's sequence lock: `seq - 1` (odd), a barrier
@@ -913,6 +919,108 @@ a core of ABI 1.3 keeps one page in `BUF0`.
   underrun ([background layer study](../research/mister-fpga-background-layer.md),
   "Results").
 
+## Bilinear camera pages (ABI 1.5, stage B)
+
+The menu core's stage B, first part (its design notes, section 14,
+"What MiSTerStation's side must do")[^design]: from ABI 1.5 the
+background layer reads through a second DDR port (`ram2`, shared with
+ALSA's reads, which go first) and is sampled bilinearly when its `ctrl`
+has `BILINEAR` (bit 9)[^abi]. A table of 1.4 is shown by 1.5 as before.
+MiSTerStation's side:
+
+* **The core's version** (status `0x104`, read when the pages' store is
+  decided, `page.rs` `store`): on a core of `0x00010005` or later whose
+  clear of the cores' DDR3 ended, the slots there take XRGB8888 pages
+  (`page_format`: `PageFormat::Xrgb8888`). Before 1.5, and on a 1.5 core
+  while its clear runs (one slot in `BUF0`, whose 8 MiB an XRGB8888 page
+  does not fit), stage A's RGB565 page, nearest, unchanged: the table
+  never carries bit 9 there. The version and the store do not change
+  while a core runs (a core loaded since is a new compositor), so the
+  format of the pages is decided once; the renderer asks it for each
+  page it makes (`Surface::page_format`), and a page or rows of the other
+  format are refused (`fits`, `write_page_rows`: the page is dropped and
+  made again).
+* **Memory, and the slots.** A page holds two screens (the motion's
+  extent): 3840x1080 or 1920x2160 at 1080p, 16,588,800 bytes in
+  XRGB8888 against 8,294,400 in RGB565 (per screen, 8.3 MB against
+  4.1 MB). The slots grow from 8 to 16 MiB (`DDR3_SLOT_XRGB`); four of
+  them take 64 MiB, `0x24000000` to `0x27FFFFFF`, of the 448 MiB of the
+  cores' DDR3 (`0x24000000` - `0x3FFFFFFF`): they fit, and the count
+  stays four, as the owner's decision 9 set it (the pages of both moves
+  at rest, and two more for a view whose content changed). Fewer slots
+  would save nothing: that DDR3 is free while the menu core runs and
+  cleared at its load, and the mapping is device memory (64 MiB of
+  address space instead of 32, no RAM). The costs that do double are
+  the RAM of a page made during a motion (held whole until uploaded:
+  16.6 MB instead of 8.3 MB, freed after its upload) and the upload
+  through `/dev/mem` (about 170 ms instead of 85 at 98 MB/s); the
+  renderer's cost model counts the upload at 10 ns a byte (40 ns a pixel
+  instead of 20), so a page is made for a motion only when it still pays,
+  and a page drawn ahead writes fewer rows a step (its 4 ms hold the
+  write). A page drawn ahead keeps one step's rows only, with no RGB565
+  copy. The sprite blocks of 1.6 (below) would take the DDR3 after the
+  slots.
+* **The bilinear neighbours** (`table`). The source is the screen's
+  window from `base` moved by the camera's whole pixels, the fraction in
+  `offs_x` / `offs_y` (16.16, `step` `0x10000`, so offset 0 is the
+  UI's pixel centres: the UI's nearest offset `0x8000` and the bilinear
+  0 pick the same pixel), one column and one row more than the screen
+  where the page has them: 1921x1080 for a horizontal move, 1920x1081 for
+  a vertical one (1921x1081 at most). The page itself needs no extra
+  column or row: the fraction lies along the camera's axis only, and a
+  position with a fraction is below the page's last whole one, so the
+  neighbour is in the page whenever it is weighed; at the page's far end
+  (a whole position) the window is the screen's size. `FMT` 0 (the page
+  drawn over black, opaque), opacity 255, the UI `PARGB8888` as before.
+* **Sub-pixel camera.** `Surface::show_page` (and
+  `compositor::show_camera_page`) take the screen's corner in 16.16:
+  `PageLayout::offset_fx` for an XRGB8888 page (the camera rounded to
+  1/65536 of a pixel, clamped to the page; the core uses 8 bits of it),
+  `PageLayout::offset` shifted for an RGB565 one (whole pixels, as
+  before). A position past the page's last whole one is refused.
+* **Only at 1:1.** Bilinear needs a window of the framebuffer's size
+  (`step` `0x10000` both ways: the 1080p UI on a 1080p output, where
+  pages are wanted). In a scaled window (a framebuffer smaller than the
+  output) a bilinear page would be smoother than the nearest UI over
+  it even at rest; the XRGB8888 page is then nearest, at the nearest
+  whole pixel, with the UI's offsets (no dither still).
+* **Exactness.** At whole camera positions the page is the two still
+  screens exactly (no dither: the frame's own pixels,
+  `the_1_5_page_holds_the_two_still_screens_exactly`), and the bilinear
+  layer is then the nearest one, bit for bit (the ABI's rule, checked by
+  the fixture's `bl_whole` and `nr_whole` frames): a frame over the page
+  differs from the software frame only by the core's blend of the UI
+  over it, at most 3 levels
+  (`frames_over_a_1_5_page_compose_to_the_software_frames`). Between
+  whole positions, each pixel of a frame over the page is exactly the
+  core's bilinear sample of the frames drawn whole at the camera's whole
+  pixel and the next one
+  (`frames_over_a_1_5_page_interpolate_the_frames_drawn_whole`): ES's
+  frames move each element by whole pixels (they round every
+  translation), the page glides between them. That is the filtering
+  difference the owner accepted for what the FPGA composes (CLAUDE.md,
+  2026-11-27). What is drawn over the page (the group's commands that
+  change, the UI) keeps ES's rounded positions, up to half a pixel from
+  the page under it while the camera moves. The motion's last frame is
+  the software's, exact, as before.
+* **Bandwidth.** The page reads 7,684 bytes a line from `ram2` (1,921
+  pixels), the 1080p UI 7,680 from `ram1`; a bilinear page at 1:1 reads
+  one new source line per output line, as a nearest one[^design]. The
+  rule against a video while a page shows is kept (see "Gaps").
+* **The model and the fixture.** `abi.rs` writes `BILINEAR`
+  (`RgbLayer::bilinear`, `CTRL_BILINEAR`) and holds the bilinear sample
+  (`bilinear`, `bilinear_index`, built with `perf-stats` too, for the
+  PC's simulated layer); `abi/model.rs` ports the RGB layers' pixels,
+  nearest and bilinear (`rgb_texel`, `rgb_pixel`), the region rule
+  (`layer_bounded`) and the frames of the background layer
+  (`compose_background`). The fixture (`compositor_model_gen.c`, checked
+  against the menu repository by `scripts/check-compositor-fixture.sh`)
+  holds whole 12x8 frames composed by the C model's `mst_ref_config` and
+  `mst_ref_compose` from a background layer in every format, nearest and
+  bilinear, at fractions, at whole positions, zoomed, clamped left of
+  and above the source, with straight and premultiplied alpha
+  (`background_frames_match_the_model_nearest_and_bilinear`).
+
 ## Free when unused
 
 * ES-replacement mode: `is_mister` is false, nothing is detected; per
@@ -942,9 +1050,11 @@ a core of ABI 1.3 keeps one page in `BUF0`.
   `page_layer` (the same `Option` and lock as `background_possible`);
   the views open no group when it says no. Nothing mapped, allocated or
   started before a page is made; then the upload's thread and the
-  renderer's RGB565 page (8.3 MB of RAM at 1080p) for the upload's time;
+  renderer's RGB565 page (8.3 MB of RAM at 1080p; the XRGB8888 page of
+  ABI 1.5: 16.6 MB) for the upload's time;
   `BUF0` (8 MB of device memory, no RAM) or the four slots in the cores'
-  DDR3 (32 MiB of device memory) kept mapped while the compositor is.
+  DDR3 (32 MiB of device memory, 64 MiB from ABI 1.5) kept mapped while
+  the compositor is.
   Per rendered frame with a page layer: `page_slots` and one `page_held`
   per page the renderer holds (the compositor's lock each). A page drawn
   ahead takes RAM for one step's rows only (about 4 ms of drawing: 50
@@ -1025,7 +1135,11 @@ official menu); known deviations:
   the camera in whole pixels (each element at most a pixel from where
   ES's frame puts it: ES rounds each element's translation on its own),
   nearest, up to 3 levels under translucent layers (two blends instead of
-  one). The motion's last frame is the software's, exact.
+  one). The motion's last frame is the software's, exact. On a core of
+  ABI 1.5 (1:1 window): no dither, and the page glides at fractions of a
+  pixel, bilinear (between two whole positions a sharp edge spreads over
+  two pixels, at a half pixel both at half), where ES's frames step by
+  whole pixels; what is drawn over it keeps ES's positions.
 * **A moving background** (prototype P, the owner's decision of
   2026-11-27, only while the bottom image moves): the core's bilinear
   scaling and rounding instead of the renderer's filtering, its chroma at
@@ -1074,6 +1188,39 @@ HDMI), with the menu core's `mstctl` (`tools/`) for reading the status:
    the noise.
 6. Clean up as in the core's board test (`mstctl clear`, official
    `menu.rbf`).
+
+### Bilinear camera pages, ABI 1.5 (to run)
+
+With the core of stage C (ABI 1.6, which includes 1.5) copied to
+`/media/fat/misterstation/misterstation-menu.rbf`, and MiSTerStation
+built from this change, the 1080p sweep home (carbon), the webcam:
+
+1. **The core**: `mstctl status` prints version `0x00010006`, the frame
+   counter running, the clears done (`clear: ddr3 done`), 0 underruns.
+2. **The store**: MiSTerStation's log has `camera pages in the cores'
+   DDR3 (4 of them, XRGB8888, bilinear)` at the first page (`RGB565,
+   nearest` with a 1.4 core: the fallback to check with stage A's
+   bitstream afterwards).
+3. **A carousel slide** (Right once, carbon): the log gives `page N
+   (3840x1080 Xrgb8888, ...) drawn ahead` or `drawn in`, then `uploaded
+   in` about 170 ms (or the rows drawn ahead, `drawn ahead in K frames`:
+   record K and its milliseconds), `page N shown under the frames`.
+   During the slide, `devmem 0x21800060` (the background's `ctrl`) reads
+   `0x00FF0201` (`EN`, `FMT` 0, `BILINEAR`, opacity 255), `devmem
+   0x2180006C` (`src`) `0x04380781` (1921x1080), and `devmem 0x21800080`
+   (`offs_x`) a fraction below `0x10000` that changes from frame to
+   frame. The webcam: the extras glide without one-pixel steps, no
+   dither noise, no tear; the motion's last frame does not jump.
+4. **Underruns**: `mstctl status` before and after ten slides, a held
+   key (2.4 s) and the slide into a game list (a 1920x2160 page, `src`
+   `0x04390780`): 0 more underrun lines.
+5. **Audio on the shared port**: the 440 Hz tone test of 2026-11-15 for
+   60 s while the carousel is driven (a slide a second): no drop.
+6. **The fallback**: with stage A's 1.4 bitstream, the same slide shows
+   the RGB565 page, `ctrl` `0x00FF0031`, as on 2026-11-29.
+7. Clean up: `misterstation.sh --stop`, `mstctl wipe`, `mstctl clear`,
+   MiSTerStation restarted as found (the pages lie in the cores' DDR3:
+   the next load of the core clears them).
 
 ### Automatic load (to run)
 
@@ -1351,10 +1498,62 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
   decision).
 * Camera pages (stage A), not done yet: fades (the frozen view as a
   page, ES's fade rectangle and what is over it in the UI), the launch
-  zoom (needs B's bilinear page), the carousel's `fade` style, the
+  zoom (B's bilinear page is there from ABI 1.5: a zoom is a `step`
+  other than `0x10000`), the carousel's `fade` style, the
   neighbours' pages made ahead of a held key (one buffer: a held key's
   next page waits for the camera to leave the current one), a
   write-combined upload (a decision after the `/dev/mem` measurement).
+* Bilinear pages (ABI 1.5), not done: a page under a playing video.
+  From 1.5 the page reads through the second port, so the 1080p UI, a
+  720p video and a page fit (8,960 bytes a line on `ram1`, 7,688 on
+  `ram2`, the design's table)[^design], but `page_possible` still
+  refuses a page while the video layer is in use (it shares the rule of
+  the bottom image's pictures, which use the video layer) and the
+  renderer leaves out a group with a video key. Relaxing both on 1.5 is
+  a follow-up. The board has not run the 1.5 pages yet (below).
+* **The sprite layer of ABI 1.6** (the core's design notes, section 15,
+  "What MiSTerStation must do"[^design]), not started; what using it
+  would need:
+  * the version: sprites only from `0x00010006` (status `0x104`), stage
+    B's path kept before (a 1.5 table draws as before on 1.6);
+  * the sprite blocks: 4 KiB of descriptors (64 of 64 bytes, laid out as
+    an RGB layer, with `PAL` and the formats ARGB4444, PAL8, PAL8
+    premultiplied) and up to four 1 KiB palettes, in the cores' DDR3
+    after the pages' slots (from `0x28000000`), once the clear is done
+    (state bit 11); two blocks or more used in turn, the table's
+    `spr_list` and `spr_ctrl` (0x018, 0x01C) pointing at the new one
+    under the sequence lock, the old one reused once `applied seq`
+    passed the table that read it (as the video ring);
+  * the sources: each promoted element (a carousel logo, the info bar, a
+    storyboard's element) rendered once at the largest scale it takes,
+    over transparent black, palettized (`FMT` 7, premultiplied entries
+    from a one-pass alpha) or ARGB4444 when 256 colours do not do; rows
+    of at most 1 KiB, the stride rounded up to 8 bytes (rows merge into
+    bursts), wider elements as several sprites side by side; a
+    quantizer and its palettes are new code (none exists in the
+    renderer);
+  * each frame: the sprites sorted by increasing `dst_x`, at most 8 on
+    any output line (the core keeps the first 8 in list order),
+    overlapping sprites only where the later one may cut the earlier
+    one (otherwise drawn in the UI), each with its scale (`step_x`,
+    `step_y`), sub-pixel position and clip (`offs_*`, `dst_*`),
+    `OPACITY` and `BILINEAR`; the layer lies right under the UI, over
+    the video (with `VIDEO_ABOVE_UI` under the UI and the video);
+  * the renderer: promotion of animated components (the carousel's
+    logos, Batocera's translate, scale and opacity storyboards, panel
+    fades) out of the frame's list, as the camera groups are taken out
+    of it today, the frames drawn without them over transparent black,
+    captures drawn back whole in software;
+  * the port of the model and the fixture: the sprite block's packing
+    (`mst_sprite_pack`), the new formats and the palettes, the span
+    walker and its rules (`sprite_line`), the order of the four layers,
+    for the software path that draws the same frames on the official
+    menu core and for the tests; state bits 13 and 14 (a block or a
+    sprite left out) and the underrun counter (late spans) read in the
+    tests and logged;
+  * its costs: the sources' memory (device memory), the quantizer's CPU
+    time per promoted element, measured on the DE10-Nano before it is
+    turned on, and free when unused as the pages are.
 * The video layer's opacity register is used only for a moving
   background's own alpha (prototype P); a video's fades go through the
   UI's alpha, which also covers the fade from black the register cannot
@@ -1367,7 +1566,7 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
   leaves Main quitting (`main.cpp:65`), which MiSTerStation cannot undo.
 * The VLC player (not built for MiSTer) does not use the layer.
 
-[^abi]: MiSTerStation menu core: compositor descriptor ABI 1.0
+[^abi]: MiSTerStation menu core: compositor descriptor ABI 1.6
 [^model]: MiSTerStation menu core: C reference model
 [^design]: MiSTerStation menu core: design
 [^study]: FPGA acceleration on the DE10-Nano
