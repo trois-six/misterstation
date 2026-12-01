@@ -238,6 +238,10 @@ pub struct AnonMap(Mapping);
 
 impl AnonMap {
     /// `len` bytes (`len > 0`), rounded up to whole pages by the kernel.
+    ///
+    /// # Errors
+    ///
+    /// `mmap` fails (`len` is 0, or no memory is left).
     pub fn new(len: usize) -> io::Result<Self> {
         Mapping::new(
             None,
@@ -250,16 +254,19 @@ impl AnonMap {
     }
 
     /// The mapping's length.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len
     }
 
     /// Always false: an empty mapping cannot be made.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         false
     }
 
     /// The memory, to read.
+    #[must_use]
     pub fn as_slice(&self) -> &[u8] {
         self.0.bytes()
     }
@@ -274,6 +281,10 @@ impl AnonMap {
     /// writes would take, taken here at once (on a thread that is not
     /// drawing). The pages keep what they hold. Fails on older kernels
     /// (`EINVAL`), the pages then come at their first touch.
+    ///
+    /// # Errors
+    ///
+    /// `madvise` fails: an older kernel, or no memory is left.
     pub fn populate(&self) -> io::Result<()> {
         // SAFETY: `madvise` on exactly this mapping; `MADV_POPULATE_WRITE`
         // only faults its pages in (as writes would, without changing
