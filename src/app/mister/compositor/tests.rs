@@ -129,6 +129,7 @@ fn page_ui(base: u32, stride: u32, fb: (u32, u32), win: (u32, u32, u32, u32)) ->
         enable: true,
         follow_lfb: false,
         swap_rb: false,
+        bilinear: false,
         fmt: RgbFormat::Xrgb8888,
         opacity: 255,
         base,

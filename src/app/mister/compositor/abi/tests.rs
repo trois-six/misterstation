@@ -135,6 +135,7 @@ fn all_layers() -> Descriptor {
             fmt: RgbFormat::Pargb8888,
             opacity: 200,
             swap_rb: true,
+            bilinear: false,
             base: 0x2200_1000,
             stride: 7680,
             src_w: 1920,
@@ -211,6 +212,73 @@ fn descriptors_unpack_to_what_was_packed() {
         want.bg_color &= 0x00FF_FFFF;
         assert_eq!(Descriptor::unpack(&d.pack()), want);
     }
+}
+
+/// The bytes of a `kind name hex` line of the fixture.
+fn hex_line(kind: &str, name: &str) -> Vec<u8> {
+    let all = model();
+    let l = all
+        .iter()
+        .find(|l| l[0] == kind && l[1] == name)
+        .unwrap_or_else(|| panic!("no {kind} {name} line"));
+    (0..l[2].len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&l[2][i..i + 2], 16).unwrap())
+        .collect()
+}
+
+/// The fixture's frames of the background layer (ABI 1.5,
+/// `compositor_model_gen.c`'s `bg_frames`): the table packed by the model.
+const BG_FRAMES: [&str; 10] = [
+    "bl_xrgb",
+    "bl_whole",
+    "nr_whole",
+    "nr_xrgb",
+    "bl_565",
+    "bl_1555",
+    "bl_argb",
+    "bl_pargb",
+    "bl_zoom",
+    "bl_centered",
+];
+
+/// Where the generator's source picture lies, and the output's size.
+const SRC_ADDR: u32 = 0x2400_0100;
+const OUT: (u32, u32) = (12, 8);
+
+#[test]
+fn background_frames_match_the_model_nearest_and_bilinear() {
+    let src = hex_line("src", "ddr3");
+    let rd = |addr: u32| {
+        addr.checked_sub(SRC_ADDR)
+            .and_then(|i| src.get(i as usize).copied())
+            .unwrap_or(0)
+    };
+    for name in BG_FRAMES {
+        let words = model_desc(name);
+        let d = Descriptor::unpack(&words);
+        // the table packs back to the model's, `BILINEAR` included
+        assert_eq!(d.pack(), words, "{name}");
+        assert_eq!(
+            d.bg.bilinear,
+            words[(OFF_BG + L_CTRL) / 4] & CTRL_BILINEAR != 0
+        );
+        let got = compose_background(&rd, &d, OUT.0, OUT.1);
+        assert_eq!(got, hex_line("frame", name), "{name}");
+    }
+    // the ABI's promise: whole-pixel positions give the nearest picture
+    assert_eq!(hex_line("frame", "bl_whole"), hex_line("frame", "nr_whole"));
+    assert_ne!(hex_line("frame", "bl_xrgb"), hex_line("frame", "nr_xrgb"));
+}
+
+#[test]
+fn the_bilinear_bit_is_the_background_layers_bit_9() {
+    let mut d = Descriptor::default();
+    d.bg.bilinear = true;
+    let w = d.pack();
+    assert_eq!(w[(OFF_BG + L_CTRL) / 4], 1 << 9);
+    assert_eq!(w[(OFF_UI + L_CTRL) / 4], 0);
+    assert!(Descriptor::unpack(&w).bg.bilinear);
 }
 
 #[test]

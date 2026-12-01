@@ -19,6 +19,114 @@ static void desc_line(const char *name, const struct mst_desc *d)
 	printf("\n");
 }
 
+/* ---- ABI 1.5: frames of the background layer, nearest and bilinear ---- */
+
+/* a small DDR: the table, and one source picture in the cores' DDR3 */
+#define SRC_ADDR 0x24000100u
+#define SRC_W 7u
+#define SRC_H 6u
+#define OUT_W 12u
+#define OUT_H 8u
+static uint8_t ddr_desc[MST_DESC_SIZE];
+static uint8_t ddr_src[SRC_W * SRC_H * 4];
+
+static uint8_t ddr_rd(void *ctx, uint32_t addr)
+{
+	(void)ctx;
+	if (addr >= MST_DESC_ADDR && addr < MST_DESC_ADDR + MST_DESC_SIZE)
+		return ddr_desc[addr - MST_DESC_ADDR];
+	if (addr >= SRC_ADDR && addr < SRC_ADDR + sizeof ddr_src)
+		return ddr_src[addr - SRC_ADDR];
+	return 0;
+}
+
+static void hex_line(const char *kind, const char *name, const uint8_t *p, size_t n)
+{
+	printf("%s %s ", kind, name);
+	for (size_t i = 0; i < n; i++)
+		printf("%02x", p[i]);
+	printf("\n");
+}
+
+/* the frame the core composes with only `bg` (and bg_color) on a 12x8
+ * output whose framebuffer Main shows: the table, the source and the
+ * frame (RGB bytes) */
+static void bg_frame(const char *name, const struct mst_rgb_layer *bg)
+{
+	struct mst_desc d;
+	struct mst_frame f;
+	static struct mst_config cfg;
+	static uint8_t rgb[OUT_W * OUT_H * 3];
+	memset(&d, 0, sizeof d);
+	d.seq = 8;
+	d.flags = MST_FLAG_ENABLE;
+	d.bg_color = 0x203040;
+	d.bg = *bg;
+	desc_line(name, &d);
+	mst_desc_pack(&d, ddr_desc);
+	memset(&f, 0, sizeof f);
+	f.out_w = OUT_W;
+	f.out_h = OUT_H;
+	f.fb_shown = 1;
+	f.lfb.en = 1;
+	f.lfb.fmt = 6;
+	f.lfb.base = 0x22000000;
+	f.lfb.width = OUT_W;
+	f.lfb.height = OUT_H;
+	f.lfb.stride = OUT_W * 4;
+	f.lfb.hmax = OUT_W - 1;
+	f.lfb.vmax = OUT_H - 1;
+	f.rd = ddr_rd;
+	mst_ref_config(&f, NULL, &cfg);
+	mst_ref_compose(&f, &cfg, rgb);
+	hex_line("frame", name, rgb, sizeof rgb);
+}
+
+static void bg_frames(void)
+{
+	struct mst_rgb_layer l;
+	for (size_t i = 0; i < sizeof ddr_src; i++)
+		ddr_src[i] = (uint8_t)next();
+	hex_line("src", "ddr3", ddr_src, sizeof ddr_src);
+
+	/* a camera page at 1:1, a fraction of a pixel in: XRGB8888 */
+	memset(&l, 0, sizeof l);
+	l.enable = 1; l.bilinear = 1; l.fmt = MST_FMT_XRGB8888; l.opacity = 255;
+	l.base = SRC_ADDR; l.stride = SRC_W * 4; l.src_w = SRC_W; l.src_h = SRC_H;
+	l.dst_x = 1; l.dst_y = 1; l.dst_w = 10; l.dst_h = 6;
+	l.step_x = 0x10000; l.step_y = 0x10000; l.offs_x = 0x4C00; l.offs_y = 0x2A00;
+	bg_frame("bl_xrgb", &l);
+	/* the same positions, whole pixels: the nearest picture, bit for bit */
+	l.offs_x = 0x20000; l.offs_y = 0x10000;
+	bg_frame("bl_whole", &l);
+	l.bilinear = 0;
+	bg_frame("nr_whole", &l);
+	/* nearest at a fraction: the pixel the fraction falls in */
+	l.offs_x = 0x4C00; l.offs_y = 0x2A00;
+	bg_frame("nr_xrgb", &l);
+	/* the 16-bit formats, decoded before the interpolation */
+	l.bilinear = 1; l.fmt = MST_FMT_RGB565; l.stride = SRC_W * 2;
+	bg_frame("bl_565", &l);
+	l.fmt = MST_FMT_ARGB1555;
+	bg_frame("bl_1555", &l);
+	/* straight and premultiplied alpha, the layer's opacity, red and blue
+	 * swapped */
+	l.fmt = MST_FMT_ARGB8888; l.stride = SRC_W * 4; l.opacity = 200;
+	l.offs_x = 0x8000; l.offs_y = 0x8000;
+	bg_frame("bl_argb", &l);
+	l.fmt = MST_FMT_PARGB8888; l.opacity = 255; l.swap_rb = 1;
+	bg_frame("bl_pargb", &l);
+	/* a zoom, the whole output, clamped at the source's edges (a
+	 * position left of and above it) */
+	l.fmt = MST_FMT_XRGB8888; l.swap_rb = 0;
+	l.dst_x = 0; l.dst_y = 0; l.dst_w = OUT_W; l.dst_h = OUT_H;
+	l.step_x = 0x9000; l.step_y = 0xB000; l.offs_x = -0x18000; l.offs_y = -0x4000;
+	bg_frame("bl_zoom", &l);
+	mst_scale_centered(SRC_W, OUT_W, &l.step_x, &l.offs_x);
+	mst_scale_centered(SRC_H, OUT_H, &l.step_y, &l.offs_y);
+	bg_frame("bl_centered", &l);
+}
+
 int main(void)
 {
 	static const uint32_t pairs[][2] = { {320, 960}, {240, 720}, {640, 1920}, {360, 1080}, {960, 1920},
@@ -100,5 +208,7 @@ int main(void)
 	d.flags = 0;
 	d.seq = 0xFFFFFFFE;
 	desc_line("full", &d);
+
+	bg_frames();
 	return 0;
 }

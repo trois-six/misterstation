@@ -1,10 +1,13 @@
 //! The parts of the menu core's bit-exact reference model
 //! (`model/mst_ref.c`, `model/mst_abi.h`) that only the tests use: the
-//! per-pixel formulas (blending, bilinear sampling, YUV to RGB), the scale
-//! steps of a whole picture, and the descriptor's unpacking. They check
-//! what the core will show from the tables MiSTerStation writes, against
-//! the C model's own outputs (`tests/fixtures/mister/compositor_model.txt`);
-//! MiSTerStation itself never computes a pixel of the composition.
+//! per-pixel formulas (blending, YUV to RGB; the bilinear sample is in
+//! [`super`], the PC's simulated page layer uses it), the RGB layers'
+//! pixels, nearest and bilinear (ABI 1.5), and the frames of the
+//! background layer, the scale steps of a whole picture, and the
+//! descriptor's unpacking. They check what the core will show from the
+//! tables MiSTerStation writes, against the C model's own outputs
+//! (`tests/fixtures/mister/compositor_model.txt`); MiSTerStation itself
+//! never computes a pixel of the composition on the board.
 
 use super::*;
 
@@ -38,17 +41,6 @@ pub fn blend(src: u8, dst: u8, a: u8, op: u8, premul: bool) -> u8 {
     if t >= 65536 { 255 } else { (t >> 8) as u8 }
 }
 
-/// `mst_bilinear`: `a` / `b` the left and right samples of the top line,
-/// `c` / `d` of the bottom line, `fx` / `fy` 8-bit fractions.
-pub fn bilinear(a: u8, b: u8, c: u8, d: u8, fx: u8, fy: u8) -> u8 {
-    let (a, b, c, d) = (i32::from(a), i32::from(b), i32::from(c), i32::from(d));
-    let (fx, fy) = (i32::from(fx), i32::from(fy));
-    let ht = a * 256 + (b - a) * fx;
-    let hb = c * 256 + (d - c) * fx;
-    let v = ht * 256 + (hb - ht) * fy + 32768;
-    (v >> 16) as u8
-}
-
 /// BT.709, limited range.
 pub const CSC_BT709_LIMITED: Csc = Csc {
     c: [9539, 0, 14686, 9539, -1747, -4366, 9539, 17305, 0],
@@ -80,20 +72,6 @@ pub fn nearest_index(acc: i32, n: u32) -> u32 {
     if fl >= n { n - 1 } else { fl }
 }
 
-/// `mst_bilinear_index`: the two source indices and the 8-bit fraction of
-/// a 16.16 accumulator.
-pub fn bilinear_index(acc: i32, n: u32) -> (u32, u32, u8) {
-    let fl = (acc as u32) >> 16;
-    let f = ((acc as u32) >> 8) as u8;
-    if acc < 0 {
-        (0, 0, f)
-    } else if fl >= n - 1 {
-        (n - 1, n - 1, f)
-    } else {
-        (fl, fl + 1, f)
-    }
-}
-
 /// `mst_scale_centered`: the step and offset mapping `dst_n` output pixels
 /// onto `src_n` source pixels with pixel centres aligned (`src = (dst +
 /// 0.5) * src_n / dst_n - 0.5`), for bilinear layers.
@@ -120,6 +98,7 @@ fn unpack_rgb(w: &[u32]) -> RgbLayer {
         // layer's pixels then; the model keeps the bits)
         fmt: RgbFormat::from_bits(c >> 4).unwrap_or_default(),
         swap_rb: (c >> 8) & 1 != 0,
+        bilinear: (c >> 9) & 1 != 0,
         opacity: (c >> 16) as u8,
         base: w[word(L_BASE)],
         stride: w[word(L_STRIDE)] & 0xFFFF,
@@ -192,4 +171,128 @@ impl Descriptor {
             },
         }
     }
+}
+
+// ---- the background layer's frames (ABI 1.5) ----------------------------
+
+/// First address a layer read from the table may use (`MST_LAYER_MIN`).
+pub const LAYER_MIN: u32 = BUF0_ADDR;
+/// The end of the regions (`MST_LAYER_END`, exclusive): the cores' DDR3
+/// included from 1.4.
+pub const LAYER_END: u64 = 0x4000_0000;
+
+/// `layer_bounded`: a layer read from the table lies in the regions, from
+/// `base` to the end of its last line, and has a source size.
+pub fn layer_bounded(base: u32, w: u32, h: u32, stride: u32, bytes: u32) -> bool {
+    let end = u64::from(base)
+        + u64::from(h.wrapping_sub(1) & 0xFFF) * u64::from(stride)
+        + u64::from(bytes);
+    w != 0 && h != 0 && base >= LAYER_MIN && end <= LAYER_END
+}
+
+/// `rgb_texel`: pixel `idx` of line `line` of `l`'s source, decoded to
+/// R, G, B, A (`rd` reads a byte of DDR). Main's 8 bpp framebuffer, which
+/// only a `FOLLOW_LFB` UI reads, is left out.
+pub fn rgb_texel(rd: &dyn Fn(u32) -> u8, l: &RgbLayer, line: u32, idx: u32) -> [u8; 4] {
+    let b32 = matches!(
+        l.fmt,
+        RgbFormat::Xrgb8888 | RgbFormat::Argb8888 | RgbFormat::Pargb8888
+    );
+    let addr = l
+        .base
+        .wrapping_add(line.wrapping_mul(l.stride))
+        .wrapping_add(idx.wrapping_mul(if b32 { 4 } else { 2 }));
+    let mut p = u32::from(rd(addr)) | u32::from(rd(addr.wrapping_add(1))) << 8;
+    if b32 {
+        p |= u32::from(rd(addr.wrapping_add(2))) << 16 | u32::from(rd(addr.wrapping_add(3))) << 24;
+    }
+    let (r, g, b, a) = match l.fmt {
+        RgbFormat::Xrgb8888 | RgbFormat::Argb8888 | RgbFormat::Pargb8888 => (
+            (p >> 16) as u8,
+            (p >> 8) as u8,
+            p as u8,
+            if l.fmt == RgbFormat::Xrgb8888 {
+                255
+            } else {
+                (p >> 24) as u8
+            },
+        ),
+        RgbFormat::Rgb565 => (
+            ((p >> 11 & 31) << 3 | (p >> 13 & 7)) as u8,
+            ((p >> 5 & 63) << 2 | (p >> 9 & 3)) as u8,
+            ((p & 31) << 3 | (p >> 2 & 7)) as u8,
+            255,
+        ),
+        RgbFormat::Argb1555 => (
+            ((p >> 10 & 31) << 3 | (p >> 12 & 7)) as u8,
+            ((p >> 5 & 31) << 3 | (p >> 7 & 7)) as u8,
+            ((p & 31) << 3 | (p >> 2 & 7)) as u8,
+            if (p >> 15) & 1 != 0 { 255 } else { 0 },
+        ),
+    };
+    if l.swap_rb {
+        [b, g, r, a]
+    } else {
+        [r, g, b, a]
+    }
+}
+
+/// `rgb_pixel`: `l`'s pixel at output (`x`, `y`): nearest, or (ABI 1.5,
+/// the background) bilinear over the four decoded neighbours, each
+/// channel (alpha too) as the video's planes.
+pub fn rgb_pixel(rd: &dyn Fn(u32) -> u8, l: &RgbLayer, x: u32, y: u32) -> [u8; 4] {
+    let ay = (l.offs_y as u32).wrapping_add(y.wrapping_sub(l.dst_y).wrapping_mul(l.step_y));
+    let ax = (l.offs_x as u32).wrapping_add(x.wrapping_sub(l.dst_x).wrapping_mul(l.step_x));
+    if l.bilinear {
+        let (x0, x1, fx) = bilinear_index(ax as i32, l.src_w);
+        let (y0, y1, fy) = bilinear_index(ay as i32, l.src_h);
+        let t = [
+            rgb_texel(rd, l, y0, x0),
+            rgb_texel(rd, l, y0, x1),
+            rgb_texel(rd, l, y1, x0),
+            rgb_texel(rd, l, y1, x1),
+        ];
+        return std::array::from_fn(|c| bilinear(t[0][c], t[1][c], t[2][c], t[3][c], fx, fy));
+    }
+    rgb_texel(
+        rd,
+        l,
+        nearest_index(ay as i32, l.src_h),
+        nearest_index(ax as i32, l.src_w),
+    )
+}
+
+/// The frame the core composes from table `d` (`mst_ref_config` and
+/// `mst_ref_compose`) when only its background layer may be enabled (the
+/// UI and the video off) and Main shows its framebuffer: `bg_color`, then
+/// the background layer over it where it lies in the regions. `w` x `h`
+/// RGB bytes, in raster order.
+pub fn compose_background(rd: &dyn Fn(u32) -> u8, d: &Descriptor, w: u32, h: u32) -> Vec<u8> {
+    assert!(!d.ui.enable && !d.video.enable, "only the background layer");
+    let mut bg = d.bg;
+    bg.follow_lfb = false;
+    let bytes = if (bg.fmt as u32) <= 2 { 4 } else { 2 };
+    bg.enable = d.flags & FLAG_ENABLE != 0
+        && bg.enable
+        && layer_bounded(bg.base, bg.src_w, bg.src_h, bg.stride, bg.src_w * bytes);
+    let inside = |v: u32, v0: u32, n: u32| v >= v0 && v < v0 + n;
+    let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let mut o = [
+                (d.bg_color >> 16) as u8,
+                (d.bg_color >> 8) as u8,
+                d.bg_color as u8,
+            ];
+            if bg.enable && inside(y, bg.dst_y, bg.dst_h) && inside(x, bg.dst_x, bg.dst_w) {
+                let px = rgb_pixel(rd, &bg, x, y);
+                let premul = bg.fmt == RgbFormat::Pargb8888;
+                for (c, o) in o.iter_mut().enumerate() {
+                    *o = blend(px[c], *o, px[3], bg.opacity, premul);
+                }
+            }
+            rgb.extend_from_slice(&o);
+        }
+    }
+    rgb
 }

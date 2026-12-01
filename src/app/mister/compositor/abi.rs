@@ -1,12 +1,15 @@
 //! `mister::compositor::abi`: not an ES file. The descriptor ABI (version
-//! 1.0) of MiSTerStation's menu core, ported from its `model/mst_abi.h`, and
-//! the formulas of its bit-exact reference model (`model/mst_ref.c`) that
-//! MiSTerStation needs: the descriptor's packing and the colour matrices.
-//! The rest of the model (the per-pixel formulas, the scale steps, the
-//! descriptor's unpacking) and the ABI's values MiSTerStation does not
-//! use are built for the tests only ([`model`], `#[cfg(test)]`), which
-//! check what the core will show. See `docs/porting/mister-fpga.md` and
-//! the core's `docs/compositor-abi.md`.
+//! 1.0, and from 1.5 the background layer's `BILINEAR`) of MiSTerStation's
+//! menu core, ported from its `model/mst_abi.h`, and the formulas of its
+//! bit-exact reference model (`model/mst_ref.c`) that MiSTerStation needs:
+//! the descriptor's packing and the colour matrices; with the
+//! `perf-stats` feature, the bilinear sample of the PC's simulated page
+//! layer too. The rest of the model (the other per-pixel formulas, the
+//! background layer's frames, the scale steps, the descriptor's
+//! unpacking) and the ABI's values MiSTerStation does not use are built
+//! for the tests only ([`model`], `#[cfg(test)]`), which check what the
+//! core will show. See `docs/porting/mister-fpga.md` and the core's
+//! `docs/compositor-abi.md`.
 //!
 //! The values are checked against the C model's own outputs, recorded in
 //! `tests/fixtures/mister/compositor_model.txt`.
@@ -76,6 +79,9 @@ pub const L_OFFS_Y: usize = 0x24;
 pub const CTRL_EN: u32 = 1 << 0;
 pub const CTRL_FOLLOW_LFB: u32 = 1 << 1;
 pub const CTRL_SWAP_RB: u32 = 1 << 8;
+/// The background layer sampled bilinearly (ABI 1.5; reserved on the UI
+/// layer, and before 1.5).
+pub const CTRL_BILINEAR: u32 = 1 << 9;
 
 /// `MST_CTRL_FMT(f)`.
 pub const fn ctrl_fmt(f: u32) -> u32 {
@@ -176,6 +182,10 @@ pub const ST_DDR3_CLEARED: u32 = 1 << 11;
 /// The minor version from which layers may lie in the cores' DDR3
 /// (`0x24000000` to `0x3FFFFFFF`, ABI 1.4).
 pub const MINOR_DDR3_LAYERS: u32 = 4;
+/// The minor version from which the background layer reads through the
+/// core's second DDR port and may be sampled bilinearly (`BILINEAR`, ABI
+/// 1.5).
+pub const MINOR_BILINEAR: u32 = 5;
 
 // limits
 /// The HDMI mode's active size.
@@ -211,6 +221,38 @@ pub const CSC_BT601_FULL: Csc = Csc {
     y_off: 0,
 };
 
+// ---- bilinear sampling (ABI 1.5) ---------------------------------------
+
+/// `mst_bilinear`: `a` / `b` the left and right samples of the top line,
+/// `c` / `d` of the bottom line, `fx` / `fy` 8-bit fractions.
+#[cfg(any(test, feature = "perf-stats"))]
+#[must_use]
+pub fn bilinear(a: u8, b: u8, c: u8, d: u8, fx: u8, fy: u8) -> u8 {
+    let (a, b, c, d) = (i32::from(a), i32::from(b), i32::from(c), i32::from(d));
+    let (fx, fy) = (i32::from(fx), i32::from(fy));
+    let ht = a * 256 + (b - a) * fx;
+    let hb = c * 256 + (d - c) * fx;
+    let v = ht * 256 + (hb - ht) * fy + 32768;
+    // (0 to 255: a weighted mean of four bytes)
+    u8::try_from(v >> 16).unwrap_or(u8::MAX)
+}
+
+/// `mst_bilinear_index`: the two source indices and the 8-bit fraction of
+/// a 16.16 accumulator, in a source of `n` pixels (`n` at least 1).
+#[cfg(any(test, feature = "perf-stats"))]
+#[must_use]
+pub fn bilinear_index(acc: i32, n: u32) -> (u32, u32, u8) {
+    let fl = acc.cast_unsigned() >> 16;
+    let [_, f, ..] = acc.to_le_bytes();
+    if acc < 0 {
+        (0, 0, f)
+    } else if fl >= n - 1 {
+        (n - 1, n - 1, f)
+    } else {
+        (fl, fl + 1, f)
+    }
+}
+
 // ---- descriptor -------------------------------------------------------
 
 /// An RGB layer (`struct mst_rgb_layer`).
@@ -221,6 +263,8 @@ pub struct RgbLayer {
     /// framebuffer registers.
     pub follow_lfb: bool,
     pub swap_rb: bool,
+    /// Background only (ABI 1.5): sampled bilinearly, else nearest.
+    pub bilinear: bool,
     pub fmt: RgbFormat,
     pub opacity: u8,
     pub base: u32,
@@ -287,6 +331,7 @@ fn pack_rgb(l: &RgbLayer, w: &mut [u32]) {
         | if l.follow_lfb { CTRL_FOLLOW_LFB } else { 0 }
         | ctrl_fmt(l.fmt as u32)
         | if l.swap_rb { CTRL_SWAP_RB } else { 0 }
+        | if l.bilinear { CTRL_BILINEAR } else { 0 }
         | ctrl_opacity(u32::from(l.opacity));
     w[word(L_BASE)] = l.base;
     w[word(L_STRIDE)] = l.stride & 0xFFFF;

@@ -3,7 +3,11 @@
 # values of the menu core's C model the compositor ABI tests read) still
 # matches misterstation-menu's model: regenerates it with
 # tests/fixtures/mister/compositor_model_gen.c built against that
-# repository's model/mst_ref.c and compares.
+# repository's model/mst_ref.c and compares. Since ABI 1.5 the fixture
+# also holds whole frames of the background layer, nearest and bilinear
+# (`src` and `frame` lines, the model's mst_ref_config and
+# mst_ref_compose): the generator needs a model of 1.5 or later (its
+# layers' `bilinear`).
 #
 # The minor version word of the packed descriptors (`desc` lines, second
 # word: 0x0001mmmm) is allowed to differ: MiSTerStation writes ABI 1.0 on
