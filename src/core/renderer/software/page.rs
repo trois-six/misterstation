@@ -18,10 +18,16 @@
 //!   picture): the only full-width format that fits under a 1080p UI in
 //!   the core's bandwidth. The surface uploads it
 //!   ([`super::Surface::upload_page`]: MiSTerStation's menu core, its background
-//!   layer, through `/dev/mem`).
+//!   layer, through `/dev/mem`). From the menu core's ABI 1.5 (stage B,
+//!   [`super::Surface::page_format`]) the page is XRGB8888 instead: the
+//!   frame's own pixels, drawn in place, no dither; the core reads it
+//!   through its second port and moves it by fractions of a pixel,
+//!   bilinear.
 //! * **The frames over it.** While the frame's group still draws the
 //!   page's content (`same_content`), the surface shows the page under
-//!   the frame with the camera in whole pixels ([`PageLayout::offset`]),
+//!   the frame with the camera in whole pixels ([`PageLayout::offset`];
+//!   at fractions of a pixel for an XRGB8888 page,
+//!   [`PageLayout::offset_fx`]),
 //!   the group's commands leave the frame, and the rest is drawn over
 //!   transparent black keeping each pixel's alpha: the prototype's path
 //!   (`background`, `Target::keep`), which the core composes
@@ -42,9 +48,10 @@
 //!
 //! **Free when unused**: without a page layer, one call to the surface per
 //! frame and the views open no group. RAM while a page is made: the RGB565
-//! page (4 or 8.3 MB at 1080p) until the surface has uploaded it, a chunk
-//! of rows (1.5 MB) while it is drawn; nothing allocated per frame over a
-//! page (the dropped commands kept for a capture reuse their list).
+//! page (4 or 8.3 MB at 1080p; XRGB8888: 8.3 or 16.6 MB) until the surface
+//! has uploaded it, a chunk of rows (1.5 MB, RGB565 only) while it is
+//! drawn; nothing allocated per frame over a page (the dropped commands
+//! kept for a capture reuse their list).
 
 use super::{
     Bands, Base, DisplayList, RenderJob, SoftwareBackend, band_rows, layer_cache, prepare_list,
@@ -52,30 +59,112 @@ use super::{
 use crate::core::renderer::pages::{PageFrame, PageLayout, common_prefix};
 use crate::core::renderer::{Blend, Rect};
 
-/// An RGB565 page for the surface's layer ([`super::Surface::upload_page`]).
+/// The pixels a surface's page layer takes ([`super::Surface::page_format`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PageFormat {
+    /// `RRRRRGGGGGGBBBBB`, Bayer-dithered, shown at whole pixels (nearest):
+    /// stage A, the menu core before ABI 1.5.
+    #[default]
+    Rgb565,
+    /// `0xXXRRGGBB` (the top byte ignored), shown at fractions of a pixel
+    /// (bilinear): the menu core of ABI 1.5, its second DDR port.
+    Xrgb8888,
+}
+
+impl PageFormat {
+    /// Bytes a pixel.
+    #[must_use]
+    pub fn bytes(self) -> u32 {
+        match self {
+            Self::Rgb565 => 2,
+            Self::Xrgb8888 => 4,
+        }
+    }
+}
+
+/// A page's pixels, top row first.
+#[cfg_attr(test, derive(Clone, PartialEq, Eq))]
+pub enum PagePixels {
+    Rgb565(Vec<u16>),
+    Xrgb8888(Vec<u32>),
+}
+
+impl PagePixels {
+    /// The pixels.
+    #[must_use]
+    pub(crate) fn len(&self) -> usize {
+        self.rows().len()
+    }
+
+    /// All of them as rows ([`PageRows`]).
+    #[must_use]
+    pub fn rows(&self) -> PageRows<'_> {
+        match self {
+            Self::Rgb565(p) => PageRows::Rgb565(p),
+            Self::Xrgb8888(p) => PageRows::Xrgb8888(p),
+        }
+    }
+}
+
+/// Whole rows of a page ([`super::Surface::write_page_rows`]).
+#[derive(Clone, Copy)]
+pub enum PageRows<'a> {
+    Rgb565(&'a [u16]),
+    Xrgb8888(&'a [u32]),
+}
+
+impl<'a> PageRows<'a> {
+    /// The pixels.
+    #[must_use]
+    pub(crate) fn len(self) -> usize {
+        match self {
+            Self::Rgb565(p) => p.len(),
+            Self::Xrgb8888(p) => p.len(),
+        }
+    }
+
+    /// Their format.
+    #[must_use]
+    pub fn format(self) -> PageFormat {
+        match self {
+            Self::Rgb565(_) => PageFormat::Rgb565,
+            Self::Xrgb8888(_) => PageFormat::Xrgb8888,
+        }
+    }
+
+    /// The pixels' little-endian bytes, as the core reads them.
+    #[must_use]
+    pub fn bytes(self) -> &'a [u8] {
+        match self {
+            Self::Rgb565(p) => bytemuck::cast_slice(p),
+            Self::Xrgb8888(p) => bytemuck::cast_slice(p),
+        }
+    }
+}
+
+/// A page for the surface's layer ([`super::Surface::upload_page`]).
 pub struct PageImage {
     /// The page's number (each page made gets a new one).
     pub id: u64,
     pub width: u32,
     pub height: u32,
-    /// `width * height` pixels `RRRRRGGGGGGBBBBB`, top row first.
-    pub pixels: Vec<u16>,
+    /// `width * height` pixels in the surface's format.
+    pub pixels: PagePixels,
 }
 
 /// Pixels of a chunk of rows drawn at a time: eight bands.
 const CHUNK_PIXELS: i32 = 8 * super::BAND_PIXELS;
 
-/// What a page costs before it shows, nanoseconds a pixel, until one was
-/// made ([`Pages::cost`]): a guess at the drawing with the conversion in
-/// the bands (40; the DE10-Nano's first measurement, 2026-11-29, gave
-/// 150 for carbon's 3840x1080 page with the conversion on one thread
-/// after the drawing) and the `/dev/mem` upload of its two bytes (20).
-/// The first page made measures the drawing: a board where it costs more
-/// makes no other until the motion is long enough.
-const COST_NS: u64 = 40 + UPLOAD_NS;
-/// The upload's nanoseconds a pixel (two bytes at 98 MB/s), added to the
-/// drawing measured.
-const UPLOAD_NS: u64 = 20;
+/// What a page's drawing costs, nanoseconds a pixel, until one was made
+/// ([`Pages::cost`]): a guess at the drawing with the conversion in the
+/// bands (40; the DE10-Nano's first measurement, 2026-11-29, gave 150 for
+/// carbon's 3840x1080 page with the conversion on one thread after the
+/// drawing). The first page made measures the drawing: a board where it
+/// costs more makes no other until the motion is long enough.
+const DRAW_NS: u64 = 40;
+/// The `/dev/mem` upload's nanoseconds a byte (98 MB/s), added to the
+/// drawing: 20 a pixel of an RGB565 page, 40 of an XRGB8888 one.
+const UPLOAD_NS_PER_BYTE: u64 = 10;
 
 /// The time a step of a page drawn ahead may take, nanoseconds (drawn
 /// and written: a quarter of a 60 Hz frame).
@@ -92,6 +181,9 @@ struct Built {
     id: u64,
     key: u64,
     layout: PageLayout,
+    /// Its pixels: whole camera positions (RGB565) or fractions
+    /// (XRGB8888).
+    format: PageFormat,
     /// Its commands, in page space (what the frames' groups are compared
     /// with).
     content: DisplayList,
@@ -106,6 +198,7 @@ struct Ahead {
     id: u64,
     key: u64,
     layout: PageLayout,
+    format: PageFormat,
     content: DisplayList,
     width: i32,
     height: i32,
@@ -113,8 +206,8 @@ struct Ahead {
     top: i32,
     /// The rows a step draws.
     rows: i32,
-    /// A step's pixels, then the same in RGB565 (allocated with the page,
-    /// freed with it).
+    /// A step's pixels, then the same in RGB565 (empty for an XRGB8888
+    /// page: `chunk` is written; allocated with the page, freed with it).
     chunk: Vec<u32>,
     out: Vec<u16>,
     /// Nanoseconds drawing, and drawing and writing, so far; the steps.
@@ -153,25 +246,28 @@ pub(super) struct Pages {
     /// when they stop).
     run: u32,
     /// The last page made: its drawing's nanoseconds a pixel (0 before
-    /// one), what a page costs before it can show ([`COST_NS`]).
+    /// one, [`DRAW_NS`]), what a page costs before it can show with its
+    /// upload.
     drawn_ns: u64,
 }
 
 impl Pages {
-    /// What a page of `pixels` pixels costs before it shows, in
-    /// microseconds: its drawing (as the last page measured) and its
+    /// What a page of `pixels` pixels in `format` costs before it shows,
+    /// in microseconds: its drawing (as the last page measured) and its
     /// upload.
-    fn cost(&self, pixels: u64) -> u64 {
-        pixels * self.cost_ns() / 1000
+    fn cost(&self, pixels: u64, format: PageFormat) -> u64 {
+        pixels * self.cost_ns(format) / 1000
     }
 
-    /// A pixel's drawing (as measured) and upload, nanoseconds.
-    fn cost_ns(&self) -> u64 {
-        if self.drawn_ns == 0 {
-            COST_NS
+    /// A pixel's drawing (as measured) and upload in `format`,
+    /// nanoseconds.
+    fn cost_ns(&self, format: PageFormat) -> u64 {
+        let draw = if self.drawn_ns == 0 {
+            DRAW_NS
         } else {
-            self.drawn_ns + UPLOAD_NS
-        }
+            self.drawn_ns
+        };
+        draw + UPLOAD_NS_PER_BYTE * u64::from(format.bytes())
     }
 
     /// The page of `key` and `layout` the surface holds, if any.
@@ -263,7 +359,13 @@ impl SoftwareBackend {
                 .map(|head| (i, b.id, head))
         });
         if let Some((i, id, head)) = built {
-            let (x, y) = layout.offset(p.spec.camera, self.width, self.height);
+            let (x, y) = match self.pages.built[i].format {
+                PageFormat::Rgb565 => {
+                    let (x, y) = layout.offset(p.spec.camera, self.width, self.height);
+                    (x << 16, y << 16)
+                }
+                PageFormat::Xrgb8888 => layout.offset_fx(p.spec.camera, self.width, self.height),
+            };
             if !self.surface.show_page(id, x, y) {
                 // (still uploading, or its slot taken since)
                 if !self.surface.page_held(id) {
@@ -305,18 +407,19 @@ impl SoftwareBackend {
         let held = p.prev.map_or(0, |q| common_prefix(q, p.list).min(p.limit));
         let (w, h) = layout.size(self.width, self.height);
         let area = u64::from(w.unsigned_abs()) * u64::from(h.unsigned_abs());
-        let cost = self.pages.cost(area);
+        let format = self.surface.page_format();
+        let cost = self.pages.cost(area, format);
         let worth = u64::from(p.spec.left_ms) * 1000 >= 2 * cost;
         if worth && p.frame_head(held).is_some() && self.surface.page_free() {
             self.pages.made += 1;
             let id = self.pages.made;
             let content = p.list.copy_prefix(held);
             let start = std::time::Instant::now();
-            let pixels = self.render_page(&content, w, h);
+            let pixels = self.render_page(&content, w, h, format);
             let ns = u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX);
             self.pages.drawn_ns = (ns / area.max(1)).max(1);
             log::info!(
-                "Software renderer: page {id} ({w}x{h}, {held} of {} commands) drawn in {} ms, {} ms of the motion left",
+                "Software renderer: page {id} ({w}x{h} {format:?}, {held} of {} commands) drawn in {} ms, {} ms of the motion left",
                 p.list.cmds().len(),
                 ns / 1_000_000,
                 p.spec.left_ms
@@ -334,6 +437,7 @@ impl SoftwareBackend {
                     id,
                     key,
                     layout,
+                    format,
                     content,
                     used: 0,
                 });
@@ -457,10 +561,11 @@ impl SoftwareBackend {
         if width <= 0 || height <= 0 {
             return;
         }
+        let format = self.surface.page_format();
         self.pages.made += 1;
         self.pages.ahead_drawn += 1;
         let id = self.pages.made;
-        let per_row = self.pages.cost_ns() * u64::from(width.unsigned_abs());
+        let per_row = self.pages.cost_ns(format) * u64::from(width.unsigned_abs());
         let rows = i32::try_from(STEP_NS / per_row.max(1))
             .unwrap_or(i32::MAX)
             .clamp(1, height);
@@ -471,20 +576,24 @@ impl SoftwareBackend {
         };
         let pixels = usize::try_from(width * rows).unwrap_or(0);
         log::info!(
-            "Software renderer: page {id} ({width}x{height}, {held} of {} commands) drawn ahead, {rows} rows a frame",
+            "Software renderer: page {id} ({width}x{height} {format:?}, {held} of {} commands) drawn ahead, {rows} rows a frame",
             p.list.cmds().len()
         );
         self.pages.ahead = Some(Box::new(Ahead {
             id,
             key,
             layout,
+            format,
             content: p.list.copy_prefix(held),
             width,
             height,
             top: 0,
             rows,
             chunk: vec![0; pixels],
-            out: vec![0; pixels],
+            out: match format {
+                PageFormat::Rgb565 => vec![0; pixels],
+                PageFormat::Xrgb8888 => Vec::new(),
+            },
             drawn_ns: 0,
             spent_ns: 0,
             steps: 0,
@@ -517,21 +626,26 @@ impl SoftwareBackend {
         let start = std::time::Instant::now();
         let n = job.rows.min(job.height - job.top);
         let pixels = usize::try_from(job.width * n).unwrap_or(0);
+        let converted = job.out.len().min(pixels);
         self.render_rows(
             &job.content,
             job.width,
             job.top,
             n,
             &mut job.chunk[..pixels],
-            &mut job.out[..pixels],
+            &mut job.out[..converted],
         );
         let drawn = start.elapsed();
+        let rows = match job.format {
+            PageFormat::Rgb565 => PageRows::Rgb565(&job.out[..pixels]),
+            PageFormat::Xrgb8888 => PageRows::Xrgb8888(&job.chunk[..pixels]),
+        };
         let written = self.surface.write_page_rows(
             job.id,
             job.width.unsigned_abs(),
             job.height.unsigned_abs(),
             job.top.unsigned_abs(),
-            &job.out[..pixels],
+            rows,
         );
         let nanos = |d: std::time::Duration| u64::try_from(d.as_nanos()).unwrap_or(u64::MAX);
         job.drawn_ns += nanos(drawn);
@@ -564,6 +678,7 @@ impl SoftwareBackend {
             id,
             key,
             layout,
+            format,
             content,
             ..
         } = *job;
@@ -571,6 +686,7 @@ impl SoftwareBackend {
             id,
             key,
             layout,
+            format,
             content,
             used: 0,
         });
@@ -597,27 +713,52 @@ impl SoftwareBackend {
 
     /// `content` (a group in page space) drawn over black into a `w` x
     /// `h` page, in chunks of rows by the frame's bands (and the helper
-    /// thread), each chunk turned into RGB565 (`rgb565`).
-    fn render_page(&mut self, content: &DisplayList, w: i32, h: i32) -> Vec<u16> {
+    /// thread): in `format`, each chunk turned into RGB565 (`rgb565`), or
+    /// drawn in place (XRGB8888: the frame's own pixels, opaque).
+    fn render_page(
+        &mut self,
+        content: &DisplayList,
+        w: i32,
+        h: i32,
+        format: PageFormat,
+    ) -> PagePixels {
         let pixels = |rows: i32| usize::try_from(w * rows).unwrap_or(0);
-        let mut out = vec![0u16; pixels(h)];
-        if w <= 0 || h <= 0 {
-            return out;
+        let chunk_rows = (CHUNK_PIXELS / w.max(1)).clamp(1, h.max(1));
+        match format {
+            PageFormat::Rgb565 => {
+                let mut out = vec![0u16; pixels(h)];
+                if w <= 0 || h <= 0 {
+                    return PagePixels::Rgb565(out);
+                }
+                let mut chunk = vec![0u32; pixels(chunk_rows)];
+                let mut top = 0;
+                for rows_out in out.chunks_mut(pixels(chunk_rows)) {
+                    let n = chunk_rows.min(h - top);
+                    self.render_rows(content, w, top, n, &mut chunk[..pixels(n)], rows_out);
+                    top += n;
+                }
+                PagePixels::Rgb565(out)
+            }
+            PageFormat::Xrgb8888 => {
+                let mut out = vec![0u32; pixels(h)];
+                if w <= 0 || h <= 0 {
+                    return PagePixels::Xrgb8888(out);
+                }
+                let mut top = 0;
+                for rows in out.chunks_mut(pixels(chunk_rows)) {
+                    let n = chunk_rows.min(h - top);
+                    self.render_rows(content, w, top, n, rows, &mut []);
+                    top += n;
+                }
+                PagePixels::Xrgb8888(out)
+            }
         }
-        let chunk_rows = (CHUNK_PIXELS / w).clamp(1, h);
-        let mut chunk = vec![0u32; pixels(chunk_rows)];
-        let mut top = 0;
-        for rows_out in out.chunks_mut(pixels(chunk_rows)) {
-            let n = chunk_rows.min(h - top);
-            self.render_rows(content, w, top, n, &mut chunk[..pixels(n)], rows_out);
-            top += n;
-        }
-        out
     }
 
     /// Rows `top..top + n` of a `w` pixels wide page of `content` drawn
     /// over black into `px` by the frame's bands (and the helper thread),
-    /// and in RGB565 into `out` (`rgb565`).
+    /// and in RGB565 into `out` (`rgb565`) unless it is empty (an
+    /// XRGB8888 page).
     fn render_rows(
         &mut self,
         content: &DisplayList,
@@ -757,14 +898,54 @@ pub(super) fn to_rgb565(px: &[u32], w: i32, top: i32, out: &mut [u16]) {
     }
 }
 
+/// The color the menu core shows at screen pixel (`sx`, `sy`) of a
+/// `screen`-sized window at 1:1 over a `pw` x `ph` page of `pixels`, the
+/// screen's corner at (`x`, `y`) of it in 16.16 (the compositor's table,
+/// `mister::compositor::page`): an RGB565 page nearest from the nearest
+/// whole pixel, an XRGB8888 page bilinear (ABI 1.5) from a window one
+/// pixel wider and taller where the page has it, with the core's
+/// formulas (`abi::bilinear_index`, `abi::bilinear`).
+#[cfg(any(test, feature = "perf-stats"))]
+#[must_use]
+pub fn page_pixel(
+    pixels: &PagePixels,
+    (pw, ph): (u32, u32),
+    screen: (u32, u32),
+    (x, y): (u32, u32),
+    (sx, sy): (u32, u32),
+) -> u32 {
+    use crate::app::mister::compositor::abi;
+    let at = |i: u32, j: u32| (j * pw + i) as usize;
+    match pixels {
+        PagePixels::Rgb565(p) => {
+            let (wx, wy) = ((x + 0x8000) >> 16, (y + 0x8000) >> 16);
+            decode565(p[at(wx + sx, wy + sy)])
+        }
+        PagePixels::Xrgb8888(p) => {
+            let (wx, wy) = (x >> 16, y >> 16);
+            let (sw, sh) = ((screen.0 + 1).min(pw - wx), (screen.1 + 1).min(ph - wy));
+            let acc = |frac: u32, s: u32| i32::try_from((frac & 0xFFFF) + (s << 16)).unwrap_or(0);
+            let (x0, x1, fx) = abi::bilinear_index(acc(x, sx), sw);
+            let (y0, y1, fy) = abi::bilinear_index(acc(y, sy), sh);
+            let texel = |i: u32, j: u32| p[at(wx + i, wy + j)].to_le_bytes();
+            let (a, b, c, d) = (texel(x0, y0), texel(x1, y0), texel(x0, y1), texel(x1, y1));
+            let ch = |k: usize| abi::bilinear(a[k], b[k], c[k], d[k], fx, fy);
+            u32::from_le_bytes([ch(0), ch(1), ch(2), 255])
+        }
+    }
+}
+
 /// The measurement harness (feature `perf-stats`): a page layer simulated
 /// on the PC for the layer census (`tools/layer-census`), when
 /// `MISTERSTATION_PERF_PAGES` gives an upload's time in milliseconds (85:
-/// the menu core's `/dev/mem` copy of a 3840x1080 page). The surface
-/// shows the frames composed over the page with the core's formula; a
-/// frame where only the page moved (nothing presented) is not shown
-/// again. `MISTERSTATION_PERF_PAGE_SLOTS`: the pages it holds at once (4,
-/// the menu core of ABI 1.4; 1 before). `inner` without the variable.
+/// the menu core's `/dev/mem` copy of a 3840x1080 RGB565 page, 170 for
+/// an XRGB8888 one). The surface shows the frames composed over the page
+/// with the core's formula; a frame where only the page moved (nothing
+/// presented) is not shown again. `MISTERSTATION_PERF_PAGE_SLOTS`: the
+/// pages it holds at once (4, the menu core of ABI 1.4; 1 before).
+/// `MISTERSTATION_PERF_PAGE_ABI`: the core's minor version (4 by
+/// default; 5 or more: XRGB8888 pages, shown bilinear at fractions of a
+/// pixel). `inner` without the variable.
 #[cfg(feature = "perf-stats")]
 #[must_use]
 pub fn simulated(inner: Box<dyn super::Surface>) -> Box<dyn super::Surface> {
@@ -778,18 +959,24 @@ pub fn simulated(inner: Box<dyn super::Surface>) -> Box<dyn super::Surface> {
                 .and_then(|v| v.parse::<usize>().ok())
                 .unwrap_or(4)
                 .clamp(1, 4);
-            log::info!("perf-stats: a page layer simulated, {slots} pages, uploads of {ms} ms");
-            Box::new(PageSim {
+            let minor = std::env::var("MISTERSTATION_PERF_PAGE_ABI")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+                .unwrap_or(4);
+            let format = if minor >= crate::app::mister::compositor::abi::MINOR_BILINEAR {
+                PageFormat::Xrgb8888
+            } else {
+                PageFormat::Rgb565
+            };
+            log::info!(
+                "perf-stats: a page layer simulated (ABI 1.{minor}), {slots} {format:?} pages, uploads of {ms} ms"
+            );
+            Box::new(PageSim::new(
                 inner,
-                delay: std::time::Duration::from_millis(ms),
+                std::time::Duration::from_millis(ms),
                 slots,
-                pages: Vec::new(),
-                pending: None,
-                writing: None,
-                placement: None,
-                shown: None,
-                composed: Vec::new(),
-            })
+                format,
+            ))
         }
         None => inner,
     }
@@ -800,6 +987,7 @@ struct PageSim {
     inner: Box<dyn super::Surface>,
     delay: std::time::Duration,
     slots: usize,
+    format: PageFormat,
     /// The pages held, the one used least recently first.
     pages: Vec<PageImage>,
     pending: Option<(PageImage, std::time::Instant)>,
@@ -814,6 +1002,26 @@ struct PageSim {
 
 #[cfg(feature = "perf-stats")]
 impl PageSim {
+    fn new(
+        inner: Box<dyn super::Surface>,
+        delay: std::time::Duration,
+        slots: usize,
+        format: PageFormat,
+    ) -> Self {
+        Self {
+            inner,
+            delay,
+            slots,
+            format,
+            pages: Vec::new(),
+            pending: None,
+            writing: None,
+            placement: None,
+            shown: None,
+            composed: Vec::new(),
+        }
+    }
+
     fn tick(&mut self) {
         if self
             .pending
@@ -870,10 +1078,12 @@ impl super::Surface for PageSim {
         };
         // the core's blend of the premultiplied UI over the page
         self.composed.resize(frame.len(), 0);
-        let (w, pw) = (width.max(1) as usize, page.width as usize);
-        for (i, (o, &ui)) in self.composed.iter_mut().zip(frame).enumerate() {
-            let (sx, sy) = (i % w + x as usize, i / w + y as usize);
-            let bg = decode565(page.pixels[sy * pw + sx]);
+        let w = width.max(1).unsigned_abs();
+        let screen = (w, height.unsigned_abs());
+        let pos = (x.unsigned_abs(), y.unsigned_abs());
+        let size = (page.width, page.height);
+        for (i, (o, &ui)) in (0u32..).zip(self.composed.iter_mut().zip(frame)) {
+            let bg = page_pixel(&page.pixels, size, screen, pos, (i % w, i / w));
             let a = ui >> 24;
             let a9 = a + (a >> 7);
             let mut out = 0xFF00_0000;
@@ -903,6 +1113,10 @@ impl super::Surface for PageSim {
         true
     }
 
+    fn page_format(&mut self) -> PageFormat {
+        self.format
+    }
+
     fn page_free(&mut self) -> bool {
         self.tick();
         self.pending.is_none()
@@ -913,7 +1127,7 @@ impl super::Surface for PageSim {
 
     fn upload_page(&mut self, page: PageImage) -> bool {
         self.tick();
-        if !self.make_room() {
+        if page.pixels.rows().format() != self.format || !self.make_room() {
             return false;
         }
         self.pending = Some((page, std::time::Instant::now()));
@@ -948,20 +1162,27 @@ impl super::Surface for PageSim {
         width: u32,
         height: u32,
         top: u32,
-        rows: &[u16],
+        rows: PageRows<'_>,
     ) -> bool {
         self.tick();
         let w = width as usize;
+        if rows.format() != self.format {
+            return false;
+        }
         if top == 0 {
             if !self.make_room() {
                 return false;
             }
+            let n = w * height as usize;
             self.writing = Some((
                 PageImage {
                     id,
                     width,
                     height,
-                    pixels: vec![0; w * height as usize],
+                    pixels: match self.format {
+                        PageFormat::Rgb565 => PagePixels::Rgb565(vec![0; n]),
+                        PageFormat::Xrgb8888 => PagePixels::Xrgb8888(vec![0; n]),
+                    },
                 },
                 0,
             ));
@@ -973,7 +1194,15 @@ impl super::Surface for PageSim {
         if page.id != id || *next != top || start + rows.len() > page.pixels.len() {
             return false;
         }
-        page.pixels[start..start + rows.len()].copy_from_slice(rows);
+        match (&mut page.pixels, rows) {
+            (PagePixels::Rgb565(p), PageRows::Rgb565(r)) => {
+                p[start..start + r.len()].copy_from_slice(r);
+            }
+            (PagePixels::Xrgb8888(p), PageRows::Xrgb8888(r)) => {
+                p[start..start + r.len()].copy_from_slice(r);
+            }
+            _ => return false,
+        }
         *next = top + u32::try_from(rows.len() / w.max(1)).unwrap_or(0);
         if *next == height
             && let Some((page, _)) = self.writing.take()

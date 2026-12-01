@@ -45,27 +45,29 @@ struct Shown {
     /// Half-size frames presented.
     halves: u32,
     /// The page shown and its uploads: `(id, width, height, pixels)`.
-    page: Option<(u64, u32, u32, Vec<u16>)>,
+    page: Option<(u64, u32, u32, PagePixels)>,
     /// An upload not done yet, and the frames it still takes.
     pending: Option<(PageImage, u32)>,
     uploads: u32,
-    /// This frame's page and offset.
+    /// This frame's page and offset (16.16).
     placement: Option<(u64, i32, i32)>,
     /// A page drawn ahead: `(id, width, height, pixels, next row)`.
-    writing: Option<(u64, u32, u32, Vec<u16>, u32)>,
+    writing: Option<(u64, u32, u32, PagePixels, u32)>,
     /// Rows of pages drawn ahead written, and pages drawn ahead dropped.
     rows: u32,
     drops: u32,
 }
 
 /// A surface with a page layer (`layer`) whose uploads take `delay`
-/// frames; it shows half-size frames when `half`.
+/// frames; it shows half-size frames when `half`; its pages in `format`
+/// (RGB565 by default, XRGB8888 for the menu core of ABI 1.5).
 #[derive(Clone)]
 struct Screen {
     shown: Rc<RefCell<Shown>>,
     layer: bool,
     delay: u32,
     half: bool,
+    format: PageFormat,
 }
 
 impl Screen {
@@ -75,7 +77,32 @@ impl Screen {
             layer,
             delay,
             half: false,
+            format: PageFormat::Rgb565,
         }
+    }
+
+    /// [`Screen::new`] with the pages of the menu core of ABI 1.5.
+    fn xrgb(layer: bool, delay: u32) -> Self {
+        Self {
+            format: PageFormat::Xrgb8888,
+            ..Self::new(layer, delay)
+        }
+    }
+}
+
+/// An RGB565 page's pixels.
+fn rgb565_of(p: &PagePixels) -> &[u16] {
+    match p {
+        PagePixels::Rgb565(p) => p,
+        PagePixels::Xrgb8888(_) => panic!("an XRGB8888 page"),
+    }
+}
+
+/// An XRGB8888 page's pixels.
+fn xrgb_of(p: &PagePixels) -> &[u32] {
+    match p {
+        PagePixels::Xrgb8888(p) => p,
+        PagePixels::Rgb565(_) => panic!("an RGB565 page"),
     }
 }
 
@@ -131,7 +158,12 @@ impl Surface for Screen {
         self.shown.borrow().pending.is_none()
     }
 
+    fn page_format(&mut self) -> PageFormat {
+        self.format
+    }
+
     fn upload_page(&mut self, page: PageImage) -> bool {
+        assert_eq!(page.pixels.rows().format(), self.format);
         let mut s = self.shown.borrow_mut();
         s.uploads += 1;
         s.page = None;
@@ -166,15 +198,21 @@ impl Surface for Screen {
         width: u32,
         height: u32,
         top: u32,
-        rows: &[u16],
+        rows: PageRows<'_>,
     ) -> bool {
+        assert_eq!(rows.format(), self.format);
         let mut s = self.shown.borrow_mut();
         if top == 0 {
             if s.pending.is_some() || s.writing.is_some() {
                 return false;
             }
             s.page = None;
-            s.writing = Some((id, width, height, vec![0; (width * height) as usize], 0));
+            let n = (width * height) as usize;
+            let pixels = match self.format {
+                PageFormat::Rgb565 => PagePixels::Rgb565(vec![0; n]),
+                PageFormat::Xrgb8888 => PagePixels::Xrgb8888(vec![0; n]),
+            };
+            s.writing = Some((id, width, height, pixels, 0));
         }
         let Some(w) = &mut s.writing else {
             return false;
@@ -183,7 +221,15 @@ impl Surface for Screen {
         if w.0 != id || w.4 != top || start + rows.len() > w.3.len() {
             return false;
         }
-        w.3[start..start + rows.len()].copy_from_slice(rows);
+        match (&mut w.3, rows) {
+            (PagePixels::Rgb565(p), PageRows::Rgb565(r)) => {
+                p[start..start + r.len()].copy_from_slice(r);
+            }
+            (PagePixels::Xrgb8888(p), PageRows::Xrgb8888(r)) => {
+                p[start..start + r.len()].copy_from_slice(r);
+            }
+            _ => return false,
+        }
         w.4 += rows.len() as u32 / width;
         let n = rows.len() as u32 / width;
         if w.4 == height {
@@ -339,13 +385,18 @@ fn screen_of(shown: &RefCell<Shown>) -> (Vec<u32>, bool) {
     let Some((id, x, y)) = s.placement.take() else {
         return (s.frame.clone(), false);
     };
-    let (pid, pw, _, px) = s.page.as_ref().unwrap();
+    let (pid, pw, ph, px) = s.page.as_ref().unwrap();
     assert_eq!(*pid, id);
-    let pw = *pw as usize;
     let mut out = s.frame.clone();
     for (i, o) in out.iter_mut().enumerate() {
-        let (sx, sy) = (i % W as usize, i / W as usize);
-        let page = decode565(px[(sy + y as usize) * pw + sx + x as usize]);
+        let (sx, sy) = ((i % W as usize) as u32, (i / W as usize) as u32);
+        let page = page_pixel(
+            px,
+            (*pw, *ph),
+            (W as u32, H as u32),
+            (x as u32, y as u32),
+            (sx, sy),
+        );
         let (ui, bg) = (o.to_le_bytes(), page.to_le_bytes());
         let c = |k: usize| abi::blend(ui[k], bg[k], ui[3], 255, true);
         *o = u32::from_le_bytes([c(0), c(1), c(2), 255]);
@@ -508,7 +559,7 @@ fn the_page_holds_the_two_still_screens_in_rgb565() {
         for x in 0..2 * W {
             let (slot, sx) = ((x / W) as usize, x % W);
             let want = rest[slot][(y * W + sx) as usize];
-            let got = page[(y * 2 * W + x) as usize];
+            let got = rgb565_of(&page)[(y * 2 * W + x) as usize];
             assert_eq!(got, rgb565(want, x, y), "page pixel {x}, {y}");
         }
     }
@@ -729,8 +780,15 @@ fn the_dither_stays_within_a_step_and_averages_to_the_color() {
 #[ignore = "process-wide counters: run alone"]
 fn page_frames_allocate_nothing() {
     let _lock = crate::core::test_lock::lock();
+    // the pages of stage A, then the bilinear ones of ABI 1.5
+    for screen in [Screen::new(true, 0), Screen::xrgb(true, 0)] {
+        page_frames_allocate_nothing_on(&screen);
+    }
+}
+
+#[cfg(feature = "perf-stats")]
+fn page_frames_allocate_nothing_on(screen: &Screen) {
     let scene = Scene::new();
-    let screen = Screen::new(true, 0);
     renderer::init(
         Geometry {
             window_width: W,
@@ -906,4 +964,231 @@ fn pages_drawn_ahead_are_bounded_until_the_camera_moves() {
     assert_eq!(screen.shown.borrow().drops, 5);
     STEP_ROWS.set(0);
     drop(renderer::deinit());
+}
+
+// ---- ABI 1.5: XRGB8888 pages, shown bilinear --------------------------------
+
+/// The systems' extras at rest (no UI) at camera `cam`, drawn whole.
+fn still_screen(scene: &Scene, cam: f32) -> Vec<u32> {
+    let screen = Screen::new(false, 0);
+    start(&screen);
+    frame(scene, cam, false, true, OVER);
+    let f = screen.shown.borrow().frame.clone();
+    drop(renderer::deinit());
+    f
+}
+
+#[test]
+fn the_1_5_page_holds_the_two_still_screens_exactly() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    let got = run(&Screen::xrgb(true, 0), &scene, &slide(), OVER);
+    let (_, pw, ph, page) = got.shown.borrow().page.clone().unwrap();
+    assert_eq!((pw, ph), (192, 64));
+    let rest = [still_screen(&scene, 2.0), still_screen(&scene, 3.0)];
+    for y in 0..H {
+        for x in 0..2 * W {
+            let (slot, sx) = ((x / W) as usize, x % W);
+            let want = rest[slot][(y * W + sx) as usize];
+            let got = xrgb_of(&page)[(y * 2 * W + x) as usize];
+            // (no dither: the frame's own pixels, opaque)
+            assert_eq!(got, want, "page pixel {x}, {y}");
+        }
+    }
+}
+
+#[test]
+fn frames_over_a_1_5_page_compose_to_the_software_frames() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    let cams = slide();
+    let want = reference(&scene, &cams);
+    let got = run(&Screen::xrgb(true, 0), &scene, &cams, OVER);
+    let paged: Vec<bool> = got.screens.iter().map(|s| s.1).collect();
+    // as stage A's: made on the second moving frame, shown from the third
+    let mut expect = vec![false; cams.len()];
+    for e in &mut expect[4..13] {
+        *e = true;
+    }
+    assert_eq!(paged, expect);
+    for (i, ((frame, paged), want)) in got.screens.iter().zip(&want).enumerate() {
+        if *paged {
+            // whole camera pixels: the page exact, only the core's blend
+            // of the UI (its rounding) differs
+            let (worst, mean) = diff(frame, want);
+            assert!(worst.iter().all(|&w| w <= 3), "frame {i}: {worst:?}");
+            assert!(mean.abs() < 0.5, "frame {i}: mean {mean}");
+        } else {
+            assert!(frame == want, "frame {i} differs");
+        }
+    }
+}
+
+#[test]
+fn frames_over_a_1_5_page_interpolate_the_frames_drawn_whole() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    // the extras alone (no UI over them), the camera at fractions of a
+    // pixel: a frame over the page is, pixel for pixel, the core's
+    // bilinear sample between the frames drawn whole at the camera's
+    // whole pixel and the next one
+    let mut cams = vec![(2.0, false), (2.0, false), (2.0 + 1.0 / WF, true)];
+    for k in [2.0, 5.25, 9.5, 17.75, 30.4, 44.6, 70.125, 94.9] {
+        cams.push((2.0 + k / WF, true));
+    }
+    let screen = Screen::xrgb(true, 0);
+    start(&screen);
+    let mut shown = Vec::new();
+    for &(cam, moving) in &cams {
+        frame(&scene, cam, moving, true, OVER);
+        let pos = screen.shown.borrow().placement.map(|(_, x, y)| (x, y));
+        shown.push((screen_of(&screen.shown).0, pos));
+    }
+    drop(renderer::deinit());
+    let mut fractions = 0;
+    for (i, (got, pos)) in shown.iter().enumerate().skip(4) {
+        let (x, y) = pos.unwrap_or_else(|| panic!("frame {i}: no page"));
+        assert_eq!(y, 0);
+        let (k, f) = (x >> 16, ((x >> 8) & 255) as u8);
+        fractions += usize::from(f != 0);
+        let a = still_screen(&scene, 2.0 + k as f32 / WF);
+        let b = still_screen(&scene, 2.0 + (k + 1) as f32 / WF);
+        for (j, &p) in got.iter().enumerate() {
+            let (pa, pb) = (a[j].to_le_bytes(), b[j].to_le_bytes());
+            let c = |n: usize| abi::bilinear(pa[n], pb[n], pa[n], pb[n], f, 0);
+            let want = u32::from_le_bytes([c(0), c(1), c(2), 255]);
+            assert_eq!(p, want, "frame {i} ({k} + {f}/256), pixel {j}");
+        }
+    }
+    assert!(fractions >= 6, "{fractions} frames at a fraction");
+}
+
+#[test]
+fn the_page_pixel_is_the_models_bilinear_background_layer() {
+    use crate::app::mister::compositor::abi::{RgbFormat, RgbLayer, rgb_pixel};
+    let (pw, ph, screen) = (20u32, 10u32, (8u32, 6u32));
+    let mut rng = Rng(77);
+    let px: Vec<u32> = (0..pw * ph).map(|_| rng.next()).collect();
+    let page = PagePixels::Xrgb8888(px.clone());
+    let base = 0x2400_0000u32;
+    let rd = |addr: u32| {
+        let i = (addr - base) as usize;
+        px[i / 4].to_le_bytes()[i % 4]
+    };
+    for (x, y) in [
+        (0, 0),
+        (0x8000, 0),
+        (0x3_4C00, 0x1_2A00),
+        (0xC_0000, 0x4_0000),
+        (0xB_FF00, 0x3_0100),
+        (0x5_0001, 0x2_FFFF),
+    ] {
+        let (wx, wy) = (x >> 16, y >> 16);
+        // the compositor's table (`mister::compositor::page`)
+        let layer = RgbLayer {
+            enable: true,
+            bilinear: true,
+            fmt: RgbFormat::Xrgb8888,
+            opacity: 255,
+            base: base + (wy * pw + wx) * 4,
+            stride: pw * 4,
+            src_w: (screen.0 + 1).min(pw - wx),
+            src_h: (screen.1 + 1).min(ph - wy),
+            dst_w: screen.0,
+            dst_h: screen.1,
+            step_x: 0x10000,
+            step_y: 0x10000,
+            offs_x: (x & 0xFFFF) as i32,
+            offs_y: (y & 0xFFFF) as i32,
+            ..RgbLayer::default()
+        };
+        for sy in 0..screen.1 {
+            for sx in 0..screen.0 {
+                let [r, g, b, _] = rgb_pixel(&rd, &layer, sx, sy);
+                let got = page_pixel(&page, (pw, ph), screen, (x, y), (sx, sy));
+                assert_eq!(got, u32::from_le_bytes([b, g, r, 255]), "{x:#x}, {y:#x}");
+            }
+        }
+    }
+}
+
+/// The page simulator of the layer census (`perf-stats`) shows an
+/// XRGB8888 page as the core of ABI 1.5 does: bilinear, from the model.
+#[cfg(feature = "perf-stats")]
+#[test]
+fn the_simulated_1_5_layer_shows_the_bilinear_page() {
+    use crate::app::mister::compositor::abi::{RgbFormat, RgbLayer, rgb_pixel};
+
+    struct Capture(Rc<RefCell<Vec<u32>>>);
+    impl Surface for Capture {
+        fn present(&mut self, frame: &[u32], _: i32, _: i32, _: Rect) {
+            *self.0.borrow_mut() = frame.to_vec();
+        }
+    }
+
+    let shown = Rc::new(RefCell::new(Vec::new()));
+    let mut sim = PageSim::new(
+        Box::new(Capture(shown.clone())),
+        std::time::Duration::ZERO,
+        1,
+        PageFormat::Xrgb8888,
+    );
+    assert_eq!(sim.page_format(), PageFormat::Xrgb8888);
+    let (pw, ph, w, h) = (16u32, 6u32, 8i32, 4i32);
+    let mut rng = Rng(5);
+    let px: Vec<u32> = (0..pw * ph).map(|_| rng.next() | 0xFF00_0000).collect();
+    // (an RGB565 page is refused)
+    assert!(!sim.upload_page(PageImage {
+        id: 1,
+        width: pw,
+        height: ph,
+        pixels: PagePixels::Rgb565(vec![0; (pw * ph) as usize]),
+    }));
+    assert!(sim.upload_page(PageImage {
+        id: 2,
+        width: pw,
+        height: ph,
+        pixels: PagePixels::Xrgb8888(px.clone()),
+    }));
+    // the camera 3.3 pixels in, the UI transparent
+    let (x, y) = (0x3_4CCC, 0x1_8000);
+    assert!(sim.show_page(2, x, y));
+    sim.present(&vec![0; (w * h) as usize], w, h, Rect::new(0, 0, w, h));
+    let got = shown.borrow().clone();
+    let base = 0x2400_0000u32;
+    let rd = |addr: u32| {
+        let i = (addr - base) as usize;
+        px[i / 4].to_le_bytes()[i % 4]
+    };
+    let (wx, wy) = (x as u32 >> 16, y as u32 >> 16);
+    let layer = RgbLayer {
+        enable: true,
+        bilinear: true,
+        fmt: RgbFormat::Xrgb8888,
+        opacity: 255,
+        base: base + (wy * pw + wx) * 4,
+        stride: pw * 4,
+        src_w: (w as u32 + 1).min(pw - wx),
+        src_h: (h as u32 + 1).min(ph - wy),
+        dst_w: w as u32,
+        dst_h: h as u32,
+        step_x: 0x10000,
+        step_y: 0x10000,
+        offs_x: x & 0xFFFF,
+        offs_y: y & 0xFFFF,
+        ..RgbLayer::default()
+    };
+    let mut interpolated = 0;
+    for sy in 0..h as u32 {
+        for sx in 0..w as u32 {
+            let [r, g, b, _] = rgb_pixel(&rd, &layer, sx, sy);
+            let want = u32::from_le_bytes([b, g, r, 255]);
+            let i = (sy * w as u32 + sx) as usize;
+            assert_eq!(got[i], want, "pixel {sx}, {sy}");
+            let nearest = px[((wy + sy) * pw + wx + sx) as usize];
+            interpolated += usize::from(got[i] != nearest);
+        }
+    }
+    // (between the page's pixels, not one of them)
+    assert!(interpolated > (w * h) as usize / 2, "{interpolated}");
 }

@@ -45,8 +45,8 @@ mod video;
 
 pub use background::{background_possible, show_background};
 pub use page::{
-    drop_page, page_free, page_held, page_possible, page_slots, show_camera_page, upload_page,
-    write_page_rows,
+    drop_page, page_format, page_free, page_held, page_possible, page_slots, show_camera_page,
+    upload_page, write_page_rows,
 };
 #[cfg(all(test, feature = "ffmpeg"))]
 pub(crate) use video::install_for_test;
@@ -117,11 +117,12 @@ impl Mem {
     }
 
     /// The camera pages' slots in the cores' DDR3 (ABI 1.4, see `page`),
-    /// mapped at the first page there (32 MiB of device memory, no RAM).
-    fn ddr3(&self) -> Option<&DeviceMap> {
+    /// `len` bytes mapped at the first page there (32 MiB of device
+    /// memory, 64 MiB from ABI 1.5; no RAM). The core's version, and so
+    /// `len`, does not change while it runs.
+    fn ddr3(&self, len: usize) -> Option<&DeviceMap> {
         self.ddr3
             .get_or_init(|| {
-                let len = page::SLOTS * 0x0080_0000;
                 DeviceMap::map(&self.file, len, u64::from(page::DDR3_PAGES), true)
                     .map_err(|e| {
                         log::error!("MiSTer compositor: cannot map the cores' DDR3: {e}");

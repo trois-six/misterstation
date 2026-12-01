@@ -196,6 +196,13 @@ pub trait Surface {
         false
     }
 
+    /// The pixels of the pages it takes now: RGB565 shown at whole
+    /// pixels, or (MiSTer's menu core from ABI 1.5) XRGB8888 shown at
+    /// fractions of a pixel. A page of another format is refused.
+    fn page_format(&mut self) -> page::PageFormat {
+        page::PageFormat::Rgb565
+    }
+
     /// Takes `page` to show it later ([`show_page`](Self::show_page)),
     /// in place of the one it held; false when it cannot.
     fn upload_page(&mut self, page: page::PageImage) -> bool {
@@ -204,8 +211,9 @@ pub trait Surface {
     }
 
     /// Shows page `id` under this frame, the screen's corner at (`x`,
-    /// `y`) of it (the frame, drawn without the page's commands, keeps
-    /// each pixel's alpha). False when the page is not ready (its upload
+    /// `y`) of it, in 16.16 fixed point (a fraction only for an XRGB8888
+    /// page; the frame, drawn without the page's commands, keeps each
+    /// pixel's alpha). False when the page is not ready (its upload
     /// runs).
     fn show_page(&mut self, id: u64, x: i32, y: i32) -> bool {
         let _ = (id, x, y);
@@ -225,16 +233,16 @@ pub trait Surface {
     }
 
     /// Takes rows `top..` of page `id` (`width` x `height`, `rows` whole
-    /// rows in RGB565), drawn ahead a few at a time; the first rows (`top`
-    /// 0) take a place for it, and the page shows once its last rows are
-    /// written. False when it cannot: the page is dropped.
+    /// rows in its format), drawn ahead a few at a time; the first rows
+    /// (`top` 0) take a place for it, and the page shows once its last
+    /// rows are written. False when it cannot: the page is dropped.
     fn write_page_rows(
         &mut self,
         id: u64,
         width: u32,
         height: u32,
         top: u32,
-        rows: &[u16],
+        rows: page::PageRows<'_>,
     ) -> bool {
         let _ = (id, width, height, top, rows);
         false
@@ -1340,8 +1348,9 @@ impl<'a> Bands<'a> {
 
     /// The rows `top..top + h` that `px` holds exactly (`stride` pixels
     /// each, no layer cache), in bands of `rows` rows, each band turned
-    /// into RGB565 into the same rows of `out` once drawn: a chunk of a
-    /// camera page (see `page`).
+    /// into RGB565 into the same rows of `out` once drawn (none when `out`
+    /// is empty: an XRGB8888 page): a chunk of a camera page (see
+    /// `page`).
     fn rows(
         (px, out): (&'a mut [u32], &'a mut [u16]),
         stride: i32,
@@ -1351,7 +1360,7 @@ impl<'a> Bands<'a> {
         sources: &'a SourceCache,
     ) -> Self {
         debug_assert_eq!(Some(px.len()), usize::try_from(stride * h).ok());
-        debug_assert_eq!(px.len(), out.len());
+        debug_assert!(out.is_empty() || px.len() == out.len());
         Self {
             rest: px,
             cache: &mut [],

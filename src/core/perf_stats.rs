@@ -498,8 +498,8 @@ thread_local! {
 }
 
 /// The software renderer showed the page of the frame's camera group, the
-/// screen's corner at (`x`, `y`) of it (the census's and the frame log's
-/// lines).
+/// screen's corner at (`x`, `y`) of it, in 16.16 fixed point (whole pixels
+/// for an RGB565 page; the census's and the frame log's lines).
 pub fn page_shown(x: i32, y: i32) {
     PAGE.with(|p| p.set((Some((x, y)), p.get().1)));
 }
@@ -718,7 +718,13 @@ pub fn census(list: &crate::core::renderer::DisplayList, presented: bool) {
             None => write!(out, "-\t"),
         };
         let _ = match page {
-            Some((x, y)) => writeln!(out, "{x},{y}\t{made}"),
+            // (pixels, with their fraction on an XRGB8888 page)
+            Some((x, y)) => writeln!(
+                out,
+                "{},{}\t{made}",
+                f64::from(x) / 65536.0,
+                f64::from(y) / 65536.0
+            ),
             None => writeln!(out, "-\t{made}"),
         };
         for (i, (cmd, verts)) in list.iter().enumerate() {

@@ -1151,6 +1151,11 @@ mod device {
             compositor::page_free()
         }
 
+        /// The background layer's ([`compositor::page_format`]).
+        fn page_format(&mut self) -> crate::core::renderer::software::page::PageFormat {
+            compositor::page_format()
+        }
+
         /// Into the background layer's buffer ([`compositor::upload_page`]).
         fn upload_page(&mut self, page: crate::core::renderer::software::page::PageImage) -> bool {
             compositor::upload_page(page)
@@ -1178,7 +1183,7 @@ mod device {
             width: u32,
             height: u32,
             top: u32,
-            rows: &[u16],
+            rows: crate::core::renderer::software::page::PageRows<'_>,
         ) -> bool {
             compositor::write_page_rows(id, width, height, top, rows)
         }

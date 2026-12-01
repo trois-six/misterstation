@@ -77,6 +77,25 @@ impl PageLayout {
             Self::Tall => (0, whole(camera.y, h)),
         }
     }
+
+    /// The camera's position in a page of a `w` x `h` screen in 16.16
+    /// fixed point, within the page: for a layer sampled bilinearly (the
+    /// menu core's ABI 1.5), which moves by fractions of a pixel. The
+    /// fraction lies along the camera's axis only, and is 0 at the page's
+    /// far end: a window one pixel wider (or taller) than the screen
+    /// stays inside the page whenever its last column (row) is weighed.
+    #[must_use]
+    pub fn offset_fx(self, camera: Vec2, w: i32, h: i32) -> (i32, i32) {
+        // (`as` saturates; clamped to the screen)
+        #[allow(clippy::cast_possible_truncation)]
+        let fx = |v: f32, max: i32| {
+            (crate::core::math::round(v * 65536.0) as i32).clamp(0, max.clamp(0, 0x7FFF) << 16)
+        };
+        match self {
+            Self::Wide => (fx(camera.x, w), 0),
+            Self::Tall => (0, fx(camera.y, h)),
+        }
+    }
 }
 
 /// A camera group ([`super::begin_page_group`]).
