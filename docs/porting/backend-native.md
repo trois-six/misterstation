@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T09:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3613,7 +3613,11 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   `static_frame` (a frame recorded and found unchanged) 497,698 against
   main's 496,905 built and counted on the same machine (2026-11-30, with
   the pages drawn ahead; +0.16 %: one flag tested per command recorded,
-  clip pushed and popped, `State::paging`). A first version shared the
+  clip pushed and popped, `State::paging`); on the main of 2026-12-01
+  (the bands copied by their thread, the streamed frames), two runs
+  each: main 496,875 and 497,183, this branch 495,116 and 501,014 (a
+  run of the same binary moves by up to 6 k there): the same within the
+  noise, about +0.2 % on average. A first version shared the
   frame's vertex loop with the group's recording, which LLVM then left
   out of line: 586 k (+18 %); `record` keeps the frame's loop as before,
   the group's recording its own copy out of the way (`push_transformed`,

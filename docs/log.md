@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-01
+* **Update**: [backend notes](porting/backend-native.md) "Instruction counts" of the camera pages: the static frame on main with the bands copied by their thread and the streamed frames, the same as main within its run-to-run noise.
+
 ## 2026-11-30
 * **Update**: [backend notes](porting/backend-native.md) "Bands copied to the hidden page as they are drawn (S1)", "Large buffers from the kernel, populated ahead (S4)" and "Board probes" (new, replacing "Copying a band to the framebuffer while it is in the cache: not done"); [FPGA notes](porting/mister-fpga.md) "Costs" and "Gaps and follow-ups": the band copy with two pages is done.
 * **Update**: [decisions](research/decisions.md) "Quality while the screen moves" (new, Q1 and Q2); [updater notes](porting/mister-system-update.md): the offline update installs the licences in `licenses/` next to MiSTerStation, as `install.sh` now does.
