@@ -5,18 +5,18 @@
  "tolerance": 0.01,
  "unit": "ARMv7 instructions per frame",
  "taken": {
-  "commit": "e8bb5991",
-  "at": "2026-11-23T11:54:09Z",
+  "commit": "272dc043",
+  "at": "2026-12-01T17:29:43Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "taken again after the performance pass 2 (e8bb5991) on the integrator's machine; a value that measured worse within tolerance keeps the previous one; copy_from put back to its previous 50,611: the 48,038 of e8bb5991 is not reproduced on that commit (50,510 to 50,569 in four runs on main and on the Sinden integration); 2026-11-25 (3dc333c8, owner's decision): spans/game list raised from 11,232,169 to 11,357,055 (the highest of five runs, 11,340,000-11,357,055): the box filter's footprint test taking upside-down images changes how the half-size gate compiles beside the span loops (the bench never reaches it, checked; four code shapes tried, none back to 11.23 M), for carbon's carousel from 20 to 30 fps on the board; half/carbon slide added (26,230,422, the highest of five runs); glow_alpha added on 2026-11-25 (bench_glow_alpha, guard.py insn --only glow_alpha: the text glow's scattered bake, 17,128,369 for the gathering version it replaced); triangles lowered to 45,927,234 and half/hypermax added (55,466,133) after the stepped rotated images (the higher of two runs each); 2026-11-25 (2c8c944d): lowered after the held rows for upside-down quads and the four-column gather (spans/*, menu/carbon, knulli/row), half/batocera slide and half/art-book slide added (the higher of two runs each); 2026-11-27 (owner's decision): video_update/argb raised from 171,880 to 175,131 with the gun shot confirming menu rows (menus, mouse, gun manager; no video code changed: a code layout effect)"
+  "note": "taken again after the performance pass 2 (e8bb5991) on the integrator's machine; a value that measured worse within tolerance keeps the previous one; copy_from put back to its previous 50,611: the 48,038 of e8bb5991 is not reproduced on that commit (50,510 to 50,569 in four runs on main and on the Sinden integration); 2026-11-25 (3dc333c8, owner's decision): spans/game list raised from 11,232,169 to 11,357,055 (the highest of five runs, 11,340,000-11,357,055): the box filter's footprint test taking upside-down images changes how the half-size gate compiles beside the span loops (the bench never reaches it, checked; four code shapes tried, none back to 11.23 M), for carbon's carousel from 20 to 30 fps on the board; half/carbon slide added (26,230,422, the highest of five runs); glow_alpha added on 2026-11-25 (bench_glow_alpha, guard.py insn --only glow_alpha: the text glow's scattered bake, 17,128,369 for the gathering version it replaced); triangles lowered to 45,927,234 and half/hypermax added (55,466,133) after the stepped rotated images (the higher of two runs each); 2026-11-25 (2c8c944d): lowered after the held rows for upside-down quads and the four-column gather (spans/*, menu/carbon, knulli/row), half/batocera slide and half/art-book slide added (the higher of two runs each); 2026-11-27 (owner's decision): video_update/argb raised from 171,880 to 175,131 with the gun shot confirming menu rows (menus, mouse, gun manager; no video code changed: a code layout effect); 2026-12-01 (272dc043, owner's decision): static_frame raised from 492,741 to 498,179 (runs 496,553-501,372 on the same commit: the streamed frames and the camera pages' per-command flag), half/carousel lowered to 6,628,285 (-48 %) and half/carbon slide to 18,910,610 (-25 %) by stage A's camera pages and the streamed frames; the other values measured within noise keep the previous ones"
  },
  "values": {
   "copy_from": 50611,
   "glow_alpha": 5876799,
   "half/art-book slide": 8641656,
   "half/batocera slide": 17694151,
-  "half/carbon slide": 25130298,
-  "half/carousel": 12793805,
+  "half/carbon slide": 18910610,
+  "half/carousel": 6628285,
   "half/hypermax": 21348994,
   "knulli/row": 21620873,
   "menu/carbon": 23702966,
@@ -25,7 +25,7 @@
   "spans/game grid": 12407145,
   "spans/game list": 10999746,
   "spans/system view": 15090014,
-  "static_frame": 492741,
+  "static_frame": 498179,
   "triangles": 36196290,
   "video_update/argb": 172059,
   "video_update/rgba": 1006398
