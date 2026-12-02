@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-02
+* **Update**: [backend notes](porting/backend-native.md) "The quality ladder while the screen moves (Q1, Q2)" (new) and [compositor notes](porting/mister-fpga.md) "Frames halved along one axis" and "Costs": the owner's decision of 2026-11-29 implemented; a motion's frames step down only as far as two refreshes need (native, nearest texels for the moving quads, half along the motion's axis, 960x540), from the pacing's frame times; still frames unchanged; the instruction counts of each rung, the study's figures against them, the board measurements left.
+
 ## 2026-12-01
 * **Update**: [compositor notes](porting/mister-fpga.md) "Bilinear camera pages (ABI 1.5, stage B)" (new), "ABI port and its checks", the board test to run, and "Gaps and follow-ups" (what ABI 1.6's sprite layer would need); [backend notes](porting/backend-native.md) "XRGB8888 pages at fractions of a pixel" (new) and "The PC"; [layered composition study](research/mister-fpga-layered-composition.md) "Stage B, first part: MiSTerStation's side" (new): from the menu core's ABI 1.5 the camera pages are XRGB8888 in four 16 MiB slots, shown bilinear at fractions of a pixel.
 * **Update**: [backend notes](porting/backend-native.md) "Instruction counts" of the camera pages: the static frame on main with the bands copied by their thread and the streamed frames, the same as main within its run-to-run noise.

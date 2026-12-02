@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T10:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3670,6 +3670,210 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   (`runs-pages-1.5`, `pages-1.5.md`: the page's 7,680 bytes a line on
   the second port counted in the DDR3's reads that slow the CPU down,
   no RGB565 conversion in a page's cost).
+
+### The quality ladder while the screen moves (Q1, Q2)
+
+**Owner's decision of 2026-11-29** ([decisions](../research/decisions.md),
+"Quality while the screen moves"; Q1 and Q2 of a performance study, not
+published). A motion frame that the FPGA's pages do not take (parallax,
+per-element opacity, a frame over no page) was drawn at 960x540
+(P1080-6) as soon as the motion started. The renderer now steps down only
+as far as the frames need to fit two refreshes. Code:
+`src/core/renderer/software/ladder.rs` (the rungs, the choice),
+`half.rs` (the motion's frames at each rung, the halved replay along one
+axis, which quads move), `box_filter.rs` (the 2x1 form), `software.rs`
+(`moving_quad`, the flags on the bands), `fbdev/pacing.rs`
+(`Pacer::take_measured`, `Surface::frame_time`), `fbdev/half_pages.rs`
+and the compositor's `half_page_layer` (a page halved along one axis).
+Still frames, a list scrolling, the first frame of any change and the
+frame that ends a motion are unchanged, bit for bit: the ES reference
+tests and the theme sweep do not see the ladder (no surface there shows
+motion frames). **A deviation from ES's pixels while the screen moves,
+accepted by the owner**, milder than P1080-6's.
+
+| Rung | Frame | What changes |
+|---|---|---|
+| Native | 1920x1080, the frame's own path | nothing: ES's pixels |
+| Nearest (Q2) | 1920x1080, the frame's own path (bands, helper, streamed frames, layer cache) | the `GL_LINEAR` quads that move take the nearest texel of the level their footprint samples |
+| Axis (Q1) | 960x1080 (a horizontal motion) or 1920x540 (a vertical one), the halved replay along that axis | Q2, at half the resolution along the motion only; images at two texels per pixel across on texel corners take the 2x1 box filter |
+| Half | 960x540, as before | P1080-6's frames, unchanged (2x2 box filter, kept averages) |
+
+* **Which quads move** (`half::moving_quads`, frames at Nearest and Axis
+  only). Past the commands both lists begin and end with, each command
+  is paired with the command of the previous frame's list at the same
+  place, or one place before or after it (an element that entered or
+  left the screen before it), drawing the same texture with as many
+  vertices; it moves when a vertex is elsewhere. Its displacements give
+  the motion's axis (taken from the first frame of the motion where
+  quads move; the columns before that, and for a motion where nothing
+  moves, a fade). One flag per command in a vector reused from frame to
+  frame, read by the bands from `MotionDraw::moving`. A band with flags
+  runs `repaint_n::<true>`, a copy of `repaint` that draws a flagged
+  command with `draw_moving`; every other repaint runs the code it ran.
+* **Nearest texels** (`draw_moving`, `moving_quad`, `moving_rows`: out of
+  line and cold). An image that moves (one axis-aligned quad, a flat
+  color blended source-over, RGBA texels) and would be sampled with
+  `GL_LINEAR` (`Quad::linear`) takes, at each pixel, the texel the
+  general loop samples for a nearest quad (its 16.16 stepping, wrapped or
+  clamped), from the level `with_sampler` picks (the base level, or a mip
+  level for a footprint of two and more; a frame at Axis builds none, as
+  a half-size frame): each column's texel computed once per quad, each
+  row gathered, tinted and blended by `simd::tint` and `simd::over`. In a
+  frame halved along an axis, an image the box filter takes keeps it (two
+  texels averaged: no aliasing, and cheaper than the gathers). Any other
+  command (text, gradients, rotated quads and triangles) keeps its
+  filter. A loop of its own rather than the span loops: every way of
+  reaching those from the motion's path (a test of the flag in `rect`,
+  in `repaint`'s loop, a copy of `rect_spans` or of `draw_quads_k`)
+  gave a function the frames inline because it had one caller a second
+  one, and `spans/game list`, which has no motion frame, took 2.4 to
+  2.8 % more ARMv7 instructions each time (10.99 to 11.26 to 11.29 M).
+* **Halved along one axis** (`halve`, `half_clip`, `half_bounds` with a
+  `Halved`). The vertices, clips and bounds are halved along that axis
+  only: a pixel samples the 1080p point `2h + 1` along it and its own
+  pixel's center along the other
+  (`frames_halved_along_one_axis_sample_the_full_frame`). The half-size
+  buffer grows to the largest frame of the motion and keeps it (one 4 MB
+  buffer from the block pool for a motion stepping between 960x1080 and
+  960x540); a change of shape repaints it whole. The kept 2x2 averages
+  (`box_cache`) are for the 960x540 frames only: none is computed for a
+  frame halved along one axis.
+* **The 2x1 box filter** (`box_filter::candidate_columns`). A frame
+  halved along its columns samples an image drawn at its size at two
+  texels per pixel across, one down: the same loop as the 2x2 form, the
+  columns' weights snapped to 128 as there, each pixel row on one texel
+  row (the weight 0: that row's pairs averaged, one row read) or between
+  two (interpolated exactly). Without it these quads would take the
+  general `GL_LINEAR` loops at two texels per pixel across, whose 16-texel
+  windows overflow (40 to 100 ns a pixel on the board, the reason for the
+  2x2 form). A frame halved along its rows has no such form: one texel per
+  pixel across does not overflow the windows.
+* **The choice** (`Ladder`). The pacing's own time of each frame
+  (`Pacer::take_measured`: from the last table to the frame's flip, the
+  wait for the core left out; nothing after an idle program) and the
+  refresh period reach the renderer through `Surface::frame_time`, after
+  each presented frame of a motion. The budget is two refreshes with the
+  pacing's 10 % margin (30 ms at 60 Hz). A frame's time at one rung gives
+  an estimate of the others: 3.5 ms that do not scale with the pixels,
+  the rest scaled by the rungs' costs (100, 70, 40 and 25 % of a native
+  frame's, estimated from the study). Down after two frames in a row
+  over the budget, to the best rung the last one's estimates fit (960x540
+  when none does); up one rung after eight frames in a row whose estimate
+  one rung up fits, four times longer after a try that comes back down
+  within eight frames (up to 128), as the pacing's tries. A motion starts
+  at the rung the last one ended at: its first frame measures the wait
+  for the key that started it, not its work. Before any motion was
+  measured, and on a surface that measures nothing, the motion's frames
+  are the 960x540 ones, as before.
+* **The end of a motion, captures.** A frame drawn with nearest texels
+  is not a still frame (`Motion::degraded`): the frame that ends the
+  motion repaints the whole screen, exact (also after streamed frames,
+  where an unchanged frame would otherwise leave the page as it is), and
+  a capture during the motion (`capture_shown`) draws the shown list
+  again at the full size, exact. Test
+  `nearest_frames_take_the_nearest_texel_for_what_moves`: the moving
+  image is what ES draws for a nearest image, the still one keeps its
+  filter, the capture and the frame after the motion are `rasterize`'s.
+* **What the core shows.** `Surface::present_half` names the axes halved
+  (`Halved`); the compositor's `half_page_layer` reads `src` halved along
+  them only, in the same window: 960x1080 at `step_x` 0x8000 and `step_y`
+  0x10000, 1920x540 the other way, half of the inside of a Sinden border
+  along that axis (`a_page_halved_along_one_axis_is_scaled_along_that_axis_only`).
+  `HalfPages` copies any frame up to the framebuffer's size into the
+  page's corner, and starts its page state afresh when the frame's size
+  changes. The core's scanout of the UI at 960x1080 is 249 MB/s, half
+  the native frame's 498 (the study's figure; 132 at 960x540).
+* **Log.** The debug line that ends a motion counts its frames at each
+  rung.
+* **Free when unused.** Without a surface that shows motion frames:
+  unchanged (one branch per frame; one `Option` taken at the end of
+  each frame; one test of an empty slice per band repainted).
+  In use: the ladder's counters; at Nearest and Axis a pass over the
+  frame's commands and a flag per command (reused); at Axis a buffer of
+  up to 4 MB instead of 2 MB (from the block pool, freed four frames
+  after the motion as before). No per-frame allocation (the test
+  `half_size_frames_allocate_nothing` runs frames at Nearest and Axis
+  too). No new `unsafe` and no NEON kernel: the 2x1 form is the 2x2
+  form's safe loop, the nearest rows a safe gather. Code size: a second
+  copy of `repaint` (`repaint_n::<true>`) and the cold nearest loop.
+* **Instruction counts** (insn guard, ARMv7 under qemu-arm, one thread,
+  a whole repaint per frame, the drawing alone: the surface copies
+  nothing; 2026-12-02). The motion benches draw the carousel slides of
+  `half/batocera slide`, `half/art-book slide` and `half/carbon slide`
+  at a forced rung (`BENCH_RUNG`, keys `motion/...`):
+
+  | Slide | Native | Q2 (nearest) | Q1 (960x1080) | 960x540 |
+  |---|---|---|---|---|
+  | carbon-batocera (Batocera's rendering) | 64.04 M | 61.90 M (97 %) | 29.54 M (46 %) | 17.68 M (28 %) |
+  | art-book-next (Batocera's rendering) | 24.02 M | 17.22 M (72 %) | 8.30 M (35 %) | 8.63 M (36 %) |
+  | carbon (ES's rendering, whole pixels) | | | 22.92 M | about 12.8 M (19.02 M with the surface's 6.2 M byte copy) |
+
+  The counts understate Q2: they see the instructions, not the time the
+  board measured (16 to 40 ns a pixel for `GL_LINEAR` against 10 to 14
+  for the nearest loop, the difference being memory and latency more
+  than instructions; carbon-batocera's magnified backgrounds take the
+  `GL_LINEAR` loops' held rows, few instructions a pixel). The nearest
+  loop is also a plain gather of its own (above), not the span loops'
+  four-at-a-time gather. carbon-batocera's static stretched overlay
+  (alpha `0x0C` over the whole screen) does not move and keeps
+  `GL_LINEAR`. art-book-next's strips all move: at Q1 they are nearest
+  texels at 1.8 per pixel across, as cheap as the 960x540 frame's
+  bilinear strips, so for that theme Q1 costs what 960x540 costs: the
+  ladder's estimate (Q1 at 1.6 times the 960x540 frame) only delays the
+  step up, the try measures it. ES-rendered themes (carbon, carbon-2021)
+  gain nothing from Q2 (their images are on texel centers) and their Q1
+  frame is the 2x1 box filter's, about 1.8 times the 960x540 one: on the
+  board's 20 ms 960x540 carousel (measured) that is about 33 ms, so the
+  ladder keeps them at 960x540.
+
+  The existing benches, before (main, 4f167148) and after, built and
+  counted on the same machine:
+
+  | Bench | Before | After |
+  |---|---|---|
+  | `spans/system view` | 15,068,563 | 15,065,694 |
+  | `spans/game list` | 10,980,973 | 10,983,981 |
+  | `spans/batocera game list` | 25,111,588 | 25,117,978 |
+  | `spans/game grid` | 12,385,530 | 12,393,733 |
+  | `half/carousel` | 6,627,534 | 6,631,089 |
+  | `half/carbon slide` | 18,906,826 | 19,017,298 (+0.6 %) |
+  | `half/batocera slide` | 17,678,844 | 17,680,313 |
+  | `half/art-book slide` | 8,630,069 | 8,633,701 |
+  | `half/hypermax` | 21,340,113 | 21,343,637 |
+  | `static_frame` | 501,477 | 498,717 |
+  | `triangles` | 36,200,010 | 36,199,195 |
+
+  `half/carbon slide` (+0.6 %, within the guard's 1 %, the same in four
+  builds) is the box filter's row loop with its third arm (one texel
+  row, the 2x1 form); the others are within the noise.
+* **Against the study** (its figures are estimates; these apply the
+  instruction ratios to its frame times, the 3.5 ms fixed part kept;
+  Q2's are a floor, see above; the board decides):
+
+  | Theme (carousel, no page) | Study | From the counts |
+  |---|---|---|
+  | carbon-batocera | Q2 45 to 28 ms (30 fps) | Q2 about 44 ms by instructions (no step); Q1 about 23 ms (30 fps) |
+  | art-book-next | Q2 80 to 60 ms, Q1 about 33 ms (borderline) | Q2 about 58 ms; Q1 about 30 ms (30 fps, borderline) |
+  | iconic | Q1 38 to 21 ms | Q1 15 to 19 ms (30 fps), if its quads behave as these slides' |
+  | Alekfull-ARTFLIX | Q2 62 to 42 ms (20 fps) | Q2 46 to 60 ms; Q1 24 to 31 ms if its per-element animations move whole quads (not measured) |
+  | carbon, carbon-2021, knulli | already 30 fps at 960x540 | Q1 about 33 ms: they stay at 960x540 (no gain, no loss) |
+  | ckau-book, Hypermax-Plus-PixN | still above | still above (their cost is not filtering) |
+
+  So the ladder's gain is mostly Q1: the themes the study names reach
+  30 fps at 960x1080 instead of 960x540; Q2 alone brings a theme to 30
+  fps only if the board's time per pixel follows the study's 16 to 40
+  against 10 to 14 ns.
+* **To measure on the DE10-Nano** (a `perf-stats` build;
+  `MISTERSTATION_PERF_RUNG=native|nearest|axis|half` forces every motion
+  frame to a rung): the held carousels of carbon-batocera, art-book-next,
+  iconic, Alekfull-ARTFLIX and carbon at each rung (work p50 and p90,
+  `image_linear`, the frame rate), then without the variable (the rungs
+  the ladder picks, from the debug line that ends a motion); the ladder's
+  costs (`COST`) and fixed part (`FIXED`) corrected from them; Q2's
+  nearest loop against the span loops' (whether its own gather costs on
+  the board what it costs in instructions); a vertical carousel at
+  1920x540; a Sinden border with a frame halved along the columns;
+  `mstctl verify` on a Q1 table.
 
 ## Desktop window
 

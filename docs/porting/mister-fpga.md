@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, what the board tests and the theme sweep with the core found, and what ABI 1.6's sprite layer would need.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-01T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T10:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -638,6 +638,26 @@ the core's scanout of the UI drops from 498 to 132 MB/s while the
 motion lasts. To measure on the board (functional check only, per the
 owner's rule).
 
+**Frames halved along one axis (Q1, the owner's decision of
+2026-11-29).** The renderer's quality ladder (see the [backend
+notes](backend-native.md), "The quality ladder while the screen moves")
+draws a motion frame at 960x540 only when the cheaper rungs miss two
+refreshes; one rung above it is a frame halved along the motion's axis
+only: 960x1080 for a horizontal motion, 1920x540 for a vertical one.
+`present_half` names the axes (`Halved`), `show_half_page` passes them
+to the table, and `half_page_layer` reads `src` halved along them only
+in the same window: 960x1080 at `step_x` 0x8000 (`offs_x` 0x4000) and
+`step_y` 0x10000 (`offs_y` 0x8000) on a 1080p output, which today's core
+supports (the layer's steps are separate), and half of the inside of a
+Sinden border along that axis only. `HalfPages` copies any frame up to
+the framebuffer's size into the page's corner (its blitter is now the
+framebuffer's size) and starts its page state afresh when the frame's
+size changes. Costs: 4 MB per frame drawn and copied instead of 2 (8 MB
+native), the UI's scanout 249 MB/s; no FPGA change, no reserved memory.
+To check on the board: a horizontal carousel at Q1 shows each pixel two
+output pixels wide, the text at its full height (`mstctl verify` on the
+table: `src` 960x1080, `step_x` 0x8000, `step_y` 0x10000).
+
 ## Video layer
 
 ### The key
@@ -1081,6 +1101,7 @@ MiSTerStation's side:
 | A table | 64 uncached word writes, about 3 us |
 | Bands copied into the hidden page, streamed whole-screen frames (S1, estimated) | per drawn frame one status read more (`PageFlip::ready`, uncached) before the drawing; the copy shared by the two threads and read from the L2 cache (a 1080p frame's 13 ms serial copy: 4.3 to 8.6 ms less on the frame, to measure with probe M2); a whole-screen frame after another one written to the page only (2 x 192 KB of band buffers, no write of the 8.3 MB frame), its last translucent full-width layer applied while copying; no thread, no reserved memory |
 | Half-size motion frames (P1080-6, estimated) | per frame in motion a quarter of the pixels drawn and copied (a carousel frame's 13 ms copy becomes about 3 ms), the list copied with halved coordinates into a reused arena; 2 MB of RAM (the half-size buffer) plus the halved list while the motion lasts and four frames after, no mip level built (no texture memory); one whole 1080p repaint when it stops; no reserved memory, no FPGA change |
+| Quality ladder while the screen moves (Q1, Q2, estimated) | the motion frames at the best rung that fits two refreshes (native, nearest texels for the moving quads, half along the motion axis, 960x540); at 960x1080 half the pixels drawn and copied, 4 MB of RAM instead of 2 while the motion lasts; one flag per command at Q1 and Q2; the frame times from the pacing; no FPGA change |
 | Plane copy per picture (decoder thread, `/dev/mem` 98 MB/s measured with `memcpy`) | 320x240: 115 KB, about 1.2 ms; 640x480: 460 KB, about 4.7 ms (before the aligned NEON stores: to measure again) |
 | Frames while a video plays in the layer | none rendered while nothing else changes (one every 250 ms, frame elision's safety): each skipped loop saves recording and comparing the display list (about 0.1-0.3 ms for a video view's list, est.) |
 | Saved per picture | the RGBA conversion (libswscale, about 2-3 ms per 320x240 picture on the A9, more when scaling), the texture upload, and the redraw of the video's box (at 1080p on the NeoGeo home about 22 ms of the 40 ms frame went to image drawing, mostly the video's 914x674 box) |
