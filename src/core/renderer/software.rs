@@ -970,6 +970,25 @@ fn repaint(
     cache: &mut [u32],
     end: usize,
 ) -> Painted {
+    repaint_n::<false>(t, list, dirty, cols, base, cache, end)
+}
+
+/// [`repaint`]; with `N`, the commands [`MotionDraw::moving`] flags are
+/// drawn by [`draw_moving`] (a motion's frame at the quality ladder's Q1
+/// or Q2). A copy of its own: the frames without moving quads run the
+/// code they ran (a test of the flags in the loop, or in [`rect`], moved
+/// the register allocation of the span loops it inlines: 2.7 % more ARMv7
+/// instructions on `spans/game list`).
+#[allow(clippy::too_many_arguments)]
+fn repaint_n<const N: bool>(
+    t: &mut Target<'_>,
+    list: &DisplayList,
+    dirty: Rect,
+    cols: &mut Columns,
+    base: Base,
+    cache: &mut [u32],
+    end: usize,
+) -> Painted {
     debug_assert!(
         !matches!(base, Base::Capture(n) | Base::Copy(n) | Base::Over(n) if n > end),
         "{base:?} past command {end}"
@@ -1082,9 +1101,13 @@ fn repaint(
         out.drawn += (r.w as u64) * (r.h as u64);
         #[cfg(feature = "perf-stats")]
         let tm = timer_start();
-        // (a motion's frame: whether this command moves, Q2)
-        t.motion.nearest = t.motion.moving.get(i).is_some_and(|&m| m);
-        draw(t, clip, cmd, verts, cols);
+        // (a motion's frame: a command that moves takes the nearest texel,
+        // Q2)
+        if N && t.motion.moving.get(i).is_some_and(|&m| m) {
+            draw_moving(t, clip, cmd, verts, cols);
+        } else {
+            draw(t, clip, cmd, verts, cols);
+        }
         #[cfg(feature = "perf-stats")]
         {
             if perf_stats::dumping() {
@@ -1376,11 +1399,7 @@ impl<'a> Bands<'a> {
     /// frame halved along its columns only (Q1), draws the images at two
     /// texels per pixel across with the 2x1 box filter.
     fn motion(mut self, moving: &'a [bool], columns: bool) -> Self {
-        self.ctx.motion = MotionDraw {
-            moving,
-            nearest: false,
-            columns,
-        };
+        self.ctx.motion = MotionDraw { moving, columns };
         self
     }
 
@@ -1649,7 +1668,11 @@ impl<'a> RenderJob<'a> {
             if area.is_empty() {
                 continue;
             }
-            let p = repaint(t, self.list, area, cols, base, cache, end);
+            let p = if t.motion.moving.is_empty() {
+                repaint(t, self.list, area, cols, base, cache, end)
+            } else {
+                repaint_n::<true>(t, self.list, area, cols, base, cache, end)
+            };
             self.drawn.fetch_add(p.drawn, Ordering::Relaxed);
             self.cleared.fetch_add(p.cleared, Ordering::Relaxed);
             match base {
@@ -2197,9 +2220,6 @@ struct MotionDraw<'a> {
     /// The commands that move (Q2), one flag per command of the list
     /// drawn (empty: none).
     moving: &'a [bool],
-    /// The command being drawn is one of them: its `GL_LINEAR` quads take
-    /// the nearest texel ([`moving_quad`]). Set by [`repaint`].
-    nearest: bool,
     /// A frame halved along its columns only (Q1, see `half`): images at
     /// two texels per pixel across and one down take the 2x1 box filter
     /// ([`box_filter::candidate_columns`]).
@@ -2297,6 +2317,28 @@ fn prepare_list(list: &DisplayList, area: Rect) {
 
 fn draw(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, v: &[Vertex], cols: &mut Columns) {
     draw_quads(t, clip, cmd, v, Some(cols));
+}
+
+/// [`draw`] of a command that moves in a motion's frame at the quality
+/// ladder's Q1 or Q2 ([`MotionDraw::moving`]): its `GL_LINEAR` quads take
+/// the nearest texel ([`moving_quad`]): an image (one axis-aligned quad);
+/// any other command is drawn as [`draw`] draws it. Out of line and cold,
+/// called from [`repaint_n`]'s own copy: the other frames' code stays as
+/// it was (no function the frames' code inlines because it has one caller
+/// gets a second one).
+#[cold]
+#[inline(never)]
+fn draw_moving(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, v: &[Vertex], cols: &mut Columns) {
+    let image = cmd.kind == Primitive::TriangleStrip && v.len() == 4 && is_rect(v);
+    let drawn = image
+        && if t.keep {
+            moving_quad::<true>(t, clip, cmd, v, cols)
+        } else {
+            moving_quad::<false>(t, clip, cmd, v, cols)
+        };
+    if !drawn {
+        draw_quads(t, clip, cmd, v, Some(cols));
+    }
 }
 
 /// [`draw`]; `cols: None` keeps every quad on the general pixel loop
@@ -2776,10 +2818,6 @@ fn rect<const K: bool>(
     cols: Option<&mut Columns>,
 ) {
     with_quad(clip, cmd, q, t.prepare, t.built_mips, |quad, sampler| {
-        if t.motion.nearest && quad.linear {
-            moving_quad::<K>(t, cmd, quad, sampler, cols);
-            return;
-        }
         let fast = cols.is_some_and(|cols| flat_spans::<K>(t, cmd, quad, sampler, cols));
         if !fast {
             rect_general::<K>(t, cmd, quad, sampler);
@@ -2787,34 +2825,101 @@ fn rect<const K: bool>(
     });
 }
 
-/// A `GL_LINEAR` quad that moves in a motion's frame at the ladder's
-/// [`Rung::Nearest`](ladder::Rung::Nearest) or
-/// [`Rung::Axis`](ladder::Rung::Axis) (Q2, see `ladder`): drawn with the
-/// nearest texel of the level its footprint samples, by the loops that
-/// draw ES's nearest quads. In a frame halved along an axis, an image the
-/// box filter takes (at two texels per pixel on texel corners: no
-/// interpolation, contiguous reads) keeps it. Not ES's pixels: motion
-/// frames only (the owner's decision of 2026-11-29). Out of line and
-/// cold: the other frames' loops stay as they are.
+/// The axis-aligned quad `q` of `cmd`, which moves in a motion's frame
+/// at the ladder's [`Rung::Nearest`](ladder::Rung::Nearest) or
+/// [`Rung::Axis`](ladder::Rung::Axis) (Q2, see `ladder`), when it is
+/// sampled with `GL_LINEAR` from RGBA texels in a flat color blended
+/// source-over (an image): drawn with the nearest texel of the level its
+/// footprint samples, the texel the general loop samples for a nearest
+/// quad ([`moving_rows`]); in a frame halved along an axis, an image the
+/// box filter takes (two texels per pixel on texel corners) keeps it.
+/// Returns false (nothing drawn) for any other quad: [`rect`] draws it.
+/// Not ES's pixels: motion frames only (the owner's decision of
+/// 2026-11-29).
 #[cold]
 #[inline(never)]
 fn moving_quad<const K: bool>(
     t: &mut Target<'_>,
+    clip: Rect,
     cmd: &ListCmd,
-    quad: &Quad,
-    sampler: Option<&Sampler<'_>>,
-    cols: Option<&mut Columns>,
-) {
-    let nearest = Quad {
-        linear: false,
-        ..*quad
-    };
-    let fast = cols.is_some_and(|cols| {
-        (t.built_mips && half_frame_box::<K>(t, cmd, quad, sampler, cols))
-            || rect_spans::<K>(t, cmd, &nearest, sampler, cols)
+    q: &[Vertex],
+    cols: &mut Columns,
+) -> bool {
+    let mut drawn = false;
+    with_quad(clip, cmd, q, t.prepare, t.built_mips, |quad, sampler| {
+        let Some(sm) = sampler else {
+            return;
+        };
+        let Texels::Rgba(p) = sm.texels else {
+            return;
+        };
+        if !quad.linear
+            || !quad.flat
+            || (cmd.src, cmd.dst) != (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+        {
+            return;
+        }
+        let opaque = cmd.texture.as_ref().is_some_and(|t| t.is_opaque());
+        drawn = (t.built_mips && half_frame_box::<K>(t, cmd, quad, sampler, cols)) || {
+            moving_rows::<K>(t, quad, sm, (p, opaque), cols);
+            true
+        };
     });
-    if !fast {
-        rect_general::<K>(t, cmd, &nearest, sampler);
+    drawn
+}
+
+/// [`moving_quad`]'s pixel loop: the texel column of each pixel column
+/// computed once (the 16.16 stepping and the wrapping or clamping of
+/// [`Sampler::fetch`]: the texel the general loop samples), then each
+/// row's texels gathered, tinted by the quad's color and blended over the
+/// frame (`simd::tint`, `simd::over`, as the box filter does; opaque
+/// texels in an opaque color are written as they are). A loop of its own,
+/// not [`rect_spans`]'s: a second caller of that function (and so of the
+/// functions it inlines) moved the register allocation of the span loops
+/// the frames inline, 2.7 % more ARMv7 instructions on `spans/game list`,
+/// which draws no motion frame.
+fn moving_rows<const K: bool>(
+    t: &mut Target<'_>,
+    quad: &Quad,
+    sm: &Sampler<'_>,
+    (p, opaque): (&[u32], bool),
+    cols: &mut Columns,
+) {
+    let Columns {
+        cols: columns,
+        texels,
+        ..
+    } = cols;
+    let (x0, x1) = (
+        quad.px0.unsigned_abs() as usize,
+        quad.px1.unsigned_abs() as usize,
+    );
+    columns.clear();
+    let mut u = quad.u_start;
+    for _ in x0..x1 {
+        columns.push(sm.wrap(u, sm.w).unsigned_abs());
+        u += quad.u_step;
+    }
+    let tint = (quad.colors[0] != [255; 4]).then(|| argb(quad.colors[0]));
+    let direct = opaque && quad.colors[0][3] == 255;
+    if !direct {
+        texels.resize(x1 - x0, 0);
+    }
+    let tw = sm.w.unsigned_abs() as usize;
+    for py in quad.py0..quad.py1 {
+        let y = sm.wrap(quad.v(py), sm.h).unsigned_abs() as usize;
+        let row = &p[y * tw..][..tw];
+        let out = &mut t.row(py)[x0..x1];
+        let dst: &mut [u32] = if direct { out } else { &mut texels[..] };
+        for (d, &x) in dst.iter_mut().zip(columns.iter()) {
+            *d = row[x as usize];
+        }
+        if let Some(factor) = tint {
+            simd::tint(dst, factor);
+        }
+        if !direct {
+            simd::over::<K>(&mut t.row(py)[x0..x1], texels);
+        }
     }
 }
 
