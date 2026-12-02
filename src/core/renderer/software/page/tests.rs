@@ -56,6 +56,11 @@ struct Shown {
     /// Rows of pages drawn ahead written, and pages drawn ahead dropped.
     rows: u32,
     drops: u32,
+    /// Sprite sources uploaded, frames that showed sprites, the first
+    /// sprite of the last one.
+    sources: u32,
+    sprite_frames: u32,
+    sprite: Option<abi::Sprite>,
 }
 
 /// A surface with a page layer (`layer`) whose uploads take `delay`
@@ -67,6 +72,8 @@ struct Screen {
     layer: bool,
     delay: u32,
     half: bool,
+    /// A sprite layer (the menu core of ABI 1.6).
+    sprites: bool,
     format: PageFormat,
 }
 
@@ -77,6 +84,7 @@ impl Screen {
             layer,
             delay,
             half: false,
+            sprites: false,
             format: PageFormat::Rgb565,
         }
     }
@@ -86,6 +94,14 @@ impl Screen {
         Self {
             format: PageFormat::Xrgb8888,
             ..Self::new(layer, delay)
+        }
+    }
+
+    /// [`Screen::xrgb`] with the sprite layer of the menu core of ABI 1.6.
+    fn sprites() -> Self {
+        Self {
+            sprites: true,
+            ..Self::xrgb(true, 0)
         }
     }
 }
@@ -251,6 +267,37 @@ impl Surface for Screen {
             s.page = None;
         }
     }
+
+    fn sprite_window(&mut self) -> Option<crate::app::mister::compositor::SpriteWindow> {
+        self.sprites
+            .then_some(crate::app::mister::compositor::SpriteWindow {
+                x: 0,
+                y: 0,
+                scale: 1,
+                out_w: W as u32,
+                out_h: H as u32,
+            })
+    }
+
+    fn upload_sprite_source(
+        &mut self,
+        source: &crate::core::renderer::software::sprite::SpriteSource,
+    ) -> bool {
+        assert_eq!(source.bytes.len(), (source.stride * source.height) as usize);
+        self.shown.borrow_mut().sources += 1;
+        true
+    }
+
+    fn sprite_source_held(&mut self, _: u64) -> bool {
+        true
+    }
+
+    fn show_sprites(&mut self, sprites: &[(u64, abi::Sprite)]) -> bool {
+        let mut s = self.shown.borrow_mut();
+        s.sprite_frames += 1;
+        s.sprite = sprites.first().map(|&(_, p)| p);
+        true
+    }
 }
 
 struct Rng(u32);
@@ -357,8 +404,27 @@ fn frame(s: &Scene, cam: f32, moving: bool, bare: bool, over: (renderer::Blend, 
     }
     renderer::pop_clip_rect();
     if !bare {
-        translated(20.0 - (cam - 2.0) * 7.0, 20.0);
+        let x = 20.0 - (cam - 2.0) * 7.0;
+        translated(x, 20.0);
+        // (a sprite candidate when the backend has a sprite layer: the
+        // same commands in the frame)
+        let sprite = renderer::sprites_wanted();
+        if sprite {
+            let spec = renderer::SpriteSpec {
+                key: 1,
+                x,
+                y: 20.0,
+                scale: 1.0,
+                opacity: 255,
+                width: 50,
+                height: 20,
+            };
+            renderer::begin_sprite(spec, || quad(&s.logo, 50.0, 20.0, 0xFFFF_FFFF));
+        }
         quad(&s.logo, 50.0, 20.0, 0xFFFF_FFFF);
+        if sprite {
+            renderer::end_sprite();
+        }
         renderer::set_matrix(&Transform::IDENTITY);
         renderer::draw_rect_ex(
             0.0,
@@ -649,6 +715,84 @@ fn a_capture_over_a_page_is_the_whole_frame() {
     assert!(captured == want[6]);
 }
 
+/// The logo of the scene's frames over a page, shown by a sprite layer
+/// (ABI 1.6): its source made once its commands held for two frames,
+/// then the logo out of the frames over the page (transparent where it
+/// was), placed where the frame drew it; a capture is the whole frame,
+/// and the frames without a page (the still ones) are the software's, bit
+/// for bit.
+#[test]
+fn the_logo_over_a_page_goes_to_the_sprite_layer() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    let cams = slide();
+    let want = reference(&scene, &cams);
+    let screen = Screen::sprites();
+    start(&screen);
+    let mut sprite_frames = Vec::new();
+    for (i, &(cam, moving)) in cams.iter().enumerate() {
+        frame(&scene, cam, moving, false, OVER);
+        let before = screen.shown.borrow().sprite_frames;
+        let (got, paged) = screen_of(&screen.shown);
+        let s = screen.shown.borrow();
+        if s.sprite_frames > before || (i > 0 && s.sprite.is_some() && paged) {
+            sprite_frames.push(i);
+        }
+        if !paged {
+            assert!(got == want[i], "frame {i} without a page");
+        }
+        drop(s);
+        if i == 6 {
+            let mut captured = Vec::new();
+            assert!(renderer::capture_frame(&mut |f, _, _| captured = f.to_vec()));
+            assert!(captured == want[6], "a capture draws the logo back");
+        }
+    }
+    drop(renderer::deinit());
+    let s = screen.shown.borrow();
+    assert_eq!(s.sources, 1, "one source, kept");
+    assert!(
+        s.sprite_frames >= 5,
+        "{} frames with sprites",
+        s.sprite_frames
+    );
+    // the last frame with a sprite: the logo at its place, 1:1
+    let p = s.sprite.unwrap();
+    let cam = cams[cams.len() - 3].0;
+    let x = 20.0 - (cam - 2.0) * 7.0;
+    assert_eq!(p.dst_x, (x - 0.5).ceil() as u32);
+    assert_eq!(
+        (p.dst_y, p.step_x, p.step_y, p.opacity),
+        (20, 0x10000, 0x10000, 255)
+    );
+    assert!(p.bilinear && p.src_w <= 52 && p.dst_w <= 52);
+}
+
+/// A frame over a page with a sprite: the frame lacks the logo (its
+/// pixels transparent there), the rest drawn as before.
+#[test]
+fn a_frame_with_a_sprite_leaves_the_logo_transparent() {
+    let _lock = crate::core::test_lock::lock();
+    let scene = Scene::new();
+    let screen = Screen::sprites();
+    start(&screen);
+    let cam = |i: u32| 2.05 + i as f32 * 0.01;
+    for i in 0..6 {
+        frame(&scene, cam(i), true, false, OVER);
+    }
+    assert!(screen.shown.borrow().sprite_frames > 0);
+    let s = screen.shown.borrow();
+    let p = s.sprite.unwrap();
+    // inside the logo's rectangle: nothing of the frame (the page and the
+    // sprite show there)
+    let at = |x: u32, y: u32| s.frame[(y * W as u32 + x) as usize];
+    assert_eq!(at(p.dst_x + 10, 30) >> 24, 0);
+    // the bar under it is still drawn in the frame
+    assert_ne!(at(50, 58) >> 24, 0);
+    drop(s);
+    drop(renderer::deinit());
+}
+
 #[test]
 fn a_blend_reading_the_destination_over_the_page_keeps_the_frames_in_software() {
     let _lock = crate::core::test_lock::lock();
@@ -781,8 +925,13 @@ fn the_dither_stays_within_a_step_and_averages_to_the_color() {
 #[ignore = "process-wide counters: run alone"]
 fn page_frames_allocate_nothing() {
     let _lock = crate::core::test_lock::lock();
-    // the pages of stage A, then the bilinear ones of ABI 1.5
-    for screen in [Screen::new(true, 0), Screen::xrgb(true, 0)] {
+    // the pages of stage A, the bilinear ones of ABI 1.5, and with the
+    // sprite layer of ABI 1.6 (the logo out of the frames)
+    for screen in [
+        Screen::new(true, 0),
+        Screen::xrgb(true, 0),
+        Screen::sprites(),
+    ] {
         page_frames_allocate_nothing_on(&screen);
     }
 }
@@ -816,6 +965,15 @@ fn page_frames_allocate_nothing_on(screen: &Screen) {
     }
     assert_eq!(crate::core::perf_stats::heap().0, before);
     assert_eq!(screen.shown.borrow().uploads, 1);
+    if screen.sprites {
+        let s = screen.shown.borrow();
+        assert_eq!(s.sources, 1);
+        assert!(
+            s.sprite_frames >= 30,
+            "{} frames with sprites",
+            s.sprite_frames
+        );
+    }
     drop(renderer::deinit());
 }
 

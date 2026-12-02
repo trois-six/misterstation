@@ -1197,6 +1197,33 @@ mod device {
             compositor::drop_page(id);
         }
 
+        /// The sprite layer's ([`compositor::sprite_window`], ABI 1.6),
+        /// with the two pages only.
+        fn sprite_window(&mut self) -> Option<compositor::SpriteWindow> {
+            self.half.as_ref()?;
+            compositor::sprite_window()
+        }
+
+        fn upload_sprite_source(
+            &mut self,
+            source: &crate::core::renderer::software::sprite::SpriteSource,
+        ) -> bool {
+            compositor::upload_sprite_source(source)
+        }
+
+        fn sprite_source_held(&mut self, id: u64) -> bool {
+            compositor::sprite_source_held(id)
+        }
+
+        fn drop_sprite_source(&mut self, id: u64) {
+            compositor::drop_sprite_source(id);
+        }
+
+        /// In the sprite layer ([`compositor::show_sprites`]).
+        fn show_sprites(&mut self, sprites: &[(u64, compositor::abi::Sprite)]) -> bool {
+            compositor::show_sprites(sprites)
+        }
+
         /// [`HalfPages::present`] into the two pages, the table showing
         /// the page at the end of the frame (inside `border`'s window, over
         /// its color, if any, scaled 2x along the axes `halved` names),

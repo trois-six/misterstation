@@ -84,6 +84,55 @@ use crate::core::{input_manager, power_saver, scripting, settings, text_to_speec
 
 mod mouse;
 
+/// The transparent pixels around a logo drawn into its sprite source.
+const SPRITE_PAD: f32 = 4.0;
+
+/// MiSTer's menu core (not in ES): carousel logo `index`, drawn at
+/// `logo_trans` with its scale set, as a sprite candidate (see
+/// `renderer::sprites`) when it is only moved and scaled (no rotation, a
+/// carousel transform that only moves): where its source lies on the
+/// screen, and the transform drawing it into its source, at scale 1, its
+/// corner [`SPRITE_PAD`] pixels in. Its key is its entry (its content is
+/// compared too).
+fn logo_sprite(
+    comp: &mut dyn GuiComponent,
+    logo_trans: &Transform,
+    index: usize,
+    opacity: u8,
+) -> Option<(renderer::SpriteSpec, Transform)> {
+    let moves_only = |t: &Transform, scale: f32| {
+        let m = &t.m;
+        m[1] == 0.0 && m[4] == 0.0 && m[0] == scale && m[5] == scale && m[10] == 1.0
+    };
+    if !moves_only(logo_trans, 1.0) {
+        return None;
+    }
+    let scale = comp.get_scale();
+    let frame = comp.get_transform();
+    if scale.is_nan() || scale <= 0.0 || !moves_only(&frame, scale) {
+        return None;
+    }
+    comp.set_scale(1.0);
+    let at_one = comp.get_transform().translation();
+    comp.set_scale(scale);
+    let size = comp.get_size();
+    let corner = logo_trans.translation() + frame.translation();
+    #[allow(clippy::cast_possible_truncation)] // (a logo's size)
+    let side = |v: f32| (v.max(0.0).ceil() + 2.0 * SPRITE_PAD) as i32;
+    let spec = renderer::SpriteSpec {
+        key: index as u64 + 1,
+        x: corner.x - scale * SPRITE_PAD,
+        y: corner.y - scale * SPRITE_PAD,
+        scale,
+        opacity,
+        width: side(size.x),
+        height: side(size.y),
+    };
+    let source =
+        Transform::from_translation(Vec3::new(SPRITE_PAD - at_one.x, SPRITE_PAD - at_one.y, 0.0));
+    Some((spec, source))
+}
+
 /// Batocera's system view transition: `TransitionStyle`, where `auto` (or
 /// an empty value) is `theme_transition` (the theme's system view
 /// transition) when it is one of `instant`, `fade`, `slide`,
@@ -1416,6 +1465,9 @@ impl SystemView {
 
         // draw logos
         let rotation_origin = self.carousel.logo_rotation_origin;
+        // MiSTer's menu core: the logos may be shown by its sprite layer
+        // (not in ES; the same commands in the frame)
+        let sprites = renderer::sprites_wanted();
         self.for_each_carousel_logo(
             &carousel_trans,
             |index, logo_trans, scale, opacity, rotation| {
@@ -1427,7 +1479,22 @@ impl SystemView {
                 }
                 comp.set_scale(scale);
                 comp.set_opacity(opacity);
-                comp.render(&logo_trans);
+                let sprite = (sprites && rotation.is_none())
+                    .then(|| logo_sprite(&mut *comp, &logo_trans, index, opacity))
+                    .flatten();
+                if let Some((spec, source_trans)) = sprite {
+                    renderer::begin_sprite(spec, || {
+                        comp.set_scale(1.0);
+                        comp.set_opacity(0xFF);
+                        comp.render(&source_trans);
+                        comp.set_scale(scale);
+                        comp.set_opacity(opacity);
+                    });
+                    comp.render(&logo_trans);
+                    renderer::end_sprite();
+                } else {
+                    comp.render(&logo_trans);
+                }
             },
         );
         renderer::pop_clip_rect();

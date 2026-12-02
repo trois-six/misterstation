@@ -266,6 +266,43 @@ pub trait Surface {
     fn drop_page(&mut self, id: u64) {
         let _ = id;
     }
+
+    /// Where a sprite layer under the UI shows sprites now (MiSTer's menu
+    /// core from ABI 1.6, see `sprite`): asked once per frame. `None`
+    /// (the default): no sprite layer.
+    fn sprite_window(&mut self) -> Option<crate::app::mister::compositor::SpriteWindow> {
+        None
+    }
+
+    /// Takes `source` to show it later as sprites; false when it cannot.
+    fn upload_sprite_source(&mut self, source: &sprite::SpriteSource) -> bool {
+        let _ = source;
+        false
+    }
+
+    /// Whether source `id` is held: false once another one took its
+    /// place.
+    fn sprite_source_held(&mut self, id: u64) -> bool {
+        let _ = id;
+        false
+    }
+
+    /// Lets source `id` go.
+    fn drop_sprite_source(&mut self, id: u64) {
+        let _ = id;
+    }
+
+    /// Shows `sprites` (each its source's number and the core's
+    /// descriptor, by increasing `dst_x`) under this frame, which is drawn
+    /// without them keeping each pixel's alpha. False when they cannot be
+    /// shown: the frame then draws them.
+    fn show_sprites(
+        &mut self,
+        sprites: &[(u64, crate::app::mister::compositor::abi::Sprite)],
+    ) -> bool {
+        let _ = sprites;
+        false
+    }
 }
 
 pub struct SoftwareBackend {
@@ -326,6 +363,9 @@ pub struct SoftwareBackend {
     /// The page of the frame's camera group shown by the FPGA under the
     /// frame (MiSTer's menu core).
     pages: page::Pages,
+    /// The elements shown by the FPGA's sprite layer under the frame
+    /// (MiSTer's menu core, ABI 1.6).
+    sprites: sprite::Sprites,
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
@@ -364,6 +404,7 @@ impl SoftwareBackend {
             stream: stream::Streams::default(),
             bg: background::Background::default(),
             pages: page::Pages::default(),
+            sprites: sprite::Sprites::default(),
             #[cfg(test)]
             test_bands: None,
             #[cfg(test)]
@@ -651,7 +692,9 @@ impl Backend for SoftwareBackend {
 
     fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
         // a frame read back is the full size's, with its bottom image or
-        // its page's commands
+        // its page's commands, and the elements its sprites showed
+        let full = self.sprites_for_capture(shown);
+        let shown = full.as_ref().unwrap_or(shown);
         if !self.page_for_capture(shown) && !self.background_for_capture(shown) {
             self.full_size_for_capture(shown);
         }
@@ -688,6 +731,15 @@ impl Backend for SoftwareBackend {
 
     fn page_ahead(&mut self, presented: bool) {
         SoftwareBackend::page_ahead(self, presented);
+    }
+
+    fn sprite_frame(
+        &mut self,
+        list: &mut DisplayList,
+        frame: Option<&crate::core::renderer::SpriteFrame<'_>>,
+        allowed: bool,
+    ) {
+        SoftwareBackend::sprite_frame(self, list, frame, allowed);
     }
 }
 

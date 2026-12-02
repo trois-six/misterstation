@@ -27,6 +27,7 @@ pub mod effects;
 pub mod margin;
 pub mod pages;
 pub mod software;
+pub mod sprites;
 
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::Rc;
@@ -34,6 +35,7 @@ use std::sync::atomic::{AtomicI32, AtomicU64, AtomicUsize, Ordering};
 
 use super::math::{Transform, Vec2, Vec2i};
 pub use pages::{PageFrame, PageLayout, PageSpec};
+pub use sprites::{SpriteFrame, SpriteSpec};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Blend {
@@ -1433,6 +1435,50 @@ impl DisplayList {
         }
     }
 
+    /// Moves the commands of `ranges` (sorted, disjoint, inside the list)
+    /// to the end of `out`, and for each the index it goes back to in the
+    /// list left (`at`): the frame without the elements a hardware layer
+    /// shows, and what a capture draws back (MiSTer's menu core, see
+    /// [`sprites`]). In place, no allocation once the capacities are there;
+    /// nothing with a video key (its command index would move).
+    pub fn take_ranges(
+        &mut self,
+        ranges: &[std::ops::Range<usize>],
+        out: &mut DisplayList,
+        at: &mut Vec<usize>,
+    ) {
+        if self.video_key.is_some() || ranges.is_empty() {
+            return;
+        }
+        let (mut kept, mut kept_verts, mut r) = (0, 0usize, 0);
+        for i in 0..self.cmds.len() {
+            while ranges.get(r).is_some_and(|range| range.end <= i) {
+                r += 1;
+            }
+            let c = self.cmds[i].clone();
+            let span = c.verts.range();
+            if ranges.get(r).is_some_and(|range| range.contains(&i)) {
+                // (its vertices are still in place: the kept ones only
+                // moved down, before them)
+                out.push_cmd(&c, &self.verts[span]);
+                at.push(kept);
+                continue;
+            }
+            let n = span.len();
+            self.verts.copy_within(span, kept_verts);
+            let mut c = c;
+            c.verts = VertexSpan {
+                start: u32::try_from(kept_verts).unwrap_or(u32::MAX),
+                end: u32::try_from(kept_verts + n).unwrap_or(u32::MAX),
+            };
+            self.cmds[kept] = c;
+            kept += 1;
+            kept_verts += n;
+        }
+        self.cmds.truncate(kept);
+        self.verts.truncate(kept_verts);
+    }
+
     /// Appends `cmd`, a command of another list, with its vertices
     /// `verts` (no allocation once the capacity is there).
     ///
@@ -1618,6 +1664,22 @@ pub trait Backend {
         let _ = presented;
     }
 
+    /// MiSTer's menu core (not in ES): the frame's sprite candidates
+    /// (`frame`, see [`sprites`]; `None` without any), after
+    /// [`page_head`](Self::page_head) and
+    /// [`background_head`](Self::background_head) dropped their commands:
+    /// the backend takes those a hardware sprite layer shows out of
+    /// `list` and draws the rest. Called for every frame. `allowed`: as
+    /// there. The default: none.
+    fn sprite_frame(
+        &mut self,
+        list: &mut DisplayList,
+        frame: Option<&SpriteFrame<'_>>,
+        allowed: bool,
+    ) {
+        let _ = (list, frame, allowed);
+    }
+
     /// What the last [`render_list`](Self::render_list) did. The default is the GPU
     /// backends': they redraw and swap every frame, and the swap waits for
     /// the vertical blank when `VSync` is on (with `VSync` off ES's swap
@@ -1703,6 +1765,9 @@ struct State {
     /// Not in ES (MiSTer's menu core): the frame's camera group, recorded
     /// in page space as well ([`begin_page_group`], see [`pages`]).
     pages: pages::Recorder,
+    /// Not in ES (MiSTer's menu core): the frame's sprite candidates
+    /// ([`begin_sprite`], see [`sprites`]).
+    sprites: sprites::Recorder,
 }
 
 thread_local! {
@@ -1732,6 +1797,7 @@ thread_local! {
         paging: false,
         smooth: false,
         pages: pages::Recorder::default(),
+        sprites: sprites::Recorder::default(),
     });
     /// Batocera's rendering ([`set_batocera_rendering`]): a `Cell` of its
     /// own, read without borrowing the state (one load where ES's
@@ -1743,6 +1809,9 @@ thread_local! {
     /// The backend can show pages of camera groups now
     /// ([`pages_wanted`]); set by the backend at each frame.
     static PAGES_WANTED: Cell<bool> = const { Cell::new(false) };
+    /// The backend can show sprites now ([`sprites_wanted`]); set by the
+    /// backend at each frame.
+    static SPRITES_WANTED: Cell<bool> = const { Cell::new(false) };
     /// The pages drawn ahead ([`pages_ahead`], [`page_ready`]); set by
     /// the backend.
     static PAGES_AHEAD: Cell<PagesAhead> = const { Cell::new(PagesAhead::NONE) };
@@ -2370,6 +2439,53 @@ pub fn set_pages_wanted(on: bool) {
     PAGES_WANTED.set(on);
 }
 
+/// Not in ES (MiSTer's menu core, see [`sprites`]): whether the backend
+/// can show sprites now. A view marks a candidate ([`begin_sprite`]) only
+/// then: without a sprite layer, nothing is recorded twice.
+#[must_use]
+pub fn sprites_wanted() -> bool {
+    SPRITES_WANTED.get()
+}
+
+/// The backend says, at each frame, whether it can show sprites
+/// ([`sprites_wanted`]) for the next one.
+pub fn set_sprites_wanted(on: bool) {
+    SPRITES_WANTED.set(on);
+}
+
+/// Not in ES (MiSTer's menu core, see [`sprites`]): the commands drawn
+/// until [`end_sprite`] are an element the sprite layer may show, placed
+/// by `spec`; `source` draws the same element at the scale and opacity of
+/// its source, its corner at the origin (recorded apart, as
+/// [`record_offscreen`] records). Nothing while recording offscreen,
+/// inside another candidate or a screen margin.
+pub fn begin_sprite(spec: SpriteSpec, source: impl FnOnce()) {
+    let ok =
+        with(|s| s.backend.is_some() && !s.offscreen && !s.sprites.open() && s.viewport.is_none());
+    if !ok {
+        return;
+    }
+    let mut list = with(|s| std::mem::take(&mut s.sprites.lists[s.sprites.cur]));
+    let start = list.cmds.len();
+    record_offscreen_append(&mut list, source);
+    let end = list.cmds.len();
+    with(|s| {
+        let cur = s.sprites.cur;
+        s.sprites.lists[cur] = list;
+        let at = s.list.cmds.len();
+        let clip = s.scissor;
+        s.sprites.begin(spec, at, start..end, clip);
+    });
+}
+
+/// Closes the candidate [`begin_sprite`] opened.
+pub fn end_sprite() {
+    with(|s| {
+        let end = s.list.cmds.len();
+        s.sprites.end(end);
+    });
+}
+
 /// Not in ES (MiSTer's menu core, see [`pages`]): how many pages the
 /// backend keeps drawn ahead at once while the camera is at rest (0:
 /// none). A view at rest then opens a group ([`PageSpec::ahead`]) for a
@@ -2699,6 +2815,7 @@ pub fn swap_buffers() -> Swap {
             s.list = list;
             s.prev = prev;
             s.pages.next_frame();
+            s.sprites.next_frame();
             sync_paging(s);
         });
         return Swap::Unchanged;
@@ -2752,7 +2869,30 @@ pub fn swap_buffers() -> Swap {
     let paged = backend.page_head(&list, page.as_ref(), allowed);
     list.drop_head(paged);
     // MiSTer's menu core: a moving bottom image shown by the FPGA
-    list.drop_head(backend.background_head(&list, allowed && paged == 0));
+    let bottom = backend.background_head(&list, allowed && paged == 0);
+    list.drop_head(bottom);
+    // MiSTer's menu core: the candidates the FPGA's sprite layer shows
+    // leave the frame (see `sprites`; the vectors move out only when
+    // there are some)
+    let cands = with(|s| {
+        let r = &mut s.sprites;
+        (!r.cands.is_empty()).then(|| {
+            (
+                std::mem::take(&mut r.cands),
+                std::mem::take(&mut r.lists),
+                std::mem::take(&mut r.prev),
+                r.cur,
+            )
+        })
+    });
+    let sprite_frame = cands.as_ref().map(|(cands, lists, prev, cur)| SpriteFrame {
+        cands,
+        sources: &lists[*cur],
+        prev_sources: &lists[*cur ^ 1],
+        prev,
+        dropped: hidden + paged + bottom,
+    });
+    backend.sprite_frame(&mut list, sprite_frame.as_ref(), allowed);
     backend.render_list(&list, &prev, force);
     let swap = backend.last_swap();
     // MiSTer: the FPGA compositor's table follows the frame just presented
@@ -2778,6 +2918,12 @@ pub fn swap_buffers() -> Swap {
             s.pages.pairs = pairs;
         }
         s.pages.next_frame();
+        if let Some((cands, lists, prev, _)) = cands {
+            s.sprites.cands = cands;
+            s.sprites.lists = lists;
+            s.sprites.prev = prev;
+        }
+        s.sprites.next_frame();
         sync_paging(s);
         s.clip_stack.clear();
         s.scissor = scissor_of(None, s.viewport);
@@ -2866,6 +3012,11 @@ pub fn record_offscreen(f: impl FnOnce()) -> DisplayList {
 /// allocations: for commands recorded again at every frame.
 pub fn record_offscreen_into(list: &mut DisplayList, f: impl FnOnce()) {
     list.clear();
+    record_offscreen_append(list, f);
+}
+
+/// [`record_offscreen_into`] after the commands `list` holds.
+fn record_offscreen_append(list: &mut DisplayList, f: impl FnOnce()) {
     let into = std::mem::take(list);
     let saved = with(|s| {
         let saved = (
