@@ -7,7 +7,13 @@
 # also holds whole frames of the background layer, nearest and bilinear
 # (`src` and `frame` lines, the model's mst_ref_config and
 # mst_ref_compose): the generator needs a model of 1.5 or later (its
-# layers' `bilinear`).
+# layers' `bilinear`). Since ABI 1.6 it holds the sprite layer too: the
+# packed sprites (`spr` lines), the DDR they read (`mem` lines: the
+# sources, the palettes, a UI picture, video planes), and whole frames of
+# the four layers with their state word (`frame`, `state`): every sprite
+# format, nearest and bilinear, the span walker, both layer orders, the
+# rules (state bits 13 and 14); the generator needs a model of 1.6
+# (`mst_sprite_pack`).
 #
 # The minor version word of the packed descriptors (`desc` lines, second
 # word: 0x0001mmmm) is allowed to differ: MiSTerStation writes ABI 1.0 on
