@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T18:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3670,6 +3670,50 @@ notes](mister-fpga.md), "Camera pages in the background layer").
   (`runs-pages-1.5`, `pages-1.5.md`: the page's 7,680 bytes a line on
   the second port counted in the DDR3's reads that slow the CPU down,
   no RGB565 conversion in a page's cost).
+
+### Sprites over a page (MiSTer menu core, stage C)
+
+From the menu core's ABI 1.6 the FPGA has a sprite layer between the
+page and the UI (the [compositor notes](mister-fpga.md), "The sprite
+layer"). The renderer's side:
+
+* **Candidates** (`renderer::sprites`): a view marks an element that
+  only moves, grows or fades (`begin_sprite`, `end_sprite`: the
+  carousel's logos) when `sprites_wanted` says the backend has a sprite
+  layer. Its commands go to the frame as before (the list a frame
+  records does not change); the same element drawn at scale 1 and full
+  opacity, its corner at the origin, is recorded apart (as
+  `record_offscreen` records, appended to a list kept from frame to
+  frame), with where its source lies on the screen, its scale and
+  opacity (`SpriteSpec`).
+* **The frame** (`Backend::sprite_frame`, called by `swap_buffers` after
+  `page_head` and `background_head`): the software backend takes out of
+  the list the candidates the surface's sprite layer shows
+  (`DisplayList::take_ranges`, in place) and draws the rest; only in a
+  frame drawn over a camera page (it keeps each pixel's alpha, and the
+  page holds what lies under the logos), each candidate with its source
+  held, nothing left in the frame under it, no sprite overlapping it,
+  within 8 sprites a line, 4 palettes and 64 sprites. The dirty
+  rectangles follow from the list as drawn (a logo leaving or coming
+  back repaints its place). A capture puts the commands back where they
+  were (`sprites_for_capture`) and draws the whole frame.
+* **Sources** (`software/sprite.rs`): drawn once by `rasterize_keep`
+  (the pixel loops of the frames over a layer, over transparent black),
+  cut to their opaque part, quantized (`sprite/quantize.rs`: an exact
+  palette, a median cut to 255 premultiplied colours, or ARGB4444,
+  whichever keeps the pixels best), and handed to the surface
+  (`Surface::upload_sprite_source`); one a frame, once its commands held
+  for two frames.
+* **Exactness**: frames without a page (the still frames, the motion's
+  last one) draw the logos as before, bit for bit
+  (`the_logo_over_a_page_goes_to_the_sprite_layer` compares every such
+  frame and a capture of a sprite frame with the software's); the frames
+  over the page differ only where the core composes the logos (bilinear
+  at fractions of a pixel, palettized colours).
+* **Free when unused**: without a sprite layer, per frame one call to
+  the surface (`None`) and nothing recorded twice; with it, no
+  allocation once warm (`page_frames_allocate_nothing` runs a sprite
+  too).
 
 ### The quality ladder while the screen moves (Q1, Q2)
 

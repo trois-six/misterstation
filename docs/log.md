@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-02
+* **Update**: [compositor notes](porting/mister-fpga.md) "The sprite layer (ABI 1.6, stage C)" (new, replacing what it "would need"), the module map, "ABI port and its checks", free when unused, the costs, the board test to run and the gaps; [backend notes](porting/backend-native.md) "Sprites over a page" (new): the menu core's sprite layer ported (the ABI, the model and its fixture), its blocks and sources in the cores' DDR3, the sources palettized or ARGB4444, and the carousel's logos shown by it over a camera page; still frames unchanged.
 * **Update**: [backend notes](porting/backend-native.md) "The quality ladder while the screen moves (Q1, Q2)" (new) and [compositor notes](porting/mister-fpga.md) "Frames halved along one axis" and "Costs": the owner's decision of 2026-11-29 implemented; a motion's frames step down only as far as two refreshes need (native, nearest texels for the moving quads, half along the motion's axis, 960x540), from the pacing's frame times; still frames unchanged; the instruction counts of each rung, the study's figures against them, the board measurements left.
 
 ## 2026-12-01

@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, what the board tests and the theme sweep with the core found, and what ABI 1.6's sprite layer would need.
-tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
+description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page), the costs, what the board tests and the theme sweep with the core found.
+tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T18:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -45,6 +45,8 @@ pixels as before (see [Free when unused](#free-when-unused)).
 | `compositor/video.rs` | The video layer: the ring of buffers, Main's window, the mapping of the video's quad to output pixels, what the player and the decoder call, the end-of-frame table |
 | `compositor/background.rs` | The bottom image of a moving background in the video layer (prototype P of the [background layer study](../research/mister-fpga-background-layer.md)): the picture's upload thread, its two buffers in `BUF0`, the table |
 | `compositor/page.rs` | The page of a camera group in the background layer (stage A of the [layered composition study](../research/mister-fpga-layered-composition.md), and stage B's bilinear page): the slots (`BUF0`, shared with prototype P's pictures, or four in the cores' DDR3), the pages' format (RGB565, or XRGB8888 from ABI 1.5), the upload thread, the background layer of the table |
+| `compositor/sprite.rs` | The sprite layer of ABI 1.6 (stage C): the version and the clear, the blocks used in turn and the sources' arena in the cores' DDR3, the table's `spr_list` and `spr_ctrl`, what the core says of the sprites |
+| `core/renderer/sprites.rs`, `core/renderer/software/sprite.rs` (`sprite/quantize.rs`) | The sprite candidates the views mark (the carousel's logos); the sources (drawn once, palettized or ARGB4444), their placement on the output, the frames that leave them out |
 | `core/renderer/pages.rs`, `core/renderer/software/page.rs` | The camera groups recorded in page space; the page made and the frames drawn over it (the [backend notes](backend-native.md), "Frames over the page of their camera group") |
 | `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
@@ -66,7 +68,12 @@ conversions over the three matrices, 52 source-index cases, three whole
 packed descriptors word for word, and (from ABI 1.5) ten whole 12x8
 frames of the background layer composed by the model's
 `mst_ref_config` and `mst_ref_compose`, nearest and bilinear, with their
-tables and source (see "Bilinear camera pages"). The descriptors'
+tables and source (see "Bilinear camera pages"), and (from ABI 1.6)
+twelve whole 32x12 frames of the four layers with their state word, the
+packed sprites and the DDR they read: every sprite format nearest and
+bilinear, scaled, clipped, the span walker's eight spans, both layer
+orders, the rules (state bits 13 and 14), a table without sprites (see
+"The sprite layer"). The descriptors'
 version word is recorded as MiSTerStation writes it (1.0: the core
 accepts any 1.x). `scripts/check-compositor-fixture.sh
 ../misterstation-menu` regenerates it against the menu repository and
@@ -1041,6 +1048,96 @@ MiSTerStation's side:
   and above the source, with straight and premultiplied alpha
   (`background_frames_match_the_model_nearest_and_bilinear`).
 
+## The sprite layer (ABI 1.6, stage C)
+
+The menu core's stage C (its design notes, section 15, "What
+MiSTerStation must do")[^design]: from ABI 1.6 a sprite layer lies
+between the video and the UI (with `VIDEO_ABOVE_UI`: between the
+background and the UI), up to 64 sprites a frame and 8 a line, each a
+picture in DDR (a **source**) shown at its own position, scale and
+opacity, bilinear, at fractions of a pixel[^abi]. The table points to a
+**sprite block** (`spr_list`, `spr_ctrl`, words `0x018` and `0x01C`,
+reserved and zero before): 64 descriptors laid out as an RGB layer, the
+palette in `ctrl` bits 11:10, then up to four palettes of 256 entries.
+MiSTerStation's side, the first element promoted being the carousel's
+logos while the system view's extras slide over a camera page:
+
+* **The ABI and the model** (`abi.rs`, `abi/model.rs`): the block's
+  fields, the sprite descriptor (`Sprite::pack`, `mst_sprite_pack`), the
+  eight formats (ARGB4444 and the palettized ones added to the RGB
+  layers' five), the row rule (`Sprite::row_fits`: a row plus its first
+  word's offset at most 1,024 bytes), state bits 13 and 14, and for the
+  tests the core's frame of the four layers (`config`, `compose`: the
+  sprites' texels in every format, nearest and bilinear, the span walker
+  `sprite_line`, both layer orders). The fixture holds twelve 32x12
+  frames of the 1.6 model with their state word (see "ABI port and its
+  checks"), and the 1.5 tables drawn by the 1.6 model as before.
+* **When** (`sprite_window`): a core of `0x00010006` or later (status
+  `0x104`, read once) whose clear of the cores' DDR3 ended (state bit
+  11, read until it is), and the camera pages' conditions (two UI pages,
+  the framebuffer keeping the renderer's alpha, no rotation, no video).
+  Before, or on the official menu, the table's words stay zero: the
+  table of ABI 1.5, which a 1.6 core shows exactly as before
+  (`a_1_5_table_on_a_1_6_core_draws_as_before`). The renderer promotes
+  an element only in a frame drawn over a camera page (stage A and B's
+  frames, which keep each pixel's alpha, the UI premultiplied): what lies
+  under the logos is then in the page's layer.
+* **The memory** (`compositor/sprite.rs`): from `0x28000000`, right
+  after the pages' four 16 MiB slots of ABI 1.5, four sprite blocks of 8
+  KiB, then an arena of 16 MiB for the sources, mapped at the first
+  source (17 MiB of device memory, no RAM). A frame's sprites go to a
+  block no table the core may still read points to (not the last one
+  written, and the core applied the table after the last one that did,
+  as the video's buffers retire); a frame showing the same sprites as the
+  last table keeps its block (nothing written, no table). Sources are
+  written once, on the renderer's thread (`DeviceMap::copy_from`, 64-byte
+  aligned); their memory comes back when the renderer lets them go, or,
+  the arena full, least recently used first, once no table the core may
+  read shows them. Up to four palettes a frame are copied into the
+  block with it.
+* **The sources** (`software/sprite.rs`, `sprite/quantize.rs`): a
+  candidate's source commands (the logo drawn at scale 1, opacity 255,
+  its corner 4 pixels in) are drawn once over transparent black keeping
+  each pixel's alpha (`rasterize_keep`), cut to their opaque part with one
+  transparent pixel kept around it, and turned into the core's format:
+  an exact palette when they hold at most 255 colours besides
+  transparent black, else a median cut to 255 premultiplied entries or
+  ARGB4444, whichever has the smaller squared error against the pixels
+  as the core decodes them; ARGB4444's transparent pixels take an opaque
+  neighbour's colour (the core interpolates the straight colour). Rows
+  are packed with a stride rounded up to 8 bytes. A source is made once
+  its commands held for two frames, one a frame, at most a quarter of a
+  1080p screen; it is kept while the candidate's commands are the same
+  (an image loading changes them: another source), up to 32 of them, and
+  let go (its textures with it) four frames after the last candidate.
+* **Each frame** (`SoftwareBackend::sprite_frame`): the candidates in
+  the frame's order; one is shown when its source is held, nothing left
+  in the frame under it intersects it (commands that draw nothing, such
+  as a carousel band of alpha 0, do not count; a translucent band does:
+  the logos then stay in the frame), no sprite already taken overlaps it,
+  and the frame stays within 8 sprites a line, 4 palettes and 64
+  sprites. Its output pixels are those whose centre lies in the source,
+  each sampled bilinearly at its centre (`place`: 16.16 positions and
+  steps, the clip and the screen by `dst_*` and `offs_*`, the UI's window
+  and whole scale applied); a source wider than a row (1,016 palettized
+  pixels, 504 in ARGB4444) is several pieces side by side, each with its
+  next piece's first column for the bilinear seam. The sprites go to the
+  table by increasing `dst_x` (they never overlap: each span starts at
+  its `dst_x`), and the candidates' commands leave the frame
+  (`DisplayList::take_ranges`); anything refused stays in the frame,
+  drawn as before. The frames that end a motion (no page under them)
+  draw the logos in software, exactly; a capture puts them back and
+  draws the whole frame.
+* **What the core says**: state bits 13 and 14 (a block or a sprite
+  left out: a bug here) are logged once a compositor; the underrun lines
+  of each run of frames with sprites are logged when it ends.
+* **Visible differences**: during the motion only, the logos at
+  fractions of a pixel (bilinear, where ES rounds each frame's
+  translation) and scaled from the largest one (bilinear instead of the
+  software's mip levels), their colours through a palette or ARGB4444;
+  the filtering and rounding the owner accepted for what the FPGA
+  composes (CLAUDE.md, 2026-11-27).
+
 ## Free when unused
 
 * ES-replacement mode: `is_mister` is false, nothing is detected; per
@@ -1081,6 +1178,18 @@ MiSTerStation's side:
   rows of 3,840 pixels, 1.1 MB), freed when it is whole; once the pages
   of both moves are held, a still screen opens no group and asks for no
   frame.
+* The sprite layer (ABI 1.6): per frame the backend asks the surface
+  for its window (on the menu core: the compositor's lock and a cached
+  answer; nothing on the official menu or in ES-replacement mode), and
+  the views mark no candidate when it says no. Nothing mapped, allocated
+  or read before the first source; then 17 MiB of device memory (no
+  RAM) mapped while the compositor is, a palette (1 KiB) and the
+  commands of each source kept (32 at most, let go four frames after the
+  last candidate), and while a source is made its picture (4 bytes a
+  pixel, at most 2 MB) and its colours. Per frame with sprites: one
+  status read, the block's descriptors and palettes (at most 8 KiB
+  through `/dev/mem`), no allocation once warm
+  (`page_frames_allocate_nothing` with a sprite).
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
   key, 4 bytes per pixel, plus one pixel per column left of it,
@@ -1099,6 +1208,7 @@ MiSTerStation's side:
 | Core detected, no video | a 4 KiB mapping; per frame a mutex lock and a 256-byte comparison; no write |
 | Two UI pages (measured) | per acquisition: one more mode write (`res_count` + 1), Main's MiSTer.ini read for `direct_video`, a marker file in `/tmp`, both pages cleared (two 8.3 MB write-combined fills, about 11 ms) and the whole frame copied into each once; after a command that is not a core: one mode write each way (no new acquisition); per poll (once a second) one `res_count` read; per presented frame: one status read (uncached), the table (one per frame instead of none), the copy of this frame's and the last frame's rectangles instead of this frame's (a carousel frame copies the whole screen either way: 13 ms); 8 MB more of the reserved FPGA memory, no RAM; no thread, no timer. Saves the vertical-blank wait of every frame: 13-15 ms per 1080p carousel frame, 3-10 ms per list frame |
 | A table | 64 uncached word writes, about 3 us |
+| Sprites (ABI 1.6, estimated, to measure) | a source: drawn over transparent black and quantized once (a 480x270 logo: about 0.5 MB of pixels, a few milliseconds on the A9, to measure), written through `/dev/mem` (130 KB palettized: about 1.3 ms at 98 MB/s), one a frame; per frame with sprites: one status read, at most 8 KiB of block written (about 80 us), the candidates' source commands recorded a second time (a few commands a logo), the checks (a few hundred rectangle tests); saved per frame: the logos' drawing and copy in the frames over a page (at 1080p each logo about 480x270 pixels drawn bilinearly, to measure); the core reads the sprites with what its two ports leave (its design: 29 MB/s for a carousel of five logos) |
 | Bands copied into the hidden page, streamed whole-screen frames (S1, estimated) | per drawn frame one status read more (`PageFlip::ready`, uncached) before the drawing; the copy shared by the two threads and read from the L2 cache (a 1080p frame's 13 ms serial copy: 4.3 to 8.6 ms less on the frame, to measure with probe M2); a whole-screen frame after another one written to the page only (2 x 192 KB of band buffers, no write of the 8.3 MB frame), its last translucent full-width layer applied while copying; no thread, no reserved memory |
 | Half-size motion frames (P1080-6, estimated) | per frame in motion a quarter of the pixels drawn and copied (a carousel frame's 13 ms copy becomes about 3 ms), the list copied with halved coordinates into a reused arena; 2 MB of RAM (the half-size buffer) plus the halved list while the motion lasts and four frames after, no mip level built (no texture memory); one whole 1080p repaint when it stops; no reserved memory, no FPGA change |
 | Quality ladder while the screen moves (Q1, Q2, estimated) | the motion frames at the best rung that fits two refreshes (native, nearest texels for the moving quads, half along the motion axis, 960x540); at 960x1080 half the pixels drawn and copied, 4 MB of RAM instead of 2 while the motion lasts; one flag per command at Q1 and Q2; the frame times from the pacing; no FPGA change |
@@ -1242,6 +1352,43 @@ built from this change, the 1080p sweep home (carbon), the webcam:
 7. Clean up: `misterstation.sh --stop`, `mstctl wipe`, `mstctl clear`,
    MiSTerStation restarted as found (the pages lie in the cores' DDR3:
    the next load of the core clears them).
+
+### The sprite layer, ABI 1.6 (to run)
+
+With the core of stage C (`menu.rbf` MD5
+`8df1a9e9a9c45326ca04af5fe930fe71`, the core's design notes, section 15)
+copied to `/media/fat/misterstation/misterstation-menu.rbf`, MiSTerStation
+built from this change, the 1080p sweep home (carbon, then a theme
+whose carousel has no band, `<color>00000000</color>`), the webcam:
+
+1. **The core**: `mstctl status` prints version `0x00010006`, the
+   clears done, "sprites: block ok, none left out", 0 underruns.
+2. **At rest nothing changes**: `devmem 0x21800018` and `0x2180001C`
+   read 0 (the 1.5 table); the home is the official menu's picture.
+3. **A carousel slide** (Right once, the theme without a band): the log
+   gives `sprite source N (WxH PPal8|Argb4444, B bytes) made in U us`
+   (record U for each logo: the quantizer's cost on the A9), then
+   `K elements shown as sprites under the frame`, then `F frames with
+   sprites, then the whole frame` and `sprites shown in F frames, L
+   underrun lines meanwhile` (L must be 0). During the slide `devmem
+   0x21800018` reads `0x28000000` + a multiple of `0x2000`, `0x2180001C`
+   the count (bits 6:0) and palettes (bits 10:8). The webcam: the logos
+   glide and grow without one-pixel steps or flicker, no hole where a
+   logo was; the slide's last frame does not jump (the logos drawn in
+   software again).
+4. **Carbon** (a translucent band under the logos): the logos stay in
+   the frame (no `shown as sprites` line): the band lies under them in
+   the UI. Record it as the gap it is (below).
+5. **Frame times**: `perf_stats` or the pacing's log over ten slides,
+   with and without the sprite layer (the 1.5 bitstream): the frames
+   over the page should draw less (the logos' pixels); record both.
+6. **Underruns and audio**: `mstctl status` before and after ten slides
+   and a held key: 0 more underrun lines; the 440 Hz tone test for 60 s
+   while the carousel is driven: no drop.
+7. **The fallbacks**: with the 1.5 bitstream, the same slides show no
+   sprite (`0x21800018` 0) and look as on stage B.
+8. Clean up: `misterstation.sh --stop`, `mstctl wipe`, `mstctl clear`,
+   MiSTerStation restarted as found.
 
 ### Automatic load (to run)
 
@@ -1532,49 +1679,33 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
   the bottom image's pictures, which use the video layer) and the
   renderer leaves out a group with a video key. Relaxing both on 1.5 is
   a follow-up. The board has not run the 1.5 pages yet (below).
-* **The sprite layer of ABI 1.6** (the core's design notes, section 15,
-  "What MiSTerStation must do"[^design]), not started; what using it
-  would need:
-  * the version: sprites only from `0x00010006` (status `0x104`), stage
-    B's path kept before (a 1.5 table draws as before on 1.6);
-  * the sprite blocks: 4 KiB of descriptors (64 of 64 bytes, laid out as
-    an RGB layer, with `PAL` and the formats ARGB4444, PAL8, PAL8
-    premultiplied) and up to four 1 KiB palettes, in the cores' DDR3
-    after the pages' slots (from `0x28000000`), once the clear is done
-    (state bit 11); two blocks or more used in turn, the table's
-    `spr_list` and `spr_ctrl` (0x018, 0x01C) pointing at the new one
-    under the sequence lock, the old one reused once `applied seq`
-    passed the table that read it (as the video ring);
-  * the sources: each promoted element (a carousel logo, the info bar, a
-    storyboard's element) rendered once at the largest scale it takes,
-    over transparent black, palettized (`FMT` 7, premultiplied entries
-    from a one-pass alpha) or ARGB4444 when 256 colours do not do; rows
-    of at most 1 KiB, the stride rounded up to 8 bytes (rows merge into
-    bursts), wider elements as several sprites side by side; a
-    quantizer and its palettes are new code (none exists in the
-    renderer);
-  * each frame: the sprites sorted by increasing `dst_x`, at most 8 on
-    any output line (the core keeps the first 8 in list order),
-    overlapping sprites only where the later one may cut the earlier
-    one (otherwise drawn in the UI), each with its scale (`step_x`,
-    `step_y`), sub-pixel position and clip (`offs_*`, `dst_*`),
-    `OPACITY` and `BILINEAR`; the layer lies right under the UI, over
-    the video (with `VIDEO_ABOVE_UI` under the UI and the video);
-  * the renderer: promotion of animated components (the carousel's
-    logos, Batocera's translate, scale and opacity storyboards, panel
-    fades) out of the frame's list, as the camera groups are taken out
-    of it today, the frames drawn without them over transparent black,
-    captures drawn back whole in software;
-  * the port of the model and the fixture: the sprite block's packing
-    (`mst_sprite_pack`), the new formats and the palettes, the span
-    walker and its rules (`sprite_line`), the order of the four layers,
-    for the software path that draws the same frames on the official
-    menu core and for the tests; state bits 13 and 14 (a block or a
-    sprite left out) and the underrun counter (late spans) read in the
-    tests and logged;
-  * its costs: the sources' memory (device memory), the quantizer's CPU
-    time per promoted element, measured on the DE10-Nano before it is
-    turned on, and free when unused as the pages are.
+* **The sprite layer of ABI 1.6** (see "The sprite layer"): the
+  carousel's logos over a camera page are done, not tested on the board
+  (below). Not done yet:
+  * a **translucent carousel band** under the logos (ES's default
+    `color` `FFFFFFD8`, carbon's band) keeps them in the frame: the band
+    lies under them in the UI. The way out is the associativity of
+    "over": each logo's source drawn over the band's colour and the band
+    drawn in the frame with holes where the sprites are; to do with the
+    band's edges inside a logo's rectangle handled;
+  * frames **without a page** (ES's default `fade` transition, the
+    carousel at rest with a moving logo): the frame is opaque, so
+    nothing can lie under it; a frame drawn over transparent black when
+    sprites show and nothing else lies under them is the next step;
+  * sources made **ahead**, at rest, in the frames that present nothing
+    (as the pages drawn ahead): today one source a frame is made while
+    the carousel moves, the first frames of a motion drawing the logos in
+    software;
+  * Batocera's **storyboards** (translate, scale, opacity) and **panel
+    fades**, the info bar: the same candidates (`renderer::begin_sprite`)
+    in their components, the rules unchanged;
+  * the carousel's **wheels** (a rotation: stage D's affine sprites) and
+    logos under a parent transform that scales;
+  * the PC's simulated layer (`perf-stats`) does not draw sprites: the
+    census counts the logos as drawn;
+  * the **board's numbers**: the sources' time on the A9, the frames'
+    time with and without the logos, the underruns with sprites and a
+    video.
 * The video layer's opacity register is used only for a moving
   background's own alpha (prototype P); a video's fades go through the
   UI's alpha, which also covers the fade from black the register cannot
