@@ -920,6 +920,37 @@ fn rasterize_area_into(
     }
 }
 
+/// Draws the commands of `list` over a `w` x `h` picture of transparent
+/// black, keeping each pixel's alpha (premultiplied `0xAARRGGBB`, the
+/// pixels of a frame drawn over a hardware layer): a sprite's source
+/// (MiSTer's menu core, see `sprite`), its commands recorded with the
+/// picture's corner at the screen's origin.
+pub fn rasterize_keep(list: &DisplayList, w: i32, h: i32) -> Vec<u32> {
+    let (w, h) = (w.max(0), h.max(0));
+    let mut buf = vec![0u32; (w * h) as usize];
+    if buf.is_empty() {
+        return buf;
+    }
+    let area = Rect::new(0, 0, w, h);
+    let mut t = Target {
+        keep: true,
+        ..Target::new(&mut buf, w)
+    };
+    let mut cols = Columns::default();
+    for (cmd, verts) in list.iter() {
+        let clip = cmd.clip.intersect(&area);
+        if clip.is_empty() || cmd.bounds.intersect(&clip).is_empty() {
+            continue;
+        }
+        if let Some(tex) = &cmd.texture {
+            tex.ensure_texels();
+        }
+        prepare(cmd, verts, clip);
+        draw(&mut t, clip, cmd, verts, &mut cols);
+    }
+    buf
+}
+
 /// What a band's repaint of a dirty rectangle does with the layer cache
 /// ([`LayerCache`]): the first `n` commands of the list are the cached
 /// layers.
