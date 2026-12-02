@@ -140,6 +140,47 @@ impl SpriteState {
     fn find(&self, id: u64) -> Option<usize> {
         self.sources.iter().position(|s| s.id == id && !s.dropped)
     }
+
+    /// The descriptors of `sprites` (see [`show_sprites`]) into `words`,
+    /// the palettized sources they use into `palettes`; the number of
+    /// palettes, `None` when one cannot be shown (a source no longer held
+    /// or of another format, a row the core would not take, too many
+    /// palettes).
+    fn pack(
+        &self,
+        sprites: &[(u64, Sprite)],
+        words: &mut [[u32; abi::SPR_WORDS]; abi::SPR_MAX],
+        palettes: &mut [u64; abi::SPR_PAL_MAX],
+    ) -> Option<usize> {
+        let mut npal = 0;
+        for (i, (id, s)) in sprites.iter().enumerate() {
+            let src = &self.sources[self.find(*id)?];
+            let mut s = *s;
+            if s.base >= src.bytes || s.fmt != src.format {
+                return None;
+            }
+            s.base += SPRITES_ADDR + ARENA_OFF + src.offset;
+            // (a row the core's row cache would not take: it would leave
+            // the sprite out, state bit 14)
+            if !s.row_fits() {
+                return None;
+            }
+            if src.format.palettized() {
+                let p = match palettes[..npal].iter().position(|&p| p == *id) {
+                    Some(p) => p,
+                    None if npal < abi::SPR_PAL_MAX => {
+                        palettes[npal] = *id;
+                        npal += 1;
+                        npal - 1
+                    }
+                    None => return None,
+                };
+                s.pal = u32::try_from(p).unwrap_or(0);
+            }
+            words[i] = s.pack();
+        }
+        Some(npal)
+    }
 }
 
 /// Whether table `seq` (and those after it) no longer read what the
@@ -331,36 +372,9 @@ pub fn show_sprites(sprites: &[(u64, Sprite)]) -> bool {
     diagnose(&mut st.sprites, &status);
     let mut words = [[0u32; abi::SPR_WORDS]; abi::SPR_MAX];
     let mut palettes = [0u64; abi::SPR_PAL_MAX];
-    let mut npal = 0;
-    for (i, (id, s)) in sprites.iter().enumerate() {
-        let Some(k) = st.sprites.find(*id) else {
-            return false;
-        };
-        let src = &st.sprites.sources[k];
-        let mut s = *s;
-        if s.base >= src.bytes || s.fmt != src.format {
-            return false;
-        }
-        s.base += SPRITES_ADDR + ARENA_OFF + src.offset;
-        // (a row the core's row cache would not take: it would leave the
-        // sprite out, state bit 14)
-        if !s.row_fits() {
-            return false;
-        }
-        if src.format.palettized() {
-            let p = match palettes[..npal].iter().position(|&p| p == *id) {
-                Some(p) => p,
-                None if npal < abi::SPR_PAL_MAX => {
-                    palettes[npal] = *id;
-                    npal += 1;
-                    npal - 1
-                }
-                None => return false,
-            };
-            s.pal = u32::try_from(p).unwrap_or(0);
-        }
-        words[i] = s.pack();
-    }
+    let Some(npal) = st.sprites.pack(sprites, &mut words, &mut palettes) else {
+        return false;
+    };
     let count = u32::try_from(sprites.len()).unwrap_or(0);
     let npal32 = u32::try_from(npal).unwrap_or(0);
     // the same sprites as the last table: its block
