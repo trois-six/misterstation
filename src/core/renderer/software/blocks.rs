@@ -87,6 +87,17 @@ fn take(len: usize) -> Option<AnonMap> {
     })
 }
 
+/// Makes room in the pool for all its blocks (the frame asking the helper
+/// thread for one, `SoftwareBackend::warm_blocks`): the block it hands
+/// back takes no allocation in whatever frame it lands, and the pool's
+/// room is made once, kept by [`clear`] and [`expire`].
+pub(super) fn reserve() {
+    with_pool(|p| {
+        let room = MAX_BLOCKS.saturating_sub(p.free.len());
+        p.free.reserve_exact(room);
+    });
+}
+
 /// Gives `map` to the pool (unmapped if it does not fit).
 pub(super) fn give(map: AnonMap) {
     let len = map.len();

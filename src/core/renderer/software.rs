@@ -1773,6 +1773,7 @@ impl Helper {
     /// pool ([`blocks`]) when it has no job; returns at once.
     fn warm(&mut self, pixels: usize) {
         if pixels != 0 {
+            blocks::reserve();
             self.lock().warm = Warm::Asked(pixels);
         }
         self.shared.cv.notify_all();
