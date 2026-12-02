@@ -1749,6 +1749,10 @@ impl Helper {
             .name("renderer".to_owned())
             .stack_size(256 * 1024)
             .spawn(move || helper_main(&theirs));
+        #[cfg(all(test, feature = "perf-stats"))]
+        if thread.is_ok() {
+            HELPERS[0].fetch_add(1, Ordering::SeqCst);
+        }
         match thread {
             Ok(thread) => Some(Self {
                 shared,
@@ -1859,7 +1863,23 @@ impl Drop for Helper {
 }
 
 /// The helper thread: waits for a job, draws bands of it, says it is done.
+/// Helper threads spawned and started (the allocation tests wait for every
+/// spawned one to run: a thread's start allocates, on that thread, at a
+/// time the system picks).
+#[cfg(all(test, feature = "perf-stats"))]
+static HELPERS: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+
+/// Waits until every helper thread spawned has started (see [`HELPERS`]).
+#[cfg(all(test, feature = "perf-stats"))]
+pub(crate) fn wait_helpers_started() {
+    while HELPERS[1].load(Ordering::SeqCst) < HELPERS[0].load(Ordering::SeqCst) {
+        std::thread::yield_now();
+    }
+}
+
 fn helper_main(shared: &HelperShared) {
+    #[cfg(all(test, feature = "perf-stats"))]
+    HELPERS[1].fetch_add(1, Ordering::SeqCst);
     let mut cols = Columns::default();
     let lock = || {
         shared
@@ -8943,6 +8963,7 @@ mod allocations {
         for i in 0..20 {
             frame(i);
         }
+        wait_helpers_started();
         let before = crate::core::perf_stats::heap().0;
         for i in 20..80 {
             frame(i);
@@ -9033,6 +9054,7 @@ mod allocations {
         for i in 0..10 {
             frame(&mut backend, i);
         }
+        wait_helpers_started();
         let before = crate::core::perf_stats::heap().0;
         for i in 10..40 {
             frame(&mut backend, i);
@@ -9061,6 +9083,7 @@ mod allocations {
             for i in 0..10 {
                 frame(&mut backend, i);
             }
+            wait_helpers_started();
             let before = crate::core::perf_stats::heap().0;
             for i in 10..40 {
                 frame(&mut backend, i);

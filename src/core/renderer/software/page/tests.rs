@@ -808,6 +808,7 @@ fn page_frames_allocate_nothing_on(screen: &Screen) {
         screen.shown.borrow_mut().placement = None;
     }
     assert_eq!(screen.shown.borrow().uploads, 1);
+    crate::core::renderer::software::wait_helpers_started();
     let before = crate::core::perf_stats::heap().0;
     for i in 10..40 {
         frame(&scene, cam(i), true, false, OVER);
