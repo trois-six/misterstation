@@ -311,6 +311,10 @@ fn what_cannot_be_shown_is_refused() {
     other.base = 0;
     other.fmt = SpriteFormat::Argb4444;
     assert!(!show_sprites(&[(1, other)]));
+    // a row the core's row cache would not take
+    let mut wide = at(&sources[0], 0, 0);
+    wide.src_w = 1025;
+    assert!(!show_sprites(&[(1, wide)]));
     // none, or too many
     assert!(!show_sprites(&[]));
     let many = vec![(1, at(&sources[0], 0, 0)); abi::SPR_MAX + 1];

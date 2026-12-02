@@ -342,6 +342,11 @@ pub fn show_sprites(sprites: &[(u64, Sprite)]) -> bool {
             return false;
         }
         s.base += SPRITES_ADDR + ARENA_OFF + src.offset;
+        // (a row the core's row cache would not take: it would leave the
+        // sprite out, state bit 14)
+        if !s.row_fits() {
+            return false;
+        }
         if src.format.palettized() {
             let p = match palettes[..npal].iter().position(|&p| p == *id) {
                 Some(p) => p,

@@ -29,6 +29,12 @@ impl RgbFormat {
 }
 
 impl SpriteFormat {
+    /// The colour is premultiplied by the alpha (`FMT` 2 and 7).
+    #[must_use]
+    pub fn premultiplied(self) -> bool {
+        matches!(self as u32, 2 | 7)
+    }
+
     /// The format of a sprite's `FMT` field (ABI 1.6: all eight values).
     #[must_use]
     pub fn from_bits(bits: u32) -> Self {

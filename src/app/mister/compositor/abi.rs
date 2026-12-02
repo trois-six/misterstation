@@ -202,12 +202,6 @@ impl SpriteFormat {
         }
     }
 
-    /// The colour is premultiplied by the alpha (`FMT` 2 and 7).
-    #[must_use]
-    pub fn premultiplied(self) -> bool {
-        matches!(self as u32, 2 | 7)
-    }
-
     /// An index into one of the block's palettes (`FMT` 6 and 7).
     #[must_use]
     pub fn palettized(self) -> bool {
