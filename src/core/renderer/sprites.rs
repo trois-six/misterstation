@@ -101,7 +101,47 @@ impl SpriteFrame<'_> {
     }
 }
 
+/// A frame's candidates and sources, moved out of the renderer's state
+/// while the backend draws the frame (no allocation moves).
+pub(super) struct Taken {
+    cands: Vec<Candidate>,
+    lists: [DisplayList; 2],
+    prev: Vec<(u64, Range<usize>)>,
+    cur: usize,
+}
+
+impl Taken {
+    /// What the backend gets of them, `dropped` commands having left the
+    /// frame's head.
+    pub(super) fn frame(&self, dropped: usize) -> SpriteFrame<'_> {
+        SpriteFrame {
+            cands: &self.cands,
+            sources: &self.lists[self.cur],
+            prev_sources: &self.lists[self.cur ^ 1],
+            prev: &self.prev,
+            dropped,
+        }
+    }
+}
+
 impl Recorder {
+    /// The frame's candidates and sources, when it has candidates.
+    pub(super) fn take(&mut self) -> Option<Taken> {
+        (!self.cands.is_empty()).then(|| Taken {
+            cands: std::mem::take(&mut self.cands),
+            lists: std::mem::take(&mut self.lists),
+            prev: std::mem::take(&mut self.prev),
+            cur: self.cur,
+        })
+    }
+
+    /// Gives back what [`take`](Self::take) took (their allocations kept).
+    pub(super) fn put_back(&mut self, t: Taken) {
+        self.cands = t.cands;
+        self.lists = t.lists;
+        self.prev = t.prev;
+    }
+
     /// Whether a candidate is open.
     pub(super) fn open(&self) -> bool {
         self.open.is_some()

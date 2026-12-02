@@ -83,9 +83,11 @@ fn exact(px: &[u32]) -> Option<Quantized> {
                     return None;
                 }
                 keys[slot] = p;
-                vals[slot] = n as u8;
+                // (n is at most 255 here)
+                let index = u8::try_from(n).unwrap_or(0);
+                vals[slot] = index;
                 palette[n] = p;
-                *out = n as u8;
+                *out = index;
                 n += 1;
                 break;
             }
@@ -138,7 +140,7 @@ impl Bin {
 /// The median cut (see the module docs): the indices, the palette, and
 /// the squared error summed over the pixels and their four channels.
 fn median_cut(px: &[u32]) -> (Vec<u8>, Box<[u32; 256]>, u64) {
-    let mut list: Vec<u32> = (0..px.len() as u32)
+    let mut list: Vec<u32> = (0..u32::try_from(px.len()).unwrap_or(u32::MAX))
         .filter(|&i| px[i as usize] != 0)
         .collect();
     let mut bins = Vec::with_capacity(255);
@@ -174,15 +176,15 @@ fn median_cut(px: &[u32]) -> (Vec<u8>, Box<[u32; 256]>, u64) {
                 *s += u64::from(ch(p, c));
             }
         }
-        let mean = sum.map(|s| ((s + n / 2) / n) as u32);
+        let mean = sum.map(|s| u32::try_from((s + n / 2) / n).unwrap_or(255));
         let entry = mean[3] << 24 | mean[2] << 16 | mean[1] << 8 | mean[0];
         palette[k + 1] = entry;
         for &i in &list[b.start..b.end] {
             let p = px[i as usize];
-            indices[i as usize] = (k + 1) as u8;
+            indices[i as usize] = u8::try_from(k + 1).unwrap_or(0);
             for (c, &m) in mean.iter().enumerate() {
                 let d = i64::from(ch(p, c)) - i64::from(m);
-                err += (d * d) as u64;
+                err += d.unsigned_abs().pow(2);
             }
         }
     }
@@ -212,12 +214,12 @@ fn to_4444(p: u32) -> [u32; 4] {
 fn argb4444_error(px: &[u32]) -> u64 {
     let mut err = 0u64;
     for &p in px {
-        let [a, r, g, b] = to_4444(p).map(|v| v * 17);
-        let pm = |c: u32| (c * a + 127) / 255;
-        let shown = [pm(b), pm(g), pm(r), a];
-        for (c, &s) in shown.iter().enumerate() {
-            let d = i64::from(ch(p, c)) - i64::from(s);
-            err += (d * d) as u64;
+        let [alpha, red, green, blue] = to_4444(p).map(|v| v * 17);
+        let pm = |v: u32| (v * alpha + 127) / 255;
+        let shown = [pm(blue), pm(green), pm(red), alpha];
+        for (c, &v) in shown.iter().enumerate() {
+            let d = i64::from(ch(p, c)) - i64::from(v);
+            err += d.unsigned_abs().pow(2);
         }
     }
     err

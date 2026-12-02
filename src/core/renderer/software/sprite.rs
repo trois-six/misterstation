@@ -157,6 +157,10 @@ pub struct Placement {
 /// sampled bilinearly at its centre (16.16 positions: the layer moves by
 /// fractions of a pixel).
 #[must_use]
+#[allow(
+    clippy::many_single_char_names,
+    reason = "the positions' formulas: the output's x, y, the scale s, the window's k"
+)]
 pub fn place(
     source: (u32, u32, u32, SpriteFormat),
     p: &Placement,
@@ -199,9 +203,10 @@ pub fn place(
     let fx = |v: f64| (v * 65536.0).round() as i32;
     let step = u32::try_from(fx(1.0 / s)).ok()?;
     let offs_y = fx((f64::from(y0) + 0.5 - oy) / s - 0.5);
-    let piece = match format {
-        SpriteFormat::Argb4444 => PIECE_4444,
-        _ => PIECE_PAL8,
+    let piece = if format == SpriteFormat::Argb4444 {
+        PIECE_4444
+    } else {
+        PIECE_PAL8
     };
     let n = |v: i32| u32::try_from(v).unwrap_or(0);
     let mut col = 0;
@@ -309,7 +314,100 @@ fn same_range(la: &DisplayList, a: Range<usize>, lb: &DisplayList, b: Range<usiz
 fn invisible(list: &DisplayList, cmd: &ListCmd) -> bool {
     cmd.texture.is_none()
         && (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
-        && list.verts(cmd).iter().all(|v| v.col & 0xFF == 0)
+        && list.verts(cmd).iter().all(|v| v.col.to_le_bytes()[0] == 0)
+}
+
+/// Whether a command of `list` before `start` that stays in the frame
+/// (not in `ranges`, the candidates already taken out) draws something
+/// over `r`.
+fn under(
+    list: &DisplayList,
+    ranges: &[Range<usize>],
+    start: usize,
+    r: OutRect,
+    win: SpriteWindow,
+) -> bool {
+    let mut next = 0;
+    (0..start).any(|k| {
+        while ranges.get(next).is_some_and(|q| q.end <= k) {
+            next += 1;
+        }
+        if ranges.get(next).is_some_and(|q| q.contains(&k)) {
+            return false;
+        }
+        let cmd = &list.cmds()[k];
+        !invisible(list, cmd) && on_output(cmd.bounds.intersect(&cmd.clip), win).overlaps(&r)
+    })
+}
+
+/// The most sprites `taken` lay on a line of `r` (the count only grows
+/// where a sprite starts: `r`'s first row, and the first rows of the
+/// others inside it).
+fn on_a_line(taken: &[(OutRect, usize)], r: OutRect) -> usize {
+    let starts = std::iter::once(r.y0).chain(
+        taken
+            .iter()
+            .map(|(t, _)| t.y0)
+            .filter(|&y| y > r.y0 && y < r.y1),
+    );
+    starts
+        .map(|y| {
+            taken
+                .iter()
+                .filter(|(t, _)| t.y0 <= y && y < t.y1)
+                .map(|&(_, n)| n)
+                .sum::<usize>()
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+impl Sprites {
+    /// The source of candidate `c` this frame: the one held for its key
+    /// when it was drawn from the same commands (one of another content
+    /// is let go), else a new one once its commands held since the
+    /// previous frame (`made`: the sources made this frame, at most
+    /// [`MAKE_PER_FRAME`]); its index in `held`.
+    fn source_of(
+        &mut self,
+        surface: &mut dyn Surface,
+        c: &Candidate,
+        f: &SpriteFrame<'_>,
+        made: &mut u32,
+    ) -> Option<usize> {
+        let key = c.spec.key;
+        let content = |h: &Held| {
+            same_range(
+                &h.content,
+                0..h.content.cmds().len(),
+                f.sources,
+                c.source.clone(),
+            )
+        };
+        if let Some(i) = self.held.iter().position(|h| h.key == key && content(h)) {
+            return Some(i);
+        }
+        if let Some(old) = self.held.iter().position(|h| h.key == key) {
+            let old = self.held.remove(old);
+            surface.drop_sprite_source(old.id);
+        }
+        let stable = f
+            .prev_source(key)
+            .is_some_and(|r| same_range(f.prev_sources, r, f.sources, c.source.clone()));
+        if !stable || *made >= MAKE_PER_FRAME {
+            return None;
+        }
+        *made += 1;
+        let h = make_held(surface, &mut self.made, c, f.sources)?;
+        if self.held.len() >= MAX_HELD
+            && let Some(oldest) = (0..self.held.len()).min_by_key(|&i| self.held[i].used)
+        {
+            let old = self.held.remove(oldest);
+            surface.drop_sprite_source(old.id);
+        }
+        self.held.push(h);
+        Some(self.held.len() - 1)
+    }
 }
 
 /// `r` (framebuffer pixels) on the output of `win`.
@@ -383,48 +481,13 @@ impl SoftwareBackend {
             if start >= end || end > list.cmds().len() {
                 continue;
             }
-            let key = c.spec.key;
-            let found = s.held.iter().position(|h| {
-                h.key == key
-                    && same_range(
-                        &h.content,
-                        0..h.content.cmds().len(),
-                        f.sources,
-                        c.source.clone(),
-                    )
-            });
-            let i = match found {
-                Some(i) => i,
-                None => {
-                    if let Some(old) = s.held.iter().position(|h| h.key == key) {
-                        let old = s.held.remove(old);
-                        self.surface.drop_sprite_source(old.id);
-                    }
-                    // a source once its commands held for two frames
-                    let stable = f.prev_source(key).is_some_and(|r| {
-                        same_range(f.prev_sources, r, f.sources, c.source.clone())
-                    });
-                    if !stable || made >= MAKE_PER_FRAME {
-                        continue;
-                    }
-                    made += 1;
-                    let Some(h) = make_held(&mut *self.surface, &mut s.made, c, f.sources) else {
-                        continue;
-                    };
-                    if s.held.len() >= MAX_HELD
-                        && let Some(oldest) = (0..s.held.len()).min_by_key(|&i| s.held[i].used)
-                    {
-                        let old = s.held.remove(oldest);
-                        self.surface.drop_sprite_source(old.id);
-                    }
-                    s.held.push(h);
-                    s.held.len() - 1
-                }
+            let Some(i) = s.source_of(&mut *self.surface, c, f, &mut made) else {
+                continue;
             };
             s.clock += 1;
             s.held[i].used = s.clock;
             let h = &s.held[i];
-            let p = Placement {
+            let placement = Placement {
                 x: f64::from(c.spec.x) + f64::from(c.spec.scale) * f64::from(h.at.0),
                 y: f64::from(c.spec.y) + f64::from(c.spec.scale) * f64::from(h.at.1),
                 scale: f64::from(c.spec.scale),
@@ -432,43 +495,17 @@ impl SoftwareBackend {
                 opacity: c.spec.opacity,
             };
             s.pieces.clear();
-            let Some(r) = place(h.size, &p, win, &mut s.pieces) else {
+            let Some(rect) = place(h.size, &placement, win, &mut s.pieces) else {
                 continue;
             };
             // nothing of the frame under it (what stays in the frame is
             // drawn over the sprites), no sprite over it
-            let mut next = 0;
-            let under = (0..start).any(|k| {
-                while s.ranges.get(next).is_some_and(|q| q.end <= k) {
-                    next += 1;
-                }
-                if s.ranges.get(next).is_some_and(|q| q.contains(&k)) {
-                    return false;
-                }
-                let cmd = &list.cmds()[k];
-                !invisible(list, cmd)
-                    && on_output(cmd.bounds.intersect(&cmd.clip), win).overlaps(&r)
-            });
-            if under || s.taken.iter().any(|(t, _)| t.overlaps(&r)) {
+            if under(list, &s.ranges, start, rect, win)
+                || s.taken.iter().any(|(t, _)| t.overlaps(&rect))
+            {
                 continue;
             }
-            // 8 a line: the most at a row of `r` where a sprite starts
-            let starts = std::iter::once(r.y0).chain(
-                s.taken
-                    .iter()
-                    .map(|(t, _)| t.y0)
-                    .filter(|&y| y > r.y0 && y < r.y1),
-            );
-            let line = starts
-                .map(|y| {
-                    s.taken
-                        .iter()
-                        .filter(|(t, _)| t.y0 <= y && y < t.y1)
-                        .map(|&(_, n)| n)
-                        .sum::<usize>()
-                })
-                .max()
-                .unwrap_or(0);
+            let line = on_a_line(&s.taken, rect);
             let pal = h.size.3.palettized();
             let new_pal = pal && !palettes[..npal].contains(&h.id);
             if line + s.pieces.len() > abi::SPR_LINE_MAX
@@ -482,8 +519,8 @@ impl SoftwareBackend {
                 npal += 1;
             }
             let id = h.id;
-            s.shown.extend(s.pieces.iter().map(|&p| (id, p)));
-            s.taken.push((r, s.pieces.len()));
+            s.shown.extend(s.pieces.iter().map(|&piece| (id, piece)));
+            s.taken.push((rect, s.pieces.len()));
             s.ranges.push(start..end);
         }
         if s.shown.is_empty() {

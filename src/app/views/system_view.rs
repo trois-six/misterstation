@@ -100,6 +100,8 @@ fn logo_sprite(
     index: usize,
     opacity: u8,
 ) -> Option<(renderer::SpriteSpec, Transform)> {
+    // (the matrix's entries as set: exact values, not computed ones)
+    #[allow(clippy::float_cmp)]
     let moves_only = |t: &Transform, scale: f32| {
         let m = &t.m;
         m[1] == 0.0 && m[4] == 0.0 && m[0] == scale && m[5] == scale && m[10] == 1.0
@@ -118,15 +120,15 @@ fn logo_sprite(
     let size = comp.get_size();
     let corner = logo_trans.translation() + frame.translation();
     #[allow(clippy::cast_possible_truncation)] // (a logo's size)
-    let side = |v: f32| (v.max(0.0).ceil() + 2.0 * SPRITE_PAD) as i32;
+    let padded = |v: f32| (v.max(0.0).ceil() + 2.0 * SPRITE_PAD) as i32;
     let spec = renderer::SpriteSpec {
         key: index as u64 + 1,
         x: corner.x - scale * SPRITE_PAD,
         y: corner.y - scale * SPRITE_PAD,
         scale,
         opacity,
-        width: side(size.x),
-        height: side(size.y),
+        width: padded(size.x),
+        height: padded(size.y),
     };
     let source =
         Transform::from_translation(Vec3::new(SPRITE_PAD - at_one.x, SPRITE_PAD - at_one.y, 0.0));

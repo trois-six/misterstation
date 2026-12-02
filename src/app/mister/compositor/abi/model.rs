@@ -30,6 +30,7 @@ impl RgbFormat {
 
 impl SpriteFormat {
     /// The format of a sprite's `FMT` field (ABI 1.6: all eight values).
+    #[must_use]
     pub fn from_bits(bits: u32) -> Self {
         match bits & 7 {
             0 => Self::Xrgb8888,
@@ -46,6 +47,7 @@ impl SpriteFormat {
 
 impl Sprite {
     /// `mst_sprite_unpack`.
+    #[must_use]
     pub fn unpack(w: &[u32]) -> Self {
         let l = unpack_rgb(w);
         let c = w[word(L_CTRL)];
@@ -411,13 +413,13 @@ impl Lfb {
             if dst == 0 {
                 0x0FFF_FFFF
             } else {
-                ((u64::from(src) << 16) / u64::from(dst)) as u32 & 0x0FFF_FFFF
+                u32::try_from(((u64::from(src) << 16) / u64::from(dst)) & 0x0FFF_FFFF).unwrap_or(0)
             }
         };
         l.step_x = step(l.src_w, l.dst_w);
         l.step_y = step(l.src_h, l.dst_h);
-        l.offs_x = (l.step_x >> 1) as i32;
-        l.offs_y = (l.step_y >> 1) as i32;
+        l.offs_x = (l.step_x >> 1).cast_signed();
+        l.offs_y = (l.step_y >> 1).cast_signed();
     }
 
     /// `lfb_follow`.
@@ -470,6 +472,11 @@ fn word_at(rd: &dyn Fn(u32) -> u8, a: u32, bytes: u32) -> u32 {
 /// `mst_ref_config` (no previous frame: a torn table shows the official
 /// menu's frame): the configuration the core derives from the table at
 /// `DESC_ADDR` (`rd` reads a byte of DDR) and Main's framebuffer.
+#[allow(
+    clippy::too_many_lines,
+    clippy::cast_possible_truncation,
+    reason = "mst_ref_config ported whole; indices of a 256-byte table and a 4 KiB block"
+)]
 pub fn config(rd: &dyn Fn(u32) -> u8, lfb: &Lfb, fb_shown: bool) -> Config {
     let raw: [u32; DESC_WORDS] = std::array::from_fn(|i| word_at(rd, DESC_ADDR + 4 * i as u32, 4));
     let d = Descriptor::unpack(&raw);
@@ -603,6 +610,7 @@ fn plane_sample(
 }
 
 /// `video_pixel`: the video layer's RGB pixel at output (`x`, `y`).
+#[allow(clippy::many_single_char_names, reason = "the model's names")]
 fn video_pixel(rd: &dyn Fn(u32) -> u8, v: &VideoLayer, x: u32, y: u32) -> [u8; 3] {
     let (n, m) = (x.wrapping_sub(v.dst_x), y.wrapping_sub(v.dst_y));
     let chroma = ((v.src_w + 1) >> 1, (v.src_h + 1) >> 1);
@@ -700,6 +708,7 @@ pub fn sprite_pixel(rd: &dyn Fn(u32) -> u8, cfg: &Config, sp: &Sprite, n: u32, y
 /// starts the next span when that span's `dst_x <= x` (one span a pixel),
 /// which then draws its pixel `n` at `x + n` until its `dst_x + dst_w`; a
 /// span that starts cuts the one before it.
+#[must_use]
 pub fn sprite_line(cfg: &Config, y: u32, w: u32) -> Vec<Option<(usize, u32)>> {
     let spans: Vec<usize> = (0..cfg.spr.len())
         .filter(|&i| cfg.spr_ok[i] && inside(y, cfg.spr[i].dst_y, cfg.spr[i].dst_h))
@@ -729,6 +738,11 @@ pub fn sprite_line(cfg: &Config, y: u32, w: u32) -> Vec<Option<(usize, u32)>> {
 ///
 /// Without a table in use (`cfg.desc_mode` false: the official menu's
 /// frame).
+#[must_use]
+#[allow(
+    clippy::many_single_char_names,
+    reason = "the model's names: the output's w, h, x, y, the layers' v"
+)]
 pub fn compose(rd: &dyn Fn(u32) -> u8, cfg: &Config, w: u32, h: u32) -> Vec<u8> {
     assert!(cfg.desc_mode, "only the table's mode is modelled");
     let [ui, bg] = &cfg.layers;

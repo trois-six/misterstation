@@ -977,9 +977,10 @@ fn rasterize_area_into(
 /// pixels of a frame drawn over a hardware layer): a sprite's source
 /// (MiSTer's menu core, see `sprite`), its commands recorded with the
 /// picture's corner at the screen's origin.
+#[must_use]
 pub fn rasterize_keep(list: &DisplayList, w: i32, h: i32) -> Vec<u32> {
     let (w, h) = (w.max(0), h.max(0));
-    let mut buf = vec![0u32; (w * h) as usize];
+    let mut buf = vec![0u32; usize::try_from(w * h).unwrap_or(0)];
     if buf.is_empty() {
         return buf;
     }

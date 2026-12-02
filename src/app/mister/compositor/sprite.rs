@@ -48,6 +48,7 @@ pub(super) const SPRITES_ADDR: u32 = 0x2800_0000;
 /// The sprite blocks used in turn.
 const BLOCKS: usize = 4;
 /// A block: the descriptors, then the four palettes.
+#[allow(clippy::cast_possible_truncation)] // (4)
 const BLOCK_BYTES: u32 = abi::SPR_PAL_OFF + abi::SPR_PAL_MAX as u32 * abi::SPR_PAL_SIZE;
 /// Where the sources' arena starts in the sprites' memory.
 const ARENA_OFF: u32 = 0x1_0000;
@@ -57,10 +58,12 @@ pub(super) const ARENA_BYTES: u32 = 0x0100_0000;
 /// The sources' alignment (the uncached copy's 16 bytes, a cache line).
 const ALIGN: u32 = 64;
 
+#[allow(clippy::cast_possible_truncation)] // (small constants)
 const _: () = assert!(
     super::page::DDR3_PAGES + super::page::SLOTS as u32 * super::page::DDR3_SLOT_XRGB
         <= SPRITES_ADDR
 );
+#[allow(clippy::cast_possible_truncation)] // (small constants)
 const _: () = assert!(BLOCKS as u32 * BLOCK_BYTES <= ARENA_OFF);
 
 /// A source in the arena.
@@ -349,12 +352,12 @@ pub fn show_sprites(sprites: &[(u64, Sprite)]) -> bool {
                 }
                 None => return false,
             };
-            s.pal = p as u32;
+            s.pal = u32::try_from(p).unwrap_or(0);
         }
         words[i] = s.pack();
     }
-    let count = sprites.len() as u32;
-    let npal32 = npal as u32;
+    let count = u32::try_from(sprites.len()).unwrap_or(0);
+    let npal32 = u32::try_from(npal).unwrap_or(0);
     // the same sprites as the last table: its block
     if let Some(last) = &st.sprites.last
         && last.shown.count == count
@@ -380,7 +383,7 @@ pub fn show_sprites(sprites: &[(u64, Sprite)]) -> bool {
     };
     // the block: the descriptors, then the palettes (16-byte aligned
     // copies through the uncached mapping)
-    let at = (block as u32 * BLOCK_BYTES) as usize;
+    let at = block * BLOCK_BYTES as usize;
     let desc: &[u8] = bytemuck::cast_slice(&words[..sprites.len()]);
     map.copy_from(at, desc);
     for (p, id) in palettes[..npal].iter().enumerate() {
@@ -389,7 +392,7 @@ pub fn show_sprites(sprites: &[(u64, Sprite)]) -> bool {
             .find(*id)
             .and_then(|k| st.sprites.sources[k].palette.as_deref())
         {
-            let pal_at = at + (abi::SPR_PAL_OFF + p as u32 * abi::SPR_PAL_SIZE) as usize;
+            let pal_at = at + abi::SPR_PAL_OFF as usize + p * abi::SPR_PAL_SIZE as usize;
             map.copy_from(pal_at, bytemuck::cast_slice(pal.as_slice()));
         }
     }
@@ -449,7 +452,7 @@ fn diagnose(sp: &mut SpriteState, status: &abi::Status) {
 
 /// The physical address of block `b`.
 fn block_addr(b: usize) -> u32 {
-    SPRITES_ADDR + b as u32 * BLOCK_BYTES
+    SPRITES_ADDR + u32::try_from(b).unwrap_or(0) * BLOCK_BYTES
 }
 
 /// The table's sprite block when this frame shows sprites (the UI then

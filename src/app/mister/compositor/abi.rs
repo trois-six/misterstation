@@ -102,11 +102,13 @@ pub const fn ctrl_opacity(o: u32) -> u32 {
 }
 
 /// `MST_CTRL_PAL(p)`: a sprite's palette (ABI 1.6, `FMT` 6 and 7).
+#[must_use]
 pub const fn ctrl_pal(p: u32) -> u32 {
     (p & 3) << 10
 }
 
 /// `MST_SPR_CTRL(n, npal)`: the table's `spr_ctrl` word (ABI 1.6).
+#[must_use]
 pub const fn spr_ctrl(n: u32, npal: u32) -> u32 {
     (n & 0x7F) | (npal & 7) << 8
 }

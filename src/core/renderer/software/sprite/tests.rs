@@ -1,4 +1,11 @@
-//! The sources: their opaque part, their rows and formats.
+//! The sources: their opaque part, their rows and formats; their
+//! placement on the output; the frames that leave the candidates out.
+
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::many_single_char_names
+)] // (small test sizes and coordinates)
 
 use super::*;
 

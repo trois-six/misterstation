@@ -363,11 +363,8 @@ fn sprite_ddr(name: &str) -> std::collections::BTreeMap<u32, Vec<u8>> {
     mem.insert(SPR_BLOCK, block);
     mem.insert(SPR_SRC, hex_line("mem", "sources"));
     mem.insert(BUF1_ADDR, hex_line("mem", "ui"));
-    for (k, plane) in ["video_y", "video_u", "video_v"].iter().enumerate() {
-        mem.insert(
-            BUF1_ADDR + 0x1000 + 0x100 * k as u32,
-            hex_line("mem", plane),
-        );
+    for (k, plane) in (0u32..).zip(["video_y", "video_u", "video_v"]) {
+        mem.insert(BUF1_ADDR + 0x1000 + 0x100 * k, hex_line("mem", plane));
     }
     mem
 }
@@ -482,9 +479,9 @@ fn sprites_pack_like_the_model() {
         (SpriteFormat::Pal8, 1),
         (SpriteFormat::PPal8, 1),
     ];
-    for (i, (f, bytes)) in formats.into_iter().enumerate() {
-        assert_eq!(f as usize, i);
-        assert_eq!(SpriteFormat::from_bits(i as u32), f);
+    for (i, (f, bytes)) in (0u32..).zip(formats) {
+        assert_eq!(f as u32, i);
+        assert_eq!(SpriteFormat::from_bits(i), f);
         assert_eq!(f.bytes(), bytes);
         assert_eq!(f.premultiplied(), i == 2 || i == 7);
         assert_eq!(f.palettized(), i >= 6);
@@ -563,9 +560,9 @@ fn the_rules_leave_out_the_sprites_the_core_cannot_draw() {
     let row = |fmt, src_w, base, stride| {
         Sprite {
             fmt,
-            src_w,
             base,
             stride,
+            src_w,
             ..Sprite::default()
         }
         .row_fits()

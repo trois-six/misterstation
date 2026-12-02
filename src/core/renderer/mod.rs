@@ -2872,26 +2872,9 @@ pub fn swap_buffers() -> Swap {
     let bottom = backend.background_head(&list, allowed && paged == 0);
     list.drop_head(bottom);
     // MiSTer's menu core: the candidates the FPGA's sprite layer shows
-    // leave the frame (see `sprites`; the vectors move out only when
-    // there are some)
-    let cands = with(|s| {
-        let r = &mut s.sprites;
-        (!r.cands.is_empty()).then(|| {
-            (
-                std::mem::take(&mut r.cands),
-                std::mem::take(&mut r.lists),
-                std::mem::take(&mut r.prev),
-                r.cur,
-            )
-        })
-    });
-    let sprite_frame = cands.as_ref().map(|(cands, lists, prev, cur)| SpriteFrame {
-        cands,
-        sources: &lists[*cur],
-        prev_sources: &lists[*cur ^ 1],
-        prev,
-        dropped: hidden + paged + bottom,
-    });
+    // leave the frame (see `sprites`; moved out only when there are some)
+    let cands = with(|s| s.sprites.take());
+    let sprite_frame = cands.as_ref().map(|c| c.frame(hidden + paged + bottom));
     backend.sprite_frame(&mut list, sprite_frame.as_ref(), allowed);
     backend.render_list(&list, &prev, force);
     let swap = backend.last_swap();
@@ -2918,25 +2901,29 @@ pub fn swap_buffers() -> Swap {
             s.pages.pairs = pairs;
         }
         s.pages.next_frame();
-        if let Some((cands, lists, prev, _)) = cands {
-            s.sprites.cands = cands;
-            s.sprites.lists = lists;
-            s.sprites.prev = prev;
+        if let Some(c) = cands {
+            s.sprites.put_back(c);
         }
         s.sprites.next_frame();
         sync_paging(s);
-        s.clip_stack.clear();
-        s.scissor = scissor_of(None, s.viewport);
-        match s.viewport {
-            None => s.matrix = Transform::IDENTITY,
-            Some(v) => {
-                s.user_matrix = Transform::IDENTITY;
-                s.matrix = v.map_matrix(&Transform::IDENTITY);
-            }
-        }
-        s.texture = None;
+        reset_drawing_state(s);
     });
     swap
+}
+
+/// The next frame starts unclipped, with the identity matrix (inside the
+/// screen margin's, if any) and no texture bound.
+fn reset_drawing_state(s: &mut State) {
+    s.clip_stack.clear();
+    s.scissor = scissor_of(None, s.viewport);
+    match s.viewport {
+        None => s.matrix = Transform::IDENTITY,
+        Some(v) => {
+            s.user_matrix = Transform::IDENTITY;
+            s.matrix = v.map_matrix(&Transform::IDENTITY);
+        }
+    }
+    s.texture = None;
 }
 
 /// Adds a pointwise effect over `rect` (screen pixels, clipped to the

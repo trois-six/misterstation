@@ -2,6 +2,13 @@
 //! version and the clear, the sources in the arena, the blocks used in
 //! turn, the table, and what the core's model reads from them.
 
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::many_single_char_names,
+    clippy::similar_names,
+    clippy::decimal_bitwise_operands
+)] // (small test sizes and the ABI's short names)
+
 use std::os::unix::fs::FileExt;
 
 use super::super::tests::{detect, dev_mem, get, put, status, table};
