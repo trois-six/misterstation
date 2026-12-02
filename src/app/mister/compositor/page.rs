@@ -77,7 +77,7 @@ const BUF0_BYTES: u32 = abi::BUF0_SIZE;
 /// of 8 MiB from its start (RGB565), of 16 MiB from ABI 1.5 (XRGB8888).
 pub(super) const DDR3_PAGES: u32 = 0x2400_0000;
 const DDR3_SLOT: u32 = 0x0080_0000;
-const DDR3_SLOT_XRGB: u32 = 0x0100_0000;
+pub(super) const DDR3_SLOT_XRGB: u32 = 0x0100_0000;
 /// The pages the cores' DDR3 holds at once (32 MiB of its 448, 64 MiB
 /// from ABI 1.5).
 pub(super) const SLOTS: usize = 4;

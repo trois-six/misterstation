@@ -41,12 +41,17 @@
 pub mod abi;
 mod background;
 mod page;
+mod sprite;
 mod video;
 
 pub use background::{background_possible, show_background};
 pub use page::{
     drop_page, page_format, page_free, page_held, page_possible, page_slots, show_camera_page,
     upload_page, write_page_rows,
+};
+pub use sprite::{
+    SpriteWindow, drop_sprite_source, show_sprites, sprite_source_held, sprite_window,
+    upload_sprite_source,
 };
 #[cfg(all(test, feature = "ffmpeg"))]
 pub(crate) use video::install_for_test;
@@ -94,6 +99,7 @@ struct Mem {
     ring: OnceLock<Option<DeviceMap>>,
     buf0: OnceLock<Option<DeviceMap>>,
     ddr3: OnceLock<Option<DeviceMap>>,
+    sprites: OnceLock<Option<DeviceMap>>,
 }
 
 impl Mem {
@@ -113,7 +119,23 @@ impl Mem {
             ring: OnceLock::new(),
             buf0: OnceLock::new(),
             ddr3: OnceLock::new(),
+            sprites: OnceLock::new(),
         })
+    }
+
+    /// The sprite layer's blocks and sources in the cores' DDR3 (ABI 1.6,
+    /// see `sprite`), `len` bytes mapped at the first source (device
+    /// memory, no RAM).
+    fn sprites(&self, len: usize) -> Option<&DeviceMap> {
+        self.sprites
+            .get_or_init(|| {
+                DeviceMap::map(&self.file, len, u64::from(sprite::SPRITES_ADDR), true)
+                    .map_err(|e| {
+                        log::error!("MiSTer compositor: cannot map the sprites' memory: {e}");
+                    })
+                    .ok()
+            })
+            .as_ref()
     }
 
     /// The camera pages' slots in the cores' DDR3 (ABI 1.4, see `page`),
@@ -213,6 +235,8 @@ struct State {
     bg: background::BgState,
     /// The page of a camera group in the background layer (stage A).
     page: page::PageState,
+    /// The sprite layer (ABI 1.6, stage C).
+    sprites: sprite::SpriteState,
     /// The framebuffer owner doubled the rows of `MiSTer_fb`'s mode: the
     /// display backend may map two UI pages ([`page_mode`]).
     two_pages: bool,
@@ -339,6 +363,7 @@ impl Compositor {
                 video: video::VideoState::new(),
                 bg: background::BgState::default(),
                 page: page::PageState::default(),
+                sprites: sprite::SpriteState::default(),
                 two_pages: false,
                 pages: None,
                 ui_page: 0,
@@ -369,6 +394,7 @@ impl Compositor {
         video::table(st, &mut want);
         background::table(st, &mut want);
         page::table(st, &mut want);
+        sprite::table(st, &mut want);
         let unchanged = st
             .published
             .is_some_and(|p| Descriptor { seq: 0, ..p } == want);
@@ -379,6 +405,7 @@ impl Compositor {
             st.seq = seq;
             want.seq = 0;
             st.published = Some(want);
+            sprite::published(st, seq);
             if st.pages.is_some() && st.page_shown.map(|(p, _)| p) != Some(st.ui_page) {
                 st.page_shown = Some((st.ui_page, seq));
             }

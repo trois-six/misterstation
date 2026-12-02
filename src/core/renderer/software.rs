@@ -39,6 +39,7 @@ mod linear;
 pub mod page;
 mod simd;
 mod source_cache;
+pub mod sprite;
 mod stream;
 mod triangle;
 #[cfg(feature = "perf-stats")]

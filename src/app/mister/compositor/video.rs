@@ -662,6 +662,7 @@ pub fn frame_end() {
             // nor a bottom image or a page not shown by it
             st.bg.placement = None;
             st.page.placement = None;
+            st.sprites.frame = None;
         }
     });
 }
