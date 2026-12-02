@@ -161,6 +161,10 @@ impl Ladder {
         if let Some(rung) = self.forced {
             return rung;
         }
+        #[cfg(feature = "perf-stats")]
+        if let Some(rung) = perf_rung() {
+            return rung;
+        }
         self.rung
     }
 
@@ -230,6 +234,24 @@ impl Ladder {
     pub(super) fn force(&mut self, rung: Option<Rung>) {
         self.forced = rung;
     }
+}
+
+/// `perf-stats` builds: every motion frame at the rung
+/// `MISTERSTATION_PERF_RUNG` names (`native`, `nearest`, `axis`, `half`),
+/// to measure each rung on the board; unset (or anything else): the
+/// ladder chooses.
+#[cfg(feature = "perf-stats")]
+fn perf_rung() -> Option<Rung> {
+    static RUNG: std::sync::OnceLock<Option<Rung>> = std::sync::OnceLock::new();
+    *RUNG.get_or_init(
+        || match std::env::var("MISTERSTATION_PERF_RUNG").as_deref() {
+            Ok("native") => Some(Rung::Native),
+            Ok("nearest") => Some(Rung::Nearest),
+            Ok("axis") => Some(Rung::Axis),
+            Ok("half") => Some(Rung::Half),
+            _ => None,
+        },
+    )
 }
 
 #[cfg(test)]
