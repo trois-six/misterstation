@@ -2885,3 +2885,166 @@ fn a_carbon_carousel_halved_along_the_columns_is_the_bilinear_filter_to_three_st
     assert!(super::super::box_filter::taken() > before);
     assert!(worst <= 3, "the largest difference: {worst}");
 }
+
+/// A 1080p surface with the menu core's sprite layer (ABI 1.6), taking
+/// every source and every frame's sprites.
+struct SpriteLayer;
+
+impl Surface for SpriteLayer {
+    fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
+
+    fn sprite_window(&mut self) -> Option<crate::app::mister::compositor::SpriteWindow> {
+        Some(crate::app::mister::compositor::SpriteWindow {
+            x: 0,
+            y: 0,
+            scale: 1,
+            out_w: 1920,
+            out_h: 1080,
+        })
+    }
+
+    fn upload_sprite_source(&mut self, _: &super::super::sprite::SpriteSource) -> bool {
+        true
+    }
+
+    fn sprite_source_held(&mut self, _: u64) -> bool {
+        true
+    }
+
+    fn show_sprites(&mut self, _: &[(u64, crate::app::mister::compositor::abi::Sprite)]) -> bool {
+        true
+    }
+}
+
+/// A frame's list, its sprite candidates and their sources.
+type SpriteScene = (
+    DisplayList,
+    Vec<crate::core::renderer::sprites::Candidate>,
+    DisplayList,
+);
+
+/// A frame of [`carbon_carousel`] at `cam` over a camera page (the
+/// extras, its first eight commands, in the page), with the logos as
+/// sprite candidates (their sources the logo at its size and opacity 255,
+/// their keys their systems'): the list, the candidates, their sources.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)]
+fn carbon_sprite_frame(t: &CarbonTextures, cam: i16) -> SpriteScene {
+    let mut list = carbon_carousel(t, cam);
+    list.drop_head(8);
+    let band = Rect::new(0, 414, 1920, 251);
+    let mut cands = Vec::new();
+    let mut sources = Vec::new();
+    for k in 1..6 {
+        let cmd = &list.cmds()[k];
+        let v = list.verts(cmd);
+        let tex = cmd.texture.clone().expect("a logo");
+        let (tw, th) = (tex.width(), tex.height());
+        // (the system's: the carousel's entry)
+        let key = (i32::from(cam) / 1000 - 3 + k as i32) as u64;
+        cands.push(crate::core::renderer::sprites::Candidate {
+            spec: crate::core::renderer::SpriteSpec {
+                key,
+                x: v[0].pos.x,
+                y: v[0].pos.y,
+                scale: (v[2].pos.x - v[0].pos.x) / tw as f32,
+                opacity: (v[0].col & 0xFF) as u8,
+                width: tw as i32,
+                height: th as i32,
+            },
+            start: k,
+            end: k + 1,
+            source: sources.len()..sources.len() + 1,
+            clip: band,
+        });
+        sources.push(es_image(
+            &tex,
+            [0.0, 0.0, tw as f32, th as f32],
+            [1.0, 1.0],
+            0xFFFF_FFFF,
+            Rect::new(0, 0, tw as i32, th as i32),
+        ));
+    }
+    (list, cands, DisplayList::from_cmds(&sources))
+}
+
+/// carbon's sliding carousel ([`CARBON_CAMS`]) drawn as frames over a
+/// camera page at 1080p (the extras in the page, out of the frame), its
+/// logos at `0x80` shown by the menu core's sprite layer over the band
+/// (drawn into their sources, cut around them), the two nearest the
+/// centre (fading) drawn; `BENCH_SPRITES=0`: no sprite layer, every logo
+/// drawn (the frames over a page before the sprites). For instruction
+/// counts under qemu (`tools/guard/guard.py insn`, keys `sprites/carbon
+/// slide` and `sprites/carbon slide, none`): `BENCH_N=<frames>` after a
+/// pass that makes the sources.
+#[test]
+#[ignore = "benchmark"]
+fn bench_sprites_carbon_slide() {
+    let n: u32 = std::env::var("BENCH_N")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(8);
+    let sprites = std::env::var("BENCH_SPRITES").map_or(true, |v| v != "0");
+    let textures = CarbonTextures::new();
+    let frames: Vec<_> = CARBON_CAMS
+        .iter()
+        .map(|&cam| carbon_sprite_frame(&textures, cam))
+        .collect();
+    let surface: Box<dyn Surface> = if sprites {
+        Box::new(SpriteLayer)
+    } else {
+        Box::new(Discard)
+    };
+    let mut backend = {
+        let _lock = crate::core::test_lock::lock();
+        SoftwareBackend::new(1920, 1080, surface)
+    };
+    backend.test_bands = Some((band_rows(1920), u64::MAX));
+    // (frames over a page: drawn keeping their alpha, at the full size)
+    backend.pages.active = true;
+    let mut prev = DisplayList::new();
+    let mut before = frames.len() - 1;
+    let mut draw = |backend: &mut SoftwareBackend, k: usize, prev: &mut DisplayList| {
+        let (list, cands, sources) = &frames[k];
+        let keys: Vec<_> = frames[before]
+            .1
+            .iter()
+            .map(|c| (c.spec.key, c.source.clone()))
+            .collect();
+        let f = crate::core::renderer::SpriteFrame {
+            cands,
+            sources,
+            prev_sources: &frames[before].2,
+            prev: &keys,
+            dropped: 0,
+        };
+        let mut list = list.copy();
+        backend.sprite_frame(&mut list, Some(&f), true);
+        backend.render_list(&list, prev, true);
+        *prev = list;
+        before = k;
+    };
+    // a pass that makes the sources (one a frame, once their bakes held)
+    for k in (0..frames.len()).cycle().take(3 * frames.len()) {
+        draw(&mut backend, k, &mut prev);
+    }
+    let start = std::time::Instant::now();
+    for k in (0..frames.len())
+        .cycle()
+        .take(usize::try_from(n).unwrap_or(0))
+    {
+        draw(&mut backend, k, &mut prev);
+    }
+    if n > 0 {
+        assert_eq!(backend.sprites.active, sprites);
+        println!(
+            "frame over a page ({}): {:.2} ms",
+            if sprites { "sprites" } else { "no sprite" },
+            start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+        );
+    }
+}

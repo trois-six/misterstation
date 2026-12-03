@@ -96,6 +96,8 @@ BENCHES = [
     ("motion/art-book nearest", "bench_motion_art_book_slide", {"BENCH_RUNG": "nearest"}),
     ("motion/art-book columns", "bench_motion_art_book_slide", {"BENCH_RUNG": "columns"}),
     ("motion/carbon columns", "bench_motion_carbon_slide", {"BENCH_RUNG": "columns"}),
+    ("sprites/carbon slide", "bench_sprites_carbon_slide", {}),
+    ("sprites/carbon slide, none", "bench_sprites_carbon_slide", {"BENCH_SPRITES": "0"}),
     ("menu/carbon", "bench_carbon_menu", {}),
     ("knulli/row", "bench_knulli_row", {}),
     ("glow_alpha", "bench_glow_alpha", {}),
