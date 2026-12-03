@@ -65,7 +65,7 @@ fn few_colours_are_kept_exactly() {
     let px: Vec<u32> = (0..64 * 32)
         .map(|i| premul(255, (i % 7) * 30, 10, (i % 5) * 50))
         .collect();
-    let q = quantize(&px, 64, 32);
+    let q = quantize_over(&px, 64, 32, 0);
     assert!(matches!(q, Quantized::Pal8 { .. }));
     assert_eq!(worst(&px, &q), 0);
     // 255 colours besides transparent black: still exact
@@ -78,7 +78,7 @@ fn few_colours_are_kept_exactly() {
             }
         })
         .collect();
-    let q = quantize(&px, 510, 1);
+    let q = quantize_over(&px, 510, 1, 0);
     let Quantized::Pal8 { indices, palette } = &q else {
         panic!("not a palette");
     };
@@ -89,7 +89,7 @@ fn few_colours_are_kept_exactly() {
 #[test]
 fn a_logo_takes_a_palette_close_to_its_pixels() {
     let px = logo(96, &[(230, 40, 40), (250, 250, 250), (20, 60, 200)]);
-    let q = quantize(&px, 96, 96);
+    let q = quantize_over(&px, 96, 96, 0);
     let Quantized::Pal8 { indices, palette } = &q else {
         panic!("a logo is palettized");
     };
@@ -118,7 +118,7 @@ fn noise_takes_argb4444() {
     let px: Vec<u32> = (0..64 * 64)
         .map(|_| premul(255, rnd() & 255, rnd() & 255, rnd() & 255))
         .collect();
-    let q = quantize(&px, 64, 64);
+    let q = quantize_over(&px, 64, 64, 0);
     assert!(matches!(q, Quantized::Argb4444(_)));
     // the 4-bit rounding: at most half a step of 17, and the alpha
     assert!(worst(&px, &q) <= 9, "{}", worst(&px, &q));
@@ -145,11 +145,11 @@ fn the_smaller_error_picks_the_format() {
             premul(x * 2, 255 - x, y * 4, 128)
         })
         .collect();
-    let q = quantize(&px, 128, 64);
+    let q = quantize_over(&px, 128, 64, 0);
     let other = match &q {
         Quantized::Pal8 { .. } => Quantized::Argb4444(argb4444(&px, 128, 64)),
         Quantized::Argb4444(_) => {
-            let (indices, palette, _) = median_cut(&px);
+            let (indices, palette, _) = median_cut(&px, 0);
             Quantized::Pal8 { indices, palette }
         }
     };
@@ -163,7 +163,7 @@ fn the_smaller_error_picks_the_format() {
             .sum()
     };
     assert!(sq(&q) <= sq(&other));
-    let (_, _, err) = median_cut(&px);
+    let (_, _, err) = median_cut(&px, 0);
     let measured = match &q {
         Quantized::Pal8 { .. } => err,
         Quantized::Argb4444(_) => argb4444_error(&px),
@@ -173,7 +173,7 @@ fn the_smaller_error_picks_the_format() {
 
 #[test]
 fn an_empty_source_is_a_palette_of_transparent_black() {
-    let q = quantize(&[0; 16], 4, 4);
+    let q = quantize_over(&[0; 16], 4, 4, 0);
     assert_eq!(
         q,
         Quantized::Pal8 {
@@ -181,4 +181,52 @@ fn an_empty_source_is_a_palette_of_transparent_black() {
             palette: Box::new([0; 256])
         }
     );
+}
+
+/// A logo drawn over a translucent band (`0xD8` of white, premultiplied):
+/// the band is entry 0, exact, whether the logo's colours fit a palette or
+/// not, and the source stays palettized.
+#[test]
+fn the_band_under_a_logo_is_entry_0_exactly() {
+    let band = premul(0xD8, 255, 255, 255);
+    let over = |p: u32| {
+        // the logo's premultiplied pixel over the band
+        let a = p >> 24;
+        let mix = |s: usize| ch(p, s) + (ch(band, s) * (255 - a) + 127) / 255;
+        mix(3) << 24 | mix(2) << 16 | mix(1) << 8 | mix(0)
+    };
+    // few colours: the exact palette
+    let few: Vec<u32> = logo(24, &[(200, 0, 0), (0, 0, 200)])
+        .into_iter()
+        .map(over)
+        .collect();
+    let Quantized::Pal8 { indices, palette } = quantize_over(&few, 24, 24, band) else {
+        panic!("palettized");
+    };
+    assert_eq!(palette[0], band);
+    for (i, &p) in few.iter().enumerate() {
+        assert_eq!(palette[indices[i] as usize], p);
+        assert_eq!(indices[i] == 0, p == band);
+    }
+    // noise over the band: the median cut, the band still exact
+    let mut s = 11u32;
+    let mut noisy = vec![band; 32 * 32];
+    for p in &mut noisy[100..900] {
+        s = s.wrapping_mul(1_103_515_245).wrapping_add(12345);
+        *p = 0xFF00_0000 | (s >> 8);
+    }
+    let Quantized::Pal8 { indices, palette } = quantize_over(&noisy, 32, 32, band) else {
+        panic!("palettized");
+    };
+    assert_eq!(palette[0], band);
+    assert!(indices[..100].iter().all(|&i| i == 0));
+    assert!(indices[100..900].iter().all(|&i| i != 0));
+    // (transparent black among them is a colour like the others)
+    let mut with_black = few.clone();
+    with_black[0] = 0;
+    let Quantized::Pal8 { indices, palette } = quantize_over(&with_black, 24, 24, band) else {
+        panic!("palettized");
+    };
+    assert_ne!(indices[0], 0);
+    assert_eq!(palette[indices[0] as usize], 0);
 }

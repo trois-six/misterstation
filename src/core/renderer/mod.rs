@@ -1435,50 +1435,6 @@ impl DisplayList {
         }
     }
 
-    /// Moves the commands of `ranges` (sorted, disjoint, inside the list)
-    /// to the end of `out`, and for each the index it goes back to in the
-    /// list left (`at`): the frame without the elements a hardware layer
-    /// shows, and what a capture draws back (MiSTer's menu core, see
-    /// [`sprites`]). In place, no allocation once the capacities are there;
-    /// nothing with a video key (its command index would move).
-    pub fn take_ranges(
-        &mut self,
-        ranges: &[std::ops::Range<usize>],
-        out: &mut DisplayList,
-        at: &mut Vec<usize>,
-    ) {
-        if self.video_key.is_some() || ranges.is_empty() {
-            return;
-        }
-        let (mut kept, mut kept_verts, mut r) = (0, 0usize, 0);
-        for i in 0..self.cmds.len() {
-            while ranges.get(r).is_some_and(|range| range.end <= i) {
-                r += 1;
-            }
-            let c = self.cmds[i].clone();
-            let span = c.verts.range();
-            if ranges.get(r).is_some_and(|range| range.contains(&i)) {
-                // (its vertices are still in place: the kept ones only
-                // moved down, before them)
-                out.push_cmd(&c, &self.verts[span]);
-                at.push(kept);
-                continue;
-            }
-            let n = span.len();
-            self.verts.copy_within(span, kept_verts);
-            let mut c = c;
-            c.verts = VertexSpan {
-                start: u32::try_from(kept_verts).unwrap_or(u32::MAX),
-                end: u32::try_from(kept_verts + n).unwrap_or(u32::MAX),
-            };
-            self.cmds[kept] = c;
-            kept += 1;
-            kept_verts += n;
-        }
-        self.cmds.truncate(kept);
-        self.verts.truncate(kept_verts);
-    }
-
     /// Appends `cmd`, a command of another list, with its vertices
     /// `verts` (no allocation once the capacity is there).
     ///

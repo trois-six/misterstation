@@ -37,7 +37,7 @@ fn the_opaque_part_keeps_a_transparent_pixel_around_it() {
 #[test]
 fn a_source_s_rows_are_packed_on_8_bytes() {
     let px = picture(40, 20, (10, 5, 7, 3), 0xFF11_2233);
-    let (s, at) = make_source(7, &px, 40, 20).unwrap();
+    let (s, at) = make_source(7, &px, (40, 20), 0).unwrap();
     assert_eq!(at, (9, 4));
     assert_eq!((s.id, s.width, s.height), (7, 9, 5));
     assert_eq!((s.format, s.stride), (SpriteFormat::PPal8, 16));
@@ -53,7 +53,7 @@ fn a_source_s_rows_are_packed_on_8_bytes() {
     );
     assert_eq!(row[8], 0);
     assert!(s.bytes[..16].iter().all(|&i| i == 0));
-    assert_eq!(make_source(8, &[0; 16], 4, 4).map(|(s, _)| s.id), None);
+    assert_eq!(make_source(8, &[0; 16], (4, 4), 0).map(|(s, _)| s.id), None);
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn many_colours_go_to_argb4444_rows() {
             0xFF00_0000 | (s >> 8)
         })
         .collect();
-    let (src, at) = make_source(1, &px, 30, 20).unwrap();
+    let (src, at) = make_source(1, &px, (30, 20), 0).unwrap();
     assert_eq!(at, (0, 0));
     assert_eq!(
         (src.format, src.width, src.stride),
@@ -99,7 +99,7 @@ fn an_element_is_drawn_over_transparent_black_keeping_its_alpha() {
     assert_eq!(px[8 + 2], 0x8080_0000);
     assert_eq!(px[3 * 8 + 5], 0x8080_0000);
     assert_eq!((px[0], px[8 + 1], px[4 * 8 + 2]), (0, 0, 0));
-    let (s, at) = make_source(1, &px, 8, 6).unwrap();
+    let (s, at) = make_source(1, &px, (8, 6), 0).unwrap();
     assert_eq!((at, s.width, s.height), ((1, 0), 6, 5));
 }
 
@@ -126,7 +126,7 @@ fn at(x: f64, y: f64, scale: f64) -> Placement {
 
 fn placed(source: (u32, u32, u32, SpriteFormat), p: &Placement, win: SpriteWindow) -> Vec<Sprite> {
     let mut out = Vec::new();
-    let _ = place(source, p, win, &mut out);
+    let _ = place(source, p, win, None, &mut out);
     out
 }
 
@@ -338,8 +338,7 @@ fn a_candidate_with_nothing_under_it_leaves_the_frame() {
     assert_eq!(*layer.sources.borrow(), 1);
     assert_eq!(layer.shown.borrow()[0].1.dst_x, 21);
     // a capture puts it back where it was
-    let shown_list = DisplayList::from_cmds(&[]);
-    let full = b.sprites_for_capture(&shown_list).unwrap();
+    let full = b.sprites_for_capture().unwrap();
     assert_eq!(full.cmds().len(), 1);
     // without a page under the frame: none
     layer.shown.borrow_mut().clear();
@@ -354,15 +353,19 @@ fn a_candidate_with_nothing_under_it_leaves_the_frame() {
 fn what_lies_under_or_over_another_sprite_stays_in_the_frame() {
     let layer = Layer::default();
     let mut b = backend(&layer);
-    // an opaque box under the candidate: drawn first, it must stay under
-    let under = solid(0.0, 0.0, 100.0, 100.0, 0x2020_20FF);
-    let out = sprite_frame(
-        &mut b,
-        std::slice::from_ref(&under),
-        &[(1, 20.0, 30.0, 0xFF00_00FF)],
-    );
-    assert_eq!(out.cmds().len(), 2);
-    assert!(!b.sprites.active);
+    // a gradient under the candidate (not a flat layer): drawn first, it
+    // must stay under
+    let mut under = solid(0.0, 0.0, 100.0, 100.0, 0x2020_20FF);
+    under.verts[1].col = 0x4040_40FF;
+    for _ in 0..2 {
+        let out = sprite_frame(
+            &mut b,
+            std::slice::from_ref(&under),
+            &[(1, 20.0, 30.0, 0xFF00_00FF)],
+        );
+        assert_eq!(out.cmds().len(), 2);
+        assert!(!b.sprites.active);
+    }
     // a transparent one draws nothing: no matter
     let clear = solid(0.0, 0.0, 100.0, 100.0, 0x2020_2000);
     let out = sprite_frame(&mut b, &[clear], &[(1, 20.0, 30.0, 0xFF00_00FF)]);
@@ -416,4 +419,42 @@ fn eight_sprites_a_line_and_four_palettes() {
     let out = sprite_frame(&mut b, &[], &five);
     assert_eq!(out.cmds().len(), 1);
     assert_eq!(layer.shown.borrow().len(), 4);
+}
+
+#[test]
+fn flat_layers_under_a_candidate_are_drawn_into_its_source() {
+    let layer = Layer::default();
+    let mut b = backend(&layer);
+    // a translucent band under the candidate: its source is made once the
+    // band and the candidate's opacity held for two frames
+    let band = solid(0.0, 20.0, 200.0, 40.0, 0xFFFF_FFD8);
+    let cand = [(1, 20.25, 30.0, 0xFF00_00FF)];
+    let out = sprite_frame(&mut b, std::slice::from_ref(&band), &cand);
+    assert_eq!(out.cmds().len(), 2);
+    assert!(!b.sprites.active);
+    let out = sprite_frame(&mut b, std::slice::from_ref(&band), &cand);
+    assert!(b.sprites.active);
+    assert_eq!(*layer.sources.borrow(), 1);
+    // shown opaque over its place (whole pixels), the band cut around it
+    let shown = layer.shown.borrow().clone();
+    assert_eq!(shown.len(), 1);
+    let s = shown[0].1;
+    assert_eq!((s.dst_x, s.dst_y, s.dst_w, s.dst_h), (20, 30, 11, 10));
+    assert_eq!((s.opacity, s.fmt), (255, SpriteFormat::PPal8));
+    assert_eq!(s.offs_x, -0x4000);
+    assert!(out.cmds().len() >= 4);
+    let hole = Rect::new(20, 30, 11, 10);
+    for cmd in out.cmds() {
+        assert!(cmd.clip.intersect(&hole).is_empty());
+    }
+    // a capture: the band whole, the candidate back
+    let full = b.sprites_for_capture().unwrap();
+    assert_eq!(full.cmds().len(), 2);
+    // a band that does not cover its place: in the frame
+    let short = solid(0.0, 35.0, 200.0, 40.0, 0xFFFF_FFD8);
+    for _ in 0..2 {
+        let out = sprite_frame(&mut b, std::slice::from_ref(&short), &cand);
+        assert_eq!(out.cmds().len(), 2);
+    }
+    assert!(!b.sprites.active);
 }

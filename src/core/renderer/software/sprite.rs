@@ -7,13 +7,18 @@
 //! frames over a page); its transparent margins are cut (one transparent
 //! pixel kept around it, so that the core's bilinear sampling fades its
 //! edges as the drawing did), and its pixels go to one of the core's
-//! formats ([`quantize`]): 256 premultiplied colours, or ARGB4444. The
+//! formats ([`quantize_over`]): 256 premultiplied colours, or ARGB4444. The
 //! rows are packed with a stride rounded up to 8 bytes, as the core's row
 //! cache and its bursts want them.
+//!
+//! An element over flat layers of the frame (a carousel's translucent
+//! band) is drawn over them into its source instead, and the frame leaves
+//! holes in them where the sprites lie ([`band`]).
 
+mod band;
 mod quantize;
 
-pub use quantize::{Quantized, quantize};
+pub use quantize::{Quantized, quantize_over};
 
 use std::ops::Range;
 
@@ -67,16 +72,22 @@ pub fn opaque_bounds(px: &[u32], w: usize, h: usize) -> Option<(usize, usize, us
 
 /// Source `id` made of a `w` x `h` picture drawn over transparent black
 /// (premultiplied `0xAARRGGBB`): its opaque part ([`opaque_bounds`]) in
-/// the core's format; with the corner of that part in the picture.
-/// `None` when nothing in it is drawn.
+/// the core's format, `bg` exact (the flat colour it was drawn over, 0
+/// for none: [`quantize_over`]); with the corner of that part in the
+/// picture. `None` when nothing in it is drawn.
 #[must_use]
-pub fn make_source(id: u64, px: &[u32], w: usize, h: usize) -> Option<(SpriteSource, (u32, u32))> {
+pub fn make_source(
+    id: u64,
+    px: &[u32],
+    (w, h): (usize, usize),
+    bg: u32,
+) -> Option<(SpriteSource, (u32, u32))> {
     let (x0, y0, cw, ch) = opaque_bounds(px, w, h)?;
     let mut part = Vec::with_capacity(cw * ch);
     for y in y0..y0 + ch {
         part.extend_from_slice(&px[y * w + x0..y * w + x0 + cw]);
     }
-    let q = quantize(&part, cw, ch);
+    let q = quantize_over(&part, cw, ch, bg);
     let (format, bpp) = match &q {
         Quantized::Pal8 { .. } => (SpriteFormat::PPal8, 1),
         Quantized::Argb4444(_) => (SpriteFormat::Argb4444, 2),
@@ -155,7 +166,9 @@ pub struct Placement {
 /// output rectangle they cover, `None` when nothing of it shows. The
 /// output pixels whose centre lies inside the source are drawn, each
 /// sampled bilinearly at its centre (16.16 positions: the layer moves by
-/// fractions of a pixel).
+/// fractions of a pixel); with `hole` (output pixels, a source drawn over
+/// flat layers, see [`band`]) the pixels of `hole` instead, those past the
+/// source's edges taking its edge pixels (the layers' colour).
 #[must_use]
 #[allow(
     clippy::many_single_char_names,
@@ -165,6 +178,7 @@ pub fn place(
     source: (u32, u32, u32, SpriteFormat),
     p: &Placement,
     win: SpriteWindow,
+    hole: Option<OutRect>,
     out: &mut Vec<Sprite>,
 ) -> Option<OutRect> {
     let (w, h, stride, format) = source;
@@ -196,6 +210,10 @@ pub fn place(
     let y1 = first(oy + s * f64::from(h))
         .min(edge(wy, p.clip.y + p.clip.h))
         .min(out_h);
+    let (x0, y0, x1, y1) = match hole {
+        Some(r) => (r.x0.max(0), r.y0.max(0), r.x1.min(out_w), r.y1.min(out_h)),
+        None => (x0, y0, x1, y1),
+    };
     if x0 >= x1 || y0 >= y1 || x1 - x0 > 4095 || y1 - y0 > 4095 {
         return None;
     }
@@ -266,8 +284,10 @@ struct Held {
     key: u64,
     id: u64,
     /// The commands it was drawn from, its corner at the origin (what the
-    /// frames' candidates are compared with).
+    /// frames' candidates are compared with), and the flat layers and
+    /// opacity drawn with them ([`band`]).
     content: DisplayList,
+    bake: Option<band::Bake>,
     /// Its opaque part's corner in the picture drawn, its size, stride
     /// and format.
     at: (u32, u32),
@@ -284,15 +304,24 @@ pub(super) struct Sprites {
     made: u64,
     /// This frame's: the sprites, the output rectangles taken (and how
     /// many sprites each lays on a line), the frame's commands left out,
-    /// a candidate's pieces (reused from a frame to the next).
+    /// the flat layers cut around the sprites (each with a sprite's place),
+    /// a candidate's pieces and the layers under it (reused from a frame to
+    /// the next).
     shown: Vec<(u64, Sprite)>,
     taken: Vec<(OutRect, usize)>,
-    ranges: Vec<std::ops::Range<usize>>,
+    ranges: Vec<Range<usize>>,
+    cuts: Vec<(usize, Rect)>,
     pieces: Vec<Sprite>,
-    /// The commands left out of the frame on display and where they go
-    /// back in it (a capture).
-    removed: DisplayList,
-    at: Vec<usize>,
+    stack: Vec<(usize, u32)>,
+    cutter: band::Cutter,
+    /// Each candidate's bake this frame and the last one (a baked source
+    /// is made once its bake held for two frames).
+    bakes: Vec<(u64, Option<band::Bake>)>,
+    prev_bakes: Vec<(u64, Option<band::Bake>)>,
+    /// The frame on display as recorded, with the commands the sprites
+    /// show and the layers whole (a capture draws it), when it showed
+    /// sprites; else the list the next frame is cut into.
+    whole: DisplayList,
     /// The frame on display shows sprites.
     pub(super) active: bool,
     /// Frames shown with sprites in a row (logged when they stop), frames
@@ -362,43 +391,126 @@ fn on_a_line(taken: &[(OutRect, usize)], r: OutRect) -> usize {
         .unwrap_or(0)
 }
 
+/// What lies under a candidate ([`Sprites::under_of`]).
+#[derive(Clone, Copy)]
+enum Under {
+    /// Nothing: its source drawn alone, the sprite at its opacity.
+    Nothing,
+    /// Flat layers covering its place (`hole`, framebuffer pixels): drawn
+    /// into its source with its opacity ([`band`]).
+    Layers(band::Bake, Rect),
+    /// Something else somewhere in its place: its source drawn alone, shown
+    /// if nothing lies under the sprite's own pixels.
+    Other,
+}
+
+/// A candidate's frame commands in the list drawn (`dropped` of them left
+/// its head), `None` when they are not in it.
+fn frame_range(c: &Candidate, dropped: usize, len: usize) -> Option<(usize, usize)> {
+    let start = c.start.checked_sub(dropped)?;
+    let end = c.end.checked_sub(dropped)?;
+    (start < end && end <= len).then_some((start, end))
+}
+
+/// The source a candidate needs this frame: drawn alone or over flat
+/// layers.
+struct Need<'a> {
+    bake: Option<band::Bake>,
+    /// Its commands in the frame drawn (their colours: a baked source's).
+    frame: (&'a DisplayList, Range<usize>),
+}
+
 impl Sprites {
+    /// What lies under candidate `c` (its commands `start..end` of
+    /// `list`, the commands from `from` considered): see [`Under`]. Its
+    /// place takes `screen` (the framebuffer's size; `near`: moved into its
+    /// clip rectangle when out of it, see [`band::hole_of`]).
+    fn under_of(
+        &mut self,
+        list: &DisplayList,
+        c: &Candidate,
+        (from, start, end): (usize, usize, usize),
+        screen: (i32, i32),
+        near: bool,
+    ) -> Under {
+        let hole = band::hole_of(&c.spec, c.clip, screen, near);
+        if hole.is_empty() {
+            return Under::Other;
+        }
+        if !band::stack_under(list, &self.ranges, (from, start), hole, &mut self.stack) {
+            return Under::Other;
+        }
+        let own = list.cmds()[start..end]
+            .iter()
+            .all(|cmd| band::inside(band::drawn(cmd), hole));
+        match band::bake_of(&self.stack, c.spec.opacity) {
+            None => Under::Nothing,
+            Some(bake) if own => Under::Layers(bake, hole),
+            Some(_) => Under::Other,
+        }
+    }
+
+    /// The held source of candidate `c` drawn as `bake` says, if any.
+    fn held_for(
+        &self,
+        c: &Candidate,
+        sources: &DisplayList,
+        bake: Option<band::Bake>,
+    ) -> Option<usize> {
+        self.held.iter().position(|h| {
+            h.key == c.spec.key
+                && h.bake == bake
+                && same_range(
+                    &h.content,
+                    0..h.content.cmds().len(),
+                    sources,
+                    c.source.clone(),
+                )
+        })
+    }
+
     /// The source of candidate `c` this frame: the one held for its key
-    /// when it was drawn from the same commands (one of another content
-    /// is let go), else a new one once its commands held since the
-    /// previous frame (`made`: the sources made this frame, at most
-    /// [`MAKE_PER_FRAME`]); its index in `held`.
+    /// when it was drawn from the same commands over the same layers (one
+    /// of its key drawn from other commands is let go), else a new one once its commands
+    /// (and its bake) held since the previous frame (`made`:
+    /// the sources made this frame, at most [`MAKE_PER_FRAME`]); its index
+    /// in `held`.
     fn source_of(
         &mut self,
         surface: &mut dyn Surface,
         c: &Candidate,
         f: &SpriteFrame<'_>,
+        need: &Need<'_>,
         made: &mut u32,
     ) -> Option<usize> {
         let key = c.spec.key;
-        let content = |h: &Held| {
-            same_range(
-                &h.content,
-                0..h.content.cmds().len(),
-                f.sources,
-                c.source.clone(),
-            )
-        };
-        if let Some(i) = self.held.iter().position(|h| h.key == key && content(h)) {
+        if let Some(i) = self.held_for(c, f.sources, need.bake) {
             return Some(i);
         }
-        if let Some(old) = self.held.iter().position(|h| h.key == key) {
+        // (one of its key over other layers or at another opacity stays: the
+        // same entry may be drawn twice, a small carousel's)
+        let other = |h: &Held| {
+            h.key == key
+                && !same_range(
+                    &h.content,
+                    0..h.content.cmds().len(),
+                    f.sources,
+                    c.source.clone(),
+                )
+        };
+        if let Some(old) = self.held.iter().position(other) {
             let old = self.held.remove(old);
             surface.drop_sprite_source(old.id);
         }
         let stable = f
             .prev_source(key)
-            .is_some_and(|r| same_range(f.prev_sources, r, f.sources, c.source.clone()));
+            .is_some_and(|r| same_range(f.prev_sources, r, f.sources, c.source.clone()))
+            && (need.bake.is_none() || self.prev_bakes.contains(&(key, need.bake)));
         if !stable || *made >= MAKE_PER_FRAME {
             return None;
         }
         *made += 1;
-        let h = make_held(surface, &mut self.made, c, f.sources)?;
+        let h = make_held(surface, &mut self.made, c, f.sources, need)?;
         if self.held.len() >= MAX_HELD
             && let Some(oldest) = (0..self.held.len()).min_by_key(|&i| self.held[i].used)
         {
@@ -425,15 +537,26 @@ fn on_output(r: Rect, win: SpriteWindow) -> OutRect {
     }
 }
 
+/// Where a candidate shows this frame ([`SoftwareBackend::place_candidate`]):
+/// its source, its output rectangle (its pieces in `Sprites::pieces`),
+/// its place in the frame when drawn over flat layers.
+struct Placed {
+    held: usize,
+    rect: OutRect,
+    hole: Option<Rect>,
+}
+
 impl SoftwareBackend {
     /// [`crate::core::renderer::Backend::sprite_frame`]: the candidates
     /// the surface's sprite layer shows leave `list` (see the module
     /// documentation and `renderer::sprites`). Only over a page (the frame
     /// then keeps each pixel's alpha, and what lies under the candidates
     /// is in the page's layer), each candidate whose source is held, with
-    /// nothing of the frame left under it, no other sprite over it, at most
-    /// 8 sprites a line, 4 palettes and 64 sprites a frame; the others stay
-    /// in the frame, which is then drawn exactly as before.
+    /// nothing of the frame left under it but flat layers covering its
+    /// place (drawn into its source, cut around it in the frame: [`band`]),
+    /// no other sprite over it, at most 8 sprites a line, 4 palettes and 64
+    /// sprites a frame; the others stay in the frame, which is then drawn
+    /// exactly as before.
     pub(super) fn sprite_frame(
         &mut self,
         list: &mut DisplayList,
@@ -446,14 +569,14 @@ impl SoftwareBackend {
             None
         };
         crate::core::renderer::set_sprites_wanted(win.is_some());
-        self.sprites.removed.clear();
-        self.sprites.at.clear();
         let (Some(win), Some(f)) = (win, frame) else {
+            self.sprites.prev_bakes.clear();
             self.sprites_off(frame.is_some());
             return;
         };
         self.sprites.idle = 0;
         if !self.pages.active || !self.effects.is_empty() || list.video_key().is_some() {
+            self.sprites.prev_bakes.clear();
             self.sprites_off(true);
             return;
         }
@@ -469,43 +592,25 @@ impl SoftwareBackend {
         s.shown.clear();
         s.taken.clear();
         s.ranges.clear();
+        s.cuts.clear();
+        s.bakes.clear();
         let mut made = 0;
         let mut palettes = [0u64; 4];
         let mut npal = 0;
         for c in f.cands {
-            let (Some(start), Some(end)) =
-                (c.start.checked_sub(f.dropped), c.end.checked_sub(f.dropped))
-            else {
+            let Some((start, end)) = frame_range(c, f.dropped, list.cmds().len()) else {
                 continue;
             };
-            if start >= end || end > list.cmds().len() {
+            let Some(p) = self.place_candidate(list, c, (start, end), f, win, &mut made) else {
+                continue;
+            };
+            let s = &mut self.sprites;
+            let h = &s.held[p.held];
+            // no sprite over it
+            if s.taken.iter().any(|(t, _)| t.overlaps(&p.rect)) {
                 continue;
             }
-            let Some(i) = s.source_of(&mut *self.surface, c, f, &mut made) else {
-                continue;
-            };
-            s.clock += 1;
-            s.held[i].used = s.clock;
-            let h = &s.held[i];
-            let placement = Placement {
-                x: f64::from(c.spec.x) + f64::from(c.spec.scale) * f64::from(h.at.0),
-                y: f64::from(c.spec.y) + f64::from(c.spec.scale) * f64::from(h.at.1),
-                scale: f64::from(c.spec.scale),
-                clip: c.clip,
-                opacity: c.spec.opacity,
-            };
-            s.pieces.clear();
-            let Some(rect) = place(h.size, &placement, win, &mut s.pieces) else {
-                continue;
-            };
-            // nothing of the frame under it (what stays in the frame is
-            // drawn over the sprites), no sprite over it
-            if under(list, &s.ranges, start, rect, win)
-                || s.taken.iter().any(|(t, _)| t.overlaps(&rect))
-            {
-                continue;
-            }
-            let line = on_a_line(&s.taken, rect);
+            let line = on_a_line(&s.taken, p.rect);
             let pal = h.size.3.palettized();
             let new_pal = pal && !palettes[..npal].contains(&h.id);
             if line + s.pieces.len() > abi::SPR_LINE_MAX
@@ -520,9 +625,14 @@ impl SoftwareBackend {
             }
             let id = h.id;
             s.shown.extend(s.pieces.iter().map(|&piece| (id, piece)));
-            s.taken.push((rect, s.pieces.len()));
+            s.taken.push((p.rect, s.pieces.len()));
             s.ranges.push(start..end);
+            if let Some(hole) = p.hole {
+                s.cuts.extend(s.stack.iter().map(|&(k, _)| (k, hole)));
+            }
         }
+        let s = &mut self.sprites;
+        std::mem::swap(&mut s.bakes, &mut s.prev_bakes);
         if s.shown.is_empty() {
             self.sprites_off(true);
             return;
@@ -535,7 +645,11 @@ impl SoftwareBackend {
             return;
         }
         let s = &mut self.sprites;
-        list.take_ranges(&s.ranges, &mut s.removed, &mut s.at);
+        s.cuts.sort_by_key(|&(k, _)| k);
+        band::cut_frame(list, &s.ranges, &s.cuts, &mut s.cutter, &mut s.whole);
+        // (the list recorded kept for a capture, its allocation reused by
+        // the next frame's cut)
+        std::mem::swap(list, &mut s.whole);
         if !s.active {
             log::info!(
                 "Software renderer: {} elements shown as sprites under the frame",
@@ -544,6 +658,67 @@ impl SoftwareBackend {
         }
         s.active = true;
         s.run += 1;
+    }
+
+    /// Candidate `c` (its commands `start..end` of `list`) placed this
+    /// frame: what lies under it, its source (made if it must and can be),
+    /// its pieces (`Sprites::pieces`) and output rectangle. `None` when it
+    /// stays in the frame.
+    fn place_candidate(
+        &mut self,
+        list: &DisplayList,
+        c: &Candidate,
+        (start, end): (usize, usize),
+        f: &SpriteFrame<'_>,
+        win: SpriteWindow,
+        made: &mut u32,
+    ) -> Option<Placed> {
+        let screen = (self.width, self.height);
+        let s = &mut self.sprites;
+        let below = s.under_of(list, c, (0, start, end), screen, false);
+        let bake = match below {
+            Under::Layers(bake, _) => Some(bake),
+            Under::Nothing | Under::Other => None,
+        };
+        s.bakes.push((c.spec.key, bake));
+        let need = Need {
+            bake,
+            frame: (list, start..end),
+        };
+        let i = s.source_of(&mut *self.surface, c, f, &need, made)?;
+        s.clock += 1;
+        s.held[i].used = s.clock;
+        let h = &s.held[i];
+        let hole = match below {
+            Under::Layers(_, hole) => Some(hole),
+            Under::Nothing | Under::Other => None,
+        };
+        let placement = Placement {
+            x: f64::from(c.spec.x) + f64::from(c.spec.scale) * f64::from(h.at.0),
+            y: f64::from(c.spec.y) + f64::from(c.spec.scale) * f64::from(h.at.1),
+            scale: f64::from(c.spec.scale),
+            clip: c.clip,
+            // (a source drawn over layers holds the opacity)
+            opacity: if hole.is_some() { 255 } else { c.spec.opacity },
+        };
+        s.pieces.clear();
+        let rect = place(
+            h.size,
+            &placement,
+            win,
+            hole.map(|r| on_output(r, win)),
+            &mut s.pieces,
+        )?;
+        // nothing of the frame under it (what stays in the frame is drawn
+        // over the sprites)
+        if matches!(below, Under::Other) && under(list, &s.ranges, start, rect, win) {
+            return None;
+        }
+        Some(Placed {
+            held: i,
+            rect,
+            hole,
+        })
     }
 
     /// No sprite under this frame (`cands`: the frame had candidates).
@@ -555,6 +730,8 @@ impl SoftwareBackend {
                 std::mem::take(&mut s.run)
             );
             s.active = false;
+            // (the frame recorded: its textures go)
+            s.whole.clear();
         }
         if cands {
             s.idle = 0;
@@ -565,42 +742,31 @@ impl SoftwareBackend {
                 for h in std::mem::take(&mut s.held) {
                     self.surface.drop_sprite_source(h.id);
                 }
+                s.whole = DisplayList::new();
             }
         }
     }
 
-    /// The frame on display with the commands the sprites showed put back
-    /// (a capture draws it whole): `None` when it showed none.
-    pub(super) fn sprites_for_capture(&self, shown: &DisplayList) -> Option<DisplayList> {
+    /// The frame on display with the commands the sprites showed and the
+    /// layers they cut whole (a capture draws it): `None` when it showed
+    /// none.
+    pub(super) fn sprites_for_capture(&self) -> Option<DisplayList> {
         let s = &self.sprites;
-        if !s.active || s.removed.cmds().is_empty() {
-            return None;
-        }
-        let mut full = DisplayList::new();
-        let mut r = s.removed.iter().zip(&s.at).peekable();
-        for (j, (cmd, verts)) in shown.iter().enumerate() {
-            while let Some((removed, _)) = r.next_if(|&(_, &at)| at == j) {
-                full.push_cmd(removed.0, removed.1);
-            }
-            full.push_cmd(cmd, verts);
-        }
-        for ((cmd, verts), _) in r {
-            full.push_cmd(cmd, verts);
-        }
-        full.frame_border = shown.frame_border;
-        Some(full)
+        s.active.then(|| s.whole.copy())
     }
 }
 
 /// Makes the source of candidate `c` (its commands in `sources`) and
-/// gives it to `surface`: drawn over transparent black at its size, cut
-/// to its opaque part, in the core's format. `None` when it is too large,
+/// gives it to `surface`: drawn over transparent black at its size (over
+/// the flat layers of `need.bake`, at its opacity, see [`band`]), cut to
+/// its opaque part, in the core's format. `None` when it is too large,
 /// draws nothing, or the surface does not take it.
 fn make_held(
     surface: &mut dyn Surface,
     made: &mut u64,
     c: &Candidate,
     sources: &DisplayList,
+    need: &Need<'_>,
 ) -> Option<Held> {
     let (w, h) = (c.spec.width, c.spec.height);
     if w <= 0 || h <= 0 || i64::from(w) * i64::from(h) > MAX_SOURCE_PIXELS {
@@ -611,27 +777,36 @@ fn make_held(
         content.push_cmd(cmd, verts);
     }
     let start = std::time::Instant::now();
-    let px = super::rasterize_keep(&content, w, h);
+    let (px, bg) = match &need.bake {
+        Some(bake) => band::draw_baked(bake, &content, (need.frame.0, need.frame.1.clone()), w, h)?,
+        None => (super::rasterize_keep(&content, w, h), 0),
+    };
     let (wu, hu) = (w.unsigned_abs() as usize, h.unsigned_abs() as usize);
     *made += 1;
-    let (source, at) = make_source(*made, &px, wu, hu)?;
+    let (source, at) = make_source(*made, &px, (wu, hu), bg)?;
     let size = (source.width, source.height, source.stride, source.format);
     let bytes = source.bytes.len();
     if !surface.upload_sprite_source(&source) {
         return None;
     }
     log::info!(
-        "Software renderer: sprite source {} ({}x{} {:?}, {bytes} bytes) made in {} us",
+        "Software renderer: sprite source {} ({}x{} {:?}, {bytes} bytes{}) made in {} us",
         source.id,
         size.0,
         size.1,
         size.3,
+        if need.bake.is_some() {
+            ", over the layers under it"
+        } else {
+            ""
+        },
         start.elapsed().as_micros()
     );
     Some(Held {
         key: c.spec.key,
         id: source.id,
         content,
+        bake: need.bake,
         at,
         size,
         used: 0,

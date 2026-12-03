@@ -19,8 +19,13 @@
 //!   straight colour, which would otherwise darken the edges.
 //!
 //! Transparent black is entry 0 of every palette, and stays exact in both
-//! formats. Memory: the indices or the 16-bit pixels, and a pixel list of
-//! 4 bytes a pixel while the palette is made (freed with it).
+//! formats. A source drawn over a flat colour (a carousel's band under
+//! its logos, see `super`) has that colour as its entry 0 instead
+//! ([`quantize_over`]): exact whatever the rest, so that the band the
+//! sprite shows around the logo is the band the frame shows around it; such
+//! a source is always palettized (ARGB4444 would round the band). Memory:
+//! the indices or the 16-bit pixels, and a pixel list of 4 bytes a pixel
+//! while the palette is made (freed with it).
 
 /// A source's pixels in one of the core's sprite formats.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,40 +46,45 @@ fn ch(p: u32, c: usize) -> u32 {
     (p >> (8 * c)) & 0xFF
 }
 
-/// The pixels `px` (`w` x `h`, premultiplied `0xAARRGGBB`) in the format
-/// that keeps them best (see the module docs).
+/// The pixels `px` (`w` x `h`, premultiplied `0xAARRGGBB`) drawn over the
+/// flat colour `bg` (premultiplied `0xAARRGGBB`; 0: transparent black, a
+/// source drawn alone) in the format that keeps them best (see the module
+/// docs): `bg` is entry 0, exact, and the pixels are palettized unless
+/// `bg` is transparent black.
 #[must_use]
-pub fn quantize(px: &[u32], w: usize, h: usize) -> Quantized {
+pub fn quantize_over(px: &[u32], w: usize, h: usize, bg: u32) -> Quantized {
     debug_assert_eq!(px.len(), w * h);
-    if let Some(exact) = exact(px) {
+    if let Some(exact) = exact(px, bg) {
         return exact;
     }
-    let (indices, palette, pal_err) = median_cut(px);
-    if pal_err <= argb4444_error(px) {
+    let (indices, palette, pal_err) = median_cut(px, bg);
+    if bg != 0 || pal_err <= argb4444_error(px) {
         Quantized::Pal8 { indices, palette }
     } else {
         Quantized::Argb4444(argb4444(px, w, h))
     }
 }
 
-/// The palette of a source of at most 255 colours besides transparent
-/// black, with the indices: `None` with more.
-fn exact(px: &[u32]) -> Option<Quantized> {
-    // an open-addressed table of the colours (0 marks a free slot:
-    // transparent black is entry 0 anyway)
+/// The palette of a source of at most 255 colours besides `bg` (entry 0),
+/// with the indices: `None` with more.
+fn exact(px: &[u32], bg: u32) -> Option<Quantized> {
+    // an open-addressed table of the colours, each XORed with `bg` (0
+    // marks a free slot: `bg` is entry 0 anyway)
     const SLOTS: usize = 1024;
     let mut keys = [0u32; SLOTS];
     let mut vals = [0u8; SLOTS];
     let mut palette = Box::new([0u32; 256]);
+    palette[0] = bg;
     let mut n = 1usize;
     let mut indices = vec![0u8; px.len()];
     for (out, &p) in indices.iter_mut().zip(px) {
-        if p == 0 {
+        let key = p ^ bg;
+        if key == 0 {
             continue;
         }
-        let mut slot = (p.wrapping_mul(0x9E37_79B9) >> 22) as usize;
+        let mut slot = (key.wrapping_mul(0x9E37_79B9) >> 22) as usize;
         loop {
-            if keys[slot] == p {
+            if keys[slot] == key {
                 *out = vals[slot];
                 break;
             }
@@ -82,7 +92,7 @@ fn exact(px: &[u32]) -> Option<Quantized> {
                 if n == 256 {
                     return None;
                 }
-                keys[slot] = p;
+                keys[slot] = key;
                 // (n is at most 255 here)
                 let index = u8::try_from(n).unwrap_or(0);
                 vals[slot] = index;
@@ -137,11 +147,12 @@ impl Bin {
     }
 }
 
-/// The median cut (see the module docs): the indices, the palette, and
-/// the squared error summed over the pixels and their four channels.
-fn median_cut(px: &[u32]) -> (Vec<u8>, Box<[u32; 256]>, u64) {
+/// The median cut (see the module docs) of the pixels other than `bg`
+/// (entry 0): the indices, the palette, and the squared error summed over
+/// the pixels and their four channels.
+fn median_cut(px: &[u32], bg: u32) -> (Vec<u8>, Box<[u32; 256]>, u64) {
     let mut list: Vec<u32> = (0..u32::try_from(px.len()).unwrap_or(u32::MAX))
-        .filter(|&i| px[i as usize] != 0)
+        .filter(|&i| px[i as usize] != bg)
         .collect();
     let mut bins = Vec::with_capacity(255);
     if !list.is_empty() {
@@ -165,6 +176,7 @@ fn median_cut(px: &[u32]) -> (Vec<u8>, Box<[u32; 256]>, u64) {
         bins.push(Bin::new(px, &list, mid, b.end));
     }
     let mut palette = Box::new([0u32; 256]);
+    palette[0] = bg;
     let mut indices = vec![0u8; px.len()];
     let mut err = 0u64;
     for (k, b) in bins.iter().enumerate() {

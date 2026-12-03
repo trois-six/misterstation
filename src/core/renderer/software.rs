@@ -693,7 +693,7 @@ impl Backend for SoftwareBackend {
     fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
         // a frame read back is the full size's, with its bottom image or
         // its page's commands, and the elements its sprites showed
-        let full = self.sprites_for_capture(shown);
+        let full = self.sprites_for_capture();
         let shown = full.as_ref().unwrap_or(shown);
         if !self.page_for_capture(shown) && !self.background_for_capture(shown) {
             self.full_size_for_capture(shown);

@@ -29,6 +29,11 @@ thread_local! {
     /// A still frame opens a group for the page of the move to the next
     /// system ([`PageSpec::ahead`]).
     static AHEAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// A flat band of this colour (`0xRRGGBBAA`, 0: none) under the
+    /// scene's logo, as a carousel's (ES's default `FFFFFFD8`).
+    static BAND: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// The logo's opacity (the carousel's, by its distance to the centre).
+    static OPACITY: std::cell::Cell<u8> = const { std::cell::Cell::new(255) };
 }
 
 const W: i32 = 96;
@@ -61,6 +66,18 @@ struct Shown {
     sources: u32,
     sprite_frames: u32,
     sprite: Option<abi::Sprite>,
+    /// The sprites of the last frame that showed some, and the sources
+    /// uploaded (their number, format, bytes, palette).
+    sprites: Vec<(u64, abi::Sprite)>,
+    bank: Vec<Uploaded>,
+}
+
+/// A sprite source the surface took.
+struct Uploaded {
+    id: u64,
+    format: abi::SpriteFormat,
+    bytes: Vec<u8>,
+    palette: Option<Box<[u32; 256]>>,
 }
 
 /// A surface with a page layer (`layer`) whose uploads take `delay`
@@ -284,7 +301,14 @@ impl Surface for Screen {
         source: &crate::core::renderer::software::sprite::SpriteSource,
     ) -> bool {
         assert_eq!(source.bytes.len(), (source.stride * source.height) as usize);
-        self.shown.borrow_mut().sources += 1;
+        let mut s = self.shown.borrow_mut();
+        s.sources += 1;
+        s.bank.push(Uploaded {
+            id: source.id,
+            format: source.format,
+            bytes: source.bytes.clone(),
+            palette: source.palette.clone(),
+        });
         true
     }
 
@@ -296,6 +320,9 @@ impl Surface for Screen {
         let mut s = self.shown.borrow_mut();
         s.sprite_frames += 1;
         s.sprite = sprites.first().map(|&(_, p)| p);
+        // (no allocation once warm: the frames' allocations are counted)
+        s.sprites.clear();
+        s.sprites.extend_from_slice(sprites);
         true
     }
 }
@@ -404,7 +431,13 @@ fn frame(s: &Scene, cam: f32, moving: bool, bare: bool, over: (renderer::Blend, 
     }
     renderer::pop_clip_rect();
     if !bare {
+        let band = BAND.get();
+        if band != 0 {
+            renderer::set_matrix(&Transform::IDENTITY);
+            renderer::draw_rect(0.0, 16.0, WF, 30.0, band, band);
+        }
         let x = 20.0 - (cam - 2.0) * 7.0;
+        let opacity = OPACITY.get();
         translated(x, 20.0);
         // (a sprite candidate when the backend has a sprite layer: the
         // same commands in the frame)
@@ -415,13 +448,13 @@ fn frame(s: &Scene, cam: f32, moving: bool, bare: bool, over: (renderer::Blend, 
                 x,
                 y: 20.0,
                 scale: 1.0,
-                opacity: 255,
+                opacity,
                 width: 50,
                 height: 20,
             };
             renderer::begin_sprite(spec, || quad(&s.logo, 50.0, 20.0, 0xFFFF_FFFF));
         }
-        quad(&s.logo, 50.0, 20.0, 0xFFFF_FFFF);
+        quad(&s.logo, 50.0, 20.0, 0xFFFF_FF00 | u32::from(opacity));
         if sprite {
             renderer::end_sprite();
         }
@@ -793,6 +826,197 @@ fn a_frame_with_a_sprite_leaves_the_logo_transparent() {
     drop(renderer::deinit());
 }
 
+/// [`sprite_at`]'s answer.
+type SpritePixel = ([u8; 4], u8, bool, Option<[u8; 4]>);
+
+/// The core's pixel (R, G, B, A) of the sprite of `s` at output pixel
+/// (`x`, `y`) (the model's sample of the source the surface took), with
+/// its opacity, whether its source is premultiplied, and its palette's
+/// entry 0 (R, G, B, A).
+fn sprite_at(s: &Shown, x: u32, y: u32) -> Option<SpritePixel> {
+    use crate::app::mister::compositor::abi::model;
+    const SRC: u32 = 0x1000_0000;
+    const PAL: u32 = 0x2000_0000;
+    let &(id, sp) = s.sprites.iter().find(|(_, p)| {
+        (p.dst_x..p.dst_x + p.dst_w).contains(&x) && (p.dst_y..p.dst_y + p.dst_h).contains(&y)
+    })?;
+    let up = s.bank.iter().find(|u| u.id == id)?;
+    let rd = |a: u32| -> u8 {
+        if a >= PAL {
+            let i = (a - PAL) as usize;
+            up.palette
+                .as_ref()
+                .map_or(0, |p| p[i / 4].to_le_bytes()[i % 4])
+        } else {
+            up.bytes.get((a - SRC) as usize).copied().unwrap_or(0)
+        }
+    };
+    let cfg = model::Config {
+        spr_pal: PAL,
+        ..Default::default()
+    };
+    let mut at = sp;
+    at.base += SRC;
+    at.pal = 0;
+    let px = model::sprite_pixel(&rd, &cfg, &at, x - sp.dst_x, y);
+    let entry0 = up.palette.as_ref().map(|p| {
+        let [b, g, r, a] = p[0].to_le_bytes();
+        [r, g, b, a]
+    });
+    Some((
+        px,
+        sp.opacity,
+        up.format == abi::SpriteFormat::PPal8,
+        entry0,
+    ))
+}
+
+/// What a frame put on the screen as the core composes it: the page, the
+/// sprites of the frame (`sprites`: it showed some), the frame; whether a
+/// page was under it; and for each pixel whether a sprite drew there
+/// something else than its source's entry 0 (the layers under the
+/// element: the element itself, sampled where the frame drew it
+/// otherwise).
+fn composed(shown: &RefCell<Shown>, sprites: bool) -> (Vec<u32>, bool, Vec<bool>) {
+    let mut s = shown.borrow_mut();
+    let Some((id, x, y)) = s.placement.take() else {
+        return (s.frame.clone(), false, vec![false; s.frame.len()]);
+    };
+    let (pid, pw, ph, px) = s.page.as_ref().unwrap();
+    assert_eq!(*pid, id);
+    let mut out = s.frame.clone();
+    let mut element = vec![false; out.len()];
+    for (i, o) in out.iter_mut().enumerate() {
+        let (sx, sy) = ((i % W as usize) as u32, (i / W as usize) as u32);
+        let page = page_pixel(
+            px,
+            (*pw, *ph),
+            (W as u32, H as u32),
+            (x as u32, y as u32),
+            (sx, sy),
+        );
+        let mut under = page.to_le_bytes();
+        if let Some((sp, op, premul, entry0)) = sprites.then(|| sprite_at(&s, sx, sy)).flatten() {
+            // ([r, g, b, a] over the page's [b, g, r, a])
+            for (k, u) in under.iter_mut().take(3).enumerate() {
+                *u = abi::blend(sp[2 - k], *u, sp[3], op, premul);
+            }
+            element[i] = entry0 != Some(sp);
+        }
+        let ui = o.to_le_bytes();
+        let c = |k: usize| abi::blend(ui[k], under[k], ui[3], 255, true);
+        *o = u32::from_le_bytes([c(0), c(1), c(2), 255]);
+    }
+    (out, true, element)
+}
+
+/// The logo over a translucent band (ES's default carousel colour) while
+/// the extras slide over a page: its source is the band and the logo over
+/// it (the band its palette's entry 0), shown opaque over the logo's
+/// place, the frame transparent there and the band whole around it. As
+/// the core composes them, every pixel but the logo's own (bilinear at a
+/// fraction of a pixel) is the software frame's, to the core's rounding;
+/// the frames without a page and a capture are the software's, bit for
+/// bit.
+#[test]
+fn a_logo_over_a_translucent_band_goes_to_the_sprite_layer() {
+    let _lock = crate::core::test_lock::lock();
+    BAND.set(0xFFFF_FFD8);
+    let scene = Scene::new();
+    let cams = slide();
+    let want = reference(&scene, &cams);
+    let screen = Screen::sprites();
+    start(&screen);
+    let mut with = 0;
+    for (i, &(cam, moving)) in cams.iter().enumerate() {
+        let before = screen.shown.borrow().sprite_frames;
+        frame(&scene, cam, moving, false, OVER);
+        let sprites = screen.shown.borrow().sprite_frames > before;
+        let (got, paged, element) = composed(&screen.shown, sprites);
+        if !paged {
+            assert!(got == want[i], "frame {i} without a page");
+            continue;
+        }
+        with += usize::from(sprites);
+        let s = screen.shown.borrow();
+        for (j, (p, q)) in got.iter().zip(&want[i]).enumerate() {
+            if element[j] {
+                continue;
+            }
+            let (worst, _) = diff(&[*p], &[*q]);
+            assert!(
+                worst.iter().all(|&w| w <= 3),
+                "frame {i}, pixel {j}: {worst:?}"
+            );
+        }
+        if sprites {
+            // the frame transparent over the sprite
+            let sp = s.sprites[0].1;
+            let at = |x: u32, y: u32| s.frame[(y * W as u32 + x) as usize];
+            assert_eq!(at(sp.dst_x, sp.dst_y) >> 24, 0);
+            assert_eq!(
+                at(sp.dst_x + sp.dst_w - 1, sp.dst_y + sp.dst_h - 1) >> 24,
+                0
+            );
+            assert_eq!((sp.opacity, sp.fmt), (255, abi::SpriteFormat::PPal8));
+        }
+        drop(s);
+        if i == 6 {
+            let mut captured = Vec::new();
+            assert!(renderer::capture_frame(&mut |f, _, _| captured = f.to_vec()));
+            assert!(
+                captured == want[6],
+                "a capture draws the logo and the band back"
+            );
+        }
+    }
+    drop(renderer::deinit());
+    BAND.set(0);
+    let s = screen.shown.borrow();
+    assert!(with >= 5, "{with} frames with sprites");
+    assert_eq!(s.sources, 1, "one source, kept");
+    // the band over transparent black, premultiplied
+    assert_eq!(s.bank[0].palette.as_ref().unwrap()[0], 0xD8D8_D8D8);
+}
+
+/// A logo over a band whose opacity changes at each frame (the carousel's
+/// two nearest the centre) has no source that holds: it stays in the
+/// frame; at a steady opacity it goes to the sprite layer, its opacity
+/// drawn into its source.
+#[test]
+fn a_logo_fading_over_a_band_stays_in_the_frame() {
+    let _lock = crate::core::test_lock::lock();
+    BAND.set(0xFFFF_FFD8);
+    let scene = Scene::new();
+    let cams = slide();
+    let screen = Screen::sprites();
+    start(&screen);
+    for (i, &(cam, moving)) in cams.iter().enumerate() {
+        OPACITY.set(0x80 + 8 * i as u8);
+        frame(&scene, cam, moving, false, OVER);
+    }
+    drop(renderer::deinit());
+    assert_eq!(screen.shown.borrow().sprite_frames, 0);
+    assert_eq!(screen.shown.borrow().sources, 0);
+    let screen = Screen::sprites();
+    start(&screen);
+    OPACITY.set(0x80);
+    for &(cam, moving) in &cams {
+        frame(&scene, cam, moving, false, OVER);
+    }
+    drop(renderer::deinit());
+    OPACITY.set(255);
+    BAND.set(0);
+    let s = screen.shown.borrow();
+    assert!(
+        s.sprite_frames >= 5,
+        "{} frames with sprites",
+        s.sprite_frames
+    );
+    assert_eq!(s.sources, 1);
+    assert_eq!(s.sprite.unwrap().opacity, 255);
+}
+
 #[test]
 fn a_blend_reading_the_destination_over_the_page_keeps_the_frames_in_software() {
     let _lock = crate::core::test_lock::lock();
@@ -926,7 +1150,8 @@ fn the_dither_stays_within_a_step_and_averages_to_the_color() {
 fn page_frames_allocate_nothing() {
     let _lock = crate::core::test_lock::lock();
     // the pages of stage A, the bilinear ones of ABI 1.5, and with the
-    // sprite layer of ABI 1.6 (the logo out of the frames)
+    // sprite layer of ABI 1.6 (the logo out of the frames, over nothing or
+    // over a band)
     for screen in [
         Screen::new(true, 0),
         Screen::xrgb(true, 0),
@@ -934,6 +1159,11 @@ fn page_frames_allocate_nothing() {
     ] {
         page_frames_allocate_nothing_on(&screen);
     }
+    // the logo over a translucent band: the band drawn into its source,
+    // cut around it in the frames
+    BAND.set(0xFFFF_FFD8);
+    page_frames_allocate_nothing_on(&Screen::sprites());
+    BAND.set(0);
 }
 
 #[cfg(feature = "perf-stats")]
