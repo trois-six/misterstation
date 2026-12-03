@@ -741,6 +741,15 @@ impl Backend for SoftwareBackend {
     ) {
         SoftwareBackend::sprite_frame(self, list, frame, allowed);
     }
+
+    fn sprite_ahead(
+        &mut self,
+        list: &DisplayList,
+        frame: Option<&crate::core::renderer::SpriteFrame<'_>>,
+        presented: bool,
+    ) {
+        SoftwareBackend::sprite_ahead(self, list, frame, presented);
+    }
 }
 
 impl SoftwareBackend {

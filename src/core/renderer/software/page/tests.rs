@@ -1017,6 +1017,36 @@ fn a_logo_fading_over_a_band_stays_in_the_frame() {
     assert_eq!(s.sprite.unwrap().opacity, 255);
 }
 
+/// At rest, with the page of the next move drawn ahead, the logo's source
+/// is made once that page is (one source a frame, then nothing more): the
+/// motion shows the logo in the sprite layer from its first frame over
+/// the page.
+#[test]
+fn the_sources_of_a_screen_at_rest_are_made_ahead() {
+    let _lock = crate::core::test_lock::lock();
+    BAND.set(0xFFFF_FFD8);
+    let scene = Scene::new();
+    let screen = Screen::sprites();
+    start(&screen);
+    STEP_ROWS.set(16);
+    still(&scene, 2.0, true, 12);
+    {
+        let s = screen.shown.borrow();
+        assert_eq!((s.sources, s.sprite_frames), (1, 0));
+    }
+    // more rest: nothing more made
+    still(&scene, 2.0, true, 6);
+    assert_eq!(screen.shown.borrow().sources, 1);
+    // the first moving frame, over the page drawn ahead: the sprite
+    frame(&scene, 2.0 + 3.0 / WF, true, false, OVER);
+    STEP_ROWS.set(0);
+    drop(renderer::deinit());
+    BAND.set(0);
+    let s = screen.shown.borrow();
+    assert!(s.placement.is_some(), "over the page drawn ahead");
+    assert_eq!((s.sources, s.sprite_frames), (1, 1));
+}
+
 #[test]
 fn a_blend_reading_the_destination_over_the_page_keeps_the_frames_in_software() {
     let _lock = crate::core::test_lock::lock();

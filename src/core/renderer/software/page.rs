@@ -229,6 +229,10 @@ pub(super) struct Pages {
     ahead: Option<Box<Ahead>>,
     /// This frame's group continues it.
     ahead_seen: bool,
+    /// This frame's group is a page of the next move drawn ahead (the
+    /// camera at rest): the end of its commands in the frame's list (the
+    /// sprites' sources made ahead, `sprite`, take what follows it).
+    pub(super) ahead_end: Option<usize>,
     /// Pages drawn ahead since the camera last moved over a page
     /// ([`AHEAD_PAGES`]).
     ahead_drawn: u8,
@@ -277,6 +281,11 @@ impl Pages {
             .position(|b| b.key == key && b.layout == layout)
     }
 
+    /// Whether a page is being drawn ahead (the idle time is its own).
+    pub(super) fn drawing_ahead(&self) -> bool {
+        self.ahead.is_some()
+    }
+
     /// Tells the views the pages ready ([`crate::core::renderer::page_ready`]).
     fn publish(&self) {
         crate::core::renderer::set_pages_ahead(self.slots, self.built.iter().map(|b| b.key));
@@ -291,7 +300,7 @@ thread_local! {
 }
 
 /// Asks for the next frame, soon (a page drawn ahead goes on in it).
-fn want_frame() {
+pub(super) fn want_frame() {
     crate::core::frame_elision::request();
     crate::core::power_saver::wake_in(0);
 }
@@ -310,6 +319,7 @@ impl SoftwareBackend {
         crate::core::renderer::set_pages_wanted(layer && allowed);
         let asked = crate::core::renderer::take_pages_asked();
         self.pages.ahead_seen = false;
+        self.pages.ahead_end = None;
         if layer && allowed {
             self.held_pages();
         } else if self.pages.slots != 0 {
@@ -332,6 +342,7 @@ impl SoftwareBackend {
         if p.spec.ahead {
             // the camera at rest: a page of the next move, drawn ahead
             self.ahead_frame(p);
+            self.pages.ahead_end = Some(p.end);
             return self.page_off(true, asked);
         }
         let (key, layout) = (p.spec.key, p.spec.layout);

@@ -324,6 +324,11 @@ pub(super) struct Sprites {
     whole: DisplayList,
     /// The frame on display shows sprites.
     pub(super) active: bool,
+    /// The sources of the screen at rest were all made ([`SoftwareBackend::sprite_ahead`]):
+    /// nothing more until the screen changes.
+    ahead_done: bool,
+    /// The candidates whose source could not be made at rest.
+    ahead_failed: Vec<u64>,
     /// Frames shown with sprites in a row (logged when they stop), frames
     /// without a candidate (the sources go after [`layer_cache::IDLE_FRAMES`]).
     run: u32,
@@ -413,11 +418,14 @@ fn frame_range(c: &Candidate, dropped: usize, len: usize) -> Option<(usize, usiz
 }
 
 /// The source a candidate needs this frame: drawn alone or over flat
-/// layers.
+/// layers, and whether its bake must have held since the last frame.
 struct Need<'a> {
     bake: Option<band::Bake>,
     /// Its commands in the frame drawn (their colours: a baked source's).
     frame: (&'a DisplayList, Range<usize>),
+    /// The bake held since the last frame, or it does not matter (a
+    /// screen at rest).
+    held: bool,
 }
 
 impl Sprites {
@@ -472,7 +480,7 @@ impl Sprites {
     /// The source of candidate `c` this frame: the one held for its key
     /// when it was drawn from the same commands over the same layers (one
     /// of its key drawn from other commands is let go), else a new one once its commands
-    /// (and its bake) held since the previous frame (`made`:
+    /// (and its bake, `need.held`) held since the previous frame (`made`:
     /// the sources made this frame, at most [`MAKE_PER_FRAME`]); its index
     /// in `held`.
     fn source_of(
@@ -505,7 +513,7 @@ impl Sprites {
         let stable = f
             .prev_source(key)
             .is_some_and(|r| same_range(f.prev_sources, r, f.sources, c.source.clone()))
-            && (need.bake.is_none() || self.prev_bakes.contains(&(key, need.bake)));
+            && (need.held || need.bake.is_none() || self.prev_bakes.contains(&(key, need.bake)));
         if !stable || *made >= MAKE_PER_FRAME {
             return None;
         }
@@ -684,18 +692,19 @@ impl SoftwareBackend {
         let need = Need {
             bake,
             frame: (list, start..end),
+            held: false,
         };
-        let i = s.source_of(&mut *self.surface, c, f, &need, made)?;
+        let held = s.source_of(&mut *self.surface, c, f, &need, made)?;
         s.clock += 1;
-        s.held[i].used = s.clock;
-        let h = &s.held[i];
+        s.held[held].used = s.clock;
+        let source = &s.held[held];
         let hole = match below {
             Under::Layers(_, hole) => Some(hole),
             Under::Nothing | Under::Other => None,
         };
         let placement = Placement {
-            x: f64::from(c.spec.x) + f64::from(c.spec.scale) * f64::from(h.at.0),
-            y: f64::from(c.spec.y) + f64::from(c.spec.scale) * f64::from(h.at.1),
+            x: f64::from(c.spec.x) + f64::from(c.spec.scale) * f64::from(source.at.0),
+            y: f64::from(c.spec.y) + f64::from(c.spec.scale) * f64::from(source.at.1),
             scale: f64::from(c.spec.scale),
             clip: c.clip,
             // (a source drawn over layers holds the opacity)
@@ -703,7 +712,7 @@ impl SoftwareBackend {
         };
         s.pieces.clear();
         let rect = place(
-            h.size,
+            source.size,
             &placement,
             win,
             hole.map(|r| on_output(r, win)),
@@ -714,11 +723,7 @@ impl SoftwareBackend {
         if matches!(below, Under::Other) && under(list, &s.ranges, start, rect, win) {
             return None;
         }
-        Some(Placed {
-            held: i,
-            rect,
-            hole,
-        })
+        Some(Placed { held, rect, hole })
     }
 
     /// No sprite under this frame (`cands`: the frame had candidates).
@@ -753,6 +758,81 @@ impl SoftwareBackend {
     pub(super) fn sprites_for_capture(&self) -> Option<DisplayList> {
         let s = &self.sprites;
         s.active.then(|| s.whole.copy())
+    }
+
+    /// [`crate::core::renderer::Backend::sprite_ahead`]: while the screen
+    /// rests (a frame that `presented` nothing) and the view draws the page
+    /// of its next move ahead, the sources of its candidates (the
+    /// carousel's logos on the screen and those next to it) are made, one a
+    /// frame once that page is drawn, as the motion's frames would make them
+    /// ([`band`]'s layers taken from the commands after the page's group),
+    /// so that the motion shows them from its first frame. Bounded: once
+    /// each candidate has its source, nothing more until the screen
+    /// changes; an input moves the screen and stops it.
+    pub(super) fn sprite_ahead(
+        &mut self,
+        list: &DisplayList,
+        frame: Option<&SpriteFrame<'_>>,
+        presented: bool,
+    ) {
+        if presented {
+            self.sprites.ahead_done = false;
+            self.sprites.ahead_failed.clear();
+            return;
+        }
+        let (Some(f), Some(from)) = (frame, self.pages.ahead_end) else {
+            return;
+        };
+        if self.sprites.ahead_done || self.pages.drawing_ahead() {
+            return;
+        }
+        let screen = (self.width, self.height);
+        let mut waiting = false;
+        for c in f.cands {
+            let Some((start, end)) = frame_range(c, f.dropped, list.cmds().len()) else {
+                continue;
+            };
+            let s = &mut self.sprites;
+            if s.ahead_failed.contains(&c.spec.key) {
+                continue;
+            }
+            s.ranges.clear();
+            let bake = match s.under_of(list, c, (from.min(start), start, end), screen, true) {
+                Under::Layers(bake, _) => Some(bake),
+                Under::Nothing | Under::Other => None,
+            };
+            if s.held_for(c, f.sources, bake).is_some() {
+                continue;
+            }
+            // (its commands not recorded twice yet: the next frame)
+            if !f
+                .prev_source(c.spec.key)
+                .is_some_and(|r| same_range(f.prev_sources, r, f.sources, c.source.clone()))
+            {
+                waiting = true;
+                continue;
+            }
+            let need = Need {
+                bake,
+                frame: (list, start..end),
+                held: true,
+            };
+            let mut made = 0;
+            if s.source_of(&mut *self.surface, c, f, &need, &mut made)
+                .is_none()
+            {
+                // (too large, nothing drawn, or the surface refused it:
+                // not again while the screen rests)
+                s.ahead_failed.push(c.spec.key);
+            }
+            // (the next one in the next frame)
+            super::page::want_frame();
+            return;
+        }
+        if waiting {
+            super::page::want_frame();
+        }
+        self.sprites.ahead_done = !waiting;
     }
 }
 

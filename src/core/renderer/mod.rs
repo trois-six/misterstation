@@ -1636,6 +1636,19 @@ pub trait Backend {
         let _ = (list, frame, allowed);
     }
 
+    /// MiSTer's menu core (not in ES): after a frame (`list` as drawn,
+    /// its candidates `frame`; `presented`: it showed something), the
+    /// sources of the candidates of a screen at rest may be made ahead (see
+    /// [`sprites`]). Called for every frame. The default: nothing.
+    fn sprite_ahead(
+        &mut self,
+        list: &DisplayList,
+        frame: Option<&SpriteFrame<'_>>,
+        presented: bool,
+    ) {
+        let _ = (list, frame, presented);
+    }
+
     /// What the last [`render_list`](Self::render_list) did. The default is the GPU
     /// backends': they redraw and swap every frame, and the swap waits for
     /// the vertical blank when `VSync` is on (with `VSync` off ES's swap
@@ -2836,12 +2849,14 @@ pub fn swap_buffers() -> Swap {
     let swap = backend.last_swap();
     // MiSTer: the FPGA compositor's table follows the frame just presented
     crate::app::mister::compositor::frame_end();
-    // MiSTer's menu core: a step of a page drawn ahead, in the time a
-    // frame that presented nothing leaves
-    backend.page_ahead(swap != Swap::Unchanged || paged > 0);
+    // MiSTer's menu core: a step of a page drawn ahead, then the sprites'
+    // sources of a screen at rest, in the time a frame that presented
+    // nothing leaves (a frame where only a page moved changes the screen)
+    let presented = swap != Swap::Unchanged || paged > 0;
+    backend.page_ahead(presented);
+    backend.sprite_ahead(&list, sprite_frame.as_ref(), presented);
     #[cfg(feature = "perf-stats")]
-    // (a frame where only a page moved changes the screen too)
-    crate::core::perf_stats::census(&list, swap != Swap::Unchanged || paged > 0);
+    crate::core::perf_stats::census(&list, presented);
     #[cfg(feature = "perf-stats")]
     crate::core::perf_stats::frame_end(list.len(), list.vertices().len());
     // this frame's list becomes the previous one; the previous one, emptied,
