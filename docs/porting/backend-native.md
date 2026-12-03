@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T12:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3688,22 +3688,52 @@ layer"). The renderer's side:
   opacity (`SpriteSpec`).
 * **The frame** (`Backend::sprite_frame`, called by `swap_buffers` after
   `page_head` and `background_head`): the software backend takes out of
-  the list the candidates the surface's sprite layer shows
-  (`DisplayList::take_ranges`, in place) and draws the rest; only in a
-  frame drawn over a camera page (it keeps each pixel's alpha, and the
+  the list the candidates the surface's sprite layer shows (the list
+  copied without them into a list kept from frame to frame, swapped
+  with the one recorded: `band::cut_frame`) and draws the rest; only in
+  a frame drawn over a camera page (it keeps each pixel's alpha, and the
   page holds what lies under the logos), each candidate with its source
-  held, nothing left in the frame under it, no sprite overlapping it,
-  within 8 sprites a line, 4 palettes and 64 sprites. The dirty
-  rectangles follow from the list as drawn (a logo leaving or coming
-  back repaints its place). A capture puts the commands back where they
-  were (`sprites_for_capture`) and draws the whole frame.
+  held, nothing left in the frame under it but flat layers covering its
+  place, no sprite overlapping it, within 8 sprites a line, 4 palettes and
+  64 sprites. The dirty rectangles follow from the list as drawn (a logo
+  leaving or coming back repaints its place). A capture draws the list
+  as recorded (`sprites_for_capture`), whole.
+* **Flat layers under a candidate** (`software/sprite/band.rs`: a
+  carousel's translucent band). Untextured axis-aligned quads of one
+  colour blended source-over that cover the candidate's place (its
+  source rounded out to whole pixels; the pixels the span loops take,
+  `span`) are drawn under the element into its source (its commands with
+  the colours of the frame's: its opacity), the sprite shown opaque over
+  the place, and each layer drawn in the frame as one command per piece
+  of its clip rectangle around the places (`pieces`): the same pixel
+  loops, the same pixels where the layer stays, transparent black in the
+  places. The layers' colour is the source's palette entry 0, exact
+  (`quantize_over`). A source holding an opacity is made once it held
+  for two frames (a fading logo stays in the frame).
+* **Sources made ahead** (`Backend::sprite_ahead`, after `page_ahead`):
+  in the frames that present nothing while the view draws a page ahead,
+  once that page is drawn, one source a frame for the candidates
+  without one (the layers taken after the page's group), then nothing
+  until a frame presents something.
+* **Instruction counts** (`bench_sprites_carbon_slide`, ARMv7 under
+  qemu-arm, one frame of carbon's slide over a camera page at 1080p, the
+  extras in the page): 6,864,461 instructions without a sprite layer
+  (every logo drawn over the band, key `sprites/carbon slide, none`),
+  5,905,818 with it (key `sprites/carbon slide`: the three logos at
+  `0x80` in the sprite layer, the band cut around them, the two fading
+  ones drawn), 14 % less. The band's pieces change with the logos, so
+  the band's rows are repainted at each frame either way; the saving is
+  the logos' bilinear sampling. The other benches stay within their
+  run-to-run noise (`half/carbon slide` 19.01 M against the baseline's
+  18.91 M, +0.5 %; no frame of theirs has a sprite).
 * **Sources** (`software/sprite.rs`): drawn once by `rasterize_keep`
   (the pixel loops of the frames over a layer, over transparent black),
   cut to their opaque part, quantized (`sprite/quantize.rs`: an exact
   palette, a median cut to 255 premultiplied colours, or ARGB4444,
-  whichever keeps the pixels best), and handed to the surface
+  whichever keeps the pixels best; over flat layers, their colour exact
+  as entry 0), and handed to the surface
   (`Surface::upload_sprite_source`); one a frame, once its commands held
-  for two frames.
+  for two frames, or ahead at rest.
 * **Exactness**: frames without a page (the still frames, the motion's
   last one) draw the logos as before, bit for bit
   (`the_logo_over_a_page_goes_to_the_sprite_layer` compares every such

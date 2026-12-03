@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page), the costs, what the board tests and the theme sweep with the core found.
+description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-02T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T12:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -1112,9 +1112,9 @@ logos while the system view's extras slide over a camera page:
   let go (its textures with it) four frames after the last candidate.
 * **Each frame** (`SoftwareBackend::sprite_frame`): the candidates in
   the frame's order; one is shown when its source is held, nothing left
-  in the frame under it intersects it (commands that draw nothing, such
-  as a carousel band of alpha 0, do not count; a translucent band does:
-  the logos then stay in the frame), no sprite already taken overlaps it,
+  in the frame under it intersects it but flat layers covering its place
+  (below; commands that draw nothing, such as a carousel band of alpha 0,
+  do not count), no sprite already taken overlaps it,
   and the frame stays within 8 sprites a line, 4 palettes and 64
   sprites. Its output pixels are those whose centre lies in the source,
   each sampled bilinearly at its centre (`place`: 16.16 positions and
@@ -1123,11 +1123,55 @@ logos while the system view's extras slide over a camera page:
   pixels, 504 in ARGB4444) is several pieces side by side, each with its
   next piece's first column for the bilinear seam. The sprites go to the
   table by increasing `dst_x` (they never overlap: each span starts at
-  its `dst_x`), and the candidates' commands leave the frame
-  (`DisplayList::take_ranges`); anything refused stays in the frame,
-  drawn as before. The frames that end a motion (no page under them)
-  draw the logos in software, exactly; a capture puts them back and
-  draws the whole frame.
+  its `dst_x`), and the candidates' commands leave the frame (the list
+  is copied without them, `band::cut_frame`, the list as recorded kept
+  for a capture); anything refused stays in the frame, drawn as before.
+  The frames that end a motion (no page under them) draw the logos in
+  software, exactly; a capture draws the list as recorded, whole.
+* **A translucent band under the logos** (`software/sprite/band.rs`;
+  ES's default carousel colour `FFFFFFD8`, carbon's band). The sprite
+  layer lies under the UI, so a logo shown by it would lie under the band
+  left in the frame. When every command of the frame under a candidate's
+  **place** (its source's rectangle rounded out to whole framebuffer
+  pixels, in its clip) is a **flat layer** (an untextured axis-aligned
+  quad of one colour blended source-over, at most four of them: the band,
+  a fade over it) covering all of the place, the source is those layers
+  drawn over transparent black over the whole source, then the element
+  with the colours of its commands in the frame (its opacity), as ES
+  draws them; the sprite is shown at opacity 255 over the whole place
+  (`place` with the place as its output rectangle: the core samples the
+  source's edge pixels past its edges, the layers' colour), and the frame
+  draws each layer as one command per piece of its clip rectangle around
+  the places (`band::pieces`: the same pixels where it stays, transparent
+  black in the places). Premultiplied "over" is associative: the page,
+  the sprite, then the UI give the layers over the page and the logo over
+  them, as ES draws them, up to the core's filtering and rounding. Such a
+  source is palettized with the layers' colour as its entry 0, exact
+  (`quantize_over`; never ARGB4444, which would round it): around the
+  logo the band shows the same pixels in the place and outside it
+  (`a_logo_over_a_translucent_band_goes_to_the_sprite_layer` composes
+  the frames with the model's sprite pixels: every pixel but the logo's
+  own is the software frame's to the core's rounding). The opacity is
+  drawn into the source, so a source is made once the layers and the
+  opacity held for two frames: the two logos nearest the carousel's
+  centre, whose opacity changes at each frame of a scroll (ES's `0x80` to
+  `0xFF`), stay in the frame; the others (at `0x80` and their smallest
+  scale while they are a system or more from the centre) go to the sprite
+  layer. A logo over anything else (a gradient, a picture, a band that
+  does not cover its place) stays in the frame unless nothing lies under
+  its own pixels, as before.
+* **Sources made ahead at rest** (`SoftwareBackend::sprite_ahead`,
+  after `page_ahead` in the frames that present nothing): while the
+  view at rest draws the page of its next move ahead (its group of
+  `PageSpec::ahead`), once that page is drawn, the sources of the frame's
+  candidates (the carousel's logos on the screen and those drawn next to
+  it, the layers under them taken from the commands after the page's
+  group, a logo out of the screen taking the layers where its clip
+  begins) are made, one a frame, asking for the next frame
+  (`want_frame`) while one is left; then nothing until a frame presents
+  something (bounded: as many sources as candidates, once). The motion's
+  first frame over the page then shows the logos at once
+  (`the_sources_of_a_screen_at_rest_are_made_ahead`).
 * **What the core says**: state bits 13 and 14 (a block or a sprite
   left out: a bug here) are logged once a compositor; the underrun lines
   of each run of frames with sprites are logged when it ends.
@@ -1188,8 +1232,13 @@ logos while the system view's extras slide over a camera page:
   last candidate), and while a source is made its picture (4 bytes a
   pixel, at most 2 MB) and its colours. Per frame with sprites: one
   status read, the block's descriptors and palettes (at most 8 KiB
-  through `/dev/mem`), no allocation once warm
-  (`page_frames_allocate_nothing` with a sprite).
+  through `/dev/mem`), the frame's list copied without the sprites'
+  commands (the layers under them in pieces; the recorded list kept for
+  a capture, its allocation reused by the next frame), no allocation once
+  warm (`page_frames_allocate_nothing` with a sprite). The sources made
+  ahead at rest: only while the view draws a page ahead, after that page,
+  one a frame for each candidate once, then one test a frame
+  (`ahead_done`) until the screen changes: no thread, no timer.
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
   key, 4 bytes per pixel, plus one pixel per column left of it,
@@ -1208,7 +1257,7 @@ logos while the system view's extras slide over a camera page:
 | Core detected, no video | a 4 KiB mapping; per frame a mutex lock and a 256-byte comparison; no write |
 | Two UI pages (measured) | per acquisition: one more mode write (`res_count` + 1), Main's MiSTer.ini read for `direct_video`, a marker file in `/tmp`, both pages cleared (two 8.3 MB write-combined fills, about 11 ms) and the whole frame copied into each once; after a command that is not a core: one mode write each way (no new acquisition); per poll (once a second) one `res_count` read; per presented frame: one status read (uncached), the table (one per frame instead of none), the copy of this frame's and the last frame's rectangles instead of this frame's (a carousel frame copies the whole screen either way: 13 ms); 8 MB more of the reserved FPGA memory, no RAM; no thread, no timer. Saves the vertical-blank wait of every frame: 13-15 ms per 1080p carousel frame, 3-10 ms per list frame |
 | A table | 64 uncached word writes, about 3 us |
-| Sprites (ABI 1.6, estimated, to measure) | a source: drawn over transparent black and quantized once (a 480x270 logo: about 0.5 MB of pixels, a few milliseconds on the A9, to measure), written through `/dev/mem` (130 KB palettized: about 1.3 ms at 98 MB/s), one a frame; per frame with sprites: one status read, at most 8 KiB of block written (about 80 us), the candidates' source commands recorded a second time (a few commands a logo), the checks (a few hundred rectangle tests); saved per frame: the logos' drawing and copy in the frames over a page (at 1080p each logo about 480x270 pixels drawn bilinearly, to measure); the core reads the sprites with what its two ports leave (its design: 29 MB/s for a carousel of five logos) |
+| Sprites (ABI 1.6, estimated, to measure) | a source: drawn over transparent black and quantized once (a 480x270 logo: about 0.5 MB of pixels, a few milliseconds on the A9, to measure), written through `/dev/mem` (130 KB palettized: about 1.3 ms at 98 MB/s), one a frame; per frame with sprites: one status read, at most 8 KiB of block written (about 80 us), the candidates' source commands recorded a second time (a few commands a logo), the checks (a few hundred rectangle tests; over a band, the commands before each candidate walked once more and the band cut into a few pieces a logo, est. under 0.1 ms); a source over a band: the band's quad drawn under the logo once more (its size, about 0.2 ms for a 480x270 logo, est.), always palettized; the sources made ahead at rest: the same cost per logo once, in idle frames after the page drawn ahead; saved per frame: the logos' drawing and copy in the frames over a page (at 1080p each logo about 480x270 pixels drawn bilinearly, to measure); the core reads the sprites with what its two ports leave (its design: 29 MB/s for a carousel of five logos) |
 | Bands copied into the hidden page, streamed whole-screen frames (S1, estimated) | per drawn frame one status read more (`PageFlip::ready`, uncached) before the drawing; the copy shared by the two threads and read from the L2 cache (a 1080p frame's 13 ms serial copy: 4.3 to 8.6 ms less on the frame, to measure with probe M2); a whole-screen frame after another one written to the page only (2 x 192 KB of band buffers, no write of the 8.3 MB frame), its last translucent full-width layer applied while copying; no thread, no reserved memory |
 | Half-size motion frames (P1080-6, estimated) | per frame in motion a quarter of the pixels drawn and copied (a carousel frame's 13 ms copy becomes about 3 ms), the list copied with halved coordinates into a reused arena; 2 MB of RAM (the half-size buffer) plus the halved list while the motion lasts and four frames after, no mip level built (no texture memory); one whole 1080p repaint when it stops; no reserved memory, no FPGA change |
 | Quality ladder while the screen moves (Q1, Q2, estimated) | the motion frames at the best rung that fits two refreshes (native, nearest texels for the moving quads, half along the motion axis, 960x540); at 960x1080 half the pixels drawn and copied, 4 MB of RAM instead of 2 while the motion lasts; one flag per command at Q1 and Q2; the frame times from the pacing; no FPGA change |
@@ -1376,18 +1425,31 @@ whose carousel has no band, `<color>00000000</color>`), the webcam:
    glide and grow without one-pixel steps or flicker, no hole where a
    logo was; the slide's last frame does not jump (the logos drawn in
    software again).
-4. **Carbon** (a translucent band under the logos): the logos stay in
-   the frame (no `shown as sprites` line): the band lies under them in
-   the UI. Record it as the gap it is (below).
-5. **Frame times**: `perf_stats` or the pacing's log over ten slides,
+4. **Carbon** (a translucent band under the logos): the log gives
+   `sprite source N (WxH PPal8, B bytes, over the layers under it) made
+   in U us` for the logos a system or more from the centre, and `K
+   elements shown as sprites` with K the logos at `0x80` (the two nearest
+   the centre, fading, stay in the frame). The webcam: around each
+   moving logo no rectangle of another shade of the band (the band in
+   the sprite is the band of the frame), no seam at the place's edges;
+   the fading logos drawn as before. Repeat with ES's default carousel
+   (a theme without `<color>` on its carousel: `FFFFFFD8`).
+5. **Sources ahead**: at rest on carbon (slide transition), after the
+   log's `page N ... drawn ahead`, the `sprite source` lines come at rest
+   (one a frame, then none: `ahead_done`, no line while the screen
+   stays still for a minute); then Right: `shown as sprites` from the
+   slide's first frame, no `sprite source` line during the slide but for
+   the logos entering the screen. `top` at rest after the sources: no
+   CPU more than without the sprite layer (the 1.5 bitstream).
+6. **Frame times**: `perf_stats` or the pacing's log over ten slides,
    with and without the sprite layer (the 1.5 bitstream): the frames
    over the page should draw less (the logos' pixels); record both.
-6. **Underruns and audio**: `mstctl status` before and after ten slides
+7. **Underruns and audio**: `mstctl status` before and after ten slides
    and a held key: 0 more underrun lines; the 440 Hz tone test for 60 s
    while the carousel is driven: no drop.
-7. **The fallbacks**: with the 1.5 bitstream, the same slides show no
+8. **The fallbacks**: with the 1.5 bitstream, the same slides show no
    sprite (`0x21800018` 0) and look as on stage B.
-8. Clean up: `misterstation.sh --stop`, `mstctl wipe`, `mstctl clear`,
+9. Clean up: `misterstation.sh --stop`, `mstctl wipe`, `mstctl clear`,
    MiSTerStation restarted as found.
 
 ### Automatic load (to run)
@@ -1680,22 +1742,29 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
   renderer leaves out a group with a video key. Relaxing both on 1.5 is
   a follow-up. The board has not run the 1.5 pages yet (below).
 * **The sprite layer of ABI 1.6** (see "The sprite layer"): the
-  carousel's logos over a camera page are done, not tested on the board
+  carousel's logos over a camera page, over a translucent band, and
+  their sources made ahead at rest are done, not tested on the board
   (below). Not done yet:
-  * a **translucent carousel band** under the logos (ES's default
-    `color` `FFFFFFD8`, carbon's band) keeps them in the frame: the band
-    lies under them in the UI. The way out is the associativity of
-    "over": each logo's source drawn over the band's colour and the band
-    drawn in the frame with holes where the sprites are; to do with the
-    band's edges inside a logo's rectangle handled;
-  * frames **without a page** (ES's default `fade` transition, the
-    carousel at rest with a moving logo): the frame is opaque, so
-    nothing can lie under it; a frame drawn over transparent black when
-    sprites show and nothing else lies under them is the next step;
-  * sources made **ahead**, at rest, in the frames that present nothing
-    (as the pages drawn ahead): today one source a frame is made while
-    the carousel moves, the first frames of a motion drawing the logos in
-    software;
+  * the two logos nearest a carousel's centre over a **translucent band**
+    while it scrolls: their opacity changes at each frame, and an
+    opacity cannot be drawn into a source that holds (the sprite's own
+    opacity would fade the band in it too; two sprites cannot be
+    stacked, a span cuts the one before it). They stay in the frame. A
+    band at its edges inside a logo's place (a band not covering the
+    place) keeps the logo in the frame too;
+  * frames **without a page** (ES's default `fade` transition, `instant`,
+    the software path's frames): the frame is opaque and the sprite
+    layer lies under it, so a sprite shows only through a hole, and must
+    then hold all that lies under the element in ES's composition. In
+    those frames that is the view's extras (a picture) under the band:
+    no source holds it as the logo moves over it. Only flat layers down
+    to an opaque one (an opaque band) would do, and drawing such frames
+    keeping their alpha repaints the whole screen when the sprites start
+    and stop (two 1080p repaints a scroll, more than the logos cost), and
+    the half-size frames (most motions without a page) cannot show
+    sprites at the UI's scale. Not done: a page of the extras at rest
+    under the carousel's scroll (the camera still) is the way, the
+    pages' stage A extended to motions without a camera;
   * Batocera's **storyboards** (translate, scale, opacity) and **panel
     fades**, the info bar: the same candidates (`renderer::begin_sprite`)
     in their components, the rules unchanged;
