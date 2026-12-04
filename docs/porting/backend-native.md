@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T18:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3448,20 +3448,54 @@ see the [compositor notes](mister-fpga.md)).
 * **Which image, frame by frame** (`candidate`): the first command left
   after the hidden head (the last full-screen opaque one), a single
   axis-aligned quad, not mirrored, of an opaque RGBA texture not tiled,
-  white (its alpha becomes the layer's opacity), blended source-over,
+  of one color on its four vertices (its tint is baked into the layer's
+  picture, its alpha becomes the layer's opacity), blended source-over,
   over at least half the screen; every other command of the frame
   source-over; no video key (the prototype's layer is the video's); no
   screen effect; the window allowing it (the view alone: no menu, no
   screensaver; `renderer::allow_background_layer`, taken by each
   `swap_buffers`). A light gun's border (`FrameBorder`) clips the layer
-  to the screen inside it.
-* **Only while it moves**: from the second frame in a row that moves it
+  to the screen inside it. **The same image drawn again in another
+  part of the screen** goes with it (2026-12-04): a later command with
+  the same texture, vertices (positions, texture coordinates, color) and
+  filter, whose clip lies beside the clips taken so far (sharing a
+  whole edge) and where no command between them draws (their bounds,
+  in one box), up to three. That is Batocera's `static` extras while
+  its carousel slides (`render_extras_batocera`: each system's copy of
+  carbon-batocera's `bg.png` clipped to its system's part of the
+  screen). They are blanked in the frame (`DisplayList::blank`: their
+  clip and bounds emptied, so that the commands keep their places for
+  the sprites and the layout) and the layer shows one quad clipped to
+  the union; the half-screen test takes the union. A capture draws the
+  first command with that clip: the same texels at the same pixels, the
+  commands between them clipped elsewhere, so the capture is the frame
+  bit for bit.
+* **While it moves**: from the second frame in a row that moves it
   (position, size, opacity, compared bit for bit, the same texels) to
   three frames in a row without a move (`RUN`, `CALM`); a new image is
   drawn in the frame until it moved twice. The surface says whether the
   layer can show it now (`Surface::show_background`: the menu core with
   two UI pages, no video playing, the picture uploaded); the frames
   before that draw it themselves.
+* **Or still, under the frames of a motion** (2026-12-04): while the
+  half-size frames' motion is on (`half::Motion::steady`: started, its
+  frames drawn at any rung of the quality ladder, not a capture), a
+  still bottom image goes to the layer too, from the motion's first
+  frame after the one that started it. Those frames repaint most of the
+  screen, and with it the image under what moves (carbon-batocera's
+  carousel: its tinted background at 1.10, about 2.2 texels per
+  half-size pixel through `GL_LINEAR`, over the whole frame). It leaves
+  the layer a frame before the motion could end (two calm frames in a
+  row, or seven small ones: one more would reach the motion's `CALM` or
+  `SPAN`), so the frame that ends the motion, at the full size, draws it
+  as before: still frames keep ES's pixels. That switch repaints the
+  whole screen, which the motion counts as a large frame (three more
+  calm frames before it ends); so that the switch does not come back
+  every few frames, the image is not taken again before the next
+  motion (`spent`). Every rung, not only the halved ones: the ladder's
+  trials of a higher rung would otherwise switch it off and on. Outside
+  a motion a still image stays in the frame (today's bandwidth, ES's
+  pixels).
 * **Switches** (on, off, a capture): the whole screen is repainted (the
   alpha changes everywhere) and the layer cache emptied (what it kept
   was drawn over the other clear). The dropped command leaves the
@@ -3469,18 +3503,55 @@ see the [compositor notes](mister-fpga.md)).
   prefix and the half-size frames see a frame without it: a frame where
   only the wallpaper moved repaints nothing (the table moves it).
 * **The half-size rule** counts the whole screen as moving while the
-  layer shows the image (`background_moves` in `half::motion_frame`):
+  layer shows the image because it moves (`background_moves` in
+  `half::motion_frame`; a still one under a motion does not: the frames'
+  own changes keep or end the motion):
   Hypermax's UI keeps its half-size frames, the wallpaper stays at the
   layer's full resolution.
 * **Captures** (a menu's frozen background, a screenshot,
   `capture_shown`) draw the frame again with its bottom image (kept with
   the frame on display) at the full size, not shown; the next frame
   repaints everything.
-* **Not kept by this prototype**: a frame whose bottom image does not
-  move, a translucent bottom image over something else than the clear
-  (only the first command is taken), moving full-screen images that are
-  not at the bottom (class D, left out by the owner), tiled or tinted
-  backgrounds.
+* **Not kept by this prototype**: a still bottom image outside a motion,
+  a translucent bottom image over something else than the clear (only
+  the first command is taken), moving full-screen images that are not at
+  the bottom (class D, left out by the owner), tiled backgrounds, a
+  bottom image whose texels have alpha (carbon-batocera's `bg.png` to
+  check on the board: an image with alpha stays in the frame).
+
+**A still background under a motion: the tests**
+(`software/background/tests.rs`, 2026-12-04). carbon-batocera's slide
+modelled at 96x64 (its tinted image at 1.10 from the corner, one copy per
+system clipped to its part, an overlay in each part, the logos sliding,
+a bar): the layer takes the image from the frame after the motion
+starts to a frame before it could end, with the tint and the union of
+the two parts; each half-size frame drawn without it, composed over the
+image drawn alone at half the size as the core composes, is within 3
+levels of the half-size frame drawn with it; the frame that ends the
+motion is the full-size frame bit for bit (the reference renderer's and
+`rasterize`'s); without half-size frames nothing is asked of the
+surface; a capture during the motion is `rasterize` of the frame bit for
+bit (the twin's part drawn by the first command); a menu gives the frame
+its image back at once; the twins' cases (beside or not, something drawn
+there before it, another tint, texture or position, a vertical slide).
+The compositor's tests: the tinted picture's planes are the modulated
+texels' (white unchanged, another tint another picture), and a quad at
+1.10 cropped at its top samples, at each output pixel, the texel the
+frame samples there.
+
+**Its instruction counts** (the insn guard, ARMv7 under qemu-arm,
+2026-12-04): a model of carbon-batocera's view (`bench_half_batocera_static`:
+the tinted 1280x720 `bg.png` at 1.10 once per system on screen, clipped
+to its part, the controller overlays, five logos, the bottom bars,
+Batocera's rendering), a half-size frame of its slide: 10,173,885
+instructions with the image (`half/batocera static`), 3,273,474 over the
+layer (`half/batocera static, layer`, -68 %): the image's linear
+sampling is gone, and the frame no longer repaints the whole screen (the
+two parts' clips change at every step, which made the frame dirty
+everywhere). `half/hypermax` (its wallpaper moving: the same rule as
+before) 21,345,103 and `half/batocera slide` 17,680,152 in the same run,
+their baselines within noise. Frames without the layer run the code
+they ran (the choice is in `background`, before the frame).
 
 **Instruction counts** (ARMv7 under qemu-arm, the insn guard's benches,
 measured against the same tree without the change on the same machine).

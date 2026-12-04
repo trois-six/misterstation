@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-28T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T18:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -341,7 +341,9 @@ command of the frame is taken when:
   the still frames stay ES's pixels at 1080p, and the bandwidth stays
   today's. The layer stops a few frames after the motion stops (the
   half-size frames' `CALM` rule), with one full repaint that puts the
-  image back into the frame.
+  image back into the frame. (Since 2026-12-04, also a still image
+  under the frames of a motion that repaint most of the screen: see
+  "Step 1b" below.)
 
 Hypermax's wallpaper moves forever, so it is taken from its second
 moving frame and kept; Alekfull-ARTFLIX's `art` only during its
@@ -707,6 +709,63 @@ images run 1.3 % fewer over the layer than before); likely the two
 cores' turned-image work overlapping more and sharing the L2 and the
 DDR with the FPGA's reads, to confirm with one thread
 (`MISTERSTATION_PERF_PARALLEL_PIXELS`). The whole frame is faster.
+
+## Step 1b: a still background under the frames of a motion (2026-12-04)
+
+carbon-batocera (the owner's measurement, menu core ABI 1.6, the
+carousel held on the system view, half-size motion frames) ran at about
+10 frames a second, its frame's work at 72-80 ms (p50), nearly all of it
+in the `GL_LINEAR` RGBA loop (`image_linear`, 115-120 ms summed over the
+two threads), with about 2.06 M pixels drawn for a 518 k pixel frame.
+Its system view keeps a still `bg.png` under the carousel
+(`extra="static"`, tinted by `${backgroundColor}`, `<scale>1.10</scale>`
+from the screen's corner, so larger than the screen and cropped), which
+every half-size frame repaints under what slides: about 2.2 texels per
+pixel, through the linear filter, over the whole frame. Section 6 kept a
+still image in software because a still view does not redraw it; under
+a carousel's motion every frame does. So (the [backend
+notes](../porting/backend-native.md) and the [compositor
+notes](../porting/mister-fpga.md) give the details):
+
+* **The rule.** While the half-size frames' motion is on (any rung of the
+  quality ladder), a still bottom image goes to the layer from the
+  motion's first frame after the one that starts it, and leaves it a
+  frame before the motion could end (two calm frames in a row, or seven
+  small ones), so the full-size frame that ends the motion draws it as
+  before: still frames keep ES's pixels. The switch back repaints the
+  whole screen and the motion counts it as a large frame: once per
+  motion, so that it does not come back every few frames.
+* **Tinted.** One color on the four vertices: its tint is baked into the
+  uploaded picture (the renderer's `mul255` per channel on the copied
+  texels, in the upload thread), part of the picture's key; its alpha
+  stays the layer's opacity.
+* **Two copies while the carousel slides.** Batocera draws a `static`
+  extra once per system on screen, each clipped to its system's part
+  of the screen: the same quad twice, side by side. A later copy beside
+  the parts taken so far, where nothing was drawn before it, goes to the
+  layer with the first one (blanked in the frame, the layer clipped to
+  the union): without it the first part alone would fall under half the
+  screen halfway through each step and the layer would switch off and on
+  at every system.
+* **Scaled and cropped**: the video layer's placement already shows the
+  part inside the clip from the texel the frame samples there.
+
+**Expected gain.** A model of the view (`half/batocera static` in the
+insn guard: the tinted 1280x720 image at 1.10 drawn once per system on
+screen and clipped to its part, the controller overlays, five logos,
+the bottom bars, Batocera's rendering, half-size frames of a slide): a
+frame costs 10,173,885 ARMv7 instructions with the image in it and
+3,273,474 with the image in the layer (-68 %). Two things add up: the
+image's linear sampling over the whole frame is gone, and the frame no
+longer repaints the whole screen (the image's two parts change their
+clips at every step of the slide, so the frame with them is dirty
+everywhere; without them only the logos, the overlays and the bars
+are). On the board the frame's time should drop by about as much as its
+`image_linear` work and its untouched pixels (the owner's figures: 72 to
+80 ms of work at 10 frames a second); to measure, with `bg.png` opaque
+(an image whose texels have alpha stays in the frame: to check on the
+board's log, "moves to the FPGA's layer (still, under the frames of a
+motion)").
 
 [^study]: FPGA acceleration on the DE10-Nano
 [^fpga-notes]: MiSTer FPGA compositor porting notes

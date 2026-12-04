@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T18:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -898,6 +898,27 @@ the video layer for videos again.
 * **Frames where only the background moves** (the wallpaper alone in
   motion under a still view) repaint and copy nothing: the table moves
   it.
+* **A still background under the frames of a motion** (2026-12-04):
+  carbon-batocera's system view keeps a still `bg.png` under its
+  carousel (`extra="static"`, tinted by `${backgroundColor}`, at
+  `<scale>1.10</scale>` from the screen's corner); every half-size frame
+  of a slide repainted it under the logos (about 2.2 texels per pixel,
+  `GL_LINEAR`, over the whole frame: most of its `image_linear` time).
+  The renderer now also gives the layer a still bottom image while the
+  half-size motion lasts (the rule in the backend notes), and a
+  **tinted** one: the picture's key holds the tint (`0xRRGGBB`), and the
+  upload thread modulates the copied texels by it first (`tint`, the
+  renderer's `mul255` per channel; nothing for white), before the 4:2:0
+  conversion. A tint change is another picture (uploaded into the other
+  buffer while the frames draw the image). A quad **larger than the
+  screen or cropped** (`<scale>`, texture coordinates covering part of
+  the texture) needs nothing new: `video_layer` already shows the part
+  inside the clip, the output's first pixel's offsets moved to the texel
+  the frame samples there, the steps the quad's scale
+  (`a_scaled_cropped_picture_shows_the_part_the_frame_shows`). The video
+  layer scales bilinearly on every core that has it (above); the camera
+  pages' `BILINEAR` (ABI 1.5) and its nearest sampling before 1.5 are the
+  background layer's, which this prototype does not use.
 
 ## Camera pages in the background layer (stage A)
 
