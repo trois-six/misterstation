@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-30T15:53:02Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:40:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -90,8 +90,8 @@ below.
 | State | Threads | RAM (estimate) | Reads | SD writes |
 |---|---|---|---|---|
 | No job | 0 | 0 | 0 | 0 |
-| Check | 1 | the databases' JSON (Distribution: about 0.5 MB zipped, 3 to 6 MB parsed), then the store if the fingerprints do not settle it | `downloader.ini`, fingerprints, sometimes the store | 0 |
-| Update | 1 | the above plus the store (Distribution with its archive summaries: 10 to 20 MB of JSON maps, estimate), 64 KiB transfer buffers, 32 KiB inflate window | each recorded file is `stat`ed; a file is hashed only when the store does not vouch for it | the new files (through a temporary name), the store (one atomic write each for `downloader.json`, `downloader_fingerprints.json`, external stores), `previous_free_space.json` |
+| Check | 1 | one database at a time (Distribution: 88 KB zipped, 325 KB of JSON, about 1 MB parsed), then the store with its files' hashes alone if the fingerprints do not settle it ([memory](#memory)): 6.4 MB at the peak on x86-64 with an installed Distribution | `downloader.ini`, fingerprints, sometimes the store | 0 |
+| Update | 1 | the databases plus the whole store (an installed Distribution with its archive summaries: 13.2 MB at its parse's peak on x86-64, 13.0 MB kept), 64 KiB transfer buffers, 32 KiB inflate window, a 16 KiB parse window | each recorded file is `stat`ed; a file is hashed only when the store does not vouch for it | the new files (through a temporary name), the store (one atomic write each for `downloader.json`, `downloader_fingerprints.json`, external stores), `previous_free_space.json` |
 | Linux update | 1 | about 70 MB: the 64 MiB LZMA2 dictionary and buffers | the archive once | archive (126 MB), staging (400 MB), image swap (renames), u-boot (0.5 MB raw) |
 
 Archives (cheats up to 16 MB) are downloaded to `/tmp` and read with seeks,
@@ -220,9 +220,65 @@ cancelled and its thread joined for up to 2 s.
 | Checking (MiSTer) | 1, for the check | the transfers' | as CHECK FOR UPDATES (above), plus about 5 KB from GitHub | 0 |
 | Checking (elsewhere) | 1, for the check | the transfer's | about 5 KB from GitHub, or Batocera's script | 0 |
 
-Measured on the PC only (estimate for the DE10-Nano, to measure on the
-board): the check's thread costs what CHECK FOR UPDATES costs, once a
-day.
+The check's thread costs what CHECK FOR UPDATES costs, once a day.
+
+### Memory
+
+Measured on the DE10-Nano on 2026-12-03, the first version of the check
+raised MiSTerStation's peak resident memory (VmHWM) by 45 to 50 MB at
+every start (carbon: 53-56 MB before, 98-106 MB after; carbon-batocera:
+90-94 MB, 145-147 MB), the board having network and Distribution
+installed. On the PC, with Distribution's real `db.json.zip` (88 KB, 325
+KB of JSON) and a store as an installed Distribution leaves it (4.9 MB of
+JSON, 0.9 MB zipped: 1,916 database files and 18,716 from its archive
+summaries, with their folders and archive descriptions), the check's
+thread peaked at 46.6 MB of heap (x86-64, the counting allocator of
+`perf-stats`):
+
+| Where | x86-64 |
+|---|---|
+| The store's values, parsed whole (a copy of every name in each map's hash index, maps and lists grown by doubling, a 72-byte `Json` per value) | 38.5 MB |
+| The store's text, inflated whole before parsing | 4.9 MB |
+| Distribution's database, parsed | 3.4 MB |
+
+What changed (the same reports, results, errors and log lines; the
+update and CHECK FOR UPDATES share all but the last point):
+
+* `json.rs`: a map keeps each name once, short names (up to 10 bytes on
+  armv7, 22 on 64-bit: `hash`, `size`, `tags`, `arc_id`...) inline; maps
+  of 8 members or fewer (a file's description) have no index, larger
+  ones index positions by the names' hash without copying them; every
+  map and list is made at its exact size (a large one keeps the list it
+  was read into, cut to size, instead of a copy); a `Json` is 16 bytes
+  on armv7 (48 before) and 32 on x86-64 (72): a map is a list and an
+  optional boxed index (`values_stay_small` pins it). The
+  update's whole store now peaks at 13.2 MB on x86-64 while it is parsed
+  (43.4 MB with its text before) and keeps 13.0 MB.
+* The text is parsed through a 16 KiB window as it is inflated
+  (`json::parse_reader`, `store::parse_single_member`) or read from the
+  file: a store's or a database's text is never held whole. The
+  reader's own errors (a zip member's CRC, checked at its end) still win
+  over the document's, as when the text was read first.
+* A drive's store is taken into the loaded store instead of copied.
+* The check loads the SD card's store with its files' hashes alone
+  (`LocalStore::load_hashes`, `json::Keep::StoreFileHashes`): the other
+  members of each `dbs.<db>.files.<path>` description are read,
+  validated and counted against the memory limit, then dropped. The
+  check compares nothing else of them; the migrations rename files and
+  set their `path`, never a hash; drives' stores stay whole (their
+  fingerprints hash them). Such a store cannot be saved (an assertion).
+  It peaks at 5.2 MB while it is parsed and keeps 5.0 MB (x86-64).
+
+After: the same check peaks at 6.4 MB on x86-64 (`measure_real_check`
+on the real files; the synthetic store of `check_peak_heap_is_bounded`,
+2,000 + 20,000 files: 6.1 MB); the synthetic store takes 4.7 MB on
+armv7 under qemu-arm (the heap's bytes as asked of musl's allocator,
+its headers and rounding on top). Expected on the board: the check's
+peak about 5 MB of heap, against 45-50 MB of VmHWM before, so VmHWM
+back within a few MB of its level without the check (to be measured on
+the board). `check_peak_heap_is_bounded` (feature `perf-stats`, in
+`just guard`'s `alloc` guard) fails past 8 MiB on 64-bit targets and 6
+MiB on 32-bit ones, so the memory cannot grow back unnoticed.
 
 # Optional databases
 
@@ -993,8 +1049,13 @@ well-formed database.
   its parsed values would take more than 64 MiB on armv7 (256 MiB on
   64-bit targets), estimated from the parser's allocations: 64 MiB of
   `[0,0,...` (65 KB zipped) became about 1.5 GB of values. Real
-  documents take about 6 times their text on armv7 (Distribution's
-  `db.json`: 315 KB, 32 k values and keys in 2026-11).
+  documents take about 3 times their text on x86-64 since 2026-12
+  (an installed Distribution's store: 4.9 MB of JSON, 13 MB parsed;
+  8 times before, see [memory](#memory)), less on armv7. The text is
+  parsed as it is read or inflated, never held whole: a zipped member's
+  inflated size is checked before (its declared size, then the inflater
+  stops there), and the reader's errors (CRC, a truncated member, a
+  file past its limit) win over the document's, as before.
 * A database's files, archives, summaries and Linux release are fetched
   from public addresses only, checked on what their names resolve to when
   connecting, redirects included: the URL rule only reads the text, so a
@@ -1089,6 +1150,19 @@ well-formed database.
   (`an_update_installs_the_sinden_driver_when_asked`): no step without
   the setup's request, the program installed by `run_update` with it.
 
+* `json.rs`: the same values and errors (offsets included) read one byte
+  at a time as whole, surrogate escapes across the window, the reader's
+  errors winning, maps small and indexed with holes, compaction and
+  every name colliding, a store keeping its files' hashes alone and
+  failing at the same memory limit; `store.rs`
+  (`a_check_loads_the_same_hashes`): `load_hashes` and `load` give the
+  same databases, names, hashes, warnings and drives' fragments for a
+  current store, a version 10 one (migrations 11 to 13) and a version 0
+  one; a check's store is never saved; a zip member's CRC and a JSON file
+  past its limit win over the document. `mem_tests.rs` (feature
+  `perf-stats`): `check_peak_heap_is_bounded` (see [memory](#memory)),
+  and `measure_real_check` (ignored) measures the check on a real
+  `db.json.zip` and store (`UPDMEM_DATA`).
 * units: JSON (Python output, order, escapes), INI (configparser
   rules, drop-ins), databases and paths rules, filters, target paths,
   store migrations from version 0, write operations, save and reload with
