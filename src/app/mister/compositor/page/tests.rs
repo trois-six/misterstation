@@ -218,7 +218,7 @@ fn the_pictures_of_a_moving_bottom_image_and_a_page_share_the_buffer() {
     let picture = |file: &mut std::fs::File| {
         for _ in 0..500 {
             applied(file);
-            if super::super::show_background(&q) {
+            if super::super::show_background(&q, true) {
                 return true;
             }
             std::thread::sleep(std::time::Duration::from_millis(5));
@@ -237,12 +237,12 @@ fn the_pictures_of_a_moving_bottom_image_and_a_page_share_the_buffer() {
     let c = current().unwrap();
     assert!(!lock(&c.state).bg.has_pictures());
     // while it is written, no picture
-    assert!(!super::super::show_background(&q));
+    assert!(!super::super::show_background(&q, true));
     assert!(shown(&mut file, 1, 0, 0));
     super::super::frame_end();
     // while it is shown, no picture either
     applied(&mut file);
-    assert!(!super::super::show_background(&q));
+    assert!(!super::super::show_background(&q, true));
     // a picture written over it: the page is gone
     super::super::frame_end();
     assert!(picture(&mut file));

@@ -24,11 +24,12 @@
 //!   pages (the menu core, the layouts they allow), no video playing (a
 //!   view with a video keeps its background in the frame), a framebuffer
 //!   that keeps the renderer's alpha, no rotation, no screen effect.
-//! * **Ahead** ([`prepare_background`]): the picture of the next
-//!   system's background while Batocera's carousel brings it (a new
-//!   picture every step of a held carousel) is uploaded into the other
-//!   buffer while the frames show the current one, so that it is ready
-//!   when it becomes the larger part of the screen.
+//! * **Only pictures that stay**: the renderer asks for an upload only
+//!   once the same picture was the bottom image for several frames of a
+//!   motion (a held carousel's systems' pictures, a new one every step,
+//!   are never uploaded: the board's first run uploaded eight of them in
+//!   three seconds, for nothing); the upload thread runs at the lowest
+//!   priority, on the time the frames leave.
 //! * **Per frame**: the renderer gives the quad ([`show_background`]);
 //!   the table at the end of the frame shows it (the UI premultiplied),
 //!   in the same table as the frame's page, so both change on the same
@@ -146,24 +147,10 @@ fn shows_buf0(d: &Descriptor) -> bool {
 }
 
 /// The video layer shows `quad` under this frame (see the module docs):
-/// true when its picture is ready; false while it is being made (an
-/// upload starts here when none runs), or when it cannot be.
+/// true when its picture is ready; false while it is being made (with
+/// `may_upload`, an upload starts here when none runs), or when it cannot be.
 #[must_use]
-pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
-    picture(quad, true)
-}
-
-/// The picture of `quad` is made ahead for a later frame (the next
-/// system's background while Batocera's carousel brings it): an upload
-/// starts when none runs, into a buffer neither the last table nor this
-/// frame shows. Shows nothing.
-pub fn prepare_background(quad: &BackgroundQuad<'_>) {
-    let _ = picture(quad, false);
-}
-
-/// [`show_background`] (`show`) or [`prepare_background`]: whether the
-/// picture is ready.
-fn picture(quad: &BackgroundQuad<'_>, show: bool) -> bool {
+pub fn show_background(quad: &BackgroundQuad<'_>, may_upload: bool) -> bool {
     let Some(c) = current() else {
         return false;
     };
@@ -183,9 +170,6 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool) -> bool {
     let mut st = lock(&c.state);
     finish_upload(&mut st.bg);
     if let Some(slot) = st.bg.pictures.iter().position(|p| *p == Some(key)) {
-        if !show {
-            return true;
-        }
         st.bg.placement = Some((
             slot,
             Placement {
@@ -198,7 +182,8 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool) -> bool {
         return true;
     }
     // (`BUF0` holds a camera group's page, being written or shown)
-    if st.bg.upload.is_some()
+    if !may_upload
+        || st.bg.upload.is_some()
         || st.bg.failed == Some(key)
         || st.page.uploading()
         || st.published.as_ref().is_some_and(shows_buf0)
@@ -221,15 +206,13 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool) -> bool {
         return false;
     }
     // the buffer the core does not read: not in the last table, which the
-    // core applied (an empty one first), nor the one this frame shows (a
-    // picture made ahead)
+    // core applied (an empty one first)
     let shown = st
         .published
         .filter(|p| p.video.enable)
         .map(|p| p.video.base_y);
-    let now = st.bg.placement.map(|(slot, ..)| slot);
     let Some(slot) = (0..SLOTS)
-        .filter(|&s| shown != Some(slot_base(s)) && now != Some(s))
+        .filter(|&s| shown != Some(slot_base(s)))
         .min_by_key(|&s| st.bg.pictures[s].is_some())
     else {
         return false;
@@ -257,6 +240,9 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool) -> bool {
     let thread = std::thread::Builder::new()
         .name("bg-upload".into())
         .spawn(move || {
+            // the lowest priority: the frames keep both cores (Linux sets a
+            // thread's own nice value; nothing to do where it can't)
+            let _ = rustix::process::setpriority_process(None, 19);
             tint(&mut texels, key.tint);
             let source = Source {
                 texels,

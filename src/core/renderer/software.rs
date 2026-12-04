@@ -192,18 +192,11 @@ pub trait Surface {
 
     /// Shows `quad` in the layer under this frame (the frame, drawn
     /// without it, keeps each pixel's alpha). False when it cannot yet
-    /// (its picture is being prepared): the frame keeps it.
-    fn show_background(&mut self, quad: &BackgroundQuad<'_>) -> bool {
-        let _ = quad;
+    /// (its picture is being prepared, or not, without `upload`): the
+    /// frame keeps it.
+    fn show_background(&mut self, quad: &BackgroundQuad<'_>, upload: bool) -> bool {
+        let _ = (quad, upload);
         false
-    }
-
-    /// Makes the picture of `quad` ahead, for a later frame's
-    /// [`show_background`](Self::show_background) (the next system's
-    /// background while the carousel brings it), without showing it nor
-    /// the picture this frame shows. Nothing by default.
-    fn prepare_background(&mut self, quad: &BackgroundQuad<'_>) {
-        let _ = quad;
     }
 
     /// Whether the surface can show the page of a camera group under the

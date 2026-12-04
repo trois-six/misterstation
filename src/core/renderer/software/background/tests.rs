@@ -28,8 +28,12 @@ struct Shown {
     tints: Vec<u32>,
     textures: Vec<u64>,
     asked: u32,
-    /// The textures of the pictures made ahead.
-    prepared: Vec<u64>,
+    /// With a latency: the pictures uploaded (texture, tiling; two at
+    /// most), the one being uploaded and the frames it still takes, the
+    /// uploads started.
+    pictures: Vec<(u64, Option<crate::core::renderer::Tile>)>,
+    uploading: Option<((u64, Option<crate::core::renderer::Tile>), u32)>,
+    uploads: u32,
     /// The tiled pictures shown.
     tiles: Vec<Option<crate::core::renderer::Tile>>,
     /// The half-size frame (the presented rectangles copied), and how
@@ -47,6 +51,13 @@ struct Screen {
     accept: bool,
     /// Shows half-size motion frames (`half`).
     half: bool,
+    /// A picture takes this many frames to upload, asked with `upload`
+    /// (`None`: every picture is there).
+    latency: Option<u32>,
+    /// The menu core's other layers (a probe of a real theme): camera
+    /// pages wanted (never shown), the border shown around half-size
+    /// frames.
+    board: bool,
 }
 
 impl Screen {
@@ -56,7 +67,16 @@ impl Screen {
             layer,
             accept,
             half: false,
+            latency: None,
+            board: false,
         }
+    }
+
+    /// A surface whose pictures take `frames` frames to upload, one at a
+    /// time, two kept, as the compositor's.
+    fn with_latency(mut self, frames: u32) -> Self {
+        self.latency = Some(frames);
+        self
     }
 
     /// A surface that also shows half-size motion frames.
@@ -87,6 +107,14 @@ impl Surface for Screen {
         self.half
     }
 
+    fn half_border(&self) -> bool {
+        self.board
+    }
+
+    fn page_layer(&self) -> bool {
+        self.board
+    }
+
     fn present_half(
         &mut self,
         frame: &[u32],
@@ -115,20 +143,39 @@ impl Surface for Screen {
         self.layer
     }
 
-    fn prepare_background(&mut self, quad: &BackgroundQuad<'_>) {
-        self.shown.borrow_mut().prepared.push(quad.texture.id());
-    }
-
-    fn show_background(&mut self, quad: &BackgroundQuad<'_>) -> bool {
+    fn show_background(&mut self, quad: &BackgroundQuad<'_>, upload: bool) -> bool {
         let mut s = self.shown.borrow_mut();
         s.asked += 1;
-        if self.accept {
+        let ready = match self.latency {
+            None => true,
+            Some(frames) => {
+                let key = (quad.texture.id(), quad.tile);
+                // (an upload goes on between the frames)
+                if let Some((k, left)) = s.uploading.take() {
+                    if left <= 1 {
+                        s.pictures.push(k);
+                        if s.pictures.len() > 2 {
+                            s.pictures.remove(0);
+                        }
+                    } else {
+                        s.uploading = Some((k, left - 1));
+                    }
+                }
+                let ready = s.pictures.contains(&key);
+                if !ready && upload && s.uploading.is_none() {
+                    s.uploading = Some((key, frames));
+                    s.uploads += 1;
+                }
+                ready
+            }
+        };
+        if self.accept && ready {
             s.quads.push((quad.rect, quad.tex, quad.clip, quad.alpha));
             s.tints.push(quad.tint);
             s.textures.push(quad.texture.id());
             s.tiles.push(quad.tile);
         }
-        self.accept
+        self.accept && ready
     }
 }
 
@@ -794,6 +841,34 @@ fn inside_a_margin_the_layer_shows_the_image_where_the_frame_does() {
     assert!(!clip.is_empty());
 }
 
+/// Inside a Sinden border's margin the frame's tiled background is scaled
+/// (not one texel per pixel); its layout has it as the frame without a
+/// margin: the tiled picture is chosen there, placed where the frame
+/// shows it.
+#[test]
+fn inside_a_margin_a_tiled_background_is_taken_from_the_layout() {
+    use crate::core::renderer::margin::{Viewport, record_with_border};
+    let _lock = crate::core::test_lock::lock();
+    let mut rng = Rng(0xBAC6_002B);
+    let tile = tile_texture(&mut rng, 8, 8);
+    let fade = texture(&mut rng, 32, 32, false, true);
+    let logos = texture(&mut rng, 80, 40, false, true);
+    let border = 5;
+    let v = Viewport::new(border, border, W, H).expect("a margin");
+    let list = record_with_border(&carbon_slide(&tile, &fade, &logos, 40), W, H, border);
+    assert!(candidate(&list, W, H).is_none(), "scaled in the frame");
+    let layout = list.layout().expect("a layout");
+    let c = candidate(&layout.list, W, H).expect("one texel per pixel in the layout");
+    assert!(c.quad.tile.is_some());
+    assert_eq!(c.n, 2);
+    let (rect, clip) = (c.quad.rect, c.quad.clip);
+    let c = c.inside(&layout.viewport, list.frame_border(), W, H);
+    let a = v.map_point(Vec2::new(rect[0], rect[1]));
+    let b = v.map_point(Vec2::new(rect[2], rect[3]));
+    assert_eq!(c.quad.rect, [a.x, a.y, b.x, b.y]);
+    assert_eq!(c.quad.clip, v.map_rect(clip).intersect(&v.rect));
+}
+
 /// carbon-batocera's tint of its background (`${backgroundColor}`).
 const TINT: u32 = 0x4080_C0FF;
 
@@ -1020,17 +1095,10 @@ fn the_larger_bottom_image_goes_to_the_layer_with_its_copies_beside_it() {
     let t = SlideTextures::new(&mut rng);
     let other = texture(&mut rng, 120, 80, true, true);
     let part = |x: i32, w: i32| Rect::new(x, 0, w, H);
-    // (the command shown, its copies, where, whether a picture is made
-    // ahead)
+    // (the command shown, its copies, where)
     let chosen = |cmds: &[DrawCmd]| {
-        candidate(&DisplayList::from_cmds(cmds), W, H).map(|c| {
-            (
-                c.parts[0],
-                c.parts[1..c.n].to_vec(),
-                c.quad.clip,
-                c.ahead.is_some(),
-            )
-        })
+        candidate(&DisplayList::from_cmds(cmds), W, H)
+            .map(|c| (c.parts[0], c.parts[1..c.n].to_vec(), c.quad.clip))
     };
     let first = tinted_background(&t.background, part(0, 40));
     let second = tinted_background(&t.background, part(40, W - 40));
@@ -1044,46 +1112,43 @@ fn the_larger_bottom_image_goes_to_the_layer_with_its_copies_beside_it() {
     // the same quad beside it, nothing drawn there before it: one picture
     assert_eq!(
         chosen(&[first.clone(), between.clone(), second.clone()]),
-        Some((0, vec![2], SCREEN, false))
+        Some((0, vec![2], SCREEN))
     );
     // something drawn where it goes before it: left in the frame (the
     // first part alone is less than half the screen: no layer)
     let wide = quad([2.0, 2.0, 60.0, 30.0], WHOLE, 0xFFFF_FF80, None, SCREEN);
     assert_eq!(chosen(&[first.clone(), wide, second.clone()]), None);
     // not beside it (a gap), elsewhere, of another color or texture: the
-    // larger one alone, another picture made ahead
+    // larger one alone
     let gap = tinted_background(&t.background, part(41, W - 41));
     assert_eq!(
         chosen(&[first.clone(), gap]),
-        Some((1, vec![], part(41, W - 41), false))
+        Some((1, vec![], part(41, W - 41)))
     );
     let mut moved = second.clone();
     moved.verts[0].pos.x += 1.0;
     moved.verts[1].pos.x += 1.0;
     assert_eq!(
         chosen(&[first.clone(), moved]),
-        Some((1, vec![], part(40, W - 40), false))
+        Some((1, vec![], part(40, W - 40)))
     );
     let mut repainted = second.clone();
     repainted.verts.iter_mut().for_each(|v| v.col = 0xFFFF_FFFF);
     assert_eq!(
         chosen(&[first.clone(), repainted]),
-        Some((1, vec![], part(40, W - 40), true))
+        Some((1, vec![], part(40, W - 40)))
     );
     let mut swapped = second.clone();
     swapped.texture = Some(other.clone());
     assert_eq!(
         chosen(&[first.clone(), swapped.clone()]),
-        Some((1, vec![], part(40, W - 40), true))
+        Some((1, vec![], part(40, W - 40)))
     );
     // the first one when it is the larger
     let big = tinted_background(&t.background, part(0, 60));
     let mut rest = tinted_background(&other, part(60, W - 60));
     rest.tex_version = other.version();
-    assert_eq!(
-        chosen(&[big.clone(), rest]),
-        Some((0, vec![], part(0, 60), true))
-    );
+    assert_eq!(chosen(&[big.clone(), rest]), Some((0, vec![], part(0, 60))));
     // after a command drawing where it goes: not a bottom image
     let under = quad(
         [50.0, 2.0, 60.0, 12.0],
@@ -1100,7 +1165,7 @@ fn the_larger_bottom_image_goes_to_the_layer_with_its_copies_beside_it() {
     // a vertical slide: parts one over the other
     let top = tinted_background(&t.background, Rect::new(0, 0, W, 20));
     let bottom = tinted_background(&t.background, Rect::new(0, 20, W, H - 20));
-    assert_eq!(chosen(&[top, bottom]), Some((0, vec![1], SCREEN, false)));
+    assert_eq!(chosen(&[top, bottom]), Some((0, vec![1], SCREEN)));
 }
 
 /// carbon-batocera's system view with its default subsets (`systembackground`
@@ -1231,15 +1296,11 @@ fn a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first() {
     assert!(composed >= 8, "{composed} frames composed");
     {
         let s = screen.shown.borrow();
-        // each system's picture in turn; the next one made ahead
+        // each system's picture in turn
         let ids: Vec<u64> = backgrounds.iter().map(|t| t.id()).collect();
         assert!(
             ids.iter().all(|id| s.textures.contains(id)),
             "every system's picture shown"
-        );
-        assert!(
-            s.prepared.iter().any(|id| *id == ids[1]),
-            "the next picture made ahead"
         );
         assert!(s.tints.iter().all(|&k| k == 0xFF_FFFF));
     }
@@ -1465,6 +1526,82 @@ fn a_capture_draws_a_tiled_background_back_exactly() {
     assert!(got == exact, "the capture");
 }
 
+#[test]
+fn a_held_carousels_pictures_are_not_uploaded() {
+    // carbon-batocera held on the board: a new system's picture larger
+    // every three frames; uploads take two frames: none is asked for (they
+    // would cost the frames more than they give), the layer stays off
+    let mut rng = Rng(0xBAC6_0029);
+    let backgrounds: Vec<TextureRef> = (0..3)
+        .map(|_| texture(&mut rng, 64, 36, true, true))
+        .collect();
+    let fade = texture(&mut rng, W as u32, H as u32, false, true);
+    let logos = texture(&mut rng, 80, 40, false, true);
+    let screen = Screen::new(true, true).with_half().with_latency(2);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    for cam in [0, 0].into_iter().chain((1..=24).map(|i| i * 34)) {
+        prev = frame(
+            &mut b,
+            &machines(&backgrounds, &fade, &logos, cam),
+            &prev,
+            true,
+        );
+        assert!(!b.bg.active);
+    }
+    assert!(b.half_frames_shown().1, "a motion");
+    assert_eq!(screen.shown.borrow().uploads, 0);
+}
+
+#[test]
+fn a_picture_that_stays_is_uploaded_then_shown() {
+    // carbon's tiled fiber: one picture all along the slide, uploaded once
+    // it stayed `STAY` frames, shown when it is there
+    let mut rng = Rng(0xBAC6_002A);
+    let tile = tile_texture(&mut rng, 8, 8);
+    let fade = texture(&mut rng, 32, 32, false, true);
+    let logos = texture(&mut rng, 80, 40, false, true);
+    let screen = Screen::new(true, true).with_half().with_latency(2);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    let mut first = None;
+    for (i, cam) in [0, 0]
+        .into_iter()
+        .chain((1..=20).map(|i| i * 9))
+        .enumerate()
+    {
+        prev = frame(
+            &mut b,
+            &carbon_slide(&tile, &fade, &logos, cam),
+            &prev,
+            true,
+        );
+        if b.bg.active && first.is_none() {
+            first = Some(i);
+        }
+    }
+    assert_eq!(screen.shown.borrow().uploads, 1);
+    // (wanted from the motion's third frame: asked at its `STAY`th, there
+    // two frames later)
+    let first = first.expect("shown");
+    assert!(
+        (STAY as usize + 2..=STAY as usize + 6).contains(&first),
+        "first shown at {first}"
+    );
+    assert!(b.bg.active);
+    // the next motion finds it there at once
+    for cam in std::iter::repeat_n(180, 8).chain((1..=6).map(|i| 180 + i * 9)) {
+        prev = frame(
+            &mut b,
+            &carbon_slide(&tile, &fade, &logos, cam),
+            &prev,
+            true,
+        );
+    }
+    assert!(b.bg.active);
+    assert_eq!(screen.shown.borrow().uploads, 1);
+}
+
 /// A probe of a real theme on this machine (not in the repository): the
 /// theme set at `MISTERSTATION_PROBE_THEME` (a folder holding the set,
 /// e.g. carbon-batocera) drives the system view at 1920x1080 over a
@@ -1491,7 +1628,14 @@ fn probe_a_real_themes_system_view() {
     std::os::unix::fs::symlink(&theme, format!("{themes}/{name}")).unwrap();
     crate::core::settings::set_string("ThemeSet", &name);
     let (w, h) = (1920, 1080);
-    let screen = Screen::new(true, true).with_half();
+    // as the board: two frames to upload a picture, camera pages, the
+    // Sinden border's margin (`PROBE_BORDER` pixels, 0: none)
+    let mut screen = Screen::new(true, true).with_half().with_latency(2);
+    screen.board = true;
+    let border: i32 = std::env::var("PROBE_BORDER")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(0);
     renderer::init(
         renderer::Geometry {
             window_width: w,
@@ -1502,7 +1646,12 @@ fn probe_a_real_themes_system_view() {
         },
         Box::new(SoftwareBackend::new(w, h, Box::new(screen.clone()))),
     );
-    let systems: Vec<(&str, &str)> = ["snes", "nes", "megadrive", "psx", "arcade", "gb"]
+    // the board's settings
+    crate::core::settings::set_int("MaxVRAM", 128);
+    crate::core::settings::set_bool("ThreadedLoading", true);
+    crate::core::settings::set_bool("SortAllSystems", true);
+    crate::core::settings::set_string("TransitionStyle", "auto");
+    let systems: Vec<(&str, &str)> = ["nes", "snes", "megadrive", "psx", "arcade", "gb"]
         .iter()
         .map(|s| (*s, ""))
         .collect();
@@ -1524,7 +1673,32 @@ fn probe_a_real_themes_system_view() {
         }
         v.update(50);
         renderer::allow_background_layer(true);
+        renderer::set_screen_margin(border, border);
+        renderer::set_matrix(&Transform::IDENTITY);
         v.render(&Transform::IDENTITY);
+        if border > 0 {
+            // (the gun manager's `render_borders`)
+            renderer::set_screen_margin(0, 0);
+            renderer::set_matrix(&Transform::IDENTITY);
+            renderer::set_frame_border(crate::core::renderer::FrameBorder {
+                left: border,
+                top: border,
+                right: border,
+                bottom: border,
+                color: 0xFF_FFFF,
+            });
+            #[allow(clippy::cast_precision_loss)] // (screen sizes)
+            let (fw, fh, b) = (w as f32, h as f32, border as f32);
+            for (x, y, rw, rh) in [
+                (0.0, 0.0, fw, b),
+                (fw - b, 0.0, b, fh),
+                (0.0, fh - b, fw, b),
+                (0.0, 0.0, b, fh),
+            ] {
+                renderer::draw_rect(x, y, rw, rh, 0xFFFF_FFFF, 0xFFFF_FFFF);
+            }
+            renderer::set_screen_margin(border, border);
+        }
         renderer::swap_buffers();
         let lines = TRACE.with_borrow_mut(|t| std::mem::take(t.as_mut().unwrap()));
         for l in lines {
@@ -1532,10 +1706,8 @@ fn probe_a_real_themes_system_view() {
         }
         let s = screen.shown.borrow();
         println!(
-            "frame {i}: asked {} halves {} prepared {}",
-            s.asked,
-            s.halves,
-            s.prepared.len()
+            "frame {i}: asked {} halves {} uploads {}",
+            s.asked, s.halves, s.uploads
         );
     }
     TRACE.set(None);

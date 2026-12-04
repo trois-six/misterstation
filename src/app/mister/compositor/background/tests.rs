@@ -72,7 +72,7 @@ fn applied(file: &mut std::fs::File) {
 fn shown(file: &mut std::fs::File, q: &BackgroundQuad<'_>) -> bool {
     for _ in 0..500 {
         applied(file);
-        if show_background(q) {
+        if show_background(q, true) {
             return true;
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -113,7 +113,7 @@ fn a_moving_background_is_uploaded_then_shown_under_the_ui() {
     let tex = texture(66, 38, |x, _| if x < 33 { 0xFF_0000 } else { 0x00_00FF });
     let wallpaper = quad(&tex, 0xC0);
     // the first frames draw it themselves: the picture is being made
-    assert!(!show_background(&wallpaper));
+    assert!(!show_background(&wallpaper, true));
     assert!(shown(&mut file, &wallpaper));
     super::super::frame_end();
     let (desc, _) = table(&mut file);
@@ -164,6 +164,26 @@ fn a_moving_background_is_uploaded_then_shown_under_the_ui() {
 }
 
 #[test]
+fn a_picture_is_uploaded_only_when_asked() {
+    let (tmp, mut file) = dev_mem();
+    core(tmp.path(), &mut file);
+    let tex = texture(16, 16, |_, _| 0x20_4060);
+    let q = quad(&tex, 255);
+    // (a held carousel's systems' pictures: shown when there, not made)
+    for _ in 0..3 {
+        applied(&mut file);
+        assert!(!show_background(&q, false));
+    }
+    let c = current().unwrap();
+    assert!(lock(&c.state).bg.upload.is_none());
+    assert!(!lock(&c.state).bg.has_pictures());
+    // asked: made, then shown with or without the upload asked
+    assert!(shown(&mut file, &q));
+    assert!(show_background(&q, false));
+    release();
+}
+
+#[test]
 fn a_video_keeps_the_layer() {
     let (tmp, mut file) = dev_mem();
     core(tmp.path(), &mut file);
@@ -185,12 +205,12 @@ fn pictures_too_large_for_the_layer_are_not_tried_again() {
     core(tmp.path(), &mut file);
     let wide = texture(abi::MAX_VIDEO_W + 2, 2, |_, _| 0);
     let q = quad(&wide, 255);
-    assert!(!show_background(&q));
+    assert!(!show_background(&q, true));
     let c = current().unwrap();
     assert!(lock(&c.state).bg.upload.is_none());
     assert!(lock(&c.state).bg.failed.is_some());
     applied(&mut file);
-    assert!(!show_background(&q));
+    assert!(!show_background(&q, true));
     release();
 }
 
@@ -224,7 +244,7 @@ fn an_images_texels_are_uploaded_top_row_first() {
         blue[1]
     );
     // the same texels the other way are another picture
-    assert!(!show_background(&quad(&tex, 255)));
+    assert!(!show_background(&quad(&tex, 255), true));
     release();
 }
 
@@ -271,7 +291,7 @@ fn a_tinted_picture_is_the_texels_modulated_and_another_picture() {
         ]
     );
     // the same texels untinted are another picture
-    assert!(!show_background(&quad(&tex, 255)));
+    assert!(!show_background(&quad(&tex, 255), true));
     release();
 }
 
@@ -364,6 +384,6 @@ fn a_tiled_picture_is_the_tile_repeated_shown_one_to_one() {
         tile: Some(Tile { col: 2, ..tile }),
         ..q
     };
-    assert!(!show_background(&other));
+    assert!(!show_background(&other, true));
     release();
 }

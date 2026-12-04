@@ -1142,13 +1142,12 @@ mod device {
         }
 
         /// In the video layer ([`compositor::show_background`]).
-        fn show_background(&mut self, quad: &crate::core::renderer::BackgroundQuad<'_>) -> bool {
-            compositor::show_background(quad)
-        }
-
-        /// Its picture uploaded ahead ([`compositor::prepare_background`]).
-        fn prepare_background(&mut self, quad: &crate::core::renderer::BackgroundQuad<'_>) {
-            compositor::prepare_background(quad);
+        fn show_background(
+            &mut self,
+            quad: &crate::core::renderer::BackgroundQuad<'_>,
+            upload: bool,
+        ) -> bool {
+            compositor::show_background(quad, upload)
         }
 
         /// With two pages, the screen the whole framebuffer and the video

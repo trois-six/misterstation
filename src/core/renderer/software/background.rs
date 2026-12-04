@@ -37,8 +37,9 @@
 //!   copies of the same pixels beside each other form one group (each
 //!   system's copy of a `static` extra or of a tiled background); the
 //!   group covering the most of the screen, at least half of it, is
-//!   shown, and another group's picture made ahead (the system the
-//!   carousel brings, [`Surface::prepare_background`]). Every command of
+//!   shown (its picture uploaded only once it stayed [`STAY`] frames:
+//!   not a held carousel's systems' pictures, a new one every step).
+//!   Every command of
 //!   the frame blended source-over (a blend reading the destination, ES's
 //!   menu selector, would read a partial sum), no video key (the video
 //!   layer is the prototype's), no screen effect. The group's first
@@ -84,6 +85,12 @@ const RUN: u32 = 2;
 /// Frames in a row without a move that end it (one frame of the next
 /// motion in between does not), as the half-size frames' calm.
 const CALM: u32 = 3;
+/// Frames in a row the layer wants a picture (under the frames of a
+/// motion, or moving) before its upload is asked for: a picture that stays (a moving wallpaper, a tiled
+/// background sliding, one picture all along), not each system's picture
+/// of a held carousel (two to four frames each on the board: their
+/// uploads, 50 to 220 ms each, cost the frames more than they gave).
+const STAY: u32 = 6;
 /// The most bottom images of a frame (`parts`, [`choose`]) looked at: two
 /// systems' backgrounds while Batocera's carousel slides, each perhaps
 /// drawn again beside itself.
@@ -120,9 +127,34 @@ struct Candidate<'a> {
     /// first).
     parts: [usize; MAX_PARTS],
     n: usize,
-    /// Another bottom image of the frame, of another picture (the system
-    /// the carousel brings): its picture is made ahead.
-    ahead: Option<BackgroundQuad<'a>>,
+}
+
+impl Candidate<'_> {
+    /// The candidate of a frame's layout (the frame without a screen
+    /// margin), its layer's quad placed inside `viewport` as the frame
+    /// shows it (and inside a frame around the screen, `border`).
+    fn inside(
+        mut self,
+        viewport: &crate::core::renderer::margin::Viewport,
+        border: Option<crate::core::renderer::FrameBorder>,
+        width: i32,
+        height: i32,
+    ) -> Self {
+        let [x0, y0, x1, y1] = self.quad.rect;
+        let a = viewport.map_point(crate::core::math::Vec2::new(x0, y0));
+        let b = viewport.map_point(crate::core::math::Vec2::new(x1, y1));
+        self.quad.rect = [a.x, a.y, b.x, b.y];
+        let clip = viewport.map_rect(self.quad.clip);
+        self.quad.clip = border.map_or(clip, |e| {
+            clip.intersect(&Rect::new(
+                e.left,
+                e.top,
+                width - e.left - e.right,
+                height - e.top - e.bottom,
+            ))
+        });
+        self
+    }
 }
 
 /// A command of the bottom image taken out of the frame on display, drawn
@@ -162,6 +194,10 @@ pub(super) struct Background {
     /// The layer's image moved or changed this frame (the screen moves
     /// there).
     pub(super) shifted: bool,
+    /// Frames in a row the layer wanted the same picture.
+    seen: u32,
+    /// Why the image stayed in the frame was logged in this motion.
+    noted: bool,
     /// The frame buffers hold a frame drawn without it.
     drawn: bool,
     /// The bottom image of the frame on display, while shown.
@@ -178,6 +214,7 @@ impl Background {
         self.active = false;
         self.moves = false;
         self.shifted = false;
+        self.seen = 0;
         self.bottom = None;
     }
 }
@@ -449,8 +486,7 @@ struct Group {
 /// quad moved by whole tiles), beside it, joins it (a `static` extra: one
 /// copy per system; carbon's tiled background, one per system). The
 /// layer shows the group covering the most of the screen, at least half
-/// of it; another group's picture is made ahead (the system the carousel
-/// brings). Taking a part that is not the first command is exact: nothing
+/// of it. Taking a part that is not the first command is exact: nothing
 /// before it drew where it draws, so it is the bottom of its pixels.
 fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, &'static str> {
     if list.video_key().is_some() {
@@ -525,22 +561,11 @@ fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, 
     let s = shape(list, &list.cmds()[g.parts[0]])?;
     let (quad, tile) = s.quad(list, g.cover, width, height);
     let pose = s.pose(tile);
-    // the largest group of another picture
-    let ahead = (0..found)
-        .filter(|&k| k != best)
-        .filter_map(|k| {
-            let o = shape(list, &list.cmds()[groups[k].parts[0]]).ok()?;
-            let (q, t) = o.quad(list, groups[k].cover, width, height);
-            (o.pose(t).picture() != pose.picture()).then_some((area(&groups[k]), k, q))
-        })
-        .max_by_key(|(a, k, _)| (*a, std::cmp::Reverse(*k)))
-        .map(|(.., q)| q);
     Ok(Candidate {
         quad,
         pose,
         parts: g.parts,
         n: g.n,
-        ahead,
     })
 }
 
@@ -619,25 +644,40 @@ impl SoftwareBackend {
     /// the copies of the one shown are blanked in `list`).
     pub(super) fn background(&mut self, list: &mut DisplayList, allowed: bool) -> usize {
         let capable = allowed && self.effects.is_empty() && self.surface.background_layer();
-        let found = if capable {
-            choose(list, self.width, self.height)
-        } else {
-            Err("not allowed, screen effects or no layer")
+        // inside a screen margin (a Sinden border), from the frame's layout
+        // when it has one (as the frame without a margin has it: a tiled
+        // background one texel per pixel there), placed where the frame
+        // shows it
+        let layout = list
+            .layout()
+            .filter(|l| l.list.cmds().len() == list.cmds().len());
+        let found = match layout {
+            _ if !capable => Err("not allowed, screen effects or no layer"),
+            Some(l) => choose(&l.list, self.width, self.height)
+                .map(|c| c.inside(&l.viewport, list.frame_border(), self.width, self.height)),
+            None => choose(list, self.width, self.height),
         };
         #[cfg(test)]
         if let Err(why) = &found {
             trace(|| format!("no candidate: {why}; {}", describe(list)));
         }
-        let Ok(c) = found else {
-            if self.bg.last.is_some() || self.bg.active {
-                self.bg.reset();
+        let (motion, steady) = self.motion.steady();
+        if !motion {
+            self.bg.noted = false;
+        }
+        let c = match found {
+            Ok(c) => c,
+            Err(why) => {
+                if self.bg.last.is_some() || self.bg.active {
+                    self.bg.reset();
+                }
+                self.note(motion && capable, why);
+                return 0;
             }
-            return 0;
         };
         let pose = c.pose;
         let same = self.bg.last.is_some_and(|l| l.picture() == pose.picture());
         let shifted = self.bg.last != Some(pose);
-        let (motion, steady) = self.motion.steady();
         let bg = &mut self.bg;
         if !same {
             // another picture (its texels or its tint changed, the next
@@ -671,33 +711,58 @@ impl SoftwareBackend {
             bg.spent = true;
         }
         let still = steady && !bg.spent;
-        let on = (moves || still) && self.surface.show_background(&c.quad);
-        // the next system's background, while the carousel brings it: its
-        // picture made ahead, ready when it becomes the larger part
-        if on && let Some(next) = &c.ahead {
-            self.surface.prepare_background(next);
+        let want = moves || still;
+        // (a picture's upload only once the layer wanted it `STAY` frames
+        // in a row)
+        bg.seen = match (want, same) {
+            (false, _) => 0,
+            (true, true) => bg.seen.saturating_add(1),
+            (true, false) => 1,
+        };
+        let upload = bg.seen >= STAY;
+        let on = want && self.surface.show_background(&c.quad, upload);
+        if want && !on {
+            self.note(
+                motion,
+                if upload {
+                    "its picture is being uploaded"
+                } else {
+                    "its picture is not uploaded (it has not stayed yet)"
+                },
+            );
         }
         #[cfg(test)]
         trace(|| {
             format!(
-                "candidate: moving {} still {} moves {moves} motion {motion} steady {steady} \
-                 spent {} -> {on}; {}",
+                "candidate: moving {} still {} seen {} moves {moves} motion {motion} \
+                 steady {steady} spent {} -> {on}; {}",
                 self.bg.moving,
                 self.bg.still,
+                self.bg.seen,
                 self.bg.spent,
                 describe(list)
             )
         });
         if on != self.bg.active {
-            log::debug!(
-                "Software renderer: the bottom image {} the FPGA's layer{}",
-                if on { "moves to" } else { "leaves" },
-                if on && !moves {
-                    " (under the frames of a motion)"
-                } else {
-                    ""
-                }
-            );
+            if on {
+                let t = c.quad.texture;
+                log::debug!(
+                    "Software renderer: the bottom image moves to the FPGA's layer ({}x{}{}, {} \
+                     part{}){}",
+                    t.width(),
+                    t.height(),
+                    if c.quad.tile.is_some() { " tiled" } else { "" },
+                    c.n,
+                    if c.n > 1 { "s" } else { "" },
+                    if moves {
+                        ""
+                    } else {
+                        " (under the frames of a motion)"
+                    }
+                );
+            } else {
+                log::debug!("Software renderer: the bottom image leaves the FPGA's layer");
+            }
         }
         self.bg.active = on;
         self.bg.moves = on && moves;
@@ -731,6 +796,15 @@ impl SoftwareBackend {
             list.blank(i);
         }
         usize::from(parts[0] == 0)
+    }
+
+    /// Logs, once per motion (`motion`), why its frames keep their bottom
+    /// image: what the board's log says about the layer.
+    fn note(&mut self, motion: bool, why: &str) {
+        if motion && !self.bg.noted && !self.bg.active {
+            self.bg.noted = true;
+            log::debug!("Software renderer: the bottom image stays in the frame: {why}");
+        }
     }
 
     /// At the start of a frame: whether it is drawn without its bottom
