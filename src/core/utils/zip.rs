@@ -364,6 +364,26 @@ impl<R: Read + Seek> Archive<R> {
     /// The content of member `index`; a member larger than `max` bytes is
     /// an error (nothing is read).
     pub fn read_to_vec(&mut self, index: usize, max: u64) -> io::Result<Vec<u8>> {
+        let size = self.size_at_most(index, max)?;
+        let mut out = Vec::with_capacity(size.min(MAX_RESERVE) as usize);
+        self.open_entry(index)?.read_to_end(&mut out)?;
+        Ok(out)
+    }
+
+    /// [`Self::open_entry`] of a member at most `max` bytes long (an error
+    /// otherwise, before anything is read): its content read as a stream
+    /// instead of [`Self::read_to_vec`]'s copy.
+    ///
+    /// # Errors
+    ///
+    /// No such member, one past `max`, or its data not found.
+    pub fn open_entry_max(&mut self, index: usize, max: u64) -> io::Result<EntryReader<&mut R>> {
+        self.size_at_most(index, max)?;
+        self.open_entry(index)
+    }
+
+    /// Member `index`'s size, an error past `max`.
+    fn size_at_most(&self, index: usize, max: u64) -> io::Result<u64> {
         let size = self
             .entries
             .get(index)
@@ -372,9 +392,7 @@ impl<R: Read + Seek> Archive<R> {
         if size > max {
             return Err(bad("member is too large"));
         }
-        let mut out = Vec::with_capacity(size.min(MAX_RESERVE) as usize);
-        self.open_entry(index)?.read_to_end(&mut out)?;
-        Ok(out)
+        Ok(size)
     }
 
     /// Extracts member `index` to the file `path` (its parent folders
