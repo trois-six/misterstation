@@ -694,3 +694,43 @@ fn a_menu_or_another_image_gives_the_frame_its_bottom_image_back() {
     frame(&mut b, &scene(&mut rng, &other, &over, 1.02), &prev, true);
     assert!(b.bg.active);
 }
+
+/// Inside Batocera's screen margin (a Sinden border, the frames recorded
+/// with their layout for MiSTer's half-size frames): the layer shows the
+/// bottom image where the frame shows it, scaled into the margin's inside
+/// and clipped to it, for the still and the motion frames alike, and the
+/// frame's layout loses the image with the frame (one command for each).
+#[test]
+fn inside_a_margin_the_layer_shows_the_image_where_the_frame_does() {
+    use crate::core::renderer::margin::{Viewport, record_with_border};
+    let _lock = crate::core::test_lock::lock();
+    let mut rng = Rng(0xBAC6_0011);
+    let tex = texture(&mut rng, 120, 80, true, true);
+    let over = overlays(&mut rng);
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let t = 5;
+    let v = Viewport::new(t, t, W, H).expect("a margin");
+    let mut prev = DisplayList::new();
+    for s in [1.0, 1.01, 1.02, 1.03] {
+        let mut list = record_with_border(&scene(&mut rng, &tex, &over, s), W, H, t);
+        let recorded = list.len();
+        let n = b.background_head(&list, true);
+        list.drop_head(n);
+        assert_eq!(list.len(), recorded - n);
+        assert_eq!(list.layout().map(|l| l.list.len()), Some(list.len()));
+        b.render_list(&list, &prev, false);
+        prev = list;
+    }
+    let shown = screen.shown.borrow();
+    assert_eq!(shown.quads.len(), 2);
+    let (rect, _, clip, _) = shown.quads[1];
+    let (hw, hh) = (WF * 1.03 / 2.0, HF * 1.03 / 2.0);
+    let a = v.map_point(Vec2::new(48.0 - hw, 32.0 - hh));
+    let c = v.map_point(Vec2::new(48.0 + hw, 32.0 + hh));
+    for (got, want) in rect.iter().zip([a.x, a.y, c.x, c.y]) {
+        assert!((got - want).abs() < 1e-3, "{rect:?}");
+    }
+    assert_eq!(clip.intersect(&v.rect), clip);
+    assert!(!clip.is_empty());
+}
