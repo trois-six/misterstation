@@ -121,7 +121,7 @@ pub fn check(env: &Env, paths: &StorePaths, root: &Path) -> CheckReport {
                 importer::can_skip(checking, fp, &opened.hash, opened.size, &opened.filter);
         }
         let store = local.get_or_insert_with(|| {
-            LocalStore::load(paths, &env.config.base_path, &store_drives, &configured).ok()
+            LocalStore::load_hashes(paths, &env.config.base_path, &store_drives, &configured).ok()
         });
         let Some(store) = store.as_ref() else {
             report.dbs.push((

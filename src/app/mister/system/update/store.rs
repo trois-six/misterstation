@@ -90,24 +90,36 @@ impl std::fmt::Display for StoreError {
 
 impl std::error::Error for StoreError {}
 
-/// Reads the single JSON member of a `*.json.zip` (Downloader refuses a
-/// zipped JSON with more than one member).
+/// Parses the single JSON member of a `*.json.zip` (Downloader refuses a
+/// zipped JSON with more than one member) while it is inflated: its text
+/// is never held whole.
 ///
 /// Downloader bug fixed: the member was inflated whatever its size (a
 /// few KB can inflate to gigabytes); one larger than
 /// [`fetch::MAX_IN_MEMORY`] is refused.
-pub fn read_single_member<R: io::Read + io::Seek>(reader: R) -> io::Result<Vec<u8>> {
-    let mut archive = zip::Archive::open(reader, zip::Options::PYTHON)?;
+///
+/// # Errors
+///
+/// The archive's or the member's, else the document's.
+pub fn parse_single_member<R: io::Read + io::Seek>(
+    reader: R,
+    keep: json::Keep,
+) -> Result<Json, json::ReadError> {
+    let mut archive =
+        zip::Archive::open(reader, zip::Options::PYTHON).map_err(json::ReadError::Io)?;
     if archive.entries.len() != 1 {
-        return Err(io::Error::new(
+        return Err(json::ReadError::Io(io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
                 "zip: Could not load zipped json, because it has {} elements!",
                 archive.entries.len()
             ),
-        ));
+        )));
     }
-    archive.read_to_vec(0, super::fetch::MAX_IN_MEMORY)
+    let mut member = archive
+        .open_entry_max(0, super::fetch::MAX_IN_MEMORY)
+        .map_err(json::ReadError::Io)?;
+    json::parse_reader(&mut member, keep)
 }
 
 /// Reads a JSON file, or the single JSON member of a `.zip`.
@@ -116,36 +128,43 @@ pub fn load_json_file(path: &Path) -> io::Result<Json> {
 }
 
 /// [`load_json_file`] of a file at most `max` bytes long (an external
-/// drive's store: any USB stick can carry one).
+/// drive's store: any USB stick can carry one). The text is parsed as it
+/// is read, never held whole.
 pub fn load_json_file_max(path: &Path, max: u64) -> io::Result<Json> {
-    let bytes = if path
+    load_json_file_keeping(path, max, json::Keep::All)
+}
+
+/// [`load_json_file_max`] keeping `keep` of the document.
+fn load_json_file_keeping(path: &Path, max: u64, keep: json::Keep) -> io::Result<Json> {
+    if path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
     {
-        read_single_member(std::fs::File::open(path)?)?
+        Ok(parse_single_member(std::fs::File::open(path)?, keep)?)
     } else if path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
     {
-        let mut bytes = Vec::new();
-        io::Read::read_to_end(
-            &mut io::Read::take(std::fs::File::open(path)?, max.saturating_add(1)),
-            &mut bytes,
-        )?;
-        if bytes.len() as u64 > max {
+        let mut file = io::Read::take(std::fs::File::open(path)?, max.saturating_add(1));
+        // read to its end (or to `max + 1` bytes), also past an error in
+        // the document: a read error, then the size, win over it
+        let parsed = json::parse_reader(&mut file, keep);
+        if let Err(json::ReadError::Io(e)) = parsed {
+            return Err(e);
+        }
+        if file.limit() == 0 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!("\"{}\" is too large", path.display()),
             ));
         }
-        bytes
+        Ok(parsed?)
     } else {
-        return Err(io::Error::new(
+        Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("File type \"{}\" not supported", path.display()),
-        ));
-    };
-    json::parse(&bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+        ))
+    }
 }
 
 /// `{"files": {}, "folders": {}}`-like map with the given keys, in order.
@@ -533,6 +552,9 @@ pub struct LocalStore {
     pub replicas: Vec<(String, String)>,
     /// Notes worth logging (a store that could not be read...).
     pub warnings: Vec<String>,
+    /// Loaded by [`Self::load_hashes`]: its files' descriptions hold their
+    /// hash alone, it must not be saved.
+    hashes_only: bool,
 }
 
 /// Where the store files are.
@@ -638,6 +660,7 @@ impl LocalStore {
             additions: HashMap::new(),
             replicas: Vec::new(),
             warnings: Vec::new(),
+            hashes_only: false,
         }
     }
 
@@ -652,6 +675,46 @@ impl LocalStore {
         drives: &[String],
         configured: &[String],
     ) -> Result<Self, StoreError> {
+        Self::load_keeping(paths, base_path, drives, configured, json::Keep::All)
+    }
+
+    /// [`Self::load`] for a check for updates, which reads the store and
+    /// never writes it: the SD card's store keeps only its files' hashes
+    /// ([`json::Keep::StoreFileHashes`]; the drives' stores are whole,
+    /// their fingerprints hash them). The same databases, files, folders,
+    /// hashes, fingerprints and errors as [`Self::load`] (the migrations
+    /// change files' names and their `path` member, never a hash), in a
+    /// fraction of the memory: an installed Distribution's store took
+    /// 38 MB parsed on x86-64. Such a store cannot be saved.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::load`]: a store from a newer Downloader.
+    #[inline(never)]
+    pub fn load_hashes(
+        paths: &StorePaths,
+        base_path: &str,
+        drives: &[String],
+        configured: &[String],
+    ) -> Result<Self, StoreError> {
+        let mut store = Self::load_keeping(
+            paths,
+            base_path,
+            drives,
+            configured,
+            json::Keep::StoreFileHashes,
+        )?;
+        store.hashes_only = true;
+        Ok(store)
+    }
+
+    fn load_keeping(
+        paths: &StorePaths,
+        base_path: &str,
+        drives: &[String],
+        configured: &[String],
+        keep: json::Keep,
+    ) -> Result<Self, StoreError> {
         let mut store = Self::new();
         let load_path = paths.load_path();
         let has_main = load_path.is_file();
@@ -662,7 +725,7 @@ impl LocalStore {
             }
         };
         if has_main {
-            match load_json_file(&load_path) {
+            match load_json_file_keeping(&load_path, u64::MAX, keep) {
                 Ok(Json::Obj(mut m)) => {
                     migrate(&mut m, base_path, &remove_old)?;
                     if matches!(m.get("dbs"), Some(Json::Obj(_)))
@@ -695,7 +758,7 @@ impl LocalStore {
             if !p.is_file() {
                 continue;
             }
-            let ext = match load_json_file_max(&p, super::fetch::MAX_IN_MEMORY) {
+            let mut ext = match load_json_file_max(&p, super::fetch::MAX_IN_MEMORY) {
                 Ok(Json::Obj(mut m)) => match migrate(&mut m, base_path, &|| {}) {
                     Ok(()) => m,
                     Err(e) => return Err(e),
@@ -707,14 +770,15 @@ impl LocalStore {
                     continue;
                 }
             };
-            let Some(Json::Obj(ext_dbs)) = ext.get("dbs") else {
+            // (taken, not copied: a drive's store can be large)
+            let Some(Json::Obj(ext_dbs)) = ext.remove("dbs") else {
                 continue;
             };
-            for (db_id, external) in ext_dbs.iter() {
+            for (db_id, mut external) in ext_dbs.into_entries() {
+                let db_id = db_id.as_str();
                 if has_main && !main_ids.contains(db_id) && !configured.iter().any(|c| c == db_id) {
                     continue;
                 }
-                let mut external = external.clone();
                 if !external.is_obj() {
                     store.warnings.push(format!(
                         "Could not load external store of database {db_id} for drive \"{drive}\""
@@ -1401,6 +1465,10 @@ impl LocalStore {
     /// paths). Every file is written atomically.
     #[inline(never)]
     pub fn save(mut self, paths: &StorePaths, connected: &[String]) -> Result<bool, StoreError> {
+        assert!(
+            !self.hashes_only,
+            "a store loaded for a check (its files' hashes alone) is never saved"
+        );
         if !self.dirty {
             return Ok(false);
         }
@@ -1935,14 +2003,42 @@ mod tests {
         use crate::core::utils::zip::test_zip::entries;
         let z = entries(&[("db.json", br#"{"a": 1}"#, true)]);
         assert_eq!(
-            read_single_member(io::Cursor::new(z)).unwrap(),
-            br#"{"a": 1}"#
+            parse_single_member(io::Cursor::new(z), json::Keep::All).unwrap(),
+            parse(br#"{"a": 1}"#).unwrap()
         );
         let z = entries(&[("a", b"", false), ("b", b"", false)]);
-        let e = read_single_member(io::Cursor::new(z)).unwrap_err();
+        let e = parse_single_member(io::Cursor::new(z), json::Keep::All).unwrap_err();
         assert_eq!(
             e.to_string(),
             "zip: Could not load zipped json, because it has 2 elements!"
+        );
+        // the member's CRC, checked at its end, wins over the document
+        let z = crate::core::utils::zip::test_zip::build(&[
+            crate::core::utils::zip::test_zip::Member::file("db.json", br#"{"a": "#).crc(1),
+        ]);
+        assert_eq!(
+            parse_single_member(io::Cursor::new(z), json::Keep::All)
+                .unwrap_err()
+                .to_string(),
+            "zip: CRC-32 mismatch"
+        );
+    }
+
+    #[test]
+    fn json_files_past_their_limit_are_too_large() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("s.json");
+        std::fs::write(&p, b"{}      ").unwrap();
+        assert!(load_json_file_max(&p, 8).is_ok());
+        let e = load_json_file_max(&p, 7).unwrap_err();
+        assert!(e.to_string().ends_with("is too large"), "{e}");
+        std::fs::write(&p, b"{\"a\" 1}").unwrap();
+        let e = load_json_file_max(&p, 3).unwrap_err();
+        assert!(e.to_string().ends_with("is too large"), "{e}");
+        let e = load_json_file_max(&p, 100).unwrap_err();
+        assert_eq!(
+            e.to_string(),
+            "invalid JSON at byte 5: expecting ':' delimiter"
         );
     }
 
@@ -2153,6 +2249,94 @@ mod tests {
         let s = LocalStore::load(&paths, "/media/fat", &[], &[]).unwrap();
         assert!(s.dbs().is_empty());
         assert_eq!(s.warnings.len(), 1);
+    }
+
+    /// `root` with the SD card store's files' descriptions cut to their
+    /// hash.
+    fn hashes_of(root: &Map) -> Map {
+        let mut root = root.clone();
+        if let Some(Json::Obj(dbs)) = root.get_mut("dbs") {
+            for db in dbs.values_mut() {
+                if let Some(Json::Obj(files)) = db.get_mut("files") {
+                    for d in files.values_mut() {
+                        if let Some(d) = d.as_obj_mut() {
+                            d.retain(|k, _| k == "hash");
+                        }
+                    }
+                }
+            }
+        }
+        root
+    }
+
+    #[test]
+    fn a_check_loads_the_same_hashes() {
+        let t = tempfile::tempdir().unwrap();
+        let paths = StorePaths {
+            system: t.path().to_path_buf(),
+            stem: "downloader".into(),
+        };
+        std::fs::create_dir_all(paths.path("Scripts/.config/downloader")).unwrap();
+        let usb = t.path().join("usb0").to_string_lossy().into_owned();
+        std::fs::create_dir_all(&usb).unwrap();
+        std::fs::write(
+            Path::new(&usb).join(EXTERNAL_STORE),
+            format!(
+                r#"{{"dbs": {{"a": {{"files": {{"games/x": {{"hash": "e", "size": 3, "tags": [1]}}}}, "folders": {{}}}}}}, "migration_version": {LATEST_MIGRATION}}}"#
+            ),
+        )
+        .unwrap();
+        let ids = ["a".to_owned(), "distribution_mister".to_owned()];
+        for store in [
+            // current, with what migrations and repairs touch
+            format!(
+                r#"{{"dbs": {{"a": {{"files": {{"|games/NES/a.pal": {{"hash": "h", "size": 1, "zip_id": "z"}}, "b": {{"hash": "x", "size": 2, "tags": [1, 2]}}, "c": "odd", "d": {{"size": 9}}}}, "folders": {{"f": {{"zip_id": "z"}}}}, "zips": {{"z": {{"target_folder_path": "|games/NES/", "kind": "extract_all_contents"}}}}}}, "b": null}}, "db_fingerprints": {{"a": {{"hash": "h", "size": 1, "filter": ""}}}}, "migration_version": {LATEST_MIGRATION}}}"#
+            ),
+            // version 10: migrations 11 to 13 run
+            r#"{"dbs": {"a": {"files": {"|games/NES/a.pal": {"hash": "h", "size": 1, "zip_id": "z"}, "games/NES/a.pal": {"hash": "y", "size": 1}, "b": {"hash": "x", "size": 2, "zip_id": "z"}}, "folders": {"|games/NES": {}}, "zips": {"z": {"target_folder_path": "|games/NES/", "kind": "extract_all_contents", "internal_summary": {"files": {"|q": {"hash": "q"}}}}}, "filtered_zip_data": {"z": {"files": {"|r": {"hash": "r", "zip_id": "z"}}}}}}, "db_sigs": {"a": {"hash": "h"}}, "migration_version": 10}"#.to_owned(),
+            // version 0: databases at the top level
+            r#"{"Distribution_MiSTer": {"files": {"|games/NES/a.pal": {"hash": "h", "size": 1}, "b": {"hash": "x", "size": 2}}, "folders": ["games", "|games/NES"], "zips": {}}}"#.to_owned(),
+        ] {
+            std::fs::write(paths.path(STORE_JSON), &store).unwrap();
+            let whole =
+                LocalStore::load(&paths, "/media/fat", std::slice::from_ref(&usb), &ids).unwrap();
+            let hashes =
+                LocalStore::load_hashes(&paths, "/media/fat", std::slice::from_ref(&usb), &ids)
+                    .unwrap();
+            assert_eq!(hashes_of(&hashes.root), hashes_of(&whole.root), "{store}");
+            assert_eq!(hashes.warnings, whole.warnings);
+            // the drive's store is whole: its fingerprint hashes it
+            assert_eq!(
+                hashes.view("a").externals(),
+                whole.view("a").externals(),
+                "{store}"
+            );
+        }
+        // the current store's descriptions hold their hash alone
+        std::fs::write(
+            paths.path(STORE_JSON),
+            format!(
+                r#"{{"dbs": {{"a": {{"files": {{"b": {{"hash": "x", "size": 2}}}}}}}}, "db_fingerprints": {{}}, "migration_version": {LATEST_MIGRATION}}}"#
+            ),
+        )
+        .unwrap();
+        let hashes = LocalStore::load_hashes(&paths, "/media/fat", &[], &ids).unwrap();
+        assert_eq!(
+            hashes.view("a").get("files", "b"),
+            Some(&Json::Obj(obj(r#"{"hash": "x"}"#)))
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "never saved")]
+    fn a_check_store_is_never_saved() {
+        let t = tempfile::tempdir().unwrap();
+        let paths = StorePaths {
+            system: t.path().to_path_buf(),
+            stem: "downloader".into(),
+        };
+        let s = LocalStore::load_hashes(&paths, "/media/fat", &[], &[]).unwrap();
+        let _ = s.save(&paths, &[]);
     }
 
     #[test]

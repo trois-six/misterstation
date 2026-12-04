@@ -155,14 +155,14 @@ fn suffix(source: &str) -> String {
 }
 
 /// Parses a transfer as JSON or zipped JSON according to its source's
-/// suffix.
+/// suffix (a zipped one parsed while it is inflated).
 pub fn load_transfer(source: &str, data: Vec<u8>) -> Result<Json, String> {
-    let bytes = match suffix(source).as_str() {
-        ".json" => data,
-        ".zip" => store::read_single_member(io::Cursor::new(data)).map_err(|e| e.to_string())?,
-        s => return Err(format!("File type \"{s}\" not supported: {source}")),
-    };
-    json::parse(&bytes).map_err(|e| e.to_string())
+    match suffix(source).as_str() {
+        ".json" => json::parse(&data).map_err(|e| e.to_string()),
+        ".zip" => store::parse_single_member(io::Cursor::new(data), json::Keep::All)
+            .map_err(|e| e.to_string()),
+        s => Err(format!("File type \"{s}\" not supported: {source}")),
+    }
 }
 
 /// Why a database could not be opened.
