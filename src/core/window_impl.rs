@@ -2538,8 +2538,16 @@ mod sinden_tests {
                     .zip(b)
                     .all(|(a, b)| (bits(a), a.clip, a.bounds) == (bits(b), b.clip, b.bounds))
         };
-        // the help's icons load on the helper thread: wait until two frames
-        // in a row are the same (a slow machine, qemu, may need several)
+        // the help's icons load on the helper thread, then fade in: wait
+        // until two frames in a row are the same and no icon is still
+        // transparent (an icon not loaded yet keeps alpha 0 for as long as
+        // its loading takes: a slow machine, qemu, under load)
+        let shown = |frame: &[DrawCmd]| {
+            frame
+                .iter()
+                .filter(|c| c.texture.is_some())
+                .all(|c| c.verts.iter().all(|v| v.col & 0xFF != 0))
+        };
         window::render();
         let mut plain = rec.frame();
         let start = std::time::Instant::now();
@@ -2547,7 +2555,7 @@ mod sinden_tests {
             std::thread::sleep(std::time::Duration::from_millis(20));
             window::render();
             let next = rec.frame();
-            let settled = same(&plain, &next);
+            let settled = same(&plain, &next) && shown(&next);
             plain = next;
             if settled || start.elapsed() > std::time::Duration::from_secs(30) {
                 break;
