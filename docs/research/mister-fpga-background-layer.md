@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T02:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -808,6 +808,19 @@ carbon-batocera's held carousel was at 8.5 frames a second; a quarter
 of the instructions less, plus the uploads of each system's picture on
 their own thread (about 90 ms for 1280x720, one per step of the held
 carousel, ahead of the step) on the other core.
+
+## Step 1e: the board's third run (2026-12-04)
+
+stillbg3: carbon's pass 2 had its fiber in the layer (`image_linear` 23
+against 36 ms, work 27.9 against 30.1 ms) but stayed at 20 frames a
+second (a 50 ms interval: work and the 5.4 ms copy still over two
+refreshes); pass 1 took it too late (an upload of 750 ms at the lowest
+priority, after six frames of the motion). A tiled picture is now
+uploaded at once and made while the screen rests, its rows converted
+once per tile period (the upload: the writes alone). carbon-batocera's
+draw loops ran 13 to 18 ms slower than the margin-fix base without the
+layer ever used: to separate from the ten main commits between the two
+builds.
 
 ## Step 1d: the board's second run (2026-12-04)
 

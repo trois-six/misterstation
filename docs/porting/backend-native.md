@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T02:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3512,6 +3512,22 @@ see the [compositor notes](mister-fpga.md)).
   how many parts it has. The probe now runs as the board: camera pages
   wanted, the board's settings, uploads taking two frames, the border's
   margin (`PROBE_BORDER`).
+* **The board's third run** (2026-12-04, stillbg3): carbon's fiber
+  reached the layer once, late: it waited six frames of a motion, then
+  its 1952x1112 upload took 750 ms at nice 19 beside the drawing
+  threads, done after the motion. A tiled picture is one picture for
+  every system and every frame: it is now uploaded at once, and made
+  while the screen rests (`Surface::prepare_background`, at the view's
+  first frames and after each motion), so that a motion shows it from
+  its first frames that want it. The compositor converts one period of
+  the tile's rows (the tile's height, two of them for an odd one) and
+  copies the others: the upload is the 3.3 MB of writes (about 35 ms),
+  not a conversion of 2.2 M pixels. carbon-batocera's draw loops were
+  13 to 18 ms slower than the margin-fix base with no upload and the
+  layer never used: the renderer's frame path does nothing else then (a
+  scan of the frame's commands, a lock of the compositor's state, no
+  repaint), and the base is ten main commits older (5e61c29b against
+  18b7556f): an A/B of main alone separates them.
 * **Tiled backgrounds** (ES's `<tile>true</tile>`): a repeated texture
   drawn one texel per pixel on whole pixels and whole texels (each pixel
   center samples one texel's center: the picture is the tile repeated,

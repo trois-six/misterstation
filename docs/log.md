@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-05
+* **Update**: [backend notes](porting/backend-native.md) "The board's third run", [compositor notes](porting/mister-fpga.md), [background layer study](research/mister-fpga-background-layer.md) "Step 1e" (new): a tiled background's picture is uploaded at once and made while the screen rests, its rows converted once per tile period (about 35 ms instead of 750 ms on the board).
 * **Update**: [backend notes](porting/backend-native.md) "The board's second run", [compositor notes](porting/mister-fpga.md), [background layer study](research/mister-fpga-background-layer.md) "Step 1d" (new): a picture is uploaded to the FPGA's layer only once the layer wanted it six frames in a row (a held carousel's systems' pictures no more), nothing ahead, the upload thread at the lowest priority; inside the Sinden border's margin the bottom image is chosen from the frame's layout (carbon's tiled fiber one texel per pixel there); a debug line per motion says why the bottom image stays in the frame.
 
 ## 2026-12-04

@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T00:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T02:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -930,7 +930,11 @@ the video layer for videos again.
   now takes `may_upload`: the renderer asks for an upload only once the
   layer wanted the picture six frames in a row, and the upload thread
   runs at nice 19 (`setpriority` of the thread). A picture already
-  there is shown whatever the frame asked.
+  there is shown whatever the frame asked. A tiled picture (carbon's
+  fiber) is uploaded at once and also made while the screen rests
+  (`prepare_background`: made, not shown); its upload converts one
+  period of the tile's rows and copies the others (the writes only,
+  about 35 ms for 1952x1112, against 750 ms on the board's third run).
 * **Tiled backgrounds** (carbon's `carbon_fiber.png`, 32x32 repeated
   over the screen, drawn one texel per pixel): the quad carries a
   `Tile` (the picture's size, one tile wider and taller than what the
