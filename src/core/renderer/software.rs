@@ -16,8 +16,8 @@
 
 use super::effects::{self, ScreenEffectRegion};
 use super::{
-    AlphaRuns, Backend, BackgroundQuad, Blend, DisplayList, DrawCmd, FrameBorder, Halved, ListCmd,
-    PageFrame, Pixels, Primitive, Rect, Swap, TextureType, Vertex, VideoKey,
+    AlphaRuns, Backend, BackgroundQuad, Blend, DisplayList, DrawCmd, FrameBorder, HalfPlace,
+    Halved, ListCmd, PageFrame, Pixels, Primitive, Rect, Swap, TextureType, Vertex, VideoKey,
 };
 use crate::core::math;
 #[cfg(test)]
@@ -142,32 +142,34 @@ pub trait Surface {
 
     /// Whether the surface can show a half-size frame inside a frame of
     /// one color at the full size ([`present_half`](Self::present_half)'s
-    /// `border`) now: the screen is the whole output (MiSTer's menu core
-    /// shows the picture in a window and the color around it).
+    /// `border`), or scaled into a window inside it (its `window`), now:
+    /// the screen is the whole output (MiSTer's menu core shows the
+    /// picture in a window and the color around it).
     fn half_border(&self) -> bool {
         false
     }
 
-    /// Shows `frame`, `width` x `height` pixels, scaled 2x along the axes
-    /// `halved` names: half the screen's size along them, or, with a
-    /// `border` ([`half_border`](Self::half_border)), half the screen
-    /// inside it (for [`Halved::Both`], `width * 2` and `height * 2` pixels
-    /// right of the border's `left` and below its `top`), the border's
-    /// pixels around that window in its color, at the full size. Only
+    /// Shows `frame`, `width` x `height` pixels, as `place` says
+    /// ([`HalfPlace`]): scaled 2x along the axes `place.halved` names, half
+    /// the screen's size along them, or, with a `border`
+    /// ([`half_border`](Self::half_border)), half the screen inside it (for
+    /// [`Halved::Both`], `width * 2` and `height * 2` pixels right of the
+    /// border's `left` and below its `top`), the border's pixels around
+    /// that window in its color, at the full size; with a `window` (the
+    /// screen margin's inside, `border` around it), the frame (half the
+    /// layout screen along those axes) scaled into the window. Only
     /// `rects` changed since the last call when no other present came
-    /// between (and neither the border nor `halved` changed). Returns false
-    /// when it was not shown (the frame is then drawn and presented at the
-    /// full size).
+    /// between (and `place` did not change). Returns false when it was not
+    /// shown (the frame is then drawn and presented at the full size).
     fn present_half(
         &mut self,
         frame: &[u32],
         width: i32,
         height: i32,
         rects: &[Rect],
-        border: Option<FrameBorder>,
-        halved: Halved,
+        place: HalfPlace,
     ) -> bool {
-        let _ = (frame, width, height, rects, border, halved);
+        let _ = (frame, width, height, rects, place);
         false
     }
 
@@ -9084,8 +9086,7 @@ mod allocations {
                 _: i32,
                 _: i32,
                 _: &[Rect],
-                _: Option<FrameBorder>,
-                _: Halved,
+                _: HalfPlace,
             ) -> bool {
                 true
             }

@@ -1225,17 +1225,17 @@ mod device {
         }
 
         /// [`HalfPages::present`] into the two pages, the table showing
-        /// the page at the end of the frame (inside `border`'s window, over
-        /// its color, if any, scaled 2x along the axes `halved` names),
-        /// paced as a full-size flip (P1080-5).
+        /// the page at the end of the frame (as `place` says: inside the
+        /// border's window, over its color, if any, scaled 2x along the axes
+        /// it halves, or scaled into a screen margin's window), paced as a
+        /// full-size flip (P1080-5).
         fn present_half(
             &mut self,
             frame: &[u32],
             width: i32,
             height: i32,
             rects: &[Rect],
-            border: Option<crate::core::renderer::FrameBorder>,
-            halved: crate::core::renderer::Halved,
+            place: crate::core::renderer::HalfPlace,
         ) -> bool {
             let (Some(flip), Some(half)) = (&mut self.flip, &mut self.half) else {
                 return false;
@@ -1253,7 +1253,7 @@ mod device {
                 &mut CoreFlip { fd: &self.fd },
                 pages,
                 (frame, width, height, rects),
-                &mut |page| compositor::show_half_page(page, border, halved),
+                &mut |page| compositor::show_half_page(page, place),
                 &mut flip_wait,
             );
             // (declined: the full-size present that follows paces)

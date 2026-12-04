@@ -70,7 +70,7 @@ use std::time::Duration;
 
 use abi::{Descriptor, RgbFormat, RgbLayer, Status};
 
-use crate::core::renderer::{FrameBorder, Halved};
+use crate::core::renderer::{FrameBorder, HalfPlace, Halved, Rect};
 use crate::core::sys::mmap::DeviceMap;
 
 /// Where the physical memory is reached.
@@ -261,8 +261,9 @@ enum PageSize {
     /// A frame of half that size, scaled 2x: of the whole screen, or of
     /// what lies inside a frame of one color the layer leaves to the
     /// table's background color; halved both ways, or along one axis
-    /// (the software renderer's Q1).
-    Half(Option<FrameBorder>, Halved),
+    /// (the software renderer's Q1); or, with a window (Batocera's screen
+    /// margin), of the whole layout screen scaled into it.
+    Half(HalfPlace),
 }
 
 /// Two UI pages one after the other in the framebuffer's memory
@@ -384,9 +385,12 @@ impl Compositor {
         let mut want = st.want;
         if let Some(p) = &st.pages {
             want.ui = page_layer(p, st.ui_page, st.fb, st.out);
-            if let PageSize::Half(border, halved) = st.ui_size {
-                want.ui = half_page_layer(want.ui, border.as_ref(), halved);
-                if let Some(b) = border {
+            if let PageSize::Half(place) = st.ui_size {
+                want.ui = match place.window {
+                    Some(window) => window_page_layer(want.ui, window, place.halved),
+                    None => half_page_layer(want.ui, place.border.as_ref(), place.halved),
+                };
+                if let Some(b) = place.border {
                     want.bg_color = b.color;
                 }
             }
@@ -526,6 +530,52 @@ fn half_page_layer(layer: RgbLayer, border: Option<&FrameBorder>, halved: Halved
         src_h,
         dst_x: layer.dst_x + left * kx,
         dst_y: layer.dst_y + top * ky,
+        dst_w,
+        dst_h,
+        step_x,
+        step_y,
+        offs_x: (step_x >> 1) as i32,
+        offs_y: (step_y >> 1) as i32,
+        ..layer
+    }
+}
+
+/// `layer` ([`page_layer`]) reading a frame of half its source size along
+/// the axes `halved` names (the whole framebuffer: the layout screen of
+/// Batocera's screen margin, see `renderer::margin::Layout`) from the same
+/// base and stride, shown scaled into `window`, a rectangle of the
+/// framebuffer (the margin's inside), in Main's window: the core's nearest
+/// placement of that size, `step = (src << 16) / dst` and `offs = step /
+/// 2` (960x540 into the 1868x1028 inside of a 26-pixel border on a 1080p
+/// output: `step_x` 0x8390, `step_y` 0x8679). The pixel of the window at
+/// `x` shows the layout's pixels about `(x + 0.5) / dx` from its left,
+/// `dx` the margin's scale: where the full-size frame shows them. The
+/// table's background color (the border's) shows around the window.
+fn window_page_layer(layer: RgbLayer, window: Rect, halved: Halved) -> RgbLayer {
+    let step = |src: u32, dst: u32| {
+        (((u64::from(src) << 16) / u64::from(dst.max(1))) as u32) & 0x0FFF_FFFF
+    };
+    let side = |v: i32| u32::try_from(v).unwrap_or(0);
+    // (the window is the framebuffer scaled by a whole number)
+    let (kx, ky) = (
+        (layer.dst_w / layer.src_w.max(1)).max(1),
+        (layer.dst_h / layer.src_h.max(1)).max(1),
+    );
+    let (x, y) = (
+        side(window.x).min(layer.src_w),
+        side(window.y).min(layer.src_h),
+    );
+    let dst_w = side(window.w).min(layer.src_w - x) * kx;
+    let dst_h = side(window.h).min(layer.src_h - y) * ky;
+    let half = |v: u32, halved: bool| if halved { v / 2 } else { v };
+    let src_w = half(layer.src_w, halved.x());
+    let src_h = half(layer.src_h, halved.y());
+    let (step_x, step_y) = (step(src_w, dst_w), step(src_h, dst_h));
+    RgbLayer {
+        src_w,
+        src_h,
+        dst_x: layer.dst_x + x * kx,
+        dst_y: layer.dst_y + y * ky,
         dst_w,
         dst_h,
         step_x,
@@ -781,13 +831,16 @@ pub fn show_page(page: usize) {
 
 /// The UI layer shows `page`, holding a frame of half the framebuffer's
 /// size in its top-left corner (the framebuffer's stride), scaled 2x from
-/// the next table (P1080-6, [`half_page_layer`]); with a `border` (see
-/// [`half_border`]), a frame of half the size of what lies inside it,
-/// shown in the window the border leaves, over the border's color.
-/// `halved`: the axes along which the frame is half the size (the other
-/// one at the full size, Q1).
-pub fn show_half_page(page: usize, border: Option<FrameBorder>, halved: Halved) {
-    show(page, PageSize::Half(border, halved));
+/// the next table (P1080-6, [`half_page_layer`]), as `place` says: with
+/// a `border` (see [`half_border`]), a frame of half the size of what
+/// lies inside it, shown in the window the border leaves, over the
+/// border's color; with a `window` (Batocera's screen margin), a frame of
+/// half the size of the whole framebuffer scaled into it
+/// ([`window_page_layer`]), over the border's color. `halved`: the axes
+/// along which the frame is half the size (the other one at the full size,
+/// Q1).
+pub fn show_half_page(page: usize, place: HalfPlace) {
+    show(page, PageSize::Half(place));
 }
 
 fn show(page: usize, size: PageSize) {
@@ -801,7 +854,8 @@ fn show(page: usize, size: PageSize) {
 }
 
 /// Whether a half-size frame can be shown inside a frame of one color
-/// ([`show_half_page`]'s `border`): the UI window covers the whole output,
+/// ([`show_half_page`]'s `border`, or its `window` inside it): the UI
+/// window covers the whole output,
 /// so that nothing else shows the background color (the black bars of a
 /// framebuffer smaller than the output stay black).
 #[must_use]

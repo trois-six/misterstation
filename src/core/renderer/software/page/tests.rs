@@ -19,9 +19,7 @@ use super::super::{SoftwareBackend, Surface};
 use super::*;
 use crate::app::mister::compositor::abi;
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
-use crate::core::renderer::{
-    self, FrameBorder, Geometry, Halved, PageSpec, Texture, TextureRef, TextureType, Vertex,
-};
+use crate::core::renderer::{self, Geometry, PageSpec, Texture, TextureRef, TextureType, Vertex};
 
 thread_local! {
     /// The scene's [`PageSpec::left_ms`].
@@ -167,8 +165,7 @@ impl Surface for Screen {
         _: i32,
         _: i32,
         _: &[Rect],
-        _: Option<FrameBorder>,
-        _: Halved,
+        _: crate::core::renderer::HalfPlace,
     ) -> bool {
         self.shown.borrow_mut().halves += 1;
         true

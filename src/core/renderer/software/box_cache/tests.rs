@@ -9,8 +9,8 @@ use super::super::{SoftwareBackend, Surface};
 use super::*;
 use crate::core::math::Vec2;
 use crate::core::renderer::{
-    Backend, Blend, DisplayList, DrawCmd, FrameBorder, Halved, Primitive, Rect, Texture,
-    TextureRef, TextureType, Vertex,
+    Backend, Blend, DisplayList, DrawCmd, FrameBorder, Primitive, Rect, Texture, TextureRef,
+    TextureType, Vertex,
 };
 
 const W: i32 = 320;
@@ -40,8 +40,7 @@ impl Surface for Shows {
         _: i32,
         _: i32,
         _: &[Rect],
-        _: Option<FrameBorder>,
-        _: Halved,
+        _: crate::core::renderer::HalfPlace,
     ) -> bool {
         true
     }

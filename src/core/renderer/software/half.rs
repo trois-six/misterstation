@@ -74,9 +74,9 @@
 use super::blocks::Buffer;
 use super::ladder::{Ladder, Rung};
 use super::{
-    BUILT_MIPS_ONLY, Bands, Base, BoxCache, DirtyRects, DisplayList, FrameBorder, Halved, ListCmd,
-    Rect, RenderJob, SoftwareBackend, Surface, Swap, Vertex, area, band_rows, key_alpha_into,
-    layer_cache, parallel_pixels, prepare_frame,
+    BUILT_MIPS_ONLY, Bands, Base, BoxCache, DirtyRects, DisplayList, FrameBorder, HalfPlace,
+    Halved, ListCmd, Rect, RenderJob, SoftwareBackend, Surface, Swap, Vertex, area, band_rows,
+    diff_rects, key_alpha_into, layer_cache, parallel_pixels, prepare_frame,
 };
 use crate::core::math::Vec2;
 use crate::core::renderer::Backend as _;
@@ -174,6 +174,9 @@ pub(super) struct Motion {
     /// surface shows it at the full size, see [`halve`]); `buf` is the
     /// half-size screen inside it, or the whole screen without one.
     border: Option<FrameBorder>,
+    /// The window of a screen margin `buf` is shown scaled into: `buf` is
+    /// then the half-size layout screen ([`HalfSource`]).
+    window: Option<Rect>,
     /// A capture is drawing the shown list at the full size
     /// ([`SoftwareBackend::full_size_for_capture`]): the frame is drawn
     /// as is, the state left alone.
@@ -444,6 +447,37 @@ fn border_fits(edge: &FrameBorder, width: i32, height: i32) -> bool {
         && h % 2 == 0
 }
 
+/// The screen inside `edge`, on a `width` x `height` screen.
+fn border_inside(edge: &FrameBorder, width: i32, height: i32) -> Rect {
+    Rect::new(
+        edge.left,
+        edge.top,
+        width - edge.left - edge.right,
+        height - edge.top - edge.bottom,
+    )
+}
+
+/// What a half-size frame is drawn from, and where the surface shows it
+/// ([`SoftwareBackend::half_source`]).
+#[derive(Clone, Copy)]
+struct HalfSource<'a> {
+    /// The frame's list: the screen's, or, inside a screen margin, its
+    /// layout ([`crate::core::renderer::margin::Layout`]).
+    list: &'a DisplayList,
+    /// The previous frame's list in the same space; `None` when it has
+    /// none (the frame is repainted whole).
+    prev: Option<&'a DisplayList>,
+    /// The part of the screen halved (the inside of the border), its
+    /// corner the origin ([`halve`]); `None`: the whole screen (the whole
+    /// layout screen with a `window`).
+    inside: Option<Rect>,
+    /// The frame around the screen the surface shows at the full size.
+    border: Option<FrameBorder>,
+    /// With a layout: the screen margin's inside, which the surface scales
+    /// the frame into.
+    window: Option<Rect>,
+}
+
 /// A surface that shows nothing: a capture's 1080p repaint.
 struct NoSurface;
 
@@ -477,6 +511,12 @@ impl SoftwareBackend {
             // (the state stays that of the frames shown)
             return MotionFrame::Full;
         }
+        // inside a screen margin, a half-size frame is drawn from the layout
+        // screen when the surface shows the border around it (the renderer
+        // records it while asked: one test without a border)
+        crate::core::renderer::set_layout_wanted(
+            list.frame_border().is_some() && self.surface.half_border(),
+        );
         // (a frame over the page of its camera group is drawn at the full
         // size: it draws only what moves over the page)
         let eligible = self.width % 2 == 0
@@ -490,7 +530,16 @@ impl SoftwareBackend {
             self.motion.full_frame();
             return MotionFrame::Full;
         }
-        let screen = area(&Rect::new(0, 0, self.width, self.height));
+        // (inside a screen margin, the UI moves in the margin's inside: the
+        // frame's changes measured against it, as the frame without a
+        // margin measures its own against the screen)
+        let screen = area(
+            &list
+                .layout()
+                .map_or(Rect::new(0, 0, self.width, self.height), |l| {
+                    l.viewport.rect
+                }),
+        );
         // (a bottom image moving in the FPGA's layer moves the screen)
         let pixels: u64 = if self.background_moves() {
             screen
@@ -569,14 +618,20 @@ impl SoftwareBackend {
                 }
             }
             Rung::Axis => {
-                let nearest = self.find_moving(list, prev);
+                // (the moving quads of the list halved: the layout's
+                // inside a screen margin, one command for each)
+                let src = self.half_source(list, prev);
+                let none = DisplayList::new();
+                let nearest = self.find_moving(src.list, src.prev.unwrap_or(&none));
                 let axis = self.motion.quality.axis.unwrap_or(Halved::Columns);
-                self.half_frame(list, dirty, force, axis, nearest)
+                self.half_frame(&src, dirty, force, axis, nearest)
                     .then_some(MotionFrame::Half)?
             }
-            Rung::Half => self
-                .half_frame(list, dirty, force, Halved::Both, false)
-                .then_some(MotionFrame::Half)?,
+            Rung::Half => {
+                let src = self.half_source(list, prev);
+                self.half_frame(&src, dirty, force, Halved::Both, false)
+                    .then_some(MotionFrame::Half)?
+            }
         };
         let q = &mut self.motion.quality;
         if frame == MotionFrame::Half {
@@ -626,38 +681,66 @@ impl SoftwareBackend {
         }
     }
 
-    /// The frame around the screen that a half-size frame of `list` leaves
-    /// to the surface (when the list has one the surface can show), and
-    /// the screen inside it, which the half-size frame is of.
-    fn half_inside(&self, list: &DisplayList) -> (Option<FrameBorder>, Option<Rect>) {
-        let border = list.frame_border().filter(|edge| {
-            self.surface.half_border() && border_fits(edge, self.width, self.height)
-        });
-        let inside = border.map(|edge| {
-            Rect::new(
-                edge.left,
-                edge.top,
-                self.width - edge.left - edge.right,
-                self.height - edge.top - edge.bottom,
-            )
-        });
-        (border, inside)
+    /// What a half-size frame of `list` (`prev` the frame before) is drawn
+    /// from: the frame around the screen it leaves to the surface (when
+    /// the list has one the surface can show) and, inside a screen margin
+    /// whose inside is the border's, the frame's layout (the whole layout
+    /// screen, halved, shown scaled into the margin's inside: exactly the
+    /// list of the frame without a margin, see
+    /// [`crate::core::renderer::margin::Layout`]); else the screen inside
+    /// the border (or the whole screen), from the frame's list.
+    fn half_source<'a>(&self, list: &'a DisplayList, prev: &'a DisplayList) -> HalfSource<'a> {
+        let (w, h) = (self.width, self.height);
+        let border = list.frame_border().filter(|_| self.surface.half_border());
+        if let (Some(edge), Some(layout)) = (border, list.layout()) {
+            let inside = border_inside(&edge, w, h);
+            let sides = [edge.left, edge.top, edge.right, edge.bottom];
+            if layout.viewport.rect == inside && !inside.is_empty() && sides.iter().all(|&s| s >= 0)
+            {
+                return HalfSource {
+                    list: &layout.list,
+                    prev: prev
+                        .layout()
+                        .filter(|p| p.viewport == layout.viewport)
+                        .map(|p| &p.list),
+                    inside: None,
+                    border: Some(edge),
+                    window: Some(inside),
+                };
+            }
+        }
+        let border = border.filter(|edge| border_fits(edge, w, h));
+        HalfSource {
+            list,
+            prev: Some(prev),
+            inside: border.map(|edge| border_inside(&edge, w, h)),
+            border,
+            window: None,
+        }
     }
 
-    /// Draws `list` at half the size along the axes `halved` names over
-    /// the half-size buffer (the parts `dirty` covers when the buffer holds
-    /// the previous frame, else all of it) and shows it. `nearest`: the
-    /// quads [`Quality::moving`] flags take the nearest texel (Q2). False
-    /// when the surface did not show it.
+    /// Draws the list of `src` at half the size along the axes `halved`
+    /// names over the half-size buffer (the parts `dirty`, the frame's
+    /// changes on the screen, covers when the buffer holds the previous
+    /// frame, else all of it; from a layout, the parts the layouts change)
+    /// and shows it. `nearest`: the quads [`Quality::moving`] flags take
+    /// the nearest texel (Q2). False when the surface did not show it.
     fn half_frame(
         &mut self,
-        list: &DisplayList,
+        src: &HalfSource<'_>,
         dirty: &DirtyRects,
         force: bool,
         halved: Halved,
         nearest: bool,
     ) -> bool {
-        let (border, inside) = self.half_inside(list);
+        let HalfSource {
+            list,
+            prev,
+            inside,
+            border,
+            window,
+        } = *src;
+        let whole = Rect::new(0, 0, self.width, self.height);
         let (w, h) = inside.map_or((self.width, self.height), |r| (r.w, r.h));
         let half = |v: i32, halved: bool| if halved { v / 2 } else { v };
         let (w, h) = (half(w, halved.x()), half(h, halved.y()));
@@ -675,18 +758,36 @@ impl SoftwareBackend {
             m.form = halved;
             m.valid = false;
         }
-        if m.border != border {
-            // another frame (or none): the buffer holds another picture
+        if m.border != border || m.window != window {
+            // another frame (or none), another space: the buffer holds
+            // another picture
             m.border = border;
+            m.window = window;
             m.valid = false;
         }
         let mut rects = DirtyRects::default();
-        if m.valid && !force {
-            for &changed in dirty.rects() {
-                rects.add(half_bounds(relative(changed, inside), halved).intersect(&screen));
+        match prev {
+            Some(prev) if m.valid && !force && window.is_some() => {
+                // on the layout screen: what the layouts change (the
+                // frame's changes, as the frame without a margin has them)
+                let mut changed = DirtyRects::default();
+                diff_rects(prev, list, whole, &mut changed);
+                let key = list.video_key_area();
+                if key != prev.video_key_area() {
+                    for (area, _) in [key, prev.video_key_area()].into_iter().flatten() {
+                        changed.add(area.intersect(&whole));
+                    }
+                }
+                for &c in changed.rects() {
+                    rects.add(half_bounds(c, halved).intersect(&screen));
+                }
             }
-        } else {
-            rects.add(screen);
+            Some(_) if m.valid && !force => {
+                for &changed in dirty.rects() {
+                    rects.add(half_bounds(relative(changed, inside), halved).intersect(&screen));
+                }
+            }
+            _ => rects.add(screen),
         }
         if rects.is_empty() {
             // nothing changed: the half-size frame on display stays
@@ -747,20 +848,18 @@ impl SoftwareBackend {
                 crate::core::perf_stats::software_frame(cleared, drawn, area);
             }
         }
-        self.show_half((w, h), rects.rects(), border, halved)
+        let place = HalfPlace {
+            border,
+            halved,
+            window,
+        };
+        self.show_half((w, h), rects.rects(), place)
     }
 
-    /// The end of a half-size frame of `w` x `h` pixels (halved along
-    /// `halved`, inside `border`) that repainted `rects`: the video key's
-    /// alpha, the halved list let go, the frame shown. False when the
-    /// surface did not show it.
-    fn show_half(
-        &mut self,
-        (w, h): (i32, i32),
-        rects: &[Rect],
-        border: Option<FrameBorder>,
-        halved: Halved,
-    ) -> bool {
+    /// The end of a half-size frame of `w` x `h` pixels (shown as `place`
+    /// says) that repainted `rects`: the video key's alpha, the halved list
+    /// let go, the frame shown. False when the surface did not show it.
+    fn show_half(&mut self, (w, h): (i32, i32), rects: &[Rect], place: HalfPlace) -> bool {
         let m = &mut self.motion;
         let n = m.len;
         if let Some(key) = m.halved.video_key() {
@@ -778,9 +877,7 @@ impl SoftwareBackend {
         BUILT_MIPS_ONLY.set(false);
         // (the frame's textures are not held past it)
         m.halved.clear();
-        let shown = self
-            .surface
-            .present_half(&m.buf[..n], w, h, rects, border, halved);
+        let shown = self.surface.present_half(&m.buf[..n], w, h, rects, place);
         m.valid = shown;
         if shown {
             #[cfg(test)]

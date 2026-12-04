@@ -27,6 +27,8 @@ struct Shown {
     half_size: (i32, i32),
     border: Option<FrameBorder>,
     halved: Halved,
+    /// The screen margin's window it was scaled into, if any.
+    window: Option<Rect>,
 }
 
 /// A surface that can show half-size frames (`half`), and takes them
@@ -108,8 +110,7 @@ impl Surface for Screen {
         width: i32,
         height: i32,
         rects: &[Rect],
-        border: Option<FrameBorder>,
-        halved: Halved,
+        place: HalfPlace,
     ) -> bool {
         if !self.accept {
             self.shown.borrow_mut().declined += 1;
@@ -120,8 +121,9 @@ impl Surface for Screen {
         copy_rects(&mut s.half, frame, width, rects);
         s.halves += 1;
         s.half_size = (width, height);
-        s.border = border;
-        s.halved = halved;
+        s.border = place.border;
+        s.halved = place.halved;
+        s.window = place.window;
         s.half_on_display = true;
         true
     }
@@ -1868,15 +1870,7 @@ impl Surface for Discard {
         true
     }
 
-    fn present_half(
-        &mut self,
-        _: &[u32],
-        _: i32,
-        _: i32,
-        _: &[Rect],
-        _: Option<FrameBorder>,
-        _: Halved,
-    ) -> bool {
+    fn present_half(&mut self, _: &[u32], _: i32, _: i32, _: &[Rect], _: HalfPlace) -> bool {
         true
     }
 }
@@ -1891,7 +1885,8 @@ impl Surface for Discard {
 /// carbon bench keeps it for its baseline); without it the surface
 /// discards them and the count is the drawing's. `rung`: the quality
 /// ladder's rung of the motion's frames (`None`: the 960x540 frames, as
-/// without a frame time).
+/// without a frame time). The copying surface shows a Sinden border
+/// around the half-size frames (the lists of the other benches have none).
 fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool, rung: Option<Rung>) {
     let (w, h) = (1920, 1080);
     let n: u32 = std::env::var("BENCH_N")
@@ -1899,7 +1894,7 @@ fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool, rung: Option<Rung>
         .and_then(|v| v.parse().ok())
         .unwrap_or(8);
     let surface: Box<dyn Surface> = if copy {
-        Box::new(Screen::new(true, true))
+        Box::new(Screen::new(true, true).with_border())
     } else {
         Box::new(Discard)
     };
@@ -3047,4 +3042,143 @@ fn bench_sprites_carbon_slide() {
             start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
         );
     }
+}
+
+/// Batocera's UI shrunk inside the Sinden border (the renderer's screen
+/// margin), on a surface that shows the border: the frames recorded with
+/// their layout ([`crate::core::renderer::margin::record_with_border`]),
+/// the half-size frames are drawn from the layout and are, bit for bit,
+/// the half-size frames of the same slide without a margin or a border
+/// (halved both ways, or along the motion's axis), the surface told to
+/// scale them into the margin's inside with the border around it; the
+/// full-size frame that ends the motion is the frame inside the margin,
+/// as before.
+#[test]
+#[allow(clippy::cast_precision_loss)]
+fn half_size_frames_inside_a_margin_are_the_frames_without_one() {
+    use crate::core::renderer::margin::record_with_border;
+    let _lock = crate::core::test_lock::lock();
+    for rung in [None, Some(Rung::Axis)] {
+        for t in [4, 5, 7] {
+            let plain_screen = Screen::new(true, true);
+            let screen = Screen::new(true, true).with_border();
+            let (mut plain_b, mut b) = (backend(&plain_screen), backend(&screen));
+            plain_b.motion.quality.ladder.force(rung);
+            b.motion.quality.ladder.force(rung);
+            let (mut plain_prev, mut prev) = (DisplayList::new(), DisplayList::new());
+            let mut halves = 0;
+            for i in 0..10 {
+                let plain = slide(-40.0 + 6.0 * i as f32);
+                let list = record_with_border(&plain, W, H, t);
+                assert!(list.layout().is_some());
+                plain_b.render_list(&plain, &plain_prev, false);
+                b.render_list(&list, &prev, false);
+                (plain_prev, prev) = (plain, list);
+                let (p, s) = (plain_screen.shown.borrow(), screen.shown.borrow());
+                let at = format!("{rung:?}, border {t}, frame {i}");
+                // (the motion's rule measures the changes on the screen:
+                // inside the margin, against its inside)
+                if !s.half_on_display || !p.half_on_display {
+                    continue;
+                }
+                halves += 1;
+                assert_eq!((s.half_size, s.halved), (p.half_size, p.halved), "{at}");
+                assert_eq!(s.window, Some(Rect::new(t, t, W - 2 * t, H - 2 * t)));
+                assert_eq!(s.border.map(|b| (b.left, b.bottom)), Some((t, t)));
+                assert!(s.half == p.half, "{at}");
+            }
+            assert!(halves >= 5, "border {t}: {halves} half-size frames");
+            if rung.is_some() {
+                assert_eq!(screen.shown.borrow().halved, Halved::Columns);
+            }
+            // the slide stops: calm frames, then the frame inside the
+            // margin at the full size
+            let still = || record_with_border(&slide(0.0), W, H, t);
+            for _ in 0..=CALM {
+                let list = still();
+                b.render_list(&list, &prev, false);
+                prev = list;
+            }
+            assert!(!b.half_frames_shown().1);
+            let want = crate::core::renderer::software::rasterize(&still(), W, H);
+            assert!(
+                b.frame() == want.as_slice(),
+                "border {t}: the full-size frame"
+            );
+            assert!(screen.shown.borrow().full == want, "border {t}: presented");
+        }
+    }
+}
+
+/// Without a surface that shows the border, or with a margin that is not
+/// the border's inside, the half-size frames are drawn from the frame's
+/// list as before (the layout ignored).
+#[test]
+#[allow(clippy::cast_precision_loss)]
+fn a_layout_the_surface_cannot_show_is_left_aside() {
+    use crate::core::renderer::margin::record_with_border;
+    let _lock = crate::core::test_lock::lock();
+    // no border on the surface: the whole screen halved
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    for i in 0..6 {
+        let list = record_with_border(&slide(-30.0 + 8.0 * i as f32), W, H, 5);
+        b.render_list(&list, &prev, false);
+        prev = list;
+    }
+    {
+        let s = screen.shown.borrow();
+        assert!(s.halves > 0);
+        assert_eq!(
+            (s.half_size, s.border, s.window),
+            ((W / 2, H / 2), None, None)
+        );
+    }
+    // a margin narrower than the border: the screen inside the border
+    let screen = Screen::new(true, true).with_border();
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    for i in 0..6 {
+        let mut list = record_with_border(&slide(-30.0 + 8.0 * i as f32), W, H, 5);
+        list.frame_border = list.frame_border.map(|f| FrameBorder {
+            left: 7,
+            top: 7,
+            right: 7,
+            bottom: 7,
+            ..f
+        });
+        b.render_list(&list, &prev, false);
+        prev = list;
+    }
+    let s = screen.shown.borrow();
+    assert!(s.halves > 0);
+    assert_eq!(s.window, None);
+    assert_eq!(s.half_size, ((W - 14) / 2, (H - 14) / 2));
+}
+
+/// [`bench_half_carbon_slide`] inside the screen margin of a 26-pixel
+/// Sinden border (the `medium` size at 1920x1080), on a surface that
+/// shows the border: the frames recorded through the renderer with their
+/// layout ([`crate::core::renderer::margin::record_with_border`]), the
+/// half-size frames drawn from it. For instruction counts under qemu
+/// (`tools/guard/guard.py insn`, key `half/carbon slide, margin`):
+/// `BENCH_N=<frames>` (see [`bench_slide`]).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_carbon_slide_margin() {
+    let _lock = crate::core::test_lock::lock();
+    let textures = CarbonTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| {
+            crate::core::renderer::margin::record_with_border(
+                &carbon_carousel(&textures, cam),
+                1920,
+                1080,
+                26,
+            )
+        })
+        .collect();
+    bench_slide(&lists, true, false, None);
 }

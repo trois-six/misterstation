@@ -271,7 +271,13 @@ fn half_size_frames_flip_through_the_table() {
     set_applied(&mut file, 10);
     let window = (0, 0, 1920, 1080);
     let page = |n: u32| 0x2200_1000 + n * 3840 * 540;
-    show_half_page(1, None, Halved::Both);
+    show_half_page(
+        1,
+        HalfPlace {
+            halved: Halved::Both,
+            ..HalfPlace::default()
+        },
+    );
     frame_end();
     let (d, _) = table(&mut file);
     assert_eq!(d.ui, page_ui(page(1), 3840, (480, 270), window));
@@ -283,7 +289,13 @@ fn half_size_frames_flip_through_the_table() {
     let (d, _) = table(&mut file);
     assert_eq!(d.ui, page_ui(page(0), 3840, (960, 540), window));
     set_applied(&mut file, d.seq);
-    show_half_page(1, None, Halved::Both);
+    show_half_page(
+        1,
+        HalfPlace {
+            halved: Halved::Both,
+            ..HalfPlace::default()
+        },
+    );
     frame_end();
     // released while half-size: the next pages start full-size
     release();
@@ -374,7 +386,14 @@ fn a_half_size_frame_inside_a_border_flips_through_the_table() {
         bottom: 10,
         color: 0x12_3456,
     };
-    show_half_page(1, Some(b), Halved::Both);
+    show_half_page(
+        1,
+        HalfPlace {
+            border: Some(b),
+            halved: Halved::Both,
+            window: None,
+        },
+    );
     frame_end();
     let (d, _) = table(&mut file);
     assert_eq!(d.bg_color, 0x12_3456);
@@ -396,6 +415,118 @@ fn a_half_size_frame_inside_a_border_flips_through_the_table() {
     // no pages: no border to leave to the background
     release();
     assert!(!half_border());
+}
+
+/// Batocera's screen margin (a Sinden border on MiSTer): a half-size
+/// frame of the whole layout screen, from the page's base, scaled into the
+/// margin's inside, which the border's color surrounds: the nearest step
+/// of its size into that window, a pixel of the window reading the frame's
+/// pixel at `(x + 0.5) / dx / 2` of the layout screen (where the full-size
+/// frame, the layout scaled by `dx` into the inside, shows it); halved
+/// along one axis, that axis only.
+#[test]
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+fn a_half_size_layout_is_scaled_into_the_margin_s_window() {
+    let p = UiPages {
+        base: 0x2200_1000,
+        page_bytes: 7680 * 1080,
+        stride: 7680,
+    };
+    let full = page_layer(&p, 1, (1920, 1080), (1920, 1080));
+    let inside = Rect::new(26, 26, 1868, 1028);
+    let l = window_page_layer(full, inside, Halved::Both);
+    assert_eq!(
+        l,
+        RgbLayer {
+            step_x: 0x8390,
+            step_y: 0x8679,
+            offs_x: 0x8390 >> 1,
+            offs_y: 0x8679 >> 1,
+            ..page_ui(0x227E_A000, 7680, (960, 540), (26, 26, 1868, 1028))
+        }
+    );
+    // the pixels of the window read where the full-size frame shows them
+    let dx = 1868.0 / 1920.0;
+    for x in [0u32, 1, 2, 500, 933, 934, 1866, 1867] {
+        let read = (l.offs_x as u32 + x * l.step_x) >> 16;
+        let layout = (x as f32 + 0.5) / dx;
+        assert_eq!(read, (layout / 2.0) as u32, "pixel {x}");
+        assert!(read < l.src_w);
+    }
+    // Q1: one axis halved, the other read at the layout's size
+    let l = window_page_layer(full, inside, Halved::Columns);
+    assert_eq!((l.src_w, l.src_h), (960, 1080));
+    assert_eq!((l.step_x, l.step_y), (0x8390, (1080 << 16) / 1028));
+    let l = window_page_layer(full, inside, Halved::Rows);
+    assert_eq!((l.src_w, l.src_h), (1920, 540));
+    assert_eq!((l.step_x, l.step_y), ((1920 << 16) / 1868, 0x8679));
+    // a framebuffer drawn at 2x (960x540 on a 1080p output): the window in
+    // the framebuffer's pixels, two output pixels each
+    let q = UiPages {
+        base: 0x2200_1000,
+        page_bytes: 3840 * 540,
+        stride: 3840,
+    };
+    let l = window_page_layer(
+        page_layer(&q, 0, (960, 540), (1920, 1080)),
+        Rect::new(10, 10, 940, 520),
+        Halved::Both,
+    );
+    assert_eq!(
+        (l.src_w, l.src_h, l.dst_x, l.dst_y, l.dst_w, l.dst_h),
+        (480, 270, 20, 20, 1880, 1040)
+    );
+    // a window past the framebuffer is cut to it
+    let l = window_page_layer(full, Rect::new(26, 26, 4000, 4000), Halved::Both);
+    assert_eq!((l.dst_w, l.dst_h), (1894, 1054));
+}
+
+#[test]
+fn a_half_size_layout_inside_a_margin_flips_through_the_table() {
+    let (tmp, mut file) = dev_mem();
+    let pages = with_pages(tmp.path(), &mut file);
+    assert!(use_pages(pages));
+    assert!(half_border());
+    set_applied(&mut file, 10);
+    // (the test pages hold a 960x540 framebuffer in a 1920x1080 window)
+    let b = FrameBorder {
+        left: 13,
+        top: 13,
+        right: 13,
+        bottom: 13,
+        color: 0x12_3456,
+    };
+    show_half_page(
+        1,
+        HalfPlace {
+            border: Some(b),
+            halved: Halved::Both,
+            window: Some(Rect::new(13, 13, 934, 514)),
+        },
+    );
+    frame_end();
+    let (d, _) = table(&mut file);
+    assert_eq!(d.bg_color, 0x12_3456);
+    assert_eq!(
+        (d.ui.dst_x, d.ui.dst_y, d.ui.dst_w, d.ui.dst_h),
+        (26, 26, 1868, 1028)
+    );
+    assert_eq!((d.ui.src_w, d.ui.src_h), (480, 270));
+    assert_eq!(
+        (d.ui.step_x, d.ui.step_y),
+        ((480 << 16) / 1868, (270 << 16) / 1028)
+    );
+    set_applied(&mut file, d.seq);
+    // a full-size page: the whole window, the black background
+    show_page(0);
+    frame_end();
+    let (d, _) = table(&mut file);
+    assert_eq!(d.bg_color, 0);
+    assert_eq!(
+        (d.ui.dst_x, d.ui.dst_y, d.ui.dst_w, d.ui.dst_h),
+        (0, 0, 1920, 1080)
+    );
+    release();
 }
 
 fn with_pages(path: &Path, file: &mut File) -> UiPages {
