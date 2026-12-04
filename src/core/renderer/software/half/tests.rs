@@ -1687,6 +1687,12 @@ fn coord(v: i32) -> f32 {
 /// `1 / 1.2` and 1 by its distance to the camera (the translation rounded,
 /// the scaled size not), the system's line of text and the help bar.
 fn carbon_carousel(t: &CarbonTextures, cam: i16) -> DisplayList {
+    carbon_carousel_over(t, cam, false)
+}
+
+/// [`carbon_carousel`], `layer`: the tiled carbon fiber shown by the
+/// FPGA's layer (left out of the frame, as `background` takes it).
+fn carbon_carousel_over(t: &CarbonTextures, cam: i16, layer: bool) -> DisplayList {
     let screen = Rect::new(0, 0, 1920, 1080);
     let mut cmds = Vec::new();
     let cam = i32::from(cam);
@@ -1696,14 +1702,16 @@ fn carbon_carousel(t: &CarbonTextures, cam: i16) -> DisplayList {
         let left = ((i * 1000 - cam) * 1920 + 500).div_euclid(1000);
         let clip = Rect::new(left, 0, 1920, 1080).intersect(&screen);
         let x = coord(left);
-        cmds.extend([
-            es_image(
+        if !layer {
+            cmds.push(es_image(
                 &t.fiber,
                 [x, 0.0, x + 1920.0, 1080.0],
                 [60.0, 33.75],
                 0xFFFF_FFFF,
                 clip,
-            ),
+            ));
+        }
+        cmds.extend([
             es_image(
                 &t.fade,
                 [x, 270.0, x + 1920.0, 810.0],
@@ -2217,6 +2225,19 @@ fn bench_half_carbon_slide() {
         .map(|cam| carbon_carousel(&textures, cam))
         .collect();
     bench_slide(&lists, true, false, None);
+}
+
+/// [`bench_half_carbon_slide`] with the tiled carbon fiber in the FPGA's
+/// layer (insn guard key `half/carbon slide, layer`).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_carbon_slide_layer() {
+    let textures = CarbonTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| carbon_carousel_over(&textures, cam, true))
+        .collect();
+    bench_slide_over(&lists, true, false, None, (true, true));
 }
 
 /// A random RGBA texture (`opaque`: alpha 255, else alphas biased to 0

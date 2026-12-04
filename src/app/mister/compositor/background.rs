@@ -44,7 +44,7 @@ use std::thread::JoinHandle;
 use super::abi::{self, Descriptor, RgbFormat};
 use super::video::{PictureInfo, Placement, PlaneLayout, Window, video_layer};
 use super::{Compositor, State, current, lock};
-use crate::core::renderer::{BackgroundQuad, Pixels};
+use crate::core::renderer::{BackgroundQuad, Pixels, Tile};
 
 /// The pictures: in the free region before Main's framebuffers.
 const BG_ADDR: u32 = abi::BUF0_ADDR;
@@ -65,6 +65,8 @@ struct Key {
     flipped: bool,
     /// `0xRRGGBB` ([`WHITE`]: as the texels are).
     tint: u32,
+    /// A tile repeated over `width` x `height` pixels.
+    tile: Option<Tile>,
 }
 
 /// A quad's color that leaves the texels as they are.
@@ -172,10 +174,11 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool) -> bool {
     let key = Key {
         texture: tex.id(),
         version: tex.version(),
-        width: tex.width(),
-        height: tex.height(),
+        width: quad.tile.map_or(tex.width(), |t| t.width),
+        height: quad.tile.map_or(tex.height(), |t| t.height),
         flipped: quad.flipped,
         tint: quad.tint & WHITE,
+        tile: quad.tile,
     };
     let mut st = lock(&c.state);
     finish_upload(&mut st.bg);
@@ -234,8 +237,9 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool) -> bool {
     if !abi::seq_reached(c.mem.status().applied_seq, st.seq) {
         return false;
     }
+    let (tw, th) = (tex.width() as usize, tex.height() as usize);
     let mut texels = match &*tex.pixels() {
-        Pixels::Rgba(p) if p.len() == key.width as usize * key.height as usize => p.clone(),
+        Pixels::Rgba(p) if p.len() == tw * th && tw > 0 && th > 0 => p.clone(),
         _ => {
             st.bg.failed = Some(key);
             return false;
@@ -254,7 +258,14 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool) -> bool {
         .name("bg-upload".into())
         .spawn(move || {
             tint(&mut texels, key.tint);
-            let ok = upload(&comp, slot, &layout, &texels, key.flipped);
+            let source = Source {
+                texels,
+                width: tw,
+                height: th,
+                flipped: key.flipped,
+                tile: key.tile,
+            };
+            let ok = upload(&comp, slot, &layout, &source);
             done.store(if ok { DONE } else { FAILED }, Ordering::Release);
         });
     match thread {
@@ -389,18 +400,48 @@ fn convert_rows(r0: &[u32], r1: &[u32], y0: &mut [u8], y1: &mut [u8], u: &mut [u
     }
 }
 
-/// The upload thread: `texels` (the layout's size, bottom row first when
-/// `flipped`) as 4:2:0 planes into buffer `slot`, top row first, two rows
-/// at a time through row buffers (whole aligned rows, so that the
-/// uncached stores stay aligned). False once the compositor was released
-/// (the mapping may be a core that is gone) or without the mapping.
-fn upload(
-    comp: &Compositor,
-    slot: usize,
-    layout: &PlaneLayout,
-    texels: &[u32],
+/// What an upload reads: a texture's texels (`width` x `height`, bottom
+/// row first when `flipped`), or a tile of them repeated ([`Tile`]: a
+/// tiled image drawn one texel per pixel, the picture what the frame
+/// draws).
+struct Source {
+    texels: Vec<u32>,
+    width: usize,
+    height: usize,
     flipped: bool,
-) -> bool {
+    tile: Option<Tile>,
+}
+
+impl Source {
+    /// The picture's row `r` (top row first), `buf.len()` pixels: the
+    /// texels' row, or the tile's repeated into `buf`.
+    fn row<'a>(&'a self, r: usize, buf: &'a mut [u32]) -> &'a [u32] {
+        let Some(t) = self.tile else {
+            let r = if self.flipped { self.height - 1 - r } else { r };
+            return &self.texels[r * self.width..(r + 1) * self.width];
+        };
+        let (tw, th) = (self.width, self.height);
+        let r = r % th;
+        let row = if t.down {
+            (t.row as usize + r) % th
+        } else {
+            (t.row as usize + th - r) % th
+        };
+        let texels = &self.texels[row * tw..(row + 1) * tw];
+        let col = t.col as usize % tw;
+        for (x, out) in buf.iter_mut().enumerate() {
+            *out = texels[(col + x) % tw];
+        }
+        buf
+    }
+}
+
+/// The upload thread: the picture of `source` (the layout's size) as
+/// 4:2:0 planes into buffer `slot`, top row first, two rows at a time
+/// through row buffers (whole aligned rows, so that the uncached stores
+/// stay aligned). False once the compositor was released (the mapping may
+/// be a core that is gone) or without the mapping.
+fn upload(comp: &Compositor, slot: usize, layout: &PlaneLayout, source: &Source) -> bool {
     let Some(map) = comp.mem.buf0() else {
         return false;
     };
@@ -410,19 +451,18 @@ fn upload(
     // (the chroma rows: blue and red differences)
     let (mut blue_diff, mut red_diff) = (vec![0u8; sc], vec![0u8; sc]);
     let (width, height) = (layout.width as usize, layout.height as usize);
+    // (a tiled picture's rows, made from the tile)
+    let row_len = if source.tile.is_some() { width } else { 0 };
+    let (mut r0, mut r1) = (vec![0u32; row_len], vec![0u32; row_len]);
     let start = std::time::Instant::now();
     for j in 0..height.div_ceil(2) {
         if !comp.active.load(Ordering::Acquire) {
             return false;
         }
         let (top, bottom) = (2 * j, (2 * j + 1).min(height - 1));
-        let row = |r: usize| {
-            let r = if flipped { height - 1 - r } else { r };
-            &texels[r * width..(r + 1) * width]
-        };
         convert_rows(
-            row(top),
-            row(bottom),
+            source.row(top, &mut r0),
+            source.row(bottom, &mut r1),
             &mut y0,
             &mut y1,
             &mut blue_diff,

@@ -72,7 +72,7 @@ use super::{
     Backend as _, BackgroundQuad, Blend, DisplayList, DrawCmd, ListCmd, Primitive, Rect,
     SoftwareBackend, Surface, TextureType, Vertex, is_rect, layer_cache::LayerCache,
 };
-use crate::core::renderer::{TextureRef, same_texture};
+use crate::core::renderer::{TextureRef, Tile};
 
 /// Frames in a row moving the bottom image before the layer shows it: a
 /// one-frame change (a new view's first frame) does not.
@@ -95,12 +95,15 @@ struct Pose {
     tex: [u32; 4],
     /// The vertex color, `0xRRGGBBAA`.
     col: u32,
+    /// A tiled picture's size and phase ([`Tile`]), zero otherwise.
+    tile: [u32; 4],
 }
 
 impl Pose {
-    /// The picture the layer shows: the texels at a version, tinted.
-    fn picture(&self) -> (u64, u32, u32) {
-        (self.texture, self.version, self.col >> 8)
+    /// The picture the layer shows: the texels at a version, tinted (a
+    /// tiled one at its size and phase).
+    fn picture(&self) -> (u64, u32, u32, [u32; 4]) {
+        (self.texture, self.version, self.col >> 8, self.tile)
     }
 }
 
@@ -108,30 +111,32 @@ impl Pose {
 struct Candidate<'a> {
     quad: BackgroundQuad<'a>,
     pose: Pose,
-    /// Its command (the first of the frame, or one where nothing was
-    /// drawn before it).
-    head: usize,
-    /// Where it is drawn: its command's clip and its twins', one
-    /// rectangle, and its bounds there.
-    clip: Rect,
-    bounds: Rect,
-    /// The later commands drawing it again elsewhere: the first `n`.
-    twins: [usize; MAX_PARTS],
+    /// Its commands: the first `n` (the first of the frame, or ones where
+    /// nothing was drawn before them; its copies beside it after the
+    /// first).
+    parts: [usize; MAX_PARTS],
     n: usize,
     /// Another bottom image of the frame, of another picture (the system
     /// the carousel brings): its picture is made ahead.
     ahead: Option<BackgroundQuad<'a>>,
 }
 
-/// The bottom command taken out of the frame on display, drawn back by a
-/// capture.
-struct Bottom {
-    texture: TextureRef,
-    tex_version: u32,
+/// A command of the bottom image taken out of the frame on display, drawn
+/// back by a capture.
+#[derive(Clone, Copy)]
+struct BottomPart {
     verts: [Vertex; 4],
     clip: Rect,
     bounds: Rect,
+}
+
+/// The bottom image taken out of the frame on display, drawn back by a
+/// capture: its commands, in their order.
+struct Bottom {
+    texture: TextureRef,
+    tex_version: u32,
     smooth: bool,
+    parts: [Option<BottomPart>; MAX_PARTS],
 }
 
 /// The layer's state across frames (see the module documentation).
@@ -180,30 +185,52 @@ fn beside(a: Rect, b: Rect) -> Option<Rect> {
     (rows || columns).then(|| a.union(&b))
 }
 
+/// A tiled texture drawn one texel per pixel on whole pixels (ES's
+/// `<tile>true</tile>` images: carbon's `carbon_fiber.png`): the texel
+/// column at the quad's left pixel and the texel row at its top pixel,
+/// and whether the rows go down the screen.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Tiling {
+    col: i64,
+    row: i64,
+    down: bool,
+}
+
 /// A command the layer could show: an axis-aligned quad of an opaque RGBA
-/// texture, not mirrored or tiled, of one color, source-over.
+/// texture, not mirrored, tiled only one texel per pixel, of one color,
+/// source-over.
 struct Shape<'a> {
     texture: &'a TextureRef,
     flipped: bool,
     rect: [f32; 4],
     tex: [f32; 4],
     col: u32,
+    tiling: Option<Tiling>,
 }
 
 impl<'a> Shape<'a> {
-    /// The layer's quad of this shape, clipped to `clip` (inside a frame
-    /// around the screen, a light gun's border: the display shows the
-    /// border's color around a half-size frame).
-    fn quad(&self, list: &DisplayList, clip: Rect, width: i32, height: i32) -> BackgroundQuad<'a> {
-        let clip = list.frame_border().map_or(clip, |b| {
-            clip.intersect(&Rect::new(
+    /// The layer's quad of this shape over `cover` (the pixels its group
+    /// draws), clipped inside a frame around the screen (a light gun's
+    /// border: the display shows the border's color around a half-size
+    /// frame). A tiled one shows a picture of the tile repeated, one tile
+    /// wider and taller than `cover`, placed on the tiles so that it is
+    /// the same picture wherever the quad slides.
+    fn quad(
+        &self,
+        list: &DisplayList,
+        cover: Rect,
+        width: i32,
+        height: i32,
+    ) -> (BackgroundQuad<'a>, [u32; 4]) {
+        let clip = list.frame_border().map_or(cover, |b| {
+            cover.intersect(&Rect::new(
                 b.left,
                 b.top,
                 width - b.left - b.right,
                 height - b.top - b.bottom,
             ))
         });
-        BackgroundQuad {
+        let mut quad = BackgroundQuad {
             texture: self.texture,
             flipped: self.flipped,
             rect: self.rect,
@@ -211,16 +238,72 @@ impl<'a> Shape<'a> {
             clip,
             alpha: (self.col & 0xFF) as u8,
             tint: self.col >> 8,
-        }
+            tile: None,
+        };
+        let Some(t) = self.tiling else {
+            return (quad, [0; 4]);
+        };
+        let (tw, th) = (self.texture.width(), self.texture.height());
+        let (tw_i, th_i) = (i64::from(tw), i64::from(th));
+        // (whole pixels: checked by `shape`)
+        let (x0, y0) = (self.rect[0] as i64, self.rect[1] as i64);
+        let rx0 = i64::from(cover.x) - (i64::from(cover.x) - x0).rem_euclid(tw_i);
+        let ry0 = i64::from(cover.y) - (i64::from(cover.y) - y0).rem_euclid(th_i);
+        let (pw, ph) = (cover.w.unsigned_abs() + tw, cover.h.unsigned_abs() + th);
+        // (`rx0 - x0` and `ry0 - y0` are whole tiles: the phase is the
+        // quad's)
+        let col = u32::try_from(t.col.rem_euclid(tw_i)).unwrap_or(0);
+        let row = u32::try_from(t.row.rem_euclid(th_i)).unwrap_or(0);
+        #[allow(clippy::cast_precision_loss)] // (screen coordinates)
+        let rect = [
+            rx0 as f32,
+            ry0 as f32,
+            (rx0 + i64::from(pw)) as f32,
+            (ry0 + i64::from(ph)) as f32,
+        ];
+        quad.rect = rect;
+        quad.tex = [0.0, 0.0, 1.0, 1.0];
+        quad.flipped = false;
+        quad.tile = Some(Tile {
+            width: pw,
+            height: ph,
+            col,
+            row,
+            down: t.down,
+        });
+        (quad, [pw, ph, col | row << 16, u32::from(t.down)])
     }
 
-    fn pose(&self) -> Pose {
+    fn pose(&self, tile: [u32; 4]) -> Pose {
         Pose {
             texture: self.texture.id(),
             version: self.texture.version(),
             rect: self.rect.map(f32::to_bits),
             tex: self.tex.map(f32::to_bits),
             col: self.col,
+            tile,
+        }
+    }
+
+    /// `o` draws the same pixels as this one where both are: the same
+    /// quad, or the same tiled quad moved by whole tiles.
+    fn same_pixels(&self, o: &Shape<'_>) -> bool {
+        if !std::rc::Rc::ptr_eq(self.texture, o.texture) || self.col != o.col {
+            return false;
+        }
+        match (self.tiling, o.tiling) {
+            (None, None) => self.rect == o.rect && self.tex == o.tex,
+            (Some(_), Some(_)) => {
+                let size = |r: [f32; 4]| (r[2] - r[0], r[3] - r[1]);
+                let (tw, th) = (self.texture.width(), self.texture.height());
+                #[allow(clippy::cast_possible_truncation)] // (whole pixels)
+                let tiles = |a: f32, b: f32, n: u32| ((b - a) as i64).rem_euclid(i64::from(n)) == 0;
+                self.tex == o.tex
+                    && size(self.rect) == size(o.rect)
+                    && tiles(self.rect[0], o.rect[0], tw)
+                    && tiles(self.rect[1], o.rect[1], th)
+            }
+            _ => false,
         }
     }
 }
@@ -241,6 +324,11 @@ fn cover(list: &DisplayList, cmd: &ListCmd) -> Rect {
         return Rect::default();
     }
     Rect::new(x0, y0, x1 - x0, y1 - y0)
+}
+
+/// `x` is a whole number (within float precision).
+fn whole(x: f32) -> bool {
+    (x - x.round()).abs() < 1e-3
 }
 
 /// `cmd` as a [`Shape`], or why it is none.
@@ -265,27 +353,65 @@ fn shape<'a>(list: &DisplayList, cmd: &'a ListCmd) -> Result<Shape<'a>, &'static
     if v.iter().any(|x| x.col != col) {
         return Err("vertices of several colors");
     }
-    // not mirrored, not tiled; an image's texels are stored bottom row
-    // first (ES flips them at load: its top vertex samples `v` = 1), the
-    // picture the layer shows top row first
+    // not mirrored; an image's texels are stored bottom row first (ES
+    // flips them at load: its top vertex samples `v` = 1), the picture
+    // the layer shows top row first
     let (x0, y0, x1, y1) = (v[0].pos.x, v[0].pos.y, v[2].pos.x, v[1].pos.y);
     let (u0, u1) = (v[0].tex.x, v[2].tex.x);
-    let flipped = v[0].tex.y > v[1].tex.y;
+    let (vt, vb) = (v[0].tex.y, v[1].tex.y);
+    let flipped = vt > vb;
     let (v0, v1) = if flipped {
-        (1.0 - v[0].tex.y, 1.0 - v[1].tex.y)
+        (1.0 - vt, 1.0 - vb)
     } else {
-        (v[0].tex.y, v[1].tex.y)
+        (vt, vb)
     };
-    let inside = |a: f32, b: f32| a >= 0.0 && b <= 1.0;
-    if !(x1 > x0 && y1 > y0 && u1 > u0 && v1 > v0 && inside(u0, u1) && inside(v0, v1)) {
-        return Err("mirrored or tiled");
+    if !(x1 > x0 && y1 > y0 && u1 > u0) {
+        return Err("mirrored");
     }
+    let inside = |a: f32, b: f32| a >= 0.0 && b <= 1.0;
+    if inside(u0, u1) && inside(v0, v1) {
+        return Ok(Shape {
+            texture,
+            flipped,
+            rect: [x0, y0, x1, y1],
+            tex: [u0, v0, u1, v1],
+            col,
+            tiling: None,
+        });
+    }
+    // tiled: one texel per pixel, on whole pixels and whole texels (each
+    // pixel center samples one texel's center: the picture is the tile
+    // repeated, whatever the filter)
+    #[allow(clippy::cast_precision_loss)] // (texture sizes)
+    let (tw, th) = (texture.width() as f32, texture.height() as f32);
+    let one_to_one = texture.repeat()
+        && whole(x0)
+        && whole(y0)
+        && whole(x1)
+        && whole(y1)
+        && ((u1 - u0) * tw - (x1 - x0)).abs() < 1e-2
+        && ((vb - vt).abs() * th - (y1 - y0)).abs() < 1e-2
+        && whole(u0 * tw)
+        && whole(vt * th);
+    if !one_to_one {
+        return Err("tiled, not one texel per pixel");
+    }
+    // (the texel row at the top pixel: `vt * th` going down, the one
+    // below it going up)
+    #[allow(clippy::cast_possible_truncation)] // (whole texels)
+    let (col0, row0) = ((u0 * tw).round() as i64, (vt * th).round() as i64);
+    let down = vb > vt;
     Ok(Shape {
         texture,
-        flipped,
-        rect: [x0, y0, x1, y1],
-        tex: [u0, v0, u1, v1],
+        flipped: false,
+        rect: [x0.round(), y0.round(), x1.round(), y1.round()],
+        tex: [u0, vt, u1, vb],
         col,
+        tiling: Some(Tiling {
+            col: col0,
+            row: if down { row0 } else { row0 - 1 },
+            down,
+        }),
     })
 }
 
@@ -301,19 +427,21 @@ struct Group {
     /// Its commands, the first `n`.
     parts: [usize; MAX_PARTS],
     n: usize,
-    clip: Rect,
-    bounds: Rect,
+    /// The pixels they draw (side by side: one rectangle).
+    cover: Rect,
 }
 
 /// [`candidate`], or why there is none.
 ///
 /// The bottom images (`parts`): the first command, and every later one
 /// where no command before it drew ([`cover`]: its pixels clear of
-/// theirs, in one box), that the
-/// layer could show ([`shape`]); Batocera's carousel draws each system's
-/// background on its part of the screen while it slides
-/// (`render_extras_batocera`). A part drawing the same quad as an earlier
-/// one, beside it, joins it (a `static` extra: one copy per system). The
+/// theirs, in one box), that the layer could show ([`shape`]); Batocera's
+/// carousel draws each system's background on its part of the screen
+/// while it slides (`render_extras_batocera`), ES each system's extras
+/// translated with its system. A part drawing the same pixels as an
+/// earlier one ([`Shape::same_pixels`]: the same quad, or the same tiled
+/// quad moved by whole tiles), beside it, joins it (a `static` extra: one
+/// copy per system; carbon's tiled background, one per system). The
 /// layer shows the group covering the most of the screen, at least half
 /// of it; another group's picture is made ahead (the system the carousel
 /// brings). Taking a part that is not the first command is exact: nothing
@@ -325,8 +453,7 @@ fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, 
     let mut groups = [Group {
         parts: [0; MAX_PARTS],
         n: 0,
-        clip: Rect::default(),
-        bounds: Rect::default(),
+        cover: Rect::default(),
     }; MAX_PARTS];
     let (mut found, mut parts) = (0, 0);
     let mut first = None;
@@ -342,22 +469,19 @@ fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, 
             && (i == 0 || drawn.intersect(&covered).is_empty())
         {
             match shape(list, c) {
-                Ok(_) => {
+                Ok(s) => {
                     parts += 1;
-                    let v = list.verts(c);
                     let twin = groups[..found].iter_mut().find(|g| {
                         let o = &list.cmds()[g.parts[0]];
                         o.kind == c.kind
                             && o.smooth == c.smooth
                             && o.tex_version == c.tex_version
-                            && same_texture(o.texture.as_ref(), c.texture.as_ref())
-                            && list.verts(o) == v
-                            && beside(g.clip, c.clip).is_some()
+                            && beside(g.cover, covered).is_some()
+                            && shape(list, o).is_ok_and(|o| o.same_pixels(&s))
                     });
                     match twin {
                         Some(g) => {
-                            g.clip = beside(g.clip, c.clip).unwrap_or(g.clip);
-                            g.bounds = g.bounds.union(&c.bounds);
+                            g.cover = beside(g.cover, covered).unwrap_or(g.cover);
                             g.parts[g.n] = i;
                             g.n += 1;
                         }
@@ -367,8 +491,7 @@ fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, 
                             groups[found] = Group {
                                 parts: members,
                                 n: 1,
-                                clip: c.clip,
-                                bounds: c.bounds,
+                                cover: covered,
                             };
                             found += 1;
                         }
@@ -382,7 +505,7 @@ fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, 
     }
     let screen = Rect::new(0, 0, width, height);
     let area = |g: &Group| {
-        let r = g.bounds.intersect(&screen);
+        let r = g.cover.intersect(&screen);
         i64::from(r.w) * i64::from(r.h)
     };
     let Some(best) = (0..found).max_by_key(|&k| (area(&groups[k]), std::cmp::Reverse(k))) else {
@@ -393,28 +516,24 @@ fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, 
     if area(&g) * 2 < i64::from(width) * i64::from(height) {
         return Err("less than half the screen");
     }
-    let head = &list.cmds()[g.parts[0]];
-    let s = shape(list, head)?;
-    let pose = s.pose();
+    let s = shape(list, &list.cmds()[g.parts[0]])?;
+    let (quad, tile) = s.quad(list, g.cover, width, height);
+    let pose = s.pose(tile);
     // the largest group of another picture
     let ahead = (0..found)
         .filter(|&k| k != best)
         .filter_map(|k| {
             let o = shape(list, &list.cmds()[groups[k].parts[0]]).ok()?;
-            (o.pose().picture() != pose.picture()).then_some((area(&groups[k]), k, o))
+            let (q, t) = o.quad(list, groups[k].cover, width, height);
+            (o.pose(t).picture() != pose.picture()).then_some((area(&groups[k]), k, q))
         })
         .max_by_key(|(a, k, _)| (*a, std::cmp::Reverse(*k)))
-        .map(|(_, k, o)| o.quad(list, groups[k].clip, width, height));
-    let mut twins = [0; MAX_PARTS];
-    twins[..g.n - 1].copy_from_slice(&g.parts[1..g.n]);
+        .map(|(.., q)| q);
     Ok(Candidate {
-        quad: s.quad(list, g.clip, width, height),
+        quad,
         pose,
-        head: g.parts[0],
-        clip: g.clip,
-        bounds: g.bounds,
-        twins,
-        n: g.n - 1,
+        parts: g.parts,
+        n: g.n,
         ahead,
     })
 }
@@ -578,28 +697,34 @@ impl SoftwareBackend {
         self.bg.moves = on && moves;
         self.bg.shifted = on && shifted;
         self.bg.bottom = on.then(|| {
-            let cmd = &list.cmds()[c.head];
-            let v = list.verts(cmd);
+            let head = &list.cmds()[c.parts[0]];
+            let mut parts = [None; MAX_PARTS];
+            for (part, &i) in parts.iter_mut().zip(&c.parts[..c.n]) {
+                let cmd = &list.cmds()[i];
+                let v = list.verts(cmd);
+                *part = Some(BottomPart {
+                    verts: [v[0], v[1], v[2], v[3]],
+                    clip: cmd.clip,
+                    bounds: cmd.bounds,
+                });
+            }
             Bottom {
                 texture: c.quad.texture.clone(),
-                tex_version: cmd.tex_version,
-                verts: [v[0], v[1], v[2], v[3]],
-                clip: c.clip,
-                bounds: c.bounds,
-                smooth: cmd.smooth,
+                tex_version: head.tex_version,
+                smooth: head.smooth,
+                parts,
             }
         });
-        let (head, twins, n) = (c.head, c.twins, c.n);
+        let (parts, n) = (c.parts, c.n);
         if !on {
             return 0;
         }
-        for &i in &twins[..n] {
+        // (the first command of the frame leaves it, the others draw
+        // nothing in place)
+        for &i in parts[..n].iter().filter(|&&i| i > 0) {
             list.blank(i);
         }
-        if head > 0 {
-            list.blank(head);
-        }
-        usize::from(head == 0)
+        usize::from(parts[0] == 0)
     }
 
     /// At the start of a frame: whether it is drawn without its bottom
@@ -640,18 +765,21 @@ impl SoftwareBackend {
         let Some(b) = &self.bg.bottom else {
             return false;
         };
+        // its commands first: nothing drew before them where they draw
         let mut full = DisplayList::new();
-        full.push(&DrawCmd {
-            kind: Primitive::TriangleStrip,
-            verts: b.verts.to_vec(),
-            texture: Some(b.texture.clone()),
-            tex_version: b.tex_version,
-            src: Blend::SrcAlpha,
-            dst: Blend::OneMinusSrcAlpha,
-            clip: b.clip,
-            bounds: b.bounds,
-            smooth: b.smooth,
-        });
+        for p in b.parts.iter().flatten() {
+            full.push(&DrawCmd {
+                kind: Primitive::TriangleStrip,
+                verts: p.verts.to_vec(),
+                texture: Some(b.texture.clone()),
+                tex_version: b.tex_version,
+                src: Blend::SrcAlpha,
+                dst: Blend::OneMinusSrcAlpha,
+                clip: p.clip,
+                bounds: p.bounds,
+                smooth: b.smooth,
+            });
+        }
         for cmd in shown.to_draw_cmds() {
             full.push(&cmd);
         }

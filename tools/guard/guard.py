@@ -88,6 +88,7 @@ BENCHES = [
     ("spans/game grid", "bench_spans", {"BENCH_SPANS_ONLY": "1", "BENCH_SCENE": "game grid"}),
     ("half/carousel", "bench_half_frame", {}),
     ("half/carbon slide", "bench_half_carbon_slide", {}),
+    ("half/carbon slide, layer", "bench_half_carbon_slide_layer", {}),
     ("half/carbon slide, margin", "bench_half_carbon_slide_margin", {}),
     ("half/batocera slide", "bench_half_batocera_slide", {}),
     ("half/batocera slide, layer", "bench_half_batocera_slide_layer", {}),

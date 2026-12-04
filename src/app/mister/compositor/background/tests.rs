@@ -41,6 +41,7 @@ fn quad(texture: &TextureRef, alpha: u8) -> BackgroundQuad<'_> {
         clip: Rect::new(0, 0, 960, 540),
         alpha,
         tint: WHITE,
+        tile: None,
     }
 }
 
@@ -318,5 +319,51 @@ fn a_scaled_cropped_picture_shows_the_part_the_frame_shows() {
     }
     // (the last column samples 1 / 1.1 of the picture's width)
     assert!(sampled(l.offs_x, l.step_x, 1919) < 128.0 / 1.1);
+    release();
+}
+
+#[test]
+fn a_tiled_picture_is_the_tile_repeated_shown_one_to_one() {
+    let (tmp, mut file) = dev_mem();
+    core(tmp.path(), &mut file);
+    // a 4x3 tile, each texel its own gray (stored rows: row r, column c)
+    let gray = |c: u32, r: u32| 20 * (r * 4 + c) + 10;
+    let tex = texture(4, 3, |c, r| gray(c, r) * 0x01_0101);
+    let tile = Tile {
+        width: 960 + 4,
+        height: 540 + 3,
+        col: 1,
+        row: 2,
+        down: false,
+    };
+    let q = BackgroundQuad {
+        rect: [-2.0, -1.0, 962.0, 542.0],
+        tex: [0.0, 0.0, 1.0, 1.0],
+        tile: Some(tile),
+        ..quad(&tex, 255)
+    };
+    assert!(shown(&mut file, &q));
+    super::super::frame_end();
+    let (desc, _) = table(&mut file);
+    let l = desc.video;
+    let base = l.base_y;
+    // the picture's size, shown one texel per framebuffer pixel (2x on
+    // this output)
+    assert_eq!((l.src_w, l.src_h), (964, 543));
+    assert_eq!((l.step_x, l.step_y), (0x8000, 0x8000));
+    // pixel (x, y): column (1 + x) % 4, row (2 - y) % 3
+    let layout = PlaneLayout::new(964, 543);
+    for (x, y) in [(0, 0), (1, 0), (3, 0), (0, 1), (5, 2), (963, 542)] {
+        let want = gray((1 + x) % 4, (2 + 3 - y % 3) % 3);
+        let got = bytes(&mut file, base + y * layout.stride_y + x, 1)[0];
+        let luma = yuv(want as i32, want as i32, want as i32)[0];
+        assert_eq!(got, luma, "pixel {x}, {y}");
+    }
+    // another phase is another picture
+    let other = BackgroundQuad {
+        tile: Some(Tile { col: 2, ..tile }),
+        ..q
+    };
+    assert!(!show_background(&other));
     release();
 }

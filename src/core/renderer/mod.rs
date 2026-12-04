@@ -2706,6 +2706,23 @@ pub struct BackgroundQuad<'a> {
     /// The vertex colors' `0xRRGGBB` (`0xFFFFFF`: not tinted), which
     /// modulates the texels as the renderer does (ES's `GL_MODULATE`).
     pub tint: u32,
+    /// A tiled texture drawn one texel per pixel: the picture is the
+    /// tile repeated ([`Tile`]), shown 1:1 over `rect` (`tex` the whole
+    /// picture).
+    pub tile: Option<Tile>,
+}
+
+/// The picture of a tiled [`BackgroundQuad`]: `width` x `height` pixels,
+/// its pixel (`x`, `y`) the texel at column `(col + x) % tile width` and
+/// row `(row ± y) % tile height` of the texture's stored rows (`+` when
+/// `down`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tile {
+    pub width: u32,
+    pub height: u32,
+    pub col: u32,
+    pub row: u32,
+    pub down: bool,
 }
 
 /// The scissor rectangle commands are clipped to now (screen pixels).

@@ -30,6 +30,8 @@ struct Shown {
     asked: u32,
     /// The textures of the pictures made ahead.
     prepared: Vec<u64>,
+    /// The tiled pictures shown.
+    tiles: Vec<Option<crate::core::renderer::Tile>>,
     /// The half-size frame (the presented rectangles copied), and how
     /// many were shown.
     half: Vec<u32>,
@@ -124,6 +126,7 @@ impl Surface for Screen {
             s.quads.push((quad.rect, quad.tex, quad.clip, quad.alpha));
             s.tints.push(quad.tint);
             s.textures.push(quad.texture.id());
+            s.tiles.push(quad.tile);
         }
         self.accept
     }
@@ -1020,8 +1023,14 @@ fn the_larger_bottom_image_goes_to_the_layer_with_its_copies_beside_it() {
     // (the command shown, its copies, where, whether a picture is made
     // ahead)
     let chosen = |cmds: &[DrawCmd]| {
-        candidate(&DisplayList::from_cmds(cmds), W, H)
-            .map(|c| (c.head, c.twins[..c.n].to_vec(), c.clip, c.ahead.is_some()))
+        candidate(&DisplayList::from_cmds(cmds), W, H).map(|c| {
+            (
+                c.parts[0],
+                c.parts[1..c.n].to_vec(),
+                c.quad.clip,
+                c.ahead.is_some(),
+            )
+        })
     };
     let first = tinted_background(&t.background, part(0, 40));
     let second = tinted_background(&t.background, part(40, W - 40));
@@ -1177,7 +1186,7 @@ fn a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first() {
         rprev = list.copy();
         // the layer's picture alone (the larger part), under a quad of
         // nothing that moves: the motion's half-size frames too
-        let larger = candidate(&list, W, H).map(|c| c.head);
+        let larger = candidate(&list, W, H).map(|c| c.parts[0]);
         let mut cmds = Vec::new();
         if let Some(h) = larger.filter(|_| b.bg.active) {
             let shown = screen.shown.borrow();
@@ -1240,6 +1249,220 @@ fn a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first() {
     let exact = crate::core::renderer::software::rasterize(&still, W, H);
     assert!(b.frame() == exact.as_slice(), "the last frame");
     assert!(screen.shown.borrow().frame == exact, "the frame presented");
+}
+
+/// An opaque tile of `w` x `h` random texels, repeated (ES's `<tile>`).
+fn tile_texture(rng: &mut Rng, w: u32, h: u32) -> TextureRef {
+    let bytes: Vec<u8> = (0..w * h)
+        .flat_map(|_| {
+            let [blue, green, red, _] = rng.next().to_le_bytes();
+            [blue, green, red, 255]
+        })
+        .collect();
+    Texture::new(TextureType::Rgba, false, true, w, h, Some(&bytes))
+}
+
+/// carbon's system view (RetroPie) while its carousel slides, `cam` in
+/// hundredths of a system: each system's extras translated with it (ES's
+/// `renderExtras`), clipped to its part of the screen: the background
+/// (`carbon_fiber.png` tiled over the screen, one texel per pixel, as
+/// ES's tiled image vertices: `v` from the screen's height in tiles at
+/// the top to 0), the center fade (with alpha); the carousel's band and
+/// logos over everything.
+fn carbon_slide(tile: &TextureRef, fade: &TextureRef, logos: &TextureRef, cam: i32) -> DisplayList {
+    let mut cmds = Vec::new();
+    #[allow(clippy::cast_precision_loss)] // (tile sizes)
+    let (pu, pv) = (WF / tile.width() as f32, HF / tile.height() as f32);
+    for i in [cam.div_euclid(100), cam.div_euclid(100) + 1] {
+        let at = ((i * 100 - cam) * W).div_euclid(100);
+        let part = Rect::new(at, 0, W, H).intersect(&SCREEN);
+        if part.is_empty() {
+            continue;
+        }
+        #[allow(clippy::cast_precision_loss)] // (a few pixels)
+        let x = at as f32;
+        cmds.push(quad(
+            [x, 0.0, x + WF, HF],
+            [0.0, pv, pu, 0.0],
+            0xFFFF_FFFF,
+            Some(tile),
+            part,
+        ));
+        cmds.push(quad(
+            [x, 16.0, x + WF, 48.0],
+            WHOLE,
+            0x8B00_0050,
+            Some(fade),
+            part,
+        ));
+    }
+    cmds.push(quad(
+        [0.0, 24.0, WF, 40.0],
+        WHOLE,
+        0xFFFF_FFD8,
+        None,
+        SCREEN,
+    ));
+    #[allow(clippy::cast_precision_loss)] // (a few pixels)
+    let logos_at = -(cam as f32) * 0.4;
+    cmds.push(quad(
+        [logos_at, 26.0, logos_at + 192.0, 38.0],
+        WHOLE,
+        0xFFFF_FFFF,
+        Some(logos),
+        SCREEN,
+    ));
+    DisplayList::from_cmds(&cmds)
+}
+
+#[test]
+fn a_tiled_background_sliding_goes_to_the_layer_as_the_tile_repeated() {
+    let mut rng = Rng(0xBAC6_0026);
+    // (96 = 12 tiles: each system's tiles line up with the other's)
+    let tile = tile_texture(&mut rng, 8, 8);
+    let fade = texture(&mut rng, 32, 32, false, true);
+    let logos = texture(&mut rng, 80, 40, false, true);
+    let screen = Screen::new(true, true).with_half();
+    let mut b = backend(&screen);
+    let reference = Screen::new(false, false).with_half();
+    let mut r = backend(&reference);
+    let alone = Screen::new(false, false).with_half();
+    let mut u = backend(&alone);
+    let (mut prev, mut rprev, mut uprev) =
+        (DisplayList::new(), DisplayList::new(), DisplayList::new());
+    let cams: Vec<i32> = [0, 0]
+        .into_iter()
+        .chain((1..=16).map(|i| i * 12))
+        .chain(std::iter::repeat_n(192, 8))
+        .collect();
+    let (mut taken, mut composed, mut both) = (0, 0, 0);
+    for (i, &cam) in cams.iter().enumerate() {
+        let list = carbon_slide(&tile, &fade, &logos, cam);
+        let chosen = candidate(&list, W, H).map(|c| (c.parts, c.n));
+        prev = frame(&mut b, &list, &prev, true);
+        r.render_list(&list, &rprev, false);
+        rprev = list.copy();
+        // the layer's picture alone: the background's parts
+        let mut cmds = Vec::new();
+        if let Some((parts, n)) = chosen.filter(|_| b.bg.active) {
+            let all = list.to_draw_cmds();
+            cmds.extend(parts[..n].iter().map(|&p| all[p].clone()));
+            both += usize::from(n == 2);
+        }
+        #[allow(clippy::cast_precision_loss)] // (a few frames)
+        cmds.push(quad(
+            [i as f32, 0.0, i as f32 + WF, HF],
+            WHOLE,
+            0,
+            None,
+            SCREEN,
+        ));
+        let alone_list = DisplayList::from_cmds(&cmds);
+        u.render_list(&alone_list, &uprev, true);
+        uprev = alone_list;
+        if !b.bg.active {
+            continue;
+        }
+        taken += 1;
+        if b.half_frames_shown().1 && r.half_frames_shown().1 {
+            let (s, a, w) = (
+                screen.shown.borrow(),
+                alone.shown.borrow(),
+                reference.shown.borrow(),
+            );
+            let worst_diff = (0..s.half.len())
+                .map(|p| worst(compose(s.half[p], a.half[p]), w.half[p]))
+                .max()
+                .unwrap_or(0);
+            assert!(worst_diff <= 3, "frame {i}: worst difference {worst_diff}");
+            composed += 1;
+        }
+    }
+    assert!(taken >= 12, "{taken} frames over the layer");
+    assert!(composed >= 8, "{composed} frames composed");
+    assert!(both >= 8, "{both} frames with both systems' parts");
+    {
+        // one picture all along: the tile repeated over the screen and one
+        // tile more, the same phase wherever the systems are, placed over
+        // the screen
+        let s = screen.shown.borrow();
+        let first = s.tiles[0].expect("a tiled picture");
+        assert!(s.tiles.iter().all(|t| *t == Some(first)));
+        assert_eq!((first.width, first.height), (W as u32 + 8, H as u32 + 8));
+        assert!(!first.down);
+        for q in &s.quads {
+            let [x0, y0, x1, y1] = q.0;
+            assert_eq!(q.1, WHOLE);
+            assert!(x0 <= 0.0 && x0 > -8.0 && y0 <= 0.0 && x1 >= WF && y1 >= HF);
+        }
+    }
+    // the frame that ends the motion is the full-size frame, exact
+    assert!(!b.bg.active && !b.half_frames_shown().1);
+    let still = carbon_slide(&tile, &fade, &logos, 192);
+    let exact = crate::core::renderer::software::rasterize(&still, W, H);
+    assert!(b.frame() == exact.as_slice(), "the last frame");
+    assert!(screen.shown.borrow().frame == exact, "the frame presented");
+}
+
+#[test]
+fn a_tiled_background_is_taken_one_texel_per_pixel_only() {
+    let mut rng = Rng(0xBAC6_0027);
+    let tile = tile_texture(&mut rng, 8, 8);
+    let tiling = |cmd: DrawCmd| {
+        let list = DisplayList::from_cmds(&[cmd]);
+        candidate(&list, W, H).map(|c| c.quad.tile)
+    };
+    // ES's tiled image over the screen: the tile repeated
+    let es = quad(
+        [0.0, 0.0, WF, HF],
+        [0.0, 8.0, 12.0, 0.0],
+        0xFFFF_FFFF,
+        Some(&tile),
+        SCREEN,
+    );
+    let t = tiling(es.clone()).flatten().expect("tiled");
+    // (its top pixel samples the stored row 8 - 1, the rows going up)
+    assert_eq!((t.col, t.row, t.down), (0, 7, false));
+    // scaled (two texels per pixel), off whole pixels, not repeated
+    let scaled = quad(
+        [0.0, 0.0, WF, HF],
+        [0.0, 16.0, 24.0, 0.0],
+        0xFFFF_FFFF,
+        Some(&tile),
+        SCREEN,
+    );
+    assert_eq!(tiling(scaled), None);
+    let mut half_pixel = es.clone();
+    half_pixel.verts.iter_mut().for_each(|v| v.pos.x += 0.5);
+    assert_eq!(tiling(half_pixel), None);
+    let clamped = texture(&mut rng, 8, 8, true, false);
+    let mut not_repeated = es.clone();
+    not_repeated.texture = Some(clamped);
+    assert_eq!(tiling(not_repeated), None);
+    // an image drawn once is not tiled
+    let once = quad([0.0, 0.0, WF, HF], WHOLE, 0xFFFF_FFFF, Some(&tile), SCREEN);
+    assert_eq!(tiling(once), Some(None));
+}
+
+#[test]
+fn a_capture_draws_a_tiled_background_back_exactly() {
+    let mut rng = Rng(0xBAC6_0028);
+    let tile = tile_texture(&mut rng, 8, 8);
+    let fade = texture(&mut rng, 32, 32, false, true);
+    let logos = texture(&mut rng, 80, 40, false, true);
+    let screen = Screen::new(true, true).with_half();
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    let mut list = DisplayList::new();
+    for cam in [0, 0, 12, 24, 36, 48, 60] {
+        list = carbon_slide(&tile, &fade, &logos, cam);
+        prev = frame(&mut b, &list, &prev, true);
+    }
+    assert!(b.bg.active);
+    let exact = crate::core::renderer::software::rasterize(&list, W, H);
+    let mut got = Vec::new();
+    assert!(b.capture_shown(&prev, &mut |px, _, _| got = px.to_vec()));
+    assert!(got == exact, "the capture");
 }
 
 /// A probe of a real theme on this machine (not in the repository): the
