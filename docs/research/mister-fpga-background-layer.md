@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T00:30:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -786,8 +786,8 @@ refused tiled textures.
   command, and later ones where nothing was drawn before them, measured
   on the exact pixels an axis-aligned quad draws) is looked at; copies
   of one quad beside each other form a group; the layer shows the group
-  covering the most of the screen, the other system's picture is
-  uploaded ahead into the other buffer.
+  covering the most of the screen (its picture uploaded only once it
+  stays: below).
 * **Tiled pictures.** A tiled texture drawn one texel per pixel is
   uploaded as the tile repeated over the screen plus one tile, placed on
   the tiles, shown 1:1: one picture for the whole held carousel.
@@ -808,6 +808,29 @@ carbon-batocera's held carousel was at 8.5 frames a second; a quarter
 of the instructions less, plus the uploads of each system's picture on
 their own thread (about 90 ms for 1280x720, one per step of the held
 carousel, ahead of the step) on the other core.
+
+## Step 1d: the board's second run (2026-12-04)
+
+stillbg2 on the board: no gain; carbon-batocera slower (carousel work
+71.5 to 79.3 ms, 76.0 to 86.7 with the border hidden), carbon unchanged
+(30.7 to 30.4 / 31.0 ms). carbon-batocera uploaded a new system's
+picture at nearly every step of its held carousel (two to four frames
+each at 8 frames a second), 50 to 221 ms each on a third thread beside
+the two drawing ones, for a frame shown or none; carbon's fiber was
+refused because the Sinden border's margin scales the frame (0.97: not
+one texel per pixel).
+
+* **Only pictures that stay are uploaded**: once the layer wanted the
+  same picture six frames in a row; none ahead; the upload thread at the
+  lowest priority. carbon-batocera's held carousel then uploads nothing
+  and draws as before; Hypermax's wallpaper and carbon's fiber are
+  uploaded once.
+* **Inside a margin, from the layout**: the frame recorded without the
+  margin for the half-size frames gives the tiled fiber one texel per
+  pixel; the layer's quad is placed where the frame shows it.
+* With the border hidden the board took nothing either (the probe does):
+  each motion now logs, at debug level, why its bottom image stays in
+  the frame.
 
 [^study]: FPGA acceleration on the DE10-Nano
 [^fpga-notes]: MiSTer FPGA compositor porting notes

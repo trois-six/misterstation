@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T00:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3458,7 +3458,7 @@ see the [compositor notes](mister-fpga.md)).
   same pixels as an earlier one (the same quad, or the same tiled quad
   moved by whole tiles), beside it (their covers sharing a whole edge),
   joins its group. The layer shows the group covering the most of the
-  screen, at least half of it; another group's picture is made ahead.
+  screen, at least half of it.
   Every command of the frame source-over; no video key (the prototype's
   layer is the video's); no screen effect; the window allowing it (the
   view alone: no menu, no screensaver; `renderer::allow_background_layer`,
@@ -3483,15 +3483,35 @@ see the [compositor notes](mister-fpga.md)).
   one to its part. The first command was the left system's: under half
   the screen half the time, and the right one never looked at (its
   bounds, a pixel of margin around the vertices, overlapped the left
-  one's). Now the larger part is shown, the other system's picture made
-  ahead (`Surface::prepare_background`: uploaded into the buffer
-  neither the last table nor this frame shows), ready when it becomes
-  the larger: the probe takes the layer at every frame of the held
-  carousel but those of a system without a picture (`backfade.png`, with
-  alpha, is then the bottom). carbon (RetroPie) draws `carbon_fiber.png`
-  (32x32) tiled over the screen, one copy per system translated with it:
-  refused as tiled until the tiled pictures below; the probe now takes it
-  at every frame of the motion, one picture all along.
+  one's). Now the larger part is shown. carbon (RetroPie) draws
+  `carbon_fiber.png` (32x32) tiled over the screen, one copy per system
+  translated with it: refused as tiled until the tiled pictures below.
+* **The board's second run** (2026-12-04, stillbg2): no gain, and
+  carbon-batocera slower (71.5 to 79.3 ms of work). carbon-batocera's
+  held carousel brings a new system's picture every two to four frames
+  at its 8 frames a second: each was uploaded (50 to 221 ms on a thread
+  beside the two drawing ones, the texels copied first on the UI thread)
+  and shown for a frame or none, each switch repainting the screen.
+  Now a picture is uploaded only once the layer wanted it `STAY` (6)
+  frames in a row (`Surface::show_background`'s `upload`): a moving
+  wallpaper, carbon's fiber (one picture for every slide), never a held
+  carousel's systems' pictures; nothing is made ahead any more, and the
+  upload thread runs at the lowest priority (`setpriority`, nice 19: the
+  frames keep both cores). carbon took nothing: with the Sinden guns'
+  border shown the frame is drawn inside the screen margin, its tiled
+  fiber scaled by 0.97 (not one texel per pixel). The choice now reads
+  the frame's layout when it has one (the frame without the margin,
+  recorded for the half-size frames: `margin::Layout`, one command for
+  each of the frame's), and places the layer's quad inside the margin
+  where the frame shows it (`Candidate::inside`: the video layer scales
+  it as the core scales the half-size frame). With the border hidden the
+  board took nothing either and the probe takes the fiber: to see on the
+  board, each motion now logs once why its bottom image stays in the
+  frame ("the bottom image stays in the frame: ...", debug), and the
+  switch to the layer says the picture's size, whether it is tiled and
+  how many parts it has. The probe now runs as the board: camera pages
+  wanted, the board's settings, uploads taking two frames, the border's
+  margin (`PROBE_BORDER`).
 * **Tiled backgrounds** (ES's `<tile>true</tile>`): a repeated texture
   drawn one texel per pixel on whole pixels and whole texels (each pixel
   center samples one texel's center: the picture is the tile repeated,
@@ -3578,7 +3598,7 @@ run): carbon-batocera with its default subsets modelled (each system's
 own picture translated with it and clipped to its part, the static
 `backfade.png` with alpha, the logos; `a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first`):
 the layer shows the larger part from the motion's frames on, each
-system's picture in turn, the next one made ahead, the composed
+system's picture in turn, the composed
 half-size frames within 3 levels, the frame ending the motion exact.
 carbon's tiled fiber modelled (an 8x8 repeated tile over the 96x64
 screen, one copy per system, the center fade, the band and logos;
@@ -3588,7 +3608,12 @@ screen and a tile more, placed on the tiles), the composed frames within
 3 levels, the end frame exact; a capture during it exact; tiling refused
 at another scale, off whole pixels or on a texture not repeated. The
 choice's cases: the larger part first or not, copies beside it, a part
-under something drawn before it, another picture made ahead. The
+under something drawn before it. After the second run: a held
+carousel's pictures (a new one every three frames, uploads of two
+frames) are never uploaded; carbon's fiber is uploaded once, at its
+`STAY`th frame, shown two frames later and at once in the next motion;
+inside a margin the tiled fiber is chosen from the layout and placed
+where the frame shows it. The
 compositor's: the tiled picture's luma planes are the tile repeated at
 its phase, shown one texel per framebuffer pixel, another phase another
 picture.
