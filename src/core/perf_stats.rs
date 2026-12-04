@@ -4,7 +4,9 @@
 //! builds carry none of it.
 //!
 //! * A counting global allocator ([`CountingAlloc`]) wraps the system
-//!   allocator: allocations, bytes, frees, live and peak heap.
+//!   allocator: allocations, bytes, frees, live and peak heap, and each
+//!   thread's own live and peak heap ([`thread_heap_peak`]: the tests
+//!   bounding one job's memory while other tests run).
 //! * [`frame_end`], called by `renderer::swap_buffers`, appends one line per
 //!   frame to the file named by `MISTERSTATION_PERF_LOG` (nothing is logged
 //!   when it is unset): wall clock, thread and process CPU time,
@@ -49,6 +51,15 @@ static FREES: AtomicU64 = AtomicU64::new(0);
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
 
+thread_local! {
+    /// The calling thread's live heap (bytes it allocated minus bytes it
+    /// freed; negative when it frees what another thread allocated) and
+    /// its peak since [`thread_heap_reset`]: a test bounds the memory one
+    /// job takes while other tests run.
+    static THREAD_LIVE: Cell<isize> = const { Cell::new(0) };
+    static THREAD_PEAK: Cell<isize> = const { Cell::new(0) };
+}
+
 /// The system allocator, counted. Reallocations count as one allocation
 /// of the new size (what a `realloc` costs is a new block in the worst
 /// case).
@@ -61,12 +72,19 @@ impl CountingAlloc {
         ALLOC_BYTES.fetch_add(size as u64, Ordering::Relaxed);
         let live = LIVE.fetch_add(size, Ordering::Relaxed) + size;
         PEAK.fetch_max(live, Ordering::Relaxed);
+        // (`try_with`: nothing is counted while the thread is torn down)
+        let _ = THREAD_LIVE.try_with(|l| {
+            let live = l.get() + size as isize;
+            l.set(live);
+            let _ = THREAD_PEAK.try_with(|p| p.set(p.get().max(live)));
+        });
     }
 
     #[inline]
     fn on_free(size: usize) {
         FREES.fetch_add(1, Ordering::Relaxed);
         LIVE.fetch_sub(size, Ordering::Relaxed);
+        let _ = THREAD_LIVE.try_with(|l| l.set(l.get() - size as isize));
     }
 }
 
@@ -187,6 +205,19 @@ pub fn heap() -> (u64, u64, u64, usize, usize) {
         LIVE.load(Ordering::Relaxed),
         PEAK.load(Ordering::Relaxed),
     )
+}
+
+/// Starts measuring the calling thread's peak heap ([`thread_heap_peak`]).
+pub fn thread_heap_reset() {
+    THREAD_LIVE.with(|l| l.set(0));
+    THREAD_PEAK.with(|p| p.set(0));
+}
+
+/// The most heap the calling thread held at once since
+/// [`thread_heap_reset`], and what it holds now (bytes; a block freed by
+/// another thread still counts).
+pub fn thread_heap_peak() -> (isize, isize) {
+    (THREAD_PEAK.with(Cell::get), THREAD_LIVE.with(Cell::get))
 }
 
 /// What the software renderer did this frame.
