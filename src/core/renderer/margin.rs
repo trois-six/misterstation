@@ -19,6 +19,30 @@
 //! inside the viewport (GL clips every primitive to it), so that every
 //! backend (software, GL, GLES, Vulkan) draws the same frame without a
 //! viewport of its own. See the renderer's `set_screen_margin`.
+//!
+//! **The frame on the layout screen too** ([`Layout`], MiSTerStation, not
+//! in Batocera). MiSTer's menu core shows the frames of a motion at half
+//! the size, scaled by its UI layer (the software renderer's `half`), and
+//! can scale them by any step: a frame of the UI laid out on the whole
+//! screen, halved, is shown scaled into the margin's inside, the border
+//! around it at the full size. When the backend asks for it
+//! ([`super::set_layout_wanted`]: a display that shows the border of such
+//! frames), the renderer records each command of a frame inside a margin
+//! a second time, as the frame without a margin records it (the same
+//! vertices, clip rectangle and bounds, bit for bit), into the frame's
+//! [`Layout`]: the half-size frames then see exactly what they see
+//! without a margin (the fast paths of whole-pixel halves, the caches),
+//! instead of a UI shrunk by 0.973 x 0.952 that none of them takes. What
+//! is drawn in the screen's pixels (the border, the crosshairs, the mouse
+//! pointer, [`super::in_screen_pixels`]) goes there through the inverse
+//! of the viewport's mapping ([`Viewport::unmap_point`]; the border lands
+//! outside the layout screen, which the display shows anyway). The two
+//! lists have the same commands in the same order (one entry for each:
+//! a command whose bounds are empty on the layout screen keeps its place
+//! with empty bounds), so that what a backend drops from the head of the
+//! frame (the hidden commands, the bottom image a hardware layer shows)
+//! leaves both ([`super::DisplayList::drop_head`]). The full-size frames
+//! are the screen's list, drawn as before.
 
 #![allow(
     clippy::cast_precision_loss,
@@ -105,6 +129,18 @@ impl Viewport {
         Vec2::new(s.x * self.dx, s.y * self.dy)
     }
 
+    /// The rectangle of the screen (as laid out) that the pixels of `r`
+    /// show: the inverse of [`Self::map_rect`], rounded outwards.
+    #[must_use]
+    pub fn unmap_rect(&self, r: Rect) -> Rect {
+        let a = self.unmap_point(r.x as f32, r.y as f32);
+        let b = self.unmap_point((r.x + r.w) as f32, (r.y + r.h) as f32);
+        let (floor, ceil) = (crate::core::math::floor, crate::core::math::ceil);
+        let (x0, y0) = (floor(a.x) as i32, floor(a.y) as i32);
+        let (x1, y1) = (ceil(b.x) as i32, ceil(b.y) as i32);
+        Rect::new(x0, y0, (x1 - x0).max(0), (y1 - y0).max(0))
+    }
+
     /// The point of the screen shown at pixel position `(x, y)` (the
     /// inverse of [`Self::map_point`]).
     #[must_use]
@@ -119,6 +155,17 @@ impl Viewport {
     }
 }
 
+/// A frame inside a screen margin recorded on the layout screen as well
+/// (see the module documentation): the frame's
+/// [`super::DisplayList::layout`].
+pub struct Layout {
+    /// The margin the frame is shown inside.
+    pub viewport: Viewport,
+    /// The frame's commands, one for each of the frame's, as the frame
+    /// without a margin has them.
+    pub list: super::DisplayList,
+}
+
 /// Tests: `list` (a frame of a `width` x `height` screen) recorded again
 /// through the renderer inside a screen margin of `margin` pixels on each
 /// side, as the window records a frame inside a Sinden border; its frame
@@ -131,10 +178,23 @@ pub(crate) fn record_inside(
     height: i32,
     margin: i32,
 ) -> super::DisplayList {
-    use super::Primitive;
     use crate::core::renderer as r;
     let frames = tests::Frames::install(width, height);
     r::set_screen_margin(margin, margin);
+    replay(list);
+    let mut out = super::DisplayList::from_cmds(&frames.frame());
+    out.frame_border = list.frame_border();
+    r::set_screen_margin(0, 0);
+    drop(r::deinit());
+    out
+}
+
+/// Tests: draws the commands of `list` again through the renderer, each in
+/// its clip rectangle.
+#[cfg(test)]
+fn replay(list: &super::DisplayList) {
+    use super::Primitive;
+    use crate::core::renderer as r;
     for (cmd, verts) in list.iter() {
         let c = cmd.clip;
         r::push_clip_rect(
@@ -149,9 +209,51 @@ pub(crate) fn record_inside(
         }
         r::pop_clip_rect();
     }
-    let mut out = super::DisplayList::from_cmds(&frames.frame());
-    out.frame_border = list.frame_border();
+}
+
+/// Tests: `list` (a frame of a `width` x `height` screen) recorded again
+/// through the renderer as the window records a frame inside the Sinden
+/// border of a display showing the border of half-size frames (the layout
+/// recorded too, [`super::set_layout_wanted`]): inside a screen margin of
+/// `t` pixels on each side, then the border (`gun_manager::render_borders`),
+/// `t` pixels of white on the whole screen, told to the renderer as a
+/// frame. Takes the renderer of this thread (none installed after).
+#[cfg(test)]
+pub(crate) fn record_with_border(
+    list: &super::DisplayList,
+    width: i32,
+    height: i32,
+    t: i32,
+) -> super::DisplayList {
+    use crate::core::renderer as r;
+    let lists = tests::Lists::install(width, height);
+    r::set_layout_wanted(true);
+    r::set_screen_margin(t, t);
+    replay(list);
+    // the border, on the whole screen
     r::set_screen_margin(0, 0);
+    r::set_matrix(&Transform::IDENTITY);
+    r::bind_texture(None);
+    r::set_frame_border(super::FrameBorder {
+        left: t,
+        top: t,
+        right: t,
+        bottom: t,
+        color: 0xFF_FFFF,
+    });
+    let (w, h, b) = (width as f32, height as f32, t as f32);
+    for (x, y, rw, rh) in [
+        (0.0, 0.0, w, b),
+        (w - b, 0.0, b, h),
+        (0.0, h - b, w, b),
+        (0.0, 0.0, b, h),
+    ] {
+        r::draw_rect(x, y, rw, rh, 0xFFFF_FFFF, 0xFFFF_FFFF);
+    }
+    r::set_screen_margin(t, t);
+    let out = lists.frame();
+    r::set_screen_margin(0, 0);
+    r::set_layout_wanted(false);
     drop(r::deinit());
     out
 }
@@ -267,6 +369,41 @@ mod tests {
         pub(super) fn frame(&self) -> Vec<DrawCmd> {
             renderer::swap_buffers();
             self.cmds.borrow_mut().pop().unwrap_or_default()
+        }
+    }
+
+    /// Keeps each frame's whole list, its layout included.
+    #[derive(Clone, Default)]
+    pub(super) struct Lists {
+        lists: Rc<RefCell<Vec<DisplayList>>>,
+    }
+
+    impl Backend for Lists {
+        fn render_list(&mut self, list: &DisplayList, _prev: &DisplayList, _force: bool) {
+            self.lists.borrow_mut().push(list.copy_all());
+        }
+        fn render(&mut self, _cmds: &[DrawCmd], _force: bool) {}
+    }
+
+    impl Lists {
+        pub(super) fn install(w: i32, h: i32) -> Self {
+            let lists = Self::default();
+            renderer::init(
+                Geometry {
+                    window_width: w,
+                    window_height: h,
+                    screen_width: w,
+                    screen_height: h,
+                    ..Geometry::default()
+                },
+                Box::new(lists.clone()),
+            );
+            lists
+        }
+
+        pub(super) fn frame(&self) -> DisplayList {
+            renderer::swap_buffers();
+            self.lists.borrow_mut().pop().unwrap_or_default()
         }
     }
 
@@ -454,6 +591,183 @@ mod tests {
         // a new screen: no margin until the window sets it again
         let _frames = Frames::install(200, 100);
         assert_eq!(renderer::screen_margin(), (0, 0));
+        drop(renderer::deinit());
+    }
+
+    // -- the frame on the layout screen (MiSTer's half-size frames) ------
+
+    fn list_bits(list: &DisplayList) -> Bits {
+        bits(&list.to_draw_cmds())
+    }
+
+    /// The frame's layout (what MiSTer's half-size frames inside a margin
+    /// are drawn from) is, bit for bit, the frame recorded without a
+    /// margin: every vertex, clip rectangle and bound, with ES's rendering
+    /// and Batocera's; the frame itself is the one recorded inside the
+    /// margin without a layout. Free when unused: nothing without a margin
+    /// or before the backend asks for it (from the next frame), and the
+    /// frame where the margin goes away has none.
+    #[test]
+    fn the_layout_is_the_frame_without_a_margin() {
+        let _lock = crate::core::test_lock::lock();
+        for batocera in [false, true] {
+            renderer::set_batocera_rendering(batocera);
+            for (w, h, mx, my) in [(320, 240, 4, 4), (320, 240, 7, 3), (321, 181, 9, 9)] {
+                let lists = Lists::install(w, h);
+                scene(w, h);
+                let plain = lists.frame();
+                assert!(plain.layout().is_none());
+                renderer::set_screen_margin(mx, my);
+                scene(w, h);
+                let shrunk = lists.frame();
+                assert!(shrunk.layout().is_none());
+                // asked between two frames: from the next one
+                renderer::set_layout_wanted(true);
+                scene(w, h);
+                assert!(lists.frame().layout().is_none());
+                scene(w, h);
+                let framed = lists.frame();
+                let layout = framed.layout().expect("the frame's layout");
+                assert_eq!(Some(layout.viewport), renderer::viewport());
+                assert!(list_bits(&framed) == list_bits(&shrunk));
+                assert!(framed == shrunk);
+                assert!(list_bits(&layout.list) == list_bits(&plain));
+                assert!(layout.list == plain);
+                // the margin goes away: the frame has no layout
+                renderer::set_screen_margin(0, 0);
+                scene(w, h);
+                let after = lists.frame();
+                assert!(after.layout().is_none());
+                assert!(list_bits(&after) == list_bits(&plain));
+                renderer::set_layout_wanted(false);
+            }
+        }
+        renderer::set_batocera_rendering(false);
+        drop(renderer::deinit());
+    }
+
+    /// What is drawn in the screen's pixels (the Sinden border and the
+    /// crosshairs, with no margin; a picture of [`in_screen_pixels`]) goes
+    /// to the layout through the inverse of the viewport's mapping, one
+    /// command for each of the frame's: the border lands outside the
+    /// layout screen (the layout drawn is the frame without a margin, pixel
+    /// for pixel), a crosshair where the screen shows it. The video key and
+    /// the commands dropped from the head follow.
+    #[test]
+    #[allow(clippy::cast_sign_loss)]
+    fn draws_in_the_screen_s_pixels_go_back_to_the_layout_screen() {
+        let _lock = crate::core::test_lock::lock();
+        for (w, h, t) in [(320, 240, 4), (320, 240, 5), (256, 192, 7)] {
+            let lists = Lists::install(w, h);
+            scene(w, h);
+            let plain = lists.frame();
+            renderer::set_layout_wanted(true);
+            renderer::set_screen_margin(t, t);
+            let v = renderer::viewport().unwrap();
+            scene(w, h);
+            renderer::draw_video_key(&[
+                Vertex::new(Vec2::new(40.0, 30.0), Vec2::ZERO, 0xFFFF_FFFF),
+                Vertex::new(Vec2::new(40.0, 90.0), Vec2::ZERO, 0xFFFF_FFFF),
+                Vertex::new(Vec2::new(120.0, 30.0), Vec2::ZERO, 0xFFFF_FFFF),
+                Vertex::new(Vec2::new(120.0, 90.0), Vec2::ZERO, 0xFFFF_FFFF),
+            ]);
+            // the border, as `gun_manager::render_borders` draws it
+            renderer::set_screen_margin(0, 0);
+            renderer::set_matrix(&Transform::IDENTITY);
+            let (fw, fh, ft) = (w as f32, h as f32, t as f32);
+            for (x, y, rw, rh) in [
+                (0.0, 0.0, fw, ft),
+                (fw - ft, 0.0, ft, fh),
+                (0.0, fh - ft, fw, ft),
+                (0.0, 0.0, ft, fh),
+            ] {
+                renderer::draw_rect(x, y, rw, rh, 0xFFFF_FFFF, 0xFFFF_FFFF);
+            }
+            // a crosshair
+            renderer::draw_rect(100.0, 50.0, 10.0, 10.0, 0xFF00_00FF, 0xFF00_00FF);
+            renderer::set_screen_margin(t, t);
+            // a picture in the screen's pixels
+            renderer::in_screen_pixels(|| {
+                renderer::set_matrix(&Transform::IDENTITY);
+                renderer::draw_rect(60.0, 70.0, 8.0, 8.0, 0x00FF_00FF, 0x00FF_00FF);
+            });
+            let mut frame = lists.frame();
+            let layout = frame.layout().expect("the frame's layout");
+            assert_eq!(layout.list.len(), frame.len());
+            assert_eq!(layout.list.video_key(), frame.video_key());
+            let n = plain.len();
+            // the scene and the video key: as without a margin
+            for ((a, va), (b, vb)) in plain.iter().zip(layout.list.iter()) {
+                assert!(va.iter().zip(vb).all(|(p, q)| p.pos == q.pos));
+                assert_eq!((a.clip, a.bounds), (b.clip, b.bounds));
+            }
+            // the rest: where the screen shows them, back on the layout
+            for ((a, va), (b, vb)) in frame.iter().zip(layout.list.iter()).skip(n + 1) {
+                for (p, q) in va.iter().zip(vb) {
+                    let want = v.unmap_point(p.pos.x, p.pos.y);
+                    assert!((want.x - q.pos.x).abs() < 1e-3 && (want.y - q.pos.y).abs() < 1e-3);
+                }
+                let screen = Rect::new(0, 0, w, h);
+                assert_eq!(b.clip, v.unmap_rect(a.clip).intersect(&screen));
+                assert_eq!(b.bounds.intersect(&b.clip), b.bounds);
+            }
+            // the border draws nothing on the layout screen
+            let (cross, picture) = (n + 5, n + 6);
+            let mut drawn = DisplayList::new();
+            for (i, (c, verts)) in layout.list.iter().enumerate() {
+                if i != cross && i != picture && Some(i) != frame.video_key().map(|k| k.cmd) {
+                    drawn.push_cmd(c, verts);
+                }
+            }
+            assert_eq!(
+                super::super::software::rasterize(&drawn, w, h),
+                super::super::software::rasterize(&plain, w, h),
+                "{w}x{h} border {t}"
+            );
+            // the crosshair: its corner where the screen shows it
+            let corner = layout.list.verts(&layout.list.cmds()[cross])[0].pos;
+            let want = v.unmap_point(100.0, 50.0);
+            assert!((corner.x - want.x).abs() < 1e-3 && (corner.y - want.y).abs() < 1e-3);
+            // a head dropped from the frame leaves its layout too
+            let third = layout.list.verts(&layout.list.cmds()[2]).to_vec();
+            frame.drop_head(2);
+            let layout = frame.layout().unwrap();
+            assert_eq!(layout.list.len(), frame.len());
+            assert_eq!(
+                layout.list.verts(&layout.list.cmds()[0])[0].pos,
+                third[0].pos
+            );
+            assert_eq!(
+                layout.list.video_key().map(|k| k.cmd),
+                frame.video_key().map(|k| k.cmd)
+            );
+            renderer::set_screen_margin(0, 0);
+            renderer::set_layout_wanted(false);
+        }
+        drop(renderer::deinit());
+    }
+
+    /// A frame whose margin is set after it started drawing records no
+    /// layout (both lists keep one command for each); the next one does.
+    /// An offscreen picture never has one.
+    #[test]
+    fn a_margin_set_during_a_frame_waits_for_the_next_one() {
+        let _lock = crate::core::test_lock::lock();
+        let lists = Lists::install(200, 100);
+        renderer::set_layout_wanted(true);
+        renderer::draw_rect(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        renderer::set_screen_margin(10, 5);
+        renderer::draw_rect(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        assert!(lists.frame().layout().is_none());
+        let offscreen = renderer::record_offscreen(|| {
+            renderer::draw_rect(0.0, 0.0, 4.0, 4.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        });
+        assert!(offscreen.layout().is_none());
+        renderer::draw_rect(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        let frame = lists.frame();
+        assert_eq!(frame.layout().map(|l| l.list.len()), Some(1));
+        renderer::set_screen_margin(0, 0);
+        renderer::set_layout_wanted(false);
         drop(renderer::deinit());
     }
 }

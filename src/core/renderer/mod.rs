@@ -1261,6 +1261,14 @@ pub struct DisplayList {
     frame_border: Option<FrameBorder>,
     /// The video drawn by MiSTer's FPGA compositor ([`draw_video_key`]).
     video_key: Option<VideoKey>,
+    /// Inside Batocera's screen margin, on MiSTer's menu core: the frame
+    /// on the layout screen too ([`margin::Layout`], recorded while the
+    /// backend asks for it, [`set_layout_wanted`]); `None` otherwise.
+    layout: Option<Box<margin::Layout>>,
+    /// The last frame's layout, emptied, kept for the next frame recorded
+    /// in this list (no allocation per frame); dropped after a frame
+    /// without one.
+    spare_layout: Option<Box<margin::Layout>>,
 }
 
 /// A solid frame of one opaque color around the screen, drawn by the
@@ -1309,6 +1317,23 @@ impl Halved {
     }
 }
 
+/// Where the display shows a half-size motion frame (MiSTer's menu core,
+/// see the software renderer's `half`): scaled 2x along the axes
+/// `halved` names, on the whole screen or inside `border`; or, with a
+/// `window`, a frame of the whole layout screen inside Batocera's screen
+/// margin ([`margin::Layout`]) scaled into that window, the margin's
+/// inside, `border` around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HalfPlace {
+    /// The frame around the screen the display shows at the full size.
+    pub border: Option<FrameBorder>,
+    pub halved: Halved,
+    /// The rectangle of the screen the frame is scaled into (the screen
+    /// margin's inside); `None`: 2x, inside `border` or on the whole
+    /// screen.
+    pub window: Option<Rect>,
+}
+
 /// A video the FPGA compositor of MiSTerStation's menu core shows under
 /// the UI (MiSTer only, see `app::mister::compositor`): its quad is
 /// command `cmd` of the list, drawn untextured in black (the vertex
@@ -1331,7 +1356,17 @@ impl DisplayList {
             verts: Vec::new(),
             frame_border: None,
             video_key: None,
+            layout: None,
+            spare_layout: None,
         }
+    }
+
+    /// Inside Batocera's screen margin (MiSTer's menu core): the frame on
+    /// the layout screen too, one command for each of the list's (see
+    /// [`margin::Layout`]).
+    #[must_use]
+    pub fn layout(&self) -> Option<&margin::Layout> {
+        self.layout.as_deref()
     }
 
     /// The frame the commands draw around the screen, if any
@@ -1408,6 +1443,12 @@ impl DisplayList {
         trim(&mut self.verts, LIST_KEEP_VERTS);
         self.frame_border = None;
         self.video_key = None;
+        // (kept for the next frame's layout; freed after a frame without
+        // one)
+        self.spare_layout = self.layout.take().map(|mut l| {
+            l.list.clear();
+            l
+        });
     }
 
     /// Drops the first `n` commands and their vertices (in place, no
@@ -1417,6 +1458,10 @@ impl DisplayList {
     pub fn drop_head(&mut self, n: usize) {
         if n == 0 || n > self.cmds.len() || self.video_key.is_some_and(|k| k.cmd < n) {
             return;
+        }
+        // (the layout's commands are the list's, one for one)
+        if let Some(l) = &mut self.layout {
+            l.list.drop_head(n);
         }
         let Some(start) = self.cmds.get(n).map(|c| c.verts.start) else {
             // every command (the video key is not one of them: none)
@@ -1461,21 +1506,45 @@ impl DisplayList {
         Self {
             cmds: cmds.to_vec(),
             verts: self.verts[..end].to_vec(),
-            frame_border: None,
-            video_key: None,
+            ..Self::new()
         }
     }
 
     /// A copy of the list: its commands (their textures shared), vertices
-    /// and frame border; no video key.
+    /// and frame border; no video key, no layout.
     #[must_use]
     pub fn copy(&self) -> Self {
         Self {
             cmds: self.cmds.clone(),
             verts: self.verts.clone(),
             frame_border: self.frame_border,
-            video_key: None,
+            ..Self::new()
         }
+    }
+
+    /// Tests: a copy of the whole list, its video key and layout included.
+    #[cfg(test)]
+    #[must_use]
+    pub fn copy_all(&self) -> Self {
+        Self {
+            video_key: self.video_key,
+            layout: self.layout.as_ref().map(|l| {
+                Box::new(margin::Layout {
+                    viewport: l.viewport,
+                    list: l.list.copy_all(),
+                })
+            }),
+            ..self.copy()
+        }
+    }
+
+    /// Tests: `layout` as the list's layout, shown inside `viewport`.
+    #[cfg(test)]
+    pub fn set_layout(&mut self, viewport: margin::Viewport, layout: Self) {
+        self.layout = Some(Box::new(margin::Layout {
+            viewport,
+            list: layout,
+        }));
     }
 
     /// Appends a command with its own vertices.
@@ -1784,6 +1853,9 @@ thread_local! {
     /// The pages drawn ahead ([`pages_ahead`], [`page_ready`]); set by
     /// the backend.
     static PAGES_AHEAD: Cell<PagesAhead> = const { Cell::new(PagesAhead::NONE) };
+    /// The backend shows frames inside a screen margin from the layout
+    /// screen ([`set_layout_wanted`]); set by the backend at each frame.
+    static LAYOUT_WANTED: Cell<bool> = const { Cell::new(false) };
 }
 
 /// What the backend tells the views of the pages it draws ahead.
@@ -1888,6 +1960,7 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
     });
     PAGES_WANTED.set(false);
     PAGES_AHEAD.set(PagesAhead::NONE);
+    LAYOUT_WANTED.set(false);
 }
 
 /// `Renderer::getDriverInformation()`: the backend's
@@ -2065,8 +2138,52 @@ pub fn set_screen_margin(x: i32, y: i32) -> (i32, i32) {
         s.user_matrix = user;
         s.matrix = s.viewport.map_or(user, |v| v.map_matrix(&user));
         s.scissor = scissor_of(s.clip_stack.last().copied(), s.viewport);
+        start_layout(s);
         old
     })
+}
+
+/// Not in Batocera (MiSTer's menu core, see [`margin::Layout`]): the
+/// backend shows the frames inside a screen margin from the layout screen
+/// (half-size motion frames scaled into the margin's inside): from the
+/// next frame, the frames inside a margin are recorded on the layout
+/// screen too ([`DisplayList::layout`]). Set by the backend at each frame
+/// (false by default, and for a new backend): nothing is recorded twice
+/// otherwise.
+pub fn set_layout_wanted(on: bool) {
+    LAYOUT_WANTED.set(on);
+}
+
+/// Starts the frame's layout ([`margin::Layout`]) when the frame being
+/// recorded is inside a screen margin, the backend wants it, and nothing
+/// was recorded yet (the window sets the margin before it draws; a frame
+/// that started without the layout keeps none: both lists keep one
+/// command for each).
+fn start_layout(s: &mut State) {
+    let Some(v) = s.viewport else {
+        return;
+    };
+    if s.offscreen
+        || !LAYOUT_WANTED.get()
+        || !s.list.cmds.is_empty()
+        || s.list.layout.as_ref().is_some_and(|l| l.viewport == v)
+    {
+        return;
+    }
+    let mut layout = s
+        .list
+        .layout
+        .take()
+        .or_else(|| s.list.spare_layout.take())
+        .unwrap_or_else(|| {
+            Box::new(margin::Layout {
+                viewport: v,
+                list: DisplayList::new(),
+            })
+        });
+    layout.viewport = v;
+    layout.list.clear();
+    s.list.layout = Some(layout);
 }
 
 /// The screen margin [`set_screen_margin`] set (`(0, 0)` without one).
@@ -2366,10 +2483,15 @@ pub fn draw_video_key(verts: &[Vertex; 4]) {
     draw_triangle_strips(&black);
     with(|s| {
         if s.list.cmds.len() > before && s.list.video_key.is_none() {
-            s.list.video_key = Some(VideoKey {
+            let key = VideoKey {
                 cmd: before,
                 white: verts[0].col,
-            });
+            };
+            s.list.video_key = Some(key);
+            // (the layout's command `before` is the same quad)
+            if let Some(l) = &mut s.list.layout {
+                l.list.video_key = Some(key);
+            }
         }
         // (a video under a page is over the core's bandwidth)
         s.pages.spoil();
@@ -2648,7 +2770,121 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
             bounds,
             smooth: s.smooth,
         });
+        // MiSTer's menu core inside a screen margin: on the layout screen
+        // too
+        if s.list.layout.is_some() {
+            record_layout(s, kind, verts, src, dst);
+        }
     });
+}
+
+/// [`record`]'s command, just added to the frame, added to the frame's
+/// layout ([`margin::Layout`]): under the screen margin, as the frame
+/// without a margin records it (the matrix set, the clip rectangle pushed,
+/// the same bounds); in the screen's pixels (no margin while it was
+/// drawn: the border, the crosshairs, [`in_screen_pixels`]), its vertices
+/// and scissor taken back to the layout screen. Always added, with empty
+/// bounds when nothing of it is there. Out of the way of the frames
+/// without a layout.
+#[cold]
+#[inline(never)]
+fn record_layout(s: &mut State, kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
+    let screen = Rect::new(0, 0, screen_width(), screen_height());
+    let State {
+        list,
+        viewport,
+        user_matrix,
+        matrix,
+        clip_stack,
+        scissor,
+        texture,
+        smooth,
+        ..
+    } = s;
+    let Some(layout) = list.layout.as_deref_mut() else {
+        return;
+    };
+    let cmd = Recording {
+        kind,
+        verts,
+        texture: texture.as_ref(),
+        src,
+        dst,
+        smooth: *smooth,
+    };
+    if viewport.is_some() {
+        // (the scissor without a margin: `scissor_of(top, None)`)
+        let clip = clip_stack.last().copied().unwrap_or(screen);
+        push_layout(&mut layout.list, user_matrix, clip, &cmd, None);
+    } else {
+        let v = layout.viewport;
+        let clip = v.unmap_rect(*scissor).intersect(&screen);
+        push_layout(&mut layout.list, matrix, clip, &cmd, Some(v));
+    }
+}
+
+/// Appends `cmd` to a frame's layout `list`: its vertices transformed by
+/// `m` (then by the inverse of `unmap`'s mapping, if any), its bounds as
+/// [`record`] takes them, clipped to `scissor` (empty when that leaves
+/// nothing: the command keeps its place).
+fn push_layout(
+    list: &mut DisplayList,
+    m: &Transform,
+    scissor: Rect,
+    cmd: &Recording<'_>,
+    unmap: Option<margin::Viewport>,
+) {
+    let start = list.verts.len();
+    list.verts.extend(cmd.verts.iter().map(|v| {
+        let p = m.apply2(v.pos);
+        let pos = unmap.map_or(p, |u| u.unmap_point(p.x, p.y));
+        Vertex { pos, ..*v }
+    }));
+    let bounds = clipped_bounds(&list.verts[start..], scissor).unwrap_or_default();
+    let index = |n: usize| u32::try_from(n).expect("a vertex arena under 4 G vertices");
+    let span = VertexSpan {
+        start: index(start),
+        end: index(list.verts.len()),
+    };
+    let texture = cmd.texture.cloned();
+    let tex_version = texture.as_ref().map_or(0, |t| t.version());
+    list.cmds.push(DrawCmd {
+        kind: cmd.kind,
+        verts: span,
+        texture,
+        tex_version,
+        src: cmd.src,
+        dst: cmd.dst,
+        clip: scissor,
+        bounds,
+        smooth: cmd.smooth,
+    });
+}
+
+/// The bounds [`record`] gives vertices `verts` (on the screen) clipped to
+/// `scissor`, with the same arithmetic: `None` when a coordinate is not
+/// finite or nothing is left.
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)] // (`record`'s own casts)
+fn clipped_bounds(verts: &[Vertex], scissor: Rect) -> Option<Rect> {
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    let mut zero = 0.0f32;
+    for v in verts {
+        let pos = v.pos;
+        zero += pos.x * 0.0 + pos.y * 0.0;
+        x0 = if pos.x < x0 { pos.x } else { x0 };
+        y0 = if pos.y < y0 { pos.y } else { y0 };
+        x1 = if pos.x > x1 { pos.x } else { x1 };
+        y1 = if pos.y > y1 { pos.y } else { y1 };
+    }
+    let (sx0, sy0) = (scissor.x as f32, scissor.y as f32);
+    let (sx1, sy1) = (sx0 + scissor.w as f32, sy0 + scissor.h as f32);
+    let (floor, ceil) = (super::math::floor, super::math::ceil);
+    let bx = (floor(x0) - 1.0).clamp(sx0, sx1) as i32;
+    let by = (floor(y0) - 1.0).clamp(sy0, sy1) as i32;
+    let bx1 = (ceil(x1) + 1.0).clamp(sx0, sx1) as i32;
+    let by1 = (ceil(y1) + 1.0).clamp(sy0, sy1) as i32;
+    let bounds = Rect::new(bx, by, bx1 - bx, by1 - by).intersect(&scissor);
+    (zero == 0.0 && !bounds.is_empty()).then_some(bounds)
 }
 
 /// [`record`] in a camera group (see [`pages`]): the frame's command, then
@@ -2672,6 +2908,11 @@ fn record_paged(s: &mut State, kind: Primitive, verts: &[Vertex], src: Blend, ds
     }
     let frame = (list.cmds.len() > before).then_some(before);
     s.pages.record(&cmd, frame);
+    // (no camera group inside a screen margin; the layout keeps one
+    // command for each of the frame's whatever comes)
+    if frame.is_some() && s.list.layout.is_some() {
+        record_layout(s, kind, verts, src, dst);
+    }
 }
 
 /// A command being recorded ([`record`]): what the frame's list and the
@@ -2763,6 +3004,16 @@ pub fn swap_buffers() -> Swap {
     // out while it renders so it may call back into this module (e.g. to
     // read the geometry) without a re-entrant borrow.
     let (mut list, prev, force, backend, screen_effects) = with(|s| {
+        // the frame's layout is of the margin it ends in (the window's,
+        // set again after the border and the crosshairs): a margin that
+        // went away or changed during the frame leaves it without one
+        if s.list
+            .layout
+            .as_ref()
+            .is_some_and(|l| Some(l.viewport) != s.viewport)
+        {
+            s.list.spare_layout = s.list.layout.take();
+        }
         // one test per frame for themes without screen effects
         let screen_effects = if s.screen_effects.is_empty() && !s.had_screen_effects {
             None
@@ -2895,6 +3146,7 @@ fn reset_drawing_state(s: &mut State) {
         }
     }
     s.texture = None;
+    start_layout(s);
 }
 
 /// Adds a pointwise effect over `rect` (screen pixels, clipped to the
