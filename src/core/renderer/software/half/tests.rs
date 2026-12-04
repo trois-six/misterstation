@@ -1889,18 +1889,19 @@ impl Surface for Discard {
 /// without a frame time). The copying surface shows a Sinden border
 /// around the half-size frames (the lists of the other benches have none).
 fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool, rung: Option<Rung>) {
-    bench_slide_over(lists, copy, warm, rung, false);
+    bench_slide_over(lists, copy, warm, rung, (false, false));
 }
 
-/// [`bench_slide`], `layer`: the frames drawn over the FPGA's background
-/// layer (each pixel's alpha kept, see `background`; the lists without
-/// their bottom image).
+/// [`bench_slide`], `(layer, sliding)`: the frames drawn over the FPGA's
+/// background layer (each pixel's alpha kept, see `background`; the lists
+/// without their bottom image), which moves at every frame (`sliding`:
+/// the motion counts the whole screen as moving) or not.
 fn bench_slide_over(
     lists: &[DisplayList],
     copy: bool,
     warm: bool,
     rung: Option<Rung>,
-    layer: bool,
+    (layer, sliding): (bool, bool),
 ) {
     let (w, h) = (1920, 1080);
     let n: u32 = std::env::var("BENCH_N")
@@ -1926,6 +1927,7 @@ fn bench_slide_over(
     backend.motion.quality.ladder.force(rung);
     // (still under the motion's frames: the frames' own changes measured)
     backend.bg.active = layer;
+    backend.bg.shifted = sliding;
     // the second large frame starts the motion
     backend.render_list(&lists[0], &DisplayList::new(), true);
     let mut prev = 0;
@@ -2293,10 +2295,27 @@ impl BatoceraTextures {
 /// 1080p) fading with their distance. The textured gradient and the list
 /// rows of the real theme are not drawn.
 fn batocera_carousel(textures: &BatoceraTextures, cam: i16) -> DisplayList {
+    batocera_carousel_over(textures, cam, false)
+}
+
+/// [`batocera_carousel`], `layer`: the larger of the two backgrounds shown
+/// by the FPGA's layer (left out of the frame, as `background` blanks it).
+fn batocera_carousel_over(textures: &BatoceraTextures, cam: i16, layer: bool) -> DisplayList {
     let screen = Rect::new(0, 0, 1920, 1080);
     let mut cmds = Vec::new();
     let cam = i32::from(cam);
-    for i in [cam.div_euclid(1000), cam.div_euclid(1000) + 1] {
+    let first = cam.div_euclid(1000);
+    // (the first one's width on screen, in thousandths of a pixel)
+    let left_width = (first + 1) * 1000 - cam;
+    let larger = if left_width * 2 >= 1000 {
+        first
+    } else {
+        first + 1
+    };
+    for i in [first, first + 1] {
+        if layer && i == larger {
+            continue;
+        }
         let at = (i * 1000 - cam) * 1920;
         let left = thousandths(at);
         let clip = Rect::new(at.div_euclid(1000).max(0), 0, 1920, 1080).intersect(&screen);
@@ -2350,6 +2369,20 @@ fn bench_half_batocera_slide() {
         .map(|cam| batocera_carousel(&textures, cam))
         .collect();
     bench_slide(&lists, false, true, None);
+}
+
+/// [`bench_half_batocera_slide`] with the larger background in the FPGA's
+/// layer (insn guard key `half/batocera slide, layer`): carbon-batocera
+/// with its default subsets, each system's background sliding.
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_batocera_slide_layer() {
+    let textures = BatoceraTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| batocera_carousel_over(&textures, cam, true))
+        .collect();
+    bench_slide_over(&lists, false, true, None, (true, true));
 }
 
 /// The textures of [`batocera_static_carousel`]: carbon-batocera's
@@ -2456,7 +2489,7 @@ fn bench_half_batocera_static() {
         .chain(CARBON_CAMS)
         .map(|cam| batocera_static_carousel(&textures, cam, layer))
         .collect();
-    bench_slide_over(&lists, false, true, None, layer);
+    bench_slide_over(&lists, false, true, None, (layer, false));
 }
 
 /// art-book-next's system view at 1920x1080 while its carousel scrolls,

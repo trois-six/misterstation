@@ -69,10 +69,10 @@
 //! pass over the commands' blend factors when it qualifies.
 
 use super::{
-    Backend as _, BackgroundQuad, Blend, DisplayList, DrawCmd, Primitive, Rect, SoftwareBackend,
-    Surface, TextureType, Vertex, is_rect, layer_cache::LayerCache,
+    Backend as _, BackgroundQuad, Blend, DisplayList, DrawCmd, ListCmd, Primitive, Rect,
+    SoftwareBackend, Surface, TextureType, Vertex, is_rect, layer_cache::LayerCache,
 };
-use crate::core::renderer::TextureRef;
+use crate::core::renderer::{TextureRef, same_texture};
 
 /// Frames in a row moving the bottom image before the layer shows it: a
 /// one-frame change (a new view's first frame) does not.
@@ -80,10 +80,10 @@ const RUN: u32 = 2;
 /// Frames in a row without a move that end it (one frame of the next
 /// motion in between does not), as the half-size frames' calm.
 const CALM: u32 = 3;
-/// The most commands drawing the bottom image again elsewhere that the
-/// layer takes with it ([`candidate`]): two systems' parts while
-/// Batocera's carousel slides need one.
-const MAX_TWINS: usize = 3;
+/// The most bottom images of a frame (`parts`, [`choose`]) looked at: two
+/// systems' backgrounds while Batocera's carousel slides, each perhaps
+/// drawn again beside itself.
+const MAX_PARTS: usize = 4;
 
 /// Where a bottom image is drawn, compared bit for bit from one frame to
 /// the next.
@@ -108,13 +108,19 @@ impl Pose {
 struct Candidate<'a> {
     quad: BackgroundQuad<'a>,
     pose: Pose,
-    /// Where it is drawn: the first command's clip and its twins', one
+    /// Its command (the first of the frame, or one where nothing was
+    /// drawn before it).
+    head: usize,
+    /// Where it is drawn: its command's clip and its twins', one
     /// rectangle, and its bounds there.
     clip: Rect,
     bounds: Rect,
     /// The later commands drawing it again elsewhere: the first `n`.
-    twins: [usize; MAX_TWINS],
+    twins: [usize; MAX_PARTS],
     n: usize,
+    /// Another bottom image of the frame, of another picture (the system
+    /// the carousel brings): its picture is made ahead.
+    ahead: Option<BackgroundQuad<'a>>,
 }
 
 /// The bottom command taken out of the frame on display, drawn back by a
@@ -138,12 +144,15 @@ pub(super) struct Background {
     still: u32,
     /// The next frame is drawn without its bottom image.
     pub(super) active: bool,
-    /// The layer shows it because it moves (else: still, under the frames
-    /// of a motion).
+    /// The layer shows it because it moves (else: under the frames of a
+    /// motion).
     pub(super) moves: bool,
-    /// The still image left the layer before the motion's end: not taken
-    /// again before the next motion.
+    /// The image left the layer before the motion's end: not taken again
+    /// before the next motion.
     spent: bool,
+    /// The layer's image moved or changed this frame (the screen moves
+    /// there).
+    pub(super) shifted: bool,
     /// The frame buffers hold a frame drawn without it.
     drawn: bool,
     /// The bottom image of the frame on display, while shown.
@@ -159,6 +168,7 @@ impl Background {
         self.still = 0;
         self.active = false;
         self.moves = false;
+        self.shifted = false;
         self.bottom = None;
     }
 }
@@ -170,27 +180,90 @@ fn beside(a: Rect, b: Rect) -> Option<Rect> {
     (rows || columns).then(|| a.union(&b))
 }
 
-/// The bottom image of `list` that the layer can show (see the module
-/// documentation), on a `width` x `height` screen.
-fn candidate(list: &DisplayList, width: i32, height: i32) -> Option<Candidate<'_>> {
-    let cmd = list.cmds().first()?;
-    let v = list.verts(cmd);
-    let over = |src, dst| (src, dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
-    if cmd.kind != Primitive::TriangleStrip
-        || v.len() != 4
-        || !is_rect(v)
-        || list.video_key().is_some()
-        || !over(cmd.src, cmd.dst)
-    {
-        return None;
+/// A command the layer could show: an axis-aligned quad of an opaque RGBA
+/// texture, not mirrored or tiled, of one color, source-over.
+struct Shape<'a> {
+    texture: &'a TextureRef,
+    flipped: bool,
+    rect: [f32; 4],
+    tex: [f32; 4],
+    col: u32,
+}
+
+impl<'a> Shape<'a> {
+    /// The layer's quad of this shape, clipped to `clip` (inside a frame
+    /// around the screen, a light gun's border: the display shows the
+    /// border's color around a half-size frame).
+    fn quad(&self, list: &DisplayList, clip: Rect, width: i32, height: i32) -> BackgroundQuad<'a> {
+        let clip = list.frame_border().map_or(clip, |b| {
+            clip.intersect(&Rect::new(
+                b.left,
+                b.top,
+                width - b.left - b.right,
+                height - b.top - b.bottom,
+            ))
+        });
+        BackgroundQuad {
+            texture: self.texture,
+            flipped: self.flipped,
+            rect: self.rect,
+            tex: self.tex,
+            clip,
+            alpha: (self.col & 0xFF) as u8,
+            tint: self.col >> 8,
+        }
     }
-    let texture = cmd.texture.as_ref()?;
+
+    fn pose(&self) -> Pose {
+        Pose {
+            texture: self.texture.id(),
+            version: self.texture.version(),
+            rect: self.rect.map(f32::to_bits),
+            tex: self.tex.map(f32::to_bits),
+            col: self.col,
+        }
+    }
+}
+
+/// The pixels `cmd` draws: exactly for an axis-aligned quad (the spans
+/// the renderer fills: pixel centers inside it, clipped), its bounds
+/// otherwise (a margin around its vertices). Two systems' backgrounds
+/// side by side touch exactly; their bounds overlap by that margin.
+fn cover(list: &DisplayList, cmd: &ListCmd) -> Rect {
+    let v = list.verts(cmd);
+    if cmd.kind != Primitive::TriangleStrip || v.len() != 4 || !is_rect(v) {
+        return cmd.bounds;
+    }
+    let c = cmd.clip;
+    let (x0, x1) = super::span(v[0].pos.x, v[2].pos.x, c.x, c.x + c.w);
+    let (y0, y1) = super::span(v[0].pos.y, v[1].pos.y, c.y, c.y + c.h);
+    if x0 >= x1 || y0 >= y1 {
+        return Rect::default();
+    }
+    Rect::new(x0, y0, x1 - x0, y1 - y0)
+}
+
+/// `cmd` as a [`Shape`], or why it is none.
+fn shape<'a>(list: &DisplayList, cmd: &'a ListCmd) -> Result<Shape<'a>, &'static str> {
+    let v = list.verts(cmd);
+    if cmd.kind != Primitive::TriangleStrip || v.len() != 4 || !is_rect(v) {
+        return Err("not an axis-aligned quad");
+    }
+    if (cmd.src, cmd.dst) != (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) {
+        return Err("not source-over");
+    }
+    let texture = cmd.texture.as_ref().ok_or("untextured")?;
     // one color: its tint is baked into the picture, its alpha is the
     // layer's opacity
     let col = v[0].col;
-    if texture.kind() != TextureType::Rgba || !texture.is_opaque() || v.iter().any(|x| x.col != col)
-    {
-        return None;
+    if texture.kind() != TextureType::Rgba {
+        return Err("not an RGBA texture");
+    }
+    if !texture.is_opaque() {
+        return Err("texels with alpha");
+    }
+    if v.iter().any(|x| x.col != col) {
+        return Err("vertices of several colors");
     }
     // not mirrored, not tiled; an image's texels are stored bottom row
     // first (ES flips them at load: its top vertex samples `v` = 1), the
@@ -205,81 +278,206 @@ fn candidate(list: &DisplayList, width: i32, height: i32) -> Option<Candidate<'_
     };
     let inside = |a: f32, b: f32| a >= 0.0 && b <= 1.0;
     if !(x1 > x0 && y1 > y0 && u1 > u0 && v1 > v0 && inside(u0, u1) && inside(v0, v1)) {
-        return None;
+        return Err("mirrored or tiled");
     }
-    // every command source-over; the same quad drawn again further on,
-    // clipped to a part of the screen beside what it covers so far, where
-    // no command between them draws, goes to the layer with it: the
-    // picture shows there what the frame showed (the same texels at the
-    // same places, under the same commands)
-    let (mut clip, mut bounds) = (cmd.clip, cmd.bounds);
-    let (mut twins, mut n) = ([0; MAX_TWINS], 0);
-    // (where the commands between them draw, in one box)
-    let mut drawn = Rect::default();
-    for (i, c) in list.cmds().iter().enumerate().skip(1) {
-        if !over(c.src, c.dst) {
-            return None;
-        }
-        let twin = n < MAX_TWINS
-            && !c.clip.is_empty()
-            && c.kind == cmd.kind
-            && c.smooth == cmd.smooth
-            && c.tex_version == cmd.tex_version
-            && c.texture
-                .as_ref()
-                .is_some_and(|t| std::rc::Rc::ptr_eq(t, texture))
-            && list.verts(c) == v
-            && drawn.intersect(&c.clip).is_empty();
-        match twin.then(|| beside(clip, c.clip)).flatten() {
-            Some(both) => {
-                clip = both;
-                bounds = bounds.union(&c.bounds);
-                twins[n] = i;
-                n += 1;
-            }
-            None => drawn = drawn.union(&c.bounds),
-        }
-    }
-    // a background: at least half the screen
-    let shown = bounds.intersect(&Rect::new(0, 0, width, height));
-    if i64::from(shown.w) * i64::from(shown.h) * 2 < i64::from(width) * i64::from(height) {
-        return None;
-    }
-    // inside a frame around the screen (a light gun's border): the layer
-    // stays inside it (the display shows the border's color around a
-    // half-size frame)
-    let layer_clip = list.frame_border().map_or(clip, |b| {
-        clip.intersect(&Rect::new(
-            b.left,
-            b.top,
-            width - b.left - b.right,
-            height - b.top - b.bottom,
-        ))
-    });
-    let rect = [x0, y0, x1, y1];
-    let tex = [u0, v0, u1, v1];
-    Some(Candidate {
-        quad: BackgroundQuad {
-            texture,
-            flipped,
-            rect,
-            tex,
-            clip: layer_clip,
-            alpha: (col & 0xFF) as u8,
-            tint: col >> 8,
-        },
-        pose: Pose {
-            texture: texture.id(),
-            version: texture.version(),
-            rect: rect.map(f32::to_bits),
-            tex: tex.map(f32::to_bits),
-            col,
-        },
-        clip,
-        bounds,
-        twins,
-        n,
+    Ok(Shape {
+        texture,
+        flipped,
+        rect: [x0, y0, x1, y1],
+        tex: [u0, v0, u1, v1],
+        col,
     })
+}
+
+/// The bottom image of `list` that the layer can show (see the module
+/// documentation), on a `width` x `height` screen.
+fn candidate(list: &DisplayList, width: i32, height: i32) -> Option<Candidate<'_>> {
+    choose(list, width, height).ok()
+}
+
+/// A bottom image of the frame and its copies beside it ([`choose`]).
+#[derive(Clone, Copy)]
+struct Group {
+    /// Its commands, the first `n`.
+    parts: [usize; MAX_PARTS],
+    n: usize,
+    clip: Rect,
+    bounds: Rect,
+}
+
+/// [`candidate`], or why there is none.
+///
+/// The bottom images (`parts`): the first command, and every later one
+/// where no command before it drew ([`cover`]: its pixels clear of
+/// theirs, in one box), that the
+/// layer could show ([`shape`]); Batocera's carousel draws each system's
+/// background on its part of the screen while it slides
+/// (`render_extras_batocera`). A part drawing the same quad as an earlier
+/// one, beside it, joins it (a `static` extra: one copy per system). The
+/// layer shows the group covering the most of the screen, at least half
+/// of it; another group's picture is made ahead (the system the carousel
+/// brings). Taking a part that is not the first command is exact: nothing
+/// before it drew where it draws, so it is the bottom of its pixels.
+fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, &'static str> {
+    if list.video_key().is_some() {
+        return Err("a video key");
+    }
+    let mut groups = [Group {
+        parts: [0; MAX_PARTS],
+        n: 0,
+        clip: Rect::default(),
+        bounds: Rect::default(),
+    }; MAX_PARTS];
+    let (mut found, mut parts) = (0, 0);
+    let mut first = None;
+    // (where the commands so far drew, in one box)
+    let mut drawn = Rect::default();
+    for (i, c) in list.cmds().iter().enumerate() {
+        if (c.src, c.dst) != (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) {
+            return Err("a command blends otherwise than source-over");
+        }
+        let covered = cover(list, c);
+        if parts < MAX_PARTS
+            && !covered.is_empty()
+            && (i == 0 || drawn.intersect(&covered).is_empty())
+        {
+            match shape(list, c) {
+                Ok(_) => {
+                    parts += 1;
+                    let v = list.verts(c);
+                    let twin = groups[..found].iter_mut().find(|g| {
+                        let o = &list.cmds()[g.parts[0]];
+                        o.kind == c.kind
+                            && o.smooth == c.smooth
+                            && o.tex_version == c.tex_version
+                            && same_texture(o.texture.as_ref(), c.texture.as_ref())
+                            && list.verts(o) == v
+                            && beside(g.clip, c.clip).is_some()
+                    });
+                    match twin {
+                        Some(g) => {
+                            g.clip = beside(g.clip, c.clip).unwrap_or(g.clip);
+                            g.bounds = g.bounds.union(&c.bounds);
+                            g.parts[g.n] = i;
+                            g.n += 1;
+                        }
+                        None => {
+                            let mut members = [0; MAX_PARTS];
+                            members[0] = i;
+                            groups[found] = Group {
+                                parts: members,
+                                n: 1,
+                                clip: c.clip,
+                                bounds: c.bounds,
+                            };
+                            found += 1;
+                        }
+                    }
+                }
+                Err(why) if i == 0 => first = Some(why),
+                Err(_) => {}
+            }
+        }
+        drawn = drawn.union(&covered);
+    }
+    let screen = Rect::new(0, 0, width, height);
+    let area = |g: &Group| {
+        let r = g.bounds.intersect(&screen);
+        i64::from(r.w) * i64::from(r.h)
+    };
+    let Some(best) = (0..found).max_by_key(|&k| (area(&groups[k]), std::cmp::Reverse(k))) else {
+        return Err(first.unwrap_or("no bottom image"));
+    };
+    let g = groups[best];
+    // a background: at least half the screen
+    if area(&g) * 2 < i64::from(width) * i64::from(height) {
+        return Err("less than half the screen");
+    }
+    let head = &list.cmds()[g.parts[0]];
+    let s = shape(list, head)?;
+    let pose = s.pose();
+    // the largest group of another picture
+    let ahead = (0..found)
+        .filter(|&k| k != best)
+        .filter_map(|k| {
+            let o = shape(list, &list.cmds()[groups[k].parts[0]]).ok()?;
+            (o.pose().picture() != pose.picture()).then_some((area(&groups[k]), k, o))
+        })
+        .max_by_key(|(a, k, _)| (*a, std::cmp::Reverse(*k)))
+        .map(|(_, k, o)| o.quad(list, groups[k].clip, width, height));
+    let mut twins = [0; MAX_PARTS];
+    twins[..g.n - 1].copy_from_slice(&g.parts[1..g.n]);
+    Ok(Candidate {
+        quad: s.quad(list, g.clip, width, height),
+        pose,
+        head: g.parts[0],
+        clip: g.clip,
+        bounds: g.bounds,
+        twins,
+        n: g.n - 1,
+        ahead,
+    })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests (a probe of a real theme): what [`SoftwareBackend::background`]
+    /// decided at each frame, while `Some`.
+    pub(super) static TRACE: std::cell::RefCell<Option<Vec<String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Tests: `line` into [`TRACE`] while it records.
+#[cfg(test)]
+fn trace(line: impl FnOnce() -> String) {
+    TRACE.with_borrow_mut(|t| {
+        if let Some(t) = t {
+            t.push(line());
+        }
+    });
+}
+
+/// Tests: the first commands of `list`, for [`TRACE`].
+#[cfg(test)]
+fn describe(list: &DisplayList) -> String {
+    use std::fmt::Write as _;
+    let mut out = format!("{} commands", list.cmds().len());
+    for cmd in list.cmds().iter().take(40) {
+        let v = list.verts(cmd);
+        let tex = cmd.texture.as_ref().map(|t| {
+            format!(
+                "{}x{} {:?} opaque {}",
+                t.width(),
+                t.height(),
+                t.kind(),
+                t.is_opaque()
+            )
+        });
+        let cols: Vec<String> = v.iter().map(|x| format!("{:08X}", x.col)).collect();
+        let pos: Vec<String> = v
+            .iter()
+            .map(|x| {
+                format!(
+                    "({:.1},{:.1} {:.3},{:.3})",
+                    x.pos.x, x.pos.y, x.tex.x, x.tex.y
+                )
+            })
+            .collect();
+        let _ = write!(
+            out,
+            " | {:?} {} verts {} tex {:?} cols {} clip {:?} bounds {:?} {:?}/{:?}",
+            cmd.kind,
+            v.len(),
+            pos.join(" "),
+            tex,
+            cols.join(","),
+            cmd.clip,
+            cmd.bounds,
+            cmd.src,
+            cmd.dst
+        );
+    }
+    out
 }
 
 /// A surface that shows nothing: a capture's repaint.
@@ -291,14 +489,21 @@ impl Surface for NoSurface {
 
 impl SoftwareBackend {
     /// [`crate::core::renderer::Backend::background_head`]: 1 when the
-    /// layer shows the first command of `list` in this frame (see the
-    /// module documentation; its twins blanked in `list`), else 0.
+    /// layer shows the first command of `list` in this frame, else 0 (see
+    /// the module documentation; a bottom image further in the list and
+    /// the copies of the one shown are blanked in `list`).
     pub(super) fn background(&mut self, list: &mut DisplayList, allowed: bool) -> usize {
         let capable = allowed && self.effects.is_empty() && self.surface.background_layer();
-        let Some(c) = capable
-            .then(|| candidate(list, self.width, self.height))
-            .flatten()
-        else {
+        let found = if capable {
+            choose(list, self.width, self.height)
+        } else {
+            Err("not allowed, screen effects or no layer")
+        };
+        #[cfg(test)]
+        if let Err(why) = &found {
+            trace(|| format!("no candidate: {why}; {}", describe(list)));
+        }
+        let Ok(c) = found else {
             if self.bg.last.is_some() || self.bg.active {
                 self.bg.reset();
             }
@@ -306,14 +511,15 @@ impl SoftwareBackend {
         };
         let pose = c.pose;
         let same = self.bg.last.is_some_and(|l| l.picture() == pose.picture());
+        let shifted = self.bg.last != Some(pose);
         let (motion, steady) = self.motion.steady();
         let bg = &mut self.bg;
         if !same {
-            // another picture (its texels or its tint changed): drawn in the
-            // frame until it moves again, or the next frame of a motion
+            // another picture (its texels or its tint changed, the next
+            // system's background): drawn in the frame until it moves
+            // again, or shown under the frames of a motion
             bg.moving = 0;
             bg.still = 0;
-            bg.active = false;
             bg.moves = false;
         } else if bg.last != Some(pose) {
             bg.moving += 1;
@@ -330,10 +536,10 @@ impl SoftwareBackend {
         } else {
             bg.moving >= RUN
         };
-        // still, under the frames of a motion that goes on (they repaint
-        // most of the screen, the image with them); once per motion: it
-        // leaves the layer a frame before the motion can end, and that
-        // switch's repaint counts as a large frame of the motion
+        // under the frames of a motion that goes on, still or not (they
+        // repaint most of the screen, the image with them); once per
+        // motion: it leaves the layer a frame before the motion can end,
+        // and that switch's repaint counts as a large frame of the motion
         if !motion {
             bg.spent = false;
         } else if bg.active && !bg.moves && !steady {
@@ -341,12 +547,28 @@ impl SoftwareBackend {
         }
         let still = steady && !bg.spent;
         let on = (moves || still) && self.surface.show_background(&c.quad);
+        // the next system's background, while the carousel brings it: its
+        // picture made ahead, ready when it becomes the larger part
+        if on && let Some(next) = &c.ahead {
+            self.surface.prepare_background(next);
+        }
+        #[cfg(test)]
+        trace(|| {
+            format!(
+                "candidate: moving {} still {} moves {moves} motion {motion} steady {steady} \
+                 spent {} -> {on}; {}",
+                self.bg.moving,
+                self.bg.still,
+                self.bg.spent,
+                describe(list)
+            )
+        });
         if on != self.bg.active {
             log::debug!(
                 "Software renderer: the bottom image {} the FPGA's layer{}",
                 if on { "moves to" } else { "leaves" },
                 if on && !moves {
-                    " (still, under the frames of a motion)"
+                    " (under the frames of a motion)"
                 } else {
                     ""
                 }
@@ -354,8 +576,9 @@ impl SoftwareBackend {
         }
         self.bg.active = on;
         self.bg.moves = on && moves;
+        self.bg.shifted = on && shifted;
         self.bg.bottom = on.then(|| {
-            let cmd = &list.cmds()[0];
+            let cmd = &list.cmds()[c.head];
             let v = list.verts(cmd);
             Bottom {
                 texture: c.quad.texture.clone(),
@@ -366,13 +589,17 @@ impl SoftwareBackend {
                 smooth: cmd.smooth,
             }
         });
-        let (twins, n) = (c.twins, c.n);
-        if on {
-            for &i in &twins[..n] {
-                list.blank(i);
-            }
+        let (head, twins, n) = (c.head, c.twins, c.n);
+        if !on {
+            return 0;
         }
-        usize::from(on)
+        for &i in &twins[..n] {
+            list.blank(i);
+        }
+        if head > 0 {
+            list.blank(head);
+        }
+        usize::from(head == 0)
     }
 
     /// At the start of a frame: whether it is drawn without its bottom
@@ -392,11 +619,12 @@ impl SoftwareBackend {
         true
     }
 
-    /// Whether the bottom image moves in the layer this frame: the
-    /// half-size frames' rule counts the whole screen as moving (not a
+    /// Whether the bottom image moves in the layer this frame (it moves, or
+    /// it moved or changed this frame: a carousel's backgrounds sliding):
+    /// the half-size frames' rule counts the whole screen as moving (not a
     /// still one: the frames' own changes keep or end the motion).
     pub(super) fn background_moves(&self) -> bool {
-        self.bg.active && self.bg.moves
+        self.bg.active && (self.bg.moves || self.bg.shifted)
     }
 
     /// Before the frame on display is read back (`shown`: its list):

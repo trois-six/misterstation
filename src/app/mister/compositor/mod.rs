@@ -44,7 +44,7 @@ mod page;
 mod sprite;
 mod video;
 
-pub use background::{background_possible, show_background};
+pub use background::{background_possible, prepare_background, show_background};
 pub use page::{
     drop_page, page_format, page_free, page_held, page_possible, page_slots, show_camera_page,
     upload_page, write_page_rows,

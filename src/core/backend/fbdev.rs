@@ -1146,6 +1146,11 @@ mod device {
             compositor::show_background(quad)
         }
 
+        /// Its picture uploaded ahead ([`compositor::prepare_background`]).
+        fn prepare_background(&mut self, quad: &crate::core::renderer::BackgroundQuad<'_>) {
+            compositor::prepare_background(quad);
+        }
+
         /// With two pages, the screen the whole framebuffer and the video
         /// layer free ([`compositor::page_possible`]).
         fn page_layer(&self) -> bool {

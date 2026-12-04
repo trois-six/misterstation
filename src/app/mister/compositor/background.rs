@@ -24,6 +24,11 @@
 //!   pages (the menu core, the layouts they allow), no video playing (a
 //!   view with a video keeps its background in the frame), a framebuffer
 //!   that keeps the renderer's alpha, no rotation, no screen effect.
+//! * **Ahead** ([`prepare_background`]): the picture of the next
+//!   system's background while Batocera's carousel brings it (a new
+//!   picture every step of a held carousel) is uploaded into the other
+//!   buffer while the frames show the current one, so that it is ready
+//!   when it becomes the larger part of the screen.
 //! * **Per frame**: the renderer gives the quad ([`show_background`]);
 //!   the table at the end of the frame shows it (the UI premultiplied),
 //!   in the same table as the frame's page, so both change on the same
@@ -143,6 +148,20 @@ fn shows_buf0(d: &Descriptor) -> bool {
 /// upload starts here when none runs), or when it cannot be.
 #[must_use]
 pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
+    picture(quad, true)
+}
+
+/// The picture of `quad` is made ahead for a later frame (the next
+/// system's background while Batocera's carousel brings it): an upload
+/// starts when none runs, into a buffer neither the last table nor this
+/// frame shows. Shows nothing.
+pub fn prepare_background(quad: &BackgroundQuad<'_>) {
+    let _ = picture(quad, false);
+}
+
+/// [`show_background`] (`show`) or [`prepare_background`]: whether the
+/// picture is ready.
+fn picture(quad: &BackgroundQuad<'_>, show: bool) -> bool {
     let Some(c) = current() else {
         return false;
     };
@@ -161,6 +180,9 @@ pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
     let mut st = lock(&c.state);
     finish_upload(&mut st.bg);
     if let Some(slot) = st.bg.pictures.iter().position(|p| *p == Some(key)) {
+        if !show {
+            return true;
+        }
         st.bg.placement = Some((
             slot,
             Placement {
@@ -196,13 +218,15 @@ pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
         return false;
     }
     // the buffer the core does not read: not in the last table, which the
-    // core applied (an empty one first)
+    // core applied (an empty one first), nor the one this frame shows (a
+    // picture made ahead)
     let shown = st
         .published
         .filter(|p| p.video.enable)
         .map(|p| p.video.base_y);
+    let now = st.bg.placement.map(|(slot, ..)| slot);
     let Some(slot) = (0..SLOTS)
-        .filter(|&s| shown != Some(slot_base(s)))
+        .filter(|&s| shown != Some(slot_base(s)) && now != Some(s))
         .min_by_key(|&s| st.bg.pictures[s].is_some())
     else {
         return false;

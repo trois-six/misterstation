@@ -90,6 +90,7 @@ BENCHES = [
     ("half/carbon slide", "bench_half_carbon_slide", {}),
     ("half/carbon slide, margin", "bench_half_carbon_slide_margin", {}),
     ("half/batocera slide", "bench_half_batocera_slide", {}),
+    ("half/batocera slide, layer", "bench_half_batocera_slide_layer", {}),
     ("half/batocera static", "bench_half_batocera_static", {}),
     ("half/batocera static, layer", "bench_half_batocera_static", {"BENCH_BACKGROUND": "1"}),
     ("half/art-book slide", "bench_half_art_book_slide", {}),

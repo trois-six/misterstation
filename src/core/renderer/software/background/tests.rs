@@ -24,9 +24,12 @@ struct Shown {
     frame: Vec<u32>,
     /// The quads the layer showed, one per frame asked.
     quads: Vec<([f32; 4], [f32; 4], Rect, u8)>,
-    /// Their tints.
+    /// Their tints and textures.
     tints: Vec<u32>,
+    textures: Vec<u64>,
     asked: u32,
+    /// The textures of the pictures made ahead.
+    prepared: Vec<u64>,
     /// The half-size frame (the presented rectangles copied), and how
     /// many were shown.
     half: Vec<u32>,
@@ -110,12 +113,17 @@ impl Surface for Screen {
         self.layer
     }
 
+    fn prepare_background(&mut self, quad: &BackgroundQuad<'_>) {
+        self.shown.borrow_mut().prepared.push(quad.texture.id());
+    }
+
     fn show_background(&mut self, quad: &BackgroundQuad<'_>) -> bool {
         let mut s = self.shown.borrow_mut();
         s.asked += 1;
         if self.accept {
             s.quads.push((quad.rect, quad.tex, quad.clip, quad.alpha));
             s.tints.push(quad.tint);
+            s.textures.push(quad.texture.id());
         }
         self.accept
     }
@@ -1004,13 +1012,16 @@ fn a_menu_or_a_capture_draws_the_still_background_back() {
 }
 
 #[test]
-fn only_the_same_image_beside_it_goes_with_the_bottom_image() {
+fn the_larger_bottom_image_goes_to_the_layer_with_its_copies_beside_it() {
     let mut rng = Rng(0xBAC6_0024);
     let t = SlideTextures::new(&mut rng);
     let other = texture(&mut rng, 120, 80, true, true);
     let part = |x: i32, w: i32| Rect::new(x, 0, w, H);
-    let twins = |cmds: &[DrawCmd]| {
-        candidate(&DisplayList::from_cmds(cmds), W, H).map(|c| (c.twins[..c.n].to_vec(), c.clip))
+    // (the command shown, its copies, where, whether a picture is made
+    // ahead)
+    let chosen = |cmds: &[DrawCmd]| {
+        candidate(&DisplayList::from_cmds(cmds), W, H)
+            .map(|c| (c.head, c.twins[..c.n].to_vec(), c.clip, c.ahead.is_some()))
     };
     let first = tinted_background(&t.background, part(0, 40));
     let second = tinted_background(&t.background, part(40, W - 40));
@@ -1021,36 +1032,289 @@ fn only_the_same_image_beside_it_goes_with_the_bottom_image() {
         None,
         part(0, 40),
     );
-    // beside it, nothing drawn there before it: taken, one picture
+    // the same quad beside it, nothing drawn there before it: one picture
     assert_eq!(
-        twins(&[first.clone(), between.clone(), second.clone()]),
-        Some((vec![2], SCREEN))
+        chosen(&[first.clone(), between.clone(), second.clone()]),
+        Some((0, vec![2], SCREEN, false))
     );
     // something drawn where it goes before it: left in the frame (the
     // first part alone is less than half the screen: no layer)
-    let mut wide = between.clone();
-    wide.clip = SCREEN;
-    wide.bounds = Rect::new(1, 1, 60, 30);
-    assert_eq!(twins(&[first.clone(), wide, second.clone()]), None);
-    // not beside it (a gap), another image, another tint: left in the frame
+    let wide = quad([2.0, 2.0, 60.0, 30.0], WHOLE, 0xFFFF_FF80, None, SCREEN);
+    assert_eq!(chosen(&[first.clone(), wide, second.clone()]), None);
+    // not beside it (a gap), elsewhere, of another color or texture: the
+    // larger one alone, another picture made ahead
     let gap = tinted_background(&t.background, part(41, W - 41));
-    assert_eq!(twins(&[first.clone(), gap]), None);
+    assert_eq!(
+        chosen(&[first.clone(), gap]),
+        Some((1, vec![], part(41, W - 41), false))
+    );
     let mut moved = second.clone();
     moved.verts[0].pos.x += 1.0;
     moved.verts[1].pos.x += 1.0;
-    assert_eq!(twins(&[first.clone(), moved]), None);
+    assert_eq!(
+        chosen(&[first.clone(), moved]),
+        Some((1, vec![], part(40, W - 40), false))
+    );
     let mut repainted = second.clone();
     repainted.verts.iter_mut().for_each(|v| v.col = 0xFFFF_FFFF);
-    assert_eq!(twins(&[first.clone(), repainted]), None);
+    assert_eq!(
+        chosen(&[first.clone(), repainted]),
+        Some((1, vec![], part(40, W - 40), true))
+    );
     let mut swapped = second.clone();
     swapped.texture = Some(other.clone());
-    assert_eq!(twins(&[first.clone(), swapped]), None);
-    // the first part alone over half the screen: taken without its twins
+    assert_eq!(
+        chosen(&[first.clone(), swapped.clone()]),
+        Some((1, vec![], part(40, W - 40), true))
+    );
+    // the first one when it is the larger
     let big = tinted_background(&t.background, part(0, 60));
-    let rest = tinted_background(&t.background, part(61, W - 61));
-    assert_eq!(twins(&[big, rest]), Some((vec![], part(0, 60))));
+    let mut rest = tinted_background(&other, part(60, W - 60));
+    rest.tex_version = other.version();
+    assert_eq!(
+        chosen(&[big.clone(), rest]),
+        Some((0, vec![], part(0, 60), true))
+    );
+    // after a command drawing where it goes: not a bottom image
+    let under = quad(
+        [50.0, 2.0, 60.0, 12.0],
+        WHOLE,
+        0xFFFF_FF80,
+        None,
+        part(40, W - 40),
+    );
+    assert_eq!(
+        chosen(&[first.clone(), under, swapped]),
+        None,
+        "the first part alone is less than half the screen"
+    );
     // a vertical slide: parts one over the other
     let top = tinted_background(&t.background, Rect::new(0, 0, W, 20));
     let bottom = tinted_background(&t.background, Rect::new(0, 20, W, H - 20));
-    assert_eq!(twins(&[top, bottom]), Some((vec![1], SCREEN)));
+    assert_eq!(chosen(&[top, bottom]), Some((0, vec![1], SCREEN, false)));
+}
+
+/// carbon-batocera's system view with its default subsets (`systembackground`
+/// "consoles": `bg.png` hidden), while its carousel slides: each system's
+/// own background (`backgroundMachines`, an opaque picture of the console,
+/// white) translated with its system, clipped to its part of the screen,
+/// the static `backfade.png` (with alpha) over the whole screen, the
+/// logos; `cam` in hundredths of a system.
+fn machines(
+    backgrounds: &[TextureRef],
+    fade: &TextureRef,
+    logos: &TextureRef,
+    cam: i32,
+) -> DisplayList {
+    let mut cmds = Vec::new();
+    for i in [cam.div_euclid(100), cam.div_euclid(100) + 1] {
+        let at = ((i * 100 - cam) * W).div_euclid(100);
+        let clip = Rect::new(at, 0, W, H).intersect(&SCREEN);
+        if clip.is_empty() {
+            continue;
+        }
+        #[allow(clippy::cast_precision_loss)] // (a few pixels)
+        let x = at as f32;
+        let tex = &backgrounds[i.rem_euclid(3) as usize];
+        cmds.push(quad(
+            [x, 0.0, x + WF, HF],
+            [0.0, 1.0, 1.0, 0.0],
+            0xFFFF_FFFF,
+            Some(tex),
+            clip,
+        ));
+    }
+    cmds.push(quad(
+        [0.0, 0.0, WF, HF],
+        WHOLE,
+        0xFFFF_FFFF,
+        Some(fade),
+        SCREEN,
+    ));
+    #[allow(clippy::cast_precision_loss)] // (a few pixels)
+    let logos_at = -(cam as f32) * 0.4;
+    cmds.push(quad(
+        [logos_at, 20.0, logos_at + 192.0, 44.0],
+        WHOLE,
+        0xFFFF_FFFF,
+        Some(logos),
+        SCREEN,
+    ));
+    DisplayList::from_cmds(&cmds)
+}
+
+#[test]
+fn a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first() {
+    let mut rng = Rng(0xBAC6_0025);
+    let backgrounds: Vec<TextureRef> = (0..3)
+        .map(|_| texture(&mut rng, 64, 36, true, true))
+        .collect();
+    let fade = texture(&mut rng, W as u32, H as u32, false, true);
+    let logos = texture(&mut rng, 80, 40, false, true);
+    let screen = Screen::new(true, true).with_half();
+    let mut b = backend(&screen);
+    let reference = Screen::new(false, false).with_half();
+    let mut r = backend(&reference);
+    let alone = Screen::new(false, false).with_half();
+    let mut u = backend(&alone);
+    let (mut prev, mut rprev, mut uprev) =
+        (DisplayList::new(), DisplayList::new(), DisplayList::new());
+    // at rest, two steps of a held carousel, at rest again
+    let cams: Vec<i32> = [0, 0]
+        .into_iter()
+        .chain((1..=16).map(|i| i * 12))
+        .chain(std::iter::repeat_n(192, 8))
+        .collect();
+    let (mut taken, mut composed) = (0, 0);
+    TRACE.set(Some(Vec::new()));
+    for (i, &cam) in cams.iter().enumerate() {
+        let list = machines(&backgrounds, &fade, &logos, cam);
+        prev = frame(&mut b, &list, &prev, true);
+        for l in TRACE.with_borrow_mut(|t| std::mem::take(t.as_mut().unwrap())) {
+            println!("frame {i}: {l}");
+        }
+        r.render_list(&list, &rprev, false);
+        rprev = list.copy();
+        // the layer's picture alone (the larger part), under a quad of
+        // nothing that moves: the motion's half-size frames too
+        let larger = candidate(&list, W, H).map(|c| c.head);
+        let mut cmds = Vec::new();
+        if let Some(h) = larger.filter(|_| b.bg.active) {
+            let shown = screen.shown.borrow();
+            let (_, _, clip, _) = *shown.quads.last().unwrap();
+            let mut c = list.to_draw_cmds()[h].clone();
+            c.clip = clip;
+            c.bounds = c.bounds.intersect(&clip);
+            cmds.push(c);
+        }
+        #[allow(clippy::cast_precision_loss)] // (a few frames)
+        cmds.push(quad(
+            [i as f32, 0.0, i as f32 + WF, HF],
+            WHOLE,
+            0,
+            None,
+            SCREEN,
+        ));
+        let alone_list = DisplayList::from_cmds(&cmds);
+        u.render_list(&alone_list, &uprev, true);
+        uprev = alone_list;
+        if !b.bg.active {
+            continue;
+        }
+        taken += 1;
+        // the layer shows the larger part, the head of the frame or not
+        assert_eq!(prev.len(), list.len() - usize::from(larger == Some(0)));
+        if b.half_frames_shown().1 && r.half_frames_shown().1 {
+            let (s, a, w) = (
+                screen.shown.borrow(),
+                alone.shown.borrow(),
+                reference.shown.borrow(),
+            );
+            let worst_diff = (0..s.half.len())
+                .map(|p| worst(compose(s.half[p], a.half[p]), w.half[p]))
+                .max()
+                .unwrap_or(0);
+            assert!(worst_diff <= 3, "frame {i}: worst difference {worst_diff}");
+            composed += 1;
+        }
+    }
+    assert!(taken >= 12, "{taken} frames over the layer");
+    assert!(composed >= 8, "{composed} frames composed");
+    {
+        let s = screen.shown.borrow();
+        // each system's picture in turn; the next one made ahead
+        let ids: Vec<u64> = backgrounds.iter().map(|t| t.id()).collect();
+        assert!(
+            ids.iter().all(|id| s.textures.contains(id)),
+            "every system's picture shown"
+        );
+        assert!(
+            s.prepared.iter().any(|id| *id == ids[1]),
+            "the next picture made ahead"
+        );
+        assert!(s.tints.iter().all(|&k| k == 0xFF_FFFF));
+    }
+    // the frame that ends the motion is the full-size frame, exact
+    assert!(!b.bg.active && !b.half_frames_shown().1);
+    let still = machines(&backgrounds, &fade, &logos, 192);
+    let exact = crate::core::renderer::software::rasterize(&still, W, H);
+    assert!(b.frame() == exact.as_slice(), "the last frame");
+    assert!(screen.shown.borrow().frame == exact, "the frame presented");
+}
+
+/// A probe of a real theme on this machine (not in the repository): the
+/// theme set at `MISTERSTATION_PROBE_THEME` (a folder holding the set,
+/// e.g. carbon-batocera) drives the system view at 1920x1080 over a
+/// software renderer whose surface has the layer and half-size frames,
+/// Right held; prints what `background` decided at each frame.
+#[test]
+#[ignore = "probe: needs a theme set on this machine"]
+fn probe_a_real_themes_system_view() {
+    use crate::app::views::system_view::SystemView;
+    use crate::app::views::view_controller::test_util::{key, keyboard, load_systems, setup};
+    use crate::core::gui_component::GuiComponent as _;
+    use crate::core::math::Transform;
+    use crate::core::renderer;
+    let Some(theme) = std::env::var_os("MISTERSTATION_PROBE_THEME") else {
+        eprintln!("SKIPPED probe_a_real_themes_system_view: MISTERSTATION_PROBE_THEME unset");
+        return;
+    };
+    let theme = std::path::PathBuf::from(theme);
+    let env = setup();
+    let home = crate::core::utils::file_system_util::get_home_path();
+    let themes = format!("{home}/.emulationstation/themes");
+    std::fs::create_dir_all(&themes).unwrap();
+    let name = theme.file_name().unwrap().to_str().unwrap().to_owned();
+    std::os::unix::fs::symlink(&theme, format!("{themes}/{name}")).unwrap();
+    crate::core::settings::set_string("ThemeSet", &name);
+    let (w, h) = (1920, 1080);
+    let screen = Screen::new(true, true).with_half();
+    renderer::init(
+        renderer::Geometry {
+            window_width: w,
+            window_height: h,
+            screen_width: w,
+            screen_height: h,
+            ..Default::default()
+        },
+        Box::new(SoftwareBackend::new(w, h, Box::new(screen.clone()))),
+    );
+    let systems: Vec<(&str, &str)> = ["snes", "nes", "megadrive", "psx", "arcade", "gb"]
+        .iter()
+        .map(|s| (*s, ""))
+        .collect();
+    for (s, _) in &systems {
+        env.write(&format!("{s}/a.nes"), "");
+    }
+    load_systems(&env, &systems);
+    let mut v = SystemView::new();
+    v.on_show();
+    TRACE.set(Some(Vec::new()));
+    let config = keyboard();
+    let frames: usize = std::env::var("PROBE_FRAMES")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(40);
+    for i in 0..frames {
+        if i == 4 {
+            v.input(&config, key("right", 1));
+        }
+        v.update(50);
+        renderer::allow_background_layer(true);
+        v.render(&Transform::IDENTITY);
+        renderer::swap_buffers();
+        let lines = TRACE.with_borrow_mut(|t| std::mem::take(t.as_mut().unwrap()));
+        for l in lines {
+            println!("frame {i}: {l}");
+        }
+        let s = screen.shown.borrow();
+        println!(
+            "frame {i}: asked {} halves {} prepared {}",
+            s.asked,
+            s.halves,
+            s.prepared.len()
+        );
+    }
+    TRACE.set(None);
+    drop(renderer::deinit());
 }
