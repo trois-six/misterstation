@@ -1499,6 +1499,7 @@ fn bench_half_hypermax() {
         backend.box_cache().switch_off();
     }
     backend.bg.active = layer;
+    backend.bg.moves = layer;
     // the first frame is full-size (the second large frame starts the
     // motion), the next ones half-size
     let moment = |i: usize| &lists[i % lists.len()];

@@ -40,6 +40,7 @@ fn quad(texture: &TextureRef, alpha: u8) -> BackgroundQuad<'_> {
         tex: [0.0, 0.0, 1.0, 1.0],
         clip: Rect::new(0, 0, 960, 540),
         alpha,
+        tint: WHITE,
     }
 }
 
@@ -223,5 +224,99 @@ fn an_images_texels_are_uploaded_top_row_first() {
     );
     // the same texels the other way are another picture
     assert!(!show_background(&quad(&tex, 255)));
+    release();
+}
+
+#[test]
+fn a_tinted_picture_is_the_texels_modulated_and_another_picture() {
+    let (tmp, mut file) = dev_mem();
+    core(tmp.path(), &mut file);
+    // left half white, right half a grey-blue
+    let tex = texture(32, 16, |x, _| if x < 16 { 0xFF_FFFF } else { 0x40_80C0 });
+    let q = BackgroundQuad {
+        tint: 0x80_C0FF,
+        ..quad(&tex, 255)
+    };
+    assert!(shown(&mut file, &q));
+    let c = current().unwrap();
+    let slot = lock(&c.state)
+        .bg
+        .pictures
+        .iter()
+        .position(Option::is_some)
+        .unwrap();
+    let base = slot_base(slot);
+    let layout = PlaneLayout::new(32, 16);
+    // the renderer's modulation of each channel
+    let m = |c: u32, k: u32| i32::try_from(mul255(c, k)).unwrap();
+    let left = yuv(m(0xFF, 0x80), m(0xFF, 0xC0), m(0xFF, 0xFF));
+    let right = yuv(m(0x40, 0x80), m(0x80, 0xC0), m(0xC0, 0xFF));
+    let y = bytes(&mut file, base, 32);
+    assert_eq!((y[0], y[31]), (left[0], right[0]));
+    let u = bytes(&mut file, base + layout.off_u, 16);
+    let v = bytes(&mut file, base + layout.off_v, 16);
+    assert_eq!((u[0], v[0]), (left[1], left[2]));
+    assert_eq!((u[15], v[15]), (right[1], right[2]));
+    // white leaves the texels as they are
+    let mut texels = vec![0xFF12_3456, 0x0089_ABCD];
+    super::tint(&mut texels, WHITE);
+    assert_eq!(texels, [0xFF12_3456, 0x0089_ABCD]);
+    super::tint(&mut texels, 0x00_80FF);
+    assert_eq!(
+        texels,
+        [
+            0xFF00_0000 | mul255(0x34, 0x80) << 8 | 0x56,
+            mul255(0xAB, 0x80) << 8 | 0xCD
+        ]
+    );
+    // the same texels untinted are another picture
+    assert!(!show_background(&quad(&tex, 255)));
+    release();
+}
+
+/// The texel position (texel centres at integers) output pixel `x` of a
+/// layer's table samples along an axis.
+fn sampled(offs: i32, step: u32, x: u32) -> f64 {
+    (f64::from(offs) + f64::from(x) * f64::from(step)) / 65536.0
+}
+
+#[test]
+fn a_scaled_cropped_picture_shows_the_part_the_frame_shows() {
+    let (tmp, mut file) = dev_mem();
+    core(tmp.path(), &mut file);
+    // carbon-batocera's background: `<scale>1.10</scale>` from the
+    // screen's corner (the quad 10 % larger than the 960x540 screen,
+    // shown 2x), here also with its top rows cropped away (`v` from 0.05)
+    let tex = texture(128, 72, |x, y| x << 16 | y);
+    let rect = [0.0, 0.0, 960.0 * 1.1, 540.0 * 1.1];
+    let q = BackgroundQuad {
+        rect,
+        tex: [0.0, 0.05, 1.0, 1.0],
+        tint: 0x30_60C0,
+        ..quad(&tex, 255)
+    };
+    assert!(shown(&mut file, &q));
+    super::super::frame_end();
+    let (desc, _) = table(&mut file);
+    let l = desc.video;
+    assert!(l.enable);
+    // the whole output: what lies past the screen is not shown
+    assert_eq!((l.dst_x, l.dst_y, l.dst_w, l.dst_h), (0, 0, 1920, 1080));
+    // each output pixel's centre samples the texel the frame samples
+    // there: the screen point (x + 0.5) / 2, the texel `u * 128 - 0.5`
+    for x in [0, 1, 960, 1919] {
+        let at = (f64::from(x) + 0.5) / 2.0;
+        let want = at / f64::from(rect[2]) * 128.0 - 0.5;
+        let got = sampled(l.offs_x, l.step_x, x);
+        assert!((got - want).abs() < 0.01, "column {x}: {got} for {want}");
+    }
+    for y in [0, 539, 1079] {
+        let at = (f64::from(y) + 0.5) / 2.0;
+        let want = (0.05 + at / f64::from(rect[3]) * 0.95) * 72.0 - 0.5;
+        let got = sampled(l.offs_y, l.step_y, y);
+        assert!((got - want).abs() < 0.01, "row {y}: {got} for {want}");
+    }
+    // (the last column samples 1 / 1.1 of the picture's width)
+    assert!(sampled(l.offs_x, l.step_x, 1919) < 128.0 / 1.1);
     release();
 }

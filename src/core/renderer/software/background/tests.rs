@@ -24,7 +24,13 @@ struct Shown {
     frame: Vec<u32>,
     /// The quads the layer showed, one per frame asked.
     quads: Vec<([f32; 4], [f32; 4], Rect, u8)>,
+    /// Their tints.
+    tints: Vec<u32>,
     asked: u32,
+    /// The half-size frame (the presented rectangles copied), and how
+    /// many were shown.
+    half: Vec<u32>,
+    halves: u32,
 }
 
 /// A surface with a layer under the frame (`layer`) that takes the
@@ -34,6 +40,8 @@ struct Screen {
     shown: Rc<RefCell<Shown>>,
     layer: bool,
     accept: bool,
+    /// Shows half-size motion frames (`half`).
+    half: bool,
 }
 
 impl Screen {
@@ -42,7 +50,14 @@ impl Screen {
             shown: Rc::default(),
             layer,
             accept,
+            half: false,
         }
+    }
+
+    /// A surface that also shows half-size motion frames.
+    fn with_half(mut self) -> Self {
+        self.half = true;
+        self
     }
 }
 
@@ -63,6 +78,34 @@ impl Surface for Screen {
         }
     }
 
+    fn half_frames(&self) -> bool {
+        self.half
+    }
+
+    fn present_half(
+        &mut self,
+        frame: &[u32],
+        width: i32,
+        _: i32,
+        rects: &[Rect],
+        _: crate::core::renderer::HalfPlace,
+    ) -> bool {
+        if !self.half {
+            return false;
+        }
+        let mut s = self.shown.borrow_mut();
+        s.half.resize(frame.len(), 0);
+        for r in rects {
+            for y in r.y..r.y + r.h {
+                let at = |x: i32| usize::try_from(y * width + x).expect("on the screen");
+                let (a, b) = (at(r.x), at(r.x + r.w));
+                s.half[a..b].copy_from_slice(&frame[a..b]);
+            }
+        }
+        s.halves += 1;
+        true
+    }
+
     fn background_layer(&self) -> bool {
         self.layer
     }
@@ -72,6 +115,7 @@ impl Surface for Screen {
         s.asked += 1;
         if self.accept {
             s.quads.push((quad.rect, quad.tex, quad.clip, quad.alpha));
+            s.tints.push(quad.tint);
         }
         self.accept
     }
@@ -411,7 +455,7 @@ fn frame(
 ) -> DisplayList {
     let mut list = DisplayList::from_cmds(&list.to_draw_cmds());
     list.frame_border = None;
-    let n = b.background_head(&list, allowed);
+    let n = b.background_head(&mut list, allowed);
     list.drop_head(n);
     b.render_list(&list, prev, false);
     list
@@ -591,14 +635,15 @@ fn only_a_plain_bottom_image_is_taken() {
     )]);
     let c = candidate(&crop, W, H).expect("a cropped image");
     assert!((c.quad.tex[1] - 0.1).abs() < 1e-6 && (c.quad.tex[3] - 1.0).abs() < 1e-6);
-    // tinted, texels with alpha, untextured, mirrored, tiled, small
-    assert!(!ok(vec![quad(
-        full,
-        WHOLE,
-        0xFF80_80FF,
-        Some(&tex),
-        SCREEN
-    )]));
+    // tinted: baked into the picture
+    let tinted = DisplayList::from_cmds(&[quad(full, WHOLE, 0xFF80_80C0, Some(&tex), SCREEN)]);
+    let c = candidate(&tinted, W, H).expect("tinted");
+    assert_eq!((c.quad.tint, c.quad.alpha), (0xFF_8080, 0xC0));
+    // of two colors
+    let mut two = quad(full, WHOLE, 0xFFFF_FFFF, Some(&tex), SCREEN);
+    two.verts[3].col = 0xFF80_80FF;
+    assert!(!ok(vec![two]));
+    // texels with alpha, untextured, mirrored, tiled, small
     assert!(!ok(vec![quad(
         full,
         WHOLE,
@@ -715,7 +760,7 @@ fn inside_a_margin_the_layer_shows_the_image_where_the_frame_does() {
     for s in [1.0, 1.01, 1.02, 1.03] {
         let mut list = record_with_border(&scene(&mut rng, &tex, &over, s), W, H, border);
         let recorded = list.len();
-        let bottom = b.background_head(&list, true);
+        let bottom = b.background_head(&mut list, true);
         list.drop_head(bottom);
         assert_eq!(list.len(), recorded - bottom);
         assert_eq!(list.layout().map(|l| l.list.len()), Some(list.len()));
@@ -736,4 +781,276 @@ fn inside_a_margin_the_layer_shows_the_image_where_the_frame_does() {
     }
     assert_eq!(clip.intersect(&v.rect), clip);
     assert!(!clip.is_empty());
+}
+
+/// carbon-batocera's tint of its background (`${backgroundColor}`).
+const TINT: u32 = 0x4080_C0FF;
+
+/// carbon-batocera's background: an image (its texels bottom row first)
+/// at 1.10 from the screen's corner, larger than the screen, tinted,
+/// clipped to `clip`.
+fn tinted_background(tex: &TextureRef, clip: Rect) -> DrawCmd {
+    quad(
+        [0.0, 0.0, WF * 1.1, HF * 1.1],
+        [0.0, 1.0, 1.0, 0.0],
+        TINT,
+        Some(tex),
+        clip,
+    )
+}
+
+/// The textures of [`slide`]: the background, an overlay, the logos.
+struct SlideTextures {
+    background: TextureRef,
+    overlay: TextureRef,
+    logos: TextureRef,
+}
+
+impl SlideTextures {
+    fn new(rng: &mut Rng) -> Self {
+        Self {
+            background: texture(rng, 120, 80, true, true),
+            overlay: texture(rng, 40, 30, false, true),
+            logos: texture(rng, 80, 40, false, true),
+        }
+    }
+}
+
+/// carbon-batocera's system view while its carousel slides: the system on
+/// the right `edge` pixels from the screen's left (the screen's width:
+/// one system), each system's still background (Batocera's `static`
+/// extra) clipped to its part of the screen, an overlay in each part, the
+/// logos (a strip wider than the screen) `logos` pixels along, a bar
+/// over the screen's bottom.
+fn slide(t: &SlideTextures, edge: i32, logos: f32) -> DisplayList {
+    let left = Rect::new(0, 0, edge, H);
+    let right = Rect::new(edge, 0, W - edge, H);
+    let mut cmds = Vec::new();
+    for (part, at) in [(left, edge - W), (right, edge)] {
+        if part.is_empty() {
+            continue;
+        }
+        #[allow(clippy::cast_precision_loss)] // (a few pixels)
+        let x = at as f32;
+        cmds.push(tinted_background(&t.background, part));
+        cmds.push(quad(
+            [x + 20.0, 10.0, x + 60.0, 40.0],
+            WHOLE,
+            0xFFFF_FFC0,
+            Some(&t.overlay),
+            part,
+        ));
+    }
+    cmds.push(quad(
+        [logos, 12.0, logos + 192.0, 52.0],
+        WHOLE,
+        0xFFFF_FFFF,
+        Some(&t.logos),
+        SCREEN,
+    ));
+    cmds.push(quad([0.0, 56.0, WF, HF], WHOLE, 0x1020_30C0, None, SCREEN));
+    DisplayList::from_cmds(&cmds)
+}
+
+/// The layer's background alone, under a full-screen quad of nothing
+/// that moves (`at`) so that its frames are the motion's half-size ones
+/// too.
+fn background_alone(t: &SlideTextures, at: f32) -> DisplayList {
+    DisplayList::from_cmds(&[
+        tinted_background(&t.background, SCREEN),
+        quad([at, 0.0, at + WF, HF], WHOLE, 0, None, SCREEN),
+    ])
+}
+
+/// The slide's frames: two still, `moving` frames sliding, then still
+/// ones until the motion ends; `(edge, logos)` of each.
+fn slide_frames(moving: i32) -> Vec<(i32, f32)> {
+    let still = |n: usize| std::iter::repeat_n((70, 0.0), n);
+    still(2)
+        .chain((1..=moving).map(|i| {
+            #[allow(clippy::cast_precision_loss)] // (a few frames)
+            (70 - 3 * i, -9.0 * i as f32)
+        }))
+        .chain(std::iter::repeat_n(
+            (70 - 3 * moving, -9.0 * moving as f32),
+            8,
+        ))
+        .collect()
+}
+
+#[test]
+fn a_still_tinted_background_goes_to_the_layer_under_a_motion() {
+    let mut rng = Rng(0xBAC6_0021);
+    let t = SlideTextures::new(&mut rng);
+    let screen = Screen::new(true, true).with_half();
+    let mut b = backend(&screen);
+    // the same frames without a layer, and the layer's picture alone
+    let reference = Screen::new(false, false).with_half();
+    let mut r = backend(&reference);
+    let alone = Screen::new(false, false).with_half();
+    let mut u = backend(&alone);
+    let (mut prev, mut rprev, mut uprev) =
+        (DisplayList::new(), DisplayList::new(), DisplayList::new());
+    let frames = slide_frames(10);
+    let mut taken = Vec::new();
+    let mut composed = 0;
+    for (i, &(edge, logos)) in frames.iter().enumerate() {
+        let list = slide(&t, edge, logos);
+        let recorded = list.len();
+        prev = frame(&mut b, &list, &prev, true);
+        taken.push(b.bg.active);
+        if b.bg.active {
+            // the layer took the first part, its twin blanked
+            assert_eq!(prev.len(), recorded - 1);
+            assert!(prev.cmds().iter().filter(|c| c.clip.is_empty()).count() <= 1);
+        }
+        r.render_list(&list, &rprev, false);
+        rprev = list;
+        #[allow(clippy::cast_precision_loss)] // (a few frames)
+        let alone_list = background_alone(&t, i as f32);
+        u.render_list(&alone_list, &uprev, false);
+        uprev = alone_list;
+        // a half-size frame drawn without the background, composed over
+        // the background drawn alone at half the size as the core
+        // composes the layer: the frame drawn with it, within rounding
+        if b.bg.active && b.half_frames_shown().1 && r.half_frames_shown().1 {
+            let (s, a, w) = (
+                screen.shown.borrow(),
+                alone.shown.borrow(),
+                reference.shown.borrow(),
+            );
+            let (ui, under, want) = (&s.half, &a.half, &w.half);
+            assert_eq!(ui.len(), want.len());
+            let worst_diff = (0..ui.len())
+                .map(|p| worst(compose(ui[p], under[p]), want[p]))
+                .max()
+                .unwrap_or(0);
+            assert!(worst_diff <= 3, "frame {i}: worst difference {worst_diff}");
+            composed += 1;
+        }
+    }
+    // still: drawn; the motion starts at the first sliding frame (2: the
+    // first frame, drawn whole, was a large one), the layer takes the
+    // image from the next one, gives it back a frame before the motion
+    // could end (after two calm frames: 14), and the motion ends three
+    // calm frames later
+    let want: Vec<bool> = (0..frames.len()).map(|i| (3..14).contains(&i)).collect();
+    assert_eq!(taken, want);
+    assert!(composed >= 8, "{composed} frames composed");
+    // the picture: tinted, the whole screen (the two parts' clips)
+    {
+        let s = screen.shown.borrow();
+        assert!(s.tints.iter().all(|&k| k == TINT >> 8));
+        assert!(s.quads.iter().all(|q| q.2 == SCREEN && q.3 == 0xFF));
+        assert_eq!(s.quads[0].0, [0.0, 0.0, WF * 1.1, HF * 1.1]);
+        assert_eq!(s.quads[0].1, WHOLE);
+    }
+    // the frame that ends the motion is the full-size frame, exact
+    assert!(!b.half_frames_shown().1 && !r.half_frames_shown().1);
+    let still = slide(&t, frames[frames.len() - 1].0, frames[frames.len() - 1].1);
+    let exact = crate::core::renderer::software::rasterize(&still, W, H);
+    assert!(b.frame() == exact.as_slice(), "the last frame");
+    assert!(screen.shown.borrow().frame == exact, "the frame presented");
+    assert_eq!(b.frame(), r.frame());
+}
+
+#[test]
+fn a_still_background_stays_in_still_frames_and_without_half_frames() {
+    let mut rng = Rng(0xBAC6_0022);
+    let t = SlideTextures::new(&mut rng);
+    // no half-size frames on this surface: no motion, the image drawn
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let reference = Screen::new(false, false);
+    let mut r = backend(&reference);
+    let (mut prev, mut rprev) = (DisplayList::new(), DisplayList::new());
+    for &(edge, logos) in &slide_frames(10) {
+        let list = slide(&t, edge, logos);
+        prev = frame(&mut b, &list, &prev, true);
+        r.render_list(&list, &rprev, false);
+        rprev = list;
+        assert!(!b.bg.active);
+        assert_eq!(b.frame(), r.frame());
+    }
+    assert_eq!(screen.shown.borrow().asked, 0);
+}
+
+#[test]
+fn a_menu_or_a_capture_draws_the_still_background_back() {
+    let mut rng = Rng(0xBAC6_0023);
+    let t = SlideTextures::new(&mut rng);
+    let screen = Screen::new(true, true).with_half();
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    let frames = slide_frames(10);
+    let mut list = DisplayList::new();
+    for &(edge, logos) in &frames[..7] {
+        list = slide(&t, edge, logos);
+        prev = frame(&mut b, &list, &prev, true);
+    }
+    assert!(b.bg.active);
+    // a capture: the frame on display with its background, the twin's
+    // part drawn by the first command's quad, bit for bit
+    let exact = crate::core::renderer::software::rasterize(&list, W, H);
+    for _ in 0..2 {
+        let mut got = Vec::new();
+        assert!(b.capture_shown(&prev, &mut |px, _, _| got = px.to_vec()));
+        assert!(got == exact, "the capture");
+    }
+    // a menu opens: drawn in the frame at once
+    let (edge, logos) = frames[7];
+    frame(&mut b, &slide(&t, edge, logos), &prev, false);
+    assert!(!b.bg.active);
+}
+
+#[test]
+fn only_the_same_image_beside_it_goes_with_the_bottom_image() {
+    let mut rng = Rng(0xBAC6_0024);
+    let t = SlideTextures::new(&mut rng);
+    let other = texture(&mut rng, 120, 80, true, true);
+    let part = |x: i32, w: i32| Rect::new(x, 0, w, H);
+    let twins = |cmds: &[DrawCmd]| {
+        candidate(&DisplayList::from_cmds(cmds), W, H).map(|c| (c.twins[..c.n].to_vec(), c.clip))
+    };
+    let first = tinted_background(&t.background, part(0, 40));
+    let second = tinted_background(&t.background, part(40, W - 40));
+    let between = quad(
+        [2.0, 2.0, 30.0, 30.0],
+        WHOLE,
+        0xFFFF_FF80,
+        None,
+        part(0, 40),
+    );
+    // beside it, nothing drawn there before it: taken, one picture
+    assert_eq!(
+        twins(&[first.clone(), between.clone(), second.clone()]),
+        Some((vec![2], SCREEN))
+    );
+    // something drawn where it goes before it: left in the frame (the
+    // first part alone is less than half the screen: no layer)
+    let mut wide = between.clone();
+    wide.clip = SCREEN;
+    wide.bounds = Rect::new(1, 1, 60, 30);
+    assert_eq!(twins(&[first.clone(), wide, second.clone()]), None);
+    // not beside it (a gap), another image, another tint: left in the frame
+    let gap = tinted_background(&t.background, part(41, W - 41));
+    assert_eq!(twins(&[first.clone(), gap]), None);
+    let mut moved = second.clone();
+    moved.verts[0].pos.x += 1.0;
+    moved.verts[1].pos.x += 1.0;
+    assert_eq!(twins(&[first.clone(), moved]), None);
+    let mut repainted = second.clone();
+    repainted.verts.iter_mut().for_each(|v| v.col = 0xFFFF_FFFF);
+    assert_eq!(twins(&[first.clone(), repainted]), None);
+    let mut swapped = second.clone();
+    swapped.texture = Some(other.clone());
+    assert_eq!(twins(&[first.clone(), swapped]), None);
+    // the first part alone over half the screen: taken without its twins
+    let big = tinted_background(&t.background, part(0, 60));
+    let rest = tinted_background(&t.background, part(61, W - 61));
+    assert_eq!(twins(&[big, rest]), Some((vec![], part(0, 60))));
+    // a vertical slide: parts one over the other
+    let top = tinted_background(&t.background, Rect::new(0, 0, W, 20));
+    let bottom = tinted_background(&t.background, Rect::new(0, 20, W, H - 20));
+    assert_eq!(twins(&[top, bottom]), Some((vec![1], SCREEN)));
 }

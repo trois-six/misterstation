@@ -1,13 +1,16 @@
 //! The bottom image of a frame shown by the video layer of
 //! `mister::compositor` (prototype P of
 //! `docs/research/mister-fpga-background-layer.md`): while a theme's
-//! full-screen background moves (Hypermax-Plus-PixN's wallpaper), the
+//! full-screen background moves (Hypermax-Plus-PixN's wallpaper), or lies
+//! still under the frames of a half-size motion (carbon-batocera's), the
 //! software renderer draws the frame without it, keeping each pixel's
 //! alpha (its `background` module), and the core composes the UI
 //! premultiplied over the picture, which its video layer scales
 //! (bilinear) and places from the table, and fades with its opacity.
 //!
-//! * **The picture**: the texture's texels converted once to planar 4:2:0
+//! * **The picture**: the texture's texels, tinted by the quad's color
+//!   (`mul255` of each channel, as the renderer modulates a texel; a
+//!   white quad's are left as they are), converted once to planar 4:2:0
 //!   (full-range BT.601, chroma centred: the `yuvj420p` layout the layer
 //!   already shows), by a thread of its own that lives for the upload,
 //!   into one of two buffers in the free region before Main's framebuffers
@@ -26,7 +29,8 @@
 //!   in the same table as the frame's page, so both change on the same
 //!   output frame. A frame that does not give it turns the layer off.
 //!
-//! Nothing is mapped, allocated or started before a background moves.
+//! Nothing is mapped, allocated or started before a background moves (or
+//! lies still under the frames of a half-size motion).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -46,7 +50,7 @@ const SLOT_BYTES: u32 = (abi::BUF0_SIZE / 2) & !0xFFF;
 const _: () = assert!(SLOTS == 2);
 
 /// The picture of a texture, at a version and a size, its rows in that
-/// order or the other.
+/// order or the other, tinted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Key {
     texture: u64,
@@ -54,7 +58,12 @@ struct Key {
     width: u32,
     height: u32,
     flipped: bool,
+    /// `0xRRGGBB` ([`WHITE`]: as the texels are).
+    tint: u32,
 }
+
+/// A quad's color that leaves the texels as they are.
+const WHITE: u32 = 0xFF_FFFF;
 
 /// An upload's state, shared with its thread.
 const UPLOADING: u8 = 0;
@@ -147,6 +156,7 @@ pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
         width: tex.width(),
         height: tex.height(),
         flipped: quad.flipped,
+        tint: quad.tint & WHITE,
     };
     let mut st = lock(&c.state);
     finish_upload(&mut st.bg);
@@ -200,7 +210,7 @@ pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
     if !abi::seq_reached(c.mem.status().applied_seq, st.seq) {
         return false;
     }
-    let texels = match &*tex.pixels() {
+    let mut texels = match &*tex.pixels() {
         Pixels::Rgba(p) if p.len() == key.width as usize * key.height as usize => p.clone(),
         _ => {
             st.bg.failed = Some(key);
@@ -219,6 +229,7 @@ pub fn show_background(quad: &BackgroundQuad<'_>) -> bool {
     let thread = std::thread::Builder::new()
         .name("bg-upload".into())
         .spawn(move || {
+            tint(&mut texels, key.tint);
             let ok = upload(&comp, slot, &layout, &texels, key.flipped);
             done.store(if ok { DONE } else { FAILED }, Ordering::Release);
         });
@@ -300,6 +311,29 @@ fn yuv(red: i32, green: i32, blue: i32) -> [u8; 3] {
     let cb = ((-11_059 * red - 21_709 * green + 32_768 * blue + 32_768) >> 16) + 128;
     let cr = ((32_768 * red - 27_439 * green - 5_329 * blue + 32_768) >> 16) + 128;
     [luma, cb, cr].map(|c| u8::try_from(c.clamp(0, 255)).unwrap_or(u8::MAX))
+}
+
+/// `a * b / 255`, rounded: the renderer's `mul255` (how it modulates a
+/// texel by a vertex color).
+fn mul255(a: u32, b: u32) -> u32 {
+    let t = a * b + 128;
+    (t + (t >> 8)) >> 8
+}
+
+/// `texels` (`0xAARRGGBB`) modulated by `tint` (`0xRRGGBB`), as the renderer
+/// draws them with that vertex color; nothing to do for [`WHITE`].
+fn tint(texels: &mut [u32], tint: u32) {
+    if tint == WHITE {
+        return;
+    }
+    let k = tint.to_le_bytes().map(u32::from);
+    for t in texels {
+        let c = t.to_le_bytes().map(u32::from);
+        *t = (*t & 0xFF00_0000)
+            | mul255(c[2], k[2]) << 16
+            | mul255(c[1], k[1]) << 8
+            | mul255(c[0], k[0]);
+    }
 }
 
 fn rgb(t: u32) -> [i32; 3] {

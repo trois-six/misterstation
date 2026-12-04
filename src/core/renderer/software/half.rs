@@ -262,6 +262,17 @@ impl Motion {
         Plan::Full
     }
 
+    /// For a still bottom image shown by the FPGA's layer under the frames
+    /// of a motion (`background`): whether a motion is on (its frames
+    /// drawn at a rung of the ladder), and whether the next frame cannot
+    /// end it (it would take one more calm frame than [`CALM`] allows, one
+    /// more small one than [`SPAN`]): the image leaves the layer a frame
+    /// before that, so that the frame ending the motion draws it.
+    pub(super) fn steady(&self) -> (bool, bool) {
+        let on = self.active && !self.capturing;
+        (on, on && self.calm + 1 < CALM && self.small + 1 < SPAN)
+    }
+
     /// A frame drawn at the full size: the half-size buffers are freed
     /// once unused for a while.
     fn full_frame(&mut self) {

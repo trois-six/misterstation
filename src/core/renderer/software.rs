@@ -718,7 +718,7 @@ impl Backend for SoftwareBackend {
         )
     }
 
-    fn background_head(&mut self, list: &DisplayList, allowed: bool) -> usize {
+    fn background_head(&mut self, list: &mut DisplayList, allowed: bool) -> usize {
         self.background(list, allowed)
     }
 

@@ -1480,6 +1480,21 @@ impl DisplayList {
         }
     }
 
+    /// Leaves command `i` out of the frame in place (MiSTer's menu core:
+    /// a part of the bottom image that a layer under the frame shows, see
+    /// [`Backend::background_head`]): it draws nothing (its clip and
+    /// bounds emptied), the other commands keep their places (and the
+    /// layout's, one for one).
+    pub fn blank(&mut self, i: usize) {
+        if let Some(l) = &mut self.layout {
+            l.list.blank(i);
+        }
+        if let Some(c) = self.cmds.get_mut(i) {
+            c.clip = Rect::default();
+            c.bounds = Rect::default();
+        }
+    }
+
     /// Appends `cmd`, a command of another list, with its vertices
     /// `verts` (no allocation once the capacity is there).
     ///
@@ -1653,12 +1668,14 @@ pub trait Backend {
     /// MiSTer's menu core (not in ES): how many of the first commands of
     /// `list` (a complete frame, its hidden head already dropped) a
     /// hardware layer under the frame shows instead (the bottom image of
-    /// the frame while it moves, see the software renderer's
-    /// `background`); [`swap_buffers`] drops them, and the backend draws
-    /// the rest over transparent black, keeping each pixel's alpha.
-    /// `allowed`: the frame is the view alone (no menu, no screensaver
-    /// hiding it). The default: none.
-    fn background_head(&mut self, list: &DisplayList, allowed: bool) -> usize {
+    /// the frame while it moves, or under the frames of a motion, see the
+    /// software renderer's `background`); [`swap_buffers`] drops them, and
+    /// the backend draws the rest over transparent black, keeping each
+    /// pixel's alpha. The backend may also blank later commands the layer
+    /// shows ([`DisplayList::blank`]: the same image drawn again in
+    /// another part of the screen). `allowed`: the frame is the view alone
+    /// (no menu, no screensaver hiding it). The default: none.
+    fn background_head(&mut self, list: &mut DisplayList, allowed: bool) -> usize {
         let _ = (list, allowed);
         0
     }
@@ -2670,7 +2687,7 @@ pub fn end_page_group() {
 
 /// The bottom image of a frame, which a hardware layer under the frame
 /// shows ([`Backend::background_head`]; MiSTer's menu core): an
-/// axis-aligned, opaque texture, white with an alpha.
+/// axis-aligned, opaque texture, of one color (its tint and alpha).
 #[derive(Clone, Copy)]
 pub struct BackgroundQuad<'a> {
     pub texture: &'a TextureRef,
@@ -2686,6 +2703,9 @@ pub struct BackgroundQuad<'a> {
     pub clip: Rect,
     /// The vertex colors' alpha.
     pub alpha: u8,
+    /// The vertex colors' `0xRRGGBB` (`0xFFFFFF`: not tinted), which
+    /// modulates the texels as the renderer does (ES's `GL_MODULATE`).
+    pub tint: u32,
 }
 
 /// The scissor rectangle commands are clipped to now (screen pixels).
@@ -3104,7 +3124,7 @@ pub fn swap_buffers() -> Swap {
     let paged = backend.page_head(&list, page.as_ref(), allowed);
     list.drop_head(paged);
     // MiSTer's menu core: a moving bottom image shown by the FPGA
-    let bottom = backend.background_head(&list, allowed && paged == 0);
+    let bottom = backend.background_head(&mut list, allowed && paged == 0);
     list.drop_head(bottom);
     // MiSTer's menu core: the candidates the FPGA's sprite layer shows
     // leave the frame (see `sprites`; moved out only when there are some)
