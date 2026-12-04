@@ -199,6 +199,12 @@ pub trait Surface {
         false
     }
 
+    /// Makes the picture of `quad` for later frames without showing it (a
+    /// tiled background while the screen rests). Nothing by default.
+    fn prepare_background(&mut self, quad: &BackgroundQuad<'_>) {
+        let _ = quad;
+    }
+
     /// Whether the surface can show the page of a camera group under the
     /// frame now (MiSTer's menu core, see `page`): asked first, once per
     /// frame.

@@ -38,7 +38,9 @@
 //!   system's copy of a `static` extra or of a tiled background); the
 //!   group covering the most of the screen, at least half of it, is
 //!   shown (its picture uploaded only once it stayed [`STAY`] frames:
-//!   not a held carousel's systems' pictures, a new one every step).
+//!   not a held carousel's systems' pictures, a new one every step;
+//!   a tiled picture, one for every system, at once, and made while the
+//!   screen rests).
 //!   Every command of
 //!   the frame blended source-over (a blend reading the destination, ES's
 //!   menu selector, would read a partial sum), no video key (the video
@@ -719,8 +721,15 @@ impl SoftwareBackend {
             (true, true) => bg.seen.saturating_add(1),
             (true, false) => 1,
         };
-        let upload = bg.seen >= STAY;
+        // (a tiled picture is one for every system: at once)
+        let tiled = c.quad.tile.is_some();
+        let upload = bg.seen >= STAY || tiled;
         let on = want && self.surface.show_background(&c.quad, upload);
+        // a tiled background while the screen rests: its picture made for
+        // the next motion (the view's first frames, the end of a motion)
+        if !motion && !want && tiled {
+            self.surface.prepare_background(&c.quad);
+        }
         if want && !on {
             self.note(
                 motion,

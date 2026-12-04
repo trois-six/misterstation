@@ -29,7 +29,9 @@
 //!   motion (a held carousel's systems' pictures, a new one every step,
 //!   are never uploaded: the board's first run uploaded eight of them in
 //!   three seconds, for nothing); the upload thread runs at the lowest
-//!   priority, on the time the frames leave.
+//!   priority, on the time the frames leave. A tiled picture is asked
+//!   for at once and made while the screen rests ([`prepare_background`]);
+//!   its rows are converted once per tile period, the others copied.
 //! * **Per frame**: the renderer gives the quad ([`show_background`]);
 //!   the table at the end of the frame shows it (the UI premultiplied),
 //!   in the same table as the frame's page, so both change on the same
@@ -151,6 +153,19 @@ fn shows_buf0(d: &Descriptor) -> bool {
 /// `may_upload`, an upload starts here when none runs), or when it cannot be.
 #[must_use]
 pub fn show_background(quad: &BackgroundQuad<'_>, may_upload: bool) -> bool {
+    picture(quad, true, may_upload)
+}
+
+/// The picture of `quad` made now for later frames, shown by none of this
+/// frame's (a tiled background while the screen rests: ready when a
+/// motion starts): an upload starts when none runs.
+pub fn prepare_background(quad: &BackgroundQuad<'_>) {
+    let _ = picture(quad, false, true);
+}
+
+/// [`show_background`] (`show`) or [`prepare_background`]: whether the
+/// picture is ready.
+fn picture(quad: &BackgroundQuad<'_>, show: bool, may_upload: bool) -> bool {
     let Some(c) = current() else {
         return false;
     };
@@ -170,6 +185,9 @@ pub fn show_background(quad: &BackgroundQuad<'_>, may_upload: bool) -> bool {
     let mut st = lock(&c.state);
     finish_upload(&mut st.bg);
     if let Some(slot) = st.bg.pictures.iter().position(|p| *p == Some(key)) {
+        if !show {
+            return true;
+        }
         st.bg.placement = Some((
             slot,
             Placement {
@@ -440,20 +458,42 @@ fn upload(comp: &Compositor, slot: usize, layout: &PlaneLayout, source: &Source)
     // (a tiled picture's rows, made from the tile)
     let row_len = if source.tile.is_some() { width } else { 0 };
     let (mut r0, mut r1) = (vec![0u32; row_len], vec![0u32; row_len]);
+    // a tiled picture's rows repeat with the tile's height (two of them
+    // for an odd one: the chroma's rows go by pairs): the rows of one
+    // period are converted once, the others copied
+    let period = source.tile.map_or(0, |_| {
+        if source.height.is_multiple_of(2) {
+            source.height / 2
+        } else {
+            source.height
+        }
+    });
+    let mut converted: Vec<[Vec<u8>; 4]> = Vec::with_capacity(period);
     let start = std::time::Instant::now();
     for j in 0..height.div_ceil(2) {
         if !comp.active.load(Ordering::Acquire) {
             return false;
         }
         let (top, bottom) = (2 * j, (2 * j + 1).min(height - 1));
-        convert_rows(
-            source.row(top, &mut r0),
-            source.row(bottom, &mut r1),
-            &mut y0,
-            &mut y1,
-            &mut blue_diff,
-            &mut red_diff,
-        );
+        if period > 0 && j >= period && bottom != top {
+            let [a, b, u, v] = &converted[j % period];
+            y0.copy_from_slice(a);
+            y1.copy_from_slice(b);
+            blue_diff.copy_from_slice(u);
+            red_diff.copy_from_slice(v);
+        } else {
+            convert_rows(
+                source.row(top, &mut r0),
+                source.row(bottom, &mut r1),
+                &mut y0,
+                &mut y1,
+                &mut blue_diff,
+                &mut red_diff,
+            );
+            if j < period && bottom != top {
+                converted.push([y0.clone(), y1.clone(), blue_diff.clone(), red_diff.clone()]);
+            }
+        }
         map.copy_from(base + top * sy, &y0);
         if bottom != top {
             map.copy_from(base + bottom * sy, &y1);

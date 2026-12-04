@@ -34,12 +34,43 @@ struct Shown {
     pictures: Vec<(u64, Option<crate::core::renderer::Tile>)>,
     uploading: Option<((u64, Option<crate::core::renderer::Tile>), u32)>,
     uploads: u32,
+    /// Pictures asked to be made without being shown.
+    prepared: u32,
     /// The tiled pictures shown.
     tiles: Vec<Option<crate::core::renderer::Tile>>,
     /// The half-size frame (the presented rectangles copied), and how
     /// many were shown.
     half: Vec<u32>,
     halves: u32,
+}
+
+impl Shown {
+    /// With a latency of `frames` frames: whether the picture `key` is
+    /// there, its upload started (`upload`) when none runs; an upload goes
+    /// on by a frame at each call.
+    fn picture(
+        &mut self,
+        key: (u64, Option<crate::core::renderer::Tile>),
+        upload: bool,
+        frames: u32,
+    ) -> bool {
+        if let Some((k, left)) = self.uploading.take() {
+            if left <= 1 {
+                self.pictures.push(k);
+                if self.pictures.len() > 2 {
+                    self.pictures.remove(0);
+                }
+            } else {
+                self.uploading = Some((k, left - 1));
+            }
+        }
+        let ready = self.pictures.contains(&key);
+        if !ready && upload && self.uploading.is_none() {
+            self.uploading = Some((key, frames));
+            self.uploads += 1;
+        }
+        ready
+    }
 }
 
 /// A surface with a layer under the frame (`layer`) that takes the
@@ -143,31 +174,20 @@ impl Surface for Screen {
         self.layer
     }
 
+    fn prepare_background(&mut self, quad: &BackgroundQuad<'_>) {
+        let mut s = self.shown.borrow_mut();
+        s.prepared += 1;
+        if let Some(frames) = self.latency {
+            s.picture((quad.texture.id(), quad.tile), true, frames);
+        }
+    }
+
     fn show_background(&mut self, quad: &BackgroundQuad<'_>, upload: bool) -> bool {
         let mut s = self.shown.borrow_mut();
         s.asked += 1;
         let ready = match self.latency {
             None => true,
-            Some(frames) => {
-                let key = (quad.texture.id(), quad.tile);
-                // (an upload goes on between the frames)
-                if let Some((k, left)) = s.uploading.take() {
-                    if left <= 1 {
-                        s.pictures.push(k);
-                        if s.pictures.len() > 2 {
-                            s.pictures.remove(0);
-                        }
-                    } else {
-                        s.uploading = Some((k, left - 1));
-                    }
-                }
-                let ready = s.pictures.contains(&key);
-                if !ready && upload && s.uploading.is_none() {
-                    s.uploading = Some((key, frames));
-                    s.uploads += 1;
-                }
-                ready
-            }
+            Some(frames) => s.picture((quad.texture.id(), quad.tile), upload, frames),
         };
         if self.accept && ready {
             s.quads.push((quad.rect, quad.tex, quad.clip, quad.alpha));
@@ -1554,9 +1574,10 @@ fn a_held_carousels_pictures_are_not_uploaded() {
 }
 
 #[test]
-fn a_picture_that_stays_is_uploaded_then_shown() {
-    // carbon's tiled fiber: one picture all along the slide, uploaded once
-    // it stayed `STAY` frames, shown when it is there
+fn a_tiled_picture_is_made_at_rest_and_shown_at_once() {
+    // carbon's tiled fiber: one picture for every system, made while the
+    // screen rests (the view's first frames), shown from the motion's
+    // first frames that want it, and in the next motions
     let mut rng = Rng(0xBAC6_002A);
     let tile = tile_texture(&mut rng, 8, 8);
     let fade = texture(&mut rng, 32, 32, false, true);
@@ -1565,7 +1586,7 @@ fn a_picture_that_stays_is_uploaded_then_shown() {
     let mut b = backend(&screen);
     let mut prev = DisplayList::new();
     let mut first = None;
-    for (i, cam) in [0, 0]
+    for (i, cam) in [0, 0, 0, 0]
         .into_iter()
         .chain((1..=20).map(|i| i * 9))
         .enumerate()
@@ -1580,14 +1601,14 @@ fn a_picture_that_stays_is_uploaded_then_shown() {
             first = Some(i);
         }
     }
-    assert_eq!(screen.shown.borrow().uploads, 1);
-    // (wanted from the motion's third frame: asked at its `STAY`th, there
-    // two frames later)
+    {
+        let s = screen.shown.borrow();
+        assert_eq!(s.uploads, 1);
+        assert!(s.prepared >= 3, "made at rest");
+    }
+    // (as soon as the layer wants it: no wait for an upload)
     let first = first.expect("shown");
-    assert!(
-        (STAY as usize + 2..=STAY as usize + 6).contains(&first),
-        "first shown at {first}"
-    );
+    assert!(first <= 7, "first shown at {first}");
     assert!(b.bg.active);
     // the next motion finds it there at once
     for cam in std::iter::repeat_n(180, 8).chain((1..=6).map(|i| 180 + i * 9)) {
