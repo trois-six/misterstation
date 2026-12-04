@@ -383,6 +383,52 @@ fn relative(r: Rect, inside: Option<Rect>) -> Rect {
     }
 }
 
+/// The parts of the half-size buffer (`screen`, the frame's `whole`
+/// screen with the axes `halved` names halved) a frame of `src` repaints: from a layout, what the layouts
+/// change (the frame's changes, as the frame without a margin has them);
+/// else the parts `dirty`, the frame's changes on the screen, covers;
+/// all of it when the buffer does not hold the previous frame (`keep`
+/// false).
+fn half_rects(
+    src: &HalfSource<'_>,
+    dirty: &DirtyRects,
+    keep: bool,
+    halved: Halved,
+    whole: Rect,
+    screen: Rect,
+) -> DirtyRects {
+    let HalfSource {
+        list,
+        prev,
+        inside,
+        window,
+        ..
+    } = *src;
+    let mut rects = DirtyRects::default();
+    match prev {
+        Some(prev) if keep && window.is_some() => {
+            let mut changed = DirtyRects::default();
+            diff_rects(prev, list, whole, &mut changed);
+            let key = list.video_key_area();
+            if key != prev.video_key_area() {
+                for (area, _) in [key, prev.video_key_area()].into_iter().flatten() {
+                    changed.add(area.intersect(&whole));
+                }
+            }
+            for &c in changed.rects() {
+                rects.add(half_bounds(c, halved).intersect(&screen));
+            }
+        }
+        Some(_) if keep => {
+            for &changed in dirty.rects() {
+                rects.add(half_bounds(relative(changed, inside), halved).intersect(&screen));
+            }
+        }
+        _ => rects.add(screen),
+    }
+    rects
+}
+
 /// `dst` becomes `src` at half the size: the vertices halved (exact in
 /// `f32`), the clip rectangles as [`half_clip`], the bounds as
 /// [`half_bounds`] within them, the same textures and video key. Reuses
@@ -735,10 +781,10 @@ impl SoftwareBackend {
     ) -> bool {
         let HalfSource {
             list,
-            prev,
             inside,
             border,
             window,
+            ..
         } = *src;
         let whole = Rect::new(0, 0, self.width, self.height);
         let (w, h) = inside.map_or((self.width, self.height), |r| (r.w, r.h));
@@ -765,30 +811,7 @@ impl SoftwareBackend {
             m.window = window;
             m.valid = false;
         }
-        let mut rects = DirtyRects::default();
-        match prev {
-            Some(prev) if m.valid && !force && window.is_some() => {
-                // on the layout screen: what the layouts change (the
-                // frame's changes, as the frame without a margin has them)
-                let mut changed = DirtyRects::default();
-                diff_rects(prev, list, whole, &mut changed);
-                let key = list.video_key_area();
-                if key != prev.video_key_area() {
-                    for (area, _) in [key, prev.video_key_area()].into_iter().flatten() {
-                        changed.add(area.intersect(&whole));
-                    }
-                }
-                for &c in changed.rects() {
-                    rects.add(half_bounds(c, halved).intersect(&screen));
-                }
-            }
-            Some(_) if m.valid && !force => {
-                for &changed in dirty.rects() {
-                    rects.add(half_bounds(relative(changed, inside), halved).intersect(&screen));
-                }
-            }
-            _ => rects.add(screen),
-        }
+        let rects = half_rects(src, dirty, m.valid && !force, halved, whole, screen);
         if rects.is_empty() {
             // nothing changed: the half-size frame on display stays
             self.last_swap = Swap::Unchanged;

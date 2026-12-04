@@ -465,7 +465,8 @@ impl Compositor {
 fn page_layer(p: &UiPages, page: usize, fb: (u32, u32), out: (u32, u32)) -> RgbLayer {
     let win = video::Window::new(fb.0, fb.1, out.0, out.1);
     let step = |src: u32, dst: u32| {
-        (((u64::from(src) << 16) / u64::from(dst.max(1))) as u32) & 0x0FFF_FFFF
+        let step = (u64::from(src) << 16) / u64::from(dst.max(1));
+        u32::try_from(step & 0x0FFF_FFFF).unwrap_or(0)
     };
     let (step_x, step_y) = (step(fb.0, win.width), step(fb.1, win.height));
     RgbLayer {
@@ -505,7 +506,8 @@ fn page_layer(p: &UiPages, page: usize, fb: (u32, u32), out: (u32, u32)) -> RgbL
 /// framebuffer on a 1080p output, or 1920x540 the other way).
 fn half_page_layer(layer: RgbLayer, border: Option<&FrameBorder>, halved: Halved) -> RgbLayer {
     let step = |src: u32, dst: u32| {
-        (((u64::from(src) << 16) / u64::from(dst.max(1))) as u32) & 0x0FFF_FFFF
+        let step = (u64::from(src) << 16) / u64::from(dst.max(1));
+        u32::try_from(step & 0x0FFF_FFFF).unwrap_or(0)
     };
     let side = |v: i32| u32::try_from(v).unwrap_or(0);
     let (left, top, right, bottom) = border.map_or((0, 0, 0, 0), |b| {
@@ -553,7 +555,8 @@ fn half_page_layer(layer: RgbLayer, border: Option<&FrameBorder>, halved: Halved
 /// table's background color (the border's) shows around the window.
 fn window_page_layer(layer: RgbLayer, window: Rect, halved: Halved) -> RgbLayer {
     let step = |src: u32, dst: u32| {
-        (((u64::from(src) << 16) / u64::from(dst.max(1))) as u32) & 0x0FFF_FFFF
+        let step = (u64::from(src) << 16) / u64::from(dst.max(1));
+        u32::try_from(step & 0x0FFF_FFFF).unwrap_or(0)
     };
     let side = |v: i32| u32::try_from(v).unwrap_or(0);
     // (the window is the framebuffer scaled by a whole number)
@@ -580,8 +583,8 @@ fn window_page_layer(layer: RgbLayer, window: Rect, halved: Halved) -> RgbLayer 
         dst_h,
         step_x,
         step_y,
-        offs_x: (step_x >> 1) as i32,
-        offs_y: (step_y >> 1) as i32,
+        offs_x: i32::try_from(step_x >> 1).unwrap_or(0),
+        offs_y: i32::try_from(step_y >> 1).unwrap_or(0),
         ..layer
     }
 }
