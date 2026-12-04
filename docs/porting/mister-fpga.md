@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T23:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -919,6 +919,25 @@ the video layer for videos again.
   layer scales bilinearly on every core that has it (above); the camera
   pages' `BILINEAR` (ABI 1.5) and its nearest sampling before 1.5 are the
   background layer's, which this prototype does not use.
+* **The board's first run took nothing** (2026-12-04, carbon-batocera
+  held on the system view): with its default subsets the theme hides
+  `bg.png` and draws each system's own 1280x720 picture sliding with
+  it, and the renderer only looked at the first command (the backend
+  notes, "Why the board took nothing at first"). The renderer now shows
+  the larger system's picture, and the other one is **made ahead**
+  (`prepare_background`): uploaded into the buffer neither the last
+  table nor this frame shows, while the frames show the current one, so
+  that each step of a held carousel (a new system, a new picture) finds
+  it ready. Two buffers: the one shown and the next one.
+* **Tiled backgrounds** (carbon's `carbon_fiber.png`, 32x32 repeated
+  over the screen, drawn one texel per pixel): the quad carries a
+  `Tile` (the picture's size, one tile wider and taller than what the
+  background covers, and the texel column and row of its first pixel);
+  the upload thread makes the rows of the tile repeated (`Source::row`)
+  instead of reading a texture's rows, tinted first, and the layer
+  shows the picture 1:1, placed on the tiles. Its key holds the size and
+  the phase: the systems sliding keep one picture (1920 is 60 tiles).
+  1952x1112 in 4:2:0 is 3.26 MB, within a buffer.
 
 ## Camera pages in the background layer (stage A)
 

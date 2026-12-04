@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T23:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -766,6 +766,48 @@ are). On the board the frame's time should drop by about as much as its
 (an image whose texels have alpha stays in the frame: to check on the
 board's log, "moves to the FPGA's layer (still, under the frames of a
 motion)").
+
+## Step 1c: what the real themes draw (2026-12-04)
+
+The board's run of step 1b (carbon-batocera held on the system view)
+took nothing: no "moves to the FPGA's layer" line, 8.5 frames a second.
+A probe driving the real theme sets' system view in a test (the backend
+notes, "Why the board took nothing at first") showed why: with its
+default subsets carbon-batocera hides `bg.png` (the `systembackground`
+subset "consoles" sets it invisible) and draws each system's own
+1280x720 picture translated with its system, so a slide has two
+different pictures side by side, and the first command, the left
+system's, covers under half the screen half the time; the other one was
+never looked at. carbon (RetroPie) tiles a 32x32 `carbon_fiber.png`
+over the screen, one copy per system translated with it, and the layer
+refused tiled textures.
+
+* **The larger part.** Every bottom image of the frame (the first
+  command, and later ones where nothing was drawn before them, measured
+  on the exact pixels an axis-aligned quad draws) is looked at; copies
+  of one quad beside each other form a group; the layer shows the group
+  covering the most of the screen, the other system's picture is
+  uploaded ahead into the other buffer.
+* **Tiled pictures.** A tiled texture drawn one texel per pixel is
+  uploaded as the tile repeated over the screen plus one tile, placed on
+  the tiles, shown 1:1: one picture for the whole held carousel.
+* **The motion.** A background in the layer that moved or changed this
+  frame counts as the screen moving for the half-size rule.
+
+**Expected gain** (insn guard, ARMv7 instructions of a half-size frame
+of each model's slide; the board to measure): carbon-batocera with its
+default subsets, 17.68 M with both systems' pictures in the frame,
+13.05 M with the larger one in the layer (-26 %); carbon, 19.01 M with
+its tiled fiber in the frame, 9.41 M with it in the layer (-51 %: the
+fiber was the frame's largest layer, and the systems' sliding copies
+made every pixel dirty). On the board carbon's carousel was at 31 ms of
+work for a 30 ms budget (20 frames a second, `image_linear` 33-36 ms
+over the two threads): the fiber's share leaving the frame should bring
+it under the budget, 30 frames a second when the pacing allows.
+carbon-batocera's held carousel was at 8.5 frames a second; a quarter
+of the instructions less, plus the uploads of each system's picture on
+their own thread (about 90 ms for 1280x720, one per step of the held
+carousel, ahead of the step) on the other core.
 
 [^study]: FPGA acceleration on the DE10-Nano
 [^fpga-notes]: MiSTer FPGA compositor porting notes

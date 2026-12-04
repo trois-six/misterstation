@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T23:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3445,31 +3445,64 @@ see the [compositor notes](mister-fpga.md)).
   the copy keeping the alpha exists only in the binary. Frames with a
   blend reading the destination (ES's menu selector) are not drawn this
   way (the choice below).
-* **Which image, frame by frame** (`candidate`): the first command left
-  after the hidden head (the last full-screen opaque one), a single
-  axis-aligned quad, not mirrored, of an opaque RGBA texture not tiled,
-  of one color on its four vertices (its tint is baked into the layer's
+* **Which image, frame by frame** (`candidate`, `choose`): the bottom
+  images of the frame (`parts`): the first command left after the
+  hidden head (the last full-screen opaque one), and every later one
+  where no command before it drew (`cover`: the pixels it draws, exactly
+  for an axis-aligned quad, the renderer's spans; the commands before
+  it in one box), that the layer could show (`shape`): a single
+  axis-aligned quad, not mirrored, of an opaque RGBA texture, of one
+  color on its four vertices (its tint is baked into the layer's
   picture, its alpha becomes the layer's opacity), blended source-over,
-  over at least half the screen; every other command of the frame
-  source-over; no video key (the prototype's layer is the video's); no
-  screen effect; the window allowing it (the view alone: no menu, no
-  screensaver; `renderer::allow_background_layer`, taken by each
-  `swap_buffers`). A light gun's border (`FrameBorder`) clips the layer
-  to the screen inside it. **The same image drawn again in another
-  part of the screen** goes with it (2026-12-04): a later command with
-  the same texture, vertices (positions, texture coordinates, color) and
-  filter, whose clip lies beside the clips taken so far (sharing a
-  whole edge) and where no command between them draws (their bounds,
-  in one box), up to three. That is Batocera's `static` extras while
-  its carousel slides (`render_extras_batocera`: each system's copy of
-  carbon-batocera's `bg.png` clipped to its system's part of the
-  screen). They are blanked in the frame (`DisplayList::blank`: their
-  clip and bounds emptied, so that the commands keep their places for
-  the sprites and the layout) and the layer shows one quad clipped to
-  the union; the half-screen test takes the union. A capture draws the
-  first command with that clip: the same texels at the same pixels, the
-  commands between them clipped elsewhere, so the capture is the frame
-  bit for bit.
+  not tiled, or tiled one texel per pixel (below). A part drawing the
+  same pixels as an earlier one (the same quad, or the same tiled quad
+  moved by whole tiles), beside it (their covers sharing a whole edge),
+  joins its group. The layer shows the group covering the most of the
+  screen, at least half of it; another group's picture is made ahead.
+  Every command of the frame source-over; no video key (the prototype's
+  layer is the video's); no screen effect; the window allowing it (the
+  view alone: no menu, no screensaver; `renderer::allow_background_layer`,
+  taken by each `swap_buffers`). A light gun's border (`FrameBorder`)
+  clips the layer to the screen inside it. The group's commands leave
+  the frame: the first command of the frame is dropped
+  (`background_head` returns 1), the others are blanked in place
+  (`DisplayList::blank`: clip and bounds emptied, so that the commands
+  keep their places for the sprites and the layout). Taking a part that
+  is not the first command is exact: nothing before it drew where it
+  draws, so it is the bottom of its pixels. A capture draws the group's
+  commands first, each in its place.
+* **Why the board took nothing at first** (2026-12-04, a probe of the
+  real theme sets, `probe_a_real_themes_system_view`, ignored, run with
+  `MISTERSTATION_PROBE_THEME`: the system view of a theme set on this
+  machine at 1920x1080 over a surface with the layer and half-size
+  frames, Right held, each frame's choice traced). carbon-batocera's
+  default subsets (`systembackground` "consoles") hide `bg.png` and draw
+  each system's own 1280x720 picture (`backgroundMachines`, white,
+  opaque) translated with its system: two pictures on screen while the
+  carousel slides, the left one clipped to the whole screen, the right
+  one to its part. The first command was the left system's: under half
+  the screen half the time, and the right one never looked at (its
+  bounds, a pixel of margin around the vertices, overlapped the left
+  one's). Now the larger part is shown, the other system's picture made
+  ahead (`Surface::prepare_background`: uploaded into the buffer
+  neither the last table nor this frame shows), ready when it becomes
+  the larger: the probe takes the layer at every frame of the held
+  carousel but those of a system without a picture (`backfade.png`, with
+  alpha, is then the bottom). carbon (RetroPie) draws `carbon_fiber.png`
+  (32x32) tiled over the screen, one copy per system translated with it:
+  refused as tiled until the tiled pictures below; the probe now takes it
+  at every frame of the motion, one picture all along.
+* **Tiled backgrounds** (ES's `<tile>true</tile>`): a repeated texture
+  drawn one texel per pixel on whole pixels and whole texels (each pixel
+  center samples one texel's center: the picture is the tile repeated,
+  whatever the filter) is shown as a picture of the tile repeated
+  (`renderer::Tile`: its size, the texel column and row of its first
+  pixel, the rows' direction; made by the compositor's upload thread),
+  one tile wider and taller than the group's cover, placed on the tiles
+  so that it is the same picture wherever the systems slide (1920 is 60
+  tiles of 32: the two systems' copies line up and join one group).
+  Shown 1:1: no filtering question. A tiled texture drawn at another
+  scale stays in the frame (its picture would change with the scale).
 * **While it moves**: from the second frame in a row that moves it
   (position, size, opacity, compared bit for bit, the same texels) to
   three frames in a row without a move (`RUN`, `CALM`); a new image is
@@ -3477,8 +3510,8 @@ see the [compositor notes](mister-fpga.md)).
   layer can show it now (`Surface::show_background`: the menu core with
   two UI pages, no video playing, the picture uploaded); the frames
   before that draw it themselves.
-* **Or still, under the frames of a motion** (2026-12-04): while the
-  half-size frames' motion is on (`half::Motion::steady`: started, its
+* **Or under the frames of a motion, still or not** (2026-12-04): while
+  the half-size frames' motion is on (`half::Motion::steady`: started, its
   frames drawn at any rung of the quality ladder, not a capture), a
   still bottom image goes to the layer too, from the motion's first
   frame after the one that started it. Those frames repaint most of the
@@ -3503,9 +3536,10 @@ see the [compositor notes](mister-fpga.md)).
   prefix and the half-size frames see a frame without it: a frame where
   only the wallpaper moved repaints nothing (the table moves it).
 * **The half-size rule** counts the whole screen as moving while the
-  layer shows the image because it moves (`background_moves` in
-  `half::motion_frame`; a still one under a motion does not: the frames'
-  own changes keep or end the motion):
+  layer shows the image because it moves, or the image moved or changed
+  this frame (a carousel's backgrounds sliding, the next system's
+  picture: `background_moves` in `half::motion_frame`; a still one under
+  a motion does not: the frames' own changes keep or end the motion):
   Hypermax's UI keeps its half-size frames, the wallpaper stays at the
   layer's full resolution.
 * **Captures** (a menu's frozen background, a screenshot,
@@ -3515,9 +3549,9 @@ see the [compositor notes](mister-fpga.md)).
 * **Not kept by this prototype**: a still bottom image outside a motion,
   a translucent bottom image over something else than the clear (only
   the first command is taken), moving full-screen images that are not at
-  the bottom (class D, left out by the owner), tiled backgrounds, a
-  bottom image whose texels have alpha (carbon-batocera's `bg.png` to
-  check on the board: an image with alpha stays in the frame).
+  the bottom (class D, left out by the owner), tiled backgrounds drawn
+  at another scale than one texel per pixel, a bottom image whose texels
+  have alpha (`backfade.png` when a system has no picture of its own).
 
 **A still background under a motion: the tests**
 (`software/background/tests.rs`, 2026-12-04). carbon-batocera's slide
@@ -3539,6 +3573,26 @@ texels' (white unchanged, another tint another picture), and a quad at
 1.10 cropped at its top samples, at each output pixel, the texel the
 frame samples there.
 
+**The sliding carousels' tests** (2026-12-04, after the board's first
+run): carbon-batocera with its default subsets modelled (each system's
+own picture translated with it and clipped to its part, the static
+`backfade.png` with alpha, the logos; `a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first`):
+the layer shows the larger part from the motion's frames on, each
+system's picture in turn, the next one made ahead, the composed
+half-size frames within 3 levels, the frame ending the motion exact.
+carbon's tiled fiber modelled (an 8x8 repeated tile over the 96x64
+screen, one copy per system, the center fade, the band and logos;
+`a_tiled_background_sliding_goes_to_the_layer_as_the_tile_repeated`):
+both systems' copies in one group, one tiled picture all along (the
+screen and a tile more, placed on the tiles), the composed frames within
+3 levels, the end frame exact; a capture during it exact; tiling refused
+at another scale, off whole pixels or on a texture not repeated. The
+choice's cases: the larger part first or not, copies beside it, a part
+under something drawn before it, another picture made ahead. The
+compositor's: the tiled picture's luma planes are the tile repeated at
+its phase, shown one texel per framebuffer pixel, another phase another
+picture.
+
 **Its instruction counts** (the insn guard, ARMv7 under qemu-arm,
 2026-12-04): a model of carbon-batocera's view (`bench_half_batocera_static`:
 the tinted 1280x720 `bg.png` at 1.10 once per system on screen, clipped
@@ -3552,6 +3606,17 @@ everywhere). `half/hypermax` (its wallpaper moving: the same rule as
 before) 21,345,103 and `half/batocera slide` 17,680,152 in the same run,
 their baselines within noise. Frames without the layer run the code
 they ran (the choice is in `background`, before the frame).
+
+After the board's first run (2026-12-04): carbon-batocera with its
+default subsets (`bench_half_batocera_slide`, each system's own picture
+sliding, the static `backfade.png`, the logos) 17,680,106 instructions
+a half-size frame, 13,052,936 with the larger system's picture in the
+layer (`half/batocera slide, layer`, -26 %); carbon (RetroPie,
+`bench_half_carbon_slide`, the tiled fiber one copy per system, the
+center fade, the bar, the controller, the band, the logos, the text)
+19,014,642, 9,408,870 with the fiber in the layer (`half/carbon slide,
+layer`, -51 %). The other half-size benches within noise in the same
+run.
 
 **Instruction counts** (ARMv7 under qemu-arm, the insn guard's benches,
 measured against the same tree without the change on the same machine).
