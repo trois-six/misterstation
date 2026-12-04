@@ -5,12 +5,12 @@
 //!
 //! A theme whose full-screen background moves (Hypermax-Plus-PixN's
 //! wallpaper scales 1.0 to 1.2 and back forever) makes every frame repaint
-//! the screen: the wallpaper, then everything over it. A still background
-//! under a carousel that slides (carbon-batocera's tinted `bg.png` at 1.10)
-//! is repainted by every frame of the motion too, under what moves over
-//! it. MiSTerStation's menu core can compose a picture under the UI at
-//! scanout, scaled and placed by its table: the image goes there, and the
-//! frame is drawn without it.
+//! the screen: the wallpaper, then everything over it. A carousel that
+//! slides repaints its backgrounds in every frame of the motion too
+//! (carbon-batocera's systems' own pictures, carbon's tiled fiber, one copy
+//! per system). MiSTerStation's menu core can compose a picture under the
+//! UI at scanout, scaled and placed by its table: the image goes there,
+//! and the frame is drawn without it.
 //!
 //! * **The frame, drawn without its bottom image.** The frame's pixels are
 //!   affine in the bottom image's value `W` under ES's source-over
@@ -26,24 +26,28 @@
 //!   loops take `K` as a const generic, chosen per command from
 //!   `Target::keep`: the other frames run the code they always ran. One
 //!   pass, no second rasterization.
-//! * **Which image** ([`candidate`]), frame by frame from the display
-//!   list: its first command (after the commands an opaque one hides): a
-//!   single axis-aligned quad, not mirrored, of an opaque RGBA texture not
-//!   tiled, of one color (its tint, `GL_MODULATE`, is baked into the
-//!   layer's picture; its alpha becomes the layer's opacity), blended
-//!   source-over, at least half the screen; every other command of the
-//!   frame blended source-over (a blend reading the destination, ES's
+//! * **Which image** ([`choose`]), frame by frame from the display list:
+//!   its bottom images (the first command after the commands an opaque
+//!   one hides, and later ones whose pixels no earlier command drew,
+//!   [`cover`]), each a single axis-aligned quad, not mirrored, of an
+//!   opaque RGBA texture, of one color (its tint, `GL_MODULATE`, is baked
+//!   into the layer's picture; its alpha becomes the layer's opacity),
+//!   blended source-over, not tiled or tiled one texel per pixel (the
+//!   picture is then the tile repeated, [`crate::core::renderer::Tile`]);
+//!   copies of the same pixels beside each other form one group (each
+//!   system's copy of a `static` extra or of a tiled background); the
+//!   group covering the most of the screen, at least half of it, is
+//!   shown, and another group's picture made ahead (the system the
+//!   carousel brings, [`Surface::prepare_background`]). Every command of
+//!   the frame blended source-over (a blend reading the destination, ES's
 //!   menu selector, would read a partial sum), no video key (the video
-//!   layer is the prototype's), no screen effect. The same quad drawn
-//!   again further on, clipped to a part of the screen beside the first
-//!   one's where nothing was drawn before it (Batocera's `static` extras
-//!   while the carousel slides: each system's copy clipped to its part of
-//!   the screen), goes with it, blanked in the frame
-//!   ([`DisplayList::blank`]): one picture, the union of their clips.
+//!   layer is the prototype's), no screen effect. The group's first
+//!   command of the frame is dropped, the others blanked in place
+//!   ([`DisplayList::blank`]).
 //! * **While it moves.** From its second frame in a row moving (scale,
 //!   position, opacity) on the same picture, until [`CALM`] frames in a
 //!   row without a move.
-//! * **Or still, under the frames of a motion** (the half-size frames'
+//! * **Or under the frames of a motion, still or not** (the half-size frames'
 //!   motion, `half`: frames repainting most of the screen, drawn at a
 //!   rung of the quality ladder): from the motion's first frame after it
 //!   started, until a frame before the motion could end (its own calm
@@ -65,8 +69,8 @@
 //!   bottom image back into a full-size frame first.
 //!
 //! **Free when unused**: one call to the surface per frame (false without
-//! the menu core); then a few comparisons on the first command, and one
-//! pass over the commands' blend factors when it qualifies.
+//! the menu core); then one pass over the commands (their blend factors
+//! and covers), a few comparisons each.
 
 use super::{
     Backend as _, BackgroundQuad, Blend, DisplayList, DrawCmd, ListCmd, Primitive, Rect,
@@ -107,7 +111,7 @@ impl Pose {
     }
 }
 
-/// The bottom image of a frame that the layer can show ([`candidate`]).
+/// The bottom image of a frame that the layer can show ([`choose`]).
 struct Candidate<'a> {
     quad: BackgroundQuad<'a>,
     pose: Pose,
@@ -415,8 +419,9 @@ fn shape<'a>(list: &DisplayList, cmd: &'a ListCmd) -> Result<Shape<'a>, &'static
     })
 }
 
-/// The bottom image of `list` that the layer can show (see the module
-/// documentation), on a `width` x `height` screen.
+/// Tests: the bottom image of `list` that the layer can show (see the
+/// module documentation), on a `width` x `height` screen.
+#[cfg(test)]
 fn candidate(list: &DisplayList, width: i32, height: i32) -> Option<Candidate<'_>> {
     choose(list, width, height).ok()
 }
@@ -431,7 +436,8 @@ struct Group {
     cover: Rect,
 }
 
-/// [`candidate`], or why there is none.
+/// The bottom image of `list` that the layer can show (see the module
+/// documentation), on a `width` x `height` screen, or why there is none.
 ///
 /// The bottom images (`parts`): the first command, and every later one
 /// where no command before it drew ([`cover`]: its pixels clear of
