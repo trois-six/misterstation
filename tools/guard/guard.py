@@ -18,7 +18,8 @@ Guards:
 
   clippy-pedantic  warnings of clippy's pedantic group, per lint
   dead-code        the items scripts/dead-code-probe.sh reports
-  alloc            the per-frame allocation tests (feature perf-stats, alone)
+  alloc            the allocation tests: per frame, the update check's peak
+                   heap (feature perf-stats, alone)
   idle             free when unused: threads, descriptors, wakeups, CPU and
                    memory of the idle binary on the fixture home (Xvfb)
   insn             ARMv7 instruction counts of the bench tests under qemu-arm
@@ -65,12 +66,13 @@ ARMV7 = "armv7-unknown-linux-musleabihf"
 # benches do not decode videos).
 ARMV7_FEATURES = "mister-linux-update,music"
 
-# The per-frame allocation tests: each must allocate nothing (feature
-# perf-stats, run alone: the counting allocator counts every thread).
+# The allocation tests (feature perf-stats, run alone: the counting
+# allocator counts every thread): the per-frame ones must allocate nothing,
+# the check for updates must stay within its peak heap.
 # GUARD_ALLOC_TESTS (comma-separated) replaces the list.
 ALLOC_TESTS = os.environ.get("GUARD_ALLOC_TESTS",
                              "animated_frames_allocate_nothing,half_size_frames_allocate_nothing,"
-                             "page_frames_allocate_nothing").split(",")
+                             "page_frames_allocate_nothing,check_peak_heap_is_bounded").split(",")
 
 # The bench tests counted under qemu-arm: (key, test, environment). The
 # count is one frame's: the run with BENCH_N=1 minus the run with
