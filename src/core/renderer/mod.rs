@@ -1797,6 +1797,11 @@ struct State {
     /// (`pages.recording() && !offscreen`, kept up to date by
     /// [`sync_paging`]: one load where a frame without a group records).
     paging: bool,
+    /// [`record`] takes its out-of-the-way path: a camera group
+    /// ([`State::paging`]) or the frame's layout (inside a screen margin,
+    /// [`margin::Layout`]) records the command too. Kept up to date by
+    /// [`sync_paging`]: one load where a frame without either records.
+    record_slow: bool,
     /// The bound texture is sampled with `GL_LINEAR` both ways (only with
     /// Batocera's rendering, see [`set_texture_linear`]).
     smooth: bool,
@@ -1833,6 +1838,7 @@ thread_local! {
         had_screen_effects: false,
         offscreen: false,
         paging: false,
+        record_slow: false,
         smooth: false,
         pages: pages::Recorder::default(),
         sprites: sprites::Recorder::default(),
@@ -1877,10 +1883,12 @@ impl PagesAhead {
     };
 }
 
-/// [`State::paging`] after a group opened or closed, or the offscreen
-/// recording started or ended.
+/// [`State::paging`] and [`State::record_slow`] after a group opened or
+/// closed, the offscreen recording started or ended, or the recorded list
+/// or its layout changed.
 fn sync_paging(s: &mut State) {
     s.paging = s.pages.recording() && !s.offscreen;
+    s.record_slow = s.paging || s.list.layout.is_some();
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -2184,6 +2192,7 @@ fn start_layout(s: &mut State) {
     layout.viewport = v;
     layout.list.clear();
     s.list.layout = Some(layout);
+    sync_paging(s);
 }
 
 /// The screen margin [`set_screen_margin`] set (`(0, 0)` without one).
@@ -2705,77 +2714,98 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
         if verts.len() < 2 || (s.backend.is_none() && !s.offscreen) {
             return;
         }
-        // MiSTer's menu core: the camera group's command in page space too
-        if s.paging {
-            record_paged(s, kind, verts, src, dst);
+        // MiSTer's menu core: a camera group or a screen margin's layout
+        // records the command too
+        if s.record_slow {
+            record_slow(s, kind, verts, src, dst);
             return;
         }
-        if s.scissor.is_empty() {
-            return;
-        }
-        let m = s.matrix;
-        // the vertices go straight to the frame's arena, in screen space,
-        // and their bounds are taken on the way: with plain comparisons
-        // (the bounds only matter when every coordinate is finite, where
-        // they are `f32::min` / `max`'s), and one sum telling whether
-        // every coordinate is finite (`x * 0.0` is 0 for a finite x, NaN
-        // for an infinite or NaN one), instead of `f32::min` / `max`'s NaN
-        // handling and an `is_finite` per coordinate
-        let arena = &mut s.list.verts;
-        let start = arena.len();
-        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-        let mut zero = 0.0f32;
-        arena.extend(verts.iter().map(|v| {
-            let pos = m.apply2(v.pos);
-            zero += pos.x * 0.0 + pos.y * 0.0;
-            x0 = if pos.x < x0 { pos.x } else { x0 };
-            y0 = if pos.y < y0 { pos.y } else { y0 };
-            x1 = if pos.x > x1 { pos.x } else { x1 };
-            y1 = if pos.y > y1 { pos.y } else { y1 };
-            Vertex { pos, ..*v }
-        }));
-        let finite = zero == 0.0;
-        // Bug fixed: a vertex at an infinite or NaN position (a theme's
-        // `maxLogoCount` of 0 divides the carousel's spacing by zero) or
-        // far off screen overflowed the integer bounds, which then reached
-        // the presented area (an out-of-range panic with the SDL backend).
-        // GL clips such primitives away: they are dropped, and the bounds
-        // are clamped to the scissor box before the integer conversion.
-        let (sx0, sy0) = (s.scissor.x as f32, s.scissor.y as f32);
-        let (sx1, sy1) = (sx0 + s.scissor.w as f32, sy0 + s.scissor.h as f32);
-        let (floor, ceil) = (super::math::floor, super::math::ceil);
-        let bx = (floor(x0) - 1.0).clamp(sx0, sx1) as i32;
-        let by = (floor(y0) - 1.0).clamp(sy0, sy1) as i32;
-        let bx1 = (ceil(x1) + 1.0).clamp(sx0, sx1) as i32;
-        let by1 = (ceil(y1) + 1.0).clamp(sy0, sy1) as i32;
-        let bounds = Rect::new(bx, by, bx1 - bx, by1 - by).intersect(&s.scissor);
-        if !finite || bounds.is_empty() {
-            arena.truncate(start);
-            return;
-        }
-        let span = VertexSpan {
-            start: start as u32,
-            end: arena.len() as u32,
-        };
-        let texture = s.texture.clone();
-        let tex_version = texture.as_ref().map_or(0, |t| t.version());
-        s.list.cmds.push(DrawCmd {
-            kind,
-            verts: span,
-            texture,
-            tex_version,
-            src,
-            dst,
-            clip: s.scissor,
-            bounds,
-            smooth: s.smooth,
-        });
-        // MiSTer's menu core inside a screen margin: on the layout screen
-        // too
-        if s.list.layout.is_some() {
-            record_layout(s, kind, verts, src, dst);
-        }
+        record_frame(s, kind, verts, src, dst);
     });
+}
+
+/// [`record`]'s command added to the frame's list (transformed, clipped,
+/// dropped when nothing of it shows): whether it was added.
+#[inline]
+fn record_frame(s: &mut State, kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) -> bool {
+    if s.scissor.is_empty() {
+        return false;
+    }
+    let m = s.matrix;
+    // the vertices go straight to the frame's arena, in screen space,
+    // and their bounds are taken on the way: with plain comparisons
+    // (the bounds only matter when every coordinate is finite, where
+    // they are `f32::min` / `max`'s), and one sum telling whether
+    // every coordinate is finite (`x * 0.0` is 0 for a finite x, NaN
+    // for an infinite or NaN one), instead of `f32::min` / `max`'s NaN
+    // handling and an `is_finite` per coordinate
+    let arena = &mut s.list.verts;
+    let start = arena.len();
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    let mut zero = 0.0f32;
+    arena.extend(verts.iter().map(|v| {
+        let pos = m.apply2(v.pos);
+        zero += pos.x * 0.0 + pos.y * 0.0;
+        x0 = if pos.x < x0 { pos.x } else { x0 };
+        y0 = if pos.y < y0 { pos.y } else { y0 };
+        x1 = if pos.x > x1 { pos.x } else { x1 };
+        y1 = if pos.y > y1 { pos.y } else { y1 };
+        Vertex { pos, ..*v }
+    }));
+    let finite = zero == 0.0;
+    // Bug fixed: a vertex at an infinite or NaN position (a theme's
+    // `maxLogoCount` of 0 divides the carousel's spacing by zero) or
+    // far off screen overflowed the integer bounds, which then reached
+    // the presented area (an out-of-range panic with the SDL backend).
+    // GL clips such primitives away: they are dropped, and the bounds
+    // are clamped to the scissor box before the integer conversion.
+    let (sx0, sy0) = (s.scissor.x as f32, s.scissor.y as f32);
+    let (sx1, sy1) = (sx0 + s.scissor.w as f32, sy0 + s.scissor.h as f32);
+    let (floor, ceil) = (super::math::floor, super::math::ceil);
+    let bx = (floor(x0) - 1.0).clamp(sx0, sx1) as i32;
+    let by = (floor(y0) - 1.0).clamp(sy0, sy1) as i32;
+    let bx1 = (ceil(x1) + 1.0).clamp(sx0, sx1) as i32;
+    let by1 = (ceil(y1) + 1.0).clamp(sy0, sy1) as i32;
+    let bounds = Rect::new(bx, by, bx1 - bx, by1 - by).intersect(&s.scissor);
+    if !finite || bounds.is_empty() {
+        arena.truncate(start);
+        return false;
+    }
+    let span = VertexSpan {
+        start: start as u32,
+        end: arena.len() as u32,
+    };
+    let texture = s.texture.clone();
+    let tex_version = texture.as_ref().map_or(0, |t| t.version());
+    s.list.cmds.push(DrawCmd {
+        kind,
+        verts: span,
+        texture,
+        tex_version,
+        src,
+        dst,
+        clip: s.scissor,
+        bounds,
+        smooth: s.smooth,
+    });
+    true
+}
+
+/// [`record`] with a camera group (see [`pages`]) or a frame's layout
+/// (inside a screen margin, [`margin::Layout`]): out of the way of the
+/// frames without either ([`State::record_slow`]).
+#[cold]
+#[inline(never)]
+fn record_slow(s: &mut State, kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
+    // MiSTer's menu core: the camera group's command in page space too
+    if s.paging {
+        record_paged(s, kind, verts, src, dst);
+        return;
+    }
+    // MiSTer's menu core inside a screen margin: on the layout screen too
+    if record_frame(s, kind, verts, src, dst) && s.list.layout.is_some() {
+        record_layout(s, kind, verts, src, dst);
+    }
 }
 
 /// [`record`]'s command, just added to the frame, added to the frame's
@@ -3004,23 +3034,8 @@ pub fn swap_buffers() -> Swap {
     // out while it renders so it may call back into this module (e.g. to
     // read the geometry) without a re-entrant borrow.
     let (mut list, prev, force, backend, screen_effects) = with(|s| {
-        // the frame's layout is of the margin it ends in (the window's,
-        // set again after the border and the crosshairs): a margin that
-        // went away or changed during the frame leaves it without one
-        if s.list
-            .layout
-            .as_ref()
-            .is_some_and(|l| Some(l.viewport) != s.viewport)
-        {
-            s.list.spare_layout = s.list.layout.take();
-        }
-        // one test per frame for themes without screen effects
-        let screen_effects = if s.screen_effects.is_empty() && !s.had_screen_effects {
-            None
-        } else {
-            s.had_screen_effects = !s.screen_effects.is_empty();
-            Some(std::mem::take(&mut s.screen_effects))
-        };
+        drop_stale_layout(s);
+        let screen_effects = take_screen_effects(s);
         (
             std::mem::take(&mut s.list),
             std::mem::take(&mut s.prev),
@@ -3131,6 +3146,30 @@ pub fn swap_buffers() -> Swap {
         reset_drawing_state(s);
     });
     swap
+}
+
+/// The frame's layout is of the margin it ends in (the window's, set
+/// again after the border and the crosshairs): a margin that went away or
+/// changed during the frame leaves it without one.
+fn drop_stale_layout(s: &mut State) {
+    if s.list
+        .layout
+        .as_ref()
+        .is_some_and(|l| Some(l.viewport) != s.viewport)
+    {
+        s.list.spare_layout = s.list.layout.take();
+    }
+}
+
+/// The frame's screen effects for the backend, `None` when they are still
+/// none (one test per frame for themes without screen effects).
+fn take_screen_effects(s: &mut State) -> Option<Vec<effects::ScreenEffectRegion>> {
+    if s.screen_effects.is_empty() && !s.had_screen_effects {
+        None
+    } else {
+        s.had_screen_effects = !s.screen_effects.is_empty();
+        Some(std::mem::take(&mut s.screen_effects))
+    }
 }
 
 /// The next frame starts unclipped, with the identity matrix (inside the
