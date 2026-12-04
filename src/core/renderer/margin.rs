@@ -629,16 +629,16 @@ mod tests {
                 let framed = lists.frame();
                 let layout = framed.layout().expect("the frame's layout");
                 assert_eq!(Some(layout.viewport), renderer::viewport());
-                assert!(list_bits(&framed) == list_bits(&shrunk));
+                assert_eq!(list_bits(&framed), list_bits(&shrunk));
                 assert!(framed == shrunk);
-                assert!(list_bits(&layout.list) == list_bits(&plain));
+                assert_eq!(list_bits(&layout.list), list_bits(&plain));
                 assert!(layout.list == plain);
                 // the margin goes away: the frame has no layout
                 renderer::set_screen_margin(0, 0);
                 scene(w, h);
                 let after = lists.frame();
                 assert!(after.layout().is_none());
-                assert!(list_bits(&after) == list_bits(&plain));
+                assert_eq!(list_bits(&after), list_bits(&plain));
                 renderer::set_layout_wanted(false);
             }
         }

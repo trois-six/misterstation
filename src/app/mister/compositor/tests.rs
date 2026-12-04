@@ -448,9 +448,12 @@ fn a_half_size_layout_is_scaled_into_the_margin_s_window() {
     // the pixels of the window read where the full-size frame shows them
     let dx = 1868.0 / 1920.0;
     for x in [0u32, 1, 2, 500, 933, 934, 1866, 1867] {
-        let read = (l.offs_x as u32 + x * l.step_x) >> 16;
-        let layout = (x as f32 + 0.5) / dx;
-        assert_eq!(read, (layout / 2.0) as u32, "pixel {x}");
+        let read = (l.offs_x.unsigned_abs() + x * l.step_x) >> 16;
+        let half = (f64::from(x) + 0.5) / dx / 2.0;
+        assert!(
+            f64::from(read) <= half && half < f64::from(read + 1),
+            "pixel {x}: {read} for {half}"
+        );
         assert!(read < l.src_w);
     }
     // Q1: one axis halved, the other read at the layout's size

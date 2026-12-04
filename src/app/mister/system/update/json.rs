@@ -551,6 +551,7 @@ impl Map {
         self.iter().map(|(_, v)| v)
     }
 
+    #[cfg(test)]
     pub fn values_mut(&mut self) -> impl Iterator<Item = &mut Json> {
         self.iter_mut().map(|(_, v)| v)
     }
@@ -572,12 +573,6 @@ impl Map {
         for k in drop {
             self.remove(&k);
         }
-    }
-
-    /// `d.clear()`.
-    pub fn clear(&mut self) {
-        self.entries.clear();
-        self.index = None;
     }
 }
 

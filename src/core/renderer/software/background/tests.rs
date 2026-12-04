@@ -709,15 +709,15 @@ fn inside_a_margin_the_layer_shows_the_image_where_the_frame_does() {
     let over = overlays(&mut rng);
     let screen = Screen::new(true, true);
     let mut b = backend(&screen);
-    let t = 5;
-    let v = Viewport::new(t, t, W, H).expect("a margin");
+    let border = 5;
+    let v = Viewport::new(border, border, W, H).expect("a margin");
     let mut prev = DisplayList::new();
     for s in [1.0, 1.01, 1.02, 1.03] {
-        let mut list = record_with_border(&scene(&mut rng, &tex, &over, s), W, H, t);
+        let mut list = record_with_border(&scene(&mut rng, &tex, &over, s), W, H, border);
         let recorded = list.len();
-        let n = b.background_head(&list, true);
-        list.drop_head(n);
-        assert_eq!(list.len(), recorded - n);
+        let bottom = b.background_head(&list, true);
+        list.drop_head(bottom);
+        assert_eq!(list.len(), recorded - bottom);
         assert_eq!(list.layout().map(|l| l.list.len()), Some(list.len()));
         b.render_list(&list, &prev, false);
         prev = list;
@@ -726,9 +726,12 @@ fn inside_a_margin_the_layer_shows_the_image_where_the_frame_does() {
     assert_eq!(shown.quads.len(), 2);
     let (rect, _, clip, _) = shown.quads[1];
     let (hw, hh) = (WF * 1.03 / 2.0, HF * 1.03 / 2.0);
-    let a = v.map_point(Vec2::new(48.0 - hw, 32.0 - hh));
-    let c = v.map_point(Vec2::new(48.0 + hw, 32.0 + hh));
-    for (got, want) in rect.iter().zip([a.x, a.y, c.x, c.y]) {
+    let top_left = v.map_point(Vec2::new(48.0 - hw, 32.0 - hh));
+    let bottom_right = v.map_point(Vec2::new(48.0 + hw, 32.0 + hh));
+    for (got, want) in rect
+        .iter()
+        .zip([top_left.x, top_left.y, bottom_right.x, bottom_right.y])
+    {
         assert!((got - want).abs() < 1e-3, "{rect:?}");
     }
     assert_eq!(clip.intersect(&v.rect), clip);
