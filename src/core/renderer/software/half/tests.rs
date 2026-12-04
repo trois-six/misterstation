@@ -1889,6 +1889,19 @@ impl Surface for Discard {
 /// without a frame time). The copying surface shows a Sinden border
 /// around the half-size frames (the lists of the other benches have none).
 fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool, rung: Option<Rung>) {
+    bench_slide_over(lists, copy, warm, rung, false);
+}
+
+/// [`bench_slide`], `layer`: the frames drawn over the FPGA's background
+/// layer (each pixel's alpha kept, see `background`; the lists without
+/// their bottom image).
+fn bench_slide_over(
+    lists: &[DisplayList],
+    copy: bool,
+    warm: bool,
+    rung: Option<Rung>,
+    layer: bool,
+) {
     let (w, h) = (1920, 1080);
     let n: u32 = std::env::var("BENCH_N")
         .ok()
@@ -1911,6 +1924,8 @@ fn bench_slide(lists: &[DisplayList], copy: bool, warm: bool, rung: Option<Rung>
     };
     backend.test_bands = Some((band_rows(width), u64::MAX));
     backend.motion.quality.ladder.force(rung);
+    // (still under the motion's frames: the frames' own changes measured)
+    backend.bg.active = layer;
     // the second large frame starts the motion
     backend.render_list(&lists[0], &DisplayList::new(), true);
     let mut prev = 0;
@@ -2335,6 +2350,113 @@ fn bench_half_batocera_slide() {
         .map(|cam| batocera_carousel(&textures, cam))
         .collect();
     bench_slide(&lists, false, true, None);
+}
+
+/// The textures of [`batocera_static_carousel`]: carbon-batocera's
+/// `bg.png` (opaque), a controller overlay (its SVG at 0.3 of the screen,
+/// with alpha), the bottom bar and three logos.
+struct StaticTextures {
+    background: TextureRef,
+    controller: TextureRef,
+    bar: TextureRef,
+    logos: [TextureRef; 3],
+}
+
+impl StaticTextures {
+    fn new() -> Self {
+        Self {
+            background: random_texture(0xBA75_0001, (1280, 720), true),
+            controller: random_texture(0xBA75_0002, (576, 324), false),
+            bar: random_texture(0xBA75_0003, (1280, 47), false),
+            logos: [
+                random_texture(0xBA75_0005, (576, 170), false),
+                random_texture(0xBA75_0006, (576, 142), false),
+                random_texture(0xBA75_0007, (575, 131), false),
+            ],
+        }
+    }
+}
+
+/// carbon-batocera's system view as its `views/system.xml` draws it, at
+/// 1920x1080 while the carousel scrolls, its camera at `cam` thousandths
+/// of a system, with Batocera's rendering: for each of the two systems on
+/// screen, clipped to its part of the screen (`render_extras_batocera`),
+/// the still background (`extra="static"`: `bg.png` tinted by
+/// `${backgroundColor}` at `<scale>1.10</scale>` from the corner) and the
+/// controller overlay sliding with it (`extra="true"`); the five logos
+/// as [`batocera_carousel`]'s; each system's bottom bar (static, tinted).
+/// `layer`: the background shown by the FPGA's layer (left out of the
+/// frame; its second part is blanked there, which draws nothing either).
+fn batocera_static_carousel(textures: &StaticTextures, cam: i16, layer: bool) -> DisplayList {
+    let screen = Rect::new(0, 0, 1920, 1080);
+    let mut cmds = Vec::new();
+    let cam = i32::from(cam);
+    let mut bars = Vec::new();
+    for i in [cam.div_euclid(1000), cam.div_euclid(1000) + 1] {
+        let at = (i * 1000 - cam) * 1920;
+        let left = at.div_euclid(1000);
+        let part = Rect::new(left, 0, 1920, 1080).intersect(&screen);
+        if part.is_empty() {
+            continue;
+        }
+        if !layer {
+            cmds.push(smooth_image(
+                &textures.background,
+                [0.0, 0.0, 1920.0 * 1.1, 1080.0 * 1.1],
+                0x2E34_40FF,
+                part,
+            ));
+        }
+        let x = thousandths(at) + 960.0 - 288.0;
+        cmds.push(smooth_image(
+            &textures.controller,
+            [x, 205.2 - 162.0, x + 576.0, 205.2 + 162.0],
+            0xFFFF_FFFF,
+            part,
+        ));
+        bars.push(smooth_image(
+            &textures.bar,
+            [0.0, 1009.8, 1920.0, 1080.0],
+            0x1C1F_26FF,
+            part,
+        ));
+    }
+    let center = cam / 1000;
+    for i in center - 2..=center + 2 {
+        let away = (i * 1000 - cam).unsigned_abs().min(1000);
+        let distance = coord(i * 1000 - cam) / 1000.0;
+        let tex = &textures.logos[i.rem_euclid(3) as usize];
+        let size = |v: u32| f32::from(u16::try_from(v).expect("a texture size"));
+        let (width, height) = (size(tex.width()) * 1.25, size(tex.height()) * 1.25);
+        let x = 960.0 + distance * 700.0 - width / 2.0;
+        let y = 539.5 - height / 2.0;
+        let opacity = 128 + (127 * (1000 - away) + 500) / 1000;
+        cmds.push(smooth_image(
+            tex,
+            [x, y, x + width, y + height],
+            0xFFFF_FF00 | opacity,
+            screen,
+        ));
+    }
+    cmds.extend(bars);
+    DisplayList::from_cmds(&cmds)
+}
+
+/// carbon-batocera's carousel sliding over its still tinted background
+/// ([`CARBON_CAMS`], [`batocera_static_carousel`]): for instruction counts
+/// under qemu (insn guard keys `half/batocera static` and, with
+/// `BENCH_BACKGROUND=1`, the background in the FPGA's layer, `half/batocera
+/// static, layer`).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_batocera_static() {
+    let layer = std::env::var_os("BENCH_BACKGROUND").is_some();
+    let textures = StaticTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| batocera_static_carousel(&textures, cam, layer))
+        .collect();
+    bench_slide_over(&lists, false, true, None, layer);
 }
 
 /// art-book-next's system view at 1920x1080 while its carousel scrolls,
