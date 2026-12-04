@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T12:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -608,6 +608,38 @@ carousel frame held on screen, `mstctl verify`): the table shows `dst_pos`
 39, 39, `dst_size` 1842x1002, `bg_color` 0xFFFFFF, and the model of the
 tool matches the core's checksum of the composed frame (when the frame
 is on page 0, the only page the tool reads).
+
+**The UI shrunk inside the border (Batocera's screen margin).** Inside
+a Sinden border the UI is laid out on the whole screen and shown scaled
+into the border's inside (see the [backend notes](backend-native.md),
+"Half-size frames inside a margin, from the layout screen"). The
+renderer then draws the half-size frame of the whole layout screen
+(960x540 at 1080p, the list of the same frame without a border) and
+`present_half`'s `HalfPlace` carries the margin's inside as a
+`window`: `show_half_page` gives it to the table, and
+`window_page_layer` reads the frame (half the framebuffer along the axes
+halved) from the page's base and shows it in that window with the
+nearest step of its size, `step = (src << 16) / dst`, `offs = step / 2`:
+960x540 into the 1868x1028 inside of the medium border (26 pixels) at
+`step_x` 0x8390, `step_y` 0x8679. The window's pixel `x` reads the
+frame's pixel `floor((x + 0.5) * 960 / 1868)`, the layout's pixels about
+`(x + 0.5) / dx` from the inside's edge: where the full-size frame (the
+layout scaled by `dx` into the inside, in software) shows them, so a
+still frame and a motion frame show the UI at the same place, within a
+half-size pixel as without a border. `bg_color` is the border's color
+around the window, as for the border alone. The axis rung's frames
+(960x1080, 1920x540) are scaled the same way along the axis not halved
+(1080 rows into 1028: nearest, a row in about 20 not shown while the
+screen moves). The ABI is unchanged (the steps are free); tests
+`a_half_size_layout_is_scaled_into_the_margin_s_window` and
+`a_half_size_layout_inside_a_margin_flips_through_the_table`. The other
+layers placed from the frame stay where the UI shows them: the video
+layer and the background layer take the quad of the frame's list, in the
+screen's pixels inside the margin, for still and motion frames alike (the
+layout loses the bottom image with the frame); camera pages and sprites
+are not used inside a margin (a gap). To check on the board: a carousel
+slide with the border shown, `mstctl verify` on the table (`dst_pos` 26,
+26, `dst_size` 1868x1028, `src` 960x540, the steps above).
 
 **Only where it fits.** Two UI pages in use (the menu core, not the
 official menu nor a window), the core applying the tables, Main showing

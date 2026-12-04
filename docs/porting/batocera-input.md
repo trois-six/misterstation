@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -460,7 +460,12 @@ Here (`src/core/renderer/margin.rs`, `renderer::set_screen_margin`):
   their rectangle; the FPGA compositor's video placement and the
   scanlines of `scanlines.glsl` (screen rows, as `gl_FragCoord`) are
   computed in pixels (`renderer::screen_transform`,
-  `renderer::in_screen_pixels`).
+  `renderer::in_screen_pixels`). On MiSTer's menu core, whose half-size
+  motion frames are scaled by the FPGA, the renderer also records the
+  frame on the layout screen (as without a margin) and the core scales
+  the half-size frame of it into the inside (`renderer::margin::Layout`,
+  see the [native backend notes](backend-native.md), "Half-size frames
+  inside a margin, from the layout screen").
 * **Input**: the gun's position, the mouse and touch stay in the screen's
   pixels (Batocera's); the hit tests compare them with the rectangles
   where the margin shows the components (`mouse::screen_rect`, Batocera's

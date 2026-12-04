@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-04
+* **Update**: [backend notes](porting/backend-native.md) "Half-size frames inside a margin, from the layout screen" (new), [compositor notes](porting/mister-fpga.md) "The UI shrunk inside the border" (new), [Batocera input notes](porting/batocera-input.md) "The UI inside the border": inside a Sinden border on the menu core, the renderer records the frame on the layout screen too and the half-size motion frames are drawn from it (the frame without a margin, bit for bit) and scaled by the core into the margin's inside; still frames unchanged; camera pages and sprites inside a margin left as a gap.
+
 ## 2026-12-03
 * **Update**: [compositor notes](porting/mister-fpga.md) "The sprite layer (ABI 1.6, stage C)", free when unused, the costs, the board test to run and the gaps; [backend notes](porting/backend-native.md) "Sprites over a page": the carousel's logos over a translucent band (ES's default `FFFFFFD8`, carbon) go to the sprite layer, the band drawn into their sources and cut around them in the frame; their sources made ahead while the screen rests; why frames without a page show no sprites.
 

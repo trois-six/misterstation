@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-03T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T12:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -2839,7 +2839,9 @@ pixels.
   `set_matrix` instead of per vertex on the GPU. Rotated screens
   (`ScreenRotate`) rotate the inside as the rest of the frame.
 * **Software**: the dirty rectangles, the layer cache, the source cache
-  (turned and scaled images), the box cache, the half-size frames and
+  (turned and scaled images), the box cache, the half-size frames (on a
+  display that does not show the border; on the menu core's, they are
+  drawn from the layout screen, below) and
   the FPGA compositor's video key and background layer take the list as
   any list: their bounds and clips are in pixels. The background layer
   prototype already clipped its layer to the screen inside a
@@ -2868,6 +2870,100 @@ pixels.
   software renderer's hidden head (commands under a full-screen opaque
   one) is not found inside a border (a follow-up). To measure on the
   DE10-Nano with a Sinden (the [Sinden notes](sinden.md)' board steps).
+
+#### Half-size frames inside a margin, from the layout screen
+
+Measured on the board (2026-12-03, carousel held, the same binary with
+the border shown and `controllers.guns.bordersmode=hidden`): carbon 14.6
+fps (work p50 64 ms) against 19.2 (32 ms), carbon-batocera 7.4 against
+9.7, art-book-next 13.9 against 14.9 (bisected to `e8feb1e8`, the UI
+shrunk inside the border). The half-size motion frames halved a UI
+shrunk by 0.973 x 0.952: no image was drawn at exactly half its size any
+more, so none of the fast paths built on whole-pixel halves (the box
+filter and its cache, the kept sources, the layer cache) took them, and
+the general bilinear loop drew everything (`image_linear` 105 ms summed
+over the two threads against 32).
+
+Now the half-size frames inside a margin are drawn from the **layout
+screen** and the menu core scales them into the margin's inside:
+
+* **The frame recorded twice** (`renderer::margin::Layout`,
+  `DisplayList::layout`): while the backend asks for it
+  (`renderer::set_layout_wanted`, which the software renderer sets at each
+  frame when the list has a `FrameBorder` and the surface shows the
+  border, `Surface::half_border`), each command of a frame inside a margin
+  is recorded a second time as the frame without a margin records it: the
+  vertices by the matrix set (`user_matrix`), the clip rectangle pushed,
+  the bounds by `record`'s own arithmetic (`clipped_bounds`): bit for bit
+  the list of the same frame without a margin (test
+  `the_layout_is_the_frame_without_a_margin`, ES's rendering and
+  Batocera's). What is drawn in the screen's pixels (the border, the
+  crosshairs and the pointer at margin 0, `in_screen_pixels`) goes there
+  through the inverse of the viewport's mapping (`Viewport::unmap_point`,
+  the scissor by `unmap_rect` rounded outwards): the border lands outside
+  the layout screen and draws nothing there, a crosshair lands where the
+  screen shows it (test
+  `draws_in_the_screen_s_pixels_go_back_to_the_layout_screen`). The two
+  lists keep one command for each (a command with nothing on the layout
+  screen keeps its place with empty bounds), so what the backend drops
+  from the frame's head (the hidden commands, the bottom image of the
+  background layer) leaves both (`drop_head`), and the video key is the
+  same command in both. The layout starts on an empty frame only (the
+  window sets the margin before drawing: a margin set after the frame
+  started waits for the next frame), never offscreen, and a frame that
+  does not end in the margin it started with (the border went away) has
+  none.
+* **The half-size frame** (`half_source`): with a layout whose margin's
+  inside is the border's, the list halved is the layout (no inside: the
+  whole layout screen, 960x540, or 960x1080 / 1920x540 at the ladder's
+  axis rung), its changes the difference between this frame's layout and
+  the previous one's (`diff_rects`, the video key's area), the moving
+  quads of the axis rung found in the layouts. The surface gets a
+  `HalfPlace` with the border and a `window`, the margin's inside: the
+  compositor scales the frame into it (see the
+  [compositor notes](mister-fpga.md), "The UI shrunk inside the border"),
+  the border's color around it. Every fast path and cache then sees
+  exactly the list it sees without a border (test
+  `half_size_frames_inside_a_margin_are_the_frames_without_one`: the
+  half-size frames, both ways and along the motion's axis, equal to the
+  pixel those of the same slide without a margin or a border). The
+  motion's rule measures a frame's changes against the margin's inside
+  when the frame has a layout (the UI moves there): a slide starts and
+  ends its motion on the frames it does without a border (the changes of
+  a UI shrunk into an inside of 89 % of the screen measured against the
+  whole screen stopped the motion earlier).
+* **Unchanged**: the full-size frames (still frames, the native and
+  nearest rungs, captures, GL, GLES, Vulkan) draw the frame's list, in
+  the screen's pixels as before (the same test checks the frame that ends
+  the motion); a border that is not one frame of a color (`big`, `4:3`),
+  a surface that cannot show it, or a margin that is not the border's
+  inside keep the screen-space half-size frames of before (test
+  `a_layout_the_surface_cannot_show_is_left_aside`, and
+  `half_size_frames_of_the_ui_shrunk_inside_the_border`, whose lists have
+  no layout).
+* **Deviation while the screen moves**: the frame halved along one axis
+  only (Q1) is 1080 layout rows shown in the inside's 1028 (at the medium
+  border), nearest: one row in about 20 is not shown while the motion
+  lasts. The motion's frames were never ES's pixels; the still frames are.
+  What is drawn over the border (the crosshairs, the pointer) stays cut
+  at the window's edge while the screen moves, as before.
+* **Camera pages and sprites**: still not used inside a margin
+  (`begin_page_group` and `begin_sprite` refuse it: a page or a sprite
+  placed on the screen would need the margin's scale in the core's
+  background and sprite layers, and the frame drawn over a page at the
+  full size would be shrunk while the page is not). A gap: a theme whose
+  slides use pages or sprites without a border (carbon's carousel) keeps
+  more work with one.
+* **Cost**: without a border, or with a display that does not show it,
+  one test per recorded command (`s.list.layout.is_some()`) and one
+  thread-local write per frame. With one, per command the vertices
+  transformed a second time into the layout's arena (two lists of up to
+  320 KiB of vertices and 56 KiB of commands, kept from frame to frame,
+  freed one frame after the margin goes away), and per half-size frame a
+  second diff of the lists. Instruction counts (key `half/carbon slide,
+  margin` of the guard: carbon's slide recorded inside a 26-pixel border
+  at 1080p) to compare with `half/carbon slide`; the board measurement
+  is the integrator's.
 
 ### Video key (MiSTer compositor)
 
