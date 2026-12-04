@@ -2962,8 +2962,10 @@ screen** and the menu core scales them into the margin's inside:
   freed one frame after the margin goes away), and per half-size frame a
   second diff of the lists. Instruction counts (key `half/carbon slide,
   margin` of the guard: carbon's slide recorded inside a 26-pixel border
-  at 1080p) to compare with `half/carbon slide`; the board measurement
-  is the integrator's.
+  at 1080p, 2026-12-04): 18,993,106 per half-size frame, against
+  19,013,819 for `half/carbon slide` without a border in the same run: a
+  slide inside the border costs what it costs without one. The board
+  measurement is the integrator's.
 
 ### Video key (MiSTer compositor)
 
