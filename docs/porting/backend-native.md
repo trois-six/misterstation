@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T04:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T17:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1191,6 +1191,15 @@ bit:
   `alpha_runs_draw_what_the_general_loop_draws` (3,000 quads over
   textures of random runs, scaled, flipped, clipped, tinted, against the
   general loop) and `alpha_runs_wait_for_a_second_frame`.
+  The motion frames' nearest loop (`moving_rows`: the quads that move at
+  the ladder's Nearest, Axis and HalfNearest rungs) uses them too: each
+  row gathers, tints and blends only the columns from the first to the
+  last whose texel is not transparent (`visible`, then a binary search
+  over the columns' texels, which are in order). art-book-next's system
+  arts are parallelograms in 454x1080 pictures, a quarter of each texel
+  row transparent at its ends; at HalfNearest its held carousel draws
+  them with this loop. Test
+  `moving_rows_skip_transparent_row_ends_as_without_runs`.
 - **Flat texels** (`uniform_texel`): a clamped RGBA quad whose texels
   are all the same where it samples (at most 4,096 of them: a 1x1 texture
   stretched over the screen, a nine-patch's middle) is a solid color: the

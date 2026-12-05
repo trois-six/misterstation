@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T07:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T17:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -808,6 +808,67 @@ carbon-batocera's held carousel was at 8.5 frames a second; a quarter
 of the instructions less, plus the uploads of each system's picture on
 their own thread (about 90 ms for 1280x720, one per step of the held
 carousel, ahead of the step) on the other core.
+
+## Step 1h: art-book-next's carousel (2026-12-05)
+
+art-book-next's held carousel stayed at 15 frames a second through the
+steps above (work p50 54-63 ms, pixel loops 85-108 ms over the two
+drawing threads, nearly all `image_linear`, every frame half-size). A
+dump of its frames (`MISTERSTATION_PERF_DUMP=1`, main 3d10820e) shows
+what each half-size frame draws (1.74 million pixels):
+
+| Layer | Pixels | Loops (ms) | Note |
+|---|---|---|---|
+| `space.png` tiled over the screen, tinted `000000` | 490,000 | 20-26 | a 16x16 white tile; `GL_LINEAR` at two texels per pixel, every window wrapping in its tile |
+| the carousel's `color` (`00000000`) | 490,000 | 0.1 | transparent: nothing drawn |
+| seven system arts (454x1080, drawn about 250x594, alpha `6e` to `dd`) | 650,000 | 65-80 | 1.8 texels per pixel each way: every texel row read, 10 MB a frame |
+| the system logo, the help bar (`space.png` again), glyphs | 120,000 | 6-8 | |
+
+**Why the layer takes nothing.** The bottom image is the tinted tile:
+the layer takes it at a motion's first frame (`--debug`: "moves to the
+FPGA's layer (16x16 tiled, 1 part)") and lets it go within the second,
+when the carousel's steps make the motion's end possible (`steady`
+false between two steps), then not again before the next motion. Its
+cost was not the layer's to save: a tile of one texel value is a solid
+color, now drawn as one (`uniform_texel` takes tiled textures, bit for
+bit; see the backend notes, "Flat texels"): 20-26 ms of each half-size
+frame's loops, and 70 ms of a 1080p repaint, become a fill.
+
+**The arts.** Since main 6cea75c5 the ladder's HalfNearest rung draws
+the moving arts with the nearest texel (`moving_rows`); each row now
+skips the columns at its ends whose texels are transparent (the art is
+a parallelogram, a quarter of each texel row transparent), with the
+texture's alpha runs (backend notes, "Alpha runs"). Two other exact
+changes of the `GL_LINEAR` loop were measured and left out: the same
+skipping there and prefetching the next texel rows (`pld`) took 77 to
+61 ms of loops at the Half rung, but at HalfNearest the arts no longer
+take that loop, and both added 1 to 9 % of ARMv7 instructions to the
+insn guard's benches (its ratchet).
+
+**Board** (border shown, 1.6 core, held carousel, main 6cea75c5 ->
+this change, two passes):
+
+| Theme | fps | work p50 ms | loops p50 ms |
+|---|---|---|---|
+| art-book-next | 14.7 -> 17.5, 13.2 -> 16.0 | 50.1 -> 38.2, 54.7 -> 36.8 | 77.5 -> 54.4, 87.2 -> 56.0 |
+| carbon | 30.0 -> 30.0, 29.7 -> 29.6 | 22.7 -> 23.8, 23.0 -> 23.9 | 22.9 -> 23.2, 24.1 -> 26.1 |
+| carbon-2021 | 30.0 -> 20.0, 26.4 -> 30.0 | 22.9 -> 22.8, 23.1 -> 23.2 | 24.9 -> 25.3, 24.9 -> 24.4 |
+| knulli | 30.1 -> 29.7, 29.9 -> 28.8 | 21.8 -> 21.2, 20.0 -> 19.9 | 19.9 -> 20.2, 18.0 -> 17.2 |
+| carbon-batocera | 8.7 -> 9.9, 9.8 -> 9.9 | 73.4 -> 77.9, 70.7 -> 69.7 | 114.7 -> 130.3, 116.9 -> 117.4 |
+
+art-book-next's work drops by a third; it still needs four refreshes
+for most frames (work plus copy over the three-refresh budget of 45 ms
+at times). The other themes are within their run-to-run spread
+(carbon-batocera's main measured 69-77 ms of work over six runs).
+
+**Left.** The arts still cost about 45 ms of loops a frame: every cache
+line of the texel rows a half-size frame samples is read from the
+memory (the pictures are sampled from their full size, 1.8 texels per
+pixel, P1080-6: no mip level is built for a motion). Sampling a 2x2
+average of them instead (a level of 227x540 kept while the motion
+lasts, a quarter of the bytes) would bring them near the 1080p loop's
+cost per pixel, but changes the motion frames' pixels: the owner's
+decision, not taken here.
 
 ## Step 1g: knulli's game list (2026-12-05)
 
