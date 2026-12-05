@@ -16,7 +16,8 @@
 //!   most `MaxVRAM` (128 MiB at most), uploaded through `/dev/mem` when a
 //!   frame first needs them, at most [`FRAME_UPLOAD`] bytes a frame past
 //!   the first texture (the frame is then the CPU's, the next one takes
-//!   the rest); the least recently used go when room is needed. Device
+//!   the rest: each motion frame asks [`raster_ready`] first, which starts
+//!   its count); the least recently used go when room is needed. Device
 //!   memory: no RAM.
 //! * **Frames** ([`raster_draw`]): the quads packed into one of two
 //!   command lists, the control block written with a new sequence, and
@@ -252,6 +253,11 @@ pub fn raster_ready() -> bool {
         return false;
     }
     if let Some(r) = st.raster.ready {
+        if r {
+            // a new frame to translate: its uploads, its textures' use
+            st.raster.frame += 1;
+            st.raster.uploaded = 0;
+        }
         return r;
     }
     probe(&c, &mut st)
@@ -401,8 +407,6 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
         return false;
     };
     let rs = &mut st.raster;
-    rs.frame += 1;
-    rs.uploaded = 0;
     let Some(map) = mapping(&c, rs.room) else {
         return false;
     };
