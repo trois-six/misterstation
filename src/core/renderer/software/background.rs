@@ -35,7 +35,11 @@
 //!   blended source-over, not tiled or tiled one texel per pixel (the
 //!   picture is then the tile repeated, [`crate::core::renderer::Tile`]);
 //!   copies of the same pixels beside each other form one group (each
-//!   system's copy of a `static` extra or of a tiled background); the
+//!   system's copy of a `static` extra or of a tiled background); a
+//!   bottom image of one color (an opaque texture of one texel value)
+//!   takes the color layers drawn right over it with it ([`color_stack`]:
+//!   knulli's `hide`, `colorTop`, `colorBottom` and `colorMask`, the
+//!   picture what the frame draws there, [`ColorStack::row`]); the
 //!   group covering the most of the screen, at least half of it, is
 //!   shown (its picture uploaded only once it stayed [`STAY`] frames:
 //!   not a held carousel's systems' pictures, a new one every step;
@@ -73,13 +77,15 @@
 //!
 //! **Free when unused**: one call to the surface per frame (false without
 //! the menu core); then one pass over the commands (their blend factors
-//! and covers), a few comparisons each.
+//! and covers), a few comparisons each, and for each bottom image the
+//! command after it looked at (a color layer's texels, at most 4096,
+//! compared only when it would join).
 
 use super::{
     Backend as _, BackgroundQuad, Blend, DisplayList, DrawCmd, ListCmd, Primitive, Rect,
     SoftwareBackend, Surface, TextureType, Vertex, is_rect, layer_cache::LayerCache,
 };
-use crate::core::renderer::{TextureRef, Tile};
+use crate::core::renderer::{ColorLayer, ColorStack, Pixels, STACK_LAYERS, TextureRef, Tile};
 
 /// Frames in a row moving the bottom image before the layer shows it: a
 /// one-frame change (a new view's first frame) does not.
@@ -110,13 +116,21 @@ struct Pose {
     col: u32,
     /// A tiled picture's size and phase ([`Tile`]), zero otherwise.
     tile: [u32; 4],
+    /// The color layers over it, in its picture ([`ColorStack`]).
+    stack: Option<ColorStack>,
 }
 
 impl Pose {
     /// The picture the layer shows: the texels at a version, tinted (a
-    /// tiled one at its size and phase).
-    fn picture(&self) -> (u64, u32, u32, [u32; 4]) {
-        (self.texture, self.version, self.col >> 8, self.tile)
+    /// tiled one at its size and phase, a color stack's layers).
+    fn picture(&self) -> (u64, u32, u32, [u32; 4], Option<ColorStack>) {
+        (
+            self.texture,
+            self.version,
+            self.col >> 8,
+            self.tile,
+            self.stack,
+        )
     }
 }
 
@@ -126,8 +140,10 @@ struct Candidate<'a> {
     pose: Pose,
     /// Its commands: the first `n` (the first of the frame, or ones where
     /// nothing was drawn before them; its copies beside it after the
-    /// first).
+    /// first), each with the color layers right after it (`runs`: the
+    /// commands from it, 1 without any).
     parts: [usize; MAX_PARTS],
+    runs: [usize; MAX_PARTS],
     n: usize,
 }
 
@@ -161,20 +177,23 @@ impl Candidate<'_> {
 
 /// A command of the bottom image taken out of the frame on display, drawn
 /// back by a capture.
-#[derive(Clone, Copy)]
 struct BottomPart {
     verts: [Vertex; 4],
     clip: Rect,
     bounds: Rect,
+    texture: Option<TextureRef>,
+    tex_version: u32,
+    smooth: bool,
 }
+
+/// The most commands of a bottom image: its parts, each with its color
+/// layers.
+const BOTTOM_CMDS: usize = MAX_PARTS * (1 + STACK_LAYERS);
 
 /// The bottom image taken out of the frame on display, drawn back by a
 /// capture: its commands, in their order.
 struct Bottom {
-    texture: TextureRef,
-    tex_version: u32,
-    smooth: bool,
-    parts: [Option<BottomPart>; MAX_PARTS],
+    parts: [Option<BottomPart>; BOTTOM_CMDS],
 }
 
 /// The layer's state across frames (see the module documentation).
@@ -357,6 +376,7 @@ impl<'a> Shape<'a> {
             alpha: (self.col & 0xFF) as u8,
             tint: self.col >> 8,
             tile: None,
+            stack: None,
         };
         let Some(t) = self.tiling else {
             return (quad, [0; 4]);
@@ -392,7 +412,7 @@ impl<'a> Shape<'a> {
         (quad, [pw, ph, col | row << 16, u32::from(t.down)])
     }
 
-    fn pose(&self, tile: [u32; 4]) -> Pose {
+    fn pose(&self, tile: [u32; 4], stack: Option<ColorStack>) -> Pose {
         Pose {
             texture: self.texture.id(),
             version: self.texture.version(),
@@ -400,6 +420,7 @@ impl<'a> Shape<'a> {
             tex: self.tex.map(f32::to_bits),
             col: self.col,
             tile,
+            stack,
         }
     }
 
@@ -452,6 +473,256 @@ fn cover(list: &DisplayList, cmd: &ListCmd) -> Rect {
 /// `x` is a whole number (within float precision).
 fn whole(x: f32) -> bool {
     (x - x.round()).abs() < 1e-3
+}
+
+/// The value of every texel of `tex`, when they are all the same (white.png
+/// or another texture of one color): RGBA, not repeated (the renderer
+/// takes such a quad as a solid rectangle, `uniform_texel`), at most
+/// [`super::UNIFORM_TEXELS`] texels looked at.
+fn uniform(tex: &TextureRef) -> Option<u32> {
+    if tex.kind() != TextureType::Rgba || tex.repeat() {
+        return None;
+    }
+    let pixels = tex.pixels();
+    let Pixels::Rgba(p) = &*pixels else {
+        return None;
+    };
+    let first = *p.first()?;
+    (p.len() <= super::UNIFORM_TEXELS && p.iter().all(|&t| t == first)).then_some(first)
+}
+
+/// The quad `v` of `cmd` samples its texture's base level (under two
+/// texels per pixel: no mip level), or has none.
+fn base_level(cmd: &ListCmd, v: &[Vertex]) -> bool {
+    cmd.texture.as_ref().is_none_or(|t| {
+        #[allow(clippy::cast_precision_loss)] // (texture sizes)
+        let (tw, th) = (t.full_width() as f32, t.full_height() as f32);
+        let du = (v[2].tex.x - v[0].tex.x) / (v[2].pos.x - v[0].pos.x);
+        let dv = (v[1].tex.y - v[0].tex.y) / (v[1].pos.y - v[0].pos.y);
+        (du * tw).abs().max((dv * th).abs()) < 2.0
+    })
+}
+
+/// `texel` modulated by the vertex color `col` (`0xRRGGBBAA`), as the
+/// renderer draws a quad of one texel value.
+fn tinted(texel: u32, col: u32) -> u32 {
+    if col == u32::MAX {
+        return texel;
+    }
+    let mut s = [texel];
+    super::simd::tint_scalar(&mut s, super::argb(super::rgba(col)));
+    s[0]
+}
+
+/// The pixels `[start, end)` of the edges `a`, `b`, unclipped.
+fn pixels(a: f32, b: f32) -> (i32, i32) {
+    super::span(a, b, i32::MIN, i32::MAX)
+}
+
+/// `cmd` as a color layer over the bottom image `base` (its quad's
+/// top-left corner `origin`, its pixels `columns` x `rows`): an
+/// axis-aligned quad inside it, with its clip, blended source-over,
+/// untextured or of one texel value at its base level, of one color or a
+/// gradient along one axis (the quads the renderer draws a row or a column
+/// of one color at a time, `gradient_spans`).
+fn color_layer(
+    list: &DisplayList,
+    base: &ListCmd,
+    origin: (f32, f32),
+    (columns, rows): ((i32, i32), (i32, i32)),
+    cmd: &ListCmd,
+) -> Option<ColorLayer> {
+    let v = list.verts(cmd);
+    if cmd.kind != Primitive::TriangleStrip
+        || v.len() != 4
+        || !is_rect(v)
+        || (cmd.src, cmd.dst) != (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+        || cmd.clip != base.clip
+        || !base_level(cmd, v)
+    {
+        return None;
+    }
+    let c = [v[0].col, v[1].col, v[2].col, v[3].col];
+    // (top corners alike and bottom ones, or left corners alike and right
+    // ones; a quad of nothing, the carousel's transparent rectangle, stays
+    // in the frame: the picture the same whether it follows or not)
+    if !(c[0] == c[2] && c[1] == c[3] || c[0] == c[1] && c[2] == c[3])
+        || c.iter().all(|&k| k.to_le_bytes()[0] == 0)
+    {
+        return None;
+    }
+    let (x0, y0, x1, y1) = (v[0].pos.x, v[0].pos.y, v[2].pos.x, v[1].pos.y);
+    let (px, py) = (pixels(x0, x1), pixels(y0, y1));
+    if px.0 < columns.0 || px.1 > columns.1 || py.0 < rows.0 || py.1 > rows.1 {
+        return None;
+    }
+    let texel = match &cmd.texture {
+        None => None,
+        Some(t) => Some(uniform(t)?),
+    };
+    let (ox, oy) = origin;
+    // (from the bottom image's corner, on 1/1024 of a pixel: the same
+    // numbers wherever the stack is, a sliding carousel's fractions of a
+    // pixel rounded away; exact on whole pixels and their usual fractions)
+    let at = |v: f32| ((v * 1024.0).round() / 1024.0).to_bits();
+    Some(ColorLayer {
+        rect: [x0 - ox, y0 - oy, x1 - ox, y1 - oy].map(at),
+        colors: c,
+        texel,
+    })
+}
+
+/// The bottom image `s`, command `i` of `list`, with the color layers
+/// drawn right after it ([`color_layer`]), and how many there are: none
+/// unless it is of one color (an opaque texture of one texel value, its
+/// vertex color opaque), on whole pixels wide and high, and has some.
+fn color_stack(list: &DisplayList, i: usize, s: &Shape<'_>) -> Option<(ColorStack, usize)> {
+    if s.tiling.is_some() || s.col & 0xFF != 0xFF {
+        return None;
+    }
+    let cmds = list.cmds();
+    let base = &cmds[i];
+    let [x0, y0, x1, y1] = s.rect;
+    let (columns, rows) = (pixels(x0, x1), pixels(y0, y1));
+    let origin = (x0, y0);
+    // (the next command first: most bottom images have no color layer)
+    let first = color_layer(list, base, origin, (columns, rows), cmds.get(i + 1)?)?;
+    if !whole(x1 - x0) || !whole(y1 - y0) || !base_level(base, list.verts(base)) {
+        return None;
+    }
+    let texel = uniform(s.texture)?;
+    let mut layers = [ColorLayer::default(); STACK_LAYERS];
+    layers[0] = first;
+    let mut n = 1;
+    while n < STACK_LAYERS {
+        let Some(l) = cmds
+            .get(i + 1 + n)
+            .and_then(|c| color_layer(list, base, origin, (columns, rows), c))
+        else {
+            break;
+        };
+        layers[n] = l;
+        n += 1;
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // (whole, positive)
+    let (width, height) = ((x1 - x0).round() as u32, (y1 - y0).round() as u32);
+    let stack = ColorStack {
+        width,
+        height,
+        base: tinted(texel, s.col),
+        layers,
+        n,
+    };
+    Some((stack, n))
+}
+
+impl ColorStack {
+    /// Row `y` of the picture into `out` (its width): the bottom image's
+    /// color, then each layer as the renderer draws it in a full-size
+    /// frame over opaque pixels (`rect_spans`, `gradient_spans`): a row
+    /// of a vertical gradient, or a quad of one color, the color of its
+    /// row (`lerp_col` at the pixel center, the texel tinted by it) filled
+    /// or mixed by its alpha; a horizontal gradient, each column's color
+    /// the same way, blended over its pixel by its own alpha (`over`).
+    ///
+    /// # Panics
+    ///
+    /// When `out` is not the picture's width.
+    pub fn row(&self, y: u32, out: &mut [u32]) {
+        assert_eq!(out.len(), self.width as usize, "a row of the picture");
+        out.fill(self.base);
+        let (width, height) = (
+            i32::try_from(self.width).unwrap_or(i32::MAX),
+            i32::try_from(self.height).unwrap_or(i32::MAX),
+        );
+        let Ok(py) = i32::try_from(y) else {
+            return;
+        };
+        for layer in &self.layers[..self.n] {
+            let [x0, y0, x1, y1] = layer.rect.map(f32::from_bits);
+            let (py0, py1) = super::span(y0, y1, 0, height);
+            let (px0, px1) = super::span(x0, x1, 0, width);
+            if py < py0 || py >= py1 || px0 >= px1 {
+                continue;
+            }
+            #[allow(clippy::cast_sign_loss)] // (inside the picture)
+            let row = &mut out[px0 as usize..px1 as usize];
+            let corners = layer.colors.map(super::rgba);
+            if corners[0] == corners[2] && corners[1] == corners[3] {
+                // one color, or one per row
+                let color = if layer.colors.iter().all(|&k| k == layer.colors[0]) {
+                    corners[0]
+                } else {
+                    #[allow(clippy::cast_precision_loss)] // (picture rows)
+                    let along = (py as f32 + 0.5 - y0) / (y1 - y0);
+                    super::lerp_col(corners[0], corners[1], along)
+                };
+                let source = match layer.texel {
+                    Some(texel) if color != [255; 4] => {
+                        let mut tinted = [texel];
+                        super::simd::tint_scalar(&mut tinted, super::argb(color));
+                        tinted[0]
+                    }
+                    Some(texel) => texel,
+                    None => super::argb(color),
+                };
+                match source >> 24 {
+                    0 => {}
+                    255 => row.fill(source),
+                    alpha => {
+                        for pixel in row {
+                            *pixel = super::mix_k::<false>(*pixel, source, alpha);
+                        }
+                    }
+                }
+            } else {
+                // one color per column
+                for (px, pixel) in (px0..px1).zip(row) {
+                    #[allow(clippy::cast_precision_loss)] // (picture columns)
+                    let along = (px as f32 + 0.5 - x0) / (x1 - x0);
+                    let color = super::argb(super::lerp_col(corners[0], corners[2], along));
+                    let source = match layer.texel {
+                        Some(texel) => {
+                            let mut tinted = [texel];
+                            super::simd::tint_scalar(&mut tinted, color);
+                            tinted[0]
+                        }
+                        None => color,
+                    };
+                    super::over_k::<false>(pixel, source);
+                }
+            }
+        }
+    }
+
+    /// This picture (a bottom image's, some of whose layers are not drawn:
+    /// off the screen) is `full`'s wherever `visible` (in the picture's
+    /// pixels) shows it: the same bottom image and layers, in order, each
+    /// layer missing outside `visible`.
+    fn shows_as(&self, full: &ColorStack, visible: Rect) -> bool {
+        if (self.width, self.height, self.base) != (full.width, full.height, full.base) {
+            return false;
+        }
+        let (w, h) = (
+            i32::try_from(full.width).unwrap_or(i32::MAX),
+            i32::try_from(full.height).unwrap_or(i32::MAX),
+        );
+        let mut mine = self.layers[..self.n].iter().peekable();
+        for l in &full.layers[..full.n] {
+            if mine.peek() == Some(&l) {
+                mine.next();
+                continue;
+            }
+            let [x0, y0, x1, y1] = l.rect.map(f32::from_bits);
+            let (px0, px1) = super::span(x0, x1, 0, w);
+            let (py0, py1) = super::span(y0, y1, 0, h);
+            let drawn = Rect::new(px0, py0, px1 - px0, py1 - py0);
+            if !drawn.is_empty() && !drawn.intersect(&visible).is_empty() {
+                return false;
+            }
+        }
+        mine.next().is_none()
+    }
 }
 
 /// `cmd` as a [`Shape`], or why it is none.
@@ -538,6 +809,31 @@ fn shape<'a>(list: &DisplayList, cmd: &'a ListCmd) -> Result<Shape<'a>, &'static
     })
 }
 
+/// The layer's `clip` under a motion's half-size frames (`list` the frame,
+/// on a `width` x `height` screen): out to whole half-size pixels, inside
+/// the frame around the screen. A half-size pixel holds two pixels of each
+/// axis: where a part of the bottom image ends between them (a system's
+/// background at a fraction of a pixel while the carousel slides), the
+/// half-size frame gives the pixel to one part or the other, and the
+/// layer shows its part under both pixels (the other part, drawn in the
+/// frame, hides the layer there).
+fn on_halves(clip: Rect, list: &DisplayList, width: i32, height: i32) -> Rect {
+    let (x0, y0) = (clip.x - clip.x.rem_euclid(2), clip.y - clip.y.rem_euclid(2));
+    let (x1, y1) = (clip.x + clip.w, clip.y + clip.h);
+    let (x1, y1) = (x1 + x1.rem_euclid(2), y1 + y1.rem_euclid(2));
+    let inside = list
+        .frame_border()
+        .map_or(Rect::new(0, 0, width, height), |b| {
+            Rect::new(
+                b.left,
+                b.top,
+                width - b.left - b.right,
+                height - b.top - b.bottom,
+            )
+        });
+    Rect::new(x0, y0, x1 - x0, y1 - y0).intersect(&inside)
+}
+
 /// Tests: the bottom image of `list` that the layer can show (see the
 /// module documentation), on a `width` x `height` screen.
 #[cfg(test)]
@@ -548,11 +844,15 @@ fn candidate(list: &DisplayList, width: i32, height: i32) -> Option<Candidate<'_
 /// A bottom image of the frame and its copies beside it ([`choose`]).
 #[derive(Clone, Copy)]
 struct Group {
-    /// Its commands, the first `n`.
+    /// Its commands, the first `n`, each with its color layers (`runs`:
+    /// the commands from it).
     parts: [usize; MAX_PARTS],
+    runs: [usize; MAX_PARTS],
     n: usize,
     /// The pixels they draw (side by side: one rectangle).
     cover: Rect,
+    /// Its color layers' picture ([`color_stack`]).
+    stack: Option<ColorStack>,
 }
 
 /// The bottom image of `list` that the layer can show (see the module
@@ -569,15 +869,18 @@ struct Group {
 /// copy per system; carbon's tiled background, one per system). The
 /// layer shows the group covering the most of the screen, at least half
 /// of it. Taking a part that is not the first command is exact: nothing
-/// before it drew where it draws, so it is the bottom of its pixels.
+/// before it drew where it draws, so it is the bottom of its pixels; its
+/// color layers are drawn right after it, inside it, over nothing else.
 fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, &'static str> {
     if list.video_key().is_some() {
         return Err("a video key");
     }
     let mut groups = [Group {
         parts: [0; MAX_PARTS],
+        runs: [1; MAX_PARTS],
         n: 0,
         cover: Rect::default(),
+        stack: None,
     }; MAX_PARTS];
     let (mut found, mut parts) = (0, 0);
     let mut first = None;
@@ -595,25 +898,33 @@ fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, 
             match shape(list, c) {
                 Ok(s) => {
                     parts += 1;
+                    let (stack, run) =
+                        color_stack(list, i, &s).map_or((None, 1), |(t, n)| (Some(t), 1 + n));
                     let twin = groups[..found].iter_mut().find(|g| {
                         let o = &list.cmds()[g.parts[0]];
                         o.kind == c.kind
                             && o.smooth == c.smooth
                             && o.tex_version == c.tex_version
+                            && g.stack == stack
                             && beside(g.cover, covered).is_some()
                             && shape(list, o).is_ok_and(|o| o.same_pixels(&s))
                     });
                     if let Some(g) = twin {
                         g.cover = beside(g.cover, covered).unwrap_or(g.cover);
                         g.parts[g.n] = i;
+                        g.runs[g.n] = run;
                         g.n += 1;
                     } else {
                         let mut members = [0; MAX_PARTS];
                         members[0] = i;
+                        let mut runs = [1; MAX_PARTS];
+                        runs[0] = run;
                         groups[found] = Group {
                             parts: members,
+                            runs,
                             n: 1,
                             cover: covered,
+                            stack,
                         };
                         found += 1;
                     }
@@ -638,14 +949,63 @@ fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, 
         return Err("less than half the screen");
     }
     let s = shape(list, &list.cmds()[g.parts[0]])?;
-    let (quad, tile) = s.quad(list, g.cover, width, height);
-    let pose = s.pose(tile);
+    let (mut quad, tile) = s.quad(list, g.cover, width, height);
+    if let Some(stack) = g.stack {
+        quad.stack = Some(stack);
+        // (the picture over the quad)
+        quad.tex = [0.0, 0.0, 1.0, 1.0];
+        quad.flipped = false;
+    }
+    let pose = s.pose(tile, g.stack);
     Ok(Candidate {
         quad,
         pose,
         parts: g.parts,
+        runs: g.runs,
         n: g.n,
     })
+}
+
+impl Candidate<'_> {
+    /// A candidate with color layers as `list` (the frame on the screen:
+    /// a screen margin's frame draws them inside it, scaled) draws them
+    /// (`choose` may have looked at its layout), each layer that a part
+    /// does not draw (off the screen) taken from `before` (the picture of
+    /// the frame before, [`ColorStack::shows_as`]): one picture while
+    /// only some layers show.
+    fn on_screen(
+        mut self,
+        list: &DisplayList,
+        before: Option<&ColorStack>,
+    ) -> Result<Self, &'static str> {
+        if self.quad.stack.is_none() {
+            return Ok(self);
+        }
+        let head = self.parts[0];
+        let s = shape(list, &list.cmds()[head])?;
+        let stack = match color_stack(list, head, &s) {
+            Some((t, n)) if n + 1 == self.runs[0] => t,
+            _ => return Err("a color stack the screen draws otherwise"),
+        };
+        let (bx, by) = (
+            pixels(s.rect[0], s.rect[2]).0,
+            pixels(s.rect[1], s.rect[3]).0,
+        );
+        let visible = Rect::new(
+            self.quad.clip.x - bx,
+            self.quad.clip.y - by,
+            self.quad.clip.w,
+            self.quad.clip.h,
+        );
+        let stack = match before {
+            Some(full) if *full != stack && stack.shows_as(full, visible) => *full,
+            _ => stack,
+        };
+        self.quad.rect = s.rect;
+        self.quad.stack = Some(stack);
+        self.pose.stack = Some(stack);
+        Ok(self)
+    }
 }
 
 #[cfg(test)]
@@ -710,25 +1070,26 @@ fn describe(list: &DisplayList) -> String {
 }
 
 /// The bottom image `c` of `list` as a capture draws it back: its
-/// commands as the frame had them.
+/// commands as the frame had them (each part, then its color layers).
 fn bottom_of(list: &DisplayList, c: &Candidate<'_>) -> Bottom {
-    let head = &list.cmds()[c.parts[0]];
-    let mut parts = [None; MAX_PARTS];
-    for (part, &i) in parts.iter_mut().zip(&c.parts[..c.n]) {
+    let mut parts = [const { None }; BOTTOM_CMDS];
+    let commands = c.parts[..c.n]
+        .iter()
+        .zip(&c.runs)
+        .flat_map(|(&i, &run)| i..i + run);
+    for (part, i) in parts.iter_mut().zip(commands) {
         let cmd = &list.cmds()[i];
         let v = list.verts(cmd);
         *part = Some(BottomPart {
             verts: [v[0], v[1], v[2], v[3]],
             clip: cmd.clip,
             bounds: cmd.bounds,
+            texture: cmd.texture.clone(),
+            tex_version: cmd.tex_version,
+            smooth: cmd.smooth,
         });
     }
-    Bottom {
-        texture: c.quad.texture.clone(),
-        tex_version: head.tex_version,
-        smooth: head.smooth,
-        parts,
-    }
+    Bottom { parts }
 }
 
 /// Logs the bottom image `c` moving to the layer (`on`; `moves`: because
@@ -738,12 +1099,20 @@ fn log_switch(c: &Candidate<'_>, on: bool, moves: bool) {
         log::debug!("Software renderer: the bottom image leaves the FPGA's layer");
         return;
     }
-    let t = c.quad.texture;
+    let tex = c.quad.texture;
+    let (w, h, kind) = match &c.quad.stack {
+        Some(s) => (s.width(), s.height(), " colors"),
+        None if c.quad.tile.is_some() => (tex.width(), tex.height(), " tiled"),
+        None => (tex.width(), tex.height(), ""),
+    };
+    let layers = c.runs[0] - 1;
     log::debug!(
-        "Software renderer: the bottom image moves to the FPGA's layer ({}x{}{}, {} part{}){}",
-        t.width(),
-        t.height(),
-        if c.quad.tile.is_some() { " tiled" } else { "" },
+        "Software renderer: the bottom image moves to the FPGA's layer ({w}x{h}{kind}{}, {} part{}){}",
+        match layers {
+            0 => String::new(),
+            1 => ", 1 layer".to_owned(),
+            n => format!(", {n} layers"),
+        },
         c.n,
         if c.n > 1 { "s" } else { "" },
         if moves {
@@ -775,12 +1144,14 @@ impl SoftwareBackend {
         let layout = list
             .layout()
             .filter(|l| l.list.cmds().len() == list.cmds().len());
+        let before = self.bg.last.and_then(|p| p.stack);
         let found = match layout {
             _ if !capable => Err("not allowed, screen effects or no layer"),
             Some(l) => choose(&l.list, self.width, self.height)
                 .map(|c| c.inside(&l.viewport, list.frame_border(), self.width, self.height)),
             None => choose(list, self.width, self.height),
-        };
+        }
+        .and_then(|c| c.on_screen(list, before.as_ref()));
         #[cfg(test)]
         if let Err(why) = &found {
             trace(|| format!("no candidate: {why}; {}", describe(list)));
@@ -789,7 +1160,7 @@ impl SoftwareBackend {
         if !motion {
             self.bg.marks.noted = false;
         }
-        let c = match found {
+        let mut c = match found {
             Ok(c) => c,
             Err(why) => {
                 if self.bg.last.is_some() || self.bg.active {
@@ -799,14 +1170,18 @@ impl SoftwareBackend {
                 return 0;
             }
         };
+        if motion && self.surface.half_frames() {
+            c.quad.clip = on_halves(c.quad.clip, list, self.width, self.height);
+        }
         let t = self.bg.track(c.pose, motion, steady);
         // (a tiled picture is one for every system: at once)
         let tiled = c.quad.tile.is_some();
         let upload = self.bg.seen >= STAY || tiled;
         let on = t.want && self.surface.show_background(&c.quad, upload);
-        // a tiled background while the screen rests: its picture made for
-        // the next motion (the view's first frames, the end of a motion)
-        if !motion && !t.want && tiled {
+        // a tiled background, or color layers, while the screen rests:
+        // its picture made for the next motion (the view's first frames,
+        // the end of a motion)
+        if !motion && !t.want && (tiled || c.quad.stack.is_some()) {
             self.surface.prepare_background(&c.quad);
         }
         if t.want && !on {
@@ -822,8 +1197,11 @@ impl SoftwareBackend {
         #[cfg(test)]
         trace(|| {
             format!(
-                "candidate: moving {} still {} seen {} moves {} motion {motion} steady {steady} \
-                 spent {} -> {on}; {}",
+                "candidate: parts {:?} runs {:?} clip {:?} moving {} still {} seen {} moves {} \
+                 motion {motion} steady {steady} spent {} -> {on}; {}",
+                &c.parts[..c.n],
+                &c.runs[..c.n],
+                c.quad.clip,
                 self.bg.moving,
                 self.bg.still,
                 self.bg.seen,
@@ -841,14 +1219,16 @@ impl SoftwareBackend {
             shifted: on && t.shifted,
         };
         self.bg.bottom = on.then(|| bottom_of(list, &c));
-        let (parts, n) = (c.parts, c.n);
+        let (parts, runs, n) = (c.parts, c.runs, c.n);
         if !on {
             return 0;
         }
-        // (the first command of the frame leaves it, the others draw
-        // nothing in place)
-        for &i in parts[..n].iter().filter(|&&i| i > 0) {
-            list.blank(i);
+        // (the first command of the frame leaves it, the others, and the
+        // color layers, draw nothing in place)
+        for (&i, &run) in parts[..n].iter().zip(&runs) {
+            for k in (i..i + run).filter(|&k| k > 0) {
+                list.blank(k);
+            }
         }
         usize::from(parts[0] == 0)
     }
@@ -906,13 +1286,13 @@ impl SoftwareBackend {
             full.push(&DrawCmd {
                 kind: Primitive::TriangleStrip,
                 verts: p.verts.to_vec(),
-                texture: Some(b.texture.clone()),
-                tex_version: b.tex_version,
+                texture: p.texture.clone(),
+                tex_version: p.tex_version,
                 src: Blend::SrcAlpha,
                 dst: Blend::OneMinusSrcAlpha,
                 clip: p.clip,
                 bounds: p.bounds,
-                smooth: b.smooth,
+                smooth: p.smooth,
             });
         }
         for cmd in shown.to_draw_cmds() {

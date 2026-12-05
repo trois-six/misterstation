@@ -17,6 +17,9 @@ const WF: f32 = 96.0;
 const HF: f32 = 64.0;
 const SCREEN: Rect = Rect::new(0, 0, W, H);
 
+/// A picture of the layer: its texture, tiling and color stack.
+type Picture = (u64, Option<crate::core::renderer::Tile>, Option<ColorStack>);
+
 /// What the surface was given.
 #[derive(Default)]
 struct Shown {
@@ -28,14 +31,15 @@ struct Shown {
     tints: Vec<u32>,
     textures: Vec<u64>,
     asked: u32,
-    /// With a latency: the pictures uploaded (texture, tiling; two at
-    /// most), the one being uploaded and the frames it still takes, the
-    /// uploads started.
-    pictures: Vec<(u64, Option<crate::core::renderer::Tile>)>,
-    uploading: Option<((u64, Option<crate::core::renderer::Tile>), u32)>,
+    /// With a latency: the pictures uploaded (two at most), the one being
+    /// uploaded and the frames it still takes, the uploads started.
+    pictures: Vec<Picture>,
+    uploading: Option<(Picture, u32)>,
     uploads: u32,
     /// Pictures asked to be made without being shown.
     prepared: u32,
+    /// The color stacks shown (`None`: a texture).
+    stacks: Vec<Option<ColorStack>>,
     /// The tiled pictures shown.
     tiles: Vec<Option<crate::core::renderer::Tile>>,
     /// The half-size frame (the presented rectangles copied), and how
@@ -48,12 +52,7 @@ impl Shown {
     /// With a latency of `frames` frames: whether the picture `key` is
     /// there, its upload started (`upload`) when none runs; an upload goes
     /// on by a frame at each call.
-    fn picture(
-        &mut self,
-        key: (u64, Option<crate::core::renderer::Tile>),
-        upload: bool,
-        frames: u32,
-    ) -> bool {
+    fn picture(&mut self, key: Picture, upload: bool, frames: u32) -> bool {
         if let Some((k, left)) = self.uploading.take() {
             if left <= 1 {
                 self.pictures.push(k);
@@ -185,7 +184,7 @@ impl Surface for Screen {
         let mut s = self.shown.borrow_mut();
         s.prepared += 1;
         if let Some(frames) = self.latency {
-            s.picture((quad.texture.id(), quad.tile), true, frames);
+            s.picture((quad.texture.id(), quad.tile, quad.stack), true, frames);
         }
     }
 
@@ -194,13 +193,14 @@ impl Surface for Screen {
         s.asked += 1;
         let ready = match self.latency {
             None => true,
-            Some(frames) => s.picture((quad.texture.id(), quad.tile), upload, frames),
+            Some(frames) => s.picture((quad.texture.id(), quad.tile, quad.stack), upload, frames),
         };
         if self.accept && ready {
             s.quads.push((quad.rect, quad.tex, quad.clip, quad.alpha));
             s.tints.push(quad.tint);
             s.textures.push(quad.texture.id());
             s.tiles.push(quad.tile);
+            s.stacks.push(quad.stack);
         }
         self.accept && ready
     }
@@ -1647,6 +1647,548 @@ fn a_tiled_picture_is_made_at_rest_and_shown_at_once() {
 /// e.g. carbon-batocera) drives the system view at 1920x1080 over a
 /// software renderer whose surface has the layer and half-size frames,
 /// Right held; prints what `background` decided at each frame.
+/// A 24x24 texture of one texel value (knulli's `white.png`), its bytes
+/// `[r, g, b, a]`.
+fn uniform_texture(rgba: [u8; 4]) -> TextureRef {
+    uniform_sized(rgba, 24)
+}
+
+/// A `size` x `size` texture of one texel value.
+fn uniform_sized(rgba: [u8; 4], size: u32) -> TextureRef {
+    let bytes: Vec<u8> = std::iter::repeat_n(rgba, (size * size) as usize)
+        .flatten()
+        .collect();
+    Texture::new(TextureType::Rgba, true, false, size, size, Some(&bytes))
+}
+
+/// A quad with its own corner colors (`0xRRGGBBAA`): top-left,
+/// bottom-left, top-right, bottom-right.
+fn gradient(
+    rect: [f32; 4],
+    colors: [u32; 4],
+    texture: Option<&TextureRef>,
+    clip: Rect,
+    smooth: bool,
+) -> DrawCmd {
+    let [x0, y0, x1, y1] = rect;
+    let v = |x: f32, y: f32, u: f32, t: f32, col: u32| {
+        Vertex::new(Vec2::new(x, y), Vec2::new(u, t), col)
+    };
+    let mut cmd = shape(
+        vec![
+            v(x0, y0, 0.0, 0.0, colors[0]),
+            v(x0, y1, 0.0, 1.0, colors[1]),
+            v(x1, y0, 1.0, 0.0, colors[2]),
+            v(x1, y1, 1.0, 1.0, colors[3]),
+        ],
+        texture,
+        clip,
+    );
+    cmd.smooth = smooth;
+    cmd
+}
+
+/// knulli's system background at `x`, `y` (`w` x `h`): `hide` (the theme's
+/// base color over `white.png`, which is not white), `colorTop` and
+/// `colorBottom` (vertical gradients of the main color, each half of it),
+/// `colorMask` (smooth, the base color fading to the main color across:
+/// the corners the theme's `gradientType="vertical"` gives), clipped to
+/// `clip`.
+fn knulli_stack(white: &TextureRef, at: (f32, f32), size: (f32, f32), clip: Rect) -> Vec<DrawCmd> {
+    let ((x, y), (w, h)) = (at, size);
+    let mid = y + h / 2.0;
+    let (main0, main13, base7f) = (0x4E97_D100, 0x4E97_D113, 0x1212_127F);
+    vec![
+        quad([x, y, x + w, y + h], WHOLE, 0x1212_12FF, Some(white), clip),
+        gradient(
+            [x, y, x + w, mid],
+            [main0, main13, main0, main13],
+            Some(white),
+            clip,
+            false,
+        ),
+        gradient(
+            [x, mid, x + w, y + h],
+            [main13, main0, main13, main0],
+            Some(white),
+            clip,
+            false,
+        ),
+        gradient(
+            [x, y, x + w, y + h],
+            [base7f, base7f, main0, main0],
+            Some(white),
+            clip,
+            true,
+        ),
+    ]
+}
+
+/// The knulli color: `white.png` in the board's theme.
+const KNULLI_WHITE: [u8; 4] = [0xFF, 0xF1, 0xE8, 0xFF];
+
+/// The picture of `stack` at its quad's place (`rect`, on whole pixels)
+/// where `clip` shows it, else opaque black: what the layer shows.
+fn placed(stack: &ColorStack, rect: [f32; 4], clip: Rect) -> Vec<u32> {
+    let mut out = vec![0xFF00_0000; (W * H) as usize];
+    let mut row = vec![0; stack.width() as usize];
+    #[allow(clippy::cast_possible_truncation)] // (whole pixels)
+    let (x0, y0) = (rect[0] as i32, rect[1] as i32);
+    for y in clip.y..clip.y + clip.h {
+        stack.row(u32::try_from(y - y0).unwrap(), &mut row);
+        for x in clip.x..clip.x + clip.w {
+            out[usize::try_from(y * W + x).unwrap()] = row[usize::try_from(x - x0).unwrap()];
+        }
+    }
+    out
+}
+
+#[test]
+fn a_color_stacks_picture_is_what_the_frame_draws() {
+    let mut rng = Rng(0xBAC6_0031);
+    let mut layers_seen = [0; 5];
+    for round in 0..300 {
+        // the bottom image: at least half the screen, on whole pixels
+        let (bw, bh) = (72 + rng.next() % 25, 48 + rng.next() % 17);
+        let bx = rng.next() % (W.unsigned_abs() - bw + 1);
+        let by = rng.next() % (H.unsigned_abs() - bh + 1);
+        let float = |v: u32| f32::from(u16::try_from(v).unwrap());
+        let (bx, by, bw, bh) = (float(bx), float(by), float(bw), float(bh));
+        let [red, green, blue, _] = rng.next().to_le_bytes();
+        let white = uniform_texture([red, green, blue, 255]);
+        let col = rng.next() | 0xFF;
+        let mut cmds = vec![quad(
+            [bx, by, bx + bw, by + bh],
+            WHOLE,
+            col,
+            Some(&white),
+            SCREEN,
+        )];
+        // its layers: inside it, on quarter pixels, of one color or a
+        // gradient along an axis, untextured or of one texel (with alpha)
+        let n = 1 + rng.next() as usize % 4;
+        for _ in 0..n {
+            let quarter = |v: u32| float(v) / 4.0;
+            let lx0 = bx + quarter(rng.next() % (4 * f32_u32(bw) - 8));
+            let lx1 = (lx0 + 1.0 + quarter(rng.next() % (4 * f32_u32(bw)))).min(bx + bw);
+            let ly0 = by + quarter(rng.next() % (4 * f32_u32(bh) - 8));
+            let ly1 = (ly0 + 1.0 + quarter(rng.next() % (4 * f32_u32(bh)))).min(by + bh);
+            let alpha = |rng: &mut Rng| match rng.next() % 4 {
+                0 => 0,
+                1 => 0xFF,
+                _ => rng.next() & 0xFF,
+            };
+            // (a quad of nothing stays in the frame: not one)
+            let (first, second) = (
+                rng.next() & 0xFFFF_FF00 | alpha(&mut rng).max(1),
+                rng.next() & 0xFFFF_FF00 | alpha(&mut rng),
+            );
+            let colors = match rng.next() % 3 {
+                0 => [first; 4],
+                1 => [first, second, first, second],
+                _ => [first, first, second, second],
+            };
+            let tex = (rng.next().is_multiple_of(2)).then(|| {
+                let mut texel = rng.next().to_le_bytes();
+                texel[3] = u8::try_from(alpha(&mut rng)).unwrap();
+                // (one texel: magnified however small the layer)
+                uniform_sized(texel, 1)
+            });
+            cmds.push(gradient(
+                [lx0, ly0, lx1, ly1],
+                colors,
+                tex.as_ref(),
+                SCREEN,
+                rng.next().is_multiple_of(2),
+            ));
+        }
+        let list = DisplayList::from_cmds(&cmds);
+        let c = candidate(&list, W, H).expect("a bottom image");
+        let stack = c.quad.stack.expect("its color layers");
+        assert_eq!(c.runs[0], 1 + n, "round {round}");
+        layers_seen[n] += 1;
+        assert_eq!((stack.width(), stack.height()), (f32_u32(bw), f32_u32(bh)));
+        // each row of the picture is the frame's, bit for bit
+        let frame = crate::core::renderer::software::rasterize(&list, W, H);
+        let cover = Rect::new(f32_i32(bx), f32_i32(by), f32_i32(bw), f32_i32(bh));
+        let picture = placed(&stack, [bx, by, bx + bw, by + bh], cover);
+        for y in cover.y..cover.y + cover.h {
+            for x in cover.x..cover.x + cover.w {
+                let i = usize::try_from(y * W + x).unwrap();
+                assert_eq!(
+                    picture[i],
+                    frame[i],
+                    "round {round}: pixel {x}, {y} of {}",
+                    describe(&list)
+                );
+            }
+        }
+    }
+    assert!(layers_seen[1..].iter().all(|&k| k > 20), "{layers_seen:?}");
+}
+
+/// `v`, a whole number of pixels, as an integer.
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+fn f32_u32(v: f32) -> u32 {
+    v as u32
+}
+
+#[allow(clippy::cast_possible_truncation)]
+fn f32_i32(v: f32) -> i32 {
+    v as i32
+}
+
+#[test]
+fn only_layers_the_renderer_draws_by_rows_or_columns_join_the_bottom_image() {
+    let white = uniform_texture(KNULLI_WHITE);
+    let mut rng = Rng(0xBAC6_0032);
+    let noise = texture(&mut rng, 8, 8, false, true);
+    let full = [0.0, 0.0, WF, HF];
+    let runs = |cmds: Vec<DrawCmd>| {
+        candidate(&DisplayList::from_cmds(&cmds), W, H).map(|c| (c.runs[0], c.quad.stack.is_some()))
+    };
+    let base = quad(full, WHOLE, 0x1212_12FF, Some(&white), SCREEN);
+    let fade = |rect: [f32; 4], tex: Option<&TextureRef>, clip: Rect| {
+        gradient(
+            rect,
+            [0x4E97_D100, 0x4E97_D140, 0x4E97_D100, 0x4E97_D140],
+            tex,
+            clip,
+            false,
+        )
+    };
+    // knulli's four: one picture
+    assert_eq!(
+        runs(knulli_stack(&white, (0.0, 0.0), (WF, HF), SCREEN)),
+        Some((4, true))
+    );
+    // a layer, untextured too
+    assert_eq!(
+        runs(vec![base.clone(), fade(full, None, SCREEN)]),
+        Some((2, true))
+    );
+    // up to the first that is not one: four corners of their own, a
+    // texture of several texels, another clip, past the bottom image, a
+    // texture repeated, minified to its mip levels
+    let corners = gradient(
+        full,
+        [0x1111_1180, 0x2222_2280, 0x3333_3380, 0x4444_4480],
+        None,
+        SCREEN,
+        false,
+    );
+    let repeated = {
+        let bytes = [KNULLI_WHITE; 4].concat();
+        Texture::new(TextureType::Rgba, false, true, 2, 2, Some(&bytes))
+    };
+    let mut minified = fade(full, Some(&white), SCREEN);
+    for v in &mut minified.verts {
+        v.tex = Vec2::new(v.tex.x * 8.0, v.tex.y * 8.0);
+    }
+    for (k, other) in [
+        corners,
+        fade(full, Some(&noise), SCREEN),
+        fade(full, None, Rect::new(0, 0, W, H - 1)),
+        fade([0.0, 0.0, WF + 1.0, HF], None, SCREEN),
+        fade(full, Some(&repeated), SCREEN),
+        minified,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(
+            runs(vec![base.clone(), fade(full, None, SCREEN), other.clone()]),
+            Some((2, true)),
+            "layer {k}"
+        );
+        assert_eq!(runs(vec![base.clone(), other]), Some((1, false)));
+    }
+    // a bottom image of several texels, or translucent: no layers
+    let picture = quad(
+        full,
+        WHOLE,
+        0xFFFF_FFFF,
+        Some(&texture(&mut rng, 8, 8, true, true)),
+        SCREEN,
+    );
+    assert_eq!(
+        runs(vec![picture, fade(full, None, SCREEN)]),
+        Some((1, false))
+    );
+    let translucent = quad(full, WHOLE, 0x1212_12C0, Some(&white), SCREEN);
+    assert_eq!(
+        runs(vec![translucent, fade(full, None, SCREEN)]),
+        Some((1, false))
+    );
+    // a quad of nothing (the carousel's transparent rectangle) stays in
+    // the frame: the same picture with or without it
+    let nothing = quad(full, WHOLE, 0, None, SCREEN);
+    assert_eq!(
+        runs(vec![
+            base.clone(),
+            fade(full, None, SCREEN),
+            nothing.clone(),
+            fade(full, None, SCREEN)
+        ]),
+        Some((2, true))
+    );
+    assert_eq!(runs(vec![base.clone(), nothing]), Some((1, false)));
+    // at most four layers
+    let mut five = vec![base];
+    five.extend(std::iter::repeat_n(fade(full, None, SCREEN), 5));
+    assert_eq!(runs(five), Some((5, true)));
+}
+
+/// knulli's system view while its carousel slides (the systems side by
+/// side, `cam` in hundredths of a system, on fractional pixels): each
+/// system's background stack translated with it, the leaving one clipped
+/// to the screen, the entering one from its first pixel
+/// (`render_extras_batocera`), the carousel's transparent rectangle, a
+/// logo with alpha sliding faster.
+fn knulli_slide(white: &TextureRef, logo: &TextureRef, cam: i32) -> DisplayList {
+    let mut cmds = Vec::new();
+    for i in [cam.div_euclid(100), cam.div_euclid(100) + 1] {
+        #[allow(clippy::cast_precision_loss)] // (a few hundredths)
+        let x = (i * 100 - cam) as f32 * WF / 100.0;
+        let clip = Rect::new(pixels(x, x + WF).0.max(0), 0, W, H).intersect(&SCREEN);
+        if clip.is_empty() {
+            continue;
+        }
+        cmds.extend(knulli_stack(white, (x, 0.0), (WF, HF), clip));
+    }
+    cmds.push(quad([0.0, 0.0, WF, HF], WHOLE, 0, None, SCREEN));
+    #[allow(clippy::cast_precision_loss)] // (a few pixels)
+    let at = 20.0 - cam as f32 * 0.37;
+    cmds.push(quad(
+        [at, 16.0, at + 60.0, 40.0],
+        WHOLE,
+        0xFFFF_FFFF,
+        Some(logo),
+        SCREEN,
+    ));
+    DisplayList::from_cmds(&cmds)
+}
+
+#[test]
+fn a_sliding_color_stack_goes_to_the_layer_as_one_picture() {
+    let mut rng = Rng(0xBAC6_0033);
+    let white = uniform_texture(KNULLI_WHITE);
+    let logo = texture(&mut rng, 40, 20, false, true);
+    let screen = Screen::new(true, true).with_half().with_latency(2);
+    let mut b = backend(&screen);
+    let reference = Screen::new(false, false).with_half();
+    let mut with_bg = backend(&reference);
+    let alone = Screen::new(false, false).with_half();
+    let mut alone_bg = backend(&alone);
+    let (mut prev, mut rprev, mut uprev) =
+        (DisplayList::new(), DisplayList::new(), DisplayList::new());
+    // at rest, two steps of a held carousel (fractional pixels), at rest
+    let cams: Vec<i32> = [0, 0, 0]
+        .into_iter()
+        .chain((1..=17).map(|i| i * 11))
+        .chain(std::iter::repeat_n(187, 8))
+        .collect();
+    let (mut taken, mut composed) = (0, 0);
+    for (i, &cam) in cams.iter().enumerate() {
+        let list = knulli_slide(&white, &logo, cam);
+        let recorded = list.len();
+        prev = frame(&mut b, &list, &prev, true);
+        with_bg.render_list(&list, &rprev, false);
+        rprev = list.copy();
+        // the layer's picture alone: the larger system's stack where the
+        // layer shows it, under a quad of nothing that moves
+        let larger = candidate(&list, W, H).map(|c| (c.parts[0], c.runs[0]));
+        let mut cmds = Vec::new();
+        if let Some((h, run)) = larger.filter(|_| b.bg.active) {
+            let shown = screen.shown.borrow();
+            let (_, _, clip, _) = *shown.quads.last().unwrap();
+            for mut c in list.to_draw_cmds()[h..h + run].iter().cloned() {
+                c.clip = clip;
+                c.bounds = c.bounds.intersect(&clip);
+                cmds.push(c);
+            }
+        }
+        #[allow(clippy::cast_precision_loss)] // (a few frames)
+        cmds.push(quad(
+            [i as f32, 0.0, i as f32 + WF, HF],
+            WHOLE,
+            0,
+            None,
+            SCREEN,
+        ));
+        let alone_list = DisplayList::from_cmds(&cmds);
+        alone_bg.render_list(&alone_list, &uprev, true);
+        uprev = alone_list;
+        if !b.bg.active {
+            continue;
+        }
+        taken += 1;
+        // the larger system's four commands leave the frame (the first
+        // dropped, the others blanked)
+        let (h, run) = larger.unwrap();
+        assert_eq!(run, 4);
+        assert_eq!(prev.len(), recorded - usize::from(h == 0));
+        let blank = prev.cmds().iter().filter(|c| c.clip.is_empty()).count();
+        assert_eq!(blank, if h == 0 { 3 } else { 4 }, "frame {i}");
+        if b.half_frames_shown().1 && with_bg.half_frames_shown().1 {
+            let (over, alone_shown, with_shown) = (
+                screen.shown.borrow(),
+                alone.shown.borrow(),
+                reference.shown.borrow(),
+            );
+            let worst_diff = (0..over.half.len())
+                .map(|p| {
+                    worst(
+                        compose(over.half[p], alone_shown.half[p]),
+                        with_shown.half[p],
+                    )
+                })
+                .max()
+                .unwrap_or(0);
+            assert!(worst_diff <= 3, "frame {i}: worst difference {worst_diff}");
+            composed += 1;
+        }
+    }
+    assert!(taken >= 12, "{taken} frames over the layer");
+    assert!(composed >= 8, "{composed} frames composed");
+    {
+        // one picture for both systems, made while the screen rested
+        let s = screen.shown.borrow();
+        assert!(s.stacks.iter().all(|t| t.is_some() && *t == s.stacks[0]));
+        assert_eq!(s.uploads, 1);
+        assert!(s.prepared > 0);
+        assert!(s.quads.iter().all(|q| q.1 == WHOLE && q.3 == 0xFF));
+    }
+    // the frame that ends the motion is the full-size frame, exact
+    assert!(!b.bg.active && !b.half_frames_shown().1);
+    let still = knulli_slide(&white, &logo, 187);
+    let exact = crate::core::renderer::software::rasterize(&still, W, H);
+    assert!(b.frame() == exact.as_slice(), "the last frame");
+    assert!(screen.shown.borrow().frame == exact, "the frame presented");
+}
+
+/// [`knulli_slide`] with the systems one over the other (`slideType`
+/// vertical), `cam` in hundredths of a system, on whole pixels: a command
+/// wholly off the screen is not recorded (the leaving system's top band,
+/// here a quarter of it, while most of the system still shows).
+fn knulli_vertical(white: &TextureRef, cam: i32) -> DisplayList {
+    let mut cmds = Vec::new();
+    for i in [cam.div_euclid(100), cam.div_euclid(100) + 1] {
+        let at = ((i * 100 - cam) * H).div_euclid(100);
+        #[allow(clippy::cast_precision_loss)] // (a few pixels)
+        let y = at as f32;
+        let clip = Rect::new(0, at.max(0), W, H).intersect(&SCREEN);
+        let mut stack = knulli_stack(white, (0.0, y), (WF, HF), clip);
+        // (the top band: a quarter of the system)
+        stack[1].verts[1].pos.y = y + HF / 4.0;
+        stack[1].verts[3].pos.y = y + HF / 4.0;
+        for c in stack {
+            let shows =
+                c.verts.iter().any(|v| v.pos.y > 0.0) && c.verts.iter().any(|v| v.pos.y < HF);
+            if shows && !clip.is_empty() {
+                cmds.push(c);
+            }
+        }
+    }
+    DisplayList::from_cmds(&cmds)
+}
+
+#[test]
+fn a_color_stack_partly_off_the_screen_is_the_same_picture() {
+    let white = uniform_texture(KNULLI_WHITE);
+    let screen = Screen::new(true, true).with_half().with_latency(2);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    let cams: Vec<i32> = [0, 0, 0]
+        .into_iter()
+        .chain((1..=12).map(|i| i * 4))
+        .chain(std::iter::repeat_n(48, 8))
+        .collect();
+    let mut partial = 0;
+    for &cam in &cams {
+        let list = knulli_vertical(&white, cam);
+        // (the upper system larger, its top band off the screen)
+        let c = candidate(&list, W, H);
+        if c.as_ref()
+            .is_some_and(|c| c.parts[0] == 0 && c.runs[0] == 3)
+        {
+            partial += 1;
+        }
+        prev = frame(&mut b, &list, &prev, true);
+    }
+    assert!(partial >= 3, "{partial} frames with a partial stack");
+    let s = screen.shown.borrow();
+    assert!(s.stacks.len() >= 8);
+    assert!(s.stacks.iter().all(|t| t.is_some() && *t == s.stacks[0]));
+    assert_eq!(s.uploads, 1);
+}
+
+#[test]
+fn overlapping_copies_leave_the_later_one_in_the_frame() {
+    // the layer under full-size frames (no half-size ones): a stack moving
+    // by whole pixels, another system's drawn over part of it
+    let white = uniform_texture(KNULLI_WHITE);
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    let mut taken = 0;
+    for i in 0..8u8 {
+        let x = -f32::from(i);
+        let mut cmds = knulli_stack(&white, (x, 0.0), (WF, HF), SCREEN);
+        cmds.extend(knulli_stack(&white, (x + 70.0, 0.0), (WF, HF), SCREEN));
+        cmds.push(quad(
+            [30.0, 20.0, 50.0, 40.0],
+            WHOLE,
+            0x2040_60A0,
+            None,
+            SCREEN,
+        ));
+        let list = DisplayList::from_cmds(&cmds);
+        prev = frame(&mut b, &list, &prev, true);
+        if !b.bg.active {
+            continue;
+        }
+        taken += 1;
+        // the first system's stack in the layer, the second one drawn over
+        // it: the frame composed over the picture is the frame
+        let shown = screen.shown.borrow();
+        let (rect, _, clip, _) = *shown.quads.last().unwrap();
+        let stack = shown.stacks.last().unwrap().unwrap();
+        assert_eq!(rect[0], x);
+        let picture = placed(&stack, rect, clip);
+        let exact = crate::core::renderer::software::rasterize(&list, W, H);
+        let ui = b.frame();
+        let worst_diff = (0..ui.len())
+            .map(|p| worst(compose(ui[p], picture[p]), exact[p]))
+            .max()
+            .unwrap_or(0);
+        assert!(worst_diff <= 3, "frame {i}: worst difference {worst_diff}");
+    }
+    assert!(taken >= 4, "{taken} frames over the layer");
+}
+
+#[test]
+fn a_capture_draws_a_color_stack_back_exactly() {
+    let mut rng = Rng(0xBAC6_0034);
+    let white = uniform_texture(KNULLI_WHITE);
+    let logo = texture(&mut rng, 40, 20, false, true);
+    let screen = Screen::new(true, true).with_half();
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    let mut list = DisplayList::new();
+    for cam in [0, 0, 11, 22, 33, 44, 55] {
+        list = knulli_slide(&white, &logo, cam);
+        prev = frame(&mut b, &list, &prev, true);
+    }
+    assert!(b.bg.active);
+    let exact = crate::core::renderer::software::rasterize(&list, W, H);
+    for _ in 0..2 {
+        let mut got = Vec::new();
+        assert!(b.capture_shown(&prev, &mut |px, _, _| got = px.to_vec()));
+        assert!(got == exact, "the capture");
+    }
+}
+
 #[test]
 #[ignore = "probe: needs a theme set on this machine"]
 fn probe_a_real_themes_system_view() {

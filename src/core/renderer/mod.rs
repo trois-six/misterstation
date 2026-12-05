@@ -2687,7 +2687,8 @@ pub fn end_page_group() {
 
 /// The bottom image of a frame, which a hardware layer under the frame
 /// shows ([`Backend::background_head`]; MiSTer's menu core): an
-/// axis-aligned, opaque texture, of one color (its tint and alpha).
+/// axis-aligned, opaque texture, of one color (its tint and alpha), or
+/// one color with color layers over it ([`ColorStack`]).
 #[derive(Clone, Copy)]
 pub struct BackgroundQuad<'a> {
     pub texture: &'a TextureRef,
@@ -2710,6 +2711,81 @@ pub struct BackgroundQuad<'a> {
     /// tile repeated ([`Tile`]), shown 1:1 over `rect` (`tex` the whole
     /// picture).
     pub tile: Option<Tile>,
+    /// A bottom image of one color with color layers over it (knulli's
+    /// `hide`, `colorTop`, `colorBottom`, `colorMask`): the picture is
+    /// what the frame draws there ([`ColorStack`]), shown over `rect`
+    /// (`tex` the whole picture); `texture` and `tint` are its first
+    /// command's, not the picture's.
+    pub stack: Option<ColorStack>,
+}
+
+/// The most color layers of a [`ColorStack`].
+const STACK_LAYERS: usize = 4;
+
+/// The picture of a bottom image of one color (an opaque texture of one
+/// texel value, tinted) and of the color layers drawn right over it, each
+/// an axis-aligned quad inside it, of one color or a gradient along one
+/// axis, untextured or of one texel value, blended source-over: `width`
+/// x `height` pixels, each the pixel the renderer draws there with the
+/// bottom image's top-left corner at (0, 0) (`row`, in the software
+/// renderer's `background` module). Compared whole: the same numbers,
+/// the same picture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ColorStack {
+    width: u32,
+    height: u32,
+    /// The bottom image's pixels, `0xFFRRGGBB`.
+    base: u32,
+    layers: [ColorLayer; STACK_LAYERS],
+    n: usize,
+}
+
+/// A color layer of a [`ColorStack`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct ColorLayer {
+    /// Its vertices' left, top, right, bottom (the first vertex's `x` and
+    /// `y`, the third's `x`, the second's `y`), from the bottom image's
+    /// top-left corner: the bits of the `f32`s.
+    rect: [u32; 4],
+    /// The vertices' colors (`0xRRGGBBAA`), in their order: top-left,
+    /// bottom-left, top-right, bottom-right.
+    colors: [u32; 4],
+    /// The texel every pixel samples (`0xAARRGGBB`), untextured: none.
+    texel: Option<u32>,
+}
+
+impl ColorStack {
+    /// The picture's width in pixels.
+    #[must_use]
+    pub fn width(&self) -> u32 {
+        self.width
+    }
+
+    /// The picture's height in pixels.
+    #[must_use]
+    pub fn height(&self) -> u32 {
+        self.height
+    }
+
+    /// Tests: `base` (`0xFFRRGGBB`) under one untextured vertical gradient
+    /// over the whole picture, from `top` to `bottom` (`0xRRGGBBAA`).
+    #[cfg(test)]
+    #[allow(clippy::cast_precision_loss)] // (small pictures)
+    pub(crate) fn vertical(width: u32, height: u32, base: u32, top: u32, bottom: u32) -> Self {
+        let mut layers = [ColorLayer::default(); STACK_LAYERS];
+        layers[0] = ColorLayer {
+            rect: [0.0, 0.0, width as f32, height as f32].map(f32::to_bits),
+            colors: [top, bottom, top, bottom],
+            texel: None,
+        };
+        Self {
+            width,
+            height,
+            base,
+            layers,
+            n: 1,
+        }
+    }
 }
 
 /// The picture of a tiled [`BackgroundQuad`]: `width` x `height` pixels,

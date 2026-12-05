@@ -31,7 +31,10 @@
 //!   three seconds, for nothing); the upload thread runs at the lowest
 //!   priority, on the time the frames leave. A tiled picture is asked
 //!   for at once and made while the screen rests ([`prepare_background`]);
-//!   its rows are converted once per tile period, the others copied.
+//!   its rows are converted once per tile period, the others copied. A
+//!   bottom image of one color with color layers over it (knulli's) is
+//!   made from its numbers ([`ColorStack::row`]) by the upload thread: no
+//!   texels copied; made while the screen rests too.
 //! * **Per frame**: the renderer gives the quad ([`show_background`]);
 //!   the table at the end of the frame shows it (the UI premultiplied),
 //!   in the same table as the frame's page, so both change on the same
@@ -47,7 +50,7 @@ use std::thread::JoinHandle;
 use super::abi::{self, Descriptor, RgbFormat};
 use super::video::{PictureInfo, Placement, PlaneLayout, Window, video_layer};
 use super::{Compositor, State, current, lock};
-use crate::core::renderer::{BackgroundQuad, Pixels, Tile};
+use crate::core::renderer::{BackgroundQuad, ColorStack, Pixels, Tile};
 
 /// The pictures: in the free region before Main's framebuffers.
 const BG_ADDR: u32 = abi::BUF0_ADDR;
@@ -70,6 +73,9 @@ struct Key {
     tint: u32,
     /// A tile repeated over `width` x `height` pixels.
     tile: Option<Tile>,
+    /// One color with color layers over it: the picture made from them
+    /// (the texture, `flipped` and `tint` then name its first command).
+    stack: Option<ColorStack>,
 }
 
 /// A quad's color that leaves the texels as they are.
@@ -173,14 +179,20 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool, may_upload: bool) -> bool {
         return false;
     }
     let tex = quad.texture;
+    let (width, height) = match (&quad.stack, quad.tile) {
+        (Some(s), _) => (s.width(), s.height()),
+        (None, Some(t)) => (t.width, t.height),
+        (None, None) => (tex.width(), tex.height()),
+    };
     let key = Key {
         texture: tex.id(),
         version: tex.version(),
-        width: quad.tile.map_or(tex.width(), |t| t.width),
-        height: quad.tile.map_or(tex.height(), |t| t.height),
+        width,
+        height,
         flipped: quad.flipped,
         tint: quad.tint & WHITE,
         tile: quad.tile,
+        stack: quad.stack,
     };
     let mut st = lock(&c.state);
     finish_upload(&mut st.bg);
@@ -254,7 +266,9 @@ fn start_upload(
     layout: PlaneLayout,
 ) {
     let (tw, th) = (tex.width() as usize, tex.height() as usize);
+    // (a color stack's picture is made from its numbers)
     let mut texels = match &*tex.pixels() {
+        _ if key.stack.is_some() => Vec::new(),
         Pixels::Rgba(p) if p.len() == tw * th && tw > 0 && th > 0 => p.clone(),
         _ => {
             st.bg.failed = Some(key);
@@ -276,13 +290,16 @@ fn start_upload(
             // the lowest priority: the frames keep both cores (Linux sets a
             // thread's own nice value; nothing to do where it can't)
             let _ = rustix::process::setpriority_process(None, 19);
-            tint(&mut texels, key.tint);
+            if key.stack.is_none() {
+                tint(&mut texels, key.tint);
+            }
             let source = Source {
                 texels,
                 width: tw,
                 height: th,
                 flipped: key.flipped,
                 tile: key.tile,
+                stack: key.stack,
             };
             let ok = upload(&comp, slot, &layout, &source);
             done.store(if ok { DONE } else { FAILED }, Ordering::Release);
@@ -421,19 +438,25 @@ fn convert_rows(r0: &[u32], r1: &[u32], y0: &mut [u8], y1: &mut [u8], u: &mut [u
 /// What an upload reads: a texture's texels (`width` x `height`, bottom
 /// row first when `flipped`), or a tile of them repeated ([`Tile`]: a
 /// tiled image drawn one texel per pixel, the picture what the frame
-/// draws).
+/// draws), or a color stack (its rows made from its numbers).
 struct Source {
     texels: Vec<u32>,
     width: usize,
     height: usize,
     flipped: bool,
     tile: Option<Tile>,
+    stack: Option<ColorStack>,
 }
 
 impl Source {
     /// The picture's row `r` (top row first), `buf.len()` pixels: the
-    /// texels' row, or the tile's repeated into `buf`.
+    /// texels' row, or the tile's repeated into `buf`, or the color
+    /// stack's made in `buf`.
     fn row<'a>(&'a self, r: usize, buf: &'a mut [u32]) -> &'a [u32] {
+        if let Some(s) = &self.stack {
+            s.row(u32::try_from(r).unwrap_or(u32::MAX), buf);
+            return buf;
+        }
         let Some(t) = self.tile else {
             let r = if self.flipped { self.height - 1 - r } else { r };
             return &self.texels[r * self.width..(r + 1) * self.width];
@@ -469,8 +492,12 @@ fn upload(comp: &Compositor, slot: usize, layout: &PlaneLayout, source: &Source)
     // (the chroma rows: blue and red differences)
     let (mut blue_diff, mut red_diff) = (vec![0u8; sc], vec![0u8; sc]);
     let (width, height) = (layout.width as usize, layout.height as usize);
-    // (a tiled picture's rows, made from the tile)
-    let row_len = if source.tile.is_some() { width } else { 0 };
+    // (a tiled picture's rows, made from the tile; a color stack's)
+    let row_len = if source.tile.is_some() || source.stack.is_some() {
+        width
+    } else {
+        0
+    };
     let (mut r0, mut r1) = (vec![0u32; row_len], vec![0u32; row_len]);
     // a tiled picture's rows repeat with the tile's height (two of them
     // for an odd one: the chroma's rows go by pairs): the rows of one

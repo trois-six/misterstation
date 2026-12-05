@@ -214,6 +214,7 @@ fn the_pictures_of_a_moving_bottom_image_and_a_page_share_the_buffer() {
         alpha: 255,
         tint: 0xFF_FFFF,
         tile: None,
+        stack: None,
     };
     let picture = |file: &mut std::fs::File| {
         for _ in 0..500 {

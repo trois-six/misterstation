@@ -42,6 +42,7 @@ fn quad(texture: &TextureRef, alpha: u8) -> BackgroundQuad<'_> {
         alpha,
         tint: WHITE,
         tile: None,
+        stack: None,
     }
 }
 
@@ -348,6 +349,46 @@ fn a_scaled_cropped_picture_shows_the_part_the_frame_shows() {
     }
     // (the last column samples 1 / 1.1 of the picture's width)
     assert!(sampled(l.offs_x, l.step_x, 1919) < 128.0 / 1.1);
+    release();
+}
+
+#[test]
+fn a_color_stacks_picture_is_made_from_its_numbers() {
+    let (tmp, mut file) = dev_mem();
+    core(tmp.path(), &mut file);
+    // knulli's base color under a gradient of its main color, 64x40
+    let stack = ColorStack::vertical(64, 40, 0xFF12_1212, 0x4E97_D100, 0x4E97_D1C0);
+    // (the texture names the first command: not the picture)
+    let tex = texture(24, 24, |_, _| 0xFF_F1E8);
+    let q = BackgroundQuad {
+        rect: [0.0, 0.0, 960.0, 540.0],
+        stack: Some(stack),
+        ..quad(&tex, 255)
+    };
+    assert!(shown(&mut file, &q));
+    super::super::frame_end();
+    let (desc, _) = table(&mut file);
+    let l = desc.video;
+    assert_eq!((l.src_w, l.src_h), (64, 40));
+    let layout = PlaneLayout::new(64, 40);
+    let mut row = vec![0; 64];
+    for y in [0, 13, 39] {
+        stack.row(y, &mut row);
+        let [blue, green, red, _] = row[5].to_le_bytes();
+        let want = yuv(i32::from(red), i32::from(green), i32::from(blue))[0];
+        assert_eq!(
+            bytes(&mut file, l.base_y + y * layout.stride_y + 5, 1)[0],
+            want,
+            "row {y}"
+        );
+    }
+    // (the rows differ: a gradient)
+    assert_ne!(
+        bytes(&mut file, l.base_y, 1),
+        bytes(&mut file, l.base_y + 39 * layout.stride_y, 1)
+    );
+    // the texture's own picture is another one
+    assert!(!show_background(&quad(&tex, 255), true));
     release();
 }
 
