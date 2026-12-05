@@ -301,6 +301,25 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
     ok
 }
 
+/// The texture `key` if it is resident in the rasterizer's memory.
+#[must_use]
+pub fn raster_lookup(key: RasterKey) -> Option<RasterTexture> {
+    let c = current()?;
+    let mut st = lock(&c.state);
+    if st.raster.ready != Some(true) {
+        return None;
+    }
+    let rs = &mut st.raster;
+    let i = rs.find(&key)?;
+    rs.textures[i].used = rs.frame;
+    Some(RasterTexture {
+        base: ARENA_ADDR + rs.textures[i].offset,
+        stride: key.width * 4,
+        width: key.width,
+        height: key.height,
+    })
+}
+
 /// The texture `key` (`texels`) resident in the rasterizer's memory (see
 /// the module docs); `None` when it is not and cannot be uploaded for
 /// this frame.

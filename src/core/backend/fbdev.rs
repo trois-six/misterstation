@@ -1306,6 +1306,13 @@ mod device {
             self.half.is_some() && self.flip.is_some() && compositor::raster_ready()
         }
 
+        fn raster_lookup(
+            &mut self,
+            key: crate::core::renderer::raster::RasterKey,
+        ) -> Option<crate::core::renderer::raster::RasterTexture> {
+            compositor::raster_lookup(key)
+        }
+
         fn raster_texture(
             &mut self,
             key: crate::core::renderer::raster::RasterKey,

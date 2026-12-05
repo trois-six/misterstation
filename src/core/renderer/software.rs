@@ -182,6 +182,16 @@ pub trait Surface {
         false
     }
 
+    /// The texture `key` if it is resident in the rasterizer's memory
+    /// (nothing uploaded).
+    fn raster_lookup(
+        &mut self,
+        key: crate::core::renderer::raster::RasterKey,
+    ) -> Option<crate::core::renderer::raster::RasterTexture> {
+        let _ = key;
+        None
+    }
+
     /// The texture `key` (its `texels`) resident in the rasterizer's
     /// memory, uploaded if it is not; `None` when it cannot be now (the
     /// frame is then drawn by the CPU).

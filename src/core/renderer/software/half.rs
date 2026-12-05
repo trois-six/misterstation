@@ -210,6 +210,8 @@ pub(super) struct Motion {
     /// and refused.
     raster: Vec<crate::core::renderer::raster::RasterQuad>,
     raster_frames: (u32, u32),
+    /// The first reason the rasterizer refused a frame of the motion.
+    raster_refusal: Option<super::raster::Refusal>,
     /// Tests: half-size frames presented.
     #[cfg(test)]
     shown: u32,
@@ -634,9 +636,11 @@ impl SoftwareBackend {
             std::mem::take(&mut self.motion.quality.rungs);
         let frames = native + nearest + axis + half + half_nearest;
         let (rastered, refused) = std::mem::take(&mut self.motion.raster_frames);
+        let why = self.motion.raster_refusal.take();
         if rastered + refused > 0 {
             log::debug!(
-                "Software renderer: {rastered} frames of motion drawn by the rasterizer, {refused} refused"
+                "Software renderer: {rastered} frames of motion drawn by the rasterizer, {refused} \
+                 refused (the first: {why:?})"
             );
         }
         if frames > 0 {
@@ -1010,6 +1014,7 @@ impl SoftwareBackend {
         m.halved.clear();
         if let Err(why) = translated {
             log::trace!("Software renderer: a motion frame left to the CPU ({why:?})");
+            m.raster_refusal.get_or_insert(why);
             return false;
         }
         let place = HalfPlace {

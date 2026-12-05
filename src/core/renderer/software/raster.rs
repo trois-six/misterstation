@@ -132,12 +132,8 @@ fn quad(
             if !quad.flat {
                 return Err(Refusal::Gradient);
             }
-            let texture = match sampler {
-                None => None,
-                Some(s) => Some(resident(cmd, s, surface)?),
-            };
-            let linear = texture.is_some() && quad.linear;
-            let (u0, du, v0, dv) = if texture.is_none() {
+            let linear = sampler.is_some() && quad.linear;
+            let (mut u0, du, mut v0, dv) = if sampler.is_none() {
                 (0, 0, 0, 0)
             } else if linear {
                 (
@@ -157,6 +153,17 @@ fn quad(
                     fixed(quad.v(quad.py0))?,
                     fixed(math::to_i64(quad.dv_dy * quad.fy))?,
                 )
+            };
+            let texture = match sampler {
+                None => None,
+                Some(s) if s.repeat => {
+                    let cols = Span::new(u0, du, quad.px1 - quad.px0, s.w, linear, ROW_MAX)?;
+                    let rows = Span::new(v0, dv, quad.py1 - quad.py0, s.h, linear, ROWS_MAX)?;
+                    u0 -= cols.shift;
+                    v0 -= rows.shift;
+                    Some(repeated(cmd, s, cols.len, rows.len, surface)?)
+                }
+                Some(s) => Some(resident(cmd, s, surface)?),
             };
             quads.push(RasterQuad {
                 px0: quad.px0,
@@ -185,9 +192,6 @@ fn resident(
     s: &Sampler<'_>,
     surface: &mut dyn Surface,
 ) -> Result<RasterTexture, Refusal> {
-    if s.repeat {
-        return Err(Refusal::Repeat);
-    }
     let tex = cmd.texture.as_ref().ok_or(Refusal::NotResident)?;
     let (Ok(width), Ok(height)) = (u32::try_from(s.w), u32::try_from(s.h)) else {
         return Err(Refusal::Range);
@@ -204,6 +208,78 @@ fn resident(
     };
     surface
         .raster_texture(key, texels)
+        .ok_or(Refusal::NotResident)
+}
+
+/// The texels a repeated texture's quad steps over along one axis: the
+/// whole periods taken off its first coordinate (`shift`, 16.16) so that
+/// it starts in the first period, and the texels from there to its last
+/// one (and the next, for `GL_LINEAR`'s second tap).
+struct Span {
+    shift: i32,
+    len: u32,
+}
+
+/// The most texels a row of the core's row cache takes.
+const ROW_MAX: i64 = 2047;
+/// The most rows of a texture.
+const ROWS_MAX: i64 = 4095;
+
+impl Span {
+    fn new(t0: i32, dt: i32, n: i32, period: i32, linear: bool, max: i64) -> Result<Self, Refusal> {
+        let p = i64::from(period) << 16;
+        let last = i64::from(t0) + i64::from(n - 1) * i64::from(dt);
+        let lo = i64::from(t0).min(last);
+        let hi = i64::from(t0).max(last);
+        let shift = lo.div_euclid(p) * p;
+        let len = ((hi - shift) >> 16) + 1 + i64::from(linear);
+        if len > max {
+            return Err(Refusal::Repeat);
+        }
+        Ok(Self {
+            shift: i32::try_from(shift).map_err(|_| Refusal::Range)?,
+            len: u32::try_from(len).map_err(|_| Refusal::Range)?,
+        })
+    }
+}
+
+/// A repeated texture (level `s`) laid out `w` x `h` texels from its
+/// first period, resident in the core's memory: the core clamps, so the
+/// periods a quad steps over are written out (made once, then kept as
+/// any texture is).
+fn repeated(
+    cmd: &ListCmd,
+    s: &Sampler<'_>,
+    w: u32,
+    h: u32,
+    surface: &mut dyn Surface,
+) -> Result<RasterTexture, Refusal> {
+    if i64::from(w) > ROW_MAX || i64::from(h) > ROWS_MAX {
+        return Err(Refusal::Repeat);
+    }
+    let tex = cmd.texture.as_ref().ok_or(Refusal::NotResident)?;
+    let key = RasterKey {
+        id: tex.id(),
+        version: tex.version(),
+        width: w,
+        height: h,
+    };
+    if (w, h) != (s.w.unsigned_abs(), s.h.unsigned_abs())
+        && let Some(t) = surface.raster_lookup(key)
+    {
+        return Ok(t);
+    }
+    let (pw, ph) = (s.w.unsigned_abs() as usize, s.h.unsigned_abs() as usize);
+    let mut texels = Vec::with_capacity(w as usize * h as usize);
+    for y in 0..h as usize {
+        let row = (y % ph) * pw;
+        texels.extend((0..w as usize).map(|x| match s.texels {
+            Texels::Rgba(p) => p[row + x % pw],
+            Texels::Alpha(p) => u32::from(p[row + x % pw]) << 24 | 0x00FF_FFFF,
+        }));
+    }
+    surface
+        .raster_texture(key, RasterTexels::Rgba(&texels))
         .ok_or(Refusal::NotResident)
 }
 
@@ -232,6 +308,9 @@ mod tests {
         }
         fn raster_frames(&mut self) -> bool {
             true
+        }
+        fn raster_lookup(&mut self, _: RasterKey) -> Option<RasterTexture> {
+            None
         }
         fn raster_texture(&mut self, key: RasterKey, _: RasterTexels<'_>) -> Option<RasterTexture> {
             if self.refuse_textures {
@@ -329,11 +408,12 @@ mod tests {
         let mut b = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
         b.src = Blend::DstColor;
         assert_eq!(one(b, &mut s), Err(Refusal::Blend));
+        // a repeated texture over more texels than a row of the core
         let tile = texture(4, 4, true);
-        assert_eq!(
-            one(cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, Some(&tile)), &mut s),
-            Err(Refusal::Repeat)
-        );
+        let mut wide = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, Some(&tile));
+        wide.verts[2].tex.x = 1000.0;
+        wide.verts[3].tex.x = 1000.0;
+        assert_eq!(one(wide, &mut s), Err(Refusal::Repeat));
         let mut l = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
         l.kind = Primitive::Lines;
         assert_eq!(one(l, &mut s), Err(Refusal::Lines));
@@ -351,6 +431,36 @@ mod tests {
             translate(&DisplayList::from_cmds(&many), 64, 48, &mut s, &mut quads),
             Err(Refusal::TooMany)
         );
+    }
+
+    #[test]
+    fn a_repeated_texture_is_laid_out_over_the_periods_its_quad_steps_over() {
+        let _lock = crate::core::test_lock::lock();
+        let tile = texture(4, 4, true);
+        let mut c = cmd(2.0, 0.0, 10.0, 8.0, 0xFFFF_FFFF, Some(&tile));
+        // three periods across from the middle of the first, two down
+        for i in [0, 1] {
+            c.verts[i].tex.x = 0.5;
+        }
+        for i in [2, 3] {
+            c.verts[i].tex.x = 3.0;
+        }
+        c.verts[1].tex.y = 2.0;
+        c.verts[3].tex.y = 2.0;
+        let mut s = Raster::default();
+        let mut quads = Vec::new();
+        assert_eq!(
+            translate(&DisplayList::from_cmds(&[c]), 64, 48, &mut s, &mut quads),
+            Ok(())
+        );
+        let q = quads[0];
+        let t = q.texture.unwrap();
+        // the first period's coordinate, and every texel it steps to
+        assert!(q.u0 >= 0 && q.u0 < 4 << 16 && q.v0 >= 0 && q.v0 < 4 << 16);
+        let last_u = (q.u0 + 9 * q.du) >> 16;
+        let last_v = (q.v0 + 7 * q.dv) >> 16;
+        assert!(last_u < t.width.cast_signed() && last_v < t.height.cast_signed());
+        assert_eq!(s.uploads[0].width, t.width);
     }
 
     #[test]
