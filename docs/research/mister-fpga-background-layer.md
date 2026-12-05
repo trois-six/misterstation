@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T18:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -25,7 +25,7 @@ sources:
 # A background layer composed by the MiSTer's FPGA
 
 > Part of the [research notes](index.md). Status: design study; steps 0
-> and 1 done (section 9), the RTL steps not started. It follows the [FPGA acceleration study](mister-fpga-acceleration.md)[^study],
+> and 1 done (section 9), step 2 (a second picture layer, ABI 1.7) in section 10. It follows the [FPGA acceleration study](mister-fpga-acceleration.md)[^study],
 > whose step 3 left "the background layer" undone, and the owner's
 > decision of 2026-11-27 that what the FPGA composes may differ from ES's
 > pixels by its filtering and rounding, RetroPie themes included (the
@@ -1101,6 +1101,199 @@ one texel per pixel).
 * With the border hidden the board took nothing either (the probe does):
   each motion now logs, at debug level, why its bottom image stays in
   the frame.
+
+# 10. Step 2: a second picture layer (ABI 1.7)
+
+The owner's decision of 2026-12-05, after step 1i: the menu core gets a
+**second picture layer**, so that the FPGA itself composes two large
+pictures under the UI (two systems' backgrounds cross-fading or sliding),
+and the pictures are **uploaded ahead, while the screen rests**: a motion
+then only changes the table (addresses, opacities, positions). What the
+FPGA composes may differ from the software path by its filtering and
+rounding only (the decision of 2026-11-27); still frames stay exact. The
+owner's rule: nothing is tied to a theme, a file or a view; the pair is
+chosen from what the frames draw, carbon-batocera is only the measured
+case.
+
+## Why one layer could not help
+
+carbon-batocera's default system view hides `bg.png` and cross-fades each
+system's own 1280x720 JPEG over the whole screen: the outgoing picture
+stays put and fades out, the incoming one fades in over it and slides a
+few pixels (Batocera's `fade & slide`). In a held carousel (a step every
+200 ms) both pictures cost about 30 ms of the 71 to 77 ms of work of a
+half-size frame (10 frames a second, step 1i). The one background layer
+can hold one of them, and a picture took 94 to 197 ms to upload (47 to
+100 ms of CPU): longer than it lasts on screen. Two layers, filled before
+the motion, remove both pictures from every frame.
+
+## Which drawing patterns qualify
+
+Decided per frame from the display list, as the single layer is (section
+6, step 1c), whatever the theme or view:
+
+| Pattern | Qualifies | Example |
+|---|---|---|
+| **Cross-fade**: the frame's bottom picture `A` and, right after it, a second picture `B` drawn over it (any opacity, any position: fading in, sliding in), nothing else drawn before `B` where it draws | yes | Batocera's `fade` and `fade & slide` system carousels with per-system backgrounds (carbon-batocera); any view whose large picture is replaced by a cross-fade (a game list's background or fanart on a list step, when it fades) |
+| **Slide**: two bottom pictures of different textures side by side (each where nothing was drawn before it), together at least half the screen | yes | Batocera's `slide` (its default `auto`) system carousels with per-system backgrounds; ES's carousel when each system's extras hold their own background |
+| One bottom picture, moving or under a motion | the single layer, as before (section 6, steps 1b to 1f) | Hypermax's wallpaper, carbon's tiled fiber, knulli's colour stacks |
+| A picture with alpha, a mirrored, tinted per vertex, effect-carrying (saturation, rounded corners) or turned quad; a tiled pair; a picture over anything but the other picture or the clear color | no: the frame keeps them | art-book-next's translucent system arts |
+| A pair whose pictures are not in slots yet (the motion came before the screen rested, or more steps than were uploaded ahead) | no: the frame keeps them, nothing uploads during a motion | |
+| A pair over 80 % of the second port (two 1080p XRGB8888 pictures at 1:1) | no | |
+
+Each picture is a single axis-aligned quad of an opaque RGBA texture,
+not mirrored, of one vertex color (the tint is baked into the uploaded
+picture, the alpha is the layer's opacity), source-over: the conditions
+of the single layer. A pair is taken only under the frames of a half-size
+motion (the frame that ends the motion, full size, draws both pictures as
+before), the view alone (no menu), no video, no camera page in the frame.
+
+## The layer
+
+* **One more RGB layer, the background's twin** ("layer 2"): the same
+  formats (`FMT` 0 to 4), `BILINEAR`, `SWAP_RB`, opacity, destination
+  rectangle, 16.16 steps and offsets, the same pixel formulas, composed
+  right over the background: base, background, **layer 2**, video,
+  sprites, UI (with `VIDEO_ABOVE_UI`: background, layer 2, sprites, UI,
+  video). Two identical layers can exchange their pictures: at each step
+  of a cross-fading carousel the incoming picture becomes the outgoing one
+  and goes under the next; the table only swaps the two addresses.
+* **Not the 1.6 layers.** The background and the video layer could hold
+  two pictures without RTL, but they are of different formats (RGB and
+  I420) and ordered: the picture going under at the next step would have
+  to exist in both formats (5.1 MB a 1280x720 picture instead of 3.7) and
+  the video layer would be lost to the views' videos. A second YUV layer
+  would cost 15 DSP blocks the core does not have.
+* **The descriptor** (ABI 1.7, a minor version, backward compatible): 64
+  bytes at `DESC_ADDR + 0x200` (`0x21800200`, in the table's 4 KiB page,
+  unused until now), laid out as an RGB layer; valid only with the
+  header's flag bit 2 (`LAYER2`), which a writer of 1.6 or earlier writes
+  as zero, so the core ignores whatever lies at `0x200` for them. The core
+  reads it in the same vertical blank as the table: a second burst of 8
+  beats after the table's 32, before its second read of `seq`, so the
+  sequence lock covers it. A layer 2 outside the regions is left out
+  (state bit 15). The status block reports `0x00010007`.
+* **Its memory side**: a second `mst_bg_fetch` on the core's second port
+  (`ram2`), behind the background's fetcher through an `mst_spr_arb` (the
+  background first, layer 2 with what it leaves, one pace for both, the
+  data routed by order), the sprites behind both as before: the port
+  stays under its 853 MB/s cap whatever the table asks.
+* **Its pixel side**: a second `mst_bg_layer` (with its `mst_sampler`)
+  and one more `mst_blend` after the background's: the output latency
+  goes from 36 to 41 clocks (the syncs with it).
+* **Resources** (against the 1.6 build: 15,674 ALMs, 277 M10K, 93 DSP):
+  the background's path again, about +56 M10K (333 of 553, 60 %), +16 DSP
+  (12 for the sampler, 4 for the blend: 109 of 112, 97 %), about +1,500
+  ALMs (about 41 %). **Timing**: 1.6 met the 148.5 MHz HDMI clock by
+  +0.225 ns, its worst paths the compositor's own; the new blend and
+  sampler copy paths that close, the risk is placement (16 more DSP
+  blocks): fitter seeds if a build misses.
+
+## Bandwidth
+
+Per 1080p60 output line (14.81 us), each port capped at 12,630 bytes
+(853 MB/s):
+
+| Pictures (XRGB8888, bilinear) | `ram2` average a line | worst line | MB/s |
+|---|---|---|---|
+| two 1280x720 stretched to 1920x1080 (1.5x; carbon-batocera) | 6,827 B (54 %) | 10,240 B (81 %: both layers start a source line) | 442 |
+| one 1280x720 (for comparison) | 3,413 B | 5,120 B | 221 |
+| two 1920x1080 at 1:1 | 15,360 B (122 %) | | 996: refused |
+
+`ram1` carries the half-size UI of the motion (1,920 B a line, 132 MB/s);
+the sprites take what both ports leave. MiSTerStation shows a pair only
+when its pictures need at most 80 % of the port on average (10,100 B a
+line). The FPGA's reads cost the renderer about 3.3 % per 100 MB/s (step
+0): +442 MB/s is about +15 % on what is left of the frame.
+
+## Memory
+
+| Where | What |
+|---|---|
+| `0x21800200` - `0x2180023F` | layer 2's descriptor |
+| `0x24000000` - `0x27FFFFFF` | the camera pages (unchanged) |
+| `0x28000000` - `0x2900FFFF` | the sprite blocks and sources (unchanged) |
+| `0x2A000000` - `0x35FFFFFF` | **the pictures**: 24 slots of 8 MiB (192 of the cores' 448 MiB), XRGB8888, rows top first, `stride = width x 4`; a 1920x1080 picture fits a slot |
+
+The pictures are written once the core's clear of its DDR3 ended (state
+bit 11) and forgotten when that memory may have changed (the core loaded
+again after a game) or the views are rebuilt (a theme change). They cost
+no Linux RAM.
+
+## The composition
+
+The table shows `A` in the background layer and `B` in layer 2, each at
+its rectangle, clip and opacity, over `bg_color` (the frame's clear
+color), and the UI, drawn without them, premultiplied over both: the
+frame's own equation (two source-over blends in order, or two disjoint
+pictures), with the FPGA's bilinear sampling and 8-bit roundings. The
+switch to or from a pair repaints the whole frame once (the UI's alpha
+changes everywhere), as for one layer; while a pair is shown the
+half-size rule counts the screen as moving.
+
+## The pipeline's timing
+
+At the HDMI clock: the background's blend at stages 15 to 20, layer 2's
+at 20 to 25, then video or sprites, sprites or UI, UI or video, output at
+stage 41. In the vertical blank (600 us at 1080p): the table's 32 beats,
+layer 2's 8, the `seq` beat, the sprite block, the status block: a few
+microseconds more than 1.6. Each layer fetches up to 3 output lines
+ahead; layer 2's bursts wait at most for the background's in flight (3
+of 64 beats, about 1.8 us).
+
+## Uploading ahead, at rest
+
+* **What the views name** (structure, not names): a view whose large
+  pictures change with a step names, when it settles, the pictures its
+  next steps would draw in that place, nearest first, both directions:
+  Batocera's system view names, for the systems around the selected one,
+  each system's lowest visible image extra drawn at half the screen or
+  more (its file, tint and orientation). A game list could name its next
+  games' images the same way (not done in this step: a gap).
+* **What the frames confirm**: nothing is uploaded until the frame at
+  rest draws, as its bottom image, one of the pictures named (a large
+  still picture that a step replaces): a view whose named pictures the
+  frames never draw at the bottom costs one comparison per rest. Then
+  the named pictures are uploaded, up to 23 (11 each side and the one on
+  screen) in 24 slots: the pair on screen is never overwritten.
+* **When**: on a thread of its own (`picture-upload`, nice 19, gone when
+  the list is done), one picture at a time, only pictures not in a slot
+  yet (key: the file's path, its decoded size, tint and orientation).
+  The next move of the cursor clears the list (a picture being written is
+  dropped, its slot free); the next rest names them again and the thread
+  goes on from what is missing: a held carousel finds the next systems'
+  pictures ready.
+* **How**: the file read and decoded as the texture loader does
+  (`image_io`), opaque pictures only, tinted as the renderer modulates a
+  texel, rows top first into the slot through a mapping of that slot
+  alone (uncached `/dev/mem`, 98 MB/s): a 1280x720 picture is 3.69 MB,
+  about 38 ms of writes plus the decode. The renderer's texture is
+  matched by the same key: a texture made from a file's decode unchanged
+  (no `OptimizeVRAM` reduction, no Batocera rescale) carries its path's
+  hash.
+* **Bounds**: RAM, one decoded picture and its file at a time (3.7 MB
+  for 1280x720), freed after it; the DDR3, 192 MiB of device memory; the
+  CPU, the decode and the writes of up to 23 pictures at nice 19, once
+  per theme and core session.
+* **Free when unused**: nothing is mapped, read, decoded or spawned
+  before a frame at rest confirms a named picture on a 1.7 core with two
+  UI pages; otherwise one check per rest and, per frame, a few
+  comparisons on the command after the bottom image.
+
+## With the 1.6 core
+
+MiSTerStation reads the core's version from the status block: below 1.7
+it writes neither the flag nor the descriptor at `0x200`, uploads no
+picture ahead and takes no pair: the frames are today's (the single layer
+for one picture, the software path for two).
+
+## Expected gain
+
+Step 1i's frames without either picture: work 71 to 42 ms; with the
+FPGA's reads (+15 %), about 48 ms: four refreshes instead of five or six,
+from 10 to about 15 frames a second on carbon-batocera's held carousel,
+as long as the next pictures are in slots. The rest of that frame
+(`backfade.png`, 11 ms, the sliding logos, the text) stays in software.
 
 [^study]: FPGA acceleration on the DE10-Nano
 [^fpga-notes]: MiSTer FPGA compositor porting notes
