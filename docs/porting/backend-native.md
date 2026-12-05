@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T17:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1540,6 +1540,15 @@ block 0.23 ms. The PC has neither zig's `calloc` nor the A9's fault cost:
 the board's figures decide.
 
 M4 decides it: `examples/probe_page_faults.rs` (see "Board probes").
+
+On the board (2026-12-05, `/proc/<pid>/smaps`, 1920x1080): the first
+frame after the start repaints the whole screen, so a frame-sized block
+is populated then and unmapped about ten seconds later. carbon's RSS is
+38.5 MB for the first 12 s, 28.7 MB after; a measure of the still
+screen taken 5 s after the start (the campaigns' "RSS idle") counts the
+block, 8 MB more than before S4 (27.6 MB on 2026-11-25). The same block
+comes back for ten seconds after each view or menu entered; it is part
+of every peak (VmHWM) that follows such a repaint.
 
 #### Board probes (S1 and S4)
 

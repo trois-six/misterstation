@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T15:30:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -1161,6 +1161,17 @@ In the port (`ImageComponent::set_file_image`,
   reads about twice as much (the system entering the window at distance
   2, and the textures `MaxVRAM` evicts again with that theme's 1920x1080
   layers), in the background.
+  Its memory on the DE10-Nano (2026-12-05, 1920x1080, software renderer,
+  `MaxVRAM` 128, the system view at rest; a build with the preload
+  turned off for the measure): the textures of the four neighbours'
+  extras stay loaded, within `MaxVRAM` as every texture. Hypermax-Plus-PixN
+  (1920x1080 layers per system) 28.6 MB of textures without it, 97.6 MB
+  with it (RSS 84.5 -> 125 MB, VmHWM 130 -> 182 MB once the game list
+  is entered: `MaxVRAM` reached, the eviction then making the room);
+  Alekfull-ARTFLIX 25.7 -> 57.3 MB of textures; carbon-batocera 14.4 ->
+  30.0 MB. Themes without image extras (carbon, knulli) are unchanged.
+  It is Batocera's behavior, bounded by `MaxVRAM` like every texture: a
+  smaller `MaxVRAM` keeps fewer of them.
 * Nothing is drawn until the texture is loaded (with the `batocera`
   dialect, not the children either), then the image is laid out and
   drawn as when loaded at once: a test compares the pixels. Images that

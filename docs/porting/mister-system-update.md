@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T15:30:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -195,7 +195,7 @@ installation); on MiSTer it runs `auto_check.rs`.
 | Update found | the toast `\uF019  UPDATE AVAILABLE: <lines>`, no more checks | the same toast (`<what>`: `MISTERSTATION 0.2.0`, the databases' ids, two at most, else `3 DATABASES`, `LINUX 261011`, comma-separated; Batocera's lines on a Batocera installation), no more checks until the next start; MiSTer's UPDATES menu shows the report as after CHECK FOR UPDATES (summary and each database's state) |
 | No network | the script fails | no network address: nothing is asked, one debug line; one retry when an address comes up (a netlink route socket in the main loop's wait until then), then the next scheduled check |
 | Other failures | silent | silent (one debug line): no internet, a clock too far behind for TLS (on MiSTer `run_check` first waits up to 90 s for the network time), a server; the next check in 24 h |
-| Thread | the watchers' thread, waking every second | a short-lived `update-check` thread per check (512 KiB stack), never the UI thread or the shared background worker; the wait is a `timerfd` in the main loop's wait |
+| Thread | the watchers' thread, waking every second | a short-lived `update-check` thread per check (512 KiB stack), never the UI thread or the shared background worker; the MiSTer and release checks run in a child process the thread waits for (`/proc/self/exe --update-check`, see "Memory"); the wait is a `timerfd` in the main loop's wait |
 
 MiSTerStation's release: GitHub's latest release of
 `trois-six/misterstation` (`api.github.com/repos/.../releases/latest`,
@@ -217,10 +217,12 @@ cancelled and its thread joined for up to 2 s.
 | Off | 0 | 0 | one settings lookup at start | 0 |
 | On, waiting | 0 (SDL: `wait_fds`' helper thread, shared) | 1 `timerfd` | 0 | 0 |
 | Waiting for an address | 0 | the `timerfd` and 1 netlink socket | the route messages, drained | 0 |
-| Checking (MiSTer) | 1, for the check | the transfers' | as CHECK FOR UPDATES (above), plus about 5 KB from GitHub | 0 |
-| Checking (elsewhere) | 1, for the check | the transfer's | about 5 KB from GitHub, or Batocera's script | 0 |
+| Checking (MiSTer) | 1, for the check, and its child process | the transfers' (the child's), a pipe | as CHECK FOR UPDATES (above), plus about 5 KB from GitHub | 0 |
+| Checking (elsewhere) | 1, for the check, and its child process (none on Batocera: its script is one) | the transfer's, a pipe | about 5 KB from GitHub, or Batocera's script | 0 |
 
-The check's thread costs what CHECK FOR UPDATES costs, once a day.
+The check costs what CHECK FOR UPDATES costs, once a day, plus the
+`exec` of the binary already in the page cache; nothing of it stays in
+MiSTerStation's memory.
 
 ### Memory
 
@@ -279,6 +281,51 @@ back within a few MB of its level without the check (to be measured on
 the board). `check_peak_heap_is_bounded` (feature `perf-stats`, in
 `just guard`'s `alloc` guard) fails past 8 MiB on 64-bit targets and 6
 MiB on 32-bit ones, so the memory cannot grow back unnoticed.
+
+#### What a check left resident: the child process
+
+Measured on the DE10-Nano on 2026-12-05 (1920x1080, software renderer,
+`/proc/<pid>/smaps` and the perf-stats live heap; runs `mem-main6c*`),
+the check ended with MiSTerStation's resident memory 7 to 8 MB higher
+for good, on every theme, while its live heap had grown by 0.3 MB:
+
+| Theme | RSS at rest before the check | 15 s after it | with the check off | live heap before / after |
+|---|---|---|---|---|
+| carbon | 28.7 MB | 36.4 MB | 28.8 MB | 16.9 / 17.2 MB |
+| knulli | 33.8 MB | 42.4 MB | 33.7 MB | 21.7 / 22.1 MB |
+| carbon-batocera | 55.7 MB | 63.9 MB | | 42.5 / 42.9 MB |
+
+The mappings that grew were twenty or so of the allocator's groups (64
+KB to 1.1 MB each): musl's mallocng, the DE10-Nano's allocator, gives a
+group back only once all its blocks are free, and the UI's allocations
+after the check (its notice among them) took blocks in the groups the
+check had freed. The same rest then raised each later peak: carbon's
+VmHWM 61.8 MB with the check, 54.5 MB without.
+
+So the MiSTer and release checks run in a child process
+(`update_check::process`): the check thread starts `/proc/self/exe
+--update-check <plan> <log level>` (the running binary, even replaced on
+disk by an update), which runs the plan's check and writes, one record a
+line on its standard output, its log lines (logged again by
+MiSTerStation, at their level), the MiSTer report for the UPDATES menu
+and the outcome; the thread reads them and waits for the child, which
+dies with the thread (`PR_SET_PDEATHSIG`) and is killed at exit. A child
+that cannot start leaves the check on the thread. Batocera's check runs
+its script and stays on the thread. Outcomes, report, log lines and
+schedule are unchanged.
+
+On the board, two passes each (the same log line, `update available:
+DISTRIBUTION_MISTER, MISTERSTATION_SINDEN_CORES, LINUX 261203`; RSS 15 s
+after the check, after the carousel and after the game list, then
+VmHWM, MiB):
+
+| Theme | check on the thread | check in a child | check off |
+|---|---|---|---|
+| carbon | 36.5 / 44.1 / VmHWM 60.1-60.4 | 29.6 / 37.3-37.5 / VmHWM 53.6-53.7 | 28.8 / 37.4 / 53.3 |
+| knulli | 41.3-42.0 / 60.6-60.7 / VmHWM 84.6-84.7 | 35.1 / 53.5-54.2 / VmHWM 74.3-78.1 | 33.9 / 53.4 / 74.1 |
+| carbon-batocera | 63.5-63.7 / 83.0-83.1 / VmHWM 100.2-100.3 | 56.8-57.0 / 76.6-76.8 / VmHWM 92.5-93.3 | |
+
+What stays (under 1 MB) is the notice the check shows.
 
 # Optional databases
 
