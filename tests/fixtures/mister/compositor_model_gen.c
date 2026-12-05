@@ -145,12 +145,16 @@ static uint8_t s_block[MST_SPR_PAL_OFF + MST_SPR_PAL_MAX * MST_SPR_PAL_SIZE];
 static uint8_t s_src[SPR_SRC_SIZE];
 static uint8_t s_ui[S_OUT_W * S_OUT_H * 4];
 static uint8_t s_v[3][0x100];
+/* 1.7: layer 2's descriptor at MST_L2_ADDR */
+static uint8_t ddr_l2[MST_L2_SIZE];
 
 static uint8_t spr_rd(void *ctx, uint32_t a)
 {
 	(void)ctx;
 	if (a >= MST_DESC_ADDR && a < MST_DESC_ADDR + MST_DESC_SIZE)
 		return ddr_desc[a - MST_DESC_ADDR];
+	if (a >= MST_L2_ADDR && a < MST_L2_ADDR + MST_L2_SIZE)
+		return ddr_l2[a - MST_L2_ADDR];
 	if (a >= SPR_BLOCK && a < SPR_BLOCK + sizeof s_block)
 		return s_block[a - SPR_BLOCK];
 	if (a >= SPR_SRC && a < SPR_SRC + sizeof s_src)
@@ -201,6 +205,11 @@ static void spr_frame(const char *name, struct mst_desc *d, const struct mst_spr
 	d->seq = 10;
 	desc_line(name, d);
 	mst_desc_pack(d, ddr_desc);
+	/* 1.7: layer 2's 64 bytes, written whatever the flag (the core reads
+	 * them only with it) */
+	mst_layer2_pack(d, ddr_l2);
+	if (d->layer2.enable)
+		hex_line("l2", name, ddr_l2, MST_L2_SIZE);
 	memset(&f, 0, sizeof f);
 	f.out_w = S_OUT_W;
 	f.out_h = S_OUT_H;
@@ -376,6 +385,62 @@ static void sprite_frames(void)
 	spr_frame("s_none", &d, s, 0);
 }
 
+/* 1.7: layer 2, the background's twin right over it. A cross-fade: an
+ * 8x5 XRGB8888 picture in the background fading out, another in layer 2
+ * fading in, stretched to the screen, layer 2 three pixels into its
+ * slide; under the premultiplied UI and a video; layer 2 swapped and
+ * premultiplied, cut by its offset at the left edge, with VIDEO_ABOVE_UI;
+ * without its flag (ignored); outside the regions (state bit 15) */
+static void layer2_frames(void)
+{
+	struct mst_desc d;
+	struct mst_rgb_layer pic;
+
+	memset(&pic, 0, sizeof pic);
+	pic.enable = 1; pic.fmt = MST_FMT_XRGB8888; pic.bilinear = 1;
+	pic.base = SPR_SRC + 0x100; pic.stride = 8 * 4; pic.src_w = 8; pic.src_h = 5;
+	pic.dst_w = S_OUT_W; pic.dst_h = S_OUT_H;
+	mst_scale_centered(8, S_OUT_W, &pic.step_x, &pic.offs_x);
+	mst_scale_centered(5, S_OUT_H, &pic.step_y, &pic.offs_y);
+
+	d = spr_desc(0, 0, 0);
+	d.flags |= MST_FLAG_LAYER2;
+	d.bg = pic; d.bg.opacity = 0x77;
+	d.layer2 = pic; d.layer2.base = SPR_SRC + 0x400; d.layer2.opacity = 0x87;
+	d.layer2.dst_x = 3; d.layer2.dst_w = S_OUT_W - 3;
+	spr_frame("l2_fade", &d, NULL, 0);
+
+	d.ui.enable = 1; d.ui.fmt = MST_FMT_PARGB8888; d.ui.opacity = 255;
+	d.ui.base = S_UI; d.ui.stride = S_OUT_W * 4; d.ui.src_w = S_OUT_W; d.ui.src_h = S_OUT_H;
+	d.ui.dst_w = S_OUT_W; d.ui.dst_h = S_OUT_H; d.ui.step_x = d.ui.step_y = 0x10000;
+	d.ui.offs_x = d.ui.offs_y = 0x8000;
+	d.video.enable = 1; d.video.opacity = 200;
+	d.video.base_y = S_VY; d.video.base_u = S_VU; d.video.base_v = S_VV;
+	d.video.stride_y = 16; d.video.stride_c = 8; d.video.src_w = 16; d.video.src_h = 12;
+	d.video.dst_x = 4; d.video.dst_y = 2; d.video.dst_w = 20; d.video.dst_h = 8;
+	mst_scale_centered(16, 20, &d.video.step_x, &d.video.offs_x);
+	mst_scale_centered(12, 8, &d.video.step_y, &d.video.offs_y);
+	d.video.cstep_x = d.video.step_x / 2; d.video.coffs_x = d.video.offs_x / 2;
+	d.video.cstep_y = d.video.step_y / 2; d.video.coffs_y = d.video.offs_y / 2 - 16384;
+	d.video.csc = mst_csc_bt601_limited;
+	spr_frame("l2_under", &d, NULL, 0);
+
+	d.flags |= MST_FLAG_VIDEO_ABOVE_UI;
+	d.bg.base = SPR_SRC + 0x400; d.bg.opacity = 255;
+	d.layer2.base = SPR_SRC + 0x100; d.layer2.opacity = 0x40;
+	d.layer2.fmt = MST_FMT_PARGB8888; d.layer2.swap_rb = 1;
+	d.layer2.dst_x = 0; d.layer2.dst_w = S_OUT_W - 2;
+	d.layer2.offs_x = pic.offs_x + 2 * (int32_t)pic.step_x;
+	spr_frame("l2_swapped", &d, NULL, 0);
+
+	d.flags &= ~(MST_FLAG_VIDEO_ABOVE_UI | MST_FLAG_LAYER2);
+	spr_frame("l2_noflag", &d, NULL, 0);
+
+	d.flags |= MST_FLAG_LAYER2;
+	d.layer2.base = 0x21000000u;
+	spr_frame("l2_out", &d, NULL, 0);
+}
+
 int main(void)
 {
 	static const uint32_t pairs[][2] = { {320, 960}, {240, 720}, {640, 1920}, {360, 1080}, {960, 1920},
@@ -460,5 +525,6 @@ int main(void)
 
 	bg_frames();
 	sprite_frames();
+	layer2_frames();
 	return 0;
 }

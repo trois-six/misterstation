@@ -348,6 +348,10 @@ fn sprite_ddr(name: &str) -> std::collections::BTreeMap<u32, Vec<u8>> {
         .flat_map(|w| w.to_le_bytes())
         .collect();
     mem.insert(DESC_ADDR, table);
+    // (ABI 1.7: layer 2's descriptor, when the frame has one)
+    if model().iter().any(|l| l[0] == "l2" && l[1] == name) {
+        mem.insert(L2_ADDR, hex_line("l2", name));
+    }
     let mut block = vec![0u8; SPR_PAL_OFF as usize];
     let prefix = format!("{name}.");
     for l in model() {
@@ -432,6 +436,50 @@ fn sprite_frames_match_the_model_in_every_format_and_order() {
             .chunks(3)
             .all(|p| p == [0x40, 0x50, 0x60])
     );
+}
+
+/// The fixture's frames of layer 2 (ABI 1.7, `layer2_frames`).
+const LAYER2_FRAMES: [&str; 5] = ["l2_fade", "l2_under", "l2_swapped", "l2_noflag", "l2_out"];
+
+#[test]
+fn layer2_frames_match_the_model_and_pack_alike() {
+    for name in LAYER2_FRAMES {
+        let mem = sprite_ddr(name);
+        let rd = |a| read(&mem, a);
+        let cfg = config(&rd, &sprite_lfb(), true);
+        assert_eq!(
+            cfg.state.to_be_bytes().as_slice(),
+            hex_line("state", name).as_slice(),
+            "{name} state"
+        );
+        assert_eq!(
+            compose(&rd, &cfg, S_OUT.0, S_OUT.1),
+            hex_line("frame", name),
+            "{name}"
+        );
+    }
+    // the port packs layer 2 as the model does
+    for l in model().iter().filter(|l| l[0] == "l2") {
+        let bytes = hex_line("l2", &l[1]);
+        let w: [u32; L2_WORDS] = std::array::from_fn(|i| {
+            u32::from_le_bytes(bytes[4 * i..4 * i + 4].try_into().unwrap())
+        });
+        let d = Descriptor {
+            layer2: unpack_rgb(&w),
+            ..Descriptor::default()
+        };
+        assert_eq!(d.pack_layer2(), w, "{}", l[1]);
+    }
+    // the ABI's promises: without its flag, or outside the regions, the
+    // frame of the background alone; a cross-fade differs from it
+    let state = |name| u32::from_be_bytes(hex_line("state", name).try_into().unwrap());
+    assert_ne!(state("l2_out") & ST_REJ_LAYER2, 0);
+    assert_eq!(state("l2_noflag") & ST_REJ_LAYER2, 0);
+    assert_ne!(
+        hex_line("frame", "l2_under"),
+        hex_line("frame", "l2_noflag")
+    );
+    assert_eq!(hex_line("frame", "l2_out"), hex_line("frame", "l2_noflag"));
 }
 
 #[test]

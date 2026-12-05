@@ -144,7 +144,7 @@ pub fn scale_nearest(src_n: u32, dst_n: u32) -> (u32, i32) {
 
 // ---- descriptor -------------------------------------------------------
 
-fn unpack_rgb(w: &[u32]) -> RgbLayer {
+pub fn unpack_rgb(w: &[u32]) -> RgbLayer {
     let c = w[word(L_CTRL)];
     RgbLayer {
         enable: c & 1 != 0,
@@ -189,6 +189,8 @@ impl Descriptor {
             spr_npal: (w[word(OFF_SPR_CTRL)] >> 8) & 7,
             ui: unpack_rgb(&w[word(OFF_UI)..word(OFF_UI) + 16]),
             bg: unpack_rgb(&w[word(OFF_BG)..word(OFF_BG) + 16]),
+            // (ABI 1.7: layer 2 lies at `L2_ADDR`, outside the table)
+            layer2: RgbLayer::default(),
             video: VideoLayer {
                 enable: ctrl & 1 != 0,
                 fmt: (ctrl >> 4) & 7,
@@ -239,6 +241,8 @@ pub const ST_REJ_UI: u32 = 1 << 8;
 pub const ST_REJ_BG: u32 = 1 << 9;
 /// A video plane, likewise (bit 10).
 pub const ST_REJ_VIDEO: u32 = 1 << 10;
+/// Layer 2, likewise (bit 15, ABI 1.7).
+pub const ST_REJ_LAYER2: u32 = 1 << 15;
 
 /// First address a layer read from the table may use (`MST_LAYER_MIN`).
 pub const LAYER_MIN: u32 = BUF0_ADDR;
@@ -456,8 +460,9 @@ pub struct Config {
     pub desc_mode: bool,
     pub video_above_ui: bool,
     pub bg_color: u32,
-    /// The UI, then the background.
-    pub layers: [RgbLayer; 2],
+    /// The UI, the background, then layer 2 (ABI 1.7, right over the
+    /// background).
+    pub layers: [RgbLayer; 3],
     pub video: VideoLayer,
     /// `ST_*` bits.
     pub state: u32,
@@ -515,7 +520,17 @@ pub fn config(rd: &dyn Fn(u32) -> u8, lfb: &Lfb, fb_shown: bool) -> Config {
     cfg.desc_mode = true;
     cfg.video_above_ui = d.flags & FLAG_VIDEO_ABOVE_UI != 0;
     cfg.bg_color = d.bg_color;
-    cfg.layers = [d.ui, d.bg];
+    // 1.7: layer 2, read in the same vertical blank with its flag
+    let layer2 = if d.flags & FLAG_LAYER2 == 0 {
+        RgbLayer::default()
+    } else {
+        let w: [u32; L2_WORDS] = std::array::from_fn(|k| word_at(rd, L2_ADDR + 4 * k as u32, 4));
+        RgbLayer {
+            follow_lfb: false,
+            ..unpack_rgb(&w)
+        }
+    };
+    cfg.layers = [d.ui, d.bg, layer2];
     // (the UI is nearest: bit 9 is reserved there)
     cfg.layers[0].bilinear = false;
     cfg.layers[1].follow_lfb = false;
@@ -539,7 +554,11 @@ pub fn config(rd: &dyn Fn(u32) -> u8, lfb: &Lfb, fb_shown: bool) -> Config {
         let bytes = l.src_w * if b32 { 4 } else { 2 };
         if l.enable && !l.follow_lfb && !layer_bounded(l.base, l.src_w, l.src_h, l.stride, bytes) {
             l.enable = false;
-            cfg.state |= if i == 0 { ST_REJ_UI } else { ST_REJ_BG };
+            cfg.state |= match i {
+                0 => ST_REJ_UI,
+                1 => ST_REJ_BG,
+                _ => ST_REJ_LAYER2,
+            };
         }
     }
     if cfg.video.enable {
@@ -751,7 +770,7 @@ pub fn sprite_line(cfg: &Config, y: u32, w: u32) -> Vec<Option<(usize, u32)>> {
 )]
 pub fn compose(rd: &dyn Fn(u32) -> u8, cfg: &Config, w: u32, h: u32) -> Vec<u8> {
     assert!(cfg.desc_mode, "only the table's mode is modelled");
-    let [ui, bg] = &cfg.layers;
+    let [ui, bg, l2] = &cfg.layers;
     let v = &cfg.video;
     let over = |o: &mut [u8; 3], s: [u8; 4], a: u8, op: u8, premul: bool| {
         for (c, o) in o.iter_mut().enumerate() {
@@ -763,6 +782,7 @@ pub fn compose(rd: &dyn Fn(u32) -> u8, cfg: &Config, w: u32, h: u32) -> Vec<u8> 
     for y in 0..h {
         let ui_y = ui.enable && inside(y, ui.dst_y, ui.dst_h);
         let bg_y = bg.enable && inside(y, bg.dst_y, bg.dst_h);
+        let l2_y = l2.enable && inside(y, l2.dst_y, l2.dst_h);
         let v_y = v.enable && inside(y, v.dst_y, v.dst_h);
         let line = sprite_line(cfg, y, w.min(MAX_OUT_W));
         for x in 0..w {
@@ -775,6 +795,17 @@ pub fn compose(rd: &dyn Fn(u32) -> u8, cfg: &Config, w: u32, h: u32) -> Vec<u8> 
                     px[3],
                     bg.opacity,
                     bg.fmt == RgbFormat::Pargb8888,
+                );
+            }
+            // 1.7: layer 2, right over the background
+            if l2_y && inside(x, l2.dst_x, l2.dst_w) {
+                let px = rgb_pixel(rd, l2, x, y);
+                over(
+                    &mut o,
+                    px,
+                    px[3],
+                    l2.opacity,
+                    l2.fmt == RgbFormat::Pargb8888,
                 );
             }
             let vid = (v_y && inside(x, v.dst_x, v.dst_w)).then(|| {

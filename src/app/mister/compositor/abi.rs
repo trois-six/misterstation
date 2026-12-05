@@ -1,7 +1,8 @@
 //! `mister::compositor::abi`: not an ES file. The descriptor ABI (version
-//! 1.0, from 1.5 the background layer's `BILINEAR`, and from 1.6 the
-//! sprite layer: the table's `spr_list` and `spr_ctrl`, the sprite block's
-//! descriptors, formats and palettes) of MiSTerStation's menu core, ported
+//! 1.0, from 1.5 the background layer's `BILINEAR`, from 1.6 the sprite
+//! layer: the table's `spr_list` and `spr_ctrl`, the sprite block's
+//! descriptors, formats and palettes, and from 1.7 layer 2, the
+//! background's twin, with its descriptor at `L2_ADDR`) of MiSTerStation's menu core, ported
 //! from its `model/mst_abi.h`, and the formulas of its bit-exact reference
 //! model (`model/mst_ref.c`) that MiSTerStation needs: the descriptor's
 //! and the sprites' packing, the sprites' row rule and the colour
@@ -69,6 +70,14 @@ pub const OFF_SPR_CTRL: usize = 0x01C;
 pub const FLAG_ENABLE: u32 = 1 << 0;
 #[cfg(test)]
 pub const FLAG_VIDEO_ABOVE_UI: u32 = 1 << 1;
+/// ABI 1.7: the descriptor of layer 2 at [`L2_ADDR`] is valid (written as
+/// zero before 1.7, so a core ignores whatever lies there).
+pub const FLAG_LAYER2: u32 = 1 << 2;
+/// ABI 1.7: layer 2's descriptor, laid out as an RGB layer, in the table's
+/// page after the status block.
+pub const L2_ADDR: u32 = DESC_ADDR + 0x200;
+/// Its little-endian words.
+pub const L2_WORDS: usize = 16;
 
 // RGB layers (UI, background): 64 bytes each
 pub const OFF_UI: usize = 0x020;
@@ -366,6 +375,9 @@ pub const MINOR_BILINEAR: u32 = 5;
 /// The minor version from which the table may point to a sprite block
 /// (the sprite layer between the video and the UI, ABI 1.6).
 pub const MINOR_SPRITES: u32 = 6;
+/// The minor version from which the table may describe layer 2, the
+/// background's twin right over it ([`FLAG_LAYER2`], ABI 1.7).
+pub const MINOR_LAYER2: u32 = 7;
 
 // limits
 /// The HDMI mode's active size.
@@ -490,7 +502,8 @@ pub struct RgbLayer {
     /// framebuffer registers.
     pub follow_lfb: bool,
     pub swap_rb: bool,
-    /// Background only (ABI 1.5): sampled bilinearly, else nearest.
+    /// Background and layer 2 only (ABI 1.5, 1.7): sampled bilinearly,
+    /// else nearest.
     pub bilinear: bool,
     pub fmt: RgbFormat,
     pub opacity: u8,
@@ -552,6 +565,8 @@ pub struct Descriptor {
     pub spr_list: u32,
     pub spr_count: u32,
     pub spr_npal: u32,
+    /// ABI 1.7: layer 2, at [`L2_ADDR`], shown with [`FLAG_LAYER2`].
+    pub layer2: RgbLayer,
 }
 
 fn word(off: usize) -> usize {
@@ -625,6 +640,13 @@ impl Descriptor {
         m[word(C_G)] = halves(c[4], c[5]);
         m[word(C_B)] = halves(c[6], c[7]);
         m[word(C_BV_YOFF)] = u32::from(c[8] as u16) | u32::from(v.csc.y_off) << 16;
+        w
+    }
+
+    /// `mst_layer2_pack`: layer 2's 16 words at [`L2_ADDR`] (ABI 1.7).
+    pub fn pack_layer2(&self) -> [u32; L2_WORDS] {
+        let mut w = [0u32; L2_WORDS];
+        pack_rgb(&self.layer2, &mut w);
         w
     }
 }
