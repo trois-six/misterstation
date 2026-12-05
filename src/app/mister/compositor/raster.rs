@@ -69,9 +69,10 @@ const TEX_OFF: u32 = 0x1_0000;
 const ALIGN: u32 = 64;
 /// At most this much of the textures, whatever `MaxVRAM` says.
 const TEX_MAX: u32 = 128 << 20;
-/// Bytes uploaded in a frame past its first texture (about 20 ms at the
-/// 98 MB/s of `/dev/mem`).
-const FRAME_UPLOAD: u32 = 2 << 20;
+/// Bytes uploaded in a frame past its first texture (about 160 ms at the
+/// 98 MB/s of `/dev/mem`: a motion's first frames upload what it shows,
+/// the next ones are the core's).
+const FRAME_UPLOAD: u32 = 16 << 20;
 /// How long a frame may take before the rasterizer is given up.
 const DRAW_TIMEOUT: Duration = Duration::from_millis(250);
 /// How long the probe's empty frame may take.
