@@ -395,7 +395,7 @@ mod tests {
             }
             self.uploads.push(key);
             Some(RasterTexture {
-                base: 0x2C01_0000,
+                base: 0x3601_0000,
                 stride: key.width * 4,
                 width: key.width,
                 height: key.height,

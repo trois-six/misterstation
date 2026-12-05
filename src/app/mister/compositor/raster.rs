@@ -11,7 +11,8 @@
 //!   by an earlier core never answer. Decided once per compositor (a core
 //!   loaded since makes a new one).
 //! * **Textures** ([`raster_texture`]): the levels the frames sample, in
-//!   the cores' DDR3 from [`ARENA_ADDR`] (free while the menu core runs;
+//!   the cores' DDR3 from [`ARENA_ADDR`] (`0x36000000`, after the picture
+//!   layers' slots) (free while the menu core runs;
 //!   the core clears it at its load, which makes a new compositor), at
 //!   most `MaxVRAM` (128 MiB at most), uploaded through `/dev/mem` when a
 //!   frame first needs them, at most [`FRAME_UPLOAD`] bytes a frame past
@@ -56,9 +57,10 @@ const MINOR_RASTER: u32 = 7;
 /// State: the frame refused; bits 31:16 the quads refused.
 const ST_REFUSED: u32 = 1;
 
-/// The rasterizer's memory in the cores' DDR3, after the sprites' (which
-/// end before `0x2A000000`).
-pub(super) const ARENA_ADDR: u32 = 0x2C00_0000;
+/// The rasterizer's memory in the cores' DDR3, after the sprites' and the
+/// two picture layers' slots (which end at `0x36000000`): to
+/// `0x3E010000`.
+pub(super) const ARENA_ADDR: u32 = 0x3600_0000;
 /// The two command lists (128 quads of 64 bytes each).
 const LIST_BYTES: u32 = 128 * 64;
 /// The probe's 2x1 target.
@@ -471,7 +473,7 @@ mod tests {
             px1: 5,
             py1: 6,
             texture: Some(RasterTexture {
-                base: 0x2C01_0000,
+                base: 0x3601_0000,
                 stride: 400,
                 width: 100,
                 height: 10,
@@ -489,7 +491,7 @@ mod tests {
         assert_eq!(d[0], 1 | 1 << 4 | 1 << 5 | 1 << 8);
         assert_eq!(d[1], 3 | 4 << 16);
         assert_eq!(d[2], 5 | 6 << 16);
-        assert_eq!(d[3], 0x2C01_0000);
+        assert_eq!(d[3], 0x3601_0000);
         assert_eq!(d[4], 400);
         assert_eq!(d[5], 100 | 10 << 16);
         assert_eq!(d[7], 0xFFFF_8000);
@@ -506,7 +508,7 @@ mod tests {
 
     #[test]
     fn control_block_layout_is_the_cores() {
-        let c = control(7, 0x2C00_0000, 3, 0x2200_0000, 7680, 960, 540, 0xFF00_0000);
+        let c = control(7, 0x3600_0000, 3, 0x2200_0000, 7680, 960, 540, 0xFF00_0000);
         assert_eq!(c[0], 7);
         assert_eq!(c[2], 3);
         assert_eq!(c[4], 7680);

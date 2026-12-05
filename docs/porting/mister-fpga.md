@@ -1425,7 +1425,8 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   CPU's: lines, turned quads, gradients along both axes or over a
   texture, blend factors other than source-over and copy, a video key,
   more than 128 quads, a texture not resident.
-* **Textures** (`raster_texture`): in the cores' DDR3 from `0x2C000000`,
+* **Textures** (`raster_texture`): in the cores' DDR3 from `0x36000000` (after the picture layers'
+  slots),
   `MaxVRAM` at most (128 MiB), the least recently used let go; uploaded
   through `/dev/mem` when a frame first needs them, at most 16 MB a frame
   past its first texture (the frame is then the CPU's; the next frames
