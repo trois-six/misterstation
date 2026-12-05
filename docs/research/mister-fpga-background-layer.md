@@ -1262,7 +1262,9 @@ of 64 beats, about 1.8 us).
   The next move of the cursor clears the list (a picture being written is
   dropped, its slot free); the next rest names them again and the thread
   goes on from what is missing: a held carousel finds the next systems'
-  pictures ready.
+  pictures ready. The thread waits while frames of a motion are drawn
+  (400 ms without one before each picture and every 16 rows) and gives
+  its list up after 5 s of a screen that never stills (see "Results").
 * **How**: the file read and decoded as the texture loader does
   (`image_io`), opaque pictures only, tinted as the renderer modulates a
   texel, rows top first into the slot through a mapping of that slot
@@ -1294,6 +1296,67 @@ FPGA's reads (+15 %), about 48 ms: four refreshes instead of five or six,
 from 10 to about 15 frames a second on carbon-batocera's held carousel,
 as long as the next pictures are in slots. The rest of that frame
 (`backfade.png`, 11 ms, the sliding logos, the text) stays in software.
+
+## Results (2026-12-05)
+
+**The core** (the menu repository's design notes, section 16): the model,
+its tests and the Verilator bench (every pixel against the model, a
+cross-fade of two 1280x720 pictures under the 1:1 UI and the 720p video,
+the pictures swapped with `VIDEO_ABOVE_UI`, layer 2 outside the regions
+and without its flag; 443 MB/s on the second port, no underrun, also
+under the DDR stress run). Built with fitter seed 3: 17,103 ALMs (41 %),
+331 M10K (60 %), **110 of 112 DSP blocks**; timing met at every corner,
+HDMI 148.5 MHz +0.239 ns, `clk_mem` +0.047 ns (seeds 1 and 2 missed
+`clk_mem` by 0.40 and 0.33 ns on the port-1 acceptance paths into the
+main fetcher, not layer 2's logic: the next core change should register
+those counters first).
+
+**What changed in the plan on the board**: the views draw no frame at
+rest (an idle screen presents nothing), so the pictures are named when
+the view shows and when a transition ends, the upload starts at the
+first frame at rest drawn after that which draws one of them as its
+bottom image, and the upload thread waits for 400 ms without a frame of
+a motion before each picture and every 16 rows (it gives its list up
+after 5 s of a screen that never stills, Hypermax's wallpaper). The
+neighbours' pictures are found by the theme's size before their
+textures load. carbon-batocera's 7 system pictures (1280x720 JPEGs) are
+decoded and written in 3.4 s once, at the view's first rest.
+
+**Board** (DE10-Nano, border shown, held carousel, fps | work p50 ms,
+two passes; main6c is main 6cea75c5 on the 1.6 core, layer2 the branch
+on the 1.7 core, layer2 on 1.6 the same binary on the 1.6 core):
+
+| Theme | main6c | layer2 | layer2 on the 1.6 core |
+|---|---|---|---|
+| carbon-batocera | 10.6 \| 72.5, 10.8 \| 70.8 | **17.1 \| 31.9, 17.4 \| 32.4** | 11.0 \| 63.8, 11.8 \| 64.0 |
+| carbon | 30.0 \| 21.4, 30.0 \| 22.4 | 30.0 \| 22.8, 30.0 \| 21.8 | 30.0 \| 20.7, 30.0 \| 21.3 |
+| carbon-2021 | 28.1 \| 22.1, 30.0 \| 21.9 | 30.0 \| 23.1, 30.0 \| 21.6 | |
+| knulli | 28.3 \| 22.0, 29.6 \| 21.3 | 25.5 \| 23.3 (a restart of the screen in that run), 31.6 \| 20.1 | |
+| art-book-next | 15.0 \| 52.3, 15.0 \| 48.8 | 19.5 \| 37.2, 16.4 \| 35.3 (main's commits since 6cea75c5, step 1h) | |
+| Hypermax-Plus-PixN | 12.4 \| 70.4, 12.6 \| 72.4 | 10.7 \| 81.9, 10.4 \| 81.8 | 13.6 \| 58.2 (one run) |
+
+carbon-batocera's held carousel goes from about 11 to 17 frames a
+second, its work from 71 to 32 ms (its whole carousel phase 65 / 52 ->
+28 / 30 ms): the two pictures leave the frame from its half-size frames
+on (`--debug`: "two pictures move to the FPGA's layers (1280x720 and
+1280x720)"), more than the estimate (the FPGA's reads cost less than
+feared, and with the pictures gone the frame is no longer dirty
+everywhere). It still needs three refreshes (50 ms) for most frames.
+No underrun in any run; VmHWM unchanged (carbon-batocera 103 MB). The
+binary on the 1.6 core is main's (the frames of 1.6: no pair, no
+upload). Hypermax is slower on the 1.7 core with the same binary (82
+against 58 to 72 ms of work, its runs are the campaign's noisiest:
+9.4 to 12.3 fps between two passes on 2026-12-04); no pair is taken
+there (its wallpaper moves forever, nothing is uploaded ahead): to
+measure again, interleaved.
+
+**Patterns on the board's themes**: carbon-batocera cross-fades
+(`fade & slide`); Hypermax names its system wallpapers but they never
+rest, so nothing is uploaded; art-book-next's arts have alpha (no pair);
+knulli's backgrounds are colour stacks (the single layer); carbon and
+carbon-2021 tile one fiber (the single layer). A game list whose
+background or fanart cross-fades on a step qualifies in the renderer,
+but no view names its next pictures yet: a gap.
 
 [^study]: FPGA acceleration on the DE10-Nano
 [^fpga-notes]: MiSTer FPGA compositor porting notes

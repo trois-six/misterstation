@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found.
-tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites]
+description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests.
+tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T19:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -45,6 +45,7 @@ pixels as before (see [Free when unused](#free-when-unused)).
 | `compositor/video.rs` | The video layer: the ring of buffers, Main's window, the mapping of the video's quad to output pixels, what the player and the decoder call, the end-of-frame table |
 | `compositor/background.rs` | The bottom image of a moving background in the video layer (prototype P of the [background layer study](../research/mister-fpga-background-layer.md)): the picture's upload thread, its two buffers in `BUF0`, the table |
 | `compositor/page.rs` | The page of a camera group in the background layer (stage A of the [layered composition study](../research/mister-fpga-layered-composition.md), and stage B's bilinear page): the slots (`BUF0`, shared with prototype P's pictures, or four in the cores' DDR3), the pages' format (RGB565, or XRGB8888 from ABI 1.5), the upload thread, the background layer of the table |
+| `compositor/picture.rs` | Two pictures in the background layer and layer 2 (ABI 1.7): the pictures named by a view, confirmed by a frame at rest, uploaded ahead into 24 slots of the cores' DDR3 by a thread of their own, the pair's placement and table |
 | `compositor/sprite.rs` | The sprite layer of ABI 1.6 (stage C): the version and the clear, the blocks used in turn and the sources' arena in the cores' DDR3, the table's `spr_list` and `spr_ctrl`, what the core says of the sprites |
 | `core/renderer/sprites.rs`, `core/renderer/software/sprite.rs` (`sprite/quantize.rs`) | The sprite candidates the views mark (the carousel's logos); the sources (drawn once, palettized or ARGB4444), their placement on the output, the frames that leave them out |
 | `core/renderer/pages.rs`, `core/renderer/software/page.rs` | The camera groups recorded in page space; the page made and the frames drawn over it (the [backend notes](backend-native.md), "Frames over the page of their camera group") |
@@ -62,7 +63,7 @@ pixels as before (see [Free when unused](#free-when-unused)).
 against outputs of the C model itself, recorded as a fixture
 (`tests/fixtures/mister/compositor_model.txt`, printed by
 `compositor_model_gen.c` built against the menu core's `model/mst_ref.c`
-at commit `fdfaa4f`, ABI 1.6): 17 scale pairs (centred and nearest), 400
+at commit `7db1285`, ABI 1.7): 17 scale pairs (centred and nearest), 400
 blends (straight and premultiplied), 200 bilinear samples, 450 YUV
 conversions over the three matrices, 52 source-index cases, three whole
 packed descriptors word for word, and (from ABI 1.5) ten whole 12x8
@@ -73,7 +74,11 @@ twelve whole 32x12 frames of the four layers with their state word, the
 packed sprites and the DDR they read: every sprite format nearest and
 bilinear, scaled, clipped, the span walker's eight spans, both layer
 orders, the rules (state bits 13 and 14), a table without sprites (see
-"The sprite layer"). The descriptors'
+"The sprite layer"), and (from ABI 1.7) five frames of layer 2 with
+their state word and its packed descriptor: a cross-fade over the
+background, under a video and the UI, swapped and cut at an edge with
+`VIDEO_ABOVE_UI`, ignored without its flag, left out outside the
+regions (state bit 15). The descriptors'
 version word is recorded as MiSTerStation writes it (1.0: the core
 accepts any 1.x). `scripts/check-compositor-fixture.sh
 ../misterstation-menu` regenerates it against the menu repository and
@@ -1197,6 +1202,63 @@ MiSTerStation's side:
   and above the source, with straight and premultiplied alpha
   (`background_frames_match_the_model_nearest_and_bilinear`).
 
+## Two pictures in two layers (ABI 1.7, step 2)
+
+Step 2 of the [background layer study](../research/mister-fpga-background-layer.md)
+(the owner's decision of 2026-12-05): from ABI 1.7 the menu core has a
+second picture layer, layer 2, the background layer's twin composed
+right over it, described at `0x21800200` and used only with the header's
+flag bit 2 (`LAYER2`)[^abi]. MiSTerStation shows in the two layers the
+two large pictures of a motion: a **cross-fade** (the outgoing picture
+fading out, the incoming one drawn over it, fading or sliding in) or a
+**slide** (two pictures side by side), from what the frame draws,
+whatever the theme or view (the [backend notes](backend-native.md),
+"Frames drawn over the FPGA's background layer"). carbon-batocera's
+system carousel was the measured case.
+
+* **Only from ABI 1.7, once the core's clear of its DDR3 ended**
+  (`picture::pictures_possible`: status `0x104` at `0x00010007` or later,
+  state bit 11), with the video layer's conditions (two UI pages, no
+  video, a framebuffer keeping the alpha, no rotation, no screen
+  effect). Before, the flag and the descriptor at `0x200` are never
+  written: the table of ABI 1.6, which an older core shows as before.
+* **The pictures, uploaded ahead** (`compositor/picture.rs`): 24 slots
+  of 8 MiB from `0x2A000000` in the cores' DDR3 (after the camera pages
+  and the sprites), XRGB8888, rows top first, tinted as the renderer
+  modulates a texel, `stride = width x 4` rounded to 8 bytes. A picture
+  is named by its file (`renderer::picture_source`, the path's FNV-1a),
+  its decoded size, its row order and its tint; the renderer's texture
+  made from that file's decode unchanged (no `OptimizeVRAM` reduction,
+  no Batocera rescale, not an SVG) carries the same name
+  (`Texture::source`, set by `TextureData::upload_and_bind`, cleared by
+  any update of the texels).
+* **Which**: the view names, when it settles, the pictures its next
+  steps would draw where its large picture is, nearest first
+  (`picture::name_pictures`): Batocera's system view names each system's
+  lowest visible non-static image extra drawn over half the screen or
+  more, for the selected system and up to 11 on each side
+  (`SystemView::name_next_pictures`, where it preloads its neighbours'
+  extras). Nothing is uploaded until a frame at rest draws one of them as
+  its bottom image (`picture::picture_at_rest`, given by the renderer at
+  every frame at rest): the frames confirm the pattern.
+* **When**: a thread of its own (`picture-upload`, nice 19, gone when its
+  list is done) reads and decodes each file as the texture loader does
+  (`image_io::load_from_memory_rgba32`), keeps opaque pictures only, and
+  writes each into its slot through a mapping of that slot alone, one at
+  a time. A slot is an empty one, else the one used least recently that
+  holds no named picture and that no table the core may read shows. The
+  next move of the cursor names an empty list: the upload being written
+  is dropped (its slot freed), the next rest goes on with what is
+  missing. Nothing is uploaded during a motion.
+* **Shown** (`picture::show_pair`): both pictures in slots, the pair under
+  10,100 bytes a 1080p line of the core's second port on average (two
+  1080p pictures at 1:1 stay in the frame). The table at the end of the
+  frame places them as the video layer would (the quad through the screen
+  offset and Main's window, sampled at the pixel centres, clipped), the
+  lower picture in the background layer and the upper one in layer 2,
+  bilinear, each with its opacity, the UI premultiplied, in the same
+  table as the frame's page.
+
 ## The sprite layer (ABI 1.6, stage C)
 
 The menu core's stage C (its design notes, section 15, "What
@@ -1388,6 +1450,18 @@ logos while the system view's extras slide over a camera page:
   ahead at rest: only while the view draws a page ahead, after that page,
   one a frame for each candidate once, then one test a frame
   (`ahead_done`) until the screen changes: no thread, no timer.
+* Two pictures (ABI 1.7): per frame at rest on the menu core, the
+  bottom image given to the compositor (its lock, a comparison; nothing
+  more while no view named pictures); per frame under a half-size
+  motion, the look for a second picture (the command after the bottom
+  image, or one pass over the commands' covers) and, when there is one,
+  the compositor's lock and two slot lookups. A view names its pictures
+  when it shows and when a transition ends (a walk over the extras of up
+  to 23 systems, only on a core of ABI 1.7). Nothing mapped, read or
+  started before a frame at rest draws a named picture; then the upload
+  thread for the list's time (nice 19), one picture's file and decoded
+  RGBA at a time (3.7 MB for 1280x720), a mapping of one 8 MiB slot at a
+  time, the 192 MiB of slots in the cores' DDR3 (device memory, no RAM).
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
   key, 4 bytes per pixel, plus one pixel per column left of it,
@@ -1415,6 +1489,7 @@ logos while the system view's extras slide over a camera page:
 | Saved per picture | the RGBA conversion (libswscale, about 2-3 ms per 320x240 picture on the A9, more when scaling), the texture upload, and the redraw of the video's box (at 1080p on the NeoGeo home about 22 ms of the 40 ms frame went to image drawing, mostly the video's 914x674 box) |
 | Key repaint | two passes over the repainted part of the key, only when it changes (fade-in: about 0.5 s) |
 | Rounded corners' mask (measured, knulli) | an alpha texture of the picture's converted size made once per video size (0.8 MB, about a millisecond, est.); each key repaint draws it filtered over the box (68 to 143 ms of the two threads for knulli's 722,000 pixels, on the one or two repaints of the video's start); saves knulli's 65 ms of work and 18 ms of copy per picture shown, and the decoder's RGBA conversion, saturation and corners (process 126 % -> 72 % of a core while it plays) |
+| Two pictures (ABI 1.7, measured in the core's bench) | a pair of 1280x720 XRGB8888 pictures stretched to 1080p: 443 MB/s through the core's second port (6.8 KB a line on average); the renderer pays about 3.3 % per 100 MB/s of the FPGA's reads (the background study's step 0); per picture uploaded ahead: its file read and decoded (the texture loader's decoder) and 3.7 MB written through `/dev/mem` at rest, nice 19 |
 | FPGA DDR traffic | 960x540 UI x2 + 640x360 video window: about 145 MB/s at 1080p60 (the design's measurement)[^design] |
 
 ## Visible differences from the software path

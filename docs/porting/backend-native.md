@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T17:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T19:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3835,6 +3835,46 @@ allocated. On the menu core without an
 eligible image: the same plus a few comparisons on the first command and
 one pass over the commands' blend factors. `mix` costs what it cost
 (the same operations, the alpha lane kept instead of masked).
+
+**Two pictures (ABI 1.7).** From the menu core's ABI 1.7 a second picture
+layer composes over the first (the [compositor
+notes](mister-fpga.md), "Two pictures in two layers"). Under the frames
+of a half-size motion the renderer looks, once it has the frame's bottom
+image `A` (one picture: one part, not tiled, no colour layers), for a
+second large picture, from the display list alone:
+
+* **a cross-fade** (`upper_of`): the command right after `A`, a quad the
+  layer could show (axis-aligned, opaque texels, one vertex color,
+  source-over, not mirrored), not tiled, over half the screen or more,
+  where no command before `A` drew. The core composes `A` then it, as
+  the frame does: two source-over blends in that order (the incoming
+  picture's slide is its position, its opacity its fade);
+* **a slide** (`beside_of`): another bottom image of another texture,
+  where nothing was drawn before it, clear of `A`'s pixels, both together
+  over half the screen.
+
+When the surface shows both (`Surface::show_pair`: their pictures were
+uploaded ahead), both commands leave the frame (the first dropped, the
+other blanked), the frame keeps each pixel's alpha, the screen counts as
+moving, a capture draws both back first. Switching between one picture
+and two repaints the whole frame once (`background_frame`), as switching
+the layer on or off. A frame at rest gives the surface its bottom image
+(`Surface::picture_at_rest`): the pictures a view named ahead are
+uploaded once a frame at rest draws one of them. Elsewhere (another
+platform, an older core) the surface says no and nothing changes: the
+default `show_pair` is false, `picture_at_rest` empty; the cost per frame
+under a half-size motion is the two looks (a few comparisons on the
+command after `A`, or one pass over the commands' covers).
+
+Tests (`software/background/tests.rs`): a cross-fade of two systems'
+pictures under a translucent fade and moving logos, frame by frame
+through the motion, goes to the two layers from its half-size frames on,
+the outgoing picture under the incoming one with their opacities; the
+half-size frames drawn without them, composed over both pictures drawn
+alone, are within 3 levels of the frames drawn with them; the frame that
+ends the motion is the full-size frame, exact; a slide of three systems'
+pictures goes to the two layers side by side; a picture over another
+command, or with alpha, makes no pair.
 
 ### Frames over the page of their camera group (MiSTer menu core, stage A)
 
