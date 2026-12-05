@@ -631,6 +631,102 @@ licence text; the menu core is GPL-2.0-or-later, so a combined work
 would be distributed under GPL-3.0 (Apache-2.0 is compatible with GPLv3,
 not with GPLv2 alone).
 
+# 8. Phase P0: the prototype on the board (2026-12-05)
+
+The owner decided to go for P0 on 2026-12-05, layer 2 to be merged
+(about 3 DSP blocks left): the prototype was built on the menu core's
+branch `raster-p0` (from its `main` at `fdfaa4f`), as a separate module
+and two port arbiters, without DSP blocks, and measured on the
+DE10-Nano with synthetic command lists[^p0].
+
+## What was built
+
+* **The ABI, 1.7-draft** (`model/mst_raster.h`, the core's
+  `docs/rasterizer.md`): the control block at `0x21800400` and the
+  status at `0x21800180` (section 4's drafts, with a magic, a clear colour
+  and counters), the 64-byte quad descriptor of section 4 for P0's subset:
+  solid or textured (ARGB8888, texels read as opaque on request), nearest
+  or bilinear from 16.16 steppers, a `0xRRGGBBAA` tint, source-over with
+  or without the kept alpha, or copy; up to 128 quads a frame, an area up
+  to 1,024 pixels wide. Frames and quads outside the regions or the
+  rules are refused (state word), never drawn.
+* **The RTL** (`rtl/mst/mst_raster.sv`, `mst_rast_pix.sv`,
+  `mst_rast_fetch.sv`, `mst_rast_arb.sv`): bands of 16 rows in two band
+  copies of 1,024 x 16 pixels; the sequencer walks the list per band; a
+  row cache of four slots of 2,048 texels (even and odd banks: four
+  texels a clock); a fetcher on each port (`ram2` first); a 15-stage
+  pixel pipeline, a pixel a clock, its 23 products as 9 x 4 and 8 x 4
+  partial products in logic; the write-out with the clear written behind
+  it and the CRC-32 of the area. `mst_rast_arb` gives the rasterizer what
+  each port's existing masters leave, paced at the core's 853 MB/s cap;
+  those masters see their own read beats only.
+* **The model** (`model/mst_raster.c`): the rules and the frame, its
+  arithmetic checked against a transcription of the software renderer's
+  `mul255`, `lerp_texel`, `bilinear` and `blend_k` (every value, millions
+  of random pixels); synthetic scenes shared by the bench and the board
+  tool, among them carbon-batocera's half-size motion frame (two
+  1280x720 pictures cross-fading, a 1920x1080 mostly transparent overlay,
+  a panel and bars, five logos, 100 glyph quads: 111 quads, 1.89 M
+  layer-pixels, 17.9 MB of texels).
+* **The bench** (`make -C sim raster`, Verilator): every pixel against the
+  model, under random port waits, latencies and gaps, with primary
+  masters on both ports; the scenes, 40 random lists, refused frames: all
+  match, also under `MST_BUSY=40 MST_GAP=20 MST_LAT=200`.
+* **The board tool** (`tools/mstraster.c`, C: it links the model the bench
+  uses, so the CRC it checks is the model's, and the scenes are the
+  bench's): writes a scene through `/dev/mem`, has the core draw it into a
+  960x540 page, checks every frame's CRC, times it from the status, counts
+  the compositor's underruns, measures the ARM's `memcpy`.
+
+## Resources and timing
+
+DE10-Nano build, Quartus 17.0.2, 4 processors (the core's
+`docs/rasterizer.md`, section 6, has each seed):
+
+| | Whole core | 1.6 | Rasterizer | its pixel pipeline | the two arbiters |
+|---|---|---|---|---|---|
+| ALMs | 19,434 (46 %) | 15,674 (37 %) | 3,744 | 1,770 | 315 |
+| RAM blocks (M10K) | 455 (82 %) | 277 (50 %) | 176 | 39 | 2 |
+| DSP blocks | 93 (83 %) | 93 | **0** | 0 | 0 |
+
+The rasterizer is section 3's estimate (3,700 ALMs, 160 to 180 M10K)
+without its 8 to 9 DSP blocks; with layer 2 (about 56 M10K) the core
+would hold about 511 of 553 RAM blocks (92 %). Timing: TIMING_PLACEHOLDER
+
+## Measured
+
+Every frame of every scene matched the model's CRC (bit-exact). Three
+conditions: the bare core (no scanout), the 960x540 test page shown 2x
+by the compositor (124 MB/s of scanout: a half-size motion frame's), and
+MiSTerStation idle at 1920x1080 (its 1080p page scanned out at 498 MB/s,
+a worst case P1 does not reach):
+
+| Criterion | Measured | |
+|---|---|---|
+| >= 100 Mpx/s on blended bilinear quads | **132.2 Mpx/s** (four blended bilinear 960x540 layers at a sub-texel offset, 15.69 ms for 2.07 M layer-pixels; 132.3 bare, 131.4 under the 1080p page) | met |
+| carbon-batocera-like frame < 20 ms | **17.0 ms** with the half page (16.0 bare; 15.1 with the overlay's 2x2 level; 22.8 under the 1080p page) | met |
+| no scanout underrun | **0** with the half page, frames back to back for 8 s with the ARM copying memory meanwhile; under the 1080p page: 10 lines in 6 s of frames back to back, about 1,050 with the ARM's `memcpy` on top (the DDR3 saturated) | met for P1's frames |
+| timing closed | TIMING_CRIT | |
+| bit-exact with the model | every frame (thousands), every scene and 8 random lists | met |
+
+* Minified images are bandwidth-bound: 2:1 (33 MB of texels a frame)
+  79.5 Mpx/s; 1:2 and 1:1 at the clock (132 Mpx/s).
+* **The ARM's memcpy** (8 MB buffers, one thread): with the half page
+  219 MB/s alone, **169 MB/s while the core draws carbon-batocera's frame
+  back to back (-23 %)** (and -22 % with `bilin-1x`): about the 3.7 % per
+  100 MB/s of the background study's step 0 for the 1.1 to 1.3 GB/s the
+  rasterizer moves; with the 1080p page and MiSTerStation running, 199 ->
+  128 MB/s (-36 %).
+
+## Go or no-go for P1
+
+**Go**: throughput, the synthetic frame and the underruns meet the
+criteria where P1 runs (half-size frames), the frames are bit-exact with
+the model, and no DSP block is used. To keep in mind: the 1080p page
+under heavy load can underrun (a rate cap in the control block is the
+lever), and M10K are at 82 % before layer 2.
+
+[^p0]: The rasterizer prototype P0
 [^m4k]: m4k-system
 [^layers]: A layered composition in the MiSTer's FPGA
 [^bgl]: A background layer composed by the MiSTer's FPGA

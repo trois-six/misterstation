@@ -49,6 +49,8 @@ pixels as before (see [Free when unused](#free-when-unused)).
 | `compositor/sprite.rs` | The sprite layer of ABI 1.6 (stage C): the version and the clear, the blocks used in turn and the sources' arena in the cores' DDR3, the table's `spr_list` and `spr_ctrl`, what the core says of the sprites |
 | `core/renderer/sprites.rs`, `core/renderer/software/sprite.rs` (`sprite/quantize.rs`) | The sprite candidates the views mark (the carousel's logos); the sources (drawn once, palettized or ARGB4444), their placement on the output, the frames that leave them out |
 | `core/renderer/pages.rs`, `core/renderer/software/page.rs` | The camera groups recorded in page space; the page made and the frames drawn over it (the [backend notes](backend-native.md), "Frames over the page of their camera group") |
+| `compositor/raster.rs` | The rasterizer of ABI 1.7-draft (phase P1 of the [rasterizer study](../research/mister-fpga-rasterizer.md)): the probe, the textures in the cores' DDR3, the command lists and the control block, the wait for the status |
+| `core/renderer/raster.rs`, `core/renderer/software/raster.rs` | The quads of a rasterized frame; the translation of a motion frame's halved list into them (the clip, the level, the steppers as the pixel loops set them up; one-axis gradients as color strips; repeated textures laid out), and what stays the CPU's |
 | `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
 | `core/renderer/software.rs` | the key's second pass and the alpha it leaves in the frame's top byte |
@@ -1392,6 +1394,56 @@ logos while the system view's extras slide over a camera page:
   software's mip levels), their colours through a palette or ARGB4444;
   the filtering and rounding the owner accepted for what the FPGA
   composes (CLAUDE.md, 2026-11-27).
+
+## The rasterizer's motion frames (ABI 1.7-draft, P1)
+
+Phase P1 of the [rasterizer study](../research/mister-fpga-rasterizer.md):
+on a menu core with the rasterizer of its branch `raster-p0` (the core's
+`docs/rasterizer.md`), the frames of a motion are drawn by the core.
+
+* **When**: a frame the motion's rule draws at half the size
+  (`software::half`, P1080-6), when the surface's rasterizer answers
+  (`Surface::raster_frames`: the two UI pages, `compositor::raster_ready`).
+  The quality ladder's rungs are then not used: every frame of the motion
+  is the rasterizer's, at 960x540 both ways, bilinear where the loops are;
+  a frame it refuses goes down the ladder as before.
+* **Detection** (`raster_ready`, once per compositor): the rasterizer's
+  status at `0x21800180` says ABI 1.7 or later, the core's clear of its
+  DDR3 is over, and a probe frame (a 2x1 area of the rasterizer's own
+  memory, no quad) comes back done within 20 ms. The 1.6 core, the
+  official menu and a status left in DDR by an earlier core never answer:
+  the frames stay the CPU's, as before.
+* **Translation** (`software::raster::translate`): the halved list's
+  commands in order, each axis-aligned quad set up by the pixel loops'
+  own `with_quad` (the clip, the level sampled, nearest or `GL_LINEAR`),
+  its 16.16 steppers from the loops' (`u_start`, `u_step`, `v`; the
+  `GL_LINEAR` taps' 24.8 values shifted), its texture level resident in
+  the core's memory. Untextured gradients along one axis are textures of
+  their rows' or columns' colors (`lerp_col` as the loops compute it);
+  repeated textures are laid out over the periods the quad steps over
+  (at most a row of 2,047 texels). Refused, the whole frame then the
+  CPU's: lines, turned quads, gradients along both axes or over a
+  texture, blend factors other than source-over and copy, a video key,
+  more than 128 quads, a texture not resident.
+* **Textures** (`raster_texture`): in the cores' DDR3 from `0x2C000000`,
+  `MaxVRAM` at most (128 MiB), the least recently used let go; uploaded
+  through `/dev/mem` when a frame first needs them, at most 16 MB a frame
+  past its first texture (the frame is then the CPU's; the next frames
+  upload the rest). Alpha atlases become white texels of their alpha.
+* **Drawing** (`raster_draw`): the quads into one of two command lists,
+  the control block with a new sequence, the status waited for (sleeping
+  0.1 ms at a time, 250 ms at most: the rasterizer is then given up),
+  into the page the core does not show (`HalfPages::present_drawn`), then
+  shown as a copied half-size frame is. A refused frame (state word) is
+  drawn by the CPU.
+* **Pixels**: the core's arithmetic is the software's; its coordinates
+  are 16.16 steppers: motion frames only, within the owner's decision of
+  2026-11-27 on what the FPGA composes.
+* **Free when unused**: without the core, `raster_frames` reads a
+  thread-local `None` per motion frame; nothing is mapped or probed
+  before the first motion frame on a core that has it.
+* `perf-stats` builds: `MISTERSTATION_PERF_RASTER=off` keeps the frames on
+  the CPU (the board's A/B runs with one binary).
 
 ## Free when unused
 
