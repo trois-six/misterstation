@@ -438,3 +438,15 @@ fn a_tiled_picture_is_the_tile_repeated_shown_one_to_one() {
     assert!(!show_background(&other, true));
     release();
 }
+
+/// The luma converted alone is [`yuv`]'s, for every color on a grid.
+#[test]
+fn luma_alone_is_yuvs() {
+    for red in (0..=255).step_by(3) {
+        for green in (0..=255).step_by(5) {
+            for blue in (0..=255).step_by(7) {
+                assert_eq!(luma(red, green, blue), yuv(red, green, blue)[0]);
+            }
+        }
+    }
+}

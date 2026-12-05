@@ -374,6 +374,13 @@ pub(super) fn table(st: &State, want: &mut Descriptor) {
     }
 }
 
+/// The luma of [`yuv`] alone (each pixel's: the chroma is the 2x2
+/// average's).
+fn luma(red: i32, green: i32, blue: i32) -> u8 {
+    let luma = (19_595 * red + 38_470 * green + 7_471 * blue + 32_768) >> 16;
+    u8::try_from(luma.clamp(0, 255)).unwrap_or(u8::MAX)
+}
+
 /// Full-range BT.601 (JFIF) of a `0xAARRGGBB` texel's color: `[y, u, v]`
 /// with the coefficients in 16.16, rounded; what the layer's
 /// `CSC_BT601_FULL` turns back into the color within a level or two.
@@ -419,8 +426,8 @@ fn convert_rows(r0: &[u32], r1: &[u32], y0: &mut [u8], y1: &mut [u8], u: &mut [u
     let w = r0.len();
     for (x, (&a, &b)) in r0.iter().zip(r1).enumerate() {
         let (ca, cb) = (rgb(a), rgb(b));
-        y0[x] = yuv(ca[0], ca[1], ca[2])[0];
-        y1[x] = yuv(cb[0], cb[1], cb[2])[0];
+        y0[x] = luma(ca[0], ca[1], ca[2]);
+        y1[x] = luma(cb[0], cb[1], cb[2]);
     }
     for cx in 0..w.div_ceil(2) {
         let (xa, xb) = (2 * cx, (2 * cx + 1).min(w - 1));
