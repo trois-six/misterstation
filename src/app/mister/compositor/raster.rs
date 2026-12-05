@@ -273,6 +273,7 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
     }
     let version = status_word(c, RS_VERSION);
     if status_word(c, 0) != RS_MAGIC || version >> 16 != 1 || version & 0xFFFF < MINOR_RASTER {
+        log::info!("MiSTer compositor: no rasterizer in this core");
         st.raster.ready = Some(false);
         return false;
     }
@@ -292,6 +293,9 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
     let ok = wait(c, seq, PROBE_TIMEOUT).is_some_and(|s| s & ST_REFUSED == 0);
     st.raster.seq = seq;
     st.raster.ready = Some(ok);
+    if !ok {
+        log::info!("MiSTer compositor: the rasterizer did not answer its probe");
+    }
     if ok {
         log::info!(
             "MiSTer compositor: rasterizer available (version {version:#x}), {} MiB of textures at {ARENA_ADDR:#x}",
