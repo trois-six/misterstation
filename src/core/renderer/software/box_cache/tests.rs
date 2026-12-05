@@ -503,3 +503,87 @@ fn small_and_moving_images_are_not_kept() {
     }
     assert_eq!(cache.stats(), (0, 0, 0, 0));
 }
+
+/// The transparent spans of a row of averages: whole groups of
+/// [`CLEAR_GROUP`] from the row's start (and its last, shorter group),
+/// merged; [`AveragesRow::drawn`] gives every other position of a run, in
+/// order, wherever the run starts and ends.
+#[test]
+fn transparent_spans_and_what_is_drawn() {
+    let mut state = 0x5EED_0001u32;
+    for case in 0..2000 {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        let width = 1 + (state % 70) as usize;
+        let rows = 1 + (state >> 8) as usize % 3;
+        // runs of transparent and opaque-ish averages
+        let px: Vec<u32> = (0..width * rows)
+            .map(|i| {
+                let k = (i as u32).wrapping_mul(0x9E37_79B9) ^ state;
+                if (i / (1 + (state >> 12) as usize % 13) + case).is_multiple_of(3)
+                    || k.is_multiple_of(17)
+                {
+                    k & 0x00FF_FFFF
+                } else {
+                    k | 0x0100_0000
+                }
+            })
+            .collect();
+        let (clear, starts) = clear_spans(&px, width);
+        assert_eq!(starts.len(), rows + 1);
+        for (r, row) in px.chunks_exact(width).enumerate() {
+            let spans = &clear[starts[r] as usize..starts[r + 1] as usize];
+            // each span: whole groups, all transparent, merged
+            let mut last = None;
+            for &[s, e] in spans {
+                let (s, e) = (s as usize, e as usize);
+                assert!(s < e && s % CLEAR_GROUP == 0, "{spans:?}");
+                assert!(e % CLEAR_GROUP == 0 || e == width, "{spans:?}");
+                assert!(row[s..e].iter().all(|&t| t >> 24 == 0));
+                assert!(last.is_none_or(|l| l < s), "not merged: {spans:?}");
+                last = Some(e);
+            }
+            // every whole transparent group is in a span
+            for (g, group) in row.chunks(CLEAR_GROUP).enumerate() {
+                let s = (g * CLEAR_GROUP) as u32;
+                if group.iter().all(|&t| t >> 24 == 0) {
+                    assert!(spans.iter().any(|&[a, b]| a <= s && s < b), "group {g}");
+                }
+            }
+            let averages = AveragesRow {
+                px: row,
+                clear: spans,
+                ox: 0,
+                i0: 3,
+            };
+            for _ in 0..8 {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                let o = (state % width as u32) as usize;
+                let n = 1 + (state >> 10) as usize % (width - o);
+                let a = 2 * (o as u32 + 3);
+                let drawn: Vec<_> = averages.drawn(a, n).collect();
+                // in order, disjoint, not empty, inside the run
+                for w in drawn.windows(2) {
+                    assert!(w[0].end < w[1].start, "{drawn:?}");
+                }
+                let mut covered = vec![false; n];
+                for r in &drawn {
+                    assert!(r.start < r.end && r.end <= n, "{drawn:?}");
+                    covered[r.clone()].fill(true);
+                }
+                for (i, &c) in covered.iter().enumerate() {
+                    let in_span = spans
+                        .iter()
+                        .any(|&[s, e]| (s as usize..e as usize).contains(&(o + i)));
+                    assert_eq!(
+                        c, !in_span,
+                        "case {case}: position {i} of {o}+{n}: {spans:?} {drawn:?}"
+                    );
+                }
+            }
+        }
+    }
+}

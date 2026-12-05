@@ -190,6 +190,11 @@ fn pairs(
     (a <= b).then_some((parity, a >> 1, (b >> 1) + 1))
 }
 
+/// Averages in a row that are looked at together for [`Averages::clear`]:
+/// a transparent span shorter than this is blended as the rest (the NEON
+/// loops take eight pixels at a time).
+const CLEAR_GROUP: usize = 8;
+
 /// The kept averages of a texture (see the module documentation).
 pub(super) struct Averages {
     window: Window,
@@ -197,6 +202,17 @@ pub(super) struct Averages {
     last: u64,
     /// Average (`i`, `j`) at `(j - j0) * width + i - i0`, `0xAARRGGBB`.
     px: Vec<u32>,
+    /// The spans of whole [`CLEAR_GROUP`]s of transparent averages (alpha
+    /// 0) of each row, `[start, end)` from the row's first average: those
+    /// of row `j` are `clear[clear_rows[j - j0]..clear_rows[j - j0 + 1]]`.
+    /// A transparent source blended source-over leaves the pixel as it is
+    /// (`over_span` skips it), whatever the tint (`mul255(0, k)` is 0): the
+    /// box filter does not read nor blend them (`backfade.png`'s
+    /// transparent middle under carbon-batocera's carousel). At most one
+    /// span per two groups and a row index: an eighth of the averages'
+    /// bytes, beside [`CAP_BYTES`].
+    clear: Vec<[u32; 2]>,
+    clear_rows: Vec<u32>,
     /// Tests: the pixel rows of the box filter that read them.
     #[cfg(test)]
     reads: std::sync::atomic::AtomicU64,
@@ -215,8 +231,11 @@ impl Averages {
         self.reads
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let width = w.width();
+        let r = (j - w.j0) as usize;
+        let clear = &self.clear[self.clear_rows[r] as usize..self.clear_rows[r + 1] as usize];
         Some(AveragesRow {
-            px: &self.px[(j - w.j0) as usize * width..][..width],
+            px: &self.px[r * width..][..width],
+            clear,
             ox: w.ox,
             i0: w.i0,
         })
@@ -227,6 +246,8 @@ impl Averages {
 #[derive(Clone, Copy)]
 pub(super) struct AveragesRow<'a> {
     px: &'a [u32],
+    /// The row's transparent spans ([`Averages::clear`]).
+    clear: &'a [[u32; 2]],
     ox: u32,
     i0: u32,
 }
@@ -243,6 +264,33 @@ impl<'a> AveragesRow<'a> {
         self.px
             .get((i - self.i0) as usize..)
             .and_then(|px| px.get(..n))
+    }
+
+    /// The parts of [`get`](Self::get)`(a, n)` (positions in it, in order)
+    /// that are not transparent ([`Averages::clear`]): what a source-over
+    /// blend of them changes.
+    pub(super) fn drawn(&self, a: u32, n: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
+        let first = ((a >> 1) - self.i0) as usize;
+        let end = first + n;
+        let mut at = first;
+        let mut clear = self
+            .clear
+            .iter()
+            .map(|&[from, to]| (from as usize, to as usize))
+            .skip_while(move |&(_, to)| to <= first)
+            .take_while(move |&(from, _)| from < end)
+            .fuse();
+        std::iter::from_fn(move || {
+            while at < end {
+                let (start, stop) = clear.next().unwrap_or((end, end));
+                let (from, to) = (at, start.clamp(at, end));
+                at = stop.clamp(at, end).max(to);
+                if to > from {
+                    return Some(from - first..to - first);
+                }
+            }
+            None
+        })
     }
 }
 
@@ -409,6 +457,7 @@ impl BoxCache {
         }
         let mut px = Vec::with_capacity(need / 4);
         fill(&mut px, &window, sm, texels);
+        let (clear, clear_rows) = clear_spans(&px, window.width());
         self.bytes += px.len() * 4;
         #[cfg(test)]
         {
@@ -418,6 +467,8 @@ impl BoxCache {
             window,
             last: frame,
             px,
+            clear,
+            clear_rows,
             #[cfg(test)]
             reads: std::sync::atomic::AtomicU64::new(0),
         });
@@ -500,6 +551,35 @@ fn fill(px: &mut Vec<u32>, window: &Window, sm: &Sampler<'_>, texels: &[u32]) {
                 .map(|(&[a, b], &[c, d])| average(average(a, b), average(c, d))),
         );
     }
+}
+
+/// The transparent spans of the rows of `width` averages `px`
+/// ([`Averages::clear`]): whole [`CLEAR_GROUP`]s from each row's start
+/// (and the row's last, shorter group), merged; with each row's first
+/// span's index.
+fn clear_spans(px: &[u32], width: usize) -> (Vec<[u32; 2]>, Vec<u32>) {
+    // (a row's averages and its spans: a few thousand at most)
+    let index = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    let mut clear = Vec::new();
+    let mut rows = Vec::with_capacity(px.len() / width.max(1) + 1);
+    for row in px.chunks_exact(width.max(1)) {
+        rows.push(index(clear.len()));
+        let mut open: Option<u32> = None;
+        for (g, group) in row.chunks(CLEAR_GROUP).enumerate() {
+            let start = index(g * CLEAR_GROUP);
+            if group.iter().all(|&t| t >> 24 == 0) {
+                open.get_or_insert(start);
+            } else if let Some(s) = open.take() {
+                clear.push([s, start]);
+            }
+        }
+        if let Some(s) = open {
+            clear.push([s, index(row.len())]);
+        }
+    }
+    rows.push(index(clear.len()));
+    clear.shrink_to_fit();
+    (clear, rows)
 }
 
 #[cfg(test)]

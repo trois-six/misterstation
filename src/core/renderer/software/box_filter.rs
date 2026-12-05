@@ -301,8 +301,9 @@ fn kept_rows<'p, const K: bool, R, T>(
 /// are kept (`averages`): each run they cover is read from them, the
 /// others filtered from the texel `rows` as [`fill_row`] does, then
 /// tinted and blended (written straight into `out` when `direct`) as the
-/// other rows are. A row of one run, all kept and neither tinted nor
-/// written straight, is blended from the averages themselves.
+/// other rows are. A row of one run, all kept and not written straight,
+/// is blended from the averages themselves (tinted in `texels`), except
+/// where they are transparent.
 #[inline]
 fn kept_row<const K: bool, R, T>(
     out: &mut [u32],
@@ -324,10 +325,23 @@ fn kept_row<const K: bool, R, T>(
             .then(|| averages.get(first, (end - start) as usize))
             .flatten()
     };
-    if let ([run], false, None) = (runs, direct, tint)
+    if let ([run], false) = (runs, direct)
         && let Some(src) = kept(run)
     {
-        simd::over::<K>(out, src);
+        // blended where they are not transparent ([`AveragesRow::drawn`]:
+        // a transparent source leaves the pixel as it is, tinted or not)
+        for r in averages.drawn(run.2, src.len()) {
+            let dst = &mut out[r.clone()];
+            match tint {
+                None => simd::over::<K>(dst, &src[r]),
+                Some(factor) => {
+                    let t = &mut texels[r.clone()];
+                    t.copy_from_slice(&src[r]);
+                    simd::tint(t, factor);
+                    simd::over::<K>(dst, t);
+                }
+            }
+        }
         return;
     }
     let dst = if direct { &mut *out } else { &mut *texels };
