@@ -1,0 +1,380 @@
+//! A half-size motion frame drawn by MiSTer's menu core (MiSTerStation,
+//! not in ES; phase P1 of `docs/research/mister-fpga-rasterizer.md`).
+//!
+//! When the surface has a rasterizer ([`Surface::raster_frames`]), a
+//! frame of a motion is drawn at half the size by the core instead of the
+//! CPU: its halved display list becomes a list of axis-aligned quads
+//! ([`RasterQuad`]), set up exactly as the pixel loops set them up
+//! ([`with_quad`]: the clip, the level sampled, nearest or `GL_LINEAR`),
+//! with the textures they sample made resident in the core's memory
+//! ([`Surface::raster_texture`]). The core draws the frame into the page
+//! the surface shows next, and the CPU only translates the list.
+//!
+//! **What it takes**: axis-aligned quads (solid or textured, RGBA or alpha
+//! texels, clamped), of one color, blended source-over or copied. A frame
+//! with anything else (lines, turned or gradient quads, a repeated
+//! texture, other blend factors, a video key, more than
+//! [`MAX_QUADS`] quads) or with a texture not resident yet is
+//! drawn by the CPU as before ([`Refusal`]): the rasterizer is a path of
+//! the same frames, never a different picture of the screen than the
+//! motion's rule allows.
+//!
+//! **Its pixels**: the core's arithmetic is the software renderer's
+//! (mul255, the two-step 8-bit lerp, the blend); its texel coordinates
+//! are 16.16 steppers (nearest columns as the loops step them, rows and
+//! `GL_LINEAR` taps within a 1/256 step of the loops' floats): motion
+//! frames only, as the owner's decision of 2026-11-27 allows what the FPGA
+//! composes.
+//!
+//! **Free when unused**: one call to the surface per motion frame without
+//! a rasterizer; the quads' vector is kept across frames (no allocation
+//! per frame once it grew).
+
+use super::{KEEP_ALPHA, Sampler, Surface, Texels, is_rect, with_quad};
+use crate::core::math;
+use crate::core::renderer::raster::{
+    RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterTexels, RasterTexture,
+};
+use crate::core::renderer::{Blend, DisplayList, ListCmd, Primitive, Rect, Vertex};
+
+/// The quads of a command list the core takes.
+pub(super) const MAX_QUADS: usize = 128;
+
+/// Why a frame stays the CPU's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Refusal {
+    Lines,
+    Turned,
+    Gradient,
+    Blend,
+    Repeat,
+    Range,
+    NotResident,
+    TooMany,
+    VideoKey,
+    Wide,
+}
+
+/// Translates `list` (a frame of `width` x `height` pixels) into `quads`
+/// for the rasterizer, making the textures resident through `surface`.
+pub(super) fn translate(
+    list: &DisplayList,
+    width: i32,
+    height: i32,
+    surface: &mut dyn Surface,
+    quads: &mut Vec<RasterQuad>,
+) -> Result<(), Refusal> {
+    quads.clear();
+    if list.video_key().is_some() {
+        return Err(Refusal::VideoKey);
+    }
+    if width > 1024 || width % 2 != 0 {
+        return Err(Refusal::Wide);
+    }
+    let screen = Rect::new(0, 0, width, height);
+    let keep = KEEP_ALPHA.get();
+    for (cmd, v) in list.iter() {
+        match cmd.kind {
+            Primitive::Lines => return Err(Refusal::Lines),
+            Primitive::TriangleStrip => {
+                let mut i = 0;
+                while i + 2 < v.len() {
+                    if i + 3 < v.len() && is_rect(&v[i..i + 4]) {
+                        quad(cmd, &v[i..i + 4], screen, keep, surface, quads)?;
+                        i += 2;
+                    } else {
+                        return Err(Refusal::Turned);
+                    }
+                }
+            }
+        }
+        if quads.len() > MAX_QUADS {
+            return Err(Refusal::TooMany);
+        }
+    }
+    Ok(())
+}
+
+/// The frame of `quads`.
+pub(super) fn frame(quads: &[RasterQuad], width: i32, height: i32) -> RasterFrame<'_> {
+    RasterFrame {
+        width,
+        height,
+        clear: if KEEP_ALPHA.get() { 0 } else { 0xFF00_0000 },
+        quads,
+    }
+}
+
+/// The 16.16 value of an `i64` stepper, if it fits.
+fn fixed(v: i64) -> Result<i32, Refusal> {
+    i32::try_from(v).map_err(|_| Refusal::Range)
+}
+
+/// One axis-aligned quad `q` of `cmd` inside `screen`.
+fn quad(
+    cmd: &ListCmd,
+    q: &[Vertex],
+    screen: Rect,
+    keep: bool,
+    surface: &mut dyn Surface,
+    quads: &mut Vec<RasterQuad>,
+) -> Result<(), Refusal> {
+    let blend = match (cmd.src, cmd.dst) {
+        (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) => RasterBlend::Over,
+        (Blend::One, Blend::Zero) => RasterBlend::Copy,
+        _ => return Err(Refusal::Blend),
+    };
+    let clip = cmd.clip.intersect(&screen);
+    let mut out = Ok(());
+    // (no level is built by a motion frame: `built_mips`)
+    with_quad(clip, cmd, q, false, true, |quad, sampler| {
+        out = (|| {
+            if !quad.flat {
+                return Err(Refusal::Gradient);
+            }
+            let texture = match sampler {
+                None => None,
+                Some(s) => Some(resident(cmd, s, surface)?),
+            };
+            let linear = texture.is_some() && quad.linear;
+            let (u0, du, v0, dv) = if texture.is_none() {
+                (0, 0, 0, 0)
+            } else if linear {
+                (
+                    quad.u_linear(quad.px0)
+                        .checked_mul(256)
+                        .ok_or(Refusal::Range)?,
+                    fixed(math::to_i64(quad.du_dx * quad.sw * 65536.0))?,
+                    quad.v_linear(quad.py0)
+                        .checked_mul(256)
+                        .ok_or(Refusal::Range)?,
+                    fixed(math::to_i64(quad.dv_dy * quad.sh * 65536.0))?,
+                )
+            } else {
+                (
+                    fixed(quad.u_start)?,
+                    fixed(quad.u_step)?,
+                    fixed(quad.v(quad.py0))?,
+                    fixed(math::to_i64(quad.dv_dy * quad.fy))?,
+                )
+            };
+            quads.push(RasterQuad {
+                px0: quad.px0,
+                py0: quad.py0,
+                px1: quad.px1,
+                py1: quad.py1,
+                texture,
+                linear,
+                u0,
+                du,
+                v0,
+                dv,
+                color: q[0].col,
+                blend,
+                keep,
+            });
+            Ok(())
+        })();
+    });
+    out
+}
+
+/// The level `s` of the command's texture, resident in the core's memory.
+fn resident(
+    cmd: &ListCmd,
+    s: &Sampler<'_>,
+    surface: &mut dyn Surface,
+) -> Result<RasterTexture, Refusal> {
+    if s.repeat {
+        return Err(Refusal::Repeat);
+    }
+    let tex = cmd.texture.as_ref().ok_or(Refusal::NotResident)?;
+    let (Ok(width), Ok(height)) = (u32::try_from(s.w), u32::try_from(s.h)) else {
+        return Err(Refusal::Range);
+    };
+    let key = RasterKey {
+        id: tex.id(),
+        version: tex.version(),
+        width,
+        height,
+    };
+    let texels = match s.texels {
+        Texels::Rgba(p) => RasterTexels::Rgba(p),
+        Texels::Alpha(p) => RasterTexels::Alpha(p),
+    };
+    surface
+        .raster_texture(key, texels)
+        .ok_or(Refusal::NotResident)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::core::math::Vec2;
+    use crate::core::renderer::{DrawCmd, HalfPlace, Texture, TextureRef, TextureType};
+
+    /// A surface with a rasterizer: textures resident at made-up bases,
+    /// the frames it is asked to draw kept.
+    #[derive(Default)]
+    struct Raster {
+        refuse_textures: bool,
+        uploads: Vec<RasterKey>,
+        frames: Rc<RefCell<Vec<Vec<RasterQuad>>>>,
+    }
+
+    impl Surface for Raster {
+        fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
+        fn half_frames(&self) -> bool {
+            true
+        }
+        fn raster_frames(&mut self) -> bool {
+            true
+        }
+        fn raster_texture(&mut self, key: RasterKey, _: RasterTexels<'_>) -> Option<RasterTexture> {
+            if self.refuse_textures {
+                return None;
+            }
+            self.uploads.push(key);
+            Some(RasterTexture {
+                base: 0x2C01_0000,
+                stride: key.width * 4,
+                width: key.width,
+                height: key.height,
+            })
+        }
+        fn present_half_raster(&mut self, frame: &RasterFrame<'_>, _: HalfPlace) -> bool {
+            self.frames.borrow_mut().push(frame.quads.to_vec());
+            true
+        }
+    }
+
+    fn texture(w: u32, h: u32, repeat: bool) -> TextureRef {
+        let data = vec![0x80u8; (w * h * 4) as usize];
+        Texture::new(TextureType::Rgba, false, repeat, w, h, Some(&data))
+    }
+
+    fn cmd(x: f32, y: f32, w: f32, h: f32, col: u32, tex: Option<&TextureRef>) -> DrawCmd {
+        let v =
+            |px: f32, py: f32, u: f32, t: f32| Vertex::new(Vec2::new(px, py), Vec2::new(u, t), col);
+        DrawCmd {
+            kind: Primitive::TriangleStrip,
+            verts: vec![
+                v(x, y, 0.0, 0.0),
+                v(x, y + h, 0.0, 1.0),
+                v(x + w, y, 1.0, 0.0),
+                v(x + w, y + h, 1.0, 1.0),
+            ],
+            texture: tex.cloned(),
+            tex_version: tex.map_or(0, |t| t.version()),
+            src: Blend::SrcAlpha,
+            dst: Blend::OneMinusSrcAlpha,
+            clip: Rect::new(0, 0, 64, 48),
+            bounds: Rect::new(0, 0, 64, 48),
+            smooth: false,
+        }
+    }
+
+    fn one(c: DrawCmd, s: &mut Raster) -> Result<(), Refusal> {
+        let mut quads = Vec::new();
+        translate(&DisplayList::from_cmds(&[c]), 64, 48, s, &mut quads)
+    }
+
+    #[test]
+    fn quads_are_set_up_as_the_pixel_loops_set_them_up() {
+        let _lock = crate::core::test_lock::lock();
+        let tex = texture(16, 8, false);
+        let list = DisplayList::from_cmds(&[
+            cmd(0.0, 0.0, 64.0, 48.0, 0x2040_60FF, None),
+            cmd(4.0, 2.0, 16.0, 8.0, 0xFFFF_FF80, Some(&tex)),
+            // past the frame's right edge: clipped
+            cmd(60.0, 40.0, 10.0, 10.0, 0x1122_33FF, None),
+        ]);
+        let mut s = Raster::default();
+        let mut quads = Vec::new();
+        assert_eq!(translate(&list, 64, 48, &mut s, &mut quads), Ok(()));
+        assert_eq!(quads.len(), 3);
+        assert_eq!(
+            (quads[0].px0, quads[0].py0, quads[0].px1, quads[0].py1),
+            (0, 0, 64, 48)
+        );
+        assert!(quads[0].texture.is_none() && quads[0].blend == RasterBlend::Over);
+        assert_eq!(quads[0].color, 0x2040_60FF);
+        // a texture at its size on whole pixels: nearest, a texel a pixel,
+        // from the first pixel's center
+        let q = quads[1];
+        assert_eq!((q.px0, q.py0, q.px1, q.py1), (4, 2, 20, 10));
+        assert!(!q.linear);
+        assert_eq!(
+            (q.u0, q.du, q.v0, q.dv),
+            (0x8000, 0x1_0000, 0x8000, 0x1_0000)
+        );
+        assert_eq!(
+            q.texture.map(|t| (t.width, t.height, t.stride)),
+            Some((16, 8, 64))
+        );
+        assert_eq!((quads[2].px1, quads[2].py1), (64, 48));
+        assert_eq!(s.uploads.len(), 1);
+    }
+
+    #[test]
+    fn what_the_core_cannot_draw_stays_the_cpus() {
+        let _lock = crate::core::test_lock::lock();
+        let mut s = Raster::default();
+        let mut g = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
+        g.verts[1].col = 0x0000_00FF;
+        assert_eq!(one(g, &mut s), Err(Refusal::Gradient));
+        let mut b = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
+        b.src = Blend::DstColor;
+        assert_eq!(one(b, &mut s), Err(Refusal::Blend));
+        let tile = texture(4, 4, true);
+        assert_eq!(
+            one(cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, Some(&tile)), &mut s),
+            Err(Refusal::Repeat)
+        );
+        let mut l = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
+        l.kind = Primitive::Lines;
+        assert_eq!(one(l, &mut s), Err(Refusal::Lines));
+        let tex = texture(16, 8, false);
+        s.refuse_textures = true;
+        assert_eq!(
+            one(cmd(0.0, 0.0, 16.0, 8.0, 0xFFFF_FFFF, Some(&tex)), &mut s),
+            Err(Refusal::NotResident)
+        );
+        let many: Vec<_> = (0..=MAX_QUADS)
+            .map(|i| cmd((i % 60) as f32, 0.0, 2.0, 2.0, 0xFFFF_FFFF, None))
+            .collect();
+        let mut quads = Vec::new();
+        assert_eq!(
+            translate(&DisplayList::from_cmds(&many), 64, 48, &mut s, &mut quads),
+            Err(Refusal::TooMany)
+        );
+    }
+
+    #[test]
+    fn a_motion_is_drawn_by_the_rasterizer() {
+        let _lock = crate::core::test_lock::lock();
+        let s = Raster::default();
+        let frames = Rc::clone(&s.frames);
+        let mut b = super::super::SoftwareBackend::new(64, 48, Box::new(s));
+        let mut prev = DisplayList::new();
+        for x in 0..6u8 {
+            let list = DisplayList::from_cmds(&[
+                cmd(0.0, 0.0, 64.0, 48.0, 0x2040_60FF, None),
+                cmd(f32::from(x) * 8.0, 0.0, 64.0, 48.0, 0xC080_40FF, None),
+            ]);
+            crate::core::renderer::Backend::render_list(&mut b, &list, &prev, false);
+            prev = list;
+        }
+        // the motion's frames by the rasterizer, at half the size
+        let frames = frames.borrow();
+        assert!(!frames.is_empty());
+        assert!(
+            frames
+                .iter()
+                .all(|f| !f.is_empty() && f.iter().all(|q| q.px1 <= 32 && q.py1 <= 24))
+        );
+    }
+}

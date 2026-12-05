@@ -205,6 +205,11 @@ pub(super) struct Motion {
     /// one on, they build the half-size copies of the images they minify
     /// (`motion_mips::hold`).
     halves: u32,
+    /// The quads of a frame the surface's rasterizer draws (see `raster`),
+    /// kept from frame to frame; and the frames of the motion it drew,
+    /// and refused.
+    raster: Vec<crate::core::renderer::raster::RasterQuad>,
+    raster_frames: (u32, u32),
     /// Tests: half-size frames presented.
     #[cfg(test)]
     shown: u32,
@@ -292,6 +297,7 @@ impl Motion {
             self.len = 0;
             self.halved = DisplayList::new();
             self.quality.moving = Vec::new();
+            self.raster = Vec::new();
             self.boxes.free();
             self.idle = 0;
         }
@@ -627,6 +633,12 @@ impl SoftwareBackend {
         let [native, nearest, axis, half, half_nearest] =
             std::mem::take(&mut self.motion.quality.rungs);
         let frames = native + nearest + axis + half + half_nearest;
+        let (rastered, refused) = std::mem::take(&mut self.motion.raster_frames);
+        if rastered + refused > 0 {
+            log::debug!(
+                "Software renderer: {rastered} frames of motion drawn by the rasterizer, {refused} refused"
+            );
+        }
         if frames > 0 {
             log::debug!(
                 "Software renderer: {frames} frames of motion ({native} native, {nearest} with \
@@ -673,6 +685,21 @@ impl SoftwareBackend {
             q.axis = None;
             self.motion.halves = 0;
         }
+        // with a rasterizer, the frames of the motion are its own, at half
+        // the size both ways; the ladder only for the frames it refuses
+        if self.surface.raster_frames() {
+            let src = self.half_source(list, prev);
+            if self.raster_frame(&src) {
+                *dirty = DirtyRects::default();
+                self.motion.quality.degraded = false;
+                self.motion.raster_frames.0 += 1;
+                power_saver::wake_in(0);
+                frame_elision::request();
+                return Some(MotionFrame::Half);
+            }
+            self.motion.raster_frames.1 += 1;
+        }
+        let q = &mut self.motion.quality;
         let rung = q.ladder.rung();
         let frame = match rung {
             Rung::Native => {
@@ -958,6 +985,62 @@ impl SoftwareBackend {
             };
         }
         shown
+    }
+
+    /// The frame of `src` at half the size both ways, drawn by the
+    /// surface's rasterizer from its quads and shown (`raster`); false when
+    /// a command or a texture keeps it from the rasterizer, or the surface
+    /// did not show it (the CPU then draws it).
+    fn raster_frame(&mut self, src: &HalfSource<'_>) -> bool {
+        let HalfSource {
+            list,
+            inside,
+            border,
+            window,
+            ..
+        } = *src;
+        let (w, h) = inside.map_or((self.width, self.height), |r| (r.w, r.h));
+        let (w, h) = (w / 2, h / 2);
+        let m = &mut self.motion;
+        m.idle = 0;
+        halve(list, &mut m.halved, inside, Halved::Both);
+        let translated =
+            super::raster::translate(&m.halved, w, h, &mut *self.surface, &mut m.raster);
+        // (the frame's textures are not held past it)
+        m.halved.clear();
+        if let Err(why) = translated {
+            log::trace!("Software renderer: a motion frame left to the CPU ({why:?})");
+            return false;
+        }
+        let place = HalfPlace {
+            border,
+            halved: Halved::Both,
+            window,
+        };
+        let frame = super::raster::frame(&m.raster, w, h);
+        if !self.surface.present_half_raster(&frame, place) {
+            return false;
+        }
+        self.frames += 1;
+        // (the frame log's line of a presented frame: no pixel drawn by
+        // the CPU)
+        #[cfg(feature = "perf-stats")]
+        crate::core::perf_stats::software_frame(
+            0,
+            0,
+            u64::from(w.unsigned_abs() * h.unsigned_abs()),
+        );
+        // the half-size buffer no longer holds the frame shown
+        let m = &mut self.motion;
+        m.valid = false;
+        m.border = border;
+        m.window = window;
+        self.last_swap = if self.surface.synced() {
+            Swap::Synced
+        } else {
+            Swap::Presented
+        };
+        true
     }
 
     /// Before the frame on display is read back (`shown`: its list): a

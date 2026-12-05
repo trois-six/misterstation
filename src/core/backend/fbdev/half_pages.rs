@@ -112,6 +112,37 @@ impl HalfPages {
         true
     }
 
+    /// Shows a half-size frame of `size` that `draw(page)` draws into the
+    /// page the core does not show (MiSTer's rasterizer, the whole frame),
+    /// as [`present`](Self::present) shows a copied one; false, nothing
+    /// shown, when frames go to page 0 or `draw` failed.
+    pub(crate) fn present_drawn(
+        &mut self,
+        flip: &mut PageFlip,
+        core: &mut dyn FlipCore,
+        size: (i32, i32),
+        draw: &mut dyn FnMut(usize) -> bool,
+        show: &mut dyn FnMut(usize),
+        wait: &mut std::time::Duration,
+    ) -> bool {
+        let start = std::time::Instant::now();
+        let next = flip.next(core);
+        *wait = start.elapsed();
+        let NextPage::Flip { page, .. } = next else {
+            return false;
+        };
+        if !draw(page) {
+            return false;
+        }
+        // (the other page holds no recent half-size frame of the CPU's:
+        // the next copied one goes whole into either)
+        self.pages = PageFlip::default();
+        self.size = size;
+        flip.presented_half(page);
+        show(page);
+        true
+    }
+
     /// Copies the half-size `frame` (`width` x `height`, `rects` changed
     /// since the last half-size frame) into `page` (`dst`: its memory),
     /// which [`PageFlip::next`] of `flip` gave; `flip` learns that the

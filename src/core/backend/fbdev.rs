@@ -1299,6 +1299,60 @@ mod device {
             self.synced |= shown;
             shown
         }
+
+        /// The core's rasterizer, with the two pages
+        /// ([`compositor::raster_ready`]).
+        fn raster_frames(&mut self) -> bool {
+            self.half.is_some() && self.flip.is_some() && compositor::raster_ready()
+        }
+
+        fn raster_texture(
+            &mut self,
+            key: crate::core::renderer::raster::RasterKey,
+            texels: crate::core::renderer::raster::RasterTexels<'_>,
+        ) -> Option<crate::core::renderer::raster::RasterTexture> {
+            compositor::raster_texture(key, texels)
+        }
+
+        /// The rasterizer draws `frame` into the page the core does not
+        /// show ([`compositor::raster_draw`]), then the table shows it as
+        /// [`present_half`](Self::present_half) shows a copied frame.
+        fn present_half_raster(
+            &mut self,
+            frame: &crate::core::renderer::raster::RasterFrame<'_>,
+            place: crate::core::renderer::HalfPlace,
+        ) -> bool {
+            let (Some(flip), Some(half)) = (&mut self.flip, &mut self.half) else {
+                return false;
+            };
+            if !compositor::pages_in_use() {
+                return false;
+            }
+            // (the core's drawing counted as the copy of a CPU frame is)
+            #[cfg(feature = "perf-stats")]
+            let start = std::time::Instant::now();
+            let mut flip_wait = std::time::Duration::ZERO;
+            let shown = half.present_drawn(
+                flip,
+                &mut CoreFlip { fd: &self.fd },
+                (frame.width, frame.height),
+                &mut |page| compositor::raster_draw(frame, page),
+                &mut |page| compositor::show_half_page(page, place),
+                &mut flip_wait,
+            );
+            if shown {
+                self.pace(true, flip_wait);
+            }
+            #[cfg(feature = "perf-stats")]
+            if crate::core::perf_stats::timing() {
+                crate::core::perf_stats::add_time(
+                    crate::core::perf_stats::Timer::Blit,
+                    start.elapsed().saturating_sub(flip_wait).as_nanos() as u64,
+                );
+            }
+            self.synced |= shown;
+            shown
+        }
     }
 
     pub(super) fn create(config: &VideoConfig) -> Result<Platform, String> {

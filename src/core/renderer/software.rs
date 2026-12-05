@@ -38,6 +38,7 @@ mod layer_cache;
 mod linear;
 mod motion_mips;
 pub mod page;
+mod raster;
 mod simd;
 mod source_cache;
 pub mod sprite;
@@ -171,6 +172,38 @@ pub trait Surface {
         place: HalfPlace,
     ) -> bool {
         let _ = (frame, width, height, rects, place);
+        false
+    }
+
+    /// Whether the surface has a rasterizer that draws half-size motion
+    /// frames from their quads now (MiSTer's menu core with its
+    /// rasterizer, see `raster`): asked once per motion frame.
+    fn raster_frames(&mut self) -> bool {
+        false
+    }
+
+    /// The texture `key` (its `texels`) resident in the rasterizer's
+    /// memory, uploaded if it is not; `None` when it cannot be now (the
+    /// frame is then drawn by the CPU).
+    fn raster_texture(
+        &mut self,
+        key: crate::core::renderer::raster::RasterKey,
+        texels: crate::core::renderer::raster::RasterTexels<'_>,
+    ) -> Option<crate::core::renderer::raster::RasterTexture> {
+        let _ = (key, texels);
+        None
+    }
+
+    /// Has the rasterizer draw `frame` and shows it as
+    /// [`present_half`](Self::present_half) shows a half-size frame
+    /// (`place`). False when it was not drawn or not shown (the CPU then
+    /// draws the frame).
+    fn present_half_raster(
+        &mut self,
+        frame: &crate::core::renderer::raster::RasterFrame<'_>,
+        place: HalfPlace,
+    ) -> bool {
+        let _ = (frame, place);
         false
     }
 

@@ -26,6 +26,7 @@
 pub mod effects;
 pub mod margin;
 pub mod pages;
+pub mod raster;
 pub mod software;
 pub mod sprites;
 

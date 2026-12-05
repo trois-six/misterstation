@@ -42,6 +42,7 @@ pub mod abi;
 mod background;
 mod page;
 mod picture;
+mod raster;
 mod sprite;
 mod video;
 
@@ -54,6 +55,7 @@ pub use picture::{
     MAX_PICTURES, PictureHint, name_pictures, picture_at_rest, picture_motion, pictures_possible,
     show_pair,
 };
+pub use raster::{raster_draw, raster_ready, raster_texture};
 pub use sprite::{
     SpriteWindow, drop_sprite_source, show_sprites, sprite_source_held, sprite_window,
     upload_sprite_source,
@@ -105,6 +107,7 @@ struct Mem {
     buf0: OnceLock<Option<DeviceMap>>,
     ddr3: OnceLock<Option<DeviceMap>>,
     sprites: OnceLock<Option<DeviceMap>>,
+    raster: OnceLock<Option<DeviceMap>>,
 }
 
 impl Mem {
@@ -125,6 +128,7 @@ impl Mem {
             buf0: OnceLock::new(),
             ddr3: OnceLock::new(),
             sprites: OnceLock::new(),
+            raster: OnceLock::new(),
         })
     }
 
@@ -137,6 +141,21 @@ impl Mem {
                 DeviceMap::map(&self.file, len, u64::from(sprite::SPRITES_ADDR), true)
                     .map_err(|e| {
                         log::error!("MiSTer compositor: cannot map the sprites' memory: {e}");
+                    })
+                    .ok()
+            })
+            .as_ref()
+    }
+
+    /// The rasterizer's lists and textures in the cores' DDR3 (ABI
+    /// 1.7-draft, see `raster`), `len` bytes mapped at its first use
+    /// (device memory, no RAM; `len` does not change while a core runs).
+    fn raster(&self, len: usize) -> Option<&DeviceMap> {
+        self.raster
+            .get_or_init(|| {
+                DeviceMap::map(&self.file, len, u64::from(raster::ARENA_ADDR), true)
+                    .map_err(|e| {
+                        log::error!("MiSTer compositor: cannot map the rasterizer's memory: {e}");
                     })
                     .ok()
             })
@@ -252,6 +271,8 @@ struct State {
     sprites: sprite::SpriteState,
     /// Two pictures in the background layer and layer 2 (ABI 1.7).
     pics: picture::PicState,
+    /// The rasterizer (ABI 1.7-draft, phase P1).
+    raster: raster::RasterState,
     /// The framebuffer owner doubled the rows of `MiSTer_fb`'s mode: the
     /// display backend may map two UI pages ([`page_mode`]).
     two_pages: bool,
@@ -387,6 +408,7 @@ impl Compositor {
                 page: page::PageState::default(),
                 sprites: sprite::SpriteState::default(),
                 pics: picture::PicState::default(),
+                raster: raster::RasterState::default(),
                 two_pages: false,
                 pages: None,
                 ui_page: 0,

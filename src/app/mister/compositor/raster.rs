@@ -1,0 +1,528 @@
+//! `mister::compositor::raster`: not an ES file. MiSTerStation's side of
+//! its menu core's rasterizer (ABI 1.7-draft, the rasterizer's phase P1:
+//! `docs/research/mister-fpga-rasterizer.md`, the core's
+//! `docs/rasterizer.md` and `model/mst_raster.h`).
+//!
+//! * **Detection** ([`raster_ready`]): asked by a motion frame. The core's
+//!   rasterizer status (`0x21800180`) must say ABI 1.7 or later, the
+//!   core's clear of its DDR3 must be over, and a frame of nothing (a 2x1
+//!   area of the rasterizer's own memory) must come back done within
+//!   20 ms: the official menu, the 1.6 core and a stale status left in DDR
+//!   by an earlier core never answer. Decided once per compositor (a core
+//!   loaded since makes a new one).
+//! * **Textures** ([`raster_texture`]): the levels the frames sample, in
+//!   the cores' DDR3 from [`ARENA_ADDR`] (free while the menu core runs;
+//!   the core clears it at its load, which makes a new compositor), at
+//!   most `MaxVRAM` (128 MiB at most), uploaded through `/dev/mem` when a
+//!   frame first needs them, at most [`FRAME_UPLOAD`] bytes a frame past
+//!   the first texture (the frame is then the CPU's, the next one takes
+//!   the rest); the least recently used go when room is needed. Device
+//!   memory: no RAM.
+//! * **Frames** ([`raster_draw`]): the quads packed into one of two
+//!   command lists, the control block written with a new sequence, and
+//!   the status waited for (the core draws a half-size frame in 5 to
+//!   20 ms; the main thread sleeps meanwhile). The frame goes into the UI
+//!   page the core does not show; the caller shows it.
+//!
+//! Free when unused: nothing is mapped, probed or written before the first
+//! motion frame on a core that has the rasterizer.
+
+use std::sync::atomic::{Ordering, fence};
+use std::time::{Duration, Instant};
+
+use super::{Compositor, State, abi, current, lock};
+use crate::core::renderer::raster::{
+    RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterTexels, RasterTexture,
+};
+use crate::core::sys::mmap::DeviceMap;
+
+/// The rasterizer's control block and status in the descriptor's page.
+const RC_OFF: usize = 0x400;
+const RS_OFF: usize = 0x180;
+/// `"MSTR"`, `"MSRS"`.
+const RC_MAGIC: u32 = 0x5254_534D;
+const RS_MAGIC: u32 = 0x5352_534D;
+/// The control block's words.
+const RC_WORDS: usize = 16;
+const RC_MAGIC_WORD: usize = 15;
+/// The status's words: magic, version, seq, state.
+const RS_VERSION: usize = 0x04;
+const RS_SEQ: usize = 0x08;
+const RS_STATE: usize = 0x0C;
+const RS_BUSY: usize = 0x14;
+/// The first minor version with the rasterizer.
+const MINOR_RASTER: u32 = 7;
+/// State: the frame refused; bits 31:16 the quads refused.
+const ST_REFUSED: u32 = 1;
+
+/// The rasterizer's memory in the cores' DDR3, after the sprites' (which
+/// end before `0x2A000000`).
+pub(super) const ARENA_ADDR: u32 = 0x2C00_0000;
+/// The two command lists (128 quads of 64 bytes each).
+const LIST_BYTES: u32 = 128 * 64;
+/// The probe's 2x1 target.
+const SCRATCH_OFF: u32 = 2 * LIST_BYTES;
+/// The textures, from here.
+const TEX_OFF: u32 = 0x1_0000;
+/// The textures' alignment (the uncached copy's 16 bytes, a cache line).
+const ALIGN: u32 = 64;
+/// At most this much of the textures, whatever `MaxVRAM` says.
+const TEX_MAX: u32 = 128 << 20;
+/// Bytes uploaded in a frame past its first texture (about 20 ms at the
+/// 98 MB/s of `/dev/mem`).
+const FRAME_UPLOAD: u32 = 2 << 20;
+/// How long a frame may take before the rasterizer is given up.
+const DRAW_TIMEOUT: Duration = Duration::from_millis(250);
+/// How long the probe's empty frame may take.
+const PROBE_TIMEOUT: Duration = Duration::from_millis(20);
+
+const _: () =
+    assert!(super::sprite::SPRITES_ADDR + super::sprite::ARENA_BYTES + 0x1_0000 <= ARENA_ADDR);
+
+/// A texture in the rasterizer's memory.
+struct Resident {
+    key: RasterKey,
+    /// Bytes from the arena's start, and the length.
+    offset: u32,
+    bytes: u32,
+    /// The frame that last used it.
+    used: u64,
+}
+
+/// The rasterizer's part of the compositor's state.
+#[derive(Default)]
+pub(super) struct RasterState {
+    /// The core's rasterizer answered (`None`: not asked yet).
+    ready: Option<bool>,
+    /// The last sequence written.
+    seq: u32,
+    /// The list the next frame goes to.
+    list: usize,
+    textures: Vec<Resident>,
+    /// Frames drawn (the textures' use clock).
+    frame: u64,
+    /// Bytes uploaded for the frame being translated.
+    uploaded: u32,
+    /// The textures' room: `MaxVRAM`, at most [`TEX_MAX`].
+    room: u32,
+    /// An alpha texture's texels as words (reused).
+    words: Vec<u32>,
+    /// A refusal or a failure was logged.
+    warned: bool,
+}
+
+impl RasterState {
+    fn find(&self, key: &RasterKey) -> Option<usize> {
+        self.textures.iter().position(|t| t.key == *key)
+    }
+
+    /// Room for `bytes` among the textures: the first gap, after letting
+    /// go of the least recently used ones not used by this frame.
+    fn room_for(&mut self, bytes: u32) -> Option<u32> {
+        loop {
+            self.textures.sort_by_key(|t| t.offset);
+            let mut at = TEX_OFF;
+            for t in &self.textures {
+                if t.offset - at >= bytes {
+                    return Some(at);
+                }
+                at = (t.offset + t.bytes).next_multiple_of(ALIGN);
+            }
+            if (TEX_OFF + self.room).saturating_sub(at) >= bytes {
+                return Some(at);
+            }
+            let oldest = (0..self.textures.len())
+                .filter(|&i| self.textures[i].used < self.frame)
+                .min_by_key(|&i| self.textures[i].used)?;
+            self.textures.remove(oldest);
+        }
+    }
+}
+
+/// The rasterizer's mapping: the lists, the probe's target and the
+/// textures (device memory, no RAM).
+fn mapping(c: &Compositor, room: u32) -> Option<&DeviceMap> {
+    c.mem.raster((TEX_OFF + room) as usize)
+}
+
+fn status_word(c: &Compositor, off: usize) -> u32 {
+    c.mem.desc.read_u32_volatile(RS_OFF + off)
+}
+
+/// Writes the control block (`words`, the sequence last, after a barrier).
+fn kick(c: &Compositor, words: &[u32; RC_WORDS]) {
+    for (i, &w) in words.iter().enumerate().skip(1) {
+        c.mem.desc.write_u32_volatile(RC_OFF + 4 * i, w);
+    }
+    fence(Ordering::SeqCst);
+    c.mem.desc.write_u32_volatile(RC_OFF, words[0]);
+    fence(Ordering::SeqCst);
+}
+
+/// Waits for the status to report `seq`: its state word, or `None` after
+/// `timeout`.
+fn wait(c: &Compositor, seq: u32, timeout: Duration) -> Option<u32> {
+    let start = Instant::now();
+    loop {
+        if status_word(c, RS_SEQ) == seq {
+            return Some(status_word(c, RS_STATE));
+        }
+        if start.elapsed() > timeout {
+            return None;
+        }
+        std::thread::sleep(Duration::from_micros(100));
+    }
+}
+
+/// The control block of a frame: list `list` of `count` quads, into the
+/// area `w` x `h` at `target` (`stride` bytes a row) from `clear`.
+#[allow(clippy::too_many_arguments)]
+fn control(
+    seq: u32,
+    list: u32,
+    count: u32,
+    target: u32,
+    stride: u32,
+    w: u32,
+    h: u32,
+    clear: u32,
+) -> [u32; RC_WORDS] {
+    let mut c = [0u32; RC_WORDS];
+    c[0] = seq;
+    c[1] = list;
+    c[2] = count;
+    c[3] = target;
+    c[4] = stride & 0xFFFF;
+    c[5] = 0;
+    c[6] = (w & 0xFFFF) | h << 16;
+    c[8] = clear;
+    c[RC_MAGIC_WORD] = RC_MAGIC;
+    c
+}
+
+/// A quad's descriptor (16 words).
+fn pack(q: &RasterQuad) -> [u32; 16] {
+    let mut d = [0u32; 16];
+    let tex = q.texture.unwrap_or(RasterTexture {
+        base: 0,
+        stride: 0,
+        width: 0,
+        height: 0,
+    });
+    d[0] = 1
+        | u32::from(q.texture.is_some()) << 4
+        | u32::from(q.linear) << 5
+        | u32::from(q.blend == RasterBlend::Copy) << 6
+        | u32::from(q.keep) << 8;
+    #[allow(clippy::cast_sign_loss)] // (clipped to the frame: not negative)
+    {
+        d[1] = (q.px0 as u32 & 0xFFFF) | (q.py0 as u32) << 16;
+        d[2] = (q.px1 as u32 & 0xFFFF) | (q.py1 as u32) << 16;
+    }
+    d[3] = tex.base;
+    d[4] = tex.stride & 0xFFFF;
+    d[5] = (tex.width & 0xFFFF) | tex.height << 16;
+    #[allow(clippy::cast_sign_loss)] // (two's complement 16.16)
+    {
+        d[7] = q.u0 as u32;
+        d[8] = q.du as u32;
+        d[9] = q.v0 as u32;
+        d[10] = q.dv as u32;
+    }
+    d[11] = q.color;
+    d
+}
+
+/// Whether the core's rasterizer can draw the motion frames now (see the
+/// module docs): false at once without the core.
+#[must_use]
+pub fn raster_ready() -> bool {
+    #[cfg(feature = "perf-stats")]
+    if perf_off() {
+        return false;
+    }
+    let Some(c) = current() else {
+        return false;
+    };
+    if !c.active.load(Ordering::Acquire) {
+        return false;
+    }
+    let mut st = lock(&c.state);
+    if st.pages.is_none() {
+        return false;
+    }
+    if let Some(r) = st.raster.ready {
+        return r;
+    }
+    probe(&c, &mut st)
+}
+
+/// `perf-stats` builds: `MISTERSTATION_PERF_RASTER=off` keeps the motion
+/// frames on the CPU (the same binary measured with and without the
+/// rasterizer on the board).
+#[cfg(feature = "perf-stats")]
+fn perf_off() -> bool {
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OFF.get_or_init(|| std::env::var("MISTERSTATION_PERF_RASTER").as_deref() == Ok("off"))
+}
+
+fn probe(c: &Compositor, st: &mut State) -> bool {
+    if c.mem.status().state & abi::ST_DDR3_CLEARED == 0 {
+        // (asked again at the next motion frame)
+        return false;
+    }
+    let version = status_word(c, RS_VERSION);
+    if status_word(c, 0) != RS_MAGIC || version >> 16 != 1 || version & 0xFFFF < MINOR_RASTER {
+        st.raster.ready = Some(false);
+        return false;
+    }
+    let max = u32::try_from(crate::core::settings::get_int("MaxVRAM").max(16))
+        .unwrap_or(128)
+        .saturating_mul(1 << 20);
+    st.raster.room = max.min(TEX_MAX);
+    if mapping(c, st.raster.room).is_none() {
+        st.raster.ready = Some(false);
+        return false;
+    }
+    let seq = status_word(c, RS_SEQ).wrapping_add(1);
+    kick(
+        c,
+        &control(seq, ARENA_ADDR, 0, ARENA_ADDR + SCRATCH_OFF, 8, 2, 1, 0),
+    );
+    let ok = wait(c, seq, PROBE_TIMEOUT).is_some_and(|s| s & ST_REFUSED == 0);
+    st.raster.seq = seq;
+    st.raster.ready = Some(ok);
+    if ok {
+        log::info!(
+            "MiSTer compositor: rasterizer available (version {version:#x}), {} MiB of textures at {ARENA_ADDR:#x}",
+            st.raster.room >> 20
+        );
+    }
+    ok
+}
+
+/// The texture `key` (`texels`) resident in the rasterizer's memory (see
+/// the module docs); `None` when it is not and cannot be uploaded for
+/// this frame.
+#[must_use]
+pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<RasterTexture> {
+    let c = current()?;
+    let mut st = lock(&c.state);
+    if st.raster.ready != Some(true) {
+        return None;
+    }
+    let rs = &mut st.raster;
+    let stride = key.width.checked_mul(4)?;
+    let found = |rs: &RasterState, i: usize| RasterTexture {
+        base: ARENA_ADDR + rs.textures[i].offset,
+        stride,
+        width: key.width,
+        height: key.height,
+    };
+    if let Some(i) = rs.find(&key) {
+        rs.textures[i].used = rs.frame;
+        return Some(found(rs, i));
+    }
+    let n = usize::try_from(key.width.checked_mul(key.height)?).ok()?;
+    let bytes = stride.checked_mul(key.height)?;
+    let len = match texels {
+        RasterTexels::Rgba(p) => p.len(),
+        RasterTexels::Alpha(p) => p.len(),
+    };
+    if len < n || bytes > rs.room || (rs.uploaded > 0 && rs.uploaded + bytes > FRAME_UPLOAD) {
+        return None;
+    }
+    let offset = rs.room_for(bytes)?;
+    let map = mapping(&c, rs.room)?;
+    match texels {
+        RasterTexels::Rgba(p) => map.copy_from(offset as usize, bytemuck::cast_slice(&p[..n])),
+        RasterTexels::Alpha(p) => {
+            // white texels of the atlas's alpha, as the software samples them
+            rs.words.clear();
+            rs.words
+                .extend(p[..n].iter().map(|&a| u32::from(a) << 24 | 0x00FF_FFFF));
+            map.copy_from(offset as usize, bytemuck::cast_slice(&rs.words));
+        }
+    }
+    rs.uploaded += bytes;
+    let used = rs.frame;
+    rs.textures.push(Resident {
+        key,
+        offset,
+        bytes,
+        used,
+    });
+    let i = rs.textures.len() - 1;
+    Some(found(rs, i))
+}
+
+/// The rasterizer draws `frame` into UI page `page` (the one the core
+/// does not show); false when it could not (the CPU then draws the frame).
+#[must_use]
+pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
+    let Some(c) = current() else {
+        return false;
+    };
+    let mut st = lock(&c.state);
+    let Some(pages) = st.pages else {
+        return false;
+    };
+    if st.raster.ready != Some(true) || frame.quads.len() > 128 {
+        return false;
+    }
+    let (Ok(w), Ok(h), Ok(page)) = (
+        u32::try_from(frame.width),
+        u32::try_from(frame.height),
+        u32::try_from(page),
+    ) else {
+        return false;
+    };
+    let rs = &mut st.raster;
+    rs.frame += 1;
+    rs.uploaded = 0;
+    let Some(map) = mapping(&c, rs.room) else {
+        return false;
+    };
+    let list = u32::try_from(rs.list).unwrap_or(0) * LIST_BYTES;
+    rs.list ^= 1;
+    let mut words = [[0u32; 16]; 128];
+    for (d, q) in words.iter_mut().zip(frame.quads) {
+        *d = pack(q);
+    }
+    let n = frame.quads.len();
+    map.copy_from(list as usize, bytemuck::cast_slice(&words[..n]));
+    let seq = rs.seq.wrapping_add(1);
+    rs.seq = seq;
+    let target = pages.base + page * pages.page_bytes;
+    #[allow(clippy::cast_possible_truncation)] // (at most 128)
+    let count = n as u32;
+    let start = Instant::now();
+    kick(
+        &c,
+        &control(
+            seq,
+            ARENA_ADDR + list,
+            count,
+            target,
+            pages.stride,
+            w,
+            h,
+            frame.clear,
+        ),
+    );
+    let Some(state) = wait(&c, seq, DRAW_TIMEOUT) else {
+        log::warn!("MiSTer compositor: the rasterizer did not answer, frames back to the CPU");
+        rs.ready = Some(false);
+        return false;
+    };
+    if state != 0 {
+        if !rs.warned {
+            log::warn!("MiSTer compositor: the rasterizer refused a frame (state {state:#x})");
+            rs.warned = true;
+        }
+        return false;
+    }
+    log::trace!(
+        "MiSTer compositor: rasterized {n} quads in {:?} ({} core clocks)",
+        start.elapsed(),
+        status_word(&c, RS_BUSY)
+    );
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn descriptor_layout_is_the_cores() {
+        // model/mst_raster.c's mst_rquad_pack of the same quad
+        let q = RasterQuad {
+            px0: 3,
+            py0: 4,
+            px1: 5,
+            py1: 6,
+            texture: Some(RasterTexture {
+                base: 0x2C01_0000,
+                stride: 400,
+                width: 100,
+                height: 10,
+            }),
+            linear: true,
+            u0: -0x8000,
+            du: 0x1_0000,
+            v0: 0x4000,
+            dv: 0x2_0000,
+            color: 0x1122_3344,
+            blend: RasterBlend::Over,
+            keep: true,
+        };
+        let d = pack(&q);
+        assert_eq!(d[0], 1 | 1 << 4 | 1 << 5 | 1 << 8);
+        assert_eq!(d[1], 3 | 4 << 16);
+        assert_eq!(d[2], 5 | 6 << 16);
+        assert_eq!(d[3], 0x2C01_0000);
+        assert_eq!(d[4], 400);
+        assert_eq!(d[5], 100 | 10 << 16);
+        assert_eq!(d[7], 0xFFFF_8000);
+        assert_eq!(d[11], 0x1122_3344);
+        let copy = RasterQuad {
+            blend: RasterBlend::Copy,
+            texture: None,
+            linear: false,
+            keep: false,
+            ..q
+        };
+        assert_eq!(pack(&copy)[0], 1 | 1 << 6);
+    }
+
+    #[test]
+    fn control_block_layout_is_the_cores() {
+        let c = control(7, 0x2C00_0000, 3, 0x2200_0000, 7680, 960, 540, 0xFF00_0000);
+        assert_eq!(c[0], 7);
+        assert_eq!(c[2], 3);
+        assert_eq!(c[4], 7680);
+        assert_eq!(c[6], 960 | 540 << 16);
+        assert_eq!(c[8], 0xFF00_0000);
+        assert_eq!(c[15], 0x5254_534D);
+    }
+
+    #[test]
+    fn room_takes_the_least_recently_used_back() {
+        let key = |id| RasterKey {
+            id,
+            version: 0,
+            width: 1,
+            height: 1,
+        };
+        let mut rs = RasterState {
+            room: 3 * ALIGN,
+            frame: 5,
+            ..RasterState::default()
+        };
+        for (i, used) in [(0u64, 1u64), (1, 4), (2, 5)] {
+            let off = rs.room_for(ALIGN).unwrap();
+            rs.textures.push(Resident {
+                key: key(i),
+                offset: off,
+                bytes: ALIGN,
+                used,
+            });
+        }
+        // full: the oldest (used at frame 1) goes, not the one this frame uses
+        let off = rs.room_for(ALIGN).unwrap();
+        assert_eq!(off, TEX_OFF);
+        assert!(rs.find(&key(0)).is_none() && rs.find(&key(2)).is_some());
+        // nothing but this frame's: no room
+        for t in &mut rs.textures {
+            t.used = 5;
+        }
+        rs.textures.push(Resident {
+            key: key(9),
+            offset: off,
+            bytes: ALIGN,
+            used: 5,
+        });
+        assert!(rs.room_for(ALIGN).is_none());
+    }
+}
