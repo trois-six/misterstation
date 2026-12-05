@@ -203,6 +203,12 @@ fn check_with(mut command: Command, cancel: &AtomicBool) -> Option<Outcome> {
     // no kill from now on: the pid stays ours until it is waited for
     *CHILD.lock().unwrap_or_else(PoisonError::into_inner) = 0;
     let status = child.wait();
+    // an exec that failed after the spawn (a `vfork`-less spawn, as under
+    // qemu-user, reports it as the child's exit status 127): not started
+    if records.is_empty() && matches!(&status, Ok(s) if s.code() == Some(127)) {
+        log::debug!("Update check: its process could not run: checked on its thread");
+        return None;
+    }
     let (report, outcome) = apply(records);
     if !report.is_empty() {
         keep_report(&report);
