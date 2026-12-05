@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T02:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T04:30:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -808,6 +808,46 @@ carbon-batocera's held carousel was at 8.5 frames a second; a quarter
 of the instructions less, plus the uploads of each system's picture on
 their own thread (about 90 ms for 1280x720, one per step of the held
 carousel, ahead of the step) on the other core.
+
+## Step 1f: knulli's color layers (2026-12-05)
+
+knulli held on the system view stayed at 20 frames a second (28 to 31
+ms of work, `image` 28 to 30 ms over the two threads) with its `hide`
+already in the layer. A probe of the real theme, then a `--debug` run
+with the per-command dump on the board (m33), showed what `image` was:
+the three translucent full-screen quads knulli draws over `hide`, each
+system's, all of `white.png` (24x24 of `FFF1E8`): `colorTop` and
+`colorBottom` (half the screen each, the main color from alpha 0 to
+`0x13`), `colorMask` (the base color at `0x7F` fading across to the main
+color, smooth), 960x540 pixels blended twice in each half-size frame
+(12.8 and 13.2 ms for the two in a held frame of the dump). The
+transparent full-screen rectangle of the carousel draws nothing; the
+logo and its reflection are the rest. The `00000026` quad of the dump's
+full-size frame is `frameLeftRightShadow.png` (640x360 with alpha, the
+glow color at half its opacity) of the detailed game list: not in the
+system view, and not of one texel value.
+
+* **The stack**: a bottom image of one color takes the color layers
+  drawn right after it into its picture (axis-aligned, inside it, its
+  clip, source-over, untextured or of one texel value, one color or a
+  gradient along an axis), made by the upload thread from their numbers
+  as the renderer draws them: the frame's pixels before the layer's
+  4:2:0. One picture for every system (made while the screen rests); the
+  larger system's stack leaves the frame, the other's stays (the layer
+  is one quad). A stack partly off the screen keeps the picture; copies
+  overlapping leave the later one in the frame.
+* **The seams**: under half-size frames the layer's clip goes out to
+  whole half-size pixels (a column of nothing at the seam between the
+  systems otherwise, for every picture).
+
+**Expected gain** (insn guard, ARMv7 instructions of a half-size frame
+of the model's slide; the board to measure): 7.84 M with both
+systems' stacks in the frame, 5.35 M with the larger one in the
+layer (-32 %: the model's two logos and their reflections are most of the rest). On the board most of `image` goes (the larger
+system's three layers: three quarters of the screen on average, the
+other system's strip drawn as before): about 18 of its 28 ms over the
+two threads, work from about 28 to about 12 ms, under the 30 ms budget
+of two refreshes with the 5.5 ms copy.
 
 ## Step 1e: the board's third run (2026-12-04)
 

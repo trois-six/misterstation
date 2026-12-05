@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T02:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T04:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3539,6 +3539,66 @@ see the [compositor notes](mister-fpga.md)).
   tiles of 32: the two systems' copies line up and join one group).
   Shown 1:1: no filtering question. A tiled texture drawn at another
   scale stays in the frame (its picture would change with the scale).
+* **Color layers** (2026-12-05, knulli): a bottom image of one color (an
+  opaque texture whose texels all hold one value, `white.png`, which in
+  knulli is `FFF1E8`, tinted by an opaque vertex color) takes with it
+  the color layers drawn right after it (`color_stack`, at most four):
+  axis-aligned quads inside its pixels, with its clip, blended
+  source-over, untextured or of one texel value at their base level
+  (under two texels per pixel), of one color or a gradient along one
+  axis (top corners alike and bottom ones, or left and right). knulli's
+  system view draws four full-screen quads of `white.png` per system:
+  `hide` in the base color `121212`, `colorTop` and `colorBottom` (the
+  main color `4E97D1` from alpha 0 to `0x13` and back, each half the
+  screen) and the smooth `colorMask` (the base color at `0x7F` fading
+  across to the main color at 0: the corners `gradientType="vertical"`
+  gives). Before this the layer took `hide` alone and the three
+  translucent layers stayed in every half-size frame: 960x540 pixels
+  blended twice (the board's dump, m33: 12.8 and 13.2 ms for `colorTop`
+  and `colorMask` in a held frame, two threads summed, `--debug` on).
+  The picture is a `renderer::ColorStack`: the base color, the layers'
+  corners from the bottom image's corner (on 1/1024 of a pixel, so that
+  a carousel's fractions of a pixel give the same numbers wherever the
+  stack is) and their colors and texels; its rows are made from those
+  numbers (`ColorStack::row`) the way the renderer draws the layers in a
+  full-size frame (`rect_spans`, `gradient_spans`: a row's color, or a
+  column's, `lerp_col` at the pixel's center, the texel tinted by it,
+  filled or mixed by its alpha): the frame's pixels bit for bit before
+  the layer's conversion to 4:2:0. The compositor's upload thread makes
+  them, with no texels copied, and the picture is made while the screen
+  rests, as a tiled one (every system draws the same stack: one
+  picture for the whole held carousel; during a motion a new stack waits
+  `STAY` frames as other pictures). The layers leave the frame with
+  their bottom image (blanked, the first command dropped) and come back
+  for captures (`Bottom` keeps each command with its own texture). Not a
+  layer: four different corners, a texture of several texels or
+  repeated, minified to its mip levels, another clip, past the bottom
+  image, and a quad of nothing (the carousel's transparent rectangle,
+  every corner at alpha 0: the same picture whether it follows or not;
+  it stays in the frame, where it draws nothing). The two systems of a
+  slide each draw their stack at their own place: one picture, shown
+  under the larger one; the smaller one's stack stays in the frame (the
+  layer is one quad: the two copies side by side would be a picture two
+  screens wide, past the layer's 2032 columns). **Some layers off the
+  screen**: a command wholly outside the scissor is not recorded (the
+  leaving system's top band while it slides up): a stack missing layers
+  that the picture of the frame before has, outside what the frame shows
+  of it, keeps that picture (`ColorStack::shows_as`). **Copies
+  overlapping** (a system drawn over part of the other): only the first
+  is a bottom image (nothing drew under it); the later one stays in the
+  frame, over the layer. Inside a screen margin the stack is read from
+  the frame on the screen (`Candidate::on_screen`: the margin's frame
+  draws the layers scaled, not the layout's).
+* **Half-size seams** (2026-12-05): under a motion's half-size frames
+  the layer's clip goes out to whole half-size pixels (`on_halves`,
+  inside the frame around the screen). Where the larger system ends
+  between the two pixels of a half-size one (fractions of a pixel while
+  the carousel slides) the half-size frame gives that pixel to one
+  system: to the one in the layer, the frame left it transparent over
+  both its pixels while the layer's clip, the full-size cover, ended
+  after the first: one column of nothing under the frame at the seam
+  (found by the knulli slide's test, true of every picture); the other
+  system, drawn in the frame, hides the layer where it has the pixel.
 * **While it moves**: from the second frame in a row that moves it
   (position, size, opacity, compared bit for bit, the same texels) to
   three frames in a row without a move (`RUN`, `CALM`); a new image is
@@ -3658,6 +3718,41 @@ center fade, the bar, the controller, the band, the logos, the text)
 19,014,642, 9,408,870 with the fiber in the layer (`half/carbon slide,
 layer`, -51 %). The other half-size benches within noise in the same
 run.
+
+**Color layers: the tests and counts** (2026-12-05). The picture is the
+frame's pixels: 300 random stacks (a bottom image of one texel value,
+tinted, at least half the 96x64 screen, one to four layers on quarter
+pixels, of one color or a gradient either way, untextured or of one
+texel with alpha, smooth or not), each row of `ColorStack::row` against
+`rasterize` of the stack, bit for bit
+(`a_color_stacks_picture_is_what_the_frame_draws`). The layers that
+join and those that stop the run, a bottom image that takes none
+(several texels, translucent), at most four. knulli's slide modelled
+(`knulli_slide`: each system's four quads at fractions of a pixel, the
+entering one clipped from its first pixel, the carousel's transparent
+rectangle, a logo): the larger system's stack in the layer from the
+motion's frames on, its four commands out of the frame, the composed
+half-size frames within 3 levels of the frame drawn with it, one picture
+for both systems made at rest (one upload), the frame ending the motion
+exact; a vertical slide whose leaving system lost its top band keeps the
+picture; copies overlapping, the frame over the layer's picture placed
+as the core places it within 3 levels of `rasterize`; a capture exact.
+The compositor's: a stack's luma rows are `ColorStack::row`'s, and it is
+another picture than its texture's. The probe of the real theme
+(`knulli-sweep`, the border shown): a picture of four commands per
+system (`runs [4]`), uploaded once, before the first motion.
+
+knulli's slide at 1920x1080 (`bench_half_knulli_slide`: the two systems'
+stacks, the transparent rectangle, two logos of 1728 pixels and their
+reflections, Batocera's rendering), ARMv7 instructions of a half-size
+frame: 7,835,567 with the stacks in the frame (`half/knulli slide`),
+5,354,746 with the larger system's in the layer (`half/knulli slide,
+layer`, -32 %); the logos and their reflections
+(`GL_LINEAR`) are most of what stays. The other half-size benches and
+`static_frame` within noise in the same run (`half/carbon slide`
+19,014,198, `half/batocera slide` 17,680,743, `half/hypermax`
+21,343,726). On the board the layers' blends cost more than their
+instructions say (about 25 ns a pixel in the m33 dump, `--debug` on).
 
 **Instruction counts** (ARMv7 under qemu-arm, the insn guard's benches,
 measured against the same tree without the change on the same machine).
