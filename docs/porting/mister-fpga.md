@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T04:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T07:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -831,6 +831,50 @@ copied at the right size from its first picture; only a player's very
 first pictures, before it was ever placed, are copied as they are (a few
 frames of black lines on such a video's first start).
 
+### Saturation and rounded corners
+
+Batocera themes give their videos a `saturation` and `roundCorners`
+(knulli's game list: `saturation="0.75"`, `roundCorners="0.018"`,
+`color="efefef"`). Until 2026-12-05 they kept the video on the software
+path, and knulli's game list played its 640x480 videos at about 3
+pictures a second: each picture converted to RGBA at its drawn size
+(1037x778 inside the Sinden border), saturated and cut by the decoder
+thread, then drawn scaled into a 995x721 box (one linear quad, 722,000
+pixels, about 69 ms of the two drawing threads) and copied to the page
+(about 20 ms), the CPU's two cores busy the whole time. The layer now
+takes them:
+
+* **Saturation.** Batocera's mix (`mix(gray, rgb, s)` with `gray =
+  dot(rgb, (0.34, 0.55, 0.11))`) is linear in the color, so it folds into
+  the layer's colour matrix (`Csc::saturated`): the BT.601 matrix
+  followed by the mix, rounded to Q13, `s` taken in the 8-bit fixed point
+  the software path applies (`Placement::saturation`). The core clamps
+  once, at the end; the software path clamps the converted color, then
+  the mixed one: inside the RGB cube the two agree to rounding (two
+  levels, `a_saturated_matrix_mixes_the_color_like_the_software_path`),
+  and they differ only for the colours a video's YUV gives outside it. An
+  over-saturation beyond the matrix's Q13 range (about 1.8) stays on the
+  software path.
+* **Rounded corners.** The key is drawn through a mask: an alpha
+  texture of the size the picture would be converted to, 255 but in the
+  corners, where it holds the coverage the decoder would give the
+  picture's alpha (`PictureEffects::corner_mask`, the same code as
+  `PictureEffects::apply`), sampled as the picture would be (its
+  `linearSmooth`). The black and white passes of the key then see the
+  picture's own alpha, so the UI keeps the layers under the video in the
+  corners and lets the video through inside them, exactly as the
+  software path blends the picture (`the_corner_mask_is_the_alpha_the_corners_leave`).
+  The mask is made when the video takes the layer with corners, or when
+  its size or corners change (one byte a texel: 0.8 MB for knulli's
+  1037x778, beside the 3.2 MB RGBA texture the player keeps for the
+  software path), and dropped with the layer.
+* The vertex color (knulli's `efefef`) is grey: the key's alpha carries
+  it, as before.
+
+On the board (m36, two passes, the [background layer study](../research/mister-fpga-background-layer.md)
+"Step 1g"), knulli's game list draws 4 or 5 frames when a video starts,
+then none while it plays, where it drew a 65 ms frame every 300 ms.
+
 ### When the software path stays
 
 The player takes the layer only when all of these hold, frame by frame;
@@ -841,8 +885,11 @@ otherwise the picture is converted to RGBA and drawn as before:
   is 0, the core reported its output size;
 * no screen effect (a batocera `screenshader`) in this frame or the last
   one: they rewrite the pixels on their way to the framebuffer;
-* no picture effect (Batocera's `saturation`, `roundCorners`, `tint`,
-  `pixelate`): they change the picture's pixels;
+* no picture effect but Batocera's `saturation` (up to about 1.8, the
+  colour matrix's range) and `roundCorners` (see [Saturation and rounded
+  corners](#saturation-and-rounded-corners)): a `tint` (`grayscale`,
+  `negative` shader) or `pixelate` changes the picture's pixels in ways
+  the layer cannot;
 * one grey vertex color on the four vertices (ES's fade from black is
   grey; a coloured Batocera `color` tints each channel differently, which
   one alpha cannot carry);
@@ -1355,6 +1402,7 @@ logos while the system view's extras slide over a camera page:
 | Frames while a video plays in the layer | none rendered while nothing else changes (one every 250 ms, frame elision's safety): each skipped loop saves recording and comparing the display list (about 0.1-0.3 ms for a video view's list, est.) |
 | Saved per picture | the RGBA conversion (libswscale, about 2-3 ms per 320x240 picture on the A9, more when scaling), the texture upload, and the redraw of the video's box (at 1080p on the NeoGeo home about 22 ms of the 40 ms frame went to image drawing, mostly the video's 914x674 box) |
 | Key repaint | two passes over the repainted part of the key, only when it changes (fade-in: about 0.5 s) |
+| Rounded corners' mask (measured, knulli) | an alpha texture of the picture's converted size made once per video size (0.8 MB, about a millisecond, est.); each key repaint draws it filtered over the box (68 to 143 ms of the two threads for knulli's 722,000 pixels, on the one or two repaints of the video's start); saves knulli's 65 ms of work and 18 ms of copy per picture shown, and the decoder's RGBA conversion, saturation and corners (process 126 % -> 72 % of a core while it plays) |
 | FPGA DDR traffic | 960x540 UI x2 + 640x360 video window: about 145 MB/s at 1080p60 (the design's measurement)[^design] |
 
 ## Visible differences from the software path
@@ -1422,6 +1470,12 @@ official menu); known deviations:
 * **Colorimetry**: BT.601 for every limited-range picture, like
   libswscale's default today; chroma siting chosen as above where
   libswscale interpolates its own way.
+* **Batocera's `saturation`** on a video in the layer: mixed in the
+  colour matrix (up to two levels of rounding apart inside the RGB cube;
+  a colour a video's YUV gives outside the cube is clamped once, after
+  the mix, instead of before and after it). Its `roundCorners`: the
+  corners' alpha is the software path's, the video under it the core's
+  bilinear picture.
 
 ## ES bugs fixed, quirks
 

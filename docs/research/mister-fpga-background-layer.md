@@ -4,7 +4,7 @@ title: "A background layer composed by the MiSTer's FPGA"
 description: "Whether and how MiSTerStation should move a theme's bottom full-screen image into a layer the menu core composes and scales at scanout, starting with Hypermax-Plus-PixN's forever-scaling wallpaper: the element classes of the sweep themes, the DDR bandwidth of each pixel format, the composition math, the RTL and its resources, the renderer's side, the estimated gains, the plan, the risks and the owner's decisions."
 tags: [research, mister, fpga, compositor, background, bandwidth, de10-nano, renderer, hypermax]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T04:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T07:00:00Z }
 sources:
   - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (§3.3 composition at scanout, §3.5 memory, the plan)" }
   - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (UI layer, two UI pages, half-size motion frames, video key, costs)" }
@@ -808,6 +808,74 @@ carbon-batocera's held carousel was at 8.5 frames a second; a quarter
 of the instructions less, plus the uploads of each system's picture on
 their own thread (about 90 ms for 1280x720, one per step of the held
 carousel, ahead of the step) on the other core.
+
+## Step 1g: knulli's game list (2026-12-05)
+
+With its carousel at 30 frames a second (Step 1f), knulli's game list
+still read as slow in the campaign's tables (m35: the list phase at
+about 11 frames a second, work p50 58 ms, copy p50 17 ms; other themes
+copy about 2 ms there). Split at the key's release, the phase holds two
+different things:
+
+* **The list held** (`Down` for 2.4 s): about 11 ms of work and 90,000
+  pixels a step, one step every 114 ms (ES's scroll tier): the rate the
+  table read is ES's, not the renderer's. The layer cache already copies
+  the layers under the list.
+* **After the release**: the selected game's video (640x480, 30
+  pictures a second) played for 10 s, on the **software path**: knulli
+  gives its videos `saturation="0.75"` and `roundCorners="0.018"`, two
+  picture effects the FPGA's video layer refused. Each picture was
+  converted by the decoder thread to RGBA at its drawn size (1037x778 on
+  the layout screen), saturated and cut, then drawn into the 995x721 box
+  inside the Sinden border (one linear quad, 722,000 pixels, 69-77 ms of
+  the two threads) and copied to the page (18-23 ms): 3.3 pictures a
+  second shown, the process at 126 % of a core. Those frames were the
+  phase's p50. A copy of the theme without the two attributes (board,
+  `knulli-nofx`) put the video in the layer and left the UI idle while
+  it played.
+
+The layer now takes them (the [compositor notes](../porting/mister-fpga.md),
+"Saturation and rounded corners"): the saturation folded into the
+layer's colour matrix, the corners carried by the key, drawn through an
+alpha mask that is the picture's own alpha. Board, m36, border shown,
+1.6 core, knulli1 (main) -> klist, two passes:
+
+| | pass 1 | pass 2 |
+|---|---|---|
+| UI frames after the release (10 s of video) | 33 -> 5 | 27 -> 4 |
+| Their work | p50 65 ms, a frame every 308 ms, for as long as the video plays -> its start only (5 frames of 50-220 ms), then none | p50 62 ms, every 354 ms -> its start only (4 frames of 160-290 ms), then none |
+| Process CPU while the video plays | 126 % -> 72 % of a core | 122 % -> 72 % |
+| Board's cores busy while it plays (cpu0 / cpu1) | 87 / 80 % -> 66 / 58 % | 90 / 74 % -> 60 / 52 % |
+| List phase (tab.py): frames, work p50, interval p50 | 71 -> 41, 48.2 -> 11.0 ms, 124 -> 50 ms | 58 -> 33, 54.1 -> 13.1 ms, 124 -> 84 ms |
+| The list held (steps) | 12.3 -> 8.9 ms of work | 10.5 -> 10.5 ms |
+
+The decoder now copies the 640x480 planes (about 5 ms a picture)
+instead of converting, saturating and cutting a 1037x778 RGBA picture;
+the pictures' rate in the layer is not in the frame log (the webcam
+shows the video playing, its corners rounded, on both binaries). The other themes of
+the campaign draw no video with those effects (their code path is the
+same): carbon, carbon-2021 and art-book-next unchanged within noise
+(list work p50 21.8 / 21.5, 21.7 / 23.7, 15.5 / 16.8 ms on main, 21.7 /
+21.9, 25.0 / 24.7, 16.1 / 16.7 ms on the branch; carousels likewise;
+main's second carbon-2021 run ended its list phase early). The video's
+start costs about as much as before (the snapshot's fade and the key's
+two passes, the key now drawn through the mask: 68-143 ms of the font
+path's filtering for the 722,000 pixels, once or twice), after which
+nothing is drawn.
+
+**What stays slow**: one frame or two each time the screen changes
+under the video's box, every layer of the stack under it drawn
+(knulli's three color layers, `frameLeftRightShadow`, the frame
+panels, the logo, the snapshot: 6 to 9 layers deep): 100 to 250 ms
+(9.8 M pixels drawn for 1.6 M shown at the first step, 6.1 M for 1.4 M
+when the list stops on a game, 6.3 M for 0.72 M at each of the two
+first frames of the video's fade-in). The layer cache starts on the
+second frame of an animation and copies from the third, so a change of
+one or two frames gets nothing from it; saving on the first large
+repaint, kept for the next one, would halve the pairs (the video's
+fade-in, the snapshot then the artwork) at the cost of a 2.9 MB copy
+when nothing follows. Not done: a choice of the cache's policy for
+every theme, to weigh on its own.
 
 ## Step 1f: knulli's color layers (2026-12-05)
 
