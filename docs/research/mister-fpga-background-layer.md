@@ -809,6 +809,94 @@ of the instructions less, plus the uploads of each system's picture on
 their own thread (about 90 ms for 1280x720, one per step of the held
 carousel, ahead of the step) on the other core.
 
+## Step 1i: carbon-batocera's held carousel, measured (2026-12-05)
+
+carbon-batocera held on the system view stayed at about 10 frames a
+second (board, main, border shown: work p50 71 to 77 ms, `image_linear`
+95 to 118 ms over the two threads, 100 % half-size frames). A dump of
+every command (`MISTERSTATION_PERF_DUMP=1`, main 3d10820e) showed what a
+held half-size frame draws: 2.07 M pixels for 518 k shown.
+
+* **Not a slide**: its default subsets (`systemview` "darkened",
+  `systembackground` "consoles", whose carousel sets Batocera's
+  `fade & slide`) hide `bg.png` and **cross-fade** each system's own
+  background (`backgroundMachines`, a 1280x720 JPEG stretched over the
+  screen, 1.33 texels per half-size pixel): the outgoing system's at
+  rest, fading out (`col` alpha `0x1B` to `0x77`), the incoming one
+  over it, fading in and sliding in from about 12 half-size pixels (the
+  two alphas always summing to `0xFE`), both over the whole screen. A
+  held carousel steps every 200 ms (ES's held tier): two or three frames
+  per step at 10 to 15 frames a second. The models of steps 1b and 1c
+  (`bg.png` still under a slide, the systems' pictures side by side) are
+  not what the board draws.
+* **Then**, still over the whole screen: `backfade.png` (1920x1080, two
+  texels per pixel, kept averages: its middle transparent),
+  `centerfade.png` (320x320 stretched to 960x272, black at `0xB0`), the
+  carousel's band (`00000060`), the bars, the logos and the text.
+
+What each costs, measured by leaving one out of the half-size frames
+(an experiment binary, `MISTERSTATION_PERF_SKIP`, one run each, held
+carousel; work and loops p50, ms):
+
+| Left out | work | loops | interval p50 |
+|---|---|---|---|
+| nothing | 71.2 | 119.2 | 83.5 |
+| `backfade.png` | 60.5 | 97.8 | 73.1 |
+| `centerfade.png` | 69.9 | 116.6 | 80.7 |
+| the incoming system's picture | 54.5 | 80.0 | 67.7 |
+| the outgoing system's picture | 56.0 | 88.2 | 66.7 |
+| both systems' pictures | 42.1 | 64.8 | 66.7 |
+
+The two pictures are about 30 ms of the frame's work, `backfade.png`
+about 11; either picture gone gives 15 frames a second (66.7 ms, four
+refreshes), both gone still four refreshes (42 ms of work and the 5 ms
+copy just over three).
+
+**The layer for the outgoing picture** (the frame's first command, at
+rest, one color: what the layer can show) was tried: the picture drawn
+right over the bottom image, fading in, uploaded while it does from the
+motion's second step on, shown as soon as it becomes the bottom one,
+the upload at the frames' priority. On the board (main 6cea75c5 with
+the HalfNearest rung, `--debug`) each upload took 94 to 197 ms (47 to
+100 ms of CPU; 125 to 240 ms at nice 19) for steps of 200 ms: the
+picture arrived after it became the bottom one, the layer showed it for
+the rest of its step and left at the next, and the third thread's CPU
+cost the frames what the layer saved (held carousel, two passes:
+9.9 / 8.2 frames a second against 10.1 / 10.4 on main). Not merged
+(branch `cbato1-prefetch-dropped`, local). It would pay only with a
+much cheaper upload: the decoder's own YCbCr planes kept for the layer
+(a JPEG is 4:2:0 already: the writes alone, about 14 ms for 1280x720),
+or a picture at the half-size frame's resolution; both are decisions
+(memory per picture, a softer picture under the motion).
+
+**Kept** (exact, the same pixels): the kept averages' transparent spans
+are not blended (the [backend notes](../porting/backend-native.md),
+"Kept box averages of still images"): `backfade.png`'s middle. On the
+board (main 6cea75c5 -> branch, held carousel, four runs each in two
+interleaved campaigns): work p50 77.0, 71.1, 76.3, 77.1 -> 66.5, 72.8,
+70.8, 81.7 ms (means 75.4 -> 73.0), 10 frames a second either way:
+within the runs' noise (12 to 14 frames each). carbon, carbon-2021,
+knulli and art-book-next unchanged (carousels at 30, 25 to 30, 26 to 31
+and 15 frames a second on both). The insn guard's `half/hypermax`:
+21,348,994 -> 20,918,318 (-2.0 %).
+
+**Verdict**: no worthwhile gain is in reach for this view without a
+decision. Its frame is two full-screen pictures cross-fading under
+still layers, about 30 ms of the 71 to 77 ms of work; the CPU path
+already draws them with the NEON kernels, and the FPGA's one layer
+cannot follow a picture that changes every 200 ms with uploads of 94 to
+197 ms. The options, each the owner's to weigh: keep a JPEG's decoded
+4:2:0 planes beside its texture for the layer (memory: 1.38 MB per
+1280x720 system picture while it is loaded; the upload then the writes
+alone); upload the outgoing picture at the half-size frame's resolution
+(a softer picture under the motion, about half the work); or a second
+picture layer in the menu core (RTL), so that both systems' pictures
+cross-fade in hardware. A preload of the `over`
+kernel's source (the averages stream from memory) cost 1 % more
+instructions on `menu/carbon` and showed no gain on the board: dropped.
+`centerfade.png` is cheap (1.3 ms of work): its rows are not of one
+value (dithered), so the flat layers cannot take it anyway.
+
 ## Step 1h: art-book-next's carousel (2026-12-05)
 
 art-book-next's held carousel stayed at 15 frames a second through the

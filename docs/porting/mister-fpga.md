@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T07:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T14:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -982,6 +982,18 @@ the video layer for videos again.
   (`prepare_background`: made, not shown); its upload converts one
   period of the tile's rows and copies the others (the writes only,
   about 35 ms for 1952x1112, against 750 ms on the board's third run).
+  The conversion computes each pixel's luma alone (`luma`: the chroma
+  is the 2x2 average's), the same values as before.
+* **A held cross-fade is not taken** (2026-12-05, the [background layer
+  study](../research/mister-fpga-background-layer.md), "Step 1i"):
+  carbon-batocera's default system view cross-fades two systems'
+  pictures in every frame of a held carousel, a new one every 200 ms.
+  Uploading the incoming picture ahead, so that the layer shows it once
+  it is the outgoing one, was tried on the board: an upload took 94 to
+  197 ms (47 to 100 ms of CPU) at the frames' priority, 125 to 240 ms at
+  nice 19, so each picture came late, the layer flapped on and off at
+  every step, and the carousel ran no faster (held 9 to 10 frames a
+  second either way). Not merged.
 * **Tiled backgrounds** (carbon's `carbon_fiber.png`, 32x32 repeated
   over the screen, drawn one texel per pixel): the quad carries a
   `Tile` (the picture's size, one tile wider and taller than what the

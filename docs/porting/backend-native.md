@@ -2238,7 +2238,17 @@ instructions an overlay). Code: `software/box_cache.rs`, its call in
   texels as before; then the row is tinted and blended by the same calls
   as the other rows. A row of one run that is neither tinted nor written
   straight into the frame (an overlay) is blended from the averages
-  directly (`over` over 960 sources: no copy). Rows off the weight 128
+  directly (`over` over 960 sources: no copy; tinted, through the row
+  buffer), except where they are transparent: the averages keep each
+  row's spans of whole groups of eight transparent averages (alpha 0,
+  found once when they are computed: `clear_spans`, at most an eighth of
+  their bytes, beside the cap), and the row blends only the rest
+  (`AveragesRow::drawn`): a transparent source blended source-over leaves
+  the pixel as it is, tinted or not (`over_span` skips it), so the pixels
+  are the same. carbon-batocera's `backfade.png` (1920x1080 over its
+  system view, its middle transparent: 1,017,275 of its 2,073,600
+  texels) is half skipped; Hypermax-Plus-PixN's overlays too (insn guard
+  `half/hypermax` 21,348,994 to 20,918,318, -2.0 %). Rows off the weight 128
   (an image a quarter pixel off) and quads the box filter does not take
   are drawn as before.
 - **The key.** The texture's `Texture::id` (no other texture of the
