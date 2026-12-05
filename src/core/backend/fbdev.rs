@@ -1155,6 +1155,20 @@ mod device {
             compositor::prepare_background(quad);
         }
 
+        /// In the background layer and layer 2 ([`compositor::show_pair`]).
+        fn show_pair(
+            &mut self,
+            lower: &crate::core::renderer::BackgroundQuad<'_>,
+            upper: &crate::core::renderer::BackgroundQuad<'_>,
+        ) -> bool {
+            compositor::show_pair(lower, upper)
+        }
+
+        /// [`compositor::picture_at_rest`].
+        fn picture_at_rest(&mut self, quad: Option<&crate::core::renderer::BackgroundQuad<'_>>) {
+            compositor::picture_at_rest(quad);
+        }
+
         /// With two pages, the screen the whole framebuffer and the video
         /// layer free ([`compositor::page_possible`]).
         fn page_layer(&self) -> bool {

@@ -205,6 +205,23 @@ pub trait Surface {
         let _ = quad;
     }
 
+    /// Shows two large pictures in two layers under this frame, `lower`
+    /// then `upper` over it (MiSTer's menu core from ABI 1.7: a cross-fade
+    /// or a slide, see `background`); the frame, drawn without them, keeps
+    /// each pixel's alpha. False when it cannot: their pictures were not
+    /// uploaded ahead (none is uploaded for this). None by default.
+    fn show_pair(&mut self, lower: &BackgroundQuad<'_>, upper: &BackgroundQuad<'_>) -> bool {
+        let _ = (lower, upper);
+        false
+    }
+
+    /// The bottom image of a frame at rest (`None`: none the layer could
+    /// show): the pictures named ahead are uploaded once a frame at rest
+    /// draws one of them (MiSTer's menu core). Nothing by default.
+    fn picture_at_rest(&mut self, quad: Option<&BackgroundQuad<'_>>) {
+        let _ = quad;
+    }
+
     /// Whether the surface can show the page of a camera group under the
     /// frame now (MiSTer's menu core, see `page`): asked first, once per
     /// frame.

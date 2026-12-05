@@ -661,6 +661,22 @@ impl ImageComponent {
     /// most recently used texture). Its first draw still requests it
     /// (Batocera's `bind()`), and an image never shown keeps it queued when
     /// hidden (Batocera cancels only the loads of an image that showed).
+    /// Not in ES (MiSTer's menu core): what the renderer will draw of this
+    /// image, to upload it ahead as a picture: its file, the tint its quad
+    /// modulates it with (`0xRRGGBB`) and whether its texels' rows are
+    /// stored bottom first as drawn (not flipped vertically: ES flips an
+    /// image's rows at load). `None` for an image drawn otherwise than one
+    /// quad of one color from a file: tiled, mirrored horizontally, with a
+    /// color gradient, or no file (an image with effects draws a baked
+    /// texture, which names no file: never matched).
+    pub fn picture_file(&self) -> Option<(String, u32, bool)> {
+        let texture = self.texture.as_ref()?;
+        if self.flip_x || self.color_shift != self.color_shift_end || texture.is_tiled() {
+            return None;
+        }
+        Some((texture.file_path()?, self.color_shift >> 8, !self.flip_y))
+    }
+
     pub fn preload_texture(&self, queue: bool) {
         if let Some(texture) = &self.texture {
             if queue {

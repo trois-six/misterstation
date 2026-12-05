@@ -429,6 +429,9 @@ pub struct SystemView {
     /// The system whose extras stay shown until the transition ends (the
     /// old one, still drawn while it slides or fades out), -1 for none.
     extras_kept: i32,
+    /// Not in Batocera (MiSTer's menu core, ABI 1.7): the pictures of the
+    /// next steps were named to the core ([`Self::name_next_pictures`]).
+    pictures_named: bool,
     /// Set by the transition's finished callback: the extras of the
     /// systems not selected are hidden at the next update.
     extras_transition_done: Rc<Cell<bool>>,
@@ -481,6 +484,7 @@ impl SystemView {
             extras_slide: false,
             last_cursor: 0,
             extras_kept: -1,
+            pictures_named: false,
             extras_transition_done: Rc::new(Cell::new(false)),
             static_backgrounds: Vec::new(),
             fade_flags: Vec::new(),
@@ -745,6 +749,7 @@ impl SystemView {
                 .is_some_and(|e| e.data.activate_extras)
         {
             self.preload_extra_neighbours();
+            self.name_next_pictures();
         }
         for i in 0..self.list.entries.len() {
             if !self.list.entries[i].data.activate_extras || (i as i32 == kept && i != cursor) {
@@ -807,6 +812,62 @@ impl SystemView {
                 }
             }
         }
+    }
+
+    /// Not in Batocera (MiSTer's menu core, ABI 1.7, see
+    /// `mister::compositor::picture`): the pictures the next steps would
+    /// draw where the selected system's large picture is, nearest first,
+    /// both directions: each system's lowest visible image extra drawn over
+    /// half the screen or more. The core uploads them ahead only once a
+    /// frame at rest draws one of them as its bottom image, so that a
+    /// cross-fade or a slide of two of them is composed by its two picture
+    /// layers. Nothing without that core.
+    fn name_next_pictures(&mut self) {
+        use crate::app::mister::compositor::{self, MAX_PICTURES, PictureHint};
+        let Ok(n) = i32::try_from(self.list.entries.len()) else {
+            return;
+        };
+        if n == 0 || !compositor::pictures_possible() {
+            return;
+        }
+        #[allow(clippy::cast_precision_loss)] // (screen sizes)
+        let screen = renderer::get_screen_width() as f32 * renderer::get_screen_height() as f32;
+        let picture = |index: usize| -> Option<PictureHint> {
+            let data = &self.list.entries[index].data;
+            data.background_extras
+                .iter()
+                .zip(&data.extra_info)
+                .filter(|(_, info)| !info.is_static && info.kind == ExtraKind::Image)
+                .find_map(|(extra, _)| {
+                    let extra = extra.borrow();
+                    let size = extra.get_size();
+                    if !extra.is_visible() || size.x * size.y * 2.0 < screen {
+                        return None;
+                    }
+                    let image = extra.as_any().downcast_ref::<ImageComponent>()?;
+                    let (path, tint, flipped) = image.picture_file()?;
+                    Some(PictureHint {
+                        path,
+                        tint,
+                        flipped,
+                    })
+                })
+        };
+        let mut hints: Vec<PictureHint> = Vec::new();
+        let reach = i32::try_from(MAX_PICTURES / 2).unwrap_or(0).min(n / 2);
+        for distance in (0..=reach).flat_map(|d| [d, -d]) {
+            if hints.len() >= MAX_PICTURES {
+                break;
+            }
+            let index = usize::try_from((self.list.cursor + distance).rem_euclid(n)).unwrap_or(0);
+            if let Some(h) = picture(index)
+                && !hints.contains(&h)
+            {
+                hints.push(h);
+            }
+        }
+        compositor::name_pictures(&hints);
+        self.pictures_named = true;
     }
 
     /// Batocera's `loadExtras` for the `{random...}` image extras of the
@@ -2214,6 +2275,12 @@ impl IListComponent for SystemView {
     }
 
     fn on_cursor_changed(&mut self, state: CursorState) {
+        // MiSTer's menu core: the pictures named while at rest stop
+        // uploading (the next rest names them again)
+        if self.pictures_named {
+            self.pictures_named = false;
+            crate::app::mister::compositor::name_pictures(&[]);
+        }
         // Batocera (V14): the focused system's media folders are listed in
         // the background
         if let Some(entry) = self.list.entries.get(self.list.cursor as usize) {

@@ -193,6 +193,22 @@ pub struct Texture {
     /// Gives the texels of a released texture again (the file read and
     /// decoded again, the glyphs rendered again), for the CPU readers.
     restorer: RefCell<Option<Restorer>>,
+    /// The file these texels are the decode of, unchanged ([`picture_source`]
+    /// of its path; 0: none, or changed): MiSTer's menu core matches the
+    /// pictures it uploaded ahead from the files with it.
+    source: Cell<u64>,
+}
+
+/// The number naming a picture file's decode (`path`'s 64-bit FNV-1a,
+/// never 0): what a texture made from that file unchanged carries
+/// ([`Texture::source`]), and what MiSTer's menu core keys the pictures it
+/// uploads ahead with.
+#[must_use]
+pub fn picture_source(path: &str) -> u64 {
+    let h = path.bytes().fold(0xCBF2_9CE4_8422_2325_u64, |h, b| {
+        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3)
+    });
+    h.max(1)
 }
 
 /// Gives the texels of a released texture again, as [`Texture::new`]'s
@@ -364,6 +380,7 @@ impl Texture {
             pending: RefCell::new(Vec::new()),
             spare: RefCell::new(Vec::new()),
             restorer: RefCell::new(None),
+            source: Cell::new(0),
             alpha_runs: RefCell::new(None),
             runs_seen: Cell::new((0, 0)),
         };
@@ -393,6 +410,18 @@ impl Texture {
 
     pub fn version(&self) -> u32 {
         self.version.get()
+    }
+
+    /// The file these texels are the decode of, unchanged
+    /// ([`picture_source`]), or 0.
+    pub fn source(&self) -> u64 {
+        self.source.get()
+    }
+
+    /// Names the file these texels are the decode of, unchanged
+    /// ([`picture_source`] of its path).
+    pub fn set_source(&self, source: u64) {
+        self.source.set(source);
     }
 
     /// A number no other texture of the process has had or will have:
@@ -699,6 +728,8 @@ impl Texture {
             }
         }
         self.version.set(self.version.get().wrapping_add(1));
+        // (no longer a file's decode)
+        self.source.set(0);
         let changed = Rect::new(x as i32, y as i32, len as i32, rows as i32);
         self.dirty.set(self.dirty.get().union(&changed));
         self.clear_mips();
@@ -741,6 +772,7 @@ impl Texture {
             }
         };
         self.version.set(self.version.get().wrapping_add(1));
+        self.source.set(0);
         if rect.is_empty() {
             return;
         }
@@ -821,6 +853,7 @@ impl Texture {
             pending: RefCell::new(Vec::new()),
             spare: RefCell::new(Vec::new()),
             restorer: RefCell::new(None),
+            source: Cell::new(0),
             alpha_runs: RefCell::new(None),
             runs_seen: Cell::new((0, 0)),
         };

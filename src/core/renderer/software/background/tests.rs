@@ -20,6 +20,9 @@ const SCREEN: Rect = Rect::new(0, 0, W, H);
 /// A picture of the layer: its texture, tiling and color stack.
 type Picture = (u64, Option<crate::core::renderer::Tile>, Option<ColorStack>);
 
+/// A picture of a pair: its texture, quad, clip and opacity.
+type PairPart = (u64, [f32; 4], Rect, u8);
+
 /// What the surface was given.
 #[derive(Default)]
 struct Shown {
@@ -46,6 +49,11 @@ struct Shown {
     /// many were shown.
     half: Vec<u32>,
     halves: u32,
+    /// The pairs the two picture layers showed (ABI 1.7): each picture's
+    /// texture, quad, clip and opacity, the lower first.
+    pairs: Vec<[PairPart; 2]>,
+    /// The bottom images of the frames at rest given to the surface.
+    at_rest: Vec<Option<u64>>,
 }
 
 impl Shown {
@@ -84,6 +92,8 @@ struct Screen {
     /// A picture takes this many frames to upload, asked with `upload`
     /// (`None`: every picture is there).
     latency: Option<u32>,
+    /// It shows two pictures in two layers (ABI 1.7).
+    pairs: bool,
 }
 
 /// What a [`Screen`] shows besides the frame and the layer under it.
@@ -106,7 +116,14 @@ impl Screen {
             accept,
             layers: Layers::Frame,
             latency: None,
+            pairs: false,
         }
+    }
+
+    /// A surface that also shows two pictures in two layers (ABI 1.7).
+    fn with_pairs(mut self) -> Self {
+        self.pairs = true;
+        self
     }
 
     /// A surface whose pictures take `frames` frames to upload, one at a
@@ -186,6 +203,21 @@ impl Surface for Screen {
         if let Some(frames) = self.latency {
             s.picture((quad.texture.id(), quad.tile, quad.stack), true, frames);
         }
+    }
+
+    fn show_pair(&mut self, lower: &BackgroundQuad<'_>, upper: &BackgroundQuad<'_>) -> bool {
+        if self.pairs {
+            let one = |q: &BackgroundQuad<'_>| (q.texture.id(), q.rect, q.clip, q.alpha);
+            self.shown.borrow_mut().pairs.push([one(lower), one(upper)]);
+        }
+        self.pairs
+    }
+
+    fn picture_at_rest(&mut self, quad: Option<&BackgroundQuad<'_>>) {
+        self.shown
+            .borrow_mut()
+            .at_rest
+            .push(quad.map(|q| q.texture.id()));
     }
 
     fn show_background(&mut self, quad: &BackgroundQuad<'_>, upload: bool) -> bool {
@@ -2294,4 +2326,217 @@ fn probe_a_real_themes_system_view() {
     }
     TRACE.set(None);
     drop(renderer::deinit());
+}
+
+/// A cross-fade of two systems' pictures at step `t` of 8 (ABI 1.7's
+/// case): the outgoing picture `a` fading out, the incoming one `b` over
+/// it fading in and sliding in from the right, then a translucent fade
+/// and logos that move.
+fn crossfade(
+    a: &TextureRef,
+    b: &TextureRef,
+    fade: &TextureRef,
+    logos: &TextureRef,
+    t: i32,
+) -> DisplayList {
+    let (out_alpha, in_alpha) = (0xFE - 0x10 * t as u32, 0x10 * t as u32);
+    #[allow(clippy::cast_precision_loss)] // (a few pixels)
+    let x = (8 - t) as f32 * 1.5;
+    let flip = [0.0, 1.0, 1.0, 0.0];
+    let mut cmds = vec![
+        quad(
+            [0.0, 0.0, WF, HF],
+            flip,
+            0xFFFF_FF00 | out_alpha,
+            Some(a),
+            SCREEN,
+        ),
+        quad(
+            [x, 0.0, x + WF, HF],
+            flip,
+            0xFFFF_FF00 | in_alpha,
+            Some(b),
+            SCREEN,
+        ),
+        quad([0.0, 0.0, WF, HF], WHOLE, 0xFFFF_FFFF, Some(fade), SCREEN),
+    ];
+    #[allow(clippy::cast_precision_loss)] // (a few pixels)
+    let logos_at = -(t as f32) * 6.0;
+    cmds.push(quad(
+        [logos_at, 20.0, logos_at + 192.0, 44.0],
+        WHOLE,
+        0xFFFF_FFFF,
+        Some(logos),
+        SCREEN,
+    ));
+    DisplayList::from_cmds(&cmds)
+}
+
+#[test]
+fn a_cross_fade_goes_to_the_two_picture_layers_under_a_motion() {
+    let mut rng = Rng(0xBAC6_0170);
+    let a = texture(&mut rng, 64, 36, true, true);
+    let bt = texture(&mut rng, 64, 36, true, true);
+    let fade = texture(&mut rng, W as u32, H as u32, false, true);
+    let logos = texture(&mut rng, 80, 40, false, true);
+    let screen = Screen::new(true, true).with_half().with_pairs();
+    let mut b = backend(&screen);
+    let reference = Screen::new(false, false).with_half();
+    let mut with_bg = backend(&reference);
+    let alone = Screen::new(false, false).with_half();
+    let mut alone_bg = backend(&alone);
+    let (mut prev, mut rprev, mut uprev) =
+        (DisplayList::new(), DisplayList::new(), DisplayList::new());
+    let steps: Vec<i32> = [0, 0].into_iter().chain(1..=8).chain([8; 6]).collect();
+    let (mut paired, mut composed) = (0, 0);
+    for (i, &t) in steps.iter().enumerate() {
+        let list = crossfade(&a, &bt, &fade, &logos, t);
+        let before = screen.shown.borrow().pairs.len();
+        prev = frame(&mut b, &list, &prev, true);
+        with_bg.render_list(&list, &rprev, false);
+        rprev = list.copy();
+        let pair = screen.shown.borrow().pairs.len() > before;
+        // the two pictures alone, as the layers compose them, under a quad
+        // of nothing that moves (the motion's half-size frames too)
+        let mut cmds = Vec::new();
+        if pair {
+            cmds.extend(list.to_draw_cmds()[..2].iter().cloned());
+        }
+        #[allow(clippy::cast_precision_loss)] // (a few frames)
+        cmds.push(quad(
+            [i as f32, 0.0, i as f32 + WF, HF],
+            WHOLE,
+            0,
+            None,
+            SCREEN,
+        ));
+        let alone_list = DisplayList::from_cmds(&cmds);
+        alone_bg.render_list(&alone_list, &uprev, true);
+        uprev = alone_list;
+        if !pair {
+            continue;
+        }
+        paired += 1;
+        // both pictures left the frame
+        assert_eq!(prev.len(), list.len() - 1, "frame {i}");
+        assert!(prev.cmds()[0].verts.is_empty() || prev.len() == list.len() - 1);
+        {
+            let s = screen.shown.borrow();
+            let [lower, upper] = *s.pairs.last().unwrap();
+            assert_eq!(
+                (lower.0, upper.0),
+                (a.id(), bt.id()),
+                "frame {i}: the outgoing one under"
+            );
+            assert_eq!((lower.3, upper.3), (0xFE - 0x10 * t as u8, 0x10 * t as u8));
+        }
+        if b.half_frames_shown().1 && with_bg.half_frames_shown().1 {
+            let (over, alone_shown, with_shown) = (
+                screen.shown.borrow(),
+                alone.shown.borrow(),
+                reference.shown.borrow(),
+            );
+            let worst_diff = (0..over.half.len())
+                .map(|p| {
+                    worst(
+                        compose(over.half[p], alone_shown.half[p]),
+                        with_shown.half[p],
+                    )
+                })
+                .max()
+                .unwrap_or(0);
+            assert!(worst_diff <= 3, "frame {i}: worst difference {worst_diff}");
+            composed += 1;
+        }
+    }
+    assert!(paired >= 5, "{paired} frames over the two layers");
+    assert!(composed >= 4, "{composed} frames composed");
+    // the frames at rest gave their bottom image (the outgoing picture,
+    // then the incoming one once it is the bottom one)
+    assert!(screen.shown.borrow().at_rest.contains(&Some(a.id())));
+    // the frame that ends the motion is the full-size frame, exact
+    assert!(!b.half_frames_shown().1);
+    let still = crossfade(&a, &bt, &fade, &logos, 8);
+    let exact = crate::core::renderer::software::rasterize(&still, W, H);
+    assert!(b.frame() == exact.as_slice(), "the last frame");
+}
+
+#[test]
+fn a_slides_two_pictures_go_to_the_two_picture_layers() {
+    let mut rng = Rng(0xBAC6_0171);
+    let backgrounds: Vec<TextureRef> = (0..3)
+        .map(|_| texture(&mut rng, 64, 36, true, true))
+        .collect();
+    let fade = texture(&mut rng, W as u32, H as u32, false, true);
+    let logos = texture(&mut rng, 80, 40, false, true);
+    let screen = Screen::new(true, true).with_half().with_pairs();
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    let cams: Vec<i32> = [0, 0]
+        .into_iter()
+        .chain((1..=16).map(|i| i * 12))
+        .chain(std::iter::repeat_n(192, 8))
+        .collect();
+    for &cam in &cams {
+        let list = machines(&backgrounds, &fade, &logos, cam);
+        prev = frame(&mut b, &list, &prev, true);
+    }
+    let s = screen.shown.borrow();
+    assert!(
+        s.pairs.len() >= 8,
+        "{} frames over the two layers",
+        s.pairs.len()
+    );
+    for [lower, upper] in &s.pairs {
+        // two systems' pictures side by side
+        assert_ne!(lower.0, upper.0);
+        // (their clips out to whole half-size pixels: a column at the seam)
+        assert!(lower.2.intersect(&upper.2).w <= 2);
+    }
+    // the frame that ends the motion is the full-size frame, exact
+    let still = machines(&backgrounds, &fade, &logos, 192);
+    let exact = crate::core::renderer::software::rasterize(&still, W, H);
+    assert!(b.frame() == exact.as_slice(), "the last frame");
+}
+
+#[test]
+fn a_picture_over_other_commands_is_no_pair() {
+    let mut rng = Rng(0xBAC6_0172);
+    let a = texture(&mut rng, 64, 36, true, true);
+    let bt = texture(&mut rng, 64, 36, true, true);
+    let small = texture(&mut rng, 8, 8, true, true);
+    let list = DisplayList::from_cmds(&[
+        quad(
+            [0.0, 0.0, 4.0, 4.0],
+            WHOLE,
+            0xFFFF_FFFF,
+            Some(&small),
+            SCREEN,
+        ),
+        quad(
+            [0.0, 0.0, WF, HF],
+            WHOLE,
+            0xFFFF_FF80,
+            Some(&a),
+            Rect::new(4, 0, 92, 64),
+        ),
+        quad([0.0, 0.0, WF, HF], WHOLE, 0xFFFF_FF80, Some(&bt), SCREEN),
+    ]);
+    let c = candidate(&list, W, H).expect("a bottom image");
+    // the third command draws over the first one too
+    assert!(upper_of(&list, &c, W, H).is_err());
+    // a translucent picture over it
+    let alpha = texture(&mut rng, 64, 36, false, true);
+    let list = DisplayList::from_cmds(&[
+        quad([0.0, 0.0, WF, HF], WHOLE, 0xFFFF_FF80, Some(&a), SCREEN),
+        quad([0.0, 0.0, WF, HF], WHOLE, 0xFFFF_FF80, Some(&alpha), SCREEN),
+    ]);
+    let c = candidate(&list, W, H).expect("a bottom image");
+    assert!(upper_of(&list, &c, W, H).is_err());
+    let list = DisplayList::from_cmds(&[
+        quad([0.0, 0.0, WF, HF], WHOLE, 0xFFFF_FF80, Some(&a), SCREEN),
+        quad([0.0, 0.0, WF, HF], WHOLE, 0xFFFF_FF80, Some(&bt), SCREEN),
+    ]);
+    let c = candidate(&list, W, H).expect("a bottom image");
+    assert_eq!(upper_of(&list, &c, W, H).map(|u| u.parts[0]).ok(), Some(1));
 }

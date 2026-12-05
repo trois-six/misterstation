@@ -41,6 +41,7 @@
 pub mod abi;
 mod background;
 mod page;
+mod picture;
 mod sprite;
 mod video;
 
@@ -48,6 +49,9 @@ pub use background::{background_possible, prepare_background, show_background};
 pub use page::{
     drop_page, page_format, page_free, page_held, page_possible, page_slots, show_camera_page,
     upload_page, write_page_rows,
+};
+pub use picture::{
+    MAX_PICTURES, PictureHint, name_pictures, picture_at_rest, pictures_possible, show_pair,
 };
 pub use sprite::{
     SpriteWindow, drop_sprite_source, show_sprites, sprite_source_held, sprite_window,
@@ -211,6 +215,14 @@ impl Mem {
                 self.desc.write_u32_volatile(4 * i, v);
             }
         }
+        // ABI 1.7: layer 2's descriptor, read by the core with its flag
+        // only (never written for an older core)
+        if d.flags & abi::FLAG_LAYER2 != 0 {
+            let base = (abi::L2_ADDR - abi::DESC_ADDR) as usize;
+            for (i, &v) in d.pack_layer2().iter().enumerate() {
+                self.desc.write_u32_volatile(base + 4 * i, v);
+            }
+        }
         fence(Ordering::SeqCst);
         self.desc.write_u32_volatile(abi::OFF_SEQ, d.seq);
         fence(Ordering::SeqCst);
@@ -237,6 +249,8 @@ struct State {
     page: page::PageState,
     /// The sprite layer (ABI 1.6, stage C).
     sprites: sprite::SpriteState,
+    /// Two pictures in the background layer and layer 2 (ABI 1.7).
+    pics: picture::PicState,
     /// The framebuffer owner doubled the rows of `MiSTer_fb`'s mode: the
     /// display backend may map two UI pages ([`page_mode`]).
     two_pages: bool,
@@ -365,6 +379,7 @@ impl Compositor {
                 bg: background::BgState::default(),
                 page: page::PageState::default(),
                 sprites: sprite::SpriteState::default(),
+                pics: picture::PicState::default(),
                 two_pages: false,
                 pages: None,
                 ui_page: 0,
@@ -398,6 +413,7 @@ impl Compositor {
         video::table(st, &mut want);
         background::table(st, &mut want);
         page::table(st, &mut want);
+        picture::table(st, &mut want);
         sprite::table(st, &mut want);
         let unchanged = st
             .published

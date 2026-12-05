@@ -788,6 +788,18 @@ impl TextureResource {
         }
     }
 
+    /// The file the texture loads from (MiSTer's menu core names the
+    /// pictures it uploads ahead by it): `None` without one, or when the
+    /// manager no longer knows the texture.
+    pub fn file_path(&self) -> Option<String> {
+        let data = match &self.texture_data {
+            Some(data) => data.clone(),
+            None => with_manager(|m| m.peek(self.key))?,
+        };
+        let path = data.shared().path();
+        (!path.is_empty()).then_some(path)
+    }
+
     /// The identity the texture data manager knows this texture by.
     #[cfg(test)]
     pub fn key(&self) -> TextureKey {

@@ -67,6 +67,17 @@
 //! * The surface says whether it can show it ([`Surface::show_background`]:
 //!   the menu core with two UI pages, no video, its picture uploaded);
 //!   the first frames draw it as before while the picture is prepared.
+//! * **Two pictures** (ABI 1.7, [`upper_of`]): the picture drawn right
+//!   over the bottom image (a cross-fade's incoming picture, fading or
+//!   sliding in over the outgoing one), a single axis-aligned opaque quad
+//!   of one color over half the screen or more, where nothing but the
+//!   bottom image was drawn before it, goes to the core's second picture
+//!   layer with the bottom image in the first, under the frames of a
+//!   half-size motion, when both pictures were uploaded ahead
+//!   ([`Surface::show_pair`]): what the frame draws, whatever the theme
+//!   or view. A frame at rest gives its bottom image
+//!   ([`Surface::picture_at_rest`]): the view's next pictures are uploaded
+//!   once it is one of them.
 //! * **Never under a menu**: the window allows it for the view alone
 //!   ([`crate::core::renderer::allow_background_layer`]).
 //! * **Switches repaint everything** (the frame's alpha changes
@@ -218,6 +229,12 @@ pub(super) struct Background {
     bottom: Option<Bottom>,
     /// A capture draws the frame with its bottom image.
     capturing: bool,
+    /// The layers show two pictures this frame (ABI 1.7), and the frame
+    /// buffers hold a frame drawn without both.
+    pair: bool,
+    pair_drawn: bool,
+    /// The last pair shown: where both pictures were drawn.
+    pair_last: Option<(Pose, Pose)>,
 }
 
 /// How the layer shows the bottom image ([`Background::active`]).
@@ -841,6 +858,101 @@ fn candidate(list: &DisplayList, width: i32, height: i32) -> Option<Candidate<'_
     choose(list, width, height).ok()
 }
 
+/// The picture drawn right over the bottom image `c` of `list` (on a
+/// `width` x `height` screen), which the core's second picture layer shows
+/// over the first (ABI 1.7): a cross-fade's incoming picture. `c` is one
+/// picture (one part, not tiled, no color layers); the command right
+/// after it is a quad the layer could show ([`shape`]), not tiled, over
+/// half the screen or more, where no command before `c` drew: the two
+/// pictures are the bottom of their pixels, in that order, as the core
+/// composes its layers.
+fn upper_of<'a>(
+    list: &'a DisplayList,
+    c: &Candidate<'_>,
+    width: i32,
+    height: i32,
+) -> Result<Candidate<'a>, &'static str> {
+    if c.n != 1 || c.runs[0] != 1 || c.quad.tile.is_some() || c.quad.stack.is_some() {
+        return Err("the bottom image is not one picture");
+    }
+    let i = c.parts[0];
+    let cmds = list.cmds();
+    let cmd = cmds.get(i + 1).ok_or("nothing over the bottom image")?;
+    let s = shape(list, cmd)?;
+    if s.tiling.is_some() {
+        return Err("a tiled picture over the bottom image");
+    }
+    let covered = cover(list, cmd);
+    let on = covered.intersect(&Rect::new(0, 0, width, height));
+    if i64::from(on.w) * i64::from(on.h) * 2 < i64::from(width) * i64::from(height) {
+        return Err("a picture over less than half the screen");
+    }
+    if cmds[..i]
+        .iter()
+        .any(|o| !cover(list, o).intersect(&covered).is_empty())
+    {
+        return Err("a picture over other commands");
+    }
+    let (quad, tile) = s.quad(list, covered, width, height);
+    Ok(Candidate {
+        quad,
+        pose: s.pose(tile, None),
+        parts: [i + 1, 0, 0, 0],
+        runs: [1; MAX_PARTS],
+        n: 1,
+    })
+}
+
+/// Another bottom image of `list` beside the bottom image `c` (on a
+/// `width` x `height` screen), which the core's second picture layer
+/// shows with the first (ABI 1.7): a slide's other picture. `c` is one
+/// picture; the other is a quad the layer could show ([`shape`]) of
+/// another texture, not tiled, where no command before it drew (in one
+/// box, as [`choose`] looks), clear of `c`'s pixels; both together cover
+/// half the screen or more.
+fn beside_of<'a>(
+    list: &'a DisplayList,
+    c: &Candidate<'_>,
+    width: i32,
+    height: i32,
+) -> Result<Candidate<'a>, &'static str> {
+    if c.n != 1 || c.runs[0] != 1 || c.quad.tile.is_some() || c.quad.stack.is_some() {
+        return Err("the bottom image is not one picture");
+    }
+    let cmds = list.cmds();
+    let i = c.parts[0];
+    let screen = Rect::new(0, 0, width, height);
+    let area = |r: Rect| {
+        let r = r.intersect(&screen);
+        i64::from(r.w) * i64::from(r.h)
+    };
+    let first = cover(list, &cmds[i]);
+    let mut drawn = Rect::default();
+    for (k, cmd) in cmds.iter().enumerate() {
+        let covered = cover(list, cmd);
+        if k != i
+            && !covered.is_empty()
+            && drawn.intersect(&covered).is_empty()
+            && first.intersect(&covered).is_empty()
+            && (area(first) + area(covered)) * 2 >= i64::from(width) * i64::from(height)
+            && let Ok(s) = shape(list, cmd)
+            && s.tiling.is_none()
+            && !std::rc::Rc::ptr_eq(s.texture, c.quad.texture)
+        {
+            let (quad, tile) = s.quad(list, covered, width, height);
+            return Ok(Candidate {
+                quad,
+                pose: s.pose(tile, None),
+                parts: [k, 0, 0, 0],
+                runs: [1; MAX_PARTS],
+                n: 1,
+            });
+        }
+        drawn = drawn.union(&covered);
+    }
+    Err("no picture beside the bottom image")
+}
+
 /// A bottom image of the frame and its copies beside it ([`choose`]).
 #[derive(Clone, Copy)]
 struct Group {
@@ -1092,6 +1204,24 @@ fn bottom_of(list: &DisplayList, c: &Candidate<'_>) -> Bottom {
     Bottom { parts }
 }
 
+/// Command `i` of `list` added after the commands of `bottom` (a pair's
+/// upper picture, drawn back by a capture after the bottom image).
+fn add_part(bottom: &mut Bottom, list: &DisplayList, i: usize) {
+    let Some(slot) = bottom.parts.iter_mut().find(|p| p.is_none()) else {
+        return;
+    };
+    let cmd = &list.cmds()[i];
+    let v = list.verts(cmd);
+    *slot = Some(BottomPart {
+        verts: [v[0], v[1], v[2], v[3]],
+        clip: cmd.clip,
+        bounds: cmd.bounds,
+        texture: cmd.texture.clone(),
+        tex_version: cmd.tex_version,
+        smooth: cmd.smooth,
+    });
+}
+
 /// Logs the bottom image `c` moving to the layer (`on`; `moves`: because
 /// it moves, else under the frames of a motion) or leaving it.
 fn log_switch(c: &Candidate<'_>, on: bool, moves: bool) {
@@ -1145,35 +1275,99 @@ impl SoftwareBackend {
             .layout()
             .filter(|l| l.list.cmds().len() == list.cmds().len());
         let before = self.bg.last.and_then(|p| p.stack);
+        let (motion, steady) = self.motion.steady();
+        let halves = motion && self.surface.half_frames();
+        // (ABI 1.7: the picture over the bottom image, under a half-size
+        // motion)
+        let mut upper = None;
         let found = match layout {
             _ if !capable => Err("not allowed, screen effects or no layer"),
-            Some(l) => choose(&l.list, self.width, self.height)
-                .map(|c| c.inside(&l.viewport, list.frame_border(), self.width, self.height)),
-            None => choose(list, self.width, self.height),
+            Some(l) => choose(&l.list, self.width, self.height).map(|c| {
+                if halves {
+                    upper = upper_of(&l.list, &c, self.width, self.height)
+                        .or_else(|_| beside_of(&l.list, &c, self.width, self.height))
+                        .ok()
+                        .map(|u| {
+                            u.inside(&l.viewport, list.frame_border(), self.width, self.height)
+                        });
+                }
+                c.inside(&l.viewport, list.frame_border(), self.width, self.height)
+            }),
+            None => choose(list, self.width, self.height).inspect(|c| {
+                if halves {
+                    upper = upper_of(list, c, self.width, self.height)
+                        .or_else(|_| beside_of(list, c, self.width, self.height))
+                        .ok();
+                }
+            }),
         }
         .and_then(|c| c.on_screen(list, before.as_ref()));
         #[cfg(test)]
         if let Err(why) = &found {
             trace(|| format!("no candidate: {why}; {}", describe(list)));
         }
-        let (motion, steady) = self.motion.steady();
         if !motion {
             self.bg.marks.noted = false;
         }
+        self.bg.pair = false;
         let mut c = match found {
             Ok(c) => c,
             Err(why) => {
                 if self.bg.last.is_some() || self.bg.active {
                     self.bg.reset();
                 }
+                if capable && !motion {
+                    self.surface.picture_at_rest(None);
+                }
+                self.bg.pair_last = None;
                 self.note(motion && capable, why);
                 return 0;
             }
         };
-        if motion && self.surface.half_frames() {
+        if halves {
             c.quad.clip = on_halves(c.quad.clip, list, self.width, self.height);
         }
+        if !motion {
+            self.surface.picture_at_rest(Some(&c.quad));
+        }
         let t = self.bg.track(c.pose, motion, steady);
+        // two pictures in the core's two picture layers (ABI 1.7): the
+        // bottom image and the one right over it
+        if let Some(mut u) = upper {
+            u.quad.clip = on_halves(u.quad.clip, list, self.width, self.height);
+            if self.surface.show_pair(&c.quad, &u.quad) {
+                if !self.bg.active || !self.bg.pair_drawn {
+                    log::debug!(
+                        "Software renderer: two pictures move to the FPGA's layers ({}x{} and {}x{})",
+                        c.quad.texture.width(),
+                        c.quad.texture.height(),
+                        u.quad.texture.width(),
+                        u.quad.texture.height()
+                    );
+                }
+                // (the screen moves while either picture moves or fades)
+                let poses = Some((c.pose, u.pose));
+                let shifted = self.bg.pair_last != poses;
+                self.bg.pair_last = poses;
+                self.bg.active = true;
+                self.bg.pair = true;
+                self.bg.shown = Shown {
+                    moves: false,
+                    shifted,
+                };
+                let mut bottom = bottom_of(list, &c);
+                let j = u.parts[0];
+                add_part(&mut bottom, list, j);
+                self.bg.bottom = Some(bottom);
+                let i = c.parts[0];
+                for k in [i, j].into_iter().filter(|&k| k > 0) {
+                    list.blank(k);
+                }
+                // (a slide's other picture may be the first command)
+                return usize::from(i == 0 || j == 0);
+            }
+        }
+        self.bg.pair_last = None;
         // (a tiled picture is one for every system: at once)
         let tiled = c.quad.tile.is_some();
         let upload = self.bg.seen >= STAY || tiled;
@@ -1250,10 +1444,13 @@ impl SoftwareBackend {
     pub(super) fn background_frame(&mut self) -> bool {
         let keep = (self.bg.active || self.over_page()) && !self.bg.capturing;
         super::KEEP_ALPHA.set(keep);
-        if keep == self.bg.drawn {
+        // (one picture or two in the layers: other commands drawn)
+        let pair = self.bg.pair && keep;
+        if keep == self.bg.drawn && pair == self.bg.pair_drawn {
             return false;
         }
         self.bg.drawn = keep;
+        self.bg.pair_drawn = pair;
         // (what it kept was drawn over the other clear)
         self.layers = LayerCache::default();
         true

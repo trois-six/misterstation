@@ -527,7 +527,6 @@ impl TextureDataShared {
     }
 
     /// The path the texture loads from.
-    #[cfg(test)]
     pub(crate) fn path(&self) -> String {
         self.lock().path.clone()
     }
@@ -649,6 +648,17 @@ impl TextureData {
         // the footprint of a reduced texture is computed from the image's
         // size (see `reduce`)
         texture.set_reduction(inner.width as u32, inner.height as u32, inner.reduction);
+        // MiSTer's menu core: a file's decode kept whole (not reduced, not
+        // rescaled, not an SVG's raster) is named by its path, the key of
+        // the pictures uploaded ahead from the files
+        #[allow(clippy::cast_precision_loss)] // (image sizes)
+        let whole = inner.reduction == 0
+            && !inner.scalable
+            && inner.width as f32 == inner.source_width
+            && inner.height as f32 == inner.source_height;
+        if inner.reloadable && whole {
+            texture.set_source(renderer::picture_source(&inner.path));
+        }
         // A file's image is read again after an unload: a GPU backend
         // drops the RAM copy once uploaded, as Batocera's uploadAndBind
         // does (ES keeps mDataRGBA); a CPU reader gets it back from the
