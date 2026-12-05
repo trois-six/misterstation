@@ -1276,6 +1276,9 @@ impl SoftwareBackend {
             .filter(|l| l.list.cmds().len() == list.cmds().len());
         let before = self.bg.last.and_then(|p| p.stack);
         let (motion, steady) = self.motion.steady();
+        if motion && capable {
+            self.surface.picture_motion();
+        }
         let halves = motion && self.surface.half_frames();
         // (ABI 1.7: the picture over the bottom image, under a half-size
         // motion)
@@ -1366,6 +1369,7 @@ impl SoftwareBackend {
                 // (a slide's other picture may be the first command)
                 return usize::from(i == 0 || j == 0);
             }
+            self.note(motion, "two pictures not uploaded ahead");
         }
         self.bg.pair_last = None;
         // (a tiled picture is one for every system: at once)

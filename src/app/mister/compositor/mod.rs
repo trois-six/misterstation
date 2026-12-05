@@ -51,7 +51,8 @@ pub use page::{
     upload_page, write_page_rows,
 };
 pub use picture::{
-    MAX_PICTURES, PictureHint, name_pictures, picture_at_rest, pictures_possible, show_pair,
+    MAX_PICTURES, PictureHint, name_pictures, picture_at_rest, picture_motion, pictures_possible,
+    show_pair,
 };
 pub use sprite::{
     SpriteWindow, drop_sprite_source, show_sprites, sprite_source_held, sprite_window,

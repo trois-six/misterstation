@@ -1164,6 +1164,11 @@ mod device {
             compositor::show_pair(lower, upper)
         }
 
+        /// [`compositor::picture_motion`].
+        fn picture_motion(&mut self) {
+            compositor::picture_motion();
+        }
+
         /// [`compositor::picture_at_rest`].
         fn picture_at_rest(&mut self, quad: Option<&crate::core::renderer::BackgroundQuad<'_>>) {
             compositor::picture_at_rest(quad);

@@ -106,6 +106,13 @@ fn quad(texture: &TextureRef, alpha: u8, x: f32) -> BackgroundQuad<'_> {
     }
 }
 
+/// Frames at rest drawing `t` as their bottom image, enough to settle.
+fn rest(t: &TextureRef) {
+    for _ in 0..REST_FRAMES {
+        picture_at_rest(Some(&quad(t, 255, 0.0)));
+    }
+}
+
 fn hint(path: &str) -> PictureHint {
     PictureHint {
         path: path.to_owned(),
@@ -153,6 +160,7 @@ fn named_pictures_upload_only_once_a_frame_at_rest_draws_one() {
     picture_at_rest(Some(&quad(&other, 255, 0.0)));
     assert_eq!(settle(), 0, "an image the view did not name");
     let ta = texture_of(&a);
+    // (a frame at rest drawn after the naming)
     picture_at_rest(Some(&quad(&ta, 255, 0.0)));
     assert_eq!(settle(), 2, "both named pictures uploaded");
     // the slot holds the picture top row first, XRGB8888 little-endian
@@ -174,7 +182,7 @@ fn named_pictures_upload_only_once_a_frame_at_rest_draws_one() {
     // named again: nothing uploaded twice
     name_pictures(&[]);
     name_pictures(&[hint(&b), hint(&a)]);
-    picture_at_rest(Some(&quad(&ta, 255, 0.0)));
+    rest(&ta);
     assert_eq!(settle(), 2);
     super::super::release();
 }
@@ -190,7 +198,7 @@ fn a_pair_shows_in_the_background_layer_and_layer_2() {
     // not uploaded: the frame keeps them
     assert!(!show_pair(&quad(&ta, 0x77, 0.0), &quad(&tb, 0x87, 12.0)));
     name_pictures(&[hint(&a), hint(&b)]);
-    picture_at_rest(Some(&quad(&ta, 255, 0.0)));
+    rest(&ta);
     assert_eq!(settle(), 2);
     assert!(show_pair(&quad(&ta, 0x77, 0.0), &quad(&tb, 0x87, 12.0)));
     super::super::frame_end();
@@ -241,7 +249,7 @@ fn a_core_before_abi_1_7_takes_no_picture() {
     let a = png(dir.path(), "a.png", 8, 8, |_, _| [5, 5, 5]);
     let ta = texture_of(&a);
     name_pictures(&[hint(&a)]);
-    picture_at_rest(Some(&quad(&ta, 255, 0.0)));
+    rest(&ta);
     assert_eq!(settle(), 0);
     assert!(!show_pair(&quad(&ta, 0x77, 0.0), &quad(&ta, 0x87, 0.0)));
     super::super::frame_end();
@@ -270,7 +278,7 @@ fn pictures_with_alpha_are_not_made() {
     let path = path.to_str().unwrap().to_owned();
     let t = texture_of(&path);
     name_pictures(&[hint(&path)]);
-    picture_at_rest(Some(&quad(&t, 255, 0.0)));
+    rest(&t);
     assert_eq!(settle(), 0);
     assert_eq!(lock(&current().unwrap().state).pics.failed.len(), 1);
     super::super::release();

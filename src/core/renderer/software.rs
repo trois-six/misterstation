@@ -222,6 +222,10 @@ pub trait Surface {
         let _ = quad;
     }
 
+    /// A frame of a motion is drawn: what uploads ahead waits for the
+    /// screen to be still (MiSTer's menu core). Nothing by default.
+    fn picture_motion(&mut self) {}
+
     /// Whether the surface can show the page of a camera group under the
     /// frame now (MiSTer's menu core, see `page`): asked first, once per
     /// frame.

@@ -39,7 +39,7 @@
 //! confirms a named picture on a core of ABI 1.7; without the core, one
 //! thread-local read per call.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -62,6 +62,52 @@ pub const MAX_PICTURES: usize = SLOTS - 1;
 /// The most bytes a pair may read a 1080p line on average from the core's
 /// second port (80 % of its 12,630).
 const PORT_BUDGET: f64 = 10_100.0;
+/// Frames at rest in a row, drawn after the pictures were named, drawing a
+/// named picture as their bottom image before the uploads start (a still
+/// screen draws no frame: the one that ends the motion is enough).
+const REST_FRAMES: u32 = 1;
+/// How long the screen must have been still (no frame of a motion) before
+/// the upload thread reads or writes: it waits while the view moves, so
+/// that its decodes and writes never take the motion's CPU or memory time.
+const QUIET_MS: u64 = 400;
+/// While it waits, how often it looks.
+const QUIET_STEP: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// The last frame of a motion, in milliseconds from [`epoch`]
+/// ([`picture_motion`]).
+static LAST_MOTION_MS: AtomicU64 = AtomicU64::new(0);
+
+/// The process's own clock origin for [`LAST_MOTION_MS`].
+fn epoch() -> std::time::Instant {
+    static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    *EPOCH.get_or_init(std::time::Instant::now)
+}
+
+fn now_ms() -> u64 {
+    u64::try_from(epoch().elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
+/// A frame of a motion was drawn (the renderer, each such frame): the
+/// upload thread waits until the screen has been still [`QUIET_MS`]. One
+/// atomic store.
+pub fn picture_motion() {
+    LAST_MOTION_MS.store(now_ms(), Ordering::Release);
+}
+
+/// The upload thread waits until the screen has been still [`QUIET_MS`]
+/// (or until `cancel`): false when cancelled.
+fn wait_quiet(cancel: &AtomicBool) -> bool {
+    loop {
+        if cancel.load(Ordering::Acquire) {
+            return false;
+        }
+        if now_ms().saturating_sub(LAST_MOTION_MS.load(Ordering::Acquire)) >= QUIET_MS {
+            return true;
+        }
+        std::thread::sleep(QUIET_STEP);
+    }
+}
+
 /// The widest picture an RGB layer reads.
 const MAX_WIDTH: u32 = 2040;
 
@@ -147,6 +193,10 @@ pub(super) struct PicState {
     confirmed: bool,
     /// The bottom image of the last frame at rest.
     rest: Option<Named>,
+    /// Frames at rest in a row that drew `rest`.
+    rest_frames: u32,
+    /// The last pair refused for a picture not in a slot (logged once).
+    refused: Option<(Key, Key)>,
     /// Pictures that could not be made (not opaque, too large, no file).
     failed: Vec<Named>,
     worker: Option<Worker>,
@@ -166,6 +216,7 @@ impl PicState {
             w.slots.retain(|&s| s != slot);
             self.slots[slot] = key;
             if key.is_none() && !w.cancel.load(Ordering::Acquire) {
+                log::debug!("MiSTer compositor: a picture named ahead could not be made");
                 self.failed.push(named);
             }
         }
@@ -255,6 +306,9 @@ pub fn name_pictures(hints: &[PictureHint]) {
         return;
     }
     st.pics.named = hints.to_vec();
+    // (frames at rest from now on confirm it)
+    st.pics.rest = None;
+    st.pics.rest_frames = 0;
     st.pics.confirmed = false;
     if let Some(w) = &st.pics.worker {
         w.cancel.store(true, Ordering::Release);
@@ -270,7 +324,7 @@ pub fn picture_at_rest(quad: Option<&BackgroundQuad<'_>>) {
         return;
     };
     let mut st = lock(&c.state);
-    st.pics.rest = quad.and_then(|q| {
+    let rest = quad.and_then(|q| {
         let source = q.texture.source();
         (source != 0 && q.tile.is_none() && q.stack.is_none()).then_some(Named {
             source,
@@ -278,6 +332,12 @@ pub fn picture_at_rest(quad: Option<&BackgroundQuad<'_>>) {
             flipped: q.flipped,
         })
     });
+    st.pics.rest_frames = if rest.is_some() && rest == st.pics.rest {
+        st.pics.rest_frames.saturating_add(1)
+    } else {
+        1
+    };
+    st.pics.rest = rest;
     st.pics.reap();
     confirm(&c, &mut st);
 }
@@ -289,7 +349,7 @@ fn confirm(c: &Arc<Compositor>, st: &mut State) {
         return;
     }
     if !st.pics.confirmed {
-        let Some(rest) = st.pics.rest else {
+        let Some(rest) = st.pics.rest.filter(|_| st.pics.rest_frames >= REST_FRAMES) else {
             return;
         };
         if !st.pics.named.iter().any(|h| Named::of(h) == rest) {
@@ -338,6 +398,11 @@ fn confirm(c: &Arc<Compositor>, st: &mut State) {
     if jobs.is_empty() {
         return;
     }
+    log::debug!(
+        "MiSTer compositor: {} of {} named pictures to upload ahead",
+        jobs.len(),
+        wanted.len()
+    );
     let cancel = Arc::new(AtomicBool::new(false));
     let done: Reports = Arc::new(Mutex::new(Vec::new()));
     let slots = jobs.iter().map(|j| j.slot).collect();
@@ -397,6 +462,9 @@ fn stride(width: u32) -> u32 {
 /// the texture loader does, opaque only, tinted, its rows top first into
 /// the slot. `None` when it cannot be made or `cancel` stopped it.
 fn upload(comp: &Compositor, job: &Job, cancel: &AtomicBool) -> Option<Key> {
+    if !wait_quiet(cancel) {
+        return None;
+    }
     let data = crate::core::resources::resource_manager::get_file_data(&job.path);
     let (rgba, w, h) = crate::core::image_io::load_from_memory_rgba32(data.as_slice());
     drop(data);
@@ -421,7 +489,7 @@ fn upload(comp: &Compositor, job: &Job, cancel: &AtomicBool) -> Option<Key> {
     let tint = job.named.tint.to_le_bytes().map(u32::from);
     let mut row = vec![0u8; stride(width) as usize];
     for r in 0..h {
-        if r % 16 == 0 && cancel.load(Ordering::Acquire) {
+        if r % 16 == 0 && !wait_quiet(cancel) {
             return None;
         }
         let src = if job.named.flipped { h - 1 - r } else { r };
@@ -487,6 +555,26 @@ pub fn show_pair(lower: &BackgroundQuad<'_>, upper: &BackgroundQuad<'_>) -> bool
     }
     st.pics.reap();
     let (Some(sl), Some(su)) = (st.pics.find(&kl), st.pics.find(&ku)) else {
+        if st.pics.refused != Some((kl, ku)) {
+            st.pics.refused = Some((kl, ku));
+            log::debug!(
+                "MiSTer compositor: two pictures ({}x{} and {}x{}) not uploaded ahead ({} and {})",
+                kl.width,
+                kl.height,
+                ku.width,
+                ku.height,
+                if st.pics.find(&kl).is_some() {
+                    "in a slot"
+                } else {
+                    "missing"
+                },
+                if st.pics.find(&ku).is_some() {
+                    "in a slot"
+                } else {
+                    "missing"
+                },
+            );
+        }
         return false;
     };
     // the second port's bytes a line, on average: each picture's rows

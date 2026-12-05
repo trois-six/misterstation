@@ -670,6 +670,8 @@ impl ImageComponent {
     /// color gradient, or no file (an image with effects draws a baked
     /// texture, which names no file: never matched).
     pub fn picture_file(&self) -> Option<(String, u32, bool)> {
+        // (`target_size`: what the theme sizes it to, before its texture
+        // loaded)
         let texture = self.texture.as_ref()?;
         if self.flip_x || self.color_shift != self.color_shift_end || texture.is_tiled() {
             return None;

@@ -749,7 +749,6 @@ impl SystemView {
                 .is_some_and(|e| e.data.activate_extras)
         {
             self.preload_extra_neighbours();
-            self.name_next_pictures();
         }
         for i in 0..self.list.entries.len() {
             if !self.list.entries[i].data.activate_extras || (i as i32 == kept && i != cursor) {
@@ -818,8 +817,9 @@ impl SystemView {
     /// `mister::compositor::picture`): the pictures the next steps would
     /// draw where the selected system's large picture is, nearest first,
     /// both directions: each system's lowest visible image extra drawn over
-    /// half the screen or more. The core uploads them ahead only once a
-    /// frame at rest draws one of them as its bottom image, so that a
+    /// half the screen or more, when the view shows and when a transition
+    /// ends (at rest). The core uploads them ahead only once a frame at
+    /// rest drawn after that draws one of them as its bottom image, so that a
     /// cross-fade or a slide of two of them is composed by its two picture
     /// layers. Nothing without that core.
     fn name_next_pictures(&mut self) {
@@ -840,11 +840,14 @@ impl SystemView {
                 .filter(|(_, info)| !info.is_static && info.kind == ExtraKind::Image)
                 .find_map(|(extra, _)| {
                     let extra = extra.borrow();
-                    let size = extra.get_size();
-                    if !extra.is_visible() || size.x * size.y * 2.0 < screen {
+                    let image = extra.as_any().downcast_ref::<ImageComponent>()?;
+                    // (its size, or the theme's before its texture loaded)
+                    let (size, target) = (extra.get_size(), image.target_size());
+                    if !extra.is_visible()
+                        || size.x.max(target.x) * size.y.max(target.y) * 2.0 < screen
+                    {
                         return None;
                     }
-                    let image = extra.as_any().downcast_ref::<ImageComponent>()?;
                     let (path, tint, flipped) = image.picture_file()?;
                     Some(PictureHint {
                         path,
@@ -866,6 +869,11 @@ impl SystemView {
                 hints.push(h);
             }
         }
+        log::debug!(
+            "System view: {} pictures named for the next steps ({} systems)",
+            hints.len(),
+            n
+        );
         compositor::name_pictures(&hints);
         self.pictures_named = true;
     }
@@ -2514,6 +2522,9 @@ impl GuiComponent for SystemView {
         self.extras_slide = style == "slide";
         // Batocera: the selected system's extras start their storyboards
         self.activate_extras(false);
+        // MiSTer's menu core: the pictures of the next steps, the view at
+        // rest
+        self.name_next_pictures();
         for background in &self.static_backgrounds {
             background.borrow_mut().on_show();
         }
@@ -2760,6 +2771,9 @@ impl GuiComponent for SystemView {
         // Batocera: the transition ended, the old system's extras hide
         if self.extras_transition_done.take() {
             self.hide_unselected_extras();
+            // MiSTer's menu core: at rest again, the pictures of the next
+            // steps
+            self.name_next_pictures();
         }
         self.base.update_children(delta_time);
     }
