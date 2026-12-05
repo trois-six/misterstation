@@ -2513,6 +2513,152 @@ fn bench_half_batocera_static() {
     bench_slide_over(&lists, false, true, None, (layer, false));
 }
 
+/// The textures of [`knulli_carousel`]: `white.png` (24x24 of one texel
+/// value, not white) and two logos (1728 pixels wide, with alpha).
+struct KnulliTextures {
+    white: TextureRef,
+    logos: [TextureRef; 2],
+}
+
+impl KnulliTextures {
+    fn new() -> Self {
+        let bytes: Vec<u8> = std::iter::repeat_n([0xFF, 0xF1, 0xE8, 0xFF], 24 * 24)
+            .flatten()
+            .collect();
+        Self {
+            white: Texture::new(TextureType::Rgba, true, false, 24, 24, Some(&bytes)),
+            logos: [
+                random_texture(0x4B_0001, (1728, 324), false),
+                random_texture(0x4B_0002, (1728, 274), false),
+            ],
+        }
+    }
+}
+
+/// A quad of `tex` over `pos` with its own corner colors (`0xRRGGBBAA`:
+/// top-left, bottom-left, top-right, bottom-right), as ES's images.
+fn cornered(tex: &TextureRef, [x, y, x1, y1]: [f32; 4], c: [u32; 4], clip: Rect) -> DrawCmd {
+    let v = |px: f32, py: f32, u: f32, t: f32, col: u32| {
+        Vertex::new(Vec2::new(px, py), Vec2::new(u, t), col)
+    };
+    bounded(
+        vec![
+            v(x, y, 0.0, 1.0, c[0]),
+            v(x, y1, 0.0, 0.0, c[1]),
+            v(x1, y, 1.0, 1.0, c[2]),
+            v(x1, y1, 1.0, 0.0, c[3]),
+        ],
+        clip,
+        Some(tex),
+    )
+}
+
+/// knulli's system view at 1920x1080 while the carousel scrolls, its
+/// camera at `cam` thousandths of a system, with Batocera's rendering:
+/// for each of the two systems on screen (`render_extras_batocera`: the
+/// leaving one over the screen, the entering one from its first pixel),
+/// translated with it, its background's four full-screen quads of
+/// `white.png` (`hide` in the base color, the half-screen `colorTop` and
+/// `colorBottom` gradients of the main color, the smooth `colorMask`
+/// from the base color to the main one across); the carousel's
+/// transparent rectangle; each system's logo (1728 pixels wide, scaled
+/// 1.0, smooth) and its reflection, sliding with it. `layer`: the larger
+/// system's background shown by the FPGA's layer (left out of the frame,
+/// as `background` drops and blanks it). The help bar and the clock are
+/// not drawn.
+fn knulli_carousel(textures: &KnulliTextures, cam: i16, layer: bool) -> DisplayList {
+    let screen = Rect::new(0, 0, 1920, 1080);
+    let mut cmds = Vec::new();
+    let cam = i32::from(cam);
+    let first = cam.div_euclid(1000);
+    let left_width = (first + 1) * 1000 - cam;
+    let larger = if left_width * 2 >= 1000 {
+        first
+    } else {
+        first + 1
+    };
+    let (main0, main13, base7f) = (0x4E97_D100, 0x4E97_D113, 0x1212_127F);
+    for i in [first, first + 1] {
+        let at = (i * 1000 - cam) * 1920;
+        let x = thousandths(at);
+        let part = if i == first {
+            screen
+        } else {
+            Rect::new(at.div_euclid(1000) + 1, 0, 1920, 1080).intersect(&screen)
+        };
+        if layer && i == larger {
+            continue;
+        }
+        let white = &textures.white;
+        cmds.push(cornered(
+            white,
+            [x, 0.0, x + 1920.0, 1080.0],
+            [0x1212_12FF; 4],
+            part,
+        ));
+        cmds.push(cornered(
+            white,
+            [x, 0.0, x + 1920.0, 540.0],
+            [main0, main13, main0, main13],
+            part,
+        ));
+        cmds.push(cornered(
+            white,
+            [x, 540.0, x + 1920.0, 1080.0],
+            [main13, main0, main13, main0],
+            part,
+        ));
+        let mut mask = cornered(
+            white,
+            [x, 0.0, x + 1920.0, 1080.0],
+            [base7f, base7f, main0, main0],
+            part,
+        );
+        mask.smooth = true;
+        cmds.push(mask);
+    }
+    cmds.push(solid(0.0, 0.0, 1920.0, 1080.0, 0, screen));
+    for i in [first, first + 1] {
+        let tex = &textures.logos[i.rem_euclid(2) as usize];
+        let h = f32::from(u16::try_from(tex.height()).expect("a texture size"));
+        let x = thousandths((i * 1000 - cam) * 1920) + 96.0;
+        let y = 540.0 - h / 2.0;
+        cmds.push(smooth_image(
+            tex,
+            [x, y, x + 1728.0, y + h],
+            0xFFFF_FFFF,
+            screen,
+        ));
+        let mut reflection = smooth_image(
+            tex,
+            [x, y + h, x + 1728.0, y + 2.0 * h],
+            0xFFFF_FF0C,
+            screen,
+        );
+        for v in &mut reflection.verts {
+            v.tex.y = 1.0 - v.tex.y;
+        }
+        cmds.push(reflection);
+    }
+    DisplayList::from_cmds(&cmds)
+}
+
+/// knulli's carousel sliding ([`CARBON_CAMS`], [`knulli_carousel`]): for
+/// instruction counts under qemu (insn guard keys `half/knulli slide` and,
+/// with `BENCH_BACKGROUND=1`, the larger system's background stack in the
+/// FPGA's layer, `half/knulli slide, layer`).
+#[test]
+#[ignore = "benchmark"]
+fn bench_half_knulli_slide() {
+    let layer = std::env::var_os("BENCH_BACKGROUND").is_some();
+    let textures = KnulliTextures::new();
+    let lists: Vec<DisplayList> = std::iter::once(3000)
+        .chain(CARBON_CAMS)
+        .map(|cam| knulli_carousel(&textures, cam, layer))
+        .collect();
+    bench_slide_over(&lists, false, true, None, (layer, layer));
+}
+
 /// art-book-next's system view at 1920x1080 while its carousel scrolls,
 /// its camera at `cam` thousandths of a strip, with Batocera's rendering:
 /// seven 454x1080 opaque strips drawn 502 pixels wide (1.8 texels per

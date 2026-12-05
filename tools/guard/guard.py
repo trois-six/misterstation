@@ -94,6 +94,8 @@ BENCHES = [
     ("half/batocera slide, layer", "bench_half_batocera_slide_layer", {}),
     ("half/batocera static", "bench_half_batocera_static", {}),
     ("half/batocera static, layer", "bench_half_batocera_static", {"BENCH_BACKGROUND": "1"}),
+    ("half/knulli slide", "bench_half_knulli_slide", {}),
+    ("half/knulli slide, layer", "bench_half_knulli_slide", {"BENCH_BACKGROUND": "1"}),
     ("half/art-book slide", "bench_half_art_book_slide", {}),
     ("half/hypermax", "bench_half_hypermax", {}),
     ("motion/batocera native", "bench_motion_batocera_slide", {"BENCH_RUNG": "native"}),
