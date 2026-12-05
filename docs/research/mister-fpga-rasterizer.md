@@ -1,0 +1,650 @@
+---
+type: Research Report
+title: "A textured-quad rasterizer in the MiSTer's FPGA"
+description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype."
+tags: [research, mister, fpga, rasterizer, gpu, renderer, bandwidth, de10-nano, compositor, abi, exactness]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T20:00:00Z }
+sources:
+  - { id: m4k, resource: "https://github.com/the-parts-bin/m4k-system/tree/670ce957efb521dcc629829756a063d25cea0bad", title: "m4k-system (Apache-2.0): README and rtl/raster.v, a Tang Nano 4K rasterizer (edge and span steppers, bilinear, blending, double line buffers)" }
+  - { id: layers, resource: mister-fpga-layered-composition.md, title: "A layered composition in the MiSTer's FPGA (the census of 24 themes, per-scanline budgets, the CPU's price of FPGA reads, the Voodoo FPGA and blitter arguments)" }
+  - { id: bgl, resource: mister-fpga-background-layer.md, title: "A background layer composed by the MiSTer's FPGA (step 0: the renderer slowed by 3.7 % per 100 MB/s of FPGA reads; steps 1b to 1i)" }
+  - { id: study, resource: mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano (the CPU's fill and read rates, the blitter not planned)" }
+  - { id: decisions, resource: decisions.md, title: "Owner's decisions (FPGA composition may differ by its filtering and rounding, 2026-11-27; quality while the screen moves, 2026-11-29 and 2026-12-05)" }
+  - { id: fpga-notes, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes (two UI pages, uploads through /dev/mem at 98 MB/s, half-size motion frames, costs)" }
+  - { id: backend-notes, resource: ../porting/backend-native.md, title: "Native platform backend notes (the quality ladder, GL_LINEAR with NEON, bands, layer cache)" }
+  - { id: sw, resource: ../../src/core/renderer/software.rs, title: "The software renderer (mul255, lerp_texel, bilinear, blend_k, Quad::u_linear and v_linear, lerp_col, the band repaint)" }
+  - { id: affine, resource: ../../src/core/renderer/software/triangle/affine.rs, title: "The software renderer's affine stepping of turned textured quads (32.32 fixed point from an f64 row start)" }
+  - { id: census, resource: ../../tools/layer-census/layer_census.py, title: "The layer census (display lists of every presented frame, PC, 1920x1080)" }
+  - { id: board, resource: "board campaign notes of 2026-12-04 and 2026-12-05 (not published: runs m35, m37, abn-abn1f, cb-main6c and the dumps cb-dump-1, abn-dump-klist, m33-knulli-dump)", title: "Board frame logs and per-command dumps of the half-size motion frames (DE10-Nano, 1.6 core)" }
+  - { id: design, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/design.md", title: "MiSTerStation menu core: design (clocks, ports, the 853 MB/s cap, ABI 1.6 build: resources and timing; private repository)" }
+  - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository)" }
+  - { id: layer2, resource: "https://github.com/trois-six/misterstation-menu/tree/7c3c697", title: "MiSTerStation menu core, branch layer2: a second picture layer (ABI 1.7, in progress; private repository)" }
+  - { id: sysmem, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/sys/sysmem.sv", title: "MiSTerStation menu core: sys/sysmem.sv (the f2sdram ports; ram2 has write signals the core does not use)" }
+  - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/shmem.cpp", title: "Main_MiSTer shmem.cpp and video.cpp (/dev/mem mappings of 0x20000000 - 0x3FFFFFFF, FB_ADDR)" }
+  - { id: cv, resource: "https://www.intel.com/content/www/us/en/docs/programmable/683375/", title: "Intel Cyclone V device handbook (M10K blocks, variable-precision DSP blocks: three 9x9 multipliers per block)" }
+---
+
+# A textured-quad rasterizer in the MiSTer's FPGA
+
+> Part of the [research notes](index.md). Status: feasibility study
+> (owner's request of 2026-12-05); no RTL written. It follows the
+> [layered composition study](mister-fpga-layered-composition.md)[^layers],
+> which composes views at scanout and set a rendering GPU aside, and the
+> [background layer study](mister-fpga-background-layer.md)[^bgl], whose
+> steps 1b to 1i moved theme-specific element classes into FPGA layers.
+> The question here is the generic one: can the menu core **draw** what
+> the software renderer draws, quad by quad, into the UI page, so that the
+> CPU only builds the list?
+
+## Recommendation, in short
+
+* **Go for a prototype (P0), with conditions to go further.** The
+  layered study set a GPU aside because a GPU blends in DDR; a
+  rasterizer that blends on chip does not, and its numbers are good:
+  * **Workload** (section 1): a half-size motion frame is 20 to 40 quads
+    and 1 to 2 M layer-pixels; the CPU spends 23 to 106 ms of work on it
+    today (pixel loops of 37 to 177 ms over two threads), a rasterizer
+    at one pixel a clock and 133 MHz 8 to 18 ms. It would take **90 to
+    98 % of a motion frame's CPU time**; layout, text shaping, the list
+    and its translation, decode and uploads stay on the CPU.
+  * **Bandwidth** (section 2): drawn into a **band buffer on chip**
+    (two copies of 960x16 pixels, 120 M10K) and written once, a frame
+    costs its texels plus one write: 3 to 22 MB at 960x540 (90 to
+    650 MB/s at 30 fps, half that with the 2x2 levels of minified
+    images already approved for motion), 10 to 38 MB at 1920x1080.
+    Blending in DDR would cost 0.8 to 1.7 GB/s more at 1080p: that is
+    the Voodoo objection, and the band removes it.
+  * **Resources** (section 3): about 3,700 ALMs, 160 to 180 M10K and
+    8 to 9 DSP blocks at one pixel a clock: it fits 1.6 (19 DSP, 276 M10K
+    free) but **not the DSP budget after layer 2** (about 3 free): its
+    multipliers then go to ALMs (about 1,300 more) or to `ascal`'s unused
+    filters. `clk_mem` (133.33 MHz) is the clock; placement at high M10K
+    and DSP use is the timing risk.
+  * **Exactness** (section 5): every float in the software renderer is
+    per row or per column of a quad; with the CPU sending those values
+    as tables, **every axis-aligned path (solids, nearest, `GL_LINEAR`,
+    glyphs, gradients, all blend factors) is bit-exact**, and the affine
+    turned quads too with a tile cache. Still frames can follow motion
+    frames, once a CRC comparison proves it on the sweep.
+* **What it would change**: at 960x540 every theme measured reaches
+  30 fps on its carousel with the CPU nearly idle (carbon-batocera from
+  about 10 today, art-book-next from about 17, Hypermax-Plus-PixN from
+  9 to 12; its turned quads from P3 on); at native
+  1920x1080 with two pixels a clock, five of the seven reach 30 fps
+  (Hypermax-Plus-PixN and Alekfull-ARTFLIX stay bandwidth-bound at 20 to
+  23 fps). The half-size and nearest rungs of the quality ladder[^backend-notes] become
+  fallbacks, not the rule.
+* **It supersedes element-class layers** (section 6): the sprite layer,
+  layer 2's cross-fade, the background promotions and the planned affine
+  sprites (stage D) each solve one class of element; the rasterizer
+  draws the frame. The video layer stays.
+* **Conditions after P0**: at least 100 M pixels a second measured on
+  blended bilinear quads, a carbon-batocera-like synthetic frame in under
+  20 ms, no scanout underrun, the renderer's slowdown while drawing
+  measured; the owner's choice on layer 2 and the DSP blocks; the upload
+  path (98 MB/s through `/dev/mem` is enough to start).
+
+# 1. Workload (question 1)
+
+## Method
+
+* **Board, half-size motion frames** (960x540 drawn, shown 2x, the
+  Sinden border shown): the frame logs of the held system carousel on the
+  1.6 core, main of 2026-12-05 (runs `abn-abn1f` and `cb-main6c`, two
+  passes; Hypermax-Plus-PixN and Alekfull-ARTFLIX from `m37`), medians
+  over the half-size frames of the motion: commands, layer-pixels drawn
+  and cleared, the pixel loops' time summed over the two drawing threads,
+  the frame's work; and the per-command dumps (`MISTERSTATION_PERF_DUMP`)
+  of carbon-batocera, art-book-next and knulli for texture sizes and
+  scales[^board].
+* **PC, every frame's display list** (the layer census's runs at
+  1920x1080, software renderer, the sweep's home without videos, the
+  slide transitions)[^census], modelled at 1920x1080 and at 960x540 (every
+  coordinate halved) by a band rasterizer: the quads drawn, their
+  layer-pixels by path, those whose blend reads the destination, the
+  texel bytes read from DDR (section 2's row cache), the frame's write,
+  and the clocks at one pixel a clock plus 24 clocks per quad and band.
+  These are **whole frames**: the median of the heavier half of the
+  phase's frames, with no dirty rectangles; the board's repaints of a
+  list step are smaller.
+* NeoGeo (the owner's cabinet theme, Ruckage's "Neo-Geo X build") is not
+  measured: it has no local copy and is not in the sweep; the queued
+  cross-theme sweep includes it.
+
+## What the CPU spends on a motion frame today (board, 960x540)
+
+| Theme | Commands | Layer-pixels drawn + cleared (M) | Pixel loops, both threads (ms) | Of which | Frame's work (ms) |
+|---|---|---|---|---|---|
+| carbon | 31 | 0.55 + 0.40 | 37 to 55 | solid 8 to 11, nearest 13 to 19, linear 8 to 9, clear 3 to 5 | 23 to 38 |
+| carbon-2021 | 31 | 0.56 + 0.42 | 37 to 41 | solid 8 to 10, nearest 9 to 13, linear 9 to 10, clear 3 | 25 to 35 |
+| knulli | 27 | 1.2 to 2.4 + 0.3 | 46 to 94 | nearest 10 to 50, linear 37 to 42 (before its colour stack moved to the FPGA's layer: 20 ms of work since) | 30 to 54 |
+| art-book-next | 29 | 1.75 + 0 | 65 to 78 | solid 52 to 66 (its one-colour tiled background), linear 12 | 47 to 53 |
+| carbon-batocera | 42 | 2.06 + 0.52 | 125 to 177 | linear 115 to 143, glyphs 5 to 18, solid 6 to 9 | 74 to 106 |
+| Hypermax-Plus-PixN | 41 | 1.48 + 0.38 | 123 | turned 63 to 76, linear 49 to 53 | 73 to 80 |
+| Alekfull-ARTFLIX | 50 | 0.14 (full-size partial repaints, no half-size frame) | 15 | linear 12, turned 2.5 | 17 to 20 |
+
+Besides the loops, a frame costs the CPU about 3.5 ms (the census's
+per-frame constant: the views' update and render, the list) and the
+copy of the frame into the write-combined page (about 5.5 ms at
+960x540, 13 ms at 1920x1080)[^layers][^board]. The rasterizer takes the
+loops, the clears and the copy: **90 to 98 % of a motion frame's CPU
+time** (carbon about 92 %, carbon-batocera about 98 %). The CPU keeps the
+3.5 ms, plus the list's translation (section 4: about 0.5 to 1 ms for
+30 to 80 quads, with their tables), plus the texture uploads.
+
+## What the rasterizer would draw (PC display lists, whole frames)
+
+Held carousel, the median of its moving frames (median quads, M
+layer-pixels with solid / nearest / linear / glyph / turned, M pixels
+whose blend reads the destination, MB of texels read without and with a
+2x2-averaged level for images read at 1.8 texels a pixel or more, the
+rasterizer's milliseconds at one pixel a clock and 133 MHz):
+
+| Theme | Size | Quads | Layer-pixels (s / n / l / g / t) | Blended | Texels MB (with 2x2 levels) | ms at 1 px/clock |
+|---|---|---|---|---|---|---|
+| carbon | 960x540 | 22 | 1.04 (0.12 / 0.57 / 0.34 / 0 / 0) | 0.52 | 1.6 (0.6) | 7.8 |
+| | 1920x1080 | 22 | 4.14 | 2.07 | 2.4 | 31.2 |
+| carbon-2021 | 960x540 | 22 | 1.05 (0.12 / 0.58 / 0.34 / 0 / 0) | 0.53 | 1.7 (0.6) | 7.9 |
+| | 1920x1080 | 22 | 4.19 | 2.11 | 2.6 | 31.5 |
+| knulli | 960x540 | 22 | 1.72 (0 / 0 / 1.65 / 0 / 0) | 1.20 | 0.9 (0.7) | 13.0 |
+| | 1920x1080 | 22 | 6.90 | 4.83 | 1.2 | 52.0 |
+| art-book-next | 960x540 | 22 | 1.32 (0 / 0.64 / 0.68 / 0 / 0) | 0.74 | 9.9 (2.7) | 10.0 |
+| | 1920x1080 | 22 | 5.28 | 2.97 | 10.7 | 39.8 |
+| carbon-batocera | 960x540 | 33 | 1.27 (0.12 / 0.52 / 0.60 / 0.03 / 0) | 0.74 | 8.9 (6.4) | 9.6 |
+| | 1920x1080 | 33 | 5.09 | 2.98 | 13.6 | 38.3 |
+| Hypermax-Plus-PixN | 960x540 | 31 | 2.02 (0 / 1.09 / 0.53 / 0 / 0.41) | 1.50 | 19.4 (8.7) | 15.3 |
+| | 1920x1080 | 31 | 8.09 | 6.02 | 29.2 | 60.9 |
+| Alekfull-ARTFLIX | 960x540 | 37 | 1.79 (0 / 1.04 / 0.62 / 0.05 / 0.08) | 1.17 | 17.9 (12.2) | 13.5 |
+| | 1920x1080 | 37 | 7.16 | 4.69 | 26.7 | 53.9 |
+
+The other motions are of the same order: the slide into a game list
+6 to 20 ms at 960x540 (knulli 26, its translucent full-screen layers),
+25 to 105 ms at 1920x1080; a held list, whole frames, 7 to 26 ms at
+960x540. Texels are what a band rasterizer **fetches**; it **samples**
+four a pixel for `GL_LINEAR` (5 to 8 M texels a half-size frame), all
+from the row cache.
+
+Against the board's dumps of the same carousels at 960x540 (with the
+dirty rectangles and the camera's exact frames): carbon-batocera 38 to
+40 quads, 1.6 to 1.9 M layer-pixels, 13 to 15 MB of texels (its 1920x1080
+`backfade.png` alone 8.3 MB, the two cross-fading 1280x720 pictures 3.9
+MB each); art-book-next 26 quads, 1.74 M layer-pixels, 12 to 14 MB
+(arts read at about 2 texels a pixel); knulli 27 to 30 quads, 1.7 M,
+3 MB[^board]. The model and the board agree within about 30 %.
+
+**In short**: a half-size motion frame is **20 to 40 quads and 1 to
+2 M layer-pixels** (8 to 15 ms of a one-pixel-a-clock rasterizer, against
+23 to 106 ms of CPU work today), and **2 to 20 MB of texels**, the
+minified images (pictures, arts, wallpapers) being most of it. Native
+1080p is four times the pixels but about the same texel bytes for the
+minified images.
+
+# 2. Memory bandwidth (question 2)
+
+## The paths the core has
+
+| Path | Width, clock | Peak | Used today by | Left for a rasterizer |
+|---|---|---|---|---|
+| f2sdram port 1 (`ram1`) | 64 bits, `clk_mem` 133.33 MHz | 1,067 MB/s, the core caps itself at 853 | the table, the status, the UI page, the video, the DDR3 clear (writes), half of the sprites | while the screen moves: the half-size UI page shown 2x reads 124 MB/s, a 1080p one 498, a full-screen 720p video 83 more[^design] |
+| f2sdram port 2 (`ram2`) | 64 bits, 133.33 MHz | the same, capped at 853 | ALSA's ring (0.2 MB/s), the background layer, layer 2 (1.7), the other half of the sprites | the whole port when the rasterizer draws the frame (no background layer needed under it); **reads only** at the core's ports today, though `sysmem.sv` has the write signals[^sysmem] |
+| f2sdram port 0 (`vbuf`) | 128 bits, 100 MHz | 1.6 GB/s | `ascal`, which under the compositor only scales the menu's noise (about 30 MB/s) | possible, but `ascal`'s input buffer is what failed in the first design[^design]: not recommended |
+| HPS DDR3 | 32 bits, 400 MHz | 3.2 GB/s | the CPU (723 MB/s of NEON reads, 408 of copies)[^study], all the ports | about **1.3 GB/s for the FPGA** with the CPU running (estimate of the layered study); every 100 MB/s the FPGA moves slows the renderer by about 3.7 %[^layers][^bgl] |
+| M10K | on chip | any pattern, one read and one write a block a clock | 277 of 553 blocks in 1.6[^design] | the band buffer and the texture row cache below |
+
+Main_MiSTer maps the same `0x20000000` - `0x3FFFFFFF` window through
+`/dev/mem` for the cores' ROMs and its framebuffers[^main]; while the menu
+core runs, the cores' 448 MB above `0x24000000` are free once the core's
+clear is done (state bit 11)[^abi].
+
+## The render target: a band on chip, not the page in DDR
+
+The Voodoo FPGA and blitter arguments of the layered study (a GPU reads
+and writes its framebuffer for every layer, 1.4 GB/s at native 1080p)
+hold for a rasterizer that blends in DDR[^layers]. They do not hold for
+one that blends **on chip**: the software renderer already draws in
+bands that stay in the L2 cache (192 KB, replaying the list per band)[^sw],
+and m4k-system's rasterizer shades a line into a line buffer that a second
+copy writes out while the next line is shaded[^m4k]. The menu core can do
+both at once:
+
+* the frame is cut into **bands** of 960x16 or 1920x8 pixels (61 KB,
+  60 M10K blocks; two copies, 120 blocks, so that one band is written out
+  while the next is drawn);
+* for each band the rasterizer walks the frame's command list, skips the
+  quads that miss the band (one comparison of their row range), and
+  blends the others' rows into the band in list order;
+* the band is written to the page **once**: 4 bytes a pixel of the
+  repainted area, whatever the overdraw; destination reads, blends and
+  ES's destination-colour blends (the selector bar's
+  `ONE_MINUS_DST_COLOR`) cost no DDR at all;
+* a repaint of dirty rectangles (the renderer's list step, a video box)
+  bands only the rectangle and writes only it.
+
+Against blending in DDR, per half-size motion frame (section 1's board
+dumps): carbon-batocera's 1.6 to 1.9 M layer-pixels, 1.0 to 1.8 M of them
+blended, would read 4 to 7 MB and write 6.4 to 7.6 MB; the band writes
+2.07 MB. At native 1080p the ratio is the same, four times larger.
+
+## Texture fetch: a row cache per band
+
+A quad of the list is drawn into a band row by row; its source rows come
+from DDR in bursts into a **ring of four row slots** (2,048 texels each,
+even and odd columns in separate M10K banks, each slot its own blocks:
+the top and bottom rows of a bilinear pixel are always two slots, so four
+texels are read a clock without a second copy; 32 blocks). This is the
+compositor's line-slot scheme (`mst_bg_layer`) and the sprite layer's row
+cache, with the band as the "display"[^design].
+
+* **Hit rate.** Each source row a band needs is fetched once per band:
+  a magnified image (fewer than one texel a pixel) reads each row once,
+  plus one row per band again (the bilinear bottom row shared with the
+  next band); at 16-row bands and a 2x magnification that is 1 row in
+  9, 11 % more than the image's footprint. A 1:1 image reads 1 row in 16
+  again (6 %). A minified one reads every source row of its footprint
+  (two a pixel row at 2:1): no reuse is possible, the bytes are the
+  footprint's.
+* **Tiled textures** (carbon's fiber, art-book-next's tiles) of up to
+  16 KB are read whole once per band (a 32x32 tile: 4 KB per band, 140 KB
+  a half-size frame).
+* **Glyph atlases** are 8-bit alpha textures: a quarter of the bytes.
+* **Minified images dominate the bytes**: carbon-batocera's 1920x1080
+  `backfade.png` drawn at 960x540 reads 8.3 MB a frame, its two
+  cross-fading 1280x720 pictures 3.9 MB each (board dump). A half-size
+  level of such images (the 2x2-averaged copy the owner approved for
+  motion frames, 2026-12-05, for images read at 1.8 texels a pixel or
+  more) divides those bytes by four; section 1's table gives both.
+* Rows wider than 2,048 texels (a 3,840-wide page drawn as one quad) are
+  split by the CPU into quads of at most 2,048 source columns.
+
+## Budgets at 960x540 and 1920x1080, 30 frames a second
+
+Per held-carousel frame (section 1's model): the texels plus the
+band's write (2.07 MB at 960x540, 8.29 MB at 1920x1080), then at 30
+frames a second; the drawing time is the larger of the pixel clocks and
+the bytes over what the DDR3 leaves the rasterizer (about 1.3 GB/s for
+the FPGA with the CPU running, minus the scanout: 124 MB/s for a
+half-size UI page, 498 MB/s at 1080p, so about 1.18 and 0.8 GB/s):
+
+| Theme | 960x540: MB a frame (2x2 levels) | MB/s at 30 fps | Drawing, ms | 1920x1080: MB a frame | MB/s at 30 fps | Drawing at 2 px/clock, ms |
+|---|---|---|---|---|---|---|
+| carbon | 3.7 (2.7) | 110 (80) | 7.8 | 10.7 | 320 | 15.6 |
+| carbon-2021 | 3.7 (2.7) | 112 (81) | 7.9 | 10.9 | 327 | 15.8 |
+| knulli | 3.0 (2.8) | 90 (83) | 13.0 | 9.5 | 285 | 26.0 |
+| art-book-next | 11.9 (4.8) | 358 (143) | 10.1 (10.0) | 19.0 | 570 | 23.8 (bytes) |
+| carbon-batocera | 11.0 (8.5) | 329 (254) | 9.6 | 21.9 | 656 | 27.4 (bytes) |
+| Hypermax-Plus-PixN | 21.5 (10.8) | 644 (324) | 18.2 (15.3) | 37.5 | 1,125 | 46.9 (bytes) |
+| Alekfull-ARTFLIX | 20.0 (14.3) | 600 (428) | 17.0 (13.5) | 34.9 | 1,048 | 43.6 (bytes) |
+
+* **960x540 fits everywhere**: 8 to 18 ms of drawing a frame, under
+  650 MB/s at 30 fps (330 with the 2x2 levels), one or both ports. The
+  renderer would be slowed by up to 24 % while the core draws (step 0's
+  3.7 % per 100 MB/s), on work that is now a few milliseconds.
+* **1920x1080 at 30 fps fits five of the seven** at two pixels a clock
+  (16 to 27 ms); Hypermax-Plus-PixN and Alekfull-ARTFLIX are bound by
+  the bytes (about 1.1 GB/s plus the scanout: over the DDR3's share,
+  20 to 23 fps), their 1:1 images having no smaller level to read.
+* Blending in DDR instead of the band would add the blended pixels'
+  reads and every layer-pixel's write: at 1920x1080, 2 to 6 M blended
+  pixels and 4 to 8 M written, 25 to 55 MB a frame more, 0.8 to 1.7 GB/s
+  at 30 fps: the band buffer is what makes the rasterizer possible.
+
+## Uploads
+
+Textures must lie in the FPGA's DDR window. MiSTerStation writes there
+through the uncached `/dev/mem` mapping at about 98 MB/s (the board's
+picture uploads took 94 to 197 ms for a 1280x720 picture with their
+conversions)[^fpga-notes][^bgl]:
+
+* a 1920x1080 ARGB texture is 8.3 MB, 85 ms; a 576x337 logo 0.8 MB,
+  8 ms; a 2048x256 glyph atlas 0.5 MB, 5 ms;
+* uploaded by the texture loader's thread right after the decode (ES
+  loads textures asynchronously already), so a texture is resident before
+  most motions need it; until it is, the frame falls back to the CPU
+  (section 4);
+* a write-combined mapping (a small kernel module, or `MiSTer_fb`'s
+  mapping extended past the framebuffers) would write at 760 MB/s: the
+  same open question the background layer and the pages raised[^layers];
+  the rasterizer makes it more pressing, not mandatory;
+* the store follows `MaxVRAM` (100 MB, Batocera's 128 to 216): it fits
+  the cores' 448 MB; it costs no Linux RAM (the window is outside Linux's
+  512 MB), and once still frames are drawn by the FPGA too (section 5),
+  the CPU's own copy of a resident texture could be dropped: `MaxVRAM`
+  would leave the shared RAM;
+* the cores' window is cleared when the core is loaded again (after a
+  game): the store is uploaded again then, in the background.
+
+# 3. FPGA resources and timing (question 3)
+
+## What is left
+
+| Resource | 1.6 build (`43b421d`, 2026-12-01) | Free | With layer 2 (1.7, estimate: a second background fetcher and sampler, one more blend) |
+|---|---|---|---|
+| ALMs | 15,674 of 41,910 (37 %) | 26,236 | about 25,000 free |
+| M10K blocks | 277 of 553 (50 %) | 276 | about 215 free |
+| DSP blocks | 93 of 112 (83 %) | 19 | about 3 free |
+| Registers | 28,295 | | |
+| `clk_mem` (133.33 MHz) setup slack | +0.435 ns | | |
+| HDMI 148.5 MHz setup slack | +0.225 ns (the compositor's paths +0.227) | | |
+
+From the design's build table[^design] and layer 2's change list (a
+second `mst_bg_fetch`, `mst_bg_layer` and blend: about 600 + 590 ALMs,
+56 M10K, 13 to 16 DSP blocks, figures of 1.5's background layer)[^layer2].
+**DSP blocks are gone after layer 2**, M10K are the next constraint,
+ALMs are plentiful.
+
+## The rasterizer's blocks
+
+| Block | Role | ALMs | M10K | DSP (9x9 mode) |
+|---|---|---|---|---|
+| list fetcher | reads the command list (64-byte descriptors, 8-beat bursts), a 2-band look-ahead of the quads touching the next band | 500 | 2 | 0 |
+| band sequencer, row stepper | per band and quad: the row range, the source row of each pixel row (a 16.16 DDA, or the CPU's row table in exact mode) | 400 | 0 to 4 | 0 |
+| row-cache fetcher | the ring of four source rows (tags, look-ahead, 64-beat bursts, merged as the sprite fetcher merges them), on both ports behind `mst_spr_arb`-style arbiters | 700 | 2 (FIFOs) | 0 |
+| row cache | 4 slots x 2,048 texels, even and odd banks | 50 | 32 | 0 |
+| span stepper | per pixel the column taps and weight (a DDA, or the CPU's column table in exact mode) | 300 | 0 to 16 | 0 |
+| sampler | decode (ARGB8888, XRGB8888, A8, premultiplied), the two-step bilinear of the software (12 lerps of 8x9 bits) | 500 | 0 | 4 |
+| tint and gradient | `mul255` by the quad's colour, or a per-row / per-column colour lerp | 200 | 0 | 2 |
+| blend | source-over `mul255(s, a) + mul255(d, 255 - a)`, the other ES factors, the kept alpha | 300 | 0 | 2 to 3 |
+| band buffer | two copies of 960x16 (or 1920x8) pixels, read-modify-write a pixel a clock | 150 | 120 | 0 |
+| write-out | bursts of the band's rows (or of the dirty rectangle) on `ram1` | 300 | 2 | 0 |
+| control, status, CRC | doorbell, counters, the frame's CRC-32 for the exactness checks | 300 | 0 | 0 |
+| **Total, 1 pixel a clock** | | **about 3,700** | **about 160 to 180** | **8 to 9** |
+| 2 pixels a clock (native 1080p) | the sampler, tint and blend doubled, 4 banks a slot | +1,200 | +0 (wider banks) | +8 to 9 |
+| turned quads (phase 3) | per-row spans and 32.32 u, v steppers, a tile cache (8x8 tiles, 32 KB) in place of the row ring for those quads | +2,000 to 3,000 | +32 to 48 | +2 |
+
+Unit costs are those of the compositor's own blocks (`mst_bg_fetch`
+588 ALMs, `mst_spr_fetch` 2,463 with its list and spans,
+`mst_bg_layer` 56 M10K)[^design]; m4k-system's whole rasterizer, with a
+perspective divider and depth buffer the menu does not need, is 1,733
+LUTs and four DSP blocks on a Gowin device[^m4k].
+
+**The DSP blocks.** Cyclone V's variable-precision blocks hold three
+independent 9x9 multipliers[^cv]: the 24 small products of a pixel
+(12 lerps, 4 tints, 7 blend terms with the kept alpha) fit 8 to 9
+blocks if synthesis is told to pack them (the compositor's sampler uses
+12 blocks for its 16 products at 18x18). With 1.6 that fits (19 free);
+after layer 2 it does not (about 3 free). The ways out, in order:
+
+1. the multipliers in ALMs: an 8x9 product is about 45 to 60 ALMs, 24 of
+   them about 1,300 ALMs, which the device has;
+2. `ascal`'s polyphase filters stripped under the compositor (up to 23
+   blocks; it only scales the menu's noise then), the step the layered
+   study already planned for stage D[^layers];
+3. later, the layers the rasterizer makes redundant (section 6).
+
+## Clock and timing
+
+* The rasterizer belongs in `clk_mem` (133.33 MHz), where its DDR
+  masters, the arbiters and the fetchers already are: 133 M pixels a
+  second at one pixel a clock. Nothing of it is on the HDMI clock, whose
+  slack (+0.225 ns) is the tight one.
+* `clk_mem` closed at +0.435 ns in 1.6 with the sprite fetcher's paths
+  pipelined. The rasterizer's datapath is a pipeline with no feedback but
+  the band buffer's read-modify-write (a pixel's destination is read
+  ahead and forwarded when two consecutive quads hit the same pixel), so
+  it can be registered at every stage: about 25 stages from the row cache
+  to the band. The risk is placement with M10K at 80 % and DSP at 100 %,
+  not logic depth: seeds swept from the first build, as the design notes
+  ask for stage D already.
+* Fallback: the rasterizer in a clock of its own (100 MHz, `clk_sys`)
+  with FIFOs to the ports: 100 M pixels a second, easier placement.
+
+# 4. Interface (question 4): a command list, ABI after 1.7
+
+Layer 2 takes 1.7; the rasterizer would be the next minor (1.8), or part
+of a 2.0 that drops what it supersedes (section 6). A draft:
+
+## Where things live
+
+| What | Where | Written by |
+|---|---|---|
+| raster control block (64 B) | `0x21800400` (the table's 4 KiB page, after layer 2's descriptor at `0x200`) | MiSTerStation, uncached |
+| raster status (32 B) | `0x21800180`, after the 40-byte status block | the core |
+| command lists, two used in turn | `0x21801000` - `0x21FFFFFF` (as the sprite blocks) | MiSTerStation |
+| column and row tables (exact mode) | after each list | MiSTerStation |
+| textures | the cores' window `0x24000000` - `0x3FFFFFFF`, once the clear is done | MiSTerStation's upload thread |
+| targets | the two UI pages (`0x22000000` - `0x237BAFFF`) | the rasterizer |
+
+## Control block and synchronisation
+
+| Offset | Field | |
+|---|---|---|
+| +0x00 | `seq` | the list's number; a new value starts it |
+| +0x04 | `list` | physical address of the first descriptor |
+| +0x08 | `count` | descriptors |
+| +0x0C | `target` | page base |
+| +0x10 | `stride` | bytes; bits 31:28 the format (XRGB8888, ARGB8888 with the kept alpha) |
+| +0x14 | `area` | the repainted rectangle: `x \| y << 16` |
+| +0x18 | `area_size` | `w \| h << 16` (the whole 960x540 or 1920x1080 frame, or a dirty rectangle) |
+| +0x1C | `flags` | bit 0 `PRESENT`: once drawn, the UI layer shows the target from the next vertical sync (the core switches its own UI base); bit 1 `CRC`: write the CRC-32 of the area to the status |
+| +0x20 | reserved | |
+
+* **Doorbell.** The table's header gets a flag (`RASTER`); while it is
+  set, the core reads the control block's `seq` with the table at each
+  vertical sync and once every 64 lines (one 8-byte read, 0.5 MB/s):
+  a list starts within about 1 ms of being written. Without the flag the
+  rasterizer is idle and reads nothing: **free when unused**. (A register
+  on the lightweight HPS bridge would start it at once, but the Template
+  leaves that bridge unused: a `sys` change for 1 ms.)
+* **Status**: `seq` done, the quads drawn, those refused (bits per
+  reason), clocks busy, clocks waiting for DDR, the CRC.
+* **Pipelining.** The CPU builds list N + 1 while the core draws list N
+  into the hidden page; `PRESENT` shows it at the next vertical sync
+  without a table write from the CPU. A 30 fps frame then has two
+  refreshes for the CPU's list and two for the drawing, overlapped: one
+  frame of latency more than today's software frame, as the page flip of
+  the two UI pages already has.
+* **Lifetimes.** A texture referenced by a list in flight is freed only
+  once the status's `seq` has passed it, as the sprite blocks and the
+  video's pictures are recycled today[^abi].
+
+## The quad descriptor (64 bytes, 8 beats)
+
+| Offset | Field |
+|---|---|
+| +0x00 | `op`: QUAD, CLEAR (a rectangle to black), BASE (start the band from a DDR image: the layer cache's saved base), END; `filter` (nearest, linear); `colour` (flat, vertical, horizontal, four corners); `blend` (source and destination factors, 4 bits each: ES's ten); `keep_alpha`; `exact` (tables) |
+| +0x04 | the pixel rectangle `[px0, px1) x [py0, py1)`: the quad's pixels already clipped to its clip and to the repainted area (16 bits each, 8 bytes) |
+| +0x0C | texture base, stride, `width \| height`, format (ARGB8888, XRGB8888, A8, premultiplied), wrap per axis (repeat, clamp) |
+| +0x1C | motion mode: `u0`, `du/dx`, `v0`, `dv/dy` (signed 16.16, or 24.8 with half a texel taken off for linear); exact mode: the addresses of the column table (one 32-bit entry a pixel column: tap, next tap, weight) and of the row table (the same a pixel row) |
+| +0x2C | the colour: one `0xRRGGBBAA`, or four corners, or the address of a per-row / per-column colour table (exact gradients) |
+| +0x3C | reserved |
+
+Rotated quads (phase 3) add an `op` AFFINE: per-row span `[x0, x1)` and
+the row's first `(u, v)` in 32.32, with the two constant steps, from a
+row table the CPU fills.
+
+## What stays on the CPU
+
+* The whole of ES: layout, text shaping (FreeType, the glyph atlases),
+  the display list, dirty rectangles, the quality ladder's choice of
+  level and filter, the motion detection.
+* The list's translation: per command, the clip, the texture's resident
+  copy, the steps or tables. The tables are what the renderer computes
+  already for its own loops (the `GL_LINEAR` loop keeps the column set-ups
+  of its last eight quads)[^sw]: O(width + height) per quad, not per
+  pixel.
+* Texture decode and upload; the 2x2 levels (`box_filter`) and the other
+  kept sources.
+
+## Fallbacks
+
+* **Frame level** (phase 1): a frame whose list holds a command the
+  rasterizer does not take is drawn by the CPU as today, whatever the
+  quality ladder says. Not taken in phase 1: turned quads, lines,
+  effects that read the frame (`screenshader`, the menu's blur source),
+  textures not resident yet, a quad wider than the row cache that cannot
+  be split, a video key the list cannot express.
+* **Command level** (later): an element the rasterizer cannot draw but
+  that does not read what is under it (a shader-made image) is drawn by
+  the CPU into a texture (`rasterize_keep`) and sent as a quad at its
+  place in the list.
+* The video layer stays the compositor's (YUV at scanout); the
+  rasterizer writes the video key's alpha into the page as the renderer
+  does (`keep_alpha`).
+
+# 5. Exactness (question 5)
+
+The software renderer's per-pixel arithmetic is **integer**; only its
+set-up is floating point[^sw]:
+
+* `mul255(a, b)`: `t = a * b + 128`, `(t + (t >> 8)) >> 8`;
+* `GL_LINEAR`: the taps of a pixel column and of a pixel row come from
+  `f32` (`(u0 + (px + 0.5 - x0) * du_dx) * sw * 256` truncated, minus
+  128), then `lerp_texel` twice, each step floored to 8 bits
+  (`(a * (256 - w) + b * w) >> 8`, llvmpipe's 8-bit filtering);
+* nearest: the column in 16.16 stepped from `u_start` by `u_step`
+  (integers), the row from `f32` per row;
+* the tint `mul255` per channel, the blend
+  `mul255(s, a) + mul255(d, 255 - a)` (the kept alpha
+  `a + mul255(d_a, 255 - a)`), the other factors with `min(255)`;
+* gradients: `lerp_col` with an 8-bit `t` from `f32` per row (vertical)
+  or column (horizontal), four corners as two of them;
+* turned textured quads (the `affine` path): which pixels a row covers
+  from the reference's `f32` inside tests, `(u, v)` stepped in 32.32
+  fixed point from an `f64` start per row[^affine].
+
+So **every quantity the FPGA would have to reproduce in floating point
+is per row or per column**, never per pixel, for every axis-aligned path
+and for the affine one. If the CPU sends those per-row and per-column
+values (the tables of section 4, O(w + h) a quad), the FPGA's work is
+integer arithmetic the software defines bit for bit:
+
+| Path | Float part | In the rasterizer |
+|---|---|---|
+| clear, solid fills | none | **exact** |
+| nearest images, glyphs | the row per pixel row | **exact** (the row table; columns stepped in 16.16 as the CPU steps them) |
+| `GL_LINEAR` images | taps per column and per row | **exact** with the tables; with a 16.16 DDA instead (motion mode), a tap's weight differs by one 1/256 step on some columns, a channel by at most a level or two |
+| gradients | `t` per row or column | **exact** with a colour table; a DDA differs by a level |
+| other blend factors, kept alpha | none | **exact** |
+| turned textured quads (`affine`) | spans and starts per row | **exact** with a row table, the 32.32 steppers and a tile cache (phase 3) |
+| turned quads with gradient colours, untextured triangles | per pixel (`general`) | **no**: the CPU (rare) |
+| effects (`effects.rs`) | various | **no**: the CPU |
+| half-size frames, HalfNearest, 2x2 levels | the CPU's choices | the commands the CPU chose: exact to the motion frame the CPU would draw |
+
+Two traps:
+
+* **The compositor's sampler rounds differently.** `mst_sampler` computes
+  `(ht * 256 + (hb - ht) * fy + 32768) >> 16` with 16-bit intermediate
+  rows, one rounding; the software floors each of its two steps to 8
+  bits. Reusing it as is would change most filtered pixels by a level:
+  the rasterizer needs its own two-step datapath (the same DSP count).
+* **Transparent runs.** The software skips transparent texel runs and
+  copies opaque ones; that is a speed-up of the same result (a blend with
+  alpha 0 or 255 gives the same pixel), so the rasterizer may blend every
+  pixel.
+
+**What can run on still frames too**: with the tables, every
+axis-aligned path, which is every command of a still frame in the
+themes measured except turned images (Hypermax-Plus-PixN, ckau-book) and
+effects. That is a stronger result than the owner's rule needs: phase 1
+can stay on motion frames with DDAs (the FPGA's rounding, as decided on
+2026-11-27 for what it composes)[^decisions], and phase 2 takes still
+frames when the tables make it exact, **checked, not assumed**: a debug
+mode draws each frame both ways and compares the core's CRC of the area
+with the CPU's, over the theme sweep, before any still frame is handed
+over.
+
+# 6. Effort, risks and plan (question 6)
+
+## Phases
+
+| Phase | What | Proves | Effort (agent time, with Quartus runs of about 10 minutes behind the build lock) |
+|---|---|---|---|
+| **P0, prototype** | RTL only: axis-aligned quads, nearest and bilinear with 16.16 DDAs, flat tint, source-over and opaque copy, ARGB8888 / XRGB8888 / A8 textures, double 960x16 band, the row ring, write-out on `ram1`, reads on both ports behind the existing arbiters; the C model and the Verilator bench (every pixel against the model, under the DDR3 clear and the ALSA model, with the compositor's layers running); a board tool (`mstctl raster`) writing synthetic lists into a 960x540 page | the throughput (M pixels a second at 1:1, 2:1 down, 1:2 up, with blending), the DDR rates, no scanout underrun, the renderer's slowdown while it draws (`devmem_bw`, the insn guard's `bench_half_hypermax`), the CRC against the model, the build's resources and timing | about 1,500 lines of SystemVerilog, 400 of C, 1 to 2 weeks |
+| **P1, motion frames** | MiSTerStation: the texture store in the cores' window and its uploads, the list builder after the quality ladder, the frame-level fallback, `PRESENT`; the 2x2 levels of minified images; the ladder's rungs below native quality used only when the rasterizer is absent or refuses a frame | the 8 themes' carousels, slides and fades on the board at 960x540, then 1920x1080 | 2 to 3 weeks |
+| **P2, exact and still frames** | column, row and colour tables, every blend factor, the kept alpha, the CRC debug mode over the theme sweep; 2 pixels a clock; still frames (list steps, the video box's repaints, menus) drawn by the FPGA once the CRC matches | bit-exact rendering, native 1080p at 30 fps where the bandwidth allows | 2 to 3 weeks |
+| **P3, turned quads** | the affine op, its row table and a tile cache | Hypermax-Plus-PixN, wheel carousels (`logoRotation`), ckau-book's storyboards | about 2 weeks |
+| **P4, a 2.0 core (optional)** | the layers the rasterizer supersedes removed: the sprite layer (stage C: 78 + 12 M10K, 14 DSP), possibly layer 2 and the background layer's promotions; the video layer stays | DSP and M10K given back for 2 pixels a clock and the tile cache | 1 week |
+
+## Relation to layer 2 and the scanout layers
+
+* **Layer 2** composes carbon-batocera's cross-fade at scanout: no
+  drawing at all, its two pictures read at 499 MB/s on `ram2` while they
+  fade, uploaded ahead at rest. The rasterizer draws the same cross-fade
+  as two full-screen quads (their 7.7 MB of texels a half-size frame) and
+  everything else of that frame too. Layer 2 is nearly done and needs no
+  new MiSTerStation machinery beyond its uploads: finishing it is cheap,
+  but it takes the last DSP blocks (section 3), and it solves one
+  element class where the rasterizer solves the frame. **The rasterizer
+  supersedes it** for MiSTerStation's own frames; whether to merge
+  layer 2 now is a DSP question for the owner (below).
+* **Pages, the sprite layer, the background promotions** (steps 1b to
+  1i) exist because the CPU could not draw a motion frame in time. With
+  the rasterizer, a motion frame is drawn whatever its element classes:
+  the parallax (art-book-next), interleaved per-element animations
+  (carbon-batocera), fades, the census's "still missing after D" list.
+  **Stage D (affine sprites) should not be started**: P3 covers its cases
+  generically.
+* **The video layer stays**: YUV conversion and scaling at scanout cost
+  no drawing and no write; the rasterizer only writes the key's alpha.
+* Composition at scanout remains the cheaper way for what it does well (a
+  whole still view moved by a camera reads one page and draws nothing),
+  but every such case is now one more special path to maintain; the
+  owner's rule (generic optimizations, triggered by what is drawn) points
+  to the rasterizer as the main path and the layers as its fallback on
+  the official menu core's absence.
+
+## Risks
+
+| Risk | Why | Mitigation |
+|---|---|---|
+| DSP blocks | 93 of 112 in 1.6, about 109 with layer 2 | multipliers in ALMs (about 1,300), `ascal`'s filters, P4 |
+| Placement and timing | M10K at 80 % and DSP at 100 % with layer 2; `clk_mem` +0.435 ns | a deep pipeline, seeds swept from the first build, the 100 MHz clock as a fallback |
+| DDR3 shared with the CPU | 0.3 to 1.1 GB/s while a frame is drawn: the renderer 10 to 40 % slower (step 0's 3.7 % per 100 MB/s), video decoding too | the CPU has little left to draw; measured in P0; 2x2 levels; rates capped as the fetchers are |
+| Uploads at 98 MB/s | the first motion after a load may find textures not resident: that frame is the CPU's | uploads right after decode; a write-combined mapping (an open question since the background layer) |
+| Two renderers | MiSTerStation keeps the software renderer (official menu core, other platforms, still frames until P2): any divergence is a visible bug | the C model is the software's integer core, the CRC debug mode, the sweep, the reference tests unchanged |
+| Latency | one frame more than a software frame (the list, then the drawing) | `PRESENT` at the next vertical sync; the even pacing |
+| The clear at the core's load | textures in the cores' window are wiped after each game | uploaded again in the background, the CPU drawing meanwhile |
+| Read-modify-write hazards | two quads hitting the same band pixel within the pipeline's depth | forwarding in the band buffer's pipeline (tested by the bench's overlapping quads) |
+| Free when unused | a polling rasterizer, uploads nobody needs | no read without the table's flag; uploads only with a core that reports the rasterizer |
+
+## What the owner must decide
+
+1. **Go for P0** (the prototype and its measurements), or not.
+2. **Layer 2 and the DSP blocks**: merge layer 2 now and build the
+   rasterizer with multipliers in ALMs (or with `ascal`'s filters
+   stripped), or hold layer 2 until P0's numbers.
+3. **Stage D**: dropped in favour of P3.
+4. **Exactness**: phase 1 on motion frames with the FPGA's DDA rounding
+   (within the 2026-11-27 decision), still frames only from P2 and only
+   once the CRC debug mode matches on the sweep.
+5. **Uploads**: `/dev/mem` at 98 MB/s for P1, or a write-combined
+   mapping (a kernel module) for the texture store.
+
+# 7. What is taken from m4k-system
+
+m4k-system's rasterizer (Apache-2.0) is the model of the pipeline's
+shape, not of its formats or sizes[^m4k]:
+
+| Idea in `rtl/raster.v` | Here |
+|---|---|
+| an edge stepper per scanline handing spans to a span stepper, one pixel a clock | the band sequencer and row stepper hand pixel rows to the span stepper; quads are axis-aligned rectangles until phase 3, so the "edges" are the CPU's row table or a clip |
+| bilinear in four cycles from a single-port texture RAM | four texels a clock from banked row slots (M10K are plentiful, the clock is not) |
+| `dst + (src - dst) * a` blending, colours with two guard bits, clamped | the software's `mul255` form, for exactness; tables per row instead of stepped colours, so no drift and no guard bits needed (the 16.16 DDAs of the motion mode keep guard bits) |
+| two line buffers, the write-out overlapping the shading | two band buffers, the same overlap, bursts of a band's rows |
+| byte masks for pixels not drawn | the write-out covers the repainted rectangle only; no masks |
+| triangle set-up on the CPU, the rasterizer interrupting when done | the list built by the CPU, the status's `seq` and the core's own page switch (`PRESENT`) |
+| RGB565 dithered output, 1,024-texel textures in BRAM, 360x240 | XRGB8888 pages, textures in DDR through a row cache, 960x540 to 1920x1080 |
+
+No code is reused. Should any be, it keeps its Apache-2.0 notice and
+licence text; the menu core is GPL-2.0-or-later, so a combined work
+would be distributed under GPL-3.0 (Apache-2.0 is compatible with GPLv3,
+not with GPLv2 alone).
+
+[^m4k]: m4k-system
+[^layers]: A layered composition in the MiSTer's FPGA
+[^bgl]: A background layer composed by the MiSTer's FPGA
+[^study]: FPGA acceleration on the DE10-Nano
+[^decisions]: Owner's decisions
+[^fpga-notes]: MiSTer FPGA compositor porting notes
+[^backend-notes]: Native platform backend notes
+[^sw]: The software renderer
+[^affine]: The software renderer's affine stepping
+[^census]: The layer census
+[^board]: Board frame logs and dumps
+[^design]: MiSTerStation menu core design
+[^abi]: MiSTerStation menu core: compositor descriptor ABI 1.6
+[^layer2]: MiSTerStation menu core, branch layer2
+[^sysmem]: MiSTerStation menu core: sys/sysmem.sv
+[^main]: Main_MiSTer shmem.cpp and video.cpp
+[^cv]: Intel Cyclone V device handbook
