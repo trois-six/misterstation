@@ -2985,7 +2985,8 @@ fn moving_quad<const K: bool>(
         }
         let opaque = cmd.texture.as_ref().is_some_and(|t| t.is_opaque());
         drawn = (t.built_mips && half_frame_box::<K>(t, cmd, quad, sampler, cols)) || {
-            moving_rows::<K>(t, quad, sm, (p, opaque), cols);
+            let runs = if opaque { None } else { alpha_runs(cmd, sm) };
+            moving_rows::<K>(t, quad, sm, (p, opaque, runs), cols);
             true
         };
     });
@@ -3002,11 +3003,16 @@ fn moving_quad<const K: bool>(
 /// functions it inlines) moved the register allocation of the span loops
 /// the frames inline, 2.7 % more ARMv7 instructions on `spans/game list`,
 /// which draws no motion frame.
+///
+/// With the texture's alpha runs (`runs`, the level sampled), each row
+/// draws only the columns from the first to the last whose texel is not
+/// transparent ([`visible`]): a transparent texel, tinted, stays
+/// transparent, and `over` leaves the pixel under it as it is.
 fn moving_rows<const K: bool>(
     t: &mut Target<'_>,
     quad: &Quad,
     sm: &Sampler<'_>,
-    (p, opaque): (&[u32], bool),
+    (p, opaque, runs): (&[u32], bool, Option<&AlphaRuns>),
     cols: &mut Columns,
 ) {
     let Columns {
@@ -3030,21 +3036,58 @@ fn moving_rows<const K: bool>(
         texels.resize(x1 - x0, 0);
     }
     let tw = sm.w.unsigned_abs() as usize;
+    // (the texel columns follow the pixels' in order: clamped, as `runs`
+    // are only for clamped textures)
+    let rising = quad.u_step >= 0;
     for py in quad.py0..quad.py1 {
-        let y = sm.wrap(quad.v(py), sm.h).unsigned_abs() as usize;
-        let row = &p[y * tw..][..tw];
-        let out = &mut t.row(py)[x0..x1];
-        let dst: &mut [u32] = if direct { out } else { &mut texels[..] };
-        for (d, &x) in dst.iter_mut().zip(columns.iter()) {
+        let y = sm.wrap(quad.v(py), sm.h).unsigned_abs();
+        let (from, to) = match runs {
+            None => (0, x1 - x0),
+            Some(runs) => {
+                let Some((lo, hi)) = visible(runs, y, sm.w.unsigned_abs()) else {
+                    continue;
+                };
+                if rising {
+                    (
+                        columns.partition_point(|&c| c < lo),
+                        columns.partition_point(|&c| c < hi),
+                    )
+                } else {
+                    (
+                        columns.partition_point(|&c| c >= hi),
+                        columns.partition_point(|&c| c >= lo),
+                    )
+                }
+            }
+        };
+        let row = &p[y as usize * tw..][..tw];
+        let out = &mut t.row(py)[x0 + from..x0 + to];
+        let dst: &mut [u32] = if direct { out } else { &mut texels[from..to] };
+        for (d, &x) in dst.iter_mut().zip(&columns[from..to]) {
             *d = row[x as usize];
         }
         if let Some(factor) = tint {
             simd::tint(dst, factor);
         }
         if !direct {
-            simd::over::<K>(&mut t.row(py)[x0..x1], texels);
+            simd::over::<K>(&mut t.row(py)[x0 + from..x0 + to], &texels[from..to]);
         }
     }
+}
+
+/// The texel columns `[lo, hi)` of row `y` (of `tw` texels) from the first
+/// to the last that is not transparent, by the alpha runs' groups; `None`
+/// when the whole row is.
+fn visible(runs: &AlphaRuns, y: u32, tw: u32) -> Option<(u32, u32)> {
+    let mut span = None;
+    let mut it = runs.row(y as usize).peekable();
+    while let Some((start, kind)) = it.next() {
+        if kind != AlphaRuns::CLEAR {
+            let end = it.peek().map_or(tw, |&(next, _)| next);
+            span = Some((span.map_or(start, |(lo, _)| lo), end));
+        }
+    }
+    span
 }
 
 /// [`rect_spans`], a half-size frame's quads trying [`half_frame_box`]
@@ -3909,14 +3952,38 @@ fn uniform_texel(sm: &Sampler<'_>, p: &[u32], quad: &Quad) -> Option<u32> {
         .then_some(first)
 }
 
+/// The alpha runs of `cmd`'s texture (`AlphaRuns`: built by the prepare
+/// pass, of a clamped texture's base level) when `sm` samples that level.
+/// Inlined into each caller: called out of line from [`rect_spans`] and
+/// [`moving_quad`], it moved the span loops' code (2.6 % more ARMv7
+/// instructions on the insn guard's `spans/game list`).
+// the alpha runs read during a frame (see the unsafe policy,
+// docs/ARCHITECTURE.md)
+#[allow(unsafe_code)]
+#[allow(
+    clippy::inline_always,
+    reason = "out of line, it moved the span loops' code (see above)"
+)]
+#[inline(always)]
+fn alpha_runs<'a>(cmd: &'a ListCmd, sm: &Sampler<'_>) -> Option<&'a AlphaRuns> {
+    if sm.repeat {
+        return None;
+    }
+    cmd.texture.as_ref().and_then(|t| {
+        let base = t.width() as i32 == sm.w && t.height() as i32 == sm.h;
+        // SAFETY: as the texels and mip levels in `with_sampler`: the
+        // runs are built by the prepare pass and only dropped between
+        // frames (texture updates), on the main thread, drawing now.
+        base.then(|| unsafe { &*t.alpha_runs.as_ptr() }.as_ref())
+            .flatten()
+    })
+}
+
 /// The specialized pixel loops of [`rect`]: flat-colored quads blended
 /// with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`, and solid rectangles of at least
 /// [`SolidBlend::TABLE_PIXELS`] pixels with any blend factors. Returns
 /// false (nothing drawn) for any other quad, which takes
 /// [`rect_general`].
-// the alpha runs read during a frame (see the unsafe policy,
-// docs/ARCHITECTURE.md)
-#[allow(unsafe_code)]
 fn rect_spans<const K: bool>(
     t: &mut Target<'_>,
     cmd: &ListCmd,
@@ -4177,21 +4244,9 @@ fn rect_spans<const K: bool>(
     // opaque texels (an opaque texture's mip levels are opaque too) stay
     // opaque through an opaque color: `over` is then the texel itself
     let opaque = c[3] == 255 && cmd.texture.as_ref().is_some_and(|t| t.is_opaque());
-    // the texture's alpha runs (`AlphaRuns`: built by the prepare pass,
-    // base level of a clamped texture): what they say transparent is not
-    // gathered nor touched, what they say opaque is copied
-    let runs = if opaque || sm.repeat {
-        None
-    } else {
-        cmd.texture.as_ref().and_then(|t| {
-            let base = t.width() as i32 == sm.w && t.height() as i32 == sm.h;
-            // SAFETY: as the texels and mip levels in `with_sampler`: the
-            // runs are built by the prepare pass and only dropped between
-            // frames (texture updates), on the main thread, drawing now.
-            base.then(|| unsafe { &*t.alpha_runs.as_ptr() }.as_ref())
-                .flatten()
-        })
-    };
+    // the texture's alpha runs: what they say transparent is not gathered
+    // nor touched, what they say opaque is copied
+    let runs = if opaque { None } else { alpha_runs(cmd, sm) };
     if let Some(runs) = runs {
         let Columns {
             texels,
@@ -6218,6 +6273,77 @@ mod tests {
             assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
         }
         assert!(with_runs > 1500, "{with_runs}");
+    }
+
+    /// A moving image drawn with the nearest texel (a motion frame's,
+    /// `moving_rows`) whose rows start and end with transparent texels
+    /// (art-book-next's system art) skips them with the alpha runs: the
+    /// same pixels as the same texels without runs, at the image's size,
+    /// magnified, minified, flipped either way, tinted.
+    #[test]
+    fn moving_rows_skip_transparent_row_ends_as_without_runs() {
+        let (w, h) = (197, 83);
+        let mut rng = Rng(0x00A1_FA5E_7E58);
+        let mut fast = Columns::default();
+        let float = |n: u32| f32::from(u16::try_from(n).expect("a small size"));
+        let mut with_runs = 0;
+        for round in 0..200 {
+            let (tw, th) = (96 + rng.below(60), 2 + rng.below(50));
+            let (left, right) = (rng.below(tw / 2), rng.below(tw / 3));
+            let mut data = Vec::with_capacity((tw * th * 4) as usize);
+            for ty in 0..th {
+                let (lead, trail) = (left * (th - ty) / th, right * ty / th);
+                for tx in 0..tw {
+                    let texel = rng.next().to_le_bytes();
+                    let alpha = if tx < lead || tx >= tw - trail {
+                        0
+                    } else {
+                        255
+                    };
+                    data.extend_from_slice(&[texel[0], texel[1], texel[2], alpha]);
+                }
+            }
+            let (runs, plain) = (
+                Texture::new(TextureType::Rgba, true, false, tw, th, Some(&data)),
+                Texture::new(TextureType::Rgba, true, false, tw, th, Some(&data)),
+            );
+            runs.prepare_alpha_runs(1);
+            runs.prepare_alpha_runs(2);
+            with_runs += usize::from(runs.alpha_runs.borrow().is_some());
+            let scale = [1.0, rng.coord(0.55, 1.0), rng.coord(1.0, 3.0)][rng.below(3) as usize];
+            let (x0, y0) = (rng.coord(-20.0, 197.0), rng.coord(-20.0, 83.0));
+            let (x1, y1) = (x0 + float(tw) * scale, y0 + float(th) * scale);
+            let (u0, u1) = [(0.0, 1.0), (1.0, 0.0)][rng.below(2) as usize];
+            let (v0, v1) = [(0.0, 1.0), (1.0, 0.0)][rng.below(2) as usize];
+            let col = [0xFFFF_FFFF, 0xFFFF_FF6E, rng.next()][rng.below(3) as usize];
+            let screen = Rect::new(0, 0, w, h);
+            let cmd = |tex: &TextureRef| DrawCmd {
+                kind: Primitive::TriangleStrip,
+                verts: vec![
+                    Vertex::new(Vec2::new(x0, y0), Vec2::new(u0, v0), col),
+                    Vertex::new(Vec2::new(x0, y1), Vec2::new(u0, v1), col),
+                    Vertex::new(Vec2::new(x1, y0), Vec2::new(u1, v0), col),
+                    Vertex::new(Vec2::new(x1, y1), Vec2::new(u1, v1), col),
+                ],
+                tex_version: tex.version(),
+                texture: Some(tex.clone()),
+                src: Blend::SrcAlpha,
+                dst: Blend::OneMinusSrcAlpha,
+                clip: screen,
+                bounds: screen,
+                smooth: true,
+            };
+            let base: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
+            let mut frames = [base.clone(), base];
+            for (frame, tex) in frames.iter_mut().zip([&runs, &plain]) {
+                let list = DisplayList::from_cmds(&[cmd(tex)]);
+                let (first, verts) = list.iter().next().unwrap();
+                prepare(first, verts, screen);
+                draw_moving(&mut Target::new(frame, w), screen, first, verts, &mut fast);
+            }
+            assert!(frames[0] == frames[1], "round {round}");
+        }
+        assert!(with_runs > 150, "{with_runs}");
     }
 
     /// Alpha runs are built by the second frame preparing the same texels,
