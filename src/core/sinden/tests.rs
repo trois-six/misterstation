@@ -268,7 +268,8 @@ fn a_driver_that_keeps_failing_is_given_up_until_a_new_sinden() {
     wait_for("giving up", || phase() == Phase::Failed);
     assert_eq!(runs(dir.path()).len(), 3);
     assert!(runs(dir.path()).iter().all(|&p| !exists(p)));
-    assert!(!supervising());
+    // the supervisor's thread ends just after it publishes the phase
+    wait_for("the supervisor's end", || !supervising());
     // the same guns: not started again
     sync(std::slice::from_ref(&a));
     assert_eq!(starts(), 1);
