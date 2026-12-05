@@ -269,15 +269,23 @@ fn a_tinted_picture_is_the_texels_modulated_and_another_picture() {
     let base = slot_base(slot);
     let layout = PlaneLayout::new(32, 16);
     // the renderer's modulation of each channel
-    let m = |c: u32, k: u32| i32::try_from(mul255(c, k)).unwrap();
-    let left = yuv(m(0xFF, 0x80), m(0xFF, 0xC0), m(0xFF, 0xFF));
-    let right = yuv(m(0x40, 0x80), m(0x80, 0xC0), m(0xC0, 0xFF));
-    let y = bytes(&mut file, base, 32);
-    assert_eq!((y[0], y[31]), (left[0], right[0]));
-    let u = bytes(&mut file, base + layout.off_u, 16);
-    let v = bytes(&mut file, base + layout.off_v, 16);
-    assert_eq!((u[0], v[0]), (left[1], left[2]));
-    assert_eq!((u[15], v[15]), (right[1], right[2]));
+    let modulated = |texel: u32, tint: u32| i32::try_from(mul255(texel, tint)).unwrap();
+    let left = yuv(
+        modulated(0xFF, 0x80),
+        modulated(0xFF, 0xC0),
+        modulated(0xFF, 0xFF),
+    );
+    let right = yuv(
+        modulated(0x40, 0x80),
+        modulated(0x80, 0xC0),
+        modulated(0xC0, 0xFF),
+    );
+    let luma = bytes(&mut file, base, 32);
+    assert_eq!((luma[0], luma[31]), (left[0], right[0]));
+    let blue = bytes(&mut file, base + layout.off_u, 16);
+    let red = bytes(&mut file, base + layout.off_v, 16);
+    assert_eq!((blue[0], red[0]), (left[1], left[2]));
+    assert_eq!((blue[15], red[15]), (right[1], right[2]));
     // white leaves the texels as they are
     let mut texels = vec![0xFF12_3456, 0x0089_ABCD];
     super::tint(&mut texels, WHITE);
@@ -326,13 +334,14 @@ fn a_scaled_cropped_picture_shows_the_part_the_frame_shows() {
     // each output pixel's centre samples the texel the frame samples
     // there: the screen point (x + 0.5) / 2, the texel `u * 128 - 0.5`
     for x in [0, 1, 960, 1919] {
-        let at = (f64::from(x) + 0.5) / 2.0;
+        // (the centre of output pixel `x` on the 2x scaled screen)
+        let at = f64::midpoint(f64::from(x), 0.5);
         let want = at / f64::from(rect[2]) * 128.0 - 0.5;
         let got = sampled(l.offs_x, l.step_x, x);
         assert!((got - want).abs() < 0.01, "column {x}: {got} for {want}");
     }
     for y in [0, 539, 1079] {
-        let at = (f64::from(y) + 0.5) / 2.0;
+        let at = f64::midpoint(f64::from(y), 0.5);
         let want = (0.05 + at / f64::from(rect[3]) * 0.95) * 72.0 - 0.5;
         let got = sampled(l.offs_y, l.step_y, y);
         assert!((got - want).abs() < 0.01, "row {y}: {got} for {want}");
@@ -376,7 +385,8 @@ fn a_tiled_picture_is_the_tile_repeated_shown_one_to_one() {
     for (x, y) in [(0, 0), (1, 0), (3, 0), (0, 1), (5, 2), (963, 542)] {
         let want = gray((1 + x) % 4, (2 + 3 - y % 3) % 3);
         let got = bytes(&mut file, base + y * layout.stride_y + x, 1)[0];
-        let luma = yuv(want as i32, want as i32, want as i32)[0];
+        let level = i32::try_from(want).expect("a gray level");
+        let luma = yuv(level, level, level)[0];
         assert_eq!(got, luma, "pixel {x}, {y}");
     }
     // another phase is another picture

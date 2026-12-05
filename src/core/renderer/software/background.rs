@@ -187,19 +187,12 @@ pub(super) struct Background {
     still: u32,
     /// The next frame is drawn without its bottom image.
     pub(super) active: bool,
-    /// The layer shows it because it moves (else: under the frames of a
-    /// motion).
-    pub(super) moves: bool,
-    /// The image left the layer before the motion's end: not taken again
-    /// before the next motion.
-    spent: bool,
-    /// The layer's image moved or changed this frame (the screen moves
-    /// there).
-    pub(super) shifted: bool,
+    /// How the layer shows it (while `active`).
+    pub(super) shown: Shown,
+    /// What happened to it in the motion going on.
+    marks: Marks,
     /// Frames in a row the layer wanted the same picture.
     seen: u32,
-    /// Why the image stayed in the frame was logged in this motion.
-    noted: bool,
     /// The frame buffers hold a frame drawn without it.
     drawn: bool,
     /// The bottom image of the frame on display, while shown.
@@ -208,14 +201,96 @@ pub(super) struct Background {
     capturing: bool,
 }
 
+/// How the layer shows the bottom image ([`Background::active`]).
+#[derive(Default, Clone, Copy)]
+pub(super) struct Shown {
+    /// Because it moves (else: under the frames of a motion).
+    pub(super) moves: bool,
+    /// It moved or changed this frame (the screen moves there).
+    pub(super) shifted: bool,
+}
+
+/// What happened to the bottom image in the motion going on.
+#[derive(Default, Clone, Copy)]
+struct Marks {
+    /// It left the layer before the motion's end: not taken again before
+    /// the next motion.
+    spent: bool,
+    /// Why it stayed in the frame was logged.
+    noted: bool,
+}
+
+/// What [`Background::track`] decided for a frame's bottom image.
+#[derive(Clone, Copy)]
+struct Track {
+    /// It moved or changed since the last frame.
+    shifted: bool,
+    /// The layer shows it because it moves.
+    moves: bool,
+    /// The layer wants it (moving, or under the frames of a motion).
+    want: bool,
+}
+
 impl Background {
+    /// The bottom image of this frame (`pose`) against the last one's: the
+    /// counters of its moves, the motion's marks (`motion`: a motion goes
+    /// on, `steady`: its next frame cannot end it), and what the layer
+    /// wants of it.
+    fn track(&mut self, pose: Pose, motion: bool, steady: bool) -> Track {
+        let same = self.last.is_some_and(|l| l.picture() == pose.picture());
+        let shifted = self.last != Some(pose);
+        if !same {
+            // another picture (its texels or its tint changed, the next
+            // system's background): drawn in the frame until it moves
+            // again, or shown under the frames of a motion
+            self.moving = 0;
+            self.still = 0;
+            self.shown.moves = false;
+        } else if shifted {
+            self.moving += 1;
+            self.still = 0;
+        } else {
+            self.still += 1;
+            if !self.shown.moves {
+                self.moving = 0;
+            }
+        }
+        self.last = Some(pose);
+        let moves = if self.shown.moves {
+            self.still < CALM
+        } else {
+            self.moving >= RUN
+        };
+        // under the frames of a motion that goes on, still or not (they
+        // repaint most of the screen, the image with them); once per
+        // motion: it leaves the layer a frame before the motion can end,
+        // and that switch's repaint counts as a large frame of the motion
+        if !motion {
+            self.marks.spent = false;
+        } else if self.active && !self.shown.moves && !steady {
+            self.marks.spent = true;
+        }
+        let want = moves || (steady && !self.marks.spent);
+        // (a picture's upload only once the layer wanted it `STAY` frames
+        // in a row)
+        self.seen = match (want, same) {
+            (false, _) => 0,
+            (true, true) => self.seen.saturating_add(1),
+            (true, false) => 1,
+        };
+        Track {
+            shifted,
+            moves,
+            want,
+        }
+    }
+
     fn reset(&mut self) {
         self.last = None;
         self.moving = 0;
         self.still = 0;
         self.active = false;
-        self.moves = false;
-        self.shifted = false;
+        self.shown = Shown::default();
         self.seen = 0;
         self.bottom = None;
     }
@@ -287,16 +362,16 @@ impl<'a> Shape<'a> {
             return (quad, [0; 4]);
         };
         let (tw, th) = (self.texture.width(), self.texture.height());
-        let (tw_i, th_i) = (i64::from(tw), i64::from(th));
+        let (tile_w, tile_h) = (i64::from(tw), i64::from(th));
         // (whole pixels: checked by `shape`)
         let (x0, y0) = (self.rect[0] as i64, self.rect[1] as i64);
-        let rx0 = i64::from(cover.x) - (i64::from(cover.x) - x0).rem_euclid(tw_i);
-        let ry0 = i64::from(cover.y) - (i64::from(cover.y) - y0).rem_euclid(th_i);
+        let rx0 = i64::from(cover.x) - (i64::from(cover.x) - x0).rem_euclid(tile_w);
+        let ry0 = i64::from(cover.y) - (i64::from(cover.y) - y0).rem_euclid(tile_h);
         let (pw, ph) = (cover.w.unsigned_abs() + tw, cover.h.unsigned_abs() + th);
         // (`rx0 - x0` and `ry0 - y0` are whole tiles: the phase is the
         // quad's)
-        let col = u32::try_from(t.col.rem_euclid(tw_i)).unwrap_or(0);
-        let row = u32::try_from(t.row.rem_euclid(th_i)).unwrap_or(0);
+        let col = u32::try_from(t.col.rem_euclid(tile_w)).unwrap_or(0);
+        let row = u32::try_from(t.row.rem_euclid(tile_h)).unwrap_or(0);
         #[allow(clippy::cast_precision_loss)] // (screen coordinates)
         let rect = [
             rx0 as f32,
@@ -335,13 +410,13 @@ impl<'a> Shape<'a> {
             return false;
         }
         match (self.tiling, o.tiling) {
-            (None, None) => self.rect == o.rect && self.tex == o.tex,
+            (None, None) => bits(self.rect) == bits(o.rect) && bits(self.tex) == bits(o.tex),
             (Some(_), Some(_)) => {
-                let size = |r: [f32; 4]| (r[2] - r[0], r[3] - r[1]);
+                let size = |r: [f32; 4]| [(r[2] - r[0]).to_bits(), (r[3] - r[1]).to_bits()];
                 let (tw, th) = (self.texture.width(), self.texture.height());
                 #[allow(clippy::cast_possible_truncation)] // (whole pixels)
                 let tiles = |a: f32, b: f32, n: u32| ((b - a) as i64).rem_euclid(i64::from(n)) == 0;
-                self.tex == o.tex
+                bits(self.tex) == bits(o.tex)
                     && size(self.rect) == size(o.rect)
                     && tiles(self.rect[0], o.rect[0], tw)
                     && tiles(self.rect[1], o.rect[1], th)
@@ -349,6 +424,11 @@ impl<'a> Shape<'a> {
             _ => false,
         }
     }
+}
+
+/// The bits of `v`: coordinates compared exactly (the same vertices).
+fn bits(v: [f32; 4]) -> [u32; 4] {
+    v.map(f32::to_bits)
 }
 
 /// The pixels `cmd` draws: exactly for an axis-aligned quad (the spans
@@ -523,22 +603,19 @@ fn choose(list: &DisplayList, width: i32, height: i32) -> Result<Candidate<'_>, 
                             && beside(g.cover, covered).is_some()
                             && shape(list, o).is_ok_and(|o| o.same_pixels(&s))
                     });
-                    match twin {
-                        Some(g) => {
-                            g.cover = beside(g.cover, covered).unwrap_or(g.cover);
-                            g.parts[g.n] = i;
-                            g.n += 1;
-                        }
-                        None => {
-                            let mut members = [0; MAX_PARTS];
-                            members[0] = i;
-                            groups[found] = Group {
-                                parts: members,
-                                n: 1,
-                                cover: covered,
-                            };
-                            found += 1;
-                        }
+                    if let Some(g) = twin {
+                        g.cover = beside(g.cover, covered).unwrap_or(g.cover);
+                        g.parts[g.n] = i;
+                        g.n += 1;
+                    } else {
+                        let mut members = [0; MAX_PARTS];
+                        members[0] = i;
+                        groups[found] = Group {
+                            parts: members,
+                            n: 1,
+                            cover: covered,
+                        };
+                        found += 1;
                     }
                 }
                 Err(why) if i == 0 => first = Some(why),
@@ -632,6 +709,51 @@ fn describe(list: &DisplayList) -> String {
     out
 }
 
+/// The bottom image `c` of `list` as a capture draws it back: its
+/// commands as the frame had them.
+fn bottom_of(list: &DisplayList, c: &Candidate<'_>) -> Bottom {
+    let head = &list.cmds()[c.parts[0]];
+    let mut parts = [None; MAX_PARTS];
+    for (part, &i) in parts.iter_mut().zip(&c.parts[..c.n]) {
+        let cmd = &list.cmds()[i];
+        let v = list.verts(cmd);
+        *part = Some(BottomPart {
+            verts: [v[0], v[1], v[2], v[3]],
+            clip: cmd.clip,
+            bounds: cmd.bounds,
+        });
+    }
+    Bottom {
+        texture: c.quad.texture.clone(),
+        tex_version: head.tex_version,
+        smooth: head.smooth,
+        parts,
+    }
+}
+
+/// Logs the bottom image `c` moving to the layer (`on`; `moves`: because
+/// it moves, else under the frames of a motion) or leaving it.
+fn log_switch(c: &Candidate<'_>, on: bool, moves: bool) {
+    if !on {
+        log::debug!("Software renderer: the bottom image leaves the FPGA's layer");
+        return;
+    }
+    let t = c.quad.texture;
+    log::debug!(
+        "Software renderer: the bottom image moves to the FPGA's layer ({}x{}{}, {} part{}){}",
+        t.width(),
+        t.height(),
+        if c.quad.tile.is_some() { " tiled" } else { "" },
+        c.n,
+        if c.n > 1 { "s" } else { "" },
+        if moves {
+            ""
+        } else {
+            " (under the frames of a motion)"
+        }
+    );
+}
+
 /// A surface that shows nothing: a capture's repaint.
 struct NoSurface;
 
@@ -665,7 +787,7 @@ impl SoftwareBackend {
         }
         let (motion, steady) = self.motion.steady();
         if !motion {
-            self.bg.noted = false;
+            self.bg.marks.noted = false;
         }
         let c = match found {
             Ok(c) => c,
@@ -677,60 +799,17 @@ impl SoftwareBackend {
                 return 0;
             }
         };
-        let pose = c.pose;
-        let same = self.bg.last.is_some_and(|l| l.picture() == pose.picture());
-        let shifted = self.bg.last != Some(pose);
-        let bg = &mut self.bg;
-        if !same {
-            // another picture (its texels or its tint changed, the next
-            // system's background): drawn in the frame until it moves
-            // again, or shown under the frames of a motion
-            bg.moving = 0;
-            bg.still = 0;
-            bg.moves = false;
-        } else if bg.last != Some(pose) {
-            bg.moving += 1;
-            bg.still = 0;
-        } else {
-            bg.still += 1;
-            if !bg.moves {
-                bg.moving = 0;
-            }
-        }
-        bg.last = Some(pose);
-        let moves = if bg.moves {
-            bg.still < CALM
-        } else {
-            bg.moving >= RUN
-        };
-        // under the frames of a motion that goes on, still or not (they
-        // repaint most of the screen, the image with them); once per
-        // motion: it leaves the layer a frame before the motion can end,
-        // and that switch's repaint counts as a large frame of the motion
-        if !motion {
-            bg.spent = false;
-        } else if bg.active && !bg.moves && !steady {
-            bg.spent = true;
-        }
-        let still = steady && !bg.spent;
-        let want = moves || still;
-        // (a picture's upload only once the layer wanted it `STAY` frames
-        // in a row)
-        bg.seen = match (want, same) {
-            (false, _) => 0,
-            (true, true) => bg.seen.saturating_add(1),
-            (true, false) => 1,
-        };
+        let t = self.bg.track(c.pose, motion, steady);
         // (a tiled picture is one for every system: at once)
         let tiled = c.quad.tile.is_some();
-        let upload = bg.seen >= STAY || tiled;
-        let on = want && self.surface.show_background(&c.quad, upload);
+        let upload = self.bg.seen >= STAY || tiled;
+        let on = t.want && self.surface.show_background(&c.quad, upload);
         // a tiled background while the screen rests: its picture made for
         // the next motion (the view's first frames, the end of a motion)
-        if !motion && !want && tiled {
+        if !motion && !t.want && tiled {
             self.surface.prepare_background(&c.quad);
         }
-        if want && !on {
+        if t.want && !on {
             self.note(
                 motion,
                 if upload {
@@ -743,58 +822,25 @@ impl SoftwareBackend {
         #[cfg(test)]
         trace(|| {
             format!(
-                "candidate: moving {} still {} seen {} moves {moves} motion {motion} \
-                 steady {steady} spent {} -> {on}; {}",
+                "candidate: moving {} still {} seen {} moves {} motion {motion} steady {steady} \
+                 spent {} -> {on}; {}",
                 self.bg.moving,
                 self.bg.still,
                 self.bg.seen,
-                self.bg.spent,
+                t.moves,
+                self.bg.marks.spent,
                 describe(list)
             )
         });
         if on != self.bg.active {
-            if on {
-                let t = c.quad.texture;
-                log::debug!(
-                    "Software renderer: the bottom image moves to the FPGA's layer ({}x{}{}, {} \
-                     part{}){}",
-                    t.width(),
-                    t.height(),
-                    if c.quad.tile.is_some() { " tiled" } else { "" },
-                    c.n,
-                    if c.n > 1 { "s" } else { "" },
-                    if moves {
-                        ""
-                    } else {
-                        " (under the frames of a motion)"
-                    }
-                );
-            } else {
-                log::debug!("Software renderer: the bottom image leaves the FPGA's layer");
-            }
+            log_switch(&c, on, t.moves);
         }
         self.bg.active = on;
-        self.bg.moves = on && moves;
-        self.bg.shifted = on && shifted;
-        self.bg.bottom = on.then(|| {
-            let head = &list.cmds()[c.parts[0]];
-            let mut parts = [None; MAX_PARTS];
-            for (part, &i) in parts.iter_mut().zip(&c.parts[..c.n]) {
-                let cmd = &list.cmds()[i];
-                let v = list.verts(cmd);
-                *part = Some(BottomPart {
-                    verts: [v[0], v[1], v[2], v[3]],
-                    clip: cmd.clip,
-                    bounds: cmd.bounds,
-                });
-            }
-            Bottom {
-                texture: c.quad.texture.clone(),
-                tex_version: head.tex_version,
-                smooth: head.smooth,
-                parts,
-            }
-        });
+        self.bg.shown = Shown {
+            moves: on && t.moves,
+            shifted: on && t.shifted,
+        };
+        self.bg.bottom = on.then(|| bottom_of(list, &c));
         let (parts, n) = (c.parts, c.n);
         if !on {
             return 0;
@@ -810,8 +856,8 @@ impl SoftwareBackend {
     /// Logs, once per motion (`motion`), why its frames keep their bottom
     /// image: what the board's log says about the layer.
     fn note(&mut self, motion: bool, why: &str) {
-        if motion && !self.bg.noted && !self.bg.active {
-            self.bg.noted = true;
+        if motion && !self.bg.marks.noted && !self.bg.active {
+            self.bg.marks.noted = true;
             log::debug!("Software renderer: the bottom image stays in the frame: {why}");
         }
     }
@@ -838,7 +884,7 @@ impl SoftwareBackend {
     /// the half-size frames' rule counts the whole screen as moving (not a
     /// still one: the frames' own changes keep or end the motion).
     pub(super) fn background_moves(&self) -> bool {
-        self.bg.active && (self.bg.moves || self.bg.shifted)
+        self.bg.active && (self.bg.shown.moves || self.bg.shown.shifted)
     }
 
     /// Before the frame on display is read back (`shown`: its list):

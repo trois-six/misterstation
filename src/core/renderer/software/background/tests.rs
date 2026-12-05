@@ -80,15 +80,23 @@ struct Screen {
     shown: Rc<RefCell<Shown>>,
     layer: bool,
     accept: bool,
-    /// Shows half-size motion frames (`half`).
-    half: bool,
+    /// What else it shows.
+    layers: Layers,
     /// A picture takes this many frames to upload, asked with `upload`
     /// (`None`: every picture is there).
     latency: Option<u32>,
-    /// The menu core's other layers (a probe of a real theme): camera
-    /// pages wanted (never shown), the border shown around half-size
-    /// frames.
-    board: bool,
+}
+
+/// What a [`Screen`] shows besides the frame and the layer under it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layers {
+    /// Nothing else.
+    Frame,
+    /// Half-size motion frames.
+    Half,
+    /// As the board (a probe of a real theme): half-size motion frames,
+    /// the border shown around them, camera pages wanted (never shown).
+    Board,
 }
 
 impl Screen {
@@ -97,9 +105,8 @@ impl Screen {
             shown: Rc::default(),
             layer,
             accept,
-            half: false,
+            layers: Layers::Frame,
             latency: None,
-            board: false,
         }
     }
 
@@ -112,7 +119,7 @@ impl Screen {
 
     /// A surface that also shows half-size motion frames.
     fn with_half(mut self) -> Self {
-        self.half = true;
+        self.layers = Layers::Half;
         self
     }
 }
@@ -135,15 +142,15 @@ impl Surface for Screen {
     }
 
     fn half_frames(&self) -> bool {
-        self.half
+        self.layers != Layers::Frame
     }
 
     fn half_border(&self) -> bool {
-        self.board
+        self.layers == Layers::Board
     }
 
     fn page_layer(&self) -> bool {
-        self.board
+        self.layers == Layers::Board
     }
 
     fn present_half(
@@ -154,7 +161,7 @@ impl Surface for Screen {
         rects: &[Rect],
         _: crate::core::renderer::HalfPlace,
     ) -> bool {
-        if !self.half {
+        if self.layers == Layers::Frame {
             return false;
         }
         let mut s = self.shown.borrow_mut();
@@ -970,13 +977,11 @@ fn background_alone(t: &SlideTextures, at: f32) -> DisplayList {
 
 /// The slide's frames: two still, `moving` frames sliding, then still
 /// ones until the motion ends; `(edge, logos)` of each.
+#[allow(clippy::cast_precision_loss)] // (a few frames)
 fn slide_frames(moving: i32) -> Vec<(i32, f32)> {
     let still = |n: usize| std::iter::repeat_n((70, 0.0), n);
     still(2)
-        .chain((1..=moving).map(|i| {
-            #[allow(clippy::cast_precision_loss)] // (a few frames)
-            (70 - 3 * i, -9.0 * i as f32)
-        }))
+        .chain((1..=moving).map(|i| (70 - 3 * i, -9.0 * i as f32)))
         .chain(std::iter::repeat_n(
             (70 - 3 * moving, -9.0 * moving as f32),
             8,
@@ -987,21 +992,21 @@ fn slide_frames(moving: i32) -> Vec<(i32, f32)> {
 #[test]
 fn a_still_tinted_background_goes_to_the_layer_under_a_motion() {
     let mut rng = Rng(0xBAC6_0021);
-    let t = SlideTextures::new(&mut rng);
+    let textures = SlideTextures::new(&mut rng);
     let screen = Screen::new(true, true).with_half();
     let mut b = backend(&screen);
     // the same frames without a layer, and the layer's picture alone
     let reference = Screen::new(false, false).with_half();
-    let mut r = backend(&reference);
+    let mut with_bg = backend(&reference);
     let alone = Screen::new(false, false).with_half();
-    let mut u = backend(&alone);
+    let mut alone_bg = backend(&alone);
     let (mut prev, mut rprev, mut uprev) =
         (DisplayList::new(), DisplayList::new(), DisplayList::new());
     let frames = slide_frames(10);
     let mut taken = Vec::new();
     let mut composed = 0;
     for (i, &(edge, logos)) in frames.iter().enumerate() {
-        let list = slide(&t, edge, logos);
+        let list = slide(&textures, edge, logos);
         let recorded = list.len();
         prev = frame(&mut b, &list, &prev, true);
         taken.push(b.bg.active);
@@ -1010,22 +1015,22 @@ fn a_still_tinted_background_goes_to_the_layer_under_a_motion() {
             assert_eq!(prev.len(), recorded - 1);
             assert!(prev.cmds().iter().filter(|c| c.clip.is_empty()).count() <= 1);
         }
-        r.render_list(&list, &rprev, false);
+        with_bg.render_list(&list, &rprev, false);
         rprev = list;
         #[allow(clippy::cast_precision_loss)] // (a few frames)
-        let alone_list = background_alone(&t, i as f32);
-        u.render_list(&alone_list, &uprev, false);
+        let alone_list = background_alone(&textures, i as f32);
+        alone_bg.render_list(&alone_list, &uprev, false);
         uprev = alone_list;
         // a half-size frame drawn without the background, composed over
         // the background drawn alone at half the size as the core
         // composes the layer: the frame drawn with it, within rounding
-        if b.bg.active && b.half_frames_shown().1 && r.half_frames_shown().1 {
-            let (s, a, w) = (
+        if b.bg.active && b.half_frames_shown().1 && with_bg.half_frames_shown().1 {
+            let (over, alone_shown, with_shown) = (
                 screen.shown.borrow(),
                 alone.shown.borrow(),
                 reference.shown.borrow(),
             );
-            let (ui, under, want) = (&s.half, &a.half, &w.half);
+            let (ui, under, want) = (&over.half, &alone_shown.half, &with_shown.half);
             assert_eq!(ui.len(), want.len());
             let worst_diff = (0..ui.len())
                 .map(|p| worst(compose(ui[p], under[p]), want[p]))
@@ -1052,12 +1057,16 @@ fn a_still_tinted_background_goes_to_the_layer_under_a_motion() {
         assert_eq!(s.quads[0].1, WHOLE);
     }
     // the frame that ends the motion is the full-size frame, exact
-    assert!(!b.half_frames_shown().1 && !r.half_frames_shown().1);
-    let still = slide(&t, frames[frames.len() - 1].0, frames[frames.len() - 1].1);
+    assert!(!b.half_frames_shown().1 && !with_bg.half_frames_shown().1);
+    let still = slide(
+        &textures,
+        frames[frames.len() - 1].0,
+        frames[frames.len() - 1].1,
+    );
     let exact = crate::core::renderer::software::rasterize(&still, W, H);
     assert!(b.frame() == exact.as_slice(), "the last frame");
     assert!(screen.shown.borrow().frame == exact, "the frame presented");
-    assert_eq!(b.frame(), r.frame());
+    assert_eq!(b.frame(), with_bg.frame());
 }
 
 #[test]
@@ -1248,9 +1257,9 @@ fn a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first() {
     let screen = Screen::new(true, true).with_half();
     let mut b = backend(&screen);
     let reference = Screen::new(false, false).with_half();
-    let mut r = backend(&reference);
+    let mut with_bg = backend(&reference);
     let alone = Screen::new(false, false).with_half();
-    let mut u = backend(&alone);
+    let mut alone_bg = backend(&alone);
     let (mut prev, mut rprev, mut uprev) =
         (DisplayList::new(), DisplayList::new(), DisplayList::new());
     // at rest, two steps of a held carousel, at rest again
@@ -1267,7 +1276,7 @@ fn a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first() {
         for l in TRACE.with_borrow_mut(|t| std::mem::take(t.as_mut().unwrap())) {
             println!("frame {i}: {l}");
         }
-        r.render_list(&list, &rprev, false);
+        with_bg.render_list(&list, &rprev, false);
         rprev = list.copy();
         // the layer's picture alone (the larger part), under a quad of
         // nothing that moves: the motion's half-size frames too
@@ -1290,7 +1299,7 @@ fn a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first() {
             SCREEN,
         ));
         let alone_list = DisplayList::from_cmds(&cmds);
-        u.render_list(&alone_list, &uprev, true);
+        alone_bg.render_list(&alone_list, &uprev, true);
         uprev = alone_list;
         if !b.bg.active {
             continue;
@@ -1298,14 +1307,19 @@ fn a_sliding_carousels_backgrounds_go_to_the_layer_the_larger_first() {
         taken += 1;
         // the layer shows the larger part, the head of the frame or not
         assert_eq!(prev.len(), list.len() - usize::from(larger == Some(0)));
-        if b.half_frames_shown().1 && r.half_frames_shown().1 {
-            let (s, a, w) = (
+        if b.half_frames_shown().1 && with_bg.half_frames_shown().1 {
+            let (over, alone_shown, with_shown) = (
                 screen.shown.borrow(),
                 alone.shown.borrow(),
                 reference.shown.borrow(),
             );
-            let worst_diff = (0..s.half.len())
-                .map(|p| worst(compose(s.half[p], a.half[p]), w.half[p]))
+            let worst_diff = (0..over.half.len())
+                .map(|p| {
+                    worst(
+                        compose(over.half[p], alone_shown.half[p]),
+                        with_shown.half[p],
+                    )
+                })
                 .max()
                 .unwrap_or(0);
             assert!(worst_diff <= 3, "frame {i}: worst difference {worst_diff}");
@@ -1406,9 +1420,9 @@ fn a_tiled_background_sliding_goes_to_the_layer_as_the_tile_repeated() {
     let screen = Screen::new(true, true).with_half();
     let mut b = backend(&screen);
     let reference = Screen::new(false, false).with_half();
-    let mut r = backend(&reference);
+    let mut with_bg = backend(&reference);
     let alone = Screen::new(false, false).with_half();
-    let mut u = backend(&alone);
+    let mut alone_bg = backend(&alone);
     let (mut prev, mut rprev, mut uprev) =
         (DisplayList::new(), DisplayList::new(), DisplayList::new());
     let cams: Vec<i32> = [0, 0]
@@ -1421,7 +1435,7 @@ fn a_tiled_background_sliding_goes_to_the_layer_as_the_tile_repeated() {
         let list = carbon_slide(&tile, &fade, &logos, cam);
         let chosen = candidate(&list, W, H).map(|c| (c.parts, c.n));
         prev = frame(&mut b, &list, &prev, true);
-        r.render_list(&list, &rprev, false);
+        with_bg.render_list(&list, &rprev, false);
         rprev = list.copy();
         // the layer's picture alone: the background's parts
         let mut cmds = Vec::new();
@@ -1439,20 +1453,25 @@ fn a_tiled_background_sliding_goes_to_the_layer_as_the_tile_repeated() {
             SCREEN,
         ));
         let alone_list = DisplayList::from_cmds(&cmds);
-        u.render_list(&alone_list, &uprev, true);
+        alone_bg.render_list(&alone_list, &uprev, true);
         uprev = alone_list;
         if !b.bg.active {
             continue;
         }
         taken += 1;
-        if b.half_frames_shown().1 && r.half_frames_shown().1 {
-            let (s, a, w) = (
+        if b.half_frames_shown().1 && with_bg.half_frames_shown().1 {
+            let (over, alone_shown, with_shown) = (
                 screen.shown.borrow(),
                 alone.shown.borrow(),
                 reference.shown.borrow(),
             );
-            let worst_diff = (0..s.half.len())
-                .map(|p| worst(compose(s.half[p], a.half[p]), w.half[p]))
+            let worst_diff = (0..over.half.len())
+                .map(|p| {
+                    worst(
+                        compose(over.half[p], alone_shown.half[p]),
+                        with_shown.half[p],
+                    )
+                })
                 .max()
                 .unwrap_or(0);
             assert!(worst_diff <= 3, "frame {i}: worst difference {worst_diff}");
@@ -1652,7 +1671,7 @@ fn probe_a_real_themes_system_view() {
     // as the board: two frames to upload a picture, camera pages, the
     // Sinden border's margin (`PROBE_BORDER` pixels, 0: none)
     let mut screen = Screen::new(true, true).with_half().with_latency(2);
-    screen.board = true;
+    screen.layers = Layers::Board;
     let border: i32 = std::env::var("PROBE_BORDER")
         .ok()
         .and_then(|n| n.parse().ok())

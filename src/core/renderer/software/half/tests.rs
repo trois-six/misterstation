@@ -1499,7 +1499,7 @@ fn bench_half_hypermax() {
         backend.box_cache().switch_off();
     }
     backend.bg.active = layer;
-    backend.bg.moves = layer;
+    backend.bg.shown.moves = layer;
     // the first frame is full-size (the second large frame starts the
     // motion), the next ones half-size
     let moment = |i: usize| &lists[i % lists.len()];
@@ -1935,7 +1935,7 @@ fn bench_slide_over(
     backend.motion.quality.ladder.force(rung);
     // (still under the motion's frames: the frames' own changes measured)
     backend.bg.active = layer;
-    backend.bg.shifted = sliding;
+    backend.bg.shown.shifted = sliding;
     // the second large frame starts the motion
     backend.render_list(&lists[0], &DisplayList::new(), true);
     let mut prev = 0;

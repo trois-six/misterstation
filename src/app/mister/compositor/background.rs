@@ -238,17 +238,32 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool, may_upload: bool) -> bool {
     if !abi::seq_reached(c.mem.status().applied_seq, st.seq) {
         return false;
     }
+    start_upload(&c, &mut st, key, tex, slot, layout);
+    false
+}
+
+/// Starts the upload of `tex`'s picture `key` (`layout`) into buffer
+/// `slot`, by a thread of its own; a picture that cannot be made is not
+/// tried again.
+fn start_upload(
+    c: &Arc<Compositor>,
+    st: &mut State,
+    key: Key,
+    tex: &crate::core::renderer::TextureRef,
+    slot: usize,
+    layout: PlaneLayout,
+) {
     let (tw, th) = (tex.width() as usize, tex.height() as usize);
     let mut texels = match &*tex.pixels() {
         Pixels::Rgba(p) if p.len() == tw * th && tw > 0 && th > 0 => p.clone(),
         _ => {
             st.bg.failed = Some(key);
-            return false;
+            return;
         }
     };
     if c.mem.buf0().is_none() {
         st.bg.failed = Some(key);
-        return false;
+        return;
     }
     st.bg.pictures[slot] = None;
     st.page.forget();
@@ -286,7 +301,6 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool, may_upload: bool) -> bool {
             st.bg.failed = Some(key);
         }
     }
-    false
 }
 
 /// An upload that ended: its picture is ready (or failed).
