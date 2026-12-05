@@ -70,6 +70,8 @@ const REST_FRAMES: u32 = 1;
 /// the upload thread reads or writes: it waits while the view moves, so
 /// that its decodes and writes never take the motion's CPU or memory time.
 const QUIET_MS: u64 = 400;
+/// How long it waits for a still screen before it gives its list up.
+const QUIET_GIVE_UP_MS: u64 = 5_000;
 /// While it waits, how often it looks.
 const QUIET_STEP: std::time::Duration = std::time::Duration::from_millis(50);
 
@@ -97,12 +99,21 @@ pub fn picture_motion() {
 /// The upload thread waits until the screen has been still [`QUIET_MS`]
 /// (or until `cancel`): false when cancelled.
 fn wait_quiet(cancel: &AtomicBool) -> bool {
+    let start = now_ms();
     loop {
         if cancel.load(Ordering::Acquire) {
             return false;
         }
-        if now_ms().saturating_sub(LAST_MOTION_MS.load(Ordering::Acquire)) >= QUIET_MS {
+        let now = now_ms();
+        if now.saturating_sub(LAST_MOTION_MS.load(Ordering::Acquire)) >= QUIET_MS {
             return true;
+        }
+        // a screen that moves for good (a wallpaper animated forever): the
+        // thread ends, as cancelled (the next list the view names tries
+        // again)
+        if now.saturating_sub(start) >= QUIET_GIVE_UP_MS {
+            cancel.store(true, Ordering::Release);
+            return false;
         }
         std::thread::sleep(QUIET_STEP);
     }
@@ -225,6 +236,11 @@ impl PicState {
         {
             // (finished: the join does not wait)
             let _ = w.thread.join();
+            // cancelled, or given up on a screen that never stilled: the
+            // next frame at rest confirms the list again
+            if w.cancel.load(Ordering::Acquire) {
+                self.confirmed = false;
+            }
             // a slot it did not report (cancelled before it) holds nothing
             for s in w.slots {
                 self.slots[s] = None;
@@ -238,6 +254,7 @@ impl PicState {
 
     /// Tests: the pictures in slots.
     #[cfg(test)]
+    #[must_use]
     pub(super) fn count(&self) -> usize {
         self.slots.iter().flatten().count()
     }
@@ -480,14 +497,15 @@ fn upload(comp: &Compositor, job: &Job, cancel: &AtomicBool) -> Option<Key> {
     }
     let map = DeviceMap::map(
         &comp.mem.file,
-        SLOT_BYTES as usize,
+        usize::try_from(SLOT_BYTES).unwrap_or(0),
         u64::from(slot_base(job.slot)),
         true,
     )
     .map_err(|e| log::error!("MiSTer compositor: cannot map a picture's slot: {e}"))
     .ok()?;
     let tint = job.named.tint.to_le_bytes().map(u32::from);
-    let mut row = vec![0u8; stride(width) as usize];
+    let row_bytes = usize::try_from(stride(width)).unwrap_or(0);
+    let mut row = vec![0u8; row_bytes];
     for r in 0..h {
         if r % 16 == 0 && !wait_quiet(cancel) {
             return None;
@@ -509,7 +527,7 @@ fn upload(comp: &Compositor, job: &Job, cancel: &AtomicBool) -> Option<Key> {
                 255,
             ];
         }
-        map.copy_from(r * stride(width) as usize, &row);
+        map.copy_from(r * row_bytes, &row);
     }
     Some(Key {
         source: job.named.source,

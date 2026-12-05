@@ -144,6 +144,7 @@ pub fn scale_nearest(src_n: u32, dst_n: u32) -> (u32, i32) {
 
 // ---- descriptor -------------------------------------------------------
 
+#[must_use]
 pub fn unpack_rgb(w: &[u32]) -> RgbLayer {
     let c = w[word(L_CTRL)];
     RgbLayer {

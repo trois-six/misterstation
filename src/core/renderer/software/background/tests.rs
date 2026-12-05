@@ -2333,35 +2333,33 @@ fn probe_a_real_themes_system_view() {
 /// it fading in and sliding in from the right, then a translucent fade
 /// and logos that move.
 fn crossfade(
-    a: &TextureRef,
-    b: &TextureRef,
+    outgoing: &TextureRef,
+    incoming: &TextureRef,
     fade: &TextureRef,
     logos: &TextureRef,
-    t: i32,
+    step: u8,
 ) -> DisplayList {
-    let (out_alpha, in_alpha) = (0xFE - 0x10 * t as u32, 0x10 * t as u32);
-    #[allow(clippy::cast_precision_loss)] // (a few pixels)
-    let x = (8 - t) as f32 * 1.5;
+    let (out_alpha, in_alpha) = (0xFE - 0x10 * u32::from(step), 0x10 * u32::from(step));
+    let at = f32::from(8 - step) * 1.5;
     let flip = [0.0, 1.0, 1.0, 0.0];
     let mut cmds = vec![
         quad(
             [0.0, 0.0, WF, HF],
             flip,
             0xFFFF_FF00 | out_alpha,
-            Some(a),
+            Some(outgoing),
             SCREEN,
         ),
         quad(
-            [x, 0.0, x + WF, HF],
+            [at, 0.0, at + WF, HF],
             flip,
             0xFFFF_FF00 | in_alpha,
-            Some(b),
+            Some(incoming),
             SCREEN,
         ),
         quad([0.0, 0.0, WF, HF], WHOLE, 0xFFFF_FFFF, Some(fade), SCREEN),
     ];
-    #[allow(clippy::cast_precision_loss)] // (a few pixels)
-    let logos_at = -(t as f32) * 6.0;
+    let logos_at = -f32::from(step) * 6.0;
     cmds.push(quad(
         [logos_at, 20.0, logos_at + 192.0, 44.0],
         WHOLE,
@@ -2375,7 +2373,7 @@ fn crossfade(
 #[test]
 fn a_cross_fade_goes_to_the_two_picture_layers_under_a_motion() {
     let mut rng = Rng(0xBAC6_0170);
-    let a = texture(&mut rng, 64, 36, true, true);
+    let outgoing = texture(&mut rng, 64, 36, true, true);
     let bt = texture(&mut rng, 64, 36, true, true);
     let fade = texture(&mut rng, W as u32, H as u32, false, true);
     let logos = texture(&mut rng, 80, 40, false, true);
@@ -2387,10 +2385,10 @@ fn a_cross_fade_goes_to_the_two_picture_layers_under_a_motion() {
     let mut alone_bg = backend(&alone);
     let (mut prev, mut rprev, mut uprev) =
         (DisplayList::new(), DisplayList::new(), DisplayList::new());
-    let steps: Vec<i32> = [0, 0].into_iter().chain(1..=8).chain([8; 6]).collect();
+    let steps: Vec<u8> = [0, 0].into_iter().chain(1..=8).chain([8; 6]).collect();
     let (mut paired, mut composed) = (0, 0);
-    for (i, &t) in steps.iter().enumerate() {
-        let list = crossfade(&a, &bt, &fade, &logos, t);
+    for (i, &step) in steps.iter().enumerate() {
+        let list = crossfade(&outgoing, &bt, &fade, &logos, step);
         let before = screen.shown.borrow().pairs.len();
         prev = frame(&mut b, &list, &prev, true);
         with_bg.render_list(&list, &rprev, false);
@@ -2419,16 +2417,15 @@ fn a_cross_fade_goes_to_the_two_picture_layers_under_a_motion() {
         paired += 1;
         // both pictures left the frame
         assert_eq!(prev.len(), list.len() - 1, "frame {i}");
-        assert!(prev.cmds()[0].verts.is_empty() || prev.len() == list.len() - 1);
         {
             let s = screen.shown.borrow();
             let [lower, upper] = *s.pairs.last().unwrap();
             assert_eq!(
                 (lower.0, upper.0),
-                (a.id(), bt.id()),
+                (outgoing.id(), bt.id()),
                 "frame {i}: the outgoing one under"
             );
-            assert_eq!((lower.3, upper.3), (0xFE - 0x10 * t as u8, 0x10 * t as u8));
+            assert_eq!((lower.3, upper.3), (0xFE - 0x10 * step, 0x10 * step));
         }
         if b.half_frames_shown().1 && with_bg.half_frames_shown().1 {
             let (over, alone_shown, with_shown) = (
@@ -2453,10 +2450,10 @@ fn a_cross_fade_goes_to_the_two_picture_layers_under_a_motion() {
     assert!(composed >= 4, "{composed} frames composed");
     // the frames at rest gave their bottom image (the outgoing picture,
     // then the incoming one once it is the bottom one)
-    assert!(screen.shown.borrow().at_rest.contains(&Some(a.id())));
+    assert!(screen.shown.borrow().at_rest.contains(&Some(outgoing.id())));
     // the frame that ends the motion is the full-size frame, exact
     assert!(!b.half_frames_shown().1);
-    let still = crossfade(&a, &bt, &fade, &logos, 8);
+    let still = crossfade(&outgoing, &bt, &fade, &logos, 8);
     let exact = crate::core::renderer::software::rasterize(&still, W, H);
     assert!(b.frame() == exact.as_slice(), "the last frame");
 }

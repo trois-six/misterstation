@@ -209,6 +209,10 @@ struct Bottom {
 
 /// The layer's state across frames (see the module documentation).
 #[derive(Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent states of the layer across frames, each its own flag"
+)]
 pub(super) struct Background {
     /// The last frame's bottom image.
     last: Option<Pose>,
@@ -1271,40 +1275,12 @@ impl SoftwareBackend {
         // when it has one (as the frame without a margin has it: a tiled
         // background one texel per pixel there), placed where the frame
         // shows it
-        let layout = list
-            .layout()
-            .filter(|l| l.list.cmds().len() == list.cmds().len());
-        let before = self.bg.last.and_then(|p| p.stack);
         let (motion, steady) = self.motion.steady();
-        if motion && capable {
+        if motion {
             self.surface.picture_motion();
         }
         let halves = motion && self.surface.half_frames();
-        // (ABI 1.7: the picture over the bottom image, under a half-size
-        // motion)
-        let mut upper = None;
-        let found = match layout {
-            _ if !capable => Err("not allowed, screen effects or no layer"),
-            Some(l) => choose(&l.list, self.width, self.height).map(|c| {
-                if halves {
-                    upper = upper_of(&l.list, &c, self.width, self.height)
-                        .or_else(|_| beside_of(&l.list, &c, self.width, self.height))
-                        .ok()
-                        .map(|u| {
-                            u.inside(&l.viewport, list.frame_border(), self.width, self.height)
-                        });
-                }
-                c.inside(&l.viewport, list.frame_border(), self.width, self.height)
-            }),
-            None => choose(list, self.width, self.height).inspect(|c| {
-                if halves {
-                    upper = upper_of(list, c, self.width, self.height)
-                        .or_else(|_| beside_of(list, c, self.width, self.height))
-                        .ok();
-                }
-            }),
-        }
-        .and_then(|c| c.on_screen(list, before.as_ref()));
+        let (found, upper) = self.candidates(list, capable, halves);
         #[cfg(test)]
         if let Err(why) = &found {
             trace(|| format!("no candidate: {why}; {}", describe(list)));
@@ -1336,33 +1312,8 @@ impl SoftwareBackend {
         let t = self.bg.track(c.pose, motion, steady);
         // two pictures in the core's two picture layers (ABI 1.7): the
         // bottom image and the one right over it
-        if let Some(mut u) = upper {
-            u.quad.clip = on_halves(u.quad.clip, list, self.width, self.height);
-            if self.surface.show_pair(&c.quad, &u.quad) {
-                if !self.bg.active || !self.bg.pair_drawn {
-                    log::debug!(
-                        "Software renderer: two pictures move to the FPGA's layers ({}x{} and {}x{})",
-                        c.quad.texture.width(),
-                        c.quad.texture.height(),
-                        u.quad.texture.width(),
-                        u.quad.texture.height()
-                    );
-                }
-                // (the screen moves while either picture moves or fades)
-                let poses = Some((c.pose, u.pose));
-                let shifted = self.bg.pair_last != poses;
-                self.bg.pair_last = poses;
-                self.bg.active = true;
-                self.bg.pair = true;
-                self.bg.shown = Shown {
-                    moves: false,
-                    shifted,
-                };
-                let mut bottom = bottom_of(list, &c);
-                let j = u.parts[0];
-                add_part(&mut bottom, list, j);
-                self.bg.bottom = Some(bottom);
-                let i = c.parts[0];
+        if let Some(u) = upper {
+            if let Some((i, j)) = self.pair(list, &c, u) {
                 for k in [i, j].into_iter().filter(|&k| k > 0) {
                     list.blank(k);
                 }
@@ -1429,6 +1380,87 @@ impl SoftwareBackend {
             }
         }
         usize::from(parts[0] == 0)
+    }
+
+    /// The bottom image of `list` the layer can show when it is `capable`
+    /// ([`choose`], inside a
+    /// screen margin from the frame's layout), and with `halves` (under a
+    /// half-size motion, ABI 1.7) the picture over or beside it that the
+    /// second picture layer can show ([`upper_of`], [`beside_of`]).
+    fn candidates<'a>(
+        &self,
+        list: &'a DisplayList,
+        capable: bool,
+        halves: bool,
+    ) -> (Result<Candidate<'a>, &'static str>, Option<Candidate<'a>>) {
+        if !capable {
+            return (Err("not allowed, screen effects or no layer"), None);
+        }
+        let (w, h) = (self.width, self.height);
+        let layout = list
+            .layout()
+            .filter(|l| l.list.cmds().len() == list.cmds().len());
+        let before = self.bg.last.and_then(|p| p.stack);
+        let second = |l: &'a DisplayList, c: &Candidate<'_>| {
+            upper_of(l, c, w, h).or_else(|_| beside_of(l, c, w, h)).ok()
+        };
+        let mut upper = None;
+        let found = match layout {
+            Some(l) => choose(&l.list, w, h).map(|c| {
+                if halves {
+                    upper = second(&l.list, &c)
+                        .map(|u| u.inside(&l.viewport, list.frame_border(), w, h));
+                }
+                c.inside(&l.viewport, list.frame_border(), w, h)
+            }),
+            None => choose(list, w, h).inspect(|c| {
+                if halves {
+                    upper = second(list, c);
+                }
+            }),
+        }
+        .and_then(|c| c.on_screen(list, before.as_ref()));
+        (found, upper)
+    }
+
+    /// The bottom image `c` of `list` and the picture `u` over or beside it
+    /// shown by the surface's two picture layers (ABI 1.7, see the module
+    /// documentation): the commands of both (to leave the frame), or none
+    /// when the surface cannot show them.
+    fn pair(
+        &mut self,
+        list: &DisplayList,
+        c: &Candidate<'_>,
+        mut u: Candidate<'_>,
+    ) -> Option<(usize, usize)> {
+        u.quad.clip = on_halves(u.quad.clip, list, self.width, self.height);
+        if !self.surface.show_pair(&c.quad, &u.quad) {
+            return None;
+        }
+        if !self.bg.active || !self.bg.pair_drawn {
+            log::debug!(
+                "Software renderer: two pictures move to the FPGA's layers ({}x{} and {}x{})",
+                c.quad.texture.width(),
+                c.quad.texture.height(),
+                u.quad.texture.width(),
+                u.quad.texture.height()
+            );
+        }
+        // (the screen moves while either picture moves or fades)
+        let poses = Some((c.pose, u.pose));
+        let shifted = self.bg.pair_last != poses;
+        self.bg.pair_last = poses;
+        self.bg.active = true;
+        self.bg.pair = true;
+        self.bg.shown = Shown {
+            moves: false,
+            shifted,
+        };
+        let mut bottom = bottom_of(list, c);
+        let j = u.parts[0];
+        add_part(&mut bottom, list, j);
+        self.bg.bottom = Some(bottom);
+        Some((c.parts[0], j))
     }
 
     /// Logs, once per motion (`motion`), why its frames keep their bottom

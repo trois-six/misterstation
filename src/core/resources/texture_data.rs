@@ -527,6 +527,7 @@ impl TextureDataShared {
     }
 
     /// The path the texture loads from.
+    #[must_use]
     pub(crate) fn path(&self) -> String {
         self.lock().path.clone()
     }
@@ -654,8 +655,8 @@ impl TextureData {
         #[allow(clippy::cast_precision_loss)] // (image sizes)
         let whole = inner.reduction == 0
             && !inner.scalable
-            && inner.width as f32 == inner.source_width
-            && inner.height as f32 == inner.source_height;
+            && (inner.width as f32 - inner.source_width).abs() < 0.5
+            && (inner.height as f32 - inner.source_height).abs() < 0.5;
         if inner.reloadable && whole {
             texture.set_source(renderer::picture_source(&inner.path));
         }

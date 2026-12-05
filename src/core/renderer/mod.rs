@@ -414,6 +414,7 @@ impl Texture {
 
     /// The file these texels are the decode of, unchanged
     /// ([`picture_source`]), or 0.
+    #[must_use]
     pub fn source(&self) -> u64 {
         self.source.get()
     }

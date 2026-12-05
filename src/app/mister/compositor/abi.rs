@@ -599,6 +599,7 @@ fn halves(lo: i16, hi: i16) -> u32 {
 impl Descriptor {
     /// `mst_desc_pack`: the table's 64 little-endian words (magic and
     /// version included, reserved fields zero).
+    #[must_use]
     pub fn pack(&self) -> [u32; DESC_WORDS] {
         let mut w = [0u32; DESC_WORDS];
         w[word(OFF_MAGIC)] = MAGIC;
@@ -644,6 +645,7 @@ impl Descriptor {
     }
 
     /// `mst_layer2_pack`: layer 2's 16 words at [`L2_ADDR`] (ABI 1.7).
+    #[must_use]
     pub fn pack_layer2(&self) -> [u32; L2_WORDS] {
         let mut w = [0u32; L2_WORDS];
         pack_rgb(&self.layer2, &mut w);

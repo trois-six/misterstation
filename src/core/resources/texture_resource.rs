@@ -791,6 +791,7 @@ impl TextureResource {
     /// The file the texture loads from (MiSTer's menu core names the
     /// pictures it uploads ahead by it): `None` without one, or when the
     /// manager no longer knows the texture.
+    #[must_use]
     pub fn file_path(&self) -> Option<String> {
         let data = match &self.texture_data {
             Some(data) => data.clone(),

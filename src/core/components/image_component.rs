@@ -669,6 +669,7 @@ impl ImageComponent {
     /// quad of one color from a file: tiled, mirrored horizontally, with a
     /// color gradient, or no file (an image with effects draws a baked
     /// texture, which names no file: never matched).
+    #[must_use]
     pub fn picture_file(&self) -> Option<(String, u32, bool)> {
         // (`target_size`: what the theme sizes it to, before its texture
         // loaded)
