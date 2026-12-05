@@ -3857,12 +3857,19 @@ const UNIFORM_TEXELS: usize = 4096;
 /// texels), when the texels it reads are all the same and few
 /// ([`UNIFORM_TEXELS`]): each pixel is then that texel, nearest or
 /// filtered (`GL_LINEAR` between equal texels gives that texel:
-/// `lerp_channel(a, a, w)` is `a`). Clamped textures only, whose texel
-/// coordinates follow the pixels' in order: the texels read lie between
-/// those of the quad's first and last pixels.
+/// `lerp_channel(a, a, w)` is `a`). A clamped texture's texel coordinates
+/// follow the pixels' in order: the texels read lie between those of the
+/// quad's first and last pixels. A tiled one (`GL_REPEAT`, ES's
+/// `<tile>`: art-book-next's `space.png`, a 16x16 white tile tinted to
+/// its background color over the whole screen) may wrap to any texel:
+/// all of the sampled level's are looked at.
 fn uniform_texel(sm: &Sampler<'_>, p: &[u32], quad: &Quad) -> Option<u32> {
-    if sm.repeat || quad.px1 <= quad.px0 || quad.py1 <= quad.py0 {
+    if quad.px1 <= quad.px0 || quad.py1 <= quad.py0 {
         return None;
+    }
+    if sm.repeat {
+        let first = *p.first()?;
+        return (p.len() <= UNIFORM_TEXELS && p.iter().all(|&t| t == first)).then_some(first);
     }
     let (cols, rows) = if quad.linear {
         let (a0, b0, _) = sm.taps(quad.u_linear(quad.px0), sm.w);
@@ -6071,16 +6078,17 @@ mod tests {
     }
 
     /// Quads sampling texels that are all the same (a nine-patch's middle,
-    /// a stretched 1x1 texture, a flat part of an image) are drawn as a
-    /// solid color: the spans and the general loop give the same pixels,
-    /// nearest and `GL_LINEAR`, tinted or not, with any alpha.
+    /// a stretched 1x1 texture, a flat part of an image, a tile of one
+    /// color repeated) are drawn as a solid color: the spans and the
+    /// general loop give the same pixels, nearest and `GL_LINEAR`, tinted
+    /// or not, with any alpha, clamped or tiled.
     #[test]
     fn uniform_texels_draw_what_the_general_loop_draws() {
         let (w, h) = (61, 47);
         let mut rng = Rng(0x0001_F0A3_7E11);
         let mut fast = Columns::default();
-        let mut uniform = 0;
-        for i in 0..4000 {
+        let (mut uniform, mut tiled) = (0, 0);
+        for i in 0..6000 {
             let mut cmd = random_quad(&mut rng, w, h);
             // a texture with a border of other texels around a flat middle
             let (tw, th) = (1 + rng.below(24), 1 + rng.below(24));
@@ -6095,15 +6103,18 @@ mod tests {
                     [r, g, b, a]
                 })
                 .collect();
+            // tiled (`GL_REPEAT`): `random_quad`'s texture coordinates
+            // span up to six tiles
+            let repeat = rng.below(3) == 0;
             let tex = Texture::new(
                 TextureType::Rgba,
                 rng.below(2) == 0,
-                false,
+                repeat,
                 tw,
                 th,
                 Some(&data),
             );
-            if rng.below(2) == 0 {
+            if !repeat && rng.below(2) == 0 {
                 // texture coordinates inside the middle
                 let (fw, fh) = (tw as f32, th as f32);
                 let (m0, m1) = (border as f32 + 0.5, (tw - border) as f32 - 0.5);
@@ -6141,11 +6152,12 @@ mod tests {
                         && p.iter().all(|&t| t == p[0])
                     {
                         uniform += 1;
+                        tiled += u32::from(sm.repeat);
                     }
                 });
             }
         }
-        assert!(uniform > 100, "{uniform}");
+        assert!(uniform > 100 && tiled > 50, "{uniform} {tiled}");
     }
 
     /// Images whose texture has alpha runs (built by a second frame

@@ -1199,7 +1199,17 @@ bit:
   (`lerp_channel(a, a, w)` is `a`). NeoGeo's game list starts with a 1x1
   texture over the whole screen; its menus with a 48x48 nine-patch
   stretched over 1126x812 pixels with `GL_LINEAR` (49 ms per frame
-  before). Test `uniform_texels_draw_what_the_general_loop_draws`.
+  before). A tiled (`GL_REPEAT`) texture of at most 4,096 texels, all
+  the same, is one too, wherever it wraps: art-book-next draws its
+  16x16 white `space.png` tiled and tinted to its background color
+  over the whole screen and under its help bar, which the `GL_LINEAR`
+  loop drew texel group by texel group (each group of eight pixels
+  wrapping inside its 16-texel window, filtered one by one): on the
+  board 70 ms of a 1080p repaint (38 ns per pixel, both threads) and
+  20 to 26 ms of each half-size frame of its held carousel (42 to 53 ns
+  per pixel), a fill now. Test
+  `uniform_texels_draw_what_the_general_loop_draws` (a third of its
+  quads tiled, over up to six tiles).
 - **Hidden layers** (`covering`): in each band's piece of a dirty
   rectangle, the commands before the last one that writes every pixel
   there opaque (`Layer::Opaque` over the whole piece) are not drawn: that
