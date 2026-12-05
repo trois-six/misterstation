@@ -4141,6 +4141,17 @@ accepted by the owner**, milder than P1080-6's.
 | Nearest (Q2) | 1920x1080, the frame's own path (bands, helper, streamed frames, layer cache) | the `GL_LINEAR` quads that move take the nearest texel of the level their footprint samples |
 | Axis (Q1) | 960x1080 (a horizontal motion) or 1920x540 (a vertical one), the halved replay along that axis | Q2, at half the resolution along the motion only; images at two texels per pixel across on texel corners take the 2x1 box filter |
 | Half | 960x540, as before | P1080-6's frames, unchanged (2x2 box filter, kept averages) |
+| HalfNearest | 960x540 | P1080-6's frames with Q2's nearest texel for the quads that move (owner's decision of 2026-12-05) |
+
+* **HalfNearest** (2026-12-05). The 960x540 frames of carbon's carousel
+  inside the Sinden border took 26.5 ms of work and 5 ms of copy on the
+  DE10-Nano: three refreshes a frame, 20 frames a second. Drawn with
+  the nearest texel for the quads that move (as Q1 and Q2 do), they took
+  21 ms: 30 frames a second on two board passes (carbon-2021 26.6 and
+  30; art-book-next 58.7 to 51 ms of work; knulli, whose cost is not
+  `GL_LINEAR`, unchanged). The ladder steps down to it only when the
+  960x540 frames miss the budget (`COST` 20, a fifth under Half's 25) and
+  back up as from any rung.
 
 * **Which quads move** (`half::moving_quads`, frames at Nearest and Axis
   only). Past the commands both lists begin and end with, each command
@@ -4308,7 +4319,7 @@ accepted by the owner**, milder than P1080-6's.
   fps only if the board's time per pixel follows the study's 16 to 40
   against 10 to 14 ns.
 * **To measure on the DE10-Nano** (a `perf-stats` build;
-  `MISTERSTATION_PERF_RUNG=native|nearest|axis|half` forces every motion
+  `MISTERSTATION_PERF_RUNG=native|nearest|axis|half|halfnearest` forces every motion
   frame to a rung): the held carousels of carbon-batocera, art-book-next,
   iconic, Alekfull-ARTFLIX and carbon at each rung (work p50 and p90,
   `image_linear`, the frame rate), then without the variable (the rungs

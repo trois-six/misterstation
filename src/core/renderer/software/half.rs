@@ -151,7 +151,7 @@ pub(super) struct Quality {
     /// and a capture, repaint it whole.
     pub(super) degraded: bool,
     /// The motion's frames at each rung (logged when it stops).
-    rungs: [u32; 4],
+    rungs: [u32; 5],
 }
 
 /// The half-size frames' state across frames (see the module
@@ -618,13 +618,14 @@ impl SoftwareBackend {
         // drawn at the full size, the whole screen after a half-size frame
         // (`frame_is_prev`; a declined frame is tried again after two more
         // large frames, not on every frame) or one with nearest texels
-        let [native, nearest, axis, half] = std::mem::take(&mut self.motion.quality.rungs);
-        if native + nearest + axis + half > 0 {
+        let [native, nearest, axis, half, half_nearest] =
+            std::mem::take(&mut self.motion.quality.rungs);
+        let frames = native + nearest + axis + half + half_nearest;
+        if frames > 0 {
             log::debug!(
-                "Software renderer: {} frames of motion ({native} native, {nearest} with \
-                 nearest texels, {axis} halved along an axis, {half} at half the size), then \
-                 the whole screen",
-                native + nearest + axis + half
+                "Software renderer: {frames} frames of motion ({native} native, {nearest} with \
+                 nearest texels, {axis} halved along an axis, {half} at half the size, \
+                 {half_nearest} at half the size with nearest texels), then the whole screen"
             );
         }
         self.motion.active = false;
@@ -684,9 +685,13 @@ impl SoftwareBackend {
                 self.half_frame(&src, dirty, force, axis, nearest)
                     .then_some(MotionFrame::Half)?
             }
-            Rung::Half => {
+            Rung::Half | Rung::HalfNearest => {
                 let src = self.half_source(list, prev);
-                self.half_frame(&src, dirty, force, Halved::Both, false)
+                let nearest = rung == Rung::HalfNearest && {
+                    let none = DisplayList::new();
+                    self.find_moving(src.list, src.prev.unwrap_or(&none))
+                };
+                self.half_frame(&src, dirty, force, Halved::Both, nearest)
                     .then_some(MotionFrame::Half)?
             }
         };

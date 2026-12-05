@@ -20,6 +20,11 @@
 //!    motion's axis only (960x1080 for a horizontal motion, 1920x540 for a
 //!    vertical one), which the menu core scales 2x along that axis.
 //! 4. [`Rung::Half`]: the 960x540 frames of P1080-6, as before.
+//! 5. [`Rung::HalfNearest`]: the same with the moving quads on the
+//!    nearest texel, as Q1 and Q2 do, for the frames the 960x540 ones do
+//!    not fit either (carbon's carousel inside the Sinden border on the
+//!    DE10-Nano, 2026-12-05: 26.5 ms of work at 960x540, 21 ms with the
+//!    nearest texel, 20 to 30 frames a second).
 //!
 //! **Which rung.** From the frame times the pacing measures (the
 //! surface's [`Surface::frame_time`](super::Surface::frame_time): each
@@ -62,17 +67,26 @@ pub(super) enum Rung {
     /// At half the size both ways (P1080-6).
     #[default]
     Half,
+    /// [`Rung::Half`] with the moving quads on the nearest texel.
+    HalfNearest,
 }
 
 impl Rung {
-    const ALL: [Self; 4] = [Self::Native, Self::Nearest, Self::Axis, Self::Half];
+    const ALL: [Self; 5] = [
+        Self::Native,
+        Self::Nearest,
+        Self::Axis,
+        Self::Half,
+        Self::HalfNearest,
+    ];
 
     /// The rung's share of a native frame's pixel work, in percent
     /// (estimated): Q2 is the study's 62 to 75 % of the themes it measured
     /// (carbon-batocera 45 to 28 ms, Alekfull-ARTFLIX 62 to 42,
     /// art-book-next 80 to 60), Q1 half of Q2's pixels and copy plus the
     /// box filter's columns, the 960x540 frames a quarter of the pixels
-    /// with the 2x2 box filter.
+    /// with the 2x2 box filter, and a fifth less with the nearest texel
+    /// (measured on the DE10-Nano: carbon's carousel 26.5 to 21 ms).
     fn cost(self) -> u32 {
         COST[self as usize]
     }
@@ -84,12 +98,13 @@ impl Rung {
             Self::Nearest => Some(Self::Native),
             Self::Axis => Some(Self::Nearest),
             Self::Half => Some(Self::Axis),
+            Self::HalfNearest => Some(Self::Half),
         }
     }
 }
 
 /// [`Rung::cost`] of each rung (estimated, see there).
-const COST: [u32; 4] = [100, 70, 40, 25];
+const COST: [u32; 5] = [100, 70, 40, 25, 20];
 
 /// The part of a frame's time that does not scale with its pixels: ES's
 /// update, the display list, its comparison, the table (the study's 3.5
@@ -197,7 +212,7 @@ impl Ladder {
                 .into_iter()
                 .filter(|&r| r > drawn)
                 .find(|&r| estimate(busy, drawn, r) <= budget)
-                .unwrap_or(Rung::Half);
+                .unwrap_or(Rung::HalfNearest);
             if self.trial.take().is_some() {
                 // the try of one rung up failed
                 self.wait = (self.wait * 4).min(UP_MAX);
@@ -237,7 +252,8 @@ impl Ladder {
 }
 
 /// `perf-stats` builds: every motion frame at the rung
-/// `MISTERSTATION_PERF_RUNG` names (`native`, `nearest`, `axis`, `half`),
+/// `MISTERSTATION_PERF_RUNG` names (`native`, `nearest`, `axis`, `half`,
+/// `halfnearest`),
 /// to measure each rung on the board; unset (or anything else): the
 /// ladder chooses.
 #[cfg(feature = "perf-stats")]
@@ -249,6 +265,7 @@ fn perf_rung() -> Option<Rung> {
             Ok("nearest") => Some(Rung::Nearest),
             Ok("axis") => Some(Rung::Axis),
             Ok("half") => Some(Rung::Half),
+            Ok("halfnearest") => Some(Rung::HalfNearest),
             _ => None,
         },
     )
@@ -323,15 +340,32 @@ mod tests {
         l.frame(Rung::Native, ms(90), PERIOD);
         l.frame(Rung::Native, ms(90), PERIOD);
         assert_eq!(l.rung(), Rung::Axis);
-        // nothing fits: 960x540
+        // nothing fits: 960x540 with the nearest texel
         let mut l = at(Rung::Native);
         for _ in 0..2 {
             l.frame(Rung::Native, ms(200), PERIOD);
         }
-        assert_eq!(l.rung(), Rung::Half);
+        assert_eq!(l.rung(), Rung::HalfNearest);
         // and it stays there
         for _ in 0..4 {
-            l.frame(Rung::Half, ms(60), PERIOD);
+            l.frame(Rung::HalfNearest, ms(60), PERIOD);
+        }
+        assert_eq!(l.rung(), Rung::HalfNearest);
+    }
+
+    #[test]
+    fn half_size_frames_over_the_budget_take_the_nearest_texel() {
+        // carbon's carousel inside the Sinden border on the DE10-Nano:
+        // 33 ms at 960x540 (with the copy), 27.2 estimated with the
+        // nearest texel
+        let mut l = at(Rung::Half);
+        for _ in 0..DOWN_RUN {
+            l.frame(Rung::Half, ms(33), PERIOD);
+        }
+        assert_eq!(l.rung(), Rung::HalfNearest);
+        // 15 ms there: 18.2 at 960x540, fits; one rung up after the wait
+        for _ in 0..UP_FRAMES {
+            l.frame(Rung::HalfNearest, ms(15), PERIOD);
         }
         assert_eq!(l.rung(), Rung::Half);
     }
