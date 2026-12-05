@@ -30,7 +30,7 @@
 //! a rasterizer; the quads' vector is kept across frames (no allocation
 //! per frame once it grew).
 
-use super::{KEEP_ALPHA, Sampler, Surface, Texels, is_rect, with_quad};
+use super::{KEEP_ALPHA, Quad, Sampler, Surface, Texels, is_rect, lerp_col, with_quad};
 use crate::core::math;
 use crate::core::renderer::raster::{
     RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterTexels, RasterTexture,
@@ -130,7 +130,18 @@ fn quad(
     with_quad(clip, cmd, q, false, true, |quad, sampler| {
         out = (|| {
             if !quad.flat {
-                return Err(Refusal::Gradient);
+                let g = gradient(quad, sampler.is_some(), surface)?;
+                quads.push(RasterQuad {
+                    px0: quad.px0,
+                    py0: quad.py0,
+                    px1: quad.px1,
+                    py1: quad.py1,
+                    color: 0xFFFF_FFFF,
+                    blend,
+                    keep,
+                    ..g
+                });
+                return Ok(());
             }
             let linear = sampler.is_some() && quad.linear;
             let (mut u0, du, mut v0, dv) = if sampler.is_none() {
@@ -209,6 +220,72 @@ fn resident(
     surface
         .raster_texture(key, texels)
         .ok_or(Refusal::NotResident)
+}
+
+/// An untextured gradient along one axis (`gradientType`): its colors, a
+/// pixel row's or column's as the pixel loops compute them
+/// (`left_color`, `gradient_spans`: `lerp_col` at the pixel's center),
+/// as a texture of one column or one row sampled at a texel a pixel and
+/// tinted white (`mul255(c, 255)` is `c`): the loops' own pixels.
+fn gradient(quad: &Quad, textured: bool, surface: &mut dyn Surface) -> Result<RasterQuad, Refusal> {
+    let c = quad.colors;
+    let vertical = c[0] == c[2] && c[1] == c[3];
+    let horizontal = c[0] == c[1] && c[2] == c[3];
+    if textured || !(vertical || horizontal) {
+        return Err(Refusal::Gradient);
+    }
+    let pack = |c: [u32; 4]| c[3] << 24 | c[0] << 16 | c[1] << 8 | c[2];
+    let texels: Vec<u32> = if vertical {
+        (quad.py0..quad.py1)
+            .map(|py| {
+                let t = (py as f32 + 0.5 - quad.y0) / (quad.y1 - quad.y0);
+                pack(lerp_col(c[0], c[1], t))
+            })
+            .collect()
+    } else {
+        (quad.px0..quad.px1)
+            .map(|px| {
+                let t = (px as f32 + 0.5 - quad.x0) / (quad.x1 - quad.x0);
+                pack(lerp_col(c[0], c[2], t))
+            })
+            .collect()
+    };
+    let n = u32::try_from(texels.len()).map_err(|_| Refusal::Range)?;
+    let (width, height) = if vertical { (1, n) } else { (n, 1) };
+    if i64::from(n) > if vertical { ROWS_MAX } else { ROW_MAX } {
+        return Err(Refusal::Gradient);
+    }
+    // (named by its texels: FNV-1a, the top bit apart from the textures')
+    let id = texels.iter().fold(0xCBF2_9CE4_8422_2325u64, |h, &t| {
+        (h ^ u64::from(t)).wrapping_mul(0x0100_0000_01B3)
+    }) | 1 << 63;
+    let key = RasterKey {
+        id,
+        version: 0,
+        width,
+        height,
+    };
+    let texture = match surface.raster_lookup(key) {
+        Some(t) => t,
+        None => surface
+            .raster_texture(key, RasterTexels::Rgba(&texels))
+            .ok_or(Refusal::NotResident)?,
+    };
+    Ok(RasterQuad {
+        px0: 0,
+        py0: 0,
+        px1: 0,
+        py1: 0,
+        texture: Some(texture),
+        linear: false,
+        u0: 0x8000,
+        du: if vertical { 0 } else { 0x1_0000 },
+        v0: 0x8000,
+        dv: if vertical { 0x1_0000 } else { 0 },
+        color: 0xFFFF_FFFF,
+        blend: RasterBlend::Over,
+        keep: false,
+    })
 }
 
 /// The texels a repeated texture's quad steps over along one axis: the
@@ -402,9 +479,23 @@ mod tests {
     fn what_the_core_cannot_draw_stays_the_cpus() {
         let _lock = crate::core::test_lock::lock();
         let mut s = Raster::default();
+        // a gradient along both axes
         let mut g = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
         g.verts[1].col = 0x0000_00FF;
+        g.verts[2].col = 0x00FF_00FF;
         assert_eq!(one(g, &mut s), Err(Refusal::Gradient));
+        // a vertical one: a column of its rows' colors
+        let mut v = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
+        v.verts[1].col = 0x0000_00FF;
+        v.verts[3].col = 0x0000_00FF;
+        assert_eq!(one(v, &mut s), Ok(()));
+        assert_eq!(
+            (
+                s.uploads.last().unwrap().width,
+                s.uploads.last().unwrap().height
+            ),
+            (1, 10)
+        );
         let mut b = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
         b.src = Blend::DstColor;
         assert_eq!(one(b, &mut s), Err(Refusal::Blend));
