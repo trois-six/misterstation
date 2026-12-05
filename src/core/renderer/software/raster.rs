@@ -83,6 +83,7 @@ pub(super) fn translate(
                         quad(cmd, &v[i..i + 4], screen, keep, surface, quads)?;
                         i += 2;
                     } else {
+                        turned_once(cmd, v);
                         return Err(Refusal::Turned);
                     }
                 }
@@ -93,6 +94,20 @@ pub(super) fn translate(
         }
     }
     Ok(())
+}
+
+/// Logs the first command refused as turned (debug), for the themes'
+/// diagnosis.
+fn turned_once(cmd: &ListCmd, v: &[Vertex]) {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        let pos: Vec<_> = v.iter().map(|v| (v.pos.x, v.pos.y, v.tex.x, v.tex.y)).collect();
+        log::debug!(
+            "Software renderer: a command the rasterizer does not take ({} vertices, textured {}): {pos:?}",
+            v.len(),
+            cmd.texture.is_some()
+        );
+    }
 }
 
 /// The frame of `quads`.
