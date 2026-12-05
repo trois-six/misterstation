@@ -30,7 +30,7 @@
 //! a rasterizer; the quads' vector is kept across frames (no allocation
 //! per frame once it grew).
 
-use super::{KEEP_ALPHA, Quad, Sampler, Surface, Texels, is_rect, lerp_col, with_quad};
+use super::{KEEP_ALPHA, Quad, Sampler, Surface, Texels, is_rect, left_color, lerp_col, with_quad};
 use crate::core::math;
 use crate::core::renderer::raster::{
     RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterTexels, RasterTexture,
@@ -101,7 +101,10 @@ pub(super) fn translate(
 fn turned_once(cmd: &ListCmd, v: &[Vertex]) {
     static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !DONE.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        let pos: Vec<_> = v.iter().map(|v| (v.pos.x, v.pos.y, v.tex.x, v.tex.y)).collect();
+        let pos: Vec<_> = v
+            .iter()
+            .map(|v| (v.pos.x, v.pos.y, v.tex.x, v.tex.y))
+            .collect();
         log::debug!(
             "Software renderer: a command the rasterizer does not take ({} vertices, textured {}): {pos:?}",
             v.len(),
@@ -144,8 +147,8 @@ fn quad(
     // (no level is built by a motion frame: `built_mips`)
     with_quad(clip, cmd, q, false, true, |quad, sampler| {
         out = (|| {
-            if !quad.flat {
-                let g = gradient(quad, sampler.is_some(), surface)?;
+            if !quad.flat && sampler.is_none() {
+                let g = gradient(quad, false, surface)?;
                 quads.push(RasterQuad {
                     px0: quad.px0,
                     py0: quad.py0,
@@ -180,6 +183,7 @@ fn quad(
                     fixed(math::to_i64(quad.dv_dy * quad.fy))?,
                 )
             };
+            let mut vshift = 0;
             let texture = match sampler {
                 None => None,
                 Some(s) if s.repeat => {
@@ -187,10 +191,53 @@ fn quad(
                     let rows = Span::new(v0, dv, quad.py1 - quad.py0, s.h, linear, ROWS_MAX)?;
                     u0 -= cols.shift;
                     v0 -= rows.shift;
+                    vshift = rows.shift;
                     Some(repeated(cmd, s, cols.len, rows.len, surface)?)
                 }
                 Some(s) => Some(resident(cmd, s, surface)?),
             };
+            if !quad.flat {
+                // a textured gradient: vertical only, drawn as the loops
+                // draw it (`gradient_spans`): a flat band per run of rows
+                // of one color, each from its own first row
+                let c = quad.colors;
+                if !(c[0] == c[2] && c[1] == c[3]) {
+                    return Err(Refusal::Gradient);
+                }
+                let mut py = quad.py0;
+                while py < quad.py1 {
+                    let color = left_color(quad, py);
+                    let mut end = py + 1;
+                    while end < quad.py1 && left_color(quad, end) == color {
+                        end += 1;
+                    }
+                    let row_v = if linear {
+                        quad.v_linear(py).checked_mul(256).ok_or(Refusal::Range)?
+                    } else {
+                        fixed(quad.v(py))?
+                    };
+                    quads.push(RasterQuad {
+                        px0: quad.px0,
+                        py0: py,
+                        px1: quad.px1,
+                        py1: end,
+                        texture,
+                        linear,
+                        u0,
+                        du,
+                        v0: row_v - vshift,
+                        dv,
+                        color: color[0] << 24 | color[1] << 16 | color[2] << 8 | color[3],
+                        blend,
+                        keep,
+                    });
+                    if quads.len() > MAX_QUADS {
+                        return Err(Refusal::TooMany);
+                    }
+                    py = end;
+                }
+                return Ok(());
+            }
             quads.push(RasterQuad {
                 px0: quad.px0,
                 py0: quad.py0,
