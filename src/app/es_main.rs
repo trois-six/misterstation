@@ -1908,13 +1908,17 @@ fn play_video(cmd: &CmdLine) {
 
 /// `main(argc, argv)`.
 pub fn main() -> i32 {
+    let argv: Vec<String> = std::env::args_os()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    // MiSTerStation: the automatic check for updates' child process
+    if let Some(code) = crate::app::update_check::process::child_main(&argv) {
+        return code;
+    }
     // measurement harness only (scripts/profile-screens.sh)
     // (it stops the program with SIGTERM: see `TERM_REQUESTED`)
     #[cfg(feature = "perf-stats")]
     crate::core::perf_stats::init();
-    let argv: Vec<String> = std::env::args_os()
-        .map(|a| a.to_string_lossy().into_owned())
-        .collect();
     run(&argv)
 }
 

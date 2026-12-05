@@ -59,6 +59,7 @@ const PLAN: Plan = Plan {
     check: fake,
     busy,
     connected: fake_connected,
+    process: None,
 };
 
 /// The test lock, the fakes reset and `answers` queued.

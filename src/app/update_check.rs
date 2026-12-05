@@ -28,7 +28,9 @@
 //! * a check runs on **a short-lived thread of its own**
 //!   (`update-check`), never on the UI thread nor on the shared
 //!   background worker loading screens wait on; it ends with the check,
-//!   its result posted to the UI thread;
+//!   its result posted to the UI thread. The MiSTer and release checks
+//!   run in a child process the thread waits for ([`process`]): what
+//!   they allocate goes back to the system with it;
 //! * **without a network address** the check fails at once, silently (one
 //!   debug line). It is tried again once when an address comes up (a
 //!   netlink route socket in the main loop's wait, open only until then),
@@ -58,12 +60,15 @@
 //!
 //! Off: one settings lookup at start. On: one `timerfd` in the main loop's
 //! poll set, nothing else until it expires; a check is one thread
-//! (512 KiB stack) for its duration, its own transfers (MiSTer: the
+//! (512 KiB stack) and, but on Batocera, one child process for its
+//! duration (nothing of it left in MiSTerStation's memory after it), its
+//! own transfers (MiSTer: the
 //! databases' JSON, as CHECK FOR UPDATES; elsewhere a few kilobytes of
 //! GitHub's API, or Batocera's script) and no SD write. With the SDL
 //! backends the `timerfd` is waited on by `wait_fds`' helper thread, shared
 //! with the other watched descriptors.
 
+pub mod process;
 pub mod release;
 
 use std::cell::RefCell;
@@ -129,6 +134,9 @@ pub struct Plan {
     /// Whether the machine has a network address (UI thread, after a
     /// network change).
     pub connected: fn() -> bool,
+    /// The plan's name for a check in a child ([`process`]); `None`:
+    /// checked on the thread.
+    pub process: Option<&'static str>,
 }
 
 fn never_busy() -> bool {
@@ -148,6 +156,7 @@ pub const RELEASE_PLAN: Plan = Plan {
     check: check_release,
     busy: never_busy,
     connected,
+    process: Some(process::RELEASE),
 };
 
 fn check_release(_cancel: &AtomicBool) -> Outcome {
@@ -167,6 +176,8 @@ pub const BATOCERA_PLAN: Plan = Plan {
     check: check_batocera,
     busy: never_busy,
     connected,
+    // a script already runs in a process of its own
+    process: None,
 };
 
 /// `CheckUpdatesComponent::check`: `canUpdate`, its lines joined with
@@ -195,6 +206,7 @@ pub const MISTER_PLAN: Plan = Plan {
     check: crate::app::mister::system::update::auto_check::check,
     busy: mister_busy,
     connected,
+    process: Some(process::MISTER),
 };
 
 #[cfg(any(feature = "mister-system", test))]
@@ -376,7 +388,10 @@ fn run_check() {
         .name(THREAD_NAME.to_owned())
         .stack_size(STACK_SIZE)
         .spawn(move || {
-            let outcome = (plan.check)(&CANCEL);
+            let outcome = plan
+                .process
+                .and_then(|name| process::check(name, &CANCEL))
+                .unwrap_or_else(|| (plan.check)(&CANCEL));
             ui.post(move || on_result(outcome));
         });
     match spawned {
@@ -429,6 +444,7 @@ fn on_result(outcome: Outcome) {
 /// interrupted: the process ends anyway).
 pub fn stop() {
     CANCEL.store(true, Ordering::Relaxed);
+    process::kill();
     let Some(state) = STATE.with_borrow_mut(Option::take) else {
         return;
     };

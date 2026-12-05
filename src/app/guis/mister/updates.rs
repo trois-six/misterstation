@@ -1417,7 +1417,7 @@ mod tests {
         use crate::app::mister::system::update::auto_check;
         let _env = Env::new();
         reset();
-        auto_check::set_report_for_tests(Some(CheckReport {
+        auto_check::keep_report(Some(CheckReport {
             dbs: vec![
                 ("distribution_mister".into(), DbState::UpToDate),
                 (

@@ -27,10 +27,62 @@ pub fn take_report() -> Option<CheckReport> {
     REPORT.lock().unwrap_or_else(PoisonError::into_inner).take()
 }
 
-/// Tests: leaves `report` as an automatic check would.
-#[cfg(test)]
-pub(crate) fn set_report_for_tests(report: Option<CheckReport>) {
+/// Leaves `report` as an automatic check does: a check run in a child
+/// process (`update_check::process`), the tests.
+pub(crate) fn keep_report(report: Option<CheckReport>) {
     *REPORT.lock().unwrap_or_else(PoisonError::into_inner) = report;
+}
+
+/// `report` as lines, for a check run in a child process
+/// (`update_check::process`): `start`, then `db <id> uptodate`,
+/// `db <id> available <files>` or `db <id> failed <error>` per database,
+/// and `linux <current> <available>`, tab-separated, each text escaped.
+pub(crate) fn report_lines(report: &CheckReport) -> Vec<String> {
+    use crate::app::update_check::process::escape;
+    let mut lines = vec!["start".to_owned()];
+    lines.extend(report.dbs.iter().map(|(id, state)| match state {
+        DbState::UpToDate => format!("db\t{}\tuptodate", escape(id)),
+        DbState::UpdateAvailable { changed_files } => {
+            format!("db\t{}\tavailable\t{changed_files}", escape(id))
+        }
+        DbState::Failed(e) => format!("db\t{}\tfailed\t{}", escape(id), escape(e)),
+    }));
+    if let Some((current, available)) = &report.linux {
+        lines.push(format!("linux\t{}\t{}", escape(current), escape(available)));
+    }
+    lines
+}
+
+/// The report of [`report_lines`]' `lines` (`None` without its `start`;
+/// lines it does not know are skipped).
+pub(crate) fn report_from_lines(lines: &[String]) -> Option<CheckReport> {
+    use crate::app::update_check::process::unescape;
+    let (first, rest) = lines.split_first()?;
+    if first != "start" {
+        return None;
+    }
+    let mut report = CheckReport::default();
+    for line in rest {
+        let fields: Vec<&str> = line.split('\t').collect();
+        match fields.as_slice() {
+            ["db", id, "uptodate"] => report.dbs.push((unescape(id), DbState::UpToDate)),
+            ["db", id, "available", n] => {
+                if let Ok(changed_files) = n.parse() {
+                    report
+                        .dbs
+                        .push((unescape(id), DbState::UpdateAvailable { changed_files }));
+                }
+            }
+            ["db", id, "failed", e] => report
+                .dbs
+                .push((unescape(id), DbState::Failed(unescape(e)))),
+            ["linux", current, available] => {
+                report.linux = Some((unescape(current), unescape(available)));
+            }
+            _ => {}
+        }
+    }
+    Some(report)
 }
 
 /// Everything [`check_with`] needs (the tests' fakes).
