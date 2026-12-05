@@ -5,10 +5,10 @@
  "tolerance": 0,
  "unit": "items",
  "taken": {
-  "commit": "9382fb9d-dirty",
-  "at": "2026-12-01T10:30:14Z",
+  "commit": "3d10820e-dirty",
+  "at": "2026-12-05T08:28:54Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
-  "note": "mmap.rs: the one dead is_empty is FileBytes's, as before (AnonMap's is test-only); 155 -> 153 items"
+  "note": ""
  },
  "values": {
   "src/app/api_system.rs variants GameSettings [tests]": 1,
@@ -57,8 +57,6 @@
   "src/app/mister/system/update/importer.rs fields skipped_dbs [tests]": 1,
   "src/app/mister/system/update/importer.rs fields unused_filter_terms": 1,
   "src/app/mister/system/update/json.rs method as_bool": 1,
-  "src/app/mister/system/update/json.rs methods clear": 1,
-  "src/app/mister/system/update/json.rs methods values_mut": 1,
   "src/app/mister/system/update/linux.rs function remove_previous [tests]": 1,
   "src/app/mister/system/update/mod.rs field result": 1,
   "src/app/mister/system/update/mod.rs methods is_finished": 1,
