@@ -932,8 +932,14 @@ impl VideoBase {
     /// video key MiSTer's FPGA compositor shows its video layer through
     /// ([`renderer::draw_video_key`]).
     #[cfg(feature = "ffmpeg")]
-    pub(crate) fn draw_picture_key(&self, vertices: &[Vertex; 4]) {
-        self.draw_picture_with(vertices, || renderer::draw_video_key(vertices));
+    pub(crate) fn draw_picture_key(
+        &self,
+        vertices: &[Vertex; 4],
+        mask: Option<&renderer::TextureRef>,
+    ) {
+        self.draw_picture_with(vertices, || {
+            renderer::draw_video_key(vertices, mask.map(|m| (m, self.linear_smooth)));
+        });
     }
 
     /// The picture's quad drawn by `draw`, with its shader's shapes.

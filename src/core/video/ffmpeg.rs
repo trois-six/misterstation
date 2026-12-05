@@ -22,13 +22,16 @@
 //! CPU twice and a small view decodes into a small texture.
 //!
 //! MiSTer with MiSTerStation's menu core (`app::mister::compositor`): while
-//! the picture is drawn as a plain axis-aligned quad (no picture effect, a
-//! grey vertex color, no rotation, no screen effect), the player takes the
-//! FPGA's video layer: the decoder copies the YUV planes into the
-//! compositor's buffers, each due picture is shown by the layer, and the
-//! quad is drawn as the renderer's video key (the UI transparent there,
-//! by the alpha the video shows through). Anything else, or another player
-//! holding the layer, stays on the RGBA texture.
+//! the picture is drawn as a plain axis-aligned quad (a grey vertex color,
+//! no rotation, no screen effect, no picture effect but Batocera's
+//! `saturation` and `roundCorners`), the player takes the FPGA's video
+//! layer: the decoder copies the YUV planes into the compositor's buffers,
+//! each due picture is shown by the layer, and the quad is drawn as the
+//! renderer's video key (the UI transparent there, by the alpha the video
+//! shows through). The saturation goes into the layer's colour matrix, the
+//! rounded corners into the key, drawn through the alpha they give the
+//! picture ([`KeyMask`]). Anything else, or another player holding the
+//! layer, stays on the RGBA texture.
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -36,6 +39,7 @@ use std::sync::Arc;
 use super::audio_out::{self, AudioRing};
 use super::decoder::{FpgaTarget, Phase, Session};
 use super::subtitles::{self, Cue, Sidecar};
+use crate::app::mister::compositor::abi::{CSC_BT601_FULL, CSC_BT601_LIMITED, SATURATION_ONE};
 use crate::app::mister::compositor::{self, Compositor, Placement};
 use crate::core::components::video_component::{
     EndAction, VideoBase, VideoComponent, VideoPlayer, remove_title_path,
@@ -56,6 +60,18 @@ struct VideoContext {
     width: u32,
     height: u32,
     valid: bool,
+}
+
+/// MiSTer: the alpha the picture's rounded corners give it, at the size
+/// the pictures would be converted to: the video key is drawn through it
+/// as the picture would be ([`renderer::draw_video_key`]), so the video
+/// shows where the picture's pixels would be drawn, and the UI's layers
+/// in the corners.
+struct KeyMask {
+    texture: TextureRef,
+    width: u32,
+    height: u32,
+    effects: PictureEffects,
 }
 
 /// The `VideoFfmpegComponent` part of a [`VideoComponent`].
@@ -96,6 +112,9 @@ pub struct VideoFfmpegComponent {
     fpga_shown: bool,
     /// This player's id for the compositor.
     owner: u64,
+    /// The rounded corners' mask of the key, while the layer shows a
+    /// picture with them.
+    mask: Option<KeyMask>,
 }
 
 impl VideoFfmpegComponent {
@@ -129,6 +148,7 @@ impl VideoFfmpegComponent {
             fpga: None,
             fpga_shown: false,
             owner: compositor::new_owner(),
+            mask: None,
         }
     }
 
@@ -287,16 +307,27 @@ impl VideoFfmpegComponent {
 
     /// MiSTer: where the FPGA compositor can show the picture this frame,
     /// with the compositor: a plain quad (axis-aligned on the screen, not
-    /// mirrored, one grey vertex color, no picture effect) while the core
-    /// can compose a video ([`compositor::video_compositor`]).
+    /// mirrored, one grey vertex color, no picture effect but a
+    /// `saturation` the colour matrix takes and `roundCorners`) while the
+    /// core can compose a video ([`compositor::video_compositor`]).
     fn fpga_placement(
         v: &VideoBase,
         vertices: &[Vertex; 4],
         picture: &Transform,
     ) -> Option<(Arc<Compositor>, Placement)> {
         let comp = compositor::video_compositor()?;
-        if v.picture_effects().is_some() {
-            return None;
+        let mut saturation = SATURATION_ONE;
+        if let Some(fx) = v.picture_effects() {
+            if !fx.saturation_and_corners_only() {
+                return None;
+            }
+            // (as the software path takes it: 8-bit fixed point)
+            saturation = (fx.saturation.max(0.0) * SATURATION_ONE as f32) as i32;
+            if CSC_BT601_LIMITED.saturated(saturation).is_none()
+                || CSC_BT601_FULL.saturated(saturation).is_none()
+            {
+                return None;
+            }
         }
         let col = vertices[0].col;
         let grey = (col >> 24) == (col >> 16) & 0xFF && (col >> 16) & 0xFF == (col >> 8) & 0xFF;
@@ -327,6 +358,7 @@ impl VideoFfmpegComponent {
                 rect: [p[0].x, p[0].y, p[3].x, p[3].y],
                 tex: [t[0].x, t[0].y, t[3].x, t[3].y],
                 clip: renderer::scissor(),
+                saturation,
             },
         ))
     }
@@ -365,6 +397,44 @@ impl VideoFfmpegComponent {
             c.release_video(self.owner);
         }
         self.fpga_shown = false;
+        self.mask = None;
+    }
+
+    /// The key's mask for a picture converted at `width` x `height` with
+    /// `effects` (`None` without rounded corners): made again when they
+    /// change.
+    fn key_mask(
+        &mut self,
+        width: u32,
+        height: u32,
+        effects: Option<PictureEffects>,
+    ) -> Option<&TextureRef> {
+        let Some(effects) = effects.filter(|fx| fx.corner != Vec2::ZERO) else {
+            self.mask = None;
+            return None;
+        };
+        let same = |m: &KeyMask| {
+            (m.width, m.height) == (width, height)
+                && (m.effects.corner, m.effects.crop) == (effects.corner, effects.crop)
+        };
+        if !self.mask.as_ref().is_some_and(same) {
+            self.mask = effects
+                .corner_mask(width as usize, height as usize)
+                .map(|alpha| KeyMask {
+                    texture: renderer::create_texture(
+                        TextureType::Alpha,
+                        true,
+                        false,
+                        width,
+                        height,
+                        Some(&alpha),
+                    ),
+                    width,
+                    height,
+                    effects,
+                });
+        }
+        self.mask.as_ref().map(|m| &m.texture)
     }
 
     /// Uploads the picture due now, if any (`initFromPixels`); a picture
@@ -511,9 +581,14 @@ impl VideoPlayer for VideoFfmpegComponent {
                     if self.fpga_shown && comp.has_picture(self.owner) =>
                 {
                     comp.place(self.owner, placement);
-                    v.draw_picture_key(&vertices);
+                    let (w, h) = self.output_size(v);
+                    let mask = self.key_mask(w, h, v.picture_effects());
+                    v.draw_picture_key(&vertices, mask);
                 }
-                _ => v.draw_picture(&vertices, texture.as_ref(), v.linear_smooth),
+                _ => {
+                    self.mask = None;
+                    v.draw_picture(&vertices, texture.as_ref(), v.linear_smooth);
+                }
             }
 
             // The subtitles libVLC would draw into the picture
@@ -1015,6 +1090,85 @@ mod tests {
         assert_eq!(d.ui.fmt, abi::RgbFormat::Xrgb8888);
         compositor::release();
         assert_eq!(table().flags, 0);
+        settings::set_bool("VideoAudio", true);
+    }
+
+    /// Batocera's `saturation` and `roundCorners` keep the video on the
+    /// layer: the saturation in its colour matrix, the key drawn through
+    /// the alpha the corners give the picture converted at the drawn size;
+    /// a `<shader>` tint sends it back to the texture.
+    #[test]
+    fn mister_s_compositor_takes_the_saturation_and_the_round_corners() {
+        use crate::app::mister::compositor::{Display, abi};
+        use crate::core::renderer::effects::ImageTint;
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        let rec = Recorder::install(320, 240);
+        let mem = tempfile::NamedTempFile::new().unwrap();
+        mem.as_file()
+            .set_len(u64::from(abi::BUF1_ADDR + abi::BUF1_SIZE))
+            .unwrap();
+        let display = Display {
+            fb_width: 320,
+            fb_height: 240,
+            offset_x: 0,
+            offset_y: 0,
+            rotate: 0,
+            alpha: true,
+        };
+        compositor::install_for_test(mem.path(), (320, 240), (640, 480), display);
+        let table = || {
+            let b = ddr(mem.path(), abi::DESC_ADDR, abi::DESC_SIZE);
+            let w: Vec<u32> = b
+                .chunks(4)
+                .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                .collect();
+            abi::Descriptor::unpack(&w.try_into().unwrap())
+        };
+
+        let mut c = VideoFfmpegComponent::new_component("");
+        c.set_max_size(32.0, 32.0);
+        c.v.set_saturation(0.75);
+        // a radius of 8 pixels on the 32x24 quad
+        c.set_round_corners(0.25);
+        assert!(c.set_video(&fixture("red_blue_64x48.mp4")));
+        c.on_show();
+        // the key: black, through an alpha mask
+        let mut mask = None;
+        assert!(pump(&mut c, &rec, |c, frame| {
+            mask = frame
+                .first()
+                .filter(|cmd| c.is_playing() && cmd.verts[0].col & 0xFFFF_FF00 == 0)
+                .and_then(|cmd| cmd.texture.clone())
+                .filter(|t| matches!(&*t.pixels(), Pixels::Alpha(_)));
+            mask.is_some()
+        }));
+        let mask = mask.unwrap();
+        let fx = c.v.picture_effects().unwrap();
+        assert_eq!((mask.width(), mask.height()), (32, 24));
+        if let Pixels::Alpha(a) = &*mask.pixels() {
+            assert_eq!(a.as_slice(), fx.corner_mask(32, 24).unwrap());
+        }
+        let d = table();
+        assert!(d.video.enable);
+        assert_eq!(d.video.csc, abi::CSC_BT601_LIMITED.saturated(192).unwrap());
+        assert_ne!(d.video.csc, abi::CSC_BT601_LIMITED);
+
+        // a tint: the picture back in the texture, converted with it
+        c.v.tint = ImageTint::Grayscale { colorize: 0 };
+        assert!(pump(&mut c, &rec, |_, frame| {
+            frame.first().is_some_and(|cmd| {
+                cmd.verts[0].col == 0xFFFF_FFFF
+                    && cmd
+                        .texture
+                        .as_ref()
+                        .is_some_and(|t| matches!(&*t.pixels(), Pixels::Rgba(_)))
+            })
+        }));
+
+        c.on_hide();
+        rec.frame();
+        compositor::release();
         settings::set_bool("VideoAudio", true);
     }
 

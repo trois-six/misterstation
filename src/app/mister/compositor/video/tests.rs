@@ -27,6 +27,7 @@ fn whole(rect: [f32; 4]) -> Placement {
         rect,
         tex: [0.0, 0.0, 1.0, 1.0],
         clip: Rect::new(0, 0, 960, 540),
+        saturation: abi::SATURATION_ONE,
     }
 }
 

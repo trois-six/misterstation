@@ -4533,7 +4533,7 @@ mod tests {
     /// A video key over `x, y, w, h` in `col` (`0xRRGGBBAA`).
     fn key(x: f32, y: f32, w: f32, h: f32, col: u32) {
         let v = |px: f32, py: f32| Vertex::new(Vec2::new(px, py), Vec2::ZERO, col);
-        renderer::draw_video_key(&[v(x, y), v(x, y + h), v(x + w, y), v(x + w, y + h)]);
+        renderer::draw_video_key(&[v(x, y), v(x, y + h), v(x + w, y), v(x + w, y + h)], None);
     }
 
     #[test]
@@ -4578,6 +4578,43 @@ mod tests {
         renderer::swap_buffers();
         assert_eq!(raw(6, 4), 0xFF20_4060);
         assert_eq!(raw(16, 4), 0xFF20_4060);
+    }
+
+    /// A key drawn through an alpha mask (a video's rounded corners): the
+    /// video shows by the mask's alpha, as the picture with that alpha
+    /// would be blended; where the mask is 0 the frame stays opaque.
+    #[test]
+    fn a_video_key_through_a_mask_shows_the_video_by_its_alpha() {
+        let probe = setup(32, 16);
+        let raw = |x: usize, y: usize| probe.frame.borrow()[y * 32 + x];
+        // a 4x4 mask: 0 in the top-left texel, 128 in the top-right one
+        let mut alpha = [255u8; 16];
+        alpha[0] = 0;
+        alpha[3] = 128;
+        let mask = renderer::create_texture(TextureType::Alpha, false, false, 4, 4, Some(&alpha));
+        fill(0.0, 0.0, 32.0, 16.0, 0x2040_60FF);
+        let v = |px: f32, py: f32, tx: f32, ty: f32| {
+            Vertex::new(Vec2::new(px, py), Vec2::new(tx, ty), 0xEFEF_EFFF)
+        };
+        renderer::draw_video_key(
+            &[
+                v(0.0, 0.0, 0.0, 0.0),
+                v(0.0, 16.0, 0.0, 1.0),
+                v(32.0, 0.0, 1.0, 0.0),
+                v(32.0, 16.0, 1.0, 1.0),
+            ],
+            Some((&mask, false)),
+        );
+        renderer::swap_buffers();
+        // the masked corner: the background, opaque
+        assert_eq!(raw(1, 1), 0xFF20_4060);
+        // inside: the video by the grey (0xEF), the background by nothing
+        assert_eq!(raw(16, 8), 0x1000_0000);
+        // the half-covered corner: half the background, half the video
+        let half = raw(30, 1);
+        assert_eq!(half & 0x00FF_FFFF, 0x0010_2030, "{half:08x}");
+        // (0xEF x 128 / 255: 120 levels of the video)
+        assert_eq!(half >> 24, 255 - 120, "{half:08x}");
     }
 
     #[test]

@@ -665,12 +665,15 @@ mod tests {
             renderer::set_screen_margin(t, t);
             let v = renderer::viewport().unwrap();
             scene(w, h);
-            renderer::draw_video_key(&[
-                Vertex::new(Vec2::new(40.0, 30.0), Vec2::ZERO, 0xFFFF_FFFF),
-                Vertex::new(Vec2::new(40.0, 90.0), Vec2::ZERO, 0xFFFF_FFFF),
-                Vertex::new(Vec2::new(120.0, 30.0), Vec2::ZERO, 0xFFFF_FFFF),
-                Vertex::new(Vec2::new(120.0, 90.0), Vec2::ZERO, 0xFFFF_FFFF),
-            ]);
+            renderer::draw_video_key(
+                &[
+                    Vertex::new(Vec2::new(40.0, 30.0), Vec2::ZERO, 0xFFFF_FFFF),
+                    Vertex::new(Vec2::new(40.0, 90.0), Vec2::ZERO, 0xFFFF_FFFF),
+                    Vertex::new(Vec2::new(120.0, 30.0), Vec2::ZERO, 0xFFFF_FFFF),
+                    Vertex::new(Vec2::new(120.0, 90.0), Vec2::ZERO, 0xFFFF_FFFF),
+                ],
+                None,
+            );
             // the border, as `gun_manager::render_borders` draws it
             renderer::set_screen_margin(0, 0);
             renderer::set_matrix(&Transform::IDENTITY);

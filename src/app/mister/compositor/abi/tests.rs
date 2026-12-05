@@ -591,3 +591,61 @@ fn the_walker_draws_the_first_eight_spans_of_a_line() {
     // a line outside the band: none
     assert!(sprite_line(&cfg, 0, S_OUT.0).iter().all(Option::is_none));
 }
+
+/// A `saturation` folded into the colour matrix gives the software path's
+/// colour (converted, then mixed) to rounding inside the RGB cube.
+#[test]
+fn a_saturated_matrix_mixes_the_color_like_the_software_path() {
+    use crate::core::math::Vec2;
+    use crate::core::renderer::effects::{ImageTint, PictureEffects};
+    for base in [CSC_BT601_LIMITED, CSC_BT601_FULL] {
+        assert_eq!(base.saturated(SATURATION_ONE), Some(base));
+        for (s256, saturation) in [
+            (0, 0.0),
+            (64, 0.25),
+            (192, 0.75),
+            (255, 0.996_093_75),
+            (320, 1.25),
+        ] {
+            let matrix = base.saturated(s256).unwrap();
+            assert_eq!(matrix.y_off, base.y_off);
+            let fx = PictureEffects {
+                saturation,
+                corner: Vec2::ZERO,
+                tint: ImageTint::None,
+                crop: Vec2::ZERO,
+                pixelate: Vec2::ZERO,
+            };
+            for luma in (16..=235).step_by(17) {
+                for cb in (16..=240).step_by(28) {
+                    for cr in (16..=240).step_by(28) {
+                        // inside the cube only: the software path clamps first
+                        let unclamped = |channel: usize| {
+                            let coef = |k: usize| i32::from(base.c[3 * channel + k]);
+                            (coef(0) * (i32::from(luma) - i32::from(base.y_off))
+                                + coef(1) * (i32::from(cb) - 128)
+                                + coef(2) * (i32::from(cr) - 128)
+                                + 4096)
+                                >> 13
+                        };
+                        if (0..3).any(|channel| !(0..=255).contains(&unclamped(channel))) {
+                            continue;
+                        }
+                        let [red, green, blue] = yuv_to_rgb(&base, luma, cb, cr);
+                        let mut software = [red, green, blue, 255];
+                        fx.apply(&mut software, 1, 1);
+                        let core = yuv_to_rgb(&matrix, luma, cb, cr);
+                        for (a, b) in core.iter().zip(software) {
+                            assert!(
+                                a.abs_diff(b) <= 2,
+                                "{s256} {luma} {cb} {cr}: {core:?} vs {software:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // an over-saturation beyond the coefficients' range
+    assert_eq!(CSC_BT601_LIMITED.saturated(512), None);
+}

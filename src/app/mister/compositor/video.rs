@@ -306,6 +306,10 @@ pub struct Placement {
     /// `u0, v0, u1, v1`.
     pub tex: [f32; 4],
     pub clip: Rect,
+    /// Batocera's `saturation` of the picture, in 8-bit fixed point
+    /// ([`abi::SATURATION_ONE`]: none), folded into the colour matrix
+    /// ([`Csc::saturated`](abi::Csc::saturated)).
+    pub saturation: i32,
 }
 
 /// The video layer showing `pic` at `p`: the quad mapped through the
@@ -357,6 +361,12 @@ pub fn video_layer(
     if fx(step_x) >= f64::from(u32::MAX) || fx(step_y) >= f64::from(u32::MAX) {
         return None;
     }
+    let matrix = if pic.full_range {
+        abi::CSC_BT601_FULL
+    } else {
+        abi::CSC_BT601_LIMITED
+    };
+    let csc = matrix.saturated(p.saturation)?;
     let (step_x, step_y) = (fx(step_x) as u32, fx(step_y) as u32);
     let (offs_x, offs_y) = (fx(sx) as i32, fx(sy) as i32);
     // chroma: half the steps; MPEG-2 / H.264 left-sited horizontally,
@@ -389,11 +399,7 @@ pub fn video_layer(
         cstep_y: step_y / 2,
         coffs_x,
         coffs_y: offs_y / 2 - 0x4000,
-        csc: if pic.full_range {
-            abi::CSC_BT601_FULL
-        } else {
-            abi::CSC_BT601_LIMITED
-        },
+        csc,
     })
 }
 

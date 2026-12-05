@@ -2498,13 +2498,22 @@ pub fn draw_triangle_strips_ex(verts: &[Vertex], src: Blend, dst: Blend) {
 /// triangle strip of four vertices of one color) as the frame's
 /// [`VideoKey`] instead of its picture, which the core composes under the
 /// UI. Only the first key of a frame counts; the quad is drawn black
-/// either way.
-pub fn draw_video_key(verts: &[Vertex; 4]) {
+/// either way. With a `mask` (an alpha texture, sampled smoothly with its
+/// `bool`), the quad is drawn through it as the picture would be: the
+/// video shows where the picture's alpha would draw it (Batocera's
+/// `roundCorners`).
+pub fn draw_video_key(verts: &[Vertex; 4], mask: Option<(&TextureRef, bool)>) {
     let mut black = *verts;
     for v in &mut black {
         v.col &= 0xFF;
     }
-    bind_texture(None);
+    match mask {
+        Some((texture, linear)) => {
+            bind_texture(Some(texture));
+            set_texture_linear(linear);
+        }
+        None => bind_texture(None),
+    }
     let before = with(|s| s.list.cmds.len());
     draw_triangle_strips(&black);
     with(|s| {

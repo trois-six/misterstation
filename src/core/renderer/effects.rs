@@ -720,6 +720,39 @@ impl PictureEffects {
                 }
             }
         }
+        self.corners(w, h, |i, c| {
+            let a = &mut pixels[i * 4 + 3];
+            *a = u8::try_from((u32::from(*a) * c) >> 8).unwrap_or(u8::MAX);
+        });
+    }
+
+    /// Whether only the `saturation` and the `roundCorners` are applied:
+    /// what MiSTer's FPGA compositor can show (the saturation in its
+    /// colour matrix, the corners through the alpha of the video key).
+    #[must_use]
+    pub fn saturation_and_corners_only(&self) -> bool {
+        self.tint == ImageTint::None && self.pixelate == Vec2::ZERO
+    }
+
+    /// The alpha [`apply`](Self::apply) leaves in a `w` x `h` picture of
+    /// opaque pixels: 255, the coverage of the rounded corners in the four
+    /// corners of the part shown. `None` without rounded corners.
+    #[must_use]
+    pub fn corner_mask(&self, w: usize, h: usize) -> Option<Vec<u8>> {
+        let mut mask = Vec::new();
+        self.corners(w, h, |i, c| {
+            if mask.is_empty() {
+                mask = vec![u8::MAX; w * h];
+            }
+            mask[i] = u8::try_from((u32::from(mask[i]) * c) >> 8).unwrap_or(u8::MAX);
+        });
+        (!mask.is_empty()).then_some(mask)
+    }
+
+    /// Calls `f` with the index and the coverage (0 to 255, over 256) of
+    /// each pixel of a `w` x `h` picture the rounded corners of the part
+    /// shown cut into.
+    fn corners(&self, w: usize, h: usize, mut visit: impl FnMut(usize, u32)) {
         // the part shown
         let x0 = ((self.crop.x * w as f32).round() as usize).min(w / 2);
         let y0 = ((self.crop.y * h as f32).round() as usize).min(h / 2);
@@ -737,9 +770,9 @@ impl PictureEffects {
                 if dx <= 0.0 || dy <= 0.0 {
                     continue;
                 }
-                let d = (dx * dx + dy * dy).sqrt();
-                let c = (((1.0 - d) * soft + 0.5).clamp(0.0, 1.0) * 256.0) as u32;
-                if c >= 256 {
+                let dist = (dx * dx + dy * dy).sqrt();
+                let cover = (((1.0 - dist) * soft + 0.5).clamp(0.0, 1.0) * 256.0) as u32;
+                if cover >= 256 {
                     continue;
                 }
                 for (px, py) in [
@@ -748,8 +781,7 @@ impl PictureEffects {
                     (x0 + x, h - 1 - y0 - y),
                     (w - 1 - x0 - x, h - 1 - y0 - y),
                 ] {
-                    let a = &mut pixels[(py * w + px) * 4 + 3];
-                    *a = ((u32::from(*a) * c) >> 8) as u8;
+                    visit(py * w + px, cover);
                 }
             }
         }
@@ -2057,6 +2089,42 @@ mod tests {
             FrozenScreenEffect::from_shader(":/shaders/crt.glsl", &[]),
             None
         );
+    }
+
+    #[test]
+    fn the_corner_mask_is_the_alpha_the_corners_leave() {
+        for (w, h, corner, crop) in [
+            (32, 24, Vec2::new(0.25, 0.33), Vec2::ZERO),
+            (1037, 778, Vec2::new(0.018, 0.024), Vec2::ZERO),
+            (40, 30, Vec2::new(0.1, 0.2), Vec2::new(0.1, 0.05)),
+            (3, 3, Vec2::new(0.5, 0.5), Vec2::ZERO),
+        ] {
+            let fx = PictureEffects {
+                saturation: 0.75,
+                corner,
+                tint: ImageTint::None,
+                crop,
+                pixelate: Vec2::ZERO,
+            };
+            assert!(fx.saturation_and_corners_only());
+            let mut rgba = vec![255u8; w * h * 4];
+            fx.apply(&mut rgba, w, h);
+            let alpha: Vec<u8> = rgba.as_chunks::<4>().0.iter().map(|p| p[3]).collect();
+            assert_eq!(fx.corner_mask(w, h), Some(alpha), "{w}x{h}");
+        }
+        let square = PictureEffects {
+            saturation: 0.75,
+            corner: Vec2::ZERO,
+            tint: ImageTint::None,
+            crop: Vec2::ZERO,
+            pixelate: Vec2::ZERO,
+        };
+        assert_eq!(square.corner_mask(8, 8), None);
+        let tinted = PictureEffects {
+            tint: ImageTint::Grayscale { colorize: 0 },
+            ..square
+        };
+        assert!(!tinted.saturation_and_corners_only());
     }
 
     #[test]

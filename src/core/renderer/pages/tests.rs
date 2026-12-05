@@ -279,7 +279,7 @@ fn a_video_key_leaves_the_group_out() {
     });
     draw_rect(0.0, 0.0, 8.0, 8.0, 0xFF00_00FF, 0xFF00_00FF);
     let v = |x, y| Vertex::new(Vec2::new(x, y), Vec2::default(), 0xFFFF_FFFF);
-    draw_video_key(&[v(0.0, 0.0), v(0.0, 9.0), v(9.0, 0.0), v(9.0, 9.0)]);
+    draw_video_key(&[v(0.0, 0.0), v(0.0, 9.0), v(9.0, 0.0), v(9.0, 9.0)], None);
     end_page_group();
     swap_buffers();
     drop(deinit());

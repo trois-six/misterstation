@@ -401,6 +401,49 @@ pub const CSC_BT601_FULL: Csc = Csc {
     y_off: 0,
 };
 
+/// A `saturation` of 1 in [`Csc::saturated`]'s 8-bit fixed point.
+pub const SATURATION_ONE: i32 = 256;
+
+impl Csc {
+    /// The matrix followed by Batocera's `saturation` mix of the color it
+    /// gives (`mix(gray, rgb, s)`, `gray = dot(rgb, (0.34, 0.55, 0.11))`,
+    /// the software path's `renderer::effects`), `s256` the saturation in
+    /// the 8-bit fixed point that path applies: one linear map, so one
+    /// matrix. The core clamps the result once, where the software path
+    /// clamps the converted color, then the mixed one: the two agree to
+    /// rounding inside the RGB cube, and differ only for the colors a
+    /// video's YUV gives outside it (`s256` up to 256 keeps the mix inside
+    /// the cube). `None` when a coefficient leaves the matrix's range
+    /// (an over-saturation of about 1.8 and more).
+    #[must_use]
+    pub fn saturated(&self, s256: i32) -> Option<Csc> {
+        // the gray's weights in 16-bit fixed point, the mix in 24-bit
+        const GRAY: [i64; 3] = [22_282, 36_045, 7_209];
+        if s256 == SATURATION_ONE {
+            return Some(*self);
+        }
+        let s = i64::from(s256);
+        let one = i64::from(SATURATION_ONE);
+        let mut matrix = [0i16; 9];
+        for (row, out_row) in matrix.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+            for (col, out) in out_row.iter_mut().enumerate() {
+                let sum: i64 = (0..3)
+                    .map(|j| {
+                        let own = if j == row { s << 16 } else { 0 };
+                        ((one - s) * GRAY[j] + own) * i64::from(self.c[3 * j + col])
+                    })
+                    .sum();
+                // rounded to the nearest
+                *out = i16::try_from((sum + (1 << 23)) >> 24).ok()?;
+            }
+        }
+        Some(Csc {
+            c: matrix,
+            y_off: self.y_off,
+        })
+    }
+}
+
 // ---- bilinear sampling (ABI 1.5) ---------------------------------------
 
 /// `mst_bilinear`: `a` / `b` the left and right samples of the top line,

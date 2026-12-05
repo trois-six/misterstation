@@ -206,6 +206,7 @@ fn picture(quad: &BackgroundQuad<'_>, show: bool, may_upload: bool) -> bool {
                 rect: quad.rect,
                 tex: quad.tex,
                 clip: quad.clip,
+                saturation: abi::SATURATION_ONE,
             },
             quad.alpha,
         ));
