@@ -1344,11 +1344,14 @@ feared, and with the pictures gone the frame is no longer dirty
 everywhere). It still needs three refreshes (50 ms) for most frames.
 No underrun in any run; VmHWM unchanged (carbon-batocera 103 MB). The
 binary on the 1.6 core is main's (the frames of 1.6: no pair, no
-upload). Hypermax is slower on the 1.7 core with the same binary (82
-against 58 to 72 ms of work, its runs are the campaign's noisiest:
-9.4 to 12.3 fps between two passes on 2026-12-04); no pair is taken
-there (its wallpaper moves forever, nothing is uploaded ahead): to
-measure again, interleaved.
+upload). Hypermax was slower on the 1.7 core in that campaign (82
+against 58 to 72 ms of work): its frames are motion frames that the
+layer's conditions refuse (`capable` false), which did not hold the
+upload thread back. With the final binary (the thread held by every
+frame of a motion, and giving up after 5 s), interleaved with main6c:
+Hypermax 12.3 | 58.6 and 12.0 | 74.0 against 12.5 | 68.8 on main6c
+(within its noise), carbon-batocera 17.9 | 31.6 (its game list's work
+37.6 ms, main6c's 39 to 41).
 
 **Patterns on the board's themes**: carbon-batocera cross-fades
 (`fade & slide`); Hypermax names its system wallpapers but they never
