@@ -298,6 +298,11 @@ pub struct Compositor {
     mem: Mem,
     active: AtomicBool,
     state: Mutex<State>,
+    /// When a frame of a motion was last drawn ([`picture_motion`], in
+    /// [`picture`]'s clock): the picture upload thread waits for a still
+    /// screen. Per compositor, so tests installing their own do not
+    /// share it.
+    last_motion_ms: std::sync::atomic::AtomicU64,
 }
 
 /// MiSTerStation's menu core found running ([`probe`]), before the
@@ -368,6 +373,7 @@ impl Compositor {
         Self {
             mem,
             active: AtomicBool::new(true),
+            last_motion_ms: std::sync::atomic::AtomicU64::new(0),
             state: Mutex::new(State {
                 want,
                 published: None,
@@ -647,6 +653,16 @@ fn with_crash<R>(f: impl FnOnce(&Mutex<Option<Arc<Compositor>>>) -> R) -> R {
 /// The compositor detected when the screen was last taken, if any.
 pub fn current() -> Option<Arc<Compositor>> {
     CURRENT.with(|c| c.borrow().clone())
+}
+
+/// `f` on the installed compositor, if any, without taking a reference
+/// (a frame's call).
+fn with_current(f: impl FnOnce(&Compositor)) {
+    CURRENT.with(|c| {
+        if let Some(c) = c.borrow().as_deref() {
+            f(c);
+        }
+    });
 }
 
 /// While [`super::framebuffer::FbOwner::acquire`] takes the screen on the

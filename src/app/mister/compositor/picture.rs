@@ -39,7 +39,7 @@
 //! confirms a named picture on a core of ABI 1.7; without the core, one
 //! thread-local read per call.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -77,9 +77,7 @@ const QUIET_STEP: std::time::Duration = std::time::Duration::from_millis(50);
 
 /// The last frame of a motion, in milliseconds from [`epoch`]
 /// ([`picture_motion`]).
-static LAST_MOTION_MS: AtomicU64 = AtomicU64::new(0);
-
-/// The process's own clock origin for [`LAST_MOTION_MS`].
+/// The process's own clock origin for [`Compositor::last_motion_ms`].
 fn epoch() -> std::time::Instant {
     static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     *EPOCH.get_or_init(std::time::Instant::now)
@@ -93,19 +91,19 @@ fn now_ms() -> u64 {
 /// upload thread waits until the screen has been still [`QUIET_MS`]. One
 /// atomic store.
 pub fn picture_motion() {
-    LAST_MOTION_MS.store(now_ms(), Ordering::Release);
+    super::with_current(|c| c.last_motion_ms.store(now_ms(), Ordering::Release));
 }
 
 /// The upload thread waits until the screen has been still [`QUIET_MS`]
 /// (or until `cancel`): false when cancelled.
-fn wait_quiet(cancel: &AtomicBool) -> bool {
+fn wait_quiet(comp: &Compositor, cancel: &AtomicBool) -> bool {
     let start = now_ms();
     loop {
         if cancel.load(Ordering::Acquire) {
             return false;
         }
         let now = now_ms();
-        if now.saturating_sub(LAST_MOTION_MS.load(Ordering::Acquire)) >= QUIET_MS {
+        if now.saturating_sub(comp.last_motion_ms.load(Ordering::Acquire)) >= QUIET_MS {
             return true;
         }
         // a screen that moves for good (a wallpaper animated forever): the
@@ -479,7 +477,7 @@ fn stride(width: u32) -> u32 {
 /// the texture loader does, opaque only, tinted, its rows top first into
 /// the slot. `None` when it cannot be made or `cancel` stopped it.
 fn upload(comp: &Compositor, job: &Job, cancel: &AtomicBool) -> Option<Key> {
-    if !wait_quiet(cancel) {
+    if !wait_quiet(comp, cancel) {
         return None;
     }
     let data = crate::core::resources::resource_manager::get_file_data(&job.path);
@@ -507,7 +505,7 @@ fn upload(comp: &Compositor, job: &Job, cancel: &AtomicBool) -> Option<Key> {
     let row_bytes = usize::try_from(stride(width)).unwrap_or(0);
     let mut row = vec![0u8; row_bytes];
     for r in 0..h {
-        if r % 16 == 0 && !wait_quiet(cancel) {
+        if r % 16 == 0 && !wait_quiet(comp, cancel) {
             return None;
         }
         let src = if job.named.flipped { h - 1 - r } else { r };
