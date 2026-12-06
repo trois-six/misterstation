@@ -61,8 +61,8 @@ const ST_REFUSED: u32 = 1;
 /// two picture layers' slots (which end at `0x36000000`): to
 /// `0x3E010000`.
 pub(super) const ARENA_ADDR: u32 = 0x3600_0000;
-/// The two command lists (128 quads of 64 bytes each).
-const LIST_BYTES: u32 = 128 * 64;
+/// The two command lists (256 quads of 64 bytes each).
+const LIST_BYTES: u32 = 256 * 64;
 /// The probe's 2x1 target.
 const SCRATCH_OFF: u32 = 2 * LIST_BYTES;
 /// The textures, from here.
@@ -399,7 +399,7 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
     let Some(pages) = st.pages else {
         return false;
     };
-    if st.raster.ready != Some(true) || frame.quads.len() > 128 {
+    if st.raster.ready != Some(true) || frame.quads.len() > 256 {
         return false;
     }
     let (Ok(w), Ok(h), Ok(page)) = (
@@ -415,7 +415,7 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
     };
     let list = u32::try_from(rs.list).unwrap_or(0) * LIST_BYTES;
     rs.list ^= 1;
-    let mut words = [[0u32; 16]; 128];
+    let mut words = [[0u32; 16]; 256];
     for (d, q) in words.iter_mut().zip(frame.quads) {
         *d = pack(q);
     }
@@ -424,7 +424,7 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
     let seq = rs.seq.wrapping_add(1);
     rs.seq = seq;
     let target = pages.base + page * pages.page_bytes;
-    #[allow(clippy::cast_possible_truncation)] // (at most 128)
+    #[allow(clippy::cast_possible_truncation)] // (at most 256)
     let count = n as u32;
     let start = Instant::now();
     kick(

@@ -38,7 +38,7 @@ use crate::core::renderer::raster::{
 use crate::core::renderer::{Blend, DisplayList, ListCmd, Primitive, Rect, Vertex};
 
 /// The quads of a command list the core takes.
-pub(super) const MAX_QUADS: usize = 128;
+pub(super) const MAX_QUADS: usize = 256;
 
 /// Why a frame stays the CPU's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

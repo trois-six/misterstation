@@ -1418,13 +1418,17 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   own `with_quad` (the clip, the level sampled, nearest or `GL_LINEAR`),
   its 16.16 steppers from the loops' (`u_start`, `u_step`, `v`; the
   `GL_LINEAR` taps' 24.8 values shifted), its texture level resident in
-  the core's memory. Untextured gradients along one axis are textures of
-  their rows' or columns' colors (`lerp_col` as the loops compute it);
-  repeated textures are laid out over the periods the quad steps over
-  (at most a row of 2,047 texels). Refused, the whole frame then the
-  CPU's: lines, turned quads, gradients along both axes or over a
-  texture, blend factors other than source-over and copy, a video key,
-  more than 128 quads, a texture not resident.
+  the core's memory. As the loops draw them: the triangles of no area
+  that link a strip's quads (ES's glyphs) are skipped; untextured
+  gradients along one axis are textures of their rows' or columns'
+  colors (`lerp_col` as the loops compute it), textured vertical ones a
+  flat band per run of rows of one color; repeated textures are laid out
+  over the periods the quad steps over; a texture wider than the core's
+  2,047-texel rows (a 2,048-wide font atlas) is described from the
+  columns its quad steps over. Refused, the whole frame then the CPU's:
+  lines, turned quads, gradients along both axes or textured horizontal
+  ones, blend factors other than source-over and copy, a video key, more
+  than 256 quads, a texture not resident.
 * **Textures** (`raster_texture`): in the cores' DDR3 from `0x36000000` (after the picture layers'
   slots),
   `MaxVRAM` at most (128 MiB), the least recently used let go; uploaded
