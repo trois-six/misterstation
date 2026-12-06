@@ -82,6 +82,10 @@ pub(super) fn translate(
                     if i + 3 < v.len() && is_rect(&v[i..i + 4]) {
                         quad(cmd, &v[i..i + 4], screen, keep, surface, quads)?;
                         i += 2;
+                    } else if degenerate(&v[i], &v[i + 1], &v[i + 2]) {
+                        // (a strip's link between two quads, glyphs': no
+                        // pixel, as the loops' triangle draws none)
+                        i += 1;
                     } else {
                         turned_once(cmd, v);
                         return Err(Refusal::Turned);
@@ -94,6 +98,13 @@ pub(super) fn translate(
         }
     }
     Ok(())
+}
+
+/// A triangle of no area (two corners at one place, or in a line).
+fn degenerate(a: &Vertex, b: &Vertex, c: &Vertex) -> bool {
+    let cross =
+        (b.pos.x - a.pos.x) * (c.pos.y - a.pos.y) - (b.pos.y - a.pos.y) * (c.pos.x - a.pos.x);
+    cross == 0.0
 }
 
 /// Logs the first command refused as turned (debug), for the themes'
@@ -614,6 +625,34 @@ mod tests {
         let last_v = (q.v0 + 7 * q.dv) >> 16;
         assert!(last_u < t.width.cast_signed() && last_v < t.height.cast_signed());
         assert_eq!(s.uploads[0].width, t.width);
+    }
+
+    #[test]
+    fn a_strip_of_quads_linked_by_degenerate_triangles_is_taken() {
+        let _lock = crate::core::test_lock::lock();
+        let a = cmd(2.0, 2.0, 8.0, 9.0, 0xFFFF_FFFF, None);
+        let b = cmd(20.0, 2.0, 8.0, 9.0, 0xFFFF_FFFF, None);
+        let mut strip = a.clone();
+        // as ES links its glyphs' quads: each quad's first and last
+        // corners twice
+        let (va, vb) = (&a.verts, &b.verts);
+        strip.verts = vec![
+            va[0], va[0], va[1], va[2], va[3], va[3], vb[0], vb[0], vb[1], vb[2], vb[3], vb[3],
+        ];
+        let mut s = Raster::default();
+        let mut quads = Vec::new();
+        assert_eq!(
+            translate(
+                &DisplayList::from_cmds(&[strip]),
+                64,
+                48,
+                &mut s,
+                &mut quads
+            ),
+            Ok(())
+        );
+        assert_eq!(quads.len(), 2);
+        assert_eq!((quads[1].px0, quads[1].px1), (20, 28));
     }
 
     #[test]
