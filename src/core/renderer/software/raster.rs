@@ -205,7 +205,16 @@ fn quad(
                     vshift = rows.shift;
                     Some(repeated(cmd, s, cols.len, rows.len, surface)?)
                 }
-                Some(s) => Some(resident(cmd, s, surface)?),
+                Some(s) => {
+                    if i64::from(s.h) > ROWS_MAX {
+                        return Err(Refusal::Wide);
+                    }
+                    let mut t = resident(cmd, s, surface)?;
+                    if i64::from(t.width) > ROW_MAX {
+                        u0 = window(&mut t, u0, du, quad.px1 - quad.px0, linear)?;
+                    }
+                    Some(t)
+                }
             };
             if !quad.flat {
                 // a textured gradient: vertical only, drawn as the loops
@@ -359,6 +368,25 @@ fn gradient(quad: &Quad, textured: bool, surface: &mut dyn Surface) -> Result<Ra
         blend: RasterBlend::Over,
         keep: false,
     })
+}
+
+/// A texture wider than a row of the core's row cache (a font atlas of
+/// 2,048 texels): the columns the quad steps over, as a texture of their
+/// own (its base and width; the stepper `u0` from its first column),
+/// returned. The core clamps to them, which is clamping to the whole
+/// texture: they hold every tap, the clamped ones included.
+fn window(t: &mut RasterTexture, u0: i32, du: i32, n: i32, linear: bool) -> Result<i32, Refusal> {
+    let last = i64::from(u0) + i64::from(n - 1) * i64::from(du);
+    let lo = i64::from(u0).min(last) >> 16;
+    let hi = (i64::from(u0).max(last) >> 16) + i64::from(linear);
+    let max = i64::from(t.width) - 1;
+    let (l, r) = (lo.clamp(0, max), hi.clamp(0, max));
+    if r - l + 1 > ROW_MAX {
+        return Err(Refusal::Wide);
+    }
+    t.base += u32::try_from(l * 4).map_err(|_| Refusal::Range)?;
+    t.width = u32::try_from(r - l + 1).map_err(|_| Refusal::Range)?;
+    i32::try_from(i64::from(u0) - (l << 16)).map_err(|_| Refusal::Range)
 }
 
 /// The texels a repeated texture's quad steps over along one axis: the
@@ -653,6 +681,31 @@ mod tests {
         );
         assert_eq!(quads.len(), 2);
         assert_eq!((quads[1].px0, quads[1].px1), (20, 28));
+    }
+
+    #[test]
+    fn a_quad_of_a_wide_atlas_samples_its_columns() {
+        let _lock = crate::core::test_lock::lock();
+        let atlas = texture(2048, 4, false);
+        // a glyph of 8 columns from column 1,000, at its size
+        let mut c = cmd(4.0, 4.0, 8.0, 4.0, 0xFFFF_FFFF, Some(&atlas));
+        for i in [0, 1] {
+            c.verts[i].tex.x = 1000.0 / 2048.0;
+        }
+        for i in [2, 3] {
+            c.verts[i].tex.x = 1008.0 / 2048.0;
+        }
+        let mut s = Raster::default();
+        let mut quads = Vec::new();
+        assert_eq!(
+            translate(&DisplayList::from_cmds(&[c]), 64, 48, &mut s, &mut quads),
+            Ok(())
+        );
+        let q = quads[0];
+        let t = q.texture.unwrap();
+        assert_eq!(t.base, 0x3601_0000 + 1000 * 4);
+        assert_eq!(t.width, 8);
+        assert_eq!(q.u0, 0x8000);
     }
 
     #[test]
