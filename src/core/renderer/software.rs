@@ -4275,6 +4275,12 @@ fn rect_spans<const K: bool>(
             spans,
             ..
         } = cols;
+        // a texture drawn at its size, untinted: the spans blended from
+        // the texel row itself, not gathered first
+        let run = match layout {
+            Layout::Run(f) if !tinted => Some(f),
+            _ => None,
+        };
         texels.resize(n, 0);
         let checked = CheckedCols::new(cols, tw);
         // the texel row whose spans and texels are held
@@ -4285,7 +4291,7 @@ fn rect_spans<const K: bool>(
             if held != Some(ty) {
                 run_spans(runs, ty, tw, cols, quad.u_step, c[3] == 255, spans);
                 for &(a, b, kind) in spans.iter() {
-                    if kind == AlphaRuns::CLEAR {
+                    if kind == AlphaRuns::CLEAR || run.is_some() {
                         continue;
                     }
                     let (a, b) = (a as usize, b as usize);
@@ -4296,13 +4302,17 @@ fn rect_spans<const K: bool>(
                 }
                 held = Some(ty);
             }
+            let src: &[u32] = match run {
+                Some(f) => &texel_row[f..f + n],
+                None => texels,
+            };
             let dst = &mut frame[row(py)];
             for &(a, b, kind) in spans.iter() {
                 let (a, b) = (a as usize, b as usize);
                 match kind {
                     AlphaRuns::CLEAR => {}
-                    AlphaRuns::OPAQUE => dst[a..b].copy_from_slice(&texels[a..b]),
-                    _ => simd::over::<K>(&mut dst[a..b], &texels[a..b]),
+                    AlphaRuns::OPAQUE => dst[a..b].copy_from_slice(&src[a..b]),
+                    _ => simd::over::<K>(&mut dst[a..b], &src[a..b]),
                 }
             }
         }
