@@ -1065,39 +1065,94 @@ fn all_opaque(texels: &[u32]) -> bool {
     texels.iter().fold(0xFF00_0000, |acc, t| acc & t) == 0xFF00_0000
 }
 
+/// `ceil(2^31 / a)` at index `a`, for the alpha sums `a` of
+/// [`downsample`] (1 to 1020; index 0 unused): see [`div_alpha`].
+static RECIPROCALS: [u32; 1021] = reciprocals();
+
+#[allow(clippy::cast_possible_truncation, reason = "below 2^31")]
+const fn reciprocals() -> [u32; 1021] {
+    let mut r = [0u32; 1021];
+    let mut a = 1;
+    while a < r.len() {
+        r[a] = (1u64 << 31).div_ceil(a as u64) as u32;
+        a += 1;
+    }
+    r
+}
+
+/// `n / a` (floor) for `n` below `2^18` and `a` in `1..=1020`: a
+/// multiplication by [`RECIPROCALS`]. The Cortex-A9 has no division
+/// instruction (a call of about 50 cycles); building a 1920x1080 image's
+/// first level divides 1.5 million times. Exact: with `m = ceil(2^31 / a)
+/// = (2^31 + e) / a`, `0 <= e < a`, `n * m / 2^31 = n / a + n * e / (a *
+/// 2^31)`, whose second term is below `1 / a` (`n * e < 2^28`): it never
+/// reaches the next integer, `n / a` being at most `1 - 1 / a` past one.
+#[inline]
+#[allow(clippy::cast_possible_truncation, reason = "below 2^18")]
+fn div_alpha(n: u32, a: u32) -> u32 {
+    debug_assert!(n < 1 << 18 && (1..=1020).contains(&a));
+    ((u64::from(n) * u64::from(RECIPROCALS[a as usize])) >> 31) as u32
+}
+
+/// [`downsample`]'s average of four texels of the same alpha `a` (not
+/// 0): each channel's sum over four, floored, what the premultiplied
+/// average gives (`a s / 4a`), two channels at a time; the alpha kept.
+#[inline]
+fn even_average(block: [u32; 4]) -> u32 {
+    let sum = |mask: u32| block.iter().map(|c| c & mask).sum::<u32>();
+    (block[0] & 0xFF00_0000)
+        | (sum(0x00FF_00FF) >> 2 & 0x00FF_00FF)
+        | (sum(0x0000_FF00) >> 2 & 0x0000_FF00)
+}
+
 fn downsample(src: &[u32], sw: u32, sh: u32, w: u32, h: u32) -> Vec<u32> {
     let sw_us = sw as usize;
     let mut out = Vec::with_capacity((w * h) as usize);
     for y in 0..h {
         let y0 = (y * 2).min(sh - 1) as usize;
         let y1 = (y * 2 + 1).min(sh - 1) as usize;
-        for x in 0..w {
-            let x0 = (x * 2).min(sw - 1) as usize;
-            let x1 = (x * 2 + 1).min(sw - 1) as usize;
-            // Average with premultiplied alpha so fully transparent texels
-            // don't bleed their meaningless color into the edges.
-            let mut acc = [0u32; 4];
-            for c in [
-                src[y0 * sw_us + x0],
-                src[y0 * sw_us + x1],
-                src[y1 * sw_us + x0],
-                src[y1 * sw_us + x1],
-            ] {
-                let a = c >> 24;
-                acc[0] += a;
-                acc[1] += ((c >> 16) & 0xFF) * a;
-                acc[2] += ((c >> 8) & 0xFF) * a;
-                acc[3] += (c & 0xFF) * a;
-            }
-            let a = acc[0];
-            out.push(if a == 0 {
-                0
-            } else {
-                ((a / 4) << 24) | ((acc[1] / a) << 16) | ((acc[2] / a) << 8) | (acc[3] / a)
-            });
+        let (r0, r1) = (&src[y0 * sw_us..][..sw_us], &src[y1 * sw_us..][..sw_us]);
+        if sw == 1 {
+            // (the one column twice)
+            out.push(average_block([r0[0], r0[0], r1[0], r1[0]]));
+            continue;
+        }
+        // (`w` is `sw / 2`: the pairs of columns, an odd last one left out)
+        for (a, b) in r0.as_chunks::<2>().0.iter().zip(r1.as_chunks::<2>().0) {
+            out.push(average_block([a[0], a[1], b[0], b[1]]));
         }
     }
     out
+}
+
+/// The average of a 2x2 block of texels (a level's texel, [`downsample`]).
+#[inline]
+fn average_block(block: [u32; 4]) -> u32 {
+    // (four equal alphas: the premultiplied average is the straight one,
+    // a transparent block 0)
+    let alpha = block[0] & 0xFF00_0000;
+    if block.iter().all(|c| c & 0xFF00_0000 == alpha) {
+        return if alpha == 0 { 0 } else { even_average(block) };
+    }
+    // Average with premultiplied alpha so fully transparent texels
+    // don't bleed their meaningless color into the edges.
+    let mut acc = [0u32; 4];
+    for c in block {
+        let a = c >> 24;
+        acc[0] += a;
+        acc[1] += ((c >> 16) & 0xFF) * a;
+        acc[2] += ((c >> 8) & 0xFF) * a;
+        acc[3] += (c & 0xFF) * a;
+    }
+    let a = acc[0];
+    if a == 0 {
+        0
+    } else {
+        ((a / 4) << 24)
+            | (div_alpha(acc[1], a) << 16)
+            | (div_alpha(acc[2], a) << 8)
+            | div_alpha(acc[3], a)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -3572,6 +3627,96 @@ mod tests {
         assert_eq!(mip_exponent(2.0), 1);
         assert_eq!(mip_exponent(3.999), 1);
         assert_eq!(mip_exponent(4096.0), 12);
+    }
+
+    #[test]
+    fn alpha_sums_divide_by_their_reciprocal_exactly() {
+        for a in 1..=1020u32 {
+            // the largest sum a channel can reach, and every multiple of
+            // `a` and the sum just below it (where a truncation shows)
+            for q in 0..=255u32 {
+                for n in [q * a, (q * a).saturating_sub(1), q * a + a - 1] {
+                    assert_eq!(div_alpha(n, a), n / a, "{n} / {a}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn even_blocks_average_as_the_premultiplied_texels() {
+        let mut x = 0x2545_F491u32;
+        let mut texel = || {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x
+        };
+        for i in 0..40_000u32 {
+            // blocks of one alpha (opaque, transparent or any other), and
+            // blocks whose alphas differ by one bit (the premultiplied path)
+            let alpha = (i % 4 * 85) << 24;
+            let block: Vec<u32> = (0..4)
+                .map(|_| {
+                    let t = texel();
+                    let a = if i % 8 < 4 {
+                        alpha
+                    } else {
+                        alpha | (t & 0x0100_0000)
+                    };
+                    (t & 0x00FF_FFFF) | a
+                })
+                .collect();
+            let fast = downsample(&block, 2, 2, 1, 1)[0];
+            let (mut a, mut acc) = (0, [0u32; 3]);
+            for &c in &block {
+                let ca = c >> 24;
+                a += ca;
+                for (k, s) in [16, 8, 0].into_iter().enumerate() {
+                    acc[k] += ((c >> s) & 0xFF) * ca;
+                }
+            }
+            let want = if a == 0 {
+                0
+            } else {
+                ((a / 4) << 24) | ((acc[0] / a) << 16) | ((acc[1] / a) << 8) | (acc[2] / a)
+            };
+            assert_eq!(fast, want, "{block:08x?}");
+        }
+    }
+
+    /// Building the first mip level of a 1920x1080 image whose top half
+    /// is opaque and bottom half has alpha (a background, an overlay):
+    /// what a half-size motion frame's copy costs the frame that first
+    /// draws the image. `BENCH_N` levels (1 by default; 0 for the setup
+    /// alone): instruction counts under qemu (insn guard key `mip/1080p
+    /// level`).
+    #[test]
+    #[ignore = "benchmark"]
+    fn bench_mip_level() {
+        let (w, h) = (1920u32, 1080u32);
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(1);
+        let mut x = 0x9E37_79B9u32;
+        let texels: Vec<u32> = (0..w * h)
+            .map(|i| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                if i < w * h / 2 { x | 0xFF00_0000 } else { x }
+            })
+            .collect();
+        let start = std::time::Instant::now();
+        for _ in 0..n {
+            std::hint::black_box(downsample(&texels, w, h, w / 2, h / 2));
+        }
+        if n > 0 {
+            println!(
+                "level 1 of 1920x1080: {:.2} ms",
+                start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+            );
+        }
     }
 
     #[test]

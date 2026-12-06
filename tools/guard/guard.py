@@ -116,6 +116,7 @@ BENCHES = [
     ("video_update/argb", "bench_video_update", {"BENCH_MODE": "argb"}),
     ("sort_by_name", "bench_sort_by_name", {}),
     ("copy_from", "bench_copy_from", {"BENCH_N": "10"}),
+    ("mip/1080p level", "bench_mip_level", {}),
 ]
 
 # The fuzz targets (fuzz/Cargo.toml) and their run in `guard.py fuzz`.
