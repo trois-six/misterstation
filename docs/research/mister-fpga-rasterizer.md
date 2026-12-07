@@ -4,7 +4,7 @@ title: "A textured-quad rasterizer in the MiSTer's FPGA"
 description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype."
 tags: [research, mister, fpga, rasterizer, gpu, renderer, bandwidth, de10-nano, compositor, abi, exactness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:00:00Z }
 sources:
   - { id: m4k, resource: "https://github.com/the-parts-bin/m4k-system/tree/670ce957efb521dcc629829756a063d25cea0bad", title: "m4k-system (Apache-2.0): README and rtl/raster.v, a Tang Nano 4K rasterizer (edge and span steppers, bilinear, blending, double line buffers)" }
   - { id: layers, resource: mister-fpga-layered-composition.md, title: "A layered composition in the MiSTer's FPGA (the census of 24 themes, per-scanline budgets, the CPU's price of FPGA reads, the Voodoo FPGA and blitter arguments)" }
@@ -26,14 +26,16 @@ sources:
   - { id: p0, resource: "https://github.com/trois-six/misterstation-menu/blob/raster-p0/docs/rasterizer.md", title: "MiSTerStation menu core, branch raster-p0: the rasterizer prototype (ABI 1.8-draft, the build, its seeds' timing, the board's measurements; private repository)" }
   - { id: p1, resource: "board campaign notes of 2026-12-07 (not published: runs p1-off, p1-rast, p1-dbg, p1-probe on the DE10-Nano)", title: "Board frame logs of MiSTerStation's motion frames with and without the rasterizer (8 themes, one binary, MISTERSTATION_PERF_RASTER=off)" }
   - { id: fpga-notes-p1, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes: the rasterizer's motion frames (P1)" }
+  - { id: p2, resource: "board campaign notes of 2026-12-07 (not published: the rate cap's sweep pace-s3, runs p2 on the DE10-Nano; the menu core's branch raster-p2, docs/rasterizer.md)", title: "The rasterizer's rate cap on the board and the menu core's P2 build" }
 ---
 
 # A textured-quad rasterizer in the MiSTer's FPGA
 
 > Part of the [research notes](index.md). Status: feasibility study
 > (owner's request of 2026-12-05), then the prototype P0 built and
-> measured (section 8) and MiSTerStation's motion frames drawn by it, P1
-> (section 9). It follows the
+> measured (section 8), MiSTerStation's motion frames drawn by it, P1
+> (section 9), and P2's rate cap and turned-quad budget (section 10). It
+> follows the
 > [layered composition study](mister-fpga-layered-composition.md)[^layers],
 > which composes views at scanout and set a rendering GPU aside, and the
 > [background layer study](mister-fpga-background-layer.md)[^bgl], whose
@@ -853,9 +855,179 @@ From the refusals above, by how many frames they keep on the CPU:
    uploaded while the screen rests rather than in a motion's first
    frames.
 
+# 10. Phase P2: the rate cap, and what turned quads need (2026-12-07)
+
+Built on the branches `raster-p2` of both repositories (the menu core
+from its `main` at `c4a6073`, MiSTerStation from `a00cfcde`)[^p2].
+
+## A rate cap while a full-size page is scanned out
+
+P1's underruns (a few lines in 3 of 16 runs) came from a motion's first
+frame: it is drawn while the still frame before it, a full-size 1080p
+page, is scanned out (498 MB/s on `ram1`), the rasterizer taking up to
+853 MB/s on each port meanwhile, with the CPU's loaders on the DDR3 too.
+
+* **The core** (ABI 1.8-draft, compatible: the field was reserved and
+  ignored): the control block's `flags` bits 15:8 hold a cap `n`; on
+  each port, every burst of the rasterizer (a read's command, a write's
+  first beat) adds its beats to a debt that `mst_rast_arb` pays back
+  4 / `n` a clock, and the rasterizer is granted the port again only once
+  it is paid: at most **4,267 / `n` MB/s a port** (0: none, the core's
+  853 MB/s pacing as before). It changes no pixel; the port's own
+  masters are not touched. The model documents the field and its bound
+  (`mst_raster_pace_max_beats`) and draws every scene capped with the
+  same CRC; the bench draws capped frames (caps 6, 16 and 40) and checks
+  the rasterizer's beats on each port against the bound (at 16: 258 +
+  216 MB/s for 267 a port), every pixel against the model.
+* **MiSTerStation** (`compositor::raster`, generic: what the core scans
+  out, not a theme): a frame drawn while the UI layer shows a full-size
+  page gets the cap; under a half-size page (the motion's next frames)
+  none (below). `perf-stats` builds take
+  `MISTERSTATION_PERF_RASTER_PACE=full[,half]` and log the scanout's
+  underrun lines counted while the core draws and between frames.
+* **The build** (`1f57d16`, a debt counter in each arbiter): 21,795
+  ALMs (52 %), 510 of 553 RAM blocks, 110 of 112 DSP blocks, as before.
+  Seed 3 missed (`clk_mem` -0.043 ns in the sprite fetcher, the HDMI
+  clock -0.187 ns in `sys`), seed 2 too (HDMI -0.059 ns); **seed 1 met
+  every clock** (`clk_mem` +0.129 ns, HDMI +0.217 ns, `CLK_VIDEO`
+  +1.139 ns, holds +0.245 ns): the core's qsf now says seed 1.
+
+The cap's value, from a sweep on the board (`mstraster`, MiSTerStation
+idle at 1920x1080 so that its 1080p page is scanned out, carbon-batocera's
+synthetic frame back to back for 6 s, alone then with the ARM's `memcpy`
+on top, which saturates the DDR3; underruns are lines the compositor
+missed):
+
+| Cap `n` (MB/s a port) | `batocera` frame (ms) | `bilin-1x` (ms) | underruns, the core alone | underruns, with `memcpy` | the ARM's `memcpy` while the core draws |
+|---|---|---|---|---|---|
+| none (853) | 22.8 | 15.8 | 6 | **811** | -30 % |
+| 8 (533) | 31.5 | 17.8 | 0 | 48 | -28 % |
+| **12 (356)** | 47.9 | 29.6 | **0** | **0** | -17 % |
+| 16 (267) | 61.7 | 38.4 | 0 | 0 | -7 % |
+| 24 (178) | 94.9 | 58.6 | 0 | 0 | -14 % |
+
+**12** is the smallest cap with no underrun even under that saturation
+(a motion's first frame is one frame, not 6 s of them, with less of the
+CPU's traffic): MiSTerStation's `FULL_PAGE_PACE`. It slows only the
+frames drawn under a full-size page: carbon-batocera's synthetic frame
+from 22.8 to 47.9 ms there (16.0 bare, 17.0 under a half-size page,
+unchanged), carbon's real ones far less (their 2 MB write and few
+texels). Every frame of every capped run matched the model's CRC.
+
+### MiSTerStation's runs with the cap
+
+The core `1f57d16` at seed 1 (timing met), MiSTerStation's `perf-stats`
+build of the branch with the cap at 12 under a full-size page, the P1
+harness (the sweep's home, the 8 themes, idle, carousel with Right held
+2.4 s, menu, game list, list held, back), two passes: **16 runs**, the
+underruns read from the core's status after each phase (pass 2) or at
+the run's start and end (pass 1); the held carousel's last 1.3 s:
+
+| Theme | fps, P1 (runs `p1-rast`, `p1-final`) | fps, P2 (pass 1, pass 2) | underrun lines, P1 | underrun lines, P2 (pass 1, pass 2) |
+|---|---|---|---|---|
+| carbon | 60.0, 59.2 | 56.5, 56.9 | 0, 0 | 0, 0 |
+| carbon-2021 | 58.4, 58.3 | 40.2, 55.6 | **5**, 0 | 0, 0 |
+| art-book-next | 29.2, 29.2 | 19.8, 19.5 | 0, 0 (2 in `p1-dbg`) | **30**, 0 |
+| carbon-batocera | 17.7, 18.0 | 17.8, 15.0 | 0, **11** | 0, 0 |
+| knulli | 31.5 | 31.6, 31.5 | 0 | 0, 0 |
+| NeoGeo | (no carousel motion) | | 0 | 0, 0 |
+| Alekfull-ARTFLIX | 25.3 | 24.9, 20.5 | 0 | 0, 0 |
+| Hypermax-Plus-PixN | 13.6 | 11.3, 11.1 | 0 | 0, 0 |
+
+* **The motion's first frame no longer underruns**: carbon-2021's and
+  carbon-batocera's lines of P1 (drawn under the 1080p page) are gone
+  in their 4 runs each, and the sweep above gives none even with the
+  ARM's `memcpy` on top.
+* **art-book-next still underruns, under the half-size page**: 1 run of
+  16 (30 lines), against 3 of 16 in P1. A `perf-stats` diagnostic
+  (`log_underruns`, `note_underruns`: the lines counted while the core
+  drew a frame and between frames) shows them **while the core draws
+  under the half-size page** (cap 0), not in a first frame: 3 and 15
+  lines in two frames of one run. A cap there does not remove them: 7,
+  6 and 15 lines in three runs at 8 (533 MB/s a port), 3 lines at 12
+  (and the carousel at 16.4 fps). The same day, the core without the
+  cap gave 46 lines and P1's binary on the same core 22: these lines are
+  not the rate's but another pattern of art-book-next's frames (the
+  synthetic frames under the half-size page give none with the ARM's
+  `memcpy` on top: 2:1 minified layers at 1.3 GB/s, carbon-batocera's
+  frame, 256 glyph quads 266 times a second, random lists). Open: to find which
+  of its accesses (their bursts, their rows) the scanout's fetch cannot
+  wait for; MiSTerStation keeps no cap under a half-size page
+  (`HALF_PAGE_PACE` 0).
+* **The fps below P1's are the day's, not the cap's** (which only
+  applies to the frames drawn under a full-size page, a motion's first):
+  the same day on the same core, P1's own binary gave carbon-2021 53.0
+  fps and art-book-next 20.0, and this binary with the cap off 41.7 and
+  21.9 (carbon-2021 alternates: 40.2 and 55.6 in the two passes). Both
+  binaries show, that day, held carousel frames of 20 to 40 ms of the
+  main thread's CPU every few frames (art-book-next: 9 of 28 with P1's
+  binary, 10 of 30 with this one; 13 and 15 ms a frame on average,
+  against 8 in P1's runs of 2026-12-07 morning), which hold the pacing
+  at two or three refreshes for a while: the board's state (its home,
+  its loaders) differs from the morning's; what those frames do is
+  open.
+
+## Turned quads: what the core needs, and its memory
+
+Hypermax-Plus-PixN's motion frames are all refused for turned quads (the
+wheel's logos: a 153 x 35 pixel quad turned about 26 degrees in the
+board's debug log), Alekfull-ARTFLIX's for turned quads, the video key
+and more than 256 quads. What drawing them bit-exact takes:
+
+* **Coverage and coordinates from the CPU.** The software draws a turned
+  image as two triangles (`triangle::affine`): which pixels a row covers
+  comes from the reference's `f32` inside test near the edges, the row's
+  first `(u, v)` from an `f64`, then 32.32 steps. The CPU must send, per
+  triangle and pixel row, the covered span and the first `(u, v)` (20
+  bytes a row: section 4's row table); the core steps two 64-bit
+  coordinates a pixel and samples with the `GL_LINEAR` 24.8 taps or the
+  nearest texel the software takes. Arithmetic and tables fit the ABI
+  (a new `op`, no break).
+* **The texels: a 2D cache.** A turned pixel row crosses texel rows: the
+  logo above reads about 70 texel rows along one 153-pixel row, and a
+  16-row band of it a strip of about 110 rows. The row cache (four rows
+  of 2,048 texels) cannot hold that; a band would refetch its rows for
+  every pixel row (a DDR latency every few pixels). Section 3's tile cache
+  (8 x 8 texel tiles, 32 KB, four banks so that a bilinear pixel's four
+  texels come in a clock, tags, miss handling) is what holds a band's
+  strip: **about 32 to 48 M10K, 2,000 to 3,000 ALMs**.
+* **The memory left.** The merged core uses 510 of 553 M10K (the P2
+  build, `1f57d16`): **43 free**, and the core met timing only at a few
+  seeds at 92 %. The tile cache would put it at 98 to 100 %: not
+  without freeing blocks first, an owner's decision. Per entity (the
+  P2 build's fit report): the rasterizer 182 (its two band copies 128,
+  the row cache 32, the list 13), the sprite layer 78 + its fetcher 12
+  (and 14 DSP blocks), layer 2 57 (and 17 DSP), the background layer 52,
+  the video layer 35, the UI layer 34, `ascal` 41.
+
+The options, for the owner:
+
+1. **P4: remove the sprite layer** (stage C, ABI 1.6's sprites: 90 M10K,
+   14 DSP, about 3,500 ALMs). The rasterizer draws what it composes when
+   it takes the frame; where it refuses one (gradients across a texture,
+   the video key) the sprites' frames would go back to the CPU's
+   half-size frames. An ABI 2.0 (a feature removed).
+2. **Remove layer 2** (57 M10K, 17 DSP): carbon-batocera's cross-fade,
+   which the rasterizer already draws in its frames (17.7 fps today,
+   bound by the CPU's list and the pacing, not the core).
+3. **Halve the band** (16 to 8 rows: 64 M10K back, no ABI change): the
+   list walked twice as often and a magnified image's rows refetched
+   twice as often; P1's frames to measure again (carbon's 7 ms are
+   pixel-bound, art-book-next's fills too).
+4. **The CPU's sources** (no RTL, no M10K): the turned images' pixels
+   computed by the CPU's own affine loop (`affine_sources`, exact) into a
+   texture the core blends 1:1 at its place in the list (section 4's
+   command-level fallback). The rest of the frame goes to the core; the
+   turned images' sampling stays the CPU's (most of Hypermax-Plus-PixN's
+   turned time).
+
+Alekfull-ARTFLIX gains from none of these alone: its frames also carry
+the video key and more than 256 quads.
+
 [^p0]: The rasterizer prototype P0
 [^p1]: Board frame logs of MiSTerStation's motion frames
 [^fpga-notes-p1]: MiSTer FPGA compositor porting notes: the rasterizer's motion frames
+[^p2]: The rasterizer's rate cap on the board and the menu core's P2 build
 [^m4k]: m4k-system
 [^layers]: A layered composition in the MiSTer's FPGA
 [^bgl]: A background layer composed by the MiSTer's FPGA
