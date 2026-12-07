@@ -825,10 +825,11 @@ last 1.3 s of the hold, CPU -> rasterizer:
   rasterizer's rate while a 1080p page is scanned out (the control
   block's reserved flags, `mst_rast_arb`'s pacing).
 * **The ARM's memory** while the core draws back to back (the P0 tool,
-  half page): `memcpy` -41 % and -51 % on the merged cores against
-  -23 % on 2026-12-05's build; a motion frame leaves the CPU idle while
-  the core draws, but the second render thread, decoders and loaders
-  share the DDR3 meanwhile (the same cap is the lever).
+  half page): `memcpy` -41 % to -51 % on 2026-12-07, with the merged
+  cores and with 2026-12-05's build alike (-23 % on 2026-12-05: the
+  board's conditions, not the build); a motion frame leaves the CPU idle
+  while the core draws, but the second render thread, decoders and
+  loaders share the DDR3 meanwhile (the same cap is the lever).
 * **Uploads**: a motion's first frames upload its textures (up to 16 MB
   a frame at 98 MB/s); carbon-batocera's worst carousel frame took 160
   ms of work (208 ms between frames).
