@@ -41,14 +41,22 @@
 //! **Made when needed, kept while the motion lasts.** The prepare pass of
 //! a half-size frame ([`super::prepare`]) builds the copy of an image it
 //! draws by the rule ([`want`]; once: the following frames read it),
-//! from the motion's second half-size frame on ([`hold`]: the first one,
-//! which a motion of a single large change is made of, draws from the
-//! texels as before). A frame that built or dropped a copy is repainted
-//! whole ([`take_changed`]): an image is never drawn from its texels in
-//! one part of the half-size frame and from its copy in another. The copies are freed when the motion
-//! ends ([`free`], from `half`), except the levels a full-size frame
-//! sampled meanwhile (those are a full-size frame's mip levels, kept as
-//! before until the texels change). A texture updated (an animation, a
+//! only in a frame of a long motion ([`builds`]; [`hold`] otherwise): a
+//! half-size frame after the first, of a motion that has lasted
+//! [`BUILD_AFTER`] (0.6 s), that repaints most of the screen (the motion
+//! still in full swing). A copy is paid by the frames that read it: one
+//! step of a carousel tapped once (ES's 500 ms slide) is over before its
+//! copies would pay for themselves (on the DE10-Nano, art-book-next's
+//! seven arts take about 80 ms to copy, in the tap's second half-size
+//! frame, and its three or four frames left save about 20 ms), while a
+//! key held moves on past 0.5 s (the lists' and the carousel's first
+//! repeat) and reads the copies for as long as it is held. A frame that
+//! built or dropped a copy is repainted whole ([`take_changed`]): an
+//! image is never drawn from its texels in one part of the half-size
+//! frame and from its copy in another. The copies are freed when the
+//! motion ends ([`free`], from `half`), except the levels a full-size
+//! frame sampled meanwhile (those are a full-size frame's mip levels, kept
+//! as before until the texels change). A texture updated (an animation, a
 //! video) drops its levels with its texels, as before.
 //!
 //! **Bounded, counted against `MaxVRAM`.** The copies are mip levels: the
@@ -76,6 +84,7 @@
 use super::super::{Texture, TextureRef};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
+use std::time::{Duration, Instant};
 
 /// Texels per pixel along both axes from which a half-size motion frame
 /// samples a copy (see the module documentation).
@@ -84,6 +93,14 @@ pub(super) const MIN_FOOTPRINT: f32 = 1.8;
 /// Bytes of copies held at most: four 960x540 copies (of 1920x1080
 /// images), 8.3 MB.
 pub(super) const MAX_BYTES: usize = 4 * 960 * 540 * 4;
+
+/// How long a motion lasts before its half-size frames build copies
+/// ([`builds`]): past one step of ES's animations (the carousel's 500 ms
+/// slide, a list's first repeat at 500 ms), with the frames that end it
+/// (on the DE10-Nano a tapped carousel's last frame repainting most of the
+/// screen came at most 0.41 s after the motion's start, art-book-next and
+/// NeoGeo, 24 taps).
+pub(super) const BUILD_AFTER: Duration = Duration::from_millis(600);
 
 thread_local! {
     /// The textures that hold copies built for the motion, with the last
@@ -162,7 +179,7 @@ fn on_edges(first: f32, step: f32, level: usize) -> bool {
 
 /// The prepare pass of the half-size frame `frame` draws `tex` by its
 /// copy at `level` (more than 0): built unless it is, within
-/// [`MAX_BYTES`], except by a motion's first half-size frame ([`hold`]).
+/// [`MAX_BYTES`], except while [`hold`] holds (a frame [`builds`] denies).
 /// A copy built or dropped is noted for [`take_changed`].
 pub(super) fn want(tex: &TextureRef, level: usize, frame: u64) {
     KEPT.with_borrow_mut(|kept| {
@@ -206,14 +223,59 @@ pub(super) fn want(tex: &TextureRef, level: usize, frame: u64) {
     });
 }
 
+/// Whether a half-size frame of a motion builds the copies it wants:
+/// `halves` half-size frames of the motion came before it, `large`: it
+/// repaints most of the screen (the motion's frames go on in full swing,
+/// not the end of an ease-out or a fade), `age`: how long the motion has
+/// lasted ([`age`]). Not the motion's first half-size frame (a motion of
+/// a single large change builds none, as the alpha runs are built by the
+/// second frame drawing a texture), nor a frame of a motion shorter than
+/// [`BUILD_AFTER`] (a tapped carousel's step: its frames draw from the
+/// texels, as before, see the module documentation).
+pub(super) fn builds(halves: u32, large: bool, age: Duration) -> bool {
+    halves > 0 && large && age >= BUILD_AFTER
+}
+
 /// While `on`, [`want`] builds no copy (the copies built are still read):
-/// the first half-size frame of a motion draws its images from their
-/// texels, as before. A motion of one half-size frame (a single large
-/// change) so builds none, and the frames that follow build the copies
-/// of what they draw again, as the alpha runs are built by the second
-/// frame drawing a texture.
+/// the frame draws the images without one from their texels, as before
+/// ([`builds`]).
 pub(super) fn hold(on: bool) {
     HOLD.set(on);
+}
+
+#[cfg(test)]
+thread_local! {
+    /// [`set_clock`].
+    static CLOCK: Cell<Option<Duration>> = const { Cell::new(None) };
+    /// The instant the test clock counts from.
+    static EPOCH: Instant = Instant::now();
+}
+
+/// Tests: the motion clock reads `now` (from an instant of the thread's
+/// own) instead of the system's; `None`: every motion is a long one
+/// ([`age`]: the frames of a test are drawn within milliseconds, and its
+/// copies built from the motion's second half-size frame on).
+#[cfg(test)]
+pub(super) fn set_clock(now: Option<Duration>) {
+    CLOCK.set(now);
+}
+
+/// The motion clock: when a motion starts.
+pub(super) fn now() -> Instant {
+    #[cfg(test)]
+    if let Some(now) = CLOCK.get() {
+        return EPOCH.with(|e| *e + now);
+    }
+    Instant::now()
+}
+
+/// How long the motion that started at `since` ([`now`]) has lasted.
+pub(super) fn age(since: Instant) -> Duration {
+    #[cfg(test)]
+    if CLOCK.get().is_none() {
+        return Duration::MAX;
+    }
+    now().saturating_duration_since(since)
 }
 
 /// Whether a copy was built or dropped since the last call: an image a

@@ -1049,6 +1049,136 @@ fn half_size_copies_are_bounded() {
     assert!(textures.iter().all(|t| t.mips_built() == 0));
 }
 
+/// Which half-size frames build copies (`motion_mips::builds`): not the
+/// motion's first, not before the motion has lasted 0.6 s, not a frame
+/// repainting less than most of the screen.
+#[test]
+fn half_size_copies_are_built_by_long_motions_only() {
+    use std::time::Duration;
+    let ms = Duration::from_millis;
+    assert!(!motion_mips::builds(0, true, ms(10_000)));
+    assert!(!motion_mips::builds(1, true, ms(599)));
+    assert!(motion_mips::builds(1, true, ms(600)));
+    assert!(motion_mips::builds(40, true, ms(20_000)));
+    assert!(!motion_mips::builds(40, false, ms(20_000)));
+    assert_eq!(motion_mips::BUILD_AFTER, ms(600));
+}
+
+/// The half-size frames shown while `lists` are drawn one by one, the
+/// motion clock at `step` times the frame's number, and the levels of
+/// `tex` built after each frame.
+fn clocked_frames(
+    lists: Vec<DisplayList>,
+    step: std::time::Duration,
+    tex: &TextureRef,
+) -> (Vec<Vec<u32>>, Vec<usize>) {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    let (mut halves, mut built) = (vec![], vec![]);
+    for (list, k) in lists.into_iter().zip(0u32..) {
+        motion_mips::set_clock(Some(step * k));
+        play(&mut b, &mut prev, [list]);
+        built.push(tex.mips_built());
+        let shown = screen.shown.borrow();
+        if shown.half_on_display {
+            halves.push(shown.half.clone());
+        }
+    }
+    motion_mips::set_clock(None);
+    (halves, built)
+}
+
+/// A carousel tapped once: a slide shorter than 0.6 s (eight frames 66
+/// ms apart, ES's 500 ms step at 15 frames per second), then still frames.
+/// Its half-size frames build no copy and are the frames drawn without
+/// the copies, bit for bit; the same slide held on builds the copy on its
+/// first frame past 0.6 s, and from then on reads it.
+#[test]
+#[allow(clippy::cast_precision_loss)]
+fn a_tapped_motion_builds_no_copy_and_a_held_one_does() {
+    let tex = opaque_texture(0x7A9_0001);
+    let image = |shift: f32| {
+        DisplayList::from_cmds(&[
+            solid(0.0, 0.0, W as f32, H as f32, 0x0000_00FF, SCREEN),
+            quad(
+                shift,
+                0.0,
+                W as f32,
+                H as f32,
+                0xFFFF_FFFF,
+                SCREEN,
+                Some(&tex),
+            ),
+        ])
+    };
+    let step = std::time::Duration::from_millis(66);
+    let tap = || -> Vec<DisplayList> {
+        (0..8)
+            .map(|i| image(-2.0 * i as f32))
+            .chain((0..=CALM).map(|_| image(-14.0)))
+            .collect()
+    };
+    motion_mips::set_off(true);
+    let (before, _) = clocked_frames(tap(), step, &tex);
+    motion_mips::set_off(false);
+    let (after, built) = clocked_frames(tap(), step, &tex);
+    // (seven moving, two still before the motion ends)
+    assert_eq!(before.len(), 9);
+    assert!(after == before, "the tap's half-size frames");
+    assert!(built.iter().all(|&n| n == 0), "{built:?}");
+    // held: the motion starts with the second frame (at 66 ms); its
+    // frame at 726 ms (the twelfth, 660 ms on) is the first past 0.6 s
+    let held: Vec<DisplayList> = (0..14).map(|i| image(-2.0 * i as f32)).collect();
+    let (frames, built) = clocked_frames(held, step, &tex);
+    assert_eq!(frames.len(), 13);
+    assert_eq!(built, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]);
+    let copy = tex.mip_for(2.0).expect("level 1");
+    let last = frames.last().expect("a half-size frame");
+    let i = 13;
+    for hy in 0..H / 2 {
+        for hx in 0..W / 2 - i {
+            let want = copy.pixels[(hy * W / 2 + hx + i) as usize];
+            assert_eq!(last[(hy * W / 2 + hx) as usize], want, "{hx}, {hy}");
+        }
+    }
+}
+
+/// Past 0.6 s, a frame of the motion that repaints less than half the
+/// screen (an ease-out's end, a band moving over still images) builds no
+/// copy; the next one moving most of the screen does.
+#[test]
+#[allow(clippy::cast_precision_loss)]
+fn small_frames_of_a_long_motion_build_no_copy() {
+    let tex = opaque_texture(0x7A9_0002);
+    let frame = |shift: f32, band: f32| {
+        DisplayList::from_cmds(&[
+            solid(0.0, 0.0, W as f32, H as f32, 0x0000_00FF, SCREEN),
+            quad(
+                shift,
+                0.0,
+                W as f32,
+                H as f32,
+                0xFFFF_FFFF,
+                SCREEN,
+                Some(&tex),
+            ),
+            // (moved by two pixels: a quarter to a half of the screen)
+            solid(band, 4.0, 40.0, 24.0, 0xFF00_00FF, SCREEN),
+        ])
+    };
+    // two large frames start the motion (at 100 ms); six small ones (a
+    // band moving over the still image) up to 0.7 s; then a large one
+    let lists: Vec<DisplayList> = [frame(0.0, 0.0), frame(-2.0, 0.0)]
+        .into_iter()
+        .chain((1..=6).map(|i| frame(-2.0, 2.0 * i as f32)))
+        .chain([frame(-4.0, 12.0)])
+        .collect();
+    let (frames, built) = clocked_frames(lists, std::time::Duration::from_millis(100), &tex);
+    assert_eq!(frames.len(), 8);
+    assert_eq!(built, [0, 0, 0, 0, 0, 0, 0, 0, 1]);
+}
+
 /// The whole half-size frame of `list`, as a fresh backend shows it
 /// (the second large frame in a row: forced, drawn whole).
 fn whole_half_frame(list: &DisplayList) -> Vec<u32> {
@@ -2863,6 +2993,66 @@ fn bench_half_art_book_slide() {
 
 /// The cameras of [`art_book_carousel`]'s frames after the first.
 const ART_BOOK_CAMS: [i16; 7] = [137, 291, 418, 533, 652, 771, 884];
+
+/// art-book-next's carousel tapped once (insn guard key `half/art-book
+/// tap`): one step of ES's slide (500 ms, its cubic ease-out) at 15
+/// frames per second (the board's), from the screen at rest to the
+/// frames after the motion's end, the motion clock 66 ms a frame: all of
+/// a tap's frames (the first one at the full size, seven half-size ones,
+/// the full-size repaint that ends the motion), counted as one. `BENCH_N`
+/// taps, back and forth. For comparisons, `BENCH_COPIES=0`: no half-size
+/// copy; `BENCH_COPIES=long`: every motion taken as a long one (copies
+/// built from the second half-size frame on).
+#[test]
+#[ignore = "benchmark"]
+#[allow(clippy::cast_possible_truncation)]
+fn bench_half_art_book_tap() {
+    let strips: [TextureRef; 7] = std::array::from_fn(|i| {
+        random_texture(0xA27B_0000 + u32::try_from(i).unwrap(), (454, 1080), true)
+    });
+    let n: u32 = std::env::var("BENCH_N")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1);
+    let copies = std::env::var("BENCH_COPIES").unwrap_or_default();
+    motion_mips::set_off(copies == "0");
+    let mut backend = {
+        let _lock = crate::core::test_lock::lock();
+        SoftwareBackend::new(1920, 1080, Box::new(Discard))
+    };
+    backend.test_bands = Some((band_rows(960), u64::MAX));
+    // the screen at rest
+    let mut prev = art_book_carousel(&strips, 0);
+    backend.render_list(&prev, &DisplayList::new(), true);
+    let frame = std::time::Duration::from_millis(66);
+    let mut clock = std::time::Duration::ZERO;
+    for tap in 0..n {
+        let (from, to) = if tap % 2 == 0 {
+            (0.0, 1000.0)
+        } else {
+            (1000.0, 0.0)
+        };
+        // the slide's cameras, then the frames at rest that end the motion
+        let cams = (1..=8)
+            .map(|k| {
+                let t = (f64::from(k) * 66.0 / 500.0).min(1.0) - 1.0;
+                from + (to - from) * (t * t * t + 1.0)
+            })
+            .chain(std::iter::repeat_n(to, CALM as usize + 1));
+        for cam in cams {
+            clock += frame;
+            if copies != "long" {
+                motion_mips::set_clock(Some(clock));
+            }
+            let list = art_book_carousel(&strips, cam.round() as i16);
+            backend.render_list(&list, &prev, false);
+            prev = list;
+        }
+        assert!(!backend.half_frames_shown().1, "the motion ended");
+    }
+    motion_mips::set_clock(None);
+    motion_mips::set_off(false);
+}
 
 /// The half-size frames of `lists` drawn as a half-size frame draws them
 /// (the span loops, `linear` the NEON loop's scalar twins) and by the

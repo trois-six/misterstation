@@ -97,6 +97,7 @@ BENCHES = [
     ("half/knulli slide", "bench_half_knulli_slide", {}),
     ("half/knulli slide, layer", "bench_half_knulli_slide", {"BENCH_BACKGROUND": "1"}),
     ("half/art-book slide", "bench_half_art_book_slide", {}),
+    ("half/art-book tap", "bench_half_art_book_tap", {}),
     ("half/hypermax", "bench_half_hypermax", {}),
     ("motion/batocera native", "bench_motion_batocera_slide", {"BENCH_RUNG": "native"}),
     ("motion/batocera nearest", "bench_motion_batocera_slide", {"BENCH_RUNG": "nearest"}),

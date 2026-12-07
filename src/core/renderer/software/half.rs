@@ -201,10 +201,11 @@ pub(super) struct Motion {
     /// The 2x2 averages of the still images, kept while the motion lasts
     /// (empty when unused).
     boxes: BoxCache,
-    /// The motion's half-size frames so far (saturating): from the second
-    /// one on, they build the half-size copies of the images they minify
-    /// (`motion_mips::hold`).
+    /// The motion's half-size frames so far (saturating), and when it
+    /// started: the frames of a long motion build the half-size copies of
+    /// the images they minify (`motion_mips::builds`).
     halves: u32,
+    since: Option<std::time::Instant>,
     /// The quads of a frame the surface's rasterizer draws (see `raster`),
     /// kept from frame to frame; and the frames of the motion it drew,
     /// and refused.
@@ -688,6 +689,7 @@ impl SoftwareBackend {
             q.ladder.start();
             q.axis = None;
             self.motion.halves = 0;
+            self.motion.since = Some(motion_mips::now());
         }
         // with a rasterizer, the frames of the motion are its own, at half
         // the size both ways; the ladder only for the frames it refuses
@@ -882,11 +884,12 @@ impl SoftwareBackend {
         halve(list, &mut m.halved, inside, halved);
         self.frames += 1;
         // no mip level built by a half-size frame but the motion's
-        // half-size copies, from its second half-size frame on (its
-        // targets, made on this thread, read the flag; see
-        // `Target::built_mips` and `motion_mips`)
+        // half-size copies, by the frames of a long motion that repaint
+        // most of the screen (its targets, made on this thread, read the
+        // flag; see `Target::built_mips` and `motion_mips`)
         BUILT_MIPS_ONLY.set(true);
-        motion_mips::hold(m.halves == 0);
+        let age = m.since.map_or(std::time::Duration::ZERO, motion_mips::age);
+        motion_mips::hold(!motion_mips::builds(m.halves, m.small == 0, age));
         m.halves = m.halves.saturating_add(1);
         motion_mips::take_changed();
         for &r in rects.rects() {
