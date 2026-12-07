@@ -127,6 +127,10 @@ pub(super) struct RasterState {
     words: Vec<u32>,
     /// A refusal or a failure was logged.
     warned: bool,
+    /// `perf-stats` builds: the scanout's underrun count after the last
+    /// frame drawn ([`log_underruns`]).
+    #[cfg(feature = "perf-stats")]
+    underruns: Option<u32>,
 }
 
 impl RasterState {
@@ -474,6 +478,8 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
     let target = pages.base + page * pages.page_bytes;
     #[allow(clippy::cast_possible_truncation)] // (at most 256)
     let count = n as u32;
+    #[cfg(feature = "perf-stats")]
+    let before = c.mem.status().underruns;
     let start = Instant::now();
     kick(
         &c,
@@ -494,6 +500,8 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
         rs.ready = Some(false);
         return false;
     };
+    #[cfg(feature = "perf-stats")]
+    log_underruns(&c, rs, before, flags);
     if state != 0 {
         if !rs.warned {
             log::warn!("MiSTer compositor: the rasterizer refused a frame (state {state:#x})");
@@ -507,6 +515,25 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
         status_word(&c, RS_BUSY)
     );
     true
+}
+
+/// `perf-stats` builds: the scanout's underrun lines counted since the last
+/// frame the core drew and while it drew this one, with the frame's cap
+/// and uploads (the board's diagnosis of the rate cap).
+#[cfg(feature = "perf-stats")]
+fn log_underruns(c: &Compositor, rs: &mut RasterState, before: u32, flags: u32) {
+    let after = c.mem.status().underruns;
+    let between = rs.underruns.map_or(0, |u| before.wrapping_sub(u));
+    let during = after.wrapping_sub(before);
+    if between != 0 || during != 0 {
+        log::info!(
+            "MiSTer compositor: scanout underruns: {between} lines before a rasterized frame, \
+             {during} while it was drawn (cap {}, {} bytes uploaded for it)",
+            flags >> 8 & 0xFF,
+            rs.uploaded
+        );
+    }
+    rs.underruns = Some(after);
 }
 
 #[cfg(test)]
