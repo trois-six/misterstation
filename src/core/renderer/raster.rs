@@ -5,7 +5,7 @@
 //! translates the frame's display list into these quads
 //! (`software::raster`); the surface hands them to the core.
 //!
-//! The quads are the core's command descriptors (its ABI 1.7-draft,
+//! The quads are the core's command descriptors (its ABI 1.8-draft,
 //! `src/app/mister/compositor/raster.rs`) before packing: the pixels each
 //! covers, its texture (resident in the core's memory), its 16.16 texel
 //! steppers, its tint and its blend.

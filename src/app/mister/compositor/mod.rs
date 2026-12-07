@@ -148,7 +148,7 @@ impl Mem {
     }
 
     /// The rasterizer's lists and textures in the cores' DDR3 (ABI
-    /// 1.7-draft, see `raster`), `len` bytes mapped at its first use
+    /// 1.8-draft, see `raster`), `len` bytes mapped at its first use
     /// (device memory, no RAM; `len` does not change while a core runs).
     fn raster(&self, len: usize) -> Option<&DeviceMap> {
         self.raster
@@ -271,7 +271,7 @@ struct State {
     sprites: sprite::SpriteState,
     /// Two pictures in the background layer and layer 2 (ABI 1.7).
     pics: picture::PicState,
-    /// The rasterizer (ABI 1.7-draft, phase P1).
+    /// The rasterizer (ABI 1.8-draft, phase P1).
     raster: raster::RasterState,
     /// The framebuffer owner doubled the rows of `MiSTer_fb`'s mode: the
     /// display backend may map two UI pages ([`page_mode`]).

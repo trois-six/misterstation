@@ -49,7 +49,7 @@ pixels as before (see [Free when unused](#free-when-unused)).
 | `compositor/sprite.rs` | The sprite layer of ABI 1.6 (stage C): the version and the clear, the blocks used in turn and the sources' arena in the cores' DDR3, the table's `spr_list` and `spr_ctrl`, what the core says of the sprites |
 | `core/renderer/sprites.rs`, `core/renderer/software/sprite.rs` (`sprite/quantize.rs`) | The sprite candidates the views mark (the carousel's logos); the sources (drawn once, palettized or ARGB4444), their placement on the output, the frames that leave them out |
 | `core/renderer/pages.rs`, `core/renderer/software/page.rs` | The camera groups recorded in page space; the page made and the frames drawn over it (the [backend notes](backend-native.md), "Frames over the page of their camera group") |
-| `compositor/raster.rs` | The rasterizer of ABI 1.7-draft (phase P1 of the [rasterizer study](../research/mister-fpga-rasterizer.md)): the probe, the textures in the cores' DDR3, the command lists and the control block, the wait for the status |
+| `compositor/raster.rs` | The rasterizer of ABI 1.8-draft (phase P1 of the [rasterizer study](../research/mister-fpga-rasterizer.md)): the probe, the textures in the cores' DDR3, the command lists and the control block, the wait for the status |
 | `core/renderer/raster.rs`, `core/renderer/software/raster.rs` | The quads of a rasterized frame; the translation of a motion frame's halved list into them (the clip, the level, the steppers as the pixel loops set them up; one-axis gradients as color strips; repeated textures laid out), and what stays the CPU's |
 | `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
@@ -1395,7 +1395,7 @@ logos while the system view's extras slide over a camera page:
   the filtering and rounding the owner accepted for what the FPGA
   composes (CLAUDE.md, 2026-11-27).
 
-## The rasterizer's motion frames (ABI 1.7-draft, P1)
+## The rasterizer's motion frames (ABI 1.8-draft, P1)
 
 Phase P1 of the [rasterizer study](../research/mister-fpga-rasterizer.md):
 on a menu core with the rasterizer of its branch `raster-p0` (the core's
@@ -1408,7 +1408,7 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   is the rasterizer's, at 960x540 both ways, bilinear where the loops are;
   a frame it refuses goes down the ladder as before.
 * **Detection** (`raster_ready`, once per compositor): the rasterizer's
-  status at `0x21800180` says ABI 1.7 or later, the core's clear of its
+  status at `0x21800180` says ABI 1.8 or later, the core's clear of its
   DDR3 is over, and a probe frame (a 2x1 area of the rasterizer's own
   memory, no quad) comes back done within 20 ms. The 1.6 core, the
   official menu and a status left in DDR by an earlier core never answer:

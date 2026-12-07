@@ -1,10 +1,10 @@
 //! `mister::compositor::raster`: not an ES file. MiSTerStation's side of
-//! its menu core's rasterizer (ABI 1.7-draft, the rasterizer's phase P1:
+//! its menu core's rasterizer (ABI 1.8-draft, the rasterizer's phase P1:
 //! `docs/research/mister-fpga-rasterizer.md`, the core's
 //! `docs/rasterizer.md` and `model/mst_raster.h`).
 //!
 //! * **Detection** ([`raster_ready`]): asked by a motion frame. The core's
-//!   rasterizer status (`0x21800180`) must say ABI 1.7 or later, the
+//!   rasterizer status (`0x21800180`) must say ABI 1.8 or later, the
 //!   core's clear of its DDR3 must be over, and a frame of nothing (a 2x1
 //!   area of the rasterizer's own memory) must come back done within
 //!   20 ms: the official menu, the 1.6 core and a stale status left in DDR
@@ -53,7 +53,7 @@ const RS_SEQ: usize = 0x08;
 const RS_STATE: usize = 0x0C;
 const RS_BUSY: usize = 0x14;
 /// The first minor version with the rasterizer.
-const MINOR_RASTER: u32 = 7;
+const MINOR_RASTER: u32 = 8;
 /// State: the frame refused; bits 31:16 the quads refused.
 const ST_REFUSED: u32 = 1;
 
