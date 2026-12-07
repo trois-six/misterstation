@@ -220,6 +220,10 @@ impl PicState {
         let Some(w) = &mut self.worker else {
             return;
         };
+        // whether it ended, before its reports are taken: a report pushed
+        // just before the end is then taken too, never dropped with the
+        // worker (its slot emptied as if never reported)
+        let finished = w.thread.is_finished();
         let done = std::mem::take(&mut *lock(&w.done));
         for (slot, named, key) in done {
             w.slots.retain(|&s| s != slot);
@@ -229,9 +233,7 @@ impl PicState {
                 self.failed.push(named);
             }
         }
-        if w.thread.is_finished()
-            && let Some(w) = self.worker.take()
-        {
+        if finished && let Some(w) = self.worker.take() {
             // (finished: the join does not wait)
             let _ = w.thread.join();
             // cancelled, or given up on a screen that never stilled: the

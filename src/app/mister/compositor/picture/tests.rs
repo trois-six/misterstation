@@ -130,7 +130,7 @@ fn hint(path: &str) -> PictureHint {
 /// Waits for the upload thread to end, its reports taken in (a minute at
 /// most: the tests run under qemu, in parallel with the others).
 fn settle() -> usize {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_mins(1);
     while std::time::Instant::now() < deadline {
         let c = current().unwrap();
         let mut st = lock(&c.state);
