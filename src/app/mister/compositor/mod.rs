@@ -473,6 +473,8 @@ impl Compositor {
             log::info!("MiSTer compositor: output {}x{} now", s.out_w, s.out_h);
             st.out = (s.out_w, s.out_h);
         }
+        #[cfg(feature = "perf-stats")]
+        raster::note_underruns(&mut st, s.underruns);
         PageStatus {
             fb_shown: s.state & abi::ST_FB_SHOWN != 0,
             applied: st

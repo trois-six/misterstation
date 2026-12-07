@@ -58,6 +58,11 @@ const RC_FLAGS_WORD: usize = 7;
 /// own pacing is 5: 853 MB/s); measured on the DE10-Nano (P2, the
 /// research's section 10).
 const FULL_PAGE_PACE: u32 = 12;
+/// The rate cap under a half-size page (the motion's next frames): none.
+/// On the board caps of 8 and 12 there did not remove the few underrun
+/// lines art-book-next's frames still cause and slowed them (the
+/// research's section 10); `perf-stats` builds can set one.
+const HALF_PAGE_PACE: u32 = 0;
 // (a cap below the core's own 853 MB/s, in the flags' 8 bits)
 const _: () = assert!(FULL_PAGE_PACE > 5 && FULL_PAGE_PACE <= 0xFF);
 const RC_MAGIC_WORD: usize = 15;
@@ -197,31 +202,36 @@ fn wait(c: &Compositor, seq: u32, timeout: Duration) -> Option<u32> {
 }
 
 /// The control block's flags of a frame drawn while the core shows
-/// `shown`: the rate cap while it scans a full-size page out (see the
-/// module docs), none under a half-size one.
+/// `shown`: the rate cap of a full-size page or of a half-size one (see
+/// the module docs).
 fn pace(shown: PageSize) -> u32 {
+    let (full, half) = paces();
     match shown {
-        PageSize::Full => full_page_pace() << 8,
-        PageSize::Half(_) => 0,
+        PageSize::Full => full << 8,
+        PageSize::Half(_) => half << 8,
     }
 }
 
-/// [`FULL_PAGE_PACE`]; in `perf-stats` builds,
-/// `MISTERSTATION_PERF_RASTER_PACE=n` sets another (0: none), for the
-/// board's measurements.
-fn full_page_pace() -> u32 {
+/// [`FULL_PAGE_PACE`] and [`HALF_PAGE_PACE`]; in `perf-stats` builds,
+/// `MISTERSTATION_PERF_RASTER_PACE=full[,half]` sets others (0: none),
+/// for the board's measurements.
+fn paces() -> (u32, u32) {
     #[cfg(feature = "perf-stats")]
     {
-        static PACE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
-        *PACE.get_or_init(|| {
-            std::env::var("MISTERSTATION_PERF_RASTER_PACE")
-                .ok()
-                .and_then(|v| v.parse::<u32>().ok())
-                .map_or(FULL_PAGE_PACE, |n| n.min(0xFF))
+        static PACES: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
+        *PACES.get_or_init(|| {
+            let v = std::env::var("MISTERSTATION_PERF_RASTER_PACE").unwrap_or_default();
+            let mut n = v
+                .split(',')
+                .map(|n| n.trim().parse::<u32>().ok().map(|n| n.min(0xFF)));
+            (
+                n.next().flatten().unwrap_or(FULL_PAGE_PACE),
+                n.next().flatten().unwrap_or(HALF_PAGE_PACE),
+            )
         })
     }
     #[cfg(not(feature = "perf-stats"))]
-    FULL_PAGE_PACE
+    (FULL_PAGE_PACE, HALF_PAGE_PACE)
 }
 
 /// The control block of a frame: list `list` of `count` quads, into the
@@ -517,9 +527,9 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
     true
 }
 
-/// `perf-stats` builds: the scanout's underrun lines counted since the last
-/// frame the core drew and while it drew this one, with the frame's cap
-/// and uploads (the board's diagnosis of the rate cap).
+/// `perf-stats` builds: the scanout's underrun lines counted while the core
+/// drew this frame (and before it since the last count), with the frame's
+/// cap and uploads (the board's diagnosis of the rate cap).
 #[cfg(feature = "perf-stats")]
 fn log_underruns(c: &Compositor, rs: &mut RasterState, before: u32, flags: u32) {
     let after = c.mem.status().underruns;
@@ -527,13 +537,47 @@ fn log_underruns(c: &Compositor, rs: &mut RasterState, before: u32, flags: u32) 
     let during = after.wrapping_sub(before);
     if between != 0 || during != 0 {
         log::info!(
-            "MiSTer compositor: scanout underruns: {between} lines before a rasterized frame, \
-             {during} while it was drawn (cap {}, {} bytes uploaded for it)",
+            "MiSTer compositor: scanout underruns at {} us: {between} lines before a rasterized \
+             frame, {during} while it was drawn (cap {}, {} bytes uploaded for it)",
+            realtime_us(),
             flags >> 8 & 0xFF,
             rs.uploaded
         );
     }
     rs.underruns = Some(after);
+}
+
+/// `perf-stats` builds, once the rasterizer answered: the scanout's
+/// underrun lines counted since the last count, at a frame's page status,
+/// with the page the UI layer shows.
+#[cfg(feature = "perf-stats")]
+pub(super) fn note_underruns(st: &mut State, underruns: u32) {
+    if st.raster.ready != Some(true) {
+        return;
+    }
+    let more = st.raster.underruns.map_or(0, |u| underruns.wrapping_sub(u));
+    if more != 0 {
+        log::info!(
+            "MiSTer compositor: scanout underruns at {} us: {more} lines by a frame's start \
+             ({} page shown)",
+            realtime_us(),
+            if st.ui_size == PageSize::Full {
+                "full-size"
+            } else {
+                "half-size"
+            }
+        );
+    }
+    st.raster.underruns = Some(underruns);
+}
+
+/// `perf-stats` builds: the realtime clock in microseconds (the frame
+/// log's and the board scripts' marks').
+#[cfg(feature = "perf-stats")]
+fn realtime_us() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_micros())
 }
 
 #[cfg(test)]
@@ -606,11 +650,11 @@ mod tests {
     }
 
     #[test]
-    fn the_rate_is_capped_under_a_full_size_page_only() {
-        assert_eq!(pace(PageSize::Full), full_page_pace() << 8);
+    fn the_rate_cap_follows_the_page_shown() {
+        assert_eq!(pace(PageSize::Full), paces().0 << 8);
         assert_eq!(
             pace(PageSize::Half(crate::core::renderer::HalfPlace::default())),
-            0
+            paces().1 << 8
         );
     }
 
