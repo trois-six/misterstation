@@ -493,7 +493,7 @@ mod tests {
         assert_eq!(d[2], 5 | 6 << 16);
         assert_eq!(d[3], 0x3601_0000);
         assert_eq!(d[4], 400);
-        assert_eq!(d[5], 100 | 10 << 16);
+        assert_eq!(d[5], 0x000A_0064);
         assert_eq!(d[7], 0xFFFF_8000);
         assert_eq!(d[11], 0x1122_3344);
         let copy = RasterQuad {
@@ -512,7 +512,7 @@ mod tests {
         assert_eq!(c[0], 7);
         assert_eq!(c[2], 3);
         assert_eq!(c[4], 7680);
-        assert_eq!(c[6], 960 | 540 << 16);
+        assert_eq!(c[6], 0x021C_03C0);
         assert_eq!(c[8], 0xFF00_0000);
         assert_eq!(c[15], 0x5254_534D);
     }

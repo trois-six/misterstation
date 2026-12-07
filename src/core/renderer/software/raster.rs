@@ -216,49 +216,7 @@ fn quad(
                     Some(t)
                 }
             };
-            if !quad.flat {
-                // a textured gradient: vertical only, drawn as the loops
-                // draw it (`gradient_spans`): a flat band per run of rows
-                // of one color, each from its own first row
-                let c = quad.colors;
-                if !(c[0] == c[2] && c[1] == c[3]) {
-                    return Err(Refusal::Gradient);
-                }
-                let mut py = quad.py0;
-                while py < quad.py1 {
-                    let color = left_color(quad, py);
-                    let mut end = py + 1;
-                    while end < quad.py1 && left_color(quad, end) == color {
-                        end += 1;
-                    }
-                    let row_v = if linear {
-                        quad.v_linear(py).checked_mul(256).ok_or(Refusal::Range)?
-                    } else {
-                        fixed(quad.v(py))?
-                    };
-                    quads.push(RasterQuad {
-                        px0: quad.px0,
-                        py0: py,
-                        px1: quad.px1,
-                        py1: end,
-                        texture,
-                        linear,
-                        u0,
-                        du,
-                        v0: row_v - vshift,
-                        dv,
-                        color: color[0] << 24 | color[1] << 16 | color[2] << 8 | color[3],
-                        blend,
-                        keep,
-                    });
-                    if quads.len() > MAX_QUADS {
-                        return Err(Refusal::TooMany);
-                    }
-                    py = end;
-                }
-                return Ok(());
-            }
-            quads.push(RasterQuad {
+            let one = RasterQuad {
                 px0: quad.px0,
                 py0: quad.py0,
                 px1: quad.px1,
@@ -272,11 +230,56 @@ fn quad(
                 color: q[0].col,
                 blend,
                 keep,
-            });
+            };
+            if !quad.flat {
+                return vertical_bands(quad, one, vshift, quads);
+            }
+            quads.push(one);
             Ok(())
         })();
     });
     out
+}
+
+/// A textured gradient (`one`'s texture and steppers, its texture's rows
+/// shifted by `vshift`), vertical only, drawn as the loops draw it
+/// (`gradient_spans`): a flat band per run of rows of one color, each from
+/// its own first row.
+fn vertical_bands(
+    quad: &Quad,
+    one: RasterQuad,
+    vshift: i32,
+    quads: &mut Vec<RasterQuad>,
+) -> Result<(), Refusal> {
+    let c = quad.colors;
+    if !(c[0] == c[2] && c[1] == c[3]) {
+        return Err(Refusal::Gradient);
+    }
+    let mut py = quad.py0;
+    while py < quad.py1 {
+        let color = left_color(quad, py);
+        let mut end = py + 1;
+        while end < quad.py1 && left_color(quad, end) == color {
+            end += 1;
+        }
+        let row_v = if one.linear {
+            quad.v_linear(py).checked_mul(256).ok_or(Refusal::Range)?
+        } else {
+            fixed(quad.v(py))?
+        };
+        quads.push(RasterQuad {
+            py0: py,
+            py1: end,
+            v0: row_v - vshift,
+            color: color[0] << 24 | color[1] << 16 | color[2] << 8 | color[3],
+            ..one
+        });
+        if quads.len() > MAX_QUADS {
+            return Err(Refusal::TooMany);
+        }
+        py = end;
+    }
+    Ok(())
 }
 
 /// The level `s` of the command's texture, resident in the core's memory.
@@ -309,6 +312,10 @@ fn resident(
 /// (`left_color`, `gradient_spans`: `lerp_col` at the pixel's center),
 /// as a texture of one column or one row sampled at a texel a pixel and
 /// tinted white (`mul255(c, 255)` is `c`): the loops' own pixels.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "screen pixels, far below 2^24, as the loops"
+)]
 fn gradient(quad: &Quad, textured: bool, surface: &mut dyn Surface) -> Result<RasterQuad, Refusal> {
     let c = quad.colors;
     let vertical = c[0] == c[2] && c[1] == c[3];
@@ -513,16 +520,17 @@ mod tests {
         Texture::new(TextureType::Rgba, false, repeat, w, h, Some(&data))
     }
 
-    fn cmd(x: f32, y: f32, w: f32, h: f32, col: u32, tex: Option<&TextureRef>) -> DrawCmd {
-        let v =
-            |px: f32, py: f32, u: f32, t: f32| Vertex::new(Vec2::new(px, py), Vec2::new(u, t), col);
+    fn cmd(left: f32, top: f32, w: f32, h: f32, col: u32, tex: Option<&TextureRef>) -> DrawCmd {
+        let vert = |px: f32, py: f32, tu: f32, tv: f32| {
+            Vertex::new(Vec2::new(px, py), Vec2::new(tu, tv), col)
+        };
         DrawCmd {
             kind: Primitive::TriangleStrip,
             verts: vec![
-                v(x, y, 0.0, 0.0),
-                v(x, y + h, 0.0, 1.0),
-                v(x + w, y, 1.0, 0.0),
-                v(x + w, y + h, 1.0, 1.0),
+                vert(left, top, 0.0, 0.0),
+                vert(left, top + h, 0.0, 1.0),
+                vert(left + w, top, 1.0, 0.0),
+                vert(left + w, top + h, 1.0, 1.0),
             ],
             texture: tex.cloned(),
             tex_version: tex.map_or(0, |t| t.version()),
@@ -581,15 +589,15 @@ mod tests {
         let _lock = crate::core::test_lock::lock();
         let mut s = Raster::default();
         // a gradient along both axes
-        let mut g = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
-        g.verts[1].col = 0x0000_00FF;
-        g.verts[2].col = 0x00FF_00FF;
-        assert_eq!(one(g, &mut s), Err(Refusal::Gradient));
+        let mut both = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
+        both.verts[1].col = 0x0000_00FF;
+        both.verts[2].col = 0x00FF_00FF;
+        assert_eq!(one(both, &mut s), Err(Refusal::Gradient));
         // a vertical one: a column of its rows' colors
-        let mut v = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
-        v.verts[1].col = 0x0000_00FF;
-        v.verts[3].col = 0x0000_00FF;
-        assert_eq!(one(v, &mut s), Ok(()));
+        let mut vertical = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
+        vertical.verts[1].col = 0x0000_00FF;
+        vertical.verts[3].col = 0x0000_00FF;
+        assert_eq!(one(vertical, &mut s), Ok(()));
         assert_eq!(
             (
                 s.uploads.last().unwrap().width,
@@ -597,18 +605,18 @@ mod tests {
             ),
             (1, 10)
         );
-        let mut b = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
-        b.src = Blend::DstColor;
-        assert_eq!(one(b, &mut s), Err(Refusal::Blend));
+        let mut dst_color = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
+        dst_color.src = Blend::DstColor;
+        assert_eq!(one(dst_color, &mut s), Err(Refusal::Blend));
         // a repeated texture over more texels than a row of the core
         let tile = texture(4, 4, true);
         let mut wide = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, Some(&tile));
         wide.verts[2].tex.x = 1000.0;
         wide.verts[3].tex.x = 1000.0;
         assert_eq!(one(wide, &mut s), Err(Refusal::Repeat));
-        let mut l = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
-        l.kind = Primitive::Lines;
-        assert_eq!(one(l, &mut s), Err(Refusal::Lines));
+        let mut lines = cmd(0.0, 0.0, 10.0, 10.0, 0xFFFF_FFFF, None);
+        lines.kind = Primitive::Lines;
+        assert_eq!(one(lines, &mut s), Err(Refusal::Lines));
         let tex = texture(16, 8, false);
         s.refuse_textures = true;
         assert_eq!(
@@ -616,7 +624,16 @@ mod tests {
             Err(Refusal::NotResident)
         );
         let many: Vec<_> = (0..=MAX_QUADS)
-            .map(|i| cmd((i % 60) as f32, 0.0, 2.0, 2.0, 0xFFFF_FFFF, None))
+            .map(|i| {
+                cmd(
+                    f32::from(u8::try_from(i % 60).unwrap()),
+                    0.0,
+                    2.0,
+                    2.0,
+                    0xFFFF_FFFF,
+                    None,
+                )
+            })
             .collect();
         let mut quads = Vec::new();
         assert_eq!(
