@@ -8,7 +8,9 @@
 //! The quads are the core's command descriptors (its ABI 1.8-draft,
 //! `src/app/mister/compositor/raster.rs`) before packing: the pixels each
 //! covers, its texture (resident in the core's memory), its 16.16 texel
-//! steppers, its tint and its blend.
+//! steppers, its tint and its blend; from the core's phase P3, turned
+//! textured triangles too ([`RasterAffine`]): the rows the software's affine
+//! stepping draws, with their 32.32 starts.
 
 /// What the core blends a quad with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +55,31 @@ pub struct RasterQuad {
     /// Source-over keeps the alpha byte (a frame drawn over the FPGA's
     /// background layer).
     pub keep: bool,
+    /// A turned textured triangle (P3): `[px0, px1) x [py0, py1)` is its
+    /// box, its pixels those of its rows; the steppers above unused.
+    pub affine: Option<RasterAffine>,
+}
+
+/// A turned textured triangle (the core's AFFINE op, phase P3): its rows
+/// `rows` of the frame's ([`RasterFrame::rows`], one per pixel row of the
+/// quad's box from `py0`), and the signed 32.32 texel steps per pixel along
+/// a row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RasterAffine {
+    pub rows: (u32, u32),
+    pub su: i64,
+    pub sv: i64,
+}
+
+/// A row of a turned triangle: its pixels `[x0, x1)` (empty: none) and the
+/// signed 32.32 texel coordinates at `x0` (the software's `Affine::start`
+/// stepped to it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RasterRow {
+    pub x0: i32,
+    pub x1: i32,
+    pub u: i64,
+    pub v: i64,
 }
 
 /// A texture's identity in the core's memory: the renderer's texture,
@@ -81,4 +108,6 @@ pub struct RasterFrame<'a> {
     pub height: i32,
     pub clear: u32,
     pub quads: &'a [RasterQuad],
+    /// The turned triangles' rows ([`RasterAffine::rows`]).
+    pub rows: &'a [RasterRow],
 }

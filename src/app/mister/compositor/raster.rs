@@ -39,7 +39,7 @@ use std::time::{Duration, Instant};
 
 use super::{Compositor, PageSize, State, abi, current, lock};
 use crate::core::renderer::raster::{
-    RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterTexels, RasterTexture,
+    RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterRow, RasterTexels, RasterTexture,
 };
 use crate::core::sys::mmap::DeviceMap;
 
@@ -84,8 +84,17 @@ pub(super) const ARENA_ADDR: u32 = 0x3600_0000;
 const LIST_BYTES: u32 = 256 * 64;
 /// The probe's 2x1 target.
 const SCRATCH_OFF: u32 = 2 * LIST_BYTES;
+/// The turned triangles' row tables of the two lists (P3), from here: 32
+/// bytes a row, 8,192 rows each (the software's translation keeps to
+/// them).
+const TABLE_OFF: u32 = 0x1_0000;
+const TABLE_BYTES: u32 = 8192 * ROW_BYTES;
+const ROW_BYTES: u32 = 32;
 /// The textures, from here.
-const TEX_OFF: u32 = 0x1_0000;
+const TEX_OFF: u32 = TABLE_OFF + 2 * TABLE_BYTES;
+/// The rasterizer's minor version (of major 2, the core without the
+/// sprite layer) from which it draws turned triangles (its AFFINE op, P3).
+const MINOR_AFFINE: u32 = 1;
 /// The textures' alignment (the uncached copy's 16 bytes, a cache line).
 const ALIGN: u32 = 64;
 /// At most this much of the textures, whatever `MaxVRAM` says.
@@ -132,6 +141,10 @@ pub(super) struct RasterState {
     words: Vec<u32>,
     /// A refusal or a failure was logged.
     warned: bool,
+    /// The core draws turned triangles (its version, read at the probe).
+    turned: bool,
+    /// A frame's row tables as words (reused).
+    table: Vec<[u32; 8]>,
     /// `perf-stats` builds: the scanout's underrun count after the last
     /// frame drawn ([`log_underruns`]).
     #[cfg(feature = "perf-stats")]
@@ -263,8 +276,9 @@ fn control(
     c
 }
 
-/// A quad's descriptor (16 words).
-fn pack(q: &RasterQuad) -> [u32; 16] {
+/// A quad's descriptor (16 words); a turned triangle's (AFFINE) with its
+/// table at `table` (its first row's).
+fn pack(q: &RasterQuad, table: u32) -> [u32; 16] {
     let mut d = [0u32; 16];
     let tex = q.texture.unwrap_or(RasterTexture {
         base: 0,
@@ -293,7 +307,47 @@ fn pack(q: &RasterQuad) -> [u32; 16] {
         d[10] = q.dv as u32;
     }
     d[11] = q.color;
+    if let Some(a) = q.affine {
+        // AFFINE: the op, the table, the steps su and sv in the 16.16
+        // steppers' words (low, high)
+        d[0] = (d[0] & !0xF) | 2;
+        d[6] = table + a.rows.0 * ROW_BYTES;
+        #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+        {
+            d[7] = a.su as u32;
+            d[8] = (a.su >> 32) as u32;
+            d[9] = a.sv as u32;
+            d[10] = (a.sv >> 32) as u32;
+        }
+    }
     d
+}
+
+/// A turned triangle's row (32 bytes): `x0 | x1 << 16`, 0, `u`, `v` (low
+/// words first), 0, 0.
+#[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)] // (frame pixels; two's complement)
+fn table_row(r: &RasterRow) -> [u32; 8] {
+    [
+        (r.x0 as u32 & 0xFFFF) | (r.x1 as u32) << 16,
+        0,
+        r.u as u32,
+        (r.u >> 32) as u32,
+        r.v as u32,
+        (r.v >> 32) as u32,
+        0,
+        0,
+    ]
+}
+
+/// Whether the core's rasterizer draws turned triangles (its AFFINE op,
+/// phase P3: a core of major version 2 from minor [`MINOR_AFFINE`]), once
+/// [`raster_ready`] said it draws the frames.
+#[must_use]
+pub fn raster_turned() -> bool {
+    current().is_some_and(|c| {
+        let st = lock(&c.state);
+        st.raster.ready == Some(true) && st.raster.turned
+    })
 }
 
 /// Whether the core's rasterizer can draw the motion frames now (see the
@@ -361,6 +415,7 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
     let ok = wait(c, seq, PROBE_TIMEOUT).is_some_and(|s| s & ST_REFUSED == 0);
     st.raster.seq = seq;
     st.raster.ready = Some(ok);
+    st.raster.turned = version >> 16 == abi::MAJOR_NO_SPRITES && version & 0xFFFF >= MINOR_AFFINE;
     if !ok {
         log::info!("MiSTer compositor: the rasterizer did not answer its probe");
     }
@@ -458,7 +513,11 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
     let Some(pages) = st.pages else {
         return false;
     };
-    if st.raster.ready != Some(true) || frame.quads.len() > 256 {
+    if st.raster.ready != Some(true)
+        || frame.quads.len() > 256
+        || frame.rows.len() > TABLE_BYTES as usize / ROW_BYTES as usize
+        || (!frame.rows.is_empty() && !st.raster.turned)
+    {
         return false;
     }
     let (Ok(w), Ok(h), Ok(page)) = (
@@ -476,10 +535,17 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
         return false;
     };
     let list = u32::try_from(rs.list).unwrap_or(0) * LIST_BYTES;
+    let table = TABLE_OFF + u32::try_from(rs.list).unwrap_or(0) * TABLE_BYTES;
     rs.list ^= 1;
+    // the turned triangles' rows, then the list
+    if !frame.rows.is_empty() {
+        rs.table.clear();
+        rs.table.extend(frame.rows.iter().map(table_row));
+        map.copy_from(table as usize, bytemuck::cast_slice(&rs.table));
+    }
     let mut words = [[0u32; 16]; 256];
     for (d, q) in words.iter_mut().zip(frame.quads) {
-        *d = pack(q);
+        *d = pack(q, ARENA_ADDR + table);
     }
     let n = frame.quads.len();
     map.copy_from(list as usize, bytemuck::cast_slice(&words[..n]));
@@ -606,8 +672,9 @@ mod tests {
             color: 0x1122_3344,
             blend: RasterBlend::Over,
             keep: true,
+            affine: None,
         };
-        let d = pack(&q);
+        let d = pack(&q, 0);
         assert_eq!(d[0], 1 | 1 << 4 | 1 << 5 | 1 << 8);
         assert_eq!(d[1], 3 | 4 << 16);
         assert_eq!(d[2], 5 | 6 << 16);
@@ -623,7 +690,30 @@ mod tests {
             keep: false,
             ..q
         };
-        assert_eq!(pack(&copy)[0], 1 | 1 << 6);
+        assert_eq!(pack(&copy, 0)[0], 1 | 1 << 6);
+        // a turned triangle (AFFINE): op 2, its table's first row, the
+        // 32.32 steps in the steppers' words
+        let turned = RasterQuad {
+            affine: Some(crate::core::renderer::raster::RasterAffine {
+                rows: (3, 9),
+                su: -0x1_8000_0000,
+                sv: 0x2_0000_0001,
+            }),
+            ..q
+        };
+        let d = pack(&turned, 0x3601_0000);
+        assert_eq!(d[0], 2 | 1 << 4 | 1 << 5 | 1 << 8);
+        assert_eq!(d[6], 0x3601_0000 + 3 * 32);
+        assert_eq!((d[7], d[8]), (0x8000_0000, 0xFFFF_FFFE));
+        assert_eq!((d[9], d[10]), (1, 2));
+        // its rows: x0 | x1 << 16, 0, u, v
+        let row = table_row(&RasterRow {
+            x0: 5,
+            x1: 9,
+            u: -1,
+            v: 0x1_0000_0002,
+        });
+        assert_eq!(row, [5 | 9 << 16, 0, 0xFFFF_FFFF, 0xFFFF_FFFF, 2, 1, 0, 0]);
     }
 
     #[test]

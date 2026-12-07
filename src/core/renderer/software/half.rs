@@ -210,6 +210,8 @@ pub(super) struct Motion {
     /// kept from frame to frame; and the frames of the motion it drew,
     /// and refused.
     raster: Vec<crate::core::renderer::raster::RasterQuad>,
+    /// Their turned triangles' rows.
+    raster_rows: Vec<crate::core::renderer::raster::RasterRow>,
     raster_frames: (u32, u32),
     /// The first reason the rasterizer refused a frame of the motion.
     raster_refusal: Option<super::raster::Refusal>,
@@ -1011,8 +1013,15 @@ impl SoftwareBackend {
         let m = &mut self.motion;
         m.idle = 0;
         halve(list, &mut m.halved, inside, Halved::Both);
-        let translated =
-            super::raster::translate(&m.halved, w, h, &mut *self.surface, &mut m.raster);
+        let turned = self.surface.raster_turned();
+        let translated = super::raster::translate(
+            &m.halved,
+            w,
+            h,
+            &mut *self.surface,
+            (&mut m.raster, &mut m.raster_rows),
+            turned,
+        );
         // (the frame's textures are not held past it)
         m.halved.clear();
         if let Err(why) = translated {
@@ -1025,7 +1034,7 @@ impl SoftwareBackend {
             halved: Halved::Both,
             window,
         };
-        let frame = super::raster::frame(&m.raster, w, h);
+        let frame = super::raster::frame(&m.raster, &m.raster_rows, w, h);
         if !self.surface.present_half_raster(&frame, place) {
             return false;
         }

@@ -31,6 +31,7 @@
 //!   blended source-over, changes no pixel ([`blend`] returns on alpha
 //!   0): it is skipped.
 
+use super::raster::Refusal;
 use super::source_cache::{self, Back, Key, SourceCache, Take};
 use super::{
     Blend, ListCmd, Rect, Sampler, Target, Texels, TextureType, Vertex, argb, bilinear, blend_k,
@@ -39,6 +40,7 @@ use super::{
 #[cfg(feature = "perf-stats")]
 use super::{Timer, note_path};
 use crate::core::math::Vec2;
+use crate::core::renderer::raster::{RasterRow, RasterTexture};
 
 mod affine;
 use affine::Affine;
@@ -463,6 +465,113 @@ fn source_key(s: &Setup<'_>, cmd: &ListCmd, sm: &Sampler<'_>) -> Option<Key> {
         [sm.w, sm.h],
         flags,
     ))
+}
+
+/// What [`raster_rows`] found of a triangle.
+pub(super) enum RasterTriangle {
+    /// It draws nothing ([`draw`] returns at once).
+    Nothing,
+    /// [`draw`] draws it with the affine stepping: its box `[x0, x1) x
+    /// [y0, y1)`, its rows (appended), steps, filter and flat color
+    /// (`[r, g, b, a]`), and the level it samples, resident.
+    Affine {
+        x0: i32,
+        x1: i32,
+        y0: i32,
+        y1: i32,
+        step: [i64; 2],
+        linear: bool,
+        texture: RasterTexture,
+    },
+}
+
+/// MiSTer's rasterizer (its AFFINE op, phase P3; MiSTerStation, not in
+/// ES): the rows [`draw`] draws of the triangle `t` with the affine
+/// stepping, appended to `rows`, one per row of its box: the pixels its
+/// inside tests take (`[x0, x1)`, the row's `RowBounds` span and the
+/// reference's `f32` test of the pixels near an edge, as `affine_rows`
+/// decides them) and the 32.32 coordinates at the first (`Affine::start`
+/// at the span's start, stepped to it, as `at` gives them). `resident`
+/// makes the level it samples resident. `Err(Turned)` when [`draw`]
+/// takes another path (no flat color, no texture, no row bounds, a
+/// repeated texture, the coordinates' limits) or a row's pixels are not
+/// one span; the other refusals are `resident`'s.
+pub(super) fn raster_rows(
+    clip: Rect,
+    cmd: &ListCmd,
+    t: [&Vertex; 3],
+    rows: &mut Vec<RasterRow>,
+    resident: &mut dyn FnMut(&Sampler<'_>) -> Result<RasterTexture, Refusal>,
+) -> Result<RasterTriangle, Refusal> {
+    let Some(s) = Setup::new(clip, cmd, t) else {
+        return Ok(RasterTriangle::Nothing);
+    };
+    if (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+        && s.cols.iter().all(|c| c[3] == 0)
+    {
+        return Ok(RasterTriangle::Nothing);
+    }
+    let mut out = Err(Refusal::Turned);
+    // (as `draw` samples it in a frame: the levels built)
+    with_sampler(cmd, s.footprint, false, (true, 0), |sampler| {
+        let Some(sm) = sampler.filter(|sm| !sm.repeat) else {
+            return;
+        };
+        let bounds = RowBounds::new(&s);
+        let (Some(aff), Some(b)) = (affine_of(&s, bounds.as_ref(), sampler), bounds.as_ref())
+        else {
+            return;
+        };
+        let texture = match resident(sm) {
+            Ok(t) => t,
+            Err(why) => {
+                out = Err(why);
+                return;
+            }
+        };
+        let start = rows.len();
+        let inv = 1.0 / s.area;
+        let owned = s.owned();
+        let [sx, sy] = aff.step();
+        for py in s.y0..s.y1 {
+            let y = py as f32 + 0.5;
+            let (x0, x1) = b.row(f64::from(y), s.x0, s.x1);
+            let (i0, i1) = b.inside(f64::from(y), x0, x1);
+            let inside = |px: i32| {
+                (i0 < i1 && (i0..i1).contains(&px))
+                    || s.weights(px as f32 + 0.5, y, inv, owned).is_some()
+            };
+            let first = (x0..x1).find(|&px| inside(px));
+            let Some(first) = first else {
+                rows.push(RasterRow::default());
+                continue;
+            };
+            let last = (first..x1).rev().find(|&px| inside(px)).unwrap_or(first);
+            // (one span: every pixel between the first and the last taken)
+            if !(first..=last).all(inside) {
+                rows.truncate(start);
+                return;
+            }
+            let [u0, v0] = aff.start(x0, py);
+            let n = i64::from(first - x0);
+            rows.push(RasterRow {
+                x0: first,
+                x1: last + 1,
+                u: u0.wrapping_add(n.wrapping_mul(sx)),
+                v: v0.wrapping_add(n.wrapping_mul(sy)),
+            });
+        }
+        out = Ok(RasterTriangle::Affine {
+            x0: s.x0,
+            x1: s.x1,
+            y0: s.y0,
+            y1: s.y1,
+            step: [sx, sy],
+            linear: s.linear,
+            texture,
+        });
+    });
+    out
 }
 
 /// The affine stepping of a textured triangle of one flat color (see

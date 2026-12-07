@@ -182,6 +182,12 @@ pub trait Surface {
         false
     }
 
+    /// Whether that rasterizer draws turned textured triangles too (the
+    /// core's AFFINE op, phase P3): asked with [`raster_frames`](Self::raster_frames).
+    fn raster_turned(&mut self) -> bool {
+        false
+    }
+
     /// The texture `key` if it is resident in the rasterizer's memory
     /// (nothing uploaded).
     fn raster_lookup(
@@ -6273,6 +6279,148 @@ mod tests {
             "stepped quads: {stepped}, pixels differing: {differing}, by {most} at most, \
              on a texel's edge: {on_edge}"
         );
+    }
+
+    /// MiSTer's rasterizer (its AFFINE op, phase P3): the rows
+    /// `triangle::raster_rows` gives a turned triangle, replayed with the
+    /// core's arithmetic (an independent transcription of its model's
+    /// `mst_raster_sample_affine` and `mst_r_blend`: the taps clamped, the
+    /// two 8-bit lerps along the row first, `mul255` by the color, the
+    /// blend), are the pixels `draw` draws, bit for bit: images rotated by
+    /// any angle, at their size, magnified and minified, clipped, tinted,
+    /// transparent, nearest and `GL_LINEAR`, source-over and copied.
+    #[test]
+    fn the_rasterizers_rows_of_turned_triangles_are_the_drawn_pixels() {
+        use crate::core::renderer::raster::RasterRow;
+        let (w, h) = (73, 59);
+        let mut rng = Rng(0x5EED_A44F_1E00_0003);
+        let mut fast = Columns::default();
+        let (mut cases, mut px) = (0usize, 0usize);
+        let mut rows: Vec<RasterRow> = Vec::new();
+        for i in 0..4000 {
+            let mut cmd = random_quad(&mut rng, w, h);
+            if !matches!(
+                (cmd.src, cmd.dst),
+                (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) | (Blend::One, Blend::Zero)
+            ) {
+                continue;
+            }
+            let center = Vec2::new(
+                rng.coord(-20.0, w as f32 + 20.0),
+                rng.coord(-20.0, h as f32 + 20.0),
+            );
+            let deg = rng.coord(-360.0, 360.0);
+            let (sin, cos) = deg.to_radians().sin_cos();
+            let scale = rng.pick(&[1.0f32, 1.08, 0.5, 2.0, 1.0 / 3.0]);
+            for v in &mut cmd.verts {
+                let d = (v.pos - center) * scale;
+                v.pos = center + Vec2::new(d.x * cos - d.y * sin, d.x * sin + d.y * cos);
+            }
+            if is_rect(&cmd.verts) {
+                continue;
+            }
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            // (opaque pixels, as a frame without the kept alpha has them)
+            let base: Vec<u32> = (0..w * h)
+                .map(|_| 0xFF00_0000 | rng.next() & 0x00FF_FFFF)
+                .collect();
+            let (mut a, mut b) = (base.clone(), base);
+            prepare(cmd, verts, cmd.clip);
+            draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
+            // the rows, then the core's pixels, triangle by triangle
+            let mut taken = true;
+            for t in verts.windows(3) {
+                rows.clear();
+                let mut texels: Option<(Vec<u32>, i32, i32)> = None;
+                let found = triangle::raster_rows(
+                    cmd.clip,
+                    cmd,
+                    [&t[0], &t[1], &t[2]],
+                    &mut rows,
+                    &mut |s| {
+                        let words = match s.texels {
+                            Texels::Rgba(p) => p.to_vec(),
+                            Texels::Alpha(p) => p
+                                .iter()
+                                .map(|&a| u32::from(a) << 24 | 0x00FF_FFFF)
+                                .collect(),
+                        };
+                        texels = Some((words, s.w, s.h));
+                        Ok(crate::core::renderer::raster::RasterTexture {
+                            base: 0,
+                            stride: 0,
+                            width: 0,
+                            height: 0,
+                        })
+                    },
+                );
+                let (y0, step, linear) = match found {
+                    Ok(triangle::RasterTriangle::Nothing) => continue,
+                    Ok(triangle::RasterTriangle::Affine {
+                        y0, step, linear, ..
+                    }) => (y0, step, linear),
+                    Err(_) => {
+                        taken = false;
+                        break;
+                    }
+                };
+                let (tex, tw, th) = texels.take().unwrap();
+                let texel = |c: i32, r: i32| {
+                    let p = tex[(r.clamp(0, th - 1) * tw + c.clamp(0, tw - 1)) as usize];
+                    [(p >> 16) & 255, (p >> 8) & 255, p & 255, p >> 24]
+                };
+                let lerp = |a: u32, b: u32, w: u32| (a * (256 - w) + b * w) >> 8;
+                let c = t[0].col;
+                let col = [c >> 24, (c >> 16) & 255, (c >> 8) & 255, c & 255];
+                for (k, r) in rows.iter().enumerate() {
+                    let y = y0 + k as i32;
+                    let (mut u, mut v) = (r.u, r.v);
+                    for x in r.x0..r.x1 {
+                        let s = if linear {
+                            let iu = ((u >> 24) as i32).wrapping_sub(128);
+                            let iv = ((v >> 24) as i32).wrapping_sub(128);
+                            let (ci, ri) = (iu >> 8, iv >> 8);
+                            let (wx, wy) = ((iu & 255) as u32, (iv & 255) as u32);
+                            let (t00, t01) = (texel(ci, ri), texel(ci + 1, ri));
+                            let (t10, t11) = (texel(ci, ri + 1), texel(ci + 1, ri + 1));
+                            [0, 1, 2, 3].map(|n| {
+                                lerp(lerp(t00[n], t01[n], wx), lerp(t10[n], t11[n], wx), wy)
+                            })
+                        } else {
+                            texel((u >> 32) as i32, (v >> 32) as i32)
+                        };
+                        let s = [0, 1, 2, 3].map(|n| mul255(s[n], col[n]));
+                        let d = &mut b[(y * w + x) as usize];
+                        if (cmd.src, cmd.dst) == (Blend::One, Blend::Zero) {
+                            *d = 0xFF00_0000 | s[0] << 16 | s[1] << 8 | s[2];
+                        } else if s[3] != 0 {
+                            let (a, ia) = (s[3], 255 - s[3]);
+                            let ch =
+                                |sh: u32, sv: u32| mul255(sv, a) + mul255((*d >> sh) & 255, ia);
+                            *d = 0xFF00_0000 | ch(16, s[0]) << 16 | ch(8, s[1]) << 8 | ch(0, s[2]);
+                        }
+                        u = u.wrapping_add(step[0]);
+                        v = v.wrapping_add(step[1]);
+                        px += 1;
+                    }
+                }
+            }
+            if !taken {
+                continue;
+            }
+            cases += 1;
+            if let Some(k) = (0..a.len()).find(|&k| a[k] != b[k]) {
+                panic!(
+                    "quad {i}, pixel {k}: {:08x}, the core's {:08x}; {verts:?} {:?}",
+                    a[k],
+                    b[k],
+                    (cmd.src, cmd.dst)
+                );
+            }
+        }
+        // (most quads are drawn by the affine stepping)
+        assert!(cases > 1500 && px > 100_000, "{cases} quads, {px} pixels");
     }
 
     /// Quads sampling texels that are all the same (a nine-patch's middle,

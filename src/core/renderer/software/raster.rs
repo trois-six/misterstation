@@ -11,13 +11,16 @@
 //! the surface shows next, and the CPU only translates the list.
 //!
 //! **What it takes**: axis-aligned quads (solid or textured, RGBA or alpha
-//! texels, clamped), of one color, blended source-over or copied. A frame
-//! with anything else (lines, turned or gradient quads, a repeated
-//! texture, other blend factors, a video key, more than
-//! [`MAX_QUADS`] quads) or with a texture not resident yet is
-//! drawn by the CPU as before ([`Refusal`]): the rasterizer is a path of
-//! the same frames, never a different picture of the screen than the
-//! motion's rule allows.
+//! texels, clamped), of one color, blended source-over or copied; from
+//! the core's phase P3 (`turned`), turned textured triangles of one flat
+//! color too, as rows of the pixels the software's affine stepping draws
+//! with their 32.32 starts (`triangle::raster_rows`): the same pixels, bit
+//! for bit. A frame with anything else (lines, other triangles, gradient
+//! quads, a repeated texture, other blend factors, a video key, more than
+//! [`MAX_QUADS`] quads or [`MAX_ROWS`] rows) or with a texture not
+//! resident yet is drawn by the CPU as before ([`Refusal`]): the
+//! rasterizer is a path of the same frames, never a different picture of
+//! the screen than the motion's rule allows.
 //!
 //! **Its pixels**: the core's arithmetic is the software renderer's
 //! (mul255, the two-step 8-bit lerp, the blend); its texel coordinates
@@ -33,12 +36,19 @@
 use super::{KEEP_ALPHA, Quad, Sampler, Surface, Texels, is_rect, left_color, lerp_col, with_quad};
 use crate::core::math;
 use crate::core::renderer::raster::{
-    RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterTexels, RasterTexture,
+    RasterAffine, RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterRow, RasterTexels,
+    RasterTexture,
 };
 use crate::core::renderer::{Blend, DisplayList, ListCmd, Primitive, Rect, Vertex};
 
 /// The quads of a command list the core takes.
 pub(super) const MAX_QUADS: usize = 256;
+/// The turned triangles' rows of a frame (their tables' room in the
+/// core's memory, see the compositor's `raster`).
+pub const MAX_ROWS: usize = 8192;
+/// The texels a turned triangle's texture may have along each axis (the
+/// core's texel cache's coordinates).
+const AFFINE_MAX: i32 = 4095;
 
 /// Why a frame stays the CPU's.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,15 +66,19 @@ pub(super) enum Refusal {
 }
 
 /// Translates `list` (a frame of `width` x `height` pixels) into `quads`
-/// for the rasterizer, making the textures resident through `surface`.
+/// for the rasterizer (`rows`: the turned triangles'), making the textures
+/// resident through `surface`; `turned`: the surface's rasterizer takes
+/// turned triangles.
 pub(super) fn translate(
     list: &DisplayList,
     width: i32,
     height: i32,
     surface: &mut dyn Surface,
-    quads: &mut Vec<RasterQuad>,
+    (quads, rows): (&mut Vec<RasterQuad>, &mut Vec<RasterRow>),
+    turned: bool,
 ) -> Result<(), Refusal> {
     quads.clear();
+    rows.clear();
     if list.video_key().is_some() {
         return Err(Refusal::VideoKey);
     }
@@ -86,6 +100,17 @@ pub(super) fn translate(
                         // (a strip's link between two quads, glyphs': no
                         // pixel, as the loops' triangle draws none)
                         i += 1;
+                    } else if turned {
+                        triangle(
+                            cmd,
+                            [&v[i], &v[i + 1], &v[i + 2]],
+                            screen,
+                            keep,
+                            surface,
+                            quads,
+                            rows,
+                        )?;
+                        i += 1;
                     } else {
                         turned_once(cmd, v);
                         return Err(Refusal::Turned);
@@ -98,6 +123,77 @@ pub(super) fn translate(
         }
     }
     Ok(())
+}
+
+/// A turned triangle `t` of `cmd` inside `screen` (P3): the rows the
+/// software's affine stepping draws ([`super::triangle::raster_rows`]),
+/// as one AFFINE quad; nothing for a triangle that draws nothing.
+fn triangle(
+    cmd: &ListCmd,
+    t: [&Vertex; 3],
+    screen: Rect,
+    keep: bool,
+    surface: &mut dyn Surface,
+    quads: &mut Vec<RasterQuad>,
+    rows: &mut Vec<RasterRow>,
+) -> Result<(), Refusal> {
+    let blend = match (cmd.src, cmd.dst) {
+        (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) => RasterBlend::Over,
+        (Blend::One, Blend::Zero) => RasterBlend::Copy,
+        _ => return Err(Refusal::Blend),
+    };
+    let clip = cmd.clip.intersect(&screen);
+    let first = rows.len();
+    let found = super::triangle::raster_rows(clip, cmd, t, rows, &mut |s| {
+        if s.w > AFFINE_MAX || s.h > AFFINE_MAX {
+            return Err(Refusal::Wide);
+        }
+        resident(cmd, s, surface)
+    });
+    match found {
+        Err(Refusal::Turned) => {
+            turned_once(cmd, &[*t[0], *t[1], *t[2]]);
+            Err(Refusal::Turned)
+        }
+        Err(why) => Err(why),
+        Ok(super::triangle::RasterTriangle::Nothing) => Ok(()),
+        Ok(super::triangle::RasterTriangle::Affine {
+            x0,
+            x1,
+            y0,
+            y1,
+            step,
+            linear,
+            texture,
+        }) => {
+            if rows.len() > MAX_ROWS {
+                return Err(Refusal::TooMany);
+            }
+            #[allow(clippy::cast_possible_truncation)] // (at most MAX_ROWS)
+            let range = (first as u32, rows.len() as u32);
+            quads.push(RasterQuad {
+                px0: x0,
+                py0: y0,
+                px1: x1,
+                py1: y1,
+                texture: Some(texture),
+                linear,
+                u0: 0,
+                du: 0,
+                v0: 0,
+                dv: 0,
+                color: t[0].col,
+                blend,
+                keep,
+                affine: Some(RasterAffine {
+                    rows: range,
+                    su: step[0],
+                    sv: step[1],
+                }),
+            });
+            Ok(())
+        }
+    }
 }
 
 /// A triangle of no area (two corners at one place, or in a line).
@@ -124,9 +220,15 @@ fn turned_once(cmd: &ListCmd, v: &[Vertex]) {
     }
 }
 
-/// The frame of `quads`.
-pub(super) fn frame(quads: &[RasterQuad], width: i32, height: i32) -> RasterFrame<'_> {
+/// The frame of `quads` (`rows`: the turned triangles').
+pub(super) fn frame<'a>(
+    quads: &'a [RasterQuad],
+    rows: &'a [RasterRow],
+    width: i32,
+    height: i32,
+) -> RasterFrame<'a> {
     RasterFrame {
+        rows,
         width,
         height,
         clear: if KEEP_ALPHA.get() { 0 } else { 0xFF00_0000 },
@@ -168,6 +270,7 @@ fn quad(
                     color: 0xFFFF_FFFF,
                     blend,
                     keep,
+                    affine: None,
                     ..g
                 });
                 return Ok(());
@@ -230,6 +333,7 @@ fn quad(
                 color: q[0].col,
                 blend,
                 keep,
+                affine: None,
             };
             if !quad.flat {
                 return vertical_bands(quad, one, vshift, quads);
@@ -374,6 +478,7 @@ fn gradient(quad: &Quad, textured: bool, surface: &mut dyn Surface) -> Result<Ra
         color: 0xFFFF_FFFF,
         blend: RasterBlend::Over,
         keep: false,
+        affine: None,
     })
 }
 
@@ -543,8 +648,15 @@ mod tests {
     }
 
     fn one(c: DrawCmd, s: &mut Raster) -> Result<(), Refusal> {
-        let mut quads = Vec::new();
-        translate(&DisplayList::from_cmds(&[c]), 64, 48, s, &mut quads)
+        let (mut quads, mut rows) = (Vec::new(), Vec::new());
+        translate(
+            &DisplayList::from_cmds(&[c]),
+            64,
+            48,
+            s,
+            (&mut quads, &mut rows),
+            false,
+        )
     }
 
     #[test]
@@ -558,8 +670,11 @@ mod tests {
             cmd(60.0, 40.0, 10.0, 10.0, 0x1122_33FF, None),
         ]);
         let mut s = Raster::default();
-        let mut quads = Vec::new();
-        assert_eq!(translate(&list, 64, 48, &mut s, &mut quads), Ok(()));
+        let (mut quads, mut rows) = (Vec::new(), Vec::new());
+        assert_eq!(
+            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), false),
+            Ok(())
+        );
         assert_eq!(quads.len(), 3);
         assert_eq!(
             (quads[0].px0, quads[0].py0, quads[0].px1, quads[0].py1),
@@ -582,6 +697,45 @@ mod tests {
         );
         assert_eq!((quads[2].px1, quads[2].py1), (64, 48));
         assert_eq!(s.uploads.len(), 1);
+    }
+
+    /// P3: with a core that draws turned triangles, a turned image is two
+    /// AFFINE quads (one a triangle of its strip), each a row a pixel row
+    /// of its box, in the frame's rows; without, the frame is the CPU's.
+    #[test]
+    fn a_turned_image_is_two_affine_triangles() {
+        let _lock = crate::core::test_lock::lock();
+        let tex = texture(16, 8, false);
+        let mut turned = cmd(10.0, 10.0, 16.0, 8.0, 0xFFFF_FFFF, Some(&tex));
+        let (sin, cos) = 30f32.to_radians().sin_cos();
+        for v in &mut turned.verts {
+            let d = v.pos - Vec2::new(18.0, 14.0);
+            v.pos = Vec2::new(18.0 + d.x * cos - d.y * sin, 14.0 + d.x * sin + d.y * cos);
+        }
+        let list = DisplayList::from_cmds(&[turned]);
+        let mut s = Raster::default();
+        let (mut quads, mut rows) = (Vec::new(), Vec::new());
+        assert_eq!(
+            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), false),
+            Err(Refusal::Turned)
+        );
+        assert_eq!(
+            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), true),
+            Ok(())
+        );
+        assert_eq!(quads.len(), 2);
+        let mut covered = 0;
+        for q in &quads {
+            let a = q.affine.unwrap();
+            assert_eq!(a.rows.1 - a.rows.0, (q.py1 - q.py0).unsigned_abs());
+            assert!(q.texture.is_some());
+            for r in &rows[a.rows.0 as usize..a.rows.1 as usize] {
+                assert!(r.x0 >= q.px0 && r.x1 <= q.px1);
+                covered += (r.x1 - r.x0).max(0);
+            }
+        }
+        // the two triangles cover the image's 16 x 8 pixels, once
+        assert!((120..=136).contains(&covered), "{covered}");
     }
 
     #[test]
@@ -635,9 +789,16 @@ mod tests {
                 )
             })
             .collect();
-        let mut quads = Vec::new();
+        let (mut quads, mut rows) = (Vec::new(), Vec::new());
         assert_eq!(
-            translate(&DisplayList::from_cmds(&many), 64, 48, &mut s, &mut quads),
+            translate(
+                &DisplayList::from_cmds(&many),
+                64,
+                48,
+                &mut s,
+                (&mut quads, &mut rows),
+                false
+            ),
             Err(Refusal::TooMany)
         );
     }
@@ -657,9 +818,16 @@ mod tests {
         c.verts[1].tex.y = 2.0;
         c.verts[3].tex.y = 2.0;
         let mut s = Raster::default();
-        let mut quads = Vec::new();
+        let (mut quads, mut rows) = (Vec::new(), Vec::new());
         assert_eq!(
-            translate(&DisplayList::from_cmds(&[c]), 64, 48, &mut s, &mut quads),
+            translate(
+                &DisplayList::from_cmds(&[c]),
+                64,
+                48,
+                &mut s,
+                (&mut quads, &mut rows),
+                false
+            ),
             Ok(())
         );
         let q = quads[0];
@@ -685,14 +853,15 @@ mod tests {
             va[0], va[0], va[1], va[2], va[3], va[3], vb[0], vb[0], vb[1], vb[2], vb[3], vb[3],
         ];
         let mut s = Raster::default();
-        let mut quads = Vec::new();
+        let (mut quads, mut rows) = (Vec::new(), Vec::new());
         assert_eq!(
             translate(
                 &DisplayList::from_cmds(&[strip]),
                 64,
                 48,
                 &mut s,
-                &mut quads
+                (&mut quads, &mut rows),
+                false
             ),
             Ok(())
         );
@@ -713,9 +882,16 @@ mod tests {
             c.verts[i].tex.x = 1008.0 / 2048.0;
         }
         let mut s = Raster::default();
-        let mut quads = Vec::new();
+        let (mut quads, mut rows) = (Vec::new(), Vec::new());
         assert_eq!(
-            translate(&DisplayList::from_cmds(&[c]), 64, 48, &mut s, &mut quads),
+            translate(
+                &DisplayList::from_cmds(&[c]),
+                64,
+                48,
+                &mut s,
+                (&mut quads, &mut rows),
+                false
+            ),
             Ok(())
         );
         let q = quads[0];

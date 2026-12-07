@@ -142,9 +142,15 @@ impl Affine {
         ok.then_some(this)
     }
 
+    /// The steps per pixel along a row, `FRAC` fraction bits (MiSTer's
+    /// rasterizer, [`super::raster_rows`]).
+    pub(super) fn step(&self) -> [i64; 2] {
+        self.step
+    }
+
     /// The coordinates at the center of pixel `(x, y)`, `FRAC` fraction
     /// bits.
-    fn start(&self, x: i32, y: i32) -> [i64; 2] {
+    pub(super) fn start(&self, x: i32, y: i32) -> [i64; 2] {
         let (x, y) = (f64::from(x) + 0.5, f64::from(y) + 0.5);
         [0, 1].map(|a| {
             let t = self.k[a] + self.gx[a] * x + self.gy[a] * y;

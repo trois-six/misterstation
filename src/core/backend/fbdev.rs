@@ -1306,6 +1306,11 @@ mod device {
             self.half.is_some() && self.flip.is_some() && compositor::raster_ready()
         }
 
+        /// The core's AFFINE op ([`compositor::raster_turned`]).
+        fn raster_turned(&mut self) -> bool {
+            compositor::raster_turned()
+        }
+
         fn raster_lookup(
             &mut self,
             key: crate::core::renderer::raster::RasterKey,
