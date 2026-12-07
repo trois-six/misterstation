@@ -204,10 +204,10 @@ fn store(c: &Compositor, st: &mut State) -> Store {
     }
     let s = c.mem.status();
     let p = &mut st.page;
-    p.maybe_ddr3 = s.version & 0xFFFF >= abi::MINOR_DDR3_LAYERS;
+    p.maybe_ddr3 = abi::has_minor(s.version, abi::MINOR_DDR3_LAYERS);
     let busy = p.upload.is_some() || p.slots[0].written.is_some() || p.placement.is_some();
     if p.maybe_ddr3 && s.state & abi::ST_DDR3_CLEARED != 0 && !busy {
-        p.xrgb = s.version & 0xFFFF >= abi::MINOR_BILINEAR;
+        p.xrgb = abi::has_minor(s.version, abi::MINOR_BILINEAR);
         log::info!(
             "MiSTer compositor: camera pages in the cores' DDR3 ({SLOTS} of them, {})",
             if p.xrgb {

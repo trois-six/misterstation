@@ -340,7 +340,7 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
         return false;
     }
     let version = status_word(c, RS_VERSION);
-    if status_word(c, 0) != RS_MAGIC || version >> 16 != 1 || version & 0xFFFF < MINOR_RASTER {
+    if status_word(c, 0) != RS_MAGIC || !abi::has_minor(version, MINOR_RASTER) {
         log::info!("MiSTer compositor: no rasterizer in this core");
         st.raster.ready = Some(false);
         return false;

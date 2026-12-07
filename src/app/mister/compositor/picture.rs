@@ -284,7 +284,7 @@ fn possible(c: &Compositor, st: &mut State) -> bool {
     if !st.pics.possible {
         let s = c.mem.status();
         st.pics.possible =
-            s.version & 0xFFFF >= abi::MINOR_LAYER2 && s.state & abi::ST_DDR3_CLEARED != 0;
+            abi::has_minor(s.version, abi::MINOR_LAYER2) && s.state & abi::ST_DDR3_CLEARED != 0;
         if st.pics.possible {
             log::info!(
                 "MiSTer compositor: two picture layers (ABI 1.7), {SLOTS} pictures in the cores' DDR3"

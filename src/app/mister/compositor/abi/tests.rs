@@ -300,9 +300,26 @@ fn status_block_fields() {
     assert_eq!((s.frame, s.applied_seq, s.state), (1234, 42, 0x26));
     assert_eq!((s.out_w, s.out_h, s.lfb_w, s.lfb_h), (1920, 1080, 960, 540));
     assert!(!Status::from_words(&[0; 9]).is_valid());
-    let mut old = w;
-    old[1] = 0x0002_0000;
-    assert!(!Status::from_words(&old).is_valid());
+    // the 2.0 core (no sprite layer) is valid, a major 3 is not
+    let mut two = w;
+    two[1] = 0x0002_0000;
+    assert!(Status::from_words(&two).is_valid());
+    let mut next = w;
+    next[1] = 0x0003_0000;
+    assert!(!Status::from_words(&next).is_valid());
+}
+
+#[test]
+fn a_2_0_core_has_every_feature_but_the_sprites() {
+    for minor in [MINOR_DDR3_LAYERS, MINOR_BILINEAR, MINOR_LAYER2, 8] {
+        assert!(has_minor(0x0002_0000, minor));
+        assert!(has_minor(0x0001_0008, minor));
+        assert!(!has_minor(0x0001_0003, minor));
+    }
+    assert!(!has_minor(0x0002_0000, MINOR_SPRITES));
+    assert!(has_sprites(0x0001_0006) && has_sprites(0x0001_0008));
+    assert!(!has_sprites(0x0001_0005) && !has_sprites(0x0002_0000));
+    assert!(!has_minor(0x0003_0000, MINOR_DDR3_LAYERS));
 }
 
 #[test]

@@ -197,7 +197,7 @@ fn ready(c: &Compositor, st: &mut State) -> bool {
         return r;
     }
     let s = c.mem.status();
-    if s.version & 0xFFFF < abi::MINOR_SPRITES {
+    if !abi::has_sprites(s.version) {
         st.sprites.ready = Some(false);
         return false;
     }

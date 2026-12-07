@@ -378,6 +378,31 @@ pub const MINOR_SPRITES: u32 = 6;
 /// The minor version from which the table may describe layer 2, the
 /// background's twin right over it ([`FLAG_LAYER2`], ABI 1.7).
 pub const MINOR_LAYER2: u32 = 7;
+/// The core's major version 2 (its status, from the rasterizer's phase
+/// P4): the features of 1.8 (layers in the cores' DDR3, the bilinear
+/// background, layer 2, the rasterizer) without 1.6's sprite layer, which
+/// the rasterizer supersedes; it takes the same table (major 1, the
+/// sprite words ignored).
+pub const MAJOR_NO_SPRITES: u32 = 2;
+
+/// Whether a core of status version `version` has the feature of minor
+/// version `minor` of ABI 1 (`MINOR_*`): from that minor on in major 1,
+/// always in major 2, but the sprite layer ([`has_sprites`]).
+#[must_use]
+pub fn has_minor(version: u32, minor: u32) -> bool {
+    match version >> 16 {
+        1 => version & 0xFFFF >= minor,
+        MAJOR_NO_SPRITES => minor != MINOR_SPRITES,
+        _ => false,
+    }
+}
+
+/// Whether a core of status version `version` has the sprite layer (ABI
+/// 1.6 and 1.7, 1.8-draft; not 2.0).
+#[must_use]
+pub fn has_sprites(version: u32) -> bool {
+    version >> 16 == 1 && version & 0xFFFF >= MINOR_SPRITES
+}
 
 // limits
 /// The HDMI mode's active size.
@@ -685,11 +710,12 @@ impl Status {
         }
     }
 
-    /// The magic and a major version 1: a status block of this ABI (which
-    /// may be a stale one, left in DDR by a core that is no longer
-    /// loaded).
+    /// The magic and a major version 1 or 2 ([`MAJOR_NO_SPRITES`]): a
+    /// status block of this ABI (which may be a stale one, left in DDR by
+    /// a core that is no longer loaded).
     pub fn is_valid(&self) -> bool {
-        self.magic == STAT_MAGIC && self.version >> 16 == VERSION >> 16
+        self.magic == STAT_MAGIC
+            && (self.version >> 16 == VERSION >> 16 || self.version >> 16 == MAJOR_NO_SPRITES)
     }
 }
 
