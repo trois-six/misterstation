@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T15:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:30:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -4471,11 +4471,9 @@ are exact, bit for bit.
 * **The copies are the mip levels.** The same chain as a full-size
   frame's (`Texture::mip_for`, `downsample`: the premultiplied 2x2
   average), built by the prepare pass of a half-size frame that draws
-  the image by the rule (`motion_mips::want`), from the motion's second
-  half-size frame on (`motion_mips::hold`: the first one draws from the
-  texels as before, so a motion of a single large change builds none,
-  as the alpha runs are built by the second frame drawing a texture),
-  read by the bands without a borrow, as the levels are. A frame that
+  the image by the rule (`motion_mips::want`), in a long motion only
+  (see "Long motions only" below), read by the bands without a borrow,
+  as the levels are. A frame that
   built or dropped a copy is repainted whole (`take_changed` in
   `half_frame`): an image left from an earlier frame is never drawn
   from its texels in one part of the half-size frame and from its copy
@@ -4489,6 +4487,43 @@ are exact, bit for bit.
   texels, as before. The frame that ends a motion builds the levels its
   own footprints need, as any full-size frame: the same texels, so the
   same pixels.
+* **Long motions only** (2026-12-07). A copy is paid by the frames that
+  read it. The first version built the copies from the motion's second
+  half-size frame on, which a carousel tapped once also reaches: on the
+  DE10-Nano art-book-next's tapped step built its arts' copies in that
+  frame (about 80 ms of building, 52 -> 131 ms), then read them in the
+  three or four frames left before the motion ended and freed them
+  (about 20 ms saved): 13 % more work per tap (measurements below). The
+  copies are now built only by a half-size frame (`motion_mips::builds`)
+  that is not the motion's first (as before: a motion of a single large
+  change builds none), of a motion that has lasted
+  `motion_mips::BUILD_AFTER`, 0.6 s, and that repaints most of the screen
+  (half of it or more, the motion's `ENTER`: not the end of an ease-out,
+  nor a band moving over still images); the others hold
+  (`motion_mips::hold`) and draw from the texels, as before. 0.6 s: past
+  one step of ES's animations (the carousel's 500 ms slide, the views'
+  slide) with the frames that end it, and past a held key's first repeat
+  (500 ms, the lists' and the carousel's scroll tiers); on the board the
+  last frame repainting most of the screen of a tapped carousel came at
+  most 0.41 s after the motion's start (art-book-next and NeoGeo, 24
+  taps), while a held carousel's frames repaint the whole screen from
+  then on. Decided from the motion alone (its age, its frames' area),
+  never from a view or a theme; the motion's start is taken from the
+  system clock (`motion_mips::now`, one `clock_gettime` per half-size
+  frame). Test builds run their motions on a clock of their own
+  (`motion_mips::set_clock`); without one every motion is a long one, so
+  that the pixel tests and the benches drawing a motion's frames in a few
+  milliseconds still build the copies from the second half-size frame.
+  Tests `half_size_copies_are_built_by_long_motions_only`,
+  `a_tapped_motion_builds_no_copy_and_a_held_one_does` (a tap's half-size
+  frames, the clock at 66 ms a frame, build none and are bit for bit
+  those drawn without copies; held on, the copy is built by the first
+  frame past 0.6 s and read), `small_frames_of_a_long_motion_build_no_copy`.
+  Alternatives left: a build budget per frame (the tap would still pay
+  the build it never amortizes), building on the second render thread
+  (both threads draw the half-size frames' bands; the work is the same),
+  keeping the copies after the motion (memory held at rest, and the first
+  tap still pays).
 * **Alpha runs of the copies.** A copy of a texture that is not opaque
   is built with its own alpha runs (`MipLevel::runs`, `AlphaRuns` of its
   texels, at most a sixteenth of its bytes, counted with it), which the
@@ -4603,13 +4638,65 @@ are exact, bit for bit.
   on every theme (art-book-next 58-59 / 67-68 MB, NeoGeo 70 / 80, carbon
   45-46 / 53-55, Hypermax 150-159 / 170-172), the copies being freed when
   the motion ends.
-* **To measure on the DE10-Nano** (the board was switched off before
-  these): the build of this commit against main (both passes, the themes
-  above, to confirm the last rename changed nothing), a tapped carousel
-  (one slide per key, where each motion builds its copies again on its
-  second half-size frame and repaints that frame whole: the work of
-  that frame against the others), and `VmHWM` during a long held
-  carousel through many systems (the 8.3 MB bound reached).
+* **On the DE10-Nano, 2026-12-07** (`perf-stats` builds, the 1.6 menu
+  core, CPU only: `mip-main` is main before the copies, `mip-d` main
+  9435fe2f with them built from the second half-size frame, `mip-e` the
+  long motions' rule). The held carousel of the harness (pass 1, work
+  p50 in ms, `mip-main` of 2026-12-06 -> `mip-d` -> `mip-e`):
+  art-book-next 39.9 -> 37.0 -> 34.5, NeoGeo 36.5 -> 30.3 -> 29.4,
+  carbon 22.4 -> 21.9 -> 22.0 (loops 24.3 -> 21.4 -> 20.3), carbon-2021
+  23.2 -> 21.8 -> 22.2 (loops 23.3 -> 20.0 -> 18.2), knulli, ARTFLIX,
+  carbon-batocera and Hypermax within their spread; `VmHWM` within 2 MB
+  of main's. Held 20 s (the same session, the three builds in turn):
+
+  | Theme | build | fps | work p50 | worst frames (ms) | `VmRSS` / `VmHWM` (MB) |
+  |---|---|---|---|---|---|
+  | art-book-next | mip-main | 17.3 | 36.4 | 142, 136, 98 | 58 / 69 |
+  | art-book-next | mip-d | 19.2 | 31.5 | 192, 153, 148 | 59 / 68 |
+  | art-book-next | mip-e | 20.0 | 30.7 | 170, 154, 140 | 59 / 68 |
+  | carbon | mip-main | 30.0 | 23.1 | 179, 108, 76 | 43 / 52 |
+  | carbon | mip-d | 30.1 | 21.3 | 192, 111, 56 | 46 / 53 |
+  | carbon | mip-e | 30.0 | 20.4 | 172, 109, 67 | 46 / 55 |
+
+  (An earlier session: art-book-next 16.0 -> 19.5 fps, 38.4 -> 32.7 ms;
+  carbon 21.6 -> 28.1 fps, mip-main -> mip-d.) A carousel tapped 12
+  times (one step per key, each motion run to its end; per motion, the
+  work of its frames summed, its worst frame, its second half-size
+  frame; medians of the 12; two rounds of the three builds in turn, then
+  the morning's round of mip-main and mip-d):
+
+  | Theme | build | work per motion | worst frame | second half-size frame | `VmHWM` (MB) |
+  |---|---|---|---|---|---|
+  | art-book-next | mip-main | 709, 679 (699) | 163, 162 (162) | 56, 55 (52) | 69, 69 (69) |
+  | art-book-next | mip-d | 792, 781 (798) | 220, 190 (186) | 220, 173 (143) | 70, 71 (75) |
+  | art-book-next | mip-e | 694, 703 | 146, 158 | 58, 52 | 71, 71 |
+  | NeoGeo | mip-main | 1063, 1080 (1018) | 275, 257 (287) | 49, 48 (24) | 80, 81 (80) |
+  | NeoGeo | mip-d | 966, 1066 (1025) | 273, 257 (291) | 44, 87 (63) | 82, 86 (85) |
+  | NeoGeo | mip-e | 982, 1060 | 266, 281 | 36, 56 | 83, 85 |
+
+  art-book-next's tapped steps are back to main's (the copies built from
+  the second half-size frame cost +80 to +120 ms in that frame, +12 % a
+  motion); NeoGeo's taps have one or two half-size frames and stay
+  within their spread (its run's `VmHWM` comes from the whole run, the
+  list and menus included). The "frame 7" seen slower with mip-d in the
+  medians by frame index was not a copy built again: the motion's late
+  whole repaint (a large change after its ease-out, in main too) falls
+  on another index when the build frame delays the frames after it; by
+  motion, it took 63 ms with main and 53 with the copies (no sign of a
+  copy dropped and built again within a motion).
+* **Instruction counts of a tap** (insn guard key `half/art-book tap`,
+  `bench_half_art_book_tap`: art-book-next's carousel tapped once, ES's
+  500 ms slide at 15 frames per second, the motion clock 66 ms a frame,
+  every frame of the motion counted as one): 87,046,682 ARMv7
+  instructions with the long motions' rule, 87,223,688 with the copies
+  built from the second half-size frame (`BENCH_COPIES=long`),
+  87,012,980 without copies (`BENCH_COPIES=0`). In instructions the
+  build is about paid back by the copies' cheaper frames; the board's
+  build is slower than its count (it reads 13.7 MB of texels and writes
+  3.4 MB of copies in one frame, memory-bound on the Cortex-A9), which
+  only the board measures. The other half-size benches are unchanged
+  (`half/art-book slide` 4,031,426, its motion a long one: tests and
+  benches without a clock).
 
 ## Desktop window
 

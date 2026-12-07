@@ -843,7 +843,8 @@ fn opaque_texture(seed: u32) -> TextureRef {
 /// The owner's decision of 2026-12-05 (`motion_mips`): a half-size frame
 /// samples a `GL_LINEAR` image drawn at its size at 1080p (two texels per
 /// half-size pixel) from a 2x2-averaged copy of its texture (its mip
-/// level 1, built by the motion's second half-size frame, then read),
+/// level 1, built by the motion's second half-size frame, then read: a
+/// long motion, the test having no clock),
 /// with the nearest texel; the copy goes with the motion, and the frame that ends
 /// it is exact. (Before, the review's F4: no level built, the bilinear
 /// filter on the base level.)
