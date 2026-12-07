@@ -4,7 +4,7 @@ title: "Theme cost sweep: where the software renderer's time goes, across all th
 description: "Host measurement of the software renderer's pixel loops on 25 themes (the theme sweep's 24 plus the owner's NeoGeo) at 1920x1080, per screen and per loop kind, the drawing patterns behind the top kinds, and the levers ranked by their reach across themes."
 tags: [performance, software-renderer, themes, ranking, de10-nano, fpga]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T21:55:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T15:10:00Z }
 sources:
   - { id: sweep, resource: ../es-reference.md, title: "Reference ES build and the theme sweep (tools/theme-sweep)" }
   - { id: perf, resource: ./performance-baseline.md, title: "Performance baseline: the perf-stats harness" }
@@ -240,7 +240,11 @@ Host shares; board milliseconds are the host numbers times about 8
    minimal, canvas, cyber, switch, Hypermax, NeoGeo, ckau-book most);
    little for carbon-batocera, knulli, art-book-next, pixel-metadata,
    retrorama, whose carousel art is upscaled. Memory: a quarter of each
-   texture, bounded by `MaxVRAM`.
+   texture, bounded by `MaxVRAM`. **Done** (2026-12-05, the owner's decision
+   in [decisions](decisions.md), "Quality while the screen moves"; see
+   the [backend notes](../porting/backend-native.md), "Half-size copies
+   of minified images"): the threshold is 1.8 texels per pixel along
+   both axes, and art-book-next's arts (1.82 each way) qualify.
 3. **The FPGA rasterizer for half-size motion frames.** It takes the
    carousel and every half-size motion[^raster]: the carousel is 35 % of
    the summed per-frame cost and the most frequent frame. What stays on

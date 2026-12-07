@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-06T15:10:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3055,8 +3055,10 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   pass, bands and key pass): the deepest level already built up to the
   one wanted, the base level when none is, filtered bilinearly (an image
   drawn at its 1080p size gives each half-size pixel the 2x2 average of
-  the texels under it, test `half_size_frames_build_no_mip_level`).
-  Motion frames so add nothing to the textures' memory. Rotated quads
+  the texels under it). Motion frames so added nothing to the textures'
+  memory; since 2026-12-05 an image read at 1.8 texels per pixel or more
+  takes a half-size copy of its texture for the motion instead (below,
+  "Half-size copies of minified images"). Rotated quads
   and triangles keep their own filter (nearest, unless Batocera's
   `linear`). The video key's alpha is computed on the halved frame the
   same way. After the first half-size frame, only the halved dirty
@@ -3297,10 +3299,11 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   `simd::copy_to_device`; solid translucent rectangles use
   `simd::over_const`.
 
-  Not done: prebuilt mip levels for footprints of two and more (a
+  Not done then: prebuilt mip levels for footprints of two and more (a
   half-size frame builds none, and a level costs a third of the texture
   under `MaxVRAM` and box-filters where `GL_LINEAR` of the base level
-  does not). What is left: the tiled carbon fiber's box runs (about 65 K
+  does not; done for the motion's frames on 2026-12-05 by the owner's
+  decision, "Half-size copies of minified images"). What is left: the tiled carbon fiber's box runs (about 65 K
   runs of 16 pixels a half-size frame, 100 instructions around each: the
   first run of a pixel row copied along the row instead), the translucent
   overlays' blend passes, the 6.2 M-instruction byte loop of the first
@@ -4407,6 +4410,206 @@ accepted by the owner**, milder than P1080-6's.
   the board what it costs in instructions); a vertical carousel at
   1920x540; a Sinden border with a frame halved along the columns;
   `mstctl verify` on a Q1 table.
+
+### Half-size copies of minified images (2026-12-05)
+
+**Owner's decision of 2026-12-05** ([decisions](../research/decisions.md),
+"Quality while the screen moves", which it extends; generic, never per
+theme). A cross-theme sweep ([theme cost sweep](../research/theme-cost-sweep.md))
+found 61 % of the carousel's pixel-loop time
+in art a 960x540 frame reads at 1.8 texels per pixel or more: an image
+drawn at its size or smaller at 1080p is read at two texels per pixel or
+more by a half-size frame, four texel reads and a filter per pixel (the
+bilinear filter, or the box filter on texel corners), 40 to 100 ns a
+pixel on the DE10-Nano where the `GL_LINEAR` loop's windows overflow.
+Code: `src/core/renderer/software/motion_mips.rs` (the rule, the
+bound, the copies held), `with_quad` and `with_sampler` (`software.rs`),
+the levels' bookkeeping on `Texture` (`renderer/mod.rs`), the motion's
+end (`half.rs`). **A deviation from ES's pixels while the screen moves,
+accepted by the owner**; still frames and the frame that ends a motion
+are exact, bit for bit.
+
+* **The rule.** In a half-size frame of a motion (960x540, or Q1's
+  960x1080 and 1920x540: `Target::built_mips`), an axis-aligned image of
+  an RGBA texture sampled with `GL_LINEAR` that is read at 1.8 texels
+  per pixel or more **along both axes** (the image's own texels, as the
+  mip levels count them) samples a 2x2-averaged copy of its texture with
+  the nearest texel: its mip level 1, or from four texels per pixel
+  along both axes the deeper level of the smaller footprint (no axis
+  drawn from fewer than 0.9 texels per pixel). One read per pixel
+  instead of four and a filter; the box filter and the kept box averages
+  are left to the quads that do not take a copy (Q1's frames, images
+  below the threshold, a copy past the bound). Both axes: in a frame
+  halved along one axis, an image drawn at its size is read at two
+  texels per pixel along that axis and one along the other, and keeps
+  the 2x1 box filter (a copy would halve the resolution Q1 keeps). An
+  image at its size on whole pixels starting on an odd pixel (counted
+  from the half-size frame's origin: the logos of NeoGeo's vertical
+  carousel at x = 21) samples the base level on the corners of the
+  pairs `2k - 1`, `2k`: the copy is read on the edges between its
+  texels, where each row's or column's float coordinate could pick the
+  texel on either side (rows read twice or skipped); such a quad is read
+  a quarter of a texel further on along that axis
+  (`motion_mips::on_edges`): every pixel takes the texel after the edge,
+  the image drawn one 1080p pixel off while it moves, as the nearest
+  texel is up to half a texel off anywhere (test
+  `a_copy_read_on_its_texel_edges_takes_the_texel_after_them`). On an
+  even pixel, the copy's texels are the pairs the box filter averaged,
+  read at their centers. Turned quads and triangles keep their path (they sample the levels
+  built up to theirs, as before). Tests
+  `half_size_frames_sample_a_half_size_copy_for_the_motion` (the pixels
+  are the copy's texels at the sample points),
+  `half_size_copies_are_for_images_minified_by_1_8_or_more`.
+* **The threshold: 1.8, from the footprint.** Between 1.8 and 2 texels
+  per pixel the copy is drawn at 0.9 to 1 texel per pixel, magnified by
+  at most 11 % (a column or row in nine drawn twice); below 1.8 the copy
+  would lose more than a tenth of the image's resolution. art-book-next
+  qualifies: its system arts (454x1080) are drawn about 500x1188 at
+  1080p (`logoSize` 1.1, the screen's height times 1.1), 1.82 texels per
+  half-size pixel each way (the bench's 502-pixel strips: 1.81 across, 2
+  down).
+* **The copies are the mip levels.** The same chain as a full-size
+  frame's (`Texture::mip_for`, `downsample`: the premultiplied 2x2
+  average), built by the prepare pass of a half-size frame that draws
+  the image by the rule (`motion_mips::want`), from the motion's second
+  half-size frame on (`motion_mips::hold`: the first one draws from the
+  texels as before, so a motion of a single large change builds none,
+  as the alpha runs are built by the second frame drawing a texture),
+  read by the bands without a borrow, as the levels are. A frame that
+  built or dropped a copy is repainted whole (`take_changed` in
+  `half_frame`): an image left from an earlier frame is never drawn
+  from its texels in one part of the half-size frame and from its copy
+  in another. The texture keeps the number of levels
+  built and, of them, those a full-size frame sampled
+  (`Texture::mip_count`): a full-size frame that samples a level built
+  for the motion keeps it as its own (a full-size frame would have built
+  the same texels); the others are dropped when the motion ends
+  (`motion_mips::free`, from `motion_frame`'s end of the motion,
+  `Texture::drop_motion_mips`); a texture updated drops them with its
+  texels, as before. The frame that ends a motion builds the levels its
+  own footprints need, as any full-size frame: the same texels, so the
+  same pixels.
+* **Alpha runs of the copies.** A copy of a texture that is not opaque
+  is built with its own alpha runs (`MipLevel::runs`, `AlphaRuns` of its
+  texels, at most a sixteenth of its bytes, counted with it), which the
+  span loops and the nearest rows read as they read a base level's
+  (`alpha_runs`, `level_runs`): a full-screen overlay's transparent
+  middle (carbon-batocera's `backfade.png`, Hypermax-Plus-PixN's
+  overlays) is skipped as the kept box averages skipped it.
+* **Bounded, counted against `MaxVRAM`.** The copies are counted with
+  the texture's memory (`Texture::mem_usage`, which `MaxVRAM` limits) and
+  the textures' total. At most `motion_mips::MAX_BYTES` (8.3 MB: four
+  960x540 copies of 1920x1080 images) at a time: a copy that would go
+  past it first drops the copies the frame does not sample, the least
+  recently sampled first (a held carousel's systems that left the
+  screen); when the frame's own copies fill it, the image is drawn from
+  its texels as before (test `half_size_copies_are_bounded`).
+* **Building faster.** `downsample` divided each channel of each texel
+  of a level by the four texels' alpha sum: three divisions a texel,
+  which the Cortex-A9 has no instruction for (a call of about 50
+  cycles). It now multiplies by a table of 1,021 reciprocals
+  (`div_alpha`, exact for every sum: test
+  `alpha_sums_divide_by_their_reciprocal_exactly`), averages four texels
+  of one alpha (opaque, transparent, any) two channels at a time
+  (`even_average`: the premultiplied average is then the straight one,
+  `even_blocks_average_as_the_premultiplied_texels`), and reads the rows
+  by pairs of texels without clamping each index. Full-size frames'
+  levels are built faster too, with the same texels.
+* **For the FPGA's rasterizer** ([study](../research/mister-fpga-rasterizer.md)).
+  A copy is a plain `0xAARRGGBB` (RGBA8888) texture of half the texture's
+  size (`MipLevel`), built once and never written while it lives; its
+  identity is the texture's id (`Texture::id`), its version and the
+  level: what a rasterizer uploading the half-size frames' textures can
+  key its uploads on, at a quarter of the bytes of the full texture.
+* **Free when unused.** A branch per quad drawn (`built_mips`, false
+  outside half-size frames); in a half-size frame a few comparisons per
+  quad, and the prepare pass's look-up in the list of textures holding
+  copies (a few dozen at most). Nothing allocated before a half-size
+  frame takes a copy; the list is dropped with the copies.
+* **Alpha runs blended from the texel row.** Measuring the copies
+  showed the span loops' alpha-runs path gathering each pixel row's
+  spans into a row buffer even for an image drawn at its size and
+  untinted, whose texels lie in order in the texel row (the copies of
+  overlays at one texel per pixel, and every such image of a full-size
+  frame): the spans are now copied or blended from the texel row itself,
+  the same pixels with a copy less per pixel (`rect_spans`).
+* **Instruction counts** (insn guard, ARMv7 under qemu-arm, both
+  builds counted on the same machine: main 3ffc8983 and this change;
+  the half-size benches draw the motion's frames as the guard's
+  baseline describes, some counting the motion's first frames, where the
+  copies are built and the frame that builds them is repainted whole):
+
+  | Bench | main | copies |
+  |---|---|---|
+  | `half/art-book slide` | 8,631,506 | 4,030,106 (-53 %) |
+  | `half/knulli slide` | 7,826,293 | 5,863,999 (-25 %) |
+  | `half/knulli slide, layer` | 5,352,960 | 3,410,456 (-36 %) |
+  | `half/hypermax` | 20,917,839 | 19,427,690 (-7 %) |
+  | `half/batocera static` | 10,173,921 | 9,726,608 (-4 %) |
+  | `half/batocera static, layer` | 3,273,896 | 2,824,174 (-14 %) |
+  | `half/batocera slide` | 17,735,683 | 17,504,337 (-1 %) |
+  | `half/batocera slide, layer` | 13,112,279 | 12,875,902 (-2 %) |
+  | `half/carbon slide` (its first frames counted) | 19,027,701 | 19,059,271 |
+  | `half/carbon slide, layer` | 9,410,744 | 9,431,939 |
+  | `half/carbon slide, margin` | 19,008,716 | 19,039,248 |
+  | `half/carousel` (the motion's first frame) | 6,643,107 | 6,668,453 |
+  | `motion/batocera native` (the runs blended from the row) | 64,039,015 | 56,731,882 (-11 %) |
+  | `motion/batocera nearest` | 61,784,411 | 54,585,641 (-12 %) |
+  | `mip/1080p level` (new: building a level) | 126,955,524 | 35,281,698 (-72 %) |
+  | `spans/game list` | 10,988,569 | 11,032,320 (+0.4 %) |
+  | `spans/batocera game list` | 25,274,800 | 25,169,588 |
+  | `static_frame` | 495,506 | 498,991 (+0.7 %) |
+
+  The other benches (`spans/*`, `motion/*` at Q1, `sprites/*`,
+  `menu/carbon`, `knulli/row`, `triangles`) are within 0.7 %. The first
+  version, which built the copies by the motion's first half-size frame,
+  counted `half/carousel` at 39.0 M (the level of its 1920x1080 image
+  built in the frame counted): hence the copies from the second frame
+  on; and before the runs were blended from the row, the copies of
+  still overlays at one texel per pixel cost more than the kept box
+  averages they replaced (`half/batocera slide` +9 %, `half/hypermax`
+  +7 %).
+* **On the DE10-Nano** (2026-12-06, `perf-stats` builds of main 3ffc8983
+  and of this change before its last rename, the 1.6 menu core, the
+  Sinden border shown, the held carousel of the 2026-11-21 harness, the
+  last 1.3 s of the hold, two passes each; NeoGeo's vertical carousel
+  held with Down). Pixel loops p50 and work p50 (ms), main -> copies:
+
+  | Theme | loops, pass 1 | loops, pass 2 | work, pass 1 | work, pass 2 |
+  |---|---|---|---|---|
+  | art-book-next | 59.8 -> 45.6 | 54.9 -> 49.9 | 39.9 -> 33.9 | 39.4 -> 38.4 |
+  | NeoGeo | 53.2 -> 40.6 | 51.4 -> 40.8 | 36.5 -> 31.8 | 35.0 -> 28.5 |
+  | carbon | 24.3 -> 19.0 | 23.5 -> 19.3 | 22.4 -> 20.6 | 22.9 -> 21.0 |
+  | carbon-2021 | 23.3 -> 19.4 | 23.3 -> 19.5 | 23.2 -> 21.4 | 21.8 -> 21.6 |
+  | knulli | 18.5 -> 18.3 | 18.1 -> 15.1 | 21.2 -> 20.4 | 20.2 -> 20.2 |
+  | Alekfull-ARTFLIX | 14.4 -> 11.0 | 12.4 -> 10.1 | 20.8 -> 15.7 | 17.0 -> 16.3 |
+  | carbon-batocera | 111.8 -> 99.9 | 108.1 -> 109.9 | 66.6 -> 64.6 | 68.3 -> 70.3 |
+  | Hypermax-Plus-PixN | 106.0 -> 124.4 | 131.9 -> 92.2 | 70.9 -> 80.5 | 83.9 -> 56.3 |
+
+  The frame rates stay where the pacing puts them (art-book-next 17 to
+  20 fps, NeoGeo 16 to 18, the carbons and knulli 25 to 32, ARTFLIX 23
+  to 24, carbon-batocera 11, Hypermax 11 to 13): the gain is work, 4 to
+  13 ms a frame where the copies apply. NeoGeo's logos (887x187 and
+  888x256 drawn at their size on an odd pixel) and art-book-next's arts
+  are the copies' case; NeoGeo's remaining cost is its 1080x608
+  background, read at 1.13 texels per half-size pixel with `GL_LINEAR`
+  (below the threshold: 30 to 45 ms of its loops, the next lever there).
+  ARTFLIX draws no half-size frame in this harness (its motion goes to
+  the camera pages); its small gain is the runs blended from the row.
+  carbon-batocera's cost is its two 1280x720 pictures upscaled (below the
+  threshold), Hypermax's its turned quads (triangles keep their path):
+  both within their pass-to-pass spread (Hypermax's rung differs from run
+  to run). `VmRSS` / `VmHWM` at the end of the run: within 2 MB of main's
+  on every theme (art-book-next 58-59 / 67-68 MB, NeoGeo 70 / 80, carbon
+  45-46 / 53-55, Hypermax 150-159 / 170-172), the copies being freed when
+  the motion ends.
+* **To measure on the DE10-Nano** (the board was switched off before
+  these): the build of this commit against main (both passes, the themes
+  above, to confirm the last rename changed nothing), a tapped carousel
+  (one slide per key, where each motion builds its copies again on its
+  second half-size frame and repaints that frame whole: the work of
+  that frame against the others), and `VmHWM` during a long held
+  carousel through many systems (the 8.3 MB bound reached).
 
 ## Desktop window
 
