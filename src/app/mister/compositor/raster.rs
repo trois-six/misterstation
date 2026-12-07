@@ -25,6 +25,11 @@
 //!   the status waited for (the core draws a half-size frame in 5 to
 //!   20 ms; the main thread sleeps meanwhile). The frame goes into the UI
 //!   page the core does not show; the caller shows it.
+//! * **Rate cap** ([`pace`]): while the core scans a full-size page out
+//!   (a motion's first frame, drawn while the still frame before it is
+//!   shown: a 1080p page reads 498 MB/s), the control block caps the
+//!   rasterizer's DDR rate, so that the scanout never underruns; the
+//!   half-size pages of the next frames leave it uncapped.
 //!
 //! Free when unused: nothing is mapped, probed or written before the first
 //! motion frame on a core that has the rasterizer.
@@ -32,7 +37,7 @@
 use std::sync::atomic::{Ordering, fence};
 use std::time::{Duration, Instant};
 
-use super::{Compositor, State, abi, current, lock};
+use super::{Compositor, PageSize, State, abi, current, lock};
 use crate::core::renderer::raster::{
     RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterTexels, RasterTexture,
 };
@@ -46,6 +51,15 @@ const RC_MAGIC: u32 = 0x5254_534D;
 const RS_MAGIC: u32 = 0x5352_534D;
 /// The control block's words.
 const RC_WORDS: usize = 16;
+/// Its flags: bits 15:8 the rate cap.
+const RC_FLAGS_WORD: usize = 7;
+/// The rate cap while a full-size page is scanned out: on each port the
+/// rasterizer moves at most 4 / n beats a clock, 4,267 / n MB/s (the core's
+/// own pacing is 5: 853 MB/s); measured on the DE10-Nano (P2, the
+/// research's section 10).
+const FULL_PAGE_PACE: u32 = 12;
+// (a cap below the core's own 853 MB/s, in the flags' 8 bits)
+const _: () = assert!(FULL_PAGE_PACE > 5 && FULL_PAGE_PACE <= 0xFF);
 const RC_MAGIC_WORD: usize = 15;
 /// The status's words: magic, version, seq, state.
 const RS_VERSION: usize = 0x04;
@@ -178,8 +192,37 @@ fn wait(c: &Compositor, seq: u32, timeout: Duration) -> Option<u32> {
     }
 }
 
+/// The control block's flags of a frame drawn while the core shows
+/// `shown`: the rate cap while it scans a full-size page out (see the
+/// module docs), none under a half-size one.
+fn pace(shown: PageSize) -> u32 {
+    match shown {
+        PageSize::Full => full_page_pace() << 8,
+        PageSize::Half(_) => 0,
+    }
+}
+
+/// [`FULL_PAGE_PACE`]; in `perf-stats` builds,
+/// `MISTERSTATION_PERF_RASTER_PACE=n` sets another (0: none), for the
+/// board's measurements.
+fn full_page_pace() -> u32 {
+    #[cfg(feature = "perf-stats")]
+    {
+        static PACE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+        *PACE.get_or_init(|| {
+            std::env::var("MISTERSTATION_PERF_RASTER_PACE")
+                .ok()
+                .and_then(|v| v.parse::<u32>().ok())
+                .map_or(FULL_PAGE_PACE, |n| n.min(0xFF))
+        })
+    }
+    #[cfg(not(feature = "perf-stats"))]
+    FULL_PAGE_PACE
+}
+
 /// The control block of a frame: list `list` of `count` quads, into the
-/// area `w` x `h` at `target` (`stride` bytes a row) from `clear`.
+/// area `w` x `h` at `target` (`stride` bytes a row) from `clear`, with
+/// `flags`.
 #[allow(clippy::too_many_arguments)]
 fn control(
     seq: u32,
@@ -190,6 +233,7 @@ fn control(
     w: u32,
     h: u32,
     clear: u32,
+    flags: u32,
 ) -> [u32; RC_WORDS] {
     let mut c = [0u32; RC_WORDS];
     c[0] = seq;
@@ -199,6 +243,7 @@ fn control(
     c[4] = stride & 0xFFFF;
     c[5] = 0;
     c[6] = (w & 0xFFFF) | h << 16;
+    c[RC_FLAGS_WORD] = flags;
     c[8] = clear;
     c[RC_MAGIC_WORD] = RC_MAGIC;
     c
@@ -297,7 +342,7 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
     let seq = status_word(c, RS_SEQ).wrapping_add(1);
     kick(
         c,
-        &control(seq, ARENA_ADDR, 0, ARENA_ADDR + SCRATCH_OFF, 8, 2, 1, 0),
+        &control(seq, ARENA_ADDR, 0, ARENA_ADDR + SCRATCH_OFF, 8, 2, 1, 0, 0),
     );
     let ok = wait(c, seq, PROBE_TIMEOUT).is_some_and(|s| s & ST_REFUSED == 0);
     st.raster.seq = seq;
@@ -409,6 +454,9 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
     ) else {
         return false;
     };
+    // (what the core scans out while it draws: the page the last table
+    // shows, this frame's is shown after it)
+    let flags = pace(st.ui_size);
     let rs = &mut st.raster;
     let Some(map) = mapping(&c, rs.room) else {
         return false;
@@ -438,6 +486,7 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
             w,
             h,
             frame.clear,
+            flags,
         ),
     );
     let Some(state) = wait(&c, seq, DRAW_TIMEOUT) else {
@@ -508,13 +557,34 @@ mod tests {
 
     #[test]
     fn control_block_layout_is_the_cores() {
-        let c = control(7, 0x3600_0000, 3, 0x2200_0000, 7680, 960, 540, 0xFF00_0000);
+        let c = control(
+            7,
+            0x3600_0000,
+            3,
+            0x2200_0000,
+            7680,
+            960,
+            540,
+            0xFF00_0000,
+            0x1000,
+        );
         assert_eq!(c[0], 7);
         assert_eq!(c[2], 3);
         assert_eq!(c[4], 7680);
         assert_eq!(c[6], 0x021C_03C0);
+        // flags at 0x1C: the rate cap in bits 15:8 (MST_RC_PACE)
+        assert_eq!(c[7], 0x1000);
         assert_eq!(c[8], 0xFF00_0000);
         assert_eq!(c[15], 0x5254_534D);
+    }
+
+    #[test]
+    fn the_rate_is_capped_under_a_full_size_page_only() {
+        assert_eq!(pace(PageSize::Full), full_page_pace() << 8);
+        assert_eq!(
+            pace(PageSize::Half(crate::core::renderer::HalfPlace::default())),
+            0
+        );
     }
 
     #[test]
