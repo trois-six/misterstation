@@ -4,7 +4,7 @@ title: "A textured-quad rasterizer in the MiSTer's FPGA"
 description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype."
 tags: [research, mister, fpga, rasterizer, gpu, renderer, bandwidth, de10-nano, compositor, abi, exactness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T11:00:00Z }
 sources:
   - { id: m4k, resource: "https://github.com/the-parts-bin/m4k-system/tree/670ce957efb521dcc629829756a063d25cea0bad", title: "m4k-system (Apache-2.0): README and rtl/raster.v, a Tang Nano 4K rasterizer (edge and span steppers, bilinear, blending, double line buffers)" }
   - { id: layers, resource: mister-fpga-layered-composition.md, title: "A layered composition in the MiSTer's FPGA (the census of 24 themes, per-scanline budgets, the CPU's price of FPGA reads, the Voodoo FPGA and blitter arguments)" }
@@ -23,12 +23,17 @@ sources:
   - { id: sysmem, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/sys/sysmem.sv", title: "MiSTerStation menu core: sys/sysmem.sv (the f2sdram ports; ram2 has write signals the core does not use)" }
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/shmem.cpp", title: "Main_MiSTer shmem.cpp and video.cpp (/dev/mem mappings of 0x20000000 - 0x3FFFFFFF, FB_ADDR)" }
   - { id: cv, resource: "https://www.intel.com/content/www/us/en/docs/programmable/683375/", title: "Intel Cyclone V device handbook (M10K blocks, variable-precision DSP blocks: three 9x9 multipliers per block)" }
+  - { id: p0, resource: "https://github.com/trois-six/misterstation-menu/blob/raster-p0/docs/rasterizer.md", title: "MiSTerStation menu core, branch raster-p0: the rasterizer prototype (ABI 1.8-draft, the build, its seeds' timing, the board's measurements; private repository)" }
+  - { id: p1, resource: "board campaign notes of 2026-12-07 (not published: runs p1-off, p1-rast, p1-dbg, p1-probe on the DE10-Nano)", title: "Board frame logs of MiSTerStation's motion frames with and without the rasterizer (8 themes, one binary, MISTERSTATION_PERF_RASTER=off)" }
+  - { id: fpga-notes-p1, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes: the rasterizer's motion frames (P1)" }
 ---
 
 # A textured-quad rasterizer in the MiSTer's FPGA
 
 > Part of the [research notes](index.md). Status: feasibility study
-> (owner's request of 2026-12-05); no RTL written. It follows the
+> (owner's request of 2026-12-05), then the prototype P0 built and
+> measured (section 8) and MiSTerStation's motion frames drawn by it, P1
+> (section 9). It follows the
 > [layered composition study](mister-fpga-layered-composition.md)[^layers],
 > which composes views at scanout and set a rendering GPU aside, and the
 > [background layer study](mister-fpga-background-layer.md)[^bgl], whose
@@ -641,14 +646,14 @@ DE10-Nano with synthetic command lists[^p0].
 
 ## What was built
 
-* **The ABI, 1.7-draft** (`model/mst_raster.h`, the core's
+* **The ABI, 1.8-draft** (`model/mst_raster.h`, the core's
   `docs/rasterizer.md`): the control block at `0x21800400` and the
   status at `0x21800180` (section 4's drafts, with a magic, a clear colour
   and counters), the 64-byte quad descriptor of section 4 for P0's subset:
   solid or textured (ARGB8888, texels read as opaque on request), nearest
   or bilinear from 16.16 steppers, a `0xRRGGBBAA` tint, source-over with
-  or without the kept alpha, or copy; up to 128 quads a frame, an area up
-  to 1,024 pixels wide. Frames and quads outside the regions or the
+  or without the kept alpha, or copy; up to 256 quads a frame (128 in
+  the build measured on 2026-12-05), an area up to 1,024 pixels wide. Frames and quads outside the regions or the
   rules are refused (state word), never drawn.
 * **The RTL** (`rtl/mst/mst_raster.sv`, `mst_rast_pix.sv`,
   `mst_rast_fetch.sv`, `mst_rast_arb.sv`): bands of 16 rows in two band
@@ -690,8 +695,25 @@ DE10-Nano build, Quartus 17.0.2, 4 processors (the core's
 | DSP blocks | 93 (83 %) | 93 | **0** | 0 | 0 |
 
 The rasterizer is section 3's estimate (3,700 ALMs, 160 to 180 M10K)
-without its 8 to 9 DSP blocks; with layer 2 (about 56 M10K) the core
-would hold about 511 of 553 RAM blocks (92 %). Timing: TIMING_PLACEHOLDER
+without its 8 to 9 DSP blocks. With layer 2 merged (ABI 1.7) and 256
+quads: 21,882 ALMs (52 %), **510 of 553 RAM blocks (92 %)**, 110 of 112
+DSP blocks (layer 2's), the rasterizer 4,292 ALMs and 182 M10K, its
+arbiters 376 ALMs, the two port register stages 134 ALMs.
+
+Timing (`clk_mem`, 133.33 MHz; the other clocks meet with margin): the
+build measured on 2026-12-05 missed by 0.088 ns (total -0.363 ns) on
+the control's quad checks, since split in stages. Merged with layer 2,
+the first build missed by 0.2 to 0.6 ns depending on the seed, on the
+ports: the arbiters' FIFOs of bursts and the compositor's fetchers
+behind the port's busy and read data, which layer 2 already had at the
+limit (it met timing at seed 3 only, +0.047 ns). Each f2sdram port got
+a register stage (`mst_port_reg`: busy and read data a clock later,
+commands through a FIFO of two), the arbiters their head bursts and
+pacer registered, and three of layer 2's files their routing
+registered without a clock more; then **every clock met at fitter seed
+3** (`clk_mem` +0.041 ns, `CLK_VIDEO` +1.092 ns, holds, recovery and
+pulse widths met), the margin of layer 2's own build. The core's
+`docs/rasterizer.md`, section 6, has every build and seed[^p0].
 
 ## Measured
 
@@ -706,7 +728,7 @@ a worst case P1 does not reach):
 | >= 100 Mpx/s on blended bilinear quads | **132.2 Mpx/s** (four blended bilinear 960x540 layers at a sub-texel offset, 15.69 ms for 2.07 M layer-pixels; 132.3 bare, 131.4 under the 1080p page) | met |
 | carbon-batocera-like frame < 20 ms | **17.0 ms** with the half page (16.0 bare; 15.1 with the overlay's 2x2 level; 22.8 under the 1080p page) | met |
 | no scanout underrun | **0** with the half page, frames back to back for 8 s with the ARM copying memory meanwhile; under the 1080p page: 10 lines in 6 s of frames back to back, about 1,050 with the ARM's `memcpy` on top (the DDR3 saturated) | met for P1's frames |
-| timing closed | TIMING_CRIT | |
+| timing closed | the build measured here missed `clk_mem` by 0.088 ns; merged with layer 2, **met at seed 3** (+0.041 ns) after the ports' register stages | met (seed 3, as layer 2) |
 | bit-exact with the model | every frame (thousands), every scene and 8 random lists | met |
 
 * Minified images are bandwidth-bound: 2:1 (33 MB of texels a frame)
@@ -726,7 +748,113 @@ the model, and no DSP block is used. To keep in mind: the 1080p page
 under heavy load can underrun (a rate cap in the control block is the
 lever), and M10K are at 82 % before layer 2.
 
+# 9. Phase P1: MiSTerStation's motion frames (2026-12-07)
+
+Built on both branches `raster-p0` (MiSTerStation and the menu core);
+how MiSTerStation does it is in the
+[porting notes](../porting/mister-fpga.md) ("The rasterizer's motion
+frames")[^fpga-notes-p1]:
+
+* the frames a motion draws at half the size (960x540) are translated
+  into the core's quads (the pixel loops' own setup: clip, level,
+  steppers; one-axis gradients as textures of their colors; repeated
+  textures laid out; the glyph strips' linking triangles skipped; a
+  2,048-wide font atlas described from the columns a quad steps over),
+  drawn by the core into the page it does not show, then shown; a frame
+  it cannot take goes down the quality ladder as before;
+* textures in the cores' DDR3 from `0x36000000` (after layer 2's
+  picture slots), `MaxVRAM` at most (128 MiB), the least recently used
+  let go, uploaded through `/dev/mem` when a frame first needs them (16
+  MB a frame at most past the first texture);
+* the core is detected by its status (1.8 or later), the end of its
+  DDR3 clear and a probe frame: the 1.6 and 1.7 cores, the official menu
+  and a stale status never answer, the frames stay the CPU's; nothing is
+  mapped or probed before the first motion frame;
+* `perf-stats` builds: `MISTERSTATION_PERF_RASTER=off` keeps the frames
+  on the CPU (one binary for the A/B runs below).
+
+## Measured on the board
+
+DE10-Nano, 1920x1080 (no TV on the HDMI output, `video_mode=8`), a
+merged core of section 8 (`b1062f5`, seed 3, before its timing closed;
+the timing-clean `4f07381` then gave the same carousels on four themes:
+carbon 59.2 fps, carbon-2021 58.3, art-book-next 29.2, carbon-batocera
+18.0, and matched every P0 scene's CRC), the sweep's home and its
+input script (idle, carousel with Right held 2.4 s, menu, game list,
+list held, back), each theme once with the rasterizer and once with
+`MISTERSTATION_PERF_RASTER=off`, the same binary[^p1]. Carousel, the
+last 1.3 s of the hold, CPU -> rasterizer:
+
+| Theme | fps | work p50 ms (CPU + the core's draw) | the core's draw p50 ms | CPU cpu0 / cpu1 % | motion frames the core drew (debug run) | refused, first reason |
+|---|---|---|---|---|---|---|
+| carbon | 30.0 -> **60.0** | 22.2 -> 15.2 | 7.0 | 76 / 61 -> 56 / 19 | 177 of 183 | more than 256 quads (the transition into the game list) |
+| carbon-2021 | 30.0 -> **58.4** | 21.2 -> 15.2 | 7.2 | 79 / 68 -> 39 / 20 | 171 of 179 | more than 256 quads |
+| art-book-next | 15.6 -> **29.2** | 35.4 -> 32.6 | 20.4 | 74 / 64 -> 50 / 29 | 61 of 62 | a texture not uploaded yet |
+| carbon-batocera | 15.2 -> 17.7 | 38.5 -> 22.6 | 14.1 | 86 / 85 -> 69 / 60 | 42 of 62 | a gradient |
+| knulli | 30.1 -> 31.5 | 19.4 -> 20.9 | (CPU) | 77 / 53 -> 60 / 58 | 13 of 100 | a gradient, the video key |
+| NeoGeo | (no carousel motion) | | | | 20 of 23 | the video key |
+| Alekfull-ARTFLIX | 23.7 -> 25.3 | 15.5 -> 16.5 | (CPU) | | 0 of 348 | turned quads, more than 256 quads, the video key |
+| Hypermax-Plus-PixN | 12.8 -> 13.6 | 61.5 -> 63.8 | (CPU) | | 0 of 2,490 | turned quads |
+
+* **Where the core draws the frames, the carousel doubles**: carbon and
+  carbon-2021 at 60 fps (their frames in 7 ms), art-book-next at 29 fps
+  (its full-screen fills in 20 ms instead of the CPU's 40), with the
+  CPU at a third to a half of what it was. carbon-batocera gains less:
+  about 31 ms pass between two of its frames' tables (the loop's update,
+  9 ms of list and translation, 14 ms of the core's drawing, one after
+  the other: the main thread waits), just above what the frame pacing
+  takes for two refreshes with its 10 % margin, so it holds three (50
+  ms); the carousel's first frames upload the pictures (54 to 141 ms of
+  CPU each).
+* **Bit-exact**: the frames are the core's arithmetic, which the P0
+  bench and board checked against the software renderer's; no TV was
+  connected, so nothing was looked at.
+* **Unchanged** within the runs' noise: the game list, the menu, the
+  view transitions (full-size frames, the CPU's), the still screen's
+  CPU, memory (the textures are in the cores' DDR3, not in RAM). The
+  first frame of the menu, measured 2 to 3 times each way on carbon and
+  knulli, spreads over 210 to 460 ms either way (the harness's Python
+  takes about a core around each key). After a rasterized carousel the
+  core is idle (its counters still over a second) and the ARM's
+  `memcpy` unchanged.
+* **Underruns**: 0 in every CPU run; with the rasterizer a few lines in
+  3 of 16 runs (5 while carbon-2021 started, 2 in art-book-next, 11 in
+  carbon-batocera on the final core): a motion's first frame is drawn
+  while the 1080p page is still scanned out, P0's worst case (section
+  8), each a glitch of a few lines. To bring to zero: a cap of the
+  rasterizer's rate while a 1080p page is scanned out (the control
+  block's reserved flags, `mst_rast_arb`'s pacing).
+* **The ARM's memory** while the core draws back to back (the P0 tool,
+  half page): `memcpy` -41 % and -51 % on the merged cores against
+  -23 % on 2026-12-05's build; a motion frame leaves the CPU idle while
+  the core draws, but the second render thread, decoders and loaders
+  share the DDR3 meanwhile (the same cap is the lever).
+* **Uploads**: a motion's first frames upload its textures (up to 16 MB
+  a frame at 98 MB/s); carbon-batocera's worst carousel frame took 160
+  ms of work (208 ms between frames).
+
+## What the core does not take yet
+
+From the refusals above, by how many frames they keep on the CPU:
+
+1. **Turned quads** (Hypermax-Plus-PixN, Alekfull-ARTFLIX: all their
+   motion frames): the core's quads are axis-aligned; section 4's
+   descriptor has the 2D steppers, the RTL needs them and the edge tests.
+2. **Gradients across a texture** (carbon-batocera, knulli): an image
+   tinted by a horizontal or two-axis gradient needs a tint stepped per
+   pixel (the vertical ones are drawn as flat bands).
+3. **The video key** (knulli, NeoGeo, Alekfull-ARTFLIX): frames under
+   the video layer's transparent key.
+4. **More than 256 quads** (carbon's and carbon-2021's transition into
+   the game list, Alekfull-ARTFLIX).
+5. **Overlap**: building the next frame's list while the core draws
+   (carbon-batocera's 9 + 14 ms would fit two refreshes), and textures
+   uploaded while the screen rests rather than in a motion's first
+   frames.
+
 [^p0]: The rasterizer prototype P0
+[^p1]: Board frame logs of MiSTerStation's motion frames
+[^fpga-notes-p1]: MiSTer FPGA compositor porting notes: the rasterizer's motion frames
 [^m4k]: m4k-system
 [^layers]: A layered composition in the MiSTer's FPGA
 [^bgl]: A background layer composed by the MiSTer's FPGA

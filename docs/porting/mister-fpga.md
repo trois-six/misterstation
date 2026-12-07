@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T11:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -1449,6 +1449,14 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   before the first motion frame on a core that has it.
 * `perf-stats` builds: `MISTERSTATION_PERF_RASTER=off` keeps the frames on
   the CPU (the board's A/B runs with one binary).
+* **Measured** (2026-12-07, the merged core, 8 themes, the
+  [study's section 9](../research/mister-fpga-rasterizer.md)): the
+  carousel from 30 to 60 fps on carbon and carbon-2021, 15.6 to 29.2 on
+  art-book-next, 15.2 to 17.7 on carbon-batocera, the CPU at a third to
+  a half; the other themes' motions mostly refused (turned quads,
+  gradients across a texture, the video key, more than 256 quads) and
+  unchanged; the other screens unchanged; underruns: a few lines in 3
+  of 16 runs (a motion's first frame drawn under the 1080p page).
 
 ## Free when unused
 
