@@ -1136,11 +1136,15 @@ fn a_tapped_motion_builds_no_copy_and_a_held_one_does() {
     assert_eq!(built, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1]);
     let copy = tex.mip_for(2.0).expect("level 1");
     let last = frames.last().expect("a half-size frame");
+    let (hw, hh) = (
+        usize::try_from(W / 2).unwrap(),
+        usize::try_from(H / 2).unwrap(),
+    );
     let i = 13;
-    for hy in 0..H / 2 {
-        for hx in 0..W / 2 - i {
-            let want = copy.pixels[(hy * W / 2 + hx + i) as usize];
-            assert_eq!(last[(hy * W / 2 + hx) as usize], want, "{hx}, {hy}");
+    for hy in 0..hh {
+        for hx in 0..hw - i {
+            let want = copy.pixels[hy * hw + hx + i];
+            assert_eq!(last[hy * hw + hx], want, "{hx}, {hy}");
         }
     }
 }
