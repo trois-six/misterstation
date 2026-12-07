@@ -396,7 +396,10 @@ fn halved_frame(list: &DisplayList) -> Vec<u32> {
     halve(list, &mut halved, None, Halved::Both);
     let mut b = SoftwareBackend::new(W / 2, H / 2, Box::new(NoSurface));
     BUILT_MIPS_ONLY.set(true);
+    // (the motion's copies read, none built here)
+    motion_mips::hold(true);
     b.render_list(&halved, &DisplayList::new(), true);
+    motion_mips::hold(false);
     BUILT_MIPS_ONLY.set(false);
     b.frame().to_vec()
 }
@@ -816,34 +819,41 @@ fn the_halved_list_is_not_reallocated_per_frame() {
     assert_eq!(screen.shown.borrow().halves, 7);
 }
 
-/// The review's F4: a half-size frame builds no mip level (the textures'
-/// memory does not grow with the motion); a `GL_LINEAR` image drawn at
-/// its size at 1080p is sampled from its base level with the bilinear
-/// filter, each half-size pixel the average of the four 1080p pixels it
-/// stands for (to the filter's rounding).
+/// A random opaque `W` x `H` texture sampled with `GL_LINEAR`.
+fn opaque_texture(seed: u32) -> TextureRef {
+    let mut x = seed;
+    let data: Vec<u8> = (0..W * H * 4)
+        .map(|i| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            if i % 4 == 3 { 255 } else { x as u8 }
+        })
+        .collect();
+    Texture::new(
+        TextureType::Rgba,
+        true,
+        false,
+        W as u32,
+        H as u32,
+        Some(&data),
+    )
+}
+
+/// The owner's decision of 2026-12-05 (`motion_mips`): a half-size frame
+/// samples a `GL_LINEAR` image drawn at its size at 1080p (two texels per
+/// half-size pixel) from a 2x2-averaged copy of its texture (its mip
+/// level 1, built by the motion's second half-size frame, then read),
+/// with the nearest texel; the copy goes with the motion, and the frame that ends
+/// it is exact. (Before, the review's F4: no level built, the bilinear
+/// filter on the base level.)
 #[test]
-fn half_size_frames_build_no_mip_level() {
+#[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
+fn half_size_frames_sample_a_half_size_copy_for_the_motion() {
     let screen = Screen::new(true, true);
     let mut b = backend(&screen);
-    let tex = {
-        let mut x = 0x1234_5678u32;
-        let data: Vec<u8> = (0..W * H * 4)
-            .map(|i| {
-                x ^= x << 13;
-                x ^= x >> 17;
-                x ^= x << 5;
-                if i % 4 == 3 { 255 } else { x as u8 }
-            })
-            .collect();
-        Texture::new(
-            TextureType::Rgba,
-            true,
-            false,
-            W as u32,
-            H as u32,
-            Some(&data),
-        )
-    };
+    let tex = opaque_texture(0x1234_5678);
+    let base = tex.mem_usage();
     let image = |shift: f32| {
         DisplayList::from_cmds(&[
             solid(0.0, 0.0, W as f32, H as f32, 0x0000_00FF, SCREEN),
@@ -862,33 +872,181 @@ fn half_size_frames_build_no_mip_level() {
     for i in 0..6 {
         let shift = -2.0 * i as f32;
         play(&mut b, &mut prev, [image(shift)]);
-        assert!(tex.mips.borrow().is_empty(), "frame {i}: a mip level built");
-        if i == 0 {
+        if i < 2 {
+            // (a full-size frame, then the motion's first frame, drawn
+            // from the texels: no level)
+            assert_eq!(tex.mips_built(), 0);
             continue;
         }
+        assert_eq!(tex.mips_built(), 1, "frame {i}");
+        let copy = tex.mip_for(2.0).expect("level 1");
+        assert_eq!(tex.mem_usage(), base + base / 4);
         assert!(screen.shown.borrow().half_on_display);
-        let full = crate::core::renderer::software::rasterize(&image(shift), W, H);
+        // half-size pixel `hx` samples the 1080p point `2hx + 1`: texel
+        // `hx - shift / 2` of the copy, at its center
         let half = &screen.shown.borrow().half;
-        let ch = |p: u32, s: u32| ((p >> s) & 0xFF) as i32;
         for hy in 0..H / 2 {
             for hx in 0..W / 2 - i {
-                let at = |x: i32, y: i32| full[(y * W + x) as usize];
-                let (x, y) = (2 * hx, 2 * hy);
-                let got = half[(hy * W / 2 + hx) as usize];
-                for s in [0, 8, 16] {
-                    let avg = (ch(at(x, y), s)
-                        + ch(at(x + 1, y), s)
-                        + ch(at(x, y + 1), s)
-                        + ch(at(x + 1, y + 1), s))
-                        / 4;
-                    assert!(
-                        (ch(got, s) - avg).abs() <= 2,
-                        "frame {i} pixel {hx}, {hy}: {got:08x} vs {avg} (channel {s})"
-                    );
-                }
+                let want = copy.pixels[(hy * W / 2 + hx + i) as usize];
+                assert_eq!(half[(hy * W / 2 + hx) as usize], want, "{i}: {hx}, {hy}");
             }
         }
     }
+    // the full-size frame the copy was taken by (`mip_for` above, as a
+    // full-size frame minifying the image) keeps it; a texture only the
+    // motion's frames sampled loses it when the motion ends
+    let other = opaque_texture(0x0BAD_CAFE);
+    let image = |shift: f32| {
+        DisplayList::from_cmds(&[quad(
+            shift,
+            0.0,
+            W as f32,
+            H as f32,
+            0xFFFF_FFFF,
+            SCREEN,
+            Some(&other),
+        )])
+    };
+    play(&mut b, &mut prev, (0..3).map(|i| image(-2.0 * i as f32)));
+    assert_eq!(other.mips_built(), 1);
+    assert_eq!(motion_mips::held(), other.mem_usage() / 5);
+    for _ in 0..=CALM {
+        play(&mut b, &mut prev, [image(-4.0)]);
+    }
+    assert!(!b.half_frames_shown().1);
+    assert_eq!(other.mips_built(), 0);
+    assert_eq!(motion_mips::held(), 0);
+    assert_eq!(tex.mips_built(), 1);
+    assert_eq!(
+        screen.shown.borrow().full,
+        crate::core::renderer::software::rasterize(&image(-4.0), W, H)
+    );
+}
+
+/// An image at its size starting on odd pixels: its half-size pixels
+/// cover the pairs of texels `2k - 1`, `2k`, the edges between the
+/// copy's texels; every pixel takes the texel after the edge (texels
+/// `2k`, `2k + 1`), the same along a whole row and column, whatever the
+/// float rounding of each one's coordinate.
+#[test]
+#[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
+fn a_copy_read_on_its_texel_edges_takes_the_texel_after_them() {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let tex = opaque_texture(0x0DD0_0DD0);
+    let image = |x: f32| {
+        DisplayList::from_cmds(&[
+            solid(0.0, 0.0, W as f32, H as f32, 0x0000_00FF, SCREEN),
+            quad(x, 1.0, W as f32, H as f32, 0xFFFF_FFFF, SCREEN, Some(&tex)),
+        ])
+    };
+    let mut prev = DisplayList::new();
+    for i in 0..5 {
+        let x0 = 1 - 2 * i;
+        play(&mut b, &mut prev, [image(x0 as f32)]);
+        if i < 2 {
+            continue;
+        }
+        assert!(screen.shown.borrow().half_on_display);
+        let copy = tex.mip_for(2.0).expect("level 1");
+        let half = &screen.shown.borrow().half;
+        let (copy_w, copy_h) = (W / 2, H / 2);
+        for hy in 0..H / 2 - 1 {
+            for hx in 0..W / 2 + i - 1 {
+                // the 1080p sample point `2h + 1`: texel `2h + 1 - x0` of
+                // the image, an edge of the copy's texels
+                let (tx, ty) = ((2 * hx + 1 - x0) / 2, (2 * hy + 1 - 1) / 2);
+                if tx >= copy_w || ty >= copy_h {
+                    continue;
+                }
+                let want = copy.pixels[(ty * copy_w + tx) as usize];
+                assert_eq!(half[(hy * W / 2 + hx) as usize], want, "{i}: {hx}, {hy}");
+            }
+        }
+    }
+}
+
+/// Which quads of a half-size frame take a copy: at 1.8 texels per
+/// pixel or more along both axes, not below; not in a frame halved along
+/// one axis for an image drawn at its size (one texel per pixel along the
+/// other); not for a texture sampled with `GL_NEAREST`.
+#[test]
+#[allow(clippy::cast_precision_loss, clippy::cast_sign_loss)]
+fn half_size_copies_are_for_images_minified_by_1_8_or_more() {
+    use super::super::{Columns, Target, draw};
+    let mut cols = Columns::default();
+    let tex = opaque_texture(0x5EED_0001);
+    let nearest = Texture::new(TextureType::Rgba, false, false, 64, 48, None);
+    let mut copy_level = |tex: &TextureRef, [x, w, h]: [f32; 3], halved: Halved| {
+        let list = DisplayList::from_cmds(&[quad(x, 0.0, w, h, 0xFFFF_FFFF, SCREEN, Some(tex))]);
+        let mut halved_list = DisplayList::new();
+        halve(&list, &mut halved_list, None, halved);
+        BUILT_MIPS_ONLY.set(true);
+        prepare_frame(&halved_list, SCREEN, 1);
+        let mut px = vec![0u32; (W * H) as usize];
+        for (cmd, v) in halved_list.iter() {
+            draw(&mut Target::new(&mut px, W), cmd.clip, cmd, v, &mut cols);
+        }
+        BUILT_MIPS_ONLY.set(false);
+        let built = tex.mips_built();
+        motion_mips::free();
+        built
+    };
+    // 64 texels on 35.5 half-size pixels: 1.803
+    assert_eq!(copy_level(&tex, [0.0, 71.0, 53.0], Halved::Both), 1);
+    // 64 on 36: 1.78
+    assert_eq!(copy_level(&tex, [0.0, 72.0, 53.0], Halved::Both), 0);
+    assert_eq!(copy_level(&tex, [0.0, 71.0, 54.0], Halved::Both), 0);
+    // two texels per pixel across, one down
+    assert_eq!(copy_level(&tex, [0.0, 64.0, 48.0], Halved::Columns), 0);
+    // four per pixel across, two down: level 1, as the smaller picks it
+    assert_eq!(copy_level(&tex, [0.0, 32.0, 24.0], Halved::Columns), 1);
+    assert_eq!(copy_level(&tex, [0.0, 32.0, 24.0], Halved::Both), 2);
+    assert_eq!(copy_level(&nearest, [0.0, 32.0, 24.0], Halved::Both), 0);
+    // at its size on an odd pixel (the copy read on its texel edges) and
+    // on an even one (at its centers)
+    assert_eq!(copy_level(&tex, [1.0, 64.0, 48.0], Halved::Both), 1);
+    assert_eq!(copy_level(&tex, [2.0, 64.0, 48.0], Halved::Both), 1);
+    // scaled, wherever it is
+    assert_eq!(copy_level(&tex, [1.0, 60.0, 44.0], Halved::Both), 1);
+}
+
+/// The copies held stay within `motion_mips::MAX_BYTES`: a new one first
+/// drops the copies the frame does not sample, the least recently
+/// sampled first, and is not built when the frame's own fill the bound.
+#[test]
+fn half_size_copies_are_bounded() {
+    // 1024x1024 texels: 1 MB copies
+    let textures: Vec<TextureRef> = (0..12)
+        .map(|_| Texture::new(TextureType::Rgba, true, false, 1024, 1024, None))
+        .collect();
+    let copy = 512 * 512 * 4;
+    let per_bound = motion_mips::MAX_BYTES / copy;
+    let want = |i: usize, frame: u64| motion_mips::want(&textures[i], 1, frame);
+    // one a frame: the oldest go first
+    for (i, frame) in (0..textures.len()).zip(1..) {
+        want(i, frame);
+        assert!(motion_mips::held() <= motion_mips::MAX_BYTES);
+    }
+    let built: Vec<usize> = textures.iter().map(|t| t.mips_built()).collect();
+    let kept = built.iter().filter(|&&n| n == 1).count();
+    assert_eq!(kept, per_bound);
+    assert!(built[textures.len() - per_bound..].iter().all(|&n| n == 1));
+    // all in one frame: built until the bound, the rest drawn from their
+    // texels
+    motion_mips::free();
+    for frame in [100, 101] {
+        for t in &textures {
+            motion_mips::want(t, 1, frame);
+        }
+    }
+    let kept = textures.iter().filter(|t| t.mips_built() == 1).count();
+    assert_eq!(kept, per_bound);
+    // (the copies' texels, and their alpha runs: these are transparent)
+    let held = motion_mips::held();
+    assert!(held >= per_bound * copy && held <= motion_mips::MAX_BYTES);
+    assert_eq!(motion_mips::free(), held);
+    assert!(textures.iter().all(|t| t.mips_built() == 0));
 }
 
 /// The whole half-size frame of `list`, as a fresh backend shows it
@@ -1791,6 +1949,8 @@ const CARBON_CAMS: [i16; 8] = [3137, 3291, 3418, 3533, 3652, 3771, 3884, 3962];
 /// the bilinear filter. One band (each quad drawn once per frame).
 #[test]
 fn a_moving_carbon_carousel_takes_the_box_filter() {
+    // (the paths the motion's half-size copies replace)
+    motion_mips::set_off(true);
     let (w, h) = (1920, 1080);
     let textures = CarbonTextures::new();
     let screen = Screen::new(true, true);
@@ -1831,6 +1991,8 @@ fn a_moving_carbon_carousel_takes_the_box_filter() {
 #[test]
 fn a_moving_carbon_carousel_is_the_bilinear_filter_to_three_steps() {
     use super::super::{Columns, Target, draw, draw_quads, prepare};
+    // (the paths the motion's half-size copies replace)
+    motion_mips::set_off(true);
     let (w, h) = (960, 540);
     let textures = CarbonTextures::new();
     let screen = Rect::new(0, 0, w, h);
@@ -2708,6 +2870,8 @@ const ART_BOOK_CAMS: [i16; 7] = [137, 291, 418, 533, 652, 771, 884];
 /// compared and the largest difference of a channel.
 fn half_frames_against_bilinear(lists: &[DisplayList]) -> (u32, usize, u8) {
     use super::super::{Columns, Target, draw, draw_quads, linear, prepare};
+    // (the paths the motion's half-size copies replace)
+    motion_mips::set_off(true);
     let (w, h) = (960, 540);
     let screen = Rect::new(0, 0, w, h);
     let mut cols = Columns::default();

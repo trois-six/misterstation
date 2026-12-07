@@ -36,6 +36,7 @@ mod half;
 mod ladder;
 mod layer_cache;
 mod linear;
+mod motion_mips;
 pub mod page;
 mod simd;
 mod source_cache;
@@ -2339,8 +2340,9 @@ struct Target<'a> {
     /// Nothing is drawn: the mip levels the commands sample are built
     /// ([`prepare`]).
     prepare: bool,
-    /// A half-size frame (P1080-6, see `half`): no mip level is built;
-    /// the levels already built are sampled, the base level when none is
+    /// A half-size frame (P1080-6, see `half`): no mip level is built
+    /// but the motion's half-size copies ([`motion_mips`]); the levels
+    /// already built are sampled, the base level when none is
     /// ([`BUILT_MIPS_ONLY`]).
     built_mips: bool,
     /// Where turned images keep their sources from a frame to the next
@@ -2434,8 +2436,9 @@ thread_local! {
     /// ([`Texture::prepare_alpha_runs`](super::Texture::prepare_alpha_runs)).
     static PREPARE_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// The main thread draws a half-size frame (P1080-6, see `half`): the
-    /// targets made meanwhile build no mip level ([`Target::built_mips`]),
-    /// so motion frames add no memory to the textures.
+    /// targets made meanwhile build no mip level ([`Target::built_mips`])
+    /// but the half-size copies of [`motion_mips`], which go with the
+    /// motion.
     static BUILT_MIPS_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// The main thread draws a frame composed over the FPGA's background
     /// layer (`background`): the bands made meanwhile keep each pixel's
@@ -2828,14 +2831,16 @@ fn span(a: f32, b: f32, lo: i32, hi: i32) -> (i32, i32) {
 /// that the helper thread and the main thread draw from the same textures
 /// at once ([`RenderJob`]). With `built_mips` ([`Target::built_mips`]) no
 /// level is built, and the deepest level built so far up to the wanted
-/// one is sampled, the base level when none is.
+/// one is sampled, the base level when none is. `motion`, if not 0: the
+/// level of a half-size motion frame's copy ([`motion_mips`]), built by
+/// the `build` pass and sampled.
 // the textures read during a frame (see the unsafe policy, docs/ARCHITECTURE.md)
 #[allow(unsafe_code)]
 fn with_sampler(
     cmd: &ListCmd,
     texels_per_pixel: f32,
     build: bool,
-    built_mips: bool,
+    (built_mips, motion): (bool, usize),
     f: impl FnOnce(Option<&Sampler<'_>>),
 ) {
     let Some(tex) = &cmd.texture else {
@@ -2845,6 +2850,10 @@ fn with_sampler(
         return;
     };
     if build {
+        if motion > 0 {
+            motion_mips::want(tex, motion, PREPARE_FRAME.get());
+            return;
+        }
         if tex.mip_wanted(texels_per_pixel) == 0 {
             tex.prepare_alpha_runs(PREPARE_FRAME.get());
         }
@@ -2853,7 +2862,11 @@ fn with_sampler(
         }
         return;
     }
-    let wanted = tex.mip_wanted(texels_per_pixel);
+    let wanted = if motion > 0 {
+        motion
+    } else {
+        tex.mip_wanted(texels_per_pixel)
+    };
     if wanted > 0 {
         // SAFETY: no texture changes while a frame is drawn: the levels
         // were built by the `prepare` pass, and the texels and levels are
@@ -3260,17 +3273,44 @@ fn with_quad(
             && footprint > 1.0
             && footprint < 2.0
     };
-    // a half-size frame samples the levels already built, the base level
-    // when none is (P1080-6): minified with the bilinear filter, as GL's
+    // a half-size frame of a motion samples a half-size copy of an image
+    // it reads at 1.8 texels per pixel or more each way, with the nearest
+    // texel (the owner's decision of 2026-12-05, see `motion_mips`)
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "screen coordinates and texture sizes, far below 2^24"
+    )]
+    let motion = if built_mips {
+        cmd.texture.as_ref().and_then(|tex| {
+            // the texel coordinate of the quad's own first pixel center
+            // and the texels per pixel, in the texels held
+            let along = |a: f32, b: f32, t: f32, d: f32, n: u32| {
+                let first = span(a, b, i32::MIN, i32::MAX).0 as f32 + 0.5;
+                let n = n as f32;
+                ((t + (first - a) * d) * n, d * n)
+            };
+            let axes = [
+                along(x0, x1, q[0].tex.x, du_dx, tex.width()),
+                along(y0, y1, q[0].tex.y, dv_dy, tex.height()),
+            ];
+            motion_mips::level(tex, [du_dx * tw, dv_dy * th], axes, build)
+        })
+    } else {
+        None
+    };
+    // otherwise it samples the levels already built, the base level when
+    // none is (P1080-6): minified with the bilinear filter, as GL's
     // `GL_LINEAR` (between one and two texels per pixel of the level
     // sampled, a 2x2 average at the half-size frame's sample points)
-    let linear = linear
-        || (built_mips
-            && cmd
-                .texture
-                .as_ref()
-                .is_some_and(|tex| tex.mip_wanted(footprint) > 0));
-    with_sampler(cmd, footprint, build, built_mips, |sampler| {
+    let linear = motion.is_none()
+        && (linear
+            || (built_mips
+                && cmd
+                    .texture
+                    .as_ref()
+                    .is_some_and(|tex| tex.mip_wanted(footprint) > 0)));
+    let levels = (built_mips, motion.map_or(0, |(level, _)| level));
+    with_sampler(cmd, footprint, build, levels, |sampler| {
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let fx = 65536.0 * sw;
         let fy = 65536.0 * sh;
@@ -3282,6 +3322,15 @@ fn with_quad(
         let full_px0 = span(x0, x1, i32::MIN, i32::MAX).0;
         let u_start = math::to_i64((q[0].tex.x + (full_px0 as f32 + 0.5 - x0) * du_dx) * fx)
             + (i64::from(px0) - i64::from(full_px0)) * u_step;
+        // a motion's copy read on its texel edges: a quarter of a texel on
+        // (`motion_mips::on_edges`)
+        let (u_start, v0) = match motion {
+            Some((_, [across, down])) if across || down => (
+                u_start + if across { 0x4000 } else { 0 },
+                q[0].tex.y + if down { 0.25 / sh } else { 0.0 },
+            ),
+            _ => (u_start, q[0].tex.y),
+        };
         let quad = Quad {
             px0,
             px1,
@@ -3295,7 +3344,7 @@ fn with_quad(
             flat,
             u_start,
             u_step,
-            v0: q[0].tex.y,
+            v0,
             dv_dy,
             fy,
             linear,
@@ -3974,7 +4023,8 @@ fn uniform_texel(sm: &Sampler<'_>, p: &[u32], quad: &Quad) -> Option<u32> {
 }
 
 /// The alpha runs of `cmd`'s texture (`AlphaRuns`: built by the prepare
-/// pass, of a clamped texture's base level) when `sm` samples that level.
+/// pass, of a clamped texture's base level) when `sm` samples that level,
+/// or those of the level `sm` samples ([`level_runs`]).
 /// Inlined into each caller: called out of line from [`rect_spans`] and
 /// [`moving_quad`], it moved the span loops' code (2.6 % more ARMv7
 /// instructions on the insn guard's `spans/game list`).
@@ -3993,11 +4043,30 @@ fn alpha_runs<'a>(cmd: &'a ListCmd, sm: &Sampler<'_>) -> Option<&'a AlphaRuns> {
     cmd.texture.as_ref().and_then(|t| {
         let base = t.width() as i32 == sm.w && t.height() as i32 == sm.h;
         // SAFETY: as the texels and mip levels in `with_sampler`: the
-        // runs are built by the prepare pass and only dropped between
-        // frames (texture updates), on the main thread, drawing now.
-        base.then(|| unsafe { &*t.alpha_runs.as_ptr() }.as_ref())
-            .flatten()
+        // runs and levels are built by the prepare pass and only dropped
+        // between frames (texture updates, the end of a motion), on the
+        // main thread, drawing now.
+        let (runs, mips) = unsafe { (&*t.alpha_runs.as_ptr(), &*t.mips.as_ptr()) };
+        if base {
+            runs.as_ref()
+        } else {
+            level_runs(mips, sm)
+        }
     })
+}
+
+/// The alpha runs of the level of `mips` that `sm` samples, if it has
+/// them (a motion's half-size copy, see `motion_mips`). Out of line:
+/// [`alpha_runs`] is inlined into the span loops.
+#[cold]
+#[inline(never)]
+fn level_runs<'a>(
+    mips: &'a [std::rc::Rc<super::MipLevel>],
+    sm: &Sampler<'_>,
+) -> Option<&'a AlphaRuns> {
+    mips.iter()
+        .find(|m| m.width == sm.w.unsigned_abs() && m.height == sm.h.unsigned_abs())
+        .and_then(|m| m.runs.as_ref())
 }
 
 /// The specialized pixel loops of [`rect`]: flat-colored quads blended
@@ -6232,7 +6301,7 @@ mod tests {
             assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
             // (how often the solid path is taken)
             if is_rect(verts) && (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) {
-                with_sampler(cmd, 1.0, false, false, |sm| {
+                with_sampler(cmd, 1.0, false, (false, 0), |sm| {
                     let Some(sm) = sm else { return };
                     if let Texels::Rgba(p) = sm.texels
                         && p.iter().all(|&t| t == p[0])
@@ -9282,7 +9351,7 @@ mod allocations {
 
     /// Half-size motion frames (MiSTer's menu core) of two still
     /// full-screen overlays and an image over a moving background, their
-    /// 2x2 averages kept (`box_cache`) and read: no allocation once warm.
+    /// half-size copies (`motion_mips`) read: no allocation once warm.
     #[test]
     #[ignore = "process-wide counters: run alone"]
     fn half_size_frames_allocate_nothing() {
@@ -9369,8 +9438,9 @@ mod allocations {
         }
         assert_eq!(crate::core::perf_stats::heap().0, before);
         assert_eq!(backend.half_frames_shown(), (39, true));
-        let (_, kept, _, rows) = backend.box_cache().stats();
-        assert!(kept == 3 && rows > 0, "{kept} kept, {rows} rows read");
+        // the images take the motion's half-size copies (`motion_mips`):
+        // built by the first frames, read by the next ones
+        assert!(super::motion_mips::held() > 0);
         // the quality ladder's rungs (Q2 at the full size, Q1 halved along
         // the columns), an image moving: its flags and the larger buffer
         // made by the first frames, nothing after

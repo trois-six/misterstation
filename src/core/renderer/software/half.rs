@@ -17,13 +17,15 @@
 //!   1080p frame has it: a solid rectangle on whole pixels covers the
 //!   half-size pixels whose 1080p pixel (`2hx + 1`, `2hy + 1`) it covers.
 //!   Textures are sampled at their halved footprint (twice the texels per
-//!   pixel), without building a mip level: the deepest level already
-//!   built up to the one wanted, the base level when none is, with the
-//!   bilinear filter (at an image's 1080p size, the 2x2 average of the
-//!   texels under each half-size pixel). Motion frames so add no memory
-//!   to the textures (`MaxVRAM`), and none outlives the motion. These
-//!   frames are not ES's pixels (softer text and edges while they move):
-//!   a deviation the owner accepted for frames in motion only.
+//!   pixel): an image read at 1.8 texels per pixel or more along both
+//!   axes from a half-size copy of its texture with the nearest texel
+//!   (the owner's decision of 2026-12-05, [`super::motion_mips`]: made
+//!   when needed, freed when the motion ends, bounded, counted against
+//!   `MaxVRAM`); any other without building a mip level: the deepest
+//!   level already built up to the one wanted, the base level when none
+//!   is, with the bilinear filter. These frames are not ES's pixels
+//!   (softer text and edges while they move): a deviation the owner
+//!   accepted for frames in motion only.
 //! * **When.** [`Motion`]: from the second frame in a row whose dirty
 //!   area covers at least half the screen ([`ENTER`]). The motion ends
 //!   (the next frame is a normal 1080p repaint of the whole screen) when
@@ -76,7 +78,7 @@ use super::ladder::{Ladder, Rung};
 use super::{
     BUILT_MIPS_ONLY, Bands, Base, BoxCache, DirtyRects, DisplayList, FrameBorder, HalfPlace,
     Halved, ListCmd, Rect, RenderJob, SoftwareBackend, Surface, Swap, Vertex, area, band_rows,
-    diff_rects, key_alpha_into, layer_cache, parallel_pixels, prepare_frame,
+    diff_rects, key_alpha_into, layer_cache, motion_mips, parallel_pixels, prepare_frame,
 };
 use crate::core::math::Vec2;
 use crate::core::renderer::Backend as _;
@@ -199,6 +201,10 @@ pub(super) struct Motion {
     /// The 2x2 averages of the still images, kept while the motion lasts
     /// (empty when unused).
     boxes: BoxCache,
+    /// The motion's half-size frames so far (saturating): from the second
+    /// one on, they build the half-size copies of the images they minify
+    /// (`motion_mips::hold`).
+    halves: u32,
     /// Tests: half-size frames presented.
     #[cfg(test)]
     shown: u32,
@@ -631,6 +637,14 @@ impl SoftwareBackend {
         self.motion.active = false;
         self.motion.large = 0;
         self.motion.full_frame();
+        // the half-size copies of the motion's images go with it
+        let freed = motion_mips::free();
+        if freed > 0 {
+            log::debug!(
+                "Software renderer: {} KB of half-size image copies freed after the motion",
+                freed.div_ceil(1024)
+            );
+        }
         if std::mem::take(&mut self.motion.quality.degraded) {
             // (a streamed frame with nearest texels on display is not a
             // still frame either, even when nothing changes now)
@@ -657,6 +671,7 @@ impl SoftwareBackend {
         if started {
             q.ladder.start();
             q.axis = None;
+            self.motion.halves = 0;
         }
         let rung = q.ladder.rung();
         let frame = match rung {
@@ -827,7 +842,7 @@ impl SoftwareBackend {
             m.window = window;
             m.valid = false;
         }
-        let rects = half_rects(src, dirty, m.valid && !force, halved, whole, screen);
+        let mut rects = half_rects(src, dirty, m.valid && !force, halved, whole, screen);
         if rects.is_empty() {
             // nothing changed: the half-size frame on display stays
             self.last_swap = Swap::Unchanged;
@@ -835,11 +850,24 @@ impl SoftwareBackend {
         }
         halve(list, &mut m.halved, inside, halved);
         self.frames += 1;
-        // no mip level built by a half-size frame (its targets, made on
-        // this thread, read the flag; see `Target::built_mips`)
+        // no mip level built by a half-size frame but the motion's
+        // half-size copies, from its second half-size frame on (its
+        // targets, made on this thread, read the flag; see
+        // `Target::built_mips` and `motion_mips`)
         BUILT_MIPS_ONLY.set(true);
+        motion_mips::hold(m.halves == 0);
+        m.halves = m.halves.saturating_add(1);
+        motion_mips::take_changed();
         for &r in rects.rects() {
             prepare_frame(&m.halved, r, self.frames);
+        }
+        motion_mips::hold(false);
+        // a copy built or dropped: what the frame would not repaint was
+        // drawn from the image's other source, so all of it is repainted
+        if motion_mips::take_changed() && rects.rects() != [screen] {
+            rects = DirtyRects::default();
+            rects.add(screen);
+            prepare_frame(&m.halved, screen, self.frames);
         }
         // the still images' averages kept for the bands (computed here,
         // on this thread, when a texture repeats): 2x2 averages, for the

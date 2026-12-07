@@ -363,6 +363,8 @@ const ROWS: u64 = 120 + 66 + 67 + 55 + 65;
 
 #[test]
 fn kept_averages_draw_what_the_box_filter_draws() {
+    // (the box filter's quads, not the motion's half-size copies)
+    super::super::motion_mips::set_off(true);
     // one thread, the default bands
     let (bytes, kept, fills, reads) =
         compare(None, false, (super::super::band_rows(W / 2), u64::MAX));
@@ -379,6 +381,8 @@ fn kept_averages_draw_what_the_box_filter_draws() {
 
 #[test]
 fn kept_averages_draw_what_the_box_filter_draws_in_bands_on_two_threads() {
+    // (the box filter's quads, not the motion's half-size copies)
+    super::super::motion_mips::set_off(true);
     // bands of 7 rows, the helper thread drawing every repaint
     let (_, _, fills, reads) = compare(None, false, (7, 0));
     assert!(
@@ -389,6 +393,8 @@ fn kept_averages_draw_what_the_box_filter_draws_in_bands_on_two_threads() {
 
 #[test]
 fn kept_averages_draw_what_the_box_filter_draws_inside_a_border() {
+    // (the box filter's quads, not the motion's half-size copies)
+    super::super::motion_mips::set_off(true);
     // the inside of a 5-pixel border: every image samples pairs of the
     // other parity
     let (_, _, fills, reads) = compare(Some(5), false, (super::super::band_rows(W / 2), u64::MAX));
@@ -405,6 +411,8 @@ fn kept_averages_draw_what_the_box_filter_draws_inside_a_border() {
 /// in bands on two.
 #[test]
 fn nothing_is_kept_for_images_shrunk_inside_a_border() {
+    // (the box filter's quads, not the motion's half-size copies)
+    super::super::motion_mips::set_off(true);
     for t in [4, 5] {
         for bands in [(super::super::band_rows(W / 2), u64::MAX), (7, 0)] {
             let (bytes, kept, fills, reads) = compare(Some(t), true, bands);
@@ -441,6 +449,8 @@ fn still_images(n: u32) -> (Vec<TextureRef>, DisplayList) {
 /// [`KEEP_FRAMES`] frames are freed.
 #[test]
 fn averages_are_kept_once_repeated_within_the_cap_and_freed() {
+    // (the box filter's quads, not the motion's half-size copies)
+    super::super::motion_mips::set_off(true);
     let screen = Rect::new(0, 0, 480, 270);
     // each image's averages: 480x270, 518,400 bytes
     let each = 480 * 270 * 4;
@@ -473,6 +483,8 @@ fn averages_are_kept_once_repeated_within_the_cap_and_freed() {
 /// never kept.
 #[test]
 fn small_and_moving_images_are_not_kept() {
+    // (the box filter's quads, not the motion's half-size copies)
+    super::super::motion_mips::set_off(true);
     let screen = Rect::new(0, 0, 480, 270);
     let tex = image(7, (100, 80), false, &overlay_alpha);
     let small = DisplayList::from_cmds(&[quad(
@@ -510,6 +522,8 @@ fn small_and_moving_images_are_not_kept() {
 /// order, wherever the run starts and ends.
 #[test]
 fn transparent_spans_and_what_is_drawn() {
+    // (the box filter's quads, not the motion's half-size copies)
+    super::super::motion_mips::set_off(true);
     let mut state = 0x5EED_0001u32;
     for case in 0..2000 {
         state ^= state << 13;

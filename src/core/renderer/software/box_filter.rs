@@ -495,6 +495,8 @@ mod tests {
         let mut rng = Rng(0xB0C5_F117_E400_0001);
         let mut cols = Columns::default();
         BUILT_MIPS_ONLY.set(true);
+        // (the box filter's quads, not the motion's half-size copies)
+        super::super::motion_mips::set_off(true);
         let base: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
         let before = TAKEN.get();
         let rounds = 3000;

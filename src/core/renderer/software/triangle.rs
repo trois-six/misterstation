@@ -302,7 +302,7 @@ pub(super) fn general<const K: bool>(
         cmd,
         s.footprint,
         target.prepare,
-        target.built_mips,
+        (target.built_mips, 0),
         |sampler| {
             let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
             let inv = 1.0 / s.area;
@@ -380,7 +380,7 @@ pub(super) fn draw<const K: bool>(
     });
     #[cfg(test)]
     let cache = cache.filter(|_| !NO_AFFINE.get());
-    with_sampler(cmd, s.footprint, false, target.built_mips, |sampler| {
+    with_sampler(cmd, s.footprint, false, (target.built_mips, 0), |sampler| {
         let mut fill = None;
         if let (Some(cache), Some(sm)) = (cache, sampler) {
             match kept_sources::<K>(target, cache, &s, cmd, sm) {
@@ -495,7 +495,7 @@ pub(super) fn draws_exactly(clip: Rect, cmd: &ListCmd, t: [&Vertex; 3], built_mi
     };
     let bounds = RowBounds::new(&s);
     let mut exact = true;
-    with_sampler(cmd, s.footprint, false, built_mips, |sampler| {
+    with_sampler(cmd, s.footprint, false, (built_mips, 0), |sampler| {
         exact = affine_of(&s, bounds.as_ref(), sampler).is_none();
     });
     exact

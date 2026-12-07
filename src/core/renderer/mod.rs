@@ -154,6 +154,13 @@ pub struct Texture {
     /// Box-filtered half-size levels used by the software backend to
     /// minify without aliasing.
     mips: RefCell<Vec<Rc<MipLevel>>>,
+    /// The number of levels in `mips` and, of them, the first ones a
+    /// full-size frame sampled ([`mip_for`](Self::mip_for)), kept until
+    /// the texels change; the others were built for the half-size frames
+    /// of a motion ([`build_motion_mips`](Self::build_motion_mips)) and
+    /// go with it ([`drop_motion_mips`](Self::drop_motion_mips)). Read
+    /// while a frame is drawn, without borrowing `mips`.
+    mip_count: Cell<(usize, usize)>,
     /// The alpha of the texels' rows in runs, for the software renderer
     /// ([`prepare_alpha_runs`](Self::prepare_alpha_runs)); dropped with
     /// the mip levels when the texels change.
@@ -219,6 +226,17 @@ pub struct MipLevel {
     pub width: u32,
     pub height: u32,
     pub pixels: Vec<u32>,
+    /// The alpha of its rows in runs ([`AlphaRuns`]), for a level built
+    /// for a motion's half-size frames of a texture that is not opaque
+    /// ([`Texture::build_motion_mips`]); `None` otherwise.
+    pub runs: Option<AlphaRuns>,
+}
+
+impl MipLevel {
+    /// Bytes held: the texels and the runs.
+    fn bytes(&self) -> usize {
+        self.pixels.len() * 4 + self.runs.as_ref().map_or(0, AlphaRuns::bytes)
+    }
 }
 
 /// The alpha of an RGBA texture's rows as runs of texels (software
@@ -371,6 +389,7 @@ impl Texture {
             pixels: RefCell::new(pixels),
             version: Cell::new(0),
             mips: RefCell::new(Vec::new()),
+            mip_count: Cell::new((0, 0)),
             gpu: RefCell::new(None),
             opaque: Cell::new(opaque),
             full: Cell::new((width, height, 0)),
@@ -512,7 +531,7 @@ impl Texture {
     /// or not.
     pub fn mem_usage(&self) -> usize {
         let bpp = if self.kind == TextureType::Rgba { 4 } else { 1 };
-        let mips: usize = self.mips.borrow().iter().map(|m| m.pixels.len() * 4).sum();
+        let mips: usize = self.mips.borrow().iter().map(|m| m.bytes()).sum();
         let runs = self
             .alpha_runs
             .borrow()
@@ -596,6 +615,7 @@ impl Texture {
         *self.pixels.borrow_mut() = Pixels::empty(self.kind);
         // (none with a GPU backend; uncounted with the texels)
         self.mips.borrow_mut().clear();
+        self.mip_count.set((0, 0));
         self.released.set(true);
         TEXTURE_BYTES.fetch_sub(bytes, Ordering::Relaxed);
     }
@@ -845,6 +865,7 @@ impl Texture {
             pixels: RefCell::new(pixels),
             version: Cell::new(0),
             mips: RefCell::new(Vec::new()),
+            mip_count: Cell::new((0, 0)),
             gpu: RefCell::new(None),
             opaque: Cell::new(opaque),
             full: Cell::new((width, height, 0)),
@@ -900,11 +921,26 @@ impl Texture {
             return None;
         }
         let mut mips = self.mips.borrow_mut();
+        self.build_mips(&mut mips, wanted, false);
+        // (sampled by a full-size frame: no longer a motion's level)
+        let (built, kept) = self.mip_count.get();
+        self.mip_count.set((built, kept.max(built.min(wanted))));
+        // Bug fixed (MiSTerStation's own renderer): the deepest level built
+        // so far was returned, so an image drawn small once was then drawn
+        // blurred at larger sizes. The wanted level is returned, the
+        // smallest one when the chain ends before it.
+        mips.get(wanted - 1).or(mips.last()).cloned()
+    }
+
+    /// Builds the levels of `mips` (this texture's) up to `wanted`, or to
+    /// the end of the chain (1x1), counting them; with `runs`, the alpha
+    /// runs of each level built, unless the texture is opaque.
+    fn build_mips(&self, mips: &mut Vec<Rc<MipLevel>>, wanted: usize, runs: bool) {
         while mips.len() < wanted {
             let next = {
                 let pixels = self.pixels.borrow();
                 let Pixels::Rgba(base) = &*pixels else {
-                    return None;
+                    return;
                 };
                 let (sw, sh, src): (u32, u32, &[u32]) = match mips.last() {
                     Some(m) => (m.width, m.height, &m.pixels),
@@ -914,20 +950,92 @@ impl Texture {
                     break;
                 }
                 let (w, h) = ((sw / 2).max(1), (sh / 2).max(1));
+                let pixels = downsample(src, sw, sh, w, h);
+                let runs = (runs && !self.opaque.get())
+                    .then(|| AlphaRuns::build(&pixels, w as usize, h as usize))
+                    .flatten();
                 MipLevel {
                     width: w,
                     height: h,
-                    pixels: downsample(src, sw, sh, w, h),
+                    pixels,
+                    runs,
                 }
             };
-            TEXTURE_BYTES.fetch_add(next.pixels.len() * 4, Ordering::Relaxed);
+            TEXTURE_BYTES.fetch_add(next.bytes(), Ordering::Relaxed);
             mips.push(Rc::new(next));
         }
-        // Bug fixed (MiSTerStation's own renderer): the deepest level built
-        // so far was returned, so an image drawn small once was then drawn
-        // blurred at larger sizes. The wanted level is returned, the
-        // smallest one when the chain ends before it.
-        mips.get(wanted - 1).or(mips.last()).cloned()
+        let kept = self.mip_count.get().1;
+        self.mip_count.set((mips.len(), kept));
+    }
+
+    /// The level a half-size motion frame samples this texture at when an
+    /// image is drawn at `texels_per_pixel` (its image's texels, as
+    /// [`mip_for`](Self::mip_for), along its less minified axis; `None`:
+    /// not an RGBA texture sampled with `GL_LINEAR` that holds its
+    /// texels): level 1 below two texels per pixel, the level
+    /// [`mip_for`](Self::mip_for) samples from two on, of this texture's
+    /// own chain (0: the texels held are that level, `OptimizeVRAM`
+    /// reduced them).
+    pub(crate) fn motion_mip_wanted(&self, texels_per_pixel: f32) -> Option<usize> {
+        if !self.linear || self.kind != TextureType::Rgba || self.released.get() {
+            return None;
+        }
+        Some(self.mip_wanted(texels_per_pixel.max(2.0)))
+    }
+
+    /// The mip levels built: a half-size motion frame samples level `n`
+    /// only when this is `n` or more.
+    pub(crate) fn mips_built(&self) -> usize {
+        self.mip_count.get().0
+    }
+
+    /// Bytes the levels up to `level` not built yet would take.
+    pub(crate) fn mip_bytes_to(&self, level: usize) -> usize {
+        let (mut w, mut h) = (self.width, self.height);
+        let mut bytes = 0;
+        for l in 1..=level.min(12) {
+            if w <= 1 && h <= 1 {
+                break;
+            }
+            (w, h) = ((w / 2).max(1), (h / 2).max(1));
+            if l > self.mips_built() {
+                bytes += w as usize * h as usize * 4;
+            }
+        }
+        bytes
+    }
+
+    /// Builds the levels up to `level` for the half-size frames of a
+    /// motion (the owner's decision of 2026-12-05, see the software
+    /// renderer's `motion_mips`), with their alpha runs: counted with the
+    /// texture's memory (`MaxVRAM`) like any level, but only those a
+    /// full-size frame then samples stay after
+    /// [`drop_motion_mips`](Self::drop_motion_mips).
+    pub(crate) fn build_motion_mips(&self, level: usize) {
+        self.build_mips(&mut self.mips.borrow_mut(), level, true);
+    }
+
+    /// Bytes of the levels built for a motion
+    /// ([`build_motion_mips`](Self::build_motion_mips)) and not sampled
+    /// by a full-size frame since.
+    pub(crate) fn motion_mip_bytes(&self) -> usize {
+        let kept = self.mip_count.get().1;
+        self.mips.borrow()[kept.min(self.mips_built())..]
+            .iter()
+            .map(|m| m.bytes())
+            .sum()
+    }
+
+    /// Drops the levels [`motion_mip_bytes`](Self::motion_mip_bytes)
+    /// counts, uncounting them; returns their bytes.
+    pub(crate) fn drop_motion_mips(&self) -> usize {
+        let bytes = self.motion_mip_bytes();
+        let kept = self.mip_count.get().1;
+        let mut mips = self.mips.borrow_mut();
+        mips.truncate(kept);
+        self.mip_count.set((mips.len(), kept));
+        TEXTURE_BYTES.fetch_sub(bytes, Ordering::Relaxed);
+        bytes
     }
 
     /// The level of this texture's own chain [`mip_for`](Self::mip_for)
@@ -951,9 +1059,10 @@ impl Texture {
     /// Drops the mip levels (the texels changed), uncounting them.
     fn clear_mips(&self) {
         let mut mips = self.mips.borrow_mut();
-        let bytes: usize = mips.iter().map(|m| m.pixels.len() * 4).sum();
+        let bytes: usize = mips.iter().map(|m| m.bytes()).sum();
         TEXTURE_BYTES.fetch_sub(bytes, Ordering::Relaxed);
         mips.clear();
+        self.mip_count.set((0, 0));
         if let Some(runs) = self.alpha_runs.borrow_mut().take() {
             TEXTURE_BYTES.fetch_sub(runs.bytes(), Ordering::Relaxed);
         }
