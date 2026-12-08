@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::core::image_io::{self, MaxSizeInfo};
 use crate::core::math;
-use crate::core::renderer::{self, TextureRef, TextureType};
+use crate::core::renderer::{self, ArgbTexels, TextureRef, TextureType};
 use crate::core::resources::resource_manager;
 use crate::core::utils::{nanosvg, nanosvgrast};
 
@@ -60,15 +60,36 @@ enum RamPixels {
     /// with the same pixels; until then it counts as the raster ES holds
     /// (load status, memory accounting).
     PendingSvg(Box<nanosvg::Image>),
+    /// Not in ES (performance): a decoded image's pixels as the renderer's
+    /// texels, converted on the thread that decoded it (the loader
+    /// thread), so that the upload (`uploadAndBind`, on the main thread)
+    /// only hands them over. On the DE10-Nano, a 1920 x 1080 picture's
+    /// conversion and copy took 40 to 75 ms of the main thread in the
+    /// frame that first drew it.
+    Texels(ArgbTexels),
 }
 
 impl RamPixels {
-    /// The pixels; `None` for an SVG not rasterized yet.
+    /// An image's RGBA pixels `data` of `width` x `height`, held as the
+    /// renderer's texels.
+    fn texels(data: &[u8], width: usize, height: usize) -> Self {
+        // (sizes that do not fit a texture's: kept as bytes, the upload
+        // then fails as it would have)
+        match (u32::try_from(width), u32::try_from(height)) {
+            (Ok(w), Ok(h)) if width.checked_mul(height).is_some() => {
+                RamPixels::Texels(ArgbTexels::from_rgba(data, w, h))
+            }
+            _ => RamPixels::Owned(data.to_vec()),
+        }
+    }
+
+    /// The pixels as RGBA bytes; `None` for an SVG not rasterized yet or
+    /// texels made ahead.
     fn as_slice(&self) -> Option<&[u8]> {
         match self {
             RamPixels::Owned(pixels) => Some(pixels),
             RamPixels::Shared(raster) => Some(&raster.pixels),
-            RamPixels::PendingSvg(_) => None,
+            RamPixels::PendingSvg(_) | RamPixels::Texels(_) => None,
         }
     }
 }
@@ -339,8 +360,13 @@ impl TextureDataShared {
             if steps == 0 {
                 return self.init_from_rgba_vec(image_rgba, width, height);
             }
-            // reduced without holding the lock
+            // reduced and converted without holding the lock
             let reduced = reduce::reduce_rgba(&image_rgba, width, height, steps);
+            let reduced = RamPixels::texels(
+                &reduced,
+                reduce::reduced_side(width, steps),
+                reduce::reduced_side(height, steps),
+            );
             let mut inner = self.lock();
             if inner.data_rgba.is_some() || inner.uploaded {
                 return true;
@@ -351,7 +377,7 @@ impl TextureDataShared {
                 steps = now;
                 continue;
             }
-            inner.data_rgba = Some(RamPixels::Owned(reduced));
+            inner.data_rgba = Some(reduced);
             inner.width = width;
             inner.height = height;
             inner.reduction = steps;
@@ -359,15 +385,25 @@ impl TextureDataShared {
         }
     }
 
-    /// `initFromRGBA`, taking ownership of the pixels (ES copies them).
+    /// `initFromRGBA`, taking ownership of the pixels (ES copies them),
+    /// held as the renderer's texels (see [`RamPixels::Texels`]).
     pub fn init_from_rgba_vec(&self, data_rgba: Vec<u8>, width: usize, height: usize) -> bool {
         // If already initialised then don't read again
+        {
+            let inner = self.lock();
+            if inner.data_rgba.is_some() || inner.uploaded {
+                return true;
+            }
+        }
+        // (converted without holding the lock)
+        let texels = RamPixels::texels(&data_rgba, width, height);
+        drop(data_rgba);
         let mut inner = self.lock();
         if inner.data_rgba.is_some() || inner.uploaded {
             return true;
         }
 
-        inner.data_rgba = Some(RamPixels::Owned(data_rgba));
+        inner.data_rgba = Some(texels);
         inner.width = width;
         inner.height = height;
         inner.reduction = 0;
@@ -522,6 +558,7 @@ impl TextureDataShared {
         match inner.data_rgba.take()? {
             RamPixels::Owned(pixels) => Some(pixels),
             RamPixels::Shared(raster) => Some(raster.pixels.clone()),
+            RamPixels::Texels(texels) => Some(texels.to_rgba()),
             RamPixels::PendingSvg(_) => None,
         }
     }
@@ -628,9 +665,13 @@ impl TextureData {
 
         // Load it if necessary
         inner.rasterize_pending();
-        let Some(data) = inner.data_rgba.as_ref().and_then(RamPixels::as_slice) else {
+        if !inner
+            .data_rgba
+            .as_ref()
+            .is_some_and(|d| matches!(d, RamPixels::Texels(_)) || d.as_slice().is_some())
+        {
             return false;
-        };
+        }
         // Make sure we're ready to upload
         if inner.width == 0 || inner.height == 0 {
             return false;
@@ -638,14 +679,28 @@ impl TextureData {
 
         // Upload texture (at its stored size, reduced by OptimizeVRAM)
         let (width, height) = inner.stored_size();
-        let texture = renderer::create_texture(
-            TextureType::Rgba,
-            true,
-            self.tile,
-            width as u32,
-            height as u32,
-            Some(data),
-        );
+        let texture = match inner.data_rgba.take() {
+            // (dropped after the upload anyway)
+            Some(RamPixels::Texels(texels)) if texels.size() == (width as u32, height as u32) => {
+                renderer::create_texture_from(true, self.tile, texels)
+            }
+            Some(RamPixels::Texels(texels)) => renderer::create_texture(
+                TextureType::Rgba,
+                true,
+                self.tile,
+                width as u32,
+                height as u32,
+                Some(&texels.to_rgba()),
+            ),
+            data => renderer::create_texture(
+                TextureType::Rgba,
+                true,
+                self.tile,
+                width as u32,
+                height as u32,
+                data.as_ref().and_then(RamPixels::as_slice),
+            ),
+        };
         // the footprint of a reduced texture is computed from the image's
         // size (see `reduce`)
         texture.set_reduction(inner.width as u32, inner.height as u32, inner.reduction);
@@ -1432,6 +1487,44 @@ mod tests {
         assert_eq!(t.load_status(), LoadStatus::Loading);
         assert_eq!(t.get_vram_usage(), 0);
         assert!(!t.upload_and_bind());
+    }
+
+    #[test]
+    fn texels_made_ahead_are_the_texture_new_makes() {
+        let texels = |d: &TextureData| match &*d.texture().unwrap().pixels() {
+            renderer::Pixels::Rgba(p) => p.clone(),
+            renderer::Pixels::Alpha(_) => unreachable!(),
+        };
+        let opaque: Vec<u8> = (0..4 * 3 * 4)
+            .map(|i| if i % 4 == 3 { 255 } else { i as u8 })
+            .collect();
+        let translucent: Vec<u8> = (0..4 * 3 * 4).map(|i| (i * 37) as u8).collect();
+        // whole, translucent, and short of texels (the rest transparent)
+        for data in [&opaque[..], &translucent[..], &opaque[..20]] {
+            let t = TextureData::new(false);
+            assert!(t.init_from_rgba_vec(data.to_vec(), 4, 3));
+            assert!(matches!(
+                t.shared.lock().data_rgba,
+                Some(RamPixels::Texels(_))
+            ));
+            assert!(t.upload_and_bind());
+            let made = renderer::create_texture(TextureType::Rgba, true, false, 4, 3, Some(data));
+            assert_eq!(texels(&t), texels_of(&made));
+            assert_eq!(t.texture().unwrap().is_opaque(), made.is_opaque());
+        }
+        // read back as RGBA bytes
+        let t = RamPixels::texels(&translucent, 4, 3);
+        let RamPixels::Texels(t) = t else {
+            unreachable!()
+        };
+        assert_eq!(t.to_rgba(), translucent);
+    }
+
+    fn texels_of(t: &TextureRef) -> Vec<u32> {
+        match &*t.pixels() {
+            renderer::Pixels::Rgba(p) => p.clone(),
+            renderer::Pixels::Alpha(_) => unreachable!(),
+        }
     }
 
     fn shared_raster(t: &TextureData) -> Option<Arc<SvgRaster>> {

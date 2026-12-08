@@ -345,6 +345,50 @@ impl Pixels {
     }
 }
 
+/// The texels of an RGBA texture of `width` x `height`, as
+/// [`Texture::new`] makes them from RGBA bytes, made ahead (on the thread
+/// that decoded the image): [`create_texture_from`] takes them without a
+/// copy.
+#[derive(Debug)]
+pub struct ArgbTexels {
+    pixels: Vec<u32>,
+    opaque: bool,
+    width: u32,
+    height: u32,
+}
+
+impl ArgbTexels {
+    /// The texels of RGBA bytes `data` for a texture of `width` x `height`
+    /// (texels the data leaves out stay transparent), as [`Texture::new`]
+    /// converts them.
+    pub fn from_rgba(data: &[u8], width: u32, height: u32) -> Self {
+        let n = (width as usize)
+            .checked_mul(height as usize)
+            .expect("texture size overflows the address space");
+        let mut pixels = vec![0u32; n];
+        let opaque = rgba_into(data, &mut pixels) && n > 0 && data.len() / 4 >= n;
+        Self {
+            pixels,
+            opaque,
+            width,
+            height,
+        }
+    }
+
+    /// The texels as RGBA bytes again.
+    pub fn to_rgba(&self) -> Vec<u8> {
+        self.pixels
+            .iter()
+            .flat_map(|&t| [(t >> 16) as u8, (t >> 8) as u8, t as u8, (t >> 24) as u8])
+            .collect()
+    }
+
+    /// The texture's size.
+    pub fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+}
+
 impl Texture {
     /// `Renderer::createTexture`. `data` holds RGBA or alpha bytes depending
     /// on `kind`; `None` creates a transparent texture.
@@ -380,6 +424,33 @@ impl Texture {
                 Pixels::Alpha(p)
             }
         };
+        Self::with_pixels(kind, (linear, repeat), (width, height), pixels, opaque)
+    }
+
+    /// [`new`](Self::new) of an RGBA texture from its texels made ahead.
+    pub fn from_texels(linear: bool, repeat: bool, texels: ArgbTexels) -> TextureRef {
+        let ArgbTexels {
+            pixels,
+            opaque,
+            width,
+            height,
+        } = texels;
+        Self::with_pixels(
+            TextureType::Rgba,
+            (linear, repeat),
+            (width, height),
+            Pixels::Rgba(pixels),
+            opaque,
+        )
+    }
+
+    fn with_pixels(
+        kind: TextureType,
+        (linear, repeat): (bool, bool),
+        (width, height): (u32, u32),
+        pixels: Pixels,
+        opaque: bool,
+    ) -> TextureRef {
         let tex = Texture {
             id: NEXT_TEXTURE_ID.fetch_add(1, Ordering::Relaxed),
             kind,
@@ -856,32 +927,7 @@ impl Texture {
             Pixels::Rgba(p) => all_opaque(p),
             Pixels::Alpha(_) => false,
         };
-        let tex = Texture {
-            id: NEXT_TEXTURE_ID.fetch_add(1, Ordering::Relaxed),
-            kind,
-            linear,
-            repeat,
-            width,
-            height,
-            pixels: RefCell::new(pixels),
-            version: Cell::new(0),
-            mips: RefCell::new(Vec::new()),
-            mip_count: Cell::new((0, 0)),
-            gpu: RefCell::new(None),
-            opaque: Cell::new(opaque),
-            full: Cell::new((width, height, 0)),
-            dirty: Cell::new(Rect::default()),
-            release_after_upload: Cell::new(false),
-            released: Cell::new(false),
-            pending: RefCell::new(Vec::new()),
-            spare: RefCell::new(Vec::new()),
-            restorer: RefCell::new(None),
-            source: Cell::new(0),
-            alpha_runs: RefCell::new(None),
-            runs_seen: Cell::new((0, 0)),
-        };
-        TEXTURE_BYTES.fetch_add(tex.ram_bytes(), Ordering::Relaxed);
-        Rc::new(tex)
+        Self::with_pixels(kind, (linear, repeat), (width, height), pixels, opaque)
     }
 
     /// GPU handle cached by a backend, with the texture version it holds.
@@ -2263,6 +2309,12 @@ pub fn create_texture(
     data: Option<&[u8]>,
 ) -> TextureRef {
     Texture::new(kind, linear, repeat, width, height, data)
+}
+
+/// [`create_texture`] of an RGBA texture from its texels made ahead
+/// ([`ArgbTexels`]): the same texture, without the conversion and copy.
+pub fn create_texture_from(linear: bool, repeat: bool, texels: ArgbTexels) -> TextureRef {
+    Texture::from_texels(linear, repeat, texels)
 }
 
 /// `Renderer::updateTexture`.
