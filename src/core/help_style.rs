@@ -51,6 +51,25 @@ impl HelpStyle {
         }
     }
 
+    /// Whether a help bar laid out with `other` looks as one laid out with
+    /// this style (the same font object, colors, places, glow and icons).
+    pub fn same(&self, other: &Self) -> bool {
+        let fonts = match (&self.font, &other.font) {
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        fonts
+            && self.position == other.position
+            && self.origin == other.origin
+            && self.icon_color == other.icon_color
+            && self.text_color == other.text_color
+            && self.glow_color == other.glow_color
+            && self.glow_size == other.glow_size
+            && self.glow_offset == other.glow_offset
+            && self.icon_map == other.icon_map
+    }
+
     /// `applyTheme`: the `help` element (type `helpsystem`) of `view`.
     pub fn apply_theme(&mut self, theme: &Rc<ThemeData>, view: &str) {
         let Some(elem) = theme.get_element(view, "help", "helpsystem") else {

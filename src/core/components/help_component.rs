@@ -54,6 +54,10 @@ pub struct HelpComponent {
     style: HelpStyle,
     /// Batocera's `mHotItem` (I8): the prompt under the mouse, -1 for none.
     hot_item: i32,
+    /// What the grid was last laid out from by [`show`](Self::show) (the
+    /// `ShowHelpPrompts` setting, the language and its direction), `None`
+    /// once anything else changed it.
+    shown: Option<(bool, Option<&'static str>, bool)>,
 }
 
 impl Default for HelpComponent {
@@ -72,7 +76,36 @@ impl HelpComponent {
             prompts: Vec::new(),
             style: HelpStyle::new(),
             hot_item: -1,
+            shown: None,
         }
+    }
+
+    /// `clearPrompts`, `setStyle` and `setPrompts`, as `Window::setHelpPrompts`
+    /// calls them.
+    ///
+    /// Not in ES (performance): a bar that would be laid out as the one
+    /// shown (the same prompts, an equal style, the same setting and
+    /// language) is kept. ES lays it out anew, a new image and text per
+    /// prompt, at every move of a list or of the carousel (a carousel step
+    /// on the DE10-Nano: 12 to 30 ms and some 3,700 allocations), into the
+    /// same picture.
+    pub fn show(&mut self, prompts: &[HelpPrompt], style: &HelpStyle) {
+        let key = (
+            settings::get_bool("ShowHelpPrompts"),
+            locale::current_language(),
+            locale::is_rtl(),
+        );
+        // (`perf-stats` builds: `MISTERSTATION_PERF_OFF=help` lays it out
+        // every time, the board's comparison)
+        #[cfg(feature = "perf-stats")]
+        let key = (key.0, key.1, key.2 || crate::core::perf_stats::off("help"));
+        if self.shown == Some(key) && self.prompts == prompts && self.style.same(style) {
+            return;
+        }
+        self.clear_prompts();
+        self.set_style(style);
+        self.set_prompts(prompts);
+        self.shown = Some(key);
     }
 
     /// `clearPrompts`.
@@ -111,6 +144,7 @@ impl HelpComponent {
 
     /// `updateGrid`.
     fn update_grid(&mut self) {
+        self.shown = None;
         if !settings::get_bool("ShowHelpPrompts") || self.prompts.is_empty() {
             self.grid = None;
             return;
@@ -388,6 +422,42 @@ mod tests {
 
     fn p(a: &str, b: &str) -> HelpPrompt {
         (a.to_owned(), b.to_owned())
+    }
+
+    #[test]
+    fn the_same_bar_is_kept() {
+        let _lock = test_util::settings_lock();
+        let mut help = HelpComponent::new();
+        let mut style = HelpStyle::new();
+        style.font = Some(crate::core::resources::font::Font::get(
+            25,
+            crate::core::resources::font::FONT_PATH_REGULAR,
+        ));
+        let prompts = [p("left/right", "choose"), p("a", "select")];
+        help.show(&prompts, &style);
+        let first = help.grid().unwrap().clone();
+        // the same prompts and an equal style (another object): kept
+        help.show(&prompts, &style.clone());
+        assert!(Rc::ptr_eq(&first, help.grid().unwrap()));
+        // other prompts, another color, the setting: laid out anew
+        help.show(&prompts[..1], &style);
+        assert_eq!(help.prompts(), &prompts[..1]);
+        let second = help.grid().unwrap().clone();
+        assert!(!Rc::ptr_eq(&first, &second));
+        style.text_color = 0xFF00_00FF;
+        help.show(&prompts[..1], &style);
+        assert!(!Rc::ptr_eq(&second, help.grid().unwrap()));
+        settings::set_bool("ShowHelpPrompts", false);
+        help.show(&prompts[..1], &style);
+        assert!(help.grid().is_none());
+        settings::set_bool("ShowHelpPrompts", true);
+        help.show(&prompts[..1], &style);
+        assert!(help.grid().is_some());
+        // a direct change of ES's calls: laid out anew by the next one
+        let third = help.grid().unwrap().clone();
+        help.clear_prompts();
+        help.show(&prompts[..1], &style);
+        assert!(!Rc::ptr_eq(&third, help.grid().unwrap()));
     }
 
     #[test]

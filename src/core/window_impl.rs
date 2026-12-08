@@ -1030,11 +1030,7 @@ pub(super) fn set_help_prompts(prompts: &[HelpPrompt], style: &HelpStyle) {
     };
 
     let help = help();
-    let mut help = help.borrow_mut();
-    help.clear_prompts();
-    help.set_style(style);
-    help.set_prompts(&add_prompts);
-    drop(help);
+    help.borrow_mut().show(&add_prompts, style);
 
     // Batocera resets the clock here; the overlays also follow their
     // settings, which change in menus (this runs whenever one closes)
