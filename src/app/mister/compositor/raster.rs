@@ -568,40 +568,35 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
 }
 
 /// The rasterizer starts drawing `frame` into UI page `page` (the one the
-/// core does not show); false when it cannot (the CPU then draws the
-/// frame). The frame before, if any, must be finished
-/// ([`raster_finish`]) first.
+/// core does not show): whether it draws it under the rate cap of a
+/// full-size page (the core then shows one: a motion's first frame);
+/// `None` when it cannot (the CPU then draws the frame). The frame
+/// before, if any, must be finished ([`raster_finish`]) first.
 #[must_use]
-pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> bool {
-    let Some(c) = current() else {
-        return false;
-    };
+pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> Option<bool> {
+    let c = current()?;
     let mut st = lock(&c.state);
-    let Some(pages) = st.pages else {
-        return false;
-    };
+    let pages = st.pages?;
     if st.raster.ready != Some(true)
         || st.raster.pending.is_some()
         || frame.quads.len() > 256
         || frame.rows.len() > TABLE_BYTES as usize / ROW_BYTES as usize
         || (!frame.rows.is_empty() && !st.raster.turned)
     {
-        return false;
+        return None;
     }
     let (Ok(w), Ok(h), Ok(page)) = (
         u32::try_from(frame.width),
         u32::try_from(frame.height),
         u32::try_from(page),
     ) else {
-        return false;
+        return None;
     };
     // (what the core scans out while it draws: the page the last table
     // shows, this frame's is shown after it)
     let flags = pace(st.ui_size);
     let rs = &mut st.raster;
-    let Some(map) = mapping(&c, rs.room) else {
-        return false;
-    };
+    let map = mapping(&c, rs.room)?;
     let list = u32::try_from(rs.list).unwrap_or(0) * LIST_BYTES;
     let table = TABLE_OFF + u32::try_from(rs.list).unwrap_or(0) * TABLE_BYTES;
     rs.list ^= 1;
@@ -645,7 +640,7 @@ pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> bool {
             flags,
         ),
     );
-    true
+    Some(flags != 0)
 }
 
 /// Waits for the frame [`raster_start`] gave the core: `Some(true)` once

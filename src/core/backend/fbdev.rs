@@ -901,6 +901,19 @@ mod device {
         _console: Option<ConsoleGuard>,
     }
 
+    /// `perf-stats` builds: `MISTERSTATION_PERF_OFF=first` overlaps a
+    /// motion's first frame too (the board's comparison); never otherwise.
+    fn overlap_first() -> bool {
+        #[cfg(feature = "perf-stats")]
+        {
+            crate::core::perf_stats::off("first")
+        }
+        #[cfg(not(feature = "perf-stats"))]
+        {
+            false
+        }
+    }
+
     /// A frame given to the core's rasterizer
     /// ([`compositor::raster_start`]): its page, where it is shown, its
     /// size and the wait for the core to leave the page.
@@ -1398,7 +1411,7 @@ mod device {
             let mut flip_wait = std::time::Duration::ZERO;
             let page =
                 HalfPages::page_for_drawn(flip, &mut CoreFlip { fd: &self.fd }, &mut flip_wait);
-            let started = page.is_some_and(|page| compositor::raster_start(frame, page));
+            let started = page.and_then(|page| compositor::raster_start(frame, page));
             #[cfg(feature = "perf-stats")]
             if crate::core::perf_stats::timing() {
                 crate::core::perf_stats::add_time(
@@ -1406,7 +1419,7 @@ mod device {
                     start.elapsed().saturating_sub(flip_wait).as_nanos() as u64,
                 );
             }
-            let (Some(page), true) = (page, started) else {
+            let (Some(page), Some(capped)) = (page, started) else {
                 return false;
             };
             self.raster = Some(RasterPending {
@@ -1415,8 +1428,14 @@ mod device {
                 size: (frame.width, frame.height),
                 flip_wait,
             });
+            // a motion's first frame, drawn under the full-size page (the
+            // rate cap's): finished at once, as before the overlap (the
+            // next frame's work beside it made the scanout of the 1080p
+            // page lose up to 122 lines on the board)
+            let wait = capped && !overlap_first();
             #[cfg(feature = "perf-stats")]
-            if crate::core::perf_stats::off("overlap") {
+            let wait = wait || crate::core::perf_stats::off("overlap");
+            if wait {
                 self.finish_raster(true);
             }
             // shown at a blank, and the next frame waits for it
