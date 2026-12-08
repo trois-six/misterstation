@@ -29,6 +29,15 @@
 //! frames only, as the owner's decision of 2026-11-27 allows what the FPGA
 //! composes.
 //!
+//! **The uploads come last**: a texture is written to the core's memory
+//! only while the core draws no frame (the frame before may still be
+//! drawn while this one is translated), so the translation looks the
+//! textures up, gives each missing one a place holder and goes on; the
+//! missing ones are uploaded once the rest of the frame is translated, in
+//! the order they came, and their quads pointed at them ([`Deferred`]).
+//! The main thread's translation then runs beside the core's drawing
+//! instead of waiting for it at the frame's first missing texture.
+//!
 //! **Free when unused**: one call to the surface per motion frame without
 //! a rasterizer; the quads' vector is kept across frames (no allocation
 //! per frame once it grew).
@@ -42,6 +51,8 @@ use crate::core::renderer::raster::{
     RasterTexture,
 };
 use crate::core::renderer::{Blend, DisplayList, ListCmd, Primitive, Rect, Vertex};
+use crate::core::renderer::{Pixels, TextureRef};
+use std::cell::RefCell;
 
 /// The quads of a command list the core takes.
 pub(super) const MAX_QUADS: usize = 256;
@@ -67,6 +78,43 @@ pub(super) enum Refusal {
     Wide,
 }
 
+/// A texture level a frame samples that was not resident when its quads
+/// were translated: uploaded once the frame is ([`upload_deferred`]),
+/// then the quads `quads` (a range of the frame's), translated with a
+/// place holder at address 0, are pointed at it.
+struct Deferred {
+    tex: TextureRef,
+    /// The level: `None` the texture's own texels, `Some(i)` its `i`-th
+    /// mip level.
+    level: Option<usize>,
+    key: RasterKey,
+    quads: (usize, usize),
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: each missing texture uploaded where the translation meets it.
+    static NO_DEFER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+thread_local! {
+    /// The frame's [`Deferred`] uploads (kept across frames: no allocation
+    /// once it grew; emptied after each frame, so that no texture is held).
+    static DEFERRED: RefCell<Vec<Deferred>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Whether the missing textures are uploaded after the frame's translation
+/// (always; `perf-stats` builds: `MISTERSTATION_PERF_OFF=defer` uploads
+/// each one where the translation meets it, the board's comparison).
+fn defer_uploads() -> bool {
+    let defer = true;
+    #[cfg(test)]
+    let defer = defer && !NO_DEFER.get();
+    #[cfg(feature = "perf-stats")]
+    let defer = defer && !perf_stats::off("defer");
+    defer
+}
+
 /// Translates `list` (a frame of `width` x `height` pixels) into `quads`
 /// for the rasterizer (`rows`: the turned triangles'), making the textures
 /// resident through `surface`; `turned`: the surface's rasterizer takes
@@ -78,6 +126,27 @@ pub(super) fn translate(
     surface: &mut dyn Surface,
     (quads, rows): (&mut Vec<RasterQuad>, &mut Vec<RasterRow>),
     turned: bool,
+) -> Result<(), Refusal> {
+    let mut deferred = DEFERRED.take();
+    deferred.clear();
+    let defer = defer_uploads().then_some(&mut deferred);
+    let out = translate_list(list, (width, height), surface, (quads, rows), turned, defer)
+        .and_then(|()| upload_deferred(&deferred, surface, quads));
+    // (no texture held past the frame)
+    deferred.clear();
+    DEFERRED.set(deferred);
+    out
+}
+
+/// [`translate`]'s list, the missing textures put in `deferred` when it is
+/// given.
+fn translate_list(
+    list: &DisplayList,
+    (width, height): (i32, i32),
+    surface: &mut dyn Surface,
+    (quads, rows): (&mut Vec<RasterQuad>, &mut Vec<RasterRow>),
+    turned: bool,
+    mut deferred: Option<&mut Vec<Deferred>>,
 ) -> Result<(), Refusal> {
     quads.clear();
     rows.clear();
@@ -95,8 +164,16 @@ pub(super) fn translate(
             Primitive::TriangleStrip => {
                 let mut i = 0;
                 while i + 2 < v.len() {
+                    // (a missing texture's quads: the ones this step adds)
+                    let (q0, d0) = (quads.len(), deferred.as_ref().map_or(0, |d| d.len()));
                     if i + 3 < v.len() && is_rect(&v[i..i + 4]) {
-                        quad(cmd, &v[i..i + 4], screen, keep, surface, quads)?;
+                        quad(
+                            cmd,
+                            &v[i..i + 4],
+                            (screen, keep),
+                            (surface, deferred.as_deref_mut()),
+                            quads,
+                        )?;
                         i += 2;
                     } else if degenerate(&v[i], &v[i + 1], &v[i + 2]) {
                         // (a strip's link between two quads, glyphs': no
@@ -106,9 +183,8 @@ pub(super) fn translate(
                         triangle(
                             cmd,
                             [&v[i], &v[i + 1], &v[i + 2]],
-                            screen,
-                            keep,
-                            surface,
+                            (screen, keep),
+                            (surface, deferred.as_deref_mut()),
                             quads,
                             rows,
                         )?;
@@ -116,6 +192,9 @@ pub(super) fn translate(
                     } else {
                         turned_once(cmd, v);
                         return Err(Refusal::Turned);
+                    }
+                    if let Some([one]) = deferred.as_deref_mut().and_then(|d| d.get_mut(d0..)) {
+                        one.quads = (q0, quads.len());
                     }
                 }
             }
@@ -127,15 +206,44 @@ pub(super) fn translate(
     Ok(())
 }
 
+/// The textures of a frame's missing levels uploaded, in the order they
+/// came, and their quads pointed at them (see [`Deferred`]).
+fn upload_deferred(
+    deferred: &[Deferred],
+    surface: &mut dyn Surface,
+    quads: &mut [RasterQuad],
+) -> Result<(), Refusal> {
+    for d in deferred {
+        let pixels = d.tex.pixels.borrow();
+        let mips = d.tex.mips.borrow();
+        let texels = match (d.level, &*pixels) {
+            (Some(i), _) => RasterTexels::Rgba(&mips.get(i).ok_or(Refusal::NotResident)?.pixels),
+            (None, Pixels::Rgba(p)) => RasterTexels::Rgba(p),
+            (None, Pixels::Alpha(p)) => RasterTexels::Alpha(p),
+        };
+        #[cfg(feature = "perf-stats")]
+        let timer = perf_stats::phase_start();
+        let texture = surface.raster_texture(d.key, texels);
+        #[cfg(feature = "perf-stats")]
+        perf_stats::phase_end(timer, Phase::Upload);
+        let base = texture.ok_or(Refusal::NotResident)?.base;
+        for q in quads.get_mut(d.quads.0..d.quads.1).unwrap_or_default() {
+            if let Some(t) = &mut q.texture {
+                t.base = t.base.wrapping_add(base);
+            }
+        }
+    }
+    Ok(())
+}
+
 /// A turned triangle `t` of `cmd` inside `screen` (P3): the rows the
 /// software's affine stepping draws ([`super::triangle::raster_rows`]),
 /// as one AFFINE quad; nothing for a triangle that draws nothing.
 fn triangle(
     cmd: &ListCmd,
     t: [&Vertex; 3],
-    screen: Rect,
-    keep: bool,
-    surface: &mut dyn Surface,
+    (screen, keep): (Rect, bool),
+    (surface, mut deferred): (&mut dyn Surface, Option<&mut Vec<Deferred>>),
     quads: &mut Vec<RasterQuad>,
     rows: &mut Vec<RasterRow>,
 ) -> Result<(), Refusal> {
@@ -155,7 +263,7 @@ fn triangle(
         if s.w > AFFINE_MAX || s.h > AFFINE_MAX {
             return Err(Refusal::Wide);
         }
-        resident(cmd, s, surface)
+        resident(cmd, s, surface, deferred.as_deref_mut())
     });
     #[cfg(feature = "perf-stats")]
     perf_stats::phase_end_without(timer, Phase::Rows, (Phase::Upload, uploads));
@@ -254,9 +362,8 @@ fn fixed(v: i64) -> Result<i32, Refusal> {
 fn quad(
     cmd: &ListCmd,
     q: &[Vertex],
-    screen: Rect,
-    keep: bool,
-    surface: &mut dyn Surface,
+    (screen, keep): (Rect, bool),
+    (surface, deferred): (&mut dyn Surface, Option<&mut Vec<Deferred>>),
     quads: &mut Vec<RasterQuad>,
 ) -> Result<(), Refusal> {
     let blend = match (cmd.src, cmd.dst) {
@@ -321,7 +428,7 @@ fn quad(
                     if i64::from(s.h) > ROWS_MAX {
                         return Err(Refusal::Wide);
                     }
-                    let mut t = resident(cmd, s, surface)?;
+                    let mut t = resident(cmd, s, surface, deferred)?;
                     if i64::from(t.width) > ROW_MAX {
                         u0 = window(&mut t, u0, du, quad.px1 - quad.px0, linear)?;
                     }
@@ -395,11 +502,15 @@ fn vertical_bands(
     Ok(())
 }
 
-/// The level `s` of the command's texture, resident in the core's memory.
+/// The level `s` of the command's texture, resident in the core's memory;
+/// with `deferred`, when it is not resident yet, a place holder at address
+/// 0 and the level put in `deferred` (uploaded after the frame's
+/// translation).
 fn resident(
     cmd: &ListCmd,
     s: &Sampler<'_>,
     surface: &mut dyn Surface,
+    deferred: Option<&mut Vec<Deferred>>,
 ) -> Result<RasterTexture, Refusal> {
     let tex = cmd.texture.as_ref().ok_or(Refusal::NotResident)?;
     let (Ok(width), Ok(height)) = (u32::try_from(s.w), u32::try_from(s.h)) else {
@@ -411,6 +522,23 @@ fn resident(
         width,
         height,
     };
+    if let Some(deferred) = deferred {
+        if let Some(t) = surface.raster_lookup(key) {
+            return Ok(t);
+        }
+        deferred.push(Deferred {
+            tex: TextureRef::clone(tex),
+            level: level_of(tex, s)?,
+            key,
+            quads: (0, 0),
+        });
+        return Ok(RasterTexture {
+            base: 0,
+            stride: width * 4,
+            width,
+            height,
+        });
+    }
     let texels = match s.texels {
         Texels::Rgba(p) => RasterTexels::Rgba(p),
         Texels::Alpha(p) => RasterTexels::Alpha(p),
@@ -423,6 +551,23 @@ fn resident(
     #[cfg(feature = "perf-stats")]
     perf_stats::phase_end(timer, Phase::Upload);
     texture
+}
+
+/// The level of `tex` the sampler `s` reads: `None` its own texels,
+/// `Some(i)` its `i`-th mip level.
+fn level_of(tex: &TextureRef, s: &Sampler<'_>) -> Result<Option<usize>, Refusal> {
+    let Texels::Rgba(p) = s.texels else {
+        return Ok(None);
+    };
+    if matches!(&*tex.pixels.borrow(), Pixels::Rgba(b) if b.as_ptr() == p.as_ptr()) {
+        return Ok(None);
+    }
+    tex.mips
+        .borrow()
+        .iter()
+        .position(|m| m.pixels.as_ptr() == p.as_ptr())
+        .map(Some)
+        .ok_or(Refusal::NotResident)
 }
 
 /// An untextured gradient along one axis (`gradientType`): its colors, a
@@ -881,6 +1026,122 @@ mod tests {
         );
         assert_eq!(quads.len(), 2);
         assert_eq!((quads[1].px0, quads[1].px1), (20, 28));
+    }
+
+    /// A surface that keeps what it was given: textures resident at bases
+    /// one after the other, found again by their keys.
+    #[derive(Default)]
+    struct Keeping {
+        resident: Vec<(RasterKey, RasterTexture)>,
+        uploads: Vec<RasterKey>,
+    }
+
+    impl Surface for Keeping {
+        fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
+        fn half_frames(&self) -> bool {
+            true
+        }
+        fn raster_frames(&mut self) -> bool {
+            true
+        }
+        fn raster_lookup(&mut self, key: RasterKey) -> Option<RasterTexture> {
+            self.resident.iter().find(|(k, _)| *k == key).map(|r| r.1)
+        }
+        fn raster_texture(
+            &mut self,
+            key: RasterKey,
+            texels: RasterTexels<'_>,
+        ) -> Option<RasterTexture> {
+            if let Some(t) = self.raster_lookup(key) {
+                return Some(t);
+            }
+            let n = (key.width * key.height) as usize;
+            let len = match texels {
+                RasterTexels::Rgba(p) => p.len(),
+                RasterTexels::Alpha(p) => p.len(),
+            };
+            assert!(len >= n, "{key:?}: {len} texels");
+            let base = self
+                .resident
+                .last()
+                .map_or(0x3600_0000, |(_, t)| t.base + t.stride * t.height);
+            let t = RasterTexture {
+                base,
+                stride: key.width * 4,
+                width: key.width,
+                height: key.height,
+            };
+            self.uploads.push(key);
+            self.resident.push((key, t));
+            Some(t)
+        }
+    }
+
+    #[test]
+    fn the_uploads_after_the_translation_give_the_same_frame() {
+        let _lock = crate::core::test_lock::lock();
+        let (plain, minified, turned_tex, atlas) = (
+            texture(16, 8, false),
+            Texture::new(
+                TextureType::Rgba,
+                true,
+                false,
+                64,
+                64,
+                Some(&[0x80u8; 64 * 64 * 4]),
+            ),
+            texture(32, 16, false),
+            texture(2048, 4, false),
+        );
+        // its half-size level built, as a frame of the CPU's builds it
+        drop(minified.mip_for(4.0));
+        let mut turned = cmd(10.0, 10.0, 32.0, 16.0, 0xFFFF_FFFF, Some(&turned_tex));
+        let (sin, cos) = 30f32.to_radians().sin_cos();
+        for v in &mut turned.verts {
+            let d = v.pos - Vec2::new(26.0, 18.0);
+            v.pos = Vec2::new(26.0 + d.x * cos - d.y * sin, 18.0 + d.x * sin + d.y * cos);
+        }
+        let mut glyph = cmd(4.0, 30.0, 8.0, 4.0, 0xFFFF_FFFF, Some(&atlas));
+        for i in [0, 1] {
+            glyph.verts[i].tex.x = 1000.0 / 2048.0;
+        }
+        for i in [2, 3] {
+            glyph.verts[i].tex.x = 1008.0 / 2048.0;
+        }
+        let list = DisplayList::from_cmds(&[
+            cmd(0.0, 0.0, 16.0, 8.0, 0xFFFF_FFFF, Some(&plain)),
+            turned,
+            cmd(40.0, 20.0, 16.0, 16.0, 0xFFFF_FF80, Some(&minified)),
+            glyph,
+            // the first texture again, resident by then
+            cmd(20.0, 40.0, 16.0, 8.0, 0xFFFF_FFFF, Some(&plain)),
+        ]);
+        let run = |defer: bool| {
+            NO_DEFER.set(!defer);
+            let mut s = Keeping::default();
+            let (mut quads, mut rows) = (Vec::new(), Vec::new());
+            let out = translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), true);
+            NO_DEFER.set(false);
+            assert_eq!(out, Ok(()));
+            (quads, rows, s.uploads)
+        };
+        let (deferred, met) = (run(true), run(false));
+        assert_eq!(deferred, met);
+        let (quads, _, uploads) = deferred;
+        // every texture uploaded once, the minified one at its level
+        assert_eq!(uploads.len(), 4);
+        assert!(
+            uploads
+                .iter()
+                .any(|k| k.id == minified.id() && k.width < 64 && k.width == k.height)
+        );
+        assert!(
+            quads
+                .iter()
+                .all(|q| q.texture.is_some_and(|t| t.base >= 0x3600_0000))
+        );
+        // nothing held past the frame (the list's two commands and this)
+        assert_eq!(Rc::strong_count(&plain), 3);
     }
 
     #[test]
