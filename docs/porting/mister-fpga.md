@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T20:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -1449,12 +1449,24 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   through `/dev/mem` when a frame first needs them, at most 16 MB a frame
   past its first texture (the frame is then the CPU's; the next frames
   upload the rest). Alpha atlases become white texels of their alpha.
-* **Drawing** (`raster_draw`): the quads into one of two command lists,
-  the control block with a new sequence, the status waited for (sleeping
-  0.1 ms at a time, 250 ms at most: the rasterizer is then given up),
-  into the page the core does not show (`HalfPages::present_drawn`), then
-  shown as a copied half-size frame is. A refused frame (state word) is
-  drawn by the CPU.
+  No texture is written while the core draws a frame (P5: the uncached
+  writes beside its reads made the scanout miss lines), and none the
+  frame in flight or the one before it read is let go.
+* **Drawing** (`raster_start`, `raster_finish`, P5): the quads into one
+  of two command lists, the control block with a new sequence, into the
+  page the core does not show (`HalfPages::page_for_drawn`); the frame
+  returns at once, and the core draws frame N while the main thread
+  builds frame N + 1 (its list, translation and uploads). When the next
+  frame is presented, the fbdev surface waits for the status (sleeping
+  0.1 ms at a time, 250 ms at most: the rasterizer is then given up) and
+  shows the page as a copied half-size frame is (`finish_raster`,
+  `HalfPages::shown_drawn`, paced as before); a frame of the CPU's that
+  comes next (the motion's end, a refused frame) leaves it in its page.
+  A frame the core refuses is then not shown (the screen keeps the one
+  before; the next frames go on). A frame shows about as soon as before
+  (the next one's translation takes about as long as the core's drawing
+  did), at up to twice the rate: the
+  [study's section 12](../research/mister-fpga-rasterizer.md).
 * **Rate cap** (P2, `raster::pace`): a frame drawn while the UI layer
   shows a full-size page (a motion's first frame, under the still frame
   before it: a 1080p page reads 498 MB/s) sets the control block's cap
@@ -1477,7 +1489,8 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   flat color, row bounds, not repeated, within the coordinates' limits):
   for each row of its box, the pixels its inside tests take (the row's
   `RowBounds` span, the reference's `f32` test of the pixels near an
-  edge; one span, else the frame is the CPU's) and the 32.32 coordinates
+  edge; one span, else the frame is the CPU's; the pixels the bounds
+  give as inside for sure are not tested again, P5) and the 32.32 coordinates
   at the first (`Affine::start` at the span's start, stepped to it), with
   the steps: the core's AFFINE op, the same pixels bit for bit
   (`the_rasterizers_rows_of_turned_triangles_are_the_drawn_pixels`

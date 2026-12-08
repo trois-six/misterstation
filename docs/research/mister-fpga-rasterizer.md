@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "A textured-quad rasterizer in the MiSTer's FPGA"
-description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype, and the phases built since (P0 to P3: the prototype, the motion frames, the rate cap, the 2.0 core without the sprite layer, turned triangles) with their board measurements."
+description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype, and the phases built since (P0 to P5: the prototype, the motion frames, the rate cap, the 2.0 core without the sprite layer, turned triangles, the core's frames overlapped with the next one's) with their board measurements."
 tags: [research, mister, fpga, rasterizer, gpu, renderer, bandwidth, de10-nano, compositor, abi, exactness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T20:00:00Z }
 sources:
   - { id: m4k, resource: "https://github.com/the-parts-bin/m4k-system/tree/670ce957efb521dcc629829756a063d25cea0bad", title: "m4k-system (Apache-2.0): README and rtl/raster.v, a Tang Nano 4K rasterizer (edge and span steppers, bilinear, blending, double line buffers)" }
   - { id: layers, resource: mister-fpga-layered-composition.md, title: "A layered composition in the MiSTer's FPGA (the census of 24 themes, per-scanline budgets, the CPU's price of FPGA reads, the Voodoo FPGA and blitter arguments)" }
@@ -27,6 +27,7 @@ sources:
   - { id: p1, resource: "board campaign notes of 2026-12-07 (not published: runs p1-off, p1-rast, p1-dbg, p1-probe on the DE10-Nano)", title: "Board frame logs of MiSTerStation's motion frames with and without the rasterizer (8 themes, one binary, MISTERSTATION_PERF_RASTER=off)" }
   - { id: fpga-notes-p1, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes: the rasterizer's motion frames (P1)" }
   - { id: p4, resource: "board campaign notes of 2026-12-07 and 08 (not published: runs p4-spr18, p4-dbg, p2ctl-1 to 3, p3pre, p3dump, p3-1, p3-2, p3dbg2 on the DE10-Nano; the menu core's branches raster-p4 and raster-p3, docs/rasterizer.md)", title: "The 2.0 core without the sprite layer, and the rasterizer's turned triangles" }
+  - { id: p5, resource: "board campaign notes of 2026-12-08 (not published: runs p5, p5b, p5c, p5d, p5e on the DE10-Nano; MiSTerStation's branch raster-p5)", title: "The core's frames overlapped with the next one's translation: board runs and sessions" }
   - { id: p2, resource: "board campaign notes of 2026-12-07 (not published: the rate cap's sweep pace-s3, runs p2 on the DE10-Nano; the menu core's branch raster-p2, docs/rasterizer.md)", title: "The rasterizer's rate cap on the board and the menu core's P2 build" }
 ---
 
@@ -1197,11 +1198,134 @@ between and after them[^p4]:
   (a `/dev/mem` copy at about 98 MB/s); they came with P1's binary too.
   Reported, not changed.
 
+# 12. Phase P5: the core's frames at max(CPU, core) (2026-12-08)
+
+The owner's goal after P3: a rasterized motion frame should cost the
+larger of the CPU's and the core's times, not their sum; Hypermax-Plus-
+PixN the test case (P3: about 50 ms of the CPU's translation, uploads and
+list, then about 43 ms of the core's drawing). Four steps, each measured
+on the board against main's binary at the P3 merge the same day (the
+2.1 core `05c9002` at seed 3 throughout; the P5 binary's steps switched
+by `MISTERSTATION_PERF_OFF` in its `perf-stats` build)[^p5].
+
+## The steps
+
+1. **Overlap** (kept, `raster_start` / `raster_finish`): the core draws
+   frame N while the main thread builds frame N + 1; the fbdev surface
+   shows N when N + 1 is presented (a frame of the CPU's that comes next
+   leaves it in its page). The arena already held two command lists and
+   two row tables: no change to the ABI. A frame shows about as soon as
+   before (the next frame's translation takes about as long as the
+   core's drawing did), at up to twice the rate. The textures the frame
+   in flight reads are not let go meanwhile.
+   * **The uploads wait for the core** (kept): with the overlap, the
+     uncached `/dev/mem` uploads of frame N + 1 ran beside the core's
+     reads of frame N, and the scanout missed 30 to 50 lines a run (1 to
+     3 lines in frames with an upload; P3: none). A texture is now
+     written only while the core draws no frame.
+2. **Cheaper turned rows** (kept): `triangle::raster_rows` tested every
+   pixel of a row's span; the pixels the row bounds give as inside for
+   sure are no longer tested (the same rows bit for bit, a test compares
+   both on 3,000 random turned images). A Hypermax-like 640x480 picture
+   turned at 960x540: 148 to 244 ns a row on the PC, 57 to 85 after.
+3. **Uploads off the motion frames** (tried, not kept): the texture
+   loader wrote a file's decode kept whole into the core's memory as it
+   decoded it, keyed by the file, so that the neighbours Batocera's
+   `preloadExtraNeighbours` queues were resident before a motion frame
+   drew them. The writes land at any time, the screen at rest included
+   (a 1080p page scanned out): one run counted a 356-line underrun, and
+   the frame rates gained with it stayed within the runs' spread.
+4. **The half-size copies for the core** (tried, not kept): a raster
+   frame of a long motion built the motion's copies as a half-size frame
+   of the CPU's does (`motion_mips`), and the core sampled them as their
+   own textures (bit-exact by construction: the same `with_quad`
+   choice). Hypermax's 1920x1080 background is then read at one texel a
+   pixel; but building a 1080p copy takes 50 to 80 ms of the main thread
+   inside the motion, which the overlap no longer hides behind the core
+   (carbon-batocera's held carousel: 12.3, 15.8 and 17.9 fps with it,
+   16.8 to 23.2 without).
+
+Steps 3 and 4 together, with 1 and 2 (the runs `all`), against 1 and 2
+alone on Hypermax-Plus-PixN: 15.8, 12.5, 14.7, 12.7, 12.2 fps against
+13.8, 13.8, 11.9, 11.4, 11.3: about 5 % more, within the spread between
+sessions (the same variant gave 13.8 and 11.4 hours apart), with the
+underrun above. The patch is kept aside, not merged.
+
+## Hypermax-Plus-PixN, the held carousel
+
+Main's binary at the P3 merge (control) against the steps, in three
+sessions of the day (each variant once per session, three interleaved
+rounds in the third):
+
+| Variant | fps | work p50 ms (main thread + the core's wait) | underrun lines in the run |
+|---|---|---|---|
+| control (P3) | 8.6, 7.6, 9.8, 8.8, 10.5, 9.4, 9.6 | 77 to 116 | 0 |
+| overlap | 12.9, 14.3 | 50, 53 | 30 (uploads beside the core), 0 |
+| overlap + rows | 13.8, 13.8, 11.9, 11.4, 11.3 | 49 to 67 | 41 (uploads beside), 4, 1, 3, 1 |
+
+**+35 % on average** (9.2 -> 12.4 fps): the frames are now the main
+thread's (about 50 ms: the view's update, the list, the translation and
+the uploads), the core's 43 ms hidden behind them. What is left is the
+CPU's: a frame of Hypermax's carousel costs its main thread about 50 ms
+whatever draws it.
+
+## The 8 themes, steps 1 and 2 against the control
+
+The final binary (steps 1 and 2 on main `d0ce673b`) and the control,
+theme after theme in one session (the held carousel; NeoGeo has no
+carousel motion):
+
+| Theme | fps, control | fps, P5 | underrun lines, control | underrun lines, P5 |
+|---|---|---|---|---|
+| carbon | 43.2 | **58.4** | 0 | 0 |
+| carbon-2021 | 41.0 | **58.3** | 16 | 0 |
+| art-book-next | 19.5 | **31.6** | 41 | 43 |
+| carbon-batocera | 15.1 | 16.8 | 0 | **54** |
+| knulli | 32.1 | 30.4 | 0 | 1 |
+| Alekfull-ARTFLIX | 21.6 | 21.4 | 0 | 0 |
+| Hypermax-Plus-PixN | 9.8 | 11.9 | 3 | **30** |
+
+* **Where the core's drawing was the larger part, the frames reach the
+  refresh's grid**: carbon and carbon-2021 at 58 fps (the held carousel's
+  every refresh but a few), art-book-next from three refreshes a frame
+  to two (19.5 -> 31.6 fps).
+* **carbon-batocera stays on its grid of three refreshes**: its main
+  thread's frame (the view's update, the list, the translation: about
+  35 ms between two tables) is above two refreshes with the pacer's
+  margin, whatever the core does; the overlap shortens its work, not its
+  pace.
+* **knulli and Alekfull-ARTFLIX**: their held carousels are mostly
+  frames of the CPU's (a gradient, the video key, no half-size frame):
+  unchanged.
+
+## Underruns with the overlap: open
+
+With the overlap the scanout misses lines more often than with P3 (the
+table above: carbon-batocera 54 lines in one run, Hypermax-Plus-PixN 30;
+the Hypermax sessions 0 to 4 lines a run in the carousel, and 1 to 24 at
+a run's start, MiSTerStation's first motion frames with its loaders
+busy, where the control counts 0 to 3). Of the 11 events the frame
+log names in the final pass (`log_underruns`: 1 to 54 lines), 10 came
+with a frame that uploaded a texture (1.2 to 3.9 MB), the uploads
+waiting for the core: the uncached `/dev/mem` writes beside the
+scanout, it seems, more than the core's rate. A rate cap
+under the half-size page does not cure them: at 8 (533 MB/s a port)
+Hypermax-Plus-PixN counted 67 and 0 lines in two runs and fell to 10.7
+and 10.8 fps, carbon-batocera 24 and 0 lines; uncapped, the same binary
+in the same session gave Hypermax-Plus-PixN 14.0 and 14.1 fps (1 line
+each) and carbon-batocera 16.1 and 26.6 fps (none) (runs `p5e`). Still open, as art-book-next's lines
+under the half-size page (section 10): the writes' pattern (16-byte
+uncached stores) against the compositor's fetch, to measure with
+`mstraster` (uploads alone at 98 MB/s beside a half-size page), then
+pace the uploads (a few hundred kilobytes between two frames' starts)
+or move them to the frames' blanks.
+
 [^p0]: The rasterizer prototype P0
 [^p1]: Board frame logs of MiSTerStation's motion frames
 [^fpga-notes-p1]: MiSTer FPGA compositor porting notes: the rasterizer's motion frames
 [^p2]: The rasterizer's rate cap on the board and the menu core's P2 build
 [^p4]: The 2.0 core without the sprite layer, and the rasterizer's turned triangles
+[^p5]: The core's frames overlapped with the next one's translation: board runs and sessions
 [^m4k]: m4k-system
 [^layers]: A layered composition in the MiSTer's FPGA
 [^bgl]: A background layer composed by the MiSTer's FPGA
