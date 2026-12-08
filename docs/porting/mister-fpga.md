@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -1263,6 +1263,19 @@ system carousel was the measured case.
 
 ## The sprite layer (ABI 1.6, stage C)
 
+> **The menu core's 2.0 has no sprite layer** (the rasterizer's phase P4,
+> the owner's decision of 2026-12-07): its status says major version 2
+> (`abi::MAJOR_NO_SPRITES`), every feature of 1.x but the sprites is
+> there (`abi::has_minor`), and `abi::has_sprites` is false: no element
+> is promoted, the frames over a camera page draw the logos in software
+> as with a 1.5 core. The table keeps major version 1 (a 2.0 core ignores
+> its sprite words). The 1.6 to 1.8 cores keep the sprite layer as below.
+> Those frames (over a camera page, at the full size) never went to the
+> rasterizer, which draws half-size motion frames; on the board's sweep
+> home no frame was drawn over a camera page in 21 runs of 8 themes,
+> fade or slide transitions (the [rasterizer study's section
+> 11](../research/mister-fpga-rasterizer.md)).
+
 The menu core's stage C (its design notes, section 15, "What
 MiSTerStation must do")[^design]: from ABI 1.6 a sprite layer lies
 between the video and the UI (with `VIDEO_ABOVE_UI`: between the
@@ -1426,9 +1439,10 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   over the periods the quad steps over; a texture wider than the core's
   2,047-texel rows (a 2,048-wide font atlas) is described from the
   columns its quad steps over. Refused, the whole frame then the CPU's:
-  lines, turned quads, gradients along both axes or textured horizontal
-  ones, blend factors other than source-over and copy, a video key, more
-  than 256 quads, a texture not resident.
+  lines, turned quads (but those of the P3 core, below), gradients along
+  both axes or textured horizontal ones, blend factors other than
+  source-over and copy, a video key, more than 256 quads, a texture not
+  resident.
 * **Textures** (`raster_texture`): in the cores' DDR3 from `0x36000000` (after the picture layers'
   slots),
   `MaxVRAM` at most (128 MiB), the least recently used let go; uploaded
@@ -1456,6 +1470,27 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
 * **Pixels**: the core's arithmetic is the software's; its coordinates
   are 16.16 steppers: motion frames only, within the owner's decision of
   2026-11-27 on what the FPGA composes.
+* **Turned triangles** (P3, a core of major version 2 from minor 1:
+  `raster_turned`): a strip's triangle that is not part of an
+  axis-aligned quad is translated when the software draws it with its
+  affine stepping (`triangle::raster_rows`: a textured triangle of one
+  flat color, row bounds, not repeated, within the coordinates' limits):
+  for each row of its box, the pixels its inside tests take (the row's
+  `RowBounds` span, the reference's `f32` test of the pixels near an
+  edge; one span, else the frame is the CPU's) and the 32.32 coordinates
+  at the first (`Affine::start` at the span's start, stepped to it), with
+  the steps: the core's AFFINE op, the same pixels bit for bit
+  (`the_rasterizers_rows_of_turned_triangles_are_the_drawn_pixels`
+  replays them with an independent transcription of the core's
+  arithmetic against `draw`, 4,000 random turned images). The rows go
+  to a table of the list's (32 bytes a row, 8,192 rows a frame at most,
+  from the arena's `0x10000`; the textures from `0x90000`). Textures up to
+  4,095 texels wide (the core's texel cache). On the board (2026-12-08,
+  the 2.1 core) Hypermax-Plus-PixN's carousel frames all go to the core,
+  but not faster than the CPU's: the translation (~21 ms of rows) and
+  the uploads of the pictures coming into view (~24 ms in half the
+  frames) come before the core's ~43 ms, one after the other (the
+  [rasterizer study's section 11](../research/mister-fpga-rasterizer.md)).
 * **Free when unused**: without the core, `raster_frames` reads a
   thread-local `None` per motion frame; nothing is mapped or probed
   before the first motion frame on a core that has it.

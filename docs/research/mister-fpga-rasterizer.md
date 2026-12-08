@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "A textured-quad rasterizer in the MiSTer's FPGA"
-description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype."
+description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype, and the phases built since (P0 to P3: the prototype, the motion frames, the rate cap, the 2.0 core without the sprite layer, turned triangles) with their board measurements."
 tags: [research, mister, fpga, rasterizer, gpu, renderer, bandwidth, de10-nano, compositor, abi, exactness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T13:00:00Z }
 sources:
   - { id: m4k, resource: "https://github.com/the-parts-bin/m4k-system/tree/670ce957efb521dcc629829756a063d25cea0bad", title: "m4k-system (Apache-2.0): README and rtl/raster.v, a Tang Nano 4K rasterizer (edge and span steppers, bilinear, blending, double line buffers)" }
   - { id: layers, resource: mister-fpga-layered-composition.md, title: "A layered composition in the MiSTer's FPGA (the census of 24 themes, per-scanline budgets, the CPU's price of FPGA reads, the Voodoo FPGA and blitter arguments)" }
@@ -26,6 +26,7 @@ sources:
   - { id: p0, resource: "https://github.com/trois-six/misterstation-menu/blob/raster-p0/docs/rasterizer.md", title: "MiSTerStation menu core, branch raster-p0: the rasterizer prototype (ABI 1.8-draft, the build, its seeds' timing, the board's measurements; private repository)" }
   - { id: p1, resource: "board campaign notes of 2026-12-07 (not published: runs p1-off, p1-rast, p1-dbg, p1-probe on the DE10-Nano)", title: "Board frame logs of MiSTerStation's motion frames with and without the rasterizer (8 themes, one binary, MISTERSTATION_PERF_RASTER=off)" }
   - { id: fpga-notes-p1, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes: the rasterizer's motion frames (P1)" }
+  - { id: p4, resource: "board campaign notes of 2026-12-07 and 08 (not published: runs p4-spr18, p4-dbg, p2ctl-1 to 3, p3pre, p3dump, p3-1, p3-2, p3dbg2 on the DE10-Nano; the menu core's branches raster-p4 and raster-p3, docs/rasterizer.md)", title: "The 2.0 core without the sprite layer, and the rasterizer's turned triangles" }
   - { id: p2, resource: "board campaign notes of 2026-12-07 (not published: the rate cap's sweep pace-s3, runs p2 on the DE10-Nano; the menu core's branch raster-p2, docs/rasterizer.md)", title: "The rasterizer's rate cap on the board and the menu core's P2 build" }
 ---
 
@@ -1024,10 +1025,183 @@ The options, for the owner:
 Alekfull-ARTFLIX gains from none of these alone: its frames also carry
 the video key and more than 256 quads.
 
+# 11. Phases P4 and P3: the 2.0 core, then turned triangles (2026-12-07 and 08)
+
+The owner's decision of 2026-12-07 on section 10's options: the ABI may
+break; P4 first (the sprite layer removed, layer 2 and the video layer
+kept), then P3 (turned triangles) in the space freed[^p4].
+
+## P4: the sprite layer removed (core 2.0)
+
+* **Which frames used the sprite layer.** MiSTerStation promotes an
+  element to a sprite only in a frame drawn **over a camera page** (the
+  compositor notes' stages A to C: a view's camera moving over a page of
+  its two screens, the frame drawn at the full size over it). Those frames
+  never went to the rasterizer, which draws half-size motion frames
+  (`half.rs`: a frame over a page is not one); so no frame the sprite
+  layer served is "refused by the rasterizer": they are the camera
+  pages' frames. On the board, the sweep's home at 1080p, **no frame was
+  drawn over a camera page** in the 16 runs of section 10, in 4 more with
+  the `slide` transition style (carbon, carbon-2021, art-book-next,
+  carbon-batocera) and in one with debug logging (no page made or drawn
+  ahead at all): the sprite layer was not used, so its removal costs
+  nothing measurable there. Where pages are shown, a 2.0 core leaves
+  those frames' logos to the CPU, over the page, as a 1.5 core does
+  (the sprite layer's own board test was never run: "to run" in the
+  compositor notes).
+* **The core** (`7fcadf3`): the sprite fetcher and layer go
+  (`mst_spr_fetch`, `mst_spr_layer`), with the ports' two sprite
+  arbiters and the sprite block's read; the table keeps its layout and
+  major version 1, the sprite words ignored; the status says
+  `0x00020000`. The model keeps the 1.6 - 1.7 sprite layer and models
+  2.0 with `mst_ref_set_sprites(0)`; the compositor's bench runs its
+  sprite scenarios against it (no sprite drawn, no source read): every
+  bench passes (the compositor, under stress, the rasterizer, the clears,
+  the arbiter).
+* **MiSTerStation** (`0cf8b4f0`): a status of major version 2 is a valid
+  compositor with every feature of 1.x but the sprites
+  (`abi::has_minor`, `abi::has_sprites`); the 1.6 to 1.8 cores as before.
+* **Resources and timing** (`7fcadf3`, seed 1): 17,375 ALMs (41 %),
+  **420 of 553 RAM blocks (76 %)**, 96 of 112 DSP blocks: 90 RAM blocks
+  and 14 DSP blocks freed. `clk_mem` missed by 0.362 ns (the sequencer's
+  row-cache lookup: the four slots' tag compare and the free slot's
+  search into the allocation; then the port 1 grant into the
+  compositor's acceptance, -0.19 ns); the lookup is registered in P3's
+  build (below). The HDMI clock +0.506 ns, `CLK_VIDEO` +1.325 ns.
+
+## P3: turned triangles (core 2.1)
+
+* **The op** (the core's `rasterizer.md`, section 9): an AFFINE quad is
+  a turned textured triangle: its box, a **row table** (32 bytes a row:
+  the pixels `[x0, x1)`, the signed 32.32 texel coordinates at `x0`) and
+  the steps per pixel. Pixel `x` samples at `(u + (x - x0) su, v + (x -
+  x0) sv)`: `GL_LINEAR` at `(t >> 24) - 128` (24.8, the taps clamped) or
+  the texel `t >> 32`, then the tint and the blend: the software's
+  `triangle::affine` rows, given their spans and starts, which the CPU
+  computes with the software's own tests. As section 4 planned (the row
+  table, the 32.32 steppers, a tile cache), without the CPU's row starts
+  in `f64`: the table carries them.
+* **`mst_rast_aff`**: an AFFINE quad's band at a time, once the pixel
+  pipeline's queue is empty: the band's table rows in one burst; the
+  pixels' coordinates stepped in 64 bits, the taps, the four texels from
+  a **2D texel cache** (128 tiles of 16 x 8, direct mapped, four banks
+  by the texels' parities so that a bilinear pixel reads its four in a
+  clock, four copies of the tags, cleared each frame; a miss drops the
+  pixels behind it, reads the tile's rows and issues the pixel again),
+  into the pixel pipeline's lerp stages; the band walked in column
+  chunks of 64, 32 or 16 pixels (from the steps), so that a band's rows
+  reuse the tiles the rows above them read. 70 RAM blocks (64 for the
+  banks), about 1,600 ALMs.
+* **What a turned picture costs the core**: Hypermax's heaviest
+  triangles (a 640 x 480 card drawn 494 x 368, a 512 x 858 panel drawn
+  255 x 530, a 540 x 123 logo, from a frame's draw commands on the
+  board) are pictures larger than they are drawn: nearly every texel is
+  read once, so the cost is the textures' bytes and each tile's
+  latency, not the pixels. The bench's `turned-big` (those three over a
+  picture): 8 x 8 tiles and whole rows 19.6 ms (15,716 misses, 92 clocks
+  each, 73 % of the turned clocks); the chunks 18.9; 16 x 8 tiles (half
+  the misses, 118 clocks each) with the tile's address by a multiply
+  **15.0 ms**.
+* **Exactness**, in three steps: the model's AFFINE op is the software's
+  integer core (`mst_raster_sample_affine`: the taps and the two 8-bit
+  lerps of `fetch_linear`, the texel of `fetch_argb`, `mul255`, the
+  blend); the bench draws a Hypermax-like wheel of 14 turned logos and
+  random turned triangles (12 seeds: scales 1:8 to 8:1, nearest and
+  bilinear, every blend and flag, odd tables) against the model, **every
+  pixel equal**; and MiSTerStation's
+  `the_rasterizers_rows_of_turned_triangles_are_the_drawn_pixels`
+  replays the rows of 4,000 random turned images with an independent
+  transcription of the model's arithmetic against the software's `draw`:
+  **the same pixels, bit for bit**.
+* **MiSTerStation** (`fdbcbcf9`): with a 2.1 core, a turned triangle the
+  software draws with its affine stepping is an AFFINE quad
+  (`triangle::raster_rows`: its rows' spans from the row bounds and the
+  reference's `f32` inside tests near the edges, one span a row, the
+  starts from `Affine::start`); the rows go to a table of the list's (8,192
+  rows a frame at most, from the arena's `0x10000`). Triangles of
+  gradient colors, untextured, repeated, or without row bounds stay the
+  CPU's (the frame's).
+* **Resources and timing** (the core's `rasterizer.md`, section 9): the
+  first 2.1 build missed `clk_mem` by 0.890 ns; with the compare and the
+  span checks registered and the row cache's slot words selected a
+  stage earlier, then the chunks and the 16 x 8 tiles (`05c9002`):
+  19,039 ALMs (45 %), **492 of 553 RAM blocks (89 %)**, 97 of 112 DSP
+  blocks; **seed 3 meets every clock** (`clk_mem` +0.270 ns, the HDMI
+  clock +0.331 ns, holds +0.201 ns and up), the core's qsf now says
+  seed 3. On the board (seed 3) every frame of every scene matches the
+  model's CRC, no underrun: `turned` 9.6 ms (12.2 with 8 x 8 tiles),
+  `turned-big` 15.3 ms, the random turned triangles 29 to 58 ms (73 to
+  193 before the chunks and tiles), the axis-aligned scenes unchanged.
+
+## The board: P3 against P2, same day
+
+Two passes of the 8 themes (the P1 harness: the sweep's home, idle,
+carousel with Right held 2.4 s, menu, game list, list held, back; the
+held carousel's last 1.3 s) with the 2.1 core (`05c9002`, seed 3) and
+MiSTerStation's `perf-stats` build of `fdbcbcf9` on the P2 branch's base
+(the P2 binary's base, so that only P4 and P3 differ), against three
+passes of P2 (the core `1f57d16` at seed 1 and the P2 binary) on
+2026-12-07 at night and 2026-12-08 in the morning, the P3 passes
+between and after them[^p4]:
+
+| Theme | fps, P2 (3 passes) | fps, P3 (2 passes) | underrun lines, P2 | underrun lines, P3 |
+|---|---|---|---|---|
+| carbon | 56.5, 42.2, 42.6 | 40.9, 54.4 | 0, 0, 0 | 0, 0 |
+| carbon-2021 | 36.9, 48.6, 55.4 | 41.2, 40.5 | 0, 0, 14 | 0, 0 |
+| art-book-next | 21.0, 22.0, 21.3 | 21.8, 22.2 | 1, 35, 24 | 37, 9 |
+| carbon-batocera | 19.0, 14.2, 15.3 | 17.6, 18.1 | 0, 0, 0 | 0, 0 |
+| knulli | 35.6, 32.6, 28.9 | 33.4, 31.3 | 0, 0, 0 | 0, 0 |
+| NeoGeo | (no carousel motion) | | 0, 0, 0 | 0, 0 |
+| Alekfull-ARTFLIX | 23.2, 24.1, 22.6 | 21.8, 20.9 | 0, 0, 0 | 0, 0 |
+| Hypermax-Plus-PixN | 9.1, 9.9, 13.4 | 7.5, 10.1 | 0, 0, 0 | 1, 2 |
+
+* **The themes without turned triangles are unchanged**: their spread
+  from a pass to the next (carbon and carbon-2021 between about 41 and
+  56 fps with either core and binary) is the day's, not P3's.
+* **Alekfull-ARTFLIX is not affected**: its held carousel has no
+  half-size motion frame with either (its frames are the full-size
+  CPU's, which the rasterizer never sees), so its turned quads are
+  still drawn by the CPU; within its spread (an earlier P3 run, the
+  first 2.1 core, 23.7 fps).
+* **Hypermax-Plus-PixN: drawn by the core, not faster.** Every motion
+  frame of its carousel now goes to the core (none did before), bit for
+  bit, but a frame costs about as much: with P2, the CPU draws its
+  frames at the full size, partly repainted, over two threads (64 to 93
+  ms of work); with P3, the main thread translates the half-size frame
+  (about 100 quads of which some 98 turned triangles, 4,550 table rows:
+  ~21 ms; the textures of the systems coming into view uploaded to the
+  core's memory at 98 MB/s: ~24 ms in half the frames), then the core
+  draws it in ~43 ms (the 1920 x 1080 background read at 2:1, as the
+  bench's `bilin-down`, 22 ms; the turned pictures, as `turned-big`,
+  15 ms), one after the other: 76 to 118 ms of work (a debug build's
+  timers on the board, run `p3dbg2`). The levers are known: building
+  the next frame's list while the core draws (section 9's overlap), the
+  pictures uploaded while the screen rests, the rows computed faster
+  (the span's inner pixels are tested one by one), the background's
+  half-size level read instead of its full size.
+* **Underruns**: art-book-next's lines under the half-size page come with
+  P2 too (1, 35, 24 lines in its three passes): not P3's; Hypermax's 1
+  and 2 lines came before its carousel (the idle phase's count).
+
+## The side items
+
+* **art-book-next's lines under the half-size page** (section 10): a
+  look at its frames found no cause: not the rate (a cap does not cure
+  them), not the uploads, and no synthetic frame reproduces them
+  (2:1 minified layers, carbon-batocera's frame, 256 glyph quads at
+  266 a second, random lists, the turned scenes, with the ARM's
+  `memcpy` on top). They come with the P2 and P3 cores alike. Open.
+* **Main-thread frames of 20 to 40 ms of CPU**: in the frame log these
+  are the view's updates that allocate heavily and the texture uploads
+  to the core's memory, which the frame log counts in the frame's copy
+  (a `/dev/mem` copy at about 98 MB/s); they came with P1's binary too.
+  Reported, not changed.
+
 [^p0]: The rasterizer prototype P0
 [^p1]: Board frame logs of MiSTerStation's motion frames
 [^fpga-notes-p1]: MiSTer FPGA compositor porting notes: the rasterizer's motion frames
 [^p2]: The rasterizer's rate cap on the board and the menu core's P2 build
+[^p4]: The 2.0 core without the sprite layer, and the rasterizer's turned triangles
 [^m4k]: m4k-system
 [^layers]: A layered composition in the MiSTer's FPGA
 [^bgl]: A background layer composed by the MiSTer's FPGA
