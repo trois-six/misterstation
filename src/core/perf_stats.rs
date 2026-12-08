@@ -126,6 +126,17 @@ unsafe impl GlobalAlloc for CountingAlloc {
     }
 }
 
+/// `MISTERSTATION_PERF_OFF=a,b`: the named optimizations left off, for
+/// the board's measurements of each one against the others (`overlap`:
+/// the core's frames drawn while the next one is built; `idle`: the
+/// textures written while the core draws no frame).
+pub fn off(name: &str) -> bool {
+    static OFF: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    OFF.get_or_init(|| std::env::var("MISTERSTATION_PERF_OFF").unwrap_or_default())
+        .split(',')
+        .any(|n| n == name)
+}
+
 /// Environment variable turning the renderer's [`Timer`]s on.
 pub const TIMERS_ENV: &str = "MISTERSTATION_PERF_TIMERS";
 

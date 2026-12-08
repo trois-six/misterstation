@@ -895,7 +895,20 @@ mod device {
         /// The page the frame being drawn is copied into band by band
         /// ([`Surface::band_page`]).
         banded: Option<usize>,
+        /// The half-size frame the core's rasterizer draws, shown when the
+        /// next frame is presented ([`FbSurface::finish_raster`]).
+        raster: Option<RasterPending>,
         _console: Option<ConsoleGuard>,
+    }
+
+    /// A frame given to the core's rasterizer
+    /// ([`compositor::raster_start`]): its page, where it is shown, its
+    /// size and the wait for the core to leave the page.
+    struct RasterPending {
+        page: usize,
+        place: crate::core::renderer::HalfPlace,
+        size: (i32, i32),
+        flip_wait: std::time::Duration,
     }
 
     /// The visible part of the mapping (`create` checked that it lies
@@ -957,6 +970,37 @@ mod device {
             self.pacer
                 .published(core.state().frame, self.clock.elapsed());
         }
+
+        /// The frame the core's rasterizer draws, if any: waited for
+        /// ([`compositor::raster_finish`]), then shown with `show`, as
+        /// [`Surface::present_half`] shows a copied frame (paced as one);
+        /// without `show` (a frame of the CPU's comes next, into either
+        /// page) it is left in its page, which the core no longer writes.
+        fn finish_raster(&mut self, show: bool) {
+            let Some(p) = self.raster.take() else {
+                return;
+            };
+            #[cfg(feature = "perf-stats")]
+            let start = std::time::Instant::now();
+            let drawn = compositor::raster_finish() == Some(true);
+            #[cfg(feature = "perf-stats")]
+            if crate::core::perf_stats::timing() {
+                crate::core::perf_stats::add_time(
+                    crate::core::perf_stats::Timer::Blit,
+                    start.elapsed().as_nanos() as u64,
+                );
+            }
+            if !(drawn && show) {
+                return;
+            }
+            let (Some(flip), Some(half)) = (&mut self.flip, &mut self.half) else {
+                return;
+            };
+            half.shown_drawn(flip, p.size, p.page, &mut |page| {
+                compositor::show_half_page(page, p.place);
+            });
+            self.pace(true, p.flip_wait);
+        }
     }
 
     impl Surface for FbSurface {
@@ -988,6 +1032,7 @@ mod device {
             rects: &[Rect],
             _bounds: Rect,
         ) {
+            self.finish_raster(false);
             self.synced = false;
             let screen = Rect::new(0, 0, width, height);
             // the page and what to copy into it (`None`: `rects`)
@@ -1070,6 +1115,7 @@ mod device {
             height: i32,
             rects: &[Rect],
         ) -> Option<crate::core::renderer::software::BandPage<'_>> {
+            self.finish_raster(false);
             let flip = self.flip.as_mut()?;
             if !compositor::pages_in_use() {
                 return None;
@@ -1265,6 +1311,7 @@ mod device {
             rects: &[Rect],
             place: crate::core::renderer::HalfPlace,
         ) -> bool {
+            self.finish_raster(false);
             let (Some(flip), Some(half)) = (&mut self.flip, &mut self.half) else {
                 return false;
             };
@@ -1326,35 +1373,32 @@ mod device {
             compositor::raster_texture(key, texels)
         }
 
-        /// The rasterizer draws `frame` into the page the core does not
-        /// show ([`compositor::raster_draw`]), then the table shows it as
-        /// [`present_half`](Self::present_half) shows a copied frame.
+        /// The rasterizer starts drawing `frame` into the page the core
+        /// does not show ([`compositor::raster_start`]) and the frame
+        /// returns: the next frame's list, translation and uploads go on
+        /// while the core draws. The frame before, if the core drew one, is
+        /// shown first ([`FbSurface::finish_raster`]), as
+        /// [`present_half`](Self::present_half) shows a copied frame; this
+        /// one is shown when the next frame is presented (or left in its
+        /// page when the CPU's frame comes next).
         fn present_half_raster(
             &mut self,
             frame: &crate::core::renderer::raster::RasterFrame<'_>,
             place: crate::core::renderer::HalfPlace,
         ) -> bool {
-            let (Some(flip), Some(half)) = (&mut self.flip, &mut self.half) else {
+            self.finish_raster(true);
+            let Some(flip) = &mut self.flip else {
                 return false;
             };
-            if !compositor::pages_in_use() {
+            if self.half.is_none() || !compositor::pages_in_use() {
                 return false;
             }
-            // (the core's drawing counted as the copy of a CPU frame is)
             #[cfg(feature = "perf-stats")]
             let start = std::time::Instant::now();
             let mut flip_wait = std::time::Duration::ZERO;
-            let shown = half.present_drawn(
-                flip,
-                &mut CoreFlip { fd: &self.fd },
-                (frame.width, frame.height),
-                &mut |page| compositor::raster_draw(frame, page),
-                &mut |page| compositor::show_half_page(page, place),
-                &mut flip_wait,
-            );
-            if shown {
-                self.pace(true, flip_wait);
-            }
+            let page =
+                HalfPages::page_for_drawn(flip, &mut CoreFlip { fd: &self.fd }, &mut flip_wait);
+            let started = page.is_some_and(|page| compositor::raster_start(frame, page));
             #[cfg(feature = "perf-stats")]
             if crate::core::perf_stats::timing() {
                 crate::core::perf_stats::add_time(
@@ -1362,8 +1406,22 @@ mod device {
                     start.elapsed().saturating_sub(flip_wait).as_nanos() as u64,
                 );
             }
-            self.synced |= shown;
-            shown
+            let (Some(page), true) = (page, started) else {
+                return false;
+            };
+            self.raster = Some(RasterPending {
+                page,
+                place,
+                size: (frame.width, frame.height),
+                flip_wait,
+            });
+            #[cfg(feature = "perf-stats")]
+            if crate::core::perf_stats::off("overlap") {
+                self.finish_raster(true);
+            }
+            // shown at a blank, and the next frame waits for it
+            self.synced = true;
+            true
         }
     }
 
@@ -1509,6 +1567,7 @@ mod device {
                 .then(|| HalfPages::new(format, fix.line_length as usize, &placement))
                 .flatten(),
             banded: None,
+            raster: None,
             _console: console,
         };
         log::info!("Created window successfully.");

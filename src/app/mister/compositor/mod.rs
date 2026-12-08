@@ -55,7 +55,9 @@ pub use picture::{
     MAX_PICTURES, PictureHint, name_pictures, picture_at_rest, picture_motion, pictures_possible,
     show_pair,
 };
-pub use raster::{raster_draw, raster_lookup, raster_ready, raster_texture, raster_turned};
+pub use raster::{
+    raster_finish, raster_lookup, raster_ready, raster_start, raster_texture, raster_turned,
+};
 pub use sprite::{
     SpriteWindow, drop_sprite_source, show_sprites, sprite_source_held, sprite_window,
     upload_sprite_source,

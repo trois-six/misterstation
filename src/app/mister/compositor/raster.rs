@@ -20,11 +20,17 @@
 //!   the rest: each motion frame asks [`raster_ready`] first, which starts
 //!   its count); the least recently used go when room is needed. Device
 //!   memory: no RAM.
-//! * **Frames** ([`raster_draw`]): the quads packed into one of two
-//!   command lists, the control block written with a new sequence, and
-//!   the status waited for (the core draws a half-size frame in 5 to
-//!   20 ms; the main thread sleeps meanwhile). The frame goes into the UI
-//!   page the core does not show; the caller shows it.
+//! * **Frames** ([`raster_start`], [`raster_finish`]): the quads packed
+//!   into one of two command lists, the control block written with a new
+//!   sequence; the frame goes into the UI page the core does not show.
+//!   The caller goes on (the next frame's list, its translation and
+//!   uploads, while the core draws) and asks for the status when it
+//!   presents the next frame: it then shows the page, or leaves it when a
+//!   frame of the CPU's comes next. A texture the frame in flight reads
+//!   is not let go meanwhile, and no texture is written while the core
+//!   draws ([`core_idle`]): the uncached writes beside the core's reads
+//!   made the scanout miss lines (1 to 3 lines in frames with a texture
+//!   uploaded, on the DE10-Nano).
 //! * **Rate cap** ([`pace`]): while the core scans a full-size page out
 //!   (a motion's first frame, drawn while the still frame before it is
 //!   shown: a 1080p page reads 498 MB/s), the control block caps the
@@ -141,6 +147,9 @@ pub(super) struct RasterState {
     words: Vec<u32>,
     /// A refusal or a failure was logged.
     warned: bool,
+    /// The frame the core draws ([`raster_start`]) and its sequence, until
+    /// [`raster_finish`].
+    pending: Option<Pending>,
     /// The core draws turned triangles (its version, read at the probe).
     turned: bool,
     /// A frame's row tables as words (reused).
@@ -151,13 +160,25 @@ pub(super) struct RasterState {
     underruns: Option<u32>,
 }
 
+/// A frame given to the core and not finished yet.
+struct Pending {
+    seq: u32,
+    quads: usize,
+    start: Instant,
+    #[cfg(feature = "perf-stats")]
+    flags: u32,
+    #[cfg(feature = "perf-stats")]
+    before: u32,
+}
+
 impl RasterState {
     fn find(&self, key: &RasterKey) -> Option<usize> {
         self.textures.iter().position(|t| t.key == *key)
     }
 
     /// Room for `bytes` among the textures: the first gap, after letting
-    /// go of the least recently used ones not used by this frame.
+    /// go of the least recently used ones not used by this frame nor by
+    /// the frame before it (which the core may still draw).
     fn room_for(&mut self, bytes: u32) -> Option<u32> {
         loop {
             self.textures.sort_by_key(|t| t.offset);
@@ -172,7 +193,7 @@ impl RasterState {
                 return Some(at);
             }
             let oldest = (0..self.textures.len())
-                .filter(|&i| self.textures[i].used < self.frame)
+                .filter(|&i| self.textures[i].used + 1 < self.frame)
                 .min_by_key(|&i| self.textures[i].used)?;
             self.textures.remove(oldest);
         }
@@ -197,6 +218,28 @@ fn kick(c: &Compositor, words: &[u32; RC_WORDS]) {
     fence(Ordering::SeqCst);
     c.mem.desc.write_u32_volatile(RC_OFF, words[0]);
     fence(Ordering::SeqCst);
+}
+
+/// The compositor's state once the core draws no frame (the frame
+/// [`raster_start`] gave it, if any, is drawn: [`raster_finish`] then finds
+/// it done), taken again after the wait; `None` when the compositor's
+/// rasterizer was given up meanwhile.
+fn core_idle<'a>(
+    c: &'a Compositor,
+    mut st: std::sync::MutexGuard<'a, State>,
+) -> Option<std::sync::MutexGuard<'a, State>> {
+    while let Some(seq) = st.raster.pending.as_ref().map(|p| p.seq) {
+        if status_word(c, RS_SEQ) == seq {
+            break;
+        }
+        drop(st);
+        let done = wait(c, seq, DRAW_TIMEOUT).is_some();
+        st = lock(&c.state);
+        if !done {
+            return None;
+        }
+    }
+    (st.raster.ready == Some(true)).then_some(st)
 }
 
 /// Waits for the status to report `seq`: its state word, or `None` after
@@ -379,6 +422,19 @@ pub fn raster_ready() -> bool {
     probe(&c, &mut st)
 }
 
+/// Textures written while the core draws (`perf-stats` builds:
+/// `MISTERSTATION_PERF_OFF=idle`, the board's comparison); never otherwise.
+fn upload_beside() -> bool {
+    #[cfg(feature = "perf-stats")]
+    {
+        crate::core::perf_stats::off("idle")
+    }
+    #[cfg(not(feature = "perf-stats"))]
+    {
+        false
+    }
+}
+
 /// `perf-stats` builds: `MISTERSTATION_PERF_RASTER=off` keeps the motion
 /// frames on the CPU (the same binary measured with and without the
 /// rasterizer on the board).
@@ -469,6 +525,15 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
         rs.textures[i].used = rs.frame;
         return Some(found(rs, i));
     }
+    // (written while the core draws no frame)
+    if !upload_beside() {
+        st = core_idle(&c, st)?;
+    }
+    let rs = &mut st.raster;
+    if let Some(i) = rs.find(&key) {
+        rs.textures[i].used = rs.frame;
+        return Some(found(rs, i));
+    }
     let n = usize::try_from(key.width.checked_mul(key.height)?).ok()?;
     let bytes = stride.checked_mul(key.height)?;
     let len = match texels {
@@ -502,10 +567,12 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
     Some(found(rs, i))
 }
 
-/// The rasterizer draws `frame` into UI page `page` (the one the core
-/// does not show); false when it could not (the CPU then draws the frame).
+/// The rasterizer starts drawing `frame` into UI page `page` (the one the
+/// core does not show); false when it cannot (the CPU then draws the
+/// frame). The frame before, if any, must be finished
+/// ([`raster_finish`]) first.
 #[must_use]
-pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
+pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> bool {
     let Some(c) = current() else {
         return false;
     };
@@ -514,6 +581,7 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
         return false;
     };
     if st.raster.ready != Some(true)
+        || st.raster.pending.is_some()
         || frame.quads.len() > 256
         || frame.rows.len() > TABLE_BYTES as usize / ROW_BYTES as usize
         || (!frame.rows.is_empty() && !st.raster.turned)
@@ -554,9 +622,15 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
     let target = pages.base + page * pages.page_bytes;
     #[allow(clippy::cast_possible_truncation)] // (at most 256)
     let count = n as u32;
-    #[cfg(feature = "perf-stats")]
-    let before = c.mem.status().underruns;
-    let start = Instant::now();
+    rs.pending = Some(Pending {
+        seq,
+        quads: n,
+        start: Instant::now(),
+        #[cfg(feature = "perf-stats")]
+        flags,
+        #[cfg(feature = "perf-stats")]
+        before: c.mem.status().underruns,
+    });
     kick(
         &c,
         &control(
@@ -571,26 +645,42 @@ pub fn raster_draw(frame: &RasterFrame<'_>, page: usize) -> bool {
             flags,
         ),
     );
-    let Some(state) = wait(&c, seq, DRAW_TIMEOUT) else {
+    true
+}
+
+/// Waits for the frame [`raster_start`] gave the core: `Some(true)` once
+/// it is drawn, `Some(false)` when the core refused it or did not answer
+/// (the rasterizer is then given up), `None` when no frame was pending.
+/// The compositor's state is not held while the core draws.
+#[must_use]
+pub fn raster_finish() -> Option<bool> {
+    let c = current()?;
+    let seq = lock(&c.state).raster.pending.as_ref()?.seq;
+    let state = wait(&c, seq, DRAW_TIMEOUT);
+    let mut st = lock(&c.state);
+    let rs = &mut st.raster;
+    let pending = rs.pending.take()?;
+    let Some(state) = state else {
         log::warn!("MiSTer compositor: the rasterizer did not answer, frames back to the CPU");
         rs.ready = Some(false);
-        return false;
+        return Some(false);
     };
     #[cfg(feature = "perf-stats")]
-    log_underruns(&c, rs, before, flags);
+    log_underruns(&c, rs, pending.before, pending.flags);
     if state != 0 {
         if !rs.warned {
             log::warn!("MiSTer compositor: the rasterizer refused a frame (state {state:#x})");
             rs.warned = true;
         }
-        return false;
+        return Some(false);
     }
     log::trace!(
-        "MiSTer compositor: rasterized {n} quads in {:?} ({} core clocks)",
-        start.elapsed(),
+        "MiSTer compositor: rasterized {} quads in {:?} ({} core clocks)",
+        pending.quads,
+        pending.start.elapsed(),
         status_word(&c, RS_BUSY)
     );
-    true
+    Some(true)
 }
 
 /// `perf-stats` builds: the scanout's underrun lines counted while the core
