@@ -271,6 +271,17 @@ impl<'a> Setup<'a> {
     }
 }
 
+/// The center of pixel row or column `p`: a screen coordinate, far below
+/// 2^24, so exact in an `f32`.
+#[inline]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "screen coordinates, far below 2^24"
+)]
+fn center(p: i32) -> f32 {
+    p as f32 + 0.5
+}
+
 /// One channel of the vertex colors interpolated at weights `w`, as the
 /// reference does it.
 #[inline(always)]
@@ -311,10 +322,10 @@ pub(super) fn general<const K: bool>(
             let owned = s.owned();
             let cols = s.cols;
             for py in s.y0..s.y1 {
-                let y = py as f32 + 0.5;
+                let y = center(py);
                 let row = target.row(py);
                 for px in s.x0..s.x1 {
-                    let x = px as f32 + 0.5;
+                    let x = center(px);
                     let Some(w) = s.weights(x, y, inv, owned) else {
                         continue;
                     };
@@ -518,7 +529,7 @@ pub(super) fn raster_rows(
             return;
         };
         let bounds = RowBounds::new(&s);
-        let (Some(aff), Some(b)) = (affine_of(&s, bounds.as_ref(), sampler), bounds.as_ref())
+        let (Some(aff), Some(rb)) = (affine_of(&s, bounds.as_ref(), sampler), bounds.as_ref())
         else {
             return;
         };
@@ -534,12 +545,12 @@ pub(super) fn raster_rows(
         let owned = s.owned();
         let [sx, sy] = aff.step();
         for py in s.y0..s.y1 {
-            let y = py as f32 + 0.5;
-            let (x0, x1) = b.row(f64::from(y), s.x0, s.x1);
-            let (i0, i1) = b.inside(f64::from(y), x0, x1);
+            let y = center(py);
+            let (x0, x1) = rb.row(f64::from(y), s.x0, s.x1);
+            let (i0, i1) = rb.inside(f64::from(y), x0, x1);
             let inside = |px: i32| {
                 (i0 < i1 && (i0..i1).contains(&px))
-                    || s.weights(px as f32 + 0.5, y, inv, owned).is_some()
+                    || s.weights(center(px), y, inv, owned).is_some()
             };
             let first = (x0..x1).find(|&px| inside(px));
             let Some(first) = first else {
@@ -553,12 +564,12 @@ pub(super) fn raster_rows(
                 return;
             }
             let [u0, v0] = aff.start(x0, py);
-            let n = i64::from(first - x0);
+            let skip = i64::from(first - x0);
             rows.push(RasterRow {
                 x0: first,
                 x1: last + 1,
-                u: u0.wrapping_add(n.wrapping_mul(sx)),
-                v: v0.wrapping_add(n.wrapping_mul(sy)),
+                u: u0.wrapping_add(skip.wrapping_mul(sx)),
+                v: v0.wrapping_add(skip.wrapping_mul(sy)),
             });
         }
         out = Ok(RasterTriangle::Affine {
@@ -779,7 +790,7 @@ impl Raster<'_> {
         let owned = s.owned();
         let src_over = (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
         for py in s.y0..s.y1 {
-            let y = py as f32 + 0.5;
+            let y = center(py);
             let (x0, x1, i0, i1) = match self.bounds {
                 Some(b) => {
                     let (x0, x1) = b.row(f64::from(y), s.x0, s.x1);
@@ -793,13 +804,13 @@ impl Raster<'_> {
             }
             let row = target.row(py);
             for px in (x0..i0).chain(i1..x1) {
-                if let Some(w) = s.weights(px as f32 + 0.5, y, inv, owned) {
+                if let Some(w) = s.weights(center(px), y, inv, owned) {
                     put::<K>(&mut row[px as usize], src.at(w), src_over, cmd);
                 }
             }
             let weights = RowWeights::new(s, y, inv);
             for (px, d) in (i0..i1).zip(&mut row[i0 as usize..i1 as usize]) {
-                put::<K>(d, src.at(weights.at(px as f32 + 0.5)), src_over, cmd);
+                put::<K>(d, src.at(weights.at(center(px))), src_over, cmd);
             }
         }
     }

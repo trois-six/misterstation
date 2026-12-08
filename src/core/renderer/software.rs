@@ -6290,6 +6290,15 @@ mod tests {
     /// any angle, at their size, magnified and minified, clipped, tinted,
     /// transparent, nearest and `GL_LINEAR`, source-over and copied.
     #[test]
+    #[allow(
+        clippy::too_many_lines,
+        clippy::many_single_char_names,
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_precision_loss,
+        clippy::cast_sign_loss,
+        reason = "a transcription of the core's model, in its own names, on test sizes"
+    )]
     fn the_rasterizers_rows_of_turned_triangles_are_the_drawn_pixels() {
         use crate::core::renderer::raster::RasterRow;
         let (w, h) = (73, 59);
