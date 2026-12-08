@@ -35,6 +35,8 @@
 
 use super::{KEEP_ALPHA, Quad, Sampler, Surface, Texels, is_rect, left_color, lerp_col, with_quad};
 use crate::core::math;
+#[cfg(feature = "perf-stats")]
+use crate::core::perf_stats::{self, Phase};
 use crate::core::renderer::raster::{
     RasterAffine, RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterRow, RasterTexels,
     RasterTexture,
@@ -144,12 +146,19 @@ fn triangle(
     };
     let clip = cmd.clip.intersect(&screen);
     let first = rows.len();
+    #[cfg(feature = "perf-stats")]
+    let (timer, uploads) = (
+        perf_stats::phase_start(),
+        perf_stats::phase_ns(Phase::Upload),
+    );
     let found = super::triangle::raster_rows(clip, cmd, t, rows, &mut |s| {
         if s.w > AFFINE_MAX || s.h > AFFINE_MAX {
             return Err(Refusal::Wide);
         }
         resident(cmd, s, surface)
     });
+    #[cfg(feature = "perf-stats")]
+    perf_stats::phase_end_without(timer, Phase::Rows, (Phase::Upload, uploads));
     match found {
         Err(Refusal::Turned) => {
             turned_once(cmd, &[*t[0], *t[1], *t[2]]);
@@ -406,9 +415,14 @@ fn resident(
         Texels::Rgba(p) => RasterTexels::Rgba(p),
         Texels::Alpha(p) => RasterTexels::Alpha(p),
     };
-    surface
+    #[cfg(feature = "perf-stats")]
+    let timer = perf_stats::phase_start();
+    let texture = surface
         .raster_texture(key, texels)
-        .ok_or(Refusal::NotResident)
+        .ok_or(Refusal::NotResident);
+    #[cfg(feature = "perf-stats")]
+    perf_stats::phase_end(timer, Phase::Upload);
+    texture
 }
 
 /// An untextured gradient along one axis (`gradientType`): its colors, a

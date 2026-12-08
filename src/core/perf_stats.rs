@@ -58,6 +58,8 @@ thread_local! {
     /// job takes while other tests run.
     static THREAD_LIVE: Cell<isize> = const { Cell::new(0) };
     static THREAD_PEAK: Cell<isize> = const { Cell::new(0) };
+    /// The calling thread's allocations (the main thread's [`Phase`]s).
+    static THREAD_ALLOCS: Cell<u64> = const { Cell::new(0) };
 }
 
 /// The system allocator, counted. Reallocations count as one allocation
@@ -78,6 +80,7 @@ impl CountingAlloc {
             l.set(live);
             let _ = THREAD_PEAK.try_with(|p| p.set(p.get().max(live)));
         });
+        let _ = THREAD_ALLOCS.try_with(|n| n.set(n.get() + 1));
     }
 
     #[inline]
@@ -173,6 +176,85 @@ pub enum Timer {
 
 impl Timer {
     const COUNT: usize = 12;
+}
+
+/// The main thread's steps of a frame ([`phase_start`] / [`phase_end`]):
+/// wall-clock time and the thread's own allocations, logged after the
+/// [`Timer`]s.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase {
+    /// `Window::update`: the views' animations and updates.
+    Update,
+    /// `Window::render`: the components' draw calls into the display list.
+    Render,
+    /// `Renderer::swapBuffers`, to the frame log's line.
+    Swap,
+    /// A motion frame's list halved for the rasterizer.
+    Halve,
+    /// The halved list translated into the rasterizer's quads (its rows
+    /// and uploads included).
+    Translate,
+    /// The turned triangles' rows.
+    Rows,
+    /// The textures made resident in the rasterizer's memory (lookups,
+    /// waits for the core and copies).
+    Upload,
+    /// The rasterizer's frame handed over: the previous one waited for,
+    /// the list packed and kicked.
+    Present,
+}
+
+impl Phase {
+    const COUNT: usize = 8;
+}
+
+static PHASES: [AtomicU64; Phase::COUNT] = [const { AtomicU64::new(0) }; Phase::COUNT];
+static PHASE_ALLOCS: [AtomicU64; Phase::COUNT] = [const { AtomicU64::new(0) }; Phase::COUNT];
+
+/// Starts a [`Phase`] when the timers are on: (nanoseconds, the thread's
+/// allocations).
+#[inline]
+#[must_use]
+pub fn phase_start() -> Option<(u64, u64)> {
+    timing().then(|| (now_ns(), THREAD_ALLOCS.with(Cell::get)))
+}
+
+/// The nanoseconds `phase` counted since the last frame log line (a
+/// [`phase_end_without`]'s start).
+#[must_use]
+pub fn phase_ns(phase: Phase) -> u64 {
+    PHASES[phase as usize].load(Ordering::Relaxed)
+}
+
+/// Ends a [`Phase`] started by [`phase_start`] without the time `inner`
+/// counted in it (meanwhile, since its [`phase_ns`] was `inner_before`).
+#[inline]
+pub fn phase_end_without(
+    start: Option<(u64, u64)>,
+    phase: Phase,
+    (inner, inner_before): (Phase, u64),
+) {
+    if let Some((ns, allocs)) = start {
+        let spent = now_ns().saturating_sub(ns);
+        let nested = phase_ns(inner).saturating_sub(inner_before);
+        PHASES[phase as usize].fetch_add(spent.saturating_sub(nested), Ordering::Relaxed);
+        PHASE_ALLOCS[phase as usize].fetch_add(
+            THREAD_ALLOCS.with(Cell::get).saturating_sub(allocs),
+            Ordering::Relaxed,
+        );
+    }
+}
+
+/// Ends a [`Phase`] started by [`phase_start`].
+#[inline]
+pub fn phase_end(start: Option<(u64, u64)>, phase: Phase) {
+    if let Some((ns, allocs)) = start {
+        PHASES[phase as usize].fetch_add(now_ns().saturating_sub(ns), Ordering::Relaxed);
+        PHASE_ALLOCS[phase as usize].fetch_add(
+            THREAD_ALLOCS.with(Cell::get).saturating_sub(allocs),
+            Ordering::Relaxed,
+        );
+    }
 }
 
 static TIMING: AtomicBool = AtomicBool::new(false);
@@ -329,6 +411,8 @@ struct Raster {
 struct Acc {
     frames: u64,
     timers: [u64; Timer::COUNT],
+    phases: [u64; Phase::COUNT],
+    phase_allocs: [u64; Phase::COUNT],
     cpu_thread: u64,
     cpu_proc: u64,
     instr: u64,
@@ -469,7 +553,9 @@ pub fn init() {
          peak_bytes cmds verts cleared_px drawn_px presented_px tex_vram_bytes font_vram_bytes \
          tex_total_bytes texel_bytes frames frame_us diff_us clear_us solid_us solid_blend_us \
          glyph_us image_us image_linear_us general_us triangle_us vsync_us blit_us \
-         over_page page_build_us",
+         over_page page_build_us update_us render_us swap_us halve_us translate_us rows_us \
+         upload_us present_us update_allocs render_allocs swap_allocs halve_allocs \
+         translate_allocs rows_allocs upload_allocs present_allocs",
         if perf_fd.is_some() { "yes" } else { "no" }
     );
     let (allocs, bytes, frees, _, _) = heap();
@@ -550,6 +636,12 @@ pub fn frame_end(cmds: usize, verts: usize) {
         for (acc, t) in a.timers.iter_mut().zip(&TIMERS) {
             *acc += t.swap(0, Ordering::Relaxed);
         }
+        for (acc, t) in a.phases.iter_mut().zip(&PHASES) {
+            *acc += t.swap(0, Ordering::Relaxed);
+        }
+        for (acc, t) in a.phase_allocs.iter_mut().zip(&PHASE_ALLOCS) {
+            *acc += t.swap(0, Ordering::Relaxed);
+        }
         log.frame += 1;
         if raster.presented > 0 || log.frame == 1 || t - log.last_line_us >= LINE_US {
             let a = std::mem::take(&mut log.acc);
@@ -579,6 +671,12 @@ pub fn frame_end(cmds: usize, verts: usize) {
                 let _ = write!(log.buf, "\t{}", t / 1000);
             }
             let _ = write!(log.buf, "\t{}\t{}", a.paged, a.page_us);
+            for t in a.phases {
+                let _ = write!(log.buf, "\t{}", t / 1000);
+            }
+            for n in a.phase_allocs {
+                let _ = write!(log.buf, "\t{n}");
+            }
             log.buf.push(b'\n');
             log.last_line_us = t;
         }

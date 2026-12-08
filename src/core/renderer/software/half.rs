@@ -1012,7 +1012,13 @@ impl SoftwareBackend {
         let (w, h) = (w / 2, h / 2);
         let m = &mut self.motion;
         m.idle = 0;
+        #[cfg(feature = "perf-stats")]
+        let timer = crate::core::perf_stats::phase_start();
         halve(list, &mut m.halved, inside, Halved::Both);
+        #[cfg(feature = "perf-stats")]
+        crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Halve);
+        #[cfg(feature = "perf-stats")]
+        let timer = crate::core::perf_stats::phase_start();
         let turned = self.surface.raster_turned();
         let translated = super::raster::translate(
             &m.halved,
@@ -1022,6 +1028,8 @@ impl SoftwareBackend {
             (&mut m.raster, &mut m.raster_rows),
             turned,
         );
+        #[cfg(feature = "perf-stats")]
+        crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Translate);
         // (the frame's textures are not held past it)
         m.halved.clear();
         if let Err(why) = translated {
@@ -1035,7 +1043,12 @@ impl SoftwareBackend {
             window,
         };
         let frame = super::raster::frame(&m.raster, &m.raster_rows, w, h);
-        if !self.surface.present_half_raster(&frame, place) {
+        #[cfg(feature = "perf-stats")]
+        let timer = crate::core::perf_stats::phase_start();
+        let shown = self.surface.present_half_raster(&frame, place);
+        #[cfg(feature = "perf-stats")]
+        crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Present);
+        if !shown {
             return false;
         }
         self.frames += 1;

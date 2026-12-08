@@ -1645,7 +1645,11 @@ impl MainLoopHooks for EsLoop {
         // point wakes the next wait.
         power_saver::take_refresh_event();
 
+        #[cfg(feature = "perf-stats")]
+        let timer = crate::core::perf_stats::phase_start();
         window::update(delta_time);
+        #[cfg(feature = "perf-stats")]
+        crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Update);
 
         // MiSTerStation: a frame that cannot change the screen is neither
         // drawn nor swapped (see `frame_elision`); the update above ran
@@ -1657,7 +1661,11 @@ impl MainLoopHooks for EsLoop {
             es_log::flush();
             return Swap::Unchanged;
         }
+        #[cfg(feature = "perf-stats")]
+        let timer = crate::core::perf_stats::phase_start();
         window::render();
+        #[cfg(feature = "perf-stats")]
+        crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Render);
         let swap = renderer::swap_buffers();
         frame_elision::rendered(now, swap != Swap::Unchanged);
 

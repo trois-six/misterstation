@@ -3417,6 +3417,8 @@ fn push_transformed(list: &mut DisplayList, m: &Transform, scissor: Rect, cmd: &
 /// the backend did with it ([`Swap`]), so the main loop can wait when the
 /// swap did not; [`Swap::Unchanged`] without a backend.
 pub fn swap_buffers() -> Swap {
+    #[cfg(feature = "perf-stats")]
+    let timer = crate::core::perf_stats::phase_start();
     // Take the backend (and the lists, without their allocations moving)
     // out while it renders so it may call back into this module (e.g. to
     // read the geometry) without a re-entrant borrow.
@@ -3508,6 +3510,8 @@ pub fn swap_buffers() -> Swap {
     let presented = swap != Swap::Unchanged || paged > 0;
     backend.page_ahead(presented);
     backend.sprite_ahead(&list, sprite_frame.as_ref(), presented);
+    #[cfg(feature = "perf-stats")]
+    crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Swap);
     #[cfg(feature = "perf-stats")]
     crate::core::perf_stats::census(&list, presented);
     #[cfg(feature = "perf-stats")]
