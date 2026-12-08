@@ -282,7 +282,7 @@ fn a_core_of_another_abi_is_not_loaded_again() {
 
     // it loads, but its status block has another major version: the
     // software path on the menu core that runs
-    s.main_loads_our_core(0x0002_0000);
+    s.main_loads_our_core(0x0003_0000);
     assert_eq!(acquire(&mut m, &s), (2, false));
     assert_eq!(s.join(), [s.load_line()]);
 
