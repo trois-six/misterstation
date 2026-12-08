@@ -6281,6 +6281,60 @@ mod tests {
         );
     }
 
+    /// `triangle::raster_rows` tests only the pixels of a row's span
+    /// outside the interval its row bounds give as inside for sure: the
+    /// same rows, refusals and starts as testing every pixel of the span,
+    /// for turned images of every kind (the replay test below checks the
+    /// rows against `draw`).
+    #[test]
+    fn the_rows_tested_near_their_ends_are_the_rows_tested_whole() {
+        use crate::core::renderer::raster::RasterRow;
+        let (w, h) = (97, 61);
+        let mut rng = Rng(0x5EED_A44F_1E00_0005);
+        let (mut fast, mut slow): (Vec<RasterRow>, Vec<RasterRow>) = (Vec::new(), Vec::new());
+        let mut compared = 0;
+        for _ in 0..3000 {
+            let mut cmd = random_quad(&mut rng, w, h);
+            let center = Vec2::new(rng.coord(0.0, 97.0), rng.coord(0.0, 61.0));
+            let (sin, cos) = rng.coord(-360.0, 360.0).to_radians().sin_cos();
+            for v in &mut cmd.verts {
+                let d = v.pos - center;
+                v.pos = center + Vec2::new(d.x * cos - d.y * sin, d.x * sin + d.y * cos);
+            }
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            prepare(cmd, verts, cmd.clip);
+            for t in verts.windows(3) {
+                let rows = |out: &mut Vec<RasterRow>, slow: bool| {
+                    triangle::SLOW_ROWS.set(slow);
+                    out.clear();
+                    let r = triangle::raster_rows(
+                        cmd.clip,
+                        cmd,
+                        [&t[0], &t[1], &t[2]],
+                        out,
+                        &mut |_| {
+                            Ok(crate::core::renderer::raster::RasterTexture {
+                                base: 0,
+                                stride: 0,
+                                width: 0,
+                                height: 0,
+                            })
+                        },
+                    );
+                    triangle::SLOW_ROWS.set(false);
+                    r.is_ok()
+                };
+                let a = rows(&mut fast, false);
+                let b = rows(&mut slow, true);
+                assert_eq!(a, b, "{verts:?}");
+                assert_eq!(fast, slow, "{verts:?}");
+                compared += usize::from(a && !fast.is_empty());
+            }
+        }
+        assert!(compared > 500, "{compared}");
+    }
+
     /// MiSTer's rasterizer (its AFFINE op, phase P3): the rows
     /// `triangle::raster_rows` gives a turned triangle, replayed with the
     /// core's arithmetic (an independent transcription of its model's

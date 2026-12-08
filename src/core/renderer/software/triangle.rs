@@ -558,8 +558,14 @@ pub(super) fn raster_rows(
                 continue;
             };
             let last = (first..x1).rev().find(|&px| inside(px)).unwrap_or(first);
-            // (one span: every pixel between the first and the last taken)
-            if !(first..=last).all(inside) {
+            // (one span: every pixel between the first and the last taken;
+            // those of `[i0, i1)` are, the others are tested)
+            let span = if i0 < i1 && !slow_rows() {
+                (first..i0.min(last + 1)).all(inside) && (i1.max(first)..=last).all(inside)
+            } else {
+                (first..=last).all(inside)
+            };
+            if !span {
                 rows.truncate(start);
                 return;
             }
@@ -583,6 +589,23 @@ pub(super) fn raster_rows(
         });
     });
     out
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: [`raster_rows`] tests every pixel of each row's span.
+    pub(super) static SLOW_ROWS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// [`raster_rows`] tests every pixel of each row's span (the timing's
+/// reference, and the board's with `MISTERSTATION_PERF_OFF=rows`).
+fn slow_rows() -> bool {
+    let slow = false;
+    #[cfg(test)]
+    let slow = slow || SLOW_ROWS.get();
+    #[cfg(feature = "perf-stats")]
+    let slow = slow || crate::core::perf_stats::off("rows");
+    slow
 }
 
 /// The affine stepping of a textured triangle of one flat color (see
