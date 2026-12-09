@@ -4,6 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T10:00:00Z }
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T18:00:00Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
@@ -1605,6 +1606,7 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   (as for images).
 * A text's glow is baked from the text's coverage (the text drawn once
   offscreen) with the glow's alpha, in which the component's opacity is:
+  the coverage is kept with the text cache, and the layer is baked again
   the coverage is kept with the text cache (one byte a pixel of the
   text's padded box, beside the glow layer's own, for glowing texts
   only), and the layer is baked again

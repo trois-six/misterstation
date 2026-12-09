@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "The main thread's motion frame on the DE10-Nano"
-description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T10:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 and 09 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1 on the DE10-Nano; MiSTerStation's branch cpu-frame on raster-p5)", title: "The main thread's motion frames: board runs" }
@@ -189,6 +189,51 @@ edge: 8 pixels of 921,600, by up to 155 levels. Not a breakage of the
 renderer: the bench now bounds those pixels (one in 10,000) and keeps
 the three levels for the rest (`84781342`).
 
+## Third round: carbon-batocera's render, the first round re-measured
+
+**`render` is the glowing texts' glow** (probes in `Window::render`,
+carbon-batocera with the resources)[^runs]: 13 ms a frame of which
+`TextComponent::render` 11 ms, all of it baking the glow layer again
+(`glow_layer`, 69 allocations a frame); the images 1 ms, the components'
+commands recorded 0.8 ms, the help bar nothing. A text's glow depends on
+the component's opacity (in the glow's alpha), and the carousel's fades
+set the opacities of the systems' extras in every frame
+(`render_with_opacity`), which dropped the layer: each frame drew the
+glowing texts offscreen again (their coverage) and baked the glow from
+it. The glyphs themselves go to the core as quads of the glyph atlas
+(an alpha texture, resident once), as every motion frame here was the
+core's: no text was drawn by the CPU, and a cache of laid-out lines
+would serve nothing (the text caches are kept already).
+
+**Kept** (`7d28e921`): the coverage stays with the text cache, and the
+glow is baked again from it only when its alpha changes (a test compares
+each opacity's layer with one baked from scratch). The glow's share fell
+to 2.9 ms a frame (35 allocations), `render` p50 13 -> 3.5 ms. The board,
+interleaved, same day:
+
+| Theme | fps, before (`cpu-frame`) | fps, with it | main thread CPU p50 | work p50 |
+|---|---|---|---|---|
+| carbon-batocera | 21.4, 21.5, 24.9 (22.6) | **46.9, 30.2, 41.3 (39.5)** | 16.4 -> 9.3 ms | 21 to 23 -> 12 to 20 ms |
+
+art-book-next and carbon have no glowing text: their `render` is 0.5 to
+2.6 ms (images and the carousel), unchanged.
+
+**The first round re-measured with the resources** (carbon-batocera, raster-p5's
+tip with the timers against `cpu-frame` before the glow change, two
+interleaved pairs, and the candidate with each change switched off,
+`MISTERSTATION_PERF_OFF`):
+
+| Variant | fps | worst `render` |
+|---|---|---|
+| control | 21.5, 27.7 (24.6) | 157 ms |
+| candidate (defer, help bar, texels) | 22.5, 32.7 (27.6) | 52 ms |
+| candidate, `defer` off | 21.3, 26.0 (23.6) | 40 ms |
+| candidate, help bar laid out each step | 25.6, 23.5 (24.6) | 62 ms |
+
+Within the spread with the resources: the glow's 10 ms a frame hid them.
+The texels made on the loader thread still take the carousel steps' worst
+frames down (157 -> 40 to 62 ms of `render`).
+
 ## Left
 
 * **Hypermax-Plus-PixN's video frame** goes to the core as a texture
@@ -203,7 +248,9 @@ the three levels for the rest (`84781342`).
   carousel's steps): a half-size level for the core's half-size frames
   (the section 12's step 4, which built them inside the motion) made at
   rest, or on the loader thread with the texels.
-* **carbon-batocera's `render`** (11.8 ms a frame with its texts drawn).
+* **The glow's bake for each new alpha** (2.9 ms a frame in
+  carbon-batocera's fades): `glow_alpha` walks 8 x `glowSize` ring
+  offsets per covered pixel.
 
 [^raster]: A textured-quad rasterizer in the MiSTer's FPGA
 [^runs]: The main thread's motion frames: board runs
