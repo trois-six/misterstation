@@ -15,7 +15,7 @@
   "clippy::bool_to_int_with_if": 6,
   "clippy::case_sensitive_file_extension_comparisons": 20,
   "clippy::cast_lossless": 131,
-  "clippy::cast_possible_truncation": 1462,
+  "clippy::cast_possible_truncation": 1460,
   "clippy::cast_possible_wrap": 459,
   "clippy::cast_precision_loss": 1129,
   "clippy::cast_sign_loss": 757,

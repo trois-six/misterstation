@@ -95,10 +95,6 @@ impl HelpComponent {
             locale::current_language(),
             locale::is_rtl(),
         );
-        // (`perf-stats` builds: `MISTERSTATION_PERF_OFF=help` lays it out
-        // every time, the board's comparison)
-        #[cfg(feature = "perf-stats")]
-        let key = (key.0, key.1, key.2 || crate::core::perf_stats::off("help"));
         if self.shown == Some(key) && self.prompts == prompts && self.style.same(style) {
             return;
         }
