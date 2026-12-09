@@ -544,31 +544,42 @@ pub(super) fn raster_rows(
         let inv = 1.0 / s.area;
         let owned = s.owned();
         let [sx, sy] = aff.step();
+        let slow = slow_rows();
         for py in s.y0..s.y1 {
             let y = center(py);
             let (x0, x1) = rb.row(f64::from(y), s.x0, s.x1);
-            let (i0, i1) = rb.inside(f64::from(y), x0, x1);
-            let inside = |px: i32| {
-                (i0 < i1 && (i0..i1).contains(&px))
-                    || s.weights(center(px), y, inv, owned).is_some()
+            let test = |px: i32| s.weights(center(px), y, inv, owned).is_some();
+            let span = if slow {
+                // (the reference: every pixel of the box tested)
+                let first = (s.x0..s.x1).find(|&px| test(px));
+                first.map(|first| {
+                    let last = (first..s.x1).rev().find(|&px| test(px)).unwrap_or(first);
+                    ((first..=last).all(test)).then_some((first, last))
+                })
+            } else {
+                let (i0, i1) = rb.inside(f64::from(y), x0, x1);
+                if i0 < i1 {
+                    // `[i0, i1)` is taken; each pixel near an end tested
+                    // once: from the first taken on, every one up to `i0`
+                    // (and from `i1` to the last) must be
+                    Some(ends(x0, (i0, i1), x1, test))
+                } else {
+                    let first = (x0..x1).find(|&px| test(px));
+                    first.map(|first| {
+                        let last = (first..x1).rev().find(|&px| test(px)).unwrap_or(first);
+                        ((first..=last).all(test)).then_some((first, last))
+                    })
+                }
             };
-            let first = (x0..x1).find(|&px| inside(px));
-            let Some(first) = first else {
+            let Some(span) = span else {
                 rows.push(RasterRow::default());
                 continue;
             };
-            let last = (first..x1).rev().find(|&px| inside(px)).unwrap_or(first);
-            // (one span: every pixel between the first and the last taken;
-            // those of `[i0, i1)` are, the others are tested)
-            let span = if i0 < i1 && !slow_rows() {
-                (first..i0.min(last + 1)).all(inside) && (i1.max(first)..=last).all(inside)
-            } else {
-                (first..=last).all(inside)
-            };
-            if !span {
+            // (one span: every pixel between the first and the last taken)
+            let Some((first, last)) = span else {
                 rows.truncate(start);
                 return;
-            }
+            };
             let [u0, v0] = aff.start(x0, py);
             let skip = i64::from(first - x0);
             rows.push(RasterRow {
@@ -589,6 +600,47 @@ pub(super) fn raster_rows(
         });
     });
     out
+}
+
+/// The span of a row whose pixels `[i0, i1)` are inside for sure, between
+/// `x0` and `x1`: its first and last pixels (`test` the reference's inside
+/// test of the others), `None` when its pixels are not one span. Each pixel
+/// of `[x0, i0)` and `[i1, x1)` is tested once.
+#[inline]
+fn ends(x0: i32, (i0, i1): (i32, i32), x1: i32, test: impl Fn(i32) -> bool) -> Option<(i32, i32)> {
+    let mut first = i0;
+    let mut px = x0;
+    while px < i0 {
+        if test(px) {
+            first = px;
+            // every pixel up to the sure ones taken
+            if !(px + 1..i0).all(&test) {
+                return None;
+            }
+            break;
+        }
+        px += 1;
+    }
+    let mut last = i1 - 1;
+    let mut px = x1 - 1;
+    while px >= i1 {
+        if test(px) {
+            last = px;
+            if !(i1..px).all(&test) {
+                return None;
+            }
+            break;
+        }
+        px -= 1;
+    }
+    Some((first, last))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests: [`RowBounds::inside`] by divisions with a pixel of padding
+    /// (the reference of its crossings).
+    pub(super) static PADDED_INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(test)]
@@ -923,12 +975,58 @@ fn rgba_of_argb(p: u32) -> [u32; 4] {
 /// coefficients. A triangle so thin that the area's own error reaches a
 /// quarter of it gets no bounds (its rows visit the whole box, as the
 /// reference).
+///
+/// Not a port (performance): the pixels inside for sure ([`inside`]) are
+/// where `λ_i - margin = 0` crosses the row, a linear function of the row
+/// ([`Crossing`]: a multiply-add instead of a division per edge and row,
+/// its floor and ceiling in integers), without a pixel of padding: a pixel
+/// whose center has every `λ_i >= margin` passes the reference's test
+/// (the margin is four times the `f32` weights' error), and the
+/// crossings' own `f64` error is a millionth of a pixel at most. Fewer
+/// pixels are tested at each end of a row; the pixels and the rows are the
+/// same (the rows' and the turned images' tests compare them with every
+/// pixel of the box tested).
+///
+/// [`inside`]: RowBounds::inside
 struct RowBounds {
     /// `λ_i(x, y) = k[i] + gx[i] * x + gy[i] * y`.
     k: [f64; 3],
     gx: [f64; 3],
     gy: [f64; 3],
     margin: f64,
+    /// Each edge's sure crossing, when it is well conditioned.
+    at: [Option<Crossing>; 3],
+}
+
+/// Where `λ_i - margin` is 0 on the row at `y`: `x = at + step * y`.
+#[derive(Clone, Copy)]
+struct Crossing {
+    at: f64,
+    step: f64,
+}
+
+/// The crossings' coefficients past which the multiply-add could move a
+/// crossing by more than a millionth of a pixel (`f64`'s 2^-52 of 2^30):
+/// the division instead.
+const CROSSING_MAX: f64 = (1u64 << 30) as f64;
+
+/// `v.floor()` of a `v` clamped to `[lo, hi]` (pixel columns, within
+/// `i32`), without the C library's `floor`.
+#[inline]
+fn floor_within(v: f64, lo: f64, hi: f64) -> f64 {
+    let v = v.clamp(lo, hi);
+    #[allow(clippy::cast_possible_truncation, reason = "clamped to pixel columns")]
+    let t = v as i32;
+    f64::from(t - i32::from(f64::from(t) > v))
+}
+
+/// `v.ceil()` of a `v` clamped to `[lo, hi]`, as [`floor_within`].
+#[inline]
+fn ceil_within(v: f64, lo: f64, hi: f64) -> f64 {
+    let v = v.clamp(lo, hi);
+    #[allow(clippy::cast_possible_truncation, reason = "clamped to pixel columns")]
+    let t = v as i32;
+    f64::from(t + i32::from(f64::from(t) < v))
 }
 
 impl RowBounds {
@@ -981,7 +1079,23 @@ impl RowBounds {
         let w01 = (e + lambda * e_area) / (area.abs() - e_area) + 3.0 * u * (lambda + 1.0);
         let w2 = 2.0 * w01 + 3.0 * u * (1.0 + 2.0 * (lambda + w01));
         let margin = 4.0 * w2 + 1e-12 * (size + 1.0);
-        margin.is_finite().then_some(Self { k, gx, gy, margin })
+        let at = [0, 1, 2].map(|i| {
+            let g = gx[i];
+            let c = Crossing {
+                at: -(k[i] - margin) / g,
+                step: -gy[i] / g,
+            };
+            (g != 0.0 && c.at.abs() < CROSSING_MAX && c.step.abs() < CROSSING_MAX).then_some(c)
+        });
+        #[cfg(test)]
+        let at = if PADDED_INSIDE.get() { [None; 3] } else { at };
+        margin.is_finite().then_some(Self {
+            k,
+            gx,
+            gy,
+            margin,
+            at,
+        })
     }
 
     /// The pixels `[x0, x1)` of row `y` (a pixel center) that may be
@@ -1013,10 +1127,22 @@ impl RowBounds {
     #[inline]
     fn inside(&self, y: f64, lo: i32, hi: i32) -> (i32, i32) {
         let (mut x0, mut x1) = (f64::from(lo), f64::from(hi));
+        // (crossings beyond the columns give the same pixels)
+        let (a_lo, a_hi) = (x0 - 4.0, x1 + 4.0);
         for i in 0..3 {
+            let g = self.gx[i];
+            if let Some(c) = self.at[i] {
+                // px + 0.5 on the inner side of the crossing
+                let x = c.at + c.step * y - 0.5;
+                if g > 0.0 {
+                    x0 = x0.max(ceil_within(x, a_lo, a_hi));
+                } else {
+                    x1 = x1.min(floor_within(x, a_lo, a_hi) + 1.0);
+                }
+                continue;
+            }
             // λ - margin = a + g * x >= 0, x = px + 0.5
             let a = self.k[i] + self.gy[i] * y - self.margin;
-            let g = self.gx[i];
             if g > 0.0 {
                 x0 = x0.max((-a / g - 0.5).ceil() + 1.0);
             } else if g < 0.0 {

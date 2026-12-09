@@ -6335,6 +6335,89 @@ mod tests {
         assert!(compared > 500, "{compared}");
     }
 
+    /// The pixels inside for sure by multiply-adds without padding
+    /// (`RowBounds::inside`) give the rows, refusals, starts and pixels of
+    /// the padded divisions, for turned images of every kind, magnified,
+    /// minified, clipped and nearly flat.
+    #[test]
+    fn the_sure_crossings_multiplied_are_the_padded_divisions() {
+        use crate::core::renderer::raster::RasterRow;
+        let (w, h) = (97, 61);
+        let mut rng = Rng(0x5EED_A44F_1E00_0007);
+        let (mut fast, mut slow): (Vec<RasterRow>, Vec<RasterRow>) = (Vec::new(), Vec::new());
+        let mut compared = 0;
+        for k in 0..4000 {
+            let mut cmd = random_quad(&mut rng, w, h);
+            let center = Vec2::new(rng.coord(0.0, 97.0), rng.coord(0.0, 61.0));
+            // (one in four nearly axis-aligned: crossings far away)
+            let deg = if k % 4 == 0 {
+                rng.coord(-0.01, 0.01)
+            } else {
+                rng.coord(-360.0, 360.0)
+            };
+            let (sin, cos) = deg.to_radians().sin_cos();
+            let scale = rng.pick(&[1.0f32, 3.0, 0.25, 40.0]);
+            for v in &mut cmd.verts {
+                let d = (v.pos - center) * scale;
+                v.pos = center + Vec2::new(d.x * cos - d.y * sin, d.x * sin + d.y * cos);
+            }
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            prepare(cmd, verts, cmd.clip);
+            for t in verts.windows(3) {
+                let rows = |out: &mut Vec<RasterRow>, divided: bool| {
+                    triangle::PADDED_INSIDE.set(divided);
+                    out.clear();
+                    let r = triangle::raster_rows(
+                        cmd.clip,
+                        cmd,
+                        [&t[0], &t[1], &t[2]],
+                        out,
+                        &mut |_| {
+                            Ok(crate::core::renderer::raster::RasterTexture {
+                                base: 0,
+                                stride: 0,
+                                width: 0,
+                                height: 0,
+                            })
+                        },
+                    );
+                    triangle::PADDED_INSIDE.set(false);
+                    r.is_ok()
+                };
+                let a = rows(&mut fast, false);
+                let b = rows(&mut slow, true);
+                assert_eq!(a, b, "{verts:?}");
+                assert_eq!(fast, slow, "{verts:?}");
+                compared += usize::from(a && !fast.is_empty());
+            }
+            // the CPU's pixels too
+            let base: Vec<u32> = (0..w * h)
+                .map(|i| 0xFF00_0000 | (i as u32).wrapping_mul(0x9E37_79B9) >> 8)
+                .collect();
+            let (mut a, mut b) = (base.clone(), base);
+            let mut cols = Columns::default();
+            triangle::PADDED_INSIDE.set(true);
+            draw_quads(
+                &mut Target::new(&mut b, w),
+                cmd.clip,
+                cmd,
+                verts,
+                Some(&mut cols),
+            );
+            triangle::PADDED_INSIDE.set(false);
+            draw_quads(
+                &mut Target::new(&mut a, w),
+                cmd.clip,
+                cmd,
+                verts,
+                Some(&mut cols),
+            );
+            assert!(a == b, "{verts:?}");
+        }
+        assert!(compared > 500, "{compared}");
+    }
+
     /// MiSTer's rasterizer (its AFFINE op, phase P3): the rows
     /// `triangle::raster_rows` gives a turned triangle, replayed with the
     /// core's arithmetic (an independent transcription of its model's
