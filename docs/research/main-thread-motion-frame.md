@@ -1,0 +1,153 @@
+---
+type: Research Report
+title: "The main thread's motion frame on the DE10-Nano"
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread) and their board measurements, what was tried and what is left."
+tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T10:00:00Z }
+sources:
+  - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
+  - { id: runs, resource: "board campaign notes of 2026-12-08 and 09 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1 on the DE10-Nano; MiSTerStation's branch cpu-frame on raster-p5)", title: "The main thread's motion frames: board runs" }
+  - { id: perf, resource: ../../src/core/perf_stats.rs, title: "The frame log (perf-stats): the main thread's steps (Phase)" }
+  - { id: help, resource: ../porting/core-components-base.md, title: "Base components porting notes: the help bar kept" }
+  - { id: resources, resource: ../porting/core-resources.md, title: "Core resources porting notes: a decoded image's texels made on the loader thread" }
+---
+
+# The main thread's motion frame on the DE10-Nano
+
+Since the menu core's rasterizer draws a motion's half-size frames and
+draws frame N while the main thread builds frame N + 1 (the
+rasterizer study's section 12)[^raster], a held carousel's frame rate
+is set by the larger of the core's drawing and the main thread's work.
+This study measures the main thread's work, step by step, on three
+themes, and cuts what is generic.
+
+## Method
+
+* **The steps' timers** (`perf-stats` builds, `MISTERSTATION_PERF_TIMERS`):
+  the frame log's lines gained the main thread's steps
+  (`perf_stats::Phase`)[^perf], wall-clock time and the thread's own
+  allocations: `update` (`Window::update`), `render` (`Window::render`,
+  the components' draw calls), `swap` (`Renderer::swapBuffers` to the
+  frame log's line) and, inside it, the rasterized frame's `halve`,
+  `translate` (of which `rows`, the turned triangles' rows, and `upload`,
+  the textures made resident in the core's memory, waits for the core
+  included) and `present` (the frame before waited for, the list packed
+  and kicked). The thread's CPU time per frame was already logged.
+* **Probes** (temporary, not kept): the same timers around the cursor
+  change's parts (the help bar, the media listings, the playlist, the
+  extras' bindings and activation, the info text) and around texture
+  creation and the components' `render`.
+* **Board runs**: the P1 harness's sweep home at 1920x1080 on the 2.1
+  core (`05c9002`), idle then Right held 2.4 s; the figures are the
+  held carousel's last 1.3 s (fan.py's window), the steps' medians per
+  presented frame. Control: raster-p5's tip (`d6915331`) with the
+  timers' commit alone; the candidate: the branch's tip. The runs of a
+  theme interleaved (control, candidate, candidate, control), on the
+  same day[^runs].
+
+## Where the time goes (control)
+
+| Theme | fps | interval | main thread CPU | update | render | swap | of which rows | upload (waits included) | present |
+|---|---|---|---|---|---|---|---|---|---|
+| Hypermax-Plus-PixN | 11.2, 10.9 | 92 ms | 55 ms | 0.2 | 11-16 | 74-77 | 21-27 | 47 | 3 |
+| carbon-batocera | 20.5, 21.7 | 38-50 ms | 18-19 ms | 0.2 (steps: 23-30) | 5-11 | 24-26 | 0 | 3-6 | 5-18 |
+| art-book-next | 30.5, 30.4 | 33 ms | 6 ms | 0.2 (steps: 15-34) | 0.5 | 27-29 | 0 | 0 | 25-28 |
+
+(ms, medians of the presented frames; "steps": the frames where the
+carousel moves to the next system, about every 150 to 250 ms.)
+
+* **art-book-next** is the core's: the main thread works 6 ms a frame
+  and waits for the core's previous frame in `present` (25 to 28 ms),
+  on the grid of two refreshes. Its carousel steps cost 15 to 34 ms of
+  `update`, beside the core's drawing.
+* **carbon-batocera**: most frames cost the main thread 3 to 5 ms and
+  wait for the core (about 30 ms a frame, at the edge of two
+  refreshes); the carousel's steps cost 40 to 250 ms: `update` 12 to 36
+  ms (the help bar: 12 to 30 ms and 3,766 allocations; the extras'
+  activation and bindings 1 to 6 ms), `render` 40 to 115 ms (the new
+  system's 1920 x 1080 picture made into a texture: 40 to 75 ms) and
+  the uploads to the core's memory (an 8 MB picture at 98 MB/s, waiting
+  for the core first: up to 190 ms).
+* **Hypermax-Plus-PixN**: both cores are busy (99 % and 92 to 98 %; the
+  process 1.4 cores: its video decoder besides the main thread). Every
+  frame uploads a 640 x 480 texture (1.2 MB, about 12 ms of uncached
+  writes), the video's new frame, after waiting for the core's previous
+  frame; the turned triangles' rows (about 4,550 a frame) cost 13 to 27
+  ms, `render` about 10 ms.
+
+## Changes kept
+
+| Change | Commit | What it does |
+|---|---|---|
+| The uploads after the translation | `c5cdb9a7` | `raster::translate` looks the textures up and gives a missing one a place holder at address 0 (its level remembered, `Deferred`); once the frame is translated, the missing ones are uploaded in the order they came (the uploads wait for the core as before) and their quads pointed at them. The translation runs beside the core's drawing instead of waiting at the frame's first missing texture; a texture uploaded early no longer evicts one the same frame looks up later. The same quads, rows and uploads (a test compares both orders). `MISTERSTATION_PERF_OFF=defer`: the old order |
+| The help bar kept | `5d1c36a1` | `HelpComponent::show`: a bar that would be laid out as the one shown is kept[^help] |
+| A decoded image's texels made on the loader thread | `1fab3fbd` | `RamPixels::Texels`: the conversion to `0xAARRGGBB` done where the image is decoded, the upload hands the texels over[^resources] |
+
+The board, interleaved, the same day (a second pair of carbon-batocera and a third Hypermax-Plus-PixN run each an hour later)[^runs]:
+
+| Theme | fps, control | fps, candidate | main thread CPU p50 | carousel steps' update | worst render | underrun lines (control / candidate) |
+|---|---|---|---|---|---|---|
+| carbon-batocera | 20.5, 21.7, 23.1, 21.3 (21.7) | **30.8, 26.6, 33.9, 23.5 (28.7)** | 19.0, 17.9 -> 11.2, 11.3 ms (first pair) | 22.8 -> 9.5 ms | 110 -> 44 ms | 0, 16, 9, 0 / 17, 0, 0, 0 |
+| carbon-batocera, candidate with `defer` off | | 24.1, 24.0 | 9.5 ms | 11.2 ms | 64 ms | 0, 33 |
+| Hypermax-Plus-PixN | 11.2, 10.9, 15.1 (12.4) | 11.9, 13.6, 12.3 (12.6) | 55.6, 54.8 -> 39.8, 37.2 ms (first pair) | (no step) | | 2, 1, 4 / 4, 1, 4 |
+| art-book-next | 30.5, 30.4 | 30.0, 31.2 | 6.2, 5.6 -> 5.2, 6.0 ms | 24.0 -> 9.8 ms | | 61, 29 / 8, 26 |
+
+* **carbon-batocera reaches the grid of two refreshes**: its median
+  interval is 33 ms in the first pair's candidate runs (38 and 50 in the control's),
+  the frames above it the carousel's steps. Of the 7 fps gained on
+  average, the help bar and the texels give about 2.5 (the candidate
+  with `defer` off: 24.0 and 24.1), the uploads after the translation
+  the rest.
+* **Hypermax-Plus-PixN: within its spread** (12.4 against 12.6 fps on
+  average, 10.9 to 15.1 a run): the first pair's main-thread CPU fell
+  (55 -> 38 ms a frame) but the board's two cores stay saturated (the
+  process takes 1.4 cores: its video decoder), so the frame rate follows
+  the board's load more than the main thread's; its turned rows and its
+  video frames' uploads are what is left.
+* **art-book-next** is the core's at 30 fps: its steps' update falls from
+  24 to 10 ms, hidden behind the core.
+* **Underruns**: no worse than the control's (the same spread, 0 to 61
+  lines a run in both).
+
+On the previous base (raster-p5's `273d12fe`, before its first frame's
+fix) the uploads after the translation alone were neutral on
+Hypermax-Plus-PixN (13.7 and 13.1 fps against 13.5 and 13.2): with the
+first frame finished at once, the order of the uploads matters more.
+
+## Tried, not kept
+
+* **The rows' crossings by multiply-adds** (`RowBounds`): where an
+  edge crosses a row is linear in the row; taken with a multiply-add and
+  an integer floor instead of a division and the C library's `floor` per
+  edge and row (well inside the pixel of padding the bounds keep, so the
+  same rows and pixels: a test compared them on 4,000 random turned
+  images, and the bench's rows hash is the same), the bench
+  `raster/rows` (Hypermax's turned layers, 4,530 rows a frame) went from
+  190 to 205 ns to 182 ns a row on the PC: some 5 to 10 %, about 1 to 2
+  ms of Hypermax-Plus-PixN's 37 to 40 ms of main-thread CPU, below its
+  runs' spread (11.9 to 13.6 fps). Not kept; the rows' cost is in their
+  ends' pixel tests (below).
+
+## Left
+
+* **Hypermax-Plus-PixN's video frame** goes to the core as a texture
+  every frame (1.2 MB of uncached writes, after the core's previous
+  frame): the core's video layer, or the uploads paced (the other
+  agent's work), would remove it.
+* **The turned rows** (about 3 µs a row on the board, 4,550 a frame): the
+  span's ends are tested pixel by pixel with `f32` weights (some ten
+  tests a row); an incremental test along the row, exact with the
+  reference's, would cut most of them.
+* **carbon-batocera's 8 MB picture uploads** (85 ms at 98 MB/s, in the
+  carousel's steps): a half-size level for the core's half-size frames
+  (the section 12's step 4, which built them inside the motion) made at
+  rest, or on the loader thread with the texels.
+* **The steps' remaining update** (5 to 10 ms: the extras' bindings and
+  activation over every system, the info text's layout).
+
+[^raster]: A textured-quad rasterizer in the MiSTer's FPGA
+[^runs]: The main thread's motion frames: board runs
+[^perf]: The frame log (perf-stats): the main thread's steps (Phase)
+[^help]: Base components porting notes: the help bar kept
+[^resources]: Core resources porting notes: a decoded image's texels made on the loader thread
