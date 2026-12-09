@@ -132,8 +132,14 @@ struct TextBatocera {
     multi_line: MultiLine,
     /// `emptyTextDefaults`.
     binding_defaults: bool,
-    /// The baked glow layer (alpha texture) and its origin offset.
+    /// The baked glow layer (alpha texture) and its origin offset, and
+    /// the glow's alpha it was baked with (the component's opacity in it).
     glow: Option<(TextureRef, Vec2)>,
+    glow_alpha: u8,
+    /// The text's coverage the glow is baked from (with its padding):
+    /// kept with the text cache, so that a new opacity (a fade's every
+    /// frame) bakes the glow again without drawing the text again.
+    glow_coverage: Option<Rc<Coverage>>,
     /// `extraTextColor` (`mBonusColor` once `mHasBonusColor`): the color
     /// of the `(...)` and `[...]` segments.
     extra_color: Option<u32>,
@@ -155,6 +161,16 @@ struct TextBatocera {
     fade: Option<Box<FadeScratch>>,
 }
 
+/// A text's coverage drawn offscreen ([`text_coverage`]): its alpha
+/// bytes, size and position, and the padding it was drawn with.
+struct Coverage {
+    alpha: Vec<u8>,
+    w: i32,
+    h: i32,
+    origin: Vec2,
+    pad: i32,
+}
+
 /// The buffers of a vertical marquee's faded draw.
 #[derive(Default)]
 struct FadeScratch {
@@ -171,6 +187,8 @@ impl Default for TextBatocera {
             multi_line: MultiLine::Auto,
             binding_defaults: false,
             glow: None,
+            glow_alpha: 0,
+            glow_coverage: None,
             extra_color: None,
             reflection: Vec2::ZERO,
             reflect_on_frame: false,
@@ -205,6 +223,7 @@ impl TextBatocera {
     /// The baked layers depend on the text cache.
     fn drop_layers(&mut self) {
         self.glow = None;
+        self.glow_coverage = None;
         self.reflection_layer = None;
     }
 }
@@ -582,11 +601,9 @@ impl GuiComponent for TextComponent {
         self.bg_color = (self.bg_color & 0xFFFFFF00) | u32::from(bgo);
 
         // GuiComponent::setOpacity (first: the extra color follows it)
+        // (the glow's alpha follows it: see `glow_layer`)
         self.base.opacity = opacity;
         self.on_color_changed();
-        if let Some(b) = &mut self.bato {
-            b.glow = None;
-        }
         self.base.set_children_opacity(opacity);
     }
 
@@ -932,15 +949,20 @@ impl TextComponent {
         coverage
     }
 
-    /// The baked glow layer of the current text cache (computed once:
-    /// Batocera redraws the text 8 x glowSize times per frame).
+    /// The baked glow layer of the current text cache (computed once per
+    /// text and glow alpha: Batocera redraws the text 8 x glowSize times
+    /// per frame).
+    ///
+    /// The layer depends on the text's coverage and on the glow's alpha,
+    /// in which the component's opacity is (`setOpacity` changes it every
+    /// frame of a fade): the coverage is kept with the text cache, and the
+    /// layer is baked again from it only when the alpha changes. On the
+    /// DE10-Nano, carbon-batocera's glowing texts drew themselves again in
+    /// every frame of its carousel's fades, about 10 ms a frame.
     fn glow_layer(&mut self) -> Option<(TextureRef, Vec2)> {
         let b = self.bato.as_ref()?;
         if b.glow_color & 0xFF == 0 || b.glow_size <= 0 {
             return None;
-        }
-        if let Some(glow) = &b.glow {
-            return Some(glow.clone());
         }
         let (glow_color, glow_size, glow_offset) = (b.glow_color, b.glow_size, b.glow_offset);
         let opacity = f32::from(self.base.opacity) / 255.0;
@@ -951,13 +973,37 @@ impl TextComponent {
             glow_color & 0xFF
         };
         let alpha = (alpha as f32 * opacity) as u8;
+        if let Some(glow) = &b.glow
+            && b.glow_alpha == alpha
+        {
+            return Some(glow.clone());
+        }
         let g = if cross { 1 } else { glow_size };
-        let (coverage, w, h, origin) = self.coverage(2 * g)?;
-        let layer = effects::glow_alpha(&coverage, w as usize, h as usize, g, alpha, cross);
-        let texture = effects::alpha_texture_of(w as usize, h as usize, layer);
-        let glow = (texture, origin + glow_offset);
+        let pad = 2 * g;
+        let coverage = match &b.glow_coverage {
+            Some(c) if c.pad == pad => Rc::clone(c),
+            _ => {
+                let (alpha, w, h, origin) = self.coverage(pad)?;
+                let c = Rc::new(Coverage {
+                    alpha,
+                    w,
+                    h,
+                    origin,
+                    pad,
+                });
+                if let Some(b) = &mut self.bato {
+                    b.glow_coverage = Some(Rc::clone(&c));
+                }
+                c
+            }
+        };
+        let (w, h) = (coverage.w as usize, coverage.h as usize);
+        let layer = effects::glow_alpha(&coverage.alpha, w, h, g, alpha, cross);
+        let texture = effects::alpha_texture_of(w, h, layer);
+        let glow = (texture, coverage.origin + glow_offset);
         if let Some(b) = &mut self.bato {
             b.glow = Some(glow.clone());
+            b.glow_alpha = alpha;
         }
         Some(glow)
     }
@@ -1722,6 +1768,43 @@ mod tests {
 
     fn text(s: &str) -> TextComponent {
         TextComponent::with_text(s, font(), 0x112233FF, Alignment::Left)
+    }
+
+    /// The glow layer baked for an opacity is the one a text at that
+    /// opacity bakes from scratch; the text's coverage is kept, and the
+    /// layer of an unchanged alpha is reused.
+    #[test]
+    fn the_glow_follows_the_opacity_from_the_kept_coverage() {
+        let _lock = test_util::settings_lock();
+        let alpha_of = |g: &(TextureRef, Vec2)| match &*g.0.pixels() {
+            crate::core::renderer::Pixels::Alpha(a) => (a.clone(), g.1),
+            crate::core::renderer::Pixels::Rgba(_) => unreachable!(),
+        };
+        let glowing = |s: &str, opacity: u8| {
+            let mut t = text(s);
+            t.set_glow(0x00FF_00C0, 2, Vec2::new(1.0, 1.0));
+            t.set_opacity(opacity);
+            t
+        };
+        let mut t = glowing("Glow 42", 255);
+        let full = t.glow_layer().unwrap();
+        // the same alpha: the same layer
+        t.set_opacity(255);
+        assert!(Rc::ptr_eq(&t.glow_layer().unwrap().0, &full.0));
+        for opacity in [200, 77, 0, 255] {
+            t.set_opacity(opacity);
+            let kept = t.glow_layer().map(|g| alpha_of(&g));
+            let fresh = glowing("Glow 42", opacity)
+                .glow_layer()
+                .map(|g| alpha_of(&g));
+            assert_eq!(kept, fresh, "opacity {opacity}");
+        }
+        assert!(t.bato.as_ref().unwrap().glow_coverage.is_some());
+        // a new text draws its coverage again
+        t.set_text("Other");
+        assert!(t.bato.as_ref().unwrap().glow_coverage.is_none());
+        let other = glowing("Other", 255).glow_layer().map(|g| alpha_of(&g));
+        assert_eq!(t.glow_layer().map(|g| alpha_of(&g)), other);
     }
 
     #[test]
