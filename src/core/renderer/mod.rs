@@ -3698,7 +3698,7 @@ mod tests {
     #[cfg(target_pointer_width = "32")]
     #[should_panic(expected = "texture size overflows")]
     fn texture_sizes_that_overflow_panic() {
-        Texture::new(TextureType::Alpha, false, false, 65536, 65536, None);
+        let _ = Texture::new(TextureType::Alpha, false, false, 65536, 65536, None);
     }
 
     /// Records how many commands each frame had.
