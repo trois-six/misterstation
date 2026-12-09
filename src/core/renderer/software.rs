@@ -8155,6 +8155,62 @@ mod tests {
         );
     }
 
+    /// The turned triangles' rows MiSTer's rasterizer takes
+    /// (`triangle::raster_rows`) of [`bench_rotated_scene`] (Hypermax's
+    /// turned layers), `BENCH_N` frames (10 by default; 0 measures the
+    /// scene's construction alone): its rows a frame and the time a row
+    /// (`cargo test --release bench_raster_rows -- --ignored --nocapture`;
+    /// `tools/guard/guard.py insn`, key `raster/rows`).
+    #[test]
+    #[ignore = "benchmark"]
+    fn bench_raster_rows() {
+        use crate::core::renderer::raster::{RasterRow, RasterTexture};
+        let list = bench_rotated_scene();
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10);
+        for (cmd, verts) in list.iter() {
+            prepare(cmd, verts, cmd.clip);
+        }
+        let mut rows: Vec<RasterRow> = Vec::with_capacity(8192);
+        let mut taken = 0;
+        let start = std::time::Instant::now();
+        for _ in 0..n {
+            rows.clear();
+            for (cmd, verts) in list.iter() {
+                for t in verts.windows(3) {
+                    let found = triangle::raster_rows(
+                        cmd.clip,
+                        cmd,
+                        [&t[0], &t[1], &t[2]],
+                        &mut rows,
+                        &mut |s| {
+                            Ok(RasterTexture {
+                                base: 0,
+                                stride: 0,
+                                width: s.w.unsigned_abs(),
+                                height: s.h.unsigned_abs(),
+                            })
+                        },
+                    );
+                    taken += usize::from(found.is_ok());
+                }
+            }
+        }
+        let spent = start.elapsed().as_secs_f64();
+        let hash = rows.iter().fold(0xCBF2_9CE4_8422_2325u64, |h, r| {
+            [r.x0 as u64, r.x1 as u64, r.u as u64, r.v as u64]
+                .iter()
+                .fold(h, |h, &v| (h ^ v).wrapping_mul(0x0100_0000_01B3))
+        });
+        println!(
+            "raster rows: {} rows a frame ({taken} triangles taken), {:.1} ns a row, rows {hash:016x}",
+            rows.len(),
+            spent * 1e9 / f64::from(n.max(1)) / rows.len().max(1) as f64
+        );
+    }
+
     /// [`bench_rotated_scene`] (Hypermax's turned layers) drawn from the
     /// source cache is the frame drawn without it, over a background that
     /// changes from a frame to the next: the frame the cache saw, the one

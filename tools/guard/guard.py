@@ -113,6 +113,7 @@ BENCHES = [
     ("glow_alpha", "bench_glow_alpha", {}),
     ("static_frame", "bench_static_frame", {}),
     ("triangles", "bench_triangles", {"BENCH_SPANS_ONLY": "1"}),
+    ("raster/rows", "bench_raster_rows", {}),
     ("video_update/rgba", "bench_video_update", {}),
     ("video_update/argb", "bench_video_update", {"BENCH_MODE": "argb"}),
     ("sort_by_name", "bench_sort_by_name", {}),
