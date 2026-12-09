@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "The main thread's motion frame on the DE10-Nano"
-description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread) and their board measurements, what was tried and what is left."
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T18:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 and 09 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1 on the DE10-Nano; MiSTerStation's branch cpu-frame on raster-p5)", title: "The main thread's motion frames: board runs" }
@@ -129,6 +129,66 @@ first frame finished at once, the order of the uploads matters more.
   runs' spread (11.9 to 13.6 fps). Not kept; the rows' cost is in their
   ends' pixel tests (below).
 
+## Second round: the bundled resources, the rows' ends
+
+**The first round's runs had no bundled resources.** The board's test
+folders (this study's and the rasterizer's, `raster-p2`) held the
+binaries and the core but no `resources/` folder beside them, where the
+built-in `:/` resources are looked up (the default fonts, the help bar's
+icons). Every text drawn with the default font then looked its glyphs up
+in vain, logging an error per character (about 1,100 lines a second in
+art-book-next's held carousel): the help bar's and the info text's
+layouts (12 to 30 ms and 3 to 12 ms a carousel step) were mostly those
+errors' formatting and writes, and those texts were not drawn (`render`
+lighter). The relative comparisons of the first round (control and
+candidate in the same folder) hold; their absolute figures do not.
+`resources/` (a copy of `main6c`'s) is now beside the binaries.
+
+With the resources (the candidate of the first round, `MISTERSTATION_PERF_OFF=help`
+for the help bar's own share, two runs each, interleaved)[^runs]:
+
+| Theme | fps | carousel step's update | `render` p50 | the help bar kept, then laid out each step |
+|---|---|---|---|---|
+| carbon-batocera | 23.3, 24.9 | 3 to 5 ms (bindings 0.5 to 2.4, help 0.3 to 2.6, activation 0.1 to 0.5) | 11.8 ms | 24.1 against 24.9 fps: within the spread |
+| art-book-next | 30.0, 30.0 | 3 to 6 ms (help 0.1 to 1.4, bindings 0.4, info text 0.1 to 0.3) | 0.7 ms | 30.0 against 29.9 fps |
+
+* **The carousel step's update is 3 to 6 ms**, beside the core's
+  drawing in both themes: what is left of it (the bound extras' texts
+  laid out again, 0.4 to 2.4 ms; the first visit of a system's media
+  folders, a thread started once, up to 0.7 ms) is below any frame rate
+  measurable here; not changed.
+* **carbon-batocera's `render` is 11.8 ms a frame** with its texts
+  drawn (3.4 without the resources): the next lever there, to look at.
+* The help bar kept still saves its layout (a step's update 14.9 -> 10.8
+  ms on average in carbon-batocera), within the frame rate's spread.
+
+**The turned rows' ends** (`5a71ec67`, MiSTer's rasterizer's rows only):
+each pixel near a row's end is tested once (the first one taken, then
+every one up to the pixels inside for sure, which were tested twice),
+and the pixels inside for sure come from where each edge's `λ - margin`
+crosses the row, a multiply-add without the pixel of padding
+(`RowBounds::inside_tight`); the CPU's own turned images keep the padded
+bounds (with the tight ones its bench took 20 % more instructions). The
+same rows bit for bit (the 3,000-image test now against every pixel of
+the box tested; a 4,000-image test against the padded divisions, nearly
+flat and clipped images included; the replay against the CPU's pixels;
+the bench's rows hash unchanged). `raster/rows` (Hypermax's turned
+layers, 4,530 rows a frame): 5,341,984 -> 3,735,692 ARMv7 instructions
+a frame under qemu-arm (-30 %; `triangles`, the CPU's draw, unchanged at
+36.2 M). On the board, Hypermax-Plus-PixN's
+held carousel (three runs against two, interleaved, with the resources
+missing): the rows' step 19.2 -> 15.0 ms a frame (p50), the frame rate
+13.1 against 13.5 fps, within its spread (the board's two cores stay
+saturated).
+
+**`bench_triangles`** failed on origin/main and since the assertion came
+(`acb92794`, the stepped texel coordinates): its scene's magnified
+character is sampled nearest from random texels, where the stepping's
+1/256-texel difference takes the texel beside at a pixel on a texel's
+edge: 8 pixels of 921,600, by up to 155 levels. Not a breakage of the
+renderer: the bench now bounds those pixels (one in 10,000) and keeps
+the three levels for the rest (`84781342`).
+
 ## Left
 
 * **Hypermax-Plus-PixN's video frame** goes to the core as a texture
@@ -143,8 +203,7 @@ first frame finished at once, the order of the uploads matters more.
   carousel's steps): a half-size level for the core's half-size frames
   (the section 12's step 4, which built them inside the motion) made at
   rest, or on the loader thread with the texels.
-* **The steps' remaining update** (5 to 10 ms: the extras' bindings and
-  activation over every system, the info text's layout).
+* **carbon-batocera's `render`** (11.8 ms a frame with its texts drawn).
 
 [^raster]: A textured-quad rasterizer in the MiSTer's FPGA
 [^runs]: The main thread's motion frames: board runs
