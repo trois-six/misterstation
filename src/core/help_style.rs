@@ -53,6 +53,7 @@ impl HelpStyle {
 
     /// Whether a help bar laid out with `other` looks as one laid out with
     /// this style (the same font object, colors, places, glow and icons).
+    #[must_use]
     pub fn same(&self, other: &Self) -> bool {
         let fonts = match (&self.font, &other.font) {
             (Some(a), Some(b)) => Rc::ptr_eq(a, b),

@@ -679,25 +679,28 @@ impl TextureData {
 
         // Upload texture (at its stored size, reduced by OptimizeVRAM)
         let (width, height) = inner.stored_size();
+        let (Ok(width), Ok(height)) = (u32::try_from(width), u32::try_from(height)) else {
+            return false;
+        };
         let texture = match inner.data_rgba.take() {
             // (dropped after the upload anyway)
-            Some(RamPixels::Texels(texels)) if texels.size() == (width as u32, height as u32) => {
+            Some(RamPixels::Texels(texels)) if texels.size() == (width, height) => {
                 renderer::create_texture_from(true, self.tile, texels)
             }
             Some(RamPixels::Texels(texels)) => renderer::create_texture(
                 TextureType::Rgba,
                 true,
                 self.tile,
-                width as u32,
-                height as u32,
+                width,
+                height,
                 Some(&texels.to_rgba()),
             ),
             data => renderer::create_texture(
                 TextureType::Rgba,
                 true,
                 self.tile,
-                width as u32,
-                height as u32,
+                width,
+                height,
                 data.as_ref().and_then(RamPixels::as_slice),
             ),
         };
@@ -1495,10 +1498,10 @@ mod tests {
             renderer::Pixels::Rgba(p) => p.clone(),
             renderer::Pixels::Alpha(_) => unreachable!(),
         };
-        let opaque: Vec<u8> = (0..4 * 3 * 4)
-            .map(|i| if i % 4 == 3 { 255 } else { i as u8 })
+        let opaque: Vec<u8> = (0u8..4 * 3 * 4)
+            .map(|i| if i % 4 == 3 { 255 } else { i })
             .collect();
-        let translucent: Vec<u8> = (0..4 * 3 * 4).map(|i| (i * 37) as u8).collect();
+        let translucent: Vec<u8> = (0u8..4 * 3 * 4).map(|i| i.wrapping_mul(37)).collect();
         // whole, translucent, and short of texels (the rest transparent)
         for data in [&opaque[..], &translucent[..], &opaque[..20]] {
             let t = TextureData::new(false);

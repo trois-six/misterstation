@@ -361,6 +361,12 @@ impl ArgbTexels {
     /// The texels of RGBA bytes `data` for a texture of `width` x `height`
     /// (texels the data leaves out stay transparent), as [`Texture::new`]
     /// converts them.
+    ///
+    /// # Panics
+    ///
+    /// When `width * height` overflows the address space, as
+    /// [`Texture::new`].
+    #[must_use]
     pub fn from_rgba(data: &[u8], width: u32, height: u32) -> Self {
         let n = (width as usize)
             .checked_mul(height as usize)
@@ -376,14 +382,19 @@ impl ArgbTexels {
     }
 
     /// The texels as RGBA bytes again.
+    #[must_use]
     pub fn to_rgba(&self) -> Vec<u8> {
         self.pixels
             .iter()
-            .flat_map(|&t| [(t >> 16) as u8, (t >> 8) as u8, t as u8, (t >> 24) as u8])
+            .flat_map(|&t| {
+                let [b, g, r, a] = t.to_le_bytes();
+                [r, g, b, a]
+            })
             .collect()
     }
 
     /// The texture's size.
+    #[must_use]
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
     }
@@ -392,6 +403,7 @@ impl ArgbTexels {
 impl Texture {
     /// `Renderer::createTexture`. `data` holds RGBA or alpha bytes depending
     /// on `kind`; `None` creates a transparent texture.
+    #[must_use]
     pub fn new(
         kind: TextureType,
         linear: bool,
@@ -428,6 +440,7 @@ impl Texture {
     }
 
     /// [`new`](Self::new) of an RGBA texture from its texels made ahead.
+    #[must_use]
     pub fn from_texels(linear: bool, repeat: bool, texels: ArgbTexels) -> TextureRef {
         let ArgbTexels {
             pixels,
@@ -2313,6 +2326,7 @@ pub fn create_texture(
 
 /// [`create_texture`] of an RGBA texture from its texels made ahead
 /// ([`ArgbTexels`]): the same texture, without the conversion and copy.
+#[must_use]
 pub fn create_texture_from(linear: bool, repeat: bool, texels: ArgbTexels) -> TextureRef {
     Texture::from_texels(linear, repeat, texels)
 }

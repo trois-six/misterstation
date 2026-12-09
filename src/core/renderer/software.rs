@@ -8200,14 +8200,18 @@ mod tests {
         }
         let spent = start.elapsed().as_secs_f64();
         let hash = rows.iter().fold(0xCBF2_9CE4_8422_2325u64, |h, r| {
-            [r.x0 as u64, r.x1 as u64, r.u as u64, r.v as u64]
+            [i64::from(r.x0), i64::from(r.x1), r.u, r.v]
                 .iter()
-                .fold(h, |h, &v| (h ^ v).wrapping_mul(0x0100_0000_01B3))
+                .fold(h, |h, &v| {
+                    (h ^ v.cast_unsigned()).wrapping_mul(0x0100_0000_01B3)
+                })
         });
         println!(
             "raster rows: {} rows a frame ({taken} triangles taken), {:.1} ns a row, rows {hash:016x}",
             rows.len(),
-            spent * 1e9 / f64::from(n.max(1)) / rows.len().max(1) as f64
+            spent * 1e9
+                / f64::from(n.max(1))
+                / f64::from(u32::try_from(rows.len()).unwrap_or(u32::MAX).max(1))
         );
     }
 
