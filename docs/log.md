@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-09
+* **Update**: [base components notes](porting/core-components-base.md): the help bar kept when it would be laid out the same; [core resources notes](porting/core-resources.md): a decoded image's texels made on the loader thread (carbon-batocera's carousel steps on the DE10-Nano: help bar 12 to 30 ms and 3,700 allocations, 1080p pictures' conversion 40 to 75 ms of the main thread, both gone).
+
 ## 2026-12-08
 * **Update**: [rasterizer study](research/mister-fpga-rasterizer.md) section 11 "Phases P4 and P3" (new): the 2.0 menu core without the sprite layer (no frame of the board's runs used it: it serves frames over a camera page only, which never go to the rasterizer; 90 RAM blocks and 14 DSP blocks freed), MiSTerStation taking a 2.0 core; the 2.1 core's turned triangles (the AFFINE op, a texel cache of 16 x 8 tiles walked in column chunks: Hypermax's large turned pictures 19.6 -> 15.0 ms in the bench), exact with the software's affine stepping (the bench, a replay test, every board frame's CRC); the build (492 of 553 RAM blocks, seed 3 meets every clock); the board against P2 the same day (2 passes against 3: the other themes unchanged, Alekfull-ARTFLIX not affected, Hypermax-Plus-PixN's frames drawn by the core but not faster, 7.5 and 10.1 fps against 9.1 to 13.4: the rows' translation and the uploads serialized with the core's draw, the levers); the side items (art-book-next's underruns with P2 too, open; the 20-40 ms main-thread frames). [Compositor notes](porting/mister-fpga.md): the 2.0 core and the sprite layer, the turned triangles.
 

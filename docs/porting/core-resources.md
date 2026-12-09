@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T15:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T10:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -516,6 +516,21 @@ reads them unchanged:
 
 ## Deliberate differences
 
+* **A decoded image becomes texels on the loader thread.** ES keeps
+  `mDataRGBA` as RGBA bytes and `uploadAndBind` (the main thread, in the
+  frame that first draws the image) converts them into the texture. Here
+  `initFromRGBA` with the pixels (`init_from_rgba_vec`, the decode and
+  the `OptimizeVRAM` / Batocera rescale paths) converts them at once
+  into the renderer's `0xAARRGGBB` texels with their opacity
+  (`RamPixels::Texels`, `renderer::ArgbTexels`), on the thread that
+  decoded them, and `uploadAndBind` hands them to the texture without a
+  copy (`renderer::create_texture_from`). The same texels and opacity
+  as `Texture::new` (a test compares them, a short buffer padded with
+  transparent texels as before); the same memory (4 bytes a texel
+  either way). A GPU backend's reload (`reload_texels`) gets the RGBA
+  bytes back. On the DE10-Nano, carbon-batocera's 1920 x 1080 system
+  pictures took 40 to 75 ms of the main thread in the carousel step
+  that first drew them.
 * **Canonical font paths remembered.** `Font::get` canonicalizes a path
   once (`canonical_font_path`, at most 64 paths) where ES does it on
   every call: a symlink in a font's path changed while the frontend runs
