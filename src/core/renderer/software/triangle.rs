@@ -557,7 +557,7 @@ pub(super) fn raster_rows(
                     ((first..=last).all(test)).then_some((first, last))
                 })
             } else {
-                let (i0, i1) = rb.inside(f64::from(y), x0, x1);
+                let (i0, i1) = rb.inside_tight(f64::from(y), x0, x1);
                 if i0 < i1 {
                     // `[i0, i1)` is taken; each pixel near an end tested
                     // once: from the first taken on, every one up to `i0`
@@ -638,7 +638,7 @@ fn ends(x0: i32, (i0, i1): (i32, i32), x1: i32, test: impl Fn(i32) -> bool) -> O
 
 #[cfg(test)]
 thread_local! {
-    /// Tests: [`RowBounds::inside`] by divisions with a pixel of padding
+    /// Tests: [`RowBounds::inside_tight`] by divisions with a pixel of padding
     /// (the reference of its crossings).
     pub(super) static PADDED_INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -976,8 +976,9 @@ fn rgba_of_argb(p: u32) -> [u32; 4] {
 /// quarter of it gets no bounds (its rows visit the whole box, as the
 /// reference).
 ///
-/// Not a port (performance): the pixels inside for sure ([`inside`]) are
-/// where `λ_i - margin = 0` crosses the row, a linear function of the row
+/// Not a port (performance): for MiSTer's rasterizer's rows, the pixels
+/// inside for sure ([`inside_tight`]) are where `λ_i - margin = 0` crosses
+/// the row, a linear function of the row
 /// ([`Crossing`]: a multiply-add instead of a division per edge and row,
 /// its floor and ceiling in integers), without a pixel of padding: a pixel
 /// whose center has every `λ_i >= margin` passes the reference's test
@@ -987,7 +988,7 @@ fn rgba_of_argb(p: u32) -> [u32; 4] {
 /// same (the rows' and the turned images' tests compare them with every
 /// pixel of the box tested).
 ///
-/// [`inside`]: RowBounds::inside
+/// [`inside_tight`]: RowBounds::inside_tight
 struct RowBounds {
     /// `λ_i(x, y) = k[i] + gx[i] * x + gy[i] * y`.
     k: [f64; 3],
@@ -1126,6 +1127,35 @@ impl RowBounds {
     /// pixel of padding; empty (`(lo, lo)`) when none is.
     #[inline]
     fn inside(&self, y: f64, lo: i32, hi: i32) -> (i32, i32) {
+        let (mut x0, mut x1) = (f64::from(lo), f64::from(hi));
+        for i in 0..3 {
+            // λ - margin = a + g * x >= 0, x = px + 0.5
+            let a = self.k[i] + self.gy[i] * y - self.margin;
+            let g = self.gx[i];
+            if g > 0.0 {
+                x0 = x0.max((-a / g - 0.5).ceil() + 1.0);
+            } else if g < 0.0 {
+                x1 = x1.min((-a / g - 0.5).floor());
+            } else if a < 0.0 {
+                return (lo, lo);
+            }
+        }
+        // (NaN bounds: none inside)
+        if x0.partial_cmp(&x1) != Some(std::cmp::Ordering::Less) {
+            return (lo, lo);
+        }
+        let x0 = x0.max(f64::from(lo)) as i32;
+        let x1 = x1.min(f64::from(hi)) as i32;
+        if x0 < x1 { (x0, x1) } else { (lo, lo) }
+    }
+
+    /// [`inside`](Self::inside) without its pixel of padding, from the
+    /// crossings ([`Crossing`]) where they are well conditioned: MiSTer's
+    /// rasterizer's rows ([`raster_rows`]), which test the fewer pixels.
+    /// (The CPU's `draw` keeps the padded bounds: with these its turned
+    /// images' bench took 20 % more instructions.)
+    #[inline]
+    fn inside_tight(&self, y: f64, lo: i32, hi: i32) -> (i32, i32) {
         let (mut x0, mut x1) = (f64::from(lo), f64::from(hi));
         // (crossings beyond the columns give the same pixels)
         let (a_lo, a_hi) = (x0 - 4.0, x1 + 4.0);

@@ -8318,6 +8318,8 @@ mod tests {
         for (cmd, verts) in list.iter() {
             prepare(cmd, verts, cmd.clip);
         }
+        // `BENCH_PADDED=1`: the sure pixels by padded divisions
+        triangle::PADDED_INSIDE.set(std::env::var_os("BENCH_PADDED").is_some());
         let mut rows: Vec<RasterRow> = Vec::with_capacity(8192);
         let mut taken = 0;
         let start = std::time::Instant::now();
