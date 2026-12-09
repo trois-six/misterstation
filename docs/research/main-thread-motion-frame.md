@@ -4,7 +4,7 @@ title: "The main thread's motion frame on the DE10-Nano"
 description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T10:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 and 09 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1 on the DE10-Nano; MiSTerStation's branch cpu-frame on raster-p5)", title: "The main thread's motion frames: board runs" }

@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T20:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -1511,7 +1511,18 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   the CPU (the board's A/B runs with one binary);
   `MISTERSTATION_PERF_RASTER_PACE=full[,half]` sets other rate caps (0:
   none), and the scanout's underrun lines are logged with the frames the
-  core draws (`log_underruns`, `note_underruns`).
+  core draws (`log_underruns`, `note_underruns`). With a 2.2 core, each
+  of the core's underrun events (a run of late lines: its frame, line
+  and length, the layers it showed and the late ones, the line fetched
+  and the fetch state, both ports' longest wait for data, the half page,
+  the rasterizer drawing) is logged once read (`log_events`: one more
+  word read when the underrun count moved, the events' words when their
+  count did), at a time estimated from the frame clock the status reads
+  give (`frame_clock`: the earliest read of each frame, 1080p60's
+  lines), with the CPU's writes into the FPGA's DDR around it: the
+  textures, the pages and their rows drawn ahead, the pictures, the
+  video frames, the backgrounds, the frames copied to the framebuffer
+  (`perf_stats::DdrWrite`, a ring of the last 256 spans).
 * **Measured** (2026-12-07, the merged core, 8 themes, the
   [study's section 9](../research/mister-fpga-rasterizer.md)): the
   carousel from 30 to 60 fps on carbon and carbon-2021, 15.6 to 29.2 on

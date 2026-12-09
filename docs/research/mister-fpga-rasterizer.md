@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "A textured-quad rasterizer in the MiSTer's FPGA"
-description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype, and the phases built since (P0 to P5: the prototype, the motion frames, the rate cap, the 2.0 core without the sprite layer, turned triangles, the core's frames overlapped with the next one's) with their board measurements."
+description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype, and the phases built since (P0 to P5: the prototype, the motion frames, the rate cap, the 2.0 core without the sprite layer, turned triangles, the core's frames overlapped with the next one's, the 2.2 core's underrun events and its hold of the rasterizer while the scanout is short of lines) with their board measurements."
 tags: [research, mister, fpga, rasterizer, gpu, renderer, bandwidth, de10-nano, compositor, abi, exactness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T23:00:00Z }
 sources:
   - { id: m4k, resource: "https://github.com/the-parts-bin/m4k-system/tree/670ce957efb521dcc629829756a063d25cea0bad", title: "m4k-system (Apache-2.0): README and rtl/raster.v, a Tang Nano 4K rasterizer (edge and span steppers, bilinear, blending, double line buffers)" }
   - { id: layers, resource: mister-fpga-layered-composition.md, title: "A layered composition in the MiSTer's FPGA (the census of 24 themes, per-scanline budgets, the CPU's price of FPGA reads, the Voodoo FPGA and blitter arguments)" }
@@ -1298,7 +1298,7 @@ carousel motion):
   frames of the CPU's (a gradient, the video key, no half-size frame):
   unchanged.
 
-## Underruns with the overlap: open
+## Underruns with the overlap: the cause and the core's fix
 
 With the overlap the scanout misses lines more often than with P3: the
 control counts none in nearly every run (2 events in 14 control runs
@@ -1337,12 +1337,111 @@ branch `raster-p5`):
   start, Hypermax-Plus-PixN 3; the control none. The criterion (no worse
   than the control) is not met.
 
-What triggers them is still not known: the frame log only counts the
-lines between two of the core's frames; the events fall in long gaps of
-the main thread as well as in its uploads, with the core idle. Next: the
-compositor's per-line underrun position and the layers it scans out at
-that time (a status word of the core), to find what the scanout waits
-for.
+What triggers them was still not known then: the frame log only counts
+the lines between two of the core's frames; the events fall in long gaps
+of the main thread as well as in its uploads, with the core idle.
+
+### The core's underrun events (core 2.2)
+
+The 2.2 menu core records each run of late lines as an event (the menu
+core's branch `raster-p5`, its ABI's status block from 0x128): its
+first line and length, the layers it showed and the late ones, the
+frame, the line being fetched and the fetch state at its first line,
+each DDR port's longest wait for read data since the last line on time
+(133.33 MHz clocks: clocks with data owed, or a read command waiting,
+and none arriving), whether the UI layer was magnified (the half-size
+page) and whether the rasterizer drew. The last four stay in the status
+block with their count, written once per frame. The core cannot see the
+HPS's own writes: MiSTerStation's `perf-stats` builds note theirs
+(`perf_stats::DdrWrite`: the textures, the pages and their rows drawn
+ahead, the pictures, the video frames, the backgrounds, the frames
+copied to the framebuffer) and log each event with the writes around
+it, at a time estimated from the status reads (`frame_clock`: each
+frame's earliest read, 1080p60's lines). The bench checks the events
+under a stalled port (their lines are the counter's, the wait as long as
+the stall); the model's tests check the layout.
+
+The 2.2 build meets every clock at seed 3 (`clk_mem` +0.037 ns, the
+HDMI clock +0.488 ns, holds +0.228 ns and up): 19,368 ALMs (46 %, 329
+more than 2.1), 492 of 553 RAM blocks and 97 of 112 DSP blocks (both
+unchanged).
+
+**On the board** (2026-12-09, first without the theme resources beside
+the binary, see below; runs `p5ev`, `p5ew`: carbon-batocera,
+carbon-2021 and Hypermax-Plus-PixN, five interleaved rounds of the
+control, main's binary at the P3 merge, and of the event build, both on
+the 2.2 core):
+
+* **No big event came back** in 15 runs of the event build: carbon-2021
+  lost no line, carbon-batocera one line in one run, Hypermax-Plus-PixN
+  1 to 4 lines in each run; the control lost 0 to 7 lines on
+  Hypermax-Plus-PixN (2, 3 and 7 in three runs of five) and none
+  elsewhere.
+* **Hypermax-Plus-PixN's lines are all alike**, in both binaries: one
+  line, its video late (the UI and the video shown), the UI page at half
+  size, the rasterizer drawing, the line after it being fetched (the
+  fetcher one line ahead instead of three), and the core's port waiting
+  at most 133 to 453 clocks (1 to 3.4 us) for its data: no stall of the
+  memory, a fetcher that fell behind while the rasterizer took the
+  port's turns between the scanout's bursts. No write of the CPU's
+  around them.
+* **carbon-batocera's line**: layer 2 late (the UI, the background and
+  layer 2 shown), the half page, the rasterizer drawing, the fetcher
+  three lines ahead, the second port's waits short (88 clocks): layer
+  2's fetcher, the background's leftovers on the second port, behind the
+  rasterizer's texel reads there.
+
+* **The 8 themes** (runs `p5ex`, two interleaved rounds, the same
+  core): the control lost 2 lines outside art-book-next, the overlap 13,
+  all of the kind above (Hypermax-Plus-PixN 2 and 8, carbon 1, knulli 2);
+  art-book-next 26 and 73 (control), 28 and 25 (overlap), its events 2
+  to 14 lines long, the same kind again: the criterion was not met.
+* **The theme resources** were missing beside the agent's binary for
+  all these runs (the default fonts and icons not found: every
+  default-font text skipped, about 1,100 error lines a second written
+  to the SD card). With them (runs `p5rd`: carbon-batocera,
+  Hypermax-Plus-PixN, carbon-2021, two rounds, and the other themes
+  once): the control lost 1 line, the overlap 11 (Hypermax-Plus-PixN
+  5, 4 and 2), art-book-next 3, every event of the same kind. No event of
+  23 to 130 lines came back in about 50 runs of the overlap on the 2.2
+  core, with or without the resources.
+
+**The cause**: the compositor's commands on a port wait behind the
+rasterizer's bursts (the arbiter gives it the port whenever the
+scanout presents nothing, and the compositor waits for one burst of the
+rasterizer's at most, each time); while the rasterizer draws, enough of
+those waits in a row put a fetcher a line behind and the line comes
+late. The control's core draws less often while the scanout runs (its
+frames are not overlapped), hence its fewer lines; art-book-next, with a
+video under the half page, has them in both binaries.
+
+**The fix, in the core** (menu core `d62f95a`, still core 2.2, no ABI
+change): each port's fetchers report when they are less than 2 output
+lines ahead of the display with lines left to fetch, and the arbiter
+gives the rasterizer no new command on that port meanwhile. In the
+bench a port is short of lines 0.1 to 0.2 % of the clocks in most
+scenes (up to 17 % with a background shrunk 3x). The build meets every
+clock at seed 3 (`clk_mem` +0.158 ns): 19,514 ALMs, 492 RAM blocks, 97
+DSP blocks. MiSTerStation changes nothing for it.
+
+**On the board with the fix** (the 8 themes, two interleaved rounds of
+the control and the overlap on the fixed core):
+
+| Runs | Control's lines (outside art-book-next) | Overlap's lines | art-book-next (control / overlap) |
+|---|---|---|---|
+| without the resources (`p5et`) | 0 | 0 | 0, 0 / 1, 0 |
+| with the resources (`p5rh`) | 0 | 0 | 0, 0 / 0, 0 |
+| the overlap once more on 6 themes (`p5rh-ev-3`) | | 0 | 0 |
+
+The criterion (no worse than the control) is met, and art-book-next's
+underruns, there since P2, are gone in both binaries. The overlap's fps
+with the fix against without it, the same day with the resources (mean
+of the runs, 1 to 3 a theme): carbon 60.1 / 60.0, carbon-2021 60.0 /
+59.7, Hypermax-Plus-PixN 13.4 / 13.4, Alekfull-ARTFLIX 23.4 / 21.4,
+art-book-next 28.9 / 29.6 (-2 %), knulli 29.4 / 30.6 (-4 %),
+carbon-batocera 23.1 / 25.0 (-8 %, its runs 20.7 to 27.2 either way;
+-4 % with the two runs each made without the resources added), NeoGeo
+with no motion frame measured. The control's fps unchanged.
 
 [^p0]: The rasterizer prototype P0
 [^p1]: Board frame logs of MiSTerStation's motion frames
