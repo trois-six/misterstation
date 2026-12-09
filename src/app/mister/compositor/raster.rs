@@ -721,7 +721,8 @@ pub(super) fn note_underruns(st: &mut State, mem: &super::Mem, s: &abi::Status) 
         s.frame,
         crate::core::perf_stats::realtime_ns(),
     );
-    if s.underruns != st.raster.event_lines {
+    // (the first read sets where the events start)
+    if s.underruns != st.raster.event_lines || st.raster.events.is_none() {
         log_events(&mut st.raster, mem, s);
     }
     let underruns = s.underruns;
