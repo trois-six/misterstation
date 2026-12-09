@@ -6393,27 +6393,27 @@ mod tests {
             }
             // the CPU's pixels too
             let base: Vec<u32> = (0..w * h)
-                .map(|i| 0xFF00_0000 | (i as u32).wrapping_mul(0x9E37_79B9) >> 8)
+                .map(|i| 0xFF00_0000 | i.cast_unsigned().wrapping_mul(0x9E37_79B9) >> 8)
                 .collect();
-            let (mut a, mut b) = (base.clone(), base);
-            let mut cols = Columns::default();
+            let (mut tight, mut padded) = (base.clone(), base);
+            let mut columns = Columns::default();
             triangle::PADDED_INSIDE.set(true);
             draw_quads(
-                &mut Target::new(&mut b, w),
+                &mut Target::new(&mut padded, w),
                 cmd.clip,
                 cmd,
                 verts,
-                Some(&mut cols),
+                Some(&mut columns),
             );
             triangle::PADDED_INSIDE.set(false);
             draw_quads(
-                &mut Target::new(&mut a, w),
+                &mut Target::new(&mut tight, w),
                 cmd.clip,
                 cmd,
                 verts,
-                Some(&mut cols),
+                Some(&mut columns),
             );
-            assert!(a == b, "{verts:?}");
+            assert!(tight == padded, "{verts:?}");
         }
         assert!(compared > 500, "{compared}");
     }

@@ -1009,7 +1009,7 @@ struct Crossing {
 /// The crossings' coefficients past which the multiply-add could move a
 /// crossing by more than a millionth of a pixel (`f64`'s 2^-52 of 2^30):
 /// the division instead.
-const CROSSING_MAX: f64 = (1u64 << 30) as f64;
+const CROSSING_MAX: f64 = 1_073_741_824.0;
 
 /// `v.floor()` of a `v` clamped to `[lo, hi]` (pixel columns, within
 /// `i32`), without the C library's `floor`.
@@ -1155,6 +1155,10 @@ impl RowBounds {
     /// (The CPU's `draw` keeps the padded bounds: with these its turned
     /// images' bench took 20 % more instructions.)
     #[inline]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "pixel columns, within `lo` and `hi`"
+    )]
     fn inside_tight(&self, y: f64, lo: i32, hi: i32) -> (i32, i32) {
         let (mut x0, mut x1) = (f64::from(lo), f64::from(hi));
         // (crossings beyond the columns give the same pixels)
