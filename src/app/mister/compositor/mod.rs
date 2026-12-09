@@ -476,7 +476,7 @@ impl Compositor {
             st.out = (s.out_w, s.out_h);
         }
         #[cfg(feature = "perf-stats")]
-        raster::note_underruns(&mut st, s.underruns);
+        raster::note_underruns(&mut st, &self.mem, &s);
         PageStatus {
             fb_shown: s.state & abi::ST_FB_SHOWN != 0,
             applied: st

@@ -334,6 +334,21 @@ pub const S_UNDERRUNS: usize = 0x14;
 pub const S_OUT_SIZE: usize = 0x18;
 /// Main's framebuffer `width | height << 16`.
 pub const S_LFB_SIZE: usize = 0x1C;
+/// Core 2.2: the underrun events since the core started, written after
+/// the events (`perf-stats` builds log them).
+#[cfg(any(test, feature = "perf-stats"))]
+pub const S_EV_COUNT: usize = 0x28;
+/// Core 2.2: the last [`EV_SLOTS`] underrun events, event `n` at slot
+/// `n % EV_SLOTS`, [`EV_BYTES`] each.
+#[cfg(any(test, feature = "perf-stats"))]
+pub const S_EVENTS: usize = 0x30;
+#[cfg(any(test, feature = "perf-stats"))]
+pub const EV_SLOTS: u32 = 4;
+#[cfg(any(test, feature = "perf-stats"))]
+pub const EV_BYTES: usize = 16;
+/// The core's minor version (of major 2) with the underrun events.
+#[cfg(feature = "perf-stats")]
+pub const MINOR_EVENTS: u32 = 2;
 /// Checksum of the last composed frame (not used by MiSTerStation: its
 /// definition may change).
 #[cfg(test)]
@@ -384,6 +399,59 @@ pub const MINOR_LAYER2: u32 = 7;
 /// the rasterizer supersedes; it takes the same table (major 1, the
 /// sprite words ignored).
 pub const MAJOR_NO_SPRITES: u32 = 2;
+
+/// Core 2.2: an underrun event, a run of consecutive late lines of one
+/// frame (the status block's `underruns` counts its lines). The layers
+/// are bit masks: bit 0 the UI, 1 the background, 2 layer 2, 3 the video.
+#[cfg(any(test, feature = "perf-stats"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)] // (the core's flags as they are)
+pub struct UnderrunEvent {
+    /// Its first line.
+    pub line: u32,
+    /// Its length in lines (saturated at 4095).
+    pub lines: u32,
+    /// The layers late on one of its lines.
+    pub late: u32,
+    /// The layers one of its lines shows.
+    pub shown: u32,
+    /// The frame (`frame` of the status) of its first line.
+    pub frame: u32,
+    /// The core's port's longest wait for read data since the last line
+    /// on time, in 133.33 MHz clocks (saturated).
+    pub wait1: u32,
+    /// The second port's, likewise.
+    pub wait2: u32,
+    /// The line being fetched at its first line.
+    pub fetch: u32,
+    /// The fetch state machine's state then.
+    pub state: u32,
+    /// The UI layer was magnified (a half-size page).
+    pub half: bool,
+    /// The rasterizer drew since the last line on time.
+    pub raster: bool,
+}
+
+#[cfg(any(test, feature = "perf-stats"))]
+impl UnderrunEvent {
+    /// The event of the core's four words.
+    #[must_use]
+    pub fn from_words(w: [u32; 4]) -> Self {
+        Self {
+            line: w[0] & 0xFFF,
+            lines: w[0] >> 12 & 0xFFF,
+            late: w[0] >> 24 & 0xF,
+            shown: w[0] >> 28,
+            frame: w[1],
+            wait1: w[2] & 0xFFFF,
+            wait2: w[2] >> 16,
+            fetch: w[3] & 0xFFF,
+            state: w[3] >> 12 & 0x1F,
+            half: w[3] & 1 << 17 != 0,
+            raster: w[3] & 1 << 18 != 0,
+        }
+    }
+}
 
 /// Whether a core of status version `version` has the feature of minor
 /// version `minor` of ABI 1 (`MINOR_*`): from that minor on in major 1,

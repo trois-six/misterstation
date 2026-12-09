@@ -158,6 +158,16 @@ pub(super) struct RasterState {
     /// frame drawn ([`log_underruns`]).
     #[cfg(feature = "perf-stats")]
     underruns: Option<u32>,
+    /// `perf-stats` builds: the core's underrun events counted at the last
+    /// read (core 2.2, [`log_events`]), and the underrun lines then.
+    #[cfg(feature = "perf-stats")]
+    events: Option<u32>,
+    #[cfg(feature = "perf-stats")]
+    event_lines: u32,
+    /// `perf-stats` builds: a frame of the core and the realtime of its
+    /// start, as the status reads see it ([`frame_clock`]).
+    #[cfg(feature = "perf-stats")]
+    clock: Option<(u32, u64)>,
 }
 
 /// A frame given to the core and not finished yet.
@@ -545,6 +555,8 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
     }
     let offset = rs.room_for(bytes)?;
     let map = mapping(&c, rs.room)?;
+    #[cfg(feature = "perf-stats")]
+    let _write = crate::core::perf_stats::DdrWrite::start("texture", u64::from(bytes));
     match texels {
         RasterTexels::Rgba(p) => map.copy_from(offset as usize, bytemuck::cast_slice(&p[..n])),
         RasterTexels::Alpha(p) => {
@@ -698,11 +710,21 @@ fn log_underruns(c: &Compositor, rs: &mut RasterState, before: u32, flags: u32) 
     rs.underruns = Some(after);
 }
 
-/// `perf-stats` builds, once the rasterizer answered: the scanout's
-/// underrun lines counted since the last count, at a frame's page status,
+/// `perf-stats` builds, at a frame's page status: the core's underrun
+/// events since the last read ([`log_events`]); once the rasterizer
+/// answered, the scanout's underrun lines counted since the last count,
 /// with the page the UI layer shows.
 #[cfg(feature = "perf-stats")]
-pub(super) fn note_underruns(st: &mut State, underruns: u32) {
+pub(super) fn note_underruns(st: &mut State, mem: &super::Mem, s: &abi::Status) {
+    frame_clock(
+        &mut st.raster,
+        s.frame,
+        crate::core::perf_stats::realtime_ns(),
+    );
+    if s.underruns != st.raster.event_lines {
+        log_events(&mut st.raster, mem, s);
+    }
+    let underruns = s.underruns;
     if st.raster.ready != Some(true) {
         return;
     }
@@ -725,10 +747,124 @@ pub(super) fn note_underruns(st: &mut State, underruns: u32) {
 /// `perf-stats` builds: the realtime clock in microseconds (the frame
 /// log's and the board scripts' marks').
 #[cfg(feature = "perf-stats")]
-fn realtime_us() -> u128 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_micros())
+fn realtime_us() -> u64 {
+    crate::core::perf_stats::realtime_ns() / 1000
+}
+
+/// `perf-stats` builds: an HDMI frame at 1080p60 and one of its 1,125
+/// lines, in nanoseconds, and the lines from the vertical sync (where the
+/// core counts a frame) to the first active one (sync and back porch,
+/// CEA-861): the underrun events' times (an estimate in other modes).
+#[cfg(feature = "perf-stats")]
+const FRAME_NS: u64 = 16_666_667;
+#[cfg(feature = "perf-stats")]
+const LINE_NS: u64 = FRAME_NS / 1125;
+#[cfg(feature = "perf-stats")]
+const SYNC_LINES: u64 = 41;
+
+/// `perf-stats` builds: the core showed `frame` at `now_ns` (realtime), so
+/// it started then at the latest: the estimate of the frames' starts
+/// follows the earliest reads (the page flip's, right after the frame
+/// counter moved), and creeps 1 us later a read, for the clocks' drift.
+#[cfg(feature = "perf-stats")]
+fn frame_clock(rs: &mut RasterState, frame: u32, now_ns: u64) {
+    let at = rs.clock.map_or(now_ns, |(f, t)| {
+        let at = t.saturating_add(u64::from(frame.wrapping_sub(f)).saturating_mul(FRAME_NS));
+        if at > now_ns {
+            now_ns
+        } else {
+            at + (now_ns - at).min(1_000)
+        }
+    });
+    rs.clock = Some((frame, at));
+}
+
+/// `perf-stats` builds: the layers of an underrun event's mask.
+#[cfg(feature = "perf-stats")]
+fn layers(mask: u32) -> String {
+    let names = ["UI", "background", "layer2", "video"];
+    let s: Vec<&str> = (0..4)
+        .filter(|i| mask & 1 << i != 0)
+        .map(|i| names[i])
+        .collect();
+    if s.is_empty() {
+        "none".into()
+    } else {
+        s.join("+")
+    }
+}
+
+/// `perf-stats` builds, the underrun lines having moved (core 2.2): the
+/// core's underrun events since the last read, one line each, with their
+/// time estimated from the frame clock ([`frame_clock`]) and the CPU's
+/// writes into the DDR around them ([`crate::core::perf_stats::ddr_spans`]).
+/// One read of the event count, the events' words only when it moved.
+#[cfg(feature = "perf-stats")]
+fn log_events(rs: &mut RasterState, mem: &super::Mem, s: &abi::Status) {
+    use std::fmt::Write as _;
+    if s.version >> 16 != abi::MAJOR_NO_SPRITES || s.version & 0xFFFF < abi::MINOR_EVENTS {
+        rs.event_lines = s.underruns;
+        return;
+    }
+    let base = (abi::STAT_ADDR - abi::DESC_ADDR) as usize;
+    let count = mem.desc.read_u32_volatile(base + abi::S_EV_COUNT);
+    let Some(seen) = rs.events.replace(count) else {
+        rs.event_lines = s.underruns;
+        return;
+    };
+    if count == seen {
+        // (the core writes the count after the lines: read again)
+        return;
+    }
+    rs.event_lines = s.underruns;
+    let new = count.wrapping_sub(seen);
+    if new > abi::EV_SLOTS {
+        log::info!(
+            "MiSTer compositor: {} underrun events not read",
+            new - abi::EV_SLOTS
+        );
+    }
+    for k in count.wrapping_sub(new.min(abi::EV_SLOTS))..count {
+        let at = base + abi::S_EVENTS + (k % abi::EV_SLOTS) as usize * abi::EV_BYTES;
+        let w = [0, 4, 8, 12].map(|o| mem.desc.read_u32_volatile(at + o));
+        let e = abi::UnderrunEvent::from_words(w);
+        let start = rs.clock.map_or(0, |(f, t)| {
+            t.saturating_sub(u64::from(f.wrapping_sub(e.frame)).saturating_mul(FRAME_NS))
+                + (SYNC_LINES + u64::from(e.line)) * LINE_NS
+        });
+        let end = start + u64::from(e.lines) * LINE_NS;
+        let mut writes = String::new();
+        crate::core::perf_stats::ddr_spans(start.saturating_sub(1_000_000), end, |d| {
+            let ms = |t: u64| (t as f64 - start as f64) / 1e6;
+            let _ = write!(writes, "{} {} B {:+.1}..", d.kind, d.bytes, ms(d.start_ns));
+            let _ = if d.end_ns == u64::MAX {
+                write!(writes, "running, ")
+            } else {
+                write!(writes, "{:+.1} ms, ", ms(d.end_ns))
+            };
+        });
+        log::info!(
+            "MiSTer compositor: underrun event {k} at {} us: frame {} line {}, {} lines, late {} of {}, \
+             waits {}/{} clocks, fetching {} (state {}){}{}; CPU writes: {}",
+            start / 1000,
+            e.frame,
+            e.line,
+            e.lines,
+            layers(e.late),
+            layers(e.shown),
+            e.wait1,
+            e.wait2,
+            e.fetch,
+            e.state,
+            if e.half { ", half page" } else { "" },
+            if e.raster { ", rasterizer" } else { "" },
+            if writes.is_empty() {
+                "none"
+            } else {
+                writes.trim_end_matches(", ")
+            }
+        );
+    }
 }
 
 #[cfg(test)]

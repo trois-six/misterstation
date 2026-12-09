@@ -472,7 +472,11 @@ pub fn write_page_rows(id: u64, width: u32, height: u32, top: u32, rows: PageRow
     let bpp = rows.format().bytes() as usize;
     let offset =
         (st.page.base(slot) - st.page.base(0)) as usize + top as usize * width as usize * bpp;
+    #[cfg(feature = "perf-stats")]
+    let write = crate::core::perf_stats::DdrWrite::start("rows", rows.bytes().len() as u64);
     map.copy_from(offset, rows.bytes());
+    #[cfg(feature = "perf-stats")]
+    drop(write);
     st.page.clock += 1;
     let clock = st.page.clock;
     let s = &mut st.page.slots[slot];
@@ -628,6 +632,8 @@ fn upload(
     let start = std::time::Instant::now();
     let rows = image.pixels.rows();
     let bytes = rows.bytes();
+    #[cfg(feature = "perf-stats")]
+    let _write = crate::core::perf_stats::DdrWrite::start("page", bytes.len() as u64);
     let chunk = image.width as usize * rows.format().bytes() as usize * 16;
     for (i, part) in bytes.chunks(chunk.max(16)).enumerate() {
         if !comp.active.load(Ordering::Acquire) {

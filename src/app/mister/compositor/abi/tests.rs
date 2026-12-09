@@ -310,6 +310,40 @@ fn status_block_fields() {
 }
 
 #[test]
+fn underrun_events_decode_as_the_core_packs_them() {
+    // model/mst_abi.h's MST_EV_*: line 812, 37 lines, the video late of
+    // the UI and the video; frame 9876; waits 7000 and 12 clocks;
+    // fetching line 815 in state 13, the half page, the rasterizer
+    let w = [
+        0x32C | 0x25 << 12 | 0x8 << 24 | 0x9 << 28,
+        9876,
+        0x1B58 | 0xC << 16,
+        0x32F | 0xD << 12 | 1 << 17 | 1 << 18,
+    ];
+    let e = UnderrunEvent::from_words(w);
+    assert_eq!(
+        e,
+        UnderrunEvent {
+            line: 812,
+            lines: 37,
+            late: 0x8,
+            shown: 0x9,
+            frame: 9876,
+            wait1: 7000,
+            wait2: 12,
+            fetch: 815,
+            state: 13,
+            half: true,
+            raster: true,
+        }
+    );
+    let e = UnderrunEvent::from_words([0, 0, 0, 0]);
+    assert!(!e.half && !e.raster);
+    // the events fit the status block before the rasterizer's status
+    const { assert!(S_EVENTS + EV_SLOTS as usize * EV_BYTES <= 0x80 && S_EV_COUNT < S_EVENTS) };
+}
+
+#[test]
 fn a_2_0_core_has_every_feature_but_the_sprites() {
     for minor in [MINOR_DDR3_LAYERS, MINOR_BILINEAR, MINOR_LAYER2, 8] {
         assert!(has_minor(0x0002_0000, minor));

@@ -196,6 +196,90 @@ pub fn timing() -> bool {
     TIMING.load(Ordering::Relaxed)
 }
 
+/// The realtime clock in nanoseconds (the frame log's `t_us` times 1000):
+/// the marks the board scripts and the core's underrun events are
+/// compared with.
+pub fn realtime_ns() -> u64 {
+    let (sec, nsec) = clock_gettime(libc::CLOCK_REALTIME);
+    sec * 1_000_000_000 + nsec
+}
+
+/// A span of the CPU's writes into the FPGA's DDR (textures, pages,
+/// pictures, video frames, the frames copied to the framebuffer): what
+/// the scanout's underrun events are compared with ([`ddr_spans`]).
+#[derive(Debug, Clone, Copy)]
+pub struct DdrSpan {
+    pub kind: &'static str,
+    /// [`realtime_ns`] at its start and its end (`u64::MAX` while it runs).
+    pub start_ns: u64,
+    pub end_ns: u64,
+    pub bytes: u64,
+}
+
+/// The spans kept: the last ones noted (a page's upload thread runs while
+/// the main thread notes a few hundred textures at most).
+const DDR_SPANS: usize = 256;
+
+/// The spans noted (how many, and the last [`DDR_SPANS`] of them).
+static SPANS: std::sync::Mutex<(usize, [DdrSpan; DDR_SPANS])> = std::sync::Mutex::new((
+    0,
+    [DdrSpan {
+        kind: "",
+        start_ns: 0,
+        end_ns: 0,
+        bytes: 0,
+    }; DDR_SPANS],
+));
+
+fn spans() -> std::sync::MutexGuard<'static, (usize, [DdrSpan; DDR_SPANS])> {
+    SPANS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// A write of `bytes` into the FPGA's DDR, noted from its start until it
+/// is dropped ([`DdrSpan`]).
+pub struct DdrWrite(usize);
+
+impl DdrWrite {
+    #[must_use]
+    pub fn start(kind: &'static str, bytes: u64) -> Self {
+        let start_ns = realtime_ns();
+        let mut s = spans();
+        let n = s.0;
+        s.1[n % DDR_SPANS] = DdrSpan {
+            kind,
+            start_ns,
+            end_ns: u64::MAX,
+            bytes,
+        };
+        s.0 += 1;
+        Self(n)
+    }
+}
+
+impl Drop for DdrWrite {
+    fn drop(&mut self) {
+        let end_ns = realtime_ns();
+        let mut s = spans();
+        if s.0 - self.0 <= DDR_SPANS {
+            s.1[self.0 % DDR_SPANS].end_ns = end_ns;
+        }
+    }
+}
+
+/// Each span kept that overlaps `from_ns..=to_ns` ([`realtime_ns`]), oldest
+/// first.
+pub fn ddr_spans(from_ns: u64, to_ns: u64, mut f: impl FnMut(&DdrSpan)) {
+    let s = spans();
+    for k in s.0.saturating_sub(DDR_SPANS)..s.0 {
+        let span = &s.1[k % DDR_SPANS];
+        if span.start_ns <= to_ns && span.end_ns >= from_ns {
+            f(span);
+        }
+    }
+}
+
 /// Monotonic nanoseconds, for the [`Timer`]s.
 pub fn now_ns() -> u64 {
     let (sec, nsec) = clock_gettime(libc::CLOCK_MONOTONIC);

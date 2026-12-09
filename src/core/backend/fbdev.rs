@@ -391,6 +391,9 @@ impl Blitter {
         );
         let bpp = self.bytes_per_pixel;
         self.row.resize(n, 0);
+        #[cfg(feature = "perf-stats")]
+        let _write =
+            crate::core::perf_stats::DdrWrite::start("blit", (n * bpp) as u64 * out.h as u64);
         for wy in out.y..out.y + out.h {
             let start = wy as usize * self.line_length + out.x as usize * bpp;
             let dst_row = &mut dst[start..start + n * bpp];

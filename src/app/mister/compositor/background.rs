@@ -496,6 +496,8 @@ fn upload(comp: &Compositor, slot: usize, layout: &PlaneLayout, source: &Source)
     };
     let base = (slot_base(slot) - BG_ADDR) as usize;
     let (sy, sc) = (layout.stride_y as usize, layout.stride_c as usize);
+    #[cfg(feature = "perf-stats")]
+    let _write = crate::core::perf_stats::DdrWrite::start("background", u64::from(layout.bytes()));
     let (mut y0, mut y1) = (vec![0u8; sy], vec![0u8; sy]);
     // (the chroma rows: blue and red differences)
     let (mut blue_diff, mut red_diff) = (vec![0u8; sc], vec![0u8; sc]);

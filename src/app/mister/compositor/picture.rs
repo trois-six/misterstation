@@ -505,6 +505,8 @@ fn upload(comp: &Compositor, job: &Job, cancel: &AtomicBool) -> Option<Key> {
     .ok()?;
     let tint = job.named.tint.to_le_bytes().map(u32::from);
     let row_bytes = usize::try_from(stride(width)).unwrap_or(0);
+    #[cfg(feature = "perf-stats")]
+    let _write = crate::core::perf_stats::DdrWrite::start("picture", (row_bytes * h) as u64);
     let mut row = vec![0u8; row_bytes];
     for r in 0..h {
         if r % 16 == 0 && !wait_quiet(comp, cancel) {

@@ -196,6 +196,8 @@ impl Slot {
         let (off, stride, rows) = layout.plane(plane);
         let base = self.index * SLOT_BYTES as usize + off as usize;
         let (stride, rows) = (stride as usize, rows as usize);
+        #[cfg(feature = "perf-stats")]
+        let _write = crate::core::perf_stats::DdrWrite::start("video", (stride * rows) as u64);
         if src_stride == stride && src.len() >= stride * rows {
             ring.copy_from(base, &src[..stride * rows]);
             return true;
