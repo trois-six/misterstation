@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-09
+* **Update**: [rasterizer study](research/mister-fpga-rasterizer.md) section 12, "Underruns with the overlap: open": uploads alone, the core's frames beside uploads or `memcpy`, and the overlapped frames with a video plane lose no line (`mstraster upload`, `flipload`); pacing the uploads in MiSTerStation removes the lines but costs the overlap's gain (8.1 to 10.2 fps against 12.5 to 14.0), a held start after the flip does nothing; a motion's first frame (drawn under the 1080p page) is finished at once again; events of 24 to 130 lines remain, against the control's none: open.
 * **Update**: [Batocera theme rendering notes](porting/batocera-theme-rendering.md): a glowing text's coverage kept with the text cache, its glow baked again only for a new alpha (carbon-batocera's carousel fades on the DE10-Nano: about 10 ms a frame to 3; its held carousel 22.6 -> 39.5 fps on average, interleaved).
 * **Update**: [base components notes](porting/core-components-base.md): the help bar kept when it would be laid out the same; [core resources notes](porting/core-resources.md): a decoded image's texels made on the loader thread (carbon-batocera's carousel steps on the DE10-Nano: help bar 12 to 30 ms and 3,700 allocations, 1080p pictures' conversion 40 to 75 ms of the main thread, both gone).
 

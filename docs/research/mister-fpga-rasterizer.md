@@ -4,7 +4,7 @@ title: "A textured-quad rasterizer in the MiSTer's FPGA"
 description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype, and the phases built since (P0 to P5: the prototype, the motion frames, the rate cap, the 2.0 core without the sprite layer, turned triangles, the core's frames overlapped with the next one's) with their board measurements."
 tags: [research, mister, fpga, rasterizer, gpu, renderer, bandwidth, de10-nano, compositor, abi, exactness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-08T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T08:00:00Z }
 sources:
   - { id: m4k, resource: "https://github.com/the-parts-bin/m4k-system/tree/670ce957efb521dcc629829756a063d25cea0bad", title: "m4k-system (Apache-2.0): README and rtl/raster.v, a Tang Nano 4K rasterizer (edge and span steppers, bilinear, blending, double line buffers)" }
   - { id: layers, resource: mister-fpga-layered-composition.md, title: "A layered composition in the MiSTer's FPGA (the census of 24 themes, per-scanline budgets, the CPU's price of FPGA reads, the Voodoo FPGA and blitter arguments)" }
@@ -1300,25 +1300,49 @@ carousel motion):
 
 ## Underruns with the overlap: open
 
-With the overlap the scanout misses lines more often than with P3 (the
-table above: carbon-batocera 54 lines in one run, Hypermax-Plus-PixN 30;
-the Hypermax sessions 0 to 4 lines a run in the carousel, and 1 to 24 at
-a run's start, MiSTerStation's first motion frames with its loaders
-busy, where the control counts 0 to 3). Of the 11 events the frame
-log names in the final pass (`log_underruns`: 1 to 54 lines), 10 came
-with a frame that uploaded a texture (1.2 to 3.9 MB), the uploads
-waiting for the core: the uncached `/dev/mem` writes beside the
-scanout, it seems, more than the core's rate. A rate cap
-under the half-size page does not cure them: at 8 (533 MB/s a port)
-Hypermax-Plus-PixN counted 67 and 0 lines in two runs and fell to 10.7
-and 10.8 fps, carbon-batocera 24 and 0 lines; uncapped, the same binary
-in the same session gave Hypermax-Plus-PixN 14.0 and 14.1 fps (1 line
-each) and carbon-batocera 16.1 and 26.6 fps (none) (runs `p5e`). Still open, as art-book-next's lines
-under the half-size page (section 10): the writes' pattern (16-byte
-uncached stores) against the compositor's fetch, to measure with
-`mstraster` (uploads alone at 98 MB/s beside a half-size page), then
-pace the uploads (a few hundred kilobytes between two frames' starts)
-or move them to the frames' blanks.
+With the overlap the scanout misses lines more often than with P3: the
+control counts none in nearly every run (2 events in 14 control runs
+outside art-book-next, 16 and 3 lines), the overlap's runs one or a few
+lines in most runs and, now and then, an event of 23 to 130 lines
+(carbon-batocera 54 and 130, Hypermax-Plus-PixN 23, 104 and 122,
+carbon-2021 24 at a run's start). Looked for on 2026-12-08 and 09
+(runs `p5f` to `p5h`, `mstraster upload`, `flipload`; the menu core's
+branch `raster-p5`):
+
+* **Not the uploads' rate, nor the core's.** `mstraster upload` writes
+  at 52 to 67 MB/s through `/dev/mem`, as MiSTerStation uploads its
+  textures, beside the half-size page and beside a 1080p page: no line
+  lost. The core's frames beside uploads or `memcpy` (`load`), and
+  MiSTerStation's overlapped pattern itself (`flipload`: two half-size
+  pages switched each frame, the next frame kicked once the table
+  applied, uploads beside, a 1080p video plane under the page): no line
+  lost either. A rate cap under the half-size page (8: 533 MB/s a port)
+  keeps the lines and costs the gain (section above).
+* **Pacing the uploads costs the gain.** In MiSTerStation, uploads in
+  pieces of 16 KiB every 300 us (about 23 MB/s) lost no line in four
+  runs but put Hypermax-Plus-PixN at 8.1 and 9.1 fps (the control 9.2
+  and 9.3, the overlap 12.5 and 14.0): the uploads lie on the main
+  thread's path. Pieces of 64 KiB every 500 us: 2 and 3 lines, 10.0 and
+  10.2 fps. Not kept. Holding the core's start 2.5 ms after the flip:
+  the same events (107 lines in one run). Not kept.
+* **A motion's first frame** (kept, `fa71ae4b`): several big events came
+  in the frame that follows a full-size frame, the core drawing the
+  motion's first frame under the 1080p page (the rate cap's) while the
+  main thread built the next one. That frame is now finished at once, as
+  before the overlap. It did not remove the others: in the 8-theme
+  check that followed (runs `p5h`, interrupted after 10 of 16 runs of
+  each binary) carbon-batocera lost 130 lines in one event during its
+  held carousel, in a frame whose next one came 130 ms later (the main
+  thread busy elsewhere, the core idle), carbon-2021 24 at a run's
+  start, Hypermax-Plus-PixN 3; the control none. The criterion (no worse
+  than the control) is not met.
+
+What triggers them is still not known: the frame log only counts the
+lines between two of the core's frames; the events fall in long gaps of
+the main thread as well as in its uploads, with the core idle. Next: the
+compositor's per-line underrun position and the layers it scans out at
+that time (a status word of the core), to find what the scanout waits
+for.
 
 [^p0]: The rasterizer prototype P0
 [^p1]: Board frame logs of MiSTerStation's motion frames
