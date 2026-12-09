@@ -981,10 +981,10 @@ impl TextComponent {
         let g = if cross { 1 } else { glow_size };
         let pad = 2 * g;
         let coverage = match &b.glow_coverage {
-            Some(c) if c.pad == pad => Rc::clone(c),
+            Some(kept) if kept.pad == pad => Rc::clone(kept),
             _ => {
                 let (alpha, w, h, origin) = self.coverage(pad)?;
-                let c = Rc::new(Coverage {
+                let drawn = Rc::new(Coverage {
                     alpha,
                     w,
                     h,
@@ -992,14 +992,14 @@ impl TextComponent {
                     pad,
                 });
                 if let Some(b) = &mut self.bato {
-                    b.glow_coverage = Some(Rc::clone(&c));
+                    b.glow_coverage = Some(Rc::clone(&drawn));
                 }
-                c
+                drawn
             }
         };
-        let (w, h) = (coverage.w as usize, coverage.h as usize);
-        let layer = effects::glow_alpha(&coverage.alpha, w, h, g, alpha, cross);
-        let texture = effects::alpha_texture_of(w, h, layer);
+        let (width, height) = (coverage.w as usize, coverage.h as usize);
+        let layer = effects::glow_alpha(&coverage.alpha, width, height, g, alpha, cross);
+        let texture = effects::alpha_texture_of(width, height, layer);
         let glow = (texture, coverage.origin + glow_offset);
         if let Some(b) = &mut self.bato {
             b.glow = Some(glow.clone());
