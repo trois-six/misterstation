@@ -554,6 +554,11 @@ impl Backend for SoftwareBackend {
         // motion) is a whole repaint, as after frames with nearest texels
         let motion = self.motion_frame(list, prev, &mut dirty, force);
         let half = motion == half::MotionFrame::Half;
+        // (what the views' videos are converted for; a capture's repaint
+        // is not a frame shown)
+        if !self.motion.capturing {
+            crate::core::renderer::set_frame_halved(half.then_some(self.motion.drawn));
+        }
         // the frame does not hold `prev` (a frame drawn elsewhere was
         // shown: a half-size motion frame; or not exactly: nearest texels):
         // nothing can be kept, nothing drawn over it, the frame is repainted

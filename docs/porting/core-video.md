@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T07:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T12:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -308,6 +308,38 @@ the key's alpha mask). A
 picture finding no free buffer within 200 ms goes to the texture as
 before. Details, differences and costs in the
 [compositor notes](mister-fpga.md).
+
+### Half-size motion frames (MiSTer)
+
+While a full-screen motion is drawn at half the resolution (the software
+renderer's half-size frames and its rasterizer's on MiSTer's menu core,
+which the core scales 2x; `renderer::frame_halved`, set by the backend at
+each frame it draws), a picture converted at the drawn size (Batocera's
+`OptimizeVideo`, or `linearSmooth`) is converted at the size those frames
+draw it: halved along each halved axis (`frame_output_size`). The video's
+own size (the setting off) is kept, and so is a picture in the FPGA's
+video layer (its planes are copied as they are).
+
+* **Why**: a video the layer cannot take (a turned or effect-laden one:
+  Hypermax-Plus-PixN's system view, `rotation -4`, 933x737 at 1080p)
+  goes to the frames as a texture. Its 2.75 MB of texels were converted,
+  copied into the texture and, by the rasterizer, uploaded through
+  `/dev/mem` (about 28 ms at 98 MB/s, the core idle meanwhile) for every
+  picture, and the half-size frame then sampled every other texel. At
+  half the size: a quarter of the bytes converted, copied and uploaded,
+  sampled at a texel a pixel, as a 1080p frame samples a picture
+  converted at its drawn size.
+* **Deviation (motion frames only)**: the half-size frames draw the
+  picture converted at half the size instead of the full-size picture
+  minified (like the half-size copies of `motion_mips`, which leave the
+  turned quads alone). The pictures already converted (at most
+  `QUEUE_FRAMES`, 100 ms at 30 fps) keep their size: the first full-size
+  frames after a motion may still show one converted for the motion,
+  magnified 2x, until the next picture; the first half-size frames of a
+  motion show the full-size ones, as before.
+* **Free when unused**: one thread-local read per drawn video frame; the
+  texture is made again only when the size changes (a motion starting or
+  ending).
 
 ### Audio and picture sync
 
@@ -636,6 +668,7 @@ The libVLC objects are owned by the types of
 | Unused shadowed members (`VideoVlcComponent::Configuration`, base `mTexture`) | not ported | dead in ES |
 | omxplayer started with `fork`, the command line built in the child, `execve` | `std::process::Command` with the same `argv` (empty `argv[0]`), environment (`LD_LIBRARY_PATH` only) and `/dev/null` stdin and stdout; a spawn failing with `EAGAIN`/`ENOMEM` is ES's failed `fork`, any other failure ES's failed `execve` (the component keeps counting a player until `stopVideo`) | allocation after `fork` in a multithreaded process is unsafe; no unsafe code |
 | FFmpeg player (new): pictures converted at the drawn size | — | the DE10-Nano never scales twice |
+| FFmpeg player on MiSTer's menu core: during a full-screen motion drawn at half the resolution, pictures converted at the size those frames draw them | — | a quarter of the conversion, the texture copy and the rasterizer's upload per picture (see "Half-size motion frames") |
 | FFmpeg player on ARM: `SWS_FAST_BILINEAR` and H.264 deblocking skipped | — | keeps 320x240 snaps in real time on a Cortex-A9 |
 | FFmpeg player: loop restarts without reopening the file | VLC reopens the input | shorter gap, same behavior |
 | FFmpeg subtitles: ES's default font, no italics, approximated VLC style | libVLC's freetype renderer | no libass / VLC text renderer |

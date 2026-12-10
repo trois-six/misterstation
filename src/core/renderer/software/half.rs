@@ -51,6 +51,10 @@
 //!   `fadeShader`, the frozen screen behind a menu, a screenshot) while a
 //!   half-size frame is on display is drawn again at 1080p first
 //!   ([`SoftwareBackend::full_size_for_capture`]).
+//! * **The views know.** Each frame drawn tells the renderer whether it was
+//!   halved, and along which axes (`renderer::frame_halved`): a video
+//!   converts its pictures at the size these frames draw them (the FFmpeg
+//!   player's `frame_output_size`).
 //!
 //! **The quality ladder** (the owner's decision of 2026-11-29, Q1 and Q2
 //! of a performance study, not published; see [`super::ladder`]). The
@@ -172,6 +176,9 @@ pub(super) struct Motion {
     valid: bool,
     /// What the half-size rendering in `buf` is halved along.
     form: Halved,
+    /// What the last half-size frame drawn (by the CPU or the surface's
+    /// rasterizer) was halved along (`renderer::frame_halved`).
+    pub(super) drawn: Halved,
     /// The frame around the screen that `buf` was drawn without (the
     /// surface shows it at the full size, see [`halve`]); `buf` is the
     /// half-size screen inside it, or the whole screen without one.
@@ -699,6 +706,7 @@ impl SoftwareBackend {
             let src = self.half_source(list, prev);
             if self.raster_frame(&src) {
                 *dirty = DirtyRects::default();
+                self.motion.drawn = Halved::Both;
                 self.motion.quality.degraded = false;
                 self.motion.raster_frames.0 += 1;
                 power_saver::wake_in(0);
@@ -732,6 +740,7 @@ impl SoftwareBackend {
                 let none = DisplayList::new();
                 let nearest = self.find_moving(src.list, src.prev.unwrap_or(&none));
                 let axis = self.motion.quality.axis.unwrap_or(Halved::Columns);
+                self.motion.drawn = axis;
                 self.half_frame(&src, dirty, force, axis, nearest)
                     .then_some(MotionFrame::Half)?
             }
@@ -741,6 +750,7 @@ impl SoftwareBackend {
                     let none = DisplayList::new();
                     self.find_moving(src.list, src.prev.unwrap_or(&none))
                 };
+                self.motion.drawn = Halved::Both;
                 self.half_frame(&src, dirty, force, Halved::Both, nearest)
                     .then_some(MotionFrame::Half)?
             }

@@ -2137,6 +2137,9 @@ thread_local! {
     /// The backend shows frames inside a screen margin from the layout
     /// screen ([`set_layout_wanted`]); set by the backend at each frame.
     static LAYOUT_WANTED: Cell<bool> = const { Cell::new(false) };
+    /// How the last frame shown was drawn ([`frame_halved`]); set by the
+    /// backend at each frame it draws.
+    static FRAME_HALVED: Cell<Option<Halved>> = const { Cell::new(None) };
 }
 
 /// What the backend tells the views of the pages it draws ahead.
@@ -2244,6 +2247,7 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
     PAGES_WANTED.set(false);
     PAGES_AHEAD.set(PagesAhead::NONE);
     LAYOUT_WANTED.set(false);
+    FRAME_HALVED.set(None);
 }
 
 /// `Renderer::getDriverInformation()`: the backend's
@@ -2442,6 +2446,22 @@ pub fn set_screen_margin(x: i32, y: i32) -> (i32, i32) {
 /// otherwise.
 pub fn set_layout_wanted(on: bool) {
     LAYOUT_WANTED.set(on);
+}
+
+/// Not in ES (MiSTer's menu core): the axes along which the last frame
+/// the backend drew was drawn at half the resolution, a frame of a
+/// full-screen motion the display scales 2x (the software renderer's
+/// `half`, its rasterizer's frames included); `None` for a frame drawn at
+/// the full size, and always with the other backends. What a video player
+/// converts its pictures for: the size they are drawn at in those frames.
+#[must_use]
+pub fn frame_halved() -> Option<Halved> {
+    FRAME_HALVED.get()
+}
+
+/// Sets [`frame_halved`]: by the backend, for each frame it draws.
+pub fn set_frame_halved(halved: Option<Halved>) {
+    FRAME_HALVED.set(halved);
 }
 
 /// Starts the frame's layout ([`margin::Layout`]) when the frame being

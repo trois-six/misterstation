@@ -48,7 +48,7 @@ use crate::core::gui_component::GuiComponent;
 use crate::core::math::{self, Transform, Vec2, Vec3};
 use crate::core::power_saver;
 use crate::core::renderer::effects::PictureEffects;
-use crate::core::renderer::{self, TextureRef, TextureType, Vertex};
+use crate::core::renderer::{self, Halved, TextureRef, TextureType, Vertex};
 use crate::core::resources::font::{Alignment, Font, TextCache};
 use crate::core::settings;
 
@@ -182,11 +182,50 @@ impl VideoFfmpegComponent {
     /// when larger: the scaler interpolates the magnified picture (the
     /// renderer would sample it with ES's nearest filter).
     fn output_size(&self, v: &VideoBase) -> (u32, u32) {
+        self.output_size_halved(v, None)
+    }
+
+    /// MiSTerStation (MiSTer's menu core): the size pictures are converted
+    /// to for the frames drawn now. While a full-screen motion is drawn at
+    /// half the resolution (`renderer::frame_halved`: the software
+    /// renderer's half-size frames and its rasterizer's, which the menu
+    /// core scales 2x), a picture converted at the drawn size
+    /// ([`output_size`](Self::output_size)) is drawn at half that size:
+    /// it is converted at the size those frames draw it, halved along
+    /// their halved axes. Half the pixels converted (each axis), copied
+    /// into the texture and, by the rasterizer, uploaded to the core's
+    /// memory each picture; and the half-size frame samples it at a texel
+    /// a pixel (as a 1080p frame samples a picture converted at its drawn
+    /// size) instead of every other texel. The video's own size (the
+    /// setting off) is kept. The pictures already converted (at most
+    /// [`QUEUE_FRAMES`](super::decoder::QUEUE_FRAMES)) keep their size:
+    /// after a motion, the first frames at the full size may still show
+    /// one converted for its half-size frames (a deviation of the motion's
+    /// frames, see `docs/porting/core-video.md`).
+    fn frame_output_size(&self, v: &VideoBase) -> (u32, u32) {
+        let halved = renderer::frame_halved();
+        // (perf-stats builds: `MISTERSTATION_PERF_OFF=video-half` converts
+        // them at the full size, the board's comparison)
+        #[cfg(feature = "perf-stats")]
+        let halved = halved.filter(|_| !crate::core::perf_stats::off("video-half"));
+        self.output_size_halved(v, halved)
+    }
+
+    /// [`output_size`](Self::output_size) when the frames are drawn at half
+    /// the resolution along the axes `halved` names (`None`: the full one).
+    fn output_size_halved(&self, v: &VideoBase, halved: Option<Halved>) -> (u32, u32) {
         if !self.optimize && !v.linear_smooth {
             return (v.video_width.max(1), v.video_height.max(1));
         }
         // the whole picture's size (larger than the box with `minSize`)
         let mut size = v.picture_size();
+        if let Some(h) = halved {
+            // (the size drawn in those frames, rounded once)
+            size = Vec2::new(
+                if h.x() { size.x * 0.5 } else { size.x },
+                if h.y() { size.y * 0.5 } else { size.y },
+            );
+        }
         if v.linear_smooth {
             size = super::limit_smooth_size(size);
         }
@@ -552,8 +591,8 @@ impl VideoPlayer for VideoFfmpegComponent {
             self.use_fpga(fpga.as_ref().map(|(c, _)| c));
 
             if !self.paused {
-                // Follow the drawn size
-                let wanted = self.output_size(v);
+                // Follow the drawn size (in the frames drawn now)
+                let wanted = self.frame_output_size(v);
                 let effects = v.picture_effects();
                 if let Some(media) = &self.media {
                     if media.output_size() != wanted {
@@ -963,6 +1002,45 @@ mod tests {
         assert_eq!(player.output_size(&c.v), (4096, 4));
         c.v.base.set_size_raw(Vec2::new(f32::NAN, 480.0));
         assert_eq!(player.output_size(&c.v), (4096, 480));
+    }
+
+    /// MiSTerStation: while the frames are drawn at half the resolution
+    /// (a full-screen motion on MiSTer's menu core), the pictures that
+    /// follow the drawn size are converted at the size those frames draw
+    /// them, along each halved axis; the video's own size is kept.
+    #[test]
+    fn pictures_follow_the_frames_drawn_at_half_the_resolution() {
+        let _env = TestEnv::new();
+        let mut c = VideoFfmpegComponent::new_component("");
+        let mut player = VideoFfmpegComponent::player("");
+        c.v.video_width = 1920;
+        c.v.video_height = 1080;
+        // Hypermax-Plus-PixN's video box at 1080p
+        c.v.base.set_size_raw(Vec2::new(933.12, 736.56));
+        player.optimize = true;
+        renderer::set_frame_halved(None);
+        assert_eq!(player.frame_output_size(&c.v), (933, 737));
+        renderer::set_frame_halved(Some(Halved::Both));
+        assert_eq!(player.frame_output_size(&c.v), (467, 368));
+        // the setup and the FPGA key's mask keep the full size
+        assert_eq!(player.output_size(&c.v), (933, 737));
+        renderer::set_frame_halved(Some(Halved::Columns));
+        assert_eq!(player.frame_output_size(&c.v), (467, 737));
+        renderer::set_frame_halved(Some(Halved::Rows));
+        assert_eq!(player.frame_output_size(&c.v), (933, 368));
+        // never more than the video's size, never 0
+        c.v.base.set_size_raw(Vec2::new(4000.0, 1.0));
+        renderer::set_frame_halved(Some(Halved::Both));
+        assert_eq!(player.frame_output_size(&c.v), (1920, 1));
+        // `linearSmooth`: the drawn size, halved
+        c.v.linear_smooth = true;
+        c.v.base.set_size_raw(Vec2::new(3840.0, 2160.0));
+        assert_eq!(player.frame_output_size(&c.v), (1920, 1080));
+        // the setting off: the video's own size, whatever the frames
+        c.v.linear_smooth = false;
+        player.optimize = false;
+        assert_eq!(player.frame_output_size(&c.v), (1920, 1080));
+        renderer::set_frame_halved(None);
     }
 
     #[test]

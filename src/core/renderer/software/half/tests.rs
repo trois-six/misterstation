@@ -578,6 +578,43 @@ fn a_capture_during_the_motion_is_full_size() {
     assert_eq!(screen.shown.borrow().half, halved_frame(&slide(0.0)));
 }
 
+/// The views learn how the last frame was drawn
+/// (`renderer::frame_halved`: a video converts its pictures for it): the
+/// motion's half-size frames say so, a capture's full-size repaint says
+/// nothing, and the frame that ends the motion is a full-size one.
+#[test]
+fn the_frames_tell_the_views_whether_they_are_halved() {
+    use crate::core::renderer::{frame_halved, set_frame_halved};
+    set_frame_halved(None);
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    // the motion's first frame is drawn at the full size
+    play(&mut b, &mut prev, [slide(-30.0)]);
+    assert_eq!(frame_halved(), None);
+    play(&mut b, &mut prev, [slide(-20.0), slide(-10.0)]);
+    assert_eq!(frame_halved(), Some(Halved::Both));
+    // a capture repaints at the full size, shows nothing
+    assert!(b.capture_shown(&prev, &mut |_, _, _| {}));
+    assert_eq!(frame_halved(), Some(Halved::Both));
+    // the last step, the calm frames, then the full-size frame that ends
+    // the motion
+    for _ in 0..=CALM {
+        play(&mut b, &mut prev, [slide(0.0)]);
+    }
+    assert_eq!(b.half_frames_shown(), (3, false));
+    assert_eq!(frame_halved(), None);
+    // a surface that cannot show half-size frames: never
+    let mut b = backend(&Screen::new(false, false));
+    let mut prev = DisplayList::new();
+    play(
+        &mut b,
+        &mut prev,
+        (0..4).map(|i| slide(-30.0 + 10.0 * i as f32)),
+    );
+    assert_eq!(frame_halved(), None);
+}
+
 #[test]
 fn frames_stay_full_size_when_the_surface_declines_or_effects_apply() {
     // the surface can't take the frame now: drawn at the full size
