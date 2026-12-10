@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "A textured-quad rasterizer in the MiSTer's FPGA"
-description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype, and the phases built since (P0 to P5: the prototype, the motion frames, the rate cap, the 2.0 core without the sprite layer, turned triangles, the core's frames overlapped with the next one's, the 2.2 core's underrun events and its hold of the rasterizer while the scanout is short of lines) with their board measurements."
+description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype, and the phases built since (P0 to P5: the prototype, the motion frames, the rate cap, the 2.0 core without the sprite layer, turned triangles, the core's frames overlapped with the next one's, the 2.2 core's underrun events and its hold of the rasterizer while the scanout is short of lines, NeoGeo's bimodal runs: the rasterizer hung by two band ends in a row, the core's fix and MiSTerStation's recovery) with their board measurements."
 tags: [research, mister, fpga, rasterizer, gpu, renderer, bandwidth, de10-nano, compositor, abi, exactness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:00:00Z }
 sources:
   - { id: m4k, resource: "https://github.com/the-parts-bin/m4k-system/tree/670ce957efb521dcc629829756a063d25cea0bad", title: "m4k-system (Apache-2.0): README and rtl/raster.v, a Tang Nano 4K rasterizer (edge and span steppers, bilinear, blending, double line buffers)" }
   - { id: layers, resource: mister-fpga-layered-composition.md, title: "A layered composition in the MiSTer's FPGA (the census of 24 themes, per-scanline budgets, the CPU's price of FPGA reads, the Voodoo FPGA and blitter arguments)" }
@@ -28,6 +28,7 @@ sources:
   - { id: fpga-notes-p1, resource: ../porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes: the rasterizer's motion frames (P1)" }
   - { id: p4, resource: "board campaign notes of 2026-12-07 and 08 (not published: runs p4-spr18, p4-dbg, p2ctl-1 to 3, p3pre, p3dump, p3-1, p3-2, p3dbg2 on the DE10-Nano; the menu core's branches raster-p4 and raster-p3, docs/rasterizer.md)", title: "The 2.0 core without the sprite layer, and the rasterizer's turned triangles" }
   - { id: p5, resource: "board campaign notes of 2026-12-08 (not published: runs p5, p5b, p5c, p5d, p5e on the DE10-Nano; MiSTerStation's branch raster-p5)", title: "The core's frames overlapped with the next one's translation: board runs and sessions" }
+  - { id: bimodal, resource: "board campaign notes of 2026-12-10 (not published: runs cam-360 and cam-bf 1 to 4, ng-bfprobe, ng-diag1 to ng-diag3, ng-guard, ng-fix, ng-cdbg, ng-core on the DE10-Nano; MiSTerStation's branch neogeo-bimodal, the menu core's branches raster-hang and raster-hang-dbg)", title: "NeoGeo's bimodal runs: the rasterizer hung by two band ends in a row" }
   - { id: p2, resource: "board campaign notes of 2026-12-07 (not published: the rate cap's sweep pace-s3, runs p2 on the DE10-Nano; the menu core's branch raster-p2, docs/rasterizer.md)", title: "The rasterizer's rate cap on the board and the menu core's P2 build" }
 ---
 
@@ -1443,12 +1444,113 @@ carbon-batocera 23.1 / 25.0 (-8 %, its runs 20.7 to 27.2 either way;
 -4 % with the two runs each made without the resources added), NeoGeo
 with no motion frame measured. The control's fps unchanged.
 
+## NeoGeo's bimodal runs: the rasterizer hung by two band ends in a row
+
+The campaign of 2026-12-10 (1920x1080, the 2.2 core with its hold of
+the rasterizer, NeoGeo's carousel held with Down, `perf-stats` builds)
+gave NeoGeo two modes with main's binary at `bf03d455`[^bimodal]:
+
+| Binary | Held carousel, fps (one run each) |
+|---|---|
+| control (`36071eba`, before P5) | 54.3, 51.2, 38.6, 54.1 |
+| main (`bf03d455`) | 56.4, **19.6**, 55.5, **17.6** |
+
+* **What the slow runs are.** A frame's wait for the core ended at its
+  250 ms limit ("the rasterizer did not answer, frames back to the
+  CPU"), and the rasterizer was given up for the session: every later
+  motion frame was the CPU's, at half size, on the grid of three
+  refreshes (interval p50 50 ms). The main thread's own CPU stayed
+  about 3 ms a frame; the process's 25 ms were the CPU's draw on the
+  renderer's two threads; `frame_us`, `swap_us` and the translation's
+  timers near 0 because no frame was translated any more. Not the
+  pacer, the overlap's pages or another thread (no thread of the
+  process ran during the wait; the Sinden driver runs in every run).
+* **A hang of the core, not a late frame.** Diagnostic builds waited
+  3 s more: the core never reported the frame, its status unchanged
+  while the scanout ran (its frame counter +186, no underrun); the same
+  control block written again under a new sequence, twice, got no
+  answer either; the frame's 25 quads, dumped, were ordinary. Each hang
+  (2 of the 4 campaign runs, 2 of 10 diagnostic runs, `p5rh-ev-2` of
+  2026-12-09) came in the frame kicked right after the frame's texture
+  uploads, in the carousel or the transition into the game list: 4 of
+  the 226 frames translated with uploads that day, none of the 1,935
+  without. A pause of 200 us between the uploads and the kick (branch
+  `neogeo-bimodal-pause`) saw no hang in 7 runs: a change of timing,
+  not a cause; not kept.
+* **The cause, in the core.** A core build exposing the rasterizer's
+  state in the status block (words 0x170 - 0x17F, a diagnostic build
+  only) caught one hang on the board: the control in its draw state,
+  the sequencer done with the frame, the write-out idle with nothing
+  pending, the pixel pipeline holding the frame's end, waiting for band
+  copy 0, which was marked busy. The pipeline ends a band (`mark`) once
+  it has drained and the next copy is free; the write-out takes a band
+  a clock after its `band_done`, and a `band_done` blocks that start.
+  Two band ends on consecutive clocks, the second an empty band's (no
+  pixel to wait for), left the write-out with the second band only: the
+  first band's copy stayed busy for good. NeoGeo's frames have empty
+  bands at the bottom (rows 464 to 539 had no quad in the frame dumped);
+  it happens when the last full band takes longer to draw than the band
+  before it to write out (the write-out then idle), as after uploads
+  (new texture rows to fetch). The raster bench, given frames with empty
+  bands after full ones, stopped on every one of them; the themes that
+  cover the whole frame (backgrounds) never meet it.
+* **The fix, in the core** (the menu core's branch `raster-hang`): a
+  band's end waits for the clock after a `band_done`. Two safety nets
+  came with it: the routing FIFO of `mst_rast_arb` keeps room for the
+  port's masters (the rasterizer's own bursts in flight bounded: on
+  ram2 its fetcher and AFFINE tiles kept up to 12 beside the picture
+  layers' 7, over the FIFO's 16 under long latencies), and a watchdog
+  stops a frame that makes no progress for 126 ms and reports it (state
+  bit 1) instead of holding the rasterizer.
+* **MiSTerStation's recovery**: a frame the core does not report within
+  250 ms now puts the motion frames back on the CPU only until the core
+  answers a probe again (1 s later, then at doubling intervals up to
+  60 s), and a frame the core's watchdog stopped is not shown, the
+  rasterizer kept.
+
+**On the board** (same evening, NeoGeo's held carousel with Down, each
+run's 7 phases; the core's fix as built, `ng-core` runs):
+
+| Core, binary | Runs | Held carousel, fps | Runs with the rasterizer lost |
+|---|---|---|---|
+| 2.2 + hold, control `36071eba` | 4 | 54.3, 51.2, 38.6, 54.1 | 0 |
+| 2.2 + hold, main `bf03d455` | 7 | 56.4, **19.6**, 55.5, **17.6**, 54.5, 57.5, 56.1 | 2 |
+| 2.2 + hold, main with the diagnostics | 10 | 52.2 to 58.9 (one hung at the motion's start) | 2 |
+| the diagnostic core, the same binary | 6 | 55.8 to 58.9 (one hung at the motion's start) | 1 |
+| **the fixed core**, main `bf03d455` | 8 | 53.3, 58.0, 59.0, 57.3, 57.2, 57.8, 56.5, 51.2 | **0** |
+
+* No hang in the fixed core's 8 runs (110 frames kicked after their
+  uploads, none lost; no underrun line in any phase); the carousel at
+  56.3 fps on average, main's fast runs' 56.0 on the old core: the fix
+  costs nothing measurable.
+* **The frame itself, without MiSTerStation** (`mstraster run
+  empty-tail`, the model's scene of eight solid layers over rows 0 - 99
+  and empty bands below): the old core hung on its first frame (no
+  status after 3 s); the fixed one drew 3,000 of them, every CRC the
+  model's, 7.85 ms each, no underrun, then `random` (300 frames),
+  `batocera` (300, 16.0 ms) and `turned-random` (200), every CRC the
+  model's, no underrun.
+
+* **The branch's binary** (the recovery and the watchdog's state; the
+  fixed core): NeoGeo 57.6 and 55.8 fps, no frame lost, no probe needed.
+* **The other themes** on the fixed core with main's binary, against
+  main's on the old core the same day (`cam-bf-1`, `cam-bf-2`): carbon
+  60.0 (60.0, 60.0), art-book-next 31.1 (31.2, 27.3; its 2 underrun
+  lines in the carousel as in `cam-bf-1`), knulli 28.8 (24.1, 28.1; 2
+  underrun lines before the run's first phase, at the start, none
+  during it): unchanged.
+* **What remains**: the watchdog and MiSTerStation's probes are safety
+  nets that no run needed; the core's bench, with a busy port 70 % of
+  the time, read gaps 40 % and a 3,000-clock latency, draws turned
+  frames slower than its 60 M clock limit (exact, not stopped).
+
 [^p0]: The rasterizer prototype P0
 [^p1]: Board frame logs of MiSTerStation's motion frames
 [^fpga-notes-p1]: MiSTer FPGA compositor porting notes: the rasterizer's motion frames
 [^p2]: The rasterizer's rate cap on the board and the menu core's P2 build
 [^p4]: The 2.0 core without the sprite layer, and the rasterizer's turned triangles
 [^p5]: The core's frames overlapped with the next one's translation: board runs and sessions
+[^bimodal]: NeoGeo's bimodal runs: the rasterizer hung by two band ends in a row
 [^m4k]: m4k-system
 [^layers]: A layered composition in the MiSTer's FPGA
 [^bgl]: A background layer composed by the MiSTer's FPGA
