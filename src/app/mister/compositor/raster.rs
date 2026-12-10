@@ -22,15 +22,16 @@
 //!   memory: no RAM. A file's texels are found by the file
 //!   ([`RasterKey::source`]) whatever texture holds them: a texture made
 //!   again after `MaxVRAM` let the first go is not written again.
-//! * **Uploads ahead** ([`upload_ahead`]): the texture loader's decode of
-//!   a file, kept whole, of [`AHEAD_MIN_BYTES`] or more (the pictures of
-//!   the systems a carousel preloads around the selected one), is written
-//!   by a thread of its own (`raster-ahead`, started by the decode, gone
-//!   once nothing is left) a chunk at a time, each while the core draws
-//!   no frame (the state held: no frame starts meanwhile), so that the
-//!   frame that first draws it finds it there; a frame that needs it
-//!   before it is all written writes the rest itself. A 1280x720 picture
-//!   took 50 to 95 ms of a carousel step's frame on the DE10-Nano.
+//! * **Uploads ahead** ([`upload_ahead`], [`write_ahead_jobs`]): the
+//!   texture loader's decode of a file, kept whole, of [`AHEAD_MIN_BYTES`]
+//!   or more (the pictures of the systems a carousel preloads around the
+//!   selected one), is written by the loader's thread once it has nothing
+//!   to decode, a chunk at a time, each while the core draws no frame and
+//!   no frame waits for the state (the state held: no frame starts
+//!   meanwhile), so that the frame that first draws it finds it there; a
+//!   frame that needs it before it is all written writes the rest itself.
+//!   A 1280x720 picture took 50 to 95 ms of a carousel step's frame on the
+//!   DE10-Nano.
 //! * **Frames** ([`raster_start`], [`raster_finish`]): the quads packed
 //!   into one of two command lists, the control block written with a new
 //!   sequence; the frame goes into the UI page the core does not show.
@@ -805,14 +806,18 @@ const AHEAD_GIVE_UP: Duration = Duration::from_millis(20);
 struct Ahead {
     comp: Option<Weak<Compositor>>,
     jobs: std::collections::VecDeque<Weak<dyn AheadTexels>>,
-    running: bool,
 }
 
 static AHEAD: std::sync::Mutex<Ahead> = std::sync::Mutex::new(Ahead {
     comp: None,
     jobs: std::collections::VecDeque::new(),
-    running: false,
 });
+
+thread_local! {
+    /// The chunk read from a decode before it is written (the texture
+    /// loader's thread, from its first decode written ahead).
+    static AHEAD_BUF: std::cell::RefCell<Vec<u32>> = const { std::cell::RefCell::new(Vec::new()) };
+}
 /// A compositor's rasterizer answered: the texture loader hands its large
 /// decodes over (one atomic load per decode otherwise).
 static AHEAD_ON: AtomicBool = AtomicBool::new(false);
@@ -829,60 +834,80 @@ pub fn uploads_ahead() -> bool {
 }
 
 /// The texture loader's decode `texels` (a file's whole decode of
-/// [`AHEAD_MIN_BYTES`] or more) is made resident ahead by a thread of its
-/// own (`raster-ahead`, gone once it has nothing left to write), while the
-/// core draws no frame: the frame that first draws it finds it there, or
-/// writes only what is left of it (see the module docs). Nothing without a
-/// rasterizer.
+/// [`AHEAD_MIN_BYTES`] or more) is to be made resident ahead
+/// ([`write_ahead_jobs`], once the loader has nothing to decode): the
+/// frame that first draws it finds it there, or writes only what is left
+/// of it (see the module docs). At most [`AHEAD_JOBS`] wait, held weakly,
+/// the oldest given up first. Nothing without a rasterizer.
 pub fn upload_ahead(texels: Weak<dyn AheadTexels>) {
     if !uploads_ahead() {
         return;
     }
     let mut ahead = lock(&AHEAD);
-    let Some(comp) = ahead.comp.as_ref().and_then(Weak::upgrade) else {
-        // (the compositor went: nothing until a rasterizer answers again)
-        AHEAD_ON.store(false, Ordering::Release);
-        ahead.jobs.clear();
-        return;
-    };
     if ahead.jobs.len() >= AHEAD_JOBS {
         ahead.jobs.pop_front();
     }
     ahead.jobs.push_back(texels);
-    if ahead.running {
-        return;
-    }
-    let thread = std::thread::Builder::new()
-        .name("raster-ahead".into())
-        .spawn(move || ahead_thread(&comp));
-    match thread {
-        Ok(_) => ahead.running = true,
-        Err(e) => log::error!("MiSTer compositor: cannot start the uploads ahead: {e}"),
-    }
 }
 
-/// The `raster-ahead` thread: the decodes handed over, one after the
-/// other, until none is left.
-fn ahead_thread(c: &Compositor) {
-    let mut buf = vec![0u32; AHEAD_CHUNK];
-    loop {
-        let job = {
-            let mut ahead = lock(&AHEAD);
-            let Some(job) = ahead.jobs.pop_front() else {
-                ahead.running = false;
-                return;
-            };
-            job
-        };
-        if !write_ahead(c, &job, &mut buf) {
-            // the rasterizer is gone
-            let mut ahead = lock(&AHEAD);
-            ahead.jobs.clear();
-            ahead.running = false;
-            AHEAD_ON.store(false, Ordering::Release);
+/// The texture loader's thread, with nothing to decode: writes the decodes
+/// handed over ([`upload_ahead`]) into the core's memory, one after the
+/// other, while the core draws no frame, until `stop` (a decode to make,
+/// the loader's end) says otherwise: the one being written is then taken
+/// up again where it stopped, next time. No thread of its own: the
+/// writes take the CPU time the loader's decodes would, never a third
+/// core's worth beside the frames and the decodes.
+pub fn write_ahead_jobs(stop: &dyn Fn() -> bool) {
+    if !uploads_ahead() {
+        return;
+    }
+    let comp = {
+        let mut ahead = lock(&AHEAD);
+        if ahead.jobs.is_empty() {
             return;
         }
-    }
+        let Some(comp) = ahead.comp.as_ref().and_then(Weak::upgrade) else {
+            // (the compositor went: nothing until a rasterizer answers again)
+            AHEAD_ON.store(false, Ordering::Release);
+            ahead.jobs.clear();
+            return;
+        };
+        comp
+    };
+    AHEAD_BUF.with_borrow_mut(|buf| {
+        if buf.is_empty() {
+            buf.resize(AHEAD_CHUNK, 0);
+        }
+        loop {
+            let Some(job) = lock(&AHEAD).jobs.pop_front() else {
+                return;
+            };
+            match write_ahead(&comp, &job, buf, stop) {
+                AheadEnd::Done => {}
+                AheadEnd::Stopped => {
+                    // (taken up again next time, from where it stopped)
+                    lock(&AHEAD).jobs.push_front(job);
+                    return;
+                }
+                AheadEnd::Off => {
+                    lock(&AHEAD).jobs.clear();
+                    AHEAD_ON.store(false, Ordering::Release);
+                    return;
+                }
+            }
+        }
+    });
+}
+
+/// What writing a decode ahead came to ([`write_ahead`]).
+#[derive(Debug, PartialEq, Eq)]
+enum AheadEnd {
+    /// Written, there already, given up or no longer held.
+    Done,
+    /// `stop` said so: to be taken up again.
+    Stopped,
+    /// The rasterizer is gone.
+    Off,
 }
 
 /// What a chunk written ahead came to ([`write_chunk`]).
@@ -898,19 +923,26 @@ enum Chunk {
     Off,
 }
 
-/// Writes the decode `job` into a place of its own among the textures, a
-/// chunk of `buf` at a time, each while the core draws no frame (the state
-/// held: no frame starts meanwhile); false when the rasterizer is gone.
-/// Stopped when the decode is no longer held (a frame made its texture),
-/// when the core drew for [`AHEAD_GIVE_UP`] without a pause, or when a
-/// frame wrote the rest: what was written stays for a frame to finish
-/// (`raster_texture`), let go as any texture otherwise.
-fn write_ahead(c: &Compositor, job: &Weak<dyn AheadTexels>, buf: &mut [u32]) -> bool {
+/// Writes the decode `job` into a place of its own among the textures (or
+/// goes on with the one it stopped in), a chunk of `buf` at a time, each
+/// while the core draws no frame and no frame waits for the state (the
+/// state held: no frame starts meanwhile). Done when the decode is no
+/// longer held (a frame made its texture), when the core drew for
+/// [`AHEAD_GIVE_UP`] without a pause, or when a frame wrote the rest;
+/// stopped when `stop` says so. What was written stays for a frame to
+/// finish (`raster_texture`) or for this to go on with, let go as any
+/// texture otherwise.
+fn write_ahead(
+    c: &Compositor,
+    job: &Weak<dyn AheadTexels>,
+    buf: &mut [u32],
+    stop: &dyn Fn() -> bool,
+) -> AheadEnd {
     let Some(texels) = job.upgrade() else {
-        return true;
+        return AheadEnd::Done;
     };
     let Some((source, width, height, generation)) = texels.whole() else {
-        return true;
+        return AheadEnd::Done;
     };
     let key = RasterKey {
         id: 0,
@@ -923,28 +955,33 @@ fn write_ahead(c: &Compositor, job: &Weak<dyn AheadTexels>, buf: &mut [u32]) -> 
         .checked_mul(height)
         .and_then(|n| usize::try_from(n).ok())
     else {
-        return true;
+        return AheadEnd::Done;
     };
-    let offset = match place_ahead(c, key) {
-        Ok(Some(offset)) => offset,
-        Ok(None) => return true,
-        Err(()) => return false,
+    let (offset, mut at) = match place_ahead(c, key) {
+        Ok(Some(place)) => place,
+        Ok(None) => return AheadEnd::Done,
+        Err(()) => return AheadEnd::Off,
     };
     // (whole 16-byte groups: the uncached copy's aligned stores)
-    let step = (buf.len() & !3).max(4).min(buf.len());
+    let chunk_len = (buf.len() & !3).max(4).min(buf.len());
     let start = Instant::now();
     let mut waited = Duration::ZERO;
-    let mut at = 0;
+    let mut out = AheadEnd::Done;
     'chunks: while at < n {
-        let len = (n - at).min(step);
+        let len = (n - at).min(chunk_len);
         if !texels.read(generation, at, &mut buf[..len]) {
             break;
         }
         let mut idle_for = Duration::ZERO;
         loop {
+            if stop() {
+                out = AheadEnd::Stopped;
+                break 'chunks;
+            }
             // (a frame waiting for the state goes first)
-            while MAIN_WAITS.load(Ordering::Acquire) > 0 {
+            if MAIN_WAITS.load(Ordering::Acquire) > 0 {
                 std::thread::sleep(AHEAD_YIELD);
+                continue;
             }
             match write_chunk(c, (key, offset), (at, n), &buf[..len]) {
                 Chunk::Written { last } => {
@@ -955,7 +992,7 @@ fn write_ahead(c: &Compositor, job: &Weak<dyn AheadTexels>, buf: &mut [u32]) -> 
                             start.elapsed().as_millis(),
                             waited.as_millis()
                         );
-                        return true;
+                        return AheadEnd::Done;
                     }
                     break;
                 }
@@ -965,14 +1002,15 @@ fn write_ahead(c: &Compositor, job: &Weak<dyn AheadTexels>, buf: &mut [u32]) -> 
                     waited += AHEAD_POLL;
                 }
                 Chunk::Busy => break 'chunks,
-                Chunk::Gone => return true,
-                Chunk::Off => return false,
+                Chunk::Gone => return AheadEnd::Done,
+                Chunk::Off => return AheadEnd::Off,
             }
         }
     }
-    // not all written (the decode was made into a texture or let go, or
-    // the core never paused): what was written stays for a frame that
-    // draws it to write the rest, or to be let go as any texture
+    // not all written (stopped, the decode made into a texture or let go,
+    // or the core never paused): what was written stays for a frame that
+    // draws it to write the rest, or for this to go on with, or to be let
+    // go as any texture
     let mut st = lock(&c.state);
     let rs = &mut st.raster;
     let frame = rs.frame;
@@ -980,19 +1018,19 @@ fn write_ahead(c: &Compositor, job: &Weak<dyn AheadTexels>, buf: &mut [u32]) -> 
         t.ahead = false;
         t.used = frame;
     }
-    true
+    out
 }
 
-/// Whether `t` is the place the `raster-ahead` thread writes `key` into
-/// at `offset`.
+/// Whether `t` is the place being written ahead with `key` at `offset`.
 fn ahead_of(t: &Resident, key: RasterKey, offset: u32) -> bool {
     t.ahead && t.offset == offset && t.key == key
 }
 
-/// A place for the decode `key` among the textures, the `raster-ahead`
-/// thread's until written: `Ok(None)` when it is there already (or being
-/// written), or has no room; `Err` when the rasterizer is gone.
-fn place_ahead(c: &Compositor, key: RasterKey) -> Result<Option<u32>, ()> {
+/// A place for the decode `key` among the textures, written ahead until
+/// all written, and the texels written there already (a place left part
+/// written is gone on with): `Ok(None)` when it is there already, or has
+/// no room; `Err` when the rasterizer is gone.
+fn place_ahead(c: &Compositor, key: RasterKey) -> Result<Option<(u32, usize)>, ()> {
     let mut st = lock(&c.state);
     if st.raster.ready != Some(true) || !c.active.load(Ordering::Acquire) {
         return Err(());
@@ -1005,7 +1043,15 @@ fn place_ahead(c: &Compositor, key: RasterKey) -> Result<Option<u32>, ()> {
     else {
         return Ok(None);
     };
-    if bytes > rs.room || rs.textures.iter().any(|t| same_texels(&t.key, &key)) {
+    if let Some(t) = rs.textures.iter_mut().find(|t| same_texels(&t.key, &key)) {
+        if !t.writing || t.ahead {
+            return Ok(None);
+        }
+        // (left part written: gone on with)
+        t.ahead = true;
+        return Ok(Some((t.offset, t.written as usize)));
+    }
+    if bytes > rs.room {
         return Ok(None);
     }
     let Some(offset) = rs.room_for(bytes) else {
@@ -1021,7 +1067,7 @@ fn place_ahead(c: &Compositor, key: RasterKey) -> Result<Option<u32>, ()> {
         written: 0,
         ahead: true,
     });
-    Ok(Some(offset))
+    Ok(Some((offset, 0)))
 }
 
 /// Writes `chunk`, texels `at` of the `n` of the decode `key` written
@@ -1481,7 +1527,10 @@ mod tests {
         let (_f, mut file, c) = with_rasterizer(16 * ALIGN);
         let d = decode();
         // a chunk of 4 texels at a time (16 bytes): three writes
-        assert!(write_ahead(&c, &job(&d), &mut [0; 5]));
+        assert_eq!(
+            write_ahead(&c, &job(&d), &mut [0; 5], &|| false),
+            AheadEnd::Done
+        );
         let st = lock(&c.state);
         let t = &st.raster.textures[0];
         assert!(!t.writing);
@@ -1502,7 +1551,10 @@ mod tests {
         assert_eq!(st.raster.find(&level), None);
         drop(st);
         // written once
-        assert!(write_ahead(&c, &job(&d), &mut [0; 5]));
+        assert_eq!(
+            write_ahead(&c, &job(&d), &mut [0; 5], &|| false),
+            AheadEnd::Done
+        );
         assert_eq!(lock(&c.state).raster.textures.len(), 1);
         // a decode made into a texture midway: what was written stays for
         // the frame to finish
@@ -1512,11 +1564,10 @@ mod tests {
             reads: std::sync::atomic::AtomicUsize::new(0),
         });
         let weak: Weak<Taken> = Arc::downgrade(&taken);
-        assert!(write_ahead(
-            &c,
-            &(weak as Weak<dyn AheadTexels>),
-            &mut [0; 5]
-        ));
+        assert_eq!(
+            write_ahead(&c, &(weak as Weak<dyn AheadTexels>), &mut [0; 5], &|| false),
+            AheadEnd::Done
+        );
         {
             let st = lock(&c.state);
             let t = &st.raster.textures[0];
@@ -1527,7 +1578,10 @@ mod tests {
         let gone = decode();
         gone.held.store(false, Ordering::Release);
         lock(&c.state).raster.textures.clear();
-        assert!(write_ahead(&c, &job(&gone), &mut [0; 5]));
+        assert_eq!(
+            write_ahead(&c, &job(&gone), &mut [0; 5], &|| false),
+            AheadEnd::Done
+        );
         assert!(lock(&c.state).raster.textures.is_empty());
     }
 
@@ -1547,7 +1601,10 @@ mod tests {
         let d = decode();
         // given up after AHEAD_GIVE_UP: nothing written, its place left
         // to a frame or to be let go
-        assert!(write_ahead(&c, &job(&d), &mut [0; 5]));
+        assert_eq!(
+            write_ahead(&c, &job(&d), &mut [0; 5], &|| false),
+            AheadEnd::Done
+        );
         {
             let st = lock(&c.state);
             let t = &st.raster.textures[0];
@@ -1561,12 +1618,18 @@ mod tests {
         lock(&c.state).raster.textures.clear();
         let at = abi::DESC_ADDR + u32::try_from(RS_OFF + RS_SEQ).unwrap();
         super::super::tests::put(&mut file, at, &[5]);
-        assert!(write_ahead(&c, &job(&d), &mut [0; 5]));
+        assert_eq!(
+            write_ahead(&c, &job(&d), &mut [0; 5], &|| false),
+            AheadEnd::Done
+        );
         assert!(!lock(&c.state).raster.textures[0].writing);
         // the rasterizer given up: nothing more
         lock(&c.state).raster.textures.clear();
         lock(&c.state).raster.ready = Some(false);
-        assert!(!write_ahead(&c, &job(&d), &mut [0; 5]));
+        assert_eq!(
+            write_ahead(&c, &job(&d), &mut [0; 5], &|| false),
+            AheadEnd::Off
+        );
         assert!(lock(&c.state).raster.textures.is_empty());
     }
 
@@ -1600,7 +1663,10 @@ mod tests {
         assert_eq!(lock(&c.state).raster.textures.len(), 1);
         assert!(!lock(&c.state).raster.textures[0].writing);
         // the thread writing it ahead stops
-        assert!(write_ahead(&c, &job(&d), &mut [0; 5]));
+        assert_eq!(
+            write_ahead(&c, &job(&d), &mut [0; 5], &|| false),
+            AheadEnd::Done
+        );
         assert_eq!(lock(&c.state).raster.textures.len(), 1);
         drop(c);
         super::super::release();
@@ -1615,19 +1681,111 @@ mod tests {
         MAIN_WAITS.fetch_add(1, Ordering::AcqRel);
         let thread = {
             let (c, job) = (Arc::clone(&c), job(&d));
-            std::thread::spawn(move || write_ahead(&c, &job, &mut [0; 4]))
+            std::thread::spawn(move || write_ahead(&c, &job, &mut [0; 4], &|| false))
         };
         std::thread::sleep(Duration::from_millis(30));
         // (its place taken, nothing written)
         assert_eq!(lock(&c.state).raster.textures[0].written, 0);
         MAIN_WAITS.fetch_sub(1, Ordering::AcqRel);
-        assert!(thread.join().unwrap());
+        assert_eq!(thread.join().unwrap(), AheadEnd::Done);
         let t = &lock(&c.state).raster.textures[0];
         assert!(!t.writing);
         assert_eq!(
             super::super::tests::get(&mut file, ARENA_ADDR + t.offset, 12),
             d.texels
         );
+    }
+
+    #[test]
+    fn a_decode_stopped_is_gone_on_with_where_it_stopped() {
+        let (_f, mut file, c) = with_rasterizer(16 * ALIGN);
+        let d = decode();
+        // a decode to make after the first chunk
+        let asked = std::cell::Cell::new(0);
+        let stop = || {
+            asked.set(asked.get() + 1);
+            asked.get() > 1
+        };
+        assert_eq!(
+            write_ahead(&c, &job(&d), &mut [0; 4], &stop),
+            AheadEnd::Stopped
+        );
+        {
+            let st = lock(&c.state);
+            let t = &st.raster.textures[0];
+            assert!(t.writing && !t.ahead && t.written == 4);
+            assert_eq!(st.raster.find(&file_key(9)), None);
+        }
+        // taken up again from there
+        assert_eq!(
+            write_ahead(&c, &job(&d), &mut [0; 4], &|| false),
+            AheadEnd::Done
+        );
+        let st = lock(&c.state);
+        assert_eq!(st.raster.textures.len(), 1);
+        let t = &st.raster.textures[0];
+        assert!(!t.writing);
+        assert_eq!(
+            super::super::tests::get(&mut file, ARENA_ADDR + t.offset, 12),
+            d.texels
+        );
+    }
+
+    /// A decode of another file.
+    struct Other(Arc<Decode>);
+
+    impl AheadTexels for Other {
+        fn whole(&self) -> Option<(u64, u32, u32, u64)> {
+            self.0.whole().map(|(_, w, h, g)| (43, w, h, g))
+        }
+
+        fn read(&self, generation: u64, at: usize, out: &mut [u32]) -> bool {
+            self.0.read(generation, at, out)
+        }
+    }
+
+    #[test]
+    fn the_loader_writes_the_decodes_handed_over_when_it_has_nothing_to_decode() {
+        let _lock = crate::core::test_lock::lock();
+        let (_f, mut file, c) = with_rasterizer(16 * ALIGN);
+        let c = Arc::new(c);
+        let (first, second) = (decode(), decode());
+        // (another file)
+        let second = Arc::new(Decode {
+            texels: second.texels.iter().map(|t| t ^ 0xFF).collect(),
+            held: AtomicBool::new(true),
+        });
+        let other = Arc::new(Other(Arc::clone(&second)));
+        // nothing before a rasterizer answered
+        upload_ahead(job(&first));
+        assert!(lock(&AHEAD).jobs.is_empty());
+        lock(&AHEAD).comp = Some(Arc::downgrade(&c));
+        AHEAD_ON.store(true, Ordering::Release);
+        upload_ahead(job(&first));
+        let weak: Weak<Other> = Arc::downgrade(&other);
+        upload_ahead(weak);
+        // a decode to make: none written, both kept
+        write_ahead_jobs(&|| true);
+        assert_eq!(lock(&AHEAD).jobs.len(), 2);
+        write_ahead_jobs(&|| false);
+        assert!(lock(&AHEAD).jobs.is_empty());
+        let st = lock(&c.state);
+        assert_eq!(st.raster.textures.len(), 2);
+        for (t, d) in st.raster.textures.iter().zip([&first, &second]) {
+            assert!(!t.writing);
+            assert_eq!(
+                super::super::tests::get(&mut file, ARENA_ADDR + t.offset, 12),
+                d.texels
+            );
+        }
+        drop(st);
+        // the compositor gone: nothing more
+        drop(c);
+        upload_ahead(job(&first));
+        write_ahead_jobs(&|| false);
+        assert!(!uploads_ahead());
+        assert!(lock(&AHEAD).jobs.is_empty());
+        lock(&AHEAD).comp = None;
     }
 
     #[test]

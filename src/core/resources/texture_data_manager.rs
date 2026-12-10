@@ -153,6 +153,13 @@ impl TextureLoader {
                 // See if there is another item in the queue
                 texture_data = shared.lock().queue.pop_front();
             }
+            // Not in ES: nothing to decode, the large pictures decoded are
+            // made resident in MiSTer's menu core ahead, until a decode
+            // comes (its rasterizer only; nothing otherwise)
+            crate::app::mister::compositor::write_ahead_jobs(&|| {
+                let queue = shared.lock();
+                !queue.queue.is_empty() || queue.exit
+            });
         }
     }
 
