@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T20:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -336,7 +336,9 @@ video layer (its planes are copied as they are).
   `QUEUE_FRAMES`, 100 ms at 30 fps) keep their size: the first full-size
   frames after a motion may still show one converted for the motion,
   magnified 2x, until the next picture; the first half-size frames of a
-  motion show the full-size ones, as before.
+  motion show the full-size ones, as before. Accepted by the owner on
+  2026-12-10, with the frames captured during a motion (a `fadeShader`
+  background, a screenshot) that can hold such a picture.
 * **Free when unused**: one thread-local read per drawn video frame; the
   texture is made again only when the size changes (a motion starting or
   ending).
