@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -541,15 +541,21 @@ reads them unchanged:
   queue is empty, writes the decodes handed over into the core's memory
   while the core draws no frame (`write_ahead_jobs`), reading the texels
   a chunk at a time under the texture's lock (`AheadTexels`: nothing is
-  copied in RAM, nothing is kept alive by it; a decode made into a
+  copied in RAM, the decode is held only while a chunk of it is read; a
+  decode made into a
   texture or released meanwhile is left there, the frame then writes
   what is left), and stops as soon as a load is queued (taken up again
   where it stopped). When the rasterizer first answers, the decodes
   held as texels then (decoded before that first motion) are handed over
-  too and the loader woken (`TextureDataManager::upload_held_ahead`); the
+  too, the most recently used first, and the loader woken
+  (`TextureDataManager::upload_held_ahead`); the
   loader's idle wait writes the decodes handed over before it sleeps. The
   decodes, their order and the texels are unchanged; without that core,
-  one atomic load per decode and per idle wait.
+  one atomic load per decode and per idle wait. The decode is named by
+  the file as it was read (`ResourceData::stamp`: the open file's inode,
+  size, modification and change times, from the `fstat` the read takes
+  anyway; `renderer::decode_name`), so that a file written again is never
+  taken for the one read before.
 * **Canonical font paths remembered.** `Font::get` canonicalizes a path
   once (`canonical_font_path`, at most 64 paths) where ES does it on
   every call: a symlink in a font's path changed while the frontend runs

@@ -4,7 +4,7 @@ title: "The main thread's motion frame on the DE10-Nano"
 description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
@@ -354,15 +354,16 @@ is written into the core's memory by the loader's thread once it has
 nothing to decode, 32 KiB at a time, only while the core draws no frame
 and no frame waits for the compositor's state (the state held for each
 chunk: no frame starts meanwhile; the half-size page's underrun rule
-kept), and the frame that draws it finds it by its file
-(`RasterKey::source`: the texture's file, unchanged and whole). A frame
+kept), and the frame that draws it finds it by its decode
+(`RasterKey::source`: the file's path and its status as it was read, so
+that a file written again is another decode). A frame
 that needs it before it is all written writes the rest; a load queued
 stops the writes, taken up again where they stopped. The pictures
 decoded before the first motion (when the rasterizer answers, at the
 first motion frame) are handed over then. Nothing is copied
-in RAM (the texels are read under the texture's lock), nothing is kept
-alive by it, no thread is added; free without that core (one atomic
-load per decode).
+in RAM (the texels are read under the texture's lock, the decode held
+only while a chunk is read), no thread is added; free without that core
+(one atomic load per decode).
 
 **Tried first: a thread of its own** (`raster-ahead`, started by a
 decode). It wrote the pictures as well (1.7 picture frames a hold
@@ -374,7 +375,8 @@ took the state again right after each chunk, when the main thread wanted
 it to start the next frame. Now the loader's own thread writes them, in
 the time a decode would take, and the main thread's calls count
 themselves while they wait for the state (`MAIN_WAITS`): no chunk is
-written meanwhile, a frame waits for one chunk at most. Its first
+written meanwhile, the rasterizer's calls of a frame wait for one chunk
+at most (the compositor's other calls, a chunk at a time). Its first
 version also missed the pictures decoded before the first motion (the
 rasterizer answers at the first motion frame): they are handed over
 when it answers.
