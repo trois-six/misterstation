@@ -333,7 +333,10 @@ fn main_s_mode_goes_back_before_the_console_returns_to_text() {
     assert!(hold.enter_pages(t.io(), &t.marker, t.main));
     assert!(pages_on());
     assert_eq!(t.rows(), 2160);
-    assert_eq!(fs::read_to_string(&t.marker).unwrap(), t.main.line());
+    assert_eq!(
+        fs::read_to_string(&t.marker).unwrap(),
+        t.main.line() + &t.main.doubled().line()
+    );
     // (entered once)
     assert!(hold.enter_pages(t.io(), &t.marker, t.main));
     hold.release();
@@ -563,6 +566,99 @@ fn a_killed_run_s_two_pages_are_undone_at_the_next_start() {
     fs::write(&marker, main.line()).unwrap();
     recover_pages(&mode, &marker);
     assert_eq!(FbMode::read(&mode), Some(other));
+    assert!(!marker.exists());
+}
+
+/// Main's 1080p mode with a stride reaching the rasterizer's memory (the
+/// write-combined window, `compositor::fast`).
+fn wide(main: FbMode) -> FbMode {
+    FbMode {
+        stride: 435_200,
+        ..main
+    }
+}
+
+/// The wide mode is on only while the window is mapped, under the record
+/// and the marker, and Main's mode is back before anything else happens.
+#[test]
+fn a_wide_mode_is_on_only_while_mapping() {
+    let t = T::new();
+    let mut hold = Hold::default();
+    hold.hold_console(t.console("owner"));
+    let wide = wide(t.main);
+    let io = t.io();
+    let seen = hold.with_mode(&io, &t.marker, t.main, wide, || {
+        // recorded for a crash and a kill meanwhile
+        assert_eq!(kept_mode(), Some(t.main));
+        assert_eq!(
+            fs::read_to_string(&t.marker).unwrap(),
+            t.main.line() + &wide.line()
+        );
+        t.io.get()
+    });
+    assert_eq!(seen, Some(wide));
+    assert_eq!(t.io.get(), t.main);
+    assert!(!pages_on());
+    assert!(!t.marker.exists());
+    // the two pages after it, as before
+    assert!(hold.enter_pages(t.io(), &t.marker, t.main));
+    assert_eq!(t.rows(), 2160);
+    // never while the two pages are on
+    assert_eq!(hold.with_mode(&io, &t.marker, t.main, wide, || ()), None);
+    hold.release();
+    assert_eq!(t.events(), ["owner text at 1080"]);
+}
+
+/// The console's rules of the two pages hold for the wide mode: held, in
+/// graphics mode, in front; a mode the driver does not apply is undone.
+#[test]
+fn a_wide_mode_needs_the_console_held_in_graphics_mode() {
+    let t = T::new();
+    let io = t.io();
+    let wide = wide(t.main);
+    let mut hold = Hold::default();
+    assert_eq!(hold.with_mode(&io, &t.marker, t.main, wide, || ()), None);
+    let mut c = t.console("text");
+    c.graphics = false;
+    hold.hold_console(c);
+    assert_eq!(hold.with_mode(&io, &t.marker, t.main, wide, || ()), None);
+    let mut c = t.console("behind");
+    c.active = false;
+    hold.hold_console(c);
+    assert_eq!(hold.with_mode(&io, &t.marker, t.main, wide, || ()), None);
+    assert_eq!(t.io.get(), t.main);
+    assert!(!t.marker.exists());
+    // taken but not applied: Main's mode, the closure not run
+    hold.hold_console(t.console("owner"));
+    *t.io.ignore_doubled.lock().unwrap() = true;
+    assert_eq!(hold.with_mode(&io, &t.marker, t.main, wide, || ()), None);
+    assert_eq!(t.io.get(), t.main);
+    assert!(!pages_on());
+    assert!(!t.marker.exists());
+    drop(hold);
+}
+
+/// A run killed while the wide mode was on: its marker names it, the next
+/// start writes Main's mode back.
+#[test]
+fn a_killed_run_s_wide_mode_is_undone_at_the_next_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mode, marker) = (dir.path().join("mode"), dir.path().join("marker"));
+    let main = FbMode::parse("8888 1 1920 1080 7680").unwrap();
+    wide(main).write(&mode).unwrap();
+    fs::write(&marker, main.line() + &wide(main).line()).unwrap();
+    recover_pages(&mode, &marker);
+    assert_eq!(FbMode::read(&mode), Some(main));
+    assert!(!marker.exists());
+    // a marker naming the wide mode, the driver doubled: not ours, kept
+    main.doubled().write(&mode).unwrap();
+    fs::write(&marker, main.line() + &wide(main).line()).unwrap();
+    recover_pages(&mode, &marker);
+    assert_eq!(FbMode::read(&mode), Some(main.doubled()));
+    assert!(!marker.exists());
+    // an unreadable marker goes
+    fs::write(&marker, "?").unwrap();
+    recover_pages(&mode, &marker);
     assert!(!marker.exists());
 }
 

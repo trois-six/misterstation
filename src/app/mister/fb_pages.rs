@@ -76,24 +76,27 @@ impl ModeIo for SysfsMode {
     }
 }
 
-/// Main's mode, to write back when the two-page mode ends.
+/// Main's mode, to write back when the two-page mode (or the wide mode of
+/// [`Hold::with_mode`]) ends.
 #[derive(Debug, Clone)]
 pub struct Restore {
     io: Arc<dyn ModeIo>,
     /// Main's mode (`fb_cmd1`'s): one page.
     main: FbMode,
+    /// The mode MiSTerStation wrote: Main's doubled, or wider.
+    ours: FbMode,
     /// [`PAGES_MARKER`].
     marker: PathBuf,
 }
 
 impl Restore {
-    /// Main's mode back, if the driver still has ours doubled (a mode Main
-    /// set since is kept). True when the driver's mode then fits the
-    /// console's mapping: a switch to `KD_TEXT` is safe; the marker goes
-    /// then. `log`: false in the panic hook (the logger's lock may be the
-    /// one held).
+    /// Main's mode back, if the driver still has ours (a mode Main set
+    /// since is kept). True when the driver's mode then fits the console's
+    /// mapping: a switch to `KD_TEXT` is safe; the marker goes then.
+    /// `log`: false in the panic hook (the logger's lock may be the one
+    /// held).
     fn apply(&self, log: bool) -> bool {
-        if self.io.read() == Some(self.main.doubled()) {
+        if self.io.read() == Some(self.ours) {
             match self.io.write(&self.main) {
                 Ok(()) if log => log::info!(
                     "MiSTer: framebuffer back to one page ({}x{})",
@@ -215,58 +218,86 @@ impl<C: Console> Hold<C> {
         if pages_on() {
             return true;
         }
+        match self.console_ready() {
+            Ok(()) => {}
+            Err(NOT_HELD) => {
+                log::info!("MiSTer: one framebuffer page ({NOT_HELD})");
+                return false;
+            }
+            Err(why) => {
+                log::warn!("MiSTer: one framebuffer page ({why})");
+                return false;
+            }
+        }
+        match write_ours(&io, marker, main, main.doubled()) {
+            Ok(_) => {
+                log::info!(
+                    "MiSTer: two framebuffer pages ({}x{} each)",
+                    main.width,
+                    main.height
+                );
+                true
+            }
+            Err(e) => {
+                log::warn!("MiSTer: two framebuffer pages refused ({e}), one page");
+                false
+            }
+        }
+    }
+
+    /// Writes `wide` (Main's mode, `main`, with a wider stride: the driver
+    /// then maps more of the FPGA's memory) for as long as `f` runs, then
+    /// Main's mode back: under the rules of [`Self::enter_pages`] (the
+    /// console held in `KD_GRAPHICS`, in front; the record and the marker
+    /// for a crash or a kill meanwhile). `None` (and `f` not run) when the
+    /// mode could not be written. Not while the two-page mode is on.
+    pub fn with_mode<R>(
+        &mut self,
+        io: &Arc<dyn ModeIo>,
+        marker: &Path,
+        main: FbMode,
+        wide: FbMode,
+        f: impl FnOnce() -> R,
+    ) -> Option<R> {
+        if pages_on() {
+            return None;
+        }
+        if let Err(why) = self.console_ready() {
+            log::info!("MiSTer: the framebuffer mode not widened ({why})");
+            return None;
+        }
+        let restore = match write_ours(io, marker, main, wide) {
+            Ok(r) => r,
+            Err(e) => {
+                log::warn!("MiSTer: the framebuffer mode not widened ({e})");
+                return None;
+            }
+        };
+        let r = f();
+        if restore.apply(true) {
+            with_pages(|p| *p = None);
+        }
+        Some(r)
+    }
+
+    /// Whether a mode larger than the console's mapping may be written
+    /// now: the console held, in `KD_GRAPHICS`, the active VT; the reason
+    /// otherwise.
+    fn console_ready(&mut self) -> Result<(), &'static str> {
         let Some(console) = self.console.as_mut() else {
-            log::info!("MiSTer: one framebuffer page (the console is not held)");
-            return false;
+            return Err(NOT_HELD);
         };
         // graphics mode first: once the VT is in graphics mode in front,
         // the kernel ignores VT switches, so the check of the active VT
         // that follows cannot be overtaken by one (in text mode, a switch
         // could land between the two)
         if !console.ensure_graphics() {
-            log::warn!("MiSTer: one framebuffer page (the console is not in graphics mode)");
-            return false;
+            return Err("the console is not in graphics mode");
         }
         if !console.active() {
-            log::warn!("MiSTer: one framebuffer page (another VT is active)");
-            return false;
+            return Err("another VT is active");
         }
-        let two = main.doubled();
-        if let Err(e) = fs::write(marker, main.line()) {
-            log::warn!("MiSTer: cannot write {}: {e}", marker.display());
-        }
-        let restore = Restore {
-            io: io.clone(),
-            main,
-            marker: marker.to_path_buf(),
-        };
-        // recorded first: a crash during the write undoes it
-        with_pages(|p| *p = Some(restore.clone()));
-        let applied = match io.write(&two) {
-            Ok(()) if io.read() == Some(two) => true,
-            Ok(()) => {
-                log::warn!("MiSTer: the two-page framebuffer mode did not apply, one page");
-                false
-            }
-            Err(e) => {
-                log::warn!("MiSTer: two framebuffer pages refused ({e}), one page");
-                false
-            }
-        };
-        if applied {
-            log::info!(
-                "MiSTer: two framebuffer pages ({}x{} each)",
-                main.width,
-                main.height
-            );
-            return true;
-        }
-        // (kept when the driver is left larger than the console's mapping:
-        // the console then stays in graphics mode)
-        if restore.apply(true) {
-            with_pages(|p| *p = None);
-        }
-        false
+        Ok(())
     }
 
     /// Main's mode back if the two-page mode is on (the console stays as
@@ -310,6 +341,44 @@ impl<C: Console> Drop for Hold<C> {
         }
         set_console_held(false);
     }
+}
+
+const NOT_HELD: &str = "the console is not held";
+
+/// Writes `ours`, a mode larger than the console's mapping, after Main's
+/// `main` in `marker` and the process-wide record (a crash or a kill during
+/// the write undoes it), then reads it back. The record stays (and is
+/// returned) when it applied; otherwise Main's mode is written back and
+/// the record kept only while the driver's mode stays too large for the
+/// console (which then stays in graphics mode).
+fn write_ours(
+    io: &Arc<dyn ModeIo>,
+    marker: &Path,
+    main: FbMode,
+    ours: FbMode,
+) -> Result<Restore, String> {
+    if let Err(e) = fs::write(marker, format!("{}{}", main.line(), ours.line())) {
+        log::warn!("MiSTer: cannot write {}: {e}", marker.display());
+    }
+    let restore = Restore {
+        io: io.clone(),
+        main,
+        ours,
+        marker: marker.to_path_buf(),
+    };
+    // recorded first: a crash during the write undoes it
+    with_pages(|p| *p = Some(restore.clone()));
+    let err = match io.write(&ours) {
+        Ok(()) if io.read() == Some(ours) => return Ok(restore),
+        Ok(()) => "the mode did not apply".to_string(),
+        Err(e) => e.to_string(),
+    };
+    // (kept when the driver is left larger than the console's mapping:
+    // the console then stays in graphics mode)
+    if restore.apply(true) {
+        with_pages(|p| *p = None);
+    }
+    Err(err)
 }
 
 /// Main's mode while the two-page record is kept although the compositor
@@ -363,24 +432,32 @@ pub fn install_crash_cleanup() {
     });
 }
 
-/// At start-up: a run killed while the two-page mode was on left `marker`
-/// (Main's mode). If the driver still has that mode doubled, Main's mode
-/// is written back (fewer rows: safe in any console mode), so that the
+/// At start-up: a run killed while the two-page mode (or a wide mode) was
+/// on left `marker` (Main's mode, then ours: Main's doubled when an older
+/// run wrote Main's alone). If the driver still has ours, Main's mode is
+/// written back (less memory: safe in any console mode), so that the
 /// console size read next is Main's. The marker goes either way.
 pub fn recover_pages(path: &Path, marker: &Path) {
-    let Some(main) = fs::read_to_string(marker)
-        .ok()
-        .and_then(|s| FbMode::parse(&s))
-    else {
+    let Ok(text) = fs::read_to_string(marker) else {
         return;
     };
+    let mut lines = text.lines();
+    let Some(main) = lines.next().and_then(FbMode::parse) else {
+        let _ = fs::remove_file(marker);
+        return;
+    };
+    let ours = lines
+        .next()
+        .and_then(FbMode::parse)
+        .unwrap_or_else(|| main.doubled());
     let io: Arc<dyn ModeIo> = Arc::new(SysfsMode(path.to_path_buf()));
-    if io.read() == Some(main.doubled()) {
-        log::warn!("MiSTer: an earlier run left two framebuffer pages, one page again");
+    if io.read() == Some(ours) {
+        log::warn!("MiSTer: an earlier run left the framebuffer's mode larger, Main's again");
     }
     Restore {
         io,
         main,
+        ours,
         marker: marker.to_path_buf(),
     }
     .apply(true);

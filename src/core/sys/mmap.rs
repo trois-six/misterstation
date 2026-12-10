@@ -137,13 +137,11 @@ impl DeviceMap {
     }
 
     /// The mapping's length.
-    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.map.len
     }
 
     /// Always false: an empty mapping cannot be made.
-    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         false
     }
@@ -225,6 +223,24 @@ impl DeviceMap {
         // which cannot overlap a device mapping.
         unsafe { crate::core::renderer::software::copy_to_device(dst, src) }
     }
+}
+
+/// Waits until every store this thread made before it has left the
+/// processor (`dsb st` on ARMv7, the first half of the kernel's `wmb()`;
+/// a full fence elsewhere): before a device is told to read memory written
+/// through a write-combined mapping, whose stores the processor may still
+/// buffer. A compiler barrier as well.
+pub fn store_barrier() {
+    #[cfg(target_arch = "arm")]
+    // SAFETY: `dsb st` waits for the earlier stores to complete; it reads
+    // and writes no memory and no register. Std's fences emit `dmb ish`
+    // (ordering within the processors' domain only) and `core::arch`'s
+    // `__dsb` is unstable: no safe form waits for a device's view.
+    unsafe {
+        std::arch::asm!("dsb st", options(nostack, preserves_flags));
+    }
+    #[cfg(not(target_arch = "arm"))]
+    std::sync::atomic::fence(std::sync::atomic::Ordering::SeqCst);
 }
 
 /// Memory of this process taken from the kernel directly (an anonymous

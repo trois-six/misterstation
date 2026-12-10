@@ -40,6 +40,7 @@
 
 pub mod abi;
 mod background;
+mod fast;
 mod page;
 mod picture;
 mod raster;
@@ -47,6 +48,7 @@ mod sprite;
 mod video;
 
 pub use background::{background_possible, prepare_background, show_background};
+pub use fast::FastPlan;
 pub use page::{
     drop_page, page_format, page_free, page_held, page_possible, page_slots, show_camera_page,
     upload_page, write_page_rows,
@@ -112,6 +114,9 @@ struct Mem {
     ddr3: OnceLock<Option<DeviceMap>>,
     sprites: OnceLock<Option<DeviceMap>>,
     raster: OnceLock<Option<DeviceMap>>,
+    /// The rasterizer's memory write-combined, when the framebuffer owner
+    /// mapped it ([`fast`]): taken by [`Self::raster`] before `/dev/mem`.
+    fast: Option<Arc<fast::FastMap>>,
 }
 
 impl Mem {
@@ -133,6 +138,7 @@ impl Mem {
             ddr3: OnceLock::new(),
             sprites: OnceLock::new(),
             raster: OnceLock::new(),
+            fast: None,
         })
     }
 
@@ -152,9 +158,18 @@ impl Mem {
     }
 
     /// The rasterizer's lists and textures in the cores' DDR3 (ABI
-    /// 1.8-draft, see `raster`), `len` bytes mapped at its first use
-    /// (device memory, no RAM; `len` does not change while a core runs).
+    /// 1.8-draft, see `raster`): the write-combined window when it holds
+    /// `len` bytes ([`fast`]), otherwise `len` bytes of `/dev/mem` mapped at
+    /// its first use (device memory, no RAM; `len` does not change while a
+    /// core runs).
     fn raster(&self, len: usize) -> Option<&DeviceMap> {
+        if let Some(map) = self
+            .fast
+            .as_ref()
+            .and_then(|f| f.covering(raster::ARENA_ADDR, len))
+        {
+            return Some(map);
+        }
         self.raster
             .get_or_init(|| {
                 DeviceMap::map(&self.file, len, u64::from(raster::ARENA_ADDR), true)
@@ -225,10 +240,22 @@ impl Mem {
         });
     }
 
+    /// Before a doorbell (the table, the rasterizer's control block): the
+    /// stores made through the write-combined window (and the UI pages')
+    /// are in the memory the core reads ([`fast::FastMap::sync`]). Nothing
+    /// without the window: `/dev/mem`'s stores are complete when made.
+    fn write_barrier(&self) {
+        if let Some(f) = &self.fast {
+            f.sync();
+        }
+    }
+
     /// Writes the table under the sequence lock: `seq - 1` (odd), the
     /// other fields, then `seq` (even), with a barrier (`dmb`) after each
-    /// step, as the ABI asks.
+    /// step, as the ABI asks; the write-combined stores drained first
+    /// ([`Self::write_barrier`]).
     fn write_locked(&self, d: &Descriptor) {
+        self.write_barrier();
         let w = d.pack();
         let seq = abi::OFF_SEQ / 4;
         self.desc
@@ -371,6 +398,20 @@ impl Probe {
     pub fn output_measured(&self) -> bool {
         self.status.out_w > 0 && self.status.out_h > 0
     }
+
+    /// The plan to map the rasterizer's memory write-combined through `fb`
+    /// (`/dev/fb0`, see [`fast`]): only once a process, when this core has
+    /// the rasterizer.
+    pub fn fast_plan(&self, fb: &Path) -> Option<FastPlan> {
+        #[cfg(feature = "perf-stats")]
+        if std::env::var("MISTERSTATION_PERF_FAST").as_deref() == Ok("off") {
+            return None;
+        }
+        if !raster::has_rasterizer(&self.mem) {
+            return None;
+        }
+        fast::plan(&self.mem.file, fb, raster::ARENA_ADDR, raster::ARENA_LEN)
+    }
 }
 
 impl Compositor {
@@ -380,7 +421,8 @@ impl Compositor {
         Probe::detect(dev_mem, sleep).map(|p| Self::new(p.mem, fb, p.status))
     }
 
-    fn new(mem: Mem, fb: (u32, u32), status: Status) -> Self {
+    fn new(mut mem: Mem, fb: (u32, u32), status: Status) -> Self {
+        mem.fast = fast::current();
         let seq = mem.desc_word(abi::OFF_SEQ);
         let want = Descriptor {
             flags: abi::FLAG_ENABLE,

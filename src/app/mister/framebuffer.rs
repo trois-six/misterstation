@@ -1007,6 +1007,24 @@ impl FbOwner {
             stride: geometry.stride,
         };
         self.main_mode = core.is_some().then_some(main_mode);
+        // the rasterizer's memory mapped write-combined, once a process
+        // (`compositor::fast`): Main's mode with a stride reaching it while
+        // the window is mapped, under the console's rules of the two pages
+        if let Some(plan) = core.as_ref().and_then(|p| p.fast_plan(&self.cfg.device))
+            && let Some(stride) = plan.stride(main_mode.height, main_mode.stride)
+        {
+            let wide = FbMode {
+                stride,
+                ..main_mode
+            };
+            self.hold.with_mode(
+                &self.mode_io(),
+                &self.cfg.pages_marker,
+                main_mode,
+                wide,
+                || plan.map(),
+            );
+        }
         let two_pages = core
             .as_ref()
             .is_some_and(super::compositor::Probe::output_measured)

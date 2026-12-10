@@ -127,6 +127,10 @@ const MINOR_AFFINE: u32 = 1;
 const ALIGN: u32 = 64;
 /// At most this much of the textures, whatever `MaxVRAM` says.
 const TEX_MAX: u32 = 128 << 20;
+/// The rasterizer's whole memory at its largest: the write-combined window
+/// (`super::fast`) maps this much, whatever `MaxVRAM` says.
+pub(super) const ARENA_LEN: usize = (TEX_OFF + TEX_MAX) as usize;
+const _: () = assert!(ARENA_ADDR as usize + ARENA_LEN <= 0x4000_0000);
 /// Bytes uploaded in a frame past its first texture (about 160 ms at the
 /// 98 MB/s of `/dev/mem`: a motion's first frames upload what it shows,
 /// the next ones are the core's).
@@ -285,8 +289,22 @@ fn status_word(c: &Compositor, off: usize) -> u32 {
     c.mem.desc.read_u32_volatile(RS_OFF + off)
 }
 
-/// Writes the control block (`words`, the sequence last, after a barrier).
+/// Whether the core's rasterizer status says ABI 1.8 or later (one
+/// `/dev/mem` read each of its magic and version), before the compositor
+/// exists: whether the write-combined window is worth mapping.
+pub(super) fn has_rasterizer(mem: &super::Mem) -> bool {
+    mem.desc.read_u32_volatile(RS_OFF) == RS_MAGIC
+        && abi::has_minor(
+            mem.desc.read_u32_volatile(RS_OFF + RS_VERSION),
+            MINOR_RASTER,
+        )
+}
+
+/// Writes the control block (`words`, the sequence last, after a barrier),
+/// the lists and textures written before it drained first
+/// (`Mem::write_barrier`: they may be write-combined).
 fn kick(c: &Compositor, words: &[u32; RC_WORDS]) {
+    c.mem.write_barrier();
     for (i, &w) in words.iter().enumerate().skip(1) {
         c.mem.desc.write_u32_volatile(RC_OFF + 4 * i, w);
     }
@@ -1751,6 +1769,54 @@ mod tests {
             AheadEnd::Done
         );
         assert!(lock(&c.state).raster.textures.is_empty());
+    }
+
+    /// With the write-combined window (`super::super::fast`), the uploads
+    /// go through it, not through `/dev/mem`, and every doorbell drains the
+    /// stores first (the PL310's cache sync written).
+    #[test]
+    fn the_write_combined_window_takes_the_uploads() {
+        use std::os::unix::fs::FileExt;
+        // (`MAIN_WAITS` and `AHEAD` are the process's)
+        let _lock = crate::core::test_lock::lock();
+        let len = (TEX_OFF + 16 * ALIGN) as usize;
+        let wc = tempfile::tempfile().unwrap();
+        wc.set_len(len as u64).unwrap();
+        let l2 = tempfile::tempfile().unwrap();
+        l2.set_len(4096).unwrap();
+        l2.write_all_at(&[0xFF; 4], 0x730).unwrap();
+        let map = DeviceMap::map(&wc, len, 0, true).unwrap();
+        super::super::fast::set_for_test(Some(super::super::fast::FastMap::for_test(
+            ARENA_ADDR, map, &l2,
+        )));
+        let (_f, mut file, c) = with_rasterizer(16 * ALIGN);
+        super::super::fast::set_for_test(None);
+        let d = decode();
+        assert_eq!(
+            write_ahead(&c, &job(&d), &mut [0; 5], &|| false),
+            AheadEnd::Done
+        );
+        let offset = lock(&c.state).raster.textures[0].offset;
+        let mut bytes = [0u8; 48];
+        wc.read_exact_at(&mut bytes, u64::from(offset)).unwrap();
+        let words: Vec<u32> = bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|w| u32::from_ne_bytes(*w))
+            .collect();
+        assert_eq!(words, d.texels);
+        // not through `/dev/mem`
+        assert!(
+            super::super::tests::get(&mut file, ARENA_ADDR + offset, 12)
+                .iter()
+                .all(|&w| w == 0)
+        );
+        // the doorbell drains the window first
+        kick(&c, &[0; RC_WORDS]);
+        let mut sync = [0u8; 4];
+        l2.read_exact_at(&mut sync, 0x730).unwrap();
+        assert_eq!(sync, [0; 4]);
     }
 
     #[test]
