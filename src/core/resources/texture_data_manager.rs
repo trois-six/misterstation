@@ -29,7 +29,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 
-use super::texture_data::{LoadStatus, TextureData, TextureDataShared, svg_cache};
+use super::texture_data::{self, LoadStatus, TextureData, TextureDataShared, svg_cache};
 use super::texture_resource;
 use crate::core::settings;
 
@@ -141,6 +141,9 @@ impl TextureLoader {
             // process
             while let Some(data) = texture_data {
                 load_guarded(&data, TextureDataShared::load);
+                // Not in ES: a large picture made resident ahead in MiSTer's
+                // menu core (its rasterizer only)
+                texture_data::upload_ahead(&data);
                 // Not in ES: the main loop draws the image now, even when
                 // it waits for events (power saver modes); with Batocera's
                 // `AsyncImages` most images load here. One atomic swap

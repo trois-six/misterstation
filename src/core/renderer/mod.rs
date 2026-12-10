@@ -398,6 +398,12 @@ impl ArgbTexels {
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
     }
+
+    /// The texels, rows top first, as [`Texture::pixels`] will hold them.
+    #[must_use]
+    pub fn texels(&self) -> &[u32] {
+        &self.pixels
+    }
 }
 
 impl Texture {

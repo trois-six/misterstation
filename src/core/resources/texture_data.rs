@@ -20,6 +20,7 @@
 use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use crate::app::mister::compositor;
 use crate::core::image_io::{self, MaxSizeInfo};
 use crate::core::math;
 use crate::core::renderer::{self, ArgbTexels, TextureRef, TextureType};
@@ -159,6 +160,18 @@ impl Inner {
 }
 
 impl Inner {
+    /// MiSTer's menu core: the pixels are a file's decode kept whole (not
+    /// reduced, not rescaled, not an SVG's raster), which a texture made
+    /// from them is named by (`Texture::source`).
+    #[allow(clippy::cast_precision_loss)] // (image sizes)
+    fn whole_file(&self) -> bool {
+        self.reloadable
+            && self.reduction == 0
+            && !self.scalable
+            && (self.width as f32 - self.source_width).abs() < 0.5
+            && (self.height as f32 - self.source_height).abs() < 0.5
+    }
+
     /// The size of the pixels held (the image's, reduced).
     fn stored_size(&self) -> (usize, usize) {
         (
@@ -570,6 +583,62 @@ impl TextureDataShared {
     }
 }
 
+/// Not in ES (MiSTer's menu core, its rasterizer): the texture loader's
+/// decode of a file, kept whole, held as the renderer's texels until a
+/// frame makes its texture, is made resident in the core's memory ahead,
+/// beside the frames (`mister::compositor::upload_ahead`).
+impl compositor::AheadTexels for TextureDataShared {
+    fn whole(&self) -> Option<(u64, u32, u32, u64)> {
+        let inner = self.lock();
+        let Some(RamPixels::Texels(texels)) = &inner.data_rgba else {
+            return None;
+        };
+        let (width, height) = texels.size();
+        (inner.whole_file() && (width as usize, height as usize) == inner.stored_size()).then(
+            || {
+                (
+                    renderer::picture_source(&inner.path),
+                    width,
+                    height,
+                    inner.ram_generation,
+                )
+            },
+        )
+    }
+
+    fn read(&self, generation: u64, at: usize, out: &mut [u32]) -> bool {
+        let inner = self.lock();
+        let Some(RamPixels::Texels(texels)) = &inner.data_rgba else {
+            return false;
+        };
+        let Some(src) = texels.texels().get(at..at + out.len()) else {
+            return false;
+        };
+        if inner.ram_generation != generation {
+            return false;
+        }
+        out.copy_from_slice(src);
+        true
+    }
+}
+
+/// After the texture loader's decode of `data` (its thread): a file's
+/// decode kept whole, of [`compositor::AHEAD_MIN_BYTES`] or more, is made
+/// resident in MiSTer's menu core's memory ahead when its rasterizer draws
+/// the motions (see [`compositor::upload_ahead`]); one atomic load
+/// otherwise.
+pub fn upload_ahead(data: &Arc<TextureDataShared>) {
+    if !compositor::uploads_ahead() {
+        return;
+    }
+    let big = compositor::AheadTexels::whole(&**data)
+        .is_some_and(|(_, w, h, _)| (w as usize) * (h as usize) * 4 >= compositor::AHEAD_MIN_BYTES);
+    if big {
+        let data: std::sync::Weak<TextureDataShared> = Arc::downgrade(data);
+        compositor::upload_ahead(data);
+    }
+}
+
 /// `class TextureData`.
 #[derive(Debug)]
 pub struct TextureData {
@@ -707,15 +776,9 @@ impl TextureData {
         // the footprint of a reduced texture is computed from the image's
         // size (see `reduce`)
         texture.set_reduction(inner.width as u32, inner.height as u32, inner.reduction);
-        // MiSTer's menu core: a file's decode kept whole (not reduced, not
-        // rescaled, not an SVG's raster) is named by its path, the key of
-        // the pictures uploaded ahead from the files
-        #[allow(clippy::cast_precision_loss)] // (image sizes)
-        let whole = inner.reduction == 0
-            && !inner.scalable
-            && (inner.width as f32 - inner.source_width).abs() < 0.5
-            && (inner.height as f32 - inner.source_height).abs() < 0.5;
-        if inner.reloadable && whole {
+        // MiSTer's menu core: a file's decode kept whole is named by its
+        // path, the key of the pictures uploaded ahead from the files
+        if inner.whole_file() {
             texture.set_source(renderer::picture_source(&inner.path));
         }
         // A file's image is read again after an unload: a GPU backend
@@ -1442,6 +1505,45 @@ mod tests {
         t.init_from_path(path.to_str().unwrap());
         assert_eq!((t.width(), t.height()), (1, 1));
         assert_eq!(t.load_status(), LoadStatus::Loaded);
+    }
+
+    #[test]
+    fn a_file_s_whole_decode_is_offered_ahead_until_made_a_texture() {
+        use compositor::AheadTexels as _;
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.png");
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_fn(4, 3, |x, y| {
+            let channel = |v: u32| u8::try_from(v).unwrap();
+            image::Rgba([channel(x * 50), channel(y * 80), 7, 255])
+        })
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+        std::fs::write(&path, png.into_inner()).unwrap();
+        let t = TextureData::new(false);
+        t.init_from_path(path.to_str().unwrap());
+        assert!(t.load());
+        let source = renderer::picture_source(path.to_str().unwrap());
+        let (s, w, h, generation) = t.shared.whole().unwrap();
+        assert_eq!((s, w, h), (source, 4, 3));
+        let mut read = [0u32; 12];
+        assert!(t.shared.read(generation, 0, &mut read[..5]));
+        assert!(t.shared.read(generation, 5, &mut read[5..]));
+        assert!(!t.shared.read(generation + 1, 0, &mut read[..1]));
+        assert!(!t.shared.read(generation, 10, &mut [0; 3]));
+        // the texels made ahead are the texture's, which is named by the file
+        assert!(t.upload_and_bind());
+        let texture = t.texture().unwrap();
+        assert_eq!(texture.source(), source);
+        assert_eq!(texels_of(&texture), read);
+        // then no longer offered
+        assert!(t.shared.whole().is_none());
+        assert!(!t.shared.read(generation, 0, &mut read[..1]));
+        // pixels given in memory have no file
+        let t = TextureData::new(false);
+        assert!(t.init_from_rgba_vec(vec![255; 4 * 12], 4, 3));
+        assert!(t.shared.whole().is_none());
     }
 
     fn png_1x1() -> Vec<u8> {

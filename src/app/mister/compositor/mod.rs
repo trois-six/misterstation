@@ -56,7 +56,8 @@ pub use picture::{
     show_pair,
 };
 pub use raster::{
-    raster_finish, raster_lookup, raster_ready, raster_start, raster_texture, raster_turned,
+    AHEAD_MIN_BYTES, AheadTexels, raster_finish, raster_lookup, raster_ready, raster_start,
+    raster_texture, raster_turned, upload_ahead, uploads_ahead,
 };
 pub use sprite::{
     SpriteWindow, drop_sprite_source, show_sprites, sprite_source_held, sprite_window,

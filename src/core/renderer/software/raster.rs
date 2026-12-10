@@ -516,11 +516,19 @@ fn resident(
     let (Ok(width), Ok(height)) = (u32::try_from(s.w), u32::try_from(s.h)) else {
         return Err(Refusal::Range);
     };
+    let level = level_of(tex, s)?;
+    // (a file's texels: the texture's own, RGBA; 0 once they changed)
+    let source = if level.is_none() && matches!(s.texels, Texels::Rgba(_)) {
+        tex.source()
+    } else {
+        0
+    };
     let key = RasterKey {
         id: tex.id(),
         version: tex.version(),
         width,
         height,
+        source,
     };
     if let Some(deferred) = deferred {
         if let Some(t) = surface.raster_lookup(key) {
@@ -528,7 +536,7 @@ fn resident(
         }
         deferred.push(Deferred {
             tex: TextureRef::clone(tex),
-            level: level_of(tex, s)?,
+            level,
             key,
             quads: (0, 0),
         });
@@ -616,6 +624,7 @@ fn gradient(quad: &Quad, textured: bool, surface: &mut dyn Surface) -> Result<Ra
         version: 0,
         width,
         height,
+        source: 0,
     };
     let texture = match surface.raster_lookup(key) {
         Some(t) => t,
@@ -712,6 +721,8 @@ fn repeated(
         version: tex.version(),
         width: w,
         height: h,
+        // (the periods laid out: not the file's texels)
+        source: 0,
     };
     if (w, h) != (s.w.unsigned_abs(), s.h.unsigned_abs())
         && let Some(t) = surface.raster_lookup(key)
@@ -1142,6 +1153,37 @@ mod tests {
         );
         // nothing held past the frame (the list's two commands and this)
         assert_eq!(Rc::strong_count(&plain), 3);
+    }
+
+    #[test]
+    fn a_file_s_own_texels_are_named_by_the_file_its_levels_are_not() {
+        let _lock = crate::core::test_lock::lock();
+        let file = texture(16, 8, false);
+        file.set_source(42);
+        let minified = Texture::new(
+            TextureType::Rgba,
+            true,
+            false,
+            64,
+            64,
+            Some(&[0x80u8; 64 * 64 * 4]),
+        );
+        minified.set_source(43);
+        drop(minified.mip_for(4.0));
+        let mut s = Keeping::default();
+        let (mut quads, mut rows) = (Vec::new(), Vec::new());
+        let list = DisplayList::from_cmds(&[
+            cmd(0.0, 0.0, 16.0, 8.0, 0xFFFF_FFFF, Some(&file)),
+            cmd(40.0, 20.0, 16.0, 16.0, 0xFFFF_FF80, Some(&minified)),
+        ]);
+        assert_eq!(
+            translate(&list, 64, 48, &mut s, (&mut quads, &mut rows), false),
+            Ok(())
+        );
+        let source = |id| s.uploads.iter().find(|k| k.id == id).map(|k| k.source);
+        assert_eq!(source(file.id()), Some(42));
+        // (a level: other texels than the file's)
+        assert_eq!(source(minified.id()), Some(0));
     }
 
     #[test]
