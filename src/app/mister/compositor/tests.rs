@@ -532,7 +532,7 @@ fn a_half_size_layout_inside_a_margin_flips_through_the_table() {
     release();
 }
 
-fn with_pages(path: &Path, file: &mut File) -> UiPages {
+pub(super) fn with_pages(path: &Path, file: &mut File) -> UiPages {
     put(file, abi::DESC_ADDR, &[0, 0, 7]);
     put(file, abi::STAT_ADDR, &status(100, 0));
     let c = detect(path, file, true).expect("detected");

@@ -9,7 +9,11 @@
 //!   area of the rasterizer's own memory) must come back done within
 //!   20 ms: the official menu, the 1.6 core and a stale status left in DDR
 //!   by an earlier core never answer. Decided once per compositor (a core
-//!   loaded since makes a new one).
+//!   loaded since makes a new one), except after a frame the core did not
+//!   answer within [`DRAW_TIMEOUT`]: the frames are then the CPU's and the
+//!   rasterizer is probed again [`RETRY_FIRST`] later, then at doubling
+//!   intervals up to [`RETRY_MAX`], until it answers (a safety net: a core
+//!   that hangs is a bug of the core).
 //! * **Textures** ([`raster_texture`]): the levels the frames sample, in
 //!   the cores' DDR3 from [`ARENA_ADDR`] (`0x36000000`, after the picture
 //!   layers' slots) (free while the menu core runs;
@@ -128,6 +132,12 @@ const FRAME_UPLOAD: u32 = 16 << 20;
 const DRAW_TIMEOUT: Duration = Duration::from_millis(250);
 /// How long the probe's empty frame may take.
 const PROBE_TIMEOUT: Duration = Duration::from_millis(20);
+/// After a frame the core did not answer, how long before it is probed
+/// again ([`raster_ready`]), doubled after each probe it does not answer,
+/// up to [`RETRY_MAX`] (a probe costs the motion frame that asks at most
+/// [`PROBE_TIMEOUT`]).
+const RETRY_FIRST: Duration = Duration::from_secs(1);
+const RETRY_MAX: Duration = Duration::from_secs(60);
 
 const _: () =
     assert!(super::sprite::SPRITES_ADDR + super::sprite::ARENA_BYTES + 0x1_0000 <= ARENA_ADDR);
@@ -151,8 +161,12 @@ struct Resident {
 /// The rasterizer's part of the compositor's state.
 #[derive(Default)]
 pub(super) struct RasterState {
-    /// The core's rasterizer answered (`None`: not asked yet).
+    /// The core's rasterizer answered (`None`: not asked yet, or asked
+    /// again once [`RasterState::lost`] allows).
     ready: Option<bool>,
+    /// The rasterizer stopped answering: when, and how long before it is
+    /// probed again (the frames are the CPU's meanwhile).
+    lost: Option<(Instant, Duration)>,
     /// The last sequence written.
     seq: u32,
     /// The list the next frame goes to.
@@ -477,7 +491,14 @@ pub fn raster_ready() -> bool {
         }
         return r;
     }
+    if st.raster.lost.is_some_and(|(at, wait)| at.elapsed() < wait) {
+        return false;
+    }
     let ok = probe(&c, &mut st);
+    if ok {
+        st.raster.frame += 1;
+        st.raster.uploaded = 0;
+    }
     drop(st);
     if ok {
         lock(&AHEAD).comp = Some(Arc::downgrade(&c));
@@ -540,6 +561,17 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
     st.raster.seq = seq;
     st.raster.ready = Some(ok);
     st.raster.turned = version >> 16 == abi::MAJOR_NO_SPRITES && version & 0xFFFF >= MINOR_AFFINE;
+    if let Some((_, wait)) = st.raster.lost {
+        // asked again after a frame it did not answer
+        if ok {
+            log::info!("MiSTer compositor: the rasterizer answers again, frames back to it");
+            st.raster.lost = None;
+        } else {
+            st.raster.ready = None;
+            st.raster.lost = Some((Instant::now(), (wait * 2).min(RETRY_MAX)));
+        }
+        return ok;
+    }
     if !ok {
         log::info!("MiSTer compositor: the rasterizer did not answer its probe");
     }
@@ -742,7 +774,8 @@ pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> Option<bool> {
 
 /// Waits for the frame [`raster_start`] gave the core: `Some(true)` once
 /// it is drawn, `Some(false)` when the core refused it or did not answer
-/// (the rasterizer is then given up), `None` when no frame was pending.
+/// (the frames are then the CPU's until the core answers a probe again,
+/// [`raster_ready`]), `None` when no frame was pending.
 /// The compositor's state is not held while the core draws.
 #[must_use]
 pub fn raster_finish() -> Option<bool> {
@@ -753,8 +786,12 @@ pub fn raster_finish() -> Option<bool> {
     let rs = &mut st.raster;
     let pending = rs.pending.take()?;
     let Some(state) = state else {
-        log::warn!("MiSTer compositor: the rasterizer did not answer, frames back to the CPU");
-        rs.ready = Some(false);
+        // (probed again later: a core that recovers takes the frames back)
+        log::warn!(
+            "MiSTer compositor: the rasterizer did not answer, frames back to the CPU until it answers a probe"
+        );
+        rs.ready = None;
+        rs.lost = Some((Instant::now(), RETRY_FIRST));
         return Some(false);
     };
     #[cfg(feature = "perf-stats")]
@@ -1414,6 +1451,82 @@ mod tests {
         assert_eq!(c[7], 0x1000);
         assert_eq!(c[8], 0xFF00_0000);
         assert_eq!(c[15], 0x5254_534D);
+    }
+
+    #[test]
+    fn a_rasterizer_that_stops_answering_is_probed_again() {
+        use super::super::tests::{dev_mem, put, status, with_pages};
+        use std::sync::Arc;
+        use std::sync::atomic::AtomicBool;
+        let _lock = crate::core::test_lock::lock();
+        let (tmp, mut file) = dev_mem();
+        file.set_len(u64::from(ARENA_ADDR + TEX_OFF + TEX_MAX))
+            .unwrap();
+        let pages = with_pages(tmp.path(), &mut file);
+        assert!(super::super::use_pages(pages));
+        // the core's DDR3 clear done, its rasterizer's status block
+        let mut s = status(100, 0);
+        s[abi::S_STATE / 4] |= abi::ST_DDR3_CLEARED;
+        put(&mut file, abi::STAT_ADDR, &s);
+        put(
+            &mut file,
+            abi::DESC_ADDR + RS_OFF as u32,
+            &[RS_MAGIC, abi::MAJOR_NO_SPRITES << 16 | 2, 5, 0],
+        );
+        // a core answering each new sequence while `answer` is set
+        let answer = Arc::new(AtomicBool::new(true));
+        let stop = Arc::new(AtomicBool::new(false));
+        let core = {
+            let (answer, stop) = (answer.clone(), stop.clone());
+            let mut file = file.try_clone().unwrap();
+            std::thread::spawn(move || {
+                use super::super::tests::get;
+                while !stop.load(Ordering::Relaxed) {
+                    let seq = get(&mut file, abi::DESC_ADDR + RC_OFF as u32, 1)[0];
+                    if answer.load(Ordering::Relaxed) && seq != 0 {
+                        put(
+                            &mut file,
+                            abi::DESC_ADDR + (RS_OFF + RS_SEQ) as u32,
+                            &[seq, 0],
+                        );
+                    }
+                    std::thread::sleep(Duration::from_micros(200));
+                }
+            })
+        };
+        assert!(raster_ready(), "probed: the rasterizer answers");
+        let frame = RasterFrame {
+            rows: &[],
+            width: 960,
+            height: 540,
+            clear: 0xFF00_0000,
+            quads: &[],
+        };
+        // a frame it does not answer: the CPU's frames, no probe meanwhile
+        answer.store(false, Ordering::Relaxed);
+        assert!(raster_start(&frame, 1).is_some());
+        assert_eq!(raster_finish(), Some(false));
+        assert!(!raster_ready());
+        let c = current().unwrap();
+        let since = |d: Duration| Instant::now().checked_sub(d).unwrap();
+        // asked again once the wait is over: still silent, the wait doubles
+        lock(&c.state).raster.lost = Some((since(RETRY_FIRST), RETRY_FIRST));
+        assert!(!raster_ready());
+        assert_eq!(
+            lock(&c.state).raster.lost.map(|(_, w)| w),
+            Some(RETRY_FIRST * 2)
+        );
+        assert!(!raster_ready(), "not asked again before the doubled wait");
+        // it answers again: the frames are its own
+        answer.store(true, Ordering::Relaxed);
+        lock(&c.state).raster.lost = Some((since(RETRY_FIRST * 2), RETRY_FIRST * 2));
+        assert!(raster_ready());
+        assert!(lock(&c.state).raster.lost.is_none());
+        assert!(raster_start(&frame, 1).is_some());
+        assert_eq!(raster_finish(), Some(true));
+        stop.store(true, Ordering::Relaxed);
+        core.join().unwrap();
+        super::super::release();
     }
 
     #[test]
