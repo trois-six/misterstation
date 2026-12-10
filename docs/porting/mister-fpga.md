@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T12:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -1451,7 +1451,39 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   upload the rest). Alpha atlases become white texels of their alpha.
   No texture is written while the core draws a frame (P5: the uncached
   writes beside its reads made the scanout miss lines), and none the
-  frame in flight or the one before it read is let go.
+  frame in flight or the one before it read is let go. A file's texels
+  kept whole are found by the file (`RasterKey::source`, the texture's
+  `source` for its own texels, not a mip level) whatever texture holds
+  them: a texture made again after `MaxVRAM` let the first go is not
+  written again.
+* **Uploads ahead** (`upload_ahead`, `write_ahead_jobs`): the texture
+  loader's decode of a file kept whole, of 1 MiB or more
+  (`AHEAD_MIN_BYTES`: the pictures of the systems a carousel preloads
+  around the selected one, Batocera's `preloadExtraNeighbours`), is
+  written into the core's memory by the loader's own thread once it has
+  nothing to decode (no thread of its own: the writes, which keep a core
+  busy, take the time a decode would, never a third core's worth beside
+  the frames and the decodes; at most 8 decodes waiting, held weakly;
+  when the rasterizer first answers, the decodes held as texels then,
+  decoded before that first motion, are handed over too and the loader
+  woken: `TextureDataManager::upload_held_ahead`),
+  32 KiB at a time, each while the core draws no frame and no frame
+  waits for the state (the compositor's state held meanwhile: no frame
+  starts during a chunk, and a frame waits for one chunk at most; the
+  loader looks again every millisecond, and gives a decode up after 3 s
+  of the core drawing without a pause). A decode to make stops it: the
+  decode being written is taken up again where it stopped, next time. A
+  place not all written is not drawn, and not let go while it is being
+  written; a frame that needs the texture first writes the rest itself
+  (the same texels, from its texture), and a decode made into a texture
+  or released meanwhile is left there for the frame that draws it (let
+  go as any texture otherwise). Nothing before a rasterizer answered
+  (one atomic load per decode). `perf-stats` builds:
+  `MISTERSTATION_PERF_OFF=ahead` turns it off. On the board
+  (carbon-batocera's held carousel, 2026-12-10, three interleaved pairs):
+  the frames that write a picture 3.7 -> 2.0 a hold, the worst
+  rasterized frame 161-583 -> 172-198 ms, the
+  [motion frame study's fifth round](../research/main-thread-motion-frame.md).
 * **Drawing** (`raster_start`, `raster_finish`, P5): the quads into one
   of two command lists, the control block with a new sequence, into the
   page the core does not show (`HalfPages::page_for_drawn`); the frame

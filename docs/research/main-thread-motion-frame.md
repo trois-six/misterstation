@@ -1,8 +1,8 @@
 ---
 type: Research Report
 title: "The main thread's motion frame on the DE10-Nano"
-description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
-tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video]
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
+tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads]
 status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:00:00Z }
 sources:
@@ -13,6 +13,7 @@ sources:
   - { id: resources, resource: ../porting/core-resources.md, title: "Core resources porting notes: a decoded image's texels made on the loader thread" }
   - { id: video, resource: ../porting/core-video.md, title: "Video porting notes: half-size motion frames (MiSTer)" }
   - { id: theme, resource: "Hypermax-Plus-PixN's Menu-01.xml (the board's sweep copy, read only)", title: "Hypermax-Plus-PixN: the system view's backgroundvideo" }
+  - { id: runs4, resource: "board campaign notes of 2026-12-10 (not published: runs cb-probe1, cb-probe2, cb-c, cb-d, cb-e, cb-f on the DE10-Nano; MiSTerStation's branch cb-uploads, the menu core misterstation-menu-tight.rbf)", title: "The pictures' uploads ahead: board runs" }
 ---
 
 # The main thread's motion frame on the DE10-Nano
@@ -306,6 +307,117 @@ idle view[^runs]:
 * **RSS**: VmHWM 176 to 183 MB in both; the idle view's RSS about 2 MB
   lower (the smaller texture and pictures).
 
+## Fifth round: the pictures' uploads at the carousel's steps
+
+**What a step costs now** (carbon-batocera at 1920x1080, the 2.2 core
+with the underrun fix, main `bf03d455`; probes logging each texture
+written into the core's memory, the core's time per frame and each
+texture made by `uploadAndBind`)[^runs4]:
+
+* **The core draws a frame in 14 to 15 ms** (its busy clocks, p50 and
+  p90): below a refresh. Between the steps the held carousel's frames
+  come every 15 to 17 ms when the pacer lets them (33 to 50 ms after a
+  slow step, see "Left"); the half-size copy of `backfade.png` (8.3 MB read
+  bilinear each frame) would make the core's frames shorter, but not
+  the frame rate: not the lever here.
+* **Making a texture costs nothing now** (no `uploadAndBind` above 1 ms
+  in the held carousel): the texels made on the loader thread
+  (`1fab3fbd`) took that part of the steps away.
+* **The steps are the uploads**: the sweep home's systems' pictures
+  are 1280x720 JPEGs (3.7 MB of texels; drawn 1920x1080, a half-size
+  frame reads them at 1.33 texels a pixel: no half-size copy), written
+  through `/dev/mem` at 40 to 75 MB/s in the frame that first draws
+  them: 48 to 97 ms each, after the wait for the core's frame. With the
+  logos' and texts' small textures, a step's frame takes 110 to 200 ms
+  (`upload` 70 to 160 ms).
+* **Writing beside the core's drawing still loses lines** (the uploads
+  while the core draws, `MISTERSTATION_PERF_OFF=idle`, one run): 3
+  underrun lines, all of layer 2 (the cross-fade's picture) late under
+  the rasterizer while a texture was written; the control none. The
+  uploads must stay in the core's pauses.
+* Not the uploads: a motion's first frame and the frame that ends it are
+  drawn at 1080p by the CPU (P1080-6's rule: a first frame stays
+  1080p), 180 to 870 ms each, the largest frames of a hold. A held
+  carousel's motion ends wherever the carousel rests between two of the
+  key's repeats for `CALM` frames (3 frames below a quarter of the
+  screen: 50 ms at 60 frames a second, 150 ms at 20), so the faster the
+  frames, the more often a hold pays a 1080p end and a 1080p first
+  frame: 0 to 4 more in a run, in either binary, which sets a run's mean
+  frame rate more than anything else here.
+
+**Kept: the pictures made resident ahead.** Batocera's carousel
+preloads the pictures of the two systems on each side of the selected
+one (`preloadExtraNeighbours`): the loader thread decodes them a step or
+two before they are drawn. Now, on a core whose rasterizer draws the
+motions, each such decode (a file kept whole, 1 MiB of texels or more)
+is written into the core's memory by the loader's thread once it has
+nothing to decode, 32 KiB at a time, only while the core draws no frame
+and no frame waits for the compositor's state (the state held for each
+chunk: no frame starts meanwhile; the half-size page's underrun rule
+kept), and the frame that draws it finds it by its file
+(`RasterKey::source`: the texture's file, unchanged and whole). A frame
+that needs it before it is all written writes the rest; a load queued
+stops the writes, taken up again where they stopped. The pictures
+decoded before the first motion (when the rasterizer answers, at the
+first motion frame) are handed over then. Nothing is copied
+in RAM (the texels are read under the texture's lock), nothing is kept
+alive by it, no thread is added; free without that core (one atomic
+load per decode).
+
+**Tried first: a thread of its own** (`raster-ahead`, started by a
+decode). It wrote the pictures as well (1.7 picture frames a hold
+against the control's 3.5), but its uncached writes keep a core busy for
+their whole length: beside the main thread and the loader's decodes, a
+third busy thread on the two cores (the process at 91 % of a core in one
+held carousel against 50 to 63 %); and a mutex is not fair: the thread
+took the state again right after each chunk, when the main thread wanted
+it to start the next frame. Now the loader's own thread writes them, in
+the time a decode would take, and the main thread's calls count
+themselves while they wait for the state (`MAIN_WAITS`): no chunk is
+written meanwhile, a frame waits for one chunk at most. Its first
+version also missed the pictures decoded before the first motion (the
+rasterizer answers at the first motion frame): they are handed over
+when it answers.
+
+**The board** (carbon-batocera, the held carousel's 2.4 s; a "picture
+frame" is a rasterized frame whose `upload` step took 40 ms or more, a
+1280x720 picture taking 48 ms or more; the control is main `bf03d455`,
+the candidate the branch's tip, three interleaved pairs and the
+candidate once with `MISTERSTATION_PERF_OFF=ahead`, the same session;
+four more control runs of the day for the spread)[^runs4]:
+
+| Runs | fps of the hold (mean) | picture frames a hold | their mean, max | uploads a hold | CPU 1080p frames a hold | VmHWM |
+|---|---|---|---|---|---|---|
+| control (3) | 11.5, 15.8, 22.0 (16.4) | 3.7 | 190, 583 ms | 736 ms | 1, 3, 1 | 96.3 MB |
+| control, earlier the same day (4) | 23.1, 31.4, 17.0, 20.6 (23.0) | 3.5 | 173, 272 ms | 720 ms | 1, 0, 1, 1 | 96.1 MB |
+| uploads ahead (3) | 18.2, 21.5, 27.5 (22.4) | 2.0 | 151, 198 ms | 542 ms | 1, 1, 1 | 96.8 MB |
+| the same binary, `ahead` off (1) | 19.6 | 4.0 | 161, 182 ms | 722 ms | 1 | 96.4 MB |
+
+* **The steps lose their picture**: of the candidate's two picture
+  frames a hold, one is the session's first rasterized frame (every
+  texture the view draws written at once: 83 to 122 ms of `upload`,
+  the control's 75 to 437 ms); then one step a hold still writes a
+  picture (85 to 151 ms of `upload`: a decode that came too late) where
+  the control's holds have two or three (58 to 158 ms each), and the
+  other steps take 12 to 25 ms of `upload` (the logos' and the texts'
+  small textures). The worst rasterized frame of a hold: 172 to 198 ms
+  against 161 to 583 ms.
+* **The frame rate** follows the 1080p frames of the motions' ends more
+  than the steps (above): the candidate's mean is within the day's
+  spread of the control (11.5 to 31.4 fps a run).
+* **Underruns**: 1 line in one candidate run (layer 2 late, no CPU write
+  around it), 0 to 6 lines in the control's runs: no worse.
+* **Memory**: `VmHWM` 96.2 to 97.8 MB against 95.7 to 96.4 MB: nothing is
+  kept in RAM by it (the chunk's 32 KiB on the loader's thread); the
+  core's memory holds the pictures within `MaxVRAM`, as before.
+* **The other themes** (one run each, against the control's runs of
+  the morning): carbon 52.1 -> 57.7 fps (its tiled backgrounds: no
+  picture written ahead), art-book-next 23.9 -> 23.7 (its arts are
+  rescaled at load, Batocera's: not a file's whole decode, none written
+  ahead), knulli 24.3 -> 25.5 (its motions mostly the CPU's): unchanged;
+  no underrun; `VmHWM` 56.9 -> 57.9, 70.8 -> 72.6, 77.5 -> 79.7 MB,
+  sessions hours apart (knulli wrote nothing ahead).
+
 ## Left
 
 * **Hypermax-Plus-PixN's decoder**: about one of the two cores for the
@@ -330,10 +442,24 @@ idle view[^runs]:
   span's ends are tested pixel by pixel with `f32` weights (some ten
   tests a row); an incremental test along the row, exact with the
   reference's, would cut most of them.
-* **carbon-batocera's 8 MB picture uploads** (85 ms at 98 MB/s, in the
-  carousel's steps): a half-size level for the core's half-size frames
-  (the section 12's step 4, which built them inside the motion) made at
-  rest, or on the loader thread with the texels.
+* **The motions' ends in a held carousel** (above): `CALM` counts
+  frames, not time; each end costs a 1080p repaint and the next step a
+  1080p first frame, 180 to 870 ms each on the CPU. The largest frames a
+  hold has now.
+* **The pacer after a slow frame**: after a step the frames often stay
+  on the grid of three refreshes for a while (`present` waiting 30 to 35
+  ms for the page), though the core draws a frame in 14 to 15 ms.
+* **`/dev/mem`'s strongly-ordered writes**: 40 to 75 MB/s for every
+  texture written into the core's memory; a write-combined mapping (a
+  kernel module, or `MiSTer_fb`'s mapping extended) would make them
+  several times faster, ahead or not.
+* **A step's `render`** (15 to 48 ms): the new system's glowing texts'
+  coverage and SVG logos made on the main thread.
+* **A half-size level for the core** (the 1080p pictures read at two
+  texels a pixel, the section 12's step 4) is not the lever on
+  carbon-batocera (its core frame is 14 to 15 ms); it would be for the
+  1080p pictures of a theme or a scrape (an 8 MB upload, 2 MB at half
+  size), made on the loader thread with the texels.
 * **The glow's bake for each new alpha** (2.9 ms a frame in
   carbon-batocera's fades): `glow_alpha` walks 8 x `glowSize` ring
   offsets per covered pixel.
@@ -345,3 +471,4 @@ idle view[^runs]:
 [^resources]: Core resources porting notes: a decoded image's texels made on the loader thread
 [^video]: Video porting notes: half-size motion frames (MiSTer)
 [^theme]: Hypermax-Plus-PixN: the system view's backgroundvideo
+[^runs4]: The pictures' uploads ahead: board runs
