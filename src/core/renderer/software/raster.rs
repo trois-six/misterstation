@@ -38,6 +38,11 @@
 //! The main thread's translation then runs beside the core's drawing
 //! instead of waiting for it at the frame's first missing texture.
 //!
+//! **A frame that changes nothing** (a pause of the motion: an animation
+//! skipping a frame, a held direction between two steps) is neither
+//! translated nor drawn: the core's last frame is shown if it is not yet
+//! ([`Surface::raster_shown`], `half`'s `rung_frame`).
+//!
 //! **Free when unused**: one call to the surface per motion frame without
 //! a rasterizer; the quads' vector is kept across frames (no allocation
 //! per frame once it grew).
@@ -760,6 +765,8 @@ mod tests {
         refuse_textures: bool,
         uploads: Vec<RasterKey>,
         frames: Rc<RefCell<Vec<Vec<RasterQuad>>>>,
+        /// `raster_shown` calls.
+        shown: Rc<RefCell<u32>>,
     }
 
     impl Surface for Raster {
@@ -788,6 +795,9 @@ mod tests {
         fn present_half_raster(&mut self, frame: &RasterFrame<'_>, _: HalfPlace) -> bool {
             self.frames.borrow_mut().push(frame.quads.to_vec());
             true
+        }
+        fn raster_shown(&mut self) {
+            *self.shown.borrow_mut() += 1;
         }
     }
 
@@ -1242,5 +1252,48 @@ mod tests {
                 .iter()
                 .all(|f| !f.is_empty() && f.iter().all(|q| q.px1 <= 32 && q.py1 <= 24))
         );
+    }
+
+    /// A frame of the motion that changes nothing (a held direction between
+    /// two steps) has the core draw nothing: its last frame is shown.
+    #[test]
+    fn a_pause_of_the_motion_draws_nothing() {
+        let _lock = crate::core::test_lock::lock();
+        let s = Raster::default();
+        let frames = Rc::clone(&s.frames);
+        let shown = Rc::clone(&s.shown);
+        let mut b = super::super::SoftwareBackend::new(64, 48, Box::new(s));
+        let mut prev = DisplayList::new();
+        let slide = |x: f32| {
+            DisplayList::from_cmds(&[
+                cmd(0.0, 0.0, 64.0, 48.0, 0x2040_60FF, None),
+                cmd(x, 0.0, 64.0, 48.0, 0xC080_40FF, None),
+            ])
+        };
+        for x in 0..4u8 {
+            let list = slide(f32::from(x) * 8.0);
+            crate::core::renderer::Backend::render_list(&mut b, &list, &prev, false);
+            prev = list;
+        }
+        let drawn = frames.borrow().len();
+        assert_eq!(drawn, 3);
+        for _ in 0..10 {
+            crate::core::renderer::hold_motion();
+            let list = slide(24.0);
+            crate::core::renderer::Backend::render_list(&mut b, &list, &prev, false);
+            prev = list;
+            assert_eq!(
+                crate::core::renderer::Backend::last_swap(&b),
+                crate::core::renderer::Swap::Unchanged
+            );
+        }
+        // nothing drawn, the last frame shown (if it is not yet)
+        assert_eq!(frames.borrow().len(), drawn);
+        assert_eq!(*shown.borrow(), 10);
+        assert!(b.half_frames_shown().1);
+        // the next step is drawn
+        let list = slide(32.0);
+        crate::core::renderer::Backend::render_list(&mut b, &list, &prev, false);
+        assert_eq!(frames.borrow().len(), drawn + 1);
     }
 }

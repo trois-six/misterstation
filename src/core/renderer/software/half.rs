@@ -232,6 +232,9 @@ pub(super) struct Motion {
     /// Their turned triangles' rows.
     raster_rows: Vec<crate::core::renderer::raster::RasterRow>,
     raster_frames: (u32, u32),
+    /// The motion's last frame was drawn by the surface's rasterizer: a
+    /// frame that changes nothing after it draws nothing.
+    raster_drawn: bool,
     /// The first reason the rasterizer refused a frame of the motion.
     raster_refusal: Option<super::raster::Refusal>,
     /// Tests: half-size frames presented.
@@ -723,8 +726,24 @@ impl SoftwareBackend {
         // with a rasterizer, the frames of the motion are its own, at half
         // the size both ways; the ladder only for the frames it refuses
         if self.surface.raster_frames() {
+            // a frame that changes nothing (a pause of the motion: an
+            // animation skipping a frame, a held direction between two
+            // steps) draws nothing: the core's last frame is shown, as the
+            // CPU's half-size frames show nothing new
+            if !started
+                && !force
+                && dirty.is_empty()
+                && self.motion.raster_drawn
+                && !self.background_moves()
+            {
+                self.surface.raster_shown();
+                power_saver::wake_in(0);
+                frame_elision::request();
+                return Some(MotionFrame::Half);
+            }
             let src = self.half_source(list, prev);
-            if self.raster_frame(&src) {
+            self.motion.raster_drawn = self.raster_frame(&src);
+            if self.motion.raster_drawn {
                 *dirty = DirtyRects::default();
                 self.motion.drawn = Halved::Both;
                 self.motion.quality.degraded = false;
@@ -735,6 +754,8 @@ impl SoftwareBackend {
             }
             self.motion.raster_frames.1 += 1;
         }
+        // (the frame on display is the CPU's)
+        self.motion.raster_drawn = false;
         let q = &mut self.motion.quality;
         let rung = q.ladder.rung();
         let frame = match rung {

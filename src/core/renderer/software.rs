@@ -223,6 +223,12 @@ pub trait Surface {
         false
     }
 
+    /// The frame the rasterizer drew last ([`present_half_raster`](Self::present_half_raster)),
+    /// shown now if it is not yet: a frame of the motion that changes
+    /// nothing comes next, and draws nothing. Nothing to do without a
+    /// rasterizer, or when its frames are shown as soon as they are drawn.
+    fn raster_shown(&mut self) {}
+
     /// The own time of the last frame presented (from the end of the frame
     /// before it, the wait for the display left out) and the refresh
     /// period, as the frame pacing measured them (MiSTer's menu core,

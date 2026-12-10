@@ -1369,6 +1369,16 @@ mod device {
             self.half.is_some() && self.flip.is_some() && compositor::raster_ready()
         }
 
+        /// The frame given to the core's rasterizer last, if it is not
+        /// shown yet: waited for and shown ([`FbSurface::finish_raster`]),
+        /// as the next motion frame would show it. The frame after the
+        /// pause is not paced against it (P1080-5): the pause is not its
+        /// work, which would count it slow and raise the pace.
+        fn raster_shown(&mut self) {
+            self.finish_raster(true);
+            self.pacer.reset();
+        }
+
         /// The core's AFFINE op ([`compositor::raster_turned`]).
         fn raster_turned(&mut self) -> bool {
             compositor::raster_turned()
