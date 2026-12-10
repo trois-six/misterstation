@@ -1,16 +1,18 @@
 ---
 type: Research Report
 title: "The main thread's motion frame on the DE10-Nano"
-description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
-tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures]
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
+tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
-  - { id: runs, resource: "board campaign notes of 2026-12-08 and 09 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1 on the DE10-Nano; MiSTerStation's branch cpu-frame on raster-p5)", title: "The main thread's motion frames: board runs" }
+  - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
   - { id: perf, resource: ../../src/core/perf_stats.rs, title: "The frame log (perf-stats): the main thread's steps (Phase)" }
   - { id: help, resource: ../porting/core-components-base.md, title: "Base components porting notes: the help bar kept" }
   - { id: resources, resource: ../porting/core-resources.md, title: "Core resources porting notes: a decoded image's texels made on the loader thread" }
+  - { id: video, resource: ../porting/core-video.md, title: "Video porting notes: half-size motion frames (MiSTer)" }
+  - { id: theme, resource: "Hypermax-Plus-PixN's Menu-01.xml (the board's sweep copy, read only)", title: "Hypermax-Plus-PixN: the system view's backgroundvideo" }
 ---
 
 # The main thread's motion frame on the DE10-Nano
@@ -234,12 +236,96 @@ Within the spread with the resources: the glow's 10 ms a frame hid them.
 The texels made on the loader thread still take the carousel steps' worst
 frames down (157 -> 40 to 62 ms of `render`).
 
+## Fourth round: Hypermax-Plus-PixN's video
+
+**Why the video layer does not take it.** The theme's system view plays
+`_inc/pixn.mp4` (the sweep home has no per-system video: 1920x1080
+H.264 High at 30 fps, almost only P pictures) in a box of 0.486 x 0.682
+of the screen (933 x 737 pixels at 1080p) with `rotation -4` and
+`roundCorners 0.04`[^theme]. The menu core's video layer is a scaler
+of axis-aligned rectangles (a step and an offset each way): the FFmpeg
+player gives it a picture only when the quad is axis-aligned
+(`fpga_placement`), so this video stays a texture, drawn by the
+rasterizer as turned triangles. The hypothesis (show it in the layer)
+does not hold for this theme; no change of the layer would without
+turning the layer's scan (out of scope for the core's line memories).
+
+**What its texture cost.** With `OptimizeVideo` (on by default) each
+picture was converted at the drawn size, 933 x 737: 2.75 MB of texels
+(not the 640 x 480 the first round assumed), converted by libswscale
+and the rounded corners on the decoder thread, copied into the texture
+on the main thread, then uploaded through `/dev/mem` by the rasterizer
+in every frame (about 28 ms at 98 MB/s, the core idle meanwhile: no
+texture is written while it draws); and the half-size frame sampled it
+at two texels a pixel. Every frame of the view is a half-size motion
+frame (`half_share` 100 %, the view never rests while the video
+plays). Control, main `bf03d455`, three runs: `upload` (waits
+included) 29 to 35 ms a frame in the idle view.
+
+**Kept** (the FFmpeg player, `frame_output_size`): the backend tells the
+views how the last frame was drawn (`renderer::frame_halved`, set for
+each frame the software renderer draws, its rasterizer's included), and
+a picture that follows the drawn size is converted at the size those
+frames draw it, halved along each halved axis (467 x 368 here): a
+quarter of the conversion, the copy and the upload, sampled at a texel a
+pixel. Still frames are unchanged; the pictures already queued keep
+their size (after a motion, up to three pictures converted for it, 100
+ms, may show at the full size; see the video porting notes)[^video].
+`MISTERSTATION_PERF_OFF=video-half` switches it off in `perf-stats`
+builds.
+
+The board (menu core 2.2 with the rasterizer hold,
+`misterstation-menu-tight.rbf`), Hypermax-Plus-PixN alone, interleaved
+control (main `bf03d455`) and candidate, the same day; fan.py's windows
+(idle view, the held carousel's last 1.3 s), the steps' medians of the
+idle view[^runs]:
+
+| Run | idle fps | held carousel fps | `upload` (idle) | `present` (idle) | main thread CPU (idle) | process CPU a frame (idle) |
+|---|---|---|---|---|---|---|
+| control 1, 2, 3 | 14.0, 13.9, 13.8 (13.9) | 12.6, 13.5, 14.6 (13.6) | 28.9, 34.6, 29.9 ms | 4.9, 4.8, 4.2 ms | 33.8, 34.2, 34.4 ms | 100, 104, 101 ms |
+| candidate 1, 2, 3, 4 | **15.0, 15.4, 14.9, 14.5 (15.0)** | 13.9, 14.4, 13.4, 12.7 (13.6) | 15.4, 16.5, 17.1, 14.6 ms | 12.4, 8.3, 10.6, 8.7 ms | 26.8, 28.8, 27.1, 31.3 ms | 96, 94, 98, 99 ms |
+| candidate, `video-half` off | 13.5 | 12.3 | 29.2 ms | 4.6 ms | 34.8 ms | 99 ms |
+
+* **The idle view gains 1 fps** (13.9 -> 15.0 on average, every
+  candidate run above every control run): the upload's step halves (its
+  copy is 0.69 MB, about 7 ms, the rest the wait for the core), the main
+  thread's CPU falls by about 6 ms a frame; the switch-off run is the
+  control's.
+* **The held carousel is within its spread** (13.6 on average in
+  both: 12.6 to 14.6 a run).
+* **What bounds it now**: the main thread waits for the core in
+  `present` (4 to 5 ms -> 8 to 12 ms) and in `upload`, and the board's
+  two cores stay saturated (92 to 96 % and 87 to 92 % in the idle view):
+  the decoder takes about one core (the process's CPU less the main
+  thread's: 65 to 71 ms a frame, unchanged), decoding the 1080p H.264
+  video's P pictures, all references (none can be skipped). That is the
+  re-encoding option's case (1080p to 960x540, off by default).
+* **Underruns**: 0 lines in the control runs but one (2 lines, the
+  rasterizer's frame with no CPU write around it); 0 in the candidate's
+  runs but the first (2 lines, the same kind: the core's own).
+* **RSS**: VmHWM 176 to 183 MB in both; the idle view's RSS about 2 MB
+  lower (the smaller texture and pictures).
+
 ## Left
 
-* **Hypermax-Plus-PixN's video frame** goes to the core as a texture
-  every frame (1.2 MB of uncached writes, after the core's previous
-  frame): the core's video layer, or the uploads paced (the other
-  agent's work), would remove it.
+* **Hypermax-Plus-PixN's decoder**: about one of the two cores for the
+  1080p H.264 video (decoding alone: its P pictures are all
+  references); the re-encoding option (off by default) is the answer for
+  such videos; giving the main thread priority over the decoder would
+  trade the video's smoothness for the UI's frames (an owner's call).
+* **The core's turned rows for Hypermax-Plus-PixN**: with the video's
+  upload smaller the main thread now waits for the core's frame (its
+  `present` 8 to 12 ms a frame): the core's drawing of the turned
+  triangles is the next bound of this view.
+* **A write-combined mapping of the cores' DDR** (760 MB/s against 98
+  MB/s): every rasterizer upload (this video's 0.69 MB, carbon-batocera's
+  8 MB pictures) 7.7 times shorter. `MiSTer_fb`'s `mode` sets `smem_len =
+  stride * height` with no limit and its `mmap` is write-combined, so a
+  mode tall enough to reach the rasterizer's arena (`0x36000000` to
+  `0x3E010000`: about 61,200 rows of 7,680 bytes) would map it; the
+  console's 2160-row lesson (fbcon resizing to the mode in `KD_TEXT`, a
+  kernel oops) applies, and the driver clears only its own 8 MB on a
+  mode write. Not tried (a kernel-facing change, the owner's decision).
 * **The turned rows** (about 3 µs a row on the board, 4,550 a frame): the
   span's ends are tested pixel by pixel with `f32` weights (some ten
   tests a row); an incremental test along the row, exact with the
@@ -257,3 +343,5 @@ frames down (157 -> 40 to 62 ms of `render`).
 [^perf]: The frame log (perf-stats): the main thread's steps (Phase)
 [^help]: Base components porting notes: the help bar kept
 [^resources]: Core resources porting notes: a decoded image's texels made on the loader thread
+[^video]: Video porting notes: half-size motion frames (MiSTer)
+[^theme]: Hypermax-Plus-PixN: the system view's backgroundvideo

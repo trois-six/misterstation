@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T14:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -340,6 +340,13 @@ video layer (its planes are copied as they are).
 * **Free when unused**: one thread-local read per drawn video frame; the
   texture is made again only when the size changes (a motion starting or
   ending).
+* **Measured** (DE10-Nano, menu core 2.2, interleaved against main
+  `bf03d455`): Hypermax-Plus-PixN's idle system view 13.9 -> 15.0 fps on
+  average (the rasterizer's upload 29 to 35 -> 15 to 17 ms a frame, the
+  main thread's CPU about 6 ms less), its held carousel within its
+  spread; the 1080p decode still takes about one core. Details in
+  [the main thread's motion frame](../research/main-thread-motion-frame.md),
+  "Fourth round".
 
 ### Audio and picture sync
 
