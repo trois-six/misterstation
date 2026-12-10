@@ -31,6 +31,7 @@ use std::thread::JoinHandle;
 
 use super::texture_data::{self, LoadStatus, TextureData, TextureDataShared, svg_cache};
 use super::texture_resource;
+use crate::app::mister::compositor;
 use crate::core::settings;
 
 /// Identity of a `TextureResource` (ES uses its address).
@@ -127,6 +128,19 @@ impl TextureLoader {
                 // queue is empty cannot.
                 let mut queue = shared.lock();
                 while queue.queue.is_empty() && !queue.exit {
+                    // Not in ES: nothing to decode, the large pictures
+                    // decoded are made resident in MiSTer's menu core ahead
+                    // until a decode comes (its rasterizer only; one atomic
+                    // load otherwise)
+                    if compositor::ahead_pending() {
+                        drop(queue);
+                        compositor::write_ahead_jobs(&|| {
+                            let queue = shared.lock();
+                            !queue.queue.is_empty() || queue.exit
+                        });
+                        queue = shared.lock();
+                        continue;
+                    }
                     queue = shared
                         .event
                         .wait(queue)
@@ -153,14 +167,13 @@ impl TextureLoader {
                 // See if there is another item in the queue
                 texture_data = shared.lock().queue.pop_front();
             }
-            // Not in ES: nothing to decode, the large pictures decoded are
-            // made resident in MiSTer's menu core ahead, until a decode
-            // comes (its rasterizer only; nothing otherwise)
-            crate::app::mister::compositor::write_ahead_jobs(&|| {
-                let queue = shared.lock();
-                !queue.queue.is_empty() || queue.exit
-            });
         }
+    }
+
+    /// Not in ES: wakes the thread up, to write the decodes handed over to
+    /// MiSTer's menu core ahead when it has nothing to decode.
+    fn wake(&self) {
+        self.shared.event.notify_one();
     }
 
     /// `load`: queue `texture_data` at the front.
@@ -492,6 +505,18 @@ impl TextureDataManager {
             tex.set_bind_generation(self.bind_generation.get());
         }
         bound
+    }
+
+    /// Not in ES (MiSTer's menu core, once its rasterizer answered): the
+    /// decodes held as texels, not made into textures yet (the pictures
+    /// decoded ahead of the frames, before the first motion), are handed
+    /// over to be made resident in the core's memory ahead, by the loader's
+    /// thread (see `texture_data::upload_ahead`).
+    pub fn upload_held_ahead(&self) {
+        for data in self.textures.borrow().values() {
+            texture_data::upload_ahead(data.shared());
+        }
+        self.loader.wake();
     }
 
     /// `getTotalSize`: the total size of all textures managed by this

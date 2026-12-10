@@ -473,9 +473,14 @@ pub fn raster_ready() -> bool {
         return r;
     }
     let ok = probe(&c, &mut st);
+    drop(st);
     if ok {
         lock(&AHEAD).comp = Some(Arc::downgrade(&c));
         AHEAD_ON.store(true, Ordering::Release);
+        // the pictures decoded before this first motion
+        crate::core::resources::texture_resource::with_manager(
+            crate::core::resources::texture_data_manager::TextureDataManager::upload_held_ahead,
+        );
     }
     ok
 }
@@ -786,7 +791,7 @@ pub trait AheadTexels: Send + Sync {
 /// the frame that first draws it takes under about 15 ms.
 pub const AHEAD_MIN_BYTES: usize = 1 << 20;
 /// Decodes waiting at most (the oldest given up first).
-const AHEAD_JOBS: usize = 4;
+const AHEAD_JOBS: usize = 8;
 /// Texels written at a time, while the core draws no frame (32 KiB, under
 /// a millisecond at `/dev/mem`'s rate: what a frame given to the core may
 /// wait for).
@@ -848,6 +853,13 @@ pub fn upload_ahead(texels: Weak<dyn AheadTexels>) {
         ahead.jobs.pop_front();
     }
     ahead.jobs.push_back(texels);
+}
+
+/// Whether decodes handed over wait to be written ([`write_ahead_jobs`]):
+/// one atomic load without a rasterizer.
+#[must_use]
+pub fn ahead_pending() -> bool {
+    uploads_ahead() && !lock(&AHEAD).jobs.is_empty()
 }
 
 /// The texture loader's thread, with nothing to decode: writes the decodes
