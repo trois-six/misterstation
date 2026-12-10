@@ -230,50 +230,138 @@ fn the_rule_starts_on_the_second_large_frame_and_stops_after_calm_ones() {
     let mut m = Motion::default();
     // a list scrolling never starts it
     for _ in 0..10 {
-        assert_eq!(m.plan(20, screen, true), Plan::Full);
+        assert_eq!(m.plan(20, screen, true, false), Plan::Full);
     }
     // the first large frame is drawn as before; the second is half-size
-    assert_eq!(m.plan(60, screen, true), Plan::Full);
-    assert_eq!(m.plan(100, screen, true), Plan::Half);
+    assert_eq!(m.plan(60, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Half);
     // a quarter of the screen keeps it (hysteresis)...
-    assert_eq!(m.plan(25, screen, true), Plan::Half);
+    assert_eq!(m.plan(25, screen, true, false), Plan::Half);
     // ...for less than `SPAN` frames: an animation of a quarter to a half
     // of the screen after a slide ends it
     for _ in 2..SPAN {
-        assert_eq!(m.plan(40, screen, true), Plan::Half);
+        assert_eq!(m.plan(40, screen, true, false), Plan::Half);
     }
-    assert_eq!(m.plan(40, screen, true), Plan::Leave);
+    assert_eq!(m.plan(40, screen, true, false), Plan::Leave);
     // (and does not start it again)
     for _ in 0..20 {
-        assert_eq!(m.plan(40, screen, true), Plan::Full);
+        assert_eq!(m.plan(40, screen, true, false), Plan::Full);
     }
     // a large frame now and then keeps it going
-    assert_eq!(m.plan(60, screen, true), Plan::Full);
-    assert_eq!(m.plan(60, screen, true), Plan::Half);
+    assert_eq!(m.plan(60, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(60, screen, true, false), Plan::Half);
     for _ in 0..5 {
         for _ in 1..SPAN {
-            assert_eq!(m.plan(30, screen, true), Plan::Half);
+            assert_eq!(m.plan(30, screen, true, false), Plan::Half);
         }
-        assert_eq!(m.plan(70, screen, true), Plan::Half);
+        assert_eq!(m.plan(70, screen, true, false), Plan::Half);
     }
     // calm frames: the motion may only have skipped a frame
     for _ in 1..CALM {
-        assert_eq!(m.plan(0, screen, true), Plan::Half);
+        assert_eq!(m.plan(0, screen, true, false), Plan::Half);
     }
-    assert_eq!(m.plan(0, screen, true), Plan::Leave);
-    assert_eq!(m.plan(0, screen, true), Plan::Full);
+    assert_eq!(m.plan(0, screen, true, false), Plan::Leave);
+    assert_eq!(m.plan(0, screen, true, false), Plan::Full);
     // an animation skipping frames still starts it
-    assert_eq!(m.plan(80, screen, true), Plan::Full);
-    assert_eq!(m.plan(0, screen, true), Plan::Full);
-    assert_eq!(m.plan(80, screen, true), Plan::Half);
+    assert_eq!(m.plan(80, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(0, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(80, screen, true, false), Plan::Half);
     // a surface that can no longer show it ends it at once
-    assert_eq!(m.plan(100, screen, false), Plan::Leave);
-    assert_eq!(m.plan(100, screen, true), Plan::Full);
+    assert_eq!(m.plan(100, screen, false, false), Plan::Leave);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Full);
     // a small change between two large frames: no run
-    assert_eq!(m.plan(10, screen, true), Plan::Full);
-    assert_eq!(m.plan(100, screen, true), Plan::Full);
-    assert_eq!(m.plan(10, screen, true), Plan::Full);
-    assert_eq!(m.plan(100, screen, true), Plan::Full);
+    assert_eq!(m.plan(10, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(10, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Full);
+}
+
+#[test]
+fn the_pause_between_two_steps_of_a_held_direction_keeps_the_motion() {
+    let screen = 100;
+    let mut m = Motion::default();
+    // a held carousel: each step slides the whole screen, then its
+    // animation ends long before the next step (the first repeat comes
+    // 500 ms after the press: 30 frames at 60 Hz)
+    assert_eq!(m.plan(100, screen, true, false), Plan::Full);
+    for _ in 0..5 {
+        assert_eq!(m.plan(100, screen, true, false), Plan::Half);
+        for _ in 0..30 {
+            assert_eq!(m.plan(0, screen, true, true), Plan::Half);
+            assert_eq!(m.plan(10, screen, true, true), Plan::Half);
+        }
+    }
+    // the steps' own frames still count: steps that move less than a
+    // quarter of the screen end it as before
+    for _ in 1..CALM {
+        assert_eq!(m.plan(10, screen, true, false), Plan::Half);
+        assert_eq!(m.plan(0, screen, true, true), Plan::Half);
+    }
+    assert_eq!(m.plan(10, screen, true, false), Plan::Leave);
+    // a held direction never starts it, nor keeps a run of large frames
+    // going across a small one
+    assert_eq!(m.plan(0, screen, true, true), Plan::Full);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(10, screen, true, true), Plan::Full);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Half);
+    // an animation of a quarter to a half of the screen going on while the
+    // direction is held ends it after `SPAN` frames, as without the key
+    for _ in 1..SPAN {
+        assert_eq!(m.plan(40, screen, true, true), Plan::Half);
+    }
+    assert_eq!(m.plan(40, screen, true, true), Plan::Leave);
+    // the key released: the calm frames end it after `CALM` of them
+    assert_eq!(m.plan(100, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Half);
+    assert_eq!(m.plan(0, screen, true, true), Plan::Half);
+    for _ in 1..CALM {
+        assert_eq!(m.plan(0, screen, true, false), Plan::Half);
+    }
+    assert_eq!(m.plan(0, screen, true, false), Plan::Leave);
+    // a surface that can no longer show it ends it at once, held or not
+    assert_eq!(m.plan(100, screen, true, false), Plan::Full);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Half);
+    assert_eq!(m.plan(0, screen, false, true), Plan::Leave);
+}
+
+#[test]
+fn a_held_list_keeps_the_motion_until_it_is_released() {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    play(
+        &mut b,
+        &mut prev,
+        (0..4).map(|i| slide(-30.0 + 10.0 * i as f32)),
+    );
+    assert_eq!(b.half_frames_shown(), (3, true));
+    // the list waits for its next step: nothing changes, nothing is shown,
+    // the motion goes on
+    for _ in 0..4 * CALM {
+        crate::core::renderer::hold_motion();
+        play(&mut b, &mut prev, [slide(0.0)]);
+        assert_eq!(b.last_swap(), Swap::Unchanged);
+        assert_eq!(b.half_frames_shown(), (3, true));
+    }
+    // the next step: half-size at once
+    play(&mut b, &mut prev, [slide(10.0)]);
+    assert_eq!(b.half_frames_shown(), (4, true));
+    // released: the whole screen at the full size after `CALM` calm frames
+    for _ in 1..CALM {
+        play(&mut b, &mut prev, [slide(10.0)]);
+        assert!(b.half_frames_shown().1);
+    }
+    play(&mut b, &mut prev, [slide(10.0)]);
+    assert_eq!(b.half_frames_shown(), (4, false));
+    let shown = screen.shown.borrow();
+    assert_eq!(shown.full_dirty.last(), Some(&SCREEN));
+    assert_eq!(
+        shown.full,
+        crate::core::renderer::software::rasterize(&slide(10.0), W, H)
+    );
+    // (the flag is taken by the frame it was said for)
+    assert!(!crate::core::renderer::take_motion_held());
 }
 
 #[test]
@@ -679,9 +767,9 @@ fn the_half_size_buffers_are_freed_when_idle() {
 fn a_full_screen_animation_stays_half_size_while_it_runs() {
     let screen = 100;
     let mut m = Motion::default();
-    assert_eq!(m.plan(100, screen, true), Plan::Full);
+    assert_eq!(m.plan(100, screen, true, false), Plan::Full);
     for _ in 0..10_000 {
-        assert_eq!(m.plan(100, screen, true), Plan::Half);
+        assert_eq!(m.plan(100, screen, true, false), Plan::Half);
     }
 }
 

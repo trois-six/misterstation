@@ -32,7 +32,19 @@
 //!   [`CALM`] frames in a row repaint less than a quarter of it
 //!   ([`STAY`]: it stopped), or when none of the last [`SPAN`] frames
 //!   reached half of it (an animation of a quarter to a half of the
-//!   screen going on after a slide is drawn at 1080p again). A list
+//!   screen going on after a slide is drawn at 1080p again). **A held
+//!   direction** (2026-12-10): while a list waits for its next step (ES's
+//!   scroll tiers repeat the step on their own, 500 ms after the press,
+//!   then every 200 ms on the carousel), its calm frames count neither
+//!   way ([`crate::core::renderer::hold_motion`]): the animation of a
+//!   step often ends before the next one, and the motion ended there,
+//!   its 1080p repaint and the next step's 1080p first frame being the
+//!   costliest frames of a hold (180 to 870 ms each on the DE10-Nano). The
+//!   steps' own frames count as before (steps that move little end it),
+//!   and once the key is released (or the list stops at its end) the
+//!   motion ends after [`CALM`] calm frames as before: only the pauses
+//!   inside a hold, at most one step delay long, stay at half the size.
+//!   A list
 //!   scrolling (rows, a picture), a still screen, the first frame of
 //!   anything stay 1080p, bit for bit as before. A full-screen animation
 //!   that never stops stays at half the size for as long as it runs (the
@@ -229,11 +241,12 @@ pub(super) struct Motion {
 
 impl Motion {
     /// The plan of a frame repainting `dirty` pixels of a `screen`-pixel
-    /// screen; `eligible`: the surface can show a half-size frame now. A
-    /// motion has no time limit: a full-screen animation that never stops
-    /// is drawn at half the size for as long as it runs (the owner's
-    /// decision).
-    fn plan(&mut self, dirty: u64, screen: u64, eligible: bool) -> Plan {
+    /// screen; `eligible`: the surface can show a half-size frame now;
+    /// `held`: a held direction waits for its list's next step
+    /// ([`crate::core::renderer::hold_motion`]). A motion has no time
+    /// limit: a full-screen animation that never stops is drawn at half
+    /// the size for as long as it runs (the owner's decision).
+    fn plan(&mut self, dirty: u64, screen: u64, eligible: bool, held: bool) -> Plan {
         let large = dirty * ENTER >= screen;
         if !eligible {
             self.large = 0;
@@ -248,6 +261,11 @@ impl Motion {
             if large {
                 self.small = 0;
                 self.calm = 0;
+            } else if held && dirty * STAY < screen {
+                // a calm frame between two steps of a held direction: the
+                // pause is part of the motion (counted neither calm nor
+                // small; the steps' own frames still are, and a release
+                // ends it as before)
             } else {
                 self.small += 1;
                 if dirty * STAY >= screen {
@@ -592,6 +610,8 @@ impl SoftwareBackend {
             // (the state stays that of the frames shown)
             return MotionFrame::Full;
         }
+        // (taken on every frame, a list held while no motion runs too)
+        let held = crate::core::renderer::take_motion_held();
         // inside a screen margin, a half-size frame is drawn from the layout
         // screen when the surface shows the border around it (the renderer
         // records it while asked: one test without a border)
@@ -628,7 +648,7 @@ impl SoftwareBackend {
             dirty.rects().iter().map(area).sum()
         };
         let started = !self.motion.active;
-        let plan = self.motion.plan(pixels, screen, eligible);
+        let plan = self.motion.plan(pixels, screen, eligible, held);
         if plan == Plan::Half
             && let Some(frame) = self.rung_frame(list, prev, dirty, force, started)
         {

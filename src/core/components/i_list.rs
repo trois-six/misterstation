@@ -438,6 +438,13 @@ pub trait IListComponent {
             l.scroll_tier += 1;
         }
 
+        // MiSTerStation (half-size motion frames, see `renderer::hold_motion`):
+        // the next step is still to come, the pause between two steps is part
+        // of the motion
+        if scroll_count == 0 {
+            renderer::hold_motion();
+        }
+
         // actually perform the scrolling
         for _ in 0..scroll_count {
             let amt = self.ilist().scroll_velocity;
@@ -690,6 +697,50 @@ mod tests {
         clear_request();
         l.list_update(16);
         assert!(!is_requested());
+    }
+
+    #[test]
+    fn a_held_direction_holds_the_motion_between_its_steps() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let take = || {
+            let held = renderer::take_motion_held();
+            // (taken)
+            assert!(!renderer::take_motion_held());
+            held
+        };
+        let mut l = quick(100);
+        take();
+        // static: nothing said
+        l.list_update(16);
+        assert!(!take());
+        // held: said on the updates without a step, not on a step's
+        l.list_input(1);
+        l.list_update(484);
+        assert!(take());
+        l.list_update(16);
+        assert_eq!(l.list.cursor, 2);
+        assert!(!take());
+        l.list_update(16);
+        assert!(take());
+        // released, or a list that cannot move: nothing said
+        l.list_input(0);
+        l.list_update(16);
+        assert!(!take());
+        let mut one = quick(1);
+        one.list_input(1);
+        one.list_update(16);
+        assert!(!take());
+        // stopped at the end of a list that pauses there
+        let mut end = quick(3);
+        end.list_input(1);
+        end.list_update(500);
+        end.list_update(114);
+        assert_eq!(end.list.cursor, 2);
+        assert_eq!(end.get_scrolling_velocity(), 0);
+        take();
+        end.list_update(16);
+        assert!(!take());
     }
 
     #[test]

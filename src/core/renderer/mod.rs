@@ -2161,6 +2161,9 @@ thread_local! {
     /// The frame being recorded may show its bottom image in a hardware
     /// layer ([`allow_background_layer`]); taken by [`swap_buffers`].
     static BACKGROUND_ALLOWED: Cell<bool> = const { Cell::new(false) };
+    /// A held direction waits for its list's next step in the frame being
+    /// recorded ([`hold_motion`]); cleared by [`swap_buffers`].
+    static MOTION_HELD: Cell<bool> = const { Cell::new(false) };
     /// The backend can show pages of camera groups now
     /// ([`pages_wanted`]); set by the backend at each frame.
     static PAGES_WANTED: Cell<bool> = const { Cell::new(false) };
@@ -2284,6 +2287,7 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
     PAGES_AHEAD.set(PagesAhead::NONE);
     LAYOUT_WANTED.set(false);
     FRAME_HALVED.set(None);
+    MOTION_HELD.set(false);
 }
 
 /// `Renderer::getDriverInformation()`: the backend's
@@ -2869,6 +2873,25 @@ pub fn set_frame_border(border: FrameBorder) {
 /// frame.
 pub fn allow_background_layer(allowed: bool) {
     BACKGROUND_ALLOWED.set(allowed);
+}
+
+/// Not in ES (MiSTer's menu core, the software renderer's half-size motion
+/// frames, see `software::half`): a list's held direction waits for its
+/// next step in this frame (ES's scroll tiers step the cursor on their own
+/// while a direction is held, every 500 ms at first). A full-screen motion
+/// going on does not end in the pause between two steps: the next step
+/// would start it again, and the frames ending and starting it are the
+/// most expensive ones. Said by the list at each update; cleared once the
+/// frame is swapped.
+pub fn hold_motion() {
+    MOTION_HELD.set(true);
+}
+
+/// Whether a held direction waits for its list's next step in the frame
+/// being swapped ([`hold_motion`]), taken: read once a frame by the
+/// backend.
+pub(crate) fn take_motion_held() -> bool {
+    MOTION_HELD.replace(false)
 }
 
 /// Not in ES (MiSTer's menu core, see [`pages`]): whether the backend can
@@ -3491,6 +3514,7 @@ pub fn swap_buffers() -> Swap {
     });
     let Some(mut backend) = backend else {
         list.clear();
+        MOTION_HELD.set(false);
         with(|s| {
             s.list = list;
             s.prev = prev;
@@ -3557,6 +3581,8 @@ pub fn swap_buffers() -> Swap {
     let sprite_frame = cands.as_ref().map(|c| c.frame(hidden + paged + bottom));
     backend.sprite_frame(&mut list, sprite_frame.as_ref(), allowed);
     backend.render_list(&list, &prev, force);
+    // (a backend that did not read it)
+    MOTION_HELD.set(false);
     let swap = backend.last_swap();
     // MiSTer: the FPGA compositor's table follows the frame just presented
     crate::app::mister::compositor::frame_end();
