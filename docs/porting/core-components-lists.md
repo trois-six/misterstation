@@ -4,7 +4,7 @@ title: Lists, grids, menus and editors
 description: How ES's IList, ComponentList, ComponentGrid, MenuComponent, ScrollableContainer, OptionListComponent, TextEditComponent, DateTimeComponent and DateTimeEditComponent map to MiSTerStation's Rust modules, with the API, the quirks kept and the deviations.
 tags: [porting, es-core, components, lists, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:00:00Z }
 sources:
   - { id: es-ilist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/IList.h, title: IList.h }
   - { id: es-list, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentList.cpp, title: ComponentList.cpp }
@@ -161,6 +161,7 @@ comparisons use the allocation address so they work on borrowed cells.
 | Item | ES | Rust | Why |
 |---|---|---|---|
 | Title overlay text | rebuilt every frame | cached until the letters change | no per-frame allocation |
+| `IList::listUpdate` while a direction is held | steps the cursor on its own | the same, and an update without a step says so to the renderer (`renderer::hold_motion`, 2026-12-10) | MiSTer's menu core: a full-screen motion's half-size frames go on through the pause between two steps instead of ending there (the 1080p repaint and the next step's 1080p first frame were the costliest frames of a hold, see the [backend notes](backend-native.md), "Half-size motion frames"); nothing else changes, nothing is drawn differently at rest |
 | `mParent->onSizeChanged()` | immediate, any parent | deferred to after the event, `ComponentList` parents only | no parent pointer; caller is borrowed |
 | `TextEditComponent` cursor position | measured every frame while editing | cached until text/cursor/size change | no per-frame wrap allocation |
 | `DateTimeEditComponent::render` | recolors the cache every frame | only when the color changed | same output |

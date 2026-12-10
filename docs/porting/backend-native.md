@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-07T18:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -3329,6 +3329,37 @@ capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
   drawn at 1080p again after eight frames, as without the slide). A list
   scrolling, a still screen and the first frame of any change stay
   1080p.
+* **A held direction** (2026-12-10). While a direction is held, ES's
+  scroll tiers step the list on their own (the carousel 500 ms after the
+  press, then every 200 ms; the game lists 500 ms, then 114, 32 and 16
+  ms). The animation of a step often ended before the next one (always
+  in the 500 ms before the first repeat; between later steps once a slow
+  frame let the animation jump ahead), the three calm frames ended the
+  motion, and the hold paid the 1080p repaint and then the next step's
+  1080p first frame: 180 to 870 ms each on the DE10-Nano, the largest
+  frames of a hold, and a loop (a 1080p first frame makes the animation
+  jump to its end, which ends the motion again). Now an `IList` update
+  that leaves the next step to come says so (`renderer::hold_motion`,
+  taken by the software renderer's frame, cleared by `swap_buffers`),
+  and a calm frame of such an update counts neither as calm nor as small
+  (`Motion::plan`'s `held`). The steps' own frames count as before
+  (steps that move less than a quarter of the screen end the motion
+  after three of them), frames moving a quarter to a half of the screen
+  count towards `SPAN` held or not, a release (or a list stopping at its
+  end, its velocity back to 0) ends the motion after its three calm
+  frames as before, and a held direction never starts a motion. What
+  changes on screen: a screen still between two steps of a hold stays
+  at half the size until the next step (at most one step delay, 500 ms)
+  instead of being repainted at 1080p and left at once. Tests
+  `the_pause_between_two_steps_of_a_held_direction_keeps_the_motion`,
+  `a_held_list_keeps_the_motion_until_it_is_released`,
+  `a_held_direction_holds_the_motion_between_its_steps` (`IList`). The
+  menu core's rasterizer draws nothing for the unchanged frames of those
+  pauses ([MiSTer notes](mister-fpga.md), "A frame that changes
+  nothing"). Board measurements (no 1080p frame inside a hold in 25
+  runs, against 16 in 8 of 28 control runs; carbon-batocera's held
+  carousel 32.4 -> 41.9 and 42.4 -> 50.4 fps): the [motion frame study](../research/main-thread-motion-frame.md),
+  "Sixth round".
 * **A full-screen animation that never stops** (a theme's animated
   background, a full-screen storyboard) stays at half the size for as
   long as it runs, its text included: **the owner's decision

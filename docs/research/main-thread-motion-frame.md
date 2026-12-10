@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "The main thread's motion frame on the DE10-Nano"
-description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead) and their board measurements, the first round's runs without the bundled resources, what was tried and what is left."
-tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads]
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step, what was tried and what is left."
+tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads, half-size, pacing]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
@@ -14,6 +14,8 @@ sources:
   - { id: video, resource: ../porting/core-video.md, title: "Video porting notes: half-size motion frames (MiSTer)" }
   - { id: theme, resource: "Hypermax-Plus-PixN's Menu-01.xml (the board's sweep copy, read only)", title: "Hypermax-Plus-PixN: the system view's backgroundvideo" }
   - { id: runs4, resource: "board campaign notes of 2026-12-10 (not published: runs cb-probe1, cb-probe2, cb-c, cb-d, cb-e, cb-f on the DE10-Nano; MiSTerStation's branch cb-uploads, the menu core misterstation-menu-tight.rbf)", title: "The pictures' uploads ahead: board runs" }
+  - { id: runs6, resource: "board campaign notes of 2026-12-10 (not published: runs me-ctl, me-a, me-ctlc, me-c, me-ctld, me-d on the DE10-Nano with the 2.2 menu core's tight build; MiSTerStation's branch motion-end on main bf03d455, whose binary is the control)", title: "The ends of a held motion: board runs" }
+  - { id: half, resource: ../porting/backend-native.md, title: "Native backend porting notes: half-size motion frames, a held direction" }
 ---
 
 # The main thread's motion frame on the DE10-Nano
@@ -420,6 +422,135 @@ four more control runs of the day for the spread)[^runs4]:
   no underrun; `VmHWM` 56.9 -> 57.9, 70.8 -> 72.6, 77.5 -> 79.7 MB,
   sessions hours apart (knulli wrote nothing ahead).
 
+## Sixth round: the ends of a held motion
+
+**A metric for holds.** The mean frame rate of a hold's last 1.3 s (the
+tables above) swings by a factor of two between runs of one binary
+(carbon-batocera 11.5 to 31.4 fps in the earlier controls) and leaves
+out the hold's start, where the first repeat comes. This round also
+reads the whole hold (the key's 2.4 s, from its first frame to the
+release): its frame rate, the 90th percentile and the largest of the
+intervals between frames, the intervals above 50 ms, and the 1080p
+frames after the first one (`presented_px` of a whole 1920 x 1080 frame
+after half-size ones), the costliest frames of a hold[^runs6].
+
+**Where the motion ended.** In the 2026-12-09 and 10 runs on the 2.2
+core, before this round, a hold drew 1080p frames after its first one in
+5 of 7 art-book-next runs, 2 of 10 knulli runs and 4 of about 22
+carbon-batocera runs: each time the whole 1080p repaint that ends the
+motion (136 to 230 ms) and the next step's 1080p first frame (150 to 390
+ms), 234 to 453 ms a pair; one carbon-batocera run did it four times
+(1,131 ms, 21 fps). Two places:
+
+* **The first repeat.** ES's scroll tiers step at the press, 500 ms
+  later, then every 200 ms on the carousel. A step's animation (500 ms,
+  eased out) shows nothing new in its last 100 ms or more (its positions
+  rounded to the pixel), and the three calm frames ended the motion a
+  frame or two before the repeat (art-book-next: the repaint started 465
+  ms after the press, the repeat came 35 ms later).
+* **A loop after a slow frame.** A 1080p first frame of 300 to 400 ms
+  moves the step's animation to its end at once (ES's update gets the
+  frame's whole time), the next frames are calm, the motion ends, and
+  the next step's first frame is at 1080p again.
+
+**Kept: the motion goes on through a held direction's pauses**
+(`renderer::hold_motion`[^half]). An `IList` update that leaves its next
+step to come says so; a calm frame of such an update counts neither as
+calm nor as small in the motion's rule. The steps' own frames count as
+before, a release (or a list stopped at its end) ends the motion after
+its three calm frames as before, and a held direction starts nothing.
+
+**Kept: a rasterized motion frame that changes nothing draws nothing.**
+The first board runs of the change showed NeoGeo's game list, held Down,
+presenting 60 frames a second through the first repeat's pause: the
+core's rasterizer drew every frame of a motion again, unchanged ones
+included (the CPU's half-size frames show nothing new). Such a frame now
+shows the core's last frame if it is not yet, and draws nothing
+(`Surface::raster_shown`). The frame after the pause is not paced
+against the frame before it: a first build counted the pause as that
+frame's work, which held carbon-batocera's carousel on three refreshes
+(50 ms) for half a second.
+
+The board, the control (main's binary) and the branch interleaved, the
+same afternoon; runs where the core's rasterizer did not answer are
+left out (below). The motion kept alone (`me-a`, three rounds against
+four control runs):
+
+| Theme | Build | Runs | fps, last 1.3 s (each) | fps, whole hold | interval p90 (ms) | interval max (ms) | intervals > 50 ms | 1080p frames after the first (ms) |
+|---|---|---|---|---|---|---|---|---|
+| carbon-batocera | control | 4 | 32.4 (32.5, 33.6, 34.4, 28.9) | 27.2 | 35.3 | 293 | 4.0 | 0 |
+| carbon-batocera | motion kept | 3 | **41.9** (42.7, 35.6, 47.4) | **35.3** | 38.5 | 218 | 4.3 | 0 |
+| art-book-next | control | 4 | 30.2 (30.0, 30.8, 30.0, 30.0) | 29.4 | 34.4 | 246 | 2.8 | 2 (358) |
+| art-book-next | motion kept | 3 | 31.6 (31.2, 32.3, 31.2) | 30.7 | 34.4 | **120** | 1.7 | 0 |
+| knulli | control | 4 | 28.3 (28.8, 26.7, 28.8, 28.8) | 29.4 | 47.8 | 157 | 6.2 | 2 (244) |
+| knulli | motion kept | 3 | 29.8 (32.4, 30.3, 26.8) | 31.4 | 43.4 | 124 | 5.0 | 0 |
+| NeoGeo (Down) | control | 3 | 56.9 (55.0, 58.6, 57.1) | 46.2 | 24.0 | 165 | 6.0 | 4 (493) |
+| NeoGeo (Down) | motion kept | 3 | 56.3 (56.1, 57.2, 55.6) | 46.3 | 18.3 | 373 | 5.0 | 0 |
+
+Both changes (`me-c`, three interleaved pairs):
+
+| Theme | Build | Runs | fps, last 1.3 s (each) | fps, whole hold | interval p90 (ms) | interval max (ms) | intervals > 50 ms | 1080p frames after the first (ms) |
+|---|---|---|---|---|---|---|---|---|
+| carbon-batocera | control | 3 | 42.4 (40.5, 48.1, 38.7) | 33.1 | 44.7 | 283 | 4.3 | 2 (461) |
+| carbon-batocera | both | 3 | **50.4** (37.4, 59.6, 54.1) | 35.4 | **30.7** | 408 | 3.7 | 0 |
+| art-book-next | control | 3 | 30.1 (30.0, 30.4, 30.0) | 28.8 | 35.1 | 193 | 3.0 | 2 (330) |
+| art-book-next | both | 3 | 31.6 (31.3, 32.4, 31.1) | 30.8 | 33.9 | **106** | 1.7 | 0 |
+| knulli | control | 3 | 29.6 (29.6, 30.0, 29.2) | 30.4 | 41.9 | 159 | 5.3 | 4 (485) |
+| knulli | both | 3 | 30.0 (31.6, 29.2, 29.2) | 29.9 | 44.5 | 159 | 5.3 | 0 |
+| NeoGeo (Down) | control | 2 | 58.5 (58.2, 58.7) | 46.2 | 17.8 | 370 | 4.0 | 0 |
+| NeoGeo (Down) | both | 1 | 59.6 | 44.6 | 19.2 | 226 | 5.0 | 0 |
+
+* **No 1080p frame inside a hold any more**: 0 in the 25 runs of the
+  branch, against 16 such frames (2,371 ms) in 8 of the 28 control runs.
+  The holds' largest intervals left are the motion's first frames and
+  the textures' uploads (carbon-batocera's 408 ms and NeoGeo's 373 ms:
+  a hold's second frame, uploading what the motion shows).
+* **carbon-batocera** gains the most: 32.4 -> 41.9 and 42.4 -> 50.4 fps
+  over the last 1.3 s (two campaigns, the controls' own level moving by
+  10 fps between them), its whole hold 27.2 -> 35.3 and 33.1 -> 35.4.
+  **art-book-next** loses its first repeat's stall (its largest interval
+  246 -> 120 and 193 -> 106 ms) and gains 1.4 to 1.5 fps. knulli and
+  NeoGeo are within their spread on the means; their stalls are gone.
+* **The game lists** (Down held 2.4 s in the system's list) are within
+  their spread with both changes (their whole holds 10 to 18 fps on
+  both sides); they draw their 1080p frames outside motions.
+* **At rest it is as before**: after the release the 1080p repaint comes
+  when the step's animation is over, 391 to 690 ms after the release's
+  mark on both sides. During a hold, a screen still between two steps
+  stays at half the size until the next step (at most 500 ms, the first
+  repeat's delay; 200 ms on the carousel after it) instead of a 1080p
+  repaint shown for a few frames. The core's underruns: 0 to 2 lines a
+  run on both sides.
+* **The rasterizer's timeouts on NeoGeo**: the core's rasterizer did
+  not answer within 250 ms at the same carousel step (about 1.2 s before
+  the release, the frame after a small upload) in 3 of 10 control runs
+  and 2 of 9 runs of the branch (three more interleaved pairs, `me-d`,
+  checked the branch's first 2 of 3: 1 control run of 3, none of the
+  branch's 3; the branch's three there: 56.7 fps over the last 1.3 s
+  against the control's 57.2, no 1080p frame inside the holds). The
+  frames then go back to the CPU (20 fps) for the rest of the run: a
+  frame the core does not finish, in both binaries.
+* **Instruction counts**: `half/carbon slide` 19,057,848 ARMv7
+  instructions a frame under qemu-arm against main's 19,058,156 (its
+  layer and margin variants within 2,500 of main's): unchanged.
+
+**The pacer after a slow step: not changed.** In carbon-batocera's held
+carousel the pacer (P1080-5) holds 2 to 12 frames of each 1.3 s on two
+refreshes although their work is 14.2 to 15.5 ms (the core's 14 ms
+draw), 30 to 200 ms a window; the other themes' frames do need two
+refreshes. Two causes, both in its design: the margin that brings it
+down (6 frames in a row within 90 % of a refresh, 15.0 ms) falls in the
+middle of those frames' times, and its window of 16 frames spans twice
+the time on two refreshes, so the carousel's slow step frames (two or
+three every 200 ms) keep more of them there than the 2 its other way
+down allows. Tried in its simulation (a held carousel, 13 to 15.5 ms
+frames, two slow ones every 200 ms, after a burst): letting the window
+hold as many slow frames per refresh shown (2 n, at most 4) took the
+trace from 37 to 40 fps and broke `trace_carbon_carousel_lands_on_three_refreshes`
+(carbon-2021's 40-ms frames no longer settle). Not kept: the held
+frames are within the spread of the frame rate (the branch's runs 3.7
+to 5.0 frames a window, the controls' 2.0 to 9.5).
+
 ## Left
 
 * **Hypermax-Plus-PixN's decoder**: about one of the two cores for the
@@ -465,6 +596,15 @@ four more control runs of the day for the spread)[^runs4]:
 * **The glow's bake for each new alpha** (2.9 ms a frame in
   carbon-batocera's fades): `glow_alpha` walks 8 x `glowSize` ring
   offsets per covered pixel.
+* **A motion's first frames**: the 1080p first frame (150 to 500 ms) and
+  the uploads of what the motion shows (130 to 430 ms in the second
+  frame) are now a hold's largest intervals.
+* **The pacer's hysteresis in a held carousel** (above): a rule that
+  measures the slow frames' share over the same time at every pace,
+  without unsettling the carbon-2021 trace.
+* **NeoGeo's rasterizer timeout** (above): the frame the core does not
+  finish, to be captured (`MISTERSTATION_PERF_DUMP`) and replayed
+  against the core's model.
 
 [^raster]: A textured-quad rasterizer in the MiSTer's FPGA
 [^runs]: The main thread's motion frames: board runs
@@ -474,3 +614,5 @@ four more control runs of the day for the spread)[^runs4]:
 [^video]: Video porting notes: half-size motion frames (MiSTer)
 [^theme]: Hypermax-Plus-PixN: the system view's backgroundvideo
 [^runs4]: The pictures' uploads ahead: board runs
+[^runs6]: The ends of a held motion: board runs
+[^half]: Native backend porting notes: half-size motion frames, a held direction

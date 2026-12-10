@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -1508,6 +1508,18 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   (the next one's translation takes about as long as the core's drawing
   did), at up to twice the rate: the
   [study's section 12](../research/mister-fpga-rasterizer.md).
+* **A frame that changes nothing** (2026-12-10: a pause of the motion,
+  an animation skipping a frame, a held direction between two steps):
+  nothing is translated or drawn; the core's last frame is shown if it
+  is not yet (`Surface::raster_shown`: the fbdev surface's
+  `finish_raster`), as the CPU's half-size frames show nothing new, and
+  the frame after the pause is not paced against it (`Pacer::reset`: the
+  pause would count as its work and raise the pace). Before, the core
+  drew every such frame again (NeoGeo's game list presented 60 unchanged
+  frames a second through a held key's first repeat once the motion went
+  on through it). Test `a_pause_of_the_motion_draws_nothing`;
+  measurements in the [motion frame study](../research/main-thread-motion-frame.md),
+  "Sixth round".
 * **Rate cap** (P2, `raster::pace`): a frame drawn while the UI layer
   shows a full-size page (a motion's first frame, under the still frame
   before it: a 1080p page reads 498 MB/s) sets the control block's cap
