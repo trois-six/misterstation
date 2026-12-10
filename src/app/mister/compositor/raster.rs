@@ -100,6 +100,9 @@ const RS_BUSY: usize = 0x14;
 const MINOR_RASTER: u32 = 8;
 /// State: the frame refused; bits 31:16 the quads refused.
 const ST_REFUSED: u32 = 1;
+/// State: the frame stopped by the core's watchdog (no progress for
+/// 126 ms, partly written; the menu core from 2026-12-10).
+const ST_ABORTED: u32 = 1 << 1;
 
 /// The rasterizer's memory in the cores' DDR3, after the sprites' and the
 /// two picture layers' slots (which end at `0x36000000`): to
@@ -796,6 +799,10 @@ pub fn raster_finish() -> Option<bool> {
     };
     #[cfg(feature = "perf-stats")]
     log_underruns(&c, rs, pending.before, pending.flags);
+    if state & ST_ABORTED != 0 {
+        log::warn!("MiSTer compositor: the rasterizer stopped a frame that made no progress");
+        return Some(false);
+    }
     if state != 0 {
         if !rs.warned {
             log::warn!("MiSTer compositor: the rasterizer refused a frame (state {state:#x})");
@@ -1457,7 +1464,7 @@ mod tests {
     fn a_rasterizer_that_stops_answering_is_probed_again() {
         use super::super::tests::{dev_mem, put, status, with_pages};
         use std::sync::Arc;
-        use std::sync::atomic::AtomicBool;
+        use std::sync::atomic::{AtomicBool, AtomicU32};
         let _lock = crate::core::test_lock::lock();
         let (tmp, mut file) = dev_mem();
         file.set_len(u64::from(ARENA_ADDR + TEX_OFF + TEX_MAX))
@@ -1476,19 +1483,24 @@ mod tests {
         // a core answering each new sequence while `answer` is set
         let answer = Arc::new(AtomicBool::new(true));
         let stop = Arc::new(AtomicBool::new(false));
+        let state = Arc::new(AtomicU32::new(0));
         let core = {
-            let (answer, stop) = (answer.clone(), stop.clone());
+            let (answer, stop, state) = (answer.clone(), stop.clone(), state.clone());
             let mut file = file.try_clone().unwrap();
             std::thread::spawn(move || {
                 use super::super::tests::get;
                 while !stop.load(Ordering::Relaxed) {
                     let seq = get(&mut file, abi::DESC_ADDR + RC_OFF as u32, 1)[0];
                     if answer.load(Ordering::Relaxed) && seq != 0 {
+                        // (the state before the sequence, as the core's
+                        // status is read)
+                        let rs = abi::DESC_ADDR + RS_OFF as u32;
                         put(
                             &mut file,
-                            abi::DESC_ADDR + (RS_OFF + RS_SEQ) as u32,
-                            &[seq, 0],
+                            rs + RS_STATE as u32,
+                            &[state.load(Ordering::Relaxed)],
                         );
+                        put(&mut file, rs + RS_SEQ as u32, &[seq]);
                     }
                     std::thread::sleep(Duration::from_micros(200));
                 }
@@ -1522,6 +1534,15 @@ mod tests {
         lock(&c.state).raster.lost = Some((since(RETRY_FIRST * 2), RETRY_FIRST * 2));
         assert!(raster_ready());
         assert!(lock(&c.state).raster.lost.is_none());
+        assert!(raster_start(&frame, 1).is_some());
+        assert_eq!(raster_finish(), Some(true));
+        // a frame its watchdog stopped: not drawn, the rasterizer kept
+        state.store(ST_ABORTED, Ordering::Relaxed);
+        assert!(raster_ready());
+        assert!(raster_start(&frame, 1).is_some());
+        assert_eq!(raster_finish(), Some(false));
+        state.store(0, Ordering::Relaxed);
+        assert!(raster_ready());
         assert!(raster_start(&frame, 1).is_some());
         assert_eq!(raster_finish(), Some(true));
         stop.store(true, Ordering::Relaxed);
