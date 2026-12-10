@@ -228,6 +228,7 @@ mod tests {
         let data = FaceData::Owned(ResourceData {
             ptr: Some(bytes),
             length,
+            stamp: 0,
         });
         Face::new(Library::init(), data, 20)
     }

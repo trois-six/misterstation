@@ -157,7 +157,7 @@ impl TextureLoader {
                 load_guarded(&data, TextureDataShared::load);
                 // Not in ES: a large picture made resident ahead in MiSTer's
                 // menu core (its rasterizer only)
-                texture_data::upload_ahead(&data);
+                let _ = texture_data::upload_ahead(&data);
                 // Not in ES: the main loop draws the image now, even when
                 // it waits for events (power saver modes); with Batocera's
                 // `AsyncImages` most images load here. One atomic swap
@@ -389,6 +389,14 @@ impl Textures {
         )
     }
 
+    /// The textures from the front (most recently used) to the back.
+    fn iter_from_front(&self) -> impl Iterator<Item = &Node> {
+        std::iter::successors(
+            (self.head != NIL).then(|| &self.nodes[self.head as usize]),
+            |n| (n.next != NIL).then(|| &self.nodes[n.next as usize]),
+        )
+    }
+
     /// The live textures, in no particular order.
     fn values(&self) -> impl Iterator<Item = &Rc<TextureData>> {
         self.nodes.iter().filter_map(|n| n.data.as_ref())
@@ -513,10 +521,22 @@ impl TextureDataManager {
     /// over to be made resident in the core's memory ahead, by the loader's
     /// thread (see `texture_data::upload_ahead`).
     pub fn upload_held_ahead(&self) {
-        for data in self.textures.borrow().values() {
-            texture_data::upload_ahead(data.shared());
+        // the most recently used first, as many as wait at most
+        let textures = self.textures.borrow();
+        let mut handed = 0;
+        for node in textures.iter_from_front() {
+            if handed == compositor::AHEAD_JOBS {
+                break;
+            }
+            if let Some(data) = &node.data
+                && texture_data::upload_ahead(data.shared())
+            {
+                handed += 1;
+            }
         }
-        self.loader.wake();
+        if handed > 0 {
+            self.loader.wake();
+        }
     }
 
     /// `getTotalSize`: the total size of all textures managed by this

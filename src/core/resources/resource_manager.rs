@@ -21,6 +21,12 @@ use crate::core::utils::file_system_util;
 pub struct ResourceData {
     pub ptr: Option<Vec<u8>>,
     pub length: usize,
+    /// Not in ES: the file read, as its open file's status gives it (its
+    /// inode, size, and modification and change times, hashed, never 0;
+    /// 0 when unknown): another file at the path, or the same one written
+    /// again, reads as another stamp (within the file system's time
+    /// resolution: FAT's 2 s). No stat by path: the read's own.
+    pub stamp: u64,
 }
 
 impl ResourceData {
@@ -177,17 +183,43 @@ pub fn get_file_data(path: &str) -> ResourceData {
 
 /// `loadFile`.
 fn load_file(path: &str) -> ResourceData {
-    match std::fs::read(path) {
-        Ok(data) if !data.is_empty() => {
+    match read_stamped(path) {
+        Ok((data, stamp)) if !data.is_empty() => {
             let length = data.len();
             ResourceData {
                 ptr: Some(data),
                 length,
+                stamp,
             }
         }
         //error reading file, return an "empty" ResourceData
         _ => ResourceData::default(),
     }
+}
+
+/// The bytes of the file at `path` and its stamp ([`ResourceData::stamp`]),
+/// from the open file's status (the one `std::fs::read` takes to size its
+/// buffer).
+fn read_stamped(path: &str) -> std::io::Result<(Vec<u8>, u64)> {
+    use std::io::Read as _;
+    use std::os::unix::fs::MetadataExt as _;
+    let mut file = std::fs::File::open(path)?;
+    let meta = file.metadata()?;
+    let mut data = Vec::with_capacity(usize::try_from(meta.len()).unwrap_or(0));
+    file.read_to_end(&mut data)?;
+    #[allow(clippy::cast_sign_loss)] // (bits hashed)
+    let words = [
+        meta.ino(),
+        meta.size(),
+        meta.mtime() as u64,
+        meta.mtime_nsec() as u64,
+        meta.ctime() as u64,
+        meta.ctime_nsec() as u64,
+    ];
+    let stamp = words.iter().fold(0xCBF2_9CE4_8422_2325_u64, |h, &w| {
+        (h ^ w).wrapping_mul(0x0100_0000_01B3)
+    });
+    Ok((data, stamp.max(1)))
 }
 
 /// `fileExists`.

@@ -516,10 +516,11 @@ fn resident(
     let (Ok(width), Ok(height)) = (u32::try_from(s.w), u32::try_from(s.h)) else {
         return Err(Refusal::Range);
     };
-    let level = level_of(tex, s)?;
-    // (a file's texels: the texture's own, RGBA; 0 once they changed)
-    let source = if level.is_none() && matches!(s.texels, Texels::Rgba(_)) {
-        tex.source()
+    let level = level_of(tex, s);
+    // (a file's decode: the texture's own texels, RGBA; 0 once they
+    // changed)
+    let source = if matches!(level, Ok(None)) && matches!(s.texels, Texels::Rgba(_)) {
+        tex.decode()
     } else {
         0
     };
@@ -536,7 +537,7 @@ fn resident(
         }
         deferred.push(Deferred {
             tex: TextureRef::clone(tex),
-            level,
+            level: level?,
             key,
             quads: (0, 0),
         });
@@ -1159,7 +1160,7 @@ mod tests {
     fn a_file_s_own_texels_are_named_by_the_file_its_levels_are_not() {
         let _lock = crate::core::test_lock::lock();
         let file = texture(16, 8, false);
-        file.set_source(42);
+        file.set_decode(42);
         let minified = Texture::new(
             TextureType::Rgba,
             true,
@@ -1168,7 +1169,7 @@ mod tests {
             64,
             Some(&[0x80u8; 64 * 64 * 4]),
         );
-        minified.set_source(43);
+        minified.set_decode(43);
         drop(minified.mip_for(4.0));
         let mut s = Keeping::default();
         let (mut quads, mut rows) = (Vec::new(), Vec::new());

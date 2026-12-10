@@ -205,6 +205,10 @@ pub struct Texture {
     /// of its path; 0: none, or changed): MiSTer's menu core matches the
     /// pictures it uploaded ahead from the files with it.
     source: Cell<u64>,
+    /// The decode these texels are, unchanged ([`decode_name`]: the file
+    /// as it was read; 0: none, or changed): what MiSTer's menu core keys
+    /// the textures its rasterizer reads with.
+    decode: Cell<u64>,
 }
 
 /// The number naming a picture file's decode (`path`'s 64-bit FNV-1a,
@@ -217,6 +221,17 @@ pub fn picture_source(path: &str) -> u64 {
         (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3)
     });
     h.max(1)
+}
+
+/// The name of a decode of the file at `path` read as `stamp`
+/// (`ResourceData::stamp`, 0 when unknown: the path alone), never 0: what a
+/// texture made from that decode unchanged carries ([`Texture::decode`]),
+/// and what MiSTer's menu core keys the textures it holds with, so that a
+/// file written again is never taken for the one read before.
+#[must_use]
+pub fn decode_name(path: &str, stamp: u64) -> u64 {
+    let h = picture_source(path) ^ stamp;
+    h.wrapping_mul(0x0100_0000_01B3).max(1)
 }
 
 /// Gives the texels of a released texture again, as [`Texture::new`]'s
@@ -491,6 +506,7 @@ impl Texture {
             spare: RefCell::new(Vec::new()),
             restorer: RefCell::new(None),
             source: Cell::new(0),
+            decode: Cell::new(0),
             alpha_runs: RefCell::new(None),
             runs_seen: Cell::new((0, 0)),
         };
@@ -533,6 +549,18 @@ impl Texture {
     /// ([`picture_source`] of its path).
     pub fn set_source(&self, source: u64) {
         self.source.set(source);
+    }
+
+    /// The decode these texels are, unchanged: its file as it was read
+    /// ([`decode_name`]), or 0.
+    #[must_use]
+    pub fn decode(&self) -> u64 {
+        self.decode.get()
+    }
+
+    /// Names the decode these texels are ([`decode_name`]).
+    pub fn set_decode(&self, decode: u64) {
+        self.decode.set(decode);
     }
 
     /// A number no other texture of the process has had or will have:
@@ -842,6 +870,7 @@ impl Texture {
         self.version.set(self.version.get().wrapping_add(1));
         // (no longer a file's decode)
         self.source.set(0);
+        self.decode.set(0);
         let changed = Rect::new(x as i32, y as i32, len as i32, rows as i32);
         self.dirty.set(self.dirty.get().union(&changed));
         self.clear_mips();
@@ -885,6 +914,7 @@ impl Texture {
         };
         self.version.set(self.version.get().wrapping_add(1));
         self.source.set(0);
+        self.decode.set(0);
         if rect.is_empty() {
             return;
         }

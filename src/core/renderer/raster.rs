@@ -90,11 +90,12 @@ pub struct RasterKey {
     pub version: u32,
     pub width: u32,
     pub height: u32,
-    /// The file the texels sampled are the whole decode of, unchanged
-    /// (`Texture::source`, of a texture's own texels, not a mip level), 0
-    /// otherwise: the same texels whatever texture holds them (one made
-    /// again after `MaxVRAM` let the first go, or not made yet: the
-    /// texture loader's decode made resident ahead).
+    /// The decode of a file the texels sampled are, unchanged
+    /// (`Texture::decode`, of a texture's own texels, not a mip level: the
+    /// file's path and its status as it was read), 0 otherwise: the same
+    /// texels whatever texture holds them (one made again after `MaxVRAM`
+    /// let the first go, or not made yet: the texture loader's decode made
+    /// resident ahead); a file written again is another decode.
     pub source: u64,
 }
 

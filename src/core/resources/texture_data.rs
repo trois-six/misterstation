@@ -114,6 +114,10 @@ struct Inner {
     /// released the texture is dropped like ES (which held the mutex for the
     /// whole rasterization) would have dropped it.
     ram_generation: u64,
+    /// Not in ES: the file the pixels were read from, as it was then
+    /// (`ResourceData::stamp`): a file written again is another decode
+    /// for MiSTer's menu core (`renderer::decode_name`).
+    file_stamp: u64,
     /// `OptimizeVRAM`: the largest box (screen pixels) any requester draws
     /// the image in; `None`: unknown, the image is kept whole.
     draw_bound: Option<(f32, f32)>,
@@ -439,6 +443,13 @@ impl TextureDataShared {
                 retval = self.load_svg(&path);
             } else {
                 let data = resource_manager::get_file_data(&path);
+                {
+                    // (the file the pixels about to be held are read from)
+                    let mut inner = self.lock();
+                    if inner.data_rgba.is_none() && !inner.uploaded {
+                        inner.file_stamp = data.stamp;
+                    }
+                }
                 retval = self.init_image_from_memory(data.as_slice());
             }
         }
@@ -597,7 +608,7 @@ impl compositor::AheadTexels for TextureDataShared {
         (inner.whole_file() && (width as usize, height as usize) == inner.stored_size()).then(
             || {
                 (
-                    renderer::picture_source(&inner.path),
+                    renderer::decode_name(&inner.path, inner.file_stamp),
                     width,
                     height,
                     inner.ram_generation,
@@ -626,17 +637,18 @@ impl compositor::AheadTexels for TextureDataShared {
 /// decode kept whole, of [`compositor::AHEAD_MIN_BYTES`] or more, is made
 /// resident in MiSTer's menu core's memory ahead when its rasterizer draws
 /// the motions (see [`compositor::upload_ahead`]); one atomic load
-/// otherwise.
-pub fn upload_ahead(data: &Arc<TextureDataShared>) {
+/// otherwise. Whether it was handed over.
+pub fn upload_ahead(data: &Arc<TextureDataShared>) -> bool {
     if !compositor::uploads_ahead() {
-        return;
+        return false;
     }
     let big = compositor::AheadTexels::whole(&**data)
         .is_some_and(|(_, w, h, _)| (w as usize) * (h as usize) * 4 >= compositor::AHEAD_MIN_BYTES);
-    if big {
-        let data: std::sync::Weak<TextureDataShared> = Arc::downgrade(data);
-        compositor::upload_ahead(data);
+    if !big {
+        return false;
     }
+    let data: std::sync::Weak<TextureDataShared> = Arc::downgrade(data);
+    compositor::upload_ahead(data)
 }
 
 /// `class TextureData`.
@@ -780,6 +792,7 @@ impl TextureData {
         // path, the key of the pictures uploaded ahead from the files
         if inner.whole_file() {
             texture.set_source(renderer::picture_source(&inner.path));
+            texture.set_decode(renderer::decode_name(&inner.path, inner.file_stamp));
         }
         // A file's image is read again after an unload: a GPU backend
         // drops the RAM copy once uploaded, as Batocera's uploadAndBind
@@ -1524,18 +1537,22 @@ mod tests {
         let t = TextureData::new(false);
         t.init_from_path(path.to_str().unwrap());
         assert!(t.load());
-        let source = renderer::picture_source(path.to_str().unwrap());
-        let (s, w, h, generation) = t.shared.whole().unwrap();
-        assert_eq!((s, w, h), (source, 4, 3));
+        let (name, w, h, generation) = t.shared.whole().unwrap();
+        assert_eq!((w, h), (4, 3));
         let mut read = [0u32; 12];
         assert!(t.shared.read(generation, 0, &mut read[..5]));
         assert!(t.shared.read(generation, 5, &mut read[5..]));
         assert!(!t.shared.read(generation + 1, 0, &mut read[..1]));
         assert!(!t.shared.read(generation, 10, &mut [0; 3]));
-        // the texels made ahead are the texture's, which is named by the file
+        // the texels made ahead are the texture's, which is named by the
+        // file and by this decode of it
         assert!(t.upload_and_bind());
         let texture = t.texture().unwrap();
-        assert_eq!(texture.source(), source);
+        assert_eq!(
+            texture.source(),
+            renderer::picture_source(path.to_str().unwrap())
+        );
+        assert_eq!(texture.decode(), name);
         assert_eq!(texels_of(&texture), read);
         // then no longer offered
         assert!(t.shared.whole().is_none());
@@ -1544,6 +1561,51 @@ mod tests {
         let t = TextureData::new(false);
         assert!(t.init_from_rgba_vec(vec![255; 4 * 12], 4, 3));
         assert!(t.shared.whole().is_none());
+    }
+
+    #[test]
+    fn a_file_written_again_is_another_decode() {
+        use compositor::AheadTexels as _;
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.png");
+        let png = |shade: u8| {
+            let mut out = std::io::Cursor::new(Vec::new());
+            image::RgbaImage::from_pixel(4, 3, image::Rgba([shade, 0, 0, 255]))
+                .write_to(&mut out, image::ImageFormat::Png)
+                .unwrap();
+            out.into_inner()
+        };
+        let name = || {
+            let t = TextureData::new(false);
+            t.init_from_path(path.to_str().unwrap());
+            assert!(t.load());
+            t.shared.whole().unwrap().0
+        };
+        let at = |secs: u64| std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs);
+        std::fs::write(&path, png(10)).unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(at(1_000_000)).unwrap();
+        drop(file);
+        let first = name();
+        // the same file read again: the same decode
+        assert_eq!(name(), first);
+        // the file written again at the same size (a scraper's new image)
+        let again = png(20);
+        assert_eq!(again.len(), png(10).len());
+        std::fs::write(&path, again).unwrap();
+        let file = std::fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(at(1_000_002)).unwrap();
+        drop(file);
+        assert_ne!(name(), first);
+        // another file put at the path, with the first's size and time
+        let other = dir.path().join("b.png");
+        std::fs::write(&other, png(10)).unwrap();
+        let file = std::fs::File::options().write(true).open(&other).unwrap();
+        file.set_modified(at(1_000_000)).unwrap();
+        drop(file);
+        std::fs::rename(&other, &path).unwrap();
+        assert_ne!(name(), first);
     }
 
     fn png_1x1() -> Vec<u8> {
