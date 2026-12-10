@@ -1482,7 +1482,7 @@ fn the_full_size_frame_after_a_motion_is_not_drawn_over() {
     play(
         &mut b,
         &mut prev,
-        (0..4).map(|i| slide(-30.0 + 10.0 * i as f32)),
+        (0..4_u8).map(|i| slide(-30.0 + 10.0 * f32::from(i))),
     );
     assert_eq!(b.half_frames_shown(), (3, true));
     // the motion stops (calm frames), then a popup is appended
