@@ -239,6 +239,19 @@ fn same_texels(a: &RasterKey, b: &RasterKey) -> bool {
     a == b || (b.source != 0 && a.source == b.source && (a.width, a.height) == (b.width, b.height))
 }
 
+/// The main thread's threads waiting for the compositor's state in this
+/// module's calls ([`lock_main`]): the `raster-ahead` thread writes no
+/// chunk meanwhile, so that a frame waits for one chunk at most.
+static MAIN_WAITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The compositor's state, for the main thread (see [`MAIN_WAITS`]).
+fn lock_main(c: &Compositor) -> std::sync::MutexGuard<'_, State> {
+    MAIN_WAITS.fetch_add(1, Ordering::AcqRel);
+    let st = lock(&c.state);
+    MAIN_WAITS.fetch_sub(1, Ordering::AcqRel);
+    st
+}
+
 /// The rasterizer's mapping: the lists, the probe's target and the
 /// textures (device memory, no RAM).
 fn mapping(c: &Compositor, room: u32) -> Option<&DeviceMap> {
@@ -273,7 +286,7 @@ fn core_idle<'a>(
         }
         drop(st);
         let done = wait(c, seq, DRAW_TIMEOUT).is_some();
-        st = lock(&c.state);
+        st = lock_main(c);
         if !done {
             return None;
         }
@@ -427,7 +440,7 @@ fn table_row(r: &RasterRow) -> [u32; 8] {
 #[must_use]
 pub fn raster_turned() -> bool {
     current().is_some_and(|c| {
-        let st = lock(&c.state);
+        let st = lock_main(&c);
         st.raster.ready == Some(true) && st.raster.turned
     })
 }
@@ -446,7 +459,7 @@ pub fn raster_ready() -> bool {
     if !c.active.load(Ordering::Acquire) {
         return false;
     }
-    let mut st = lock(&c.state);
+    let mut st = lock_main(&c);
     if st.pages.is_none() {
         return false;
     }
@@ -532,7 +545,7 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
 #[must_use]
 pub fn raster_lookup(key: RasterKey) -> Option<RasterTexture> {
     let c = current()?;
-    let mut st = lock(&c.state);
+    let mut st = lock_main(&c);
     if st.raster.ready != Some(true) {
         return None;
     }
@@ -553,7 +566,7 @@ pub fn raster_lookup(key: RasterKey) -> Option<RasterTexture> {
 #[must_use]
 pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<RasterTexture> {
     let c = current()?;
-    let mut st = lock(&c.state);
+    let mut st = lock_main(&c);
     if st.raster.ready != Some(true) {
         return None;
     }
@@ -648,7 +661,7 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
 #[must_use]
 pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> Option<bool> {
     let c = current()?;
-    let mut st = lock(&c.state);
+    let mut st = lock_main(&c);
     let pages = st.pages?;
     if st.raster.ready != Some(true)
         || st.raster.pending.is_some()
@@ -723,9 +736,9 @@ pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> Option<bool> {
 #[must_use]
 pub fn raster_finish() -> Option<bool> {
     let c = current()?;
-    let seq = lock(&c.state).raster.pending.as_ref()?.seq;
+    let seq = lock_main(&c).raster.pending.as_ref()?.seq;
     let state = wait(&c, seq, DRAW_TIMEOUT);
-    let mut st = lock(&c.state);
+    let mut st = lock_main(&c);
     let rs = &mut st.raster;
     let pending = rs.pending.take()?;
     let Some(state) = state else {
@@ -779,6 +792,8 @@ const AHEAD_JOBS: usize = 4;
 const AHEAD_CHUNK: usize = 8192;
 /// How often the thread looks whether the core finished its frame.
 const AHEAD_POLL: Duration = Duration::from_millis(1);
+/// How often it looks whether the main thread got the state it waits for.
+const AHEAD_YIELD: Duration = Duration::from_micros(100);
 /// How long a chunk waits for the core to be idle before its decode is
 /// given up.
 #[cfg(not(test))]
@@ -927,6 +942,10 @@ fn write_ahead(c: &Compositor, job: &Weak<dyn AheadTexels>, buf: &mut [u32]) -> 
         }
         let mut idle_for = Duration::ZERO;
         loop {
+            // (a frame waiting for the state goes first)
+            while MAIN_WAITS.load(Ordering::Acquire) > 0 {
+                std::thread::sleep(AHEAD_YIELD);
+            }
             match write_chunk(c, (key, offset), (at, n), &buf[..len]) {
                 Chunk::Written { last } => {
                     at += len;
@@ -1585,6 +1604,30 @@ mod tests {
         assert_eq!(lock(&c.state).raster.textures.len(), 1);
         drop(c);
         super::super::release();
+    }
+
+    #[test]
+    fn nothing_is_written_ahead_while_the_main_thread_waits_for_the_state() {
+        let _lock = crate::core::test_lock::lock();
+        let (_f, mut file, c) = with_rasterizer(16 * ALIGN);
+        let c = Arc::new(c);
+        let d = decode();
+        MAIN_WAITS.fetch_add(1, Ordering::AcqRel);
+        let thread = {
+            let (c, job) = (Arc::clone(&c), job(&d));
+            std::thread::spawn(move || write_ahead(&c, &job, &mut [0; 4]))
+        };
+        std::thread::sleep(Duration::from_millis(30));
+        // (its place taken, nothing written)
+        assert_eq!(lock(&c.state).raster.textures[0].written, 0);
+        MAIN_WAITS.fetch_sub(1, Ordering::AcqRel);
+        assert!(thread.join().unwrap());
+        let t = &lock(&c.state).raster.textures[0];
+        assert!(!t.writing);
+        assert_eq!(
+            super::super::tests::get(&mut file, ARENA_ADDR + t.offset, 12),
+            d.texels
+        );
     }
 
     #[test]
