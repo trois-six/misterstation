@@ -333,7 +333,7 @@ fn a_held_list_keeps_the_motion_until_it_is_released() {
     play(
         &mut b,
         &mut prev,
-        (0..4).map(|i| slide(-30.0 + 10.0 * i as f32)),
+        (0..4_u8).map(|i| slide(-30.0 + 10.0 * f32::from(i))),
     );
     assert_eq!(b.half_frames_shown(), (3, true));
     // the list waits for its next step: nothing changes, nothing is shown,

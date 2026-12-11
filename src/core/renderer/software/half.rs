@@ -175,6 +175,10 @@ pub(super) struct Quality {
 /// The half-size frames' state across frames (see the module
 /// documentation).
 #[derive(Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent facts of the motion's last frames, not a state machine"
+)]
 pub(super) struct Motion {
     /// The surface shows a half-size frame (the 1080p frame is stale).
     active: bool,

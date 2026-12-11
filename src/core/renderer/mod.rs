@@ -3495,6 +3495,10 @@ fn push_transformed(list: &mut DisplayList, m: &Transform, scissor: Rect, cmd: &
 /// `Renderer::swapBuffers`: hands the frame to the backend. Returns what
 /// the backend did with it ([`Swap`]), so the main loop can wait when the
 /// swap did not; [`Swap::Unchanged`] without a backend.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the recorded frame's per-frame flags, in order"
+)]
 pub fn swap_buffers() -> Swap {
     #[cfg(feature = "perf-stats")]
     let timer = crate::core::perf_stats::phase_start();
