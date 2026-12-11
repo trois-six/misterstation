@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests.
+description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests; the rasterizer's textures written through a write-combined window of MiSTer_fb.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T09:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -14,6 +14,7 @@ sources:
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/video.cpp", title: "Main_MiSTer video.cpp (video_cmd fb_cmd1 window, video_fb_enable)" }
   - { id: sweep, resource: ../es-reference.md, title: "Reference comparison, theme sweep (MiSTer pass, FPGA core pass)" }
   - { id: swscale, resource: "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz", title: "FFmpeg 9.0.2 libswscale (default YUV to RGB matrix)" }
+  - { id: arm-mmu, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/tree/MiSTer-v6.18/arch/arm/mm", title: "MiSTer's Linux 6.18: arch/arm/mm/mmu.c (phys_mem_access_prot), cache-l2x0.c (l2c210_sync), asm/barrier.h (wmb with an outer cache)" }
   - { id: mister-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb.c, the MiSTer framebuffer driver (mode parameter, mmap of smem_len)" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/menu.cpp", title: "Main_MiSTer menu.cpp (F1, F9, F12, the Scripts menu's VT switch)" }
   - { id: sdl-evdev-kbd, resource: "https://github.com/libsdl-org/SDL/blob/release-2.26.4/src/core/linux/SDL_evdev_kbd.c", title: "SDL 2.26.4 SDL_evdev_kbd.c (the console keyboard's mute and emergency cleanup; vendored by sdl2-sys 0.38.0)" }
@@ -49,9 +50,10 @@ pixels as before (see [Free when unused](#free-when-unused)).
 | `compositor/sprite.rs` | The sprite layer of ABI 1.6 (stage C): the version and the clear, the blocks used in turn and the sources' arena in the cores' DDR3, the table's `spr_list` and `spr_ctrl`, what the core says of the sprites |
 | `core/renderer/sprites.rs`, `core/renderer/software/sprite.rs` (`sprite/quantize.rs`) | The sprite candidates the views mark (the carousel's logos); the sources (drawn once, palettized or ARGB4444), their placement on the output, the frames that leave them out |
 | `core/renderer/pages.rs`, `core/renderer/software/page.rs` | The camera groups recorded in page space; the page made and the frames drawn over it (the [backend notes](backend-native.md), "Frames over the page of their camera group") |
+| `compositor/fast.rs` | The rasterizer's memory mapped write-combined through `MiSTer_fb` (see "Fast uploads"): the plan (the PL310 found, `/dev/fb0`'s `smem_start`), the wide stride, the window kept for the process, the PL310's cache sync before each doorbell |
 | `compositor/raster.rs` | The rasterizer of ABI 1.8-draft (phase P1 of the [rasterizer study](../research/mister-fpga-rasterizer.md)): the probe, the textures in the cores' DDR3, the command lists and the control block, the wait for the status |
 | `core/renderer/raster.rs`, `core/renderer/software/raster.rs` | The quads of a rasterized frame; the translation of a motion frame's halved list into them (the clip, the level, the steppers as the pixel loops set them up; one-axis gradients as color strips; repeated textures laid out), and what stays the CPU's |
-| `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
+| `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses; `store_barrier` (`dsb st`) before a doorbell (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
 | `core/renderer/software.rs` | the key's second pass and the alpha it leaves in the frame's top byte |
 | `core/renderer/software/background.rs` | which bottom image the layer shows, frame by frame; the frame drawn without it, its alpha kept |
@@ -1446,7 +1448,8 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
 * **Textures** (`raster_texture`): in the cores' DDR3 from `0x36000000` (after the picture layers'
   slots),
   `MaxVRAM` at most (128 MiB), the least recently used let go; uploaded
-  through `/dev/mem` when a frame first needs them, at most 16 MB a frame
+  through the write-combined window (below, "Fast uploads"; `/dev/mem`
+  without it) when a frame first needs them, at most 16 MB a frame
   past its first texture (the frame is then the CPU's; the next frames
   upload the rest). Alpha atlases become white texels of their alpha.
   No texture is written while the core draws a frame (P5: the uncached
@@ -1594,7 +1597,113 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   of 16 runs (a motion's first frame drawn under the 1080p page); with
   P2's cap, 1 of 16 (art-book-next, under the half-size page).
 
-## Free when unused
+## Fast uploads (the rasterizer's memory write-combined)
+
+`/dev/mem` maps the FPGA's half of the DDR (`0x20000000` up, above the
+kernel's `mem=511M`) strongly ordered: on ARM, `phys_mem_access_prot`
+gives `pgprot_noncached` to any page that is not the kernel's RAM, with
+or without `O_SYNC`[^arm-mmu], and every store then waits for the
+memory's answer. On the DE10-Nano an 8 MB NEON copy takes 91 ms there
+(92 MB/s; `memcpy` 83 MB/s): a 1280x720 picture 40 ms, a 1080p one
+90 ms, written in the frame that first draws it. The stock MiSTer
+kernel (6.18, no UIO, no dma-buf heaps, `CONFIG_STRICT_DEVMEM` off) has
+one write-combined mapping of that memory: `MiSTer_fb`'s `mmap`
+(`fb_io_mmap`, `pgprot_framebuffer`: write-combined on ARM) of
+`smem_start .. +smem_len`, where the driver sets `smem_len = stride *
+height` from its `mode` parameter with no limit[^mister-fb].
+
+**The window** (`compositor::fast`, from `FbOwner::acquire`): once a
+process, at a screen acquisition on a menu core whose rasterizer status
+says ABI 1.8 or later, between taking the console and the two pages:
+
+1. the plan: the device tree names a PL310 at `0xFFFEF000` (one small
+   read of `/proc/device-tree`), its registers' page mapped from
+   `/dev/mem`, `/dev/fb0`'s `smem_start` read (`FBIOGET_FSCREENINFO`)
+   and the window's start page-aligned after it;
+2. `fb_pages::Hold::with_mode`: under the two pages' rules (the console
+   held, in `KD_GRAPHICS`, the active VT; the record and the kill marker
+   written first, the marker now naming Main's mode and ours), Main's
+   mode is written with its own size and a stride wide enough to reach
+   the window's end (`8888 1 1920 1080 411712` for Main's 1080p and an
+   8 MB window at `0x3C000000`; MiSTerStation's whole arena, `0x36000000
+   .. 0x3E090000`, takes a stride of 435,520 bytes). The rows stay
+   Main's, so fbcon resizes no VT (a hidden VT in `KD_TEXT` is resized
+   only when the mode's rows or columns change);
+3. the window (`0x36000000`, 128.6 MiB: the lists, the row tables and
+   `TEX_MAX` of textures, whatever `MaxVRAM` says) is mapped from
+   `/dev/fb0` at its offset;
+4. Main's mode is written back at once and read back (the mapping
+   outlives the mode: the driver never takes a mapping back); the
+   driver's `res_count` noted after it, as for the two pages.
+
+Each mode write takes about 6 ms (the driver clears its 8 MiB: what
+every acquisition's mode write does). The window is kept for the life
+of the process (a thread-local of the UI thread, like the compositor)
+and taken by every compositor created after it (`Mem::raster`: the
+window when it holds the arena, `/dev/mem` otherwise). It maps no RAM
+(FPGA memory outside Linux); its page tables are those the `/dev/mem`
+mapping of the same arena took at the first motion frame (about 256 KB
+of the kernel's), now taken at the first acquisition with the core.
+
+**Ordering.** Write-combined stores may wait in the A9's buffers and in
+the L2 cache controller's store buffer (the PL310, r3p3 here, which a
+`dsb` does not drain). Before each doorbell (the rasterizer's control
+block in `kick`, the descriptor table in `write_locked`, which then also
+covers the UI pages written through the framebuffer's own write-combined
+mapping), the writer does what the kernel's `wmb()` does before a device
+reads memory written through a bufferable mapping
+(`CONFIG_ARM_DMA_MEM_BUFFERABLE`: `dsb st`, then `outer_sync()`)[^arm-mmu]:
+`store_barrier` (`dsb st`, `core::sys::mmap`), then the PL310's
+`CACHE_SYNC` written 0 through its `/dev/mem` page and its bit read until
+clear (`OuterSync::sync`; the kernel's `l2c210_sync` writes the same
+register without a lock from any CPU). The textures written ahead by the
+texture loader's thread are written under the compositor's state, whose
+lock orders them before the main thread's barrier; the cache sync
+drains the PL310 for both processors. Cost: 0.1 us idle, 15 us after an
+8 MB copy.
+
+**Fallbacks** (`/dev/mem`, as before): no PL310 named by the device
+tree, `/dev/fb0` or its fixed information unavailable, the console not
+held in graphics mode in front (tried again at the next acquisition), a
+mode the driver does not apply or a mapping it refuses (not tried
+again), a core without the rasterizer (nothing tried). `perf-stats`
+builds: `MISTERSTATION_PERF_FAST=off` keeps `/dev/mem` (the same binary
+measured both ways).
+
+**Measured** on the DE10-Nano (2026-12-10, the board's 6.18.38 kernel,
+`target/agent-fu` micro-benchmarks, not tracked):
+
+| 8 MB copy into `0x3C000000` | best | rate |
+|---|---|---|
+| `/dev/mem`, NEON stores (`copy_to_device`'s loop) | 91.5 ms | 92 MB/s |
+| `/dev/mem`, `memcpy` | 101.7 ms | 83 MB/s |
+| window, NEON stores | 13.1 ms | 642 MB/s |
+| window, `memcpy` | 19.3 ms | 435 MB/s |
+| window, NEON stores, `dsb st` and cache sync | 13.1 ms | 639 MB/s |
+
+Every word written through the window read back the same through
+`/dev/mem`. The ordering stress (`rastress`): a texture written through
+the window, the rasterizer kicked at once to copy it 1:1 into a target,
+the target compared with the texels and with the same frame drawn again
+2 ms later: 2,000 frames of a 16x1 texture (the last texels written the
+first read) and 500 of 256x64 with each barrier (the full sync, `dsb`
+alone, `dmb ish` alone, none), then 20,000 frames of 16x1 with the full
+sync and with none and 2,000 of 1024x256 (1 MB) with the full sync:
+every frame equal to its texels, none stale. The hardware drained the buffers before the core read them in
+every case; the sync is kept as the design's guarantee (the kernel's
+rule), at its cost of a fraction of a microsecond.
+
+On the themes (2026-12-11, two interleaved rounds against main
+`377ebf9c`, the menu core `ng-fix1`; the [main thread's motion
+frame](../research/main-thread-motion-frame.md), "Seventh round"):
+carbon-batocera's held carousel 37.7 -> 50.0 fps (a step's 1280x720
+picture 124 to 159 ms of `upload` -> 11 to 36), Hypermax-Plus-PixN with
+its converted video (a texture written every frame) 13.9 -> 18.3 fps
+held and 15.4 -> 17.9 idle (the run's uploads 70.6 -> 32.0 s),
+art-book-next and knulli within their spread (their uploads a third to a
+fifth); no underrun line in any run, `VmHWM` unchanged, no oops, Main's
+mode back after every run.
+
 
 * ES-replacement mode: `is_mister` is false, nothing is detected; per
   frame `frame_end` reads one thread-local `None`.
@@ -1604,6 +1713,9 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   (absent: nothing more). The player asks
   `video_compositor()` (a thread-local `None`), the renderer never sees
   a key: the same code path and the same pixels as before.
+* Fast uploads: only with a core that has the rasterizer, once a
+  process; otherwise two word reads of the rasterizer's status (in the
+  descriptor's page, already mapped) per acquisition with the core.
 * Two UI pages, only with the core detected. Otherwise: per screen
   acquisition on the menu core one more `/dev/mem` mapping and a few
   word reads (`clear_stale_table`; nothing written unless a table was
@@ -2127,6 +2239,15 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
 
 ## Gaps and follow-ups
 
+* Fast uploads cover the rasterizer's memory only. The other regions the
+  CPU writes (the pictures' slots at `0x2A000000`, the camera pages at
+  `0x24000000`, the sprites at `0x28000000`, the video ring at
+  `0x237BB000`) are reachable by the same window (all after
+  `smem_start`) and still go through `/dev/mem`; `BUF0` (the background
+  pictures, before `smem_start`) cannot. Each would cost its page tables
+  from the first acquisition; the pictures and the pages are written at
+  rest on threads of their own, so the gain is not in the motion frames.
+
 * Two UI pages: copying each band right after it is drawn, on both
   threads (P1080-1's second half), is done when the core already left
   the hidden page before the frame (S1, see the [backend
@@ -2227,6 +2348,7 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
 [^main-video]: Main_MiSTer video.cpp
 [^swscale]: FFmpeg 9.0.2 libswscale
 [^sweep]: Reference comparison, theme sweep
+[^arm-mmu]: Linux 6.18 (MiSTer's kernel), `arch/arm/mm/mmu.c` `phys_mem_access_prot`, `arch/arm/include/asm/barrier.h` (`wmb()` with an outer cache), `arch/arm/mm/cache-l2x0.c` (`l2c210_sync`)
 [^mister-fb]: MiSTer_fb.c, the MiSTer framebuffer driver
 [^main-menu]: Main_MiSTer menu.cpp
 [^sdl-evdev-kbd]: SDL 2.26.4 SDL_evdev_kbd.c

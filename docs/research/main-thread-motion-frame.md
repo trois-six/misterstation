@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "The main thread's motion frame on the DE10-Nano"
-description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step, what was tried and what is left."
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step, what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads, half-size, pacing]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T09:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
@@ -13,6 +13,8 @@ sources:
   - { id: resources, resource: ../porting/core-resources.md, title: "Core resources porting notes: a decoded image's texels made on the loader thread" }
   - { id: video, resource: ../porting/core-video.md, title: "Video porting notes: half-size motion frames (MiSTer)" }
   - { id: theme, resource: "Hypermax-Plus-PixN's Menu-01.xml (the board's sweep copy, read only)", title: "Hypermax-Plus-PixN: the system view's backgroundvideo" }
+  - { id: fast, resource: ../porting/mister-fpga.md, title: "Compositor porting notes: fast uploads (the rasterizer's memory write-combined through MiSTer_fb)" }
+  - { id: runs7, resource: "board campaign notes of 2026-12-10 and 11 (not published: runs fu-ctl-n1, fu-1-n1, fu-ctl-n2, fu-1-n2 on the DE10-Nano; MiSTerStation's branch fast-uploads, the menu core misterstation-menu-ng-fix1.rbf; the micro-benchmarks wcbench and rastress)", title: "Write-combined uploads: board runs" }
   - { id: runs4, resource: "board campaign notes of 2026-12-10 (not published: runs cb-probe1, cb-probe2, cb-c, cb-d, cb-e, cb-f on the DE10-Nano; MiSTerStation's branch cb-uploads, the menu core misterstation-menu-tight.rbf)", title: "The pictures' uploads ahead: board runs" }
   - { id: runs6, resource: "board campaign notes of 2026-12-10 (not published: runs me-ctl, me-a, me-ctlc, me-c, me-ctld, me-d on the DE10-Nano with the 2.2 menu core's tight build; MiSTerStation's branch motion-end on main bf03d455, whose binary is the control)", title: "The ends of a held motion: board runs" }
   - { id: half, resource: ../porting/backend-native.md, title: "Native backend porting notes: half-size motion frames, a held direction" }
@@ -551,6 +553,76 @@ trace from 37 to 40 fps and broke `trace_carbon_carousel_lands_on_three_refreshe
 frames are within the spread of the frame rate (the branch's runs 3.7
 to 5.0 frames a window, the controls' 2.0 to 9.5).
 
+## Seventh round: write-combined uploads
+
+Every texture written into the menu core's memory went through
+`/dev/mem`, which maps the FPGA's half of the DDR strongly ordered (any
+page outside the kernel's RAM gets `pgprot_noncached` on ARM, with or
+without `O_SYNC`): each store waits for the memory's answer. The stock
+MiSTer kernel's one write-combined mapping of that memory is
+`MiSTer_fb`'s `mmap` of `smem_start .. +stride * height`, the driver
+taking any `mode`. Now, once a process, at a screen acquisition on a
+core with the rasterizer and with the console held in graphics mode in
+front (the two pages' rules), Main's mode is written with a stride wide
+enough to reach the end of the rasterizer's memory (Main's rows: fbcon
+resizes no VT), the rasterizer's 128.6 MiB are mapped from `/dev/fb0`,
+and Main's mode is written back at once; each doorbell first drains the
+write-combined stores (`dsb st` and the PL310's cache sync, the kernel's
+`wmb()`). The [compositor notes](../porting/mister-fpga.md), "Fast
+uploads", have the design, the ordering and the fallbacks[^fast].
+
+**The writes** (an 8 MB copy into `0x3C000000`, best of five): `/dev/mem`
+91.5 ms (92 MB/s) with the NEON stores, 101.7 ms with `memcpy`; the
+window 13.1 ms (642 MB/s) with the NEON stores, 19.3 ms with `memcpy`,
+13.1 ms with the barrier and the cache sync (15 us after the copy, 0.1
+us idle). Each mode write takes about 6 ms. No stale texel in 46,000
+frames of an ordering stress (a texture written, the rasterizer kicked
+at once, its frame compared with the texels and with a redraw), with
+the full barrier and with none: the barrier is the design's guarantee,
+not a fix of something seen.
+
+**The board** (the held carousel's fps; the idle view's for
+Hypermax-Plus-PixN-conv, whose video is a texture written every frame;
+`upload`: the step timer of a rasterized frame's missing textures,
+which also waits for the core's frame in flight; the control is main
+`377ebf9c`, the candidate the branch, two interleaved rounds, the menu
+core `ng-fix1` for both, Hypermax-Plus-PixN with its video converted by
+`tools/convert-videos` as users are told to)[^runs7]:
+
+| Theme | Binary | held carousel fps | carousel's `upload`: sum, max (ms) | the run's `upload` (ms) | largest carousel interval (ms) | VmHWM (MB) |
+|---|---|---|---|---|---|---|
+| carbon-batocera | control | 37.8, 37.6 | 668 / 124, 733 / 159 | 853, 865 | 239, 224 | 94.8, 96.1 |
+| carbon-batocera | window | 51.5, 48.4 | 448 / 36, 434 / 11 | 490, 469 | 350, 239 | 96.3, 95.2 |
+| Hypermax-Plus-PixN-conv | control | 14.6, 13.2 (idle 15.8, 14.9) | 4,026 / 70, 4,062 / 66 | 70,867, 70,337 | 147, 117 | 180.2, 171.1 |
+| Hypermax-Plus-PixN-conv | window | 19.9, 16.6 (idle 18.3, 17.4) | 1,980 / 32, 1,736 / 29 | 32,289, 31,667 | 106, 134 | 173.1, 170.9 |
+| art-book-next | control | 30.0, 31.2 | 98 / 18, 79 / 19 | 261, 268 | 138, 208 | 68.2, 68.4 |
+| art-book-next | window | 30.0, 30.0 | 31 / 11, 29 / 8 | 89, 66 | 154, 150 | 68.9, 68.9 |
+| knulli | control | 29.2, 30.2, 29.2 | 47 / 31, 73 / 58, 74 / 48 | 76, 115, 100 | 143, 147, 167 | 78.6, 78.6, 75.0 |
+| knulli | window | 15.9, 32.6, 29.9 | 71 / 61, 14 / 9, 21 / 14 | 71, 21, 45 | 423, 173, 196 | 79.1, 75.1, 79.0 |
+
+* **carbon-batocera**: the steps' picture writes (a 1280x720 picture
+  124 to 159 ms of a frame in the control) take 11 to 36 ms; the held
+  carousel 37.7 -> 50.0 fps on average. The largest intervals left are
+  the CPU's 1080p frames of the motions' ends and first frames (180 to
+  350 ms in both binaries, no upload in them).
+* **Hypermax-Plus-PixN-conv**: its video, a texture written every frame
+  (it cannot use the video layer: `rotation -4`), costs 7.5 ms of
+  `upload` a frame instead of 24 (the run's total 70.6 -> 32.0 s); the
+  held carousel 13.9 -> 18.3 fps, the idle view 15.4 -> 17.9.
+* **art-book-next** sits on its grid of two refreshes (30 fps) in both;
+  its uploads are a third.
+* **knulli**: its motions are mostly the CPU's; the uploads a third to
+  a fifth. The first candidate run (15.9 fps) had both cores 96 % busy
+  with the process at 61 % (something else on the board); the third
+  pair, run to check it, is within the control's spread.
+* **Underruns**: 0 lines in all 18 runs, the phases' and the logged
+  ones. No oops; Main's mode (`8888 1 1920 1080 7680`) back after every
+  run; the window mapped in every candidate run ("the rasterizer's memory
+  mapped write-combined"), before the two pages.
+* **Memory**: `VmHWM` within the control's spread (no RAM kept: the
+  window is device memory).
+
+
 ## Left
 
 * **Hypermax-Plus-PixN's decoder**: about one of the two cores for the
@@ -562,15 +634,12 @@ to 5.0 frames a window, the controls' 2.0 to 9.5).
   upload smaller the main thread now waits for the core's frame (its
   `present` 8 to 12 ms a frame): the core's drawing of the turned
   triangles is the next bound of this view.
-* **A write-combined mapping of the cores' DDR** (760 MB/s against 98
-  MB/s): every rasterizer upload (this video's 0.69 MB, carbon-batocera's
-  8 MB pictures) 7.7 times shorter. `MiSTer_fb`'s `mode` sets `smem_len =
-  stride * height` with no limit and its `mmap` is write-combined, so a
-  mode tall enough to reach the rasterizer's arena (`0x36000000` to
-  `0x3E010000`: about 61,200 rows of 7,680 bytes) would map it; the
-  console's 2160-row lesson (fbcon resizing to the mode in `KD_TEXT`, a
-  kernel oops) applies, and the driver clears only its own 8 MB on a
-  mode write. Not tried (a kernel-facing change, the owner's decision).
+* **The other regions the CPU writes** (the picture layers' slots, the
+  camera pages, the sprites, the video ring) still go through
+  `/dev/mem`: the window could map them too (all after `smem_start`),
+  at the cost of their page tables from the first acquisition; they are
+  written at rest or on the decoder's thread, not in the motion frames
+  (the sixth round).
 * **The turned rows** (about 3 µs a row on the board, 4,550 a frame): the
   span's ends are tested pixel by pixel with `f32` weights (some ten
   tests a row); an incremental test along the row, exact with the
@@ -582,10 +651,6 @@ to 5.0 frames a window, the controls' 2.0 to 9.5).
 * **The pacer after a slow frame**: after a step the frames often stay
   on the grid of three refreshes for a while (`present` waiting 30 to 35
   ms for the page), though the core draws a frame in 14 to 15 ms.
-* **`/dev/mem`'s strongly-ordered writes**: 40 to 75 MB/s for every
-  texture written into the core's memory; a write-combined mapping (a
-  kernel module, or `MiSTer_fb`'s mapping extended) would make them
-  several times faster, ahead or not.
 * **A step's `render`** (15 to 48 ms): the new system's glowing texts'
   coverage and SVG logos made on the main thread.
 * **A half-size level for the core** (the 1080p pictures read at two
@@ -616,3 +681,5 @@ to 5.0 frames a window, the controls' 2.0 to 9.5).
 [^runs4]: The pictures' uploads ahead: board runs
 [^runs6]: The ends of a held motion: board runs
 [^half]: Native backend porting notes: half-size motion frames, a held direction
+[^fast]: Compositor porting notes: fast uploads
+[^runs7]: Write-combined uploads: board runs
