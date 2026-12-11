@@ -1548,6 +1548,12 @@ mod tests {
         stop.store(true, Ordering::Relaxed);
         core.join().unwrap();
         super::super::release();
+        // the probes that answered turned the uploads ahead on: off again
+        // for the next test (process-wide)
+        AHEAD_ON.store(false, Ordering::Release);
+        let mut ahead = lock(&AHEAD);
+        ahead.jobs.clear();
+        ahead.comp = None;
     }
 
     #[test]
