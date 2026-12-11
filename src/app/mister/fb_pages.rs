@@ -85,6 +85,9 @@ pub struct Restore {
     main: FbMode,
     /// The mode MiSTerStation wrote: Main's doubled, or wider.
     ours: FbMode,
+    /// Whether `ours` is the two-page mode (otherwise the wide mode of
+    /// [`Hold::with_mode`], left only when it could not be written back).
+    pages: bool,
     /// [`PAGES_MARKER`].
     marker: PathBuf,
 }
@@ -148,6 +151,13 @@ fn try_take_pages() -> Option<Restore> {
 
 /// Whether the two-page mode is on.
 pub fn pages_on() -> bool {
+    with_pages(|p| p.as_ref().is_some_and(|r| r.pages))
+}
+
+/// Whether a mode of MiSTerStation's larger than the console's mapping is
+/// recorded: the two pages, or a wide mode that could not be written back
+/// (the console must then stay in graphics mode).
+pub fn mode_kept() -> bool {
     with_pages(|p| p.is_some())
 }
 
@@ -187,9 +197,9 @@ impl<C: Console> Hold<C> {
         self.console_keyboard(false);
         console.keyboard(true);
         if let Some(old) = self.console.replace(console)
-            && pages_on()
+            && mode_kept()
         {
-            log::error!("MiSTer: a second console taken while two pages are on");
+            log::error!("MiSTer: a second console taken while the framebuffer's mode is larger");
             std::mem::forget(old);
         }
         set_console_held(true);
@@ -218,6 +228,11 @@ impl<C: Console> Hold<C> {
         if pages_on() {
             return true;
         }
+        // a wide mode left over (its restore failed): Main's mode first
+        if mode_kept() && !self.leave_pages() {
+            log::warn!("MiSTer: one framebuffer page (the framebuffer's mode is still larger)");
+            return false;
+        }
         match self.console_ready() {
             Ok(()) => {}
             Err(NOT_HELD) => {
@@ -229,7 +244,7 @@ impl<C: Console> Hold<C> {
                 return false;
             }
         }
-        match write_ours(&io, marker, main, main.doubled()) {
+        match write_ours(&io, marker, main, main.doubled(), true) {
             Ok(_) => {
                 log::info!(
                     "MiSTer: two framebuffer pages ({}x{} each)",
@@ -250,7 +265,8 @@ impl<C: Console> Hold<C> {
     /// Main's mode back: under the rules of [`Self::enter_pages`] (the
     /// console held in `KD_GRAPHICS`, in front; the record and the marker
     /// for a crash or a kill meanwhile). `None` (and `f` not run) when the
-    /// mode could not be written. Not while the two-page mode is on.
+    /// mode could not be written. Not while a mode of ours is recorded (the
+    /// two pages, or a wide mode not written back).
     pub fn with_mode<R>(
         &mut self,
         io: &Arc<dyn ModeIo>,
@@ -259,14 +275,14 @@ impl<C: Console> Hold<C> {
         wide: FbMode,
         f: impl FnOnce() -> R,
     ) -> Option<R> {
-        if pages_on() {
+        if mode_kept() {
             return None;
         }
         if let Err(why) = self.console_ready() {
             log::info!("MiSTer: the framebuffer mode not widened ({why})");
             return None;
         }
-        let restore = match write_ours(io, marker, main, wide) {
+        let restore = match write_ours(io, marker, main, wide, false) {
             Ok(r) => r,
             Err(e) => {
                 log::warn!("MiSTer: the framebuffer mode not widened ({e})");
@@ -356,6 +372,7 @@ fn write_ours(
     marker: &Path,
     main: FbMode,
     ours: FbMode,
+    pages: bool,
 ) -> Result<Restore, String> {
     if let Err(e) = fs::write(marker, format!("{}{}", main.line(), ours.line())) {
         log::warn!("MiSTer: cannot write {}: {e}", marker.display());
@@ -364,6 +381,7 @@ fn write_ours(
         io: io.clone(),
         main,
         ours,
+        pages,
         marker: marker.to_path_buf(),
     };
     // recorded first: a crash during the write undoes it
@@ -458,6 +476,7 @@ pub fn recover_pages(path: &Path, marker: &Path) {
         io,
         main,
         ours,
+        pages: ours == main.doubled(),
         marker: marker.to_path_buf(),
     }
     .apply(true);

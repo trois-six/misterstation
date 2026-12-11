@@ -24,14 +24,17 @@
 //! block, the descriptor table) the writer does what the kernel's `wmb()`
 //! does before a device reads memory written through a bufferable mapping:
 //! `dsb st`, then a cache sync of the PL310 ([`OuterSync`]), written
-//! through `/dev/mem`'s mapping of its registers. Every write a frame
-//! reads was made before its doorbell, on the main thread or on the
-//! texture loader's under the compositor's state (whose lock orders them
-//! before the main thread's barrier, and the cache sync drains the PL310
-//! for both processors).
+//! through `/dev/mem`'s mapping of its registers. A `dsb` waits for its
+//! own processor's stores only, so the texture loader's thread, which
+//! writes chunks ahead on the other processor, does the same after each
+//! chunk, before it lets the compositor's state go: every write a frame
+//! reads is then in memory before its doorbell.
 //!
-//! Any step that fails (no PL310 at its address, a mode the driver does
-//! not take, a mapping refused) leaves `/dev/mem`, as before.
+//! Only where the motion frames can use the rasterizer (the two pages'
+//! conditions) and with the console held. Any step that fails (no PL310 at
+//! its address, a mode the driver does not take, the console not ready
+//! for it, a mapping refused) leaves `/dev/mem`, as before, for the rest
+//! of the process.
 
 use std::cell::RefCell;
 use std::fs::File;
@@ -51,6 +54,14 @@ const L2C_NODE: &str = "/proc/device-tree/soc/cache-controller@fffef000/compatib
 /// `L2X0_CACHE_SYNC`: written 0, drains the store buffer; bit 0 reads 1
 /// while the sync runs.
 const CACHE_SYNC: usize = 0x730;
+/// `L2X0_CACHE_ID`: the implementer (bits 31:24, `0x41` for ARM), the part
+/// (bits 9:6, 3 for the L2C-310) and the RTL release (bits 5:0).
+const CACHE_ID: usize = 0x000;
+/// The L2C-310's r3p0, whose cache sync may leave the store buffer
+/// draining for good (erratum 753970): the kernel writes the unmapped
+/// register [`DUMMY_SYNC`] instead, which has the same effect.
+const RELEASE_R3P0: u32 = 5;
+const DUMMY_SYNC: usize = 0x740;
 /// How many reads of the sync's bit before giving up waiting (it ends in
 /// a few hundred cycles; the kernel does not wait at all on a PL310).
 const SYNC_POLLS: u32 = 1000;
@@ -58,7 +69,11 @@ const SYNC_POLLS: u32 = 1000;
 /// The PL310's cache sync, written through `/dev/mem` (strongly ordered):
 /// the kernel's `outer_sync()`.
 #[derive(Debug)]
-pub(super) struct OuterSync(DeviceMap);
+pub(super) struct OuterSync {
+    regs: DeviceMap,
+    /// The register written: [`CACHE_SYNC`], or [`DUMMY_SYNC`] on r3p0.
+    sync: usize,
+}
 
 impl OuterSync {
     /// Maps the PL310's registers at `addr` ([`L2C_ADDR`]) from `dev_mem`
@@ -76,9 +91,23 @@ impl OuterSync {
             .ok()
     }
 
-    /// The registers' page at `addr` of `dev_mem`.
+    /// The registers' page at `addr` of `dev_mem`, when its `CACHE_ID`
+    /// says an ARM L2C-310 (`InvalidData` otherwise).
     fn map(dev_mem: &File, addr: u64) -> io::Result<Self> {
-        DeviceMap::map(dev_mem, 4096, addr, true).map(Self)
+        let regs = DeviceMap::map(dev_mem, 4096, addr, true)?;
+        let id = regs.read_u32_volatile(CACHE_ID);
+        if id >> 24 != 0x41 || (id >> 6) & 0xF != 3 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("not an L2C-310 (cache ID {id:#010x})"),
+            ));
+        }
+        let sync = if id & 0x3F == RELEASE_R3P0 {
+            DUMMY_SYNC
+        } else {
+            CACHE_SYNC
+        };
+        Ok(Self { regs, sync })
     }
 
     /// Every store this thread made before is in the memory the FPGA
@@ -86,10 +115,12 @@ impl OuterSync {
     /// sync's end waited for, a bounded number of reads).
     pub(super) fn sync(&self) {
         store_barrier();
-        self.0.write_u32_volatile(CACHE_SYNC, 0);
-        for _ in 0..SYNC_POLLS {
-            if self.0.read_u32_volatile(CACHE_SYNC) & 1 == 0 {
-                break;
+        self.regs.write_u32_volatile(self.sync, 0);
+        if self.sync == CACHE_SYNC {
+            for _ in 0..SYNC_POLLS {
+                if self.regs.read_u32_volatile(CACHE_SYNC) & 1 == 0 {
+                    break;
+                }
             }
         }
     }
@@ -129,9 +160,11 @@ impl FastMap {
 
 /// Whether the window was mapped, and how.
 enum Fast {
-    /// Not tried yet, or tried while the console could not be held.
+    /// Not tried yet (an acquisition without the console held, or without
+    /// the two pages' conditions, does not try).
     Untried,
-    /// Refused by the driver or the kernel: not tried again.
+    /// No PL310 or framebuffer, the wide mode or the mapping refused, or
+    /// the console not ready for the mode: not tried again.
     Failed,
     Mapped(Arc<FastMap>),
 }
@@ -167,6 +200,15 @@ pub(super) fn plan(dev_mem: &File, fb: &Path, addr: u32, len: usize) -> Option<F
     if !FAST.with(|f| matches!(*f.borrow(), Fast::Untried)) {
         return None;
     }
+    let plan = plan_now(dev_mem, fb, addr, len);
+    if plan.is_none() {
+        // no PL310, no framebuffer: the same at every acquisition
+        FAST.with(|f| *f.borrow_mut() = Fast::Failed);
+    }
+    plan
+}
+
+fn plan_now(dev_mem: &File, fb: &Path, addr: u32, len: usize) -> Option<FastPlan> {
     let sync = OuterSync::open(dev_mem, Path::new(L2C_NODE), L2C_ADDR)?;
     let file = std::fs::OpenOptions::new()
         .read(true)
@@ -213,6 +255,14 @@ impl FastPlan {
         reaching_stride(end, rows, stride)
     }
 
+    /// The wide mode could not be written (refused, not applied, the
+    /// console not ready): the window is not tried again in this process
+    /// (each try costs two mode writes).
+    pub fn give_up(self) {
+        log::info!("MiSTer compositor: the rasterizer's memory stays on /dev/mem");
+        FAST.with(|f| *f.borrow_mut() = Fast::Failed);
+    }
+
     /// Maps the window from `/dev/fb0` (while the driver's mode reaches
     /// it) and keeps it for the process. False when the kernel refuses:
     /// not tried again.
@@ -253,6 +303,13 @@ impl FastPlan {
     }
 }
 
+/// Tests: whether the window may still be tried (never tried, or tried
+/// while the console could not be held).
+#[cfg(test)]
+pub(super) fn untried() -> bool {
+    FAST.with(|f| matches!(*f.borrow(), Fast::Untried))
+}
+
 /// Tests: the window of this thread forgotten, or set.
 #[cfg(test)]
 pub(super) fn set_for_test(m: Option<FastMap>) {
@@ -265,7 +322,7 @@ pub(super) fn set_for_test(m: Option<FastMap>) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     #[test]
@@ -297,12 +354,64 @@ mod tests {
     /// in for the registers: the bit reads 0).
     #[test]
     fn outer_sync_writes_the_sync_register() {
+        // the DE10-Nano's: an L2C-310 r3p3
+        let regs = l2c(0x4100_30C9);
+        let s = OuterSync::map(&regs, 0).unwrap();
+        assert_eq!(s.sync, CACHE_SYNC);
+        s.regs.write_u32_volatile(CACHE_SYNC, 0xFFFF_FFFE);
+        s.sync();
+        assert_eq!(s.regs.read_u32_volatile(CACHE_SYNC), 0);
+        // r3p0 (erratum 753970): the unmapped register instead
+        let regs = l2c(0x4100_30C5);
+        let s = OuterSync::map(&regs, 0).unwrap();
+        s.regs.write_u32_volatile(CACHE_SYNC, 7);
+        s.regs.write_u32_volatile(DUMMY_SYNC, 7);
+        s.sync();
+        assert_eq!(s.regs.read_u32_volatile(CACHE_SYNC), 7);
+        assert_eq!(s.regs.read_u32_volatile(DUMMY_SYNC), 0);
+        // not an L2C-310: refused
+        assert!(OuterSync::map(&l2c(0x4100_0080), 0).is_err()); // an L2C-220
+        assert!(OuterSync::map(&l2c(0), 0).is_err());
+    }
+
+    /// A file standing in for the PL310's registers, `id` in `CACHE_ID`.
+    pub(in super::super) fn l2c(id: u32) -> File {
+        use std::os::unix::fs::FileExt;
         let regs = tempfile::tempfile().unwrap();
         regs.set_len(4096).unwrap();
-        let s = OuterSync::map(&regs, 0).unwrap();
-        s.0.write_u32_volatile(CACHE_SYNC, 0xFFFF_FFFE);
-        s.sync();
-        assert_eq!(s.0.read_u32_volatile(CACHE_SYNC), 0);
+        regs.write_all_at(&id.to_ne_bytes(), 0).unwrap();
+        regs
+    }
+
+    /// A plan whose wide mode could not be written: never tried again.
+    #[test]
+    fn a_refused_mode_is_not_tried_again() {
+        set_for_test(None);
+        assert!(untried());
+        let fb = tempfile::tempfile().unwrap();
+        let plan = FastPlan {
+            fb,
+            sync: OuterSync::map(&l2c(0x4100_30C9), 0).unwrap(),
+            addr: 0x3600_0000,
+            len: 4096,
+            start: 0x2200_1000,
+        };
+        plan.give_up();
+        assert!(!untried());
+        assert!(current().is_none());
+        // no file is opened again: the plan is refused at once
+        let dev_mem = tempfile::tempfile().unwrap();
+        assert!(plan_for_test(&dev_mem).is_none());
+        // a plan that cannot be made (here: no PL310 in the device tree, no
+        // framebuffer) is not made again either
+        set_for_test(None);
+        assert!(plan_for_test(&dev_mem).is_none());
+        assert!(!untried());
+        set_for_test(None);
+    }
+
+    fn plan_for_test(dev_mem: &File) -> Option<FastPlan> {
+        plan(dev_mem, Path::new("/nonexistent/fb0"), 0x3600_0000, 4096)
     }
 
     /// Only a node naming a PL310 lets the registers be mapped.
@@ -312,6 +421,8 @@ mod tests {
         let node = dir.path().join("compatible");
         let regs = tempfile::tempfile().unwrap();
         regs.set_len(8192).unwrap();
+        std::os::unix::fs::FileExt::write_all_at(&regs, &0x4100_30C9u32.to_ne_bytes(), 4096)
+            .unwrap();
         assert!(OuterSync::open(&regs, &node, 4096).is_none());
         std::fs::write(&node, b"arm,cortex-a9-pl310\0").unwrap();
         assert!(OuterSync::open(&regs, &node, 4096).is_none());
@@ -323,8 +434,7 @@ mod tests {
     fn mapped_windows_cover_their_length_only() {
         let file = tempfile::tempfile().unwrap();
         file.set_len(8192).unwrap();
-        let l2 = tempfile::tempfile().unwrap();
-        l2.set_len(4096).unwrap();
+        let l2 = l2c(0x4100_30C9);
         let m = FastMap::for_test(
             0x3600_0000,
             DeviceMap::map(&file, 8192, 0, true).unwrap(),

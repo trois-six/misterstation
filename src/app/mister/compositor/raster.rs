@@ -1194,6 +1194,10 @@ fn write_chunk(
     #[cfg(feature = "perf-stats")]
     let _write = crate::core::perf_stats::DdrWrite::start("ahead", (chunk.len() * 4) as u64);
     map.copy_from(offset as usize + at * 4, bytemuck::cast_slice(chunk));
+    // drained on this thread's processor (a `dsb` waits for its own
+    // stores only): the main thread's barrier before the doorbell does not
+    // cover them
+    c.mem.write_barrier();
     let frame = st.raster.frame;
     let t = &mut st.raster.textures[i];
     let end = at + chunk.len();
@@ -1784,8 +1788,7 @@ mod tests {
         let len = (TEX_OFF + 16 * ALIGN) as usize;
         let wc = tempfile::tempfile().unwrap();
         wc.set_len(len as u64).unwrap();
-        let l2 = tempfile::tempfile().unwrap();
-        l2.set_len(4096).unwrap();
+        let l2 = super::super::fast::tests::l2c(0x4100_30C9);
         l2.write_all_at(&[0xFF; 4], 0x730).unwrap();
         let map = DeviceMap::map(&wc, len, 0, true).unwrap();
         super::super::fast::set_for_test(Some(super::super::fast::FastMap::for_test(
@@ -1814,11 +1817,20 @@ mod tests {
                 .iter()
                 .all(|&w| w == 0)
         );
-        // the doorbell drains the window first
+        // the loader drained its own stores (its processor's `dsb`)
+        let synced = || {
+            let mut sync = [0u8; 4];
+            l2.read_exact_at(&mut sync, 0x730).unwrap();
+            l2.write_all_at(&[0xFF; 4], 0x730).unwrap();
+            sync == [0; 4]
+        };
+        assert!(synced());
+        // each doorbell drains the window first: the control block, the
+        // descriptor table
         kick(&c, &[0; RC_WORDS]);
-        let mut sync = [0u8; 4];
-        l2.read_exact_at(&mut sync, 0x730).unwrap();
-        assert_eq!(sync, [0; 4]);
+        assert!(synced());
+        c.mem.clear_table();
+        assert!(synced());
     }
 
     #[test]

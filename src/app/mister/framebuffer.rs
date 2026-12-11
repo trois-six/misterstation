@@ -962,7 +962,7 @@ impl FbOwner {
         // back first, the console still in graphics mode, so that the mode
         // read below is Main's
         self.pages_paused = false;
-        if fb_pages::pages_on() {
+        if fb_pages::mode_kept() {
             super::compositor::release();
             if !self.hold.leave_pages() {
                 return Err(MisterError::Timeout(
@@ -1007,30 +1007,45 @@ impl FbOwner {
             stride: geometry.stride,
         };
         self.main_mode = core.is_some().then_some(main_mode);
-        // the rasterizer's memory mapped write-combined, once a process
-        // (`compositor::fast`): Main's mode with a stride reaching it while
-        // the window is mapped, under the console's rules of the two pages
-        if let Some(plan) = core.as_ref().and_then(|p| p.fast_plan(&self.cfg.device))
-            && let Some(stride) = plan.stride(main_mode.height, main_mode.stride)
-        {
-            let wide = FbMode {
-                stride,
-                ..main_mode
-            };
-            self.hold.with_mode(
-                &self.mode_io(),
-                &self.cfg.pages_marker,
-                main_mode,
-                wide,
-                || plan.map(),
-            );
-        }
-        let two_pages = core
+        let pages_wanted = core
             .as_ref()
             .is_some_and(super::compositor::Probe::output_measured)
             && self.cfg.two_pages
             && geometry.layout == PixelLayout::Xrgb8888
-            && !direct_video()
+            && !direct_video();
+        // the rasterizer's memory mapped write-combined, once a process
+        // (`compositor::fast`), only where the motion frames can use the
+        // rasterizer (they need the two pages) and the console is held:
+        // Main's mode with a stride reaching it while the window is mapped,
+        // under the console's rules of the two pages
+        if pages_wanted
+            && self.hold.holds_console()
+            && let Some(plan) = core.as_ref().and_then(|p| p.fast_plan(&self.cfg.device))
+        {
+            let wide = plan
+                .stride(main_mode.height, main_mode.stride)
+                .map(|stride| FbMode {
+                    stride,
+                    ..main_mode
+                });
+            let mut plan = Some(plan);
+            let mapped = wide.and_then(|wide| {
+                self.hold.with_mode(
+                    &self.mode_io(),
+                    &self.cfg.pages_marker,
+                    main_mode,
+                    wide,
+                    || plan.take().is_some_and(super::compositor::FastPlan::map),
+                )
+            });
+            // the mode refused or not applied: not tried again
+            if mapped.is_none()
+                && let Some(plan) = plan
+            {
+                plan.give_up();
+            }
+        }
+        let two_pages = pages_wanted
             && self
                 .hold
                 .enter_pages(self.mode_io(), &self.cfg.pages_marker, main_mode);
@@ -1214,6 +1229,11 @@ impl FbOwner {
             } else {
                 super::compositor::set_two_pages(true);
             }
+            fb_pages::note_res_count();
+        } else if fb_pages::mode_kept() {
+            // a wide mode not written back (`with_mode`): Main's mode
+            // before the command may switch the console to text
+            self.hold.leave_pages();
             fb_pages::note_res_count();
         }
     }

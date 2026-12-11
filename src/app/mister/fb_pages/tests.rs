@@ -638,6 +638,40 @@ fn a_wide_mode_needs_the_console_held_in_graphics_mode() {
     drop(hold);
 }
 
+/// A wide mode the driver would not take back is recorded (the console
+/// stays in graphics mode) but is not the two pages: they are refused
+/// until Main's mode is back, then entered as before.
+#[test]
+fn a_wide_mode_not_written_back_is_not_two_pages() {
+    let t = T::new();
+    let mut hold = Hold::default();
+    hold.hold_console(t.console("owner"));
+    let io = t.io();
+    let wide = wide(t.main);
+    let r = hold.with_mode(&io, &t.marker, t.main, wide, || {
+        *t.io.fail_writes.lock().unwrap() = true;
+    });
+    assert_eq!(r, Some(()));
+    assert_eq!(t.io.get(), wide);
+    assert!(!pages_on());
+    assert!(mode_kept());
+    assert_eq!(kept_mode(), Some(t.main));
+    assert!(t.marker.exists());
+    // neither the two pages nor another wide mode while it stays
+    assert!(!hold.enter_pages(t.io(), &t.marker, t.main));
+    assert!(!pages_on());
+    assert_eq!(hold.with_mode(&io, &t.marker, t.main, wide, || ()), None);
+    assert_eq!(t.io.get(), wide);
+    // the driver takes writes again: Main's mode first, then two pages
+    *t.io.fail_writes.lock().unwrap() = false;
+    assert!(hold.enter_pages(t.io(), &t.marker, t.main));
+    assert!(pages_on());
+    assert_eq!(t.rows(), 2160);
+    hold.release();
+    assert_eq!(t.events(), ["owner text at 1080"]);
+    assert!(!mode_kept());
+}
+
 /// A run killed while the wide mode was on: its marker names it, the next
 /// start writes Main's mode back.
 #[test]
