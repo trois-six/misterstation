@@ -157,6 +157,7 @@ pub fn pages_on() -> bool {
 /// Whether a mode of MiSTerStation's larger than the console's mapping is
 /// recorded: the two pages, or a wide mode that could not be written back
 /// (the console must then stay in graphics mode).
+#[must_use]
 pub fn mode_kept() -> bool {
     with_pages(|p| p.is_some())
 }

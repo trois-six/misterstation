@@ -132,6 +132,7 @@ impl OuterSync {
 pub(super) struct FastMap {
     /// Physical address and length of the window.
     addr: u32,
+    len: usize,
     map: DeviceMap,
     sync: OuterSync,
 }
@@ -139,7 +140,7 @@ pub(super) struct FastMap {
 impl FastMap {
     /// The mapping when it starts at `addr` and holds `len` bytes.
     pub(super) fn covering(&self, addr: u32, len: usize) -> Option<&DeviceMap> {
-        (self.addr == addr && len <= self.map.len()).then_some(&self.map)
+        (self.addr == addr && len <= self.len).then_some(&self.map)
     }
 
     /// See [`OuterSync::sync`].
@@ -152,6 +153,7 @@ impl FastMap {
     pub(super) fn for_test(addr: u32, map: DeviceMap, l2: &File) -> Self {
         Self {
             addr,
+            len: map.len(),
             map,
             sync: OuterSync::map(l2, 0).unwrap(),
         }
@@ -250,6 +252,7 @@ pub(super) fn reaching_stride(end: u64, rows: u32, stride: u32) -> Option<u32> {
 impl FastPlan {
     /// The stride for Main's `rows` and `stride` that makes the driver's
     /// memory reach the window's end.
+    #[must_use]
     pub fn stride(&self, rows: u32, stride: u32) -> Option<u32> {
         let end = u64::from(self.addr) + self.len as u64 - self.start;
         reaching_stride(end, rows, stride)
@@ -266,6 +269,7 @@ impl FastPlan {
     /// Maps the window from `/dev/fb0` (while the driver's mode reaches
     /// it) and keeps it for the process. False when the kernel refuses:
     /// not tried again.
+    #[must_use]
     pub fn map(self) -> bool {
         let fast = self.map_now();
         let ok = fast.is_some();
@@ -289,6 +293,7 @@ impl FastPlan {
                 );
                 Some(FastMap {
                     addr: self.addr,
+                    len: self.len,
                     map,
                     sync: self.sync,
                 })

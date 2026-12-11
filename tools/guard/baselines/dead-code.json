@@ -5,8 +5,8 @@
  "tolerance": 0,
  "unit": "items",
  "taken": {
-  "commit": "3d10820e-dirty",
-  "at": "2026-12-05T08:28:54Z",
+  "commit": "e68ffb94-dirty",
+  "at": "2026-12-11T13:21:32Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
   "note": ""
  },
@@ -37,7 +37,6 @@
   "src/app/mister/command.rs variants FbCmd2 [tests]": 1,
   "src/app/mister/command.rs variants Screenshot [tests]": 1,
   "src/app/mister/command.rs variants VideoMode [tests]": 1,
-  "src/app/mister/fb_pages.rs method holds_console [tests]": 1,
   "src/app/mister/framebuffer.rs variants Divisor [tests]": 1,
   "src/app/mister/framebuffer.rs variants Native [tests]": 1,
   "src/app/mister/mgl.rs variant HomeRelative [tests]": 1,

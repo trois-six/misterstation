@@ -402,6 +402,7 @@ impl Probe {
     /// The plan to map the rasterizer's memory write-combined through `fb`
     /// (`/dev/fb0`, see [`fast`]): only once a process, when this core has
     /// the rasterizer.
+    #[must_use]
     pub fn fast_plan(&self, fb: &Path) -> Option<FastPlan> {
         #[cfg(feature = "perf-stats")]
         if std::env::var("MISTERSTATION_PERF_FAST").as_deref() == Ok("off") {

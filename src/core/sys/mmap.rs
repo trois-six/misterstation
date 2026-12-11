@@ -137,11 +137,13 @@ impl DeviceMap {
     }
 
     /// The mapping's length.
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.map.len
     }
 
     /// Always false: an empty mapping cannot be made.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         false
     }
