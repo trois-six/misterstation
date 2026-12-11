@@ -21,7 +21,8 @@
 //!   third of them) needs more refreshes, or the last [`UP_RUN`] frames in
 //!   a row all do: a sustained need. Isolated spikes (a one-off load, the
 //!   first frame of an animation, a switch between full- and half-size
-//!   frames) are outliers that only show late.
+//!   frames, the two or three first frames of each step of a held
+//!   carousel) are outliers that only show late.
 //! * **Down** as soon as the last [`DOWN_RUN`] frames in a row fit in fewer
 //!   refreshes with a 10 % margin (a frame ending right at a blank does not
 //!   make it oscillate; the older frames are then forgotten), or when all
@@ -29,11 +30,17 @@
 //!   hold the pace). `n` can come down to 1 (no hold) in one step.
 //! * **Probe**: a frame that is shown longer covers more change and takes
 //!   longer, so the work measured at `n` can stay just above `n - 1`
-//!   refreshes although it fits there. When the typical slow frame is
-//!   within [`PROBE_REACH`] % of `n - 1` refreshes, `n - 1` is tried after
-//!   [`PROBE_FRAMES`] frames at `n`; a try that goes back up within
-//!   [`TRIAL_FRAMES`] frames makes that wait four times longer (up to
-//!   [`PROBE_MAX`]).
+//!   refreshes although it fits there. And slow frames that come in bursts
+//!   (the first frames of each step of a held carousel) are as many in a
+//!   second at any pace, but a larger share of the window at a slower one.
+//!   When the typical slow frame is within [`PROBE_REACH`] % of `n - 1`
+//!   refreshes, or when the frames that need more than `n - 1` are too few
+//!   for the refreshes they span to raise the pace at `n - 1`, `n - 1` is
+//!   tried after [`PROBE_FRAMES`] frames at `n` ([`BURST_WAIT`] times
+//!   sooner for bursts, once the window is full, until a try fails); a
+//!   try that goes back up
+//!   within [`TRIAL_FRAMES`] frames makes that wait four times longer (up
+//!   to [`PROBE_MAX`]).
 //! * Frames slower than [`MAX_REFRESHES`] are published at once, as without
 //!   pacing, and do not count. One of [`IDLE_REFRESHES`] or more (the
 //!   program was idle in between, or loaded a new screen) starts afresh:
@@ -54,8 +61,9 @@ const IDLE_REFRESHES: u32 = 8;
 const WINDOW: usize = 16;
 /// `n` goes up to what the window's `UP_FRAMES`th slowest frame needs.
 const UP_FRAMES: usize = 5;
-/// ... or to what the last `UP_RUN` frames in a row all need.
-const UP_RUN: usize = 3;
+/// ... or to what the last `UP_RUN` frames in a row all need (more than a
+/// held carousel's step has slow frames).
+const UP_RUN: usize = 4;
 /// `n` comes down when the last `DOWN_RUN` frames in a row fit with the
 /// margin...
 const DOWN_RUN: usize = 6;
@@ -71,6 +79,9 @@ const PROBE_REACH: u32 = 115;
 const PROBE_FRAMES: u32 = 30;
 /// ... four times more after each failed try, up to this.
 const PROBE_MAX: u32 = 480;
+/// A try for bursts of slow frames comes this many times sooner, until one
+/// fails.
+const BURST_WAIT: u32 = 4;
 /// A try that holds this many frames succeeded.
 const TRIAL_FRAMES: u32 = 16;
 /// Output frames between two measurements of the refresh period.
@@ -304,14 +315,35 @@ impl Pacer {
 
     /// Whether to try `n - 1`: held long enough at `n`, and the window's
     /// `UP_FRAMES`th slowest frame within `PROBE_REACH` % of `n - 1`
-    /// refreshes.
+    /// refreshes, or its frames that need more than `n - 1` refreshes too
+    /// few for the refreshes they span to raise the pace at `n - 1`.
     fn probe_due(&self, sorted: &[Duration]) -> bool {
         let Some(&t) = sorted.get(UP_FRAMES - 1) else {
             return false;
         };
-        self.n > 1
-            && self.since >= self.probe_every
-            && t.as_nanos() * 100 <= self.period.as_nanos() * u128::from((self.n - 1) * PROBE_REACH)
+        if self.n <= 1 {
+            return false;
+        }
+        let k = self.n - 1;
+        if t.as_nanos() * 100 <= self.period.as_nanos() * u128::from(k * PROBE_REACH) {
+            return self.since >= self.probe_every;
+        }
+        // as many slow frames a second at `k` (a burst at each step of a
+        // held carousel): `WINDOW` frames span `WINDOW * k` refreshes there,
+        // these `len` frames `len * n` here; tried sooner until a try
+        // fails (then as the others)
+        let slow = sorted
+            .iter()
+            .filter(|&&t| refreshes(t, self.period) > k)
+            .count();
+        let wait = if self.probe_every == PROBE_FRAMES {
+            PROBE_FRAMES / BURST_WAIT
+        } else {
+            self.probe_every
+        };
+        self.len == WINDOW
+            && self.since >= wait
+            && slow * WINDOW * (k as usize) < UP_FRAMES * self.len * (self.n as usize)
     }
 
     /// The refresh period from the frame counter's progress.
