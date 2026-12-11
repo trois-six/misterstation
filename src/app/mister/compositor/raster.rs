@@ -18,8 +18,9 @@
 //!   the cores' DDR3 from [`ARENA_ADDR`] (`0x36000000`, after the picture
 //!   layers' slots) (free while the menu core runs;
 //!   the core clears it at its load, which makes a new compositor), at
-//!   most `MaxVRAM` (128 MiB at most), uploaded through `/dev/mem` when a
-//!   frame first needs them, at most [`FRAME_UPLOAD`] bytes a frame past
+//!   most `MaxVRAM` (128 MiB at most), uploaded through the write-combined
+//!   window (`super::fast`; `/dev/mem` without it) when a frame first
+//!   needs them, at most [`FRAME_UPLOAD`] bytes a frame past
 //!   the first texture (the frame is then the CPU's, the next one takes
 //!   the rest: each motion frame asks [`raster_ready`] first, which starts
 //!   its count); the least recently used go when room is needed. Device
@@ -132,8 +133,9 @@ const TEX_MAX: u32 = 128 << 20;
 pub(super) const ARENA_LEN: usize = (TEX_OFF + TEX_MAX) as usize;
 const _: () = assert!(ARENA_ADDR as usize + ARENA_LEN <= 0x4000_0000);
 /// Bytes uploaded in a frame past its first texture (about 160 ms at the
-/// 98 MB/s of `/dev/mem`: a motion's first frames upload what it shows,
-/// the next ones are the core's).
+/// 98 MB/s of `/dev/mem`, 26 ms at the write-combined window's 640: a
+/// motion's first frames upload what it shows, the next ones are the
+/// core's).
 const FRAME_UPLOAD: u32 = 16 << 20;
 /// How long a frame may take before the rasterizer is given up.
 const DRAW_TIMEOUT: Duration = Duration::from_millis(250);
