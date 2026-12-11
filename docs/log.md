@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-12-11
+* **Update**: [compositor notes](porting/mister-fpga.md), "Fast uploads": the window only where the motion frames can use the rasterizer (the two pages' conditions) and with the console held; a failure not tried again in the process; the texture loader's thread drains its own stores after each chunk; the PL310's cache ID checked (r3p0's erratum 753970 handled as the kernel does); a wide mode not written back kept apart from the two pages; the "Free when unused" heading restored.
 * **Update**: [compositor notes](porting/mister-fpga.md), "Fast uploads" (new), module map, free when unused, gaps: the rasterizer's memory mapped write-combined through `MiSTer_fb` (once a process, the console held in graphics mode in front: Main's mode written with a stride reaching the arena, the window mapped from `/dev/fb0`, Main's mode back at once; the record and the kill marker name the mode written), the ordering before each doorbell (`dsb st` and the PL310's cache sync, the kernel's `wmb()`), the fallbacks; on the DE10-Nano an 8 MB copy 92 -> 642 MB/s, no stale texel in 46,000 frames of an ordering stress. [The main thread's motion frame](research/main-thread-motion-frame.md), "Seventh round": two interleaved rounds against main, carbon-batocera's held carousel 37.7 -> 50.0 fps, Hypermax-Plus-PixN (converted video) 13.9 -> 18.3 held and 15.4 -> 17.9 idle, art-book-next and knulli within their spread, no underrun, `VmHWM` unchanged; what is left updated.
 
 ## 2026-12-10

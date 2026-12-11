@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests; the rasterizer's textures written through a write-combined window of MiSTer_fb.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T09:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T12:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -1614,7 +1614,10 @@ height` from its `mode` parameter with no limit[^mister-fb].
 
 **The window** (`compositor::fast`, from `FbOwner::acquire`): once a
 process, at a screen acquisition on a menu core whose rasterizer status
-says ABI 1.8 or later, between taking the console and the two pages:
+says ABI 1.8 or later, where the motion frames can use the rasterizer
+(the two pages' conditions: an output the core measured, `VSync` on,
+Main's `8888 1` layout, not direct video) and with the console held,
+between taking the console and the two pages:
 
 1. the plan: the device tree names a PL310 at `0xFFFEF000` (one small
    read of `/proc/device-tree`), its registers' page mapped from
@@ -1656,19 +1659,28 @@ reads memory written through a bufferable mapping
 `store_barrier` (`dsb st`, `core::sys::mmap`), then the PL310's
 `CACHE_SYNC` written 0 through its `/dev/mem` page and its bit read until
 clear (`OuterSync::sync`; the kernel's `l2c210_sync` writes the same
-register without a lock from any CPU). The textures written ahead by the
-texture loader's thread are written under the compositor's state, whose
-lock orders them before the main thread's barrier; the cache sync
-drains the PL310 for both processors. Cost: 0.1 us idle, 15 us after an
-8 MB copy.
+register without a lock from any CPU). A `dsb` waits for its own
+processor's stores only, so the texture loader's thread, which writes
+textures ahead on the other processor, does the same after each chunk
+(`write_chunk`), before it lets the compositor's state go. Cost: 0.1 us
+idle, 15 us after an 8 MB copy.
 
-**Fallbacks** (`/dev/mem`, as before): no PL310 named by the device
-tree, `/dev/fb0` or its fixed information unavailable, the console not
-held in graphics mode in front (tried again at the next acquisition), a
-mode the driver does not apply or a mapping it refuses (not tried
-again), a core without the rasterizer (nothing tried). `perf-stats`
-builds: `MISTERSTATION_PERF_FAST=off` keeps `/dev/mem` (the same binary
-measured both ways).
+**Fallbacks** (`/dev/mem`, as before). Nothing is tried, and nothing
+read, at an acquisition without the two pages' conditions, without the
+console held (`console_graphics` off, its guard refused) or on a core
+without the rasterizer: a later acquisition may try. Once tried, a
+failure is not tried again in the process: no PL310 named by the device
+tree (or a cache ID other than an L2C-310's), `/dev/fb0` or its fixed
+information unavailable, the console not in graphics mode or not in
+front when the mode is to be written, a mode the driver refuses or does
+not apply, a mapping it refuses. A wide mode that cannot be written
+back stays recorded apart from the two pages (`fb_pages::mode_kept`):
+the console stays in graphics mode, the two pages are refused until
+Main's mode is back (each acquisition and each command run tries to
+write it back first). On an L2C-310 r3p0 the sync writes the unmapped
+register `0x740`, as the kernel's workaround for its erratum 753970
+does. `perf-stats` builds: `MISTERSTATION_PERF_FAST=off` keeps
+`/dev/mem` (the same binary measured both ways).
 
 **Measured** on the DE10-Nano (2026-12-10, the board's 6.18.38 kernel,
 `target/agent-fu` micro-benchmarks, not tracked):
@@ -1689,8 +1701,8 @@ the target compared with the texels and with the same frame drawn again
 first read) and 500 of 256x64 with each barrier (the full sync, `dsb`
 alone, `dmb ish` alone, none), then 20,000 frames of 16x1 with the full
 sync and with none and 2,000 of 1024x256 (1 MB) with the full sync:
-every frame equal to its texels, none stale. The hardware drained the buffers before the core read them in
-every case; the sync is kept as the design's guarantee (the kernel's
+every frame equal to its texels, none stale. The hardware drained the
+buffers before the core read them in every case; the sync is kept as the design's guarantee (the kernel's
 rule), at its cost of a fraction of a microsecond.
 
 On the themes (2026-12-11, two interleaved rounds against main
@@ -1704,6 +1716,7 @@ art-book-next and knulli within their spread (their uploads a third to a
 fifth); no underrun line in any run, `VmHWM` unchanged, no oops, Main's
 mode back after every run.
 
+## Free when unused
 
 * ES-replacement mode: `is_mister` is false, nothing is detected; per
   frame `frame_end` reads one thread-local `None`.
@@ -1713,9 +1726,10 @@ mode back after every run.
   (absent: nothing more). The player asks
   `video_compositor()` (a thread-local `None`), the renderer never sees
   a key: the same code path and the same pixels as before.
-* Fast uploads: only with a core that has the rasterizer, once a
-  process; otherwise two word reads of the rasterizer's status (in the
-  descriptor's page, already mapped) per acquisition with the core.
+* Fast uploads: only with a core that has the rasterizer, with the two
+  pages' conditions and the console held, once a process; otherwise at
+  most two word reads of the rasterizer's status (in the descriptor's
+  page, already mapped) per acquisition with the core.
 * Two UI pages, only with the core detected. Otherwise: per screen
   acquisition on the menu core one more `/dev/mem` mapping and a few
   word reads (`clear_stale_table`; nothing written unless a table was
