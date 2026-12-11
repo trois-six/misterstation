@@ -568,3 +568,55 @@ fn trace_half_slow_frames_stay_paced() {
         "{new:?} {old:?}"
     );
 }
+
+/// carbon-batocera's held carousel on the core's rasterizer: 13 to 15.5 ms
+/// a frame (the core's 14 ms draw), and at each step (every 200 ms) two
+/// frames of 20 to 28 ms (the new system's texts and logos), or two or
+/// three, one step in five with a 60 to 90 ms frame instead. Three slow
+/// frames in a row no longer raise the pace, and once raised (the opening
+/// burst, two steps close together), the step frames, as many a second at
+/// any pace but a larger share of the window at two refreshes, no longer
+/// hold it there (a try of one refresh, sooner than the others): with
+/// three-frame steps, the previous rule's 32.9 fps (e68ffb94, the same
+/// trace) is 42.8 (34.8 with the longer run alone); with two-frame steps,
+/// 54.8 and 55.5.
+#[test]
+fn trace_carbon_batocera_carousel_comes_back_to_one_refresh() {
+    for threes in [false, true] {
+        let (new, old, iv, _) = both(|step| {
+            let mut rng = Rng(5);
+            frames(step, 10, |_| rng.ms(25.0, 30.0));
+            step(Step::Measure);
+            let mut clock = Duration::ZERO;
+            let mut steps = 0;
+            let mut slow = 0;
+            frames(step, 1500, |dt| {
+                clock += dt;
+                if clock >= ms(200.0) {
+                    clock -= ms(200.0);
+                    steps += 1;
+                    slow = if threes && rng.unit() < 0.5 { 3 } else { 2 };
+                    if steps % 5 == 0 {
+                        slow = 0;
+                        return rng.ms(60.0, 90.0);
+                    }
+                }
+                if slow > 0 {
+                    slow -= 1;
+                    rng.ms(20.0, 28.0)
+                } else {
+                    rng.ms(13.0, 15.5)
+                }
+            });
+        });
+        let count = |k| iv.iter().filter(|&&i| i == k).count();
+        eprintln!(
+            "{threes}: intervals {:?}",
+            (1..=5).map(count).collect::<Vec<_>>()
+        );
+        assert!(
+            new.fps > if threes { 40.0 } else { 50.0 },
+            "{new:?} {old:?}"
+        );
+    }
+}

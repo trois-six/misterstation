@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests; the rasterizer's textures written through a write-combined window of MiSTer_fb.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T20:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -453,21 +453,26 @@ the page status), so the frame shows steadily for `n` refreshes (a
 * `n` comes from the recent frame times: from the last table written to
   the next frame ready to be published, the wait for the core to leave
   the page taken out (it is not the frame's own time). The rule (since
-  2026-11-21, see "Hysteresis redesign" below), over the last sixteen
-  frames:
+  2026-11-21, see "Hysteresis redesign" below, and 2026-12-11, "Held
+  carousel steps"), over the last sixteen frames:
   * **up** to what the fifth slowest frame needs (about a third of the
-    frames), or to what the last three frames in a row all need (a
-    sustained change): one or two slow frames, even four in sixteen, are
-    late, not a new pace;
+    frames), or to what the last four frames in a row all need (a
+    sustained change; three until 2026-12-11): one to three slow frames,
+    even four in sixteen, are late, not a new pace;
   * **down** as soon as the last six frames in a row fit in fewer
     refreshes with a 10 % margin (straight to what they need, down to one:
     no hold, 60 fps; the older frames then forgotten), or when all but two
     frames of a full window fit (a heavy tail does not hold the pace);
   * **a try of `n - 1`** (a paced frame covers more change, so it takes
     longer than it would at `n - 1`): after 30 frames at `n`, when the
-    fifth slowest frame is within 15 % of `n - 1` refreshes, `n - 1` is
+    fifth slowest frame is within 15 % of `n - 1` refreshes, or when the
+    frames needing more than `n - 1` refreshes are too few for the
+    refreshes they span to raise the pace at `n - 1` (bursts of slow
+    frames, as many a second at any pace: fewer than five per sixteen
+    frames at `n - 1`; then after 7 frames, once the window is full,
+    until such a try fails), `n - 1` is
     tried, judged on its own frames (the same third of them, at least
-    three, while fewer than sixteen); a try that goes back up within 16
+    four, while fewer than sixteen); a try that goes back up within 16
     frames makes the next one wait four times longer (120, then 480
     frames);
 * At most four refreshes: slower frames, and the first frame after the
@@ -562,6 +567,63 @@ share of frames shown as long as the one before):
   of one refresh less are visible on a scene that stays at two or three
   refreshes (a short speed-up every 16 s); and the per-frame cost of the
   rule (`perf-stats`).
+
+#### Held carousel steps (2026-12-11)
+
+In a held carousel on the core's rasterizer (carbon-batocera) each step
+(every 200 ms) begins with two or three frames of 20 to 28 ms, the
+others taking 13 to 15.5 ms (the core's draw). Three of them in a row
+raised the pace to two refreshes, and it stayed there: at two
+refreshes the frames measure 15 to 24 ms (above the 15.0 ms margin of
+the way down), six frames in a row (200 ms) always hold the next step,
+and sixteen frames span twice the time, holding more step frames than
+the other way down allows. Now ([research](../research/main-thread-motion-frame.md),
+"Eighth round"):
+
+* a sustained change needs **four** slow frames in a row: a step's
+  burst is late, not a new pace;
+* the **try of `n - 1`** also comes when the window's frames needing
+  more than `n - 1` refreshes are too few for the refreshes they span
+  to raise the pace at `n - 1`: fewer than five per sixteen frames
+  there, counting the window's `len * n` refreshes against
+  `16 * (n - 1)`. A burst per step is as many frames a second at any
+  pace; half the frames slow at random look the same per refresh, so
+  this is a try (judged on its own frames, backed off when it fails),
+  not a way down: a down run of three frames at two refreshes (the
+  same 100 ms as six at one) brought such a mix down in the simulation.
+  It comes four times sooner than the others (after 7 frames at `n`,
+  once the window is full: the board's carousel came back to one
+  refresh only after 30 frames, a second), until one such try fails;
+  then on the others' schedule (30, 120, 480 frames), a success
+  starting it again.
+
+Simulated (the same simulated core; the previous rule run on the same
+traces from e68ffb94's sources):
+
+| Trace | Previous rule | Four-frame run alone | Both (kept) |
+|---|---|---|---|
+| carbon-batocera-like carousel, steps of two or three slow frames | 32.9 fps | 34.8 | 42.8 (two thirds of the intervals on one refresh) |
+| the same, steps of two slow frames | 54.8 | 54.8 | 55.5 |
+| carbon-2021 carousel (40 ms median) | 19.2 | | 19.3, three refreshes |
+| half the frames slow at random (18-22 / 8-12 ms) | 31.4 fps, 0.978 steady | | 31.4, 0.980 |
+| the other traces (menu, list, perpetual animation, 20 ms, 15/18 ms) | | | unchanged |
+
+**Alekfull-ARTFLIX on three refreshes is not the pacer's doing**: its
+screen changes every 44 ms or so (its game video's pictures reach the
+UI about 22 times a second; the rasterizer draws none of these frames),
+2.6 refreshes, which the pacer shows on three with a catch-up on two; a
+build taking the main loop's waits out of the frames' time ran on one
+refresh with the same frames a second, less evenly, and was not kept.
+
+**Board** (2026-12-11, the menu core `ng-fix1`, the control main
+`e68ffb94` and the branch interleaved; the [research
+round](../research/main-thread-motion-frame.md) has the table):
+carbon-batocera's held carousel 44.2 -> 51.6 fps over its last 1.3 s
+(four pairs), 40.6 -> 46.1 over the whole hold, a third fewer frames
+held on two refreshes; Alekfull-ARTFLIX unchanged (its pictures' cadence);
+carbon-2021 and carbon at 60 fps, art-book-next on two refreshes, in
+both; 0 to 3 underrun lines a run in both, no oops. A first build
+trying `n - 1` only after 30 frames was within the control's spread.
 
 ## Half-size motion frames (P1080-6)
 
