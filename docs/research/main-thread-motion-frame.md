@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "The main thread's motion frame on the DE10-Nano"
-description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step, what was tried and what is left."
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window, a held carousel's step bursts kept from holding the pacer on two refreshes) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step and what holds Alekfull-ARTFLIX on three refreshes (its video's pictures every 44 ms), what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads, half-size, pacing]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T09:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T20:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
@@ -18,6 +18,8 @@ sources:
   - { id: runs4, resource: "board campaign notes of 2026-12-10 (not published: runs cb-probe1, cb-probe2, cb-c, cb-d, cb-e, cb-f on the DE10-Nano; MiSTerStation's branch cb-uploads, the menu core misterstation-menu-tight.rbf)", title: "The pictures' uploads ahead: board runs" }
   - { id: runs6, resource: "board campaign notes of 2026-12-10 (not published: runs me-ctl, me-a, me-ctlc, me-c, me-ctld, me-d on the DE10-Nano with the 2.2 menu core's tight build; MiSTerStation's branch motion-end on main bf03d455, whose binary is the control)", title: "The ends of a held motion: board runs" }
   - { id: half, resource: ../porting/backend-native.md, title: "Native backend porting notes: half-size motion frames, a held direction" }
+  - { id: pacing, resource: ../porting/mister-fpga.md, title: "Compositor porting notes: even frame pacing (P1080-5), held carousel steps" }
+  - { id: runs8, resource: "board campaign notes of 2026-12-11 (not published: runs axc-1, axc-2, axo-1, axo-2, ax-ctl-1, ax-ctl-2, pc-ctl-1, pc-new-1, pf-ctl-1, pf-ctl-2, pf-new-1, pf-new-2 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf; MiSTerStation's branch pacer on main e68ffb94, whose binary is the control)", title: "The pacer's three refreshes: board runs" }
 ---
 
 # The main thread's motion frame on the DE10-Nano
@@ -623,6 +625,137 @@ core `ng-fix1` for both, Hypermax-Plus-PixN with its video converted by
   window is device memory).
 
 
+## Eighth round: the pacer's three refreshes
+
+Two observations had the pacer (P1080-5)[^pacing] holding frames on more
+refreshes than their work needs: Alekfull-ARTFLIX's held carousel on
+the grid of three refreshes (interval p50 50.0 ms, p90 50.1) with 16.5
+to 17.3 ms of main-thread work a frame, and carbon-batocera's 14 to
+15.5 ms frames held on two refreshes after a step (the sixth round)[^runs8].
+
+**Alekfull-ARTFLIX: the pictures, not the pacer nor the core.** The
+frame log of the control runs (`axc`, `axo`, `ax-ctl`, this round's
+controls) shows what `present` waits for:
+
+* the frames of its held carousel and of its still view are the same:
+  full-size frames repainting about 132,000 pixels (the game video's
+  area), no half-size frame, no rasterized frame (the core's rasterizer
+  draws nothing in them, so its draw is not the floor);
+* the main thread's CPU is 8 to 13 ms a frame; fan.py's "work" (16.5 to
+  17.3 ms) is the frame's time less the copy, the wait for the core to
+  leave the page (about 10 ms after a held frame) included; the rest of
+  the 50 ms is the pacing's hold (`vsync` 12 to 26 ms at the median);
+* the still view (no key, 5 s) presents 97 to 116 frames in every run,
+  a frame every 43 to 52 ms on average, with the originals or the
+  converted videos (`tools/convert-videos` keeps their 30 fps: 640x480
+  MPEG-2, 600 pictures in 20 s); the decoder's thread takes 31 to 43 %
+  of a core (`axc-1`), not all of one.
+
+So the screen changes every 44 ms or so (2.6 refreshes): the video's
+pictures reach the UI about 22 times a second, and the pacer, measuring
+the time from a table to the next frame ready, holds them on three
+refreshes with a catch-up frame on two now and then. A build that takes
+the main loop's waits out of the frames' time (below) confirms it: its
+pace stays on one refresh (`vsync` 0), and its still view presents the
+same 113 frames in 5 s as the control's (mean interval 44.3 against
+44.7 ms), less evenly (p90 54.0 against 50.1 ms). The floor is upstream
+of the pacer: why a 30 fps video's pictures reach the UI every 44 ms
+(the decoder's drops when late, its thread's share of the two cores) is
+left to the video pipeline.
+
+**Tried, not kept: the main loop's waits out of the frames' time.** The
+time a frame is measured from the last table includes the main loop's
+waits after frames that changed nothing (16 ms steps until the next
+picture is due). Taken out (the waits summed by the loop's hooks), with
+the pictures' cadence measured between the loop's wake-ups standing in
+for frames that waited, a simulated 30 fps video went from 0.38 to 0.90
+steadiness at 30 fps (0.87 at 28.4 fps once the decoder drops its late
+pictures, the previous rule dropping none); on the board (one pair, `pc-*-1`) ARTFLIX's held
+carousel went 27.4 -> 23.2 fps and its still view kept its 113 frames,
+on one refresh, less evenly. Not kept: the pictures come every 44 ms,
+and the control's three-refresh grid shows them more evenly.
+
+**carbon-batocera: a step's burst of slow frames.** In the control's
+frame log the pace rises at a step whose first three frames take 23 to
+28 ms (three in a row needing two refreshes: a "sustained" change), and
+stays on two refreshes until the hold ends: the frames' 15 to 24 ms at
+two refreshes (the core's 14 ms draw, the uploads waiting for it) are
+above the margin that brings the pace down (15.0 ms), six frames in a
+row at two refreshes (200 ms) always hold the next step, and the window
+of sixteen frames, spanning twice the time, holds more step frames than
+the other way down allows. Changed (`fbdev/pacing.rs`):
+
+* a sustained change needs four slow frames in a row (three before): a
+  step's burst of two or three is late, not a new pace;
+* the try of `n - 1` also comes when the window's frames that need more
+  than `n - 1` refreshes are too few for the refreshes they span to
+  raise the pace at `n - 1` (bursts, as many a second at any pace, are a
+  larger share of the window at a slower pace), and four times sooner
+  than the others (after 7 frames, once the window is full) until such
+  a try fails: a first build waited the others' 30 frames, and on the
+  board (`pf` runs, four interleaved pairs) the held carousel still
+  spent a second on two refreshes after the hold's first frames raised
+  the pace, the try then bringing it back to one for good.
+
+The simulation (`fbdev/pacing/tests.rs`, 13 to 15.5 ms frames, a step
+every 200 ms with two or three 20 to 28 ms frames, one step in five with
+a 60 to 90 ms frame, after a burst of 25 to 30 ms frames): 32.9 fps with
+the previous rule, 34.8 with the four-frame run alone, 36.8 with the
+first build's try, 42.8 with the sooner try; with two-frame steps 54.8
+and 55.5. The existing traces are unchanged (carbon-2021's 40 ms frames
+on three refreshes, 19.3 fps; the menu after a slow frame at 60; the
+half-slow mix on two, 31.4 fps, 0.980 steady). The rule that "measures over time" (the window's slow
+frames per refresh) is the try's new condition; as a way down it is not
+enough by itself: half the frames slow at random look the same per
+refresh as a burst per step, and a run of three frames at two refreshes
+(100 ms) brought such a mix down (`trace_half_slow_frames_stay_paced`
+failed), so it is a try, judged on its own frames and backed off.
+
+**The board** (the menu core `ng-fix1`, the converted videos' home
+for every theme, the control main `e68ffb94` and the branch interleaved;
+the held carousel's last 1.3 s as in the earlier rounds: fps, the
+intervals' p50 and p90, fan.py's work p50; carbon-batocera also over the
+whole 2.4 s hold: fps, the frames held by the pacer, the intervals on
+two refreshes; runs `pg-ctl-R` and `pg-new-R`)[^runs8]:
+
+| Theme | Binary | Runs | fps, last 1.3 s (each) | interval p50 / p90 (ms) | work p50 (ms) |
+|---|---|---|---|---|---|
+| Alekfull-ARTFLIX | control | 2 | 22.8, 25.3 (still view 21.5, 22.3) | 49.2 / 50.4, 33.4 / 50.1 | 16.2, 15.8 |
+| Alekfull-ARTFLIX | branch | 2 | 23.4, 23.6 (still view 23.0, 22.9) | 46.5 / 51.9, 43.1 / 50.3 | 14.1, 15.4 |
+| carbon-batocera | control | 4 | 44.2 (40.3, 41.7, 46.7, 48.2) | 16.7-24.6 / 33.4-33.7 | 9.0-11.5 |
+| carbon-batocera | branch | 4 | **51.6** (47.7, 53.9, 52.6, 52.2) | 16.6-16.7 / 31.2-33.5 | 9.7-11.9 |
+| carbon-2021 | control | 2 | 60.0, 60.0 | 16.7 / 17.3, 16.7 / 17.2 | 15.2, 15.0 |
+| carbon-2021 | branch | 2 | 60.0, 60.0 | 16.7 / 17.1, 16.7 / 17.0 | 14.9, 15.0 |
+| art-book-next | control | 2 | 31.6, 33.5 | 33.3 / 34.0, 33.3 / 33.5 | 16.6, 16.9 |
+| art-book-next | branch | 2 | 34.0, 31.6 | 33.3 / 33.7, 33.3 / 33.7 | 16.5, 17.3 |
+| carbon | control | 2 | 60.0, 57.6 | 16.7 / 17.0, 16.7 / 17.1 | 15.1, 15.0 |
+| carbon | branch | 2 | 60.0, 60.0 | 16.7 / 17.4, 16.7 / 17.0 | 15.2, 15.1 |
+
+carbon-batocera's whole hold: the control 40.6 fps on average (36.3,
+45.3, 39.4, 41.5), 21 frames held by the pacer and 24 intervals on two
+refreshes a hold; the branch **46.1** (42.8, 48.3, 47.5, 45.8), 14 frames
+held and 17 intervals on two refreshes. The first build (the try after
+30 frames, `pf` runs, four pairs) was within the control's spread: 40.2
+against 41.4 fps over the last 1.3 s, 36.8 against 37.5 over the hold.
+
+* **carbon-batocera**: 44.2 -> 51.6 fps over the last 1.3 s, 40.6 ->
+  46.1 over the whole hold; a third fewer frames held on two refreshes.
+  What still raises the pace is a hold's first frames (the first frame
+  at 1080p, the uploads of what the motion shows, then 20 to 55 ms
+  frames: a partial window's fourth slowest needs two refreshes), now
+  left once the window is full (16 frames, 7 at least at the new pace)
+  instead of after 30 frames.
+* **Alekfull-ARTFLIX**: unchanged (its still view 21.9 -> 23.0 frames a
+  second, within the spread of the runs above, 19.4 to 23.2): the
+  pictures' cadence, not the pacer (above).
+* **carbon-2021 and carbon** stay at 60 fps (one control run of carbon
+  at 57.6), **art-book-next** on its two refreshes (31.6 to 34.0 fps in
+  both).
+* **Underruns**: 0 to 3 lines a run in both binaries (the branch's first
+  carbon-batocera run 3, the control's second 1, the branch's second
+  art-book-next 1, none in the others). No oops; Main's mode (`8888 1
+  1920 1080 7680`) back after each of the 24 runs.
+
 ## Left
 
 * **Hypermax-Plus-PixN's decoder**: about one of the two cores for the
@@ -648,9 +781,9 @@ core `ng-fix1` for both, Hypermax-Plus-PixN with its video converted by
   frames, not time; each end costs a 1080p repaint and the next step a
   1080p first frame, 180 to 870 ms each on the CPU. The largest frames a
   hold has now.
-* **The pacer after a slow frame**: after a step the frames often stay
-  on the grid of three refreshes for a while (`present` waiting 30 to 35
-  ms for the page), though the core draws a frame in 14 to 15 ms.
+* **The pacer after a slow frame** (eighth round): a held carousel's
+  step bursts no longer hold the pace on two refreshes; a hold's first
+  frames still raise it until the window is full.
 * **A step's `render`** (15 to 48 ms): the new system's glowing texts'
   coverage and SVG logos made on the main thread.
 * **A half-size level for the core** (the 1080p pictures read at two
@@ -664,9 +797,14 @@ core `ng-fix1` for both, Hypermax-Plus-PixN with its video converted by
 * **A motion's first frames**: the 1080p first frame (150 to 500 ms) and
   the uploads of what the motion shows (130 to 430 ms in the second
   frame) are now a hold's largest intervals.
-* **The pacer's hysteresis in a held carousel** (above): a rule that
-  measures the slow frames' share over the same time at every pace,
-  without unsettling the carbon-2021 trace.
+* **The pacer's hysteresis in a held carousel** (eighth round): the
+  slow frames counted per refresh, as a try of one refresh less, sooner
+  for bursts; the margin of the way down (15.0 ms) still cuts through
+  frames bound by the core's draw (14 to 15.5 ms).
+* **A video's pictures every 44 ms** (eighth round): Alekfull-ARTFLIX's
+  30 fps game videos reach the UI about 22 times a second, held or not;
+  the video pipeline's drops and its thread's share of the cores, to be
+  measured.
 * **NeoGeo's rasterizer timeout** (above): the frame the core does not
   finish, to be captured (`MISTERSTATION_PERF_DUMP`) and replayed
   against the core's model.
@@ -683,3 +821,5 @@ core `ng-fix1` for both, Hypermax-Plus-PixN with its video converted by
 [^half]: Native backend porting notes: half-size motion frames, a held direction
 [^fast]: Compositor porting notes: fast uploads
 [^runs7]: Write-combined uploads: board runs
+[^pacing]: Compositor porting notes: even frame pacing (P1080-5), held carousel steps
+[^runs8]: The pacer's three refreshes: board runs
