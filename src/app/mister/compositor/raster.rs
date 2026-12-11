@@ -140,7 +140,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_millis(20);
 /// up to [`RETRY_MAX`] (a probe costs the motion frame that asks at most
 /// [`PROBE_TIMEOUT`]).
 const RETRY_FIRST: Duration = Duration::from_secs(1);
-const RETRY_MAX: Duration = Duration::from_secs(60);
+const RETRY_MAX: Duration = Duration::from_mins(1);
 
 const _: () =
     assert!(super::sprite::SPRITES_ADDR + super::sprite::ARENA_BYTES + 0x1_0000 <= ARENA_ADDR);
@@ -1466,6 +1466,7 @@ mod tests {
         use std::sync::Arc;
         use std::sync::atomic::{AtomicBool, AtomicU32};
         let _lock = crate::core::test_lock::lock();
+        let off = |o: usize| u32::try_from(o).unwrap();
         let (tmp, mut file) = dev_mem();
         file.set_len(u64::from(ARENA_ADDR + TEX_OFF + TEX_MAX))
             .unwrap();
@@ -1477,7 +1478,7 @@ mod tests {
         put(&mut file, abi::STAT_ADDR, &s);
         put(
             &mut file,
-            abi::DESC_ADDR + RS_OFF as u32,
+            abi::DESC_ADDR + off(RS_OFF),
             &[RS_MAGIC, abi::MAJOR_NO_SPRITES << 16 | 2, 5, 0],
         );
         // a core answering each new sequence while `answer` is set
@@ -1490,17 +1491,17 @@ mod tests {
             std::thread::spawn(move || {
                 use super::super::tests::get;
                 while !stop.load(Ordering::Relaxed) {
-                    let seq = get(&mut file, abi::DESC_ADDR + RC_OFF as u32, 1)[0];
+                    let seq = get(&mut file, abi::DESC_ADDR + off(RC_OFF), 1)[0];
                     if answer.load(Ordering::Relaxed) && seq != 0 {
                         // (the state before the sequence, as the core's
                         // status is read)
-                        let rs = abi::DESC_ADDR + RS_OFF as u32;
+                        let rs = abi::DESC_ADDR + off(RS_OFF);
                         put(
                             &mut file,
-                            rs + RS_STATE as u32,
+                            rs + off(RS_STATE),
                             &[state.load(Ordering::Relaxed)],
                         );
-                        put(&mut file, rs + RS_SEQ as u32, &[seq]);
+                        put(&mut file, rs + off(RS_SEQ), &[seq]);
                     }
                     std::thread::sleep(Duration::from_micros(200));
                 }
