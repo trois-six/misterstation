@@ -5,8 +5,8 @@
  "tolerance": 0,
  "unit": "warnings",
  "taken": {
-  "commit": "9435fe2f",
-  "at": "2026-12-07T13:48:22Z",
+  "commit": "f5a8ac2d",
+  "at": "2026-12-12T15:32:42Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
   "note": ""
  },
@@ -15,7 +15,7 @@
   "clippy::bool_to_int_with_if": 6,
   "clippy::case_sensitive_file_extension_comparisons": 20,
   "clippy::cast_lossless": 131,
-  "clippy::cast_possible_truncation": 1460,
+  "clippy::cast_possible_truncation": 1458,
   "clippy::cast_possible_wrap": 459,
   "clippy::cast_precision_loss": 1129,
   "clippy::cast_sign_loss": 755,
