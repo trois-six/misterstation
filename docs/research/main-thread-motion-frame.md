@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "The main thread's motion frame on the DE10-Nano"
-description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window, a held carousel's step bursts kept from holding the pacer on two refreshes) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step and what holds Alekfull-ARTFLIX on three refreshes (its video's pictures every 44 ms), what was tried and what is left."
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window, a held carousel's step bursts kept from holding the pacer on two refreshes, the video layer's pictures shown by the decoder thread at their time) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step and what holds Alekfull-ARTFLIX on three refreshes, where its video's pictures were lost (taken once per loop of the UI), what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads, half-size, pacing]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T16:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
@@ -19,6 +19,8 @@ sources:
   - { id: runs6, resource: "board campaign notes of 2026-12-10 (not published: runs me-ctl, me-a, me-ctlc, me-c, me-ctld, me-d on the DE10-Nano with the 2.2 menu core's tight build; MiSTerStation's branch motion-end on main bf03d455, whose binary is the control)", title: "The ends of a held motion: board runs" }
   - { id: half, resource: ../porting/backend-native.md, title: "Native backend porting notes: half-size motion frames, a held direction" }
   - { id: pacing, resource: ../porting/mister-fpga.md, title: "Compositor porting notes: even frame pacing (P1080-5), held carousel steps" }
+  - { id: runs9, resource: "board campaign notes of 2026-12-11 and 12 (not published: runs vcad-diag-1, vcad-fix1-1, vc-ctl-1, vc-ctl-2, vc-fix-1, vc-fix-2, vc-off-1, vc-off-2 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home; MiSTerStation's branch on main 0c075afc, whose binary is the control)", title: "A video's pictures and the UI's loop: board runs" }
+  - { id: video9, resource: ../porting/mister-fpga.md, title: "Compositor porting notes: buffers and pictures, the pictures shown by the decoder thread" }
   - { id: runs8, resource: "board campaign notes of 2026-12-11 (not published: runs axc-1, axc-2, axo-1, axo-2, ax-ctl-1, ax-ctl-2, pc-ctl-1, pc-new-1, pf-ctl-1, pf-ctl-2, pf-new-1, pf-new-2 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf; MiSTerStation's branch pacer on main e68ffb94, whose binary is the control)", title: "The pacer's three refreshes: board runs" }
 ---
 
@@ -756,6 +758,146 @@ against 41.4 fps over the last 1.3 s, 36.8 against 37.5 over the hold.
   art-book-next 1, none in the others). No oops; Main's mode (`8888 1
   1920 1080 7680`) back after each of the 24 runs.
 
+## Ninth round: a video's pictures and the UI's loop
+
+The eighth round left Alekfull-ARTFLIX's still view at a picture every
+44 ms or so, held by the pacer or not, and the video pipeline to be
+measured. This round counts the pictures from the decoder to the
+screen, finds where they were lost, and changes it[^runs9].
+
+**Counting the pictures.** `perf-stats` builds now log a `perf-video`
+line about once a second while a video plays[^video9]: the pictures
+decoded, dropped late by the decoder, converted to RGBA or copied into
+the menu core's video layer, taken by the UI, superseded (due together
+with a newer one: never shown), the UI's calls and those finding the
+queue empty, the decoder thread's time decoding, copying and waiting,
+and how late the pictures were shown. A first build with the counters
+alone (0c075afc's behaviour, run `vcad-diag-1`) on ARTFLIX with the
+converted videos (640x480 MPEG-2 at 30 fps, no sound track), each
+line a second:
+
+| A second of | decoded | late | copied to the layer | converted to RGBA | taken by the UI | superseded | UI calls (queue empty) |
+|---|---|---|---|---|---|---|---|
+| the still view | 30 to 31 | 0 | 30 to 31 | 0 | 15 to 18 | 13 to 16 | 30 to 35 (0 to 8) |
+| the game list's video view | 30 | 0 | 30 | 0 | 30 | 0 | 121 to 131 (0) |
+
+* **The decoder keeps up**: no picture late once a playback's first
+  second is past; 7 to 14 ms of decoding and 9 to 16 ms of copying into
+  the layer's buffer a picture, the rest of its time waiting for room
+  in its queue (which held 1.5 to 2 pictures when the UI came).
+* **Nothing is converted**: ARTFLIX's still view plays its game video
+  in the menu core's video layer (a plain quad with rounded corners,
+  which the layer takes): the planes are copied as they are.
+* **No sound clock**: the converted videos have no sound track (no
+  `audio` thread in the runs): the pictures follow the system clock.
+* **The loss is the hand-off**: the UI took the due picture only in its
+  loop (the player's update, then its render), once per iteration; of
+  the pictures due in between, all but the newest were superseded.
+  ARTFLIX's still view repaints some 132,000 pixels every frame for
+  something else than its video (the branch below keeps those frames
+  while its video asks for none), 15 to 17 ms of work plus the wait for
+  the core to leave the page: the pacer holds the loop on three or four
+  refreshes (about 45 to 67 ms), 15 to 23 iterations a second, about
+  one picture each. The frames the eighth round counted (97 to 116 in 5 s) are
+  those repaints, not the video's pictures, which is why a loop with no
+  hold presented as many; in the game list's video view, where nothing
+  else moves, the loop runs at every refresh and takes all 30 pictures.
+
+**The change: the decoder thread shows the layer's pictures.** The
+player already sent the due picture to the core without a frame once
+the layer showed the video through the key of the last rendered frame
+(its steady state)[^video9]. There it now also turns the session's
+direct presentation on: the decoder thread shows each next picture
+itself, at its time (8 ms early, half a refresh: the core applies a
+table at its next frame start), writing the last written table again
+with only the video layer's buffer changed (`Compositor::present`: the
+page shown and the other layers as published, the video where that
+table showed it), and sleeps until the next picture's time in between.
+The UI keeps the first picture of a playback (it starts the clock), the
+pictures of a player not steady (a fade, subtitles, a pause, the end of
+the media) and any picture converted to RGBA; a picture the thread
+cannot show so goes back to the UI. Free when unused: nothing runs
+without a video in the layer; the decoder thread wakes once a picture,
+as it did when the UI took one; one more table write a picture (the
+descriptor's few hundred bytes through `/dev/mem`).
+
+**The board** (the menu core `ng-fix1`, the converted videos' home,
+three binaries interleaved over two rounds: the control 0c075afc, the
+branch, and the branch with `MISTERSTATION_PERF_OFF=video-direct`, the
+control's behaviour with the counters; the presented frames' fps and
+intervals as fan.py reads them, the pictures shown a second from the
+counters, none in the control's binary)[^runs9]:
+
+Pictures shown a second (the phase's average, each run; the median
+second in parentheses where it differs by more than one), the branch
+with the change off (the control's behaviour) and on:
+
+| Theme | Phase | change off | branch |
+|---|---|---|---|
+| Alekfull-ARTFLIX | still view (5 s) | 24.9 (25.7), 24.3 (25.0) | **27.9 (30.0), 24.1 (26.8)** |
+| Alekfull-ARTFLIX | held carousel (13 s) | 24.9, 24.8 | **29.8, 29.3** |
+| Alekfull-ARTFLIX | game list held (14 s) | 22.1, 24.3 | **26.3, 26.7** |
+| Alekfull-ARTFLIX | back to the still view (31 s) | 19.8, 19.2 (16.0) | **28.4 (30.0), 29.1 (30.0)** |
+| Hypermax-Plus-PixN | still view, carousel, back | 14.0 to 15.4 | 14.0 to 15.9 |
+| Hypermax-Plus-PixN | game list held | 7.0 (9.3), 6.5 | **18.5 (22.7), 18.3** |
+| carbon-batocera | game list held | 15.4, 14.6 (15.9) | **25.4 (30.0), 25.4 (30.0)** |
+| carbon | game list held | 23.7, 25.5 (30.0) | 25.8 (30.0), 26.0 (30.0) |
+
+The presented frames (fan.py; the control, the change off, the branch,
+each run):
+
+| Theme | still view fps | interval p50 / p90 (ms) | held carousel fps |
+|---|---|---|---|
+| Alekfull-ARTFLIX, control | 22.1, 21.4 | 37.6 / 50.3, 45.0 / 50.9 | 22.9, 22.4 |
+| Alekfull-ARTFLIX, change off | 23.5, 22.9 | 48.1 / 50.1, 42.7 / 50.5 | 23.0, 21.9 |
+| Alekfull-ARTFLIX, branch | 21.1, 22.1 | 46.9 / 55.2, 38.1 / 51.3 | 22.8, 24.9 |
+| Hypermax-Plus-PixN, control | 17.6, 18.1 | 51.4 / 70.4, 50.8 / 67.8 | 18.2, 16.3 |
+| Hypermax-Plus-PixN, change off | 19.3, 17.7 | 50.1 / 59.6, 52.2 / 67.9 | 14.9, 18.2 |
+| Hypermax-Plus-PixN, branch | 18.0, 19.3 | 50.7 / 68.5, 50.2 / 61.3 | 18.5, 16.2 |
+| carbon-batocera, control | (none: static) | | 46.0, 35.9 |
+| carbon-batocera, change off | | | 48.6, 38.8 |
+| carbon-batocera, branch | | | 43.5, 39.2 |
+| carbon, control / off / branch | (none: static) | | 60.0 in all six |
+
+* **Alekfull-ARTFLIX**: its game video's 30 pictures a second reach the
+  screen (every second at 30 but a playback's start and its loop: the
+  branch's second still view holds the video's loop), against 19 to 25
+  with the change off (and 15 to 18 in the first diagnostic run, whose
+  loop ran on four refreshes more often); the decoder thread shows them
+  6 to 7 ms before their time on average (the 8 ms lead less its
+  wake-up), at worst 14 to 112 ms late (a playback's start), where the
+  UI's frames showed them 5 ms early to 3 ms late on average and at
+  worst 64 to 275 ms late. The presented frames
+  (the still view's repaints) are unchanged: 21 to 24 fps in the three
+  binaries, the same intervals.
+* **Hypermax-Plus-PixN**: its system view's video stays on the software
+  path (turned, the layer cannot take it): 14 to 16 pictures a second
+  either way, its decoder busy all the time (about 40 ms to convert
+  each picture to RGBA at its drawn size, a third of the pictures
+  dropped late).
+  Its game list's video goes to the layer: 6.5 to 7 -> 18.3 to 18.5
+  pictures a second while the list scrolls (the UI's loop slow there).
+* **carbon-batocera**: its game list's video while the list scrolls,
+  14.6 to 15.4 -> 25.4 pictures a second (30 in most seconds); its held
+  carousel (no video) within the spread of the six runs (35.9 to 48.6
+  fps).
+* **carbon**: unchanged (its game list's loop already ran at every
+  refresh: 25.5 to 26.0 pictures a second, the rest the playbacks'
+  starts as the list moves; 60 fps held).
+* **The decoder thread's share** is the same (ARTFLIX 35 to 42 % of a
+  core with the change on or off, threads.py), and so is the main
+  thread's; `VmHWM` within the runs' spread (ARTFLIX 127 to 130 MB in
+  the three binaries).
+* **Underruns**: the core's counter moved during carbon-batocera's runs
+  (1 to 120 lines a run, the change off included), by 2 in a control
+  run of Alekfull-ARTFLIX and by 7 in a run of Hypermax-Plus-PixN with
+  the change off; none in the others. No oops; Main's mode (`8888 1
+  1920 1080 7680`) back after each of the 24 runs.
+* **The board rebooted once** during this campaign, in a run of the
+  branch with the change off (`vc-off-1` on Alekfull-ARTFLIX, about 5
+  minutes in); the cause is unknown (nothing persists across a reboot
+  there), the run was made again and the 24 runs completed.
+
 ## Left
 
 * **Hypermax-Plus-PixN's decoder**: about one of the two cores for the
@@ -801,10 +943,15 @@ against 41.4 fps over the last 1.3 s, 36.8 against 37.5 over the hold.
   slow frames counted per refresh, as a try of one refresh less, sooner
   for bursts; the margin of the way down (15.0 ms) still cuts through
   frames bound by the core's draw (14 to 15.5 ms).
-* **A video's pictures every 44 ms** (eighth round): Alekfull-ARTFLIX's
-  30 fps game videos reach the UI about 22 times a second, held or not;
-  the video pipeline's drops and its thread's share of the cores, to be
-  measured.
+* **A video's pictures on the software path** (ninth round): a video
+  the menu core's layer cannot take (Hypermax-Plus-PixN's turned one)
+  is drawn by the UI's frames, one picture a frame: its pictures are
+  still bound to the loop's pace (14 to 16 a second there).
+* **Alekfull-ARTFLIX's still view repaints** (ninth round): some
+  132,000 pixels every frame for something else than its video, 15 to
+  17 ms of work plus the page's wait, which holds its loop on three
+  refreshes; what changes there is to be looked at (the frame log's
+  census).
 * **NeoGeo's rasterizer timeout** (above): the frame the core does not
   finish, to be captured (`MISTERSTATION_PERF_DUMP`) and replayed
   against the core's model.
@@ -823,3 +970,5 @@ against 41.4 fps over the last 1.3 s, 36.8 against 37.5 over the hold.
 [^runs7]: Write-combined uploads: board runs
 [^pacing]: Compositor porting notes: even frame pacing (P1080-5), held carousel steps
 [^runs8]: The pacer's three refreshes: board runs
+[^runs9]: A video's pictures and the UI's loop: board runs
+[^video9]: Compositor porting notes: buffers and pictures, the pictures shown by the decoder thread
