@@ -486,7 +486,7 @@ impl Compositor {
                 }
             }
         }
-        video::table(st, &mut want);
+        let video_at = video::table(st, &mut want);
         background::table(st, &mut want);
         page::table(st, &mut want);
         picture::table(st, &mut want);
@@ -506,6 +506,7 @@ impl Compositor {
                 st.page_shown = Some((st.ui_page, seq));
             }
         }
+        st.video.published_at = video_at;
         video::retire(st);
     }
 
@@ -543,6 +544,7 @@ impl Compositor {
         self.mem.write_locked(&off);
         st.seq = off.seq;
         st.published = Some(Descriptor { seq: 0, ..off });
+        st.video.published_at = None;
         st.pages = None;
         st.page_shown = None;
     }

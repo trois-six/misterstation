@@ -531,6 +531,18 @@ impl VideoFfmpegComponent {
         }
         to_fpga
     }
+
+    /// MiSTer: whether the decoder thread shows the compositor's pictures
+    /// itself ([`Session::set_direct`]).
+    fn set_direct(&self, direct: bool) {
+        // (perf-stats builds: `MISTERSTATION_PERF_OFF=video-direct` leaves
+        // the pictures to the UI's frames, the board's comparison)
+        #[cfg(feature = "perf-stats")]
+        let direct = direct && !crate::core::perf_stats::off("video-direct");
+        if let Some(media) = &self.media {
+            media.set_direct(direct);
+        }
+    }
 }
 
 impl VideoPlayer for VideoFfmpegComponent {
@@ -543,6 +555,13 @@ impl VideoPlayer for VideoFfmpegComponent {
     /// the same display list on every loop are skipped, the output stays
     /// the same. Anything else (a fade, subtitles, the end of the media,
     /// a picture back in the texture...) asks for frames as before.
+    ///
+    /// Once a picture was published so, the decoder thread shows the next
+    /// ones itself, each at its time ([`Session::set_direct`]): the UI's
+    /// loop, held on several refreshes while something else on the screen
+    /// changes with slow frames, took one picture per loop and dropped the
+    /// others (Alekfull-ARTFLIX's system view showed 15 of its video's 30
+    /// pictures a second).
     fn needs_frame(&mut self, v: &mut VideoBase) -> bool {
         let steady = v.is_playing
             && !self.paused
@@ -555,12 +574,18 @@ impl VideoPlayer for VideoFfmpegComponent {
                 .as_ref()
                 .is_some_and(|m| m.phase() == Phase::Playing);
         let Some(comp) = self.fpga.clone().filter(|_| steady) else {
+            self.set_direct(false);
             return true;
         };
         if !comp.has_picture(self.owner) || self.show_due_picture() == Some(false) {
+            self.set_direct(false);
             return true;
         }
-        !comp.publish_unrendered(self.owner)
+        // the decoder thread then shows the next pictures itself, at their
+        // time, whatever the pace of the UI's frames (`Session::set_direct`)
+        let published = comp.publish_unrendered(self.owner);
+        self.set_direct(published);
+        !published
     }
 
     fn render(&mut self, v: &mut VideoBase, parent_trans: &Transform) {
@@ -1338,6 +1363,30 @@ mod tests {
         }
         assert_eq!(buffers.len(), 4, "pictures published");
         assert_eq!(frames, 0, "frames asked for");
+
+        // the UI's loop stalls (its frames held on several refreshes): the
+        // decoder thread shows the next pictures itself, at their time
+        let clock = |c: &VideoComponent| {
+            let p = c.player().as_any().downcast_ref::<VideoFfmpegComponent>();
+            p.and_then(|p| p.media.as_ref()).and_then(|m| m.clock_us())
+        };
+        let mut buffers = std::collections::HashSet::new();
+        let start = Instant::now();
+        let first = clock(&c).unwrap();
+        while buffers.len() < 4 && start.elapsed() < crate::test_support::WAIT {
+            let d = table();
+            assert!(d.video.enable);
+            assert_eq!(
+                (d.video.dst_x, d.video.dst_w),
+                (placed.video.dst_x, placed.video.dst_w)
+            );
+            buffers.insert(d.video.base_y);
+            apply();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(buffers.len(), 4, "pictures shown by the decoder thread");
+        // at the fixture's 10 pictures a second, not ahead of their time
+        assert!(clock(&c).unwrap() - first >= 150_000);
 
         // stopped: the layer goes off
         c.on_hide();

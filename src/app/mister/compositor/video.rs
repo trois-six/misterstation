@@ -23,6 +23,11 @@ pub const SLOTS: usize = 8;
 const RING_SIZE: u32 = SLOT_BYTES * SLOTS as u32;
 const _: () = assert!(RING_SIZE <= abi::BUF1_SIZE);
 
+/// The address of the ring's buffer `index` (below [`SLOTS`]).
+fn slot_base(index: usize) -> u32 {
+    u32::try_from(index).map_or(RING_ADDR, |i| RING_ADDR + i * SLOT_BYTES)
+}
+
 fn align16(n: u32) -> u32 {
     (n + 15) & !15
 }
@@ -421,6 +426,10 @@ pub(super) struct VideoState {
     /// [`Compositor::publish_unrendered`] shows the pictures of the frames
     /// not rendered.
     last_placement: Option<(Placement, u64)>,
+    /// Where the last written table shows the video, and for which owner
+    /// (`None` when it shows none): where [`Compositor::present`] shows a
+    /// picture at once.
+    pub(super) published_at: Option<(Placement, u64)>,
     /// The whole picture's size on the output where its player (the
     /// owner) last placed it (its quad through Main's window, uncropped),
     /// for [`Compositor::picture_size`]; kept when the player gives the
@@ -437,6 +446,7 @@ impl VideoState {
             shown: None,
             placement: None,
             last_placement: None,
+            published_at: None,
             drawn: None,
         }
     }
@@ -444,24 +454,29 @@ impl VideoState {
 
 /// The video layer of the table to write, and the UI's format with it
 /// (premultiplied alpha while a video shows through the key).
-pub(super) fn table(st: &State, want: &mut Descriptor) {
+/// Returns where the layer shows the video, and for which owner (`None`:
+/// it shows none).
+pub(super) fn table(st: &State, want: &mut Descriptor) -> Option<(Placement, u64)> {
     want.video = VideoLayer::default();
     want.ui.fmt = RgbFormat::Xrgb8888;
     let v = &st.video;
-    if let (Some((index, pic)), Some(p), Some(d)) = (v.shown, v.placement, v.display)
-        && let Some(layer) = video_layer(
-            &pic,
-            &p,
-            &d,
-            &Window::new(st.fb.0, st.fb.1, st.out.0, st.out.1),
-            st.out,
-            RING_ADDR + index as u32 * SLOT_BYTES,
-        )
-    {
-        want.video = layer;
-        // the hole the renderer leaves holds premultiplied alpha
-        want.ui.fmt = RgbFormat::Pargb8888;
-    }
+    let (Some((index, pic)), Some(p), Some(d), Some(owner)) =
+        (v.shown, v.placement, v.display, v.owner)
+    else {
+        return None;
+    };
+    let layer = video_layer(
+        &pic,
+        &p,
+        &d,
+        &Window::new(st.fb.0, st.fb.1, st.out.0, st.out.1),
+        st.out,
+        slot_base(index),
+    )?;
+    want.video = layer;
+    // the hole the renderer leaves holds premultiplied alpha
+    want.ui.fmt = RgbFormat::Pargb8888;
+    Some((p, owner))
 }
 
 /// After a table was written (or found unchanged): the buffers the last
@@ -474,7 +489,7 @@ pub(super) fn retire(st: &mut State) {
         .map(|p| p.video.base_y);
     let seq = st.seq;
     for (i, s) in st.video.slots.iter_mut().enumerate() {
-        if *s == SlotState::Retiring && in_use != Some(RING_ADDR + i as u32 * SLOT_BYTES) {
+        if *s == SlotState::Retiring && in_use != Some(slot_base(i)) {
             *s = SlotState::Retired(seq);
         }
     }
@@ -602,6 +617,65 @@ impl Compositor {
         self.publish_locked(&mut st);
         st.video.placement = current;
         true
+    }
+
+    /// MiSTerStation: shows `slot`'s picture at once, from the thread that
+    /// filled it, between the UI's frames: the last written table again,
+    /// its video layer showing this picture where that table showed
+    /// `owner`'s video, everything else as it was (the page shown, the
+    /// other layers). A video's pictures then reach the screen at their
+    /// own pace, not only once per rendered frame (the UI's loop held on
+    /// several refreshes, by its pacing or by slow frames, took one
+    /// picture per frame and dropped the others). The slot comes back
+    /// (`Err`) when the last table does not show `owner`'s video (the next
+    /// rendered frame places it), the layer is another player's, the
+    /// picture would not show, or the compositor was released.
+    ///
+    /// # Errors
+    ///
+    /// The slot, unshown, when the picture cannot be shown so (above).
+    pub fn present(&self, owner: u64, mut slot: Slot, pic: PictureInfo) -> Result<(), Slot> {
+        // (a released compositor writes no table: its mapping may be a
+        // core that is gone)
+        if !self.active.load(Ordering::Acquire) {
+            return Err(slot);
+        }
+        let mut st = lock(&self.state);
+        let (Some(published), Some((p, o)), Some(d)) =
+            (st.published, st.video.published_at, st.video.display)
+        else {
+            return Err(slot);
+        };
+        if o != owner || st.video.owner != Some(owner) {
+            return Err(slot);
+        }
+        let Some(layer) = video_layer(
+            &pic,
+            &p,
+            &d,
+            &Window::new(st.fb.0, st.fb.1, st.out.0, st.out.1),
+            st.out,
+            slot_base(slot.index),
+        ) else {
+            return Err(slot);
+        };
+        // (shown: its drop at the end leaves the state alone)
+        slot.shown = true;
+        if let Some((old, _)) = st.video.shown.replace((slot.index, pic)) {
+            st.video.slots[old] = SlotState::Retiring;
+        }
+        st.video.slots[slot.index] = SlotState::Shown;
+        let seq = st.seq.wrapping_add(2);
+        let want = Descriptor {
+            seq,
+            video: layer,
+            ..published
+        };
+        self.mem.write_locked(&want);
+        st.seq = seq;
+        st.published = Some(Descriptor { seq: 0, ..want });
+        retire(&mut st);
+        Ok(())
     }
 
     /// Whether `owner` has a picture in the layer.

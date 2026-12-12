@@ -81,6 +81,111 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Perf-stats builds: the pictures' way from the decoder to the screen,
+/// counted over all sessions and logged about once a second while a video
+/// plays (`perf-video` lines of the log): pictures decoded, dropped late
+/// by the decoder, converted to RGBA, copied into the FPGA compositor's
+/// buffers, shown by the UI's frames (`taken`) or by the decoder thread
+/// itself (`direct`), superseded (due together with a newer one), the
+/// UI's calls finding the queue empty, the decoder thread's time decoding,
+/// converting or copying, and waiting, and how late the pictures were
+/// shown (the playback clock less their PTS, at the time they were taken).
+#[cfg(feature = "perf-stats")]
+pub(crate) mod stats {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicI64, Ordering};
+    use std::time::Instant;
+
+    pub static DECODED: AtomicI64 = AtomicI64::new(0);
+    pub static LATE: AtomicI64 = AtomicI64::new(0);
+    pub static CONVERTED: AtomicI64 = AtomicI64::new(0);
+    pub static FPGA: AtomicI64 = AtomicI64::new(0);
+    pub static TAKEN: AtomicI64 = AtomicI64::new(0);
+    pub static DIRECT: AtomicI64 = AtomicI64::new(0);
+    pub static SUPERSEDED: AtomicI64 = AtomicI64::new(0);
+    pub static CALLS: AtomicI64 = AtomicI64::new(0);
+    pub static EMPTY: AtomicI64 = AtomicI64::new(0);
+    pub static DECODE_US: AtomicI64 = AtomicI64::new(0);
+    pub static CONVERT_US: AtomicI64 = AtomicI64::new(0);
+    pub static WAIT_US: AtomicI64 = AtomicI64::new(0);
+    pub static LAG_US: AtomicI64 = AtomicI64::new(0);
+    pub static LAG_MAX_US: AtomicI64 = AtomicI64::new(i64::MIN);
+    static LAST_REPORT_US: AtomicI64 = AtomicI64::new(0);
+
+    pub fn add(c: &AtomicI64, v: i64) {
+        c.fetch_add(v, Ordering::Relaxed);
+    }
+
+    /// A picture shown (`counter`: [`TAKEN`] or [`DIRECT`]), `lag_us`
+    /// after its time.
+    pub fn shown(counter: &AtomicI64, lag_us: i64) {
+        add(counter, 1);
+        add(&LAG_US, lag_us);
+        LAG_MAX_US.fetch_max(lag_us, Ordering::Relaxed);
+    }
+
+    fn take(c: &AtomicI64) -> i64 {
+        c.swap(0, Ordering::Relaxed)
+    }
+
+    /// Logs and resets the counters once a second has passed since the
+    /// last line (any thread).
+    pub fn report() {
+        static EPOCH: OnceLock<Instant> = OnceLock::new();
+        let now = i64::try_from(EPOCH.get_or_init(Instant::now).elapsed().as_micros())
+            .unwrap_or(i64::MAX);
+        let last = LAST_REPORT_US.load(Ordering::Relaxed);
+        if now - last < 1_000_000
+            || LAST_REPORT_US
+                .compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed)
+                .is_err()
+        {
+            return;
+        }
+        let (taken, direct) = (take(&TAKEN), take(&DIRECT));
+        let lag_max = LAG_MAX_US.swap(i64::MIN, Ordering::Relaxed);
+        log::info!(
+            "perf-video: ms {} decoded {} late {} converted {} fpga {} taken {} direct {} \
+             superseded {} calls {} empty {} decode_ms {} convert_ms {} wait_ms {} \
+             lag_avg_ms {:.1} lag_max_ms {:.1}",
+            (now - last) / 1000,
+            take(&DECODED),
+            take(&LATE),
+            take(&CONVERTED),
+            take(&FPGA),
+            taken,
+            direct,
+            take(&SUPERSEDED),
+            take(&CALLS),
+            take(&EMPTY),
+            take(&DECODE_US) / 1000,
+            take(&CONVERT_US) / 1000,
+            take(&WAIT_US) / 1000,
+            take(&LAG_US) as f64 / 1000.0 / (taken + direct).max(1) as f64,
+            if lag_max == i64::MIN {
+                0.0
+            } else {
+                lag_max as f64 / 1000.0
+            },
+        );
+    }
+}
+
+/// While a picture shown by the decoder thread itself waits for its
+/// sound to start, how often the thread looks again.
+const DIRECT_RETRY_US: i64 = 10_000;
+
+/// What [`Session::direct_step`] found.
+enum Direct {
+    /// Nothing to show now, nor a time to look again: the UI's frames show
+    /// the pictures, or none is queued.
+    Idle,
+    /// The next picture is due then (the session's microsecond clock).
+    At(i64),
+    /// The picture to show now (the older due ones were dropped).
+    Show(Frame),
+}
+
 /// Where a session is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
@@ -164,6 +269,9 @@ struct State {
     sidecar_cues: Vec<Cue>,
     /// The FPGA compositor the pictures go to (MiSTer).
     fpga: Option<FpgaTarget>,
+    /// The thread shows the compositor's pictures itself, at their time
+    /// ([`Session::set_direct`]).
+    direct: bool,
 }
 
 /// One playback of one file.
@@ -207,6 +315,7 @@ impl Session {
                 audio: None,
                 sidecar_cues: Vec::new(),
                 fpga: None,
+                direct: false,
             }),
             cond: Condvar::new(),
             quit: AtomicBool::new(false),
@@ -295,6 +404,25 @@ impl Session {
         self.cond.notify_all();
     }
 
+    /// MiSTer: whether this thread shows the pictures in the FPGA
+    /// compositor's buffers itself, each at its time
+    /// ([`Compositor::present`]), instead of the UI taking them at its
+    /// frames ([`show_due_frame`](Self::show_due_frame)). The player turns
+    /// it on while the layer shows the video through the key of the last
+    /// rendered frame and nothing else of the video changes the frame
+    /// (`needs_frame`): the UI's frames, held on several refreshes by
+    /// slow frames elsewhere on the screen, then no longer set the
+    /// picture rate. The thread turns it off when a picture cannot be
+    /// shown so (the last table does not show the video): the UI's next
+    /// frame places it.
+    pub fn set_direct(&self, direct: bool) {
+        let mut s = lock(&self.state);
+        if s.direct != direct {
+            s.direct = direct;
+            self.cond.notify_all();
+        }
+    }
+
     /// Drops the sound (its output could not be opened again): the clock
     /// is the pictures' own, and the thread decodes no more sound.
     pub fn drop_audio(&self) {
@@ -365,25 +493,34 @@ impl Session {
             }
             let now = self.now_us();
             let s = &mut *s;
-            if s.paused_at.is_none()
-                && let Some(ring) = &s.audio
+            if !self.sync_clock(s) {
+                return false;
+            }
+            // MiSTer: the decoder thread shows the compositor's pictures
+            // itself (the first one of a playback, which starts the clock,
+            // is the UI's)
+            if s.direct
+                && s.pacer.t0_us().is_some()
+                && s.ready.front().is_some_and(|f| f.fpga.is_some())
             {
-                match ring.clock() {
-                    // the clock follows the sound
-                    AudioClock::Anchored { at, pts_us } => {
-                        s.pacer
-                            .follow(audio_out::micros_between(self.epoch, at) - pts_us);
-                    }
-                    // the first picture waits for its sound
-                    AudioClock::Starting(since)
-                        if s.pacer.t0_us().is_some() && since.elapsed() < AUDIO_WAIT =>
-                    {
-                        return false;
-                    }
-                    _ => {}
-                }
+                return false;
             }
             let n = s.pacer.due(now, s.ready.iter().map(|f| f.pts_us));
+            #[cfg(feature = "perf-stats")]
+            {
+                stats::add(&stats::CALLS, 1);
+                if s.ready.is_empty() {
+                    stats::add(&stats::EMPTY, 1);
+                }
+                if let (Some(f), Some(clock)) = (
+                    n.checked_sub(1).and_then(|i| s.ready.get(i)),
+                    s.pacer.clock_us(now),
+                ) {
+                    stats::shown(&stats::TAKEN, clock - f.pts_us);
+                    stats::add(&stats::SUPERSEDED, n as i64 - 1);
+                }
+                stats::report();
+            }
             if n == 0 {
                 return false;
             }
@@ -402,6 +539,65 @@ impl Session {
         s.free.push(frame.data);
         self.cond.notify_all();
         true
+    }
+
+    /// Moves the playback clock to the sound's, when it has one; false
+    /// while the first picture waits for its sound.
+    fn sync_clock(&self, s: &mut State) -> bool {
+        if s.paused_at.is_some() {
+            return true;
+        }
+        let Some(ring) = &s.audio else {
+            return true;
+        };
+        match ring.clock() {
+            // the clock follows the sound
+            AudioClock::Anchored { at, pts_us } => {
+                let t0 = audio_out::micros_between(self.epoch, at) - pts_us;
+                s.pacer.follow(t0);
+                true
+            }
+            // the first picture waits for its sound
+            AudioClock::Starting(since) => {
+                s.pacer.t0_us().is_none() || since.elapsed() >= AUDIO_WAIT
+            }
+            AudioClock::Idle => true,
+        }
+    }
+
+    /// MiSTer, [`set_direct`](Self::set_direct): the picture this thread
+    /// shows now, or when to look again.
+    fn direct_step(&self, s: &mut State) -> Direct {
+        if !s.direct || s.fpga.is_none() || s.paused_at.is_some() || s.restart.is_some() {
+            return Direct::Idle;
+        }
+        let now = self.now_us();
+        if !self.sync_clock(s) {
+            return Direct::At(now + DIRECT_RETRY_US);
+        }
+        let n = s.pacer.due_direct(now, s.ready.iter().map(|f| f.pts_us));
+        if n == 0 {
+            // the next picture's time, when it is the compositor's
+            return match s.ready.front() {
+                Some(f) if f.fpga.is_some() => s
+                    .pacer
+                    .direct_time_us(f.pts_us)
+                    .map_or(Direct::Idle, Direct::At),
+                _ => Direct::Idle,
+            };
+        }
+        // (a picture converted to RGBA is the UI's)
+        if s.ready.get(n - 1).is_none_or(|f| f.fpga.is_none()) {
+            return Direct::Idle;
+        }
+        for _ in 1..n {
+            if let Some(f) = s.ready.pop_front() {
+                #[cfg(feature = "perf-stats")]
+                stats::add(&stats::SUPERSEDED, 1);
+                s.free.push(f.data);
+            }
+        }
+        s.ready.pop_front().map_or(Direct::Idle, Direct::Show)
     }
 
     /// When the playback clock shows PTS 0, once the first picture was
@@ -507,6 +703,8 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
 
     while !s.quit.load(Ordering::Relaxed) {
         // Commands, and room in the queue (or in the sound's ring)
+        #[cfg(feature = "perf-stats")]
+        let waited = Instant::now();
         let (out_size, effects, start_us, want_video, fpga) = {
             let mut st = lock(&s.state);
             loop {
@@ -533,6 +731,36 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                 if st.audio.is_none() {
                     ring = None;
                 }
+                // MiSTer: the compositor's pictures shown at their time
+                let mut wake = None;
+                match s.direct_step(&mut st) {
+                    Direct::Show(mut frame) => {
+                        let target = st.fpga.clone();
+                        drop(st);
+                        if let (Some(t), Some(p)) = (target, frame.fpga.take()) {
+                            let info = p.info;
+                            if let Err(slot) = t.comp.present(t.owner, p.slot, info) {
+                                frame.fpga = Some(FpgaPicture { slot, info });
+                            }
+                        }
+                        st = lock(&s.state);
+                        if frame.fpga.is_some() {
+                            // not shown: the UI's frames take it
+                            st.direct = false;
+                            st.ready.push_front(frame);
+                        } else {
+                            #[cfg(feature = "perf-stats")]
+                            if let Some(clock) = st.pacer.clock_us(s.now_us()) {
+                                stats::shown(&stats::DIRECT, clock - frame.pts_us);
+                                stats::report();
+                            }
+                            st.free.push(frame.data);
+                        }
+                        continue;
+                    }
+                    Direct::At(us) => wake = Some(us),
+                    Direct::Idle => {}
+                }
                 let ended = matches!(st.phase, Phase::Ended | Phase::Error);
                 if !ended && st.ready.len() < QUEUE_FRAMES {
                     blocked = false;
@@ -552,25 +780,46 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                 // or one waiting for room for its pictures, sleeps until
                 // one.
                 let polling = ring.is_some() && !ended && !blocked && st.paused_at.is_none();
-                st = if polling {
-                    s.cond
-                        .wait_timeout(st, Duration::from_millis(50))
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .0
-                } else {
-                    s.cond.wait(st).unwrap_or_else(PoisonError::into_inner)
+                // (and the next picture shown here, at its time)
+                let timeout = [
+                    polling.then_some(Duration::from_millis(50)),
+                    wake.map(|us| Duration::from_micros((us - s.now_us()).max(0).unsigned_abs())),
+                ]
+                .into_iter()
+                .flatten()
+                .min();
+                st = match timeout {
+                    Some(t) => {
+                        s.cond
+                            .wait_timeout(st, t)
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .0
+                    }
+                    None => s.cond.wait(st).unwrap_or_else(PoisonError::into_inner),
                 };
                 #[cfg(test)]
                 s.wakeups.fetch_add(1, Ordering::Relaxed);
             }
         };
 
-        match media.next(want_video) {
+        #[cfg(feature = "perf-stats")]
+        let decode_start = {
+            stats::add(&stats::WAIT_US, waited.elapsed().as_micros() as i64);
+            Instant::now()
+        };
+        let decoded = media.next(want_video);
+        #[cfg(feature = "perf-stats")]
+        if matches!(decoded, Decoded::Video { .. }) {
+            stats::add(&stats::DECODE_US, decode_start.elapsed().as_micros() as i64);
+        }
+        match decoded {
             Decoded::Video {
                 pts_us,
                 duration_us,
             } => {
                 let pts_us = pts.next(pts_us, duration_us);
+                #[cfg(feature = "perf-stats")]
+                stats::add(&stats::DECODED, 1);
                 // before the start time: decoded only (the clock starts at
                 // the first picture shown)
                 if pts_us < start_us {
@@ -581,6 +830,8 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                     // nothing is late while the clock stands still
                     let t0 = st.pacer.t0_us().filter(|_| st.paused_at.is_none());
                     if FramePacer::is_late(t0, s.now_us(), pts_us, dropped) {
+                        #[cfg(feature = "perf-stats")]
+                        stats::add(&stats::LATE, 1);
                         dropped += 1;
                         continue;
                     }
@@ -588,8 +839,18 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                 };
                 dropped = 0;
                 // MiSTer: the planes into the FPGA compositor's buffer
+                #[cfg(feature = "perf-stats")]
+                let convert_start = Instant::now();
                 if let Some(t) = &fpga {
                     if let Some(p) = fpga_picture(&mut media, t, &mut yuv, s) {
+                        #[cfg(feature = "perf-stats")]
+                        {
+                            stats::add(&stats::FPGA, 1);
+                            stats::add(
+                                &stats::CONVERT_US,
+                                convert_start.elapsed().as_micros() as i64,
+                            );
+                        }
                         let mut st = lock(&s.state);
                         st.free.push(buf);
                         st.ready.push_back(Frame {
@@ -615,6 +876,14 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                 let ok = len.is_some() && media.convert(&mut buf, w, h, argb);
                 if ok && let Some(fx) = effects {
                     fx.apply(&mut buf, w as usize, h as usize);
+                }
+                #[cfg(feature = "perf-stats")]
+                {
+                    stats::add(&stats::CONVERTED, 1);
+                    stats::add(
+                        &stats::CONVERT_US,
+                        convert_start.elapsed().as_micros() as i64,
+                    );
                 }
                 let mut st = lock(&s.state);
                 if ok {

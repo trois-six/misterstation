@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests; the rasterizer's textures written through a write-combined window of MiSTer_fb.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-11T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T12:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -860,6 +860,32 @@ copies into the uncached mapping stay aligned), Y then U then V.
   having placed the video ask for frames as before. Pictures skipped by the pacing, dropped at
   a loop or left in the queue of a stopped session free their buffer at
   once (never published).
+* **Pictures shown by the decoder thread** (2026-12-12): once a picture
+  was published so, the player turns the session's direct presentation
+  on (`Session::set_direct`): the decoder thread itself shows each next
+  picture at its time (`FramePacer::due_direct`, 8 ms before it, half a
+  refresh: the core applies a table at its next frame start), with
+  `Compositor::present`, which writes the last written table again with
+  only the video layer's buffer changed (the page shown and the other
+  layers as published, the video where that table showed it; refused
+  for another owner, before a table showed the video, or once
+  released). Between two pictures it sleeps until the next one's time
+  (a timed wait on the session's condition variable, woken by any
+  command). The UI's frames no longer set the picture rate: they took
+  the due picture once per loop, and a loop held on several refreshes
+  by slow frames elsewhere on the screen (the pacer, P1080-5) dropped
+  the others as superseded. On the DE10-Nano, Alekfull-ARTFLIX's system
+  view (its animated indicators redrawn every frame, the loop on three
+  or four refreshes) showed 15 of its video's 30 pictures a second; see
+  [the research notes](../research/main-thread-motion-frame.md), "Ninth
+  round". The UI keeps the first picture of a playback (it starts the
+  clock), every picture while the player is not steady (a fade,
+  subtitles, a pause, the end of the media), and any picture converted
+  to RGBA; a picture the decoder thread could not show (the last table
+  does not show the video) goes back to the queue and the UI's frames
+  take over until the next frame places the video. Free when unused:
+  nothing runs without a video on the layer, and the thread wakes once
+  per picture, as it did when the UI took one.
 * One player at a time holds the layer (`claim_video`); another video
   playing meanwhile (theme extras, a second component) stays on the
   texture.

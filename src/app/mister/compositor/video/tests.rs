@@ -489,3 +489,81 @@ fn pictures_between_frames_go_where_the_last_frame_placed_the_video() {
     assert!(!c.publish_unrendered(7));
     assert_eq!(table(&mut file).0, off);
 }
+
+/// A picture the decoder thread shows itself is the last written table
+/// again with only its video layer's buffer changed; refused (the slot
+/// given back) for another owner, before a table showed the video, and
+/// through a released compositor. The picture it replaces retires.
+#[test]
+fn a_picture_presented_at_once_changes_only_the_video_buffer() {
+    let (tmp, mut file) = dev_mem();
+    put(&mut file, abi::STAT_ADDR, &status(1, 0));
+    let comp = Arc::new(detect(tmp.path(), &mut file, true).unwrap());
+    let c = &comp;
+    lock(&c.state).video.display = Some(display());
+    assert!(c.claim_video(7));
+    let pic = picture(320, 240);
+    // no table shows the video yet
+    let first = c.acquire_slot(7).unwrap();
+    let first = c.present(7, first, pic).expect_err("not placed yet");
+    let i_first = first.index;
+    c.show(7, first, pic);
+    // a rendered frame places it (`frame_end`'s steps)
+    c.place(7, whole([0.0, 0.0, 480.0, 270.0]));
+    {
+        let mut st = lock(&c.state);
+        c.publish_locked(&mut st);
+        st.video.last_placement = st.video.placement.take().zip(st.video.owner);
+    }
+    let (placed, _) = table(&mut file);
+    assert!(placed.video.enable);
+    // a frame being drawn places it elsewhere: the table written keeps the
+    // published place until that frame ends
+    c.place(7, whole([100.0, 100.0, 200.0, 200.0]));
+    let next = c.acquire_slot(7).unwrap();
+    let i_next = next.index;
+    let next = c.present(8, next, pic).expect_err("another owner");
+    assert!(c.present(7, next, pic).is_ok());
+    let (shown, _) = table(&mut file);
+    assert_eq!(shown.seq, placed.seq + 2);
+    assert_eq!(shown.video.base_y, slot_base(i_next));
+    assert_eq!(
+        Descriptor {
+            seq: 0,
+            video: VideoLayer {
+                base_y: 0,
+                base_u: 0,
+                base_v: 0,
+                ..shown.video
+            },
+            ..shown
+        },
+        Descriptor {
+            seq: 0,
+            video: VideoLayer {
+                base_y: 0,
+                base_u: 0,
+                base_v: 0,
+                ..placed.video
+            },
+            ..placed
+        },
+        "only the buffer changed"
+    );
+    assert_eq!(
+        lock(&c.state).video.slots[i_first],
+        SlotState::Retired(shown.seq)
+    );
+    assert!(c.has_picture(7));
+    // that frame ends: its place, with the picture presented
+    c.publish();
+    let (moved, _) = table(&mut file);
+    assert_eq!(moved.video.base_y, slot_base(i_next));
+    assert_ne!(moved.video.dst_x, placed.video.dst_x);
+    // released (a core loaded meanwhile): nothing written any more
+    let last = c.acquire_slot(7).unwrap();
+    c.deactivate();
+    let off = table(&mut file).0;
+    assert!(c.present(7, last, pic).is_err());
+    assert_eq!(table(&mut file).0, off);
+}

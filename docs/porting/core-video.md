@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T12:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -182,7 +182,9 @@ configuration as ES builds that file.
   first picture, restarts at each loop and, with sound, follows the sound
   (see "Audio and picture sync"). The decoder skips the conversion of pictures
   already more than 40 ms late (at most 4 in a row), so a slow CPU drops
-  pictures instead of drifting.
+  pictures instead of drifting. On MiSTer's video layer the decoder
+  thread shows them itself once the player is steady, 8 ms before their
+  time (see "MiSTer FPGA compositor").
 * Looping: at the end of the file the session reports `Ended`;
   `handle_looping` asks `VideoBase::on_end_reached` (Batocera's `loops`
   and end callback), then re-evaluates `setMuteMode` and restarts it (seek
@@ -306,8 +308,12 @@ of converting them to RGBA, the due picture is shown by the layer
 saturation in the layer's colour matrix, the rounded corners through
 the key's alpha mask). A
 picture finding no free buffer within 200 ms goes to the texture as
-before. Details, differences and costs in the
-[compositor notes](mister-fpga.md).
+before. Once the layer shows the video through the key of the last
+rendered frame, the decoder thread shows the next pictures itself, each
+at its time (`Session::set_direct`, `FramePacer::due_direct`), instead
+of the UI taking one per loop: a loop held on several refreshes by slow
+frames elsewhere on the screen no longer drops pictures. Details,
+differences and costs in the [compositor notes](mister-fpga.md).
 
 ### Half-size motion frames (MiSTer)
 
@@ -586,6 +592,17 @@ videos): 4.5 % (carousel), 50 % (carousel scrolling), 7 % (game list),
 the scaled images (the video texture and the full-screen background:
 37 to 56 ms of the two threads per frame), the wait for the vertical
 blank (6 to 10 ms) and the copy to the framebuffer (5 ms).
+
+The pictures' way to the screen (2026-12-12, `perf-stats` builds): the
+log gets a `perf-video` line about once a second while a video plays,
+summed over the sessions: pictures decoded, dropped late by the
+decoder, converted to RGBA, copied into the FPGA compositor's buffers,
+shown by the UI's frames (`taken`) or by the decoder thread (`direct`),
+superseded, the UI's calls finding the queue empty, the decoder
+thread's milliseconds decoding, converting or copying and waiting, and
+how late the pictures were shown (`lag`, negative: early by the
+lead). `MISTERSTATION_PERF_OFF=video-direct` leaves the video layer's
+pictures to the UI's frames, for the board's comparisons.
 
 ## Preserved quirks
 

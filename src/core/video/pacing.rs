@@ -27,6 +27,12 @@ pub const MAX_CONSECUTIVE_DROPS: u32 = 4;
 /// callback's jitter.
 pub const FOLLOW_JUMP_US: i64 = 100_000;
 
+/// How early a picture shown by the decoder thread itself is taken
+/// (MiSTer's video layer, [`FramePacer::due_direct`]): the table written
+/// then is applied at the core's next frame start, within a refresh; half
+/// of one at 60 Hz centres the picture on its time.
+pub const DIRECT_LEAD_US: i64 = 8_000;
+
 /// UI frame intervals the presentation lead is measured from (25 to 500
 /// frames a second); longer gaps are the UI not drawing the video.
 const FRAME_INTERVAL_US: std::ops::RangeInclusive<i64> = 2_000..=40_000;
@@ -122,6 +128,28 @@ impl FramePacer {
         let t0 = *self.t0_us.get_or_insert(now_us - first);
         let clock = now_us - t0 + self.frame_us;
         pts.take_while(|&p| p <= clock).count()
+    }
+
+    /// [`due`](Self::due) for the pictures the decoder thread shows itself
+    /// (MiSTer's video layer, between the UI's frames): how many of the
+    /// queued frames to take off the queue at `now_us`, those whose time
+    /// comes within [`DIRECT_LEAD_US`]. None before the clock started (the
+    /// UI shows the first picture of a playback, which starts it); the
+    /// UI's frame interval is left alone.
+    #[must_use]
+    pub fn due_direct(&self, now_us: i64, pts: impl IntoIterator<Item = i64>) -> usize {
+        let Some(t0) = self.t0_us else {
+            return 0;
+        };
+        let clock = now_us - t0 + DIRECT_LEAD_US;
+        pts.into_iter().take_while(|&p| p <= clock).count()
+    }
+
+    /// When the frame with this PTS is due for [`due_direct`](Self::due_direct)
+    /// (`None` before the clock started).
+    #[must_use]
+    pub fn direct_time_us(&self, pts_us: i64) -> Option<i64> {
+        self.t0_us.map(|t0| t0 + pts_us - DIRECT_LEAD_US)
     }
 
     /// Whether the decoder should drop a frame with this PTS instead of
@@ -266,6 +294,30 @@ mod tests {
         // the UI stopped drawing the video for a while: not a frame interval
         p.due(now + 3_000_000, [100_000]);
         assert!((16_600..=16_700).contains(&p.frame_us));
+    }
+
+    /// The decoder thread shows its pictures at their time, less the
+    /// direct lead, once the UI's first picture started the clock; the
+    /// UI's frame interval is not touched.
+    #[test]
+    fn pictures_shown_directly_are_due_at_their_time() {
+        let mut p = FramePacer::new();
+        // nothing before the UI showed the first picture
+        assert_eq!(p.due_direct(1_000_000, [0, 33_333]), 0);
+        assert_eq!(p.direct_time_us(33_333), None);
+        assert_eq!(p.due(1_000_000, [0, 33_333]), 1);
+        let frame_us = p.frame_us;
+        // the next picture is due 8 ms before its time
+        assert_eq!(p.direct_time_us(33_333), Some(1_025_333));
+        assert_eq!(p.due_direct(1_025_332, [33_333, 66_667]), 0);
+        assert_eq!(p.due_direct(1_025_333, [33_333, 66_667]), 1);
+        // late (the decoder was busy): both, the newest is shown
+        assert_eq!(p.due_direct(1_060_000, [33_333, 66_667]), 2);
+        assert_eq!(p.frame_us, frame_us);
+        // a pause moves it like the UI's
+        p.shift(500_000);
+        assert_eq!(p.due_direct(1_060_000, [33_333]), 0);
+        assert_eq!(p.direct_time_us(33_333), Some(1_525_333));
     }
 
     #[test]
