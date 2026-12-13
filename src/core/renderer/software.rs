@@ -129,6 +129,14 @@ pub trait Surface {
         false
     }
 
+    /// After a frame that changed nothing: waits for the next vertical
+    /// blank when the surface paces its frames on them (MiSTer's menu core
+    /// with two pages), returning true; false (nothing waited) otherwise.
+    /// See [`Backend::wait_refresh`](crate::core::renderer::Backend::wait_refresh).
+    fn wait_refresh(&mut self) -> bool {
+        false
+    }
+
     /// Whether the last [`present`](Self::present) waited for the vertical
     /// blank (a framebuffer with `FBIO_WAITFORVSYNC`); windows don't.
     fn synced(&self) -> bool {
@@ -794,6 +802,10 @@ impl Backend for SoftwareBackend {
 
     fn last_swap(&self) -> Swap {
         self.last_swap
+    }
+
+    fn wait_refresh(&mut self) -> bool {
+        self.surface.wait_refresh()
     }
 
     fn hidden_head(&self, list: &DisplayList) -> usize {

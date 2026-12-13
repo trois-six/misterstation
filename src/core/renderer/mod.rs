@@ -2037,6 +2037,15 @@ pub trait Backend {
         Swap::Synced
     }
 
+    /// After a frame that changed nothing ([`Swap::Unchanged`]): waits for
+    /// the display's next refresh and returns true when the display paces
+    /// its frames on its refreshes (MiSTer's menu core with two pages,
+    /// P1080-5), so that the main loop's next frame starts on one. False
+    /// (nothing waited) by default.
+    fn wait_refresh(&mut self) -> bool {
+        false
+    }
+
     /// The screen effects of the next frame ([`push_screen_effect`]),
     /// called before [`render_list`](Self::render_list) when there are some or when
     /// the previous frame had some. Backends that can't apply them ignore
@@ -2349,6 +2358,14 @@ pub fn get_screen_rotate() -> i32 {
 /// an emulator had the screen).
 pub fn invalidate() {
     with(|s| s.force = true);
+}
+
+/// After a frame whose [`swap_buffers`] changed nothing: waits for the
+/// display's next refresh when the display paces its frames on them
+/// ([`Backend::wait_refresh`]); false when nothing waited.
+#[must_use]
+pub fn wait_refresh() -> bool {
+    with(|s| s.backend.as_deref_mut().is_some_and(Backend::wait_refresh))
 }
 
 /// Runs `f` on the installed backend (to downcast it, query it...).

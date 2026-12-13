@@ -134,6 +134,10 @@ pub(super) struct Pacer {
     /// The last frame's own time, until [`take_measured`](Self::take_measured)
     /// takes it (the software renderer's quality while the screen moves).
     measured: Option<Duration>,
+    /// When the main loop last ended a wait for a refresh after a frame
+    /// that changed nothing ([`refreshed`](Self::refreshed)), since the
+    /// last frame planned.
+    restart: Option<Duration>,
 }
 
 impl Default for Pacer {
@@ -150,6 +154,7 @@ impl Default for Pacer {
             last: None,
             sample: None,
             measured: None,
+            restart: None,
         }
     }
 }
@@ -175,10 +180,22 @@ impl Pacer {
     pub(super) fn plan(&mut self, frame: u32, now: Duration, waited: Duration) -> Option<u32> {
         self.measure(frame, now);
         self.measured = None;
+        let restart = self.restart.take();
         let (shown, at) = self.last?;
         // the frame's own time: from the last table to now, the flip's
-        // wait taken out
-        let busy = now.saturating_sub(at).saturating_sub(waited);
+        // wait taken out; or, when that is no more than the refreshes
+        // paced, from the end of the last wait for a refresh after a frame
+        // that changed nothing (the loop's frames before it are not this
+        // frame's work: an animation's frames between two of its steps).
+        // A frame further from the last one (a list's step after a pause)
+        // is not paced, as before
+        let since_table = now.saturating_sub(at).saturating_sub(waited);
+        let busy = match restart {
+            Some(r) if r > at && refreshes(since_table, self.period) <= MAX_REFRESHES => {
+                now.saturating_sub(r).saturating_sub(waited)
+            }
+            _ => since_table,
+        };
         let needed = refreshes(busy, self.period);
         // (a frame after an idle program measures the wait, not the work)
         self.measured = (needed < IDLE_REFRESHES).then_some(busy);
@@ -247,11 +264,19 @@ impl Pacer {
         self.measured.take().map(|busy| (busy, self.period))
     }
 
+    /// The main loop waited for a refresh after a frame that changed
+    /// nothing, until `now`: the next frame starts there (its own time is
+    /// measured from it, see [`plan`](Self::plan)).
+    pub(super) fn refreshed(&mut self, now: Duration) {
+        self.restart = Some(now);
+    }
+
     /// A frame went out without a flip (page 0, the core applying no
     /// table): the next one is not paced against it.
     pub(super) fn reset(&mut self) {
         self.last = None;
         self.measured = None;
+        self.restart = None;
     }
 
     /// The valid frame times, newest first.

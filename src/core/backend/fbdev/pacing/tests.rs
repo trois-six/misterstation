@@ -396,6 +396,52 @@ fn idle_and_slow_frames_are_published_at_once() {
     assert_eq!(p.plan(frame(t), t, Duration::ZERO), None);
 }
 
+/// Frames that change nothing, each ending on a refresh (an animation's
+/// frames between two of its steps), are not the next frame's work: its
+/// own time starts at the last wait's end ([`Pacer::refreshed`]), while
+/// the frame comes within the refreshes paced. Counting their few
+/// milliseconds each made 8-ms steps look like two refreshes' work, and
+/// the pace went up. A frame further from the last one (a list's step
+/// after a pause) is not paced, as before.
+#[test]
+fn frames_after_waits_for_a_refresh_are_timed_from_the_wait() {
+    let frame = |t: Duration| u32::try_from(t.as_nanos() / PERIOD.as_nanos()).unwrap();
+    let mut p = Pacer::default();
+    let mut t = Duration::ZERO;
+    let _ = p.plan(0, t, Duration::ZERO);
+    p.published(frame(t), t);
+    for unchanged in [1, 2, 3].into_iter().cycle().take(60) {
+        // frames of 3 ms that change nothing, each waiting for the next
+        // refresh, then a step's frame of 8 ms
+        for _ in 0..unchanged {
+            t += ms(3.0);
+            t = PERIOD * (frame(t) + 1);
+            p.refreshed(t);
+        }
+        t += ms(8.0);
+        let _ = p.plan(frame(t), t, Duration::ZERO);
+        assert_eq!(p.take_measured().map(|(busy, _)| busy), Some(ms(8.0)));
+        p.published(frame(t), t);
+    }
+    assert_eq!(p.refreshes(), 1);
+    // a frame without such a wait is timed from the last table, as before
+    t += ms(20.0);
+    let _ = p.plan(frame(t), t, Duration::ZERO);
+    assert_eq!(p.take_measured().map(|(busy, _)| busy), Some(ms(20.0)));
+    p.published(frame(t), t);
+    // six refreshes after the last frame: not paced, as before
+    let last = t;
+    for _ in 0..6 {
+        t += ms(3.0);
+        t = PERIOD * (frame(t) + 1);
+        p.refreshed(t);
+    }
+    t += ms(8.0);
+    assert_eq!(p.plan(frame(t), t, Duration::ZERO), None);
+    assert_eq!(p.take_measured().map(|(busy, _)| busy), t.checked_sub(last));
+    assert_eq!(p.refreshes(), 1);
+}
+
 /// Each frame's own time is given once to the renderer's quality ladder
 /// (the slow frames too, but not the wait of an idle program).
 #[test]

@@ -1176,6 +1176,41 @@ mod device {
             self.synced
         }
 
+        /// With two pages while the core applies the tables (the frames
+        /// paced on the refreshes, P1080-5): one `FBIO_WAITFORVSYNC`. The
+        /// main loop's frames that change nothing (an animation's frames
+        /// between two of its steps: an infinite storyboard steps every
+        /// second refresh) end on a refresh, as ES's swap with `VSync`
+        /// does, and the next frame starts on one: without it they waited
+        /// a frame period from their own start, so a step came a frame's
+        /// time late and missed its refresh. The next frame's own time,
+        /// for its pacing, starts at the end of the wait
+        /// ([`pacing::Pacer::refreshed`]): the frames that changed nothing
+        /// before it are not its work.
+        fn wait_refresh(&mut self) -> bool {
+            #[cfg(feature = "perf-stats")]
+            if crate::core::perf_stats::off("refresh") {
+                return false;
+            }
+            if !self.vsync || self.flip.is_none() || !compositor::pages_in_use() {
+                return false;
+            }
+            #[cfg(feature = "perf-stats")]
+            let start = std::time::Instant::now();
+            if fb::wait_for_vsync(&self.fd, 0).is_err() {
+                return false;
+            }
+            self.pacer.refreshed(self.clock.elapsed());
+            #[cfg(feature = "perf-stats")]
+            if crate::core::perf_stats::timing() {
+                crate::core::perf_stats::add_time(
+                    crate::core::perf_stats::Timer::Vsync,
+                    start.elapsed().as_nanos() as u64,
+                );
+            }
+            true
+        }
+
         /// What the pacing measured ([`pacing::Pacer::take_measured`]).
         fn frame_time(&mut self) -> Option<(std::time::Duration, std::time::Duration)> {
             self.pacer.take_measured()

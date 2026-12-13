@@ -1668,6 +1668,16 @@ impl MainLoopHooks for EsLoop {
         crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Render);
         let swap = renderer::swap_buffers();
         frame_elision::rendered(now, swap != Swap::Unchanged);
+        // MiSTerStation: a frame drawn that changed nothing (an animation
+        // between two of its steps) ends on the display's next refresh
+        // when the display paces its frames on them (MiSTer's menu core),
+        // as ES's swap with `VSync` does, so that the next frame starts on
+        // one (`renderer::wait_refresh`)
+        let swap = if swap == Swap::Unchanged && renderer::wait_refresh() {
+            Swap::Synced
+        } else {
+            swap
+        };
 
         es_log::flush();
         swap
