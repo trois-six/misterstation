@@ -7472,6 +7472,65 @@ mod tests {
         assert_eq!(backend.key_verts.capacity(), 0);
     }
 
+    /// An element pulsing over two filtered full-screen pictures
+    /// (Alekfull-ARTFLIX's system view: its logo's 16,000 pixels under
+    /// four layers' worth) is smaller than the layer cache took before
+    /// (32K pixels): the layers under it are now copied from the cache. A
+    /// smaller element (a cursor's few thousand pixels) is still drawn.
+    /// Every frame is the whole list drawn over black.
+    #[test]
+    fn layer_cache_takes_small_areas_under_filtered_layers() {
+        let (w, h) = (320, 240);
+        let mut rng = Rng(7);
+        let mut picture = |alpha: u8| {
+            let data: Vec<u8> = (0..64 * 48)
+                .flat_map(|_| {
+                    let c = rng.next().to_le_bytes();
+                    [c[0], c[1], c[2], alpha]
+                })
+                .collect();
+            Texture::new(TextureType::Rgba, true, false, 64, 48, Some(&data))
+        };
+        let (under, over) = (picture(255), picture(160));
+        let screen = [0.0, 0.0, 320.0, 240.0];
+        let layers = [
+            quad(
+                Some(&under),
+                screen,
+                [0.0, 0.0, 1.0, 1.0],
+                0xFFFF_FFFF,
+                w,
+                h,
+            ),
+            quad(Some(&over), screen, [0.0, 0.0, 1.0, 1.0], 0xFFFF_FFFF, w, h),
+        ];
+        for (side, cached) in [(110.0, true), (50.0, false)] {
+            let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+            let mut prev = DisplayList::new();
+            for i in 0..8 {
+                let col = 0xFF60_6000 | (0x40 + i * 0x10);
+                let mut logo = quad(
+                    None,
+                    [20.0, 20.0, 20.0 + side, 20.0 + side],
+                    [0.0; 4],
+                    col,
+                    w,
+                    h,
+                );
+                logo.bounds = random_bounds(&logo);
+                let cmds: Vec<DrawCmd> = layers.iter().cloned().chain([logo]).collect();
+                let list = DisplayList::from_cmds(&cmds);
+                backend.render_list(&list, &prev, false);
+                assert!(
+                    backend.frame() == rasterize(&list, w, h).as_slice(),
+                    "{side} frame {i}"
+                );
+                prev = list;
+            }
+            assert_eq!(backend.layers.copies > 0, cached, "{side}");
+        }
+    }
+
     /// A quad command of ES's layout (`tex` = left, top, right, bottom).
     fn quad(
         texture: Option<&TextureRef>,

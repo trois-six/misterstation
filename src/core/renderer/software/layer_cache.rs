@@ -75,9 +75,15 @@ pub(super) const MAX_PIECES: usize = 32;
 /// saves.
 const TIMED_PIXELS: u64 = 128 * 1024;
 
-/// Dirty rectangles smaller than this are drawn: copying saves too little
-/// to matter (a cursor, a few glyphs).
-const MIN_PIXELS: u64 = 32 * 1024;
+/// The work of the cached layers over a dirty rectangle below which it is
+/// drawn, in pixels of one plain layer (a scaled or filtered image counts
+/// as two, see [`LayerCache::worth`]): copying saves too little to matter
+/// (a cursor, a few glyphs over a background). A large rectangle (32K
+/// pixels) needs more than 1.25 layers under it; a smaller one more
+/// layers, as the logo pulsing over a theme's two filtered full-screen
+/// pictures (Alekfull-ARTFLIX's system view: 16,000 pixels under four
+/// layers' worth, the commands copied instead of drawn on every frame).
+const MIN_WORK: f64 = 1.25 * (32 * 1024) as f64;
 
 /// Frames rendered without using the cache before it may be freed.
 pub(super) const IDLE_FRAMES: u32 = 4;
@@ -362,30 +368,38 @@ impl LayerCache {
     }
 
     /// Whether caching the first `n` commands of `list` over `r` may pay:
-    /// a large area where they draw more than one plain layer (a solid
-    /// color, an image drawn at its size, a tiled pattern), which a copy
-    /// would not beat.
+    /// they draw more than one plain layer there (a solid color, an image
+    /// drawn at its size, a tiled pattern), which a copy would not beat,
+    /// and enough of them over the area ([`MIN_WORK`]): a large area under
+    /// a few layers, or a small one under many or filtered ones.
     fn worth(&self, list: &DisplayList, n: usize, r: &Rect) -> bool {
         #[cfg(test)]
         if self.force {
             return true;
         }
         let pixels = area(r);
-        if pixels < MIN_PIXELS {
+        if pixels == 0 {
             return false;
         }
-        // the layers' coverage of `r`, in layers; a scaled or filtered
-        // image counts as two
-        let mut covered = 0.0;
+        // (perf-stats builds: `MISTERSTATION_PERF_OFF=small-layers` keeps
+        // the rule before, 32K pixels at least: the board's comparison)
+        #[cfg(feature = "perf-stats")]
+        if pixels < 32 * 1024 && crate::core::perf_stats::off("small-layers") {
+            return false;
+        }
+        // the layers' work over `r`, in pixels of one plain layer; a scaled
+        // or filtered image counts as two
+        let mut work = 0.0;
         for (cmd, verts) in list.iter().take(n) {
             let drawn = cmd.bounds.intersect(&cmd.clip).intersect(r);
             if drawn.is_empty() {
                 continue;
             }
             let weight = if scaled(cmd, verts) { 2.0 } else { 1.0 };
-            covered += weight * area(&drawn) as f64 / pixels as f64;
+            work += weight * area(&drawn) as f64;
         }
-        covered > 1.25
+        // (more than 1.25 layers over the area)
+        work > 1.25 * pixels as f64 && work >= MIN_WORK
     }
 
     /// Records what a frame planned with [`plan`](Self::plan) did: the
