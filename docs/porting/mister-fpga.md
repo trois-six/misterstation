@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests; the rasterizer's textures written through a write-combined window of MiSTer_fb.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T23:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -491,6 +491,32 @@ the page status), so the frame shows steadily for `n` refreshes (a
   two frames (its ticks) equals the time they are shown apart. A test
   replays 20 ms frames against a simulated core and checks both the
   intervals between the frames shown and between the updates.
+* **Frames that change nothing end on a refresh** (2026-12-12,
+  `Surface::wait_refresh`, `renderer::wait_refresh`). A frame the main
+  loop draws that changes nothing (an animation between two of its
+  steps: an infinite storyboard steps every second refresh, a 30 fps
+  video on the CPU's path between two pictures) waits for the next
+  vertical blank, as ES's swap with `VSync` does, and the next frame
+  starts on one; the next frame's own time, for its pacing, starts at
+  the end of that wait (`Pacer::refreshed`: the frames that changed
+  nothing before it are not its work; a first build that only took the
+  waits out counted their few milliseconds each, and art-book-next's
+  game list steps, five such frames apart, raised its pace to three
+  refreshes; a frame more than four refreshes after the last one, as a
+  list's step after a pause, is not paced, as before). Before, such a
+  frame was
+  followed by the loop's wait of a frame period from its own start
+  (which began a step's work later): an animation stepping every 33 ms
+  missed its refresh about every other step, and the pacer, counting
+  that wait as work, held Alekfull-ARTFLIX's still view on three
+  refreshes (21 frames a second; 28 with this and the layer cache's
+  small areas, on the grid of two refreshes). The frames elided as
+  static (nothing
+  drawn) keep the loop's wait, which an input ends early. Only with two
+  pages while the core applies the tables (and `FBIO_WAITFORVSYNC`
+  works); `perf-stats` builds: `MISTERSTATION_PERF_OFF=refresh` turns it
+  off. See the [motion frame study's tenth
+  round](../research/main-thread-motion-frame.md).
 * The hold is a few `FBIO_WAITFORVSYNC` waits (at most four, none while
   Main hides the framebuffer); it adds no latency beyond aligning the
   frame on its slot of the grid. Nothing changes without two pages

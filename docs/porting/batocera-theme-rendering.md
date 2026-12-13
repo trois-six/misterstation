@@ -4,8 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T10:00:00Z }
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-09T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T23:00:00Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -369,10 +368,18 @@ finished.
 Infinite storyboards (`repeat="forever"`, or an enabled animation
 repeating forever: carbon's rotating backgrounds, animated covers and
 `activate` pulses[^carbon]) never let the screen go idle. They advance at
-most 30 times per second (`INFINITE_PERIOD_MS`, 33 ms; Batocera at every
-frame): the time of the frames in between is accumulated and played at
-once, and those frames leave the display list unchanged, so the software
-renderer draws nothing for them. The first update (the initial values) is
+most 30 times per second (`INFINITE_PERIOD_MS`, 30 ms: every second
+refresh at 60 Hz; Batocera at every frame): the time of the frames in
+between is accumulated and played at once, and those frames leave the
+display list unchanged, so the software renderer draws nothing for them.
+The step was 33 ms until 2026-12-12: two 60 Hz refreshes are 33.3 ms,
+which the main loop's whole-millisecond ticks count as 32 to 34 (its
+wake-ups jitter; a loop paced by its 16-ms frame period always counts
+32), so a step waited for a third refresh about every other time (on the
+MiSTer's menu core, Alekfull-ARTFLIX's animated system view at about 20
+steps a second, unevenly; test `infinite_storyboards_step_every_second_refresh`
+replays the loop on a paced 60 Hz display, see the [motion frame
+study's tenth round](../research/main-thread-motion-frame.md)). The first update (the initial values) is
 not delayed, so nothing flashes at its theme value. Storyboards that end
 are not capped.
 
@@ -606,7 +613,8 @@ RetroPie text holds `bato: None` and never reaches this code).
 the edge and center colors are mixed with `animateColor` by
 `|time - t| / time`, `t` going from 0 to `2 x time` and around: the pulse
 starts at `animateColor`, reaches the theme colors at `time` and comes
-back. `update` recolors the 54 vertices at most every 33 ms (30 Hz;
+back. `update` recolors the 54 vertices at most every 30 ms (30 Hz, the
+infinite storyboards' step;
 Batocera recolors them in every `render`) and asks the main loop for the
 next step. Carbon pulses the selected grid tile's background this way
 (`gridtile.background:selected`, owned by the grid tile's port);

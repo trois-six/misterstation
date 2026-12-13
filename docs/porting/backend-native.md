@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T23:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1294,9 +1294,21 @@ rest of the list over them.
   rectangle (exact unions are merged).
 - **Only where it pays.** A cache starts on the second frame in a row
   (up to three still frames between: a 24 or 30 frames per second video)
-  that repaints a large area (32 K pixels or more) where the commands
-  the two frames kept draw more than about one plain layer (a scaled or
-  filtered image counts twice). Once 128 K pixels were copied, the
+  that repaints an area where the commands the two frames kept draw
+  more than about one plain layer (a scaled or filtered image counts
+  twice), and enough of them: at least 40 K pixels of one plain layer
+  (`MIN_WORK`, the area times its layers: 32 K pixels under 1.25 layers,
+  the rule's floor before 2026-12-12, or a smaller area under more or
+  filtered layers). Before, an area under 32 K pixels was always drawn:
+  Alekfull-ARTFLIX's system view pulses a 180x89 logo and turns a play
+  button (11,000 pixels) over two filtered full-screen pictures (four
+  layers' worth), drawn again 30 times a second; their layers are now
+  copied (on the DE10-Nano the pixels drawn a frame 137,000 -> 87,000
+  and fan.py's work 15 -> 5.5 to 8.5 ms at the median, the [motion frame
+  study's tenth
+  round](../research/main-thread-motion-frame.md)). A cursor or a few
+  glyphs over a background (a few thousand pixels) are still drawn.
+  Once 128 K pixels were copied, the
   copies are timed against the saves (the time the bands spent drawing
   the layers they saved): if copying is not faster (a read of memory the
   CPU no longer has in its caches), the cache is dropped and not tried
