@@ -4,7 +4,7 @@ title: "The main thread's motion frame on the DE10-Nano"
 description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window, a held carousel's step bursts kept from holding the pacer on two refreshes, the video layer's pictures shown by the decoder thread at their time, the layers under small animated areas cached, the infinite storyboards stepped every second refresh, the frames that change nothing ended on a refresh) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step and what holds Alekfull-ARTFLIX on three refreshes, where its video's pictures were lost (taken once per loop of the UI), what its still view repaints and why it came every 45 to 50 ms, what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads, half-size, pacing]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T20:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
@@ -22,6 +22,7 @@ sources:
   - { id: runs9, resource: "board campaign notes of 2026-12-11 and 12 (not published: runs vcad-diag-1, vcad-fix1-1, vc-ctl-1, vc-ctl-2, vc-fix-1, vc-fix-2, vc-off-1, vc-off-2 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home; MiSTerStation's branch on main 0c075afc, whose binary is the control)", title: "A video's pictures and the UI's loop: board runs" }
   - { id: video9, resource: ../porting/mister-fpga.md, title: "Compositor porting notes: buffers and pictures, the pictures shown by the decoder thread" }
   - { id: runs10, resource: "board campaign notes of 2026-12-12 and 13 (not published: runs tr-cen-ctl (census), tr-dump-ctl (per-command dump), tr-gdb-ctl (gdb sampling of a profiling build), tr-new-0, tr-ctl-1, tr-ctl-2, tr-new-1, tr-new-2, tr-noref-1, tr2-ctl-1, tr2-ctl-2, tr2-new-1, tr2-new-2 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home; MiSTerStation's branch on main ed5fde84, whose binary is the control; Alekfull-ARTFLIX's systemview/6A.xml read on the board)", title: "Alekfull-ARTFLIX's still view: board runs" }
+  - { id: runs10b, resource: "board campaign notes of 2026-12-13 (not published: runs tr3-ctl-1 to 4, tr3-new-1 to 4 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home)", title: "The final build of the tenth round: board runs" }
   - { id: runs8, resource: "board campaign notes of 2026-12-11 (not published: runs axc-1, axc-2, axo-1, axo-2, ax-ctl-1, ax-ctl-2, pc-ctl-1, pc-new-1, pf-ctl-1, pf-ctl-2, pf-new-1, pf-new-2 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf; MiSTerStation's branch pacer on main e68ffb94, whose binary is the control)", title: "The pacer's three refreshes: board runs" }
 ---
 
@@ -1071,6 +1072,37 @@ the held carousel's last 1.3 s; runs `tr2-ctl-R`, `tr2-new-R`)[^runs10]:
   pixels are bit for bit the same, by its randomized tests; the other
   changes are timing).
 
+**The final build on the board** (the integrator's campaign of
+2026-12-13: the branch's last commit against main ed5fde84, both
+`perf-stats` builds, the menu core `ng-fix1`, the converted videos'
+home, interleaved; four rounds on Alekfull-ARTFLIX, art-book-next and
+Hypermax-Plus-PixN, two on carbon-batocera and carbon; runs
+`tr3-ctl-R`, `tr3-new-R`)[^runs10b], fps per phase (`fan.py`):
+
+| Theme, phase | Control (ed5fde84) | Branch |
+|---|---|---|
+| ARTFLIX still view | 21.5, 21.8, 22.0, 23.1 | 26.2, 26.9, 29.3, 29.6 |
+| ARTFLIX held carousel | 22.6, 22.8, 23.6, 24.1 | 29.0, 29.4, 29.6, 29.7 |
+| ARTFLIX back to the system view | 18.6, 18.6, 18.7, 19.2 | 21.2, 21.2, 21.3, 21.4 |
+| art-book-next held carousel | 31.6, 31.6, 32.7, 34.0 | 33.2, 33.2, 33.6, 33.9 |
+| art-book-next held list | 18.6, 20.0, 20.5, 21.5 | 16.7, 18.1, 18.7, 21.6 |
+| art-book-next back to the system view | 25.0, 26.4, 27.9, 29.7 | 14.5, 28.8, 30.2, 31.7 |
+| art-book-next whole list | 16.5, 16.8, 16.8, 16.9 | 16.7, 16.9, 17.0, 17.4 |
+| carbon-batocera held carousel | 41.9, 49.9 | 42.6, 53.8 |
+| carbon-batocera held list | 20.5, 21.9 | 24.9, 25.2 |
+| Hypermax-Plus-PixN still view | 17.4, 18.0, 18.4, 19.9 | 18.7, 18.9, 19.0, 19.8 |
+| Hypermax-Plus-PixN whole list | 10.7, 10.7, 10.8, 11.1 | 8.6, 10.6, 10.9, 11.1 |
+| carbon held carousel | 60.0, 60.0 | 60.0, 60.0 |
+
+* The art-book-next held list's regression of the build between the two
+  is gone with the bound: one run of four lower (16.7, the same run's
+  return to the system view 14.5, Hypermax-Plus-PixN's list 8.6 in the
+  same round), the other three within the control's spread.
+* `VmHWM`: ARTFLIX 129.5 to 130.5 MB in both (one branch run 139.5),
+  Hypermax-Plus-PixN 176.6 to 177.3 MB against 171.1 to 173.7 (about
+  4 MB more: the layers the cache now keeps under small areas), the
+  others unchanged.
+
 ## Left
 
 * **Hypermax-Plus-PixN's decoder**: about one of the two cores for the
@@ -1143,6 +1175,7 @@ the held carousel's last 1.3 s; runs `tr2-ctl-R`, `tr2-new-R`)[^runs10]:
 [^raster]: A textured-quad rasterizer in the MiSTer's FPGA
 [^runs]: The main thread's motion frames: board runs
 [^perf]: The frame log (perf-stats): the main thread's steps (Phase)
+[^runs10b]: The final build of the tenth round: board runs
 [^help]: Base components porting notes: the help bar kept
 [^resources]: Core resources porting notes: a decoded image's texels made on the loader thread
 [^video]: Video porting notes: half-size motion frames (MiSTer)
