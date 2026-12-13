@@ -46,9 +46,10 @@ fn convert_color(color: u32) -> u32 {
 /// `6 * 9`: a degenerate-joined strip of 6 vertices per slice.
 pub const VERTEX_COUNT: usize = 6 * 9;
 
-/// The shortest time between two recolorings of a pulsing nine-patch
-/// (30 Hz).
-pub const ANIMATE_COLOR_PERIOD_MS: i32 = 33;
+/// The shortest time between two recolorings of a pulsing nine-patch:
+/// every second refresh at 60 Hz (30 Hz), with room for the main loop's
+/// jitter (see `storyboard_animator::INFINITE_PERIOD_MS`).
+pub const ANIMATE_COLOR_PERIOD_MS: i32 = super::storyboard_animator::INFINITE_PERIOD_MS;
 
 /// Batocera's color pulse (`mAnimateColor`, `mAnimateTiming`, `mTimer`).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -622,7 +623,7 @@ mod tests {
         // the pulse starts at `animateColor`
         assert_eq!(col(&n), 0xFF0000FF);
         assert_eq!(center(&n), 0xFF0000FF);
-        // under 33 ms: not recolored yet
+        // under 30 ms: not recolored yet
         n.update(20);
         assert_eq!(col(&n), 0xFF0000FF);
         // halfway to the base colors (375 ms)

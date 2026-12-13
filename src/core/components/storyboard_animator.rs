@@ -35,8 +35,14 @@ use crate::core::theme_data::{Animation, AnimationKind, Storyboard};
 /// Frames longer than this are skipped (`elapsed > 500`).
 const MAX_FRAME_MS: i32 = 500;
 
-/// The shortest step of an infinite storyboard (30 Hz).
-pub const INFINITE_PERIOD_MS: i32 = 33;
+/// The shortest step of an infinite storyboard: every second refresh at
+/// 60 Hz (30 Hz). Two refreshes are 33.3 ms, which the main loop's
+/// integer ticks count as 32 to 34 ms (its wake-ups at the refreshes
+/// jitter, and a loop paced by its 16-ms frame period counts 32): a step
+/// of 33 ms then waited for a third refresh about every other step (20
+/// steps a second, unevenly, on Alekfull-ARTFLIX's system view); 30 ms
+/// leaves room for that and still never makes two steps a refresh apart.
+pub const INFINITE_PERIOD_MS: i32 = 30;
 
 /// `StoryAnimation`: one running animation.
 #[derive(Debug, Clone)]
@@ -564,13 +570,17 @@ mod tests {
         // the first update is not delayed
         a.update(&mut c, 16);
         assert!((c.opacity - 0.016).abs() < 1e-5, "{}", c.opacity);
-        // 16 + 16 ms: still under 33
-        a.update(&mut c, 16);
+        // 16 ms: still under 30
         a.update(&mut c, 16);
         assert!((c.opacity - 0.016).abs() < 1e-5, "{}", c.opacity);
-        // the accumulated 48 ms are played at once
+        // the accumulated 32 ms (two 60 Hz frame periods) are played at once
         a.update(&mut c, 16);
-        assert!((c.opacity - 0.064).abs() < 1e-5, "{}", c.opacity);
+        assert!((c.opacity - 0.048).abs() < 1e-5, "{}", c.opacity);
+        // every second frame: 16 ms held, then 32 played
+        a.update(&mut c, 16);
+        assert!((c.opacity - 0.048).abs() < 1e-5, "{}", c.opacity);
+        a.update(&mut c, 16);
+        assert!((c.opacity - 0.080).abs() < 1e-5, "{}", c.opacity);
         // a storyboard that ends is not capped
         let mut once = StoryboardAnimator::new(storyboard(vec![fade(Some(0.0), 1.0, 1000)], 1));
         assert!(!once.is_infinite());
@@ -586,6 +596,77 @@ mod tests {
         assert!(b.is_infinite());
         b.set_enabled(0, false);
         assert!(!b.is_infinite());
+    }
+
+    /// The main loop on a 60 Hz display that paces its frames (MiSTer's
+    /// menu core: a frame that changes nothing ends on the next refresh,
+    /// `renderer::wait_refresh`): a frame starts on a refresh, up to a
+    /// millisecond late (the loop's wake-up), and ES's ticks are the
+    /// clock's whole milliseconds; a step's frame takes 13 ms, then a
+    /// frame that changes nothing starts at once and ends on the next
+    /// refresh. `update` gives each frame's elapsed ticks to the animation
+    /// and says whether it stepped. Returns the refreshes between the
+    /// steps, over 600 refreshes (10 s).
+    fn refreshes_between_steps(mut update: impl FnMut(i32) -> bool) -> Vec<u32> {
+        // (times in microseconds)
+        let refresh = 16_667;
+        // (a deterministic jitter, 0 to 1 ms)
+        let mut seed = 0x2545_F491_u32;
+        let mut jitter = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed % 1000
+        };
+        let ticks = |t: u32| i32::try_from(t / 1000).expect("10 s");
+        let (mut t, mut last_ticks, mut last_step) = (0_u32, 0, None);
+        let mut gaps = Vec::new();
+        loop {
+            let r = t / refresh;
+            if r >= 600 {
+                return gaps;
+            }
+            let stepped = update(ticks(t) - last_ticks);
+            last_ticks = ticks(t);
+            if stepped {
+                if let Some(prev) = last_step {
+                    gaps.push(r - prev);
+                }
+                last_step = Some(r);
+                // the step's frame, then a frame that changes nothing at
+                // once
+                t += 13_000;
+                assert!(!update(ticks(t) - last_ticks), "two steps 13 ms apart");
+                last_ticks = ticks(t);
+            }
+            // ends on the next refresh
+            t = (r + 1) * refresh + jitter();
+        }
+    }
+
+    /// An infinite storyboard steps on every second refresh of a 60 Hz
+    /// display whose frames are paced ([`refreshes_between_steps`]): 30
+    /// steps a second, evenly.
+    #[test]
+    fn infinite_storyboards_step_every_second_refresh() {
+        let _lock = crate::core::test_lock::lock();
+        let mut c = Probe::default();
+        let mut a = StoryboardAnimator::new(storyboard(vec![fade(Some(0.0), 1.0, 100_000)], 0));
+        a.reset(&mut c, 0, true);
+        let gaps = refreshes_between_steps(|elapsed| {
+            let before = c.opacity;
+            a.update(&mut c, elapsed);
+            (c.opacity - before).abs() > f32::EPSILON
+        });
+        assert!(gaps.len() > 290, "{}", gaps.len());
+        assert!(gaps.iter().all(|&g| g == 2), "{gaps:?}");
+        // a step of 33 ms (before) waited for a third refresh now and then
+        let mut pending = 0;
+        let gaps = refreshes_between_steps(|elapsed| {
+            pending += elapsed;
+            (pending >= 33).then(|| pending = 0).is_some()
+        });
+        assert!(gaps.iter().filter(|&&g| g == 3).count() > 10, "{gaps:?}");
     }
 
     #[test]
