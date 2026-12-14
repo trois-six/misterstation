@@ -3129,14 +3129,14 @@ msgstr "Juhozápad"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "Vlastná cesta k .png obrázku"
 
-msgid "IP ADDRESS"
-msgstr "IP adresa"
-
 msgid "CONNECTED"
 msgstr "Pripojené"
 
 msgid "NOT CONNECTED"
 msgstr "Nepripojené"
+
+msgid "IP ADDRESS"
+msgstr "IP adresa"
 
 msgid "INTERNET STATUS"
 msgstr "Stav internetu"

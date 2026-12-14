@@ -3163,14 +3163,14 @@ msgstr "SUD VEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "CALE IMAGINE PERSONALIZATĂ .PNG"
 
-msgid "IP ADDRESS"
-msgstr "ADRESĂ IP"
-
 msgid "CONNECTED"
 msgstr "CONECTAT"
 
 msgid "NOT CONNECTED"
 msgstr "DECONECTAT"
+
+msgid "IP ADDRESS"
+msgstr "ADRESĂ IP"
 
 msgid "INTERNET STATUS"
 msgstr "STARE INTERNET"

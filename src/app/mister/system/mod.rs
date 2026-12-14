@@ -47,6 +47,8 @@
 //!   its cost); [`sinden_provision`]: what a plugged Sinden needs before it
 //!   is served (the driver's program, then those modules loaded), fetched
 //!   once per plug when missing.
+//! * [`scripts`]: MiSTer scripts listed and run on tty2 (SYSTEM SETTINGS >
+//!   SCRIPTS), nothing opened until a script runs.
 //! * [`netconfig`]: static IP, DNS and hostname (`dhcpcd.conf`, `hostname`,
 //!   `hosts` and their `/media/fat/linux/` copies), dhcpcd reload.
 //!
@@ -72,6 +74,7 @@ pub mod netconfig;
 pub mod output;
 pub mod persist;
 pub mod root_rw;
+pub mod scripts;
 pub mod security;
 pub mod services;
 pub mod sinden_provision;

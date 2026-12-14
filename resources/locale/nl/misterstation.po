@@ -3150,14 +3150,14 @@ msgstr "ZUIDWEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "AANGEPASTE .PNG IMAGE PAD"
 
-msgid "IP ADDRESS"
-msgstr "IP ADRES"
-
 msgid "CONNECTED"
 msgstr "VERBONDEN"
 
 msgid "NOT CONNECTED"
 msgstr "NIET VERBONDEN"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRES"
 
 msgid "INTERNET STATUS"
 msgstr "INTERNET STATUS"

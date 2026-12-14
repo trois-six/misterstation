@@ -711,6 +711,11 @@ pub trait ScreenOwner {
     fn poll(&mut self) -> Result<ScreenChange, String>;
     /// Before a core loads.
     fn release_for_core(&mut self);
+    /// Before a terminal session on another VT (a MiSTer script): as
+    /// before a core, then the console in Main's console mode.
+    fn release_for_console(&mut self) {
+        self.release_for_core();
+    }
     /// Before a command that is not a core runs (the screen stays ours).
     fn before_command(&mut self) {}
     /// After that command, before the display opens again.
@@ -746,6 +751,10 @@ impl ScreenOwner for mister::framebuffer::FbOwner {
 
     fn release_for_core(&mut self) {
         mister::framebuffer::FbOwner::release_for_core(self);
+    }
+
+    fn release_for_console(&mut self) {
+        mister::framebuffer::FbOwner::release_for_console(self);
     }
 
     fn before_command(&mut self) {
@@ -913,6 +922,15 @@ impl LaunchPlatform for SharedPlatform {
         }
     }
 
+    fn release_console(&mut self, events: Option<Box<dyn EventSource>>) {
+        drop(events);
+        let mut state = self.0.borrow_mut();
+        state.close();
+        if let Some(screen) = &mut state.screen {
+            screen.release_for_console();
+        }
+    }
+
     fn reacquire(&mut self, for_core: bool) -> Option<Box<dyn EventSource>> {
         let mut state = self.0.borrow_mut();
         if for_core {
@@ -941,6 +959,13 @@ impl LaunchPlatform for SharedPlatform {
 /// event per wake-up (and drain the descriptor), then
 /// [`EsLoop::poll_event`] takes the request.
 static TERM_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// Whether a `SIGTERM` request is pending, without taking it: a wait
+/// outside the main loop (a MiSTer script's session) ends on it, and the
+/// main loop then quits.
+pub fn term_requested() -> bool {
+    TERM_REQUESTED.load(Ordering::SeqCst)
+}
 
 /// Takes the `SIGTERM` request, if one came, and drains the wake-up the
 /// handler wrote if no backend did (a refresh event pushed meanwhile is

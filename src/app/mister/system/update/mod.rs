@@ -285,19 +285,27 @@ pub fn concurrent_updater(proc_dir: &Path) -> Option<&'static str> {
 /// Takes the run lock (`<tmp>/misterstation-update.lock`, `flock`), then
 /// checks that no Downloader or Update_All is running.
 pub fn acquire_lock(setup: &Setup) -> Result<RunLock, UpdateError> {
-    std::fs::create_dir_all(&setup.tmp).map_err(UpdateError::Io)?;
-    let file =
-        File::create(setup.tmp.join("misterstation-update.lock")).map_err(UpdateError::Io)?;
-    // flock(LOCK_EX | LOCK_NB)
-    if file.try_lock().is_err() {
-        return Err(UpdateError::Busy("Another update".to_owned()));
-    }
     // unlocked when dropped, on the refusal below too
-    let lock = RunLock { file };
+    let lock = lock_file(setup)?;
     if let Some(who) = concurrent_updater(&setup.roots.proc_dir) {
         return Err(UpdateError::Busy(who.to_owned()));
     }
     Ok(lock)
+}
+
+/// The run lock's file alone (`flock(LOCK_EX | LOCK_NB)`), without
+/// looking for Downloader or Update_All: what a MiSTer script's session
+/// holds (`system::scripts`), the script being possibly one of them. While
+/// it is held, no update of ours starts, and a script does not start while
+/// one runs.
+pub fn lock_file(setup: &Setup) -> Result<RunLock, UpdateError> {
+    std::fs::create_dir_all(&setup.tmp).map_err(UpdateError::Io)?;
+    let file =
+        File::create(setup.tmp.join("misterstation-update.lock")).map_err(UpdateError::Io)?;
+    if file.try_lock().is_err() {
+        return Err(UpdateError::Busy("Another update".to_owned()));
+    }
+    Ok(RunLock { file })
 }
 
 /// Runs `f` holding the run lock ([`acquire_lock`]): the Linux update.

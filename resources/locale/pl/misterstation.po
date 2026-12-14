@@ -3162,14 +3162,14 @@ msgstr "LEWY DOLNY"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ŚCIEŻKA NIESTANDARDOWEGO OBRAZU .PNG"
 
-msgid "IP ADDRESS"
-msgstr "ADRES IP"
-
 msgid "CONNECTED"
 msgstr "POŁĄCZONO"
 
 msgid "NOT CONNECTED"
 msgstr "NIE POŁĄCZONO"
+
+msgid "IP ADDRESS"
+msgstr "ADRES IP"
 
 msgid "INTERNET STATUS"
 msgstr "STATUS INTERNETU"

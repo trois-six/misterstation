@@ -2360,16 +2360,52 @@ fn run_command(command: &str) -> String {
 /// code.
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) fn run_external_window(command: &str) -> i32 {
+    with_ui_released(Release::Command, || {
+        log::info!("\t{command}");
+        exit_code_of(platform::run_system_command(command))
+    })
+}
+
+/// A MiSTer script's terminal session (`mister::system::scripts`): `session`
+/// runs with the screen, sound and input released as for a core, the
+/// console given back to text mode in Main's console mode (the terminal a
+/// script gets from Main's Scripts menu, which the session brings to the
+/// front on tty2); then the screen is taken again as after a core, and the
+/// rest follows [`run_external_window`] (the file caches dropped: a script
+/// may change files; the music started again). The GUI stack is left as it
+/// was: the user is back on the same row.
+#[cfg_attr(not(feature = "mister-system"), allow(dead_code))]
+pub(crate) fn run_console_session<R>(session: impl FnOnce() -> R) -> R {
+    with_ui_released(Release::Console, session)
+}
+
+/// How [`with_ui_released`] frees the screen.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Release {
+    /// A command that is not a core: the screen stays ours
+    /// (`LaunchPlatform::release(.., false)`).
+    Command,
+    /// A terminal session on another VT
+    /// (`LaunchPlatform::release_console`), the screen taken again after
+    /// it as after a core.
+    Console,
+}
+
+/// Runs `run` with the screen, sound and input released, then takes them
+/// back (Batocera's `launchExternalWindow_before` / `_after`).
+fn with_ui_released<R>(release: Release, run: impl FnOnce() -> R) -> R {
     crate::core::audio_manager::deinit();
     crate::app::volume_control::deinit();
     let events = input_manager::deinit();
     window::deinit();
-    let events = launch_platform::release(events, false);
+    let events = match release {
+        Release::Command => launch_platform::release(events, false),
+        Release::Console => launch_platform::release_console(events),
+    };
 
-    log::info!("\t{command}");
-    let exit_code = exit_code_of(platform::run_system_command(command));
+    let result = run();
 
-    let events = launch_platform::reacquire(events, false);
+    let events = launch_platform::reacquire(events, release == Release::Console);
     // FileSystemCache::reset
     file_system_util::reset_exists_cache();
     file_system_util::reset_directory_cache();
@@ -2382,7 +2418,7 @@ pub(crate) fn run_external_window(command: &str) -> i32 {
     // as after a game: the music allowed again, then a song
     crate::core::audio_manager::resume_music();
     crate::core::audio_manager::play_random_music(true);
-    exit_code
+    result
 }
 
 /// The exit code of a `system()` wait status: the process's exit code,
@@ -2715,6 +2751,14 @@ pub mod launch_platform {
         /// called (docs/MISTER.md, step 1).
         fn release(&mut self, events: Option<Box<dyn EventSource>>, for_core: bool);
 
+        /// Release them for a terminal session on another VT (a MiSTer
+        /// script): as for a core, then the console in Main's console mode
+        /// (`FbOwner::release_for_console`). [`Self::reacquire`] with
+        /// `for_core` takes the screen back.
+        fn release_console(&mut self, events: Option<Box<dyn EventSource>>) {
+            self.release(events, true);
+        }
+
         /// Get the screen back and recreate the platform (MiSTer:
         /// `FbOwner::acquire()` first, step 7), so that `Window::init()`
         /// finds its display; returns the event source for
@@ -2758,6 +2802,15 @@ pub mod launch_platform {
     ) -> Option<Box<dyn EventSource>> {
         let mut events = Some(events);
         with_platform(|p| p.release(events.take().flatten(), for_core));
+        events.flatten()
+    }
+
+    /// [`release`] for a terminal session ([`LaunchPlatform::release_console`]).
+    pub(super) fn release_console(
+        events: Option<Box<dyn EventSource>>,
+    ) -> Option<Box<dyn EventSource>> {
+        let mut events = Some(events);
+        with_platform(|p| p.release_console(events.take().flatten()));
         events.flatten()
     }
 
