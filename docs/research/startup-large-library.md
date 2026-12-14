@@ -1,7 +1,7 @@
 ---
 type: Research Report
 title: "Start-up time and memory with a large library on the DE10-Nano"
-description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes and the ranked levers."
+description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes, the ranked levers and those applied afterwards, measured."
 tags: [research, performance, startup, memory, gamelist, mister, de10-nano, exfat]
 status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:22:00Z }
@@ -66,6 +66,12 @@ sources:
   0.4-1.2 s warm and 1-2 s cold on 12,600 scraped games, never the fixed
   1.4 s, and it conflicts with "files read identical to ES" (owner's
   decision).
+* **Levers applied afterwards** ("Levers applied"): the screen
+  hand-over's waits (first frame about 0.1 s sooner warm, 0.2 s cold,
+  the return from a core 0.23 s sooner) and the arcade databases read
+  once (0.13 s of the loader's CPU on the board's library); the second
+  core for the system loading (0.25-0.5 s with 12,600 scraped games)
+  measured and left to the owner's decision.
 
 ## Method
 
@@ -491,6 +497,65 @@ with it, 3.44 (3.37-3.50) without, the first frame 1.46 against 1.40:
 no gain (the card read about as much either way, 23.8 against 23.5 MB).
 Dropped. Not tried: a link order that groups the start-up's functions (a
 symbol ordering file for lld), a size-optimised profile for cold code.
+
+### Lever 5: the arcade databases
+
+What the board's real library does (its `es_systems.cfg`, 94 systems,
+the instrumented build's marks and an inotify count of the databases'
+opens): the `arcade` system (744 `.mra` files in `_Arcade` and its
+`_alternatives` folder) costs 0.6-0.7 s of the loader thread's CPU, warm,
+nearly all of it the arcade databases. The `.mra` files ask whether they
+are BIOS or device sets: some stems have an id's shape (`ASO`,
+`megaforcu`), so the candidates' three files are read (3.7 MB). Then
+what its gamelist leaves unnamed goes through MAME names: the folders
+(`_alternatives`, `cores`, the 360 folders in `_alternatives`: `_APB`,
+`_720_Degrees`...), listed in no database, and a few files some database
+does list (`megaforcu` in `mamenames.xml`, `Batman` among
+`gamesdb.xml`'s arcade games). So `mamenames.xml`, `arcaderoms.xml` (a
+second time), `gamesdb.xml` are read and parsed. The planned "read
+`arcaderoms.xml` once" alone would save one 3.6 MB read from the page
+cache (about 10-15 ms): the parse is not shared, the candidates only scan
+for `bios` and `device`.
+
+What changed (`mame_names::known_ids`; the
+[Batocera data notes](../porting/batocera-data.md), "Known ids"): two
+Bloom filters made at build time from the bundled databases, the names
+any lookup can find and the BIOS and device sets, checked first when the
+files are the bundled copies. A name they rule out answers at once, as
+the files answer for it: the folders no longer read anything, and the
+`.mra` files no longer read the candidates. A name a database does list
+still reads it, as before (`Batman` is named by `gamesdb.xml`).
+`arcaderoms.xml` is now read once on this library (the candidates are
+not read). On a library whose unnamed names are all unlisted (the
+gamelist names the games, only folders left), no database is read.
+
+The board's real library (both builds with lever 1 and one loader worker,
+the instrumented marks; three interleaved rounds):
+
+| real library | before | after |
+|---|---|---|
+| databases opened (inotify) | `arcaderoms.xml`, `mamebioses.xml`, `mamedevices.xml` twice; `mamenames.xml`, `gamesdb.xml` once | each once |
+| bytes read by the process (`rchar`, warm) | 12.9 MB | 9.3 MB |
+| the `arcade` system's load, warm (loader thread CPU) | 706 ms (705-708) | 576 ms (503-583) |
+| the `arcade` system's load, cold (wall / CPU) | 1.39 s / 871 ms | 1.28 s / 761 ms |
+| warm: ready | 2.27 (2.27-2.40) | 2.13 (2.03-2.24) |
+| warm: usable | 2.41 (2.36-2.54) | 2.23 (2.13-2.38) |
+| cold: usable | 4.03 (3.98-4.10) | 3.99 (3.98-4.00) |
+
+A first filter of 24 bits a name gave about one false "maybe" in 100,000
+names, and one of the board's 744 stems (`Arkanoid (W)`) was one: it read
+the candidates again. Hence 32 and 48 bits a name (262 KB in the binary,
+none of a million made-up names taken for listed on a PC).
+
+### What the levers gave
+
+| lever | state | gain measured on the board |
+|---|---|---|
+| 1, the screen hand-over | applied | first frame about 0.1 s sooner warm, 0.2 s cold; the return from a core 0.23 s sooner |
+| 2, the gamelists | measured: Batocera's pool size awaits the owner's decision; the parse itself has no single hot spot | 0.25-0.5 s with 12,600 scraped games (two or four workers) |
+| 3, the system view and the collections | profiled (the logos 265 ms, the collections 130 ms), not changed | none |
+| 4, the cold start | read-ahead tried, no gain, dropped | none |
+| 5, the arcade databases | applied (known-ids filters) | each database read once: 0.13 s of the loader's CPU, 3.6 MB of reads, ready 0.14 s sooner warm on the board's library |
 
 ## Notes
 

@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:45:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -186,6 +186,33 @@ Cost, free when unused:
   lines of the four files no longer logged at start-up (they appear at
   the first lookup that needs a table, as before for a setup without
   arcade systems).
+* **Known ids** (start-up study, lever 5): `build.rs` makes two Bloom
+  filters from the five bundled databases, `mame_names::known_ids`: the
+  names a lookup can find (`<mamename>`, `<bios>` and `<device>` texts,
+  every `id` of `arcaderoms.xml`, the `id`s of `gamesdb.xml`'s arcade
+  systems: about 57,000), and the BIOS and device sets (`<bios>`,
+  `<device>`, the `arcaderoms.xml` elements with a `bios` or `device`
+  attribute: about 7,000). The names are taken generously (also trimmed,
+  with references decoded); 32 and 48 bits a name and 16 hashes (262 KB
+  in the binary) give about one false "maybe" in 3 million unlisted names
+  and one in 500 million names of no BIOS or device set, which matters: a
+  library names hundreds of files through them, and one false "maybe"
+  reads the files (24 bits a name, a first try, gave one in 100,000, and
+  the board's 744 `.mra` stems hit one). When the five files at their resource paths
+  have the bundled copies' sizes (one `stat` each, once), a name the
+  filters rule out answers at once: `get_real_name` gives the name
+  itself, `is_bios`, `is_device` and `may_be_bios_or_device` are false,
+  exactly what the files answer for it. A test checks that every name the
+  program's own readers find in the bundled files is in them. On the
+  board's real library, MiSTer's `arcade` system read the three files of
+  the BIOS and device candidates for its `.mra` files (`ASO`,
+  `megaforcu`: some have an id's shape), then all five databases (8 MB:
+  `mamenames.xml`, `arcaderoms.xml` a second time, `gamesdb.xml`) to name
+  what its gamelist leaves unnamed, mostly folders no database lists
+  (`_alternatives`, `cores` and the 360 folders under `_alternatives`,
+  `_APB`, `_720_Degrees`...). Measured in the
+  [start-up study](../research/startup-large-library.md) ("Levers
+  applied").
 
 ## ROM hasher (D11, G-6, S30)
 
