@@ -477,6 +477,43 @@ fn clock_us(clock: libc::clockid_t) -> u64 {
     sec * 1_000_000 + nsec / 1000
 }
 
+/// The calling thread's CPU time in microseconds (a step's own work,
+/// without the time the thread waited for a core).
+#[must_use]
+pub fn thread_cpu_us() -> u64 {
+    clock_us(libc::CLOCK_THREAD_CPUTIME_ID)
+}
+
+/// What MiSTer's menu core and the main thread spend on the rasterizer's
+/// frames, summed between two `perf-video` lines (which log and reset
+/// them, `core::video::decoder::stats`): the frames the core drew and
+/// their time (its busy clocks), the main thread's waits for the core
+/// before an upload, and the uploads' writes and bytes.
+pub mod raster {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    pub static FRAMES: AtomicU64 = AtomicU64::new(0);
+    pub static BUSY_US: AtomicU64 = AtomicU64::new(0);
+    pub static UPLOAD_WAIT_US: AtomicU64 = AtomicU64::new(0);
+    pub static UPLOAD_WRITE_US: AtomicU64 = AtomicU64::new(0);
+    pub static UPLOAD_BYTES: AtomicU64 = AtomicU64::new(0);
+    /// The half-size frames translated for the rasterizer: the pixels of
+    /// their areas and of their changes, those whose changes were unknown
+    /// (drawn whole) and those drawn in part.
+    pub static AREA_PX: AtomicU64 = AtomicU64::new(0);
+    pub static CHANGED_PX: AtomicU64 = AtomicU64::new(0);
+    pub static UNKNOWN: AtomicU64 = AtomicU64::new(0);
+    pub static PARTIAL: AtomicU64 = AtomicU64::new(0);
+
+    pub fn add(c: &AtomicU64, v: u64) {
+        c.fetch_add(v, Ordering::Relaxed);
+    }
+
+    pub fn take(c: &AtomicU64) -> u64 {
+        c.swap(0, Ordering::Relaxed)
+    }
+}
+
 /// Opens a user-space instruction counter on the calling thread, `None`
 /// when the kernel refuses (no PMU, `perf_event_paranoid`, valgrind).
 fn open_instruction_counter() -> Option<OwnedFd> {

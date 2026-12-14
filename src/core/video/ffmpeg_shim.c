@@ -47,6 +47,11 @@ typedef struct ms_video {
 	struct SwsContext* sws;
 	/* the scaler to 4:2:0 planes (MiSTer's FPGA compositor) */
 	struct SwsContext* sws_yuv;
+	/* a scaled conversion of 4:2:0 planes in two steps (ms_video_convert):
+	 * the planes scaled into mid, then converted without scaling */
+	struct SwsContext* sws_mid;
+	struct SwsContext* sws_rgb;
+	AVFrame* mid;
 	int sws_flags;
 	SwrContext* swr;
 	int out_rate;
@@ -98,6 +103,9 @@ void ms_video_close(ms_video* v)
 		return;
 	sws_freeContext(v->sws);
 	sws_freeContext(v->sws_yuv);
+	sws_freeContext(v->sws_mid);
+	sws_freeContext(v->sws_rgb);
+	av_frame_free(&v->mid);
 	swr_free(&v->swr);
 	for (int i = 0; i < MS_VQ_CAP; i++)
 		av_packet_free(&v->vq[i]);
@@ -299,20 +307,73 @@ int ms_video_next(ms_video* v, int64_t* pts_us, int64_t* duration_us, int want_v
 	}
 }
 
-/* Scales and converts the last video frame to RGBA bytes, or with argb to
- * native-endian 0xAARRGGBB texels (AV_PIX_FMT_RGB32, the renderer's
- * texels: no reordering on upload), out_w x out_h, into dst (stride bytes
- * per row). Returns 0 on success. */
-int ms_video_convert(ms_video* v, uint8_t* dst, int stride, int out_w, int out_h, int argb)
+/* The last video frame's 8-bit 4:2:0 planes scaled to out_w x out_h into
+ * v->mid (same format: no range conversion). Returns 0 on success. */
+static int scale_planes(ms_video* v, int out_w, int out_h)
 {
 	AVFrame* f = v->vframe;
-	v->sws = sws_getCachedContext(v->sws, f->width, f->height, f->format, out_w, out_h,
-	                              argb ? AV_PIX_FMT_RGB32 : AV_PIX_FMT_RGBA, v->sws_flags,
-	                              NULL, NULL, NULL);
-	if (!v->sws)
+	AVFrame* m = v->mid;
+	if (!m || m->width != out_w || m->height != out_h || m->format != f->format) {
+		av_frame_free(&v->mid);
+		m = av_frame_alloc();
+		if (!m)
+			return -1;
+		m->width = out_w;
+		m->height = out_h;
+		m->format = f->format;
+		if (av_frame_get_buffer(m, 0) < 0) {
+			av_frame_free(&m);
+			return -1;
+		}
+		v->mid = m;
+	}
+	v->sws_mid = sws_getCachedContext(v->sws_mid, f->width, f->height, f->format, out_w, out_h,
+	                                  f->format, v->sws_flags, NULL, NULL, NULL);
+	if (!v->sws_mid)
 		return -1;
+	int h = sws_scale(v->sws_mid, (const uint8_t* const*)f->data, f->linesize, 0, f->height,
+	                  m->data, m->linesize);
+	return h == out_h ? 0 : -1;
+}
+
+/* Scales and converts the last video frame to RGBA bytes, or with argb to
+ * native-endian 0xAARRGGBB texels (AV_PIX_FMT_RGB32, the renderer's
+ * texels: no reordering on upload) with MS_CONVERT_ARGB in flags, out_w x
+ * out_h, into dst (stride bytes per row). Returns 0 on success.
+ *
+ * 8-bit 4:2:0 planes of another size are scaled first (planar, as the
+ * FPGA compositor's are), then converted at their new size: libswscale
+ * scales and converts packed RGB in one pass in C, about three times the
+ * time of the two passes on the DE10-Nano's Cortex-A9 (a 640x480 MPEG-2
+ * picture to 467x368 ARGB: 26.6 ms in one pass); MS_CONVERT_ONE_PASS in
+ * flags keeps the one pass (the benches' and the perf builds' comparison). */
+enum {
+	MS_CONVERT_ARGB = 1,
+	MS_CONVERT_ONE_PASS = 2,
+};
+
+int ms_video_convert(ms_video* v, uint8_t* dst, int stride, int out_w, int out_h, int flags)
+{
+	AVFrame* f = v->vframe;
+	int argb = flags & MS_CONVERT_ARGB;
+	enum AVPixelFormat out = argb ? AV_PIX_FMT_RGB32 : AV_PIX_FMT_RGBA;
 	uint8_t* planes[4] = { dst, NULL, NULL, NULL };
 	int strides[4] = { stride, 0, 0, 0 };
+	int planar = f->format == AV_PIX_FMT_YUV420P || f->format == AV_PIX_FMT_YUVJ420P;
+	if (!(flags & MS_CONVERT_ONE_PASS) && planar && (out_w != f->width || out_h != f->height) &&
+	    scale_planes(v, out_w, out_h) == 0) {
+		v->sws_rgb = sws_getCachedContext(v->sws_rgb, out_w, out_h, f->format, out_w, out_h,
+		                                  out, v->sws_flags, NULL, NULL, NULL);
+		if (!v->sws_rgb)
+			return -1;
+		int h = sws_scale(v->sws_rgb, (const uint8_t* const*)v->mid->data, v->mid->linesize,
+		                  0, out_h, planes, strides);
+		return h == out_h ? 0 : -1;
+	}
+	v->sws = sws_getCachedContext(v->sws, f->width, f->height, f->format, out_w, out_h, out,
+	                              v->sws_flags, NULL, NULL, NULL);
+	if (!v->sws)
+		return -1;
 	int h = sws_scale(v->sws, (const uint8_t* const*)f->data, f->linesize, 0, f->height, planes,
 	                  strides);
 	return h == out_h ? 0 : -1;

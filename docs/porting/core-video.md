@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -160,11 +160,25 @@ configuration as ES builds that file.
   with libswscale **at the size the video is drawn at** (never above the
   video's own size), and queues at most 3 pictures. Buffers are
   recycled: no allocation per picture once the queue is full; a size change
-  reallocates once. A picture without Batocera's effects is converted to
-  the texture's own texels (native-endian `0xAARRGGBB`,
-  `AV_PIX_FMT_RGB32`), which `Texture::update_argb` copies without
-  reordering a byte; with effects (which work on RGBA bytes) it is
-  converted to RGBA as before. On the GPU backends the texture's update
+  reallocates once. A picture without Batocera's effects, or whose only
+  effect is `roundCorners` (it changes the alpha byte alone,
+  `PictureEffects::alpha_only`, applied by `apply_alpha`), is converted
+  to the texture's own texels (native-endian `0xAARRGGBB`,
+  `AV_PIX_FMT_RGB32`): the UI thread hands such a picture to a texture
+  holding its texels in RAM without copying it (`Texture::swap_argb`:
+  the decoder's buffers are words, the texture's previous texels go back
+  to the decoder for its next picture; on the DE10-Nano a 467x368
+  picture's copy took 7 to 10 ms of the UI thread), and
+  `Texture::update_argb` copies it without reordering a byte into the
+  others (a released texture of a GPU backend); with other effects (which work on RGBA bytes) it is
+  converted to RGBA as before. 8-bit 4:2:0 pictures converted to another
+  size go in **two passes** (`ffmpeg_shim.c`'s `ms_video_convert`): the
+  planes scaled first (planar, into a frame kept for the size), then
+  converted at their new size; libswscale's single pass, which scales
+  straight into packed RGB in C, took about three times as long on the
+  DE10-Nano (see [Performance](#performance)). The colors are the single
+  pass's within libswscale's rounding of the planes (a few levels:
+  `a_scaled_picture_converts_in_two_passes_to_the_one_pass_colors`). On the GPU backends the texture's update
   buffer (a released texture keeps its updates for the upload) is handed
   back after the upload (`Texture::recycle`) and reused by the next
   picture, instead of a new buffer of the whole picture per frame (300 KB
@@ -525,6 +539,23 @@ downscaling costs more than converting at the native size, so the player
 converts at the drawn size only when it is smaller (which also shrinks the
 texture and the renderer's work).
 
+Measured on the DE10-Nano (2026-12-13, the same bench in an armv7
+`perf-stats` test build, one thread, the board otherwise idle; a 640x480
+MPEG-2 snap converted by `tools/convert-videos`, a silent sound track
+added for the bench), milliseconds per picture:
+
+| Decode | `0xAARRGGBB` 640x480 (no scaling) | 467x368, one pass | 467x368, two passes | RGBA 467x368, two passes | 320x240, one pass / two |
+|---|---|---|---|---|---|
+| 4.4 | 8.4 | 26.9 | **17.4** | 13.9 | 10.9 / 10.2 |
+
+(467x368: Hypermax-Plus-PixN's turned system video in the rasterizer's
+half-size frames.) A width multiple of 16 (464, 480) gains nothing: the
+second pass is not libswscale's NEON path. In the process, beside the UI
+(`perf-video`'s thread CPU times, the eleventh round of
+[the main thread's motion frame](../research/main-thread-motion-frame.md)),
+the conversion took 30 ms of the decoder thread's CPU a picture in one
+pass, 17 to 19 in two.
+
 Cortex-A9 estimate (not measured on hardware; qemu timings are not
 meaningful): one 800 MHz A9 core runs this NEON-optimized code roughly 25
 to 40 times slower than one core of that x86 machine. On the DE10-Nano
@@ -602,7 +633,19 @@ superseded, the UI's calls finding the queue empty, the decoder
 thread's milliseconds decoding, converting or copying and waiting, and
 how late the pictures were shown (`lag`, negative: early by the
 lead). `MISTERSTATION_PERF_OFF=video-direct` leaves the video layer's
-pictures to the UI's frames, for the board's comparisons.
+pictures to the UI's frames, for the board's comparisons. Since
+2026-12-13 the line also has the decoder thread's own CPU time decoding
+and converting (`decode_cpu_ms`, `convert_cpu_ms`: without its waits
+for a core), the UI thread's copies of the pictures into the texture
+(`copy_ms`), and the menu core's rasterizer over the same second
+(`perf_stats::raster`): its frames and their time from its busy clocks
+(`core_frames`, `core_ms`), the main thread's waits for it before an
+upload and the uploads' writes and kilobytes, the half-size frames'
+areas and changes in kilopixels, those whose changes were unknown (and
+why: a motion's first frame, a forced repaint, the last frame not the
+rasterizer's, the bottom image moving) and those drawn in part.
+`MISTERSTATION_PERF_OFF=video-two-pass` converts in libswscale's single
+pass.
 
 ## Preserved quirks
 

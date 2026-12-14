@@ -42,7 +42,7 @@ unsafe extern "C" {
         stride: c_int,
         out_w: c_int,
         out_h: c_int,
-        argb: c_int,
+        flags: c_int,
     ) -> c_int;
     fn ms_video_yuv420(
         v: *mut MsVideo,
@@ -137,7 +137,14 @@ impl Yuv420Layout {
 pub struct Media {
     raw: *mut MsVideo,
     info: VideoInfo,
+    /// [`convert`](Self::convert) scales and converts 4:2:0 planes in one
+    /// pass ([`set_one_pass`](Self::set_one_pass)).
+    one_pass: bool,
 }
+
+/// `ms_video_convert`'s flags: `0xAARRGGBB` texels, one pass.
+const CONVERT_ARGB: c_int = 1;
+const CONVERT_ONE_PASS: c_int = 2;
 
 // SAFETY: the handle is only used by one thread at a time (it is moved to
 // the decoder thread).
@@ -159,7 +166,11 @@ impl Media {
                 &raw mut info,
             )
         };
-        (!raw.is_null()).then_some(Self { raw, info })
+        (!raw.is_null()).then_some(Self {
+            raw,
+            info,
+            one_pass: false,
+        })
     }
 
     pub fn info(&self) -> VideoInfo {
@@ -198,8 +209,11 @@ impl Media {
     }
 
     /// Scales the last video frame to `w`x`h` RGBA bytes into `dst`
-    /// (`w * h * 4` bytes), or with `argb` to native-endian `0xAARRGGBB`
-    /// texels (the renderer's).
+    /// (`w * h * 4` bytes, as bytes or as words), or with `argb` to
+    /// native-endian `0xAARRGGBB` texels (the renderer's). 8-bit 4:2:0 planes of another size are
+    /// scaled first, then converted at the new size (libswscale's one pass
+    /// that scales into packed RGB is about three times slower on the
+    /// DE10-Nano), unless [`set_one_pass`](Self::set_one_pass) said so.
     ///
     /// swscale's SIMD converters write whole vectors: a row whose size is
     /// not a multiple of theirs is written past its end (into the next
@@ -207,30 +221,46 @@ impl Media {
     /// [`SWS_TAIL`] bytes of spare capacity kept after the frame (never
     /// read); without them a 618-pixel wide frame corrupted the heap on
     /// x86-64.
-    pub fn convert(&mut self, dst: &mut Vec<u8>, w: u32, h: u32, argb: bool) -> bool {
+    pub fn convert<T: bytemuck::Pod>(
+        &mut self,
+        dst: &mut Vec<T>,
+        w: u32,
+        h: u32,
+        argb: bool,
+    ) -> bool {
         // a size in bytes that wraps (32-bit targets) would pass the check
         // below with a small buffer
         let stride = w.checked_mul(4).and_then(|s| c_int::try_from(s).ok());
         let (Some(len), Some(stride)) = (super::rgba_bytes(w, h), stride) else {
             return false;
         };
-        if dst.len() < len || c_int::try_from(h).is_err() {
+        let size = std::mem::size_of::<T>().max(1);
+        if dst.len().saturating_mul(size) < len || c_int::try_from(h).is_err() {
             return false;
         }
         // only grows: no allocation once the buffer has its tail
-        dst.reserve(len + SWS_TAIL - dst.len());
+        dst.reserve((len + SWS_TAIL).div_ceil(size).saturating_sub(dst.len()));
         // SAFETY: dst holds h rows of w*4 bytes followed by at least
-        // SWS_TAIL bytes of capacity, the most swscale writes past them.
+        // SWS_TAIL bytes of capacity, the most swscale writes past them
+        // (bytes of plain data: any bit pattern is a valid `T`).
         unsafe {
             ms_video_convert(
                 self.raw,
-                dst.as_mut_ptr(),
+                dst.as_mut_ptr().cast::<u8>(),
                 stride,
                 w as c_int,
                 h as c_int,
-                c_int::from(argb),
+                if argb { CONVERT_ARGB } else { 0 }
+                    | if self.one_pass { CONVERT_ONE_PASS } else { 0 },
             ) == 0
         }
+    }
+
+    /// [`convert`](Self::convert) scales and converts in one pass, as
+    /// libswscale does (`perf-stats` builds' comparison, the benches).
+    #[cfg(any(test, feature = "perf-stats"))]
+    pub fn set_one_pass(&mut self, one_pass: bool) {
+        self.one_pass = one_pass;
     }
 
     /// The last video frame's planes when they are 8-bit 4:2:0 (`yuv420p`,

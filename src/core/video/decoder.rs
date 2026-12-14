@@ -107,6 +107,12 @@ pub(crate) mod stats {
     pub static EMPTY: AtomicI64 = AtomicI64::new(0);
     pub static DECODE_US: AtomicI64 = AtomicI64::new(0);
     pub static CONVERT_US: AtomicI64 = AtomicI64::new(0);
+    /// The decoder thread's own CPU time decoding and converting (without
+    /// its waits for a core).
+    pub static DECODE_CPU_US: AtomicI64 = AtomicI64::new(0);
+    pub static CONVERT_CPU_US: AtomicI64 = AtomicI64::new(0);
+    /// The UI thread's copies of pictures into the texture.
+    pub static COPY_US: AtomicI64 = AtomicI64::new(0);
     pub static WAIT_US: AtomicI64 = AtomicI64::new(0);
     pub static LAG_US: AtomicI64 = AtomicI64::new(0);
     pub static LAG_MAX_US: AtomicI64 = AtomicI64::new(i64::MIN);
@@ -144,10 +150,14 @@ pub(crate) mod stats {
         }
         let (taken, direct) = (take(&TAKEN), take(&DIRECT));
         let lag_max = LAG_MAX_US.swap(i64::MIN, Ordering::Relaxed);
+        let r = &crate::core::perf_stats::raster::take;
+        use crate::core::perf_stats::raster as pr;
         log::info!(
             "perf-video: ms {} decoded {} late {} converted {} fpga {} taken {} direct {} \
              superseded {} calls {} empty {} decode_ms {} convert_ms {} wait_ms {} \
-             lag_avg_ms {:.1} lag_max_ms {:.1}",
+             lag_avg_ms {:.1} lag_max_ms {:.1} decode_cpu_ms {} convert_cpu_ms {} copy_ms {} \
+             core_frames {} core_ms {} upload_wait_ms {} upload_ms {} upload_kb {} area_kpx {} \
+             changed_kpx {} unknown {} partial {}",
             (now - last) / 1000,
             take(&DECODED),
             take(&LATE),
@@ -167,6 +177,18 @@ pub(crate) mod stats {
             } else {
                 lag_max as f64 / 1000.0
             },
+            take(&DECODE_CPU_US) / 1000,
+            take(&CONVERT_CPU_US) / 1000,
+            take(&COPY_US) / 1000,
+            r(&pr::FRAMES),
+            r(&pr::BUSY_US) / 1000,
+            r(&pr::UPLOAD_WAIT_US) / 1000,
+            r(&pr::UPLOAD_WRITE_US) / 1000,
+            r(&pr::UPLOAD_BYTES) / 1024,
+            r(&pr::AREA_PX) / 1000,
+            r(&pr::CHANGED_PX) / 1000,
+            r(&pr::UNKNOWN),
+            r(&pr::PARTIAL),
         );
     }
 }
@@ -228,11 +250,17 @@ pub struct Frame {
     pub pts_us: i64,
     pub width: u32,
     pub height: u32,
-    /// RGBA, `width * height * 4` bytes; native-endian `0xAARRGGBB`
-    /// texels with `argb`.
-    pub data: Vec<u8>,
+    /// RGBA bytes, `width * height` words of them; native-endian
+    /// `0xAARRGGBB` texels with `argb` (which the UI thread may swap into
+    /// its texture instead of copying them, the texture's previous texels
+    /// coming back here: `renderer::swap_texture_argb`).
+    pub data: Vec<u32>,
+    /// Every texel is opaque (`argb` without effects: the converter writes
+    /// an opaque alpha); false when unknown.
+    pub opaque: bool,
     /// `data` holds the renderer's texels (`0xAARRGGBB`, uploaded without
-    /// reordering their bytes): every picture without effects, which work
+    /// reordering their bytes): every picture without effects or with
+    /// effects on the alpha alone (the rounded corners); the others work
     /// on RGBA bytes.
     pub argb: bool,
     /// The picture is in the FPGA compositor's buffer instead (`data` is
@@ -257,7 +285,7 @@ struct State {
     /// after its conversion (on this thread).
     effects: Option<PictureEffects>,
     ready: VecDeque<Frame>,
-    free: Vec<Vec<u8>>,
+    free: Vec<Vec<u32>>,
     pacer: FramePacer,
     /// When the playback was paused (Batocera's `pauseVideo`): the clock
     /// stands still until [`Session::resume`].
@@ -691,6 +719,10 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
     if ring.is_some() && !media.enable_audio(audio_out::RATE) {
         ring = None;
     }
+    // (perf-stats builds: `MISTERSTATION_PERF_OFF=video-two-pass` scales
+    // and converts in libswscale's one pass, the board's comparison)
+    #[cfg(feature = "perf-stats")]
+    media.set_one_pass(crate::core::perf_stats::off("video-two-pass"));
 
     let mut audio = vec![0i16; AUDIO_CHUNK_FRAMES * 2];
     // the planes scaled for the FPGA compositor (allocated at the first
@@ -803,14 +835,18 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
         };
 
         #[cfg(feature = "perf-stats")]
-        let decode_start = {
+        let (decode_start, decode_cpu) = {
             stats::add(&stats::WAIT_US, waited.elapsed().as_micros() as i64);
-            Instant::now()
+            (Instant::now(), crate::core::perf_stats::thread_cpu_us())
         };
         let decoded = media.next(want_video);
         #[cfg(feature = "perf-stats")]
         if matches!(decoded, Decoded::Video { .. }) {
             stats::add(&stats::DECODE_US, decode_start.elapsed().as_micros() as i64);
+            stats::add(
+                &stats::DECODE_CPU_US,
+                (crate::core::perf_stats::thread_cpu_us() - decode_cpu) as i64,
+            );
         }
         match decoded {
             Decoded::Video {
@@ -840,7 +876,8 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                 dropped = 0;
                 // MiSTer: the planes into the FPGA compositor's buffer
                 #[cfg(feature = "perf-stats")]
-                let convert_start = Instant::now();
+                let (convert_start, convert_cpu) =
+                    (Instant::now(), crate::core::perf_stats::thread_cpu_us());
                 if let Some(t) = &fpga {
                     if let Some(p) = fpga_picture(&mut media, t, &mut yuv, s) {
                         #[cfg(feature = "perf-stats")]
@@ -859,6 +896,7 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                             height: p.info.layout.height,
                             data: Vec::new(),
                             argb: true,
+                            opaque: true,
                             fpga: Some(p),
                         });
                         continue;
@@ -871,11 +909,18 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                 // only grows: no allocation once the buffers exist (a size
                 // whose bytes don't fit is not converted)
                 let len = super::rgba_bytes(w, h);
-                buf.resize(len.unwrap_or(0), 0);
-                let argb = effects.is_none();
+                buf.resize(len.unwrap_or(0) / 4, 0);
+                // the renderer's own texels, which the UI thread copies
+                // without reordering their bytes, unless an effect works
+                // on RGBA bytes (the rounded corners change the alpha
+                // byte alone, which either layout has)
+                let argb = effects.is_none_or(|fx| fx.alpha_only());
                 let ok = len.is_some() && media.convert(&mut buf, w, h, argb);
-                if ok && let Some(fx) = effects {
-                    fx.apply(&mut buf, w as usize, h as usize);
+                let bytes: &mut [u8] = bytemuck::cast_slice_mut(&mut buf);
+                match effects {
+                    Some(fx) if ok && argb => fx.apply_alpha(bytes, w as usize, h as usize),
+                    Some(fx) if ok => fx.apply(bytes, w as usize, h as usize),
+                    _ => {}
                 }
                 #[cfg(feature = "perf-stats")]
                 {
@@ -883,6 +928,10 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                     stats::add(
                         &stats::CONVERT_US,
                         convert_start.elapsed().as_micros() as i64,
+                    );
+                    stats::add(
+                        &stats::CONVERT_CPU_US,
+                        (crate::core::perf_stats::thread_cpu_us() - convert_cpu) as i64,
                     );
                 }
                 let mut st = lock(&s.state);
@@ -893,6 +942,7 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                         height: h,
                         data: buf,
                         argb,
+                        opaque: effects.is_none(),
                         fpga: None,
                     });
                 } else {
@@ -1052,8 +1102,9 @@ mod tests {
     }
 
     fn rgba_at(f: &Frame, x: u32, y: u32) -> [u8; 4] {
+        let data: &[u8] = bytemuck::cast_slice(&f.data);
         let i = ((y * f.width + x) * 4) as usize;
-        let b = [f.data[i], f.data[i + 1], f.data[i + 2], f.data[i + 3]];
+        let b = [data[i], data[i + 1], data[i + 2], data[i + 3]];
         if f.argb {
             let [a, r, g, b] = u32::from_ne_bytes(b).to_be_bytes();
             [r, g, b, a]
@@ -1073,6 +1124,63 @@ mod tests {
         assert!(!media.convert(&mut dst, u32::MAX, 1, false));
         dst.resize(32 * 24 * 4, 0);
         assert!(media.convert(&mut dst, 32, 24, false));
+    }
+
+    /// A picture scaled to another size goes in two passes (the planes
+    /// scaled, then converted): the colors of libswscale's one pass, at
+    /// most a few levels apart (its rounding of the planes), at any size,
+    /// to either texel layout.
+    #[test]
+    fn a_scaled_picture_converts_in_two_passes_to_the_one_pass_colors() {
+        let path = fixture("red_blue_64x48.mp4");
+        let mut media = Media::open(&path, 1, SKIP_LOOP_FILTER, SWS_FLAGS).expect("open");
+        while !matches!(media.next(true), Decoded::Video { .. }) {}
+        for (w, h) in [(37, 23), (64, 48), (100, 75), (16, 16)] {
+            for argb in [false, true] {
+                let mut two = vec![0u8; w * h * 4];
+                let mut one = two.clone();
+                media.set_one_pass(false);
+                assert!(media.convert(&mut two, w as u32, h as u32, argb));
+                media.set_one_pass(true);
+                assert!(media.convert(&mut one, w as u32, h as u32, argb));
+                let worst = two.iter().zip(&one).map(|(a, b)| a.abs_diff(*b)).max();
+                assert!(worst <= Some(6), "{w}x{h} argb {argb}: {worst:?}");
+            }
+        }
+    }
+
+    /// A video whose only effect is rounded corners is converted to the
+    /// renderer's texels (no reordering on the UI thread), its corners'
+    /// alpha cut as the RGBA path cuts it.
+    #[test]
+    fn rounded_corners_alone_keep_the_renderers_texels() {
+        let s = Session::open(&fixture("red_blue_64x48.mp4"));
+        assert!(matches!(
+            s.wait_opened(crate::test_support::WAIT),
+            Phase::Opened(_)
+        ));
+        let fx = PictureEffects {
+            saturation: 1.0,
+            corner: crate::core::math::Vec2::new(0.25, 0.25),
+            tint: crate::core::renderer::effects::ImageTint::None,
+            crop: crate::core::math::Vec2::ZERO,
+            pixelate: crate::core::math::Vec2::ZERO,
+        };
+        s.set_effects(Some(fx));
+        s.play(32, 24, None);
+        let deadline = Instant::now() + crate::test_support::WAIT;
+        let mut seen = None;
+        while seen.is_none() && Instant::now() < deadline {
+            s.show_due_frame(|f| {
+                seen = Some((f.argb, rgba_at(f, 0, 0), rgba_at(f, 16, 12)));
+            });
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let (argb, corner, middle) = seen.expect("no frame");
+        assert!(argb);
+        assert_eq!(corner[3], 0);
+        assert!(middle[0] > 200 && middle[3] == 255, "{middle:?}");
+        s.stop();
     }
 
     #[test]
@@ -1125,7 +1233,7 @@ mod tests {
         let mut first: Option<[u8; 4]> = None;
         while first.is_none() && Instant::now() < deadline {
             s.show_due_frame(|f| {
-                assert_eq!((f.width, f.height, f.data.len()), (32, 24, 32 * 24 * 4));
+                assert_eq!((f.width, f.height, f.data.len()), (32, 24, 32 * 24));
                 assert_eq!(f.pts_us, 0);
                 first = Some(rgba_at(f, 16, 12));
             });
@@ -1337,7 +1445,12 @@ mod tests {
     }
 
     /// `MS_VIDEO_BENCH=clip.mp4 cargo test --release --features ffmpeg
-    /// bench_decode -- --ignored --nocapture`.
+    /// bench_decode -- --ignored --nocapture`: the decode, the sound, and
+    /// the conversion of each picture to the sizes `MS_VIDEO_BENCH_SIZES`
+    /// lists (`WxH` RGBA bytes, `WxHa` the renderer's `0xAARRGGBB`
+    /// texels, either followed by `1` for libswscale's one pass; the
+    /// video's size and half of it by default). A video without sound is
+    /// timed without it.
     #[test]
     #[ignore]
     fn bench_decode() {
@@ -1347,15 +1460,29 @@ mod tests {
         let mut media = Media::open(&path, 1, SKIP_LOOP_FILTER, SWS_FLAGS).expect("open");
         let info = media.info();
         let (w, h) = (info.width as u32, info.height as u32);
-        assert!(media.enable_audio(audio_out::RATE));
-        let sizes = [(w, h), (w / 2, h / 2)];
+        if info.has_audio != 0 {
+            assert!(media.enable_audio(audio_out::RATE));
+        }
+        let sizes: Vec<(u32, u32, bool, bool)> = match std::env::var("MS_VIDEO_BENCH_SIZES") {
+            Ok(list) => list
+                .split(',')
+                .filter_map(|s| {
+                    let one = s.ends_with('1');
+                    let s = s.trim_end_matches('1');
+                    let argb = s.ends_with('a');
+                    let (sw, sh) = s.trim_end_matches('a').split_once('x')?;
+                    Some((sw.parse().ok()?, sh.parse().ok()?, argb, one))
+                })
+                .collect(),
+            Err(_) => vec![(w, h, false, false), (w / 2, h / 2, false, false)],
+        };
         let mut bufs: Vec<Vec<u8>> = sizes
             .iter()
-            .map(|&(w, h)| vec![0u8; (w * h * 4) as usize])
+            .map(|&(w, h, _, _)| vec![0u8; (w * h * 4) as usize])
             .collect();
         let mut audio = vec![0i16; AUDIO_CHUNK_FRAMES * 2];
         let (mut frames, mut decode, mut audio_t) = (0u32, Duration::ZERO, Duration::ZERO);
-        let mut convert = [Duration::ZERO; 2];
+        let mut convert = vec![Duration::ZERO; sizes.len()];
         loop {
             let t = Instant::now();
             let d = media.next(true);
@@ -1364,9 +1491,10 @@ mod tests {
                 Decoded::Video { .. } => {
                     decode += dt;
                     frames += 1;
-                    for (i, &(w, h)) in sizes.iter().enumerate() {
+                    for (i, &(w, h, argb, one)) in sizes.iter().enumerate() {
+                        media.set_one_pass(one);
                         let t = Instant::now();
-                        assert!(media.convert(&mut bufs[i], w, h, false));
+                        assert!(media.convert(&mut bufs[i], w, h, argb));
                         convert[i] += t.elapsed();
                     }
                 }
@@ -1379,14 +1507,19 @@ mod tests {
             }
         }
         let per = |d: Duration| d.as_secs_f64() * 1000.0 / f64::from(frames);
+        let converts: Vec<String> = sizes
+            .iter()
+            .zip(&convert)
+            .map(|(&(w, h, argb, one), &d)| {
+                let kind = if argb { "ARGB" } else { "RGBA" };
+                let pass = if one { " one pass" } else { "" };
+                format!("{kind} {w}x{h}{pass} {:.3} ms", per(d))
+            })
+            .collect();
         eprintln!(
-            "{path}: {w}x{h}, {frames} pictures, per picture: decode {:.3} ms, \
-             RGBA {w}x{h} {:.3} ms, RGBA {}x{} {:.3} ms, audio {:.3} ms",
+            "{path}: {w}x{h}, {frames} pictures, per picture: decode {:.3} ms, {}, audio {:.3} ms",
             per(decode),
-            per(convert[0]),
-            w / 2,
-            h / 2,
-            per(convert[1]),
+            converts.join(", "),
             per(audio_t)
         );
     }

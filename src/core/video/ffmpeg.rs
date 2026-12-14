@@ -501,6 +501,8 @@ impl VideoFfmpegComponent {
                 return;
             }
             to_fpga = Some(false);
+            #[cfg(feature = "perf-stats")]
+            let copy_start = std::time::Instant::now();
             if (f.width, f.height) != (c.width, c.height) {
                 // the drawn size changed: a texture of the new size
                 c.texture = renderer::create_texture(
@@ -514,11 +516,25 @@ impl VideoFfmpegComponent {
                 c.width = f.width;
                 c.height = f.height;
             }
-            if f.argb {
-                renderer::update_texture_argb(&c.texture, 0, 0, f.width, f.height, &f.data);
-            } else {
-                renderer::update_texture(&c.texture, 0, 0, f.width, f.height, &f.data);
+            // the renderer's texels go into the texture as they are, the
+            // texture's previous ones back to the decoder for its next
+            // picture (a 467x368 picture's copy took 7 ms of the UI thread
+            // on the DE10-Nano); RGBA bytes, or a texture that cannot take
+            // them, are copied
+            let swapped = f.argb && renderer::swap_texture_argb(&c.texture, &mut f.data, f.opaque);
+            if !swapped {
+                let data: &[u8] = bytemuck::cast_slice(&f.data);
+                if f.argb {
+                    renderer::update_texture_argb(&c.texture, 0, 0, f.width, f.height, data);
+                } else {
+                    renderer::update_texture(&c.texture, 0, 0, f.width, f.height, data);
+                }
             }
+            #[cfg(feature = "perf-stats")]
+            super::decoder::stats::add(
+                &super::decoder::stats::COPY_US,
+                copy_start.elapsed().as_micros() as i64,
+            );
         });
         if let Some(to_fpga) = to_fpga {
             self.fpga_shown = to_fpga;

@@ -820,6 +820,42 @@ impl Texture {
         self.update_from(x, y, w, h, data, argb_into);
     }
 
+    /// [`update_argb`](Self::update_argb) of all of an RGBA texture held
+    /// in RAM from `texels`, its `0xAARRGGBB` texels, without copying them:
+    /// the texture takes `texels` and gives its previous texels back in it
+    /// (a video's decoder converts its next picture there). `opaque`:
+    /// every texel is opaque, as the caller knows (false when unknown).
+    /// False, nothing changed, when the texture cannot take them (another
+    /// size or kind, its RAM copy released to a GPU backend): copy them
+    /// then.
+    pub fn swap_argb(&self, texels: &mut Vec<u32>, opaque: bool) -> bool {
+        if self.kind != TextureType::Rgba || self.released.get() {
+            return false;
+        }
+        {
+            let mut pixels = self.pixels.borrow_mut();
+            let Pixels::Rgba(p) = &mut *pixels else {
+                return false;
+            };
+            if p.len() != texels.len() || p.len() != self.width as usize * self.height as usize {
+                return false;
+            }
+            std::mem::swap(p, texels);
+        }
+        // the texels drawn next frame changed
+        crate::core::frame_elision::request();
+        self.opaque.set(opaque);
+        self.version.set(self.version.get().wrapping_add(1));
+        // (no longer a file's decode)
+        self.source.set(0);
+        self.decode.set(0);
+        let side = |n: u32| i32::try_from(n).unwrap_or(i32::MAX);
+        let whole = Rect::new(0, 0, side(self.width), side(self.height));
+        self.dirty.set(self.dirty.get().union(&whole));
+        self.clear_mips();
+        true
+    }
+
     /// [`update`](Self::update) with RGBA texels converted by `convert`
     /// ([`rgba_into`] or [`argb_into`]).
     fn update_from(
@@ -2408,6 +2444,13 @@ pub fn update_texture_argb(
     data: &[u8],
 ) {
     texture.update_argb(x, y, width, height, data);
+}
+
+/// [`update_texture_argb`] of a whole picture without copying it
+/// ([`Texture::swap_argb`]): false when the texture cannot take `texels`
+/// (they are then copied).
+pub fn swap_texture_argb(texture: &TextureRef, texels: &mut Vec<u32>, opaque: bool) -> bool {
+    texture.swap_argb(texels, opaque)
 }
 
 /// Draws as Batocera's renderers do (`on`, a `batocera` theme is the
@@ -4183,6 +4226,47 @@ mod tests {
         crate::core::frame_elision::clear_request();
         tex.update(0, 0, 1, 1, &[7]);
         assert!(crate::core::frame_elision::is_requested());
+    }
+
+    /// A whole picture swapped in is the whole update of the same texels:
+    /// the texels, the version, the changed area, the frame asked for; the
+    /// texture's previous texels come back. Another size, an alpha texture
+    /// or a released one take nothing.
+    #[test]
+    fn a_whole_picture_swapped_in_is_its_update() {
+        let _lock = crate::core::test_lock::lock();
+        let argb = [0xFF01_0203u32, 0x8004_0506, 0xFF07_0809];
+        let bytes: Vec<u8> = argb.iter().flat_map(|t| t.to_ne_bytes()).collect();
+        let a = Texture::new(TextureType::Rgba, false, false, 3, 1, None);
+        let b = Texture::new(TextureType::Rgba, false, false, 3, 1, None);
+        a.update_argb(0, 0, 3, 1, &bytes);
+        let before = match &*b.pixels() {
+            Pixels::Rgba(p) => p.clone(),
+            Pixels::Alpha(_) => unreachable!(),
+        };
+        let mut texels = argb.to_vec();
+        crate::core::frame_elision::clear_request();
+        assert!(b.swap_argb(&mut texels, false));
+        assert!(crate::core::frame_elision::is_requested());
+        assert_eq!(texels, before);
+        let texels = |t: &Texture| match &*t.pixels() {
+            Pixels::Rgba(p) => p.clone(),
+            Pixels::Alpha(_) => unreachable!(),
+        };
+        assert_eq!(texels(&a), texels(&b));
+        assert_eq!((a.version(), a.dirty_rect()), (b.version(), b.dirty_rect()));
+        assert!(!b.is_opaque());
+        // what cannot take them
+        let mut two = vec![0u32; 2];
+        assert!(!b.swap_argb(&mut two, true));
+        let alpha = Texture::new(TextureType::Alpha, false, false, 3, 1, None);
+        let mut three = argb.to_vec();
+        assert!(!alpha.swap_argb(&mut three, true));
+        let released = Texture::new(TextureType::Rgba, false, false, 3, 1, None);
+        released.set_release_after_upload(true);
+        released.on_uploaded();
+        assert!(!released.swap_argb(&mut three, true));
+        assert_eq!(three, argb);
     }
 
     #[test]

@@ -726,6 +726,30 @@ impl PictureEffects {
         });
     }
 
+    /// Whether the effects only change the pixels' alpha (the rounded
+    /// corners): they then apply to the renderer's own texels as well
+    /// ([`apply_alpha`](Self::apply_alpha)).
+    #[must_use]
+    #[allow(clippy::float_cmp, reason = "the exact value `apply` leaves alone")]
+    pub fn alpha_only(&self) -> bool {
+        self.saturation == 1.0 && self.tint == ImageTint::None && self.pixelate == Vec2::ZERO
+    }
+
+    /// [`apply`](Self::apply) of effects that only change the alpha
+    /// ([`alpha_only`](Self::alpha_only)) to a `w` x `h` picture of the
+    /// renderer's native-endian `0xAARRGGBB` texels (FFmpeg's `RGB32`):
+    /// the same alpha in each texel's alpha byte, the colors untouched.
+    pub fn apply_alpha(&self, texels: &mut [u8], w: usize, h: usize) {
+        debug_assert!(self.alpha_only());
+        let pixels = &mut texels[..w * h * 4];
+        // (the alpha byte of a native-endian `0xAARRGGBB` word)
+        let alpha = if cfg!(target_endian = "little") { 3 } else { 0 };
+        self.corners(w, h, |i, c| {
+            let a = &mut pixels[i * 4 + alpha];
+            *a = u8::try_from((u32::from(*a) * c) >> 8).unwrap_or(u8::MAX);
+        });
+    }
+
     /// Whether only the `saturation` and the `roundCorners` are applied:
     /// what MiSTer's FPGA compositor can show (the saturation in its
     /// colour matrix, the corners through the alpha of the video key).
@@ -2125,6 +2149,68 @@ mod tests {
             ..square
         };
         assert!(!tinted.saturation_and_corners_only());
+    }
+
+    /// The rounded corners alone change the alpha only: applied to the
+    /// renderer's `0xAARRGGBB` texels (a video picture converted to them),
+    /// each texel is the one `apply` makes of the same RGBA pixel.
+    #[test]
+    fn the_corners_alone_apply_to_the_renderers_texels() {
+        let (w, h) = (37, 23);
+        let fx = PictureEffects {
+            saturation: 1.0,
+            corner: Vec2::new(0.2, 0.3),
+            tint: ImageTint::None,
+            crop: Vec2::new(0.05, 0.0),
+            pixelate: Vec2::ZERO,
+        };
+        assert!(fx.alpha_only());
+        let rgba: Vec<u8> = (0..w * h * 4)
+            .map(|i| u8::try_from(i * 37 % 251).unwrap_or(0) | 1)
+            .collect();
+        let mut texels: Vec<u8> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| {
+                (u32::from(p[3]) << 24
+                    | u32::from(p[0]) << 16
+                    | u32::from(p[1]) << 8
+                    | u32::from(p[2]))
+                .to_ne_bytes()
+            })
+            .collect();
+        let mut want = rgba;
+        fx.apply(&mut want, w, h);
+        fx.apply_alpha(&mut texels, w, h);
+        for (p, t) in want
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(texels.as_chunks::<4>().0)
+        {
+            let t = u32::from_ne_bytes(*t);
+            let p = u32::from(p[3]) << 24
+                | u32::from(p[0]) << 16
+                | u32::from(p[1]) << 8
+                | u32::from(p[2]);
+            assert_eq!(t, p);
+        }
+        // a saturation, a tint or cells change the colors
+        assert!(
+            !PictureEffects {
+                saturation: 0.5,
+                ..fx
+            }
+            .alpha_only()
+        );
+        assert!(
+            !PictureEffects {
+                pixelate: Vec2::new(0.1, 0.1),
+                ..fx
+            }
+            .alpha_only()
+        );
     }
 
     #[test]
