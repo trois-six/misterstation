@@ -18,6 +18,8 @@
 //!   and network shares (Batocera's merged drives), [`fs_probe`]: the
 //!   drives' file systems and ids, [`mounts`]: the mount table.
 //! * [`spec`]: the `<mister>` element of `es_systems.cfg`.
+//! * [`romsets`]: Neo Geo ROM sets (zips and folders) named by the core's
+//!   `romsets.xml`, listed as games.
 //! * [`launcher`]: the MiSTer equivalent of `FileData::launchGame` and the
 //!   wait for the return to the menu core.
 //! * [`power`]: reboot and power-off through BusyBox init.
@@ -44,6 +46,7 @@ pub mod mgl;
 pub mod mounts;
 pub mod osd;
 pub mod power;
+pub mod romsets;
 pub mod spec;
 mod sys;
 #[cfg(any(feature = "mister-system", test))]

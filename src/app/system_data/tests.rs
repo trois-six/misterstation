@@ -1240,6 +1240,168 @@ fn mister_spec_is_kept_on_the_system() {
     assert_eq!(game.launch_command().command, "mister");
 }
 
+/// The `neogeo` system of the shipped `es_systems.cfg` (`<slot
+/// romsets="1">`) on the test's ROM folder.
+fn neogeo_romsets_system(env: &Env) -> Vec<SystemNode> {
+    let cfg = format!("{}/es_systems.cfg", env.home);
+    fs::write(
+        &cfg,
+        format!(
+            "<systemList><system><name>neogeo</name><path>{}</path><extension>.neo .NEO</extension>\
+             <command>mister</command><platform>neogeo</platform>\
+             <mister rbf=\"_Console/NeoGeo\" folder=\"NEOGEO\">\
+             <slot ext=\".neo\" type=\"f\" index=\"1\" delay=\"1\" romsets=\"1\"/></mister></system></systemList>",
+            env.root
+        ),
+    )
+    .unwrap();
+    read_config(&cfg).unwrap()
+}
+
+/// The file names of a folder's children, sorted.
+fn sorted_child_names(folder: &FileData) -> Vec<String> {
+    let mut v = child_names(folder);
+    v.sort();
+    v
+}
+
+/// MiSTerStation (Neo Geo ROM sets): the scan of a system whose `<slot>`
+/// loads ROM sets lists the zips and folders the core's `romsets.xml`
+/// names as games titled by it, as Main_MiSTer's file browser does
+/// (`ScanDirectory` with `SCANO_NEOGEO`, `neogeo_get_altname`).
+#[test]
+fn neogeo_rom_sets_are_games() {
+    let env = setup();
+    env.write(
+        "romsets.xml",
+        r#"<romsets>
+            <romset name="mslug" altname="Metal Slug"/>
+            <romset name="burningfh,brningfh" altname="Burning Fight (US)"/>
+            <romset name="aof" altname="Art of Fighting"/>
+            <romset name="secret" altname="Secret" hide="1"/>
+            <romset name="2020bb" altname="2020 Super Baseball"/>
+            <romset name="untitled"/>
+            <romset name="neogeo" altname="BIOS"/>
+           </romsets>"#,
+    );
+    // zipped sets (MAME), a set folder (Darksoft), a .neo
+    env.touch("mslug.zip");
+    env.touch("brningfh.ZIP");
+    env.touch("untitled.zip");
+    env.touch("aof/prom");
+    env.touch("aof/crom0");
+    env.touch("blazstar.neo");
+    // hidden, not named, the BIOS set (an arcade asset, as ES skips it)
+    env.touch("secret.zip");
+    env.touch("unknown.zip");
+    env.touch("neogeo.zip");
+    env.touch("000-lo.lo");
+    // a folder of sets (the home catalogue), a set folder by its own
+    // romset.xml (its files never listed), an empty one
+    env.touch("Sports/2020bb.zip");
+    env.touch("Sports/kof99/prom");
+    env.touch("Sports/kof99/sub/x.neo");
+    env.write(
+        "Sports/kof99/romset.xml",
+        r#"<romset name="kof99" altname="KOF 99"/>"#,
+    );
+    env.touch("Sports/notaset/readme.txt");
+    // a folder with its own catalogue (replacing the home one)
+    env.write(
+        "Mine/romsets.xml",
+        r#"<romsets><romset name="mine" altname="My set"/></romsets>"#,
+    );
+    env.touch("Mine/mine.zip");
+    env.touch("Mine/mslug.zip");
+    env.write(
+        "gamelist.xml",
+        "<gameList>\
+         <game><path>./aof</path><name>AOF from the gamelist</name></game>\
+         <game><path>./unknown.zip</path><name>Not a set</name></game>\
+         <game><path>./secret.zip</path><name>Hidden set</name></game>\
+         </gameList>",
+    );
+    let systems = neogeo_romsets_system(&env);
+    let sys = SystemData::load_system(&systems[0]).unwrap();
+    let root = sys.get_root_folder();
+    assert_eq!(
+        sorted_child_names(root),
+        [
+            "Mine",
+            "Sports",
+            "aof",
+            "blazstar.neo",
+            "brningfh.ZIP",
+            "mslug.zip",
+            "untitled.zip"
+        ]
+    );
+    let by_name = root.get_children_by_filename();
+    let name = |f: &FileDataRef| f.metadata.borrow().get("name").to_owned();
+    let game = |f: &FileDataRef| f.get_type() == FileType::Game;
+    // the catalogue's title (a later name after it); the gamelist's wins
+    assert_eq!(name(&by_name["mslug.zip"]), "Metal Slug");
+    assert_eq!(
+        name(&by_name["brningfh.ZIP"]),
+        "Burning Fight (US) (brningfh)"
+    );
+    assert!(game(&by_name["aof"]));
+    assert_eq!(name(&by_name["aof"]), "AOF from the gamelist");
+    assert!(by_name["aof"].get_children().is_empty());
+    // no altname: ES's name (MAME names), not Main's "No name"
+    assert_eq!(name(&by_name["untitled.zip"]), "untitled");
+    // the catalogue names are defaults: nothing to save
+    assert!(!by_name["mslug.zip"].metadata.borrow().was_changed());
+
+    let sports = by_name["Sports"].clone();
+    assert!(!game(&sports));
+    assert_eq!(sorted_child_names(&sports), ["2020bb.zip", "kof99"]);
+    let kof = sports.get_children_by_filename()["kof99"].clone();
+    assert!(game(&kof));
+    assert_eq!(name(&kof), "KOF 99");
+    assert!(kof.is_listed());
+
+    let mine = by_name["Mine"].clone();
+    assert_eq!(child_names(&mine), ["mine.zip"]);
+    assert_eq!(name(&mine.get_children()[0]), "My set");
+
+    assert_eq!(sys.get_game_count(), 8);
+}
+
+/// Neo Geo ROM sets: a system without `romsets="1"` keeps ES's rules
+/// (`.neo` files only); with `ParseGamelistOnly` (no scan), a zip or a
+/// name without extension of the gamelist is trusted, no catalogue read.
+#[test]
+fn neogeo_rom_sets_without_the_slot_or_the_scan() {
+    let env = setup();
+    env.write(
+        "romsets.xml",
+        r#"<romsets><romset name="mslug" altname="Metal Slug"/></romsets>"#,
+    );
+    env.touch("mslug.zip");
+    env.touch("aof/prom");
+    env.touch("blazstar.neo");
+    env.write(
+        "gamelist.xml",
+        "<gameList>\
+         <game><path>./mslug.zip</path><name>MS</name></game>\
+         <game><path>./aof</path><name>AOF</name></game>\
+         <game><path>./readme.txt</path><name>Not a game</name></game>\
+         </gameList>",
+    );
+    let n = node("neogeo2", &env.root, ".neo");
+    let sys = SystemData::load_system(&n).unwrap();
+    assert_eq!(sorted_child_names(sys.get_root_folder()), ["blazstar.neo"]);
+
+    settings::set_bool("ParseGamelistOnly", true);
+    let systems = neogeo_romsets_system(&env);
+    let sys = SystemData::load_system(&systems[0]).unwrap();
+    assert_eq!(
+        sorted_child_names(sys.get_root_folder()),
+        ["aof", "mslug.zip"]
+    );
+}
+
 // Batocera's system model ------------------------------------------------------
 
 /// Writes `~/.emulationstation/<file>` and returns its path.

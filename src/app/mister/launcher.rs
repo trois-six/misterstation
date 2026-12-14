@@ -631,6 +631,18 @@ pub fn plan_with(
 ) -> Result<LaunchPlan> {
     // a zipped cartridge: the member, through the zip
     let rom = super::unpack::launch_path(spec, rom)?;
+    // a ROM set folder holding its own romset.xml: Main reads that file
+    // only through a path relative to the core's home folder (it prefixes
+    // the storage root to an absolute one, `neogeo_romset_tx`)
+    let style = if spec.lists_romsets()
+        && style == PathStyle::Absolute
+        && !spec.has_slot_for(&rom.to_string_lossy())
+        && super::romsets::has_set_file(&rom)
+    {
+        PathStyle::HomeRelative
+    } else {
+        style
+    };
     let mut plan = spec.plan(&rom, style)?;
     if let LaunchPlan::Mgl(mgl) = &mut plan {
         let core = choice.core.trim();
@@ -1660,5 +1672,81 @@ mod tests {
         set_pending_state_load(Some(load));
         assert_eq!(take_state_load(Path::new("/g/b.sfc")), None);
         assert_eq!(take_state_load(Path::new("/g/a.sfc")), None);
+    }
+
+    /// Neo Geo ROM sets (`<slot romsets="1">`): a zip or a folder goes
+    /// through the `.neo` slot (Main's `neogeo_romset_tx` loads either);
+    /// the zip itself, never a member (it is not opened); a folder holding
+    /// its own `romset.xml` through a path relative to the core's home
+    /// folder, the only form in which Main finds that file.
+    #[test]
+    fn neogeo_romsets_go_through_the_romset_slot() {
+        let s = spec(
+            r#"<system><name>neogeo</name><mister rbf="_Console/NeoGeo" folder="NEOGEO">
+                <slot ext=".neo" type="f" index="1" delay="1" romsets="1"/>
+               </mister></system>"#,
+        );
+        assert!(s.lists_romsets());
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        // not a zip: it would fail if it were opened
+        fs::write(root.join("mslug.zip"), b"not a zip").unwrap();
+        fs::create_dir(root.join("mslug2")).unwrap();
+        fs::create_dir(root.join("kof98")).unwrap();
+        fs::write(root.join("kof98/romset.xml"), r#"<romset name="kof98"/>"#).unwrap();
+        fs::write(root.join("blazstar.neo"), b"").unwrap();
+        let item = |rom: &Path| match plan_with(
+            &s,
+            rom,
+            PathStyle::Absolute,
+            &GameChoice::default(),
+            None,
+        )
+        .unwrap()
+        {
+            LaunchPlan::Mgl(mgl) => {
+                assert_eq!(mgl.rbf, "_Console/NeoGeo");
+                let xml = mgl.to_xml().unwrap();
+                let file = xml.lines().find(|l| l.contains("<file")).unwrap();
+                file.trim().to_owned()
+            }
+            LaunchPlan::Direct(p) => panic!("direct {}", p.display()),
+        };
+        let at = |name: &str| root.join(name);
+        let r = root.display();
+        assert_eq!(
+            item(&at("mslug.zip")),
+            format!(r#"<file delay="1" type="f" index="1" path="{r}/mslug.zip"/>"#)
+        );
+        assert_eq!(
+            item(&at("mslug2")),
+            format!(r#"<file delay="1" type="f" index="1" path="{r}/mslug2"/>"#)
+        );
+        assert_eq!(
+            item(&at("kof98")),
+            format!(r#"<file delay="1" type="f" index="1" path="../../../../..{r}/kof98"/>"#)
+        );
+        assert_eq!(
+            item(&at("blazstar.neo")),
+            format!(r#"<file delay="1" type="f" index="1" path="{r}/blazstar.neo"/>"#)
+        );
+
+        // without romsets="1", a zip is opened for its .neo member
+        let plain = spec(
+            r#"<system><name>neogeo</name><mister rbf="_Console/NeoGeo">
+                <slot ext=".neo" type="f" index="1" delay="1"/>
+               </mister></system>"#,
+        );
+        assert!(!plain.lists_romsets());
+        assert!(
+            plan_with(
+                &plain,
+                &at("mslug.zip"),
+                PathStyle::Absolute,
+                &GameChoice::default(),
+                None
+            )
+            .is_err()
+        );
     }
 }

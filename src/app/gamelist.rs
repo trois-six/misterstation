@@ -213,6 +213,21 @@ pub(crate) fn find_file(system: &SystemDataRef, path: &str) -> Option<FileDataRe
     (!env.has_several_roots() || env.root_of(node.get_path()) == base).then_some(node)
 }
 
+/// MiSTerStation (Neo Geo ROM sets): whether `path` may be a ROM set of
+/// a system whose core loads them: a zip, or a name without extension (a
+/// set folder); the catalogue is not read.
+fn may_be_romset(env_data: &crate::app::system_data::SystemEnvironmentData, path: &str) -> bool {
+    if !env_data
+        .mister
+        .as_ref()
+        .is_some_and(crate::app::mister::spec::MisterSpec::lists_romsets)
+    {
+        return false;
+    }
+    let name = file_system_util::get_file_name(path);
+    crate::app::mister::romsets::zip_set_name(&name).is_some() || !name.contains('.')
+}
+
 /// Game drives: whether the tree has, at `path`'s place under its storage's
 /// folder, the file of another storage (the copy Main's order keeps): the
 /// entry of `path` is then not loaded. Always false for a system of one
@@ -386,7 +401,17 @@ fn load_gamelist_entries(
 
             // Check whether the file's extension is allowed in the system
             // (Batocera: matched without case, like the scan)
-            if i == 0 /*game*/ && !env_data.is_valid_extension(&crate::app::file_data::path_extension(&path))
+            // (MiSTerStation: a game the scan made is one, a ROM set by
+            // its catalogue too; with ParseGamelistOnly, a ROM set's zip
+            // or folder of a system loading them is trusted like the rest)
+            let scanned_game = listed
+                .as_ref()
+                .is_some_and(|f| f.get_type() == FileType::Game);
+            let trusted_set = trust_gamelist && may_be_romset(&env_data, &path);
+            if i == 0 /*game*/
+                && !scanned_game
+                && !trusted_set
+                && !env_data.is_valid_extension(&crate::app::file_data::path_extension(&path))
             {
                 log::debug!("file {path} found in gamelist, but has unregistered extension");
                 continue;

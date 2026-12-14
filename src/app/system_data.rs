@@ -67,6 +67,7 @@ use crate::app::file_data::{self, ChangeCell, FileData, FileDataRef, FileType};
 use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
 use crate::app::gamelist::{parse_gamelist, update_gamelist};
+use crate::app::mister::romsets;
 use crate::app::mister::spec::MisterSpec;
 use crate::app::platform_id::{self, PlatformId};
 use crate::app::views::ui_mode_controller;
@@ -457,10 +458,13 @@ impl SystemData {
         let index_depth = self.get_index_directory_depth();
         let parse_gamelist_only = settings::get_bool("ParseGamelistOnly");
         if !parse_gamelist_only {
+            // MiSTerStation (Neo Geo ROM sets): the rules of the core's
+            // catalogues, read when a folder needs one
+            let romsets = self.romset_scan();
             if self.env_data.has_several_roots() {
-                self.populate_roots(root, index_depth);
+                self.populate_roots(root, index_depth, romsets.as_ref());
             } else {
-                self.populate_folder(root, 0, index_depth, None);
+                self.populate_folder(root, 0, index_depth, None, romsets.as_ref());
             }
 
             // Not reproduced: Batocera stops here when the scan found
@@ -1234,13 +1238,31 @@ impl SystemData {
     /// file browser would open is kept), and the sub-folders of the same
     /// name are one folder (its path is the first folder's). A folder that
     /// is gone (a drive pulled out since the list was made) is skipped.
-    fn populate_roots(self: &Rc<Self>, root: &FileDataRef, max_depth: usize) {
+    fn populate_roots(
+        self: &Rc<Self>,
+        root: &FileDataRef,
+        max_depth: usize,
+        romsets: Option<&romsets::Scan>,
+    ) {
         for dir in &self.env_data.roots {
             if !file_system_util::is_directory(dir) {
                 continue;
             }
-            self.populate_folder_from(root, dir, 0, max_depth, None, true);
+            self.populate_folder_from(root, dir, 0, max_depth, None, true, romsets);
         }
+    }
+
+    /// MiSTerStation: the ROM set rules of the scan of a system whose core
+    /// loads ROM sets (`<slot romsets="1">`, the Neo Geo); `None` for
+    /// every other system. The core's home folder, whose `romsets.xml`
+    /// serves the folders without their own, is Main's `HomeDir()`: the
+    /// first of the system's folders, in Main's order, that exists.
+    fn romset_scan(&self) -> Option<romsets::Scan> {
+        self.env_data
+            .mister
+            .as_ref()
+            .is_some_and(MisterSpec::lists_romsets)
+            .then(|| romsets::Scan::new(self.env_data.storage_roots()))
     }
 
     /// `populateFolder(folder, fileMap, depth, maxDepth)`: adds the games
@@ -1259,15 +1281,31 @@ impl SystemData {
         depth: usize,
         max_depth: usize,
         is_link: Option<bool>,
+        romsets: Option<&romsets::Scan>,
     ) {
         let folder_path = folder.get_path().to_owned();
-        self.populate_folder_from(folder, &folder_path, depth, max_depth, is_link, false);
+        self.populate_folder_from(
+            folder,
+            &folder_path,
+            depth,
+            max_depth,
+            is_link,
+            false,
+            romsets,
+        );
     }
 
     /// [`Self::populate_folder`] of the folder `folder_path` into the node
     /// `folder` (MiSTerStation: another storage's folder of the same name
     /// when `merge`; then the games and folders `folder` already has by
     /// name are kept, see [`Self::populate_roots`]).
+    ///
+    /// MiSTerStation (Neo Geo ROM sets, `romsets`): a zip or a folder the
+    /// catalogue names is a game titled by it (a hidden set is left out),
+    /// a zip it does not name is not listed; a sub-folder holding a
+    /// `romset.xml` that names it is one set: it is not populated and its
+    /// title is returned, the caller making it a game.
+    #[allow(clippy::too_many_arguments)]
     fn populate_folder_from(
         self: &Rc<Self>,
         folder: &FileDataRef,
@@ -1276,10 +1314,11 @@ impl SystemData {
         max_depth: usize,
         is_link: Option<bool>,
         merge: bool,
-    ) {
+        romsets: Option<&romsets::Scan>,
+    ) -> Option<String> {
         if is_link.is_none() && !file_system_util::is_directory(folder_path) {
             log::warn!("Error - folder with path \"{folder_path}\" is not a directory!");
-            return;
+            return None;
         }
 
         //make sure that this isn't a symlink to a thing we already have
@@ -1297,7 +1336,7 @@ impl SystemData {
                 });
             if inside {
                 log::warn!("Skipping infinitely recursive symlink \"{folder_path}\"");
-                return;
+                return None;
             }
         }
 
@@ -1306,6 +1345,12 @@ impl SystemData {
             && (!self.hidden.get() || settings::get_bool("HiddenSystemsShowGames"));
 
         let dir_content = file_system_util::get_directory_files(folder_path);
+        let sets = romsets.map(|scan| scan.folder(folder_path, &dir_content));
+        if depth > 0
+            && let Some(title) = sets.as_ref().and_then(romsets::FolderSets::set_title)
+        {
+            return Some(title);
+        }
         for file_info in &dir_content {
             let file_path = &file_info.path;
             // skip hidden files and folders
@@ -1358,11 +1403,30 @@ impl SystemData {
                         max_depth,
                         Some(file_info.symlink),
                         true,
+                        romsets,
                     );
                 }
                 continue;
             }
-            if self.env_data.is_valid_extension(&extension) {
+            let valid_extension = self.env_data.is_valid_extension(&extension);
+            // MiSTerStation (Neo Geo ROM sets): a zip or a folder the
+            // catalogue names
+            if !valid_extension && let Some(sets) = &sets {
+                let file_name = file_system_util::get_file_name(file_path);
+                match sets.lookup(&file_name, file_info.directory) {
+                    Some(romsets::SetMatch::Hidden) => continue,
+                    Some(set) => {
+                        let title = match set {
+                            romsets::SetMatch::Titled(title) => Some(title),
+                            _ => None,
+                        };
+                        self.add_romset(folder, file_path, file_info.symlink, title.as_deref());
+                        continue;
+                    }
+                    None => {}
+                }
+            }
+            if valid_extension {
                 let new_game =
                     FileData::new_unnamed(FileType::Game, file_path, &self.env_data, self);
 
@@ -1425,14 +1489,22 @@ impl SystemData {
                 if !file_info.symlink {
                     new_folder.set_listed();
                 }
-                self.populate_folder_from(
+                let set_title = self.populate_folder_from(
                     &new_folder,
                     file_path,
                     depth + 1,
                     max_depth,
                     Some(file_info.symlink),
                     merge,
+                    romsets,
                 );
+
+                // MiSTerStation: a ROM set folder (its own romset.xml)
+                if let Some(title) = set_title {
+                    new_folder.destroy();
+                    self.add_romset(folder, file_path, file_info.symlink, Some(&title));
+                    continue;
+                }
 
                 //ignore folders that do not contain games
                 if new_folder.get_children_by_filename().is_empty() {
@@ -1442,6 +1514,32 @@ impl SystemData {
                 }
             }
         }
+        None
+    }
+
+    /// MiSTerStation (Neo Geo ROM sets): adds the set `path` (a zip or a
+    /// folder) to `folder` as a game, named `title` unless its gamelist
+    /// entry names it (ES's name, from MAME names, without a title); a
+    /// BIOS or device set is left out as ES leaves out its zip
+    /// (`isArcadeAsset`).
+    fn add_romset(
+        self: &Rc<Self>,
+        folder: &FileDataRef,
+        path: &str,
+        symlink: bool,
+        title: Option<&str>,
+    ) {
+        let game = FileData::new_unnamed(FileType::Game, path, &self.env_data, self);
+        if game.is_arcade_asset() {
+            return;
+        }
+        if let Some(title) = title {
+            game.set_default_name(title);
+        }
+        if !symlink {
+            game.set_listed();
+        }
+        folder.add_child(&game);
     }
 
     /// `indexAllGameFilters(folder)` (a group system's children; a game

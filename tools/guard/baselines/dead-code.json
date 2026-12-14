@@ -5,8 +5,8 @@
  "tolerance": 0,
  "unit": "items",
  "taken": {
-  "commit": "e68ffb94-dirty",
-  "at": "2026-12-11T13:21:32Z",
+  "commit": "1e081f13",
+  "at": "2026-12-14T14:41:37Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
   "note": ""
  },
@@ -39,7 +39,6 @@
   "src/app/mister/command.rs variants VideoMode [tests]": 1,
   "src/app/mister/framebuffer.rs variants Divisor [tests]": 1,
   "src/app/mister/framebuffer.rs variants Native [tests]": 1,
-  "src/app/mister/mgl.rs variant HomeRelative [tests]": 1,
   "src/app/mister/system/input_map/mod.rs constant MS_BTN_L [tests]": 1,
   "src/app/mister/system/input_map/mod.rs constant MS_BTN_M": 1,
   "src/app/mister/system/input_map/mod.rs constant MS_BTN_R": 1,

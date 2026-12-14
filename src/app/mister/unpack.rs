@@ -1367,6 +1367,8 @@ fn listed_files(entries: impl Iterator<Item = (String, bool, bool)>) -> Vec<Stri
 ///   [`pick_member`]); reads the zip's central directory. A member the
 ///   core mounts and writes to (not part of a disc image) is refused:
 ///   Main would mount it from the zip, read only;
+/// * a zip of a system loading ROM sets (Neo Geo, see
+///   [`super::romsets`]): the zip itself, the set Main loads;
 /// * an archive Main cannot read (a 7z, a gzip) is refused: it is extracted when
 ///   it is launched from the game list;
 /// * other paths as they are.
@@ -1389,7 +1391,9 @@ pub fn launch_path(spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
         )));
     }
     let zip_end = is_zip(rom).then_some(text.len());
-    if spec.mode == LaunchMode::Direct || zip_end.is_none() {
+    // a ROM set (Neo Geo): the zip is the game, Main reads the set's files
+    // in it (`neogeo_romset_tx`)
+    if spec.mode == LaunchMode::Direct || zip_end.is_none() || spec.lists_romsets() {
         check_main_path(&text, zip_end)?;
         return Ok(rom.to_path_buf());
     }
