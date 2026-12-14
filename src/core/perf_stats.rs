@@ -373,6 +373,15 @@ pub fn add_time(timer: Timer, ns: u64) {
     TIMERS[timer as usize].fetch_add(ns, Ordering::Relaxed);
 }
 
+/// Adds the time `spent` gives (read only then) to `timer` when the
+/// timers are on.
+#[inline]
+pub fn add_spent(timer: Timer, spent: impl FnOnce() -> std::time::Duration) {
+    if timing() {
+        add_time(timer, spent().as_nanos() as u64);
+    }
+}
+
 /// Heap counters: (allocations, bytes allocated, frees, live bytes, peak
 /// live bytes).
 pub fn heap() -> (u64, u64, u64, usize, usize) {

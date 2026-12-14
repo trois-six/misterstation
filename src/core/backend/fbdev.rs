@@ -817,6 +817,8 @@ mod device {
     };
     use crate::app::mister::{compositor, fb_pages};
     use crate::core::backend::evdev::{EvdevEventSource, EvdevOptions};
+    #[cfg(feature = "perf-stats")]
+    use crate::core::perf_stats::{self, Timer};
     use crate::core::renderer::Rect;
     use crate::core::renderer::software::{SoftwareBackend, Surface};
 
@@ -963,12 +965,7 @@ mod device {
                 let start = std::time::Instant::now();
                 wait_for_frame(&mut core, target);
                 #[cfg(feature = "perf-stats")]
-                if crate::core::perf_stats::timing() {
-                    crate::core::perf_stats::add_time(
-                        crate::core::perf_stats::Timer::Vsync,
-                        start.elapsed().as_nanos() as u64,
-                    );
-                }
+                perf_stats::add_spent(Timer::Vsync, || start.elapsed());
             }
             self.pacer
                 .published(core.state().frame, self.clock.elapsed());
@@ -987,12 +984,7 @@ mod device {
             let start = std::time::Instant::now();
             let drawn = compositor::raster_finish() == Some(true);
             #[cfg(feature = "perf-stats")]
-            if crate::core::perf_stats::timing() {
-                crate::core::perf_stats::add_time(
-                    crate::core::perf_stats::Timer::Blit,
-                    start.elapsed().as_nanos() as u64,
-                );
-            }
+            perf_stats::add_spent(Timer::Blit, || start.elapsed());
             if !drawn && let Some(half) = &mut self.half {
                 // (its page holds a frame the core did not draw, or part
                 // of one)
@@ -1060,12 +1052,7 @@ mod device {
                     let next = flip.next(&mut CoreFlip { fd: &self.fd });
                     flip_wait = start.elapsed();
                     #[cfg(feature = "perf-stats")]
-                    if crate::core::perf_stats::timing() {
-                        crate::core::perf_stats::add_time(
-                            crate::core::perf_stats::Timer::Vsync,
-                            flip_wait.as_nanos() as u64,
-                        );
-                    }
+                    perf_stats::add_spent(Timer::Vsync, || flip_wait);
                     if let NextPage::Flip { page: p, .. } = next {
                         (page, flipped) = (p, true);
                         // shown at a blank, and the next frame waits for it
@@ -1078,12 +1065,7 @@ mod device {
                 let start = std::time::Instant::now();
                 let result = fb::wait_for_vsync(&self.fd, 0);
                 #[cfg(feature = "perf-stats")]
-                if crate::core::perf_stats::timing() {
-                    crate::core::perf_stats::add_time(
-                        crate::core::perf_stats::Timer::Vsync,
-                        start.elapsed().as_nanos() as u64,
-                    );
-                }
+                perf_stats::add_spent(Timer::Vsync, || start.elapsed());
                 match self.waits.record(result, start.elapsed()) {
                     VsyncWait::Synced => self.synced = true,
                     VsyncWait::NotSynced => {}
@@ -1109,12 +1091,7 @@ mod device {
             }
             self.pace(flipped, flip_wait);
             #[cfg(feature = "perf-stats")]
-            if crate::core::perf_stats::timing() {
-                crate::core::perf_stats::add_time(
-                    crate::core::perf_stats::Timer::Blit,
-                    blit_start.elapsed().as_nanos() as u64,
-                );
-            }
+            perf_stats::add_spent(Timer::Blit, || blit_start.elapsed());
         }
 
         /// With two pages, the page the core no longer reads
@@ -1189,7 +1166,7 @@ mod device {
         /// before it are not its work.
         fn wait_refresh(&mut self) -> bool {
             #[cfg(feature = "perf-stats")]
-            if crate::core::perf_stats::off("refresh") {
+            if perf_stats::off("refresh") {
                 return false;
             }
             if !self.vsync || self.flip.is_none() || !compositor::pages_in_use() {
@@ -1202,12 +1179,7 @@ mod device {
             }
             self.pacer.refreshed(self.clock.elapsed());
             #[cfg(feature = "perf-stats")]
-            if crate::core::perf_stats::timing() {
-                crate::core::perf_stats::add_time(
-                    crate::core::perf_stats::Timer::Vsync,
-                    start.elapsed().as_nanos() as u64,
-                );
-            }
+            perf_stats::add_spent(Timer::Vsync, || start.elapsed());
             true
         }
 
@@ -1391,12 +1363,7 @@ mod device {
                 self.pace(true, flip_wait);
             }
             #[cfg(feature = "perf-stats")]
-            if crate::core::perf_stats::timing() {
-                crate::core::perf_stats::add_time(
-                    crate::core::perf_stats::Timer::Blit,
-                    start.elapsed().as_nanos() as u64,
-                );
-            }
+            perf_stats::add_spent(Timer::Blit, || start.elapsed());
             // shown at a blank, and the next frame waits for it
             self.synced |= shown;
             shown
@@ -1489,12 +1456,7 @@ mod device {
                 _ => half.drawn_lost(),
             }
             #[cfg(feature = "perf-stats")]
-            if crate::core::perf_stats::timing() {
-                crate::core::perf_stats::add_time(
-                    crate::core::perf_stats::Timer::Blit,
-                    start.elapsed().saturating_sub(flip_wait).as_nanos() as u64,
-                );
-            }
+            perf_stats::add_spent(Timer::Blit, || start.elapsed().saturating_sub(flip_wait));
             let (Some(page), Some(capped)) = (page, started) else {
                 return false;
             };
