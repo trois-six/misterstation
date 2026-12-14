@@ -2763,14 +2763,14 @@ msgstr "SØR WEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "EGENDEFINERT .PNG BILDE STI"
 
-msgid "IP ADDRESS"
-msgstr "IP ADRESSE"
-
 msgid "CONNECTED"
 msgstr "TILKOBLET"
 
 msgid "NOT CONNECTED"
 msgstr "FRAKOBLET"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESSE"
 
 msgid "INTERNET STATUS"
 msgstr "INTERNETT STATUS"

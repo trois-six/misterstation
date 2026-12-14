@@ -3147,14 +3147,14 @@ msgstr "BARAT DAYA"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "LOKASI GAMBAR KUSTOM .PNG"
 
-msgid "IP ADDRESS"
-msgstr "ALAMAT IP"
-
 msgid "CONNECTED"
 msgstr "TERHUBUNG"
 
 msgid "NOT CONNECTED"
 msgstr "TIDAK TERHUBUNG"
+
+msgid "IP ADDRESS"
+msgstr "ALAMAT IP"
 
 msgid "INTERNET STATUS"
 msgstr "STATUS INTERNET"

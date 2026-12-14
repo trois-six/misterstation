@@ -3285,14 +3285,6 @@ msgid "OPTIONAL DATABASES"
 msgstr "선택 데이터베이스"
 
 # machine translation, to review
-msgid "CORES"
-msgstr "코어"
-
-# machine translation, to review
-msgid "BIOS AND ROMS"
-msgstr "BIOS 및 ROM"
-
-# machine translation, to review
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "{}을(를) DOWNLOADER.INI에 추가할까요? 파일은 업데이트 시작으로 설치됩니다."
 

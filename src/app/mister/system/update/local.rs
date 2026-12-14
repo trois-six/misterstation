@@ -86,6 +86,34 @@ impl LocalSource {
 /// on a worker.
 #[must_use]
 pub fn find_sources(roots: &Roots, config: Option<&Config>) -> Vec<LocalSource> {
+    offline_folders(roots)
+        .into_iter()
+        .map(|(kind, drive, path)| {
+            let mirror = MirrorFetcher::new(&path);
+            let databases = config.map_or_else(Vec::new, |c| {
+                c.databases
+                    .iter()
+                    .filter(|d| mirror.mirrors(&d.db_url))
+                    .map(|d| d.id.clone())
+                    .collect()
+            });
+            LocalSource {
+                release: find_release(&path),
+                path,
+                drive,
+                kind,
+                databases,
+            }
+        })
+        .collect()
+}
+
+/// The [`FOLDER`]s of the SD card and of the mounted drives, the SD card
+/// first: `(kind, the drive's mount point in the real layout, the folder in
+/// the roots' layout)`. One `stat` per drive. Blocking: call it on a
+/// worker.
+#[must_use]
+pub fn offline_folders(roots: &Roots) -> Vec<(StorageKind, String, PathBuf)> {
     let mounts = std::fs::read_to_string(roots.proc_dir.join("self/mounts")).unwrap_or_default();
     let mut drives: Vec<(StorageKind, String)> = vec![(
         StorageKind::Sd,
@@ -100,24 +128,7 @@ pub fn find_sources(roots: &Roots, config: Option<&Config>) -> Vec<LocalSource> 
         .into_iter()
         .filter_map(|(kind, drive)| {
             let path = roots.map(&drive).join(FOLDER);
-            if !path.is_dir() {
-                return None;
-            }
-            let mirror = MirrorFetcher::new(&path);
-            let databases = config.map_or_else(Vec::new, |c| {
-                c.databases
-                    .iter()
-                    .filter(|d| mirror.mirrors(&d.db_url))
-                    .map(|d| d.id.clone())
-                    .collect()
-            });
-            Some(LocalSource {
-                release: find_release(&path),
-                path,
-                drive,
-                kind,
-                databases,
-            })
+            path.is_dir().then_some((kind, drive, path))
         })
         .collect()
 }

@@ -3116,14 +3116,14 @@ msgstr "DÉLNYUGAT"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "EGYÉNI .PNG KÉPÚTVONAL"
 
-msgid "IP ADDRESS"
-msgstr "IP CÍM"
-
 msgid "CONNECTED"
 msgstr "CSATLAKOZVA"
 
 msgid "NOT CONNECTED"
 msgstr "NINCS CSATLAKOZVA"
+
+msgid "IP ADDRESS"
+msgstr "IP CÍM"
 
 msgid "INTERNET STATUS"
 msgstr "INTERNET ÁLLAPOTA"

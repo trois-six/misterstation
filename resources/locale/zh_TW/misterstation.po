@@ -2780,14 +2780,14 @@ msgstr "西南"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "自訂 .PNG 圖片路徑"
 
-msgid "IP ADDRESS"
-msgstr "IP 位址"
-
 msgid "CONNECTED"
 msgstr "已連線"
 
 msgid "NOT CONNECTED"
 msgstr "尚未連線"
+
+msgid "IP ADDRESS"
+msgstr "IP 位址"
 
 msgid "INTERNET STATUS"
 msgstr "網路狀態"

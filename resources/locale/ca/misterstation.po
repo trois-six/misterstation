@@ -3162,14 +3162,14 @@ msgstr "SUD-OEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "RUTA D'IMATGE PERSONALITZADA .PNG"
 
-msgid "IP ADDRESS"
-msgstr "ADREÇA IP"
-
 msgid "CONNECTED"
 msgstr "CONNECTAT"
 
 msgid "NOT CONNECTED"
 msgstr "NO CONNECTAT"
+
+msgid "IP ADDRESS"
+msgstr "ADREÇA IP"
 
 msgid "INTERNET STATUS"
 msgstr "ESTAT D'INTERNET"

@@ -33,13 +33,16 @@
 //! descriptor otherwise.
 
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::system_screen::{self, Loaded};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::info::StorageKind;
-use crate::app::mister::system::update::catalog::{CATALOG, CatalogDb};
+use crate::app::mister::system::update::catalog;
+use crate::app::mister::system::update::catalog_source::{
+    self, CatalogError, CatalogUpdated, FoundFile,
+};
 use crate::app::mister::system::update::check::{self, CheckReport, DbState};
 use crate::app::mister::system::update::ini_edit::{self, Removed};
 use crate::app::mister::system::update::local::LocalSource;
@@ -134,27 +137,48 @@ pub trait UpdatesBackend: Send + Sync {
     fn cancel(&self);
     /// Restarts the system through init.
     fn restart(&self) -> Result<(), String>;
-    /// Where each optional database (`catalog::CATALOG`, same order) is
+    /// The list of optional databases in use, and where each database is
     /// listed (background).
-    ///
-    /// # Errors
-    ///
-    /// Why `downloader.ini` cannot be read, as shown to the user.
-    fn optional_databases(&self) -> super::optional_databases::Places;
-    /// Adds an optional database to `downloader.ini` (background).
+    fn optional_databases(&self) -> super::optional_databases::Listing;
+    /// Adds the database `section` at `db_url` to `downloader.ini`
+    /// (background).
     ///
     /// # Errors
     ///
     /// Why the file was left unchanged (an update runs, it cannot be
     /// read or written, the database is listed already), as shown.
-    fn add_database(&self, db: &'static CatalogDb) -> Result<(), String>;
-    /// Removes an optional database from `downloader.ini` (background).
+    fn add_database(&self, section: &str, db_url: &str) -> Result<(), String>;
+    /// Removes the database `section` from `downloader.ini` (background).
     ///
     /// # Errors
     ///
     /// Why the file was left unchanged (an update runs, it cannot be
     /// read or written, only a drop-in file lists the database), as shown.
-    fn remove_database(&self, db: &'static CatalogDb) -> Result<Removed, String>;
+    fn remove_database(&self, section: &str) -> Result<Removed, String>;
+    /// UPDATE THE LIST: Update_All's latest release (background).
+    ///
+    /// # Errors
+    ///
+    /// Why the list in use was kept.
+    fn update_catalog(&self) -> Result<CatalogUpdated, CatalogError>;
+    /// LOAD THE LIST FROM A FILE: the `update_all.pyz` at `path`
+    /// (background).
+    ///
+    /// # Errors
+    ///
+    /// Why the list in use was kept.
+    fn load_catalog(&self, path: &Path) -> Result<CatalogUpdated, CatalogError>;
+    /// The `update_all.pyz` files of the SD card and the drives
+    /// (background).
+    fn catalog_files(&self) -> Vec<FoundFile>;
+    /// The database files of the offline update folders (background).
+    fn database_files(&self) -> Vec<FoundFile>;
+    /// The `db_id` of the database file at `path` (background).
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be read, as shown.
+    fn database_id(&self, path: &Path) -> Result<String, String>;
     /// Checks the Linux update's preconditions (background).
     #[cfg(any(feature = "mister-linux-update", test))]
     fn linux_checks(&self, release: &Release) -> LinuxChecks;
@@ -279,35 +303,87 @@ impl UpdatesBackend for SystemUpdates {
         update::reboot_via_init().map_err(|e| e.to_string())
     }
 
-    fn optional_databases(&self) -> super::optional_databases::Places {
+    fn optional_databases(&self) -> super::optional_databases::Listing {
         let setup = Setup::system();
         let base = setup.roots.media_fat.to_string_lossy().into_owned();
-        let c = config::read(&setup.ini, &base).map_err(|e| e.to_string())?;
-        Ok(CATALOG
-            .iter()
-            .map(|d| ini_edit::place(&c, d.section))
-            .collect())
+        let in_use = catalog::load(&catalog::cache_path(&setup.roots));
+        let places = config::read(&setup.ini, &base)
+            .map(|c| in_use.catalog.places(&c))
+            .map_err(|e| e.to_string());
+        super::optional_databases::Listing { in_use, places }
     }
 
-    fn add_database(&self, db: &'static CatalogDb) -> Result<(), String> {
+    fn add_database(&self, section: &str, db_url: &str) -> Result<(), String> {
         let setup = Setup::system();
         let base = setup.roots.media_fat.to_string_lossy().into_owned();
         // under the run lock: not while Downloader or Update_All runs
         update::with_run_lock(&setup, || {
-            ini_edit::add_database(&setup.ini, &base, db.section, db.db_url)
+            ini_edit::add_database(&setup.ini, &base, section, db_url)
         })
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
     }
 
-    fn remove_database(&self, db: &'static CatalogDb) -> Result<Removed, String> {
+    fn remove_database(&self, section: &str) -> Result<Removed, String> {
         let setup = Setup::system();
         let base = setup.roots.media_fat.to_string_lossy().into_owned();
         update::with_run_lock(&setup, || {
-            ini_edit::remove_database(&setup.ini, &base, db.section)
+            ini_edit::remove_database(&setup.ini, &base, section)
         })
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
+    }
+
+    fn update_catalog(&self) -> Result<CatalogUpdated, CatalogError> {
+        let setup = Setup::system();
+        let base = setup.roots.media_fat.to_string_lossy().into_owned();
+        // Downloader's timeouts and proxy
+        let (timeout, proxy) = config::read(&setup.ini, &base).map_or_else(
+            |_| {
+                (
+                    config::Config::defaults(&base, setup.ini.clone()).downloader_timeout,
+                    String::new(),
+                )
+            },
+            |c| (c.downloader_timeout, c.http_proxy),
+        );
+        let fetcher = update::fetch::NetFetcher::new(timeout, &proxy)
+            .map_err(|e| CatalogError::Fetch(e.to_string()))?;
+        let sys = setup.roots.sys.clone();
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        catalog_source::update_from_network(
+            &fetcher,
+            &catalog::cache_path(&setup.roots),
+            crate::core::components::system_status::ip_address_connected(),
+            &|| {
+                update::clock::wait_until_usable(
+                    &|| update::clock::status(&sys).usable(),
+                    catalog_source::CLOCK_WAIT,
+                    &cancel,
+                )
+                .is_ok()
+            },
+            catalog_source::now(),
+            &cancel,
+        )
+    }
+
+    fn load_catalog(&self, path: &Path) -> Result<CatalogUpdated, CatalogError> {
+        let setup = Setup::system();
+        let (new, origin) = catalog_source::read_pyz(path, catalog_source::now())?;
+        catalog_source::save_new(&catalog::cache_path(&setup.roots), new, origin)
+    }
+
+    fn catalog_files(&self) -> Vec<FoundFile> {
+        catalog_source::catalog_files(&Setup::system().roots)
+    }
+
+    fn database_files(&self) -> Vec<FoundFile> {
+        catalog_source::database_files(&Setup::system().roots)
+    }
+
+    fn database_id(&self, path: &Path) -> Result<String, String> {
+        catalog_source::database_id(path)
     }
 
     #[cfg(any(feature = "mister-linux-update", test))]
@@ -892,14 +968,19 @@ fn open_local(backend: &Arc<dyn UpdatesBackend>) {
     );
 }
 
-/// A folder's row: its drive and what it holds.
-fn local_row(source: &LocalSource) -> (String, String) {
-    let drive = source.drive.rsplit('/').next().unwrap_or("");
-    let label = match source.kind {
+/// The name of a drive: SD CARD, USB DRIVE USB0...
+pub(super) fn drive_label(kind: StorageKind, drive: &str) -> String {
+    let drive = drive.rsplit('/').next().unwrap_or("");
+    match kind {
         StorageKind::Sd => tr("SD CARD").to_owned(),
         StorageKind::Usb => locale::fmt(tr("USB DRIVE {}"), &[&to_upper(drive)]),
         StorageKind::Network => locale::fmt(tr("NETWORK SHARE {}"), &[&to_upper(drive)]),
-    };
+    }
+}
+
+/// A folder's row: its drive and what it holds.
+fn local_row(source: &LocalSource) -> (String, String) {
+    let label = drive_label(source.kind, &source.drive);
     let mut what: Vec<String> = Vec::new();
     if !source.databases.is_empty() {
         what.push(to_upper(&source.databases.join(", ")));
@@ -1200,8 +1281,10 @@ mod tests {
     use super::*;
     use crate::app::guis::gui_settings::test_util::Env;
     use crate::app::guis::mister::system_screen::test_util::*;
+    use crate::app::mister::system::update::catalog::{Catalog, InUse, OWN, Other, Places};
     use crate::app::mister::system::update::importer::{InstalledDb, Report};
     use crate::app::mister::system::update::ini_edit::Place;
+    use crate::core::gui_component::ComponentRef;
 
     #[derive(Default)]
     struct FakeUpdates {
@@ -1211,32 +1294,55 @@ mod tests {
         calls: Mutex<Vec<String>>,
         checks_ok: Mutex<bool>,
         reboot_pending: Mutex<bool>,
-        /// The optional databases' places (empty: JTCORES in
-        /// `downloader.ini`, BIOS in a drop-in, the others absent).
-        places: Mutex<Vec<Place>>,
+        /// The databases of `downloader.ini` and its drop-ins (`None`:
+        /// JTCORES in `downloader.ini`, BIOS in a drop-in).
+        ini: Mutex<Option<Vec<(String, Place)>>>,
+        /// The list in use (`None`: the built-in one).
+        catalog: Mutex<Option<Catalog>>,
+        /// What UPDATE THE LIST and LOAD THE LIST FROM A FILE give (`None`:
+        /// no network); the list they install.
+        list_update: Mutex<Option<(CatalogUpdated, Catalog)>>,
+        /// The files LOAD THE LIST FROM A FILE and ADD A DATABASE find.
+        files: Mutex<Vec<FoundFile>>,
         /// What LOCAL MEDIA UPDATE finds.
         sources: Mutex<Vec<LocalSource>>,
     }
 
     impl FakeUpdates {
-        fn places(&self) -> std::sync::MutexGuard<'_, Vec<Place>> {
-            let mut places = self.places.lock().unwrap();
-            if places.is_empty() {
-                *places = CATALOG
-                    .iter()
-                    .map(|d| match d.section {
-                        "jtcores" => Place::Main,
-                        "bios_db" => Place::DropIn("/media/fat/downloader_bios_db.ini".into()),
-                        _ => Place::Absent,
-                    })
-                    .collect();
-            }
-            places
+        fn ini(&self) -> Vec<(String, Place)> {
+            self.ini.lock().unwrap().clone().unwrap_or_else(|| {
+                vec![
+                    ("jtcores".into(), Place::Main),
+                    (
+                        "bios_db".into(),
+                        Place::DropIn("/media/fat/downloader_bios_db.ini".into()),
+                    ),
+                ]
+            })
         }
 
-        fn set_place(&self, db: &CatalogDb, place: Place) {
-            let i = CATALOG.iter().position(|d| d == db).unwrap();
-            self.places()[i] = place;
+        fn set_place(&self, section: &str, place: Place) {
+            let mut ini = self.ini();
+            ini.retain(|(s, _)| !s.eq_ignore_ascii_case(section));
+            if place != Place::Absent {
+                ini.push((section.to_lowercase(), place));
+            }
+            *self.ini.lock().unwrap() = Some(ini);
+        }
+
+        fn catalog(&self) -> Catalog {
+            self.catalog
+                .lock()
+                .unwrap()
+                .clone()
+                .unwrap_or_else(Catalog::builtin)
+        }
+
+        fn place(&self, section: &str) -> Place {
+            self.ini()
+                .into_iter()
+                .find(|(s, _)| s.eq_ignore_ascii_case(section))
+                .map_or(Place::Absent, |(_, p)| p)
         }
 
         fn finish(&self, outcome: Outcome) {
@@ -1255,11 +1361,10 @@ mod tests {
                     "MiSTer Distribution".to_owned(),
                 ))
                 .chain(
-                    CATALOG
-                        .iter()
-                        .zip(self.places().iter())
-                        .filter(|(_, p)| **p == Place::Main)
-                        .map(|(d, _)| (d.id(), String::new())),
+                    self.ini()
+                        .into_iter()
+                        .filter(|(_, p)| *p == Place::Main)
+                        .map(|(id, _)| (id, String::new())),
                 )
                 .collect()),
                 reboot_pending: *self.reboot_pending.lock().unwrap(),
@@ -1277,24 +1382,96 @@ mod tests {
             self.calls.lock().unwrap().push("restart".into());
             Ok(())
         }
-        fn optional_databases(&self) -> super::super::optional_databases::Places {
-            Ok(self.places().clone())
+        fn optional_databases(&self) -> super::super::optional_databases::Listing {
+            let catalog = self.catalog();
+            let place = |d: &catalog::CatalogDb| self.place(&d.section);
+            let places = Places {
+                dbs: catalog.dbs.iter().map(place).collect(),
+                own: OWN.iter().map(place).collect(),
+                others: self
+                    .ini()
+                    .into_iter()
+                    .filter(|(id, p)| {
+                        *p == Place::Main && catalog.entry(id).is_none() && !catalog.is_managed(id)
+                    })
+                    .map(|(id, _)| Other {
+                        former: catalog.former(&id).cloned(),
+                        id,
+                    })
+                    .collect(),
+            };
+            super::super::optional_databases::Listing {
+                in_use: InUse {
+                    catalog,
+                    warning: None,
+                },
+                places: Ok(places),
+            }
         }
-        fn add_database(&self, db: &'static CatalogDb) -> Result<(), String> {
+        fn add_database(&self, section: &str, db_url: &str) -> Result<(), String> {
             self.calls
                 .lock()
                 .unwrap()
-                .push(format!("add {}", db.section));
-            self.set_place(db, Place::Main);
+                .push(format!("add {section} {db_url}"));
+            self.set_place(section, Place::Main);
             Ok(())
         }
-        fn remove_database(&self, db: &'static CatalogDb) -> Result<Removed, String> {
+        fn remove_database(&self, section: &str) -> Result<Removed, String> {
+            self.calls.lock().unwrap().push(format!("remove {section}"));
+            self.set_place(section, Place::Absent);
+            Ok(Removed::default())
+        }
+        fn update_catalog(&self) -> Result<CatalogUpdated, CatalogError> {
+            self.calls.lock().unwrap().push("update list".into());
+            let (updated, catalog) = self
+                .list_update
+                .lock()
+                .unwrap()
+                .clone()
+                .ok_or(CatalogError::NoNetwork)?;
+            *self.catalog.lock().unwrap() = Some(catalog);
+            Ok(updated)
+        }
+        fn load_catalog(&self, path: &Path) -> Result<CatalogUpdated, CatalogError> {
             self.calls
                 .lock()
                 .unwrap()
-                .push(format!("remove {}", db.section));
-            self.set_place(db, Place::Absent);
-            Ok(Removed::default())
+                .push(format!("load list {}", path.display()));
+            Err(CatalogError::Format(
+                crate::app::mister::system::update::ua_catalog::ParseError {
+                    file: "databases.py",
+                    message: "class AllDBs not found".into(),
+                },
+            ))
+        }
+        fn catalog_files(&self) -> Vec<FoundFile> {
+            self.files
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|f| f.path.ends_with("update_all.pyz"))
+                .cloned()
+                .collect()
+        }
+        fn database_files(&self) -> Vec<FoundFile> {
+            self.files
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|f| !f.path.ends_with("update_all.pyz"))
+                .cloned()
+                .collect()
+        }
+        fn database_id(&self, path: &Path) -> Result<String, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("read {}", path.display()));
+            if path.to_string_lossy().contains("mine") {
+                Ok("Me/Mine".into())
+            } else {
+                Err(format!("{}: not a database (no db_id)", path.display()))
+            }
         }
         fn linux_checks(&self, release: &Release) -> LinuxChecks {
             let ok = *self.checks_ok.lock().unwrap();
@@ -1446,16 +1623,47 @@ mod tests {
         reset();
     }
 
+    /// OPTIONAL DATABASES opened from UPDATES on `f`.
+    fn open_optional(env: &Env, f: &Arc<FakeUpdates>) -> (ComponentRef, ComponentRef) {
+        open_with("UPDATES", f.clone());
+        let gui = wait_for_menu("UPDATES");
+        select(env, &gui, "OPTIONAL DATABASES");
+        (gui, wait_for_menu("OPTIONAL DATABASES"))
+    }
+
     #[test]
     fn optional_databases_are_added_and_removed() {
         let env = Env::new();
         reset();
         let f = Arc::new(FakeUpdates::default());
-        open_with("UPDATES", f.clone());
-        let gui = wait_for_menu("UPDATES");
-        select(&env, &gui, "OPTIONAL DATABASES");
-        let list = wait_for_menu("OPTIONAL DATABASES");
-        assert_eq!(labels(&list).len(), CATALOG.len());
+        let (gui, list) = open_optional(&env, &f);
+        let builtin = Catalog::builtin();
+        let rows = labels(&list);
+        // (the menu theme of the tests hides the group headers)
+        assert_eq!(
+            rows[..5],
+            [
+                "LIST IN USE",
+                "UPDATE THE LIST",
+                "LOAD THE LIST FROM A FILE",
+                "ADD A DATABASE",
+                "JTCORES FOR MISTER"
+            ]
+        );
+        // the list's rows, Update_All's databases, MiSTerStation's two
+        assert_eq!(rows.len(), 4 + builtin.dbs.len() + OWN.len());
+        assert_eq!(
+            rows.last().unwrap(),
+            "SINDEN LIGHTGUN CAMERA DRIVER (MISTERSTATION)"
+        );
+        assert_eq!(
+            row(&list, "LIST IN USE"),
+            [
+                "LIST IN USE",
+                "UPDATE_ALL'S LIST OF 2026-12-10, BUILT INTO MISTERSTATION",
+                "BUILT IN"
+            ]
+        );
         assert_eq!(value(&list, "JTCORES FOR MISTER"), "INSTALLED");
         assert_eq!(value(&list, "BIOS DATABASE"), "INSTALLED");
         assert_eq!(
@@ -1478,17 +1686,23 @@ mod tests {
         select(&env, &list, "LLAPI FOLDER");
         press_button("YES");
         pump_until(|| value(&list, "LLAPI FOLDER") == "INSTALLED");
-        assert_eq!(*f.calls.lock().unwrap(), ["add llapi_folder"]);
+        assert_eq!(
+            *f.calls.lock().unwrap(),
+            [
+                "add llapi_folder https://raw.githubusercontent.com/MiSTer-LLAPI/LLAPI_folder_MiSTer/main/llapidb.json.zip"
+            ]
+        );
         // the update screen lists it
         pump_until(|| labels(&gui).contains(&"LLAPI_FOLDER".to_owned()));
 
-        // what a database needs is said before it is added
-        select(&env, &list, "DUAL RAM CONSOLE CORES (THEJESUSFISH)");
-        assert!(
-            top_message()
-                .unwrap()
-                .starts_with("ONLY FOR A MISTER WITH TWO SDRAM MODULES.\n")
-        );
+        // what a database needs is said before it is added (Update_All's
+        // confirmation)
+        select(&env, &list, "DIABLO MISTER");
+        let text = top_message().unwrap();
+        assert!(text.contains("DIABDAT.MPQ"), "{text}");
+        assert!(text.ends_with(
+            "\nADD DIABLO MISTER TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+        ));
         press_button("NO");
 
         // remove: asked first, files kept
@@ -1513,7 +1727,267 @@ mod tests {
         select(&env, &list, "LLAPI FOLDER");
         assert!(top_message().unwrap().contains("AN UPDATE IS RUNNING"));
         press_button("OK");
+        select(&env, &list, "ADD A DATABASE");
+        assert!(top_message().unwrap().contains("AN UPDATE IS RUNNING"));
+        press_button("OK");
         assert_eq!(f.calls.lock().unwrap().len(), 2);
+        reset();
+    }
+
+    #[test]
+    fn databases_out_of_the_list_stay_removable() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        *f.ini.lock().unwrap() = Some(vec![
+            ("dinierto/mister-gba-borders".into(), Place::Main),
+            ("atrac17/coin-op_collection".into(), Place::Main),
+            ("update_all_mister".into(), Place::Main),
+            ("me/mine".into(), Place::Main),
+            (
+                "other/drop-in".into(),
+                Place::DropIn("/media/fat/downloader/x.ini".into()),
+            ),
+        ]);
+        let (_gui, list) = open_optional(&env, &f);
+        let rows = labels(&list);
+        // after MiSTerStation's, in downloader.ini's order; Update_All's own
+        // and a drop-in's not
+        assert_eq!(
+            rows[rows.len() - 3..],
+            [
+                "DINIERTO GBA BORDERS",
+                "ATRAC17/COIN-OP_COLLECTION",
+                "ME/MINE"
+            ]
+        );
+        assert_eq!(
+            row(&list, "DINIERTO GBA BORDERS"),
+            [
+                "DINIERTO GBA BORDERS",
+                "NO LONGER IN UPDATE_ALL'S LIST",
+                "INSTALLED"
+            ]
+        );
+        assert_eq!(
+            row(&list, "ATRAC17/COIN-OP_COLLECTION")[1],
+            "NO LONGER IN UPDATE_ALL'S LIST: REPLACED BY COIN-OP COLLECTION"
+        );
+        assert_eq!(row(&list, "ME/MINE")[1], "ADDED BY YOU");
+        select(&env, &list, "DINIERTO GBA BORDERS");
+        assert!(
+            top_message()
+                .unwrap()
+                .starts_with("REMOVE DINIERTO GBA BORDERS FROM DOWNLOADER.INI?")
+        );
+        press_button("REMOVE");
+        pump_until(|| !labels(&list).contains(&"DINIERTO GBA BORDERS".to_owned()));
+        assert_eq!(
+            *f.calls.lock().unwrap(),
+            ["remove dinierto/mister-gba-borders"]
+        );
+        reset();
+    }
+
+    #[test]
+    fn the_list_is_updated_only_when_asked() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        let (_gui, list) = open_optional(&env, &f);
+        assert!(f.calls.lock().unwrap().is_empty());
+        // no network: said, the list kept
+        select(&env, &list, "UPDATE THE LIST");
+        pump_until(|| top_message().is_some());
+        assert!(
+            top_message().unwrap().starts_with("NO NETWORK:"),
+            "{:?}",
+            top_message()
+        );
+        press_button("OK");
+        assert_eq!(value(&list, "LIST IN USE"), "BUILT IN");
+
+        // a release without LLAPI
+        let mut catalog = Catalog::builtin();
+        let llapi = catalog
+            .dbs
+            .iter()
+            .position(|d| d.section == "llapi_folder")
+            .unwrap();
+        catalog.dbs.remove(llapi);
+        catalog.origin = catalog::Origin::Release {
+            tag: "UpdateAll_2027-01-02_03.04.05".into(),
+            published: None,
+            at: None,
+        };
+        let updated = CatalogUpdated {
+            origin: catalog.origin.clone(),
+            count: catalog.dbs.len(),
+            added: Vec::new(),
+            removed: vec!["LLAPI Folder".into()],
+        };
+        *f.list_update.lock().unwrap() = Some((updated, catalog.clone()));
+        select(&env, &list, "UPDATE THE LIST");
+        pump_until(|| top_message().is_some());
+        assert_eq!(
+            top_message().unwrap(),
+            format!(
+                "THE LIST HAS {} DATABASES.\nNO LONGER IN IT: LLAPI FOLDER",
+                catalog.dbs.len()
+            )
+        );
+        press_button("OK");
+        pump_until(|| value(&list, "LIST IN USE") == "UPDATE_ALL");
+        assert_eq!(
+            row(&list, "LIST IN USE")[1],
+            "UPDATE_ALL'S LIST OF 2027-01-02"
+        );
+        assert!(!labels(&list).contains(&"LLAPI FOLDER".to_owned()));
+        assert_eq!(*f.calls.lock().unwrap(), ["update list", "update list"]);
+        reset();
+    }
+
+    #[test]
+    fn the_list_is_loaded_from_a_file_found() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        let (_gui, list) = open_optional(&env, &f);
+        select(&env, &list, "LOAD THE LIST FROM A FILE");
+        pump_until(|| top_message().is_some());
+        assert!(
+            top_message()
+                .unwrap()
+                .starts_with("NO UPDATE_ALL.PYZ FOUND.")
+        );
+        press_button("OK");
+        *f.files.lock().unwrap() = vec![FoundFile {
+            path: "/media/usb0/misterstation-offline-update/update_all.pyz".into(),
+            drive: "/media/usb0".into(),
+            kind: StorageKind::Usb,
+        }];
+        select(&env, &list, "LOAD THE LIST FROM A FILE");
+        let picker = wait_for_menu("LOAD THE LIST FROM A FILE");
+        let label = "/MEDIA/USB0/MISTERSTATION-OFFLINE-UPDATE/UPDATE_ALL.PYZ ON USB DRIVE USB0";
+        assert_eq!(labels(&picker), [label]);
+        select(&env, &picker, label);
+        pump_until(|| top_message().is_some());
+        // a file this MiSTerStation cannot read: the list kept
+        assert_eq!(
+            top_message().unwrap(),
+            "UPDATE_ALL'S LIST HAS CHANGED IN A WAY THIS MISTERSTATION CANNOT READ: THE LIST IN USE IS KEPT.\nDATABASES.PY: CLASS ALLDBS NOT FOUND"
+        );
+        press_button("OK");
+        assert_eq!(
+            *f.calls.lock().unwrap(),
+            ["load list /media/usb0/misterstation-offline-update/update_all.pyz"]
+        );
+        reset();
+    }
+
+    #[test]
+    fn a_database_of_the_user_s_own_is_added() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        *f.files.lock().unwrap() = vec![
+            FoundFile {
+                path: "/media/usb0/misterstation-offline-update/mine.json".into(),
+                drive: "/media/usb0".into(),
+                kind: StorageKind::Usb,
+            },
+            FoundFile {
+                path: "/media/fat/misterstation-offline-update/bad.json.zip".into(),
+                drive: "/media/fat".into(),
+                kind: StorageKind::Sd,
+            },
+        ];
+        let (_gui, list) = open_optional(&env, &f);
+        // from a file: its id read
+        select(&env, &list, "ADD A DATABASE");
+        let picker = wait_for_menu("ADD A DATABASE");
+        assert_eq!(
+            labels(&picker),
+            [
+                "ENTER ITS URL",
+                "MINE.JSON ON USB DRIVE USB0",
+                "BAD.JSON.ZIP ON SD CARD"
+            ]
+        );
+        select(&env, &picker, "BAD.JSON.ZIP ON SD CARD");
+        pump_until(|| top_message().is_some());
+        assert!(
+            top_message()
+                .unwrap()
+                .starts_with("THIS DATABASE CANNOT BE ADDED:\n/MEDIA/FAT/"),
+            "{:?}",
+            top_message()
+        );
+        press_button("OK");
+        select(&env, &list, "ADD A DATABASE");
+        let picker = wait_for_menu("ADD A DATABASE");
+        select(&env, &picker, "MINE.JSON ON USB DRIVE USB0");
+        pump_until(|| top_message().is_some());
+        assert_eq!(
+            top_message().unwrap(),
+            "ADD ME/MINE TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+        );
+        press_button("YES");
+        pump_until(|| labels(&list).contains(&"ME/MINE".to_owned()));
+        assert_eq!(row(&list, "ME/MINE")[1..], ["ADDED BY YOU", "INSTALLED"]);
+        assert_eq!(
+            f.calls.lock().unwrap()[2],
+            "add Me/Mine /media/usb0/misterstation-offline-update/mine.json"
+        );
+        // (the update screen below is loaded again)
+        let list = wait_for_menu("OPTIONAL DATABASES");
+
+        // by URL, then its id (checked as Downloader would)
+        type_each(&["https://example.org/db.json.zip", "bad id"]);
+        select(&env, &list, "ADD A DATABASE");
+        let picker = wait_for_menu("ADD A DATABASE");
+        select(&env, &picker, "ENTER ITS URL");
+        assert!(
+            top_message()
+                .unwrap()
+                .starts_with("THIS DATABASE CANNOT BE ADDED:\n'BAD ID' CANNOT BE A DATABASE ID"),
+            "{:?}",
+            top_message()
+        );
+        press_button("OK");
+        type_each(&["https://example.org/db.json.zip", " Some/DB "]);
+        select(&env, &list, "ADD A DATABASE");
+        let picker = wait_for_menu("ADD A DATABASE");
+        select(&env, &picker, "ENTER ITS URL");
+        assert_eq!(
+            top_message().unwrap(),
+            "ADD SOME/DB TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+        );
+        press_button("YES");
+        pump_until(|| labels(&list).contains(&"SOME/DB".to_owned()));
+        assert_eq!(
+            f.calls.lock().unwrap().last().unwrap(),
+            "add Some/DB https://example.org/db.json.zip"
+        );
+        let list = wait_for_menu("OPTIONAL DATABASES");
+        // a path typed: the file's id
+        type_each(&["file:///media/usb0/mine.json"]);
+        select(&env, &list, "ADD A DATABASE");
+        let picker = wait_for_menu("ADD A DATABASE");
+        select(&env, &picker, "ENTER ITS URL");
+        pump_until(|| top_message().is_some());
+        assert!(
+            top_message()
+                .unwrap()
+                .starts_with("ADD ME/MINE TO DOWNLOADER.INI?")
+        );
+        press_button("NO");
+        assert!(
+            f.calls
+                .lock()
+                .unwrap()
+                .contains(&"read /media/usb0/mine.json".to_owned())
+        );
         reset();
     }
 

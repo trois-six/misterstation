@@ -2,7 +2,7 @@
 //! `tests/fixtures/mister-system/update/downloader_ini`.
 
 use super::*;
-use crate::app::mister::system::update::catalog::CATALOG;
+use crate::app::mister::system::update::catalog::{Catalog, OWN};
 
 const BASE: &str = "/media/fat";
 
@@ -298,7 +298,9 @@ fn keeps_bytes_that_are_not_utf8() {
 #[test]
 fn every_catalog_database_parses_back() {
     let (_t, ini) = card(Some(&fixture("downloader.ini")));
-    for d in CATALOG {
+    let builtin = Catalog::builtin();
+    let all: Vec<_> = builtin.dbs.iter().chain(OWN).collect();
+    for d in &all {
         if config::read(&ini, BASE)
             .unwrap()
             .database(&d.id())
@@ -306,14 +308,83 @@ fn every_catalog_database_parses_back() {
         {
             continue;
         }
-        add_database(&ini, BASE, d.section, d.db_url).unwrap();
+        add_database(&ini, BASE, &d.section, &d.db_url).unwrap();
         let c = config::read(&ini, BASE).unwrap();
         assert_eq!(c.database(&d.id()).unwrap().db_url, d.db_url);
-        assert_eq!(place(&c, d.section), Place::Main);
+        assert_eq!(place(&c, &d.section), Place::Main);
     }
-    assert_eq!(ids(&ini).len(), CATALOG.len() + 1);
-    for d in CATALOG {
-        remove_database(&ini, BASE, d.section).unwrap();
+    assert_eq!(ids(&ini).len(), all.len() + 1);
+    for d in &all {
+        remove_database(&ini, BASE, &d.section).unwrap();
     }
     assert_eq!(ids(&ini), ["distribution_mister"]);
+}
+
+#[test]
+fn custom_databases_are_checked_like_downloader() {
+    let ok = |id: &str, url: &str| custom_database(id, url).unwrap();
+    assert_eq!(
+        ok(" My/DB ", " https://example.org/db.json.zip "),
+        (
+            "My/DB".to_owned(),
+            "https://example.org/db.json.zip".to_owned()
+        )
+    );
+    // a LAN server is the user's choice (Downloader's db_url)
+    assert_eq!(
+        ok("a", "http://192.168.1.2/a.JSON").1,
+        "http://192.168.1.2/a.JSON"
+    );
+    // a local file: Downloader reads a path, not a file:// URL
+    assert_eq!(ok("a", "file:///media/usb0/a.json").1, "/media/usb0/a.json");
+    assert_eq!(ok("a", "/media/fat/a.zip").1, "/media/fat/a.zip");
+    for (id, url) in [
+        ("", "https://x/a.json"),
+        ("a b", "https://x/a.json"),
+        ("[a]", "https://x/a.json"),
+        ("a;b", "https://x/a.json"),
+        ("MiSTer", "https://x/a.json"),
+        ("distribution_MiSTer", "https://x/a.json"),
+        ("DEFAULT", "https://x/a.json"),
+        ("a", ""),
+        ("a", "https://x/a.txt"),
+        ("a", "https://x/a.json?raw=1"),
+        ("a", "https:///a.json"),
+        ("a", "ftp://x/a.json"),
+        ("a", "https://x/a b.json"),
+        ("a", "relative/a.json"),
+        ("a", "file://relative/a.json"),
+        ("a", "/media/fat/a\n.json"),
+    ] {
+        assert!(custom_database(id, url).is_err(), "{id:?} {url:?}");
+    }
+}
+
+#[test]
+fn a_custom_database_is_added_and_removed() {
+    let (_t, ini) = card(Some(&fixture("downloader.ini")));
+    let (id, url) = custom_database("my/db", "file:///media/usb0/x/db.json").unwrap();
+    add_database(&ini, BASE, &id, &url).unwrap();
+    let text = String::from_utf8(std::fs::read(&ini).unwrap()).unwrap();
+    assert!(
+        text.ends_with("\n[my/db]\ndb_url = /media/usb0/x/db.json\n"),
+        "{text}"
+    );
+    assert_eq!(
+        config::read(&ini, BASE)
+            .unwrap()
+            .database("my/db")
+            .unwrap()
+            .db_url,
+        "/media/usb0/x/db.json"
+    );
+    // listed: refused a second time, in any case
+    assert!(matches!(
+        add_database(&ini, BASE, "MY/DB", &url),
+        Err(EditError::AlreadyListed(_))
+    ));
+    remove_database(&ini, BASE, "My/Db").unwrap();
+    let mut expected = fixture("downloader.ini");
+    expected.push(b'\n');
+    assert_eq!(std::fs::read(&ini).unwrap(), expected);
 }

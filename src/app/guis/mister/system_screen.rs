@@ -337,19 +337,24 @@ pub(crate) mod test_util {
     use crate::core::guis::gui_msg_box::GuiMsgBox;
     use crate::core::window;
 
-    /// The text the next editor returns, and the editors opened.
-    type Typed = (Option<String>, Vec<(String, String)>);
+    /// The texts the next editors return, and the editors opened.
+    type Typed = (std::collections::VecDeque<String>, Vec<(String, String)>);
 
     thread_local! {
-        /// The text the next editor returns, and the editors opened
+        /// The texts the next editors return, and the editors opened
         /// (title, initial value).
         static TYPED: RefCell<Typed> =
-            const { RefCell::new((None, Vec::new())) };
+            const { RefCell::new((std::collections::VecDeque::new(), Vec::new())) };
     }
 
     /// Makes the next text editor return `text` at once.
     pub fn type_next(text: &str) {
-        TYPED.with(|t| t.borrow_mut().0 = Some(text.to_owned()));
+        type_each(&[text]);
+    }
+
+    /// Makes the next text editors return `texts` at once, in order.
+    pub fn type_each(texts: &[&str]) {
+        TYPED.with(|t| t.borrow_mut().0 = texts.iter().map(|s| (*s).to_owned()).collect());
     }
 
     /// The editors opened so far: (title, initial value).
@@ -362,7 +367,7 @@ pub(crate) mod test_util {
         TYPED.with(|t| {
             let mut t = t.borrow_mut();
             t.1.push((title.to_owned(), initial.to_owned()));
-            t.0.take()
+            t.0.pop_front()
         })
     }
 

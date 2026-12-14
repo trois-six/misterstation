@@ -4,8 +4,10 @@
 //! "Updates"; study, "Updates", waves 6 and 7).
 //!
 //! * [`config`]: `downloader.ini` and its drop-ins; [`catalog`]: the
-//!   optional databases OPTIONAL DATABASES offers; [`ini_edit`]: their
-//!   sections added to and removed from `downloader.ini`.
+//!   list of optional databases OPTIONAL DATABASES offers, read from
+//!   Update_All's sources by [`ua_catalog`] and updated by
+//!   [`catalog_source`] when the user asks; [`ini_edit`]: their sections
+//!   added to and removed from `downloader.ini`.
 //! * [`db`]: a database (`db.json`/`db.json.zip`), validated.
 //! * [`filter`]: download filters.
 //! * [`paths`]: where entries go (SD card, system folder, external drives).
@@ -35,6 +37,7 @@
 
 pub mod auto_check;
 pub mod catalog;
+pub mod catalog_source;
 pub mod check;
 pub mod clock;
 pub mod config;
@@ -52,6 +55,7 @@ pub mod release;
 pub mod sinden_driver;
 pub mod space;
 pub mod store;
+pub mod ua_catalog;
 
 #[cfg(all(test, feature = "perf-stats"))]
 mod mem_tests;

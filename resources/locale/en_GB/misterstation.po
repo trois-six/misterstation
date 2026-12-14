@@ -2698,14 +2698,14 @@ msgstr "SOUTH WEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "CUSTOM .PNG IMAGE PATH"
 
-msgid "IP ADDRESS"
-msgstr "IP ADDRESS"
-
 msgid "CONNECTED"
 msgstr "CONNECTED"
 
 msgid "NOT CONNECTED"
 msgstr "NOT CONNECTED"
+
+msgid "IP ADDRESS"
+msgstr "IP ADDRESS"
 
 msgid "INTERNET STATUS"
 msgstr "INTERNET STATUS"

@@ -1797,14 +1797,14 @@ msgstr "רזולוציה פנימית"
 msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
 msgstr "מתיחת BEZEL  (למסכים רחבים או 4K)"
 
-msgid "IP ADDRESS"
-msgstr "כתובת IP"
-
 msgid "CONNECTED"
 msgstr "מחובר"
 
 msgid "NOT CONNECTED"
 msgstr "לא מחובר"
+
+msgid "IP ADDRESS"
+msgstr "כתובת IP"
 
 msgid "INTERNET STATUS"
 msgstr "מצב אינטרנט"

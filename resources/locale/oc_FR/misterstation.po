@@ -1152,14 +1152,14 @@ msgstr "DECORACIONS"
 msgid "COLORIZATION"
 msgstr "COLORIZACION"
 
-msgid "IP ADDRESS"
-msgstr "ADREÇA IP"
-
 msgid "CONNECTED"
 msgstr "CONNECTAT"
 
 msgid "NOT CONNECTED"
 msgstr "PAS CONNECTAT"
+
+msgid "IP ADDRESS"
+msgstr "ADREÇA IP"
 
 msgid "HOSTNAME"
 msgstr "NOM D’ÒSTE"

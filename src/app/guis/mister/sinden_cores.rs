@@ -28,7 +28,7 @@ use super::optional_databases;
 use super::system_screen;
 use super::updates::{self, SystemUpdates, UpdatesBackend};
 use crate::app::guis::gui_loading::run_in_background;
-use crate::app::mister::system::update::catalog::{CATALOG, SINDEN_CORES};
+use crate::app::mister::system::update::catalog::SINDEN_CORES;
 use crate::app::mister::system::update::ini_edit::Place;
 use crate::core::locale::{self, tr};
 use crate::core::settings;
@@ -57,13 +57,7 @@ pub fn on_sinden_added_with(backend: Arc<dyn UpdatesBackend>) {
     }
     let ui = window::ui_thread();
     run_in_background(move || {
-        let place = backend.optional_databases().map(|places| {
-            CATALOG
-                .iter()
-                .zip(places)
-                .find(|(d, _)| **d == SINDEN_CORES)
-                .map_or(Place::Absent, |(_, p)| p)
-        });
+        let place = backend.optional_databases().place_of(&SINDEN_CORES.section);
         ui.post(move || offer(&backend, place));
     });
 }
@@ -87,7 +81,7 @@ fn offer(backend: &Arc<dyn UpdatesBackend>, place: Result<Place, String>) {
     if place != Place::Absent {
         return;
     }
-    let title = to_upper(SINDEN_CORES.title);
+    let title = to_upper(&SINDEN_CORES.title);
     let text = locale::fmt(
         tr(
             "A SINDEN LIGHT GUN IS CONNECTED. ADD {} TO DOWNLOADER.INI? THE NEXT UPDATE INSTALLS THE OFFICIAL CORES REBUILT WITH THE SINDEN BORDER, WHICH LIGHT GUN GAMES THEN USE WHILE THE GUN IS PLUGGED IN.",
@@ -106,7 +100,7 @@ fn offer(backend: &Arc<dyn UpdatesBackend>, place: Result<Place, String>) {
         let title = title.clone();
         system_screen::busy(
             tr("SAVING..."),
-            move || backend.add_database(&SINDEN_CORES),
+            move || backend.add_database(&SINDEN_CORES.section, &SINDEN_CORES.db_url),
             move |r| optional_databases::added(&title, r),
         );
     });
@@ -118,11 +112,14 @@ mod tests {
 
     use super::*;
     use crate::app::guis::gui_settings::test_util::Env;
-    use crate::app::guis::mister::optional_databases::Places;
+    use crate::app::guis::mister::optional_databases::Listing;
     use crate::app::guis::mister::system_screen::test_util::*;
     use crate::app::guis::mister::updates::{JobDone, LinuxChecks, LinuxDone, Overview};
     use crate::app::mister::system::update::Job;
-    use crate::app::mister::system::update::catalog::CatalogDb;
+    use crate::app::mister::system::update::catalog::{Catalog, InUse, OWN, Places};
+    use crate::app::mister::system::update::catalog_source::{
+        CatalogError, CatalogUpdated, FoundFile,
+    };
     use crate::app::mister::system::update::ini_edit::Removed;
     use crate::app::mister::system::update::linux::Release;
 
@@ -155,29 +152,52 @@ mod tests {
         fn restart(&self) -> Result<(), String> {
             unreachable!()
         }
-        fn optional_databases(&self) -> Places {
+        fn optional_databases(&self) -> Listing {
             self.calls.lock().unwrap().push("read".into());
-            let place = self.place.lock().unwrap().clone()?;
-            Ok(CATALOG
-                .iter()
-                .map(|d| {
-                    if *d == SINDEN_CORES {
-                        place.clone()
-                    } else {
-                        Place::Absent
-                    }
-                })
-                .collect())
+            let in_use = InUse {
+                catalog: Catalog::builtin(),
+                warning: None,
+            };
+            let places = self.place.lock().unwrap().clone().map(|place| Places {
+                dbs: vec![Place::Absent; in_use.catalog.dbs.len()],
+                own: OWN
+                    .iter()
+                    .map(|d| {
+                        if *d == SINDEN_CORES {
+                            place.clone()
+                        } else {
+                            Place::Absent
+                        }
+                    })
+                    .collect(),
+                others: Vec::new(),
+            });
+            Listing { in_use, places }
         }
-        fn add_database(&self, db: &'static CatalogDb) -> Result<(), String> {
+        fn add_database(&self, section: &str, db_url: &str) -> Result<(), String> {
             self.calls
                 .lock()
                 .unwrap()
-                .push(format!("add {} {}", db.section, db.db_url));
+                .push(format!("add {section} {db_url}"));
             *self.place.lock().unwrap() = Ok(Place::Main);
             Ok(())
         }
-        fn remove_database(&self, _: &'static CatalogDb) -> Result<Removed, String> {
+        fn remove_database(&self, _: &str) -> Result<Removed, String> {
+            unreachable!()
+        }
+        fn update_catalog(&self) -> Result<CatalogUpdated, CatalogError> {
+            unreachable!()
+        }
+        fn load_catalog(&self, _: &std::path::Path) -> Result<CatalogUpdated, CatalogError> {
+            unreachable!()
+        }
+        fn catalog_files(&self) -> Vec<FoundFile> {
+            unreachable!()
+        }
+        fn database_files(&self) -> Vec<FoundFile> {
+            unreachable!()
+        }
+        fn database_id(&self, _: &std::path::Path) -> Result<String, String> {
             unreachable!()
         }
         fn linux_checks(&self, _: &Release) -> LinuxChecks {

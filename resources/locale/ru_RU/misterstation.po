@@ -3542,14 +3542,14 @@ msgstr "СНИЗУ СЛЕВА"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ПУТЬ К ПОЛЬЗ. ИЗОБРАЖЕНИЮ .PNG"
 
-msgid "IP ADDRESS"
-msgstr "IP АДРЕС"
-
 msgid "CONNECTED"
 msgstr "ПОДКЛЮЧЕНО"
 
 msgid "NOT CONNECTED"
 msgstr "НЕ ПОДКЛЮЧЕНО"
+
+msgid "IP ADDRESS"
+msgstr "IP АДРЕС"
 
 msgid "INTERNET STATUS"
 msgstr "СТАТУС СЕТИ"
@@ -5403,18 +5403,6 @@ msgstr ""
 "НЕ УДАЛОСЬ ВОССТАНОВИТЬ ПРЕДЫДУЩИЕ НАСТРОЙКИ СЕТИ:\n"
 "{}"
 
-msgid "OPTIONAL DATABASES"
-msgstr "ДОПОЛНИТЕЛЬНЫЕ БАЗЫ ДАННЫХ"
-
-msgid "CORES"
-msgstr "ЯДРА"
-
-msgid "BIOS AND ROMS"
-msgstr "BIOS И ROM"
-
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
-
 msgid "NOT INSTALLED"
 msgstr "НЕ УСТАНОВЛЕНО"
 
@@ -5422,11 +5410,11 @@ msgstr "НЕ УСТАНОВЛЕНО"
 msgid "INSTALLED"
 msgstr "Установлено"
 
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "ИДЁТ ОБНОВЛЕНИЕ: ПОВТОРИТЕ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
-
-msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
-msgstr "ДОБАВИТЬ {} В DOWNLOADER.INI? ЕЁ ФАЙЛЫ УСТАНОВИТ ЗАПУСК ОБНОВЛЕНИЯ."
 
 msgid ""
 "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
@@ -5435,6 +5423,13 @@ msgstr ""
 
 msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
 msgstr "{} УКАЗАНА В {}, А НЕ В DOWNLOADER.INI: ЗДЕСЬ ЕЁ НЕЛЬЗЯ УДАЛИТЬ."
+
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "ДОБАВИТЬ {} В DOWNLOADER.INI? ЕЁ ФАЙЛЫ УСТАНОВИТ ЗАПУСК ОБНОВЛЕНИЯ."
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Загрузка..."
 
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
@@ -5859,10 +5854,6 @@ msgstr ""
 "НЕ УДАЛОСЬ РАЗМОНТИРОВАТЬ СЕТЕВЫЕ ПАПКИ:\n"
 "{}"
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Загрузка..."
-
 msgid "UP TO DATE"
 msgstr "АКТУАЛЬНО"
 
@@ -5907,6 +5898,9 @@ msgstr "БАЗЫ ДАННЫХ"
 
 msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
 msgstr "ДОБАВИТЬ ИЛИ УДАЛИТЬ ДОПОЛНИТЕЛЬНЫЕ БАЗЫ ДАННЫХ СООБЩЕСТВА MISTER"
+
+msgid "OPTIONAL DATABASES"
+msgstr "ДОПОЛНИТЕЛЬНЫЕ БАЗЫ ДАННЫХ"
 
 msgid "{} TO {}"
 msgstr "С {} НА {}"

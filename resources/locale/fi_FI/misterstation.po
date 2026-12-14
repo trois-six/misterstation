@@ -2103,14 +2103,14 @@ msgstr "JÄRJESTELMÄN OHJAIMET"
 msgid "CUSTOM .PNG IMAGE"
 msgstr "MUKAUTETTU .PNG KUVA"
 
-msgid "IP ADDRESS"
-msgstr "IP-OSOITE"
-
 msgid "CONNECTED"
 msgstr "YHDISTETTY"
 
 msgid "NOT CONNECTED"
 msgstr "EI YHDISTETTY"
+
+msgid "IP ADDRESS"
+msgstr "IP-OSOITE"
 
 msgid "INTERNET STATUS"
 msgstr "INTERNET-YHTEYDEN TILA"

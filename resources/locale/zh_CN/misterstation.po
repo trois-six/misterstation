@@ -3528,14 +3528,14 @@ msgstr "左下"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "自定义.png图片路径"
 
-msgid "IP ADDRESS"
-msgstr "IP地址"
-
 msgid "CONNECTED"
 msgstr "已连接"
 
 msgid "NOT CONNECTED"
 msgstr "未连接"
+
+msgid "IP ADDRESS"
+msgstr "IP地址"
 
 msgid "INTERNET STATUS"
 msgstr "网络状态"
@@ -5377,18 +5377,6 @@ msgstr ""
 "无法恢复之前的网络设置：\n"
 "{}"
 
-msgid "OPTIONAL DATABASES"
-msgstr "可选数据库"
-
-msgid "CORES"
-msgstr "核心"
-
-msgid "BIOS AND ROMS"
-msgstr "BIOS 和 ROM"
-
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
-
 msgid "NOT INSTALLED"
 msgstr "未安装"
 
@@ -5396,11 +5384,11 @@ msgstr "未安装"
 msgid "INSTALLED"
 msgstr "已安装"
 
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "正在进行更新：请在其结束后重试。"
-
-msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
-msgstr "将 {} 添加到 DOWNLOADER.INI？之后“开始更新”会安装其文件。"
 
 msgid ""
 "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
@@ -5408,6 +5396,13 @@ msgstr "从 DOWNLOADER.INI 移除 {}？其文件保留在存储卡上，更新�
 
 msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
 msgstr "{} 列在 {} 中，而不在 DOWNLOADER.INI 中：无法在此移除。"
+
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "将 {} 添加到 DOWNLOADER.INI？之后“开始更新”会安装其文件。"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "载入中..."
 
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
@@ -5828,10 +5823,6 @@ msgstr ""
 "无法取消挂载网络共享：\n"
 "{}"
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "载入中..."
-
 msgid "UP TO DATE"
 msgstr "已是最新"
 
@@ -5876,6 +5867,9 @@ msgstr "数据库"
 
 msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
 msgstr "添加或移除 MISTER 社区的可选数据库"
+
+msgid "OPTIONAL DATABASES"
+msgstr "可选数据库"
 
 msgid "{} TO {}"
 msgstr "{} 至 {}"

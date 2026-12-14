@@ -2778,14 +2778,14 @@ msgstr "JIHOZÁPAD"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "VLASTNÍ CESTA K OBRÁZKU .PNG"
 
-msgid "IP ADDRESS"
-msgstr "IP ADRESA"
-
 msgid "CONNECTED"
 msgstr "PŘIPOJEN"
 
 msgid "NOT CONNECTED"
 msgstr "NEPŘIPOJEN"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESA"
 
 msgid "INTERNET STATUS"
 msgstr "STAV INTERNETU"

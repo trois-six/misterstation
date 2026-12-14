@@ -3524,14 +3524,14 @@ msgstr "↙"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "커스텀 .PNG 이미지 경로"
 
-msgid "IP ADDRESS"
-msgstr "IP 주소"
-
 msgid "CONNECTED"
 msgstr "연결됨"
 
 msgid "NOT CONNECTED"
 msgstr "연결되지 않음"
+
+msgid "IP ADDRESS"
+msgstr "IP 주소"
 
 msgid "INTERNET STATUS"
 msgstr "인터넷 상태"
@@ -5373,18 +5373,6 @@ msgstr ""
 "이전 네트워크 설정을 복원할 수 없음:\n"
 "{}"
 
-msgid "OPTIONAL DATABASES"
-msgstr "선택 데이터베이스"
-
-msgid "CORES"
-msgstr "코어"
-
-msgid "BIOS AND ROMS"
-msgstr "BIOS 및 ROM"
-
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
-
 msgid "NOT INSTALLED"
 msgstr "설치되지 않음"
 
@@ -5392,11 +5380,11 @@ msgstr "설치되지 않음"
 msgid "INSTALLED"
 msgstr "설치됨"
 
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "업데이트가 진행 중입니다: 끝난 후 다시 시도하세요."
-
-msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
-msgstr "{}을(를) DOWNLOADER.INI에 추가할까요? 파일은 업데이트 시작으로 설치됩니다."
 
 msgid ""
 "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
@@ -5404,6 +5392,13 @@ msgstr "{}을(를) DOWNLOADER.INI에서 제거할까요? 파일은 카드에 남
 
 msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
 msgstr "{}은(는) DOWNLOADER.INI가 아닌 {}에 있습니다: 여기서 제거할 수 없습니다."
+
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "{}을(를) DOWNLOADER.INI에 추가할까요? 파일은 업데이트 시작으로 설치됩니다."
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "불러오는 중..."
 
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
@@ -5825,10 +5820,6 @@ msgstr ""
 "네트워크 공유의 마운트를 해제할 수 없음:\n"
 "{}"
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "불러오는 중..."
-
 msgid "UP TO DATE"
 msgstr "최신 상태"
 
@@ -5873,6 +5864,9 @@ msgstr "데이터베이스"
 
 msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
 msgstr "MISTER 커뮤니티의 선택 데이터베이스 추가 또는 제거"
+
+msgid "OPTIONAL DATABASES"
+msgstr "선택 데이터베이스"
 
 msgid "{} TO {}"
 msgstr "{}에서 {}(으)로"

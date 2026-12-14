@@ -3530,14 +3530,14 @@ msgstr "左下"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "カスタムイメージ(png)のパス"
 
-msgid "IP ADDRESS"
-msgstr "IP アドレス"
-
 msgid "CONNECTED"
 msgstr "接続中"
 
 msgid "NOT CONNECTED"
 msgstr "未接続"
+
+msgid "IP ADDRESS"
+msgstr "IP アドレス"
 
 msgid "INTERNET STATUS"
 msgstr "接続状態"
@@ -5390,18 +5390,6 @@ msgstr ""
 "以前のネットワーク設定に戻せませんでした:\n"
 "{}"
 
-msgid "OPTIONAL DATABASES"
-msgstr "オプションのデータベース"
-
-msgid "CORES"
-msgstr "コア"
-
-msgid "BIOS AND ROMS"
-msgstr "BIOSとROM"
-
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
-
 msgid "NOT INSTALLED"
 msgstr "未インストール"
 
@@ -5409,11 +5397,11 @@ msgstr "未インストール"
 msgid "INSTALLED"
 msgstr "インストール済"
 
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "更新を実行中です: 終了後にもう一度お試しください。"
-
-msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
-msgstr "{}をDOWNLOADER.INIに追加しますか？ファイルは「更新 開始」でインストールされます。"
 
 msgid ""
 "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
@@ -5421,6 +5409,13 @@ msgstr "{}をDOWNLOADER.INIから削除しますか？ファイルはカード�
 
 msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
 msgstr "{}は{}に記載されており、DOWNLOADER.INIにはありません：ここでは削除できません。"
+
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr "{}をDOWNLOADER.INIに追加しますか？ファイルは「更新 開始」でインストールされます。"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "読み込み中…"
 
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
@@ -5841,10 +5836,6 @@ msgstr ""
 "ネットワーク共有をアンマウントできませんでした:\n"
 "{}"
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "読み込み中…"
-
 msgid "UP TO DATE"
 msgstr "最新"
 
@@ -5889,6 +5880,9 @@ msgstr "データベース"
 
 msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
 msgstr "MISTERコミュニティのオプションのデータベースを追加・削除"
+
+msgid "OPTIONAL DATABASES"
+msgstr "オプションのデータベース"
 
 msgid "{} TO {}"
 msgstr "{} から {} へ"

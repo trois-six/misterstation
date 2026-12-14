@@ -3263,14 +3263,6 @@ msgid "OPTIONAL DATABASES"
 msgstr "オプションのデータベース"
 
 # machine translation, to review
-msgid "CORES"
-msgstr "コア"
-
-# machine translation, to review
-msgid "BIOS AND ROMS"
-msgstr "BIOSとROM"
-
-# machine translation, to review
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "{}をDOWNLOADER.INIに追加しますか？ファイルは「更新 開始」でインストールされます。"
 

@@ -3151,14 +3151,14 @@ msgstr "جنوب غرب"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "مسار صورة PNG مخصص"
 
-msgid "IP ADDRESS"
-msgstr "عنوان بروتوكول الإنترنت"
-
 msgid "CONNECTED"
 msgstr "متصل"
 
 msgid "NOT CONNECTED"
 msgstr "غير متصل"
+
+msgid "IP ADDRESS"
+msgstr "عنوان بروتوكول الإنترنت"
 
 msgid "INTERNET STATUS"
 msgstr "حالة الإنترنت"

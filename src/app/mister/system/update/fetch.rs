@@ -258,8 +258,13 @@ pub fn fetch_public_to_memory(
     read_to_memory(reader, cancel, MAX_IN_MEMORY)
 }
 
-#[cfg(test)]
-fn fetch_to_memory_max(
+/// [`fetch_to_memory`] failing past `max` bytes (a source the user chose:
+/// [`Fetcher::open`]).
+///
+/// # Errors
+///
+/// The transfer's, cancelled, or more than `max` bytes.
+pub fn fetch_to_memory_max(
     fetcher: &dyn Fetcher,
     url: &str,
     cancel: &AtomicBool,

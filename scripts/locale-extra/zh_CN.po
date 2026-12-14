@@ -3450,14 +3450,6 @@ msgid "OPTIONAL DATABASES"
 msgstr "可选数据库"
 
 # machine translation, to review
-msgid "CORES"
-msgstr "核心"
-
-# machine translation, to review
-msgid "BIOS AND ROMS"
-msgstr "BIOS 和 ROM"
-
-# machine translation, to review
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "将 {} 添加到 DOWNLOADER.INI？之后“开始更新”会安装其文件。"
 

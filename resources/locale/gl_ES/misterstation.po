@@ -3152,14 +3152,14 @@ msgstr "SUR OESTE"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "CAMIÑO DA IMAXE .PNG PERSONALIZADA"
 
-msgid "IP ADDRESS"
-msgstr "DIRECCIÓN IP"
-
 msgid "CONNECTED"
 msgstr "CONECTADO"
 
 msgid "NOT CONNECTED"
 msgstr "NON CONECTADO"
+
+msgid "IP ADDRESS"
+msgstr "DIRECCIÓN IP"
 
 msgid "INTERNET STATUS"
 msgstr "ESTADO DA INTERNET"
