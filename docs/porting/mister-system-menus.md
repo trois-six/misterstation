@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -557,9 +557,13 @@ warning by itself.
   check for updates").
 * OPTIONAL DATABASES (`optional_databases.rs`), first in the DATABASES
   group: Batocera's content downloader on MiSTer, the optional databases
-  of Downloader / Update_All with INSTALLED or NOT INSTALLED, added to or
-  removed from `downloader.ini` after a confirmation; not selectable
-  while a job runs. Catalog, editing rules and cost: the
+  of Downloader / Update_All in Update_All's groups with INSTALLED or NOT
+  INSTALLED, added to or removed from `downloader.ini` after a
+  confirmation; the list in use, UPDATE THE LIST and LOAD THE LIST FROM A
+  FILE (Update_All's latest list, only when asked), ADD A DATABASE (the
+  user's own), and the other databases of `downloader.ini` (gone from
+  Update_All's list, or the user's own); not selectable while a job runs.
+  Catalog, editing rules and cost: the
   [updater notes](mister-system-update.md) ("Optional databases").
 * A check or an update is an `UpdateTask` (its own thread for the job's
   duration) with Batocera's progress card; it keeps running when the

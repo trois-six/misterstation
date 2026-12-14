@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -499,6 +499,8 @@ misterstation-offline-update/              at the root of the SD card or a USB d
   mirror/<host>/<path>                     the files, by their download address
   misterstation-<version>-mister.tar.gz    optional: a MiSTerStation release
   misterstation-<version>-mister.tar.gz.sha256
+  update_all.pyz                           optional: the list of optional databases
+  <name>.json, <name>.json.zip             optional: databases of your own
 ```
 
 Each file of `mirror/` is at the path of the address it is downloaded
@@ -527,15 +529,24 @@ on the SD card too):
 
    Options: `--misterstation misterstation-<version>-mister.tar.gz` adds a
    MiSTerStation release (its `.sha256` is copied too, or computed);
-   `--sinden-driver` adds the Sinden light gun driver; `--no-linux` leaves
-   out the Linux image (about 130 MB); `--db ID=URL` adds a database. Each
-   file is checked against its MD5 and size. Run it again later: only
-   what changed is downloaded.
+   `--sinden-driver` adds the Sinden light gun driver; `--update-all` adds
+   Update_All's `update_all.pyz`, from which OPTIONAL DATABASES > LOAD THE
+   LIST FROM A FILE reads the latest list of optional databases;
+   `--no-linux` leaves out the Linux image (about 130 MB); `--db ID=URL`
+   adds a database. Each file is checked against its MD5 and size. Run it
+   again later: only what changed is downloaded.
 3. Plug the drive into the MiSTer (or put the card back), then START
    LOCAL MEDIA UPDATE, pick the drive (SD CARD, USB DRIVE USB0...) and
    answer YES to REALLY UPDATE FROM LOCAL MEDIA?.
 4. When Main_MiSTer, its menu or MiSTerStation was updated, MiSTer
    offers to restart; a new Linux image is offered as with START UPDATE.
+
+OPTIONAL DATABASES (UPDATES) also reads the folder, without the network:
+LOAD THE LIST FROM A FILE takes its `update_all.pyz` (or the one
+Update_All keeps on the SD card), ADD A DATABASE offers the database
+files (`.json`, `.json.zip`) at its top, added to `downloader.ini` at
+their path on the card or the drive. The details are in the
+[updater notes](porting/mister-system-update.md#optional-databases).
 
 The folder holds every file of each database (filters are applied on the
 MiSTer), so plan for the size of the whole databases (MiSTer
