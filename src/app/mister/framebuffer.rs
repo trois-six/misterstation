@@ -393,7 +393,7 @@ pub fn active_vt() -> Option<u32> {
     parse_vt(&fs::read_to_string("/sys/class/tty/tty0/active").ok()?)
 }
 
-fn parse_vt(s: &str) -> Option<u32> {
+pub(crate) fn parse_vt(s: &str) -> Option<u32> {
     s.trim().strip_prefix("tty")?.parse().ok()
 }
 
@@ -1210,6 +1210,48 @@ impl FbOwner {
         super::compositor::release();
         self.hold.release();
         self.shown = false;
+    }
+
+    /// Before a MiSTer script's terminal session on tty2
+    /// (`system::scripts`): the console given back as before a core (Main's
+    /// mode written back first, then the VT in `KD_TEXT`, which lets the
+    /// session switch VTs: the kernel ignores a switch away from a VT in
+    /// `KD_GRAPHICS`), then Main's console mode set again with `fb_cmd1` at
+    /// the console size Main chose when it showed the framebuffer
+    /// ([`FbGeometry::native_width`]): the terminal size a script gets from
+    /// Main's Scripts menu, and the size the next [`Self::acquire`] divides
+    /// from. The framebuffer stays shown, so Main keeps every input device
+    /// ungrabbed (the keyboard types on the active VT, the pads through
+    /// Main's virtual keys).
+    pub fn release_for_console(&mut self) {
+        self.release_for_core();
+        let Some((width, height)) = self
+            .geometry
+            .as_ref()
+            .map(|g| (g.native_width, g.native_height))
+        else {
+            return;
+        };
+        let console = |m: &FbMode| m.matches(FbFormat::Rgb8888, true, width, height);
+        if FbMode::read(&self.cfg.fb_mode).is_some_and(|m| console(&m)) {
+            return;
+        }
+        let sent = self.writer.send(&Command::FbCmd1 {
+            format: FbFormat::Rgb8888,
+            rb: true,
+            width,
+            height,
+        });
+        if let Err(e) = sent {
+            log::warn!("MiSTer: cannot set the console mode back: {e}");
+            return;
+        }
+        let applied = self.wait_for(self.cfg.mode_timeout, |s| {
+            Ok(FbMode::read(&s.cfg.fb_mode).is_some_and(|m| console(&m)))
+        });
+        if !matches!(applied, Ok(true)) {
+            log::warn!("MiSTer: the console mode {width}x{height} was not applied");
+        }
     }
 
     /// Before a command that is not a core runs (the screen stays ours,

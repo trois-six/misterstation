@@ -3555,14 +3555,14 @@ msgstr "SUDOESTE"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ARQUIVO .PNG PERSONALIZADO"
 
-msgid "IP ADDRESS"
-msgstr "ENDEREÇO IP"
-
 msgid "CONNECTED"
 msgstr "CONECTADO"
 
 msgid "NOT CONNECTED"
 msgstr "DESCONECTADO"
+
+msgid "IP ADDRESS"
+msgstr "ENDEREÇO IP"
 
 msgid "INTERNET STATUS"
 msgstr "ESTADO DA CONEXÃO COM A INTERNET"

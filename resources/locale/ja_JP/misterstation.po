@@ -3530,14 +3530,14 @@ msgstr "左下"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "カスタムイメージ(png)のパス"
 
-msgid "IP ADDRESS"
-msgstr "IP アドレス"
-
 msgid "CONNECTED"
 msgstr "接続中"
 
 msgid "NOT CONNECTED"
 msgstr "未接続"
+
+msgid "IP ADDRESS"
+msgstr "IP アドレス"
 
 msgid "INTERNET STATUS"
 msgstr "接続状態"

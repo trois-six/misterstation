@@ -422,6 +422,17 @@ pub fn mister_updates() -> Option<MenuAction> {
     None
 }
 
+/// SYSTEM SETTINGS > SCRIPTS (MiSTer scripts run on tty2, as from Main's
+/// System menu > Scripts).
+#[must_use]
+pub fn mister_scripts() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::scripts::open);
+    }
+    None
+}
+
 /// The SYSTEM SETTINGS entries, in menu order: label and hook. The system
 /// information entry ([`system_information`]) comes first.
 pub const MISTER_SYSTEM_ENTRIES: &[(&str, EntryHook)] = &[
@@ -434,4 +445,5 @@ pub const MISTER_SYSTEM_ENTRIES: &[(&str, EntryHook)] = &[
     (n_("VIDEO & AUDIO"), mister_video_audio),
     (n_("DATE & TIME"), mister_date_time),
     (n_("UPDATES"), mister_updates),
+    (n_("SCRIPTS"), mister_scripts),
 ];

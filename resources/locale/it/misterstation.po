@@ -3541,14 +3541,14 @@ msgstr "SUD OVEST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "PERCORSO IMMAGINE PERSONALIZZATA"
 
-msgid "IP ADDRESS"
-msgstr "INDIRIZZO IP"
-
 msgid "CONNECTED"
 msgstr "CONNESSO"
 
 msgid "NOT CONNECTED"
 msgstr "NON CONNESSO"
+
+msgid "IP ADDRESS"
+msgstr "INDIRIZZO IP"
 
 msgid "INTERNET STATUS"
 msgstr "STATO DI RETE"

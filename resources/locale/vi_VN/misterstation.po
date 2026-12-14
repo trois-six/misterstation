@@ -2764,14 +2764,14 @@ msgstr "TÂY NAM"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ĐƯỜNG DẪN ẢNH .PNG TÙY CHỈNH"
 
-msgid "IP ADDRESS"
-msgstr "ĐỊA CHỈ IP"
-
 msgid "CONNECTED"
 msgstr "ĐÃ KẾT NỐI"
 
 msgid "NOT CONNECTED"
 msgstr "KHÔNG KẾT NỐI"
+
+msgid "IP ADDRESS"
+msgstr "ĐỊA CHỈ IP"
 
 msgid "INTERNET STATUS"
 msgstr "TRẠNG THÁI MẠNG"

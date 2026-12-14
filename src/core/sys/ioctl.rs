@@ -212,6 +212,8 @@ pub enum ValueRequest {
     KdSkbMode = 0x4B45,
     /// `KDSETLED`: the keyboard's LEDs.
     KdSetLed = 0x4B32,
+    /// `VT_ACTIVATE`: the virtual terminal to bring to the front.
+    VtActivate = 0x5606,
     /// `HCIDEVUP`: a Bluetooth controller's index.
     HciDevUp = iow(b'H', 201, size_of::<libc::c_int>()),
     /// `HCIDEVDOWN`: a Bluetooth controller's index.
@@ -252,6 +254,8 @@ mod tests {
         assert_eq!(ValueRequest::UiSetKeyBit as u32, 0x4004_5565);
         assert_eq!(ValueRequest::HciDevUp as u32, 0x4004_48C9);
         assert_eq!(ValueRequest::HciDevDown as u32, 0x4004_48CA);
+        // linux/vt.h
+        assert_eq!(ValueRequest::VtActivate as u32, 0x5606);
         assert_eq!(io(b'U', 1), 0x5501);
         assert_eq!(dir(ior(b'E', 2, 8)), IOC_READ);
         assert_eq!(size(iowr(b'U', 0x12, 1224)), 1224);

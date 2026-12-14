@@ -3528,14 +3528,14 @@ msgstr "左下"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "自定义.png图片路径"
 
-msgid "IP ADDRESS"
-msgstr "IP地址"
-
 msgid "CONNECTED"
 msgstr "已连接"
 
 msgid "NOT CONNECTED"
 msgstr "未连接"
+
+msgid "IP ADDRESS"
+msgstr "IP地址"
 
 msgid "INTERNET STATUS"
 msgstr "网络状态"

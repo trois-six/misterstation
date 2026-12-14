@@ -226,14 +226,7 @@ pub struct IgnoredInterrupts([libc::sigaction; 2]);
 
 impl IgnoredInterrupts {
     pub fn new() -> Self {
-        let mut ignore = empty_action();
-        ignore.sa_sigaction = libc::SIG_IGN;
-        let mut old = [empty_action(), empty_action()];
-        for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(&mut old) {
-            // ignoring a signal runs no code
-            let _ = set_action(sig, Some(&ignore), Some(old));
-        }
-        Self(old)
+        Self(set_interrupts(libc::SIG_IGN))
     }
 }
 
@@ -245,10 +238,55 @@ impl Default for IgnoredInterrupts {
 
 impl Drop for IgnoredInterrupts {
     fn drop(&mut self) {
-        for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(&self.0) {
-            // restores an action `sigaction` itself returned in `new`
-            let _ = set_action(sig, Some(old), None);
-        }
+        restore_interrupts(&self.0);
+    }
+}
+
+/// `SIGINT` and `SIGQUIT` back to their default actions while alive, their
+/// previous actions restored on drop: a program started meanwhile gets
+/// them so, whatever this process inherited (a background job of a
+/// non-interactive shell, as `misterstation.sh` starts MiSTerStation,
+/// starts with both ignored, and an ignored signal stays ignored across
+/// `exec`: a script's shell could not even trap Ctrl-C).
+pub struct DefaultInterrupts([libc::sigaction; 2]);
+
+impl DefaultInterrupts {
+    #[must_use]
+    pub fn new() -> Self {
+        Self(set_interrupts(libc::SIG_DFL))
+    }
+}
+
+impl Default for DefaultInterrupts {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for DefaultInterrupts {
+    fn drop(&mut self) {
+        restore_interrupts(&self.0);
+    }
+}
+
+/// Sets `SIGINT` and `SIGQUIT` to `disposition` (`SIG_IGN` or `SIG_DFL`);
+/// their previous actions.
+fn set_interrupts(disposition: libc::sighandler_t) -> [libc::sigaction; 2] {
+    let mut action = empty_action();
+    action.sa_sigaction = disposition;
+    let mut old = [empty_action(), empty_action()];
+    for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(&mut old) {
+        // a disposition runs no code
+        let _ = set_action(sig, Some(&action), Some(old));
+    }
+    old
+}
+
+/// Restores the actions [`set_interrupts`] returned.
+fn restore_interrupts(old: &[libc::sigaction; 2]) {
+    for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(old) {
+        // restores an action `sigaction` itself returned in `new`
+        let _ = set_action(sig, Some(old), None);
     }
 }
 

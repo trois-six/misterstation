@@ -476,14 +476,14 @@ msgstr "AUTO LAGRE/LASTE"
 msgid "SHADER SET"
 msgstr "SKYGGELEGGER SETT"
 
-msgid "IP ADDRESS"
-msgstr "IP ADRESSE"
-
 msgid "CONNECTED"
 msgstr "TILKOBLET"
 
 msgid "NOT CONNECTED"
 msgstr "FRAKOBLET"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESSE"
 
 msgid "HOSTNAME"
 msgstr "ENHETSNAVN"

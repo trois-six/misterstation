@@ -3542,14 +3542,14 @@ msgstr "СНИЗУ СЛЕВА"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ПУТЬ К ПОЛЬЗ. ИЗОБРАЖЕНИЮ .PNG"
 
-msgid "IP ADDRESS"
-msgstr "IP АДРЕС"
-
 msgid "CONNECTED"
 msgstr "ПОДКЛЮЧЕНО"
 
 msgid "NOT CONNECTED"
 msgstr "НЕ ПОДКЛЮЧЕНО"
+
+msgid "IP ADDRESS"
+msgstr "IP АДРЕС"
 
 msgid "INTERNET STATUS"
 msgstr "СТАТУС СЕТИ"

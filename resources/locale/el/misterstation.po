@@ -2352,14 +2352,14 @@ msgstr "ΝΟΤΙΟΔΥΤΙΚΑ"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ΠΡΟΣΑΡΜΟΣΜΕΝH ΔΙΑΔΡΟΜΗ ΕΙΚΟΝΑΣ .PNG"
 
-msgid "IP ADDRESS"
-msgstr "ΔΙΕΥΘΥΝΣΗ IP"
-
 msgid "CONNECTED"
 msgstr "ΣΥΝΔΕΔΕΜΕΝΟ"
 
 msgid "NOT CONNECTED"
 msgstr "ΜΗ ΣΥΝΔΕΔΕΜΕΝΟ"
+
+msgid "IP ADDRESS"
+msgstr "ΔΙΕΥΘΥΝΣΗ IP"
 
 msgid "INTERNET STATUS"
 msgstr "ΚΑΤΑΣΤΑΣΗ ΙΝΤΕΡΝΕΤ"

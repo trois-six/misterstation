@@ -75,6 +75,21 @@ pub fn set_led(fd: impl AsFd, leds: u8) -> io::Result<()> {
     ioctl::value(fd, ValueRequest::KdSetLed, libc::c_int::from(leds)).map(|_| ())
 }
 
+/// `VT_ACTIVATE`: asks the kernel to bring virtual terminal `vt` (`1` for
+/// `tty1`) to the front, on any console descriptor (`/dev/tty0`). The
+/// switch happens later, on the console's work queue, and the kernel
+/// ignores it while the front terminal is in `KD_GRAPHICS`: the caller
+/// waits for the change itself (`/sys/class/tty/tty0/active`), not with
+/// `VT_WAITACTIVE`, which would then wait forever.
+///
+/// # Errors
+///
+/// The `ioctl` fails (not a virtual console, no permission, no such VT).
+pub fn vt_activate(fd: impl AsFd, vt: u32) -> io::Result<()> {
+    let vt = libc::c_int::try_from(vt).map_err(|_| io::Error::from_raw_os_error(libc::ENXIO))?;
+    ioctl::value(fd, ValueRequest::VtActivate, vt).map(|_| ())
+}
+
 /// `TIOCLINUX` / `TIOCL_GETSHIFTSTATE`: the shift state of the keyboard.
 pub fn get_shift_state(fd: impl AsFd) -> io::Result<u8> {
     let mut state = TIOCL_GETSHIFTSTATE;
@@ -136,5 +151,6 @@ mod tests {
         assert!(get_kb_entry(&file, 0, 0).is_err());
         assert!(get_kb_diacr(&file).is_err());
         assert!(set_mode(&file, KD_TEXT).is_err());
+        assert!(vt_activate(&file, 2).is_err());
     }
 }

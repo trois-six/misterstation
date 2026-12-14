@@ -1945,14 +1945,14 @@ msgstr "БІК О БІК"
 msgid "INTERNAL RESOLUTION"
 msgstr "ВНУТРІШНЄ РОЗШИРЕННЯ"
 
-msgid "IP ADDRESS"
-msgstr "IP-АДРЕСА"
-
 msgid "CONNECTED"
 msgstr "ПІДКЛЮЧЕНО"
 
 msgid "NOT CONNECTED"
 msgstr "НЕ ПІДКЛЮЧЕНО"
+
+msgid "IP ADDRESS"
+msgstr "IP-АДРЕСА"
 
 msgid "INTERNET STATUS"
 msgstr "СТАТУС ІНТЕРНЕТУ"

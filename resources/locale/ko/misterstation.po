@@ -3524,14 +3524,14 @@ msgstr "↙"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "커스텀 .PNG 이미지 경로"
 
-msgid "IP ADDRESS"
-msgstr "IP 주소"
-
 msgid "CONNECTED"
 msgstr "연결됨"
 
 msgid "NOT CONNECTED"
 msgstr "연결되지 않음"
+
+msgid "IP ADDRESS"
+msgstr "IP 주소"
 
 msgid "INTERNET STATUS"
 msgstr "인터넷 상태"

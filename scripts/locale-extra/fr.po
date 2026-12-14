@@ -3981,3 +3981,55 @@ msgstr "AUCUN DOSSIER DE MISE À JOUR TROUVÉ"
 # machine translation, to review
 msgid "COPY A MISTERSTATION-OFFLINE-UPDATE FOLDER TO THE SD CARD OR A USB DRIVE"
 msgstr "COPIEZ UN DOSSIER MISTERSTATION-OFFLINE-UPDATE SUR LA CARTE SD OU UNE CLÉ USB"
+
+# machine translation, to review
+msgid "SCRIPTS"
+msgstr "SCRIPTS"
+
+# machine translation, to review
+msgid ""
+"ATTENTION: THIS IS A DANGEROUS OPERATION! A SCRIPT HAS CONTROL OVER THE WHOLE SYSTEM AND MAY DAMAGE FILES OR SETTINGS SO THAT MISTER NO LONGER STARTS: THE SD CARD WOULD THEN HAVE TO BE FORMATTED AND FILLED AGAIN.\n"
+"DO YOU WANT TO CONTINUE?"
+msgstr ""
+"ATTENTION : OPÉRATION DANGEREUSE ! UN SCRIPT A LA MAIN SUR TOUT LE SYSTÈME ET PEUT ENDOMMAGER DES FICHIERS OU DES RÉGLAGES AU POINT QUE LE MISTER NE DÉMARRE PLUS : IL FAUDRAIT ALORS FORMATER LA CARTE SD ET LA REMPLIR À NOUVEAU.\n"
+"VOULEZ-VOUS CONTINUER ?"
+
+# machine translation, to review
+msgid "YES, AND DON'T ASK AGAIN"
+msgstr "OUI, ET NE PLUS DEMANDER"
+
+# machine translation, to review
+msgid "NO SCRIPTS FOUND IN {}"
+msgstr "AUCUN SCRIPT TROUVÉ DANS {}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT READ {}:\n"
+"{}"
+msgstr ""
+"IMPOSSIBLE DE LIRE {} :\n"
+"{}"
+
+# machine translation, to review
+msgid "THE SCRIPT IS STILL RUNNING IN THE BACKGROUND."
+msgstr "LE SCRIPT TOURNE TOUJOURS EN ARRIÈRE-PLAN."
+
+# machine translation, to review
+msgid "THE SCRIPT'S TERMINAL COULD NOT BE SHOWN."
+msgstr "LE TERMINAL DU SCRIPT N'A PAS PU ÊTRE AFFICHÉ."
+
+# machine translation, to review
+msgid ""
+"THE SCRIPT COULD NOT RUN:\n"
+"{}"
+msgstr ""
+"LE SCRIPT N'A PAS PU ÊTRE LANCÉ :\n"
+"{}"
+
+# machine translation, to review
+msgid "AN UPDATE IS RUNNING. TRY AGAIN ONCE IT IS DONE."
+msgstr "UNE MISE À JOUR EST EN COURS. RÉESSAYEZ QUAND ELLE SERA TERMINÉE."
+
+# machine translation, to review
+msgid "A SCRIPT IS STILL RUNNING: {}"
+msgstr "UN SCRIPT TOURNE TOUJOURS : {}"

@@ -50,6 +50,15 @@ pub struct CoreNameWatcher {
     file: OsString,
 }
 
+/// The inotify descriptor, for a wait on several sources (`poll(2)`):
+/// readable when an event is pending, which [`CoreNameWatcher::changed`]
+/// then reads.
+impl std::os::fd::AsFd for CoreNameWatcher {
+    fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
+        self.fd.as_fd()
+    }
+}
+
 /// Result of a wait on [`CoreNameWatcher`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WaitResult {

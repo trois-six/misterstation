@@ -3159,14 +3159,14 @@ msgstr "SYDVÄST"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ANPASSAD .PNG-BILDSÖKVÄG"
 
-msgid "IP ADDRESS"
-msgstr "IP-ADRESS"
-
 msgid "CONNECTED"
 msgstr "ANSLUTEN"
 
 msgid "NOT CONNECTED"
 msgstr "INTE ANSLUTEN"
+
+msgid "IP ADDRESS"
+msgstr "IP-ADRESS"
 
 msgid "INTERNET STATUS"
 msgstr "INTERNETSTATUS"

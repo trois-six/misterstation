@@ -3160,14 +3160,14 @@ msgstr "GÜNEY BATI"
 msgid "CUSTOM .PNG IMAGE PATH"
 msgstr "ÖZEL .PNG GÖRÜNTÜ YOLU"
 
-msgid "IP ADDRESS"
-msgstr "İP ADRESİ"
-
 msgid "CONNECTED"
 msgstr "BAĞLI"
 
 msgid "NOT CONNECTED"
 msgstr "BAĞLI DEĞİL"
+
+msgid "IP ADDRESS"
+msgstr "İP ADRESİ"
 
 msgid "INTERNET STATUS"
 msgstr "İNTERNET DURUMU"
