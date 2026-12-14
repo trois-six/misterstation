@@ -3,7 +3,7 @@
 // `mame_names::known_ids`, which tests them (both `include!` this file).
 
 /// The filter's hash functions: FNV-1a (64 bits) of the name, mixed by two
-/// SplitMix64 finalizers into two independent hashes combined
+/// `SplitMix64` finalizers into two independent hashes combined
 /// Kirsch-Mitzenmacher style; `bits` bits, `hashes` positions.
 fn known_ids_positions(name: &[u8], bits: u64, hashes: u32) -> impl Iterator<Item = u64> {
     fn mix(mut z: u64) -> u64 {

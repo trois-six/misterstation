@@ -546,6 +546,10 @@ impl VirtualKeyboard {
     /// Press, hold until `done` (asked every `step`) or for `hold` at
     /// most, release. Returns whether `done` said so. The key is released
     /// on an error of `done` too.
+    ///
+    /// # Errors
+    ///
+    /// Writing the key events failed, or `done` failed.
     pub fn press_until(
         &self,
         key: u16,
