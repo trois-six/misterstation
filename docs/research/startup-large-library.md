@@ -4,7 +4,7 @@ title: "Start-up time and memory with a large library on the DE10-Nano"
 description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes and the ranked levers."
 tags: [research, performance, startup, memory, gamelist, mister, de10-nano, exfat]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T15:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T22:00:00Z }
 sources:
   - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (loadConfig, populateFolder, ThreadedLoading only above two cores)" }
   - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist: a stat per entry unless ParseGamelistOnly)" }
@@ -324,6 +324,13 @@ Ranked by gain for a 12,600-game library; none was tried.
 | 7 | `ParseGamelistOnly` (ES's option, users' choice) | 0.24 s warm | none | ES behaviour; already there |
 | 8 | A persistent index of the library (Degauss's way) instead of the folder scans and gamelist parsing | 0.4-1.2 s warm, 1-2 s cold, for 12,600 scraped games; nothing on the fixed 1.4 s | large; invalidation when the card changes | **conflicts with "files read identical to ES"**: owner's decision |
 | 9 | Exiting while a core runs (Degauss's way) | 11.8-25 MB back during play | a full start (1.4-2.8 s) at every return | conflicts with ES's behaviour (ES stays alive during a game); not recommended |
+
+**The owner's decision on lever 8** (2026-12-14): a persistent index is
+wanted as a cache only. MiSTerStation always works without it (the
+folder scans and gamelist parsing as today stay the reference); when it
+is missing or stale it is rebuilt automatically in the background, with
+no visible effect on the UI while it is built (low CPU and I/O
+priority, no stutter). Levers 1 to 5 are taken first.
 
 ## Notes
 
