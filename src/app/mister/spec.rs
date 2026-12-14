@@ -28,6 +28,10 @@
 //!   system also shows the games of these folders on the merged USB drives
 //!   and network shares, as Main_MiSTer names them
 //!   (`/media/usbN/games/<folder>`, ...; see `mister::game_drives`).
+//! * `browse="main"`: the system's folder is listed as Main_MiSTer's Cores
+//!   menu lists it (only `_` folders, no menu core, Main's names), see
+//!   [`super::core_browser`] and [`MainBrowse`]; its gamelist is kept in
+//!   the home folder, never written into Main's folders.
 //! * `type`, `index`, `delay`, `reset_delay`, `reset_hold`: a default slot,
 //!   used for any extension no `<slot>` claims. Shorthand for one-slot
 //!   systems: `<mister rbf="_Console/SNES" type="f" index="0" delay="2"/>`.
@@ -92,6 +96,24 @@ pub struct MisterSpec {
     /// Slot built from the attributes of `<mister>` itself.
     pub default_slot: Option<Slot>,
     pub options: Vec<MglOption>,
+    /// `browse="main"`: listed as Main's Cores menu lists its folders.
+    pub browse: Option<MainBrowse>,
+}
+
+/// How a `browse="main"` system is listed ([`super::core_browser`]).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MainBrowse {
+    /// The top `_` folders other systems list, left out (filled when the
+    /// systems load, `core_browser::folders_listed_elsewhere`).
+    pub skip: Vec<String>,
+}
+
+impl MainBrowse {
+    /// Whether the top folder `name` is another system's.
+    #[must_use]
+    pub fn skips(&self, name: &str) -> bool {
+        self.skip.iter().any(|s| s.eq_ignore_ascii_case(name))
+    }
 }
 
 /// What [`MisterSpec::plan`] decided for one game.
@@ -123,6 +145,11 @@ impl MisterSpec {
             None | Some("") | Some("mgl") => LaunchMode::Mgl,
             Some("direct") => LaunchMode::Direct,
             Some(other) => return Err(err(format!("unknown mode \"{other}\""))),
+        };
+        let browse = match attr(node, "browse").map(str::trim) {
+            None | Some("") => None,
+            Some("main") => Some(MainBrowse::default()),
+            Some(other) => return Err(err(format!("unknown browse \"{other}\""))),
         };
         let rbf = non_empty(attr(node, "rbf"));
         if mode == LaunchMode::Mgl && rbf.is_none() {
@@ -177,6 +204,7 @@ impl MisterSpec {
             slots,
             default_slot,
             options,
+            browse,
         })
     }
 
@@ -544,6 +572,80 @@ mod tests {
         );
     }
 
+    /// `browse="main"`: listed as Main's Cores menu; the top folders left
+    /// to other systems are compared without case.
+    #[test]
+    fn main_browse_attribute() {
+        let s = parse(r#"<system><name>c</name><mister mode="direct" browse="main"/></system>"#)
+            .unwrap()
+            .unwrap();
+        let mut browse = s.browse.clone().unwrap();
+        assert!(browse.skip.is_empty());
+        browse.skip = vec!["_Arcade".into()];
+        assert!(browse.skips("_ARCADE"));
+        assert!(!browse.skips("_Console"));
+        assert_eq!(
+            s.plan(
+                Path::new("/media/fat/_Computer/AtariST_20240101.rbf"),
+                PathStyle::Absolute
+            )
+            .unwrap(),
+            LaunchPlan::Direct("/media/fat/_Computer/AtariST_20240101.rbf".into())
+        );
+        assert_eq!(parse(NES).unwrap().unwrap().browse, None);
+        let blank = parse(r#"<system><name>c</name><mister mode="direct" browse=" "/></system>"#);
+        assert_eq!(blank.unwrap().unwrap().browse, None);
+    }
+
+    /// The shipped Main's Cores menu systems: Main's favorites and root,
+    /// direct launches of every listed extension, no scraper platform; the
+    /// arcade system lists `_Arcade`'s MGLs too.
+    #[test]
+    fn shipped_main_browsers() {
+        let xml = include_str!("../../../resources/mister/es_systems.cfg");
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let list = doc.document_element().unwrap();
+        let system = |name: &str| {
+            list.children_named("system")
+                .find(|s| s.child("name").is_some_and(|n| n.text().get() == name))
+                .unwrap_or_else(|| panic!("{name}"))
+        };
+        let text = |s: XmlNode<'_>, t: &str| s.child(t).map_or("", |n| n.text().get()).to_owned();
+        for (name, path) in [
+            ("misterfavorites", "/media/fat/_@Favorites"),
+            ("mistercores", "/media/fat"),
+        ] {
+            let s = system(name);
+            assert_eq!(text(s, "path"), path);
+            assert_eq!(text(s, "platform"), "ignore");
+            assert_eq!(text(s, "theme"), name);
+            let spec = MisterSpec::from_system_node(s).unwrap().unwrap();
+            assert_eq!(spec.mode, LaunchMode::Direct);
+            assert!(spec.browse.is_some(), "{name}");
+            assert!(spec.folders.is_empty(), "{name}: Main's root only");
+            let exts: Vec<String> = text(s, "extension")
+                .split_whitespace()
+                .map(str::to_ascii_lowercase)
+                .collect();
+            for ext in [".rbf", ".mra", ".mgl"] {
+                assert!(exts.iter().any(|e| e == ext), "{name}: {ext}");
+            }
+        }
+        let arcade = text(system("arcade"), "extension");
+        assert!(arcade.split_whitespace().any(|e| e == ".mgl"), "{arcade}");
+        // no other system lists Main's folders
+        let browsers = list
+            .children_named("system")
+            .filter(|s| {
+                MisterSpec::from_system_node(*s)
+                    .unwrap()
+                    .is_some_and(|m| m.browse.is_some())
+            })
+            .count();
+        assert_eq!(browsers, 2);
+    }
+
     #[test]
     fn invalid_specs() {
         for xml in [
@@ -553,6 +655,7 @@ mod tests {
             r#"<system><name>a</name><mister rbf="_Console/A"><slot type="f"/></mister></system>"#,
             r#"<system><name>a</name><mister rbf="_Console/A" type="f" index="one"/></system>"#,
             r#"<system><name>a</name><mister mode="tape"/></system>"#,
+            r#"<system><name>a</name><mister mode="direct" browse="osd"/></system>"#,
             r#"<system><name>a</name><mister rbf="R" type="f"><option name="x"/></mister></system>"#,
         ] {
             assert!(

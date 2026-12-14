@@ -67,8 +67,8 @@ use crate::app::file_data::{self, ChangeCell, FileData, FileDataRef, FileType};
 use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
 use crate::app::gamelist::{parse_gamelist, update_gamelist};
-use crate::app::mister::romsets;
 use crate::app::mister::spec::MisterSpec;
+use crate::app::mister::{core_browser, romsets};
 use crate::app::platform_id::{self, PlatformId};
 use crate::app::views::ui_mode_controller;
 use crate::core::paths;
@@ -465,6 +465,11 @@ impl SystemData {
                 self.populate_roots(root, index_depth, romsets.as_ref());
             } else {
                 self.populate_folder(root, 0, index_depth, None, romsets.as_ref());
+            }
+            // MiSTerStation (`browse="main"`): Main's names, before the
+            // gamelist's
+            if self.main_browse().is_some() {
+                self.name_as_main(root);
             }
 
             // Not reproduced: Batocera stops here when the scan found
@@ -1265,6 +1270,36 @@ impl SystemData {
             .then(|| romsets::Scan::new(self.env_data.storage_roots()))
     }
 
+    /// MiSTerStation: how the system is listed when it is Main's Cores
+    /// menu's (`<mister browse="main">`, see `mister::core_browser`).
+    fn main_browse(&self) -> Option<&crate::app::mister::spec::MainBrowse> {
+        self.env_data.mister.as_ref()?.browse.as_ref()
+    }
+
+    /// MiSTerStation (`browse="main"`): the scanned files and folders
+    /// named as Main's Cores menu names them (a folder without its `_`,
+    /// a core without its date, `names.txt` at Main's root), as default
+    /// names the gamelist's entries replace. One read of `names.txt`.
+    fn name_as_main(&self, root: &FileDataRef) {
+        fn name(folder: &FileData, names: Option<&core_browser::Names>) {
+            for child in folder.get_children().iter() {
+                let path = child.get_path();
+                let file = path.rsplit('/').next().unwrap_or(path);
+                match child.get_type() {
+                    FileType::Folder => {
+                        child.set_default_name(core_browser::folder_name(file));
+                        name(child, names);
+                    }
+                    FileType::Game => child.set_default_name(core_browser::file_name(file, names)),
+                    _ => {}
+                }
+            }
+        }
+        let main_root = core_browser::storage_root(&self.env_data.start_path);
+        let names = core_browser::Names::load(std::path::Path::new(main_root));
+        name(root, names.as_ref());
+    }
+
     /// `populateFolder(folder, fileMap, depth, maxDepth)`: adds the games
     /// (files with one of the system's extensions, matched without case)
     /// and the folders containing games under `folder`, entering at most
@@ -1305,6 +1340,10 @@ impl SystemData {
     /// a zip it does not name is not listed; a sub-folder holding a
     /// `romset.xml` that names it is one set: it is not populated and its
     /// title is returned, the caller making it a game.
+    ///
+    /// MiSTerStation (`browse="main"`): as Main's Cores menu, only the
+    /// folders whose name starts with `_` are entered (at the top, not
+    /// those another system lists) and the menu core is never listed.
     #[allow(clippy::too_many_arguments)]
     fn populate_folder_from(
         self: &Rc<Self>,
@@ -1346,6 +1385,7 @@ impl SystemData {
 
         let dir_content = file_system_util::get_directory_files(folder_path);
         let sets = romsets.map(|scan| scan.folder(folder_path, &dir_content));
+        let main_browse = self.main_browse();
         if depth > 0
             && let Some(title) = sets.as_ref().and_then(romsets::FolderSets::set_title)
         {
@@ -1356,6 +1396,19 @@ impl SystemData {
             // skip hidden files and folders
             if !show_hidden && file_info.hidden {
                 continue;
+            }
+
+            // MiSTerStation: Main's Cores menu's rules
+            if let Some(browse) = main_browse {
+                let name = file_path.rsplit('/').next().unwrap_or(file_path);
+                let listed = if file_info.directory {
+                    core_browser::lists_folder(name) && !(depth == 0 && browse.skips(name))
+                } else {
+                    core_browser::lists_file(name)
+                };
+                if !listed {
+                    continue;
+                }
             }
 
             //this is a little complicated because we allow a list of extensions to be defined (delimited with a space)
@@ -1589,6 +1642,7 @@ impl SystemData {
         load_additional_config(&mut systems, &path);
         assign_game_drive_roots(&mut systems, false);
         assign_archive_owners(&mut systems);
+        assign_main_browsers(&mut systems);
 
         let system = systems
             .iter()
@@ -1740,6 +1794,7 @@ impl SystemData {
         load_additional_config(&mut systems, &path);
         assign_game_drive_roots(&mut systems, true);
         assign_archive_owners(&mut systems);
+        assign_main_browsers(&mut systems);
 
         // Batocera's loadEsFeaturesFile: es_features.cfg is read again, on
         // its first use
@@ -2087,9 +2142,17 @@ impl SystemData {
         }
 
         if for_write {
+            // MiSTerStation (`browse="main"`): never written into Main's
+            // folders (the card's root, `_@Favorites`), but in ES's own
+            // place (RetroPie ES's `getGamelistPath(true)`)
+            let path = if self.main_browse().is_some() {
+                local_path
+            } else {
+                file_path
+            };
             // make sure the directory exists if we're going to write to it, or crashes will happen
-            file_system_util::create_directory(&file_system_util::get_parent(&file_path));
-            return file_path;
+            file_system_util::create_directory(&file_system_util::get_parent(&path));
+            return path;
         }
 
         // ES: RetroPie's system-wide gamelists
@@ -2470,6 +2533,23 @@ fn assign_game_drive_roots(systems: &mut [SystemNode], record: bool) {
         return;
     }
     let storages = Storages::scan(&Layout::current(), &Choices::load());
+    // Main's Cores menu and favorites are on Main's root: a USB drive when
+    // Main's storage is USB (`getRootDir()`)
+    if let Some(main_root) = storages.main_root() {
+        for system in systems
+            .iter_mut()
+            .filter(|s| s.mister.as_ref().is_some_and(|m| m.browse.is_some()))
+        {
+            let start = expand_start_path(&system.path);
+            if let Some(path) = core_browser::on_main_root(&start, storages.fat(), main_root) {
+                log::info!(
+                    "System \"{}\": Main's root is {main_root}: {path}",
+                    system.name
+                );
+                system.path = path;
+            }
+        }
+    }
     // what the drive prompt and the mount watch compare with
     if record {
         game_drives::set_loaded(Loaded {
@@ -2552,6 +2632,44 @@ fn assign_archive_owners(systems: &mut [SystemNode]) {
                 );
                 systems[*i].archive_skip_roots.push(root.clone());
             }
+        }
+    }
+}
+
+/// MiSTerStation: the top folders each `browse="main"` system (Main's
+/// Cores menu) leaves to the other systems listing them (one file, one
+/// system: `_Arcade` is `arcade`'s, `_@Favorites` `misterfavorites`'s),
+/// from their `<path>` and `folder=` names, no `stat` (see
+/// `mister::core_browser::folders_listed_elsewhere`).
+fn assign_main_browsers(systems: &mut [SystemNode]) {
+    let is_browser = |s: &SystemNode| s.mister.as_ref().is_some_and(|m| m.browse.is_some());
+    if !systems.iter().any(is_browser) {
+        return;
+    }
+    let paths: Vec<String> = systems.iter().map(|s| expand_start_path(&s.path)).collect();
+    for i in 0..systems.len() {
+        if !is_browser(&systems[i]) {
+            continue;
+        }
+        let others = systems
+            .iter()
+            .zip(&paths)
+            .enumerate()
+            .filter(|(j, _)| *j != i)
+            .map(|(_, (s, path))| {
+                let folders = s.mister.as_ref().map_or(&[][..], |m| m.folders.as_slice());
+                (path.as_str(), folders)
+            });
+        let skip = core_browser::folders_listed_elsewhere(&paths[i], others);
+        if !skip.is_empty() {
+            log::info!(
+                "System \"{}\": {} left to the systems listing them",
+                systems[i].name,
+                skip.join(", ")
+            );
+        }
+        if let Some(browse) = systems[i].mister.as_mut().and_then(|m| m.browse.as_mut()) {
+            browse.skip = skip;
         }
     }
 }

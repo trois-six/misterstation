@@ -490,12 +490,17 @@ fn find<'a>(names: &'a [String], name: &str, insensitive: bool) -> Option<&'a st
 
 /// The merged USB drives of a mount table (`choices`, or this session).
 /// Main's root drive ([`main_root_usb`]) whatever the choices.
-fn merged_usb(layout: &Layout, choices: &Choices, mounts_text: &str) -> Vec<UsbMount> {
-    let main_root = main_root_usb(layout, mounts_text);
+/// `main_root`: [`main_root_usb`], read once by the caller.
+fn merged_usb_with(
+    layout: &Layout,
+    choices: &Choices,
+    mounts_text: &str,
+    main_root: Option<&str>,
+) -> Vec<UsbMount> {
     usb_mounts(mounts_text)
         .into_iter()
         .filter(|usb| {
-            main_root.as_deref() == Some(usb.mount_point.as_str())
+            main_root == Some(usb.mount_point.as_str())
                 || match drive_id(layout, &usb.source) {
                     Some(id) => choices.get(&id) == Some(Choice::Merge),
                     None => is_merged_for_session(&usb.source),
@@ -511,8 +516,19 @@ const SHARE_MOUNT_POINTS: [&str; 2] = ["/media/network", "/media/fat/cifs"];
 /// merged USB drives, and what is mounted on the shares' mount points.
 /// The lists are reloaded when they change ([`loaded_keys`]).
 pub fn merged_keys(layout: &Layout, choices: &Choices, mounts_text: &str) -> Vec<String> {
+    let main_root = main_root_usb(layout, mounts_text);
+    merged_keys_with(layout, choices, mounts_text, main_root.as_deref())
+}
+
+/// [`merged_keys`] with Main's root drive already known.
+fn merged_keys_with(
+    layout: &Layout,
+    choices: &Choices,
+    mounts_text: &str,
+    main_root: Option<&str>,
+) -> Vec<String> {
     let entries = mounts::parse_mounts(mounts_text);
-    let mut keys: Vec<String> = merged_usb(layout, choices, mounts_text)
+    let mut keys: Vec<String> = merged_usb_with(layout, choices, mounts_text, main_root)
         .iter()
         .map(|u| format!("{}\t{}", u.mount_point, u.source))
         .collect();
@@ -573,6 +589,9 @@ pub struct Storages {
     fat: String,
     /// [`merged_keys`] at the time of the scan.
     keys: Vec<String>,
+    /// Main's root when it is a USB drive ([`main_root_usb`]), as the
+    /// storages are listed.
+    main_root: Option<String>,
 }
 
 impl Storages {
@@ -582,8 +601,9 @@ impl Storages {
     pub fn scan(layout: &Layout, choices: &Choices) -> Self {
         let text = layout.read_mounts();
         let entries = mounts::parse_mounts(&text);
+        let main_root = main_root_usb(layout, &text);
         let mut listings = Vec::new();
-        for usb in merged_usb(layout, choices, &text) {
+        for usb in merged_usb_with(layout, choices, &text, main_root.as_deref()) {
             let insensitive = case_insensitive(&usb.fs_type);
             listings.extend(Listing::read(
                 path_text(&layout.map(&usb.mount_point)),
@@ -599,8 +619,23 @@ impl Storages {
         Self {
             listings,
             fat: path_text(&layout.fat),
-            keys: merged_keys(layout, choices, &text),
+            keys: merged_keys_with(layout, choices, &text, main_root.as_deref()),
+            main_root: main_root.map(|r| path_text(&layout.map(&r))),
         }
+    }
+
+    /// Main's root drive when Main's storage is USB (its mount point, as
+    /// the storages are listed), else `None` (the SD card): where Main's
+    /// Cores menu and favorites are (`getRootDir()`).
+    #[must_use]
+    pub fn main_root(&self) -> Option<&str> {
+        self.main_root.as_deref()
+    }
+
+    /// The SD card's folder (`/media/fat`), as the storages are listed.
+    #[must_use]
+    pub fn fat(&self) -> &str {
+        &self.fat
     }
 
     /// The merged storages' keys ([`merged_keys`]) at the time of the scan.
@@ -850,6 +885,9 @@ mod tests {
         fs::write(l.proc_dir.join("self/mounts"), ext).unwrap();
         let s = Storages::scan(&l, &Choices::parse("ignore 1111-2222\nignore 3333-4444"));
         assert_eq!(s.keys(), ["/media/usb1\t/dev/sdb1"]);
+        // where Main's Cores menu and favorites are
+        assert_eq!(s.main_root(), Some(usb1.as_str()));
+        assert_eq!(s.fat(), fat);
         assert_eq!(
             s.roots_for(&format!("{fat}/games/NES"), &["NES".into()]),
             [format!("{usb1}/games/NES"), format!("{fat}/games/NES")]

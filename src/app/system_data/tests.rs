@@ -1402,6 +1402,163 @@ fn neogeo_rom_sets_without_the_slot_or_the_scan() {
     );
 }
 
+/// MiSTerStation (`browse="main"`): a fake MiSTer card (`env.root` as
+/// `/media/fat`) through the shipped `mistercores` and `misterfavorites`
+/// systems and `arcade`, as Main_MiSTer's Cores menu lists it: only `_`
+/// folders (the top ones of other systems left to them), no menu core,
+/// Main's names (`names.txt` at the root), the favorites' links listed and
+/// their `cores` link never; gamelists kept in the home folder.
+#[test]
+fn main_cores_menu_systems() {
+    let env = setup();
+    for f in [
+        "menu.rbf",
+        "menu_20240101.rbf",
+        "MiSTer",
+        "games/NES/stray.rbf",
+        "_Console/NES_20240101.rbf",
+        "_Console/SNES_20240101.rbf",
+        "_Console/Atari 2600.mgl",
+        "_Console/readme.txt",
+        "_Console/plain/hidden.rbf",
+        "_Computer/AtariST_20231201.rbf",
+        "_Computer/_Old/AtariST_20200101.rbf",
+        "_Arcade/Pac.mra",
+        "_Arcade/Gun.mgl",
+        "_Arcade/cores/Arcade-Pacman_20240101.rbf",
+        "_DOS Games/Doom.mgl",
+        "_@Favorites/Zelda.mgl",
+        "_@Favorites/_RPG/Final Fantasy.mgl",
+        "_@Favorites/Plain/Hidden.mgl",
+        "_@Favorites/cores/Arcade-Pacman_20240101.rbf",
+    ] {
+        env.touch(f);
+    }
+    env.mkdir("_Empty");
+    symlink(
+        env.path("_Arcade/Pac.mra"),
+        env.path("_@Favorites/Pac-Man.mra"),
+    )
+    .unwrap();
+    env.write(
+        "names.txt",
+        "SNES: Super Nintendo\nNES:   Nintendo Entertainment System  \r\n",
+    );
+    let cfg = write_cfg(
+        &env,
+        "es_systems.cfg",
+        &format!(
+            "<systemList>\
+             <system><name>arcade</name><path>{0}/_Arcade</path><extension>.mra .mgl</extension>\
+             <command>mister</command><platform>arcade</platform>\
+             <mister mode=\"direct\" folder=\"_Arcade\"/></system>\
+             <system><name>misterfavorites</name><path>{0}/_@Favorites</path>\
+             <extension>.mgl .mra .rbf</extension><command>mister</command><platform>ignore</platform>\
+             <mister mode=\"direct\" browse=\"main\"/></system>\
+             <system><name>mistercores</name><path>{0}</path>\
+             <extension>.rbf .RBF .mra .mgl</extension><command>mister</command><platform>ignore</platform>\
+             <mister mode=\"direct\" browse=\"main\"/></system>\
+             </systemList>",
+            env.root
+        ),
+    );
+    let mut systems = read_config(&cfg).unwrap();
+    assign_main_browsers(&mut systems);
+    let skip = |i: usize| {
+        systems[i]
+            .mister
+            .as_ref()
+            .unwrap()
+            .browse
+            .clone()
+            .map(|b| b.skip)
+    };
+    assert_eq!(skip(0), None);
+    assert_eq!(skip(1), Some(Vec::new()));
+    assert_eq!(
+        skip(2),
+        Some(vec!["_Arcade".to_owned(), "_@Favorites".to_owned()])
+    );
+    let name = |f: &FileDataRef| f.metadata.borrow().get("name").to_owned();
+
+    // Main's Cores menu
+    let cores = SystemData::load_system(&systems[2]).unwrap();
+    let root = cores.get_root_folder();
+    assert_eq!(
+        sorted_child_names(root),
+        ["_Computer", "_Console", "_DOS Games"]
+    );
+    let by_name = root.get_children_by_filename();
+    let console = by_name["_Console"].clone();
+    assert_eq!(name(&console), "Console");
+    assert_eq!(
+        sorted_child_names(&console),
+        ["Atari 2600.mgl", "NES_20240101.rbf", "SNES_20240101.rbf"]
+    );
+    let in_console = console.get_children_by_filename();
+    assert_eq!(
+        name(&in_console["NES_20240101.rbf"]),
+        "Nintendo Entertainment System"
+    );
+    assert_eq!(name(&in_console["SNES_20240101.rbf"]), "Super Nintendo");
+    assert_eq!(name(&in_console["Atari 2600.mgl"]), "Atari 2600");
+    // Main's names are defaults: nothing to save
+    assert!(
+        !in_console["NES_20240101.rbf"]
+            .metadata
+            .borrow()
+            .was_changed()
+    );
+    let computer = by_name["_Computer"].clone();
+    assert_eq!(
+        sorted_child_names(&computer),
+        ["AtariST_20231201.rbf", "_Old"]
+    );
+    assert_eq!(name(&computer.get_children_by_filename()["_Old"]), "Old");
+    assert_eq!(name(&by_name["_DOS Games"]), "DOS Games");
+    assert_eq!(cores.get_game_count(), 6);
+    // the gamelist is written to the home folder, not to the card's root
+    assert_eq!(
+        cores.get_gamelist_path(true),
+        format!(
+            "{}/.emulationstation/gamelists/mistercores/gamelist.xml",
+            env.home
+        )
+    );
+    assert!(!std::path::Path::new(&env.path("gamelist.xml")).exists());
+
+    // Main's favorites: the MGLs and links, `_` folders only
+    let favorites = SystemData::load_system(&systems[1]).unwrap();
+    let root = favorites.get_root_folder();
+    assert_eq!(
+        sorted_child_names(root),
+        ["Pac-Man.mra", "Zelda.mgl", "_RPG"]
+    );
+    let by_name = root.get_children_by_filename();
+    assert_eq!(name(&by_name["Pac-Man.mra"]), "Pac-Man");
+    assert_eq!(name(&by_name["_RPG"]), "RPG");
+    assert_eq!(name(&by_name["_RPG"].get_children()[0]), "Final Fantasy");
+    assert_eq!(
+        favorites.get_gamelist_path(true),
+        format!(
+            "{}/.emulationstation/gamelists/misterfavorites/gamelist.xml",
+            env.home
+        )
+    );
+
+    // the arcade system keeps ES's rules, `_Arcade`'s MGLs listed, its
+    // gamelist next to its games (Batocera)
+    let arcade = SystemData::load_system(&systems[0]).unwrap();
+    assert_eq!(
+        sorted_child_names(arcade.get_root_folder()),
+        ["Gun.mgl", "Pac.mra"]
+    );
+    assert_eq!(
+        arcade.get_gamelist_path(true),
+        env.path("_Arcade/gamelist.xml")
+    );
+}
+
 // Batocera's system model ------------------------------------------------------
 
 /// Writes `~/.emulationstation/<file>` and returns its path.
