@@ -530,6 +530,19 @@ impl FileData {
         }
     }
 
+    /// MiSTerStation (Neo Geo ROM sets): names a file the folder scan just
+    /// made (`name`: the title of its ROM set catalogue) in place of its
+    /// display name; the gamelist's name replaces it as it replaces the
+    /// display name. The changed flag is left as it was.
+    pub(crate) fn set_default_name(&self, name: &str) {
+        let mut metadata = self.metadata.borrow_mut();
+        let was_changed = metadata.was_changed();
+        metadata.set_str("name", name);
+        if !was_changed {
+            metadata.reset_changed_flag();
+        }
+    }
+
     /// [`FileData::name_if_unnamed`] of every file under this folder (a
     /// system's root, once its gamelist is read); nothing to do for a
     /// system that does not name its files through MAME names.

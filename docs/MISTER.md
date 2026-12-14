@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -367,6 +367,7 @@ So every system keeps a placeholder `<command>mister</command>`.
 | `slot@type/index/delay` | `<file>` attributes |
 | `slot@reset_delay/reset_hold` | adds `<reset>` (Jaguar) |
 | `slot@rbf/setname/same_dir` | per-slot overrides |
+| `slot@romsets` | `1`: the slot also loads the core's ROM sets, the zips and folders its `romsets.xml` names, listed as games (Neo Geo) |
 | `<option name value page default>` | MGL options |
 
 The shipped `resources/mister/es_systems.cfg` has 94 systems: consoles,
@@ -443,7 +444,10 @@ and the copy is removed once the game is over), a larger one in place on
 its first launch (a progress popup, cancellable), into a folder of the
 archive's name that replaces the archive, its metadata, collections,
 options and PSX/CD-i memory card following it. RAR is not supported.
-The Neo Geo and arcade systems never list archives (ROM sets);
+The Neo Geo and arcade systems never list archives as such: the Neo
+Geo lists its ROM sets, zipped (MAME) or as folders (Darksoft), that the
+core's `romsets.xml` names, titled by it, as Main's file browser does
+(see [Neo Geo ROM sets](porting/mister.md#neo-geo-rom-sets));
 where systems share a folder, one of them lists its zips (Game Boy for
 Game Boy Color and Mega Duck, NES for FDS...; on a merged drive, the
 system whose folder it is); Jaguar CD discs are not unpacked. See the

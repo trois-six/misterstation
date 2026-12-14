@@ -4,7 +4,7 @@ title: "Porting notes: archived games on MiSTer (src/app/mister/unpack.rs)"
 description: "How MiSTer mode launches archived games: zip cartridges through Main_MiSTer's zip paths, CHD as it is, and what Main cannot read at a usable speed (zipped discs, 7z, gzip) extracted to /tmp at each launch up to 64 MiB or unpacked in place on its first launch, with the scope, the safety steps, the data that follows the game, the progress screen, the costs, the board measurements and steps."
 tags: [porting, mister, zip, 7z, gzip, launcher, gamelist, collections, saves]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (FileIsZipped, FileSeek, FileGenerateSavePath)" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (MGL file items)" }
@@ -92,7 +92,10 @@ central directory per launch; the archive is never changed.
 
 Not listed: the Neo Geo systems and the arcade system (their zips are ROM
 sets that Main loads as sets), the computers (their disk images are
-mounted with random access, see below) and the NDS.
+mounted with random access, see below) and the NDS. The Neo Geo's zipped
+sets are listed by another rule, by name, when the core's `romsets.xml`
+names them, and launched as the zip itself (see
+[Neo Geo ROM sets](mister.md#neo-geo-rom-sets)).
 
 Shared folders: a file is listed by its extension, but a zip's is
 `.zip` for every system, and telling them apart would mean opening every

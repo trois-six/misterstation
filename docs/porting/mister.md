@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -24,6 +24,9 @@ sources:
   - { id: bato-hotkeys, resource: "https://github.com/batocera-linux/batocera.linux/blob/master/python-src/batocera-launch/resources/hotkeys.keys", title: "Batocera hotkeys.keys (the default HOTKEY combos)" }
   - { id: bato-evmapy, resource: "https://github.com/batocera-linux/batocera.linux/blob/master/python-src/batocera-launch/batocera_launch/devices/evmapy.py", title: "Batocera evmapy.py (how a hotkey combo is armed)" }
   - { id: evmapy-source, resource: "https://github.com/kempniu/evmapy/blob/bd65338c236cd30b4f2d7835733ea5d6b108b75d/evmapy/source.py", title: "evmapy source.py (when a combo fires)" }
+  - { id: main-neogeo, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/neogeo/neogeo_loader.cpp", title: "Main_MiSTer neogeo_loader.cpp (neogeo_scan_xml, neogeo_get_altname, neogeo_romset_tx)" }
+  - { id: neogeo-core, resource: "https://github.com/MiSTer-devel/NeoGeo_MiSTer/blob/ffaab14cd6cc8683bcf88b710cb7d52934f0ec68/xml.md", title: "NeoGeo_MiSTer xml.md (romsets.xml, romset.xml, zips)" }
+  - { id: neogeo-romsets, resource: "https://github.com/MiSTer-devel/NeoGeo_MiSTer/blob/ffaab14cd6cc8683bcf88b710cb7d52934f0ec68/releases/romsets.xml", title: "NeoGeo_MiSTer releases/romsets.xml (the Darksoft catalogue)" }
 ---
 
 # Scope
@@ -46,6 +49,7 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 | Main `set_arcade_root`[^main-mra-loader] | `cores::arcade_root` |
 | Main `get_display_name`[^main-file-io] | `cores::split_core_name` |
 | Main core browser (`SCANO_CORES`) | not ported: no screen lists cores |
+| Main Neo Geo browser (`SCANO_NEOGEO`), `neogeo_scan_xml`, `neogeo_get_altname`[^main-neogeo] | `romsets::{Scan, FolderSets, Catalogue}`, used by `SystemData::populate_folder_from` ([Neo Geo ROM sets](#neo-geo-rom-sets)) |
 | Main `findPrefixDir(GAMES_DIR, true)`[^main-file-io] | `game_drives::Storages::roots_for`: a system's folders on the merged drives and shares, in Main's order ([game drives](mister-game-drives.md)) |
 | `/proc/self/mounts` | `mounts::{parse_mounts, is_visible}` (shared with the system menus) |
 | `blkid`'s `UUID` | `fs_probe::{identify, probe}` |
@@ -497,6 +501,102 @@ and stick-B directions, and whether GUN4IR, OpenFIRE and Blamcon guns
 fire through the joystick (Gun Fire Joy) in the mode their makers
 recommend for MiSTer.
 
+# Neo Geo ROM sets
+
+The NeoGeo core loads three kinds of game: a `.neo` file, a zipped MAME
+style set (`mslug.zip`) and a set folder in the Darksoft layout
+(`mslug/` holding `prom`, `crom0`...)[^neogeo-core]. MiSTerStation lists
+the three, as Main_MiSTer's file browser does. The system opts in with
+`romsets="1"` on the `<slot>` that loads them (the shipped `neogeo`
+system's `.neo` slot, `f` index 1: the core's `FS1,*,Load ROM set`).
+
+## What Main does
+
+* **Listing** (`ScanDirectory` with `SCANO_NEOGEO`[^main-file-io],
+  `neogeo_scan_xml` and `neogeo_get_altname`[^main-neogeo]): the browser
+  shows `.neo` files and folders only, a zip counting as a folder. The
+  folder's catalogue is its own `romsets.xml`, else the one in the core's
+  home folder (`HomeDir()`, the first `games/NEOGEO` in Main's storage
+  order); at most 1000 `<romset>` entries are kept. A zip or folder
+  whose name (the zip's without `.zip`) is one of an entry's names is a
+  game: `name="burningfh,brningfh"` lists several, matched without case,
+  the first entry in file order winning. Its title is the entry's
+  `altname`, `altname (brningfh)` when found by a later name, "No name"
+  without one; an entry with a `hide` attribute is not listed at all.
+  Before the catalogue, a folder holding its own `romset.xml` (one entry)
+  is a game titled by that entry's `altname`, else its `name`. Anything
+  else is a folder to enter (a zip is browsed like one).
+* **Loading** (`neogeo_romset_tx`[^main-neogeo], called for the file
+  item of an MGL as for the browser's choice[^main-menu]): a `.neo` is
+  loaded from its header; a set's file list comes from
+  `<root>/<path>/romset.xml`, else the catalogue beside the set, else the
+  home one; it is checked (each listed file must exist, in the zip or
+  the folder) unless the folder holds `crom0` and `prom` (a Darksoft
+  set). Main prefixes the storage root to the set's path for
+  `romset.xml`, so an absolute MGL path never finds it; the catalogue
+  lookups work with either form.
+* **BIOS**: `neogeo.zip` is not a set; the system ROMs are read from the
+  home folder (`uni-bios.rom`, `sp-s2.sp1`/`neo-epo.sp1`, `000-lo.lo`,
+  `sfix.sfix`).
+
+## What MiSTerStation does
+
+* **Listing** (`romsets::Scan`, `SystemData::populate_folder_from`):
+  the same rules, from the folder listing ES's scan reads anyway. A zip
+  or folder the catalogue names is a game (a folder set is never
+  entered); a hidden set is not listed; a sub-folder whose listing holds
+  a `romset.xml` naming it is a game, its content not scanned. The home
+  folder is the first of the system's folders that exists, in Main's
+  order (`SystemEnvironmentData::roots`, else `<path>`). `.neo` files
+  and the rest of ES's rules are unchanged; a BIOS or device set is left
+  out as ES leaves out its zip (`isArcadeAsset`).
+* **Names**: the catalogue's title is the game's default name, the
+  gamelist's name replaces it (ES's rule for the display name); not
+  saved unless the entry is written for another change. Without an
+  `altname`, the file's ES name (MAME names for the `neogeo` platform)
+  instead of Main's "No name". `.neo` files keep ES's name (Main reads
+  each one's header to title it: a file read per game).
+* **Gamelist**: entries bind by path (`./mslug.zip`, `./mslug`); a set
+  the scan listed passes the extension check (a game the scan made always
+  did); with `ParseGamelistOnly` (no scan), a zip or a name without
+  extension of such a system is trusted like the rest of the gamelist.
+* **Launch** (`plan_with`, `unpack::launch_path`): a set goes through the
+  `romsets="1"` slot (`MisterSpec::select_slot`'s last fallback), the zip
+  itself (it is not opened for a member); a folder holding a
+  `romset.xml` is written relative to the core's home folder
+  (`PathStyle::HomeRelative`, one `stat` at launch), the only form in
+  which Main finds that file. Nothing is ever unpacked (`may_unpack`).
+
+## Costs and limits
+
+* Free when unused: no system other than one with `romsets="1"` reads
+  anything; that system reads a catalogue only when a folder holds a zip
+  or a folder that is not a game by its extension, once per folder (the
+  home catalogue once per scan), and drops it after the scan. The
+  shipped catalogue (283 sets, 41 KB)[^neogeo-romsets] is parsed in a
+  transient DOM and kept as its names and titles (about 20 KB,
+  estimated from the entries' sizes) during the scan. No `stat`
+  is added: `romsets.xml` and `romset.xml` are seen in the listing of
+  the folder that holds them, which the scan reads anyway.
+* Not reproduced: a zip the catalogue does not name is not listed
+  (zips are not browsed as folders, see [zipped games](mister-unpack.md));
+  a set the catalogue names is titled by it even when its folder holds a
+  `romset.xml` (Main's title; telling would cost a `stat` per set; the
+  launch still reads the `romset.xml`, see above); a zip holding a
+  `romset.xml` is not a set.
+* Existing installations keep the `es_systems.cfg` they have
+  (`install.sh` writes the new one as `es_systems.cfg.new`): ROM sets are
+  listed once `romsets="1"` is on the `neogeo` slot there.
+
+## Tests
+
+`romsets::tests` (catalogue rules, Main's 1000 entries, `romset.xml`
+titles, which catalogue a folder uses, the home folder in Main's order,
+nothing read before a lookup), `system_data::tests::neogeo_rom_sets_*`
+(the scan, names, gamelist, hidden, BIOS, own catalogues, set folders;
+a system without the attribute; `ParseGamelistOnly`) and
+`launcher::tests::neogeo_romsets_go_through_the_romset_slot` (the MGLs).
+
 # Zipped games
 
 A zipped cartridge is launched through Main's zip path
@@ -556,3 +656,6 @@ costs and board measurements: [zipped games](mister-unpack.md).
 [^bato-hotkeys]: Batocera hotkeys.keys (the default HOTKEY combos)
 [^bato-evmapy]: Batocera evmapy.py (how a hotkey combo is armed)
 [^evmapy-source]: evmapy source.py (when a combo fires)
+[^main-neogeo]: Main_MiSTer neogeo_loader.cpp (neogeo_scan_xml, neogeo_get_altname, neogeo_romset_tx)
+[^neogeo-core]: NeoGeo_MiSTer xml.md (romsets.xml, romset.xml, zips)
+[^neogeo-romsets]: NeoGeo_MiSTer releases/romsets.xml (the Darksoft catalogue)

@@ -36,6 +36,10 @@
 //! case-insensitive, `?` matches one character), `type` (`f`/`s`), `index`,
 //! `delay` (seconds, default 1), optional `reset_delay`/`reset_hold` (adds
 //! `<reset>`), and optional `rbf`/`setname`/`same_dir` overrides.
+//! `romsets="1"`: the slot also loads the core's ROM sets, a zip or a
+//! folder its `romsets.xml` names (the Neo Geo core, see
+//! [`super::romsets`]); such a set is listed as a game and launched
+//! through this slot.
 //!
 //! `<option name value [page] [default="1"]>` children become MGL options.
 
@@ -69,6 +73,8 @@ pub struct Slot {
     pub rbf: Option<String>,
     pub setname: Option<String>,
     pub same_dir: Option<bool>,
+    /// `romsets="1"`: loads the ROM sets of the core's `romsets.xml` too.
+    pub romsets: bool,
 }
 
 /// The `<mister>` element of a system.
@@ -195,6 +201,21 @@ impl MisterSpec {
             })
             .map(|(_, s)| s)
             .or(self.default_slot.as_ref())
+            // a ROM set (a zip or a folder): the slot loading them
+            .or_else(|| self.romset_slot())
+    }
+
+    /// The `<slot>` loading the core's ROM sets (`romsets="1"`), if any.
+    #[must_use]
+    pub fn romset_slot(&self) -> Option<&Slot> {
+        self.slots.iter().find(|s| s.romsets)
+    }
+
+    /// Whether the system's core loads ROM sets that its `romsets.xml`
+    /// names (zips and folders listed as games, see [`super::romsets`]).
+    #[must_use]
+    pub fn lists_romsets(&self) -> bool {
+        self.romset_slot().is_some()
     }
 
     /// Whether `name` (a file name or a path) has an extension listed by a
@@ -354,6 +375,7 @@ fn parse_slot(node: XmlNode<'_>, is_slot: bool) -> std::result::Result<Slot, Str
         } else {
             None
         },
+        romsets: is_slot && attr(node, "romsets") == Some("1"),
     })
 }
 
@@ -602,6 +624,7 @@ mod tests {
         let mut zipped = 0;
         let mut sevens = 0;
         let mut discs = Vec::new();
+        let mut romset_systems = Vec::new();
         for sys in list.children_named("system") {
             let child = |t: &str| sys.child(t).map_or("", |n| n.text().get()).to_string();
             let name = child("name");
@@ -619,6 +642,9 @@ mod tests {
                 assert!(!child(t).trim().is_empty(), "{name}: empty <{t}>");
             }
             let spec = MisterSpec::from_system_node(sys).unwrap().unwrap();
+            if spec.lists_romsets() {
+                romset_systems.push(name.clone());
+            }
             // Every listed extension must reach a slot (or launch directly);
             // a zip is launched through a member (`unpack::launch_path`) or
             // unpacked (disc systems): never in a system of ROM sets, nor
@@ -657,6 +683,8 @@ mod tests {
             count += 1;
         }
         assert!(count >= 60, "only {count} systems");
+        // the Neo Geo core loads the sets its romsets.xml names (zips, folders)
+        assert_eq!(romset_systems, ["neogeo"]);
         // .zip and .ZIP, .7z and .7Z, .gz and .GZ: the same systems
         assert_eq!(zipped, 2 * 46);
         assert_eq!(sevens, 2 * zipped);
