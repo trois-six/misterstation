@@ -4,7 +4,7 @@ title: "The main thread's motion frame on the DE10-Nano"
 description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window, a held carousel's step bursts kept from holding the pacer on two refreshes, the video layer's pictures shown by the decoder thread at their time, the layers under small animated areas cached, the infinite storyboards stepped every second refresh, the frames that change nothing ended on a refresh, a turned video's pictures converted in two passes and handed to its texture without a copy, the rasterizer's frames drawn in part) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step and what holds Alekfull-ARTFLIX on three refreshes, where its video's pictures were lost (taken once per loop of the UI), what its still view repaints and why it came every 45 to 50 ms, where Hypermax-Plus-PixN's turned video's pictures spent their time (the decoder's conversion, the UI's copy, the turned rows, the core's whole frames), what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads, half-size, pacing]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T21:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
@@ -23,6 +23,7 @@ sources:
   - { id: video9, resource: ../porting/mister-fpga.md, title: "Compositor porting notes: buffers and pictures, the pictures shown by the decoder thread" }
   - { id: runs10, resource: "board campaign notes of 2026-12-12 and 13 (not published: runs tr-cen-ctl (census), tr-dump-ctl (per-command dump), tr-gdb-ctl (gdb sampling of a profiling build), tr-new-0, tr-ctl-1, tr-ctl-2, tr-new-1, tr-new-2, tr-noref-1, tr2-ctl-1, tr2-ctl-2, tr2-new-1, tr2-new-2 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home; MiSTerStation's branch on main ed5fde84, whose binary is the control; Alekfull-ARTFLIX's systemview/6A.xml read on the board)", title: "Alekfull-ARTFLIX's still view: board runs" }
   - { id: runs10b, resource: "board campaign notes of 2026-12-13 (not published: runs tr3-ctl-1 to 4, tr3-new-1 to 4 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home)", title: "The final build of the tenth round: board runs" }
+  - { id: final, resource: "board campaign notes of 2026-12-14 (not published: runs final-1 to 3 on the DE10-Nano, main 598ace49, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home, eight themes)", title: "The closing reference: board runs" }
   - { id: runs11b, resource: "board campaign notes of 2026-12-14 (not published: runs tw-ctl-1 to 3, tw-new-1 to 3 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home)", title: "Hypermax-Plus-PixN's turned video: the confirmation against main" }
   - { id: runs11, resource: "board campaign notes of 2026-12-13 (not published: runs tv-diag-1, tv-try-1 to 6, tv-ctl-1 to 3, tv-new-1 to 3 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home; the control is main 6ce40ad0 with the perf-video counters alone; bench_decode on the board with a 640x480 MPEG-2 snap of the converted home)", title: "Hypermax-Plus-PixN's turned video: board runs" }
   - { id: video11, resource: ../porting/core-video.md, title: "Video porting notes: two passes, the rounded corners on the renderer's texels, the perf-video counters" }
@@ -1296,7 +1297,38 @@ ARTFLIX's held list and art-book-next's return and list, low in the
 campaign above, are within main's spread here: the counters' control
 had drawn them high. `VmHWM` within each other's spread.
 
+## The closing reference
+
+The owner closed this study on 2026-12-14: no further optimisation, a
+last campaign of main as it stands as the reference (main 598ace49, a
+`perf-stats` build, the menu core `ng-fix1`, the converted videos'
+home, three rounds over every campaign theme; runs `final-R`)[^final],
+fps per phase (`fan.py`; the held carousel is its last 1.3 s):
+
+| Theme | Still view | Carousel | Held carousel | Whole list | Back to the system view | `VmHWM` (MB) |
+|---|---|---|---|---|---|---|
+| carbon | static | 55.0-56.8 | 56.9-60.0 | 10.5-10.6 | 10.3-11.5 | 54.7-56.3 |
+| carbon-2021 | static | 56.1-56.3 | 60.0-60.2 | 6.1-9.3 | 10.2 | 54.9-56.4 |
+| art-book-next | static | 30.0-32.1 | 32.0-33.3 | 16.9-17.2 | 27.0-29.5 | 66.0-66.4 |
+| carbon-batocera | static | 32.5-41.8 | 44.9-53.8 | 16.7-17.4 | 7.1-21.5 | 94.4-97.1 |
+| knulli | static | 28.4-29.5 | 30.1-32.7 | 5.6-6.0 | 8.8-25.9 | 72.8-76.6 |
+| NeoGeo | static | (none) | (none) | 4.4 | 11.4-14.8 | 79.4-79.9 |
+| Alekfull-ARTFLIX | 26.7-29.4 | 28.7-29.5 | 29.2-29.9 | 11.7-12.3 | 21.2-21.6 | 130.3-133.0 |
+| Hypermax-Plus-PixN | 21.6-25.3 | 22.5-23.8 | 20.0-24.3 | 9.9-10.8 | 23.1-24.7 | 171.2-174.9 |
+
+No oops in any run; Main's mode back after each. Every theme's held
+carousel is at 30 fps or above but Hypermax-Plus-PixN's, whose system
+view is drawn in half-size frames throughout (its turned video and
+animations change every frame): a known limit. The items below are
+kept as notes, not as work to do: a half-size level would speed up
+frames already shown at half size, while the way out of them (a turned
+video layer and the animations composed by the menu core over a still
+1080p page) is a core change the closing leaves for later.
+
 ## Left
+
+Not pursued since the closing (above); kept for whoever reopens the
+study.
 
 * **Hypermax-Plus-PixN's core frame** (eleventh round): 29 ms for the
   part its animations change; most of it the 1080p pictures under them
@@ -1397,4 +1429,5 @@ had drawn them high. `VmHWM` within each other's spread.
 [^runs10]: Alekfull-ARTFLIX's still view: board runs
 [^runs11]: Hypermax-Plus-PixN's turned video: board runs
 [^runs11b]: Hypermax-Plus-PixN's turned video: the confirmation against main
+[^final]: The closing reference: board runs
 [^video11]: Video porting notes: two passes, the rounded corners on the renderer's texels, the perf-video counters
