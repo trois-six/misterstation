@@ -124,10 +124,26 @@ fn defer_uploads() -> bool {
 /// for the rasterizer (`rows`: the turned triangles'), making the textures
 /// resident through `surface`; `turned`: the surface's rasterizer takes
 /// turned triangles.
+#[cfg(test)]
 pub(super) fn translate(
     list: &DisplayList,
     width: i32,
     height: i32,
+    surface: &mut dyn Surface,
+    out: (&mut Vec<RasterQuad>, &mut Vec<RasterRow>),
+    turned: bool,
+) -> Result<(), Refusal> {
+    let whole = Rect::new(0, 0, width, height);
+    translate_area(list, (width, height), whole, surface, out, turned)
+}
+
+/// [`translate`] of the part `area` of the frame alone: the commands
+/// clipped to it, the ones outside it left out (no row computed, no
+/// texture made resident), as the pixel loops draw a dirty rectangle.
+pub(super) fn translate_area(
+    list: &DisplayList,
+    (width, height): (i32, i32),
+    area: Rect,
     surface: &mut dyn Surface,
     (quads, rows): (&mut Vec<RasterQuad>, &mut Vec<RasterRow>),
     turned: bool,
@@ -135,19 +151,28 @@ pub(super) fn translate(
     let mut deferred = DEFERRED.take();
     deferred.clear();
     let defer = defer_uploads().then_some(&mut deferred);
-    let out = translate_list(list, (width, height), surface, (quads, rows), turned, defer)
-        .and_then(|()| upload_deferred(&deferred, surface, quads));
+    let out = translate_list(
+        list,
+        (width, height),
+        area,
+        surface,
+        (quads, rows),
+        turned,
+        defer,
+    )
+    .and_then(|()| upload_deferred(&deferred, surface, quads));
     // (no texture held past the frame)
     deferred.clear();
     DEFERRED.set(deferred);
     out
 }
 
-/// [`translate`]'s list, the missing textures put in `deferred` when it is
-/// given.
+/// [`translate_area`]'s list, the missing textures put in `deferred` when
+/// it is given.
 fn translate_list(
     list: &DisplayList,
     (width, height): (i32, i32),
+    area: Rect,
     surface: &mut dyn Surface,
     (quads, rows): (&mut Vec<RasterQuad>, &mut Vec<RasterRow>),
     turned: bool,
@@ -161,7 +186,7 @@ fn translate_list(
     if width > 1024 || width % 2 != 0 {
         return Err(Refusal::Wide);
     }
-    let screen = Rect::new(0, 0, width, height);
+    let screen = Rect::new(0, 0, width, height).intersect(&area);
     let keep = KEEP_ALPHA.get();
     for (cmd, v) in list.iter() {
         match cmd.kind {
@@ -353,6 +378,7 @@ pub(super) fn frame<'a>(
         rows,
         width,
         height,
+        area: Rect::new(0, 0, width, height),
         clear: if KEEP_ALPHA.get() { 0 } else { 0xFF00_0000 },
         quads,
     }
@@ -767,6 +793,13 @@ mod tests {
         frames: Rc<RefCell<Vec<Vec<RasterQuad>>>>,
         /// `raster_shown` calls.
         shown: Rc<RefCell<u32>>,
+        /// The pages hold the frame before but for what changed: each
+        /// frame draws its changes alone (`raster_area`).
+        partial: bool,
+        /// The `changed` of each `raster_area` call, and the area of each
+        /// frame drawn.
+        changes: Rc<RefCell<Vec<Option<Rect>>>>,
+        areas: Rc<RefCell<Vec<Rect>>>,
     }
 
     impl Surface for Raster {
@@ -792,12 +825,161 @@ mod tests {
                 height: key.height,
             })
         }
+        fn raster_area(
+            &mut self,
+            changed: Option<Rect>,
+            _: (i32, i32),
+            _: HalfPlace,
+        ) -> Option<Rect> {
+            self.changes.borrow_mut().push(changed);
+            changed.filter(|_| self.partial)
+        }
         fn present_half_raster(&mut self, frame: &RasterFrame<'_>, _: HalfPlace) -> bool {
             self.frames.borrow_mut().push(frame.quads.to_vec());
+            self.areas.borrow_mut().push(frame.area);
             true
         }
         fn raster_shown(&mut self) {
             *self.shown.borrow_mut() += 1;
+        }
+    }
+
+    /// The pixels the core draws from `quads` and `rows` into `px` (`w`
+    /// pixels a row), as its model does for what these tests use: solid
+    /// and nearest texels (the textures' `texels`, by base), opaque
+    /// colors, copied.
+    #[allow(
+        clippy::many_single_char_names,
+        clippy::cast_sign_loss,
+        reason = "the core's model's names, on test sizes"
+    )]
+    fn replay(
+        quads: &[RasterQuad],
+        rows: &[RasterRow],
+        texels: &dyn Fn(u32) -> (Vec<u32>, u32),
+        px: &mut [u32],
+        w: i32,
+    ) {
+        for q in quads {
+            let (tex, tw) = q.texture.map_or((Vec::new(), 1), |t| texels(t.base));
+            let fetch = |u: i64, v: i64| {
+                let (c, r) = (usize::try_from(u).unwrap(), usize::try_from(v).unwrap());
+                tex[r * tw as usize + c]
+            };
+            if let Some(a) = q.affine {
+                for (k, r) in rows[a.rows.0 as usize..a.rows.1 as usize]
+                    .iter()
+                    .enumerate()
+                {
+                    let y = q.py0 + i32::try_from(k).unwrap();
+                    let (mut u, mut v) = (r.u, r.v);
+                    for x in r.x0..r.x1 {
+                        px[(y * w + x) as usize] = fetch(u >> 32, v >> 32);
+                        u = u.wrapping_add(a.su);
+                        v = v.wrapping_add(a.sv);
+                    }
+                }
+                continue;
+            }
+            for y in q.py0..q.py1 {
+                for x in q.px0..q.px1 {
+                    let u = i64::from(q.u0) + i64::from(q.du) * i64::from(x - q.px0);
+                    let v = i64::from(q.v0) + i64::from(q.dv) * i64::from(y - q.py0);
+                    px[(y * w + x) as usize] = if q.texture.is_some() {
+                        fetch(u >> 16, v >> 16)
+                    } else {
+                        0xFF00_0000 | q.color >> 8
+                    };
+                }
+            }
+        }
+    }
+
+    /// A part of the frame (`translate_area`): the commands clipped to it,
+    /// those outside it left out (their textures not made resident, no
+    /// row computed), and inside it the pixels of the whole frame.
+    #[test]
+    #[allow(
+        clippy::cast_sign_loss,
+        clippy::many_single_char_names,
+        reason = "test sizes"
+    )]
+    fn a_part_of_the_frame_is_its_commands_clipped_to_it() {
+        let _lock = crate::core::test_lock::lock();
+        // textures of distinct texels, each at its own base
+        let make = |w: u32, h: u32, seed: u32| {
+            let data: Vec<u8> = (0..w * h)
+                .flat_map(|i| {
+                    let t = (i.wrapping_mul(2_654_435_761) ^ seed).to_le_bytes();
+                    [t[0], t[1], t[2], 0xFF]
+                })
+                .collect();
+            Texture::new(TextureType::Rgba, false, false, w, h, Some(&data))
+        };
+        let (a, b, c) = (make(16, 8, 1), make(12, 12, 2), make(20, 10, 3));
+        let mut turned = cmd(14.0, 12.0, 20.0, 10.0, 0xFFFF_FFFF, Some(&c));
+        let (sin, cos) = (-4f32).to_radians().sin_cos();
+        for v in &mut turned.verts {
+            let d = v.pos - Vec2::new(24.0, 17.0);
+            v.pos = Vec2::new(24.0 + d.x * cos - d.y * sin, 17.0 + d.x * sin + d.y * cos);
+        }
+        let list = DisplayList::from_cmds(&[
+            cmd(0.0, 0.0, 64.0, 48.0, 0x2040_60FF, None),
+            cmd(4.0, 2.0, 16.0, 8.0, 0xFFFF_FFFF, Some(&a)),
+            // outside the part
+            cmd(48.0, 34.0, 12.0, 12.0, 0xFFFF_FFFF, Some(&b)),
+            turned,
+        ]);
+        let bases = [(&a, 0x3601_0000), (&b, 0x3602_0000), (&c, 0x3603_0000)];
+        let texels = |base: u32| {
+            let t = bases.iter().find(|(_, at)| *at == base).unwrap().0;
+            match &*t.pixels.borrow() {
+                crate::core::renderer::Pixels::Rgba(p) => (p.clone(), t.width),
+                crate::core::renderer::Pixels::Alpha(_) => unreachable!(),
+            }
+        };
+        let mut s = Raster::default();
+        let (mut quads, mut rows) = (Vec::new(), Vec::new());
+        let mut frame = |area: Rect, s: &mut Raster| {
+            assert_eq!(
+                translate_area(&list, (64, 48), area, s, (&mut quads, &mut rows), true),
+                Ok(())
+            );
+            // (the mock's bases, by the textures' sizes)
+            for q in &mut quads {
+                if let Some(t) = &mut q.texture {
+                    t.base = match t.width {
+                        16 => 0x3601_0000,
+                        12 => 0x3602_0000,
+                        _ => 0x3603_0000,
+                    };
+                }
+            }
+            let mut px = vec![0u32; 64 * 48];
+            replay(&quads, &rows, &texels, &mut px, 64);
+            (quads.clone(), px)
+        };
+        let (_, whole) = frame(Rect::new(0, 0, 64, 48), &mut s);
+        // (each of the turned image's triangles asks for its texture)
+        assert_eq!(s.uploads.len(), 4);
+        s.uploads.clear();
+        let area = Rect::new(8, 4, 30, 20);
+        let (part, px) = frame(area, &mut s);
+        // inside the part, nothing outside it
+        assert!(
+            part.iter()
+                .all(|q| q.px0 >= 8 && q.px1 <= 38 && q.py0 >= 4 && q.py1 <= 24)
+        );
+        // the background, the first image and the turned one's two
+        // triangles; the image outside it neither drawn nor made resident
+        assert_eq!(part.len(), 4);
+        assert_eq!(s.uploads.len(), 3);
+        assert!(s.uploads.iter().all(|k| k.width != 12));
+        for y in 4..24 {
+            for x in 8..38 {
+                let k = (y * 64 + x) as usize;
+                assert_eq!(px[k], whole[k], "pixel {x}, {y}");
+            }
         }
     }
 
@@ -1295,5 +1477,73 @@ mod tests {
         let list = slide(32.0);
         crate::core::renderer::Backend::render_list(&mut b, &list, &prev, false);
         assert_eq!(frames.borrow().len(), drawn + 1);
+    }
+
+    /// Once the motion's frames are the rasterizer's, a frame that changes
+    /// a part of the screen has it draw the part its page misses (as the
+    /// surface says, `raster_area`): the frame's changes since the last
+    /// one, at half the size, widened to even columns. The first frame of
+    /// the motion, and any frame after one the core did not draw, are
+    /// whole.
+    #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap,
+        clippy::cast_sign_loss,
+        reason = "test sizes"
+    )]
+    fn a_frame_that_changes_a_part_draws_that_part() {
+        let _lock = crate::core::test_lock::lock();
+        let s = Raster {
+            partial: true,
+            ..Raster::default()
+        };
+        let (frames, changes, areas) = (
+            Rc::clone(&s.frames),
+            Rc::clone(&s.changes),
+            Rc::clone(&s.areas),
+        );
+        let mut b = super::super::SoftwareBackend::new(64, 48, Box::new(s));
+        let mut prev = DisplayList::new();
+        // a motion of the whole screen, then a box moving alone (a quarter
+        // of the screen: the motion goes on)
+        let scene = |x: f32, box_x: f32| {
+            DisplayList::from_cmds(&[
+                cmd(0.0, 0.0, 64.0, 48.0, 0x2040_60FF, None),
+                cmd(x, 0.0, 64.0, 48.0, 0xC080_40FF, None),
+                DrawCmd {
+                    bounds: Rect::new(box_x.floor() as i32, 16, 33, 24),
+                    ..cmd(box_x, 16.0, 32.0, 24.0, 0x10E0_20FF, None)
+                },
+            ])
+        };
+        for x in 0..3u8 {
+            let list = scene(f32::from(x) * 8.0, 10.0);
+            crate::core::renderer::Backend::render_list(&mut b, &list, &prev, false);
+            prev = list;
+        }
+        let whole = frames.borrow().len();
+        assert!(whole > 0);
+        assert!(areas.borrow().iter().all(|a| *a == Rect::new(0, 0, 32, 24)));
+        // (the first frame of the motion knows of no frame before)
+        assert_eq!(changes.borrow()[0], None);
+        for step in 1..4u8 {
+            let list = scene(16.0, 10.0 + f32::from(step) * 3.0);
+            crate::core::renderer::Backend::render_list(&mut b, &list, &prev, false);
+            prev = list;
+        }
+        let areas = areas.borrow();
+        assert_eq!(frames.borrow().len(), whole + 3);
+        for (k, area) in areas[whole..].iter().enumerate() {
+            // the box's bounds from 10 + 3k to 10 + 3(k + 1) + 33, rows 16
+            // to 40: half of them, widened to even columns
+            let k = k as i32;
+            let x0 = ((10 + 3 * k) >> 1) & !1;
+            let x1 = (((10 + 3 * (k + 1) + 33 + 1) >> 1) + 1) & !1;
+            assert_eq!(*area, Rect::new(x0, 8, x1 - x0, 12), "frame {k}");
+            assert!(frames.borrow()[whole + k as usize].iter().all(|q| {
+                q.px0 >= area.x && q.px1 <= area.x + area.w && q.py0 >= 8 && q.py1 <= 20
+            }));
+        }
     }
 }

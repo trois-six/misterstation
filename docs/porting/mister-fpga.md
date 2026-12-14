@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests; the rasterizer's textures written through a write-combined window of MiSTer_fb.
+description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests; the rasterizer's textures written through a write-combined window of MiSTer_fb, and its frames drawn in part.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -1710,6 +1710,43 @@ on a menu core with the rasterizer of its branch `raster-p0` (the core's
   unchanged; the other screens unchanged; underruns: a few lines in 3
   of 16 runs (a motion's first frame drawn under the 1080p page); with
   P2's cap, 1 of 16 (art-book-next, under the half-size page).
+
+### Frames drawn in part (2026-12-13)
+
+A half-size frame of the rasterizer that changes a part of the screen
+has the core draw that part alone, as the copied half-size frames copy
+their changes (the eleventh round of
+[the main thread's motion frame](../research/main-thread-motion-frame.md)).
+
+* **The part**: the frame's changes since the rasterizer's last frame
+  (`half`'s `raster_frame`: the frame's dirty rectangles at half the size,
+  their bounds), and what the page it goes into missed: the previous
+  frame's changes, when the page holds the frame before it
+  (`HalfPages::drawn_area`, a third `PageFlip` of the drawn frames
+  beside the two of the copied ones), widened to even columns (the
+  core's area: an even left edge and width). The first frame of a
+  motion, a forced repaint, and any frame after one the core did not
+  draw, after a frame of the CPU's into a page (either size,
+  `HalfPages::drawn_lost`) or of another size or place, are whole. A
+  bottom image moving in the FPGA's layer (Hypermax-Plus-PixN's
+  wallpaper) changes no pixel of the frames drawn without it.
+* **The translation** (`raster::translate_area`): the commands clipped
+  to the part as the pixel loops clip a dirty rectangle, those outside it
+  left out (no row computed, no texture made resident); the control
+  block's `area` (its word at `+0x14`, until now 0) and `area_size`.
+* **The page**: the frame goes only into the page planned for it
+  (`HalfPages::drawn_planned`); another page (the core stalled, Main's
+  OSD), and the frame is the CPU's, as a frame the core refuses.
+* **Pixels**: inside the part, those of the whole frame (the core's
+  arithmetic per pixel does not depend on the area); a turned triangle
+  crossing the part's left edge starts its rows there, as the CPU's
+  dirty rectangles do: its 32.32 coordinates computed at that pixel
+  instead of stepped to it, a difference of a few 2^-32 of a texel (a
+  rounding the owner's decision of 2026-11-27 allows the FPGA, and the
+  CPU's partial repaints already make).
+* **Measured**: see the research's eleventh round.
+* `perf-stats` builds: `MISTERSTATION_PERF_OFF=raster-area` draws every
+  frame whole; the `perf-video` lines sum the areas and the changes.
 
 ## Fast uploads (the rasterizer's memory write-combined)
 

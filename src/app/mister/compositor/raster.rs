@@ -64,6 +64,8 @@ use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 use super::{Compositor, PageSize, State, abi, current, lock};
+#[cfg(feature = "perf-stats")]
+use crate::core::perf_stats::raster as perf_raster;
 use crate::core::renderer::raster::{
     RasterBlend, RasterFrame, RasterKey, RasterQuad, RasterRow, RasterTexels, RasterTexture,
 };
@@ -395,8 +397,7 @@ fn control(
     count: u32,
     target: u32,
     stride: u32,
-    w: u32,
-    h: u32,
+    (left, top, width, height): (u32, u32, u32, u32),
     clear: u32,
     flags: u32,
 ) -> [u32; RC_WORDS] {
@@ -406,8 +407,8 @@ fn control(
     c[2] = count;
     c[3] = target;
     c[4] = stride & 0xFFFF;
-    c[5] = 0;
-    c[6] = (w & 0xFFFF) | h << 16;
+    c[5] = (left & 0xFFFF) | top << 16;
+    c[6] = (width & 0xFFFF) | height << 16;
     c[RC_FLAGS_WORD] = flags;
     c[8] = clear;
     c[RC_MAGIC_WORD] = RC_MAGIC;
@@ -578,7 +579,16 @@ fn probe(c: &Compositor, st: &mut State) -> bool {
     let seq = status_word(c, RS_SEQ).wrapping_add(1);
     kick(
         c,
-        &control(seq, ARENA_ADDR, 0, ARENA_ADDR + SCRATCH_OFF, 8, 2, 1, 0, 0),
+        &control(
+            seq,
+            ARENA_ADDR,
+            0,
+            ARENA_ADDR + SCRATCH_OFF,
+            8,
+            (0, 0, 2, 1),
+            0,
+            0,
+        ),
     );
     let ok = wait(c, seq, PROBE_TIMEOUT).is_some_and(|s| s & ST_REFUSED == 0);
     st.raster.seq = seq;
@@ -650,8 +660,17 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
     }
     // (written while the core draws no frame)
     if !upload_beside() {
+        #[cfg(feature = "perf-stats")]
+        let waited = Instant::now();
         st = core_idle(&c, st)?;
+        #[cfg(feature = "perf-stats")]
+        perf_raster::add(
+            &perf_raster::UPLOAD_WAIT_US,
+            waited.elapsed().as_micros() as u64,
+        );
     }
+    #[cfg(feature = "perf-stats")]
+    let _written = UploadTimer::start();
     let rs = &mut st.raster;
     if let Some(i) = rs.find(&key) {
         rs.textures[i].used = rs.frame;
@@ -685,6 +704,8 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
         #[allow(clippy::cast_possible_truncation)] // (at most `bytes`)
         let rest = ((n - at) * 4) as u32;
         rs.uploaded += rest;
+        #[cfg(feature = "perf-stats")]
+        perf_raster::add(&perf_raster::UPLOAD_BYTES, u64::from(rest));
         return Some(found(rs, i));
     }
     if len < n || bytes > rs.room || (rs.uploaded > 0 && rs.uploaded + bytes > FRAME_UPLOAD) {
@@ -705,6 +726,8 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
         }
     }
     rs.uploaded += bytes;
+    #[cfg(feature = "perf-stats")]
+    perf_raster::add(&perf_raster::UPLOAD_BYTES, u64::from(bytes));
     let used = rs.frame;
     rs.textures.push(Resident {
         key,
@@ -717,6 +740,28 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
     });
     let i = rs.textures.len() - 1;
     Some(found(rs, i))
+}
+
+/// `perf-stats` builds: the time of the uploads' writes (from the wait
+/// for the core to the texture's return), added when dropped.
+#[cfg(feature = "perf-stats")]
+struct UploadTimer(Instant);
+
+#[cfg(feature = "perf-stats")]
+impl UploadTimer {
+    fn start() -> Self {
+        Self(Instant::now())
+    }
+}
+
+#[cfg(feature = "perf-stats")]
+impl Drop for UploadTimer {
+    fn drop(&mut self) {
+        perf_raster::add(
+            &perf_raster::UPLOAD_WRITE_US,
+            self.0.elapsed().as_micros() as u64,
+        );
+    }
 }
 
 /// The rasterizer starts drawing `frame` into UI page `page` (the one the
@@ -737,9 +782,21 @@ pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> Option<bool> {
     {
         return None;
     }
-    let (Ok(w), Ok(h), Ok(page)) = (
-        u32::try_from(frame.width),
-        u32::try_from(frame.height),
+    // the area drawn: inside the frame, its left edge and width even (the
+    // core's rules)
+    let part = frame.area;
+    let inside = part.x >= 0
+        && part.y >= 0
+        && part.x + part.w <= frame.width
+        && part.y + part.h <= frame.height;
+    if !inside || part.x % 2 != 0 || part.w % 2 != 0 || part.w < 2 || part.h < 1 {
+        return None;
+    }
+    let (Ok(left), Ok(top), Ok(width), Ok(height), Ok(page)) = (
+        u32::try_from(part.x),
+        u32::try_from(part.y),
+        u32::try_from(part.w),
+        u32::try_from(part.h),
         u32::try_from(page),
     ) else {
         return None;
@@ -786,8 +843,7 @@ pub fn raster_start(frame: &RasterFrame<'_>, page: usize) -> Option<bool> {
             count,
             target,
             pages.stride,
-            w,
-            h,
+            (left, top, width, height),
             frame.clear,
             flags,
         ),
@@ -818,7 +874,15 @@ pub fn raster_finish() -> Option<bool> {
         return Some(false);
     };
     #[cfg(feature = "perf-stats")]
-    log_underruns(&c, rs, pending.before, pending.flags);
+    {
+        log_underruns(&c, rs, pending.before, pending.flags);
+        // (the core's clocks at 133.33 MHz)
+        perf_raster::add(&perf_raster::FRAMES, 1);
+        perf_raster::add(
+            &perf_raster::BUSY_US,
+            u64::from(status_word(&c, RS_BUSY)) * 3 / 400,
+        );
+    }
     if state & ST_ABORTED != 0 {
         log::warn!("MiSTer compositor: the rasterizer stopped a frame that made no progress");
         return Some(false);
@@ -1469,15 +1533,28 @@ mod tests {
             3,
             0x2200_0000,
             7680,
-            960,
-            540,
+            (0, 0, 960, 540),
             0xFF00_0000,
             0x1000,
         );
         assert_eq!(c[0], 7);
         assert_eq!(c[2], 3);
         assert_eq!(c[4], 7680);
+        assert_eq!(c[5], 0);
         assert_eq!(c[6], 0x021C_03C0);
+        // a part of the page: `x | y << 16`, `w | h << 16`
+        let c = control(
+            7,
+            0x3600_0000,
+            3,
+            0x2200_0000,
+            7680,
+            (100, 50, 300, 200),
+            0xFF00_0000,
+            0x1000,
+        );
+        assert_eq!(c[5], 0x0032_0064);
+        assert_eq!(c[6], 0x00C8_012C);
         // flags at 0x1C: the rate cap in bits 15:8 (MST_RC_PACE)
         assert_eq!(c[7], 0x1000);
         assert_eq!(c[8], 0xFF00_0000);
@@ -1536,6 +1613,7 @@ mod tests {
             rows: &[],
             width: 960,
             height: 540,
+            area: crate::core::renderer::Rect::new(0, 0, 960, 540),
             clear: 0xFF00_0000,
             quads: &[],
         };

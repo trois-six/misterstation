@@ -317,3 +317,110 @@ fn each_size_knows_what_the_other_overwrote() {
     present_full(&mut flip, &mut pages, 1, 0xFF00_0007);
     present_half(&mut flip, &mut pages, 0, 0xFF00_0008);
 }
+
+/// The rasterizer's frames drawn in part (`drawn_area`): runs of frames
+/// that change a random rectangle, each drawing only the area planned for
+/// it into the page `page_for_drawn` gives (the core's frame shown when
+/// drawn, as `FbSurface` does), now and then a frame the core does not
+/// draw, a frame of the CPU's into a page, or another size: after each
+/// frame drawn its page holds the whole frame, pixel for pixel.
+#[test]
+#[allow(
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::similar_names,
+    reason = "test sizes and coordinates"
+)]
+fn a_frame_drawn_in_part_leaves_its_page_holding_the_whole_frame() {
+    let mut seed = 0x0dd5_ee11u32;
+    let mut rand = move |n: u32| {
+        seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+        (seed >> 8) % n
+    };
+    let mut half = HalfPages::new(PixelFormat::XRGB8888, LINE, &placement(W, H, (0, 0), 0))
+        .expect("half pages");
+    let mut flip = PageFlip::default();
+    let mut core = Core {
+        reading: 0,
+        published: 0,
+        shown: true,
+        accepts: true,
+    };
+    let place = HalfPlace::default();
+    let (mut size, mut frame) = ((W / 2, H / 2), 0u32);
+    // the frame's pixels (each one the frame that last changed it) and the
+    // two pages'
+    let n = (W * H) as usize;
+    let mut want = vec![0u32; n];
+    let mut pages = [vec![u32::MAX; n], vec![u32::MAX; n]];
+    let (mut partial, mut drawn_last) = (0, false);
+    for _ in 0..3000 {
+        frame += 1;
+        match rand(40) {
+            // a frame of the CPU's into a page
+            0 => {
+                half.drawn_lost();
+                drawn_last = false;
+                pages[rand(2) as usize].fill(u32::MAX - 1);
+                continue;
+            }
+            // another size
+            1 => {
+                size = if size == (W / 2, H / 2) {
+                    (W / 2 - 2, H / 2)
+                } else {
+                    (W / 2, H / 2)
+                };
+                drawn_last = false;
+            }
+            _ => {}
+        }
+        let screen = Rect::new(0, 0, size.0, size.1);
+        let changed = Rect::new(
+            rand(size.0 as u32) as i32,
+            rand(size.1 as u32) as i32,
+            1 + rand(4) as i32,
+            1 + rand(3) as i32,
+        )
+        .intersect(&screen);
+        for y in changed.y..changed.y + changed.h {
+            for x in changed.x..changed.x + changed.w {
+                want[(y * W + x) as usize] = frame;
+            }
+        }
+        let area = half
+            .drawn_area(drawn_last.then_some(changed), size, place)
+            .unwrap_or(screen);
+        let mut wait = std::time::Duration::ZERO;
+        let page = HalfPages::page_for_drawn(&mut flip, &mut core, &mut wait).expect("a page");
+        if area != screen {
+            assert!(half.drawn_planned(page));
+            partial += 1;
+        }
+        half.drawn_started(page, size, place);
+        // a frame the core does not draw: its page holds a part of it
+        if rand(50) == 0 {
+            pages[page][0] = u32::MAX - 2;
+            half.drawn_lost();
+            drawn_last = false;
+            continue;
+        }
+        for y in area.y..area.y + area.h {
+            for x in area.x..area.x + area.w {
+                let i = (y * W + x) as usize;
+                pages[page][i] = want[i];
+            }
+        }
+        half.shown_drawn(&mut flip, size, page, &mut |p| core.published = p);
+        core.wait_vsync();
+        for y in 0..size.1 {
+            for x in 0..size.0 {
+                let i = (y * W + x) as usize;
+                assert_eq!(pages[page][i], want[i], "frame {frame}, pixel {x}, {y}");
+            }
+        }
+        drawn_last = true;
+    }
+    // most frames drew a part
+    assert!(partial > 2000, "{partial}");
+}

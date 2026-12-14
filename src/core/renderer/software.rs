@@ -218,6 +218,22 @@ pub trait Surface {
         None
     }
 
+    /// The part of the next frame the rasterizer draws (`size`, shown as
+    /// `place`) that the page it goes into misses, given the part
+    /// `changed` since the frame it drew last (`None`: all of it): `None`
+    /// when the whole frame is drawn (by default; the page holds another
+    /// picture). [`present_half_raster`](Self::present_half_raster) then
+    /// takes a frame of that part alone (its `area`).
+    fn raster_area(
+        &mut self,
+        changed: Option<Rect>,
+        size: (i32, i32),
+        place: HalfPlace,
+    ) -> Option<Rect> {
+        let _ = (changed, size, place);
+        None
+    }
+
     /// Has the rasterizer draw `frame` and shows it as
     /// [`present_half`](Self::present_half) shows a half-size frame
     /// (`place`). False when it was not drawn or not shown (the CPU then

@@ -489,6 +489,20 @@ fn half_rects(
     rects
 }
 
+/// The core's area for the part `r` of the half-size frame `screen` its
+/// rasterizer draws: `r` widened to even columns (the core's rule: an even
+/// left edge and width), inside the frame; two pixels of the first row
+/// when `r` is empty (nothing changed there: the same pixels drawn again).
+fn raster_area(r: Rect, screen: Rect) -> Rect {
+    let r = r.intersect(&screen);
+    if r.is_empty() {
+        return Rect::new(0, 0, 2.min(screen.w), 1.min(screen.h));
+    }
+    let x0 = r.x & !1;
+    let x1 = (r.x + r.w + 1) & !1;
+    Rect::new(x0, r.y, x1 - x0, r.h).intersect(&screen)
+}
+
 /// `dst` becomes `src` at half the size: the vertices halved (exact in
 /// `f32`), the clip rectangles as [`half_clip`], the bounds as
 /// [`half_bounds`] within them, the same textures and video key. Reuses
@@ -746,7 +760,13 @@ impl SoftwareBackend {
                 return Some(MotionFrame::Half);
             }
             let src = self.half_source(list, prev);
-            self.motion.raster_drawn = self.raster_frame(&src);
+            // (what changed since the rasterizer's last frame: `dirty`,
+            // unless that frame is not the one shown; a bottom image moving
+            // in the FPGA's layer changes no pixel of the frames drawn
+            // without it, whose alpha lets it through, and a switch to or
+            // from the layer forces a whole frame)
+            let changed = (!started && !force && self.motion.raster_drawn).then_some(&*dirty);
+            self.motion.raster_drawn = self.raster_frame(&src, changed);
             if self.motion.raster_drawn {
                 *dirty = DirtyRects::default();
                 self.motion.drawn = Halved::Both;
@@ -1055,7 +1075,18 @@ impl SoftwareBackend {
     /// surface's rasterizer from its quads and shown (`raster`); false when
     /// a command or a texture keeps it from the rasterizer, or the surface
     /// did not show it (the CPU then draws it).
-    fn raster_frame(&mut self, src: &HalfSource<'_>) -> bool {
+    ///
+    /// `changed`: the frame's changes on the screen since the rasterizer's
+    /// last frame, the one shown (`None`: unknown). The surface says what
+    /// part of the frame its page misses ([`Surface::raster_area`]: these
+    /// changes and the previous frame's, when the page holds the frame
+    /// before it): only that part is translated and drawn, the commands
+    /// clipped to it as a dirty rectangle's pixel loops clip them. A
+    /// video playing in a view that moves elsewhere too (Hypermax-Plus-PixN's
+    /// turned one and its animated pictures: 60 to 70 % of the half-size
+    /// frame) no longer has the core draw the whole screen, nor the CPU
+    /// compute the rows of every turned picture, for each of its pictures.
+    fn raster_frame(&mut self, src: &HalfSource<'_>, changed: Option<&DirtyRects>) -> bool {
         let HalfSource {
             list,
             inside,
@@ -1065,6 +1096,35 @@ impl SoftwareBackend {
         } = *src;
         let (w, h) = inside.map_or((self.width, self.height), |r| (r.w, r.h));
         let (w, h) = (w / 2, h / 2);
+        let place = HalfPlace {
+            border,
+            halved: Halved::Both,
+            window,
+        };
+        let screen = Rect::new(0, 0, w, h);
+        // (perf-stats builds: `MISTERSTATION_PERF_OFF=raster-area` draws
+        // every frame whole, the board's comparison)
+        #[cfg(feature = "perf-stats")]
+        let changed = changed.filter(|_| !crate::core::perf_stats::off("raster-area"));
+        let changed = changed.map(|dirty| {
+            let whole = Rect::new(0, 0, self.width, self.height);
+            half_rects(src, dirty, true, Halved::Both, whole, screen).bounds()
+        });
+        let area = self
+            .surface
+            .raster_area(changed, (w, h), place)
+            .map_or(screen, |a| raster_area(a, screen));
+        #[cfg(feature = "perf-stats")]
+        {
+            use crate::core::perf_stats::raster as pr;
+            pr::add(&pr::AREA_PX, u64::from((area.w * area.h).unsigned_abs()));
+            pr::add(
+                &pr::CHANGED_PX,
+                changed.map_or(0, |c| u64::from((c.w * c.h).unsigned_abs())),
+            );
+            pr::add(&pr::UNKNOWN, u64::from(changed.is_none()));
+            pr::add(&pr::PARTIAL, u64::from(area != screen));
+        }
         let m = &mut self.motion;
         m.idle = 0;
         #[cfg(feature = "perf-stats")]
@@ -1075,10 +1135,10 @@ impl SoftwareBackend {
         #[cfg(feature = "perf-stats")]
         let timer = crate::core::perf_stats::phase_start();
         let turned = self.surface.raster_turned();
-        let translated = super::raster::translate(
+        let translated = super::raster::translate_area(
             &m.halved,
-            w,
-            h,
+            (w, h),
+            area,
             &mut *self.surface,
             (&mut m.raster, &mut m.raster_rows),
             turned,
@@ -1092,12 +1152,8 @@ impl SoftwareBackend {
             m.raster_refusal.get_or_insert(why);
             return false;
         }
-        let place = HalfPlace {
-            border,
-            halved: Halved::Both,
-            window,
-        };
-        let frame = super::raster::frame(&m.raster, &m.raster_rows, w, h);
+        let mut frame = super::raster::frame(&m.raster, &m.raster_rows, w, h);
+        frame.area = area;
         #[cfg(feature = "perf-stats")]
         let timer = crate::core::perf_stats::phase_start();
         let shown = self.surface.present_half_raster(&frame, place);

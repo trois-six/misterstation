@@ -1006,6 +1006,11 @@ mod device {
                     start.elapsed().as_nanos() as u64,
                 );
             }
+            if !drawn && let Some(half) = &mut self.half {
+                // (its page holds a frame the core did not draw, or part
+                // of one)
+                half.drawn_lost();
+            }
             if !(drawn && show) {
                 return;
             }
@@ -1049,6 +1054,10 @@ mod device {
             _bounds: Rect,
         ) {
             self.finish_raster(false);
+            // (a frame of the CPU's goes into a page)
+            if let Some(half) = &mut self.half {
+                half.drawn_lost();
+            }
             self.synced = false;
             let screen = Rect::new(0, 0, width, height);
             // the page and what to copy into it (`None`: `rects`)
@@ -1132,6 +1141,10 @@ mod device {
             rects: &[Rect],
         ) -> Option<crate::core::renderer::software::BandPage<'_>> {
             self.finish_raster(false);
+            // (a frame of the CPU's goes into a page)
+            if let Some(half) = &mut self.half {
+                half.drawn_lost();
+            }
             let flip = self.flip.as_mut()?;
             if !compositor::pages_in_use() {
                 return None;
@@ -1363,6 +1376,10 @@ mod device {
             place: crate::core::renderer::HalfPlace,
         ) -> bool {
             self.finish_raster(false);
+            // (a frame of the CPU's goes into a page)
+            if let Some(half) = &mut self.half {
+                half.drawn_lost();
+            }
             let (Some(flip), Some(half)) = (&mut self.flip, &mut self.half) else {
                 return false;
             };
@@ -1419,6 +1436,17 @@ mod device {
             compositor::raster_turned()
         }
 
+        /// The part of the next frame its page misses
+        /// ([`HalfPages::drawn_area`]).
+        fn raster_area(
+            &mut self,
+            changed: Option<Rect>,
+            size: (i32, i32),
+            place: crate::core::renderer::HalfPlace,
+        ) -> Option<Rect> {
+            self.half.as_mut()?.drawn_area(changed, size, place)
+        }
+
         fn raster_lookup(
             &mut self,
             key: crate::core::renderer::raster::RasterKey,
@@ -1459,7 +1487,20 @@ mod device {
             let mut flip_wait = std::time::Duration::ZERO;
             let page =
                 HalfPages::page_for_drawn(flip, &mut CoreFlip { fd: &self.fd }, &mut flip_wait);
+            let Some(half) = self.half.as_mut() else {
+                return false;
+            };
+            // a part of the frame goes only into the page that holds the
+            // rest ([`HalfPages::drawn_area`])
+            let whole = frame.area == Rect::new(0, 0, frame.width, frame.height);
+            let page = page.filter(|&p| whole || half.drawn_planned(p));
             let started = page.and_then(|page| compositor::raster_start(frame, page));
+            match (page, started) {
+                (Some(page), Some(_)) => {
+                    half.drawn_started(page, (frame.width, frame.height), place);
+                }
+                _ => half.drawn_lost(),
+            }
             #[cfg(feature = "perf-stats")]
             if crate::core::perf_stats::timing() {
                 crate::core::perf_stats::add_time(

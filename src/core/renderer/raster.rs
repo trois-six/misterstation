@@ -113,6 +113,11 @@ pub enum RasterTexels<'a> {
 pub struct RasterFrame<'a> {
     pub width: i32,
     pub height: i32,
+    /// The part of the frame drawn (the core's area: its left edge and
+    /// width even), the quads inside it; the page keeps its other pixels
+    /// (the whole frame unless the page holds the frame before but for
+    /// it, see `software::half`).
+    pub area: super::Rect,
     pub clear: u32,
     pub quads: &'a [RasterQuad],
     /// The turned triangles' rows ([`RasterAffine::rows`]).

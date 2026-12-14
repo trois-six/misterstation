@@ -17,9 +17,17 @@
 //! whole), and a second [`PageFlip`] of the half-size frames gives each
 //! half-size frame the rectangles its page missed (this frame's and the
 //! previous one's, the whole frame after a full-size one).
+//!
+//! The half-size frames MiSTer's rasterizer draws have a third one
+//! ([`Drawn`]): a frame that changes a part of the screen has the core
+//! draw the part its page misses ([`HalfPages::drawn_area`]: this frame's
+//! changes and the previous one's), the page keeping the rest of the frame
+//! before the previous one, as the copied frames do. Any other frame into
+//! a page (the CPU's, of either size), a frame the core did not draw, or
+//! another size or place starts afresh: the next frame is drawn whole.
 
 use super::{Blitter, FlipCore, NextPage, PageFlip, PixelFormat, Placement};
-use crate::core::renderer::Rect;
+use crate::core::renderer::{HalfPlace, Rect};
 
 /// A half-size frame: its pixels, width, height and the rectangles
 /// changed since the last one.
@@ -35,6 +43,22 @@ pub(crate) struct HalfPages {
     /// The size of the last half-size frame (a frame of another size
     /// starts afresh: the pages hold another picture).
     size: (i32, i32),
+    /// What each page holds of the rasterizer's frames.
+    drawn: Drawn,
+}
+
+/// What each page holds of the half-size frames MiSTer's rasterizer drew
+/// (see the module docs).
+#[derive(Debug, Default)]
+struct Drawn {
+    /// The pages, as for the copied frames: the page each frame went to,
+    /// and the part of the screen it changed.
+    pages: PageFlip,
+    /// The frames' size and place (another one starts afresh).
+    key: Option<((i32, i32), HalfPlace)>,
+    /// The frame planned last ([`HalfPages::drawn_area`]): its page, the
+    /// part drawn and the part it changes.
+    planned: Option<(usize, Rect, Rect)>,
 }
 
 impl HalfPages {
@@ -72,6 +96,7 @@ impl HalfPages {
             blitter: Blitter::new(format, line_length, placement).ok()?,
             pages: PageFlip::default(),
             size: (0, 0),
+            drawn: Drawn::default(),
         })
     }
 
@@ -132,6 +157,66 @@ impl HalfPages {
         }
     }
 
+    /// The part of the next frame the rasterizer draws (`size`, shown as
+    /// `place`, `changed` since the frame it drew last: `None`, all of it)
+    /// that its page misses: `changed` and what the previous frame changed,
+    /// when the page holds the frame before the previous one; `None` when
+    /// all of it is drawn. The frame goes into the page this plans for
+    /// ([`drawn_started`](Self::drawn_started) then learns it), or is
+    /// drawn whole ([`drawn_planned`](Self::drawn_planned)).
+    pub(crate) fn drawn_area(
+        &mut self,
+        changed: Option<Rect>,
+        size: (i32, i32),
+        place: HalfPlace,
+    ) -> Option<Rect> {
+        let d = &mut self.drawn;
+        d.planned = None;
+        let changed = changed.filter(|_| d.key == Some((size, place)))?;
+        let screen = Rect::new(0, 0, size.0, size.1);
+        // (the page after the last frame's, which `page_for_drawn` gives
+        // the next frame)
+        let page = 1 - d.pages.front;
+        let area = d
+            .pages
+            .plan(page, &[changed], screen)
+            .rects()
+            .iter()
+            .fold(Rect::default(), |acc, r| acc.union(r));
+        d.planned = Some((page, area, changed));
+        (area != screen).then_some(area)
+    }
+
+    /// Whether a frame drawn in part ([`drawn_area`](Self::drawn_area))
+    /// may go into `page`: the page it was planned for.
+    pub(crate) fn drawn_planned(&self, page: usize) -> bool {
+        self.drawn.planned.is_some_and(|(p, _, _)| p == page)
+    }
+
+    /// The rasterizer started drawing a frame of `size`, shown as `place`,
+    /// into `page`: the part [`drawn_area`](Self::drawn_area) planned for
+    /// it, or the whole frame.
+    pub(crate) fn drawn_started(&mut self, page: usize, size: (i32, i32), place: HalfPlace) {
+        let d = &mut self.drawn;
+        let screen = Rect::new(0, 0, size.0, size.1);
+        let changed = match d.planned.take() {
+            Some((p, _, changed)) if p == page && d.key == Some((size, place)) => changed,
+            _ => {
+                d.pages = PageFlip::default();
+                d.key = Some((size, place));
+                screen
+            }
+        };
+        d.pages.presented(page, &[changed]);
+    }
+
+    /// The pages hold something else than the rasterizer's frames (a
+    /// frame of the CPU's, one the core did not draw): the next one is
+    /// drawn whole.
+    pub(crate) fn drawn_lost(&mut self) {
+        self.drawn = Drawn::default();
+    }
+
     /// `page` ([`page_for_drawn`](Self::page_for_drawn)) holds a drawn
     /// half-size frame of `size`: `flip` and the half-size frames learn
     /// it, and `show(page)` shows it.
@@ -177,6 +262,7 @@ impl HalfPages {
         }
         self.pages.presented(page, rects);
         flip.presented_half(page);
+        self.drawn_lost();
     }
 }
 
