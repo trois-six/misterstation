@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
-description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
-tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
+description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, MiSTer scripts, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
+tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, scripts, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T20:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -26,6 +26,9 @@ sources:
   - { id: b-bt, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiBluetoothDevices.cpp", title: "Batocera GuiBluetoothDevices.cpp, GuiBluetoothDeviceOptions.cpp, GuiBluetoothPair.cpp" }
   - { id: b-pads, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiControllersSettings.cpp", title: "Batocera GuiControllersSettings.cpp" }
   - { id: tzdata, resource: "https://data.iana.org/time-zones/tzdb/iso3166.tab", title: "IANA time zone database iso3166.tab (public domain)" }
+  - { id: main-scripts, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/menu.cpp", title: "Main_MiSTer menu.cpp at ac2e102 (MENU_SYSTEM_SUB_SCRIPTS, MENU_SCRIPTS_PRE, MENU_SCRIPTS_FB, MENU_SCRIPTS_FB2), file_io.cpp (ScanDirectory, DirentComp, get_display_name, FileSaveConfig), video.cpp (video_chvt, video_fb_enable, video_cmd), input.cpp (pad keys while the framebuffer is shown)" }
+  - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/f1f0d53/README.md", title: "Degauss README, Running MiSTer scripts (PolyForm Noncommercial: behaviour only)" }
+  - { id: linux-vt, resource: "https://github.com/torvalds/linux/blob/master/drivers/tty/vt/vt_ioctl.c", title: "Linux vt_ioctl.c (change_console ignores switches in KD_GRAPHICS) and vt.c (redraw_screen notifies tty0/active)" }
 ---
 
 # Scope
@@ -52,6 +55,7 @@ included[^decisions], as the study proposed[^study].
 | `src/app/guis/mister/ini_settings.rs` | VIDEO & AUDIO (`MiSTer.ini`) and its option groups |
 | `src/app/guis/mister/date_time.rs` | DATE & TIME, MAC ADDRESS |
 | `src/app/guis/mister/updates.rs` | UPDATES, UPDATES & DOWNLOADS, LINUX UPDATE |
+| `src/app/guis/mister/scripts.rs` | SCRIPTS (MiSTer scripts, see [SCRIPTS](#scripts-scriptsrs)) |
 | `src/app/guis/mister/optional_databases.rs` | OPTIONAL DATABASES (UPDATES) |
 | `src/app/guis/mister/info.rs` | INFORMATION |
 | `src/app/guis/mister/controllers.rs` | CONTROLLERS and a pad's menu |
@@ -368,6 +372,7 @@ read, the directory listings say what exists.
 | `mister_video_audio` | SYSTEM SETTINGS > VIDEO & AUDIO | `ini_settings::open` |
 | `mister_date_time` | SYSTEM SETTINGS > DATE & TIME (MAC ADDRESS inside) | `date_time::open` |
 | `mister_updates` | SYSTEM SETTINGS > UPDATES | `updates::open` |
+| `mister_scripts` | SYSTEM SETTINGS > SCRIPTS | `scripts::open` |
 | `updates_and_downloads` | main menu UPDATES & DOWNLOADS (Batocera's place for updates) | `updates::open_downloads` |
 
 `date_time::open_mac_address` and `storage::open_shares` are also NETWORK
@@ -798,6 +803,257 @@ B, message box buttons, typed text) on fake backends:
   as Main does instead of restarting.
 * A password mode for `GuiTextEditPopup` / the on-screen keyboard.
 
+# SCRIPTS (`scripts.rs`)
+
+MiSTer's scripts (`Scripts/*.sh` on Main's storage: update_all,
+downloader, mrext's tools...) run from MiSTerStation's own menu, as
+Main's System menu > Scripts runs them[^main-scripts], and the user comes
+back to the same row. The owner's decisions (2026-12-14): an entry of the
+MiSTer menus only (SYSTEM SETTINGS > SCRIPTS, Main's place; no system in
+`es_systems.cfg`), with the script feature of Degauss[^degauss] (a
+competing frontend; behaviour only) under MiSTerStation's rules. Stock
+Main_MiSTer, unchanged. Backend: `src/app/mister/system/scripts.rs`;
+screen: `src/app/guis/mister/scripts.rs`.
+
+## What the user sees
+
+1. **Main's warning**, once per opening (`MENU_SCRIPTS_PRE`): its text,
+   with NO (first, and on B), YES and YES, AND DON'T ASK AGAIN. The last
+   one writes the SD card's CID (the first 32 bytes of
+   `/sys/block/mmcblk0/device/cid`) to Main's own
+   `config/script_confirm`, as Main does: a choice made in either menu
+   holds in both. When the CID cannot be read, that button is not shown
+   (Main would store zeros, which never match: it would ask again).
+2. **The list** of the Scripts folder (`<Main's root>/Scripts`: the SD
+   card, or the USB drive Main uses as its storage), as Main's browser
+   lists it (`ScanDirectory` with `SH` and `SCANO_DIR`, `DirentComp`):
+   folders first, then the scripts without `.sh`; hidden entries and
+   `System Volume Information` left out, links followed; the extension
+   `sh` exactly, ignoring case; Main's order (the labels compared ignoring
+   ASCII case over the shorter length, a label ending in a dot and three
+   characters counting without them, the shorter first).
+   `misterstation.sh` is left out of the top folder (run from here it
+   would only ask MiSTerStation to take the screen back; Degauss leaves
+   out its own `degauss.sh`). A folder opens its own list (titled with its
+   name); B goes back to the parent. An empty or unreadable folder is said
+   ("NO SCRIPTS FOUND IN ...", "COULD NOT READ ...:" with the error).
+3. **A script asks first** ("RUN THIS SCRIPT?" and its name, YES / NO):
+   Degauss does; Main runs it at once.
+4. **The script's terminal**: tty2, in Main's console mode, exactly what
+   Main shows (`agetty`'s issue line, the script's output, then "Press any
+   key to continue"; a failure adds "Script exited with status N", as
+   Degauss does). The keyboard types into it; pads too, through Main's
+   own virtual keys while the framebuffer is shown (arrows, Enter, Esc,
+   Space, Tab, Page Up/Down, `input.cpp`): scripts using `dialog` work
+   with a pad. Ctrl-C stops the script, not the prompt.
+5. **Back**: after the key, MiSTerStation takes the screen again; the
+   menus never left the stack, so the cursor is on the script's row. The
+   music starts again; the file caches are dropped (a script may change
+   files), as after Batocera's external programs.
+
+## The hand-over
+
+`file_data::run_console_session` releases the UI as for a game (sound,
+input, window, display platform) through
+`LaunchPlatform::release_console`, which calls
+`FbOwner::release_for_console`:
+
+1. as before a core: the compositor's table off, Main's mode written back
+   (if the two pages or the wide mode were on), then tty1 given back in
+   `KD_TEXT` with its keyboard (`Hold::release`). The kernel ignores a
+   VT switch away from a VT in `KD_GRAPHICS` (`change_console`)[^linux-vt],
+   so this comes first;
+2. `fb_cmd1 8888 1 <w> <h>` at the console size Main chose when it showed
+   the framebuffer (`FbGeometry::native_width/height`), waited for in the
+   driver's `mode`: the terminal size a script gets from Main's menu (its
+   columns and lines, which `dialog` uses), and the size the next
+   acquisition divides from (otherwise it would divide our own smaller
+   mode again). The framebuffer stays shown: Main keeps every input
+   device ungrabbed.
+
+Then `scripts::run` (the GUI thread blocks, as during a game):
+
+1. the wrapper is written to `/tmp/misterstation/script` (mode `0700`):
+   Main's (`MENU_SCRIPTS_FB`: `LC_ALL=en_US.UTF-8`, `HOME=/root`, `cd` to
+   the script's folder, the script, "Press any key to continue"), plus
+   `LAUNCH_ORIGIN_ID=misterstation` (Degauss sets `degauss`), `trap : INT`
+   (not inherited by the script), the status line, a script without its
+   `x` bit run with `/bin/bash`, and the key read here (`read -r -s -n
+   1`: Main reads it itself once `agetty` ended);
+2. `VT_ACTIVATE 2` on `/dev/tty0` (opened `O_NOCTTY`: MiSTerStation leads
+   its session without a terminal), and the switch waited for on
+   `/sys/class/tty/tty0/active` (`POLLPRI`, notified by `redraw_screen`),
+   at most 2 s: no `VT_WAITACTIVE`, which waits forever when the kernel
+   ignores the switch. Not shown: nothing runs, "THE SCRIPT'S TERMINAL
+   COULD NOT BE SHOWN";
+3. `/sbin/agetty -a root -l <wrapper> --nohostname -L tty2 linux`,
+   Main's command line, through `/usr/bin/setsid` (a session of its own:
+   see the deviations), started with `SIGINT` and `SIGQUIT` at their
+   default actions (`signal::DefaultInterrupts`): `misterstation.sh`
+   starts MiSTerStation as a background job of a non-interactive shell,
+   which ignores both, and an ignored signal stays ignored across `exec`
+   (`agetty` hands its own to the login program): Ctrl-C would do
+   nothing and the wrapper could not even trap it;
+4. one `poll(2)` on the child's pidfd, the inotify watch of
+   `/tmp/CORENAME` (`CoreNameWatcher`) and `tty0/active`; no timer but
+   the one below. The state machine (`scripts::Machine`):
+   * the script ends: the session ends;
+   * Main's F9 (a keyboard's) does `video_chvt(1)` (Main believes its VT
+     is 1: only its own Scripts session sets 2, which also mutes its
+     global keys): tty2 is brought back 300 ms later (`SETTLE`: after
+     Main's own `VT_WAITACTIVE 1` returned, which would otherwise wait
+     for tty1 until the script ends). F12 hides the framebuffer and opens
+     the OSD: the script goes on unseen, F9 shows it again;
+   * `CORENAME` other than `MENU` (the script loaded a core, or the user
+     did from Main's OSD): the session waits for the menu core, as after
+     a game; then the screen is taken again. A script still running then
+     goes on unseen on tty2 ("THE SCRIPT IS STILL RUNNING IN THE
+     BACKGROUND."); its `agetty` is reaped later, and no other script
+     starts while it runs (they would share tty2: "A SCRIPT IS STILL
+     RUNNING: ...");
+   * `SIGTERM` (`misterstation.sh --stop`) ends the wait; the main loop
+     then quits as usual;
+5. `VT_ACTIVATE 1`, waited for the same way; then `reacquire(true)`:
+   `FbOwner::acquire` (F9 only if Main hid the framebuffer meanwhile; our
+   mode, the console held in `KD_GRAPHICS` again, the two pages), the
+   display reopened, a full repaint.
+
+## Concurrency with the updater
+
+A script session holds the native updater's run lock
+(`/tmp/misterstation-update.lock`, `flock`, `update::lock_file`) for its
+whole duration, and does not start while it is held ("AN UPDATE IS
+RUNNING. TRY AGAIN ONCE IT IS DONE."): our update, database and Linux
+runs and the optional databases' edits take the same lock. The lock file
+alone, not `acquire_lock`'s `/proc` scan: the script may well be
+update_all or downloader itself. The other direction already exists: an
+update of ours refuses to start while update_all, downloader or
+`update.sh` runs (`concurrent_updater`, `/proc/<pid>/cmdline`), which
+also covers a script left running in the background. The automatic
+check is read-only and starts from the GUI thread's timers, which do not
+run during a session.
+
+## Edge cases
+
+* A script that reboots or powers off: as from Main's menu.
+* A script that runs `misterstation.sh`: it only sends `SIGUSR1` to us,
+  which ends nothing (the wait goes on); left out of the top folder.
+* Main restarted on the menu while the script runs (`CORENAME` rewritten
+  with `MENU`): ignored; Main shows its menu, F9 brings the framebuffer
+  back on tty1, then tty2.
+* A script reading the keyboard after F12 (Main's OSD has the input):
+  stuck until F9 or F12, as with Main.
+
+## Deviations from Main
+
+* No `..` row and no way above the Scripts folder (Main's browser walks
+  the whole card from there); `.zip` files are not shown as folders (a
+  script inside an archive cannot run); `menu.rbf` and `menu_20*` files
+  are hidden as Main hides them (Main quirk kept).
+* Main bug fixed: the wrapper quotes the paths (Main's `cd $(dirname %s)`
+  and `%s` break on a space).
+* Main bug fixed: Main forks `agetty` from its own process, which leads
+  no session (`app_restart` forks twice; on the board Main's pid is its
+  session's plus one), so `agetty` cannot make tty2 its controlling
+  terminal (`TIOCSCTTY` needs a session leader): Main's scripts run with
+  no controlling terminal, Ctrl-C reaches nothing, and the script stays
+  in Main's process group. Started the same way from MiSTerStation, the
+  script was in MiSTerStation's session and process group (seen on the
+  board: `tpgid` -1, the script's group MiSTerStation's pid). `setsid(1)`
+  (not a group leader here: it calls `setsid()` and `exec`s `agetty` in
+  the same process, which the pidfd follows) gives the script tty2 as its
+  controlling terminal and keeps its signals away from MiSTerStation;
+  without `/usr/bin/setsid`, `agetty` is started directly.
+* Degauss's additions: the confirmation per script, the status line,
+  `LAUNCH_ORIGIN_ID`, non-executable scripts run with Bash, Ctrl-C keeping
+  the prompt.
+* Without `fb_terminal` Main runs scripts in its OSD (`MENU_SCRIPTS`,
+  `popen`, output only): not ported, MiSTerStation needs `fb_terminal`
+  to show at all.
+* With `fb_terminal=2` (analog CRT console, 640x240), Main shows the
+  console scaled to the whole output; `fb_cmd1` integer-scales and
+  centres it.
+* Degauss's SHOW SCRIPTS FOLDER option is not ported: the entry is in
+  SYSTEM SETTINGS, which MiSTer mode always shows (Batocera's rule).
+
+## Cost
+
+Nothing until SCRIPTS opens: the entry is a function pointer. Opening:
+the CID and `config/script_confirm` (32 bytes each) and one `readdir` of
+the folder on the background worker; one `readdir` per folder opened.
+While a script runs: the UI released as during a game (textures freed,
+evdev closed), the GUI thread asleep in one `poll` on three descriptors
+(pidfd, inotify, sysfs), a 300 ms timeout only after someone else's VT
+switch; the wrapper (about 400 bytes) in `/tmp`. Everything is closed
+when the session ends; a script left running keeps only its `Child`
+(a pid) until reaped.
+
+## Tests
+
+`cargo test scripts` (backend and screen): Main's listing rules on a
+temporary folder (hidden entries, links, broken links, `.SH`, `.sh.bak`,
+`.zip`, `menu_20*`, `misterstation.sh` at the top only), `DirentComp`'s
+order and quirks, the extension rule; the warning (no CID, a short CID,
+another card's file, remembered as Main writes it, a short file compared
+with zeros); the wrapper's exact text and quoting, the wrapper run by
+Bash (folder, environment, status line, prompt); Main's `agetty` command
+line, through `setsid` or not; the wrapper's mode; the state machine (end, F9 and the settle
+time, a core then the menu with the script ended or still running, a
+quit); whole sessions on a fake `SessionOps` (the calls in order: switch,
+spawn, wait, switch back; tty2 not shown runs nothing; a failed start
+gives tty1 back; signals that are not a quit ignored); the run lock
+shared both ways with the updater; the screen on a fake backend (the
+warning and its buttons with and without a CID, NO leaves, YES lists,
+DON'T ASK AGAIN remembered then skipped, a folder and B, the
+confirmation, the run after the box closed with the cursor kept, every
+refusal and failure message, an empty and an unreadable folder). The
+`VT_ACTIVATE` encoding and its failure on a non-console are in
+`core::sys`.
+
+## On the DE10-Nano (2026-12-14)
+
+MiSTerStation's menu core, 1080p output, the two UI pages on; a test
+script of our own in a scratch subfolder of `Scripts` (printing its
+terminal and environment, a `dialog` box, a key read, exit status 3),
+keys sent by a uinput keyboard, tty2's text read from `/dev/vcs2` (no
+framebuffer read); everything removed afterwards:
+
+* SYSTEM SETTINGS > SCRIPTS: Main's warning, YES, the folders first,
+  the test folder, the script, its confirmation: the session switches to
+  tty2 with the framebuffer in Main's console mode (`8888 1 1920 1080`,
+  one page; the doubled mode before and after), the script sees
+  `/dev/tty2`, 240 columns and 67 lines (Main's console),
+  `LAUNCH_ORIGIN_ID=misterstation`, `SIGINT` not ignored (MiSTerStation
+  itself has it ignored, inherited from `misterstation.sh`'s background
+  start: `SigIgn` 0x1002); `dialog` draws and takes Enter.
+* `chvt 1` during the script (what Main's F9 does): tty1 at once, tty2
+  back within the settle time ("tty2 to the front again").
+* The first build started `agetty` without a session: the script was in
+  MiSTerStation's session and process group, without a controlling
+  terminal (`tpgid` -1). Main's own process leads no session either
+  (Main's pid is its session's plus one), so Main's scripts have none.
+  With `setsid`: the wrapper leads its session, tty2 is its controlling
+  terminal; `SIGINT` to the foreground group (Ctrl-C) during the
+  script's `read` ends it ("Script exited with status 130") and the
+  prompt stays; `dialog` handles `SIGINT` itself, as on any terminal.
+* "Script exited with status 3", "Press any key to continue", a key:
+  tty1, the two pages and the compositor back, a full repaint; Return
+  twice runs the same script again (the cursor stayed on its row, the
+  second of the folder).
+* YES, AND DON'T ASK AGAIN wrote Main's `config/script_confirm` (32
+  bytes: the CID's first 32); the next opening went straight to the list;
+  the file was removed afterwards (it did not exist before).
+* With `/tmp/misterstation-update.lock` held (as during an update), the
+  script was refused and nothing started.
+* No kernel oops; Main's mode and the console as before the test.
+
+Not tried on the board (the owner's state or scripts): a script loading
+a core (the core path is the unit tests' and the launcher's), F9 and F12
+from a real keyboard, a pad in `dialog`, update_all and downloader.
+`SIGQUIT` reaches the script ignored (`SigIgn` 0x4 inside it while
+MiSTerStation spawns `agetty` with it at its default action): set by
+`agetty` or Bash, not checked further (Ctrl-\ only).
+
 # Cost
 
 | State | Threads | fds | Reads | Writes |
@@ -918,3 +1174,6 @@ the waker posting one pump per burst.
 [^perf-baseline]: Performance baseline (wave 6, phase A)
 [^app-guis-menu]: Main menu and settings menus porting notes
 [^main-cfg]: Main_MiSTer cfg.cpp (cfg_parse, ini_parse, cfg_get_name, cfg_error)
+[^main-scripts]: Main_MiSTer menu.cpp at ac2e102 (MENU_SYSTEM_SUB_SCRIPTS, MENU_SCRIPTS_PRE, MENU_SCRIPTS_FB, MENU_SCRIPTS_FB2), file_io.cpp (ScanDirectory, DirentComp, get_display_name, FileSaveConfig), video.cpp (video_chvt, video_fb_enable, video_cmd), input.cpp (pad keys while the framebuffer is shown)
+[^degauss]: Degauss README, Running MiSTer scripts (PolyForm Noncommercial: behaviour only)
+[^linux-vt]: Linux vt_ioctl.c (change_console ignores switches in KD_GRAPHICS) and vt.c (redraw_screen notifies tty0/active)
