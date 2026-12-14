@@ -1,0 +1,347 @@
+---
+type: Research Report
+title: "Start-up time and memory with a large library on the DE10-Nano"
+description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes and the ranked levers."
+tags: [research, performance, startup, memory, gamelist, mister, de10-nano, exfat]
+status: draft
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T15:45:00Z }
+sources:
+  - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (loadConfig, populateFolder, ThreadedLoading only above two cores)" }
+  - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist: a stat per entry unless ParseGamelistOnly)" }
+  - { id: es-fs, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/FileSystemUtil.cpp", title: "ES FileSystemUtil.cpp (getDirContent, isHidden)" }
+  - { id: es-vc, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp", title: "ES ViewController.cpp (preload: every game list view built at start)" }
+  - { id: es-settings, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp", title: "ES Settings.cpp (ThreadedLoading off by default)" }
+  - { id: degauss, resource: "https://github.com/giancarloerra/Degauss", title: "Degauss README, \"Why Degauss\" (0.47 s to the first frame, 0.57 s to open 12,605 games, ~300 bytes a game, nothing resident)" }
+  - { id: perf, resource: ./performance-baseline.md, title: "Performance baseline: the perf-stats harness and its frame log" }
+---
+
+# Start-up time and memory with a large library on the DE10-Nano
+
+> Part of the [research notes](index.md). Owner's request of 2026-12-14
+> ("regarde le temps de démarrage"), set against Degauss's published
+> figures[^degauss]. Measurement only: nothing in the program was changed.
+
+## Summary
+
+* **First frame** (the loading screen): **0.95-1.1 s** after the launcher
+  starts, warm, **1.5-1.9 s** cold (page cache dropped), whatever the
+  library: it does not depend on the games. About half of it is the
+  MiSTer screen hand-over with Main_MiSTer (F9, Main's mode, the menu
+  core's probe), the rest the framebuffer pages, the fonts and the
+  1080p loading screen.
+* **System view usable** (the main loop's first frame), carbon:
+  * 1 game: 1.4 s warm, 2.2 s cold;
+  * 12,600 games over 10 systems, no gamelist: **2.1-2.3 s** warm,
+    3.2 s cold; with scraped gamelists (9 MB of XML): **2.8 s** warm,
+    **4.2 s** cold;
+  * 12,600 games in one folder: 1.8-2.0 s warm (2.4 s with its gamelist),
+    3.1 s cold (4.0 s);
+  * the board's real library (94 systems, about 2,000 files and 744
+    `.mra`): 2.6 s warm, 4.2 s cold.
+  * art-book-next adds 0.2-0.5 s warm (its first frame alone 0.2 s).
+* **Opening the 12,600-game list**: the list is on screen **0.24-0.53 s**
+  after the key (carbon; 0.43-0.74 s art-book-next), the view transition
+  ends 0.8-1.0 s after it. A 1,260-game list: 0.21-0.27 s.
+* **Memory**: VmRSS 34 MB with one game, 40-60 MB with 12,600 games
+  (peak 48-65 MB); the games cost about **0.5 KB each** without metadata
+  and **1 KB each** with a scraped gamelist. **While a core runs**,
+  MiSTerStation stays alive but drops its textures, fonts and screen
+  buffers: **11.8 MB RSS** (1.8 MB anonymous) with one game, **25 MB**
+  (14.8 MB anonymous) with 12,600 scraped games, which it keeps.
+* **Files**: no file is opened or `stat`ed per game. The 12,600-game
+  start reads the 10 folder listings (368 `getdents64`, 711 KB) and the
+  10 gamelists (7.2 MB in 20 reads); ES would also `stat` every gamelist
+  entry (12,600 `stat`s or more) and build every game list view at
+  start.
+* **Against Degauss** (0.47 s to the first frame, 0.57 s to open 12,605
+  games): MiSTerStation's first frame is 2x slower, its usable system
+  view 4-6x slower with 12,600 games, its list opening comparable (list
+  drawn faster, transition included slower). The gap is mostly fixed
+  cost (screen hand-over, 1080p loading screen, theme and system view),
+  not the library: a persistent index like Degauss's would save about
+  0.4-1.2 s warm and 1-2 s cold on 12,600 scraped games, never the fixed
+  1.4 s, and it conflicts with "files read identical to ES" (owner's
+  decision).
+
+## Method
+
+* **Board**: DE10-Nano, MiSTer Linux 6.18, menu core
+  `misterstation-menu-ng-fix1.rbf` (the core loaded before, loaded again
+  at the end), output 1920x1080, `--video fbdev --renderer software
+  --resolution 1920 1080`, started through the shipped launcher
+  (`/media/fat/Scripts/misterstation.sh` with `MS_DIR`/`MS_BIN`), like a
+  user's start. Two Sinden light guns were plugged in: the Sinden
+  driver's child process starts with MiSTerStation in every run (the
+  board's normal state). The automatic update check waits 30 s after
+  the main loop starts and never ran inside a measured window.
+* **Builds**: main at `6c6af83d`, DE10-Nano release build with the
+  shipped features (`mister-linux-update,music,ffmpeg`) and the same
+  plus `perf-stats` (frame log[^perf]). Timings come from the
+  `perf-stats` build; the shipped build was run on two scenarios to
+  check it: ready 0.1-0.2 s earlier and 1.3-1.5 MB less RSS (the
+  counting allocator and the frame log).
+* **Home and libraries**: a scratch home on the SD card's exFAT
+  (`/media/fat/misterstation-agent/startup-tmp`, removed afterwards),
+  default settings but `ThemeSet`, `EnableSounds=false` and
+  `audio.bgmusic=false` (a silent board), so Batocera's defaults hold
+  (`ThreadedLoading` on, `PreloadUI` off, `TransitionStyle` `auto`,
+  `SplashScreen` on). Libraries (each game a 16-byte file with a
+  plausible name and the system's extension; systems copied from the
+  board's real `es_systems.cfg` with their `<mister>` element, the path
+  changed):
+
+  | name | library |
+  |---|---|
+  | `altair` | one system, one 21-byte test program (the floor) |
+  | `real` | the board's real `es_systems.cfg` (94 systems) on `/media/fat/games` and `_Arcade`, read only |
+  | `lib10` | nes, snes, megadrive, gb, gbc, gba, mastersystem, pcengine, atari2600, n64: 1,260 games each (12,600), no gamelist |
+  | `lib10g` | `lib10` with a gamelist per system (name, desc of 30-60 words, image path to a missing file, rating, date, developer, publisher, genre, players: 7.2 MB in all) |
+  | `lib10go` | `lib10g` with `ParseGamelistOnly` |
+  | `lib1` | one system (snes), 12,600 games in one folder, as Degauss's 12,605-game folder |
+  | `lib1g` | `lib1` with its gamelist (7.2 MB) |
+
+* **Runs**, under the board lock, per library and theme: one cold run
+  (`sync; echo 3 > /proc/sys/vm/drop_caches` just before the launcher),
+  then two warm runs. Each run: launcher started (`t0`), the ready flag
+  `/tmp/emulationstation.ready` (Batocera's, written just before the
+  main loop) and its `mtime`, wait for an idle process, `/proc/PID`
+  status, io and `smaps_rollup`, then Return (the first system's list),
+  idle again, status again, stop.
+  * *main*: the frame log's `start_us` (`perf_stats::init`, first thing
+    in `main`);
+  * *first frame*: the frame log's first presented frame (the loading
+    screen);
+  * *ready*: the ready flag's `mtime`;
+  * *usable*: the first presented frame after the ready flag (the
+    system view, the main loop polling input from then on);
+  * *list first*: from the key press (the key tool's mark minus its
+    100 ms hold) to the first presented frame; *list settled*: to the
+    last frame of that burst (the transition's end).
+* **System calls**: a static armv7 `strace` 7.2 built with zig for the
+  measurement (the board has none) on warm runs: `-f -c` (counts),
+  `-f -tt -T` (timeline), `-f -e trace=%file,getdents64,read,close`
+  (files). Traced runs are about 20 % slower and are used only for
+  counts and order.
+* **A game**: the shipped build, a copy of the board's
+  `games/Altair8800/serialporttest.rom` (21 bytes) in the scratch home,
+  the Altair 8800 core (no sound), launched from the list; snapshots 8 s
+  and 18 s into the game; the menu core loaded back with `load_core`,
+  MiSTerStation stopped. Once with only that system, once with it in
+  front of `lib10g`'s ten systems.
+* **ES's `stat` cost** on exFAT: a Python loop on the board listing the
+  synthetic folders and `stat`ing every name (cold after a cache drop,
+  then warm), its own per-call overhead (12,600 `stat`s of one cached
+  path: 584 ms) subtracted.
+
+## Results
+
+### Start-up (seconds from the launcher)
+
+Ranges are the two warm runs.
+
+| run | main | first frame | ready | usable | list first | list settled | RSS / HWM (MB) | after the list (MB) | read from the card (MB) |
+|---|---|---|---|---|---|---|---|---|---|
+| altair carbon cold | 0.20 | 1.65 | 2.07 | 2.23 | - | - | 33.4 / 41.0 | - | 13.7 |
+| altair carbon warm | 0.05 | 0.95-1.04 | 1.25-1.33 | 1.39-1.47 | - | - | 34.0 / 41.5-41.7 | - | - |
+| real carbon cold | 0.22 | 1.56 | 4.04 | 4.22 | 0.26 | 0.89 | 44.7 / 52.4 | 46.0 / 53.3 | 24.4 |
+| real carbon warm | 0.05 | 1.00-1.05 | 2.41-2.49 | 2.60-2.68 | 0.23-0.41 | 0.92-0.94 | 45.4 / 53.0 | 46.6 / 53.1-53.9 | - |
+| lib10 carbon cold | 0.17 | 1.53 | 3.03 | 3.21 | 0.25 | 0.85 | 43.9 / 51.6 | 47.4 / 53.0 | 15.7 |
+| lib10 carbon warm | 0.05 | 0.96-1.08 | 1.89-2.10 | 2.06-2.32 | 0.21-0.23 | 0.86-0.91 | 44.6 / 52.1-52.2 | 48.1 / 53.2-53.5 | - |
+| lib10g carbon cold | 0.19 | 1.54 | 3.99 | 4.17 | 0.45 | 0.91 | 49.2 / 56.8 | 53.4 / 56.8 | 22.6 |
+| lib10g carbon warm | 0.05 | 0.94-1.01 | 2.62-2.65 | 2.80-2.81 | 0.26-0.27 | 0.75-0.84 | 49.9 / 57.5 | 54.0-54.2 / 57.5 | - |
+| lib10go carbon cold | 0.23 | 1.69 | 3.93 | 4.10 | 0.32 | 0.92 | 49.2 / 56.9 | 53.5 / 56.9 | 22.6 |
+| lib10go carbon warm | 0.05 | 0.94-1.00 | 2.38-2.40 | 2.56-2.58 | 0.23-0.27 | 0.89-1.16 | 49.8-49.9 / 57.4-57.5 | 54.1-54.2 / 57.4-59.5 | - |
+| lib1 carbon cold | 0.19 | 1.57 | 2.84 | 3.05 | 0.31 | 0.89 | 39.6 / 47.1 | 43.8 / 47.1 | 15.4 |
+| lib1 carbon warm | 0.05 | 0.96-1.09 | 1.68-1.85 | 1.81-2.01 | 0.24-0.53 | 0.94-0.96 | 40.3 / 47.8-48.0 | 44.4 / 48.0-49.8 | - |
+| lib1g carbon cold | 0.19 | 1.55 | 3.79 | 3.95 | 0.53 | 0.80 | 45.4 / 57.4 | 48.5 / 57.4 | 22.3 |
+| lib1g carbon warm | 0.05 | 0.99-1.00 | 2.28-2.30 | 2.44 | 0.31-0.50 | 0.78-0.98 | 46.2 / 58.5-58.6 | 51.2 / 58.5-58.6 | - |
+| altair art-book-next cold | 0.19 | 1.90 | 2.61 | 2.86 | - | - | 36.9 / 45.5 | - | 15.2 |
+| altair art-book-next warm | 0.05 | 1.16-1.20 | 1.67-1.71 | 1.88-1.90 | - | - | 37.5-43.5 / 46.2-46.3 | - | - |
+| real art-book-next cold | 0.19 | 1.77 | 4.41 | 4.62 | 0.11 | 0.49 | 51.4 / 56.7 | 52.7 / 56.7 | 25.3 |
+| real art-book-next warm | 0.05 | 1.17-1.18 | 2.79-2.83 | 2.97-3.00 | 0.09-0.12 | 0.55-0.88 | 52.1 / 57.5-57.6 | 53.4 / 57.6-58.9 | - |
+| lib10 art-book-next cold | 0.18 | 1.78 | 3.57 | 3.82 | 0.21 | 0.59 | 54.2 / 59.2 | 55.6 / 59.2 | 17.1 |
+| lib10 art-book-next warm | 0.05 | 1.15-1.25 | 2.45-2.60 | 2.64-2.83 | 0.31-0.34 | 0.77-0.81 | 54.8 / 59.8 | 56.2 / 59.8 | - |
+| lib10g art-book-next cold | 0.19 | 1.79 | 4.51 | 4.74 | 0.42 | 0.80 | 59.3 / 64.4 | 61.5 / 64.4 | 24.1 |
+| lib10g art-book-next warm | 0.05 | 1.17-1.28 | 3.10-3.17 | 3.32-3.46 | 0.21-0.44 | 0.77-1.10 | 60.0 / 65.0 | 62.1-62.2 / 65.0-68.6 | - |
+| lib10go art-book-next cold | 0.19 | 1.92 | 4.52 | 4.75 | 0.45 | 0.81 | 57.0 / 64.5 | 59.1 / 64.5 | 24.1 |
+| lib10go art-book-next warm | 0.05 | 1.15-1.28 | 3.05-3.14 | 3.29-3.37 | 0.28-0.46 | 0.83-1.16 | 57.5-60.1 / 65.0-65.1 | 60.1-62.1 / 65.0-67.4 | - |
+| lib1 art-book-next cold | 0.19 | 1.79 | 3.38 | 3.69 | 0.46 | 0.91 | 47.5 / 52.8 | 49.8 / 52.8 | 17.0 |
+| lib1 art-book-next warm | 0.05 | 1.17-1.27 | 2.19-2.61 | 2.38-2.98 | 0.46-0.57 | 0.90-0.97 | 48.1-48.2 / 53.4-53.6 | 50.3-50.5 / 53.4-53.6 | - |
+| lib1g art-book-next cold | 0.20 | 1.92 | 4.35 | 4.67 | 0.74 | 1.51 | 50.9 / 63.2 | 54.3 / 63.2 | 24.0 |
+| lib1g art-book-next warm | 0.05 | 1.16-1.23 | 2.90-2.95 | 3.08-3.12 | 0.43-0.65 | 0.89-1.32 | 54.0 / 64.2-64.4 | 56.8 / 64.2-64.4 | - |
+| shipped build, lib10g carbon cold | - | - | 3.82 | - | - | - | 47.8 / 55.4 | 51.8 / 55.4 | 20.8 |
+| shipped build, lib10g carbon warm | - | - | 2.40-2.51 | - | - | - | 48.4-48.5 / 56.1-56.2 | 52.5 / 56.2-58.0 | - |
+| shipped build, lib1 carbon cold | - | - | 2.80 | - | - | - | 38.3 / 46.0 | 42.4 / 46.0 | 13.6 |
+| shipped build, lib1 carbon warm | - | - | 1.66 | - | - | - | 38.8-38.9 / 46.4-46.5 | 42.9 / 46.4-46.5 | - |
+
+"list first" in `real` opens nes (264 files), in `lib10*` nes (1,260),
+in `lib1*` the 12,600-game folder. The cold runs read 14-25 MB from the
+card: the binary (24 MB, 20 MB shipped, paged in as used), the
+resources, the theme, the gamelists.
+
+### Opening the 12,600-game list
+
+The first frame after the key builds the list view (lazily: Batocera's
+`PreloadUI` is off) and draws it:
+
+| run | key to the list drawn | main thread CPU in that frame | allocations |
+|---|---|---|---|
+| lib10 carbon (1,260 games) | 214-227 ms | 144-159 ms | 4,100-4,200 |
+| lib10g carbon (1,260, gamelist) | 256-272 ms | 139-200 ms | 5,400-5,500 |
+| lib1 carbon (12,600) | 241-527 ms | 163-352 ms | 26,700 |
+| lib1g carbon (12,600, gamelist) | 310-500 ms | 189-394 ms | 28,100 |
+| lib1 art-book-next (12,600) | 459-572 ms | 355-506 ms | 93,800 |
+
+The view transition (`auto`) then runs to 0.8-1.0 s after the key at
+the frame rate of the half-size motion frames; with the transition set
+to instant, the list is final at "list drawn".
+
+### Memory while a core runs
+
+The shipped build, carbon, the Altair 8800 core running the test
+program (MiSTerStation in the background, waiting on `/tmp/CORENAME`):
+
+| state | one game: VmRSS / anonymous | 12,600 scraped games + the test game: VmRSS / anonymous | threads |
+|---|---|---|---|
+| system view, idle | 33.4 / 23.8 MB | 51.0 / 41.1 MB | 5 |
+| list open | 35.0 / 25.2 MB | 52.6 / 42.4 MB | 5 |
+| core running (8 s and 18 s in) | **11.8 / 1.8 MB** | **25.0 / 14.8 MB** | 3 |
+| menu core back, idle | 33.1 / 22.9 MB | 49.2 / 38.7 MB | 5 |
+
+`VmHWM` stays at the start's peak (41-59 MB). During the game the
+system had 402-445 MB available of 489 MB. MiSTerStation does free its
+caches at launch (ES's `window->deinit()`: textures, fonts, the
+renderer's pages and the compositor released); what stays is the data
+model (about 13 MB for 12,600 scraped games) and the 10 MB of the
+binary's resident pages. The Sinden driver's child process (two guns
+plugged) stays too and is not counted here.
+
+### Files and system calls
+
+Warm runs under `strace -f`, from the start to the ready flag (the
+Sinden driver's child included):
+
+| library | `open` | `statx` | `getdents64` (ROM folders) | `read` | gamelists read | per-game `open`/`stat` |
+|---|---|---|---|---|---|---|
+| lib10 | 430 | 709 | 419 (368, 711 KB) | 697 | - | 0 |
+| lib10g | 442 | 709 | 419 (368, 711 KB) | 719 | 10 files, 7.2 MB in 20 reads | 0 |
+| lib1 | 386 | 545 | 407 (356, 717 KB) | 625 | - | 0 |
+| lib1g | 385 | 543 | 407 (356, 717 KB) | 625 | 1 file, 7.2 MB in 2 reads | 0 |
+| real | 1,024 | 1,158 | 1,281 (1,230, 247 KB) | 722 | 91 `stat`ed | 0 |
+
+Per system: the folder `stat`ed twice, `<path>/gamelist.xml` and
+`<path>/theme.xml` (ES's own lookups), the MiSTer storages of the
+system's `folder` (`/media/usbN`, `/media/network`, `/media/fat/cifs`).
+The rest of the `open`s are not about the library: 210 `/proc/N/comm`
+(two scans of the process table for Main's pid), sysfs and udev for
+the input devices, `/media/fat/config/device.bin` (7 opens, Main's
+mappings), the theme (55 files, 0.7 MB for carbon's ten systems) and
+the resources. With an arcade system (the `real` library), the arcade
+databases are read at start: `mamenames.xml`, `mamebioses.xml`,
+`mamedevices.xml` and `arcaderoms.xml` (twice, see the levers), 11.8 MB
+in all.
+
+The whole run's counts (`strace -f -c`, `lib10g`, until stopped, list
+not opened): 5,765 `clock_gettime64`, 1,491 `ioctl`, 1,119 `statx`,
+1,083 `readlink` (973 failing: the canonical path lookups), 1,067
+`read`, 621 `poll`, 612 `open`, 437 `getdents64`, 409 `ppoll`, 375
+`futex`.
+
+## Where the time goes
+
+`lib10g`, carbon, warm (frame log; the order and the hand-over's detail
+from the `strace -tt -T` timeline, about 20 % slower):
+
+| from | to | what | time |
+|---|---|---|---|
+| launcher | `main` | bash, `setsid`, the static binary's first pages | 0.05 s (0.2 s cold) |
+| `main` | first frame | settings, log, `collections` folder; the virtual keyboard (uinput, its event node); **the screen hand-over**: the process table scanned twice for Main's pid and Main's open devices read, F9 held 150 ms, Main's grab and mode waited for, the menu core probed (20 ms), `fb_cmd1` and a 100 ms settle; the console in graphics mode; the two UI pages and the rasterizer's write-combined window; the fonts; the 1080p loading screen | 0.9-1.0 s, of which about 0.4 s of the main thread's CPU and about 0.3 s of fixed sleeps |
+| first frame | last system loaded | the threaded loader: per 1,260-game system about 95 ms with its gamelist, 35 ms without (folder listing, gamelist parse, the system's theme) | 1.2 s (0.4 s without gamelists) |
+| last system | ready flag | the collections step (156 ms of main thread CPU for 12,600 games), the grouped systems, the view controller, the system view | 0.4 s |
+| ready flag | system view on screen | the system view's first frame: 12 carousel entries' logos and the 1080p frame (500 ms of main thread CPU since the collections step) | 0.2 s |
+
+The fixed part, from the one-game library: first frame 0.95-1.04 s,
+usable 1.4-1.5 s (carbon). The library adds 0.6-0.9 s warm without
+gamelists and 1.4 s with them for 12,600 games; ten systems cost about
+0.2-0.4 s more than one with the same games (themes, logos, the
+carousel). `ParseGamelistOnly` saves the folder scans: 0.24 s warm,
+nothing measurable cold. Cold, the card adds 0.5-0.6 s before the first
+frame (the binary) and 0.5-0.9 s after it.
+
+## Against ES's behaviour
+
+What ES does on the same library (by its code), and what MiSTerStation
+does:
+
+| step | ES (RetroPie, `d9efd746`) | MiSTerStation |
+|---|---|---|
+| systems loaded | in sequence on the DE10-Nano: ES threads only above two cores and with `ThreadedLoading` (off by default)[^es-system][^es-settings] | on a loader thread (Batocera's default and its two-core rule) |
+| folder scan | `getDirContent`, then `isDirectory` (`stat`) for every entry not matching an extension[^es-system][^es-fs] | the same listing; the entry type from `getdents64` (`d_type`), no `stat` |
+| gamelist | each entry `stat`ed (`exists`, unless `ParseGamelistOnly`)[^es-gamelist]: 12,600 `stat`s here | no `stat` for an entry the scan listed (a documented deviation, see the gamelist notes) |
+| arcade names | `MameNames::init` reads `mamenames.xml`, `mamebioses.xml`, `mamedevices.xml` at every start | read on the first arcade or Neo Geo lookup only |
+| game list views | every system's built at start (`ViewController::preload`)[^es-vc] | built on first open (Batocera's `PreloadUI` off) |
+
+So MiSTerStation reads the files ES reads (es_systems.cfg, the folders,
+the gamelists, the theme files) and fewer `stat`s. What ES's per-entry
+`stat`s would cost here, measured on the board: about 17 µs a `stat`
+with the directory entries cached (0.2 s for 12,600) and about 63 µs
+after a cache drop (0.8 s), the same in 1,260-entry and 12,600-entry
+folders (no quadratic lookup in the exFAT driver for names the listing
+already read). What MiSTerStation does on top of ES at start is the
+MiSTer platform's (screen hand-over, the menu core, input sysfs,
+Main's mappings, the Sinden driver) and Batocera's (arcade databases
+for arcade systems, the ready flag).
+
+## Against Degauss
+
+| | Degauss[^degauss] | MiSTerStation (this study) |
+|---|---|---|
+| launch to first frame | 0.47 s | 0.95-1.1 s warm, 1.5-1.9 s cold (the loading screen at 1080p) |
+| launch to a usable menu | not given (0.47 s if its first frame is the menu) | 1.4 s (1 game) to 2.8 s (12,600 scraped games) warm; 2.2-4.2 s cold |
+| open a 12,605 / 12,600-game folder | 0.57 s | list drawn after 0.24-0.53 s, transition over after 0.8-1.0 s (carbon) |
+| library in memory | an index of about 300 bytes a game, on the card | about 0.5 KB a game (1 KB with scraped metadata) in RAM, rebuilt from the card at each start |
+| while a game runs | exited | 11.8-25 MB RSS (1.8-14.8 MB anonymous) |
+| screen | 352x240 for a 15 kHz CRT by default; larger framebuffers laid out from their size | 1920x1080 here |
+
+Degauss's figures are its own, on a library and a screen it does not
+describe in full; ours are 1080p with a theme. The largest differences
+are not in the library's handling: a menu drawn at 352x240 without a
+theme, started without a loading screen, and an index read instead of
+folders and gamelists.
+
+## Levers
+
+Ranked by gain for a 12,600-game library; none was tried.
+
+| # | lever | gain (estimated) | cost | rules |
+|---|---|---|---|---|
+| 1 | The screen hand-over's fixed waits: the 150 ms F9 hold, the 100 ms settle after `fb_cmd1`, the two process-table scans (one would do, or Main's pid kept) | 0.1-0.3 s on every start and every return from a core | small code, careful board tests (the waits guard against Main's late console-mode writes) | MiSTer platform: no ES behaviour involved |
+| 2 | Gamelist parsing (75 µs a game with metadata against 30 without, on the loader thread): a faster parse of the metadata (kept as text until read, fewer allocations) | 0.3-0.5 s warm on 12,600 scraped games | medium | same files and values: free under "structure free" |
+| 3 | The system view's first frame and the collections step (0.6 s of main thread CPU with 12 systems, 0.25 s with one): profile the logos' rasterization and the collections over 12,600 games, rasterize only what the first frame shows | 0.1-0.3 s | medium; needs a profile first | pixels identical; lazy loading allowed |
+| 4 | Cold start: the 20 MB shipped binary and the resources paged in from the card (0.5-0.6 s before the first frame) | 0.1-0.3 s cold | build options (size-optimised profile for cold code, features), measured on the board | none |
+| 5 | `arcaderoms.xml` (3.6 MB) read and parsed twice when an arcade system is present (the arcade asset filter and Batocera's arcade sets each load it) | 0.05-0.15 s with an arcade system | small: share one parse | same file |
+| 6 | The loading screen itself (fonts and the 1080p logo before the first frame) | 0.1-0.2 s to the first frame, nothing to usable | small | ES shows it at the same point; the pixels must stay |
+| 7 | `ParseGamelistOnly` (ES's option, users' choice) | 0.24 s warm | none | ES behaviour; already there |
+| 8 | A persistent index of the library (Degauss's way) instead of the folder scans and gamelist parsing | 0.4-1.2 s warm, 1-2 s cold, for 12,600 scraped games; nothing on the fixed 1.4 s | large; invalidation when the card changes | **conflicts with "files read identical to ES"**: owner's decision |
+| 9 | Exiting while a core runs (Degauss's way) | 11.8-25 MB back during play | a full start (1.4-2.8 s) at every return | conflicts with ES's behaviour (ES stays alive during a game); not recommended |
+
+## Notes
+
+* Every run took the board lock and waited while another agent's
+  MiSTerStation ran; the scratch home, the libraries and the binaries
+  were removed at the end and the menu core loaded before was left
+  running.
+* The synthetic library's 25,200 files were made by the board itself;
+  making the 12,600-file folder on exFAT took about 12 minutes (each new name a
+  linear search of the folder), listing and `stat`ing it did not.
+* Nothing was written outside the scratch home: the real library's two
+  gamelists were not touched (no metadata changed), the test game's
+  play count went to the scratch copy's `gamelist.xml`.
+
+[^es-system]: ES SystemData.cpp (loadConfig, populateFolder, ThreadedLoading only above two cores)
+[^es-gamelist]: ES Gamelist.cpp (parseGamelist: a stat per entry unless ParseGamelistOnly)
+[^es-fs]: ES FileSystemUtil.cpp (getDirContent, isHidden)
+[^es-vc]: ES ViewController.cpp (preload: every game list view built at start)
+[^es-settings]: ES Settings.cpp (ThreadedLoading off by default)
+[^degauss]: Degauss README, "Why Degauss" (0.47 s to the first frame, 0.57 s to open 12,605 games, ~300 bytes a game, nothing resident)
+[^perf]: Performance baseline: the perf-stats harness and its frame log
