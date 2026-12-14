@@ -837,8 +837,9 @@ screen: `src/app/guis/mister/scripts.rs`.
    out its own `degauss.sh`). A folder opens its own list (titled with its
    name); B goes back to the parent. An empty or unreadable folder is said
    ("NO SCRIPTS FOUND IN ...", "COULD NOT READ ...:" with the error).
-3. **A script asks first** ("RUN THIS SCRIPT?" and its name, YES / NO):
-   Degauss does; Main runs it at once.
+3. **A script runs at once** (A on its row), as from Main's menu: the
+   owner's decision (2026-12-14) is no confirmation per script (Degauss
+   asks one), Main's one-time warning being enough.
 4. **The script's terminal**: tty2, in Main's console mode, exactly what
    Main shows (`agetty`'s issue line, the script's output, then "Press any
    key to continue"; a failure adds "Script exited with status N", as
@@ -964,7 +965,7 @@ run during a session.
   the same process, which the pidfd follows) gives the script tty2 as its
   controlling terminal and keeps its signals away from MiSTerStation;
   without `/usr/bin/setsid`, `agetty` is started directly.
-* Degauss's additions: the confirmation per script, the status line,
+* Degauss's additions: the status line,
   `LAUNCH_ORIGIN_ID`, non-executable scripts run with Bash, Ctrl-C keeping
   the prompt.
 * Without `fb_terminal` Main runs scripts in its OSD (`MENU_SCRIPTS`,
@@ -972,7 +973,8 @@ run during a session.
   to show at all.
 * With `fb_terminal=2` (analog CRT console, 640x240), Main shows the
   console scaled to the whole output; `fb_cmd1` integer-scales and
-  centres it.
+  centres it. A deliberate deviation, accepted by the owner
+  (2026-12-14).
 * Degauss's SHOW SCRIPTS FOLDER option is not ported: the entry is in
   SYSTEM SETTINGS, which MiSTer mode always shows (Batocera's rule).
 
@@ -1004,8 +1006,8 @@ spawn, wait, switch back; tty2 not shown runs nothing; a failed start
 gives tty1 back; signals that are not a quit ignored); the run lock
 shared both ways with the updater; the screen on a fake backend (the
 warning and its buttons with and without a CID, NO leaves, YES lists,
-DON'T ASK AGAIN remembered then skipped, a folder and B, the
-confirmation, the run after the box closed with the cursor kept, every
+DON'T ASK AGAIN remembered then skipped, a folder and B, a script
+run at once with the cursor kept, every
 refusal and failure message, an empty and an unreadable folder). The
 `VT_ACTIVATE` encoding and its failure on a non-console are in
 `core::sys`.
@@ -1019,7 +1021,8 @@ keys sent by a uinput keyboard, tty2's text read from `/dev/vcs2` (no
 framebuffer read); everything removed afterwards:
 
 * SYSTEM SETTINGS > SCRIPTS: Main's warning, YES, the folders first,
-  the test folder, the script, its confirmation: the session switches to
+  the test folder, the script (then with a confirmation per script, since
+  dropped): the session switches to
   tty2 with the framebuffer in Main's console mode (`8888 1 1920 1080`,
   one page; the doubled mode before and after), the script sees
   `/dev/tty2`, 240 columns and 67 lines (Main's console),

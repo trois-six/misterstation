@@ -5451,11 +5451,6 @@ msgid ""
 "{}"
 msgstr ""
 
-msgid ""
-"RUN THIS SCRIPT?\n"
-"{}"
-msgstr ""
-
 msgid "THE SCRIPT IS STILL RUNNING IN THE BACKGROUND."
 msgstr ""
 

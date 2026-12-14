@@ -4011,14 +4011,6 @@ msgstr ""
 "{}"
 
 # machine translation, to review
-msgid ""
-"RUN THIS SCRIPT?\n"
-"{}"
-msgstr ""
-"LANCER CE SCRIPT ?\n"
-"{}"
-
-# machine translation, to review
 msgid "THE SCRIPT IS STILL RUNNING IN THE BACKGROUND."
 msgstr "LE SCRIPT TOURNE TOUJOURS EN ARRIÈRE-PLAN."
 

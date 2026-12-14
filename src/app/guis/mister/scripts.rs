@@ -9,9 +9,10 @@
 //!   `config/script_confirm`).
 //! * The folders first, then the scripts, in Main's order; a folder opens
 //!   its own list (B goes back to its parent).
-//! * A script asks first (Degauss does; Main runs it at once), then runs on
-//!   tty2 with the UI released as for a game; the menus stay as they were,
-//!   so the user is back on the same row.
+//! * A script runs at once, as from Main's menu (the owner's decision of
+//!   2026-12-14: no confirmation per script, Main's one-time warning is
+//!   enough), on tty2 with the UI released as for a game; the menus stay
+//!   as they were, so the user is back on the same row.
 //! * A script does not start while an update of ours runs, nor while a
 //!   script left running by an earlier session does (they share the
 //!   updater's run lock and tty2).
@@ -223,7 +224,7 @@ fn show_folder(
             s.add_entry(
                 &label,
                 false,
-                Some(Rc::new(move || confirm_run(&backend, &entry))),
+                Some(Rc::new(move || start(&backend, &entry))),
                 false,
                 false,
             );
@@ -248,24 +249,15 @@ fn open_folder(backend: &Arc<dyn ScriptsBackend>, entry: &Entry) {
     );
 }
 
-/// "RUN THIS SCRIPT?", then the run once the box is gone.
-fn confirm_run(backend: &Arc<dyn ScriptsBackend>, entry: &Entry) {
+/// A script's row: the script runs at once (Main's `MENU_SCRIPTS_FB`),
+/// once this event is over.
+fn start(backend: &Arc<dyn ScriptsBackend>, entry: &Entry) {
     let backend = backend.clone();
     let path = entry.path.clone();
     let label = entry.label.clone();
-    system_screen::confirm(
-        &locale::fmt(tr("RUN THIS SCRIPT?\n{}"), &[&entry.label]),
-        tr("YES"),
-        tr("NO"),
-        move || {
-            let backend = backend.clone();
-            let path = path.clone();
-            let label = label.clone();
-            // the box is borrowed while its button runs, and releasing the
-            // UI closes the window: after this event
-            window::defer(move || run(&backend, &path, &label));
-        },
-    );
+    // the menu is borrowed while its row runs, and releasing the UI closes
+    // the window: after this event
+    window::defer(move || run(&backend, &path, &label));
 }
 
 /// Runs a script, then says what went wrong, if anything.
@@ -428,22 +420,16 @@ mod tests {
     }
 
     #[test]
-    fn a_script_asks_then_runs_and_the_list_stays() {
+    fn a_script_runs_at_once_and_the_list_stays() {
         let env = Env::new();
         let fake = FakeScripts::new(Warning::Confirmed);
         open_with(fake.clone());
         let gui = wait_for_menu("SCRIPTS");
 
-        // NO: nothing runs
+        // A runs it once the event is over (`select` flushes it): no
+        // question, as from Main's menu; back on the same row
         select(&env, &gui, "wifi");
-        assert_eq!(top_message().unwrap(), "RUN THIS SCRIPT?\nwifi");
-        press_button("NO");
-        assert!(fake.runs.lock().unwrap().is_empty());
-
-        // YES: run after the box closed; back on the same row
-        select(&env, &gui, "wifi");
-        press_button("YES");
-        window::flush_deferred();
+        assert!(top_message().is_none());
         assert_eq!(
             *fake.runs.lock().unwrap(),
             [(
@@ -490,8 +476,6 @@ mod tests {
         ] {
             *fake.result.lock().unwrap() = result;
             select(&env, &gui, "update_all");
-            press_button("YES");
-            window::flush_deferred();
             assert_eq!(top_message().as_deref(), Some(text));
             press_button("OK");
         }
