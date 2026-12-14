@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1263,6 +1263,7 @@ layers; its 66.7 ms (four refresh periods) are 43 ms of nearest loops
 (13 ms).
 
 Band heights, NeoGeo and carbon at 1080p (`MISTERSTATION_PERF_BAND_PIXELS`,
+a `perf-stats` knob removed on 2026-12-14 once the default was kept;
 main thread CPU per frame on a held carousel key): 12 K pixels (6 rows)
 21.0 and 59.6 ms, the default 48 K (25 rows) 18.1 and 53.5 ms, 192 K
 (100 rows) 17.4 and 52.3 ms. Smaller bands cost their set-up again;

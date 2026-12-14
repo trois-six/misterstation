@@ -4,7 +4,7 @@ title: "A textured-quad rasterizer in the MiSTer's FPGA"
 description: "Feasibility study of a rasterizer in the menu core drawing what the software renderer draws on the DE10-Nano's Cortex-A9 (filtered, blended, scaled images, solids, gradients, glyphs, turned quads) into the UI page: the workload per theme at 960x540 and 1920x1080, the DDR bandwidth with an on-chip band buffer and a texture row cache, the FPGA resources and timing left by ABI 1.6, a command-list interface for an ABI after 1.7, which drawing paths can be bit-exact, the effort, the risks and a phased plan starting with a measured prototype, and the phases built since (P0 to P5: the prototype, the motion frames, the rate cap, the 2.0 core without the sprite layer, turned triangles, the core's frames overlapped with the next one's, the 2.2 core's underrun events and its hold of the rasterizer while the scanout is short of lines, NeoGeo's bimodal runs: the rasterizer hung by two band ends in a row, the core's fix and MiSTerStation's recovery) with their board measurements."
 tags: [research, mister, fpga, rasterizer, gpu, renderer, bandwidth, de10-nano, compositor, abi, exactness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: m4k, resource: "https://github.com/the-parts-bin/m4k-system/tree/670ce957efb521dcc629829756a063d25cea0bad", title: "m4k-system (Apache-2.0): README and rtl/raster.v, a Tang Nano 4K rasterizer (edge and span steppers, bilinear, blending, double line buffers)" }
   - { id: layers, resource: mister-fpga-layered-composition.md, title: "A layered composition in the MiSTer's FPGA (the census of 24 themes, per-scanline budgets, the CPU's price of FPGA reads, the Voodoo FPGA and blitter arguments)" }
@@ -1207,7 +1207,8 @@ PixN the test case (P3: about 50 ms of the CPU's translation, uploads and
 list, then about 43 ms of the core's drawing). Four steps, each measured
 on the board against main's binary at the P3 merge the same day (the
 2.1 core `05c9002` at seed 3 throughout; the P5 binary's steps switched
-by `MISTERSTATION_PERF_OFF` in its `perf-stats` build)[^p5].
+by `MISTERSTATION_PERF_OFF` in its `perf-stats` build; those switches
+were removed on 2026-12-14, the comparisons done)[^p5].
 
 ## The steps
 

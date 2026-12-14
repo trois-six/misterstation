@@ -381,12 +381,6 @@ impl LayerCache {
         if pixels == 0 {
             return false;
         }
-        // (perf-stats builds: `MISTERSTATION_PERF_OFF=small-layers` keeps
-        // the rule before, 32K pixels at least: the board's comparison)
-        #[cfg(feature = "perf-stats")]
-        if pixels < 32 * 1024 && crate::core::perf_stats::off("small-layers") {
-            return false;
-        }
         // the layers' work over `r`, in pixels of one plain layer; a scaled
         // or filtered image counts as two
         let mut work = 0.0;

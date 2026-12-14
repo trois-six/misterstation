@@ -904,19 +904,6 @@ mod device {
         _console: Option<ConsoleGuard>,
     }
 
-    /// `perf-stats` builds: `MISTERSTATION_PERF_OFF=first` overlaps a
-    /// motion's first frame too (the board's comparison); never otherwise.
-    fn overlap_first() -> bool {
-        #[cfg(feature = "perf-stats")]
-        {
-            crate::core::perf_stats::off("first")
-        }
-        #[cfg(not(feature = "perf-stats"))]
-        {
-            false
-        }
-    }
-
     /// A frame given to the core's rasterizer
     /// ([`compositor::raster_start`]): its page, where it is shown, its
     /// size and the wait for the core to leave the page.
@@ -1518,13 +1505,10 @@ mod device {
                 flip_wait,
             });
             // a motion's first frame, drawn under the full-size page (the
-            // rate cap's): finished at once, as before the overlap (the
-            // next frame's work beside it made the scanout of the 1080p
-            // page lose up to 122 lines on the board)
-            let wait = capped && !overlap_first();
-            #[cfg(feature = "perf-stats")]
-            let wait = wait || crate::core::perf_stats::off("overlap");
-            if wait {
+            // rate cap's), is finished at once: the next frame's work
+            // beside it made the scanout of the 1080p page lose up to 122
+            // lines on the board
+            if capped {
                 self.finish_raster(true);
             }
             // shown at a blank, and the next frame waits for it

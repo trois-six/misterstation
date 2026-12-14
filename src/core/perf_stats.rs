@@ -130,10 +130,10 @@ unsafe impl GlobalAlloc for CountingAlloc {
 }
 
 /// `MISTERSTATION_PERF_OFF=a,b`: the named optimizations left off, for
-/// the board's measurements of each one against the others (`overlap`:
-/// the core's frames drawn while the next one is built; `idle`: the
-/// textures written while the core draws no frame; `rows`: the turned
-/// triangles' rows tested near their ends only).
+/// the board's measurements of each one against the others (`refresh`:
+/// the main loop's frames that change nothing end on a refresh, whose
+/// bound is still to be measured on the board; see
+/// `docs/research/main-thread-motion-frame.md`, "Left").
 pub fn off(name: &str) -> bool {
     static OFF: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     OFF.get_or_init(|| std::env::var("MISTERSTATION_PERF_OFF").unwrap_or_default())

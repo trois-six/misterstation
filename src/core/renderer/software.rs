@@ -1446,39 +1446,25 @@ const PARALLEL_PIXELS: u64 = 32 * 1024;
 
 /// Rows of a band of a frame `width` pixels wide.
 fn band_rows(width: i32) -> i32 {
-    #[cfg(feature = "perf-stats")]
-    let band = perf_knob("MISTERSTATION_PERF_BAND_PIXELS", BAND_PIXELS as u64) as i32;
-    #[cfg(not(feature = "perf-stats"))]
-    let band = BAND_PIXELS;
-    (band / width.max(1)).max(4)
+    (BAND_PIXELS / width.max(1)).max(4)
 }
 
-/// [`PARALLEL_PIXELS`] (the harness can change it: `u64::MAX` keeps every
+/// [`PARALLEL_PIXELS`] (`perf-stats` builds: the harness can change it
+/// with `MISTERSTATION_PERF_PARALLEL_PIXELS`, `u64::MAX` keeping every
 /// frame on one thread).
 fn parallel_pixels() -> u64 {
     #[cfg(feature = "perf-stats")]
-    return perf_knob("MISTERSTATION_PERF_PARALLEL_PIXELS", PARALLEL_PIXELS);
+    {
+        static PARALLEL: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+        *PARALLEL.get_or_init(|| {
+            std::env::var("MISTERSTATION_PERF_PARALLEL_PIXELS")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(PARALLEL_PIXELS)
+        })
+    }
     #[cfg(not(feature = "perf-stats"))]
     PARALLEL_PIXELS
-}
-
-/// A tuning value from the environment, read once (the harness only).
-#[cfg(feature = "perf-stats")]
-fn perf_knob(name: &'static str, default: u64) -> u64 {
-    use std::sync::OnceLock;
-    static BAND: OnceLock<u64> = OnceLock::new();
-    static PARALLEL: OnceLock<u64> = OnceLock::new();
-    let cell = if name.contains("BAND") {
-        &BAND
-    } else {
-        &PARALLEL
-    };
-    *cell.get_or_init(|| {
-        std::env::var(name)
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(default)
-    })
 }
 
 /// The rows of a repaint cut into bands, handed out top to bottom, each

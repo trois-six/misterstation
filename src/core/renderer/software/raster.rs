@@ -109,15 +109,13 @@ thread_local! {
 }
 
 /// Whether the missing textures are uploaded after the frame's translation
-/// (always; `perf-stats` builds: `MISTERSTATION_PERF_OFF=defer` uploads
-/// each one where the translation meets it, the board's comparison).
+/// (always, but in the test comparing it with each upload made where the
+/// translation meets it).
 fn defer_uploads() -> bool {
-    let defer = true;
     #[cfg(test)]
-    let defer = defer && !NO_DEFER.get();
-    #[cfg(feature = "perf-stats")]
-    let defer = defer && !perf_stats::off("defer");
-    defer
+    return !NO_DEFER.get();
+    #[cfg(not(test))]
+    true
 }
 
 /// Translates `list` (a frame of `width` x `height` pixels) into `quads`

@@ -1102,10 +1102,6 @@ impl SoftwareBackend {
             window,
         };
         let screen = Rect::new(0, 0, w, h);
-        // (perf-stats builds: `MISTERSTATION_PERF_OFF=raster-area` draws
-        // every frame whole, the board's comparison)
-        #[cfg(feature = "perf-stats")]
-        let changed = changed.filter(|_| !crate::core::perf_stats::off("raster-area"));
         let changed = changed.map(|dirty| {
             let whole = Rect::new(0, 0, self.width, self.height);
             half_rects(src, dirty, true, Halved::Both, whole, screen).bounds()

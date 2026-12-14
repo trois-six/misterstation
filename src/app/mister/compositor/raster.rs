@@ -494,7 +494,7 @@ pub fn raster_turned() -> bool {
 #[must_use]
 pub fn raster_ready() -> bool {
     #[cfg(feature = "perf-stats")]
-    if perf_off() {
+    if raster_switched_off() {
         return false;
     }
     let Some(c) = current() else {
@@ -535,24 +535,11 @@ pub fn raster_ready() -> bool {
     ok
 }
 
-/// Textures written while the core draws (`perf-stats` builds:
-/// `MISTERSTATION_PERF_OFF=idle`, the board's comparison); never otherwise.
-fn upload_beside() -> bool {
-    #[cfg(feature = "perf-stats")]
-    {
-        crate::core::perf_stats::off("idle")
-    }
-    #[cfg(not(feature = "perf-stats"))]
-    {
-        false
-    }
-}
-
 /// `perf-stats` builds: `MISTERSTATION_PERF_RASTER=off` keeps the motion
 /// frames on the CPU (the same binary measured with and without the
 /// rasterizer on the board).
 #[cfg(feature = "perf-stats")]
-fn perf_off() -> bool {
+fn raster_switched_off() -> bool {
     static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *OFF.get_or_init(|| std::env::var("MISTERSTATION_PERF_RASTER").as_deref() == Ok("off"))
 }
@@ -659,16 +646,14 @@ pub fn raster_texture(key: RasterKey, texels: RasterTexels<'_>) -> Option<Raster
         return Some(found(rs, i));
     }
     // (written while the core draws no frame)
-    if !upload_beside() {
-        #[cfg(feature = "perf-stats")]
-        let waited = Instant::now();
-        st = core_idle(&c, st)?;
-        #[cfg(feature = "perf-stats")]
-        perf_raster::add(
-            &perf_raster::UPLOAD_WAIT_US,
-            waited.elapsed().as_micros() as u64,
-        );
-    }
+    #[cfg(feature = "perf-stats")]
+    let waited = Instant::now();
+    st = core_idle(&c, st)?;
+    #[cfg(feature = "perf-stats")]
+    perf_raster::add(
+        &perf_raster::UPLOAD_WAIT_US,
+        waited.elapsed().as_micros() as u64,
+    );
     #[cfg(feature = "perf-stats")]
     let _written = UploadTimer::start();
     let rs = &mut st.raster;
@@ -961,14 +946,10 @@ thread_local! {
 static AHEAD_ON: AtomicBool = AtomicBool::new(false);
 
 /// Whether the texture loader's large decodes are made resident ahead now
-/// (a compositor's rasterizer answered; `perf-stats` builds:
-/// `MISTERSTATION_PERF_OFF=ahead` never, the board's comparison).
+/// (a compositor's rasterizer answered).
 #[must_use]
 pub fn uploads_ahead() -> bool {
-    let on = AHEAD_ON.load(Ordering::Acquire);
-    #[cfg(feature = "perf-stats")]
-    let on = on && !crate::core::perf_stats::off("ahead");
-    on
+    AHEAD_ON.load(Ordering::Acquire)
 }
 
 /// The texture loader's decode `texels` (a file's whole decode of

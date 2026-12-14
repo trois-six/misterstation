@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -632,8 +632,7 @@ shown by the UI's frames (`taken`) or by the decoder thread (`direct`),
 superseded, the UI's calls finding the queue empty, the decoder
 thread's milliseconds decoding, converting or copying and waiting, and
 how late the pictures were shown (`lag`, negative: early by the
-lead). `MISTERSTATION_PERF_OFF=video-direct` leaves the video layer's
-pictures to the UI's frames, for the board's comparisons. Since
+lead). Since
 2026-12-13 the line also has the decoder thread's own CPU time decoding
 and converting (`decode_cpu_ms`, `convert_cpu_ms`: without its waits
 for a core), the UI thread's copies of the pictures into the texture
@@ -644,8 +643,6 @@ upload and the uploads' writes and kilobytes, the half-size frames'
 areas and changes in kilopixels, those whose changes were unknown (and
 why: a motion's first frame, a forced repaint, the last frame not the
 rasterizer's, the bottom image moving) and those drawn in part.
-`MISTERSTATION_PERF_OFF=video-two-pass` converts in libswscale's single
-pass.
 
 ## Preserved quirks
 

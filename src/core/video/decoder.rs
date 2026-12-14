@@ -719,11 +719,6 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
     if ring.is_some() && !media.enable_audio(audio_out::RATE) {
         ring = None;
     }
-    // (perf-stats builds: `MISTERSTATION_PERF_OFF=video-two-pass` scales
-    // and converts in libswscale's one pass, the board's comparison)
-    #[cfg(feature = "perf-stats")]
-    media.set_one_pass(crate::core::perf_stats::off("video-two-pass"));
-
     let mut audio = vec![0i16; AUDIO_CHUNK_FRAMES * 2];
     // the planes scaled for the FPGA compositor (allocated at the first
     // picture that needs it)

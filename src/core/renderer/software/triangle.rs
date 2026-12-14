@@ -649,15 +649,13 @@ thread_local! {
     pub(super) static SLOW_ROWS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// [`raster_rows`] tests every pixel of each row's span (the timing's
-/// reference, and the board's with `MISTERSTATION_PERF_OFF=rows`).
+/// [`raster_rows`] tests every pixel of each row's span (the tests'
+/// reference).
 fn slow_rows() -> bool {
-    let slow = false;
     #[cfg(test)]
-    let slow = slow || SLOW_ROWS.get();
-    #[cfg(feature = "perf-stats")]
-    let slow = slow || crate::core::perf_stats::off("rows");
-    slow
+    return SLOW_ROWS.get();
+    #[cfg(not(test))]
+    false
 }
 
 /// The affine stepping of a textured triangle of one flat color (see

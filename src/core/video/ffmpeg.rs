@@ -203,12 +203,7 @@ impl VideoFfmpegComponent {
     /// one converted for its half-size frames (a deviation of the motion's
     /// frames, see `docs/porting/core-video.md`).
     fn frame_output_size(&self, v: &VideoBase) -> (u32, u32) {
-        let halved = renderer::frame_halved();
-        // (perf-stats builds: `MISTERSTATION_PERF_OFF=video-half` converts
-        // them at the full size, the board's comparison)
-        #[cfg(feature = "perf-stats")]
-        let halved = halved.filter(|_| !crate::core::perf_stats::off("video-half"));
-        self.output_size_halved(v, halved)
+        self.output_size_halved(v, renderer::frame_halved())
     }
 
     /// [`output_size`](Self::output_size) when the frames are drawn at half
@@ -551,10 +546,6 @@ impl VideoFfmpegComponent {
     /// MiSTer: whether the decoder thread shows the compositor's pictures
     /// itself ([`Session::set_direct`]).
     fn set_direct(&self, direct: bool) {
-        // (perf-stats builds: `MISTERSTATION_PERF_OFF=video-direct` leaves
-        // the pictures to the UI's frames, the board's comparison)
-        #[cfg(feature = "perf-stats")]
-        let direct = direct && !crate::core::perf_stats::off("video-direct");
         if let Some(media) = &self.media {
             media.set_direct(direct);
         }

@@ -257,8 +257,8 @@ impl Media {
     }
 
     /// [`convert`](Self::convert) scales and converts in one pass, as
-    /// libswscale does (`perf-stats` builds' comparison, the benches).
-    #[cfg(any(test, feature = "perf-stats"))]
+    /// libswscale does (the tests' reference, the benches).
+    #[cfg(test)]
     pub fn set_one_pass(&mut self, one_pass: bool) {
         self.one_pass = one_pass;
     }

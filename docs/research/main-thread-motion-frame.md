@@ -4,7 +4,7 @@ title: "The main thread's motion frame on the DE10-Nano"
 description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window, a held carousel's step bursts kept from holding the pacer on two refreshes, the video layer's pictures shown by the decoder thread at their time, the layers under small animated areas cached, the infinite storyboards stepped every second refresh, the frames that change nothing ended on a refresh, a turned video's pictures converted in two passes and handed to its texture without a copy, the rasterizer's frames drawn in part) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step and what holds Alekfull-ARTFLIX on three refreshes, where its video's pictures were lost (taken once per loop of the UI), what its still view repaints and why it came every 45 to 50 ms, where Hypermax-Plus-PixN's turned video's pictures spent their time (the decoder's conversion, the UI's copy, the turned rows, the core's whole frames), what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads, half-size, pacing]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
@@ -61,6 +61,17 @@ themes, and cuts what is generic.
   timers' commit alone; the candidate: the branch's tip. The runs of a
   theme interleaved (control, candidate, candidate, control), on the
   same day[^runs].
+* **Switches** (`perf-stats` builds, `MISTERSTATION_PERF_OFF=a,b`): each
+  round's change could be turned off in the same binary for the board's
+  comparisons. Once the performance chapter closed (2026-12-14) the
+  switches of the comparisons done were removed (`defer`, `help`,
+  `video-half`, `idle`, `ahead`, `first`, `overlap`, `rows`,
+  `small-layers`, `video-direct`, `video-two-pass`, `raster-area`, and
+  `MISTERSTATION_PERF_BAND_PIXELS`); the rounds below name them as the
+  runs used them. `refresh` stays, its bound still to be measured
+  ("Left"), as do the knobs the tools and the open measurements use
+  (`MISTERSTATION_PERF_RASTER`, `_RASTER_PACE`, `_FAST`, `_RUNG`,
+  `_PARALLEL_PIXELS`, `_PAGES`, `_PAGE_ABI`, `_PAGE_SLOTS`).
 
 ## Where the time goes (control)
 
