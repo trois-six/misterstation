@@ -11,6 +11,8 @@
 //!      `aarch64-unknown-linux-gnu`), its default prefix,
 //!      `target/ffmpeg/<target>`, when it exists;
 //!   3. `pkg-config` (the system FFmpeg, linked dynamically).
+//! * every build: the known-ids filters of the bundled arcade databases
+//!   (`known_ids`, see `src/core/mame_names/known_ids.rs`).
 //!
 //! Every other build only declares the `cfg`s below.
 
@@ -37,6 +39,7 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(fuzzing)");
 
     built_string();
+    known_ids::write();
 
     #[cfg(feature = "cec")]
     cec::probe();
@@ -299,5 +302,164 @@ fn git_version() {
         && let Some(path) = git(&["rev-parse", "--git-path", &reference])
     {
         println!("cargo::rerun-if-changed={path}");
+    }
+}
+
+/// The known-ids filters of `src/core/mame_names/known_ids.rs`, made from
+/// the bundled arcade databases (`resources/`) as Bloom filters in
+/// `$OUT_DIR/known_ids.bin`: every name a lookup can find (the
+/// `<mamename>`, `<bios>` and `<device>` texts, every `id` of
+/// `arcaderoms.xml`, the `id`s of `gamesdb.xml`'s arcade systems), and
+/// every BIOS or device set (`<bios>`, `<device>`, the `arcaderoms.xml`
+/// elements with a `bios` or `device` attribute). The names are taken
+/// generously (also trimmed, with their references decoded): an extra name
+/// only makes a lookup read the files, as without the filter. A test
+/// checks that every name the program's own readers find is in them.
+mod known_ids {
+    use std::path::Path;
+
+    include!("src/core/mame_names/known_ids_hash.rs");
+
+    const FILES: [&str; 5] = [
+        "mamenames.xml",
+        "mamebioses.xml",
+        "mamedevices.xml",
+        "arcaderoms.xml",
+        "gamesdb.xml",
+    ];
+    /// Bits per name of the listed names' and of the BIOS and device sets'
+    /// filters, and their hash count: about one false "maybe" in 3 million
+    /// unlisted names, one in 500 million names of no such set (a library
+    /// names hundreds of files through them, and a single false "maybe"
+    /// reads the databases).
+    const LISTED_BITS: u64 = 32;
+    const ASSET_BITS: u64 = 48;
+    const HASHES: u32 = 16;
+
+    /// The text between each `open` and the next `close`.
+    fn between<'a>(text: &'a str, open: &str, close: &str) -> Vec<&'a str> {
+        let mut out = Vec::new();
+        let mut rest = text;
+        while let Some(at) = rest.find(open) {
+            rest = &rest[at + open.len()..];
+            let Some(end) = rest.find(close) else { break };
+            out.push(&rest[..end]);
+            rest = &rest[end + close.len()..];
+        }
+        out
+    }
+
+    /// The `id` attributes' values in `text`.
+    fn ids(text: &str) -> Vec<&str> {
+        let mut out = between(text, "id=\"", "\"");
+        out.extend(between(text, "id='", "'"));
+        out
+    }
+
+    /// The references pugixml decodes.
+    fn decode(s: &str) -> String {
+        let mut out = String::with_capacity(s.len());
+        let mut rest = s;
+        while let Some(amp) = rest.find('&') {
+            out.push_str(&rest[..amp]);
+            rest = &rest[amp..];
+            let Some(semi) = rest.find(';') else { break };
+            let entity = &rest[1..semi];
+            let c = match entity {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                _ => entity
+                    .strip_prefix("#x")
+                    .and_then(|h| u32::from_str_radix(h, 16).ok())
+                    .or_else(|| entity.strip_prefix('#').and_then(|d| d.parse().ok()))
+                    .and_then(char::from_u32),
+            };
+            if let Some(c) = c {
+                out.push(c);
+                rest = &rest[semi + 1..];
+            } else {
+                out.push('&');
+                rest = &rest[1..];
+            }
+        }
+        out.push_str(rest);
+        out
+    }
+
+    /// The filter of `names` (and their variants), `bits_per_name` bits a
+    /// name: its bit count and bits.
+    fn filter(names: &[&str], bits_per_name: u64) -> (u64, Vec<u8>) {
+        let mut all: Vec<String> = Vec::with_capacity(names.len() * 2);
+        for name in names {
+            for variant in [*name, name.trim_matches([' ', '\t', '\r', '\n'])] {
+                all.push(variant.to_owned());
+                if variant.contains('&') {
+                    all.push(decode(variant));
+                }
+            }
+        }
+        all.sort_unstable();
+        all.dedup();
+        let bits = (all.len().max(1) as u64 * bits_per_name).div_ceil(64) * 64;
+        let mut set = vec![0u8; usize::try_from(bits / 8).expect("filter size")];
+        for name in &all {
+            for i in known_ids_positions(name.as_bytes(), bits, HASHES) {
+                set[usize::try_from(i / 8).expect("bit index")] |= 1 << (i % 8);
+            }
+        }
+        (bits, set)
+    }
+
+    pub fn write() {
+        let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"))
+            .join("known_ids.bin");
+        let dir = Path::new("resources");
+        let mut texts = Vec::new();
+        for file in FILES {
+            let path = dir.join(file);
+            println!("cargo::rerun-if-changed={}", path.display());
+            if let Ok(bytes) = std::fs::read(&path) {
+                texts.push(bytes);
+            } else {
+                // no filter: every lookup reads the files
+                std::fs::write(&out, b"").expect("write known_ids.bin");
+                return;
+            }
+        }
+        let text = |i: usize| std::str::from_utf8(&texts[i]).unwrap_or("");
+        let (names, bioses, devices, roms, games) = (text(0), text(1), text(2), text(3), text(4));
+
+        let mut assets = between(bioses, "<bios>", "</bios>");
+        assets.extend(between(devices, "<device>", "</device>"));
+        for element in between(roms, "<rom", ">") {
+            if element.contains("bios") || element.contains("device") {
+                assets.extend(ids(element));
+            }
+        }
+        let mut listed = between(names, "<mamename>", "</mamename>");
+        listed.extend(assets.iter().copied());
+        listed.extend(ids(roms));
+        for system in between(games, "<system ", "</system>") {
+            let tag = system.split('>').next().unwrap_or("");
+            if tag.contains("arcade") {
+                listed.extend(ids(system));
+            }
+        }
+
+        let mut data = Vec::new();
+        data.extend_from_slice(b"KIDS");
+        data.extend_from_slice(&HASHES.to_le_bytes());
+        for bytes in &texts {
+            data.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+        }
+        for (names, bits_per_name) in [(&listed, LISTED_BITS), (&assets, ASSET_BITS)] {
+            let (bits, set) = filter(names, bits_per_name);
+            data.extend_from_slice(&bits.to_le_bytes());
+            data.extend_from_slice(&set);
+        }
+        std::fs::write(&out, data).expect("write known_ids.bin");
     }
 }

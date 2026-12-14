@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "Start-up time and memory with a large library on the DE10-Nano"
-description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes and the ranked levers."
+description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes, the ranked levers and those applied afterwards, measured."
 tags: [research, performance, startup, memory, gamelist, mister, de10-nano, exfat]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:22:00Z }
 sources:
   - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (loadConfig, populateFolder, ThreadedLoading only above two cores)" }
   - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist: a stat per entry unless ParseGamelistOnly)" }
@@ -13,13 +13,17 @@ sources:
   - { id: es-settings, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp", title: "ES Settings.cpp (ThreadedLoading off by default)" }
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss", title: "Degauss README, \"Why Degauss\" (0.47 s to the first frame, 0.57 s to open 12,605 games, ~300 bytes a game, nothing resident)" }
   - { id: perf, resource: ./performance-baseline.md, title: "Performance baseline: the perf-stats harness and its frame log" }
+  - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (menu_key_get's 20 ms debounce, F9 on the press)" }
+  - { id: bato-pool, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/ThreadPool.h", title: "Batocera ThreadPool.h (threadByCore = 2 by default; loadConfig's pool)" }
+  - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable's one queued console-mode write, video_cmd's synchronous fb_cmd1)" }
 ---
 
 # Start-up time and memory with a large library on the DE10-Nano
 
 > Part of the [research notes](index.md). Owner's request of 2026-12-14
 > ("regarde le temps de démarrage"), set against Degauss's published
-> figures[^degauss]. Measurement only: nothing in the program was changed.
+> figures[^degauss]. The measurement changed nothing in the program; the
+> levers taken afterwards are measured in "Levers applied".
 
 ## Summary
 
@@ -62,6 +66,12 @@ sources:
   0.4-1.2 s warm and 1-2 s cold on 12,600 scraped games, never the fixed
   1.4 s, and it conflicts with "files read identical to ES" (owner's
   decision).
+* **Levers applied afterwards** ("Levers applied"): the screen
+  hand-over's waits (first frame about 0.1 s sooner warm, 0.2 s cold,
+  the return from a core 0.23 s sooner) and the arcade databases read
+  once (0.13 s of the loader's CPU on the board's library); the second
+  core for the system loading (0.25-0.5 s with 12,600 scraped games)
+  measured and left to the owner's decision.
 
 ## Method
 
@@ -311,7 +321,8 @@ folders and gamelists.
 
 ## Levers
 
-Ranked by gain for a 12,600-game library; none was tried.
+Ranked by gain for a 12,600-game library, as estimated before any was
+tried (see "Levers applied" for what was done and measured).
 
 | # | lever | gain (estimated) | cost | rules |
 |---|---|---|---|---|
@@ -331,6 +342,220 @@ folder scans and gamelist parsing as today stay the reference); when it
 is missing or stale it is rebuilt automatically in the background, with
 no visible effect on the UI while it is built (low CPU and I/O
 priority, no stutter). Levers 1 to 5 are taken first.
+
+## Levers applied
+
+Owner's request of 2026-12-14: levers 1 to 5 first, each measured on the
+board. Same board, menu core, theme (carbon), output and launcher as
+above; a scratch home on the SD card's exFAT with the board's
+`es_input.cfg` copied in (for the keys), its own `lib10g` (ten systems
+of 1,260 games and their scraped gamelists, 7.4 MB of XML, made as
+above) and one-game library. Builds: main at `85ffe322` (*before*) and
+the levers (*after*), DE10-Nano release builds with `perf-stats`.
+Interleaved rounds: in each, every case cold after a cache drop, then an
+unmeasured warm start, then a measured warm start. Medians, the range in
+parentheses, seconds from the launcher.
+
+### Lever 1: the screen hand-over
+
+What changed (`mister::framebuffer`, `mister::compositor`; the
+[MiSTer porting notes](../porting/mister.md), "Deliberate choices"):
+
+* F9 is released as soon as Main acted on it (the grab probe, polled
+  every 5 ms while the key is down, sees the devices ungrabbed), at the
+  latest after the 150 ms hold as before. Main acts on the press, after
+  `menu_key_get`'s 20 ms debounce, and F9 has no key repeat[^main-menu]. A key Main
+  does not act on at once (the OSD woken, a Scripts session that ends on
+  the release) is held the whole 150 ms, as before.
+* The 100 ms settle after the mode reads ours is skipped when no
+  `fb_cmd1` was needed (the console mode Main set on F9 already is the
+  size wanted: the menu core at its output size, the usual case) and the
+  console-mode write was seen landing (`res_count` moved after our F9).
+  Main's F9 queues one console-mode write and writes `fb_cmd1`
+  synchronously (`video_cmd`)[^main-video], so a late write could only be that same
+  mode, which the settle's check could not tell from ours; the poll's
+  `fb_pages::mode_rewritten` takes the screen again if one comes.
+* The hand-over's waits (the grab, `res_count`, the mode) poll every 5 ms
+  instead of 25 ms; the menu core's detection reads its frame counter
+  every 2 ms (100 ms at most, as before) instead of in 20 ms steps.
+* The second scan of the process table (the check of Main's fds right
+  after our F9) looks at the remembered Main first: one fd listing
+  instead of every process's `comm`. A scan reads each `comm` with three
+  system calls instead of six.
+* Not done: the 100 ms steps while Main restarts after a core (Main has
+  not opened our keyboard yet). An inotify `IN_OPEN` on our event node
+  would wake at Main's `open`, but Main grabs the device just after
+  opening it, so the grab probe could see the framebuffer shown for a
+  moment: a settle would be needed, which gives back most of the 50 ms
+  the average wait would save.
+
+| case | before | after |
+|---|---|---|
+| one game, warm: first frame | 0.95 (0.91-1.07) | 0.86 (0.75-1.02) |
+| one game, warm: system view usable | 1.30 (1.26-1.43) | 1.21 (1.12-1.43) |
+| one game, cold: first frame | 1.63 (1.53-1.65) | 1.43 (1.38-1.61) |
+| one game, cold: usable | 2.17 (2.06-2.18) | 1.96 (1.94-2.18) |
+| `lib10g`, warm: first frame | 0.98 (0.93-0.98) | 0.90 (0.82-0.95) |
+| `lib10g`, warm: usable | 2.71 (2.70-2.74) | 2.54 (2.51-2.75) |
+| `lib10g`, cold: first frame | 1.63 (1.62-1.63) | 1.37 (1.34-1.45) |
+| `lib10g`, cold: usable | 4.21 (4.18-4.23) | 3.93 (3.87-4.01) |
+| return from a core | 1.65 (1.58-1.73) | 1.42 (1.32-1.53) |
+
+Six rounds for the one-game library, three for the others. The first
+round of the one-game library showed no gain (1.02 against 1.07 warm,
+1.61 against 1.61 cold), every other round 0.05-0.2 s warm and 0.2 s
+cold: Main's reaction to F9 varies with what its loop is doing. The
+return from a core: the one-game library, the Altair 8800 test program
+launched from the list (the Return key twice), the menu core loaded back
+through `/dev/MiSTer_cmd` 6 s into the game, the time from that command
+to MiSTerStation's first frame (Main's restart and the menu core's load
+included, the same for both builds). The temporary marks of an
+instrumented build put the hand-over (from the platform's creation to
+the screen acquired) at 0.40-0.45 s with the lever, about 50 ms of it
+the main thread's CPU.
+
+### Lever 2: the gamelists (measured; the large gain is the owner's decision)
+
+Where the loader's time goes (`lib10g`, warm, the temporary marks of an
+instrumented build): each 1,260-game system takes 95-125 ms on the loader
+thread, nearly all of it CPU (folder listing, gamelist, the system's
+theme); the main thread meanwhile loads the collection systems (25-33 ms)
+and then waits, drawing the loading screen when the system name changes.
+On the DE10-Nano's two cores, ES's pool size (one worker per core but
+one) gives one worker: the second core is idle for about 1.1 s.
+
+The gamelist part, profiled on a PC (`examples/probe_gamelist_load`, one
+system of 1,260 scraped games, `perf`): no single hot spot. The in-place
+XML parse (`parse_tree`, `scan_until`, `load_buffer_impl`, `c_strlen`,
+`push_node`) is about a fifth, the path helpers (`generic_path`, 7 %,
+called several times an entry: the path and the image resolved, the tree
+lookup, the hidden-file test) and `memchr` next, the metadata's
+one-allocation store and `malloc` a few percent each. Shaving the path
+helpers would save a few percent of the 60 ms a system's gamelist costs
+on the board: not done.
+
+The large gain is the second core. Batocera loads the systems on
+`ThreadPool("loadConfig")`, whose default is two workers per core
+(`threadByCore = 2`[^bato-pool]: four on the DE10-Nano). Measured with
+the pool size set by an environment variable of a `perf-stats` build
+(about 30 lines: `ThreadPool::with_threads_by_core` used by the system
+loader; the 2-worker runs also had lever 4's read-ahead, which changed
+nothing measurable):
+
+| `lib10g` | 1 worker (today) | 2 workers | 4 workers (Batocera's) |
+|---|---|---|---|
+| warm: ready | 2.44 (2.37-2.65) | 2.04 (1.98-2.32) | 2.16 (2.06-2.23) |
+| warm: usable | 2.54 (2.51-2.75) | 2.13 (2.08-2.46) | 2.30 (2.16-2.33) |
+| cold: ready | 3.77 (3.73-3.86) | 3.41 (3.36-3.43) | 3.28 (3.19-3.35) |
+| cold: usable | 3.93 (3.87-4.01) | 3.56 (3.52-3.58) | 3.44 (3.37-3.50) |
+| `VmHWM` (MB, warm) | 58.4 (58.4-58.5) | 58.6 (58.5-58.6) | 58.7 (58.6-58.7) |
+
+Not applied: the [app data notes](../porting/app-data.md) ("Threaded
+loading") record the owner's decision of 2026-11-29 against a second
+loader on the DE10-Nano (it raises the heap peak when two large
+gamelists are parsed at once). With ten 0.75 MB gamelists the peak moved
+by 0.3 MB; two 10 MB gamelists parsed at once would add about the
+document of one. A new decision is the owner's: Batocera's pool size, or
+two workers with the parse of a large gamelist kept to one worker at a
+time.
+
+### Lever 3: the system view and the collections (profiled, not changed)
+
+The main thread after the last system loaded (`lib10g`, warm, the
+temporary marks):
+
+| step | wall | main thread CPU |
+|---|---|---|
+| `update_systems_list` (the automatic collections over 12,600 games) | 130 ms | 129 ms |
+| `go_to_start` (the system view built: twelve carousel entries) | 317-387 ms | 312-385 ms |
+| of which the twelve logos (each SVG rasterized when its image is set) | 265 ms | 10-27 ms a system logo, 81 ms carbon's favorites logo |
+| of which the twelve entries' extras | 50 ms | 3-5 ms each |
+| the first main-loop frame after the ready flag | 90-140 ms | |
+
+With one system, `go_to_start` takes 147 ms (129 ms of CPU). ES builds
+every logo when the system view is populated too (`ImageComponent(window,
+false, false)`, not dynamic: loaded at once). Rasterizing only the logos
+the first frame shows (carbon shows the selected one and its neighbours:
+the favorites logo, last in the carousel, is one of them) would save
+about 150 ms here, but the others must then be loaded when the carousel
+first brings them in (a frame of 10-27 ms each in the scroll's first
+steps, which ES never has) or on an idle frame after the first one: a
+change of the carousel's loading left to its own study. Not changed.
+
+### Lever 4: the cold start
+
+The release profile already has `opt-level = 3`, fat LTO, one codegen
+unit, `panic = "abort"` and `strip = true`. Cold, a start takes 181-188
+major page faults and reads 14 MB (one game) to 23.5 MB (`lib10g`) from
+the card, the binary's pages among them.
+
+Tried: a `posix_fadvise(WILLNEED)` of the whole program file from a
+short-lived thread at the start of `main`, so that the binary's pages
+come in one sequential stream while the main thread waits on Main
+(`lib10g`, cold, interleaved, four workers): usable 3.42 (3.41-3.50)
+with it, 3.44 (3.37-3.50) without, the first frame 1.46 against 1.40:
+no gain (the card read about as much either way, 23.8 against 23.5 MB).
+Dropped. Not tried: a link order that groups the start-up's functions (a
+symbol ordering file for lld), a size-optimised profile for cold code.
+
+### Lever 5: the arcade databases
+
+What the board's real library does (its `es_systems.cfg`, 94 systems,
+the instrumented build's marks and an inotify count of the databases'
+opens): the `arcade` system (744 `.mra` files in `_Arcade` and its
+`_alternatives` folder) costs 0.6-0.7 s of the loader thread's CPU, warm,
+nearly all of it the arcade databases. The `.mra` files ask whether they
+are BIOS or device sets: some stems have an id's shape (`ASO`,
+`megaforcu`), so the candidates' three files are read (3.7 MB). Then
+what its gamelist leaves unnamed goes through MAME names: the folders
+(`_alternatives`, `cores`, the 360 folders in `_alternatives`: `_APB`,
+`_720_Degrees`...), listed in no database, and a few files some database
+does list (`megaforcu` in `mamenames.xml`, `Batman` among
+`gamesdb.xml`'s arcade games). So `mamenames.xml`, `arcaderoms.xml` (a
+second time), `gamesdb.xml` are read and parsed. The planned "read
+`arcaderoms.xml` once" alone would save one 3.6 MB read from the page
+cache (about 10-15 ms): the parse is not shared, the candidates only scan
+for `bios` and `device`.
+
+What changed (`mame_names::known_ids`; the
+[Batocera data notes](../porting/batocera-data.md), "Known ids"): two
+Bloom filters made at build time from the bundled databases, the names
+any lookup can find and the BIOS and device sets, checked first when the
+files are the bundled copies. A name they rule out answers at once, as
+the files answer for it: the folders no longer read anything, and the
+`.mra` files no longer read the candidates. A name a database does list
+still reads it, as before (`Batman` is named by `gamesdb.xml`).
+`arcaderoms.xml` is now read once on this library (the candidates are
+not read). On a library whose unnamed names are all unlisted (the
+gamelist names the games, only folders left), no database is read.
+
+The board's real library (both builds with lever 1 and one loader worker,
+the instrumented marks; three interleaved rounds):
+
+| real library | before | after |
+|---|---|---|
+| databases opened (inotify) | `arcaderoms.xml`, `mamebioses.xml`, `mamedevices.xml` twice; `mamenames.xml`, `gamesdb.xml` once | each once |
+| bytes read by the process (`rchar`, warm) | 12.9 MB | 9.3 MB |
+| the `arcade` system's load, warm (loader thread CPU) | 706 ms (705-708) | 576 ms (503-583) |
+| the `arcade` system's load, cold (wall / CPU) | 1.39 s / 871 ms | 1.28 s / 761 ms |
+| warm: ready | 2.27 (2.27-2.40) | 2.13 (2.03-2.24) |
+| warm: usable | 2.41 (2.36-2.54) | 2.23 (2.13-2.38) |
+| cold: usable | 4.03 (3.98-4.10) | 3.99 (3.98-4.00) |
+
+A first filter of 24 bits a name gave about one false "maybe" in 100,000
+names, and one of the board's 744 stems (`Arkanoid (W)`) was one: it read
+the candidates again. Hence 32 and 48 bits a name (262 KB in the binary,
+none of a million made-up names taken for listed on a PC).
+
+### What the levers gave
+
+| lever | state | gain measured on the board |
+|---|---|---|
+| 1, the screen hand-over | applied | first frame about 0.1 s sooner warm, 0.2 s cold; the return from a core 0.23 s sooner |
+| 2, the gamelists | measured: Batocera's pool size awaits the owner's decision; the parse itself has no single hot spot | 0.25-0.5 s with 12,600 scraped games (two or four workers) |
+| 3, the system view and the collections | profiled (the logos 265 ms, the collections 130 ms), not changed | none |
+| 4, the cold start | read-ahead tried, no gain, dropped | none |
+| 5, the arcade databases | applied (known-ids filters) | each database read once: 0.13 s of the loader's CPU, 3.6 MB of reads, ready 0.14 s sooner warm on the board's library |
 
 ## Notes
 
@@ -352,3 +577,6 @@ priority, no stutter). Levers 1 to 5 are taken first.
 [^es-settings]: ES Settings.cpp (ThreadedLoading off by default)
 [^degauss]: Degauss README, "Why Degauss" (0.47 s to the first frame, 0.57 s to open 12,605 games, ~300 bytes a game, nothing resident)
 [^perf]: Performance baseline: the perf-stats harness and its frame log
+[^main-menu]: Main_MiSTer menu.cpp (menu_key_get's 20 ms debounce, F9 on the press)
+[^bato-pool]: Batocera ThreadPool.h (threadByCore = 2 by default; loadConfig's pool)
+[^main-video]: Main_MiSTer video.cpp (video_fb_enable's one queued console-mode write, video_cmd's synchronous fb_cmd1)

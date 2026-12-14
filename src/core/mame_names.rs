@@ -37,8 +37,13 @@
 //! shape); Batocera keeps ~8 MB of hash map. A lookup is a binary search.
 //! A name no id of the bundled files can be (a MiSTer `.mra` stem, with
 //! spaces or parentheses) reads neither ES's files nor `arcaderoms.xml`
-//! (see [`may_be_es_id`]). The input flags of a non-arcade game cost one scan of
-//! its system's ids (a few microseconds); callers cache them per game.
+//! (see [`may_be_es_id`]). A name of an id's shape that no bundled file
+//! lists (MiSTer's `_Arcade/cores` and `_alternatives` folders) reads none
+//! of the five files either, nor a name no file lists as a BIOS or device
+//! set the three files of the candidates: filters of their names made at
+//! build time answer first ([`known_ids`]). The input flags of a non-arcade game
+//! cost one scan of its system's ids (a few microseconds); callers cache
+//! them per game.
 
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
@@ -48,6 +53,8 @@ use crate::core::resources::resource_manager;
 use crate::core::test_lock;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
+
+mod known_ids;
 
 /// A list of names of one of ES's files, in file order (ES's
 /// `std::vector<std::string>`, and either half of its `NamePair`s): the
@@ -180,6 +187,10 @@ fn with<R>(f: impl FnOnce(&mut MameNames) -> R) -> R {
 /// ES's files know, otherwise Batocera's display name (the name itself
 /// when neither knows it, or for a BIOS / device set).
 pub fn get_real_name(mame_name: &str) -> String {
+    // listed nowhere: every lookup below answers with the name itself
+    if !known_ids::may_be_listed(mame_name) {
+        return mame_name.to_owned();
+    }
     if may_be_es_id(mame_name)
         && let Some(name) = with(|m| m.knows(mame_name).then(|| m.get_real_name(mame_name)))
     {
@@ -203,6 +214,9 @@ pub fn get_real_name(mame_name: &str) -> String {
 /// `MameNames::getInstance()->isBios(name)`: ES's answer for a set ES's
 /// files know, otherwise Batocera's BIOS flag.
 pub fn is_bios(bios_name: &str) -> bool {
+    if !known_ids::may_be_asset(bios_name) {
+        return false;
+    }
     may_be_es_id(bios_name)
         .then(|| with(|m| m.knows(bios_name).then(|| m.is_bios(bios_name))))
         .flatten()
@@ -212,6 +226,9 @@ pub fn is_bios(bios_name: &str) -> bool {
 /// `MameNames::getInstance()->isDevice(name)`: ES's answer for a set ES's
 /// files know, otherwise Batocera's device flag.
 pub fn is_device(device_name: &str) -> bool {
+    if !known_ids::may_be_asset(device_name) {
+        return false;
+    }
     may_be_es_id(device_name)
         .then(|| with(|m| m.knows(device_name).then(|| m.is_device(device_name))))
         .flatten()
@@ -337,12 +354,17 @@ pub fn is_bios_or_device(name: &str) -> bool {
 /// 11,000, 150 KB) are read once without logging ([`AssetCandidates`]);
 /// a name outside them is no such set whatever the files hold. When the
 /// files cannot be read that way, every name may be one (the tables
-/// answer, as before).
+/// answer, as before). A name the bundled files list as no BIOS or
+/// device set ([`known_ids`]) is none without the candidates: MiSTer's
+/// `arcade` system (744 `.mra` files on the board, some of an id's shape
+/// such as `ASO` or `megaforcu`) no longer reads the three files (3.7 MB)
+/// at every start for them.
 pub fn may_be_bios_or_device(name: &str) -> bool {
-    ASSET_CANDIDATES
-        .get_or_init(AssetCandidates::load)
-        .as_ref()
-        .is_none_or(|candidates| candidates.0.find(name).is_some())
+    known_ids::may_be_asset(name)
+        && ASSET_CANDIDATES
+            .get_or_init(AssetCandidates::load)
+            .as_ref()
+            .is_none_or(|candidates| candidates.0.find(name).is_some())
 }
 
 /// The names [`may_be_bios_or_device`] answers true for, sorted; `None`
@@ -2258,6 +2280,70 @@ mod tests {
         assert!(may_be_bios_or_device("09825_67907"));
         assert!(!may_be_bios_or_device("sf2"));
         assert!(!may_be_bios_or_device("ARCADE Game 00001"));
+    }
+
+    #[test]
+    fn the_known_ids_filters_hold_every_listed_name() {
+        let _lock = crate::core::test_lock::lock();
+        // the bundled files: the filters apply
+        assert!(known_ids::filters_apply());
+        let names = MameNames::new();
+        let roms = ArcadeRoms::load_file(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/resources/arcaderoms.xml"
+        ));
+        let db = GamesDb::load_file(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/resources/gamesdb.xml"
+        ));
+        let candidates = AssetCandidates::load().expect("the bundled files are read");
+        let mut checked = 0;
+        for list in [&names.mame_names, &names.mame_bioses, &names.mame_devices] {
+            for i in 0..list.len() {
+                assert!(known_ids::may_be_listed(list.get(i)), "{}", list.get(i));
+                checked += 1;
+            }
+        }
+        for list in [&names.mame_bioses, &names.mame_devices, &candidates.0] {
+            for i in 0..list.len() {
+                assert!(known_ids::may_be_asset(list.get(i)), "{}", list.get(i));
+            }
+        }
+        for e in &roms.entries {
+            let id = ArcadeRoms::id_in(&roms.arena, e);
+            assert!(known_ids::may_be_listed(id), "{id}");
+            if e.flags.contains(ArcadeRomType::BIOS) || e.flags.contains(ArcadeRomType::DEVICE) {
+                assert!(known_ids::may_be_asset(id), "{id}");
+            }
+            checked += 1;
+        }
+        for (id, _, _) in &db.arcade {
+            assert!(known_ids::may_be_listed(id), "{id}");
+            checked += 1;
+        }
+        assert!(checked > 90_000, "{checked}");
+        // the board's arcade folders and MRA stems: listed nowhere, answered
+        // without the files, as the files answer
+        for name in [
+            "_alternatives",
+            "cores",
+            "_APB",
+            "_720_Degrees",
+            "Pac-Man (Midway)",
+            "King and Balloon (US)",
+            "Black Hole",
+            "ASO",
+            "Pengo",
+        ] {
+            assert!(!known_ids::may_be_listed(name), "{name}");
+            assert!(!known_ids::may_be_asset(name), "{name}");
+            assert_eq!(get_real_name(name), name);
+            assert!(!is_bios(name) && !is_device(name) && !may_be_bios_or_device(name));
+        }
+        // a game of a MAME id: named through the files, no BIOS candidate
+        assert!(known_ids::may_be_listed("megaforcu"));
+        assert!(!known_ids::may_be_asset("megaforcu"));
+        assert!(known_ids::may_be_asset("neogeo"));
     }
 
     #[test]
