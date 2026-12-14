@@ -14,6 +14,7 @@ sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss", title: "Degauss README, \"Why Degauss\" (0.47 s to the first frame, 0.57 s to open 12,605 games, ~300 bytes a game, nothing resident)" }
   - { id: perf, resource: ./performance-baseline.md, title: "Performance baseline: the perf-stats harness and its frame log" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (menu_key_get's 20 ms debounce, F9 on the press)" }
+  - { id: bato-pool, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/ThreadPool.h", title: "Batocera ThreadPool.h (threadByCore = 2 by default; loadConfig's pool)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable's one queued console-mode write, video_cmd's synchronous fb_cmd1)" }
 ---
 
@@ -407,6 +408,90 @@ instrumented build put the hand-over (from the platform's creation to
 the screen acquired) at 0.40-0.45 s with the lever, about 50 ms of it
 the main thread's CPU.
 
+### Lever 2: the gamelists (measured; the large gain is the owner's decision)
+
+Where the loader's time goes (`lib10g`, warm, the temporary marks of an
+instrumented build): each 1,260-game system takes 95-125 ms on the loader
+thread, nearly all of it CPU (folder listing, gamelist, the system's
+theme); the main thread meanwhile loads the collection systems (25-33 ms)
+and then waits, drawing the loading screen when the system name changes.
+On the DE10-Nano's two cores, ES's pool size (one worker per core but
+one) gives one worker: the second core is idle for about 1.1 s.
+
+The gamelist part, profiled on a PC (`examples/probe_gamelist_load`, one
+system of 1,260 scraped games, `perf`): no single hot spot. The in-place
+XML parse (`parse_tree`, `scan_until`, `load_buffer_impl`, `c_strlen`,
+`push_node`) is about a fifth, the path helpers (`generic_path`, 7 %,
+called several times an entry: the path and the image resolved, the tree
+lookup, the hidden-file test) and `memchr` next, the metadata's
+one-allocation store and `malloc` a few percent each. Shaving the path
+helpers would save a few percent of the 60 ms a system's gamelist costs
+on the board: not done.
+
+The large gain is the second core. Batocera loads the systems on
+`ThreadPool("loadConfig")`, whose default is two workers per core
+(`threadByCore = 2`[^bato-pool]: four on the DE10-Nano). Measured with
+the pool size set by an environment variable of a `perf-stats` build
+(about 30 lines: `ThreadPool::with_threads_by_core` used by the system
+loader; the 2-worker runs also had lever 4's read-ahead, which changed
+nothing measurable):
+
+| `lib10g` | 1 worker (today) | 2 workers | 4 workers (Batocera's) |
+|---|---|---|---|
+| warm: ready | 2.44 (2.37-2.65) | 2.04 (1.98-2.32) | 2.16 (2.06-2.23) |
+| warm: usable | 2.54 (2.51-2.75) | 2.13 (2.08-2.46) | 2.30 (2.16-2.33) |
+| cold: ready | 3.77 (3.73-3.86) | 3.41 (3.36-3.43) | 3.28 (3.19-3.35) |
+| cold: usable | 3.93 (3.87-4.01) | 3.56 (3.52-3.58) | 3.44 (3.37-3.50) |
+| `VmHWM` (MB, warm) | 58.4 (58.4-58.5) | 58.6 (58.5-58.6) | 58.7 (58.6-58.7) |
+
+Not applied: the [app data notes](../porting/app-data.md) ("Threaded
+loading") record the owner's decision of 2026-11-29 against a second
+loader on the DE10-Nano (it raises the heap peak when two large
+gamelists are parsed at once). With ten 0.75 MB gamelists the peak moved
+by 0.3 MB; two 10 MB gamelists parsed at once would add about the
+document of one. A new decision is the owner's: Batocera's pool size, or
+two workers with the parse of a large gamelist kept to one worker at a
+time.
+
+### Lever 3: the system view and the collections (profiled, not changed)
+
+The main thread after the last system loaded (`lib10g`, warm, the
+temporary marks):
+
+| step | wall | main thread CPU |
+|---|---|---|
+| `update_systems_list` (the automatic collections over 12,600 games) | 130 ms | 129 ms |
+| `go_to_start` (the system view built: twelve carousel entries) | 317-387 ms | 312-385 ms |
+| of which the twelve logos (each SVG rasterized when its image is set) | 265 ms | 10-27 ms a system logo, 81 ms carbon's favorites logo |
+| of which the twelve entries' extras | 50 ms | 3-5 ms each |
+| the first main-loop frame after the ready flag | 90-140 ms | |
+
+With one system, `go_to_start` takes 147 ms (129 ms of CPU). ES builds
+every logo when the system view is populated too (`ImageComponent(window,
+false, false)`, not dynamic: loaded at once). Rasterizing only the logos
+the first frame shows (carbon shows the selected one and its neighbours:
+the favorites logo, last in the carousel, is one of them) would save
+about 150 ms here, but the others must then be loaded when the carousel
+first brings them in (a frame of 10-27 ms each in the scroll's first
+steps, which ES never has) or on an idle frame after the first one: a
+change of the carousel's loading left to its own study. Not changed.
+
+### Lever 4: the cold start
+
+The release profile already has `opt-level = 3`, fat LTO, one codegen
+unit, `panic = "abort"` and `strip = true`. Cold, a start takes 181-188
+major page faults and reads 14 MB (one game) to 23.5 MB (`lib10g`) from
+the card, the binary's pages among them.
+
+Tried: a `posix_fadvise(WILLNEED)` of the whole program file from a
+short-lived thread at the start of `main`, so that the binary's pages
+come in one sequential stream while the main thread waits on Main
+(`lib10g`, cold, interleaved, four workers): usable 3.42 (3.41-3.50)
+with it, 3.44 (3.37-3.50) without, the first frame 1.46 against 1.40:
+no gain (the card read about as much either way, 23.8 against 23.5 MB).
+Dropped. Not tried: a link order that groups the start-up's functions (a
+symbol ordering file for lld), a size-optimised profile for cold code.
+
 ## Notes
 
 * Every run took the board lock and waited while another agent's
@@ -428,4 +513,5 @@ the main thread's CPU.
 [^degauss]: Degauss README, "Why Degauss" (0.47 s to the first frame, 0.57 s to open 12,605 games, ~300 bytes a game, nothing resident)
 [^perf]: Performance baseline: the perf-stats harness and its frame log
 [^main-menu]: Main_MiSTer menu.cpp (menu_key_get's 20 ms debounce, F9 on the press)
+[^bato-pool]: Batocera ThreadPool.h (threadByCore = 2 by default; loadConfig's pool)
 [^main-video]: Main_MiSTer video.cpp (video_fb_enable's one queued console-mode write, video_cmd's synchronous fb_cmd1)
