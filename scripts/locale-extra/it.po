@@ -3479,14 +3479,6 @@ msgid "OPTIONAL DATABASES"
 msgstr "DATABASE OPZIONALI"
 
 # machine translation, to review
-msgid "CORES"
-msgstr "CORE"
-
-# machine translation, to review
-msgid "BIOS AND ROMS"
-msgstr "BIOS E ROM"
-
-# machine translation, to review
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "AGGIUNGERE {} A DOWNLOADER.INI? INIZIA AGGIORNAMENTO INSTALLERÀ POI I SUOI FILE."
 

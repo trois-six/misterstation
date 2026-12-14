@@ -21,7 +21,11 @@ computer that has the network:
   DE10-Nano's program, its SHA-256 checked);
 * `--misterstation FILE`: a MiSTerStation release tarball and its
   `.sha256` (computed when missing), copied to the folder (older releases
-  there are removed).
+  there are removed);
+* `--update-all`: Update_All's latest `update_all.pyz` (its SHA-256
+  checked against the release's `.sha256`), copied to the folder: OPTIONAL
+  DATABASES > LOAD THE LIST FROM A FILE reads the list of optional
+  databases from it.
 
 Each downloaded file goes to `mirror/<host>/<path of its URL>`, the place
 MiSTerStation looks for it; the databases are kept unchanged, so the
@@ -35,6 +39,7 @@ docs/MISTER.md ("Offline updates").
 
 import argparse
 import configparser
+import contextlib
 import concurrent.futures
 import hashlib
 import io
@@ -56,6 +61,10 @@ DISTRIBUTION_URL = (
 SINDEN_LOCK_URL = "https://raw.githubusercontent.com/trois-six/sinden-ui/master/driver.lock"
 SINDEN_RELEASES_URL = "https://github.com/trois-six/sinden-ui/releases/download"
 SINDEN_TARGET = "armv7-unknown-linux-musleabihf-cortex-a9"
+UPDATE_ALL_RELEASES_URL = (
+    "https://api.github.com/repos/theypsilon/Update_All_MiSTer/releases/latest"
+)
+UPDATE_ALL_PYZ = "update_all.pyz"
 TIMEOUT = 60
 CHUNK = 64 * 1024
 
@@ -287,6 +296,32 @@ def add_sinden_driver(mirror):
     mirror.get(url, sha256=asset.get("sha256"))
 
 
+def add_update_all(folder, mirror):
+    """Update_All's latest update_all.pyz into `folder`, checked against
+    its release's .sha256; a failure is recorded in `mirror.failed`."""
+    dest = os.path.join(folder, UPDATE_ALL_PYZ)
+    part = dest + ".part"
+    try:
+        with open_url(UPDATE_ALL_RELEASES_URL) as answer:
+            release = json.load(answer)
+        assets = {a["name"]: a["browser_download_url"] for a in release["assets"]}
+        with open_url(assets[UPDATE_ALL_PYZ + ".sha256"]) as answer:
+            expected = answer.read().decode("ascii").split()[0].lower()
+        h = hashlib.sha256()
+        with open_url(assets[UPDATE_ALL_PYZ]) as answer, open(part, "wb") as out:
+            for chunk in iter(lambda: answer.read(CHUNK), b""):
+                h.update(chunk)
+                out.write(chunk)
+        if h.hexdigest() != expected:
+            raise ValueError(f"SHA-256 {h.hexdigest()}, {expected} expected")
+        os.replace(part, dest)
+        print(f"Update_All: {release.get('tag_name', '?')} ({UPDATE_ALL_PYZ})")
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as e:
+        with contextlib.suppress(OSError):
+            os.remove(part)
+        mirror.failed.append(f"{UPDATE_ALL_RELEASES_URL}: {e}")
+
+
 def add_release(folder, tarball):
     name = os.path.basename(tarball)
     if not (name.startswith("misterstation") and name.endswith(".tar.gz")):
@@ -324,6 +359,8 @@ def main(argv=None):
                    help="add the Sinden light gun driver")
     p.add_argument("--misterstation", metavar="TARBALL",
                    help="add a MiSTerStation release (misterstation-*-mister.tar.gz)")
+    p.add_argument("--update-all", action="store_true",
+                   help="add Update_All's update_all.pyz (the list of optional databases)")
     p.add_argument("--jobs", type=int, default=4, help="parallel downloads (4)")
     args = p.parse_args(argv)
 
@@ -339,7 +376,7 @@ def main(argv=None):
         if not sep or not url:
             raise SystemExit(f"--db {item}: expected ID=URL")
         dbs.append((db_id.strip().lower(), url.strip()))
-    if not args.ini and not args.db and not args.misterstation and not args.sinden_driver:
+    if not (args.ini or args.db or args.misterstation or args.sinden_driver or args.update_all):
         dbs.append((DISTRIBUTION_ID, DISTRIBUTION_URL))
     for db_id, url in dbs:
         if url.startswith("http"):
@@ -350,6 +387,8 @@ def main(argv=None):
         add_sinden_driver(mirror)
     if args.misterstation:
         add_release(folder, args.misterstation)
+    if args.update_all:
+        add_update_all(folder, mirror)
 
     print(f"{folder}: {mirror.fetched} files downloaded ({mirror.bytes // (1024 * 1024)} MB), "
           f"{mirror.kept} already there"

@@ -194,6 +194,32 @@ class PrepareTests(Case):
         self.assertEqual(code, 1)
         self.assertIn("SHA-256", err)
 
+    def test_update_all_is_copied_and_checked(self):
+        pyz = b"#!/usr/bin/env python3\nPK..."
+        dl = "https://github.com/theypsilon/Update_All_MiSTer/releases/download/T/"
+        release = json.dumps({"tag_name": "T", "assets": [
+            {"name": "update_all.pyz", "browser_download_url": dl + "update_all.pyz"},
+            {"name": "update_all.pyz.sha256",
+             "browser_download_url": dl + "update_all.pyz.sha256"}]}).encode()
+        sha = (hashlib.sha256(pyz).hexdigest() + "  update_all.pyz\n").encode()
+        served = {pou.UPDATE_ALL_RELEASES_URL: release, dl + "update_all.pyz": pyz,
+                  dl + "update_all.pyz.sha256": sha}
+        code, out, err = self.run_main("--update-all", extra=served)
+        self.assertEqual(code, 0, err)
+        self.assertIn("Update_All: T", out)
+        with open(os.path.join(self.folder, pou.UPDATE_ALL_PYZ), "rb") as f:
+            self.assertEqual(f.read(), pyz)
+        # nothing else: no Distribution without --ini
+        self.assertEqual(os.listdir(self.folder), [pou.UPDATE_ALL_PYZ])
+        # another file than the release's: refused, the one there is kept
+        served[dl + "update_all.pyz"] = b"other"
+        code, _, err = self.run_main("--update-all", extra=served)
+        self.assertEqual(code, 1)
+        self.assertIn("SHA-256", err)
+        with open(os.path.join(self.folder, pou.UPDATE_ALL_PYZ), "rb") as f:
+            self.assertEqual(f.read(), pyz)
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "update_all.pyz.part")))
+
 
 if __name__ == "__main__":
     unittest.main()

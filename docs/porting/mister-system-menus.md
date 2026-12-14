@@ -562,9 +562,13 @@ warning by itself.
   check for updates").
 * OPTIONAL DATABASES (`optional_databases.rs`), first in the DATABASES
   group: Batocera's content downloader on MiSTer, the optional databases
-  of Downloader / Update_All with INSTALLED or NOT INSTALLED, added to or
-  removed from `downloader.ini` after a confirmation; not selectable
-  while a job runs. Catalog, editing rules and cost: the
+  of Downloader / Update_All in Update_All's groups with INSTALLED or NOT
+  INSTALLED, added to or removed from `downloader.ini` after a
+  confirmation; the list in use, UPDATE THE LIST and LOAD THE LIST FROM A
+  FILE (Update_All's latest list, only when asked), ADD A DATABASE (the
+  user's own), and the other databases of `downloader.ini` (gone from
+  Update_All's list, or the user's own); not selectable while a job runs.
+  Catalog, editing rules and cost: the
   [updater notes](mister-system-update.md) ("Optional databases").
 * A check or an update is an `UpdateTask` (its own thread for the job's
   duration) with Batocera's progress card; it keeps running when the

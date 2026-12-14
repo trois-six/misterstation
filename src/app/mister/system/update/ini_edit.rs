@@ -292,6 +292,68 @@ pub fn remove_database(ini: &Path, base: &str, id: &str) -> Result<Removed, Edit
     Ok(removed)
 }
 
+/// A database of the user's own, checked as Downloader reads it: `id` a
+/// section name `configparser` reads back as it is, not `[MiSTer]`,
+/// `[DEFAULT]` or Distribution's; `url` an `http(s)` URL with a host, or
+/// an absolute path on the card or a drive (a `file://` URL is turned into
+/// its path: Downloader opens a `db_url` that does not start with `http`
+/// as a file, and has no `file://`), naming a `.json` or `.zip` file
+/// (Downloader refuses any other type). Returns the trimmed id and the
+/// `db_url` to write. Downloader also requires the database's own `db_id`
+/// to be this id; that is checked when the file is read (from a file
+/// here, at the next update otherwise).
+///
+/// # Errors
+///
+/// What is wrong, as shown.
+pub fn custom_database(id: &str, url: &str) -> Result<(String, String), String> {
+    let id = id.trim();
+    if !catalog::is_valid_section(id) {
+        return Err(format!(
+            "'{id}' cannot be a database id: printable characters only, no space, \
+             no [ ] ; # = : \\ or quote"
+        ));
+    }
+    if catalog::is_reserved(id) {
+        return Err(format!("'{id}' is not an optional database"));
+    }
+    let url = url.trim();
+    let bad = |why: &str| Err(format!("'{url}' {why}"));
+    if url.is_empty() {
+        return bad("is not a URL");
+    }
+    if url.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return bad("holds a space or a control character");
+    }
+    let lower = url.to_ascii_lowercase();
+    let db_url = if lower.starts_with("http://") || lower.starts_with("https://") {
+        let rest = &url[url.find("://").map_or(0, |i| i + 3)..];
+        let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+        if host.is_empty() {
+            return bad("has no host");
+        }
+        url.to_owned()
+    } else {
+        if lower.contains("://") && !lower.starts_with("file://") {
+            return bad("is not http, https or a file");
+        }
+        let path = url
+            .get(7..)
+            .filter(|_| lower.starts_with("file://"))
+            .unwrap_or(url);
+        if !path.starts_with('/') {
+            return bad("is not an absolute path");
+        }
+        path.to_owned()
+    };
+    let name = db_url.rsplit('/').next().unwrap_or("").to_ascii_lowercase();
+    let typed = matches!(name.rsplit_once('.'), Some((stem, "json" | "zip")) if !stem.is_empty());
+    if !typed || name.starts_with('.') {
+        return bad("does not name a .json or .zip database file");
+    }
+    Ok((id.to_owned(), db_url))
+}
+
 #[cfg(test)]
 #[path = "ini_edit_tests.rs"]
 mod tests;

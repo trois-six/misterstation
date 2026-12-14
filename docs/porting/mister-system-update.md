@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-05T15:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -20,8 +20,10 @@ sources:
   - { id: dl-uninstall, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/docs/uninstall.md", title: "Downloader_MiSTer uninstalling databases" }
   - { id: dl-remover, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/src/downloader/ini_section_remover.py", title: "Downloader_MiSTer ini_section_remover.py (database section removal)" }
   - { id: dl-config-reader, resource: "https://github.com/MiSTer-devel/Downloader_MiSTer/blob/5d0771359ae396aaea64453e6791ac87781d78f4/src/downloader/config_reader.py", title: "Downloader_MiSTer config_reader.py (implicit default database)" }
-  - { id: ua-dbs, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/b3be1812a827f94afa2b70018730f58da8eb3324/src/update_all/databases.py", title: "Update_All_MiSTer databases.py (database catalog)" }
-  - { id: ua-screen, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/b3be1812a827f94afa2b70018730f58da8eb3324/src/update_all/settings_screen_model.py", title: "Update_All_MiSTer settings_screen_model.py (database descriptions and prompts)" }
+  - { id: ua-dbs, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/69ac49d50eef86cd18910bc189a8b2670c3a003e/src/update_all/databases.py", title: "Update_All_MiSTer databases.py at UpdateAll_2026-12-10_22.45.44 (database catalog; GPL-3.0, read as data, saved as a test fixture)" }
+  - { id: ua-screen, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/69ac49d50eef86cd18910bc189a8b2670c3a003e/src/update_all/settings_screen_model.py", title: "Update_All_MiSTer settings_screen_model.py at UpdateAll_2026-12-10_22.45.44 (groups, descriptions, prompts, advisories; GPL-3.0, read as data, saved as a test fixture)" }
+  - { id: ua-transitions, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/69ac49d50eef86cd18910bc189a8b2670c3a003e/src/update_all/transition_service.py", title: "Update_All_MiSTer transition_service.py (renamed and removed database ids)" }
+  - { id: ua-releases, resource: "https://github.com/theypsilon/Update_All_MiSTer/releases/tag/UpdateAll_2026-12-10_22.45.44", title: "Update_All_MiSTer release UpdateAll_2026-12-10_22.45.44 (update_all.pyz and its .sha256)" }
   - { id: ua-ini, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/b3be1812a827f94afa2b70018730f58da8eb3324/src/update_all/ini_repository.py", title: "Update_All_MiSTer ini_repository.py (downloader.ini writes)" }
   - { id: ua-doc, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/b3be1812a827f94afa2b70018730f58da8eb3324/src/update_all/downloader_ini_document.py", title: "Update_All_MiSTer downloader_ini_document.py (section text)" }
   - { id: release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (updateboot, linux.img)" }
@@ -55,7 +57,9 @@ below.
 |---|---|
 | `mod.rs` | [`Setup`](#apis-for-the-menus), `run_check`, `run_update`, `UpdateTask` (worker thread and progress card), run lock, reboot advice and `reboot_via_init`, `reboot_pending` |
 | `config.rs` | `downloader.ini`, drop-ins, `effective_filter`, `section_headers`, `read_text` |
-| `catalog.rs` | the optional databases OPTIONAL DATABASES offers ([below](#optional-databases)) |
+| `catalog.rs` | the list of optional databases OPTIONAL DATABASES offers: the built-in one, the cache, MiSTerStation's own ([below](#catalog)) |
+| `ua_catalog.rs` | Update_All's catalog read from its `databases.py` and `settings_screen_model.py` (`ua_catalog/python.rs`: the strict reader of their Python; [below](#what-is-offered)) |
+| `catalog_source.rs` | UPDATE THE LIST, LOAD THE LIST FROM A FILE, the database files of ADD A DATABASE ([below](#the-list-and-its-updates)) |
 | `ini_edit.rs` | a database section added to or removed from `downloader.ini` ([below](#optional-databases)) |
 | `db.rs` | databases: validation, v0 migration, archive field names, path and URL rules, `calculate_url` |
 | `filter.rs` | download filters |
@@ -334,67 +338,65 @@ MiSTer the optional content is the community's databases that Downloader
 installs once `downloader.ini` lists them: the catalog Update_All offers
 in its settings screen. UPDATES (and UPDATES & DOWNLOADS) has an
 OPTIONAL DATABASES entry at the top of its DATABASES group
-(`src/app/guis/mister/optional_databases.rs`): every database of the
-catalog, grouped (CORES, TOOLS, BIOS AND ROMS, DECORATIONS), with what it
-adds and INSTALLED or NOT INSTALLED. A adds it to `downloader.ini` after a
-confirmation (which says first what the database needs, as Update_All
-asks before enabling it), or removes it after a confirmation; START UPDATE
-then installs its files (or no longer updates them). The DATABASES list
-of the update screen is reloaded after a change. Nothing changes while a
-check or an update runs (the entry is not selectable, a database selected
-says so), and an edit takes the updater's run lock, so it is refused while
+(`src/app/guis/mister/optional_databases.rs`):
+
+* **LIST IN USE**: BUILT IN, UPDATE_ALL or FILE, with Update_All's
+  release date (from its tag) and when the list was updated or loaded
+  (left out when the clock was not set then).
+* **UPDATE THE LIST**, **LOAD THE LIST FROM A FILE** ([below](#the-list-and-its-updates)).
+* **ADD A DATABASE**: the user's own ([below](#databases-of-the-users-own)).
+* Update_All's databases, in Update_All's groups and order (the sections
+  of its main menu: OTHER CORES, TOOLS & SCRIPTS, EXTRA CONTENT), each
+  with what it adds and INSTALLED or NOT INSTALLED; then MISTERSTATION
+  (the Sinden cores and the Sinden camera's kernel modules); then OTHER
+  DATABASES, the databases of `downloader.ini` itself that the list does
+  not offer and that are not Update_All's: NO LONGER IN UPDATE_ALL'S LIST
+  (with REPLACED BY and the new title for a renamed one) or ADDED BY YOU.
+
+A adds a database to `downloader.ini` after a confirmation (which says
+first what the database needs, as Update_All asks before enabling it), or
+removes an installed one after a confirmation; START UPDATE then installs
+its files (or no longer updates them). The DATABASES list of the update
+screen is reloaded after a change. Nothing changes while a check or an
+update runs (the entry is not selectable, a database selected says so),
+and an edit takes the updater's run lock, so it is refused while
 Downloader or Update_All runs.
 
 ## Catalog
 
-`catalog.rs` is Update_All's catalog (`AllDBs`)[^ua-dbs] at `b3be1812`:
-each entry's section name and `db_url` exactly as Update_All writes them
-(`[<db_id>]`, `db_url = <url>`)[^ua-ini][^ua-doc], its title, and the
-one-line description of its settings screen[^ua-screen]; the id is the
-lowercased section name (Downloader's id). What a database needs
-(Update_All's question before enabling it) is summarized in `requires`.
+`catalog.rs` holds the list in use (`catalog::load`): the one saved by
+UPDATE THE LIST or LOAD THE LIST FROM A FILE, else the built-in one. Each
+entry is a section name and `db_url` exactly as Update_All writes them
+(`[<db_id>]`, `db_url = <url>`)[^ua-ini][^ua-doc], its title, the
+description of Update_All's settings screen[^ua-screen], what it needs
+(the confirmation Update_All shows before enabling it, its lines joined:
+a blank line is a paragraph, a line that neither ends a sentence nor is
+followed by a capital or a digit goes on with the next, the maintainer's
+line left out) and its group; the id is
+the lowercased section name (Downloader's id). The titles, descriptions
+and confirmations are Update_All's English (uppercased), like the
+descriptions of Batocera's store, which come untranslated from its
+server.
 
-| Section (as written) | `db_url` | Adds |
-|---|---|---|
-| `jtcores` | `https://raw.githubusercontent.com/jotego/jtcores_mister/main/jtbindb.json.zip` | Cores by Jotego Team |
-| `Coin-OpCollection/Distribution-MiSTerFPGA` | `https://raw.githubusercontent.com/Coin-OpCollection/Distribution-MiSTerFPGA/db/db.json.zip` | Arcades by CoC (public releases) |
-| `theypsilon_unofficial_distribution` | `https://raw.githubusercontent.com/theypsilon/Distribution_Unofficial_MiSTer/main/unofficialdb.json.zip` | Unofficial, early-access cores |
-| `llapi_folder` | `https://raw.githubusercontent.com/MiSTer-LLAPI/LLAPI_folder_MiSTer/main/llapidb.json.zip` | Core forks with LLAPI support |
-| `arcade_offset_folder` | `https://raw.githubusercontent.com/Toryalai1/Arcade_Offset/db/arcadeoffsetdb.json.zip` | Hacks for popular arcade games |
-| `MikeS11/YC_Builds-MiSTer` | `https://raw.githubusercontent.com/MikeS11/YC_Builds-MiSTer/db/db.json.zip` | Core forks with Y/C output |
-| `ajgowans/alt-cores` | `https://raw.githubusercontent.com/ajgowans/alt-cores/db/db.json.zip` | Overclocked and legacy builds |
-| `TheJesusFish/Dual-Ram-Console-Cores` | `https://raw.githubusercontent.com/TheJesusFish/Dual-Ram-Console-Cores/db/db.json.zip` | Console cores with dual SDRAM |
-| `MultiDatabases/paprium` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/paprium/db.json` | MD fork that runs Paprium |
-| `MultiDatabases/mms2-gb` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/mms2-gb/db.json` | Physical Game Boy cartridges |
-| `MultiDatabases/megavgmdrive` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/megavgmdrive/db.json` | MD VGM music player core |
-| `MultiDatabases/dreamster` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/dreamster/db.json` | Experimental Dreamcast emulator |
-| `MultiDatabases/diablo` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/diablo/db.json.zip` | Diablo and Hellfire engine port |
-| `MultiDatabases/solarus` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/solarus/db.json` | Solarus 2D action-RPG engine |
-| `MiSTerOrganize/MiSTer_Frontier` | `https://raw.githubusercontent.com/MiSTerOrganize/MiSTer_Frontier/db/db.json.zip` | PICO-8 and OpenBOR engine ports |
-| `mrext/all` | `https://raw.githubusercontent.com/wizzomafizzo/mrext/main/releases/all.json` | Search, Random, Remote and more |
-| `MiSTer_SAM_files` | `https://raw.githubusercontent.com/mrchrisster/MiSTer_SAM/db/db.json.zip` | Plays random games while idle |
-| `ajgowans/240p` | `https://raw.githubusercontent.com/ajgowans/240p/db/db.json.zip` | Test ROMs and core for calibration |
-| `anime0t4ku_mister_scripts` | `https://raw.githubusercontent.com/Anime0t4ku/0t4ku-mister-scripts/db/db/scripts.json.zip` | Time, saves, wallpaper and more |
-| `MultiDatabases/cifs-scripts` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/cifs-scripts/db.json` | Mount a NAS or PC network share |
-| `chipster6502/MiSTer_monitor_DB` | `https://raw.githubusercontent.com/chipster6502/MiSTer_monitor_DB/db/db.json.zip` | Live game art on a separate screen |
-| `MultiDatabases/mister-hifi` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/mister-hifi/db.json` | MP3, FLAC and Audio CD player |
-| `MultiDatabases/misterfin` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/misterfin/db.json.zip` | Jellyfin media client |
-| `MultiDatabases/disc-tools` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/disc-tools/db.json` | Rip and burn CDs on your MiSTer |
-| `MultiDatabases/shmup-deck` | `https://raw.githubusercontent.com/theypsilon/MultiDatabases_MiSTer/db/shmup-deck/db.json` | Launch shmups from your phone |
-| `tty2oled_files` | `https://raw.githubusercontent.com/venice1200/MiSTer_tty2oled/main/tty2oleddb.json` | Core art on an Arduino display |
-| `i2c2oled_files` | `https://raw.githubusercontent.com/venice1200/MiSTer_i2c2oled/main/i2c2oleddb.json` | Core art on a tiny i2c display |
-| `retrospy/retrospy-MiSTer` | `https://raw.githubusercontent.com/retrospy/retrospy-MiSTer/db/db.json.zip` | Live controller input viewer |
-| `bios_db` | `https://raw.githubusercontent.com/ajgowans/BiosDB_MiSTer/db/bios_db.json.zip` | BIOS files for your systems |
-| `arcade_roms_db` | `https://raw.githubusercontent.com/zakk4223/ArcadeROMsDB_MiSTer/db/arcade_roms_db.json.zip` | ROMs for Arcade Cores |
-| `uberyoji_mister_boot_roms_mgl` | `https://raw.githubusercontent.com/uberyoji/mister-boot-roms/main/db/uberyoji_mister_boot_roms_mgl.json` | Boot ROMs for popular consoles |
-| `Dinierto/MiSTer-GBA-Borders` | `https://raw.githubusercontent.com/Dinierto/MiSTer-GBA-Borders/db/db.json.zip` | Borders for the GBA Core |
-| `anime0t4ku_wallpapers` | `https://raw.githubusercontent.com/Anime0t4ku/MiSTerWallpapers/db/db/0t4kuwallpapers.json.zip` | Unrestricted 16:9 menu wallpapers |
-| `pcn_challenge_wallpapers` | `https://raw.githubusercontent.com/Anime0t4ku/MiSTerWallpapers/db/db/pcnchallenge.json.zip` | 16:9 menu wallpapers |
+The built-in list (`src/app/mister/system/update/catalog_builtin.json`,
+in the cache's format) is Update_All's release
+`UpdateAll_2026-12-10_22.45.44` (commit `69ac49d5`) read by the same
+reader: its test regenerates it from the release's two files saved in
+`tests/fixtures/mister-system/update-all/<tag>/`
+(`MISTERSTATION_REGENERATE_CATALOG=1 cargo test --lib ua_catalog`), and
+fails when the file and the fixtures disagree. It offers 35 databases.
+Since the table of `b3be1812` it replaced: NDS4MiSTer (`nds4mister`, the
+experimental hybrid Nintendo DS core) is new in Update_All's Hybrid Cores;
+Zaparoo Core is offered (see below); Dinierto's GBA borders
+(`Dinierto/MiSTer-GBA-Borders`) left Update_All,
+which offers to uninstall them with an advisory[^ua-screen] (here: a
+former database, kept visible when installed); the descriptions are
+Update_All's current ones.
 
-Two entries are MiSTerStation's own, not Update_All's: its Sinden cores
-database[^sinden-cores] in CORES after Solarus
-([below](#the-sinden-cores-database)), and the kernel modules of a
-Sinden's camera at the end of TOOLS.
+Two entries are MiSTerStation's own, not Update_All's (`catalog::OWN`,
+static), in the MISTERSTATION group after Update_All's: its Sinden cores
+database[^sinden-cores] ([below](#the-sinden-cores-database)) and the
+kernel modules of a Sinden's camera.
 
 | Section (as written) | `db_url` | Adds |
 |---|---|---|
@@ -410,37 +412,168 @@ and the kernel has no UVC driver of its own
 [kernel modules notes](mister-kernel-modules.md)); no database is
 offered twice.
 
-Left out, because enabling them takes more than a section with a
-`db_url` in Update_All, or because they are not optional content:
-
-* `distribution_mister` (the main database, with its forks' URLs) and
-  `update_all_mister` (Update_All's own files): never edited here.
-* `names_txt` and `arcade_names_txt`: one id with a URL per region,
-  width and sort order, chosen in Update_All's own menus.
-* The frontends (Zaparoo, `ZaparooProject/Zaparoo_MiSTer`, and Degauss)
-  and the databases Update_All also enables in `MiSTer.ini`
-  (`theypsilon/RetroAchievementsDB_MiSTer`, `MultiDatabases/physical-disc`,
-  `maldita-castilla`, `sonic-mania`, `duke3d`, `mister-quake`, `nblood`,
-  `3s-arm`, `mister-dvd`): `downloader.ini` alone would install files
-  Main_MiSTer is not set up to use.
-* `Ranny-Snice/Ranny-Snice-Wallpapers`: Update_All always writes a
-  `filter` for the screen shape (`ar16-9` by default).
-* The manuals (`ajgowans/manualsdb-*`) and artwork
-  (`chipster6502/artworkdb-*`) packs: about 170 databases, some of
-  several gigabytes, with a pack selection of their own (a later
-  feature).
-* Update_All's mirrors (`mysticalrealm`, `andi_br`) and deprecated ids.
-
 `jtcores` is written without a filter (Update_All's default without beta
 cores: the database's own default filter applies), the Coin-Op Collection
 without one too (Update_All's `public` releases). Update_All writes
 `bios_db` and `arcade_roms_db` to its own drop-ins
 (`downloader_bios_db.ini`, `downloader_arcade_roms_db.ini`); this screen
 writes `downloader.ini` only (Downloader reads either; Update_All's next
-save of `downloader.ini` moves them to its drop-ins). The titles,
-descriptions and requirements are the catalog's English (uppercased),
-like the descriptions of Batocera's store, which come untranslated from
-its server.
+save of `downloader.ini` moves them to its drop-ins). Update_All's
+mirrors (`mysticalrealm`, `andi_br`: the same list at other addresses)
+are not used.
+
+### What is offered
+
+`ua_catalog.rs` reads Update_All's `databases.py`[^ua-dbs] and
+`settings_screen_model.py`[^ua-screen] with a strict reader of their
+Python (`ua_catalog/python.rs`: tokens, statements by indentation, the
+expression grammar; nothing evaluated, nothing else accepted). Only these
+forms are read, and any other where they are read is an error:
+
+* `databases.py`: the string constants (`DB_ID_X = '...'`), each
+  attribute of `AllDBs.__init__` exactly `self.NAME = Database(db_id=<a
+  string or a constant>, db_url='...', title='...')`, `changed_db_ids()`
+  and `removed_db_ids()` (one `return {...}` of strings, constants and
+  `ALL_DB_IDS['NAME']`), `_old_ini_variables_to_db_ids` and the two pack
+  prefixes (`MANUALS_DB_ID_PREFIX`, `ARTWORK_DB_ID_PREFIX`).
+* `settings_screen_model.py`: the dict `settings_screen_model()` builds
+  (its `items`: the menus) and `_main_menu()`'s, walked from the main
+  menu: a main menu entry leading to a menu (`"type": "navigate"` in its
+  actions) is a group, its title the group's; the entries of that menu and
+  of the menus they lead to (Hybrid Cores from Other Cores, the
+  wallpapers' settings from Extra Content) belong to it; an entry whose
+  description starts with `{<variable>:enabled}` is a database, its
+  variable the database's id or its old INI variable
+  (`_old_ini_variables_to_db_ids`); a database entry of the main menu
+  itself (JTCORES) joins the group that follows it.
+
+A database is offered when Update_All enables it with its section alone:
+
+* one `Database` for its id (not one URL picked among several in
+  Update_All's menus: the main distribution's forks, `names_txt`,
+  `arcade_names_txt`);
+* not a pack (the manuals `ajgowans/manualsdb-*` and artwork
+  `chipster6502/artworkdb-*`: about 170 databases, some of several
+  gigabytes, with a selection of their own, a later feature);
+* no `MiSTer.ini` edit when it is enabled: `mister_ini_add` in its `ok`
+  or `toggle` actions, or in a function they call at any depth (the
+  frontend Degauss, RetroAchievements, Physical CD and the
+  ports with a `MiSTer.ini` entry: Maldita Castilla, Sonic Mania, Duke3D,
+  Quake, NBlood, 3S-ARM, MiSTer DVD): `downloader.ini` alone would install
+  files Main_MiSTer is not set up to use. Zaparoo Core
+  (`ZaparooProject/Zaparoo_MiSTer`) is offered: Update_All enables it with
+  its section alone, its frontend (Zaparoo as MiSTer's menu, which edits
+  `MiSTer.ini`) being another setting, not offered;
+* a description that depends on no other setting than a trailing
+  `({variant})`, dropped (JTCORES' beta cores and the Coin-Op releases,
+  whose defaults write no filter: written without one); Ranny Snice's
+  wallpapers depend on the screen shape, for which Update_All always
+  writes a `filter`: not offered.
+
+Not offered either: `distribution_mister` (never edited here) and
+`update_all_mister` (Update_All's own files; no entry in its menus). Every
+database of `AllDBs` that is not offered is kept as Update_All's
+(`managed`, the packs by their prefixes): never listed under OTHER
+DATABASES.
+
+What a database needs is the first confirmation in its `ok` then `toggle`
+actions: a `"ui": "confirm"` dict, or a call to a function of the file
+with the database's variable as an argument, whose confirmation text is
+the argument it puts in `"text"` (`_try_toggle_with_user_dependency`'s
+third) or its own literal text (`_roms_copyright_notice`). A function
+called without the variable (MiSTer Extensions' question about Zaparoo)
+says nothing about the database.
+
+A list that offers fewer than 10 databases, or an `AllDBs` of fewer than
+20, is refused: the files changed in a way the reader no longer
+understands.
+
+### Former databases
+
+Update_All renames ids (`changed_db_ids()`: `atrac17/Coin-Op_Collection`
+to Coin-Op Collection's, `uberyoji_mister_boot_roms` to its `_mgl` id,
+rewritten in `downloader.ini` by its next run) and removes others
+(`removed_db_ids()`: deleted from `downloader.ini` by its next run when
+their URL matches)[^ua-transitions]; its `DB_ID_*` constants also name ids
+that have no database any more (`mrext/tapto`). These, and every database
+a previous list offered and the new one does not (with its last title),
+are the former databases: kept in the list, and shown under OTHER
+DATABASES as NO LONGER IN UPDATE_ALL'S LIST when `downloader.ini` lists
+them, so that they can be removed (MiSTerStation does not remove them by
+itself; Update_All's own run still does). The built-in list starts with
+Dinierto's GBA borders, which the table of `b3be1812` offered.
+
+## The list and its updates
+
+Only on the user's request: nothing is read from the network or the
+drives on its own.
+
+* **UPDATE THE LIST** (`catalog_source.rs`): the latest Update_All
+  release (`https://api.github.com/repos/theypsilon/Update_All_MiSTer/releases/latest`:
+  drafts and pre-releases left out), its tag checked (letters, digits, `.`,
+  `_`, `-`), then its two files at that tag
+  (`https://raw.githubusercontent.com/theypsilon/Update_All_MiSTer/<tag>/src/update_all/`),
+  4 MB at most each, through the updater's fetcher (Downloader's timeouts
+  and `http_proxy` of `downloader.ini`). Without a network address it
+  fails at once (NO NETWORK); a clock not set yet (no RTC, no time server
+  reached: certificates cannot be checked) is waited for 10 s at most,
+  then said. `MISTERSTATION_UPDATE_ALL_RELEASES` and
+  `MISTERSTATION_UPDATE_ALL_SOURCES` replace the two addresses (another
+  server, or a folder: a path or `file://`), as the tests do.
+* **LOAD THE LIST FROM A FILE**: an `update_all.pyz` (Update_All's
+  program: a zip of its sources, an asset of each release; Update_All's
+  launcher keeps one at `Scripts/.config/update_all/update_all.pyz`), the
+  one in each `misterstation-offline-update` folder of the SD card or a
+  drive ([below](#start-local-media-update);
+  `prepare_offline_update.py --update-all` puts the latest there) and
+  Update_All's own, picked in a list; its two files and its commit
+  (`commit.py`) read from the zip. No network.
+* Either way the files are parsed first: a failure keeps the list in use
+  and says so (UPDATE_ALL'S LIST HAS CHANGED IN A WAY THIS MISTERSTATION
+  CANNOT READ, with the reader's message: the file, the line and what was
+  found). Only a valid catalog is saved, merged with the list in use (the
+  former databases carried over), and the screen says how many databases
+  it offers, the new ones and those gone.
+* **The cache**: `/media/fat/misterstation/optional_databases.json`
+  (MiSTerStation's folder, next to its program and `.emulationstation/`),
+  written atomically (`atomic::write_atomic`: temporary file, `fsync`,
+  `rename`). Its format is MiSTerStation's, JSON, one database per line:
+  `format` (1; another version is not read), `source` (`kind`: `release`
+  with `tag`, `published`, or `file` with `name`, `commit`; `at`: seconds
+  since the epoch when the clock was plausible, else `null`),
+  `databases` (`id`, `url`, `title`, `description`, `requires`, `group`),
+  `managed`, `managed_prefixes`, `former` (`id`, `title`, `replaced_by`).
+  A cache that cannot be read (not JSON, another format, an invalid entry,
+  over 1 MB) is not used: the built-in list is, and SAVED LIST says why.
+* **No clock assumption**: the dates shown are the release's (its tag)
+  and the one recorded only when the clock was plausible (2026 or later,
+  `clock::MIN_PLAUSIBLE`); nothing depends on the clock's value.
+
+## Databases of the user's own
+
+ADD A DATABASE offers ENTER ITS URL and the database files (`.json`,
+`.json.zip`) at the top of each `misterstation-offline-update` folder of
+the SD card and the drives:
+
+* **By URL** (the on-screen keyboard): an `http(s)` URL, then the
+  database's id; or a path on the card or a drive (or `file://`), whose
+  file gives the id.
+* **From a file**: the file's `db_id` is read (16 MB at most, JSON or a
+  zipped JSON) and becomes the section, as Downloader requires (a section
+  and its database's `db_id` must match, without case)[^dl-dbs].
+* **Checked as Downloader reads them** (`ini_edit::custom_database`): the
+  id a section name `configparser` reads back as it is (printable ASCII,
+  no space, none of `[ ] ; # = : \ " '`, 255 characters at most), not
+  `[MiSTer]`, `[DEFAULT]` or `[distribution_mister]`; the URL an `http`
+  or `https` URL with a host (any host: a database the user chose may be
+  on the LAN, as Downloader allows), or an absolute path; `file://` is
+  written as its path, the only local form Downloader opens (it reads a
+  `db_url` that does not start with `http` as a file); the file named
+  `.json` or `.zip`, the types Downloader opens.
+* Then the same confirmation, run lock and edit as Update_All's
+  databases. The database is shown under OTHER DATABASES as ADDED BY YOU
+  (any database of `downloader.ini` that neither the list nor Update_All
+  knows: one added by hand too), removed the same way.
 
 ## Editing rules
 
@@ -608,10 +741,12 @@ branch[^sinden-releasing].
 
 ## Cost of the optional databases
 
-Free when unused: the catalog is a static table (35 entries of
-`&'static str`), nothing is read until OPTIONAL DATABASES opens. Opening
-reads `downloader.ini` and its drop-ins once on the background worker
-(as the update screen's opening already does); an edit reads them twice
+Free when unused: nothing is read until OPTIONAL DATABASES opens (the
+built-in list is a 20 KB text in the program, parsed only then; the two
+entries of MiSTerStation's own are static). Opening reads the cache (one
+`open`, about 20 KB) or parses the built-in text, then `downloader.ini`
+and its drop-ins once on the background worker (as the update screen's
+opening already does); an edit reads them twice
 in memory (before and after the edit) and writes `downloader.ini` once,
 under the run lock. No thread, timer or descriptor of its own. On the
 DE10-Nano: a few milliseconds of SD reads per action (estimate, to be
@@ -619,6 +754,12 @@ measured on the board). The Sinden offer adds one function pointer the
 gun scan calls when it finds a new Sinden; once the offer was made, that
 call is one settings lookup; before, it reads `downloader.ini` once on the
 background worker (estimate: a few milliseconds, to be measured).
+UPDATE THE LIST (only when asked) is three HTTPS reads (about 5 KB, 65 KB
+and 270 KB) and a parse of about 330 KB of Python on the background
+worker: the tokens and the settings screen's tree are held only during the
+parse (estimate on the DE10-Nano: a few MB for well under a second, to be
+measured on the board); LOAD THE LIST FROM A FILE reads the same two
+files from a 1.2 MB zip. No thread, timer or descriptor of its own.
 
 
 # START LOCAL MEDIA UPDATE
@@ -785,7 +926,9 @@ without one), every file, archive, summary and archive member they name
 small update of an archive) and Distribution's Linux release, each
 checked against its MD5 and size, the files already there with the right
 MD5 kept; `--sinden-driver` and `--misterstation <tarball>` add the
-others. The URL mapping is `local::mirror_path`'s (both tested on the
+others, `--update-all` Update_All's latest `update_all.pyz` (checked
+against its release's `.sha256`) for OPTIONAL DATABASES' LOAD THE LIST
+FROM A FILE. The URL mapping is `local::mirror_path`'s (both tested on the
 same cases). The user guide is in [MiSTer](../MISTER.md), "Offline
 updates". Download filters are applied on the MiSTer: the folder holds
 every file of each database.
@@ -1340,3 +1483,8 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
 [^bato-upgrade]: batocera-upgrade (--check-media-upgrade, --media-upgrade)
 [^bato-network-thread]: Batocera NetworkThread.cpp (CheckUpdatesComponent, the UPDATE AVAILABLE notice)
 [^bato-watchers]: Batocera WatchersManager.cpp (first check after 5 s, every 24 h, paused during games)
+[^ua-dbs]: Update_All_MiSTer databases.py (database catalog)
+[^ua-screen]: Update_All_MiSTer settings_screen_model.py (groups, descriptions, prompts, advisories)
+[^ua-ini]: Update_All_MiSTer ini_repository.py (downloader.ini writes)
+[^ua-doc]: Update_All_MiSTer downloader_ini_document.py (section text)
+[^ua-transitions]: Update_All_MiSTer transition_service.py (renamed and removed database ids)

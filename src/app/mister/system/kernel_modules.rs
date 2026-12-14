@@ -684,7 +684,7 @@ pub fn database_url() -> String {
     std::env::var(DB_ENV)
         .ok()
         .filter(|v| !v.is_empty())
-        .or_else(|| catalog::find(catalog::KERNEL_MODULES_SECTION).map(|d| d.db_url.to_owned()))
+        .or_else(|| catalog::find(catalog::KERNEL_MODULES_SECTION).map(|d| d.db_url.to_string()))
         .unwrap_or_default()
 }
 

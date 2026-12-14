@@ -518,7 +518,11 @@ fn modules_loaded_by_the_provisioning_are_unloaded_at_the_last_unplug() {
 #[test]
 fn the_databases_not_listed_are_offered() {
     let dir = tempfile::tempdir().unwrap();
-    let sections = |dbs: Vec<&CatalogDb>| dbs.iter().map(|d| d.section).collect::<Vec<_>>();
+    let sections = |dbs: Vec<&CatalogDb>| {
+        dbs.iter()
+            .map(|d| d.section.to_string())
+            .collect::<Vec<_>>()
+    };
     // no downloader.ini: the modules (the cores have their own offer,
     // `guis::mister::sinden_cores`: never offered twice)
     assert_eq!(

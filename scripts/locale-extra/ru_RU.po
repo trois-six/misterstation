@@ -3270,14 +3270,6 @@ msgid "OPTIONAL DATABASES"
 msgstr "ДОПОЛНИТЕЛЬНЫЕ БАЗЫ ДАННЫХ"
 
 # machine translation, to review
-msgid "CORES"
-msgstr "ЯДРА"
-
-# machine translation, to review
-msgid "BIOS AND ROMS"
-msgstr "BIOS И ROM"
-
-# machine translation, to review
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "ДОБАВИТЬ {} В DOWNLOADER.INI? ЕЁ ФАЙЛЫ УСТАНОВИТ ЗАПУСК ОБНОВЛЕНИЯ."
 

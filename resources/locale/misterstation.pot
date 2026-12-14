@@ -5382,16 +5382,28 @@ msgid ""
 "{}"
 msgstr ""
 
-msgid "OPTIONAL DATABASES"
+msgid "BUILT IN"
 msgstr ""
 
-msgid "CORES"
+msgid "UPDATE_ALL'S LIST OF {}, BUILT INTO MISTERSTATION"
 msgstr ""
 
-msgid "BIOS AND ROMS"
+msgid "UPDATE_ALL'S LIST OF {}, UPDATED ON {}"
 msgstr ""
 
-msgid "DOWNLOADER.INI"
+msgid "UPDATE_ALL'S LIST OF {}"
+msgstr ""
+
+msgid "UPDATE_ALL"
+msgstr ""
+
+msgid "LOADED FROM {} ON {}"
+msgstr ""
+
+msgid "LOADED FROM {}"
+msgstr ""
+
+msgid "FILE"
 msgstr ""
 
 msgid "NOT INSTALLED"
@@ -5400,10 +5412,49 @@ msgstr ""
 msgid "INSTALLED"
 msgstr ""
 
-msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgid "LIST IN USE"
 msgstr ""
 
-msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgid "SAVED LIST"
+msgstr ""
+
+msgid "UNREADABLE, THE BUILT-IN LIST IS USED: {}"
+msgstr ""
+
+msgid "UPDATE THE LIST"
+msgstr ""
+
+msgid "FROM UPDATE_ALL'S LATEST RELEASE, ON THE NETWORK"
+msgstr ""
+
+msgid "LOAD THE LIST FROM A FILE"
+msgstr ""
+
+msgid "AN UPDATE_ALL.PYZ ON THE SD CARD OR A USB DRIVE, WITHOUT THE NETWORK"
+msgstr ""
+
+msgid "ADD A DATABASE"
+msgstr ""
+
+msgid "YOUR OWN, BY ITS URL OR FROM A DATABASE FILE"
+msgstr ""
+
+msgid "DOWNLOADER.INI"
+msgstr ""
+
+msgid "OTHER DATABASES"
+msgstr ""
+
+msgid "NO LONGER IN UPDATE_ALL'S LIST: REPLACED BY {}"
+msgstr ""
+
+msgid "NO LONGER IN UPDATE_ALL'S LIST"
+msgstr ""
+
+msgid "ADDED BY YOU"
+msgstr ""
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr ""
 
 msgid ""
@@ -5411,6 +5462,63 @@ msgid ""
 msgstr ""
 
 msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
+msgstr ""
+
+msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr ""
+
+msgid "UPDATING THE LIST..."
+msgstr ""
+
+msgid ""
+"NO UPDATE_ALL.PYZ FOUND. COPY UPDATE_ALL.PYZ (AN ASSET OF UPDATE_ALL'S RELEASES) TO A MISTERSTATION-OFFLINE-UPDATE FOLDER ON THE SD CARD OR A USB DRIVE."
+msgstr ""
+
+msgid "{} ON {}"
+msgstr ""
+
+msgid "LOADING..."
+msgstr ""
+
+msgid "THE LIST HAS {} DATABASES."
+msgstr ""
+
+msgid "NEW: {}"
+msgstr ""
+
+msgid "NO LONGER IN IT: {}"
+msgstr ""
+
+msgid ""
+"NO NETWORK: CONNECT MISTER TO A NETWORK, OR LOAD THE LIST FROM A FILE. THE LIST IN USE IS KEPT."
+msgstr ""
+
+msgid ""
+"MISTER'S CLOCK IS NOT SET YET (NO TIME SERVER REACHED): TRY AGAIN IN A MOMENT, OR LOAD THE LIST FROM A FILE. THE LIST IN USE IS KEPT."
+msgstr ""
+
+msgid ""
+"UPDATE_ALL'S LIST HAS CHANGED IN A WAY THIS MISTERSTATION CANNOT READ: THE LIST IN USE IS KEPT.\n"
+"{}"
+msgstr ""
+
+msgid ""
+"COULD NOT GET THE LIST: THE LIST IN USE IS KEPT.\n"
+"{}"
+msgstr ""
+
+msgid "ENTER ITS URL"
+msgstr ""
+
+msgid "DATABASE URL OR FILE"
+msgstr ""
+
+msgid "DATABASE ID"
+msgstr ""
+
+msgid ""
+"THIS DATABASE CANNOT BE ADDED:\n"
+"{}"
 msgstr ""
 
 msgid ""
@@ -5832,9 +5940,6 @@ msgid ""
 "{}"
 msgstr ""
 
-msgid "LOADING..."
-msgstr ""
-
 msgid "UP TO DATE"
 msgstr ""
 
@@ -5878,6 +5983,9 @@ msgid "DATABASES"
 msgstr ""
 
 msgid "ADD OR REMOVE THE OPTIONAL DATABASES OF MISTER'S COMMUNITY"
+msgstr ""
+
+msgid "OPTIONAL DATABASES"
 msgstr ""
 
 msgid "{} TO {}"

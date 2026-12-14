@@ -3656,14 +3656,6 @@ msgid "OPTIONAL DATABASES"
 msgstr "BASES DE DONNÉES OPTIONNELLES"
 
 # machine translation, to review
-msgid "CORES"
-msgstr "CŒURS"
-
-# machine translation, to review
-msgid "BIOS AND ROMS"
-msgstr "BIOS ET ROMS"
-
-# machine translation, to review
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "AJOUTER {} À DOWNLOADER.INI ? LANCER LA MISE À JOUR INSTALLERA ENSUITE SES FICHIERS."
 
@@ -4033,3 +4025,153 @@ msgstr "UNE MISE À JOUR EST EN COURS. RÉESSAYEZ QUAND ELLE SERA TERMINÉE."
 # machine translation, to review
 msgid "A SCRIPT IS STILL RUNNING: {}"
 msgstr "UN SCRIPT TOURNE TOUJOURS : {}"
+msgid "LIST IN USE"
+msgstr "LISTE UTILISÉE"
+
+# machine translation, to review
+msgid "BUILT IN"
+msgstr "INTÉGRÉE"
+
+# machine translation, to review
+msgid "UPDATE_ALL'S LIST OF {}, BUILT INTO MISTERSTATION"
+msgstr "LISTE D'UPDATE_ALL DU {}, INTÉGRÉE À MISTERSTATION"
+
+# machine translation, to review
+msgid "UPDATE_ALL'S LIST OF {}, UPDATED ON {}"
+msgstr "LISTE D'UPDATE_ALL DU {}, MISE À JOUR LE {}"
+
+# machine translation, to review
+msgid "UPDATE_ALL'S LIST OF {}"
+msgstr "LISTE D'UPDATE_ALL DU {}"
+
+# machine translation, to review
+msgid "UPDATE_ALL"
+msgstr "UPDATE_ALL"
+
+# machine translation, to review
+msgid "LOADED FROM {} ON {}"
+msgstr "CHARGÉE DEPUIS {} LE {}"
+
+# machine translation, to review
+msgid "LOADED FROM {}"
+msgstr "CHARGÉE DEPUIS {}"
+
+# machine translation, to review
+msgid "FILE"
+msgstr "FICHIER"
+
+# machine translation, to review
+msgid "SAVED LIST"
+msgstr "LISTE ENREGISTRÉE"
+
+# machine translation, to review
+msgid "UNREADABLE, THE BUILT-IN LIST IS USED: {}"
+msgstr "ILLISIBLE, LA LISTE INTÉGRÉE EST UTILISÉE : {}"
+
+# machine translation, to review
+msgid "UPDATE THE LIST"
+msgstr "METTRE À JOUR LA LISTE"
+
+# machine translation, to review
+msgid "FROM UPDATE_ALL'S LATEST RELEASE, ON THE NETWORK"
+msgstr "DEPUIS LA DERNIÈRE VERSION D'UPDATE_ALL, PAR LE RÉSEAU"
+
+# machine translation, to review
+msgid "LOAD THE LIST FROM A FILE"
+msgstr "CHARGER LA LISTE DEPUIS UN FICHIER"
+
+# machine translation, to review
+msgid "AN UPDATE_ALL.PYZ ON THE SD CARD OR A USB DRIVE, WITHOUT THE NETWORK"
+msgstr "UN UPDATE_ALL.PYZ SUR LA CARTE SD OU UNE CLÉ USB, SANS RÉSEAU"
+
+# machine translation, to review
+msgid "ADD A DATABASE"
+msgstr "AJOUTER UNE BASE DE DONNÉES"
+
+# machine translation, to review
+msgid "YOUR OWN, BY ITS URL OR FROM A DATABASE FILE"
+msgstr "LA VÔTRE, PAR SON URL OU DEPUIS UN FICHIER DE BASE"
+
+# machine translation, to review
+msgid "OTHER DATABASES"
+msgstr "AUTRES BASES DE DONNÉES"
+
+# machine translation, to review
+msgid "NO LONGER IN UPDATE_ALL'S LIST: REPLACED BY {}"
+msgstr "PLUS DANS LA LISTE D'UPDATE_ALL : REMPLACÉE PAR {}"
+
+# machine translation, to review
+msgid "NO LONGER IN UPDATE_ALL'S LIST"
+msgstr "PLUS DANS LA LISTE D'UPDATE_ALL"
+
+# machine translation, to review
+msgid "ADDED BY YOU"
+msgstr "AJOUTÉE PAR VOUS"
+
+# machine translation, to review
+msgid "UPDATING THE LIST..."
+msgstr "MISE À JOUR DE LA LISTE..."
+
+# machine translation, to review
+msgid "NO UPDATE_ALL.PYZ FOUND. COPY UPDATE_ALL.PYZ (AN ASSET OF UPDATE_ALL'S RELEASES) TO A MISTERSTATION-OFFLINE-UPDATE FOLDER ON THE SD CARD OR A USB DRIVE."
+msgstr "AUCUN UPDATE_ALL.PYZ TROUVÉ. COPIEZ UPDATE_ALL.PYZ (UN FICHIER DES VERSIONS D'UPDATE_ALL) DANS UN DOSSIER MISTERSTATION-OFFLINE-UPDATE SUR LA CARTE SD OU UNE CLÉ USB."
+
+# machine translation, to review
+msgid "{} ON {}"
+msgstr "{} SUR {}"
+
+# machine translation, to review
+msgid "THE LIST HAS {} DATABASES."
+msgstr "LA LISTE COMPTE {} BASES DE DONNÉES."
+
+# machine translation, to review
+msgid "NEW: {}"
+msgstr "NOUVELLES : {}"
+
+# machine translation, to review
+msgid "NO LONGER IN IT: {}"
+msgstr "RETIRÉES : {}"
+
+# machine translation, to review
+msgid "NO NETWORK: CONNECT MISTER TO A NETWORK, OR LOAD THE LIST FROM A FILE. THE LIST IN USE IS KEPT."
+msgstr "PAS DE RÉSEAU : CONNECTEZ LE MISTER À UN RÉSEAU, OU CHARGEZ LA LISTE DEPUIS UN FICHIER. LA LISTE UTILISÉE EST CONSERVÉE."
+
+# machine translation, to review
+msgid "MISTER'S CLOCK IS NOT SET YET (NO TIME SERVER REACHED): TRY AGAIN IN A MOMENT, OR LOAD THE LIST FROM A FILE. THE LIST IN USE IS KEPT."
+msgstr "L'HORLOGE DU MISTER N'EST PAS ENCORE RÉGLÉE (AUCUN SERVEUR DE TEMPS JOINT) : RÉESSAYEZ DANS UN MOMENT, OU CHARGEZ LA LISTE DEPUIS UN FICHIER. LA LISTE UTILISÉE EST CONSERVÉE."
+
+# machine translation, to review
+msgid ""
+"UPDATE_ALL'S LIST HAS CHANGED IN A WAY THIS MISTERSTATION CANNOT READ: THE LIST IN USE IS KEPT.\n"
+"{}"
+msgstr ""
+"LA LISTE D'UPDATE_ALL A CHANGÉ D'UNE FAÇON QUE CE MISTERSTATION NE SAIT PAS LIRE : LA LISTE UTILISÉE EST CONSERVÉE.\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT GET THE LIST: THE LIST IN USE IS KEPT.\n"
+"{}"
+msgstr ""
+"IMPOSSIBLE D'OBTENIR LA LISTE : LA LISTE UTILISÉE EST CONSERVÉE.\n"
+"{}"
+
+# machine translation, to review
+msgid "ENTER ITS URL"
+msgstr "SAISIR SON URL"
+
+# machine translation, to review
+msgid "DATABASE URL OR FILE"
+msgstr "URL OU FICHIER DE LA BASE"
+
+# machine translation, to review
+msgid "DATABASE ID"
+msgstr "IDENTIFIANT DE LA BASE"
+
+# machine translation, to review
+msgid ""
+"THIS DATABASE CANNOT BE ADDED:\n"
+"{}"
+msgstr ""
+"CETTE BASE NE PEUT PAS ÊTRE AJOUTÉE :\n"
+"{}"
