@@ -289,9 +289,7 @@ pub fn pids_by_comm(comm: &str) -> Vec<i32> {
     };
     rd.flatten()
         .filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok())
-        .filter(|pid| {
-            fs::read_to_string(format!("/proc/{pid}/comm")).is_ok_and(|c| c.trim_end() == comm)
-        })
+        .filter(|&pid| process_is(pid, comm))
         .collect()
 }
 
@@ -304,8 +302,27 @@ pub fn main_pids() -> Vec<i32> {
 }
 
 /// Whether process `pid` runs and is named `comm`.
+///
+/// Perf: three system calls, `open` (rustix's, without the `fcntl` musl's
+/// `open` adds for `O_CLOEXEC`), one `read` into a stack buffer (a `comm`
+/// is at most 15 bytes and its newline) and the `close`; `read_to_string`
+/// through musl made six (`fcntl`, `statx`, a second `read` to see the
+/// end). A scan of the process table (about 130 processes on a MiSTer)
+/// runs this for each one, at every start and every return from a core.
 fn process_is(pid: i32, comm: &str) -> bool {
-    fs::read_to_string(format!("/proc/{pid}/comm")).is_ok_and(|c| c.trim_end() == comm)
+    use rustix::fs::{Mode, OFlags};
+    let Ok(fd) = rustix::fs::open(
+        format!("/proc/{pid}/comm"),
+        OFlags::RDONLY | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) else {
+        return false;
+    };
+    let mut buf = [0u8; 64];
+    let Ok(n) = rustix::io::read(&fd, &mut buf) else {
+        return false;
+    };
+    buf[..n].trim_ascii_end() == comm.as_bytes()
 }
 
 /// The Main process that has our keyboard open, remembered between the
@@ -329,10 +346,16 @@ impl MainWatch {
     /// Whether a process named `comm` has `node` open. `verify`: look
     /// again, not trusting the remembered process (a state change is
     /// about to be acted on).
+    ///
+    /// Perf: a verification first looks at the remembered process's fds
+    /// (one directory listing): if it is still named `comm` and has `node`
+    /// open, the answer is the same as the scan's, without reading every
+    /// process's `comm` (the screen hand-over verifies right after the F9
+    /// it just sent, when Main's pid is known).
     fn has_open(&self, node: &Path, verify: bool) -> bool {
-        if !verify
-            && let Some(pid) = self.pid.get()
+        if let Some(pid) = self.pid.get()
             && process_is(pid, self.comm)
+            && (!verify || process_has_open(pid, node))
         {
             return true;
         }
@@ -518,6 +541,30 @@ impl VirtualKeyboard {
         self.key(key, true)?;
         thread::sleep(hold);
         self.key(key, false)
+    }
+
+    /// Press, hold until `done` (asked every `step`) or for `hold` at
+    /// most, release. Returns whether `done` said so. The key is released
+    /// on an error of `done` too.
+    pub fn press_until(
+        &self,
+        key: u16,
+        hold: Duration,
+        step: Duration,
+        mut done: impl FnMut() -> Result<bool>,
+    ) -> Result<bool> {
+        self.key(key, true)?;
+        let deadline = Instant::now() + hold;
+        let reacted = loop {
+            match done() {
+                Ok(true) => break Ok(true),
+                Ok(false) if Instant::now() >= deadline => break Ok(false),
+                Ok(false) => thread::sleep(step.min(deadline - Instant::now())),
+                Err(e) => break Err(e),
+            }
+        };
+        self.key(key, false)?;
+        reacted
     }
 
     /// Whether another process (Main) holds an `EVIOCGRAB` on the
@@ -845,7 +892,11 @@ impl Default for FbConfig {
     }
 }
 
-const POLL_STEP: Duration = Duration::from_millis(25);
+/// How often the hand-over's waits look again (the grab probe, `res_count`,
+/// the mode: a few system calls each). Perf: 25 ms before, which added
+/// 12 ms on average to each wait of the start and of every return from a
+/// core.
+const POLL_STEP: Duration = Duration::from_millis(5);
 
 /// Owner of the screen on the menu core. Create it once at startup and keep
 /// it for the life of the process.
@@ -975,8 +1026,9 @@ impl FbOwner {
         if self.core_name.get().as_deref() == Some(paths::MENU_CORE_NAME) {
             super::compositor::clear_stale_table();
         }
+        let mut write_landed;
         let core = loop {
-            self.show()?;
+            write_landed = self.show()?;
             // MiSTerStation's menu core, if it runs instead of the official
             // one (the default size depends on it)
             let core = super::compositor::probe();
@@ -985,7 +1037,7 @@ impl FbOwner {
                 super::menu_core::Next::Reacquire => {}
             }
         };
-        let geometry = self.apply_mode(core.is_some())?;
+        let geometry = self.apply_mode(core.is_some(), write_landed)?;
         self.hold.release();
         if self.cfg.console_graphics
             && let Some(vt) = active_vt()
@@ -1057,8 +1109,11 @@ impl FbOwner {
     }
 
     /// The first part of [`Self::acquire`]: waits for Main and shows the
-    /// framebuffer (F9), then lets Main's console mode land.
-    fn show(&self) -> Result<()> {
+    /// framebuffer (F9), then lets Main's console mode land. Returns
+    /// whether that console-mode write was seen landing (`res_count`
+    /// moved after our F9): Main writes nothing else to the mode until
+    /// the framebuffer is hidden again or the video mode changes.
+    fn show(&self) -> Result<bool> {
         let deadline = Instant::now() + self.cfg.acquire_timeout;
         let mut res_before_show: Option<Option<u32>> = None;
         loop {
@@ -1081,8 +1136,19 @@ impl FbOwner {
                         self.cfg.toggle_timeout
                     };
                     let before = res_count();
-                    self.kbd.tap(sys::key::F9, self.cfg.key_hold)?;
-                    if self.wait_for(timeout, |s| Ok(!s.kbd.grabbed_by_other()?))? {
+                    // Perf: F9 is let go as soon as Main acted on it (the
+                    // grab released: `menu_key_get` took the key after its
+                    // 20 ms debounce, `video_fb_enable` ran), at most after
+                    // the hold; it used to be held the whole 150 ms. Main
+                    // gets the same press and release; a key Main did not
+                    // act on (the OSD woken, a Scripts session dismissed on
+                    // the release) is held as long as before.
+                    let shown =
+                        self.kbd
+                            .press_until(sys::key::F9, self.cfg.key_hold, POLL_STEP, || {
+                                Ok(!self.kbd.grabbed_by_other()?)
+                            })?;
+                    if shown || self.wait_for(timeout, |s| Ok(!s.kbd.grabbed_by_other()?))? {
                         res_before_show = Some(before);
                     }
                 }
@@ -1098,20 +1164,22 @@ impl FbOwner {
 
         // Showing the fb queues fb_write_module_params (console mode) on
         // Main's offload thread: let it land before setting ours.
+        let mut landed = false;
         if let Some(before) = res_before_show {
-            let _ = self.wait_for(self.cfg.mode_timeout, |_| {
+            landed = self.wait_for(self.cfg.mode_timeout, |_| {
                 Ok(before.is_none() || res_count() != before)
-            });
+            })? && before.is_some();
             if before.is_none() {
                 thread::sleep(Duration::from_millis(300));
             }
         }
-        Ok(())
+        Ok(landed)
     }
 
     /// Sends `fb_cmd1` for the configured resolution until the driver
     /// reports it (Main may still overwrite it with the console mode).
-    fn apply_mode(&self, menu_core: bool) -> Result<FbGeometry> {
+    /// `write_landed`: [`Self::show`] saw Main's console-mode write land.
+    fn apply_mode(&self, menu_core: bool, write_landed: bool) -> Result<FbGeometry> {
         let native = FbMode::read(&self.cfg.fb_mode).ok_or_else(|| {
             MisterError::NotMister(format!("cannot read {}", self.cfg.fb_mode.display()))
         })?;
@@ -1126,7 +1194,8 @@ impl FbOwner {
         );
         for attempt in 0..3 {
             let current = FbMode::read(&self.cfg.fb_mode);
-            if !current.is_some_and(|m| m.matches(format, rb, w, h)) {
+            let sent = !current.is_some_and(|m| m.matches(format, rb, w, h));
+            if sent {
                 self.writer.send(&Command::FbCmd1 {
                     format,
                     rb,
@@ -1138,8 +1207,17 @@ impl FbOwner {
                 Ok(FbMode::read(&s.cfg.fb_mode).is_some_and(|m| m.matches(format, rb, w, h)))
             })?;
             if ok {
-                // Settle: a late console-mode write would undo ours.
-                thread::sleep(Duration::from_millis(100));
+                // Settle: a late console-mode write would undo ours. Perf:
+                // skipped when Main's console mode already was ours and
+                // its write was seen landing after our F9 (the usual start
+                // and return from a core, the console size being the size
+                // wanted): no `fb_cmd1` was sent, and the only late write
+                // would be that same mode again, which the check below
+                // could not tell from ours anyway (the poll's
+                // `fb_pages::mode_rewritten` reports it).
+                if sent || attempt > 0 || !write_landed {
+                    thread::sleep(Duration::from_millis(100));
+                }
                 if let Some(m) = FbMode::read(&self.cfg.fb_mode)
                     && m.matches(format, rb, w, h)
                 {

@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:22:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -91,10 +91,36 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   grab-probe ioctls and, while shown, the active VT; before, every
   process's `comm` and Main's fds (150 to 400 syscalls on a MiSTer, an
   estimate).
-* **Key hold of 150 ms**: `menu_key_get` debounces for 20 ms, so a tap
-  inside that window would be lost.
+* **Key hold of up to 150 ms**: `menu_key_get` debounces for 20 ms, so a
+  tap inside that window would be lost. The screen hand-over's F9 is
+  released as soon as Main acted on it (the grab probe sees the grab
+  released, polled every 5 ms while the key is down), at the latest after
+  150 ms; a key Main does not act on at once (the OSD woken by it, a
+  Scripts session that ends on the release) is held the 150 ms as before.
+  Main gets the same press and release (F9 has no key repeat in
+  `menu_key_get`). Start-up study, lever 1: about 0.1 s less at every
+  start and every return from a core (see the
+  [start-up study](../research/startup-large-library.md), "Levers
+  applied").
 * **Wait for `res_count`** before `fb_cmd1`. `fb_write_module_params` runs
   on Main's offload thread and could overwrite our mode after the fact.
+  `fb_cmd1` itself is written synchronously by Main (`video_cmd`'s
+  `system("echo ... >mode")`). The 100 ms settle after the mode reads
+  ours is skipped when no `fb_cmd1` was needed (the console mode Main set
+  on F9 already is the size wanted, as with the menu core at its output
+  size) and the console-mode write was seen landing (`res_count` moved
+  after our F9): a late write could then only be that same mode, which
+  the settle's check could not tell from ours, and the poll's
+  `fb_pages::mode_rewritten` takes the screen again if one comes. With an
+  `fb_cmd1`, or without the write seen, the settle stays.
+* **The hand-over's own waits**: the grab, `res_count` and mode waits poll
+  every 5 ms (25 ms before), the menu core's detection reads the frame
+  counter every 2 ms for up to 100 ms (20 ms steps before: a running core
+  is seen about one frame after the first read), and the check of Main's
+  fds right after our F9 looks at the remembered Main first (one fd
+  listing) instead of scanning every process again. A scan reads each
+  process's `comm` with three system calls (`open`, `read`, `close`;
+  six before, through musl's `open` and `read_to_string`).
 * **Drain check with `FIONREAD`** around every FIFO write. Main reads one
   `read()` per command.
 * `es_systems.cfg` extensions exclude wildcard slots (`.e??`, `.ct?`),

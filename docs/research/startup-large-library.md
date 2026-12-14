@@ -4,7 +4,7 @@ title: "Start-up time and memory with a large library on the DE10-Nano"
 description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes and the ranked levers."
 tags: [research, performance, startup, memory, gamelist, mister, de10-nano, exfat]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:22:00Z }
 sources:
   - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (loadConfig, populateFolder, ThreadedLoading only above two cores)" }
   - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist: a stat per entry unless ParseGamelistOnly)" }
@@ -13,13 +13,16 @@ sources:
   - { id: es-settings, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp", title: "ES Settings.cpp (ThreadedLoading off by default)" }
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss", title: "Degauss README, \"Why Degauss\" (0.47 s to the first frame, 0.57 s to open 12,605 games, ~300 bytes a game, nothing resident)" }
   - { id: perf, resource: ./performance-baseline.md, title: "Performance baseline: the perf-stats harness and its frame log" }
+  - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (menu_key_get's 20 ms debounce, F9 on the press)" }
+  - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable's one queued console-mode write, video_cmd's synchronous fb_cmd1)" }
 ---
 
 # Start-up time and memory with a large library on the DE10-Nano
 
 > Part of the [research notes](index.md). Owner's request of 2026-12-14
 > ("regarde le temps de démarrage"), set against Degauss's published
-> figures[^degauss]. Measurement only: nothing in the program was changed.
+> figures[^degauss]. The measurement changed nothing in the program; the
+> levers taken afterwards are measured in "Levers applied".
 
 ## Summary
 
@@ -311,7 +314,8 @@ folders and gamelists.
 
 ## Levers
 
-Ranked by gain for a 12,600-game library; none was tried.
+Ranked by gain for a 12,600-game library, as estimated before any was
+tried (see "Levers applied" for what was done and measured).
 
 | # | lever | gain (estimated) | cost | rules |
 |---|---|---|---|---|
@@ -331,6 +335,77 @@ folder scans and gamelist parsing as today stay the reference); when it
 is missing or stale it is rebuilt automatically in the background, with
 no visible effect on the UI while it is built (low CPU and I/O
 priority, no stutter). Levers 1 to 5 are taken first.
+
+## Levers applied
+
+Owner's request of 2026-12-14: levers 1 to 5 first, each measured on the
+board. Same board, menu core, theme (carbon), output and launcher as
+above; a scratch home on the SD card's exFAT with the board's
+`es_input.cfg` copied in (for the keys), its own `lib10g` (ten systems
+of 1,260 games and their scraped gamelists, 7.4 MB of XML, made as
+above) and one-game library. Builds: main at `85ffe322` (*before*) and
+the levers (*after*), DE10-Nano release builds with `perf-stats`.
+Interleaved rounds: in each, every case cold after a cache drop, then an
+unmeasured warm start, then a measured warm start. Medians, the range in
+parentheses, seconds from the launcher.
+
+### Lever 1: the screen hand-over
+
+What changed (`mister::framebuffer`, `mister::compositor`; the
+[MiSTer porting notes](../porting/mister.md), "Deliberate choices"):
+
+* F9 is released as soon as Main acted on it (the grab probe, polled
+  every 5 ms while the key is down, sees the devices ungrabbed), at the
+  latest after the 150 ms hold as before. Main acts on the press, after
+  `menu_key_get`'s 20 ms debounce, and F9 has no key repeat[^main-menu]. A key Main
+  does not act on at once (the OSD woken, a Scripts session that ends on
+  the release) is held the whole 150 ms, as before.
+* The 100 ms settle after the mode reads ours is skipped when no
+  `fb_cmd1` was needed (the console mode Main set on F9 already is the
+  size wanted: the menu core at its output size, the usual case) and the
+  console-mode write was seen landing (`res_count` moved after our F9).
+  Main's F9 queues one console-mode write and writes `fb_cmd1`
+  synchronously (`video_cmd`)[^main-video], so a late write could only be that same
+  mode, which the settle's check could not tell from ours; the poll's
+  `fb_pages::mode_rewritten` takes the screen again if one comes.
+* The hand-over's waits (the grab, `res_count`, the mode) poll every 5 ms
+  instead of 25 ms; the menu core's detection reads its frame counter
+  every 2 ms (100 ms at most, as before) instead of in 20 ms steps.
+* The second scan of the process table (the check of Main's fds right
+  after our F9) looks at the remembered Main first: one fd listing
+  instead of every process's `comm`. A scan reads each `comm` with three
+  system calls instead of six.
+* Not done: the 100 ms steps while Main restarts after a core (Main has
+  not opened our keyboard yet). An inotify `IN_OPEN` on our event node
+  would wake at Main's `open`, but Main grabs the device just after
+  opening it, so the grab probe could see the framebuffer shown for a
+  moment: a settle would be needed, which gives back most of the 50 ms
+  the average wait would save.
+
+| case | before | after |
+|---|---|---|
+| one game, warm: first frame | 0.95 (0.91-1.07) | 0.86 (0.75-1.02) |
+| one game, warm: system view usable | 1.30 (1.26-1.43) | 1.21 (1.12-1.43) |
+| one game, cold: first frame | 1.63 (1.53-1.65) | 1.43 (1.38-1.61) |
+| one game, cold: usable | 2.17 (2.06-2.18) | 1.96 (1.94-2.18) |
+| `lib10g`, warm: first frame | 0.98 (0.93-0.98) | 0.90 (0.82-0.95) |
+| `lib10g`, warm: usable | 2.71 (2.70-2.74) | 2.54 (2.51-2.75) |
+| `lib10g`, cold: first frame | 1.63 (1.62-1.63) | 1.37 (1.34-1.45) |
+| `lib10g`, cold: usable | 4.21 (4.18-4.23) | 3.93 (3.87-4.01) |
+| return from a core | 1.65 (1.58-1.73) | 1.42 (1.32-1.53) |
+
+Six rounds for the one-game library, three for the others. The first
+round of the one-game library showed no gain (1.02 against 1.07 warm,
+1.61 against 1.61 cold), every other round 0.05-0.2 s warm and 0.2 s
+cold: Main's reaction to F9 varies with what its loop is doing. The
+return from a core: the one-game library, the Altair 8800 test program
+launched from the list (the Return key twice), the menu core loaded back
+through `/dev/MiSTer_cmd` 6 s into the game, the time from that command
+to MiSTerStation's first frame (Main's restart and the menu core's load
+included, the same for both builds). The temporary marks of an
+instrumented build put the hand-over (from the platform's creation to
+the screen acquired) at 0.40-0.45 s with the lever, about 50 ms of it
+the main thread's CPU.
 
 ## Notes
 
@@ -352,3 +427,5 @@ priority, no stutter). Levers 1 to 5 are taken first.
 [^es-settings]: ES Settings.cpp (ThreadedLoading off by default)
 [^degauss]: Degauss README, "Why Degauss" (0.47 s to the first frame, 0.57 s to open 12,605 games, ~300 bytes a game, nothing resident)
 [^perf]: Performance baseline: the perf-stats harness and its frame log
+[^main-menu]: Main_MiSTer menu.cpp (menu_key_get's 20 ms debounce, F9 on the press)
+[^main-video]: Main_MiSTer video.cpp (video_fb_enable's one queued console-mode write, video_cmd's synchronous fb_cmd1)

@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:22:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -121,7 +121,8 @@ from the install with another `MS_DIR` ran on the install's home.
    "MiSTerStation virtual keyboard", with key codes 1..255. It keeps the
    keyboard for the life of the process, because Main rescans every device
    each time one appears or disappears. Each key is held for 150 ms, which
-   beats the 20 ms debounce.
+   beats the 20 ms debounce; the F9 that shows the framebuffer is released
+   as soon as Main ungrabs the devices (it acted on the key).
 2. **Main ready.** It waits until `/tmp/CORENAME` reads `MENU`, and until a
    `MiSTer` process has our `/dev/input/eventN` open (checked through
    `/proc/<pid>/fd`).
@@ -137,7 +138,9 @@ from the install with another `MS_DIR` ran on the install's home.
    console-mode write has landed. It reads the console size from `mode`,
    chooses a size, and sends `fb_cmd1 8888 1 <w> <h>`. Then it waits until
    `mode` reads `8888 1 <w> <h> <stride>`, and checks again after 100 ms
-   that the value held.
+   that the value held. When the console mode already is that size and
+   its write was seen landing, no `fb_cmd1` is sent and there is nothing
+   to settle.
 6. **Console.** It sets `KD_GRAPHICS` on the active VT, so fbcon stops
    drawing the tty1 login prompt over the UI. It restores the previous mode
    when it lets go of the screen.

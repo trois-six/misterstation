@@ -91,9 +91,13 @@ pub const DEV_MEM: &str = "/dev/mem";
 
 /// The descriptor's page: the table and the status block.
 const PAGE: usize = 4096;
-/// How long detection waits for the frame counter to move, in steps.
-const DETECT_STEP: Duration = Duration::from_millis(20);
-const DETECT_STEPS: u32 = 5;
+/// How long detection waits for the frame counter to move, in steps (100 ms
+/// in all: a counter at 10 Hz or more moves). Perf: 2 ms steps, so that a
+/// running core is seen about a frame after the first read (8 ms on
+/// average at 60 Hz) instead of 20 ms, at every start and every return
+/// from a core; a status read is one load from the mapped page.
+const DETECT_STEP: Duration = Duration::from_millis(2);
+const DETECT_STEPS: u32 = 50;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
