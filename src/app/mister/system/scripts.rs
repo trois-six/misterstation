@@ -102,6 +102,7 @@ pub struct Entry {
 
 /// Main's Scripts folder: `Scripts` under Main's root directory (the SD
 /// card, or the USB drive Main uses as its storage).
+#[must_use]
 pub fn scripts_dir(roots: &Roots) -> PathBuf {
     main_root_dir(roots).join(SCRIPTS_DIR)
 }
@@ -122,6 +123,10 @@ pub fn scripts_dir(roots: &Roots) -> PathBuf {
 /// * Deviation: no `..` row; B goes back to the parent folder, and the
 ///   list never goes above the Scripts folder (Main's lets the user walk
 ///   the whole card).
+///
+/// # Errors
+///
+/// `dir` cannot be read.
 pub fn list(dir: &Path, top: bool) -> io::Result<Vec<Entry>> {
     let mut entries = Vec::new();
     for e in fs::read_dir(dir)? {
@@ -236,6 +241,7 @@ pub enum Warning {
 
 /// The SD card's CID as Main reads it: its first 32 bytes, when the file
 /// has that many.
+#[must_use]
 pub fn card_cid(roots: &Roots) -> Option<[u8; CID_LEN]> {
     let data = fs::read(roots.sys.join(CID)).ok()?;
     data.get(..CID_LEN)?.try_into().ok()
@@ -244,6 +250,7 @@ pub fn card_cid(roots: &Roots) -> Option<[u8; CID_LEN]> {
 /// Main's check: the CID read (32 bytes) and equal to the first 32 bytes
 /// of `config/script_confirm` (`FileLoadConfig(.., 32)`: a shorter file
 /// compares with zeros after its end).
+#[must_use]
 pub fn warning(roots: &Roots) -> Warning {
     let cid = card_cid(roots);
     let Some(cid) = cid else {
@@ -265,6 +272,10 @@ pub fn warning(roots: &Roots) -> Warning {
 /// "Yes, and don't ask again": the CID written to Main's
 /// `config/script_confirm` (the folder created when missing, as
 /// `FileSaveConfig` does).
+///
+/// # Errors
+///
+/// The folder or the file cannot be written.
 pub fn remember(roots: &Roots, cid: &[u8; CID_LEN]) -> io::Result<()> {
     let path = main_root_dir(roots).join(CONFIRM_FILE);
     if let Some(dir) = path.parent() {
@@ -307,6 +318,7 @@ fn quote(s: &OsStr) -> Vec<u8> {
 /// * a failure is reported ("Script exited with status N"), as Degauss
 ///   does;
 /// * the key is read here (Main reads it itself after `agetty` ended).
+#[must_use]
 pub fn wrapper(script: &Path, executable: bool) -> Vec<u8> {
     let dir = script.parent().unwrap_or(Path::new("/"));
     let mut out = Vec::new();
@@ -356,6 +368,7 @@ pub fn agetty_args(wrapper: &Path) -> Vec<OsString> {
 /// `setsid()` and `exec`s `agetty` in the same process, so the pidfd
 /// follows `agetty`) gives the script tty2 as its controlling terminal
 /// and keeps its signals away from MiSTerStation.
+#[must_use]
 pub fn command_line(wrapper: &Path, setsid: bool) -> (OsString, Vec<OsString>) {
     let args = agetty_args(wrapper);
     if setsid {
@@ -426,6 +439,7 @@ pub struct Machine {
 
 impl Machine {
     /// How long the next wait may last.
+    #[must_use]
     pub fn timeout(&self, now: Instant) -> Option<Duration> {
         self.settle.map(|d| d.saturating_duration_since(now))
     }
@@ -487,10 +501,22 @@ pub trait SessionOps {
     /// The active VT.
     fn active(&mut self) -> Option<u32>;
     /// `VT_ACTIVATE`.
+    ///
+    /// # Errors
+    ///
+    /// The request failed.
     fn activate(&mut self, vt: u32) -> io::Result<()>;
     /// Starts `agetty` with the wrapper.
+    ///
+    /// # Errors
+    ///
+    /// It could not be started, or its pidfd opened.
     fn spawn(&mut self) -> io::Result<()>;
     /// Waits up to `timeout` (`None`: no limit) for the next event.
+    ///
+    /// # Errors
+    ///
+    /// The wait itself failed.
     fn wait(&mut self, timeout: Option<Duration>) -> io::Result<Event>;
 }
 
@@ -591,6 +617,10 @@ pub struct TtyOps {
 
 impl TtyOps {
     /// Opens what the session waits on (`wrapper`: the wrapper's file).
+    ///
+    /// # Errors
+    ///
+    /// `/dev/tty0`, `tty0/active` or the `CORENAME` watch cannot be opened.
     pub fn open(wrapper: PathBuf) -> io::Result<Self> {
         // O_NOCTTY: MiSTerStation leads its session without a terminal
         // (setsid); the console must not become its controlling terminal
@@ -608,6 +638,7 @@ impl TtyOps {
     }
 
     /// The script's `agetty`, when it still runs at the end of the session.
+    #[must_use]
     pub fn into_child(self) -> Option<Child> {
         self.child
     }
@@ -664,7 +695,9 @@ impl SessionOps for TtyOps {
             command.spawn()?
         };
         log::info!("MiSTer scripts: {AGETTY} started (pid {})", child.id());
-        let pidfd = rustix::process::Pid::from_raw(child.id() as i32)
+        let pidfd = i32::try_from(child.id())
+            .ok()
+            .and_then(rustix::process::Pid::from_raw)
             .ok_or(rustix::io::Errno::SRCH)
             .and_then(|p| rustix::process::pidfd_open(p, rustix::process::PidfdFlags::empty()));
         self.child = Some(child);
@@ -732,16 +765,16 @@ thread_local! {
 /// The label of the script still running from an earlier session, if any
 /// (reaped when it ended). Another one does not start meanwhile: two
 /// terminals would share tty2.
+#[must_use]
 pub fn still_running() -> Option<String> {
     BACKGROUND.with(|b| {
         let mut b = b.borrow_mut();
         let (child, label) = b.as_mut()?;
-        match child.try_wait() {
-            Ok(None) => Some(label.clone()),
-            _ => {
-                *b = None;
-                None
-            }
+        if let Ok(None) = child.try_wait() {
+            Some(label.clone())
+        } else {
+            *b = None;
+            None
         }
     })
 }

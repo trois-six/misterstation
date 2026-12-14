@@ -251,6 +251,7 @@ impl Drop for IgnoredInterrupts {
 pub struct DefaultInterrupts([libc::sigaction; 2]);
 
 impl DefaultInterrupts {
+    #[must_use]
     pub fn new() -> Self {
         Self(set_interrupts(libc::SIG_DFL))
     }

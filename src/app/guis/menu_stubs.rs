@@ -424,6 +424,7 @@ pub fn mister_updates() -> Option<MenuAction> {
 
 /// SYSTEM SETTINGS > SCRIPTS (MiSTer scripts run on tty2, as from Main's
 /// System menu > Scripts).
+#[must_use]
 pub fn mister_scripts() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]
     if crate::app::mister::system::enabled() {

@@ -298,6 +298,11 @@ pub fn acquire_lock(setup: &Setup) -> Result<RunLock, UpdateError> {
 /// holds (`system::scripts`), the script being possibly one of them. While
 /// it is held, no update of ours starts, and a script does not start while
 /// one runs.
+///
+/// # Errors
+///
+/// [`UpdateError::Busy`] while the lock is held, [`UpdateError::Io`] when
+/// its file cannot be made.
 pub fn lock_file(setup: &Setup) -> Result<RunLock, UpdateError> {
     std::fs::create_dir_all(&setup.tmp).map_err(UpdateError::Io)?;
     let file =

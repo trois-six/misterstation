@@ -1246,10 +1246,10 @@ impl FbOwner {
             log::warn!("MiSTer: cannot set the console mode back: {e}");
             return;
         }
-        let set = self.wait_for(self.cfg.mode_timeout, |s| {
+        let applied = self.wait_for(self.cfg.mode_timeout, |s| {
             Ok(FbMode::read(&s.cfg.fb_mode).is_some_and(|m| console(&m)))
         });
-        if !matches!(set, Ok(true)) {
+        if !matches!(applied, Ok(true)) {
             log::warn!("MiSTer: the console mode {width}x{height} was not applied");
         }
     }

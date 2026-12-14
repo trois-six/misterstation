@@ -46,12 +46,24 @@ pub trait ScriptsBackend: Send + Sync {
     /// Whether Main's warning is due.
     fn warning(&self) -> Warning;
     /// "Don't ask again" for this SD card.
+    ///
+    /// # Errors
+    ///
+    /// The file could not be written (the error's text).
     fn remember(&self, cid: &[u8; CID_LEN]) -> Result<(), String>;
     /// The Scripts folder.
     fn top(&self) -> PathBuf;
     /// A folder's rows (`top`: the Scripts folder itself).
+    ///
+    /// # Errors
+    ///
+    /// The folder could not be read (the error's text).
     fn list(&self, dir: &Path, top: bool) -> Result<Vec<Entry>, String>;
     /// Runs a script (GUI thread, blocking: the UI is released meanwhile).
+    ///
+    /// # Errors
+    ///
+    /// Why the script did not start.
     fn run(&self, script: &Path, label: &str) -> Result<End, Refused>;
 }
 
