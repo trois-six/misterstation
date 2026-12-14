@@ -178,6 +178,11 @@ shows its root only.
   core's folder (as Main does), before `load_core`.
 * Nothing else: no watch, no thread, nothing outside MiSTer mode (the
   attribute exists only in `<mister>`).
+* Measured on the DE10-Nano (2026-12-14): the six listings of
+  `mistercores` on the board's card (189 entries) took 67 ms cold and
+  28 ms warm with `ls`, process start included, an upper bound of what
+  the scan adds; not separable from the start's noise (2.4 s from the
+  launcher to the web API answering).
 
 # Deviations
 
@@ -229,6 +234,27 @@ shows its root only.
   system (only `_` folders, a folder another system lists left out,
   Main's names, `names.txt`), the favorites' links and `cores` link, the
   gamelist written to the home folder.
+
+# Board check (DE10-Nano, 2026-12-14)
+
+The armv7 release build on a scratch home with the shipped file (the
+favorites system pointed at a scratch `_@Favorites`, the card having
+none), driven through the web API (`/systems/{s}/games`, `/launch`,
+`/emukill`):
+
+* MiSTer Cores listed 189 entries of `_Computer`, `_Console`,
+  `_LightGun`, `_Other` and `_Utility` under Main's names (`Chess`,
+  `memtest`, the `InputTest Light Gun.mgl` profile...), `_Arcade` left to
+  `arcade` (logged), no `menu.rbf`.
+* MiSTer Favorites listed an MGL, a link to a core in a `_` folder and
+  an MGL whose core is missing; the folder without `_` and the `cores`
+  link were not listed.
+* The favorite MGL (`_Other/Donut`) and `_Other/Chess_20240410.rbf`
+  started (`load_core` of the file itself, `CORENAME` Donut then Chess);
+  `/emukill` brought the menu core back and the UI took the screen again
+  each time. The MGL whose core is missing was refused before
+  `load_core` (CORE IS MISSING, the menu core untouched).
+* Nothing was written into the card's root or the favorites folder.
 
 [^main-menu]: Main_MiSTer menu.cpp (SelectFile with SCANO_CORES, MENU_CORE_FILE_SELECTED1, PrintDirectory)
 [^main-file-io]: Main_MiSTer file_io.cpp (ScanDirectory, get_display_name, names.txt, isXmlName, getRootDir)
