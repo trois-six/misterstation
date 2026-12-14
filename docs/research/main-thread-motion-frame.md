@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "The main thread's motion frame on the DE10-Nano"
-description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window, a held carousel's step bursts kept from holding the pacer on two refreshes, the video layer's pictures shown by the decoder thread at their time, the layers under small animated areas cached, the infinite storyboards stepped every second refresh, the frames that change nothing ended on a refresh) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step and what holds Alekfull-ARTFLIX on three refreshes, where its video's pictures were lost (taken once per loop of the UI), what its still view repaints and why it came every 45 to 50 ms, what was tried and what is left."
+description: "Where the main thread's time goes in a held carousel's motion frame once the menu core's rasterizer draws it (Hypermax-Plus-PixN, carbon-batocera, art-book-next at 1920x1080): the frame log's step timers, the steps' costs, what was changed (the uploads after the translation, the help bar kept, the decoded images' texels made on the loader thread, the turned rows' ends tested once, the glowing texts' coverage kept, a video's pictures converted at the half-size frames' size, the carousel's pictures made resident in the core's memory ahead, the motion kept through a held direction's pauses, the unchanged rasterized frames left undrawn, the uploads written through a write-combined window, a held carousel's step bursts kept from holding the pacer on two refreshes, the video layer's pictures shown by the decoder thread at their time, the layers under small animated areas cached, the infinite storyboards stepped every second refresh, the frames that change nothing ended on a refresh, a turned video's pictures converted in two passes and handed to its texture without a copy, the rasterizer's frames drawn in part) and their board measurements, the first round's runs without the bundled resources, the pacer after a slow step and what holds Alekfull-ARTFLIX on three refreshes, where its video's pictures were lost (taken once per loop of the UI), what its still view repaints and why it came every 45 to 50 ms, where Hypermax-Plus-PixN's turned video's pictures spent their time (the decoder's conversion, the UI's copy, the turned rows, the core's whole frames), what was tried and what is left."
 tags: [research, performance, mister, de10-nano, rasterizer, main-thread, carousel, help, textures, video, uploads, half-size, pacing]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-13T23:00:00Z }
 sources:
   - { id: raster, resource: mister-fpga-rasterizer.md, title: "A textured-quad rasterizer in the MiSTer's FPGA (sections 11 and 12: the turned triangles, the overlap of the core's frame with the next one's)" }
   - { id: runs, resource: "board campaign notes of 2026-12-08 to 10 (not published: runs cpu-a1, cpu-probe1, cpu-k1, cpu-k2, cpu-f1, hv-ctl, hv-hv1 on the DE10-Nano; MiSTerStation's branches cpu-frame on raster-p5 and hv-video)", title: "The main thread's motion frames: board runs" }
@@ -23,6 +23,8 @@ sources:
   - { id: video9, resource: ../porting/mister-fpga.md, title: "Compositor porting notes: buffers and pictures, the pictures shown by the decoder thread" }
   - { id: runs10, resource: "board campaign notes of 2026-12-12 and 13 (not published: runs tr-cen-ctl (census), tr-dump-ctl (per-command dump), tr-gdb-ctl (gdb sampling of a profiling build), tr-new-0, tr-ctl-1, tr-ctl-2, tr-new-1, tr-new-2, tr-noref-1, tr2-ctl-1, tr2-ctl-2, tr2-new-1, tr2-new-2 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home; MiSTerStation's branch on main ed5fde84, whose binary is the control; Alekfull-ARTFLIX's systemview/6A.xml read on the board)", title: "Alekfull-ARTFLIX's still view: board runs" }
   - { id: runs10b, resource: "board campaign notes of 2026-12-13 (not published: runs tr3-ctl-1 to 4, tr3-new-1 to 4 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home)", title: "The final build of the tenth round: board runs" }
+  - { id: runs11, resource: "board campaign notes of 2026-12-13 (not published: runs tv-diag-1, tv-try-1 to 6, tv-ctl-1 to 3, tv-new-1 to 3 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf, the converted videos' home; the control is main 6ce40ad0 with the perf-video counters alone; bench_decode on the board with a 640x480 MPEG-2 snap of the converted home)", title: "Hypermax-Plus-PixN's turned video: board runs" }
+  - { id: video11, resource: ../porting/core-video.md, title: "Video porting notes: two passes, the rounded corners on the renderer's texels, the perf-video counters" }
   - { id: runs8, resource: "board campaign notes of 2026-12-11 (not published: runs axc-1, axc-2, axo-1, axo-2, ax-ctl-1, ax-ctl-2, pc-ctl-1, pc-new-1, pf-ctl-1, pf-ctl-2, pf-new-1, pf-new-2 on the DE10-Nano, the menu core misterstation-menu-ng-fix1.rbf; MiSTerStation's branch pacer on main e68ffb94, whose binary is the control)", title: "The pacer's three refreshes: board runs" }
 ---
 
@@ -1103,8 +1105,170 @@ Hypermax-Plus-PixN, two on carbon-batocera and carbon; runs
   4 MB more: the layers the cache now keeps under small areas), the
   others unchanged.
 
+## Eleventh round: Hypermax-Plus-PixN's turned video
+
+Hypermax-Plus-PixN's system view plays a game video (the converted
+home's `{random}` snap: 640x480 MPEG-2 at 30 fps, no sound track) in a
+box turned by 4 degrees with rounded corners[^theme]: the menu core's
+video layer, which scales axis-aligned rectangles, cannot take it, so
+each picture is converted to RGBA, copied into a texture and drawn by
+the rasterizer as two turned triangles. The tenth round's runs showed
+14 to 16 of its 30 pictures a second; this round finds where a picture's
+time goes and cuts it[^runs11].
+
+**Counting a picture's costs.** `perf-stats` builds' `perf-video` lines
+now also carry, a second at a time, the decoder thread's own CPU time
+decoding and converting (`CLOCK_THREAD_CPUTIME_ID`: without its waits
+for a core), the UI thread's copies of the pictures into the texture,
+and the menu core's side (`perf_stats::raster`): its frames and their
+time from its busy clocks (133.33 MHz), the main thread's waits for it
+before an upload, the uploads' writes and bytes, and the half-size
+frames' areas[^video11]. A build of the control with the counters alone
+(6ce40ad0's behaviour, run `tv-diag-1`), the still view (5 s) and the
+return to the system view (31 s), per picture shown or per frame:
+
+| Where | Step | Still view | Back to the system view |
+|---|---|---|---|
+| decoder thread | decode (wall / own CPU) | 7.9 / 3.8 ms | 8.3 / 3.8 ms |
+| decoder thread | convert to RGBA at 467x368, the rounded corners (wall / own CPU) | **39.4 / 30.2 ms** | 38.6 / 30.3 ms |
+| decoder thread | pictures dropped late, a second | 9.2 of 28.3 | 9.9 of 29.1 |
+| main thread | copy into the texture (RGBA to `0xAARRGGBB`) | **10.8 ms** | 10.1 ms |
+| main thread | the turned triangles' rows (every turned picture of the view) | **15.6 ms** | 15.1 ms |
+| main thread | the upload: waiting for the core, writing (0.55 MB) | 6.3, 2.4 ms | 7.6, 2.4 ms |
+| main thread | `present` (the previous frame waited for, the refresh) | 7.4 ms | 8.1 ms |
+| menu core | a frame (960x540, everything redrawn) | **38.6 ms** | 38.5 ms |
+| screen | frames a second, pictures shown a second | 19.7, 15.7 | 18.6, 15.0 |
+
+Three bounds of about 40 ms each, one after the other: the decoder
+(decode and convert, 47 ms a picture: it drops a third of them late),
+the main thread (38 ms of work a frame) and the core's frame (39 ms).
+The 40 ms "to convert" of the ninth round is libswscale scaling and
+converting in one pass: 26.9 ms a picture on an idle board, 30 in the
+process (the bench below).
+
+**The changes**, each generic (a video drawn as a texture, a picture
+converted to another size, a rasterized frame that changes a part of
+the screen), none tied to a theme:
+
+* **Two passes** (`ffmpeg_shim.c`'s `ms_video_convert`): 8-bit 4:2:0
+  pictures converted to another size are scaled as planes first, then
+  converted at their new size. On the board (`bench_decode`, one thread,
+  idle, ms a picture): 640x480 to 467x368 `0xAARRGGBB` 26.9 in one pass,
+  **17.4** in two (RGBA 13.9; the unscaled 640x480 8.4; a width multiple
+  of 16 gains nothing, the second pass is not libswscale's NEON path).
+  The colors are the one pass's within a few levels (the planes'
+  rounding)[^video11].
+* **Rounded corners on the renderer's texels**: `roundCorners` alone
+  changes the alpha byte, which RGBA and `0xAARRGGBB` both have
+  (`PictureEffects::alpha_only`, `apply_alpha`): such pictures are
+  converted to the texture's texels, no reordering on the UI thread.
+* **The pictures handed over, not copied**: the decoder's buffers are
+  words, and the UI thread swaps a whole `0xAARRGGBB` picture into the
+  texture (`Texture::swap_argb`: the texels, the version, the change,
+  the opacity the decoder knows), the texture's previous texels going
+  back to the decoder for its next picture; RGBA pictures and released
+  textures (GPU backends) are copied as before.
+* **Rasterized frames drawn in part** (`raster::translate_area`,
+  `HalfPages::drawn_area`): a frame that changes a part of the screen
+  has the core draw the part its page misses (its changes and the
+  previous frame's), the commands clipped to it, those outside left out
+  (no row computed, no upload); the core's `area` words, until now the
+  whole frame ([compositor notes](../porting/mister-fpga.md), "Frames
+  drawn in part"). A bottom image moving in the FPGA's layer changes no
+  pixel of these frames. Hypermax-Plus-PixN's view animates more than its
+  video (its logo, its character and its console pictures move all the
+  time): the part is 60 to 70 % of the frame, not the video's 38 %.
+
+**Each change on the board** (single runs of the branch as it grew, the
+still view, against `tv-diag-1`; the campaign below has the spread):
+
+| Build | pictures shown a second | convert, own CPU (ms) | copy (ms) | rows (ms) | core frame (ms) | fps |
+|---|---|---|---|---|---|---|
+| control (`tv-diag-1`) | 15.7 | 30.2 | 10.8 | 15.6 | 38.6 | 19.7 |
+| two passes, corners on the texels (`tv-try-1`) | 18.0 | 18.8 | 7.3 | 14.5 | 38.8 | 19.7 |
+| and the frames in part (`tv-try-4`) | 19.7 | 17.0 | 6.1 | 9.4 | 29.4 | 21.2 |
+| and the pictures handed over (`tv-try-5`) | 19.7 | 17.9 | 0 | 8.5 | 28.6 | 25.3 |
+
+(`tv-try-2` and `tv-try-3`, with counters of why a frame's changes were
+unknown, found every frame drawn whole: the moving wallpaper in the
+FPGA's layer had been taken for a change of the frame.)
+
+**The board** (the menu core `ng-fix1`, the converted videos' home;
+the control is 6ce40ad0 with the counters alone, `tv-ctl-R`, the
+branch's final build `tv-new-R`, three interleaved rounds; fps per phase
+as fan.py reads them, the held phases their last 1.3 s; pictures shown
+a second from the `perf-video` lines)[^runs11]:
+
+| Theme, phase | Control | Branch |
+|---|---|---|
+| Hypermax-Plus-PixN still view fps | 19.9, 19.2, 19.7 | **27.1, 21.7, 26.1** |
+| Hypermax-Plus-PixN still view, pictures shown a second | 16.3, 16.0, 14.8 | **25.8, 21.3, 21.8** |
+| Hypermax-Plus-PixN held carousel fps | 18.4, 19.1, 19.2 | **20.0, 24.7, 26.1** |
+| Hypermax-Plus-PixN carousel, pictures shown a second | 16.6, 16.4, 16.9 | **24.2, 21.4, 23.2** |
+| Hypermax-Plus-PixN back to the system view fps | 18.7, 19.0, 19.4 | **26.1, 25.6, 24.7** |
+| Hypermax-Plus-PixN back, pictures shown a second | 15.7, 16.7, 16.7 | **24.5, 24.5, 23.7** |
+| Hypermax-Plus-PixN pictures dropped late a second (still view) | 9.1, 7.3, 10.6 | 0.0, 0.0, 2.4 |
+| Hypermax-Plus-PixN core frame (ms) | 38.5 to 38.7 | 28.7 to 29.1 |
+| Hypermax-Plus-PixN main thread CPU a frame, still view (ms) | 20.9, 27.5, 23.7 | 17.0, 14.2, 14.4 |
+| Hypermax-Plus-PixN whole list fps | 10.7, 11.6, 10.9 | 10.4, 9.5, 11.3 |
+| Hypermax-Plus-PixN `VmHWM` (MB) | 173.6, 172.3, 183.6 | 174.8, 175.8, 171.3 |
+| Alekfull-ARTFLIX still view fps | 27.9, 29.9, 29.9 | 29.0, 27.8, 29.8 |
+| Alekfull-ARTFLIX held carousel fps | 29.9, 29.8, 29.0 | 30.0, 29.2, 29.7 |
+| Alekfull-ARTFLIX back fps | 21.6, 21.6, 22.0 | 21.7, 21.6, 21.6 |
+| Alekfull-ARTFLIX whole list fps | 11.9, 12.7, 12.1 | 12.5, 12.0, 12.6 |
+| Alekfull-ARTFLIX held list fps | 19.1, 21.8, 14.6 | 11.6, 9.7, 13.0 |
+| art-book-next held carousel fps | 34.4, 34.0, 33.2 | 31.6, 33.9, 33.5 |
+| art-book-next back fps | 29.1, 33.3, 29.5 | 28.6, 27.2, 27.9 |
+| art-book-next whole list fps | 17.4, 18.4, 17.7 | 16.9, 16.8, 17.2 |
+| carbon-batocera held carousel fps | 46.0, 41.1, 43.5 | 42.3, 54.3, 55.3 |
+| carbon-batocera back fps | 10.4, 10.6, 15.1 | 17.0, 16.7, 17.3 |
+| carbon-batocera whole list fps | 17.0, 17.0, 17.6 | 17.5, 16.9, 17.1 |
+| carbon held carousel fps | 60.0, 60.0, 60.0 | 60.0, 60.0, 60.0 |
+| carbon back fps | 11.1, 11.6, 10.7 | 10.7, 10.6, 10.2 |
+
+* **Hypermax-Plus-PixN**: its turned video's pictures 15 to 17 a second
+  -> 21 to 26 in every phase where it plays (the decoder drops almost
+  none: its conversion 30 -> 17 to 19 ms of CPU a picture), the still
+  view and the return 19 to 19.9 -> 21.7 to 27.1 fps (on the grid of two
+  refreshes in five of the six: intervals of 33.5 to 34 ms at the median, the
+  frames 30 to 32 ms of work; one still view on three, 45 ms), the held carousel 18.4 to 19.2 ->
+  20.0 to 26.1. Per frame: the copy gone (render 9 -> 1 ms), the rows
+  14 -> 9 ms, the core's frame 38.6 -> 29 ms (its part, 60 to 70 % of the
+  screen, drawn), the process's CPU 66 to 70 -> 40 to 54 ms a frame.
+  What bounds it now: the core's 29 ms, which the main thread's upload
+  waits for (11 to 16 ms a frame, the video's texture written once the
+  core is done with the frame before). Its game list (the CPU's frames)
+  within its spread.
+* **Alekfull-ARTFLIX** (its videos in the FPGA's layer, its frames the
+  CPU's): every phase within the control's, but the held list's last
+  1.3 s (11 to 16 frames): 9.7 to 13.0 against 14.6 to 21.8 this time;
+  the tenth round's eight runs of the same code as the control gave 11.3
+  to 17.1 there (work 23 to 35 ms a frame, as the branch's 29 to 30),
+  and the whole list phase is the same (12.0 to 12.6 against 11.9 to
+  12.7 fps, 25 pictures a second shown in both): the window's spread,
+  nothing of the branch runs in those frames (no rasterized frame, no
+  converted picture).
+* **art-book-next** (the CPU's frames in its return and list): within
+  the tenth round's spread (its return 14.5 to 31.7, its list 16.5 to
+  17.4 fps over eight runs), the branch's runs on its low side.
+* **carbon-batocera**: the held carousel within its spread (41 to 55
+  fps a run); its return to the system view 10.4 to 15.1 -> 16.7 to
+  17.3 fps (more frames in its transition; not looked into further). **carbon**: unchanged
+  (60 fps held; its return's transition is shown in fewer, earlier
+  frames: 432 against 578 ms to its 1080p frame in the first pair).
+* **Underruns**: the core's counter moved in art-book-next's runs (3 to
+  10 lines a run, both binaries) and carbon-batocera's (7 to 20, both),
+  none elsewhere. No oops; Main's mode (`8888 1 1920 1080 7680`) back
+  after the runs. `VmHWM` within the control's spread.
+
 ## Left
 
+* **Hypermax-Plus-PixN's core frame** (eleventh round): 29 ms for the
+  part its animations change; most of it the 1080p pictures under them
+  (the full-screen `background13` and `player.png`, the character) read
+  at two texels a pixel: a half-size level of a still picture for the
+  core (the section 12's step 4, below) is the next lever, then the
+  main thread's uploads waiting for the core (10 to 15 ms a frame).
 * **Hypermax-Plus-PixN's decoder**: about one of the two cores for the
   1080p H.264 video (decoding alone: its P pictures are all
   references); the re-encoding option (off by default) is the answer for
@@ -1113,7 +1277,9 @@ Hypermax-Plus-PixN, two on carbon-batocera and carbon; runs
 * **The core's turned rows for Hypermax-Plus-PixN**: with the video's
   upload smaller the main thread now waits for the core's frame (its
   `present` 8 to 12 ms a frame): the core's drawing of the turned
-  triangles is the next bound of this view.
+  triangles is the next bound of this view. (Eleventh round: the core's
+  frame measured, 38.6 ms whole, 29 ms for the part that changes; see
+  "Hypermax-Plus-PixN's core frame" above.)
 * **The other regions the CPU writes** (the picture layers' slots, the
   camera pages, the sprites, the video ring) still go through
   `/dev/mem`: the window could map them too (all after `smem_start`),
@@ -1151,7 +1317,11 @@ Hypermax-Plus-PixN, two on carbon-batocera and carbon; runs
 * **A video's pictures on the software path** (ninth round): a video
   the menu core's layer cannot take (Hypermax-Plus-PixN's turned one)
   is drawn by the UI's frames, one picture a frame: its pictures are
-  still bound to the loop's pace (14 to 16 a second there).
+  still bound to the loop's pace (14 to 16 a second there; the eleventh
+  round's frames are faster, the pictures still one a frame). The
+  decoder thread could make the picture resident in the core's memory
+  itself (as the loader's uploads ahead), but the frame that draws it is
+  still the UI's.
 * **Alekfull-ARTFLIX's video starts** (tenth round): each new random
   video (`slideRight`, after 0.2 s) repaints its sliding area, 446,000
   pixels a frame (30 to 60 ms), and the key's appearance the whole
@@ -1190,3 +1360,5 @@ Hypermax-Plus-PixN, two on carbon-batocera and carbon; runs
 [^runs9]: A video's pictures and the UI's loop: board runs
 [^video9]: Compositor porting notes: buffers and pictures, the pictures shown by the decoder thread
 [^runs10]: Alekfull-ARTFLIX's still view: board runs
+[^runs11]: Hypermax-Plus-PixN's turned video: board runs
+[^video11]: Video porting notes: two passes, the rounded corners on the renderer's texels, the perf-video counters
