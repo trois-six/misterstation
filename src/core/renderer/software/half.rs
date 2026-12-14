@@ -33,17 +33,17 @@
 //!   ([`STAY`]: it stopped), or when none of the last [`SPAN`] frames
 //!   reached half of it (an animation of a quarter to a half of the
 //!   screen going on after a slide is drawn at 1080p again). **A held
-//!   direction** (2026-12-10): while a list waits for its next step (ES's
+//!   direction**: while a list waits for its next step (ES's
 //!   scroll tiers repeat the step on their own, 500 ms after the press,
 //!   then every 200 ms on the carousel), its calm frames count neither
 //!   way ([`crate::core::renderer::hold_motion`]): the animation of a
-//!   step often ends before the next one, and the motion ended there,
-//!   its 1080p repaint and the next step's 1080p first frame being the
-//!   costliest frames of a hold (180 to 870 ms each on the DE10-Nano). The
-//!   steps' own frames count as before (steps that move little end it),
-//!   and once the key is released (or the list stops at its end) the
-//!   motion ends after [`CALM`] calm frames as before: only the pauses
-//!   inside a hold, at most one step delay long, stay at half the size.
+//!   step often ends before the next one, and the motion would end
+//!   there, its 1080p repaint and the next step's 1080p first frame being
+//!   the costliest frames of a hold (180 to 870 ms each on the
+//!   DE10-Nano). The steps' own frames count (steps that move little end
+//!   it), and once the key is released (or the list stops at its end)
+//!   the motion ends after [`CALM`] calm frames: only the pauses inside a
+//!   hold, at most one step delay long, stay at half the size.
 //!   A list
 //!   scrolling (rows, a picture), a still screen, the first frame of
 //!   anything stay 1080p, bit for bit as before. A full-screen animation
@@ -70,12 +70,12 @@
 //!
 //! **The quality ladder** (the owner's decision of 2026-11-29, Q1 and Q2
 //! of a performance study, not published; see [`super::ladder`]). The
-//! frames of a motion are no longer all drawn at 960x540: each one is
+//! frames of a motion are not all drawn at 960x540: each one is
 //! drawn at the rung the frame times allow: natively, with the moving
 //! quads on the nearest texel (Q2, at the full size, by the frame's own
 //! path: bands, streamed frames, layer cache), the same at half the
 //! resolution along the motion's axis only (Q1: 960x1080 or 1920x540, this
-//! module's halved replay along one axis), or at 960x540 as before. The
+//! module's halved replay along one axis), or at 960x540. The
 //! motion's rule (when a motion starts and ends) is unchanged, and so is
 //! its end: the frame after it is a whole 1080p repaint, exact (a frame
 //! drawn with nearest texels is never kept as a still frame, nor read
