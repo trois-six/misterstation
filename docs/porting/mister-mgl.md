@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer cores, MGL files and Main's favorites"
 description: How MiSTerStation shows and launches what only Main_MiSTer's Cores menu reached (installed cores, MGL files, Main's _@Favorites, the ao486 MGL collections) as systems of the shipped es_systems.cfg listed with Main's rules, shares Main's favorites both ways with ES's favorite flag and lists the MGL files of every games folder, with the owner's decisions, the design choices, the costs, the deviations and the board checks.
 tags: [porting, mister, mgl, cores, favorites, ao486, es_systems, systemdata]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T21:00:00Z }
 sources:
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (SelectFile with SCANO_CORES, MENU_CORE_FILE_SELECTED1, PrintDirectory, HomeDir)" }
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (ScanDirectory, get_display_name, names.txt, isXmlName, getRootDir)" }
@@ -51,7 +51,9 @@ favorites shared with ES's flag), the `browse="main"` attribute of
 (`game_drives::Storages::main_root`), the MGL core check before a launch
 (`cores::resolve_mgl_rbf`, `launcher.rs`), the one-system-per-folder rule
 of the MGL files (`assign_archive_owners`), and the favorite hooks
-(`collection_system_manager.rs`, `gui_meta_data_ed.rs`, `http_api.rs`).
+(`collection_system_manager.rs`, `gui_meta_data_ed.rs`, `http_api.rs`)
+with the place menu (`guis/gui_mister_favorite.rs`), and the Windows
+platform ids (`platform_id.rs`, the scrapers' maps).
 
 # What Main does
 
@@ -107,6 +109,16 @@ Degauss does":
    zips.
 4. **Favorites show as their games**: an MGL favorite naming a game of
    another system shows that game's name and artwork, else its file name.
+
+The two questions left open were answered on 2026-12-15 by the owner's
+rule "everything Degauss has":
+
+5. **The Windows collections scrape as Windows games**: a Windows
+   platform id for the `windows` system (ScreenScraper's "PC Win3.xx" and
+   "PC Windows"), as Batocera scrapes its `windows` system.
+6. **A favorite's place is offered**: the favorite action offers
+   Degauss's choice of a `_` folder of `_@Favorites`, the folder itself
+   being the default.
 
 # Design
 
@@ -171,10 +183,17 @@ resetting the core. They are two game systems of the shipped file:
   folders; `windows3x`/`windows9x` (ES-DE's names) exist only in one of
   art-book-next's artwork sets, so the Windows collections are one
   `windows` system rather than two that most themes would show as text.
-* **Scraping**: `<platform>pc</platform>`, ES's PC platform (ScreenScraper
-  "PC Dos", TheGamesDB "PC"), the only PC platform ES has (Batocera maps
-  `windows` to Moonlight's id, not reproduced here: see "Open
-  questions"). An MGL is scraped by its name.
+* **Scraping** (the owner's decision 5): `dos` is `<platform>pc</platform>`,
+  ES's PC platform (ScreenScraper "PC Dos", TheGamesDB "PC");
+  `windows` is `<platform>windows, windows3x</platform>`, two platform
+  ids added after Batocera's (ES-DE's names; Batocera's `windows` is an
+  alias of Moonlight): ScreenScraper's "PC Win3.xx" (136) and "PC
+  Windows" (138, Moonlight's on Batocera), IGDB's and HFSDB's Windows
+  ids as Batocera's Moonlight, TheGamesDB's "PC" as `pc`. ScreenScraper
+  is asked under Win3.xx first, then PC Windows (ES's request per
+  platform), so that both collections' games are found. Both scrape on
+  every installation (Batocera's map and ES's). An MGL is scraped by its
+  name.
 * **Listed with Main's rules** (`browse="main"`): only `_` folders, Main's
   names, the gamelist in `~/.emulationstation/gamelists/<system>`, never
   in the card's folders; on Main's USB root when Main's storage is USB.
@@ -223,7 +242,8 @@ The owner's decision 1 (`mister::favorites`).
   menu's, the metadata editor's switch, the web API's metadata import)
   sets ES's flag as before and writes the game's entry in `_@Favorites`
   at Main's root (created when missing, as Degauss's first favorite
-  does[^degauss]), unless an entry already names the game:
+  does[^degauss]) or in one of its `_` folders (below), unless an entry
+  already names the game:
   * a game started through an MGL: the MGL a launch would write (the
     system's slot, setname and `<option>`s, the zip member of a
     cartridge zip, a ROM set's path), with an absolute path and without
@@ -238,6 +258,19 @@ The owner's decision 1 (`mister::favorites`).
     no `cores` yet (Degauss does the same[^degauss]);
   * a name another entry has: `<stem> (2).<ext>`, `(3)`... (Degauss asks
     for a name with its keyboard; Main shows the file's name).
+* **A favorite's place** (the owner's decision 6, Degauss's choice):
+  when `_@Favorites` has `_` folders and an entry is to be written,
+  favoriting from the UI (the favorite action, the game menu, the
+  metadata editor) opens FAVORITES FOLDER, a menu of the folder itself
+  (first, under the cursor) and its first-level `_` folders, under
+  Main's names (`@FAVORITES`, `SHMUPS` for `_Shmups`); the entry is
+  written to the choice. Closing the menu without a choice writes it to
+  the folder itself, so that Main's favorites still follow ES's flag.
+  Nothing is asked without `_` folders, when an entry names the game
+  already, for a game with no MGL equivalent, on un-favoriting, or from
+  the web API (the folder itself). An `.mra`'s `cores` link stays in
+  `_@Favorites`, where Main looks for it whatever the link's folder (its
+  first `_` folder). A chosen folder removed meanwhile is made again.
 * **Un-favoriting** a game removes every entry of `_@Favorites` (and its
   `_` folders) naming it, whoever wrote it: that is the favorite the user
   removed. Nothing else is touched: other entries, folders, the `cores`
@@ -325,7 +358,12 @@ storages are not added: Main's Cores menu shows its root only.
   folders) with the MGLs' reads, then one MGL written (atomically) or one
   link made, or the entries naming the game removed; for a cartridge zip,
   its central directory read (as a launch does). Only on the user's
-  action.
+  action. Favoriting from the UI first lists the favorites folder's first
+  level (one `readdir`); only with `_` folders, the scan and the entry's
+  plan run once more before the menu (the place menu is a `GuiSettings`
+  made then, dropped when it closes).
+* The Windows platforms: two more rows in the scrapers' tables, nothing
+  at run time.
 * The names and favorites shown: a walk of the scanned tree before the
   gamelist, no I/O.
 * A launch of an `.mgl`: one read of the MGL and one listing of its
@@ -359,11 +397,11 @@ storages are not added: Main's Cores menu shows its root only.
     disk images, MiSTerStation's MGLs) and the MGL collections are
     `dos` and `windows`, Batocera's theme folders (owner's decision 2:
     game systems with their themes).
-  * Degauss asks for a new favorite's place (`_@Favorites` or one of
-    its folders) and offers to make, rename and remove favorites folders;
-    here ES's favorite action writes to `_@Favorites` itself and a name
-    clash gets `(2)`. Entries the user puts in `_` folders (from Main's
-    script, Degauss or by hand) are read and removed alike.
+  * Degauss also offers to make, rename and remove favorites folders;
+    here the place is chosen among the existing `_` folders (made with
+    Main's file manager, Degauss or by hand), the first level only, and
+    a name clash gets `(2)`. Entries anywhere in the `_` folders are
+    read and removed alike.
   * The favorite flag of a game Main's favorites name is set in memory
     at load; a game also favorited in MiSTerStation keeps its gamelist
     flag when its Main entry is removed outside MiSTerStation (Degauss
@@ -376,13 +414,7 @@ storages are not added: Main's Cores menu shows its root only.
 
 # Open questions
 
-* **Scraping the Windows collections**: ES has one PC platform (`pc`,
-  ScreenScraper's "PC Dos"); ScreenScraper keeps Windows games under "PC
-  Win3.xx" and "PC Windows", which Batocera reaches through `windows`
-  mapped to Moonlight's id. Should a Windows platform id be added for the
-  `windows` system (scraped as Windows games rather than DOS ones)?
-* **A favorite's place**: should the favorite action offer Degauss's
-  choice of a `_` folder of `_@Favorites`?
+None: the two of 2026-12-15 became the owner's decisions 5 and 6.
 
 # Tests
 
@@ -399,6 +431,13 @@ storages are not added: Main's Cores menu shows its root only.
   links, never `cores`, hidden files or other files); the entry a
   favorite writes (the launch's MGL, a link for an MGL of a games folder,
   an arcade link with its cores, an archive with no MGL equivalent);
+  the places offered (first-level `_` folders only, never outside the
+  folder), an entry written to the chosen folder (a folder gone made
+  again, the `cores` link in the favorites folder), the places a toggle
+  offers (none without `_` folders, for an entry of the favorites
+  folder, for a game already named), the UI's toggle (nothing asked
+  without `_` folders, the menu otherwise, closed without a choice: the
+  favorites folder itself; un-favoriting never asks);
   favorites added (the folder made, once per game, `(2)` for a name
   clash, the `cores` link made once, a user's `cores` kept) and removed
   (every entry naming the game, nothing else); at load, a fake card's
@@ -410,13 +449,17 @@ storages are not added: Main's Cores menu shows its root only.
   Main's entries, never for an entry of the favorites folder.
 * `spec::tests`: the `browse` attribute; the shipped file's browse
   systems (direct launches of `.rbf`, `.mra`, `.mgl`), `dos` and
-  `windows` (paths, `folder=`, platform, theme), the arcade system's
+  `windows` (paths, `folder=`, platforms `pc` and `windows, windows3x`,
+  theme), the arcade system's
   `.mgl`, every system listing `.mgl` and loading it as it is.
 * `cores::tests`: `resolve_mgl_rbf` (dated cores, an absolute `<rbf>`
   never found as in Main, a missing core).
 * `launcher::tests`: a direct `.rbf`, a favorite's `.mgl` (loaded as
   written, never removed), a missing MGL core refused before `load_core`.
 * `game_drives::tests`: `Storages::main_root`.
+* `platform_id::tests`, the scrapers' platform tests: `windows` and
+  `windows3x` ids and names; ScreenScraper 138 and 136 (ES's and
+  Batocera's maps), IGDB, HFSDB and TheGamesDB.
 * `system_data::tests`: a fake card scanned through a `browse="main"`
   system (only `_` folders, a folder another system lists left out,
   Main's names, `names.txt`), the favorites' links and `cores` link, the
@@ -444,6 +487,49 @@ none), driven through the web API (`/systems/{s}/games`, `/launch`,
   each time. The MGL whose core is missing was refused before
   `load_core` (CORE IS MISSING, the menu core untouched).
 * Nothing was written into the card's root or the favorites folder.
+
+# Board check (DE10-Nano, 2026-12-15)
+
+The armv7 release build of commit 874b1f17 on the official menu core, a
+scratch home (its `es_systems.cfg` the shipped file's `nes`, `dos`,
+`windows`, `misterfavorites` and `mistercores`, `nes` pointed at a
+scratch games folder), scratch `_DOS Games` and `_@Favorites` folders
+(the card had neither; both removed afterwards), sounds and music off,
+driven through the web API (`/systems/{s}/games`, `/systems/{s}/games/{id}`,
+`/input`, `/launch`, `/emukill`) and a uinput keyboard for the favorite
+action's long press, checked with framebuffer captures:
+
+* **Main's favorites, both ways.** A favorite written in the favorites
+  script's form (`_@Favorites/_Mine/Test Beta.mgl`, the NES core and the
+  game's absolute path) marked the game a favorite at load ("1 favorites
+  of Main, 1 games marked, 1 shown as their games"). Favoriting a game
+  through the web API wrote `_@Favorites/Test Alpha.mgl` (the launch's
+  MGL: `_Console/NES`, `type="f" index="1" delay="2"`, the absolute
+  path), no question asked. The favorite action (long X) on the scratch
+  folder's MGL opened FAVORITES FOLDER (`@FAVORITES` under the cursor,
+  `MINE`); choosing `MINE` made the link `_Mine/Memtest Check.mgl` to
+  the MGL. The same action removed it again without a menu; un-favoriting
+  the script-form game removed `_Mine/Test Beta.mgl`; favoriting a game
+  again and closing the menu with B wrote it to `_@Favorites` itself;
+  the `_Mine` folder was kept each time.
+* **The ao486 collection as its own system.** `dos` listed the two MGLs
+  of the scratch `_DOS Games` under their file names; MiSTer Cores left
+  the folder (and `_@Favorites`, the Windows folders) to the systems
+  listing them; `windows`, with no folder on the card, was dropped as an
+  empty system.
+* **An `.mgl` in a games folder.** `nes` listed the scratch folder's
+  `Memtest Check.mgl` beside its ROMs; launched, it was loaded as it is
+  (`CORENAME` MEMTEST, the running game reported by the API); `/emukill`
+  brought the menu core back and the UI took the screen again, with no
+  extraction folder left.
+* **A favorite shown as its game.** The script-form favorite showed in
+  MiSTer Favorites as the game's gamelist name ("Beta Showcase") with its
+  image (served by the API, 156 bytes, the scratch PNG).
+* Left as found: MiSTerStation stopped, Main on `menu.rbf` (`CORENAME`
+  MENU), the scratch folders and files removed, the key daemon's marks
+  file restored. Main's own record of the last core
+  (`config/core.txt`) names the memtest launch, as after any launch.
+  Silent: no sound or music, the launched core is memtest.
 
 [^main-menu]: Main_MiSTer menu.cpp (SelectFile with SCANO_CORES, MENU_CORE_FILE_SELECTED1, PrintDirectory, HomeDir)
 [^main-file-io]: Main_MiSTer file_io.cpp (ScanDirectory, get_display_name, names.txt, isXmlName, getRootDir)
