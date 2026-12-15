@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "Start-up time and memory with a large library on the DE10-Nano"
-description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes, the ranked levers, those applied afterwards and the owner's decisions of 2026-12-14 (Batocera's loader pool, the system view's assets loaded visible first) and of 2026-12-15 (the game lists' images and the return from a core loaded visible first, with a profile of a list's opening), measured."
+description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes, the ranked levers, those applied afterwards and the owner's decisions of 2026-12-14 (Batocera's loader pool, the system view's assets loaded visible first) and of 2026-12-15 (the game lists' images and the return from a core loaded visible first, with a profile of a list's opening), and the library index (lever 8), measured."
 tags: [research, performance, startup, memory, gamelist, mister, de10-nano, exfat]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T22:30:00Z }
 sources:
   - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (loadConfig, populateFolder, ThreadedLoading only above two cores)" }
   - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist: a stat per entry unless ParseGamelistOnly)" }
@@ -90,6 +90,13 @@ sources:
   opening (1.15 s with 12,600 scraped games) does not change: its images
   cost 14 ms and all show in the slide's first frame; 0.76 s of it is
   the metadata panel's text.
+* **The library index** (lever 8, "The library index"): with 12,600
+  scraped games the system view is usable **0.49 s sooner warm (2.48 ->
+  1.99 s) and 0.43 s sooner cold (4.03 -> 3.61 s)**; the board's own
+  library, mostly without gamelists, starts as before. A first start is
+  the scan's; the index is then built in the background (1.5 s of CPU at
+  the lowest priority, 52 frames per second with a held key against
+  54-57). 5.6 MB of index for 7.5 MB of gamelists.
 
 ## Method
 
@@ -359,7 +366,8 @@ wanted as a cache only. MiSTerStation always works without it (the
 folder scans and gamelist parsing as today stay the reference); when it
 is missing or stale it is rebuilt automatically in the background, with
 no visible effect on the UI while it is built (low CPU and I/O
-priority, no stutter). Levers 1 to 5 are taken first.
+priority, no stutter). Levers 1 to 5 are taken first. Implemented and
+measured afterwards: "The library index (lever 8)" below.
 
 ## Levers applied
 
@@ -854,6 +862,102 @@ restart included). Medians, the range in parentheses.
   and its cache are the same). Not yet measured on the board.
 * The fonts' glyphs (51 ms of the return) are still rebuilt at once; most
   are on the screen of the list returned to.
+
+## The library index (lever 8)
+
+Implemented as the owner decided on 2026-12-14 ("Levers", above): a cache
+only, the folder scans and the gamelist reading staying the reference.
+Design, format and validity rules: the
+[library index notes](../porting/library-index.md). In short: one file per
+system with a gamelist (`~/.emulationstation/cache/library`), made by
+running the system's scan and gamelist reading with every input recorded
+(folder listings, `stat`s, files read by size and modification time,
+settings, recovery entries, arcade databases, the program, the home, the
+`es_systems.cfg` entry) and used only while all of them give the same
+answer again; the folders are listed again to check it, the gamelists only
+`stat`ed. A system scanned at start, or whose files MiSTerStation changed,
+is indexed again by a thread at `nice` 19 that starts once the screen has
+rested for half a second (or the power saver's standby begins) and ends
+with its queue.
+
+### Measured (2026-12-15)
+
+Same board, menu core `misterstation-menu-ng-fix1.rbf` (the official menu
+loaded back at the end), carbon, 1920x1080, the shipped launcher; a
+DE10-Nano release build of the change with `perf-stats`. Scratch homes on
+the SD card's exFAT (`/media/fat/misterstation-agent/index-tmp`, removed
+afterwards) with the board's `es_input.cfg`: `lib10g` (ten systems of
+1,260 games copied from the board's `es_systems.cfg`, scraped gamelists:
+7.5 MB of XML, made as above) and the board's real library (94 systems,
+read only; three of them have a gamelist). `SaveGamelistsMode` "never" in
+both homes; the settings file written whole before each start (so each
+start shows the first system). Three cases: *scan* (`LibraryIndex` off:
+the program as before), *index* (a valid index), *first start* (no
+index: the start scans, the builder runs after it). Three interleaved
+rounds (per case a cold start after a cache drop, an unmeasured warm
+start, a warm start; the first starts: three cold, three warm); medians,
+the range in parentheses, seconds from the launcher. One second after the
+ready flag, Right is held 2.4 s: the main loop's frames per second and its
+longest frame meanwhile (on the menu core the carousel moves in the
+compositor's layers; the main loop still updates every frame).
+
+| case | scan | index | first start |
+|---|---|---|---|
+| `lib10g` warm: first frame | 0.75 (0.72-0.75) | 0.71 (0.70-0.74) | 0.73 (0.71-0.75) |
+| `lib10g` warm: ready | 2.32 (2.30-2.34) | 1.84 (1.81-1.90) | 2.35 (2.30-2.46) |
+| `lib10g` warm: usable | 2.48 (2.45-2.49) | **1.99 (1.96-2.06)** | 2.49 (2.45-2.62) |
+| `lib10g` cold: first frame | 1.45 (1.41-1.45) | 1.41 (1.40-1.44) | 1.46 (1.43-1.46) |
+| `lib10g` cold: ready | 3.83 (3.72-3.89) | 3.41 (3.34-3.48) | 3.89 (3.78-3.92) |
+| `lib10g` cold: usable | 4.03 (3.92-4.08) | **3.61 (3.52-3.69)** | 4.07 (3.98-4.11) |
+| `lib10g` warm: loading (first frame to the last system loaded), wall / process CPU (ms) | 1127 / 1376 | 688 / 791 | - |
+| `lib10g` cold: loading, wall / process CPU (ms) | 1802 / 1747 | 1444 / 1101 | - |
+| board's library warm: usable | 1.73 (1.65-1.75) | 1.68 (1.65-1.69) | 1.77 (1.75-1.82) |
+| board's library cold: usable | 3.65 (3.64-3.68) | 3.67 (3.62-3.71) | 3.67 (3.60-3.72) |
+| `lib10g` warm: Right held, frames per second / longest frame (ms) | 56.7 / 54 (48-62) | 54.6 / 77 (65-80) | 52.0 / 69 (64-90) |
+| `lib10g` cold: Right held, frames per second / longest frame (ms) | 53.3 / 77 (77-94) | 54.3 / 68 (56-83) | 52.4 / 71 (67-81) |
+| `lib10g` warm: VmRSS / VmHWM after the start (MB) | 39.8 / 39.9 | 39.5 / 39.5 | 41.2 / 42.9 |
+| board's library warm: VmRSS / VmHWM (MB) | 28.5 / 28.5 | 28.7 / 28.7 | 29.5 / 29.7 |
+
+* **Start-up**: with 12,600 scraped games the system view is usable
+  **0.49 s sooner warm and 0.43 s sooner cold**; the loading itself takes
+  0.44 s less warm (0.36 s cold) and 0.6 s less CPU. The first frame does
+  not change. The board's own library (most systems without a gamelist,
+  three indexed) starts as before: its loading was 0.33 s warm already.
+* **The index**: 5.6 MB for `lib10g` (about 440 bytes a game, against 7.5
+  MB of gamelists), 0.30 MB for the board's library (its arcade system's
+  `.mra` names: 165 KB). Cold, reading it costs about what the gamelists
+  cost; the gain cold is the parse not done.
+* **The first start** is the scan's (the builder no longer starts before
+  the screen rests). The builder then runs 2.6-2.7 s on `lib10g`, 1.5-1.6
+  s of CPU at `nice` 19 (0.15-0.3 s and 0.2 s of CPU on the board's
+  library), starting 1.1-1.2 s after the ready flag. Meanwhile, a held key
+  gives 52 frames per second against 54-57 without it, the longest frames
+  in the same range (the held key's frames vary by 20-30 ms between
+  runs). The heap peak is 3 MB higher while it builds (one system's tree
+  and gamelist document), 1.3 MB of RSS stays afterwards (the allocator
+  keeps freed pages).
+* **First version, changed after these measurements**: the builder started
+  as soon as the systems were loaded delayed a first start's usable view by
+  0.2-0.4 s (the second core and the card shared with the system view's
+  loading); an index for every system (also those without a gamelist)
+  started the board's library 0.1 s later cold (94 more files to read)
+  for nothing warm. Hence the start once the screen rests and the index
+  for systems with a gamelist only.
+* The scan's figures here are 0.4-0.8 s above this study's last
+  measurement of `lib10g` ("Owner's decisions of 2026-12-14"); the program
+  changed since (main at `037f22d4`), not studied here.
+
+### What the owner may decide
+
+* An option in a menu: Batocera and ES have no such thing; here
+  `LibraryIndex` (on by default) exists in `es_settings.cfg` only, for
+  troubleshooting.
+* The folders are listed again at each start to check the index (a
+  folder's modification time is not reliable on cards written by other
+  systems): trusting the folders' times instead would spare the listing
+  but miss games copied by some systems' FAT drivers.
+* Compressing the index (about 3x smaller on descriptions) would trade the
+  cold reads for decompression on the A9; not measured.
 
 ## Notes
 
