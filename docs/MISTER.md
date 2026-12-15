@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -363,7 +363,7 @@ So every system keeps a placeholder `<command>mister</command>`.
 |---|---|
 | `mister@rbf` | `<rbf>` reference (required in MGL mode) |
 | `mister@mode` | `mgl` (default) or `direct` (`load_core` the file: arcade, cores, MGLs) |
-| `mister@browse` | `main`: listed as Main's Cores menu lists it (only `_` folders, no menu core, Main's names and `names.txt`); its gamelist stays in `~/.emulationstation/gamelists` |
+| `mister@browse` | `main`: listed as Main's Cores menu lists it (only `_` folders, no menu core, Main's names and `names.txt`); its gamelist stays in `~/.emulationstation/gamelists`; its `folder=` names other top `_` folders of Main's root it lists too |
 | `mister@setname`, `@same_dir` | `<setname>` |
 | `mister@folder` | games folder names (comma separated): the system also shows these folders on the merged USB drives and network shares (game drives) |
 | `mister@type/index/delay/reset_delay/reset_hold` | default slot (one-slot shorthand) |
@@ -374,23 +374,37 @@ So every system keeps a placeholder `<command>mister</command>`.
 | `slot@romsets` | `1`: the slot also loads the core's ROM sets, the zips and folders its `romsets.xml` names, listed as games (Neo Geo) |
 | `<option name value page default>` | MGL options, written at every launch (`default="1"`: only while the core has no saved settings); Main 20261203 or later applies them, an older Main ignores them and the launch asks first |
 
-The shipped `resources/mister/es_systems.cfg` has 95 systems: consoles,
+The shipped `resources/mister/es_systems.cfg` has 99 systems: consoles,
 handhelds, computers, and arcade via `.mra` in `/media/fat/_Arcade`. It
 uses RetroPie names, platforms and themes (`nes`, `megadrive`,
 `pcengine`, `c64`, `arcade`, ...), so themes such as carbon apply. Slots
 come from the Zaparoo catalog[^zaparoo-catalog][^mrext-systems]. Atari ST
 uses Main's own `tos_mgl_load` slots (`s0` floppy A, `s2` ACSI)[^main-st].
 
-Main's Cores menu is two more systems, so that its menu is never needed
+Main's Cores menu is more systems, so that its menu is never needed
 (see [cores, MGL files and favorites](porting/mister-mgl.md)):
 **MiSTer Cores** (`mistercores`, Main's root: the installed cores of
 `_Console`, `_Computer`, `_Other`, `_Utility`, `_Unstable`..., the
-`_Console` MGL profiles, the `_DOS Games`-style MGL collections and the
-user's own `_` folders, `_Arcade` and `_@Favorites` left to their
-systems) and **MiSTer Favorites** (`misterfavorites`, Main's
-`_@Favorites`, read only). Both load the chosen `.rbf`, `.mra` or `.mgl`
-itself, as Main's menu does, and use `ignore` as their platform (no
-scraping). The arcade system lists `_Arcade`'s MGLs too.
+`_Console` MGL profiles and the user's own `_` folders of MGLs, the
+folders of the other systems left to them), **MiSTer Favorites**
+(`misterfavorites`, Main's `_@Favorites`, each entry shown with the
+name and artwork of the game it names), and the ao486 MGL collections
+as game systems with Batocera's theme folders, scraped as PC games:
+**MS-DOS** (`dos`, `_DOS Games`) and **Windows** (`windows`,
+`_Win 3.1 Games`, `_Win 95 Games` and `_W95 Games` in one list). They
+load the chosen `.rbf`, `.mra` or `.mgl` itself, as Main's menu does;
+the cores and favorites use `ignore` as their platform (no scraping).
+Every system also lists the `.mgl` files of its games folder (one system
+per shared folder, as for zips), loaded as they are.
+
+Favorites are shared with Main: favoriting a game in MiSTer mode (the
+favorite button, the game menu, the metadata editor, the web API) writes
+its entry in Main's `_@Favorites` (the game's MGL, or a link to an
+`.mra`, `.mgl` or `.rbf` with the arcade cores' `cores` link), so that
+Main's menu lists it; un-favoriting it removes the entries naming it,
+and the games Main's favorites name are favorites here. A game Main
+cannot start from where it is (a 7z, a zipped disc image) stays a
+favorite of MiSTerStation only.
 
 Themes: RetroPie themes and Batocera themes both work. With the
 `ThemeDialect` setting at `auto` (the default), a theme showing any

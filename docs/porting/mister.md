@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -50,7 +50,8 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 | Main `get_rbf`[^main-mra-loader] | `cores::find_rbf`, `cores::resolve_rbf_in`, `cores::resolve_mra_rbf` |
 | Main `set_arcade_root`[^main-mra-loader] | `cores::arcade_root` |
 | Main `get_display_name`[^main-file-io] | `cores::split_core_name` |
-| Main core browser (`SCANO_CORES`), `get_display_name`, `names.txt` | `core_browser`, the `mistercores` and `misterfavorites` systems (`<mister browse="main">`, [cores, MGL files and favorites](mister-mgl.md)) |
+| Main core browser (`SCANO_CORES`), `get_display_name`, `names.txt` | `core_browser`, the `mistercores`, `misterfavorites`, `dos` and `windows` systems (`<mister browse="main">`, [cores, MGL files and favorites](mister-mgl.md)) |
+| `_@Favorites` (MiSTer's favorites script; `scan_mgl`, `set_arcade_root`) | `favorites`: shared with ES's favorite flag ([cores, MGL files and favorites](mister-mgl.md)) |
 | Main `get_rbf` of an MGL[^main-mra-loader] | `cores::resolve_mgl_rbf` |
 | Main Neo Geo browser (`SCANO_NEOGEO`), `neogeo_scan_xml`, `neogeo_get_altname`[^main-neogeo] | `romsets::{Scan, FolderSets, Catalogue}`, used by `SystemData::populate_folder_from` ([Neo Geo ROM sets](#neo-geo-rom-sets)) |
 | Main `findPrefixDir(GAMES_DIR, true)`[^main-file-io] | `game_drives::Storages::roots_for`: a system's folders on the merged drives and shares, in Main's order ([game drives](mister-game-drives.md)) |
@@ -130,10 +131,11 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   because ES matches extensions literally. Those files can still be
   launched when listed some other way.
 * The config ships no Archimedes (Main gives it its own menu, with no
-  MGL support). `.mgl` is listed by `arcade` (`_Arcade`'s MGLs) and by
-  the two systems of Main's Cores menu, `mistercores` and
-  `misterfavorites`, not by the game systems
-  ([cores, MGL files and favorites](mister-mgl.md)).
+  MGL support). `.mgl` is listed by every system (an MGL of a games
+  folder loaded as it is; where systems share a folder one lists them,
+  as for zips), by `arcade` (`_Arcade`'s MGLs) and by the systems of
+  Main's Cores menu, `mistercores`, `misterfavorites`, `dos` and
+  `windows` ([cores, MGL files and favorites](mister-mgl.md)).
 
 * **No core load while a restart is pending**: after a system update
   replaced Main_MiSTer or its menu core (`mister::system::update::
