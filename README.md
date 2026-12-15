@@ -69,7 +69,7 @@ On a Batocera installation, MiSTerStation takes Batocera's conventions:
 ## Batocera's experience on MiSTer
 
 On a MiSTer, games start as FPGA cores instead of emulators: MGL files
-for consoles and computers, `.mra` for arcade games. 94 systems are
+for consoles and computers, `.mra` for arcade games. 95 systems are
 configured out of the box. When the core returns to the menu,
 MiSTerStation takes the screen back.
 

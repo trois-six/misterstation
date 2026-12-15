@@ -1758,4 +1758,97 @@ mod tests {
             .is_err()
         );
     }
+
+    /// The shipped system `name` of `resources/mister/es_systems.cfg`.
+    fn shipped_spec(name: &str) -> MisterSpec {
+        let xml = include_str!("../../../resources/mister/es_systems.cfg");
+        let mut doc = crate::core::utils::pugixml::XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let list = doc.document_element().unwrap();
+        let sys = list
+            .children_named("system")
+            .find(|s| s.child("name").is_some_and(|n| n.text().get() == name))
+            .unwrap();
+        MisterSpec::from_system_node(sys).unwrap().unwrap()
+    }
+
+    /// The two Neo Geo systems: the same folder, core and slot; every
+    /// launch sets the core's "System Type", a console (AES) for `neogeo`,
+    /// an arcade board (MVS) for `neogeomvs`, for a `.neo`, a zipped set
+    /// and a set folder alike (Main applies the options when the core
+    /// starts, before the MGL's file is loaded: `neogeo_romset_tx` then
+    /// picks the BIOS from that bit, whatever the game's form). A game's
+    /// own choice of the option still wins.
+    #[test]
+    fn neogeo_systems_set_the_system_type_at_every_launch() {
+        let aes = shipped_spec("neogeo");
+        let mvs = shipped_spec("neogeomvs");
+        assert_eq!(aes.rbf, mvs.rbf);
+        assert_eq!(aes.folders, mvs.folders);
+        assert_eq!(aes.slots, mvs.slots);
+        assert!(mvs.lists_romsets());
+
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path();
+        fs::write(root.join("mslug.zip"), b"not a zip").unwrap();
+        fs::create_dir(root.join("garou")).unwrap();
+        fs::create_dir(root.join("kof98")).unwrap();
+        fs::write(root.join("kof98/romset.xml"), r#"<romset name="kof98"/>"#).unwrap();
+        fs::write(root.join("blazstar.neo"), b"").unwrap();
+        let r = root.display();
+        let xml = |spec: &MisterSpec, game: &str, choice: &GameChoice| match plan_with(
+            spec,
+            &root.join(game),
+            PathStyle::Absolute,
+            choice,
+            None,
+        )
+        .unwrap()
+        {
+            LaunchPlan::Mgl(mgl) => mgl.to_xml().unwrap(),
+            LaunchPlan::Direct(p) => panic!("direct {}", p.display()),
+        };
+        let expected = |file: &str, mode: &str| {
+            format!(
+                "<mistergamedescription>\n\
+                 \t<rbf>_Console/NeoGeo</rbf>\n\
+                 \t<file delay=\"1\" type=\"f\" index=\"1\" path=\"{file}\"/>\n\
+                 \t<option name=\"System Type\" value=\"{mode}\"/>\n\
+                 </mistergamedescription>\n"
+            )
+        };
+        for (spec, mode) in [(&aes, "Console(AES)"), (&mvs, "Arcade(MVS)")] {
+            let none = GameChoice::default();
+            assert_eq!(
+                xml(spec, "mslug.zip", &none),
+                expected(&format!("{r}/mslug.zip"), mode)
+            );
+            assert_eq!(
+                xml(spec, "garou", &none),
+                expected(&format!("{r}/garou"), mode)
+            );
+            assert_eq!(
+                xml(spec, "kof98", &none),
+                expected(&format!("../../../../..{r}/kof98"), mode)
+            );
+            assert_eq!(
+                xml(spec, "blazstar.neo", &none),
+                expected(&format!("{r}/blazstar.neo"), mode)
+            );
+        }
+        // the game's own option replaces the system's (labels compared as
+        // Main does)
+        let own = GameChoice {
+            options: vec![MglOption {
+                name: "system type".into(),
+                value: "Arcade(MVS)".into(),
+                page: None,
+                default: false,
+            }],
+            ..GameChoice::default()
+        };
+        let x = xml(&aes, "mslug.zip", &own);
+        assert_eq!(x.matches("<option").count(), 1);
+        assert!(x.contains(r#"<option name="system type" value="Arcade(MVS)"/>"#));
+    }
 }
