@@ -783,6 +783,37 @@ impl SystemView {
         }
     }
 
+    /// Not in ES (owner's decision of 2026-12-15): after the return from a
+    /// game, the logos and image extras `reloadAll` left for later go to
+    /// the front of the loader thread's queue, the farthest from the
+    /// selected system first, so that the nearest load first (see
+    /// `texture_resource::queue_reloads`).
+    pub fn hurry_reloads(&self) {
+        let n = self.list.entries.len();
+        if n == 0 {
+            return;
+        }
+        let cursor = usize::try_from(self.list.cursor).unwrap_or(0) % n;
+        for distance in (0..=n / 2).rev() {
+            for index in [(cursor + n - distance) % n, (cursor + distance) % n] {
+                let data = &self.list.entries[index].data;
+                for comp in std::iter::once(&data.logo).chain(&data.background_extras) {
+                    if let Some(texture) = comp
+                        .borrow()
+                        .as_any()
+                        .downcast_ref::<ImageComponent>()
+                        .and_then(ImageComponent::get_texture)
+                    {
+                        texture.hurry_reload();
+                    }
+                }
+                if distance == 0 || 2 * distance == n {
+                    break;
+                }
+            }
+        }
+    }
+
     /// Not in ES: the deferred assets the move to the cursor's system will
     /// draw (its extras, the logos around it) go to the front of the
     /// loader thread's queue, the nearest last (first out).
@@ -4078,7 +4109,9 @@ mod tests {
     }
 
     /// `count` systems `s0`... whose themes have an SVG logo (a width of
-    /// its own each) and an SVG image extra.
+    /// its own each) and a bitmap image extra (a dynamic SVG extra is
+    /// rasterized again at its size on ES's loader thread after it is laid
+    /// out: when it first shows would depend on that thread).
     fn write_systems_with_svg_assets(env: &Env, count: usize) {
         let names: Vec<String> = (0..count).map(|i| format!("s{i}")).collect();
         for (i, name) in names.iter().enumerate() {
@@ -4086,7 +4119,7 @@ mod tests {
                 &format!("{name}/theme.xml"),
                 "<theme><formatVersion>6</formatVersion><view name=\"system\">\
                  <image name=\"logo\"><path>./logo.svg</path></image>\
-                 <image name=\"bg\" extra=\"true\"><path>./bg.svg</path>\
+                 <image name=\"bg\" extra=\"true\"><path>./bg.png</path>\
                  <size>0.3 0</size><pos>0.5 0.2</pos></image>\
                  </view></theme>",
             );
@@ -4098,11 +4131,7 @@ mod tests {
                     60 + 10 * i
                 ),
             );
-            env.write(
-                &format!("{name}/bg.svg"),
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\">\
-                 <circle cx=\"20\" cy=\"10\" r=\"9\" fill=\"blue\"/></svg>",
-            );
+            write_png(env, &format!("{name}/bg.png"), 40, 20);
             add_system(env, name, &["a.nes"]);
         }
     }

@@ -72,6 +72,7 @@ use crate::app::{collection_system_manager, mister, volume_control};
 use crate::core::animations::{Animation, AnimationController, FinishedCallback, LambdaAnimation};
 use crate::core::audio_manager;
 use crate::core::backend::keycodes::{SDLK_F3, SDLK_F5};
+use crate::core::components::image_component;
 use crate::core::gui_component::{
     self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase, MAX_ANIMATIONS,
 };
@@ -83,7 +84,7 @@ use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, InputType};
 use crate::core::locale::tr;
 use crate::core::math::{self, Transform, Vec2, Vec3};
 use crate::core::mouse::{self, HitTest};
-use crate::core::resources::resource_manager;
+use crate::core::resources::{resource_manager, texture_resource};
 use crate::core::text_to_speech;
 use crate::core::theme_data::{self, ThemeData};
 use crate::core::utils::file_system_util;
@@ -236,6 +237,10 @@ pub struct ViewController {
     animations: AnimationSlots,
     /// Views that asked to be reloaded (`reloadGameListView(this, theme)`).
     pending_reloads: RefCell<Vec<(ComponentId, bool)>>,
+    /// Not in ES (the views' assets loaded visible first): a view
+    /// transition was just started; its first frame draws what it shows
+    /// loaded (see `render`).
+    transition_fresh: Cell<bool>,
 }
 
 thread_local! {
@@ -735,6 +740,7 @@ impl ViewController {
             }),
             animations: AnimationSlots::default(),
             pending_reloads: RefCell::new(Vec::new()),
+            transition_fresh: Cell::new(false),
         })
     }
 
@@ -1018,6 +1024,7 @@ impl ViewController {
         let theme = self.state.borrow().system.as_ref().map(|s| s.get_theme());
         let transition_style = view_transition_style(theme.as_deref());
         self.slide.set(None);
+        self.transition_fresh.set(true);
         if transition_style == "fade" {
             // fade
             // stop whatever's currently playing, leaving mFadeOpacity wherever it is
@@ -1348,6 +1355,9 @@ impl ViewController {
                         netplay::set_pending(&game, options);
                         game.launch_game();
                         netplay::clear_pending();
+                        // (the view returned to: its first frame draws
+                        // what it shows loaded)
+                        this.transition_fresh.set(true);
                         let weak2 = Rc::downgrade(&this);
                         this.animations.set(
                             0,
@@ -1389,6 +1399,9 @@ impl ViewController {
                         netplay::set_pending(&game, options);
                         game.launch_game();
                         netplay::clear_pending();
+                        // (the view returned to: its first frame draws
+                        // what it shows loaded)
+                        this.transition_fresh.set(true);
                         this.camera.set(orig_camera);
                         let weak2 = Rc::downgrade(&this);
                         this.animations.set(
@@ -1786,6 +1799,31 @@ impl ViewController {
 
     /// `render(parentTrans)`.
     pub fn render(&self, parent_trans: &Transform) {
+        // Not in ES (owner's decisions of 2026-12-14 and 2026-12-15): while
+        // a view transition moves the camera, after its first frame, the
+        // views' images still to load are left to the loader thread (they
+        // show once loaded); its first frame and the views at rest draw
+        // what they show loaded, as ES's
+        let fresh = self.transition_fresh.replace(false);
+        let wait =
+            image_component::set_deferred_loads_wait(self.animations.is_playing(0) && !fresh);
+        self.render_views(parent_trans);
+        let _ = image_component::set_deferred_loads_wait(wait);
+
+        // Not in ES (owner's decision of 2026-12-15): the first frame since
+        // the return from a game drew (and loaded) what it shows; the
+        // textures `reloadAll` left for later now load in the background,
+        // the system view's around the selected system first
+        if texture_resource::reloads_waiting() {
+            texture_resource::queue_reloads();
+            if let Some(sv) = self.system_list_view.borrow().as_ref() {
+                sv.borrow().hurry_reloads();
+            }
+        }
+    }
+
+    /// The body of [`ViewController::render`].
+    fn render_views(&self, parent_trans: &Transform) {
         let trans = self.camera.get() * *parent_trans;
         let trans_inverse = trans.inverse();
 

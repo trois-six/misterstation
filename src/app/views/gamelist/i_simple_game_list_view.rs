@@ -108,6 +108,10 @@ pub struct ISimpleGameListView {
     pub y_button: MultiStateInput,
     pub select_button: MultiStateInput,
 
+    /// Not in ES (owner's decision of 2026-12-15): the view loads its
+    /// images visible first ([`defers_images`]).
+    pub defer_images: bool,
+
     /// Batocera's `GuiComponent::mShowing` of the view: set by `onShow`,
     /// cleared by `onHide`. The selected game is announced (the
     /// `game-selected` event and the screen reader) only while it is set,
@@ -135,6 +139,7 @@ impl ISimpleGameListView {
             x_button: MultiStateInput::new("x"),
             y_button: MultiStateInput::new("y"),
             select_button: MultiStateInput::new("select"),
+            defer_images: defers_images(root),
             showing: false,
         };
         // IGameListView: setSize(screen); no onSizeChanged override
@@ -155,6 +160,9 @@ impl ISimpleGameListView {
 
         {
             let mut i = s.header_image.borrow_mut();
+            if s.defer_images {
+                i.set_deferred();
+            }
             i.set_resize(0.0, size.y * 0.185);
             i.set_origin(0.5, 0.0);
             i.set_position(size.x / 2.0, 0.0, 0.0);
@@ -163,6 +171,9 @@ impl ISimpleGameListView {
 
         {
             let mut b = s.background.borrow_mut();
+            if s.defer_images {
+                b.set_deferred();
+            }
             b.set_resize(size.x, size.y);
             b.set_default_z_index(0.0);
         }
@@ -237,6 +248,23 @@ impl ISimpleGameListView {
             folder_path.borrow_mut().set_text(&text);
         }
     }
+}
+
+/// Not in ES (owner's decision of 2026-12-15, see
+/// `docs/research/startup-large-library.md`): whether a game list view of
+/// `root`'s system loads its images visible first. ES reads every image of
+/// a game list view when the view is built (its theme images and extras,
+/// the selected game's media, the grid's tiles); here an image of a view
+/// not drawn yet reads its file later (`ImageComponent::set_deferred`):
+/// when a frame first draws it, at once, as ES loads it (a frame shows it
+/// loaded), or before, on ES's texture loader thread, once a frame met it
+/// off the screen or while the view transition moved (it shows once
+/// loaded, see `image_component::set_deferred_loads_wait`). At rest the
+/// view is ES's. With a RetroPie theme only: Batocera's themes load their
+/// images when first drawn (`AsyncImages`), and lay some out before.
+#[must_use]
+pub fn defers_images(root: &FileDataRef) -> bool {
+    !root.get_system().get_theme().is_batocera()
 }
 
 /// The first letter of `name` for the letter navigation (Batocera's
@@ -419,8 +447,17 @@ pub trait SimpleGameListView: IGameListView {
             s.base.remove_child(&extra);
         }
 
-        // Add new theme extras
-        s.theme_extras = ThemeData::make_extras(theme, name);
+        // Add new theme extras (not in ES: their images loaded visible
+        // first, see `defers_images`)
+        let defer = s.defer_images;
+        s.theme_extras = ThemeData::make_extras_prepared(theme, name, &mut |c| {
+            if defer && let Some(image) = c.as_any_mut().downcast_mut::<ImageComponent>() {
+                image.set_deferred();
+            }
+        })
+        .into_iter()
+        .map(|(_, comp)| comp)
+        .collect();
         for extra in s.theme_extras.clone() {
             add_child(&mut s.base, extra);
         }

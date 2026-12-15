@@ -131,6 +131,10 @@ pub struct ImageComponent {
 
     /// Not in ES: an image whose file loads later (see [`Deferral`]).
     deferral: Deferral,
+    /// Not in ES: a frame met the deferred image without drawing it (off
+    /// the screen, or while its view moved): its update loads it on the
+    /// loader thread ([`Self::advance_deferred`]).
+    deferred_met: bool,
 }
 
 /// `ALIGN_LEFT` / `ALIGN_TOP`, `ALIGN_CENTER`, `ALIGN_RIGHT` /
@@ -266,6 +270,7 @@ impl ImageComponent {
             ext: None,
             bato: None,
             deferral: Deferral::No,
+            deferred_met: false,
         };
         c.update_colors();
         c
@@ -390,7 +395,33 @@ impl ImageComponent {
     /// The deferred image is loaded: from now on, as ES's.
     fn end_deferral(&mut self, texture: &TextureResource) {
         self.deferral = Deferral::No;
+        self.deferred_met = false;
         texture.end_deferral();
+    }
+
+    /// Not in ES: whether the deferred image, drawn under `parent_trans`,
+    /// can show in this frame (see `renderer::may_show`): its area once
+    /// laid out, or before, the area its target size gives (its size is at
+    /// most that), unbounded along an axis the target size leaves free.
+    fn deferred_may_show(&mut self, parent_trans: &Transform) -> bool {
+        /// Far enough on any screen.
+        const FREE: f32 = 1.0e7;
+        let size = self.base.size();
+        let (lo, hi) = if size.x > 0.0 && size.y > 0.0 {
+            (Vec2::ZERO, size)
+        } else {
+            let (t, o) = (self.target_size, self.base.origin);
+            let axis = |t: f32, o: f32| {
+                if t > 0.0 {
+                    (-o * t, (1.0 - o) * t)
+                } else {
+                    (-FREE, FREE)
+                }
+            };
+            let ((x0, x1), (y0, y1)) = (axis(t.x, o.x), axis(t.y, o.y));
+            (Vec2::new(x0, y0), Vec2::new(x1, y1))
+        };
+        renderer::may_show(&(*parent_trans * self.get_transform()), lo, hi)
     }
 
     /// `getTextureSize`: the size of the current texture, or (0, 0) if none
@@ -778,11 +809,13 @@ impl ImageComponent {
 
         if deferred {
             self.deferral = match &self.texture {
-                // (a texture shared with an image that loaded it)
                 Some(texture) if !texture.update_texture_size() => {
                     Deferral::Unread { queued: false }
                 }
-                _ => Deferral::No,
+                // (none, or a texture shared with an image that loaded
+                // it: the next file set before the first draw is deferred
+                // too)
+                _ => Deferral::Wanted,
             };
         }
 
@@ -1318,6 +1351,19 @@ impl ImageComponent {
 thread_local! {
     /// The `static int skipCount` of `ImageComponent::render`.
     static SKIP_COUNT: Cell<i32> = const { Cell::new(0) };
+    /// Not in ES: see [`set_deferred_loads_wait`].
+    static DEFERRED_WAIT: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Not in ES (the views' assets loaded visible first, owner's decisions of
+/// 2026-12-14 and 2026-12-15): while set, a deferred image not loaded yet
+/// is not drawn but left to the loader thread (it shows once loaded):
+/// the view controller sets it while a view transition moves the camera,
+/// after its first frame, so that a move never waits for a file. At rest,
+/// what shows is loaded before it is drawn. Returns the value before.
+#[must_use]
+pub fn set_deferred_loads_wait(on: bool) -> bool {
+    DEFERRED_WAIT.replace(on)
 }
 
 impl GuiComponent for ImageComponent {
@@ -1368,6 +1414,13 @@ impl GuiComponent for ImageComponent {
         // Batocera: "Required when preloading"
         self.watch_loading();
 
+        // Not in ES: a deferred image a frame met without drawing it loads
+        // on the loader thread, one step per update (see
+        // `advance_deferred`); nothing once loaded
+        if self.deferred_met && self.is_deferred() {
+            self.advance_deferred();
+        }
+
         // (frame elision: the frame where the image appears; one that is
         // not drawn starts no load and shows nothing, so it asks for
         // nothing until it is shown: a theme's hidden image would keep
@@ -1405,8 +1458,28 @@ impl GuiComponent for ImageComponent {
         if !self.is_visible() {
             return;
         }
-        // (a deferred image is drawn as ES draws it: loaded first)
-        self.load_deferred_now();
+        // Not in ES: a deferred image is drawn as ES draws it, loaded
+        // first; one that cannot show (off the screen), or any while its
+        // view moves, is left to the loader thread (see `update`)
+        if self.is_deferred() {
+            if DEFERRED_WAIT.get() || !self.deferred_may_show(parent_trans) {
+                self.deferred_met = true;
+                return;
+            }
+            self.load_deferred_now();
+        }
+        // (its first draw: the next file set is loaded at once, as ES's)
+        if self.deferral == Deferral::Wanted {
+            self.deferral = Deferral::No;
+        }
+        // Not in ES: a texture the return from a game left for later is
+        // loaded when it can show (at its bind), else left to the loader
+        // thread, as a deferred image (see `TextureResource::reload`)
+        if self.texture.as_ref().is_some_and(|t| t.is_reload_pending())
+            && (DEFERRED_WAIT.get() || !self.deferred_may_show(parent_trans))
+        {
+            return;
+        }
         // Batocera: "Required when hosted in a grid/list"
         self.watch_loading();
         // (before the transform, which depends on the size)
@@ -2892,6 +2965,75 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The game list views' images (owner's decision of 2026-12-15): a
+    /// deferred image off the screen, or met while the views move, is not
+    /// drawn and reads nothing; its updates then load it on the loader
+    /// thread, and it is drawn as the image loaded at once. One whose
+    /// first draw found no file defers the next file set until drawn.
+    #[test]
+    fn deferred_images_off_the_screen_or_moving_load_in_the_background() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(W, H);
+        settings::set_bool("AsyncImages", false);
+        let dir = tempfile::tempdir().unwrap();
+        let png = detailed_png(dir.path(), "met.png", 64, 48);
+        let size = Vec2::new(200.0, 50.0);
+        let make = |deferred: bool| {
+            let mut img = ImageComponent::new();
+            if deferred {
+                img.set_deferred();
+            }
+            img.set_origin(0.5, 0.5);
+            img.set_position(640.3, 360.6, 0.0);
+            img.set_max_size_v(size);
+            img.set_image(&png, false);
+            img
+        };
+        let mut at_once = make(false);
+        let expected = rasterize(&rec, &mut at_once, &Transform::IDENTITY);
+        drop(at_once);
+
+        let below = Transform::from_translation(Vec3::new(0.0, 1000.0, 0.0));
+        for moving in [false, true] {
+            let mut img = make(true);
+            let texture = img.get_texture().unwrap();
+            let blank = if moving {
+                let wait = set_deferred_loads_wait(true);
+                let frame = rasterize(&rec, &mut img, &Transform::IDENTITY);
+                let _ = set_deferred_loads_wait(wait);
+                frame
+            } else {
+                rasterize(&rec, &mut img, &below)
+            };
+            assert!(img.is_deferred(), "{moving}");
+            assert!(texture.is_load_pending(), "read: {moving}");
+            assert!(blank.iter().all(|&p| p == blank[0]), "drawn: {moving}");
+            let start = Instant::now();
+            while img.is_deferred() && start.elapsed() < std::time::Duration::from_mins(1) {
+                img.update(16);
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            assert!(!img.is_deferred(), "{moving}");
+            let same = rasterize(&rec, &mut img, &Transform::IDENTITY) == expected;
+            assert!(same, "{moving}");
+        }
+
+        // nothing set before its first draw: the next file is deferred too
+        let mut img = ImageComponent::new();
+        img.set_deferred();
+        img.set_image("", false);
+        img.set_max_size_v(size);
+        img.set_image(&png, false);
+        assert!(img.is_deferred());
+        rasterize(&rec, &mut img, &Transform::IDENTITY);
+        assert!(!img.is_deferred());
+        // drawn: the next one is loaded at once, as ES's
+        let other = detailed_png(dir.path(), "next.png", 32, 32);
+        img.set_image(&other, false);
+        assert!(!img.is_deferred());
+        assert!(!img.get_texture().unwrap().is_load_pending());
     }
 
     /// Batocera's `ensureTexture` (the system view's neighbours): an image

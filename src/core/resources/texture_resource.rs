@@ -43,6 +43,10 @@ thread_local! {
     /// links) or not: one entry per folder named before a `..` in a
     /// texture path (a theme's system folders).
     static REAL_FOLDERS: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
+    /// Not in ES (owner's decision of 2026-12-15): the textures the last
+    /// `reloadAll` (the return from a game) left for later, to queue on
+    /// the loader thread after the next frame ([`queue_reloads`]).
+    static RELOADS: RefCell<Vec<TextureKey>> = const { RefCell::new(Vec::new()) };
 }
 
 static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
@@ -190,6 +194,11 @@ pub struct TextureResource {
     /// A deferred texture taken out of the loader thread's queue by
     /// `unload` (a game launched): its image queues it again.
     unqueued: Cell<bool>,
+    /// Not in ES (owner's decision of 2026-12-15): a texture holding its
+    /// own data that `reload` (the return from a game) did not load: it
+    /// is loaded when it is first bound, or before by the loader thread
+    /// (see [`queue_reloads`]).
+    reload_pending: Cell<bool>,
 }
 
 impl TextureResource {
@@ -265,6 +274,7 @@ impl TextureResource {
             scalable: path.ends_with(".svg"),
             deferred: Cell::new(load == Load::Deferred && !path.is_empty()),
             unqueued: Cell::new(false),
+            reload_pending: Cell::new(false),
         });
         if own {
             ALL_TEXTURES.with(|all| all.borrow_mut().insert(key, Rc::downgrade(&tex)));
@@ -367,6 +377,11 @@ impl TextureResource {
     /// `bind`: binds the texture (or the blank texture while it loads).
     pub fn bind(&self) -> bool {
         if let Some(data) = &self.texture_data {
+            // Not in ES: a texture the return from a game left for later
+            // is loaded before it is drawn (as ES's `reload` had loaded it)
+            if self.reload_pending.get() {
+                self.finish_reload(data);
+            }
             data.upload_and_bind();
             true
         } else {
@@ -827,6 +842,40 @@ impl TextureResource {
         self.unqueued.take()
     }
 
+    /// Not in ES (owner's decision of 2026-12-15): a texture the return
+    /// from a game left for later ([`IReloadable::reload`]) is loaded at
+    /// once (blocking), unless the loader thread already did.
+    fn finish_reload(&self, data: &TextureData) {
+        self.reload_pending.set(false);
+        if data.load_status() == LoadStatus::Loading {
+            // (not decoded again by the loader thread)
+            with_manager(|m| m.unqueue(data));
+            data.load();
+        }
+    }
+
+    /// Not in ES: whether the return from a game left the texture for
+    /// later and it is not loaded yet (see [`IReloadable::reload`]).
+    #[must_use]
+    pub fn is_reload_pending(&self) -> bool {
+        self.reload_pending.get()
+            && self
+                .texture_data
+                .as_ref()
+                .is_some_and(|d| d.load_status() == LoadStatus::Loading)
+    }
+
+    /// Not in ES: a texture the return from a game left for later goes to
+    /// the front of the loader thread's queue (its owner is about to draw
+    /// it: the system view's logos around the selected system).
+    pub fn hurry_reload(&self) {
+        if self.reload_pending.get()
+            && let Some(data) = &self.texture_data
+        {
+            with_manager(|m| m.queue(data));
+        }
+    }
+
     /// `getSourceImageSize`.
     pub fn get_source_image_size(&self) -> Vec2 {
         self.source_size.get()
@@ -1085,6 +1134,40 @@ fn configure(data: &TextureData, bound: Option<DrawBound>, tile: bool) {
     }
 }
 
+/// Not in ES (owner's decision of 2026-12-15): whether the last
+/// `reloadAll` (the return from a game) left textures for later that are
+/// not queued yet ([`queue_reloads`]). One borrow, no allocation.
+#[must_use]
+pub fn reloads_waiting() -> bool {
+    RELOADS.with(|r| !r.borrow().is_empty())
+}
+
+/// Not in ES (owner's decision of 2026-12-15, the return from a game drawn
+/// first): after the first frame since the return drew (and so loaded)
+/// the textures it shows, the others `reloadAll` left for later go to the
+/// loader thread's queue, the first left for later loaded last (the queue
+/// takes the newest request first); an owner may then put its own at the
+/// front ([`TextureResource::hurry_reload`]). The loader wakes the main
+/// loop after each, and stops with the last: nothing runs afterwards.
+pub fn queue_reloads() {
+    let keys = RELOADS.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    for key in &keys {
+        let tex = ALL_TEXTURES.with(|all| all.borrow().get(key).and_then(Weak::upgrade));
+        if let Some(tex) = tex {
+            tex.hurry_reload();
+        }
+    }
+    // (the list's buffer is kept for the next return)
+    RELOADS.with(|r| {
+        let mut r = r.borrow_mut();
+        if r.is_empty() {
+            let mut keys = keys;
+            keys.clear();
+            *r = keys;
+        }
+    });
+}
+
 /// `TextureResource::getTotalMemUsage`.
 pub fn get_total_mem_usage() -> usize {
     let mut total = 0;
@@ -1130,6 +1213,16 @@ impl IReloadable for TextureResource {
             self.unqueued.set(true);
         }
 
+        // Not in ES: nor one the last return from a game left for later;
+        // the next `reload` leaves it for later again
+        if self.reload_pending.get()
+            && let Some(data) = &data
+            && data.load_status() == LoadStatus::Loading
+        {
+            with_manager(|m| m.unqueue(data));
+            return true;
+        }
+
         if let Some(data) = data
             && data.load_status() == LoadStatus::Loaded
         {
@@ -1147,11 +1240,23 @@ impl IReloadable for TextureResource {
         // For dynamically loaded textures the texture manager will load them
         // on demand. For manually loaded textures we have to reload them here
         // (not those an image still defers: it loads them)
+        //
+        // Not in ES (owner's decision of 2026-12-15, the return from a game
+        // drawn first): a texture read from a file is not loaded here but
+        // when it is first bound (the view returned to draws its visible
+        // ones in its first frame, as ES's would), or before by the loader
+        // thread after that frame ([`queue_reloads`]). Its pixels are the
+        // same: its size and source size did not change.
         if let Some(data) = &self.texture_data
             && !self.deferred.get()
             && data.load_status() == LoadStatus::Loading
         {
-            data.load();
+            if data.shared().has_path() {
+                self.reload_pending.set(true);
+                RELOADS.with(|r| r.borrow_mut().push(self.key));
+            } else {
+                data.load();
+            }
         }
 
         // Uncomment this 2 lines in future release in order to reload texture
@@ -1487,6 +1592,77 @@ mod tests {
         data.release_ram();
         bind_when_loaded(&tex);
         assert_eq!(texels(&data.texture().unwrap()), original);
+    }
+
+    /// The return from a game (owner's decision of 2026-12-15): `reload`
+    /// leaves the textures holding their own data for later; one is
+    /// loaded when it is first bound, the others by the loader thread
+    /// once the first frame asks for it; the pixels are those loaded
+    /// before the game.
+    #[test]
+    fn owned_textures_reload_when_bound_or_in_the_background() {
+        let _lock = crate::core::test_lock::lock();
+        // (what an earlier test left)
+        queue_reloads();
+        let dir = tempfile::tempdir().unwrap();
+        let pngs: Vec<String> = (0..3)
+            .map(|i| {
+                let png = dir.path().join(format!("owned{i}.png"));
+                write_varied_png(&png);
+                png.to_str().unwrap().to_owned()
+            })
+            .collect();
+        let texs: Vec<_> = pngs
+            .iter()
+            .map(|p| TextureResource::get(p, false, false, false, true))
+            .collect();
+        let originals: Vec<_> = texs
+            .iter()
+            .map(|t| {
+                assert!(t.bind());
+                texels(&t.texture_data().unwrap().texture().unwrap())
+            })
+            .collect();
+        let status = |t: &TextureResource| t.texture_data().unwrap().load_status();
+
+        // Window::deinit and init: nothing read again yet
+        for t in &texs {
+            assert!(t.unload());
+            t.reload();
+            assert_eq!(status(t), LoadStatus::Loading);
+        }
+        assert!(reloads_waiting());
+
+        // the first frame draws the first: loaded at once
+        assert!(texs[0].bind());
+        assert_eq!(status(&texs[0]), LoadStatus::Loaded);
+        assert_eq!(
+            texels(&texs[0].texture_data().unwrap().texture().unwrap()),
+            originals[0]
+        );
+        assert_eq!(status(&texs[1]), LoadStatus::Loading);
+
+        // launched again before the others loaded: left for later again
+        assert!(texs[1].unload());
+        texs[1].reload();
+        assert_eq!(status(&texs[1]), LoadStatus::Loading);
+
+        // after the frame: the others load in the background
+        queue_reloads();
+        assert!(!reloads_waiting());
+        for (t, original) in texs.iter().zip(&originals).skip(1) {
+            assert!(
+                crate::test_support::wait_until(crate::test_support::WAIT, || {
+                    status(t) == LoadStatus::Loaded
+                }),
+                "not reloaded"
+            );
+            assert!(t.bind());
+            assert_eq!(
+                &texels(&t.texture_data().unwrap().texture().unwrap()),
+                original
+            );
+        }
     }
 
     #[test]

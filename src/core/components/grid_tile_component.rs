@@ -228,6 +228,12 @@ impl GridTileComponent {
         self.stop_video();
     }
 
+    /// Not in ES: the image reads its next files when first drawn, or
+    /// before on the loader thread (`ImageComponent::set_deferred`).
+    pub fn defer_image(&mut self) {
+        self.image.borrow_mut().set_deferred();
+    }
+
     /// `setImage(const std::string&)`.
     pub fn set_image(&mut self, path: &str) {
         // Batocera: the bundled default pictures are default images (its

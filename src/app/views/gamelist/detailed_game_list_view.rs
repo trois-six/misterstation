@@ -690,6 +690,13 @@ impl DetailedGameListView {
             batocera: BatoceraPanel::default(),
         };
         let size = v.basic.simple.base.size();
+        // Not in ES: the game's media loaded visible first (see
+        // `defers_images`)
+        if v.basic.simple.defer_images {
+            for image in [&v.thumbnail, &v.marquee, &v.image] {
+                image.borrow_mut().set_deferred();
+            }
+        }
 
         //mHeaderImage.setPosition(mSize.x() * 0.25f, 0);
 
@@ -1684,5 +1691,133 @@ mod tests {
         // a game hides it again
         v.set_cursor(&game, false);
         assert!(!grid.borrow().is_visible());
+    }
+
+    /// A system `nes` whose detailed view has a bitmap background, an
+    /// SVG logo, a bitmap image extra and `md_image` (the first game's
+    /// image a bitmap).
+    fn system_with_images(env: &Env) -> SystemDataRef {
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>6</formatVersion><view name=\"detailed\">\
+             <image name=\"background\"><path>./bg.png</path></image>\
+             <image name=\"logo\"><path>./logo.svg</path></image>\
+             <image name=\"bar\" extra=\"true\"><path>./bar.png</path>\
+             <pos>0 0.9</pos><size>1 0.1</size></image>\
+             <image name=\"md_image\"><pos>0.25 0.5</pos><maxSize>0.4 0.4</maxSize>\
+             <origin>0.5 0.5</origin></image>\
+             </view></theme>",
+        );
+        env.write(
+            "nes/logo.svg",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"90\" height=\"30\">\
+             <rect width=\"90\" height=\"30\" fill=\"red\"/></svg>",
+        );
+        env.write("nes/gamelist.xml", GAMELIST);
+        for (rel, w, h) in [("bg.png", 6u8, 4u8), ("bar.png", 3, 2), ("a.png", 5, 7)] {
+            image::RgbaImage::from_fn(w.into(), h.into(), |x, y| {
+                let (x, y) = (x.to_le_bytes()[0], y.to_le_bytes()[0]);
+                image::Rgba([x.wrapping_mul(40), y.wrapping_mul(50), 90, 255])
+            })
+            .save(format!("{}/nes/{rel}", env.roms))
+            .unwrap();
+        }
+        add_system(env, "nes", &["a.nes", "b.nes"])
+    }
+
+    /// `f` of each of the view's background, logo, `md_image` and image
+    /// extras.
+    fn with_images<R>(v: &DetailedGameListView, f: impl Fn(&ImageComponent) -> R) -> Vec<R> {
+        let mut images = vec![
+            gui_component::as_ref(&v.basic.simple.background),
+            gui_component::as_ref(&v.basic.simple.header_image),
+            gui_component::as_ref(&v.image),
+        ];
+        images.extend(v.basic.simple.theme_extras.iter().cloned());
+        images
+            .iter()
+            .map(|c| {
+                f(c.borrow()
+                    .as_any()
+                    .downcast_ref::<ImageComponent>()
+                    .unwrap())
+            })
+            .collect()
+    }
+
+    /// The view's images loaded visible first (owner's decision of
+    /// 2026-12-15): built unread; a frame at rest loads and draws what it
+    /// shows, as ES's; a frame where the view is off the screen reads
+    /// nothing, its updates then load them on the loader thread; once
+    /// loaded the view is the same.
+    #[test]
+    fn images_load_visible_first() {
+        let env = setup();
+        settings::set_bool("AsyncImages", false);
+        let s = system_with_images(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let deferred = |v: &DetailedGameListView| with_images(v, ImageComponent::is_deferred);
+        let sizes = |v: &DetailedGameListView| with_images(v, GuiComponent::get_size);
+        let pending = |v: &DetailedGameListView| {
+            with_images(v, |i| i.get_texture().is_some_and(|t| t.is_load_pending())).contains(&true)
+        };
+        let pixels = |v: &mut DetailedGameListView, trans: &Transform| {
+            v.render(trans);
+            crate::core::renderer::software::rasterize(
+                &crate::core::renderer::DisplayList::from_cmds(&env.rec.frame()),
+                1280,
+                720,
+            )
+        };
+        let wait = std::time::Duration::from_mins(1);
+
+        // a frame at rest: what shows is loaded first (two views built:
+        // the second shares the files' textures, unread)
+        let mut at_rest = view(&s);
+        let mut v = view(&s);
+        assert_eq!(deferred(&at_rest), [true; 4]);
+        assert_eq!(deferred(&v), [true; 4]);
+        assert!(
+            !with_images(&at_rest, |i| i.get_texture().unwrap().is_load_pending()).contains(&false)
+        );
+        pixels(&mut at_rest, &Transform::IDENTITY);
+        assert_eq!(deferred(&at_rest), [false; 4]);
+
+        // off the screen (a view sliding in): not drawn, then loaded by its
+        // updates
+        pixels(
+            &mut v,
+            &Transform::from_translation(Vec3::new(0.0, 720.0, 0.0)),
+        );
+        assert_eq!(deferred(&v), [true; 4]);
+        let start = std::time::Instant::now();
+        let mut updates = 0;
+        while deferred(&v).contains(&true) && start.elapsed() < wait {
+            v.update(16);
+            updates += 1;
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert_eq!(deferred(&v), [false; 4], "timed out");
+        assert_eq!(sizes(&v), sizes(&at_rest));
+        // (the view loaded at once, in the same state, both settled: ES's
+        // own loads of the SVG at its size and their fades done)
+        for _ in 0..updates {
+            at_rest.update(16);
+        }
+        let start = std::time::Instant::now();
+        while (pending(&at_rest) || pending(&v)) && start.elapsed() < wait {
+            pixels(&mut at_rest, &Transform::IDENTITY);
+            pixels(&mut v, &Transform::IDENTITY);
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        for _ in 0..30 {
+            at_rest.update(16);
+            v.update(16);
+            pixels(&mut at_rest, &Transform::IDENTITY);
+            pixels(&mut v, &Transform::IDENTITY);
+        }
+        let expected = pixels(&mut at_rest, &Transform::IDENTITY);
+        let same = pixels(&mut v, &Transform::IDENTITY) == expected;
+        assert!(same, "the view once loaded is the one loaded at once");
     }
 }
