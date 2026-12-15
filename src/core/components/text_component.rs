@@ -62,11 +62,20 @@ pub struct TextComponent {
     /// Batocera's text properties (`None` for RetroPie themes).
     bato: Option<Box<TextBatocera>>,
 
-    /// The layout waits for [`TextComponent::resume_layout`] (see
+    /// Whether the layout waits for [`TextComponent::resume_layout`] (see
     /// [`TextComponent::suspend_layout`]).
-    layout_suspended: bool,
-    /// A layout was asked for while suspended.
-    layout_pending: bool,
+    layout: Layout,
+}
+
+/// [`TextComponent`]'s layout state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Layout {
+    /// Laid out at every change (ES).
+    Immediate,
+    /// Suspended, nothing changed since.
+    Suspended,
+    /// Suspended, a layout asked for meanwhile.
+    Pending,
 }
 
 /// `MultiLineType`.
@@ -267,8 +276,7 @@ impl TextComponent {
             text_provider: None,
             ext: None,
             bato: None,
-            layout_suspended: false,
-            layout_pending: false,
+            layout: Layout::Immediate,
         }
     }
 
@@ -301,8 +309,7 @@ impl TextComponent {
             text_provider: None,
             ext: None,
             bato: None,
-            layout_suspended: false,
-            layout_pending: false,
+            layout: Layout::Immediate,
         };
         c.set_font(font.into());
         c.set_color(color);
@@ -406,22 +413,25 @@ impl TextComponent {
     /// depends only on the state it ends in, so laying it out once at the
     /// end gives the same text, size and cache. A render resumes it.
     pub fn suspend_layout(&mut self) {
-        self.layout_suspended = true;
+        if self.layout == Layout::Immediate {
+            self.layout = Layout::Suspended;
+        }
     }
 
     /// Ends [`TextComponent::suspend_layout`], laying the text out once if
     /// anything changed meanwhile.
     pub fn resume_layout(&mut self) {
-        self.layout_suspended = false;
-        if std::mem::take(&mut self.layout_pending) {
+        let pending = self.layout == Layout::Pending;
+        self.layout = Layout::Immediate;
+        if pending {
             self.on_text_changed();
         }
     }
 
     /// `onTextChanged` (protected virtual in ES).
     pub fn on_text_changed(&mut self) {
-        if self.layout_suspended {
-            self.layout_pending = true;
+        if self.layout != Layout::Immediate {
+            self.layout = Layout::Pending;
             self.text_cache = None;
             return;
         }
@@ -650,7 +660,7 @@ impl GuiComponent for TextComponent {
         if !self.is_visible() {
             return;
         }
-        if self.layout_suspended {
+        if self.layout != Layout::Immediate {
             self.resume_layout();
         }
         if self.ext.is_some() {
