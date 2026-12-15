@@ -1773,6 +1773,8 @@ fn toggle_game_in_collection_now(file: &FileDataRef) {
 
         source_system.on_meta_data_save_point();
         crate::app::gamelist::save_to_gamelist_recovery(&source);
+        // MiSTerStation: Main's favorites follow ES's flag
+        crate::app::mister::favorites::favorite_changed(&source);
 
         refresh_collection_systems(&source);
     }
@@ -1820,6 +1822,8 @@ fn toggle_game_in_collection_named_now(file: &FileDataRef, name: &str, favorites
 
         source_system.on_meta_data_save_point();
         crate::app::gamelist::save_to_gamelist_recovery(&source);
+        // MiSTerStation: Main's favorites follow ES's flag
+        crate::app::mister::favorites::favorite_changed(&source);
         let source_notified = refresh_collection_systems(&source);
 
         // the source system's view, if made. Not in Batocera

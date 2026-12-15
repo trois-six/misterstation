@@ -1828,6 +1828,8 @@ impl SystemData {
                 window::render_loading_screen(&text, percent, 255);
             }
 
+            // MiSTerStation: Main's favorites (`mister::favorites`)
+            crate::app::mister::favorites::apply_main_favorites(&system_vector());
             Self::create_grouped_systems(&systems);
 
             collection_system_manager::update_systems_list();
@@ -1840,6 +1842,8 @@ impl SystemData {
                 window::render_loading_screen(&text, percent, 255);
             }
 
+            // MiSTerStation: Main's favorites (`mister::favorites`)
+            crate::app::mister::favorites::apply_main_favorites(&system_vector());
             Self::create_grouped_systems(&systems);
 
             collection_system_manager::load_collection_systems(false);

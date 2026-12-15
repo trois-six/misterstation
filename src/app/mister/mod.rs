@@ -15,7 +15,8 @@
 //! * [`mgl`]: MGL documents as Main parses them.
 //! * [`cores`]: installed cores, date-suffixed `.rbf` lookup;
 //!   [`core_browser`]: Main's Cores menu (the installed cores, MGL files,
-//!   `_@Favorites`) listed as systems.
+//!   `_@Favorites`) listed as systems; [`favorites`]: Main's `_@Favorites`
+//!   shared with ES's favorite flag.
 //! * [`game_drives`]: a system's games folders on the merged USB drives
 //!   and network shares (Batocera's merged drives), [`fs_probe`]: the
 //!   drives' file systems and ids, [`mounts`]: the mount table.
@@ -38,6 +39,7 @@ pub mod command;
 pub mod compositor;
 pub mod core_browser;
 pub mod cores;
+pub mod favorites;
 pub mod fb_pages;
 pub mod framebuffer;
 pub mod fs_probe;

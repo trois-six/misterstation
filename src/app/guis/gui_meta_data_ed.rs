@@ -300,6 +300,7 @@ impl Inner {
             .remove_from_index(&self.scraper_params.game);
 
         let old_genre = self.meta_data.metadata.borrow().get("genre").to_owned();
+        let old_favorite = self.favorite();
         let mut genres_edited = false;
 
         // there may be less editfields than metadata entries as
@@ -376,6 +377,16 @@ impl Inner {
 
         self.scraper_params.system.on_meta_data_save_point();
         crate::app::gamelist::save_to_gamelist_recovery(&self.scraper_params.game);
+
+        // MiSTerStation: Main's favorites follow ES's flag
+        if self.favorite() != old_favorite {
+            crate::app::mister::favorites::favorite_changed(&self.scraper_params.game);
+        }
+    }
+
+    /// Whether the edited file is a favorite.
+    fn favorite(&self) -> bool {
+        self.meta_data.metadata.borrow().get_opt("favorite") == Some("true")
     }
 
     /// `fetch`.
