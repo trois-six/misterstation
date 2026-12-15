@@ -61,6 +61,12 @@ pub struct TextComponent {
     ext: Option<Box<ThemeExt>>,
     /// Batocera's text properties (`None` for RetroPie themes).
     bato: Option<Box<TextBatocera>>,
+
+    /// The layout waits for [`TextComponent::resume_layout`] (see
+    /// [`TextComponent::suspend_layout`]).
+    layout_suspended: bool,
+    /// A layout was asked for while suspended.
+    layout_pending: bool,
 }
 
 /// `MultiLineType`.
@@ -261,6 +267,8 @@ impl TextComponent {
             text_provider: None,
             ext: None,
             bato: None,
+            layout_suspended: false,
+            layout_pending: false,
         }
     }
 
@@ -293,6 +301,8 @@ impl TextComponent {
             text_provider: None,
             ext: None,
             bato: None,
+            layout_suspended: false,
+            layout_pending: false,
         };
         c.set_font(font.into());
         c.set_color(color);
@@ -388,8 +398,33 @@ impl TextComponent {
         text
     }
 
+    /// Defers the layout ([`TextComponent::on_text_changed`]) until
+    /// [`TextComponent::resume_layout`], for a long text set before its
+    /// theme: the game lists' description is given its text when the view
+    /// is made, then its size, alignment, line spacing and font by the
+    /// theme, each of which laid the whole text out again. The layout
+    /// depends only on the state it ends in, so laying it out once at the
+    /// end gives the same text, size and cache. A render resumes it.
+    pub fn suspend_layout(&mut self) {
+        self.layout_suspended = true;
+    }
+
+    /// Ends [`TextComponent::suspend_layout`], laying the text out once if
+    /// anything changed meanwhile.
+    pub fn resume_layout(&mut self) {
+        self.layout_suspended = false;
+        if std::mem::take(&mut self.layout_pending) {
+            self.on_text_changed();
+        }
+    }
+
     /// `onTextChanged` (protected virtual in ES).
     pub fn on_text_changed(&mut self) {
+        if self.layout_suspended {
+            self.layout_pending = true;
+            self.text_cache = None;
+            return;
+        }
         if let Some(provider) = &self.text_provider {
             self.text = provider();
         }
@@ -614,6 +649,9 @@ impl GuiComponent for TextComponent {
     fn render(&mut self, parent_trans: &Transform) {
         if !self.is_visible() {
             return;
+        }
+        if self.layout_suspended {
+            self.resume_layout();
         }
         if self.ext.is_some() {
             self.render_batocera(parent_trans);
@@ -1818,6 +1856,43 @@ mod tests {
         assert!(e.text_cache().is_none());
         e.set_value("x");
         assert!(e.text_cache().is_some());
+    }
+
+    /// A layout suspended over the description's sequence (its text, then
+    /// the theme's size, alignment, line spacing and font) ends in the
+    /// size and cache of laying out after every step, laid out once.
+    #[test]
+    fn suspended_layout_ends_as_the_step_by_step_one() {
+        let _lock = crate::core::test_lock::lock();
+        let long = "one two three four five six seven eight nine ten\n\neleven twelve";
+        let small = Font::get(20, FONT_PATH_REGULAR);
+        let steps = |t: &mut TextComponent| {
+            t.set_text(long);
+            t.set_size(180.0, 0.0);
+            t.set_horizontal_alignment(Alignment::Center);
+            t.set_line_spacing(1.2);
+            t.set_font(Some(small.clone()));
+        };
+        let mut each = text("");
+        each.set_size(300.0, 0.0);
+        steps(&mut each);
+
+        let mut once = text("");
+        once.set_size(300.0, 0.0);
+        once.suspend_layout();
+        steps(&mut once);
+        assert!(once.text_cache().is_none());
+        assert_eq!(once.get_size(), Vec2::new(180.0, 0.0));
+        once.resume_layout();
+
+        assert_eq!(once.get_size(), each.get_size());
+        assert_eq!(
+            once.text_cache().unwrap().metrics.size,
+            each.text_cache().unwrap().metrics.size
+        );
+        // nothing pending: resuming again lays nothing out
+        once.resume_layout();
+        assert!(once.text_cache().is_some());
     }
 
     #[test]

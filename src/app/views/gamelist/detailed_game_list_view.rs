@@ -201,6 +201,9 @@ impl MetaDataPanel {
             let mut d = self.description.borrow_mut();
             d.set_font(Some(small_font()));
             d.set_size(self.desc_container.borrow().get_size().x, 0.0);
+            // laid out once, when the theme is applied (`apply_theme`), not
+            // also when the first updateInfoPanel gives it its text
+            d.suspend_layout();
         }
         self.desc_container
             .borrow_mut()
@@ -361,6 +364,9 @@ impl MetaDataPanel {
         );
         let box_size = self.desc_container.borrow().get_size();
         let mut d = self.description.borrow_mut();
+        // the description's size, theme and Batocera's one-line box laid
+        // out once, at the end
+        d.suspend_layout();
         if self.desc_one_line.replace(false) {
             d.set_multi_line(MultiLine::Auto);
             d.set_auto_scroll(AutoScroll::None);
@@ -387,6 +393,7 @@ impl MetaDataPanel {
                 self.desc_one_line.set(true);
             }
         }
+        d.resume_layout();
     }
 
     /// The metadata part of `updateInfoPanel()` for a selected file.
