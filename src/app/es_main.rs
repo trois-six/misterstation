@@ -1375,6 +1375,9 @@ pub fn main_loop(h: &mut dyn MainLoopHooks) {
         let ps_standby = h.ps_state() && h.ticks() - ps_time > h.ps_mode();
 
         let first = if ps_standby {
+            // MiSTerStation: the screen rests (the power saver waits for an
+            // event): the library index may be built meanwhile
+            crate::app::library_index::ui_rests();
             let timeout = h.ps_timeout();
             h.wait_event_timeout(timeout)
         } else {
@@ -1429,8 +1432,6 @@ pub fn main_loop(h: &mut dyn MainLoopHooks) {
         }
 
         let swap = h.frame(delta_time);
-        // MiSTerStation: the library index is built once the screen rests
-        crate::app::library_index::ui_idle(swap == Swap::Unchanged);
         if running {
             input_wake = pace(h, swap, cur_time, input_wake);
         }
@@ -1687,6 +1688,9 @@ impl MainLoopHooks for EsLoop {
         }
         if !frame_elision::should_render(now) {
             es_log::flush();
+            // MiSTerStation: the library index is built once the screen
+            // rests
+            crate::app::library_index::ui_idle(true);
             return Swap::Unchanged;
         }
         #[cfg(feature = "perf-stats")]
@@ -1696,6 +1700,8 @@ impl MainLoopHooks for EsLoop {
         crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Render);
         let swap = renderer::swap_buffers();
         frame_elision::rendered(now, swap != Swap::Unchanged);
+        // (a frame drawn that changed nothing on the display rests too)
+        crate::app::library_index::ui_idle(swap == Swap::Unchanged);
         // MiSTerStation: a frame drawn that changed nothing (an animation
         // between two of its steps) ends on the display's next refresh
         // when the display paces its frames on them (MiSTer's menu core),

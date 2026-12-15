@@ -880,9 +880,11 @@ fn note_pending(b: &Builder) {
     );
 }
 
-/// The main loop's frame: `unchanged` when it left the screen as it was.
-/// After [`IDLE_FRAMES_BEFORE_BUILD`] such frames in a row, the builder
-/// starts if it has work. One atomic load when it has none.
+/// The main loop's frame: `unchanged` when it left the display as it was
+/// (not drawn, or drawn without a change: the screen rests, whatever
+/// redraws a still part of it now and then). After
+/// [`IDLE_FRAMES_BEFORE_BUILD`] such frames in a row, the builder starts
+/// if it has work. One atomic load when it has none.
 pub fn ui_idle(unchanged: bool) {
     if !PENDING.load(Ordering::Relaxed) {
         return;
@@ -898,6 +900,16 @@ pub fn ui_idle(unchanged: bool) {
     }
     IDLE_FRAMES.with(|f| f.set(0));
     spawn_if_needed(&mut lock(&BUILDER));
+}
+
+/// The main loop waits for an event because the screen rests (the power
+/// saver's standby, where frames stop and [`ui_idle`] is not called): the
+/// builder starts if it has work. One atomic load when it has none.
+pub fn ui_rests() {
+    if PENDING.load(Ordering::Relaxed) {
+        IDLE_FRAMES.with(|f| f.set(0));
+        spawn_if_needed(&mut lock(&BUILDER));
+    }
 }
 
 /// Starts the builder thread when there is work and none runs (never in
