@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "Start-up time and memory with a large library on the DE10-Nano"
-description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes, the ranked levers and those applied afterwards, measured."
+description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes, the ranked levers, those applied afterwards and the owner's decisions of 2026-12-14 (Batocera's loader pool, the system view's assets loaded visible first), measured."
 tags: [research, performance, startup, memory, gamelist, mister, de10-nano, exfat]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:22:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:30:00Z }
 sources:
   - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (loadConfig, populateFolder, ThreadedLoading only above two cores)" }
   - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist: a stat per entry unless ParseGamelistOnly)" }
@@ -72,6 +72,16 @@ sources:
   once (0.13 s of the loader's CPU on the board's library); the second
   core for the system loading (0.25-0.5 s with 12,600 scraped games)
   measured and left to the owner's decision.
+* **The owner's decisions of 2026-12-14** ("Owner's decisions of
+  2026-12-14"): Batocera's loader pool (four workers) and the system
+  view's assets loaded visible first, the others in the background. With
+  12,600 scraped games over ten systems the system view is usable
+  **0.6 s sooner warm (2.62 -> 2.02 s) and 0.9 s sooner cold (4.07 ->
+  3.18 s)**, the first frame unchanged, 0.8 MB more RSS; the board's
+  real library (94 systems) 0.4 s sooner warm (1.83 -> 1.46 s) and
+  0.5 s cold (3.29 -> 2.82 s). The first scrolls keep their frame times
+  (the longest frame 170-200 ms as before, a few frames 20-30 ms
+  longer while the background loads).
 
 ## Method
 
@@ -552,10 +562,150 @@ none of a million made-up names taken for listed on a PC).
 | lever | state | gain measured on the board |
 |---|---|---|
 | 1, the screen hand-over | applied | first frame about 0.1 s sooner warm, 0.2 s cold; the return from a core 0.23 s sooner |
-| 2, the gamelists | measured: Batocera's pool size awaits the owner's decision; the parse itself has no single hot spot | 0.25-0.5 s with 12,600 scraped games (two or four workers) |
-| 3, the system view and the collections | profiled (the logos 265 ms, the collections 130 ms), not changed | none |
+| 2, the gamelists | Batocera's pool size applied (owner's decision of 2026-12-14, see below); the parse itself has no single hot spot | 0.25-0.5 s with 12,600 scraped games (two or four workers) |
+| 3, the system view and the collections | the logos and extras loaded visible first (owner's decision of 2026-12-14, see below); the collections not changed | with the pool: usable 0.6 s sooner warm, 0.9 s cold (12,600 scraped games) |
 | 4, the cold start | read-ahead tried, no gain, dropped | none |
 | 5, the arcade databases | applied (known-ids filters) | each database read once: 0.13 s of the loader's CPU, 3.6 MB of reads, ready 0.14 s sooner warm on the board's library |
+
+## Owner's decisions of 2026-12-14
+
+After the levers above, the owner decided:
+
+1. the systems load on Batocera's pool (two workers per core), which
+   replaces the decision of 2026-11-29 against a second loader;
+2. the theme assets of the views load visible first: "load the visible
+   asset(s) first (not only the logos) and load the others in the
+   background, so that when the carousel moves the others are already
+   loaded; if the user moves the carousel quickly and not everything is
+   loaded yet, first load the assets needed for the view where the user
+   is".
+
+### Batocera's pool
+
+Batocera's `ThreadPool(poolName, threadByCore = 2)` starts
+`hardware_concurrency() * threadByCore` workers (`-threadByCore` when
+negative); `loadConfig` creates `ThreadPool("loadConfig")` with the
+default, one item per system plus `loadCollectionSystems`[^bato-pool].
+Its view controller's theme reload uses the same default. Here:
+`ThreadPool::with_threads_by_core(2)` for the system loader, four workers
+on the DE10-Nano (the collection systems stay on the main thread: they
+are `Rc`-based). See the [app data notes](../porting/app-data.md),
+"Threaded loading".
+
+The result does not depend on the number of workers: the systems keep
+their file order, each is built from its own files, and the log is
+written as if they were loaded one after the other (each worker holds
+back its system's lines, written in file order as soon as the systems
+before are done; a database read once for every system, the arcade
+names or `es_features.cfg`, logs its reading at the first request in
+that order). A test loads one library (twelve systems with gamelists, a
+broken gamelist, an empty system, two arcade systems) with one, four
+and eight workers and compares the systems, every game's metadata and the
+log.
+
+### The system view's assets
+
+Where the cost is, from the profile above: building the system view
+takes 317-387 ms with twelve carousel entries, the logos 265 ms of it
+(each SVG parsed twice and rasterized: 10-27 ms, carbon's favorites
+logo 81 ms), the entries' extras 50 ms (an SVG each, parsed). The
+game list views are built when first opened (Batocera's `PreloadUI` is
+off) and the fonts are shared: neither is in the start-up. Batocera's own
+system view does this asynchronously: `SystemView::populate` pauses
+`TextureLoader`, makes every logo an asynchronous dynamic texture and
+queues it (`ensureTexture`), and `preloadExtraNeighbours` queues the
+logos and extras of the two systems on each side of the cursor: its
+first frame shows logos as they arrive.
+
+What is done here (the [views notes](../porting/app-views.md), "Assets
+loaded visible first", and the [resources notes](../porting/core-resources.md),
+"Deferred images"):
+
+* the logos and (in ES's view) the image extras are built with their
+  files unread (`ImageComponent::set_deferred`);
+* the first frame loads what it draws before drawing it, as ES loads it
+  (the logos that can show inside the carousel, the extras ES draws): it
+  is ES's first frame, pixel for pixel;
+* after the first frame, the others go to ES's `TextureLoader` thread,
+  nearest first; each update lays out what the loader read and queues
+  the raster; the loading ends with the last asset (nothing runs after
+  it, the loader thread waits as before);
+* a cursor move puts the target's assets at the front of the queue;
+  while the carousel moves, an asset not loaded yet is not drawn (it
+  shows once loaded); at rest it is loaded before it is drawn.
+
+Not changed: the game list views (built on first open), the fonts, the
+sounds.
+
+### Measured
+
+Same board, menu core `misterstation-menu-ng-fix1.rbf`, carbon, 1920x1080
+and launcher as above; a scratch home with the board's `es_input.cfg`.
+Builds: main at `c35cd2b8` (*before*) and the two decisions (*after*),
+DE10-Nano release builds with `perf-stats`. Five interleaved rounds (the
+board's real library: three), in each, per case, cold after a cache drop,
+an unmeasured warm start, then a warm start; medians, the range in
+parentheses, seconds from the launcher. In each measured start, 0.3 s
+after the ready flag, Right is held for 1 s (the carousel scrolls), then
+tapped four times 0.25 s apart: "hold" and "taps" are the intervals
+between presented frames from the later of the key and the first frame
+of the system view, to 0.6 s after the key.
+
+| case | before | after |
+|---|---|---|
+| `lib10g` warm: first frame | 0.81 (0.76-1.01) | 0.84 (0.82-0.99) |
+| `lib10g` warm: ready | 2.47 (2.41-2.76) | 1.79 (1.73-1.90) |
+| `lib10g` warm: usable | 2.62 (2.55-2.88) | 2.02 (1.92-2.18) |
+| `lib10g` cold: first frame | 1.42 (1.41-1.47) | 1.36 (1.31-1.40) |
+| `lib10g` cold: ready | 3.89 (3.87-3.91) | 2.93 (2.86-2.96) |
+| `lib10g` cold: usable | 4.07 (4.05-4.09) | 3.18 (3.10-3.24) |
+| one game, warm: usable | 1.21 (1.17-1.26) | 1.21 (1.19-1.35) |
+| one game, cold: usable | 2.06 (2.01-2.10) | 2.04 (2.00-2.07) |
+| board's real library, warm: ready | 1.67 (1.64-1.68) | 1.26 (1.21-1.29) |
+| board's real library, warm: usable | 1.83 (1.78-1.84) | 1.46 (1.45-1.54) |
+| board's real library, cold: ready | 3.13 (3.12-3.13) | 2.57 (2.55-2.65) |
+| board's real library, cold: usable | 3.29 (3.28-3.37) | 2.82 (2.78-2.96) |
+| board's real library, warm / cold: hold, longest frame (ms) | 168 / 169 | 170 / 168 |
+| board's real library, warm: hold, 95th percentile (ms) | 151 (138-167) | 168 (166-185) |
+| `lib10g` warm: hold, longest frame (ms) | 169 (139-201) | 198 (171-219) |
+| `lib10g` warm: hold, 95th percentile (ms) | 147 (137-150) | 174 (164-199) |
+| `lib10g` cold: hold, longest frame (ms) | 176 (152-203) | 170 (167-188) |
+| `lib10g` cold: hold, 95th percentile (ms) | 150 (135-166) | 165 (158-169) |
+| `lib10g` warm: taps, longest frame (ms) | 166 (148-174) | 155 (150-173) |
+| `lib10g` cold: taps, longest frame (ms) | 171 (158-182) | 158 (149-167) |
+| one game, warm / cold: hold, longest frame (ms) | 140 / 139 | 133 / 131 |
+| `lib10g` warm: VmRSS / VmHWM (MB, idle after the scrolls) | 52.3 / 52.8 | 53.1 / 53.6 |
+| one game, warm: VmRSS / VmHWM (MB) | 30.3 / 30.6 | 30.7 / 30.8 |
+
+* The ready flag moves by the loader's pool and the system view's
+  build; the first frame of the system view takes longer (0.23-0.3 s
+  after the flag instead of 0.15-0.2: the logos it shows are loaded in
+  it), the view is usable 0.6 s sooner warm, 0.9 s cold. With one game
+  (one system and the automatic collections) there is little to defer.
+* The scrolls: frames at 1080p take 100-170 ms on the board before and
+  after; while the background loads (the first second), frames are
+  20-30 ms longer at the 95th percentile (the loader thread on the
+  second core, which the rasterizer shares), the longest frames as
+  before.
+* A first version loaded a deferred asset in the frame that met it, also
+  while the carousel moved: the first scroll then had frames of
+  0.2-0.45 s (its longest frame 234 ms cold, 200 warm, against 188 and
+  170; one 395 ms frame), hence the rule that a moving carousel does not
+  wait for a file.
+* Memory: 0.4-0.8 MB more RSS (the pool's workers, their allocator
+  arenas); the textures are the same once loaded, bounded by `MaxVRAM`
+  as before.
+
+### What the owner may decide
+
+* While the carousel moves during the first second after start, a logo
+  or extra not loaded yet is not drawn and appears when the loader has
+  it (as Batocera does for all logos); at rest the view is always ES's.
+  The alternative, loading it in the frame (ES's pixels at every frame),
+  made the frames of the first scroll up to 0.45 s.
+* The game list views' assets (built when a list is first opened) and the
+  return from a core (every logo reloaded at once, as ES does) are not
+  deferred.
 
 ## Notes
 
