@@ -2877,3 +2877,6 @@ fn archives_of_a_shared_folder_are_listed_by_one_system() {
     assert!(systems[2].archive_skip_roots.is_empty());
     assert!(systems[3].archive_skip_roots.is_empty());
 }
+
+/// The library index against the scan.
+mod index;

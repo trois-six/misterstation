@@ -89,6 +89,20 @@ fn normalize(path: &str) -> String {
     }
 }
 
+/// `std::fs::read`, the file recorded for the library index (its
+/// metadata taken on the open file, before reading it).
+fn read_recorded(path: &str) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+
+    let mut file = std::fs::File::open(path).inspect_err(|_| {
+        crate::core::utils::input_deps::note_file(path, None);
+    })?;
+    crate::core::utils::input_deps::note_file(path, file.metadata().ok().as_ref());
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 /// `FileData::getContentFiles` for a sheet: the files it refers to, sorted
 /// (an `std::set`).
 ///
@@ -108,7 +122,7 @@ pub fn get_content_files(path: &str) -> Vec<String> {
     let ext = file_system_util::get_extension(path).to_ascii_lowercase();
 
     let read_lines = || -> Vec<String> {
-        std::fs::read(path)
+        read_recorded(path)
             .map(|b| {
                 String::from_utf8_lossy(&b)
                     .split('\n')

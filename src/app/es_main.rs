@@ -2289,6 +2289,9 @@ pub fn run(argv: &[String]) -> i32 {
 
     mame_names::deinit();
     collection_system_manager::deinit();
+    // MiSTerStation: no library index build starts while the program ends
+    // (the systems saved now are indexed after the next start)
+    crate::app::library_index::pause();
     gamelist::wait_for_gamelist_writes();
     SystemData::delete_systems();
     // ES's pending futures also block at exit: "on exit" saves queued by

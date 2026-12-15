@@ -570,6 +570,44 @@ impl FileData {
         self.listed.get()
     }
 
+    /// MiSTerStation (library index): a file of a system's tree as the
+    /// system's folder scan and gamelist left it (its metadata, changed
+    /// flag included, and whether the scan listed it), rebuilt from the
+    /// index; its arcade flags are looked up on first use, as after a scan.
+    pub(crate) fn from_index(
+        r#type: FileType,
+        path: &str,
+        env_data: &Rc<SystemEnvironmentData>,
+        system: &SystemDataRef,
+        metadata: MetaDataList,
+        listed: bool,
+    ) -> FileDataRef {
+        Rc::new(Self {
+            r#type,
+            path: Rc::from(path),
+            env_data: env_data.clone(),
+            system: Rc::downgrade(system),
+            parent: RefCell::new(Weak::new()),
+            folder: (r#type == FileType::Folder).then(Box::default),
+            collection: None,
+            metadata: ChangeCell::new(metadata),
+            arcade_flags: Cell::new(0),
+            listed: Cell::new(listed),
+        })
+    }
+
+    /// MiSTerStation (library index): drops the children of a folder being
+    /// rebuilt from a damaged index, before its folder is scanned instead
+    /// (nothing else refers to them yet: no filter index, no collection).
+    pub(crate) fn forget_children(&self) {
+        if let Some(folder) = &self.folder {
+            for child in folder.children.borrow_mut().drain(..) {
+                *child.parent.borrow_mut() = Weak::new();
+            }
+            folder.children_by_filename.borrow_mut().0.clear();
+        }
+    }
+
     /// `~FileData()` / `~CollectionFileData()` (what `delete file` does
     /// besides freeing): unlinks the file from its parent and removes a
     /// game from its system's filter index.
@@ -1773,6 +1811,8 @@ impl FileData {
         // Batocera's web API: /runningGame, and library requests answered
         // at once while the game runs
         crate::app::services::on_game_start(self);
+        // MiSTerStation: no library index is built while the game runs
+        crate::app::library_index::pause();
         window::deinit();
         let events = launch_platform::release(events, mister_spec.is_some());
 
@@ -1802,6 +1842,7 @@ impl FileData {
 
         let events = launch_platform::reacquire(events, mister_spec.is_some());
         window::init();
+        crate::app::library_index::resume();
         if let Some(events) = events {
             input_manager::init(events);
         }
@@ -2033,6 +2074,11 @@ impl FileData {
         // (game drives: nor a storage's folder of the system)
         if path.is_empty() || self.env_data.storage_roots().iter().any(|r| r == path) {
             return;
+        }
+
+        // MiSTerStation: the system's folders change
+        if let Some(system) = self.system.upgrade() {
+            crate::app::library_index::touched(system.get_name());
         }
 
         if file_system_util::is_directory(path) {

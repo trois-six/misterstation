@@ -17,6 +17,12 @@
 //!   found by `mister::game_drives`), scanned in Main_MiSTer's order, the
 //!   first copy of a game kept; each folder keeps its own `gamelist.xml`
 //!   (see `gamelist`).
+//! * MiSTerStation addition (library index, owner's decision of
+//!   2026-12-14): a system `loadConfig` loads takes what its folder scan
+//!   and gamelist would give from `library_index` when its index is valid
+//!   (`SystemData::create`); every file system access of the populate
+//!   goes through the readers that record it (`core::utils::input_deps`),
+//!   see `docs/porting/library-index.md`.
 //!
 //! # Batocera's system model
 //!
@@ -72,6 +78,7 @@ use crate::app::file_data::{self, ChangeCell, FileData, FileDataRef, FileType};
 use crate::app::file_filter_index::FileFilterIndex;
 use crate::app::file_sorts;
 use crate::app::gamelist::{parse_gamelist, update_gamelist};
+use crate::app::library_index;
 use crate::app::mister::romsets;
 use crate::app::mister::spec::MisterSpec;
 use crate::app::platform_id::{self, PlatformId};
@@ -151,6 +158,9 @@ struct SystemExtra {
     group: String,
     /// MiSTerStation: see [`SystemData::archive_skip_roots`].
     archive_skip_roots: Vec<String>,
+    /// MiSTerStation: the scan and the gamelist may come from the library
+    /// index (a system `loadConfig` loads).
+    use_index: bool,
 }
 
 /// Why [`SystemData::load_system_named`] loaded nothing.
@@ -367,60 +377,21 @@ impl SystemData {
         kind: SystemKind,
         extra: SystemExtra,
     ) -> SystemDataRef {
-        let collection_system = kind == SystemKind::Collection;
-        let this = Rc::new(Self {
-            is_collection_system: collection_system,
-            // setIsGameSystemStatus():
-            // we exclude non-game systems from specific operations (i.e. the "RetroPie" system, at least)
-            // if/when there are more in the future, maybe this can be a more complex method, with a proper list
-            // but for now a simple string comparison is more performant
-            // (Batocera: "retrobat" too, and group systems)
-            is_game_system: Cell::new(
-                name != "retropie" && name != "retrobat" && kind != SystemKind::Group,
-            ),
-            name: name.to_owned(),
-            full_name: full_name.to_owned(),
-            env_data,
-            theme_folder: theme_folder.to_owned(),
-            theme: RefCell::new(Rc::new(ThemeData::new())),
-            filter_index: ChangeCell::new(FileFilterIndex::new()),
-            root_folder: OnceCell::new(),
-            games_shuffled: RefCell::new(Vec::new()),
-            metadata: extra.metadata,
-            emulators: extra.emulators,
-            group: RefCell::new(extra.group),
-            auto_ungroup: Cell::new(false),
-            is_group_system: Cell::new(kind == SystemKind::Group),
-            // a collection is never hidden through HiddenSystems
-            hidden: Cell::new(!collection_system && hidden_systems().iter().any(|s| s == name)),
-            game_count_info: RefCell::new(None),
-            is_cheevos_supported: Cell::new(-1),
-            archive_skip_roots: extra.archive_skip_roots,
-        });
+        let use_index = extra.use_index && kind == SystemKind::Game;
+        let this = Self::alloc(name, full_name, env_data, theme_folder, kind, extra);
 
         // if it's an actual system, initialize it, if not, just create the data structure
         match kind {
             SystemKind::Game | SystemKind::Partial => {
-                // (named below)
-                let root = FileData::new_unnamed(
-                    FileType::Folder,
-                    &this.env_data.start_path,
-                    &this.env_data,
-                    &this,
-                );
-                root.metadata
-                    .borrow_mut()
-                    .set("name", this.full_name.clone());
-                let _ = this.root_folder.set(root.clone());
+                let root = this.make_root();
 
-                // (counted when first read: `defer_indexing`). Deferred
-                // before the populate, as Batocera's index only exists
-                // once read: the games the populate drops (the disks of a
-                // multi-disk game) are not removed from an empty index,
-                // which logged "Couldn't find entry in index!" for each
-                this.filter_index.borrow_mut().defer_indexing(&root);
-
-                if this.populate(&root) {
+                // MiSTerStation: the library index, when valid, gives what
+                // the scan and the gamelist would (`library_index::load`)
+                let populated = use_index
+                    .then(|| library_index::load(&this, &root))
+                    .flatten()
+                    .unwrap_or_else(|| this.populate(&root));
+                if populated {
                     // Batocera: the sort remembered for the system
                     root.sort(&file_sorts::get_system_sort_type(&this.name));
 
@@ -454,6 +425,111 @@ impl SystemData {
             }
         }
         this
+    }
+
+    /// The `SystemData` of Batocera's constructor, before its root folder.
+    fn alloc(
+        name: &str,
+        full_name: &str,
+        env_data: Rc<SystemEnvironmentData>,
+        theme_folder: &str,
+        kind: SystemKind,
+        extra: SystemExtra,
+    ) -> SystemDataRef {
+        let collection_system = kind == SystemKind::Collection;
+        Rc::new(Self {
+            is_collection_system: collection_system,
+            // setIsGameSystemStatus():
+            // we exclude non-game systems from specific operations (i.e. the "RetroPie" system, at least)
+            // if/when there are more in the future, maybe this can be a more complex method, with a proper list
+            // but for now a simple string comparison is more performant
+            // (Batocera: "retrobat" too, and group systems)
+            is_game_system: Cell::new(
+                name != "retropie" && name != "retrobat" && kind != SystemKind::Group,
+            ),
+            name: name.to_owned(),
+            full_name: full_name.to_owned(),
+            env_data,
+            theme_folder: theme_folder.to_owned(),
+            theme: RefCell::new(Rc::new(ThemeData::new())),
+            filter_index: ChangeCell::new(FileFilterIndex::new()),
+            root_folder: OnceCell::new(),
+            games_shuffled: RefCell::new(Vec::new()),
+            metadata: extra.metadata,
+            emulators: extra.emulators,
+            group: RefCell::new(extra.group),
+            auto_ungroup: Cell::new(false),
+            is_group_system: Cell::new(kind == SystemKind::Group),
+            // a collection is never hidden through HiddenSystems
+            hidden: Cell::new(!collection_system && hidden_systems().iter().any(|s| s == name)),
+            game_count_info: RefCell::new(None),
+            is_cheevos_supported: Cell::new(-1),
+            archive_skip_roots: extra.archive_skip_roots,
+        })
+    }
+
+    /// The root folder of a system of `es_systems.cfg` (its `<path>`,
+    /// named after the system), its filter index deferred: ready for the
+    /// populate.
+    fn make_root(self: &Rc<Self>) -> FileDataRef {
+        // (named below)
+        let root = FileData::new_unnamed(
+            FileType::Folder,
+            &self.env_data.start_path,
+            &self.env_data,
+            self,
+        );
+        root.metadata
+            .borrow_mut()
+            .set("name", self.full_name.clone());
+        let _ = self.root_folder.set(root.clone());
+
+        // (counted when first read: `defer_indexing`). Deferred
+        // before the populate, as Batocera's index only exists
+        // once read: the games the populate drops (the disks of a
+        // multi-disk game) are not removed from an empty index,
+        // which logged "Couldn't find entry in index!" for each
+        self.filter_index.borrow_mut().defer_indexing(&root);
+        root
+    }
+
+    /// MiSTerStation (library index): the system of `node`, created as
+    /// `loadSystem` creates it, with its root folder but not populated (no
+    /// sort, no theme); `None` for an entry `loadSystem` refuses.
+    pub(crate) fn unpopulated_for_index(node: &SystemNode) -> Option<SystemDataRef> {
+        let (env_data, theme_folder, extra) = system_parts(node, true)?;
+        let this = Self::alloc(
+            &node.name,
+            &node.fullname,
+            env_data,
+            &theme_folder,
+            SystemKind::Game,
+            extra,
+        );
+        this.make_root();
+        Some(this)
+    }
+
+    /// MiSTerStation (library index): the populate of a system made by
+    /// [`Self::unpopulated_for_index`].
+    pub(crate) fn populate_for_index(self: &Rc<Self>) -> bool {
+        let root = self.get_root_folder().clone();
+        self.populate(&root)
+    }
+
+    /// MiSTerStation (library index): what the populate of this system
+    /// depends on besides what it reads: its `es_systems.cfg` entry as
+    /// loaded (the environment, names, the folders whose archives another
+    /// system lists) and whether `HiddenSystems` hides it.
+    pub(crate) fn index_key(&self) -> String {
+        format!(
+            "{:?}|{}|{}|{}|{:?}",
+            self.env_data,
+            self.name,
+            self.full_name,
+            self.hidden.get(),
+            self.archive_skip_roots
+        )
     }
 
     /// The scan, gamelist and multi-disc steps of Batocera's constructor;
@@ -1611,84 +1687,12 @@ impl SystemData {
     fn load_system_node(system: &SystemNode, full_mode: bool) -> Option<SystemDataRef> {
         let name = &system.name;
         let fullname = &system.fullname;
-        let mut path = system.path.clone();
-        let _default_core = &system.default_core;
-
-        let list = read_list(&system.extension);
-        let mut extensions: Vec<String> = Vec::new();
-
-        for extension in list {
-            if !extensions.contains(&extension) {
-                extensions.push(extension);
-            }
-        }
-
-        let cmd = &system.command;
-
-        // platform id list
-        let platform_list = &system.platform;
-        let platform_strs = read_list(platform_list);
-        let mut platform_ids = Vec::new();
-        for str in &platform_strs {
-            // Batocera: names are matched lower-cased
-            let platform_id = platform_id::get_platform_id_ignore_case(str);
-
-            if platform_id == PlatformId::PlatformIgnore {
-                // when platform is ignore, do not allow other platforms
-                platform_ids.clear();
-                // Batocera: the "imageviewer" system is the image viewer
-                platform_ids.push(if name == "imageviewer" {
-                    PlatformId::Imageviewer
-                } else {
-                    platform_id
-                });
-                break;
-            }
-
-            // if there appears to be an actual platform ID supplied but it didn't match the list, warn
-            if !str.is_empty() && platform_id == PlatformId::PlatformUnknown {
-                log::warn!(
-                    "  Unknown platform for system \"{name}\" (platform \"{str}\" from list \"{platform_list}\")"
-                );
-            } else if platform_id != PlatformId::PlatformUnknown {
-                platform_ids.push(platform_id);
-            }
-        }
-
-        // theme folder
-        let theme_folder = system.theme.as_deref().unwrap_or(name);
-
-        //validate
-        if full_mode
-            && (name.is_empty() || path.is_empty() || extensions.is_empty() || cmd.is_empty())
-        {
-            log::error!("System \"{name}\" is missing name, path, extension, or command!");
-            return None;
-        }
-
-        path = expand_start_path(&path);
-
-        //create the system runtime environment data
-        let env_data = Rc::new(SystemEnvironmentData {
-            start_path: path,
-            search_extensions: extensions,
-            launch_command: cmd.clone(),
-            platform_ids,
-            mister: system.mister.clone(),
-            roots: system.roots.clone(),
-        });
-
-        let extra = SystemExtra {
-            metadata: system.metadata.clone(),
-            emulators: system.emulators.clone(),
-            group: system.group.clone(),
-            archive_skip_roots: system.archive_skip_roots.clone(),
-        };
+        let (env_data, theme_folder, extra) = system_parts(system, full_mode)?;
         let new_sys = SystemData::create(
             name,
             fullname,
             env_data,
-            theme_folder,
+            &theme_folder,
             if full_mode {
                 SystemKind::Game
             } else {
@@ -1786,6 +1790,10 @@ impl SystemData {
 
             collection_system_manager::load_collection_systems(false);
         }
+
+        // MiSTerStation: the systems scanned for want of a valid index are
+        // indexed in the background
+        library_index::after_load(&systems);
 
         true
     }
@@ -2423,10 +2431,97 @@ fn read_list(str: &str) -> Vec<String> {
     ret
 }
 
+/// The first part of `loadSystem(system, fullMode)`: the system's
+/// environment (extensions, platforms, start path), theme folder and
+/// Batocera's additions; `None` (logged) for an invalid entry in
+/// `full_mode`.
+fn system_parts(
+    system: &SystemNode,
+    full_mode: bool,
+) -> Option<(Rc<SystemEnvironmentData>, String, SystemExtra)> {
+    let name = &system.name;
+    let mut path = system.path.clone();
+    let _default_core = &system.default_core;
+
+    let list = read_list(&system.extension);
+    let mut extensions: Vec<String> = Vec::new();
+
+    for extension in list {
+        if !extensions.contains(&extension) {
+            extensions.push(extension);
+        }
+    }
+
+    let cmd = &system.command;
+
+    // platform id list
+    let platform_list = &system.platform;
+    let platform_strs = read_list(platform_list);
+    let mut platform_ids = Vec::new();
+    for str in &platform_strs {
+        // Batocera: names are matched lower-cased
+        let platform_id = platform_id::get_platform_id_ignore_case(str);
+
+        if platform_id == PlatformId::PlatformIgnore {
+            // when platform is ignore, do not allow other platforms
+            platform_ids.clear();
+            // Batocera: the "imageviewer" system is the image viewer
+            platform_ids.push(if name == "imageviewer" {
+                PlatformId::Imageviewer
+            } else {
+                platform_id
+            });
+            break;
+        }
+
+        // if there appears to be an actual platform ID supplied but it didn't match the list, warn
+        if !str.is_empty() && platform_id == PlatformId::PlatformUnknown {
+            log::warn!(
+                "  Unknown platform for system \"{name}\" (platform \"{str}\" from list \"{platform_list}\")"
+            );
+        } else if platform_id != PlatformId::PlatformUnknown {
+            platform_ids.push(platform_id);
+        }
+    }
+
+    // theme folder
+    let theme_folder = system.theme.as_deref().unwrap_or(name).to_owned();
+
+    //validate
+    if full_mode && (name.is_empty() || path.is_empty() || extensions.is_empty() || cmd.is_empty())
+    {
+        log::error!("System \"{name}\" is missing name, path, extension, or command!");
+        return None;
+    }
+
+    path = expand_start_path(&path);
+
+    //create the system runtime environment data
+    let env_data = Rc::new(SystemEnvironmentData {
+        start_path: path,
+        search_extensions: extensions,
+        launch_command: cmd.clone(),
+        platform_ids,
+        mister: system.mister.clone(),
+        roots: system.roots.clone(),
+    });
+
+    let extra = SystemExtra {
+        metadata: system.metadata.clone(),
+        emulators: system.emulators.clone(),
+        group: system.group.clone(),
+        archive_skip_roots: system.archive_skip_roots.clone(),
+        // MiSTerStation: the systems of the list may come from the
+        // library index
+        use_index: full_mode,
+    };
+    Some((env_data, theme_folder, extra))
+}
+
 /// What `loadSystem` reads from a `<system>` element (read on the main
 /// thread, so that threaded loading only moves owned data).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-struct SystemNode {
+pub(crate) struct SystemNode {
     name: String,
     fullname: String,
     path: String,
@@ -2584,6 +2679,11 @@ fn theme_text(system: XmlNode<'_>) -> Option<String> {
 }
 
 impl SystemNode {
+    /// `<name>`.
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
     fn from_xml(system: XmlNode<'_>) -> Self {
         // system.child(name).text().get()
         let text = |name| system.child(name).map_or("", |n| n.text().get()).to_owned();

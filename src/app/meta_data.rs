@@ -1248,6 +1248,111 @@ pub fn atof(s: &str) -> f64 {
     strtod(s).0
 }
 
+// MiSTerStation (library index) ---------------------------------------------
+
+impl Values {
+    /// The values of the keys of `own` stored as `data` (the text then the
+    /// end offsets, see [`Values`]) for a list of `key_count` declarations;
+    /// `None` when `data` is not such a buffer.
+    fn from_raw(own: u32, data: &str, key_count: usize) -> Option<Self> {
+        if own == 0 {
+            return data.is_empty().then(Self::default);
+        }
+        if u32::try_from(key_count)
+            .ok()
+            .and_then(|k| own.checked_shr(k))
+            .unwrap_or(0)
+            != 0
+        {
+            return None;
+        }
+        let count = own.count_ones() as usize;
+        let text = data.len().checked_sub(count * END_BYTES)?;
+        if data.as_bytes()[text..].iter().any(|&b| b >= 0x80) {
+            return None;
+        }
+        let mut start = 0;
+        for k in 0..count {
+            let end = Self::end(data, k);
+            if end < start || end > text || !data.is_char_boundary(end) {
+                return None;
+            }
+            start = end;
+        }
+        (start == text).then(|| Self {
+            own,
+            data: Some(Arc::from(data)),
+        })
+    }
+}
+
+impl MetaDataList {
+    /// Appends the whole state of the list (type, values, side list,
+    /// changed flag) to `out`, for the library index.
+    pub(crate) fn encode(&self, out: &mut crate::app::library_index::Writer) {
+        out.u8(match self.r#type {
+            GameMetadata => 0,
+            FolderMetadata => 1,
+        });
+        out.u8(u8::from(self.was_changed));
+        out.num(u64::from(self.values.own));
+        out.str(self.values.data.as_deref().unwrap_or_default());
+        let extras = self.extras();
+        out.num(extras.len() as u64);
+        for e in extras {
+            match &e.key {
+                ExtraKey::Sparse(i) => {
+                    out.u8(0);
+                    out.u8(*i);
+                }
+                ExtraKey::Scrap(i) => {
+                    out.u8(1);
+                    out.u8(*i);
+                }
+                ExtraKey::Other(key) => {
+                    out.u8(2);
+                    out.str(key);
+                }
+            }
+            out.str(&e.value);
+        }
+    }
+
+    /// A list [`encode`](Self::encode) wrote; `None` when the data does
+    /// not hold one.
+    pub(crate) fn decode(r: &mut crate::app::library_index::Reader<'_>) -> Option<Self> {
+        let r#type = match r.u8()? {
+            0 => GameMetadata,
+            1 => FolderMetadata,
+            _ => return None,
+        };
+        let was_changed = r.bool()?;
+        let own = r.u32()?;
+        let values = Values::from_raw(own, r.str()?, get_mdd_by_type(r#type).len())?;
+        let count = r.len()?;
+        let sparse = get_sparse_mdd_by_type(r#type).len();
+        let mut extra = Vec::with_capacity(count.min(64));
+        for _ in 0..count {
+            let key = match r.u8()? {
+                0 => ExtraKey::Sparse(r.u8().filter(|&i| usize::from(i) < sparse)?),
+                1 => ExtraKey::Scrap(r.u8().filter(|&i| usize::from(i) < KNOWN_SCRAPERS.len())?),
+                2 => ExtraKey::Other(r.str()?.into()),
+                _ => return None,
+            };
+            extra.push(Extra {
+                key,
+                value: r.str()?.into(),
+            });
+        }
+        Some(Self {
+            r#type,
+            values,
+            extra: freeze_extra(extra),
+            was_changed,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
