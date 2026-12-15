@@ -176,6 +176,9 @@ pub const HFSDB_PLATFORMIDS: &[(PlatformId, &str)] = &[
     (Cavestory, "75768"),
     (Gx4000, "30250"),
     (Moonlight, "82805,84756"), // "Windows"
+    // not Batocera's: its `windows` name is Moonlight's alias
+    (Windows, "82805,84756"),
+    (Windows3x, "82805,84756"),
     (Naomi, "36453"),
     (Satellaview, "190500"),
     (Sufamiturbo, "190497"),
@@ -948,6 +951,8 @@ mod tests {
         assert_eq!(url_extension("http://x/a.png?u=/b"), ".png");
         assert!(is_console_system(84756), "each id of a list");
         assert_eq!(hfsdb_platform_ids(Moonlight), Some("82805,84756"));
+        assert_eq!(hfsdb_platform_ids(Windows), Some("82805,84756"));
+        assert_eq!(hfsdb_platform_ids(Windows3x), Some("82805,84756"));
         assert_eq!(hfsdb_platform_ids(Zmachine), None);
         let (snes, _) = game("snes", &[SuperNintendo], "/a");
         let (z, _) = game("z", &[Zmachine], "/a");

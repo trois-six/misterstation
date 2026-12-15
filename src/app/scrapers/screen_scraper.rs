@@ -143,6 +143,10 @@ pub const SCREENSCRAPER_PLATFORMID_MAP: &[(PlatformId, u16)] = &[
     (Dragon32, 91),
     (Zmachine, 21),
     (Fmtowns, 253),
+    // not ES's: the Windows platforms (the `windows` system of the ao486
+    // MGL collections, scraped as Batocera scrapes its `windows` system)
+    (Windows, 138),   // "PC Windows"
+    (Windows3x, 136), // "PC Win3.xx"
 ];
 
 /// Batocera 43.1's `screenscraper_platformid_map`, used on a Batocera
@@ -248,6 +252,9 @@ pub const BATOCERA_SCREENSCRAPER_PLATFORMID_MAP: &[(PlatformId, u16)] = &[
     (Zx81Sinclar, 77),
     (Tic80, 222),
     (Moonlight, 138), // "PC Windows"
+    // not Batocera's: its `windows` name is Moonlight's alias (138)
+    (Windows, 138),
+    (Windows3x, 136), // "PC Win3.xx"
     (Model3, 55),
     (Ti99, 205),
     (WataraSupervision, 207),
@@ -1651,8 +1658,12 @@ mod tests {
         assert!(find_child_by_attribute_list(None, "c", "id", &["2"]).is_none());
 
         let _lock = crate::core::test_lock::lock();
-        assert_eq!(SCREENSCRAPER_PLATFORMID_MAP.len(), 84);
+        assert_eq!(SCREENSCRAPER_PLATFORMID_MAP.len(), 86);
         assert_eq!(screenscraper_platform_id(Zmachine), Some(21));
+        // the Windows platforms, apart from DOS's 135
+        assert_eq!(screenscraper_platform_id(Windows), Some(138));
+        assert_eq!(screenscraper_platform_id(Windows3x), Some(136));
+        assert_eq!(screenscraper_platform_id(Pc), Some(135));
         assert_eq!(screenscraper_platform_id(Playstation4), None);
     }
 
@@ -1664,7 +1675,8 @@ mod tests {
         let _lock = crate::core::test_lock::lock();
         crate::core::installation::set_batocera_for_test(true);
         let ids: Vec<_> = [
-            Amigacd32, Amigacdtv, Easyrpg, Gx4000, Msx2, Supergrafx, Zmachine, AtariXe,
+            Amigacd32, Amigacdtv, Easyrpg, Gx4000, Msx2, Supergrafx, Zmachine, AtariXe, Windows,
+            Windows3x,
         ]
         .into_iter()
         .map(screenscraper_platform_id)
@@ -1680,10 +1692,12 @@ mod tests {
                 Some(116),
                 Some(105),
                 None,
-                None
+                None,
+                Some(138),
+                Some(136)
             ]
         );
-        assert_eq!(BATOCERA_SCREENSCRAPER_PLATFORMID_MAP.len(), 152);
+        assert_eq!(BATOCERA_SCREENSCRAPER_PLATFORMID_MAP.len(), 154);
         assert_eq!(screenscraper_platform_id(Amigacd32), None);
     }
 }

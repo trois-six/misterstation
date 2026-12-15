@@ -4,7 +4,7 @@ title: "Batocera systems: es_systems.cfg extensions, groups, emulators, scan, st
 description: "How MiSTerStation adds Batocera's system model to SystemData (system metadata, groups, emulators and cores, configuration overlays, gamelists next to the ROMs, the scan rules, hidden and empty systems, multi-disc content, statistics, per-system overrides, theme variables), Batocera's platform list and the directory listing cache, with their costs and the Batocera bugs fixed."
 tags: [porting, batocera, systems, es-systems, scan, groups, emulators, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T21:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D14, D23-D32, D35, E1, G-5, V14)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -375,8 +375,13 @@ it; every ES name keeps its id and its exact, case-sensitive match
 `xegs`, `thomson`, `sg1000`...) and new ids (`naomi`, `atomiswave`,
 `msx2`, `imageviewer`...) follow. `get_platform_id_ignore_case` is
 Batocera's lower-cased lookup, used for `es_systems.cfg`. Not reproduced:
-`bbcmicro` mapped to a second BBC Micro id, `windows` mapped to
-Moonlight. `ARCADE_SYSTEMS` is Batocera's table of 62 arcade boards by
+`bbcmicro` mapped to a second BBC Micro id. `windows` is not Batocera's
+alias of Moonlight but an id of its own, with `windows3x` (ES-DE's
+names; the owner's decision of 2026-12-15, see
+[MiSTer cores, MGL files and Main's favorites](mister-mgl.md)): scraped
+as Batocera scrapes Moonlight (ScreenScraper's "PC Windows", 138; IGDB's
+and HFSDB's Windows ids), `windows3x` as ScreenScraper's "PC Win3.xx"
+(136), both as TheGamesDB's PC, on every installation. `ARCADE_SYSTEMS` is Batocera's table of 62 arcade boards by
 ScreenScraper system id. The ScreenScraper ids of the new platforms
 belong to the scraper notes.
 

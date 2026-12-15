@@ -123,6 +123,9 @@ pub const GAMESDB_NEW_PLATFORMID_MAP: &[(PlatformId, &str)] = &[
     (Ti99, "4953"),
     (Tandy, "4941"),
     (Fmtowns, "4932"),
+    // not ES's: the Windows platforms, TheGamesDB's PC as ES's `pc`
+    (Windows, "1"),
+    (Windows3x, "1"),
 ];
 
 fn gamesdb_platform_id(platform: PlatformId) -> Option<&'static str> {
@@ -999,7 +1002,9 @@ mod tests {
 
     #[test]
     fn platform_table() {
-        assert_eq!(GAMESDB_NEW_PLATFORMID_MAP.len(), 76);
+        assert_eq!(GAMESDB_NEW_PLATFORMID_MAP.len(), 78);
+        assert_eq!(gamesdb_platform_id(Windows), Some("1"));
+        assert_eq!(gamesdb_platform_id(Windows3x), Some("1"));
         assert_eq!(gamesdb_platform_id(Tandy), Some("4941"));
         assert_eq!(gamesdb_platform_id(Daphne), Some("23"));
         assert_eq!(gamesdb_platform_id(Scummvm), None);

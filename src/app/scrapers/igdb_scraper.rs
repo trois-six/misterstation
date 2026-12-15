@@ -166,6 +166,9 @@ pub const IGDB_PLATFORMIDS: &[(PlatformId, &str)] = &[
     (Atomiswave, "52"),
     (Gx4000, "25"),
     (Moonlight, "13,6"), // "Windows"
+    // not Batocera's: its `windows` name is Moonlight's alias
+    (Windows, "13,6"),
+    (Windows3x, "13,6"),
     (Satellaview, "306"),
     (Apple2gs, "115"),
     (WataraSupervision, "415"),
@@ -600,6 +603,8 @@ mod tests {
     fn platforms() {
         let _home = home();
         assert_eq!(igdb_platform_ids(Moonlight), Some("13,6"));
+        assert_eq!(igdb_platform_ids(Windows), Some("13,6"));
+        assert_eq!(igdb_platform_ids(Windows3x), Some("13,6"));
         assert_eq!(igdb_platform_ids(BbcMicro), Some("69"));
         let (snes, _) = game("snes", &[SuperNintendo], "/a");
         let (z, _) = game("z", &[Zmachine], "/a");

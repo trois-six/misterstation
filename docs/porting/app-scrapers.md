@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T21:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -262,10 +262,19 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   the filters below, OPTIONS with COMMUNITY RATING and FANART, ACCOUNTS;
   see [the Batocera installation notes](batocera-installation.md)).
 * On a Batocera installation ScreenScraper uses Batocera 43.1's platform
-  map[^bat43-screenscraper] (152 platforms; ES's 84 elsewhere): Amiga CD32,
+  map[^bat43-screenscraper] (154 platforms; ES's 86 elsewhere): Amiga CD32,
   Amiga CDTV, EasyRPG, GX4000, MSX2, SuperGrafx (and through it SYSTEMS
   INCLUDED) were left out, 53 systems selected on the cabinet where
   Batocera 43.1 selects 59 (OD-Commander, unknown to both, is the 60th).
+* **The Windows platforms** (not ES's, the owner's decision of
+  2026-12-15): `windows` (ScreenScraper's "PC Windows", 138, the id
+  Batocera's `windows` reaches through Moonlight) and `windows3x` ("PC
+  Win3.xx", 136) are in both ScreenScraper maps; IGDB and HFSDB map them
+  as Batocera maps Moonlight ("13,6", "82805,84756"), TheGamesDB as ES's
+  `pc` ("1"). The MiSTer `windows` system (the ao486 Windows collections)
+  lists both: its games are looked for under Win3.xx, then PC Windows
+  (one request per platform, as ES). See
+  [MiSTer cores, MGL files and Main's favorites](mister-mgl.md).
 * PADTOKEY SETTINGS (`ScrapePadToKey`, an added setting, true): on a
   Batocera installation ScreenScraper supports the pad-to-key profiles as
   Batocera 43.1; a game's `sp2kcfg` is the result's `p2k`, written as the
