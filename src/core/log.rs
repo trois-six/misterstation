@@ -18,6 +18,13 @@
 //!   `ERROR - tried to write to log file before it was open! The following
 //!   won't be logged:`.
 //!
+//! MiSTerStation addition (Batocera's parallel system loading): the lines
+//! a thread logs can be held back ([`capture`]) and written later in a
+//! chosen order ([`CapturedLog::emit`]), so that the log of the systems
+//! loaded on several workers reads as if they were loaded one after the
+//! other. A resource the workers read once for all of them logs at its
+//! first request in that order ([`shared_ref`], [`shared_init`]).
+//!
 //! Differences: `log::trace!` has no ES equivalent and is ignored, and only
 //! records emitted by this crate are written (dependencies such as the
 //! HTTP/TLS stack also log through the facade; ES's log only ever contains
@@ -27,6 +34,8 @@
 //! error (a child process) and logs again under the driver's own target:
 //! the log of a feature of MiSTerStation's.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -136,9 +145,164 @@ pub fn format_line(level: LogLevel, message: &str) -> String {
     line
 }
 
-/// `Log::~Log()`: writes one message.
+/// One entry of a held-back log.
+enum Held {
+    /// A formatted line.
+    Line(LogLevel, String),
+    /// The request of a resource read once ([`shared_ref`]): the lines
+    /// of its reading go here, if not written yet.
+    Shared(&'static str),
+}
+
+/// What a thread holding back its log logged while it read a resource
+/// for every thread ([`shared_init`]), and whether it was written.
+#[derive(Default)]
+struct SharedLines {
+    held: Vec<Held>,
+    emitted: bool,
+}
+
+type SharedMap = HashMap<&'static str, SharedLines>;
+
+static SHARED: Mutex<Option<SharedMap>> = Mutex::new(None);
+
+fn shared() -> MutexGuard<'static, Option<SharedMap>> {
+    SHARED.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+thread_local! {
+    /// The log this thread holds back ([`capture`]), and the resources
+    /// requested in it so far.
+    static CAPTURE: RefCell<Option<(Vec<Held>, Vec<&'static str>)>> =
+        const { RefCell::new(None) };
+    /// The resource whose reading this thread logs ([`shared_init`]).
+    static SHARED_INIT: std::cell::Cell<Option<&'static str>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Holds `held` back: in the reading of a resource ([`shared_init`]) or
+/// in the thread's [`capture`]; given back when neither.
+fn hold(held: Held) -> Option<Held> {
+    if let Some(key) = SHARED_INIT.with(std::cell::Cell::get)
+        && let Some(lines) = shared().as_mut().and_then(|m| m.get_mut(key))
+    {
+        lines.held.push(held);
+        return None;
+    }
+    // (`try_with`: a line logged while the thread's locals are destroyed
+    // is written)
+    let mut held = Some(held);
+    let _ = CAPTURE.try_with(|c| {
+        if let Some((capture, _)) = c.borrow_mut().as_mut()
+            && let Some(entry) = held.take()
+        {
+            capture.push(entry);
+        }
+    });
+    held
+}
+
+/// Writes held-back entries in order.
+fn emit_held(held: Vec<Held>) {
+    for entry in held {
+        match entry {
+            Held::Line(level, line) => write_line(level, &line),
+            Held::Shared(key) => {
+                let lines = shared()
+                    .as_mut()
+                    .and_then(|m| m.get_mut(key))
+                    .filter(|s| !s.emitted)
+                    .map(|s| {
+                        s.emitted = true;
+                        std::mem::take(&mut s.held)
+                    });
+                if let Some(lines) = lines {
+                    emit_held(lines);
+                }
+            }
+        }
+    }
+}
+
+/// What a thread logged while [`capture`] held it back.
+#[must_use = "the lines are written by `emit`"]
+pub struct CapturedLog(Vec<Held>);
+
+impl CapturedLog {
+    /// Writes the lines held back, in their order, as they would have been
+    /// written (their time is the time they were logged), and at each
+    /// request of a resource read once the lines of its reading, if no
+    /// other log wrote them before.
+    pub fn emit(self) {
+        emit_held(self.0);
+    }
+}
+
+/// Runs `f`, holding back what this thread logs meanwhile: written by
+/// [`CapturedLog::emit`]. A nested capture holds back its own lines.
+pub fn capture<R>(f: impl FnOnce() -> R) -> (R, CapturedLog) {
+    let outer = CAPTURE.with(|c| c.borrow_mut().replace((Vec::new(), Vec::new())));
+    let result = f();
+    let held = CAPTURE.with(|c| std::mem::replace(&mut *c.borrow_mut(), outer));
+    (
+        result,
+        CapturedLog(held.map(|(held, _)| held).unwrap_or_default()),
+    )
+}
+
+/// A request of the resource `key`, read once for every thread (a
+/// process-wide cache): where the lines of its reading are written in a
+/// log held back by [`capture`], whichever thread read it. Nothing
+/// outside a capture.
+pub fn shared_ref(key: &'static str) {
+    // (only the first request of a capture matters: a resource is a cache
+    // asked for once per game by some systems)
+    let first = CAPTURE
+        .try_with(|c| {
+            c.borrow_mut().as_mut().is_some_and(|(_, refs)| {
+                let first = !refs.contains(&key);
+                if first {
+                    refs.push(key);
+                }
+                first
+            })
+        })
+        .unwrap_or(false);
+    if first {
+        // (a request made while reading another resource goes with it)
+        let _ = hold(Held::Shared(key));
+    }
+}
+
+/// Runs `f`, the reading of the resource `key` (see [`shared_ref`]): in a
+/// thread holding back its log, what it logs is kept for the first
+/// request of the resource that is written; elsewhere it is written as
+/// usual.
+pub fn shared_init<R>(key: &'static str, f: impl FnOnce() -> R) -> R {
+    let capturing = CAPTURE.try_with(|c| c.borrow().is_some()).unwrap_or(false);
+    if !capturing {
+        return f();
+    }
+    shared()
+        .get_or_insert_with(HashMap::new)
+        .insert(key, SharedLines::default());
+    let outer = SHARED_INIT.with(|s| s.replace(Some(key)));
+    let result = f();
+    SHARED_INIT.with(|s| s.set(outer));
+    result
+}
+
+/// `Log::~Log()`: writes one message (or holds it back, see [`capture`]).
 fn write_message(message_level: LogLevel, message: &str) {
     let line = format_line(message_level, message);
+    if let Some(Held::Line(level, line)) = hold(Held::Line(message_level, line)) {
+        write_line(level, &line);
+    }
+}
+
+/// Writes a formatted line to the log file (and stderr, see the module
+/// documentation).
+fn write_line(message_level: LogLevel, line: &str) {
     let mut file = file();
 
     let Some(output) = file.as_mut() else {
@@ -146,7 +310,7 @@ fn write_message(message_level: LogLevel, message: &str) {
         // not open yet, print to stdout
         to_stderr(&[
             "ERROR - tried to write to log file before it was open! The following won't be logged:\n",
-            &line,
+            line,
         ]);
         return;
     };
@@ -157,7 +321,7 @@ fn write_message(message_level: LogLevel, message: &str) {
     //if it's an error, also print to console
     //print all messages if using --debug
     if message_level == LogLevel::Error || get_reporting_level() >= LogLevel::Debug {
-        to_stderr(&[&line]);
+        to_stderr(&[line]);
     }
 }
 

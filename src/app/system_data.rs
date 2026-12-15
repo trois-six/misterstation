@@ -36,9 +36,14 @@
 //!
 //! With `ThreadedLoading` on a machine with more than 1 core (Batocera;
 //! ES: 2), each system (directory scan, gamelist, theme) loads on a
-//! `ThreadPool` worker. A worker builds the whole `Rc` graph of one
-//! system (system, environment, file tree, theme) and hands it to the main
-//! thread once complete, see [`LoadedSystem`].
+//! `ThreadPool` worker, Batocera's pool of two workers per core (owner's
+//! decision of 2026-12-14; ES: one per core but one). A worker builds the
+//! whole `Rc` graph of one system (system, environment, file tree, theme)
+//! and hands it to the main thread once complete, see [`LoadedSystem`].
+//! Whatever the number of workers, the systems keep their file order and
+//! the log reads as if they were loaded one after the other (each
+//! system's lines are held back and written in file order, see
+//! [`LoaderSlots`]).
 
 mod emulators;
 pub mod multi_disk;
@@ -1748,7 +1753,10 @@ impl SystemData {
         if hardware_concurrency() > 1 && settings::get_bool("ThreadedLoading") {
             let system_count = systems.len();
             let current_system = system_count;
-            let loader = ThreadedLoader::start(systems.clone());
+            let loader = ThreadedLoader::start(
+                systems.clone(),
+                ThreadPool::with_threads_by_core(LOADER_THREADS_BY_CORE),
+            );
 
             // ES queues this first on its pool; collection systems are
             // Rc-based here, so it runs on this thread while the workers
@@ -2819,25 +2827,64 @@ struct LoadedSystem(Option<SystemDataRef>);
 // before the UI thread touches it.
 unsafe impl Send for LoadedSystem {}
 
+/// Batocera's `ThreadPool("loadConfig")`: two workers per core (its
+/// `threadByCore` default), four on the DE10-Nano. Owner's decision
+/// (2026-12-14): Batocera's pool size, where ES's `ThreadPool()` has one
+/// worker per core but one.
+const LOADER_THREADS_BY_CORE: i32 = 2;
+
+/// What the workers hand back: each system's graph and log, by its place
+/// in `es_systems.cfg`.
+struct LoaderSlots {
+    systems: Vec<LoadedSystem>,
+    /// The held-back log of each system loaded (see `core::log::capture`),
+    /// until written.
+    logs: Vec<Option<crate::core::log::CapturedLog>>,
+    /// The systems loaded, by place.
+    done: Vec<bool>,
+    /// The first system whose log is not written yet.
+    next_log: usize,
+}
+
+impl LoaderSlots {
+    /// Writes the logs of the systems loaded from `next_log` on, in file
+    /// order, up to the first one still loading: the log reads as if the
+    /// systems were loaded one after the other, whatever the number of
+    /// workers.
+    fn emit_ready_logs(&mut self) {
+        while self.done.get(self.next_log) == Some(&true) {
+            if let Some(log) = self.logs[self.next_log].take() {
+                log.emit();
+            }
+            self.next_log += 1;
+        }
+    }
+}
+
 /// The `ThreadPool` part of `loadConfig`.
 struct ThreadedLoader {
     pool: ThreadPool,
-    systems: Arc<Mutex<Vec<LoadedSystem>>>,
+    slots: Arc<Mutex<LoaderSlots>>,
     processed_system: Arc<AtomicI32>,
     systems_names: Vec<String>,
 }
 
 impl ThreadedLoader {
-    /// Queues the loading of every system.
-    fn start(systems: Vec<SystemNode>) -> Self {
+    /// Queues the loading of every system on `pool`.
+    ///
+    /// The result does not depend on the pool's size: the systems keep
+    /// their file order, each one is built from its own files, and the
+    /// log is written system after system
+    /// ([`LoaderSlots::emit_ready_logs`]).
+    fn start(systems: Vec<SystemNode>, pool: ThreadPool) -> Self {
         let system_count = systems.len();
         let systems_names = systems.iter().map(|s| s.fullname.clone()).collect();
-        let pool = ThreadPool::new();
-        let slots = Arc::new(Mutex::new(
-            (0..system_count)
-                .map(|_| LoadedSystem(None))
-                .collect::<Vec<_>>(),
-        ));
+        let slots = Arc::new(Mutex::new(LoaderSlots {
+            systems: (0..system_count).map(|_| LoadedSystem(None)).collect(),
+            logs: (0..system_count).map(|_| None).collect(),
+            done: vec![false; system_count],
+            next_log: 0,
+        }));
         let processed_system = Arc::new(AtomicI32::new(0));
         // the workers parse the system themes in the UI thread's theme
         // environment (a thread-local: without it, in English, without the
@@ -2851,19 +2898,25 @@ impl ThreadedLoader {
             pool.queue_work_item(Box::new(move || {
                 theme_environment.install();
                 // this worker takes part in the theme loading pass (shared
-                // parsed theme files) while it loads this system
-                let loaded = {
+                // parsed theme files) while it loads this system; its log
+                // is held back until the systems before it are written
+                let (loaded, log) = crate::core::log::capture(|| {
                     let _theme_files = FileCacheScope::new();
                     LoadedSystem(SystemData::load_system(&system))
-                };
-                slots.lock().unwrap_or_else(PoisonError::into_inner)[current_system] = loaded;
+                });
+                let mut slots = slots.lock().unwrap_or_else(PoisonError::into_inner);
+                slots.systems[current_system] = loaded;
+                slots.logs[current_system] = Some(log);
+                slots.done[current_system] = true;
+                slots.emit_ready_logs();
+                drop(slots);
                 processed_system.fetch_add(1, Ordering::SeqCst);
             }));
         }
 
         Self {
             pool,
-            systems: slots,
+            slots,
             processed_system,
             systems_names,
         }
@@ -2899,8 +2952,15 @@ impl ThreadedLoader {
         }
         drop(self.pool);
 
-        let loaded =
-            std::mem::take(&mut *self.systems.lock().unwrap_or_else(PoisonError::into_inner));
+        let loaded = {
+            let mut slots = self.slots.lock().unwrap_or_else(PoisonError::into_inner);
+            // the logs after a system whose loading did not end (a panic,
+            // caught in debug and test builds only)
+            for log in slots.logs.iter_mut().filter_map(Option::take) {
+                log.emit();
+            }
+            std::mem::take(&mut slots.systems)
+        };
         for LoadedSystem(p_system) in loaded {
             if let Some(p_system) = p_system {
                 // the graph is referenced from nowhere else (see LoadedSystem)

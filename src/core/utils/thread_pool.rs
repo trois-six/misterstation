@@ -1,7 +1,8 @@
 //! Port of `es-core/src/utils/ThreadPool.{h,cpp}` (`Utils::ThreadPool`).
 //!
 //! Same semantics as ES: `hardware_concurrency() - 1` workers take items
-//! from a FIFO queue; once [`ThreadPool::wait`] has been called, a worker
+//! from a FIFO queue (Batocera's pool size, two workers per core, with
+//! [`ThreadPool::with_threads_by_core`]); once [`ThreadPool::wait`] has been called, a worker
 //! that finds the queue empty exits ("Extra code : Exit finished threads");
 //! dropping the pool stops the workers (pending items are discarded) and
 //! joins them.
@@ -92,7 +93,32 @@ impl ThreadPool {
     /// a pool with more than 2 cores, but nothing in the pool says so).
     /// There is always at least one worker.
     pub fn new() -> Self {
-        let num_threads = hardware_concurrency().saturating_sub(1).max(1);
+        Self::with_threads(hardware_concurrency().saturating_sub(1))
+    }
+
+    /// Batocera's `ThreadPool(poolName, threadByCore)`: `threadByCore`
+    /// workers per core (Batocera's default is 2), or `-threadByCore`
+    /// workers when it is negative. Batocera starts its workers at the
+    /// first `wait()`; here they start at once and block until work comes,
+    /// which runs the same items in the same order.
+    ///
+    /// Batocera bug fixed: as [`ThreadPool::new`], at least one worker
+    /// (`threadByCore = 0`, or an unknown core count, started none and
+    /// `wait()` never returned once work was queued).
+    #[must_use]
+    pub fn with_threads_by_core(thread_by_core: i32) -> Self {
+        let per_core = usize::try_from(thread_by_core.unsigned_abs()).unwrap_or(usize::MAX);
+        Self::with_threads(if thread_by_core < 0 {
+            per_core
+        } else {
+            hardware_concurrency().saturating_mul(per_core)
+        })
+    }
+
+    /// A pool of `num_threads` workers (at least one).
+    #[must_use]
+    pub fn with_threads(num_threads: usize) -> Self {
+        let num_threads = num_threads.max(1);
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 running: true,
@@ -232,6 +258,22 @@ mod tests {
         );
         assert_eq!(counter.load(Ordering::SeqCst), 3);
         assert!(calls >= 1);
+    }
+
+    #[test]
+    fn batocera_pool_sizes() {
+        let cores = hardware_concurrency();
+        assert_eq!(
+            ThreadPool::with_threads_by_core(2).threads.len(),
+            (2 * cores).max(1)
+        );
+        assert_eq!(ThreadPool::with_threads_by_core(-3).threads.len(), 3);
+        assert_eq!(ThreadPool::with_threads_by_core(0).threads.len(), 1);
+        assert_eq!(ThreadPool::with_threads(0).threads.len(), 1);
+        assert_eq!(
+            ThreadPool::new().threads.len(),
+            cores.saturating_sub(1).max(1)
+        );
     }
 
     #[test]

@@ -49,6 +49,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
+use crate::core::log as es_log;
 use crate::core::resources::resource_manager;
 use crate::core::test_lock;
 use crate::core::utils::file_system_util;
@@ -179,9 +180,15 @@ pub fn deinit() {
 /// `MameNames::getInstance()` for the duration of `f` (created on first
 /// use like ES).
 fn with<R>(f: impl FnOnce(&mut MameNames) -> R) -> R {
+    // (the systems loaded in parallel log its reading as if loaded one
+    // after the other, see `core::log::shared_ref`)
+    es_log::shared_ref(INSTANCE_LOG);
     let mut instance = instance();
-    f(instance.get_or_insert_with(MameNames::new))
-} // getInstance
+    f(instance.get_or_insert_with(|| es_log::shared_init(INSTANCE_LOG, MameNames::new)))
+}
+
+/// The key of the instance's reading in the log (see `core::log::shared_ref`).
+const INSTANCE_LOG: &str = "mame_names"; // getInstance
 
 /// `MameNames::getInstance()->getRealName(name)`: ES's real name of a set
 /// ES's files know, otherwise Batocera's display name (the name itself
@@ -360,11 +367,14 @@ pub fn is_bios_or_device(name: &str) -> bool {
 /// such as `ASO` or `megaforcu`) no longer reads the three files (3.7 MB)
 /// at every start for them.
 pub fn may_be_bios_or_device(name: &str) -> bool {
-    known_ids::may_be_asset(name)
-        && ASSET_CANDIDATES
-            .get_or_init(AssetCandidates::load)
-            .as_ref()
-            .is_none_or(|candidates| candidates.0.find(name).is_some())
+    known_ids::may_be_asset(name) && {
+        es_log::shared_ref("mame_names::asset_candidates");
+        ASSET_CANDIDATES.get_or_init(|| {
+            es_log::shared_init("mame_names::asset_candidates", AssetCandidates::load)
+        })
+    }
+    .as_ref()
+    .is_none_or(|candidates| candidates.0.find(name).is_some())
 }
 
 /// The names [`may_be_bios_or_device`] answers true for, sorted; `None`
@@ -1552,22 +1562,30 @@ static ARCADE_ROMS: OnceLock<ArcadeRoms> = OnceLock::new();
 static GAMES_DB: OnceLock<GamesDb> = OnceLock::new();
 
 fn arcade_roms() -> &'static ArcadeRoms {
+    const KEY: &str = "mame_names::arcade_roms";
+    es_log::shared_ref(KEY);
     ARCADE_ROMS.get_or_init(|| {
-        let xmlpath = resource_manager::get_resource_path(":/arcaderoms.xml");
-        if !file_system_util::exists(&xmlpath) {
-            return ArcadeRoms::default();
-        }
-        ArcadeRoms::load_file(&xmlpath)
+        es_log::shared_init(KEY, || {
+            let xmlpath = resource_manager::get_resource_path(":/arcaderoms.xml");
+            if !file_system_util::exists(&xmlpath) {
+                return ArcadeRoms::default();
+            }
+            ArcadeRoms::load_file(&xmlpath)
+        })
     })
 }
 
 fn games_db() -> &'static GamesDb {
+    const KEY: &str = "mame_names::games_db";
+    es_log::shared_ref(KEY);
     GAMES_DB.get_or_init(|| {
-        let xmlpath = resource_manager::get_resource_path(":/gamesdb.xml");
-        if !file_system_util::exists(&xmlpath) {
-            return GamesDb::default();
-        }
-        GamesDb::load_file(&xmlpath)
+        es_log::shared_init(KEY, || {
+            let xmlpath = resource_manager::get_resource_path(":/gamesdb.xml");
+            if !file_system_util::exists(&xmlpath) {
+                return GamesDb::default();
+            }
+            GamesDb::load_file(&xmlpath)
+        })
     })
 }
 

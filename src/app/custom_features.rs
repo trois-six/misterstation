@@ -1247,6 +1247,9 @@ type Cached = (String, Option<Arc<CustomFeatures>>);
 
 static CACHE: Mutex<Option<Cached>> = Mutex::new(None);
 
+/// The key of the catalog's reading in the log (see `core::log::shared_ref`).
+const LOG_KEY: &str = "custom_features";
+
 /// The catalog (Batocera's `CustomFeatures::FeaturesLoaded` is
 /// `get().is_some()`): loaded on the first call, again after
 /// [`invalidate`] or when the configuration folder changed.
@@ -1258,6 +1261,9 @@ static CACHE: Mutex<Option<Cached>> = Mutex::new(None);
 pub fn get() -> Option<Arc<CustomFeatures>> {
     test_lock::assert_read("custom_features::get");
     let user_dir = paths::get().user_emulation_station.clone();
+    // (the systems loaded in parallel log its reading as if loaded one
+    // after the other, see `core::log::shared_ref`)
+    crate::core::log::shared_ref(LOG_KEY);
     let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some((dir, catalog)) = &*cache
         && *dir == user_dir
@@ -1270,7 +1276,9 @@ pub fn get() -> Option<Arc<CustomFeatures>> {
     } else {
         SYSTEM_DIR.to_owned()
     };
-    let catalog = CustomFeatures::load(&user_dir, &system_dir).map(Arc::new);
+    let catalog = crate::core::log::shared_init(LOG_KEY, || {
+        CustomFeatures::load(&user_dir, &system_dir).map(Arc::new)
+    });
     *cache = Some((user_dir, catalog.clone()));
     catalog
 }

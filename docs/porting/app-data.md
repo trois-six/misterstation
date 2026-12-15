@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -196,9 +196,10 @@ empty and the code path is ES's. See the
 
 ES loads each system on a `ThreadPool` worker when `ThreadedLoading` is
 set and there are more than 2 cores; Batocera (whose default turns
-`ThreadedLoading` on) from 2 cores, as here: on the DE10-Nano the
-`ThreadPool`'s single worker (one per core but one) loads the systems one
-after the other while the main thread draws the progress. Here too:
+`ThreadedLoading` on) from 2 cores, as here (on the DE10-Nano, ES's
+`ThreadPool` would have a single worker, one per core but one, loading
+the systems one after the other while the main thread draws the
+progress). Here:
 `ThreadedLoader` reads the `<system>` elements on the main thread, each
 worker runs `loadSystem` and builds the complete `Rc` graph of its system
 (system, environment, file tree, theme), and the main thread collects the
@@ -213,16 +214,26 @@ joined, thread-local destructors included, before the main thread touches
 the graphs; that join stays a second line of defense, and a debug build
 asserts that each received system has a single strong reference). ES queues `loadCollectionSystems(true)` on the pool;
 collection systems are `Rc`-based, so it runs on the main thread while the
-workers load. The main thread does not load systems itself between two
-splash updates (a second loader on the DE10-Nano's two cores, 0.4-0.6 s
-less on a large home, estimated): owner's decision of 2026-11-29, no (it
+workers load. The pool's size is Batocera's (`ThreadPool("loadConfig")`,
+two workers per core: four on the DE10-Nano): owner's decision of
+2026-12-14, which replaces the one of 2026-11-29 (no second loader: it
 raises the heap peak when two large gamelists are parsed at once).
-Measured since on the board (start-up study, lever 2, see the
-[study](../research/startup-large-library.md), "Levers applied"):
-Batocera's own pool for `loadConfig` has two workers per core (four
-here); with 12,600 scraped games over ten systems, two workers make the
-system view usable 0.4 s sooner warm and cold, four 0.25-0.5 s, the heap
-peak 0.2-0.3 MB higher. Not applied: the decision is the owner's.
+Measured on the board (start-up study, lever 2 and "Owner's decisions of
+2026-12-14", see the [study](../research/startup-large-library.md)): with
+12,600 scraped games over ten systems, four workers make the system view
+usable 0.25-0.5 s sooner, the heap peak 0.2-0.3 MB higher.
+
+The result does not depend on the pool's size: the systems keep their
+file order (each worker fills its system's slot), each is built from its
+own files, and the log reads as if the systems were loaded one after the
+other: each worker holds back the lines it logs for its system
+(`core::log::capture`) and the lines are written system after system, in
+file order, as soon as the systems before are done. A resource read once
+for every system (the arcade databases, `es_features.cfg`) logs its
+reading at the first request in that order, whichever worker read it
+(`core::log::shared_ref` / `shared_init`). A test loads the same library
+with one, four and eight workers and compares the systems, their games
+and metadata, and the log.
 
 ## Gamelist
 

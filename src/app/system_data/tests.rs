@@ -1,6 +1,7 @@
 //! Characterization tests of the data model: `SystemData`, `FileData`,
 //! `Gamelist`, `FileSorts` and `FileFilterIndex` on temporary ROM trees.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::os::unix::fs::symlink;
 
@@ -1116,24 +1117,147 @@ fn random_games_and_systems_navigation() {
 #[test]
 fn threaded_loading_keeps_file_order() {
     let env = setup();
-    if hardware_concurrency() < 2 {
-        return;
-    }
     let mut systems = Vec::new();
     for i in 0..6 {
         env.touch(&format!("s{i}/game{i}.nes"));
         systems.push(node(&format!("s{i}"), &env.path(&format!("s{i}")), ".nes"));
     }
     systems.push(node("empty", &env.path("none"), ".nes"));
-    ThreadedLoader::start(systems).finish(false);
-    let loaded = system_vector();
-    let names: Vec<_> = loaded.iter().map(|s| s.get_name().to_owned()).collect();
-    assert_eq!(names, ["s0", "s1", "s2", "s3", "s4", "s5"]);
-    for (i, s) in loaded.iter().enumerate() {
-        let game = s.get_root_folder().get_children()[0].clone();
-        assert_eq!(game.get_file_name(), format!("game{i}.nes"));
-        assert!(Rc::ptr_eq(&game.get_system(), s));
+    // ES's one worker on two cores, Batocera's four
+    for workers in [1, 4] {
+        ThreadedLoader::start(systems.clone(), ThreadPool::with_threads(workers)).finish(false);
+        let loaded = system_vector();
+        let names: Vec<_> = loaded.iter().map(|s| s.get_name().to_owned()).collect();
+        assert_eq!(names, ["s0", "s1", "s2", "s3", "s4", "s5"]);
+        for (i, s) in loaded.iter().enumerate() {
+            let game = s.get_root_folder().get_children()[0].clone();
+            assert_eq!(game.get_file_name(), format!("game{i}.nes"));
+            assert!(Rc::ptr_eq(&game.get_system(), s));
+        }
+        with_system_vector(Vec::clear);
     }
+}
+
+/// What a load gave: each system's name and full name, then its tree
+/// (every file's type, path and metadata), in order.
+fn loaded_state() -> Vec<String> {
+    fn walk(folder: &FileData, out: &mut Vec<String>) {
+        for child in folder.get_children().iter() {
+            let md = child.metadata.borrow();
+            let values: Vec<String> = md
+                .get_mdd()
+                .iter()
+                .map(|decl| format!("{}={}", decl.key, md.get(decl.key)))
+                .chain(
+                    md.sparse_values()
+                        .map(|(decl, value)| format!("{}={value}", decl.key)),
+                )
+                .collect();
+            out.push(format!(
+                "  {:?} {} [{}]",
+                child.get_type(),
+                child.get_path(),
+                values.join(", ")
+            ));
+            drop(md);
+            walk(child, out);
+        }
+    }
+    let mut out = Vec::new();
+    for system in system_vector() {
+        out.push(format!(
+            "{} ({})",
+            system.get_name(),
+            system.get_full_name()
+        ));
+        walk(system.get_root_folder(), &mut out);
+    }
+    out
+}
+
+/// Batocera's pool (owner's decision of 2026-12-14): however many workers
+/// load the systems, the systems come in file order with the same games
+/// and metadata, and the log reads the same, system after system (the
+/// lines without their time), the arcade databases read once included.
+#[test]
+fn parallel_loading_matches_one_worker() {
+    let env = setup();
+    let mut systems = Vec::new();
+    for i in 0..10 {
+        let name = format!("s{i}");
+        let mut entries = String::new();
+        for g in 0..40 {
+            env.touch(&format!("{name}/game {g}.nes"));
+            let _ = write!(
+                entries,
+                "<game><path>./game {g}.nes</path><name>Game {i}-{g}</name>\
+                 <desc>Text {g}</desc><rating>0.{}</rating></game>",
+                g % 10
+            );
+        }
+        // a listed game that is not there: a warning in the log
+        entries += "<game><path>./missing.nes</path><name>Missing</name></game>";
+        env.write(
+            &format!("{name}/gamelist.xml"),
+            &format!("<?xml version=\"1.0\"?>\n<gameList>{entries}</gameList>\n"),
+        );
+        systems.push(node(&name, &env.path(&name), ".nes"));
+    }
+    // a broken gamelist (an error), an empty system (a warning)
+    env.touch("broken/a.nes");
+    env.write("broken/gamelist.xml", "<gameList><game>");
+    systems.insert(3, node("broken", &env.path("broken"), ".nes"));
+    systems.insert(6, node("empty", &env.path("none"), ".nes"));
+    // two systems asking for the arcade names: the databases are read by
+    // whichever worker asks first, and logged with the first system
+    for (at, name) in [(2, "mame"), (8, "fbneo")] {
+        env.touch(&format!("{name}/sf2.zip"));
+        env.touch(&format!("{name}/pacman.zip"));
+        let mut arcade = node(name, &env.path(name), ".zip");
+        arcade.platform = "arcade".to_owned();
+        systems.insert(at, arcade);
+    }
+    // the gamelists are only read
+    settings::set_string("SaveGamelistsMode", "never");
+
+    crate::core::log::open();
+    let log_path = crate::core::log::get_log_path();
+    let read_log = || {
+        crate::core::log::flush();
+        let text = fs::read_to_string(&log_path).unwrap();
+        // the lines without their time ("Mon dd hh:mm:ss ")
+        text.lines()
+            .map(|l| l.get(16..).unwrap_or(l).to_owned())
+            .collect::<Vec<_>>()
+    };
+
+    let mut reference: Option<(Vec<String>, Vec<String>)> = None;
+    for workers in [1, 4, 8, 4, 8] {
+        crate::core::mame_names::deinit();
+        let before = read_log().len();
+        ThreadedLoader::start(systems.clone(), ThreadPool::with_threads(workers)).finish(false);
+        let state = loaded_state();
+        let log = read_log()[before..].to_vec();
+        SystemData::delete_systems();
+        match &reference {
+            None => {
+                assert!(state.iter().any(|l| l.contains("name=Game 9-39")));
+                assert!(log.iter().any(|l| l.contains("missing.nes")), "{log:?}");
+                // the arcade names' databases, read once for both systems
+                assert!(
+                    log.iter()
+                        .any(|l| l.contains("Parsing XML file") && l.contains("mame")),
+                    "{log:?}"
+                );
+                reference = Some((state, log));
+            }
+            Some((state1, log1)) => {
+                assert_eq!(&state, state1, "{workers} workers");
+                assert_eq!(&log, log1, "{workers} workers");
+            }
+        }
+    }
+    crate::core::log::close();
     with_system_vector(Vec::clear);
 }
 
