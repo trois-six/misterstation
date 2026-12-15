@@ -505,7 +505,9 @@ fn bezels_are_read_from_their_list() {
 
 #[test]
 fn update_and_disk_scripts() {
-    let _lock = test_lock::lock();
+    // The scripts' logs go to the log folder: a temporary home, never the
+    // user's `~/.emulationstation`.
+    let _home = crate::test_support::TempHome::new();
     reset();
     set_output("batocera-config canupdate", &["43.2"], 0);
     assert_eq!(can_update(), (true, vec!["43.2".to_owned()]));
