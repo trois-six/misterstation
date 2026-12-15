@@ -214,7 +214,7 @@ fn the_entry_a_favorite_writes() {
             );
             assert_eq!(mgl_games(&xml, root), [rom.display().to_string()]);
         }
-        other => panic!("{other:?}"),
+        other @ NewEntry::Link { .. } => panic!("{other:?}"),
     }
     // an MGL of the games folder (Main loads it itself): a link
     let own = root.join("games/NES/Hack.mgl");

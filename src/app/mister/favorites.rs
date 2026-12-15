@@ -338,7 +338,8 @@ fn unused_name(folder: &Path, name: &str) -> PathBuf {
         Some((s, e)) if !s.is_empty() => (s, format!(".{e}")),
         _ => (name, String::new()),
     };
-    (2..)
+    // a folder holds fewer than `u32::MAX` names: one of these is free
+    (2..=u32::MAX)
         .map(|n| folder.join(format!("{stem} ({n}){ext}")))
         .find(|p| !taken(p))
         .expect("an unused name")
@@ -415,6 +416,7 @@ pub fn add(
 /// Un-favorites `game`: removes the entries of `folder` naming it (never a
 /// folder, never another entry, never the `cores` link). Returns the
 /// removed entries.
+#[must_use]
 pub fn remove(folder: &Path, main_root: &Path, game: &str) -> Vec<PathBuf> {
     scan(folder, main_root)
         .into_iter()
@@ -642,7 +644,7 @@ fn show_games(folder: &FileData, shown: &HashMap<String, FileDataRef>) -> usize 
                     count += 1;
                 }
             }
-            _ => {}
+            FileType::Placeholder => {}
         }
     }
     count

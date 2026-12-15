@@ -1297,7 +1297,7 @@ impl SystemData {
                         name(child, names);
                     }
                     FileType::Game => child.set_default_name(core_browser::file_name(file, names)),
-                    _ => {}
+                    FileType::Placeholder => {}
                 }
             }
         }
