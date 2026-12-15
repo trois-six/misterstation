@@ -39,6 +39,7 @@ pub(crate) use codec::{Reader, Writer};
 
 use std::cell::Cell;
 use std::fmt::Write as _;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 
 use crate::app::file_data::{FileData, FileDataRef, FileType};
@@ -85,14 +86,14 @@ const ARCADE_RESOURCES: [&str; 5] = [
 /// In test builds the index is off unless a test turns it on (the
 /// background builder never runs there: see [`run_queued_now`]).
 #[cfg(test)]
-static TEST_ENABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static TEST_ENABLED: AtomicBool = AtomicBool::new(false);
 
 /// Whether the library index is used and built: the `LibraryIndex`
 /// setting (on by default, no menu).
 #[must_use]
 pub fn enabled() -> bool {
     #[cfg(test)]
-    if !TEST_ENABLED.load(std::sync::atomic::Ordering::Relaxed) {
+    if !TEST_ENABLED.load(Ordering::Relaxed) {
         return false;
     }
     settings::get_bool("LibraryIndex")
@@ -226,6 +227,21 @@ fn stale(system: &str, why: &str) {
 
 // Loading -------------------------------------------------------------------
 
+/// The bytes of the index file at `path` (one open, at most
+/// [`MAX_FILE_SIZE`]); `None` when there is none or it cannot be read.
+fn read_index(path: &str) -> Option<Vec<u8>> {
+    use std::io::Read;
+
+    let mut file = std::fs::File::open(path).ok()?;
+    let len = file.metadata().ok().filter(|m| m.is_file())?.len();
+    if len > MAX_FILE_SIZE {
+        return None;
+    }
+    let mut bytes = Vec::with_capacity(usize::try_from(len).ok()?);
+    file.read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
 /// The index file `bytes` checked (magic, length, CRC): its payload.
 fn payload(bytes: &[u8]) -> Option<&[u8]> {
     let header = bytes.get(..16)?;
@@ -258,13 +274,14 @@ pub(crate) fn load(system: &SystemDataRef, root: &FileDataRef) -> Option<bool> {
     // first, then the files are compared)
     crate::app::gamelist::wait_for_system_gamelist_writes(system);
 
-    let path = path_of(name);
-    let bytes = match std::fs::metadata(&path) {
-        Ok(m) if m.len() <= MAX_FILE_SIZE => std::fs::read(&path).ok(),
-        _ => None,
-    };
-    let Some(bytes) = bytes else {
-        stale(name, "no index");
+    let Some(bytes) = read_index(&path_of(name)) else {
+        // a system without a gamelist has no index: the scan reads its
+        // folders, which the index would read again, and the index file
+        // would be one more read (the gamelist's path is the one the scan
+        // asks for next, with the same `exists`)
+        if file_system_util::exists(&system.get_gamelist_path(false)) {
+            stale(name, "no index");
+        }
         return None;
     };
     let Some(payload) = payload(&bytes) else {
@@ -607,7 +624,11 @@ pub(crate) fn build(node: &SystemNode) -> Option<Vec<u8>> {
         result
     });
     BUILDING.with(|b| b.set(false));
-    if recorded.deps.contains(&Dep::Uncacheable) {
+    // no index without a gamelist read: what the index saves is its parse
+    // (the folders are listed again to check it), and a file more to read
+    let gamelist =
+        |d: &Dep| matches!(d, Dep::File { path, sig: Some(_) } if path.ends_with("/gamelist.xml"));
+    if recorded.deps.contains(&Dep::Uncacheable) || !recorded.deps.iter().any(gamelist) {
         return None;
     }
 
@@ -808,7 +829,7 @@ pub(crate) fn after_load(nodes: &[SystemNode]) {
             b.queue.push(name);
         }
     }
-    spawn_if_needed(&mut b);
+    note_pending(&b);
 }
 
 /// MiSTerStation changed the files of `system` (a gamelist saved, a
@@ -822,7 +843,7 @@ pub fn touched(system: &str) {
     if b.nodes.iter().any(|n| n.name() == system) && !b.queue.iter().any(|s| s == system) {
         b.queue.push(system.to_owned());
     }
-    spawn_if_needed(&mut b);
+    note_pending(&b);
 }
 
 /// A game starts: no build starts until [`resume`] (one in progress
@@ -835,16 +856,60 @@ pub fn pause() {
 pub fn resume() {
     let mut b = lock(&BUILDER);
     b.paused = false;
-    spawn_if_needed(&mut b);
+    note_pending(&b);
+}
+
+/// Whether the builder has work and no thread runs: [`ui_idle`] starts it.
+static PENDING: AtomicBool = AtomicBool::new(false);
+
+/// How many frames in a row must leave the screen unchanged before the
+/// builder starts (half a second at 60 Hz): it never competes with the
+/// start-up's last steps, the return from a game, a transition or a scroll.
+const IDLE_FRAMES_BEFORE_BUILD: u32 = 30;
+
+thread_local! {
+    /// The frames in a row that left the screen unchanged (main thread).
+    static IDLE_FRAMES: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Records whether the builder has work to start.
+fn note_pending(b: &Builder) {
+    PENDING.store(
+        !b.running && !b.paused && (!b.queue.is_empty() || b.clean),
+        Ordering::Relaxed,
+    );
+}
+
+/// The main loop's frame: `unchanged` when it left the screen as it was.
+/// After [`IDLE_FRAMES_BEFORE_BUILD`] such frames in a row, the builder
+/// starts if it has work. One atomic load when it has none.
+pub fn ui_idle(unchanged: bool) {
+    if !PENDING.load(Ordering::Relaxed) {
+        return;
+    }
+    let frames = if unchanged {
+        IDLE_FRAMES.with(|f| f.get()) + 1
+    } else {
+        0
+    };
+    if frames < IDLE_FRAMES_BEFORE_BUILD {
+        IDLE_FRAMES.with(|f| f.set(frames));
+        return;
+    }
+    IDLE_FRAMES.with(|f| f.set(0));
+    spawn_if_needed(&mut lock(&BUILDER));
 }
 
 /// Starts the builder thread when there is work and none runs (never in
 /// test builds: see [`run_queued_now`]).
 fn spawn_if_needed(b: &mut Builder) {
-    if b.running || b.paused || (b.queue.is_empty() && !b.clean) || cfg!(test) {
+    let work = !b.queue.is_empty() || b.clean;
+    if b.running || b.paused || !work || cfg!(test) {
+        note_pending(b);
         return;
     }
     b.running = true;
+    note_pending(b);
     let spawned = std::thread::Builder::new()
         .name("library-index".into())
         .spawn(|| {
@@ -866,6 +931,7 @@ fn run_queued() {
             let mut b = lock(&BUILDER);
             if b.paused || (b.queue.is_empty() && !b.clean) {
                 b.running = false;
+                note_pending(&b);
                 return;
             }
             let clean = std::mem::take(&mut b.clean);
@@ -942,7 +1008,7 @@ pub(crate) struct TestEnable;
 impl TestEnable {
     pub(crate) fn new() -> Self {
         assert!(crate::core::test_lock::held());
-        TEST_ENABLED.store(true, std::sync::atomic::Ordering::Relaxed);
+        TEST_ENABLED.store(true, Ordering::Relaxed);
         lock(&STALE).clear();
         let mut b = lock(&BUILDER);
         b.nodes.clear();
@@ -956,7 +1022,7 @@ impl TestEnable {
 #[cfg(test)]
 impl Drop for TestEnable {
     fn drop(&mut self) {
-        TEST_ENABLED.store(false, std::sync::atomic::Ordering::Relaxed);
+        TEST_ENABLED.store(false, Ordering::Relaxed);
         lock(&STALE).clear();
         let mut b = lock(&BUILDER);
         b.nodes.clear();

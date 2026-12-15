@@ -1415,6 +1415,7 @@ pub fn main_loop(h: &mut dyn MainLoopHooks) {
             // period (not 1000 wake-ups per second).
             let period = h.frame_period();
             h.wait_input(period);
+            crate::app::library_index::ui_idle(true);
             continue;
         }
 
@@ -1428,6 +1429,8 @@ pub fn main_loop(h: &mut dyn MainLoopHooks) {
         }
 
         let swap = h.frame(delta_time);
+        // MiSTerStation: the library index is built once the screen rests
+        crate::app::library_index::ui_idle(swap == Swap::Unchanged);
         if running {
             input_wake = pace(h, swap, cur_time, input_wake);
         }

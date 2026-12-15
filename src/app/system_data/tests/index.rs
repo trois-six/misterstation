@@ -208,7 +208,9 @@ fn the_index_gives_what_the_scan_gives() {
     settings::set_string("SaveGamelistsMode", "never");
     crate::core::log::open();
     let systems = library(&env);
-    let names: Vec<&str> = systems.iter().map(SystemNode::name).collect();
+    // the systems with a gamelist (the others have no index: nothing to
+    // save but a parse they do not have)
+    let names = ["nes", "broken", "gb"];
 
     for workers in [1, 4] {
         // no index: every system scanned and queued
@@ -216,17 +218,7 @@ fn the_index_gives_what_the_scan_gives() {
         assert_eq!(queued, sorted(&names), "{workers} workers");
         library_index::run_queued_now();
         assert!(library_index::queued().is_empty());
-        assert_eq!(
-            index_files(),
-            [
-                "broken.idx",
-                "empty.idx",
-                "gb.idx",
-                "mame.idx",
-                "nes.idx",
-                "psx.idx"
-            ]
-        );
+        assert_eq!(index_files(), ["broken.idx", "gb.idx", "nes.idx"]);
         // the index used for every system, the same result
         assert!(
             same_as_scan(&systems, workers).is_empty(),
@@ -277,7 +269,8 @@ fn a_changed_input_makes_the_index_stale() {
         library_index::run_queued_now();
         assert!(same_as_scan(systems, 2).is_empty(), "{change}: used again");
     };
-    let all = ["nes", "broken", "empty", "mame", "psx", "gb"];
+    // (the systems with a gamelist, `psx` once it has one)
+    let all = ["nes", "broken", "psx", "gb"];
 
     // a game added deep in a folder, a game removed
     env.touch("nes/sub/deep/new.nes");
