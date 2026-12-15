@@ -4,7 +4,7 @@ title: Views (ViewController, SystemView, gamelist views, camera animations)
 description: How ES's ViewController, SystemView, IGameListView, ISimpleGameListView, Basic/Detailed/Video/GridGameListView, LaunchAnimation and MoveCameraAnimation map to MiSTerStation's Rust modules, with the re-entrancy design, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, views, viewcontroller, systemview, gamelist, animations, carousel]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:00:00Z }
 sources:
   - { id: es-vc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp, title: ViewController.cpp }
   - { id: es-sv, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/SystemView.cpp, title: SystemView.cpp }
@@ -150,6 +150,47 @@ records the game count; the text (`N GAMES AVAILABLE` /
 where ES's callback runs (the view has no children). `carousel_layout` is
 the type-dependent part of `renderCarousel`.
 
+### Assets loaded visible first
+
+Owner's decision of 2026-12-14 (start-up study, see
+[the study](../research/startup-large-library.md), "Owner's decisions of
+2026-12-14"). ES builds every system's carousel logo and image extras
+when the view is populated, each read and an SVG logo parsed twice and
+rasterized, before the first frame: with carbon and twelve carousel
+entries, 265 ms of the 317-387 ms the view takes on the DE10-Nano. Here
+`populate` builds the same components with their images deferred
+(`ImageComponent::set_deferred`, see the
+[resources notes](core-resources.md), "Deferred images"):
+
+* **First frame.** What the frame draws is loaded at once, as ES loads it,
+  before it is drawn: the logos that can show inside the carousel's area
+  (`logo_may_show`: within their maximum size around their place, the
+  scale at most 1; a rotated logo always), and the extras ES draws. ES's
+  buffer logos, outside the carousel's area (no pixel drawn), are not
+  drawn while still deferred. The first frame is ES's, pixel for pixel.
+* **Background.** At the end of the first frame (`start_assets`), the
+  other systems' logos and extras go to ES's `TextureLoader` thread, the
+  farthest from the selected system first, so that the nearest come out
+  of its queue first (it takes the newest request first). Each update
+  advances them (`advance_assets`): an image is laid out once its file
+  is read and its raster queued; a loaded one leaves the list. With the
+  last one the list is empty and nothing runs any more (the loader thread
+  is ES's and waits on its condition variable).
+* **Navigation.** A cursor move (`hurry_assets`) puts the assets of the
+  target and of the logos around it (half the logos shown plus ES's
+  resting buffer) at the front of the loader's queue, the target's own
+  first out. While the carousel moves (a held direction, a move's
+  animation: `assets_wait`), a logo or extra still deferred is not drawn:
+  it shows as soon as the loader has loaded it (a move never waits for a
+  file; measured, loading it in the frame made frames of 0.4-0.45 s in
+  the first scrolls). At rest, one still deferred is loaded in the frame
+  before it is drawn, as ES had loaded it: the view at rest is ES's.
+* **Extras of Batocera's view.** Not deferred: its renderer reads their
+  sizes before drawing them, and Batocera themes load them on draw
+  (`AsyncImages`) anyway. The logos are deferred in both views.
+* **MiSTer's menu core.** The pictures of the next steps are named again
+  once the last asset is loaded (their sizes are known then).
+
 ## Deliberate differences
 
 | Item | ES | Rust | Why |
@@ -160,6 +201,7 @@ the type-dependent part of `renderCarousel`.
 | Removed views leave `mChildren` | when the last `shared_ptr` goes | when removed from the map | same children once the current view is reassigned |
 | `getCursor() == NULL` events in `goToStart` / `ISimpleGameListView::input` | "NULL" branches | not ported | the cursor is never null (a placeholder at least) |
 | `std::map` of views | keyed by pointer | vector sorted by address | same order, no allocation per lookup |
+| The system view's logos and image extras | read (logos rasterized) when the view is built | read when first drawn or in the background, the target of a move first ("Assets loaded visible first") | owner's decision of 2026-12-14: with Batocera's loader pool, the view usable 0.6 s sooner warm with 12,600 scraped games over ten systems; the same pixels at rest |
 | The automatic view type (`getGameListView`) | `getVideoPath()` and `getThumbnailPath()` of every game (two `std::string` copies, Batocera's `LocalArt` read up to four times per game), until a video is found | without `LocalArt`, the `video`, `thumbnail` and `image` metadata tested in place, the setting read once | the same answers (without local art they are those values); the scan runs at each view creation and reload, and with a theme that has a video view and a library without videos (usual on MiSTer) it reads every game: 20-40 ms at 20,000 games on the DE10-Nano (estimated), now a few ms |
 
 ## ES bugs fixed

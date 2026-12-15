@@ -64,7 +64,7 @@ use self::shared::{Dedup, Interner, PropertyList};
 #[cfg(test)]
 pub use self::storyboard::Easing;
 pub use self::storyboard::{Animation, AnimationKind, AnimationValue, Storyboard};
-use super::gui_component::ComponentRef;
+use super::gui_component::{ComponentRef, GuiComponent};
 use super::math::{Vec2, Vec4};
 use super::settings;
 use super::utils::file_system_util as fs;
@@ -2046,6 +2046,17 @@ impl ThemeData {
     /// [`ThemeData::make_extras`] with each component's element name
     /// (Batocera's `getTag`).
     pub fn make_extras_named(theme: &Rc<ThemeData>, view: &str) -> Vec<(String, ComponentRef)> {
+        Self::make_extras_prepared(theme, view, &mut |_| {})
+    }
+
+    /// [`ThemeData::make_extras_named`], `prepare` called on each component
+    /// before it is themed (not in ES: the system view defers the loading
+    /// of its image extras, see `ImageComponent::set_deferred`).
+    pub fn make_extras_prepared(
+        theme: &Rc<ThemeData>,
+        view: &str,
+        prepare: &mut dyn FnMut(&mut dyn GuiComponent),
+    ) -> Vec<(String, ComponentRef)> {
         let mut comps = Vec::new();
 
         let Some(view_it) = theme.find_view(view) else {
@@ -2084,6 +2095,7 @@ impl ThemeData {
                 {
                     let mut c = comp.borrow_mut();
                     c.set_default_z_index(10.0);
+                    prepare(&mut *c);
                     c.apply_theme(theme, view, key, theme_flags::ALL);
                 }
                 comps.push((key.clone(), comp));

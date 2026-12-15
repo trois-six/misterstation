@@ -49,6 +49,24 @@ fn convert_color(color: u32) -> u32 {
     color
 }
 
+/// Not in ES (owner's decision of 2026-12-14, see
+/// `docs/research/startup-large-library.md`): where an image that loads
+/// its file later stands ([`ImageComponent::set_deferred`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Deferral {
+    /// Loaded as ES loads it.
+    #[default]
+    No,
+    /// The next file set is loaded later.
+    Wanted,
+    /// Its texture is not read yet (no size, not laid out). `queued`: on
+    /// the loader thread's queue.
+    Unread { queued: bool },
+    /// Laid out; its texture's pixels (an SVG's raster at the size laid
+    /// out) still to load. `queued`: on the loader thread's queue.
+    Laid { queued: bool },
+}
+
 /// `class ImageComponent`.
 pub struct ImageComponent {
     base: GuiComponentBase,
@@ -110,6 +128,9 @@ pub struct ImageComponent {
     ext: Option<Box<ThemeExt>>,
     /// Batocera's image properties (`None` for RetroPie themes).
     bato: Option<Box<ImageBatocera>>,
+
+    /// Not in ES: an image whose file loads later (see [`Deferral`]).
+    deferral: Deferral,
 }
 
 /// `ALIGN_LEFT` / `ALIGN_TOP`, `ALIGN_CENTER`, `ALIGN_RIGHT` /
@@ -244,9 +265,132 @@ impl ImageComponent {
             linear: false,
             ext: None,
             bato: None,
+            deferral: Deferral::No,
         };
         c.update_colors();
         c
+    }
+
+    /// Not in ES (owner's decision of 2026-12-14: the system view's assets
+    /// load visible first, the others in the background): the next file
+    /// set is not read when it is set. It is read, the image laid out and
+    /// its texture loaded as ES would have loaded it when set, at the
+    /// latest before the image is drawn ([`Self::load_deferred_now`], from
+    /// [`GuiComponent::render`]), or earlier on the loader thread
+    /// ([`Self::advance_deferred`]): once loaded, the image is the one ES
+    /// makes, pixel for pixel. Not for Batocera's `AsyncImages` loads,
+    /// already made when the image is drawn.
+    pub fn set_deferred(&mut self) {
+        if self.deferral == Deferral::No {
+            self.deferral = Deferral::Wanted;
+        }
+    }
+
+    /// Not in ES: whether the image's file is still to be loaded
+    /// ([`Self::set_deferred`]).
+    #[must_use]
+    pub fn is_deferred(&self) -> bool {
+        matches!(
+            self.deferral,
+            Deferral::Unread { .. } | Deferral::Laid { .. }
+        )
+    }
+
+    /// Not in ES: the deferred image is loaded at once, as ES loads it
+    /// when its file is set: its texture read, the image laid out, and a
+    /// non-dynamic texture (an SVG's raster at the size laid out) loaded;
+    /// a dynamic one is then loaded by ES's own means (at its first draw,
+    /// on the loader thread, as when ES sets its file).
+    pub fn load_deferred_now(&mut self) {
+        if !self.is_deferred() {
+            return;
+        }
+        let Some(texture) = self.texture.clone() else {
+            return;
+        };
+        if let Deferral::Unread { .. } = self.deferral {
+            // (a texture whose size is known was read by the loader thread)
+            if !texture.update_texture_size() {
+                texture.load_now();
+            }
+            self.deferral = Deferral::Laid { queued: false };
+            self.resize();
+        }
+        if texture.is_owned() && texture.is_load_pending() {
+            texture.load_now();
+        }
+        self.end_deferral(&texture);
+    }
+
+    /// Not in ES: one step of the deferred image's loading on the loader
+    /// thread: its texture queued, the image laid out once the texture
+    /// was read, then its pixels queued (an SVG's raster at its size).
+    /// Each step waits for the loader thread, which wakes the main loop
+    /// when it is done. True once the image is loaded.
+    pub fn advance_deferred(&mut self) -> bool {
+        if !self.is_deferred() {
+            return true;
+        }
+        let Some(texture) = self.texture.clone() else {
+            return true;
+        };
+        // (out of the loader thread's queue while a game ran)
+        if texture.take_unqueued() {
+            self.deferral = match self.deferral {
+                Deferral::Unread { .. } => Deferral::Unread { queued: false },
+                _ => Deferral::Laid { queued: false },
+            };
+        }
+        if let Deferral::Unread { queued } = self.deferral {
+            if !texture.update_texture_size() {
+                if !queued {
+                    texture.load_in_background();
+                    self.deferral = Deferral::Unread { queued: true };
+                }
+                return false;
+            }
+            self.deferral = Deferral::Laid { queued: false };
+            self.resize();
+        }
+        if let Deferral::Laid { queued } = self.deferral
+            && texture.is_load_pending()
+        {
+            if !queued {
+                texture.load_in_background();
+                self.deferral = Deferral::Laid { queued: true };
+            }
+            return false;
+        }
+        self.end_deferral(&texture);
+        true
+    }
+
+    /// Not in ES: the deferred image's next load is put at the front of
+    /// the loader thread's queue (the image is about to be drawn).
+    pub fn hurry_deferred(&mut self) {
+        if !self.is_deferred() {
+            return;
+        }
+        let Some(texture) = self.texture.clone() else {
+            return;
+        };
+        match self.deferral {
+            Deferral::Unread { .. } => {
+                texture.load_in_background();
+                self.deferral = Deferral::Unread { queued: true };
+            }
+            Deferral::Laid { .. } if texture.is_load_pending() => {
+                texture.load_in_background();
+                self.deferral = Deferral::Laid { queued: true };
+            }
+            _ => {}
+        }
+    }
+
+    /// The deferred image is loaded: from now on, as ES's.
+    fn end_deferral(&mut self, texture: &TextureResource) {
+        self.deferral = Deferral::No;
+        texture.end_deferral();
     }
 
     /// `getTextureSize`: the size of the current texture, or (0, 0) if none
@@ -597,11 +741,15 @@ impl ImageComponent {
         self.load_on_draw = false;
         self.loading_texture = None;
         let on_draw = self.dynamic && !self.force_load && texture_resource::async_images();
+        // (see `set_deferred`; Batocera's `AsyncImages` loads first)
+        let deferred = !on_draw && !self.force_load && self.deferral != Deferral::No;
         let bound = self.draw_bound(tile, None);
         let share = self.share();
         let (force_load, dynamic) = (self.force_load, self.dynamic);
         let get = |path: &str| {
-            if on_draw && !path.starts_with(":/") {
+            if deferred && !path.starts_with(":/") {
+                TextureResource::get_deferred(path, tile, dynamic, bound, share)
+            } else if on_draw && !path.starts_with(":/") {
                 TextureResource::get_on_draw(path, tile, bound, share)
             } else {
                 TextureResource::get_shared(
@@ -626,6 +774,16 @@ impl ImageComponent {
             }
         } else {
             self.texture = Some(get(path));
+        }
+
+        if deferred {
+            self.deferral = match &self.texture {
+                // (a texture shared with an image that loaded it)
+                Some(texture) if !texture.update_texture_size() => {
+                    Deferral::Unread { queued: false }
+                }
+                _ => Deferral::No,
+            };
         }
 
         if on_draw
@@ -1247,6 +1405,8 @@ impl GuiComponent for ImageComponent {
         if !self.is_visible() {
             return;
         }
+        // (a deferred image is drawn as ES draws it: loaded first)
+        self.load_deferred_now();
         // Batocera: "Required when hosted in a grid/list"
         self.watch_loading();
         // (before the transform, which depends on the size)
@@ -2643,6 +2803,95 @@ mod tests {
             }
         }
         assert!(done(img), "timed out");
+    }
+
+    /// The system view's deferred assets (owner's decision of
+    /// 2026-12-14): an image whose file is read later reads nothing when
+    /// set, and is laid out and drawn as the image loaded at once, whether
+    /// it is loaded when drawn or on the loader thread first; dynamic or
+    /// not, a bitmap or an SVG.
+    #[test]
+    fn deferred_images_load_when_drawn_or_in_the_background() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(W, H);
+        settings::set_bool("AsyncImages", false);
+        let dir = tempfile::tempdir().unwrap();
+        let png = detailed_png(dir.path(), "a.png", 64, 48);
+        let svg = dir.path().join("logo.svg");
+        std::fs::write(
+            &svg,
+            br#"<svg xmlns="http://www.w3.org/2000/svg" width="90" height="30"><rect width="90" height="30" fill="red"/><circle cx="45" cy="15" r="12" fill="blue"/></svg>"#,
+        )
+        .unwrap();
+        let svg = svg.to_str().unwrap().to_owned();
+        let size = Vec2::new(200.0, 50.0);
+        let make = |path: &str, dynamic: bool, deferred: bool| {
+            let mut img = ImageComponent::new_ex(false, dynamic);
+            if deferred {
+                img.set_deferred();
+            }
+            img.set_origin(0.5, 0.5);
+            img.set_position(640.3, 360.6, 0.0);
+            img.set_max_size_v(size);
+            img.set_image(path, false);
+            img
+        };
+        for path in [&png, &svg] {
+            for dynamic in [false, true] {
+                // ES's image, drawn until its texture is there
+                let mut at_once = make(path, dynamic, false);
+                let mut expected = rasterize(&rec, &mut at_once, &Transform::IDENTITY);
+                wait_for(&mut at_once, false, |img| {
+                    img.get_texture().is_some_and(|t| !t.is_load_pending())
+                });
+                for _ in 0..30 {
+                    expected = rasterize(&rec, &mut at_once, &Transform::IDENTITY);
+                }
+                let expected_size = at_once.get_size();
+                let expected_vertices = *at_once.vertices();
+                drop(at_once);
+
+                for background in [false, true] {
+                    let mut img = make(path, dynamic, true);
+                    let texture = img.get_texture().unwrap();
+                    assert!(img.is_deferred(), "{path} {dynamic}");
+                    assert_eq!(img.get_size(), Vec2::ZERO);
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    assert!(
+                        texture.is_load_pending(),
+                        "read before asked: {path} {dynamic}"
+                    );
+                    if background {
+                        let start = Instant::now();
+                        while !img.advance_deferred()
+                            && start.elapsed() < std::time::Duration::from_mins(1)
+                        {
+                            std::thread::sleep(std::time::Duration::from_millis(1));
+                        }
+                        assert!(!img.is_deferred(), "{path} {dynamic}");
+                        assert!(!texture.is_load_pending());
+                    }
+                    let mut frame = Vec::new();
+                    for _ in 0..30 {
+                        frame = rasterize(&rec, &mut img, &Transform::IDENTITY);
+                        if dynamic && !background {
+                            // ES's own load of a dynamic texture
+                            wait_for(&mut img, false, |img| {
+                                img.get_texture().is_some_and(|t| !t.is_load_pending())
+                            });
+                        }
+                    }
+                    assert!(!img.is_deferred());
+                    assert_eq!(
+                        img.get_size(),
+                        expected_size,
+                        "{path} {dynamic} {background}"
+                    );
+                    assert_eq!(*img.vertices(), expected_vertices);
+                    assert!(frame == expected, "{path} {dynamic} {background}");
+                }
+            }
+        }
     }
 
     /// Batocera's `ensureTexture` (the system view's neighbours): an image

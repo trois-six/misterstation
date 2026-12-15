@@ -35,6 +35,21 @@
 //!   Batocera's curve and speed, `staticBackground*` images and videos are
 //!   drawn behind the carousel for every system, and `{random:...}` image
 //!   extras show random game media of their system.
+//!
+//! # Assets loaded visible first
+//!
+//! Not in ES (owner's decision of 2026-12-14, see
+//! `docs/research/startup-large-library.md`): ES loads every system's
+//! carousel logo and image extras when the view is built, before its first
+//! frame. Here their files are read later (`ImageComponent::set_deferred`):
+//! what a frame draws is loaded first, at once, as ES loads it (the
+//! first frame is ES's); after the first frame the others load on ES's
+//! texture loader thread, nearest to the selected system first, and a
+//! cursor move puts the target's at the front of its queue
+//! ([`SystemView::advance_assets`]). While the carousel moves, an asset
+//! not loaded yet is not drawn (it shows once the loader has it); at rest
+//! it is loaded before it is drawn. Once loaded, every image is the one
+//! ES makes. The loading ends with the last asset: nothing runs after it.
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
@@ -278,6 +293,9 @@ pub struct SystemViewData {
     /// Batocera: `{random:...}` image extras whose playlist is set when
     /// the system's extras first show.
     pub random_images_pending: bool,
+    /// Not in ES: the logo and image extras whose files are still to load
+    /// (see "Assets loaded visible first").
+    pub deferred: Vec<ComponentRef>,
 }
 
 /// The kind of an extra, as Batocera's `renderExtras` tells them apart
@@ -438,6 +456,11 @@ pub struct SystemView {
     /// Batocera's `mStaticBackgrounds`: the `staticBackground*` images and
     /// videos, drawn behind the carousel for every system.
     static_backgrounds: Vec<ComponentRef>,
+    /// Not in ES (see "Assets loaded visible first"): the deferred assets
+    /// load in the background (from the first frame on).
+    assets_started: bool,
+    /// The entries with deferred assets still to load.
+    assets_pending: Vec<usize>,
     /// Scratch flags of the cross-fade (kept between frames: no
     /// allocation per frame).
     fade_flags: Vec<bool>,
@@ -489,6 +512,8 @@ impl SystemView {
             static_backgrounds: Vec::new(),
             fade_flags: Vec::new(),
             carousel_press: mouse::CarouselPress::default(),
+            assets_started: false,
+            assets_pending: Vec::new(),
         };
 
         s.set_size(
@@ -502,6 +527,8 @@ impl SystemView {
     fn populate(&mut self) {
         self.list.entries.clear();
         self.extras_kept = -1;
+        self.assets_started = false;
+        self.assets_pending.clear();
 
         for it in system_data::system_vector() {
             let theme = it.get_theme();
@@ -533,6 +560,8 @@ impl SystemView {
                         || (!default_path.is_empty() && resource_manager::file_exists(default_path))
                     {
                         let mut l = ImageComponent::new_ex(false, false);
+                        // (loaded when drawn or in the background)
+                        l.set_deferred();
                         l.set_max_size_v(self.carousel.logo_size * self.carousel.logo_scale);
                         // Batocera's carousel logos are linear textures
                         // (`CarouselComponent::ensureLogo`); only its
@@ -616,8 +645,18 @@ impl SystemView {
                     l.set_position(denormalized.x, denormalized.y, 0.0);
                 }
 
-                // make background extras
-                let mut named_extras = ThemeData::make_extras_named(&it.get_theme(), "system");
+                // make background extras (ES's view: their images loaded
+                // when drawn or in the background; Batocera's lays them out
+                // before they draw, and its themes load them when drawn)
+                let defer_extras = !self.batocera;
+                let mut named_extras =
+                    ThemeData::make_extras_prepared(&it.get_theme(), "system", &mut |c| {
+                        if defer_extras
+                            && let Some(image) = c.as_any_mut().downcast_mut::<ImageComponent>()
+                        {
+                            image.set_deferred();
+                        }
+                    });
 
                 // sort the extras by z-index
                 named_extras.sort_by(|(_, a), (_, b)| {
@@ -645,6 +684,16 @@ impl SystemView {
                 } else {
                     BoundComponents::default()
                 };
+                let deferred = std::iter::once(&logo)
+                    .chain(&background_extras)
+                    .filter(|c| {
+                        c.borrow()
+                            .as_any()
+                            .downcast_ref::<ImageComponent>()
+                            .is_some_and(ImageComponent::is_deferred)
+                    })
+                    .cloned()
+                    .collect();
                 let e = Entry {
                     name: it.get_name().to_owned(),
                     object: it.clone(),
@@ -655,6 +704,7 @@ impl SystemView {
                         activate_extras: batocera,
                         extra_info,
                         random_images_pending,
+                        deferred,
                     },
                 };
                 IListComponent::add(self, e);
@@ -669,6 +719,149 @@ impl SystemView {
                 ))));
             }
         }
+    }
+
+    /// Not in ES (see "Assets loaded visible first"): after the first
+    /// frame, the deferred assets go to the loader thread, the farthest
+    /// from the selected system first so that the nearest come first out
+    /// of its queue (it takes the newest requests first).
+    fn start_assets(&mut self) {
+        self.assets_started = true;
+        let n = self.list.entries.len();
+        self.assets_pending = (0..n)
+            .filter(|&i| !self.list.entries[i].data.deferred.is_empty())
+            .collect();
+        if self.assets_pending.is_empty() {
+            return;
+        }
+        let cursor = usize::try_from(self.list.cursor).unwrap_or(0);
+        let ring = |i: usize| {
+            let d = (i + n - cursor) % n;
+            d.min(n - d)
+        };
+        let mut order = self.assets_pending.clone();
+        order.sort_by_key(|&i| std::cmp::Reverse(ring(i)));
+        for i in order {
+            self.advance_entry_assets(i);
+        }
+    }
+
+    /// One loading step of entry `index`'s deferred assets (see
+    /// `ImageComponent::advance_deferred`); the loaded ones leave the list.
+    /// True once none is left.
+    fn advance_entry_assets(&mut self, index: usize) -> bool {
+        let deferred = &mut self.list.entries[index].data.deferred;
+        deferred.retain(|c| {
+            !c.borrow_mut()
+                .as_any_mut()
+                .downcast_mut::<ImageComponent>()
+                .is_none_or(ImageComponent::advance_deferred)
+        });
+        deferred.is_empty()
+    }
+
+    /// Not in ES: the next loading steps of the deferred assets, at each
+    /// update while some are left (the loader thread wakes the main loop
+    /// at the end of each load); nothing once all are loaded.
+    fn advance_assets(&mut self) {
+        if !self.assets_started || self.assets_pending.is_empty() {
+            return;
+        }
+        let mut k = 0;
+        while k < self.assets_pending.len() {
+            let index = self.assets_pending[k];
+            if index >= self.list.entries.len() || self.advance_entry_assets(index) {
+                self.assets_pending.swap_remove(k);
+            } else {
+                k += 1;
+            }
+        }
+        // the pictures of the next steps (MiSTer's menu core) are named
+        // from laid out extras: named again once the last is
+        if self.assets_pending.is_empty() && self.showing && !self.base.is_animation_playing(0) {
+            self.name_next_pictures();
+        }
+    }
+
+    /// Not in ES: the deferred assets the move to the cursor's system will
+    /// draw (its extras, the logos around it) go to the front of the
+    /// loader thread's queue, the nearest last (first out).
+    fn hurry_assets(&mut self) {
+        if !self.assets_started || self.assets_pending.is_empty() {
+            return;
+        }
+        let Ok(n) = i32::try_from(self.list.entries.len()) else {
+            return;
+        };
+        let reach = self.carousel.max_logo_count / 2 + LOGO_BUFFERS_RIGHT[1];
+        for distance in (0..=reach).rev() {
+            for side in [-distance, distance] {
+                let index = (self.list.cursor + side).rem_euclid(n) as usize;
+                for comp in &self.list.entries[index].data.deferred {
+                    if let Some(image) = comp
+                        .borrow_mut()
+                        .as_any_mut()
+                        .downcast_mut::<ImageComponent>()
+                    {
+                        image.hurry_deferred();
+                    }
+                }
+                if distance == 0 {
+                    break;
+                }
+            }
+        }
+    }
+
+    /// Not in ES: whether the deferred assets a frame meets wait for the
+    /// loader thread instead of loading in the frame: while the carousel
+    /// and the extras move (a held direction or a move's animation), so
+    /// that a move never waits for a file; at rest, what shows is loaded
+    /// first, as ES had loaded it.
+    fn assets_wait(&self) -> bool {
+        self.assets_started
+            && !self.assets_pending.is_empty()
+            && (self.base.is_animation_playing(0) || self.is_scrolling())
+    }
+
+    /// Whether a carousel logo drawn at `logo_trans` (not rotated) can
+    /// show inside the carousel's area, whatever its size once loaded: its
+    /// size is at most its maximum size (`setMaxSize`) and its scale at
+    /// most 1, so it is drawn within that size placed at its position by
+    /// its origin (a pixel more on each side).
+    fn logo_may_show(
+        &self,
+        logo: &dyn GuiComponent,
+        logo_trans: &Transform,
+        clip: (Vec2, Vec2),
+    ) -> bool {
+        let max = self.carousel.logo_size * self.carousel.logo_scale;
+        let pos = logo.get_position();
+        let origin = logo.get_origin();
+        let (lo, hi) = (
+            Vec2::new(
+                pos.x - origin.x * max.x - 1.0,
+                pos.y - origin.y * max.y - 1.0,
+            ),
+            Vec2::new(
+                pos.x + (1.0 - origin.x) * max.x + 1.0,
+                pos.y + (1.0 - origin.y) * max.y + 1.0,
+            ),
+        );
+        let corners = [
+            Vec3::new(lo.x, lo.y, 0.0),
+            Vec3::new(hi.x, lo.y, 0.0),
+            Vec3::new(lo.x, hi.y, 0.0),
+            Vec3::new(hi.x, hi.y, 0.0),
+        ];
+        let (mut min, mut max) = (Vec2::new(f32::MAX, f32::MAX), Vec2::new(f32::MIN, f32::MIN));
+        for c in corners {
+            let p = *logo_trans * c;
+            min = Vec2::new(min.x.min(p.x), min.y.min(p.y));
+            max = Vec2::new(max.x.max(p.x), max.y.max(p.y));
+        }
+        let (at, size) = clip;
+        max.x > at.x && max.y > at.y && min.x < at.x + size.x && min.y < at.y + size.y
     }
 
     /// `goToSystem(system, animate)`.
@@ -1539,11 +1732,32 @@ impl SystemView {
         // MiSTer's menu core: the logos may be shown by its sprite layer
         // (not in ES; the same commands in the frame)
         let sprites = renderer::sprites_wanted();
+        let clip = (clip_pos, self.carousel.size);
+        let moving = self.assets_wait();
         self.for_each_carousel_logo(
             &carousel_trans,
             |index, logo_trans, scale, opacity, rotation| {
                 let comp = &self.list.entries[index].data.logo;
                 let mut comp = comp.borrow_mut();
+                // Not in ES: a logo still to load is loaded when it can
+                // show at rest; one of ES's buffer logos outside the
+                // carousel's area (no pixel drawn), or any while the
+                // carousel moves, is left to the loader thread (it shows
+                // once loaded)
+                if comp
+                    .as_any()
+                    .downcast_ref::<ImageComponent>()
+                    .is_some_and(ImageComponent::is_deferred)
+                {
+                    if moving
+                        || (rotation.is_none() && !self.logo_may_show(&*comp, &logo_trans, clip))
+                    {
+                        return;
+                    }
+                    if let Some(image) = comp.as_any_mut().downcast_mut::<ImageComponent>() {
+                        image.load_deferred_now();
+                    }
+                }
                 if let Some(rotation) = rotation {
                     comp.set_rotation_degrees(rotation);
                     comp.set_rotation_origin(rotation_origin.x, rotation_origin.y);
@@ -1585,6 +1799,7 @@ impl SystemView {
 
         // Adding texture loading buffers depending on scrolling speed and status
         let buffer_index = (self.get_scrolling_velocity() + 1) as usize;
+        let moving = self.assets_wait();
 
         // (MiSTer's menu core: the view's area moves with a camera that
         // slides the views, see `renderer::pages`)
@@ -1640,6 +1855,16 @@ impl SystemView {
                 let data = &self.list.entries[index as usize].data;
                 for extra in &data.background_extras {
                     let mut extra = extra.borrow_mut();
+                    // Not in ES: an extra still to load waits for the
+                    // loader thread while the view moves
+                    if moving
+                        && extra
+                            .as_any()
+                            .downcast_ref::<ImageComponent>()
+                            .is_some_and(ImageComponent::is_deferred)
+                    {
+                        continue;
+                    }
                     if extra.get_z_index() >= lower && extra.get_z_index() < upper {
                         extra.render(&extras_trans);
                     }
@@ -2315,6 +2540,8 @@ impl IListComponent for SystemView {
         }
         self.update_extra_bindings();
         self.activate_extras(state == CursorState::Scrolling && self.is_scrolling());
+        // Not in ES: what the move will draw loads first
+        self.hurry_assets();
 
         // update help style
         self.update_help_prompts();
@@ -2747,6 +2974,8 @@ impl GuiComponent for SystemView {
         }
 
         self.list_update(delta_time);
+        // Not in ES: the deferred assets' next loading steps
+        self.advance_assets();
         // Batocera themes: the selected system's extras play their
         // storyboards (ES's extras are static and never updated), and
         // those of the system left while they slide or fade out
@@ -2828,6 +3057,12 @@ impl GuiComponent for SystemView {
             self.render_extras_batocera(&trans, hi, f32::from(i16::MAX));
         } else {
             self.render_extras(&trans, hi, f32::from(i16::MAX));
+        }
+
+        // Not in ES: the first frame drew what shows; the other assets
+        // load in the background
+        if !self.assets_started {
+            self.start_assets();
         }
     }
 
@@ -3840,6 +4075,133 @@ mod tests {
             format!("{}/nes/1.mp4", env.roms)
         );
         v.on_hide();
+    }
+
+    /// `count` systems `s0`... whose themes have an SVG logo (a width of
+    /// its own each) and an SVG image extra.
+    fn write_systems_with_svg_assets(env: &Env, count: usize) {
+        let names: Vec<String> = (0..count).map(|i| format!("s{i}")).collect();
+        for (i, name) in names.iter().enumerate() {
+            env.write(
+                &format!("{name}/theme.xml"),
+                "<theme><formatVersion>6</formatVersion><view name=\"system\">\
+                 <image name=\"logo\"><path>./logo.svg</path></image>\
+                 <image name=\"bg\" extra=\"true\"><path>./bg.svg</path>\
+                 <size>0.3 0</size><pos>0.5 0.2</pos></image>\
+                 </view></theme>",
+            );
+            env.write(
+                &format!("{name}/logo.svg"),
+                &format!(
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"30\">\
+                     <rect width=\"100%\" height=\"30\" fill=\"#{i}0{i}0{i}0\"/></svg>",
+                    60 + 10 * i
+                ),
+            );
+            env.write(
+                &format!("{name}/bg.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"20\">\
+                 <circle cx=\"20\" cy=\"10\" r=\"9\" fill=\"blue\"/></svg>",
+            );
+            add_system(env, name, &["a.nes"]);
+        }
+    }
+
+    /// The deferred assets of the logos and extras of every system: built
+    /// unread, the first frame loads what it draws, the others load in the
+    /// background (the target of a move first), and the view once loaded
+    /// is the one built with every asset loaded at once (ES's).
+    #[test]
+    fn assets_load_visible_first_then_in_the_background() {
+        let env = setup();
+        settings::set_bool("AsyncImages", false);
+        write_systems_with_svg_assets(&env, 9);
+        let deferred = |v: &SystemView, i: usize| {
+            let logo = v.entries()[i].data.logo.borrow();
+            logo.as_any()
+                .downcast_ref::<ImageComponent>()
+                .unwrap()
+                .is_deferred()
+        };
+
+        // ES's view: every asset loaded when built
+        let mut at_once = SystemView::new();
+        for e in &at_once.list.entries {
+            for c in &e.data.deferred {
+                let mut c = c.borrow_mut();
+                c.as_any_mut()
+                    .downcast_mut::<ImageComponent>()
+                    .unwrap()
+                    .load_deferred_now();
+            }
+        }
+        let pixels = |v: &mut SystemView| {
+            v.render(&Transform::IDENTITY);
+            crate::core::renderer::software::rasterize(
+                &crate::core::renderer::DisplayList::from_cmds(&env.rec.frame()),
+                1280,
+                720,
+            )
+        };
+        // the frames once the extras (loaded by ES's loader, then faded
+        // in) settled
+        let settled = |v: &mut SystemView| {
+            let start = std::time::Instant::now();
+            let extras_pending = |v: &SystemView| {
+                v.entries().iter().any(|e| {
+                    e.data.background_extras.iter().any(|c| {
+                        c.borrow()
+                            .as_any()
+                            .downcast_ref::<ImageComponent>()
+                            .and_then(ImageComponent::get_texture)
+                            .is_some_and(|t| t.is_load_pending())
+                    })
+                })
+            };
+            while extras_pending(v) && start.elapsed() < std::time::Duration::from_mins(1) {
+                pixels(v);
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            (0..20).map(|_| pixels(v)).last().unwrap()
+        };
+        let expected_first = pixels(&mut at_once);
+        let expected = settled(&mut at_once);
+        let sizes = |v: &SystemView| {
+            v.entries()
+                .iter()
+                .map(|e| e.data.logo.borrow().get_size())
+                .collect::<Vec<_>>()
+        };
+        let expected_sizes = sizes(&at_once);
+        assert!(expected_sizes.iter().all(|s| s.x > 0.0));
+        drop(at_once);
+
+        let mut v = SystemView::new();
+        assert!((0..9).all(|i| deferred(&v, i)));
+        assert_eq!(v.entries()[0].data.deferred.len(), 2);
+        // the first frame: the logos that show are loaded and drawn as ES
+        // draws them; ES's buffer logos outside the carousel are not
+        assert_eq!(pixels(&mut v), expected_first);
+        assert!(!deferred(&v, 0) && !deferred(&v, 1) && !deferred(&v, 8));
+        assert!(deferred(&v, 4), "a logo far from the selected one");
+        assert!(v.assets_started);
+
+        // a move: its target's assets go first; the others load in the
+        // background
+        v.select_index(4);
+        let start = std::time::Instant::now();
+        while !v.assets_pending.is_empty() && start.elapsed() < std::time::Duration::from_mins(1) {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            v.update(0);
+        }
+        assert!(v.assets_pending.is_empty(), "timed out");
+        assert!((0..9).all(|i| !deferred(&v, i)));
+        assert_eq!(sizes(&v), expected_sizes);
+        // once loaded, the view is ES's
+        v.select_index(0);
+        v.base.finish_animation(0);
+        v.update(0);
+        assert_eq!(settled(&mut v), expected);
     }
 
     #[test]

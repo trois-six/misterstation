@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-10T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -1090,6 +1090,51 @@ Tests: `image_io` (`box_rescale_is_freeimage_s`,
 `image_component` (`batocera_loading_rescales_bitmaps_as_batocera`: the
 texels, growth, cover, the screen bound without `OptimizeVRAM`, ES's
 rendering, a Batocera installation).
+
+## Deferred images (the system view's assets)
+
+Owner's decision of 2026-12-14 (see the
+[start-up study](../research/startup-large-library.md), "Owner's
+decisions of 2026-12-14"): the system view's carousel logos and image
+extras are not read when the view is built. Not in ES, which reads
+them all (the logos are non-dynamic textures, loaded at once); not
+Batocera's `AsyncImages` either, which draws nothing until an image is
+loaded. Here an image is never drawn before it is loaded as ES would have
+loaded it, so what shows is ES's, pixel for pixel; only when it is loaded
+changes.
+
+* **The texture.** `TextureResource::get_deferred(path, tile, dynamic,
+  bound, share)` makes the texture an image asks for without reading
+  anything, dynamic (managed by `TextureDataManager`) or not (its own
+  data, as ES's non-dynamic textures). A deferred texture is loaded only
+  by its image: `load_now` (at once, a dynamic one through
+  `TextureDataManager::load(block)`, room made under `MaxVRAM`) or
+  `load_in_background` (queued at the front of ES's `TextureLoader`
+  thread; the manager's `queue` for a non-dynamic one, which makes no
+  room, as ES never evicts those). While deferred, `rasterizeAt` does not
+  load it and `reload` (after a game) leaves it alone; `unload` (a game
+  launched) takes it out of the loader's queue so that nothing loads
+  while a core runs (its image queues it again). Once its image is
+  loaded, `end_deferral` makes it ES's texture. A texture found in
+  `sTextureMap` already loaded is shared as usual; a deferred texture
+  found by a request of ES's (another image) is loaded for it at once.
+* **The image.** `ImageComponent::set_deferred` before the file is set:
+  the image keeps its path and no size. `load_deferred_now` does what
+  ES's `setImage` does, in ES's order: the texture read (an SVG parsed
+  at its own size, a bitmap decoded), the image laid out (`resize`, which
+  asks for the SVG's raster at the size laid out), then a non-dynamic
+  texture loaded (the raster made); a dynamic one is then left to ES's
+  own load at its first bind, as when ES sets its file. `render` calls it
+  first: an image is never drawn deferred. `advance_deferred` does the
+  same in steps on the loader thread: the texture queued, the image laid
+  out on the main thread once the loader read it, the raster queued, done
+  once loaded (each step waits for the loader, which wakes the main loop
+  when it finishes a load: no polling). `hurry_deferred` puts the next
+  step back at the front of the queue.
+* **Cost.** Nothing per frame once the images are loaded (a flag test in
+  `render`); while loading, one walk of the pending images per update.
+  Memory as ES's once everything is loaded (the same textures);
+  bounded by `MaxVRAM` as before for the dynamic ones.
 
 ## Asynchronous image loading (`AsyncImages`, Batocera)
 

@@ -163,6 +163,11 @@ enum Load {
     /// Batocera's `AsyncImages`: nothing is read until the texture is
     /// first drawn ([`TextureResource::request_load`]).
     OnDraw,
+    /// Not in ES (owner's decision of 2026-12-14): nothing is read until
+    /// the image asks for it, at once ([`TextureResource::load_now`]) or
+    /// on the loader thread ([`TextureResource::load_in_background`]),
+    /// dynamic or not (see [`TextureResource::get_deferred`]).
+    Deferred,
 }
 
 /// `class TextureResource`.
@@ -178,6 +183,13 @@ pub struct TextureResource {
     force_load: Cell<bool>,
     /// An SVG: `rasterizeAt` sets its source size.
     scalable: bool,
+    /// Created by [`TextureResource::get_deferred`] and not yet loaded
+    /// for good ([`TextureResource::end_deferral`]): its image loads it,
+    /// `rasterizeAt` and the renderer's `reload` leave it alone.
+    deferred: Cell<bool>,
+    /// A deferred texture taken out of the loader thread's queue by
+    /// `unload` (a game launched): its image queues it again.
+    unqueued: Cell<bool>,
 }
 
 impl TextureResource {
@@ -212,7 +224,7 @@ impl TextureResource {
                     match load {
                         Load::Block => m.load(&data, true),
                         Load::Queue => m.load(&data, false),
-                        Load::OnDraw => {}
+                        Load::OnDraw | Load::Deferred => {}
                     }
                     data
                 })
@@ -222,12 +234,14 @@ impl TextureResource {
                 data.init_from_path(path);
                 configure(&data, bound, tile);
                 // Non-dynamic textures are always loaded immediately
-                // (blocking)
-                data.load();
+                // (blocking), unless their image defers them
+                if load != Load::Deferred {
+                    data.load();
+                }
                 data
             };
 
-            if load == Load::Block || !dynamic {
+            if load == Load::Block || (!dynamic && load != Load::Deferred) {
                 size = Vec2i::new(data.width() as i32, data.height() as i32);
                 source_size = Vec2::new(data.source_width(), data.source_height());
             }
@@ -249,6 +263,8 @@ impl TextureResource {
             source_size: Cell::new(source_size),
             force_load: Cell::new(false),
             scalable: path.ends_with(".svg"),
+            deferred: Cell::new(load == Load::Deferred && !path.is_empty()),
+            unqueued: Cell::new(false),
         });
         if own {
             ALL_TEXTURES.with(|all| all.borrow_mut().insert(key, Rc::downgrade(&tex)));
@@ -342,6 +358,12 @@ impl TextureResource {
         self.scalable
     }
 
+    /// Whether the texture holds its own data (ES's non-dynamic textures
+    /// and those without a file), never released under `MaxVRAM`.
+    pub fn is_owned(&self) -> bool {
+        self.texture_data.is_some()
+    }
+
     /// `bind`: binds the texture (or the blank texture while it loads).
     pub fn bind(&self) -> bool {
         if let Some(data) = &self.texture_data {
@@ -417,6 +439,34 @@ impl TextureResource {
     /// known once loaded ([`TextureResource::update_texture_size`]).
     pub fn get_on_draw(path: &str, tile: bool, bound: Option<DrawBound>, share: u64) -> Rc<Self> {
         Self::get_with(path, tile, false, true, Load::OnDraw, bound, false, share)
+    }
+
+    /// Not in ES (owner's decision of 2026-12-14, the system view's
+    /// assets loaded visible first): [`TextureResource::get_shared`] for an
+    /// image that loads its file later, `dynamic` or not. A texture it
+    /// creates reads nothing until [`TextureResource::load_now`] or
+    /// [`TextureResource::load_in_background`]; once loaded, its image
+    /// ends the deferral ([`TextureResource::end_deferral`]) and it is
+    /// the texture ES's request would have made. A texture found loaded
+    /// (shared with another image) is that texture.
+    #[must_use]
+    pub fn get_deferred(
+        path: &str,
+        tile: bool,
+        dynamic: bool,
+        bound: Option<DrawBound>,
+        share: u64,
+    ) -> Rc<Self> {
+        Self::get_with(
+            path,
+            tile,
+            false,
+            dynamic,
+            Load::Deferred,
+            bound,
+            false,
+            share,
+        )
     }
 
     /// The body of [`TextureResource::get_shared`].
@@ -531,10 +581,16 @@ impl TextureResource {
     /// same file): its image was never laid out. The same holds for a
     /// texture left for its first draw (Batocera's `AsyncImages`).
     fn load_as_requested(&self, load: Load) {
-        if load == Load::OnDraw
-            || self.texture_data.is_some()
-            || self.size.get() != Vec2i::new(0, 0)
-        {
+        if matches!(load, Load::OnDraw | Load::Deferred) || self.size.get() != Vec2i::new(0, 0) {
+            return;
+        }
+        // a deferred texture of another image, not loaded yet: loaded at
+        // once for this one, as ES's non-dynamic textures always are
+        if let Some(data) = &self.texture_data {
+            if data.load_status() == LoadStatus::Loading {
+                data.load();
+                self.update_texture_size();
+            }
             return;
         }
         with_manager(|m| {
@@ -702,9 +758,73 @@ impl TextureResource {
         }
         let Some(data) = data else { return };
         data.set_source_size(width as f32, height as f32);
-        if self.force_load.get() || self.texture_data.is_some() {
+        // (a deferred texture is loaded by its image)
+        if self.force_load.get() || (self.texture_data.is_some() && !self.deferred.get()) {
             data.load();
         }
+    }
+
+    /// Not in ES: whether the texture's file is still to be read (or, for
+    /// an SVG, its raster at the size asked for to be made): neither
+    /// loaded nor failed.
+    pub fn is_load_pending(&self) -> bool {
+        let data = match &self.texture_data {
+            Some(data) => Some(data.clone()),
+            None => with_manager(|m| m.peek(self.key)),
+        };
+        data.is_some_and(|d| d.load_status() == LoadStatus::Loading)
+    }
+
+    /// Not in ES: a texture of [`TextureResource::get_deferred`] whose
+    /// image laid it out is loaded at once (blocking): its file read, or
+    /// an SVG rasterized at the size asked for. A dynamic one is loaded
+    /// as a blocking request of ES's loads it (room made under `MaxVRAM`
+    /// first). Its size is known afterwards.
+    pub fn load_now(&self) {
+        match &self.texture_data {
+            Some(data) => {
+                if data.load_status() == LoadStatus::Loading {
+                    // (not decoded again by the loader thread)
+                    with_manager(|m| m.unqueue(data));
+                    data.load();
+                }
+            }
+            None => with_manager(|m| {
+                if let Some(data) = m.get(self.key, false) {
+                    m.load(&data, true);
+                }
+            }),
+        }
+        self.update_texture_size();
+    }
+
+    /// Not in ES: a texture of [`TextureResource::get_deferred`] is
+    /// queued at the front of the loader thread's queue (ES's
+    /// `TextureLoader`), unless loaded; a dynamic one is made the most
+    /// recently used and room is made for it under `MaxVRAM` first, as
+    /// for any load. The loader wakes the main loop when it is done.
+    pub fn load_in_background(&self) {
+        match &self.texture_data {
+            Some(data) => with_manager(|m| m.queue(data)),
+            None => with_manager(|m| {
+                if let Some(data) = m.get(self.key, false) {
+                    m.load(&data, false);
+                }
+            }),
+        }
+    }
+
+    /// Not in ES: the image of a texture of
+    /// [`TextureResource::get_deferred`] is laid out and drawn: the
+    /// texture behaves as ES's from now on.
+    pub fn end_deferral(&self) {
+        self.deferred.set(false);
+    }
+
+    /// Not in ES: whether the deferred texture left the loader thread's
+    /// queue since the last call (`unload`, a game launched).
+    pub fn take_unqueued(&self) -> bool {
+        self.unqueued.take()
     }
 
     /// `getSourceImageSize`.
@@ -1000,6 +1120,16 @@ impl IReloadable for TextureResource {
             Some(data) => Some(data.clone()),
         };
 
+        // Not in ES: a deferred texture still to load is not loaded while
+        // a game runs (its image queues it again)
+        if self.deferred.get()
+            && let Some(data) = &data
+            && data.load_status() == LoadStatus::Loading
+        {
+            with_manager(|m| m.unqueue(data));
+            self.unqueued.set(true);
+        }
+
         if let Some(data) = data
             && data.load_status() == LoadStatus::Loaded
         {
@@ -1016,7 +1146,9 @@ impl IReloadable for TextureResource {
     fn reload(&self) {
         // For dynamically loaded textures the texture manager will load them
         // on demand. For manually loaded textures we have to reload them here
+        // (not those an image still defers: it loads them)
         if let Some(data) = &self.texture_data
+            && !self.deferred.get()
             && data.load_status() == LoadStatus::Loading
         {
             data.load();

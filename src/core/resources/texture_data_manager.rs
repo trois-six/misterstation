@@ -571,6 +571,21 @@ impl TextureDataManager {
         self.loader.get_queue_size()
     }
 
+    /// Not in ES: a texture this manager does not manage (a non-dynamic
+    /// one an image defers, see `TextureResource::get_deferred`) is
+    /// loaded by the loader thread, queued at the front unless loaded. No
+    /// room is made for it: ES loads non-dynamic textures whatever
+    /// `MaxVRAM` says.
+    pub fn queue(&self, tex: &TextureData) {
+        self.loader.load(tex.shared());
+    }
+
+    /// Not in ES: a texture queued by [`TextureDataManager::queue`] leaves
+    /// the loader thread's queue (it is loaded on the main thread).
+    pub fn unqueue(&self, tex: &TextureData) {
+        self.loader.remove(tex.shared());
+    }
+
     /// `load`: load a texture, freeing resources as necessary to make space.
     pub fn load(&self, tex: &Rc<TextureData>, block: bool) {
         // See if it's already loaded or has permanently failed
