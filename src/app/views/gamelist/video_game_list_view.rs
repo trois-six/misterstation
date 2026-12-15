@@ -82,6 +82,13 @@ impl VideoGameListView {
             folder_grid: None,
         };
         let size = v.basic.simple.base.size();
+        // Not in ES: the game's media loaded visible first (see
+        // `defers_images`)
+        if v.basic.simple.defer_images {
+            for image in [&v.thumbnail, &v.marquee, &v.image] {
+                image.borrow_mut().set_deferred();
+            }
+        }
 
         {
             let mut list = v.basic.list.borrow_mut();

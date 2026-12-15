@@ -2963,6 +2963,40 @@ pub fn pages_wanted() -> bool {
     PAGES_WANTED.get()
 }
 
+/// Not in ES (the views' assets loaded visible first, owner's decisions of
+/// 2026-12-14 and 2026-12-15): whether something drawn within `lo`..`hi`
+/// (its own coordinates) under the matrix `m` can put a pixel in this
+/// frame: it meets the current clip rectangle (the screen without one).
+/// Always true while a camera group records its page (a page reaches past
+/// the screen) or the draws go to an offscreen list.
+#[must_use]
+pub fn may_show(m: &Transform, lo: Vec2, hi: Vec2) -> bool {
+    use super::math::Vec3;
+    with(|s| {
+        if s.offscreen || s.pages.recording() {
+            return true;
+        }
+        let screen = Rect::new(0, 0, screen_width(), screen_height());
+        let clip = s
+            .clip_stack
+            .last()
+            .map_or(screen, |top| top.intersect(&screen));
+        if clip.w <= 0 || clip.h <= 0 {
+            return false;
+        }
+        let (mut min, mut max) = (Vec2::new(f32::MAX, f32::MAX), Vec2::new(f32::MIN, f32::MIN));
+        for (x, y) in [(lo.x, lo.y), (hi.x, lo.y), (lo.x, hi.y), (hi.x, hi.y)] {
+            let p = *m * Vec3::new(x, y, 0.0);
+            min = Vec2::new(min.x.min(p.x), min.y.min(p.y));
+            max = Vec2::new(max.x.max(p.x), max.y.max(p.y));
+        }
+        #[allow(clippy::cast_precision_loss)] // (screen coordinates)
+        let (cx, cy, cw, ch) = (clip.x as f32, clip.y as f32, clip.w as f32, clip.h as f32);
+        // (a pixel more on each side: rounding)
+        max.x + 1.0 > cx && max.y + 1.0 > cy && min.x - 1.0 < cx + cw && min.y - 1.0 < cy + ch
+    })
+}
+
 /// The backend says, at each frame, whether it can show pages
 /// ([`pages_wanted`]) for the next one.
 pub fn set_pages_wanted(on: bool) {

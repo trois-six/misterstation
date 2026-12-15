@@ -271,6 +271,9 @@ pub struct ImageGridComponent<T> {
     video_delay: f32,
     /// Batocera's mouse (I8): a press and the tile under the pointer.
     mouse: mouse::GridMouse,
+    /// Not in ES: the tiles' images load visible first
+    /// ([`ImageGridComponent::set_deferred_tiles`]).
+    deferred_tiles: bool,
 }
 
 impl<T: ImageGridObject + 'static> Default for ImageGridComponent<T> {
@@ -333,6 +336,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             allow_video: false,
             video_delay: 750.0,
             mouse: mouse::GridMouse::default(),
+            deferred_tiles: false,
         }
     }
 
@@ -642,6 +646,15 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         );
     }
 
+    /// Not in ES (owner's decision of 2026-12-15, the game list views'
+    /// images loaded visible first): the images of the tiles built from now
+    /// on read their files when first drawn, or before on the loader thread
+    /// (`ImageComponent::set_deferred`): those of the rows off the grid's
+    /// area load in the background.
+    pub fn set_deferred_tiles(&mut self) {
+        self.deferred_tiles = true;
+    }
+
     /// Batocera's `setGridSizeOverride`: the grid's columns and rows for
     /// this system; ignored unless both are non-zero. Takes effect at the
     /// next tile build (theme application).
@@ -715,6 +728,9 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                     0.0,
                 );
                 tile.set_origin(0.5, 0.5);
+                if self.deferred_tiles {
+                    tile.defer_image();
+                }
                 tile.set_image("");
 
                 if let Some(theme) = &self.theme {

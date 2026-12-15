@@ -92,6 +92,14 @@ impl GridGameListView {
             .borrow_mut()
             .set_long_mouse_click(Some(super::i_simple_game_list_view::long_mouse_click));
         let size = v.simple.base.size();
+        // Not in ES: the game's media and the tiles loaded visible first
+        // (see `defers_images`)
+        if v.simple.defer_images {
+            for image in [&v.marquee, &v.image] {
+                image.borrow_mut().set_deferred();
+            }
+            v.grid.borrow_mut().set_deferred_tiles();
+        }
 
         // the components updateInfoPanel fades, in its order
         for c in v.md.get_md_values() {

@@ -592,6 +592,12 @@ impl TextureDataShared {
     pub(crate) fn path(&self) -> String {
         self.lock().path.clone()
     }
+
+    /// Whether the texture loads from a file (no copy of its path).
+    #[must_use]
+    pub(crate) fn has_path(&self) -> bool {
+        !self.lock().path.is_empty()
+    }
 }
 
 /// Not in ES (MiSTer's menu core, its rasterizer): the texture loader's
