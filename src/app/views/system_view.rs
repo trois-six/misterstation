@@ -4147,16 +4147,19 @@ mod tests {
         // in) settled
         let settled = |v: &mut SystemView| {
             let start = std::time::Instant::now();
+            // (the selected system's: the only ones drawn)
             let extras_pending = |v: &SystemView| {
-                v.entries().iter().any(|e| {
-                    e.data.background_extras.iter().any(|c| {
+                v.entries()[usize::try_from(v.list.cursor).unwrap()]
+                    .data
+                    .background_extras
+                    .iter()
+                    .any(|c| {
                         c.borrow()
                             .as_any()
                             .downcast_ref::<ImageComponent>()
                             .and_then(ImageComponent::get_texture)
                             .is_some_and(|t| t.is_load_pending())
                     })
-                })
             };
             while extras_pending(v) && start.elapsed() < std::time::Duration::from_mins(1) {
                 pixels(v);
