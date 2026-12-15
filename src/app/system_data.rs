@@ -150,7 +150,7 @@ struct SystemExtra {
     emulators: Vec<EmulatorData>,
     group: String,
     /// MiSTerStation: see [`SystemData::archive_skip_roots`].
-    archive_skip_roots: Vec<String>,
+    archive_skip_roots: Vec<(String, SharedFiles)>,
 }
 
 /// Why [`SystemData::load_system_named`] loaded nothing.
@@ -204,10 +204,11 @@ pub struct SystemData {
     game_count_info: RefCell<Option<Rc<GameCountInfo>>>,
     /// `mIsCheevosSupported`: -1 until computed.
     is_cheevos_supported: Cell<i8>,
-    /// MiSTerStation: the folders whose archives (`.zip`, `.7z`) another
-    /// system lists, not this one (see [`assign_archive_owners`]); empty
-    /// but where systems listing archives share a folder.
-    archive_skip_roots: Vec<String>,
+    /// MiSTerStation: the folders whose archives (`.zip`, `.7z`) or MGL
+    /// files another system lists, not this one (see
+    /// [`assign_archive_owners`]); empty but where systems listing them
+    /// share a folder.
+    archive_skip_roots: Vec<(String, SharedFiles)>,
 }
 
 thread_local! {
@@ -1433,13 +1434,15 @@ impl SystemData {
                 None
             };
 
-            // an archive another system lists (see `assign_archive_owners`)
+            // an archive or MGL another system lists (see
+            // `assign_archive_owners`)
             if !self.archive_skip_roots.is_empty()
-                && is_archive_extension(&extension)
-                && self.archive_skip_roots.iter().any(|r| {
-                    file_path
-                        .strip_prefix(r.as_str())
-                        .is_some_and(|rest| rest.starts_with('/'))
+                && let Some(kind) = shared_files(&extension)
+                && self.archive_skip_roots.iter().any(|(r, k)| {
+                    *k == kind
+                        && file_path
+                            .strip_prefix(r.as_str())
+                            .is_some_and(|rest| rest.starts_with('/'))
                 })
             {
                 continue;
@@ -2510,7 +2513,7 @@ struct SystemNode {
     /// Batocera: `<emulators>`.
     emulators: Vec<EmulatorData>,
     /// MiSTerStation: see [`SystemData::archive_skip_roots`].
-    archive_skip_roots: Vec<String>,
+    archive_skip_roots: Vec<(String, SharedFiles)>,
 }
 
 /// A system's `<path>` as its games' paths start: generic separators, `~`
@@ -2585,29 +2588,56 @@ fn assign_game_drive_roots(systems: &mut [SystemNode], record: bool) {
     }
 }
 
-/// Whether `extension` (with its dot) is an archive's: `.zip`, `.7z`, `.gz`.
-fn is_archive_extension(extension: &str) -> bool {
-    [".zip", ".7z", ".gz"]
-        .iter()
-        .any(|e| extension.eq_ignore_ascii_case(e))
+/// MiSTerStation: files whose extension does not tell which system's game
+/// they are (see [`assign_archive_owners`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SharedFiles {
+    /// `.zip`, `.7z`, `.gz`.
+    Archives,
+    /// `.mgl`: an MGL names its own core.
+    Mgls,
+}
+
+/// The kind of shared files `extension` (with its dot) is.
+fn shared_files(extension: &str) -> Option<SharedFiles> {
+    let is = |list: &[&str]| list.iter().any(|e| extension.eq_ignore_ascii_case(e));
+    if is(&[".zip", ".7z", ".gz"]) {
+        Some(SharedFiles::Archives)
+    } else if is(&[".mgl"]) {
+        Some(SharedFiles::Mgls)
+    } else {
+        None
+    }
 }
 
 /// MiSTerStation: the folder scan lists files by extension, and an
-/// archive's is the same whichever system's game it holds: in a folder
-/// two systems listing archives both scan (one's `<path>`, the other's
-/// `folder=` on a merged drive, or a `<path>` they share), each archive
+/// archive's or an MGL's is the same whichever system's game it holds: in
+/// a folder two systems listing them both scan (one's `<path>`, the
+/// other's `folder=` on a merged drive, or a `<path>` they share), each
 /// would be listed twice, in a system that may not run it. One system per
-/// folder lists them (see [`SystemData::archive_skip_roots`]): the first
-/// (in the file's order) whose `<path>` the folder is, else the first
-/// scanning it. Folders are compared by their paths (the game drives'
-/// roots as `mister::game_drives` resolved them), no `stat`. Nothing
-/// changes where no folder is shared.
+/// folder and kind lists them (see [`SystemData::archive_skip_roots`]):
+/// the first (in the file's order) whose `<path>` the folder is, else the
+/// first scanning it, among the systems listing that kind. Folders are
+/// compared by their paths (the game drives' roots as
+/// `mister::game_drives` resolved them), no `stat`. Nothing changes where
+/// no folder is shared.
 fn assign_archive_owners(systems: &mut [SystemNode]) {
+    for kind in [SharedFiles::Archives, SharedFiles::Mgls] {
+        assign_shared_owners(systems, kind);
+    }
+}
+
+/// [`assign_archive_owners`] of one kind of files.
+fn assign_shared_owners(systems: &mut [SystemNode], kind: SharedFiles) {
     let normalize = |p: &str| p.trim_end_matches('/').to_owned();
     let listing: Vec<(usize, String, Vec<String>)> = systems
         .iter()
         .enumerate()
-        .filter(|(_, s)| s.extension.split_whitespace().any(is_archive_extension))
+        .filter(|(_, s)| {
+            s.extension
+                .split_whitespace()
+                .any(|e| shared_files(e) == Some(kind))
+        })
         .map(|(i, s)| {
             let start = normalize(&expand_start_path(&s.path));
             let roots = if s.roots.is_empty() {
@@ -2634,11 +2664,15 @@ fn assign_archive_owners(systems: &mut [SystemNode]) {
                 .0;
             if owner != *i {
                 log::info!(
-                    "System \"{}\": the archives of {root} are listed by \"{}\"",
+                    "System \"{}\": the {} of {root} are listed by \"{}\"",
                     systems[*i].name,
+                    match kind {
+                        SharedFiles::Archives => "archives",
+                        SharedFiles::Mgls => "MGL files",
+                    },
                     systems[owner].name
                 );
-                systems[*i].archive_skip_roots.push(root.clone());
+                systems[*i].archive_skip_roots.push((root.clone(), kind));
             }
         }
     }

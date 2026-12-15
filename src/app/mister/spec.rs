@@ -646,6 +646,37 @@ mod tests {
         assert_eq!(browsers, 2);
     }
 
+    /// Every system started through an MGL lists the MGL files of its
+    /// folder (Degauss's systems do); they are loaded as they are.
+    #[test]
+    fn shipped_systems_list_mgl_files() {
+        let xml = include_str!("../../../resources/mister/es_systems.cfg");
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let list = doc.document_element().unwrap();
+        let mut count = 0;
+        for s in list.children_named("system") {
+            let spec = MisterSpec::from_system_node(s).unwrap().unwrap();
+            let ext = s.child("extension").unwrap().text().get();
+            assert!(
+                ext.split_whitespace().any(|e| e == ".mgl")
+                    && ext.split_whitespace().any(|e| e == ".MGL"),
+                "{}: {ext}",
+                spec.system
+            );
+            assert_eq!(
+                spec.plan(
+                    Path::new("/media/fat/games/X/Hack.mgl"),
+                    PathStyle::Absolute
+                )
+                .unwrap(),
+                LaunchPlan::Direct("/media/fat/games/X/Hack.mgl".into())
+            );
+            count += 1;
+        }
+        assert!(count > 90, "{count}");
+    }
+
     #[test]
     fn invalid_specs() {
         for xml in [
@@ -908,7 +939,8 @@ mod tests {
             };
             let spec = &specs[&owner];
             for (other, _, exts, _) in systems {
-                for ext in exts.iter().filter(|e| !is_archive(e)) {
+                // (an MGL is loaded as it is, never from a zip)
+                for ext in exts.iter().filter(|e| !is_archive(e) && *e != ".mgl") {
                     let game = format!("game{ext}");
                     // a disc of another system is not unpacked here
                     if unpack_exts.contains(&ext.as_str()) && !spec.mounts(&game, unpack_exts) {

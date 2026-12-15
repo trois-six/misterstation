@@ -3005,7 +3005,10 @@ fn archives_of_a_shared_folder_are_listed_by_one_system() {
     let mut systems = vec![sms, sg];
     assign_archive_owners(&mut systems);
     assert!(systems[0].archive_skip_roots.is_empty());
-    assert_eq!(systems[1].archive_skip_roots, [env.path("SMS")]);
+    assert_eq!(
+        systems[1].archive_skip_roots,
+        [(env.path("SMS"), SharedFiles::Archives)]
+    );
 
     let sms = SystemData::load_system(&systems[0]).unwrap();
     assert_eq!(
@@ -3030,7 +3033,52 @@ fn archives_of_a_shared_folder_are_listed_by_one_system() {
     ];
     assign_archive_owners(&mut systems);
     assert!(systems[0].archive_skip_roots.is_empty());
-    assert_eq!(systems[1].archive_skip_roots, [env.path("SMS")]);
+    assert_eq!(
+        systems[1].archive_skip_roots,
+        [(env.path("SMS"), SharedFiles::Archives)]
+    );
     assert!(systems[2].archive_skip_roots.is_empty());
     assert!(systems[3].archive_skip_roots.is_empty());
+}
+
+/// MiSTerStation: the MGL files of a folder several systems scan are
+/// listed by one of them, chosen among the systems listing MGLs (the
+/// archives' owner is chosen among those listing archives): an MGL names
+/// its own core, whatever system the folder is.
+#[test]
+fn mgls_of_a_shared_folder_are_listed_by_one_system() {
+    let env = setup();
+    env.touch("GB/Tetris.gb");
+    env.touch("GB/Hack.mgl");
+    env.touch("GB/Pack.zip");
+    env.touch("GB/Color.gbc");
+    let mut systems = vec![
+        // lists the archives, not the MGLs
+        node("gb", &env.path("GB"), ".gb .zip"),
+        node("gbc", &env.path("GB"), ".gbc .zip .mgl"),
+        node("megaduck", &env.path("GB"), ".bin .mgl"),
+    ];
+    assign_archive_owners(&mut systems);
+    assert!(systems[0].archive_skip_roots.is_empty());
+    assert_eq!(
+        systems[1].archive_skip_roots,
+        [(env.path("GB"), SharedFiles::Archives)]
+    );
+    assert_eq!(
+        systems[2].archive_skip_roots,
+        [(env.path("GB"), SharedFiles::Mgls)]
+    );
+    let listed = |i: usize| {
+        let system = SystemData::load_system(&systems[i]).unwrap();
+        let mut games = names(
+            &system
+                .get_root_folder()
+                .get_files_recursive(FileType::Game.mask(), false),
+        );
+        games.sort();
+        games
+    };
+    assert_eq!(listed(0), ["Pack.zip", "Tetris.gb"]);
+    assert_eq!(listed(1), ["Color.gbc", "Hack.mgl"]);
+    assert!(SystemData::load_system(&systems[2]).is_none(), "no games");
 }
