@@ -544,8 +544,9 @@ fn build_tree(r: &mut Reader<'_>, system: &SystemDataRef, root: &FileDataRef) ->
     if r.str()? != root.get_path() {
         return None;
     }
-    let metadata = MetaDataList::decode(r)?;
-    *root.metadata.borrow_mut() = metadata;
+    // (set once the whole tree is read: a damaged index leaves the root
+    // as created)
+    let root_metadata = MetaDataList::decode(r)?;
     let env = system.get_system_env_data().clone();
     // (folder, children left to read)
     let mut stack: Vec<(FileDataRef, usize)> = vec![(root.clone(), r.len()?)];
@@ -590,6 +591,7 @@ fn build_tree(r: &mut Reader<'_>, system: &SystemDataRef, root: &FileDataRef) ->
             stack.push((file, count));
         }
     }
+    *root.metadata.borrow_mut() = root_metadata;
     Some(())
 }
 
