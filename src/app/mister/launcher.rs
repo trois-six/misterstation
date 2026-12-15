@@ -564,6 +564,59 @@ fn write_mgl(dir: &Path, file: &Path, xml: &str) -> Result<()> {
         .map_err(|e| MisterError::io(format!("write {}", file.display()), e))
 }
 
+/// The first Main_MiSTer release applying the `<option>`s of an MGL
+/// (`MiSTer_20261203`, from Main's commit e8e915a of 2026-10-19), as the
+/// `$VER:` date of its executable (`yymmdd`). An older Main reads the MGL
+/// and ignores its options: the core starts with its saved settings.
+pub const MAIN_WITH_MGL_OPTIONS: &str = "261203";
+
+/// Whether the Main_MiSTer of `version` (the `$VER:` date of its
+/// executable, see `system::info::main_version`) ignores an MGL's
+/// `<option>`s: a `yymmdd` date before [`MAIN_WITH_MGL_OPTIONS`]. An
+/// unknown version, or one that is not such a date (a custom build), is
+/// trusted.
+#[must_use]
+pub fn main_ignores_mgl_options(version: Option<&str>) -> bool {
+    version.is_some_and(|v| {
+        v.len() == MAIN_WITH_MGL_OPTIONS.len()
+            && v.bytes().all(|b| b.is_ascii_digit())
+            && v < MAIN_WITH_MGL_OPTIONS
+    })
+}
+
+/// The options `spec` sets at every launch of its games (its `<option>`s
+/// without `default="1"`: the Neo Geo systems' "System Type") that the
+/// Main_MiSTer of `version` would ignore: all of them when it predates
+/// [`MAIN_WITH_MGL_OPTIONS`] (the game would start in the mode saved in
+/// the core's menu), else none. Games loaded directly (`mode="direct"`)
+/// have no MGL options.
+#[must_use]
+pub fn options_ignored_by_main<'a>(
+    spec: &'a MisterSpec,
+    version: Option<&str>,
+) -> Vec<&'a MglOption> {
+    if spec.mode != super::spec::LaunchMode::Mgl || !main_ignores_mgl_options(version) {
+        return Vec::new();
+    }
+    spec.options.iter().filter(|o| !o.default).collect()
+}
+
+/// The installed Main_MiSTer's version (`$VER:` of `/media/fat/MiSTer`,
+/// read once and cached while the file is unchanged: one `stat` per
+/// call after the first); `None` without the system integration
+/// (`mister-system`), which reads it.
+#[must_use]
+pub fn installed_main_version() -> Option<String> {
+    #[cfg(any(feature = "mister-system", test))]
+    {
+        super::system::info::main_version(&Path::new(paths::MEDIA_FAT).join("MiSTer"))
+    }
+    #[cfg(not(any(feature = "mister-system", test)))]
+    {
+        None
+    }
+}
+
 /// A game's choices for its MGL (Batocera's per-game and per-system core
 /// and options, E1/D9/E6).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -1850,5 +1903,49 @@ mod tests {
         let x = xml(&aes, "mslug.zip", &own);
         assert_eq!(x.matches("<option").count(), 1);
         assert!(x.contains(r#"<option name="system type" value="Arcade(MVS)"/>"#));
+    }
+
+    /// Main_MiSTer before 20261203 reads the MGL but not its options: a
+    /// system setting options at every launch is then reported (its
+    /// `default="1"` options are only defaults); an unknown or non-date
+    /// version is trusted.
+    #[test]
+    fn an_old_main_ignores_the_system_options() {
+        assert!(main_ignores_mgl_options(Some("261010")));
+        assert!(main_ignores_mgl_options(Some("261202")));
+        assert!(!main_ignores_mgl_options(Some("261203")));
+        assert!(!main_ignores_mgl_options(Some("270101")));
+        assert!(!main_ignores_mgl_options(None));
+        assert!(!main_ignores_mgl_options(Some("custom")));
+        assert!(!main_ignores_mgl_options(Some("2612031")));
+
+        let mvs = shipped_spec("neogeomvs");
+        let ignored = options_ignored_by_main(&mvs, Some("261010"));
+        assert_eq!(ignored.len(), 1);
+        assert_eq!(
+            (ignored[0].name.as_str(), ignored[0].value.as_str()),
+            ("System Type", "Arcade(MVS)")
+        );
+        assert!(options_ignored_by_main(&mvs, Some("261203")).is_empty());
+        assert!(options_ignored_by_main(&mvs, None).is_empty());
+        assert_eq!(
+            options_ignored_by_main(&shipped_spec("neogeo"), Some("261010")).len(),
+            1
+        );
+        // no options, or defaults only: nothing to report
+        assert!(options_ignored_by_main(&shipped_spec("nes"), Some("261010")).is_empty());
+        let defaults = spec(
+            r#"<system><name>x</name><mister rbf="_Console/X" type="f" index="1">
+                <option name="Region" value="PAL" default="1"/>
+               </mister></system>"#,
+        );
+        assert!(options_ignored_by_main(&defaults, Some("261010")).is_empty());
+        // a direct launch has no MGL
+        let direct = spec(
+            r#"<system><name>x</name><mister mode="direct">
+                <option name="Region" value="PAL"/>
+               </mister></system>"#,
+        );
+        assert!(options_ignored_by_main(&direct, Some("261010")).is_empty());
     }
 }

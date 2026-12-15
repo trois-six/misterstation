@@ -386,6 +386,53 @@ fn missing_bios_at_launch(game: &FileDataRef) -> bool {
     api_system::has_missing_bios(system.get_name())
 }
 
+/// MiSTer: the warning shown before launching `game` when its system sets
+/// core options at every launch (`<option>`s of its `<mister>`: the Neo
+/// Geo's "System Type") and the installed Main_MiSTer is too old to apply
+/// them (`mister::launcher::options_ignored_by_main`); `None` otherwise.
+/// Main's version is read only for such a system.
+fn mister_ignored_options_warning(game: &FileDataRef) -> Option<String> {
+    let source = game.get_source_file_data();
+    if !source.is_mister_launch() {
+        return None;
+    }
+    let system = source.get_system();
+    let spec = system.get_system_env_data().mister.as_ref()?;
+    if !spec.options.iter().any(|o| !o.default) {
+        return None;
+    }
+    let version = mister::launcher::installed_main_version();
+    let ignored = mister::launcher::options_ignored_by_main(spec, version.as_deref());
+    if ignored.is_empty() {
+        return None;
+    }
+    log::warn!(
+        "MiSTer: Main_MiSTer {} ignores the options of \"{}\" (needs {} or newer)",
+        version.as_deref().unwrap_or("?"),
+        system.get_name(),
+        mister::launcher::MAIN_WITH_MGL_OPTIONS
+    );
+    Some(ignored_options_text(&ignored))
+}
+
+/// The text of [`mister_ignored_options_warning`]: the options (`name:
+/// value`, one per line) between the warning and the question.
+fn ignored_options_text(ignored: &[&mister::mgl::MglOption]) -> String {
+    let options: Vec<String> = ignored
+        .iter()
+        .map(|o| format!("{}: {}", o.name, o.value))
+        .collect();
+    format!(
+        "{}\n{}\n{}\n{}",
+        tr(
+            "WARNING: MAIN_MISTER IS TOO OLD TO SET THIS SYSTEM'S CORE OPTIONS. THE GAME WILL START WITH THE OPTIONS SAVED IN THE CORE'S MENU INSTEAD OF:"
+        ),
+        options.join("\n"),
+        tr("UPDATE MAIN_MISTER (SYSTEM SETTINGS > UPDATES) TO VERSION 20261203 OR NEWER."),
+        tr("DO YOU WANT TO LAUNCH IT ANYWAY?")
+    )
+}
+
 fn launch_durations(transition_style: &str) -> (i32, i32, bool) {
     match transition_style {
         "fade" => (800, 800, true),
@@ -1292,6 +1339,22 @@ impl ViewController {
                     });
                 },
             )));
+            return;
+        }
+
+        // MiSTer, as Batocera's checkLaunchOptions warns: the system sets
+        // core options (the Neo Geo's AES or MVS mode) that the installed
+        // Main_MiSTer is too old to apply
+        if check_launch_options && let Some(text) = mister_ignored_options_warning(game) {
+            let game = game.clone();
+            window::push_gui(gui_component::make(GuiMsgBox::yes_no(&text, move || {
+                let game = game.clone();
+                let options = options.clone();
+                // the message box is handling this input
+                window::defer(move || {
+                    get().launch_checked(&game, center_camera_on, false, options, check_archive);
+                });
+            })));
             return;
         }
 
@@ -2656,6 +2719,25 @@ mod tests {
 
     fn cam(vc: &ViewController) -> Vec3 {
         -vc.get_camera().translation()
+    }
+
+    /// MiSTer: the warning before a launch whose system options an old
+    /// Main_MiSTer ignores names them, then asks.
+    #[test]
+    fn ignored_mister_options_are_named() {
+        let mvs = mister::mgl::MglOption {
+            name: "System Type".into(),
+            value: "Arcade(MVS)".into(),
+            page: None,
+            default: false,
+        };
+        let text = ignored_options_text(&[&mvs]);
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 4);
+        assert!(lines[0].starts_with("WARNING: MAIN_MISTER IS TOO OLD"));
+        assert_eq!(lines[1], "System Type: Arcade(MVS)");
+        assert!(lines[2].contains("20261203"));
+        assert_eq!(lines[3], "DO YOU WANT TO LAUNCH IT ANYWAY?");
     }
 
     #[test]

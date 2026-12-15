@@ -3331,3 +3331,15 @@ msgstr "SINDEN 라이트건이 연결되었습니다. {}을(를) DOWNLOADER.INI�
 # machine translation, to review
 msgid "AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
 msgstr "업데이트가 진행 중입니다: 끝난 후 선택적 데이터베이스에서 추가하세요."
+
+# machine translation, to review
+msgid "WARNING: MAIN_MISTER IS TOO OLD TO SET THIS SYSTEM'S CORE OPTIONS. THE GAME WILL START WITH THE OPTIONS SAVED IN THE CORE'S MENU INSTEAD OF:"
+msgstr "경고: MAIN_MISTER가 너무 오래되어 이 시스템의 코어 옵션을 설정할 수 없습니다. 게임은 다음 대신 코어 메뉴에 저장된 옵션으로 시작됩니다:"
+
+# machine translation, to review
+msgid "UPDATE MAIN_MISTER (SYSTEM SETTINGS > UPDATES) TO VERSION 20261203 OR NEWER."
+msgstr "MAIN_MISTER를 버전 20261203 이상으로 업데이트하세요 (시스템 설정 > 업데이트)."
+
+# machine translation, to review
+msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr "그래도 실행할까요?"
