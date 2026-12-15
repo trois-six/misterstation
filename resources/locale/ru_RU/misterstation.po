@@ -6161,6 +6161,19 @@ msgid "Kid"
 msgstr "Детский"
 
 msgid ""
+"WARNING: MAIN_MISTER IS TOO OLD TO SET THIS SYSTEM'S CORE OPTIONS. THE GAME WILL START WITH THE OPTIONS SAVED IN THE CORE'S MENU INSTEAD OF:"
+msgstr ""
+"ВНИМАНИЕ: MAIN_MISTER СЛИШКОМ СТАРЫЙ, ЧТОБЫ ЗАДАТЬ ОПЦИИ ЯДРА ЭТОЙ СИСТЕМЫ. ИГРА ЗАПУСТИТСЯ С ОПЦИЯМИ, СОХРАНЁННЫМИ В МЕНЮ ЯДРА, ВМЕСТО:"
+
+msgid ""
+"UPDATE MAIN_MISTER (SYSTEM SETTINGS > UPDATES) TO VERSION 20261203 OR NEWER."
+msgstr ""
+"ОБНОВИТЕ MAIN_MISTER (НАСТРОЙКИ СИСТЕМЫ > ОБНОВЛЕНИЯ) ДО ВЕРСИИ 20261203 ИЛИ НОВЕЕ."
+
+msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr "ЗАПУСТИТЬ В ЛЮБОМ СЛУЧАЕ?"
+
+msgid ""
 "A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
 "RESTART NOW?"
 msgstr ""

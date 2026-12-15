@@ -3316,3 +3316,15 @@ msgstr "ПОДКЛЮЧЁН СВЕТОВОЙ ПИСТОЛЕТ SINDEN. ДОБАВ�
 # machine translation, to review
 msgid "AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
 msgstr "ИДЁТ ОБНОВЛЕНИЕ: ДОБАВЬТЕ БАЗУ В ДОПОЛНИТЕЛЬНЫХ БАЗАХ ДАННЫХ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
+
+# machine translation, to review
+msgid "WARNING: MAIN_MISTER IS TOO OLD TO SET THIS SYSTEM'S CORE OPTIONS. THE GAME WILL START WITH THE OPTIONS SAVED IN THE CORE'S MENU INSTEAD OF:"
+msgstr "ВНИМАНИЕ: MAIN_MISTER СЛИШКОМ СТАРЫЙ, ЧТОБЫ ЗАДАТЬ ОПЦИИ ЯДРА ЭТОЙ СИСТЕМЫ. ИГРА ЗАПУСТИТСЯ С ОПЦИЯМИ, СОХРАНЁННЫМИ В МЕНЮ ЯДРА, ВМЕСТО:"
+
+# machine translation, to review
+msgid "UPDATE MAIN_MISTER (SYSTEM SETTINGS > UPDATES) TO VERSION 20261203 OR NEWER."
+msgstr "ОБНОВИТЕ MAIN_MISTER (НАСТРОЙКИ СИСТЕМЫ > ОБНОВЛЕНИЯ) ДО ВЕРСИИ 20261203 ИЛИ НОВЕЕ."
+
+# machine translation, to review
+msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr "ЗАПУСТИТЬ В ЛЮБОМ СЛУЧАЕ?"

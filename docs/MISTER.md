@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:22:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -371,9 +371,9 @@ So every system keeps a placeholder `<command>mister</command>`.
 | `slot@reset_delay/reset_hold` | adds `<reset>` (Jaguar) |
 | `slot@rbf/setname/same_dir` | per-slot overrides |
 | `slot@romsets` | `1`: the slot also loads the core's ROM sets, the zips and folders its `romsets.xml` names, listed as games (Neo Geo) |
-| `<option name value page default>` | MGL options |
+| `<option name value page default>` | MGL options, written at every launch (`default="1"`: only while the core has no saved settings); Main 20261203 or later applies them, an older Main ignores them and the launch asks first |
 
-The shipped `resources/mister/es_systems.cfg` has 94 systems: consoles,
+The shipped `resources/mister/es_systems.cfg` has 95 systems: consoles,
 handhelds, computers, and arcade via `.mra` in `/media/fat/_Arcade`. It
 uses RetroPie names, platforms and themes (`nes`, `megadrive`,
 `pcengine`, `c64`, `arcade`, ...), so themes such as carbon apply. Slots
@@ -450,8 +450,15 @@ options and PSX/CD-i memory card following it. RAR is not supported.
 The Neo Geo and arcade systems never list archives as such: the Neo
 Geo lists its ROM sets, zipped (MAME) or as folders (Darksoft), that the
 core's `romsets.xml` names, titled by it, as Main's file browser does
-(see [Neo Geo ROM sets](porting/mister.md#neo-geo-rom-sets));
-where systems share a folder, one of them lists its zips (Game Boy for
+(see [Neo Geo ROM sets](porting/mister.md#neo-geo-rom-sets)).
+Two systems share that folder, its games and its gamelist: "SNK Neo
+Geo" (`neogeo`) starts every game as a console (AES BIOS), "SNK Neo Geo
+MVS" (`neogeomvs`) as an arcade board (MVS BIOS), through the core's
+`System Type` option in the MGL; the core's saved settings are not
+changed, and `uni-bios.rom` in the folder, with UniBIOS chosen in the
+core's menu, replaces both BIOSes (see
+[AES and MVS](porting/mister.md#neo-geo-console-aes-and-arcade-mvs)).
+Where other systems share a folder, one of them lists its zips (Game Boy for
 Game Boy Color and Mega Duck, NES for FDS...; on a merged drive, the
 system whose folder it is); Jaguar CD discs are not unpacked. See the
 [archived games notes](porting/mister-unpack.md).

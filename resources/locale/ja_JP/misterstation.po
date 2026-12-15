@@ -6139,6 +6139,18 @@ msgid "Kid"
 msgstr "子供用モード"
 
 msgid ""
+"WARNING: MAIN_MISTER IS TOO OLD TO SET THIS SYSTEM'S CORE OPTIONS. THE GAME WILL START WITH THE OPTIONS SAVED IN THE CORE'S MENU INSTEAD OF:"
+msgstr ""
+"警告：MAIN_MISTERが古いため、このシステムのコアオプションを設定できません。ゲームは次の代わりにコアのメニューに保存されたオプションで起動します："
+
+msgid ""
+"UPDATE MAIN_MISTER (SYSTEM SETTINGS > UPDATES) TO VERSION 20261203 OR NEWER."
+msgstr "MAIN_MISTERをバージョン20261203以降に更新してください（システム設定 > アップデート）。"
+
+msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr "実行しますか?"
+
+msgid ""
 "A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
 "RESTART NOW?"
 msgstr ""

@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:22:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -27,6 +27,8 @@ sources:
   - { id: main-neogeo, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/support/neogeo/neogeo_loader.cpp", title: "Main_MiSTer neogeo_loader.cpp (neogeo_scan_xml, neogeo_get_altname, neogeo_romset_tx)" }
   - { id: neogeo-core, resource: "https://github.com/MiSTer-devel/NeoGeo_MiSTer/blob/ffaab14cd6cc8683bcf88b710cb7d52934f0ec68/xml.md", title: "NeoGeo_MiSTer xml.md (romsets.xml, romset.xml, zips)" }
   - { id: neogeo-romsets, resource: "https://github.com/MiSTer-devel/NeoGeo_MiSTer/blob/ffaab14cd6cc8683bcf88b710cb7d52934f0ec68/releases/romsets.xml", title: "NeoGeo_MiSTer releases/romsets.xml (the Darksoft catalogue)" }
+  - { id: neogeo-sv, resource: "https://github.com/MiSTer-devel/NeoGeo_MiSTer/blob/master/neogeo.sv", title: "NeoGeo_MiSTer neogeo.sv (the OSD's System Type option)" }
+  - { id: main-user-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/user_io.cpp", title: "Main_MiSTer user_io.cpp (user_io_init: saved settings, then mgl_apply_options)" }
 ---
 
 # Scope
@@ -623,6 +625,150 @@ nothing read before a lookup), `system_data::tests::neogeo_rom_sets_*`
 a system without the attribute; `ParseGamelistOnly`) and
 `launcher::tests::neogeo_romsets_go_through_the_romset_slot` (the MGLs).
 
+# Neo Geo: console (AES) and arcade (MVS)
+
+The owner's decision of 2026-12-15: besides `neogeo`, the shipped
+`es_systems.cfg` has a real "SNK Neo Geo MVS" system (`neogeomvs`) that
+starts the games in the core's arcade mode. Degauss's MVS system is a
+second entry of the same games that starts them like the first; this one
+changes the mode.
+
+## What the core and Main do
+
+* The NeoGeo core's OSD has `O1,System Type,Console(AES),Arcade(MVS);`
+  (status bit 1)[^neogeo-sv]. Main reads that bit when it loads a game
+  (`neogeo_romset_tx`[^main-neogeo], the same function for a `.neo`, a
+  zipped set and a set folder): `system_mvs` picks the BIOS of the core's
+  home folder, `sp-s2.sp1` (MVS) or `neo-epo.sp1` (AES). When the home
+  folder holds `uni-bios.rom` and the core's BIOS option selects UniBIOS
+  (`!(mask & 0x8000)`), Main loads UniBIOS for both modes instead, and
+  the mode UniBIOS shows is the one set in UniBIOS's own menu, whatever
+  the system.
+* An MGL's `<option name value [page] [default="1"]>` (Main's commit
+  e8e915a of 2026-10-19, first released in MiSTer_20261203)[^main-mra-loader]:
+  `mgl_apply_options` runs in `user_io_init`, right after the core's
+  saved settings (`NEOGEO.CFG`) are read and before the MGL's file items
+  are loaded[^main-user-io]; it sets the status bits of the option whose
+  label matches (case and outer spaces ignored) to the choice whose label
+  matches. The game's file is loaded later by the MGL sequence, so
+  `neogeo_romset_tx` sees the bit set, for a `.neo` as for a set.
+* Main writes the settings back only from its OSD (Save settings, F1 on
+  the menu core)[^main-menu]: an MGL option is never saved. Saving
+  settings from the OSD while an MVS game runs saves the MVS mode as the
+  core's default, which only matters for games started without an MGL.
+* A Main older than the option support parses the MGL and ignores the
+  `<option>` element: the game starts in the saved mode.
+
+## What MiSTerStation does
+
+* `resources/mister/es_systems.cfg`: `neogeo` gets
+  `<option name="System Type" value="Console(AES)"/>`; `neogeomvs` is the
+  same system (folder `NEOGEO`, `.neo` slot with `romsets="1"`, the
+  catalogue, the core `_Console/NeoGeo`) with
+  `<option name="System Type" value="Arcade(MVS)"/>`. Every launch of
+  each system writes its option in the MGL (`MisterSpec::plan`, as any
+  `<option>` of a `<mister>` element); a game's own option choice
+  (Batocera's per-game options, `custom_features::mister_options`)
+  replaces it. Nothing is written to `NEOGEO.CFG`.
+* Listing: both systems scan the same folder and list the same `.neo`
+  files and ROM sets, titled by the catalogue (a scan each, as for any
+  two systems on one folder). They read the folder's `gamelist.xml`
+  (Batocera's order, `<path>/gamelist.xml` first): one gamelist for both.
+  With no gamelist in the folder and one in
+  `~/.emulationstation/gamelists/neogeo/`, the MVS system has none of its
+  own until one is written next to the games (which `neogeo` then reads
+  too).
+* Theme and scraping: `<platform>neogeo</platform>` (ScreenScraper 142,
+  the same games and media as the Neo Geo) and `<theme>neogeo</theme>`:
+  ES and Batocera have no theme fallback (`getThemePath` looks up the
+  `<theme>` folder, else the set's default `theme.xml`), RetroPie themes
+  have no `neogeomvs` folder and Batocera themes draw `${system.theme}`
+  art, so the theme folder `neogeo` is what gives the MVS system the Neo
+  Geo's art in every theme. The two systems differ by their full names
+  ("SNK Neo Geo", "SNK Neo Geo MVS"); a theme showing only logos shows
+  the same logo twice.
+* An older Main: before a launch, when the game's system sets options at
+  every launch (its `<option>`s without `default="1"`) and the installed
+  Main is older than 20261203 (`launcher::options_ignored_by_main` with
+  `launcher::installed_main_version`: the `$VER:` date of
+  `/media/fat/MiSTer`, read by `system::info::main_version` for the
+  information page and cached while the file is unchanged), the launch
+  asks first, as Batocera's `checkLaunchOptions` does for a missing BIOS:
+  "WARNING: MAIN_MISTER IS TOO OLD TO SET THIS SYSTEM'S CORE OPTIONS...",
+  the options it would ignore (`System Type: Arcade(MVS)`), "UPDATE
+  MAIN_MISTER (SYSTEM SETTINGS > UPDATES) TO VERSION 20261203 OR NEWER.",
+  then YES launches anyway, NO cancels. Both Neo Geo systems ask (an AES
+  launch would also start in the saved mode). A version that is not a
+  `yymmdd` date (a custom build) is trusted; an unstable build dated
+  between the commit and the release that has the support also asks
+  (YES launches it as usual).
+
+## Costs
+
+* Nothing for the other systems: the option check reads Main's version
+  only for a system with such options, at the launch. The first such
+  launch reads `/media/fat/MiSTer` up to its `$VER:` marker (the
+  information page's read, at most 1.5 MB in 64 KiB blocks, some 30 to
+  60 ms on the SD card, estimated), later ones one `stat`.
+* The MVS system costs a second scan of the Neo Geo folder at start (one
+  listing and the catalogue, about 20 KB while the scan runs) and its
+  games' `FileData`s, as any system.
+
+## Tests
+
+`launcher::tests::neogeo_systems_set_the_system_type_at_every_launch`
+(the byte-exact MGLs of both shipped systems for a zipped set, a set
+folder, a set folder with its `romset.xml` and a `.neo`; a game's own
+option winning), `launcher::tests::an_old_main_ignores_the_system_options`
+(the version rule, defaults, direct launches),
+`system_data::tests::neogeo_mvs_shares_the_neogeo_folder` (both systems
+list the same games and titles, one gamelist, their options),
+`view_controller::tests::ignored_mister_options_are_named` (the
+warning's text) and `spec::tests::shipped_es_systems_cfg_is_valid`.
+
+## Board test
+
+DE10-Nano, 2026-12-15: Main updated from 261010 to MiSTer_20261203
+(Distribution's `MiSTer`, MD5 checked, the old one kept as
+`.MiSTer.old`), NeoGeo core `NeoGeo_20260603`, the menu core
+`ng-fix1`, a scratch home with gamelist saving off, the BIOS files
+(`000-lo.lo`, `sfix.sfix`, `sp-s2.sp1`, `neo-epo.sp1`) and six FBNeo
+sets (`bjourney`, `garou`, `kof98`, `mslug`, `mslugx`, `nam1975`
+zips) in `games/NEOGEO`, next to the shipped Darksoft `romsets.xml`.
+The TV was not visible to the webcam that day; Main's own log (its
+`printf`s, which go to `/dev/null` without `DEBUG` in `MiSTer.ini`, sent
+to a file by a preloaded shim for the test) gives the evidence:
+
+* Both systems list the six sets titled by the catalogue (the
+  `game-start` event's name: "Blue's Journey", "Garou: Mark of the
+  Wolves", "King of Fighters '98, The: The Slugfest", "Metal Slug X:
+  Super Vehicle-001" before "Metal Slug: Super Vehicle-001",
+  "NAM-1975": the list is sorted by those titles).
+* Every launch from `neogeo` logged `MGL option: System Type =
+  Console(AES) (O1, 0)`, `System MVS: 0` and loaded `neo-epo.sp1`;
+  every launch from `neogeomvs` `System Type = Arcade(MVS) (O1, 1)`,
+  `System MVS: 1` and `sp-s2.sp1` (bjourney, garou, mslugx in AES;
+  bjourney, garou, kof98, mslug, nam1975 in MVS), for zipped sets. The
+  screen hand-over, the keyboard and the return from the core worked
+  after each of the 14 launches with the new Main.
+* The six zips in `games/NEOGEO` do not start a game: the shipped
+  catalogue is Darksoft's, its entries have no `<file>` list, so Main
+  looks for Darksoft names in the zip (`prom`, `crom0`, `srom`...),
+  finds none and loads only the BIOS. MAME/FBNeo zips need a catalogue
+  with their file lists (`gog-romsets.xml` has one for `mslug`, none for
+  the five others). With such a catalogue in a scratch folder (the GOG
+  entry for `mslug`, MAME's layouts for `bjourney` and `nam1975`), the
+  three sets loaded their 9 to 13 files in each mode, with the same
+  option, `System MVS` and BIOS lines. `garou` (CMC 1, SMA 2 in the
+  catalogue: encrypted sprites and program) and `kof98` (encrypted
+  program in MAME's set) were not tried with a file list.
+* Main 261010 put back for one test: launching from either system
+  showed the warning and logged `MiSTer: Main_MiSTer 261010 ignores the
+  options of "neogeomvs"`; YES launched, and Main wrote no `MGL option`
+  line and started the MVS system's game with `System MVS: 0`
+  (`neo-epo.sp1`): the case the warning is for.
+* Nothing was written to `config/NEOGEO.CFG`.
+
 # Zipped games
 
 A zipped cartridge is launched through Main's zip path
@@ -685,3 +831,5 @@ costs and board measurements: [zipped games](mister-unpack.md).
 [^main-neogeo]: Main_MiSTer neogeo_loader.cpp (neogeo_scan_xml, neogeo_get_altname, neogeo_romset_tx)
 [^neogeo-core]: NeoGeo_MiSTer xml.md (romsets.xml, romset.xml, zips)
 [^neogeo-romsets]: NeoGeo_MiSTer releases/romsets.xml (the Darksoft catalogue)
+[^neogeo-sv]: NeoGeo_MiSTer neogeo.sv (the OSD's System Type option)
+[^main-user-io]: Main_MiSTer user_io.cpp (user_io_init: saved settings, then mgl_apply_options)

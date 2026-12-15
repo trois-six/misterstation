@@ -684,7 +684,7 @@ mod tests {
         }
         assert!(count >= 60, "only {count} systems");
         // the Neo Geo core loads the sets its romsets.xml names (zips, folders)
-        assert_eq!(romset_systems, ["neogeo"]);
+        assert_eq!(romset_systems, ["neogeo", "neogeomvs"]);
         // .zip and .ZIP, .7z and .7Z, .gz and .GZ: the same systems
         assert_eq!(zipped, 2 * 46);
         assert_eq!(sevens, 2 * zipped);

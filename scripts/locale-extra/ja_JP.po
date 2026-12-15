@@ -3309,3 +3309,15 @@ msgstr "SINDENライトガンが接続されています。{}をDOWNLOADER.INI�
 # machine translation, to review
 msgid "AN UPDATE IS RUNNING: ADD THE DATABASE IN OPTIONAL DATABASES ONCE IT HAS ENDED."
 msgstr "アップデート中です：終了後にオプションのデータベースから追加してください。"
+
+# machine translation, to review
+msgid "WARNING: MAIN_MISTER IS TOO OLD TO SET THIS SYSTEM'S CORE OPTIONS. THE GAME WILL START WITH THE OPTIONS SAVED IN THE CORE'S MENU INSTEAD OF:"
+msgstr "警告：MAIN_MISTERが古いため、このシステムのコアオプションを設定できません。ゲームは次の代わりにコアのメニューに保存されたオプションで起動します："
+
+# machine translation, to review
+msgid "UPDATE MAIN_MISTER (SYSTEM SETTINGS > UPDATES) TO VERSION 20261203 OR NEWER."
+msgstr "MAIN_MISTERをバージョン20261203以降に更新してください（システム設定 > アップデート）。"
+
+# machine translation, to review
+msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr "実行しますか?"

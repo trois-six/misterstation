@@ -1526,6 +1526,83 @@ fn neogeo_rom_sets_without_the_slot_or_the_scan() {
     );
 }
 
+/// The Neo Geo MVS system (`neogeomvs`): the folder, catalogue and core of
+/// `neogeo`, its own launch option. Both list the same `.neo` files and
+/// ROM sets, titled by the catalogue, and read the folder's gamelist.
+#[test]
+fn neogeo_mvs_shares_the_neogeo_folder() {
+    let env = setup();
+    env.write(
+        "romsets.xml",
+        r#"<romsets><romset name="mslug" altname="Metal Slug"/>
+           <romset name="garou" altname="Garou - Mark of the Wolves"/></romsets>"#,
+    );
+    env.touch("mslug.zip");
+    env.touch("garou/prom");
+    env.touch("blazstar.neo");
+    env.touch("unknown.zip");
+    env.write(
+        "gamelist.xml",
+        "<gameList><game><path>./blazstar.neo</path><name>Blazing Star</name></game></gameList>",
+    );
+    let system = |name: &str, mode: &str| {
+        format!(
+            "<system><name>{name}</name><path>{}</path><extension>.neo .NEO</extension>\
+             <command>mister</command><platform>neogeo</platform><theme>neogeo</theme>\
+             <mister rbf=\"_Console/NeoGeo\" folder=\"NEOGEO\">\
+             <slot ext=\".neo\" type=\"f\" index=\"1\" delay=\"1\" romsets=\"1\"/>\
+             <option name=\"System Type\" value=\"{mode}\"/></mister></system>",
+            env.root
+        )
+    };
+    let cfg = format!("{}/es_systems.cfg", env.home);
+    fs::write(
+        &cfg,
+        format!(
+            "<systemList>{}{}</systemList>",
+            system("neogeo", "Console(AES)"),
+            system("neogeomvs", "Arcade(MVS)")
+        ),
+    )
+    .unwrap();
+    let nodes = read_config(&cfg).unwrap();
+    let titles = |sys: &SystemDataRef| {
+        let mut v: Vec<(String, String)> = sys
+            .get_root_folder()
+            .get_children()
+            .iter()
+            .map(|f| {
+                (
+                    f.get_path().rsplit('/').next().unwrap().to_owned(),
+                    f.metadata.borrow().get("name").to_owned(),
+                )
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    let aes = SystemData::load_system(&nodes[0]).unwrap();
+    let mvs = SystemData::load_system(&nodes[1]).unwrap();
+    assert_eq!(mvs.get_name(), "neogeomvs");
+    assert_eq!(mvs.get_theme_folder(), "neogeo");
+    assert_eq!(
+        titles(&mvs),
+        [
+            ("blazstar.neo".to_owned(), "Blazing Star".to_owned()),
+            ("garou".to_owned(), "Garou - Mark of the Wolves".to_owned()),
+            ("mslug.zip".to_owned(), "Metal Slug".to_owned()),
+        ]
+    );
+    assert_eq!(titles(&aes), titles(&mvs));
+    assert_eq!(aes.get_gamelist_path(false), mvs.get_gamelist_path(false));
+    let option = |sys: &SystemDataRef| {
+        let spec = sys.get_system_env_data().mister.clone().unwrap();
+        spec.options[0].value.clone()
+    };
+    assert_eq!(option(&aes), "Console(AES)");
+    assert_eq!(option(&mvs), "Arcade(MVS)");
+}
+
 // Batocera's system model ------------------------------------------------------
 
 /// Writes `~/.emulationstation/<file>` and returns its path.
