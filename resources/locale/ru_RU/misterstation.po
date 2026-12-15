@@ -2268,6 +2268,9 @@ msgstr "СОХРАНИТЬ"
 msgid "delete"
 msgstr "УДАЛИТЬ"
 
+msgid "FAVORITES FOLDER"
+msgstr "ПАПКА ИЗБРАННОГО"
+
 msgid "FAILED"
 msgstr "НЕ УДАЛОСЬ"
 

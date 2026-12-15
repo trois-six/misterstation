@@ -3343,3 +3343,7 @@ msgstr "MAIN_MISTER를 버전 20261203 이상으로 업데이트하세요 (시�
 # machine translation, to review
 msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr "그래도 실행할까요?"
+
+# machine translation, to review
+msgid "FAVORITES FOLDER"
+msgstr "즐겨찾기 폴더"

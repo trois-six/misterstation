@@ -3266,3 +3266,7 @@ msgstr "AKTUALISIEREN SIE MAIN_MISTER (SYSTEMEINSTELLUNGEN > UPDATES) AUF VERSIO
 # machine translation, to review
 msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr "WOLLEN SIE DAS SPIEL TROTZDEM STARTEN?"
+
+# machine translation, to review
+msgid "FAVORITES FOLDER"
+msgstr "FAVORITENORDNER"

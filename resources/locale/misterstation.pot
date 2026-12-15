@@ -2120,6 +2120,9 @@ msgstr ""
 msgid "delete"
 msgstr ""
 
+msgid "FAVORITES FOLDER"
+msgstr ""
+
 msgid "PREPARING GAME..."
 msgstr ""
 

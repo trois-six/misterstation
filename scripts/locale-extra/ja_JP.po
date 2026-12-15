@@ -3321,3 +3321,7 @@ msgstr "MAIN_MISTERをバージョン20261203以降に更新してください�
 # machine translation, to review
 msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr "実行しますか?"
+
+# machine translation, to review
+msgid "FAVORITES FOLDER"
+msgstr "お気に入りフォルダー"

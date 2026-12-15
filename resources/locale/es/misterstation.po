@@ -2275,6 +2275,9 @@ msgstr "GUARDAR"
 msgid "delete"
 msgstr "BORRAR"
 
+msgid "FAVORITES FOLDER"
+msgstr "CARPETA DE FAVORITOS"
+
 msgid "FAILED"
 msgstr "FALLÓ"
 

@@ -2274,6 +2274,9 @@ msgstr "SALVAR"
 msgid "delete"
 msgstr "EXCLUIR"
 
+msgid "FAVORITES FOLDER"
+msgstr "PASTA DE FAVORITOS"
+
 msgid "FAILED"
 msgstr "FALHOU"
 

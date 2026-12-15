@@ -3288,3 +3288,7 @@ msgstr "ATUALIZE O MAIN_MISTER (CONFIGURAÇÕES DO SISTEMA > ATUALIZAÇÕES) PAR
 # machine translation, to review
 msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr "VOCÊ QUER INICIÁ-LO MESMO ASSIM?"
+
+# machine translation, to review
+msgid "FAVORITES FOLDER"
+msgstr "PASTA DE FAVORITOS"

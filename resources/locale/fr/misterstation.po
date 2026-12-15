@@ -2290,6 +2290,9 @@ msgstr "SAUVEGARDER"
 msgid "delete"
 msgstr "SUPPRIMER"
 
+msgid "FAVORITES FOLDER"
+msgstr "DOSSIER DES FAVORIS"
+
 msgid "PREPARING GAME..."
 msgstr "PRÉPARATION DU JEU..."
 

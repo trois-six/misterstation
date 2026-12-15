@@ -4187,3 +4187,7 @@ msgstr "METTEZ À JOUR MAIN_MISTER (PARAMÈTRES SYSTÈME > MISES À JOUR) EN VER
 # machine translation, to review
 msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr "VOULEZ-VOUS LE LANCER QUAND MÊME ?"
+
+# machine translation, to review
+msgid "FAVORITES FOLDER"
+msgstr "DOSSIER DES FAVORIS"

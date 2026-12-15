@@ -2271,6 +2271,9 @@ msgstr "SPEICHERN"
 msgid "delete"
 msgstr "LÖSCHEN"
 
+msgid "FAVORITES FOLDER"
+msgstr "FAVORITENORDNER"
+
 msgid "FAILED"
 msgstr "FEHLGESCHLAGEN"
 

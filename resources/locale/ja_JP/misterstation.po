@@ -2255,6 +2255,9 @@ msgstr "保存"
 msgid "delete"
 msgstr "削除"
 
+msgid "FAVORITES FOLDER"
+msgstr "お気に入りフォルダー"
+
 msgid "FAILED"
 msgstr "失敗"
 

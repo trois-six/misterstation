@@ -3537,3 +3537,7 @@ msgstr "AGGIORNA MAIN_MISTER (IMPOSTAZIONI DI SISTEMA > AGGIORNAMENTI) ALLA VERS
 # machine translation, to review
 msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr "VUOI AVVIARLO COMUNQUE?"
+
+# machine translation, to review
+msgid "FAVORITES FOLDER"
+msgstr "CARTELLA DEI PREFERITI"
