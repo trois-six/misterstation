@@ -2539,7 +2539,13 @@ fn expand_start_path(path: &str) -> String {
 /// system loaded on its own (`load_system_named`) does not.
 fn assign_game_drive_roots(systems: &mut [SystemNode], record: bool) {
     use crate::app::mister::game_drives::{self, Choices, Layout, Loaded, Storages};
-    let with_folders = |s: &SystemNode| s.mister.as_ref().is_some_and(|m| !m.folders.is_empty());
+    // (a `browse="main"` system's folders are Main's root's, see
+    // `assign_main_browsers`)
+    let with_folders = |s: &SystemNode| {
+        s.mister
+            .as_ref()
+            .is_some_and(|m| !m.folders.is_empty() && m.browse.is_none())
+    };
     if !crate::app::mister::framebuffer::is_mister() {
         return;
     }
@@ -2682,7 +2688,9 @@ fn assign_shared_owners(systems: &mut [SystemNode], kind: SharedFiles) {
 /// Cores menu) leaves to the other systems listing them (one file, one
 /// system: `_Arcade` is `arcade`'s, `_@Favorites` `misterfavorites`'s),
 /// from their `<path>` and `folder=` names, no `stat` (see
-/// `mister::core_browser::folders_listed_elsewhere`).
+/// `mister::core_browser::folders_listed_elsewhere`); and the folders of a
+/// system listing several top folders of Main's root (its `<path>`, then
+/// its `folder=` names, `core_browser::browse_roots`).
 fn assign_main_browsers(systems: &mut [SystemNode]) {
     let is_browser = |s: &SystemNode| s.mister.as_ref().is_some_and(|m| m.browse.is_some());
     if !systems.iter().any(is_browser) {
@@ -2712,6 +2720,17 @@ fn assign_main_browsers(systems: &mut [SystemNode]) {
         }
         if let Some(browse) = systems[i].mister.as_mut().and_then(|m| m.browse.as_mut()) {
             browse.skip = skip;
+        }
+        // the other top folders it lists (`folder=`: `_Win 95 Games`...)
+        let folders = systems[i].mister.as_ref().map_or(&[][..], |m| &m.folders);
+        let roots = core_browser::browse_roots(&paths[i], folders);
+        if !roots.is_empty() {
+            log::info!(
+                "System \"{}\": games in {}",
+                systems[i].name,
+                roots.join(", ")
+            );
+            systems[i].roots = roots;
         }
     }
 }

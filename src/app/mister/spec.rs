@@ -31,7 +31,9 @@
 //! * `browse="main"`: the system's folder is listed as Main_MiSTer's Cores
 //!   menu lists it (only `_` folders, no menu core, Main's names), see
 //!   [`super::core_browser`] and [`MainBrowse`]; its gamelist is kept in
-//!   the home folder, never written into Main's folders.
+//!   the home folder, never written into Main's folders. Its `folder`
+//!   names other top `_` folders of Main's root it lists too
+//!   (`core_browser::browse_roots`), never the drives' folders.
 //! * `type`, `index`, `delay`, `reset_delay`, `reset_hold`: a default slot,
 //!   used for any extension no `<slot>` claims. Shorthand for one-slot
 //!   systems: `<mister rbf="_Console/SNES" type="f" index="0" delay="2"/>`.
@@ -634,6 +636,26 @@ mod tests {
         }
         let arcade = text(system("arcade"), "extension");
         assert!(arcade.split_whitespace().any(|e| e == ".mgl"), "{arcade}");
+        // the ao486 MGL collections: game systems of Batocera's theme
+        // folders, scraped as PC games, out of Main's Cores menu
+        for (name, path, folders) in [
+            ("dos", "/media/fat/_DOS Games", &[][..]),
+            (
+                "windows",
+                "/media/fat/_Win 3.1 Games",
+                &["_Win 95 Games", "_W95 Games"][..],
+            ),
+        ] {
+            let s = system(name);
+            assert_eq!(text(s, "path"), path);
+            assert_eq!(text(s, "platform"), "pc");
+            assert_eq!(text(s, "theme"), name);
+            assert_eq!(text(s, "extension"), ".mgl .MGL");
+            let spec = MisterSpec::from_system_node(s).unwrap().unwrap();
+            assert_eq!(spec.mode, LaunchMode::Direct);
+            assert!(spec.browse.is_some(), "{name}");
+            assert_eq!(spec.folders, folders, "{name}");
+        }
         // no other system lists Main's folders
         let browsers = list
             .children_named("system")
@@ -643,7 +665,7 @@ mod tests {
                     .is_some_and(|m| m.browse.is_some())
             })
             .count();
-        assert_eq!(browsers, 2);
+        assert_eq!(browsers, 4);
     }
 
     /// Every system started through an MGL lists the MGL files of its
