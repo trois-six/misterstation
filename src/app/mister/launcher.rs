@@ -299,12 +299,17 @@ impl Launcher {
             .then_some(self.cfg.storage.fat.as_path());
         match plan_with(spec, rom, self.cfg.path_style, choice, fat)? {
             LaunchPlan::Direct(path) => {
-                let is_mra = path
-                    .extension()
-                    .is_some_and(|e| e.eq_ignore_ascii_case("mra"));
+                let is_ext = |ext: &str| {
+                    path.extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case(ext))
+                };
+                // the core an `.mra` or `.mgl` names, looked up as Main
+                // will (a missing one fails at once, not after Main's "No
+                // rbf found!" behind the released screen)
+                let fat = &self.cfg.storage.fat;
                 if self.cfg.check_installed
-                    && is_mra
-                    && cores::resolve_mra_rbf(&path, &self.cfg.storage.fat).is_none()
+                    && ((is_ext("mra") && cores::resolve_mra_rbf(&path, fat).is_none())
+                        || (is_ext("mgl") && cores::resolve_mgl_rbf(&path, fat).is_none()))
                 {
                     return Err(MisterError::CoreNotFound(format!(
                         "core of {}",
@@ -1504,6 +1509,70 @@ mod tests {
         );
         // the menu core is back: the MGL is gone
         assert!(!mgl.exists());
+    }
+
+    /// Main's Cores menu's choices (`browse="main"` systems: the cores,
+    /// Main's favorites, the MGL collections) go to `load_core` as they
+    /// are, as Main's menu loads them: a `.rbf` and a favorite's `.mgl`
+    /// (whose core is checked first, as an `.mra`'s), never rewritten nor
+    /// removed after the game.
+    #[test]
+    fn main_browser_files_are_loaded_as_they_are() {
+        let t = tempfile::tempdir().unwrap();
+        let l = test_launcher(t.path());
+        let cores = spec(
+            r#"<system><name>mistercores</name><mister mode="direct" browse="main"/></system>"#,
+        );
+        assert!(cores.browse.is_some());
+        let fat = t.path().join("fat");
+        let rbf = fat.join("_Computer/AtariST_20240101.rbf");
+        let favorite = fat.join("_@Favorites/_RPG/Zelda.mgl");
+        fs::create_dir_all(rbf.parent().unwrap()).unwrap();
+        fs::create_dir_all(favorite.parent().unwrap()).unwrap();
+        fs::write(&rbf, b"").unwrap();
+        let favorite_xml = "<mistergamedescription>\n\t<rbf>_Console/SNES</rbf>\n\t\
+             <file delay=\"1\" type=\"f\" index=\"0\" path=\"../games/SNES/Zelda.sfc\"/>\n\
+             </mistergamedescription>\n";
+        fs::write(&favorite, favorite_xml).unwrap();
+        assert_eq!(l.prepare(&cores, &rbf).unwrap(), rbf);
+        // the favorite's core is not installed: refused before `load_core`
+        assert!(matches!(
+            l.prepare(&cores, &favorite),
+            Err(MisterError::CoreNotFound(_))
+        ));
+        fs::create_dir_all(fat.join("_Console")).unwrap();
+        fs::write(fat.join("_Console/SNES_20240101.rbf"), b"").unwrap();
+        assert_eq!(l.prepare(&cores, &favorite).unwrap(), favorite);
+        // nothing written to the MGL folder, the favorite unchanged
+        assert!(!l.cfg.mgl_dir.exists());
+        assert_eq!(fs::read_to_string(&favorite).unwrap(), favorite_xml);
+
+        // launched: `load_core <the favorite>`, kept once the menu is back
+        let corename = l.cfg.corename.clone();
+        crate::test_support::write_by_child(&corename, "MENU", 0o644);
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(l.writer.path())
+            .unwrap();
+        let main = thread::spawn(move || {
+            let mut reader = reader;
+            let mut buf = [0u8; 1024];
+            let n = reader.read(&mut buf).unwrap();
+            let cmd = String::from_utf8(buf[..n].to_vec()).unwrap();
+            thread::sleep(Duration::from_millis(50));
+            crate::test_support::write_by_child(&corename, "SNES", 0o644);
+            cmd
+        });
+        let out = l.launch(&cores, &favorite).unwrap();
+        assert_eq!(
+            main.join().unwrap(),
+            format!("load_core {}\n", favorite.display())
+        );
+        crate::test_support::write_by_child(&l.cfg.corename, "MENU", 0o644);
+        l.wait_until_menu_and_clean(&out, Some(crate::test_support::WAIT))
+            .unwrap();
+        assert_eq!(fs::read_to_string(&favorite).unwrap(), favorite_xml);
     }
 
     /// The MGL stays while the menu core is not back, and only the

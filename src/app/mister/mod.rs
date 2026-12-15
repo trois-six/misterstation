@@ -13,7 +13,9 @@
 //! * [`framebuffer`]: taking and giving back the screen on the menu core
 //!   (virtual keyboard, F9/F12, `fb_cmd1`, console mode).
 //! * [`mgl`]: MGL documents as Main parses them.
-//! * [`cores`]: installed cores, date-suffixed `.rbf` lookup.
+//! * [`cores`]: installed cores, date-suffixed `.rbf` lookup;
+//!   [`core_browser`]: Main's Cores menu (the installed cores, MGL files,
+//!   `_@Favorites`) listed as systems.
 //! * [`game_drives`]: a system's games folders on the merged USB drives
 //!   and network shares (Batocera's merged drives), [`fs_probe`]: the
 //!   drives' file systems and ids, [`mounts`]: the mount table.
@@ -34,6 +36,7 @@
 
 pub mod command;
 pub mod compositor;
+pub mod core_browser;
 pub mod cores;
 pub mod fb_pages;
 pub mod framebuffer;

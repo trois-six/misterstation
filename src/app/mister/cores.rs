@@ -155,6 +155,22 @@ pub fn resolve_mra_rbf(mra: &Path, fallback_root: &Path) -> Option<PathBuf> {
     find_rbf(&cores, &[&arcade_name, name])
 }
 
+/// The core an `.mgl` would load (`get_rbf` for an MGL, `xml_load`), or
+/// `None` when it is not installed, or the MGL cannot be read or names
+/// none: its first `<rbf>`, joined to Main's root `root` as text
+/// (`get_rbf_path`: an absolute reference is not found, as in Main), the
+/// newest dated file of that name in its folder.
+#[must_use]
+pub fn resolve_mgl_rbf(mgl: &Path, root: &Path) -> Option<PathBuf> {
+    let xml = fs::read(mgl).ok()?;
+    let xml = String::from_utf8_lossy(&xml);
+    let reference = mra_rbf_name(&xml)?;
+    let full = PathBuf::from(format!("{}/{reference}", root.display()));
+    let dir = full.parent()?;
+    let base = full.file_name()?.to_str()?;
+    find_rbf(dir, &[base])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,6 +255,52 @@ mod tests {
             arcade_root(Path::new("/x/y.mra"), Path::new("/media/fat")),
             PathBuf::from("/media/fat")
         );
+    }
+
+    /// An MGL's core (a favorite's, a `_Console` profile's, a collection's)
+    /// is found as `get_rbf` finds it, wherever the MGL is.
+    #[test]
+    fn mgl_core_lookup() {
+        let t = tempfile::tempdir().unwrap();
+        let mgl = t.path().join("_@Favorites").join("_Sub").join("Zelda.mgl");
+        fs::create_dir_all(mgl.parent().unwrap()).unwrap();
+        fs::write(
+            &mgl,
+            "<mistergamedescription>\n\t<rbf>_Console/SNES</rbf>\n\t\
+             <file delay=\"1\" type=\"f\" index=\"0\" path=\"/media/fat/games/SNES/Zelda.sfc\"/>\n\
+             </mistergamedescription>\n",
+        )
+        .unwrap();
+        assert_eq!(resolve_mgl_rbf(&mgl, t.path()), None);
+        touch(&t.path().join("_Console/SNES_20230101.rbf"));
+        touch(&t.path().join("_Console/SNES_20250101.rbf"));
+        assert_eq!(
+            resolve_mgl_rbf(&mgl, t.path()).unwrap(),
+            t.path().join("_Console/SNES_20250101.rbf")
+        );
+        // a core at the root (no folder in the reference)
+        fs::write(
+            &mgl,
+            "<mistergamedescription><rbf>Menu2</rbf></mistergamedescription>",
+        )
+        .unwrap();
+        assert_eq!(resolve_mgl_rbf(&mgl, t.path()), None);
+        touch(&t.path().join("Menu2_20200101.rbf"));
+        assert_eq!(
+            resolve_mgl_rbf(&mgl, t.path()).unwrap(),
+            t.path().join("Menu2_20200101.rbf")
+        );
+        // Main joins an absolute reference to its root: never found
+        let absolute = format!(
+            "<mistergamedescription><rbf>{}</rbf></mistergamedescription>",
+            t.path().join("_Console/SNES").display()
+        );
+        fs::write(&mgl, absolute).unwrap();
+        assert_eq!(resolve_mgl_rbf(&mgl, t.path()), None);
+        // no <rbf>, or no file
+        fs::write(&mgl, "<mistergamedescription/>").unwrap();
+        assert_eq!(resolve_mgl_rbf(&mgl, t.path()), None);
+        assert_eq!(resolve_mgl_rbf(&t.path().join("gone.mgl"), t.path()), None);
     }
 
     #[test]
