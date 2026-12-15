@@ -164,6 +164,33 @@ pub fn folders_listed_elsewhere<'a>(
     out
 }
 
+/// The folders a `browse="main"` system lists when its `folder=` names
+/// other top `_` folders of Main's root ([`storage_root`] of `path`): its
+/// `<path>`, then those, in that order (the ao486 collections
+/// `_Win 3.1 Games`, `_Win 95 Games` and `_W95 Games` in one system);
+/// empty when it lists its `<path>` only. No `stat`: the scan skips a
+/// missing folder.
+#[must_use]
+pub fn browse_roots(path: &str, folders: &[String]) -> Vec<String> {
+    let path = match path.trim_end_matches('/') {
+        "" => "/",
+        p => p,
+    };
+    let root = storage_root(path).trim_end_matches('/');
+    let mut out = vec![path.to_owned()];
+    for folder in folders {
+        let folder = folder.trim_matches('/');
+        if !lists_folder(folder) || folder.contains('/') {
+            continue;
+        }
+        let full = format!("{root}/{folder}");
+        if !out.iter().any(|o| o.eq_ignore_ascii_case(&full)) {
+            out.push(full);
+        }
+    }
+    if out.len() > 1 { out } else { Vec::new() }
+}
+
 /// `path` on Main's root `main_root` when it is under the SD card `fat`
 /// (`/media/fat/_@Favorites` → `/media/usb0/_@Favorites`); `None` when it
 /// is elsewhere.
@@ -305,6 +332,34 @@ mod tests {
             [("/media/fat/_Arcade", arcade.as_slice())],
         );
         assert!(favorites.is_empty());
+    }
+
+    #[test]
+    fn several_top_folders_in_one_system() {
+        let windows = [
+            "_Win 95 Games".to_owned(),
+            "_W95 Games".to_owned(),
+            "_win 3.1 games".to_owned(),
+            "games".to_owned(),
+            "_a/_b".to_owned(),
+        ];
+        assert_eq!(
+            browse_roots("/media/fat/_Win 3.1 Games", &windows),
+            [
+                "/media/fat/_Win 3.1 Games",
+                "/media/fat/_Win 95 Games",
+                "/media/fat/_W95 Games"
+            ]
+        );
+        // on Main's USB root
+        assert_eq!(
+            browse_roots("/media/usb0/_Win 3.1 Games/", &windows[..1]),
+            ["/media/usb0/_Win 3.1 Games", "/media/usb0/_Win 95 Games"]
+        );
+        // its <path> only
+        assert!(browse_roots("/media/fat/_DOS Games", &[]).is_empty());
+        assert!(browse_roots("/media/fat/_DOS Games", &["_DOS Games".to_owned()]).is_empty());
+        assert!(browse_roots("/media/fat", &["games".to_owned()]).is_empty());
     }
 
     #[test]

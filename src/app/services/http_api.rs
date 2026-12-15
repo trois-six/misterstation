@@ -1224,6 +1224,7 @@ mod ui_side {
         }
         let game = game.get_source_file_data();
         let mut changed = false;
+        let was_favorite = game.metadata.borrow().get("favorite") == "true";
         {
             let mut md = game.metadata.borrow_mut();
             let keys: Vec<&'static str> = md
@@ -1252,6 +1253,10 @@ mod ui_side {
         // found"
         if changed {
             saved(&game);
+        }
+        // MiSTerStation: Main's favorites follow ES's flag
+        if (game.metadata.borrow().get("favorite") == "true") != was_favorite {
+            crate::app::mister::favorites::favorite_changed(&game);
         }
         Import::Done
     }
