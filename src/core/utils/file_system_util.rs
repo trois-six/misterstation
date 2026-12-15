@@ -46,6 +46,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use crate::core::test_lock;
+use crate::core::utils::input_deps;
 
 static HOME_PATH: Mutex<String> = Mutex::new(String::new());
 static EXE_PATH: Mutex<String> = Mutex::new(String::new());
@@ -141,6 +142,22 @@ fn entry_path(path: &str, name: &std::ffi::OsStr) -> String {
 /// `getDirContent(path, recursive = false)`: every entry (except `.` and
 /// `..`) as a generic path, sorted byte-wise.
 pub fn get_dir_content(path: &str, recursive: bool) -> Vec<String> {
+    let content_list = dir_content(path, recursive);
+    // (the library index: what this listing gave)
+    if input_deps::recording() {
+        let (count, hash) = input_deps::listing_hash(content_list.iter().map(|p| (p.as_str(), 0)));
+        input_deps::note(input_deps::Dep::DirContent {
+            path: path.to_owned(),
+            recursive,
+            count,
+            hash,
+        });
+    }
+    content_list
+}
+
+/// [`get_dir_content`]'s listing.
+fn dir_content(path: &str, recursive: bool) -> Vec<String> {
     let path = generic_path(path);
     let mut content_list = Vec::new();
 
@@ -157,7 +174,7 @@ pub fn get_dir_content(path: &str, recursive: bool) -> Vec<String> {
             // order of insertion irrelevant
             let sub = recursive && is_directory(&full_name);
             if sub {
-                let children = get_dir_content(&full_name, true);
+                let children = dir_content(&full_name, true);
                 content_list.push(full_name);
                 content_list.extend(children);
             } else {
@@ -217,13 +234,36 @@ pub fn get_directory_files(path: &str) -> Vec<FileInfo> {
     }
 
     content_list.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    if input_deps::recording() {
+        let (count, hash) = listing_hash(&content_list);
+        input_deps::note(input_deps::Dep::Listing {
+            path: path.into_owned(),
+            count,
+            hash,
+        });
+    }
     content_list
+}
+
+/// The [`input_deps::listing_hash`] of a [`get_directory_files`] listing
+/// (the library index checks a folder's listing with it).
+#[must_use]
+pub fn listing_hash(content_list: &[FileInfo]) -> (u32, u64) {
+    input_deps::listing_hash(content_list.iter().map(|f| {
+        (
+            f.path.as_str(),
+            u8::from(f.hidden) | u8::from(f.directory) << 1 | u8::from(f.symlink) << 2,
+        )
+    }))
 }
 
 /// V14: lists `path` once and keeps the names of its entries, so that
 /// [`exists`] answers for its files without a `stat`. Returns false when
 /// the folder cannot be listed (nothing is kept). Already listed: no I/O.
 pub fn warm_directory_cache(path: &str) -> bool {
+    input_deps::note_effect(input_deps::Effect::Warm {
+        path: path.to_owned(),
+    });
     let path = get_generic_path(path);
     if lock(&LISTINGS).contains_key(&path) {
         return true;
@@ -557,7 +597,15 @@ pub fn get_escaped_path(path: &str) -> String {
 /// cwd but rooted at `/` (`foo/bar` gives `/foo/bar`). A symlink whose
 /// target cannot be read gives `""`.
 pub fn get_canonical_path(path: &str) -> String {
-    get_canonical_path_with(path, |item| is_symlink(item).then(|| resolve_symlink(item)))
+    let target =
+        get_canonical_path_with(path, |item| is_symlink(item).then(|| resolve_symlink(item)));
+    if input_deps::recording() {
+        input_deps::note(input_deps::Dep::Canonical {
+            path: path.to_owned(),
+            target: target.clone(),
+        });
+    }
+    target
 }
 
 /// [`get_canonical_path`] with the symbolic links answered by
@@ -948,11 +996,13 @@ pub fn create_directory(path: &str) -> bool {
 pub fn exists(path: &str) -> bool {
     // Fast path: return cached result without doing any I/O.
     if let Some(cached) = lock(&PATH_EXISTS_INDEX).get(path) {
+        note_exists(path, cached, true);
         return cached;
     }
 
     // Batocera: a file of a listed folder (not stored again)
     if let Some(listed) = listed_exists(path) {
+        note_exists(path, listed, false);
         return listed;
     }
 
@@ -962,8 +1012,30 @@ pub fn exists(path: &str) -> bool {
     let result = std::fs::metadata(&*generic_path(path)).is_ok();
 
     lock(&PATH_EXISTS_INDEX).insert(path, result);
+    note_exists(path, result, true);
 
     result
+}
+
+/// The library index: records an [`exists`] answer, and that it is in
+/// the cache (`cached`), for a reuse to put it there.
+#[inline]
+fn note_exists(path: &str, answer: bool, cached: bool) {
+    if input_deps::recording() {
+        input_deps::note_fs(input_deps::FsQuery::Exists, path, answer);
+        if cached {
+            input_deps::note_effect(input_deps::Effect::ExistsCached {
+                path: path.to_owned(),
+                answer,
+            });
+        }
+    }
+}
+
+/// The library index: puts an answer [`exists`] gave, in a computation
+/// reused instead of run again, into the cache, as that computation did.
+pub fn cache_exists(path: &str, answer: bool) {
+    lock(&PATH_EXISTS_INDEX).insert(path, answer);
 }
 
 /// [`exists`] of `path`, answered by [`exists`] of `same_file`, another
@@ -972,15 +1044,18 @@ pub fn exists(path: &str) -> bool {
 /// `path` is cached like [`exists`] does.
 pub fn exists_as(path: &str, same_file: &str) -> bool {
     if let Some(cached) = lock(&PATH_EXISTS_INDEX).get(path) {
+        note_exists(path, cached, true);
         return cached;
     }
     if let Some(listed) = listed_exists(path) {
+        note_exists(path, listed, false);
         return listed;
     }
 
     let result = exists(same_file);
 
     lock(&PATH_EXISTS_INDEX).insert(path, result);
+    note_exists(path, result, true);
 
     result
 }
@@ -993,19 +1068,28 @@ pub fn is_absolute(path: &str) -> bool {
 /// `isRegularFile` (follows symlinks).
 pub fn is_regular_file(path: &str) -> bool {
     // check if stat64 succeeded, then check for S_IFREG attribute
-    std::fs::metadata(&*generic_path(path)).is_ok_and(|info| info.file_type().is_file())
+    let answer =
+        std::fs::metadata(&*generic_path(path)).is_ok_and(|info| info.file_type().is_file());
+    input_deps::note_fs(input_deps::FsQuery::IsRegularFile, path, answer);
+    answer
 }
 
 /// `isDirectory` (follows symlinks).
 pub fn is_directory(path: &str) -> bool {
     // check if stat64 succeeded, then check for S_IFDIR attribute
-    std::fs::metadata(&*generic_path(path)).is_ok_and(|info| info.file_type().is_dir())
+    let answer =
+        std::fs::metadata(&*generic_path(path)).is_ok_and(|info| info.file_type().is_dir());
+    input_deps::note_fs(input_deps::FsQuery::IsDirectory, path, answer);
+    answer
 }
 
 /// `isSymlink` (`lstat`).
 pub fn is_symlink(path: &str) -> bool {
     // check if lstat64 succeeded, then check for S_IFLNK attribute
-    std::fs::symlink_metadata(&*generic_path(path)).is_ok_and(|info| info.file_type().is_symlink())
+    let answer = std::fs::symlink_metadata(&*generic_path(path))
+        .is_ok_and(|info| info.file_type().is_symlink());
+    input_deps::note_fs(input_deps::FsQuery::IsSymlink, path, answer);
+    answer
 }
 
 /// `isHidden`: the file name starts with `.`.
