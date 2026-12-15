@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T15:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -458,6 +458,21 @@ MVS" (`neogeomvs`) as an arcade board (MVS BIOS), through the core's
 changed, and `uni-bios.rom` in the folder, with UniBIOS chosen in the
 core's menu, replaces both BIOSes (see
 [AES and MVS](porting/mister.md#neo-geo-console-aes-and-arcade-mvs)).
+The core's `romsets.xml` (Darksoft's catalogue, replaced by every core
+update) has no file lists: Main loads a set it names from a Darksoft
+folder, but a MAME or FBNeo zip it names (the sets Batocera and RetroPie
+use) loads the BIOS alone and the game never starts, in Main's own menu as
+from MiSTerStation, whose launch goes through the same loader. Use
+Darksoft sets or `.neo` files built from the zips; or keep the zips in a
+folder of their own (for example `games/NeoGeo/MAME`) with a
+`romsets.xml` that lists each set's files in MAME's layout, which Main
+reads first for that folder. Encrypted sets (CMC sprites, encrypted
+program ROMs: Garou, The King of Fighters '98 and later, Metal Slug 3...)
+need their decrypted Darksoft or `.neo` form. MiSTerStation lists these
+zips as Main does and ships no such catalogue (owner's decision,
+2026-12-15); found on the board with six FBNeo zips (only the BIOS
+loaded with the core's catalogue; Metal Slug, Blue's Journey and NAM-1975
+started in both modes with file lists written for the test).
 Where other systems share a folder, one of them lists its zips (Game Boy for
 Game Boy Color and Mega Duck, NES for FDS...; on a merged drive, the
 system whose folder it is); Jaguar CD discs are not unpacked. See the
