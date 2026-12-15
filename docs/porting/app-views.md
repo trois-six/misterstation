@@ -4,7 +4,7 @@ title: Views (ViewController, SystemView, gamelist views, camera animations)
 description: How ES's ViewController, SystemView, IGameListView, ISimpleGameListView, Basic/Detailed/Video/GridGameListView, LaunchAnimation and MoveCameraAnimation map to MiSTerStation's Rust modules, with the re-entrancy design, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, views, viewcontroller, systemview, gamelist, animations, carousel]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T11:00:00Z }
 sources:
   - { id: es-vc, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/ViewController.cpp, title: ViewController.cpp }
   - { id: es-sv, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/SystemView.cpp, title: SystemView.cpp }
@@ -140,6 +140,56 @@ dispatch to the concrete view like ES[^es-basic][^es-detailed][^es-video][^es-gr
   `VideoGameListView` removes the subtitle file first with `omxplayer`.
 * Images load with `setImageAsync` exactly where ES does.
 
+### Game list images loaded visible first
+
+Owner's decision of 2026-12-15 (the system view's mechanism of
+2026-12-14, "Assets loaded visible first" below, extended; see
+[the study](../research/startup-large-library.md), "Owner's decision of
+2026-12-15"). ES reads every image of a game list view when it builds
+the view: the theme's `background`, `logo` and image extras, the selected
+game's `md_image` / `md_thumbnail` / `md_marquee` (the hidden ones too),
+the grid's tiles of every row, those off the grid's area included. Here,
+with a RetroPie theme (`defers_images`), those images are built with their
+files unread (`ImageComponent::set_deferred`, see the
+[resources notes](core-resources.md), "Deferred images"), and an image
+keeps deferring the files set before its first draw:
+
+* **The first frame of the list** draws what it shows loaded, as ES's:
+  a deferred image that can show is loaded in the frame before it is
+  drawn (`renderer::may_show`). One off the screen (the list still below
+  the screen in the first frame of a `slide`, a grid row off the grid's
+  area) or hidden (`md_thumbnail` and `md_marquee`, hidden by default)
+  is not drawn and reads nothing. With MiSTer's menu core, the first
+  frame of a `slide` records the page of both screens, so the whole list
+  shows in it and is loaded there, as before.
+* **Background.** An image a frame met without drawing it takes a step of
+  its loading on ES's texture loader thread at each of its updates (the
+  view's updates, the current view's only), until it is loaded; the loader
+  wakes the main loop after each load. Nothing runs once loaded.
+* **While the transition moves** (`slide`, `fade` and the launch effect,
+  after their first frame: `image_component::set_deferred_loads_wait`,
+  set by `ViewController::render`), an image still to load is not drawn:
+  it shows once loaded (a move never waits for a file). At rest every
+  image shows loaded: the view is ES's.
+* **After the first draw**, a file set (a cursor move, the grid's tiles
+  changing) is loaded at once, as ES's: what the user moves to is never
+  left for later.
+* **Batocera themes** are left as they are: their dynamic images load when
+  first drawn (`AsyncImages`, on by default with them) and their layout
+  reads some sizes before drawing.
+
+The return from a game is drawn first too: the textures `reloadAll`
+reloads are left for later and loaded when first bound or in the
+background (see the [resources notes](core-resources.md), "Textures
+reloaded after a game"); `ViewController::render` queues them after the
+first frame since the return, the system view's around the selected
+system first (`SystemView::hurry_reloads`).
+
+Tests: `images_load_visible_first` (the detailed view: built unread, a
+frame at rest loads what shows, a frame off the screen reads nothing and
+the updates load the rest, then the same view), and the image's
+`deferred_images_off_the_screen_or_moving_load_in_the_background`.
+
 ## SystemView
 
 `SystemView` embeds an `IList<SystemViewData, SystemDataRef>`[^es-sv].
@@ -202,6 +252,8 @@ entries, 265 ms of the 317-387 ms the view takes on the DE10-Nano. Here
 | `getCursor() == NULL` events in `goToStart` / `ISimpleGameListView::input` | "NULL" branches | not ported | the cursor is never null (a placeholder at least) |
 | `std::map` of views | keyed by pointer | vector sorted by address | same order, no allocation per lookup |
 | The system view's logos and image extras | read (logos rasterized) when the view is built | read when first drawn or in the background, the target of a move first ("Assets loaded visible first") | owner's decision of 2026-12-14: with Batocera's loader pool, the view usable 0.6 s sooner warm with 12,600 scraped games over ten systems; the same pixels at rest |
+| A game list view's images (RetroPie themes) | read when the view is built (hidden ones included), the grid's off-area rows too | read when first drawn or, once a frame met them off the screen or during a view transition, in the background; the files set after the first draw at once ("Game list images loaded visible first") | owner's decision of 2026-12-15: what is never drawn is never read; the same pixels at rest; with MiSTer's menu core the list's opening is unchanged (its slide's page shows the whole list) |
+| The textures after a game | every non-dynamic texture reloaded by `Window::init` before the first frame | reloaded when first drawn or in the background after the first frame, the system view's around the selected system first | owner's decision of 2026-12-15: the return from a core 0.3 s sooner on the DE10-Nano (1.63 -> 1.34 s); the same pixels |
 | The automatic view type (`getGameListView`) | `getVideoPath()` and `getThumbnailPath()` of every game (two `std::string` copies, Batocera's `LocalArt` read up to four times per game), until a video is found | without `LocalArt`, the `video`, `thumbnail` and `image` metadata tested in place, the setting read once | the same answers (without local art they are those values); the scan runs at each view creation and reload, and with a theme that has a video view and a library without videos (usual on MiSTer) it reads every game: 20-40 ms at 20,000 games on the DE10-Nano (estimated), now a few ms |
 
 ## ES bugs fixed

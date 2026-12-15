@@ -1,10 +1,10 @@
 ---
 type: Research Report
 title: "Start-up time and memory with a large library on the DE10-Nano"
-description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes, the ranked levers, those applied afterwards and the owner's decisions of 2026-12-14 (Batocera's loader pool, the system view's assets loaded visible first), measured."
+description: "Board measurement of MiSTerStation's start in MiSTer mode (menu core, 1920x1080, carbon and art-book-next) from a one-game library to 12,600 games, cold and warm: first frame, system view usable, a 12,600-game list opened, RSS and peak, files and system calls against ES's behaviour, the memory held while a core runs, the comparison with Degauss's published figures, where the time goes, the ranked levers, those applied afterwards and the owner's decisions of 2026-12-14 (Batocera's loader pool, the system view's assets loaded visible first) and of 2026-12-15 (the game lists' images and the return from a core loaded visible first, with a profile of a list's opening), measured."
 tags: [research, performance, startup, memory, gamelist, mister, de10-nano, exfat]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T07:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T11:00:00Z }
 sources:
   - { id: es-system, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "ES SystemData.cpp (loadConfig, populateFolder, ThreadedLoading only above two cores)" }
   - { id: es-gamelist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/Gamelist.cpp", title: "ES Gamelist.cpp (parseGamelist: a stat per entry unless ParseGamelistOnly)" }
@@ -82,6 +82,14 @@ sources:
   0.5 s cold (3.29 -> 2.82 s). The first scrolls keep their frame times
   (the longest frame 170-200 ms as before, a few frames 20-30 ms
   longer while the background loads).
+* **The owner's decision of 2026-12-15** ("Owner's decision of
+  2026-12-15"): the same visible-first loading for the game lists'
+  images and the return from a core. The return is **0.3 s sooner**
+  (1.63 -> 1.34 s, the main thread's CPU 755 -> 474 ms: the system view's
+  logos no longer rasterized again before the first frame). A list's
+  opening (1.15 s with 12,600 scraped games) does not change: its images
+  cost 14 ms and all show in the slide's first frame; 0.76 s of it is
+  the metadata panel's text.
 
 ## Method
 
@@ -705,7 +713,142 @@ of the system view, to 0.6 s after the key.
   made the frames of the first scroll up to 0.45 s.
 * The game list views' assets (built when a list is first opened) and the
   return from a core (every logo reloaded at once, as ES does) are not
-  deferred.
+  deferred (done afterwards: "Owner's decision of 2026-12-15").
+
+## Owner's decision of 2026-12-15
+
+The owner asked for the same approach, with the same mechanism (no second
+one, no new thread), in two more places: the game list views opened for
+the first time, and the return from a core.
+
+### Where a list opening's time goes
+
+Measured first, before any change (main at `4bee92aa`, the temporary
+marks of an instrumented build: wall clock and the main thread's CPU per
+step), the 12,600-game folder with its gamelist (`lib1g`, carbon's
+detailed view, 1920x1080, warm):
+
+| step (`getGameListView`) | wall | main thread CPU |
+|---|---|---|
+| the view type (`automatic`: the games scanned for a video) | 32 ms | 30 ms |
+| `ISimpleGameListView` and the text list made | 18 ms | 8 ms |
+| `populateList` (12,600 rows) | 113 ms | 100 ms |
+| the metadata panel made (`initMDLabels`, `initMDValues`) | 108 ms | 62 ms |
+| the first `updateInfoPanel` (the description's text set and laid out) | 192 ms | 100 ms |
+| `onThemeChanged`: background, logo, extras, text list | 36 ms | 32 ms |
+| `onThemeChanged`: the metadata labels | 138 ms | 78 ms |
+| `onThemeChanged`: the metadata values | 40 ms | 20 ms |
+| `onThemeChanged`: the description (its font, laid out again) | 286 ms | 140 ms |
+| **the view built** | **963 ms** | **575 ms** |
+| its first frame (both screens of the slide, see below) | about 170 ms | |
+
+The images the view reads on the main thread while it is built (every
+`TextureData::load`, timed): twelve, **14 ms** in all (the logo and
+`logo2` SVGs parsed, 4 and 6 ms; `top.png`, the rating's stars, the
+missing game image); their rasters at the size laid out (69 and 14 ms)
+are made on ES's texture loader thread already, as ES's dynamic textures
+are. The rest is the metadata panel's text (0.76 s of the 0.96 s) and the
+list's rows. The wall clock runs ahead of the CPU by about 40 % on every
+step: the Sinden driver's child (two guns plugged) and the loader pool
+share the second core. The list shows 1.15 s after the key here, against
+0.31-0.50 s for `lib1g` in the first measurement of this study (made
+with other synthetic gamelists, before the work since); either way the
+text is the lever, not the images.
+
+### The game lists' images
+
+What is done (the [views notes](../porting/app-views.md), "Game list
+images loaded visible first", and the
+[resources notes](../porting/core-resources.md), "Deferred images"):
+with a RetroPie theme, a game list view's images (the theme's background,
+logo and image extras, the selected game's media, the grid's tiles) are
+built with their files unread and keep deferring until their first draw.
+A frame loads what it shows before drawing it (the first frame of the
+list is ES's); an image off the screen, hidden, or met while a view
+transition moves (after its first frame) is not drawn and loads on ES's
+texture loader thread from the view's updates; a file set after the
+first draw (a cursor move) is loaded at once, as ES's. Batocera themes
+are unchanged (`AsyncImages` already loads their images when drawn).
+
+With MiSTer's menu core, the first frame of the `slide` into the list
+records the page of both screens (the system view and the list), so the
+whole list shows in it: its images are loaded there, as before. The
+change then only spares what is never drawn: `md_thumbnail` and
+`md_marquee` when the theme hides them (carbon's detailed view; ES reads
+both for every selected game that has them), the grid's rows off its
+area, the images of a view behind another. Without a page layer (a PC,
+the Pi's GLES renderer), the `slide`'s first frame does not show the
+list and reads none of its images; they load during the slide.
+
+### The return from a core
+
+ES's `Window::init` reloads every non-dynamic texture before the first
+frame (`ResourceManager::reloadAll`): with the instrumented build,
+`reloadAll` takes **272 ms** on the return to `ret` (the test game's
+system in front of `lib10g`'s ten systems): the fonts' glyphs 51 ms, the
+textures about 220 ms, nearly all of it the system view's logos and
+extras (SVGs rasterized again), none of them on the screen (the return
+shows the game's list). The rest of the return: Main's restart and the
+menu core 0.56 s, the screen hand-over 0.32 s, the view rebuilt (ES's
+`onFileChanged`) 0.04 s, the first frame 0.19 s.
+
+What is done (the [resources notes](../porting/core-resources.md),
+"Textures reloaded after a game"): `reload` leaves a texture read from a
+file for later; it is loaded when it is first bound (an image draws it
+only when it can show), or after the first frame on the loader thread,
+the system view's logos around the selected system first. The fonts are
+reloaded as before (they are on the screen).
+
+### Measured (2026-12-15)
+
+Same board, menu core `misterstation-menu-ng-fix1.rbf`, carbon, 1920x1080,
+launcher and `perf-stats` builds as above; a scratch home with the
+board's `es_input.cfg`. Builds: main at `4bee92aa` (*before*) and the
+change (*after*). Four interleaved rounds of `lib1g` (each: a cold start
+after a cache drop, then a warm start; once the system view is idle,
+Return opens the list; 1.2 s later Down is held 2 s), and ten of
+the return (`ret`: Return twice from the start, the Altair 8800 core
+loaded, the menu core loaded back through `/dev/MiSTer_cmd` 7 s into the
+game; the time from that command to MiSTerStation's first frame, Main's
+restart included). Medians, the range in parentheses.
+
+| case | before | after |
+|---|---|---|
+| `lib1g` warm: key to the list's first frame (ms) | 1154 (1129-1210) | 1161 (1143-1237) |
+| `lib1g` warm: its main thread CPU (ms) | 660 (636-687) | 665 (624-735) |
+| `lib1g` warm: key to the transition's end (ms) | 1700 (1424-1724) | 1697 (1650-1847) |
+| `lib1g` cold: key to the list's first frame (ms) | 1190 (1142-1285) | 1192 (1151-1215) |
+| `lib1g` warm: Down held, median / 95th percentile / longest frame (ms) | 111 / 122 / 471 | 111 / 121 / 465 |
+| `lib1g` cold: Down held, median / 95th percentile / longest frame (ms) | 102 / 126 / 457 | 106 / 123 / 473 |
+| `lib1g` warm: system view usable (s) | 2.55 (2.50-2.85) | 2.56 (2.47-2.59) |
+| `lib1g` warm: VmRSS / VmHWM after the list (MB) | 48.9 / 56.5 | 48.8 / 56.5 |
+| return from a core, eight runs of ten (s) | 1.63 (1.55-1.80) | 1.34 (1.19-1.59) |
+| return from a core, all ten runs (s) | 1.66 (1.55-3.36) | 1.44 (1.19-3.23) |
+| return: the main thread's CPU until its first frame (ms) | 755 (689-888) | 474 (370-626) |
+| return: the last frame of the return effect (s) | 2.61 | 2.30 |
+| return: VmRSS / VmHWM after it (MB) | 49.8 / 64.7 | 49.5 / 64.1 |
+
+* The list: no change, as the profile foretold (14 ms of images, all of
+  them in the slide's page). The longest frame of the held Down (about
+  470 ms, both builds) is the list's first step after the transition.
+* The return: about 0.3 s sooner (the textures not reloaded before the
+  first frame), the effect over 0.3 s sooner; the system view's logos load
+  on the loader thread during the return effect.
+* Two runs of each build in ten took about 3.2 s: Main took 1.6 s more
+  before MiSTerStation could take the screen back (after
+  `CORENAME` read `MENU` again, in the screen hand-over); not in the code
+  changed here.
+* Memory: the same (the same textures once loaded).
+
+### What the owner may decide
+
+* The list's opening is the metadata panel's text (0.76 s of 0.96 s with
+  long descriptions: the description laid out when its text is set, then
+  again when the theme gives it its font) and the 12,600 rows (0.11 s),
+  not its images: a lever of its own (laying the description out once,
+  after the theme), outside this decision.
+* The fonts' glyphs (51 ms of the return) are still rebuilt at once; most
+  are on the screen of the list returned to.
 
 ## Notes
 

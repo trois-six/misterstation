@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T11:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -516,6 +516,12 @@ reads them unchanged:
 
 ## Deliberate differences
 
+* **Textures reloaded after a game, visible first** (owner's decision of
+  2026-12-15): ES's `TextureResource::reload` loads every non-dynamic
+  texture again before the first frame after a game; here those read
+  from a file are loaded when first drawn or on the loader thread after
+  the first frame (see "Textures reloaded after a game"). The same
+  pixels; the return from a core 0.3 s sooner on the DE10-Nano.
 * **A decoded image becomes texels on the loader thread.** ES keeps
   `mDataRGBA` as RGBA bytes and `uploadAndBind` (the main thread, in the
   frame that first draws the image) converts them into the texture. Here
@@ -1135,6 +1141,63 @@ changes.
   `render`); while loading, one walk of the pending images per update.
   Memory as ES's once everything is loaded (the same textures);
   bounded by `MaxVRAM` as before for the dynamic ones.
+* **Off the screen, or moving (owner's decision of 2026-12-15).** The
+  game list views defer their images too (see the
+  [views notes](app-views.md), "Game list images loaded visible first").
+  `render` of a deferred image first asks whether it can show:
+  `renderer::may_show` (its area once laid out, or before the area of its
+  target size, transformed, against the clip rectangle and the screen;
+  true while a camera group records a page, which reaches past the
+  screen, and for offscreen lists; unbounded along an axis the target
+  size leaves free). One that cannot show is not drawn (it
+  would put no pixel), nor one met while `set_deferred_loads_wait` is set
+  (the view controller sets it while a view transition moves the camera,
+  after the transition's first frame): the image is marked met, and each
+  of its updates takes a step of `advance_deferred` on the loader thread
+  until it is loaded. An image keeps deferring the files set before its
+  first draw (`Deferral::Wanted` stays when a file set finds its texture
+  loaded, or none): ES's later sets (a cursor move) are loaded at once,
+  as ES's.
+
+## Textures reloaded after a game (owner's decision of 2026-12-15)
+
+ES's `Window::init` after a game calls `ResourceManager::reloadAll`, whose
+`TextureResource::reload` loads every non-dynamic texture again (the
+system view's carousel logos, each SVG rasterized again, the game lists'
+non-dynamic images, the bundled icons) before the first frame; dynamic
+textures are left to their first bind, as ES leaves them[^es-texture-resource].
+Here `reload` loads at once only a texture without a file (its pixels
+given in memory); one read from a file is marked `reload_pending` and
+its key kept (`RELOADS`):
+
+* **First frame.** `bind` loads a pending texture at once before it is
+  drawn (out of the loader's queue first): the view returned to draws
+  what it shows as ES's would, the same pixels (the size and source size
+  did not change: `rasterizeAt` and the layouts saw them before the
+  game). `rasterizeAt` and a new request of ES's load it at once as
+  before. An `ImageComponent` whose texture is pending draws it only when
+  it can show (`renderer::may_show`, and not while
+  `set_deferred_loads_wait` is set), as a deferred image: during the
+  return effect the view controller draws the system view too, off the
+  screen, and its logos would otherwise all be loaded by their binds.
+* **Background.** After the view controller's first frame since the
+  return (`texture_resource::reloads_waiting`, one borrow per frame),
+  `queue_reloads` puts the others on ES's `TextureLoader` thread, the
+  first left for later loaded last (the queue takes the newest request
+  first), then the system view puts its logos and extras at the front,
+  the farthest from the selected system first (`SystemView::hurry_reloads`),
+  so that those around the selected system load first. The loader wakes
+  the main loop after each load and waits on its condition variable after
+  the last: nothing runs once everything is loaded.
+* **Another game before the end.** `unload` takes a pending texture out of
+  the loader's queue and reports it (so the next `reload` leaves it for
+  later again): nothing loads while a core runs.
+* **Fonts.** Unchanged: `Font::reload` rebuilds the glyph textures of every
+  font at once, as ES does.
+
+Tests: `owned_textures_reload_when_bound_or_in_the_background` (the first
+bound loaded at once, the others after the frame on the loader, a
+pending one through a second game, the pixels those of before).
 
 ## Asynchronous image loading (`AsyncImages`, Batocera)
 
