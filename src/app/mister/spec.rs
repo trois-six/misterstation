@@ -41,13 +41,26 @@
 //! `<slot>` children: `ext` (extensions, whitespace or comma separated,
 //! case-insensitive, `?` matches one character), `type` (`f`/`s`), `index`,
 //! `delay` (seconds, default 1), optional `reset_delay`/`reset_hold` (adds
-//! `<reset>`), and optional `rbf`/`setname`/`same_dir` overrides.
+//! `<reset>`), and optional `rbf`/`setname`/`same_dir` overrides. A slot
+//! with its own `rbf` always loads that core: the core chosen for the
+//! system or the game (`<emulators>`, a core variant) applies to the other
+//! slots only (Degauss's rule for the MSX1 tapes and hard disks, which
+//! only the unified MSX core loads). `minbuild="YYYYMMDD"`: the core's
+//! installed build must be that one or newer (an older build cannot load
+//! these files: the launch fails before Main is asked).
 //! `romsets="1"`: the slot also loads the core's ROM sets, a zip or a
 //! folder its `romsets.xml` names (the Neo Geo core, see
 //! [`super::romsets`]); such a set is listed as a game and launched
 //! through this slot.
 //!
 //! `<option name value [page] [default="1"]>` children become MGL options.
+//!
+//! `<core rbf label [setname same_dir] [minbuild]>` children: another core
+//! that runs the system's games (Degauss's compatible cores: the unified
+//! MSX core for the MSX1 games, the Neo Geo Turbo builds), offered with
+//! the installed core variants ([`super::core_variants`]); its own
+//! `<slot>` children replace the system's (the slots of that core's menu),
+//! none keeps them; an older build than `minbuild` is not offered.
 
 use std::path::{Path, PathBuf};
 
@@ -81,6 +94,25 @@ pub struct Slot {
     pub same_dir: Option<bool>,
     /// `romsets="1"`: loads the ROM sets of the core's `romsets.xml` too.
     pub romsets: bool,
+    /// `minbuild`: the oldest build of the core that loads these files
+    /// (`YYYYMMDD`).
+    pub min_build: Option<u32>,
+}
+
+/// A `<core>` child: another core running the system's games.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompatCore {
+    /// Its `<rbf>` reference (`_Computer/MSX`).
+    pub rbf: String,
+    /// Its name in the menus.
+    pub label: String,
+    pub setname: Option<String>,
+    pub same_dir: bool,
+    /// The oldest build that runs the system's games (`YYYYMMDD`): an
+    /// older one is not offered.
+    pub min_build: Option<u32>,
+    /// Its own slots; empty: the system's.
+    pub slots: Vec<Slot>,
 }
 
 /// The `<mister>` element of a system.
@@ -100,6 +132,8 @@ pub struct MisterSpec {
     pub options: Vec<MglOption>,
     /// `browse="main"`: listed as Main's Cores menu lists its folders.
     pub browse: Option<MainBrowse>,
+    /// `<core>` children, in document order.
+    pub cores: Vec<CompatCore>,
 }
 
 /// How a `browse="main"` system is listed ([`super::core_browser`]).
@@ -174,9 +208,11 @@ impl MisterSpec {
         };
         let mut slots = Vec::new();
         let mut options = Vec::new();
+        let mut cores = Vec::new();
         for child in node.children().filter(|n| n.is_element()) {
             match child.name() {
                 "slot" => slots.push(parse_slot(child, true).map_err(err)?),
+                "core" => cores.push(parse_core(child).map_err(err)?),
                 "option" => {
                     let name = attr(child, "name").unwrap_or("").to_string();
                     let value = attr(child, "value").unwrap_or("").to_string();
@@ -207,29 +243,14 @@ impl MisterSpec {
             default_slot,
             options,
             browse,
+            cores,
         })
     }
 
     /// The slot for `path`: the `<slot>` with the longest matching
     /// extension, else the default slot.
     pub fn select_slot(&self, path: &Path) -> Option<&Slot> {
-        let name = path.file_name()?.to_str()?.to_ascii_lowercase();
-        self.slots
-            .iter()
-            .filter_map(|s| {
-                s.extensions
-                    .iter()
-                    .filter(|e| ext_matches(&name, e))
-                    .map(|e| e.len())
-                    .max()
-                    .map(|len| (len, s))
-            })
-            // Longest match; the first slot in document order wins ties.
-            .fold(None::<(usize, &Slot)>, |best, (len, s)| match best {
-                Some((b, _)) if b >= len => best,
-                _ => Some((len, s)),
-            })
-            .map(|(_, s)| s)
+        select_in(&self.slots, path)
             .or(self.default_slot.as_ref())
             // a ROM set (a zip or a folder): the slot loading them
             .or_else(|| self.romset_slot())
@@ -287,6 +308,39 @@ impl MisterSpec {
 
     /// Decides how to launch `rom` (an absolute path).
     pub fn plan(&self, rom: &Path, style: PathStyle) -> Result<LaunchPlan> {
+        self.plan_on(rom, style, None)
+    }
+
+    /// Whether the slot loading `rom` names its own core (`rbf`): no core
+    /// choice applies to it.
+    #[must_use]
+    pub fn slot_has_own_core(&self, rom: &Path) -> bool {
+        self.select_slot(rom).is_some_and(|s| s.rbf.is_some())
+    }
+
+    /// The oldest build of the core loading `rom` (its slot's `minbuild`,
+    /// on `core` that core's own slot's, else the core's), if any.
+    #[must_use]
+    pub fn min_build(&self, rom: &Path, core: Option<&CompatCore>) -> Option<u32> {
+        let slot = self.select_slot(rom)?;
+        match core {
+            Some(core) if slot.rbf.is_none() => select_in(&core.slots, rom)
+                .and_then(|s| s.min_build)
+                .or(core.min_build),
+            _ => slot.min_build,
+        }
+    }
+
+    /// [`Self::plan`] on the compatible core `core` (one of
+    /// [`Self::cores`]): its rbf, its set name when it has one, and its
+    /// own slots when it has some (a file none of them loads has no
+    /// slot); a slot of the system naming its own core keeps it.
+    pub fn plan_on(
+        &self,
+        rom: &Path,
+        style: PathStyle,
+        core: Option<&CompatCore>,
+    ) -> Result<LaunchPlan> {
         let lower = rom
             .file_name()
             .and_then(|n| n.to_str())
@@ -295,17 +349,29 @@ impl MisterSpec {
         if self.mode == LaunchMode::Direct || DIRECT_EXTENSIONS.iter().any(|e| lower.ends_with(e)) {
             return Ok(LaunchPlan::Direct(rom.to_path_buf()));
         }
-        let slot = self.select_slot(rom).ok_or_else(|| MisterError::NoSlot {
+        let no_slot = || MisterError::NoSlot {
             system: self.system.clone(),
             path: rom.to_path_buf(),
-        })?;
-        let rbf = slot
-            .rbf
-            .clone()
-            .or_else(|| self.rbf.clone())
-            .ok_or_else(|| {
+        };
+        let mut slot = self.select_slot(rom).ok_or_else(no_slot)?;
+        let mut setname = slot.setname.clone().or_else(|| self.setname.clone());
+        let mut same_dir = slot.same_dir.unwrap_or(self.same_dir);
+        let rbf = match (&slot.rbf, core) {
+            (Some(own), _) => own.clone(),
+            (None, Some(core)) => {
+                if !core.slots.is_empty() {
+                    slot = select_in(&core.slots, rom).ok_or_else(no_slot)?;
+                }
+                if core.setname.is_some() {
+                    setname.clone_from(&core.setname);
+                    same_dir = core.same_dir;
+                }
+                core.rbf.clone()
+            }
+            (None, None) => self.rbf.clone().ok_or_else(|| {
                 MisterError::InvalidSpec(format!("system \"{}\": no rbf", self.system))
-            })?;
+            })?,
+        };
         let path = rom
             .to_str()
             .ok_or_else(|| MisterError::InvalidMgl(format!("non UTF-8 path {}", rom.display())))?;
@@ -320,13 +386,70 @@ impl MisterSpec {
         }
         Ok(LaunchPlan::Mgl(Mgl {
             rbf,
-            setname: slot.setname.clone().or_else(|| self.setname.clone()),
-            setname_same_dir: slot.same_dir.unwrap_or(self.same_dir),
+            setname,
+            setname_same_dir: same_dir,
             items,
             options: self.options.clone(),
             path_style: style,
         }))
     }
+}
+
+/// The slot of `slots` for `path`: the longest matching extension, the
+/// first in document order winning ties.
+fn select_in<'a>(slots: &'a [Slot], path: &Path) -> Option<&'a Slot> {
+    let name = path.file_name()?.to_str()?.to_ascii_lowercase();
+    slots
+        .iter()
+        .filter_map(|s| {
+            s.extensions
+                .iter()
+                .filter(|e| ext_matches(&name, e))
+                .map(|e| e.len())
+                .max()
+                .map(|len| (len, s))
+        })
+        .fold(None::<(usize, &Slot)>, |best, (len, s)| match best {
+            Some((b, _)) if b >= len => best,
+            _ => Some((len, s)),
+        })
+        .map(|(_, s)| s)
+}
+
+/// A `minbuild` attribute (`YYYYMMDD`).
+fn parse_build(node: XmlNode<'_>) -> std::result::Result<Option<u32>, String> {
+    match attr(node, "minbuild").map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(v) if v.len() == 8 && v.bytes().all(|b| b.is_ascii_digit()) => Ok(v.parse().ok()),
+        Some(v) => Err(format!("minbuild=\"{v}\" is not a YYYYMMDD date")),
+    }
+}
+
+/// A `<core>` child.
+fn parse_core(node: XmlNode<'_>) -> std::result::Result<CompatCore, String> {
+    let rbf = non_empty(attr(node, "rbf")).ok_or("<core> without rbf")?;
+    let label = non_empty(attr(node, "label")).ok_or("<core> without label")?;
+    let mut slots = Vec::new();
+    for child in node.children().filter(|n| n.is_element()) {
+        match child.name() {
+            "slot" => {
+                let slot = parse_slot(child, true)?;
+                if slot.rbf.is_some() || slot.romsets {
+                    return Err("a <slot> of <core> takes no rbf or romsets".to_string());
+                }
+                slots.push(slot);
+            }
+            other => return Err(format!("unknown <core> child <{other}>")),
+        }
+    }
+    Ok(CompatCore {
+        rbf,
+        label,
+        setname: non_empty(attr(node, "setname")),
+        same_dir: attr(node, "same_dir") == Some("1"),
+        min_build: parse_build(node)?,
+        slots,
+    })
 }
 
 fn non_empty(s: Option<&str>) -> Option<String> {
@@ -406,6 +529,7 @@ fn parse_slot(node: XmlNode<'_>, is_slot: bool) -> std::result::Result<Slot, Str
             None
         },
         romsets: is_slot && attr(node, "romsets") == Some("1"),
+        min_build: if is_slot { parse_build(node)? } else { None },
     })
 }
 

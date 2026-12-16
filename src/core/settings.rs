@@ -216,6 +216,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("LoadEmptySystems", B(false)),
         ("LogLevel", S("")),
         ("MenuFontScale", S("")),
+        // MiSTer mode: AUTO's core build, "standard" or "retroachievements"
+        // first (`mister::core_variants`, EMULATOR SETTINGS)
+        ("MiSTerCorePreference", S("standard")),
         ("MusicVolume", I(128)),
         // Batocera's netplay (a Batocera installation)
         ("NetPlayAutomaticallyCreateLobby", B(false)),

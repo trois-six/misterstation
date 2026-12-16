@@ -3325,3 +3325,135 @@ msgstr "実行しますか?"
 # machine translation, to review
 msgid "FAVORITES FOLDER"
 msgstr "お気に入りフォルダー"
+
+# machine translation, to review
+msgid "CORE PREFERENCE"
+msgstr "コアの優先"
+
+# machine translation, to review
+msgid "The core build AUTO launches when both are installed"
+msgstr "両方がインストールされているときに自動が起動するコアのビルド"
+
+# machine translation, to review
+msgid "STANDARD FIRST"
+msgstr "標準を優先"
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr "RETROACHIEVEMENTSを優先"
+
+# machine translation, to review
+msgid "STANDARD"
+msgstr "標準"
+
+# machine translation, to review
+msgid "UNSTABLE"
+msgstr "不安定版"
+
+# machine translation, to review
+msgid "DUAL SDRAM"
+msgstr "デュアルSDRAM"
+
+# machine translation, to review
+msgid "DUAL SDRAM UNSTABLE"
+msgstr "デュアルSDRAM不安定版"
+
+# machine translation, to review
+msgid "CORE VERSION"
+msgstr "コアのバージョン"
+
+# machine translation, to review
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS対応MAIN_MISTER"
+
+# machine translation, to review
+msgid "MISTER.INI ALSO GETS {}."
+msgstr "MISTER.INIにも{}が追加されます。"
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+msgstr "RETROACHIEVEMENTS: アップデートでコアがインストールされたら、RETROACHIEVEMENT 設定でアカウントを入力してください。/MEDIA/FAT/RETROACHIEVEMENTS.CFGに書き込まれます。"
+
+# machine translation, to review
+msgid "INSTALLED ({})"
+msgstr "インストール済み ({})"
+
+# machine translation, to review
+msgid "ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr "ODELOTの実験的なMAIN_MISTER、公式版の横にMISTER_RAとして"
+
+# machine translation, to review
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr "RETROACHIEVEMENTSコアが起動するMAIN"
+
+# machine translation, to review
+msgid "INSTALL FROM THE INTERNET"
+msgstr "インターネットからインストール"
+
+# machine translation, to review
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr "リリース{}と15個のコア (約62 MB)"
+
+# machine translation, to review
+msgid "INSTALL FROM {}"
+msgstr "{}からインストール"
+
+# machine translation, to review
+msgid "NO OFFLINE FILES FOUND"
+msgstr "オフラインファイルが見つかりません"
+
+# machine translation, to review
+msgid "COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr "MAIN_MISTER-V1.18.0.ZIPとコアの.RBFファイルを、SDカードまたはUSBドライブのMISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTSにコピーしてください"
+
+# machine translation, to review
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr "以前のMISTER_RAに戻しますか?"
+
+# machine translation, to review
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr "MISTER_RAとMISTER.INIのその行を削除しますか? コアは残ります。"
+
+# machine translation, to review
+msgid "ROLL BACK"
+msgstr "元に戻す"
+
+# machine translation, to review
+msgid "DONE"
+msgstr "完了"
+
+# machine translation, to review
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+"元に戻せませんでした:\n"
+"{}"
+
+# machine translation, to review
+msgid "INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr "ODELOTの実験的なRETROACHIEVEMENTS対応MAIN_MISTERとそのコアをインストールしますか? MISTER.INIに[RA_*] MAIN=MISTER_RAが追加され、以前のMISTER_RAは元に戻すために保存されます。"
+
+# machine translation, to review
+msgid "INSTALLING..."
+msgstr "インストール中..."
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr "RETROACHIEVEMENTS対応MAIN_MISTERをインストールしました。RETROACHIEVEMENT 設定でアカウントを入力し、エミュレーター設定でRETROACHIEVEMENTSのコアバージョン (またはRETROACHIEVEMENTSを優先) を選んでください。"
+
+# machine translation, to review
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+"インストールに失敗しました:\n"
+"{}"
+
+# machine translation, to review
+msgid "NO NETWORK"
+msgstr "ネットワークがありません"
+
+# machine translation, to review
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
+msgstr "時計が設定されていません: 証明書を確認できません"

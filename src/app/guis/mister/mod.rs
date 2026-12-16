@@ -16,6 +16,7 @@ pub mod ini_settings;
 pub(crate) mod live;
 pub mod network;
 pub mod optional_databases;
+pub mod retro_achievements_main;
 pub mod scripts;
 pub mod security;
 pub mod services;

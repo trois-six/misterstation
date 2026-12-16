@@ -3512,3 +3512,135 @@ msgstr "仍要启动它吗？"
 # machine translation, to review
 msgid "FAVORITES FOLDER"
 msgstr "收藏夹文件夹"
+
+# machine translation, to review
+msgid "CORE PREFERENCE"
+msgstr "核心偏好"
+
+# machine translation, to review
+msgid "The core build AUTO launches when both are installed"
+msgstr "两者都已安装时自动启动的核心版本"
+
+# machine translation, to review
+msgid "STANDARD FIRST"
+msgstr "标准优先"
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr "RETROACHIEVEMENTS 优先"
+
+# machine translation, to review
+msgid "STANDARD"
+msgstr "标准"
+
+# machine translation, to review
+msgid "UNSTABLE"
+msgstr "不稳定版"
+
+# machine translation, to review
+msgid "DUAL SDRAM"
+msgstr "双 SDRAM"
+
+# machine translation, to review
+msgid "DUAL SDRAM UNSTABLE"
+msgstr "双 SDRAM 不稳定版"
+
+# machine translation, to review
+msgid "CORE VERSION"
+msgstr "核心版本"
+
+# machine translation, to review
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
+msgstr "支持 RETROACHIEVEMENTS 的 MAIN_MISTER"
+
+# machine translation, to review
+msgid "MISTER.INI ALSO GETS {}."
+msgstr "MISTER.INI 也会写入 {}。"
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+msgstr "RETROACHIEVEMENTS：更新安装核心后，请在 RetroAchievement设置中输入你的帐户；它会写入 /MEDIA/FAT/RETROACHIEVEMENTS.CFG。"
+
+# machine translation, to review
+msgid "INSTALLED ({})"
+msgstr "已安装 ({})"
+
+# machine translation, to review
+msgid "ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr "ODELOT 的实验性 MAIN_MISTER，作为 MISTER_RA 放在官方版本旁边"
+
+# machine translation, to review
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr "RETROACHIEVEMENTS 核心启动的 MAIN"
+
+# machine translation, to review
+msgid "INSTALL FROM THE INTERNET"
+msgstr "从互联网安装"
+
+# machine translation, to review
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr "版本 {} 及其 15 个核心（约 62 MB）"
+
+# machine translation, to review
+msgid "INSTALL FROM {}"
+msgstr "从 {} 安装"
+
+# machine translation, to review
+msgid "NO OFFLINE FILES FOUND"
+msgstr "未找到离线文件"
+
+# machine translation, to review
+msgid "COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr "请将 MAIN_MISTER-V1.18.0.ZIP 和核心的 .RBF 文件复制到 SD 卡或 USB 驱动器上的 MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS"
+
+# machine translation, to review
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr "恢复之前的 MISTER_RA？"
+
+# machine translation, to review
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr "删除 MISTER_RA 及其在 MISTER.INI 中的行？核心会保留。"
+
+# machine translation, to review
+msgid "ROLL BACK"
+msgstr "回滚"
+
+# machine translation, to review
+msgid "DONE"
+msgstr "完成"
+
+# machine translation, to review
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+"无法回滚：\n"
+"{}"
+
+# machine translation, to review
+msgid "INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr "安装 ODELOT 的实验性 RETROACHIEVEMENTS MAIN_MISTER 及其核心？MISTER.INI 会写入 [RA_*] MAIN=MISTER_RA；之前的 MISTER_RA 会保留以便回滚。"
+
+# machine translation, to review
+msgid "INSTALLING..."
+msgstr "正在安装..."
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr "已安装 RETROACHIEVEMENTS MAIN_MISTER。请在 RetroAchievement设置中输入你的帐户，并在模拟器设置中选择 RETROACHIEVEMENTS 核心版本（或 RETROACHIEVEMENTS 优先）。"
+
+# machine translation, to review
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+"安装失败：\n"
+"{}"
+
+# machine translation, to review
+msgid "NO NETWORK"
+msgstr "无网络"
+
+# machine translation, to review
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
+msgstr "时钟未设置：无法验证证书"

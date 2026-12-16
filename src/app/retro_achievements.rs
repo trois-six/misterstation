@@ -782,8 +782,28 @@ pub struct MisterUnlock {
 }
 
 /// This session's detection (`None` until RETROACHIEVEMENTS SETTINGS
-/// opened in MiSTer mode).
-static MISTER_SUPPORT: std::sync::OnceLock<Option<MisterUnlock>> = std::sync::OnceLock::new();
+/// opened in MiSTer mode, or since a change that may give another answer:
+/// [`reset_mister_unlock`]).
+static MISTER_SUPPORT: std::sync::Mutex<Option<Option<MisterUnlock>>> = std::sync::Mutex::new(None);
+
+/// [`MISTER_SUPPORT`], locked.
+fn mister_support() -> std::sync::MutexGuard<'static, Option<Option<MisterUnlock>>> {
+    MISTER_SUPPORT
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Forgets the detection: the next opening of RETROACHIEVEMENTS SETTINGS
+/// looks again (after an update, an install or a rollback of the
+/// RetroAchievements Main, or a change of `MiSTer.ini`'s `main=` lines).
+pub fn reset_mister_unlock() {
+    #[cfg(test)]
+    TEST_MISTER_SUPPORT.with(|s| *s.borrow_mut() = None);
+    #[cfg(not(test))]
+    {
+        *mister_support() = None;
+    }
+}
 
 #[cfg(test)]
 thread_local! {
@@ -808,7 +828,7 @@ pub fn mister_unlock_support() -> Option<MisterUnlock> {
     }
     #[cfg(not(test))]
     {
-        MISTER_SUPPORT.get().cloned().flatten()
+        mister_support().clone().flatten()
     }
 }
 
@@ -820,31 +840,89 @@ pub fn mister_unlock_detected() -> bool {
     }
     #[cfg(not(test))]
     {
-        MISTER_SUPPORT.get().is_some()
+        mister_support().is_some()
     }
 }
 
-/// Detects, once per session, a Main_MiSTer that earns achievements: the
-/// running Main_MiSTer's binary (`/proc/<pid of MiSTer>/exe`, else
-/// `/media/fat/MiSTer`) holds rcheevos' user agent marker. The only one
-/// known is odelot's experimental fork (2026), whose cores also need its
-/// changes. Reads the binary in 64 KB chunks: to be called off the UI
+/// Detects, once per session (until [`reset_mister_unlock`]), a
+/// Main_MiSTer that earns achievements: one of [`mister_main_candidates`]
+/// holds rcheevos' user agent marker. The only one known is odelot's
+/// experimental fork (2026), whose cores also need its changes; Update_All
+/// and MiSTerStation's installer put it beside the official Main as
+/// `MiSTer_RA`, which `MiSTer.ini`'s `[RA_*] main=MiSTer_RA` starts for
+/// the cores launched as `RA_<core>`: the menu itself runs the official
+/// Main then. Reads the binaries in 64 KB chunks: to be called off the UI
 /// thread (RETROACHIEVEMENTS SETTINGS does it behind its busy popup).
 pub fn detect_mister_unlock() -> Option<MisterUnlock> {
-    MISTER_SUPPORT
-        .get_or_init(|| {
-            let binary = main_mister_binary(std::path::Path::new("/proc"));
-            let found = has_rcheevos_marker(&binary);
-            log::info!(
-                "RetroAchievements: {} {} rcheevos",
-                binary.display(),
-                if found { "has" } else { "has no" }
-            );
-            found.then(|| MisterUnlock {
-                config_path: MISTER_CONFIG.to_owned(),
-            })
+    if let Some(found) = mister_support().clone() {
+        return found;
+    }
+    let started = std::time::Instant::now();
+    let candidates = mister_main_candidates(
+        std::path::Path::new("/proc"),
+        std::path::Path::new(MISTER_ROOT),
+    );
+    let found = candidates.iter().find(|b| has_rcheevos_marker(b));
+    log::info!(
+        "RetroAchievements: {} in {} ms ({} checked)",
+        found.map_or_else(
+            || "no Main_MiSTer with rcheevos".to_owned(),
+            |b| format!("{} has rcheevos", b.display())
+        ),
+        started.elapsed().as_millis(),
+        candidates.len()
+    );
+    let support = found.map(|_| MisterUnlock {
+        config_path: MISTER_CONFIG.to_owned(),
+    });
+    *mister_support() = Some(support.clone());
+    support
+}
+
+/// Main_MiSTer's root (`getRootDir()`).
+const MISTER_ROOT: &str = "/media/fat";
+
+/// The Main_MiSTer binaries that may run a core, in this order: the
+/// running one (`/proc/<pid of MiSTer>/exe`, else `/media/fat/MiSTer`),
+/// then each other Main a `main=` line of `MiSTer.ini` names (any section:
+/// Main restarts into it when a core of that section loads; a relative
+/// name is under Main's root, Main's `getFullPath`), without duplicates
+/// or missing files.
+pub fn mister_main_candidates(
+    proc: &std::path::Path,
+    root: &std::path::Path,
+) -> Vec<std::path::PathBuf> {
+    let mut out = vec![main_mister_binary(proc)];
+    if let Ok(ini) = std::fs::read(root.join("MiSTer.ini")) {
+        for value in ini_main_values(&String::from_utf8_lossy(&ini)) {
+            let path = if value.starts_with('/') {
+                std::path::PathBuf::from(&value)
+            } else {
+                root.join(&value)
+            };
+            if !out.contains(&path) && path.is_file() {
+                out.push(path);
+            }
+        }
+    }
+    out
+}
+
+/// The values of the `main=` lines of a `MiSTer.ini` text, as Main reads
+/// a line (`;` ends it, the name any case, `=` or blanks after it).
+fn ini_main_values(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| {
+            let line = line.split(';').next().unwrap_or("").trim();
+            let rest = line
+                .get(..4)
+                .filter(|n| n.eq_ignore_ascii_case("main"))
+                .map(|_| &line[4..])?;
+            let rest = rest.strip_prefix(|c: char| c == '=' || c.is_ascii_whitespace())?;
+            let value = rest.trim_start_matches(|c: char| c == '=' || c.is_ascii_whitespace());
+            (!value.is_empty()).then(|| value.to_owned())
         })
-        .clone()
+        .collect()
 }
 
 /// The binary of the running `MiSTer` process under `proc`, else

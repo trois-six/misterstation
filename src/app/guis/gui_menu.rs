@@ -158,7 +158,7 @@ impl GuiMenu {
             );
             // Batocera (E2): the emulator and core of the systems that
             // offer a choice
-            if !gui_emulator_settings::systems_with_choice().is_empty() {
+            if gui_emulator_settings::has_entries() {
                 gui.add_entry(
                     tr("EMULATOR SETTINGS"),
                     true,
@@ -2505,7 +2505,7 @@ pub(crate) mod tests {
             v.push("GAME SETTINGS");
         }
         v.push("GAME COLLECTION SETTINGS");
-        if !gui_emulator_settings::systems_with_choice().is_empty() {
+        if gui_emulator_settings::has_entries() {
             v.push("EMULATOR SETTINGS");
         }
         v.extend(["OTHER SETTINGS", "CONFIGURE INPUT"]);

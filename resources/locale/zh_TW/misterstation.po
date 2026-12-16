@@ -898,6 +898,9 @@ msgstr "僅透過第一支遊戲搖桿操作 MISTERSTATION"
 msgid "GUN MOVE TOLERENCE"
 msgstr "光槍移動容忍度"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS 成就"
+
 msgid "EMULATOR SETTINGS"
 msgstr "模擬器設定"
 
@@ -1433,9 +1436,6 @@ msgstr "螢幕截圖"
 
 msgid "MAIN MENU"
 msgstr "主選單"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROACHIEVEMENTS 成就"
 
 msgid "SCRAPER"
 msgstr "資料搜刮器"

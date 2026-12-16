@@ -605,6 +605,36 @@ fn main_mister_binary_of_the_running_process() {
     assert_eq!(main_mister_binary(proc.path()), proc.path().join("812/exe"));
 }
 
+/// The RetroAchievements Main Update_All and the installer select:
+/// `MiSTer.ini`'s `[RA_*] main=MiSTer_RA` names it, the menu running the
+/// official Main.
+#[test]
+fn the_mains_mister_ini_selects_are_checked_too() {
+    let proc = tempfile::tempdir().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let r = root.path();
+    assert_eq!(
+        mister_main_candidates(proc.path(), r),
+        [std::path::PathBuf::from(MISTER_BINARY)]
+    );
+    std::fs::write(
+        r.join("MiSTer.ini"),
+        "[MiSTer]\nmain=MiSTer ; the official one\n\n[RA_*]\nMAIN = MiSTer_RA\n\
+         [A0CD-*]\n;main=MiSTer_Physical-CD\n[DVD]\nmain=/abs/MiSTer_DVD\n[X]\nmain=gone\n",
+    )
+    .unwrap();
+    std::fs::write(r.join("MiSTer_RA"), b"..rcheevos/12.5..").unwrap();
+    std::fs::write(r.join("MiSTer"), b"plain").unwrap();
+    let found = mister_main_candidates(proc.path(), r);
+    // the official Main, MiSTer_RA; the commented, missing ones left out
+    assert_eq!(found[1..], [r.join("MiSTer"), r.join("MiSTer_RA")]);
+    assert!(has_rcheevos_marker(&found[2]));
+    assert_eq!(
+        ini_main_values("main=a\n  Main b\nmainx=c\n; main=d\nmain=\n"),
+        ["a", "b"]
+    );
+}
+
 fn set(key: &'static str, value: &str) -> (&'static str, Option<String>) {
     (key, Some(value.to_owned()))
 }

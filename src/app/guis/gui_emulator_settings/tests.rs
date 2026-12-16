@@ -100,3 +100,144 @@ fn mister_mode_offers_the_cores() {
     assert_eq!(system_conf::get("snes.core"), "SNES");
     unload();
 }
+
+/// Loads a MiSTer `nes` system (with one game) in `env`'s home, its cores
+/// looked for under `fat`, in MiSTer mode.
+fn load_mister(env: &Env, fat: &std::path::Path) -> SystemDataRef {
+    use crate::app::collection_system_manager;
+    use crate::core::settings;
+    let home = env.home.path().to_str().unwrap().to_owned();
+    let roms = format!("{home}/roms/nes");
+    std::fs::create_dir_all(&roms).unwrap();
+    std::fs::write(format!("{roms}/game.nes"), "").unwrap();
+    std::fs::write(
+        format!("{home}/.emulationstation/es_systems.cfg"),
+        format!(
+            "<systemList><system><name>nes</name><fullname>Nintendo</fullname>\
+             <path>{roms}</path><extension>.nes</extension><command>mister</command>\
+             <mister rbf=\"_Console/NES\" folder=\"NES\">\
+             <slot ext=\".nes\" type=\"f\" index=\"1\" delay=\"2\"/>\
+             </mister></system></systemList>"
+        ),
+    )
+    .unwrap();
+    for (k, v) in [
+        ("ThreadedLoading", false),
+        ("ParseGamelistOnly", false),
+        ("IgnoreGamelist", true),
+        ("HiddenSystemsShowGames", true),
+        ("LoadEmptySystems", false),
+    ] {
+        settings::set_bool(k, v);
+    }
+    for k in [
+        "CollectionSystemsAuto",
+        "CollectionSystemsCustom",
+        "HiddenSystems",
+    ] {
+        settings::set_string(k, "");
+    }
+    settings::set_string("SaveGamelistsMode", "never");
+    crate::app::custom_features::invalidate();
+    collection_system_manager::ensure_init_for_tests();
+    assert!(SystemData::load_config(false));
+    mister::framebuffer::set_test_is_mister(Some(true));
+    set_storage_root_for_tests(Some(fat.to_path_buf()));
+    system_data::system_vector()
+        .into_iter()
+        .find(|s| s.get_name() == "nes")
+        .unwrap()
+}
+
+fn unload_mister() {
+    mister::framebuffer::set_test_is_mister(None);
+    set_storage_root_for_tests(None);
+    unload();
+}
+
+fn touch(root: &std::path::Path, files: &[&str]) {
+    for f in files {
+        let p = root.join(f);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, b"").unwrap();
+    }
+}
+
+#[test]
+fn mister_mode_offers_the_installed_core_builds() {
+    let env = Env::new();
+    let fat = tempfile::tempdir().unwrap();
+    touch(fat.path(), &["_Console/NES_20260823.rbf"]);
+    let nes = load_mister(&env, fat.path());
+    assert!(has_entries());
+    // one build alone: nothing to choose in EMULATOR SETTINGS
+    assert_eq!(core_variant_choices(&nes, "").len(), 2);
+
+    touch(
+        fat.path(),
+        &[
+            "_RA_Cores/Cores/NES.rbf",
+            "_Unstable/NES_unstable_20261116_1071c5.rbf",
+        ],
+    );
+    window::push_gui(gui_component::make(GuiSystemEmulatorSettings::new(
+        &nes, true,
+    )));
+    window::flush_deferred();
+    let menu = top_menu();
+    assert_eq!(row_labels(&menu), ["CORE VERSION"]);
+    assert_eq!(
+        options::<String>(&menu, 0),
+        (
+            strings(&[
+                "AUTO",
+                "STANDARD",
+                "RETROACHIEVEMENTS",
+                "UNSTABLE 2026-11-16"
+            ]),
+            strings(&[""])
+        )
+    );
+    env.press(KEY_RIGHT);
+    env.press(KEY_RIGHT);
+    env.press(KEY_B);
+    assert_eq!(system_conf::get("nes.corevariant"), "ra");
+
+    // a game's own choice wins; AUTO is its system's
+    let game = nes.get_root_folder().get_children()[0].clone();
+    assert_eq!(game.get_core_variant(true), "ra");
+    game.set_core_variant("unstable");
+    assert_eq!(game.get_core_variant(true), "unstable");
+    game.set_core_variant("");
+    assert_eq!(game.get_core_variant(false), "");
+
+    // the build chosen is removed: shown as not installed
+    std::fs::remove_file(fat.path().join("_RA_Cores/Cores/NES.rbf")).unwrap();
+    let choices = core_variant_choices(&nes, "ra");
+    assert_eq!(
+        choices.last().unwrap(),
+        &(
+            "RETROACHIEVEMENTS (NOT INSTALLED)".to_owned(),
+            "ra".to_owned()
+        )
+    );
+    unload_mister();
+}
+
+#[test]
+fn the_core_preference_comes_first_in_mister_mode() {
+    let env = Env::new();
+    let fat = tempfile::tempdir().unwrap();
+    let nes = load_mister(&env, fat.path());
+    let s = build_emulator_settings_with(&[nes], true);
+    assert_eq!(row_labels(s.menu()), ["CORE PREFERENCE", "Nintendo"]);
+    window::push_gui(gui_component::make(s));
+    window::flush_deferred();
+    env.press(KEY_RIGHT);
+    env.press(KEY_B);
+    assert_eq!(
+        crate::core::settings::get_string(mister::core_variants::PREFERENCE_SETTING),
+        "retroachievements"
+    );
+    unload_mister();
+}

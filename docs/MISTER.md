@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -370,7 +370,9 @@ So every system keeps a placeholder `<command>mister</command>`.
 | `slot@ext` | extensions (case-insensitive, `?` wildcard); the longest match wins |
 | `slot@type/index/delay` | `<file>` attributes |
 | `slot@reset_delay/reset_hold` | adds `<reset>` (Jaguar) |
-| `slot@rbf/setname/same_dir` | per-slot overrides |
+| `slot@rbf/setname/same_dir` | per-slot overrides; a slot with its own `rbf` keeps that core whatever core build is chosen (the MSX1 tapes and hard disks: the unified MSX core) |
+| `slot@minbuild` | `YYYYMMDD`: an older installed build of the core cannot load these files; the launch fails before Main is asked (CORE IS MISSING) |
+| `<core rbf label setname same_dir minbuild>` | another core running the system's games (unified MSX, Neo Geo Turbo, N64 Turbo, PSX 2X CPU), offered in CORE VERSION; its own `<slot>`s replace the system's; an older build than `minbuild` is not offered |
 | `slot@romsets` | `1`: the slot also loads the core's ROM sets, the zips and folders its `romsets.xml` names, listed as games (Neo Geo) |
 | `<option name value page default>` | MGL options, written at every launch (`default="1"`: only while the core has no saved settings); Main 20261203 or later applies them, an older Main ignores them and the launch asks first |
 
@@ -396,6 +398,32 @@ as Windows 3.x and Windows games: platforms `windows` and `windows3x`).
 They
 load the chosen `.rbf`, `.mra` or `.mgl` itself, as Main's menu does;
 the cores and favorites use `ignore` as their platform (no scraping).
+
+## Core builds and RetroAchievements
+
+The other builds of a system's core that Update_All's databases install
+(RetroAchievements in `_RA_Cores/Cores`, unstable nightlies in
+`_Unstable`, Dual SDRAM in `_Console (Dual SDRAM)` or `*_DualSDRAM_*`,
+Y/C in `_YCConsole`, LLAPI in `_LLAPI`) and the `<core>`s of a system
+are found when a menu needs them (MAIN MENU > EMULATOR SETTINGS, a
+game's ADVANCED GAME OPTIONS: CORE VERSION) or a game is launched. CORE
+PREFERENCE (EMULATOR SETTINGS) chooses what AUTO launches: STANDARD
+FIRST or RETROACHIEVEMENTS FIRST, the other build when the preferred one
+is missing, never an unstable build. A build chosen and then removed
+fails the launch (CORE IS MISSING) instead of starting another one.
+
+RetroAchievements on MiSTer needs odelot's RetroAchievements Main_MiSTer
+as `MiSTer_RA` and `[RA_*] main=MiSTer_RA` in `MiSTer.ini`: either
+OPTIONAL DATABASES > RETROACHIEVEMENTS CORES (Update_All's database,
+then START UPDATE), or RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH
+RETROACHIEVEMENTS (release v1.18.0 and its cores, from the network or
+from `misterstation-offline-update/retroachievements/` on the SD card or
+a USB drive: `Main_Mister-v1.18.0.zip` and the cores' `.rbf` files, or
+`prepare_offline_update.py --retroachievements`; ROLL BACK puts the
+previous Main back). Then enter the account in RETROACHIEVEMENT
+SETTINGS (written to `/media/fat/retroachievements.cfg`) and choose the
+RETROACHIEVEMENTS build or preference. Details:
+[core builds notes](porting/mister-core-variants.md).
 Every system also lists the `.mgl` files of its games folder (one system
 per shared folder, as for zips), loaded as they are.
 
@@ -587,7 +615,10 @@ on the SD card too):
 
    Options: `--misterstation misterstation-<version>-mister.tar.gz` adds a
    MiSTerStation release (its `.sha256` is copied too, or computed);
-   `--sinden-driver` adds the Sinden light gun driver; `--update-all` adds
+   `--sinden-driver` adds the Sinden light gun driver;
+   `--retroachievements` adds odelot's RetroAchievements Main_MiSTer and
+   its cores (RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH
+   RETROACHIEVEMENTS installs them); `--update-all` adds
    Update_All's `update_all.pyz`, from which OPTIONAL DATABASES > LOAD THE
    LIST FROM A FILE reads the latest list of optional databases;
    `--no-linux` leaves out the Linux image (about 130 MB); `--db ID=URL`

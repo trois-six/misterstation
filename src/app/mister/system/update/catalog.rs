@@ -611,6 +611,36 @@ pub fn find(section: &str) -> Option<&'static CatalogDb> {
     OWN.iter().find(|d| d.section == section)
 }
 
+/// Update_All's RetroAchievements cores database (`MiSTer_RA`, the
+/// `_RA_Cores` cores and their launchers).
+pub const RETROACHIEVEMENTS_DB_ID: &str = "theypsilon/RetroAchievementsDB_MiSTer";
+
+/// One `MiSTer.ini` line a database needs: `[section]` `key=value`.
+pub type IniEdit = (&'static str, &'static str, &'static str);
+
+/// The databases offered although Update_All edits `MiSTer.ini` when it
+/// enables them, with that edit, reviewed here (the owner's decision of
+/// 2026-12-16: the RetroAchievements cores): enabling one also writes its
+/// lines (`[RA_*] main=MiSTer_RA`: the cores launched as `RA_<core>` start
+/// the RetroAchievements Main, MiSTerStation's own Main staying the menu's),
+/// removing it removes them when they still hold that value. Update_All's
+/// list must still write exactly these lines, else the database is not
+/// offered (see `ua_catalog`). Ids lowercased.
+pub static INI_EDITS: &[(&str, &[IniEdit])] = &[(
+    "theypsilon/retroachievementsdb_mister",
+    &[("RA_*", "main", "MiSTer_RA")],
+)];
+
+/// The reviewed `MiSTer.ini` lines of database `id` (any case), empty for
+/// a database that needs none.
+#[must_use]
+pub fn ini_edits(id: &str) -> &'static [IniEdit] {
+    INI_EDITS
+        .iter()
+        .find(|(i, _)| i.eq_ignore_ascii_case(id))
+        .map_or(&[], |(_, e)| e)
+}
+
 /// Whether `id` names a section this feature never adds nor removes:
 /// `[MiSTer]` (the options), `[DEFAULT]` and Distribution's database.
 #[must_use]

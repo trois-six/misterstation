@@ -34,6 +34,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::command::{Command, CommandWriter, SentCommand};
+use super::core_variants;
 use super::cores::{self, Storage};
 use super::mgl::{self, Mgl, MglOption, PathStyle};
 use super::spec::{LaunchPlan, MisterSpec};
@@ -642,6 +643,11 @@ pub struct GameChoice {
     /// With `guns`: the peripheral `gamesdb.xml` names for the game's
     /// gun (`justifier`), for the cores offering several.
     pub gun_type: Option<&'static str>,
+    /// The build of the core chosen for the game or its system
+    /// ([`super::core_variants`]: a variant's id), `""` for AUTO.
+    pub core_variant: String,
+    /// AUTO takes the RetroAchievements build first (CORE PREFERENCE).
+    pub retroachievements_first: bool,
 }
 
 impl GameChoice {
@@ -676,9 +682,14 @@ pub fn sinden_reference(fat: &Path, rbf: &str) -> Option<String> {
 }
 
 /// [`MisterSpec::plan`] with the game's choices: for an MGL plan, the
-/// core choice replaces `<rbf>` ([`Mgl::set_core`]), pinned to the core's
-/// own file when `fat` (the storage root) is given so that Main does not
-/// pick a longer-named core ([`mgl::pinned_rbf_reference`]); a light gun
+/// core choice replaces `<rbf>` ([`Mgl::set_core`]); else, when `fat`
+/// (the storage root) is given, the core variant chosen (or AUTO's,
+/// [`core_variants::choose`]: an explicit one not installed is an error)
+/// does, with its set name for a RetroAchievements build and its slots for
+/// a compatible core. A slot naming its own core keeps it. With `fat` the
+/// reference is pinned to the core's own file so that Main does not pick a
+/// longer-named core ([`core_variants::pinned`]), and a slot's or core's
+/// `minbuild` refuses an older installed build; a light gun
 /// game launched with guns Main knows (`choice.guns`) then takes, with a
 /// Sinden, the core's installed Sinden build ([`sinden_reference`]),
 /// else, with another gun, the official core, under its own settings name
@@ -710,14 +721,62 @@ pub fn plan_with(
     } else {
         style
     };
-    let mut plan = spec.plan(&rom, style)?;
+    let core = choice.core.trim();
+    let batocera_core = !core.is_empty() && core != "auto";
+    // the slot naming its own core keeps it whatever the choice (the MSX1
+    // tapes and hard disks: the unified MSX core)
+    let own_core = spec.slot_has_own_core(&rom);
+    let variant = match fat {
+        Some(fat) if !batocera_core && !own_core && core_variants::applies_to(spec) => {
+            core_variants::choose(
+                fat,
+                spec,
+                &choice.core_variant,
+                choice.retroachievements_first,
+            )?
+        }
+        _ => None,
+    };
+    let compat = variant
+        .as_ref()
+        .and_then(|v| v.core)
+        .and_then(|i| spec.cores.get(i));
+    let mut plan = spec.plan_on(&rom, style, compat)?;
     if let LaunchPlan::Mgl(mgl) = &mut plan {
-        let core = choice.core.trim();
-        if !core.is_empty() && core != "auto" {
+        if batocera_core && !own_core {
             mgl.set_core(core)?;
-            if let Some(reference) = fat.and_then(|fat| mgl::pinned_rbf_reference(fat, &mgl.rbf)) {
-                mgl.rbf = reference;
+        }
+        match (&variant, fat) {
+            (Some(v), _) => {
+                log::info!("MiSTer: core {} ({})", v.rbf, v.id);
+                if v.kind == core_variants::Kind::RetroAchievements {
+                    // the set name `MiSTer.ini`'s [RA_*] section matches, in
+                    // the core's own folder (Update_All's RA launchers)
+                    let base = spec.rbf.as_deref().unwrap_or(&mgl.rbf);
+                    mgl.setname = Some(core_variants::ra_setname(mgl.setname.as_deref(), base));
+                    mgl.setname_same_dir = true;
+                }
+                mgl.rbf.clone_from(&v.rbf);
             }
+            // pinned to the core's own file, so that Main does not pick a
+            // longer-named core (`N64_80MHz` beside `N64`)
+            (None, Some(fat)) => {
+                if let Some(reference) = core_variants::pinned(fat, &mgl.rbf) {
+                    mgl.rbf = reference;
+                }
+            }
+            (None, None) => {}
+        }
+        if let Some(fat) = fat
+            && let Some(min) = spec.min_build(&rom, compat)
+            && let Some(build) = core_variants::installed_build(fat, &mgl.rbf)
+            && build < min
+        {
+            // an older build cannot load these files
+            return Err(MisterError::CoreNotFound(format!(
+                "{} build {min} or later (build {build} installed)",
+                mgl.rbf
+            )));
         }
         if !choice.guns.is_empty()
             && let Some(fat) = fat
@@ -1193,6 +1252,145 @@ mod tests {
             plan_with(&s, mra, PathStyle::Absolute, &choice("X"), None).unwrap(),
             LaunchPlan::Direct(mra.to_path_buf())
         );
+    }
+
+    #[test]
+    fn core_variants_go_into_the_mgl() {
+        let s = spec(
+            r#"<system><name>nes</name><mister rbf="_Console/NES" folder="NES">
+                <slot ext=".nes" type="f" index="1" delay="2"/>
+                <slot ext=".fds" type="f" index="1" delay="2" setname="FDS"/>
+               </mister></system>"#,
+        );
+        let t = tempfile::tempdir().unwrap();
+        let fat = t.path();
+        for f in [
+            "_Console/NES_20260823.rbf",
+            "_Console/NESX_20260823.rbf",
+            "_RA_Cores/Cores/NES.rbf",
+            "_Unstable/NES_unstable_20261116_1071c5.rbf",
+        ] {
+            fs::create_dir_all(fat.join(f).parent().unwrap()).unwrap();
+            fs::write(fat.join(f), b"").unwrap();
+        }
+        let plan = |game: &str, variant: &str, ra_first: bool| {
+            plan_with(
+                &s,
+                &Path::new("/media/fat/games/NES").join(game),
+                PathStyle::Absolute,
+                &GameChoice {
+                    core_variant: variant.to_owned(),
+                    retroachievements_first: ra_first,
+                    ..GameChoice::default()
+                },
+                Some(fat),
+            )
+        };
+        let mgl = |game: &str, variant: &str, ra_first: bool| match plan(game, variant, ra_first)
+            .unwrap()
+        {
+            LaunchPlan::Mgl(mgl) => mgl,
+            LaunchPlan::Direct(p) => panic!("direct {}", p.display()),
+        };
+        let m = mgl("Zelda.nes", "", false);
+        assert_eq!(
+            (m.rbf.as_str(), m.setname.as_deref()),
+            ("_Console/NES", None)
+        );
+        // RetroAchievements: the set name [RA_*] matches, the core's folder
+        let m = mgl("Zelda.nes", "", true);
+        assert_eq!(m.rbf, "_RA_Cores/Cores/NES");
+        assert_eq!(m.setname.as_deref(), Some("RA_NES"));
+        assert!(m.setname_same_dir);
+        assert!(
+            m.to_xml()
+                .unwrap()
+                .contains("<setname same_dir=\"1\">RA_NES</setname>")
+        );
+        let m = mgl("Metroid.fds", core_variants::RETROACHIEVEMENTS, false);
+        assert_eq!(m.setname.as_deref(), Some("RA_FDS"));
+        assert_eq!(
+            mgl("Zelda.nes", core_variants::UNSTABLE, false).rbf,
+            "_Unstable/NES_unstable"
+        );
+        // an explicit build not installed: an error, no other core
+        assert!(matches!(
+            plan("Zelda.nes", core_variants::YC, false),
+            Err(MisterError::CoreNotFound(_))
+        ));
+        // without the storage (Main's favorites): the system's core
+        let m = match plan_with(
+            &s,
+            Path::new("/media/fat/games/NES/Zelda.nes"),
+            PathStyle::Absolute,
+            &GameChoice {
+                core_variant: core_variants::YC.to_owned(),
+                ..GameChoice::default()
+            },
+            None,
+        )
+        .unwrap()
+        {
+            LaunchPlan::Mgl(mgl) => mgl,
+            LaunchPlan::Direct(p) => panic!("direct {}", p.display()),
+        };
+        assert_eq!(m.rbf, "_Console/NES");
+    }
+
+    /// The MSX1 games (Degauss's rules): tapes and hard disks always on the
+    /// unified MSX core, built 20261118 or later; the unified core offered
+    /// for the other files with its own slots, not in an older build.
+    #[test]
+    fn msx1_tapes_and_hard_disks_use_the_unified_msx_core() {
+        let s = shipped_spec("msx");
+        let t = tempfile::tempdir().unwrap();
+        let fat = t.path();
+        let add = |f: &str| {
+            fs::create_dir_all(fat.join(f).parent().unwrap()).unwrap();
+            fs::write(fat.join(f), b"").unwrap();
+        };
+        let plan = |game: &str, variant: &str| {
+            plan_with(
+                &s,
+                &Path::new("/media/fat/games/MSX1").join(game),
+                PathStyle::Absolute,
+                &GameChoice {
+                    core_variant: variant.to_owned(),
+                    ..GameChoice::default()
+                },
+                Some(fat),
+            )
+        };
+        let file = |game: &str, variant: &str| match plan(game, variant).unwrap() {
+            LaunchPlan::Mgl(mgl) => {
+                let xml = mgl.to_xml().unwrap();
+                let item = xml.lines().find(|l| l.contains("<file")).unwrap().trim();
+                let index = item.split("index=\"").nth(1).unwrap();
+                let ty = item.split("type=\"").nth(1).unwrap();
+                format!("{} {}{}", mgl.rbf, &ty[..1], &index[..1])
+            }
+            LaunchPlan::Direct(p) => panic!("direct {}", p.display()),
+        };
+        // the 1chipMSX core (the unified core's name, older): refused
+        add("_Computer/MSX_20250101.rbf");
+        add("_Computer/MSX1_20250101.rbf");
+        assert!(matches!(
+            plan("Game.cas", ""),
+            Err(MisterError::CoreNotFound(_))
+        ));
+        assert_eq!(file("Game.rom", ""), "_Computer/MSX1 f2");
+        assert!(plan("Game.rom", "_Computer/MSX").is_err());
+
+        add("_Computer/MSX_20261212.rbf");
+        assert_eq!(file("Game.cas", ""), "_Computer/MSX f5");
+        assert_eq!(file("Game.vhd", ""), "_Computer/MSX s0");
+        // the unified core chosen: its own slots
+        assert_eq!(file("Game.rom", "_Computer/MSX"), "_Computer/MSX f3");
+        assert_eq!(file("Game.dsk", "_Computer/MSX"), "_Computer/MSX s1");
+        // another MSX1 build chosen: tapes and hard disks unchanged
+        add("_Unstable/MSX1_unstable_20261201_abcdef.rbf");
+        assert_eq!(file("Game.rom", "unstable"), "_Unstable/MSX1_unstable f2");
+        assert_eq!(file("Game.cas", "unstable"), "_Computer/MSX f5");
     }
 
     /// A gun Main_MiSTer knows, as `gun_manager::main_guns` gives it.

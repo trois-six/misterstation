@@ -124,6 +124,16 @@ fn has_options_in(system: &SystemData, lookups: &Lookups) -> bool {
     if system.has_emulator_selection() {
         return true;
     }
+    // MiSTer mode: CORE VERSION, the builds of the system's core
+    if system
+        .get_mister_spec()
+        .is_some_and(mister::core_variants::applies_to)
+        && *lookups
+            .on_mister
+            .get_or_init(mister::framebuffer::is_mister)
+    {
+        return true;
+    }
     // no catalog, no options (decision E4; Batocera shows its built-in
     // RetroArch options)
     let Some(catalog) = lookups.catalog.get_or_init(custom_features::get) else {
@@ -384,6 +394,9 @@ fn build(settings: &mut GuiSettings, ctx: &Context) -> Option<(StringList, Strin
             &current_core,
         )
     });
+    if mister_mode {
+        add_core_variant(settings, ctx);
+    }
 
     // the options of the emulator and core in use
     let Some(catalog) = custom_features::get() else {
@@ -533,6 +546,28 @@ fn add_emulator_choice(
     }
     settings.add_with_label(title, list.clone());
     (list, selected)
+}
+
+/// CORE VERSION (MiSTer mode): the build of the system's core the game
+/// (AUTO: its system's) or the system (AUTO: CORE PREFERENCE's) launches
+/// on, among those installed (Degauss's per-game core version).
+fn add_core_variant(settings: &mut GuiSettings, ctx: &Context) {
+    use super::gui_emulator_settings::{add_core_variant_row, system_core_variant};
+    let current = match &ctx.file {
+        Some(file) => file.get_core_variant(false),
+        None => system_core_variant(&ctx.system),
+    };
+    let Some(list) = add_core_variant_row(settings, &ctx.system, &current) else {
+        return;
+    };
+    let key = format!(
+        "{}.{}",
+        ctx.config_name,
+        crate::app::mister::core_variants::CHOICE_KEY
+    );
+    settings.add_save_func(move || {
+        system_conf::set(&key, &list.borrow().get_selected());
+    });
 }
 
 /// LAUNCH THIS GAME AT STARTUP (E10), in a game's menu.

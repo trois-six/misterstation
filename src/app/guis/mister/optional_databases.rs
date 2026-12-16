@@ -403,16 +403,41 @@ fn confirm_add(
         tr("ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."),
         &[&title],
     ));
+    // a reviewed database's MiSTer.ini lines (the RetroAchievements cores)
+    let edits = catalog::ini_edits(section);
+    if !edits.is_empty() {
+        let lines = edits
+            .iter()
+            .map(|(s, k, v)| format!("[{s}] {k}={v}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        text.push('\n');
+        text.push_str(&locale::fmt(
+            tr("MISTER.INI ALSO GETS {}."),
+            &[&to_upper(&lines)],
+        ));
+    }
     let backend = backend.clone();
     let screen = screen.clone();
     let (section, db_url, title) = (section.to_owned(), db_url.to_owned(), title.to_owned());
     system_screen::confirm(&text, tr("YES"), tr("NO"), move || {
         let backend = backend.clone();
         let (section, db_url, title) = (section.clone(), db_url.clone(), title.clone());
+        let ra = section.eq_ignore_ascii_case(catalog::RETROACHIEVEMENTS_DB_ID);
         screen.act(
             tr("SAVING..."),
             move || backend.add_database(&section, &db_url),
-            move |r| added(&title, r),
+            move |r| {
+                let ok = r.is_ok();
+                added(&title, r);
+                if ok && ra {
+                    // Update_All's RetroAchievements setup message: the
+                    // account goes into retroachievements.cfg
+                    system_screen::message(tr(
+                        "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG.",
+                    ));
+                }
+            },
         );
     });
 }

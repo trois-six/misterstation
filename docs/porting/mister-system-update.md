@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -384,7 +384,7 @@ in the cache's format) is Update_All's release
 reader: its test regenerates it from the release's two files saved in
 `tests/fixtures/mister-system/update-all/<tag>/`
 (`MISTERSTATION_REGENERATE_CATALOG=1 cargo test --lib ua_catalog`), and
-fails when the file and the fixtures disagree. It offers 35 databases.
+fails when the file and the fixtures disagree. It offers 36 databases (35 before the RetroAchievements cores, 2026-12-16).
 Since the table of `b3be1812` it replaced: NDS4MiSTer (`nds4mister`, the
 experimental hybrid Nintendo DS core) is new in Update_All's Hybrid Cores;
 Zaparoo Core is offered (see below); Dinierto's GBA borders
@@ -457,10 +457,16 @@ A database is offered when Update_All enables it with its section alone:
   gigabytes, with a selection of their own, a later feature);
 * no `MiSTer.ini` edit when it is enabled: `mister_ini_add` in its `ok`
   or `toggle` actions, or in a function they call at any depth (the
-  frontend Degauss, RetroAchievements, Physical CD and the
+  frontend Degauss, Physical CD and the
   ports with a `MiSTer.ini` entry: Maldita Castilla, Sonic Mania, Duke3D,
   Quake, NBlood, 3S-ARM, MiSTer DVD): `downloader.ini` alone would install
-  files Main_MiSTer is not set up to use. Zaparoo Core
+  files Main_MiSTer is not set up to use. Except a reviewed edit
+  (`catalog::INI_EDITS`, the owner's decision of 2026-12-16): the
+  RetroAchievements cores (`theypsilon/RetroAchievementsDB_MiSTer`,
+  `[RA_*] main=MiSTer_RA`), offered while Update_All's file writes exactly
+  that line (the literal targets of its `mister_ini_add` effects); adding
+  it writes the line, removing it removes it (see the
+  [core builds notes](mister-core-variants.md)). Zaparoo Core
   (`ZaparooProject/Zaparoo_MiSTer`) is offered: Update_All enables it with
   its section alone, its frontend (Zaparoo as MiSTer's menu, which edits
   `MiSTer.ini`) being another setting, not offered;
@@ -618,8 +624,10 @@ every other byte:
   anything is written: a database set other than the expected one is
   refused.
 * **Write**: `downloader.ini` only, atomically (`atomic::write_atomic`:
-  temporary file, `fsync`, `rename`); never `MiSTer.ini` or anything
-  else. Bytes that are not UTF-8 are kept.
+  temporary file, `fsync`, `rename`); never anything else, except
+  `MiSTer.ini`'s reviewed line of the RetroAchievements cores, through the
+  system menus' INI writer (`update::mister_ini`, with `MiSTer.ini.bak`).
+  Bytes that are not UTF-8 are kept.
 * **Files of a removed database** stay on the card: neither Downloader's
   update nor the native updater deletes the files of a database
   `downloader.ini` no longer lists (their records stay in the store;
@@ -738,6 +746,18 @@ branch[^sinden-releasing].
   and one `--version` run per update; a download of about 1 MB when a
   release is new. On a plug with the program missing: the same, once, on
   the background worker; nothing at all with the program there.
+
+## The RetroAchievements Main_MiSTer
+
+Not a database: odelot's RetroAchievements Main_MiSTer v1.18.0 and its
+15 cores, installed only when the user asks (RETROACHIEVEMENT SETTINGS >
+MAIN_MISTER WITH RETROACHIEVEMENTS, `update::ra_main`) from the network
+or an offline update folder (`mirror/`, filled by
+`prepare_offline_update.py --retroachievements`, or `retroachievements/`
+with the files under their release names), every file pinned by size and
+MD5, in Update_All's layout (`MiSTer_RA`, `_RA_Cores`, `[RA_*]
+main=MiSTer_RA`), the previous `MiSTer_RA` kept for ROLL BACK. Details
+in the [core builds notes](mister-core-variants.md).
 
 ## Cost of the optional databases
 

@@ -16,7 +16,9 @@
 //! * [`cores`]: installed cores, date-suffixed `.rbf` lookup;
 //!   [`core_browser`]: Main's Cores menu (the installed cores, MGL files,
 //!   `_@Favorites`) listed as systems; [`favorites`]: Main's `_@Favorites`
-//!   shared with ES's favorite flag.
+//!   shared with ES's favorite flag; [`core_variants`]: the other builds
+//!   of a system's core installed (RetroAchievements, unstable, Dual
+//!   SDRAM, Y/C, LLAPI, compatible cores).
 //! * [`game_drives`]: a system's games folders on the merged USB drives
 //!   and network shares (Batocera's merged drives), [`fs_probe`]: the
 //!   drives' file systems and ids, [`mounts`]: the mount table.
@@ -38,6 +40,7 @@
 pub mod command;
 pub mod compositor;
 pub mod core_browser;
+pub mod core_variants;
 pub mod cores;
 pub mod favorites;
 pub mod fb_pages;

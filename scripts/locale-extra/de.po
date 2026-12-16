@@ -3270,3 +3270,135 @@ msgstr "WOLLEN SIE DAS SPIEL TROTZDEM STARTEN?"
 # machine translation, to review
 msgid "FAVORITES FOLDER"
 msgstr "FAVORITENORDNER"
+
+# machine translation, to review
+msgid "CORE PREFERENCE"
+msgstr "CORE-PRÄFERENZ"
+
+# machine translation, to review
+msgid "The core build AUTO launches when both are installed"
+msgstr "Die Core-Version, die AUTO startet, wenn beide installiert sind"
+
+# machine translation, to review
+msgid "STANDARD FIRST"
+msgstr "STANDARD ZUERST"
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr "RETROACHIEVEMENTS ZUERST"
+
+# machine translation, to review
+msgid "STANDARD"
+msgstr "STANDARD"
+
+# machine translation, to review
+msgid "UNSTABLE"
+msgstr "INSTABIL"
+
+# machine translation, to review
+msgid "DUAL SDRAM"
+msgstr "DUAL-SDRAM"
+
+# machine translation, to review
+msgid "DUAL SDRAM UNSTABLE"
+msgstr "DUAL-SDRAM INSTABIL"
+
+# machine translation, to review
+msgid "CORE VERSION"
+msgstr "CORE-VERSION"
+
+# machine translation, to review
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
+msgstr "MAIN_MISTER MIT RETROACHIEVEMENTS"
+
+# machine translation, to review
+msgid "MISTER.INI ALSO GETS {}."
+msgstr "MISTER.INI ERHÄLT AUCH {}."
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+msgstr "RETROACHIEVEMENTS: GIB DEIN KONTO IN DEN RETROACHIEVEMENT EINSTELLUNGEN EIN, SOBALD DAS UPDATE DIE CORES INSTALLIERT HAT; ES WIRD IN /MEDIA/FAT/RETROACHIEVEMENTS.CFG GESCHRIEBEN."
+
+# machine translation, to review
+msgid "INSTALLED ({})"
+msgstr "INSTALLIERT ({})"
+
+# machine translation, to review
+msgid "ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr "ODELOTS EXPERIMENTELLER MAIN_MISTER, ALS MISTER_RA NEBEN DEM OFFIZIELLEN"
+
+# machine translation, to review
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr "DER MAIN, DEN DIE RETROACHIEVEMENTS-CORES STARTEN"
+
+# machine translation, to review
+msgid "INSTALL FROM THE INTERNET"
+msgstr "AUS DEM INTERNET INSTALLIEREN"
+
+# machine translation, to review
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr "VERSION {} UND IHRE 15 CORES (ETWA 62 MB)"
+
+# machine translation, to review
+msgid "INSTALL FROM {}"
+msgstr "VON {} INSTALLIEREN"
+
+# machine translation, to review
+msgid "NO OFFLINE FILES FOUND"
+msgstr "KEINE OFFLINE-DATEIEN GEFUNDEN"
+
+# machine translation, to review
+msgid "COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr "KOPIERE MAIN_MISTER-V1.18.0.ZIP UND DIE .RBF-DATEIEN DER CORES NACH MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS AUF DER SD-KARTE ODER EINEM USB-LAUFWERK"
+
+# machine translation, to review
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr "DEN VORHERIGEN MISTER_RA WIEDERHERSTELLEN?"
+
+# machine translation, to review
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr "MISTER_RA UND SEINE ZEILE IN MISTER.INI ENTFERNEN? DIE CORES BLEIBEN."
+
+# machine translation, to review
+msgid "ROLL BACK"
+msgstr "ZURÜCKSETZEN"
+
+# machine translation, to review
+msgid "DONE"
+msgstr "FERTIG"
+
+# machine translation, to review
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+"ZURÜCKSETZEN NICHT MÖGLICH:\n"
+"{}"
+
+# machine translation, to review
+msgid "INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr "ODELOTS EXPERIMENTELLEN RETROACHIEVEMENTS-MAIN_MISTER UND SEINE CORES INSTALLIEREN? MISTER.INI ERHÄLT [RA_*] MAIN=MISTER_RA; EIN VORHERIGER MISTER_RA WIRD ZUM ZURÜCKSETZEN BEHALTEN."
+
+# machine translation, to review
+msgid "INSTALLING..."
+msgstr "INSTALLATION..."
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr "RETROACHIEVEMENTS-MAIN_MISTER INSTALLIERT. GIB DEIN KONTO IN DEN RETROACHIEVEMENT EINSTELLUNGEN EIN UND WÄHLE DIE RETROACHIEVEMENTS-CORE-VERSION (ODER RETROACHIEVEMENTS ZUERST) IN DEN EMULATOREN EINSTELLUNGEN."
+
+# machine translation, to review
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+"DIE INSTALLATION IST FEHLGESCHLAGEN:\n"
+"{}"
+
+# machine translation, to review
+msgid "NO NETWORK"
+msgstr "KEIN NETZWERK"
+
+# machine translation, to review
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
+msgstr "DIE UHR IST NICHT GESTELLT: ZERTIFIKATE KÖNNEN NICHT GEPRÜFT WERDEN"

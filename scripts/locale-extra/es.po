@@ -3531,3 +3531,135 @@ msgstr "¿QUIERES INICIARLO DE TODOS MODOS?"
 # machine translation, to review
 msgid "FAVORITES FOLDER"
 msgstr "CARPETA DE FAVORITOS"
+
+# machine translation, to review
+msgid "CORE PREFERENCE"
+msgstr "PREFERENCIA DE NÚCLEO"
+
+# machine translation, to review
+msgid "The core build AUTO launches when both are installed"
+msgstr "La versión del núcleo que AUTO inicia cuando ambas están instaladas"
+
+# machine translation, to review
+msgid "STANDARD FIRST"
+msgstr "ESTÁNDAR PRIMERO"
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr "RETROACHIEVEMENTS PRIMERO"
+
+# machine translation, to review
+msgid "STANDARD"
+msgstr "ESTÁNDAR"
+
+# machine translation, to review
+msgid "UNSTABLE"
+msgstr "INESTABLE"
+
+# machine translation, to review
+msgid "DUAL SDRAM"
+msgstr "DOBLE SDRAM"
+
+# machine translation, to review
+msgid "DUAL SDRAM UNSTABLE"
+msgstr "DOBLE SDRAM INESTABLE"
+
+# machine translation, to review
+msgid "CORE VERSION"
+msgstr "VERSIÓN DEL NÚCLEO"
+
+# machine translation, to review
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
+msgstr "MAIN_MISTER CON RETROACHIEVEMENTS"
+
+# machine translation, to review
+msgid "MISTER.INI ALSO GETS {}."
+msgstr "MISTER.INI TAMBIÉN RECIBE {}."
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+msgstr "RETROACHIEVEMENTS: INTRODUCE TU CUENTA EN AJUSTES DE RETROACHIEVEMENTS CUANDO LA ACTUALIZACIÓN HAYA INSTALADO LOS NÚCLEOS; SE ESCRIBE EN /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+
+# machine translation, to review
+msgid "INSTALLED ({})"
+msgstr "INSTALADO ({})"
+
+# machine translation, to review
+msgid "ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr "EL MAIN_MISTER EXPERIMENTAL DE ODELOT, COMO MISTER_RA JUNTO AL OFICIAL"
+
+# machine translation, to review
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr "EL MAIN QUE INICIAN LOS NÚCLEOS RETROACHIEVEMENTS"
+
+# machine translation, to review
+msgid "INSTALL FROM THE INTERNET"
+msgstr "INSTALAR DESDE INTERNET"
+
+# machine translation, to review
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr "VERSIÓN {} Y SUS 15 NÚCLEOS (UNOS 62 MB)"
+
+# machine translation, to review
+msgid "INSTALL FROM {}"
+msgstr "INSTALAR DESDE {}"
+
+# machine translation, to review
+msgid "NO OFFLINE FILES FOUND"
+msgstr "NO SE ENCONTRARON ARCHIVOS SIN CONEXIÓN"
+
+# machine translation, to review
+msgid "COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr "COPIA MAIN_MISTER-V1.18.0.ZIP Y LOS ARCHIVOS .RBF DE LOS NÚCLEOS EN MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS EN LA TARJETA SD O UNA UNIDAD USB"
+
+# machine translation, to review
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr "¿RESTAURAR EL MISTER_RA ANTERIOR?"
+
+# machine translation, to review
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr "¿QUITAR MISTER_RA Y SU LÍNEA DE MISTER.INI? LOS NÚCLEOS SE QUEDAN."
+
+# machine translation, to review
+msgid "ROLL BACK"
+msgstr "REVERTIR"
+
+# machine translation, to review
+msgid "DONE"
+msgstr "HECHO"
+
+# machine translation, to review
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+"NO SE PUDO REVERTIR:\n"
+"{}"
+
+# machine translation, to review
+msgid "INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr "¿INSTALAR EL MAIN_MISTER RETROACHIEVEMENTS EXPERIMENTAL DE ODELOT Y SUS NÚCLEOS? MISTER.INI RECIBE [RA_*] MAIN=MISTER_RA; UN MISTER_RA ANTERIOR SE CONSERVA PARA REVERTIR."
+
+# machine translation, to review
+msgid "INSTALLING..."
+msgstr "INSTALANDO..."
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr "MAIN_MISTER RETROACHIEVEMENTS INSTALADO. INTRODUCE TU CUENTA EN AJUSTES DE RETROACHIEVEMENTS Y ELIGE LA VERSIÓN DE NÚCLEO RETROACHIEVEMENTS (O RETROACHIEVEMENTS PRIMERO) EN AJUSTES DE EMULADOR."
+
+# machine translation, to review
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+"LA INSTALACIÓN FALLÓ:\n"
+"{}"
+
+# machine translation, to review
+msgid "NO NETWORK"
+msgstr "SIN RED"
+
+# machine translation, to review
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
+msgstr "EL RELOJ NO ESTÁ AJUSTADO: NO SE PUEDEN COMPROBAR LOS CERTIFICADOS"

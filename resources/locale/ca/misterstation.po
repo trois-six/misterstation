@@ -979,6 +979,9 @@ msgstr "Mou la palanca dreta amunt/avall per apujar o abaixar el volum."
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERÀNCIA DE MOVIMENT DE LA PISTOLA"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS (TROFEUS)"
+
 msgid "EMULATOR SETTINGS"
 msgstr "CONFIGURACIÓ DE L’EMULADOR"
 
@@ -1643,9 +1646,6 @@ msgstr "TECLA ASSIGNADA 2 COPS"
 
 msgid "MAIN MENU"
 msgstr "MENÚ PRINCIPAL"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROACHIEVEMENTS (TROFEUS)"
 
 msgid "SCRAPER"
 msgstr "RASPADOR"

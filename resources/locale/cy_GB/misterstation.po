@@ -520,6 +520,9 @@ msgstr "AWTO"
 msgid "UNKNOWN"
 msgstr "Anhysbys"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "CYFLAWNIADAU-RETRO"
+
 msgid "EMULATOR SETTINGS"
 msgstr "GOSODIADAU EFELYCHWR"
 
@@ -945,9 +948,6 @@ msgstr "SGRINLUN"
 
 msgid "MAIN MENU"
 msgstr "PRIF DDEWISLEN"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "CYFLAWNIADAU-RETRO"
 
 msgid "SCRAPER"
 msgstr "CRAFWR"

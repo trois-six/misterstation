@@ -1104,6 +1104,39 @@ msgstr "向上/向下移动右侧操纵杆可提高或降低音量."
 msgid "GUN MOVE TOLERENCE"
 msgstr "枪支移动容忍度"
 
+msgid "CORE PREFERENCE"
+msgstr "核心偏好"
+
+msgid "The core build AUTO launches when both are installed"
+msgstr "两者都已安装时自动启动的核心版本"
+
+msgid "STANDARD FIRST"
+msgstr "标准优先"
+
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr "RETROACHIEVEMENTS 优先"
+
+msgid "STANDARD"
+msgstr "标准"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RetroAchievement"
+
+msgid "UNSTABLE"
+msgstr "不稳定版"
+
+msgid "DUAL SDRAM"
+msgstr "双 SDRAM"
+
+msgid "DUAL SDRAM UNSTABLE"
+msgstr "双 SDRAM 不稳定版"
+
+msgid "NOT INSTALLED"
+msgstr "未安装"
+
+msgid "CORE VERSION"
+msgstr "核心版本"
+
 msgid "EMULATOR SETTINGS"
 msgstr "模拟器设置"
 
@@ -1851,9 +1884,6 @@ msgstr "密钥被重复分配"
 msgid "MAIN MENU"
 msgstr "主菜单"
 
-msgid "RETROACHIEVEMENTS"
-msgstr "RetroAchievement"
-
 msgid "SCRAPER"
 msgstr "元数据抓取器"
 
@@ -2445,6 +2475,9 @@ msgstr "无"
 
 msgid "UNLOCK SOUND"
 msgstr "解锁声音"
+
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
+msgstr "支持 RETROACHIEVEMENTS 的 MAIN_MISTER"
 
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "在主菜单中显示成就菜单项"
@@ -5380,9 +5413,6 @@ msgstr ""
 "无法恢复之前的网络设置：\n"
 "{}"
 
-msgid "NOT INSTALLED"
-msgstr "未安装"
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "已安装"
@@ -5402,6 +5432,14 @@ msgstr "{} 列在 {} 中，而不在 DOWNLOADER.INI 中：无法在此移除。"
 
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "将 {} 添加到 DOWNLOADER.INI？之后“开始更新”会安装其文件。"
+
+msgid "MISTER.INI ALSO GETS {}."
+msgstr "MISTER.INI 也会写入 {}。"
+
+msgid ""
+"RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+msgstr ""
+"RETROACHIEVEMENTS：更新安装核心后，请在 RetroAchievement设置中输入你的帐户；它会写入 /MEDIA/FAT/RETROACHIEVEMENTS.CFG。"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
@@ -5426,6 +5464,78 @@ msgstr "{} 也列在一个附加文件中：DOWNLOADER 仍会安装它。"
 msgid ""
 "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
 msgstr "DOWNLOADER.INI 已不含其他数据库：DOWNLOADER 将重新使用 DISTRIBUTION_MISTER。"
+
+msgid "INSTALLED ({})"
+msgstr "已安装 ({})"
+
+msgid ""
+"ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr "ODELOT 的实验性 MAIN_MISTER，作为 MISTER_RA 放在官方版本旁边"
+
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr "RETROACHIEVEMENTS 核心启动的 MAIN"
+
+msgid "INSTALL FROM THE INTERNET"
+msgstr "从互联网安装"
+
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr "版本 {} 及其 15 个核心（约 62 MB）"
+
+msgid "INSTALL FROM {}"
+msgstr "从 {} 安装"
+
+msgid "NO OFFLINE FILES FOUND"
+msgstr "未找到离线文件"
+
+msgid ""
+"COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr ""
+"请将 MAIN_MISTER-V1.18.0.ZIP 和核心的 .RBF 文件复制到 SD 卡或 USB 驱动器上的 MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS"
+
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr "恢复之前的 MISTER_RA？"
+
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr "删除 MISTER_RA 及其在 MISTER.INI 中的行？核心会保留。"
+
+msgid "ROLL BACK"
+msgstr "回滚"
+
+msgid "DONE"
+msgstr "完成"
+
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+"无法回滚：\n"
+"{}"
+
+msgid ""
+"INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr ""
+"安装 ODELOT 的实验性 RETROACHIEVEMENTS MAIN_MISTER 及其核心？MISTER.INI 会写入 [RA_*] MAIN=MISTER_RA；之前的 MISTER_RA 会保留以便回滚。"
+
+msgid "INSTALLING..."
+msgstr "正在安装..."
+
+msgid ""
+"RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr ""
+"已安装 RETROACHIEVEMENTS MAIN_MISTER。请在 RetroAchievement设置中输入你的帐户，并在模拟器设置中选择 RETROACHIEVEMENTS 核心版本（或 RETROACHIEVEMENTS 优先）。"
+
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+"安装失败：\n"
+"{}"
+
+msgid "NO NETWORK"
+msgstr "无网络"
+
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
+msgstr "时钟未设置：无法验证证书"
 
 msgid "THE DEFAULT PASSWORD"
 msgstr "默认密码"

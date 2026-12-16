@@ -107,9 +107,9 @@ fn what_needs_more_than_a_section_is_not_offered() {
         "arcade_names_txt",
         // no entry: Update_All's own
         "update_all_mister",
-        // MiSTer.ini edits
+        // MiSTer.ini edits not reviewed (the frontends, the other
+        // per-core Mains)
         "degauss",
-        "theypsilon/RetroAchievementsDB_MiSTer",
         "MultiDatabases/physical-disc",
         "MultiDatabases/maldita-castilla",
         "MultiDatabases/sonic-mania",
@@ -141,6 +141,35 @@ fn what_needs_more_than_a_section_is_not_offered() {
             .iter()
             .any(|m| m.starts_with("ajgowans/manualsdb-"))
     );
+}
+
+/// The RetroAchievements cores: Update_All's `[RA_*] main=MiSTer_RA`, the
+/// reviewed edit (`catalog::INI_EDITS`), so offered; written otherwise by
+/// Update_All, not offered.
+#[test]
+fn a_reviewed_mister_ini_edit_is_offered() {
+    let c = release();
+    let ra = find(&c, "theypsilon/RetroAchievementsDB_MiSTer").unwrap();
+    assert_eq!(ra.description, "Cores with achievement support");
+    assert!(
+        !c.managed
+            .iter()
+            .any(|m| m == "theypsilon/RetroAchievementsDB_MiSTer")
+    );
+
+    let dbs = fixture(DATABASES_PY);
+    let model = fixture(MODEL_PY);
+    let changed = model.replace(
+        r#""target": {"RA_*": {"main": "MiSTer_RA"}}},
+    {
+        "type": "condition","#,
+        r#""target": {"RA_*": {"main": "MiSTer_RA_Other"}}},
+    {
+        "type": "condition","#,
+    );
+    assert_ne!(changed, model);
+    let c = parse(&dbs, &changed).unwrap();
+    assert!(find(&c, "theypsilon/RetroAchievementsDB_MiSTer").is_none());
 }
 
 #[test]

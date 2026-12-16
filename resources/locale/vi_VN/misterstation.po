@@ -899,6 +899,9 @@ msgstr "CHỈ TAY CẦM 1 CÓ THỂ ĐIỀU KHIỂN MISTERSTATION"
 msgid "GUN MOVE TOLERENCE"
 msgstr "GUN MOVE TOLERENCE"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS"
+
 msgid "EMULATOR SETTINGS"
 msgstr "CÀI ĐẶT TRÌNH GIẢ LẬP"
 
@@ -1434,9 +1437,6 @@ msgstr "ẢNH MÀN HÌNH"
 
 msgid "MAIN MENU"
 msgstr "MENU CHÍNH"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROACHIEVEMENTS"
 
 msgid "SCRAPER"
 msgstr "TRÌNH LẤY DỮ LIỆU TRÒ CHƠI"

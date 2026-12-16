@@ -46,6 +46,7 @@ use crate::app::mister::system::update::catalog_source::{
 use crate::app::mister::system::update::check::{self, CheckReport, DbState};
 use crate::app::mister::system::update::ini_edit::{self, Removed};
 use crate::app::mister::system::update::local::LocalSource;
+use crate::app::mister::system::update::mister_ini;
 use crate::app::mister::system::update::{
     self, Job, RebootAdvice, Setup, TaskResult, UpdateOutcome, UpdateTask, config,
 };
@@ -319,19 +320,31 @@ impl UpdatesBackend for SystemUpdates {
         // under the run lock: not while Downloader or Update_All runs
         update::with_run_lock(&setup, || {
             ini_edit::add_database(&setup.ini, &base, section, db_url)
+                .map_err(|e| e.to_string())?;
+            // a reviewed database's MiSTer.ini lines ([RA_*] main=MiSTer_RA);
+            // a failure takes the database back out
+            let mister_ini = setup.roots.media_fat.join("MiSTer.ini");
+            if let Err(e) = mister_ini::add(&mister_ini, catalog::ini_edits(section)) {
+                let _ = ini_edit::remove_database(&setup.ini, &base, section);
+                return Err(format!("MiSTer.ini: {e}"));
+            }
+            Ok(())
         })
         .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
     }
 
     fn remove_database(&self, section: &str) -> Result<Removed, String> {
         let setup = Setup::system();
         let base = setup.roots.media_fat.to_string_lossy().into_owned();
         update::with_run_lock(&setup, || {
-            ini_edit::remove_database(&setup.ini, &base, section)
+            let removed =
+                ini_edit::remove_database(&setup.ini, &base, section).map_err(|e| e.to_string())?;
+            let mister_ini = setup.roots.media_fat.join("MiSTer.ini");
+            mister_ini::remove(&mister_ini, catalog::ini_edits(section))
+                .map_err(|e| format!("MiSTer.ini: {e}"))?;
+            Ok(removed)
         })
         .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())
     }
 
     fn update_catalog(&self) -> Result<CatalogUpdated, CatalogError> {
@@ -846,6 +859,8 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
     let report = &outcome.report;
     // a new check is needed to know what is left
     with_state(|s| s.check = None);
+    // a RetroAchievements Main may have arrived: looked for again
+    crate::app::retro_achievements::reset_mister_unlock();
     if report.cancelled {
         system_screen::toast(tr("UPDATE CANCELLED"));
     } else if report.failed_dbs.is_empty() && report.failed_files.is_empty() {

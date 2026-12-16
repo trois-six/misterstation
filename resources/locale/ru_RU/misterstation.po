@@ -1109,6 +1109,39 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "ДОПУСТИМОСТЬ ПЕРЕМЕЩЕНИЯ ПИСТОЛЕТА"
 
+msgid "CORE PREFERENCE"
+msgstr "ПРЕДПОЧТЕНИЕ ЯДРА"
+
+msgid "The core build AUTO launches when both are installed"
+msgstr "Версия ядра, которую запускает АВТО, когда установлены обе"
+
+msgid "STANDARD FIRST"
+msgstr "СНАЧАЛА СТАНДАРТНОЕ"
+
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr "СНАЧАЛА RETROACHIEVEMENTS"
+
+msgid "STANDARD"
+msgstr "СТАНДАРТНОЕ"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "РЕТРОДОСТИЖЕНИЯ"
+
+msgid "UNSTABLE"
+msgstr "НЕСТАБИЛЬНОЕ"
+
+msgid "DUAL SDRAM"
+msgstr "ДВОЙНАЯ SDRAM"
+
+msgid "DUAL SDRAM UNSTABLE"
+msgstr "ДВОЙНАЯ SDRAM НЕСТАБИЛЬНОЕ"
+
+msgid "NOT INSTALLED"
+msgstr "НЕ УСТАНОВЛЕНО"
+
+msgid "CORE VERSION"
+msgstr "ВЕРСИЯ ЯДРА"
+
 msgid "EMULATOR SETTINGS"
 msgstr "НАСТРОЙКИ ЭМУЛЯТОРА"
 
@@ -1858,9 +1891,6 @@ msgstr "КЛАВИША НАЗНАЧЕНА ДВАЖДЫ"
 msgid "MAIN MENU"
 msgstr "ГЛАВНОЕ МЕНЮ"
 
-msgid "RETROACHIEVEMENTS"
-msgstr "РЕТРОДОСТИЖЕНИЯ"
-
 msgid "SCRAPER"
 msgstr "СКРАПЕР"
 
@@ -2458,6 +2488,9 @@ msgstr "нет"
 
 msgid "UNLOCK SOUND"
 msgstr "ЗВУК ПОЛУЧЕНИЯ"
+
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
+msgstr "MAIN_MISTER С RETROACHIEVEMENTS"
 
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "ПОКАЗЫВАТЬ РЕТРОДОСТИЖЕНИЯ В ГЛАВНОМ МЕНЮ"
@@ -5406,9 +5439,6 @@ msgstr ""
 "НЕ УДАЛОСЬ ВОССТАНОВИТЬ ПРЕДЫДУЩИЕ НАСТРОЙКИ СЕТИ:\n"
 "{}"
 
-msgid "NOT INSTALLED"
-msgstr "НЕ УСТАНОВЛЕНО"
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Установлено"
@@ -5429,6 +5459,14 @@ msgstr "{} УКАЗАНА В {}, А НЕ В DOWNLOADER.INI: ЗДЕСЬ ЕЁ НЕ
 
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "ДОБАВИТЬ {} В DOWNLOADER.INI? ЕЁ ФАЙЛЫ УСТАНОВИТ ЗАПУСК ОБНОВЛЕНИЯ."
+
+msgid "MISTER.INI ALSO GETS {}."
+msgstr "MISTER.INI ТАКЖЕ ПОЛУЧАЕТ {}."
+
+msgid ""
+"RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+msgstr ""
+"RETROACHIEVEMENTS: ВВЕДИТЕ СВОЮ УЧЁТНУЮ ЗАПИСЬ В НАСТРОЙКАХ РЕТРОДОСТИЖЕНИЙ ПОСЛЕ ТОГО, КАК ОБНОВЛЕНИЕ УСТАНОВИТ ЯДРА; ОНА ЗАПИСЫВАЕТСЯ В /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
@@ -5455,6 +5493,79 @@ msgid ""
 "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
 msgstr ""
 "В DOWNLOADER.INI НЕТ ДРУГИХ БАЗ ДАННЫХ: DOWNLOADER СНОВА ИСПОЛЬЗУЕТ DISTRIBUTION_MISTER."
+
+msgid "INSTALLED ({})"
+msgstr "УСТАНОВЛЕНО ({})"
+
+msgid ""
+"ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr ""
+"ЭКСПЕРИМЕНТАЛЬНЫЙ MAIN_MISTER ОТ ODELOT, КАК MISTER_RA РЯДОМ С ОФИЦИАЛЬНЫМ"
+
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr "MAIN, КОТОРЫЙ ЗАПУСКАЮТ ЯДРА RETROACHIEVEMENTS"
+
+msgid "INSTALL FROM THE INTERNET"
+msgstr "УСТАНОВИТЬ ИЗ ИНТЕРНЕТА"
+
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr "ВЕРСИЯ {} И ЕЁ 15 ЯДЕР (ОКОЛО 62 МБ)"
+
+msgid "INSTALL FROM {}"
+msgstr "УСТАНОВИТЬ С {}"
+
+msgid "NO OFFLINE FILES FOUND"
+msgstr "ОФЛАЙН-ФАЙЛЫ НЕ НАЙДЕНЫ"
+
+msgid ""
+"COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr ""
+"СКОПИРУЙТЕ MAIN_MISTER-V1.18.0.ZIP И ФАЙЛЫ .RBF ЯДЕР В MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS НА SD-КАРТЕ ИЛИ USB-НАКОПИТЕЛЕ"
+
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr "ВЕРНУТЬ ПРЕДЫДУЩИЙ MISTER_RA?"
+
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr "УДАЛИТЬ MISTER_RA И ЕГО СТРОКУ В MISTER.INI? ЯДРА ОСТАНУТСЯ."
+
+msgid "ROLL BACK"
+msgstr "ОТКАТИТЬ"
+
+msgid "DONE"
+msgstr "ГОТОВО"
+
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ОТКАТИТЬ:\n"
+"{}"
+
+msgid ""
+"INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr ""
+"УСТАНОВИТЬ ЭКСПЕРИМЕНТАЛЬНЫЙ MAIN_MISTER С RETROACHIEVEMENTS ОТ ODELOT И ЕГО ЯДРА? MISTER.INI ПОЛУЧИТ [RA_*] MAIN=MISTER_RA; ПРЕДЫДУЩИЙ MISTER_RA СОХРАНЯЕТСЯ ДЛЯ ОТКАТА."
+
+msgid "INSTALLING..."
+msgstr "УСТАНОВКА..."
+
+msgid ""
+"RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr ""
+"MAIN_MISTER С RETROACHIEVEMENTS УСТАНОВЛЕН. ВВЕДИТЕ СВОЮ УЧЁТНУЮ ЗАПИСЬ В НАСТРОЙКАХ РЕТРОДОСТИЖЕНИЙ И ВЫБЕРИТЕ ВЕРСИЮ ЯДРА RETROACHIEVEMENTS (ИЛИ СНАЧАЛА RETROACHIEVEMENTS) В НАСТРОЙКАХ ЭМУЛЯТОРА."
+
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+"УСТАНОВКА НЕ УДАЛАСЬ:\n"
+"{}"
+
+msgid "NO NETWORK"
+msgstr "НЕТ СЕТИ"
+
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
+msgstr "ЧАСЫ НЕ УСТАНОВЛЕНЫ: СЕРТИФИКАТЫ НЕВОЗМОЖНО ПРОВЕРИТЬ"
 
 msgid "THE DEFAULT PASSWORD"
 msgstr "ПАРОЛЬ ПО УМОЛЧАНИЮ"
