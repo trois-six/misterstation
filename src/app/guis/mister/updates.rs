@@ -846,6 +846,8 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
     let report = &outcome.report;
     // a new check is needed to know what is left
     with_state(|s| s.check = None);
+    // a RetroAchievements Main may have arrived: looked for again
+    crate::app::retro_achievements::reset_mister_unlock();
     if report.cancelled {
         system_screen::toast(tr("UPDATE CANCELLED"));
     } else if report.failed_dbs.is_empty() && report.failed_files.is_empty() {
