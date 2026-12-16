@@ -5,8 +5,8 @@
  "tolerance": 0,
  "unit": "warnings",
  "taken": {
-  "commit": "f5a8ac2d",
-  "at": "2026-12-12T15:32:42Z",
+  "commit": "1989cdfb",
+  "at": "2026-12-16T19:18:35Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
   "note": ""
  },
@@ -59,7 +59,7 @@
   "clippy::needless_raw_string_hashes": 6,
   "clippy::no_effect_underscore_binding": 2,
   "clippy::nonminimal_bool": 13,
-  "clippy::option_option": 7,
+  "clippy::option_option": 6,
   "clippy::pub_underscore_fields": 6,
   "clippy::range_plus_one": 13,
   "clippy::redundant_closure_for_method_calls": 43,
