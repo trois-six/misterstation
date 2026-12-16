@@ -218,6 +218,8 @@ pub(crate) mod test_util {
         pub cursor: FileDataRef,
         pub viewport_top: i32,
         theme: Rc<ThemeData>,
+        /// The folder open in the list (`IGameListView::open_folder`).
+        pub open: Option<FileDataRef>,
     }
 
     impl FakeView {
@@ -227,6 +229,7 @@ pub(crate) mod test_util {
                 cursor: cursor.clone(),
                 viewport_top: 0,
                 theme: Rc::new(ThemeData::new()),
+                open: None,
             }))
         }
     }
@@ -275,6 +278,9 @@ pub(crate) mod test_util {
             "fake"
         }
         fn launch(&mut self, _game: &FileDataRef) {}
+        fn open_folder(&self) -> Option<FileDataRef> {
+            self.open.clone()
+        }
     }
 
     /// The fakes of the `ext` modules: what the GUIs call on

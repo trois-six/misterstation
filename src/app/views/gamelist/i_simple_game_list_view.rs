@@ -535,6 +535,8 @@ pub trait SimpleGameListView: IGameListView {
         self.populate_list(&folder.get_children_list_to_display());
         let cursor = self.get_cursor();
         self.set_cursor(&cursor, false);
+        // Degauss: the folder's own screen rotation
+        crate::app::views::folder_rotation::apply_for(Some(folder));
     }
 
     /// Back to the parent folder (`b`, or A on the `..` entry): true if
@@ -548,6 +550,8 @@ pub trait SimpleGameListView: IGameListView {
         self.populate_list(&parent.get_children_list_to_display());
         self.set_cursor(&top, false);
         Sound::get_from_theme(&self.get_theme(), self.get_name(), "back").play();
+        // Degauss: the rotation of the folder now open
+        crate::app::views::folder_rotation::apply_for(self.simple().cursor_stack.last());
         true
     }
 

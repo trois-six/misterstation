@@ -965,6 +965,8 @@ impl ViewController {
     }
 
     pub fn go_to_system_view(&self, system: &SystemDataRef) {
+        // Degauss: the system view takes the global screen rotation
+        super::folder_rotation::apply_for(None);
         // Batocera (N8): a system shown inside its group is selected through
         // its group, a collection shown inside the collections bundle
         // through the bundle
@@ -1062,6 +1064,22 @@ impl ViewController {
         self.set_current(Some(view.clone()));
         view.borrow_mut().on_show();
         self.play_view_transition();
+        // Degauss: the rotation of the folder the list shows
+        let open = view.borrow().open_folder();
+        super::folder_rotation::apply_for(open.as_ref());
+    }
+
+    /// Not in ES (Degauss's folder rotation): the system and the folder
+    /// open in the game list shown, if a folder is open.
+    pub fn open_folder(&self) -> Option<(SystemDataRef, FileDataRef)> {
+        let state = self.state.borrow();
+        if state.viewing != ViewMode::GameList {
+            return None;
+        }
+        let system = state.system.clone()?;
+        drop(state);
+        let folder = self.find_game_list_view(&system)?.borrow().open_folder()?;
+        Some((system, folder))
     }
 
     fn play_view_transition(&self) {

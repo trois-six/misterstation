@@ -519,6 +519,9 @@ impl IGameListView for CarouselGameListView {
     fn get_name(&self) -> &'static str {
         self.simple.custom_theme_name.unwrap_or("gamecarousel")
     }
+    fn open_folder(&self) -> Option<FileDataRef> {
+        self.simple().cursor_stack.last().cloned()
+    }
     fn set_theme_name(&mut self, name: &str) {
         self.simple.custom_theme_name =
             (!name.is_empty()).then(|| i_game_list_view::intern_theme_name(name));
