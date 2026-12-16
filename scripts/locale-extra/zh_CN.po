@@ -3508,3 +3508,7 @@ msgstr "请将 MAIN_MISTER 更新到 20261203 或更高版本（系统设置 > �
 # machine translation, to review
 msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr "仍要启动它吗？"
+
+# machine translation, to review
+msgid "FAVORITES FOLDER"
+msgstr "收藏夹文件夹"

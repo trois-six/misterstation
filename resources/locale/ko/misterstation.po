@@ -2251,6 +2251,9 @@ msgstr "저장"
 msgid "delete"
 msgstr "삭제"
 
+msgid "FAVORITES FOLDER"
+msgstr "즐겨찾기 폴더"
+
 msgid "FAILED"
 msgstr "실패함"
 

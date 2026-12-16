@@ -3328,3 +3328,7 @@ msgstr "ОБНОВИТЕ MAIN_MISTER (НАСТРОЙКИ СИСТЕМЫ > ОБН
 # machine translation, to review
 msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr "ЗАПУСТИТЬ В ЛЮБОМ СЛУЧАЕ?"
+
+# machine translation, to review
+msgid "FAVORITES FOLDER"
+msgstr "ПАПКА ИЗБРАННОГО"

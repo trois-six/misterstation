@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T21:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -389,9 +389,11 @@ Main's Cores menu is more systems, so that its menu is never needed
 folders of the other systems left to them), **MiSTer Favorites**
 (`misterfavorites`, Main's `_@Favorites`, each entry shown with the
 name and artwork of the game it names), and the ao486 MGL collections
-as game systems with Batocera's theme folders, scraped as PC games:
-**MS-DOS** (`dos`, `_DOS Games`) and **Windows** (`windows`,
-`_Win 3.1 Games`, `_Win 95 Games` and `_W95 Games` in one list). They
+as game systems with Batocera's theme folders: **MS-DOS** (`dos`,
+`_DOS Games`, scraped as PC (DOS) games) and **Windows** (`windows`,
+`_Win 3.1 Games`, `_Win 95 Games` and `_W95 Games` in one list, scraped
+as Windows 3.x and Windows games: platforms `windows` and `windows3x`).
+They
 load the chosen `.rbf`, `.mra` or `.mgl` itself, as Main's menu does;
 the cores and favorites use `ignore` as their platform (no scraping).
 Every system also lists the `.mgl` files of its games folder (one system
@@ -401,7 +403,8 @@ Favorites are shared with Main: favoriting a game in MiSTer mode (the
 favorite button, the game menu, the metadata editor, the web API) writes
 its entry in Main's `_@Favorites` (the game's MGL, or a link to an
 `.mra`, `.mgl` or `.rbf` with the arcade cores' `cores` link), so that
-Main's menu lists it; un-favoriting it removes the entries naming it,
+Main's menu lists it; when `_@Favorites` has `_` folders, a menu asks
+which one gets it (`_@Favorites` itself by default, as Degauss asks); un-favoriting it removes the entries naming it,
 and the games Main's favorites name are favorites here. A game Main
 cannot start from where it is (a 7z, a zipped disc image) stays a
 favorite of MiSTerStation only.

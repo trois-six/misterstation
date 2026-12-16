@@ -3527,3 +3527,7 @@ msgstr "ACTUALIZA MAIN_MISTER (AJUSTES DEL SISTEMA > ACTUALIZACIONES) A LA VERSI
 # machine translation, to review
 msgid "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr "¿QUIERES INICIARLO DE TODOS MODOS?"
+
+# machine translation, to review
+msgid "FAVORITES FOLDER"
+msgstr "CARPETA DE FAVORITOS"

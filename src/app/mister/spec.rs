@@ -637,18 +637,19 @@ mod tests {
         let arcade = text(system("arcade"), "extension");
         assert!(arcade.split_whitespace().any(|e| e == ".mgl"), "{arcade}");
         // the ao486 MGL collections: game systems of Batocera's theme
-        // folders, scraped as PC games, out of Main's Cores menu
-        for (name, path, folders) in [
-            ("dos", "/media/fat/_DOS Games", &[][..]),
+        // folders, scraped as DOS and Windows games, out of Main's Cores menu
+        for (name, path, folders, platform) in [
+            ("dos", "/media/fat/_DOS Games", &[][..], "pc"),
             (
                 "windows",
                 "/media/fat/_Win 3.1 Games",
                 &["_Win 95 Games", "_W95 Games"][..],
+                "windows, windows3x",
             ),
         ] {
             let s = system(name);
             assert_eq!(text(s, "path"), path);
-            assert_eq!(text(s, "platform"), "pc");
+            assert_eq!(text(s, "platform"), platform);
             assert_eq!(text(s, "theme"), name);
             assert_eq!(text(s, "extension"), ".mgl .MGL");
             let spec = MisterSpec::from_system_node(s).unwrap().unwrap();

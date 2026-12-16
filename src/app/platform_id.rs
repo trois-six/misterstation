@@ -187,6 +187,12 @@ pub enum PlatformId {
     TandyVis,
     Lowresnx,
     Teknoparrot,
+
+    // not Batocera's (ES-DE's names): the Windows platforms ScreenScraper
+    // keeps apart from DOS, for the `windows` system of the ao486 MGL
+    // collections
+    Windows,
+    Windows3x,
 }
 
 use PlatformId::*;
@@ -381,8 +387,11 @@ const PLATFORM_NAMES: [&str; PlatformCount as usize + 1] = [
 /// order, checked by a test). The first name of each Batocera-only id is
 /// its [`get_platform_name`]; the others are aliases, some of them of ES's
 /// ids (`megacd`, `jaguar`, `xegs`...). Not reproduced: Batocera maps
-/// `bbcmicro` to a second BBC Micro id (ES's name keeps ES's id) and
-/// `windows` to Moonlight.
+/// `bbcmicro` to a second BBC Micro id (ES's name keeps ES's id).
+/// `windows` is not Batocera's alias of Moonlight but an id of its own
+/// (with `windows3x`, ES-DE's names), scraped as Moonlight is on
+/// Batocera (ScreenScraper's "PC Windows", IGDB's and HFSDB's Windows),
+/// on every installation (see `docs/porting/mister-mgl.md`).
 const BATOCERA_NAMES: &[(&str, PlatformId)] = &[
     ("3ds", Nintendo3ds),
     ("actionmax", Actionmax),
@@ -481,6 +490,8 @@ const BATOCERA_NAMES: &[(&str, PlatformId)] = &[
     ("vsmile", VtechVsmile),
     ("wasm4", Wasm4),
     ("watara", WataraSupervision),
+    ("windows", Windows),
+    ("windows3x", Windows3x),
     ("xegs", AtariXe),
 ];
 
@@ -646,6 +657,12 @@ mod tests {
         }
         assert_eq!(get_platform_name(Teknoparrot), "pcarcade");
         assert_eq!(get_platform_name(Vic20), "c20");
+        // Windows apart from DOS and from Moonlight (Batocera's alias)
+        assert_eq!(get_platform_id("windows"), Windows);
+        assert_eq!(get_platform_id("windows3x"), Windows3x);
+        assert!(Windows > PlatformCount && Windows3x > PlatformCount);
+        assert_eq!(get_platform_name(Windows), "windows");
+        assert_eq!(get_platform_name(Windows3x), "windows3x");
         // ES's names keep their ids and their case-sensitivity
         assert_eq!(get_platform_id("bbcmicro"), BbcMicro);
         assert_eq!(get_platform_id("segacd"), SegaCd);

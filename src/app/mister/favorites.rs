@@ -7,7 +7,10 @@
 //! * favoriting a game of a MiSTer system ([`favorite_changed`]: ES's
 //!   favorite action, the game menu, the metadata editor, the web API)
 //!   writes the entry MiSTer's favorites script writes (Main itself never
-//!   writes the folder, its Cores menu only lists it): an MGL for a game
+//!   writes the folder, its Cores menu only lists it), in the folder or
+//!   in one of its `_` folders (Degauss's choice of a place, asked by
+//!   `guis::gui_mister_favorite` when the folder has some, [`places`]):
+//!   an MGL for a game
 //!   started through an MGL (the one a launch would write, without the
 //!   per-game choices, its path absolute), a symbolic link for a file Main
 //!   loads itself (`.mra`, `.mgl`, `.rbf`), plus the `cores` link an `.mra`
@@ -304,6 +307,25 @@ pub fn new_entry(spec: &MisterSpec, game: &Path, main_root: &Path) -> Result<New
     }
 }
 
+/// The `_` folders of the favorites folder `folder` a new favorite may go
+/// to besides `folder` itself (Degauss's choice of a place): its first
+/// level only, sorted by name; not hidden, not the `cores` link. Empty
+/// without the folder or `_` folders (one listing).
+#[must_use]
+pub fn places(folder: &Path) -> Vec<String> {
+    let Ok(read) = fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    let mut places: Vec<String> = read
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|name| core_browser::lists_folder(name))
+        .collect();
+    places.sort();
+    places
+}
+
 /// `name` in `folder` when nothing has it, else `<stem> (2).<ext>`,
 /// `(3)`... (Degauss asks for another name; Main shows the file's).
 fn unused_name(folder: &Path, name: &str) -> PathBuf {
@@ -316,39 +338,54 @@ fn unused_name(folder: &Path, name: &str) -> PathBuf {
         Some((s, e)) if !s.is_empty() => (s, format!(".{e}")),
         _ => (name, String::new()),
     };
-    (2..)
+    // a folder holds fewer than `u32::MAX` names: one of these is free
+    (2..=u32::MAX)
         .map(|n| folder.join(format!("{stem} ({n}){ext}")))
         .find(|p| !taken(p))
         .expect("an unused name")
 }
 
 /// Favorites `game` of the system `spec` in Main's favorites folder
-/// `folder` (created when missing): its entry ([`new_entry`]) under an
-/// unused name, plus the `cores` link for an `.mra` when the folder has
-/// none. `Ok(None)`: an entry already names the game.
+/// `folder` (created when missing), or in its `_` folder `place` (one of
+/// [`places`], made when gone): its entry ([`new_entry`]) under an unused
+/// name, plus the `cores` link for an `.mra` when `folder` has none (Main
+/// looks for it in the link's first `_` folder: `folder`, whatever the
+/// place). `Ok(None)`: an entry of `folder` already names the game.
 ///
 /// # Errors
 ///
-/// No MGL equivalent ([`new_entry`]), or the folder cannot be written.
+/// No MGL equivalent ([`new_entry`]), `place` is not a `_` folder's name,
+/// or the folder cannot be written.
 pub fn add(
     folder: &Path,
+    place: Option<&str>,
     main_root: &Path,
     spec: &MisterSpec,
     game: &Path,
 ) -> Result<Option<PathBuf>> {
+    if let Some(place) = place
+        && (!core_browser::lists_folder(place) || place.contains('/'))
+    {
+        return Err(MisterError::InvalidMgl(format!(
+            "\"{place}\" is not a folder of {FOLDER}"
+        )));
+    }
     let text = game.to_string_lossy();
     if scan(folder, main_root).iter().any(|e| e.names(&text)) {
         return Ok(None);
     }
     let entry = new_entry(spec, game, main_root)?;
-    match fs::create_dir(folder) {
-        Ok(()) => {}
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
-        Err(e) => return Err(MisterError::io(format!("create {}", folder.display()), e)),
+    let dir = place.map_or_else(|| folder.to_path_buf(), |p| folder.join(p));
+    for d in [folder, &dir] {
+        match fs::create_dir(d) {
+            Ok(()) => {}
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(MisterError::io(format!("create {}", d.display()), e)),
+        }
     }
     match entry {
         NewEntry::Mgl { name, xml } => {
-            let file = unused_name(folder, &name);
+            let file = unused_name(&dir, &name);
             crate::core::utils::file_system_util::write_file_atomic(
                 &file.to_string_lossy(),
                 xml.as_bytes(),
@@ -361,7 +398,7 @@ pub fn add(
             target,
             cores,
         } => {
-            let file = unused_name(folder, &name);
+            let file = unused_name(&dir, &name);
             std::os::unix::fs::symlink(&target, &file)
                 .map_err(|e| MisterError::io(format!("link {}", file.display()), e))?;
             let link = folder.join(CORES_LINK);
@@ -379,6 +416,7 @@ pub fn add(
 /// Un-favorites `game`: removes the entries of `folder` naming it (never a
 /// folder, never another entry, never the `cores` link). Returns the
 /// removed entries.
+#[must_use]
 pub fn remove(folder: &Path, main_root: &Path, game: &str) -> Vec<PathBuf> {
     scan(folder, main_root)
         .into_iter()
@@ -396,16 +434,63 @@ pub fn remove(folder: &Path, main_root: &Path, game: &str) -> Vec<PathBuf> {
 /// ES's favorite flag of `game` changed (the favorite action, the game
 /// menu, the metadata editor, the web API): Main's favorites follow, in
 /// MiSTer mode, for a game of a MiSTer system outside the favorites
-/// folder (an entry of the folder itself is one of Main's favorites).
+/// folder (an entry of the folder itself is one of Main's favorites). A
+/// new entry goes to the folder itself; [`favorite_changed_in`] for one of
+/// its `_` folders.
 pub fn favorite_changed(game: &FileDataRef) {
+    favorite_changed_in(game, None);
+}
+
+/// [`favorite_changed`], a new entry going to the `_` folder `place` of
+/// the favorites folder (one of [`places_to_offer`]), or to the folder
+/// itself with `None`.
+pub fn favorite_changed_in(game: &FileDataRef, place: Option<&str>) {
     if !super::framebuffer::is_mister() {
         return;
     }
-    sync_favorite(game, &main_root(&Layout::current()));
+    sync_favorite(game, &main_root(&Layout::current()), place);
 }
 
-/// [`favorite_changed`] with Main's root `main_root`.
-pub(crate) fn sync_favorite(game: &FileDataRef, main_root: &Path) {
+/// The places to offer for favoriting `game` (its flag just set), besides
+/// the favorites folder itself: the folder's `_` folders ([`places`]),
+/// when a new entry is to be written (MiSTer mode, a game of a MiSTer
+/// system outside the folder, no entry naming it, an MGL equivalent).
+/// Empty: no question, [`favorite_changed`] writes to the folder. One
+/// listing of the folder, then, with `_` folders, its scan and the entry.
+#[must_use]
+pub fn places_to_offer(game: &FileDataRef) -> Vec<String> {
+    if !super::framebuffer::is_mister() {
+        return Vec::new();
+    }
+    places_for(game, &main_root(&Layout::current()))
+}
+
+/// [`places_to_offer`] with Main's root `main_root`.
+pub(crate) fn places_for(game: &FileDataRef, main_root: &Path) -> Vec<String> {
+    if game.get_type() != FileType::Game || game.metadata.borrow().get("favorite") != "true" {
+        return Vec::new();
+    }
+    let system = game.get_system();
+    let Some(spec) = system.get_system_env_data().mister.clone() else {
+        return Vec::new();
+    };
+    let folder = main_root.join(FOLDER);
+    let path = game.get_path();
+    if is_within(path, &folder.to_string_lossy()) {
+        return Vec::new();
+    }
+    let places = places(&folder);
+    if places.is_empty()
+        || scan(&folder, main_root).iter().any(|e| e.names(path))
+        || new_entry(&spec, Path::new(path), main_root).is_err()
+    {
+        return Vec::new();
+    }
+    places
+}
+
+/// [`favorite_changed_in`] with Main's root `main_root`.
+pub(crate) fn sync_favorite(game: &FileDataRef, main_root: &Path, place: Option<&str>) {
     if game.get_type() != FileType::Game {
         return;
     }
@@ -419,7 +504,7 @@ pub(crate) fn sync_favorite(game: &FileDataRef, main_root: &Path) {
         return;
     }
     if game.metadata.borrow().get("favorite") == "true" {
-        match add(&folder, main_root, &spec, Path::new(path)) {
+        match add(&folder, place, main_root, &spec, Path::new(path)) {
             Ok(Some(file)) => log::info!("MiSTer: favorite {path} written: {}", file.display()),
             Ok(None) => {}
             Err(e) => log::warn!("MiSTer: {path} is a favorite of MiSTerStation only: {e}"),
@@ -559,7 +644,7 @@ fn show_games(folder: &FileData, shown: &HashMap<String, FileDataRef>) -> usize 
                     count += 1;
                 }
             }
-            _ => {}
+            FileType::Placeholder => {}
         }
     }
     count

@@ -214,7 +214,7 @@ fn the_entry_a_favorite_writes() {
             );
             assert_eq!(mgl_games(&xml, root), [rom.display().to_string()]);
         }
-        other => panic!("{other:?}"),
+        other @ NewEntry::Link { .. } => panic!("{other:?}"),
     }
     // an MGL of the games folder (Main loads it itself): a link
     let own = root.join("games/NES/Hack.mgl");
@@ -253,14 +253,14 @@ fn favorites_are_added_and_removed() {
     touch(&rom);
     touch(&other);
     // the folder is made by the first favorite
-    let file = add(&fav, root, &nes, &rom).unwrap().unwrap();
+    let file = add(&fav, None, root, &nes, &rom).unwrap().unwrap();
     assert_eq!(file, fav.join("Zelda.mgl"));
     assert!(
-        add(&fav, root, &nes, &rom).unwrap().is_none(),
+        add(&fav, None, root, &nes, &rom).unwrap().is_none(),
         "already there"
     );
     // another game of the same file name
-    let second = add(&fav, root, &nes, &other).unwrap().unwrap();
+    let second = add(&fav, None, root, &nes, &other).unwrap().unwrap();
     assert_eq!(second, fav.join("Zelda (2).mgl"));
     // the same game written by Main's favorites script, in a `_` folder,
     // and the user's own entries
@@ -287,7 +287,7 @@ fn favorites_are_added_and_removed() {
     let arcade = spec(ARCADE);
     let mra = root.join("_Arcade/Pac.mra");
     touch(&mra);
-    let link = add(&fav, root, &arcade, &mra).unwrap().unwrap();
+    let link = add(&fav, None, root, &arcade, &mra).unwrap().unwrap();
     assert_eq!(fs::read_link(&link).unwrap(), mra);
     assert_eq!(
         fs::read_link(fav.join(CORES_LINK)).unwrap(),
@@ -298,7 +298,7 @@ fn favorites_are_added_and_removed() {
     fs::create_dir(fav.join(CORES_LINK)).unwrap();
     let mra2 = root.join("_Arcade/Galaga.mra");
     touch(&mra2);
-    add(&fav, root, &arcade, &mra2).unwrap().unwrap();
+    add(&fav, None, root, &arcade, &mra2).unwrap().unwrap();
     assert!(fav.join(CORES_LINK).is_dir());
     assert_eq!(
         remove(&fav, root, &mra.to_string_lossy()),
@@ -470,24 +470,24 @@ fn a_favorite_toggle_writes_main_s_favorites() {
     let fav = root.join(FOLDER);
     let zelda = game(&systems[0], "Zelda.nes");
     zelda.metadata.borrow_mut().set("favorite", "true");
-    sync_favorite(&zelda, root);
+    sync_favorite(&zelda, root, None);
     let written = fs::read_to_string(fav.join("Zelda.mgl")).unwrap();
     assert!(written.contains("<rbf>_Console/NES</rbf>"), "{written}");
     let pac = game(&systems[1], "Pac.mra");
     pac.metadata.borrow_mut().set("favorite", "true");
-    sync_favorite(&pac, root);
+    sync_favorite(&pac, root, None);
     assert!(fav.join("Pac.mra").is_symlink());
     assert!(fav.join(CORES_LINK).is_symlink());
 
     zelda.metadata.borrow_mut().set("favorite", "false");
-    sync_favorite(&zelda, root);
+    sync_favorite(&zelda, root, None);
     assert!(!fav.join("Zelda.mgl").exists());
     // one of Main's favorites: ES's flag only
     let kept = game(&systems[4], "Kept.mgl");
     kept.metadata.borrow_mut().set("favorite", "true");
-    sync_favorite(&kept, root);
+    sync_favorite(&kept, root, None);
     kept.metadata.borrow_mut().set("favorite", "false");
-    sync_favorite(&kept, root);
+    sync_favorite(&kept, root, None);
     assert!(fav.join("Kept.mgl").exists());
     let mut left: Vec<String> = fs::read_dir(&fav)
         .unwrap()
@@ -495,4 +495,142 @@ fn a_favorite_toggle_writes_main_s_favorites() {
         .collect();
     left.sort();
     assert_eq!(left, ["Kept.mgl", "Pac.mra", "cores"]);
+}
+
+/// Degauss's choice of a place: the favorites folder's first-level `_`
+/// folders; the entry goes to the chosen one, the `cores` link to the
+/// favorites folder, never anywhere else.
+#[test]
+fn a_new_favorite_goes_to_the_chosen_folder() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path();
+    let fav = root.join(FOLDER);
+    assert!(places(&fav).is_empty(), "no folder");
+    fs::create_dir_all(fav.join("_Shmups/_Deeper")).unwrap();
+    fs::create_dir_all(fav.join("_Platformers")).unwrap();
+    fs::create_dir_all(fav.join("Plain")).unwrap();
+    fs::create_dir_all(fav.join("._Hidden")).unwrap();
+    touch(&fav.join("_NotAFolder.mgl"));
+    assert_eq!(places(&fav), ["_Platformers", "_Shmups"]);
+
+    let nes = spec(NES);
+    let rom = root.join("games/NES/Zelda.nes");
+    touch(&rom);
+    let file = add(&fav, Some("_Shmups"), root, &nes, &rom)
+        .unwrap()
+        .unwrap();
+    assert_eq!(file, fav.join("_Shmups/Zelda.mgl"));
+    // an entry of any folder names the game: not written twice
+    assert!(add(&fav, None, root, &nes, &rom).unwrap().is_none());
+    // a place gone in the meantime is made again
+    let other = root.join("games/NES/Metroid.nes");
+    touch(&other);
+    let made = add(&fav, Some("_New"), root, &nes, &other)
+        .unwrap()
+        .unwrap();
+    assert_eq!(made, fav.join("_New/Metroid.mgl"));
+    // never outside the favorites folder
+    for bad in ["Plain", "_A/../..", "/tmp", "_A/_B"] {
+        assert!(add(&fav, Some(bad), root, &nes, &other).is_err(), "{bad}");
+    }
+
+    // an arcade link in a `_` folder: `cores` in the favorites folder,
+    // where Main looks for it (the link's first `_` folder)
+    let arcade = spec(ARCADE);
+    let mra = root.join("_Arcade/Pac.mra");
+    touch(&mra);
+    let link = add(&fav, Some("_Platformers"), root, &arcade, &mra)
+        .unwrap()
+        .unwrap();
+    assert_eq!(link, fav.join("_Platformers/Pac.mra"));
+    assert_eq!(fs::read_link(&link).unwrap(), mra);
+    assert!(fav.join(CORES_LINK).is_symlink());
+    assert!(!fav.join("_Platformers").join(CORES_LINK).exists());
+    // un-favoriting removes it from its folder
+    assert_eq!(
+        remove(&fav, root, &mra.to_string_lossy()),
+        [fav.join("_Platformers/Pac.mra")]
+    );
+}
+
+/// The places a favorite toggle offers: only when the folder has `_`
+/// folders and a new entry is to be written; the chosen one is used.
+#[test]
+fn the_places_a_favorite_toggle_offers() {
+    let home = TempHome::new();
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path();
+    touch(&root.join("games/NES/Zelda.nes"));
+    write(&root.join("_@Favorites/Kept.mgl"), &mgl("_Console/NES", ""));
+    let systems = load_card(&home, root);
+    let fav = root.join(FOLDER);
+    let zelda = game(&systems[0], "Zelda.nes");
+    // not a favorite: nothing to offer
+    assert!(places_for(&zelda, root).is_empty());
+    zelda.metadata.borrow_mut().set("favorite", "true");
+    // no `_` folder: no question, the folder itself
+    assert!(places_for(&zelda, root).is_empty());
+    fs::create_dir(fav.join("_Mine")).unwrap();
+    assert_eq!(places_for(&zelda, root), ["_Mine"]);
+    // an entry of the favorites folder: ES's flag only, no question
+    let kept = game(&systems[4], "Kept.mgl");
+    kept.metadata.borrow_mut().set("favorite", "true");
+    assert!(places_for(&kept, root).is_empty());
+
+    sync_favorite(&zelda, root, Some("_Mine"));
+    assert!(fav.join("_Mine/Zelda.mgl").is_file());
+    // already named: nothing to ask
+    assert!(places_for(&zelda, root).is_empty());
+    zelda.metadata.borrow_mut().set("favorite", "false");
+    sync_favorite(&zelda, root, None);
+    assert!(!fav.join("_Mine/Zelda.mgl").exists());
+    assert!(fav.join("_Mine").is_dir(), "the folder is kept");
+}
+
+/// The UI's toggle (`guis::gui_mister_favorite`): without `_` folders the
+/// entry is written at once; with some, a menu asks, and closing it
+/// without a choice writes to the favorites folder itself (the default).
+#[test]
+fn the_ui_asks_where_a_new_favorite_goes() {
+    use crate::app::guis::gui_mister_favorite;
+    use crate::core::window;
+
+    let home = TempHome::new();
+    let t = tempfile::tempdir().unwrap();
+    let layout = Layout::under(t.path());
+    let root = layout.fat.clone();
+    touch(&root.join("games/NES/Zelda.nes"));
+    touch(&root.join("games/NES/Metroid.nes"));
+    let systems = load_card(&home, &root);
+    let fav = root.join(FOLDER);
+    game_drives::set_test_layout(Some(layout));
+    super::super::framebuffer::set_test_is_mister(Some(true));
+    let stack = window::get_gui_stack_size();
+
+    let zelda = game(&systems[0], "Zelda.nes");
+    zelda.metadata.borrow_mut().set("favorite", "true");
+    gui_mister_favorite::favorite_changed(&zelda);
+    assert!(fav.join("Zelda.mgl").is_file());
+    assert_eq!(window::get_gui_stack_size(), stack, "nothing asked");
+
+    fs::create_dir(fav.join("_Mine")).unwrap();
+    let metroid = game(&systems[0], "Metroid.nes");
+    metroid.metadata.borrow_mut().set("favorite", "true");
+    gui_mister_favorite::favorite_changed(&metroid);
+    assert_eq!(window::get_gui_stack_size(), stack + 1, "the place asked");
+    assert!(!fav.join("Metroid.mgl").exists());
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    assert_eq!(window::get_gui_stack_size(), stack);
+    assert!(fav.join("Metroid.mgl").is_file(), "the default place");
+    assert!(!fav.join("_Mine/Metroid.mgl").exists());
+
+    // un-favoriting never asks
+    metroid.metadata.borrow_mut().set("favorite", "false");
+    gui_mister_favorite::favorite_changed(&metroid);
+    assert_eq!(window::get_gui_stack_size(), stack);
+    assert!(!fav.join("Metroid.mgl").exists());
+
+    super::super::framebuffer::set_test_is_mister(None);
+    game_drives::set_test_layout(None);
 }

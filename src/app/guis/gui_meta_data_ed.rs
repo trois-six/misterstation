@@ -380,7 +380,7 @@ impl Inner {
 
         // MiSTerStation: Main's favorites follow ES's flag
         if self.favorite() != old_favorite {
-            crate::app::mister::favorites::favorite_changed(&self.scraper_params.game);
+            crate::app::guis::gui_mister_favorite::favorite_changed(&self.scraper_params.game);
         }
     }
 
