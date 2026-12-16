@@ -5,8 +5,8 @@
  "tolerance": 0,
  "unit": "items",
  "taken": {
-  "commit": "1e081f13",
-  "at": "2026-12-14T14:41:37Z",
+  "commit": "2830e460",
+  "at": "2026-12-16T09:10:29Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
   "note": ""
  },
@@ -134,9 +134,8 @@
   "src/core/utils/pugixml.rs function format_bool [tests]": 1,
   "src/core/utils/pugixml.rs function format_double [tests]": 1,
   "src/core/utils/pugixml.rs method as_int [tests]": 1,
+  "src/core/utils/pugixml.rs method child_value_named [tests]": 1,
   "src/core/utils/pugixml.rs method first_child [tests]": 1,
-  "src/core/utils/pugixml.rs methods child_value [tests]": 1,
-  "src/core/utils/pugixml.rs methods child_value_named [tests]": 1,
   "src/core/utils/pugixml.rs variant Null [tests]": 1,
   "src/core/utils/pugixml.rs variants AppendInvalidRoot": 1,
   "src/core/utils/pugixml.rs variants BadPcdata": 1,
