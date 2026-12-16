@@ -1,6 +1,6 @@
 //! odelot's RetroAchievements Main_MiSTer (`odelot/Main_MiSTer`, GPL-3.0)
 //! and its modified cores, installed only when the user asks
-//! (RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH RETROACHIEVEMENTS), the
+//! (RETROACHIEVEMENT SETTINGS > `MAIN_MISTER` WITH RETROACHIEVEMENTS), the
 //! way Update_All's RetroAchievements option lays them out (its database
 //! `theypsilon/RetroAchievementsDB_MiSTer` ships the same files):
 //!
@@ -506,17 +506,7 @@ pub fn install(
             atomic::write_atomic(&path, data, None).map_err(|e| write_error(&path, &e))?;
         }
     }
-    for c in pins.cores {
-        let mgl = fat.join("_RA_Cores").join(format!("{}.mgl", c.name));
-        if !mgl.exists() {
-            let text = format!(
-                "<mistergamedescription>\n    <rbf>{CORES_DIR}/{0}</rbf>\n    \
-                 <setname same_dir=\"1\">RA_{0}</setname>\n</mistergamedescription>\n",
-                c.name
-            );
-            atomic::write_atomic(&mgl, text.as_bytes(), None).map_err(|e| write_error(&mgl, &e))?;
-        }
-    }
+    write_launchers(fat, pins)?;
     // MiSTer.ini, the value found recorded for the rollback
     let ini_path = fat.join("MiSTer.ini");
     let mut ini = IniFile::open(&ini_path).map_err(|e| InstallError::Write(e.to_string()))?;
@@ -552,6 +542,23 @@ pub fn install(
         previous_kept,
         ini_changed,
     })
+}
+
+/// Writes the missing `_RA_Cores/<core>.mgl` launchers, which load each
+/// core as `RA_<core>` (so that `MiSTer.ini`'s `[RA_*]` section applies).
+fn write_launchers(fat: &Path, pins: &Pins<'_>) -> Result<(), InstallError> {
+    for c in pins.cores {
+        let mgl = fat.join("_RA_Cores").join(format!("{}.mgl", c.name));
+        if !mgl.exists() {
+            let text = format!(
+                "<mistergamedescription>\n    <rbf>{CORES_DIR}/{0}</rbf>\n    \
+                 <setname same_dir=\"1\">RA_{0}</setname>\n</mistergamedescription>\n",
+                c.name
+            );
+            atomic::write_atomic(&mgl, text.as_bytes(), None).map_err(|e| write_error(&mgl, &e))?;
+        }
+    }
+    Ok(())
 }
 
 /// Writes an executable file (mode 755) atomically.

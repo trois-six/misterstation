@@ -1987,6 +1987,14 @@ impl IniDocument {
     /// (its header and blank lines, and the blank line before it), as
     /// Update_All's `mister_ini_del` does; comments keep their block.
     /// Returns whether the document changed.
+    ///
+    /// # Errors
+    ///
+    /// [`IniError`] for an invalid section name or an unknown option.
+    ///
+    /// # Panics
+    ///
+    /// Never: a block with content lines has a section header.
     pub fn remove_value(
         &mut self,
         section: &str,

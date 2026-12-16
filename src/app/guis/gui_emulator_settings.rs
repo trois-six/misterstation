@@ -59,7 +59,9 @@ pub fn is_mister_mode(system: &SystemData) -> bool {
 }
 
 /// The systems EMULATOR SETTINGS lists: game systems with more than one
-/// emulator, or more than one core (Batocera's rule).
+/// emulator, or more than one core (Batocera's rule; in MiSTer mode
+/// [`open_emulator_settings`] adds the systems with core builds).
+#[cfg(test)]
 pub fn systems_with_choice() -> Vec<SystemDataRef> {
     system_data::system_vector()
         .into_iter()
@@ -81,6 +83,7 @@ pub fn may_have_core_variants(system: &SystemData) -> bool {
 /// Whether the main menu shows EMULATOR SETTINGS: a system with a choice
 /// of emulators or cores, or, in MiSTer mode, a system whose core may
 /// have other builds (looked for when the menu opens).
+#[must_use]
 pub fn has_entries() -> bool {
     system_data::system_vector()
         .iter()

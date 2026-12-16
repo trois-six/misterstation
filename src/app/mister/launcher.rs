@@ -7,7 +7,7 @@
 //! | ES `launchGame` | MiSTer mode |
 //! |---|---|
 //! | `AudioManager/VolumeControl/InputManager::deinit`, `window->deinit()` | same, then drop the display platform (unmaps `/dev/fb0`, closes evdev) and [`FbOwner::release_for_core`] |
-//! | expand `%ROM%`, `%BASENAME%`, `%ROM_RAW%` in `<command>` | [`MisterSpec::plan`]: `<mister>` slot → MGL (or the `.mra` itself) |
+//! | expand `%ROM%`, `%BASENAME%`, `%ROM_RAW%` in `<command>` | [`MisterSpec::plan_on`]: `<mister>` slot → MGL (or the `.mra` itself) |
 //! | `Scripting::fireEvent("game-start", rom, basename, name)` | same |
 //! | `runSystemCommand(command)` (blocks until the emulator exits) | [`Launcher::launch`] then [`Launcher::wait_until_menu_and_clean`] (the MGL removed once the menu core is back) |
 //! | `Scripting::fireEvent("game-end")` | same |
@@ -681,7 +681,7 @@ pub fn sinden_reference(fat: &Path, rbf: &str) -> Option<String> {
     mgl::pinned_rbf_reference(fat, &format!("{SINDEN_CORES_DIR}/{base}-Sinden"))
 }
 
-/// [`MisterSpec::plan`] with the game's choices: for an MGL plan, the
+/// [`MisterSpec::plan_on`] with the game's choices: for an MGL plan, the
 /// core choice replaces `<rbf>` ([`Mgl::set_core`]); else, when `fat`
 /// (the storage root) is given, the core variant chosen (or AUTO's,
 /// [`core_variants::choose`]: an explicit one not installed is an error)

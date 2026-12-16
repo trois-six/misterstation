@@ -110,7 +110,7 @@ fn installs_from_files_on_the_card_then_rolls_back() {
     let cancel = AtomicBool::new(false);
     let mut steps = Vec::new();
     let done = install(&fat, &fetcher, &pins, &cancel, &mut |s| {
-        steps.push(s.to_owned())
+        steps.push(s.to_owned());
     })
     .unwrap();
     assert_eq!(

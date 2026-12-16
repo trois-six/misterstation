@@ -350,8 +350,9 @@ pub fn mister_network() -> Option<MenuAction> {
     None
 }
 
-/// RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH RETROACHIEVEMENTS (odelot's
-/// Main and cores, installed only when asked).
+/// RETROACHIEVEMENT SETTINGS > `MAIN_MISTER` WITH RETROACHIEVEMENTS
+/// (odelot's Main and cores, installed only when asked).
+#[must_use]
 pub fn mister_retroachievements_main() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]
     if crate::app::mister::system::enabled() {

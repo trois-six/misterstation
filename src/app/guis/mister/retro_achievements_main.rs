@@ -1,4 +1,4 @@
-//! MAIN_MISTER WITH RETROACHIEVEMENTS (RETROACHIEVEMENT SETTINGS, MiSTer
+//! `MAIN_MISTER` WITH RETROACHIEVEMENTS (RETROACHIEVEMENT SETTINGS, MiSTer
 //! mode): odelot's RetroAchievements Main_MiSTer and its cores, installed
 //! only when asked (`update::ra_main`), from the network or from an
 //! offline update folder on the SD card or a USB drive; ROLL BACK puts the
@@ -51,10 +51,10 @@ fn load() -> State {
 
 /// Opens the screen.
 pub fn open() {
-    Loaded::open(tr(TITLE), load, build);
+    Loaded::open(tr(TITLE), load, |s, state, screen| build(s, &state, screen));
 }
 
-fn build(s: &mut GuiSettings, state: State, screen: &Loaded<State>) {
+fn build(s: &mut GuiSettings, state: &State, screen: &Loaded<State>) {
     let st = &state.status;
     let installed = match (&st.version, st.main) {
         (Some(v), true) => locale::fmt(tr("INSTALLED ({})"), &[&to_upper(v)]),
@@ -175,42 +175,40 @@ fn install(folder: Option<PathBuf>) -> Result<ra_main::Installed, String> {
     let setup = update::Setup::system();
     let fat = setup.roots.media_fat.clone();
     let cancel = AtomicBool::new(false);
-    let result = match folder {
-        Some(folder) => ra_main::install(
+    let result = if let Some(folder) = folder {
+        ra_main::install(
             &fat,
             &FolderFetcher::new(&folder),
             &ra_main::PINS,
             &cancel,
             &mut |_| {},
-        ),
-        None => {
-            if !crate::core::components::system_status::ip_address_connected() {
-                return Err(tr("NO NETWORK").to_owned());
-            }
-            let sys = setup.roots.sys.clone();
-            if update::clock::wait_until_usable(
-                &|| update::clock::status(&sys).usable(),
-                catalog_source::CLOCK_WAIT,
-                &cancel,
-            )
-            .is_err()
-            {
-                return Err(tr("THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED").to_owned());
-            }
-            let base = fat.to_string_lossy().into_owned();
-            let (timeout, proxy) = config::read(&setup.ini, &base).map_or_else(
-                |_| {
-                    (
-                        config::Config::defaults(&base, setup.ini.clone()).downloader_timeout,
-                        String::new(),
-                    )
-                },
-                |c| (c.downloader_timeout, c.http_proxy),
-            );
-            let fetcher =
-                update::fetch::NetFetcher::new(timeout, &proxy).map_err(|e| e.to_string())?;
-            ra_main::install(&fat, &fetcher, &ra_main::PINS, &cancel, &mut |_| {})
+        )
+    } else {
+        if !crate::core::components::system_status::ip_address_connected() {
+            return Err(tr("NO NETWORK").to_owned());
         }
+        let sys = setup.roots.sys.clone();
+        if update::clock::wait_until_usable(
+            &|| update::clock::status(&sys).usable(),
+            catalog_source::CLOCK_WAIT,
+            &cancel,
+        )
+        .is_err()
+        {
+            return Err(tr("THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED").to_owned());
+        }
+        let base = fat.to_string_lossy().into_owned();
+        let (timeout, proxy) = config::read(&setup.ini, &base).map_or_else(
+            |_| {
+                (
+                    config::Config::defaults(&base, setup.ini.clone()).downloader_timeout,
+                    String::new(),
+                )
+            },
+            |c| (c.downloader_timeout, c.http_proxy),
+        );
+        let fetcher = update::fetch::NetFetcher::new(timeout, &proxy).map_err(|e| e.to_string())?;
+        ra_main::install(&fat, &fetcher, &ra_main::PINS, &cancel, &mut |_| {})
     };
     result.map_err(|e: InstallError| e.to_string())
 }

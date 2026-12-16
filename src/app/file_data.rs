@@ -1615,7 +1615,9 @@ impl FileData {
         }
     }
 
-    /// Sets the game's core build (`""` or `auto` removes the choice).
+    /// Sets the game's core build (`""` or `auto` removes the choice; the
+    /// game's menu saves its CORE VERSION row the same way).
+    #[cfg(test)]
     pub fn set_core_variant(&self, value: &str) {
         let key = mister::core_variants::CHOICE_KEY;
         system_conf::set(&format!("{}.{key}", self.get_configuration_name()), value);

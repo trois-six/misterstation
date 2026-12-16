@@ -152,7 +152,7 @@ impl MainBrowse {
     }
 }
 
-/// What [`MisterSpec::plan`] decided for one game.
+/// What [`MisterSpec::plan_on`] decided for one game.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LaunchPlan {
     /// Write this MGL, then `load_core` it.
@@ -306,7 +306,9 @@ impl MisterSpec {
         })
     }
 
-    /// Decides how to launch `rom` (an absolute path).
+    /// Decides how to launch `rom` (an absolute path), on the system's own
+    /// core (the launcher calls [`Self::plan_on`] with the core chosen).
+    #[cfg(test)]
     pub fn plan(&self, rom: &Path, style: PathStyle) -> Result<LaunchPlan> {
         self.plan_on(rom, style, None)
     }
@@ -331,10 +333,17 @@ impl MisterSpec {
         }
     }
 
-    /// [`Self::plan`] on the compatible core `core` (one of
-    /// [`Self::cores`]): its rbf, its set name when it has one, and its
-    /// own slots when it has some (a file none of them loads has no
-    /// slot); a slot of the system naming its own core keeps it.
+    /// How to launch `rom` (an absolute path), on the compatible core
+    /// `core` (one of [`Self::cores`]) when given: its rbf, its set name
+    /// when it has one, and its own slots when it has some (a file none of
+    /// them loads has no slot); a slot of the system naming its own core
+    /// keeps it.
+    ///
+    /// # Errors
+    ///
+    /// [`MisterError::NoSlot`] when no slot loads `rom`,
+    /// [`MisterError::InvalidSpec`] without an rbf and
+    /// [`MisterError::InvalidMgl`] for a path that is not UTF-8.
     pub fn plan_on(
         &self,
         rom: &Path,
