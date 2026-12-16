@@ -29,6 +29,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use super::scripting;
 use super::test_lock;
 use super::utils::file_system_util;
+use super::utils::input_deps::{self, SettingGetter};
 use super::utils::pugixml::{self, XmlDocument, XmlNode};
 use super::utils::xml_writer::{self, Writer};
 
@@ -209,6 +210,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("Language", S("en_US")),
         ("LastFileBrowserFolder", S("")),
         ("LastSystem", S("")),
+        // MiSTerStation: the library index (`app::library_index`), a cache
+        // of the systems' folder scans and gamelists; no menu
+        ("LibraryIndex", B(true)),
         ("LoadEmptySystems", B(false)),
         ("LogLevel", S("")),
         ("MenuFontScale", S("")),
@@ -1590,6 +1594,17 @@ thread_local! {
 /// while `f` runs, so `f` may read settings too.
 pub fn get_string_with<R>(name: &str, f: impl FnOnce(&str) -> R) -> R {
     test_lock::assert_read("settings::get_string");
+    if input_deps::recording() {
+        return get_string_with_unrecorded(name, |v| {
+            input_deps::note_setting(SettingGetter::String, name, "", || v.to_owned());
+            f(v)
+        });
+    }
+    get_string_with_unrecorded(name, f)
+}
+
+/// [`get_string_with`]'s lookup.
+fn get_string_with_unrecorded<R>(name: &str, f: impl FnOnce(&str) -> R) -> R {
     let key = name.as_bytes();
     if key.len() > CACHE_KEY_MAX {
         return f(&with(|s| s.get_string(name)));
@@ -1678,17 +1693,23 @@ pub fn save_file() {
 
 pub fn get_bool(name: &str) -> bool {
     test_lock::assert_read("settings::get_bool");
-    cached(CacheKind::Bool, name, |s| u32::from(s.get_bool(name))) != 0
+    let v = cached(CacheKind::Bool, name, |s| u32::from(s.get_bool(name))) != 0;
+    input_deps::note_setting(SettingGetter::Bool, name, "", || v.to_string());
+    v
 }
 pub fn get_int(name: &str) -> i32 {
     test_lock::assert_read("settings::get_int");
-    cached(CacheKind::Int, name, |s| s.get_int(name) as u32) as i32
+    let v = cached(CacheKind::Int, name, |s| s.get_int(name) as u32) as i32;
+    input_deps::note_setting(SettingGetter::Int, name, "", || v.to_string());
+    v
 }
 pub fn get_float(name: &str) -> f32 {
     test_lock::assert_read("settings::get_float");
-    f32::from_bits(cached(CacheKind::Float, name, |s| {
+    let v = f32::from_bits(cached(CacheKind::Float, name, |s| {
         s.get_float(name).to_bits()
-    }))
+    }));
+    input_deps::note_setting(SettingGetter::Float, name, "", || v.to_bits().to_string());
+    v
 }
 pub fn get_string(name: &str) -> String {
     get_string_with(name, str::to_owned)
@@ -1724,33 +1745,56 @@ pub fn set_map(name: &str, map: &BTreeMap<String, i32>) {
 /// inserted (unlike [`get_bool`]). For keys built at run time.
 pub fn get_bool_or(name: &str, default: bool) -> bool {
     test_lock::assert_read("settings::get_bool_or");
-    with(|s| s.lookup_bool(name).unwrap_or(default))
+    let v = with(|s| s.lookup_bool(name).unwrap_or(default));
+    input_deps::note_setting(SettingGetter::BoolOr, name, &default.to_string(), || {
+        v.to_string()
+    });
+    v
 }
 pub fn get_int_or(name: &str, default: i32) -> i32 {
     test_lock::assert_read("settings::get_int_or");
-    with(|s| s.lookup_int(name).unwrap_or(default))
+    let v = with(|s| s.lookup_int(name).unwrap_or(default));
+    input_deps::note_setting(SettingGetter::IntOr, name, &default.to_string(), || {
+        v.to_string()
+    });
+    v
 }
 pub fn get_float_or(name: &str, default: f32) -> f32 {
     test_lock::assert_read("settings::get_float_or");
-    with(|s| s.lookup_float(name).unwrap_or(default))
+    let v = with(|s| s.lookup_float(name).unwrap_or(default));
+    input_deps::note_setting(
+        SettingGetter::FloatOr,
+        name,
+        &default.to_bits().to_string(),
+        || v.to_bits().to_string(),
+    );
+    v
 }
 pub fn get_string_or(name: &str, default: &str) -> String {
     test_lock::assert_read("settings::get_string_or");
-    with(|s| s.lookup_string(name).unwrap_or(default).to_owned())
+    let v = with(|s| s.lookup_string(name).unwrap_or(default).to_owned());
+    input_deps::note_setting(SettingGetter::StringOr, name, default, || v.clone());
+    v
 }
 
 /// The value stored for the bool `name` (read from the settings file or
 /// set), `None` when it is left at its default; nothing is inserted.
 pub fn get_bool_stored(name: &str) -> Option<bool> {
     test_lock::assert_read("settings::get_bool_stored");
-    with(|s| s.bool_map.get(name).copied())
+    let v = with(|s| s.bool_map.get(name).copied());
+    input_deps::note_setting(SettingGetter::BoolStored, name, "", || format!("{v:?}"));
+    v
 }
 
 /// Calls `f` with the string value of `name` (or its added default), or
 /// `None`, without copying it.
 pub fn with_string<R>(name: &str, f: impl FnOnce(Option<&str>) -> R) -> R {
     test_lock::assert_read("settings::with_string");
-    with(|s| f(s.lookup_string(name)))
+    with(|s| {
+        let v = s.lookup_string(name);
+        input_deps::note_setting(SettingGetter::WithString, name, "", || format!("{v:?}"));
+        f(v)
+    })
 }
 
 /// Sets `name`, or removes it when `value` is `default` (see

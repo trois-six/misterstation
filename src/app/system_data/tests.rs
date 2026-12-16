@@ -1609,9 +1609,8 @@ fn neogeo_mvs_shares_the_neogeo_folder() {
 /// folders (the top ones of other systems left to them), no menu core,
 /// Main's names (`names.txt` at the root), the favorites' links listed and
 /// their `cores` link never; gamelists kept in the home folder.
-#[test]
-fn main_cores_menu_systems() {
-    let env = setup();
+/// The fake card and the three systems, Main's browsers assigned.
+fn main_card_systems(env: &Env) -> Vec<SystemNode> {
     for f in [
         "menu.rbf",
         "menu_20240101.rbf",
@@ -1646,7 +1645,7 @@ fn main_cores_menu_systems() {
         "SNES: Super Nintendo\nNES:   Nintendo Entertainment System  \r\n",
     );
     let cfg = write_cfg(
-        &env,
+        env,
         "es_systems.cfg",
         &format!(
             "<systemList>\
@@ -1665,6 +1664,13 @@ fn main_cores_menu_systems() {
     );
     let mut systems = read_config(&cfg).unwrap();
     assign_main_browsers(&mut systems);
+    systems
+}
+
+#[test]
+fn main_cores_menu_systems_skip_other_systems_folders() {
+    let env = setup();
+    let systems = main_card_systems(&env);
     let skip = |i: usize| {
         systems[i]
             .mister
@@ -1680,9 +1686,13 @@ fn main_cores_menu_systems() {
         skip(2),
         Some(vec!["_Arcade".to_owned(), "_@Favorites".to_owned()])
     );
-    let name = |f: &FileDataRef| f.metadata.borrow().get("name").to_owned();
+}
 
-    // Main's Cores menu
+#[test]
+fn main_cores_menu_system() {
+    let env = setup();
+    let systems = main_card_systems(&env);
+    let name = |f: &FileDataRef| f.metadata.borrow().get("name").to_owned();
     let cores = SystemData::load_system(&systems[2]).unwrap();
     let root = cores.get_root_folder();
     assert_eq!(
@@ -1727,8 +1737,16 @@ fn main_cores_menu_systems() {
         )
     );
     assert!(!std::path::Path::new(&env.path("gamelist.xml")).exists());
+}
 
-    // Main's favorites: the MGLs and links, `_` folders only
+/// Main's favorites: the MGLs and links, `_` folders only; the arcade
+/// system keeps ES's rules, `_Arcade`'s MGLs listed, its gamelist next to
+/// its games (Batocera).
+#[test]
+fn main_favorites_and_arcade_systems() {
+    let env = setup();
+    let systems = main_card_systems(&env);
+    let name = |f: &FileDataRef| f.metadata.borrow().get("name").to_owned();
     let favorites = SystemData::load_system(&systems[1]).unwrap();
     let root = favorites.get_root_folder();
     assert_eq!(
@@ -1747,8 +1765,6 @@ fn main_cores_menu_systems() {
         )
     );
 
-    // the arcade system keeps ES's rules, `_Arcade`'s MGLs listed, its
-    // gamelist next to its games (Batocera)
     let arcade = SystemData::load_system(&systems[0]).unwrap();
     assert_eq!(
         sorted_child_names(arcade.get_root_folder()),
@@ -3082,3 +3098,6 @@ fn mgls_of_a_shared_folder_are_listed_by_one_system() {
     assert_eq!(listed(1), ["Color.gbc", "Hack.mgl"]);
     assert!(SystemData::load_system(&systems[2]).is_none(), "no games");
 }
+
+/// The library index against the scan.
+mod index;

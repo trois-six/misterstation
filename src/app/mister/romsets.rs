@@ -278,7 +278,11 @@ impl Scan {
         self.home
             .get_or_init(|| match self.folders.as_slice() {
                 [one] => Some(one.clone()),
-                all => all.iter().find(|d| Path::new(d).is_dir()).cloned(),
+                // (`isDirectory`: recorded for the library index)
+                all => all
+                    .iter()
+                    .find(|d| crate::core::utils::file_system_util::is_directory(d))
+                    .cloned(),
             })
             .as_deref()
     }

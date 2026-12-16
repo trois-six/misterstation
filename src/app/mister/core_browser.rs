@@ -101,7 +101,15 @@ impl Names {
     /// names nothing (one `open`, as Main).
     #[must_use]
     pub fn load(root: &Path) -> Option<Self> {
-        let bytes = fs::read(root.join(NAMES_FILE)).ok()?;
+        let path = root.join(NAMES_FILE);
+        let file = fs::File::open(&path);
+        // the library index replays a scan only while this file is unchanged
+        crate::core::utils::input_deps::note_file(
+            &path.to_string_lossy(),
+            file.as_ref().ok().and_then(|f| f.metadata().ok()).as_ref(),
+        );
+        let mut bytes = Vec::new();
+        std::io::Read::read_to_end(&mut file.ok()?, &mut bytes).ok()?;
         let names = Self::parse(&String::from_utf8_lossy(&bytes));
         (!names.0.is_empty()).then_some(names)
     }

@@ -40,6 +40,7 @@ use crate::app::meta_data::{
 use crate::app::system_data::{SystemData, SystemDataRef, system_vector};
 use crate::core::settings;
 use crate::core::utils::file_system_util;
+use crate::core::utils::input_deps;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 use crate::core::utils::xml_writer::{Document, Element, Node, Writer};
 
@@ -303,15 +304,21 @@ impl<'a> Part<'a> {
 /// replays the system's recovery entries (see
 /// [`save_to_gamelist_recovery`]).
 pub fn parse_gamelist(system: &SystemDataRef) {
+    // (the library index's builder reads the files as they are, and
+    // never writes)
+    let building = crate::app::library_index::building();
+
     // ES bug fixed: with AsyncFileIO, a reload (UPDATE GAMELISTS, a
     // collection change) destroys the systems, which queues their "on
     // exit" writes, then reads the gamelists at once: the old file was
     // read, and its stale entries written back later. The pending write of
     // this system's gamelist lands first.
-    wait_for_system_gamelist_writes(system);
+    if !building {
+        wait_for_system_gamelist_writes(system);
+    }
 
     // Batocera: UPDATE GAMELISTS packs them first (see UpdateGamelists)
-    if PACK_GAMELISTS.load(Ordering::Relaxed) {
+    if PACK_GAMELISTS.load(Ordering::Relaxed) && !building {
         pack_gamelist(system);
     }
 
@@ -730,6 +737,7 @@ fn save_part(
                 }
                 // ES bug fixed: the saved files are not changed any more
                 reset_changed_flags([changed_games, changed_folders]);
+                crate::app::library_index::touched(system.get_name());
             }
             log::info!(
                 "Saved gamelist.xml for system \"{}\" in {} ms",
@@ -782,6 +790,7 @@ fn save_part(
                     write_state.store(ASYNC_WRITE_FAILED, Ordering::Release);
                 } else {
                     write_state.store(ASYNC_WRITE_SAVED, Ordering::Release);
+                    crate::app::library_index::touched(&sys_name);
                     if let Some(recovery) = recovery {
                         // saved: the recovery entries are in the gamelist
                         // now (an entry journaled while this write was in
@@ -1147,6 +1156,32 @@ fn recovery_dir(system_name: &str) -> String {
     recovery_root() + "/" + system_name
 }
 
+/// MiSTerStation (library index): whether `system_name` has gamelist
+/// recovery entries (see [`recovery_dir_if_any`]).
+pub(crate) fn has_recovery_entries(system_name: &str) -> bool {
+    recovery_dir_if_any(system_name).is_some()
+}
+
+/// MiSTerStation (library index): sets the gamelist size the recovery
+/// entries of the folder `dir` are for, as replaying them does.
+pub(crate) fn set_recovery_size_of_dir(dir: &str, size: u64) {
+    lock(&RECOVERY_GAMELIST_SIZES).insert(dir.to_owned(), size);
+}
+
+/// Forgets the listing of `recovery/` and the recovery sizes, as a new
+/// process starts (tests).
+#[cfg(test)]
+pub(crate) fn forget_recovery_state() {
+    *lock(&RECOVERY_SYSTEMS) = None;
+    lock(&RECOVERY_GAMELIST_SIZES).clear();
+}
+
+/// MiSTerStation (library index): whether UPDATE GAMELISTS is packing the
+/// gamelists (see [`PACK_GAMELISTS`]).
+pub(crate) fn packing() -> bool {
+    PACK_GAMELISTS.load(Ordering::Relaxed)
+}
+
 /// The recovery folder of `system_name` when it has one (the first call
 /// lists `recovery/`).
 fn recovery_dir_if_any(system_name: &str) -> Option<String> {
@@ -1198,6 +1233,7 @@ fn remove_recovery_dir(system_name: &str, dir: &str) {
         return;
     }
     set_has_recovery(system_name, false);
+    crate::app::library_index::touched(system_name);
 }
 
 /// After a synchronous gamelist save of `system_name` (`size`: the size
@@ -1285,6 +1321,7 @@ pub fn save_to_gamelist_recovery(file: &FileData) -> bool {
         return false;
     }
     set_has_recovery(system.get_name(), true);
+    crate::app::library_index::touched(system.get_name());
     if let Err(e) = file_system_util::write_file_atomic(&path, doc.save().as_bytes()) {
         log::error!(
             "Error saving metadata to \"{path}\" (for system {}): {e}",
@@ -1310,15 +1347,23 @@ pub fn remove_from_gamelist_recovery(file: &FileData) -> bool {
 /// marking their files changed. Entries made for another gamelist (saved
 /// since, by MiSTerStation or another program) are ignored.
 fn replay_gamelist_recovery(system: &SystemDataRef, xmlpath: &str) {
-    let Some(dir) = recovery_dir_if_any(system.get_name()) else {
+    let recovery = recovery_dir_if_any(system.get_name());
+    crate::app::library_index::note_recovery(system.get_name(), recovery.is_some());
+    let Some(dir) = recovery else {
         return;
     };
 
-    let size = std::fs::metadata(xmlpath).map_or(0, |m| m.len());
-    lock(&RECOVERY_GAMELIST_SIZES).insert(dir.clone(), size);
+    let metadata = std::fs::metadata(xmlpath);
+    input_deps::note_file(xmlpath, metadata.as_ref().ok());
+    let size = metadata.map_or(0, |m| m.len());
+    if crate::app::library_index::building() {
+        crate::app::library_index::note_recovery_size(&dir, size);
+    } else {
+        lock(&RECOVERY_GAMELIST_SIZES).insert(dir.clone(), size);
+    }
 
     for path in file_system_util::get_dir_content(&dir, true) {
-        if !path.ends_with(".xml") || !std::fs::metadata(&path).is_ok_and(|m| m.is_file()) {
+        if !path.ends_with(".xml") || !file_system_util::is_regular_file(&path) {
             continue;
         }
 
@@ -1496,6 +1541,7 @@ fn save_tool_gamelist(system: &SystemData, part: Part<'_>, doc: &Document) -> bo
         );
         return false;
     }
+    crate::app::library_index::touched(system.get_name());
     // (the recovery entries are ES's gamelist's)
     if part != Part::Main {
         return true;
@@ -2312,7 +2358,7 @@ fn take_pending_write(path: &str) -> Option<JoinHandle<()>> {
 /// to (next to the games, or in `~/.emulationstation/gamelists`), and
 /// those of its other storages (game drives). Nothing
 /// but a lock when no write is pending.
-fn wait_for_system_gamelist_writes(system: &SystemData) {
+pub(crate) fn wait_for_system_gamelist_writes(system: &SystemData) {
     let mine: Vec<(String, JoinHandle<()>)> = {
         let mut pending = lock_pending_writes();
         if pending.is_empty() {
