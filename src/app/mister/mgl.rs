@@ -371,37 +371,46 @@ pub fn same_label(a: &str, b: &str) -> bool {
 /// (`_Console/NES_20240101`), which only matches that file. One listing
 /// of the core's folder.
 pub fn pinned_rbf_reference(root: &Path, reference: &str) -> Option<String> {
+    let dir = reference.rfind('/').map_or("", |i| &reference[..i]);
+    let names: Vec<String> = std::fs::read_dir(root.join(dir))
+        .ok()?
+        .flatten()
+        .filter(|e| !e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    pinned_reference_in(reference, &names)
+}
+
+/// [`pinned_rbf_reference`] on `names`, the file names of the reference's
+/// folder (as listed, any order; names that are not `.rbf` files are
+/// skipped).
+pub fn pinned_reference_in<S: AsRef<str>>(reference: &str, names: &[S]) -> Option<String> {
     let (dir, base) = match reference.rfind('/') {
         Some(i) => (&reference[..i], &reference[i + 1..]),
         None => ("", reference),
     };
-    let mut main_choice: Option<String> = None;
-    let mut wanted: Option<String> = None;
-    for entry in std::fs::read_dir(root.join(dir)).ok()?.flatten() {
-        if entry.file_type().is_ok_and(|t| t.is_dir()) {
-            continue;
-        }
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
+    let mut main_choice: Option<&str> = None;
+    let mut wanted: Option<&str> = None;
+    for name in names {
+        let name = name.as_ref();
         let n = name.as_bytes();
         if n.len() <= 4 || !n[n.len() - 4..].eq_ignore_ascii_case(b".rbf") {
             continue;
         }
-        let greater = |best: &Option<String>| best.as_deref().is_none_or(|b| b < name.as_str());
+        let greater = |best: Option<&str>| best.is_none_or(|b| b < name);
         if n.len() > base.len()
             && n[..base.len()].eq_ignore_ascii_case(base.as_bytes())
             && matches!(n[base.len()], b'.' | b'_')
-            && greater(&main_choice)
+            && greater(main_choice)
         {
-            main_choice = Some(name.clone());
+            main_choice = Some(name);
         }
-        if super::cores::rbf_base_name(&name).eq_ignore_ascii_case(base) && greater(&wanted) {
+        if super::cores::rbf_base_name(name).eq_ignore_ascii_case(base) && greater(wanted) {
             wanted = Some(name);
         }
     }
     let wanted = wanted?;
-    if main_choice.as_deref() == Some(wanted.as_str()) {
+    if main_choice == Some(wanted) {
         return Some(reference.to_owned());
     }
     let stem = &wanted[..wanted.len() - 4];
