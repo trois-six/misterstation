@@ -276,11 +276,17 @@ fn other_settings_control_rows() {
     window::push_gui(gui_component::make(s));
     // (the rows with a description have no plain label)
     let labels = labels(&menu);
-    // the three switches, then GUN MOVE TOLERENCE (I8)
-    assert_eq!(labels.len(), 4);
-    assert_eq!(labels[3], "GUN MOVE TOLERENCE");
-    assert_eq!(labels[1], "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY");
-    assert!(!switch_state(&menu, 0) && !switch_state(&menu, 1) && switch_state(&menu, 2));
+    // the four switches (Degauss's X/Y swap after the confirm button's),
+    // then GUN MOVE TOLERENCE (I8)
+    assert_eq!(labels.len(), 5);
+    assert_eq!(labels[4], "GUN MOVE TOLERENCE");
+    assert_eq!(labels[2], "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY");
+    assert!(
+        !switch_state(&menu, 0)
+            && !switch_state(&menu, 1)
+            && !switch_state(&menu, 2)
+            && switch_state(&menu, 3)
+    );
     // switching the confirm button reloads the views
     go_to_row(&env, 0);
     env.press(KEY_A);
@@ -288,6 +294,31 @@ fn other_settings_control_rows() {
     assert!(settings::get_bool("InvertButtons"));
     assert!(flags.reload_all.get());
     settings::set_bool("InvertButtons", false);
+}
+
+/// Degauss's SWITCH X & Y BUTTONS: off by default, next to the confirm
+/// button's switch; saved, and the views reloaded (their help prompts).
+#[test]
+fn the_x_y_swap_row_follows_the_confirm_swap() {
+    let env = Env::new();
+    let flags: crate::app::guis::menu_stubs::MenuFlagsRef = Rc::new(MenuFlags::default());
+    let mut s = GuiSettings::new("OTHER SETTINGS");
+    menu_stubs::input_options_rows(&mut s, &flags);
+    let menu = s.menu().clone();
+    window::push_gui(gui_component::make(s));
+    assert!(!settings::get_bool(
+        crate::core::input_config::INVERT_XY_BUTTONS
+    ));
+    assert!(!switch_state(&menu, 1));
+    go_to_row(&env, 1);
+    env.press(KEY_A);
+    env.press(KEY_B);
+    assert!(settings::get_bool(
+        crate::core::input_config::INVERT_XY_BUTTONS
+    ));
+    assert!(!settings::get_bool("InvertButtons"));
+    assert!(flags.reload_all.get());
+    settings::set_bool(crate::core::input_config::INVERT_XY_BUTTONS, false);
 }
 
 /// NAVIGATE THE MENUS WITH A LIGHT GUN: shown while a gun is plugged,

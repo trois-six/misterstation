@@ -55,9 +55,10 @@ pub struct HelpComponent {
     /// Batocera's `mHotItem` (I8): the prompt under the mouse, -1 for none.
     hot_item: i32,
     /// What the grid was last laid out from by [`show`](Self::show) (the
-    /// `ShowHelpPrompts` setting, the language and its direction), `None`
+    /// `ShowHelpPrompts` setting, the language and its direction, the X/Y
+    /// swap), `None`
     /// once anything else changed it.
-    shown: Option<(bool, Option<&'static str>, bool)>,
+    shown: Option<(bool, Option<&'static str>, bool, bool)>,
 }
 
 impl Default for HelpComponent {
@@ -94,6 +95,7 @@ impl HelpComponent {
             settings::get_bool("ShowHelpPrompts"),
             locale::current_language(),
             locale::is_rtl(),
+            settings::get_bool(crate::core::input_config::INVERT_XY_BUTTONS),
         );
         if self.shown == Some(key) && self.prompts == prompts && self.style.same(style) {
             return;
@@ -166,7 +168,10 @@ impl HelpComponent {
         for (button, action) in &prompts {
             let icon = gui_component::make(ImageComponent::new());
             {
-                let texture = self.get_icon_texture(button);
+                // Degauss's X/Y swap: the X and Y prompts show the button
+                // that now answers them
+                let texture =
+                    self.get_icon_texture(crate::core::input_config::help_icon_name(button));
                 let mut icon = icon.borrow_mut();
                 // Batocera's help icons are linear textures (filtered with
                 // its rendering only)

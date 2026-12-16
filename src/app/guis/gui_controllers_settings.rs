@@ -954,7 +954,8 @@ fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
 #[cfg(not(any(feature = "mister-system", test)))]
 fn add_main_mappings(_s: &mut GuiSettings, _main: MainMappings) {}
 
-/// OTHER SETTINGS, user interface: Batocera's control rows (I1, M24, the
+/// OTHER SETTINGS, user interface: Batocera's control rows (I1, Degauss's
+/// X/Y swap, M24, the
 /// right stick volume, GUN MOVE TOLERENCE: how far a light gun moves
 /// before it moves the mouse pointer, I8).
 pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::MenuFlagsRef) {
@@ -963,6 +964,15 @@ pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::Me
         tr("SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"),
         tr("Switches the South and East buttons' functionality"),
         crate::core::input_config::INVERT_BUTTONS,
+        true,
+        Some(Rc::new(move || f.reload_all.set(true))),
+    );
+    // Degauss: X and Y swapped, next to A and B
+    let f = flags.clone();
+    s.add_switch(
+        tr("SWITCH X & Y BUTTONS IN MISTERSTATION"),
+        tr("Switches the North and West buttons' functionality"),
+        crate::core::input_config::INVERT_XY_BUTTONS,
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );

@@ -814,8 +814,8 @@ pub trait SimpleGameListView: IGameListView {
         }
 
         if config.is_mapped_to(crate::core::input_config::button_ok(), input)
-            || config.is_mapped_to("x", input)
-            || config.is_mapped_to("y", input)
+            || config.is_mapped_to(crate::core::input_config::button_x(), input)
+            || config.is_mapped_to(crate::core::input_config::button_y(), input)
             || config.is_mapped_to("select", input)
         {
             if input.value != 0 {

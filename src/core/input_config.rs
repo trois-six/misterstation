@@ -175,6 +175,52 @@ fn confirm_is_south() -> bool {
     super::installation::is_batocera() != super::settings::get_bool(INVERT_BUTTONS)
 }
 
+/// The setting swapping the X and Y actions (not Batocera's: Degauss's
+/// "Swap X and Y", next to its "Swap A and B"; off by default).
+pub const INVERT_XY_BUTTONS: &str = "InvertXYButtons";
+
+/// The input name answering the X action (the north or west button every
+/// screen checks for `"x"`): `"x"`, or `"y"` with [`INVERT_XY_BUTTONS`].
+/// Like [`button_ok`], read on each call.
+#[must_use]
+pub fn button_x() -> &'static str {
+    if super::settings::get_bool(INVERT_XY_BUTTONS) {
+        "y"
+    } else {
+        "x"
+    }
+}
+
+/// The input name answering the Y action: the other one of `"x"` / `"y"`
+/// (see [`button_x`]).
+#[must_use]
+pub fn button_y() -> &'static str {
+    if super::settings::get_bool(INVERT_XY_BUTTONS) {
+        "x"
+    } else {
+        "y"
+    }
+}
+
+/// The button whose icon the help bar shows for the prompt `name`: the
+/// prompts name the X and Y actions (`"x"`, `"y"`), which
+/// [`INVERT_XY_BUTTONS`] moves to the other button; every other name is
+/// its own icon. (The confirm and cancel prompts already name the button,
+/// [`button_ok`].)
+#[must_use]
+pub fn help_icon_name(name: &str) -> &str {
+    match name {
+        "x" | "y" if super::settings::get_bool(INVERT_XY_BUTTONS) => {
+            if name == "x" {
+                "y"
+            } else {
+                "x"
+            }
+        }
+        _ => name,
+    }
+}
+
 /// Batocera's input names (`GuiInputConfig`'s list) that differ from
 /// ES's: Batocera's name, ES's name, and ES's name of the reversed axis
 /// for the sticks Batocera names by one direction. Batocera's shoulders,
@@ -830,6 +876,42 @@ mod tests {
         assert_eq!((button_ok(), button_back()), ("b", "a"));
         crate::core::settings::set_bool(INVERT_BUTTONS, false);
         assert_eq!((button_ok(), button_back()), ("a", "b"));
+    }
+
+    #[test]
+    fn x_and_y_follow_invert_xy_buttons() {
+        let _lock = crate::core::test_lock::lock();
+        // off by default: the names are the buttons
+        assert_eq!((button_x(), button_y()), ("x", "y"));
+        assert_eq!(
+            (
+                help_icon_name("x"),
+                help_icon_name("y"),
+                help_icon_name("a")
+            ),
+            ("x", "y", "a")
+        );
+        crate::core::settings::set_bool(INVERT_XY_BUTTONS, true);
+        assert_eq!((button_x(), button_y()), ("y", "x"));
+        // the help bar shows the button answering each action; A and B
+        // are left to InvertButtons
+        assert_eq!(
+            (
+                help_icon_name("x"),
+                help_icon_name("y"),
+                help_icon_name("b")
+            ),
+            ("y", "x", "b")
+        );
+        assert_eq!((button_ok(), button_back()), ("a", "b"));
+        // a press of the physical Y button is the X action
+        let cfg = InputConfig::new(0, "Pad", "guid");
+        cfg.map_input("x", Input::new(0, InputType::Button, 2, 1, true));
+        cfg.map_input("y", Input::new(0, InputType::Button, 3, 1, true));
+        assert!(cfg.is_mapped_to(button_x(), joy(InputType::Button, 3, 1)));
+        assert!(cfg.is_mapped_to(button_y(), joy(InputType::Button, 2, 1)));
+        crate::core::settings::set_bool(INVERT_XY_BUTTONS, false);
+        assert!(cfg.is_mapped_to(button_x(), joy(InputType::Button, 2, 1)));
     }
 
     #[test]

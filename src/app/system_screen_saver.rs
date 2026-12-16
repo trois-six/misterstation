@@ -1003,7 +1003,8 @@ impl ScreenSaver for SystemScreenSaver {
             let is_next_input =
                 config.is_mapped_like("right", input) || config.is_mapped_to("select", input);
             let is_previous_input = config.is_mapped_like("left", input);
-            let is_favorite_input = config.is_mapped_like("y", input);
+            let is_favorite_input =
+                config.is_mapped_like(crate::core::input_config::button_y(), input);
             let is_start_input = config.is_mapped_to("start", input);
             let is_select_game_input =
                 config.is_mapped_to(crate::core::input_config::button_ok(), input);

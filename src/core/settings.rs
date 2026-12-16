@@ -207,6 +207,8 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("INPUT P8PATH", S("")),
         ("IndexDirectoryDepth", I(0)), // 0 = unlimited
         ("InvertButtons", B(false)),
+        // Degauss: X and Y swapped (`input_config::INVERT_XY_BUTTONS`)
+        ("InvertXYButtons", B(false)),
         ("Language", S("en_US")),
         ("LastFileBrowserFolder", S("")),
         ("LastSystem", S("")),

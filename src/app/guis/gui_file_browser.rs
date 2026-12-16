@@ -431,7 +431,7 @@ impl GuiComponent for GuiFileBrowser {
 
         let current_path = self.state.borrow().current_path.clone();
 
-        if config.is_mapped_to("y", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_y(), input) && input.value != 0 {
             if !is_root(&current_path) {
                 navigate_to(&self.menu, &self.state, &parent_of(&current_path));
             }
@@ -474,7 +474,10 @@ impl GuiComponent for GuiFileBrowser {
             return true;
         }
 
-        if config.is_mapped_to("x", input) && input.value != 0 && has_callback {
+        if config.is_mapped_to(crate::core::input_config::button_x(), input)
+            && input.value != 0
+            && has_callback
+        {
             on_ok(&self.state, "");
             return true;
         }

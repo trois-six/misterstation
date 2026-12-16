@@ -539,7 +539,7 @@ impl GuiComponent for GuiBatoceraStore {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if config.is_mapped_to("y", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_y(), input) && input.value != 0 {
             show_search(&Rc::downgrade(&self.store));
             return true;
         }

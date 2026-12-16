@@ -1026,7 +1026,10 @@ impl GuiComponent for GuiGameOptions {
             return true;
         }
 
-        if self.has_advanced_game_options && config.is_mapped_to("x", input) && input.value != 0 {
+        if self.has_advanced_game_options
+            && config.is_mapped_to(crate::core::input_config::button_x(), input)
+            && input.value != 0
+        {
             self.state.open_game_configuration();
             return true;
         }

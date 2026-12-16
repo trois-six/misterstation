@@ -35,7 +35,7 @@
 //! }
 //! ```
 
-use super::input_config::{Input, InputConfig, button_back, button_ok};
+use super::input_config::{Input, InputConfig, button_back, button_ok, button_x, button_y};
 
 /// The hold time, in milliseconds, that makes a press a long press.
 pub const HOLD_TIME: i32 = 500; // ms
@@ -52,7 +52,8 @@ impl MultiStateInput {
     /// Watches `button_name`: an input name (`"select"`, `"x"`...) or
     /// `"OK"` / `"BACK"` for the confirm / cancel buttons (Batocera's
     /// `BUTTON_OK` / `BUTTON_BACK`, which follow `InvertButtons`: see
-    /// [`button_ok`]).
+    /// [`button_ok`]). `"x"` and `"y"` are the X and Y actions, which
+    /// follow `InvertXYButtons` ([`button_x`]).
     pub fn new(button_name: &str) -> Self {
         Self {
             button_name: button_name.to_owned(),
@@ -69,6 +70,9 @@ impl MultiStateInput {
         let button_name = match self.button_name.as_str() {
             "OK" => button_ok(),
             "BACK" => button_back(),
+            // the X and Y actions follow `InvertXYButtons`
+            "x" => button_x(),
+            "y" => button_y(),
             name => name,
         };
 
@@ -151,6 +155,8 @@ mod tests {
 
     #[test]
     fn a_quick_release_is_a_short_press() {
+        // ("x" follows InvertXYButtons)
+        let _lock = crate::core::test_lock::lock();
         let cfg = keyboard();
         let mut x = MultiStateInput::new("x");
         assert_eq!(x.button_name(), "x");
@@ -170,6 +176,7 @@ mod tests {
 
     #[test]
     fn a_hold_is_one_long_press_and_no_short_press() {
+        let _lock = crate::core::test_lock::lock();
         let cfg = keyboard();
         let mut x = MultiStateInput::new("x");
 
@@ -193,6 +200,7 @@ mod tests {
 
     #[test]
     fn another_input_disarms_the_button() {
+        let _lock = crate::core::test_lock::lock();
         let cfg = keyboard();
         let mut x = MultiStateInput::new("x");
 

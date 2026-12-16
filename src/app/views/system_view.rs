@@ -2946,7 +2946,7 @@ impl GuiComponent for SystemView {
                 window::defer(move || view_controller::get().go_to_game_list(&selected));
                 return true;
             }
-            if config.is_mapped_to("x", input) {
+            if config.is_mapped_to(crate::core::input_config::button_x(), input) {
                 // Batocera installation: X opens the netplay lobby when
                 // netplay is on
                 if netplay::is_available() {
