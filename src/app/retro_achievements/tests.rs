@@ -562,13 +562,13 @@ fn indexing_errors_and_nothing_to_index() {
 
 #[test]
 fn mister_unlocking_is_display_only_until_detected() {
-    set_mister_unlock_for_test(None);
+    set_mister_unlock_for_test(MisterDetection::NotYet);
     assert_eq!(mister_unlock_support(), None);
     assert!(!mister_unlock_detected());
-    set_mister_unlock_for_test(Some(None));
+    set_mister_unlock_for_test(MisterDetection::Done(None));
     assert_eq!(mister_unlock_support(), None);
     assert!(mister_unlock_detected());
-    set_mister_unlock_for_test(None);
+    set_mister_unlock_for_test(MisterDetection::NotYet);
 }
 
 /// rcheevos' marker, wherever it is in the binary (across two 64 KB

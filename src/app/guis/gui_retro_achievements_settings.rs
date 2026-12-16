@@ -73,7 +73,8 @@ pub fn open() {
         window::push_gui(gui_component::make(GuiLoading::new(
             tr("PLEASE WAIT"),
             |_| {
-                ra::detect_mister_unlock();
+                // the screen reads the cached answer
+                let _ = ra::detect_mister_unlock();
             },
             Some(Box::new(|()| {
                 window::push_gui(gui_component::make(build()));

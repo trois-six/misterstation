@@ -91,7 +91,7 @@ fn mister_with_unlocking_edits_main_mister_s_configuration() {
     std::fs::write(&cfg, written).unwrap();
     test_mister::set(Some(true));
     // detected: not again when the menu opens
-    ra::set_mister_unlock_for_test(Some(Some(ra::MisterUnlock {
+    ra::set_mister_unlock_for_test(ra::MisterDetection::Done(Some(ra::MisterUnlock {
         config_path: cfg.to_str().unwrap().to_owned(),
     })));
     assert!(!ra::is_enabled());
@@ -151,9 +151,9 @@ fn mister_with_unlocking_edits_main_mister_s_configuration() {
     );
 
     // without such a Main_MiSTer: display only
-    ra::set_mister_unlock_for_test(Some(None));
+    ra::set_mister_unlock_for_test(ra::MisterDetection::Done(None));
     assert_eq!(rows(&build()).len(), 7);
-    ra::set_mister_unlock_for_test(None);
+    ra::set_mister_unlock_for_test(ra::MisterDetection::NotYet);
     test_mister::set(None);
 }
 
@@ -167,7 +167,7 @@ fn mister_failed_login_keeps_main_mister_s_account() {
     let written = "username=hand\r\npassword=bad\r\n";
     std::fs::write(&cfg, written).unwrap();
     test_mister::set(Some(true));
-    ra::set_mister_unlock_for_test(Some(Some(ra::MisterUnlock {
+    ra::set_mister_unlock_for_test(ra::MisterDetection::Done(Some(ra::MisterUnlock {
         config_path: cfg.to_str().unwrap().to_owned(),
     })));
     window::push_gui(gui_component::make(build()));
@@ -177,7 +177,7 @@ fn mister_failed_login_keeps_main_mister_s_account() {
     assert!(!ra::is_enabled());
     assert_eq!(std::fs::read_to_string(&cfg).unwrap(), written);
     crate::app::guis::test_util::clear_stack();
-    ra::set_mister_unlock_for_test(None);
+    ra::set_mister_unlock_for_test(ra::MisterDetection::NotYet);
     test_mister::set(None);
 }
 

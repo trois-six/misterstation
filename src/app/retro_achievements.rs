@@ -781,13 +781,39 @@ pub struct MisterUnlock {
     pub config_path: String,
 }
 
-/// This session's detection (`None` until RETROACHIEVEMENTS SETTINGS
-/// opened in MiSTer mode, or since a change that may give another answer:
-/// [`reset_mister_unlock`]).
-static MISTER_SUPPORT: std::sync::Mutex<Option<Option<MisterUnlock>>> = std::sync::Mutex::new(None);
+/// This session's detection of a Main_MiSTer that unlocks achievements.
+#[derive(Clone, Debug, Default)]
+pub enum MisterDetection {
+    /// Not looked for yet: RETROACHIEVEMENTS SETTINGS not opened in
+    /// MiSTer mode, or a change since that may give another answer
+    /// ([`reset_mister_unlock`]).
+    #[default]
+    NotYet,
+    /// Looked for: the Main found, if any.
+    Done(Option<MisterUnlock>),
+}
+
+impl MisterDetection {
+    /// The Main found (`None` before the detection or without one).
+    fn found(&self) -> Option<MisterUnlock> {
+        match self {
+            Self::NotYet => None,
+            Self::Done(found) => found.clone(),
+        }
+    }
+
+    /// Whether the detection was made.
+    fn is_done(&self) -> bool {
+        matches!(self, Self::Done(_))
+    }
+}
+
+/// This session's detection.
+static MISTER_SUPPORT: std::sync::Mutex<MisterDetection> =
+    std::sync::Mutex::new(MisterDetection::NotYet);
 
 /// [`MISTER_SUPPORT`], locked.
-fn mister_support() -> std::sync::MutexGuard<'static, Option<Option<MisterUnlock>>> {
+fn mister_support() -> std::sync::MutexGuard<'static, MisterDetection> {
     MISTER_SUPPORT
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -798,21 +824,22 @@ fn mister_support() -> std::sync::MutexGuard<'static, Option<Option<MisterUnlock
 /// RetroAchievements Main, or a change of `MiSTer.ini`'s `main=` lines).
 pub fn reset_mister_unlock() {
     #[cfg(test)]
-    TEST_MISTER_SUPPORT.with(|s| *s.borrow_mut() = None);
+    TEST_MISTER_SUPPORT.with(|s| *s.borrow_mut() = MisterDetection::NotYet);
     #[cfg(not(test))]
     {
-        *mister_support() = None;
+        *mister_support() = MisterDetection::NotYet;
     }
 }
 
 #[cfg(test)]
 thread_local! {
-    static TEST_MISTER_SUPPORT: RefCell<Option<Option<MisterUnlock>>> = const { RefCell::new(None) };
+    static TEST_MISTER_SUPPORT: RefCell<MisterDetection> =
+        const { RefCell::new(MisterDetection::NotYet) };
 }
 
-/// Tests: what the detection found (`None`: not detected yet).
+/// Tests: what the detection found.
 #[cfg(test)]
-pub fn set_mister_unlock_for_test(support: Option<Option<MisterUnlock>>) {
+pub fn set_mister_unlock_for_test(support: MisterDetection) {
     TEST_MISTER_SUPPORT.with(|s| *s.borrow_mut() = support);
 }
 
@@ -824,11 +851,11 @@ pub fn set_mister_unlock_for_test(support: Option<Option<MisterUnlock>>) {
 pub fn mister_unlock_support() -> Option<MisterUnlock> {
     #[cfg(test)]
     {
-        TEST_MISTER_SUPPORT.with(|s| s.borrow().clone().flatten())
+        TEST_MISTER_SUPPORT.with(|s| s.borrow().found())
     }
     #[cfg(not(test))]
     {
-        mister_support().clone().flatten()
+        mister_support().found()
     }
 }
 
@@ -836,11 +863,11 @@ pub fn mister_unlock_support() -> Option<MisterUnlock> {
 pub fn mister_unlock_detected() -> bool {
     #[cfg(test)]
     {
-        TEST_MISTER_SUPPORT.with(|s| s.borrow().is_some())
+        TEST_MISTER_SUPPORT.with(|s| s.borrow().is_done())
     }
     #[cfg(not(test))]
     {
-        mister_support().is_some()
+        mister_support().is_done()
     }
 }
 
@@ -853,8 +880,9 @@ pub fn mister_unlock_detected() -> bool {
 /// the cores launched as `RA_<core>`: the menu itself runs the official
 /// Main then. Reads the binaries in 64 KB chunks: to be called off the UI
 /// thread (RETROACHIEVEMENTS SETTINGS does it behind its busy popup).
+#[must_use]
 pub fn detect_mister_unlock() -> Option<MisterUnlock> {
-    if let Some(found) = mister_support().clone() {
+    if let MisterDetection::Done(found) = mister_support().clone() {
         return found;
     }
     let started = std::time::Instant::now();
@@ -875,7 +903,7 @@ pub fn detect_mister_unlock() -> Option<MisterUnlock> {
     let support = found.map(|_| MisterUnlock {
         config_path: MISTER_CONFIG.to_owned(),
     });
-    *mister_support() = Some(support.clone());
+    *mister_support() = MisterDetection::Done(support.clone());
     support
 }
 
@@ -888,6 +916,7 @@ const MISTER_ROOT: &str = "/media/fat";
 /// Main restarts into it when a core of that section loads; a relative
 /// name is under Main's root, Main's `getFullPath`), without duplicates
 /// or missing files.
+#[must_use]
 pub fn mister_main_candidates(
     proc: &std::path::Path,
     root: &std::path::Path,
