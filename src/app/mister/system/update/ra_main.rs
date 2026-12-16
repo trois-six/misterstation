@@ -19,20 +19,22 @@
 //!
 //! Every file is pinned (size and MD5), the release's and the cores' of
 //! 2026-12-16, and checked before anything is replaced; each lands through a
-//! temporary name and a rename. From the network ([`Source::Network`], the
-//! GitHub releases, only when asked), or from an offline update folder on
-//! the SD card or a drive ([`Source::Folder`]): its `mirror/` (the files by
+//! temporary name and a rename. From the network (the GitHub releases,
+//! [`fetch::NetFetcher`], only when asked), or from an offline update
+//! folder on the SD card or a drive ([`FolderFetcher`]): its `mirror/` (the files by
 //! URL, as `prepare_offline_update.py --retroachievements` fills it) or a
 //! `retroachievements/` folder holding the files under their release names
 //! (`Main_Mister-v1.18.0.zip`, `NES.rbf`...), copied by hand. A file
 //! missing or different fails before anything is installed.
 //!
 //! Rollback: the `MiSTer_RA` an install replaces is kept as
-//! `MiSTer_RA.previous`, and the `[RA_*]` `main=` value it found in the
-//! state file (`misterstation/retroachievements-main.txt`); ROLL BACK puts
-//! that Main back, or, after a first install, removes `MiSTer_RA` and the
-//! `MiSTer.ini` line. The cores stay (the database's own cores, which a
-//! rollback of the Main does not need).
+//! `MiSTer_RA.previous`; the state file
+//! (`misterstation/retroachievements-main.txt`) records, at the first
+//! install, whether a `MiSTer_RA` was there and the `[RA_*]` `main=` value
+//! found. ROLL BACK puts that Main back (or removes `MiSTer_RA` when there
+//! was none: one identical to the release, Update_All's, stays) and the
+//! `MiSTer.ini` line as it was. The cores stay (the database's own cores,
+//! which a rollback of the Main does not need).
 //!
 //! Cost: nothing until the screen opens (its status: four `stat`s and a
 //! small read). An install reads about 62 MB (a 1 MB zip in memory, the
@@ -208,15 +210,6 @@ pub static CORES: [Core; 15] = [
     ),
 ];
 
-/// Where the files come from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Source {
-    /// The releases on GitHub.
-    Network,
-    /// An offline update folder (`misterstation-offline-update`).
-    Folder(PathBuf),
-}
-
 /// What is installed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Status {
@@ -239,6 +232,8 @@ struct State {
     version: String,
     /// The `[RA_*]` `main=` value before the first install (`""`: none).
     previous_ini_main: String,
+    /// A `MiSTer_RA` was there before the first install.
+    had_main: bool,
 }
 
 impl State {
@@ -248,6 +243,7 @@ impl State {
             match line.split_once('=') {
                 Some(("version", v)) => v.trim().clone_into(&mut s.version),
                 Some(("previous_ini_main", v)) => v.trim().clone_into(&mut s.previous_ini_main),
+                Some(("had_main", v)) => s.had_main = v.trim() == "1",
                 _ => {}
             }
         }
@@ -257,8 +253,10 @@ impl State {
     fn text(&self) -> String {
         format!(
             "# MiSTerStation's install of odelot's RetroAchievements Main_MiSTer\n\
-             version={}\nprevious_ini_main={}\n",
-            self.version, self.previous_ini_main
+             version={}\nprevious_ini_main={}\nhad_main={}\n",
+            self.version,
+            self.previous_ini_main,
+            u8::from(self.had_main)
         )
     }
 }
@@ -491,7 +489,8 @@ pub fn install(
     for (tmp, dest) in &staged {
         std::fs::rename(tmp, dest).map_err(|e| write_error(dest, &e))?;
     }
-    let previous_kept = main.is_file() && !holds(&main, pins.main_size, pins.main_md5);
+    let had_main = main.is_file();
+    let previous_kept = had_main && !holds(&main, pins.main_size, pins.main_md5);
     if previous_kept {
         std::fs::rename(&main, fat.join(PREVIOUS_FILE)).map_err(|e| write_error(&main, &e))?;
     }
@@ -530,11 +529,8 @@ pub fn install(
         },
         None => State {
             version: MAIN_TAG.to_owned(),
-            previous_ini_main: if found.eq_ignore_ascii_case(MAIN_FILE) {
-                String::new()
-            } else {
-                found
-            },
+            previous_ini_main: found,
+            had_main,
         },
     };
     ini.doc
@@ -576,24 +572,24 @@ pub fn rollback(fat: &Path) -> Result<(), String> {
     let previous = fat.join(PREVIOUS_FILE);
     let ini_path = fat.join("MiSTer.ini");
     let had_previous = previous.is_file();
-    // MiSTer.ini first: its selection back to what the first install found
-    // (another Main's), or without the line when there was no Main before
-    if ini_path.exists() && (!state.previous_ini_main.is_empty() || !had_previous) {
+    // MiSTer.ini first: its selection as the first install found it
+    let before = state.previous_ini_main.as_str();
+    if ini_path.exists() && !before.eq_ignore_ascii_case(MAIN_FILE) {
         let mut ini = IniFile::open(&ini_path).map_err(|e| e.to_string())?;
-        if state.previous_ini_main.is_empty() {
+        if before.is_empty() {
             ini.doc
                 .remove_value(INI_SECTION, "main", MAIN_FILE)
                 .map_err(|e| e.to_string())?;
         } else {
             ini.doc
-                .set(INI_SECTION, "main", &state.previous_ini_main)
+                .set(INI_SECTION, "main", before)
                 .map_err(|e| e.to_string())?;
         }
         ini.save().map_err(|e| e.to_string())?;
     }
     if had_previous {
         std::fs::rename(&previous, &main).map_err(|e| format!("{}: {e}", main.display()))?;
-    } else {
+    } else if !state.had_main {
         match std::fs::remove_file(&main) {
             Ok(()) => {}
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
@@ -604,6 +600,8 @@ pub fn rollback(fat: &Path) -> Result<(), String> {
         "RetroAchievements Main rolled back ({})",
         if had_previous {
             "previous Main put back"
+        } else if state.had_main {
+            "the Main found kept"
         } else {
             "removed"
         }

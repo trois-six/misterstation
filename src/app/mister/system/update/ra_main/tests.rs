@@ -206,6 +206,33 @@ fn another_main_is_kept_and_put_back() {
     assert_eq!(read(&fat.join("MiSTer.ini")), ini);
 }
 
+/// Update_All's database installed the same Main and line: a rollback
+/// leaves them.
+#[test]
+fn update_all_s_identical_install_survives_a_rollback() {
+    let t = tempfile::tempdir().unwrap();
+    let fat = t.path().join("fat");
+    let folder = t.path().join("offline");
+    std::fs::create_dir_all(&fat).unwrap();
+    let pins = release(&folder);
+    write_executable(&fat.join(MAIN_FILE), MAIN).unwrap();
+    let ini = "[MiSTer]\n\n[RA_*]\nmain=MiSTer_RA\n";
+    std::fs::write(fat.join("MiSTer.ini"), ini).unwrap();
+    let cancel = AtomicBool::new(false);
+    let done = install(
+        &fat,
+        &FolderFetcher::new(&folder),
+        &pins,
+        &cancel,
+        &mut |_| {},
+    )
+    .unwrap();
+    assert!(!done.previous_kept && !done.ini_changed);
+    rollback(&fat).unwrap();
+    assert_eq!(std::fs::read(fat.join(MAIN_FILE)).unwrap(), MAIN);
+    assert_eq!(read(&fat.join("MiSTer.ini")), ini);
+}
+
 #[test]
 fn a_missing_or_different_file_installs_nothing() {
     let t = tempfile::tempdir().unwrap();
