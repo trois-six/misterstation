@@ -1586,8 +1586,39 @@ impl FileData {
         mister::launcher::GameChoice {
             core: self.get_core(true),
             options: custom_features::mister_options(&self.source().get_system_name(), &self.path),
+            core_variant: self.get_core_variant(true),
+            retroachievements_first: settings::get_string(
+                mister::core_variants::PREFERENCE_SETTING,
+            ) == mister::core_variants::PREFER_RETROACHIEVEMENTS,
             ..Default::default()
         }
+    }
+
+    /// The build of the core chosen for the game in MiSTer mode
+    /// (`<system>["<file>"].corevariant`, `mister::core_variants`), else,
+    /// with `resolve_system`, its system's (`<system>.corevariant`); `""`
+    /// for AUTO.
+    pub fn get_core_variant(&self, resolve_system: bool) -> String {
+        let key = mister::core_variants::CHOICE_KEY;
+        let own = system_conf::get(&format!("{}.{key}", self.get_configuration_name()));
+        if !own.is_empty() && own != "auto" {
+            return own;
+        }
+        if !resolve_system {
+            return String::new();
+        }
+        let system = system_conf::get(&format!("{}.{key}", self.source().get_system_name()));
+        if system == "auto" {
+            String::new()
+        } else {
+            system
+        }
+    }
+
+    /// Sets the game's core build (`""` or `auto` removes the choice).
+    pub fn set_core_variant(&self, value: &str) {
+        let key = mister::core_variants::CHOICE_KEY;
+        system_conf::set(&format!("{}.{key}", self.get_configuration_name()), value);
     }
 
     /// [`Self::mister_choice`] for a launch now: a light gun game
