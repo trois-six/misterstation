@@ -233,7 +233,11 @@ fn read_index(path: &str) -> Option<Vec<u8>> {
     use std::io::Read;
 
     let mut file = std::fs::File::open(path).ok()?;
-    let len = file.metadata().ok().filter(|m| m.is_file())?.len();
+    let len = file
+        .metadata()
+        .ok()
+        .filter(std::fs::Metadata::is_file)?
+        .len();
     if len > MAX_FILE_SIZE {
         return None;
     }
@@ -892,7 +896,7 @@ pub fn ui_idle(unchanged: bool) {
         return;
     }
     let frames = if unchanged {
-        IDLE_FRAMES.with(|f| f.get()) + 1
+        IDLE_FRAMES.with(Cell::get) + 1
     } else {
         0
     };
