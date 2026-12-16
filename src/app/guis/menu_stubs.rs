@@ -350,6 +350,16 @@ pub fn mister_network() -> Option<MenuAction> {
     None
 }
 
+/// RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH RETROACHIEVEMENTS (odelot's
+/// Main and cores, installed only when asked).
+pub fn mister_retroachievements_main() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::retro_achievements_main::open);
+    }
+    None
+}
+
 /// SYSTEM SETTINGS > BLUETOOTH (pairing, devices).
 pub fn mister_bluetooth() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]

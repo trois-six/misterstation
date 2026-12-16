@@ -174,6 +174,20 @@ pub fn build() -> GuiSettings {
         s.add_switch(tr(label), tr(description), key, false, None);
     }
 
+    // MiSTer: odelot's Main_MiSTer that earns achievements, installed on
+    // request (`update::ra_main`)
+    if is_mister()
+        && let Some(open) = super::menu_stubs::mister_retroachievements_main()
+    {
+        s.add_entry(
+            tr("MAIN_MISTER WITH RETROACHIEVEMENTS"),
+            true,
+            Some(Rc::new(open)),
+            false,
+            false,
+        );
+    }
+
     s.add_switch(
         tr("SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"),
         tr("View your RetroAchievement stats right from the main menu!"),

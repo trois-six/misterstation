@@ -1101,6 +1101,39 @@ msgstr "右スティックを上下に動かして、音量を上げ下げしま
 msgid "GUN MOVE TOLERENCE"
 msgstr "ガンコン移動公差(許容誤差範囲)"
 
+msgid "CORE PREFERENCE"
+msgstr "コアの優先"
+
+msgid "The core build AUTO launches when both are installed"
+msgstr "両方がインストールされているときに自動が起動するコアのビルド"
+
+msgid "STANDARD FIRST"
+msgstr "標準を優先"
+
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr "RETROACHIEVEMENTSを優先"
+
+msgid "STANDARD"
+msgstr "標準"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "RetroAchievements 表示"
+
+msgid "UNSTABLE"
+msgstr "不安定版"
+
+msgid "DUAL SDRAM"
+msgstr "デュアルSDRAM"
+
+msgid "DUAL SDRAM UNSTABLE"
+msgstr "デュアルSDRAM不安定版"
+
+msgid "NOT INSTALLED"
+msgstr "未インストール"
+
+msgid "CORE VERSION"
+msgstr "コアのバージョン"
+
 msgid "EMULATOR SETTINGS"
 msgstr "エミュレーター設定"
 
@@ -1848,9 +1881,6 @@ msgstr "キー割り当てが重複しています"
 msgid "MAIN MENU"
 msgstr "メインメニュー"
 
-msgid "RETROACHIEVEMENTS"
-msgstr "RetroAchievements 表示"
-
 msgid "SCRAPER"
 msgstr "スクレイプ"
 
@@ -2445,6 +2475,9 @@ msgstr "無し"
 
 msgid "UNLOCK SOUND"
 msgstr "ロック解除効果音"
+
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS対応MAIN_MISTER"
 
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "メインメニューにRETROACHIEVEMENTSエントリを表示"
@@ -5393,9 +5426,6 @@ msgstr ""
 "以前のネットワーク設定に戻せませんでした:\n"
 "{}"
 
-msgid "NOT INSTALLED"
-msgstr "未インストール"
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "インストール済"
@@ -5415,6 +5445,14 @@ msgstr "{}は{}に記載されており、DOWNLOADER.INIにはありません：
 
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "{}をDOWNLOADER.INIに追加しますか？ファイルは「更新 開始」でインストールされます。"
+
+msgid "MISTER.INI ALSO GETS {}."
+msgstr "MISTER.INIにも{}が追加されます。"
+
+msgid ""
+"RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+msgstr ""
+"RETROACHIEVEMENTS: アップデートでコアがインストールされたら、RETROACHIEVEMENT 設定でアカウントを入力してください。/MEDIA/FAT/RETROACHIEVEMENTS.CFGに書き込まれます。"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
@@ -5439,6 +5477,78 @@ msgstr "{}はドロップインファイルにも記載されています：DOWN
 msgid ""
 "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
 msgstr "DOWNLOADER.INIに他のデータベースがありません：DOWNLOADERは再びDISTRIBUTION_MISTERを使用します。"
+
+msgid "INSTALLED ({})"
+msgstr "インストール済み ({})"
+
+msgid ""
+"ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr "ODELOTの実験的なMAIN_MISTER、公式版の横にMISTER_RAとして"
+
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr "RETROACHIEVEMENTSコアが起動するMAIN"
+
+msgid "INSTALL FROM THE INTERNET"
+msgstr "インターネットからインストール"
+
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr "リリース{}と15個のコア (約62 MB)"
+
+msgid "INSTALL FROM {}"
+msgstr "{}からインストール"
+
+msgid "NO OFFLINE FILES FOUND"
+msgstr "オフラインファイルが見つかりません"
+
+msgid ""
+"COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr ""
+"MAIN_MISTER-V1.18.0.ZIPとコアの.RBFファイルを、SDカードまたはUSBドライブのMISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTSにコピーしてください"
+
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr "以前のMISTER_RAに戻しますか?"
+
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr "MISTER_RAとMISTER.INIのその行を削除しますか? コアは残ります。"
+
+msgid "ROLL BACK"
+msgstr "元に戻す"
+
+msgid "DONE"
+msgstr "完了"
+
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+"元に戻せませんでした:\n"
+"{}"
+
+msgid ""
+"INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr ""
+"ODELOTの実験的なRETROACHIEVEMENTS対応MAIN_MISTERとそのコアをインストールしますか? MISTER.INIに[RA_*] MAIN=MISTER_RAが追加され、以前のMISTER_RAは元に戻すために保存されます。"
+
+msgid "INSTALLING..."
+msgstr "インストール中..."
+
+msgid ""
+"RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr ""
+"RETROACHIEVEMENTS対応MAIN_MISTERをインストールしました。RETROACHIEVEMENT 設定でアカウントを入力し、エミュレーター設定でRETROACHIEVEMENTSのコアバージョン (またはRETROACHIEVEMENTSを優先) を選んでください。"
+
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+"インストールに失敗しました:\n"
+"{}"
+
+msgid "NO NETWORK"
+msgstr "ネットワークがありません"
+
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
+msgstr "時計が設定されていません: 証明書を確認できません"
 
 msgid "THE DEFAULT PASSWORD"
 msgstr "初期パスワード"

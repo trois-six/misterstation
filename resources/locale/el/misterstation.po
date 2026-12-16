@@ -756,6 +756,9 @@ msgstr "ΕΝΑΛΛΑΓΗ ΚΟΥΜΠΙΩΝ ΑΠΟΔΟΧΗΣ ΚΑΙ ΑΚΥΡΩΣΗ
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "ΕΛΕΓΧΟΣ MISTERSTATION ΜΟΝΟ ΜΕ ΤΟ ΠΡΩΤΟ ΧΕΙΡΙΣΤΗΡΙΟ"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS"
+
 msgid "EMULATOR SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΕΞΟΜΟΙΩΤΗ"
 
@@ -1270,9 +1273,6 @@ msgstr "ΣΤΙΓΜΙΟΤΥΠΟ"
 
 msgid "MAIN MENU"
 msgstr "ΚΕΝΤΡΙΚΟ ΜΕΝΟΥ"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROACHIEVEMENTS"
 
 msgid "SCRAPER"
 msgstr "SCRAPER"

@@ -976,6 +976,9 @@ msgstr "Mugitu eskuineko palanka gora/behera bolumena igo edo jaisteko."
 msgid "GUN MOVE TOLERENCE"
 msgstr "PISTOLAREN MUGITZE TOLERANTZIA"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIVEMENTS"
+
 msgid "EMULATOR SETTINGS"
 msgstr "EMULADORE EZARPENAK"
 
@@ -1640,9 +1643,6 @@ msgstr "TEKLA BI ALDIZ ESLEITUTA"
 
 msgid "MAIN MENU"
 msgstr "MENU NAGUSIA"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROACHIVEMENTS"
 
 msgid "SCRAPER"
 msgstr "DATU LORTZAILEA"

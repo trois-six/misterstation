@@ -52,6 +52,7 @@ pub mod linux;
 pub mod local;
 pub mod mister_ini;
 pub mod paths;
+pub mod ra_main;
 pub mod release;
 pub mod sinden_driver;
 pub mod space;

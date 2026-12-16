@@ -25,7 +25,11 @@ computer that has the network:
 * `--update-all`: Update_All's latest `update_all.pyz` (its SHA-256
   checked against the release's `.sha256`), copied to the folder: OPTIONAL
   DATABASES > LOAD THE LIST FROM A FILE reads the list of optional
-  databases from it.
+  databases from it;
+* `--retroachievements`: odelot's RetroAchievements Main_MiSTer (release
+  v1.18.0) and its 15 cores, each checked against the MD5 MiSTerStation
+  pins: RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH RETROACHIEVEMENTS
+  installs them from the folder.
 
 Each downloaded file goes to `mirror/<host>/<path of its URL>`, the place
 MiSTerStation looks for it; the databases are kept unchanged, so the
@@ -65,6 +69,43 @@ UPDATE_ALL_RELEASES_URL = (
     "https://api.github.com/repos/theypsilon/Update_All_MiSTer/releases/latest"
 )
 UPDATE_ALL_PYZ = "update_all.pyz"
+# odelot's RetroAchievements Main_MiSTer v1.18.0 and its cores, as
+# MiSTerStation pins them (src/app/mister/system/update/ra_main.rs):
+# (URL, size, MD5)
+RETROACHIEVEMENTS = [
+    ("https://github.com/odelot/Main_MiSTer/releases/download/v1.18.0/Main_Mister-v1.18.0.zip",
+     974291, "594c1b67cc2f307832fefe44a043534a"),
+    ("https://github.com/odelot/NES_MiSTer/releases/download/v1.6/NES.rbf",
+     3434956, "1fda35b272d0ac202c7645100902c792"),
+    ("https://github.com/odelot/SNES_MiSTer/releases/download/v1.3.0/SNES.rbf",
+     4452204, "ceb180061b08b359a139c4271c3a330c"),
+    ("https://github.com/odelot/Gameboy_MiSTer/releases/download/v1.2.0/Gameboy.rbf",
+     3823652, "23a71a717472f46623cb2ffab2639f1f"),
+    ("https://github.com/odelot/GBA_MiSTer/releases/download/v1.1.0/GBA.rbf",
+     4335224, "770bdce784930734918692f24f25f545"),
+    ("https://github.com/odelot/N64_MiSTer/releases/download/v1.0.0/N64.rbf",
+     3899588, "89b19fcba08a08e4ef40d3eaca14f566"),
+    ("https://github.com/odelot/PSX_MiSTer/releases/download/v1.1.0/PSX.rbf",
+     4462212, "667f0061c7a6333594f91bbcafb0acea"),
+    ("https://github.com/odelot/MegaDrive_MiSTer/releases/download/v1.2/MegaDrive.rbf",
+     4302860, "ba44684e4c23b38a69e9b423f248e022"),
+    ("https://github.com/odelot/MegaCD_MiSTer/releases/download/poc-v3/MegaCD.rbf",
+     4193572, "0dc82c2f2c84a28b7e7e0376a5232a5c"),
+    ("https://github.com/odelot/SMS_MiSTer/releases/download/v1.0/SMS.rbf",
+     4101024, "9640164f0295b36f20d06de7d2c7f7f7"),
+    ("https://github.com/odelot/Neogeo_MiSTer/releases/download/poc-v2/NeoGeo.rbf",
+     3910604, "9990633aa1f355f9e59ba2b21706bbff"),
+    ("https://github.com/odelot/TurboGrafx16_MiSTer/releases/download/poc-v2/TurboGrafx16.rbf",
+     4240560, "a4a4d20591d95a92c9a1745f18ab51e5"),
+    ("https://github.com/odelot/S32X_MiSTer/releases/download/poc-v2/S32X.rbf",
+     4241788, "e6e24fd9c6a557d2eeffd9ebdeaea0b2"),
+    ("https://github.com/odelot/Saturn_MiSTer/releases/download/poc-v2/Saturn.rbf",
+     4626828, "fffd9dbc4df7cd548a0445b441d026cb"),
+    ("https://github.com/odelot/Atari7800_MiSTer/releases/download/poc-v2/Atari7800.rbf",
+     3591972, "28e2df19bef5ec27ca8a1b54055ea320"),
+    ("https://github.com/odelot/VirtualBoy_MiSTer/releases/download/v1.0/VirtualBoy.rbf",
+     4404192, "ec9971f9713ede869510c8b1ad81f9ca"),
+]
 TIMEOUT = 60
 CHUNK = 64 * 1024
 
@@ -296,6 +337,11 @@ def add_sinden_driver(mirror):
     mirror.get(url, sha256=asset.get("sha256"))
 
 
+def add_retroachievements(mirror, jobs):
+    print("RetroAchievements Main_MiSTer and cores (odelot)")
+    run_jobs(mirror, [(url, md5, size, False) for url, size, md5 in RETROACHIEVEMENTS], jobs)
+
+
 def add_update_all(folder, mirror):
     """Update_All's latest update_all.pyz into `folder`, checked against
     its release's .sha256; a failure is recorded in `mirror.failed`."""
@@ -361,6 +407,9 @@ def main(argv=None):
                    help="add a MiSTerStation release (misterstation-*-mister.tar.gz)")
     p.add_argument("--update-all", action="store_true",
                    help="add Update_All's update_all.pyz (the list of optional databases)")
+    p.add_argument("--retroachievements", action="store_true",
+                   help="add odelot's RetroAchievements Main_MiSTer and its cores "
+                   "(RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH RETROACHIEVEMENTS)")
     p.add_argument("--jobs", type=int, default=4, help="parallel downloads (4)")
     args = p.parse_args(argv)
 
@@ -376,7 +425,8 @@ def main(argv=None):
         if not sep or not url:
             raise SystemExit(f"--db {item}: expected ID=URL")
         dbs.append((db_id.strip().lower(), url.strip()))
-    if not (args.ini or args.db or args.misterstation or args.sinden_driver or args.update_all):
+    if not (args.ini or args.db or args.misterstation or args.sinden_driver or args.update_all
+            or args.retroachievements):
         dbs.append((DISTRIBUTION_ID, DISTRIBUTION_URL))
     for db_id, url in dbs:
         if url.startswith("http"):
@@ -389,6 +439,8 @@ def main(argv=None):
         add_release(folder, args.misterstation)
     if args.update_all:
         add_update_all(folder, mirror)
+    if args.retroachievements:
+        add_retroachievements(mirror, args.jobs)
 
     print(f"{folder}: {mirror.fetched} files downloaded ({mirror.bytes // (1024 * 1024)} MB), "
           f"{mirror.kept} already there"

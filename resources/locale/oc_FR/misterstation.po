@@ -525,6 +525,9 @@ msgstr "AUTO"
 msgid "UNKNOWN"
 msgstr "Desconegudas"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS"
+
 msgid "EMULATOR SETTINGS"
 msgstr "PARAMÈTRES EMULATOR"
 
@@ -761,9 +764,6 @@ msgstr "CAPTURA D'ECRAN"
 
 msgid "MAIN MENU"
 msgstr "MENÚ PRINCIPAL"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROACHIEVEMENTS"
 
 msgid "SCRAPER"
 msgstr "SEGADOIRA d’INFO"

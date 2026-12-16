@@ -967,6 +967,9 @@ msgstr "Ovládať MiSTerStation iba prvým joystickom"
 msgid "GUN MOVE TOLERENCE"
 msgstr "Tolerancia pohybu zbrane"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "Retroachievements"
+
 msgid "EMULATOR SETTINGS"
 msgstr "Nastavenia emulátora"
 
@@ -1631,9 +1634,6 @@ msgstr "Klávesa priradená dvakrát"
 
 msgid "MAIN MENU"
 msgstr "Hlavná ponuka"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "Retroachievements"
 
 msgid "SCRAPER"
 msgstr "Vyhľadávač"

@@ -213,6 +213,9 @@ msgstr "KONTROLL INSTILLINGER"
 msgid "AUTO"
 msgstr "AUTO"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROUTMERKELSER"
+
 #. Batocera 43.1: Core
 msgid "CORE"
 msgstr "Kjerne"
@@ -342,9 +345,6 @@ msgstr "SPOL TILBAKE"
 
 msgid "MAIN MENU"
 msgstr "HOVED MENY"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROUTMERKELSER"
 
 msgid "SCRAPER"
 msgstr "INFODATABASE"

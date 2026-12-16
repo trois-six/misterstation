@@ -1101,6 +1101,39 @@ msgstr "오른쪽 스틱을 위/아래로 움직여 오디오 볼륨을 높이�
 msgid "GUN MOVE TOLERENCE"
 msgstr "건 움직임 허용 오차"
 
+msgid "CORE PREFERENCE"
+msgstr "코어 우선순위"
+
+msgid "The core build AUTO launches when both are installed"
+msgstr "둘 다 설치되어 있을 때 자동이 실행하는 코어 빌드"
+
+msgid "STANDARD FIRST"
+msgstr "표준 우선"
+
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr "RETROACHIEVEMENTS 우선"
+
+msgid "STANDARD"
+msgstr "표준"
+
+msgid "RETROACHIEVEMENTS"
+msgstr "레트로도전과제"
+
+msgid "UNSTABLE"
+msgstr "불안정판"
+
+msgid "DUAL SDRAM"
+msgstr "듀얼 SDRAM"
+
+msgid "DUAL SDRAM UNSTABLE"
+msgstr "듀얼 SDRAM 불안정판"
+
+msgid "NOT INSTALLED"
+msgstr "설치되지 않음"
+
+msgid "CORE VERSION"
+msgstr "코어 버전"
+
 msgid "EMULATOR SETTINGS"
 msgstr "에뮬레이터 설정"
 
@@ -1848,9 +1881,6 @@ msgstr "키가 두 번 할당됨"
 msgid "MAIN MENU"
 msgstr "메인 메뉴"
 
-msgid "RETROACHIEVEMENTS"
-msgstr "레트로도전과제"
-
 msgid "SCRAPER"
 msgstr "스크랩"
 
@@ -2441,6 +2471,9 @@ msgstr "없음"
 
 msgid "UNLOCK SOUND"
 msgstr "잠금 해제 사운드"
+
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS 지원 MAIN_MISTER"
 
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "메인 메뉴에 레트로도전과제 엔트리 표시"
@@ -5376,9 +5409,6 @@ msgstr ""
 "이전 네트워크 설정을 복원할 수 없음:\n"
 "{}"
 
-msgid "NOT INSTALLED"
-msgstr "설치되지 않음"
-
 #. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "설치됨"
@@ -5398,6 +5428,14 @@ msgstr "{}은(는) DOWNLOADER.INI가 아닌 {}에 있습니다: 여기서 제거
 
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
 msgstr "{}을(를) DOWNLOADER.INI에 추가할까요? 파일은 업데이트 시작으로 설치됩니다."
+
+msgid "MISTER.INI ALSO GETS {}."
+msgstr "MISTER.INI에도 {}이(가) 추가됩니다."
+
+msgid ""
+"RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+msgstr ""
+"RETROACHIEVEMENTS: 업데이트가 코어를 설치한 후 레트로도전과제 설정에서 계정을 입력하세요. /MEDIA/FAT/RETROACHIEVEMENTS.CFG에 기록됩니다."
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
@@ -5423,6 +5461,78 @@ msgid ""
 "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
 msgstr ""
 "DOWNLOADER.INI에 다른 데이터베이스가 없습니다: DOWNLOADER가 다시 DISTRIBUTION_MISTER를 사용합니다."
+
+msgid "INSTALLED ({})"
+msgstr "설치됨 ({})"
+
+msgid ""
+"ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr "ODELOT의 실험적 MAIN_MISTER, 공식 버전 옆에 MISTER_RA로"
+
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr "RETROACHIEVEMENTS 코어가 실행하는 MAIN"
+
+msgid "INSTALL FROM THE INTERNET"
+msgstr "인터넷에서 설치"
+
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr "릴리스 {}와 15개 코어 (약 62 MB)"
+
+msgid "INSTALL FROM {}"
+msgstr "{}에서 설치"
+
+msgid "NO OFFLINE FILES FOUND"
+msgstr "오프라인 파일을 찾을 수 없습니다"
+
+msgid ""
+"COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr ""
+"MAIN_MISTER-V1.18.0.ZIP과 코어의 .RBF 파일을 SD 카드나 USB 드라이브의 MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS에 복사하세요"
+
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr "이전 MISTER_RA로 되돌리시겠습니까?"
+
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr "MISTER_RA와 MISTER.INI의 해당 줄을 삭제하시겠습니까? 코어는 남습니다."
+
+msgid "ROLL BACK"
+msgstr "되돌리기"
+
+msgid "DONE"
+msgstr "완료"
+
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+"되돌릴 수 없습니다:\n"
+"{}"
+
+msgid ""
+"INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr ""
+"ODELOT의 실험적 RETROACHIEVEMENTS MAIN_MISTER와 코어를 설치하시겠습니까? MISTER.INI에 [RA_*] MAIN=MISTER_RA가 추가되며, 이전 MISTER_RA는 되돌리기를 위해 보관됩니다."
+
+msgid "INSTALLING..."
+msgstr "설치 중..."
+
+msgid ""
+"RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr ""
+"RETROACHIEVEMENTS MAIN_MISTER가 설치되었습니다. 레트로도전과제 설정에서 계정을 입력하고, 에뮬레이터 설정에서 RETROACHIEVEMENTS 코어 버전 (또는 RETROACHIEVEMENTS 우선)을 선택하세요."
+
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+"설치에 실패했습니다:\n"
+"{}"
+
+msgid "NO NETWORK"
+msgstr "네트워크 없음"
+
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
+msgstr "시계가 설정되지 않았습니다: 인증서를 확인할 수 없습니다"
 
 msgid "THE DEFAULT PASSWORD"
 msgstr "기본 비밀번호"

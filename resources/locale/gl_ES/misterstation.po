@@ -975,6 +975,9 @@ msgstr "Move a panca dereita cara arriba/abaixo para subir ou baixar o volume."
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERANCIA O MOVEMENTO DA ARMA"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS"
+
 msgid "EMULATOR SETTINGS"
 msgstr "AXUSTES DO EMULADOR"
 
@@ -1639,9 +1642,6 @@ msgstr "TECLA ASIGNADA DÚAS VECES"
 
 msgid "MAIN MENU"
 msgstr "MENÚ PRINCIPAL"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROACHIEVEMENTS"
 
 msgid "SCRAPER"
 msgstr "AUDITADOR"

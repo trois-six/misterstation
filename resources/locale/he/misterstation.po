@@ -637,6 +637,9 @@ msgstr "נשק"
 msgid "UNKNOWN"
 msgstr "לא ידוע"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROACHIEVEMENTS הישגי"
+
 msgid "EMULATOR SETTINGS"
 msgstr "הגדרות אמולטור (חַקַּאי)"
 
@@ -1000,9 +1003,6 @@ msgstr "צילום מסך"
 
 msgid "MAIN MENU"
 msgstr "תפריט ראשי"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROACHIEVEMENTS הישגי"
 
 msgid "SCRAPER"
 msgstr "SCRAPER"

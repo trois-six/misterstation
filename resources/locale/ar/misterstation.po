@@ -976,6 +976,9 @@ msgstr "حرّك العصا اليمنى للأعلى أو للأسفل لرفع
 msgid "GUN MOVE TOLERENCE"
 msgstr "حساسية حركة المسدس"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "إنجازات الريترو"
+
 msgid "EMULATOR SETTINGS"
 msgstr "إعدادات المحاكي"
 
@@ -1640,9 +1643,6 @@ msgstr "تم تعيين المفتاح مرتين"
 
 msgid "MAIN MENU"
 msgstr "القائمة الرئيسية"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "إنجازات الريترو"
 
 msgid "SCRAPER"
 msgstr "الجالِب"

@@ -977,6 +977,9 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "SİLAH HAREKET TÖLERANSI"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "RETROBAŞARIMLAR"
+
 msgid "EMULATOR SETTINGS"
 msgstr "EMÜLATÖR AYARLARI"
 
@@ -1641,9 +1644,6 @@ msgstr "TUŞ İKİ KEZ ATANDI"
 
 msgid "MAIN MENU"
 msgstr "ANA MENÜ"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "RETROBAŞARIMLAR"
 
 msgid "SCRAPER"
 msgstr "OYUN BİLGİLERİ"

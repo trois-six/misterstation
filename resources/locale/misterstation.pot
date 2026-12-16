@@ -1030,6 +1030,39 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr ""
 
+msgid "CORE PREFERENCE"
+msgstr ""
+
+msgid "The core build AUTO launches when both are installed"
+msgstr ""
+
+msgid "STANDARD FIRST"
+msgstr ""
+
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr ""
+
+msgid "STANDARD"
+msgstr ""
+
+msgid "RETROACHIEVEMENTS"
+msgstr ""
+
+msgid "UNSTABLE"
+msgstr ""
+
+msgid "DUAL SDRAM"
+msgstr ""
+
+msgid "DUAL SDRAM UNSTABLE"
+msgstr ""
+
+msgid "NOT INSTALLED"
+msgstr ""
+
+msgid "CORE VERSION"
+msgstr ""
+
 msgid "EMULATOR SETTINGS"
 msgstr ""
 
@@ -1734,9 +1767,6 @@ msgstr ""
 msgid "MAIN MENU"
 msgstr ""
 
-msgid "RETROACHIEVEMENTS"
-msgstr ""
-
 msgid "SCRAPER"
 msgstr ""
 
@@ -2342,6 +2372,9 @@ msgid "none"
 msgstr ""
 
 msgid "UNLOCK SOUND"
+msgstr ""
+
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
 msgstr ""
 
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
@@ -5409,9 +5442,6 @@ msgstr ""
 msgid "FILE"
 msgstr ""
 
-msgid "NOT INSTALLED"
-msgstr ""
-
 msgid "INSTALLED"
 msgstr ""
 
@@ -5468,6 +5498,13 @@ msgid "{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."
 msgstr ""
 
 msgid "ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+msgstr ""
+
+msgid "MISTER.INI ALSO GETS {}."
+msgstr ""
+
+msgid ""
+"RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
 msgstr ""
 
 msgid "UPDATING THE LIST..."
@@ -5544,6 +5581,71 @@ msgstr ""
 
 msgid ""
 "DOWNLOADER.INI LISTS NO OTHER DATABASE: DOWNLOADER USES DISTRIBUTION_MISTER AGAIN."
+msgstr ""
+
+msgid "INSTALLED ({})"
+msgstr ""
+
+msgid ""
+"ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr ""
+
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr ""
+
+msgid "INSTALL FROM THE INTERNET"
+msgstr ""
+
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr ""
+
+msgid "INSTALL FROM {}"
+msgstr ""
+
+msgid "NO OFFLINE FILES FOUND"
+msgstr ""
+
+msgid ""
+"COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr ""
+
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr ""
+
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr ""
+
+msgid "ROLL BACK"
+msgstr ""
+
+msgid "DONE"
+msgstr ""
+
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr ""
+
+msgid "INSTALLING..."
+msgstr ""
+
+msgid ""
+"RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr ""
+
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+
+msgid "NO NETWORK"
+msgstr ""
+
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
 msgstr ""
 
 msgid ""

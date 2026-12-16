@@ -689,6 +689,9 @@ msgstr "СКАСОВАНО"
 msgid "UNKNOWN"
 msgstr "Невідомо"
 
+msgid "RETROACHIEVEMENTS"
+msgstr "РЕТРОДОСЯГНЕННЯ"
+
 msgid "EMULATOR SETTINGS"
 msgstr "НАЛАШТУВАННЯ ЕМУЛЯТОРА"
 
@@ -1095,9 +1098,6 @@ msgstr "СКРІНШОТ"
 
 msgid "MAIN MENU"
 msgstr "ГОЛОВНЕ МЕНЮ"
-
-msgid "RETROACHIEVEMENTS"
-msgstr "РЕТРОДОСЯГНЕННЯ"
 
 msgid "SCRAPER"
 msgstr "СКРАПЕР"

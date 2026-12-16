@@ -3332,3 +3332,135 @@ msgstr "ЗАПУСТИТЬ В ЛЮБОМ СЛУЧАЕ?"
 # machine translation, to review
 msgid "FAVORITES FOLDER"
 msgstr "ПАПКА ИЗБРАННОГО"
+
+# machine translation, to review
+msgid "CORE PREFERENCE"
+msgstr "ПРЕДПОЧТЕНИЕ ЯДРА"
+
+# machine translation, to review
+msgid "The core build AUTO launches when both are installed"
+msgstr "Версия ядра, которую запускает АВТО, когда установлены обе"
+
+# machine translation, to review
+msgid "STANDARD FIRST"
+msgstr "СНАЧАЛА СТАНДАРТНОЕ"
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS FIRST"
+msgstr "СНАЧАЛА RETROACHIEVEMENTS"
+
+# machine translation, to review
+msgid "STANDARD"
+msgstr "СТАНДАРТНОЕ"
+
+# machine translation, to review
+msgid "UNSTABLE"
+msgstr "НЕСТАБИЛЬНОЕ"
+
+# machine translation, to review
+msgid "DUAL SDRAM"
+msgstr "ДВОЙНАЯ SDRAM"
+
+# machine translation, to review
+msgid "DUAL SDRAM UNSTABLE"
+msgstr "ДВОЙНАЯ SDRAM НЕСТАБИЛЬНОЕ"
+
+# machine translation, to review
+msgid "CORE VERSION"
+msgstr "ВЕРСИЯ ЯДРА"
+
+# machine translation, to review
+msgid "MAIN_MISTER WITH RETROACHIEVEMENTS"
+msgstr "MAIN_MISTER С RETROACHIEVEMENTS"
+
+# machine translation, to review
+msgid "MISTER.INI ALSO GETS {}."
+msgstr "MISTER.INI ТАКЖЕ ПОЛУЧАЕТ {}."
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+msgstr "RETROACHIEVEMENTS: ВВЕДИТЕ СВОЮ УЧЁТНУЮ ЗАПИСЬ В НАСТРОЙКАХ РЕТРОДОСТИЖЕНИЙ ПОСЛЕ ТОГО, КАК ОБНОВЛЕНИЕ УСТАНОВИТ ЯДРА; ОНА ЗАПИСЫВАЕТСЯ В /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
+
+# machine translation, to review
+msgid "INSTALLED ({})"
+msgstr "УСТАНОВЛЕНО ({})"
+
+# machine translation, to review
+msgid "ODELOT'S EXPERIMENTAL MAIN_MISTER, AS MISTER_RA BESIDE THE OFFICIAL ONE"
+msgstr "ЭКСПЕРИМЕНТАЛЬНЫЙ MAIN_MISTER ОТ ODELOT, КАК MISTER_RA РЯДОМ С ОФИЦИАЛЬНЫМ"
+
+# machine translation, to review
+msgid "THE MAIN THE RETROACHIEVEMENTS CORES START"
+msgstr "MAIN, КОТОРЫЙ ЗАПУСКАЮТ ЯДРА RETROACHIEVEMENTS"
+
+# machine translation, to review
+msgid "INSTALL FROM THE INTERNET"
+msgstr "УСТАНОВИТЬ ИЗ ИНТЕРНЕТА"
+
+# machine translation, to review
+msgid "RELEASE {} AND ITS 15 CORES (ABOUT 62 MB)"
+msgstr "ВЕРСИЯ {} И ЕЁ 15 ЯДЕР (ОКОЛО 62 МБ)"
+
+# machine translation, to review
+msgid "INSTALL FROM {}"
+msgstr "УСТАНОВИТЬ С {}"
+
+# machine translation, to review
+msgid "NO OFFLINE FILES FOUND"
+msgstr "ОФЛАЙН-ФАЙЛЫ НЕ НАЙДЕНЫ"
+
+# machine translation, to review
+msgid "COPY MAIN_MISTER-V1.18.0.ZIP AND THE CORES' .RBF FILES TO MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS ON THE SD CARD OR A USB DRIVE"
+msgstr "СКОПИРУЙТЕ MAIN_MISTER-V1.18.0.ZIP И ФАЙЛЫ .RBF ЯДЕР В MISTERSTATION-OFFLINE-UPDATE/RETROACHIEVEMENTS НА SD-КАРТЕ ИЛИ USB-НАКОПИТЕЛЕ"
+
+# machine translation, to review
+msgid "PUT THE PREVIOUS MISTER_RA BACK?"
+msgstr "ВЕРНУТЬ ПРЕДЫДУЩИЙ MISTER_RA?"
+
+# machine translation, to review
+msgid "REMOVE MISTER_RA AND ITS MISTER.INI LINE? THE CORES STAY."
+msgstr "УДАЛИТЬ MISTER_RA И ЕГО СТРОКУ В MISTER.INI? ЯДРА ОСТАНУТСЯ."
+
+# machine translation, to review
+msgid "ROLL BACK"
+msgstr "ОТКАТИТЬ"
+
+# machine translation, to review
+msgid "DONE"
+msgstr "ГОТОВО"
+
+# machine translation, to review
+msgid ""
+"COULD NOT ROLL BACK:\n"
+"{}"
+msgstr ""
+"НЕ УДАЛОСЬ ОТКАТИТЬ:\n"
+"{}"
+
+# machine translation, to review
+msgid "INSTALL ODELOT'S EXPERIMENTAL RETROACHIEVEMENTS MAIN_MISTER AND ITS CORES? MISTER.INI GETS [RA_*] MAIN=MISTER_RA; A PREVIOUS MISTER_RA IS KEPT FOR ROLL BACK."
+msgstr "УСТАНОВИТЬ ЭКСПЕРИМЕНТАЛЬНЫЙ MAIN_MISTER С RETROACHIEVEMENTS ОТ ODELOT И ЕГО ЯДРА? MISTER.INI ПОЛУЧИТ [RA_*] MAIN=MISTER_RA; ПРЕДЫДУЩИЙ MISTER_RA СОХРАНЯЕТСЯ ДЛЯ ОТКАТА."
+
+# machine translation, to review
+msgid "INSTALLING..."
+msgstr "УСТАНОВКА..."
+
+# machine translation, to review
+msgid "RETROACHIEVEMENTS MAIN_MISTER INSTALLED. ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS, AND CHOOSE THE RETROACHIEVEMENTS CORE VERSION (OR RETROACHIEVEMENTS FIRST) IN EMULATOR SETTINGS."
+msgstr "MAIN_MISTER С RETROACHIEVEMENTS УСТАНОВЛЕН. ВВЕДИТЕ СВОЮ УЧЁТНУЮ ЗАПИСЬ В НАСТРОЙКАХ РЕТРОДОСТИЖЕНИЙ И ВЫБЕРИТЕ ВЕРСИЮ ЯДРА RETROACHIEVEMENTS (ИЛИ СНАЧАЛА RETROACHIEVEMENTS) В НАСТРОЙКАХ ЭМУЛЯТОРА."
+
+# machine translation, to review
+msgid ""
+"THE INSTALL FAILED:\n"
+"{}"
+msgstr ""
+"УСТАНОВКА НЕ УДАЛАСЬ:\n"
+"{}"
+
+# machine translation, to review
+msgid "NO NETWORK"
+msgstr "НЕТ СЕТИ"
+
+# machine translation, to review
+msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
+msgstr "ЧАСЫ НЕ УСТАНОВЛЕНЫ: СЕРТИФИКАТЫ НЕВОЗМОЖНО ПРОВЕРИТЬ"
