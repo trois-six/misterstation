@@ -208,6 +208,7 @@ fn ui_settings_rows_and_reloads() {
             "LIST TRANSITION",
             "GAME LAUNCH TRANSITION",
             "GAME MEDIAS DURING FAST SCROLLING",
+            "TEXT SCROLL SPEED",
             "SHOW CLOCK",
             "ON-SCREEN HELP",
             "SHOW FAVORITES ON TOP",

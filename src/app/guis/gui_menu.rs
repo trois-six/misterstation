@@ -1316,7 +1316,8 @@ impl GuiComponent for GuiUnlockUiMode {
 }
 
 /// UI SETTINGS rows Batocera adds after ES's: language (T5), launch
-/// transition (M6), media while scrolling (M8), quick jump letter (M21),
+/// transition (M6), media while scrolling (M8), Degauss's text scroll
+/// speed, quick jump letter (M21),
 /// game options with the north button (M23), UI preloading (M16), the
 /// display rows of later features, then the global game list rows (F4,
 /// F5, V4 to V7: GAMELIST OPTIONS and ICONS).
@@ -1353,6 +1354,7 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         true,
         None,
     );
+    add_text_scroll_speed_row(s);
     s.add_switch(tr("QUICK JUMP LETTER"), "", "QuickJumpLetter", true, None);
     let f = flags.clone();
     s.add_switch(
@@ -1383,6 +1385,25 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             ext::update_systems_list();
         }
     });
+}
+
+/// Degauss's TEXT SCROLL SPEED (UI SETTINGS, both forms of the menu): the
+/// sideways scrolling speed of the texts too wide for their box, SLOW,
+/// NORMAL (ES's pace, the default) or FAST
+/// (`text_component::TEXT_SCROLL_SPEED`).
+fn add_text_scroll_speed_row(s: &mut GuiSettings) {
+    s.add_option_list(
+        tr("TEXT SCROLL SPEED"),
+        tr("How fast the texts too long for their box scroll sideways."),
+        &[
+            (tr("SLOW"), "slow"),
+            (tr("NORMAL"), "normal"),
+            (tr("FAST"), "fast"),
+        ],
+        crate::core::components::text_component::TEXT_SCROLL_SPEED,
+        true,
+        None,
+    );
 }
 
 /// Batocera's `reloadGuiMenu`: the main menu under the closing submenu is
@@ -2887,6 +2908,7 @@ pub(crate) mod tests {
                 "LANGUAGE (REGION)",
                 "GAME LAUNCH TRANSITION",
                 "GAME MEDIAS DURING FAST SCROLLING",
+                "TEXT SCROLL SPEED",
                 "QUICK JUMP LETTER",
                 "ACCESS GAME OPTIONS WITH NORTH BUTTON",
                 "PRELOAD UI ELEMENTS ON BOOT",

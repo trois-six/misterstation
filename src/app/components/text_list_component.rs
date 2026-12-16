@@ -44,7 +44,7 @@ use crate::core::components::component_list::CursorChangedCallback;
 use crate::core::components::i_list::{CursorState, Entry, IList, IListComponent};
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::scrollbar_component::ScrollbarComponent;
-use crate::core::components::text_component::text_coverage;
+use crate::core::components::text_component::{self, text_coverage};
 use crate::core::components::theme_ext;
 use crate::core::gui_component::{ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base};
 use crate::core::input_config::{Input, InputConfig};
@@ -1736,10 +1736,14 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
             if text_length > limit {
                 // loop
                 // pixels per second ( based on nes-mini font at 1920x1080 to produce a speed of 200 )
-                let speed = self.marquee_speed();
+                let base_speed = self.marquee_speed();
+                // Degauss's text scroll speed: the pixels per second scaled
+                // (exactly the same at NORMAL), the gap between the copies
+                // kept
+                let speed = base_speed * text_component::marquee_speed_factor();
                 let delay = 3000.0f32;
                 let scroll_length = text_length;
-                let return_length = speed * 1.5;
+                let return_length = base_speed * 1.5;
                 let scroll_time = (scroll_length * 1000.0) / speed;
                 let return_time = (return_length * 1000.0) / speed;
                 let max_time = (delay + scroll_time + return_time) as i32;

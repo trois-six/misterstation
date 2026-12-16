@@ -271,14 +271,17 @@ impl MultiLineMenuEntry {
 
         // loop
         // pixels per second ( based on nes-mini font at 1920x1080 to produce a speed of 200 )
-        let speed = self
+        let base_speed = self
             .substring_font
             .size_text("ABCDEFGHIJKLMNOPQRSTUVWXYZ", DEFAULT_LINE_SPACING)
             .x
             * 0.247;
+        // Degauss's text scroll speed: the pixels per second scaled
+        // (exactly the same at NORMAL), the gap between the copies kept
+        let speed = base_speed * super::text_component::marquee_speed_factor();
         let delay = 1000.0;
         let scroll_length = text_length;
-        let return_length = speed * 1.5;
+        let return_length = base_speed * 1.5;
         let scroll_time = (scroll_length * 1000.0) / speed;
         let return_time = (return_length * 1000.0) / speed;
         let max_time = (delay + scroll_time + return_time) as i32;

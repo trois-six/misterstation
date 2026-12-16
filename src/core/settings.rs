@@ -307,6 +307,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("StartupOnGameList", B(false)),
         ("StopMusicOnScreenSaver", B(true)),
         ("TTS", B(false)),
+        // Degauss: the sideways scrolling speed of the texts
+        // (`text_component::TEXT_SCROLL_SPEED`)
+        ("TextScrollSpeed", S("normal")),
         ("ThemeColorSet", S("")),
         ("ThemeDialect", S("auto")),
         ("ThemeGamelistView", S("")),
