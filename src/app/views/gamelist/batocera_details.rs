@@ -218,10 +218,15 @@ impl BatoceraDetails {
         // ES's grid view has none of its own
         if grid {
             d.thumbnail = load_if_themed(theme, view, "md_thumbnail", false);
+            // Degauss: the game's artwork keeps its shape on the display
+            if let Some(image) = &d.thumbnail {
+                image.borrow_mut().set_artwork(true);
+            }
         }
         d.flag = load_if_themed(theme, view, "md_flag", false);
         for (id, keys) in MD_IMAGES {
             if let Some(image) = load_if_themed(theme, view, id, false) {
+                image.borrow_mut().set_artwork(true);
                 d.images.push((keys, image));
             }
         }
@@ -652,6 +657,8 @@ impl FolderGrid {
         while self.images.len() < shown {
             let image = gui_component::make(ImageComponent::new());
             image.borrow_mut().set_is_linear(true);
+            // Degauss: the games' artwork keeps its shape on the display
+            image.borrow_mut().set_artwork(true);
             self.base.add_child(gui_component::as_ref(&image));
             self.images.push(image);
         }

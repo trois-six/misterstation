@@ -147,6 +147,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
     &[
         ("AlternateSplashScreen", S("")),
         ("AntiAliasing", I(0)),
+        // Degauss: the display shape game artwork is sized for
+        // (`image_component::ARTWORK_ASPECT_RATIO`)
+        ("ArtworkAspectRatio", S("")),
         ("AsyncImages", B(true)),
         ("CheckBiosesAtLaunch", B(true)),
         ("CheevosCheckIndexesAtStart", B(false)),

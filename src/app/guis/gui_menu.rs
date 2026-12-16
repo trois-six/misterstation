@@ -1355,6 +1355,7 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         None,
     );
     add_text_scroll_speed_row(s);
+    add_artwork_aspect_row(s, flags);
     s.add_switch(tr("QUICK JUMP LETTER"), "", "QuickJumpLetter", true, None);
     let f = flags.clone();
     s.add_switch(
@@ -1385,6 +1386,23 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             ext::update_systems_list();
         }
     });
+}
+
+/// Degauss's ARTWORK ASPECT RATIO ("Artwork Scale Factor", UI SETTINGS,
+/// both forms of the menu): the screen's shape the game lists' artwork is
+/// sized for, FRAMEBUFFER (square pixels, the default), 4:3 or 16:9
+/// (`image_component::ARTWORK_ASPECT_RATIO`); the views are rebuilt when
+/// it changes.
+fn add_artwork_aspect_row(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    let f = flags.clone();
+    s.add_option_list(
+        tr("ARTWORK ASPECT RATIO"),
+        tr("The shape of the screen, for game artwork to keep its proportions on CRT modes."),
+        &[(tr("FRAMEBUFFER"), ""), ("4:3", "4:3"), ("16:9", "16:9")],
+        crate::core::components::image_component::ARTWORK_ASPECT_RATIO,
+        true,
+        Some(Rc::new(move || f.reload_all.set(true))),
+    );
 }
 
 /// Degauss's TEXT SCROLL SPEED (UI SETTINGS, both forms of the menu): the
@@ -2909,6 +2927,7 @@ pub(crate) mod tests {
                 "GAME LAUNCH TRANSITION",
                 "GAME MEDIAS DURING FAST SCROLLING",
                 "TEXT SCROLL SPEED",
+                "ARTWORK ASPECT RATIO",
                 "QUICK JUMP LETTER",
                 "ACCESS GAME OPTIONS WITH NORTH BUTTON",
                 "PRELOAD UI ELEMENTS ON BOOT",

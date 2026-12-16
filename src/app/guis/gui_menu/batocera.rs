@@ -931,6 +931,7 @@ fn open_ui_settings() {
     );
     // Degauss: the sideways scrolling speed of the texts
     super::add_text_scroll_speed_row(&mut s);
+    super::add_artwork_aspect_row(&mut s, &flags);
 
     let overlays: Option<Rc<dyn Fn()>> =
         Some(Rc::new(crate::core::components::window_overlays::refresh));

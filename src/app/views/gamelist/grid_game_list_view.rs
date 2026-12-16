@@ -87,6 +87,11 @@ impl GridGameListView {
             batocera: BatoceraPanel::default(),
             folder_grid: None,
         };
+        // Degauss: the game's artwork keeps its shape on the display (the
+        // tiles' images are the grid's)
+        for image in [&v.marquee, &v.image] {
+            image.borrow_mut().set_artwork(true);
+        }
         // Batocera (I8): a press held on a tile is the long press of A
         v.grid
             .borrow_mut()

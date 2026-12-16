@@ -81,6 +81,10 @@ impl VideoGameListView {
             batocera: BatoceraPanel::default(),
             folder_grid: None,
         };
+        // Degauss: the game's artwork keeps its shape on the display
+        for image in [&v.thumbnail, &v.marquee, &v.image] {
+            image.borrow_mut().set_artwork(true);
+        }
         let size = v.basic.simple.base.size();
         // Not in ES: the game's media loaded visible first (see
         // `defers_images`)
