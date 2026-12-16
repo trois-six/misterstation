@@ -1375,6 +1375,9 @@ pub fn main_loop(h: &mut dyn MainLoopHooks) {
         let ps_standby = h.ps_state() && h.ticks() - ps_time > h.ps_mode();
 
         let first = if ps_standby {
+            // MiSTerStation: the screen rests (the power saver waits for an
+            // event): the library index may be built meanwhile
+            crate::app::library_index::ui_rests();
             let timeout = h.ps_timeout();
             h.wait_event_timeout(timeout)
         } else {
@@ -1415,6 +1418,7 @@ pub fn main_loop(h: &mut dyn MainLoopHooks) {
             // period (not 1000 wake-ups per second).
             let period = h.frame_period();
             h.wait_input(period);
+            crate::app::library_index::ui_idle(true);
             continue;
         }
 
@@ -1684,6 +1688,9 @@ impl MainLoopHooks for EsLoop {
         }
         if !frame_elision::should_render(now) {
             es_log::flush();
+            // MiSTerStation: the library index is built once the screen
+            // rests
+            crate::app::library_index::ui_idle(true);
             return Swap::Unchanged;
         }
         #[cfg(feature = "perf-stats")]
@@ -1693,6 +1700,8 @@ impl MainLoopHooks for EsLoop {
         crate::core::perf_stats::phase_end(timer, crate::core::perf_stats::Phase::Render);
         let swap = renderer::swap_buffers();
         frame_elision::rendered(now, swap != Swap::Unchanged);
+        // (a frame drawn that changed nothing on the display rests too)
+        crate::app::library_index::ui_idle(swap == Swap::Unchanged);
         // MiSTerStation: a frame drawn that changed nothing (an animation
         // between two of its steps) ends on the display's next refresh
         // when the display paces its frames on them (MiSTer's menu core),
@@ -2289,6 +2298,9 @@ pub fn run(argv: &[String]) -> i32 {
 
     mame_names::deinit();
     collection_system_manager::deinit();
+    // MiSTerStation: no library index build starts while the program ends
+    // (the systems saved now are indexed after the next start)
+    crate::app::library_index::pause();
     gamelist::wait_for_gamelist_writes();
     SystemData::delete_systems();
     // ES's pending futures also block at exit: "on exit" saves queued by

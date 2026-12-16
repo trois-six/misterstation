@@ -4,6 +4,7 @@ pub mod base64;
 pub mod c_num;
 pub mod file_system_util;
 pub mod fx_hasher;
+pub mod input_deps;
 pub mod nanosvg;
 pub mod nanosvgrast;
 pub mod pugixml;

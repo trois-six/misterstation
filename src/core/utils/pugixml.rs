@@ -2213,12 +2213,16 @@ impl XmlDocument {
         // fopen of the C string
         let path = path.split('\0').next().unwrap_or("");
         let Ok(mut file) = std::fs::File::open(path) else {
+            super::input_deps::note_file(path, None);
             return XmlParseResult::new(XmlParseStatus::FileNotFound, 0);
         };
 
         // get file size (can result in I/O errors); anything that's not a
         // regular file doesn't have a coherent length
-        let size = match file.metadata() {
+        let metadata = file.metadata();
+        // (the library index: the content read is this one's)
+        super::input_deps::note_file(path, metadata.as_ref().ok());
+        let size = match metadata {
             Ok(m) if m.is_file() => m.len(),
             _ => return XmlParseResult::new(XmlParseStatus::IoError, 0),
         };

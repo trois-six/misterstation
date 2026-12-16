@@ -3098,3 +3098,6 @@ fn mgls_of_a_shared_folder_are_listed_by_one_system() {
     assert_eq!(listed(1), ["Color.gbc", "Hack.mgl"]);
     assert!(SystemData::load_system(&systems[2]).is_none(), "no games");
 }
+
+/// The library index against the scan.
+mod index;

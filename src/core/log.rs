@@ -55,7 +55,9 @@ pub enum LogLevel {
 }
 
 impl LogLevel {
-    fn from_u8(v: u8) -> Self {
+    /// The level of its number (`LogLevel as u8`); above 3, debug.
+    #[must_use]
+    pub fn from_u8(v: u8) -> Self {
         match v {
             0 => Self::Error,
             1 => Self::Warning,
@@ -178,6 +180,34 @@ thread_local! {
     /// The resource whose reading this thread logs ([`shared_init`]).
     static SHARED_INIT: std::cell::Cell<Option<&'static str>> =
         const { std::cell::Cell::new(None) };
+    /// The messages this thread keeps instead of writing them
+    /// ([`capture_messages`]).
+    static MESSAGES: RefCell<Option<Vec<(LogLevel, String)>>> = const { RefCell::new(None) };
+    /// Set while this thread reads a resource read once for every thread
+    /// inside [`capture_messages`]: those lines are written.
+    static MESSAGES_PAUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f`, keeping what this thread logs meanwhile as messages (level
+/// and text, not written, not formatted) instead of writing it: the
+/// library index stores a system's loading log with the system, to write
+/// it again when the system is reused ([`write_message_again`]). What a
+/// resource read once for every thread logs ([`shared_init`]) is written
+/// as usual: the reuse does not read it.
+pub fn capture_messages<R>(f: impl FnOnce() -> R) -> (R, Vec<(LogLevel, String)>) {
+    let outer = MESSAGES.with(|m| m.borrow_mut().replace(Vec::new()));
+    let result = f();
+    let messages = MESSAGES.with(|m| std::mem::replace(&mut *m.borrow_mut(), outer));
+    (result, messages.unwrap_or_default())
+}
+
+/// Logs again a message [`capture_messages`] kept (held back if this
+/// thread holds back its log, see [`capture`]), when the reporting level
+/// takes it.
+pub fn write_message_again(level: LogLevel, message: &str) {
+    if level <= get_reporting_level() {
+        write_message(level, message);
+    }
 }
 
 /// Holds `held` back: in the reading of a resource ([`shared_init`]) or
@@ -281,7 +311,13 @@ pub fn shared_ref(key: &'static str) {
 pub fn shared_init<R>(key: &'static str, f: impl FnOnce() -> R) -> R {
     let capturing = CAPTURE.try_with(|c| c.borrow().is_some()).unwrap_or(false);
     if !capturing {
-        return f();
+        // (written, not kept by `capture_messages`)
+        let paused = MESSAGES_PAUSED
+            .try_with(|p| p.replace(true))
+            .unwrap_or(false);
+        let result = f();
+        let _ = MESSAGES_PAUSED.try_with(|p| p.set(paused));
+        return result;
     }
     shared()
         .get_or_insert_with(HashMap::new)
@@ -294,6 +330,21 @@ pub fn shared_init<R>(key: &'static str, f: impl FnOnce() -> R) -> R {
 
 /// `Log::~Log()`: writes one message (or holds it back, see [`capture`]).
 fn write_message(message_level: LogLevel, message: &str) {
+    // kept by `capture_messages`, unless a shared resource is read
+    let mut kept = None;
+    let _ = MESSAGES.try_with(|m| {
+        if let Some(messages) = m.borrow_mut().as_mut()
+            && !MESSAGES_PAUSED
+                .try_with(std::cell::Cell::get)
+                .unwrap_or(false)
+        {
+            messages.push((message_level, message.to_owned()));
+            kept = Some(());
+        }
+    });
+    if kept.is_some() {
+        return;
+    }
     let line = format_line(message_level, message);
     if let Some(Held::Line(level, line)) = hold(Held::Line(message_level, line)) {
         write_line(level, &line);

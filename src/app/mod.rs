@@ -18,6 +18,7 @@ pub mod guis;
 pub mod hasher;
 pub mod keyboard_mapping;
 pub mod lang_parser;
+pub mod library_index;
 pub mod meta_data;
 pub mod mister;
 pub mod platform_id;
