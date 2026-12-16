@@ -1982,6 +1982,57 @@ impl IniDocument {
         Ok(lines.len())
     }
 
+    /// Removes the lines setting option `name` to `value` (any case) in
+    /// `section`, and a block of the section left with no content line
+    /// (its header and blank lines, and the blank line before it), as
+    /// Update_All's `mister_ini_del` does; comments keep their block.
+    /// Returns whether the document changed.
+    pub fn remove_value(
+        &mut self,
+        section: &str,
+        name: &str,
+        value: &str,
+    ) -> Result<bool, IniError> {
+        validate_section(section)?;
+        find_var(name).ok_or_else(|| IniError::UnknownOption(name.to_owned()))?;
+        let mut drop = vec![false; self.lines.len()];
+        let mut removed = false;
+        for b in self.section_blocks(section) {
+            let lines: Vec<usize> = self
+                .assignments(b.start..b.end, name)
+                .into_iter()
+                .filter(|&i| self.line_value(i).eq_ignore_ascii_case(value))
+                .collect();
+            if lines.is_empty() {
+                continue;
+            }
+            removed = true;
+            for &i in &lines {
+                drop[i] = true;
+            }
+            let empty = (b.start..b.end)
+                .all(|i| drop[i] || self.lines[i].iter().all(u8::is_ascii_whitespace));
+            if empty {
+                let header = b.header.expect("a section block");
+                for d in &mut drop[header..b.end] {
+                    *d = true;
+                }
+                if header > 0 && self.lines[header - 1].iter().all(u8::is_ascii_whitespace) {
+                    drop[header - 1] = true;
+                }
+            }
+        }
+        if !removed {
+            return Ok(false);
+        }
+        let mut i = 0;
+        self.lines.retain(|_| {
+            i += 1;
+            !drop[i - 1]
+        });
+        Ok(true)
+    }
+
     /// Lines of `range` that are `name` commented out with `;` right
     /// before the name (`;dvi_mode=0`, as the shipped file has them;
     /// `; text` comments are left alone).
@@ -2920,6 +2971,27 @@ mod editor_tests {
     /// The shipped `MiSTer.ini` fixture with its comments and alignment.
     const COMMENTED: &str =
         include_str!("../../../../tests/fixtures/mister-system/MiSTer_commented.ini");
+
+    #[test]
+    fn a_per_core_main_is_added_then_removed_as_update_all_does() {
+        let original = "[MiSTer]\nvideo_mode=8\n";
+        let mut d = doc(original);
+        assert!(d.set("RA_*", "main", "MiSTer_RA").unwrap());
+        assert_eq!(
+            text(&d),
+            "[MiSTer]\nvideo_mode=8\n\n[RA_*]\nmain=MiSTer_RA\n"
+        );
+        assert!(!d.set("RA_*", "main", "MiSTer_RA").unwrap());
+        // another value is left alone
+        assert!(!d.remove_value("RA_*", "main", "MiSTer_X").unwrap());
+        assert!(d.remove_value("RA_*", "main", "mister_ra").unwrap());
+        assert_eq!(text(&d), original);
+        // a section keeping other lines stays, with them
+        let mut d = doc("[MiSTer]\n\n[RA_*]\n; mine\nmain=MiSTer_RA\nvga_scaler=1\n");
+        assert!(d.remove_value("RA_*", "main", "MiSTer_RA").unwrap());
+        assert_eq!(text(&d), "[MiSTer]\n\n[RA_*]\n; mine\nvga_scaler=1\n");
+        assert!(d.remove_value("RA_*", "nonsense", "x").is_err());
+    }
 
     #[test]
     fn validation_follows_mains_parser() {

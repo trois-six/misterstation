@@ -30,7 +30,10 @@
 //! like the names or the main distribution), not a pack (the manuals and
 //! artwork prefixes: a selection of their own), no MiSTer.ini edit when
 //! enabled (`mister_ini_add` in its `ok`/`toggle` actions or in a function
-//! they call, at any depth: the frontends and the ports), and a
+//! they call, at any depth: the frontends and the ports) unless it is a
+//! reviewed one (`catalog::INI_EDITS`: the RetroAchievements cores'
+//! `[RA_*] main=MiSTer_RA`) that Update_All still writes literally and
+//! exactly (the targets of its `mister_ini_add` effects), and a
 //! description that depends on no other setting than a trailing
 //! `({variant})` (JTCORES' beta cores, the Coin-Op releases: their
 //! default writes no filter; Ranny Snice's screen shape does).
@@ -502,6 +505,80 @@ fn edits_mister_ini(entry: &Expr, editors: &HashSet<String>) -> bool {
     })
 }
 
+/// The `MiSTer.ini` lines enabling the entry writes: the literal
+/// `"target": {section: {key: value}}` of each `mister_ini_add` effect in
+/// its `ok`/`toggle` actions or in the functions they call (any depth).
+/// `None` when one is not literal, or when an editing function's code
+/// cannot be read (`return <expression>` alone).
+fn ini_edits(
+    m: &Module,
+    entry: &Expr,
+    editors: &HashSet<String>,
+) -> Option<Vec<(String, String, String)>> {
+    let mut out = Vec::new();
+    let mut pending: Vec<Expr> = Vec::new();
+    let mut visited: HashSet<String> = HashSet::new();
+    let actions = entry.get("actions");
+    for key in ["ok", "toggle"] {
+        if let Some(a) = actions.and_then(|a| a.get(key)) {
+            pending.push(a.clone());
+        }
+    }
+    while let Some(e) = pending.pop() {
+        let mut ok = true;
+        let mut calls: Vec<String> = Vec::new();
+        e.visit(&mut |x| {
+            if x.get("type").and_then(Expr::as_str) == Some("mister_ini_add") {
+                match literal_target(x.get("target")) {
+                    Some(t) => out.extend(t),
+                    None => ok = false,
+                }
+            }
+            if let Expr::Call(f, _) = x
+                && let Expr::Name(n) = &**f
+                && editors.contains(n)
+            {
+                calls.push(n.clone());
+            }
+        });
+        if !ok {
+            return None;
+        }
+        for name in calls {
+            if !visited.insert(name.clone()) {
+                continue;
+            }
+            let body = m
+                .find_def(&name)
+                .and_then(|d| m.returned(d).ok().flatten())?;
+            pending.push(body);
+        }
+    }
+    Some(out)
+}
+
+/// The lines of a literal `{section: {key: value}}`.
+fn literal_target(target: Option<&Expr>) -> Option<Vec<(String, String, String)>> {
+    let Expr::Dict(sections) = target? else {
+        return None;
+    };
+    let mut out = Vec::new();
+    for (section, keys) in sections {
+        let section = section.as_ref()?.as_str()?;
+        let Expr::Dict(keys) = keys else {
+            return None;
+        };
+        for (k, v) in keys {
+            out.push((
+                section.to_owned(),
+                k.as_ref()?.as_str()?.to_owned(),
+                v.as_str()?.to_owned(),
+            ));
+        }
+    }
+    Some(out)
+}
+
 /// Update_All's lines as one text: a `" "` line is a paragraph break, a
 /// line that neither ends a sentence nor is followed by one that starts
 /// with a capital or a digit continues on the next (its hard wraps), the
@@ -642,9 +719,24 @@ fn offered(
             // one URL among several, chosen in Update_All's menus
             continue;
         };
+        // a MiSTer.ini edit: only the reviewed ones, still the same
+        let edits_reviewed = || {
+            let reviewed = catalog::ini_edits(id);
+            !reviewed.is_empty()
+                && ini_edits(m, f.entry, &editors).is_some_and(|mut found| {
+                    let mut want: Vec<(String, String, String)> = reviewed
+                        .iter()
+                        .map(|(s, k, v)| ((*s).to_owned(), (*k).to_owned(), (*v).to_owned()))
+                        .collect();
+                    found.sort();
+                    found.dedup();
+                    want.sort();
+                    found == want
+                })
+        };
         if is_pack(prefixes, id)
             || catalog::is_reserved(id)
-            || edits_mister_ini(f.entry, &editors)
+            || (edits_mister_ini(f.entry, &editors) && !edits_reviewed())
             || !seen.insert(id.to_lowercase())
         {
             continue;

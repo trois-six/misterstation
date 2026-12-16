@@ -4,6 +4,7 @@
   "databases": [
     {"id": "jtcores", "url": "https://raw.githubusercontent.com/jotego/jtcores_mister/main/jtbindb.json.zip", "title": "JTCORES for MiSTer", "description": "Cores by Jotego Team", "requires": "", "group": "Other Cores"},
     {"id": "Coin-OpCollection/Distribution-MiSTerFPGA", "url": "https://raw.githubusercontent.com/Coin-OpCollection/Distribution-MiSTerFPGA/db/db.json.zip", "title": "Coin-Op Collection", "description": "Arcades by CoC", "requires": "", "group": "Other Cores"},
+    {"id": "theypsilon/RetroAchievementsDB_MiSTer", "url": "https://raw.githubusercontent.com/theypsilon/RetroAchievementsDB_MiSTer/db/db.json.zip", "title": "RetroAchievements Cores", "description": "Cores with achievement support", "requires": "", "group": "Other Cores"},
     {"id": "theypsilon_unofficial_distribution", "url": "https://raw.githubusercontent.com/theypsilon/Distribution_Unofficial_MiSTer/main/unofficialdb.json.zip", "title": "theypsilon Unofficial Distribution", "description": "Unofficial, early-access arcade core", "requires": "", "group": "Other Cores"},
     {"id": "arcade_offset_folder", "url": "https://raw.githubusercontent.com/Toryalai1/Arcade_Offset/db/arcadeoffsetdb.json.zip", "title": "Arcade Offset folder", "description": "Hacks for popular arcade games", "requires": "", "group": "Other Cores"},
     {"id": "llapi_folder", "url": "https://raw.githubusercontent.com/MiSTer-LLAPI/LLAPI_folder_MiSTer/main/llapidb.json.zip", "title": "LLAPI Folder", "description": "Core forks with LLAPI support", "requires": "", "group": "Other Cores"},
@@ -43,7 +44,6 @@
     "distribution_mister",
     "names_txt",
     "arcade_names_txt",
-    "theypsilon/RetroAchievementsDB_MiSTer",
     "degauss",
     "MultiDatabases/duke3d",
     "MultiDatabases/maldita-castilla",

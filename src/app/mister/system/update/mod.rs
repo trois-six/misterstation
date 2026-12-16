@@ -50,6 +50,7 @@ pub mod json;
 #[cfg(any(feature = "mister-linux-update", test))]
 pub mod linux;
 pub mod local;
+pub mod mister_ini;
 pub mod paths;
 pub mod release;
 pub mod sinden_driver;
