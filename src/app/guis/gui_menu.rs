@@ -1356,6 +1356,7 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     );
     add_text_scroll_speed_row(s);
     add_artwork_aspect_row(s, flags);
+    s.add_sub_menu(tr("HOLD SHORTCUTS"), open_hold_shortcuts);
     s.add_switch(tr("QUICK JUMP LETTER"), "", "QuickJumpLetter", true, None);
     let f = flags.clone();
     s.add_switch(
@@ -1386,6 +1387,15 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             ext::update_systems_list();
         }
     });
+}
+
+/// Degauss's HOLD SHORTCUTS (UI SETTINGS, both forms of the menu): the
+/// shortcut run by a one-second hold of A, B, X or Y while browsing
+/// (`app::views::hold_shortcuts`), NONE by default.
+fn open_hold_shortcuts() {
+    let mut s = GuiSettings::new(tr("HOLD SHORTCUTS"));
+    crate::app::views::hold_shortcuts::add_rows(&mut s);
+    window::push_gui(gui_component::make(s));
 }
 
 /// Degauss's ARTWORK ASPECT RATIO ("Artwork Scale Factor", UI SETTINGS,
@@ -2928,6 +2938,7 @@ pub(crate) mod tests {
                 "GAME MEDIAS DURING FAST SCROLLING",
                 "TEXT SCROLL SPEED",
                 "ARTWORK ASPECT RATIO",
+                "HOLD SHORTCUTS",
                 "QUICK JUMP LETTER",
                 "ACCESS GAME OPTIONS WITH NORTH BUTTON",
                 "PRELOAD UI ELEMENTS ON BOOT",

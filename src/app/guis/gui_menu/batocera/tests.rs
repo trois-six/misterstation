@@ -210,6 +210,7 @@ fn ui_settings_rows_and_reloads() {
             "GAME MEDIAS DURING FAST SCROLLING",
             "TEXT SCROLL SPEED",
             "ARTWORK ASPECT RATIO",
+            "HOLD SHORTCUTS",
             "SHOW CLOCK",
             "ON-SCREEN HELP",
             "SHOW FAVORITES ON TOP",

@@ -612,6 +612,10 @@ impl GuiComponent for GridGameListView {
     fn help_prompt_action(&mut self, button: &str) -> bool {
         self.simple_help_prompt_action(button)
     }
+    // Degauss: the hold shortcuts
+    fn hold_shortcut(&mut self, shortcut: &str, run: bool) -> bool {
+        self.simple_hold_shortcut(shortcut, run)
+    }
     /// `onMouseWheel`: the list's.
     fn on_mouse_wheel(&mut self, delta: i32) -> bool {
         self.grid.borrow_mut().on_mouse_wheel(delta)

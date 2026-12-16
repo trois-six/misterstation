@@ -3147,6 +3147,38 @@ impl GuiComponent for SystemView {
         SystemView::on_action(self, action)
     }
 
+    /// Degauss's hold shortcuts in the system view (see `hold_shortcuts`):
+    /// RANDOM GAME is X's random system, SEARCH Y's search of every game,
+    /// OPTIONS SELECT's quick access menu; RANDOM FAVORITE shows a
+    /// favorite game. The game list's other shortcuts do nothing here.
+    fn hold_shortcut(&mut self, shortcut: &str, run: bool) -> bool {
+        match shortcut {
+            "random" => {
+                if run && let Some(system) = SystemData::get_random_system() {
+                    self.set_cursor_system(&system);
+                }
+                true
+            }
+            "randomfavorite" => crate::app::views::hold_shortcuts::show_random_favorite(run),
+            "search" => match Self::all_games() {
+                Some(all) => {
+                    if run {
+                        Self::show_quick_search(all);
+                    }
+                    true
+                }
+                None => false,
+            },
+            "options" => {
+                if run {
+                    crate::app::guis::gui_menu::open_quick_access_menu();
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
     fn help_prompt_action(&mut self, button: &str) -> bool {
         self.prompt_action(button)
     }
