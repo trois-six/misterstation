@@ -1260,6 +1260,9 @@ msgstr "DRECHA"
 msgid "LEFT"
 msgstr "ESQUÈRRA"
 
+msgid "GAME OPTIONS"
+msgstr "OPCIONS DE JÒCS"
+
 #. Batocera 43.1: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -1320,9 +1323,6 @@ msgstr "Darrièra partida: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Temps jogat: "
-
-msgid "GAME OPTIONS"
-msgstr "OPCIONS DE JÒCS"
 
 #. Batocera 43.1: Favorite
 msgid "FAVORITE"

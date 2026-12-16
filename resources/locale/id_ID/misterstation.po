@@ -1835,6 +1835,9 @@ msgid ""
 msgstr ""
 "Mengurangi lag saat memasukkan daftar game dari menu sistem, menambah waktu boot"
 
+msgid "SLOW"
+msgstr "LAMBAT"
+
 msgid "LANGUAGE (REGION)"
 msgstr "BAHASA (WILAYAH)"
 
@@ -3506,6 +3509,9 @@ msgstr "AKTIFKAN PUBLIK AKSES WEB API"
 msgid "Allow public web access API using {}"
 msgstr "Izinkan akses web API publik menggunakan {}"
 
+msgid "GAME OPTIONS"
+msgstr "PILIHAN GAME"
+
 msgid "GO TO LETTER"
 msgstr "KE SURAT"
 
@@ -3614,9 +3620,6 @@ msgstr "Terakhir Dimainkan: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Waktu bermain: "
-
-msgid "GAME OPTIONS"
-msgstr "PILIHAN GAME"
 
 msgid "SAVE STATES"
 msgstr "SIMPAN STATUS"

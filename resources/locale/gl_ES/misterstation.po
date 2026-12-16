@@ -1834,6 +1834,9 @@ msgid ""
 msgstr ""
 "Reduce o atraso ao inserir listaxes de xogos desde o menú do sistema, aumenta o tempo de arranque"
 
+msgid "SLOW"
+msgstr "LENTO"
+
 msgid "LANGUAGE (REGION)"
 msgstr "IDIOMA (REXIÓN)"
 
@@ -3513,6 +3516,9 @@ msgstr "ACTIVA O ACCESO A API WEB PÚBLICA"
 msgid "Allow public web access API using {}"
 msgstr "Permitir API de acceso web público usando {}"
 
+msgid "GAME OPTIONS"
+msgstr "OPCIÓNS DO XOGO"
+
 msgid "GO TO LETTER"
 msgstr "IR Á LETRA"
 
@@ -3622,9 +3628,6 @@ msgstr "Última partida: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Veces xogado: "
-
-msgid "GAME OPTIONS"
-msgstr "OPCIÓNS DO XOGO"
 
 msgid "SAVE STATES"
 msgstr "GARDAR PROGRESOS"

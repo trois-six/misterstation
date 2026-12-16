@@ -1835,6 +1835,9 @@ msgid ""
 msgstr ""
 "Atzerapena gutxitzen du joko listetara sartzean sistemako menutik, abiarazte denbora handitzen du."
 
+msgid "SLOW"
+msgstr "MOTELA"
+
 msgid "LANGUAGE (REGION)"
 msgstr "HIZKUNTZA (HERRIALDEA)"
 
@@ -3520,6 +3523,9 @@ msgstr "GAITU WEB API PUBLIKO SARBIDEA"
 msgid "Allow public web access API using {}"
 msgstr "Baimendu web API sarbide publikoa {} erabiliz"
 
+msgid "GAME OPTIONS"
+msgstr "JOKU AUKERAK"
+
 msgid "GO TO LETTER"
 msgstr "JOAN LETRARA"
 
@@ -3628,9 +3634,6 @@ msgstr "Azken jokatutakoa: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Zenbat aldiz jokatua: "
-
-msgid "GAME OPTIONS"
-msgstr "JOKU AUKERAK"
 
 msgid "SAVE STATES"
 msgstr "GORDETAKO EGOERAK"

@@ -3098,6 +3098,9 @@ msgstr "BẬT TRUY CẬP API WEB PUBLIC"
 msgid "Allow public web access API using {}"
 msgstr "Cho phép truy cập public web Api thông qua {}"
 
+msgid "GAME OPTIONS"
+msgstr "TÙY CHỌN TRÒ CHƠI"
+
 msgid "GO TO LETTER"
 msgstr "ĐẾN CHỮ CÁI"
 
@@ -3206,9 +3209,6 @@ msgstr "Lần chơi gần nhất: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Số lần chơi: "
-
-msgid "GAME OPTIONS"
-msgstr "TÙY CHỌN TRÒ CHƠI"
 
 msgid "SAVE STATES"
 msgstr "ĐIỂM LƯU"

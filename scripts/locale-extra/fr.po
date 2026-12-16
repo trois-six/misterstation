@@ -4323,3 +4323,87 @@ msgstr "PAS DE RÉSEAU"
 # machine translation, to review
 msgid "THE CLOCK IS NOT SET: CERTIFICATES CANNOT BE CHECKED"
 msgstr "L'HORLOGE N'EST PAS RÉGLÉE : LES CERTIFICATS NE PEUVENT PAS ÊTRE VÉRIFIÉS"
+
+# machine translation, to review
+msgid "USE GLOBAL"
+msgstr "UTILISER LE RÉGLAGE GLOBAL"
+
+# machine translation, to review
+msgid "90° CLOCKWISE"
+msgstr "90° SENS HORAIRE"
+
+# machine translation, to review
+msgid "90° COUNTERCLOCKWISE"
+msgstr "90° SENS ANTIHORAIRE"
+
+# machine translation, to review
+msgid "CHANGE GAMELIST VIEW STYLE"
+msgstr "CHANGER LE STYLE DE VUE DE LA LISTE"
+
+# machine translation, to review
+msgid "RANDOM GAME"
+msgstr "JEU ALÉATOIRE"
+
+# machine translation, to review
+msgid "RANDOM FAVORITE"
+msgstr "FAVORI ALÉATOIRE"
+
+# machine translation, to review
+msgid "ADD/REMOVE FAVORITE"
+msgstr "AJOUTER/RETIRER DES FAVORIS"
+
+# machine translation, to review
+msgid "NEXT LETTER"
+msgstr "LETTRE SUIVANTE"
+
+# machine translation, to review
+msgid "START SCREENSAVER"
+msgstr "LANCER L’ÉCRAN DE VEILLE"
+
+# machine translation, to review
+msgid "HOLD"
+msgstr "MAINTENIR"
+
+# machine translation, to review
+msgid "HOLD SHORTCUTS"
+msgstr "RACCOURCIS PAR APPUI LONG"
+
+# machine translation, to review
+msgid "SWITCH X & Y BUTTONS IN EMULATIONSTATION"
+msgstr "INVERSER LES BOUTONS X ET Y DE L’INTERFACE"
+
+# machine translation, to review
+msgid "SWITCH X & Y BUTTONS IN MISTERSTATION"
+msgstr "INVERSER LES BOUTONS X ET Y DANS MISTERSTATION"
+
+# machine translation, to review
+msgid "Switches the North and West buttons' functionality"
+msgstr "Inverse les fonctions des boutons Nord et Ouest"
+
+# machine translation, to review
+msgid "FOLDER SCREEN ROTATION"
+msgstr "ROTATION DE L’ÉCRAN DU DOSSIER"
+
+# machine translation, to review
+msgid "ARTWORK ASPECT RATIO"
+msgstr "FORMAT DES ILLUSTRATIONS"
+
+# machine translation, to review
+msgid "The shape of the screen, for game artwork to keep its proportions on CRT modes."
+msgstr "La forme de l’écran, pour que les illustrations des jeux gardent leurs proportions dans les modes CRT."
+
+# machine translation, to review
+msgid "FRAMEBUFFER"
+msgstr "FRAMEBUFFER"
+
+# machine translation, to review
+msgid "TEXT SCROLL SPEED"
+msgstr "VITESSE DE DÉFILEMENT DU TEXTE"
+
+# machine translation, to review
+msgid "How fast the texts too long for their box scroll sideways."
+msgstr "La vitesse à laquelle les textes trop longs pour leur cadre défilent latéralement."
+
+# machine translation, to review
+msgid "FAST"
+msgstr "RAPIDE"

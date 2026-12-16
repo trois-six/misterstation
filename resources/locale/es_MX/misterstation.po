@@ -1841,6 +1841,9 @@ msgid ""
 msgstr ""
 "Reduce el lag al entrar y salir de las listas de juegos. Aumenta el tiempo de arranque del sistema"
 
+msgid "SLOW"
+msgstr "LENTO"
+
 msgid "LANGUAGE (REGION)"
 msgstr "IDIOMA (REGIÓN)"
 
@@ -3528,6 +3531,9 @@ msgstr "ACTIVAR EL ACCESO POR WEB"
 msgid "Allow public web access API using {}"
 msgstr "Permitir el acceso web usando {}"
 
+msgid "GAME OPTIONS"
+msgstr "OPCIONES DEL JUEGO"
+
 msgid "GO TO LETTER"
 msgstr "IR A LETRA"
 
@@ -3637,9 +3643,6 @@ msgstr "Jugaste por última vez: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Partidas jugadas: "
-
-msgid "GAME OPTIONS"
-msgstr "OPCIONES DEL JUEGO"
 
 msgid "SAVE STATES"
 msgstr "PARTIDAS GUARDADAS"

@@ -2143,6 +2143,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr "Уменьшает лаги в списке игр, увеличивает время загрузки"
 
+msgid "SLOW"
+msgstr "МЕДЛЕННО"
+
 msgid "LANGUAGE (REGION)"
 msgstr "ЯЗЫК (РЕГИОН)"
 
@@ -6217,6 +6220,9 @@ msgstr ""
 "ТОКЕН WEB API\n"
 "{}"
 
+msgid "GAME OPTIONS"
+msgstr "ПАРАМЕТРЫ"
+
 msgid "GO TO LETTER"
 msgstr "ПЕРЕЙТИ К СИМВОЛУ"
 
@@ -6360,9 +6366,6 @@ msgstr "Последний запуск: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Сыграно раз: "
-
-msgid "GAME OPTIONS"
-msgstr "ПАРАМЕТРЫ"
 
 msgid "SAVE STATES"
 msgstr "БЫСТРОЕ СОХРАНЕНИЕ"

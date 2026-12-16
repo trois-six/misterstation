@@ -2130,6 +2130,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr "시스템 메뉴에서 게임리스트에 들어갈 때 지연을 감소, 부팅 시간 증가"
 
+msgid "SLOW"
+msgstr "느림"
+
 msgid "LANGUAGE (REGION)"
 msgstr "언어 (지역)"
 
@@ -6180,6 +6183,9 @@ msgstr ""
 "웹 API 토큰\n"
 "{}"
 
+msgid "GAME OPTIONS"
+msgstr "게임 옵션"
+
 msgid "GO TO LETTER"
 msgstr "단어로 이동"
 
@@ -6320,9 +6326,6 @@ msgstr "최근 실행: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "플레이 시간: "
-
-msgid "GAME OPTIONS"
-msgstr "게임 옵션"
 
 msgid "SAVE STATES"
 msgstr "상태 저장"

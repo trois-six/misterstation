@@ -2595,6 +2595,9 @@ msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΔΗΜΟΣΙΑΣ ΠΡΟΣΒΑΣΗΣ WEB API"
 msgid "Allow public web access API using {}"
 msgstr "Επιτρεψτε δημοσια προσβαση ιστου στο API χρησιμοποιωντας {}"
 
+msgid "GAME OPTIONS"
+msgstr "ΕΠΙΛΟΓΕΣ ΠΑΙΧΝΙΔΙΟΥ"
+
 msgid "GO TO LETTER"
 msgstr "ΠΗΓΑΙΝΕ ΣΤΟ ΓΡΑΜΜΑ"
 
@@ -2696,9 +2699,6 @@ msgstr "Παιχτηκε τελευταια φορα: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Φορες που παιχτηκε: "
-
-msgid "GAME OPTIONS"
-msgstr "ΕΠΙΛΟΓΕΣ ΠΑΙΧΝΙΔΙΟΥ"
 
 msgid "SAVE STATES"
 msgstr "ΑΠΟΘΗΚΕΥΣΗ ΚΑΤΑΣΤΑΣΗΣ"

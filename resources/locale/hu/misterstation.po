@@ -1814,6 +1814,9 @@ msgid ""
 msgstr ""
 "Csökkenti a késést, amikor a játéklistákat a rendszermenüből adja meg, növeli a rendszerindítási időt"
 
+msgid "SLOW"
+msgstr "LASSÚ"
+
 msgid "LANGUAGE (REGION)"
 msgstr "NYELV (RÉGIÓ)"
 
@@ -3476,6 +3479,9 @@ msgstr "NYILVÁNOS WEBES API-HOZZÁFÉRÉS ENGEDÉLYEZÉSE"
 msgid "Allow public web access API using {}"
 msgstr "Publikus web hozzáférési API engedélyezve {} használatával"
 
+msgid "GAME OPTIONS"
+msgstr "JÁTÉK BEÁLLÍTÁSOK"
+
 msgid "GO TO LETTER"
 msgstr "UGRÁS BETŰHÖZ"
 
@@ -3585,9 +3591,6 @@ msgstr "Utoljára játszva: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Játszott idő: "
-
-msgid "GAME OPTIONS"
-msgstr "JÁTÉK BEÁLLÍTÁSOK"
 
 msgid "SAVE STATES"
 msgstr "ÁLLAPOTOK MENTÉSE"

@@ -1838,6 +1838,9 @@ msgid ""
 msgstr ""
 "Micșorează latența când se intră în listele de jocuri din meniul de sistem, dar mărește timpul de boot"
 
+msgid "SLOW"
+msgstr "LENT"
+
 msgid "LANGUAGE (REGION)"
 msgstr "LIMBĂ (REGIUNE)"
 
@@ -3529,6 +3532,9 @@ msgstr "ACTIVEAZĂ ACCES API WEB PUBLIC"
 msgid "Allow public web access API using {}"
 msgstr "Permite acces web public prin API folosind {}"
 
+msgid "GAME OPTIONS"
+msgstr "OPȚIUNI JOC"
+
 msgid "GO TO LETTER"
 msgstr "SALT LA LITERĂ"
 
@@ -3639,9 +3645,6 @@ msgstr "Jucat ultima dată: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Număr partide jucate: "
-
-msgid "GAME OPTIONS"
-msgstr "OPȚIUNI JOC"
 
 msgid "SAVE STATES"
 msgstr "STĂRI SALVATE"

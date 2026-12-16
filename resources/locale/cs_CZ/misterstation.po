@@ -3113,6 +3113,9 @@ msgstr "POVOLIT VEŘEJNÝ PŘÍSTUP K WEBOVÉMU ROZHRANÍ API"
 msgid "Allow public web access API using {}"
 msgstr "Povolit veřejný přístup k rozhraní pomocí API {}"
 
+msgid "GAME OPTIONS"
+msgstr "HERNÍ MOŽNOSTI"
+
 msgid "GO TO LETTER"
 msgstr "PŘEJÍT NA DOPIS"
 
@@ -3223,9 +3226,6 @@ msgstr "Naposledy přehrané: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Přehrané časy: "
-
-msgid "GAME OPTIONS"
-msgstr "HERNÍ MOŽNOSTI"
 
 msgid "SAVE STATES"
 msgstr "ULOŽENÉ"

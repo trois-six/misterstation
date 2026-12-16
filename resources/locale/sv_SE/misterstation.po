@@ -1834,6 +1834,9 @@ msgid ""
 msgstr ""
 "Minskar fördröjningen vid inmatning av spellistor från systemmenyn, ökar starttiden"
 
+msgid "SLOW"
+msgstr "LÅNGSAM"
+
 msgid "LANGUAGE (REGION)"
 msgstr "SPRÅK (REGION)"
 
@@ -3522,6 +3525,9 @@ msgstr "AKTIVERA OFFENTLIG WEBBAPI-ÅTKOMST"
 msgid "Allow public web access API using {}"
 msgstr "Tillåt allmän webbåtkomst till API med {}"
 
+msgid "GAME OPTIONS"
+msgstr "SPELOPTIONER"
+
 msgid "GO TO LETTER"
 msgstr "GÅ TILL BREV"
 
@@ -3631,9 +3637,6 @@ msgstr "Senast spelat: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Spelade tider: "
-
-msgid "GAME OPTIONS"
-msgstr "SPELOPTIONER"
 
 msgid "SAVE STATES"
 msgstr "RÄDDA STATEN"

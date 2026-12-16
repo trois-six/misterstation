@@ -2134,6 +2134,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr "减少从系统菜单输入游戏列表时的延迟，增加启动时间"
 
+msgid "SLOW"
+msgstr "慢速"
+
 msgid "LANGUAGE (REGION)"
 msgstr "语言（地区）"
 
@@ -6183,6 +6186,9 @@ msgstr ""
 "WEB API 令牌\n"
 "{}"
 
+msgid "GAME OPTIONS"
+msgstr "游戏设置"
+
 msgid "GO TO LETTER"
 msgstr "跳转至首字母"
 
@@ -6322,9 +6328,6 @@ msgstr "最后游玩时间: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "游玩次数: "
-
-msgid "GAME OPTIONS"
-msgstr "游戏设置"
 
 msgid "SAVE STATES"
 msgstr "存档槽"

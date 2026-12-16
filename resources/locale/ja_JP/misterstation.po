@@ -2131,6 +2131,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr "メニューからゲームリストに入るラグを減少(起動時間が長くなります)"
 
+msgid "SLOW"
+msgstr "遅い"
+
 msgid "LANGUAGE (REGION)"
 msgstr "言語（地域）"
 
@@ -6196,6 +6199,9 @@ msgstr ""
 "WEB API トークン\n"
 "{}"
 
+msgid "GAME OPTIONS"
+msgstr "ゲーム設定"
+
 msgid "GO TO LETTER"
 msgstr "英数字に移動"
 
@@ -6336,9 +6342,6 @@ msgstr "最後にプレイした日時: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "プレイ回数: "
-
-msgid "GAME OPTIONS"
-msgstr "ゲーム設定"
 
 msgid "SAVE STATES"
 msgstr "ステートマネージャ"

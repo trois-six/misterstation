@@ -1018,6 +1018,12 @@ msgstr ""
 msgid "Switches the South and East buttons' functionality"
 msgstr ""
 
+msgid "SWITCH X & Y BUTTONS IN MISTERSTATION"
+msgstr ""
+
+msgid "Switches the North and West buttons' functionality"
+msgstr ""
+
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr ""
 
@@ -1411,6 +1417,9 @@ msgid "GAMELIST VIEW STYLE"
 msgstr ""
 
 msgid "VIEW CUSTOMIZATION"
+msgstr ""
+
+msgid "FOLDER SCREEN ROTATION"
 msgstr ""
 
 msgid "ADVANCED SYSTEM OPTIONS"
@@ -1988,6 +1997,9 @@ msgstr ""
 msgid "GAME MEDIAS DURING FAST SCROLLING"
 msgstr ""
 
+msgid "HOLD SHORTCUTS"
+msgstr ""
+
 msgid "QUICK JUMP LETTER"
 msgstr ""
 
@@ -2003,6 +2015,28 @@ msgstr ""
 
 msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
+msgstr ""
+
+msgid "ARTWORK ASPECT RATIO"
+msgstr ""
+
+msgid ""
+"The shape of the screen, for game artwork to keep its proportions on CRT modes."
+msgstr ""
+
+msgid "FRAMEBUFFER"
+msgstr ""
+
+msgid "TEXT SCROLL SPEED"
+msgstr ""
+
+msgid "How fast the texts too long for their box scroll sideways."
+msgstr ""
+
+msgid "SLOW"
+msgstr ""
+
+msgid "FAST"
 msgstr ""
 
 msgid "LANGUAGE (REGION)"
@@ -3709,6 +3743,9 @@ msgid "RETROARCH MENU DRIVER"
 msgstr ""
 
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr ""
+
+msgid "SWITCH X & Y BUTTONS IN EMULATIONSTATION"
 msgstr ""
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
@@ -6431,6 +6468,39 @@ msgid ""
 "{}"
 msgstr ""
 
+msgid "USE GLOBAL"
+msgstr ""
+
+msgid "90° CLOCKWISE"
+msgstr ""
+
+msgid "90° COUNTERCLOCKWISE"
+msgstr ""
+
+msgid "CHANGE GAMELIST VIEW STYLE"
+msgstr ""
+
+msgid "RANDOM GAME"
+msgstr ""
+
+msgid "RANDOM FAVORITE"
+msgstr ""
+
+msgid "ADD/REMOVE FAVORITE"
+msgstr ""
+
+msgid "GAME OPTIONS"
+msgstr ""
+
+msgid "NEXT LETTER"
+msgstr ""
+
+msgid "START SCREENSAVER"
+msgstr ""
+
+msgid "HOLD"
+msgstr ""
+
 msgid "GO TO LETTER"
 msgstr ""
 
@@ -6546,9 +6616,6 @@ msgid "Last played: "
 msgstr ""
 
 msgid "Times played: "
-msgstr ""
-
-msgid "GAME OPTIONS"
 msgstr ""
 
 msgid "SAVE STATES"
