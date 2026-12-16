@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -151,7 +151,7 @@ existing items under "Other follow-ups".
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept deliberately: unwinding tables cost binary size and a panic is a bug to fix |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
 | RetroAchievements: no hash for Atari Jaguar CD CHD images (CHD metadata has no sessions), encrypted 3DS programs (they need the console's keys) and GameCube/Wii compressed containers (RVZ, WIA, GCZ, WBFS)[^retroachievements] | readers for those formats if wanted |
-| RetroAchievements unlocking on MiSTer (2026-11-16): the detection of a Main_MiSTer with rcheevos and the `/media/fat/retroachievements.cfg` it reads are written from odelot's fork's sources, not tried on a board[^retroachievements] | on the DE10-Nano with that fork: the marker found in `/proc/<pid>/exe`, the detection time behind the busy popup, the file written on closing the menu, an achievement unlocked after a core load; and the plain Main_MiSTer found without it |
+| RetroAchievements unlocking on MiSTer: checked on the DE10-Nano on 2026-12-16 with odelot's v1.18.0 as `MiSTer_RA` (the marker found through `MiSTer.ini`'s `[RA_*]` line in 170 ms, the plain Main found without it in 48-148 ms, `retroachievements.cfg` written on closing the menu, an `RA_NES` core load restarting Main as `MiSTer_RA`, see the [core builds notes](mister-core-variants.md)); an achievement actually unlocked needs a RetroAchievements account[^retroachievements] | with the owner's account: launch a game with achievements on a RetroAchievements build and see one unlock (and the hardcore switch honoured) |
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates; Batocera's feature catalogs (es-features.po: 9-11 ms and 630 KB on a PC) | measure on the DE10-Nano |
 | The extra translations of ten languages await human review | review scripts/locale-extra/*.po (see [the locale notes](batocera-locale.md)) |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |

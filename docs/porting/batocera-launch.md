@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -652,10 +652,16 @@ The order follows Batocera's `launchGame`:
   that Main does not pick a longer-named core), then
   `Mgl::merge_options`. Games loaded directly (`.mra`, `.mgl`, `.rbf`,
   `mode="direct"`) are not changed; the slots stay the system's.
+* Without a Batocera core choice, the build of the system's core chosen
+  for the game or its system (CORE VERSION, `corevariant`; AUTO follows
+  CORE PREFERENCE) replaces it, a RetroAchievements build under the set
+  name `RA_<set>`, a compatible `<core>` with its own slots; a slot naming
+  its own core keeps it whatever is chosen; every reference is pinned to
+  the core's own file (see [MiSTer core builds](mister-core-variants.md)).
 * The launcher itself reads no setting: the choice is built by
   `file_data`. `MiSTer.ini` is not touched[^decisions].
-* Cost: one listing of the core's folder when a core is chosen; nothing
-  otherwise.
+* Cost: one listing of the core's folder (kept while unchanged) per
+  launch, and of the chosen build's folder; nothing else.
 
 # E10: startup game
 

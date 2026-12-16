@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and, on MiSTer, through a Main_MiSTer that supports it (else display only), with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -320,8 +320,15 @@ integrator to call, see below).
   Detection (`detect_mister_unlock`): the first time RETROACHIEVEMENTS
   SETTINGS opens on a MiSTer in the session, behind the busy popup, the
   running Main_MiSTer's binary (`/proc/<pid of MiSTer>/exe`, else
-  `/media/fat/MiSTer`) is searched for rcheevos' user agent marker
-  (`rcheevos/`) in 64 KB chunks; the answer is kept for the session.
+  `/media/fat/MiSTer`), then each Main a `main=` line of `MiSTer.ini`
+  names (2026-12-16: Update_All and MiSTerStation's installer put the fork
+  beside the official Main as `MiSTer_RA`, which `[RA_*]
+  main=MiSTer_RA` starts for the cores launched as `RA_<core>`; the menu
+  itself runs the official Main), is searched for rcheevos' user agent
+  marker (`rcheevos/`) in 64 KB chunks; the answer is kept until an
+  update, an install or a rollback of that Main (`reset_mister_unlock`).
+  MAIN_MISTER WITH RETROACHIEVEMENTS installs it on request (see the
+  [MiSTer core builds notes](mister-core-variants.md)).
   The configuration file need not exist: it is created. When found, the
   menu shows HARDCORE MODE (`global.retroachievements.hardcore`).
 * The fork is set up by editing that file by hand, so the menu reads it
