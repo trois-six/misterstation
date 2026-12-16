@@ -540,8 +540,30 @@ impl SystemView {
             if it.is_visible() {
                 let mut logo: Option<ComponentRef> = None;
 
+                // Degauss: the user's picture of the system (`logos`
+                // folder), with or without a logo in the theme
+                let user_logo = crate::app::user_logos::find(it.get_name());
+
                 // make logo
-                if let Some(logo_elem) = theme.get_element("system", "logo", "image") {
+                if let Some(user_logo) = &user_logo {
+                    let mut l = ImageComponent::new_ex(false, false);
+                    // (loaded when drawn or in the background)
+                    l.set_deferred();
+                    l.set_max_size_v(self.carousel.logo_size * self.carousel.logo_scale);
+                    l.set_is_linear(true);
+                    if theme.get_element("system", "logo", "image").is_some() {
+                        // the theme's logo properties (color, Batocera's)
+                        l.apply_theme(
+                            &theme,
+                            "system",
+                            "logo",
+                            theme_flags::PATH | theme_flags::COLOR,
+                        );
+                    }
+                    l.set_image(user_logo, false);
+                    l.set_rotate_by_target_size(true);
+                    logo = Some(gui_component::make(l));
+                } else if let Some(logo_elem) = theme.get_element("system", "logo", "image") {
                     // ES bug fixed: ES reads `path` unchecked (an exception,
                     // so a crash, when the element has none: Batocera's
                     // dialect leaves it out when the file is missing); no
@@ -4234,6 +4256,32 @@ mod tests {
         v.base.finish_animation(0);
         v.update(0);
         assert_eq!(settled(&mut v), expected);
+    }
+
+    /// Degauss's `logos` folder: a picture named after a system replaces
+    /// its logo, the theme's or the text; the other systems keep theirs.
+    #[test]
+    fn a_user_logo_replaces_the_system_logo() {
+        let env = setup();
+        add_system(&env, "nes", &["a.nes"]);
+        add_system(&env, "snes", &["c.nes"]);
+        let dir = crate::app::user_logos::folder();
+        std::fs::create_dir_all(&dir).unwrap();
+        // (loaded when drawn: the contents are not read here)
+        std::fs::write(format!("{dir}/NES.png"), b"png").unwrap();
+        crate::app::user_logos::reset();
+        let v = SystemView::new();
+        let logo = v.entries()[0].data.logo.borrow();
+        let image = logo.as_any().downcast_ref::<ImageComponent>().unwrap();
+        let path = image.get_texture().and_then(|t| t.file_path());
+        assert_eq!(path, Some(format!("{dir}/NES.png")));
+        // placed like the theme's logos
+        assert_eq!(logo.get_origin(), Vec2::new(0.5, 0.5));
+        let other = v.entries()[1].data.logo.borrow();
+        let text = other.as_any().downcast_ref::<TextComponent>().unwrap();
+        assert_eq!(text.text(), "snes");
+        drop((logo, other));
+        crate::app::user_logos::reset();
     }
 
     #[test]

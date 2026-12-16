@@ -418,6 +418,13 @@ pub trait SimpleGameListView: IGameListView {
         s.header_image
             .borrow_mut()
             .apply_theme(theme, name, "logo", ALL);
+        // Degauss: the user's picture of the system (`logos` folder), in
+        // the place of the logo the theme shows
+        if s.header_image.borrow().has_image()
+            && let Some(user_logo) = crate::app::user_logos::find(s.root.get_system().get_name())
+        {
+            s.header_image.borrow_mut().set_image(&user_logo, false);
+        }
         s.header_text
             .borrow_mut()
             .apply_theme(theme, name, "logoText", ALL);

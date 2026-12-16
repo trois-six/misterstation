@@ -2144,6 +2144,8 @@ impl ViewController {
     /// ES does for its preloaded views.
     pub fn reload_all(&self, theme_changed: bool) {
         crate::app::es_main::install_theme_environment();
+        // Degauss: the user's logos listed again for the new views
+        crate::app::user_logos::reset();
 
         let selected = (self.state.borrow().viewing == ViewMode::SystemSelect)
             .then(|| self.get_selected_system())
