@@ -937,6 +937,38 @@ mod tests {
         }
     }
 
+    /// What a component does not override: no value, no wheel, no hold
+    /// shortcut nor prompt action; its center and rotation origin from
+    /// its base.
+    #[test]
+    fn default_methods_of_a_component() {
+        let mut c = Probe {
+            base: GuiComponentBase::new(),
+            consume: false,
+            log: Rc::default(),
+            name: "p",
+        };
+        c.set_value("x");
+        assert_eq!(c.get_value(), "");
+        assert!(!c.is_processing());
+        c.base_mut().is_processing = true;
+        assert!(c.is_processing());
+        assert!(!c.on_mouse_wheel(1));
+        assert!(!c.hold_shortcut("random", false));
+        assert!(!c.hold_shortcut("random", true));
+        assert!(!c.help_prompt_action("a"));
+        // the center, after the origin
+        c.set_position(100.0, 50.0, 0.0);
+        c.set_size(20.0, 10.0);
+        assert_eq!(c.get_center(), Vec2::new(110.0, 55.0));
+        c.set_origin(0.5, 0.5);
+        assert_eq!(c.get_center(), Vec2::new(100.0, 50.0));
+        assert_eq!(c.base().rotation_origin, Vec2::new(0.5, 0.5));
+        c.set_rotation_origin(0.0, 1.0);
+        assert_eq!(c.base().rotation_origin, Vec2::new(0.0, 1.0));
+        assert!(c.log.borrow().is_empty());
+    }
+
     #[test]
     fn children_helpers_call_every_child_in_order() {
         let log = Rc::new(RefCell::new(Vec::new()));
