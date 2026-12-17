@@ -3019,6 +3019,9 @@ msgstr "ストレージ"
 msgid "VIDEO & AUDIO"
 msgstr "映像と音声"
 
+msgid "DISPLAY"
+msgstr "ディスプレイ"
+
 msgid "DATE & TIME"
 msgstr "日付と時刻"
 
@@ -5023,9 +5026,6 @@ msgstr "メモリ"
 
 msgid "UPTIME"
 msgstr "稼働時間"
-
-msgid "DISPLAY"
-msgstr "ディスプレイ"
 
 msgid "SD CARD"
 msgstr "SD カード"

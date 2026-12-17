@@ -319,6 +319,13 @@ pub struct VideoConfig {
     /// `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS` (SDL platform only; the
     /// evdev source always reads its devices).
     pub background_joystick_input: bool,
+    /// A quarter turn (`screen_rotate` 1 or 3) also turns the screen's size
+    /// when `screen_width`/`screen_height` are not set: the window's size
+    /// swapped, a portrait screen (MiSTer's SCREEN ROTATION row, as
+    /// Batocera's display rotation gives ES a turned display). False keeps
+    /// the window's size, ES's quirk with `--screenrotate`. Only the
+    /// framebuffer display (MiSTer) reads it.
+    pub turn_screen_size: bool,
 }
 
 /// A live display: the renderer backend for [`crate::core::renderer::init`]

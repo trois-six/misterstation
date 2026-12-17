@@ -10,6 +10,7 @@ pub mod bluetooth;
 pub mod controllers;
 pub(crate) mod countries;
 pub mod date_time;
+pub mod display;
 pub mod game_drives;
 pub mod info;
 pub mod ini_settings;

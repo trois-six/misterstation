@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, MiSTer scripts, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, scripts, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T14:30:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -370,6 +370,7 @@ read, the directory listings say what exists.
 | `mister_security` | SYSTEM SETTINGS > SECURITY | `security::open` |
 | `mister_storage` | SYSTEM SETTINGS > STORAGE (NETWORK SHARES inside) | `storage::open` |
 | `mister_video_audio` | SYSTEM SETTINGS > VIDEO & AUDIO | `ini_settings::open` |
+| `mister_display` | SYSTEM SETTINGS > DISPLAY (SCREEN ROTATION, SCREEN OFFSET X/Y) | `display::open` |
 | `mister_date_time` | SYSTEM SETTINGS > DATE & TIME (MAC ADDRESS inside) | `date_time::open` |
 | `mister_updates` | SYSTEM SETTINGS > UPDATES | `updates::open` |
 | `mister_scripts` | SYSTEM SETTINGS > SCRIPTS | `scripts::open` |
@@ -524,6 +525,37 @@ warning by itself.
   operations are applied to its new content and saved) or DISCARD. The
   toast says the changes apply when the next core starts; boot and
   screen options also show Batocera's "REBOOT REQUIRED" toast.
+
+## DISPLAY (`display.rs`)
+
+* SCREEN ROTATION (Batocera's display rotation row: 0, 90, 180 or 270
+  degrees clockwise) and SCREEN OFFSET X / Y (-100 to 100 pixels): ES's
+  `ScreenRotate` and `ScreenOffsetX/Y`, which ES takes from its command
+  line only and never saves, kept in `SavedScreenRotate` and
+  `SavedScreenOffsetX/Y` (written only when not 0, as `SavedVSync` keeps
+  the VSYNC row) and applied at startup unless `--screenrotate` /
+  `--screenoffset` is given (`es_main::apply_saved_screen`).
+* Applied when the menu closes: the live settings set, then
+  `es_main::request_screen_placement` and `framebuffer::request_reclaim`:
+  the main loop takes the screen again as `SIGUSR1` does, and
+  `PlatformState::open` puts the rotation and offsets in the display
+  configuration (the display is recreated at each acquisition).
+* A quarter turn turns the screen's size (`VideoConfig::turn_screen_size`,
+  read by `fbdev::geometry_for` when `ScreenWidth/Height` are not set): a
+  portrait screen, as Batocera's display rotation gives ES a turned
+  display. ES's `--screenrotate` keeps the window's size (its quirk, kept
+  for the option).
+* When the screen comes back at another size, the next main loop step
+  closes the GUIs above the view controller (laid out for the old size)
+  and rebuilds the views with their themes (`rebuild_for_new_screen_size`;
+  Batocera restarts or reboots after such a change). A folder's own
+  rotation keeps its own rebuild; the new global rotation becomes its
+  base.
+* Deviation from Batocera: no AUTO (Batocera's display default, here 0
+  degrees); applied at the menu's close instead of after a reboot.
+  SCREEN OFFSET is a MiSTer addition.
+* Cost: nothing to open it (no I/O); a change takes the screen again once
+  (an F9 round trip at most, the display recreated).
 
 ## DATE & TIME and MAC ADDRESS (`date_time.rs`)
 

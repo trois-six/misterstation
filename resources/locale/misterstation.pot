@@ -2934,6 +2934,9 @@ msgstr ""
 msgid "VIDEO & AUDIO"
 msgstr ""
 
+msgid "DISPLAY"
+msgstr ""
+
 msgid "DATE & TIME"
 msgstr ""
 
@@ -5038,6 +5041,12 @@ msgid ""
 "{}"
 msgstr ""
 
+msgid "SCREEN OFFSET X"
+msgstr ""
+
+msgid "SCREEN OFFSET Y"
+msgstr ""
+
 msgid "{} FREE OF {}"
 msgstr ""
 
@@ -5063,9 +5072,6 @@ msgid "MEMORY"
 msgstr ""
 
 msgid "UPTIME"
-msgstr ""
-
-msgid "DISPLAY"
 msgstr ""
 
 msgid "SD CARD"

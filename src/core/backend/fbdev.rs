@@ -504,11 +504,25 @@ pub fn geometry_for(config: &VideoConfig, mode_width: i32, mode_height: i32) -> 
     // `renderer::swap_buffers`). The placement treats it as 0, which only
     // ever copies black.
     let screen_rotate = config.screen_rotate;
+    // MiSTer's SCREEN ROTATION: a quarter turn turns the screen's size too
+    // (`VideoConfig::turn_screen_size`)
+    let (screen_width, screen_height) = if config.turn_screen_size
+        && matches!(screen_rotate, 1 | 3)
+        && config.screen_width == 0
+        && config.screen_height == 0
+    {
+        (window_height, window_width)
+    } else {
+        (
+            or(config.screen_width, window_width),
+            or(config.screen_height, window_height),
+        )
+    };
     Geometry {
         window_width,
         window_height,
-        screen_width: or(config.screen_width, window_width),
-        screen_height: or(config.screen_height, window_height),
+        screen_width,
+        screen_height,
         screen_offset_x: config.screen_offset_x,
         screen_offset_y: config.screen_offset_y,
         screen_rotate,
@@ -2478,6 +2492,7 @@ mod tests {
             monitor_id: 0,
             fb_device: String::new(),
             background_joystick_input: false,
+            turn_screen_size: false,
         };
         let g = geometry_for(&config, 1280, 720);
         assert_eq!((g.window_width, g.window_height), (1280, 720));
@@ -2493,5 +2508,54 @@ mod tests {
         );
         // kept: the renderer draws nothing, like ES
         assert_eq!(g.screen_rotate, 7);
+    }
+
+    /// MiSTer's SCREEN ROTATION: a quarter turn gives a portrait screen
+    /// unless a screen size is set; `--screenrotate` keeps ES's quirk.
+    #[test]
+    fn a_quarter_turn_turns_the_screen_size_when_asked() {
+        let config = VideoConfig {
+            driver: super::super::VideoDriver::Fbdev,
+            renderer: super::super::RendererKind::Software,
+            window_width: 0,
+            window_height: 0,
+            screen_width: 0,
+            screen_height: 0,
+            screen_offset_x: 0,
+            screen_offset_y: 0,
+            screen_rotate: 1,
+            windowed: false,
+            fullscreen_borderless: false,
+            vsync: true,
+            monitor_id: 0,
+            fb_device: String::new(),
+            background_joystick_input: false,
+            turn_screen_size: true,
+        };
+        let size = |c: &VideoConfig| {
+            let g = geometry_for(c, 960, 540);
+            (g.screen_width, g.screen_height)
+        };
+        assert_eq!(size(&config), (540, 960));
+        let three = VideoConfig {
+            screen_rotate: 3,
+            ..config.clone()
+        };
+        assert_eq!(size(&three), (540, 960));
+        let half = VideoConfig {
+            screen_rotate: 2,
+            ..config.clone()
+        };
+        assert_eq!(size(&half), (960, 540));
+        let set = VideoConfig {
+            screen_width: 800,
+            ..config.clone()
+        };
+        assert_eq!(size(&set), (800, 540));
+        let es = VideoConfig {
+            turn_screen_size: false,
+            ..config
+        };
+        assert_eq!(size(&es), (960, 540));
     }
 }

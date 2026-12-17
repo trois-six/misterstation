@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 
+* **Update**: [MiSTer system menus](porting/mister-system-menus.md): SYSTEM SETTINGS > DISPLAY with SCREEN ROTATION and SCREEN OFFSET X/Y (kept in `SavedScreen*`, applied when the menu closes, a quarter turn giving a portrait screen, the views rebuilt after a size change). [MiSTer integration](MISTER.md): "Screen rotation and offsets". [Follow-ups](porting/follow-ups.md): Y22 closed. [Batocera feature inventory](research/batocera/features.md): Y22 ported on MiSTer.
 * **Update**: `porting/app-scrapers.md` lists the ScreenScraper unlisted-regions fix under "ES bugs fixed".
 
 ## 2026-12-16

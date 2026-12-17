@@ -4407,3 +4407,11 @@ msgstr "La vitesse à laquelle les textes trop longs pour leur cadre défilent l
 # machine translation, to review
 msgid "FAST"
 msgstr "RAPIDE"
+
+# machine translation, to review
+msgid "SCREEN OFFSET X"
+msgstr "DÉCALAGE DE L’ÉCRAN X"
+
+# machine translation, to review
+msgid "SCREEN OFFSET Y"
+msgstr "DÉCALAGE DE L’ÉCRAN Y"

@@ -872,6 +872,7 @@ pub(super) mod tests {
             monitor_id: -1,
             fb_device: String::new(),
             background_joystick_input: false,
+            turn_screen_size: false,
         }
     }
 

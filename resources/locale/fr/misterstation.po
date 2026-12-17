@@ -3134,6 +3134,9 @@ msgstr "STOCKAGE"
 msgid "VIDEO & AUDIO"
 msgstr "VIDÉO & AUDIO"
 
+msgid "DISPLAY"
+msgstr "AFFICHAGE"
+
 msgid "DATE & TIME"
 msgstr "DATE & HEURE"
 
@@ -5277,6 +5280,12 @@ msgstr ""
 "IMPOSSIBLE D’ENREGISTRER L’ADRESSE MAC :\n"
 "{}"
 
+msgid "SCREEN OFFSET X"
+msgstr "DÉCALAGE DE L’ÉCRAN X"
+
+msgid "SCREEN OFFSET Y"
+msgstr "DÉCALAGE DE L’ÉCRAN Y"
+
 msgid "{} FREE OF {}"
 msgstr "{} LIBRES SUR {}"
 
@@ -5304,9 +5313,6 @@ msgstr "MÉMOIRE"
 
 msgid "UPTIME"
 msgstr "TEMPS DE FONCTIONNEMENT"
-
-msgid "DISPLAY"
-msgstr "AFFICHAGE"
 
 msgid "SD CARD"
 msgstr "CARTE SD"

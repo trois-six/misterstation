@@ -89,6 +89,13 @@ pub struct CmdLine {
     /// `--vsync` was given: the VSYNC menu row's saved value
     /// ([`settings::SAVED_VSYNC`]) is not applied.
     pub vsync_given: bool,
+    /// `--screenoffset` was given: MiSTer's SCREEN OFFSET rows' saved
+    /// values ([`settings::SAVED_SCREEN_OFFSET_X`]) are not applied.
+    pub screen_offset_given: bool,
+    /// `--screenrotate` was given: the SCREEN ROTATION row's saved value
+    /// ([`settings::SAVED_SCREEN_ROTATE`]) is not applied, and the screen
+    /// keeps the window's size (ES's quirk with that option).
+    pub screen_rotate_given: bool,
 }
 
 /// The `--help` text: ES's, with MiSTerStation's options added, naming
@@ -266,6 +273,7 @@ pub fn parse_args(
                 i += 2; // skip the argument value
                 settings::set_int("ScreenOffsetX", x);
                 settings::set_int("ScreenOffsetY", y);
+                cmd.screen_offset_given = true;
             }
             "--screenrotate" => {
                 if i >= argc - 1 {
@@ -276,6 +284,7 @@ pub fn parse_args(
                 let rotate = atoi(&argv[i + 1]);
                 i += 1; // skip the argument value
                 settings::set_int("ScreenRotate", rotate);
+                cmd.screen_rotate_given = true;
             }
             "--gamelist-only" => settings::set_bool("ParseGamelistOnly", true),
             "--ignore-gamelist" => settings::set_bool("IgnoreGamelist", true),
@@ -396,6 +405,29 @@ pub fn verify_home_folder_exists(out: &mut dyn Write, err: &mut dyn Write) -> bo
 pub fn apply_saved_vsync(cmd: &CmdLine) {
     if !cmd.vsync_given {
         settings::set_bool("VSync", settings::get_bool(settings::SAVED_VSYNC));
+    }
+}
+
+/// MiSTer's SCREEN ROTATION and SCREEN OFFSET rows (SYSTEM SETTINGS >
+/// DISPLAY) kept across restarts (ES never saves `ScreenRotate` and
+/// `ScreenOffsetX/Y`, its `--screenrotate` and `--screenoffset`): they
+/// take the saved values unless the option was given.
+pub fn apply_saved_screen(cmd: &CmdLine) {
+    if !cmd.screen_rotate_given {
+        settings::set_int(
+            "ScreenRotate",
+            settings::get_int(settings::SAVED_SCREEN_ROTATE),
+        );
+    }
+    if !cmd.screen_offset_given {
+        settings::set_int(
+            "ScreenOffsetX",
+            settings::get_int(settings::SAVED_SCREEN_OFFSET_X),
+        );
+        settings::set_int(
+            "ScreenOffsetY",
+            settings::get_int(settings::SAVED_SCREEN_OFFSET_Y),
+        );
     }
 }
 
@@ -673,6 +705,7 @@ pub fn video_config_from_settings(
         monitor_id: settings::get_int("MonitorID"),
         fb_device: settings::get_string("FbDevice"),
         background_joystick_input: settings::get_bool("BackgroundJoystickInput"),
+        turn_screen_size: false,
     })
 }
 
@@ -794,6 +827,9 @@ pub struct PlatformState {
     /// rotation, kept at the first turn.
     window_size: (i32, i32),
     base_screen: Option<(i32, i32, i32)>,
+    /// The screen size of the display last opened ((0, 0) before the
+    /// first): a change sets [`SCREEN_RESIZED`].
+    screen_size: (i32, i32),
 }
 
 impl PlatformState {
@@ -814,6 +850,7 @@ impl PlatformState {
             refresh_rate: 0,
             window_size: (0, 0),
             base_screen: None,
+            screen_size: (0, 0),
         }
     }
 
@@ -845,6 +882,22 @@ impl PlatformState {
         true
     }
 
+    /// MiSTer's DISPLAY rows: the configuration's own rotation and
+    /// offsets become `placement` (rotation, offset x, offset y), a
+    /// quarter turn turning the screen's size (as a folder's rotation
+    /// does); a folder's rotation in effect is dropped, its base being the
+    /// new rotation.
+    fn apply_placement(&mut self, (rotate, offset_x, offset_y): (i32, i32, i32)) {
+        if let Some((width, height, _)) = self.base_screen.take() {
+            self.config.screen_width = width;
+            self.config.screen_height = height;
+        }
+        self.config.screen_rotate = rotate;
+        self.config.screen_offset_x = offset_x;
+        self.config.screen_offset_y = offset_y;
+        self.config.turn_screen_size = true;
+    }
+
     /// Whether a screen owner (MiSTer) is in use.
     pub fn has_screen_owner(&self) -> bool {
         self.screen.is_some()
@@ -866,10 +919,19 @@ impl PlatformState {
     /// `InputManager::init` (`None`, logged, when the display cannot be
     /// opened: `Window::init` then fails like ES's).
     pub fn open(&mut self) -> Option<Box<dyn EventSource>> {
+        if let Some(placement) = PLACEMENT_REQUEST.with(Cell::take) {
+            self.apply_placement(placement);
+        }
         match (self.create)(&self.config) {
             Ok(p) => {
                 self.refresh_rate = p.refresh_rate;
                 self.window_size = (p.geometry.window_width, p.geometry.window_height);
+                let size = (p.geometry.screen_width, p.geometry.screen_height);
+                if self.screen_size != (0, 0) && self.screen_size != size {
+                    log::info!("Screen size changed to {}x{}", size.0, size.1);
+                    SCREEN_RESIZED.with(|r| r.set(true));
+                }
+                self.screen_size = size;
                 // Batocera (I8): where the pointer is on the screen
                 crate::core::mouse::set_geometry(p.geometry);
                 renderer::init(p.geometry, p.backend);
@@ -933,6 +995,30 @@ impl PlatformState {
             screen.shutdown();
         }
     }
+}
+
+thread_local! {
+    /// MiSTer's DISPLAY rows changed the screen's rotation and offsets
+    /// (rotation, offset x, offset y): applied by the next
+    /// [`PlatformState::open`], once the screen is taken again.
+    static PLACEMENT_REQUEST: Cell<Option<(i32, i32, i32)>> = const { Cell::new(None) };
+    /// The display last opened has another screen size than the one
+    /// before (a rotation, MiSTer's CRT output): the main loop rebuilds
+    /// the views.
+    static SCREEN_RESIZED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Asks for the screen's rotation and offsets of MiSTer's SCREEN ROTATION
+/// and SCREEN OFFSET rows, applied when the screen is next taken
+/// ([`PlatformState::open`]).
+pub fn request_screen_placement(rotate: i32, offset_x: i32, offset_y: i32) {
+    PLACEMENT_REQUEST.with(|r| r.set(Some((rotate, offset_x, offset_y))));
+}
+
+/// Whether the screen size changed since the last call (the display
+/// reopened at another size).
+pub fn take_screen_resized() -> bool {
+    SCREEN_RESIZED.with(Cell::take)
 }
 
 /// The [`LaunchPlatform`] of `FileData::launchGame`, sharing the platform
@@ -1055,7 +1141,10 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
             restart: mister::power::reboot,
         });
     }
-    let config = video_config_from_settings(on_mister, cmd.video_driver_given)?;
+    let mut config = video_config_from_settings(on_mister, cmd.video_driver_given)?;
+    // MiSTer's SCREEN ROTATION turns the screen's size with it; ES's
+    // `--screenrotate` keeps the window's (its quirk)
+    config.turn_screen_size = !cmd.screen_rotate_given;
     // SIGTERM is a quit event, as with SDL (which handles it itself)
     if config.driver != VideoDriver::Sdl {
         install_term_signal_handler();
@@ -1769,6 +1858,12 @@ impl MainLoopHooks for EsLoop {
     }
 
     fn platform_step(&mut self) -> PlatformStep {
+        // the screen came back at another size (MiSTer's SCREEN ROTATION
+        // or CRT OUTPUT): the menus laid out for the old size closed, the
+        // views rebuilt for the new one
+        if take_screen_resized() {
+            rebuild_for_new_screen_size();
+        }
         // Degauss's folder rotation: the display opened again turned, the
         // views rebuilt for it, the folder kept open
         if let Some(rotate) = folder_rotation::take_request()
@@ -1778,6 +1873,8 @@ impl MainLoopHooks for EsLoop {
             log::info!("Screen rotation {rotate} (folder option)");
             let open = view_controller::get().open_folder();
             Self::recreate(&platform, false);
+            // (rebuilt here, the folder kept open)
+            take_screen_resized();
             folder_rotation::rebuild_views(open);
             return PlatformStep::Resumed;
         }
@@ -1797,6 +1894,19 @@ impl MainLoopHooks for EsLoop {
             None => PlatformStep::Continue,
         }
     }
+}
+
+/// After the screen came back at another size: the GUIs above the view
+/// controller (menus laid out for the old size) closed, the views rebuilt
+/// with their themes for the new size (Batocera restarts or reboots after
+/// such a change).
+fn rebuild_for_new_screen_size() {
+    if !view_controller::is_initialized() {
+        return;
+    }
+    crate::app::guis::gui_settings::delete_guis_above_view_controller();
+    window::flush_deferred();
+    view_controller::get().reload_all(true);
 }
 
 // ---------------------------------------------------------------------------
@@ -2093,6 +2203,7 @@ pub fn run(argv: &[String]) -> i32 {
         return 0;
     }
     apply_saved_vsync(&cmd);
+    apply_saved_screen(&cmd);
 
     // (Windows console handling and FreeImage_Initialise: not applicable)
 

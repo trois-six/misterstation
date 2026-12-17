@@ -805,6 +805,13 @@ pub fn install_reclaim_signal_handler() -> Result<()> {
     .map_err(|e| MisterError::io("sigaction SIGUSR1", e))
 }
 
+/// Asks the main loop to take the screen again, as `SIGUSR1` does (MiSTer's
+/// DISPLAY rows: the display recreated with the new rotation and
+/// offsets).
+pub fn request_reclaim() {
+    RECLAIM_REQUESTED.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// Returns and clears the pending `SIGUSR1` reclaim request; when true,
 /// call [`FbOwner::acquire`] (it dismisses a finished Scripts session).
 pub fn take_reclaim_request() -> bool {

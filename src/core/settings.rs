@@ -43,6 +43,19 @@ pub const ONE_MINUTE_IN_MS: i32 = 1000 * 60;
 /// and written as Batocera's `VSync`.
 pub const SAVED_VSYNC: &str = "SavedVSync";
 
+/// Where MiSTer's SCREEN ROTATION row (SYSTEM SETTINGS > DISPLAY) keeps its
+/// value across restarts: applied to `ScreenRotate` at startup when
+/// `--screenrotate` is not given. Saved only when not 0, so
+/// `es_settings.cfg` stays ES's.
+pub const SAVED_SCREEN_ROTATE: &str = "SavedScreenRotate";
+
+/// The SCREEN OFFSET X row's [`SAVED_SCREEN_ROTATE`]: applied to
+/// `ScreenOffsetX` unless `--screenoffset` is given.
+pub const SAVED_SCREEN_OFFSET_X: &str = "SavedScreenOffsetX";
+
+/// The SCREEN OFFSET Y row's, applied to `ScreenOffsetY`.
+pub const SAVED_SCREEN_OFFSET_Y: &str = "SavedScreenOffsetY";
+
 // these values are NOT saved to es_settings.xml
 // since they're set through command-line arguments, and not the in-program settings menu
 const SETTINGS_DONT_SAVE: &[&str] = &[
@@ -245,6 +258,12 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("RemoveMultiDiskContent", B(true)),
         ("RetroachievementsMenuitem", B(true)),
         ("RightStickVolume", B(true)),
+        // MiSTer SYSTEM SETTINGS > DISPLAY (`ScreenOffsetX/Y` and
+        // `ScreenRotate` are ES's command-line options, never saved): read
+        // at startup unless `--screenoffset` / `--screenrotate` is given
+        ("SavedScreenOffsetX", I(0)),
+        ("SavedScreenOffsetY", I(0)),
+        ("SavedScreenRotate", I(0)),
         // the VSYNC menu row's value (Batocera saves `VSync`, which is ES's
         // `--vsync` and never saved): read at startup unless `--vsync` is given
         ("SavedVSync", B(true)),

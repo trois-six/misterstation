@@ -513,6 +513,7 @@ fn video_config_reads_the_settings_like_create_window() {
             monitor_id: 2,
             fb_device: "/dev/fb1".into(),
             background_joystick_input: true,
+            turn_screen_size: false,
         }
     );
     // MiSTer: the framebuffer unless --video asked for another platform
@@ -701,6 +702,7 @@ fn test_config() -> VideoConfig {
         monitor_id: 0,
         fb_device: "/dev/fb0".into(),
         background_joystick_input: false,
+        turn_screen_size: false,
     }
 }
 

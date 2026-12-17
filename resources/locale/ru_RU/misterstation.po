@@ -3032,6 +3032,9 @@ msgstr "МЕСТО ХРАНЕНИЯ"
 msgid "VIDEO & AUDIO"
 msgstr "ВИДЕО И ЗВУК"
 
+msgid "DISPLAY"
+msgstr "ЭКРАН"
+
 msgid "DATE & TIME"
 msgstr "ДАТА И ВРЕМЯ"
 
@@ -5033,9 +5036,6 @@ msgstr "ПАМЯТЬ"
 
 msgid "UPTIME"
 msgstr "ВРЕМЯ РАБОТЫ"
-
-msgid "DISPLAY"
-msgstr "ЭКРАН"
 
 msgid "SD CARD"
 msgstr "SD-КАРТА"

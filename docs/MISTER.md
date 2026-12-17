@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T14:30:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -181,6 +181,17 @@ ARGB8888 with the top byte unused; Main's own background drawing writes
 After every `acquire()`, the display backend must therefore reopen
 `/dev/fb0`, re-read `FBIOGET_FSCREENINFO`/`VSCREENINFO`, and repaint
 everything.
+
+## Screen rotation and offsets
+
+SYSTEM SETTINGS > DISPLAY has SCREEN ROTATION (0, 90, 180 or 270
+degrees clockwise) and SCREEN OFFSET X / Y (-100 to 100 pixels). They are
+ES's `--screenrotate` and `--screenoffset`, kept across restarts in
+`es_settings.cfg` (`SavedScreenRotate`, `SavedScreenOffsetX/Y`), and
+applied when the menu closes: MiSTerStation takes the screen again with
+them. A quarter turn gives a portrait screen (a monitor turned for
+vertical games); the menus then close and the views are rebuilt for the
+new size. The command-line options still win at startup.
 
 ## MiSTerStation's menu core (FPGA compositor)
 
