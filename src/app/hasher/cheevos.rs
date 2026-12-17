@@ -67,6 +67,11 @@ mod disc;
 mod nintendo;
 mod zip_index;
 
+#[cfg(any(feature = "mister-system", test))]
+pub(crate) use disc::{
+    DiscId, FIRST_DATA, FIRST_OF_SECOND_SESSION, LARGEST, LAST, TrackSet, identify as identify_disc,
+};
+
 /// rcheevos' `RC_CONSOLE_*` ids (RetroAchievements' console ids).
 #[allow(missing_docs)]
 pub mod console {
