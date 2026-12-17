@@ -1037,8 +1037,16 @@ pub(super) fn three_do(disc: &mut Disc<'_>) -> Option<String> {
     let mut block_location = be24(&buffer, 0x65) * block_size;
     let mut sector = block_location / 2048;
     let mut size = 0usize;
+    // rcheevos bug fixed: a directory whose sectors never end (a block
+    // size of 0, a continuation pointing back) looped forever
+    let mut directory_sectors = 0;
 
     loop {
+        directory_sectors += 1;
+        if directory_sectors > 256 {
+            log::debug!("3DO directory too long");
+            break;
+        }
         track.read_sector(sector as u32, &mut buffer);
         // offset to start of entries is at offset 0x10
         let mut offset = usize::from(buffer[0x12]) << 8 | usize::from(buffer[0x13]);

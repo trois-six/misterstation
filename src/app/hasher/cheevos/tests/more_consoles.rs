@@ -666,3 +666,15 @@ fn print_fixture_hashes() {
         println!("{console}\t{path}\t{hash}");
     }
 }
+
+/// rcheevos bug fixed: a 3DO directory whose sectors never end (block
+/// size 0: the continuation is the same sector) stops instead of looping
+/// forever.
+#[test]
+fn three_do_endless_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut image = vec![0u8; 2048 * 4];
+    image[..7].copy_from_slice(&[0x01, 0x5A, 0x5A, 0x5A, 0x5A, 0x5A, 0x01]);
+    let path = write(dir.path(), "game.iso", &image);
+    assert_eq!(hash(THREEDO, &path), None);
+}

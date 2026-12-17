@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and, on MiSTer, through a Main_MiSTer that supports it (else display only), with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -414,6 +414,10 @@ integrator to call, see below).
   recursed until the stack overflowed, crashing the frontend while
   hashing. Each directory is walked once (by its first sector), at most
   64 levels deep (ISO 9660 allows 8).
+* rcheevos' `rc_hash_3do` followed a directory's continuation forever
+  when it led back to the same sector (a block size of 0, or a damaged
+  disc): the hash never ended. At most 256 directory sectors are read
+  (a real 3DO root directory holds a few); the disc then has no hash.
 
 # Deviations
 
