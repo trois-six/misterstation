@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 
+* **Creation**: [scripts, physical discs and analog CRT output without a Main fork](research/mister-scripts-discs-crt.md): the feasibility study of 2026-12-14 brought into the repository, with a status (scripts and the CRT rows done, CRT phase 1 next, physical discs and CRT phase 2 to come) and the owner's answers to its open questions.
 * **Update**: [MiSTer system menus](porting/mister-system-menus.md): SYSTEM SETTINGS > DISPLAY with SCREEN ROTATION and SCREEN OFFSET X/Y (kept in `SavedScreen*`, applied when the menu closes, a quarter turn giving a portrait screen, the views rebuilt after a size change). [MiSTer integration](MISTER.md): "Screen rotation and offsets". [Follow-ups](porting/follow-ups.md): Y22 closed. [Batocera feature inventory](research/batocera/features.md): Y22 ported on MiSTer.
 * **Update**: `porting/app-scrapers.md` lists the ScreenScraper unlisted-regions fix under "ES bugs fixed".
 
