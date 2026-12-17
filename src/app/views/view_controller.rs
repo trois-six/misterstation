@@ -4196,6 +4196,98 @@ mod tests {
         deinit();
     }
 
+    /// Degauss's hold shortcuts: START SCREENSAVER starts it once the
+    /// update is over; a view without hold shortcuts (the default) gets
+    /// the press at once.
+    #[test]
+    fn a_held_button_starts_the_screensaver() {
+        let env = setup();
+        let systems = three_systems(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        settings::set_string("ScreenSaverBehavior", "dim");
+        init();
+        let vc = get();
+        let _saver = crate::app::system_screen_saver::SystemScreenSaver::new();
+        vc.go_to_system_view(&systems[0]);
+        let config = keyboard();
+        settings::set_string("HoldShortcutY", "screensaver");
+        assert!(vc.input(&config, key("y", 1)));
+        vc.update(1000);
+        assert!(!window::is_screen_saver_shown());
+        window::flush_deferred();
+        assert!(window::is_screen_saver_shown());
+        assert!(window::cancel_screen_saver());
+        vc.input(&config, key("y", 0));
+        // (the saver goes under the test lock, see its own tests)
+        window::with(|w| w.screen_saver = None);
+
+        // the stand-in views have no hold shortcut: the press is theirs
+        let log = Log::default();
+        fake_views(&vc, &systems, &log);
+        vc.go_to_game_list(&systems[0]);
+        log.borrow_mut().clear();
+        settings::set_string("HoldShortcutY", "random");
+        assert!(vc.input(&config, key("y", 1)));
+        assert!(vc.hold.get().is_none());
+        assert_eq!(*log.borrow(), ["a input 8"]);
+        settings::set_string("HoldShortcutY", "");
+        deinit();
+    }
+
+    /// Degauss's folder rotation: the folder open in the game list shown,
+    /// open again once the views are rebuilt for the turned display.
+    #[test]
+    fn the_open_folder_stays_open_when_the_views_are_rebuilt() {
+        use super::super::folder_rotation;
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        let nes = add_system(&env, "nes", &["a.nes", "vert/b.nes", "vert/c.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        let child = |folder: &FileDataRef, name: &str| {
+            folder
+                .get_children()
+                .iter()
+                .find(|f| f.get_name() == name)
+                .cloned()
+                .unwrap()
+        };
+        let root = nes.get_root_folder().clone();
+        let vert = child(&root, "vert");
+        let c = child(&vert, "c");
+
+        // none in the system view, nor at the system's top
+        vc.go_to_system_view(&nes);
+        assert!(vc.open_folder().is_none());
+        vc.go_to_game_list(&nes);
+        assert!(vc.open_folder().is_none());
+        folder_rotation::rebuild_views(vc.open_folder());
+        assert!(vc.open_folder().is_none());
+
+        // in a folder
+        vc.get_game_list_view(&nes)
+            .borrow_mut()
+            .set_cursor(&c, false);
+        let (system, folder) = vc.open_folder().unwrap();
+        assert!(Rc::ptr_eq(&system, &nes));
+        assert!(folder == vert);
+        let before = vc.get_game_list_view(&nes);
+        folder_rotation::rebuild_views(Some((system, folder)));
+        // new views, the folder open again
+        assert!(!Rc::ptr_eq(&before, &vc.get_game_list_view(&nes)));
+        assert_eq!(vc.get_state().viewing, ViewMode::GameList);
+        let (system, folder) = vc.open_folder().unwrap();
+        assert!(Rc::ptr_eq(&system, &nes));
+        assert!(folder == vert);
+        let cursor = vc.get_game_list_view(&nes).borrow_mut().get_cursor();
+        assert!(cursor.get_parent().is_some_and(|p| p == vert));
+        deinit();
+        window::flush_deferred();
+    }
+
     #[test]
     fn select_opens_the_game_list_options() {
         use crate::app::guis::gui_gamelist_options::GuiGamelistOptions;
