@@ -969,6 +969,150 @@ mod tests {
         assert!(a.is_favorite());
     }
 
+    /// Degauss's hold shortcuts in a game list: whether each can do
+    /// something here, and what it does (the list's own action for the
+    /// matching button).
+    #[test]
+    fn hold_shortcuts_run_the_game_list_s_actions() {
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        let s = add_system(&env, "nes", &["alpha.nes", "beta.nes", "sub/c.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        // the list options and the views' reload go through the controller
+        crate::app::views::view_controller::init();
+        let mut v = view(&s);
+        let guis = window::get_gui_stack_size();
+        let child = |name: &str| {
+            s.get_root_folder()
+                .get_children()
+                .iter()
+                .find(|f| f.get_name() == name)
+                .cloned()
+                .unwrap()
+        };
+        let alpha = child("alpha");
+        let sub = child("sub");
+        v.set_cursor(&alpha, false);
+
+        // unknown ones, and the controller's own (MAIN MENU, START
+        // SCREENSAVER)
+        for shortcut in ["", "bogus", "menu", "screensaver"] {
+            assert!(!v.hold_shortcut(shortcut, true), "{shortcut}");
+        }
+
+        // NEXT LETTER: QUICK JUMP LETTER's R2
+        assert!(v.hold_shortcut("letter", false));
+        assert!(v.get_cursor() == alpha);
+        assert!(v.hold_shortcut("letter", true));
+        assert_eq!(v.get_cursor().get_name(), "beta");
+
+        // RANDOM GAME: an entry of the list
+        assert!(v.hold_shortcut("random", true));
+        assert!(v.get_cursor().get_parent() == Some(s.get_root_folder().clone()));
+
+        // ADD/REMOVE FAVORITE: a game's
+        v.set_cursor(&sub, false);
+        assert!(!v.hold_shortcut("favorite", false));
+        // no favorite yet
+        assert!(!v.hold_shortcut("randomfavorite", false));
+        v.set_cursor(&alpha, false);
+        assert!(v.hold_shortcut("favorite", false));
+        assert!(!alpha.is_favorite());
+        assert!(v.hold_shortcut("favorite", true));
+        window::flush_deferred();
+        assert!(alpha.is_favorite());
+        // RANDOM FAVORITE: there is one now
+        assert!(v.hold_shortcut("randomfavorite", false));
+
+        // GAME OPTIONS: the game menu, on a game
+        assert!(!v.hold_shortcut("gameoptions", false));
+        let opened = Rc::new(RefCell::new(Vec::<String>::new()));
+        let o = opened.clone();
+        hooks::set_game_options(Some(Rc::new(move |g: &FileDataRef| {
+            o.borrow_mut().push(g.get_name())
+        })));
+        v.set_cursor(&sub, false);
+        assert!(!v.hold_shortcut("gameoptions", false));
+        v.set_cursor(&alpha, false);
+        assert!(v.hold_shortcut("gameoptions", true));
+        window::flush_deferred();
+        hooks::set_game_options(None);
+        assert_eq!(*opened.borrow(), ["alpha"]);
+
+        // SEARCH: FILTER GAMES BY TEXT
+        assert!(v.hold_shortcut("search", true));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), guis + 1);
+        window::remove_gui(window::peek_gui_id().unwrap());
+        window::flush_deferred();
+
+        // OPTIONS, ADD/REMOVE FAVORITE: not in the kid mode
+        assert!(v.hold_shortcut("options", false));
+        settings::set_bool("ForceKid", true);
+        assert!(!v.hold_shortcut("options", true));
+        assert!(!v.hold_shortcut("favorite", true));
+        settings::set_bool("ForceKid", false);
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), guis);
+
+        // CHANGE GAMELIST VIEW STYLE: the next style of UI SETTINGS' row,
+        // the views reloaded after the input
+        assert!(v.hold_shortcut("view", false));
+        assert_eq!(settings::get_string("GamelistViewStyle"), "automatic");
+        assert!(v.hold_shortcut("view", true));
+        assert_eq!(settings::get_string("GamelistViewStyle"), "basic");
+        assert!(v.hold_shortcut("view", true));
+        assert_eq!(settings::get_string("GamelistViewStyle"), "detailed");
+        window::flush_deferred();
+        settings::set_string("GamelistViewStyle", "automatic");
+        crate::app::views::view_controller::deinit();
+        window::flush_deferred();
+    }
+
+    /// Batocera's mouse (the wheel, the theme's actions, the help
+    /// prompts' actions), the drawing, and the launch, run once the input
+    /// is over.
+    #[test]
+    fn mouse_prompts_render_and_launch() {
+        let env = setup();
+        let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "slide");
+        view_controller::init();
+        let mut v = view(&s);
+        let games = s.get_root_folder().get_children().clone();
+
+        // the wheel: a row per notch
+        assert!(v.on_mouse_wheel(-1));
+        assert!(v.get_cursor() == games[1]);
+        assert!(v.on_mouse_wheel(1));
+        assert!(v.get_cursor() == games[0]);
+        // the actions of the theme's elements
+        assert!(GuiComponent::on_action(&mut v, "random"));
+        assert!(!GuiComponent::on_action(&mut v, "bogus"));
+        // Y's prompt: FILTER GAMES BY TEXT; START's: nothing
+        let guis = window::get_gui_stack_size();
+        assert!(v.help_prompt_action("y"));
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), guis + 1);
+        window::remove_gui(window::peek_gui_id().unwrap());
+        window::flush_deferred();
+        assert!(!v.help_prompt_action("start"));
+
+        // the list's rows are drawn
+        env.rec.frame();
+        v.render(&Transform::IDENTITY);
+        assert!(!env.rec.frame().is_empty());
+
+        // the launch, after the input
+        let vc = view_controller::get();
+        v.launch(&games[0]);
+        assert!(!vc.is_input_locked());
+        window::flush_deferred();
+        assert!(vc.is_input_locked());
+        view_controller::deinit();
+    }
+
     #[test]
     fn quick_jump_letter() {
         let env = setup();
