@@ -3426,6 +3426,38 @@ mod tests {
         );
     }
 
+    /// Batocera's mouse on the system view: the wheel moves one system a
+    /// notch, a drag of the carousel follows the pointer, and the theme's
+    /// actions move the selection.
+    #[test]
+    fn the_mouse_and_the_actions_move_the_carousel() {
+        let env = setup();
+        for name in ["nes", "snes", "md"] {
+            add_system(&env, name, &["a.nes"]);
+        }
+        let mut v = SystemView::new();
+        let selected = |v: &SystemView| v.get_selected_system().get_name().to_owned();
+        assert_eq!(selected(&v), "nes");
+        assert!(v.on_mouse_wheel(-1));
+        assert_eq!(selected(&v), "snes");
+        assert!(v.on_mouse_wheel(1));
+        assert_eq!(selected(&v), "nes");
+
+        // pressed, dragged left by a logo's width (three logos): the next
+        // system
+        assert_eq!(v.on_mouse_click(1, true, 640, 360), Some(true));
+        v.on_mouse_move(640 - 427, 360);
+        assert_eq!(selected(&v), "snes");
+        assert_eq!(v.on_mouse_click(1, false, 640 - 427, 360), Some(true));
+        assert!(!crate::core::mouse::has_mouse_capture(v.id()));
+
+        assert!(v.on_action("next"));
+        assert_eq!(selected(&v), "md");
+        assert!(v.on_action("prev"));
+        assert_eq!(selected(&v), "snes");
+        assert!(!v.on_action("bogus"));
+    }
+
     #[test]
     fn batocera_logo_pos_places_the_carousel_logos() {
         let env = setup();

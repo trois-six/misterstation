@@ -288,13 +288,28 @@ mod tests {
         assert!(Rc::ptr_eq(&base.children[1], &a));
     }
 
+    /// A theme's view names are interned once each: a view rebuilt with
+    /// the same name gets the same string.
+    #[test]
+    fn theme_view_names_are_interned_once() {
+        let first = intern_theme_name("Boxes");
+        let other = intern_theme_name("Wheel");
+        let again = intern_theme_name(&String::from("Boxes"));
+        assert_eq!((first, other), ("Boxes", "Wheel"));
+        assert!(std::ptr::eq(first, again));
+        assert!(!std::ptr::eq(first, other));
+    }
+
     #[test]
     fn component_animations_advance_through_their_child() {
         let a: ComponentRef = gui_component::make(BasicComponent::default());
         let container: ComponentRef = gui_component::make(BasicComponent::default());
         let (a_id, c_id) = (a.borrow().id(), container.borrow().id());
         let mut anims = ComponentAnimations::new();
+        assert!(anims.is_empty());
         let i = anims.register(a.clone(), c_id);
+        assert!(!anims.is_empty());
+        assert_eq!(anims.len(), 1);
         assert!(!anims.is_animation_playing(i));
 
         let value = Rc::new(Cell::new(-1.0f32));

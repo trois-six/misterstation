@@ -580,6 +580,38 @@ fn developer_options_rows() {
     cleanup();
 }
 
+/// Degauss's SWITCH X & Y BUTTONS, next to Batocera's confirm and cancel
+/// switch: saved, and the views reloaded (their help prompts).
+#[test]
+fn developer_x_y_swap_reloads_the_views() {
+    use crate::core::input_config::INVERT_XY_BUTTONS;
+    let env = Env::new();
+    batocera(&env, &[]);
+    system::open_developer_settings();
+    let labels = top_settings_labels();
+    let row = pos(&labels, "SWITCH X & Y BUTTONS IN EMULATIONSTATION");
+    assert_eq!(
+        labels[row - 1],
+        "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+    );
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    assert!(!switch_state(&menu, row));
+    ext::take_log();
+    row_component(&menu, row)
+        .borrow_mut()
+        .as_any_mut()
+        .downcast_mut::<SwitchComponent>()
+        .unwrap()
+        .set_state(true);
+    with_top(|s: &GuiSettings| s.save());
+    assert!(settings::get_bool(INVERT_XY_BUTTONS));
+    assert!(!settings::get_bool("InvertButtons"));
+    assert_eq!(ext::take_log(), ["reload all false"]);
+    settings::set_bool(INVERT_XY_BUTTONS, false);
+    take_without_saving();
+    cleanup();
+}
+
 #[test]
 fn quit_rows_ask_first() {
     let env = Env::new();

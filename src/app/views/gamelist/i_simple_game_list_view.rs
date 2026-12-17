@@ -1195,4 +1195,62 @@ mod tests {
         // vowels: chosung search only
         assert_eq!(name_letter("ㅏ"), None);
     }
+
+    /// Degauss: every game list view gives the folder it shows (folder
+    /// rotation) and runs the hold shortcuts of the game lists.
+    #[test]
+    fn every_view_gives_its_open_folder_and_hold_shortcuts() {
+        use super::super::basic_game_list_view::BasicGameListView;
+        use super::super::carousel_game_list_view::CarouselGameListView;
+        use super::super::detailed_game_list_view::DetailedGameListView;
+        use super::super::grid_game_list_view::GridGameListView;
+        use super::super::video_game_list_view::VideoGameListView;
+        use crate::app::views::view_controller::test_util::{add_system, key, keyboard, setup};
+
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        settings::set_bool("ShowParentFolder", false);
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"gamecarousel\">\
+             <gamecarousel name=\"gamecarousel\"><type>horizontal</type>\
+             <imageSource>text</imageSource></gamecarousel></view></theme>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "sub/b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let root = s.get_root_folder().clone();
+        let sub = root
+            .get_children()
+            .iter()
+            .find(|f| f.get_name() == "sub")
+            .cloned()
+            .unwrap();
+        let b = sub.get_children()[0].clone();
+        // A asks the controller whether a transition is running
+        crate::app::views::view_controller::init();
+        let config = keyboard();
+        let views: [Box<dyn IGameListView>; 5] = [
+            Box::new(BasicGameListView::new(&root)),
+            Box::new(CarouselGameListView::new(&root)),
+            Box::new(DetailedGameListView::new(&root)),
+            Box::new(GridGameListView::new(&root)),
+            Box::new(VideoGameListView::new(&root)),
+        ];
+        for mut v in views {
+            v.set_theme(&s.get_theme());
+            let name = v.get_name();
+            assert!(v.open_folder().is_none(), "{name}");
+            // A on the folder: into it
+            v.set_cursor(&sub, false);
+            assert!(v.open_folder().is_none(), "{name}");
+            v.input(&config, key("a", 1));
+            v.input(&config, key("a", 0));
+            assert!(v.open_folder() == Some(sub.clone()), "{name}");
+            // RANDOM GAME: the folder's only game
+            assert!(v.hold_shortcut("random", true), "{name}");
+            assert!(v.get_cursor() == b, "{name}");
+            assert!(!v.hold_shortcut("bogus", true), "{name}");
+        }
+        settings::set_bool("ShowParentFolder", true);
+    }
 }

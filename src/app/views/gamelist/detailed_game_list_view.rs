@@ -1226,6 +1226,57 @@ mod tests {
         v.input(&keyboard(), key("down", 0));
     }
 
+    /// The detailed view's own entry points into the list: the theme's
+    /// view name, the prompts (the basic view's), the mouse, a removed or
+    /// changed file, and the launch run once the input is over.
+    #[test]
+    fn list_entry_points_of_the_detailed_view() {
+        let env = setup();
+        let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes", "d.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "slide");
+        view_controller::init();
+        let mut v = view(&s);
+        let root = s.get_root_folder().clone();
+        let games = root.get_children().clone();
+
+        // a custom view of the theme
+        v.set_theme_name("Boxes");
+        assert_eq!(v.get_name(), "Boxes");
+        v.set_theme_name("");
+        assert_eq!(v.get_name(), "detailed");
+        // the basic view's prompts
+        let mut basic = BasicGameListView::new(&root);
+        basic.set_theme(&s.get_theme());
+        assert_eq!(v.get_help_prompts(), basic.get_help_prompts());
+
+        // the wheel: a row per notch; the theme's actions; the prompts'
+        assert!(v.on_mouse_wheel(-1));
+        assert!(v.get_cursor() == games[1]);
+        assert!(GuiComponent::on_action(&mut v, "random"));
+        assert!(!GuiComponent::on_action(&mut v, "bogus"));
+        assert!(!v.help_prompt_action("start"));
+
+        // removed: the next game selected
+        v.set_cursor(&games[1], false);
+        v.remove(&games[1], false, true);
+        assert!(v.get_cursor() == games[2]);
+        assert_eq!(v.basic.list.borrow().size(), 3);
+        // a file gone from the folder: the list made again, the cursor kept
+        root.remove_child(&games[3]);
+        v.on_file_changed(&games[3], FileChangeType::FileRemoved);
+        assert_eq!(v.basic.list.borrow().size(), 2);
+        assert!(v.get_cursor() == games[2]);
+
+        // the launch, after the input
+        let vc = view_controller::get();
+        v.launch(&games[0]);
+        assert!(!vc.is_input_locked());
+        window::flush_deferred();
+        assert!(vc.is_input_locked());
+        view_controller::deinit();
+    }
+
     #[test]
     fn screen_reader_says_the_game_then_its_description() {
         use crate::core::text_to_speech::test_support as tts;

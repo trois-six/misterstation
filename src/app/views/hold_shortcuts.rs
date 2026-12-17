@@ -379,25 +379,36 @@ mod tests {
         let cfg = pad(0);
         let other = pad(DEVICE_KEYBOARD);
         let mut pending = None;
-        step(&mut pending, &cfg, button(0, 3, 1), |_| true);
+        // (asked only for a new press of an assigned button)
+        let asked = std::cell::Cell::new(0);
+        let available = |_| {
+            asked.set(asked.get() + 1);
+            true
+        };
+        step(&mut pending, &cfg, button(0, 3, 1), available);
+        assert_eq!(asked.get(), 1);
         // another device's inputs pass, the press stays held
         assert_eq!(
-            step(&mut pending, &other, button(DEVICE_KEYBOARD, 0, 1), |_| {
-                true
-            }),
+            step(
+                &mut pending,
+                &other,
+                button(DEVICE_KEYBOARD, 0, 1),
+                available
+            ),
             HoldStep::Pass
         );
         // a release of another button of the device passes
         assert_eq!(
-            step(&mut pending, &cfg, button(0, 4, 0), |_| true),
+            step(&mut pending, &cfg, button(0, 4, 0), available),
             HoldStep::Pass
         );
         assert!(pending.is_some());
         // a press of another button: the held press first
         assert_eq!(
-            step(&mut pending, &cfg, button(0, 4, 1), |_| true),
+            step(&mut pending, &cfg, button(0, 4, 1), available),
             HoldStep::Flush(button(0, 3, 1))
         );
+        assert_eq!(asked.get(), 1);
         assert!(pending.is_none());
     }
 
@@ -413,5 +424,68 @@ mod tests {
             Some(("x", Shortcut::Search))
         );
         assert_eq!(assigned(&cfg, button(0, 3, 1)), None);
+    }
+
+    /// RANDOM FAVORITE: nothing to do without a favorite game; else one of
+    /// them shown in its game list, once the input is over. The favorites
+    /// are the `favorites` collection's when it is shown.
+    #[test]
+    fn a_random_favorite_is_shown_in_its_list() {
+        use std::rc::Rc;
+
+        use crate::app::system_data::SystemData;
+        use crate::app::views::view_controller::test_util::{add_system, setup};
+        use crate::app::views::view_controller::{self, ViewMode};
+
+        let env = setup();
+        let nes = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        let snes = add_system(&env, "snes", &["c.nes", "d.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        view_controller::init();
+        let vc = view_controller::get();
+        vc.go_to_system_view(&nes);
+        let names = |files: Vec<FileDataRef>| -> Vec<String> {
+            files.iter().map(|f| f.get_name()).collect()
+        };
+
+        // no favorite: nothing
+        assert!(favorites().is_empty());
+        assert!(!show_random_favorite(false));
+        assert!(!show_random_favorite(true));
+        window::flush_deferred();
+        assert_eq!(vc.get_state().viewing, ViewMode::SystemSelect);
+
+        // the favorite games of the game systems
+        let d = snes.get_root_folder().get_children()[1].clone();
+        d.metadata.borrow_mut().set("favorite", "true");
+        assert_eq!(names(favorites()), ["d"]);
+        // asked whether it can run: nothing shown
+        assert!(show_random_favorite(false));
+        window::flush_deferred();
+        assert_eq!(vc.get_state().viewing, ViewMode::SystemSelect);
+        // run: shown in its list, after the input
+        assert!(show_random_favorite(true));
+        assert_eq!(vc.get_state().viewing, ViewMode::SystemSelect);
+        window::flush_deferred();
+        assert_eq!(vc.get_state().viewing, ViewMode::GameList);
+        assert!(Rc::ptr_eq(&vc.get_state().get_system(), &snes));
+        assert!(vc.get_game_list_view(&snes).borrow_mut().get_cursor() == d);
+
+        // the favorites collection, when shown, gives them
+        let env_data = Rc::new(crate::app::system_data::SystemEnvironmentData::default());
+        let collection = SystemData::new(
+            "favorites",
+            "favorites",
+            env_data.clone(),
+            "favorites",
+            true,
+        );
+        let a = crate::app::file_data::FileData::new(FileType::Game, "/a.nes", &env_data, &nes);
+        collection.get_root_folder().add_child(&a);
+        system_data::with_system_vector(|v| v.push(collection));
+        assert_eq!(names(favorites()), ["a"]);
+        view_controller::deinit();
+        window::flush_deferred();
     }
 }

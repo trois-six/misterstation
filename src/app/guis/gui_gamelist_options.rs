@@ -1641,6 +1641,21 @@ pub(crate) mod tests {
         window::flush_deferred();
         assert_eq!(folder_rotation::folder_rotation(&vert), Some(1));
         assert_eq!(folder_rotation::take_request(), Some(1));
+        // opened again: the folder's choice selected
+        let gui = open(&system);
+        let list = gui
+            .borrow()
+            .state
+            .folder_rotation
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .1
+            .clone();
+        assert_eq!(list.borrow().get_selected(), "1");
+        window::remove_gui(gui.borrow().id());
+        window::flush_deferred();
+        assert_eq!(folder_rotation::folder_rotation(&vert), Some(1));
         set_folder_rotation_back(&vert);
     }
 

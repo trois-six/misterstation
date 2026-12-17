@@ -2152,6 +2152,44 @@ mod tests {
         assert!(!t.render_background);
     }
 
+    /// Batocera's properties of a text (storyboards, bindings): the
+    /// defaults, then what was set.
+    #[test]
+    fn batocera_properties_read_back() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let mut t = TextComponent::default();
+        assert_eq!(t.get_property("glowSize"), Some(PropValue::Float(2.0)));
+        assert_eq!(
+            t.get_property("reflexion"),
+            Some(PropValue::Pair(Vec2::ZERO))
+        );
+        let path = PropValue::Str(FONT_PATH_REGULAR.to_owned());
+        assert_eq!(t.get_property("fontPath"), Some(path.clone()));
+        t.set_glow(0xFF00_00FF, 4, Vec2::new(1.0, 2.0));
+        t.set_reflection(Vec2::new(0.25, 0.5), true);
+        assert_eq!(t.get_property("glowSize"), Some(PropValue::Float(4.0)));
+        assert_eq!(
+            t.get_property("reflexion"),
+            Some(PropValue::Pair(Vec2::new(0.25, 0.5)))
+        );
+        // a font path keeps the font's size, the medium one without a font
+        t.set_font(Some(Font::get(20, FONT_PATH_REGULAR)));
+        t.set_property("fontPath", &path);
+        assert_eq!(t.get_font().unwrap().get_size(), 20);
+        assert_eq!(t.get_property("fontPath"), Some(path.clone()));
+        t.set_font(None);
+        assert_eq!(
+            t.get_property("fontPath"),
+            Some(PropValue::Str(String::new()))
+        );
+        t.set_property("fontPath", &path);
+        assert_eq!(
+            t.get_font().unwrap().get_size(),
+            i32::try_from(font_size_medium()).unwrap()
+        );
+    }
+
     #[test]
     fn text_provider_plays_the_derived_on_text_changed() {
         let _lock = crate::core::test_lock::lock();
