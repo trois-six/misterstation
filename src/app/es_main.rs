@@ -830,6 +830,9 @@ pub struct PlatformState {
     /// The screen size of the display last opened ((0, 0) before the
     /// first): a change sets [`SCREEN_RESIZED`].
     screen_size: (i32, i32),
+    /// The rotation of the display last opened (`None` before the first):
+    /// a turn makes a rotation preview's question ready.
+    opened_rotate: Option<i32>,
 }
 
 impl PlatformState {
@@ -851,6 +854,7 @@ impl PlatformState {
             window_size: (0, 0),
             base_screen: None,
             screen_size: (0, 0),
+            opened_rotate: None,
         }
     }
 
@@ -924,6 +928,11 @@ impl PlatformState {
         }
         match (self.create)(&self.config) {
             Ok(p) => {
+                // a rotation preview (Degauss): the question once turned
+                let rotate = self.config.screen_rotate;
+                if let Some(before) = self.opened_rotate.replace(rotate) {
+                    crate::app::guis::gui_rotation_preview::on_turned(before != rotate);
+                }
                 self.refresh_rate = p.refresh_rate;
                 self.window_size = (p.geometry.window_width, p.geometry.window_height);
                 let size = (p.geometry.screen_width, p.geometry.screen_height);
@@ -1870,6 +1879,8 @@ impl MainLoopHooks for EsLoop {
         if take_screen_resized() {
             rebuild_for_new_screen_size();
         }
+        // a rotation preview's question, once the views fit the new size
+        crate::app::guis::gui_rotation_preview::show_ready();
         // Degauss's folder rotation: the display opened again turned, the
         // views rebuilt for it, the folder kept open
         if let Some(rotate) = folder_rotation::take_request()

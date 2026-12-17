@@ -2500,6 +2500,12 @@ msgstr "仅缺失的"
 msgid "SYSTEMS INCLUDED"
 msgstr "包含的游戏系统"
 
+msgid "KEEP"
+msgstr "保留"
+
+msgid "REVERT"
+msgstr "还原"
+
 msgid "START NEW GAME"
 msgstr "开始新游戏"
 
@@ -5399,12 +5405,6 @@ msgstr "网络设置未更改"
 
 msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
 msgstr "新的网络设置已应用。是否保留？"
-
-msgid "KEEP"
-msgstr "保留"
-
-msgid "REVERT"
-msgstr "还原"
 
 msgid "PREVIOUS NETWORK SETTINGS RESTORED"
 msgstr "已恢复先前的网络设置"

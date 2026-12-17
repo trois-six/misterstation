@@ -2500,6 +2500,12 @@ msgstr "不足している部分のみ"
 msgid "SYSTEMS INCLUDED"
 msgstr "スクレイプするシステム"
 
+msgid "KEEP"
+msgstr "維持"
+
+msgid "REVERT"
+msgstr "元に戻す"
+
 msgid "START NEW GAME"
 msgstr "最初から開始"
 
@@ -5412,12 +5418,6 @@ msgstr "ネットワーク設定は変更されていません"
 
 msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
 msgstr "新しいネットワーク設定を適用しました。維持しますか？"
-
-msgid "KEEP"
-msgstr "維持"
-
-msgid "REVERT"
-msgstr "元に戻す"
 
 msgid "PREVIOUS NETWORK SETTINGS RESTORED"
 msgstr "以前のネットワーク設定に戻しました"

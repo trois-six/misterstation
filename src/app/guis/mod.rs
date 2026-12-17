@@ -29,6 +29,7 @@ pub mod gui_net_play_settings;
 pub mod gui_random_collection_options;
 pub mod gui_retro_achievements;
 pub mod gui_retro_achievements_settings;
+pub mod gui_rotation_preview;
 pub mod gui_save_state;
 pub mod gui_scraper_start;
 pub mod gui_screensaver_options;
