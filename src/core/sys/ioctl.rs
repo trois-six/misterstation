@@ -221,6 +221,10 @@ pub enum ValueRequest {
     /// `LOOP_SET_FD`: a descriptor the loop device reads (see
     /// [`loop_set_fd`]).
     LoopSetFd = 0x4C00,
+    /// `CDROM_DRIVE_STATUS`: the slot of a CD-ROM changer (`CDSL_CURRENT`).
+    CdromDriveStatus = 0x5326,
+    /// `CDROM_SELECT_SPEED`: a CD-ROM drive's read speed (0: its fastest).
+    CdromSelectSpeed = 0x5322,
 }
 
 /// `LOOP_SET_FD`: makes the loop device `dev` read `file`.
@@ -256,6 +260,9 @@ mod tests {
         assert_eq!(ValueRequest::HciDevDown as u32, 0x4004_48CA);
         // linux/vt.h
         assert_eq!(ValueRequest::VtActivate as u32, 0x5606);
+        // linux/cdrom.h
+        assert_eq!(ValueRequest::CdromDriveStatus as u32, 0x5326);
+        assert_eq!(ValueRequest::CdromSelectSpeed as u32, 0x5322);
         assert_eq!(io(b'U', 1), 0x5501);
         assert_eq!(dir(ior(b'E', 2, 8)), IOC_READ);
         assert_eq!(size(iowr(b'U', 0x12, 1224)), 1224);
