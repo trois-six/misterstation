@@ -34,7 +34,7 @@ Code:
 
 | File | What |
 |---|---|
-| `src/core/sys/cdrom.rs` | the drive requests: state, disc status, table of contents, raw sector, speed (checked `ioctl` helpers, no new `unsafe`) |
+| `src/core/sys/cdrom.rs` | the drive requests: state, table of contents, raw sector, speed (checked `ioctl` helpers, no new `unsafe`) |
 | `src/app/hasher/cheevos/disc.rs`, `disc/identify.rs` | a disc read track by track (`TrackSet`) for the hash rules; which console, serial, title |
 | `src/app/mister/system/disc.rs` | the backend's entry points: `Mode`, `probe`, `serve`, `Served`, the names of a disc |
 | `src/app/mister/system/disc/drive.rs` | the drives (`/sys/block/sr*`), `Drive`, the tracks' modes, `SectorReader` (also a raw image) |
@@ -104,8 +104,10 @@ at a time, a change meanwhile scans again after it): each `/dev/srN`
 opened `O_RDONLY|O_NONBLOCK` (the kernel then neither locks the door nor
 needs a disc: `cdrom_open` with `CDO_USE_FFLAGS`[^kernel-cdrom]),
 `CDROM_DRIVE_STATUS` (waiting up to 20 s while the drive reads a disc
-just inserted), the table of contents, `CDROM_DISC_STATUS` (an audio
-disc stops there), then the identification. The result goes back to the
+just inserted), the table of contents and the tracks' modes (a disc
+without a data track stops there: not `CDROM_DISC_STATUS`, which counts
+a CD-i program track flagged as audio as audio), then the
+identification. The result goes back to the
 UI thread, which compares the disc's fingerprint (its tracks, modes and
 lead-out) with the one offered last.
 

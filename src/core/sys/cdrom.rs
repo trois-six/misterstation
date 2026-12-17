@@ -20,8 +20,6 @@ const CDROMREADTOCHDR: u32 = 0x5305;
 const CDROMREADTOCENTRY: u32 = 0x5306;
 /// `CDROMREADRAW`: one raw sector, addressed in MSF.
 const CDROMREADRAW: u32 = 0x5314;
-/// `CDROM_DISC_STATUS`: what the disc holds.
-const CDROM_DISC_STATUS: u32 = 0x5327;
 /// `CDSL_CURRENT`: the drive's current slot.
 const CDSL_CURRENT: libc::c_int = libc::c_int::MAX;
 /// `CDROM_LBA`: entries addressed by logical block.
@@ -64,16 +62,6 @@ pub fn drive_status(fd: impl AsFd) -> io::Result<DriveStatus> {
             _ => DriveStatus::NoInfo,
         },
     )
-}
-
-/// `CDS_AUDIO`: `CDROM_DISC_STATUS` of a disc with audio tracks only.
-pub const DISC_AUDIO: libc::c_int = 100;
-
-/// `CDROM_DISC_STATUS`: what the disc holds (`CDS_AUDIO` 100, `CDS_DATA_1`
-/// 101, `CDS_DATA_2` 102, `CDS_XA_2_1` 103, `CDS_XA_2_2` 104, `CDS_MIXED`
-/// 105; 0 to 4 as [`drive_status`] without a readable disc).
-pub fn disc_status(fd: impl AsFd) -> io::Result<libc::c_int> {
-    ioctl::none(fd, CDROM_DISC_STATUS)
 }
 
 /// `struct cdrom_tochdr`.
@@ -197,7 +185,6 @@ mod tests {
     fn requests_fail_cleanly_on_a_regular_file() {
         let file = tempfile::tempfile().unwrap();
         assert!(drive_status(&file).is_err());
-        assert!(disc_status(&file).is_err());
         assert!(read_toc(&file).is_err());
         let mut sector = [0u8; RAW_SECTOR];
         assert!(read_raw(&file, 16, &mut sector).is_err());

@@ -251,7 +251,9 @@ pub fn probe(device: &Path) -> io::Result<Probe> {
     let Ok(layout) = drive.layout() else {
         return Ok(Probe::NoDisc);
     };
-    if drive.is_audio_disc() {
+    // an audio CD (not `CDROM_DISC_STATUS`: the kernel counts a CD-i
+    // program track flagged as audio as audio)
+    if !layout.tracks.iter().any(|t| t.mode.is_data()) {
         return Ok(Probe::Unknown(layout.fingerprint()));
     }
     Ok(identify(device, &mut drive, layout))

@@ -106,11 +106,6 @@ impl Drive {
         }
     }
 
-    /// Whether the disc holds audio tracks only (`CDS_AUDIO`).
-    pub fn is_audio_disc(&self) -> bool {
-        cdrom::disc_status(&self.file).is_ok_and(|s| s == cdrom::DISC_AUDIO)
-    }
-
     /// The disc's layout: its table of contents, each data track's mode
     /// read from its first sector's header (an audio first track holding
     /// a CD-i program in sector 16 is a mode 2 track).
@@ -449,7 +444,6 @@ pub(crate) mod tests {
         let mut drive = Drive::open(file.path()).unwrap();
         assert_eq!(drive.path(), file.path());
         assert!(drive.status(Duration::ZERO).is_err());
-        assert!(!drive.is_audio_disc());
         assert!(drive.layout().is_err());
         let mut s = [0u8; RAW_SECTOR];
         assert!(drive.read_sector(0, &mut s).is_err());
