@@ -759,27 +759,44 @@ impl Console for ConsoleGuard {
 /// reader (not the shipped DE10-Nano build): never read.
 #[derive(Default)]
 pub struct MainIni {
-    /// `None`: not read; `Some(None)`: unreadable or gone.
     #[cfg(any(feature = "mister-system", test))]
-    read: Option<Option<super::system::ini::Config>>,
+    read: IniRead<super::system::ini::Config>,
+}
+
+/// Something of Main's INI as an acquisition read it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum IniRead<T> {
+    /// The INI was not read.
+    #[default]
+    NotRead,
+    /// Read: the value, `None` when the INI could not be read or is gone.
+    Read(Option<T>),
 }
 
 impl MainIni {
     /// An INI already read (tests).
     #[cfg(test)]
+    #[must_use]
     pub(crate) fn with_config(config: Option<super::system::ini::Config>) -> Self {
-        Self { read: Some(config) }
+        Self {
+            read: IniRead::Read(config),
+        }
     }
 
     /// The INI parsed in the menu core's context, read the first time.
     #[cfg(any(feature = "mister-system", test))]
     pub(crate) fn config(&mut self) -> Option<&super::system::ini::Config> {
-        self.read
-            .get_or_insert_with(|| {
-                let roots = super::system::Roots::system();
-                super::system::ini::main_config(&roots, &super::system::main_root_dir(&roots))
-            })
-            .as_ref()
+        if matches!(self.read, IniRead::NotRead) {
+            let roots = super::system::Roots::system();
+            self.read = IniRead::Read(super::system::ini::main_config(
+                &roots,
+                &super::system::main_root_dir(&roots),
+            ));
+        }
+        match &self.read {
+            IniRead::Read(config) => config.as_ref(),
+            IniRead::NotRead => None,
+        }
     }
 
     /// Main's `direct_video`: Main then offsets its framebuffer window by
@@ -810,18 +827,21 @@ impl MainIni {
         None
     }
 
-    /// [`Self::osd_rotate`] if the INI was read (`None`: not read).
+    /// [`Self::osd_rotate`] if the INI was read.
     #[cfg(any(feature = "mister-system", test))]
-    fn osd_rotate_if_read(&self) -> Option<Option<u32>> {
-        self.read
-            .as_ref()
-            .map(|c| c.as_ref().and_then(|c| c.uint("osd_rotate")))
+    fn osd_rotate_if_read(&self) -> IniRead<u32> {
+        match &self.read {
+            IniRead::Read(config) => {
+                IniRead::Read(config.as_ref().and_then(|c| c.uint("osd_rotate")))
+            }
+            IniRead::NotRead => IniRead::NotRead,
+        }
     }
 
     #[cfg(not(any(feature = "mister-system", test)))]
     #[allow(clippy::unused_self)]
-    fn osd_rotate_if_read(&self) -> Option<Option<u32>> {
-        None
+    fn osd_rotate_if_read(&self) -> IniRead<u32> {
+        IniRead::NotRead
     }
 }
 
@@ -983,8 +1003,8 @@ pub struct FbOwner {
     core_name: CoreName,
     menu_core: super::menu_core::MenuCore,
     /// Main's `osd_rotate` from its INI when the last acquisition read it
-    /// (`None`: not read; [`Self::osd_rotate`]).
-    osd_rotate: Option<Option<u32>>,
+    /// ([`Self::osd_rotate`]).
+    osd_rotate: IniRead<u32>,
 }
 
 impl FbOwner {
@@ -1016,16 +1036,20 @@ impl FbOwner {
             shown: false,
             main: MainWatch::new(MAIN_COMM),
             core_name,
-            osd_rotate: None,
+            osd_rotate: IniRead::NotRead,
         })
     }
 
     /// Main's `osd_rotate` (SCREEN ROTATION's AUTO): from the INI the last
     /// acquisition read, else read once now (until the next acquisition).
     pub fn osd_rotate(&mut self) -> Option<u32> {
-        *self
-            .osd_rotate
-            .get_or_insert_with(|| MainIni::default().osd_rotate())
+        if matches!(self.osd_rotate, IniRead::NotRead) {
+            self.osd_rotate = IniRead::Read(MainIni::default().osd_rotate());
+        }
+        match self.osd_rotate {
+            IniRead::Read(value) => value,
+            IniRead::NotRead => None,
+        }
     }
 
     /// The geometry of the last successful [`Self::acquire`].
@@ -1105,7 +1129,7 @@ impl FbOwner {
             super::compositor::clear_stale_table();
         }
         // Main's INI, read at most once by what needs it below
-        self.osd_rotate = None;
+        self.osd_rotate = IniRead::NotRead;
         let mut ini = MainIni::default();
         let mut write_landed;
         let mut crt;
@@ -1575,7 +1599,7 @@ mod tests {
         )));
         assert!(ini.direct_video());
         assert_eq!(ini.osd_rotate(), Some(2));
-        assert_eq!(ini.osd_rotate_if_read(), Some(Some(2)));
+        assert_eq!(ini.osd_rotate_if_read(), IniRead::Read(Some(2)));
         // the menu core's own section wins, as in Main
         let mut ini = MainIni::with_config(Some(config(
             "[MiSTer]\nosd_rotate=2\n[Menu]\nosd_rotate=0\n",
@@ -1586,16 +1610,16 @@ mod tests {
         let mut ini = MainIni::with_config(Some(config("[MiSTer]\nvideo_info=1\n")));
         assert_eq!(ini.osd_rotate(), Some(0));
         let mut ini = MainIni::with_config(None);
-        assert_eq!(ini.osd_rotate_if_read(), Some(None));
+        assert_eq!(ini.osd_rotate_if_read(), IniRead::Read(None));
         assert_eq!(ini.osd_rotate(), None);
         assert!(ini.direct_video());
         // nothing read yet
-        assert_eq!(MainIni::default().osd_rotate_if_read(), None);
+        assert_eq!(MainIni::default().osd_rotate_if_read(), IniRead::NotRead);
         // outside MiSTer: no INI to read, read once
         if !std::path::Path::new("/media/fat/MiSTer.ini").exists() {
             let mut ini = MainIni::default();
             assert_eq!(ini.osd_rotate(), None);
-            assert_eq!(ini.osd_rotate_if_read(), Some(None));
+            assert_eq!(ini.osd_rotate_if_read(), IniRead::Read(None));
         }
     }
 

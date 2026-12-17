@@ -181,12 +181,14 @@ impl GuiRotationPreview {
 
     /// The milliseconds left before the previous rotation comes back.
     #[cfg(test)]
+    #[must_use]
     pub fn left_ms(&self) -> i32 {
         self.left_ms
     }
 
     /// The question box.
     #[cfg(test)]
+    #[must_use]
     pub fn msg_box(&self) -> &Rc<RefCell<GuiMsgBox>> {
         &self.msg_box
     }
@@ -195,6 +197,7 @@ impl GuiRotationPreview {
 /// Answers the question on top of the window stack (tests of the screens
 /// that preview): false when it is not there.
 #[cfg(test)]
+#[must_use]
 pub fn answer_shown(keep: bool) -> bool {
     let Some(top) = window::peek_gui() else {
         return false;
