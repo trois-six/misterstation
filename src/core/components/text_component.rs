@@ -112,6 +112,29 @@ impl AutoScroll {
     }
 }
 
+/// The setting of the speed of the texts scrolling sideways because they
+/// are wider than their box (Degauss's "Text Scroll Speed"): `slow`,
+/// `normal` (ES's and Batocera's pace, the default) or `fast`. The
+/// horizontal marquees (the game lists' selected row, Batocera's
+/// `autoScroll` texts, the menus' scrolling descriptions) read it; the
+/// vertical scrolls (descriptions, help) and the lists' moves keep their
+/// pace.
+pub const TEXT_SCROLL_SPEED: &str = "TextScrollSpeed";
+
+/// The factor [`TEXT_SCROLL_SPEED`] applies to a horizontal marquee's
+/// speed (its pixels per second; the wait before it starts and the gap
+/// between its copies stay): 0.5 slow, 2 fast, exactly 1 at `normal`, so
+/// that the marquee computes ES's values bit for bit. A cached settings
+/// read (no allocation), made only while a text overflows.
+#[must_use]
+pub fn marquee_speed_factor() -> f32 {
+    settings::get_string_with(TEXT_SCROLL_SPEED, |speed| match speed {
+        "slow" => 0.5,
+        "fast" => 2.0,
+        _ => 1.0,
+    })
+}
+
 /// `AUTO_SCROLL_DELAY`: ms to wait before we start to scroll.
 const AUTO_SCROLL_DELAY: i32 = 6000;
 /// `AUTO_SCROLL_SPEED`: ms between scrolls (vertical: per pixel).
@@ -1103,6 +1126,7 @@ impl TextComponent {
                     delta_time,
                     cache.metrics.size.x,
                     limit,
+                    marquee_speed_factor(),
                 ))
             }
             (AutoScroll::Vertical, Some(_), Some(font)) if size.y > 0.0 => {
@@ -1452,12 +1476,14 @@ fn fade_quad(q: [Vertex; 4], fade: VerticalFade, out: &mut Vec<Vertex>) {
 /// `HORIZONTAL`): after a 1 s wait, the line scrolls by its length plus a
 /// gap of 1.5 s of scrolling, its copy following it, then starts over.
 /// Returns the ms until the offsets change again, `None` while the text
-/// fits.
+/// fits. `speed_factor` ([`marquee_speed_factor`]) scales the scrolling
+/// speed, not the gap.
 fn marquee_horizontal(
     m: &mut Marquee,
     delta_time: i32,
     text_length: f32,
     limit: f32,
+    speed_factor: f32,
 ) -> Option<i32> {
     // always reset the marquee offsets
     m.offset = 0;
@@ -1468,10 +1494,12 @@ fn marquee_horizontal(
         return None;
     }
     // loop
-    let speed = m.speed;
+    // Degauss's text scroll speed: the pixels per second scaled (exactly
+    // the same at NORMAL), the gap between the copies kept
+    let speed = m.speed * speed_factor;
     let delay = 1000.0;
     let scroll_length = text_length;
-    let return_length = speed * 1.5;
+    let return_length = m.speed * 1.5;
     let scroll_time = (scroll_length * 1000.0) / speed;
     let return_time = (return_length * 1000.0) / speed;
     let max_time = ((delay + scroll_time + return_time) as i32).max(1);
@@ -2159,17 +2187,23 @@ mod tests {
             ..Marquee::default()
         };
         // text 300 px in a 200 px box: 1 s wait, then 100 px/s
-        assert_eq!(marquee_horizontal(&mut m, 500, 300.0, 200.0), Some(500));
+        assert_eq!(
+            marquee_horizontal(&mut m, 500, 300.0, 200.0, 1.0),
+            Some(500)
+        );
         assert_eq!((m.offset, m.offset2), (0, 0));
-        assert_eq!(marquee_horizontal(&mut m, 1000, 300.0, 200.0), Some(10));
+        assert_eq!(
+            marquee_horizontal(&mut m, 1000, 300.0, 200.0, 1.0),
+            Some(10)
+        );
         assert_eq!(m.offset, 50);
         // past `scrollLength - (limit - returnLength)` = 250, the copy
         // follows `scrollLength + returnLength` = 450 px behind
-        marquee_horizontal(&mut m, 2100, 300.0, 200.0);
+        marquee_horizontal(&mut m, 2100, 300.0, 200.0, 1.0);
         assert_eq!(m.offset, 260);
         assert_eq!(m.offset2, 260 - 450);
         // the loop lasts 1 s + 4.5 s, then starts over
-        marquee_horizontal(&mut m, 2000, 300.0, 200.0);
+        marquee_horizontal(&mut m, 2000, 300.0, 200.0, 1.0);
         assert_eq!(m.time, 100);
         assert_eq!(m.offset, 0);
         // a text that fits does not move
@@ -2177,8 +2211,44 @@ mod tests {
             speed: 100.0,
             ..Marquee::default()
         };
-        assert_eq!(marquee_horizontal(&mut fits, 5000, 150.0, 200.0), None);
+        assert_eq!(marquee_horizontal(&mut fits, 5000, 150.0, 200.0, 1.0), None);
         assert_eq!(fits.offset, 0);
+    }
+
+    #[test]
+    fn horizontal_marquee_follows_the_text_scroll_speed() {
+        let _lock = crate::core::test_lock::lock();
+        // NORMAL (the default) is ES's pace
+        assert_eq!(marquee_speed_factor().to_bits(), 1.0f32.to_bits());
+        settings::set_string(TEXT_SCROLL_SPEED, "slow");
+        assert_eq!(marquee_speed_factor(), 0.5);
+        settings::set_string(TEXT_SCROLL_SPEED, "fast");
+        assert_eq!(marquee_speed_factor(), 2.0);
+        settings::set_string(TEXT_SCROLL_SPEED, "normal");
+        assert_eq!(marquee_speed_factor(), 1.0);
+
+        // FAST: 200 px/s after the same 1 s wait, the same 150 px gap
+        let mut m = Marquee {
+            speed: 100.0,
+            ..Marquee::default()
+        };
+        assert_eq!(
+            marquee_horizontal(&mut m, 500, 300.0, 200.0, 2.0),
+            Some(500)
+        );
+        assert_eq!(marquee_horizontal(&mut m, 1000, 300.0, 200.0, 2.0), Some(5));
+        assert_eq!(m.offset, 100);
+        // the copy still follows 300 + 150 px behind
+        marquee_horizontal(&mut m, 1050, 300.0, 200.0, 2.0);
+        assert_eq!(m.offset, 310);
+        assert_eq!(m.offset2, 310 - 450);
+        // SLOW: 50 px/s
+        let mut m = Marquee {
+            speed: 100.0,
+            ..Marquee::default()
+        };
+        marquee_horizontal(&mut m, 2000, 300.0, 200.0, 0.5);
+        assert_eq!(m.offset, 50);
     }
 
     #[test]

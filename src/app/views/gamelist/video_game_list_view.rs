@@ -81,6 +81,10 @@ impl VideoGameListView {
             batocera: BatoceraPanel::default(),
             folder_grid: None,
         };
+        // Degauss: the game's artwork keeps its shape on the display
+        for image in [&v.thumbnail, &v.marquee, &v.image] {
+            image.borrow_mut().set_artwork(true);
+        }
         let size = v.basic.simple.base.size();
         // Not in ES: the game's media loaded visible first (see
         // `defers_images`)
@@ -393,6 +397,9 @@ impl IGameListView for VideoGameListView {
     fn get_name(&self) -> &'static str {
         self.basic.simple.custom_theme_name.unwrap_or("video")
     }
+    fn open_folder(&self) -> Option<FileDataRef> {
+        self.simple().cursor_stack.last().cloned()
+    }
     fn set_theme_name(&mut self, name: &str) {
         self.basic.simple.custom_theme_name =
             (!name.is_empty()).then(|| i_game_list_view::intern_theme_name(name));
@@ -482,6 +489,10 @@ impl GuiComponent for VideoGameListView {
     }
     fn help_prompt_action(&mut self, button: &str) -> bool {
         self.simple_help_prompt_action(button)
+    }
+    // Degauss: the hold shortcuts
+    fn hold_shortcut(&mut self, shortcut: &str, run: bool) -> bool {
+        self.simple_hold_shortcut(shortcut, run)
     }
     /// `onMouseWheel`: the list's.
     fn on_mouse_wheel(&mut self, delta: i32) -> bool {

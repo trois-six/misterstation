@@ -2144,6 +2144,9 @@ msgid ""
 msgstr ""
 "Reduziert Verzögerungen bei der Eingabe von Spielelisten aus dem System-Menü, verlängert Boot-Zeit"
 
+msgid "SLOW"
+msgstr "LANGSAM"
+
 msgid "LANGUAGE (REGION)"
 msgstr "SPRACHE (REGION)"
 
@@ -6234,6 +6237,9 @@ msgstr ""
 "WEB-API-TOKEN\n"
 "{}"
 
+msgid "GAME OPTIONS"
+msgstr "SPIELOPTIONEN"
+
 msgid "GO TO LETTER"
 msgstr "ZU BUCHSTABE SPRINGEN"
 
@@ -6376,9 +6382,6 @@ msgstr "Zuletzt gespielt: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Anzahl der Spielaufrufe: "
-
-msgid "GAME OPTIONS"
-msgstr "SPIELOPTIONEN"
 
 msgid "SAVE STATES"
 msgstr "SPEICHERSTÄNDE"

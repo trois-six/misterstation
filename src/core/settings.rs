@@ -147,6 +147,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
     &[
         ("AlternateSplashScreen", S("")),
         ("AntiAliasing", I(0)),
+        // Degauss: the display shape game artwork is sized for
+        // (`image_component::ARTWORK_ASPECT_RATIO`)
+        ("ArtworkAspectRatio", S("")),
         ("AsyncImages", B(true)),
         ("CheckBiosesAtLaunch", B(true)),
         ("CheevosCheckIndexesAtStart", B(false)),
@@ -207,6 +210,8 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("INPUT P8PATH", S("")),
         ("IndexDirectoryDepth", I(0)), // 0 = unlimited
         ("InvertButtons", B(false)),
+        // Degauss: X and Y swapped (`input_config::INVERT_XY_BUTTONS`)
+        ("InvertXYButtons", B(false)),
         ("Language", S("en_US")),
         ("LastFileBrowserFolder", S("")),
         ("LastSystem", S("")),
@@ -305,6 +310,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("StartupOnGameList", B(false)),
         ("StopMusicOnScreenSaver", B(true)),
         ("TTS", B(false)),
+        // Degauss: the sideways scrolling speed of the texts
+        // (`text_component::TEXT_SCROLL_SPEED`)
+        ("TextScrollSpeed", S("normal")),
         ("ThemeColorSet", S("")),
         ("ThemeDialect", S("auto")),
         ("ThemeGamelistView", S("")),

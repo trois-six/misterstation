@@ -87,6 +87,11 @@ impl GridGameListView {
             batocera: BatoceraPanel::default(),
             folder_grid: None,
         };
+        // Degauss: the game's artwork keeps its shape on the display (the
+        // tiles' images are the grid's)
+        for image in [&v.marquee, &v.image] {
+            image.borrow_mut().set_artwork(true);
+        }
         // Batocera (I8): a press held on a tile is the long press of A
         v.grid
             .borrow_mut()
@@ -516,6 +521,9 @@ impl IGameListView for GridGameListView {
     fn get_name(&self) -> &'static str {
         self.simple.custom_theme_name.unwrap_or("grid")
     }
+    fn open_folder(&self) -> Option<FileDataRef> {
+        self.simple().cursor_stack.last().cloned()
+    }
     fn set_theme_name(&mut self, name: &str) {
         self.simple.custom_theme_name =
             (!name.is_empty()).then(|| i_game_list_view::intern_theme_name(name));
@@ -606,6 +614,10 @@ impl GuiComponent for GridGameListView {
     }
     fn help_prompt_action(&mut self, button: &str) -> bool {
         self.simple_help_prompt_action(button)
+    }
+    // Degauss: the hold shortcuts
+    fn hold_shortcut(&mut self, shortcut: &str, run: bool) -> bool {
+        self.simple_hold_shortcut(shortcut, run)
     }
     /// `onMouseWheel`: the list's.
     fn on_mouse_wheel(&mut self, delta: i32) -> bool {

@@ -1834,6 +1834,9 @@ msgid ""
 msgstr ""
 "تخفيض التباطؤ خلال دخول قائمة الألعاب من قائمة النظام، يزيد مدة الإقلاع"
 
+msgid "SLOW"
+msgstr "بطيء"
+
 msgid "LANGUAGE (REGION)"
 msgstr "اللغة (المنطقة)"
 
@@ -3507,6 +3510,9 @@ msgstr "تفعيل واجهة برمجة التطبيقات للعامة عبر 
 msgid "Allow public web access API using {}"
 msgstr "{} السماح للعامة الولوج لواجهة برمجة التطبيقات عبر"
 
+msgid "GAME OPTIONS"
+msgstr "خيارات الألعاب"
+
 msgid "GO TO LETTER"
 msgstr "اذهب الى الرسالة"
 
@@ -3620,9 +3626,6 @@ msgstr "آخر ما لعب: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "مرات اللعب: "
-
-msgid "GAME OPTIONS"
-msgstr "خيارات الألعاب"
 
 msgid "SAVE STATES"
 msgstr "حالات الحفظ"

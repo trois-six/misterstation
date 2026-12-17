@@ -488,7 +488,7 @@ impl GuiComponent for GuiKeyboardLayout {
             return true;
         }
 
-        if input.value != 0 && config.is_mapped_to("x", input) {
+        if input.value != 0 && config.is_mapped_to(crate::core::input_config::button_x(), input) {
             let curr_cell = self.current_key().to_owned();
             if !self.selected_keys.remove(&curr_cell) {
                 self.selected_keys.insert(curr_cell.clone());
@@ -497,7 +497,7 @@ impl GuiComponent for GuiKeyboardLayout {
             return true;
         }
 
-        if input.value != 0 && config.is_mapped_to("y", input) {
+        if input.value != 0 && config.is_mapped_to(crate::core::input_config::button_y(), input) {
             if let Some(callback) = &self.ok_callback {
                 let callback = callback.clone();
                 window::defer(move || callback(&BTreeSet::new()));

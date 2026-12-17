@@ -418,6 +418,13 @@ pub trait SimpleGameListView: IGameListView {
         s.header_image
             .borrow_mut()
             .apply_theme(theme, name, "logo", ALL);
+        // Degauss: the user's picture of the system (`logos` folder), in
+        // the place of the logo the theme shows
+        if s.header_image.borrow().has_image()
+            && let Some(user_logo) = crate::app::user_logos::find(s.root.get_system().get_name())
+        {
+            s.header_image.borrow_mut().set_image(&user_logo, false);
+        }
         s.header_text
             .borrow_mut()
             .apply_theme(theme, name, "logoText", ALL);
@@ -528,6 +535,8 @@ pub trait SimpleGameListView: IGameListView {
         self.populate_list(&folder.get_children_list_to_display());
         let cursor = self.get_cursor();
         self.set_cursor(&cursor, false);
+        // Degauss: the folder's own screen rotation
+        crate::app::views::folder_rotation::apply_for(Some(folder));
     }
 
     /// Back to the parent folder (`b`, or A on the `..` entry): true if
@@ -541,6 +550,8 @@ pub trait SimpleGameListView: IGameListView {
         self.populate_list(&parent.get_children_list_to_display());
         self.set_cursor(&top, false);
         Sound::get_from_theme(&self.get_theme(), self.get_name(), "back").play();
+        // Degauss: the rotation of the folder now open
+        crate::app::views::folder_rotation::apply_for(self.simple().cursor_stack.last());
         true
     }
 
@@ -814,8 +825,8 @@ pub trait SimpleGameListView: IGameListView {
         }
 
         if config.is_mapped_to(crate::core::input_config::button_ok(), input)
-            || config.is_mapped_to("x", input)
-            || config.is_mapped_to("y", input)
+            || config.is_mapped_to(crate::core::input_config::button_x(), input)
+            || config.is_mapped_to(crate::core::input_config::button_y(), input)
             || config.is_mapped_to("select", input)
         {
             if input.value != 0 {
@@ -992,6 +1003,101 @@ pub trait SimpleGameListView: IGameListView {
             _ => return false,
         }
         true
+    }
+
+    /// Degauss's hold shortcuts in a game list (`GuiComponent::hold_shortcut`,
+    /// see `hold_shortcuts`): whether `shortcut` can do something here, or
+    /// does it with `run`. What it does is what the game list already
+    /// does for the matching button: the long presses of Y (random game)
+    /// and X (favorite), A's game menu, Y's search, SELECT's options,
+    /// QUICK JUMP LETTER's next letter; CHANGE GAMELIST VIEW STYLE steps
+    /// UI SETTINGS' row.
+    fn simple_hold_shortcut(&mut self, shortcut: &str, run: bool) -> bool {
+        let kid = ui_mode_controller::is_ui_mode_kid();
+        match shortcut {
+            "view" => {
+                let theme = self.simple().theme.clone();
+                let styles =
+                    crate::app::guis::gui_theme_configuration::gamelist_view_styles(Some(&theme));
+                if styles.len() < 2 {
+                    return false;
+                }
+                if run {
+                    let current = settings::get_string("GamelistViewStyle");
+                    let next = styles
+                        .iter()
+                        .position(|(value, _)| *value == current)
+                        .map_or(1, |i| (i + 1) % styles.len());
+                    settings::set_string("GamelistViewStyle", &styles[next].0);
+                    settings::save_file();
+                    // the controller is dispatching to this view
+                    window::defer(|| view_controller::get().reload_all(false));
+                }
+                true
+            }
+            "random" => {
+                if self.get_file_data_entries().is_empty() {
+                    return false;
+                }
+                if run {
+                    self.move_to_random_game();
+                }
+                true
+            }
+            "randomfavorite" => super::super::hold_shortcuts::show_random_favorite(run),
+            "favorite" => {
+                let system = self.simple().root.get_system();
+                let cursor = self.get_cursor();
+                if kid
+                    || cursor.get_type() != FileType::Game
+                    || !(system.is_game_system() || system.is_group_system())
+                {
+                    return false;
+                }
+                if run {
+                    collection_system_manager::toggle_game_in_collection_named(
+                        &cursor,
+                        "Favorites",
+                    );
+                }
+                true
+            }
+            "gameoptions" => {
+                if hooks::game_options().is_none() || self.get_cursor().get_type() != FileType::Game
+                {
+                    return false;
+                }
+                if run {
+                    self.show_selected_game_options();
+                }
+                true
+            }
+            "search" => {
+                if run {
+                    self.show_quick_search();
+                }
+                true
+            }
+            "letter" => {
+                if letters_of(&self.get_file_data_entries()).is_empty() {
+                    return false;
+                }
+                if run {
+                    self.move_to_letter_by_offset(1);
+                }
+                true
+            }
+            "options" => {
+                if kid {
+                    return false;
+                }
+                if run {
+                    self.show_gamelist_options();
+                }
+                true
+            }
+            _ => false,
+        }
     }
 
     /// The actions Batocera attaches to the view's help prompts

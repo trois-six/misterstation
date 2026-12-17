@@ -1623,3 +1623,51 @@ fn startup_language_follows_the_installation() {
     assert_eq!(startup_language(env(&[("LC_ALL", ""), ("LANG", "C")])), "");
     assert_eq!(startup_language(env(&[("LC_MESSAGES", "POSIX")])), "");
 }
+
+/// Degauss's folder rotation: the configuration turned for the next
+/// opening, the window's size swapped for a quarter turn, the own
+/// configuration back with its rotation.
+#[test]
+fn folder_rotation_turns_the_configuration() {
+    let dropped = Rc::new(Cell::new(0));
+    let devices: Log = Rc::default();
+    let fail = Rc::new(Cell::new(false));
+    let p = fake_platform(None, dropped, devices, fail);
+    let mut state = p.0.borrow_mut();
+    let _events = state.open();
+    assert_eq!(state.window_size, (320, 240));
+    let own = (state.config.screen_width, state.config.screen_height);
+    assert_eq!(state.config.screen_rotate, 0);
+    // already so
+    assert!(!state.set_rotation(0));
+    // a quarter turn: the window's size swapped
+    assert!(state.set_rotation(1));
+    assert_eq!(
+        (
+            state.config.screen_width,
+            state.config.screen_height,
+            state.config.screen_rotate
+        ),
+        (240, 320, 1)
+    );
+    assert!(state.set_rotation(3));
+    assert_eq!(
+        (state.config.screen_width, state.config.screen_height),
+        (240, 320)
+    );
+    // back: the configuration's own
+    assert!(state.set_rotation(0));
+    assert_eq!((state.config.screen_width, state.config.screen_height), own);
+    assert_eq!(state.config.screen_rotate, 0);
+    // a set screen size is kept
+    state.config.screen_width = 200;
+    state.config.screen_height = 100;
+    state.base_screen = None;
+    assert!(state.set_rotation(1));
+    assert_eq!(
+        (state.config.screen_width, state.config.screen_height),
+        (200, 100)
+    );
+    drop(state);
+    renderer::deinit();
+}

@@ -1184,11 +1184,11 @@ impl GuiComponent for GuiTextEditPopupKeyboard {
         }
 
         // For Shifting (Y)
-        if config.is_mapped_to("y", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_y(), input) && input.value != 0 {
             self.state.shift_keys();
         }
 
-        if config.is_mapped_to("x", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_x(), input) && input.value != 0 {
             self.state.accept("");
             return true;
         }

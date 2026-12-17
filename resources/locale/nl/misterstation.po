@@ -1834,6 +1834,9 @@ msgid ""
 msgstr ""
 "Vermindert lag bij het openen van spellijsten vanuit het systeem menu, vermeerdert opstart tijd"
 
+msgid "SLOW"
+msgstr "LANGZAAM"
+
 msgid "LANGUAGE (REGION)"
 msgstr "TAAL (REGIO)"
 
@@ -3513,6 +3516,9 @@ msgstr "SCHAKEL TOEGANG TOT OPENBARE WEB-API IN"
 msgid "Allow public web access API using {}"
 msgstr "Publieke web toegang API toestaan door {}"
 
+msgid "GAME OPTIONS"
+msgstr "SPELOPTIES"
+
 msgid "GO TO LETTER"
 msgstr "GA NAAR LETTER"
 
@@ -3622,9 +3628,6 @@ msgstr "Laatst gespeeld: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Aantal keer gespeeld: "
-
-msgid "GAME OPTIONS"
-msgstr "SPELOPTIES"
 
 msgid "SAVE STATES"
 msgstr "SAVESTATES"

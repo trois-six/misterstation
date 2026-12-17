@@ -53,6 +53,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+use super::hold_shortcuts::{self, HoldStep, PendingHold, Shortcut};
 use crate::app::animations::launch_animation::LaunchAnimation;
 use crate::app::animations::move_camera_animation::MoveCameraAnimation;
 use crate::app::file_data::netplay::{self, LaunchGameOptions};
@@ -227,6 +228,10 @@ pub struct ViewController {
     camera: Rc<Cell<Transform>>,
     fade_opacity: Rc<Cell<f32>>,
     lock_input: Cell<bool>,
+    /// Degauss's hold shortcuts (not in ES): the press of a face button
+    /// held back while it may become a one-second hold
+    /// ([`hold_shortcuts`]).
+    hold: Cell<Option<PendingHold>>,
     /// MiSTer's menu core (not in ES): the `slide` transition playing, from
     /// the camera's place to its target (the views' places): the views
     /// are a camera group (`views_page`).
@@ -780,6 +785,7 @@ impl ViewController {
             camera: Rc::new(Cell::new(Transform::IDENTITY)),
             fade_opacity: Rc::new(Cell::new(0.0)),
             lock_input: Cell::new(false),
+            hold: Cell::new(None),
             slide: Cell::new(None),
             state: RefCell::new(State {
                 viewing: ViewMode::Nothing,
@@ -959,6 +965,8 @@ impl ViewController {
     }
 
     pub fn go_to_system_view(&self, system: &SystemDataRef) {
+        // Degauss: the system view takes the global screen rotation
+        super::folder_rotation::apply_for(None);
         // Batocera (N8): a system shown inside its group is selected through
         // its group, a collection shown inside the collections bundle
         // through the bundle
@@ -1056,6 +1064,22 @@ impl ViewController {
         self.set_current(Some(view.clone()));
         view.borrow_mut().on_show();
         self.play_view_transition();
+        // Degauss: the rotation of the folder the list shows
+        let open = view.borrow().open_folder();
+        super::folder_rotation::apply_for(open.as_ref());
+    }
+
+    /// Not in ES (Degauss's folder rotation): the system and the folder
+    /// open in the game list shown, if a folder is open.
+    pub fn open_folder(&self) -> Option<(SystemDataRef, FileDataRef)> {
+        let state = self.state.borrow();
+        if state.viewing != ViewMode::GameList {
+            return None;
+        }
+        let system = state.system.clone()?;
+        drop(state);
+        let folder = self.find_game_list_view(&system)?.borrow().open_folder()?;
+        Some((system, folder))
     }
 
     fn play_view_transition(&self) {
@@ -1831,11 +1855,77 @@ impl ViewController {
             return true;
         }
 
+        // Degauss's hold shortcuts: a press of a face button given one is
+        // held back until its release or its hold
+        let mut pending = self.hold.get();
+        let was_pending = pending.is_some();
+        let step = hold_shortcuts::step(&mut pending, config, input, |s| {
+            self.hold_shortcut(s, false)
+        });
+        self.hold.set(pending);
+        match step {
+            HoldStep::Taken => {
+                if !was_pending {
+                    // the hold needs one frame after the hold time
+                    power_saver::wake_in(hold_shortcuts::HOLD_TIME);
+                }
+                return true;
+            }
+            HoldStep::ShortPress(press) => {
+                let Some(current) = self.current() else {
+                    return false;
+                };
+                current.borrow_mut().input(config, press);
+                return current.borrow_mut().input(config, input);
+            }
+            HoldStep::Flush(press) => {
+                if let Some(current) = self.current() {
+                    current.borrow_mut().input(config, press);
+                }
+            }
+            HoldStep::Pass => {}
+        }
+
         if let Some(current) = self.current() {
             return current.borrow_mut().input(config, input);
         }
 
         false
+    }
+
+    /// Degauss's hold shortcut `shortcut` where the user is: whether it can
+    /// run (`run` false), or runs it (`run` true; then whether it ran).
+    /// The main menu and the screensaver are the controller's, the others
+    /// the current view's ([`GuiComponent::hold_shortcut`]).
+    fn hold_shortcut(&self, shortcut: Shortcut, run: bool) -> bool {
+        match shortcut {
+            Shortcut::Menu => {
+                if ui_mode_controller::is_ui_mode_kid() && settings::get_bool("DisableKidStartMenu")
+                {
+                    return false;
+                }
+                if run {
+                    window::push_gui(gui_component::make(GuiMenu::new()));
+                }
+                true
+            }
+            Shortcut::Screensaver => {
+                if run {
+                    window::defer(|| window::start_screen_saver(None));
+                }
+                true
+            }
+            _ => self
+                .current()
+                .is_some_and(|c| c.borrow_mut().hold_shortcut(shortcut.value(), run)),
+        }
+    }
+
+    /// Forgets a press held back for a hold shortcut (the controller is no
+    /// longer the top GUI, the screensaver starts): its release goes
+    /// elsewhere.
+    fn cancel_hold(&self) {
+        self.hold.set(None);
     }
 
     /// Batocera's F5 (N7): the resources unloaded and reloaded, then the
@@ -1850,6 +1940,17 @@ impl ViewController {
 
     /// `update(deltaTime)`.
     pub fn update(&self, delta_time: i32) {
+        // Degauss's hold shortcuts: the held press's time, its shortcut
+        // once held long enough
+        let mut pending = self.hold.get();
+        if pending.is_some() {
+            let shortcut = hold_shortcuts::advance(&mut pending, delta_time);
+            self.hold.set(pending);
+            if let Some(shortcut) = shortcut {
+                self.hold_shortcut(shortcut, true);
+            }
+        }
+
         if let Some(current) = self.current() {
             current.borrow_mut().update(delta_time);
         }
@@ -2144,6 +2245,8 @@ impl ViewController {
     /// ES does for its preloaded views.
     pub fn reload_all(&self, theme_changed: bool) {
         crate::app::es_main::install_theme_environment();
+        // Degauss: the user's logos listed again for the new views
+        crate::app::user_logos::reset();
 
         let selected = (self.state.borrow().viewing == ViewMode::SystemSelect)
             .then(|| self.get_selected_system())
@@ -2356,6 +2459,7 @@ impl GuiComponent for ViewControllerGui {
     }
 
     fn on_screen_saver_activate(&mut self) {
+        self.vc.cancel_hold();
         for c in self.vc.children_snapshot() {
             c.borrow_mut().on_screen_saver_activate();
         }
@@ -2368,6 +2472,9 @@ impl GuiComponent for ViewControllerGui {
     }
 
     fn top_window(&mut self, is_top: bool) {
+        if !is_top {
+            self.vc.cancel_hold();
+        }
         for c in self.vc.children_snapshot() {
             c.borrow_mut().top_window(is_top);
         }
@@ -4015,6 +4122,77 @@ mod tests {
             window::remove_gui(top.borrow().id());
             window::flush_deferred();
         }
+        deinit();
+    }
+
+    /// Degauss's hold shortcuts: a one-second hold of B runs MAIN MENU in
+    /// the system view, its release swallowed; a short press keeps B's
+    /// action (the press given to the view at the release); NONE leaves
+    /// the press immediate.
+    #[test]
+    fn a_held_face_button_runs_its_shortcut() {
+        use crate::app::guis::gui_menu::GuiMenu;
+        let env = setup();
+        let systems = three_systems(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        vc.go_to_system_view(&systems[0]);
+        let config = keyboard();
+        let stack = window::get_gui_stack_size();
+        settings::set_string("HoldShortcutX", "menu");
+        // held back: nothing yet
+        assert!(vc.input(&config, key("x", 1)));
+        vc.update(500);
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), stack);
+        // one second: the main menu, once
+        vc.update(500);
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+        let top = window::peek_gui().unwrap();
+        assert!(top.borrow().as_any().is::<GuiMenu>());
+        window::remove_gui(top.borrow().id());
+        window::flush_deferred();
+        // (the controller is the top GUI again)
+        assert!(vc.hold.get().is_none());
+        // the release is nothing
+        vc.input(&config, key("x", 0));
+        vc.update(2000);
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), stack);
+
+        // a short press: X's action (a random system), on the release,
+        // not the shortcut (the quick access menu)
+        settings::set_string("HoldShortcutX", "options");
+        vc.input(&config, key("x", 1));
+        assert!(vc.hold.get().is_some());
+        vc.update(300);
+        vc.input(&config, key("x", 0));
+        assert!(vc.hold.get().is_none());
+        vc.update(2000);
+        window::flush_deferred();
+        assert_eq!(window::get_gui_stack_size(), stack);
+
+        // an unavailable shortcut (NEXT LETTER in the system view): the
+        // press is immediate
+        settings::set_string("HoldShortcutX", "letter");
+        vc.input(&config, key("x", 1));
+        assert!(vc.hold.get().is_none());
+        vc.input(&config, key("x", 0));
+        // a menu over the controller forgets a held press
+        settings::set_string("HoldShortcutX", "menu");
+        vc.input(&config, key("x", 1));
+        assert!(vc.hold.get().is_some());
+        assert!(vc.input(&config, key("start", 1)));
+        window::flush_deferred();
+        let top = window::peek_gui().unwrap();
+        assert!(top.borrow().as_any().is::<GuiMenu>());
+        assert!(vc.hold.get().is_none());
+        window::remove_gui(top.borrow().id());
+        window::flush_deferred();
+        settings::set_string("HoldShortcutX", "");
         deinit();
     }
 

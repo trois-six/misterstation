@@ -736,7 +736,8 @@ impl GuiComponent for GuiKeyMappingEditor {
                 .borrow()
                 .get_mapping_description(player, &mapping_name);
 
-            if config.is_mapped_to("y", input) && input.value != 0 {
+            if config.is_mapped_to(crate::core::input_config::button_y(), input) && input.value != 0
+            {
                 let this = Rc::downgrade(&self.editor);
                 let name = mapping_name.clone();
                 let update_val = Rc::new(move |new_val: &str| {
@@ -758,7 +759,8 @@ impl GuiComponent for GuiKeyMappingEditor {
                 return true;
             }
 
-            if config.is_mapped_to("x", input) && input.value != 0 {
+            if config.is_mapped_to(crate::core::input_config::button_x(), input) && input.value != 0
+            {
                 let this = Rc::downgrade(&self.editor);
                 window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                     tr("ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"),

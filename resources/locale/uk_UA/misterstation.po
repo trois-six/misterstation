@@ -2108,6 +2108,9 @@ msgstr "ПРАВОРУЧ"
 msgid "LEFT"
 msgstr "ЛІВОРУЧ"
 
+msgid "GAME OPTIONS"
+msgstr "ОПЦІЇ ГРИ"
+
 msgid "GO TO LETTER"
 msgstr "ПЕРЕЙТИ ДО ЛІТЕРИ"
 
@@ -2180,9 +2183,6 @@ msgstr "Останній запуск: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Зіграно раз: "
-
-msgid "GAME OPTIONS"
-msgstr "ОПЦІЇ ГРИ"
 
 #. Batocera 43.1: Favorite
 msgid "FAVORITE"

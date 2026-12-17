@@ -174,7 +174,7 @@ impl GuiComponent for GuiGameAchievements {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if config.is_mapped_to("x", input) && input.value != 0 {
+        if config.is_mapped_to(crate::core::input_config::button_x(), input) && input.value != 0 {
             if let Some(file) = &self.file {
                 launch(file);
             }

@@ -32,6 +32,7 @@ pub mod system_random_playlist;
 pub mod system_screen_saver;
 pub mod threaded_bluetooth;
 pub mod update_check;
+pub mod user_logos;
 pub mod views;
 pub mod volume_control;
 pub mod zaparoo;

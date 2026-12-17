@@ -135,6 +135,47 @@ pub struct ImageComponent {
     /// the screen, or while its view moved): its update loads it on the
     /// loader thread ([`Self::advance_deferred`]).
     deferred_met: bool,
+    /// Not in ES (Degauss's artwork scale factor): the image shows a
+    /// game's artwork, sized for the display's shape
+    /// ([`ARTWORK_ASPECT_RATIO`]) rather than for square pixels.
+    artwork: bool,
+}
+
+/// The setting of the display's shape game artwork is sized for (Degauss's
+/// "Artwork Scale Factor"): `""` (FRAMEBUFFER, the default: square
+/// pixels, ES's sizes), `4:3` or `16:9`. With a framebuffer of another
+/// shape (a 15 kHz CRT mode such as 640x240 or 352x240 shown on a 4:3
+/// screen) its pixels are not square on the display: the game lists'
+/// artwork keeps its own shape there instead of the framebuffer's. A
+/// framebuffer of the chosen shape (every HDMI mode at 16:9) is left as it
+/// is, pixel for pixel. Logos, theme images and the screensaver are not
+/// artwork.
+pub const ARTWORK_ASPECT_RATIO: &str = "ArtworkAspectRatio";
+
+/// The factor [`ARTWORK_ASPECT_RATIO`] gives the width of artwork, in
+/// framebuffer pixels, to keep its shape on the display: the inverse of a
+/// framebuffer pixel's aspect ratio there (`(den * w) / (num * h)` for a
+/// `num:den` display and a `w`x`h` framebuffer). `None` for square pixels:
+/// the setting at FRAMEBUFFER, or a framebuffer of the display's shape
+/// (compared in integers, so a 16:9 framebuffer never gets a factor of
+/// almost 1). Read when an image is sized, not per frame.
+#[must_use]
+#[allow(clippy::cast_precision_loss, reason = "screen pixels, far below 2^24")]
+pub fn artwork_width_factor() -> Option<f32> {
+    let (num, den) = settings::get_string_with(ARTWORK_ASPECT_RATIO, |v| match v {
+        "4:3" => (4i64, 3i64),
+        "16:9" => (16, 9),
+        _ => (0, 0),
+    });
+    if num == 0 {
+        return None;
+    }
+    let w = i64::from(renderer::get_screen_width());
+    let h = i64::from(renderer::get_screen_height());
+    if w <= 0 || h <= 0 || num * h == den * w {
+        return None;
+    }
+    Some((den * w) as f32 / (num * h) as f32)
 }
 
 /// `ALIGN_LEFT` / `ALIGN_TOP`, `ALIGN_CENTER`, `ALIGN_RIGHT` /
@@ -271,6 +312,7 @@ impl ImageComponent {
             bato: None,
             deferral: Deferral::No,
             deferred_met: false,
+            artwork: false,
         };
         c.update_colors();
         c
@@ -442,9 +484,19 @@ impl ImageComponent {
             return;
         };
 
-        let texture_size = texture.get_source_image_size();
+        let mut texture_size = texture.get_source_image_size();
         if texture_size == Vec2::ZERO {
             return;
+        }
+        // Degauss's artwork scale factor: the artwork's shape on the
+        // display (nothing changes with square pixels)
+        let artwork_factor = if self.artwork {
+            artwork_width_factor()
+        } else {
+            None
+        };
+        if let Some(factor) = artwork_factor {
+            texture_size.x *= factor;
         }
 
         // ES rounds the size (an SVG is rasterized at whole pixels); with
@@ -539,7 +591,13 @@ impl ImageComponent {
         size.y = round(size.y);
         self.base.set_size_raw(size);
         // mSize.y() should already be rounded
-        texture.rasterize_at(math::round(size.x) as usize, math::round(size.y) as usize);
+        // (artwork: rasterized at the file's shape, the source size the
+        // raster sets, an ES quirk, staying the file's)
+        let raster_width = artwork_factor.map_or(size.x, |factor| size.x / factor);
+        texture.rasterize_at(
+            math::round(raster_width) as usize,
+            math::round(size.y) as usize,
+        );
 
         // OptimizeVRAM: told to the texture at the next draw
         self.pending_bound = Some(self.draw_bound(tiled, Some(size)));
@@ -1135,6 +1193,16 @@ impl ImageComponent {
     }
 
     /// `setFlipX`: mirror on the X axis.
+    /// Not in ES: the image shows a game's artwork, sized for the
+    /// display's shape ([`ARTWORK_ASPECT_RATIO`]); sized again now if it
+    /// has a texture.
+    pub fn set_artwork(&mut self, artwork: bool) {
+        if self.artwork != artwork {
+            self.artwork = artwork;
+            self.resize();
+        }
+    }
+
     /// Batocera's `setIsLinear`: filter the texture with `GL_LINEAR` both
     /// ways (Batocera's rendering only; a theme's `linearSmooth` applied
     /// afterwards overrides it).
@@ -2485,6 +2553,49 @@ mod tests {
         img.set_resize(10.0, 70.0);
         assert_eq!(img.get_size(), Vec2::new(10.0, 70.0));
         assert_eq!(img.target_size(), Vec2::new(10.0, 70.0));
+    }
+
+    #[test]
+    fn artwork_keeps_its_shape_on_the_display() {
+        let _lock = crate::core::test_lock::lock();
+        let (sw, sh) = (renderer::get_screen_width(), renderer::get_screen_height());
+        // a 640x240 CRT mode on a 4:3 screen: its pixels are twice as tall
+        // as wide there, so artwork is twice as wide in pixels
+        renderer::set_screen_size(640, 240);
+        let mut img = image();
+        img.set_artwork(true);
+        img.set_resize(0.0, 30.0);
+        // FRAMEBUFFER (the default): square pixels, ES's size
+        assert_eq!(artwork_width_factor(), None);
+        assert_eq!(img.get_size(), Vec2::new(60.0, 30.0));
+        settings::set_string(ARTWORK_ASPECT_RATIO, "4:3");
+        assert_eq!(artwork_width_factor(), Some(2.0));
+        img.set_resize(0.0, 30.0);
+        assert_eq!(img.get_size(), Vec2::new(120.0, 30.0));
+        img.set_max_size(100.0, 100.0);
+        assert_eq!(img.get_size(), Vec2::new(100.0, 25.0));
+        // sized again and again: the same (the raster keeps the file's
+        // shape)
+        img.set_max_size(100.0, 100.0);
+        assert_eq!(img.get_size(), Vec2::new(100.0, 25.0));
+        // not artwork (a logo, a theme image): unchanged
+        let mut logo = image();
+        logo.set_max_size(100.0, 100.0);
+        assert_eq!(logo.get_size(), Vec2::new(100.0, 50.0));
+        // turned off: sized again
+        img.set_artwork(false);
+        assert_eq!(img.get_size(), Vec2::new(100.0, 50.0));
+        // a framebuffer of the display's shape is left pixel for pixel
+        renderer::set_screen_size(1920, 1080);
+        settings::set_string(ARTWORK_ASPECT_RATIO, "16:9");
+        assert_eq!(artwork_width_factor(), None);
+        renderer::set_screen_size(320, 240);
+        settings::set_string(ARTWORK_ASPECT_RATIO, "4:3");
+        assert_eq!(artwork_width_factor(), None);
+        // 16:9 on a 4:3 framebuffer: narrower
+        settings::set_string(ARTWORK_ASPECT_RATIO, "16:9");
+        assert_eq!(artwork_width_factor(), Some(0.75));
+        renderer::set_screen_size(sw, sh);
     }
 
     #[test]

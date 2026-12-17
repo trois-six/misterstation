@@ -1111,6 +1111,12 @@ msgstr ""
 msgid "Switches the South and East buttons' functionality"
 msgstr "Intervertir les fonctions des boutons Sud et Est"
 
+msgid "SWITCH X & Y BUTTONS IN MISTERSTATION"
+msgstr "INVERSER LES BOUTONS X ET Y DANS MISTERSTATION"
+
+msgid "Switches the North and West buttons' functionality"
+msgstr "Inverse les fonctions des boutons Nord et Ouest"
+
 #. Batocera 43.1: CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CONTRÔLER MISTERSTATION AVEC LA 1ÈRE MANETTE UNIQUEMENT"
@@ -1550,6 +1556,9 @@ msgstr "TYPE DE VUE"
 
 msgid "VIEW CUSTOMIZATION"
 msgstr "PERSONNALISER LA VUE"
+
+msgid "FOLDER SCREEN ROTATION"
+msgstr "ROTATION DE L’ÉCRAN DU DOSSIER"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "CONFIGURATION AVANCÉE DU SYSTÈME"
@@ -2145,6 +2154,9 @@ msgstr "TRANSITION AU LANCEMENT D’UN JEU"
 msgid "GAME MEDIAS DURING FAST SCROLLING"
 msgstr "MÉDIAS DU JEU LORS DES DÉFILEMENTS RAPIDES"
 
+msgid "HOLD SHORTCUTS"
+msgstr "RACCOURCIS PAR APPUI LONG"
+
 msgid "QUICK JUMP LETTER"
 msgstr "SAUT RAPIDE PAR LETTRE"
 
@@ -2163,6 +2175,30 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Réduit les saccades en entrant dans les listes de jeu, augmente le temps de démarrage"
+
+msgid "ARTWORK ASPECT RATIO"
+msgstr "FORMAT DES ILLUSTRATIONS"
+
+msgid ""
+"The shape of the screen, for game artwork to keep its proportions on CRT modes."
+msgstr ""
+"La forme de l’écran, pour que les illustrations des jeux gardent leurs proportions dans les modes CRT."
+
+msgid "FRAMEBUFFER"
+msgstr "FRAMEBUFFER"
+
+msgid "TEXT SCROLL SPEED"
+msgstr "VITESSE DE DÉFILEMENT DU TEXTE"
+
+msgid "How fast the texts too long for their box scroll sideways."
+msgstr ""
+"La vitesse à laquelle les textes trop longs pour leur cadre défilent latéralement."
+
+msgid "SLOW"
+msgstr "LENT"
+
+msgid "FAST"
+msgstr "RAPIDE"
 
 msgid "LANGUAGE (REGION)"
 msgstr "LANGUE (RÉGION)"
@@ -3907,6 +3943,9 @@ msgstr "THÈME DE L’INTERFACE RETROARCH"
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
 msgstr ""
 "INTERVERTIR LES BOUTONS DE CONFIRMATION ET ANNULATION DANS MISTERSTATION"
+
+msgid "SWITCH X & Y BUTTONS IN EMULATIONSTATION"
+msgstr "INVERSER LES BOUTONS X ET Y DE L’INTERFACE"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "CONTRÔLER MISTERSTATION AVEC LA 1ÈRE MANETTE UNIQUEMENT"
@@ -6805,6 +6844,39 @@ msgstr ""
 "JETON DE L’API WEB\n"
 "{}"
 
+msgid "USE GLOBAL"
+msgstr "UTILISER LE RÉGLAGE GLOBAL"
+
+msgid "90° CLOCKWISE"
+msgstr "90° SENS HORAIRE"
+
+msgid "90° COUNTERCLOCKWISE"
+msgstr "90° SENS ANTIHORAIRE"
+
+msgid "CHANGE GAMELIST VIEW STYLE"
+msgstr "CHANGER LE STYLE DE VUE DE LA LISTE"
+
+msgid "RANDOM GAME"
+msgstr "JEU ALÉATOIRE"
+
+msgid "RANDOM FAVORITE"
+msgstr "FAVORI ALÉATOIRE"
+
+msgid "ADD/REMOVE FAVORITE"
+msgstr "AJOUTER/RETIRER DES FAVORIS"
+
+msgid "GAME OPTIONS"
+msgstr "OPTIONS DU JEU"
+
+msgid "NEXT LETTER"
+msgstr "LETTRE SUIVANTE"
+
+msgid "START SCREENSAVER"
+msgstr "LANCER L’ÉCRAN DE VEILLE"
+
+msgid "HOLD"
+msgstr "MAINTENIR"
+
 msgid "GO TO LETTER"
 msgstr "ALLER À LA LETTRE"
 
@@ -6948,9 +7020,6 @@ msgstr "Dernier jeu: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Nombre de parties: "
-
-msgid "GAME OPTIONS"
-msgstr "OPTIONS DU JEU"
 
 msgid "SAVE STATES"
 msgstr "SAUVEGARDES"

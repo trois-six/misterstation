@@ -67,6 +67,11 @@ pub trait IGameListView: GuiComponent {
     /// theme's custom view `name` (made from this view's type), before
     /// [`set_theme`](Self::set_theme). Views without theme have nothing to do.
     fn set_theme_name(&mut self, _name: &str) {}
+    /// Not in ES (Degauss's folder rotation): the folder open in the list,
+    /// `None` at the system's top.
+    fn open_folder(&self) -> Option<FileDataRef> {
+        None
+    }
 }
 
 thread_local! {

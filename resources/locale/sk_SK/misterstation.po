@@ -1826,6 +1826,9 @@ msgid ""
 msgstr ""
 "Znižuje oneskorenie pri vstupe do zoznamov hier zo systémovej ponuky, predlžuje čas spustenia"
 
+msgid "SLOW"
+msgstr "Pomaly"
+
 msgid "LANGUAGE (REGION)"
 msgstr "Jazyk (región)"
 
@@ -3484,6 +3487,9 @@ msgstr "Povoliť verejný prístup cez webové API"
 msgid "Allow public web access API using {}"
 msgstr "Povoliť verejné webové API pomocou {}"
 
+msgid "GAME OPTIONS"
+msgstr "Herné voľby"
+
 msgid "GO TO LETTER"
 msgstr "Prejsť na písmeno"
 
@@ -3594,9 +3600,6 @@ msgstr "Naposledy hrané: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Počet hraní: "
-
-msgid "GAME OPTIONS"
-msgstr "Herné voľby"
 
 msgid "SAVE STATES"
 msgstr "Uložené pozície"

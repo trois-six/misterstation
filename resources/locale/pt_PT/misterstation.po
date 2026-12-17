@@ -2146,6 +2146,9 @@ msgid ""
 msgstr ""
 "Reduz o tempo de acesso às listas de jogos a partir do sistema, aumenta o tempo de inicialização"
 
+msgid "SLOW"
+msgstr "LENTO"
+
 msgid "LANGUAGE (REGION)"
 msgstr "IDIOMA (REGIÃO)"
 
@@ -6229,6 +6232,9 @@ msgstr ""
 "TOKEN DA API WEB\n"
 "{}"
 
+msgid "GAME OPTIONS"
+msgstr "OPÇÕES DE JOGO"
+
 msgid "GO TO LETTER"
 msgstr "IR PARA A LETRA"
 
@@ -6372,9 +6378,6 @@ msgstr "Última vez jogado: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Número de partidas: "
-
-msgid "GAME OPTIONS"
-msgstr "OPÇÕES DE JOGO"
 
 msgid "SAVE STATES"
 msgstr "JOGOS GUARDADOS"

@@ -1316,7 +1316,8 @@ impl GuiComponent for GuiUnlockUiMode {
 }
 
 /// UI SETTINGS rows Batocera adds after ES's: language (T5), launch
-/// transition (M6), media while scrolling (M8), quick jump letter (M21),
+/// transition (M6), media while scrolling (M8), Degauss's text scroll
+/// speed, quick jump letter (M21),
 /// game options with the north button (M23), UI preloading (M16), the
 /// display rows of later features, then the global game list rows (F4,
 /// F5, V4 to V7: GAMELIST OPTIONS and ICONS).
@@ -1353,6 +1354,9 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         true,
         None,
     );
+    add_text_scroll_speed_row(s);
+    add_artwork_aspect_row(s, flags);
+    s.add_sub_menu(tr("HOLD SHORTCUTS"), open_hold_shortcuts);
     s.add_switch(tr("QUICK JUMP LETTER"), "", "QuickJumpLetter", true, None);
     let f = flags.clone();
     s.add_switch(
@@ -1383,6 +1387,51 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             ext::update_systems_list();
         }
     });
+}
+
+/// Degauss's HOLD SHORTCUTS (UI SETTINGS, both forms of the menu): the
+/// shortcut run by a one-second hold of A, B, X or Y while browsing
+/// (`app::views::hold_shortcuts`), NONE by default.
+fn open_hold_shortcuts() {
+    let mut s = GuiSettings::new(tr("HOLD SHORTCUTS"));
+    crate::app::views::hold_shortcuts::add_rows(&mut s);
+    window::push_gui(gui_component::make(s));
+}
+
+/// Degauss's ARTWORK ASPECT RATIO ("Artwork Scale Factor", UI SETTINGS,
+/// both forms of the menu): the screen's shape the game lists' artwork is
+/// sized for, FRAMEBUFFER (square pixels, the default), 4:3 or 16:9
+/// (`image_component::ARTWORK_ASPECT_RATIO`); the views are rebuilt when
+/// it changes.
+fn add_artwork_aspect_row(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    let f = flags.clone();
+    s.add_option_list(
+        tr("ARTWORK ASPECT RATIO"),
+        tr("The shape of the screen, for game artwork to keep its proportions on CRT modes."),
+        &[(tr("FRAMEBUFFER"), ""), ("4:3", "4:3"), ("16:9", "16:9")],
+        crate::core::components::image_component::ARTWORK_ASPECT_RATIO,
+        true,
+        Some(Rc::new(move || f.reload_all.set(true))),
+    );
+}
+
+/// Degauss's TEXT SCROLL SPEED (UI SETTINGS, both forms of the menu): the
+/// sideways scrolling speed of the texts too wide for their box, SLOW,
+/// NORMAL (ES's pace, the default) or FAST
+/// (`text_component::TEXT_SCROLL_SPEED`).
+fn add_text_scroll_speed_row(s: &mut GuiSettings) {
+    s.add_option_list(
+        tr("TEXT SCROLL SPEED"),
+        tr("How fast the texts too long for their box scroll sideways."),
+        &[
+            (tr("SLOW"), "slow"),
+            (tr("NORMAL"), "normal"),
+            (tr("FAST"), "fast"),
+        ],
+        crate::core::components::text_component::TEXT_SCROLL_SPEED,
+        true,
+        None,
+    );
 }
 
 /// Batocera's `reloadGuiMenu`: the main menu under the closing submenu is
@@ -2887,6 +2936,9 @@ pub(crate) mod tests {
                 "LANGUAGE (REGION)",
                 "GAME LAUNCH TRANSITION",
                 "GAME MEDIAS DURING FAST SCROLLING",
+                "TEXT SCROLL SPEED",
+                "ARTWORK ASPECT RATIO",
+                "HOLD SHORTCUTS",
                 "QUICK JUMP LETTER",
                 "ACCESS GAME OPTIONS WITH NORTH BUTTON",
                 "PRELOAD UI ELEMENTS ON BOOT",

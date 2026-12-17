@@ -2344,6 +2344,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Lataa viimeisin tilatallennus käynnistyksessä ja tallenna tilatallennus poistuttaessa pelistä."
 
+msgid "GAME OPTIONS"
+msgstr "PELIN ASETUKSET"
+
 msgid "GO TO LETTER"
 msgstr "SIIRRY KIRJAIMEEN"
 
@@ -2440,9 +2443,6 @@ msgstr "Viimeksi pelattu: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Kertoja pelattu: "
-
-msgid "GAME OPTIONS"
-msgstr "PELIN ASETUKSET"
 
 msgid "SAVE STATES"
 msgstr "PELITILA TALLENNUKSET"

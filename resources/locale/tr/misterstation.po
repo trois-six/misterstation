@@ -1836,6 +1836,9 @@ msgid ""
 msgstr ""
 "Sistem menüsünden oyun listelerine girerken gecikmeyi azalt, açılış süresini uzatır"
 
+msgid "SLOW"
+msgstr "YAVAŞ"
+
 msgid "LANGUAGE (REGION)"
 msgstr "DİL (BÖLGE)"
 
@@ -3522,6 +3525,9 @@ msgstr "GENEL WEB API ERİŞİMİNİ AÇ"
 msgid "Allow public web access API using {}"
 msgstr "Açık web erişimine {} API kullanarak izin ver"
 
+msgid "GAME OPTIONS"
+msgstr "OYUN SEÇENEKLERİ"
+
 msgid "GO TO LETTER"
 msgstr "BAŞLIĞA GİT"
 
@@ -3631,9 +3637,6 @@ msgstr "Son oynanma: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Oynanan zaman: "
-
-msgid "GAME OPTIONS"
-msgstr "OYUN SEÇENEKLERİ"
 
 msgid "SAVE STATES"
 msgstr "DURUM KAYITLARI"

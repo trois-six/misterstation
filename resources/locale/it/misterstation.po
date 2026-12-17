@@ -2142,6 +2142,9 @@ msgid ""
 msgstr ""
 "Precarica tutti gli elementi dell'interfaccia e i giochi nei vari sistemi, riducendo i tempi di caricamento"
 
+msgid "SLOW"
+msgstr "LENTO"
+
 msgid "LANGUAGE (REGION)"
 msgstr "LINGUA (REGIONE)"
 
@@ -6216,6 +6219,9 @@ msgstr ""
 "TOKEN WEB API\n"
 "{}"
 
+msgid "GAME OPTIONS"
+msgstr "OPZIONI GIOCO"
+
 msgid "GO TO LETTER"
 msgstr "VAI ALLA LETTERA"
 
@@ -6359,9 +6365,6 @@ msgstr "Ultima partita: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Numero partite: "
-
-msgid "GAME OPTIONS"
-msgstr "OPZIONI GIOCO"
 
 msgid "SAVE STATES"
 msgstr "SALVATAGGI ISTANTANEI"

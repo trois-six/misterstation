@@ -146,6 +146,9 @@ impl GridTileComponent {
 
         let image = Rc::new(RefCell::new(ImageComponent::new()));
         image.borrow_mut().set_origin(0.5, 0.5);
+        // Degauss: a tile shows a game's artwork (the image grids are the
+        // game lists'), which keeps its shape on the display
+        image.borrow_mut().set_artwork(true);
 
         let background = Rc::new(RefCell::new(NinePatchComponent::new(":/frame.png")));
         background.borrow_mut().set_origin(0.5, 0.5);

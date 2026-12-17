@@ -1101,6 +1101,15 @@ pub(super) fn open_developer_settings() {
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );
+    // Degauss: X and Y swapped, next to A and B
+    let f = flags.clone();
+    s.add_switch(
+        tr("SWITCH X & Y BUTTONS IN EMULATIONSTATION"),
+        tr("Switches the North and West buttons' functionality"),
+        crate::core::input_config::INVERT_XY_BUTTONS,
+        true,
+        Some(Rc::new(move || f.reload_all.set(true))),
+    );
     let f = flags.clone();
     s.add_switch(
         tr("ACCESS GAME OPTIONS WITH NORTH BUTTON"),

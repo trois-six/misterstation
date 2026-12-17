@@ -530,6 +530,14 @@ pub trait GuiComponent: AsAny {
         action == "none"
     }
 
+    /// Degauss's hold shortcut `shortcut` (a setting value of
+    /// `app::views::hold_shortcuts`: `random`, `favorite`...) in this view:
+    /// whether it can do something here (`run` false), or does it (`run`
+    /// true; then whether it did). None by default.
+    fn hold_shortcut(&mut self, _shortcut: &str, _run: bool) -> bool {
+        false
+    }
+
     /// The action Batocera attaches to the help prompt of `button`
     /// (`HelpPrompt::action`, run by a click on the prompt): true if this
     /// GUI has one and ran it.

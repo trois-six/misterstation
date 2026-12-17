@@ -1765,6 +1765,9 @@ msgstr "DDE"
 msgid "LEFT"
 msgstr "CHWITH"
 
+msgid "GAME OPTIONS"
+msgstr "OPSIYNAU GÊM"
+
 msgid "GO TO LETTER"
 msgstr "EWCH I LLYTHYR"
 
@@ -1860,9 +1863,6 @@ msgstr "Chwaraewyd olaf: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Nifer o weithiau chwaraewyd: "
-
-msgid "GAME OPTIONS"
-msgstr "OPSIYNAU GÊM"
 
 #. Batocera 43.1: Favorite
 msgid "FAVORITE"

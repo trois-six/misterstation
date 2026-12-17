@@ -38,7 +38,7 @@ use crate::app::mister;
 use crate::app::scraper_cmd_line;
 use crate::app::system_data::{self, SystemData};
 use crate::app::system_screen_saver::{self, MusicHooks, SystemScreenSaver};
-use crate::app::views::view_controller;
+use crate::app::views::{folder_rotation, view_controller};
 use crate::app::volume_control;
 use crate::core::audio_manager;
 use crate::core::backend::{
@@ -789,6 +789,11 @@ pub struct PlatformState {
     screen: Option<Box<dyn ScreenOwner>>,
     /// The open display's refresh rate in Hz (0: unknown).
     refresh_rate: i32,
+    /// Degauss's folder rotation (not in ES): the window size of the
+    /// display last opened, and the configuration's own screen size and
+    /// rotation, kept at the first turn.
+    window_size: (i32, i32),
+    base_screen: Option<(i32, i32, i32)>,
 }
 
 impl PlatformState {
@@ -807,7 +812,37 @@ impl PlatformState {
             create,
             screen,
             refresh_rate: 0,
+            window_size: (0, 0),
+            base_screen: None,
         }
+    }
+
+    /// Degauss's folder rotation (not in ES): the configuration turned
+    /// `rotate` quarter turns clockwise for the next [`reopen`](Self::reopen);
+    /// false when it is turned so already. Back to the configuration's own
+    /// rotation, its own screen size; another rotation keeps a set
+    /// `ScreenWidth`/`ScreenHeight`, else takes the window's size, swapped
+    /// for a quarter turn (ES keeps the window's size, its quirk with
+    /// `--screenrotate`, kept for that option).
+    pub fn set_rotation(&mut self, rotate: i32) -> bool {
+        let (bw, bh, br) = *self.base_screen.get_or_insert((
+            self.config.screen_width,
+            self.config.screen_height,
+            self.config.screen_rotate,
+        ));
+        if self.config.screen_rotate == rotate {
+            return false;
+        }
+        self.config.screen_rotate = rotate;
+        (self.config.screen_width, self.config.screen_height) =
+            if rotate == br || bw != 0 || bh != 0 {
+                (bw, bh)
+            } else if rotate % 2 == 1 {
+                (self.window_size.1, self.window_size.0)
+            } else {
+                (0, 0)
+            };
+        true
     }
 
     /// Whether a screen owner (MiSTer) is in use.
@@ -834,6 +869,7 @@ impl PlatformState {
         match (self.create)(&self.config) {
             Ok(p) => {
                 self.refresh_rate = p.refresh_rate;
+                self.window_size = (p.geometry.window_width, p.geometry.window_height);
                 // Batocera (I8): where the pointer is on the screen
                 crate::core::mouse::set_geometry(p.geometry);
                 renderer::init(p.geometry, p.backend);
@@ -1733,6 +1769,18 @@ impl MainLoopHooks for EsLoop {
     }
 
     fn platform_step(&mut self) -> PlatformStep {
+        // Degauss's folder rotation: the display opened again turned, the
+        // views rebuilt for it, the folder kept open
+        if let Some(rotate) = folder_rotation::take_request()
+            && let Some(platform) = self.platform.clone()
+            && platform.borrow_mut().set_rotation(rotate)
+        {
+            log::info!("Screen rotation {rotate} (folder option)");
+            let open = view_controller::get().open_folder();
+            Self::recreate(&platform, false);
+            folder_rotation::rebuild_views(open);
+            return PlatformStep::Resumed;
+        }
         let Some(platform) = self.screen_platform() else {
             return PlatformStep::Continue;
         };

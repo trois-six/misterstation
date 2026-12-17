@@ -3108,6 +3108,9 @@ msgstr "啟用公開的網站 API 存取"
 msgid "Allow public web access API using {}"
 msgstr "允許公開網站透過 {} 存取 API"
 
+msgid "GAME OPTIONS"
+msgstr "遊戲設定"
+
 msgid "GO TO LETTER"
 msgstr "前往字母"
 
@@ -3216,9 +3219,6 @@ msgstr "上次遊玩日期: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "遊戲執行次數: "
-
-msgid "GAME OPTIONS"
-msgstr "遊戲設定"
 
 msgid "SAVE STATES"
 msgstr "即時存檔"

@@ -3095,6 +3095,9 @@ msgstr "AKTIVER OFFENTLIG WEB-API-ADGANG"
 msgid "Allow public web access API using {}"
 msgstr "Tillat API for offentlig nettilgang ved å bruke {}"
 
+msgid "GAME OPTIONS"
+msgstr "SPILLVALG"
+
 msgid "GO TO LETTER"
 msgstr "GÅ TIL BOKSTAV"
 
@@ -3204,9 +3207,6 @@ msgstr "Sist spilt: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Ganger spilt: "
-
-msgid "GAME OPTIONS"
-msgstr "SPILLVALG"
 
 msgid "SAVE STATES"
 msgstr "LAGRE TILSTAND"

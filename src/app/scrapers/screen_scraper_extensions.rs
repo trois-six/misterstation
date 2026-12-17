@@ -362,6 +362,27 @@ pub fn find_child_by_attribute_list<'a>(
     })
 }
 
+/// [`find_child_by_attribute_list`], else the first `node_name` child
+/// whatever its attribute.
+///
+/// ES bug fixed: a game ScreenScraper names (or dates) only in regions out
+/// of the fallback list (`br`, `kr`, `asi`, `au`...: a Tec Toy game, a
+/// Korean release) got an empty name, which then replaced the game's name
+/// in the gamelist, and no date, although the answer had them; with no
+/// preferred region the first one given is taken, as ScreenScraper lists
+/// them (Degauss: "if no region is selected, scraping uses the normal
+/// order of available regional titles and artwork").
+#[must_use]
+pub fn find_child_by_attribute_list_or_first<'a>(
+    node_parent: Option<&'a Element>,
+    node_name: &str,
+    attribute_name: &str,
+    attribute_values: &[&str],
+) -> Option<&'a Element> {
+    find_child_by_attribute_list(node_parent, node_name, attribute_name, attribute_values)
+        .or_else(|| node_parent?.elements().find(|node| node.name == node_name))
+}
+
 /// `findMedia(media_list, mediaNames, language, region)`: the first media
 /// of the first type of `media_names` found, by region: the language, the
 /// region, then WOR(LD), US, EU, JP, SS, CUS(TOM?) and no region.
@@ -384,6 +405,11 @@ pub fn find_media<'a>(
                     .find(|node| node.attribute("region").unwrap_or("") == *r)
                     .copied()
             })
+            // ES bug fixed: a media type ScreenScraper has only for other
+            // regions (`br`, `kr`, `asi`...) was skipped although it is the
+            // game's; the first one given is taken last (see
+            // `find_child_by_attribute_list_or_first`)
+            .or_else(|| results.first().copied())
     })
 }
 
@@ -404,7 +430,7 @@ pub fn apply_game_metadata(game: &Element, rl: &RegionLanguage, mdl: &mut MetaDa
     // Name fallback: US, WOR(LD). ( Xpath: Data/jeu[0]/noms/nom[*] ).
     mdl.set(
         "name",
-        text(find_child_by_attribute_list(
+        text(find_child_by_attribute_list_or_first(
             game.child("noms"),
             "nom",
             "region",
@@ -446,7 +472,7 @@ pub fn apply_game_metadata(game: &Element, rl: &RegionLanguage, mdl: &mut MetaDa
 
     // Get the date proper. The API returns multiple 'date' children nodes to the 'dates' main child of 'jeu'.
     // Date fallback: WOR(LD), US, SS, JP, EU
-    let date = text(find_child_by_attribute_list(
+    let date = text(find_child_by_attribute_list_or_first(
         game.child("dates"),
         "date",
         "region",
@@ -804,6 +830,60 @@ mod tests {
             Some("https://www.screenscraper.fr/medias/wheel%20hd.png")
         );
         assert_eq!(url(&["fanart"], ("de".into(), "kr".into())), None);
+    }
+
+    /// An account with no preferred region (`ScraperRegion` empty, the
+    /// account's `<favregion>` empty: neither is read) and a game
+    /// ScreenScraper names, dates and illustrates only in regions out of
+    /// the fallback lists (a Tec Toy game, Brazil): the first ones given
+    /// are taken, never an empty name.
+    #[test]
+    fn no_preferred_region_takes_the_regions_given() {
+        let _home = home();
+        assert_eq!(settings::get_string("ScraperRegion"), "");
+        let user = process_user_info(
+            &Document::parse(
+                "<Data><ssuser><id>me</id><favregion></favregion>\
+                 <maxthreads>1</maxthreads></ssuser></Data>",
+            )
+            .unwrap(),
+        );
+        assert_eq!((user.id.as_str(), user.max_threads), ("me", 1));
+
+        let doc = Document::parse(
+            r#"<Data><jeu id="9"><noms><nom region="br">Mônica no Castelo do Dragão</nom>
+                 <nom region="kr">Monica</nom></noms>
+               <dates><date region="br">1991</date></dates>
+               <medias><media type="box-2D" region="kr" format="png">https://x/box-kr.png</media>
+                 <media type="box-2D" region="br" format="png">https://x/box-br.png</media>
+               </medias></jeu></Data>"#,
+        )
+        .unwrap();
+        let jeu = doc.child("Data").unwrap().child("jeu").unwrap();
+        let rl = RegionLanguage::with_locale("Monica no Castelo do Dragao.sms", "US", "en_US");
+        let mut result = ScraperSearchResult::new();
+        apply_game_metadata(jeu, &rl, &mut result.mdl);
+        assert_eq!(result.mdl.get("name"), "Mônica no Castelo do Dragão");
+        assert_eq!(result.mdl.get("releasedate"), "19910101T000000");
+        let (l, r) = rl.media_languages();
+        let medias = jeu.child("medias").unwrap();
+        assert_eq!(
+            find_media(medias, &["box-2D"], &l, &r).map(Element::text),
+            Some("https://x/box-kr.png")
+        );
+        // a region of the lists still comes first
+        let rl = RegionLanguage::with_locale("Monica (Brazil).sms", "US", "pt_BR");
+        let mut result = ScraperSearchResult::new();
+        apply_game_metadata(jeu, &rl, &mut result.mdl);
+        assert_eq!(result.mdl.get("name"), "Mônica no Castelo do Dragão");
+        let (l, r) = rl.media_languages();
+        assert_eq!(
+            find_media(medias, &["box-2D"], &l, &r).map(Element::text),
+            Some("https://x/box-br.png")
+        );
+        // nothing at all is still nothing
+        assert!(find_child_by_attribute_list_or_first(None, "nom", "region", &["us"]).is_none());
+        assert!(find_media(medias, &["fanart"], &l, &r).is_none());
     }
 
     fn jeu_infos() -> Document {

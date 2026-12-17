@@ -80,9 +80,9 @@ use crate::core::locale::{self, tr};
 use crate::core::math::Vec2;
 use crate::core::renderer;
 use crate::core::resources::font::Alignment;
-use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
+use crate::core::{settings, system_conf};
 
 /// What this GUI calls on `ViewController` and `CollectionSystemManager`
 /// (ported separately); the unit tests swap in fakes.
@@ -306,6 +306,9 @@ fn dynamic_collection_filter_info(name: &str) -> String {
 }
 
 /// The members the callbacks reach through `this`.
+/// Degauss's FOLDER SCREEN ROTATION row: the open folder and its list.
+type FolderRotationRow = (FileDataRef, Rc<RefCell<OptionListComponent<String>>>);
+
 struct State {
     id: ComponentId,
     system: SystemDataRef,
@@ -321,6 +324,9 @@ struct State {
     /// Batocera's `mViewMode`: GAMELIST VIEW STYLE, when the theme has
     /// more than two views.
     view_mode: RefCell<Option<Rc<RefCell<OptionListComponent<String>>>>>,
+    /// Degauss's folder rotation: the folder open in the list and its
+    /// FOLDER SCREEN ROTATION row.
+    folder_rotation: RefCell<Option<FolderRotationRow>>,
 }
 
 impl State {
@@ -646,6 +652,7 @@ impl GuiGamelistOptions {
             metadata_changed: Cell::new(false),
             list_sort: RefCell::new(None),
             view_mode: RefCell::new(None),
+            folder_rotation: RefCell::new(None),
         });
         // a Batocera installation: Batocera 43.1's screen (title, BACK,
         // rows); elsewhere ES's with Batocera's entries
@@ -959,6 +966,25 @@ impl GuiGamelistOptions {
                     gui_theme_configuration::open_view_customization(&target, view_name)
                 }),
             );
+
+            // Degauss's Folder Options: the open folder's screen rotation
+            let open = state.get_gamelist().borrow().open_folder();
+            if let Some(folder) = open {
+                use crate::app::views::folder_rotation;
+                let current = folder_rotation::folder_rotation(&folder)
+                    .map(|r| r.to_string())
+                    .unwrap_or_default();
+                let list = OptionListComponent::<String>::new(tr("FOLDER SCREEN ROTATION"), false);
+                list.borrow_mut()
+                    .add_range(&folder_rotation::choices(), &current);
+                menu.borrow_mut().add_with_label(
+                    tr("FOLDER SCREEN ROTATION"),
+                    list.clone(),
+                    false,
+                    true,
+                );
+                *state.folder_rotation.borrow_mut() = Some((folder, list));
+            }
         }
 
         if full {
@@ -1238,6 +1264,19 @@ impl State {
     /// hook, see [`window::set_close_hook`]), while the view controller
     /// and the system still exist, as in ES.
     fn close(&self) {
+        // Degauss's folder rotation: saved, and the display turned once
+        // the menu is gone
+        if let Some((folder, list)) = self.folder_rotation.borrow_mut().take() {
+            use crate::app::views::folder_rotation;
+            let selected = list.borrow().get_selected();
+            let rotation = selected.parse::<i32>().ok();
+            if rotation != folder_rotation::folder_rotation(&folder) {
+                folder_rotation::set_folder_rotation(&folder, rotation);
+                system_conf::save();
+            }
+            folder_rotation::apply_for(Some(&folder));
+        }
+
         let root = self.system.get_root_folder().clone();
         // apply sort (Batocera: remembered for the system)
         let list_sort = self.list_sort.borrow().clone();
@@ -1558,6 +1597,55 @@ pub(crate) mod tests {
             assert!(i == 0 || initial_letter(&files[i - 1].get_name()).as_ref() != Some(letter));
         }
         assert_eq!(letter_position(&files, "Q"), None);
+    }
+
+    /// Degauss's Folder Options: FOLDER SCREEN ROTATION inside a folder
+    /// only, saved for that folder when the menu closes, the display then
+    /// asked to turn.
+    #[test]
+    fn folder_screen_rotation_row() {
+        use crate::app::views::folder_rotation;
+        const ROW: &str = "FOLDER SCREEN ROTATION";
+        let fx = Fixture::new();
+        let system = fx.system("arcade", &[], &["vert/a.nes", "b.nes"]);
+        let vert = test_util::child(system.get_root_folder(), "vert");
+        let a = test_util::child(&vert, "a");
+        let view = fake::set_view(&system, &a);
+        // at the system's top: none
+        let gui = open(&system);
+        assert!(!labels(&gui).iter().any(|l| l == ROW));
+        window::remove_gui(gui.borrow().id());
+        window::flush_deferred();
+
+        view.borrow_mut().open = Some(vert.clone());
+        let gui = open(&system);
+        let labels = labels(&gui);
+        let row = labels.iter().position(|l| l == ROW).unwrap();
+        assert_eq!(labels[row - 1], "VIEW CUSTOMIZATION");
+        let list = gui
+            .borrow()
+            .state
+            .folder_rotation
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .1
+            .clone();
+        // USE GLOBAL selected
+        assert_eq!(list.borrow().get_selected(), "");
+        list.borrow_mut().clear();
+        list.borrow_mut()
+            .add_range(&folder_rotation::choices(), "1");
+        let _ = folder_rotation::take_request();
+        window::remove_gui(gui.borrow().id());
+        window::flush_deferred();
+        assert_eq!(folder_rotation::folder_rotation(&vert), Some(1));
+        assert_eq!(folder_rotation::take_request(), Some(1));
+        set_folder_rotation_back(&vert);
+    }
+
+    fn set_folder_rotation_back(folder: &FileDataRef) {
+        crate::app::views::folder_rotation::set_folder_rotation(folder, None);
     }
 
     #[test]

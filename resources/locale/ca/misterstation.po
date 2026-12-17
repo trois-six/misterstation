@@ -1837,6 +1837,9 @@ msgid ""
 msgstr ""
 "Redueix la latència quan s'introdueixen gamelists des del menú de sistema; incrementa el temps d'arrencada"
 
+msgid "SLOW"
+msgstr "LENT"
+
 msgid "LANGUAGE (REGION)"
 msgstr "IDIOMA (REGIÓ)"
 
@@ -3526,6 +3529,9 @@ msgstr "HABILITAR L'ACCÉS WEB A L'API PÚBLICA"
 msgid "Allow public web access API using {}"
 msgstr "Permetre l’accès a la API web usant {}"
 
+msgid "GAME OPTIONS"
+msgstr "OPCIONS DEL JOC"
+
 msgid "GO TO LETTER"
 msgstr "ANAR A LLETRA"
 
@@ -3635,9 +3641,6 @@ msgstr "Jugat per última vegada: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Nombre de vegades que s'ha jugat: "
-
-msgid "GAME OPTIONS"
-msgstr "OPCIONS DEL JOC"
 
 msgid "SAVE STATES"
 msgstr "ESTATS DESATS"

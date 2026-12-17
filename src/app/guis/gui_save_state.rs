@@ -644,12 +644,12 @@ impl GuiComponent for GuiSaveState {
             return true;
         }
 
-        if config.is_mapped_to("y", input) {
+        if config.is_mapped_to(crate::core::input_config::button_y(), input) {
             self.delete_selected();
             return true;
         }
 
-        if config.is_mapped_to("x", input) {
+        if config.is_mapped_to(crate::core::input_config::button_x(), input) {
             self.copy_selected();
             return true;
         }

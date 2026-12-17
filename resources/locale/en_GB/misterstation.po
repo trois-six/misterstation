@@ -3029,6 +3029,9 @@ msgstr "ENABLE PUBLIC WEB API ACCESS"
 msgid "Allow public web access API using {}"
 msgstr "Allow public web access API using {}"
 
+msgid "GAME OPTIONS"
+msgstr "GAME OPTIONS"
+
 msgid "GO TO LETTER"
 msgstr "GO TO LETTER"
 
@@ -3138,9 +3141,6 @@ msgstr "Last played: "
 #. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Times played: "
-
-msgid "GAME OPTIONS"
-msgstr "GAME OPTIONS"
 
 msgid "SAVE STATES"
 msgstr "SAVE STATES"
