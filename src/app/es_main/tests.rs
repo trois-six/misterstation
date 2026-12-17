@@ -1294,6 +1294,40 @@ fn vsync_menu_value_applies_unless_given_on_the_command_line() {
 }
 
 #[test]
+fn screen_menu_values_apply_unless_given_on_the_command_line() {
+    let _guard = SettingsGuard::new();
+    let keys = [
+        settings::SAVED_SCREEN_ROTATE,
+        settings::SAVED_SCREEN_OFFSET_X,
+        settings::SAVED_SCREEN_OFFSET_Y,
+    ];
+    for (key, v) in keys.iter().zip([1, 12, -7]) {
+        settings::set_int(key, v);
+    }
+
+    let (_, _, _, cmd) = parse(&[]);
+    assert!(!cmd.screen_rotate_given && !cmd.screen_offset_given);
+    apply_saved_screen(&cmd);
+    assert_eq!(settings::get_int("ScreenRotate"), 1);
+    assert_eq!(settings::get_int("ScreenOffsetX"), 12);
+    assert_eq!(settings::get_int("ScreenOffsetY"), -7);
+
+    let (_, _, _, cmd) = parse(&["--screenrotate", "2", "--screenoffset", "3", "4"]);
+    assert!(cmd.screen_rotate_given && cmd.screen_offset_given);
+    apply_saved_screen(&cmd);
+    assert_eq!(settings::get_int("ScreenRotate"), 2);
+    assert_eq!(settings::get_int("ScreenOffsetX"), 3);
+    assert_eq!(settings::get_int("ScreenOffsetY"), 4);
+
+    for key in keys {
+        settings::set_int(key, 0);
+    }
+    for key in ["ScreenRotate", "ScreenOffsetX", "ScreenOffsetY"] {
+        settings::set_int(key, 0);
+    }
+}
+
+#[test]
 fn saved_volume_is_restored_only_when_set() {
     let _guard = SettingsGuard::new();
     let key = crate::app::guis::gui_menu::VOLUME_KEY;
@@ -1624,6 +1658,59 @@ fn startup_language_follows_the_installation() {
     assert_eq!(startup_language(env(&[("LANG", "pt_BR.UTF-8@x")])), "pt_BR");
     assert_eq!(startup_language(env(&[("LC_ALL", ""), ("LANG", "C")])), "");
     assert_eq!(startup_language(env(&[("LC_MESSAGES", "POSIX")])), "");
+}
+
+/// MiSTer's DISPLAY rows: the placement asked for is applied at the next
+/// opening (a folder's rotation in effect dropped, a quarter turn turning
+/// the screen's size), and a new screen size is reported once.
+#[test]
+fn a_screen_placement_applies_at_the_next_opening() {
+    let factory: PlatformFactory = Box::new(|c: &VideoConfig| {
+        let (w, h) = if c.screen_rotate % 2 == 1 && c.turn_screen_size {
+            (240, 320)
+        } else {
+            (320, 240)
+        };
+        Ok(Platform {
+            geometry: Geometry {
+                window_width: 320,
+                window_height: 240,
+                screen_width: w,
+                screen_height: h,
+                screen_rotate: c.screen_rotate,
+                ..Geometry::default()
+            },
+            backend: Box::new(FakeBackend(Rc::new(Cell::new(0)))),
+            events: Box::new(FakeEvents(Rc::new(Cell::new(false)))),
+            refresh_rate: 50,
+        })
+    });
+    let mut state = PlatformState::new(test_config(), factory, None);
+    take_screen_resized();
+    let _events = state.open();
+    // the first opening is no change
+    assert!(!take_screen_resized());
+    // a folder's own rotation in effect, then the rows' placement
+    assert!(state.set_rotation(1));
+    request_screen_placement(3, 10, -5);
+    let _events = state.open();
+    let c = &state.config;
+    assert_eq!(
+        (c.screen_rotate, c.screen_offset_x, c.screen_offset_y),
+        (3, 10, -5)
+    );
+    assert!(c.turn_screen_size);
+    assert_eq!((c.screen_width, c.screen_height), (0, 0));
+    assert!(state.base_screen.is_none());
+    assert!(take_screen_resized());
+    assert!(!take_screen_resized());
+    // the same size again: nothing to rebuild
+    let _events = state.open();
+    assert!(!take_screen_resized());
+    drop(state);
+    renderer::deinit();
+    // no view controller (tests): nothing to rebuild
+    rebuild_for_new_screen_size();
 }
 
 /// Degauss's folder rotation: the configuration turned for the next
