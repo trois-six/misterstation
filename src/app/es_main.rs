@@ -1017,8 +1017,14 @@ pub fn request_screen_placement(rotate: i32, offset_x: i32, offset_y: i32) {
 
 /// Whether the screen size changed since the last call (the display
 /// reopened at another size).
+#[must_use]
 pub fn take_screen_resized() -> bool {
     SCREEN_RESIZED.with(Cell::take)
+}
+
+/// Forgets a size change (the caller rebuilds the views itself).
+fn clear_screen_resized() {
+    SCREEN_RESIZED.with(|r| r.set(false));
 }
 
 /// The [`LaunchPlatform`] of `FileData::launchGame`, sharing the platform
@@ -1874,7 +1880,7 @@ impl MainLoopHooks for EsLoop {
             let open = view_controller::get().open_folder();
             Self::recreate(&platform, false);
             // (rebuilt here, the folder kept open)
-            take_screen_resized();
+            clear_screen_resized();
             folder_rotation::rebuild_views(open);
             return PlatformStep::Resumed;
         }

@@ -458,6 +458,7 @@ impl Blitter {
     /// pair outside the screen counting as black. The frame is complete
     /// outside its dirty part (the renderer keeps it), so a pair's other
     /// row is read from it as it is.
+    #[allow(clippy::cast_sign_loss)] // (rows and columns inside the visible window)
     fn blit_pairs(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect, dst: &mut [u8]) {
         let p = self.placement;
         let dirty = dirty.intersect(&Rect::new(0, 0, width, height));
@@ -498,6 +499,11 @@ impl Blitter {
     /// The pixels of window row `wy` from column `x0` (`row.len()` of
     /// them, inside the screen's columns), with the screen effects; black
     /// when the screen does not cover that row.
+    #[allow(
+        clippy::cast_sign_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap
+    )] // (frame indices inside the frame, as `blit` computes them)
     fn window_row(&self, frame: &[u32], fw: i32, x0: i32, wy: i32, screen: &Rect, row: &mut [u32]) {
         if wy < screen.y || wy >= screen.y + screen.h {
             row.fill(0xFF00_0000);
@@ -1626,20 +1632,22 @@ mod device {
         // MiSTer's CRT output at 15 kHz: laid out with twice the rows (the
         // window is the framebuffer's, whatever `WindowWidth/Height` say)
         let line_pairs = page_mode.is_none() && crate::app::mister::crt::line_pairs();
-        let geometry = if line_pairs {
+        let paired;
+        let (layout, mode_height) = if line_pairs {
             log::info!(
                 "CRT output: the screen laid out at {xres}x{}, rows paired",
                 yres * 2
             );
-            let config = VideoConfig {
+            paired = VideoConfig {
                 window_width: 0,
                 window_height: 0,
                 ..config.clone()
             };
-            geometry_for(&config, xres as i32, yres as i32 * 2)
+            (&paired, yres * 2)
         } else {
-            geometry_for(config, xres as i32, yres as i32)
+            (config, yres)
         };
+        let geometry = geometry_for(layout, xres as i32, mode_height as i32);
         let placement = Placement {
             fb_width: xres as i32,
             fb_height: yres as i32,
@@ -2276,9 +2284,9 @@ mod tests {
     }
 
     /// A frame whose rows have blue `10 * y` and green `x`.
-    fn rows_frame(w: i32, h: i32) -> Vec<u32> {
+    fn rows_frame(w: u32, h: u32) -> Vec<u32> {
         (0..h)
-            .flat_map(|y| (0..w).map(move |x| 0xFF00_0000 | (x as u32) << 8 | (10 * y) as u32))
+            .flat_map(|y| (0..w).map(move |x| 0xFF00_0000 | (x << 8) | (10 * y)))
             .collect()
     }
 

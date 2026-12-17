@@ -1273,6 +1273,7 @@ pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
 /// on `/dev/mem` of `roots`); `None` when the selected alternative is
 /// gone. Reads `/dev/mem` (one page) and, with an alternative selected,
 /// lists `root`.
+#[must_use]
 pub fn main_ini_path(roots: &super::Roots, root: &Path) -> Option<PathBuf> {
     let alt = read_altcfg(&roots.map("/dev/mem")).unwrap_or(0);
     if alt == 0 {

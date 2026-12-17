@@ -1686,7 +1686,7 @@ fn a_screen_placement_applies_at_the_next_opening() {
         })
     });
     let mut state = PlatformState::new(test_config(), factory, None);
-    take_screen_resized();
+    clear_screen_resized();
     let _events = state.open();
     // the first opening is no change
     assert!(!take_screen_resized());

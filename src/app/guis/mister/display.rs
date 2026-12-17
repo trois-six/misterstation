@@ -38,7 +38,7 @@ use crate::core::{settings, window};
 const TITLE: &str = n_("DISPLAY");
 
 /// The largest SCREEN OFFSET, in pixels either way.
-pub const MAX_OFFSET: i32 = 100;
+pub const MAX_OFFSET: i16 = 100;
 
 /// The SCREEN ROTATION choices: label, quarter turns clockwise.
 const ROTATIONS: [(&str, &str); 4] = [
@@ -51,11 +51,23 @@ const ROTATIONS: [(&str, &str); 4] = [
 /// What the screen needs from the system (a fake in tests).
 pub trait DisplayBackend: Send + Sync {
     /// The CRT output `MiSTer.ini` gives the menu core.
+    ///
+    /// # Errors
+    ///
+    /// The INI Main reads cannot be found.
     fn crt_status(&self) -> Result<CrtOutput, String>;
     /// Writes it (`Ok(true)`: the INI changed).
+    ///
+    /// # Errors
+    ///
+    /// The INI cannot be read, written or read back as asked.
     fn set_crt(&self, output: CrtOutput) -> Result<bool, String>;
     /// Main reloads its menu core, the UI released as for a core and the
     /// screen taken again after it (GUI thread).
+    ///
+    /// # Errors
+    ///
+    /// Main did not restart with its menu core.
     fn restart_menu(&self) -> Result<(), String>;
     /// The screen's rotation and offsets applied by taking the screen
     /// again (GUI thread).
@@ -154,8 +166,8 @@ fn build(
     let apply = backend.clone();
     s.add_save_func(move || {
         let r = rotation.borrow().get_selected().parse().unwrap_or(0);
-        let x = offset_x.borrow().get_value().round() as i32;
-        let y = offset_y.borrow().get_value().round() as i32;
+        let x = slider_offset(offset_x.borrow().get_value());
+        let y = slider_offset(offset_y.borrow().get_value());
         let now = (
             settings::get_int("ScreenRotate"),
             settings::get_int("ScreenOffsetX"),
@@ -189,16 +201,22 @@ fn offset_slider(
     live: &str,
 ) -> Rc<std::cell::RefCell<SliderComponent>> {
     let slider = gui_component::make(SliderComponent::new(
-        -MAX_OFFSET as f32,
-        MAX_OFFSET as f32,
+        f32::from(-MAX_OFFSET),
+        f32::from(MAX_OFFSET),
         1.0,
         "px",
     ));
-    slider
-        .borrow_mut()
-        .set_value(settings::get_int(live).clamp(-MAX_OFFSET, MAX_OFFSET) as f32);
+    let max = i32::from(MAX_OFFSET);
+    let value = i16::try_from(settings::get_int(live).clamp(-max, max)).unwrap_or(0);
+    slider.borrow_mut().set_value(f32::from(value));
     s.add_with_label(label, slider.clone());
     slider
+}
+
+/// A SCREEN OFFSET slider's value in whole pixels.
+#[allow(clippy::cast_possible_truncation)] // (within the slider's ±MAX_OFFSET)
+fn slider_offset(value: f32) -> i32 {
+    value.round() as i32
 }
 
 fn add_crt_row(
