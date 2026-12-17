@@ -886,6 +886,33 @@ mod tests {
         assert!(find_media(medias, &["fanart"], &l, &r).is_none());
     }
 
+    /// The game family: the language's principal one, else the English
+    /// principal one, else the first one given.
+    #[test]
+    fn game_family_falls_back_to_english_then_the_first() {
+        let _home = home();
+        let family = |xml: &str, locale: &str| {
+            let doc = Document::parse(xml).unwrap();
+            let jeu = doc.child("Data").unwrap().child("jeu").unwrap();
+            let rl = RegionLanguage::with_locale("Game.md", "US", locale);
+            let mut result = ScraperSearchResult::new();
+            apply_game_metadata(jeu, &rl, &mut result.mdl);
+            result.mdl.get("family").to_owned()
+        };
+        let principal = r#"<Data><jeu id="1"><familles>
+            <famille langue="fr" principale="0">Autre</famille>
+            <famille langue="de" principale="1">Familie</famille>
+            <famille langue="en" principale="1">Family</famille>
+            </familles></jeu></Data>"#;
+        assert_eq!(family(principal, "de_DE"), "Familie");
+        assert_eq!(family(principal, "es_ES"), "Family");
+        let none = r#"<Data><jeu id="1"><familles>
+            <famille langue="fr" principale="0">Autre</famille>
+            <famille langue="en" principale="0">Other</famille>
+            </familles></jeu></Data>"#;
+        assert_eq!(family(none, "es_ES"), "Autre");
+    }
+
     fn jeu_infos() -> Document {
         Document::parse(&String::from_utf8(fixture("screenscraper_jeuinfos.xml")).unwrap()).unwrap()
     }
