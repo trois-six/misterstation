@@ -6,13 +6,17 @@
 //! The table of contents gives each track's `INDEX 01` only. A track's
 //! file runs from its first sector to the next track's file, so every
 //! sector of the disc is in exactly one file at the place a cue sheet
-//! reader computes for it. Where a track's mode differs from the previous
-//! one's (data after audio, audio after data), the disc has a pregap of
-//! at least two seconds (150 sectors) before it; Redump stores it at the
-//! start of that track's file (`INDEX 00 00:00:00`, `INDEX 01 00:02:00`),
-//! and so does this layout. A longer pregap, or one between two audio
-//! tracks (only the subchannel tells it), stays at the end of the previous
-//! file: the sectors are at the same place either way.
+//! reader computes for it. Before every track but the first a disc has
+//! a pregap, which Redump stores at the start of that track's file
+//! (`INDEX 00 00:00:00`, `INDEX 01 00:02:00`): two seconds (150 sectors)
+//! where the mode changes (data after audio, audio after data: the
+//! standard's minimum) and, on most discs, between audio tracks too (the
+//! mastering tools' default). Only the subchannel tells the real one, so
+//! the layout stores two seconds before every track: the files are
+//! Redump's on those discs (checked against a Redump dump with 32 audio
+//! tracks), and elsewhere the sectors are at the same places with the
+//! same `INDEX 01` (a longer pregap ends the previous file, a gapless
+//! track's file starts with the previous track's last two seconds).
 
 use std::fmt::Write as _;
 
@@ -22,9 +26,8 @@ use crate::core::sys::cdrom::RAW_SECTOR;
 /// A raw sector's bytes.
 pub const SECTOR_BYTES: u64 = RAW_SECTOR as u64;
 
-/// The pregap before a track whose mode differs from the previous one's
-/// (two seconds).
-pub const MODE_CHANGE_PREGAP: u32 = 150;
+/// The pregap stored before every track but the first (two seconds).
+pub const PREGAP: u32 = 150;
 
 /// The longest file stem the cue sheet names (Main's cue readers read
 /// lines of 128 bytes: `FILE "<stem> (Track 99).bin" BINARY`).
@@ -108,10 +111,9 @@ impl Layout {
         for &(number, start, mode) in toc {
             let mut file_start = start;
             if let Some(prev) = tracks.last_mut() {
-                if prev.mode.is_data() != mode.is_data()
-                    && start - prev.file_start > MODE_CHANGE_PREGAP
-                {
-                    file_start = start - MODE_CHANGE_PREGAP;
+                // (the previous file keeps at least one sector)
+                if start - prev.file_start > PREGAP {
+                    file_start = start - PREGAP;
                 }
                 prev.file_end = file_start;
             }
@@ -202,7 +204,7 @@ impl Layout {
     pub fn in_transition(&self, lba: u32) -> bool {
         self.tracks.windows(2).any(|w| {
             w[0].mode.is_data() != w[1].mode.is_data()
-                && (w[1].start.saturating_sub(MODE_CHANGE_PREGAP + 2)..w[1].start).contains(&lba)
+                && (w[1].start.saturating_sub(PREGAP + 2)..w[1].start).contains(&lba)
         })
     }
 
@@ -286,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn mixed_mode_discs_store_the_pregap_with_the_next_track() {
+    fn pregaps_are_stored_with_their_track() {
         // data, audio, audio, data (a PC Engine CD starts with audio)
         let l = Layout::new(
             &[
@@ -307,19 +309,19 @@ mod tests {
             files,
             [
                 (0, 9_850),
-                (9_850, 12_000),
-                (12_000, 19_850),
+                (9_850, 11_850),
+                (11_850, 19_850),
                 (19_850, 30_000)
             ]
         );
         assert_eq!(l.tracks[1].pregap(), 150);
-        assert_eq!(l.tracks[2].pregap(), 0);
+        assert_eq!(l.tracks[2].pregap(), 150);
         let cue = l.cue_sheet("Game");
         assert!(cue.contains(
             "FILE \"Game (Track 2).bin\" BINARY\r\n  TRACK 02 AUDIO\r\n    INDEX 00 00:00:00\r\n    INDEX 01 00:02:00\r\n"
         ));
         assert!(cue.contains(
-            "FILE \"Game (Track 3).bin\" BINARY\r\n  TRACK 03 AUDIO\r\n    INDEX 01 00:00:00\r\n"
+            "FILE \"Game (Track 3).bin\" BINARY\r\n  TRACK 03 AUDIO\r\n    INDEX 00 00:00:00\r\n    INDEX 01 00:02:00\r\n"
         ));
         assert!(cue.contains("  TRACK 04 MODE1/2352\r\n    INDEX 00 00:00:00\r\n"));
         // every sector in one file, in order
@@ -329,7 +331,17 @@ mod tests {
         assert!(l.in_transition(9_848));
         assert!(l.in_transition(9_999));
         assert!(!l.in_transition(10_000));
+        // between two audio tracks: no transition
         assert!(!l.in_transition(11_999));
+        // a track shorter than the pregap keeps its sectors
+        let l = Layout::new(&[(1, 0, Mode1), (2, 100, Audio), (3, 200, Audio)], 1000).unwrap();
+        let files: Vec<(u32, u32)> = l
+            .tracks
+            .iter()
+            .map(|t| (t.file_start, t.file_end))
+            .collect();
+        assert_eq!(files, [(0, 100), (100, 200), (200, 1000)]);
+        assert_eq!(l.cue_sheet("G").matches("INDEX 00").count(), 0);
         assert!(!l.in_transition(9_847));
     }
 
