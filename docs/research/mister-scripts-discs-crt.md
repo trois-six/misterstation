@@ -4,7 +4,7 @@ title: "MiSTer scripts, physical discs and analog CRT output without a Main fork
 description: "Feasibility and design of three MiSTer features asked for on 2026-12-14 (running MiSTer scripts from MiSTerStation, physical discs from a USB optical drive, the frontend on an analog CRT with CRT+HDMI together), with stock Main_MiSTer only, from what Degauss does, what stock Main and the menu cores offer, and what MiSTerStation already has."
 tags: [research, mister, scripts, tty, physical-disc, cdrom, fuse, crt, analog, 15khz, menu-core, degauss]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T11:50:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T21:00:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/ac2e102990fd4e3df83809565873db2d25037ecf", title: "Main_MiSTer at ac2e102 (menu.cpp, video.cpp, user_io.cpp, input.cpp, cfg.cpp, support/psx/psx.cpp, support/megacd/megacdd.cpp)" }
   - { id: main-1337, resource: "https://github.com/MiSTer-devel/Main_MiSTer/commit/756178e", title: "Main_MiSTer #1337, 2026-10-05: terminal sized for VGA without scaler (fb_terminal=2)" }
@@ -28,8 +28,14 @@ sources:
   SCREEN OFFSET X/Y), and **CRT phase 1**: done (CRT OUTPUT with the
   official menu core, checked on the DE10-Nano without a CRT), see the
   [display and CRT notes](../porting/mister-crt.md)[^crt].
-* **Physical discs** and **CRT phase 2** (the analog reader in
-  MiSTerStation's menu core): to come.
+* **Physical discs**: done (SYSTEM SETTINGS > STORAGE > PHYSICAL DISCS:
+  OFF, ASK, AUTO-LAUNCH; LAUNCH and COPY TO LIBRARY), checked on the
+  DE10-Nano without an optical drive; the corrections to section 2 are
+  in the [physical discs notes](../porting/mister-physical-discs.md)
+  ("Corrections to the study": a folder per disc for the PSX memory
+  cards, Main's 128-byte cue lines, no `SG_IO`).
+* **CRT phase 2** (the analog reader in MiSTerStation's menu core): to
+  come.
 
 The owner's answers to the open questions (2026-12-14 to 2026-12-17):
 

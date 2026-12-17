@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, MiSTer scripts, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, scripts, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T21:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -451,6 +451,10 @@ warning by itself.
 * DRIVES: the SD card, USB drives and shares with their file system and
   free space (Main's "mb"/"gb" format), Main's storage marked; EJECT
   (confirmed) for USB drives and shares.
+* OPTICAL DRIVE > PHYSICAL DISCS: OFF, ASK, AUTO-LAUNCH, what a game
+  disc in a USB optical drive does; applied and saved as soon as it
+  changes (the screen rebuilds on mount changes). See the
+  [physical discs notes](mister-physical-discs.md).
 * While the screen is open, `DriveMonitor` (a worker sleeping in `poll`
   on `/proc/self/mounts`) posts a new list after each mount or unmount;
   the screen rebuilds with it and recomputes which USB drive Main would
