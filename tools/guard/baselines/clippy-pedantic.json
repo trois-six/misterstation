@@ -5,8 +5,8 @@
  "tolerance": 0,
  "unit": "warnings",
  "taken": {
-  "commit": "1989cdfb",
-  "at": "2026-12-16T19:18:35Z",
+  "commit": "f113c6fd",
+  "at": "2026-12-17T16:28:26Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
   "note": ""
  },
@@ -67,7 +67,7 @@
   "clippy::ref_as_ptr": 1,
   "clippy::ref_option": 3,
   "clippy::return_self_not_must_use": 16,
-  "clippy::semicolon_if_nothing_returned": 45,
+  "clippy::semicolon_if_nothing_returned": 44,
   "clippy::similar_names": 59,
   "clippy::single_char_pattern": 1,
   "clippy::single_match_else": 63,
