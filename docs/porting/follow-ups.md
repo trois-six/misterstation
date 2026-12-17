@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T14:30:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -72,7 +72,6 @@ existing items under "Other follow-ups".
 | Y12: the automatic check is tested with fakes only (schedule, offline retry, notice) | on the DE10-Nano and a Pi: the board steps of the [updater notes](mister-system-update.md) "To validate on a DE10-Nano" |
 | Y15: START LOCAL MEDIA UPDATE is ported (2026-11-29) but only tested against fake systems and the fixture databases; a release whose `resources/` dropped files leaves the old ones (as `install.sh`); the plug-time fetch of the Sinden camera's kernel modules still needs the network (offline, they come from a local update once `downloader.ini` lists their database) | run the board steps of the [updater notes](mister-system-update.md#to-validate-on-a-de10-nano) (network unplugged, clock at 1970) and record the timings; consider reading the kernel modules from an offline update folder at plug time |
 | Y17: BACKUP USER DATA exists only on a Batocera installation (`batocera-sync`) | BACKUP USER DATA in MiSTer STORAGE: `~/.emulationstation`, saves, save states and the INI files copied to a chosen drive or share, with a progress card |
-| Y22: no row rotates MiSTerStation's screen on MiSTer (`ScreenRotate` only from the command line; `osd_rotate` rotates Main's OSD) | SCREEN ROTATION in MiSTer SYSTEM SETTINGS storing `ScreenRotate` (the fbdev backend already rotates), applied at the next start |
 | Y31: no support file on MiSTer (only `batocera-support` on a Batocera installation) | CREATE A SUPPORT FILE: an archive of the log, `es_settings.cfg`, `MiSTer.ini`, `downloader.ini` and `dmesg` written to the SD card |
 | Y34, Y35: MISSING BIOS CHECK and the check at launch run only on a Batocera installation (`batocera-systems`); MiSTer has no BIOS table | a MiSTer BIOS table (`boot.rom` and the other per-core files) feeding MISSING BIOS CHECK and the launch check under `CheckBiosesAtLaunch` |
 | D17, D18 with D28: the gamelist tools CLEAN GAMELISTS & REMOVE UNUSED MEDIA and RESET GAMELISTS USAGE DATA run on hidden systems too: `gui_menu::game_systems` does not check `HiddenSystems`, where Batocera's tools skip a hidden system unless its games feed collections ([data model notes](app-data.md), "Gamelist tools") | skip hidden systems in `game_systems` unless `HiddenSystemsShowGames` is on |

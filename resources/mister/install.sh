@@ -103,7 +103,8 @@ if [ "$fbt" = "0" ]; then
 fi
 if [ "$(ini_value vga_scaler)" != "1" ]; then
 	echo "Note: with the analog VGA output, set vga_scaler=1 in $INI"
-	echo "      (otherwise Main shows a warning there instead of the fb)."
+	echo "      (otherwise Main shows a warning there instead of the fb),"
+	echo "      or turn on SYSTEM SETTINGS > DISPLAY > CRT OUTPUT for a CRT."
 fi
 if [ -n "$(ini_value bootcore)" ]; then
 	echo "Note: bootcore is set in $INI; it loads a core at boot before"

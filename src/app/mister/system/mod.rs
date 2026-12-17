@@ -33,6 +33,9 @@
 //!   network menu is open.
 //! * [`output`]: the file options of `MiSTer.ini` (filters, masks, presets);
 //!   [`ini`] also edits the file without reformatting it.
+//! * [`crt`]: the `[Menu]` options of `MiSTer.ini` that show MiSTerStation
+//!   on the analog output (SYSTEM SETTINGS > DISPLAY > CRT OUTPUT), with
+//!   their rollback.
 //! * [`timezone`], [`uboot`] (MAC address), [`storage`] (drives, eject,
 //!   Main's storage switch), [`time`] (clock, NTP, RTC).
 //! * [`services`], [`security`], [`cifs`], [`persist`]: services,
@@ -62,6 +65,7 @@
 pub mod atomic;
 pub mod bluetooth;
 pub mod cifs;
+pub mod crt;
 pub mod dbus;
 pub mod exfat;
 pub mod game_drive;

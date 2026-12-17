@@ -193,12 +193,17 @@ impl Drop for Setup {
 /// `FbOwner::acquire`'s loop: probe, then the load decision, until the
 /// screen is kept; how many times the screen was taken, and the core.
 fn acquire(m: &mut MenuCore, s: &Setup) -> (u32, bool) {
+    acquire_crt(m, s, false)
+}
+
+/// [`acquire`], `crt`: Main's console on the analog output.
+fn acquire_crt(m: &mut MenuCore, s: &Setup, crt: bool) -> (u32, bool) {
     let mut takes = 0;
     loop {
         takes += 1;
         assert!(takes <= 3, "no load loop");
         let detected = s.fpga.probe();
-        if m.after_probe(detected, &s.writer) == Next::Continue {
+        if m.after_probe(detected, crt, &s.writer) == Next::Continue {
             return (takes, detected);
         }
     }
@@ -344,6 +349,60 @@ fn another_core_in_the_file_gives_the_official_menu_back() {
     // never again while the file is the same
     assert_eq!(acquire(&mut m, &s), (1, false));
     assert!(s.nothing_sent());
+}
+
+/// CRT OUTPUT (phase 1): only the official menu shows the console on the
+/// analog output.
+#[test]
+fn with_the_crt_output_the_official_menu_stays() {
+    let _lock = crate::core::test_lock::lock();
+    let mut s = Setup::new();
+    let mut m = s.menu_core();
+
+    // the official menu runs: the core is not loaded
+    assert_eq!(acquire_crt(&mut m, &s, true), (1, false));
+    assert!(s.nothing_sent());
+
+    // the core runs (loaded before the INI changed): the official menu
+    // loaded instead, the screen taken again
+    s.fpga.start(abi::VERSION);
+    let (fpga, corename) = (s.fpga.clone(), s.corename.clone());
+    s.main(
+        1,
+        Box::new(move |_| {
+            fpga.stop();
+            Setup::restart(&corename, "MENU");
+        }),
+    );
+    assert_eq!(acquire_crt(&mut m, &s, true), (2, false));
+    assert_eq!(s.join(), ["load_core menu.rbf\n".to_string()]);
+
+    // only once per process: the core left as it is if it runs again
+    s.fpga.start(abi::VERSION);
+    assert_eq!(acquire_crt(&mut m, &s, true), (1, true));
+    assert!(s.nothing_sent());
+    s.fpga.stop();
+
+    // the CRT output off again: loaded as usual
+    s.main_loads_our_core(abi::VERSION);
+    assert_eq!(acquire_crt(&mut m, &s, false), (2, true));
+    assert_eq!(s.join(), [s.load_line()]);
+}
+
+#[test]
+fn the_official_menu_is_reloaded_for_the_ini() {
+    let _lock = crate::core::test_lock::lock();
+    let mut s = Setup::new();
+    let corename = s.corename.clone();
+    s.main(1, Box::new(move |_| Setup::restart(&corename, "MENU")));
+    reload_official_menu(&s.corename, &s.writer, crate::test_support::WAIT).unwrap();
+    assert_eq!(s.join(), ["load_core menu.rbf\n".to_string()]);
+
+    // Main never restarts: an error, no endless wait
+    s.main(1, Box::new(|_| {}));
+    let e = reload_official_menu(&s.corename, &s.writer, Duration::from_millis(100)).unwrap_err();
+    assert!(e.contains("did not come back"), "{e}");
+    s.join();
 }
 
 #[test]

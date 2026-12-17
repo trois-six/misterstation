@@ -3037,6 +3037,9 @@ msgstr "ARMAZENAMENTO"
 msgid "VIDEO & AUDIO"
 msgstr "VÍDEO & ÁUDIO"
 
+msgid "DISPLAY"
+msgstr "ECRÃ"
+
 msgid "DATE & TIME"
 msgstr "DATA & HORA"
 
@@ -5041,9 +5044,6 @@ msgstr "MEMÓRIA"
 
 msgid "UPTIME"
 msgstr "TEMPO LIGADO"
-
-msgid "DISPLAY"
-msgstr "ECRÃ"
 
 msgid "SD CARD"
 msgstr "CARTÃO SD"

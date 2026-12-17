@@ -3029,6 +3029,9 @@ msgstr "ARCHIVIO"
 msgid "VIDEO & AUDIO"
 msgstr "VIDEO & AUDIO"
 
+msgid "DISPLAY"
+msgstr "SCHERMO"
+
 msgid "DATE & TIME"
 msgstr "DATA & ORA"
 
@@ -5029,9 +5032,6 @@ msgstr "MEMORIA"
 
 msgid "UPTIME"
 msgstr "TEMPO DI ATTIVITÀ"
-
-msgid "DISPLAY"
-msgstr "SCHERMO"
 
 msgid "SD CARD"
 msgstr "SCHEDA SD"

@@ -4407,3 +4407,63 @@ msgstr "La vitesse à laquelle les textes trop longs pour leur cadre défilent l
 # machine translation, to review
 msgid "FAST"
 msgstr "RAPIDE"
+
+# machine translation, to review
+msgid "SCREEN OFFSET X"
+msgstr "DÉCALAGE DE L’ÉCRAN X"
+
+# machine translation, to review
+msgid "SCREEN OFFSET Y"
+msgstr "DÉCALAGE DE L’ÉCRAN Y"
+
+# machine translation, to review
+msgid "CRT OUTPUT"
+msgstr "SORTIE CRT"
+
+# machine translation, to review
+msgid "15 KHZ"
+msgstr "15 KHZ"
+
+# machine translation, to review
+msgid "31 KHZ"
+msgstr "31 KHZ"
+
+# machine translation, to review
+msgid "THE ANALOG OUTPUT, WITH MISTER'S OFFICIAL MENU CORE"
+msgstr "LA SORTIE ANALOGIQUE, AVEC LE CŒUR DE MENU OFFICIEL DE MISTER"
+
+# machine translation, to review
+msgid ""
+"MISTER.INI'S [MENU] SECTION IS PUT BACK AS IT WAS AND THE MENU CORE RESTARTS.\n"
+"CONTINUE?"
+msgstr ""
+"LA SECTION [MENU] DE MISTER.INI EST REMISE COMME AVANT ET LE CŒUR DE MENU REDÉMARRE.\n"
+"CONTINUER ?"
+
+# machine translation, to review
+msgid ""
+"MISTERSTATION WILL BE SHOWN ON THE ANALOG OUTPUT AT {} WITH MISTER'S OFFICIAL MENU CORE: MISTER.INI'S [MENU] SECTION IS CHANGED AND THE MENU CORE RESTARTS. WITH HDMI CONNECTED TOO, ITS PICTURE IS SQUASHED, AND MISTERSTATION'S OWN MENU CORE IS NOT USED.\n"
+"CONTINUE?"
+msgstr ""
+"MISTERSTATION SERA AFFICHÉ SUR LA SORTIE ANALOGIQUE À {} AVEC LE CŒUR DE MENU OFFICIEL DE MISTER : LA SECTION [MENU] DE MISTER.INI EST MODIFIÉE ET LE CŒUR DE MENU REDÉMARRE. SI LE HDMI EST AUSSI BRANCHÉ, SON IMAGE EST ÉCRASÉE, ET LE CŒUR DE MENU DE MISTERSTATION N’EST PAS UTILISÉ.\n"
+"CONTINUER ?"
+
+# machine translation, to review
+msgid "CHANGING THE CRT OUTPUT..."
+msgstr "CHANGEMENT DE LA SORTIE CRT..."
+
+# machine translation, to review
+msgid ""
+"THE MENU CORE DID NOT RESTART:\n"
+"{}"
+msgstr ""
+"LE CŒUR DE MENU N’A PAS REDÉMARRÉ :\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"COULD NOT CHANGE THE CRT OUTPUT:\n"
+"{}"
+msgstr ""
+"IMPOSSIBLE DE CHANGER LA SORTIE CRT :\n"
+"{}"

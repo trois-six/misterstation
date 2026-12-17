@@ -252,6 +252,10 @@ pub struct Placement {
     pub screen_offset_y: i32,
     /// `ScreenRotate`, 0-3 (quarter turns clockwise).
     pub screen_rotate: i32,
+    /// MiSTer's CRT output at 15 kHz (`mister::crt`): the window has
+    /// twice the framebuffer's rows (640x480 laid out for Main's 640x240
+    /// console), each framebuffer row the average of two window rows.
+    pub line_pairs: bool,
 }
 
 /// Copies the dirty part of rendered frames into a framebuffer-like memory
@@ -263,6 +267,9 @@ pub struct Blitter {
     line_length: usize,
     placement: Placement,
     row: Vec<u32>,
+    /// The second row of a pair ([`Placement::line_pairs`]; empty
+    /// otherwise).
+    pair: Vec<u32>,
     /// Pointwise screen effects folded into the copy (batocera themes'
     /// `screenshader`s); empty for RetroPie themes.
     effects: Vec<ScreenEffectRegion>,
@@ -288,6 +295,7 @@ impl Blitter {
             line_length,
             placement,
             row: Vec::new(),
+            pair: Vec::new(),
             effects: Vec::new(),
         })
     }
@@ -328,6 +336,7 @@ impl Blitter {
             && oy + height <= p.window_height.min(p.fb_height);
         let plain = self.converter == Converter::Copy32
             && p.screen_rotate == 0
+            && !p.line_pairs
             && self.effects.is_empty()
             && self.line_length.is_multiple_of(4);
         if !(fits && plain) {
@@ -369,6 +378,10 @@ impl Blitter {
     /// Writes the `dirty` part of `frame` (`width` x `height`, `0xFFRRGGBB`)
     /// into `dst` (the visible framebuffer, `line_length` bytes per row).
     pub fn blit(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect, dst: &mut [u8]) {
+        if self.placement.line_pairs {
+            self.blit_pairs(frame, width, height, dirty, dst);
+            return;
+        }
         let p = self.placement;
         let dirty = dirty.intersect(&Rect::new(0, 0, width, height));
         let visible = Rect::new(
@@ -438,6 +451,103 @@ impl Blitter {
             }
         }
     }
+
+    /// [`blit`](Self::blit) with [`Placement::line_pairs`]: each
+    /// framebuffer row covering the dirty window rows is the average of
+    /// its two window rows (rounded down per channel), the other row of a
+    /// pair outside the screen counting as black. The frame is complete
+    /// outside its dirty part (the renderer keeps it), so a pair's other
+    /// row is read from it as it is.
+    #[allow(clippy::cast_sign_loss)] // (rows and columns inside the visible window)
+    fn blit_pairs(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect, dst: &mut [u8]) {
+        let p = self.placement;
+        let dirty = dirty.intersect(&Rect::new(0, 0, width, height));
+        let visible = Rect::new(
+            0,
+            0,
+            p.window_width.min(p.fb_width),
+            p.window_height.min(p.fb_height.saturating_mul(2)),
+        );
+        let out = self.screen_to_window(dirty).intersect(&visible);
+        if out.is_empty() || frame.len() < (width * height) as usize {
+            return;
+        }
+        // the window rows the screen covers
+        let screen = self
+            .screen_to_window(Rect::new(0, 0, width, height))
+            .intersect(&visible);
+        let n = out.w as usize;
+        let bpp = self.bytes_per_pixel;
+        let mut row = std::mem::take(&mut self.row);
+        let mut pair = std::mem::take(&mut self.pair);
+        row.resize(n, 0);
+        pair.resize(n, 0);
+        for fy in out.y / 2..=(out.y + out.h - 1) / 2 {
+            self.window_row(frame, width, out.x, 2 * fy, &screen, &mut row);
+            self.window_row(frame, width, out.x, 2 * fy + 1, &screen, &mut pair);
+            for (a, &b) in row.iter_mut().zip(&pair) {
+                *a = average(*a, b);
+            }
+            let start = fy as usize * self.line_length + out.x as usize * bpp;
+            self.converter
+                .convert_row(&row, &mut dst[start..start + n * bpp]);
+        }
+        self.row = row;
+        self.pair = pair;
+    }
+
+    /// The pixels of window row `wy` from column `x0` (`row.len()` of
+    /// them, inside the screen's columns), with the screen effects; black
+    /// when the screen does not cover that row.
+    #[allow(
+        clippy::cast_sign_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_possible_wrap
+    )] // (frame indices inside the frame, as `blit` computes them)
+    fn window_row(&self, frame: &[u32], fw: i32, x0: i32, wy: i32, screen: &Rect, row: &mut [u32]) {
+        if wy < screen.y || wy >= screen.y + screen.h {
+            row.fill(0xFF00_0000);
+            return;
+        }
+        let p = &self.placement;
+        let (ww, wh, ox, oy) = (
+            p.window_width,
+            p.window_height,
+            p.screen_offset_x,
+            p.screen_offset_y,
+        );
+        let fwi = fw as isize;
+        let (x, y, step): (i32, i32, isize) = match p.screen_rotate {
+            1 => (wy - ox, ww - oy - 1 - x0, -fwi),
+            2 => (ww - ox - 1 - x0, wh - oy - 1 - wy, -1),
+            3 => (wh - ox - 1 - wy, x0 - oy, fwi),
+            _ => (x0 - ox, wy - oy, 1),
+        };
+        let first = y as isize * fwi + x as isize;
+        let mut i = first;
+        for px in row.iter_mut() {
+            *px = frame[i as usize];
+            i += step;
+        }
+        if self.effects.is_empty() {
+            return;
+        }
+        if step == 1 {
+            effects::apply_row(&self.effects, row, x, y);
+        } else {
+            for (k, px) in row.iter_mut().enumerate() {
+                let idx = first + k as isize * step;
+                let (fx, fy) = ((idx % fwi) as i32, (idx / fwi) as i32);
+                effects::apply_row(&self.effects, std::slice::from_mut(px), fx, fy);
+            }
+        }
+    }
+}
+
+/// The average of two `0xAARRGGBB` pixels, each channel rounded down
+/// (opaque pixels stay opaque).
+const fn average(a: u32, b: u32) -> u32 {
+    (a & b) + (((a ^ b) & 0xFEFE_FEFE) >> 1)
 }
 
 /// The timings of a framebuffer video mode (`struct fb_var_screeninfo`).
@@ -504,11 +614,25 @@ pub fn geometry_for(config: &VideoConfig, mode_width: i32, mode_height: i32) -> 
     // `renderer::swap_buffers`). The placement treats it as 0, which only
     // ever copies black.
     let screen_rotate = config.screen_rotate;
+    // MiSTer's SCREEN ROTATION: a quarter turn turns the screen's size too
+    // (`VideoConfig::turn_screen_size`)
+    let (screen_width, screen_height) = if config.turn_screen_size
+        && matches!(screen_rotate, 1 | 3)
+        && config.screen_width == 0
+        && config.screen_height == 0
+    {
+        (window_height, window_width)
+    } else {
+        (
+            or(config.screen_width, window_width),
+            or(config.screen_height, window_height),
+        )
+    };
     Geometry {
         window_width,
         window_height,
-        screen_width: or(config.screen_width, window_width),
-        screen_height: or(config.screen_height, window_height),
+        screen_width,
+        screen_height,
         screen_offset_x: config.screen_offset_x,
         screen_offset_y: config.screen_offset_y,
         screen_rotate,
@@ -1505,7 +1629,25 @@ mod device {
             .or_else(|| fb_pages::kept_mode().map(|m| (m.width, m.height)))
             .filter(|&(w, h)| w <= var.xres && h <= var.yres);
         let (xres, yres) = page_mode.unwrap_or((var.xres, var.yres));
-        let geometry = geometry_for(config, xres as i32, yres as i32);
+        // MiSTer's CRT output at 15 kHz: laid out with twice the rows (the
+        // window is the framebuffer's, whatever `WindowWidth/Height` say)
+        let line_pairs = page_mode.is_none() && crate::app::mister::crt::line_pairs();
+        let paired;
+        let (layout, mode_height) = if line_pairs {
+            log::info!(
+                "CRT output: the screen laid out at {xres}x{}, rows paired",
+                yres * 2
+            );
+            paired = VideoConfig {
+                window_width: 0,
+                window_height: 0,
+                ..config.clone()
+            };
+            (&paired, yres * 2)
+        } else {
+            (config, yres)
+        };
+        let geometry = geometry_for(layout, xres as i32, mode_height as i32);
         let placement = Placement {
             fb_width: xres as i32,
             fb_height: yres as i32,
@@ -1514,6 +1656,7 @@ mod device {
             screen_offset_x: geometry.screen_offset_x,
             screen_offset_y: geometry.screen_offset_y,
             screen_rotate: geometry.screen_rotate,
+            line_pairs,
         };
         let mut blitter = Blitter::new(format, fix.line_length as usize, placement)?;
         // MiSTer: where the FPGA compositor finds the screen in the
@@ -1675,6 +1818,7 @@ mod tests {
             screen_offset_x: offset.0,
             screen_offset_y: offset.1,
             screen_rotate: rotate,
+            line_pairs: false,
         }
     }
 
@@ -2130,6 +2274,87 @@ mod tests {
         assert!(!f.stalled && !f.hidden);
     }
 
+    /// The pixels of a 32-bit framebuffer, row by row.
+    fn pixels(dst: &[u8]) -> Vec<u32> {
+        dst.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| u32::from_le_bytes(*c))
+            .collect()
+    }
+
+    /// A frame whose rows have blue `10 * y` and green `x`.
+    fn rows_frame(w: u32, h: u32) -> Vec<u32> {
+        (0..h)
+            .flat_map(|y| (0..w).map(move |x| 0xFF00_0000 | (x << 8) | (10 * y)))
+            .collect()
+    }
+
+    /// MiSTer's 15 kHz CRT output: a window of twice the framebuffer's
+    /// rows, each framebuffer row the average of two.
+    #[test]
+    fn line_pairs_average_two_window_rows() {
+        let p = Placement {
+            line_pairs: true,
+            ..placement((4, 2), (4, 4), (0, 0), 0)
+        };
+        let mut b = Blitter::new(PixelFormat::XRGB8888, 16, p).unwrap();
+        let f = rows_frame(4, 4);
+        let mut dst = vec![0x11u8; 32];
+        b.blit(&f, 4, 4, Rect::new(0, 0, 4, 4), &mut dst);
+        let px = pixels(&dst);
+        // rows 0 and 1 (blue 0 and 10), rows 2 and 3 (20 and 30)
+        assert_eq!(px[0], 0xFF00_0005);
+        assert_eq!(px[3], 0xFF00_0305);
+        assert_eq!(px[4], 0xFF00_0019);
+        assert_eq!(px[7], 0xFF00_0319);
+        assert!(b.plain_origin(4, 4).is_none());
+
+        // one dirty row: its framebuffer row only, its columns only
+        let mut dst = vec![0x11u8; 32];
+        b.blit(&f, 4, 4, Rect::new(1, 1, 2, 1), &mut dst);
+        let px = pixels(&dst);
+        assert_eq!(px[0], 0x1111_1111);
+        assert_eq!(&px[1..3], [0xFF00_0105, 0xFF00_0205]);
+        assert_eq!(px[3], 0x1111_1111);
+        assert!(px[4..].iter().all(|&p| p == 0x1111_1111));
+    }
+
+    #[test]
+    fn line_pairs_follow_the_rotation_and_the_offsets() {
+        // turned half a turn: window row 0 is frame row 3, reversed
+        let p = Placement {
+            line_pairs: true,
+            ..placement((4, 2), (4, 4), (0, 0), 2)
+        };
+        let mut b = Blitter::new(PixelFormat::XRGB8888, 16, p).unwrap();
+        let mut dst = vec![0u8; 32];
+        b.blit(&rows_frame(4, 4), 4, 4, Rect::new(0, 0, 4, 4), &mut dst);
+        let px = pixels(&dst);
+        assert_eq!(px[0], 0xFF00_0319);
+        assert_eq!(px[7], 0xFF00_0005);
+
+        // a 4x2 screen one row down: the rows outside it are black
+        let p = Placement {
+            line_pairs: true,
+            ..placement((4, 2), (4, 4), (0, 1), 0)
+        };
+        let mut b = Blitter::new(PixelFormat::XRGB8888, 16, p).unwrap();
+        let mut dst = vec![0u8; 32];
+        b.blit(&rows_frame(4, 2), 4, 2, Rect::new(0, 0, 4, 2), &mut dst);
+        let px = pixels(&dst);
+        // black and row 0, row 1 (blue 10) and black
+        assert_eq!(px[0], 0xFF00_0000);
+        assert_eq!(px[4], 0xFF00_0005);
+    }
+
+    #[test]
+    fn the_average_rounds_each_channel_down() {
+        assert_eq!(average(0xFF00_0000, 0xFF00_0001), 0xFF00_0000);
+        assert_eq!(average(0xFFFF_FFFF, 0xFF00_0000), 0xFF7F_7F7F);
+        assert_eq!(average(0xFF10_2030, 0xFF30_2010), 0xFF20_2020);
+    }
+
     /// The frame is copied as is only at 32 bits passed through, without
     /// rotation or screen effect, inside the window.
     #[test]
@@ -2478,6 +2703,7 @@ mod tests {
             monitor_id: 0,
             fb_device: String::new(),
             background_joystick_input: false,
+            turn_screen_size: false,
         };
         let g = geometry_for(&config, 1280, 720);
         assert_eq!((g.window_width, g.window_height), (1280, 720));
@@ -2493,5 +2719,54 @@ mod tests {
         );
         // kept: the renderer draws nothing, like ES
         assert_eq!(g.screen_rotate, 7);
+    }
+
+    /// MiSTer's SCREEN ROTATION: a quarter turn gives a portrait screen
+    /// unless a screen size is set; `--screenrotate` keeps ES's quirk.
+    #[test]
+    fn a_quarter_turn_turns_the_screen_size_when_asked() {
+        let config = VideoConfig {
+            driver: super::super::VideoDriver::Fbdev,
+            renderer: super::super::RendererKind::Software,
+            window_width: 0,
+            window_height: 0,
+            screen_width: 0,
+            screen_height: 0,
+            screen_offset_x: 0,
+            screen_offset_y: 0,
+            screen_rotate: 1,
+            windowed: false,
+            fullscreen_borderless: false,
+            vsync: true,
+            monitor_id: 0,
+            fb_device: String::new(),
+            background_joystick_input: false,
+            turn_screen_size: true,
+        };
+        let size = |c: &VideoConfig| {
+            let g = geometry_for(c, 960, 540);
+            (g.screen_width, g.screen_height)
+        };
+        assert_eq!(size(&config), (540, 960));
+        let three = VideoConfig {
+            screen_rotate: 3,
+            ..config.clone()
+        };
+        assert_eq!(size(&three), (540, 960));
+        let half = VideoConfig {
+            screen_rotate: 2,
+            ..config.clone()
+        };
+        assert_eq!(size(&half), (960, 540));
+        let set = VideoConfig {
+            screen_width: 800,
+            ..config.clone()
+        };
+        assert_eq!(size(&set), (800, 540));
+        let es = VideoConfig {
+            turn_screen_size: false,
+            ..config
+        };
+        assert_eq!(size(&es), (960, 540));
     }
 }

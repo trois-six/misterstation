@@ -805,6 +805,13 @@ pub fn install_reclaim_signal_handler() -> Result<()> {
     .map_err(|e| MisterError::io("sigaction SIGUSR1", e))
 }
 
+/// Asks the main loop to take the screen again, as `SIGUSR1` does (MiSTer's
+/// DISPLAY rows: the display recreated with the new rotation and
+/// offsets).
+pub fn request_reclaim() {
+    RECLAIM_REQUESTED.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
 /// Returns and clears the pending `SIGUSR1` reclaim request; when true,
 /// call [`FbOwner::acquire`] (it dismisses a finished Scripts session).
 pub fn take_reclaim_request() -> bool {
@@ -1031,17 +1038,29 @@ impl FbOwner {
             super::compositor::clear_stale_table();
         }
         let mut write_landed;
+        let mut crt;
         let core = loop {
             write_landed = self.show()?;
+            // Main's console on the analog output (CRT OUTPUT, phase 1):
+            // its console size, and the INI when that size is a CRT one
+            crt =
+                FbMode::read(&self.cfg.fb_mode).and_then(|m| super::crt::detect(m.width, m.height));
             // MiSTerStation's menu core, if it runs instead of the official
             // one (the default size depends on it)
             let core = super::compositor::probe();
-            match self.menu_core.after_probe(core.is_some(), &self.writer) {
+            match self
+                .menu_core
+                .after_probe(core.is_some(), crt.is_some(), &self.writer)
+            {
                 super::menu_core::Next::Continue => break core,
                 super::menu_core::Next::Reacquire => {}
             }
         };
-        let geometry = self.apply_mode(core.is_some(), write_landed)?;
+        if let Some(kind) = crt {
+            log::info!("MiSTer: CRT output ({kind:?}): Main's console size kept");
+        }
+        super::crt::set_console(crt);
+        let geometry = self.apply_mode(core.is_some(), crt.is_some(), write_landed)?;
         self.hold.release();
         if self.cfg.console_graphics
             && let Some(vt) = active_vt()
@@ -1183,15 +1202,18 @@ impl FbOwner {
     /// Sends `fb_cmd1` for the configured resolution until the driver
     /// reports it (Main may still overwrite it with the console mode).
     /// `write_landed`: [`Self::show`] saw Main's console-mode write land.
-    fn apply_mode(&self, menu_core: bool, write_landed: bool) -> Result<FbGeometry> {
+    /// `crt`: Main's console is on the analog output, which shows the
+    /// framebuffer 1:1: its size is kept, whatever the resolution policy.
+    fn apply_mode(&self, menu_core: bool, crt: bool, write_landed: bool) -> Result<FbGeometry> {
         let native = FbMode::read(&self.cfg.fb_mode).ok_or_else(|| {
             MisterError::NotMister(format!("cannot read {}", self.cfg.fb_mode.display()))
         })?;
-        let (w, h) = choose_size(
-            native.width,
-            native.height,
-            self.cfg.resolution.resolve(menu_core),
-        );
+        let policy = if crt {
+            Resolution::Native
+        } else {
+            self.cfg.resolution.resolve(menu_core)
+        };
+        let (w, h) = choose_size(native.width, native.height, policy);
         let (format, rb) = (
             self.cfg.format,
             self.cfg.rb && self.cfg.format != FbFormat::Pal8,

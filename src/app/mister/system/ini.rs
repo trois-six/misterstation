@@ -505,8 +505,7 @@ pub fn parse(data: Option<&[u8]>, ctx: &ParseContext) -> Parsed {
     }
 }
 
-/// [`parse`] on a file.
-#[cfg(test)]
+/// [`parse`] on a file (a missing file is Main's defaults).
 pub fn parse_file(path: &Path, ctx: &ParseContext) -> Parsed {
     let data = std::fs::read(path).ok();
     parse(data.as_deref(), ctx)
@@ -1269,6 +1268,21 @@ pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
     })
 }
 
+/// The path of the INI Main reads in its root directory `root`:
+/// `MiSTer.ini`, or the alternative selected in its OSD ([`read_altcfg`]
+/// on `/dev/mem` of `roots`); `None` when the selected alternative is
+/// gone. Reads `/dev/mem` (one page) and, with an alternative selected,
+/// lists `root`.
+#[must_use]
+pub fn main_ini_path(roots: &super::Roots, root: &Path) -> Option<PathBuf> {
+    let alt = read_altcfg(&roots.map("/dev/mem")).unwrap_or(0);
+    if alt == 0 {
+        Some(root.join(INI_NAME))
+    } else {
+        AltInis::scan(root).ok()?.path(root, alt)
+    }
+}
+
 /// The INI Main reads in its root directory `root` (`getRootDir()`):
 /// `MiSTer.ini`, or the alternative selected in its OSD ([`read_altcfg`]
 /// on `/dev/mem` of `roots`), parsed in the menu core's context. `None`
@@ -1276,13 +1290,7 @@ pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
 /// Reads `/dev/mem` (one page), the file (about 20 KB) and, with an
 /// alternative selected, lists `root`.
 pub fn main_config(roots: &super::Roots, root: &Path) -> Option<Config> {
-    let alt = read_altcfg(&roots.map("/dev/mem")).unwrap_or(0);
-    let path = if alt == 0 {
-        root.join(INI_NAME)
-    } else {
-        AltInis::scan(root).ok()?.path(root, alt)?
-    };
-    let data = std::fs::read(path).ok()?;
+    let data = std::fs::read(main_ini_path(roots, root)?).ok()?;
     Some(parse(Some(&data), &ParseContext::menu(None)).config)
 }
 

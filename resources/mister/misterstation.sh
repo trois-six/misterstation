@@ -14,7 +14,9 @@
 #
 # Requirements in /media/fat/MiSTer.ini ([MiSTer] section):
 #    fb_terminal=1      (default; F9 shows the Linux framebuffer)
-#    vga_scaler=1       only if you use the analog VGA output
+#    vga_scaler=1       only if you use the analog VGA output with a
+#                       monitor (for a CRT, SYSTEM SETTINGS > DISPLAY >
+#                       CRT OUTPUT writes the [Menu] options instead)
 # Optional: log_file_entry=1 (Main writes /tmp/OSD_VISIBLE, FULLPATH, ...).
 
 MS_DIR="${MS_DIR:-/media/fat/misterstation}"

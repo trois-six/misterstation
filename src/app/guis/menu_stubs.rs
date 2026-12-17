@@ -415,6 +415,16 @@ pub fn mister_video_audio() -> Option<MenuAction> {
     None
 }
 
+/// SYSTEM SETTINGS > DISPLAY (screen rotation and offsets, CRT output).
+#[must_use]
+pub fn mister_display() -> Option<MenuAction> {
+    #[cfg(any(feature = "mister-system", test))]
+    if crate::app::mister::system::enabled() {
+        return Some(super::mister::display::open);
+    }
+    None
+}
+
 /// SYSTEM SETTINGS > DATE & TIME (time zone, clock, NTP).
 pub fn mister_date_time() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]
@@ -454,6 +464,7 @@ pub const MISTER_SYSTEM_ENTRIES: &[(&str, EntryHook)] = &[
     (n_("SECURITY"), mister_security),
     (n_("STORAGE"), mister_storage),
     (n_("VIDEO & AUDIO"), mister_video_audio),
+    (n_("DISPLAY"), mister_display),
     (n_("DATE & TIME"), mister_date_time),
     (n_("UPDATES"), mister_updates),
     (n_("SCRIPTS"), mister_scripts),

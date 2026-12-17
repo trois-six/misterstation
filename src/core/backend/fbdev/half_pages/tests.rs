@@ -14,6 +14,7 @@ fn placement(w: i32, h: i32, offset: (i32, i32), rotate: i32) -> Placement {
         screen_offset_x: offset.0,
         screen_offset_y: offset.1,
         screen_rotate: rotate,
+        line_pairs: false,
     }
 }
 

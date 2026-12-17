@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep, an implementation order in parallel waves and each feature's port status (audit of 2026-11-29)."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T14:30:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -117,8 +117,8 @@ in the [porting follow-ups](../../porting/follow-ups.md)[^follow-ups].
 | Accessibility and localization | 23 | 3 | 1 | 0 | 0 | 1 | 5 |
 | Scripting events | 24 | 4 | 0 | 0 | 0 | 0 | 4 |
 | Web API, remote control, online content | 25 | 5 | 1 | 0 | 0 | 1 | 7 |
-| System integration | 26 | 12 | 8 | 0 | 5 | 26 | 51 |
-| **Total** | | **277** | **27** | **1** | **13** | **37** | **355** |
+| System integration | 26 | 13 | 7 | 0 | 5 | 26 | 51 |
+| **Total** | | **278** | **26** | **1** | **13** | **37** | **355** |
 
 ## 0. How to read this document
 
@@ -826,7 +826,7 @@ a hint for that research, not a design.
 | Y19 | Drive hotplug prompt: "game drive detected, merge its games?" (yes / not now / ignore forever), then reload; "new drive detected": format and merge | `Window.cpp:1459-1622`, `POST /storage/event` | netlink block uevents, MiSTer's USB games layout; done: `/proc/self/mounts` (`POLLPRI`) and block uevents, Batocera's boxes and queue, choices by file system id, FORMAT & MERGE as exFAT written natively ([game drives](../../porting/mister-game-drives.md)); on a Batocera installation `POST /storage/event` feeds the same boxes, answered by `batocera-storage-manager` ([installation notes](../../porting/batocera-installation.md)) | S | **untested on hardware**: MiSTer drive prompts, POLLPRI on /proc/self/mounts, uevents and FORMAT & MERGE never tried on a DE10-Nano; cabinet events posted by hand only |
 | Y20 | VIDEO OUTPUT selection | `batocera-config lsoutputs` | HDMI / analog (`direct_video`, `vga_mode`) | S | **untested on hardware**: MiSTer through VIDEO & AUDIO's VIDEO OUTPUT and ANALOG OUTPUT (direct_video, vga_mode) never tried on a board |
 | Y21 | VIDEO MODE of the frontend | `batocera-resolution`, `SC:es.resolution` | MiSTer.ini `video_mode` / menu resolution | S | **untested on hardware**: MiSTer video_mode and fb_size in VIDEO & AUDIO (the frontend follows at restart) never tried on a board |
-| Y22 | SCREEN ROTATION | `SC:display.rotate` | frontend rotation (ES `--screenrotate`) | S | **partial**: Batocera installation only (display.rotate); on MiSTer no row rotates MiSTerStation's screen (ScreenRotate is command-line only; osd_rotate is Main's OSD) |
+| Y22 | SCREEN ROTATION | `SC:display.rotate` | frontend rotation (ES `--screenrotate`) | S | **ported**: Batocera installation (display.rotate); on MiSTer, SYSTEM SETTINGS > DISPLAY > SCREEN ROTATION (`ScreenRotate`, kept in `SavedScreenRotate`; [system menus' notes](../../porting/mister-system-menus.md)) |
 | Y23 | VARIABLE REFRESH RATE | `SC:display.vrr` | MiSTer.ini `vrr_mode` | S | **untested on hardware**: MiSTer vrr_mode in VIDEO & AUDIO never tried on a board |
 | Y24 | AUDIO OUTPUT selection | `batocera-audio list/set` | HDMI vs analog | S | **untested on hardware**: Batocera installation: batocera-audio; MiSTer: both outputs always on, INI audio options (hdmi_audio_96k...) not tried on a board |
 | Y25 | AUDIO PROFILE | `batocera-audio list-profiles` | likely none (PipeWire concept) | S | **ported**: Batocera installation (batocera-audio list-profiles); no MiSTer counterpart |

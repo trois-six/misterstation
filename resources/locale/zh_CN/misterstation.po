@@ -3019,6 +3019,9 @@ msgstr "存储"
 msgid "VIDEO & AUDIO"
 msgstr "视频和音频"
 
+msgid "DISPLAY"
+msgstr "显示器"
+
 msgid "DATE & TIME"
 msgstr "日期和时间"
 
@@ -5010,9 +5013,6 @@ msgstr "内存"
 
 msgid "UPTIME"
 msgstr "运行时间"
-
-msgid "DISPLAY"
-msgstr "显示器"
 
 msgid "SD CARD"
 msgstr "SD 卡"

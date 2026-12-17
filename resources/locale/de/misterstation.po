@@ -3039,6 +3039,9 @@ msgstr "DATENSPEICHER"
 msgid "VIDEO & AUDIO"
 msgstr "VIDEO & AUDIO"
 
+msgid "DISPLAY"
+msgstr "BILDSCHIRM"
+
 msgid "DATE & TIME"
 msgstr "DATUM & UHRZEIT"
 
@@ -5048,9 +5051,6 @@ msgstr "SPEICHER"
 
 msgid "UPTIME"
 msgstr "LAUFZEIT"
-
-msgid "DISPLAY"
-msgstr "BILDSCHIRM"
 
 msgid "SD CARD"
 msgstr "SD-KARTE"

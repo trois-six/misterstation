@@ -91,6 +91,7 @@ impl HalfPages {
             screen_offset_x: 0,
             screen_offset_y: 0,
             screen_rotate: 0,
+            line_pairs: false,
         };
         Some(Self {
             blitter: Blitter::new(format, line_length, placement).ok()?,
