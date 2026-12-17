@@ -1029,7 +1029,7 @@ mod tests {
         let opened = Rc::new(RefCell::new(Vec::<String>::new()));
         let o = opened.clone();
         hooks::set_game_options(Some(Rc::new(move |g: &FileDataRef| {
-            o.borrow_mut().push(g.get_name())
+            o.borrow_mut().push(g.get_name());
         })));
         v.set_cursor(&sub, false);
         assert!(!v.hold_shortcut("gameoptions", false));

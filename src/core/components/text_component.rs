@@ -2184,7 +2184,10 @@ mod tests {
             Some(PropValue::Str(String::new()))
         );
         t.set_property("fontPath", &path);
-        assert_eq!(t.get_font().unwrap().get_size(), font_size_medium() as i32);
+        assert_eq!(
+            t.get_font().unwrap().get_size(),
+            i32::try_from(font_size_medium()).unwrap()
+        );
     }
 
     #[test]
