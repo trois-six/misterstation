@@ -377,6 +377,12 @@ impl GuiMsgBox {
         }
     }
 
+    /// Changes the text (MiSTerStation: a countdown in the text), in the
+    /// size the box was laid out for.
+    pub fn set_message(&self, text: &str) {
+        self.msg.borrow_mut().set_text(text);
+    }
+
     /// `mMsg`.
     #[cfg(test)]
     pub fn msg(&self) -> &Rc<RefCell<TextComponent>> {

@@ -2496,6 +2496,12 @@ msgstr "누락"
 msgid "SYSTEMS INCLUDED"
 msgstr "시스템 포함"
 
+msgid "KEEP"
+msgstr "유지"
+
+msgid "REVERT"
+msgstr "되돌리기"
+
 msgid "START NEW GAME"
 msgstr "새 게임 시작"
 
@@ -5395,12 +5401,6 @@ msgstr "네트워크 설정 변경 없음"
 
 msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
 msgstr "새 네트워크 설정이 적용되었습니다. 유지할까요?"
-
-msgid "KEEP"
-msgstr "유지"
-
-msgid "REVERT"
-msgstr "되돌리기"
 
 msgid "PREVIOUS NETWORK SETTINGS RESTORED"
 msgstr "이전 네트워크 설정 복원됨"

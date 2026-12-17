@@ -4467,3 +4467,13 @@ msgid ""
 msgstr ""
 "IMPOSSIBLE DE CHANGER LA SORTIE CRT :\n"
 "{}"
+
+# machine translation, to review
+msgid "KEEP THIS SCREEN ROTATION?"
+msgstr "GARDER CETTE ROTATION DE L’ÉCRAN ?"
+
+# machine translation, to review
+msgid "THE PREVIOUS ROTATION COMES BACK IN {} SECOND."
+msgid_plural "THE PREVIOUS ROTATION COMES BACK IN {} SECONDS."
+msgstr[0] "LA ROTATION PRÉCÉDENTE REVIENT DANS {} SECONDE."
+msgstr[1] "LA ROTATION PRÉCÉDENTE REVIENT DANS {} SECONDES."

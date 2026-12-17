@@ -1290,3 +1290,41 @@ fn invert_buttons_swaps_the_confirm_and_cancel_buttons() {
     assert_eq!(window::get_gui_stack_size(), 0);
     assert!(log.borrow().is_empty());
 }
+
+/// Degauss: the keyboard's X (accept) and Y (shift) are the buttons
+/// themselves, not swapped by `InvertXYButtons`; the help shows them.
+#[test]
+fn x_and_y_ignore_the_x_y_swap() {
+    let (_lock, cfg, log) = setup();
+    crate::core::settings::set_bool(crate::core::input_config::INVERT_XY_BUTTONS, true);
+    let popup = push(GuiTextEditPopupKeyboard::with_layout(
+        "name",
+        "",
+        callback(&log),
+        false,
+        &KB_US,
+    ));
+    let icons: Vec<(String, String)> = popup
+        .borrow_mut()
+        .get_help_prompts()
+        .into_iter()
+        .map(|(name, action)| {
+            (
+                crate::core::input_config::help_icon_name(&name).to_owned(),
+                action,
+            )
+        })
+        .collect();
+    assert!(icons.contains(&("x".to_owned(), "RESET".to_owned())));
+    assert!(icons.contains(&("y".to_owned(), "SHIFT".to_owned())));
+    // Y shifts: the first key of the second row types its shifted label
+    press(&cfg, SDLK_DOWN);
+    press(&cfg, SDLK_y);
+    assert_eq!(popup.borrow_mut().get_help_prompts()[0].1, "!");
+    assert_eq!(window::get_gui_stack_size(), 1);
+    // X accepts
+    press(&cfg, SDLK_x);
+    assert_eq!(*log.borrow(), ["ok \"\" stack=1"]);
+    assert_eq!(window::get_gui_stack_size(), 0);
+    crate::core::settings::set_bool(crate::core::input_config::INVERT_XY_BUTTONS, false);
+}

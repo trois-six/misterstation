@@ -1,7 +1,9 @@
 use std::sync::Mutex;
 
 use super::*;
+use crate::app::guis::gui_rotation_preview;
 use crate::app::guis::gui_settings::test_util::{Env, KEY_RIGHT};
+use crate::app::guis::gui_settings::test_util::{KEY_A, KEY_LEFT};
 use crate::app::guis::mister::system_screen::test_util::*;
 
 /// A fake MiSTer: the CRT output kept in memory, calls recorded.
@@ -10,7 +12,7 @@ struct FakeDisplay {
     sets: Mutex<Vec<CrtOutput>>,
     set_error: Mutex<Option<String>>,
     restarts: Mutex<u32>,
-    placements: Mutex<Vec<(i32, i32, i32)>>,
+    placements: Mutex<Vec<(Option<i32>, i32, i32)>>,
 }
 
 impl FakeDisplay {
@@ -44,7 +46,7 @@ impl DisplayBackend for FakeDisplay {
         Ok(())
     }
 
-    fn apply_placement(&self, rotate: i32, offset_x: i32, offset_y: i32) {
+    fn apply_placement(&self, rotate: Option<i32>, offset_x: i32, offset_y: i32) {
         self.placements
             .lock()
             .unwrap()
@@ -52,18 +54,21 @@ impl DisplayBackend for FakeDisplay {
     }
 }
 
-/// The live and saved screen settings back to 0.
+/// The live and saved screen settings back to 0, the saved rotation to
+/// AUTO, the rotation in effect 0 (not AUTO), no preview pending.
 fn reset_screen_settings() {
     for key in [
         "ScreenRotate",
         "ScreenOffsetX",
         "ScreenOffsetY",
-        settings::SAVED_SCREEN_ROTATE,
         settings::SAVED_SCREEN_OFFSET_X,
         settings::SAVED_SCREEN_OFFSET_Y,
     ] {
         settings::set_int(key, 0);
     }
+    settings::set_int(settings::SAVED_SCREEN_ROTATE, settings::SCREEN_ROTATE_AUTO);
+    crate::app::es_main::set_screen_rotate_auto(false);
+    gui_rotation_preview::on_turned(false);
 }
 
 #[test]
@@ -83,6 +88,14 @@ fn shows_the_screen_rows_and_the_crt_output() {
         ]
     );
     assert_eq!(value(&gui, "SCREEN ROTATION"), "0 DEGREES");
+    window::remove_gui(gui.borrow().id());
+    window::flush_deferred();
+    // AUTO in effect
+    crate::app::es_main::set_screen_rotate_auto(true);
+    open_with(FakeDisplay::new(CrtOutput::Khz15));
+    let gui = wait_for_menu("DISPLAY");
+    assert_eq!(value(&gui, "SCREEN ROTATION"), "AUTO");
+    crate::app::es_main::set_screen_rotate_auto(false);
     assert_eq!(
         row(&gui, "CRT OUTPUT"),
         [
@@ -131,8 +144,20 @@ fn a_new_rotation_is_saved_and_applied_when_the_menu_closes() {
     env.press(KEY_RIGHT);
     assert_eq!(value(&gui2, "SCREEN ROTATION"), "90 DEGREES");
     back(&env);
-    assert_eq!(*fake.placements.lock().unwrap(), [(1, 0, 0)]);
+    assert_eq!(*fake.placements.lock().unwrap(), [(Some(1), 0, 0)]);
     assert_eq!(settings::get_int("ScreenRotate"), 1);
+    // previewed: saved only when kept
+    assert_eq!(
+        settings::get_int(settings::SAVED_SCREEN_ROTATE),
+        settings::SCREEN_ROTATE_AUTO
+    );
+    assert!(gui_rotation_preview::is_pending());
+    gui_rotation_preview::on_turned(true);
+    gui_rotation_preview::show_ready();
+    window::flush_deferred();
+    env.press(KEY_A);
+    window::flush_deferred();
+    assert!(!gui_rotation_preview::is_pending());
     assert_eq!(settings::get_int(settings::SAVED_SCREEN_ROTATE), 1);
     assert!(
         env.settings_file()
@@ -140,6 +165,69 @@ fn a_new_rotation_is_saved_and_applied_when_the_menu_closes() {
         "{}",
         env.settings_file()
     );
+    reset_screen_settings();
+}
+
+/// AUTO chosen, then reverted (back on the question): the previous
+/// rotation asked for again, nothing saved.
+#[test]
+fn a_rotation_reverted_comes_back_unsaved() {
+    let env = Env::new();
+    reset_screen_settings();
+    settings::set_int("ScreenRotate", 1);
+    settings::set_int(settings::SAVED_SCREEN_ROTATE, 1);
+    let fake = FakeDisplay::new(CrtOutput::Off);
+    open_with(fake.clone());
+    let gui = wait_for_menu("DISPLAY");
+    assert_eq!(value(&gui, "SCREEN ROTATION"), "90 DEGREES");
+    let list = gui
+        .borrow()
+        .as_any()
+        .downcast_ref::<GuiSettings>()
+        .unwrap()
+        .menu()
+        .borrow()
+        .list()
+        .clone();
+    list.borrow_mut().set_cursor_to_row(0, true);
+    env.press(KEY_LEFT);
+    env.press(KEY_LEFT);
+    assert_eq!(value(&gui, "SCREEN ROTATION"), "AUTO");
+    back(&env);
+    assert_eq!(*fake.placements.lock().unwrap(), [(None, 0, 0)]);
+    gui_rotation_preview::on_turned(true);
+    gui_rotation_preview::show_ready();
+    window::flush_deferred();
+    back(&env);
+    assert_eq!(
+        *fake.placements.lock().unwrap(),
+        [(None, 0, 0), (Some(1), 0, 0)]
+    );
+    assert_eq!(settings::get_int("ScreenRotate"), 1);
+    assert_eq!(settings::get_int(settings::SAVED_SCREEN_ROTATE), 1);
+    assert!(!gui_rotation_preview::is_pending());
+
+    // an offset alone: applied and saved at once, no question
+    open_with(fake.clone());
+    let gui = wait_for_menu("DISPLAY");
+    let list = gui
+        .borrow()
+        .as_any()
+        .downcast_ref::<GuiSettings>()
+        .unwrap()
+        .menu()
+        .borrow()
+        .list()
+        .clone();
+    list.borrow_mut().set_cursor_to_row(1, true);
+    env.press(KEY_RIGHT);
+    back(&env);
+    assert_eq!(
+        fake.placements.lock().unwrap().last(),
+        Some(&(Some(1), 1, 0))
+    );
+    assert_eq!(settings::get_int(settings::SAVED_SCREEN_OFFSET_X), 1);
+    assert!(!gui_rotation_preview::is_pending());
     reset_screen_settings();
 }
 

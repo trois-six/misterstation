@@ -2513,6 +2513,12 @@ msgstr "ТОЛЬКО ОТСУТСТВУЮЩИЕ"
 msgid "SYSTEMS INCLUDED"
 msgstr "ВЫБРАННЫЕ СИСТЕМЫ"
 
+msgid "KEEP"
+msgstr "ОСТАВИТЬ"
+
+msgid "REVERT"
+msgstr "ВЕРНУТЬ"
+
 msgid "START NEW GAME"
 msgstr "НАЧАТЬ НОВУЮ ИГРУ"
 
@@ -5425,12 +5431,6 @@ msgstr "НАСТРОЙКИ СЕТИ НЕ ИЗМЕНЕНЫ"
 
 msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
 msgstr "НОВЫЕ НАСТРОЙКИ СЕТИ ПРИМЕНЕНЫ. СОХРАНИТЬ ИХ?"
-
-msgid "KEEP"
-msgstr "ОСТАВИТЬ"
-
-msgid "REVERT"
-msgstr "ВЕРНУТЬ"
 
 msgid "PREVIOUS NETWORK SETTINGS RESTORED"
 msgstr "ПРЕДЫДУЩИЕ НАСТРОЙКИ СЕТИ ВОССТАНОВЛЕНЫ"

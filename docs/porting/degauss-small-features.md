@@ -1,16 +1,17 @@
 ---
 type: Porting Notes
 title: "Porting notes: Degauss's small features (hold shortcuts, X/Y swap, artwork aspect, logos folder, folder rotation, text scroll speed, ScreenScraper regions)"
-description: How MiSTerStation re-implements the small features of the Degauss MiSTer frontend from its documented behaviour (one-second hold shortcuts on A, B, X and Y, the X/Y swap, the 4:3 and 16:9 artwork aspect correction of non-square framebuffers, the logos folder of system and category images, the per-folder screen rotation, the text scroll speed) and checks its ScreenScraper scraping without a preferred region, with the settings, the costs, the deviations and the tests.
+description: How MiSTerStation re-implements the small features of the Degauss MiSTer frontend from its documented behaviour (one-second hold shortcuts on A, B, X and Y, the X/Y swap, the 4:3 and 16:9 artwork aspect correction of non-square framebuffers, the logos folder of system and category images, the per-folder screen rotation and its 15-second preview, the text scroll speed) and checks its ScreenScraper scraping without a preferred region, with the settings, the costs, the deviations and the tests.
 tags: [porting, degauss, input, settings, images, themes, rotation, scrapers, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T22:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: Options (Navigation, Shortcuts, Appearance, Display), Folder Options, System and category images, Scraping with ScreenScraper (PolyForm Noncommercial: behaviour only)" }
   - { id: es-image, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp", title: "EmulationStation ImageComponent::resize" }
   - { id: es-textlist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h", title: "EmulationStation TextListComponent::update (the marquee)" }
   - { id: es-ss, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/ScreenScraper.cpp", title: "EmulationStation ScreenScraperRequest::processGame (region fallbacks)" }
   - { id: es-renderer, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp", title: "EmulationStation Renderer::createWindow and init (ScreenRotate)" }
+  - { id: crt, resource: /porting/mister-crt.md, title: "Porting notes: MiSTer display rows and CRT output" }
 ---
 
 # Scope
@@ -105,8 +106,15 @@ MISTERSTATION / EMULATIONSTATION).
   layout key.
 * The mappings written for the cores and emulators (`es_input.cfg`,
   Main's maps, SDL mappings) read the configuration's names directly:
-  launched games are unchanged, as in Degauss. Unlike Degauss, the
-  keyboard follows the swap too, as it follows `InvertButtons`.
+  launched games are unchanged, as in Degauss.
+* As in Degauss (the owner's decision of 2026-12-17), the on-screen
+  keyboards do not follow the swap: the text input keyboard
+  (`gui_text_edit_popup_keyboard`: X accepts, Y shifts) and Batocera's
+  key picker (`gui_keyboard_layout`: X adds a key to the combination, Y
+  resets) read the `"x"` and `"y"` buttons themselves, and their help
+  prompts show those buttons (`input_config::unswapped_prompt`, the
+  inverse of `help_icon_name`). They keep following `InvertButtons` for
+  A and B.
 
 Cost: one cached settings read per X or Y check.
 
@@ -176,16 +184,34 @@ timings nor the games.
 
 * GAMELIST OPTIONS → VIEW OPTIONS → FOLDER SCREEN ROTATION, shown in the
   full UI mode when the list is inside a folder: USE GLOBAL (the default),
-  OFF, 90° CLOCKWISE, 90° COUNTERCLOCKWISE; saved when the menu closes
-  (`src/app/guis/gui_gamelist_options.rs`).
+  OFF, 90° CLOCKWISE, 90° COUNTERCLOCKWISE; a new choice is previewed
+  when the menu closes (`src/app/guis/gui_gamelist_options.rs`, below).
 * Stored as Batocera stores a folder's options, in the system
   configuration (`es_settings.cfg`, `batocera.conf` on a Batocera
   installation): `<system>.folder["<folder path>"].uirotation`, ES's
   quarter turns clockwise (`0`, `1`, `3`); absent for USE GLOBAL
   (`src/app/views/folder_rotation.rs`).
-* The global rotation is ES's `ScreenRotate` (`--screenrotate`):
-  MiSTerStation has no menu row for it; on a Batocera installation
-  `display.rotate` stays Batocera's (applied by the system at boot).
+* The global rotation is ES's `ScreenRotate` (`--screenrotate`); on
+  MiSTer, SYSTEM SETTINGS → DISPLAY → SCREEN ROTATION sets it (AUTO by
+  default: Main_MiSTer's `osd_rotate`, see the
+  [display and CRT notes](mister-crt.md)[^crt]); on a Batocera
+  installation `display.rotate` stays Batocera's (applied by the system
+  at boot).
+* Degauss's preview (`src/app/guis/gui_rotation_preview.rs`): a new
+  choice is not saved when the menu closes; the folder shows it at once
+  (an override in memory for that folder, `folder_rotation::preview`:
+  nothing written even when another menu saves the configuration), and
+  once the display is opened again turned and the views rebuilt, a
+  question asks KEEP THIS SCREEN ROTATION? with a countdown from 15
+  seconds. KEEP (A, focused) saves the choice; REVERT, back or the end
+  of the countdown drop it and turn the screen back to the folder's
+  saved choice. A choice that does not turn the screen (OFF with the
+  global rotation at 0) is saved at once, without a question. The
+  countdown runs on the question's frame updates, the main loop's wait
+  ending at the next second (`power_saver::wake_in`): no timer and no
+  thread, and nothing at all while no preview is pending (one cell read
+  per main loop step). MiSTer's SCREEN ROTATION row is previewed the same
+  way.
 * Entering or leaving a folder (`move_to_folder`, `go_back_folder`),
   showing a list (`go_to_game_list`) or the system view
   (`go_to_system_view`) asks for the rotation the open folder wants when
@@ -203,13 +229,11 @@ timings nor the games.
 * The rotation stays through a game (the reopening after the game uses
   the turned configuration).
 
-Not reproduced (smallest version, open questions for the owner): Degauss's
-preview kept with A and reverted by B or after 15 seconds; its Folder
-Position and Game Name Display per folder (Batocera's per-system SHOW
-FOLDERS FIRST and SHOW FILENAMES INSTEAD exist); a global SCREEN ROTATION
-row usable without restart. On MiSTer's menu core the hardware layers are
-composed unturned: a turned interface is drawn by the CPU like the
-official menu core's (not measured on the board).
+Not reproduced (open questions for the owner): Degauss's Folder Position
+and Game Name Display per folder (Batocera's per-system SHOW FOLDERS
+FIRST and SHOW FILENAMES INSTEAD exist). On MiSTer's menu core the
+hardware layers are composed unturned: a turned interface is drawn by
+the CPU like the official menu core's (not measured on the board).
 
 Cost: one configuration lookup per folder change and one cell read per
 frame; a turn costs what the return from a game costs (the display opened
@@ -260,7 +284,7 @@ never connected to it), so no reference classification was needed.
 | Artwork aspect | none (FRAMEBUFFER) | a multiplication per artwork resize |
 | Logos folder | one failed `opendir` per view reload | one listing per view reload, pictures loaded as logos |
 | Text scroll speed | 1 cached read per overflowing marquee update | same |
-| Folder rotation | 1 configuration lookup per folder change, 1 cell read per frame | a reopening of the display and a views rebuild per turn |
+| Folder rotation | 1 configuration lookup per folder change, 2 cell reads per frame | a reopening of the display and a views rebuild per turn; the preview's question updated once a second for 15 seconds |
 
 All estimated from the code (no board measurement): none adds a thread,
 a timer, a poll, a per-frame allocation or a file read while idle.
@@ -271,11 +295,18 @@ a timer, a poll, a per-frame allocation or a file read while idle.
   shortcut, flush by another press, buttons named before the swaps;
   `view_controller::tests::a_held_face_button_runs_its_shortcut`.
 * `input_config::tests::x_and_y_follow_invert_xy_buttons`,
-  `gui_controllers_settings::tests::the_x_y_swap_row_follows_the_confirm_swap`.
+  `input_config::tests::unswapped_prompts_show_the_button_itself`,
+  `gui_controllers_settings::tests::the_x_y_swap_row_follows_the_confirm_swap`,
+  `gui_text_edit_popup_keyboard::tests::x_and_y_ignore_the_x_y_swap`,
+  `gui_keyboard_layout::tests::x_and_y_ignore_the_x_y_swap`.
 * `image_component::tests::artwork_keeps_its_shape_on_the_display`.
 * `user_logos::tests`, `system_view::tests::a_user_logo_replaces_the_system_logo`.
 * `text_component::tests::horizontal_marquee_follows_the_text_scroll_speed`.
-* `folder_rotation::tests`, `gui_gamelist_options::tests::folder_screen_rotation_row`,
+* `folder_rotation::tests` (the preview kept, reverted, saved at once),
+  `gui_gamelist_options::tests::folder_screen_rotation_row` and
+  `a_folder_rotation_that_does_not_turn_is_saved_at_once`,
+  `gui_rotation_preview::tests` (A, B, REVERT, the countdown and its
+  time out, a screen that did not turn),
   `es_main::tests::folder_rotation_turns_the_configuration`.
 * `screen_scraper_extensions::tests::no_preferred_region_takes_the_regions_given`.
 
@@ -284,3 +315,4 @@ a timer, a poll, a per-frame allocation or a file read while idle.
 [^es-textlist]: EmulationStation TextListComponent::update
 [^es-ss]: EmulationStation ScreenScraperRequest::processGame
 [^es-renderer]: EmulationStation Renderer::createWindow and init
+[^crt]: Porting notes: MiSTer display rows and CRT output

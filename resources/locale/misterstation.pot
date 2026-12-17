@@ -2429,6 +2429,20 @@ msgstr ""
 msgid "SYSTEMS INCLUDED"
 msgstr ""
 
+msgid "KEEP THIS SCREEN ROTATION?"
+msgstr ""
+
+msgid "KEEP"
+msgstr ""
+
+msgid "REVERT"
+msgstr ""
+
+msgid "THE PREVIOUS ROTATION COMES BACK IN {} SECOND."
+msgid_plural "THE PREVIOUS ROTATION COMES BACK IN {} SECONDS."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "START NEW GAME"
 msgstr ""
 
@@ -5480,12 +5494,6 @@ msgid "NETWORK SETTINGS UNCHANGED"
 msgstr ""
 
 msgid "THE NEW NETWORK SETTINGS ARE APPLIED. KEEP THEM?"
-msgstr ""
-
-msgid "KEEP"
-msgstr ""
-
-msgid "REVERT"
 msgstr ""
 
 msgid "PREVIOUS NETWORK SETTINGS RESTORED"

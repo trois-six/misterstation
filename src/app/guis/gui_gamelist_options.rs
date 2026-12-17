@@ -80,9 +80,9 @@ use crate::core::locale::{self, tr};
 use crate::core::math::Vec2;
 use crate::core::renderer;
 use crate::core::resources::font::Alignment;
+use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
-use crate::core::{settings, system_conf};
 
 /// What this GUI calls on `ViewController` and `CollectionSystemManager`
 /// (ported separately); the unit tests swap in fakes.
@@ -1264,17 +1264,17 @@ impl State {
     /// hook, see [`window::set_close_hook`]), while the view controller
     /// and the system still exist, as in ES.
     fn close(&self) {
-        // Degauss's folder rotation: saved, and the display turned once
-        // the menu is gone
+        // Degauss's folder rotation: a new choice previewed (the display
+        // turned once the menu is gone, saved if kept)
         if let Some((folder, list)) = self.folder_rotation.borrow_mut().take() {
             use crate::app::views::folder_rotation;
             let selected = list.borrow().get_selected();
             let rotation = selected.parse::<i32>().ok();
-            if rotation != folder_rotation::folder_rotation(&folder) {
-                folder_rotation::set_folder_rotation(&folder, rotation);
-                system_conf::save();
+            if rotation == folder_rotation::folder_rotation(&folder) {
+                folder_rotation::apply_for(Some(&folder));
+            } else {
+                folder_rotation::preview(&folder, rotation);
             }
-            folder_rotation::apply_for(Some(&folder));
         }
 
         let root = self.system.get_root_folder().clone();
@@ -1604,6 +1604,7 @@ pub(crate) mod tests {
     /// asked to turn.
     #[test]
     fn folder_screen_rotation_row() {
+        use crate::app::guis::gui_rotation_preview;
         use crate::app::views::folder_rotation;
         const ROW: &str = "FOLDER SCREEN ROTATION";
         let fx = Fixture::new();
@@ -1639,8 +1640,39 @@ pub(crate) mod tests {
         let _ = folder_rotation::take_request();
         window::remove_gui(gui.borrow().id());
         window::flush_deferred();
-        assert_eq!(folder_rotation::folder_rotation(&vert), Some(1));
+        // previewed (Degauss): turned at once, saved only when kept
+        assert_eq!(folder_rotation::folder_rotation(&vert), None);
+        assert_eq!(folder_rotation::wanted(Some(&vert)), 1);
         assert_eq!(folder_rotation::take_request(), Some(1));
+        gui_rotation_preview::on_turned(true);
+        gui_rotation_preview::show_ready();
+        // reverted: the saved choice shown again, nothing saved
+        assert!(gui_rotation_preview::answer_shown(false));
+        assert_eq!(folder_rotation::folder_rotation(&vert), None);
+        assert_eq!(folder_rotation::wanted(Some(&vert)), 0);
+
+        // chosen again and kept
+        let gui = open(&system);
+        let list = gui
+            .borrow()
+            .state
+            .folder_rotation
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .1
+            .clone();
+        assert_eq!(list.borrow().get_selected(), "");
+        list.borrow_mut().clear();
+        list.borrow_mut()
+            .add_range(&folder_rotation::choices(), "1");
+        window::remove_gui(gui.borrow().id());
+        window::flush_deferred();
+        assert_eq!(folder_rotation::take_request(), Some(1));
+        gui_rotation_preview::on_turned(true);
+        gui_rotation_preview::show_ready();
+        assert!(gui_rotation_preview::answer_shown(true));
+        assert_eq!(folder_rotation::folder_rotation(&vert), Some(1));
         // opened again: the folder's choice selected
         let gui = open(&system);
         let list = gui
@@ -1656,6 +1688,39 @@ pub(crate) mod tests {
         window::remove_gui(gui.borrow().id());
         window::flush_deferred();
         assert_eq!(folder_rotation::folder_rotation(&vert), Some(1));
+        set_folder_rotation_back(&vert);
+    }
+
+    /// A folder choice that does not turn the screen (OFF while the
+    /// global rotation is 0) is saved at once, without a question.
+    #[test]
+    fn a_folder_rotation_that_does_not_turn_is_saved_at_once() {
+        use crate::app::guis::gui_rotation_preview;
+        use crate::app::views::folder_rotation;
+        let fx = Fixture::new();
+        let system = fx.system("arcade", &[], &["vert/a.nes", "b.nes"]);
+        let vert = test_util::child(system.get_root_folder(), "vert");
+        let a = test_util::child(&vert, "a");
+        let view = fake::set_view(&system, &a);
+        view.borrow_mut().open = Some(vert.clone());
+        let gui = open(&system);
+        let list = gui
+            .borrow()
+            .state
+            .folder_rotation
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .1
+            .clone();
+        list.borrow_mut().clear();
+        list.borrow_mut()
+            .add_range(&folder_rotation::choices(), "0");
+        window::remove_gui(gui.borrow().id());
+        window::flush_deferred();
+        assert_eq!(folder_rotation::take_request(), None);
+        assert!(!gui_rotation_preview::is_pending());
+        assert_eq!(folder_rotation::folder_rotation(&vert), Some(0));
         set_folder_rotation_back(&vert);
     }
 

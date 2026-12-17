@@ -22,12 +22,19 @@
 //!   a game), its screen size swapped for a quarter turn unless
 //!   `ScreenWidth`/`ScreenHeight` are set, and the views rebuilt for that
 //!   size, the folder kept open.
+//! * Degauss's preview: a new choice is applied at once and saved only
+//!   when kept (`preview`, `gui_rotation_preview`): KEEP saves it,
+//!   REVERT, back or 15 seconds bring the folder's saved choice back. In
+//!   the meantime the choice shown overrides the saved one for that folder
+//!   only, in memory (nothing written, whatever else saves the
+//!   configuration).
 //! * Cost: one configuration lookup when a folder is entered or left, a
 //!   cell read per frame; nothing else unless a folder has a rotation.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use crate::app::file_data::FileDataRef;
+use crate::app::guis::gui_rotation_preview;
 use crate::app::views::view_controller;
 use crate::core::locale::tr;
 use crate::core::{renderer, settings, system_conf};
@@ -38,6 +45,9 @@ pub const KEY: &str = "uirotation";
 thread_local! {
     /// The rotation the main loop is asked to turn the display to.
     static REQUEST: Cell<Option<i32>> = const { Cell::new(None) };
+    /// A choice being previewed (not saved yet): the folder and its
+    /// rotation (`None`: USE GLOBAL).
+    static PREVIEW: RefCell<Option<(FileDataRef, Option<i32>)>> = const { RefCell::new(None) };
 }
 
 /// The configuration key of `folder`'s rotation.
@@ -72,12 +82,52 @@ pub fn global_rotation() -> i32 {
     settings::get_int("ScreenRotate")
 }
 
+/// The rotation `folder` shows: the choice being previewed for it, else
+/// its saved one.
+fn shown_rotation(folder: &FileDataRef) -> Option<i32> {
+    PREVIEW
+        .with(|p| {
+            p.borrow()
+                .as_ref()
+                .filter(|(f, _)| f == folder)
+                .map(|&(_, r)| r)
+        })
+        .unwrap_or_else(|| folder_rotation(folder))
+}
+
 /// The rotation wanted with `open` the folder open in the game list (none
 /// at a system's top or in the system view).
 #[must_use]
 pub fn wanted(open: Option<&FileDataRef>) -> i32 {
-    open.and_then(folder_rotation)
+    open.and_then(shown_rotation)
         .unwrap_or_else(global_rotation)
+}
+
+/// Degauss's preview of a new choice for `folder` (the game list options
+/// closed): the display turned to it at once, the choice saved only when
+/// the question that follows keeps it; reverted, the folder's saved
+/// choice is shown again. A choice that does not turn the screen is saved
+/// at once.
+pub fn preview(folder: &FileDataRef, rotation: Option<i32>) {
+    PREVIEW.with(|p| p.replace(Some((folder.clone(), rotation))));
+    apply_for(Some(folder));
+    let saved = folder.clone();
+    let keep = move || {
+        PREVIEW.with(|p| p.replace(None));
+        set_folder_rotation(&saved, rotation);
+        system_conf::save();
+    };
+    if REQUEST.with(Cell::get).is_none() {
+        keep();
+        return;
+    }
+    gui_rotation_preview::arm(keep, || {
+        PREVIEW.with(|p| p.replace(None));
+        let open = view_controller::is_initialized()
+            .then(|| view_controller::get().open_folder())
+            .flatten();
+        apply_for(open.as_ref().map(|(_, folder)| folder));
+    });
 }
 
 /// Asks the main loop to turn the display to what `open` wants, if it is
@@ -177,5 +227,57 @@ mod tests {
         set_folder_rotation(&vert, None);
         assert_eq!(folder_rotation(&vert), None);
         assert_eq!(system_conf::get(&config_key(&vert)), "");
+    }
+
+    /// Degauss's preview: the choice shown for its folder only, saved when
+    /// kept, gone when reverted; a choice that does not turn is saved at
+    /// once.
+    #[test]
+    fn a_previewed_choice_is_saved_only_when_kept() {
+        let env = setup();
+        let system = add_system(&env, "mame", &["vert/a.nes", "flat/b.nes"]);
+        let root = system.get_root_folder().clone();
+        let child = |name: &str| {
+            root.get_children()
+                .iter()
+                .find(|f| f.get_name() == name)
+                .cloned()
+                .unwrap()
+        };
+        let (vert, flat) = (child("vert"), child("flat"));
+        let _ = take_request();
+        gui_rotation_preview::on_turned(false);
+
+        preview(&vert, Some(3));
+        assert_eq!(take_request(), Some(3));
+        assert_eq!(wanted(Some(&vert)), 3);
+        assert_eq!(wanted(Some(&flat)), 0);
+        assert_eq!(folder_rotation(&vert), None);
+        assert!(gui_rotation_preview::is_pending());
+        // reverted (the display never turned in this test: kept would be
+        // at once, so the question is shown by hand)
+        gui_rotation_preview::on_turned(true);
+        gui_rotation_preview::show_ready();
+        assert!(gui_rotation_preview::answer_shown(false));
+        assert_eq!(wanted(Some(&vert)), 0);
+        assert_eq!(folder_rotation(&vert), None);
+
+        // kept
+        preview(&vert, Some(1));
+        assert_eq!(take_request(), Some(1));
+        gui_rotation_preview::on_turned(true);
+        gui_rotation_preview::show_ready();
+        assert!(gui_rotation_preview::answer_shown(true));
+        assert_eq!(folder_rotation(&vert), Some(1));
+        assert_eq!(wanted(Some(&vert)), 1);
+
+        // OFF with the screen at 0: no turn, saved at once
+        preview(&flat, Some(0));
+        assert_eq!(take_request(), None);
+        assert!(!gui_rotation_preview::is_pending());
+        assert_eq!(folder_rotation(&flat), Some(0));
+        set_folder_rotation(&vert, None);
+        set_folder_rotation(&flat, None);
+        crate::core::window::flush_deferred();
     }
 }

@@ -25,6 +25,8 @@
 
 use std::cell::Cell;
 
+use super::framebuffer::MainIni;
+
 /// The analog output's line rate of Main's CRT console.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CrtConsole {
@@ -49,27 +51,26 @@ pub fn console_kind(width: u32, height: u32) -> Option<CrtConsole> {
 /// Main's console is on the analog output: a CRT console size
 /// ([`console_kind`]) that Main's INI explains ([`ini_says_crt`]).
 #[must_use]
-pub fn detect(width: u32, height: u32) -> Option<CrtConsole> {
-    console_kind(width, height).filter(|_| ini_says_crt())
+pub fn detect(width: u32, height: u32, ini: &mut MainIni) -> Option<CrtConsole> {
+    console_kind(width, height).filter(|_| ini_says_crt(ini))
 }
 
-/// Whether the INI Main reads gives the menu core `con_crt` (one read of
-/// the INI, about 20 KB). Builds without the MiSTer system layer have no
-/// INI reader: never.
+/// Whether the INI Main reads gives the menu core `con_crt` (the
+/// acquisition's read of the INI, about 20 KB). Builds without the MiSTer
+/// system layer have no INI reader: never.
 #[cfg(any(feature = "mister-system", test))]
-fn ini_says_crt() -> bool {
-    use super::system::{Roots, crt::CrtOutput, ini, main_root_dir};
+fn ini_says_crt(ini: &mut MainIni) -> bool {
+    use super::system::crt::CrtOutput;
     #[cfg(test)]
     if let Some(fake) = TEST_INI_SAYS_CRT.with(std::cell::Cell::get) {
         return fake;
     }
-    let roots = Roots::system();
-    ini::main_config(&roots, &main_root_dir(&roots))
-        .is_some_and(|c| CrtOutput::of_config(&c) != CrtOutput::Off)
+    ini.config()
+        .is_some_and(|c| CrtOutput::of_config(c) != CrtOutput::Off)
 }
 
 #[cfg(not(any(feature = "mister-system", test)))]
-fn ini_says_crt() -> bool {
+fn ini_says_crt(_ini: &mut MainIni) -> bool {
     false
 }
 
@@ -119,12 +120,13 @@ mod tests {
 
     #[test]
     fn detection_needs_the_ini_too() {
+        let ini = &mut MainIni::default();
         set_test_ini_says_crt(Some(false));
-        assert_eq!(detect(640, 240), None);
+        assert_eq!(detect(640, 240, ini), None);
         set_test_ini_says_crt(Some(true));
-        assert_eq!(detect(640, 240), Some(CrtConsole::Khz15));
-        assert_eq!(detect(640, 480), Some(CrtConsole::Khz31));
-        assert_eq!(detect(1920, 1080), None);
+        assert_eq!(detect(640, 240, ini), Some(CrtConsole::Khz15));
+        assert_eq!(detect(640, 480, ini), Some(CrtConsole::Khz31));
+        assert_eq!(detect(1920, 1080, ini), None);
         set_test_ini_says_crt(None);
     }
 
