@@ -3032,6 +3032,65 @@ pub(crate) mod tests {
         set_defaults();
     }
 
+    /// Degauss's HOLD SHORTCUTS (UI SETTINGS): a list per face button,
+    /// NONE then every shortcut, saved to the button's setting.
+    #[test]
+    fn hold_shortcuts_rows() {
+        use crate::app::views::hold_shortcuts::Shortcut;
+        let env = Env::new();
+        set_defaults();
+        open_hold_shortcuts();
+        with_top(|s: &GuiSettings| {
+            let m = s.menu();
+            assert_eq!(m.borrow().title().borrow().text(), "HOLD SHORTCUTS");
+            assert_eq!(labels(m), ["HOLD A", "HOLD B", "HOLD X", "HOLD Y"]);
+            for row in 0..4 {
+                let (names, selected) = options::<String>(m, row);
+                assert_eq!(names.len(), 1 + Shortcut::ALL.len());
+                assert_eq!(names[0], "NONE");
+                assert_eq!(names[1], "CHANGE GAMELIST VIEW STYLE");
+                assert_eq!(names[10], "START SCREENSAVER");
+                assert_eq!(selected, [String::new()]);
+            }
+        });
+        // HOLD X: NONE -> CHANGE GAMELIST VIEW STYLE -> RANDOM GAME
+        go_to_row(&env, 2);
+        env.press(KEY_RIGHT);
+        env.press(KEY_RIGHT);
+        clear_stack();
+        assert_eq!(settings::get_string("HoldShortcutX"), "random");
+        assert_eq!(settings::get_string("HoldShortcutA"), "");
+        settings::set_string("HoldShortcutX", "");
+    }
+
+    /// Degauss's ARTWORK ASPECT RATIO (UI SETTINGS): FRAMEBUFFER, 4:3 or
+    /// 16:9; a change rebuilds the views.
+    #[test]
+    fn artwork_aspect_ratio_row_reloads_the_views() {
+        use crate::core::components::image_component::ARTWORK_ASPECT_RATIO;
+        let env = Env::new();
+        set_defaults();
+        let flags = MenuFlagsRef::default();
+        let mut s = GuiSettings::new("TEST");
+        add_artwork_aspect_row(&mut s, &flags);
+        assert_eq!(
+            options::<String>(s.menu(), 0),
+            (
+                ["FRAMEBUFFER", "4:3", "16:9"].map(str::to_owned).to_vec(),
+                vec![String::new()]
+            )
+        );
+        // unchanged: no reload
+        s.save();
+        assert!(!flags.reload_all.get());
+        window::push_gui(gui_component::make(s));
+        env.press(KEY_RIGHT);
+        clear_stack();
+        assert_eq!(settings::get_string(ARTWORK_ASPECT_RATIO), "4:3");
+        assert!(flags.reload_all.get());
+        settings::set_string(ARTWORK_ASPECT_RATIO, "");
+    }
+
     #[test]
     fn ignoring_articles_sorts_again_with_the_current_sort() {
         let _env = Env::new();
