@@ -221,6 +221,20 @@ pub fn help_icon_name(name: &str) -> &str {
     }
 }
 
+/// The help prompt name whose icon is the button `button` itself (`"x"`
+/// or `"y"`), for the screens that read the X and Y buttons without the
+/// swap (the on-screen keyboards, as in Degauss): the inverse of
+/// [`help_icon_name`], which moves the X and Y prompts with
+/// [`INVERT_XY_BUTTONS`]. Every other name is its own prompt.
+#[must_use]
+pub fn unswapped_prompt(button: &'static str) -> &'static str {
+    match button {
+        "x" if super::settings::get_bool(INVERT_XY_BUTTONS) => "y",
+        "y" if super::settings::get_bool(INVERT_XY_BUTTONS) => "x",
+        _ => button,
+    }
+}
+
 /// Batocera's input names (`GuiInputConfig`'s list) that differ from
 /// ES's: Batocera's name, ES's name, and ES's name of the reversed axis
 /// for the sticks Batocera names by one direction. Batocera's shoulders,
@@ -912,6 +926,20 @@ mod tests {
         assert!(cfg.is_mapped_to(button_y(), joy(InputType::Button, 2, 1)));
         crate::core::settings::set_bool(INVERT_XY_BUTTONS, false);
         assert!(cfg.is_mapped_to(button_x(), joy(InputType::Button, 2, 1)));
+    }
+
+    #[test]
+    fn unswapped_prompts_show_the_button_itself() {
+        let _lock = crate::core::test_lock::lock();
+        for swap in [false, true] {
+            crate::core::settings::set_bool(INVERT_XY_BUTTONS, swap);
+            for button in ["x", "y", "a", "b", "start"] {
+                assert_eq!(help_icon_name(unswapped_prompt(button)), button);
+            }
+        }
+        assert_eq!((unswapped_prompt("x"), unswapped_prompt("y")), ("y", "x"));
+        crate::core::settings::set_bool(INVERT_XY_BUTTONS, false);
+        assert_eq!((unswapped_prompt("x"), unswapped_prompt("y")), ("x", "y"));
     }
 
     #[test]

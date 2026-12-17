@@ -26,7 +26,7 @@ use std::rc::Rc;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
-use crate::core::input_config::{Input, InputConfig, button_back, button_ok};
+use crate::core::input_config::{Input, InputConfig, button_back, button_ok, unswapped_prompt};
 use crate::core::locale::n_;
 use crate::core::renderer;
 use crate::core::resources::resource_manager;
@@ -488,7 +488,9 @@ impl GuiComponent for GuiKeyboardLayout {
             return true;
         }
 
-        if input.value != 0 && config.is_mapped_to(crate::core::input_config::button_x(), input) {
+        // Degauss: the keyboard's X and Y are the buttons themselves, not
+        // swapped by `InvertXYButtons` (A and B follow `InvertButtons`)
+        if input.value != 0 && config.is_mapped_to("x", input) {
             let curr_cell = self.current_key().to_owned();
             if !self.selected_keys.remove(&curr_cell) {
                 self.selected_keys.insert(curr_cell.clone());
@@ -497,7 +499,7 @@ impl GuiComponent for GuiKeyboardLayout {
             return true;
         }
 
-        if input.value != 0 && config.is_mapped_to(crate::core::input_config::button_y(), input) {
+        if input.value != 0 && config.is_mapped_to("y", input) {
             if let Some(callback) = &self.ok_callback {
                 let callback = callback.clone();
                 window::defer(move || callback(&BTreeSet::new()));
@@ -539,8 +541,11 @@ impl GuiComponent for GuiKeyboardLayout {
         vec![
             (button_back().to_owned(), n_("BACK").to_owned()),
             (button_ok().to_owned(), n_("OK").to_owned()),
-            ("y".to_owned(), n_("RESET").to_owned()),
-            ("x".to_owned(), n_("ADD COMBINATION KEY").to_owned()),
+            (unswapped_prompt("y").to_owned(), n_("RESET").to_owned()),
+            (
+                unswapped_prompt("x").to_owned(),
+                n_("ADD COMBINATION KEY").to_owned(),
+            ),
         ]
     }
 }
@@ -580,6 +585,46 @@ mod tests {
         assert_eq!(move_cursor(5, 5, Move::Up), (5, 4));
         // the mouse buttons have no cell above: the closest key
         assert_eq!(move_cursor(22, 3, Move::Up), (20, 2));
+    }
+
+    /// Degauss: the picker's X and Y are the buttons themselves, the X/Y
+    /// swap left to the other screens; its help shows those buttons.
+    #[test]
+    fn x_and_y_ignore_the_x_y_swap() {
+        use crate::core::input_config::{INVERT_XY_BUTTONS, InputType, help_icon_name};
+        use crate::core::settings;
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+        settings::set_bool(INVERT_XY_BUTTONS, true);
+        let cfg = InputConfig::new(0, "Pad", "guid");
+        let button = |id, value| Input::new(0, InputType::Button, id, value, true);
+        cfg.map_input("x", button(2, 1));
+        cfg.map_input("y", button(3, 1));
+        let picked = Rc::new(std::cell::RefCell::new(None));
+        let log = picked.clone();
+        let callback: OkCallback = Rc::new(move |keys: &BTreeSet<String>| {
+            *log.borrow_mut() = Some(keys.clone());
+        });
+        let mut gui = GuiKeyboardLayout::new(Some(callback), None);
+        // the X button adds the key under the cursor
+        assert!(gui.input(&cfg, button(2, 1)));
+        assert_eq!(gui.selected_keys, keys(&["KEY_ENTER"]));
+        // the Y button clears the action
+        assert!(gui.input(&cfg, button(3, 1)));
+        window::flush_deferred();
+        assert_eq!(*picked.borrow(), Some(BTreeSet::new()));
+        let prompts = gui.get_help_prompts();
+        let icons: Vec<(&str, &str)> = prompts
+            .iter()
+            .map(|(name, action)| (help_icon_name(name), action.as_str()))
+            .collect();
+        assert_eq!(icons[2], ("y", "RESET"));
+        assert_eq!(icons[3], ("x", "ADD COMBINATION KEY"));
+        settings::set_bool(INVERT_XY_BUTTONS, false);
+        while let Some(id) = window::peek_gui_id() {
+            window::remove_gui(id);
+        }
+        window::flush_deferred();
     }
 
     #[test]

@@ -41,7 +41,9 @@ use crate::core::gui_component::{
     GuiComponentBase, animate_flags, step_animate_to,
 };
 use crate::core::help_prompt::HelpPrompt;
-use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, button_back, button_ok};
+use crate::core::input_config::{
+    DEVICE_KEYBOARD, Input, InputConfig, button_back, button_ok, unswapped_prompt,
+};
 use crate::core::locale::{n_, tr};
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
@@ -1184,11 +1186,13 @@ impl GuiComponent for GuiTextEditPopupKeyboard {
         }
 
         // For Shifting (Y)
-        if config.is_mapped_to(crate::core::input_config::button_y(), input) && input.value != 0 {
+        // Degauss: the keyboard's X and Y are the buttons themselves, not
+        // swapped by `InvertXYButtons` (A and B follow `InvertButtons`)
+        if config.is_mapped_to("y", input) && input.value != 0 {
             self.state.shift_keys();
         }
 
-        if config.is_mapped_to(crate::core::input_config::button_x(), input) && input.value != 0 {
+        if config.is_mapped_to("x", input) && input.value != 0 {
             self.state.accept("");
             return true;
         }
@@ -1200,8 +1204,8 @@ impl GuiComponent for GuiTextEditPopupKeyboard {
         let mut prompts = self.grid.borrow_mut().get_help_prompts();
         let p = |a: &str, b: &str| (a.to_owned(), b.to_owned());
 
-        prompts.push(p("x", "RESET"));
-        prompts.push(p("y", n_("SHIFT")));
+        prompts.push(p(unswapped_prompt("x"), "RESET"));
+        prompts.push(p(unswapped_prompt("y"), n_("SHIFT")));
         prompts.push(p("start", "OK"));
         prompts.push(p(button_back(), "BACK"));
         prompts.push(p("r", n_("SPACE")));

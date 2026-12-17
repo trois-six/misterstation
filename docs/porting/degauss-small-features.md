@@ -4,7 +4,7 @@ title: "Porting notes: Degauss's small features (hold shortcuts, X/Y swap, artwo
 description: How MiSTerStation re-implements the small features of the Degauss MiSTer frontend from its documented behaviour (one-second hold shortcuts on A, B, X and Y, the X/Y swap, the 4:3 and 16:9 artwork aspect correction of non-square framebuffers, the logos folder of system and category images, the per-folder screen rotation, the text scroll speed) and checks its ScreenScraper scraping without a preferred region, with the settings, the costs, the deviations and the tests.
 tags: [porting, degauss, input, settings, images, themes, rotation, scrapers, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T22:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: Options (Navigation, Shortcuts, Appearance, Display), Folder Options, System and category images, Scraping with ScreenScraper (PolyForm Noncommercial: behaviour only)" }
   - { id: es-image, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp", title: "EmulationStation ImageComponent::resize" }
@@ -105,8 +105,15 @@ MISTERSTATION / EMULATIONSTATION).
   layout key.
 * The mappings written for the cores and emulators (`es_input.cfg`,
   Main's maps, SDL mappings) read the configuration's names directly:
-  launched games are unchanged, as in Degauss. Unlike Degauss, the
-  keyboard follows the swap too, as it follows `InvertButtons`.
+  launched games are unchanged, as in Degauss.
+* As in Degauss (the owner's decision of 2026-12-17), the on-screen
+  keyboards do not follow the swap: the text input keyboard
+  (`gui_text_edit_popup_keyboard`: X accepts, Y shifts) and Batocera's
+  key picker (`gui_keyboard_layout`: X adds a key to the combination, Y
+  resets) read the `"x"` and `"y"` buttons themselves, and their help
+  prompts show those buttons (`input_config::unswapped_prompt`, the
+  inverse of `help_icon_name`). They keep following `InvertButtons` for
+  A and B.
 
 Cost: one cached settings read per X or Y check.
 
@@ -271,7 +278,10 @@ a timer, a poll, a per-frame allocation or a file read while idle.
   shortcut, flush by another press, buttons named before the swaps;
   `view_controller::tests::a_held_face_button_runs_its_shortcut`.
 * `input_config::tests::x_and_y_follow_invert_xy_buttons`,
-  `gui_controllers_settings::tests::the_x_y_swap_row_follows_the_confirm_swap`.
+  `input_config::tests::unswapped_prompts_show_the_button_itself`,
+  `gui_controllers_settings::tests::the_x_y_swap_row_follows_the_confirm_swap`,
+  `gui_text_edit_popup_keyboard::tests::x_and_y_ignore_the_x_y_swap`,
+  `gui_keyboard_layout::tests::x_and_y_ignore_the_x_y_swap`.
 * `image_component::tests::artwork_keeps_its_shape_on_the_display`.
 * `user_logos::tests`, `system_view::tests::a_user_logo_replaces_the_system_logo`.
 * `text_component::tests::horizontal_marquee_follows_the_text_scroll_speed`.
