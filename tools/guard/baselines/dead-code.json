@@ -5,8 +5,8 @@
  "tolerance": 0,
  "unit": "items",
  "taken": {
-  "commit": "2830e460",
-  "at": "2026-12-16T09:10:29Z",
+  "commit": "d67a3914",
+  "at": "2026-12-17T11:12:52Z",
   "toolchain": "rustc 1.97.0 (2d8144b78 2026-07-07)",
   "note": ""
  },
@@ -67,7 +67,7 @@
   "src/app/scrapers/screen_scraper.rs field request_queue [tests]": 1,
   "src/app/scrapers/screen_scraper.rs method is_game_request [tests]": 1,
   "src/app/system_data.rs associated function new [tests]": 1,
-  "src/app/views/gamelist/i_game_list_view.rs method is_empty": 1,
+  "src/app/views/gamelist/i_game_list_view.rs method is_empty [tests]": 1,
   "src/app/views/view_controller.rs variant StartScreen": 1,
   "src/core/async_handle.rs method base_mut [tests]": 1,
   "src/core/audio/mod.rs constant AUDIO_F32": 1,
