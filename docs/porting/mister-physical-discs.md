@@ -37,7 +37,7 @@ Code:
 | `src/core/sys/cdrom.rs` | the drive requests: state, table of contents, raw sector, speed (checked `ioctl` helpers, no new `unsafe`) |
 | `src/app/hasher/cheevos/disc.rs`, `disc/identify.rs` | a disc read track by track (`TrackSet`) for the hash rules; which console, serial, title |
 | `src/app/mister/system/disc.rs` | the backend's entry points: `Mode`, `probe`, `serve`, `Served`, the names of a disc |
-| `src/app/mister/system/disc/drive.rs` | the drives (`/sys/block/sr*`), `Drive`, the tracks' modes, `SectorReader` (also a raw image) |
+| `src/app/mister/system/disc/drive.rs` | the drives (`/sys/block/sr*`), `Drive`, the tracks' modes, `SectorReader` |
 | `src/app/mister/system/disc/layout.rs` | the table of contents as cue sheet and track files |
 | `src/app/mister/system/disc/fuse.rs` | the read-only FUSE server on `/dev/fuse` |
 | `src/app/mister/system/disc/cache.rs` | the sector cache and its prefetch thread |

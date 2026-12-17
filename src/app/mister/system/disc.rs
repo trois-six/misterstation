@@ -84,6 +84,7 @@ pub enum Mode {
 
 impl Mode {
     /// The setting's value (anything unknown is off).
+    #[must_use]
     pub fn from_setting(value: &str) -> Self {
         match value {
             "ask" => Self::Ask,
@@ -92,6 +93,7 @@ impl Mode {
         }
     }
 
+    #[must_use]
     pub fn as_setting(self) -> &'static str {
         match self {
             Self::Off => "off",
@@ -166,11 +168,13 @@ pub struct Disc {
 
 impl Disc {
     /// The console's name (`PlayStation`).
+    #[must_use]
     pub fn console_name(&self) -> &'static str {
         console(self.id.console).map_or("CD", |c| c.name)
     }
 
     /// The `es_systems.cfg` systems that play it.
+    #[must_use]
     pub fn systems(&self) -> &'static [&'static str] {
         console(self.id.console).map_or(&[], |c| c.systems)
     }
@@ -180,13 +184,14 @@ impl Disc {
     fn short_id(&self) -> String {
         match &self.id.hash {
             Some(hash) => hash.chars().take(8).collect(),
-            None => format!("{:08x}", self.layout.fingerprint() as u32),
+            None => format!("{:08x}", self.layout.fingerprint() % (1 << 32)),
         }
     }
 
     /// The name of its files, the same for the disc at every insertion
     /// (Main keys the game's saves on it): its serial, else its label and
     /// a short id, else the console and a short id.
+    #[must_use]
     pub fn stem(&self) -> String {
         match (&self.id.serial, &self.id.label) {
             (Some(serial), _) => file_stem(serial),
@@ -197,6 +202,7 @@ impl Disc {
 
     /// Its name when no game list knows it: `<Console> disc <serial>`
     /// (or its label, or its short id).
+    #[must_use]
     pub fn default_title(&self) -> String {
         let what = self
             .id
@@ -222,6 +228,7 @@ pub enum Probe {
 
 impl Probe {
     /// The disc's fingerprint (`None` without a disc).
+    #[must_use]
     pub fn fingerprint(&self) -> Option<u64> {
         match self {
             Self::NoDisc => None,
@@ -232,6 +239,7 @@ impl Probe {
 }
 
 /// The optical drives of the system.
+#[must_use]
 pub fn devices() -> Vec<PathBuf> {
     drive::devices(Path::new("/sys/block"), Path::new("/dev"))
 }
@@ -324,6 +332,7 @@ pub struct Served {
 
 impl Served {
     /// The cue sheet to launch.
+    #[must_use]
     pub fn cue_path(&self) -> &Path {
         &self.cue
     }
@@ -404,7 +413,7 @@ pub fn serve_reader(
     })?;
     let cache = Arc::new(SectorCache::new(reader, layout));
     let stop = Arc::new(EventFd::new()?);
-    let server = fuse::Server::new(
+    let protocol = fuse::Server::new(
         tree,
         DiscFiles {
             cache: cache.clone(),
@@ -424,7 +433,7 @@ pub fn serve_reader(
         std::thread::Builder::new()
             .name("disc-fuse".into())
             .stack_size(128 << 10)
-            .spawn(move || fuse::run(&device, &stop, &server))?,
+            .spawn(move || fuse::run(&device, &stop, &protocol))?,
     );
     served.threads.push(
         std::thread::Builder::new()

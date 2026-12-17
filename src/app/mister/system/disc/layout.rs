@@ -43,6 +43,7 @@ pub enum TrackMode {
 
 impl TrackMode {
     /// Its cue sheet type.
+    #[must_use]
     pub fn cue(self) -> &'static str {
         match self {
             Self::Audio => "AUDIO",
@@ -51,6 +52,7 @@ impl TrackMode {
         }
     }
 
+    #[must_use]
     pub fn is_data(self) -> bool {
         self != Self::Audio
     }
@@ -71,15 +73,18 @@ pub struct Track {
 
 impl Track {
     /// The pregap sectors stored at the start of its file.
+    #[must_use]
     pub fn pregap(&self) -> u32 {
         self.start - self.file_start
     }
 
+    #[must_use]
     pub fn sectors(&self) -> u32 {
         self.file_end - self.file_start
     }
 
     /// Its file's size in bytes.
+    #[must_use]
     pub fn bytes(&self) -> u64 {
         u64::from(self.sectors()) * SECTOR_BYTES
     }
@@ -97,6 +102,7 @@ impl Layout {
     /// The layout of a table of contents (`(number, INDEX 01, mode)` per
     /// track, in order); `None` when it is not one (no track, numbers or
     /// addresses out of order, a track past the lead-out).
+    #[must_use]
     pub fn new(toc: &[(u8, u32, TrackMode)], leadout: u32) -> Option<Self> {
         if toc.is_empty() {
             return None;
@@ -130,6 +136,7 @@ impl Layout {
 
     /// A number that changes with the disc (its tracks, their modes and
     /// the lead-out): FNV-1a.
+    #[must_use]
     pub fn fingerprint(&self) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
         let mut eat = |v: u32| {
@@ -154,6 +161,7 @@ impl Layout {
 
     /// Track `index`'s file name (Redump's: `<stem>.bin` for a single
     /// track, else `<stem> (Track N).bin`, two digits from ten tracks).
+    #[must_use]
     pub fn file_name(&self, stem: &str, index: usize) -> String {
         if self.tracks.len() == 1 {
             return format!("{stem}.bin");
@@ -167,6 +175,7 @@ impl Layout {
     }
 
     /// The cue sheet naming the files of [`Self::file_name`].
+    #[must_use]
     pub fn cue_sheet(&self, stem: &str) -> String {
         let mut cue = String::new();
         for (i, t) in self.tracks.iter().enumerate() {
@@ -191,6 +200,8 @@ impl Layout {
     }
 
     /// The track holding disc sector `lba` in its file.
+    #[cfg(test)]
+    #[must_use]
     pub fn track_of(&self, lba: u32) -> Option<&Track> {
         self.tracks
             .iter()
@@ -201,6 +212,7 @@ impl Layout {
     /// last sectors before a track whose mode differs from the previous
     /// one's (its pregap, and the two run-out sectors of a data track
     /// before it). Read errors there are read as silence.
+    #[must_use]
     pub fn in_transition(&self, lba: u32) -> bool {
         self.tracks.windows(2).any(|w| {
             w[0].mode.is_data() != w[1].mode.is_data()
@@ -210,6 +222,7 @@ impl Layout {
 
     /// The index of the track a hash rule's selector names (rcheevos'
     /// rules for a disc without sessions: CHD images'), or `None`.
+    #[must_use]
     pub fn select(&self, selector: u32) -> Option<usize> {
         match selector {
             FIRST_DATA => self.tracks.iter().position(|t| t.mode.is_data()),
@@ -245,6 +258,7 @@ fn msf(sectors: u32) -> String {
 /// A file name of a disc: what `name` says, with the characters exFAT and
 /// Main's cue readers refuse replaced (`"*/:<>?\|`, control characters),
 /// no leading or trailing dot or space, at most [`MAX_STEM`] bytes.
+#[must_use]
 pub fn file_stem(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     for c in name.chars() {

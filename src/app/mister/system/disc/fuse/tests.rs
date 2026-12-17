@@ -10,7 +10,7 @@ impl Contents for Pattern {
             return Err(libc::EIO);
         }
         for (i, b) in out.iter_mut().enumerate() {
-            *b = (offset + i as u64 + ino) as u8;
+            *b = (offset + i as u64 + ino).to_le_bytes()[0];
         }
         Ok(out.len())
     }
@@ -25,7 +25,7 @@ fn server() -> (Server<Pattern>, u64, u64) {
 
 fn request(opcode: u32, nodeid: u64, body: &[u8]) -> Vec<u8> {
     let header = InHeader {
-        len: (size_of::<InHeader>() + body.len()) as u32,
+        len: u32::try_from(size_of::<InHeader>() + body.len()).unwrap(),
         opcode,
         unique: 77,
         nodeid,
@@ -126,7 +126,7 @@ fn open_and_read() {
     let (s, folder, file) = server();
     let open = |ino, flags: i32, opcode| {
         let body = bytemuck::bytes_of(&OpenIn {
-            flags: flags as u32,
+            flags: flags.cast_unsigned(),
             open_flags: 0,
         })
         .to_vec();
@@ -146,7 +146,7 @@ fn open_and_read() {
     let (e, body) = call(&s, READ, file, &read_in(2352, 4096));
     assert_eq!(e, 0);
     assert_eq!(body.len(), 4096);
-    assert_eq!(body[0], (2352 + file) as u8);
+    assert_eq!(body[0], (2352 + file).to_le_bytes()[0]);
     // the end of the file, and past it
     let (_, body) = call(&s, READ, file, &read_in(9_000, 4096));
     assert_eq!(body.len(), 1000);

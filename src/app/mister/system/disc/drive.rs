@@ -1,6 +1,5 @@
-//! The optical drives (`/dev/srN`) and what reads a disc's raw sectors:
-//! a drive, or a raw image file (tests, and the FUSE server's board check
-//! without a drive).
+//! The optical drives (`/dev/srN`) and what reads a disc's raw sectors
+//! ([`SectorReader`]: a drive; in the tests, memory or a raw image).
 //!
 //! A drive is opened `O_NONBLOCK`: the kernel then neither locks its door
 //! nor fails the open without a disc (`cdrom_open` with
@@ -9,7 +8,7 @@
 
 use std::fs::File;
 use std::io;
-use std::os::unix::fs::{FileExt, OpenOptionsExt};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -45,6 +44,7 @@ pub trait SectorReader: Send {
 }
 
 /// The optical drives the kernel has (`/sys/block/sr*`), as `/dev` paths.
+#[must_use]
 pub fn devices(sys_block: &Path, dev: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(sys_block) else {
         return Vec::new();
@@ -83,10 +83,6 @@ impl Drive {
             file,
             path: path.to_path_buf(),
         })
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
     }
 
     /// The drive's state, waiting up to `patience` while it reads a disc
@@ -173,59 +169,6 @@ fn data_mode(reader: &mut dyn SectorReader, lba: u32, sector: &mut Sector) -> Op
     }
 }
 
-/// A raw image (2352-byte sectors from sector 0): a disc's single data
-/// track, read as a disc.
-pub struct ImageReader {
-    file: File,
-    sectors: u32,
-}
-
-impl ImageReader {
-    /// Opens a raw image.
-    ///
-    /// # Errors
-    ///
-    /// It cannot be opened, or is not a whole number of raw sectors.
-    pub fn open(path: &Path) -> io::Result<Self> {
-        let file = File::open(path)?;
-        let len = file.metadata()?.len();
-        if len == 0 || !len.is_multiple_of(SECTOR_BYTES) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("{} is not a raw disc image", path.display()),
-            ));
-        }
-        let sectors = u32::try_from(len / SECTOR_BYTES)
-            .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "image too large"))?;
-        Ok(Self { file, sectors })
-    }
-
-    /// Its table of contents: one data track, then the lead-out.
-    pub fn toc(&self) -> Vec<cdrom::TocEntry> {
-        vec![
-            cdrom::TocEntry {
-                track: 1,
-                lba: 0,
-                data: true,
-            },
-            cdrom::TocEntry {
-                track: cdrom::LEADOUT,
-                lba: self.sectors,
-                data: false,
-            },
-        ]
-    }
-}
-
-impl SectorReader for ImageReader {
-    fn read_sector(&mut self, lba: u32, out: &mut Sector) -> io::Result<()> {
-        if lba >= self.sectors {
-            return Err(io::Error::from_raw_os_error(libc::EIO));
-        }
-        self.file.read_exact_at(out, u64::from(lba) * SECTOR_BYTES)
-    }
-}
-
 /// A disc read track by track for the identification rules
 /// ([`TrackSet`]).
 pub struct Tracks<'a> {
@@ -299,7 +242,63 @@ impl Source for TrackFile<'_> {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use std::os::unix::fs::FileExt;
+
     use super::*;
+
+    /// A raw image (2352-byte sectors from sector 0): a disc's single data
+    /// track, read as a disc.
+    pub(crate) struct ImageReader {
+        file: File,
+        sectors: u32,
+    }
+
+    impl ImageReader {
+        /// Opens a raw image.
+        ///
+        /// # Errors
+        ///
+        /// It cannot be opened, or is not a whole number of raw sectors.
+        pub(crate) fn open(path: &Path) -> io::Result<Self> {
+            let file = File::open(path)?;
+            let len = file.metadata()?.len();
+            if len == 0 || !len.is_multiple_of(SECTOR_BYTES) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{} is not a raw disc image", path.display()),
+                ));
+            }
+            let sectors = u32::try_from(len / SECTOR_BYTES)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "image too large"))?;
+            Ok(Self { file, sectors })
+        }
+
+        /// Its table of contents: one data track, then the lead-out.
+        #[must_use]
+        pub(crate) fn toc(&self) -> Vec<cdrom::TocEntry> {
+            vec![
+                cdrom::TocEntry {
+                    track: 1,
+                    lba: 0,
+                    data: true,
+                },
+                cdrom::TocEntry {
+                    track: cdrom::LEADOUT,
+                    lba: self.sectors,
+                    data: false,
+                },
+            ]
+        }
+    }
+
+    impl SectorReader for ImageReader {
+        fn read_sector(&mut self, lba: u32, out: &mut Sector) -> io::Result<()> {
+            if lba >= self.sectors {
+                return Err(io::Error::from_raw_os_error(libc::EIO));
+            }
+            self.file.read_exact_at(out, u64::from(lba) * SECTOR_BYTES)
+        }
+    }
 
     /// A disc in memory: its raw sectors.
     pub(crate) struct MemoryDisc {
@@ -442,7 +441,6 @@ pub(crate) mod tests {
     fn a_drive_that_is_not_one() {
         let file = tempfile::NamedTempFile::new().unwrap();
         let mut drive = Drive::open(file.path()).unwrap();
-        assert_eq!(drive.path(), file.path());
         assert!(drive.status(Duration::ZERO).is_err());
         assert!(drive.layout().is_err());
         let mut s = [0u8; RAW_SECTOR];

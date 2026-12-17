@@ -94,11 +94,13 @@ pub struct Rip {
 
 impl Rip {
     /// Where the game goes: `<folder>/<name>`.
+    #[must_use]
     pub fn destination(&self) -> PathBuf {
         self.folder.join(&self.name)
     }
 
     /// The cue sheet it ends with.
+    #[must_use]
     pub fn cue_path(&self) -> PathBuf {
         self.destination().join(format!("{}.cue", self.name))
     }

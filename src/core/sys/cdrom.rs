@@ -52,6 +52,10 @@ pub enum DriveStatus {
 }
 
 /// `CDROM_DRIVE_STATUS`: whether a disc is in and readable.
+///
+/// # Errors
+///
+/// Not a CD-ROM drive, or the drive does not answer.
 pub fn drive_status(fd: impl AsFd) -> io::Result<DriveStatus> {
     Ok(
         match ioctl::value(fd, ValueRequest::CdromDriveStatus, CDSL_CURRENT)? {
@@ -99,6 +103,10 @@ pub struct TocEntry {
 }
 
 /// The table of contents: every track, then the lead-out.
+///
+/// # Errors
+///
+/// No readable disc, or a table the kernel or the disc gets wrong.
 pub fn read_toc(fd: impl AsFd) -> io::Result<Vec<TocEntry>> {
     let fd = fd.as_fd();
     let mut header = TocHeader::default();
@@ -133,6 +141,7 @@ pub fn read_toc(fd: impl AsFd) -> io::Result<Vec<TocEntry>> {
 }
 
 /// The MSF address (minute, second, frame) of logical block `lba`.
+#[must_use]
 pub fn lba_to_msf(lba: u32) -> [u8; 3] {
     let at = lba + MSF_OFFSET;
     let clamp = |v: u32| u8::try_from(v).unwrap_or(u8::MAX);
@@ -146,6 +155,10 @@ pub fn lba_to_msf(lba: u32) -> [u8; 3] {
 /// `CDROMREADRAW`: logical block `lba` as its 2352 raw bytes (a data
 /// sector with its sync, header and error correction; an audio sector's
 /// samples, little-endian).
+///
+/// # Errors
+///
+/// The sector cannot be read (a bad sector, no disc).
 pub fn read_raw(fd: impl AsFd, lba: u32, sector: &mut [u8; RAW_SECTOR]) -> io::Result<()> {
     // the kernel reads the start address (`struct cdrom_msf`) from the
     // buffer, then writes the sector over it
@@ -156,6 +169,10 @@ pub fn read_raw(fd: impl AsFd, lba: u32, sector: &mut [u8; RAW_SECTOR]) -> io::R
 
 /// `CDROM_SELECT_SPEED`: the read speed, in multiples of 176.4 KB/s (0:
 /// the drive's fastest).
+///
+/// # Errors
+///
+/// Not a CD-ROM drive, or the drive refuses the speed.
 pub fn select_speed(fd: impl AsFd, speed: u16) -> io::Result<()> {
     ioctl::value(fd, ValueRequest::CdromSelectSpeed, libc::c_int::from(speed)).map(|_| ())
 }

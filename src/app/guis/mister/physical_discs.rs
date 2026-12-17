@@ -1,5 +1,5 @@
 //! Physical discs on MiSTer (a Degauss feature, done with stock
-//! Main_MiSTer): PHYSICAL DISCS (SYSTEM SETTINGS > STORAGE: OFF by
+//! `Main_MiSTer`): PHYSICAL DISCS (SYSTEM SETTINGS > STORAGE: OFF by
 //! default, ASK, AUTO-LAUNCH), the drives' disc changes, the box offering
 //! LAUNCH and COPY TO LIBRARY, the launch and the copy. The backend is
 //! `app::mister::system::disc`.
@@ -192,6 +192,7 @@ fn with_state<R>(f: impl FnOnce(&mut State) -> R) -> Option<R> {
 }
 
 /// PHYSICAL DISCS now.
+#[must_use]
 pub fn mode() -> Mode {
     Mode::from_setting(&settings::get_string(disc::SETTING))
 }

@@ -2,6 +2,7 @@ use std::io::Read;
 use std::os::unix::fs::FileExt;
 
 use super::drive::tests::{MemoryDisc, data_sector};
+use super::fuse::Contents;
 use super::layout::TrackMode;
 use super::*;
 
@@ -49,7 +50,7 @@ fn names_of_a_disc() {
     assert_eq!(d.default_title(), "Neo Geo CD disc METAL:SLUG");
 
     let d = disc(id(CDI, None, None, None));
-    let short = format!("{:08x}", d.layout.fingerprint() as u32);
+    let short = format!("{:08x}", d.layout.fingerprint() % (1 << 32));
     assert_eq!(d.stem(), format!("CD-i {short}"));
     assert_eq!(d.default_title(), format!("CD-i disc {short}"));
     assert_eq!(d.systems(), ["cdimono1", "cdi"]);
@@ -75,11 +76,11 @@ fn playstation() -> (MemoryDisc, Layout) {
     let record = |name: &[u8], sector: u32, size: u32, dir: bool| {
         let len = (33 + name.len() + 1) & !1;
         let mut r = vec![0u8; len];
-        r[0] = len as u8;
+        r[0] = u8::try_from(len).unwrap();
         r[2..6].copy_from_slice(&sector.to_le_bytes());
         r[10..14].copy_from_slice(&size.to_le_bytes());
         r[25] = if dir { 2 } else { 0 };
-        r[32] = name.len() as u8;
+        r[32] = u8::try_from(name.len()).unwrap();
         r[33..33 + name.len()].copy_from_slice(name);
         r
     };
@@ -87,15 +88,20 @@ fn playstation() -> (MemoryDisc, Layout) {
     let mut root = Vec::new();
     root.extend(record(&[0], 18, 2048, true));
     root.extend(record(&[1], 18, 2048, true));
-    root.extend(record(b"SYSTEM.CNF;1", 19, cnf.len() as u32, false));
+    root.extend(record(
+        b"SYSTEM.CNF;1",
+        19,
+        u32::try_from(cnf.len()).unwrap(),
+        false,
+    ));
     root.extend(record(b"SCUS_944.55;1", 20, 2048, false));
     for (lba, data) in [
-        (16, &pvd[..]),
+        (16u32, &pvd[..]),
         (18, &root[..]),
         (19, &cnf[..]),
         (20, b"PS-X EXE"),
     ] {
-        sectors[lba] = data_sector(lba as u32, 2, data);
+        sectors[lba as usize] = data_sector(lba, 2, data);
     }
     sectors[0] = data_sector(0, 2, b"");
     let mut terminator = [0u8; 2048];
@@ -156,7 +162,6 @@ fn served_files_map_to_the_disc_sectors() {
         cue: cue.clone(),
         files: vec![(4, 0), (5, layout.tracks[1].file_start)],
     };
-    use fuse::Contents;
     let mut out = vec![0u8; 100];
     assert_eq!(files.read(3, 0, &mut out), Ok(100.min(cue.len())));
     assert_eq!(&out[..10], &cue[..10]);
@@ -236,7 +241,7 @@ fn served_inside_a_namespace() {
     let track1 = fs::read(folder.join("SCUS-94455 (Track 1).bin")).unwrap();
     assert_eq!(track1.len(), 250 * RAW_SECTOR);
     let expected: Vec<u8> = sectors[..250].iter().flatten().copied().collect();
-    assert!(track1 == expected);
+    assert_eq!(md5::compute(&track1), md5::compute(&expected));
     let file = fs::File::open(folder.join("SCUS-94455 (Track 2).bin")).unwrap();
     assert_eq!(file.metadata().unwrap().len(), 200 * RAW_SECTOR as u64);
     let mut sector = [0u8; RAW_SECTOR];

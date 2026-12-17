@@ -73,6 +73,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 impl SectorCache {
     /// The cache of the disc `layout` describes, read through `reader`
     /// (capped at [`SERVE_SPEED`]).
+    #[must_use]
     pub fn new(mut reader: Box<dyn SectorReader>, layout: Layout) -> Self {
         reader.set_speed(SERVE_SPEED);
         Self {
@@ -92,10 +93,6 @@ impl SectorCache {
             suspect: AtomicBool::new(false),
             gone: AtomicBool::new(false),
         }
-    }
-
-    pub fn layout(&self) -> &Layout {
-        &self.layout
     }
 
     /// Copies sector `lba` from the cache into `out`, if it is there.
@@ -305,7 +302,6 @@ mod tests {
         assert!(cache.read(1000, &mut s).is_err());
         cache.stop();
         worker.join().unwrap();
-        assert_eq!(cache.layout().leadout, 1000);
     }
 
     #[test]

@@ -279,13 +279,13 @@ fn on_disk_added(failed: bool) {
         log::error!("MiSTer: the block device events failed");
         return;
     }
-    let disk = DISK_ADDED.swap(false, Ordering::AcqRel);
-    let disc = physical_discs::take_event();
+    let disk_added = DISK_ADDED.swap(false, Ordering::AcqRel);
+    let disc_changed = physical_discs::take_event();
     // neither: datagrams were lost, and may have been either
-    if disk || !disc {
+    if disk_added || !disc_changed {
         scan(true);
     }
-    if disc || !disk {
+    if disc_changed || !disk_added {
         physical_discs::on_uevent();
     }
 }

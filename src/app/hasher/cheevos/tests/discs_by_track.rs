@@ -14,7 +14,7 @@ impl Source for Bytes<'_> {
         self.0.len() as u64
     }
     fn read_at(&mut self, offset: u64, buf: &mut [u8]) -> usize {
-        let start = (offset as usize).min(self.0.len());
+        let start = usize::try_from(offset).map_or(self.0.len(), |o| o.min(self.0.len()));
         let n = buf.len().min(self.0.len() - start);
         buf[..n].copy_from_slice(&self.0[start..start + n]);
         n

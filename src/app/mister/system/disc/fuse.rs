@@ -237,12 +237,13 @@ impl Tree {
         self.nodes.get(usize::try_from(ino.checked_sub(2)?).ok()?)
     }
 
-    /// The size of inode `ino`: `Some(None)` for a folder.
-    fn size(&self, ino: u64) -> Option<Option<u64>> {
+    /// The size of inode `ino` (`None` for a folder); `ENOENT` when there
+    /// is no such inode.
+    fn size(&self, ino: u64) -> Result<Option<u64>, i32> {
         if ino == ROOT {
-            return Some(None);
+            return Ok(None);
         }
-        self.node(ino).map(|n| n.size)
+        self.node(ino).map(|n| n.size).ok_or(libc::ENOENT)
     }
 
     fn children(&self, parent: u64) -> impl Iterator<Item = (u64, &Node)> {
@@ -311,19 +312,18 @@ impl<C: Contents> Server<C> {
         let out = &mut reply[size_of::<OutHeader>()..];
         let result = match header.opcode {
             FORGET | BATCH_FORGET | INTERRUPT => return None,
-            INIT => self.init(body, out),
+            INIT => Self::init(body, out),
             LOOKUP => self.lookup(header.nodeid, body, out),
-            GETATTR => match self.tree.size(header.nodeid) {
-                Some(size) => put(
+            GETATTR => self.tree.size(header.nodeid).and_then(|size| {
+                put(
                     out,
                     &AttrOut {
                         attr_valid: VALID_SECONDS,
                         attr: self.attr(header.nodeid, size),
                         ..AttrOut::default()
                     },
-                ),
-                None => Err(libc::ENOENT),
-            },
+                )
+            }),
             OPEN | OPENDIR => self.open(header.opcode, header.nodeid, body, out),
             READ => self.read(header.nodeid, body, out),
             READDIR => self.readdir(header.nodeid, body, out),
@@ -345,7 +345,7 @@ impl<C: Contents> Server<C> {
         };
         let total = size_of::<OutHeader>() + len;
         let out_header = OutHeader {
-            len: total as u32,
+            len: u32::try_from(total).unwrap_or(u32::MAX),
             error,
             unique: header.unique,
         };
@@ -353,7 +353,7 @@ impl<C: Contents> Server<C> {
         Some(total)
     }
 
-    fn init(&self, body: &[u8], out: &mut [u8]) -> Result<usize, i32> {
+    fn init(body: &[u8], out: &mut [u8]) -> Result<usize, i32> {
         let init: InitIn = read_pod(body, 0).ok_or(libc::EINVAL)?;
         if init.major != MAJOR {
             log::error!("FUSE: kernel protocol {}.{}", init.major, init.minor);
@@ -372,7 +372,7 @@ impl<C: Contents> Server<C> {
     }
 
     fn lookup(&self, parent: u64, body: &[u8], out: &mut [u8]) -> Result<usize, i32> {
-        if self.tree.size(parent).ok_or(libc::ENOENT)?.is_some() {
+        if self.tree.size(parent)?.is_some() {
             return Err(libc::ENOTDIR);
         }
         let name = body.split(|&b| b == 0).next().unwrap_or_default();
@@ -395,7 +395,7 @@ impl<C: Contents> Server<C> {
 
     fn open(&self, opcode: u32, ino: u64, body: &[u8], out: &mut [u8]) -> Result<usize, i32> {
         let open: OpenIn = read_pod(body, 0).ok_or(libc::EINVAL)?;
-        let size = self.tree.size(ino).ok_or(libc::ENOENT)?;
+        let size = self.tree.size(ino)?;
         if open.flags & libc::O_ACCMODE as u32 != libc::O_RDONLY as u32 {
             return Err(libc::EROFS);
         }
@@ -415,11 +415,7 @@ impl<C: Contents> Server<C> {
 
     fn read(&self, ino: u64, body: &[u8], out: &mut [u8]) -> Result<usize, i32> {
         let read: ReadIn = read_pod(body, 0).ok_or(libc::EINVAL)?;
-        let size = self
-            .tree
-            .size(ino)
-            .ok_or(libc::ENOENT)?
-            .ok_or(libc::EISDIR)?;
+        let size = self.tree.size(ino)?.ok_or(libc::EISDIR)?;
         if read.offset >= size {
             return Ok(0);
         }
@@ -431,7 +427,7 @@ impl<C: Contents> Server<C> {
 
     fn readdir(&self, ino: u64, body: &[u8], out: &mut [u8]) -> Result<usize, i32> {
         let read: ReadIn = read_pod(body, 0).ok_or(libc::EINVAL)?;
-        if self.tree.size(ino).ok_or(libc::ENOENT)?.is_some() {
+        if self.tree.size(ino)?.is_some() {
             return Err(libc::ENOTDIR);
         }
         let parent = if ino == ROOT {
@@ -446,7 +442,10 @@ impl<C: Contents> Server<C> {
         );
         let limit = (read.size as usize).min(out.len());
         let mut at = 0;
-        for (index, (child, name, size)) in entries.enumerate().skip(read.offset as usize) {
+        for (index, (child, name, size)) in entries
+            .enumerate()
+            .skip(usize::try_from(read.offset).unwrap_or(usize::MAX))
+        {
             let record = size_of::<DirentHeader>() + name.len();
             let padded = record.next_multiple_of(8);
             if at + padded > limit {
@@ -455,7 +454,7 @@ impl<C: Contents> Server<C> {
             let dirent = DirentHeader {
                 ino: child,
                 off: index as u64 + 1,
-                namelen: name.len() as u32,
+                namelen: u32::try_from(name.len()).unwrap_or(u32::MAX),
                 kind: u32::from(if size.is_some() {
                     libc::DT_REG
                 } else {
@@ -526,6 +525,10 @@ pub fn mount(target: &Path) -> io::Result<OwnedFd> {
 }
 
 /// Unmounts `target` (lazily: a file still open keeps it until closed).
+///
+/// # Errors
+///
+/// Nothing is mounted there, or the unmount is refused.
 pub fn unmount(target: &Path) -> io::Result<()> {
     rustix::mount::unmount(target, rustix::mount::UnmountFlags::DETACH).map_err(io::Error::from)
 }
