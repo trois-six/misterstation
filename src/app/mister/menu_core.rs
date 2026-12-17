@@ -102,6 +102,9 @@ pub struct MenuCore {
     pending: Option<FileId>,
     /// The file whose load failed: not loaded again while unchanged.
     failed: Option<FileId>,
+    /// The official menu was loaded once because this core ran while the
+    /// CRT output was on: not again in this process.
+    crt_switched: bool,
 }
 
 impl MenuCore {
@@ -114,13 +117,19 @@ impl MenuCore {
             restart_timeout: RESTART_TIMEOUT,
             pending: None,
             failed: None,
+            crt_switched: false,
         }
     }
 
     /// After [`super::compositor::probe`] on the menu core (`detected`:
     /// MiSTerStation's core runs): loads the core when it does not run
     /// (see the module docs). `writer` sends `load_core`.
-    pub fn after_probe(&mut self, detected: bool, writer: &CommandWriter) -> Next {
+    ///
+    /// `crt`: Main's console is on the analog output
+    /// ([`super::crt::detect`]), which only the official menu core shows
+    /// (CRT OUTPUT, phase 1): the core is not loaded, and when it runs the
+    /// official menu is loaded instead (once per process).
+    pub fn after_probe(&mut self, detected: bool, crt: bool, writer: &CommandWriter) -> Next {
         let Some(path) = self.path.as_deref() else {
             return Next::Continue;
         };
@@ -137,6 +146,17 @@ impl MenuCore {
                 self.failed = Some(id);
             }
             return Next::Continue;
+        }
+        if crt {
+            if !detected || std::mem::replace(&mut self.crt_switched, true) {
+                log::debug!("MiSTer: CRT output, MiSTerStation's menu core not loaded");
+                return Next::Continue;
+            }
+            log::info!("MiSTer: CRT output on: loading the official menu core");
+            if let Err(e) = reload_official_menu(&self.corename, writer, self.restart_timeout) {
+                log::error!("MiSTer: {e}");
+            }
+            return Next::Reacquire;
         }
         if detected || !super::framebuffer::is_mister() {
             return Next::Continue;
@@ -214,33 +234,56 @@ impl MenuCore {
 /// After a load started another core: `load_core menu.rbf` (Main's own
 /// name for the official menu), once the new Main reads its FIFO.
 fn load_official_menu(watcher: &CoreNameWatcher, writer: &CommandWriter, timeout: Duration) {
+    if let Err(e) = official_menu(watcher, writer, timeout) {
+        log::error!("MiSTer: {e}");
+    }
+}
+
+/// `load_core menu.rbf`, then the wait until Main restarted with the menu
+/// core: Main reads `MiSTer.ini` again (CRT OUTPUT's change), and the
+/// official menu runs.
+///
+/// # Errors
+///
+/// Main's FIFO or `CORENAME` could not be used, or the menu did not come
+/// back within `timeout`.
+pub fn reload_official_menu(
+    corename: &Path,
+    writer: &CommandWriter,
+    timeout: Duration,
+) -> Result<(), String> {
+    let watcher = CoreNameWatcher::new(corename)
+        .and_then(|w| w.reset().map(|()| w))
+        .map_err(|e| format!("the official menu not loaded: {e}"))?;
+    official_menu(&watcher, writer, timeout)
+}
+
+fn official_menu(
+    watcher: &CoreNameWatcher,
+    writer: &CommandWriter,
+    timeout: Duration,
+) -> Result<(), String> {
     let start = Instant::now();
     let sent = loop {
         match writer.send_unconfirmed(&Command::LoadCore(PathBuf::from("menu.rbf"))) {
             Ok(s) => break s,
             // the new Main has not opened its FIFO yet
             Err(MisterError::NoReader) if start.elapsed() < FIFO_TIMEOUT => {
-                thread::sleep(FIFO_STEP)
+                thread::sleep(FIFO_STEP);
             }
-            Err(e) => {
-                log::error!("MiSTer: cannot load the official menu: {e}");
-                return;
-            }
+            Err(e) => return Err(format!("cannot load the official menu: {e}")),
         }
     };
     // Main writes CORENAME twice as it starts (`SetUARTMode(0)`, then the
     // core's mode): the other core's second write may come first
     for _ in 0..3 {
         match launcher::wait_restart(watcher, &sent, timeout) {
-            Ok(WaitResult::Ready(core)) if core == paths::MENU_CORE_NAME => return,
+            Ok(WaitResult::Ready(core)) if core == paths::MENU_CORE_NAME => return Ok(()),
             Ok(WaitResult::Ready(_)) => {}
-            other => {
-                log::error!("MiSTer: the official menu did not come back: {other:?}");
-                return;
-            }
+            other => return Err(format!("the official menu did not come back: {other:?}")),
         }
     }
-    log::error!("MiSTer: the official menu did not come back");
+    Err("the official menu did not come back".to_owned())
 }
 
 #[cfg(test)]

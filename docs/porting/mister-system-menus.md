@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, MiSTer scripts, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, scripts, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T14:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T16:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -19,6 +19,7 @@ sources:
   - { id: main-cfg, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/cfg.cpp", title: "Main_MiSTer cfg.cpp (cfg_parse, ini_parse, cfg_get_name, cfg_error)" }
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue" }
+  - { id: crt, resource: /porting/mister-crt.md, title: "Porting notes: MiSTer display rows and CRT output (phase 1)" }
   - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
   - { id: app-guis-menu, resource: /porting/app-guis-menu.md, title: "Main menu and settings menus porting notes" }
   - { id: b-menu, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (openNetworkSettings, openWifiNetworks, getCountryCodes)" }
@@ -370,7 +371,7 @@ read, the directory listings say what exists.
 | `mister_security` | SYSTEM SETTINGS > SECURITY | `security::open` |
 | `mister_storage` | SYSTEM SETTINGS > STORAGE (NETWORK SHARES inside) | `storage::open` |
 | `mister_video_audio` | SYSTEM SETTINGS > VIDEO & AUDIO | `ini_settings::open` |
-| `mister_display` | SYSTEM SETTINGS > DISPLAY (SCREEN ROTATION, SCREEN OFFSET X/Y) | `display::open` |
+| `mister_display` | SYSTEM SETTINGS > DISPLAY (SCREEN ROTATION, SCREEN OFFSET X/Y, CRT OUTPUT) | `display::open` |
 | `mister_date_time` | SYSTEM SETTINGS > DATE & TIME (MAC ADDRESS inside) | `date_time::open` |
 | `mister_updates` | SYSTEM SETTINGS > UPDATES | `updates::open` |
 | `mister_scripts` | SYSTEM SETTINGS > SCRIPTS | `scripts::open` |
@@ -554,8 +555,15 @@ warning by itself.
 * Deviation from Batocera: no AUTO (Batocera's display default, here 0
   degrees); applied at the menu's close instead of after a reboot.
   SCREEN OFFSET is a MiSTer addition.
-* Cost: nothing to open it (no I/O); a change takes the screen again once
-  (an F9 round trip at most, the display recreated).
+* CRT OUTPUT (OFF, 15 KHZ, 31 KHZ): MiSTerStation on the analog output
+  with stock Main and the official menu core (phase 1): `[Menu]` options
+  of `MiSTer.ini` written with their rollback, then Main reloads its menu
+  core; the screen state is loaded on the background worker when the
+  menu opens. See the [display and CRT notes](mister-crt.md)[^crt].
+* Cost: opening reads and parses `MiSTer.ini` (about 20 KB) on the
+  background worker; a rotation or offset change takes the screen again
+  once (an F9 round trip at most, the display recreated); a CRT OUTPUT
+  change writes the INI and restarts Main's menu core.
 
 ## DATE & TIME and MAC ADDRESS (`date_time.rs`)
 
@@ -1216,3 +1224,4 @@ the waker posting one pump per burst.
 [^main-scripts]: Main_MiSTer menu.cpp at ac2e102 (MENU_SYSTEM_SUB_SCRIPTS, MENU_SCRIPTS_PRE, MENU_SCRIPTS_FB, MENU_SCRIPTS_FB2), file_io.cpp (ScanDirectory, DirentComp, get_display_name, FileSaveConfig), video.cpp (video_chvt, video_fb_enable, video_cmd), input.cpp (pad keys while the framebuffer is shown)
 [^degauss]: Degauss README, Running MiSTer scripts (PolyForm Noncommercial: behaviour only)
 [^linux-vt]: Linux vt_ioctl.c (change_console ignores switches in KD_GRAPHICS) and vt.c (redraw_screen notifies tty0/active)
+[^crt]: Porting notes: MiSTer display rows and CRT output (phase 1)

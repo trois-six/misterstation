@@ -415,7 +415,7 @@ pub fn mister_video_audio() -> Option<MenuAction> {
     None
 }
 
-/// SYSTEM SETTINGS > DISPLAY (screen rotation and offsets).
+/// SYSTEM SETTINGS > DISPLAY (screen rotation and offsets, CRT output).
 #[must_use]
 pub fn mister_display() -> Option<MenuAction> {
     #[cfg(any(feature = "mister-system", test))]

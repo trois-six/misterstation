@@ -2471,6 +2471,16 @@ pub(crate) fn run_console_session<R>(session: impl FnOnce() -> R) -> R {
     with_ui_released(Release::Console, session)
 }
 
+/// MiSTer's CRT OUTPUT (SYSTEM SETTINGS > DISPLAY): `session` (Main
+/// reloading its menu core to read `MiSTer.ini` again) runs with the
+/// screen, sound and input released as for a core; then the screen is
+/// taken again as after a core (Main's new console mode, MiSTerStation's
+/// menu core loaded or not), and the rest follows [`run_external_window`].
+#[cfg_attr(not(feature = "mister-system"), allow(dead_code))]
+pub(crate) fn run_core_session<R>(session: impl FnOnce() -> R) -> R {
+    with_ui_released(Release::Core, session)
+}
+
 /// How [`with_ui_released`] frees the screen.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Release {
@@ -2481,6 +2491,9 @@ enum Release {
     /// (`LaunchPlatform::release_console`), the screen taken again after
     /// it as after a core.
     Console,
+    /// A core load (`LaunchPlatform::release(.., true)`), the screen taken
+    /// again after it.
+    Core,
 }
 
 /// Runs `run` with the screen, sound and input released, then takes them
@@ -2493,11 +2506,12 @@ fn with_ui_released<R>(release: Release, run: impl FnOnce() -> R) -> R {
     let events = match release {
         Release::Command => launch_platform::release(events, false),
         Release::Console => launch_platform::release_console(events),
+        Release::Core => launch_platform::release(events, true),
     };
 
     let result = run();
 
-    let events = launch_platform::reacquire(events, release == Release::Console);
+    let events = launch_platform::reacquire(events, release != Release::Command);
     // FileSystemCache::reset
     file_system_util::reset_exists_cache();
     file_system_util::reset_directory_cache();

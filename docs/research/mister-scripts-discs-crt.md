@@ -14,6 +14,7 @@ sources:
   - { id: physdisc, resource: "https://github.com/Anime0t4ku/Main_MiSTer_Physical_Disc/tree/ad2da72", title: "Main_MiSTer_Physical_Disc at ad2da72 (README.md, support/physical_disc/physical_disc.cpp), a Main fork" }
   - { id: ms, resource: "https://github.com/trois-six/misterstation/tree/ad1190cc", title: "MiSTerStation at ad1190cc (src/app/mister/, src/core/sys/, src/app/hasher/cheevos/disc.rs, docs/MISTER.md, docs/porting/mister-fpga.md)" }
   - { id: menus, resource: /porting/mister-system-menus.md, title: "Porting notes: MiSTer system menus (SCRIPTS, DISPLAY)" }
+  - { id: crt, resource: /porting/mister-crt.md, title: "Porting notes: MiSTer display rows and CRT output" }
   - { id: board, resource: "ssh mister (DE10-Nano, Linux 6.18.38, read-only, 2026-12-14)", title: "The owner's DE10-Nano: kernel configuration, /media/fat/Scripts, block event polling" }
 ---
 
@@ -24,9 +25,9 @@ sources:
 * **Scripts**: done (SYSTEM SETTINGS > SCRIPTS), see the
   [system menus' notes](../porting/mister-system-menus.md), "SCRIPTS"[^menus].
 * **CRT rows**: done (SYSTEM SETTINGS > DISPLAY: SCREEN ROTATION and
-  SCREEN OFFSET X/Y), see the [system menus' notes](../porting/mister-system-menus.md),
-  "DISPLAY"[^menus]. **CRT phase 1** (CRT OUTPUT with the official menu
-  core): next.
+  SCREEN OFFSET X/Y), and **CRT phase 1**: done (CRT OUTPUT with the
+  official menu core, checked on the DE10-Nano without a CRT), see the
+  [display and CRT notes](../porting/mister-crt.md)[^crt].
 * **Physical discs** and **CRT phase 2** (the analog reader in
   MiSTerStation's menu core): to come.
 
@@ -560,4 +561,5 @@ Answered on 2026-12-14 to 2026-12-17: see "Status" at the top.
 [^physdisc]: Main_MiSTer_Physical_Disc at ad2da72 (README.md, support/physical_disc/physical_disc.cpp), a Main fork
 [^ms]: MiSTerStation at ad1190cc
 [^menus]: Porting notes: MiSTer system menus (SCRIPTS, DISPLAY)
+[^crt]: Porting notes: MiSTer display rows and CRT output
 [^board]: The owner's DE10-Nano, read-only, 2026-12-14

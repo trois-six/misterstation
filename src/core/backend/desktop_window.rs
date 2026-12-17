@@ -386,6 +386,7 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
         screen_offset_x: geometry.screen_offset_x,
         screen_offset_y: geometry.screen_offset_y,
         screen_rotate: geometry.screen_rotate,
+        line_pairs: false,
     };
     let blitter = Blitter::new(PixelFormat::XRGB8888, w as usize * 4, placement)?;
     let shared = Rc::new(RefCell::new(Shared {

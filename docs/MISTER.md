@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T14:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T16:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -26,6 +26,7 @@ sources:
   - { id: zaparoo-mgl, resource: "https://github.com/ZaparooProject/zaparoo-core/blob/main/mister/mgl/mgl.go", title: "Zaparoo MGL generator" }
   - { id: mrext-systems, resource: "https://github.com/wizzomafizzo/mrext/blob/main/pkg/games/systems.go", title: "mrext system table" }
   - { id: fpga-notes, resource: porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes" }
+  - { id: crt-notes, resource: porting/mister-crt.md, title: "MiSTer display rows and CRT output porting notes" }
 ---
 
 # MiSTerStation on MiSTer FPGA
@@ -58,7 +59,7 @@ checks `MiSTer.ini` but never edits it. `--autostart` adds
 | Option | Value | Why |
 |---|---|---|
 | `fb_terminal` | `1` (the default[^main-cfg]) | F9 only shows the Linux framebuffer when it is set[^main-menu]. |
-| `vga_scaler` | `1` with the analog VGA output | Otherwise Main shows an "If you see this, then you need to modify MiSTer.ini" OSD on VGA (`vga_nag`)[^main-menu]. |
+| `vga_scaler` | `1` with the analog VGA output to a monitor | Otherwise Main shows an "If you see this, then you need to modify MiSTer.ini" OSD on VGA (`vga_nag`)[^main-menu]. For a CRT, use CRT OUTPUT instead ([below](#the-analog-output-crt-output)). |
 | `fb_size` | `0` (auto) | Sets the console size MiSTerStation divides from. `fb_cmd1` picks the real size anyway. |
 | `log_file_entry` | optional | Main then also writes `/tmp/OSD_VISIBLE`, `/tmp/FULLPATH`, `/tmp/STARTPATH`[^main-user-io]. |
 | `bootcore` | unset | Otherwise a core loads at boot before the UI shows. |
@@ -192,6 +193,41 @@ applied when the menu closes: MiSTerStation takes the screen again with
 them. A quarter turn gives a portrait screen (a monitor turned for
 vertical games); the menus then close and the views are rebuilt for the
 new size. The command-line options still win at startup.
+
+## The analog output (CRT OUTPUT)
+
+SYSTEM SETTINGS > DISPLAY > CRT OUTPUT shows MiSTerStation on a CRT
+connected to the analog output, with stock Main and the official menu
+core (phase 1; details in the [display and CRT notes](porting/mister-crt.md)[^crt-notes]):
+
+| Choice | What the CRT gets | `MiSTer.ini` `[Menu]` |
+|---|---|---|
+| OFF (default) | Main's usual analog output | as it was before |
+| 15 KHZ | 240p (288p with `menu_pal`), 15.7 kHz | `fb_terminal=2`, `vga_scaler=0`, `direct_video=0`, `forced_scandoubler=0` |
+| 31 KHZ | 480p (576p), 31 kHz | the same with `forced_scandoubler=1` |
+
+* Choosing 15 KHZ or 31 KHZ asks first, writes those four options in the
+  menu core's own section (the games keep the user's `[MiSTer]` options;
+  the previous file goes to `MiSTer.ini.bak`), then Main restarts its
+  menu core to read them. MiSTerStation comes back laid out at 640x480,
+  each pair of rows averaged into Main's 640x240 console at 15 kHz, or
+  drawn 1:1 at 31 kHz.
+* OFF puts the four options back as they were (the original file byte
+  for byte when nothing else changed in it; what MiSTerStation recorded
+  is in `misterstation/crt-output.txt` and `crt-output.ini` on the SD
+  card until then), and Main restarts its menu core again.
+* While it is on, MiSTerStation does not load its own menu core
+  (`misterstation-menu.rbf`, below): only the official one shows the
+  console on the analog output for now. So videos and backgrounds are
+  drawn by the CPU, as without the core.
+* With HDMI connected too, the TV shows the same picture scaled by Main:
+  at 15 kHz it looks squashed (1920x720 on 1080p). Scrolling can tear on
+  the CRT (its timing is not the HDMI one MiSTerStation waits for).
+  480i, a tear-free CRT picture and HDMI at its own aspect come with
+  MiSTerStation's menu core later (phase 2).
+* Setting the options by hand in `MiSTer.ini` works the same:
+  MiSTerStation recognizes Main's CRT console at each start and return
+  from a game.
 
 ## MiSTerStation's menu core (FPGA compositor)
 
@@ -685,6 +721,7 @@ ssh -t root@mister python3 /media/fat/misterstation/mister-ssh-keyboard.py
   the MGL), and `/tmp/misterstation` empty once the menu core is back.
 
 [^fpga-notes]: MiSTer FPGA compositor porting notes
+[^crt-notes]: MiSTer display rows and CRT output porting notes
 [^main-input]: Main_MiSTer input.cpp
 [^main-video]: Main_MiSTer video.cpp
 [^main-menu]: Main_MiSTer menu.cpp

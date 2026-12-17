@@ -5041,10 +5041,45 @@ msgid ""
 "{}"
 msgstr ""
 
+msgid "15 KHZ"
+msgstr ""
+
+msgid "31 KHZ"
+msgstr ""
+
 msgid "SCREEN OFFSET X"
 msgstr ""
 
 msgid "SCREEN OFFSET Y"
+msgstr ""
+
+msgid "CRT OUTPUT"
+msgstr ""
+
+msgid "THE ANALOG OUTPUT, WITH MISTER'S OFFICIAL MENU CORE"
+msgstr ""
+
+msgid ""
+"MISTER.INI'S [MENU] SECTION IS PUT BACK AS IT WAS AND THE MENU CORE RESTARTS.\n"
+"CONTINUE?"
+msgstr ""
+
+msgid ""
+"MISTERSTATION WILL BE SHOWN ON THE ANALOG OUTPUT AT {} WITH MISTER'S OFFICIAL MENU CORE: MISTER.INI'S [MENU] SECTION IS CHANGED AND THE MENU CORE RESTARTS. WITH HDMI CONNECTED TOO, ITS PICTURE IS SQUASHED, AND MISTERSTATION'S OWN MENU CORE IS NOT USED.\n"
+"CONTINUE?"
+msgstr ""
+
+msgid "CHANGING THE CRT OUTPUT..."
+msgstr ""
+
+msgid ""
+"THE MENU CORE DID NOT RESTART:\n"
+"{}"
+msgstr ""
+
+msgid ""
+"COULD NOT CHANGE THE CRT OUTPUT:\n"
+"{}"
 msgstr ""
 
 msgid "{} FREE OF {}"

@@ -2,6 +2,8 @@
 
 ## 2026-12-17
 
+* **Creation**: [MiSTer display rows and CRT output](porting/mister-crt.md): CRT OUTPUT phase 1 in SYSTEM SETTINGS > DISPLAY (`[Menu]` options of `MiSTer.ini` with their rollback to the original bytes, the official menu core kept while it is on, Main's console size kept, 640x480 paired into the 640x240 console at 15 kHz), the display rows, the costs, the limits and the board checks of 2026-12-17.
+* **Update**: [MiSTer integration](MISTER.md): "The analog output (CRT OUTPUT)"; the `vga_scaler` row points to it for a CRT. [System menus](porting/mister-system-menus.md): CRT OUTPUT in DISPLAY. [Scripts, discs and CRT study](research/mister-scripts-discs-crt.md): status (CRT phase 1 done).
 * **Creation**: [scripts, physical discs and analog CRT output without a Main fork](research/mister-scripts-discs-crt.md): the feasibility study of 2026-12-14 brought into the repository, with a status (scripts and the CRT rows done, CRT phase 1 next, physical discs and CRT phase 2 to come) and the owner's answers to its open questions.
 * **Update**: [MiSTer system menus](porting/mister-system-menus.md): SYSTEM SETTINGS > DISPLAY with SCREEN ROTATION and SCREEN OFFSET X/Y (kept in `SavedScreen*`, applied when the menu closes, a quarter turn giving a portrait screen, the views rebuilt after a size change). [MiSTer integration](MISTER.md): "Screen rotation and offsets". [Follow-ups](porting/follow-ups.md): Y22 closed. [Batocera feature inventory](research/batocera/features.md): Y22 ported on MiSTer.
 * **Update**: `porting/app-scrapers.md` lists the ScreenScraper unlisted-regions fix under "ES bugs fixed".
