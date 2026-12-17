@@ -313,3 +313,19 @@ fn messages_of_a_failed_copy() {
     );
     assert_eq!(error_text(&RipError::Cancelled), "COPY CANCELLED");
 }
+
+#[test]
+fn a_scan_ending_after_off_is_forgotten() {
+    let _env = Env::new();
+    let fake = start_fake(Mode::Ask, Fake::default(), vec![]);
+    pump_until(|| idle() && fake.calls().len() == 1);
+    set_mode(Mode::Off);
+    on_probe(game(PLAYSTATION, "SLUS-00594", 100));
+    assert_eq!(with_state(|s| s.offered), Some(None));
+    // on again with the same disc in the drive: offered
+    *fake.probes.lock().unwrap() = vec![game(PLAYSTATION, "SLUS-00594", 100)].into();
+    set_mode(Mode::Ask);
+    pump_until(|| top_message().is_some());
+    press_button("CANCEL");
+    stop();
+}

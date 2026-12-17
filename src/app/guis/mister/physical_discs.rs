@@ -337,16 +337,18 @@ fn probe_drives(backend: &dyn Backend) -> Probe {
 
 /// A scan's result, on the UI thread.
 fn on_probe(probe: Probe) {
+    let enabled = ENABLED.load(Ordering::Acquire);
     let Some((rescan, new)) = with_state(|s| {
         s.scanning = false;
-        let fingerprint = probe.fingerprint();
+        // turned off meanwhile: nothing offered, nothing remembered
+        let fingerprint = probe.fingerprint().filter(|_| enabled);
         let new = fingerprint.is_some() && s.offered != fingerprint;
         s.offered = fingerprint;
-        (std::mem::take(&mut s.rescan), new)
+        (std::mem::take(&mut s.rescan) && enabled, new)
     }) else {
         return;
     };
-    if new && ENABLED.load(Ordering::Acquire) {
+    if new {
         match probe {
             Probe::Disc(d) => offer(*d),
             Probe::Unknown(_) => log::info!("Physical disc: not a game disc MiSTer plays"),
