@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Porting notes: MiSTer display rows and CRT output (phase 1)"
-description: How MiSTerStation's SYSTEM SETTINGS > DISPLAY turns and moves its screen on MiSTer (SCREEN ROTATION, SCREEN OFFSET X/Y) and shows it on an analog CRT through stock Main_MiSTer and the official menu core (CRT OUTPUT, phase 1), with the INI writes and their rollback, the detection, the 640x480 layout paired into 640x240, the costs, the limits and what was checked on the DE10-Nano.
+description: How MiSTerStation's SYSTEM SETTINGS > DISPLAY turns and moves its screen on MiSTer (SCREEN ROTATION, AUTO from Main's osd_rotate by default, previewed; SCREEN OFFSET X/Y) and shows it on an analog CRT through stock Main_MiSTer and the official menu core (CRT OUTPUT, phase 1), with the INI writes and their rollback, the detection, the 640x480 layout paired into 640x240, the costs, the limits and what was checked on the DE10-Nano.
 tags: [porting, mister, display, rotation, crt, analog, 15khz, 240p, mister-ini, menu-core]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T22:00:00Z }
 sources:
   - { id: study, resource: /research/mister-scripts-discs-crt.md, title: "MiSTer scripts, physical discs and analog CRT output without a Main fork" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/video.cpp", title: "Main_MiSTer video.cpp at ac2e102 (video_fb_config: con_crt, fb_write_module_params, video_cmd)" }
@@ -13,6 +13,9 @@ sources:
   - { id: batocera, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp", title: "Batocera GuiMenu.cpp (SCREEN ROTATION, display.rotate)" }
   - { id: es-renderer, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp", title: "EmulationStation Renderer::createWindow (ScreenRotate, ScreenOffsetX/Y)" }
   - { id: menus, resource: /porting/mister-system-menus.md, title: "Porting notes: MiSTer system menus" }
+  - { id: main-osd, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/osd.cpp", title: "Main_MiSTer osd.cpp at ac2e102 (OsdGetRotation, osd_enable)" }
+  - { id: main-ini, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/ac2e102990fd4e3df83809565873db2d25037ecf/MiSTer.ini", title: "Main_MiSTer MiSTer.ini at ac2e102 (osd_rotate)" }
+  - { id: degauss, resource: /porting/degauss-small-features.md, title: "Porting notes: Degauss's small features" }
 ---
 
 # Scope
@@ -40,7 +43,7 @@ worker under the busy popup); see the [system menus' notes](mister-system-menus.
 
 | Row | Values | Stored in |
 |---|---|---|
-| SCREEN ROTATION | 0, 90, 180, 270 DEGREES (Batocera's labels) | `ScreenRotate`, kept in `SavedScreenRotate` |
+| SCREEN ROTATION | AUTO (default), 0, 90, 180, 270 DEGREES (Batocera's labels) | `ScreenRotate`, kept in `SavedScreenRotate` (absent: AUTO) |
 | SCREEN OFFSET X | -100 to 100 px | `ScreenOffsetX`, kept in `SavedScreenOffsetX` |
 | SCREEN OFFSET Y | -100 to 100 px | `ScreenOffsetY`, kept in `SavedScreenOffsetY` |
 | CRT OUTPUT | OFF, 15 KHZ, 31 KHZ | `MiSTer.ini` `[Menu]` (below) |
@@ -51,8 +54,39 @@ worker under the busy popup); see the [system menus' notes](mister-system-menus.
   (`--screenrotate`, `--screenoffset`) and never saves them[^es-renderer].
   The rows keep their values under added keys, as the VSYNC row keeps
   `SavedVSync`: `apply_saved_screen` applies them at startup unless the
-  option was given. Left at 0 they are not written, so
-  `es_settings.cfg` stays ES's.
+  option was given. Left at their defaults (AUTO, 0) they are not
+  written, so `es_settings.cfg` stays ES's.
+* AUTO (the owner's decision of 2026-12-17, the default) is
+  `SavedScreenRotate` absent (its default, `-1`,
+  `settings::SCREEN_ROTATE_AUTO`); an explicit 0, 90, 180 or 270 is
+  written as `0` to `3`, so values saved before AUTO existed (1 to 3)
+  keep working. An explicit 0 saved before was not written (it was the
+  default then): it reads as AUTO now, which is 0 unless `MiSTer.ini`
+  sets `osd_rotate`. `--screenrotate` still wins (AUTO off for the run).
+* AUTO follows Main_MiSTer's `osd_rotate` in the INI Main reads (the
+  menu core's sections, Main's section rules: `ParseContext::menu`):
+  Main's `OsdGetRotation` gives the menu `osd_rotate`, except `3` (the
+  arcade game's direction), which is 0 on HDMI and for a core that is
+  not an arcade one[^main-osd]. Main's `1` is "rotate right (+90°)"[^main-ini],
+  for a monitor turned clockwise: Main draws its menu a quarter turn
+  counterclockwise in the framebuffer (the FPGA OSD gets `3`, the menu
+  background's logo is turned `imlib_image_orientate(3)`, 270 degrees
+  clockwise, and laid out in the framebuffer's bottom-left corner, the
+  turned screen's top-left). ES's `ScreenRotate` 1 turns the screen
+  clockwise (its top-left corner lands in the top-right one)[^es-renderer].
+  So `1` is ES's 3 (270 DEGREES) and `2` ("rotate left") ES's 1 (90
+  DEGREES); `0`, `3` and no value are 0 (`es_main::auto_screen_rotate`).
+  Outside MiSTer (no screen owner, no INI) AUTO is 0.
+* AUTO is resolved when the display opens (`PlatformState::open`, with
+  the screen owner's `osd_rotate`), at startup and after each
+  acquisition, so an INI changed meanwhile (an alternative INI selected
+  in Main's OSD, `osd_rotate` edited) is followed; a new value is applied
+  as a DISPLAY row's change is (a folder's rotation in effect dropped,
+  the views rebuilt for a new size). The INI is the one the acquisition
+  reads anyway (`framebuffer::MainIni`, shared with the CRT console's
+  check and direct video: read at most once per acquisition); when the
+  acquisition did not need it (a direct-video or one-page setup), AUTO
+  reads it once.
 * Applied when the menu closes (one save function after the rows): the
   live settings and the saved keys set, then
   `es_main::request_screen_placement` and `framebuffer::request_reclaim`:
@@ -60,6 +94,15 @@ worker under the busy popup); see the [system menus' notes](mister-system-menus.
   `PlatformState::open` puts the new rotation and offsets in the display
   configuration. That is the study's "applied when the screen is next
   taken" (the display is recreated at each acquisition), done at once.
+* A new SCREEN ROTATION is previewed like Degauss's folder rotation (the
+  owner's decision of 2026-12-17; see the [Degauss notes](degauss-small-features.md)[^degauss]):
+  `SavedScreenRotate` is written only when KEEP is chosen on the question
+  shown once the screen turned; REVERT, back or 15 seconds ask for the
+  previous rotation again (offsets kept). A choice that does not turn
+  the screen (AUTO resolving to the rotation shown) is saved at once.
+  A turned screen can be unreadable on the monitor at hand: doing nothing
+  brings the previous one back. The offsets are saved at once (a wrong
+  offset leaves the screen readable).
 * A quarter turn turns the screen's size (`VideoConfig::turn_screen_size`,
   read by `fbdev::geometry_for` when `ScreenWidth/Height` are not set):
   a portrait screen in the landscape window, as Batocera's display
@@ -73,8 +116,8 @@ worker under the busy popup); see the [system menus' notes](mister-system-menus.
   a change. A folder's own rotation (Degauss's folder option) keeps its
   own rebuild, the folder kept open; the new global rotation becomes its
   base.
-* Outside MiSTer mode nothing changes: the rows exist only there, and the
-  saved keys stay 0.
+* Outside MiSTer mode nothing changes: the rows exist only there, the
+  saved keys keep their defaults, and AUTO is 0.
 
 ## CRT OUTPUT
 
@@ -171,6 +214,12 @@ the `[Menu]` section without case against the core name `MENU`[^main-cfg].
   framebuffer pixel instead of one copy (estimated about 1.5x the copy of
   the same dirty rows; 640x480 is 59 % of the default 960x540, so a full
   frame costs about as much as today's); one more 2.5 KB row buffer.
+* SCREEN ROTATION's AUTO (the default): no read of its own where the
+  acquisition reads the INI (MiSTerStation's menu core with two pages,
+  or a CRT console size); otherwise one INI read and parse (about 20 KB)
+  per acquisition. Nothing per frame. The preview: one cell read per main
+  loop step while none is pending; a question updated once a second for
+  at most 15 seconds.
 * DISPLAY screen: nothing until opened; then one INI read on the
   background worker. A rotation or offset change takes the screen again
   once; a CRT OUTPUT change writes the INI and its backup (two atomic
@@ -182,9 +231,9 @@ the `[Menu]` section without case against the core name `MENU`[^main-cfg].
 * From ES: none in ES's own behaviour. The saved keys and the turned
   screen size apply only to the MiSTer rows; `--screenrotate` and
   `--screenoffset` still win at startup and keep ES's quirk.
-* From Batocera: SCREEN ROTATION has no AUTO (Batocera's AUTO is the
-  display's default, here 0 degrees), and applies when the menu closes
-  instead of after a reboot. SCREEN OFFSET and CRT OUTPUT are MiSTer
+* From Batocera: SCREEN ROTATION's AUTO follows Main's `osd_rotate`
+  (Batocera's is the display's own default), and a change applies when
+  the menu closes, previewed, instead of after a reboot. SCREEN OFFSET and CRT OUTPUT are MiSTer
   additions (Degauss has a screen position and native CRT output, with
   its own Main).
 
@@ -198,14 +247,25 @@ the `[Menu]` section without case against the core name `MENU`[^main-cfg].
   INI created from the example and removed; OFF without a record; a
   record for another INI rolled back first; the record's text.
 * `mister::crt::tests`: the console sizes, the INI check, the line pairs.
+* `framebuffer::tests::main_s_ini_read_once_per_acquisition`: direct
+  video and `osd_rotate` from one read, the menu's own section winning,
+  an unreadable INI.
+* `es_main::tests`: `auto_rotation_of_main_s_osd_rotate` (the mapping),
+  `auto_rotation_follows_the_screen_owner` (each opening, a folder's
+  rotation kept while `osd_rotate` does not change, the row's AUTO, the
+  preview's question once turned or kept at once),
+  `screen_menu_values_apply_unless_given_on_the_command_line` (AUTO by
+  default, an explicit 0 kept, the command line winning).
 * `menu_core::tests`: with a CRT console the core is not loaded, the
   official menu replaces it once, the core loads again once the output
   is OFF; `reload_official_menu` waits for the restart and gives up.
 * `fbdev` tests: the paired rows (averages, a dirty row, the rotation, an
   offset with black rows) and the rounding of the average; the portrait
   screen size.
-* `display::tests`: the rows and values, a rotation saved and applied at
-  the close (and nothing for an unchanged close), CRT OUTPUT asked,
+* `display::tests`: the rows and values (AUTO), a rotation applied at the
+  close and saved when kept, AUTO reverted to the previous rotation
+  unsaved, an offset saved at once (and nothing for an unchanged close),
+  CRT OUTPUT asked,
   written and the menu core restarted (ON and OFF), a failure reported,
   an unreadable INI.
 
@@ -253,3 +313,6 @@ adapters, tearing) is still to check with a CRT on the analog output.
 [^batocera]: Batocera GuiMenu.cpp (SCREEN ROTATION, display.rotate)
 [^es-renderer]: EmulationStation Renderer::createWindow (ScreenRotate, ScreenOffsetX/Y)
 [^menus]: Porting notes: MiSTer system menus
+[^main-osd]: Main_MiSTer osd.cpp at ac2e102 (OsdGetRotation, osd_enable)
+[^main-ini]: Main_MiSTer MiSTer.ini at ac2e102 (osd_rotate)
+[^degauss]: Porting notes: Degauss's small features

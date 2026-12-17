@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T22:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -185,14 +185,26 @@ everything.
 
 ## Screen rotation and offsets
 
-SYSTEM SETTINGS > DISPLAY has SCREEN ROTATION (0, 90, 180 or 270
-degrees clockwise) and SCREEN OFFSET X / Y (-100 to 100 pixels). They are
-ES's `--screenrotate` and `--screenoffset`, kept across restarts in
+SYSTEM SETTINGS > DISPLAY has SCREEN ROTATION (AUTO, then 0, 90, 180 or
+270 degrees clockwise) and SCREEN OFFSET X / Y (-100 to 100 pixels). They
+are ES's `--screenrotate` and `--screenoffset`, kept across restarts in
 `es_settings.cfg` (`SavedScreenRotate`, `SavedScreenOffsetX/Y`), and
 applied when the menu closes: MiSTerStation takes the screen again with
 them. A quarter turn gives a portrait screen (a monitor turned for
 vertical games); the menus then close and the views are rebuilt for the
 new size. The command-line options still win at startup.
+
+* AUTO, the default, turns the screen as Main_MiSTer turns its own menu:
+  `osd_rotate=1` in `MiSTer.ini` (rotate right, a monitor turned
+  clockwise) gives 270 degrees, `osd_rotate=2` (rotate left) 90 degrees,
+  anything else 0. It is read again each time MiSTerStation takes the
+  screen (at start, after a game), so a change of `osd_rotate` or of the
+  INI selected in Main's menu is followed.
+* A new rotation is tried first: once the screen has turned,
+  MiSTerStation asks whether to keep it. KEEP saves it; REVERT, back, or
+  15 seconds without an answer bring the previous rotation back (an
+  unreadable screen fixes itself). Folders keep their own rotation
+  (GAMELIST OPTIONS > FOLDER SCREEN ROTATION), tried the same way.
 
 ## The analog output (CRT OUTPUT)
 

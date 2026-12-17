@@ -411,13 +411,15 @@ pub fn apply_saved_vsync(cmd: &CmdLine) {
 /// MiSTer's SCREEN ROTATION and SCREEN OFFSET rows (SYSTEM SETTINGS >
 /// DISPLAY) kept across restarts (ES never saves `ScreenRotate` and
 /// `ScreenOffsetX/Y`, its `--screenrotate` and `--screenoffset`): they
-/// take the saved values unless the option was given.
+/// take the saved values unless the option was given. SCREEN ROTATION's
+/// AUTO (the default, [`settings::SCREEN_ROTATE_AUTO`]) is resolved when
+/// the display opens ([`auto_screen_rotate`]).
 pub fn apply_saved_screen(cmd: &CmdLine) {
-    if !cmd.screen_rotate_given {
-        settings::set_int(
-            "ScreenRotate",
-            settings::get_int(settings::SAVED_SCREEN_ROTATE),
-        );
+    let saved = settings::get_int(settings::SAVED_SCREEN_ROTATE);
+    let auto = !cmd.screen_rotate_given && !(0..=3).contains(&saved);
+    SCREEN_ROTATE_AUTO.with(|a| a.set(auto));
+    if !cmd.screen_rotate_given && !auto {
+        settings::set_int("ScreenRotate", saved);
     }
     if !cmd.screen_offset_given {
         settings::set_int(
@@ -428,6 +430,37 @@ pub fn apply_saved_screen(cmd: &CmdLine) {
             "ScreenOffsetY",
             settings::get_int(settings::SAVED_SCREEN_OFFSET_Y),
         );
+    }
+}
+
+/// Whether SCREEN ROTATION is AUTO: the screen follows Main_MiSTer's
+/// `osd_rotate` ([`auto_screen_rotate`]), resolved at each opening of the
+/// display.
+#[must_use]
+pub fn screen_rotate_auto() -> bool {
+    SCREEN_ROTATE_AUTO.with(Cell::get)
+}
+
+/// Sets whether SCREEN ROTATION is AUTO (tests).
+#[cfg(test)]
+pub fn set_screen_rotate_auto(auto: bool) {
+    SCREEN_ROTATE_AUTO.with(|a| a.set(auto));
+}
+
+/// SCREEN ROTATION's AUTO: ES's `ScreenRotate` (quarter turns clockwise)
+/// for Main_MiSTer's `osd_rotate` (`None`: no INI, outside MiSTer).
+/// Main's `OsdGetRotation` turns its menu for a monitor turned: `1`
+/// ("rotate right") draws it a quarter turn counterclockwise in the
+/// framebuffer (its logo turned `imlib_image_orientate(3)`, laid out in
+/// the bottom-left corner), ES's 3; `2` ("rotate left") clockwise, ES's
+/// one. `3` (the arcade game's direction) is 0 on HDMI and for the menu
+/// core (not an arcade core), like no value.
+#[must_use]
+pub fn auto_screen_rotate(osd_rotate: Option<u32>) -> i32 {
+    match osd_rotate {
+        Some(1) => 3,
+        Some(2) => 1,
+        _ => 0,
     }
 }
 
@@ -761,6 +794,11 @@ pub trait ScreenOwner {
     fn output_size(&self) -> Option<(i32, i32)> {
         None
     }
+    /// Main_MiSTer's `osd_rotate` (its INI as read at the last
+    /// acquisition), for SCREEN ROTATION's AUTO; `None` without one.
+    fn osd_rotate(&mut self) -> Option<u32> {
+        None
+    }
 }
 
 impl ScreenOwner for mister::framebuffer::FbOwner {
@@ -809,6 +847,10 @@ impl ScreenOwner for mister::framebuffer::FbOwner {
     fn output_size(&self) -> Option<(i32, i32)> {
         self.geometry()
             .map(|g| (g.native_width as i32, g.native_height as i32))
+    }
+
+    fn osd_rotate(&mut self) -> Option<u32> {
+        mister::framebuffer::FbOwner::osd_rotate(self)
     }
 }
 
@@ -902,6 +944,34 @@ impl PlatformState {
         self.config.turn_screen_size = true;
     }
 
+    /// SCREEN ROTATION's AUTO for the screen owner's INI (0 without one).
+    fn auto_rotate(&mut self) -> i32 {
+        let rotate = auto_screen_rotate(self.screen.as_mut().and_then(|s| s.osd_rotate()));
+        if settings::get_int("ScreenRotate") != rotate {
+            settings::set_int("ScreenRotate", rotate);
+        }
+        rotate
+    }
+
+    /// SCREEN ROTATION's AUTO at an opening: the configuration's own
+    /// rotation follows Main's `osd_rotate` (read again at each
+    /// acquisition), as a DISPLAY row's change would (a folder's rotation
+    /// in effect dropped); unchanged, nothing.
+    fn follow_auto_rotate(&mut self) {
+        let rotate = self.auto_rotate();
+        let own = self
+            .base_screen
+            .map_or(self.config.screen_rotate, |(_, _, r)| r);
+        if rotate != own {
+            log::info!("Screen rotation {rotate} (AUTO: MiSTer.ini's osd_rotate)");
+            self.apply_placement((
+                rotate,
+                self.config.screen_offset_x,
+                self.config.screen_offset_y,
+            ));
+        }
+    }
+
     /// Whether a screen owner (MiSTer) is in use.
     pub fn has_screen_owner(&self) -> bool {
         self.screen.is_some()
@@ -923,8 +993,11 @@ impl PlatformState {
     /// `InputManager::init` (`None`, logged, when the display cannot be
     /// opened: `Window::init` then fails like ES's).
     pub fn open(&mut self) -> Option<Box<dyn EventSource>> {
-        if let Some(placement) = PLACEMENT_REQUEST.with(Cell::take) {
-            self.apply_placement(placement);
+        if let Some((rotate, offset_x, offset_y)) = PLACEMENT_REQUEST.with(Cell::take) {
+            let rotate = rotate.unwrap_or_else(|| self.auto_rotate());
+            self.apply_placement((rotate, offset_x, offset_y));
+        } else if screen_rotate_auto() {
+            self.follow_auto_rotate();
         }
         match (self.create)(&self.config) {
             Ok(p) => {
@@ -1008,19 +1081,22 @@ impl PlatformState {
 
 thread_local! {
     /// MiSTer's DISPLAY rows changed the screen's rotation and offsets
-    /// (rotation, offset x, offset y): applied by the next
+    /// (rotation, `None` for AUTO; offset x, offset y): applied by the next
     /// [`PlatformState::open`], once the screen is taken again.
-    static PLACEMENT_REQUEST: Cell<Option<(i32, i32, i32)>> = const { Cell::new(None) };
+    static PLACEMENT_REQUEST: Cell<Option<(Option<i32>, i32, i32)>> = const { Cell::new(None) };
+    /// SCREEN ROTATION is AUTO ([`screen_rotate_auto`]).
+    static SCREEN_ROTATE_AUTO: Cell<bool> = const { Cell::new(false) };
     /// The display last opened has another screen size than the one
     /// before (a rotation, MiSTer's CRT output): the main loop rebuilds
     /// the views.
     static SCREEN_RESIZED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Asks for the screen's rotation and offsets of MiSTer's SCREEN ROTATION
-/// and SCREEN OFFSET rows, applied when the screen is next taken
-/// ([`PlatformState::open`]).
-pub fn request_screen_placement(rotate: i32, offset_x: i32, offset_y: i32) {
+/// Asks for the screen's rotation (`None`: AUTO) and offsets of MiSTer's
+/// SCREEN ROTATION and SCREEN OFFSET rows, applied when the screen is next
+/// taken ([`PlatformState::open`]).
+pub fn request_screen_placement(rotate: Option<i32>, offset_x: i32, offset_y: i32) {
+    SCREEN_ROTATE_AUTO.with(|a| a.set(rotate.is_none()));
     PLACEMENT_REQUEST.with(|r| r.set(Some((rotate, offset_x, offset_y))));
 }
 

@@ -45,9 +45,14 @@ pub const SAVED_VSYNC: &str = "SavedVSync";
 
 /// Where MiSTer's SCREEN ROTATION row (SYSTEM SETTINGS > DISPLAY) keeps its
 /// value across restarts: applied to `ScreenRotate` at startup when
-/// `--screenrotate` is not given. Saved only when not 0, so
-/// `es_settings.cfg` stays ES's.
+/// `--screenrotate` is not given. [`SCREEN_ROTATE_AUTO`] by default and
+/// then not written, so `es_settings.cfg` stays ES's; an explicit 0, 1, 2
+/// or 3 is written.
 pub const SAVED_SCREEN_ROTATE: &str = "SavedScreenRotate";
+
+/// [`SAVED_SCREEN_ROTATE`]'s AUTO (its default): the screen follows
+/// Main_MiSTer's `osd_rotate` (0 degrees outside MiSTer).
+pub const SCREEN_ROTATE_AUTO: i32 = -1;
 
 /// The SCREEN OFFSET X row's [`SAVED_SCREEN_ROTATE`]: applied to
 /// `ScreenOffsetX` unless `--screenoffset` is given.
@@ -263,7 +268,7 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         // at startup unless `--screenoffset` / `--screenrotate` is given
         ("SavedScreenOffsetX", I(0)),
         ("SavedScreenOffsetY", I(0)),
-        ("SavedScreenRotate", I(0)),
+        ("SavedScreenRotate", I(SCREEN_ROTATE_AUTO)),
         // the VSYNC menu row's value (Batocera saves `VSync`, which is ES's
         // `--vsync` and never saved): read at startup unless `--vsync` is given
         ("SavedVSync", B(true)),

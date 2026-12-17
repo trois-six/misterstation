@@ -11,6 +11,7 @@ sources:
   - { id: es-textlist, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h", title: "EmulationStation TextListComponent::update (the marquee)" }
   - { id: es-ss, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/ScreenScraper.cpp", title: "EmulationStation ScreenScraperRequest::processGame (region fallbacks)" }
   - { id: es-renderer, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp", title: "EmulationStation Renderer::createWindow and init (ScreenRotate)" }
+  - { id: crt, resource: /porting/mister-crt.md, title: "Porting notes: MiSTer display rows and CRT output" }
 ---
 
 # Scope
@@ -190,8 +191,10 @@ timings nor the games.
   installation): `<system>.folder["<folder path>"].uirotation`, ES's
   quarter turns clockwise (`0`, `1`, `3`); absent for USE GLOBAL
   (`src/app/views/folder_rotation.rs`).
-* The global rotation is ES's `ScreenRotate` (`--screenrotate`), set on
-  MiSTer by SYSTEM SETTINGS → DISPLAY → SCREEN ROTATION; on a Batocera
+* The global rotation is ES's `ScreenRotate` (`--screenrotate`); on
+  MiSTer, SYSTEM SETTINGS → DISPLAY → SCREEN ROTATION sets it (AUTO by
+  default: Main_MiSTer's `osd_rotate`, see the
+  [display and CRT notes](mister-crt.md)[^crt]); on a Batocera
   installation `display.rotate` stays Batocera's (applied by the system
   at boot).
 * Degauss's preview (`src/app/guis/gui_rotation_preview.rs`): a new
@@ -207,7 +210,8 @@ timings nor the games.
   countdown runs on the question's frame updates, the main loop's wait
   ending at the next second (`power_saver::wake_in`): no timer and no
   thread, and nothing at all while no preview is pending (one cell read
-  per main loop step).
+  per main loop step). MiSTer's SCREEN ROTATION row is previewed the same
+  way.
 * Entering or leaving a folder (`move_to_folder`, `go_back_folder`),
   showing a list (`go_to_game_list`) or the system view
   (`go_to_system_view`) asks for the rotation the open folder wants when
@@ -311,3 +315,4 @@ a timer, a poll, a per-frame allocation or a file read while idle.
 [^es-textlist]: EmulationStation TextListComponent::update
 [^es-ss]: EmulationStation ScreenScraperRequest::processGame
 [^es-renderer]: EmulationStation Renderer::createWindow and init
+[^crt]: Porting notes: MiSTer display rows and CRT output

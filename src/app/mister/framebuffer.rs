@@ -752,22 +752,77 @@ impl Console for ConsoleGuard {
     }
 }
 
-/// Main's `direct_video` (its MiSTer.ini, or the alternative selected in
-/// its OSD): Main then offsets its framebuffer window by the direct-video
-/// borders, which an explicit UI layer does not model, so the UI stays on
-/// one page (`FOLLOW_LFB`). An INI that cannot be read or parsed counts as
-/// direct video (one page), and so do builds without the MiSTer system
-/// layer (no INI reader, not the shipped DE10-Nano build).
-#[cfg(not(any(feature = "mister-system", test)))]
-fn direct_video() -> bool {
-    true
+/// Main's INI (its `MiSTer.ini`, or the alternative selected in its OSD)
+/// as one acquisition reads it: at most once (about 20 KB), and only when
+/// something needs it (the CRT console's check, direct video, SCREEN
+/// ROTATION's AUTO). Builds without the MiSTer system layer have no INI
+/// reader (not the shipped DE10-Nano build): never read.
+#[derive(Default)]
+pub struct MainIni {
+    /// `None`: not read; `Some(None)`: unreadable or gone.
+    #[cfg(any(feature = "mister-system", test))]
+    read: Option<Option<super::system::ini::Config>>,
 }
 
-#[cfg(any(feature = "mister-system", test))]
-fn direct_video() -> bool {
-    let roots = super::system::Roots::system();
-    let config = super::system::ini::main_config(&roots, &super::system::main_root_dir(&roots));
-    direct_video_of(config.map(|c| c.uint("direct_video")))
+impl MainIni {
+    /// An INI already read (tests).
+    #[cfg(test)]
+    pub(crate) fn with_config(config: Option<super::system::ini::Config>) -> Self {
+        Self { read: Some(config) }
+    }
+
+    /// The INI parsed in the menu core's context, read the first time.
+    #[cfg(any(feature = "mister-system", test))]
+    pub(crate) fn config(&mut self) -> Option<&super::system::ini::Config> {
+        self.read
+            .get_or_insert_with(|| {
+                let roots = super::system::Roots::system();
+                super::system::ini::main_config(&roots, &super::system::main_root_dir(&roots))
+            })
+            .as_ref()
+    }
+
+    /// Main's `direct_video`: Main then offsets its framebuffer window by
+    /// the direct-video borders, which an explicit UI layer does not
+    /// model, so the UI stays on one page (`FOLLOW_LFB`). An INI that
+    /// cannot be read or parsed counts as direct video (one page), and so
+    /// do builds without the INI reader.
+    #[cfg(any(feature = "mister-system", test))]
+    fn direct_video(&mut self) -> bool {
+        direct_video_of(self.config().map(|c| c.uint("direct_video")))
+    }
+
+    #[cfg(not(any(feature = "mister-system", test)))]
+    #[allow(clippy::unused_self)]
+    fn direct_video(&mut self) -> bool {
+        true
+    }
+
+    /// Main's `osd_rotate` (`None`: no INI).
+    #[cfg(any(feature = "mister-system", test))]
+    pub fn osd_rotate(&mut self) -> Option<u32> {
+        self.config().and_then(|c| c.uint("osd_rotate"))
+    }
+
+    #[cfg(not(any(feature = "mister-system", test)))]
+    #[allow(clippy::unused_self)]
+    pub fn osd_rotate(&mut self) -> Option<u32> {
+        None
+    }
+
+    /// [`Self::osd_rotate`] if the INI was read (`None`: not read).
+    #[cfg(any(feature = "mister-system", test))]
+    fn osd_rotate_if_read(&self) -> Option<Option<u32>> {
+        self.read
+            .as_ref()
+            .map(|c| c.as_ref().and_then(|c| c.uint("osd_rotate")))
+    }
+
+    #[cfg(not(any(feature = "mister-system", test)))]
+    #[allow(clippy::unused_self)]
+    fn osd_rotate_if_read(&self) -> Option<Option<u32>> {
+        None
+    }
 }
 
 /// Whether the two pages may come back after a command: nobody wrote the
@@ -927,6 +982,9 @@ pub struct FbOwner {
     main: MainWatch,
     core_name: CoreName,
     menu_core: super::menu_core::MenuCore,
+    /// Main's `osd_rotate` from its INI when the last acquisition read it
+    /// (`None`: not read; [`Self::osd_rotate`]).
+    osd_rotate: Option<Option<u32>>,
 }
 
 impl FbOwner {
@@ -958,7 +1016,16 @@ impl FbOwner {
             shown: false,
             main: MainWatch::new(MAIN_COMM),
             core_name,
+            osd_rotate: None,
         })
+    }
+
+    /// Main's `osd_rotate` (SCREEN ROTATION's AUTO): from the INI the last
+    /// acquisition read, else read once now (until the next acquisition).
+    pub fn osd_rotate(&mut self) -> Option<u32> {
+        *self
+            .osd_rotate
+            .get_or_insert_with(|| MainIni::default().osd_rotate())
     }
 
     /// The geometry of the last successful [`Self::acquire`].
@@ -1037,14 +1104,17 @@ impl FbOwner {
         if self.core_name.get().as_deref() == Some(paths::MENU_CORE_NAME) {
             super::compositor::clear_stale_table();
         }
+        // Main's INI, read at most once by what needs it below
+        self.osd_rotate = None;
+        let mut ini = MainIni::default();
         let mut write_landed;
         let mut crt;
         let core = loop {
             write_landed = self.show()?;
             // Main's console on the analog output (CRT OUTPUT, phase 1):
             // its console size, and the INI when that size is a CRT one
-            crt =
-                FbMode::read(&self.cfg.fb_mode).and_then(|m| super::crt::detect(m.width, m.height));
+            crt = FbMode::read(&self.cfg.fb_mode)
+                .and_then(|m| super::crt::detect(m.width, m.height, &mut ini));
             // MiSTerStation's menu core, if it runs instead of the official
             // one (the default size depends on it)
             let core = super::compositor::probe();
@@ -1087,7 +1157,9 @@ impl FbOwner {
             .is_some_and(super::compositor::Probe::output_measured)
             && self.cfg.two_pages
             && geometry.layout == PixelLayout::Xrgb8888
-            && !direct_video();
+            && !ini.direct_video();
+        // SCREEN ROTATION's AUTO without a second read
+        self.osd_rotate = ini.osd_rotate_if_read();
         // the rasterizer's memory mapped write-combined, once a process
         // (`compositor::fast`), only where the motion frames can use the
         // rasterizer (they need the two pages) and the console is held:
@@ -1490,6 +1562,41 @@ mod tests {
         assert!(!direct_video_of(Some(None)));
         assert!(!direct_video_of(Some(Some(0))));
         assert!(direct_video_of(Some(Some(1))));
+    }
+
+    /// The INI an acquisition read answers direct video and SCREEN
+    /// ROTATION's `osd_rotate` without another read.
+    #[test]
+    fn main_s_ini_read_once_per_acquisition() {
+        use crate::app::mister::system::ini::{ParseContext, parse};
+        let config = |text: &str| parse(Some(text.as_bytes()), &ParseContext::menu(None)).config;
+        let mut ini = MainIni::with_config(Some(config(
+            "[MiSTer]\ndirect_video=1\nosd_rotate=2\n[arcade_vertical]\nosd_rotate=1\n",
+        )));
+        assert!(ini.direct_video());
+        assert_eq!(ini.osd_rotate(), Some(2));
+        assert_eq!(ini.osd_rotate_if_read(), Some(Some(2)));
+        // the menu core's own section wins, as in Main
+        let mut ini = MainIni::with_config(Some(config(
+            "[MiSTer]\nosd_rotate=2\n[Menu]\nosd_rotate=0\n",
+        )));
+        assert_eq!(ini.osd_rotate(), Some(0));
+        assert!(!ini.direct_video());
+        // not set: Main's default; unreadable: none
+        let mut ini = MainIni::with_config(Some(config("[MiSTer]\nvideo_info=1\n")));
+        assert_eq!(ini.osd_rotate(), Some(0));
+        let mut ini = MainIni::with_config(None);
+        assert_eq!(ini.osd_rotate_if_read(), Some(None));
+        assert_eq!(ini.osd_rotate(), None);
+        assert!(ini.direct_video());
+        // nothing read yet
+        assert_eq!(MainIni::default().osd_rotate_if_read(), None);
+        // outside MiSTer: no INI to read, read once
+        if !std::path::Path::new("/media/fat/MiSTer.ini").exists() {
+            let mut ini = MainIni::default();
+            assert_eq!(ini.osd_rotate(), None);
+            assert_eq!(ini.osd_rotate_if_read(), Some(None));
+        }
     }
 
     /// The review's N1 (b): after a command, the two pages come back only

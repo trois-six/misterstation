@@ -1319,12 +1319,147 @@ fn screen_menu_values_apply_unless_given_on_the_command_line() {
     assert_eq!(settings::get_int("ScreenOffsetX"), 3);
     assert_eq!(settings::get_int("ScreenOffsetY"), 4);
 
+    // AUTO (the default) leaves `ScreenRotate` to the display's opening
+    settings::set_int(settings::SAVED_SCREEN_ROTATE, settings::SCREEN_ROTATE_AUTO);
+    settings::set_int("ScreenRotate", 0);
+    let (_, _, _, cmd) = parse(&[]);
+    apply_saved_screen(&cmd);
+    assert!(screen_rotate_auto());
+    assert_eq!(settings::get_int("ScreenRotate"), 0);
+    // an explicit 0 is kept, the command line wins over AUTO
+    settings::set_int(settings::SAVED_SCREEN_ROTATE, 0);
+    apply_saved_screen(&cmd);
+    assert!(!screen_rotate_auto());
+    settings::set_int(settings::SAVED_SCREEN_ROTATE, settings::SCREEN_ROTATE_AUTO);
+    let (_, _, _, cmd) = parse(&["--screenrotate", "1"]);
+    apply_saved_screen(&cmd);
+    assert!(!screen_rotate_auto());
+    assert_eq!(settings::get_int("ScreenRotate"), 1);
+
     for key in keys {
         settings::set_int(key, 0);
     }
+    settings::set_int(settings::SAVED_SCREEN_ROTATE, settings::SCREEN_ROTATE_AUTO);
     for key in ["ScreenRotate", "ScreenOffsetX", "ScreenOffsetY"] {
         settings::set_int(key, 0);
     }
+}
+
+/// SCREEN ROTATION's AUTO for Main's `osd_rotate`: `1` (rotate right)
+/// turns ES's screen counterclockwise (3), `2` (rotate left) clockwise
+/// (1); 0, 3 (the arcade game's direction, never the menu's) and no INI
+/// leave it unturned.
+#[test]
+fn auto_rotation_of_main_s_osd_rotate() {
+    assert_eq!(auto_screen_rotate(Some(1)), 3);
+    assert_eq!(auto_screen_rotate(Some(2)), 1);
+    assert_eq!(auto_screen_rotate(Some(0)), 0);
+    assert_eq!(auto_screen_rotate(Some(3)), 0);
+    assert_eq!(auto_screen_rotate(None), 0);
+}
+
+/// A screen owner whose INI says `osd_rotate`.
+struct OsdScreen(Rc<Cell<Option<u32>>>);
+
+impl ScreenOwner for OsdScreen {
+    fn acquire(&mut self) -> Result<String, String> {
+        Ok("/dev/fb0".into())
+    }
+    fn poll(&mut self) -> Result<ScreenChange, String> {
+        Ok(ScreenChange::Unchanged)
+    }
+    fn release_for_core(&mut self) {}
+    fn shutdown(&mut self) {}
+    fn osd_rotate(&mut self) -> Option<u32> {
+        self.0.get()
+    }
+}
+
+/// SCREEN ROTATION's AUTO: each opening follows the screen owner's
+/// `osd_rotate` (a quarter turn turning the screen's size), a folder's
+/// rotation in effect kept while it does not change; the DISPLAY row's
+/// AUTO and a rotation preview's question once turned.
+#[test]
+fn auto_rotation_follows_the_screen_owner() {
+    let _guard = SettingsGuard::new();
+    let factory: PlatformFactory = Box::new(|c: &VideoConfig| {
+        let (w, h) = if c.screen_rotate % 2 == 1 && c.turn_screen_size {
+            (240, 320)
+        } else {
+            (320, 240)
+        };
+        Ok(Platform {
+            geometry: Geometry {
+                window_width: 320,
+                window_height: 240,
+                screen_width: w,
+                screen_height: h,
+                screen_rotate: c.screen_rotate,
+                ..Geometry::default()
+            },
+            backend: Box::new(FakeBackend(Rc::new(Cell::new(0)))),
+            events: Box::new(FakeEvents(Rc::new(Cell::new(false)))),
+            refresh_rate: 50,
+        })
+    });
+    let osd = Rc::new(Cell::new(Some(1)));
+    let screen: Box<dyn ScreenOwner> = Box::new(OsdScreen(osd.clone()));
+    let mut state = PlatformState::new(test_config(), factory, Some(screen));
+    clear_screen_resized();
+    set_screen_rotate_auto(true);
+    let _events = state.open();
+    assert_eq!(state.config.screen_rotate, 3);
+    assert!(state.config.turn_screen_size);
+    assert_eq!(settings::get_int("ScreenRotate"), 3);
+    // a folder's own rotation stays while osd_rotate does not change
+    assert!(state.set_rotation(0));
+    let _events = state.open();
+    assert_eq!(state.config.screen_rotate, 0);
+    // osd_rotate changed (read again at an acquisition): followed
+    osd.set(Some(2));
+    let _events = state.open();
+    assert_eq!(state.config.screen_rotate, 1);
+    assert!(state.base_screen.is_none());
+    assert_eq!(settings::get_int("ScreenRotate"), 1);
+
+    // the DISPLAY row's 180 degrees previewed, then AUTO again
+    crate::app::guis::gui_rotation_preview::on_turned(false);
+    let kept = Rc::new(Cell::new(false));
+    let k = kept.clone();
+    crate::app::guis::gui_rotation_preview::arm(move || k.set(true), || {});
+    request_screen_placement(Some(2), 0, 0);
+    assert!(!screen_rotate_auto());
+    let _events = state.open();
+    assert_eq!(state.config.screen_rotate, 2);
+    // turned: the question is ready, not kept yet
+    assert!(crate::app::guis::gui_rotation_preview::is_pending());
+    assert!(!kept.get());
+    crate::app::guis::gui_rotation_preview::show_ready();
+    assert!(crate::app::guis::gui_rotation_preview::answer_shown(true));
+    assert!(kept.get());
+    // the display opened again at the same rotation: nothing to judge,
+    // kept at once
+    let k = kept.clone();
+    k.set(false);
+    crate::app::guis::gui_rotation_preview::arm(move || k.set(true), || {});
+    let _events = state.open();
+    assert!(kept.get());
+    // AUTO asked for: resolved from the owner at once
+    request_screen_placement(None, 4, 0);
+    assert!(screen_rotate_auto());
+    let _events = state.open();
+    assert_eq!(
+        (state.config.screen_rotate, state.config.screen_offset_x),
+        (1, 4)
+    );
+    // no owner's INI: 0
+    osd.set(None);
+    let _events = state.open();
+    assert_eq!(state.config.screen_rotate, 0);
+    set_screen_rotate_auto(false);
+    drop(state);
+    renderer::deinit();
+    clear_screen_resized();
 }
 
 #[test]
@@ -1692,7 +1827,7 @@ fn a_screen_placement_applies_at_the_next_opening() {
     assert!(!take_screen_resized());
     // a folder's own rotation in effect, then the rows' placement
     assert!(state.set_rotation(1));
-    request_screen_placement(3, 10, -5);
+    request_screen_placement(Some(3), 10, -5);
     let _events = state.open();
     let c = &state.config;
     assert_eq!(

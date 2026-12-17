@@ -1,13 +1,17 @@
 //! SYSTEM SETTINGS > DISPLAY (MiSTer): where MiSTerStation's screen goes.
 //!
-//! * SCREEN ROTATION (Batocera's display rotation row: 0, 90, 180 or 270
-//!   degrees clockwise) and SCREEN OFFSET X / Y (the picture moved by that
-//!   many pixels): ES's `ScreenRotate` and `ScreenOffsetX/Y`, which ES
-//!   takes from its command line only, kept across restarts in
-//!   `SavedScreenRotate` and `SavedScreenOffsetX/Y`. Applied when the
-//!   menu closes by taking the screen again (the display is recreated at
-//!   each acquisition); a quarter turn gives a portrait screen, the menus
-//!   then close and the views are rebuilt for its size.
+//! * SCREEN ROTATION (Batocera's display rotation row: AUTO, the default,
+//!   then 0, 90, 180 or 270 degrees clockwise) and SCREEN OFFSET X / Y
+//!   (the picture moved by that many pixels): ES's `ScreenRotate` and
+//!   `ScreenOffsetX/Y`, which ES takes from its command line only, kept
+//!   across restarts in `SavedScreenRotate` and `SavedScreenOffsetX/Y`.
+//!   AUTO follows Main_MiSTer's `osd_rotate` (`es_main::auto_screen_rotate`).
+//!   Applied when the menu closes by taking the screen again (the display
+//!   is recreated at each acquisition); a quarter turn gives a portrait
+//!   screen, the menus then close and the views are rebuilt for its size.
+//!   A rotation that turns the screen is previewed, as Degauss's folder
+//!   rotation (`gui_rotation_preview`): saved only when kept, the previous
+//!   one back with REVERT, back or after 15 seconds.
 //! * CRT OUTPUT (OFF, 15 KHZ, 31 KHZ): MiSTerStation on the analog output
 //!   through stock Main and the official menu core
 //!   (`mister::system::crt` writes `MiSTer.ini`'s `[Menu]`, then Main
@@ -40,13 +44,18 @@ const TITLE: &str = n_("DISPLAY");
 /// The largest SCREEN OFFSET, in pixels either way.
 pub const MAX_OFFSET: i16 = 100;
 
-/// The SCREEN ROTATION choices: label, quarter turns clockwise.
-const ROTATIONS: [(&str, &str); 4] = [
+/// The SCREEN ROTATION choices: label, quarter turns clockwise (`auto`:
+/// AUTO, Main's `osd_rotate`).
+const ROTATIONS: [(&str, &str); 5] = [
+    (n_("AUTO"), AUTO),
     (n_("0 DEGREES"), "0"),
     (n_("90 DEGREES"), "1"),
     (n_("180 DEGREES"), "2"),
     (n_("270 DEGREES"), "3"),
 ];
+
+/// SCREEN ROTATION's AUTO value.
+const AUTO: &str = "auto";
 
 /// What the screen needs from the system (a fake in tests).
 pub trait DisplayBackend: Send + Sync {
@@ -69,9 +78,9 @@ pub trait DisplayBackend: Send + Sync {
     ///
     /// Main did not restart with its menu core.
     fn restart_menu(&self) -> Result<(), String>;
-    /// The screen's rotation and offsets applied by taking the screen
-    /// again (GUI thread).
-    fn apply_placement(&self, rotate: i32, offset_x: i32, offset_y: i32);
+    /// The screen's rotation (`None`: AUTO) and offsets applied by taking
+    /// the screen again (GUI thread).
+    fn apply_placement(&self, rotate: Option<i32>, offset_x: i32, offset_y: i32);
 }
 
 /// The real system.
@@ -97,7 +106,7 @@ impl DisplayBackend for SystemDisplay {
         })
     }
 
-    fn apply_placement(&self, rotate: i32, offset_x: i32, offset_y: i32) {
+    fn apply_placement(&self, rotate: Option<i32>, offset_x: i32, offset_y: i32) {
         crate::app::es_main::request_screen_placement(rotate, offset_x, offset_y);
         crate::app::mister::framebuffer::request_reclaim();
     }
@@ -152,39 +161,43 @@ fn build(
     status: Result<CrtOutput, String>,
     screen: &Screen,
 ) {
-    let rotate = settings::get_int("ScreenRotate");
     let rotation = OptionListComponent::<String>::new(tr("SCREEN ROTATION"), false);
     {
         let values: Vec<(&str, &str)> = ROTATIONS.iter().map(|&(l, v)| (tr(l), v)).collect();
         rotation
             .borrow_mut()
-            .add_range(&values, &rotate.clamp(0, 3).to_string());
+            .add_range(&values, &rotation_value(current_rotation()));
     }
     s.add_with_label(tr("SCREEN ROTATION"), rotation.clone());
     let offset_x = offset_slider(s, tr("SCREEN OFFSET X"), "ScreenOffsetX");
     let offset_y = offset_slider(s, tr("SCREEN OFFSET Y"), "ScreenOffsetY");
     let apply = backend.clone();
     s.add_save_func(move || {
-        let r = rotation.borrow().get_selected().parse().unwrap_or(0);
+        let r = rotation_of_value(&rotation.borrow().get_selected());
         let x = slider_offset(offset_x.borrow().get_value());
         let y = slider_offset(offset_y.borrow().get_value());
-        let now = (
-            settings::get_int("ScreenRotate"),
+        let before = current_rotation();
+        let offsets = (
             settings::get_int("ScreenOffsetX"),
             settings::get_int("ScreenOffsetY"),
         );
-        if now == (r, x, y) {
+        if (before, offsets) == (r, (x, y)) {
             return;
         }
         for (live, saved, v) in [
-            ("ScreenRotate", settings::SAVED_SCREEN_ROTATE, r),
             ("ScreenOffsetX", settings::SAVED_SCREEN_OFFSET_X, x),
             ("ScreenOffsetY", settings::SAVED_SCREEN_OFFSET_Y, y),
         ] {
             settings::set_int(live, v);
             settings::set_int(saved, v);
         }
-        log::info!("Screen rotation {r}, offset {x},{y} (DISPLAY)");
+        if r != before {
+            preview_rotation(&apply, before, r, (x, y));
+        }
+        log::info!(
+            "Screen rotation {}, offset {x},{y} (DISPLAY)",
+            rotation_value(r)
+        );
         apply.apply_placement(r, x, y);
     });
 
@@ -192,6 +205,53 @@ fn build(
         Ok(output) => add_crt_row(s, backend, output, screen),
         Err(e) => system_screen::add_info(s, tr("CRT OUTPUT"), &e, ""),
     }
+}
+
+/// The rotation in effect: `None` for AUTO, else `ScreenRotate`.
+fn current_rotation() -> Option<i32> {
+    (!crate::app::es_main::screen_rotate_auto())
+        .then(|| settings::get_int("ScreenRotate").clamp(0, 3))
+}
+
+/// SCREEN ROTATION's value for a rotation (`None`: AUTO).
+fn rotation_value(rotate: Option<i32>) -> String {
+    rotate.map_or_else(|| AUTO.to_owned(), |r| r.to_string())
+}
+
+/// The rotation of a SCREEN ROTATION value.
+fn rotation_of_value(value: &str) -> Option<i32> {
+    value.parse().ok()
+}
+
+/// A new SCREEN ROTATION previewed (Degauss's 15 seconds): the live
+/// rotation set at once, the saved one only when kept; reverted, the
+/// previous rotation (`before`) is asked for again with the offsets kept.
+fn preview_rotation(
+    backend: &Arc<dyn DisplayBackend>,
+    before: Option<i32>,
+    after: Option<i32>,
+    (x, y): (i32, i32),
+) {
+    if let Some(r) = after {
+        settings::set_int("ScreenRotate", r);
+    }
+    let revert = backend.clone();
+    crate::app::guis::gui_rotation_preview::arm(
+        move || {
+            settings::set_int(
+                settings::SAVED_SCREEN_ROTATE,
+                after.unwrap_or(settings::SCREEN_ROTATE_AUTO),
+            );
+            settings::save_file();
+        },
+        move || {
+            if let Some(r) = before {
+                settings::set_int("ScreenRotate", r);
+            }
+            log::info!("Screen rotation {} again (DISPLAY)", rotation_value(before));
+            revert.apply_placement(before, x, y);
+        },
+    );
 }
 
 /// A SCREEN OFFSET slider showing the setting `live`.
