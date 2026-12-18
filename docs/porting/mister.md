@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T20:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -799,16 +799,107 @@ the costs are in [MiSTer system libraries](../research/mister-system-libraries.m
   (`platform_id::MISTERSTATION_NAMES` for the machines ES and Batocera
   do not name, `cdimono1` and `sv328` as aliases), so no system logs
   "Unknown platform" at start.
-* **Tests.** `spec::tests::shipped_catalogue_parameters` (one-digit
-  indices, delays of 1 to 3 seconds, cores under the distributions'
-  folders, known platforms, games folder first in `folder=`, no
-  extension claimed twice), `shipped_es_systems_cfg_is_valid` (every
-  extension plans, the archive systems),
+* **Tests.** `spec::tests::shipped_es_systems_cfg_is_valid`: the
+  shipped file passes `catalogue::validate` (one-digit indices, delays
+  of 1 to 3 seconds, cores under the distributions' folders, known
+  platforms, games folder first in `folder=`, no extension claimed
+  twice, every extension plans, the archive systems; the check a
+  downloaded catalogue passes too) and holds the expected systems,
   `shipped_zips_are_listed_by_one_system_per_folder` (shared folders),
   `system_info` (a `systems.tsv` row for every system),
   `platform_id::tests::batocera_names` (MiSTerStation's names sorted,
   not shadowing ES's or Batocera's, round-tripping), ScreenScraper's
   ids.
+
+## Catalogue updates without a release
+
+The owner's decision of 2026-12-18 (decision 5 of
+[MiSTer system libraries](../research/mister-system-libraries.md)):
+the catalogue is updated without a MiSTerStation release, on the user's
+request only. Code: `mister::catalogue` (the format, the choice at
+load, `validate`), `system::update::systems_catalogue` (the check, the
+offline file, the integrity, the install and the rollbacks),
+`guis::mister::systems_catalogue` (the screen, UPDATES' row). User
+guide: [Systems catalogue updates](../MISTER.md#systems-catalogue-updates).
+
+* **Format.** The catalogue stays an `es_systems.cfg`: `<systemList>`
+  carries `catalogue-format` (1), `catalogue-revision` and
+  `min-misterstation`, which ES ignores. The shipped file carries them
+  (revision 1); `catalogue::tests` keep it valid, of this format and
+  loadable by the MiSTerStation shipping it.
+* **Where it comes from.** The latest release of MiSTerStation, at the
+  address the automatic check for updates asks
+  (`update_check::release::url`, `MISTERSTATION_RELEASES_URL` replacing
+  it: another server or a file), asset `mister-catalogue-<revision>.cfg`
+  with its `.sha256` (the highest revision with both). Only the
+  release's description is read when its revision is not newer. Offline:
+  the same two files in a `misterstation-offline-update` folder
+  (`local::offline_folders`: the SD card, then the mounted drives), the
+  highest revision of each folder; `prepare_offline_update.py
+  --catalogue` copies them there.
+* **Integrity and validity**, before anything is written: the SHA-256 of
+  the `.sha256` (required, as for a MiSTerStation release in
+  `release.rs`; the releases have no signatures), at most 4 MiB, UTF-8,
+  `catalogue::validate` (the whole file parsed, the catalogue
+  attributes, every system: unique name, ES's required elements, known
+  platforms, a valid `<mister>`, every extension reaching a slot or a
+  direct launch, `.zip` only on MGL systems without ROM sets, `.7z` and
+  `.gz` only with `.zip`, cores under the distributions' folders without
+  `.rbf`, the games folder first in `folder=`, slot indexes 0 to 9,
+  delays 1 to 3, lowercase slot extensions claimed once, a system
+  listing archives with a slot for each of its extensions, the archives
+  of a folder listed by one system that launches every other scanner's
+  cartridges), the revision of the name equal to the file's, the format
+  and minimum version, a revision newer than the catalogue in use. The
+  shipped catalogue's tests (`spec::tests::shipped_*`) keep their
+  content checks (counts, the disc systems, the Neo Geo and arcade
+  folders, Main's browsers).
+* **Storage and rollback.** `~/.emulationstation/mister-catalogue/`
+  (not `es_systems_*.cfg` in `~/.emulationstation`, which would be read
+  as a Batocera overlay): `es_systems.cfg` and `es_systems.cfg.previous`.
+  An install writes the new file beside the installed one (atomic
+  writer), renames the installed one to the previous one, then the new
+  one into place (the installed one put back if that fails). RESTORE
+  THE PREVIOUS CATALOGUE checks the previous one again and swaps the
+  two; USE THE BUILT-IN CATALOGUE renames the installed one to the
+  previous one.
+* **Precedence** (`catalogue::choose`, `SystemData::load_config` and
+  `load_system_named`): `es_systems_custom.cfg` first, untouched (and no
+  catalogue file read); else the installed catalogue when its header
+  parses, its format and minimum version suit this MiSTerStation and its
+  revision is greater than `es_systems.cfg`'s (0 without one); else ES's
+  file. An installed catalogue whose body does not parse is replaced by
+  ES's file at load (`catalogue::loaded_fallback`), logged; the start
+  never fails because of it. Overlays apply on top, as before.
+* **Network.** Only on CHECK FOR A NEWER CATALOGUE: no network address
+  fails at once (`ip_address_connected`), the clock is waited 10 s at
+  most before HTTPS (a file or an `http://` server needs none), the
+  transfers have Downloader's timeouts and proxy (`NetFetcher`), at most
+  256 KB for the release's description, 4 KB for the checksum. Not part
+  of the automatic check for updates.
+* **Reload.** After a change, the user is asked to reload the systems
+  (`gui_menu::update_game_lists(false)`, Batocera's reload: the scraper
+  and the hasher stopped first if they run), else the catalogue applies
+  at the next start; SYSTEMS CATALOGUE says when the systems loaded come
+  from another catalogue than the one the files now give
+  (`catalogue::loaded`).
+* **Costs.** At each load of the systems: one `stat` of the installed
+  catalogue (none with `es_systems_custom.cfg`); only when it exists,
+  the start of it and of `es_systems.cfg` (up to their `<systemList>`
+  tags, read 4 KB at a time, at most 64 KB each; the shipped one's ends
+  at about 5 KB), the
+  catalogue then parsed instead of ES's file. UPDATES' overview reads
+  the same headers, on the menus' worker. No thread, timer or file
+  descriptor otherwise; about 90 KB held during a check or an install.
+* **Tests.** `catalogue::tests` (headers, gating, every validation rule
+  refused, the shipped file valid, precedence, fallback on a broken or
+  unusable file, `es_systems_custom.cfg`), `systems_catalogue::tests`
+  (names, checksums, the release's assets, no transfer when not newer,
+  offline and no-clock refusals, a release described in a file, the
+  offline folder, install, restore, built-in, the state),
+  `guis::mister::systems_catalogue::tests` (the screen: check, offline
+  failure, install and reload, file picker, an older file refused,
+  rollbacks), `prepare_offline_update`'s `--catalogue`.
 
 # Zipped games
 
