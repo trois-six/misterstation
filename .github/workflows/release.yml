@@ -358,6 +358,9 @@ jobs:
           just package-pi "$version" artifacts/binary-aarch64/misterstation
           # the FFmpeg source of both binaries (LGPL 2.1), a release asset
           just ffmpeg-source
+          # the MiSTer systems catalogue (UPDATES > SYSTEMS CATALOGUE), a
+          # release asset; its tests ran in the host job
+          scripts/mister-catalogue.sh dist
           ls -l dist
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
