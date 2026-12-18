@@ -605,10 +605,32 @@ pub fn apply_scraped_result(
     gamelist::save_to_gamelist_recovery(game);
 }
 
-/// The end of a run (UI thread): the local databases released, the
-/// "finished" toast, unless an error stopped it.
+/// MiSTerStation (Degauss parity): the gamelists of the run's systems,
+/// written once now, checked and backed up (`gamelist::save_scraped_gamelist`;
+/// a system without change is not written).
+fn save_gamelists(searches: &[ScraperSearchParams]) {
+    let mut saved: Vec<crate::app::system_data::SystemDataRef> = Vec::new();
+    for search in searches {
+        let system = search.game.get_source_file_data().get_system();
+        if saved.iter().any(|s| std::rc::Rc::ptr_eq(s, &system)) {
+            continue;
+        }
+        gamelist::save_scraped_gamelist(&system);
+        saved.push(system);
+    }
+}
+
+/// The end of a run (UI thread): the gamelists written, the local
+/// databases released, the "finished" toast, unless an error stopped it.
 fn end_run(generation: u64, failed: bool) {
-    UI_RUNS.with(|r| r.borrow_mut().retain(|run| run.generation != generation));
+    let run = UI_RUNS.with(|r| {
+        let mut runs = r.borrow_mut();
+        let at = runs.iter().position(|run| run.generation == generation)?;
+        Some(runs.remove(at))
+    });
+    if let Some(run) = run {
+        save_gamelists(&run.searches);
+    }
     scraper::release_local_databases();
     if !failed {
         window::display_notification_message(
