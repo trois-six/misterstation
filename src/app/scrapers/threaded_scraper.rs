@@ -199,7 +199,10 @@ pub fn start(searches: Vec<ScrapeSearch>) {
     for (index, search) in searches.into_iter().enumerate() {
         queue.push_back(Job {
             index,
-            query: ScraperQuery::new(&search.params),
+            query: ScraperQuery {
+                unattended: true,
+                ..ScraperQuery::new(&search.params)
+            },
             overwrite_medias: search.overwrite_medias,
             label: format_game_name(&search.params.game),
         });
@@ -602,10 +605,11 @@ pub fn apply_scraped_result(
     gamelist::save_to_gamelist_recovery(game);
 }
 
-/// The end of a run (UI thread): the "finished" toast, unless an error
-/// stopped it.
+/// The end of a run (UI thread): the local databases released, the
+/// "finished" toast, unless an error stopped it.
 fn end_run(generation: u64, failed: bool) {
     UI_RUNS.with(|r| r.borrow_mut().retain(|run| run.generation != generation));
+    scraper::release_local_databases();
     if !failed {
         window::display_notification_message(
             &format!("{GUIICON}SCRAPING FINISHED. UPDATE GAMELISTS TO APPLY CHANGES."),

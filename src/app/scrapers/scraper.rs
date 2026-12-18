@@ -68,9 +68,11 @@ use crate::core::renderer;
 use crate::core::settings;
 use crate::core::utils::{file_system_util, redact, string_util};
 
-use super::{games_db_json_scraper, scraper_engine, screen_scraper};
+use super::{
+    games_db_json_scraper, libretro_scraper, local_db, mister_artwork_scraper, scraper_engine,
+    screen_scraper,
+};
 
-#[cfg(test)]
 pub const MAX_SCRAPER_RESULTS: usize = 7;
 
 /// Batocera's `OVERQUOTA_RETRY_DELAY`: the wait before retrying a request
@@ -162,6 +164,11 @@ pub struct ScraperQuery {
     /// The screen size, the largest size of the full-screen media
     /// ([`MediaResize::Screen`]).
     pub screen_size: (i32, i32),
+    /// MiSTerStation: the search runs without anyone to choose among its
+    /// results (the background scraper takes the first): an engine then
+    /// gives only the results it is sure of (the local databases list near
+    /// names for a manual search only).
+    pub unattended: bool,
 }
 
 impl ScraperQuery {
@@ -200,6 +207,7 @@ impl ScraperQuery {
             rom,
             media,
             screen_size: (renderer::get_screen_width(), renderer::get_screen_height()),
+            unattended: false,
         }
     }
 
@@ -578,12 +586,14 @@ pub(crate) fn request_options() -> HttpReqOptions {
 /// filling the card ([`HttpReqOptions::max_file_size`]).
 const MAX_STREAMED_MEDIA_SIZE: u64 = 1024 * 1024 * 1024;
 
-/// [`request_options`] streaming the body to `path`, its folders created.
-fn streamed_options(path: &str) -> HttpReqOptions {
+/// [`request_options`] streaming the body to `path`, its folders created;
+/// `local`: a `file://` URL is read ([`reads_local_files`]).
+fn streamed_options(path: &str, local: bool) -> HttpReqOptions {
     HttpReqOptions {
         output_filename: path.to_owned(),
         create_parent_directories: true,
         max_file_size: MAX_STREAMED_MEDIA_SIZE,
+        allow_local_files: local,
         ..request_options()
     }
 }
@@ -1014,13 +1024,37 @@ static ENGINE_SCRAPERS: LazyLock<Vec<Scraper>> = LazyLock::new(|| {
         .collect()
 });
 
-/// `Scraper::scrapers`: the listed engines, in Batocera's order.
+/// MiSTerStation's engines reading a database of their own (Degauss
+/// parity): the MiSTer Game Artwork Databases and Libretro's, after
+/// Batocera's.
+pub static LOCAL_SCRAPERS: [&Scraper; 2] =
+    [&mister_artwork_scraper::SCRAPER, &libretro_scraper::SCRAPER];
+
+/// `Scraper::scrapers`: the listed engines, in Batocera's order, then
+/// MiSTerStation's.
 pub fn scrapers() -> impl Iterator<Item = &'static Scraper> {
     SCRAPERS
         .iter()
         .copied()
         .chain(ENGINE_SCRAPERS.iter())
+        .chain(LOCAL_SCRAPERS.iter().copied())
         .filter(|s| (s.is_available)())
+}
+
+/// Whether the results of the engine `name` may name local files
+/// (`file://` URLs of [`LOCAL_SCRAPERS`]): only theirs are read from the
+/// card; a URL a server gives never is.
+#[must_use]
+pub fn reads_local_files(name: &str) -> bool {
+    LOCAL_SCRAPERS.iter().any(|s| s.name == name)
+}
+
+/// Forgets the databases [`LOCAL_SCRAPERS`] keep for the system being
+/// scraped: called when a background run ends and when the manual search
+/// screen closes, so that nothing stays in memory once scraping is over.
+pub fn release_local_databases() {
+    mister_artwork_scraper::release_cache();
+    libretro_scraper::release_cache();
 }
 
 impl Scraper {
@@ -1213,6 +1247,8 @@ pub struct MDResolveHandle {
     max_size: (i32, i32),
     screen_size: (i32, i32),
     error_code: Option<u16>,
+    /// The result's engine reads local files ([`reads_local_files`]).
+    local: bool,
 }
 
 /// `resolveMetaDataAssets`: resolves all metadata assets that need to be
@@ -1277,6 +1313,7 @@ impl MDResolveHandle {
             ),
             screen_size: query.screen_size,
             error_code: None,
+            local: reads_local_files(&result.scraper),
         };
 
         for kind in MEDIA_KINDS {
@@ -1337,17 +1374,15 @@ impl MDResolveHandle {
             redact::url(&next.url),
             next.path
         );
+        let local = self.local && local_db::is_file_url(&next.url);
         let handle = match next.resize {
             MediaResize::Thumb => {
-                ImageDownloadHandle::new(&next.url, &next.path, self.max_size.0, self.max_size.1)
+                ImageDownloadHandle::in_memory(&next.url, &next.path, self.max_size, false, local)
             }
-            MediaResize::Screen => ImageDownloadHandle::fitted(
-                &next.url,
-                &next.path,
-                self.screen_size.0,
-                self.screen_size.1,
-            ),
-            MediaResize::None => ImageDownloadHandle::streamed(&next.url, &next.path),
+            MediaResize::Screen => {
+                ImageDownloadHandle::in_memory(&next.url, &next.path, self.screen_size, true, local)
+            }
+            MediaResize::None => ImageDownloadHandle::streamed_from(&next.url, &next.path, local),
         };
         self.current_item = next.key.to_owned();
         self.current = Some((next, Box::new(handle)));
@@ -1444,6 +1479,8 @@ pub struct ImageDownloadHandle {
     fit: bool,
     over_quota: OverQuota,
     error_code: Option<u16>,
+    /// A `file://` URL is read (a local engine's picture).
+    local: bool,
 }
 
 /// Batocera's ScreenScraper media URL tweak (B12): an image to be resized
@@ -1515,60 +1552,72 @@ impl ImageDownloadHandle {
     /// `ImageDownloadHandle(url, path, maxWidth, maxHeight)`: an image,
     /// resized to fit `max_width` x `max_height` (0: keep the aspect
     /// ratio; both 0: not resized).
+    #[cfg(test)]
     pub fn new(url: &str, path: &str, max_width: i32, max_height: i32) -> Self {
-        Self::in_memory(url, path, max_width, max_height, false)
+        Self::in_memory(url, path, (max_width, max_height), false, false)
     }
 
     /// A picture shrunk to fit within `max_width` x `max_height`, its
     /// aspect ratio kept (the full-screen media).
+    #[cfg(test)]
     pub fn fitted(url: &str, path: &str, max_width: i32, max_height: i32) -> Self {
-        Self::in_memory(url, path, max_width, max_height, true)
+        Self::in_memory(url, path, (max_width, max_height), true, false)
     }
 
     /// An image kept in memory, resized and written by the request's
     /// thread (see [`image_request`]).
-    fn in_memory(url: &str, path: &str, max_width: i32, max_height: i32, fit: bool) -> Self {
+    /// (`local`: a `file://` URL is read.)
+    fn in_memory(url: &str, path: &str, max: (i32, i32), fit: bool, local: bool) -> Self {
+        let (max_width, max_height) = max;
         let url = sized_media_url(url, path, max_width, max_height);
         Self {
             base: AsyncHandleBase::new(),
             save_path: path.to_owned(),
             max_width,
             max_height,
-            req: image_request(&url, path, max_width, max_height, fit),
+            req: image_request(&url, path, (max_width, max_height), fit, local),
             streamed: false,
             fit,
             over_quota: OverQuota::new(),
             error_code: None,
+            local,
         }
     }
 
     /// A media streamed to `path` as it arrives (videos, documents): never
     /// held in memory, written to `<path>.tmp` and renamed once complete.
+    #[cfg(test)]
     pub fn streamed(url: &str, path: &str) -> Self {
+        Self::streamed_from(url, path, false)
+    }
+
+    /// [`streamed`](Self::streamed); `local`: a `file://` URL is read.
+    fn streamed_from(url: &str, path: &str, local: bool) -> Self {
         Self {
             base: AsyncHandleBase::new(),
             save_path: path.to_owned(),
             max_width: 0,
             max_height: 0,
-            req: HttpReq::with_options(url, streamed_options(path)),
+            req: HttpReq::with_options(url, streamed_options(path, local)),
             streamed: true,
             fit: false,
             over_quota: OverQuota::new(),
             error_code: None,
+            local,
         }
     }
 
     fn restart(&mut self) {
         let url = self.req.get_url().to_owned();
         self.req = if self.streamed {
-            HttpReq::with_options(&url, streamed_options(&self.save_path))
+            HttpReq::with_options(&url, streamed_options(&self.save_path, self.local))
         } else {
             image_request(
                 &url,
                 &self.save_path,
-                self.max_width,
-                self.max_height,
+                (self.max_width, self.max_height),
                 self.fit,
+                self.local,
             )
         };
     }
@@ -1627,39 +1676,30 @@ fn final_media_path(save_path: &str, content_type: Option<&str>) -> String {
 
 /// The request of an image kept in memory: its thread resizes the image
 /// and writes it ([`save_image`]), its content is then the path written.
-fn image_request(
-    url: &str,
-    save_path: &str,
-    max_width: i32,
-    max_height: i32,
-    fit: bool,
-) -> HttpReq {
+fn image_request(url: &str, save_path: &str, max: (i32, i32), fit: bool, local: bool) -> HttpReq {
     let save_path = save_path.to_owned();
     let log_url = redact::url(url).into_owned();
     HttpReq::with_options_then(
         url,
-        request_options(),
+        HttpReqOptions {
+            allow_local_files: local,
+            ..request_options()
+        },
         Box::new(move |headers, data| {
             let content_type = headers
                 .iter()
                 .rev()
                 .find(|(name, _)| name.eq_ignore_ascii_case("Content-Type"))
                 .map(|(_, value)| value.as_str());
-            save_image(
-                &save_path,
-                content_type,
-                &data,
-                (max_width, max_height),
-                fit,
-            )
-            .map(|written| {
-                written.unwrap_or_else(|error| {
-                    log::warn!("Scraper: {error} ({log_url})");
-                    String::new()
+            save_image(&save_path, content_type, &data, max, fit)
+                .map(|written| {
+                    written.unwrap_or_else(|error| {
+                        log::warn!("Scraper: {error} ({log_url})");
+                        String::new()
+                    })
                 })
-            })
-            .map(String::into_bytes)
-            .map_err(|error| (HttpStatus::FilestreamError, error.to_owned()))
+                .map(String::into_bytes)
+                .map_err(|error| (HttpStatus::FilestreamError, error.to_owned()))
         }),
     )
 }

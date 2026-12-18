@@ -126,11 +126,20 @@ fn search_handle_states() {
 #[test]
 fn registry_and_settings() {
     let _home = home();
-    // Batocera: the engines of scraper_engine after (HfsDB needs an account)
+    // Batocera: the engines of scraper_engine after (HfsDB needs an account),
+    // then MiSTerStation's local databases
     assert_eq!(
         get_scraper_list(),
-        vec!["ScreenScraper", "TheGamesDB", "IGDB", "ArcadeDB"]
+        vec![
+            "ScreenScraper",
+            "TheGamesDB",
+            "IGDB",
+            "ArcadeDB",
+            "MiSTer Artwork",
+            "Libretro"
+        ]
     );
+    assert!(reads_local_files("Libretro") && !reads_local_files("ScreenScraper"));
     assert!(is_valid_configured_scraper());
     assert_eq!(Scraper::get("").unwrap().name, "TheGamesDB");
     assert_eq!(Scraper::get("ScreenScraper").unwrap().name, "ScreenScraper");

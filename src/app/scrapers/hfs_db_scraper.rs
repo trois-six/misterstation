@@ -448,7 +448,7 @@ fn find_media(v: &Value, scrape_source: &str) -> String {
 }
 
 /// The UI language (`fr` of `fr_FR`; `en` when not set).
-fn ui_language() -> String {
+pub(super) fn ui_language() -> String {
     let language = system_conf::get("system.language");
     if language.is_empty() {
         return "en".to_owned();

@@ -351,7 +351,7 @@ mod tests {
         // ScreenScraper only, ES's single picture
         crate::core::settings::set_string(
             "DisabledManualScrapers",
-            "TheGamesDB;HfsDB;IGDB;ArcadeDB",
+            "TheGamesDB;HfsDB;IGDB;ArcadeDB;MiSTer Artwork;Libretro",
         );
         crate::core::settings::set_string("ScrapperImageSrc", "box-2D");
         crate::core::settings::set_string("ScrapperThumbSrc", "");
