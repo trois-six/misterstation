@@ -473,6 +473,41 @@ pub fn read_text_with(
     }
     let base_has_databases = !config.databases.is_empty();
 
+    read_drop_ins(&mut config, ini_path, drop_in)?;
+
+    if !base_has_databases && config.database(DISTRIBUTION_MISTER_DB_ID).is_none() {
+        let db_url = ini
+            .defaults
+            .iter()
+            .find(|(k, _)| k == "db_url")
+            .map(|(_, v)| v.clone())
+            .unwrap_or_else(|| DISTRIBUTION_MISTER_DB_URL.to_owned());
+        let description = ini
+            .defaults
+            .iter()
+            .find(|(k, _)| k == "description")
+            .map(|(_, v)| v.trim().to_owned())
+            .filter(|d| !d.is_empty());
+        // Downloader takes DEFAULT's db_url as written (no quote
+        // stripping) for this implicit section.
+        config.databases.push(DbSection {
+            id: DISTRIBUTION_MISTER_DB_ID.to_owned(),
+            db_url,
+            description,
+            filter: None,
+            source: ini_path.to_path_buf(),
+        });
+    }
+    Ok(config)
+}
+
+/// The databases of the drop-in files of `ini_path` added to `config`
+/// (`drop_in`'s text in place of that file's, see [`read_text_with`]).
+fn read_drop_ins(
+    config: &mut Config,
+    ini_path: &Path,
+    drop_in: Option<DropInText<'_>>,
+) -> Result<(), ConfigError> {
     let mut files = drop_in_files(ini_path);
     if let Some((path, given)) = drop_in {
         files.retain(|f| f != path);
@@ -530,31 +565,7 @@ pub fn read_text_with(
             ));
         }
     }
-
-    if !base_has_databases && config.database(DISTRIBUTION_MISTER_DB_ID).is_none() {
-        let db_url = ini
-            .defaults
-            .iter()
-            .find(|(k, _)| k == "db_url")
-            .map(|(_, v)| v.clone())
-            .unwrap_or_else(|| DISTRIBUTION_MISTER_DB_URL.to_owned());
-        let description = ini
-            .defaults
-            .iter()
-            .find(|(k, _)| k == "description")
-            .map(|(_, v)| v.trim().to_owned())
-            .filter(|d| !d.is_empty());
-        // Downloader takes DEFAULT's db_url as written (no quote
-        // stripping) for this implicit section.
-        config.databases.push(DbSection {
-            id: DISTRIBUTION_MISTER_DB_ID.to_owned(),
-            db_url,
-            description,
-            filter: None,
-            source: ini_path.to_path_buf(),
-        });
-    }
-    Ok(config)
+    Ok(())
 }
 
 fn apply_mister_section(
@@ -701,6 +712,7 @@ fn sort_drop_ins(ini_path: &Path, files: &mut [PathBuf]) {
 
 /// `downloader/*.ini` then `downloader_*.ini` next to `ini_path`, each
 /// group sorted, hidden files skipped.
+#[must_use]
 pub fn drop_in_files(ini_path: &Path) -> Vec<PathBuf> {
     let dir = ini_path.parent().unwrap_or(Path::new("."));
     let list = |d: &Path, pred: &dyn Fn(&str) -> bool| -> Vec<PathBuf> {
