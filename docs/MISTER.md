@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -303,6 +303,21 @@ details, differences and costs are in the [compositor notes](porting/mister-fpga
   otherwise to the core[^main-user-io][^main-menu]. With MiSTerStation
   shown the OSD is hidden, so F1 can be one of its keys (checked on the
   board: no `MENU.CFG` written in `/media/fat/config`).
+
+## Sinden light guns
+
+MiSTerStation runs the `sinden-driver` program while a Sinden is plugged
+(`/media/fat/misterstation/sinden-driver`, installed and updated by START
+UPDATE from sinden-ui's releases, or fetched once when a Sinden is
+plugged and it is missing; see the [Sinden notes](porting/sinden.md)).
+It needs nothing from the kernel but usbfs: since driver 0.4.0 the gun's
+camera is captured in userspace over `/dev/bus/usb/BBB/DDD`, so the
+official MiSTer kernel, which has no media support, serves it as it is,
+with no kernel module (two guns need driver 0.4.1 or later). On a kernel
+that has `uvcvideo` (a custom one), the driver detaches it from the gun's
+camera while it runs. The camera's kernel modules earlier versions
+fetched for the stock kernel (`linux_modules/`, the
+`misterstation_kernel_modules` database) are no longer used.
 
 # The command FIFO (`command.rs`)
 
