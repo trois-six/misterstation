@@ -4,7 +4,7 @@ title: "MiSTer system libraries: MiSTerStation's catalogue against Degauss and t
 description: "The diff between the systems MiSTerStation's MiSTer catalogue (resources/mister/es_systems.cfg) knew on 2026-12-18 and the libraries Degauss 1.3.4 and the MiSTer distributions (Distribution_MiSTer, Update_All's databases) offer, how each core's MGL parameters were checked against its CONF_STR and Main_MiSTer's matching, the 95 systems added and 17 corrected, what was left out and why, the platform names and scraper ids, the costs, and how the catalogue could be updated without a release."
 tags: [research, mister, catalogue, es_systems, mgl, cores, degauss, update_all, scrapers, platforms]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T20:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/tree/761a69f8ee87a66118cdabe4153e9939ecbd6cca", title: "Degauss at 761a69f (v1.3.4: assets/systems.toml, catalogue/revision.json, docs/catalogue-revisions.md, README.md); PolyForm Noncommercial, facts only (folders, extensions, core names), no code copied" }
   - { id: distribution, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/tree/25d73b7c2293ac93024e431564a8d6cb8225bba0", title: "Distribution_MiSTer db.json at 25d73b7 (2026-12-18): the official cores, games folders and docs" }
@@ -93,7 +93,8 @@ aa271e41eb[^main-minimig]) and the Archimedes (MGL files ignored).
 
 A check script reproducing Main's matching was run on the whole
 catalogue against the fetched `CONF_STR`s; the test
-`spec::tests::shipped_catalogue_parameters` keeps the table within what
+`spec::tests::shipped_es_systems_cfg_is_valid` (through
+`catalogue::validate`, since 2026-12-18) keeps the table within what
 Main can match (one-digit indices, delays of 1 to 3 seconds, cores
 under the distributions' folders, known platforms, no extension claimed
 twice in a system).
@@ -361,8 +362,16 @@ same can be done without code in the binary's hot paths:
 3. The systems are reloaded at the next start (or by ES's "reload
    systems"); a failed or offline check leaves everything in place.
 
-Not built here: it needs the release-side manifest and an owner
-decision on where the revisions are published.
+Built on 2026-12-18 (the owner's decision), with these differences
+from the design above: no separate manifest (the revision, the format
+and the minimum version are attributes of the catalogue's
+`<systemList>`, the SHA-256 a `.sha256` file beside it, as for a
+MiSTerStation release); the revisions are assets of MiSTerStation's
+latest release; an installed catalogue is kept in
+`~/.emulationstation/mister-catalogue/` with the previous one, and used
+instead of `es_systems.cfg` only while it is newer, so the user's file
+is never rewritten. See [the porting notes](../porting/mister.md#catalogue-updates-without-a-release)
+and [the guide](../MISTER.md#systems-catalogue-updates).
 
 ## Decisions for the owner
 
@@ -379,8 +388,8 @@ decision on where the revisions are published.
    grouped or hidden by default.
 4. **ScreenScraper's map on MiSTer**: use Batocera's map (more systems
    with an id) instead of ES's on MiSTer installations.
-5. **Catalogue updates without a release**: build the manual check
-   described above.
+5. **Catalogue updates without a release**: built (2026-12-18), see
+   "Updating the catalogue without a release".
 
 [^degauss]: Degauss at 761a69f (v1.3.4: assets/systems.toml, catalogue/revision.json, docs/catalogue-revisions.md, README.md); PolyForm Noncommercial, facts only (folders, extensions, core names), no code copied
 [^distribution]: Distribution_MiSTer db.json at 25d73b7 (2026-12-18): the official cores, games folders and docs

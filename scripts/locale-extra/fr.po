@@ -3217,6 +3217,178 @@ msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "CERTAINES BASES DE DONNÉES N’ONT PAS PU ÊTRE VÉRIFIÉES"
 
 # machine translation, to review
+msgid "RESTORE"
+msgstr "RESTAURER"
+
+# machine translation, to review
+msgid "RELOAD"
+msgstr "RECHARGER"
+
+# machine translation, to review
+msgid "SYSTEMS CATALOGUE"
+msgstr "CATALOGUE DE SYSTÈMES"
+
+# machine translation, to review
+msgid "REVISION {} (INSTALLED)"
+msgstr "RÉVISION {} (INSTALLÉE)"
+
+# machine translation, to review
+msgid "REVISION {} (BUILT IN)"
+msgstr "RÉVISION {} (INTÉGRÉE)"
+
+# machine translation, to review
+msgid "ES_SYSTEMS_CUSTOM.CFG"
+msgstr "ES_SYSTEMS_CUSTOM.CFG"
+
+# machine translation, to review
+msgid "YOUR ES_SYSTEMS.CFG"
+msgstr "VOTRE ES_SYSTEMS.CFG"
+
+# machine translation, to review
+msgid "THE SYSTEMS AND CORES MISTERSTATION KNOWS, UPDATED WITHOUT A MISTERSTATION UPDATE"
+msgstr "LES SYSTÈMES ET CORES QUE MISTERSTATION CONNAÎT, MIS À JOUR SANS METTRE À JOUR MISTERSTATION"
+
+# machine translation, to review
+msgid "THE INSTALLED CATALOGUE IS NOT USED: {}"
+msgstr "LE CATALOGUE INSTALLÉ N’EST PAS UTILISÉ : {}"
+
+# machine translation, to review
+msgid "ES_SYSTEMS_CUSTOM.CFG REPLACES EVERY CATALOGUE WHILE IT EXISTS"
+msgstr "ES_SYSTEMS_CUSTOM.CFG REMPLACE TOUT CATALOGUE TANT QU’IL EXISTE"
+
+# machine translation, to review
+msgid "THE SYSTEMS LOADED NOW COME FROM ANOTHER CATALOGUE: RELOAD THEM TO USE THIS ONE"
+msgstr "LES SYSTÈMES CHARGÉS VIENNENT D’UN AUTRE CATALOGUE : RECHARGEZ-LES POUR UTILISER CELUI-CI"
+
+# machine translation, to review
+msgid "IN USE"
+msgstr "UTILISÉ"
+
+# machine translation, to review
+msgid "BUILT-IN CATALOGUE"
+msgstr "CATALOGUE INTÉGRÉ"
+
+# machine translation, to review
+msgid "REVISION {}"
+msgstr "RÉVISION {}"
+
+# machine translation, to review
+msgid "CHECK FOR A NEWER CATALOGUE"
+msgstr "CHERCHER UN CATALOGUE PLUS RÉCENT"
+
+# machine translation, to review
+msgid "IN MISTERSTATION'S LATEST RELEASE, ONLINE"
+msgstr "DANS LA DERNIÈRE VERSION DE MISTERSTATION, EN LIGNE"
+
+# machine translation, to review
+msgid "INSTALL FROM A FILE"
+msgstr "INSTALLER DEPUIS UN FICHIER"
+
+# machine translation, to review
+msgid "A MISTER-CATALOGUE-<REVISION>.CFG AND ITS .SHA256 IN A MISTERSTATION-OFFLINE-UPDATE FOLDER ON THE SD CARD OR A USB DRIVE, WITHOUT THE NETWORK"
+msgstr "UN MISTER-CATALOGUE-<RÉVISION>.CFG ET SON .SHA256 DANS UN DOSSIER MISTERSTATION-OFFLINE-UPDATE SUR LA CARTE SD OU UNE CLÉ USB, SANS RÉSEAU"
+
+# machine translation, to review
+msgid "RESTORE THE PREVIOUS CATALOGUE"
+msgstr "RESTAURER LE CATALOGUE PRÉCÉDENT"
+
+# machine translation, to review
+msgid "THE INSTALLED ONE BECOMES THE PREVIOUS ONE"
+msgstr "L’INSTALLÉ DEVIENT LE PRÉCÉDENT"
+
+# machine translation, to review
+msgid "USE THE BUILT-IN CATALOGUE"
+msgstr "UTILISER LE CATALOGUE INTÉGRÉ"
+
+# machine translation, to review
+msgid "THE INSTALLED ONE IS KEPT AS THE PREVIOUS ONE"
+msgstr "L’INSTALLÉ EST GARDÉ COMME PRÉCÉDENT"
+
+# machine translation, to review
+msgid "NO NETWORK: CONNECT MISTER TO A NETWORK, OR COPY THE CATALOGUE TO A MISTERSTATION-OFFLINE-UPDATE FOLDER AND INSTALL IT FROM THE FILE."
+msgstr "PAS DE RÉSEAU : CONNECTEZ LE MISTER À UN RÉSEAU, OU COPIEZ LE CATALOGUE DANS UN DOSSIER MISTERSTATION-OFFLINE-UPDATE ET INSTALLEZ-LE DEPUIS LE FICHIER."
+
+# machine translation, to review
+msgid "MISTER'S CLOCK IS NOT SET YET (NO TIME SERVER REACHED): TRY AGAIN IN A MOMENT, OR INSTALL THE CATALOGUE FROM A FILE."
+msgstr "L’HORLOGE DU MISTER N’EST PAS ENCORE RÉGLÉE (AUCUN SERVEUR DE TEMPS JOINT) : RÉESSAYEZ DANS UN INSTANT, OU INSTALLEZ LE CATALOGUE DEPUIS UN FICHIER."
+
+# machine translation, to review
+msgid "MISTERSTATION {} HAS NO SYSTEMS CATALOGUE."
+msgstr "MISTERSTATION {} N’A PAS DE CATALOGUE DE SYSTÈMES."
+
+# machine translation, to review
+msgid "REVISION {} IS NOT NEWER THAN THE CATALOGUE IN USE (REVISION {})."
+msgstr "LA RÉVISION {} N’EST PAS PLUS RÉCENTE QUE LE CATALOGUE UTILISÉ (RÉVISION {})."
+
+# machine translation, to review
+msgid "THIS CATALOGUE NEEDS MISTERSTATION {} OR LATER: UPDATE MISTERSTATION FIRST."
+msgstr "CE CATALOGUE DEMANDE MISTERSTATION {} OU PLUS RÉCENT : METTEZ D’ABORD MISTERSTATION À JOUR."
+
+# machine translation, to review
+msgid "THIS CATALOGUE IS FOR A NEWER MISTERSTATION: UPDATE MISTERSTATION FIRST."
+msgstr "CE CATALOGUE EST POUR UN MISTERSTATION PLUS RÉCENT : METTEZ D’ABORD MISTERSTATION À JOUR."
+
+# machine translation, to review
+msgid "CHECKING FOR A NEWER CATALOGUE..."
+msgstr "RECHERCHE D’UN CATALOGUE PLUS RÉCENT..."
+
+# machine translation, to review
+msgid "THE SYSTEMS CATALOGUE IS UP TO DATE"
+msgstr "LE CATALOGUE DE SYSTÈMES EST À JOUR"
+
+# machine translation, to review
+msgid "COULD NOT CHECK FOR A NEWER CATALOGUE: THE CATALOGUE IN USE IS KEPT.\n{}"
+msgstr "IMPOSSIBLE DE CHERCHER UN CATALOGUE PLUS RÉCENT : LE CATALOGUE UTILISÉ EST GARDÉ.\n{}"
+
+# machine translation, to review
+msgid "NO SYSTEMS CATALOGUE FOUND. COPY MISTER-CATALOGUE-<REVISION>.CFG AND ITS .SHA256 (ASSETS OF MISTERSTATION'S RELEASES) TO A MISTERSTATION-OFFLINE-UPDATE FOLDER ON THE SD CARD OR A USB DRIVE."
+msgstr "AUCUN CATALOGUE DE SYSTÈMES TROUVÉ. COPIEZ MISTER-CATALOGUE-<RÉVISION>.CFG ET SON .SHA256 (FICHIERS DES VERSIONS DE MISTERSTATION) DANS UN DOSSIER MISTERSTATION-OFFLINE-UPDATE SUR LA CARTE SD OU UNE CLÉ USB."
+
+# machine translation, to review
+msgid "REVISION {} ON {}"
+msgstr "RÉVISION {} SUR {}"
+
+# machine translation, to review
+msgid "THIS CATALOGUE CANNOT BE INSTALLED: THE CATALOGUE IN USE IS KEPT.\n{}"
+msgstr "CE CATALOGUE NE PEUT PAS ÊTRE INSTALLÉ : LE CATALOGUE UTILISÉ EST GARDÉ.\n{}"
+
+# machine translation, to review
+msgid "AND {} MORE"
+msgstr "ET {} DE PLUS"
+
+# machine translation, to review
+msgid "SYSTEMS CATALOGUE REVISION {} ({} SYSTEMS) IS READY."
+msgstr "LE CATALOGUE DE SYSTÈMES RÉVISION {} ({} SYSTÈMES) EST PRÊT."
+
+# machine translation, to review
+msgid "NO LONGER LISTED: {}"
+msgstr "PLUS LISTÉS : {}"
+
+# machine translation, to review
+msgid "INSTALL IT?"
+msgstr "L’INSTALLER ?"
+
+# machine translation, to review
+msgid "RESTORE THE PREVIOUS SYSTEMS CATALOGUE?"
+msgstr "RESTAURER LE CATALOGUE DE SYSTÈMES PRÉCÉDENT ?"
+
+# machine translation, to review
+msgid "USE THE BUILT-IN SYSTEMS CATALOGUE? THE INSTALLED ONE IS KEPT: RESTORE THE PREVIOUS CATALOGUE BRINGS IT BACK."
+msgstr "UTILISER LE CATALOGUE DE SYSTÈMES INTÉGRÉ ? L’INSTALLÉ EST GARDÉ : RESTAURER LE CATALOGUE PRÉCÉDENT LE REMET."
+
+# machine translation, to review
+msgid "THE SYSTEMS CATALOGUE WAS NOT CHANGED.\n{}"
+msgstr "LE CATALOGUE DE SYSTÈMES N’A PAS ÉTÉ CHANGÉ.\n{}"
+
+# machine translation, to review
+msgid "IN USE: {}."
+msgstr "UTILISÉ : {}."
+
+# machine translation, to review
+msgid "RELOAD THE SYSTEMS NOW? OTHERWISE AT THE NEXT START."
+msgstr "RECHARGER LES SYSTÈMES MAINTENANT ? SINON AU PROCHAIN DÉMARRAGE."
+
+# machine translation, to review
 msgid "{} TO {}"
 msgstr "{} VERS {}"
 

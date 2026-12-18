@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T01:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T20:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -564,6 +564,29 @@ FFmpeg is linked statically under the LGPL 2.1: `just ffmpeg-source`
 tarballs. The notice points to it and to MiSTerStation's public source
 and `scripts/build-ffmpeg.sh` as the means to relink with another
 FFmpeg.
+
+The MiSTer systems catalogue is a release asset too:
+`scripts/mister-catalogue.sh dist` copies `resources/mister/es_systems.cfg`
+to `dist/mister-catalogue-<revision>.cfg` with its `.sha256` (the
+revision is its `<systemList catalogue-revision>`), and the release
+workflow attaches both to the draft. UPDATES > SYSTEMS CATALOGUE finds
+them in the latest release ([MiSTer guide](MISTER.md#systems-catalogue-updates)).
+A catalogue-only update, without a MiSTerStation release:
+
+1. Change `resources/mister/es_systems.cfg` and raise
+   `catalogue-revision` by one. Raise `min-misterstation` when the
+   catalogue needs a newer MiSTerStation (a `<mister>` attribute, a
+   platform or a feature an older one lacks: it would load it wrongly);
+   `catalogue-format` only when an older MiSTerStation would misread the
+   file (they then refuse it).
+2. Commit it, then `just mister-catalogue`: the catalogue's tests
+   (`mister::catalogue::validate`, the check MiSTerStation runs before
+   installing a catalogue), then the two files in `dist/`.
+3. Add both files to the latest published release (`gh release upload
+   <tag> dist/mister-catalogue-<revision>.cfg
+   dist/mister-catalogue-<revision>.cfg.sha256`; GitHub's latest release
+   leaves out drafts and pre-releases). Older catalogue assets may stay:
+   MiSTerStation takes the highest revision that has its `.sha256`.
 
 The menu core's licence (its text, and its source or a written offer if
 it is GPL) is not shipped yet: a `TODO(owner)` in

@@ -26,6 +26,8 @@
 //!   [`release`]: a MiSTerStation release installed from that folder.
 //! * [`auto_check`]: the automatic check for updates' MiSTer check
 //!   (`app::update_check`), [`run_check`] without a progress card.
+//! * [`systems_catalogue`]: a newer MiSTer systems catalogue from
+//!   MiSTerStation's releases or a file, without a MiSTerStation release.
 //!
 //! Nothing runs by itself: a menu calls [`UpdateTask::spawn`] (one worker
 //! thread for the whole check or update, ended with it), which reports
@@ -57,6 +59,7 @@ pub mod release;
 pub mod sinden_driver;
 pub mod space;
 pub mod store;
+pub mod systems_catalogue;
 pub mod ua_catalog;
 pub mod ua_store;
 

@@ -22,7 +22,9 @@
 //! * [`game_drives`]: a system's games folders on the merged USB drives
 //!   and network shares (Batocera's merged drives), [`fs_probe`]: the
 //!   drives' file systems and ids, [`mounts`]: the mount table.
-//! * [`spec`]: the `<mister>` element of `es_systems.cfg`.
+//! * [`spec`]: the `<mister>` element of `es_systems.cfg`;
+//!   [`catalogue`]: the systems catalogue, its revisions installed from
+//!   UPDATES and its consistency rules (feature `mister-system`).
 //! * [`romsets`]: Neo Geo ROM sets (zips and folders) named by the core's
 //!   `romsets.xml`, listed as games.
 //! * [`launcher`]: the MiSTer equivalent of `FileData::launchGame` and the
@@ -37,6 +39,8 @@
 //!
 //! The full launch/return sequence is documented in `docs/MISTER.md`.
 
+#[cfg(any(feature = "mister-system", test))]
+pub mod catalogue;
 pub mod command;
 pub mod compositor;
 pub mod core_browser;

@@ -1709,10 +1709,22 @@ impl SystemData {
     /// loaded (Batocera scans the working folder):
     /// [`LoadSystemError::NoPathOrExtension`].
     pub fn load_system_named(name: &str) -> Result<SystemDataRef, LoadSystemError> {
-        let path = Self::get_config_path(false);
+        let es_path = Self::get_config_path(false);
+        // MiSTer: the systems catalogue installed from UPDATES, as the
+        // systems were loaded
+        #[cfg(any(feature = "mister-system", test))]
+        let path = crate::app::mister::catalogue::choose(
+            std::path::Path::new(&crate::core::paths::user_es()),
+            &es_path,
+            crate::app::update_check::PROGRAM_VERSION,
+            false,
+        )
+        .path;
+        #[cfg(not(any(feature = "mister-system", test)))]
+        let path = es_path.clone();
         // (no `exists` first: a missing file fails to load the same way)
         let mut doc = XmlDocument::new();
-        if !doc.load_file(&path).ok() {
+        if !doc.load_file(&path).ok() && (path == es_path || !doc.load_file(&es_path).ok()) {
             return Err(LoadSystemError::NotFound);
         }
         let Some(system_list) = doc.child("systemList") else {
@@ -1789,7 +1801,13 @@ impl SystemData {
         // every system's theme parses the shared theme files once
         let _theme_files = FileCacheScope::new();
 
-        let path = Self::get_config_path(false);
+        let es_path = Self::get_config_path(false);
+        // MiSTer: the systems catalogue installed from UPDATES, when it is
+        // usable and newer (one `stat` when there is none)
+        #[cfg(any(feature = "mister-system", test))]
+        let path = crate::app::mister::catalogue::config_path(&es_path);
+        #[cfg(not(any(feature = "mister-system", test)))]
+        let path = es_path.clone();
 
         log::info!("Loading system config file {path}...");
 
@@ -1799,7 +1817,17 @@ impl SystemData {
             return false;
         }
 
-        let Some(mut systems) = read_config(&path) else {
+        let systems = read_config(&path).or_else(|| {
+            // an installed catalogue that cannot be parsed never stops the
+            // start: ES's file instead
+            if path == es_path || !file_system_util::exists(&es_path) {
+                return None;
+            }
+            #[cfg(any(feature = "mister-system", test))]
+            crate::app::mister::catalogue::loaded_fallback(&path, &es_path);
+            read_config(&es_path)
+        });
+        let Some(mut systems) = systems else {
             return false;
         };
 

@@ -20,6 +20,9 @@
 //! * OPTIONAL DATABASES (`optional_databases.rs`): Batocera's content
 //!   downloader, the well-known optional databases added to or removed
 //!   from `downloader.ini`; START UPDATE installs them.
+//! * SYSTEMS CATALOGUE (`systems_catalogue.rs`): the MiSTer systems
+//!   catalogue in use, a newer one from MiSTerStation's releases or a
+//!   file, the rollbacks.
 //! * LINUX UPDATE (cargo feature `mister-linux-update`): every safeguard
 //!   of the updater is shown with its state (memory, free space, boot
 //!   disk layout, checksums, previous system kept, bootloader read back,
@@ -68,6 +71,8 @@ pub struct Overview {
     pub databases: Result<Vec<(String, String)>, String>,
     /// Main_MiSTer or its menu core was replaced: restart before anything.
     pub reboot_pending: bool,
+    /// The MiSTer systems catalogues (SYSTEMS CATALOGUE's row).
+    pub catalogue: Option<crate::app::mister::system::update::systems_catalogue::State>,
 }
 
 /// A finished check or update.
@@ -264,6 +269,9 @@ impl UpdatesBackend for SystemUpdates {
                 })
                 .map_err(|e| e.to_string()),
             reboot_pending: update::reboot_pending(),
+            catalogue: Some(super::systems_catalogue::CatalogueBackend::state(
+                &super::systems_catalogue::SystemCatalogue,
+            )),
         }
     }
 
@@ -674,6 +682,7 @@ fn build(
     } else {
         linux_rows(s, backend, &overview.linux_version, "", running.is_none());
     }
+    super::systems_catalogue::add_row(s, overview.catalogue.as_ref());
     add_auto_check_switch(s);
 
     s.add_group(tr("DATABASES"));
@@ -1389,6 +1398,7 @@ mod tests {
                 )
                 .collect()),
                 reboot_pending: *self.reboot_pending.lock().unwrap(),
+                catalogue: None,
             }
         }
         fn start(&self, job: Job, done: JobDone) -> Result<(), String> {
@@ -1586,6 +1596,7 @@ mod tests {
                 "CHECK FOR UPDATES",
                 "START UPDATE",
                 "START LOCAL MEDIA UPDATE",
+                "SYSTEMS CATALOGUE",
                 "CHECK FOR UPDATES AUTOMATICALLY",
                 "OPTIONAL DATABASES",
                 "DISTRIBUTION_MISTER",

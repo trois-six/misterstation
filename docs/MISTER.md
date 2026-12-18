@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T20:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -707,6 +707,75 @@ They
 load the chosen `.rbf`, `.mra` or `.mgl` itself, as Main's menu does;
 the cores and favorites use `ignore` as their platform (no scraping).
 
+## Systems catalogue updates
+
+The systems MiSTerStation knows (the catalogue above) can be updated
+without a MiSTerStation release: SYSTEM SETTINGS > UPDATES (or UPDATES
+& DOWNLOADS) > SYSTEMS CATALOGUE. Its row shows the catalogue in use:
+REVISION 3 (INSTALLED), REVISION 1 (BUILT IN), YOUR ES_SYSTEMS.CFG (a
+file without a revision) or ES_SYSTEMS_CUSTOM.CFG.
+
+* **CHECK FOR A NEWER CATALOGUE** asks MiSTerStation's latest release
+  (where the automatic check for updates asks, or
+  `MISTERSTATION_RELEASES_URL`) for its `mister-catalogue-<revision>.cfg`.
+  Nothing is downloaded when its revision is not newer than the one in
+  use. It runs only when selected: never at start or while idle, and not
+  with the automatic check for updates. Without a network it fails at
+  once with a message; with an unset clock it waits 10 seconds at most.
+* **INSTALL FROM A FILE**: the same file and its `.sha256`, copied to a
+  `misterstation-offline-update` folder at the root of the SD card or of
+  a USB drive (see [Offline updates](#offline-updates)); no network.
+* Before anything is written, the file's SHA-256 must be the one of its
+  `.sha256` (as for a MiSTerStation release: releases are not signed),
+  the whole file must parse, every system must pass the checks the
+  shipped catalogue's tests run (unique names, ES's required elements,
+  known platforms, a valid `<mister>` whose every extension reaches a
+  slot, slot numbers Main can match, delays of 1 to 3 seconds, cores in
+  the distributions' folders, the archives of a folder listed by one
+  system), its `catalogue-format` must be one this MiSTerStation reads,
+  its `min-misterstation` not newer than it, and its revision newer than
+  the catalogue in use. The question before installing names the
+  systems it adds and those it no longer lists.
+* After installing, MiSTerStation offers to reload the systems now;
+  otherwise the new catalogue is used from the next start.
+* **RESTORE THE PREVIOUS CATALOGUE** puts back the catalogue the
+  installed one replaced (and keeps the installed one as the previous
+  one); **USE THE BUILT-IN CATALOGUE** sets the installed one aside
+  (RESTORE THE PREVIOUS CATALOGUE brings it back).
+
+The installed catalogue is
+`/media/fat/misterstation/.emulationstation/mister-catalogue/es_systems.cfg`,
+the previous one `es_systems.cfg.previous` beside it. When the systems
+load, it is used instead of `.emulationstation/es_systems.cfg` (the
+built-in catalogue, or your own file) only while it is newer than that
+file and this MiSTerStation can read it: a newer `es_systems.cfg` (a
+MiSTerStation release's, once in place: the installer keeps an existing
+file and writes the release's as `es_systems.cfg.new`) takes over by
+itself. A damaged installed catalogue
+never stops MiSTerStation: `es_systems.cfg` is loaded instead and the
+reason is written to the log (and shown in SYSTEMS CATALOGUE).
+Batocera's `es_systems_custom.cfg`, when you have one, replaces every
+catalogue as before, and the `es_systems_*.cfg` overlays apply on top of
+the catalogue in use: keep your own systems and changes in an overlay
+(`es_systems_mine.cfg`) so that catalogue updates leave them alone.
+
+The file is an ordinary `es_systems.cfg` whose `<systemList>` carries
+three attributes ES ignores:
+
+```xml
+<systemList catalogue-format="1" catalogue-revision="3" min-misterstation="0.2.0">
+```
+
+`catalogue-format` changes only when an older MiSTerStation would
+misread the file; `catalogue-revision` grows by one at every published
+change; `min-misterstation` is the oldest MiSTerStation that runs it.
+How a revision is published: [development notes](development.md#release-packaging).
+
+Cost: one `stat` of the installed catalogue each time the systems load;
+when there is one, the start of it and of `es_systems.cfg` (their
+`<systemList>` tags), and the catalogue is parsed instead of
+`es_systems.cfg`. Nothing else is read, polled or kept.
+
 ## Core builds and RetroAchievements
 
 The other builds of a system's core that Update_All's databases install
@@ -930,6 +999,8 @@ misterstation-offline-update/              at the root of the SD card or a USB d
   misterstation-<version>-mister.tar.gz    optional: a MiSTerStation release
   misterstation-<version>-mister.tar.gz.sha256
   update_all.pyz                           optional: the list of optional databases
+  mister-catalogue-<revision>.cfg          optional: a systems catalogue (SYSTEMS CATALOGUE)
+  mister-catalogue-<revision>.cfg.sha256
   <name>.json, <name>.json.zip             optional: databases of your own
 ```
 
@@ -959,6 +1030,9 @@ on the SD card too):
 
    Options: `--misterstation misterstation-<version>-mister.tar.gz` adds a
    MiSTerStation release (its `.sha256` is copied too, or computed);
+   `--catalogue mister-catalogue-<revision>.cfg` adds a systems
+   catalogue (its `.sha256` is copied too, or computed; UPDATES >
+   SYSTEMS CATALOGUE > INSTALL FROM A FILE installs it);
    `--sinden-driver` adds the Sinden light gun driver;
    `--retroachievements` adds odelot's RetroAchievements Main_MiSTer and
    its cores (RETROACHIEVEMENT SETTINGS > MAIN_MISTER WITH

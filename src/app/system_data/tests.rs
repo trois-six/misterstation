@@ -3101,3 +3101,56 @@ fn mgls_of_a_shared_folder_are_listed_by_one_system() {
 
 /// The library index against the scan.
 mod index;
+
+/// MiSTer: a systems catalogue installed from UPDATES (newer than
+/// `es_systems.cfg`) is loaded instead of it; one whose body cannot be
+/// parsed falls back to `es_systems.cfg`, and the start goes on.
+#[test]
+fn an_installed_systems_catalogue_is_loaded_and_never_blocks_the_start() {
+    use crate::app::mister::catalogue::{self, Source};
+    let env = setup();
+    settings::set_string("CollectionSystemsAuto", "");
+    settings::set_string("CollectionSystemsCustom", "");
+    collection_system_manager::ensure_init_for_tests();
+    env.touch("nes/a.nes");
+    env.touch("snes/b.sfc");
+    let system = |name: &str, ext: &str| {
+        format!(
+            "<system><name>{name}</name><fullname>{name}</fullname><path>{}</path>\
+             <extension>{ext}</extension><command>c</command></system>",
+            env.path(name)
+        )
+    };
+    let list = |revision: u32, systems: &str| {
+        format!(
+            "<systemList catalogue-format=\"1\" catalogue-revision=\"{revision}\" \
+             min-misterstation=\"0.1.0\">{systems}</systemList>"
+        )
+    };
+    write_cfg(&env, "es_systems.cfg", &list(1, &system("nes", ".nes")));
+    let installed = format!("{}/.emulationstation/mister-catalogue", env.home);
+    fs::create_dir_all(&installed).unwrap();
+    let installed = format!("{installed}/es_systems.cfg");
+    fs::write(
+        &installed,
+        list(2, &(system("nes", ".nes") + &system("snes", ".sfc"))),
+    )
+    .unwrap();
+    assert!(SystemData::load_config(false));
+    assert_eq!(system_names()[..2], ["nes", "snes"]);
+    let loaded = catalogue::loaded().unwrap();
+    assert_eq!(
+        (loaded.source, loaded.revision),
+        (Source::Installed, Some(2))
+    );
+    assert_eq!(loaded.path, installed);
+    // a damaged body: es_systems.cfg
+    fs::write(&installed, list(3, "<system><name>snes")).unwrap();
+    assert!(SystemData::load_config(false));
+    assert_eq!(system_names()[..1], ["nes"]);
+    assert!(!system_names().contains(&"snes".to_owned()));
+    let loaded = catalogue::loaded().unwrap();
+    assert_eq!(loaded.source, Source::BuiltIn);
+    assert!(loaded.path.ends_with("/.emulationstation/es_systems.cfg"));
+    SystemData::delete_systems();
+}

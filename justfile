@@ -231,6 +231,16 @@ package-pi version=`git describe --tags --always --dirty` binary=(env("CARGO_TAR
 ffmpeg-source:
     scripts/build-ffmpeg.sh --source dist
 
+# The MiSTer systems catalogue as a release asset (UPDATES > SYSTEMS
+# CATALOGUE finds it in the latest release): its tests first (the check
+# MiSTerStation runs before installing it), then the file and its .sha256.
+# A catalogue-only update: raise catalogue-revision, run this, add the two
+# files to the latest release (docs/development.md, "Release packaging").
+[doc("The MiSTer systems catalogue release asset and its .sha256 in dist/, after its tests")]
+mister-catalogue out="dist":
+    cargo test --lib -- mister::catalogue::tests
+    scripts/mister-catalogue.sh {{out}}
+
 # What the release workflow runs, in one go (no draft release), the
 # binaries embedding the real commit.
 [doc("Locally, the whole release: verify, optional features, MSRV, binaries, tarballs")]
@@ -246,6 +256,8 @@ release rbf="":
     just package-mister "{{rbf}}" "$version" target/verify-armv7/{{armv7}}/release/misterstation
     just package-pi "$version" target/verify-aarch64/{{aarch64}}/release/misterstation
     just ffmpeg-source
+    # the catalogue's tests ran in `just verify`
+    scripts/mister-catalogue.sh dist
 
 _ffmpeg-armv7:
     [ -n "${FFMPEG_DIR:-}" ] || [ -f target/ffmpeg/{{armv7}}/lib/libavcodec.a ] || ZIG="$CARGO_ZIGBUILD_ZIG_PATH" scripts/build-ffmpeg-armv7.sh

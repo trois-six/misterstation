@@ -22,6 +22,11 @@ computer that has the network:
 * `--misterstation FILE`: a MiSTerStation release tarball and its
   `.sha256` (computed when missing), copied to the folder (older releases
   there are removed);
+* `--catalogue FILE`: a MiSTer systems catalogue
+  (`mister-catalogue-<revision>.cfg`, an asset of MiSTerStation's
+  releases) and its `.sha256` (computed when missing), copied to the
+  folder (older catalogues there are removed): UPDATES > SYSTEMS
+  CATALOGUE > INSTALL FROM A FILE installs it;
 * `--update-all`: Update_All's latest `update_all.pyz` (its SHA-256
   checked against the release's `.sha256`), copied to the folder: OPTIONAL
   DATABASES > LOAD THE LIST FROM A FILE reads the list of optional
@@ -49,6 +54,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import threading
@@ -387,6 +393,27 @@ def add_release(folder, tarball):
     print(f"MiSTerStation release: {name}")
 
 
+CATALOGUE = re.compile(r"mister-catalogue-([0-9]+)\.cfg", re.IGNORECASE)
+
+
+def add_catalogue(folder, catalogue):
+    name = os.path.basename(catalogue)
+    if not CATALOGUE.fullmatch(name):
+        raise SystemExit(f"{catalogue}: not a systems catalogue (mister-catalogue-<revision>.cfg)")
+    for old in os.listdir(folder):
+        stem = old[:-len(".sha256")] if old.lower().endswith(".sha256") else old
+        if CATALOGUE.fullmatch(stem) and stem != name:
+            os.remove(os.path.join(folder, old))
+    shutil.copyfile(catalogue, os.path.join(folder, name))
+    sha = catalogue + ".sha256"
+    if os.path.isfile(sha):
+        shutil.copyfile(sha, os.path.join(folder, name + ".sha256"))
+    else:
+        with open(os.path.join(folder, name + ".sha256"), "w", encoding="ascii") as f:
+            f.write(f"{digest(catalogue, 'sha256')}  {name}\n")
+    print(f"Systems catalogue: {name}")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(
         description="Prepares a MiSTerStation offline update folder (START LOCAL MEDIA UPDATE).")
@@ -405,6 +432,8 @@ def main(argv=None):
                    help="add the Sinden light gun driver")
     p.add_argument("--misterstation", metavar="TARBALL",
                    help="add a MiSTerStation release (misterstation-*-mister.tar.gz)")
+    p.add_argument("--catalogue", metavar="FILE",
+                   help="add a MiSTer systems catalogue (mister-catalogue-<revision>.cfg)")
     p.add_argument("--update-all", action="store_true",
                    help="add Update_All's update_all.pyz (the list of optional databases)")
     p.add_argument("--retroachievements", action="store_true",
@@ -426,7 +455,7 @@ def main(argv=None):
             raise SystemExit(f"--db {item}: expected ID=URL")
         dbs.append((db_id.strip().lower(), url.strip()))
     if not (args.ini or args.db or args.misterstation or args.sinden_driver or args.update_all
-            or args.retroachievements):
+            or args.retroachievements or args.catalogue):
         dbs.append((DISTRIBUTION_ID, DISTRIBUTION_URL))
     for db_id, url in dbs:
         if url.startswith("http"):
@@ -437,6 +466,8 @@ def main(argv=None):
         add_sinden_driver(mirror)
     if args.misterstation:
         add_release(folder, args.misterstation)
+    if args.catalogue:
+        add_catalogue(folder, args.catalogue)
     if args.update_all:
         add_update_all(folder, mirror)
     if args.retroachievements:
