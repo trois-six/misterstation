@@ -26,4 +26,5 @@ pub mod services;
 pub mod sinden_cores;
 pub mod storage;
 pub mod system_screen;
+pub mod systems_catalogue;
 pub mod updates;
