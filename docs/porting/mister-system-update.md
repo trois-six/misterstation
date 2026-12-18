@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T22:40:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -1099,7 +1099,13 @@ Linux updater and the release's `updateboot`[^release], with guards:
    `<disk>p1`, `<disk>` and the u-boot partition (`p3` when it exists,
    old layout, else `p2`) block devices, the MBR signed and that
    partition's type `0xA2`. After the download the real unpacked size is
-   checked again, and with `uboot.img` known, the partition's size.
+   checked again, and with `uboot.img` known, the partition's size. The
+   kernel mounts `/media/fat` itself (`root=/dev/mmcblk0p1`, the root file
+   system being the loop-mounted `linux.img`), so `/proc/mounts` names its
+   source `/dev/root`: a source of another name counts as `<disk>p1` when
+   the mount's device number (`st_dev`) is that partition's (`st_rdev`).
+   Found on the board on 2026-12-18: comparing the name alone refused
+   LINUX UPDATE on every MiSTer (BOOT DISK: NOT MET, `found /dev/root`).
 3. Download to `/media/fat/linux.7z` (MD5, size); one pass of the 7z
    reader verifies every member's CRC and unpacks `files/linux/*` to
    `/media/fat/linux.update` (Downloader runs `7za t` then `7za x`; the
