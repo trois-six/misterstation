@@ -3450,6 +3450,10 @@ msgstr "EGUNERAKETA PREST DAGO"
 msgid "REBOOT TO APPLY"
 msgstr "BERABIARAZI EZARTZEKO"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Instalatuta"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} deskonektatuta"
@@ -3494,10 +3498,6 @@ msgstr "WIFI HERRIALDEA"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "HARI GABEKO SAREAK BILATZEN..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Instalatuta"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

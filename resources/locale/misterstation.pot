@@ -2597,6 +2597,36 @@ msgstr ""
 msgid "INCLUDED SCRAPERS"
 msgstr ""
 
+msgid "MISTER ARTWORK"
+msgstr ""
+
+msgid "DATABASE FOLDER"
+msgstr ""
+
+msgid "INSTALL OR UPDATE THE DATABASES"
+msgstr ""
+
+msgid "LIBRETRO"
+msgstr ""
+
+msgid "LOCAL MIRROR"
+msgstr ""
+
+msgid "UPDATE THE DATABASES"
+msgstr ""
+
+msgid "UPDATING..."
+msgstr ""
+
+msgid ""
+"NO LIBRETRO DATABASE TO UPDATE: THEY ARE DOWNLOADED WHEN A SCRAPE NEEDS THEM, OR READ FROM THE LOCAL MIRROR."
+msgstr ""
+
+msgid ""
+"THE LIBRETRO DATABASES COULD NOT BE UPDATED, THE SAVED ONES ARE KEPT:\n"
+"{}"
+msgstr ""
+
 msgid "SCREENSCRAPER"
 msgstr ""
 
@@ -2623,6 +2653,11 @@ msgstr ""
 
 msgid "FILTERS"
 msgstr ""
+
+msgid "{} LIBRETRO DATABASE UPDATED."
+msgid_plural "{} LIBRETRO DATABASES UPDATED."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "start"
 msgstr ""
@@ -3810,6 +3845,43 @@ msgid "UPDATE IS READY"
 msgstr ""
 
 msgid "REBOOT TO APPLY"
+msgstr ""
+
+msgid "GAME ARTWORK DATABASES"
+msgstr ""
+
+msgid "3D BOXES"
+msgstr ""
+
+msgid "BOX + SCREENSHOT"
+msgstr ""
+
+msgid "2D BOXES"
+msgstr ""
+
+msgid "BOXES"
+msgstr ""
+
+msgid "SCREENSHOTS"
+msgstr ""
+
+msgid "TITLE SCREENS"
+msgstr ""
+
+msgid "INSTALLED"
+msgstr ""
+
+msgid "WITHOUT A NETWORK"
+msgstr ""
+
+msgid ""
+"COPY A DOCS FOLDER OF THE DATABASES TO THE SD CARD OR A USB DRIVE: THE MISTER ARTWORK SCRAPER READS IT AS IT IS."
+msgstr ""
+
+msgid "DOWNLOADER.INI"
+msgstr ""
+
+msgid "STYLE"
 msgstr ""
 
 msgid "DISPLAY AND YES/NO (DEFAULT)"
@@ -5528,9 +5600,6 @@ msgstr ""
 msgid "FILE"
 msgstr ""
 
-msgid "INSTALLED"
-msgstr ""
-
 msgid "LIST IN USE"
 msgstr ""
 
@@ -5558,7 +5627,7 @@ msgstr ""
 msgid "YOUR OWN, BY ITS URL OR FROM A DATABASE FILE"
 msgstr ""
 
-msgid "DOWNLOADER.INI"
+msgid "BOXES, SCREENSHOTS AND TITLE SCREENS FOR THE MISTER ARTWORK SCRAPER"
 msgstr ""
 
 msgid "OTHER DATABASES"
@@ -6153,9 +6222,6 @@ msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
 msgstr ""
 
 msgid "CHECKING FOR UPDATES..."
-msgstr ""
-
-msgid "UPDATING..."
 msgstr ""
 
 msgid "UPDATING LINUX..."

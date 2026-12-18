@@ -2532,6 +2532,10 @@ msgstr "Η ΑΝΑΒΑΘΜΙΣΗ ΕΙΝΑΙ ΕΤΟΙΜΗ"
 msgid "REBOOT TO APPLY"
 msgstr "ΕΠΑΝΕΚΚΙΝΗΣΗ ΓΙΑ ΕΦΑΡΜΟΓΗ"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Εγκατεστημενα"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} αποσυνθεθηκε"
@@ -2570,10 +2574,6 @@ msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΑΣΥΡΜΑΤΗΣ ΣΥΝΔΕΣΗΣ"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ΑΝΑΖΗΤΗΣΗ ΑΣΥΡΜΑΤΩΝ ΔΙΚΤΥΩΝ..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Εγκατεστημενα"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

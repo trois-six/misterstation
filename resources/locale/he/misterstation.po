@@ -1916,6 +1916,10 @@ msgstr "עדכון מוכן להתקנה"
 msgid "REBOOT TO APPLY"
 msgstr "הפעל מחדש בכדי להחיל הגדרות"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "מותקן"
+
 msgid "KEYBOARD"
 msgstr "מקלדת"
 
@@ -1945,10 +1949,6 @@ msgstr "הפוך WI-FI לזמין"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "סורק רשתות אלחוטיות..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "מותקן"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

@@ -2675,6 +2675,9 @@ msgstr "SCRAPE MANUALE"
 msgid "INCLUDED SCRAPERS"
 msgstr "SCRAPERS INCLUSI"
 
+msgid "UPDATING..."
+msgstr "AGGIORNAMENTO..."
+
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
 
@@ -3875,6 +3878,13 @@ msgstr "AGGIORNAMENTO PRONTO"
 
 msgid "REBOOT TO APPLY"
 msgstr "RIAVVIA PER APPLICARE"
+
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Installato"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
 
 msgid ""
 "PAIR WITH '{}'?\n"
@@ -5439,13 +5449,6 @@ msgstr ""
 "IMPOSSIBILE RIPRISTINARE LE IMPOSTAZIONI DI RETE PRECEDENTI:\n"
 "{}"
 
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Installato"
-
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
-
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "UN AGGIORNAMENTO È IN CORSO: RIPROVA AL TERMINE."
 
@@ -5993,9 +5996,6 @@ msgstr "PER COMPLETARE L'AGGIORNAMENTO DI MAIN_MISTER"
 
 msgid "CHECKING FOR UPDATES..."
 msgstr "RICERCA AGGIORNAMENTI..."
-
-msgid "UPDATING..."
-msgstr "AGGIORNAMENTO..."
 
 msgid "UPDATING LINUX..."
 msgstr "AGGIORNAMENTO LINUX..."

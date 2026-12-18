@@ -3440,6 +3440,10 @@ msgstr "PEMBARUAN SUDAH SIAP"
 msgid "REBOOT TO APPLY"
 msgstr "MULAI ULANG UNTUK MENERAPKAN"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Terpasang"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} terputus"
@@ -3481,10 +3485,6 @@ msgstr "NEGARA WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "MENCARI JARINGAN WI-FI..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Terpasang"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

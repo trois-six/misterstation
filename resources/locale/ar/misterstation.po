@@ -3438,6 +3438,10 @@ msgstr "التحديث جاهز"
 msgid "REBOOT TO APPLY"
 msgstr "أعد التشغيل للتطبيق"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "المثبتة"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} غير متصل"
@@ -3482,10 +3486,6 @@ msgstr "دولة الواي فاي"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "جارِ البحث عن شبكة WIFI..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "المثبتة"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

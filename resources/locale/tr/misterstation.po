@@ -3452,6 +3452,10 @@ msgstr "GÜNCELLEME HAZIR"
 msgid "REBOOT TO APPLY"
 msgstr "UYGULAMAK İÇİN ÖNYÜKLE"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Kurulu"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} bağlantı kesildi"
@@ -3496,10 +3500,6 @@ msgstr "WİFİ ÜLKESİ"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WİFİ AĞLARI TARANIYOR..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Kurulu"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

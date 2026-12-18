@@ -3028,6 +3028,10 @@ msgstr "OPPDATERING ER KLAR"
 msgid "REBOOT TO APPLY"
 msgstr "OMSTART FOR Å BRUKE"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Installert"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} koblet fra"
@@ -3066,10 +3070,6 @@ msgstr "AKTIVER WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SØKER WI-FI-NETTVERK..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Installert"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

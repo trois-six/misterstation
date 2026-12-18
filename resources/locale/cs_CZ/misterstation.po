@@ -3046,6 +3046,10 @@ msgstr "AKTUALIZACE HOTOVÁ"
 msgid "REBOOT TO APPLY"
 msgstr "NUTNÝ RESTART"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Nainstalováno"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} odpojen"
@@ -3084,10 +3088,6 @@ msgstr "POVOLIT WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Nainstalováno"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

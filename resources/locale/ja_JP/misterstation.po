@@ -2665,6 +2665,9 @@ msgstr "手動スクレイプ"
 msgid "INCLUDED SCRAPERS"
 msgstr "付属スクレーパー"
 
+msgid "UPDATING..."
+msgstr "更新中..."
+
 msgid "SCREENSCRAPER"
 msgstr "スクリーンスクレーパー"
 
@@ -3872,6 +3875,13 @@ msgstr "更新準備完了"
 
 msgid "REBOOT TO APPLY"
 msgstr "再起動すると適用されます"
+
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "インストール済"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
 
 msgid ""
 "PAIR WITH '{}'?\n"
@@ -5429,13 +5439,6 @@ msgstr ""
 "以前のネットワーク設定に戻せませんでした:\n"
 "{}"
 
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "インストール済"
-
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
-
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "更新を実行中です: 終了後にもう一度お試しください。"
 
@@ -5975,9 +5978,6 @@ msgstr "MAIN_MISTER の更新を完了します"
 
 msgid "CHECKING FOR UPDATES..."
 msgstr "更新を確認中..."
-
-msgid "UPDATING..."
-msgstr "更新中..."
 
 msgid "UPDATING LINUX..."
 msgstr "LINUX を更新中..."
