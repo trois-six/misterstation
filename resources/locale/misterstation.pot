@@ -5716,16 +5716,12 @@ msgid ""
 "{}"
 msgstr ""
 
-msgid ""
-"SINDEN LIGHTGUN DETECTED. ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS THEM, AND LATER UPDATES KEEP THEM UP TO DATE."
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
 msgstr ""
 
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
 "{}"
-msgstr ""
-
-msgid "{} ADDED: START UPDATE TO INSTALL IT"
 msgstr ""
 
 msgid "{} REMOVED"
@@ -6825,9 +6821,6 @@ msgid ""
 msgstr ""
 
 msgid "SINDEN LIGHTGUN: DRIVER INSTALLED"
-msgstr ""
-
-msgid "SINDEN LIGHTGUN: CAMERA DRIVER LOADED"
 msgstr ""
 
 msgid "SCREEN READER ENABLED"

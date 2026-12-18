@@ -5501,15 +5501,15 @@ msgstr ""
 msgid "LOADING..."
 msgstr "Cargando..."
 
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{} AÑADIDA: INICIAR ACTUALIZACIÓN PARA INSTALARLA"
+
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
 "{}"
 msgstr ""
 "NO SE PUDO MODIFICAR DOWNLOADER.INI:\n"
 "{}"
-
-msgid "{} ADDED: START UPDATE TO INSTALL IT"
-msgstr "{} AÑADIDA: INICIAR ACTUALIZACIÓN PARA INSTALARLA"
 
 msgid "{} REMOVED"
 msgstr "{} QUITADA"

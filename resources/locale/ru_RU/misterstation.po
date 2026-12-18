@@ -5478,15 +5478,15 @@ msgstr ""
 msgid "LOADING..."
 msgstr "Загрузка..."
 
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{} ДОБАВЛЕНА: ЗАПУСТИТЕ ОБНОВЛЕНИЕ, ЧТОБЫ УСТАНОВИТЬ ЕЁ"
+
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
 "{}"
 msgstr ""
 "НЕ УДАЛОСЬ ИЗМЕНИТЬ DOWNLOADER.INI:\n"
 "{}"
-
-msgid "{} ADDED: START UPDATE TO INSTALL IT"
-msgstr "{} ДОБАВЛЕНА: ЗАПУСТИТЕ ОБНОВЛЕНИЕ, ЧТОБЫ УСТАНОВИТЬ ЕЁ"
 
 msgid "{} REMOVED"
 msgstr "{} УДАЛЕНА"

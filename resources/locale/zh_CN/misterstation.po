@@ -5451,15 +5451,15 @@ msgstr ""
 msgid "LOADING..."
 msgstr "载入中..."
 
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "已添加 {}：请“开始更新”以安装"
+
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
 "{}"
 msgstr ""
 "无法修改 DOWNLOADER.INI：\n"
 "{}"
-
-msgid "{} ADDED: START UPDATE TO INSTALL IT"
-msgstr "已添加 {}：请“开始更新”以安装"
 
 msgid "{} REMOVED"
 msgstr "已移除 {}"

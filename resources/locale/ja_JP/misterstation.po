@@ -5464,15 +5464,15 @@ msgstr ""
 msgid "LOADING..."
 msgstr "読み込み中…"
 
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{}を追加しました：「更新 開始」でインストールします"
+
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
 "{}"
 msgstr ""
 "DOWNLOADER.INIを変更できませんでした：\n"
 "{}"
-
-msgid "{} ADDED: START UPDATE TO INSTALL IT"
-msgstr "{}を追加しました：「更新 開始」でインストールします"
 
 msgid "{} REMOVED"
 msgstr "{}を削除しました"

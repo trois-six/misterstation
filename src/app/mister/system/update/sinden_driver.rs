@@ -20,12 +20,11 @@
 //! A second way in, by the owner's decision of 2026-11-27: when a Sinden is
 //! plugged and the program is missing (or does not run), `core::sinden`
 //! asks for it through `sinden_provision` ([`install_now`]), once per plug,
-//! on a thread of its own (never the UI thread), together with the
-//! camera's kernel modules: the same step, without waiting for a database
-//! update or the network beforehand. Without a network it fails at once
-//! (no address, no route) or at the connect timeout (15 s); the Sinden then
-//! stays disabled (`core::sinden`). The rest of the updates never download
-//! anything on a plug.
+//! on a thread of its own (never the UI thread): the same step, without
+//! waiting for a database update or the network beforehand. Without a
+//! network it fails at once (no address, no route) or at the connect
+//! timeout (15 s); the Sinden then stays disabled (`core::sinden`). The
+//! rest of the updates never download anything on a plug.
 //!
 //! Development and tests: [`LOCK_ENV`] and [`RELEASES_ENV`] replace the
 //! two URLs (a local path or `file://` URL works: the fetcher reads files),

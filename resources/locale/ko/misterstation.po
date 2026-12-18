@@ -5447,15 +5447,15 @@ msgstr ""
 msgid "LOADING..."
 msgstr "불러오는 중..."
 
+msgid "{} ADDED: START UPDATE TO INSTALL IT"
+msgstr "{} 추가됨: 업데이트 시작으로 설치하세요"
+
 msgid ""
 "COULD NOT CHANGE DOWNLOADER.INI:\n"
 "{}"
 msgstr ""
 "DOWNLOADER.INI를 변경할 수 없습니다:\n"
 "{}"
-
-msgid "{} ADDED: START UPDATE TO INSTALL IT"
-msgstr "{} 추가됨: 업데이트 시작으로 설치하세요"
 
 msgid "{} REMOVED"
 msgstr "{} 제거됨"
