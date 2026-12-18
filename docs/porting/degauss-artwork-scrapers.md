@@ -4,7 +4,7 @@ title: "Porting notes: Degauss's artwork sources (MiSTer Game Artwork Databases,
 description: How MiSTerStation adds Degauss's three artwork items to its scraper framework, the MiSTer Game Artwork Databases as a local scraper (MiSTer Artwork), libretro's databases and thumbnails as a scraper (Libretro), and one checked, backed-up gamelist write per scraping run, with their sources and licences, settings, menus, offline paths, costs, deviations and tests.
 tags: [porting, degauss, scrapers, artwork, libretro, mister, gamelist, offline]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/761a69f/README.md", title: "Degauss README at 761a69f: Using MiSTer Game Artwork Databases, Scraping with ScreenScraper (gamelist backups), Scraping with Libretro (PolyForm Noncommercial: behaviour only)" }
   - { id: pack-format, resource: "https://github.com/chipster6502/MiSTer_artwork_pack/blob/main/PACK_FORMAT.md", title: "MiSTer Artwork Pack: format specification (layout, TSV files, resolution steps, shared catalogues, distribution)" }
@@ -155,7 +155,17 @@ The style of the boxes is the one installed; the SCRAPER menu offers BOX
   every optional database, confirms and adds the section Update_All
   writes[^update-all] (`[chipster6502/artworkdb-<system>]`,
   `-screenshots`, `-titles`, `db_url` `.../artworkdb-<group>/db/<system>_<style>.json.zip`)
-  to `downloader.ini`; A on an installed one removes it (its files stay).
+  where Update_All keeps them, its own drop-in file
+  `downloader_chipster6502_artworkdb.ini` next to `downloader.ini`; A on
+  an installed one removes it (its files stay), from that file and from
+  `downloader.ini`, and turns off Update_All's *Select All* of its kind
+  when on, which would add it back. A pack enabled in Update_All shows
+  INSTALLED here and can be removed, one added here shows enabled in
+  Update_All, and neither tool duplicates the other's (see
+  [Update_All's own files](mister-system-update.md#update_alls-own-files);
+  before 2026-12-18 they were written to `downloader.ini`, which
+  Update_All moves to its file at its next save, and which a removal here
+  still clears).
   START UPDATE then installs the pictures with the updater's progress, and
   later updates keep them current; without a network the update fails at
   once, as every update ([updater](mister-system-update.md)[^update]).
@@ -172,6 +182,20 @@ The style of the boxes is the one installed; the SCRAPER menu offers BOX
 
 # Libretro
 
+* **Manual searches** (the owner's decision of 2026-12-18): Libretro is
+  asked only when it is the selected engine (SCRAPE FROM) or ticked in
+  SCRAPER > INCLUDED SCRAPERS, as its first search of a system downloads
+  that system's database; MiSTer Artwork, which reads the card, is
+  included by default like Batocera's engines
+  (`scraper::in_manual_search`, `MANUAL_OPT_IN`). The tick shown is that
+  rule's result; Batocera's `DisabledManualScrapers` keeps its meaning
+  (the engines unticked: an engine named there is never asked) and is
+  read as before, so a value saved before (Libretro not named: ticked,
+  the former default) now leaves Libretro out unless it is selected. A
+  tick changed on Libretro is saved: ticked, in `EnabledManualScrapers`
+  (a MiSTerStation setting, empty by default); unticked, in
+  `DisabledManualScrapers` (then left out even when selected). Left as
+  shown, nothing is saved for it, so it keeps following SCRAPE FROM.
 * SCRAPE FROM **Libretro**, no account. A system's database is
   downloaded the first time a scrape (manual or SCRAPE NOW) needs it, to
   `~/.emulationstation/scrapers/libretro/<Database>.rdb`, checked (read
@@ -255,7 +279,7 @@ The style of the boxes is the one installed; the SCRAPER menu offers BOX
 |---|---|---|
 | MiSTer Artwork | nothing (a constant table) | per system scraped: its TSV tables (hundreds of kilobytes to a few megabytes), kept until the run or the search screen ends; per game a few `stat`s, the ROM read only when its name is unknown (up to 64 MiB), the pictures copied |
 | Libretro | nothing | per system: its database once on the network (most a few hundred kilobytes, the largest 15 MB), parsed into memory (a few times its size) until the run or the screen ends; per game the pictures' requests |
-| GAME ARTWORK DATABASES | nothing | opening reads `downloader.ini` (as OPTIONAL DATABASES) |
+| GAME ARTWORK DATABASES | nothing | opening reads `downloader.ini` and its drop-ins (as OPTIONAL DATABASES); a change writes Update_All's artwork file (and `downloader.ini` when it lists the pack), a removal reads Update_All's store (a few kilobytes) and writes it when its switch was on |
 | Local searches | nothing | one short thread per search (as the ROM hash of ScreenScraper) |
 | Checked gamelist write | nothing (only scraping runs) | at the end of a run, per gamelist: one more parse of its content, one copy of the previous file, one `readdir` for the backups |
 
@@ -277,6 +301,10 @@ closes).
   match whose hash disagrees for confirmation; MiSTerStation trusts the
   name first and uses the CRC only when the name fails (see above).
 * Degauss keeps every backup; MiSTerStation keeps three.
+* Libretro is left out of manual searches unless it is the selected
+  engine or ticked (the owner's decision of 2026-12-18), so that a manual
+  search never downloads a database on its own; Degauss has no
+  multi-engine manual search.
 * Not taken from Degauss: its per-system "Artwork Pack Match" overrides
   (the manual search does that here), its pack health warnings, its
   "prepared" caches (nothing is prepared: the tables are read when a
@@ -292,6 +320,8 @@ language's description, a system without database, the pictures copied
 by the media downloads and a server's `file://` URL refused, the roots,
 Update_All's sections and styles, short rows), `libretro_rdb` (every
 MessagePack form, records, counts, malformed and deeply nested files),
+`scraper` (Libretro in manual searches only when selected or ticked,
+Batocera's exclusions read as before, what INCLUDED SCRAPERS saves),
 `libretro_scraper` (one download then the saved copy, names then CRCs,
 the offline failure kept, an invalid answer not kept, a local mirror,
 UPDATE THE DATABASES online and offline, platforms and thumbnail names),

@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -854,11 +854,26 @@ account (see [Degauss's artwork sources](porting/degauss-artwork-scrapers.md)):
   network. Install or update them from UPDATES > OPTIONAL DATABASES >
   GAME ARTWORK DATABASES (one row per system: boxes in 2D, 3D or with a
   screenshot, screenshots, title screens), then START UPDATE; or copy a
-  `docs` folder from a computer to the card or a drive.
+  `docs` folder from a computer to the card or a drive. They are kept
+  where Update_All keeps them (`downloader_chipster6502_artworkdb.ini`
+  next to `downloader.ini`): a database enabled in Update_All shows
+  INSTALLED here and can be removed, one added here shows enabled in
+  Update_All. Removing one also turns off Update_All's *Select All* of
+  that kind, which would add it back at Update_All's next run. The BIOS
+  and arcade ROMs databases of OPTIONAL DATABASES are kept in Update_All's
+  files too (`downloader_bios_db.ini`, `downloader_arcade_roms_db.ini`).
 * **Libretro**: libretro's databases and thumbnails. A system's database
   is downloaded the first time a scrape needs it, SCRAPER > LIBRETRO >
   UPDATE THE DATABASES downloads the saved ones again; LOCAL MIRROR (a
-  folder with `rdb/` and the thumbnails' folders) needs no network.
+  folder with `rdb/` and the thumbnails' folders) needs no network. A
+  manual search (A on a game, SCRAPE) asks Libretro only when it is the
+  selected source or ticked in SCRAPER > INCLUDED SCRAPERS; MiSTer
+  Artwork is asked by default.
+
+On MiSTer, ScreenScraper uses Batocera's list of its systems: the
+Gamate, Mega Duck, Super Cassette Vision, Atom, FM-7, N-Gage, CD-i and
+the other systems ES's list lacks (28 of the catalogue) are searched
+among their own system's games.
 
 When SCRAPE NOW ends, each gamelist it changed is written once, checked
 first, the previous one kept next to it as
