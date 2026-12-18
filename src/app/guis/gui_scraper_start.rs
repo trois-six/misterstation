@@ -722,6 +722,14 @@ fn add_options_rows(s: &mut GuiSettings, community_rating: bool) {
     }
     s.remove_last_row_if_group();
 
+    add_manual_scrape_rows(s);
+
+    add_local_database_rows(s, scrap);
+}
+
+/// MANUAL SCRAPE: INCLUDED SCRAPERS (Batocera's; MiSTerStation: Libretro
+/// only when chosen, `scraper::in_manual_search`).
+fn add_manual_scrape_rows(s: &mut GuiSettings) {
     s.add_group(tr("MANUAL SCRAPE"));
     let scraper_list = OptionListComponent::<String>::new(tr("INCLUDED SCRAPERS"), true);
     // MiSTerStation: Libretro only when chosen (`scraper::in_manual_search`)
@@ -752,8 +760,6 @@ fn add_options_rows(s: &mut GuiSettings, community_rating: bool) {
         settings::set_string(scraper::DISABLED_MANUAL_SCRAPERS, &disabled);
         settings::set_string(scraper::ENABLED_MANUAL_SCRAPERS, &enabled);
     });
-
-    add_local_database_rows(s, scrap);
 }
 
 /// MiSTerStation (Degauss parity): where the engines reading a database
