@@ -292,11 +292,13 @@ fn mode(fake: &Fake, player: u8) -> &'static str {
 }
 
 fn gun_json(fake: &Fake, gun: &Gun) -> String {
+    // the camera's usbfs node (driver 0.4.0 and later): player 1's camera
+    // is device 004 of bus 001, as in the driver's own example
     let mut out = format!(
-        "{{\"player\":{},\"port\":\"/dev/ttyACM{}\",\"camera\":\"/dev/video{}\",\"firmware\":\"1.9\",\"state\":",
+        "{{\"player\":{},\"port\":\"/dev/ttyACM{}\",\"camera\":\"/dev/bus/usb/001/{:03}\",\"firmware\":\"1.9\",\"state\":",
         gun.player,
         gun.player - 1,
-        gun.player - 1
+        u32::from(gun.player) + 3
     );
     push_string(&mut out, &gun.state);
     out.push_str(",\"error\":");

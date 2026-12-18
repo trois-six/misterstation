@@ -199,6 +199,15 @@ fn the_driver_runs_while_a_sinden_is_plugged() {
     assert_eq!(gun_device(2).as_deref(), Some(b.as_path()));
     assert_eq!(gun_mode(1).as_deref(), Some("joystick"));
     assert_eq!(gun_mode(2).as_deref(), Some("joystick"));
+    // each gun's camera is its usbfs node (driver 0.4.0 and later)
+    let cameras: Vec<Option<String>> = guns().into_iter().map(|g| g.camera).collect();
+    assert_eq!(
+        cameras,
+        [
+            Some("/dev/bus/usb/001/004".to_owned()),
+            Some("/dev/bus/usb/001/005".to_owned())
+        ]
+    );
     let pid = runs(dir.path())[0];
     assert!(exists(pid));
     // its socket in the private folder, nobody else's
@@ -749,7 +758,7 @@ fn a_gun_whose_driver_stopped_is_disabled_alone() {
     protocol::call(
         &socket,
         "fake_state",
-        Some(r#"{"player":2,"state":"stopped","error":"cannot open the camera /dev/video1"}"#),
+        Some(r#"{"player":2,"state":"stopped","error":"cannot open the camera /dev/bus/usb/001/005"}"#),
         Duration::from_secs(5),
     )
     .unwrap();
@@ -762,7 +771,7 @@ fn a_gun_whose_driver_stopped_is_disabled_alone() {
     assert_eq!(
         count(
             &text,
-            "Sinden gun 2: its driver stopped (cannot open the camera /dev/video1), the Sinden is disabled"
+            "Sinden gun 2: its driver stopped (cannot open the camera /dev/bus/usb/001/005), the Sinden is disabled"
         ),
         1,
         "{text}"
