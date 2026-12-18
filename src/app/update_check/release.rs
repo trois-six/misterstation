@@ -92,10 +92,26 @@ pub fn check(
     url: &str,
     current: &str,
 ) -> Result<Option<String>, String> {
+    check_answer(fetch, url, current).map(|(newer, _)| newer)
+}
+
+/// [`check`], with the release's description as it came (the MiSTer
+/// check reads its assets: a newer systems catalogue, with no other
+/// request).
+///
+/// # Errors
+///
+/// See [`check`].
+pub fn check_answer(
+    fetch: &dyn Fn(&str) -> io::Result<Vec<u8>>,
+    url: &str,
+    current: &str,
+) -> Result<(Option<String>, Vec<u8>), String> {
     let body = fetch(url).map_err(|e| format!("{url}: {e}"))?;
     let tag = latest_tag(&body).ok_or_else(|| format!("{url}: no release tag"))?;
     let version = tag.strip_prefix(['v', 'V']).unwrap_or(&tag);
-    Ok(is_newer(version, current).then(|| version.to_owned()))
+    let newer = is_newer(version, current).then(|| version.to_owned());
+    Ok((newer, body))
 }
 
 /// Reads `url`: HTTP(S) (15 s to connect, 60 s at most, any status but
@@ -180,6 +196,11 @@ mod tests {
         let path = file.to_string_lossy().into_owned();
         assert_eq!(check(&fetch, &path, "0.2.0"), Ok(Some("0.3.1".to_owned())));
         assert_eq!(check(&fetch, &format!("file://{path}"), "0.3.1"), Ok(None));
+        // the answer comes with it
+        assert_eq!(
+            check_answer(&fetch, &path, "0.3.1"),
+            Ok((None, br#"{"tag_name":"v0.3.1"}"#.to_vec()))
+        );
         let missing = t.path().join("none.json").to_string_lossy().into_owned();
         assert!(check(&fetch, &missing, "0.2.0").is_err());
     }
