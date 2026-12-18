@@ -42,7 +42,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
+use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -148,6 +148,14 @@ pub trait System: Send + Sync {
     fn is_block_device(&self, path: &Path) -> bool {
         std::fs::metadata(path).is_ok_and(|m| m.file_type().is_block_device())
     }
+    /// Whether the file system mounted at `mount_point` is the one of the
+    /// block device `device` (its `st_dev` is the device's `st_rdev`).
+    fn is_mounted_from(&self, mount_point: &Path, device: &Path) -> bool {
+        match (std::fs::metadata(mount_point), std::fs::metadata(device)) {
+            (Ok(m), Ok(d)) => d.file_type().is_block_device() && m.dev() == d.rdev(),
+            _ => false,
+        }
+    }
     /// Available bytes on the file system of `path`.
     fn available_space(&self, path: &Path) -> Option<u64>;
     /// Copies `files` (`(source, path inside the image)`) into the ext4
@@ -224,6 +232,13 @@ fn uboot_partition(setup: &LinuxSetup, sys: &dyn System) -> u32 {
 /// Checks the disk for the bootloader write: `/media/fat` comes from its
 /// first partition, the u-boot partition is a block device of type
 /// `0xA2` in the MBR and holds `needed` bytes. Returns the partition.
+///
+/// The kernel mounts `/media/fat` itself (`root=/dev/mmcblk0p1` on its
+/// command line, the root file system being the loop-mounted
+/// `linux/linux.img`), so `/proc/mounts` names its source `/dev/root`,
+/// not `/dev/mmcblk0p1`: a source of another name is the first partition
+/// when the mount's device number is that partition's (seen on the board,
+/// 2026-12-18: the check refused every MiSTer).
 pub fn check_boot_disk(
     setup: &LinuxSetup,
     sys: &dyn System,
@@ -241,7 +256,9 @@ pub fn check_boot_disk(
         })
         .find(|(_, mp)| *mp == fat)
         .map(|(src, _)| src.to_owned());
-    if source.as_deref() != Some(p1.as_str()) {
+    if source.as_deref() != Some(p1.as_str())
+        && !(source.is_some() && sys.is_mounted_from(&setup.media_fat, &setup.partition(1)))
+    {
         return Err(format!(
             "{fat} is not mounted from {p1} (found {})",
             source.as_deref().unwrap_or("nothing")
@@ -741,11 +758,16 @@ mod tests {
         blocks: HashSet<PathBuf>,
         free: u64,
         copied: Mutex<Vec<String>>,
+        /// `/media/fat`'s device number is the first partition's.
+        fat_on_p1: bool,
     }
 
     impl System for FakeSystem {
         fn is_block_device(&self, path: &Path) -> bool {
             self.blocks.contains(path)
+        }
+        fn is_mounted_from(&self, _: &Path, _: &Path) -> bool {
+            self.fat_on_p1
         }
         fn available_space(&self, _: &Path) -> Option<u64> {
             Some(self.free)
@@ -890,6 +912,7 @@ mod tests {
             blocks: HashSet::from([setup.disk.clone(), setup.partition(2)]),
             free,
             copied: Mutex::new(Vec::new()),
+            fat_on_p1: false,
         };
         Fixture {
             _t: t,
@@ -1005,6 +1028,15 @@ mod tests {
         std::fs::write(&f.setup.mounts, "/dev/sda1 /media/fat exfat rw 0 0\n").unwrap();
         assert!(matches!(run(&f), Err(LinuxError::Refused(_))));
         untouched(&f);
+        // the kernel's own name of its root device, another device
+        let f = fixture(1 << 30);
+        std::fs::write(
+            &f.setup.mounts,
+            format!("/dev/root {} exfat rw 0 0\n", f.setup.media_fat.display()),
+        )
+        .unwrap();
+        assert!(matches!(run(&f), Err(LinuxError::Refused(_))));
+        untouched(&f);
         // the u-boot partition is not a block device
         let mut f = fixture(1 << 30);
         f.sys.blocks.remove(&f.setup.partition(2));
@@ -1036,6 +1068,27 @@ mod tests {
         f.release.size = 16;
         assert!(matches!(run(&f), Err(LinuxError::Failed(_))));
         untouched(&f);
+    }
+
+    /// A real MiSTer: the kernel mounted `/media/fat` from `root=`, so
+    /// `/proc/mounts` says `/dev/root`; its device number is the first
+    /// partition's.
+    #[test]
+    fn the_kernel_s_root_device_is_the_first_partition() {
+        let mut f = fixture(1 << 30);
+        std::fs::write(
+            &f.setup.mounts,
+            format!("/dev/root {} exfat rw 0 0\n", f.setup.media_fat.display()),
+        )
+        .unwrap();
+        f.sys.fat_on_p1 = true;
+        assert_eq!(
+            check_boot_disk(&f.setup, &f.sys, 0),
+            Ok(f.setup.partition(2))
+        );
+        // nothing mounted there at all: refused whatever the numbers say
+        std::fs::write(&f.setup.mounts, "/dev/root / ext4 ro 0 0\n").unwrap();
+        assert!(check_boot_disk(&f.setup, &f.sys, 0).is_err());
     }
 
     #[test]
