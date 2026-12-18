@@ -77,6 +77,26 @@ else
 	cp "$SRC/mister/es_systems.cfg" "$ES_HOME/es_systems.cfg"
 fi
 
+# A systems catalogue installed from UPDATES > SYSTEMS CATALOGUE is loaded
+# instead of es_systems.cfg while it is newer: the release's replaces it
+# when the release's catalogue-revision is newer (the installed one kept as
+# the previous one); one as new or newer stays.
+catalogue_revision() {
+	head -c 65536 "$1" 2>/dev/null | grep -m1 -o '<systemList [^>]*>' |
+		sed -n 's/.* catalogue-revision="\([0-9]*\)".*/\1/p'
+}
+CATALOGUE="$ES_HOME/mister-catalogue/es_systems.cfg"
+if [ -f "$CATALOGUE" ]; then
+	shipped=$(catalogue_revision "$SRC/mister/es_systems.cfg")
+	installed=$(catalogue_revision "$CATALOGUE")
+	if [ -n "$shipped" ] && [ "$shipped" -gt "${installed:-0}" ]; then
+		cp "$SRC/mister/es_systems.cfg" "$CATALOGUE.new"
+		mv -f "$CATALOGUE" "$ES_HOME/mister-catalogue/es_systems.cfg.previous"
+		mv -f "$CATALOGUE.new" "$CATALOGUE"
+		echo "Installed the release's systems catalogue (revision $shipped) in place of revision ${installed:-unknown}."
+	fi
+fi
+
 install -m 0755 "$SRC/mister/misterstation.sh" "$SCRIPT"
 echo "Installed. Start it from the Scripts menu (misterstation)."
 

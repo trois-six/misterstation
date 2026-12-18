@@ -937,6 +937,13 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
                     "YOUR ES_SYSTEMS.CFG WAS KEPT: THE RELEASE'S IS ES_SYSTEMS.CFG.NEW.",
                 ));
             }
+            if let Some(revision) = installed.catalogue {
+                text.push('\n');
+                text.push_str(&locale::fmt(
+                    tr("ITS SYSTEMS CATALOGUE (REVISION {}) REPLACES THE INSTALLED ONE."),
+                    &[&revision],
+                ));
+            }
             text.push('\n');
             text.push_str(tr("RESTART MISTER NOW?"));
             ask_restart(&text, backend);
@@ -2308,6 +2315,7 @@ mod tests {
             name: "misterstation-v9-mister".into(),
             files: 120,
             es_systems_new: true,
+            catalogue: Some(4),
         }));
         f.finish(Outcome::Update(Ok(Box::new(outcome))));
         assert!(top_message().unwrap().contains("LINUX 261001 IS AVAILABLE"));
@@ -2318,6 +2326,7 @@ mod tests {
             "{restart}"
         );
         assert!(restart.contains("ES_SYSTEMS.CFG.NEW"));
+        assert!(restart.contains("ITS SYSTEMS CATALOGUE (REVISION 4) REPLACES THE INSTALLED ONE."));
         press_button("LATER");
         assert_eq!(
             top_message().unwrap(),
