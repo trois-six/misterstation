@@ -11,16 +11,33 @@ use super::{FileSource, MAX_BUFFER_SIZE, Source, file_name, finalize, read_full}
 use crate::core::utils::c_num;
 
 /// `RC_HASH_CDTRACK_FIRST_DATA`: the first data track (skip audio tracks).
-pub(super) const FIRST_DATA: u32 = u32::MAX;
+pub(crate) const FIRST_DATA: u32 = u32::MAX;
 /// `RC_HASH_CDTRACK_LAST`: the last data/audio track.
-pub(super) const LAST: u32 = u32::MAX - 1;
+pub(crate) const LAST: u32 = u32::MAX - 1;
 /// `RC_HASH_CDTRACK_LARGEST`: the largest data/audio track.
-pub(super) const LARGEST: u32 = u32::MAX - 2;
+pub(crate) const LARGEST: u32 = u32::MAX - 2;
 /// `RC_HASH_CDTRACK_FIRST_OF_SECOND_SESSION`.
-pub(super) const FIRST_OF_SECOND_SESSION: u32 = u32::MAX - 3;
+pub(crate) const FIRST_OF_SECOND_SESSION: u32 = u32::MAX - 3;
 
 /// The largest cue sheet or GDI file read.
 const MAX_SHEET_SIZE: usize = 64 * 1024;
+
+#[cfg(any(feature = "mister-system", test))]
+mod identify;
+#[cfg(any(feature = "mister-system", test))]
+pub(crate) use identify::{DiscId, identify};
+
+/// A disc read track by track (a physical disc in a drive,
+/// `app::mister::system::disc`).
+#[cfg(any(feature = "mister-system", test))]
+pub(crate) trait TrackSet {
+    /// The track `track` names (its number, or [`FIRST_DATA`], [`LAST`],
+    /// [`LARGEST`], [`FIRST_OF_SECOND_SESSION`]): its raw sectors (2352
+    /// bytes each) from the first one stored, the disc sector of that
+    /// first one, the pregap sectors stored before its `INDEX 01`, and its
+    /// cue sheet mode (`MODE1/2352`, `MODE2/2352`, `AUDIO`).
+    fn open_track(&mut self, track: u32) -> Option<(Box<dyn Source + '_>, i64, u32, &'static str)>;
+}
 
 /// A disc image.
 pub(super) enum Disc<'a> {
@@ -31,6 +48,9 @@ pub(super) enum Disc<'a> {
     /// A CHD image (`None` when it cannot be read), open for all the
     /// tracks a hash reads.
     Chd(Option<Box<ChdImage>>),
+    /// A disc read track by track.
+    #[cfg(any(feature = "mister-system", test))]
+    Tracks(&'a mut dyn TrackSet),
 }
 
 impl<'a> Disc<'a> {
@@ -69,6 +89,11 @@ impl<'a> Disc<'a> {
             }
             Self::Single(src) => open_bin_track(TrackSource::Borrowed(&mut **src), track),
             Self::Chd(image) => open_chd_track(image.as_mut()?, track),
+            #[cfg(any(feature = "mister-system", test))]
+            Self::Tracks(set) => {
+                let (src, lba, pregap, mode) = set.open_track(track)?;
+                open_track_at(TrackSource::Boxed(src), lba, pregap, mode)
+            }
         }
     }
 }
@@ -78,6 +103,8 @@ enum TrackSource<'a> {
     Owned(FileSource),
     Borrowed(&'a mut dyn Source),
     Chd(ChdTrackSource<'a>),
+    #[cfg(any(feature = "mister-system", test))]
+    Boxed(Box<dyn Source + 'a>),
 }
 
 impl TrackSource<'_> {
@@ -86,6 +113,8 @@ impl TrackSource<'_> {
             Self::Owned(f) => f,
             Self::Borrowed(s) => &mut **s,
             Self::Chd(t) => t,
+            #[cfg(any(feature = "mister-system", test))]
+            Self::Boxed(s) => &mut **s,
         }
     }
 }
@@ -268,7 +297,13 @@ fn open_bin_track(src: TrackSource<'_>, track: u32) -> Option<Track<'_>> {
 /// `rc_hash_handle_chd_open_track`, with the cue sheet reader's rules).
 fn open_chd_track(image: &mut ChdImage, track: u32) -> Option<Track<'_>> {
     let (src, lba, pregap, mode) = image.open_track(track)?;
-    let mut cdrom = Track::new(TrackSource::Chd(src));
+    open_track_at(TrackSource::Chd(src), lba, pregap, mode)
+}
+
+/// A raw track stored from disc sector `lba`, `pregap` sectors before its
+/// `INDEX 01`, read with the cue sheet reader's rules.
+fn open_track_at<'t>(src: TrackSource<'t>, lba: i64, pregap: u32, mode: &str) -> Option<Track<'t>> {
+    let mut cdrom = Track::new(src);
     cdrom.track_pregap_sectors = i32::try_from(pregap).ok()?;
     cdrom.track_first_sector = i32::try_from(lba).ok()?;
     if !cdrom.open_bin(mode) {
@@ -1037,8 +1072,16 @@ pub(super) fn three_do(disc: &mut Disc<'_>) -> Option<String> {
     let mut block_location = be24(&buffer, 0x65) * block_size;
     let mut sector = block_location / 2048;
     let mut size = 0usize;
+    // rcheevos bug fixed: a directory whose sectors never end (a block
+    // size of 0, a continuation pointing back) looped forever
+    let mut directory_sectors = 0;
 
     loop {
+        directory_sectors += 1;
+        if directory_sectors > 256 {
+            log::debug!("3DO directory too long");
+            break;
+        }
         track.read_sector(sector as u32, &mut buffer);
         // offset to start of entries is at offset 0x10
         let mut offset = usize::from(buffer[0x12]) << 8 | usize::from(buffer[0x13]);

@@ -67,6 +67,7 @@ pub mod bluetooth;
 pub mod cifs;
 pub mod crt;
 pub mod dbus;
+pub mod disc;
 pub mod exfat;
 pub mod game_drive;
 pub mod info;

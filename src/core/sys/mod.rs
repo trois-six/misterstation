@@ -27,6 +27,7 @@ use std::os::fd::{AsFd, AsRawFd};
 
 pub mod alsa;
 pub mod block;
+pub mod cdrom;
 pub mod eventfd;
 pub mod fb;
 pub mod ifaddrs;

@@ -4477,3 +4477,95 @@ msgid "THE PREVIOUS ROTATION COMES BACK IN {} SECOND."
 msgid_plural "THE PREVIOUS ROTATION COMES BACK IN {} SECONDS."
 msgstr[0] "LA ROTATION PRÉCÉDENTE REVIENT DANS {} SECONDE."
 msgstr[1] "LA ROTATION PRÉCÉDENTE REVIENT DANS {} SECONDES."
+
+# machine translation, to review
+msgid "OPTICAL DRIVE"
+msgstr "LECTEUR OPTIQUE"
+
+# machine translation, to review
+msgid "PHYSICAL DISCS"
+msgstr "DISQUES PHYSIQUES"
+
+# machine translation, to review
+msgid "ASK"
+msgstr "DEMANDER"
+
+# machine translation, to review
+msgid "AUTO-LAUNCH"
+msgstr "LANCEMENT AUTO"
+
+# machine translation, to review
+msgid "A GAME DISC IN A USB OPTICAL DRIVE: PLAYED OR COPIED TO THE LIBRARY"
+msgstr "UN DISQUE DE JEU DANS UN LECTEUR OPTIQUE USB : JOUÉ OU COPIÉ DANS LA BIBLIOTHÈQUE"
+
+# machine translation, to review
+msgid "{} DISC: NO SYSTEM PLAYS IT"
+msgstr "DISQUE {} : AUCUN SYSTÈME NE LE LIT"
+
+# machine translation, to review
+msgid ""
+"{} DISC\n"
+"{}"
+msgstr ""
+"DISQUE {}\n"
+"{}"
+
+# machine translation, to review
+msgid "COPY TO LIBRARY"
+msgstr "COPIER DANS LA BIBLIOTHÈQUE"
+
+# machine translation, to review
+msgid ""
+"THE DISC CANNOT BE READ:\n"
+"{}"
+msgstr ""
+"LE DISQUE NE PEUT PAS ÊTRE LU :\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"THE DISC COULD NOT BE LAUNCHED:\n"
+"{}"
+msgstr ""
+"LE DISQUE N’A PAS PU ÊTRE LANCÉ :\n"
+"{}"
+
+# machine translation, to review
+msgid "COPYING THE DISC..."
+msgstr "COPIE DU DISQUE..."
+
+# machine translation, to review
+msgid "COPYING THE DISC"
+msgstr "COPIE DU DISQUE"
+
+# machine translation, to review
+msgid "THE DISC WAS COPIED TO THE LIBRARY"
+msgstr "LE DISQUE A ÉTÉ COPIÉ DANS LA BIBLIOTHÈQUE"
+
+# machine translation, to review
+msgid "\"{}\" IS ALREADY IN THE LIBRARY."
+msgstr "« {} » EST DÉJÀ DANS LA BIBLIOTHÈQUE."
+
+# machine translation, to review
+msgid "NOT ENOUGH FREE SPACE TO COPY THIS DISC: {} MB NEEDED, {} MB AVAILABLE."
+msgstr "ESPACE LIBRE INSUFFISANT POUR COPIER CE DISQUE : {} MO NÉCESSAIRES, {} MO DISPONIBLES."
+
+# machine translation, to review
+msgid ""
+"THE DISC COULD NOT BE READ AT SECTOR {}:\n"
+"{}"
+msgstr ""
+"LE DISQUE N’A PAS PU ÊTRE LU AU SECTEUR {} :\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"THE DISC COULD NOT BE COPIED:\n"
+"{}"
+msgstr ""
+"LE DISQUE N’A PAS PU ÊTRE COPIÉ :\n"
+"{}"
+
+# machine translation, to review
+msgid "COPY CANCELLED"
+msgstr "COPIE ANNULÉE"

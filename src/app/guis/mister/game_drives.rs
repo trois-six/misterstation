@@ -20,6 +20,9 @@
 //!   the game lists are reloaded (`ViewController::reloadAllGames`) with
 //!   the "Reloaded the games list..." notification.
 //!
+//! The uevents also carry the optical drives' disc changes, which
+//! [`physical_discs`] looks at while PHYSICAL DISCS is on.
+//!
 //! Differences, see the porting notes: B answers "NO, IGNORE THIS TIME"
 //! (Batocera's box pressed its last button, YES); after FORMAT & MERGE
 //! the lists reload when `usbmount` mounts the new partition (Batocera's
@@ -30,7 +33,9 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::os::fd::{BorrowedFd, OwnedFd};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use super::physical_discs;
 use crate::app::guis::storage_requests;
 use crate::app::mister::framebuffer;
 use crate::app::mister::game_drives::{self, Choices};
@@ -251,8 +256,22 @@ pub fn is_disk_added(datagram: &[u8]) -> bool {
     add && block && disk
 }
 
+/// A disk arrived since [`on_disk_added`] last ran (the same uevents
+/// also carry the disc changes of [`physical_discs`]).
+static DISK_ADDED: AtomicBool = AtomicBool::new(false);
+
+/// Whether a uevent datagram matters: a disk arriving, or a disc change
+/// PHYSICAL DISCS looks at.
+fn uevent_matters(datagram: &[u8]) -> bool {
+    let disk = is_disk_added(datagram);
+    if disk {
+        DISK_ADDED.store(true, Ordering::Release);
+    }
+    physical_discs::is_disc_change(datagram) || disk
+}
+
 fn uevent_filter(fd: BorrowedFd<'_>) -> Seen {
-    events::drain(fd, is_disk_added)
+    events::drain(fd, uevent_matters)
 }
 
 fn on_disk_added(failed: bool) {
@@ -260,7 +279,15 @@ fn on_disk_added(failed: bool) {
         log::error!("MiSTer: the block device events failed");
         return;
     }
-    scan(true);
+    let disk_added = DISK_ADDED.swap(false, Ordering::AcqRel);
+    let disc_changed = physical_discs::take_event();
+    // neither: datagrams were lost, and may have been either
+    if disk_added || !disc_changed {
+        scan(true);
+    }
+    if disc_changed || !disk_added {
+        physical_discs::on_uevent();
+    }
 }
 
 /// Runs a detection on a worker thread (one at a time: a change meanwhile

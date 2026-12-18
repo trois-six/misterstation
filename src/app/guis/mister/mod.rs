@@ -4,7 +4,7 @@
 //! `mister-system` feature; the main menu shows them only when
 //! `mister::system::enabled()`. See `docs/porting/mister-system-menus.md`.
 //! [`game_drives`] is not a menu: Batocera's drive prompts, in MiSTer
-//! mode.
+//! mode; nor is [`physical_discs`] (a game disc in an optical drive).
 
 pub mod bluetooth;
 pub mod controllers;
@@ -17,6 +17,7 @@ pub mod ini_settings;
 pub(crate) mod live;
 pub mod network;
 pub mod optional_databases;
+pub mod physical_discs;
 pub mod retro_achievements_main;
 pub mod scripts;
 pub mod security;

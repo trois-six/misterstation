@@ -27,6 +27,7 @@ sources:
   - { id: mrext-systems, resource: "https://github.com/wizzomafizzo/mrext/blob/main/pkg/games/systems.go", title: "mrext system table" }
   - { id: fpga-notes, resource: porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes" }
   - { id: crt-notes, resource: porting/mister-crt.md, title: "MiSTer display rows and CRT output porting notes" }
+  - { id: discs-notes, resource: porting/mister-physical-discs.md, title: "Physical discs on MiSTer porting notes" }
 ---
 
 # MiSTerStation on MiSTer FPGA
@@ -396,6 +397,46 @@ What happens on the MiSTer side:
   button) or a menu-core load. Either way Main runs `fpga_load_rbf("menu.rbf")`,
   restarts, and writes `CORENAME=MENU`[^main-user-io][^main-menu].
 
+## Physical discs
+
+A game disc in a USB optical drive is played by its system's core, or
+copied to the library, with stock Main_MiSTer (details in the
+[physical discs notes](porting/mister-physical-discs.md)[^discs-notes]).
+SYSTEM SETTINGS > STORAGE > PHYSICAL DISCS:
+
+| Choice | A game disc inserted |
+|---|---|
+| OFF (default) | nothing: the drive is not looked at |
+| ASK | a box with the disc's name: LAUNCH, COPY TO LIBRARY, CANCEL |
+| AUTO-LAUNCH | launched at once (also a disc already there when MiSTerStation starts) |
+
+* Discs recognized: PlayStation, Saturn, Mega CD, PC Engine CD, PC-FX,
+  Neo Geo CD, 3DO, CD-i, played by the systems `psx`, `saturn`,
+  `segacd`, `pcenginecd`, `pcfx`, `neogeocd`, `3do`, `cdimono1` of
+  `es_systems.cfg` (with the system's core and core build choices). Audio
+  CDs and other discs are ignored. Everything works offline: the console,
+  serial and title come from the disc itself; the name shown is the
+  game of the system's list with the same RetroAchievements hash, else
+  "PlayStation disc SLUS-00594".
+* A disc is offered once while it stays in the drive. Take it out and
+  put it back to be asked again.
+* LAUNCH: MiSTerStation reads the disc and shows it to Main as
+  `/tmp/misterstation/disc/<serial>/<serial>.cue` with one `.bin` per
+  track (a read-only FUSE file system, gone when the core quits). The
+  saves follow the disc: `saves/PSX/<serial>.sav` and the like.
+  Ejecting the disc while the game runs is like opening the console's
+  lid (the reads fail); a different disc is not played as the first.
+* COPY TO LIBRARY: the disc is written to the system's games folder as
+  `<name>/<name>.cue` and its tracks (about 700 MB for a full disc; the
+  time is the drive's). It never replaces anything, checks the free
+  space first, can be cancelled with B, and stops at the first sector
+  that cannot be read.
+* Not supported: subchannel data (Mega CD `.sub` files, LibCrypt
+  PlayStation discs without their `.sbi` in `PSX/sbi.zip`), multi-session
+  discs, and switching discs of a multi-disc game from Main's OSD.
+* Cost: nothing while OFF. While a disc game runs: two threads and
+  4.6 MiB of cache, the drive capped at 4x.
+
 # es_systems.cfg
 
 The `<mister>` child of `<system>` is documented in `src/app/mister/spec.rs`.
@@ -734,6 +775,7 @@ ssh -t root@mister python3 /media/fat/misterstation/mister-ssh-keyboard.py
 
 [^fpga-notes]: MiSTer FPGA compositor porting notes
 [^crt-notes]: MiSTer display rows and CRT output porting notes
+[^discs-notes]: Physical discs on MiSTer porting notes
 [^main-input]: Main_MiSTer input.cpp
 [^main-video]: Main_MiSTer video.cpp
 [^main-menu]: Main_MiSTer menu.cpp

@@ -485,11 +485,16 @@ pub(crate) mod test_util {
             .unwrap_or_else(|| panic!("no row {label} in {:?}", labels(gui)))
     }
 
-    /// Moves the cursor of `gui` to the row labelled `label` and presses A.
-    pub fn select(env: &Env, gui: &ComponentRef, label: &str) {
+    /// Moves the cursor of `gui` to the row labelled `label`.
+    pub fn focus(gui: &ComponentRef, label: &str) {
         let index = index_of(gui, label);
         let list = menu_of(gui).borrow().list().clone();
         list.borrow_mut().set_cursor_to_row(index as i32, true);
+    }
+
+    /// Moves the cursor of `gui` to the row labelled `label` and presses A.
+    pub fn select(env: &Env, gui: &ComponentRef, label: &str) {
+        focus(gui, label);
         env.press(KEY_A);
         window::flush_deferred();
     }

@@ -317,6 +317,7 @@ fn unrecognized_images_have_no_hash() {
 }
 
 mod chd_images;
+mod discs_by_track;
 mod more_consoles;
 
 #[test]

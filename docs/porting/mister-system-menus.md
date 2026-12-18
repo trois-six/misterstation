@@ -451,6 +451,10 @@ warning by itself.
 * DRIVES: the SD card, USB drives and shares with their file system and
   free space (Main's "mb"/"gb" format), Main's storage marked; EJECT
   (confirmed) for USB drives and shares.
+* OPTICAL DRIVE > PHYSICAL DISCS: OFF, ASK, AUTO-LAUNCH, what a game
+  disc in a USB optical drive does; applied and saved as soon as it
+  changes (the screen rebuilds on mount changes). See the
+  [physical discs notes](mister-physical-discs.md).
 * While the screen is open, `DriveMonitor` (a worker sleeping in `poll`
   on `/proc/self/mounts`) posts a new list after each mount or unmount;
   the screen rebuilds with it and recomputes which USB drive Main would

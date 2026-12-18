@@ -8,6 +8,8 @@
 //!   backend's `DriveMonitor`, a worker sleeping in `poll` on
 //!   `/proc/self/mounts`, running only while this screen is open), and
 //!   EJECT for USB drives and shares.
+//! * PHYSICAL DISCS (OPTICAL DRIVE): what a game disc in a USB optical
+//!   drive does ([`physical_discs`]).
 //! * NETWORK SHARES: `cifs_mount.ini` edited in place (the keys
 //!   `cifs_mount.sh` reads), mount and unmount as the scripts do, UNMOUNT
 //!   ALL (`cifs_umount.sh --all`: every CIFS mount, configured or not),
@@ -28,16 +30,19 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use super::physical_discs;
 use super::system_screen::{self, Loaded};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::command::CommandWriter;
 use crate::app::mister::system::cifs::{self, CifsConfig, CifsStatus, MountReport};
+use crate::app::mister::system::disc::Mode;
 use crate::app::mister::system::info::{StorageKind, available_space_text};
 use crate::app::mister::system::services::{Host, Job};
 use crate::app::mister::system::storage::{self, Drive, DriveMonitor, MainStorage, StorageDevice};
 use crate::app::mister::system::worker::Waker;
 use crate::app::mister::system::{Roots, update};
 use crate::core::components::async_notification_component::AsyncNotificationHandle;
+use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
 use crate::core::locale::{self, n_, tr};
@@ -360,11 +365,40 @@ fn build_storage(
         }
     }
 
+    s.add_group(tr("OPTICAL DRIVE"));
+    add_physical_discs_row(s);
+
     s.add_group(tr("NETWORK"));
     let backend = backend.clone();
     s.add_sub_menu(tr("NETWORK SHARES"), move || {
         open_shares_with(backend.clone())
     });
+}
+
+/// PHYSICAL DISCS: what a game disc in a USB optical drive does (OFF,
+/// ASK, AUTO-LAUNCH); applied and saved at once, so that the screen's
+/// rebuilds (a drive mounted) show it.
+fn add_physical_discs_row(s: &mut GuiSettings) {
+    let list = OptionListComponent::<String>::new(tr("PHYSICAL DISCS"), false);
+    {
+        let mut l = list.borrow_mut();
+        l.add_range(
+            &[
+                (tr("OFF"), Mode::Off.as_setting()),
+                (tr("ASK"), Mode::Ask.as_setting()),
+                (tr("AUTO-LAUNCH"), Mode::Auto.as_setting()),
+            ],
+            physical_discs::mode().as_setting(),
+        );
+        l.set_selected_changed_callback(Some(Rc::new(|value: &String| {
+            physical_discs::set_mode(Mode::from_setting(value));
+        })));
+    }
+    s.add_labelled(
+        tr("PHYSICAL DISCS"),
+        tr("A GAME DISC IN A USB OPTICAL DRIVE: PLAYED OR COPIED TO THE LIBRARY"),
+        list,
+    );
 }
 
 fn eject(backend: &Arc<dyn StorageBackend>, screen: &StorageScreen, mount_point: &str, name: &str) {
@@ -1062,6 +1096,7 @@ mod tests {
                 "SWITCH TO USB",
                 "SD CARD",
                 "USB 0",
+                "PHYSICAL DISCS",
                 "NETWORK SHARES"
             ]
         );
@@ -1074,16 +1109,44 @@ mod tests {
 
         // the drive is pulled out: the list follows, and so does the switch
         f.mount_event(vec![drive(StorageKind::Sd, "/media/fat", "exfat", true)]);
-        pump_until(|| labels(&gui).len() == 4);
+        pump_until(|| labels(&gui).len() == 5);
         assert_eq!(
             labels(&gui),
-            ["STORAGE", "SWITCH TO USB", "SD CARD", "NETWORK SHARES"]
+            [
+                "STORAGE",
+                "SWITCH TO USB",
+                "SD CARD",
+                "PHYSICAL DISCS",
+                "NETWORK SHARES"
+            ]
         );
         assert_eq!(row(&gui, "SWITCH TO USB")[1], "NO USB DRIVE FOUND");
 
         // closing stops the watch
         back(&env);
         assert!(!watching());
+    }
+
+    #[test]
+    fn physical_discs_are_set_at_once() {
+        use crate::app::guis::gui_settings::test_util::KEY_RIGHT;
+        use crate::app::mister::system::disc;
+        use crate::core::settings;
+
+        let env = Env::new();
+        let f = FakeStorage::new();
+        open_with(f.clone());
+        let gui = wait_for_menu("STORAGE");
+        assert_eq!(row(&gui, "PHYSICAL DISCS")[2], "OFF");
+        focus(&gui, "PHYSICAL DISCS");
+        env.press(KEY_RIGHT);
+        assert_eq!(settings::get_string(disc::SETTING), "ask");
+        env.press(KEY_RIGHT);
+        assert_eq!(settings::get_string(disc::SETTING), "auto");
+        env.press(KEY_RIGHT);
+        assert_eq!(settings::get_string(disc::SETTING), "off");
+        back(&env);
+        physical_discs::stop();
     }
 
     #[test]
