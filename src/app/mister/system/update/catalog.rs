@@ -610,12 +610,6 @@ pub const SINDEN_CORES: CatalogDb = CatalogDb {
 /// MiSTerStation's databases, shown after Update_All's.
 pub static OWN: &[CatalogDb] = &[SINDEN_CORES];
 
-/// MiSTerStation's entry of `section` (exact name).
-#[must_use]
-pub fn find(section: &str) -> Option<&'static CatalogDb> {
-    OWN.iter().find(|d| d.section == section)
-}
-
 /// Update_All's RetroAchievements cores database (`MiSTer_RA`, the
 /// `_RA_Cores` cores and their launchers).
 pub const RETROACHIEVEMENTS_DB_ID: &str = "theypsilon/RetroAchievementsDB_MiSTer";
@@ -696,6 +690,7 @@ mod tests {
 
     #[test]
     fn the_sinden_cores_database_is_listed() {
+        let find = |section: &str| OWN.iter().find(|d| d.section == section);
         let cores = find(SINDEN_CORES_DB_ID).unwrap();
         assert_eq!(*cores, SINDEN_CORES);
         assert!(cores.db_url.contains("/misterstation-sinden-cores/db/"));
