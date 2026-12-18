@@ -1050,7 +1050,11 @@ mod tests {
                 .chain(spec.slots.iter().filter_map(|s| s.rbf.as_ref()));
             for rbf in rbfs {
                 assert!(roots.iter().any(|r| rbf.starts_with(r)), "{name}: {rbf}");
-                assert!(!rbf.ends_with(".rbf"), "{name}: {rbf}");
+                let ext = Path::new(rbf).extension();
+                assert!(
+                    !ext.is_some_and(|e| e.eq_ignore_ascii_case("rbf")),
+                    "{name}: {rbf}"
+                );
             }
             let own = child("path").rsplit('/').next().unwrap().to_owned();
             assert!(
