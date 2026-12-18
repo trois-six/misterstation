@@ -2686,6 +2686,9 @@ msgstr "PROCURA MANUAL"
 msgid "INCLUDED SCRAPERS"
 msgstr "INFORMAÇÃO INCLUÍDA"
 
+msgid "UPDATING..."
+msgstr "ATUALIZANDO..."
+
 msgid "SCREENSCRAPER"
 msgstr "INFORMAÇÃO DOS JOGOS"
 
@@ -3892,6 +3895,13 @@ msgstr "ATUALIZAÇÃO ESTÁ PRONTA"
 
 msgid "REBOOT TO APPLY"
 msgstr "REINICIALIZAR PARA APLICAR"
+
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Instalado(s)"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
 
 msgid ""
 "PAIR WITH '{}'?\n"
@@ -5456,13 +5466,6 @@ msgstr ""
 "NÃO FOI POSSÍVEL RESTAURAR OS AJUSTES DE REDE ANTERIORES:\n"
 "{}"
 
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Instalado(s)"
-
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
-
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr ""
 "UMA ATUALIZAÇÃO ESTÁ EM ANDAMENTO: TENTE NOVAMENTE QUANDO ELA TERMINAR."
@@ -6011,9 +6014,6 @@ msgstr "PARA CONCLUIR A ATUALIZAÇÃO DO MAIN_MISTER"
 
 msgid "CHECKING FOR UPDATES..."
 msgstr "PROCURANDO ATUALIZAÇÕES..."
-
-msgid "UPDATING..."
-msgstr "ATUALIZANDO..."
 
 msgid "UPDATING LINUX..."
 msgstr "ATUALIZANDO O LINUX..."

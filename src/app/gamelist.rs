@@ -42,6 +42,7 @@ use crate::core::settings;
 use crate::core::utils::file_system_util;
 use crate::core::utils::input_deps;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
+use crate::core::utils::time_util;
 use crate::core::utils::xml_writer::{Document, Element, Node, Writer};
 
 // Async gamelist write infrastructure
@@ -601,6 +602,36 @@ fn file_data_element(
 /// `updateGamelist(system)`: writes currently loaded metadata for a system
 /// to gamelist.xml.
 pub fn update_gamelist(system: &SystemData) {
+    update_gamelist_with(system, WriteMode::Plain);
+}
+
+/// How a gamelist save writes the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WriteMode {
+    /// ES's: replaced atomically.
+    Plain,
+    /// The end of a scraping run (MiSTerStation, Degauss parity): the new
+    /// content read back and checked first ([`check_gamelist`]), the
+    /// previous file kept as a numbered, dated backup
+    /// ([`backup_gamelist`]), then replaced atomically.
+    Checked,
+}
+
+/// The gamelist save at the end of a scraping run (MiSTerStation addition,
+/// Degauss parity): [`update_gamelist`], once per run and system, with
+/// [`WriteMode::Checked`]. ES's `GuiScraperMulti` saved the gamelist after
+/// every game it scraped; Batocera's background scraper only journals the
+/// games ([`save_to_gamelist_recovery`]) and leaves the gamelists to the
+/// next save (exit, UPDATE GAMELISTS); here a run writes each gamelist it
+/// changed once, when it ends (finished, stopped or failed), whatever
+/// `SaveGamelistsMode` says (a scrape is an explicit request to change the
+/// gamelists, as in ES).
+pub fn save_scraped_gamelist(system: &SystemData) {
+    update_gamelist_with(system, WriteMode::Checked);
+}
+
+/// [`update_gamelist`] written as `mode` says.
+fn update_gamelist_with(system: &SystemData, mode: WriteMode) {
     //We do this by reading the XML again, adding changes and then writing it back,
     //because there might be information missing in our systemdata which would then miss in the new XML.
     //We have the complete information for every game though, so we can simply remove a game
@@ -658,7 +689,7 @@ pub fn update_gamelist(system: &SystemData) {
     }
 
     if !system.get_system_env_data().has_several_roots() {
-        save_part(system, Part::Main, &changed_games, &changed_folders);
+        save_part(system, Part::Main, &changed_games, &changed_folders, mode);
         return;
     }
     // MiSTerStation (game drives): each storage's changes in its own
@@ -675,7 +706,7 @@ pub fn update_gamelist(system: &SystemData) {
             .cloned()
             .collect();
         if !games.is_empty() || !folders.is_empty() {
-            save_part(system, part, &games, &folders);
+            save_part(system, part, &games, &folders, mode);
         } else if part == Part::Main {
             gamelist_saved(system.get_name(), None);
         }
@@ -689,11 +720,12 @@ fn save_part(
     part: Part<'_>,
     changed_games: &[FileDataRef],
     changed_folders: &[FileDataRef],
+    mode: WriteMode,
 ) {
     // the recovery entries are ES's gamelist's
     let main = part == Part::Main;
     let xml_read_path = part.path(system, false);
-    let Some((xml_content, num_updated)) = rewrite_gamelist(
+    let Some((xml_content, num_updated, entries)) = rewrite_gamelist_counted(
         system,
         &xml_read_path,
         part.root(system),
@@ -725,8 +757,7 @@ fn save_part(
             let start_ts = Instant::now();
             // Document::save_file, keeping the content's size for the
             // recovery entries
-            if file_system_util::write_file_atomic(&xml_write_path, xml_content.as_bytes()).is_err()
-            {
+            if write_gamelist_file(&xml_write_path, &xml_content, mode, entries).is_err() {
                 log::error!(
                     "Error saving gamelist.xml to \"{xml_write_path}\" (for system {})!",
                     system.get_name()
@@ -781,9 +812,7 @@ fn save_part(
 
                 let start_ts = Instant::now();
 
-                if file_system_util::write_file_atomic(&xml_write_path, xml_content.as_bytes())
-                    .is_err()
-                {
+                if write_gamelist_file(&xml_write_path, &xml_content, mode, entries).is_err() {
                     log::error!(
                         "Error saving gamelist.xml to \"{xml_write_path}\" (for system {sys_name})!"
                     );
@@ -968,12 +997,25 @@ fn merge_entry(old: &mut Element, later: Element) {
 /// document path, `tests::rewrite_gamelist_with_document`) without
 /// copying the thousands of entries of a large gamelist into owned
 /// strings.
+#[cfg(test)]
 fn rewrite_gamelist(
     system: &SystemData,
     xml_read_path: &str,
     relative_to: &str,
     changed_list: [&[FileDataRef]; 2],
 ) -> Option<(String, usize)> {
+    rewrite_gamelist_counted(system, xml_read_path, relative_to, changed_list)
+        .map(|(content, updated, _)| (content, updated))
+}
+
+/// [`rewrite_gamelist`], with the number of `<game>` and `<folder>`
+/// entries of the content (checked by [`check_gamelist`]).
+fn rewrite_gamelist_counted(
+    system: &SystemData,
+    xml_read_path: &str,
+    relative_to: &str,
+    changed_list: [&[FileDataRef]; 2],
+) -> Option<(String, usize, usize)> {
     let mut doc = XmlDocument::new();
 
     if file_system_util::exists(xml_read_path) {
@@ -1080,8 +1122,19 @@ fn rewrite_gamelist(
     }
 
     if num_updated == 0 {
-        return Some((String::new(), 0));
+        return Some((String::new(), 0, 0));
     }
+    let is_entry = |name: &str| TAG_LIST.contains(&name);
+    let entry_count = entries
+        .iter()
+        .zip(&removed)
+        .filter(|(e, r)| !**r && e.is_element() && is_entry(e.name()))
+        .count()
+        + appended
+            .children
+            .iter()
+            .filter(|n| matches!(n, Node::Element(e) if is_entry(&e.name)))
+            .count();
 
     // doc.save()
     let mut w = Writer::new();
@@ -1112,7 +1165,110 @@ fn rewrite_gamelist(
         }
         None => write_root(&mut w, None),
     }
-    Some((w.finish(), num_updated))
+    Some((w.finish(), num_updated, entry_count))
+}
+
+// Checked writes (the end of a scraping run) --------------------------------------
+
+/// How many backups of a gamelist the scraper keeps: each is a whole copy
+/// of the gamelist (a few megabytes for a large arcade list), so a few
+/// only; three cover the last runs, the oldest one removed first.
+pub const GAMELIST_BACKUPS_KEPT: usize = 3;
+
+/// Writes `content` to the gamelist `path` (atomically) as `mode` says;
+/// `entries`: its number of entries, for the check.
+fn write_gamelist_file(
+    path: &str,
+    content: &str,
+    mode: WriteMode,
+    entries: usize,
+) -> std::io::Result<()> {
+    if mode == WriteMode::Checked {
+        if let Err(e) = check_gamelist(content, entries) {
+            log::error!("Gamelist \"{path}\" not written, the new content is invalid: {e}");
+            return Err(std::io::Error::other(e));
+        }
+        if let Err(e) = backup_gamelist(path, time_util::now()) {
+            log::error!("Gamelist \"{path}\" not written, no backup could be made: {e}");
+            return Err(e);
+        }
+    }
+    file_system_util::write_file_atomic(path, content.as_bytes())
+}
+
+/// Reads `content` back as a gamelist is loaded: it must parse, have a
+/// `<gameList>` and hold `entries` games and folders.
+fn check_gamelist(content: &str, entries: usize) -> Result<(), String> {
+    let mut doc = XmlDocument::new();
+    let result = doc.load_string(content);
+    if !result.ok() {
+        return Err(result.description().to_owned());
+    }
+    let Some(root) = doc.child("gameList") else {
+        return Err("no <gameList>".to_owned());
+    };
+    let found = root
+        .children()
+        .filter(|n| n.is_element() && TAG_LIST.contains(&n.name()))
+        .count();
+    if found != entries {
+        return Err(format!("{found} entries where {entries} were written"));
+    }
+    Ok(())
+}
+
+/// The number of a backup of the gamelist named `name`
+/// (`gamelist.xml.<number>-<date>.bak`), if `file` is one.
+fn backup_number(name: &str, file: &str) -> Option<u64> {
+    let rest = file
+        .strip_prefix(name)?
+        .strip_prefix('.')?
+        .strip_suffix(".bak")?;
+    let (number, _) = rest.split_once('-')?;
+    number.parse().ok()
+}
+
+/// Copies the gamelist `path`, if it exists, to
+/// `gamelist.xml.<number>-<YYYYMMDDTHHMMSS>.bak` next to it, `now` the
+/// date, then removes the oldest backups past [`GAMELIST_BACKUPS_KEPT`].
+///
+/// The number follows the highest one there (the files are ordered by
+/// it, not by date): a clock still at 1970 (no clock battery, no network)
+/// or set back never makes two backups collide nor removes the newest
+/// one. The copy is synced before the gamelist is replaced.
+fn backup_gamelist(path: &str, now: time_util::TimeT) -> std::io::Result<()> {
+    // (the file itself: the existence cache may not know a file written
+    // since it was asked)
+    if !std::fs::metadata(path).is_ok_and(|m| m.is_file()) {
+        return Ok(());
+    }
+    let dir = file_system_util::get_parent(path);
+    let name = file_system_util::get_file_name(path);
+    let mut numbers: Vec<(u64, String)> = std::fs::read_dir(&dir)?
+        .filter_map(Result::ok)
+        .filter_map(|e| {
+            let file = e.file_name().to_str()?.to_owned();
+            backup_number(&name, &file).map(|n| (n, file))
+        })
+        .collect();
+    numbers.sort();
+    let mut number = numbers.last().map_or(1, |(n, _)| n + 1);
+    let date = time_util::time_to_string(now, "%Y%m%dT%H%M%S");
+    let mut backup = format!("{dir}/{name}.{number:04}-{date}.bak");
+    while std::path::Path::new(&backup).exists() {
+        number += 1;
+        backup = format!("{dir}/{name}.{number:04}-{date}.bak");
+    }
+    std::fs::copy(path, &backup)?;
+    std::fs::File::open(&backup)?.sync_all()?;
+    file_system_util::note_file_created(&backup);
+    numbers.push((number, format!("{name}.{number:04}-{date}.bak")));
+    let excess = numbers.len().saturating_sub(GAMELIST_BACKUPS_KEPT);
+    for (_, old) in numbers.into_iter().take(excess) {
+        let _ = std::fs::remove_file(format!("{dir}/{old}"));
+    }
+    log::info!("Gamelist \"{path}\" backed up to \"{backup}\"");
+    Ok(())
 }
 
 // Gamelist recovery (Batocera) ---------------------------------------------------
@@ -3611,5 +3767,111 @@ mod tests {
             file(&system, "b.nes").metadata.borrow().get("playcount"),
             "4"
         );
+    }
+
+    // Checked writes (the end of a scraping run) ----------------------------
+
+    fn backups(roms: &str) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(roms)
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|n| {
+                std::path::Path::new(n)
+                    .extension()
+                    .is_some_and(|e| e == "bak")
+            })
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_scraping_run_backs_up_and_checks_the_gamelist() {
+        let env = setup(Some(ES_ONLY));
+        settings::set_bool("AsyncFileIO", false);
+        let system = env.system();
+        let a = file(&system, "a.nes");
+        a.metadata.borrow_mut().set("desc", "scraped");
+        save_scraped_gamelist(&system);
+        assert!(env.gamelist().contains("<desc>scraped</desc>"));
+        let saved = backups(&env.roms);
+        assert_eq!(saved.len(), 1);
+        assert!(saved[0].starts_with("gamelist.xml.0001-"), "{saved:?}");
+        assert_eq!(
+            fs::read_to_string(format!("{}/{}", env.roms, saved[0])).unwrap(),
+            ES_ONLY
+        );
+        // nothing changed: nothing written, no backup
+        save_scraped_gamelist(&system);
+        assert_eq!(backups(&env.roms).len(), 1);
+        // ES's own saves make no backup
+        a.metadata.borrow_mut().set("desc", "edited");
+        update_gamelist(&system);
+        assert_eq!(backups(&env.roms).len(), 1);
+    }
+
+    #[test]
+    fn backups_are_numbered_bounded_and_clock_proof() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = format!("{}/gamelist.xml", dir.path().display());
+        // no gamelist yet: no backup
+        backup_gamelist(&path, 0).unwrap();
+        assert!(backups(dir.path().to_str().unwrap()).is_empty());
+        fs::write(&path, "<gameList/>").unwrap();
+        // a clock at 1970, several runs in the same second
+        for _ in 0..5 {
+            backup_gamelist(&path, 0).unwrap();
+        }
+        let saved = backups(dir.path().to_str().unwrap());
+        assert_eq!(saved.len(), GAMELIST_BACKUPS_KEPT);
+        let numbers: Vec<u64> = saved
+            .iter()
+            .filter_map(|f| backup_number("gamelist.xml", f))
+            .collect();
+        assert_eq!(numbers, [3, 4, 5]);
+        // a clock set back later: the numbers still order them
+        backup_gamelist(&path, 1_700_000_000).unwrap();
+        backup_gamelist(&path, 0).unwrap();
+        let numbers: Vec<u64> = backups(dir.path().to_str().unwrap())
+            .iter()
+            .filter_map(|f| backup_number("gamelist.xml", f))
+            .collect();
+        assert_eq!(numbers, [5, 6, 7]);
+        // other files are left alone
+        assert_eq!(backup_number("gamelist.xml", "gamelist.xml.bak"), None);
+        assert_eq!(backup_number("gamelist.xml", "other.xml.0001-x.bak"), None);
+        assert_eq!(
+            backup_number("gamelist.xml", "gamelist.xml.12-x.bak"),
+            Some(12)
+        );
+    }
+
+    #[test]
+    fn the_new_content_is_read_back_before_it_is_written() {
+        let _lock = crate::core::test_lock::lock();
+        assert!(check_gamelist(ES_ONLY, 2).is_ok());
+        assert!(
+            check_gamelist(ES_ONLY, 3)
+                .unwrap_err()
+                .contains("2 entries")
+        );
+        assert!(check_gamelist("<gameList><game></gameList>", 0).is_err());
+        assert_eq!(check_gamelist("<other/>", 0).unwrap_err(), "no <gameList>");
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = format!("{}/gamelist.xml", dir.path().display());
+        fs::write(&path, ES_ONLY).unwrap();
+        // invalid: the file and its backups unchanged
+        assert!(write_gamelist_file(&path, "<gameList>", WriteMode::Checked, 0).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), ES_ONLY);
+        assert!(backups(dir.path().to_str().unwrap()).is_empty());
+        // valid
+        write_gamelist_file(&path, "<gameList/>", WriteMode::Checked, 0).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "<gameList/>");
+        assert_eq!(backups(dir.path().to_str().unwrap()).len(), 1);
+        // ES's write: no check, no backup
+        write_gamelist_file(&path, "x", WriteMode::Plain, 0).unwrap();
+        assert_eq!(backups(dir.path().to_str().unwrap()).len(), 1);
     }
 }

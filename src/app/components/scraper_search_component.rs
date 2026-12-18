@@ -49,7 +49,7 @@ use std::rc::{Rc, Weak};
 
 use crate::app::components::rating_component::RatingComponent;
 use crate::app::scrapers::scraper::{
-    MDResolveHandle, Scraper, ScraperSearchHandle, ScraperSearchParams, ScraperSearchResult,
+    self, MDResolveHandle, Scraper, ScraperSearchHandle, ScraperSearchParams, ScraperSearchResult,
     is_valid_configured_scraper, resolve_meta_data_assets, scrapers, start_scraper_search,
 };
 use crate::core::async_handle::{AsyncHandle, AsyncHandleStatus};
@@ -71,7 +71,7 @@ use crate::core::gui_component::{
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
-use crate::core::http_req::{HttpReq, Status as HttpStatus};
+use crate::core::http_req::{HttpReq, HttpReqOptions, Status as HttpStatus};
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::tr;
 use crate::core::math::{Transform, Vec2i};
@@ -760,7 +760,19 @@ impl ScraperSearchComponent {
                 &res.thumbnail_url
             };
             if !thumb.is_empty() {
-                self.thumbnail_req = Some(HttpReq::new(thumb));
+                // MiSTerStation: a local database's picture is read from
+                // the card (only its results may name local files)
+                self.thumbnail_req = Some(if scraper::reads_local_files(&res.scraper) {
+                    HttpReq::with_options(
+                        thumb,
+                        HttpReqOptions {
+                            allow_local_files: true,
+                            ..HttpReqOptions::default()
+                        },
+                    )
+                } else {
+                    HttpReq::new(thumb)
+                });
             } else {
                 self.thumbnail_req = None;
             }
@@ -1176,6 +1188,14 @@ impl GuiComponent for ScraperSearchComponent {
     }
 }
 
+/// MiSTerStation: the local databases kept for the searches of this screen
+/// are released with it (see `scraper::release_local_databases`).
+impl Drop for ScraperSearchComponent {
+    fn drop(&mut self) {
+        scraper::release_local_databases();
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use std::cell::RefCell;
@@ -1261,7 +1281,10 @@ pub(crate) mod tests {
 
     fn component(log: &Log) -> Rc<RefCell<ScraperSearchComponent>> {
         // ScreenScraper only, ES's single picture
-        settings::set_string("DisabledManualScrapers", "TheGamesDB;HfsDB;IGDB;ArcadeDB");
+        settings::set_string(
+            "DisabledManualScrapers",
+            "TheGamesDB;HfsDB;IGDB;ArcadeDB;MiSTer Artwork;Libretro",
+        );
         settings::set_string("ScrapperImageSrc", "box-2D");
         settings::set_string("ScrapperThumbSrc", "");
         settings::set_string("ScrapperLogoSrc", "");
@@ -1613,7 +1636,10 @@ pub(crate) mod tests {
         let game = test_util::child(system.get_root_folder(), "Sonic");
         let log = Log::default();
         let comp = component(&log);
-        settings::set_string("DisabledManualScrapers", "HfsDB;IGDB;ArcadeDB");
+        settings::set_string(
+            "DisabledManualScrapers",
+            "HfsDB;IGDB;ArcadeDB;MiSTer Artwork;Libretro",
+        );
         let params = ScraperSearchParams {
             system,
             game,
@@ -1634,7 +1660,7 @@ pub(crate) mod tests {
         // an excluded engine is not searched
         settings::set_string(
             "DisabledManualScrapers",
-            "ScreenScraper;HfsDB;IGDB;ArcadeDB",
+            "ScreenScraper;HfsDB;IGDB;ArcadeDB;MiSTer Artwork;Libretro",
         );
         comp.borrow_mut().search(&params);
         assert_eq!(comp.borrow().engines.len(), 1);
@@ -1642,7 +1668,10 @@ pub(crate) mod tests {
         comp.borrow_mut().stop();
 
         // BACK while searching keeps what was found
-        settings::set_string("DisabledManualScrapers", "HfsDB;IGDB;ArcadeDB");
+        settings::set_string(
+            "DisabledManualScrapers",
+            "HfsDB;IGDB;ArcadeDB;MiSTer Artwork;Libretro",
+        );
         comp.borrow_mut().search(&params);
         {
             let mut c = comp.borrow_mut();

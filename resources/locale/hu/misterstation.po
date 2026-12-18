@@ -3409,6 +3409,10 @@ msgstr "FRISSÍTÉS KÉSZ"
 msgid "REBOOT TO APPLY"
 msgstr "INDÍTSA ÚJRA AZ ALKALMAZÁST"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Telepített"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} lecsatlakozva"
@@ -3450,10 +3454,6 @@ msgstr "WI-FI ORSZÁG"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WIFI HÁLÓZAT KERESÉSE..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Telepített"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

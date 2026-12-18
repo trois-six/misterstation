@@ -1414,6 +1414,16 @@ mod tests {
                         id,
                     })
                     .collect(),
+                packs: self
+                    .ini()
+                    .into_iter()
+                    .filter(|(id, _)| id.starts_with(catalog::ARTWORK_DB_ID_PREFIX))
+                    .map(|(id, place)| catalog::PackPlace {
+                        db_url: format!("https://example.invalid/{id}/x_box3d.json.zip"),
+                        id,
+                        place,
+                    })
+                    .collect(),
             };
             super::super::optional_databases::Listing {
                 in_use: InUse {
@@ -1656,17 +1666,18 @@ mod tests {
         let rows = labels(&list);
         // (the menu theme of the tests hides the group headers)
         assert_eq!(
-            rows[..5],
+            rows[..6],
             [
                 "LIST IN USE",
                 "UPDATE THE LIST",
                 "LOAD THE LIST FROM A FILE",
                 "ADD A DATABASE",
+                "GAME ARTWORK DATABASES",
                 "JTCORES FOR MISTER"
             ]
         );
         // the list's rows, Update_All's databases, MiSTerStation's two
-        assert_eq!(rows.len(), 4 + builtin.dbs.len() + OWN.len());
+        assert_eq!(rows.len(), 5 + builtin.dbs.len() + OWN.len());
         assert_eq!(
             rows.last().unwrap(),
             "SINDEN LIGHTGUN CAMERA DRIVER (MISTERSTATION)"
@@ -1746,6 +1757,60 @@ mod tests {
         assert!(top_message().unwrap().contains("AN UPDATE IS RUNNING"));
         press_button("OK");
         assert_eq!(f.calls.lock().unwrap().len(), 2);
+        reset();
+    }
+
+    #[test]
+    fn game_artwork_databases_are_added_with_their_style() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        *f.ini.lock().unwrap() = Some(vec![
+            ("chipster6502/artworkdb-psx".into(), Place::Main),
+            ("chipster6502/artworkdb-psx-titles".into(), Place::Main),
+        ]);
+        let (_gui, list) = open_optional(&env, &f);
+        select(&env, &list, "GAME ARTWORK DATABASES");
+        let art = wait_for_menu("GAME ARTWORK DATABASES");
+        let rows = labels(&art);
+        // the offline note, then 39 systems in each of the three packs
+        assert_eq!(rows[0], "WITHOUT A NETWORK");
+        assert_eq!(rows.iter().filter(|r| *r == "PSX").count(), 3);
+        assert_eq!(rows.len(), 1 + 3 * 39);
+        // the boxes' row says the style installed (the fake's: 3D)
+        assert_eq!(value(&art, "PSX"), "3D BOXES");
+        assert_eq!(value(&art, "SNES"), "NOT INSTALLED");
+
+        // a box database: its style first, then the usual confirmation
+        select(&env, &art, "SNES");
+        let style = wait_for_menu("STYLE");
+        assert_eq!(labels(&style), ["2D BOXES", "3D BOXES", "BOX + SCREENSHOT"]);
+        select(&env, &style, "BOX + SCREENSHOT");
+        assert_eq!(
+            top_message().unwrap(),
+            "ADD SNES (BOXES) TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+        );
+        press_button("YES");
+        pump_until(|| f.calls.lock().unwrap().len() == 1);
+        assert_eq!(
+            f.calls.lock().unwrap()[0],
+            "add chipster6502/artworkdb-snes https://raw.githubusercontent.com/chipster6502/artworkdb-nintendo-consoles/db/snes_mixrbv2.json.zip"
+        );
+
+        // an installed one is removed after the usual confirmation
+        let art = wait_for_menu("GAME ARTWORK DATABASES");
+        select(&env, &art, "PSX");
+        assert!(
+            top_message()
+                .unwrap()
+                .contains("ITS FILES STAY ON THE CARD")
+        );
+        press_button("REMOVE");
+        pump_until(|| f.calls.lock().unwrap().len() == 2);
+        assert_eq!(
+            f.calls.lock().unwrap()[1],
+            "remove chipster6502/artworkdb-psx"
+        );
         reset();
     }
 

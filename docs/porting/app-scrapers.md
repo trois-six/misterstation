@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T12:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -52,6 +52,7 @@ through `core::http_req::HttpReq` and the handles implement
 | RapidJSON (library) | `src/app/scrapers/rapid_json.rs` (new) |
 | Batocera `scrapers/ThreadedScraper.{h,cpp}`[^bat-threaded] | `src/app/scrapers/threaded_scraper.rs` (new) |
 | Batocera `MetaDataList::importScrappedMetadata`[^bat-metadata] | `MetaDataList::import_scraped_metadata` (`src/app/meta_data.rs`) |
+| Degauss's MiSTer Game Artwork Databases and Libretro sources | `mister_artwork_scraper.rs`, `libretro_scraper.rs`, `libretro_rdb.rs`, `local_db.rs` (new, see [Degauss's artwork sources](degauss-artwork-scrapers.md)) |
 
 ## API for the GUIs
 
@@ -174,7 +175,7 @@ Batocera's behavior by default and no switch back to ES's[^decisions].
 
 | Item | Behavior |
 |---|---|
-| S1 engine registry | `scraper::scrapers()`[^bat-scraper]: ScreenScraper and TheGamesDB, then the [engines](batocera-scraper-engines.md)[^engines] of `scraper_engine::engines()` (HfsDB, IGDB, ArcadeDB) whose `is_available()` holds, each a `Scraper` with its media, platform check and thread count (`max_threads`). ScreenScraper and TheGamesDB search from a `ScraperQuery` (any thread); the other engines from the game itself (`ScraperGenerate::Params`, UI thread) |
+| S1 engine registry | `scraper::scrapers()`[^bat-scraper]: ScreenScraper and TheGamesDB, then the [engines](batocera-scraper-engines.md)[^engines] of `scraper_engine::engines()` (HfsDB, IGDB, ArcadeDB) whose `is_available()` holds, each a `Scraper` with its media, platform check and thread count (`max_threads`). ScreenScraper and TheGamesDB search from a `ScraperQuery` (any thread); the other engines from the game itself (`ScraperGenerate::Params`, UI thread). MiSTerStation's MiSTer Artwork and Libretro (`LOCAL_SCRAPERS`, [Degauss's artwork sources](degauss-artwork-scrapers.md)) come last and search from a `ScraperQuery`; only their results' `file://` media are read (`reads_local_files`); `ScraperQuery::unattended` (the background scraper) makes them give only the results they are sure of |
 | S2 media capabilities | `Scraper::is_media_supported` drives the SCRAPER menu rows and the "missing media" filters (`wanted_media`) |
 | S3 first platform with results | `ScraperSearchHandle::update` drops the requests left once one gave results. MiSTerStation: a request starts when it reaches the front of the queue (ES and Batocera start them all at once), so the dropped ones are never sent: fewer requests against the ScreenScraper quota |
 | S4 rate limiting | HTTP 429: retried after 15 s, 5 tries; with `Retry-After`, once after that delay (an HTTP date counts too); 404 is no result. The wait is a deadline checked when the request is updated: never a sleep on the UI thread (a background worker sleeps until the deadline, or until its run is stopped). A `Retry-After` over 5 minutes (`MAX_RETRY_AFTER`) gives up the request (see below). Other HTTP errors fail the search with the server's text and its status (`error_code`) |
@@ -238,6 +239,13 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   `window::UiThread::post` (eventfd wake-up): the games' metadata is only
   touched there (index updated, metadata merged, languages and regions
   detected again, recovery journal written).
+* MiSTerStation (Degauss parity): when the run ends (finished, stopped
+  or failed), the gamelist of each system it scraped is written once,
+  read back and checked first, the previous one kept as a numbered,
+  dated backup (three kept); see
+  [Degauss's artwork sources](degauss-artwork-scrapers.md), "One checked
+  gamelist write per run". ES's GuiScraperMulti wrote it after each
+  game; Batocera's run only journals the games.
 * Memory: per worker, its stack, the current answer and media (a picture
   decoded in memory, at most 64 MiB; videos and manuals stream to disk);
   on the UI thread, a `ScraperQuery` copy per queued game (a few hundred

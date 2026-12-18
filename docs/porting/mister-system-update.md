@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T12:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -345,6 +345,10 @@ OPTIONAL DATABASES entry at the top of its DATABASES group
   (left out when the clock was not set then).
 * **UPDATE THE LIST**, **LOAD THE LIST FROM A FILE** ([below](#the-list-and-its-updates)).
 * **ADD A DATABASE**: the user's own ([below](#databases-of-the-users-own)).
+* **GAME ARTWORK DATABASES**: the MiSTer Game Artwork Databases by system
+  (boxes with their style, screenshots, title screens), added as
+  Update_All writes them, for the MiSTer Artwork scraper
+  ([Degauss's artwork sources](degauss-artwork-scrapers.md)).
 * Update_All's databases, in Update_All's groups and order (the sections
   of its main menu: OTHER CORES, TOOLS & SCRIPTS, EXTRA CONTENT), each
   with what it adds and INSTALLED or NOT INSTALLED; then MISTERSTATION
@@ -454,7 +458,10 @@ A database is offered when Update_All enables it with its section alone:
   `arcade_names_txt`);
 * not a pack (the manuals `ajgowans/manualsdb-*` and artwork
   `chipster6502/artworkdb-*`: about 170 databases, some of several
-  gigabytes, with a selection of their own, a later feature);
+  gigabytes, with a selection of their own; the artwork packs have
+  theirs, GAME ARTWORK DATABASES, see
+  [Degauss's artwork sources](degauss-artwork-scrapers.md); the manuals
+  are a later feature);
 * no `MiSTer.ini` edit when it is enabled: `mister_ini_add` in its `ok`
   or `toggle` actions, or in a function they call at any depth (the
   frontend Degauss, Physical CD and the

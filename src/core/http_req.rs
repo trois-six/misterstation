@@ -185,6 +185,12 @@ pub struct HttpReqOptions {
     /// so that a UI polling [`HttpReq::status`] in its update sees the
     /// result without waiting for an input.
     pub wake_ui_when_done: bool,
+    /// MiSTerStation addition: a `file://` URL reads a local file, as
+    /// curl does (see [`local_file`]); off, it is refused as any other
+    /// scheme the client does not speak. Only the callers naming their own
+    /// local sources (the local scraper databases, a mirror folder) turn
+    /// it on: a URL a server gives can then never read the card.
+    pub allow_local_files: bool,
 }
 
 impl Default for HttpReqOptions {
@@ -199,6 +205,7 @@ impl Default for HttpReqOptions {
             max_file_size: DEFAULT_MAX_FILE_SIZE,
             create_parent_directories: false,
             wake_ui_when_done: false,
+            allow_local_files: false,
         }
     }
 }
@@ -451,15 +458,17 @@ fn perform(
     result
 }
 
-/// Sends the request and reads the body into memory or `file`.
-fn transfer(
+/// What a transfer reads: the status code, the response headers (kept
+/// for the requests made with options), the announced length and the
+/// body.
+type Opened = (u16, Vec<(String, String)>, Option<u64>, Box<dyn Read>);
+
+/// Sends the request to the server.
+fn remote(
     agent: &ureq::Agent,
     url: &str,
     options: Option<&HttpReqOptions>,
-    cancel: &AtomicBool,
-    progress: Option<&Progress>,
-    file: Option<std::fs::File>,
-) -> Outcome {
+) -> Result<Opened, Failure> {
     let url = with_scheme(url);
     let response = match options {
         None => agent.get(url.as_ref()).call(),
@@ -486,7 +495,96 @@ fn transfer(
 
     let body = response.into_body();
     let content_length = body.content_length();
-    let mut reader = body.into_with_config().limit(u64::MAX).reader();
+    let reader = body.into_with_config().limit(u64::MAX).reader();
+    Ok((code, headers, content_length, Box::new(reader)))
+}
+
+/// curl's `CURLE_FILE_COULDNT_READ_FILE` text.
+const FILE_COULDNT_READ: &str = "Couldn't read a file:// file";
+
+/// The path of a `file://` URL (`file:///a/b%20c` is `/a/b c`; a host
+/// other than `localhost` is refused), `None` for another URL.
+#[must_use]
+pub fn file_url_path(url: &str) -> Option<String> {
+    let rest = url
+        .get(..7)
+        .filter(|scheme| scheme.eq_ignore_ascii_case("file://"))
+        .map(|_| &url[7..])?;
+    let path = rest.strip_prefix("localhost").unwrap_or(rest);
+    if !path.starts_with('/') {
+        return None;
+    }
+    let bytes = path.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |b: u8| char::from(b).to_digit(16);
+        match (
+            bytes[i],
+            bytes.get(i + 1).copied().and_then(hex),
+            bytes.get(i + 2).copied().and_then(hex),
+        ) {
+            (b'%', Some(high), Some(low)) => {
+                // two hex digits: below 256
+                decoded.push(u8::try_from(high * 16 + low).unwrap_or(b'%'));
+                i += 3;
+            }
+            (b, _, _) => {
+                decoded.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(decoded).ok()
+}
+
+/// A `file://` URL as `curl` reads it (MiSTerStation: with
+/// [`HttpReqOptions::allow_local_files`] only): the file's content as a
+/// `200` answer, a missing file as a `404` (so that a local source answers
+/// like a server: no such media), anything else that cannot be read as
+/// curl's error. `None` for another URL, or when local files are not
+/// allowed (the client then refuses the scheme).
+fn local_file(url: &str, allowed: bool) -> Option<Result<Opened, Failure>> {
+    if !allowed {
+        return None;
+    }
+    let Some(path) = file_url_path(url) else {
+        return url
+            .get(..7)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case("file://"))
+            .then(|| Err(Failure::io(FILE_COULDNT_READ)));
+    };
+    let opened = match std::fs::File::open(&path) {
+        Ok(file) if file.metadata().is_ok_and(|m| m.is_file()) => {
+            let length = file.metadata().ok().map(|m| m.len());
+            Ok((200, Vec::new(), length, Box::new(file) as Box<dyn Read>))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((
+            404,
+            Vec::new(),
+            Some(0),
+            Box::new(std::io::empty()) as Box<dyn Read>,
+        )),
+        // a folder, a file that cannot be read
+        _ => Err(Failure::io(FILE_COULDNT_READ)),
+    };
+    Some(opened)
+}
+
+/// Sends the request and reads the body into memory or `file`.
+fn transfer(
+    agent: &ureq::Agent,
+    url: &str,
+    options: Option<&HttpReqOptions>,
+    cancel: &AtomicBool,
+    progress: Option<&Progress>,
+    file: Option<std::fs::File>,
+) -> Outcome {
+    let (code, headers, content_length, mut reader) =
+        match local_file(url, options.is_some_and(|o| o.allow_local_files)) {
+            Some(local) => local?,
+            None => remote(agent, url, options)?,
+        };
 
     let read = |reader: &mut dyn Read, buffer: &mut [u8]| loop {
         // the HttpReq was dropped: stop like curl_multi_remove_handle

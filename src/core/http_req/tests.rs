@@ -241,6 +241,7 @@ fn options_send_headers_user_agent_and_post_bodies() {
             max_file_size: 4 * 1024 * 1024 * 1024 - 1,
             create_parent_directories: false,
             wake_ui_when_done: false,
+            allow_local_files: false,
         }
     );
 
@@ -619,4 +620,71 @@ fn html_helpers() {
     assert_eq!(remove_html_tags("a < b"), "a < b");
     assert_eq!(split_header(" X-A :  v:w "), Some(("X-A", "v:w")));
     assert_eq!(split_header(": v"), None);
+}
+
+#[test]
+fn local_files_only_when_allowed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("50% #1.png");
+    std::fs::write(&path, b"PNGDATA").unwrap();
+    let url = format!(
+        "file://{}",
+        path.to_str()
+            .unwrap()
+            .replace('%', "%25")
+            .replace('#', "%23")
+    );
+    let allowed = || HttpReqOptions {
+        allow_local_files: true,
+        ..HttpReqOptions::default()
+    };
+
+    // read in memory
+    let mut req = HttpReq::with_options(&url, allowed());
+    assert_eq!(finish(&mut req), Status::Success);
+    assert_eq!(req.get_content(), b"PNGDATA");
+
+    // streamed to a file
+    let out = dir.path().join("copy.png");
+    let mut req = HttpReq::with_options(
+        &url,
+        HttpReqOptions {
+            output_filename: out.to_str().unwrap().to_owned(),
+            ..allowed()
+        },
+    );
+    assert_eq!(finish(&mut req), Status::Success);
+    assert_eq!(std::fs::read(&out).unwrap(), b"PNGDATA");
+
+    // a missing file answers like a server: no such file
+    let missing = format!("file://{}/missing.png", dir.path().display());
+    let mut req = HttpReq::with_options(&missing, allowed());
+    assert_eq!(finish(&mut req), Status::HttpError(404));
+
+    // a folder, a host: curl's error
+    let folder = format!("file://{}", dir.path().display());
+    let mut req = HttpReq::with_options(&folder, allowed());
+    assert_eq!(finish(&mut req), Status::IoError);
+    assert_eq!(req.get_error_msg(), "Couldn't read a file:// file");
+    let mut req = HttpReq::with_options("file://server/share/a.png", allowed());
+    assert_eq!(finish(&mut req), Status::IoError);
+
+    // not allowed: refused as an unknown scheme, the file is not read
+    let mut req = HttpReq::with_options(&url, HttpReqOptions::default());
+    assert_eq!(finish(&mut req), Status::IoError);
+    assert!(req.get_content().is_empty());
+    let mut req = HttpReq::new(&url);
+    assert_eq!(finish(&mut req), Status::IoError);
+}
+
+#[test]
+fn file_url_paths() {
+    assert_eq!(file_url_path("file:///a/b%20c").as_deref(), Some("/a/b c"));
+    assert_eq!(file_url_path("FILE://localhost/a").as_deref(), Some("/a"));
+    assert_eq!(file_url_path("file:///a%2").as_deref(), Some("/a%2"));
+    assert_eq!(file_url_path("file:///%C3%A9").as_deref(), Some("/\u{e9}"));
+    assert_eq!(file_url_path("file:///%FF"), None);
+    assert_eq!(file_url_path("file://host/a"), None);
+    assert_eq!(file_url_path("https://a/b"), None);
+    assert_eq!(file_url_path("file:"), None);
 }

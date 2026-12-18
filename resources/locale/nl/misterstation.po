@@ -3446,6 +3446,10 @@ msgstr "DE UPDATE IS KLAAR"
 msgid "REBOOT TO APPLY"
 msgstr "OPNIEUW OPSTARTEN OM DIT TOE TE PASSEN"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Geïnstalleerd"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} verbroken"
@@ -3487,10 +3491,6 @@ msgstr "WI-FI LAND"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WI-FI NETWERKEN ZOEKEN..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Geïnstalleerd"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

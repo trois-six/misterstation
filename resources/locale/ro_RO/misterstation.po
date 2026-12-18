@@ -3459,6 +3459,10 @@ msgstr "ACTUALIZAREA ESTE PREGĂTITĂ"
 msgid "REBOOT TO APPLY"
 msgstr "REPORNEȘTE PENTRU A APLICA"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Instalate"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} deconectat"
@@ -3503,10 +3507,6 @@ msgstr "ȚARĂ WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SE CAUTĂ REȚELE WI-FI..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Instalate"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

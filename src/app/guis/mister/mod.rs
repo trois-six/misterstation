@@ -6,6 +6,7 @@
 //! [`game_drives`] is not a menu: Batocera's drive prompts, in MiSTer
 //! mode; nor is [`physical_discs`] (a game disc in an optical drive).
 
+pub mod artwork_databases;
 pub mod bluetooth;
 pub mod controllers;
 pub(crate) mod countries;

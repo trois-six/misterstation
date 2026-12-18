@@ -3042,6 +3042,10 @@ msgstr "已準備好可以更新"
 msgid "REBOOT TO APPLY"
 msgstr "重開機套用更新"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "已安裝"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} 位已斷線"
@@ -3080,10 +3084,6 @@ msgstr "啟用 WI-FI 無線網絡"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "搜尋 WI-FI 網路..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "已安裝"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

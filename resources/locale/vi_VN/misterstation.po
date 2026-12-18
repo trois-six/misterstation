@@ -3031,6 +3031,10 @@ msgstr "BẢN CẬP NHẬP ĐÃ SẴN SÀNG"
 msgid "REBOOT TO APPLY"
 msgstr "KHỞI ĐỘNG LẠI ĐỂ ÁP DỤNG CÀI ĐẶT"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Đã cài đặt"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} đã ngắt kết nối"
@@ -3069,10 +3073,6 @@ msgstr "BẬT WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "TÌM KIẾM MẠNG WI-FI..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Đã cài đặt"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

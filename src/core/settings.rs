@@ -236,9 +236,16 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         // MiSTerStation: the library index (`app::library_index`), a cache
         // of the systems' folder scans and gamelists; no menu
         ("LibraryIndex", B(true)),
+        // MiSTerStation (Degauss parity): the Libretro scraper's local
+        // mirror (`scrapers::libretro_scraper`), empty: libretro's servers
+        ("LibretroMirror", S("")),
         ("LoadEmptySystems", B(false)),
         ("LogLevel", S("")),
         ("MenuFontScale", S("")),
+        // MiSTerStation (Degauss parity): where the MiSTer Artwork scraper
+        // finds the databases (`scrapers::mister_artwork_scraper`), empty:
+        // the `docs` folders of the SD card and the USB drives
+        ("MiSTerArtworkFolder", S("")),
         // MiSTer mode: AUTO's core build, "standard" or "retroachievements"
         // first (`mister::core_variants`, EMULATOR SETTINGS)
         ("MiSTerCorePreference", S("standard")),

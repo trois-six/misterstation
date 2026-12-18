@@ -304,7 +304,14 @@ fn the_scraper_settings_rows() {
     let included = rows.iter().position(|r| r == "INCLUDED SCRAPERS").unwrap();
     assert_eq!(
         options::<String>(&menu, included).1,
-        ["ScreenScraper", "TheGamesDB", "IGDB", "ArcadeDB"]
+        [
+            "ScreenScraper",
+            "TheGamesDB",
+            "IGDB",
+            "ArcadeDB",
+            "MiSTer Artwork",
+            "Libretro"
+        ]
     );
 
     // saving: the excluded engines
@@ -320,6 +327,41 @@ fn the_scraper_settings_rows() {
     assert!(rows.iter().any(|r| r == "FANART"));
     // ES's SCRAPE RATINGS row stands for COMMUNITY RATING
     assert!(!rows.iter().any(|r| r == "COMMUNITY RATING"));
+}
+
+#[test]
+fn the_local_databases_rows() {
+    let _fx = Fixture::new();
+    // MiSTer Artwork: where its databases are (off MiSTer: no
+    // installation row, the updater is MiSTer's)
+    settings::set_string("Scraper", mister_artwork_scraper::NAME);
+    let mut s = GuiSettings::new("SCRAPER");
+    add_scraper_settings_rows(&mut s);
+    let rows = labels(s.menu());
+    assert!(rows.iter().any(|r| r == "DATABASE FOLDER"), "{rows:?}");
+    assert!(!rows.iter().any(|r| r == "LOCAL MIRROR"));
+    let image = rows.iter().position(|r| r == "IMAGE SOURCE").unwrap();
+    assert_eq!(
+        options::<String>(s.menu(), image).0,
+        ["SCREENSHOT", "TITLE SCREENSHOT", "BOX 2D", "NONE"]
+    );
+
+    // Libretro: its mirror, and its databases updated on request
+    settings::set_string("Scraper", libretro_scraper::NAME);
+    let mut s = GuiSettings::new("SCRAPER");
+    add_scraper_settings_rows(&mut s);
+    let rows = labels(s.menu());
+    let mirror = rows.iter().position(|r| r == "LOCAL MIRROR").unwrap();
+    assert_eq!(rows[mirror + 1], "UPDATE THE DATABASES");
+    assert!(!rows.iter().any(|r| r == "DATABASE FOLDER"));
+    // nothing saved yet: nothing to update, no network used
+    update_libretro_databases();
+    pump_until(|| top_msg().is_some());
+    assert!(
+        top_msg()
+            .unwrap()
+            .starts_with("NO LIBRETRO DATABASE TO UPDATE")
+    );
 }
 
 /// The menu of the top GUI, Batocera's tabbed scraper screen.

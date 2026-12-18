@@ -107,6 +107,38 @@ fn background_scraping_imports_the_first_results() {
         2
     );
     assert!(!requests.iter().any(|r| r.contains("ssuserInfos")));
+
+    // the run wrote its system's gamelist once, at its end (MiSTerStation,
+    // Degauss parity); a second run keeps the first one as a backup
+    crate::app::gamelist::wait_for_gamelist_writes();
+    let gamelist = system.get_gamelist_path(true);
+    let text = std::fs::read_to_string(&gamelist).unwrap();
+    assert!(text.contains("<name>Super Zelda</name>"), "{text}");
+    let folder = crate::core::utils::file_system_util::get_parent(&gamelist);
+    let backups = || {
+        std::fs::read_dir(&folder)
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|n| {
+                n.starts_with("gamelist.xml.")
+                    && std::path::Path::new(n)
+                        .extension()
+                        .is_some_and(|e| e == "bak")
+            })
+            .count()
+    };
+    assert_eq!(backups(), 0);
+    let server = TestServer::start_with(vec![
+        TestRoute::ok("/box.png", png(8, 4)),
+        TestRoute::ok("/api2/jeuInfos.php?", game_xml("{base}")),
+    ]);
+    test_api_url::set(Some(format!("{}/api2", server.base)));
+    unknown.metadata.borrow_mut().set("desc", "edited");
+    start(searches(std::slice::from_ref(&unknown)));
+    wait_for_run_end();
+    test_api_url::set(None);
+    crate::app::gamelist::wait_for_gamelist_writes();
+    assert_eq!(backups(), 1);
 }
 
 #[test]

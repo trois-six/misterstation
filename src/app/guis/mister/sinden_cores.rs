@@ -171,6 +171,7 @@ mod tests {
                     })
                     .collect(),
                 others: Vec::new(),
+                packs: Vec::new(),
             });
             Listing { in_use, places }
         }

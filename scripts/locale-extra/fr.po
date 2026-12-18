@@ -4569,3 +4569,98 @@ msgstr ""
 # machine translation, to review
 msgid "COPY CANCELLED"
 msgstr "COPIE ANNULÉE"
+
+# machine translation, to review
+msgid "MISTER ARTWORK"
+msgstr "MISTER ARTWORK"
+
+# machine translation, to review
+msgid "DATABASE FOLDER"
+msgstr "DOSSIER DES BASES"
+
+# machine translation, to review
+msgid "INSTALL OR UPDATE THE DATABASES"
+msgstr "INSTALLER OU METTRE À JOUR LES BASES"
+
+# machine translation, to review
+msgid "LIBRETRO"
+msgstr "LIBRETRO"
+
+# machine translation, to review
+msgid "LOCAL MIRROR"
+msgstr "MIROIR LOCAL"
+
+# machine translation, to review
+msgid "UPDATE THE DATABASES"
+msgstr "METTRE À JOUR LES BASES"
+
+# machine translation, to review
+msgid ""
+"NO LIBRETRO DATABASE TO UPDATE: THEY ARE DOWNLOADED WHEN A SCRAPE NEEDS "
+"THEM, OR READ FROM THE LOCAL MIRROR."
+msgstr ""
+"AUCUNE BASE LIBRETRO À METTRE À JOUR : ELLES SONT TÉLÉCHARGÉES QUAND UN "
+"SCRAPE EN A BESOIN, OU LUES DANS LE MIROIR LOCAL."
+
+# machine translation, to review
+msgid "{} LIBRETRO DATABASE UPDATED."
+msgid_plural "{} LIBRETRO DATABASES UPDATED."
+msgstr[0] "{} BASE LIBRETRO MISE À JOUR."
+msgstr[1] "{} BASES LIBRETRO MISES À JOUR."
+
+# machine translation, to review
+msgid ""
+"THE LIBRETRO DATABASES COULD NOT BE UPDATED, THE SAVED ONES ARE KEPT:\n"
+"{}"
+msgstr ""
+"LES BASES LIBRETRO N’ONT PAS PU ÊTRE MISES À JOUR, CELLES ENREGISTRÉES SONT "
+"CONSERVÉES :\n"
+"{}"
+
+# machine translation, to review
+msgid "GAME ARTWORK DATABASES"
+msgstr "BASES D’ILLUSTRATIONS DE JEUX"
+
+# machine translation, to review
+msgid "BOXES, SCREENSHOTS AND TITLE SCREENS FOR THE MISTER ARTWORK SCRAPER"
+msgstr "BOÎTES, CAPTURES ET ÉCRANS-TITRES POUR LE SCRAPER MISTER ARTWORK"
+
+# machine translation, to review
+msgid "2D BOXES"
+msgstr "BOÎTES 2D"
+
+# machine translation, to review
+msgid "3D BOXES"
+msgstr "BOÎTES 3D"
+
+# machine translation, to review
+msgid "BOX + SCREENSHOT"
+msgstr "BOÎTE + CAPTURE"
+
+# machine translation, to review
+msgid "BOXES"
+msgstr "BOÎTES"
+
+# machine translation, to review
+msgid "SCREENSHOTS"
+msgstr "CAPTURES D’ÉCRAN"
+
+# machine translation, to review
+msgid "TITLE SCREENS"
+msgstr "ÉCRANS-TITRES"
+
+# machine translation, to review
+msgid "STYLE"
+msgstr "STYLE"
+
+# machine translation, to review
+msgid "WITHOUT A NETWORK"
+msgstr "SANS RÉSEAU"
+
+# machine translation, to review
+msgid ""
+"COPY A DOCS FOLDER OF THE DATABASES TO THE SD CARD OR A USB DRIVE: THE "
+"MISTER ARTWORK SCRAPER READS IT AS IT IS."
+msgstr ""
+"COPIEZ UN DOSSIER DOCS DES BASES SUR LA CARTE SD OU UNE CLÉ USB : LE SCRAPER "
+"MISTER ARTWORK LE LIT TEL QUEL."

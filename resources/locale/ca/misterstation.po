@@ -3456,6 +3456,10 @@ msgstr "L’ACTUALITZACIÓ ESTÀ PREPARADA"
 msgid "REBOOT TO APPLY"
 msgstr "REINICIEU PER APLICAR"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Instal·lat"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} desconnectat"
@@ -3500,10 +3504,6 @@ msgstr "PAÍS DE LA WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "BUSCANT XARXES WIFI..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Instal·lat"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

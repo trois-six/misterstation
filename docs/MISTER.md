@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T12:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -634,6 +634,27 @@ Where other systems share a folder, one of them lists its zips (Game Boy for
 Game Boy Color and Mega Duck, NES for FDS...; on a merged drive, the
 system whose folder it is); Jaguar CD discs are not unpacked. See the
 [archived games notes](porting/mister-unpack.md).
+
+# Scraping from local databases
+
+Besides ScreenScraper and the other online scrapers, two sources need no
+account (see [Degauss's artwork sources](porting/degauss-artwork-scrapers.md)):
+
+* **MiSTer Artwork** (SCRAPER > SCRAPE FROM): the MiSTer Game Artwork
+  Databases, read from `docs/` on the SD card or a USB drive (or the
+  folder SCRAPER > MISTER ARTWORK > DATABASE FOLDER names), with no
+  network. Install or update them from UPDATES > OPTIONAL DATABASES >
+  GAME ARTWORK DATABASES (one row per system: boxes in 2D, 3D or with a
+  screenshot, screenshots, title screens), then START UPDATE; or copy a
+  `docs` folder from a computer to the card or a drive.
+* **Libretro**: libretro's databases and thumbnails. A system's database
+  is downloaded the first time a scrape needs it, SCRAPER > LIBRETRO >
+  UPDATE THE DATABASES downloads the saved ones again; LOCAL MIRROR (a
+  folder with `rdb/` and the thumbnails' folders) needs no network.
+
+When SCRAPE NOW ends, each gamelist it changed is written once, checked
+first, the previous one kept next to it as
+`gamelist.xml.<number>-<date>.bak` (the three latest).
 
 # System integration (`mister-system`)
 

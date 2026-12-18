@@ -2678,6 +2678,9 @@ msgstr "РУЧНОЙ СКРАПИНГ"
 msgid "INCLUDED SCRAPERS"
 msgstr "ВКЛЮЧЁННЫЕ СКРАПЕРЫ"
 
+msgid "UPDATING..."
+msgstr "ОБНОВЛЕНИЕ..."
+
 msgid "SCREENSCRAPER"
 msgstr "SCREENSCRAPER"
 
@@ -3876,6 +3879,13 @@ msgstr "ОБНОВЛЕНИЕ ГОТОВО"
 
 msgid "REBOOT TO APPLY"
 msgstr "ПЕРЕЗАГРУЗИТЕ ДЛЯ ПРИМЕНЕНИЯ"
+
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Установлено"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
 
 msgid ""
 "PAIR WITH '{}'?\n"
@@ -5442,13 +5452,6 @@ msgstr ""
 "НЕ УДАЛОСЬ ВОССТАНОВИТЬ ПРЕДЫДУЩИЕ НАСТРОЙКИ СЕТИ:\n"
 "{}"
 
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Установлено"
-
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
-
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "ИДЁТ ОБНОВЛЕНИЕ: ПОВТОРИТЕ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
 
@@ -5994,9 +5997,6 @@ msgstr "ДЛЯ ЗАВЕРШЕНИЯ ОБНОВЛЕНИЯ MAIN_MISTER"
 
 msgid "CHECKING FOR UPDATES..."
 msgstr "ПРОВЕРКА ОБНОВЛЕНИЙ..."
-
-msgid "UPDATING..."
-msgstr "ОБНОВЛЕНИЕ..."
 
 msgid "UPDATING LINUX..."
 msgstr "ОБНОВЛЕНИЕ LINUX..."

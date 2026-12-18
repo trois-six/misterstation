@@ -2665,6 +2665,9 @@ msgstr "手动刮削"
 msgid "INCLUDED SCRAPERS"
 msgstr "包含爬虫"
 
+msgid "UPDATING..."
+msgstr "正在更新..."
+
 msgid "SCREENSCRAPER"
 msgstr "ScreenScraper"
 
@@ -3859,6 +3862,13 @@ msgstr "更新已准备就绪"
 
 msgid "REBOOT TO APPLY"
 msgstr "重启并应用"
+
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "已安装"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
 
 msgid ""
 "PAIR WITH '{}'?\n"
@@ -5416,13 +5426,6 @@ msgstr ""
 "无法恢复之前的网络设置：\n"
 "{}"
 
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "已安装"
-
-msgid "DOWNLOADER.INI"
-msgstr "DOWNLOADER.INI"
-
 msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "正在进行更新：请在其结束后重试。"
 
@@ -5962,9 +5965,6 @@ msgstr "以完成 MAIN_MISTER 的更新"
 
 msgid "CHECKING FOR UPDATES..."
 msgstr "正在检查更新..."
-
-msgid "UPDATING..."
-msgstr "正在更新..."
 
 msgid "UPDATING LINUX..."
 msgstr "正在更新 LINUX..."

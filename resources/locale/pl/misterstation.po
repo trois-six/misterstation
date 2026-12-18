@@ -3456,6 +3456,10 @@ msgstr "AKTUALIZACJA JEST GOTOWA"
 msgid "REBOOT TO APPLY"
 msgstr "ZRESTARTUJ ABY ZASTOSOWAĆ"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Zainstalowane"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} rozłączono"
@@ -3500,10 +3504,6 @@ msgstr "KRAJ WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WYSZUKIWANIE SIECI WIFI..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Zainstalowane"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

@@ -36,12 +36,12 @@ use crate::app::file_data::{FileDataRef, FileType};
 use crate::app::guis::gui_loading::{GuiLoading, GuiLoadingHandler};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::platform_id::PlatformId;
-use crate::app::scrapers::hfs_db_scraper;
 use crate::app::scrapers::scraper::{
     Scraper, ScraperMediaSource, ScraperSearchParams, get_scraper_list, has_any_media,
     has_missing_media,
 };
 use crate::app::scrapers::threaded_scraper::{self, ScrapeSearch};
+use crate::app::scrapers::{hfs_db_scraper, libretro_scraper, mister_artwork_scraper};
 use crate::app::system_data::{self, SystemDataRef};
 use crate::core::components::menu_component::{MenuComponent, menu_position};
 use crate::core::components::option_list_component::OptionListComponent;
@@ -50,7 +50,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{n_, tr};
-use crate::core::utils::{file_system_util, time_util};
+use crate::core::utils::{file_system_util, string_util, time_util};
 use crate::core::{settings, window};
 
 /// `while(window->peekGui() && window->peekGui() != ViewController::get())
@@ -742,6 +742,86 @@ fn add_options_rows(s: &mut GuiSettings, community_rating: bool) {
             .join(";");
         settings::set_string("DisabledManualScrapers", &exclusion);
     });
+
+    add_local_database_rows(s, scrap);
+}
+
+/// MiSTerStation (Degauss parity): where the engines reading a database
+/// of their own find it, and its installation or update (on request
+/// only).
+fn add_local_database_rows(s: &mut GuiSettings, scraper: &Scraper) {
+    if scraper.name == mister_artwork_scraper::NAME {
+        s.add_group(tr("MISTER ARTWORK"));
+        s.add_input_text_config_row(
+            tr("DATABASE FOLDER"),
+            mister_artwork_scraper::FOLDER_SETTING,
+            false,
+            true,
+            None,
+        );
+        #[cfg(feature = "mister-system")]
+        if crate::app::mister::framebuffer::is_mister() {
+            s.add_entry(
+                tr("INSTALL OR UPDATE THE DATABASES"),
+                true,
+                Some(Rc::new(|| {
+                    crate::app::guis::mister::artwork_databases::open(std::sync::Arc::new(
+                        crate::app::guis::mister::updates::SystemUpdates::default(),
+                    ));
+                })),
+                false,
+                false,
+            );
+        }
+    } else if scraper.name == libretro_scraper::NAME {
+        s.add_group(tr("LIBRETRO"));
+        s.add_input_text_config_row(
+            tr("LOCAL MIRROR"),
+            libretro_scraper::MIRROR_SETTING,
+            false,
+            true,
+            None,
+        );
+        s.add_entry(
+            tr("UPDATE THE DATABASES"),
+            false,
+            Some(Rc::new(update_libretro_databases)),
+            false,
+            false,
+        );
+    }
+}
+
+/// UPDATE THE DATABASES (Libretro): downloads again the databases saved,
+/// under the busy popup, then says how it went.
+fn update_libretro_databases() {
+    let loading = GuiLoading::new(
+        tr("UPDATING..."),
+        |handler: &dyn GuiLoadingHandler| {
+            libretro_scraper::update_databases(&|done, total| {
+                handler.set_text(&format!("{} {}/{total}", tr("UPDATING..."), done + 1));
+            })
+        },
+        Some(Box::new(|result: Result<usize, String>| {
+            let text = match result {
+                Ok(0) => tr("NO LIBRETRO DATABASE TO UPDATE: THEY ARE DOWNLOADED WHEN A SCRAPE NEEDS THEM, OR READ FROM THE LOCAL MIRROR.").to_owned(),
+                Ok(n) => crate::core::locale::fmt(
+                    crate::core::locale::ngettext(
+                        "{} LIBRETRO DATABASE UPDATED.",
+                        "{} LIBRETRO DATABASES UPDATED.",
+                        n as u64,
+                    ),
+                    &[&n],
+                ),
+                Err(e) => crate::core::locale::fmt(
+                    tr("THE LIBRETRO DATABASES COULD NOT BE UPDATED, THE SAVED ONES ARE KEPT:\n{}"),
+                    &[&string_util::to_upper(&e)],
+                ),
+            };
+            window::push_gui(gui_component::make(GuiMsgBox::new(&text)));
+        })),
+    );
+    window::push_gui(gui_component::make(loading));
 }
 
 /// Batocera's `loadAccountsPage`: the ScreenScraper account, the IGDB

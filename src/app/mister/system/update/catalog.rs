@@ -472,7 +472,23 @@ pub struct Places {
     /// The other databases of `downloader.ini` itself (not of its drop-in
     /// files, which belong to their tools), in its order.
     pub others: Vec<Other>,
+    /// The MiSTer Game Artwork Databases listed (`downloader.ini` or a
+    /// drop-in file), for GAME ARTWORK DATABASES.
+    pub packs: Vec<PackPlace>,
 }
+
+/// An artwork database listed in Downloader's configuration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackPlace {
+    /// Its id (lowercased).
+    pub id: String,
+    pub db_url: String,
+    pub place: Place,
+}
+
+/// The id prefix of the MiSTer Game Artwork Databases (Update_All's
+/// `ARTWORK_DB_ID_PREFIX`).
+pub const ARTWORK_DB_ID_PREFIX: &str = "chipster6502/artworkdb-";
 
 impl Catalog {
     /// Where each database is listed in `config`.
@@ -494,6 +510,16 @@ impl Catalog {
                 .map(|d| Other {
                     id: d.id.clone(),
                     former: self.former(&d.id).cloned(),
+                })
+                .collect(),
+            packs: config
+                .databases
+                .iter()
+                .filter(|d| d.id.starts_with(ARTWORK_DB_ID_PREFIX))
+                .map(|d| PackPlace {
+                    id: d.id.clone(),
+                    db_url: d.db_url.clone(),
+                    place: ini_edit::place(config, &d.id),
                 })
                 .collect(),
         }

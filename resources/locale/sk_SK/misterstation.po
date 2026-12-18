@@ -3417,6 +3417,10 @@ msgstr "Aktualizácia je pripradená"
 msgid "REBOOT TO APPLY"
 msgstr "Reštartujte na použitie"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Nainštalované"
+
 #. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} odpojené"
@@ -3458,10 +3462,6 @@ msgstr "Krajina WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "Hľadám Wi-Fi siete..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Nainštalované"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

@@ -2304,6 +2304,10 @@ msgstr "PÄIVITYS ON VALMIS"
 msgid "REBOOT TO APPLY"
 msgstr "UUDELLEENKÄYNNISTÄ VIIMEISTELLÄKSESI"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Asennetut"
+
 #. Batocera 43.1: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ODOTA HETKI..."
@@ -2331,10 +2335,6 @@ msgstr "OTA WI-FI KÄYTTÖÖN"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ETSITÄÄN WI-FI VERKKOJA..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Asennetut"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."

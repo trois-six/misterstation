@@ -2064,6 +2064,10 @@ msgstr "ОНОВЛЕННЯ ГОТОВЕ"
 msgid "REBOOT TO APPLY"
 msgstr "ПЕРЕЗАВАНТАЖИТИ ДЛЯ ЗАСТОСУВАННЯ"
 
+#. Batocera 43.1: Installed
+msgid "INSTALLED"
+msgstr "Встановлені"
+
 msgid "KEYBOARD"
 msgstr "КЛАВІАТУРА"
 
@@ -2093,10 +2097,6 @@ msgstr "УВІМКНУТИ WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ПОШУК МЕРЕЖІ WIFI..."
-
-#. Batocera 43.1: Installed
-msgid "INSTALLED"
-msgstr "Встановлені"
 
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
