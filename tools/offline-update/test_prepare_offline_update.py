@@ -175,6 +175,28 @@ class PrepareTests(Case):
             self.assertEqual(
                 f.read(), hashlib.sha256(b"release").hexdigest() + "  misterstation-v1-mister.tar.gz\n")
 
+    def test_a_systems_catalogue_is_copied_with_its_checksum(self):
+        os.makedirs(self.folder)
+        for old in ("mister-catalogue-1.cfg", "mister-catalogue-1.cfg.sha256", "notes.txt"):
+            with open(os.path.join(self.folder, old), "w", encoding="ascii") as out:
+                out.write("old")
+        catalogue = os.path.join(self.dir, "mister-catalogue-2.cfg")
+        with open(catalogue, "wb") as f:
+            f.write(b"<systemList/>")
+        code, _, err = self.run_main("--catalogue", catalogue)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(sorted(os.listdir(self.folder)), [
+            "mister-catalogue-2.cfg", "mister-catalogue-2.cfg.sha256", "notes.txt"])
+        with open(os.path.join(self.folder, "mister-catalogue-2.cfg.sha256"),
+                  encoding="ascii") as f:
+            self.assertEqual(
+                f.read(), hashlib.sha256(b"<systemList/>").hexdigest() + "  mister-catalogue-2.cfg\n")
+        other = os.path.join(self.dir, "es_systems.cfg")
+        with open(other, "wb") as f:
+            f.write(b"x")
+        with self.assertRaises(SystemExit):
+            self.run_main("--catalogue", other)
+
     def test_the_sinden_driver_is_mirrored_and_checked(self):
         program = b"#!/bin/sh\necho sinden-driver 1.0.0\n"
         lock = json.dumps({"version": "1.0.0", "tag": "driver-v1.0.0", "assets": {
