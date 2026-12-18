@@ -173,7 +173,14 @@ mod tests {
                 others: Vec::new(),
                 packs: Vec::new(),
             });
-            Listing { in_use, places }
+            Listing {
+                in_use,
+                places,
+                box_styles: Default::default(),
+            }
+        }
+        fn box_styles(&self) -> crate::app::mister::system::update::ua_store::ArtworkStyles {
+            unreachable!()
         }
         fn add_database(&self, section: &str, db_url: &str) -> Result<(), String> {
             self.calls

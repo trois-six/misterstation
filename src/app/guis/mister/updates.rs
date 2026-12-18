@@ -147,6 +147,10 @@ pub trait UpdatesBackend: Send + Sync {
     /// The list of optional databases in use, and where each database is
     /// listed (background).
     fn optional_databases(&self) -> super::optional_databases::Listing;
+    /// Update_All's saved box styles of the artwork packs, for GAME
+    /// ARTWORK DATABASES' style picker (background; none when its store
+    /// cannot be read).
+    fn box_styles(&self) -> ua_store::ArtworkStyles;
     /// Adds the database `section` at `db_url` to `downloader.ini`
     /// (background).
     ///
@@ -320,7 +324,19 @@ impl UpdatesBackend for SystemUpdates {
         let places = config::read(&setup.ini, &base)
             .map(|c| in_use.catalog.places(&c))
             .map_err(|e| e.to_string());
-        super::optional_databases::Listing { in_use, places }
+        super::optional_databases::Listing {
+            in_use,
+            places,
+            box_styles: ua_store::ArtworkStyles::default(),
+        }
+    }
+
+    fn box_styles(&self) -> ua_store::ArtworkStyles {
+        let root = Setup::system().roots.media_fat;
+        ua_store::artwork_styles(&root).unwrap_or_else(|e| {
+            log::warn!("MiSTer: Update_All's artwork styles not read: {e}");
+            ua_store::ArtworkStyles::default()
+        })
     }
 
     fn add_database(&self, section: &str, db_url: &str) -> Result<(), String> {
@@ -1336,6 +1352,8 @@ mod tests {
         files: Mutex<Vec<FoundFile>>,
         /// What LOCAL MEDIA UPDATE finds.
         sources: Mutex<Vec<LocalSource>>,
+        /// Update_All's saved box styles.
+        box_styles: Mutex<ua_store::ArtworkStyles>,
     }
 
     impl FakeUpdates {
@@ -1447,7 +1465,11 @@ mod tests {
                     warning: None,
                 },
                 places: Ok(places),
+                box_styles: ua_store::ArtworkStyles::default(),
             }
+        }
+        fn box_styles(&self) -> ua_store::ArtworkStyles {
+            self.box_styles.lock().unwrap().clone()
         }
         fn add_database(&self, section: &str, db_url: &str) -> Result<(), String> {
             self.calls
@@ -1831,6 +1853,41 @@ mod tests {
             f.calls.lock().unwrap()[1],
             "remove chipster6502/artworkdb-psx"
         );
+
+        reset();
+    }
+
+    #[test]
+    fn the_style_picker_starts_from_update_all_s_style() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        *f.ini.lock().unwrap() = Some(Vec::new());
+        // Update_All's saved style for a pack, read when the screen opens
+        let store = tempfile::tempdir().unwrap();
+        let path = store.path().join(ua_store::UA_STORE);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"chipster6502_artwork_default_style": "mixrbv2", "chipster6502_artwork_db_styles": {"chipster6502/artworkdb-gba": "box3d"}}"#,
+        )
+        .unwrap();
+        *f.box_styles.lock().unwrap() = ua_store::artwork_styles(store.path()).unwrap();
+        let (_gui, list) = open_optional(&env, &f);
+        select(&env, &list, "GAME ARTWORK DATABASES");
+        for (system, style) in [("GBA", "box3d"), ("SNES", "mixrbv2")] {
+            let art = wait_for_menu("GAME ARTWORK DATABASES");
+            select(&env, &art, system);
+            wait_for_menu("STYLE");
+            // A on the row the cursor starts on
+            env.press(crate::app::guis::gui_settings::test_util::KEY_A);
+            window::flush_deferred();
+            press_button("YES");
+            let n = f.calls.lock().unwrap().len();
+            pump_until(|| f.calls.lock().unwrap().len() == n + 1);
+            let call = f.calls.lock().unwrap()[n].clone();
+            assert!(call.ends_with(&format!("_{style}.json.zip")), "{call}");
+        }
         reset();
     }
 

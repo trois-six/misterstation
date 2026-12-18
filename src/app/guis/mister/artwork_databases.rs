@@ -14,8 +14,14 @@
 //! copied to the SD card or a USB drive is read as it is (see
 //! `scrapers::mister_artwork_scraper`).
 //!
+//! The style picker starts from the style Update_All would give the pack
+//! (its saved style for it, else its default style, else 2D boxes:
+//! `update::ua_store::artwork_styles`); an installed pack's row shows
+//! the style of its `db_url`, and A removes it.
+//!
 //! Cost: nothing until opened; opening reads `downloader.ini` and its
-//! drop-ins on the background worker, as OPTIONAL DATABASES.
+//! drop-ins on the background worker, as OPTIONAL DATABASES, and
+//! Update_All's store (a few kilobytes) for its saved styles.
 
 use std::sync::Arc;
 
@@ -57,7 +63,10 @@ pub fn open(backend: Arc<dyn UpdatesBackend>) {
     let load = backend.clone();
     Loaded::open(
         tr(TITLE),
-        move || load.optional_databases(),
+        move || Listing {
+            box_styles: load.box_styles(),
+            ..load.optional_databases()
+        },
         move |s, listing, screen| build(s, &backend, &listing, screen),
     );
 }
@@ -101,25 +110,27 @@ fn build(
             let backend = backend.clone();
             let screen = screen.clone();
             let system = *system;
+            let style = listing.box_styles.style_for(&id);
             system_screen::add_action(
                 s,
                 &to_upper(system.title),
                 "",
                 &value(pack, listed),
-                move || choose(&backend, &screen, &system, pack, &place),
+                move || choose(&backend, &screen, &system, pack, &place, style),
             );
         }
     }
 }
 
-/// A system's pack was selected: add it (the boxes in the style picked),
-/// or remove it.
+/// A system's pack was selected: add it (the boxes in the style picked,
+/// `style` first), or remove it.
 fn choose(
     backend: &Arc<dyn UpdatesBackend>,
     screen: &Loaded<Listing>,
     system: &PackSystem,
     pack: Pack,
     place: &Place,
+    style: &'static str,
 ) {
     if optional_databases::refused_while_running() {
         return;
@@ -144,7 +155,7 @@ fn choose(
     let backend = backend.clone();
     let screen = screen.clone();
     let system = *system;
-    system_screen::pick(tr("STYLE"), choices, BOX_STYLES[0], move |style| {
+    system_screen::pick(tr("STYLE"), choices, style, move |style| {
         let (section, db_url) = database(&system, Pack::Boxes, &style);
         optional_databases::confirm_add(&backend, &screen, &section, &db_url, &title, "");
     });
