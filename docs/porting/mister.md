@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T16:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -775,6 +775,41 @@ to a file by a preloaded shim for the test) gives the evidence:
   (`neo-epo.sp1`): the case the warning is for.
 * Nothing was written to `config/NEOGEO.CFG`.
 
+# The system catalogue
+
+`resources/mister/es_systems.cfg` has 194 systems (2026-12-18): every
+core of the official distribution and of Update_All's databases with a
+game library, and the libraries Degauss knows. The diff, the systems
+added and corrected, what is left out and why, the platform names and
+the costs are in [MiSTer system libraries](../research/mister-system-libraries.md).
+
+* **MGL parameters.** Main matches `<file type index>` against the
+  core's `CONF_STR` digit (none is 0); the last matching entry wins, and
+  an index matching nothing falls back to the menu's first entry
+  (`mgl_struct` is cleared to 0, the "not found" test never fires).
+  New systems use the exact digit; the existing indices that work
+  through the fallback are kept (ES quirk-like: Main's behaviour,
+  board-tested launches).
+* **Corrections** (bugs: a file loaded into the wrong slot): the PC-FX
+  CD in `S0` (`S2` is the FX-BMP card), the Mac Plus floppies in `S2`
+  (`F1` is the ROM loader), the CD32 drive at Minimig index 4 (index 1
+  is floppy DF1), the Neo Geo Pocket systems on the official `NGPC`
+  core (`games/NGPC`, jotego's builds as `<core>`s).
+* **Platforms.** Every system's platform is known
+  (`platform_id::MISTERSTATION_NAMES` for the machines ES and Batocera
+  do not name, `cdimono1` and `sv328` as aliases), so no system logs
+  "Unknown platform" at start.
+* **Tests.** `spec::tests::shipped_catalogue_parameters` (one-digit
+  indices, delays of 1 to 3 seconds, cores under the distributions'
+  folders, known platforms, games folder first in `folder=`, no
+  extension claimed twice), `shipped_es_systems_cfg_is_valid` (every
+  extension plans, the archive systems),
+  `shipped_zips_are_listed_by_one_system_per_folder` (shared folders),
+  `system_info` (a `systems.tsv` row for every system),
+  `platform_id::tests::batocera_names` (MiSTerStation's names sorted,
+  not shadowing ES's or Batocera's, round-tripping), ScreenScraper's
+  ids.
+
 # Zipped games
 
 A zipped cartridge is launched through Main's zip path
@@ -814,7 +849,9 @@ costs and board measurements: [zipped games](mister-unpack.md).
   `SIGUSR1` handler, `/dev/mem`); `mister::sys` keeps only constants,
   `open` (std's `OpenOptions` with the same `O_*` flags) and the atomic
   FIFO/uinput write.
-* Slot data was cross-checked against the Zaparoo catalog[^zaparoo-catalog].
+* Slot data was cross-checked against the Zaparoo catalog[^zaparoo-catalog]
+  and, on 2026-12-18, against each core's `CONF_STR` (see the system
+  catalogue above).
 
 [^es-filedata]: EmulationStation FileData.cpp
 [^es-systemdata]: EmulationStation SystemData.cpp

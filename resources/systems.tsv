@@ -14,6 +14,7 @@
 # Hardware types: console, portable (handhelds), computer, arcade, engine
 # (game engines, interpreters, fantasy consoles), port (ports of games).
 32x	Sega	1994	console
+3b1	AT&T	1985	computer
 3do	The 3DO Company	1993	console
 3ds	Nintendo	2011	portable
 abuse	Crack dot Com	1996	port
@@ -21,6 +22,8 @@ actionmax	Worlds of Wonder	1987	console
 adam	Coleco	1983	computer
 advision	Entex	1982	console
 ags	Adventure Game Studio		engine
+alphastation	Digital Equipment Corporation	1994	computer
+altair8800	MITS	1975	computer
 amiga	Commodore	1985	computer
 amiga1200	Commodore	1992	computer
 amiga4000	Commodore	1992	computer
@@ -28,9 +31,13 @@ amiga500	Commodore	1987	computer
 amigacd32	Commodore	1993	console
 amigacdtv	Commodore	1991	console
 amstradcpc	Amstrad	1984	computer
+amstradpcw	Amstrad	1985	computer
 apfm1000	APF Electronics	1978	console
+apogee		1988	computer
+apple1	Apple	1976	computer
 apple2	Apple	1977	computer
 apple2gs	Apple	1986	computer
+apple3	Apple	1980	computer
 aquarius	Mattel	1983	computer
 arcade			arcade
 arcadia	Emerson	1982	console
@@ -50,8 +57,11 @@ atarixe	Atari	1985	computer
 atom	Acorn	1980	computer
 atomiswave	Sammy	2003	arcade
 bbc	Acorn	1981	computer
+bbcbridge	BBC	1985	console
 bbcmicro	Acorn	1981	computer
 bk	Elektronika	1985	computer
+bmjr	Hitachi	1979	computer
+bml3	Hitachi	1980	computer
 c128	Commodore	1985	computer
 c16	Commodore	1984	computer
 c20	Commodore	1980	computer
@@ -60,8 +70,10 @@ camplynx	Camputers	1983	computer
 cannonball	Sega	1986	port
 cassettevision	Epoch	1981	console
 cavestory	Studio Pixel	2004	port
+cbm2	Commodore	1982	computer
 cdi	Philips	1991	console
 cdimono1	Philips	1991	console
+cgenie	EACA	1982	computer
 channelf	Fairchild	1976	console
 chihiro	Sega	2002	arcade
 chip8	RCA	1977	engine
@@ -84,9 +96,12 @@ dreamcast	Sega	1998	console
 dxx-rebirth	Parallax Software	1995	port
 easyrpg	EasyRPG		engine
 ecwolf	id Software	1992	port
+edsac	University of Cambridge	1949	computer
 eduke32	3D Realms	1996	port
+einstein	Tatung	1984	computer
 electron	Acorn	1983	computer
 enterprise	Enterprise Computers	1985	computer
+exl100	Exelvision	1984	computer
 fallout1-ce	Interplay	1997	port
 fallout2-ce	Interplay	1998	port
 famicom	Nintendo	1983	console
@@ -97,11 +112,14 @@ flash	Macromedia	1996	engine
 fm7	Fujitsu	1982	computer
 fmtowns	Fujitsu	1989	computer
 fpinball			engine
+galaksija	Voja Antonić	1983	computer
 gamate	Bit Corporation	1990	portable
 gameandwatch	Nintendo	1980	portable
 gamecom	Tiger	1997	portable
 gamecube	Nintendo	2001	console
 gamegear	Sega	1990	portable
+gamegear2players	Sega	1990	portable
+gameking	TimeTop	2003	portable
 gamepock	Epoch	1984	portable
 gb	Nintendo	1989	portable
 gb2players	Nintendo	1989	portable
@@ -112,24 +130,41 @@ gbc2players	Nintendo	1998	portable
 gc	Nintendo	2001	console
 genesis	Sega	1988	console
 gmaster	Hartung	1990	portable
+gnw	Nintendo	1980	portable
 gp32	GamePark	2001	portable
 gx4000	Amstrad	1990	console
 gzdoom	id Software	1993	port
 hikaru	Sega	1999	arcade
+homelab	Gábor Takács	1982	computer
+hp9k385	Hewlett-Packard	1990	computer
+hp9k715	Hewlett-Packard	1994	computer
 ikemen	Ikemen GO		engine
 intellivision	Mattel	1979	console
+interact	Interact Electronics	1979	computer
+iq151	ZPA Nový Bor	1985	computer
 j2me	Sun Microsystems	1999	portable
 jaguar	Atari	1993	console
 jaguarcd	Atari	1995	console
+jr100	Panasonic	1981	computer
+jupace	Jupiter Cantab	1982	computer
+laser310	VTech	1983	computer
+laser500	VTech	1985	computer
 laseractive	Pioneer	1993	console
 laserdisc		1983	arcade
 lcdgames			portable
+lisa	Apple	1983	computer
 loopy	Casio	1995	console
 love	LOVE	2008	engine
 lowresnx			engine
 lutro	Libretro		engine
 lynx	Atari	1989	portable
+maciici	Apple	1989	computer
+maciicx	Apple	1989	computer
 macintosh	Apple	1984	computer
+maclc	Apple	1990	computer
+macppc	Apple	1997	computer
+macquadra	Apple	1993	computer
+macse30	Apple	1989	computer
 mame			arcade
 mame-advmame			arcade
 mame-libretro			arcade
@@ -139,6 +174,7 @@ mame2003-plus			arcade
 mame2010			arcade
 markiii	Sega	1985	console
 mastersystem	Sega	1985	console
+mc10	Tandy	1983	computer
 megacd	Sega	1991	console
 megadrive	Sega	1988	console
 megadrive-japan	Sega	1988	console
@@ -156,8 +192,12 @@ msx2	Microsoft	1985	computer
 msx2+	Microsoft	1988	computer
 msx2turbor	Microsoft	1990	computer
 msxturbor	Microsoft	1990	computer
+mtx	Memotech	1983	computer
 mugen	Elecbyte	1999	engine
+multicomp	Grant Searle		computer
 multivision	Tsukuda Original	1983	console
+myvision	Nichibutsu	1983	console
+mz2500	Sharp	1985	computer
 n3ds	Nintendo	2011	portable
 n64	Nintendo	1996	console
 n64dd	Nintendo	1999	console
@@ -169,7 +209,11 @@ nds	Nintendo	2004	portable
 neogeo	SNK	1990	arcade
 neogeocd	SNK	1994	console
 neogeomvs	SNK	1990	arcade
+neon	Soyuz		computer
 nes	Nintendo	1983	console
+nesmusic	Nintendo	1983	console
+next	NeXT	1988	computer
+nextcolor	NeXT	1990	computer
 ngage	Nokia	2003	portable
 ngc	Nintendo	2001	console
 ngp	SNK	1998	portable
@@ -178,21 +222,32 @@ o2em	Magnavox	1978	console
 odyssey2	Magnavox	1978	console
 openbor	OpenBOR		engine
 openjazz	Epic MegaGames	1994	port
+orao	PEL Varaždin	1984	computer
 oric	Tangerine	1983	computer
 oricatmos	Tangerine	1984	computer
+osborne	Osborne Computer Corporation	1981	computer
+p2000t	Philips	1980	computer
 palm	Palm	1996	portable
+pasopia7	Toshiba	1983	computer
 pc	IBM	1981	computer
+pc6001	NEC	1981	computer
+pc8001	NEC	1979	computer
 pc88	NEC	1981	computer
 pc98	NEC	1982	computer
 pcarcade			arcade
 pcengine	NEC	1987	console
 pcenginecd	NEC	1988	console
 pcfx	NEC	1994	console
+pcjr	IBM	1984	computer
 pcxt	IBM	1983	computer
+pdp1	Digital Equipment Corporation	1959	computer
 pet	Commodore	1977	computer
 pico	Sega	1993	console
 pico8	Lexaloffle	2015	engine
+pippin	Bandai	1996	console
+pmd85	Tesla	1985	computer
 pocketchallengev2	Benesse	2000	portable
+pocketstation	Sony	1998	portable
 pokemini	Nintendo	2001	portable
 ports			port
 prboom	id Software	1993	port
@@ -204,12 +259,17 @@ pspminis	Sony	2004	portable
 psvita	Sony	2011	portable
 psx	Sony	1994	console
 pv1000	Casio	1983	console
+pv2000	Casio	1983	computer
+ql	Sinclair	1984	computer
 quake3	id Software	1999	port
 reminiscence	Delphine Software	1992	port
 residualvm	ResidualVM		engine
+rs6000	IBM	1995	computer
+rx78	Bandai	1983	computer
 samcoupe	MGT	1989	computer
 satellaview	Nintendo	1995	console
 saturn	Sega	1994	console
+sc3000	Sega	1983	computer
 scummvm	ScummVM	2001	engine
 scv	Epoch	1984	console
 sdlpop	Broderbund	1989	port
@@ -220,22 +280,34 @@ sfc	Nintendo	1990	console
 sg-1000	Sega	1983	console
 sg1000	Sega	1983	console
 sgb	Nintendo	1994	console
+sgiindy	Silicon Graphics	1993	computer
+sharpmz	Sharp	1978	computer
+smc777	Sony	1983	computer
 snes	Nintendo	1990	console
 snes-msu1	Nintendo	1990	console
+snesmusic	Nintendo	1990	console
 socrates	VTech	1988	console
 solarus	Solarus		engine
 sonic3-air	Sega	1994	port
 sonicretro	Sega	1991	port
+sordm5	Sord	1982	computer
+sparcstation	Sun Microsystems	1994	computer
+specialist		1985	computer
 spectravideo	Spectravideo	1983	computer
 steam	Valve	2003	computer
+studio2	RCA	1977	console
 sufami	Bandai	1996	console
+sun2	Sun Microsystems	1983	computer
+sun3	Sun Microsystems	1985	computer
 supergrafx	NEC	1989	console
 supervision	Watara	1992	portable
 supracan	Funtech	1995	console
 sv328	Spectravideo	1983	computer
+sv8000	Bandai	1979	console
 switch	Nintendo	2017	console
 taitox	Taito	2004	arcade
 tamagotchi	Bandai	1996	portable
+tandy1000	Tandy	1984	computer
 teknoparrot			arcade
 tg-cd	NEC	1988	console
 tg16	NEC	1987	console
@@ -244,15 +316,23 @@ thomson	Thomson	1982	computer
 ti99	Texas Instruments	1981	computer
 ti99_4a	Texas Instruments	1981	computer
 tic80	Nesbox	2017	engine
+tk2000	Microdigital	1984	computer
 triforce	Sega	2002	arcade
 trs-80	Tandy	1977	computer
+tsconf	TS Labs	2013	computer
 tutor	Tomy	1982	computer
 tyrquake	id Software	1996	port
+uk101	Compukit	1979	computer
+uknc	Elektronika	1987	computer
 uzebox	Uzebox	2008	console
 vb	Nintendo	1995	portable
 vc4000	Interton	1978	console
+vector06c	Vector	1986	computer
 vectrex	GCE	1982	console
+vg5000	Philips	1984	computer
+vgmplay	Video Game Music		engine
 vic20	Commodore	1980	computer
+videobrain	Umtech	1977	computer
 videopac	Philips	1978	console
 videopacplus	Philips	1983	console
 vircon32			engine
@@ -275,6 +355,7 @@ xash3d_fwgs	Valve	1998	port
 xbox	Microsoft	2001	console
 xbox360	Microsoft	2005	console
 xegs	Atari	1987	console
+xl1200	Symbolics	1986	computer
 xrick	Core Design	1989	port
 zmachine	Infocom	1979	engine
 zx81	Sinclair	1981	computer

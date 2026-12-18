@@ -147,6 +147,20 @@ pub const SCREENSCRAPER_PLATFORMID_MAP: &[(PlatformId, u16)] = &[
     // MGL collections, scraped as Batocera scrapes its `windows` system)
     (Windows, 138),   // "PC Windows"
     (Windows3x, 136), // "PC Win3.xx"
+    // not ES's nor Batocera's: MiSTerStation's platforms of MiSTer's
+    // cores that ScreenScraper has a system for (Zaparoo's map)
+    (TandyMc10, 311),
+    (ColourGenie, 92),
+    (Exl100, 96),
+    (JupiterAce, 126),
+    (Laser310, 320),
+    (P2000t, 287),
+    (SharpMz2500, 314),
+    (SordM5, 323),
+    (PhilipsVg5000, 261),
+    (MyVision, 305),
+    (PocketChallengeV2, 237),
+    (Tamagotchi, 293),
 ];
 
 /// Batocera 43.1's `screenscraper_platformid_map`, used on a Batocera
@@ -255,6 +269,20 @@ pub const BATOCERA_SCREENSCRAPER_PLATFORMID_MAP: &[(PlatformId, u16)] = &[
     // not Batocera's: its `windows` name is Moonlight's alias (138)
     (Windows, 138),
     (Windows3x, 136), // "PC Win3.xx"
+    // not ES's nor Batocera's: MiSTerStation's platforms of MiSTer's
+    // cores that ScreenScraper has a system for (Zaparoo's map)
+    (TandyMc10, 311),
+    (ColourGenie, 92),
+    (Exl100, 96),
+    (JupiterAce, 126),
+    (Laser310, 320),
+    (P2000t, 287),
+    (SharpMz2500, 314),
+    (SordM5, 323),
+    (PhilipsVg5000, 261),
+    (MyVision, 305),
+    (PocketChallengeV2, 237),
+    (Tamagotchi, 293),
     (Model3, 55),
     (Ti99, 205),
     (WataraSupervision, 207),
@@ -1658,13 +1686,17 @@ mod tests {
         assert!(find_child_by_attribute_list(None, "c", "id", &["2"]).is_none());
 
         let _lock = crate::core::test_lock::lock();
-        assert_eq!(SCREENSCRAPER_PLATFORMID_MAP.len(), 86);
+        assert_eq!(SCREENSCRAPER_PLATFORMID_MAP.len(), 98);
         assert_eq!(screenscraper_platform_id(Zmachine), Some(21));
         // the Windows platforms, apart from DOS's 135
         assert_eq!(screenscraper_platform_id(Windows), Some(138));
         assert_eq!(screenscraper_platform_id(Windows3x), Some(136));
         assert_eq!(screenscraper_platform_id(Pc), Some(135));
         assert_eq!(screenscraper_platform_id(Playstation4), None);
+        // MiSTerStation's platforms ScreenScraper has (both maps)
+        assert_eq!(screenscraper_platform_id(SordM5), Some(323));
+        assert_eq!(screenscraper_platform_id(PocketChallengeV2), Some(237));
+        assert_eq!(screenscraper_platform_id(SgiIndy), None);
     }
 
     /// On a Batocera installation, Batocera 43.1's map: the cabinet's
@@ -1697,7 +1729,7 @@ mod tests {
                 Some(136)
             ]
         );
-        assert_eq!(BATOCERA_SCREENSCRAPER_PLATFORMID_MAP.len(), 154);
+        assert_eq!(BATOCERA_SCREENSCRAPER_PLATFORMID_MAP.len(), 166);
         assert_eq!(screenscraper_platform_id(Amigacd32), None);
     }
 }

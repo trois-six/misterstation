@@ -976,7 +976,7 @@ mod tests {
         // the Neo Geo core loads the sets its romsets.xml names (zips, folders)
         assert_eq!(romset_systems, ["neogeo", "neogeomvs"]);
         // .zip and .ZIP, .7z and .7Z, .gz and .GZ: the same systems
-        assert_eq!(zipped, 2 * 46);
+        assert_eq!(zipped, 2 * 55);
         assert_eq!(sevens, 2 * zipped);
         assert_eq!(
             discs,
@@ -999,6 +999,98 @@ mod tests {
                 "amigacd32"
             ]
         );
+    }
+
+    /// The catalogue's MGL parameters stay within what Main can match and
+    /// every system names what the rest of the frontend knows: an index
+    /// is one digit (Main matches it against the digit after `F`/`S` in
+    /// the core's `CONF_STR`), a delay a few seconds, a core under one of
+    /// the folders the distributions install to, a known platform (an
+    /// unknown one is logged at every start), a games folder listed first
+    /// in `folder=` (the merged drives' copy of the same folder), and no
+    /// extension claimed twice within one system's slots.
+    #[test]
+    fn shipped_catalogue_parameters() {
+        use crate::app::platform_id::{PlatformId, get_platform_id_ignore_case};
+        let xml = include_str!("../../../resources/mister/es_systems.cfg");
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let list = doc.document_element().unwrap();
+        let roots = [
+            "_Console/",
+            "_Computer/",
+            "_Other/",
+            "_Arcade/",
+            "_Utility/",
+            "_Custom Cores/",
+        ];
+        let mut themes = std::collections::HashSet::new();
+        for sys in list.children_named("system") {
+            let child = |t: &str| sys.child(t).map_or("", |n| n.text().get()).to_string();
+            let name = child("name");
+            for platform in child("platform")
+                .split([' ', ','])
+                .filter(|p| !p.is_empty())
+            {
+                assert_ne!(
+                    get_platform_id_ignore_case(platform),
+                    PlatformId::PlatformUnknown,
+                    "{name}: platform {platform}"
+                );
+            }
+            themes.insert(child("theme"));
+            let spec = MisterSpec::from_system_node(sys).unwrap().unwrap();
+            if spec.mode == LaunchMode::Direct {
+                continue;
+            }
+            let rbfs = spec
+                .rbf
+                .iter()
+                .chain(spec.cores.iter().map(|c| &c.rbf))
+                .chain(spec.slots.iter().filter_map(|s| s.rbf.as_ref()));
+            for rbf in rbfs {
+                assert!(roots.iter().any(|r| rbf.starts_with(r)), "{name}: {rbf}");
+                let ext = Path::new(rbf).extension();
+                assert!(
+                    !ext.is_some_and(|e| e.eq_ignore_ascii_case("rbf")),
+                    "{name}: {rbf}"
+                );
+            }
+            let own = child("path").rsplit('/').next().unwrap().to_owned();
+            assert!(
+                spec.folders
+                    .first()
+                    .is_some_and(|f| f.eq_ignore_ascii_case(&own)),
+                "{name}: {:?} does not start with {own}",
+                spec.folders
+            );
+            let slots = spec
+                .slots
+                .iter()
+                .chain(spec.cores.iter().flat_map(|c| &c.slots));
+            let mut seen = std::collections::HashSet::new();
+            for slot in slots {
+                assert!(slot.index <= 9, "{name}: index {}", slot.index);
+                assert!(
+                    (1..=3).contains(&slot.delay),
+                    "{name}: delay {}",
+                    slot.delay
+                );
+                assert!(
+                    !slot.extensions.is_empty(),
+                    "{name}: a slot with no extension"
+                );
+                for ext in &slot.extensions {
+                    assert!(ext.starts_with('.') && ext.len() > 1, "{name}: {ext}");
+                    assert_eq!(*ext, ext.to_ascii_lowercase(), "{name}: {ext}");
+                    // the core's own slots may repeat the system's
+                    if spec.slots.iter().any(|s| std::ptr::eq(s, slot)) {
+                        assert!(seen.insert(ext.clone()), "{name}: {ext} claimed twice");
+                    }
+                }
+            }
+        }
+        assert!(!themes.contains(""));
     }
 
     /// An archive's extension (lowercase): `.zip`, `.7z`, `.gz`.
