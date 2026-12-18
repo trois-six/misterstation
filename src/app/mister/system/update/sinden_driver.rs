@@ -383,6 +383,31 @@ mod tests {
         assert!(parse_lock(lock_json("1", "f", &"a".repeat(64)).as_bytes(), "other").is_err());
     }
 
+    /// sinden-ui's `driver.lock` as published for driver 0.4.1 (the first
+    /// that streams two guns' cameras on one bus over usbfs), its other
+    /// targets shortened.
+    #[test]
+    fn sinden_ui_s_lock_of_driver_0_4_1_is_read() {
+        let published = br#"{
+  "version": "0.4.1",
+  "tag": "driver-v0.4.1",
+  "assets": {
+    "x86_64-unknown-linux-musl": { "file": "sinden-driver-0.4.1-x86_64-unknown-linux-musl", "sha256": "7ca4f6f7b3465b5a257a1238862a33df4e175bf80df95573811f7fa23a93c548" },
+    "armv7-unknown-linux-musleabihf": { "file": "sinden-driver-0.4.1-armv7-unknown-linux-musleabihf", "sha256": "25fefd24d6dfa7bd23e2cacbc035cbc8a838e1db490862f2dcead387fae7f79d" },
+    "armv7-unknown-linux-musleabihf-cortex-a9": { "file": "sinden-driver-0.4.1-armv7-unknown-linux-musleabihf-cortex-a9", "sha256": "213313cc51b7c8eb4b9175ae31ce5362b3f990ff1b073d646de06f4533128c46" }
+  }
+}"#;
+        assert_eq!(
+            parse_lock(published, TARGET).unwrap(),
+            Lock {
+                version: "0.4.1".into(),
+                tag: "driver-v0.4.1".into(),
+                file: "sinden-driver-0.4.1-armv7-unknown-linux-musleabihf-cortex-a9".into(),
+                sha256: "213313cc51b7c8eb4b9175ae31ce5362b3f990ff1b073d646de06f4533128c46".into(),
+            }
+        );
+    }
+
     #[test]
     fn the_driver_is_installed_then_updated_then_left_alone() {
         let dir = tempfile::tempdir().unwrap();
