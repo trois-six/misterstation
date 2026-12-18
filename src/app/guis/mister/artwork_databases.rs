@@ -3,9 +3,12 @@
 //! in *Extra Content > Game Artwork DBs*, read by the MiSTer Artwork
 //! scraper. One row per system and pack (BOXES, with their style: 2D
 //! boxes, 3D boxes or a screenshot in a TV frame; SCREENSHOTS; TITLE
-//! SCREENS), INSTALLED or NOT INSTALLED: A adds the database to
-//! `downloader.ini` as Update_All writes it (`[chipster6502/artworkdb-<system>]`,
-//! `-screenshots`, `-titles`), or removes it, after a confirmation; START
+//! SCREENS), INSTALLED or NOT INSTALLED: A adds the database where and as
+//! Update_All writes it (`[chipster6502/artworkdb-<system>]`,
+//! `-screenshots`, `-titles`, in its `downloader_chipster6502_artworkdb.ini`
+//! next to `downloader.ini`), or removes it, after a confirmation, so that
+//! a pack enabled in either tool shows in the other (`update::ini_edit`,
+//! `update::ua_store`); START
 //! UPDATE then installs the pictures under `docs/`, with its progress,
 //! and fails at once without a network. Without one, the `docs` folder
 //! copied to the SD card or a USB drive is read as it is (see

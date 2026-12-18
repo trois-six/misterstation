@@ -47,6 +47,7 @@ use crate::app::mister::system::update::check::{self, CheckReport, DbState};
 use crate::app::mister::system::update::ini_edit::{self, Removed};
 use crate::app::mister::system::update::local::LocalSource;
 use crate::app::mister::system::update::mister_ini;
+use crate::app::mister::system::update::ua_store;
 use crate::app::mister::system::update::{
     self, Job, RebootAdvice, Setup, TaskResult, UpdateOutcome, UpdateTask, config,
 };
@@ -337,6 +338,11 @@ impl UpdatesBackend for SystemUpdates {
         let setup = Setup::system();
         let base = setup.roots.media_fat.to_string_lossy().into_owned();
         update::with_run_lock(&setup, || {
+            // a pack: Update_All's "select all" of its kind turned off
+            // first (as Update_All's screen does), else its next run would
+            // add it back; a store that cannot be changed changes nothing
+            ua_store::database_removed(&setup.roots.media_fat, section)
+                .map_err(|e| format!("{}: {e}", ua_store::UA_STORE))?;
             let removed =
                 ini_edit::remove_database(&setup.ini, &base, section).map_err(|e| e.to_string())?;
             let mister_ini = setup.roots.media_fat.join("MiSTer.ini");
@@ -1766,7 +1772,11 @@ mod tests {
         reset();
         let f = Arc::new(FakeUpdates::default());
         *f.ini.lock().unwrap() = Some(vec![
-            ("chipster6502/artworkdb-psx".into(), Place::Main),
+            // enabled in Update_All: in its own file
+            (
+                "chipster6502/artworkdb-psx".into(),
+                Place::UpdateAll("/media/fat/downloader_chipster6502_artworkdb.ini".into()),
+            ),
             ("chipster6502/artworkdb-psx-titles".into(), Place::Main),
         ]);
         let (_gui, list) = open_optional(&env, &f);
@@ -1788,7 +1798,7 @@ mod tests {
         select(&env, &style, "BOX + SCREENSHOT");
         assert_eq!(
             top_message().unwrap(),
-            "ADD SNES (BOXES) TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."
+            "ADD SNES (BOXES) TO DOWNLOADER_CHIPSTER6502_ARTWORKDB.INI, UPDATE_ALL'S LIST OF THESE DATABASES? START UPDATE THEN INSTALLS ITS FILES."
         );
         press_button("YES");
         pump_until(|| f.calls.lock().unwrap().len() == 1);
@@ -1800,10 +1810,9 @@ mod tests {
         // an installed one is removed after the usual confirmation
         let art = wait_for_menu("GAME ARTWORK DATABASES");
         select(&env, &art, "PSX");
-        assert!(
-            top_message()
-                .unwrap()
-                .contains("ITS FILES STAY ON THE CARD")
+        assert_eq!(
+            top_message().unwrap(),
+            "REMOVE PSX (BOXES) FROM DOWNLOADER_CHIPSTER6502_ARTWORKDB.INI, UPDATE_ALL'S LIST OF THESE DATABASES? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
         );
         press_button("REMOVE");
         pump_until(|| f.calls.lock().unwrap().len() == 2);

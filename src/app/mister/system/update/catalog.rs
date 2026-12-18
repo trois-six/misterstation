@@ -490,6 +490,40 @@ pub struct PackPlace {
 /// `ARTWORK_DB_ID_PREFIX`).
 pub const ARTWORK_DB_ID_PREFIX: &str = "chipster6502/artworkdb-";
 
+/// Update_All's own drop-in files, next to `downloader.ini`
+/// (`SEPARATE_DB_INI_FILES` of its `ini_repository.py`): the databases it
+/// keeps out of `downloader.ini`, by id or by id prefix (ending with `-`),
+/// lowercased. Update_All lists them there and nowhere else (a section of
+/// `downloader.ini` for one is moved there at its next save), reads a
+/// database as enabled when any file lists it, and rewrites these files
+/// from its settings, keeping the sections it does not know.
+pub static UPDATE_ALL_FILES: &[(&str, &str)] = &[
+    ("bios_db", "downloader_bios_db.ini"),
+    ("arcade_roms_db", "downloader_arcade_roms_db.ini"),
+    (
+        ARTWORK_DB_ID_PREFIX,
+        "downloader_chipster6502_artworkdb.ini",
+    ),
+    ("ajgowans/manualsdb-", "downloader_ajgowans_manualsdb.ini"),
+];
+
+/// The file of [`UPDATE_ALL_FILES`] Update_All keeps database `id` (any
+/// case) in, `None` for a database of `downloader.ini`.
+#[must_use]
+pub fn update_all_file(id: &str) -> Option<&'static str> {
+    let id = id.to_lowercase();
+    UPDATE_ALL_FILES
+        .iter()
+        .find(|(key, _)| {
+            if key.ends_with('-') {
+                id.len() > key.len() && id.starts_with(key)
+            } else {
+                id == *key
+            }
+        })
+        .map(|(_, file)| *file)
+}
+
 impl Catalog {
     /// Where each database is listed in `config`.
     #[must_use]

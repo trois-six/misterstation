@@ -422,6 +422,25 @@ pub fn read(ini_path: &Path, base: &str) -> Result<Config, ConfigError> {
 ///
 /// What makes Downloader refuse `text` or a drop-in file.
 pub fn read_text(ini_path: &Path, text: &str, base: &str) -> Result<Config, ConfigError> {
+    read_text_with(ini_path, text, base, None)
+}
+
+/// A drop-in file's text in place of the one on the disk (`None`: the
+/// file is gone), for [`read_text_with`].
+pub type DropInText<'a> = (&'a Path, Option<&'a str>);
+
+/// [`read_text`] with `drop_in`'s text in place of that file's (created
+/// or removed): what Downloader would run with once both are written.
+///
+/// # Errors
+///
+/// What makes Downloader refuse `text` or a drop-in file.
+pub fn read_text_with(
+    ini_path: &Path,
+    text: &str,
+    base: &str,
+    drop_in: Option<DropInText<'_>>,
+) -> Result<Config, ConfigError> {
     let mut config = Config::defaults(base, ini_path.to_path_buf());
     let ini = parse_ini(text, ini_path)?;
 
@@ -454,10 +473,22 @@ pub fn read_text(ini_path: &Path, text: &str, base: &str) -> Result<Config, Conf
     }
     let base_has_databases = !config.databases.is_empty();
 
-    for drop_in in drop_in_files(ini_path) {
-        let text = std::fs::read(&drop_in)
-            .map(|b| String::from_utf8_lossy(&b).into_owned())
-            .unwrap_or_default();
+    let mut files = drop_in_files(ini_path);
+    if let Some((path, given)) = drop_in {
+        files.retain(|f| f != path);
+        if given.is_some() {
+            files.push(path.to_path_buf());
+            sort_drop_ins(ini_path, &mut files);
+        }
+    }
+    let given = drop_in.and_then(|(path, text)| text.map(|t| (path, t)));
+    for drop_in in files {
+        let text = match given {
+            Some((path, t)) if path == drop_in => t.to_owned(),
+            _ => std::fs::read(&drop_in)
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+                .unwrap_or_default(),
+        };
         let dini = parse_ini(&text, &drop_in)?;
         if dini.sections.is_empty() {
             config.warnings.push(format!(
@@ -659,9 +690,18 @@ fn parse_db_section(
     })
 }
 
+/// Sorts `files` as [`drop_in_files`] lists them: `downloader/*.ini`
+/// first, then the files next to `ini_path`, each group by name.
+fn sort_drop_ins(ini_path: &Path, files: &mut [PathBuf]) {
+    let dir = ini_path.parent().unwrap_or(Path::new("."));
+    files.sort_by(|a, b| {
+        (a.parent() == Some(dir), a.as_path()).cmp(&(b.parent() == Some(dir), b.as_path()))
+    });
+}
+
 /// `downloader/*.ini` then `downloader_*.ini` next to `ini_path`, each
 /// group sorted, hidden files skipped.
-fn drop_in_files(ini_path: &Path) -> Vec<PathBuf> {
+pub fn drop_in_files(ini_path: &Path) -> Vec<PathBuf> {
     let dir = ini_path.parent().unwrap_or(Path::new("."));
     let list = |d: &Path, pred: &dyn Fn(&str) -> bool| -> Vec<PathBuf> {
         let mut v: Vec<PathBuf> = std::fs::read_dir(d)
