@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T16:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -476,12 +476,220 @@ So every system keeps a placeholder `<command>mister</command>`.
 | `slot@romsets` | `1`: the slot also loads the core's ROM sets, the zips and folders its `romsets.xml` names, listed as games (Neo Geo) |
 | `<option name value page default>` | MGL options, written at every launch (`default="1"`: only while the core has no saved settings); Main 20261203 or later applies them, an older Main ignores them and the launch asks first |
 
-The shipped `resources/mister/es_systems.cfg` has 99 systems: consoles,
-handhelds, computers, and arcade via `.mra` in `/media/fat/_Arcade`. It
-uses RetroPie names, platforms and themes (`nes`, `megadrive`,
-`pcengine`, `c64`, `arcade`, ...), so themes such as carbon apply. Slots
-come from the Zaparoo catalog[^zaparoo-catalog][^mrext-systems]. Atari ST
+The shipped `resources/mister/es_systems.cfg` has 194 systems: consoles,
+handhelds, computers, engines, and arcade via `.mra` in `/media/fat/_Arcade`:
+every core of the official distribution and of Update_All's databases
+that has a game library, and the libraries Degauss knows (see
+[MiSTer system libraries](research/mister-system-libraries.md) for the
+diff, what is left out and why). A system appears only when its games
+folder exists. It uses RetroPie names, platforms and themes (`nes`,
+`megadrive`, `pcengine`, `c64`, `arcade`, ...), so themes such as carbon
+apply, Batocera's names for the machines RetroPie lacks (`atom`, `bk`,
+`camplynx`, `fm7`, `fmtowns`, `ngage`, `x1`...), and MiSTerStation's
+names for the others (`jupace`, `pc6001`, `sgiindy`...). Slots were
+checked against each core's `CONF_STR` and the Zaparoo
+catalog[^zaparoo-catalog][^mrext-systems]. Atari ST
 uses Main's own `tos_mgl_load` slots (`s0` floppy A, `s2` ACSI)[^main-st].
+
+The systems, their games folders (under `/media/fat`, also searched
+on merged USB drives and network shares) and their cores:
+
+| System | Name | Folder | Core |
+|---|---|---|---|
+| Nintendo Entertainment System | `nes` | `games/NES` | `_Console/NES` |
+| Famicom Disk System | `fds` | `games/NES` | `_Console/NES` |
+| Super Nintendo Entertainment System | `snes` | `games/SNES` | `_Console/SNES` |
+| Nintendo 64 | `n64` | `games/N64` | `_Console/N64` |
+| Game Boy | `gb` | `games/GAMEBOY` | `_Console/Gameboy` |
+| Game Boy Color | `gbc` | `games/GAMEBOY` | `_Console/Gameboy` |
+| Super Game Boy | `sgb` | `games/SGB` | `_Console/SGB` |
+| Game Boy Advance | `gba` | `games/GBA` | `_Console/GBA` |
+| Nintendo DS | `nds` | `games/NDS` | `_Console/NDS` |
+| Nintendo Virtual Boy | `virtualboy` | `games/VirtualBoy` | `_Console/VirtualBoy` |
+| Nintendo Pokemon Mini | `pokemini` | `games/PokemonMini` | `_Console/PokemonMini` |
+| Nintendo Game and Watch | `gameandwatch` | `games/GameNWatch` | `_Console/GnW` |
+| Sega Mega Drive / Genesis | `megadrive` | `games/MegaDrive` | `_Console/MegaDrive` |
+| Sega Master System | `mastersystem` | `games/SMS` | `_Console/SMS` |
+| Sega Game Gear | `gamegear` | `games/SMS` | `_Console/SMS` |
+| Sega SG-1000 | `sg-1000` | `games/SG1000` | `_Console/ColecoVision` |
+| Sega CD / Mega-CD | `segacd` | `games/MegaCD` | `_Console/MegaCD` |
+| Sega 32X | `sega32x` | `games/S32X` | `_Console/S32X` |
+| Sega Saturn | `saturn` | `games/Saturn` | `_Console/Saturn` |
+| Sony PlayStation | `psx` | `games/PSX` | `_Console/PSX` |
+| PC Engine / TurboGrafx-16 | `pcengine` | `games/TGFX16` | `_Console/TurboGrafx16` |
+| PC Engine SuperGrafx | `supergrafx` | `games/TGFX16` | `_Console/TurboGrafx16` |
+| PC Engine CD / TurboGrafx-CD | `pcenginecd` | `games/TGFX16-CD` | `_Console/TurboGrafx16` |
+| NEC PC-FX | `pcfx` | `games/PCFX` | `_Console/PCFX` |
+| SNK Neo Geo | `neogeo` | `games/NEOGEO` | `_Console/NeoGeo` |
+| SNK Neo Geo MVS | `neogeomvs` | `games/NEOGEO` | `_Console/NeoGeo` |
+| SNK Neo Geo CD | `neogeocd` | `games/NeoGeo-CD` | `_Console/NeoGeo` |
+| SNK Neo Geo Pocket | `ngp` | `games/NGPC` | `_Console/NGPC` |
+| SNK Neo Geo Pocket Color | `ngpc` | `games/NGPC` | `_Console/NGPC` |
+| Atari 2600 | `atari2600` | `games/ATARI7800` | `_Console/Atari7800` |
+| Atari 5200 | `atari5200` | `games/ATARI5200` | `_Console/Atari5200` |
+| Atari 7800 ProSystem | `atari7800` | `games/ATARI7800` | `_Console/Atari7800` |
+| Atari Lynx | `atarilynx` | `games/AtariLynx` | `_Console/AtariLynx` |
+| Atari Jaguar | `atarijaguar` | `games/Jaguar` | `_Console/Jaguar` |
+| Atari Jaguar CD | `atarijaguarcd` | `games/Jaguar` | `_Console/Jaguar` |
+| ColecoVision | `colecovision` | `games/Coleco` | `_Console/ColecoVision` |
+| Mattel Intellivision | `intellivision` | `games/Intellivision` | `_Console/Intellivision` |
+| GCE Vectrex | `vectrex` | `games/VECTREX` | `_Console/Vectrex` |
+| Magnavox Odyssey 2 / Videopac | `videopac` | `games/ODYSSEY2` | `_Console/Odyssey2` |
+| Fairchild Channel F | `channelf` | `games/ChannelF` | `_Console/ChannelF` |
+| Bandai WonderSwan | `wonderswan` | `games/WonderSwan` | `_Console/WonderSwan` |
+| Bandai WonderSwan Color | `wonderswancolor` | `games/WonderSwan` | `_Console/WonderSwan` |
+| 3DO Interactive Multiplayer | `3do` | `games/3DO` | `_Console/3DO` |
+| Philips CD-i | `cdimono1` | `games/CD-i` | `_Console/CDi` |
+| Emerson Arcadia 2001 | `arcadia` | `games/Arcadia` | `_Console/Arcadia` |
+| Bally Astrocade | `astrocade` | `games/Astrocade` | `_Console/Astrocade` |
+| VTech CreatiVision | `creativision` | `games/CreatiVision` | `_Console/CreatiVision` |
+| Bit Corporation Gamate | `gamate` | `games/Gamate` | `_Console/Gamate` |
+| Tiger Game.com | `gamecom` | `games/GameCom` | `_Console/GameCom` |
+| Creatronic Mega Duck | `megaduck` | `games/GAMEBOY` | `_Console/Gameboy` |
+| Epoch Super Cassette Vision | `scv` | `games/SCV` | `_Console/SCV` |
+| Watara Supervision | `supervision` | `games/SuperVision` | `_Console/SuperVision` |
+| Casio PV-1000 | `pv1000` | `games/Casio_PV-1000` | `_Console/Casio_PV-1000` |
+| Entex Adventure Vision | `advision` | `games/AVision` | `_Console/AdventureVision` |
+| Interton VC 4000 | `vc4000` | `games/VC4000` | `_Console/VC4000` |
+| Benesse Pocket Challenge V2 | `pocketchallengev2` | `games/WonderSwan` | `_Console/WonderSwan` |
+| Sega Game Gear (2 players) | `gamegear2players` | `games/GameGear2P` | `_Console/GameGear2P` |
+| Nintendo Game Boy (2 players) | `gb2players` | `games/GAMEBOY2P` | `_Console/Gameboy2P` |
+| Nintendo Game Boy Advance (2 players) | `gba2players` | `games/GBA2P` | `_Console/GBA2P` |
+| Nintendo Game and Watch (GNW) | `gnw` | `games/Game And Watch` | `_Console/GameAndWatch` |
+| TimeTop GameKing | `gameking` | `games/GameKing` | `_Console/GameKing` |
+| Sony PocketStation | `pocketstation` | `games/PocketStation` | `_Console/PocketStation` |
+| Nokia N-Gage | `ngage` | `games/NGage` | `_Console/NGage` |
+| BBC Bridge Companion | `bbcbridge` | `games/BBCBridgeCompanion` | `_Console/BBCBridgeCompanion` |
+| Casio Loopy | `loopy` | `games/Loopy` | `_Console/Loopy` |
+| Nichibutsu My Vision | `myvision` | `games/MyVision` | `_Console/MyVision` |
+| RCA Studio II | `studio2` | `games/Studio-II` | `_Console/Studio-II` |
+| Funtech Super A'Can | `supracan` | `games/SuperAcan` | `_Console/SuperAcan` |
+| Bandai Super Vision 8000 | `sv8000` | `games/SuperVision8000` | `_Console/Super_Vision_8000` |
+| Bandai Pippin | `pippin` | `games/Pippin` | `_Console/BandaiPippin` |
+| FM Towns Marty | `fmtowns` | `games/Marty` | `_Console/Marty` |
+| Nintendo NES Music (NSF) | `nesmusic` | `games/NES` | `_Console/NES` |
+| Nintendo SNES Music (SPC) | `snesmusic` | `games/SNES` | `_Console/SNES` |
+| Commodore 64 | `c64` | `games/C64` | `_Computer/C64` |
+| Commodore 128 | `c128` | `games/C128` | `_Computer/C128` |
+| Commodore VIC-20 | `vic20` | `games/VIC20` | `_Computer/VIC20` |
+| Commodore 16 / Plus/4 | `c16` | `games/C16` | `_Computer/C16` |
+| Commodore PET | `pet` | `games/PET2001` | `_Computer/PET2001` |
+| Commodore Amiga | `amiga` | `games/Amiga` | `_Computer/Minimig` |
+| Commodore Amiga CD32 | `amigacd32` | `games/AmigaCD32` | `_Computer/Minimig` |
+| Amstrad CPC | `amstradcpc` | `games/Amstrad` | `_Computer/Amstrad` |
+| Apple II | `apple2` | `games/Apple-II` | `_Computer/Apple-II` |
+| Apple IIGS | `apple2gs` | `games/Apple-IIgs` | `_Computer/Apple-IIgs` |
+| Apple Macintosh Plus | `macintosh` | `games/MACPLUS` | `_Computer/MacPlus` |
+| Atari 800 / XL / XE | `atari800` | `games/ATARI800` | `_Computer/Atari800` |
+| Atari ST / STE | `atarist` | `games/AtariST` | `_Computer/AtariST` |
+| BBC Micro | `bbcmicro` | `games/BBCMicro` | `_Computer/BBCMicro` |
+| MSX | `msx` | `games/MSX1` | `_Computer/MSX1` |
+| MSX2+ (MSX core, VHD) | `msx2` | `games/MSX` | `_Computer/MSX` |
+| Sharp X68000 | `x68000` | `games/X68000` | `_Computer/X68000` |
+| ZX Spectrum | `zxspectrum` | `games/Spectrum` | `_Computer/ZX-Spectrum` |
+| ZX Spectrum Next | `zxnext` | `games/ZXNext` | `_Computer/ZXNext` |
+| Sinclair ZX81 | `zx81` | `games/ZX81` | `_Computer/ZX81` |
+| SAM Coupe | `samcoupe` | `games/SAMCOUPE` | `_Computer/SAMCoupe` |
+| PC (ao486) | `pc` | `games/AO486` | `_Computer/ao486` |
+| MS-DOS (ao486) | `dos` | `_DOS Games` | `(direct)` |
+| Windows (ao486) | `windows` | `_Win 3.1 Games` | `(direct)` |
+| IBM PC/XT | `pcxt` | `games/PCXT` | `_Computer/PCXT` |
+| NEC PC-8801 | `pc88` | `games/PC8801` | `_Computer/PC88` |
+| Tandy Color Computer 2 | `coco` | `games/CoCo2` | `_Computer/CoCo2` |
+| Tandy Color Computer 3 | `coco3` | `games/COCO3` | `_Computer/CoCo3` |
+| Tandy TRS-80 | `trs-80` | `games/TRS-80` | `_Computer/TRS-80` |
+| Texas Instruments TI-99/4A | `ti99` | `games/TI-99_4A` | `_Computer/Ti994a` |
+| Thomson MO/TO | `moto` | `games/TOMO` | `_Computer/Thomson-TOMO` |
+| Oric | `oric` | `games/Oric` | `_Computer/Oric` |
+| Mattel Aquarius | `aquarius` | `games/AQUARIUS` | `_Computer/Aquarius` |
+| Coleco Adam | `adam` | `games/Adam` | `_Computer/ColecoAdam` |
+| Spectravideo SV-328 | `sv328` | `games/SVI328` | `_Computer/Svi328` |
+| Enterprise 64/128 | `enterprise` | `games/Enterprise` | `_Computer/Enterprise` |
+| Acorn Electron | `electron` | `games/AcornElectron` | `_Computer/AcornElectron` |
+| AT&T UNIX PC (3B1) | `3b1` | `games/3B1` | `_Computer/3B1` |
+| Acorn Atom | `atom` | `games/AcornAtom` | `_Computer/AcornAtom` |
+| Tandy MC-10 / Matra Alice | `mc10` | `games/AliceMC10` | `_Computer/AliceMC10` |
+| MITS Altair 8800 | `altair8800` | `games/Altair8800` | `_Computer/Altair8800` |
+| Amstrad PCW | `amstradpcw` | `games/Amstrad PCW` | `_Computer/Amstrad-PCW` |
+| Apogee BK-01 | `apogee` | `games/APOGEE` | `_Computer/Apogee` |
+| Apple I | `apple1` | `games/Apple-I` | `_Computer/Apple-I` |
+| Apple III | `apple3` | `games/Apple-III` | `_Computer/Apple-III` |
+| Apple Lisa | `lisa` | `games/Apple-Lisa` | `_Computer/Apple-Lisa` |
+| Elektronika BK-0011M | `bk` | `games/BK0011M` | `_Computer/BK0011M` |
+| Hitachi Basic Master Jr. | `bmjr` | `games/BasicMasterJr` | `_Computer/BasicMasterJr` |
+| Hitachi Basic Master Level 3 / MB-S1 | `bml3` | `games/BasicMasterL3` | `_Computer/BasicMasterL3` |
+| Commodore CBM-II | `cbm2` | `games/CBM-II` | `_Computer/CBM-II` |
+| Casio PV-2000 | `pv2000` | `games/Casio_PV-2000` | `_Computer/Casio_PV-2000` |
+| DEC AlphaStation 200 | `alphastation` | `games/DecAlphaStation200` | `_Computer/DECAlphaStation200` |
+| EDSAC | `edsac` | `games/EDSAC` | `_Computer/EDSAC` |
+| Exelvision EXL 100 | `exl100` | `games/EXL100` | `_Computer/EXL100` |
+| Fujitsu FM-7 | `fm7` | `games/FM-7` | `_Computer/FM-7` |
+| Galaksija | `galaksija` | `games/Galaksija` | `_Computer/Galaksija` |
+| HP 9000 Model 385 | `hp9k385` | `games/HP9K385` | `_Computer/HP9K385` |
+| HP 9000 Model 715/64 | `hp9k715` | `games/HP9K715` | `_Computer/HP9K715` |
+| Homelab | `homelab` | `games/Homelab` | `_Computer/Homelab` |
+| IBM RS/6000 7248 | `rs6000` | `games/IBMRS6K7248` | `_Computer/IBMRS6K7248_90MHz` |
+| IQ 151 | `iq151` | `games/IQ151` | `_Computer/IQ151` |
+| Interact Home Computer | `interact` | `games/Interact` | `_Computer/Interact` |
+| Panasonic JR-100 | `jr100` | `games/JR100` | `_Computer/JR100` |
+| Jupiter Ace | `jupace` | `games/Jupiter` | `_Computer/Jupiter` |
+| VTech Laser 310 | `laser310` | `games/Laser` | `_Computer/Laser310` |
+| VTech Laser 350/500/700 | `laser500` | `games/LASER500` | `_Computer/Laser500` |
+| Camputers Lynx | `camplynx` | `games/Lynx48` | `_Computer/Lynx48` |
+| Memotech MTX | `mtx` | `games/MTX512` | `_Computer/MTX512` |
+| Apple Macintosh LC | `maclc` | `games/MacLC` | `_Computer/MacLC` |
+| Apple Macintosh SE/30 | `macse30` | `games/MACSE30` | `_Computer/MacSE30` |
+| Apple Macintosh IIci | `maciici` | `games/MACIICI` | `_Computer/MacIIci` |
+| Apple Macintosh IIcx | `maciicx` | `games/MACIICX` | `_Computer/MacIIcx` |
+| Apple Macintosh Quadra 800 | `macquadra` | `games/MacQuadra800` | `_Computer/MacQuadra800` |
+| Apple Power Macintosh 7300 | `macppc` | `games/MacPPC7300` | `_Computer/MacPPC7300_OC` |
+| MultiComp | `multicomp` | `games/MultiComp` | `_Computer/MultiComp` |
+| NeXT Computer | `next` | `games/NeXT` | `_Computer/NeXT` |
+| NeXTstation Color | `nextcolor` | `games/NeXT-Color` | `_Computer/NeXT-Color` |
+| Soyuz-Neon PK-11/16 | `neon` | `games/Neon` | `_Computer/Neon` |
+| Orao | `orao` | `games/ORAO` | `_Computer/ORAO` |
+| Osborne 1 | `osborne` | `games/Osborne` | `_Computer/Osborne` |
+| Philips P2000T | `p2000t` | `games/P2000T` | `_Computer/P2000T` |
+| NEC PC-6001 | `pc6001` | `games/PC6001` | `_Computer/PC6001` |
+| NEC PC-8001 | `pc8001` | `games/PC8001` | `_Computer/PC8001` |
+| IBM PCjr | `pcjr` | `games/PCjr` | `_Computer/PCjr` |
+| DEC PDP-1 | `pdp1` | `games/PDP1` | `_Computer/PDP1` |
+| Tesla PMD 85 | `pmd85` | `games/PMD85` | `_Computer/PMD85` |
+| Toshiba Pasopia 7 | `pasopia7` | `games/Pasopia7` | `_Computer/Pasopia7` |
+| Sinclair QL | `ql` | `games/QL` | `_Computer/QL` |
+| Bandai RX-78 Gundam | `rx78` | `games/RX78` | `_Computer/RX78` |
+| Sega SC-3000 / SF-7000 | `sc3000` | `games/SC3000` | `_Computer/SC3000` |
+| SGI Indy | `sgiindy` | `games/SGIIndy` | `_Computer/SGIIndy` |
+| Sharp MZ | `sharpmz` | `games/SharpMZ` | `_Computer/SharpMZ` |
+| Sharp MZ-2500 | `mz2500` | `games/SharpMZ2500` | `_Computer/SharpMZ2500` |
+| Sharp X1 | `x1` | `games/SharpX1` | `_Computer/SharpX1` |
+| Sony SMC-777 | `smc777` | `games/SonySMC777` | `_Computer/SonySMC777` |
+| Sord M5 | `sordm5` | `games/Sord M5` | `_Computer/SordM5` |
+| Specialist / MX | `specialist` | `games/SPMX` | `_Computer/Specialist` |
+| Sun-2 | `sun2` | `games/Sun-2` | `_Computer/Sun-2` |
+| Sun-3 | `sun3` | `games/Sun-3` | `_Computer/Sun-3` |
+| Sun SPARCstation 20 | `sparcstation` | `games/SunSparcStation` | `_Computer/SunSparcStation20_60mhz` |
+| Microdigital TK2000 | `tk2000` | `games/TK2000` | `_Computer/TK2000` |
+| TS-Config | `tsconf` | `games/TSConf` | `_Computer/TSConf` |
+| Tandy 1000 | `tandy1000` | `games/Tandy1000` | `_Computer/Tandy1000` |
+| Tatung Einstein | `einstein` | `games/TatungEinstein` | `_Computer/TatungEinstein` |
+| Tomy Tutor | `tutor` | `games/TomyTutor` | `_Computer/TomyTutor` |
+| Compukit UK101 | `uk101` | `games/UK101` | `_Computer/UK101` |
+| Elektronika MS-0511 (UKNC) | `uknc` | `games/UKNC` | `_Computer/UKNC` |
+| Philips VG5000 | `vg5000` | `games/VG5000` | `_Computer/VG5000` |
+| Vector-06C | `vector06c` | `games/VECTOR06` | `_Computer/Vector-06C` |
+| VideoBrain Family Computer | `videobrain` | `games/VideoBrain` | `_Computer/VideoBrain` |
+| Symbolics XL1200 | `xl1200` | `games/XL1200` | `_Computer/XL1200` |
+| EACA Colour Genie EG2000 | `cgenie` | `games/eg2000` | `_Computer/eg2000` |
+| Arduboy | `arduboy` | `games/Arduboy` | `_Other/Arduboy` |
+| CHIP-8 | `chip8` | `games/Chip8` | `_Other/Chip8` |
+| Bandai Tamagotchi | `tamagotchi` | `games/Tamagotchi` | `_Other/Tamagotchi` |
+| OpenBOR | `openbor` | `games/OpenBOR` | `_Other/OpenBOR_4086` |
+| PICO-8 | `pico8` | `games/PICO-8` | `_Other/PICO-8` |
+| Mega VGM Drive (VGM music) | `vgmplay` | `games/MegaVGMDrive` | `_Custom Cores/Cores/MegaVGMdrive_MiSTer` |
+| Arcade | `arcade` | `_Arcade` | `(direct)` |
+| MiSTer Favorites | `misterfavorites` | `_@Favorites` | `(direct)` |
+| MiSTer Cores | `mistercores` | `/media/fat` | `(direct)` |
 
 Main's Cores menu is more systems, so that its menu is never needed
 (see [cores, MGL files and favorites](porting/mister-mgl.md)):
