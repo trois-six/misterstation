@@ -193,6 +193,81 @@ pub enum PlatformId {
     // collections
     Windows,
     Windows3x,
+
+    // not ES's nor Batocera's: the machines of MiSTer's cores no frontend
+    // names (MiSTerStation's names, MAME's short names where it has one),
+    // see `MISTERSTATION_NAMES`
+    Att3b1,             // AT&T UNIX PC
+    DecAlphaStation,    // DEC AlphaStation
+    Altair8800,         // MITS Altair 8800
+    AmstradPcw,         // Amstrad PCW
+    Apogee,             // Apogee BK-01
+    Apple1,             // Apple I
+    Apple3,             // Apple III
+    MattelAquarius,     // Mattel Aquarius
+    BbcBridgeCompanion, // BBC Bridge Companion
+    BasicMasterJr,      // Hitachi Basic Master Jr.
+    BasicMasterL3,      // Hitachi Basic Master Level 3
+    Commodore128,       // Commodore 128
+    CommodoreCbm2,      // Commodore CBM-II
+    ColourGenie,        // EACA Colour Genie
+    Chip8,              // CHIP-8
+    Edsac,              // EDSAC
+    TatungEinstein,     // Tatung Einstein
+    Enterprise,         // Enterprise 64/128
+    Exl100,             // Exelvision EXL 100
+    Galaksija,          // Galaksija
+    GameKing,           // TimeTop GameKing
+    Homelab,            // Homelab
+    Hp9000,             // HP 9000
+    Interact,           // Interact
+    Iq151,              // IQ 151
+    Jr100,              // Panasonic JR-100
+    JupiterAce,         // Jupiter Ace
+    Laser310,           // VTech Laser 310
+    Laser500,           // VTech Laser 500
+    AppleLisa,          // Apple Lisa
+    TandyMc10,          // Tandy MC-10
+    MemotechMtx,        // Memotech MTX
+    MultiComp,          // MultiComp
+    MyVision,           // Nichibutsu My Vision
+    SharpMz2500,        // Sharp MZ-2500
+    Neon,               // Soyuz-Neon
+    NextComputer,       // NeXT
+    Orao,               // Orao
+    Osborne,            // Osborne 1
+    P2000t,             // Philips P2000T
+    Pasopia7,           // Toshiba Pasopia 7
+    NecPc6001,          // NEC PC-6001
+    NecPc8001,          // NEC PC-8001
+    IbmPcjr,            // IBM PCjr
+    Pdp1,               // DEC PDP-1
+    BandaiPippin,       // Bandai Pippin
+    Pmd85,              // Tesla PMD 85
+    PocketChallengeV2,  // Benesse Pocket Challenge V2
+    PocketStation,      // Sony PocketStation
+    CasioPv2000,        // Casio PV-2000
+    SinclairQl,         // Sinclair QL
+    IbmRs6000,          // IBM RS/6000
+    BandaiRx78,         // Bandai RX-78
+    SgiIndy,            // SGI Indy
+    SharpMz,            // Sharp MZ
+    SonySmc777,         // Sony SMC-777
+    SordM5,             // Sord M5
+    Specialist,         // Specialist
+    RcaStudio2,         // RCA Studio II
+    SunWorkstation,     // Sun workstations
+    SuperVision8000,    // Bandai Super Vision 8000
+    Tamagotchi,         // Bandai Tamagotchi
+    Tandy1000,          // Tandy 1000
+    Tk2000,             // Microdigital TK2000
+    TsConf,             // TS-Config
+    Uk101,              // Compukit UK101
+    Uknc,               // Elektronika UKNC
+    Vector06c,          // Vector-06C
+    PhilipsVg5000,      // Philips VG5000
+    VideoBrain,         // VideoBrain
+    SymbolicsXl1200,    // Symbolics XL1200
 }
 
 use PlatformId::*;
@@ -495,6 +570,90 @@ const BATOCERA_NAMES: &[(&str, PlatformId)] = &[
     ("xegs", AtariXe),
 ];
 
+/// MiSTerStation's platform names, sorted by name (byte order, checked by
+/// a test), looked up after ES's and Batocera's: the machines of MiSTer's
+/// cores no other frontend names (the systems of
+/// `resources/mister/es_systems.cfg`, see
+/// `docs/research/mister-system-libraries.md`), and two aliases of known
+/// ids that the MiSTer systems use (`cdimono1` and `sv328`, ES-DE's and
+/// RetroPie's names of the CD-i and the Spectravideo). The first name of
+/// each id is its [`get_platform_name`].
+const MISTERSTATION_NAMES: &[(&str, PlatformId)] = &[
+    ("3b1", Att3b1),
+    ("alphastation", DecAlphaStation),
+    ("altair8800", Altair8800),
+    ("amstradpcw", AmstradPcw),
+    ("apogee", Apogee),
+    ("apple1", Apple1),
+    ("apple3", Apple3),
+    ("aquarius", MattelAquarius),
+    ("bbcbridge", BbcBridgeCompanion),
+    ("bmjr", BasicMasterJr),
+    ("bml3", BasicMasterL3),
+    ("c128", Commodore128),
+    ("cbm2", CommodoreCbm2),
+    ("cdimono1", PhilipsCdi),
+    ("cgenie", ColourGenie),
+    ("chip8", Chip8),
+    ("edsac", Edsac),
+    ("einstein", TatungEinstein),
+    ("enterprise", Enterprise),
+    ("exl100", Exl100),
+    ("galaksija", Galaksija),
+    ("gameking", GameKing),
+    ("homelab", Homelab),
+    ("hp9000", Hp9000),
+    ("interact", Interact),
+    ("iq151", Iq151),
+    ("jr100", Jr100),
+    ("jupace", JupiterAce),
+    ("laser310", Laser310),
+    ("laser500", Laser500),
+    ("lisa", AppleLisa),
+    ("mc10", TandyMc10),
+    ("mtx", MemotechMtx),
+    ("multicomp", MultiComp),
+    ("myvision", MyVision),
+    ("mz2500", SharpMz2500),
+    ("neon", Neon),
+    ("next", NextComputer),
+    ("orao", Orao),
+    ("osborne", Osborne),
+    ("p2000t", P2000t),
+    ("pasopia7", Pasopia7),
+    ("pc6001", NecPc6001),
+    ("pc8001", NecPc8001),
+    ("pcjr", IbmPcjr),
+    ("pdp1", Pdp1),
+    ("pippin", BandaiPippin),
+    ("pmd85", Pmd85),
+    ("pocketchallengev2", PocketChallengeV2),
+    ("pocketstation", PocketStation),
+    ("pv2000", CasioPv2000),
+    ("ql", SinclairQl),
+    ("rs6000", IbmRs6000),
+    ("rx78", BandaiRx78),
+    ("sgiindy", SgiIndy),
+    ("sharpmz", SharpMz),
+    ("smc777", SonySmc777),
+    ("sordm5", SordM5),
+    ("specialist", Specialist),
+    ("studio2", RcaStudio2),
+    ("sun", SunWorkstation),
+    ("sv328", Spectravideo),
+    ("sv8000", SuperVision8000),
+    ("tamagotchi", Tamagotchi),
+    ("tandy1000", Tandy1000),
+    ("tk2000", Tk2000),
+    ("tsconf", TsConf),
+    ("uk101", Uk101),
+    ("uknc", Uknc),
+    ("vector06c", Vector06c),
+    ("vg5000", PhilipsVg5000),
+    ("videobrain", VideoBrain),
+    ("xl1200", SymbolicsXl1200),
+];
+
 /// `getPlatformId(const char* str)`: exact (case-sensitive) name match,
 /// `PlatformUnknown` when none (`"invalid"` is never matched). ES's names
 /// first (ES's result for every name ES knows), then Batocera's.
@@ -507,7 +666,13 @@ pub fn get_platform_id(str: &str) -> PlatformId {
 
     BATOCERA_NAMES
         .binary_search_by(|(name, _)| (*name).cmp(str))
-        .map_or(PlatformUnknown, |i| BATOCERA_NAMES[i].1)
+        .map(|i| BATOCERA_NAMES[i].1)
+        .or_else(|_| {
+            MISTERSTATION_NAMES
+                .binary_search_by(|(name, _)| (*name).cmp(str))
+                .map(|i| MISTERSTATION_NAMES[i].1)
+        })
+        .unwrap_or(PlatformUnknown)
 }
 
 /// Batocera's `getPlatformId`: the name is matched lower-cased (`NES` is
@@ -527,9 +692,10 @@ pub fn get_platform_name(id: PlatformId) -> &'static str {
         return PLATFORM_NAMES[id as usize];
     }
 
-    // a Batocera-only id: its first name
+    // a Batocera-only id: its first name; else MiSTerStation's
     BATOCERA_NAMES
         .iter()
+        .chain(MISTERSTATION_NAMES)
         .find(|(_, i)| *i == id)
         .map_or("unknown", |(name, _)| name)
 }
@@ -663,6 +829,24 @@ mod tests {
         assert!(Windows > PlatformCount && Windows3x > PlatformCount);
         assert_eq!(get_platform_name(Windows), "windows");
         assert_eq!(get_platform_name(Windows3x), "windows3x");
+        // MiSTerStation's names: sorted, never shadowing ES's or
+        // Batocera's, each id's name leading back to it
+        assert!(MISTERSTATION_NAMES.windows(2).all(|w| w[0].0 < w[1].0));
+        for (name, id) in MISTERSTATION_NAMES {
+            assert!(!PLATFORM_NAMES.contains(name), "{name}");
+            assert!(BATOCERA_NAMES.iter().all(|(n, _)| n != name), "{name}");
+            assert!(*id > PlatformCount, "{name}");
+            assert_eq!(get_platform_id(get_platform_name(*id)), *id, "{name}");
+        }
+        assert_eq!(get_platform_id("x1"), SharpX1);
+        assert_eq!(get_platform_id("pc6001"), NecPc6001);
+        assert_eq!(get_platform_name(NecPc6001), "pc6001");
+        assert_eq!(get_platform_id("3b1"), Att3b1);
+        assert_eq!(get_platform_id("xl1200"), SymbolicsXl1200);
+        // aliases: the CD-i and the Spectravideo keep their names
+        assert_eq!(get_platform_id("cdimono1"), PhilipsCdi);
+        assert_eq!(get_platform_name(PhilipsCdi), "cdi");
+        assert_eq!(get_platform_id("sv328"), Spectravideo);
         // ES's names keep their ids and their case-sensitivity
         assert_eq!(get_platform_id("bbcmicro"), BbcMicro);
         assert_eq!(get_platform_id("segacd"), SegaCd);
