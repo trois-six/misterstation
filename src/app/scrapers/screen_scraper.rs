@@ -164,7 +164,7 @@ pub const SCREENSCRAPER_PLATFORMID_MAP: &[(PlatformId, u16)] = &[
 ];
 
 /// Batocera 43.1's `screenscraper_platformid_map`, used on a Batocera
-/// installation (ES's elsewhere): the systems ES's map lacks (Amiga CD32,
+/// installation and on a MiSTer (ES's elsewhere): the systems ES's map lacks (Amiga CD32,
 /// Amiga CDTV, EasyRPG, GX4000, MSX2, SuperGrafx, Atomiswave, Naomi,
 /// Daphne...) are scraped and offered in SYSTEMS INCLUDED, as on Batocera.
 /// The duplicate `BBC_MICRO` / `ACORN_BBC_MICRO` entries are one platform
@@ -344,15 +344,26 @@ pub const BATOCERA_SCREENSCRAPER_PLATFORMID_MAP: &[(PlatformId, u16)] = &[
     (Vc4000, 281),
 ];
 
+/// The platforms of ES's map Batocera's lacks that a MiSTer keeps (the
+/// owner's decision of 2026-12-18, Batocera's map on MiSTer): the Atari XE
+/// is ScreenScraper's Atari 8-bit system (43, the Atari 800's), which
+/// Batocera's map leaves out ("missing Atari XE ?"). ES's other entry
+/// Batocera's lacks, the Z-machine, is not kept: its 21 is the Game Gear.
+const MISTER_ES_PLATFORMS: &[(PlatformId, u16)] = &[(AtariXe, 43)];
+
 /// The ScreenScraper system id of `platform`: Batocera 43.1's map on a
-/// Batocera installation, ES's elsewhere.
+/// Batocera installation and on a MiSTer (with [`MISTER_ES_PLATFORMS`]),
+/// ES's elsewhere.
 fn screenscraper_platform_id(platform: PlatformId) -> Option<u16> {
-    let map = if crate::core::installation::is_batocera() {
-        BATOCERA_SCREENSCRAPER_PLATFORMID_MAP
+    let find =
+        |map: &[(PlatformId, u16)]| map.iter().find(|(p, _)| *p == platform).map(|(_, id)| *id);
+    if crate::core::installation::is_batocera() {
+        find(BATOCERA_SCREENSCRAPER_PLATFORMID_MAP)
+    } else if crate::app::mister::framebuffer::is_mister() {
+        find(BATOCERA_SCREENSCRAPER_PLATFORMID_MAP).or_else(|| find(MISTER_ES_PLATFORMS))
     } else {
-        SCREENSCRAPER_PLATFORMID_MAP
-    };
-    map.iter().find(|(p, _)| *p == platform).map(|(_, id)| *id)
+        find(SCREENSCRAPER_PLATFORMID_MAP)
+    }
 }
 
 /// Helper XML parsing method, finding a node-by-name recursively.
@@ -1731,5 +1742,66 @@ mod tests {
         );
         assert_eq!(BATOCERA_SCREENSCRAPER_PLATFORMID_MAP.len(), 166);
         assert_eq!(screenscraper_platform_id(Amigacd32), None);
+    }
+
+    /// On a MiSTer, Batocera's map (the owner's decision of 2026-12-18):
+    /// the systems ES's map lacks (Gamate, SuperGrafx, Atom, FM-7,
+    /// N-Gage...) are searched with their system id; the MiSTer machines'
+    /// ids and the Atari XE stay, the Z-machine's wrong 21 goes.
+    #[test]
+    fn mister_uses_batocera_s_platform_map() {
+        let _lock = crate::core::test_lock::lock();
+        let on_mister = |platforms: &mut dyn Iterator<Item = PlatformId>| -> Vec<Option<u16>> {
+            crate::app::mister::framebuffer::set_test_is_mister(Some(true));
+            let ids = platforms.map(screenscraper_platform_id).collect();
+            crate::app::mister::framebuffer::set_test_is_mister(None);
+            ids
+        };
+        let ids = on_mister(
+            &mut [
+                Gamate,
+                Supergrafx,
+                AcornAtom,
+                FujitsuFm7,
+                NokiaNgage,
+                PhilipsCdi,
+                SordM5,
+                PocketChallengeV2,
+                AtariXe,
+                Zmachine,
+                Windows,
+                SegaMegaDrive,
+            ]
+            .into_iter(),
+        );
+        assert_eq!(
+            ids,
+            [
+                Some(266),
+                Some(105),
+                Some(36),
+                Some(97),
+                Some(30),
+                Some(133),
+                Some(323),
+                Some(237),
+                Some(43),
+                None,
+                Some(138),
+                Some(1)
+            ]
+        );
+        // every platform of ES's map but the Z-machine keeps its id
+        let ids = on_mister(&mut SCREENSCRAPER_PLATFORMID_MAP.iter().map(|(p, _)| *p));
+        let changed: Vec<_> = SCREENSCRAPER_PLATFORMID_MAP
+            .iter()
+            .zip(ids)
+            .filter(|((_, id), on)| *on != Some(*id))
+            .map(|((p, _), _)| *p)
+            .collect();
+        assert_eq!(changed, [Zmachine]);
+        // elsewhere ES's map
+        assert_eq!(screenscraper_platform_id(Gamate), None);
+        assert_eq!(screenscraper_platform_id(Zmachine), Some(21));
     }
 }

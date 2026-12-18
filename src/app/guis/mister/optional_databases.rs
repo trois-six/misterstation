@@ -136,7 +136,7 @@ fn origin_text(origin: &Origin) -> (String, String) {
 fn place_text(place: &Place) -> &'static str {
     match place {
         Place::Absent => tr("NOT INSTALLED"),
-        Place::Main | Place::DropIn(_) => tr("INSTALLED"),
+        Place::Main | Place::UpdateAll(_) | Place::DropIn(_) => tr("INSTALLED"),
     }
 }
 
@@ -363,16 +363,24 @@ pub(super) fn choose(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Listing>
             &title,
             &row.requires,
         ),
-        Place::Main => {
+        Place::Main | Place::UpdateAll(_) => {
             let backend = backend.clone();
             let screen = screen.clone();
             let section = row.section.clone();
-            let text = locale::fmt(
-                tr(
-                    "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM.",
+            let text = match &row.place {
+                Place::UpdateAll(file) => locale::fmt(
+                    tr(
+                        "REMOVE {} FROM {}, UPDATE_ALL'S LIST OF THESE DATABASES? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM.",
+                    ),
+                    &[&title, &file_name(file)],
                 ),
-                &[&title],
-            );
+                _ => locale::fmt(
+                    tr(
+                        "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM.",
+                    ),
+                    &[&title],
+                ),
+            };
             system_screen::confirm(&text, tr("REMOVE"), tr("NO"), move || {
                 let backend = backend.clone();
                 let title = title.clone();
@@ -385,16 +393,22 @@ pub(super) fn choose(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Listing>
             });
         }
         Place::DropIn(file) => {
-            let file = file
-                .file_name()
-                .map(|f| f.to_string_lossy().into_owned())
-                .unwrap_or_default();
             system_screen::message(&locale::fmt(
                 tr("{} IS LISTED IN {}, NOT IN DOWNLOADER.INI: IT CANNOT BE REMOVED HERE."),
-                &[&title, &to_upper(&file)],
+                &[&title, &file_name(file)],
             ));
         }
     }
+}
+
+/// A file's name, uppercased.
+fn file_name(file: &std::path::Path) -> String {
+    to_upper(
+        &file
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    )
 }
 
 /// Asks to add `section` at `db_url` (`requires` first, when not empty),
@@ -412,10 +426,17 @@ pub(super) fn confirm_add(
         text.push_str(requires);
         text.push('\n');
     }
-    text.push_str(&locale::fmt(
-        tr("ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."),
-        &[&title],
-    ));
+    // Update_All's own file for it (the BIOS, the arcade ROMs, the packs)
+    text.push_str(&match catalog::update_all_file(section) {
+        Some(file) => locale::fmt(
+            tr("ADD {} TO {}, UPDATE_ALL'S LIST OF THESE DATABASES? START UPDATE THEN INSTALLS ITS FILES."),
+            &[&title, &to_upper(file)],
+        ),
+        None => locale::fmt(
+            tr("ADD {} TO DOWNLOADER.INI? START UPDATE THEN INSTALLS ITS FILES."),
+            &[&title],
+        ),
+    });
     // a reviewed database's MiSTer.ini lines (the RetroAchievements cores)
     let edits = catalog::ini_edits(section);
     if !edits.is_empty() {

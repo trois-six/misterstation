@@ -58,6 +58,7 @@ pub mod sinden_driver;
 pub mod space;
 pub mod store;
 pub mod ua_catalog;
+pub mod ua_store;
 
 #[cfg(all(test, feature = "perf-stats"))]
 mod mem_tests;

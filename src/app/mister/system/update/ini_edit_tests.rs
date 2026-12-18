@@ -182,6 +182,160 @@ fn removing_the_last_database_brings_distribution_back() {
         "[MiSTer]\nverbose = true\n\n"
     );
     assert_eq!(ids(&ini), ["distribution_mister"]);
+    // Update_All's files left without a section are deleted
+    assert!(!ini.with_file_name("downloader_bios_db.ini").exists());
+}
+
+fn ua_fixture(name: &str) -> String {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/mister-system/update/update_all_files");
+    std::fs::read_to_string(dir.join(name)).unwrap()
+}
+
+/// `downloader.ini` and Update_All's artwork file as Update_All writes
+/// them (`ini_repository.py`: one blank line between sections).
+fn ua_card() -> (tempfile::TempDir, PathBuf, PathBuf) {
+    let (t, ini) = card(Some(ua_fixture("downloader.ini").as_bytes()));
+    let artwork = t.path().join("downloader_chipster6502_artworkdb.ini");
+    std::fs::write(
+        &artwork,
+        ua_fixture("downloader_chipster6502_artworkdb.ini"),
+    )
+    .unwrap();
+    (t, ini, artwork)
+}
+
+const GENESIS_MIX: &str =
+    "https://raw.githubusercontent.com/chipster6502/artworkdb-sega/db/genesis_mixrbv2.json.zip";
+
+#[test]
+fn update_all_s_artwork_databases_are_edited_in_its_file() {
+    let (_t, ini, artwork) = ua_card();
+    let main = ua_fixture("downloader.ini");
+    // enabled in Update_All: listed, removable here
+    let c = config::read(&ini, BASE).unwrap();
+    assert_eq!(
+        place(&c, "chipster6502/artworkdb-snes"),
+        Place::UpdateAll(artwork.clone())
+    );
+    assert_eq!(place(&c, "chipster6502/artworkdb-genesis"), Place::Absent);
+
+    // added where Update_All writes it, as it writes it
+    add_database(&ini, BASE, "chipster6502/artworkdb-genesis", GENESIS_MIX).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&artwork).unwrap(),
+        ua_fixture("artworkdb_added.ini")
+    );
+    assert_eq!(std::fs::read_to_string(&ini).unwrap(), main);
+    match add_database(&ini, BASE, "chipster6502/artworkdb-genesis", GENESIS_MIX) {
+        Err(EditError::AlreadyListed(p)) => assert_eq!(p, artwork),
+        r => panic!("{r:?}"),
+    }
+    // and removed: the file as Update_All would save it then
+    let r = remove_database(&ini, BASE, "chipster6502/artworkdb-genesis").unwrap();
+    assert_eq!(r, Removed::default());
+    assert_eq!(
+        std::fs::read_to_string(&artwork).unwrap(),
+        ua_fixture("downloader_chipster6502_artworkdb.ini")
+    );
+    remove_database(&ini, BASE, "chipster6502/artworkdb-gba-screenshots").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&artwork).unwrap(),
+        ua_fixture("artworkdb_removed_middle.ini")
+    );
+    remove_database(&ini, BASE, "Chipster6502/ArtworkDB-NES-Titles").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&artwork).unwrap(),
+        ua_fixture("artworkdb_removed_last.ini")
+    );
+    // the last one: the file goes, as Update_All deletes it
+    remove_database(&ini, BASE, "chipster6502/artworkdb-snes").unwrap();
+    assert!(!artwork.exists());
+    assert_eq!(std::fs::read_to_string(&ini).unwrap(), main);
+    assert_eq!(
+        ids(&ini),
+        ["distribution_mister", "jtcores", "update_all_mister"]
+    );
+
+    // no file yet: created with the section alone
+    add_database(&ini, BASE, "chipster6502/artworkdb-genesis", GENESIS_MIX).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&artwork).unwrap(),
+        format!("[chipster6502/artworkdb-genesis]\ndb_url = {GENESIS_MIX}\n")
+    );
+}
+
+#[test]
+fn an_artwork_section_of_downloader_ini_goes_with_update_all_s() {
+    // an earlier MiSTerStation wrote the packs to downloader.ini: that
+    // section wins (Downloader reads it first); removing the database
+    // removes both, so that Update_All does not keep it
+    let (_t, ini, artwork) = ua_card();
+    let snes = "[chipster6502/artworkdb-snes]\ndb_url = https://raw.githubusercontent.com/chipster6502/artworkdb-nintendo-consoles/db/snes_box2d.json.zip\n";
+    let main = ua_fixture("downloader.ini");
+    std::fs::write(&ini, format!("{main}\n{snes}")).unwrap();
+    let c = config::read(&ini, BASE).unwrap();
+    assert_eq!(place(&c, "chipster6502/artworkdb-snes"), Place::Main);
+    let r = remove_database(&ini, BASE, "chipster6502/artworkdb-snes").unwrap();
+    assert!(!r.still_in_drop_in && !r.distribution_back);
+    assert_eq!(std::fs::read_to_string(&ini).unwrap(), format!("{main}\n"));
+    let c = config::read(&ini, BASE).unwrap();
+    assert_eq!(place(&c, "chipster6502/artworkdb-snes"), Place::Absent);
+    assert_eq!(
+        place(&c, "chipster6502/artworkdb-nes-titles"),
+        Place::UpdateAll(artwork)
+    );
+
+    // a pack another tool's file lists stays that tool's
+    let (t, ini, _artwork) = ua_card();
+    let other = t.path().join("downloader").join("mine.ini");
+    std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+    std::fs::write(
+        &other,
+        format!("[chipster6502/artworkdb-genesis]\ndb_url = {GENESIS_MIX}\n"),
+    )
+    .unwrap();
+    let c = config::read(&ini, BASE).unwrap();
+    assert_eq!(
+        place(&c, "chipster6502/artworkdb-genesis"),
+        Place::DropIn(other.clone())
+    );
+    match remove_database(&ini, BASE, "chipster6502/artworkdb-genesis") {
+        Err(EditError::InDropIn(p)) => assert_eq!(p, other),
+        r => panic!("{r:?}"),
+    }
+}
+
+#[test]
+fn update_all_s_files_follow_downloaders_rules() {
+    // a CRLF file keeps its line endings; trailing blank lines go
+    let (t, ini) = card(Some(b"[distribution_mister]\ndb_url = https://x/d.json\n"));
+    let bios = t.path().join("downloader_bios_db.ini");
+    std::fs::write(&bios, "[bios_db]\r\ndb_url = https://x/b.json\r\n\r\n\r\n").unwrap();
+    add_database(&ini, BASE, "arcade_roms_db", "https://x/a.json").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(t.path().join("downloader_arcade_roms_db.ini")).unwrap(),
+        "[arcade_roms_db]\ndb_url = https://x/a.json\n"
+    );
+    // a second section in the BIOS file (by hand), then the BIOS removed
+    std::fs::write(
+        &bios,
+        "[bios_db]\r\ndb_url = https://x/b.json\r\n\r\n[mine]\r\ndb_url = https://x/m.json\r\n\r\n\r\n",
+    )
+    .unwrap();
+    remove_database(&ini, BASE, "bios_db").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&bios).unwrap(),
+        "[mine]\r\ndb_url = https://x/m.json\r\n"
+    );
+    // a file Downloader refuses is not changed
+    std::fs::write(&bios, "[mine]\ndb_url = a\ndb_url = b\n").unwrap();
+    assert!(matches!(
+        remove_database(&ini, BASE, "arcade_roms_db"),
+        Err(EditError::Config(_))
+    ));
+    assert!(t.path().join("downloader_arcade_roms_db.ini").exists());
+    assert_eq!(tidy(b"\n \r\n".to_vec()), None);
 }
 
 #[test]
@@ -199,7 +353,8 @@ fn repeated_sections_all_go() {
 #[test]
 fn drop_in_databases_are_listed_but_not_removed_here() {
     let (t, ini) = card(Some(b"[MiSTer]\nverbose = true\n"));
-    let drop_in = t.path().join("downloader_bios_db.ini");
+    // another tool's file (Update_All's own are edited, see below)
+    let drop_in = t.path().join("downloader_tools.ini");
     std::fs::write(&drop_in, "[bios_db]\ndb_url = https://x/bios.json\n").unwrap();
     let c = config::read(&ini, BASE).unwrap();
     assert_eq!(place(&c, "BIOS_DB"), Place::DropIn(drop_in.clone()));
@@ -311,7 +466,12 @@ fn every_catalog_database_parses_back() {
         add_database(&ini, BASE, &d.section, &d.db_url).unwrap();
         let c = config::read(&ini, BASE).unwrap();
         assert_eq!(c.database(&d.id()).unwrap().db_url, d.db_url);
-        assert_eq!(place(&c, &d.section), Place::Main);
+        // the BIOS and arcade ROMs databases go where Update_All keeps them
+        let expected = match catalog::update_all_file(&d.section) {
+            Some(name) => Place::UpdateAll(ini.with_file_name(name)),
+            None => Place::Main,
+        };
+        assert_eq!(place(&c, &d.section), expected);
     }
     assert_eq!(ids(&ini).len(), all.len() + 1);
     for d in &all {

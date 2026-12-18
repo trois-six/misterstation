@@ -31,7 +31,9 @@
 //! and S31 of the Batocera inventory):
 //!
 //! * A manual search (`NEVER_AUTO_ACCEPT`) asks every scraper of INCLUDED
-//!   SCRAPERS (`DisabledManualScrapers`) that knows the system, at once;
+//!   SCRAPERS (`DisabledManualScrapers`; MiSTerStation: Libretro only when
+//!   ticked or selected, `scraper::in_manual_search`) that knows the
+//!   system, at once;
 //!   the results of each are listed under its name as soon as it answers
 //!   (A is refused until all have answered), BACK while searching keeps
 //!   the results found so far and stops the slow ones. An engine that
@@ -130,13 +132,13 @@ struct EngineSearch {
 }
 
 /// The engines of a search: with `multi_engine`, every registered engine
-/// knowing the system and not excluded by `DisabledManualScrapers`
-/// (Batocera's manual search), else (or when none) the configured one.
+/// knowing the system and included in manual searches (Batocera's manual
+/// search: not excluded by `DisabledManualScrapers`; MiSTerStation:
+/// Libretro only when chosen, `scraper::in_manual_search`), else (or when
+/// none) the configured one.
 fn engine_names(params: &ScraperSearchParams) -> Vec<String> {
-    let excluded = settings::get_string("DisabledManualScrapers");
-    let excluded: Vec<&str> = excluded.split(';').collect();
     let names: Vec<String> = scrapers()
-        .filter(|s| s.is_supported_platform(&params.system) && !excluded.contains(&s.name))
+        .filter(|s| s.is_supported_platform(&params.system) && scraper::in_manual_search(s.name))
         .map(|s| s.name.to_owned())
         .collect();
     if !names.is_empty() {

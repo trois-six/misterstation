@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -275,6 +275,26 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   Amiga CDTV, EasyRPG, GX4000, MSX2, SuperGrafx (and through it SYSTEMS
   INCLUDED) were left out, 53 systems selected on the cabinet where
   Batocera 43.1 selects 59 (OD-Commander, unknown to both, is the 60th).
+* **On a MiSTer** too (the owner's decision of 2026-12-18), with the
+  Atari XE kept from ES's map (`MISTER_ES_PLATFORMS`); ES's map stays
+  elsewhere (ES-replacement mode off MiSTer, off Batocera). The maps
+  differ only by entries one of them lacks, never by an id:
+  * only in ES's: `atarixe` (43, ScreenScraper's Atari 8-bit, the Atari
+    800's: kept on MiSTer; Batocera's map notes it as missing) and
+    `zmachine` (21, the Game Gear's id: an ES mistake, dropped on MiSTer,
+    a Z-machine game being then searched without a system id instead of
+    among the Game Gear's; no MiSTer core uses it);
+  * only in Batocera's: 69 platforms, of which the MiSTer catalogue's
+    systems `advision`, `adam`, `amigacd32`, `apple2gs`, `arcadia`,
+    `arduboy`, `astrocade`, `atom`, `bk`, `camplynx`, `cdimono1`,
+    `creativision`, `electron`, `fm7`, `gamate`, `gamecom`, `loopy`,
+    `megaduck`, `ngage`, `oric`, `pet`, `pv1000`, `scv`, `supervision`,
+    `supracan`, `sv328`, `vc4000` and `vic20` (28) are now searched with
+    their system id (before, one request without `systemeid`, which
+    finds a game of any system of that name) and offered in SYSTEMS
+    INCLUDED; no system of the catalogue loses its id. The twelve ids
+    of MiSTer's machines ScreenScraper has (`mc10`, `cgenie`, `sordm5`...,
+    from Zaparoo's map, see `platform_id.rs`) are in both maps.
 * **The Windows platforms** (not ES's, the owner's decision of
   2026-12-15): `windows` (ScreenScraper's "PC Windows", 138, the id
   Batocera's `windows` reaches through Moonlight) and `windows3x` ("PC

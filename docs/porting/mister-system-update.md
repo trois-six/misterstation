@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -26,6 +26,9 @@ sources:
   - { id: ua-releases, resource: "https://github.com/theypsilon/Update_All_MiSTer/releases/tag/UpdateAll_2026-12-10_22.45.44", title: "Update_All_MiSTer release UpdateAll_2026-12-10_22.45.44 (update_all.pyz and its .sha256)" }
   - { id: ua-ini, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/b3be1812a827f94afa2b70018730f58da8eb3324/src/update_all/ini_repository.py", title: "Update_All_MiSTer ini_repository.py (downloader.ini writes)" }
   - { id: ua-doc, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/b3be1812a827f94afa2b70018730f58da8eb3324/src/update_all/downloader_ini_document.py", title: "Update_All_MiSTer downloader_ini_document.py (section text)" }
+  - { id: ua-ini-files, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/69ac49d50eef86cd18910bc189a8b2670c3a003e/src/update_all/ini_repository.py", title: "Update_All_MiSTer ini_repository.py at UpdateAll_2026-12-10_22.45.44 (SEPARATE_DB_INI_FILES, its own drop-in files and how it saves them)" }
+  - { id: ua-config-reader, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/69ac49d50eef86cd18910bc189a8b2670c3a003e/src/update_all/config_reader.py", title: "Update_All_MiSTer config_reader.py at UpdateAll_2026-12-10_22.45.44 (a database enabled when any file lists it, the artwork style from its db_url)" }
+  - { id: ua-select-all, resource: "https://github.com/theypsilon/Update_All_MiSTer/blob/69ac49d50eef86cd18910bc189a8b2670c3a003e/src/update_all/settings_screen.py", title: "Update_All_MiSTer settings_screen.py at UpdateAll_2026-12-10_22.45.44 (the packs' select-all switches, saved to update_all.json)" }
   - { id: release, resource: "https://github.com/MiSTer-devel/Distribution_MiSTer/releases/download/all_releases/linux_release_20260912.7z", title: "MiSTer Linux release 260912 (updateboot, linux.img)" }
   - { id: main-fpga, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/fpga_io.cpp", title: "Main_MiSTer fpga_io.cpp (app_restart, reboot)" }
   - { id: sinden-cores, resource: "https://github.com/trois-six/misterstation-sinden-cores/blob/main/README.md", title: "misterstation-sinden-cores README (the Sinden cores database)" }
@@ -418,11 +421,10 @@ offered twice.
 
 `jtcores` is written without a filter (Update_All's default without beta
 cores: the database's own default filter applies), the Coin-Op Collection
-without one too (Update_All's `public` releases). Update_All writes
-`bios_db` and `arcade_roms_db` to its own drop-ins
-(`downloader_bios_db.ini`, `downloader_arcade_roms_db.ini`); this screen
-writes `downloader.ini` only (Downloader reads either; Update_All's next
-save of `downloader.ini` moves them to its drop-ins). Update_All's
+without one too (Update_All's `public` releases). `bios_db` and
+`arcade_roms_db` are written where Update_All keeps them, in its own
+drop-in files `downloader_bios_db.ini` and `downloader_arcade_roms_db.ini`
+([below](#update_alls-own-files)). Update_All's
 mirrors (`mysticalrealm`, `andi_br`: the same list at other addresses)
 are not used.
 
@@ -624,17 +626,21 @@ every other byte:
   `[MiSTer]`, `[DEFAULT]` and `[distribution_mister]`; a file Downloader
   would refuse (`config::read_text`: repeated keys, a line that is not
   `key = value`, a repeated `[MiSTer]`, an invalid value, a bad drop-in);
-  a database already listed; removing one only a drop-in lists
-  (`downloader/*.ini`, `downloader_*.ini`: those files belong to the user
-  or another tool and are not `downloader.ini`; the screen shows it
+  a database already listed; removing one only another drop-in lists
+  (`downloader/*.ini`, `downloader_*.ini` other than
+  [Update_All's own](#update_alls-own-files): those files belong to the
+  user or another tool and are not `downloader.ini`; the screen shows it
   INSTALLED and names the file). The edited text is read again before
-  anything is written: a database set other than the expected one is
-  refused.
-* **Write**: `downloader.ini` only, atomically (`atomic::write_atomic`:
-  temporary file, `fsync`, `rename`); never anything else, except
-  `MiSTer.ini`'s reviewed line of the RetroAchievements cores, through the
-  system menus' INI writer (`update::mister_ini`, with `MiSTer.ini.bak`).
-  Bytes that are not UTF-8 are kept.
+  anything is written (with the edited drop-in in place of the one on
+  the card, `config::read_text_with`): a database set other than the
+  expected one is refused.
+* **Write**: `downloader.ini` and Update_All's own drop-in files only,
+  atomically (`atomic::write_atomic`: temporary file, `fsync`, `rename`);
+  never anything else, except `MiSTer.ini`'s reviewed line of the
+  RetroAchievements cores, through the system menus' INI writer
+  (`update::mister_ini`, with `MiSTer.ini.bak`), and one switch of
+  Update_All's store ([below](#update_alls-own-files)). Bytes that are
+  not UTF-8 are kept.
 * **Files of a removed database** stay on the card: neither Downloader's
   update nor the native updater deletes the files of a database
   `downloader.ini` no longer lists (their records stay in the store;
@@ -642,6 +648,80 @@ every other byte:
   Downloader's `update.sh --uninstall` deletes them[^dl-uninstall]. The
   confirmation says so: "ITS FILES STAY ON THE CARD, UPDATES NO LONGER
   CHANGE THEM".
+
+## Update_All's own files
+
+What Update_All does (release `UpdateAll_2026-12-10_22.45.44`, read in
+its sources):
+
+* **Where**: it keeps four kinds of databases out of `downloader.ini`, in
+  drop-in files of its own next to it (`SEPARATE_DB_INI_FILES`)[^ua-ini-files]:
+  `downloader_bios_db.ini` (`bios_db`), `downloader_arcade_roms_db.ini`
+  (`arcade_roms_db`), `downloader_chipster6502_artworkdb.ini` (the MiSTer
+  Game Artwork Databases, `chipster6502/artworkdb-*`: boxes,
+  `-screenshots`, `-titles`) and `downloader_ajgowans_manualsdb.ini` (the
+  manuals, `ajgowans/manualsdb-*`). Downloader reads them as any drop-in
+  (`downloader_*.ini`, after `downloader/*.ini`, a database already
+  defined earlier, `downloader.ini` first, being skipped with a
+  warning)[^dl-dropin].
+* **Format**: each section `[<id>]` then `db_url = <url>` (the boxes'
+  URL ends with their style, `_box2d`, `_box3d` or `_mixrbv2.json.zip`;
+  `arcade_roms_db` may have `filter = !hbmame`), one blank line between
+  sections, a final newline; the file is deleted when no section is
+  left.
+* **Enabled**: a database is enabled in Update_All when `downloader.ini`
+  or any drop-in lists it (`fill_config_with_database_sections`); the
+  style of an enabled box pack is read from its `db_url`, overriding the
+  styles of its store[^ua-config-reader].
+* **Its saves**: from its settings, it puts each enabled database of
+  these kinds in its file (keeping a definition it finds, setting
+  `db_url`), removes a disabled one from it, and removes their sections
+  from `downloader.ini` (moving them to its file when enabled); it keeps
+  the sections of its files it does not manage, and leaves a database
+  defined only in a drop-in that is not its own where it is. It never
+  writes these databases to `downloader.ini`.
+* **Select all**: its *Select All* switches of the packs
+  (`chipster6502_artwork_dbs_general_selector`, `..._screenshots_...`,
+  `..._titles_...`, `ajgowans_manuals_dbs_general_selector`) are kept in
+  its store, `Scripts/.config/update_all/update_all.json` (older
+  versions: `update_all.json.zip`, read when the `.json` is missing; it
+  always writes the `.json`). With a switch on, each run enables again
+  every database of that kind not enabled
+  (`from_select_all_artwork_to_adding_new_artwork_dbs`)[^ua-transitions];
+  its screen turns the switch off when one of them is
+  disabled[^ua-select-all].
+
+What MiSTerStation does (`ini_edit.rs`, `ua_store.rs`), so that a
+database enabled in either tool shows enabled in the other, either tool
+can disable it, and running one after the other neither duplicates nor
+drops an entry:
+
+* **Read**: OPTIONAL DATABASES and GAME ARTWORK DATABASES read
+  `downloader.ini` and every drop-in as Downloader does; a database whose
+  winning definition is in Update_All's own file for it is INSTALLED and
+  removable (`Place::UpdateAll`), as one of `downloader.ini`.
+* **Add**: such a database is appended to Update_All's file for it (the
+  file there in any case, else created), as Update_All writes it (after
+  one blank line, with the file's line endings); `downloader.ini` is not
+  touched (the implicit `[distribution_mister]` stays: Downloader looks
+  only at `downloader.ini`'s sections for it). Update_All's next save
+  keeps it (enabled: listed) and writes nothing else for it.
+* **Remove**: its sections go from Update_All's file and from
+  `downloader.ini` (where MiSTerStation wrote the packs before
+  2026-12-18, or a hand edit), Update_All's file first; the file's
+  trailing blank lines are dropped and a file left without a section is
+  deleted, as Update_All saves it. A pack's *Select All* switch of its
+  kind is turned off first in `update_all.json` when it is on (the only
+  member changed: the store is read with the updater's JSON reader,
+  member order kept, and written back as Python's `json.dump` writes it;
+  a zipped-only store is written as `update_all.json`, which Update_All
+  reads first); a store that cannot be read or written refuses the
+  removal before anything changed. No store (Update_All never ran) is
+  left alone.
+* **Not done**: the style of a box pack is not written to Update_All's
+  store (`chipster6502_artwork_db_styles`): Update_All reads it from the
+  `db_url` while the pack is enabled, which is all its saves need; the
+  style it would offer for a pack disabled here is its own.
 
 ## The Sinden cores database
 
@@ -1316,7 +1396,19 @@ well-formed database.
   databases (listed, not removable, taking over), reserved sections and
   files Downloader refuses left untouched, non-UTF-8 bytes kept, every
   catalog database added and removed, each time read back through
-  `config::read`.
+  `config::read`. On `tests/fixtures/mister-system/update/update_all_files`
+  (`downloader.ini` and `downloader_chipster6502_artworkdb.ini` as
+  Update_All writes them, and the expected artwork file after an
+  addition, a removal in the middle and at the end): Update_All's packs
+  listed and removable, added and removed in its file byte for byte as it
+  saves it, the file deleted with its last section and created with the
+  first, a pack also in `downloader.ini` removed from both, a pack of
+  another tool's drop-in refused, CRLF and trailing blank lines, the BIOS
+  and arcade ROMs files.
+* `ua_store.rs`: the switch of each kind of pack; only that member of
+  `update_all.json` turned off, byte for byte as Update_All writes the
+  rest; no store, a switch already off and an unreadable store leave the
+  file alone.
 * `src/app/guis/mister/updates.rs`
   (`optional_databases_are_added_and_removed`): the screen on a fake
   backend: states and descriptions, the confirmations (what a database
@@ -1514,4 +1606,7 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
 [^ua-screen]: Update_All_MiSTer settings_screen_model.py (groups, descriptions, prompts, advisories)
 [^ua-ini]: Update_All_MiSTer ini_repository.py (downloader.ini writes)
 [^ua-doc]: Update_All_MiSTer downloader_ini_document.py (section text)
+[^ua-ini-files]: Update_All_MiSTer ini_repository.py at UpdateAll_2026-12-10_22.45.44 (SEPARATE_DB_INI_FILES, its own drop-in files and how it saves them)
+[^ua-config-reader]: Update_All_MiSTer config_reader.py at UpdateAll_2026-12-10_22.45.44 (a database enabled when any file lists it, the artwork style from its db_url)
+[^ua-select-all]: Update_All_MiSTer settings_screen.py at UpdateAll_2026-12-10_22.45.44 (the packs' select-all switches, saved to update_all.json)
 [^ua-transitions]: Update_All_MiSTer transition_service.py (renamed and removed database ids)

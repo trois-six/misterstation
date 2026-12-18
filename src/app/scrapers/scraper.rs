@@ -1049,6 +1049,92 @@ pub fn reads_local_files(name: &str) -> bool {
     LOCAL_SCRAPERS.iter().any(|s| s.name == name)
 }
 
+/// MiSTerStation (the owner's decision of 2026-12-18): the engines a
+/// manual search leaves out unless chosen. Libretro's first search of a
+/// system downloads that system's database (up to 15 MB), which a manual
+/// search should not do on its own; MiSTer Artwork reads the card and is
+/// included like Batocera's engines.
+pub const MANUAL_OPT_IN: [&str; 1] = [libretro_scraper::NAME];
+
+/// The setting listing the engines of [`MANUAL_OPT_IN`] the user ticked in
+/// INCLUDED SCRAPERS (`;`-separated, as Batocera's `DisabledManualScrapers`).
+pub const ENABLED_MANUAL_SCRAPERS: &str = "EnabledManualScrapers";
+
+/// Batocera's setting: the engines unticked in INCLUDED SCRAPERS.
+pub const DISABLED_MANUAL_SCRAPERS: &str = "DisabledManualScrapers";
+
+/// Whether `list` (`a;b;c`) names `name`.
+fn lists(list: &str, name: &str) -> bool {
+    list.split(';').any(|n| n == name)
+}
+
+/// Whether a manual search asks the engine `name` (INCLUDED SCRAPERS):
+///
+/// * named in `DisabledManualScrapers` (Batocera's exclusions, read as
+///   Batocera reads them): no;
+/// * an engine of [`MANUAL_OPT_IN`]: only when named in
+///   `EnabledManualScrapers` (ticked) or when it is the engine SCRAPE FROM
+///   selects (`Scraper`);
+/// * any other engine: yes (Batocera: every engine not excluded).
+///
+/// A value saved before Libretro was opt-in reads the same for every other
+/// engine; Libretro, not named in it (ticked, the former default), is then
+/// left out unless it is the selected engine.
+#[must_use]
+pub fn in_manual_search(name: &str) -> bool {
+    if lists(&settings::get_string(DISABLED_MANUAL_SCRAPERS), name) {
+        return false;
+    }
+    !MANUAL_OPT_IN.contains(&name)
+        || lists(&settings::get_string(ENABLED_MANUAL_SCRAPERS), name)
+        || settings::get_string("Scraper") == name
+}
+
+/// INCLUDED SCRAPERS saved: `rows` are the engines listed, each with its
+/// tick when the menu opened and now. Returns `DisabledManualScrapers` and
+/// `EnabledManualScrapers` from their previous values `disabled` and
+/// `enabled`:
+///
+/// * an engine not in [`MANUAL_OPT_IN`] is excluded when unticked (Batocera:
+///   the exclusions are the unticked engines of the list);
+/// * an opt-in engine whose tick did not change keeps what was saved (so
+///   that it still follows SCRAPE FROM when never chosen); ticked, it is
+///   named in `EnabledManualScrapers`; unticked, in `DisabledManualScrapers`
+///   (left out even when selected).
+#[must_use]
+pub fn manual_scrapers_to_save(
+    rows: &[(String, bool, bool)],
+    disabled: &str,
+    enabled: &str,
+) -> (String, String) {
+    let mut new_disabled: Vec<&str> = Vec::new();
+    let mut new_enabled: Vec<&str> = enabled
+        .split(';')
+        .filter(|n| !n.is_empty() && !rows.iter().any(|(r, _, _)| r == n))
+        .collect();
+    for (name, shown, ticked) in rows {
+        let name = name.as_str();
+        if !MANUAL_OPT_IN.contains(&name) {
+            if !ticked {
+                new_disabled.push(name);
+            }
+            continue;
+        }
+        let (off, on) = if shown == ticked {
+            (lists(disabled, name), lists(enabled, name))
+        } else {
+            (!ticked, *ticked)
+        };
+        if off {
+            new_disabled.push(name);
+        }
+        if on {
+            new_enabled.push(name);
+        }
+    }
+    (new_disabled.join(";"), new_enabled.join(";"))
+}
+
 /// Forgets the databases [`LOCAL_SCRAPERS`] keep for the system being
 /// scraped: called when a background run ends and when the manual search
 /// screen closes, so that nothing stays in memory once scraping is over.
