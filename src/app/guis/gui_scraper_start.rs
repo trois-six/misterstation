@@ -37,7 +37,7 @@ use crate::app::guis::gui_loading::{GuiLoading, GuiLoadingHandler};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::platform_id::PlatformId;
 use crate::app::scrapers::scraper::{
-    Scraper, ScraperMediaSource, ScraperSearchParams, get_scraper_list, has_any_media,
+    self, Scraper, ScraperMediaSource, ScraperSearchParams, get_scraper_list, has_any_media,
     has_missing_media,
 };
 use crate::app::scrapers::threaded_scraper::{self, ScrapeSearch};
@@ -723,24 +723,34 @@ fn add_options_rows(s: &mut GuiSettings, community_rating: bool) {
     s.remove_last_row_if_group();
 
     s.add_group(tr("MANUAL SCRAPE"));
-    let excluded = settings::get_string("DisabledManualScrapers");
-    let excluded: Vec<&str> = excluded.split(';').collect();
     let scraper_list = OptionListComponent::<String>::new(tr("INCLUDED SCRAPERS"), true);
-    for engine in get_scraper_list() {
-        let included = !excluded.contains(&engine.as_str());
+    // MiSTerStation: Libretro only when chosen (`scraper::in_manual_search`)
+    let shown: Vec<(String, bool)> = get_scraper_list()
+        .into_iter()
+        .map(|engine| {
+            let included = scraper::in_manual_search(&engine);
+            (engine, included)
+        })
+        .collect();
+    for (engine, included) in &shown {
         scraper_list
             .borrow_mut()
-            .add(&engine, engine.clone(), included);
+            .add(engine, engine.clone(), *included);
     }
     s.add_with_label(tr("INCLUDED SCRAPERS"), scraper_list.clone());
     s.add_save_func(move || {
         let names = scraper_list.borrow().get_selected_objects();
-        let exclusion = get_scraper_list()
-            .into_iter()
-            .filter(|engine| !names.contains(engine))
-            .collect::<Vec<_>>()
-            .join(";");
-        settings::set_string("DisabledManualScrapers", &exclusion);
+        let rows: Vec<(String, bool, bool)> = shown
+            .iter()
+            .map(|(engine, was)| (engine.clone(), *was, names.contains(engine)))
+            .collect();
+        let (disabled, enabled) = scraper::manual_scrapers_to_save(
+            &rows,
+            &settings::get_string(scraper::DISABLED_MANUAL_SCRAPERS),
+            &settings::get_string(scraper::ENABLED_MANUAL_SCRAPERS),
+        );
+        settings::set_string(scraper::DISABLED_MANUAL_SCRAPERS, &disabled);
+        settings::set_string(scraper::ENABLED_MANUAL_SCRAPERS, &enabled);
     });
 
     add_local_database_rows(s, scrap);

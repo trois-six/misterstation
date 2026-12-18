@@ -302,8 +302,9 @@ fn the_scraper_settings_rows() {
     );
     assert_eq!(selected, ["ss"]);
     let included = rows.iter().position(|r| r == "INCLUDED SCRAPERS").unwrap();
+    let (engines, ticked) = options::<String>(&menu, included);
     assert_eq!(
-        options::<String>(&menu, included).1,
+        engines,
         [
             "ScreenScraper",
             "TheGamesDB",
@@ -313,10 +314,22 @@ fn the_scraper_settings_rows() {
             "Libretro"
         ]
     );
+    // Libretro only when chosen (the owner's decision of 2026-12-18)
+    assert_eq!(
+        ticked,
+        [
+            "ScreenScraper",
+            "TheGamesDB",
+            "IGDB",
+            "ArcadeDB",
+            "MiSTer Artwork"
+        ]
+    );
 
-    // saving: the excluded engines
+    // saving: the excluded engines; Libretro left as shown changes nothing
     s.save();
     assert_eq!(settings::get_string("DisabledManualScrapers"), "");
+    assert_eq!(settings::get_string("EnabledManualScrapers"), "");
 
     // TheGamesDB: fewer media
     settings::set_string("Scraper", "TheGamesDB");

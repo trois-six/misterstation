@@ -160,6 +160,61 @@ fn registry_and_settings() {
     settings::set_string("Scraper", "TheGamesDB");
 }
 
+/// Libretro is asked by a manual search only when ticked or selected (the
+/// owner's decision of 2026-12-18); every other engine as in Batocera.
+#[test]
+fn libretro_joins_manual_searches_only_when_chosen() {
+    let _home = home();
+    let set = |disabled: &str, enabled: &str, selected: &str| {
+        settings::set_string(DISABLED_MANUAL_SCRAPERS, disabled);
+        settings::set_string(ENABLED_MANUAL_SCRAPERS, enabled);
+        settings::set_string("Scraper", selected);
+    };
+    // the defaults: MiSTer Artwork in, Libretro out
+    set("", "", "ScreenScraper");
+    assert!(in_manual_search("ScreenScraper") && in_manual_search("MiSTer Artwork"));
+    assert!(!in_manual_search("Libretro"));
+    // the selected engine, or ticked
+    set("", "", "Libretro");
+    assert!(in_manual_search("Libretro"));
+    set("", "IGDB;Libretro", "ScreenScraper");
+    assert!(in_manual_search("Libretro"));
+    // Batocera's exclusions win, as saved before (Libretro named: out)
+    set("TheGamesDB;Libretro", "Libretro", "Libretro");
+    assert!(!in_manual_search("Libretro") && !in_manual_search("TheGamesDB"));
+    set("TheGamesDB", "", "ScreenScraper");
+    assert!(!in_manual_search("TheGamesDB") && in_manual_search("IGDB"));
+    set("", "", "TheGamesDB");
+
+    let row = |n: &str, shown: bool, now: bool| (n.to_owned(), shown, now);
+    // untouched: Batocera's exclusions; Libretro keeps what was saved
+    assert_eq!(
+        manual_scrapers_to_save(
+            &[
+                row("ScreenScraper", true, true),
+                row("TheGamesDB", true, false),
+                row("Libretro", false, false)
+            ],
+            "Libretro",
+            "",
+        ),
+        ("TheGamesDB;Libretro".to_owned(), String::new())
+    );
+    assert_eq!(
+        manual_scrapers_to_save(&[row("Libretro", true, true)], "", ""),
+        (String::new(), String::new())
+    );
+    // ticked, unticked
+    assert_eq!(
+        manual_scrapers_to_save(&[row("Libretro", false, true)], "Libretro", "Other"),
+        (String::new(), "Other;Libretro".to_owned())
+    );
+    assert_eq!(
+        manual_scrapers_to_save(&[row("Libretro", true, false)], "", "Libretro"),
+        ("Libretro".to_owned(), String::new())
+    );
+}
+
 #[test]
 fn queries_copy_the_game() {
     let _home = home();

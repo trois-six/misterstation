@@ -176,6 +176,10 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("DisabledManualScrapers", S("")),
         ("DrawClock", B(true)),
         ("DrawGunCrosshair", B(true)),
+        // MiSTerStation (the owner's decision of 2026-12-18): the engines
+        // left out of manual searches unless chosen (Libretro) that the user
+        // ticked in INCLUDED SCRAPERS (`scraper::in_manual_search`)
+        ("EnabledManualScrapers", S("")),
         ("ExitOnRebootRequired", B(false)),
         ("FavoritesFirst", B(false)),
         ("FirstJoystickOnly", B(false)),
