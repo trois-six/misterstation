@@ -1,5 +1,10 @@
 # Directory Update Log
 
+## 2026-12-18
+
+* **Creation**: [Degauss's artwork sources and checked gamelist writes](porting/degauss-artwork-scrapers.md): the owner's decision of 2026-12-14 (artwork x3): SCRAPE FROM MISTER ARTWORK (the MiSTer Game Artwork Databases read in place from `docs/` on the SD card, the USB drives or DATABASE FOLDER: the format's five resolution steps, MRA set names, sibling folders, no network), OPTIONAL DATABASES > GAME ARTWORK DATABASES on MiSTer (Update_All's sections and styles in `downloader.ini`, installed by START UPDATE), SCRAPE FROM LIBRETRO (libretro-database's RDB downloaded on the first scrape that needs it, UPDATE THE DATABASES, a LOCAL MIRROR folder or server, thumbnails), one checked gamelist write per scraping run with three numbered, dated backups; sources and licences, costs, deviations, tests.
+* **Update**: [Scrapers](porting/app-scrapers.md): the registry lists MiSTer Artwork and Libretro after Batocera's engines; the background scraper writes the gamelists it changed once when a run ends, checked and backed up; `file://` media of the local engines only. [MiSTer native updater](porting/mister-system-update.md), "Optional databases": GAME ARTWORK DATABASES. [MiSTerStation on MiSTer FPGA](MISTER.md): "Scraping from local databases".
+
 ## 2026-12-17
 
 * **Update**: [MiSTer display rows and CRT output](porting/mister-crt.md): SCREEN ROTATION gets AUTO, the default (the owner's decision of 2026-12-17): `SavedScreenRotate` absent, Main_MiSTer's `osd_rotate` followed at each opening of the display (`1` rotate right: ES's 270 degrees, `2` rotate left: 90 degrees, `0`, `3` and none: 0, checked against Main's `OsdGetRotation` and its turned logo), the INI read shared with the acquisition's (`framebuffer::MainIni`); a new rotation previewed (saved when kept, reverted by REVERT, back or 15 seconds). [MiSTer system menus](porting/mister-system-menus.md), DISPLAY, and [MiSTer integration](MISTER.md), "Screen rotation and offsets", follow.
