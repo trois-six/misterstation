@@ -142,12 +142,12 @@ fn place_text(place: &Place) -> &'static str {
 
 /// What a row does on A.
 #[derive(Clone)]
-struct Row {
-    section: String,
-    db_url: String,
-    title: String,
-    requires: String,
-    place: Place,
+pub(super) struct Row {
+    pub(super) section: String,
+    pub(super) db_url: String,
+    pub(super) title: String,
+    pub(super) requires: String,
+    pub(super) place: Place,
 }
 
 impl Row {
@@ -229,6 +229,19 @@ fn add_list_rows(
             tr("YOUR OWN, BY ITS URL OR FROM A DATABASE FILE"),
             "",
             move || add_own(&backend, &screen),
+        );
+    }
+    {
+        let backend = backend.clone();
+        s.add_with_description(
+            tr("GAME ARTWORK DATABASES"),
+            tr("BOXES, SCREENSHOTS AND TITLE SCREENS FOR THE MISTER ARTWORK SCRAPER"),
+            Some(crate::core::components::menu_component::make_arrow()),
+            Some(std::rc::Rc::new(move || {
+                super::artwork_databases::open(backend.clone());
+            })),
+            false,
+            false,
         );
     }
 }
@@ -327,7 +340,7 @@ fn add_others(
 }
 
 /// Whether an update runs (then nothing changes), said if so.
-fn refused_while_running() -> bool {
+pub(super) fn refused_while_running() -> bool {
     if updates::running().is_some() {
         system_screen::message(tr("AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."));
         return true;
@@ -336,7 +349,7 @@ fn refused_while_running() -> bool {
 }
 
 /// A database was selected: add it, remove it, or say why not.
-fn choose(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Listing>, row: &Row) {
+pub(super) fn choose(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Listing>, row: &Row) {
     if refused_while_running() {
         return;
     }
@@ -386,7 +399,7 @@ fn choose(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Listing>, row: &Row
 
 /// Asks to add `section` at `db_url` (`requires` first, when not empty),
 /// then adds it.
-fn confirm_add(
+pub(super) fn confirm_add(
     backend: &Arc<dyn UpdatesBackend>,
     screen: &Loaded<Listing>,
     section: &str,
