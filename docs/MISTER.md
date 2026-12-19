@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T21:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -734,9 +734,17 @@ file without a revision) or ES_SYSTEMS_CUSTOM.CFG.
   (where the automatic check for updates asks, or
   `MISTERSTATION_RELEASES_URL`) for its `mister-catalogue-<revision>.cfg`.
   Nothing is downloaded when its revision is not newer than the one in
-  use. It runs only when selected: never at start or while idle, and not
-  with the automatic check for updates. Without a network it fails at
-  once with a message; with an unset clock it waits 10 seconds at most.
+  use. It runs only when selected: never at start or while idle. Without
+  a network it fails at once with a message; with an unset clock it
+  waits 10 seconds at most.
+* The automatic check for updates (CHECK FOR UPDATES AUTOMATICALLY)
+  tells you about a newer catalogue too (UPDATE AVAILABLE: SYSTEMS
+  CATALOGUE REVISION 4), from the release description it already reads:
+  no other request, nothing downloaded. It is told while your
+  MiSTerStation is the latest release (otherwise the newer release is
+  told instead) and while the systems come from a catalogue (not from an
+  `es_systems_custom.cfg` or your own `es_systems.cfg` without a
+  revision). Install it from SYSTEMS CATALOGUE.
 * **INSTALL FROM A FILE**: the same file and its `.sha256`, copied to a
   `misterstation-offline-update` folder at the root of the SD card or of
   a USB drive (see [Offline updates](#offline-updates)); no network.
@@ -763,10 +771,13 @@ The installed catalogue is
 the previous one `es_systems.cfg.previous` beside it. When the systems
 load, it is used instead of `.emulationstation/es_systems.cfg` (the
 built-in catalogue, or your own file) only while it is newer than that
-file and this MiSTerStation can read it: a newer `es_systems.cfg` (a
-MiSTerStation release's, once in place: the installer keeps an existing
-file and writes the release's as `es_systems.cfg.new`) takes over by
-itself. A damaged installed catalogue
+file and this MiSTerStation can read it: a newer `es_systems.cfg` takes
+over by itself. Installing a MiSTerStation release (START LOCAL MEDIA
+UPDATE or `install.sh`) keeps your `es_systems.cfg` (the release's is
+written as `es_systems.cfg.new`), but replaces an installed catalogue
+with the release's when the release's revision is newer (the installed
+one becomes the previous one); an installed catalogue as new or newer
+than the release's stays. A damaged installed catalogue
 never stops MiSTerStation: `es_systems.cfg` is loaded instead and the
 reason is written to the log (and shown in SYSTEMS CATALOGUE).
 Batocera's `es_systems_custom.cfg`, when you have one, replaces every

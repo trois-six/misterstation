@@ -33,6 +33,7 @@ use crate::app::mister::system::update::catalog::{
 };
 use crate::app::mister::system::update::catalog_source::{CatalogError, CatalogUpdated};
 use crate::app::mister::system::update::ini_edit::{self, Place, Removed};
+use crate::app::mister::system::update::ua_store::ArtworkStyles;
 use crate::core::locale::{self, tr};
 use crate::core::utils::string_util::to_upper;
 use crate::core::utils::time_util;
@@ -43,6 +44,9 @@ use crate::core::utils::time_util;
 pub struct Listing {
     pub in_use: InUse,
     pub places: Result<Places, String>,
+    /// Update_All's box styles (GAME ARTWORK DATABASES only, which reads
+    /// them; empty otherwise).
+    pub box_styles: ArtworkStyles,
 }
 
 impl Listing {
@@ -247,7 +251,7 @@ fn build(
     listing: Listing,
     screen: &Loaded<Listing>,
 ) {
-    let Listing { in_use, places } = listing;
+    let Listing { in_use, places, .. } = listing;
     let catalog = &in_use.catalog;
     add_list_rows(s, backend, &in_use, screen);
     let places = match places {

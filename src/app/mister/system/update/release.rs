@@ -23,6 +23,18 @@
 //!    the user has one, `es_systems.cfg.new` beside it (`install.sh` keeps
 //!    the user's file the same way), and `misterstation` last. A `sync()`
 //!    comes before the renames and after them.
+//! 5. A systems catalogue installed from UPDATES > SYSTEMS CATALOGUE
+//!    (`~/.emulationstation/mister-catalogue/es_systems.cfg`, which the
+//!    systems load instead of `es_systems.cfg` while it is newer) is
+//!    replaced by the release's `mister/es_systems.cfg` when the release's
+//!    `catalogue-revision` is newer than its revision (or it has none: a
+//!    damaged file), the installed one kept as the previous one
+//!    (`systems_catalogue::install`); an installed catalogue as new or
+//!    newer stays. Without an installed catalogue nothing more is done.
+//!    Otherwise the release's catalogue would be left in
+//!    `es_systems.cfg.new` (the user's `es_systems.cfg` is kept) while the
+//!    older installed one went on being loaded. `install.sh` does the
+//!    same.
 //!
 //! The running program keeps its file (a `rename` replaces the name, not
 //! the open inode): the new version runs from the next start. Any failure
@@ -77,6 +89,9 @@ pub struct Installed {
     /// The user's `es_systems.cfg` was kept: the release's is beside it
     /// as `es_systems.cfg.new`.
     pub es_systems_new: bool,
+    /// The revision of the release's systems catalogue when it replaced
+    /// the installed one (step 5 of the module documentation).
+    pub catalogue: Option<u32>,
 }
 
 /// Installs the release `tarball` (see the module documentation).
@@ -107,7 +122,24 @@ pub fn install(
     let result = (|| {
         let hashes = unpack(tarball, &staging, &expected, cancel)?;
         verify(&staging, &hashes)?;
-        put_in_place(&staging, setup, &hashes, name.clone())
+        let catalogue = newer_catalogue(&staging, setup, &hashes);
+        let mut installed = put_in_place(&staging, setup, &hashes, name.clone())?;
+        installed.catalogue = catalogue.and_then(|(revision, data)| {
+            let user_es = user_es(setup);
+            match super::systems_catalogue::install(&user_es, &data) {
+                Ok(()) => {
+                    log::info!(
+                        "MiSTer: the release's systems catalogue (revision {revision}) replaces the installed one"
+                    );
+                    Some(revision)
+                }
+                Err(e) => {
+                    log::warn!("MiSTer: the release's systems catalogue was not installed: {e}");
+                    None
+                }
+            }
+        });
+        Ok(installed)
     })();
     let _ = std::fs::remove_dir_all(&staging);
     match &result {
@@ -492,6 +524,48 @@ fn verify(staging: &Path, hashes: &HashMap<String, String>) -> Result<(), String
     Ok(())
 }
 
+/// `~/.emulationstation` of the installed MiSTerStation.
+fn user_es(setup: &ReleaseSetup) -> PathBuf {
+    setup.dir.join(".emulationstation")
+}
+
+/// Step 5 of the module documentation: the release's catalogue (its
+/// revision and content) when a catalogue is installed and the release's
+/// is newer. Reads the start of the installed one (none when there is no
+/// installed catalogue) and of the release's, then the release's whole.
+fn newer_catalogue(
+    staging: &Path,
+    setup: &ReleaseSetup,
+    hashes: &HashMap<String, String>,
+) -> Option<(u32, Vec<u8>)> {
+    use crate::app::mister::catalogue;
+    const REL: &str = "mister/es_systems.cfg";
+    if !hashes.contains_key(REL) {
+        return None;
+    }
+    let installed = catalogue::installed_path(&user_es(setup));
+    if std::fs::metadata(&installed).is_err() {
+        return None;
+    }
+    let shipped = staging.join(REL);
+    let revision = catalogue::read_header(&shipped).ok().flatten()?.revision;
+    let current = catalogue::read_header(&installed)
+        .ok()
+        .flatten()
+        .map_or(0, |h| h.revision);
+    if revision <= current {
+        log::info!(
+            "MiSTer: the installed systems catalogue (revision {current}) is kept: the release's is revision {revision}"
+        );
+        return None;
+    }
+    let mut data = Vec::new();
+    std::fs::File::open(&shipped)
+        .and_then(|f| f.take(catalogue::MAX_SIZE + 1).read_to_end(&mut data))
+        .ok()?;
+    (data.len() as u64 <= catalogue::MAX_SIZE).then_some((revision, data))
+}
+
 /// Where a file of the release goes; `None`: not installed (`install.sh`,
 /// `SHA256SUMS`).
 fn destination(rel: &str, setup: &ReleaseSetup, es_systems_new: &mut bool) -> Option<PathBuf> {
@@ -548,6 +622,7 @@ fn put_in_place(
         name,
         files: moves.len(),
         es_systems_new,
+        catalogue: None,
     })
 }
 
@@ -706,6 +781,89 @@ pub(crate) mod tests {
             b"mine"
         );
         assert!(s.dir.join(".emulationstation/es_systems.cfg.new").is_file());
+    }
+
+    /// A catalogue file of `revision`.
+    fn catalogue_of(revision: u32) -> String {
+        format!(
+            "<?xml version=\"1.0\"?>\n<!-- <systemList> -->\n<systemList catalogue-format=\"1\" catalogue-revision=\"{revision}\" min-misterstation=\"0.1.0\">\n</systemList>\n"
+        )
+    }
+
+    #[test]
+    fn a_newer_release_catalogue_replaces_the_installed_one() {
+        let t = tempfile::tempdir().unwrap();
+        let s = setup(t.path());
+        let es = s.dir.join(".emulationstation");
+        std::fs::create_dir_all(&es).unwrap();
+        std::fs::write(es.join("es_systems.cfg"), catalogue_of(1)).unwrap();
+        let installed = crate::app::mister::catalogue::installed_path(&es);
+        let previous = crate::app::mister::catalogue::previous_path(&es);
+        let release = |revision: u32| {
+            let shipped = catalogue_of(revision);
+            let mut files = release_files();
+            files.retain(|(p, _)| *p != "mister/es_systems.cfg");
+            let dir = t.path().join(format!("r{revision}"));
+            std::fs::create_dir_all(&dir).unwrap();
+            let mut with: Vec<(&str, &[u8])> = files;
+            with.push(("mister/es_systems.cfg", shipped.as_bytes()));
+            write_release(&dir, "misterstation-v9-mister", &with)
+        };
+
+        // no installed catalogue: es_systems.cfg.new only, as before
+        let done = install(&release(5), &s, &no()).unwrap();
+        assert_eq!(done.catalogue, None);
+        assert!(!installed.exists());
+        assert_eq!(
+            std::fs::read_to_string(es.join("es_systems.cfg.new")).unwrap(),
+            catalogue_of(5)
+        );
+
+        // revision 3 installed, the release ships 5: 5, 3 kept as the previous one
+        std::fs::create_dir_all(installed.parent().unwrap()).unwrap();
+        std::fs::write(&installed, catalogue_of(3)).unwrap();
+        let done = install(&release(5), &s, &no()).unwrap();
+        assert_eq!(done.catalogue, Some(5));
+        assert_eq!(
+            std::fs::read_to_string(&installed).unwrap(),
+            catalogue_of(5)
+        );
+        assert_eq!(std::fs::read_to_string(&previous).unwrap(), catalogue_of(3));
+
+        // the release ships an older or the same revision: kept
+        for older in [2, 5] {
+            let done = install(&release(older), &s, &no()).unwrap();
+            assert_eq!(done.catalogue, None);
+            assert_eq!(
+                std::fs::read_to_string(&installed).unwrap(),
+                catalogue_of(5)
+            );
+            assert_eq!(std::fs::read_to_string(&previous).unwrap(), catalogue_of(3));
+        }
+
+        // a damaged installed catalogue is replaced
+        std::fs::write(&installed, "<broken").unwrap();
+        let done = install(&release(4), &s, &no()).unwrap();
+        assert_eq!(done.catalogue, Some(4));
+        assert_eq!(std::fs::read_to_string(&previous).unwrap(), "<broken");
+
+        // a release whose es_systems.cfg is not a catalogue changes nothing
+        std::fs::create_dir_all(t.path().join("plain")).unwrap();
+        let done = install(
+            &write_release(
+                &t.path().join("plain"),
+                "misterstation-v9-mister",
+                &release_files(),
+            ),
+            &s,
+            &no(),
+        )
+        .unwrap();
+        assert_eq!(done.catalogue, None);
+        assert_eq!(
+            std::fs::read_to_string(&installed).unwrap(),
+            catalogue_of(4)
+        );
     }
 
     /// Each refusal leaves the installed program and no staging folder.

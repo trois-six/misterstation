@@ -147,6 +147,10 @@ pub trait UpdatesBackend: Send + Sync {
     /// The list of optional databases in use, and where each database is
     /// listed (background).
     fn optional_databases(&self) -> super::optional_databases::Listing;
+    /// Update_All's saved box styles of the artwork packs, for GAME
+    /// ARTWORK DATABASES' style picker (background; none when its store
+    /// cannot be read).
+    fn box_styles(&self) -> ua_store::ArtworkStyles;
     /// Adds the database `section` at `db_url` to `downloader.ini`
     /// (background).
     ///
@@ -320,7 +324,19 @@ impl UpdatesBackend for SystemUpdates {
         let places = config::read(&setup.ini, &base)
             .map(|c| in_use.catalog.places(&c))
             .map_err(|e| e.to_string());
-        super::optional_databases::Listing { in_use, places }
+        super::optional_databases::Listing {
+            in_use,
+            places,
+            box_styles: ua_store::ArtworkStyles::default(),
+        }
+    }
+
+    fn box_styles(&self) -> ua_store::ArtworkStyles {
+        let root = Setup::system().roots.media_fat;
+        ua_store::artwork_styles(&root).unwrap_or_else(|e| {
+            log::warn!("MiSTer: Update_All's artwork styles not read: {e}");
+            ua_store::ArtworkStyles::default()
+        })
     }
 
     fn add_database(&self, section: &str, db_url: &str) -> Result<(), String> {
@@ -921,6 +937,13 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
                     "YOUR ES_SYSTEMS.CFG WAS KEPT: THE RELEASE'S IS ES_SYSTEMS.CFG.NEW.",
                 ));
             }
+            if let Some(revision) = installed.catalogue {
+                text.push('\n');
+                text.push_str(&locale::fmt(
+                    tr("ITS SYSTEMS CATALOGUE (REVISION {}) REPLACES THE INSTALLED ONE."),
+                    &[&revision],
+                ));
+            }
             text.push('\n');
             text.push_str(tr("RESTART MISTER NOW?"));
             ask_restart(&text, backend);
@@ -1336,6 +1359,8 @@ mod tests {
         files: Mutex<Vec<FoundFile>>,
         /// What LOCAL MEDIA UPDATE finds.
         sources: Mutex<Vec<LocalSource>>,
+        /// Update_All's saved box styles.
+        box_styles: Mutex<ua_store::ArtworkStyles>,
     }
 
     impl FakeUpdates {
@@ -1447,7 +1472,11 @@ mod tests {
                     warning: None,
                 },
                 places: Ok(places),
+                box_styles: ua_store::ArtworkStyles::default(),
             }
+        }
+        fn box_styles(&self) -> ua_store::ArtworkStyles {
+            self.box_styles.lock().unwrap().clone()
         }
         fn add_database(&self, section: &str, db_url: &str) -> Result<(), String> {
             self.calls
@@ -1828,6 +1857,46 @@ mod tests {
             f.calls.lock().unwrap()[1],
             "remove chipster6502/artworkdb-psx"
         );
+
+        reset();
+    }
+
+    #[test]
+    fn the_style_picker_starts_from_update_all_s_style() {
+        let env = Env::new();
+        reset();
+        let f = Arc::new(FakeUpdates::default());
+        *f.ini.lock().unwrap() = Some(Vec::new());
+        // Update_All's saved style for a pack, read when the screen opens
+        let store = tempfile::tempdir().unwrap();
+        let path = store.path().join(ua_store::UA_STORE);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &path,
+            r#"{"chipster6502_artwork_default_style": "mixrbv2", "chipster6502_artwork_db_styles": {"chipster6502/artworkdb-gba": "box3d"}}"#,
+        )
+        .unwrap();
+        *f.box_styles.lock().unwrap() = ua_store::artwork_styles(store.path()).unwrap();
+        let (_gui, list) = open_optional(&env, &f);
+        select(&env, &list, "GAME ARTWORK DATABASES");
+        let art = wait_for_menu("GAME ARTWORK DATABASES");
+        // its own style, else its default one
+        for (system, style) in [("GBA", "3D BOXES"), ("SNES", "BOX + SCREENSHOT")] {
+            select(&env, &art, system);
+            let picker = wait_for_menu("STYLE");
+            assert_eq!(cursor_label(&picker), style, "{system}");
+            back(&env);
+            wait_for_menu("GAME ARTWORK DATABASES");
+        }
+        // A on the row the cursor starts on adds that style
+        select(&env, &art, "SNES");
+        wait_for_menu("STYLE");
+        env.press(crate::app::guis::gui_settings::test_util::KEY_A);
+        window::flush_deferred();
+        press_button("YES");
+        pump_until(|| f.calls.lock().unwrap().len() == 1);
+        let call = f.calls.lock().unwrap()[0].clone();
+        assert!(call.ends_with("/snes_mixrbv2.json.zip"), "{call}");
         reset();
     }
 
@@ -2248,6 +2317,7 @@ mod tests {
             name: "misterstation-v9-mister".into(),
             files: 120,
             es_systems_new: true,
+            catalogue: Some(4),
         }));
         f.finish(Outcome::Update(Ok(Box::new(outcome))));
         assert!(top_message().unwrap().contains("LINUX 261001 IS AVAILABLE"));
@@ -2258,6 +2328,7 @@ mod tests {
             "{restart}"
         );
         assert!(restart.contains("ES_SYSTEMS.CFG.NEW"));
+        assert!(restart.contains("ITS SYSTEMS CATALOGUE (REVISION 4) REPLACES THE INSTALLED ONE."));
         press_button("LATER");
         assert_eq!(
             top_message().unwrap(),

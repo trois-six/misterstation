@@ -198,8 +198,8 @@ installation); on MiSTer it runs `auto_check.rs`.
 | First check | 5 s after the start | 30 s after the main loop starts (deviation: not during the first screen's loads on the DE10-Nano, and after a MiSTer's Wi-Fi, DHCP and network time at boot) |
 | Next checks | every 24 h | every 24 h; turned on, an overdue check runs within 1 s |
 | During a game | paused | not run: the UI thread is blocked, a due check runs once back |
-| What is checked | `batocera-upgrade --check-upgrade` (43.1: `batocera-config canupdate`) | MiSTer: the databases of `downloader.ini` and the Linux release (`run_check`, no progress card), and MiSTerStation's release; Batocera installation: `batocera-config canupdate` as the manual check; elsewhere: MiSTerStation's release |
-| Update found | the toast `\uF019  UPDATE AVAILABLE: <lines>`, no more checks | the same toast (`<what>`: `MISTERSTATION 0.2.0`, the databases' ids, two at most, else `3 DATABASES`, `LINUX 261011`, comma-separated; Batocera's lines on a Batocera installation), no more checks until the next start; MiSTer's UPDATES menu shows the report as after CHECK FOR UPDATES (summary and each database's state) |
+| What is checked | `batocera-upgrade --check-upgrade` (43.1: `batocera-config canupdate`) | MiSTer: the databases of `downloader.ini` and the Linux release (`run_check`, no progress card), MiSTerStation's release and, from the same answer, a newer systems catalogue; Batocera installation: `batocera-config canupdate` as the manual check; elsewhere: MiSTerStation's release |
+| Update found | the toast `\uF019  UPDATE AVAILABLE: <lines>`, no more checks | the same toast (`<what>`: `MISTERSTATION 0.2.0` or `SYSTEMS CATALOGUE REVISION 4`, the databases' ids, two at most, else `3 DATABASES`, `LINUX 261011`, comma-separated; Batocera's lines on a Batocera installation), no more checks until the next start; MiSTer's UPDATES menu shows the report as after CHECK FOR UPDATES (summary and each database's state) |
 | No network | the script fails | no network address: nothing is asked, one debug line; one retry when an address comes up (a netlink route socket in the main loop's wait until then), then the next scheduled check |
 | Other failures | silent | silent (one debug line): no internet, a clock too far behind for TLS (on MiSTer `run_check` first waits up to 90 s for the network time), a server; the next check in 24 h |
 | Thread | the watchers' thread, waking every second | a short-lived `update-check` thread per check (512 KiB stack), never the UI thread or the shared background worker; the MiSTer and release checks run in a child process the thread waits for (`/proc/self/exe --update-check`, see "Memory"); the wait is a `timerfd` in the main loop's wait |
@@ -212,6 +212,26 @@ reported. `MISTERSTATION_RELEASES_URL` replaces the address (a server,
 or a path or `file://` on the SD card or a USB drive, for tests and
 air-gapped checks). It is only reported: installing MiSTerStation from
 the UI is not implemented ([follow-ups](follow-ups.md)).
+
+The systems catalogue (MiSTer only): the release's description lists its
+assets, so the catalogues it carries (`mister-catalogue-<revision>.cfg`
+with its `.sha256`, the highest revision, as SYSTEMS CATALOGUE picks it:
+`systems_catalogue::latest_asset`) are known with no other request.
+`SYSTEMS CATALOGUE REVISION <n>` is reported when that revision is newer
+than the catalogue the systems load (`catalogue::choose`; read only when
+the release has a catalogue), the release itself not newer than the
+running MiSTerStation, and the systems load a catalogue (a revision
+known: not `es_systems_custom.cfg`, which wins over every catalogue, nor
+a file of the user's without one). The catalogue's `min-misterstation`
+and `catalogue-format` are inside the file, which the check does not
+download: a newer release is reported instead (a catalogue added to a
+release never needs a newer MiSTerStation than that release:
+[development notes](../development.md#release-packaging)), and SYSTEMS
+CATALOGUE checks both before installing. Nothing is downloaded or
+installed: the user installs it from SYSTEMS CATALOGUE
+([MiSTer notes](mister.md#catalogue-updates-without-a-release)). The
+check's child process reads the catalogue under its `HOME`, which the
+launcher sets to MiSTerStation's home.
 
 A check is skipped (the next in 24 h) while a check or an update started
 from the menu runs. At exit the check's waits and transfers are
@@ -723,6 +743,14 @@ drops an entry:
   reads first); a store that cannot be read or written refuses the
   removal before anything changed. No store (Update_All never ran) is
   left alone.
+* **Styles read**: GAME ARTWORK DATABASES' style picker starts on the
+  style Update_All gives a pack (`artwork_style_for`): its member of
+  `chipster6502_artwork_db_styles` (lowercase ids), else
+  `chipster6502_artwork_default_style`, else `box2d`, values that are not
+  one of its styles skipped as its `fill_config_with_local_store` does
+  (`ua_store::artwork_styles`, read once each time the screen opens, on
+  the menus' worker; no store: 2D). An installed pack shows the style of
+  its `db_url`, which wins in Update_All too.
 * **Not done**: the style of a box pack is not written to Update_All's
   store (`chipster6502_artwork_db_styles`): Update_All reads it from the
   `db_url` while the pack is enabled, which is all its saves need; the
@@ -977,7 +1005,12 @@ the tarball of `scripts/package-release.sh mister` (one top-level folder,
   `mister/misterstation.sh` as `/media/fat/Scripts/misterstation.sh`,
   `mister/es_systems.cfg` as `.emulationstation/es_systems.cfg`, or as
   `es_systems.cfg.new` when the user has one (install.sh's rule), and the
-  program `misterstation` last; then `sync()`. `install.sh` and
+  program `misterstation` last; then `sync()`. Then, when a systems
+  catalogue is installed (`mister-catalogue/es_systems.cfg`) and the
+  release's `catalogue-revision` is newer than its own (or it has none),
+  the release's replaces it, the installed one kept as the previous one
+  ([MiSTer notes](mister.md#catalogue-updates-without-a-release)); the
+  restart question then says so. `install.sh` and
   `SHA256SUMS` are not installed. The running process keeps its file: the
   new version runs from the next start, so the menu offers to restart
   MiSTer (RESTART MISTER NOW?; MiSTerStation comes back at boot when it

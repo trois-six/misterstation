@@ -122,6 +122,7 @@ mod tests {
     };
     use crate::app::mister::system::update::ini_edit::Removed;
     use crate::app::mister::system::update::linux::Release;
+    use crate::app::mister::system::update::ua_store::ArtworkStyles;
 
     /// `downloader.ini`: where the Sinden database is, the edits made.
     struct FakeIni {
@@ -173,7 +174,14 @@ mod tests {
                 others: Vec::new(),
                 packs: Vec::new(),
             });
-            Listing { in_use, places }
+            Listing {
+                in_use,
+                places,
+                box_styles: ArtworkStyles::default(),
+            }
+        }
+        fn box_styles(&self) -> ArtworkStyles {
+            unreachable!()
         }
         fn add_database(&self, section: &str, db_url: &str) -> Result<(), String> {
             self.calls

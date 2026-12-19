@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T21:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -876,7 +876,37 @@ guide: [Systems catalogue updates](../MISTER.md#systems-catalogue-updates).
   most before HTTPS (a file or an `http://` server needs none), the
   transfers have Downloader's timeouts and proxy (`NetFetcher`), at most
   256 KB for the release's description, 4 KB for the checksum. Not part
-  of the automatic check for updates.
+  of the automatic check for updates, which only reports a newer
+  catalogue from the release's asset list it already reads (below).
+* **Automatic check.** The automatic check for updates reads the latest
+  release's description anyway; its asset list names the catalogues
+  (`systems_catalogue::latest_asset`, the same choice as CHECK FOR A
+  NEWER CATALOGUE), so a newer one is reported, `SYSTEMS CATALOGUE
+  REVISION <n>` in the update toast, with no other request and nothing
+  downloaded (`auto_check::catalogue_text`). Format and minimum version
+  are inside the file: the catalogue is reported only while the release
+  is not newer than the running MiSTerStation (a newer release is
+  reported instead; a catalogue added to a release needs at most that
+  release), and only when the systems load a catalogue (not
+  `es_systems_custom.cfg`, nor a file of the user's without a revision).
+  The catalogue in use is read only when the release has one.
+* **Releases.** The release installer keeps the user's `es_systems.cfg`
+  and writes the release's as `es_systems.cfg.new` (`install.sh`'s rule),
+  so the shipped catalogue would never reach the precedence while an
+  installed catalogue is there: a user on installed revision N who
+  installs a release shipping M > N would go on loading N. So, when a
+  catalogue is installed, installing a release (START LOCAL MEDIA UPDATE's
+  `release::install`, and `install.sh`) replaces it with the release's
+  when M is newer than N (or the installed one has no readable revision),
+  the installed one kept as the previous one (`systems_catalogue::install`,
+  RESTORE THE PREVIOUS CATALOGUE brings it back); with M <= N the
+  installed one stays. Done at install, not at load: the load keeps its
+  one `stat` and two headers (a third file there would cost every start),
+  and the shipped file has no place of its own besides `es_systems.cfg`.
+  Without an installed catalogue nothing changes (the user's
+  `es_systems.cfg` and `es_systems.cfg.new`, as before). Cost: at a
+  release install with a catalogue installed, the start of two files and
+  the release's catalogue (about 90 KB) read and written.
 * **Reload.** After a change, the user is asked to reload the systems
   (`gui_menu::update_game_lists(false)`, Batocera's reload: the scraper
   and the hasher stopped first if they run), else the catalogue applies
@@ -899,7 +929,12 @@ guide: [Systems catalogue updates](../MISTER.md#systems-catalogue-updates).
   offline folder, install, restore, built-in, the state),
   `guis::mister::systems_catalogue::tests` (the screen: check, offline
   failure, install and reload, file picker, an older file refused,
-  rollbacks), `prepare_offline_update`'s `--catalogue`.
+  rollbacks), `prepare_offline_update`'s `--catalogue`,
+  `auto_check::tests` (the catalogue reported from the asset list, only
+  without a newer release, not for `es_systems_custom.cfg`), the
+  release installer's (`a_newer_release_catalogue_replaces_the_installed_one`:
+  M > N installed, M <= N kept, a damaged one replaced, none installed
+  left alone).
 
 # Zipped games
 

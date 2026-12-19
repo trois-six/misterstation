@@ -450,6 +450,15 @@ pub(crate) mod test_util {
             .collect()
     }
 
+    /// The label of the row the cursor of `gui` is on.
+    pub fn cursor_label(gui: &ComponentRef) -> String {
+        let index = menu_of(gui).borrow().get_cursor_index();
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| labels(gui).into_iter().nth(i))
+            .unwrap_or_default()
+    }
+
     /// Every text of the row labelled `label`.
     pub fn row(gui: &ComponentRef, label: &str) -> Vec<String> {
         row_texts(gui)
