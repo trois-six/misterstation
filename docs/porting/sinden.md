@@ -4,7 +4,7 @@ title: "Sinden light gun driver"
 description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the Sinden without its driver (air-gapped: disabled, one warning, a fetch tried once per plug), the camera captured over usbfs since driver 0.4.0 (no kernel modules), the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T10:05:00Z }
 sources:
   - { id: service, resource: https://github.com/trois-six/sinden-ui/blob/master/README.md, title: "sinden-ui README (the driver's service and its configuration)" }
   - { id: releasing, resource: https://github.com/trois-six/sinden-ui/blob/master/driver.lock, title: "sinden-ui driver.lock (the driver's released binaries)" }
@@ -534,12 +534,38 @@ Checked with the guns in hand by the owner on the DE10-Nano
 * [x] the driver as a child process, its download when it is missing and
   the disabled Sinden without it.
 
+Checked on the DE10-Nano on 2026-12-18 and 2026-12-19 with driver 0.4.1
+and two guns plugged (`16c0:0f39` on port 1-1.6, `16c0:0f01` on port
+1-1.7; nobody aiming):
+
+* [x] START UPDATE replaced driver 0.2.3 with 0.4.1 (sinden-ui's
+  `driver.lock`, the SHA-256 checked, `MiSTer: Sinden driver 0.4.1
+  installed`) and restarted the running driver (0.2.3 ignored the end of
+  its standard input and was killed past the bound); the next update
+  said `the Sinden driver 0.4.1 is up to date`;
+* [x] on the custom kernel (with `uvcvideo`): each camera `Sinden camera
+  /dev/bus/usb/001/00N: 320x240 MJPEG at 60 frames a second, alternate
+  setting 2 (2040 bytes a microframe for 1024), 6 transfers of 64
+  packets, mapped buffers`, `generation C`, `uvcvideo detached while the
+  driver uses it` and, at the stop, `uvcvideo attached again`; the
+  control API's `status` names both cameras by their usbfs nodes, both
+  guns `aimed_away`, no error; no `not enough USB bandwidth` over 12 hours;
+  the driver took 4.2 % of a core for the two guns aimed away;
+* [x] on the stock kernel of Linux 261203 (`6.18.38-MiSTer`, no
+  `/dev/video*`, no `uvcvideo`): the same camera lines without the
+  detach ones, both cameras streaming, no bandwidth error, 6.1 % of a core
+  for the two guns aimed away;
+* [x] on both kernels, CONTROLLER SETTINGS shows SINDEN GUN SETTINGS and
+  NAVIGATE THE MENUS WITH A LIGHT GUN, and SINDEN GUN SETTINGS reads the
+  running driver's configuration.
+
 Still to check, with a gun in hand:
 
+* [ ] aiming, the trigger in the menus and a light gun game on driver
+  0.4.1, on the stock kernel (one gun, then two at once);
 * [ ] calibration, recoil (the RECOIL row);
 * [ ] the other Sinden cores' maps' button codes (trigger `0x120`, d-pad
   `0x126` to `0x129`) core by core ([MiSTer notes](mister.md));
-* [ ] the program installed by START UPDATE from sinden-ui's release;
 * [ ] the integrator's scenarios below not covered above (the cold boot
   waiting for the clock).
 

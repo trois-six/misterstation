@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-19
+
+* **Update**: [Sinden notes](porting/sinden.md), "What needs the board": driver 0.4.1 installed by START UPDATE and checked on the DE10-Nano with two guns on the custom and the stock kernel (the usbfs camera lines, `uvcvideo` detached and attached again where it exists, no bandwidth error, the costs, the menus). [Updater notes](porting/mister-system-update.md), "To validate on a DE10-Nano": the Linux update 260912 to 261203 and the Sinden driver's step done on the owner's card.
+
 ## 2026-12-18
 
 * **Update**: [Updater notes](porting/mister-system-update.md), "Linux image update": the boot disk check takes `/media/fat`'s source `/dev/root` (the kernel's name of its `root=` device) as the first partition when the device numbers match; found on the board, where LINUX UPDATE was refused on every MiSTer.
