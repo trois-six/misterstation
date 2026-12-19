@@ -1882,19 +1882,24 @@ mod tests {
         *f.box_styles.lock().unwrap() = ua_store::artwork_styles(store.path()).unwrap();
         let (_gui, list) = open_optional(&env, &f);
         select(&env, &list, "GAME ARTWORK DATABASES");
-        for (system, style) in [("GBA", "box3d"), ("SNES", "mixrbv2")] {
-            let art = wait_for_menu("GAME ARTWORK DATABASES");
+        let art = wait_for_menu("GAME ARTWORK DATABASES");
+        // its own style, else its default one
+        for (system, style) in [("GBA", "3D BOXES"), ("SNES", "BOX + SCREENSHOT")] {
             select(&env, &art, system);
-            wait_for_menu("STYLE");
-            // A on the row the cursor starts on
-            env.press(crate::app::guis::gui_settings::test_util::KEY_A);
-            window::flush_deferred();
-            press_button("YES");
-            let n = f.calls.lock().unwrap().len();
-            pump_until(|| f.calls.lock().unwrap().len() == n + 1);
-            let call = f.calls.lock().unwrap()[n].clone();
-            assert!(call.ends_with(&format!("_{style}.json.zip")), "{call}");
+            let picker = wait_for_menu("STYLE");
+            assert_eq!(cursor_label(&picker), style, "{system}");
+            back(&env);
+            wait_for_menu("GAME ARTWORK DATABASES");
         }
+        // A on the row the cursor starts on adds that style
+        select(&env, &art, "SNES");
+        wait_for_menu("STYLE");
+        env.press(crate::app::guis::gui_settings::test_util::KEY_A);
+        window::flush_deferred();
+        press_button("YES");
+        pump_until(|| f.calls.lock().unwrap().len() == 1);
+        let call = f.calls.lock().unwrap()[0].clone();
+        assert!(call.ends_with("/snes_mixrbv2.json.zip"), "{call}");
         reset();
     }
 
