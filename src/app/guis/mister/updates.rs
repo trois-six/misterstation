@@ -1693,12 +1693,9 @@ mod tests {
                 "JTCORES FOR MISTER"
             ]
         );
-        // the list's rows, Update_All's databases, MiSTerStation's two
+        // the list's rows, Update_All's databases, MiSTerStation's one
         assert_eq!(rows.len(), 5 + builtin.dbs.len() + OWN.len());
-        assert_eq!(
-            rows.last().unwrap(),
-            "SINDEN LIGHTGUN CAMERA DRIVER (MISTERSTATION)"
-        );
+        assert_eq!(rows.last().unwrap(), "MISTERSTATION SINDEN CORES");
         assert_eq!(
             row(&list, "LIST IN USE"),
             [

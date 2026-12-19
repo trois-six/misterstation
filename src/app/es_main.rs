@@ -2491,10 +2491,6 @@ pub fn run(argv: &[String]) -> i32 {
     // changes come with the game drives' uevents)
     #[cfg(feature = "mister-system")]
     crate::app::guis::mister::physical_discs::start();
-    // MiSTer: the kernel modules of a Sinden lightgun's camera, loaded
-    // while one is plugged (USB uevents watched by the main loop's wait)
-    #[cfg(feature = "mister-system")]
-    crate::app::mister::system::kernel_modules::start();
     // RetroAchievements: hashes new games only when INDEX NEW GAMES AT
     // STARTUP is on
     crate::app::retro_achievements::index_at_startup();
@@ -2510,8 +2506,6 @@ pub fn run(argv: &[String]) -> i32 {
     crate::app::guis::mister::game_drives::stop();
     #[cfg(feature = "mister-system")]
     crate::app::guis::mister::physical_discs::stop();
-    #[cfg(feature = "mister-system")]
-    crate::app::mister::system::kernel_modules::stop();
     // a Sinden's job waiting for the clock stops
     #[cfg(feature = "mister-system")]
     crate::app::mister::system::sinden_provision::cancel();

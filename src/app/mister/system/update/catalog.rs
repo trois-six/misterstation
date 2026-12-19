@@ -19,17 +19,14 @@
 //! Update_All, or gone from a list in use before), still shown when
 //! `downloader.ini` lists them so that they can be removed.
 //!
-//! Two entries are MiSTerStation's, not Update_All's ([`OWN`]): the Sinden
+//! One entry is MiSTerStation's, not Update_All's ([`OWN`]): the Sinden
 //! cores database ([`SINDEN_CORES_DB_ID`],
 //! `trois-six/misterstation-sinden-cores`): the official cores rebuilt
 //! with the white border a Sinden light gun needs, installed to
 //! `_LightGun/<Core>-Sinden_<date>.rbf` and updated with the other
 //! databases. It is offered once when a Sinden is first plugged in
 //! (`guis::mister::sinden_cores`), and light gun games use its cores when
-//! a Sinden is plugged in (`mister::light_gun`). And the kernel modules of
-//! a Sinden's camera ([`KERNEL_MODULES_SECTION`],
-//! `trois-six/misterstation-kernel-modules`), offered the first time a
-//! Sinden's camera is seen (`system::kernel_modules`).
+//! a Sinden is plugged in (`mister::light_gun`).
 //!
 //! Cost: nothing until the menu opens; opening reads the cache file (a
 //! few KB) or parses the built-in text, on the background worker.
@@ -629,10 +626,6 @@ pub const SINDEN_CORES_DB_ID: &str = "misterstation_sinden_cores";
 pub const SINDEN_CORES_DB_URL: &str =
     "https://raw.githubusercontent.com/trois-six/misterstation-sinden-cores/db/db.json.zip";
 
-/// The section of the Sinden camera's kernel modules database
-/// (MiSTerStation's).
-pub const KERNEL_MODULES_SECTION: &str = "misterstation_kernel_modules";
-
 /// The group of MiSTerStation's own databases.
 pub const OWN_GROUP: &str = "MiSTerStation";
 
@@ -649,27 +642,7 @@ pub const SINDEN_CORES: CatalogDb = CatalogDb {
 };
 
 /// MiSTerStation's databases, shown after Update_All's.
-pub static OWN: &[CatalogDb] = &[
-    SINDEN_CORES,
-    CatalogDb {
-        section: Cow::Borrowed(KERNEL_MODULES_SECTION),
-        db_url: Cow::Borrowed(
-            "https://raw.githubusercontent.com/trois-six/misterstation-kernel-modules/db/db.json.zip",
-        ),
-        title: Cow::Borrowed("Sinden Lightgun Camera Driver (MiSTerStation)"),
-        description: Cow::Borrowed("Linux kernel modules for Sinden"),
-        requires: Cow::Borrowed(
-            "For Sinden lightguns: the camera driver of each MiSTer Linux kernel, loaded while a gun is plugged.",
-        ),
-        group: Cow::Borrowed(OWN_GROUP),
-    },
-];
-
-/// MiSTerStation's entry of `section` (exact name).
-#[must_use]
-pub fn find(section: &str) -> Option<&'static CatalogDb> {
-    OWN.iter().find(|d| d.section == section)
-}
+pub static OWN: &[CatalogDb] = &[SINDEN_CORES];
 
 /// Update_All's RetroAchievements cores database (`MiSTer_RA`, the
 /// `_RA_Cores` cores and their launchers).
@@ -750,17 +723,17 @@ mod tests {
     }
 
     #[test]
-    fn the_sinden_databases_are_listed() {
+    fn the_sinden_cores_database_is_listed() {
+        let find = |section: &str| OWN.iter().find(|d| d.section == section);
         let cores = find(SINDEN_CORES_DB_ID).unwrap();
         assert_eq!(*cores, SINDEN_CORES);
         assert!(cores.db_url.contains("/misterstation-sinden-cores/db/"));
         assert!(!cores.requires.is_empty());
-        let modules = find(KERNEL_MODULES_SECTION).unwrap();
-        assert_eq!(
-            modules.db_url,
-            "https://raw.githubusercontent.com/trois-six/misterstation-kernel-modules/db/db.json.zip"
-        );
-        assert!(find("MiSTerStation_Kernel_Modules").is_none());
+        // the Sinden camera's kernel modules are gone (driver 0.4.0
+        // captures the camera over usbfs): a section left in a user's
+        // `downloader.ini` is one of the user's own
+        assert_eq!(OWN.len(), 1);
+        assert!(find("misterstation_kernel_modules").is_none());
         let c = Catalog::builtin();
         assert_eq!(c.entry("MISTERSTATION_SINDEN_CORES"), Some(&SINDEN_CORES));
     }

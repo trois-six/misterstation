@@ -512,16 +512,6 @@ pub fn validate_path(db_id: &str, path: &str) -> Result<Vec<String>, DbError> {
     ];
     const DISTRIBUTION_ONLY: [&str; 3] = ["mister", "menu.rbf", "scripts/update.sh"];
     const INVALID_ROOTS: [&str; 4] = ["linux", "screenshots", "savestates", "downloader"];
-    // Not in Downloader (before its exceptions, which any database may
-    // write): MiSTerStation installs the kernel modules database
-    // with no prompt when a Sinden is plugged (`kernel_modules`,
-    // `sinden_provision`); confined to its own folder, a database changed
-    // by whoever can push to its repository cannot replace a program run
-    // as root (MiSTerStation, the Sinden driver, a script) (security
-    // review, SEC3-2; the manifests stay unsigned by the owner's decision).
-    if db_id == super::catalog::KERNEL_MODULES_SECTION && parts[0] != KERNEL_MODULES_ROOT {
-        return Err(e("Path should be in linux_modules/."));
-    }
     let distribution = db_id == super::config::DISTRIBUTION_MISTER_DB_ID;
     if EXCEPTIONAL.contains(&lower.as_str())
         || (distribution && DISTRIBUTION_EXCEPTIONAL.contains(&lower.as_str()))
@@ -542,9 +532,6 @@ pub fn validate_path(db_id: &str, path: &str) -> Result<Vec<String>, DbError> {
     }
     Ok(parts)
 }
-
-/// The one folder the kernel modules database may install files in.
-const KERNEL_MODULES_ROOT: &str = "linux_modules";
 
 /// `http`/`https` to a named or public host (not `localhost`, not a
 /// private or loopback address), no CR/LF.
@@ -771,16 +758,6 @@ mod tests {
         assert!(validate_path("distribution_mister", "MiSTer").is_ok());
         assert!(validate_path("distribution_mister", "linux/glow").is_ok());
         assert!(validate_path("x", "linux/glow").is_err());
-        // the kernel modules database: its own folder only
-        let modules = super::super::catalog::KERNEL_MODULES_SECTION;
-        assert!(validate_path(modules, "linux_modules/6.18.38-MiSTer/0123/mc.ko").is_ok());
-        assert!(validate_path(modules, "Linux_Modules/x/manifest.json.minisig").is_ok());
-        assert!(validate_path(modules, "misterstation/sinden-driver").is_err());
-        assert!(validate_path(modules, "Scripts/x.sh").is_err());
-        assert!(validate_path(modules, "yc.txt").is_err());
-        assert!(validate_path(modules, "linux/gamecontrollerdb/gamecontrollerdb.txt").is_err());
-        assert!(validate_path(modules, "linux_modules").is_ok());
-        assert!(validate_path(modules, "linux_modules_x/a").is_err());
         assert!(validate_path("x", "misterstation/sinden-driver").is_ok());
         assert!(validate_path("x", "linux/gamecontrollerdb/gamecontrollerdb.txt").is_ok());
         assert!(validate_path("x", "MiSTer.ini").is_err());

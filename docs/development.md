@@ -59,10 +59,9 @@ the Sinden support.
   "The Sinden driver"); `MISTERSTATION_SINDEN_DRIVER_LOCK` and
   `MISTERSTATION_SINDEN_DRIVER_RELEASES` point the updater at a local
   copy (a path or a `file://` URL), e.g. a release not published yet on
-  the public `trois-six/sinden-ui`. The camera's kernel modules, fetched
-  when a Sinden is plugged and none are installed, come from the
-  catalog's database URL, or from `MISTERSTATION_KERNEL_MODULES_DB` (a
-  local copy; [kernel modules notes](porting/mister-kernel-modules.md)).
+  the public `trois-six/sinden-ui`. The driver needs no kernel module:
+  since its 0.4.0 it captures the gun's camera over usbfs, on any kernel
+  ([Sinden notes](porting/sinden.md), "No camera modules any more").
 * The tests use a fake driver (`core::sinden::fake`: the test binary run
   again, speaking the control API), so no driver is needed to test.
 

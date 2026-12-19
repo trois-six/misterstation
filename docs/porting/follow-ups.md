@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T14:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -70,7 +70,7 @@ existing items under "Other follow-ups".
 | Y7: no plane mode on MiSTer (only on a Batocera installation, through `batocera-planemode`) | ENABLE / DISABLE PLANE MODE through rfkill (`/dev/rfkill`, block all), with the network indicator's plane icon |
 | Y12: the automatic check reports MiSTerStation's release (GitHub's latest), but nothing installs MiSTerStation from the UI: the user copies the release tarball by hand; and the repository is private, so the check fails (silently) until it is public | a MiSTerStation database (or the release tarball as a Downloader archive) that START UPDATE installs; the owner's decision on the repository's visibility |
 | Y12: the automatic check is tested with fakes only (schedule, offline retry, notice) | on the DE10-Nano and a Pi: the board steps of the [updater notes](mister-system-update.md) "To validate on a DE10-Nano" |
-| Y15: START LOCAL MEDIA UPDATE is ported (2026-11-29) but only tested against fake systems and the fixture databases; a release whose `resources/` dropped files leaves the old ones (as `install.sh`); the plug-time fetch of the Sinden camera's kernel modules still needs the network (offline, they come from a local update once `downloader.ini` lists their database) | run the board steps of the [updater notes](mister-system-update.md#to-validate-on-a-de10-nano) (network unplugged, clock at 1970) and record the timings; consider reading the kernel modules from an offline update folder at plug time |
+| Y15: START LOCAL MEDIA UPDATE is ported (2026-11-29) but only tested against fake systems and the fixture databases; a release whose `resources/` dropped files leaves the old ones (as `install.sh`) | run the board steps of the [updater notes](mister-system-update.md#to-validate-on-a-de10-nano) (network unplugged, clock at 1970) and record the timings |
 | Y17: BACKUP USER DATA exists only on a Batocera installation (`batocera-sync`) | BACKUP USER DATA in MiSTer STORAGE: `~/.emulationstation`, saves, save states and the INI files copied to a chosen drive or share, with a progress card |
 | Y31: no support file on MiSTer (only `batocera-support` on a Batocera installation) | CREATE A SUPPORT FILE: an archive of the log, `es_settings.cfg`, `MiSTer.ini`, `downloader.ini` and `dmesg` written to the SD card |
 | Y34, Y35: MISSING BIOS CHECK and the check at launch run only on a Batocera installation (`batocera-systems`); MiSTer has no BIOS table | a MiSTer BIOS table (`boot.rom` and the other per-core files) feeding MISSING BIOS CHECK and the launch check under `CheckBiosesAtLaunch` |

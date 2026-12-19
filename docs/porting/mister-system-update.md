@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T10:05:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -355,7 +355,7 @@ OPTIONAL DATABASES entry at the top of its DATABASES group
 * Update_All's databases, in Update_All's groups and order (the sections
   of its main menu: OTHER CORES, TOOLS & SCRIPTS, EXTRA CONTENT), each
   with what it adds and INSTALLED or NOT INSTALLED; then MISTERSTATION
-  (the Sinden cores and the Sinden camera's kernel modules); then OTHER
+  (the Sinden cores); then OTHER
   DATABASES, the databases of `downloader.ini` itself that the list does
   not offer and that are not Update_All's: NO LONGER IN UPDATE_ALL'S LIST
   (with REPLACED BY and the new title for a renamed one) or ADDED BY YOU.
@@ -400,24 +400,29 @@ which offers to uninstall them with an advisory[^ua-screen] (here: a
 former database, kept visible when installed); the descriptions are
 Update_All's current ones.
 
-Two entries are MiSTerStation's own, not Update_All's (`catalog::OWN`,
+One entry is MiSTerStation's own, not Update_All's (`catalog::OWN`,
 static), in the MISTERSTATION group after Update_All's: its Sinden cores
-database[^sinden-cores] ([below](#the-sinden-cores-database)) and the
-kernel modules of a Sinden's camera.
+database[^sinden-cores] ([below](#the-sinden-cores-database)).
 
 | Section (as written) | `db_url` | Adds |
 |---|---|---|
 | `misterstation_sinden_cores` | `https://raw.githubusercontent.com/trois-six/misterstation-sinden-cores/db/db.json.zip` | Official cores with a Sinden border (`_LightGun/`) |
-| `misterstation_kernel_modules` | `https://raw.githubusercontent.com/trois-six/misterstation-kernel-modules/db/db.json.zip` | The V4L2/UVC kernel modules of a Sinden's camera (`linux_modules/`) |
 
-Besides the list, each is offered once the first time a Sinden is seen,
-when `downloader.ini` does not list it: the cores when the gun manager
-first finds the gun ([below](#the-sinden-cores-database),
-`SindenCoresOffered`), the kernel modules when the camera is first seen
-and the kernel has no UVC driver of its own
-(`MiSTerStationSindenDatabasesOffered`, see the
-[kernel modules notes](mister-kernel-modules.md)); no database is
-offered twice.
+Besides the list, it is offered once, when the gun manager first finds a
+Sinden and `downloader.ini` does not list it
+([below](#the-sinden-cores-database), `SindenCoresOffered`).
+
+Until 2026-12-18 a second entry offered the V4L2/UVC kernel modules of a
+Sinden's camera for the stock kernel (`misterstation_kernel_modules`,
+installed under `linux_modules/`, offered when the camera was first seen,
+fetched on a plug, and the only database confined to one folder). Driver
+0.4.0 captures the camera over usbfs and needs no module: the owner's
+decision of 2026-12-18 removed the entry, its offer and its plug-time
+fetch, with no migration ([Sinden notes](sinden.md), "No camera modules
+any more"). A `[misterstation_kernel_modules]` section left in a
+`downloader.ini` is shown under OTHER DATABASES as the user's own and can
+be removed there; its files are left on the card, as for any removed
+database.
 
 `jtcores` is written without a filter (Update_All's default without beta
 cores: the database's own default filter applies), the Coin-Op Collection
@@ -739,8 +744,8 @@ The owner's decisions: these cores are installed and updated by the same
 system as the other cores (this updater, Downloader, Update_All), through
 `downloader.ini` like every optional database; a gun being plugged in
 never downloads the cores or updates anything (the Sinden driver's
-program and the camera's kernel modules alone are fetched when missing,
-the owner's decision of 2026-11-27: [Sinden notes](sinden.md)); at
+program alone is fetched when missing, the owner's decision of
+2026-11-27: [Sinden notes](sinden.md)); at
 plug-in MiSTerStation otherwise only uses what is installed.
 
 * **Offer** (`src/app/guis/mister/sinden_cores.rs`): in MiSTer mode, the
@@ -819,16 +824,12 @@ branch[^sinden-releasing].
   the 15 s connect timeout, and the Sinden stays disabled (one warning, no popup, no
   retry, no timer; a replug or the next start tries again). Success logs
   `Sinden: ready (...)`, shows one toast (SINDEN
-  LIGHTGUN: DRIVER INSTALLED, as the kernel modules' loader shows
-  one), starts the driver and makes the Sinden active without a
-  restart. It handles only `/media/fat/misterstation/sinden-driver`: a
+  LIGHTGUN: DRIVER INSTALLED), starts the driver and makes the Sinden
+  active without a restart. It handles only `/media/fat/misterstation/sinden-driver`: a
   program chosen with `MISTERSTATION_SINDEN_DRIVER` or `SindenDriverPath`
   is never written. The cores' database is not downloaded on a plug: its
-  offer only writes `downloader.ini`. The camera's kernel modules are,
-  in the same job, after the driver (`update::run_database`: the
-  updater's run over the modules database alone, whether or not
-  `downloader.ini` lists it; [kernel modules notes](mister-kernel-modules.md),
-  "The modules fetched on a plug").
+  offer only writes `downloader.ini`. Nothing else is needed: driver
+  0.4.0 and later capture the camera over usbfs, on any kernel.
 * **Cost**: with a Sinden seen, one small HTTPS read (`driver.lock`)
   and one `--version` run per update; a download of about 1 MB when a
   release is new. On a plug with the program missing: the same, once, on
@@ -947,12 +948,7 @@ run, the source aside:
    the update screen keeps the folder with the release
    (`UpdatesBackend::linux_start(release, local, done)`).
 
-A cancel stops after the current read, as online. The kernel modules
-database (the Sinden camera's) runs when `downloader.ini` lists it, like
-any database: the plug-time fetch of the [kernel modules
-notes](mister-kernel-modules.md) still needs the network, so an
-air-gapped Sinden user adds it in OPTIONAL DATABASES and runs a local
-update.
+A cancel stops after the current read, as online.
 
 ## A MiSTerStation release
 
@@ -1183,7 +1179,13 @@ Linux updater and the release's `updateboot`[^release], with guards:
    `<disk>p1`, `<disk>` and the u-boot partition (`p3` when it exists,
    old layout, else `p2`) block devices, the MBR signed and that
    partition's type `0xA2`. After the download the real unpacked size is
-   checked again, and with `uboot.img` known, the partition's size.
+   checked again, and with `uboot.img` known, the partition's size. The
+   kernel mounts `/media/fat` itself (`root=/dev/mmcblk0p1`, the root file
+   system being the loop-mounted `linux.img`), so `/proc/mounts` names its
+   source `/dev/root`: a source of another name counts as `<disk>p1` when
+   the mount's device number (`st_dev`) is that partition's (`st_rdev`).
+   Found on the board on 2026-12-18: comparing the name alone refused
+   LINUX UPDATE on every MiSTer (BOOT DISK: NOT MET, `found /dev/root`).
 3. Download to `/media/fat/linux.7z` (MD5, size); one pass of the 7z
    reader verifies every member's CRC and unpacks `files/linux/*` to
    `/media/fat/linux.update` (Downloader runs `7za t` then `7za x`; the
@@ -1581,6 +1583,18 @@ MISTER_LINUX_RELEASE_EXTRACTED=/path/extracted/files/linux \
 * The Linux update on a sacrificial card, both partition layouts: peak
   memory with Main idle on the menu core, the loop mount of the new image,
   the u-boot read-back through `BLKFLSBUF`, the boot after the restart.
+  Done once on the owner's card (new layout, 2026-12-19, with a backup of
+  the card's files, the u-boot partition and its first MiB): 260912 to
+  261203 from START UPDATE's offer, BOOT DISK met once `/dev/root` was
+  understood (above), `zImage_dtb.prev` and `linux.img.prev` kept, the
+  u-boot partition equal to the release's `uboot.img`, the saved
+  environment cleared, and the board booted the new kernel after RESTART.
+  Peak memory and the old layout are still to measure.
+* Done on 2026-12-18 (the owner's card): the Sinden driver's step above
+  (0.2.3 replaced with 0.4.1, then up to date, the running driver
+  restarted); the update itself (Distribution and the Sinden cores: 410
+  files added, 151 updated, 67 removed, among them ten Distribution
+  files of `games/` it no longer lists, as Downloader removes them).
 
 [^study]: Native MiSTer Linux system integration
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration

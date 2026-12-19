@@ -79,9 +79,9 @@ every change is designed and tested for that case:
   except, by the owner's decisions: the automatic update **check** (on
   by default, can be turned off; it only checks and notifies, never
   downloads, and is silent and non-blocking without a network) and the
-  Sinden driver and camera modules fetched when a Sinden is plugged;
-* everything a feature can fetch (cores, databases, kernel modules, the
-  Sinden driver, themes...) also has an offline path: shipped in the
+  Sinden driver fetched when a Sinden is plugged;
+* everything a feature can fetch (cores, databases, the Sinden driver,
+  themes...) also has an offline path: shipped in the
   release, or installed from files the user copies to the SD card or a
   USB drive (a local folder or `file://` source wherever a URL is used);
 * without the network, a network feature fails fast with a clear
