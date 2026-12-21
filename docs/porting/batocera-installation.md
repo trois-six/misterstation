@@ -330,7 +330,7 @@ the MiSTer menus, unchanged.
 |---|---|
 | RETROACHIEVEMENTS | as elsewhere (shown with an account and the menu item on) |
 | GAME SETTINGS | TOOLS (UPDATE GAMELISTS, RETROACHIEVEMENTS when not a main entry), ACCOUNTS (RETROACHIEVEMENT SETTINGS, NETPLAY SETTINGS with a system supporting netplay and `7zr`), BIOS SETTINGS with `batocera-systems` (MISSING BIOS CHECK, CHECK BIOS FILES BEFORE RUNNING A GAME), SAVESTATES (`global.autosave`, `global.incrementalsavestates`, `global.savestates`), DEFAULT GLOBAL SETTINGS (aspect ratio, video mode from `batocera-resolution listModes`, smoothing, rewind, integer scaling, SHADER SET, VIDEO FILTER, DECORATIONS, LATENCY REDUCTION, AI GAME TRANSLATION, each hidden when `es_features.cfg` declares the global option, then the catalog's global options and AUTOCONFIGURE CONTROLLERS), SYSTEM SETTINGS (PER SYSTEM ADVANCED CONFIGURATION) |
-| CONTROLLER & BLUETOOTH SETTINGS | the controller menu with Batocera's title and mapping text (south confirms), BLUETOOTH (ENABLE BLUETOOTH: `controllers.bluetooth.enabled`, `batocera-bluetooth enable/disable` at once, the menu reopened; with Bluetooth on: PAIR BLUETOOTH PADS AUTOMATICALLY, PAIR A BLUETOOTH DEVICE MANUALLY, BLUETOOTH DEVICE LIST), BEHAVIOR (JOYSTICKS HOTKEYS, RESTRICT JOYSTICKS HOTKEYS TO EXIT: `global.exithotkeyonly`, GLOBAL HOTKEYS, KEYBOARDTOPADS); see "Bluetooth, Wi-Fi networks, hotkeys and keyboard-to-pads" |
+| CONTROLLER & BLUETOOTH SETTINGS | the controller menu with Batocera's title and mapping text (south confirms), BLUETOOTH (ENABLE BLUETOOTH: `controllers.bluetooth.enabled`, `batocera-bluetooth enable/disable` at once, the menu reopened; with Bluetooth on: PAIR BLUETOOTH PADS AUTOMATICALLY, PAIR A BLUETOOTH DEVICE MANUALLY, BLUETOOTH DEVICE LIST), BEHAVIOR (JOYSTICKS HOTKEYS, RESTRICT JOYSTICKS HOTKEYS TO EXIT: `global.exithotkeyonly`, GLOBAL HOTKEYS, KEYBOARDTOPADS, TRACKBALLS AND SPINNERS); see "Bluetooth, Wi-Fi networks, hotkeys and keyboard-to-pads" |
 | USER INTERFACE SETTINGS | APPEARANCE (THEME SET sorted without case, THEME CONFIGURATION or GAMELIST VIEW STYLE), DISPLAY OPTIONS (screensaver, list and launch transitions, media while scrolling, clock, help, battery), GAMELIST OPTIONS, ICONS; the views reloaded and the main menu rebuilt as Batocera does |
 | GAME COLLECTION SETTINGS | Batocera 43.1's: COLLECTIONS TO DISPLAY, CREATE CUSTOM COLLECTION, OPTIONS (with START ON SYSTEM and START ON GAMELIST), see the [collections notes](app-collections.md), "Batocera 43.1's menu"[^app-collections] |
 | SOUND SETTINGS | VOLUME (system volume, music volume, volume overlay), MUSIC, SOUNDS (navigation sounds, video preview audio) |
@@ -966,7 +966,7 @@ Bluetooth and Wi-Fi screens).
     reloaded); REMOVE ALL runs `batocera-config forgetBT`; a line of an
     older script (`<mac> <name>`) removes that device after a question.
 * **BEHAVIOR**: JOYSTICKS HOTKEYS, RESTRICT JOYSTICKS HOTKEYS TO EXIT,
-  GLOBAL HOTKEYS, KEYBOARDTOPADS.
+  GLOBAL HOTKEYS, KEYBOARDTOPADS, TRACKBALLS AND SPINNERS.
   * JOYSTICKS HOTKEYS: a row per HOTKEY + button of
     `batocera-joysticks-hotkeys` (player 1's actions of
     `/userdata/system/configs/hotkeys.keys`, else Batocera's), choices
@@ -997,6 +997,16 @@ Bluetooth and Wi-Fi screens).
     name, saves (`keyboardToPads --set`, pad by pad: the pads after the
     first unnamed or empty one removed with `--device-keep`) and asks to
     plug the encoder again.
+  * TRACKBALLS AND SPINNERS (upstream aa9c7d8b[^upstream]): DECLARE A NEW
+    TRACKBALL and DECLARE A NEW SPINNER (8 s to move the device behind
+    the busy popup, `batocera-trackballs-spinners --detect-trackball` /
+    `--detect-spinner --save-detection`, then the list read again), then
+    the devices `batocera-trackballs-spinners --list --xml` knows, a
+    TRACKBALLS and a SPINNERS group; a device the user declared is
+    `<name> - USER DEFINED` and offers its removal (DO YOU WANT TO REMOVE
+    THIS TRACKBALL / SPINNER, `--unregister <key>`, the list read again).
+    Batocera bug fixed: Batocera rebuilt the menu on the busy popup's
+    worker thread; here on the UI thread when the detection ends.
 * Batocera bugs fixed: user text and device values reach the scripts
   quoted for the shell (addresses, encoder names, keys, configurations);
   closing PAIR A BLUETOOTH DEVICE MANUALLY ran only `stop_live_devices`,
@@ -1129,3 +1139,4 @@ On the cabinet, without formatting anything:
 [^b43-window]: Batocera 43.1 Window.cpp (processStorageRequest)
 [^b43-http]: Batocera 43.1 HttpServerThread.cpp (POST /storage/event)
 [^b-storage-manager]: batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)
+[^upstream]: Batocera upstream review, December 2026

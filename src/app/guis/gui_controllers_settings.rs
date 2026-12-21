@@ -245,8 +245,8 @@ fn add_batocera_bluetooth(s: &mut GuiSettings, id: crate::core::gui_component::C
 }
 
 /// BEHAVIOR on a Batocera installation: JOYSTICKS HOTKEYS, RESTRICT
-/// JOYSTICKS HOTKEYS TO EXIT (`global.exithotkeyonly`), GLOBAL HOTKEYS and
-/// KEYBOARDTOPADS.
+/// JOYSTICKS HOTKEYS TO EXIT (`global.exithotkeyonly`), GLOBAL HOTKEYS,
+/// KEYBOARDTOPADS and TRACKBALLS AND SPINNERS.
 fn add_batocera_behavior(s: &mut GuiSettings) {
     use crate::core::components::switch_component::SwitchComponent;
     use crate::core::system_conf;
@@ -281,6 +281,14 @@ fn add_batocera_behavior(s: &mut GuiSettings) {
         tr("KEYBOARDTOPADS"),
         true,
         Some(Rc::new(batocera::open_keyboardtopads)),
+        false,
+        false,
+    );
+    // upstream aa9c7d8b
+    s.add_entry(
+        tr("TRACKBALLS AND SPINNERS"),
+        true,
+        Some(Rc::new(batocera::open_trackball_spinners)),
         false,
         false,
     );
