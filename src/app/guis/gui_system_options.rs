@@ -982,15 +982,16 @@ fn batocera_system_list(kind: Preset) -> Option<BatoceraList> {
     }
 }
 
-/// The name of the system on screen (`ViewController::get()->getState().
-/// getSystem()`), none before the views exist.
+/// The name of the system on screen (`ViewController::get()->
+/// getSelectedSystem()`: the carousel's system on the system view, upstream
+/// d82d8b98; the state's system was the one last entered), none before the
+/// views exist.
 pub(crate) fn current_system_name() -> Option<String> {
     if !crate::app::views::view_controller::is_initialized() {
         return None;
     }
     crate::app::views::view_controller::get()
-        .get_state()
-        .system()
+        .get_selected_system()
         .map(|s| s.get_name().to_owned())
 }
 
@@ -1018,9 +1019,24 @@ pub(crate) fn decoration_row_template(
         let padding = (sh * 0.01) as i32 as f32;
         let theme = menu_theme();
 
-        // spacer between icon and text
+        let image_url = sets
+            .iter()
+            .rev()
+            .find(|set| set.name == *data)
+            .map(|set| set.image_url.as_str())
+            .unwrap_or("");
+
+        // spacer between icon and text: as tall as a preview only when
+        // there is one (upstream d82d8b98)
         let mut spacer = BasicComponent::default();
-        spacer.set_size(padding, 0.0);
+        spacer.set_size(
+            padding,
+            if image_url.is_empty() {
+                0.0
+            } else {
+                max_size.y
+            },
+        );
         row.add_element(gui_component::make(spacer), false, true);
 
         let label = if data.is_empty() {
@@ -1033,12 +1049,6 @@ pub(crate) fn decoration_row_template(
         row.add_element(menu_text(&label, Alignment::Left), true, true);
 
         // image
-        let image_url = sets
-            .iter()
-            .rev()
-            .find(|set| set.name == *data)
-            .map(|set| set.image_url.as_str())
-            .unwrap_or("");
         if !image_url.is_empty() {
             let mut icon = ImageComponent::new_ex(true, false);
             icon.set_max_size_v(max_size);

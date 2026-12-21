@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:39:40Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -54,6 +54,7 @@ sources:
   - { id: b43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (processStorageRequest)" }
   - { id: b43-http, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/services/HttpServerThread.cpp, title: "Batocera 43.1 HttpServerThread.cpp (POST /storage/event)" }
   - { id: b-storage-manager, resource: https://github.com/batocera-linux/batocera.linux, title: "batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Running in place of Batocera's ES on a Batocera installation
@@ -461,12 +462,16 @@ only.
   folders (none on Batocera unless `emulationstation.ini` names them);
   decoration sets the folders of the user's then Batocera's decorations,
   each with its preview (a `default*` set's `systems/<system>.png`, else
-  its `default.png`), for the system on screen (none without one).
+  its `default.png`), for the system on screen (none without one): the
+  carousel's system on the system view, the game list's elsewhere
+  (`getSelectedSystem`, upstream d82d8b98[^upstream]; the state's system
+  was the one last entered).
 * Batocera 43.1's catalog declares `shaderset` (GAME RENDERING &
   SHADERS) and `bezel` (DECORATIONS): its options then list these sets
   (AUTO, NONE, the sets in capitals; the decoration sets with their
   preview in the choice popup, Batocera's row template, tinted with the
-  menu's text color as Batocera does). Elsewhere these options keep the
+  menu's text color as Batocera does; the spacer before the name is as
+  tall as a preview only on a row that has one, upstream d82d8b98). Elsewhere these options keep the
   catalog's choices.
 * Without the catalog's options, GAME SETTINGS shows Batocera's own
   rows: SHADER SET (`global.shaderset`), VIDEO FILTER
