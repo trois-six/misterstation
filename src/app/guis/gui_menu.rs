@@ -3480,9 +3480,11 @@ pub(crate) mod tests {
                 .any(|l| l == "SYSTEM SETTINGS")
         );
         open_system_settings();
+        // upstream 7f5010e5: the brightness box's switch after the slider
+        let labels = top_settings_labels();
         assert_eq!(
-            top_settings_labels().last().map(String::as_str),
-            Some("BRIGHTNESS")
+            labels[labels.len() - 2..],
+            ["BRIGHTNESS", "SHOW OVERLAY WHEN BRIGHTNESS CHANGES"]
         );
         // a MiSTer: its own system settings only
         crate::app::mister::framebuffer::set_test_is_mister(Some(true));

@@ -4,7 +4,7 @@ title: Batocera window overlays, frame-rate box, frame limit and message box ico
 description: How MiSTerStation adds Batocera's on-screen clock, controller activity bar, network and battery indicator, volume box, frame-rate details, FPS limit and message box icons, event-driven and free when unused, with their costs on the DE10-Nano and the differences from Batocera.
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:39:09Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -20,6 +20,7 @@ sources:
   - { id: bato-settings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Settings.cpp, title: "Batocera Settings.cpp" }
   - { id: es-window, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Window.cpp, title: "Window.cpp" }
   - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: "GuiMsgBox.cpp" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera window overlays, frame-rate box, frame limit and message box icons
@@ -63,6 +64,7 @@ Batocera's defaults[^bato-settings], already in the added-settings table:
 | `ShowNetworkIndicator` | true | network icon while connected |
 | `ShowBattery` | `text` | battery icon and percentage (only with a battery) |
 | `VolumePopup` | true | volume box |
+| `BrightnessPopup` | true | brightness box (only with a backlight; upstream 7f5010e5) |
 | `FpsLimit` | 0 | no frame limit |
 | `DrawFramerate` | false (ES) | frame-rate box |
 
@@ -189,8 +191,10 @@ screens.
 ## Volume box (P5)
 
 * A menu-styled box at `(0.02 w, 0.04 h)`: a vertical bar (the text color
-  at half opacity) filled to the volume (the small text color), the
-  percentage or `X` when muted below it. Shown 2.65 s, then fading and
+  at half opacity) filled to the volume (the small text color), a speaker
+  icon (Font Awesome `volume-up`, `volume-off` when muted, 1.3 times the
+  text size; upstream 7f5010e5[^upstream], the box taller by its height)
+  and the percentage or `X` when muted below it. Shown 2.65 s, then fading and
   shrinking over 250 ms; the power saver is held (`hold`) only while it
   shows.
 * Lean: `volume_control::set_volume` reads the volume before and after
@@ -212,6 +216,37 @@ screens.
   creates the volume control (the mixer opened, or `Volume.dat` read).
 * The box is built on the first change shown and rebuilt after a theme
   change (Batocera makes a new one there).
+
+## Brightness box (upstream 7f5010e5)
+
+* Batocera's `BrightnessInfoComponent`[^upstream] (with the volume box,
+  its `LevelInfoComponent`; here `volume_info_component::LevelInfoComponent`
+  with `LevelKind::Brightness`): a menu-styled box across the top center
+  (`0.24 w` wide, `0.42 w` on a small screen, at `0.04 h`), a sun icon
+  (Font Awesome `sun-o`) at the left, the percentage at the right and a
+  horizontal bar between them, as thick as the volume bar; shown 2.65 s
+  after the backlight changes, then fading and shrinking towards its top
+  center over 250 ms. `BrightnessPopup` (default on, SHOW OVERLAY WHEN
+  BRIGHTNESS CHANGES after the BRIGHTNESS rows of SYSTEM SETTINGS, when
+  there is a backlight).
+* The backlight is the first of `/sys/class/backlight` (name order) whose
+  `max_brightness` is above 0, looked up once per run
+  (`system_status::first_backlight`); its level is `brightness * 100 /
+  max`, rounded; 0 (a screen turned off) hides the box. The first reading
+  after a window init is not shown.
+* Lean: Batocera reads the backlight every 40 ms on the UI thread; here
+  the kernel's uevent for the backlight device (sent for every brightness
+  set through sysfs, by MiSTerStation's own BRIGHTNESS rows or by
+  `batocera-brightness`, and for the firmware's hotkeys) is watched on
+  the uevent socket (`events::backlight_filter`) in the main loop's wait,
+  only while `BrightnessPopup` is on and there is a backlight: nothing
+  opened, read or drawn otherwise (no backlight on a MiSTer or most
+  desktops). With a backlight and the option on (the default), the idle
+  process holds one more descriptor (that socket) and wakes only when the
+  kernel reports a backlight change. One small sysfs read per reported
+  change. Without the
+  reports (a socket that cannot be opened) the box never shows: no
+  polling.
 
 ## Watched descriptors
 
@@ -389,3 +424,4 @@ descriptors (the route socket, the inotify watch) and nothing per frame.
 [^bato-settings]: Batocera Settings.cpp
 [^es-window]: Window.cpp
 [^es-msgbox]: GuiMsgBox.cpp
+[^upstream]: Batocera upstream review, December 2026

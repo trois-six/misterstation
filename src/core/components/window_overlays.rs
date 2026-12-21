@@ -1,8 +1,9 @@
 //! The overlays Batocera's `Window` draws above the GUIs (P1-P5, M11):
 //! the clock (`mClock`), the controller activity bar
 //! (`mControllerActivity`), the network and battery indicator
-//! (`mBatteryIndicator`), the volume box (`mVolumeInfo`), and the frame
-//! limit of Batocera's main loop.
+//! (`mBatteryIndicator`), the volume box (`mVolumeInfo`), the brightness
+//! box (`mBrightnessInfo`, upstream 7f5010e5), and the frame limit of
+//! Batocera's main loop.
 //!
 //! Not an ES file; re-implemented from Batocera's behavior. The window
 //! calls the hooks below ([`init`], [`on_theme_changed`], [`input`],
@@ -12,7 +13,8 @@
 //!
 //! The settings (`DrawClock`, `ClockMode12`, `ShowControllerActivity`,
 //! `ShowControllerBattery`, `ShowNetworkIndicator`, `ShowBattery`,
-//! `VolumePopup`, `FpsLimit`) are read by [`refresh`], never per frame:
+//! `VolumePopup`, `BrightnessPopup`, `FpsLimit`) are read by [`refresh`],
+//! never per frame:
 //! when the window initializes, when the theme changes, whenever the help
 //! prompts are set (each GUI pushed or closed, so after every menu) and
 //! by the menu rows that change them.
@@ -42,7 +44,11 @@
 //!   Batocera reads them every frame;
 //! * the volume box is shown when the volume control reports a change
 //!   ([`volume_info_component::notify_volume_changed`]), where Batocera
-//!   reads the mixer every 40 ms.
+//!   reads the mixer every 40 ms;
+//! * the brightness box follows the kernel's uevents of the backlight
+//!   device (the uevent socket, open only while `BrightnessPopup` is on
+//!   and there is a backlight), where Batocera reads the backlight every
+//!   40 ms.
 //!
 //! [`volume_info_component::notify_volume_changed`]: super::volume_info_component::notify_volume_changed
 
@@ -58,7 +64,7 @@ use super::fps_overlay;
 use super::system_status::{self, BatteryInfo};
 use super::text_component::TextComponent;
 use super::video_component::get_ticks;
-use super::volume_info_component::{self, VolumeInfoComponent};
+use super::volume_info_component::{self, LevelInfoComponent, VolumeInfoComponent};
 use crate::core::gui_component::GuiComponent;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::input_manager::PlayerDeviceInfo;
@@ -87,6 +93,8 @@ pub struct OverlaySettings {
     pub indicators: IndicatorSettings,
     /// `VolumePopup`.
     pub volume_popup: bool,
+    /// `BrightnessPopup` (upstream 7f5010e5), with a backlight to follow.
+    pub brightness_popup: bool,
     /// `FpsLimit` (0: none).
     pub fps_limit: i32,
     /// Batocera's `fullScreenMenus()`: the clock and the battery indicator
@@ -113,6 +121,7 @@ impl OverlaySettings {
                 battery: ShowBattery::from_setting(&settings::get_string("ShowBattery")),
             },
             volume_popup: settings::get_bool("VolumePopup"),
+            brightness_popup: settings::get_bool("BrightnessPopup") && backlight().is_some(),
             fps_limit: settings::get_int("FpsLimit").max(0),
             full_screen_menus,
             small_screen,
@@ -130,6 +139,7 @@ impl OverlaySettings {
             || self.indicators.controller_activity
             || self.battery_indicator()
             || self.volume_popup
+            || self.brightness_popup
             || self.fps_limit > 0
     }
 }
@@ -148,6 +158,14 @@ struct Overlays {
     /// volume restored at startup is not shown, like Batocera's first
     /// reading).
     volume_armed: bool,
+    /// The brightness box (upstream 7f5010e5), built on its first change.
+    brightness: Option<LevelInfoComponent>,
+    /// `mLevel` of the brightness box: the backlight's level last read
+    /// (`-1`: none yet, or off).
+    brightness_level: i32,
+    /// What reports the backlight's changes, while the brightness box is
+    /// on.
+    brightness_source: StatusSource,
     /// The minute the network and battery were last read, `None` to read
     /// them (the battery too) now.
     status_minute: Option<i64>,
@@ -196,6 +214,8 @@ impl StatusSource {
 enum StatusKind {
     Network,
     Battery,
+    /// The backlight (the brightness box).
+    Backlight,
 }
 
 /// Opens the kernel's change reports for `kind` (`Polled` when they
@@ -217,6 +237,12 @@ fn watch_status(kind: StatusKind) -> StatusSource {
                 events::uevent_filter,
                 on_battery_change,
                 "battery",
+            ),
+            StatusKind::Backlight => (
+                events::uevent_socket,
+                events::backlight_filter,
+                on_backlight_change,
+                "backlight",
             ),
         };
     // (the tests' fake reports)
@@ -279,6 +305,44 @@ fn on_battery_change(failed: bool) {
     });
 }
 
+/// The backlight changed (the callback of its watch, at the start of a
+/// frame): read again, shown when it differs.
+#[cfg(target_os = "linux")]
+fn on_backlight_change(failed: bool) {
+    with(|o| {
+        if failed {
+            // no polling: without reports the box stays hidden
+            o.brightness_source = StatusSource::Polled;
+            return;
+        }
+        follow_brightness(o);
+    });
+}
+
+/// Batocera's `LevelInfoComponent::update` for the backlight, run when the
+/// kernel reports a change (Batocera reads the backlight every 40 ms):
+/// a level that differs from the last one is shown, unless it is the first
+/// reading; a backlight off (`-1`) hides the box.
+fn follow_brightness(o: &mut Overlays) {
+    let level = backlight_level();
+    if level == o.brightness_level {
+        return;
+    }
+    let first = o.brightness_level < 0;
+    o.brightness_level = level;
+    if level < 0 {
+        if let Some(b) = &mut o.brightness {
+            b.hide();
+        }
+        return;
+    }
+    if !first {
+        o.brightness
+            .get_or_insert_with(LevelInfoComponent::brightness)
+            .show(level);
+    }
+}
+
 thread_local! {
     /// Any overlay on (or the volume box showing): the one test the window
     /// pays per hook.
@@ -322,6 +386,14 @@ pub fn init() {
             volume.hide();
         }
         o.volume_armed = false;
+        // Batocera's `mBrightnessInfo->reset()`: the level read again,
+        // not shown
+        if let Some(brightness) = &mut o.brightness {
+            brightness.hide();
+        }
+        if o.brightness_source.is_watched() {
+            o.brightness_level = backlight_level();
+        }
         o.pads_seen = None;
         o.status_minute = None;
         // change reports that could not be opened: tried again
@@ -344,6 +416,7 @@ pub fn on_theme_changed(theme: Option<&Rc<ThemeData>>) {
         o.activity = None;
         o.battery = None;
         o.volume = None;
+        o.brightness = None;
     });
     refresh();
 }
@@ -402,6 +475,14 @@ pub fn refresh() {
 
         if !new.volume_popup {
             o.volume = None;
+        }
+        if !new.brightness_popup {
+            o.brightness = None;
+            o.brightness_source = StatusSource::Off;
+            o.brightness_level = -1;
+        } else if matches!(o.brightness_source, StatusSource::Off) {
+            o.brightness_source = watch_status(StatusKind::Backlight);
+            o.brightness_level = backlight_level();
         }
     });
     ACTIVE.with(|a| a.set(true));
@@ -635,12 +716,47 @@ thread_local! {
     #[allow(clippy::type_complexity)]
     static TEST_PADS: RefCell<Option<(u32, Vec<Option<(PlayerDeviceInfo, i32)>>)>> =
         const { RefCell::new(None) };
+    /// The backlight the tests see (none by default).
+    static TEST_BACKLIGHT: RefCell<Option<(std::path::PathBuf, i32)>> =
+        const { RefCell::new(None) };
 }
 
 /// Sets the network and battery states the tests see.
 #[cfg(test)]
 pub fn set_test_status(connected: bool, battery: BatteryInfo) {
     TEST_STATUS.with(|s| s.set((connected, battery)));
+}
+
+/// The backlight the brightness box follows (upstream 7f5010e5): looked
+/// up once per run (backlights do not come and go while the frontend
+/// runs); in tests, the one [`set_test_backlight`] gave.
+fn backlight() -> Option<(std::path::PathBuf, i32)> {
+    #[cfg(test)]
+    {
+        TEST_BACKLIGHT.with(|b| b.borrow().clone())
+    }
+    #[cfg(not(test))]
+    {
+        thread_local! {
+            static FOUND: std::cell::OnceCell<Option<(std::path::PathBuf, i32)>> =
+                const { std::cell::OnceCell::new() };
+        }
+        FOUND.with(|f| {
+            f.get_or_init(|| system_status::first_backlight("/sys/class/backlight"))
+                .clone()
+        })
+    }
+}
+
+/// The backlight's level (one small sysfs read), `-1` without one.
+fn backlight_level() -> i32 {
+    backlight().map_or(-1, |(path, max)| system_status::backlight_level(&path, max))
+}
+
+/// Sets the backlight the tests see.
+#[cfg(test)]
+pub fn set_test_backlight(backlight: Option<(std::path::PathBuf, i32)>) {
+    TEST_BACKLIGHT.with(|b| *b.borrow_mut() = backlight);
 }
 
 /// The network state; `now`: a change was reported (not the cached one).
@@ -755,6 +871,9 @@ pub fn update(delta_time: i32) {
         if let Some(v) = &mut o.volume {
             v.update(delta_time);
         }
+        if let Some(b) = &mut o.brightness {
+            b.update(delta_time);
+        }
 
         // the minute tick: clock text, network and batteries (seen by the
         // frames that run anyway; the main loop is woken for it only for
@@ -842,6 +961,9 @@ pub fn render_top(transform: &Transform) {
         if let Some(volume) = &mut o.volume {
             volume.render(transform);
         }
+        if let Some(brightness) = &mut o.brightness {
+            brightness.render(transform);
+        }
     });
 }
 
@@ -895,6 +1017,7 @@ mod tests {
         "ShowNetworkIndicator",
         "ShowBattery",
         "VolumePopup",
+        "BrightnessPopup",
         "FpsLimit",
     ];
 
@@ -915,6 +1038,7 @@ mod tests {
         settings::set_bool("ShowNetworkIndicator", true);
         settings::set_string("ShowBattery", "text");
         settings::set_bool("VolumePopup", true);
+        settings::set_bool("BrightnessPopup", true);
         settings::set_int("FpsLimit", 0);
         reset();
     }
@@ -1036,6 +1160,80 @@ mod tests {
         refresh();
         assert!(!volume_showing());
         assert!(!is_active());
+        restore();
+    }
+
+    /// Upstream 7f5010e5: the brightness box shows a change the kernel
+    /// reports, not the first reading; nothing without a backlight.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn brightness_changes_show_the_brightness_box() {
+        use crate::core::wait_fds;
+
+        let _lock = test_util::settings_lock();
+        let rec = test_util::Recorder::install(1280, 720);
+        crate::core::power_saver::set_refresh_hook(None);
+        let post = |value: u64| {
+            with(|o| match &o.brightness_source {
+                StatusSource::Watched(w) => {
+                    assert_eq!(rustix::io::write(w.fd(), &value.to_ne_bytes()), Ok(8));
+                }
+                other => panic!("not watched: {other:?}"),
+            })
+            .unwrap();
+            let mut pollfds = Vec::new();
+            wait_fds::add_to_poll_set(&mut pollfds);
+            let _ = crate::core::sys::poll(&mut pollfds, 1000);
+            wait_fds::take_poll_results(&pollfds);
+        };
+        let showing = || {
+            with(|o| {
+                o.brightness
+                    .as_ref()
+                    .is_some_and(LevelInfoComponent::is_showing)
+            })
+            .unwrap_or(false)
+        };
+
+        all_off();
+        settings::set_bool("BrightnessPopup", true);
+        // no backlight: off, nothing opened
+        set_test_backlight(None);
+        on_theme_changed(None);
+        assert!(!is_active());
+
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("brightness");
+        std::fs::write(&file, "100").unwrap();
+        set_test_backlight(Some((file.clone(), 200)));
+        on_theme_changed(None);
+        assert!(is_active());
+        assert!(with(|o| o.brightness_source.is_watched()).unwrap());
+        // the first reading is not shown
+        assert_eq!(with(|o| o.brightness_level).unwrap(), 50);
+        update(16);
+        assert!(!showing());
+
+        std::fs::write(&file, "150").unwrap();
+        post(1);
+        update(16);
+        assert!(showing());
+        render_top(&Transform::IDENTITY);
+        assert!(!rec.frame().is_empty());
+        let label = with(|o| o.brightness.as_ref().unwrap().label_text()).unwrap();
+        assert_eq!(label, "75%");
+
+        // the screen turned off: hidden
+        std::fs::write(&file, "0").unwrap();
+        post(1);
+        update(16);
+        assert!(!showing());
+
+        // turned off: the reports closed
+        settings::set_bool("BrightnessPopup", false);
+        refresh();
+        assert_eq!(wait_fds::add_to_poll_set(&mut Vec::new()), 0);
+        set_test_backlight(None);
         restore();
     }
 

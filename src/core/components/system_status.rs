@@ -60,6 +60,44 @@ pub fn read_battery(root: &str) -> BatteryInfo {
     BatteryInfo::default()
 }
 
+/// The backlight Batocera's brightness box follows (upstream 7f5010e5):
+/// the first one of `root` (`/sys/class/backlight`), in name order (the
+/// order `batocera-brightness` and the BRIGHTNESS rows use), whose
+/// `max_brightness` is above 0: its `brightness` file and that maximum.
+#[must_use]
+pub fn first_backlight(root: &str) -> Option<(std::path::PathBuf, i32)> {
+    let mut dirs: Vec<_> = std::fs::read_dir(root)
+        .ok()?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .collect();
+    dirs.sort();
+    dirs.into_iter().find_map(|dir| {
+        let max = std::fs::read_to_string(dir.join("max_brightness"))
+            .ok()?
+            .trim()
+            .parse::<i32>()
+            .ok()
+            .filter(|&max| max > 0)?;
+        Some((dir.join("brightness"), max))
+    })
+}
+
+/// The level of a backlight in percent, rounded (Batocera's
+/// `BrightnessInfoComponent::getLevel`); `-1` when it cannot be read or is
+/// 0: a backlight at 0 is a screen turned off (suspend), not a level to
+/// show.
+#[must_use]
+pub fn backlight_level(path: &std::path::Path, max: i32) -> i32 {
+    let value = std::fs::read_to_string(path)
+        .ok()
+        .and_then(|v| v.trim().parse::<i64>().ok())
+        .unwrap_or(0);
+    if value <= 0 || max <= 0 {
+        return -1;
+    }
+    i32::try_from((value * 100 + i64::from(max) / 2) / i64::from(max)).unwrap_or(i32::MAX)
+}
+
 /// Whether `/proc/net/route` text has a default route (destination 0 on an
 /// interface that is up).
 pub fn has_default_route(route: &str) -> bool {
@@ -285,6 +323,12 @@ pub mod events {
         drain(fd, is_power_supply_uevent)
     }
 
+    /// The backlight socket's filter (the same uevent socket): a
+    /// `backlight` device changed (the kernel reports each brightness set
+    /// through sysfs or a hotkey).
+    pub fn backlight_filter(fd: BorrowedFd<'_>) -> Seen {
+        drain(fd, is_backlight_uevent)
+    }
 
     fn u16_at(b: &[u8], at: usize) -> u16 {
         u16::from_ne_bytes([b[at], b[at + 1]])
@@ -342,6 +386,13 @@ pub mod events {
     pub fn is_power_supply_uevent(b: &[u8]) -> bool {
         let header = &b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())];
         header.windows(14).any(|w| w == b"/power_supply/")
+    }
+
+    /// Whether a uevent is about a `backlight` device.
+    #[must_use]
+    pub fn is_backlight_uevent(b: &[u8]) -> bool {
+        let header = &b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())];
+        header.windows(11).any(|w| w == b"/backlight/")
     }
 }
 
@@ -414,6 +465,39 @@ mod tests {
         assert!(!is_power_supply_uevent(
             b"add@/devices/platform/usb1/1-1\0SUBSYSTEM=usb\0/power_supply/\0"
         ));
+        assert!(!is_backlight_uevent(
+            b"change@/devices/pci0000:00/0000:00:02.0/drm/card0/card0-eDP-1/intel_backlight\0"
+        ));
+        assert!(is_backlight_uevent(
+            b"change@/devices/platform/backlight/backlight/backlight\0ACTION=change\0"
+        ));
+        assert!(is_backlight_uevent(
+            b"change@/devices/pci0000:00/0000:00:02.0/backlight/intel_backlight\0SOURCE=sysfs\0"
+        ));
+    }
+
+    #[test]
+    fn the_first_backlight_and_its_level() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let path = root.to_str().unwrap();
+        assert_eq!(first_backlight(path), None);
+        assert_eq!(first_backlight("/nonexistent"), None);
+        for (name, max, value) in [("b", "255", "128"), ("a", "0", "5"), ("c", "10", "3")] {
+            std::fs::create_dir(root.join(name)).unwrap();
+            std::fs::write(root.join(name).join("max_brightness"), max).unwrap();
+            std::fs::write(root.join(name).join("brightness"), value).unwrap();
+        }
+        // upstream 7f5010e5: the first one in name order with a maximum
+        let (file, max) = first_backlight(path).unwrap();
+        assert_eq!((file.clone(), max), (root.join("b/brightness"), 255));
+        assert_eq!(backlight_level(&file, max), 50);
+        std::fs::write(&file, "255\n").unwrap();
+        assert_eq!(backlight_level(&file, max), 100);
+        // off (suspend) or unreadable: nothing to show
+        std::fs::write(&file, "0").unwrap();
+        assert_eq!(backlight_level(&file, max), -1);
+        assert_eq!(backlight_level(&root.join("none"), max), -1);
     }
 
     /// The sockets open and stay quiet when nothing changes (skipped where

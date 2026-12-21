@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:13:18Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T10:58:18Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -365,7 +365,9 @@ otherwise unchanged.
   non-zero `max_brightness` (`api_system::has_backlight`: looked up once
   per run, the first time the main menu is built). The slider writes the
   device's `brightness` file at once (a user without write access to it,
-  no `video` group or udev rule, gets a log line and no change).
+  no `video` group or udev rule, gets a log line and no change). SHOW
+  OVERLAY WHEN BRIGHTNESS CHANGES follows (`BrightnessPopup`, upstream
+  7f5010e5[^upstream], see the [overlays notes](batocera-overlays.md)).
 * Cost: one read of `/sys/power/state`, a few `stat`s and at most one
   `busctl` run per process for suspend; one `readdir` of
   `/sys/class/backlight` and two small reads per device per process for

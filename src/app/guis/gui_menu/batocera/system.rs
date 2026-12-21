@@ -328,9 +328,13 @@ fn add_ui_mode_row(s: &mut GuiSettings) {
 }
 
 /// BRIGHTNESS (one slider per backlight, `display.brightness[<n>]`): the
-/// backlight follows the slider. Also plain ES mode's SYSTEM SETTINGS.
+/// backlight follows the slider; then SHOW OVERLAY WHEN BRIGHTNESS CHANGES
+/// (`BrightnessPopup`, upstream 7f5010e5). Also plain ES mode's SYSTEM
+/// SETTINGS.
 pub(crate) fn add_brightness_rows(s: &mut GuiSettings) {
-    for (i, device) in api_system::get_brightness().into_iter().enumerate() {
+    let devices = api_system::get_brightness();
+    let any = !devices.is_empty();
+    for (i, device) in devices.into_iter().enumerate() {
         let n = i + 1;
         let slider = gui_component::make(SliderComponent::new(1.0, 100.0, 1.0, "%"));
         slider.borrow_mut().set_value(device.value as f32);
@@ -351,6 +355,15 @@ pub(crate) fn add_brightness_rows(s: &mut GuiSettings) {
             tr("BRIGHTNESS").to_owned()
         };
         s.add_with_label(&label, gui_component::make(live));
+    }
+    if any {
+        s.add_switch(
+            tr("SHOW OVERLAY WHEN BRIGHTNESS CHANGES"),
+            "",
+            "BrightnessPopup",
+            true,
+            Some(Rc::new(crate::core::components::window_overlays::refresh)),
+        );
     }
 }
 
