@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T12:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -28,6 +28,7 @@ sources:
   - { id: fpga-notes, resource: porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes" }
   - { id: crt-notes, resource: porting/mister-crt.md, title: "MiSTer display rows and CRT output porting notes" }
   - { id: discs-notes, resource: porting/mister-physical-discs.md, title: "Physical discs on MiSTer porting notes" }
+  - { id: library-notes, resource: porting/degauss-library-features.md, title: "Degauss's library features porting notes" }
 ---
 
 # MiSTerStation on MiSTer FPGA
@@ -436,6 +437,40 @@ SYSTEM SETTINGS > STORAGE > PHYSICAL DISCS:
   discs, and switching discs of a multi-disc game from Main's OSD.
 * Cost: nothing while OFF. While a disc game runs: two threads and
   4.6 MiB of cache, the drive capped at 4x.
+
+## Multi-game zips and arcade ROMs
+
+Two switches of UI SETTINGS > GAMELIST OPTIONS, shown on a MiSTer and
+off by default, change what the game lists show; the lists reload when
+the menu closes (details in the
+[library features notes](porting/degauss-library-features.md)[^library-notes]):
+
+* **SHOW MULTI-GAME ZIPS AS FOLDERS**: a zip holding several games of
+  the system (`Pack.zip` with `Alex Kidd.sms` and `Hand/Sonic.gg`) opens
+  as a folder of those games, its own folders included; each game is
+  launched through the zip (`Pack.zip/Hand/Sonic.gg`), as Main's own file
+  browser does, nothing extracted. A zip holding one game stays one game
+  as before. It applies to the cartridge systems listing zips and to the
+  Neo Geo for the zips its `romsets.xml` does not name (a named zip stays
+  a ROM set); not to the CD systems, whose zipped discs are unpacked.
+  Members Main cannot open (encrypted, an unusual compression, a zip in
+  the zip, names that are not UTF-8 or differ only by case...) are left
+  out and named in the log. The games keep their gamelist entries by
+  their full path (`./Pack.zip/Hand/Sonic.gg`) and can be scraped; DELETE
+  GAME is not offered for them.
+* **HIDE ARCADE GAMES WITHOUT ROMS**: an `.mra` at the top of `_Arcade`
+  is hidden when none of the ROM zips one of its parts needs is where
+  Main looks for it (`games/mame`, `games/hbmame` and the other places
+  Main searches, on the SD card, USB drives and shares). MRAs in
+  sub-folders (`_Alternatives`...), MRAs carrying their ROMs and MRAs
+  that cannot be read stay visible. Nothing is deleted and no zip is
+  opened; turning it off shows every game again.
+
+Both read files when the lists are built (each zip's directory, each
+MRA). The library index keeps the result, so the next starts read
+nothing more; adding or removing games or ROM zips is seen at the next
+start, a zip or MRA replaced under the same name after UPDATE GAMELISTS
+(or any other change of that folder).
 
 # es_systems.cfg
 
@@ -1113,3 +1148,4 @@ ssh -t root@mister python3 /media/fat/misterstation/mister-ssh-keyboard.py
 [^zaparoo-catalog]: Zaparoo MiSTer core catalog
 [^zaparoo-mgl]: Zaparoo MGL generator
 [^mrext-systems]: mrext systems.go
+[^library-notes]: Degauss's library features porting notes
