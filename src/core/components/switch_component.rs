@@ -112,6 +112,7 @@ impl GuiComponent for SwitchComponent {
         if config.is_mapped_to(crate::core::input_config::button_ok(), input) && input.value != 0 {
             self.state = !self.state;
             self.on_state_changed();
+            crate::core::text_to_speech::say_value(|| self.speech_text());
             return true;
         }
 
@@ -164,6 +165,25 @@ mod tests {
 
     fn key(id: i32, value: i32) -> Input {
         Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true)
+    }
+
+    #[test]
+    fn the_screen_reader_says_the_new_state() {
+        use crate::core::text_to_speech::test_support as tts;
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+        let cfg = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+        cfg.map_input("a", key(SDLK_a, 1));
+        let mut s = SwitchComponent::new(false);
+        // upstream 8b294705
+        tts::start(None);
+        assert!(s.input(&cfg, key(SDLK_a, 1)));
+        assert_eq!(tts::take_texts(), ["ENABLED"]);
+        assert!(s.input(&cfg, key(SDLK_a, 1)));
+        assert_eq!(tts::take_texts(), ["DISABLED"]);
+        tts::finish();
+        assert!(s.input(&cfg, key(SDLK_a, 1)));
+        assert!(tts::take_texts().is_empty());
     }
 
     #[test]

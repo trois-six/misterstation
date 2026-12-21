@@ -4,7 +4,7 @@ title: Batocera screen reader (text to speech)
 description: How MiSTerStation adds Batocera's screen reader (feature T1) by driving an external espeak-ng process whose sound goes through its own audio output, what is said and when, what it costs on and off, the differences from Batocera, and how to install espeak-ng on MiSTer and Raspberry Pi OS.
 tags: [batocera, accessibility, tts, screen-reader, espeak, audio]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:18:39Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -17,6 +17,7 @@ sources:
   - { id: espeak-ng, resource: https://github.com/espeak-ng/espeak-ng/blob/1.52.0/src/espeak-ng.c, title: "espeak-ng 1.52.0 command line program" }
   - { id: core-audio, resource: /porting/core-audio.md, title: "Audio porting notes" }
   - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera screen reader (text to speech)
@@ -47,6 +48,7 @@ As Batocera[^bato-list][^bato-msgbox][^bato-filedata][^bato-vc]:
 |---|---|
 | A menu opens (any GUI holding a menu is pushed) | the selected row |
 | The list cursor stops on another row | the row's label, then its value appended: a text, `ENABLED` / `DISABLED` for a switch, a slider's value and suffix (`50%`), an option list's selected name |
+| A value changes in place: a switch toggled, a slider moved (each press), an option list cycled with left / right (upstream 8b294705[^upstream]) | the new value, as the cursor says it (`ENABLED` / `DISABLED`, `55%`, the selected name), interrupting (`text_to_speech::say_value`: nothing built while the reader is off) |
 | A button gets the focus (menu buttons, message box buttons) | its text, appended |
 | A message box opens | its text, then its focused button appended |
 | A toast or popup appears | its message, appended |
@@ -244,3 +246,4 @@ languages used (`en_dict`, `fr_dict`...), about 1.5 MB.
 [^espeak-ng]: espeak-ng 1.52.0 command line program
 [^core-audio]: Audio porting notes
 [^locale]: Batocera UI translation, right-to-left layout and language switching
+[^upstream]: Batocera upstream review, December 2026

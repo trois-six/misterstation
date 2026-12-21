@@ -637,6 +637,8 @@ impl<T: Clone + 'static> GuiComponent for OptionListComponent<T> {
                     self.entries[i as usize].selected = false;
                     self.entries[next as usize].selected = true;
                     self.on_selected_changed();
+                    // upstream 8b294705: the new value is said
+                    crate::core::text_to_speech::say_value(|| self.speech_text());
                     return true;
                 } else if config.is_mapped_like("right", input) {
                     // move selection to next
@@ -645,6 +647,7 @@ impl<T: Clone + 'static> GuiComponent for OptionListComponent<T> {
                     self.entries[i as usize].selected = false;
                     self.entries[next].selected = true;
                     self.on_selected_changed();
+                    crate::core::text_to_speech::say_value(|| self.speech_text());
                     return true;
                 }
             }
@@ -725,6 +728,24 @@ mod tests {
             .unwrap()
             .menu
             .clone()
+    }
+
+    #[test]
+    fn the_screen_reader_says_the_new_choice() {
+        use crate::core::text_to_speech::test_support as tts;
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let cfg = keyboard();
+        let ol = OptionListComponent::<i32>::new("speed", false);
+        let mut o = ol.borrow_mut();
+        o.add("slow", 1, false);
+        o.add("normal", 2, true);
+        // upstream 8b294705
+        tts::start(None);
+        assert!(o.input(&cfg, key(SDLK_RIGHT, 1)));
+        assert!(o.input(&cfg, key(SDLK_LEFT, 1)));
+        assert_eq!(tts::take_texts(), ["slow", "normal"]);
+        tts::finish();
     }
 
     #[test]

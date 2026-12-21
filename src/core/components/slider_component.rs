@@ -261,6 +261,8 @@ impl GuiComponent for SliderComponent {
         if config.is_mapped_like("left", input) {
             if input.value != 0 {
                 self.set_value(self.value - self.single_increment);
+                // upstream 8b294705: the new value is said
+                crate::core::text_to_speech::say_value(|| self.speech_text());
             }
 
             self.move_rate = if input.value != 0 {
@@ -278,6 +280,7 @@ impl GuiComponent for SliderComponent {
         if config.is_mapped_like("right", input) {
             if input.value != 0 {
                 self.set_value(self.value + self.single_increment);
+                crate::core::text_to_speech::say_value(|| self.speech_text());
             }
 
             self.move_rate = if input.value != 0 {
@@ -395,6 +398,23 @@ mod tests {
         c.map_input("left", key(SDLK_LEFT, 1));
         c.map_input("right", key(SDLK_RIGHT, 1));
         c
+    }
+
+    #[test]
+    fn the_screen_reader_says_the_new_value() {
+        use crate::core::text_to_speech::test_support as tts;
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+        let cfg = keyboard();
+        let mut s = SliderComponent::new(0.0, 100.0, 5.0, "%");
+        s.set_value(50.0);
+        // upstream 8b294705: on the press, not the release
+        tts::start(None);
+        assert!(s.input(&cfg, key(SDLK_RIGHT, 1)));
+        assert!(!s.input(&cfg, key(SDLK_RIGHT, 0)));
+        assert!(s.input(&cfg, key(SDLK_LEFT, 1)));
+        assert_eq!(tts::take_texts(), ["55%", "50%"]);
+        tts::finish();
     }
 
     /// Batocera's mouse (I8): the knob is the only part hit; dragged, it
