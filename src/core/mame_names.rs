@@ -1269,9 +1269,10 @@ pub struct GamesDb {
     /// The `arcade` system's games (the part of `mArcadeRoms` read from
     /// gamesdb.xml), sorted by id.
     arcade: Vec<ArcadeGame>,
-    /// `mNonArcadeGunGames`, `mNonArcadeWheelGames`,
+    /// `mNonArcadeGames`, `mNonArcadeGunGames`, `mNonArcadeWheelGames`,
     /// `mNonArcadeTrackballGames`, `mNonArcadeSpinnerGames`: per system
-    /// name, the ids of the games with at least one input device.
+    /// name having games with an input device, the ids of all its games
+    /// and their flags, sorted by id.
     systems: HashMap<String, Vec<GameEntry>>,
     /// Not in Batocera's ES (its `configgen` reads them): per system name,
     /// the ids of the games whose `<gun>` names a peripheral
@@ -1376,11 +1377,12 @@ impl GamesDb {
                     // last <system> node having games of that kind; its
                     // checker forbids listing a system twice, so the lists
                     // of a repeated system are merged here.
+                    // every id, with or without an input device: a name
+                    // equal to one takes only its flags (upstream
+                    // 2d9ba704, `mNonArcadeGames`)
                     let games = non_arcade.entry(trim(system_name).to_owned()).or_default();
                     for (&id, &(_, flags)) in &all_games {
-                        if flags != ArcadeRomType::NONE {
-                            *games.entry(id.into()).or_default() |= flags;
-                        }
+                        *games.entry(id.into()).or_default() |= flags;
                     }
                     if !gun_peripherals.is_empty() {
                         let types = gun_types.entry(trim(system_name).to_owned()).or_default();
@@ -1399,7 +1401,7 @@ impl GamesDb {
                 .collect(),
             systems: non_arcade
                 .into_iter()
-                .filter(|(_, games)| !games.is_empty())
+                .filter(|(_, games)| games.values().any(|f| *f != ArcadeRomType::NONE))
                 .map(|(system, games)| (system, games.into_iter().collect()))
                 .collect(),
             gun_types: gun_types
@@ -1421,14 +1423,19 @@ impl GamesDb {
         self.find_arcade(id).map(|e| &*e.1)
     }
 
-    /// The input device flags of a game of `system` (not `arcade`): those
-    /// of every id its normalized name contains; `None` when the system
-    /// has no such games.
+    /// The input device flags of a game of `system` (not `arcade`): an
+    /// id equal to its normalized name gives only its own flags (upstream
+    /// 2d9ba704: `mariokart64` is no `kart` game of another id), else
+    /// those of every id the name contains; `None` when the system has no
+    /// games with an input device.
     fn non_arcade_flags(&self, name: &str, system: &str) -> Option<ArcadeRomType> {
         let games = self.systems.get(system)?;
         let indexed_name = get_indexed_name(name);
-        // Exact match or name contains: an id equal to the name is
-        // contained in it.
+        if let Ok(i) = games.binary_search_by(|(id, _)| (**id).cmp(indexed_name.as_str())) {
+            return Some(games[i].1);
+        }
+        // Preserve the historical partial-name fallback for games not
+        // listed in GamesDB.
         Some(
             games
                 .iter()
@@ -1925,6 +1932,7 @@ mod tests {
     <game id="arkanoid"><spinner type="arkanoid"/></game>
     <game id="arkanoidii"><spinner type="arkanoid"/></game>
     <game id="nothing"><controller/></game>
+    <game id="duckhuntpro"><controller/></game>
     <game id="default"><gun/></game>
   </system>
   <system id="psx, ps2"><game id="gcon"><gun/><trackball/></game></system>
@@ -2115,6 +2123,16 @@ mod tests {
             Some(ArcadeRomType::LIGHTGUN | ArcadeRomType::SPINNER)
         );
         assert_eq!(flags("Nothing", "nes"), Some(ArcadeRomType::NONE));
+        // upstream 2d9ba704: a name equal to an id takes only its flags,
+        // whatever shorter ids it contains
+        assert_eq!(
+            flags("Duck Hunt Pro (USA)", "nes"),
+            Some(ArcadeRomType::NONE)
+        );
+        assert_eq!(
+            flags("Duck Hunt Pro Plus", "nes"),
+            Some(ArcadeRomType::LIGHTGUN)
+        );
         assert_eq!(flags("Mario", "nes"), Some(ArcadeRomType::NONE));
         assert_eq!(flags("Duck Hunt", "snes"), None);
         // a list of system ids, trimmed

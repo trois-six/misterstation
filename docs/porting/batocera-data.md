@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T17:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:24:44Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -17,6 +17,7 @@ sources:
   - { id: bato-ss, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
   - { id: bato-resources, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/resources, title: "Batocera resources (genres.xml, gamesdb.xml, arcaderoms.xml)" }
   - { id: es-mamenames, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/MameNames.cpp, title: "EmulationStation MameNames.cpp" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera reference data
@@ -111,9 +112,15 @@ here the three lookups ES has are merged:
 once (Batocera evaluates `isLightgun`, `isWheel`... separately, each
 scanning the system's list): for an arcade system, the `arcade` entry of
 `gamesdb.xml` when the set has one, nothing when `arcaderoms.xml` knows
-the set, otherwise (as for other systems) the union of the flags of the
-system's ids its normalized name contains. Callers should cache the
-result per game (one `u8`).
+the set, otherwise (as for other systems) the flags of the system's id
+equal to its normalized name when there is one, whatever its flags
+(upstream 2d9ba704 / ea3601b7[^upstream]: a game listed in `gamesdb.xml`
+takes only its own classification, a shorter id it contains no longer
+adds its flags), else the union of the flags of the system's ids its
+normalized name contains. Callers should cache the result per game (one
+`u8`). The system tables keep every id of a system that has games with
+an input device (184 more entries for the ids without one, Batocera's
+`mNonArcadeGames`), sorted, so the exact lookup is a binary search.
 
 `gun_type(name, system)` (not in Batocera's ES, whose `configgen` reads
 it) returns the peripheral a non-arcade game's `<gun type="...">` names
@@ -164,8 +171,9 @@ Cost, free when unused:
   XML file" lines of those four files are no longer logged on such a
   setup (ES logs them at every start, MiSTerStation already at the
   first lookup that needs them).
-* A non-arcade lookup scans the system's ids (a few hundred `contains`
-  on a short string: a few microseconds).
+* A non-arcade lookup searches the system's sorted ids for its name,
+  then scans them (a few hundred `contains` on a short string: a few
+  microseconds) when none is equal.
 * Loading an arcade or Neo Geo system needs neither table when its
   gamelist names its games (wave 6, phase B). The scan creates its files
   unnamed and names those the gamelist leaves without a name afterwards
