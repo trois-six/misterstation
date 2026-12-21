@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:13:18Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -26,6 +26,7 @@ sources:
   - { id: core-lists, resource: /porting/core-components-lists.md, title: Lists, grids, menus and editors porting notes }
   - { id: batocera-menus, resource: /porting/batocera-menus.md, title: Settings-menu framework and file browser porting notes }
   - { id: b43-guimenu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiMenu.cpp, title: "Batocera 43.1 GuiMenu.cpp (quit menu, SYSTEM SETTINGS > HARDWARE)" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Main menu and settings menus: porting notes
@@ -216,7 +217,7 @@ with the GuiSettings framework[^batocera-menus].
 | Feature | Menu | Entry | Setting / action |
 |---|---|---|---|
 | M1 | every main menu entry | the theme's `menuIcons` icon before the label (`iconScraper`, `iconSound`, `iconUI`, `iconAdvanced`, `iconSystem`, `iconControllers`, `iconQuit`...) | none with RetroPie themes |
-| M3, U1 | main menu, Kid and Kiosk modes | INFORMATION (hook), UNLOCK USER INTERFACE MODE after ES's SOUND SETTINGS | passkey box |
+| M3, U1 | main menu, Kid and Kiosk modes | INFORMATION (hook), UNLOCK USER INTERFACE MODE after ES's SOUND SETTINGS; no UNLOCK row under `--force-kiosk` / `--force-kid` (upstream 2a275584[^upstream]) | passkey box |
 | M4 | `gui_menu::open_quick_access_menu()` (SELECT on the system view[^b-systemview]) | QUICK ACCESS: music rows (hook), LAUNCH SCREENSAVER, VIEW USER MANUAL (hook), then the quit entries | SELECT closes |
 | M5 | QUIT (and QUICK ACCESS) | FAST SHUTDOWN SYSTEM, "REALLY SHUTDOWN WITHOUT SAVING METADATA?" | `IgnoreGamelist` then shutdown |
 | M6, M8, M16, M21, M23 | UI SETTINGS, after ES's rows | GAME LAUNCH TRANSITION, GAME MEDIAS DURING FAST SCROLLING, PRELOAD UI ELEMENTS ON BOOT, QUICK JUMP LETTER, ACCESS GAME OPTIONS WITH NORTH BUTTON | `GameTransitionStyle`, `ScrollLoadMedias`, `PreloadUI`, `QuickJumpLetter`, `GameOptionsAtNorth` (read by the views, agents 2a/2b) |
@@ -554,3 +555,4 @@ icon) with the per-system overrides winning.
 [^b-log]: Batocera Log.cpp
 [^batocera-theme]: Batocera theme dialect porting notes
 [^b43-guimenu]: Batocera 43.1 GuiMenu.cpp (quit menu, SYSTEM SETTINGS > HARDWARE)
+[^upstream]: Batocera upstream review, December 2026
