@@ -936,6 +936,9 @@ msgstr "HOTKEYS GLOBALES"
 msgid "KEYBOARDTOPADS"
 msgstr "CONVERTISSEUR CLAVIER/JOYSTICKS"
 
+msgid "TRACKBALLS AND SPINNERS"
+msgstr "TRACKBALLS ET SPINNERS"
+
 msgid "DISPLAY OPTIONS"
 msgstr "OPTIONS D'AFFICHAGE"
 
@@ -3303,6 +3306,30 @@ msgstr "PAS DE HOTKEY GLOBALE DÉTECTÉE"
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr "PLUSIEURS HOTKEYS GLOBALES DÉTECTÉES"
 
+msgid "USER DEFINED"
+msgstr "DÉFINI PAR L'UTILISATEUR"
+
+msgid "DECLARE A NEW TRACKBALL"
+msgstr "DÉCLARER UN NOUVEAU TRACKBALL"
+
+msgid "DECLARE A NEW SPINNER"
+msgstr "DÉCLARER UN NOUVEAU SPINNER"
+
+msgid "TRACKBALLS"
+msgstr "TRACKBALLS"
+
+msgid "DO YOU WANT TO REMOVE THIS TRACKBALL"
+msgstr "VOULEZ-VOUS SUPPRIMER CE TRACKBALL"
+
+msgid "SPINNERS"
+msgstr "SPINNERS"
+
+msgid "DO YOU WANT TO REMOVE THIS SPINNER"
+msgstr "VOULEZ-VOUS SUPPRIMER CE SPINNER"
+
+msgid "YOU'VE 8 SECONDS TO MOVE THE DEVICE AS MUCH AS POSSIBLE"
+msgstr "VOUS AVEZ 8 SECONDES POUR BOUGER LE PÉRIPHÉRIQUE LE PLUS POSSIBLE"
+
 msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
 msgstr "PÉRIPHÉRIQUE NON TROUVÉ (JAMMASD, IPAC, ...)"
 
@@ -3882,6 +3909,27 @@ msgstr ""
 "Vous allez passer à une interface plus restreinte:\n"
 "Cela cachera la plupart des options pouvant modifier le système.\n"
 "Pour revenir à l'interface complète, utilisez ce code :"
+
+msgid "SHOW OVERLAY WHEN BRIGHTNESS CHANGES"
+msgstr "AFFICHER UNE INCRUSTATION QUAND LA LUMINOSITÉ CHANGE"
+
+msgid "BATTERY CHARGING"
+msgstr "CHARGE DE LA BATTERIE"
+
+msgid "LONG LIFE"
+msgstr "LONGUE DURÉE"
+
+msgid "Long life charges to about 80% to slow battery wear."
+msgstr ""
+"Longue durée charge à environ 80 % pour ralentir l'usure de la batterie."
+
+msgid "GRAPHICS CARD"
+msgstr "CARTE GRAPHIQUE"
+
+msgid ""
+"The card that MiSTerStation and games render on. The screen stays on the card it is plugged into."
+msgstr ""
+"La carte sur laquelle MiSTerStation et les jeux s'affichent. L'écran reste sur la carte où il est branché."
 
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Définir la résolution d'écran pour MiSTerStation."
@@ -7202,6 +7250,9 @@ msgstr "{} BASES DE DONNÉES"
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Charge la dernière sauvegarde d'état automatiquement et sauve en quittant le jeu."
+
+msgid "Requests limit exceeded"
+msgstr "Limite de requêtes dépassée"
 
 msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
 msgstr "VOULEZ-VOUS CHANGER D'ÉCRAN ?"
