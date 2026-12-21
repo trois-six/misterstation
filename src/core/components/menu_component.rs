@@ -1448,6 +1448,37 @@ pub fn make_button_grid(buttons: &[Rc<RefCell<ButtonComponent>>]) -> Rc<RefCell<
     gui_component::make(button_grid)
 }
 
+/// Batocera's `makeVerticalButtonGrid` (upstream 96f54613): the buttons
+/// stacked in one column, all as wide as the widest, for a row that does
+/// not fit on screen.
+pub fn make_vertical_button_grid(
+    buttons: &[Rc<RefCell<ButtonComponent>>],
+) -> Rc<RefCell<ComponentGrid>> {
+    let themed = menu_theme().themed;
+    let vert_padding = button_grid_vert_padding(themed);
+    let button_width = buttons
+        .iter()
+        .map(|b| b.borrow().get_size().x)
+        .fold(0.0, f32::max);
+    let row_height = buttons[0].borrow().get_size().y + vert_padding / 2.0;
+
+    let mut rows = 0;
+    let mut height = vert_padding / 2.0;
+    for b in buttons {
+        let h = b.borrow().get_size().y;
+        b.borrow_mut().set_size(button_width, h);
+        rows += 1;
+        height += row_height;
+    }
+    let mut button_grid = ComponentGrid::new(Vec2i::new(1, rows));
+    for (i, b) in (0..).zip(buttons) {
+        button_grid.set_entry(b.clone(), Vec2i::new(0, i), true, false);
+    }
+    button_grid.set_size(button_width + button_grid_horiz_padding(themed), height);
+
+    gui_component::make(button_grid)
+}
+
 /// `makeArrow`.
 pub fn make_arrow() -> Rc<RefCell<ImageComponent>> {
     let bracket = gui_component::make(ImageComponent::new());
