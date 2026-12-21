@@ -332,30 +332,47 @@ fn url_and_file_helpers() {
 
 #[test]
 fn over_quota_retries() {
+    use TooManyRequests::{GiveUp, LimitExceeded, Retry};
     let mut q = OverQuota::new();
     assert_eq!(q.poll(), None);
     // 15 s, 5 tries
-    assert!(q.on_too_many_requests(None, true));
+    assert_eq!(q.on_too_many_requests(None, false), Retry);
     assert_eq!(q.poll(), Some(false));
     q.until = Some(Instant::now());
     assert_eq!(q.poll(), Some(true));
     assert_eq!(q.poll(), None);
     for _ in 0..3 {
-        assert!(q.on_too_many_requests(None, true));
+        assert_eq!(q.on_too_many_requests(None, false), Retry);
     }
-    assert!(!q.on_too_many_requests(None, true));
+    assert_eq!(q.on_too_many_requests(None, false), GiveUp);
 
-    // Retry-After: once, after that delay
+    // Retry-After: after that delay, as many tries (upstream e0048caf:
+    // Batocera retried once)
     let mut q = OverQuota::new();
-    assert!(q.on_too_many_requests(Some(Duration::from_secs(2)), true));
+    assert_eq!(
+        q.on_too_many_requests(Some(Duration::from_secs(2)), false),
+        Retry
+    );
     assert_eq!(q.delay, Duration::from_secs(2));
-    assert!(!q.on_too_many_requests(Some(Duration::from_secs(2)), true));
+    assert_eq!(
+        q.on_too_many_requests(Some(Duration::from_secs(2)), false),
+        Retry
+    );
 
-    // a long wait gives up unless asked to retry
+    // a manual search: a wait over 2 s is an error (upstream 8daf3899),
+    // the 15 s without Retry-After included
     let mut q = OverQuota::new();
-    assert!(!q.on_too_many_requests(Some(Duration::from_secs(6)), false));
+    assert_eq!(
+        q.on_too_many_requests(Some(Duration::from_secs(3)), true),
+        LimitExceeded
+    );
     let mut q = OverQuota::new();
-    assert!(q.on_too_many_requests(Some(Duration::from_secs(5)), false));
+    assert_eq!(q.on_too_many_requests(None, true), LimitExceeded);
+    let mut q = OverQuota::new();
+    assert_eq!(
+        q.on_too_many_requests(Some(Duration::from_secs(2)), true),
+        Retry
+    );
     // waiting sleeps until the deadline only
     q.until = Some(Instant::now() + Duration::from_millis(5));
     let start = Instant::now();
@@ -367,16 +384,25 @@ fn over_quota_retries() {
 fn over_quota_waits_are_bounded_and_can_be_stopped() {
     // Batocera bug fixed: any Retry-After was waited for
     let mut q = OverQuota::new();
-    assert!(q.on_too_many_requests(Some(MAX_RETRY_AFTER), true));
+    assert_eq!(
+        q.on_too_many_requests(Some(MAX_RETRY_AFTER), false),
+        TooManyRequests::Retry
+    );
     let mut q = OverQuota::new();
-    assert!(!q.on_too_many_requests(Some(MAX_RETRY_AFTER + Duration::from_secs(1)), true));
+    assert_eq!(
+        q.on_too_many_requests(Some(MAX_RETRY_AFTER + Duration::from_secs(1)), false),
+        TooManyRequests::GiveUp
+    );
     assert_eq!(q.until, None);
 
     // a stopped run ends the wait
     let stop = Arc::new(AtomicBool::new(false));
     set_wait_cancel(Some(stop.clone()));
     let mut q = OverQuota::new();
-    assert!(q.on_too_many_requests(Some(MAX_RETRY_AFTER), true));
+    assert_eq!(
+        q.on_too_many_requests(Some(MAX_RETRY_AFTER), false),
+        TooManyRequests::Retry
+    );
     let stopper = {
         let stop = stop.clone();
         std::thread::spawn(move || {

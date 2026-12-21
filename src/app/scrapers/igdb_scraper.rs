@@ -261,6 +261,7 @@ pub fn igdb_generate_scraper_requests(
     let key = format!("{client_id}:{secret}");
 
     let queries = search_queries(params);
+    let manual = params.is_manual_scrape;
     let results = results.clone();
     let url = engine_url(GAMES_URL);
     let header_client_id = client_id.clone();
@@ -278,7 +279,8 @@ pub fn igdb_generate_scraper_requests(
                     data_to_post: query,
                     ..HttpReqOptions::default()
                 };
-                let request = EngineHttpRequest::new(&results, &url, options, IGDBRequest);
+                let request =
+                    EngineHttpRequest::new(&results, &url, options, IGDBRequest).manual(manual);
                 Box::new(request) as Box<dyn ScraperRequest>
             })
             .collect()

@@ -1151,6 +1151,7 @@ mod tests {
             system: game.get_system(),
             game: game.clone(),
             name_override: String::new(),
+            is_manual_scrape: false,
         };
         let saved = log.clone();
         let deleted = log.clone();

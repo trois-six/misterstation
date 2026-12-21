@@ -39,6 +39,7 @@ fn searches(games: &[FileDataRef]) -> Vec<ScrapeSearch> {
                 system: g.get_system(),
                 game: g.clone(),
                 name_override: String::new(),
+                is_manual_scrape: false,
             },
             overwrite_medias: true,
         })

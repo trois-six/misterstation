@@ -540,6 +540,12 @@ impl ScraperSearchComponent {
 
     /// `search(params)`.
     pub fn search(&mut self, params: &ScraperSearchParams) {
+        // Batocera's `isManualScrape` (upstream e0048caf): a `429` asking
+        // to wait over 2 s fails the engine with "Requests limit exceeded"
+        let params = &ScraperSearchParams {
+            is_manual_scrape: true,
+            ..params.clone()
+        };
         self.block_accept = true;
 
         self.result_list.borrow_mut().clear();
@@ -1433,6 +1439,7 @@ pub(crate) mod tests {
             system: system.clone(),
             game: game.clone(),
             name_override: String::new(),
+            is_manual_scrape: false,
         };
         comp.borrow_mut().search(&params);
         assert!(comp.borrow().is_accept_blocked());
@@ -1495,6 +1502,7 @@ pub(crate) mod tests {
             system: system.clone(),
             game,
             name_override: String::new(),
+            is_manual_scrape: false,
         };
         let failing = || {
             let mut r = result("Gradius", "Konami");
@@ -1576,6 +1584,7 @@ pub(crate) mod tests {
             system,
             game,
             name_override: String::new(),
+            is_manual_scrape: false,
         }));
 
         done_with(&comp, vec![result("Gradius", "Konami")]);
@@ -1646,6 +1655,7 @@ pub(crate) mod tests {
             system,
             game,
             name_override: String::new(),
+            is_manual_scrape: false,
         };
 
         comp.borrow_mut().search(&params);

@@ -612,7 +612,8 @@ fn push_platform_requests(
             );
             // Add the scrape request without a platform/system ID
             let request =
-                ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name);
+                ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name)
+                    .manual(query.is_manual_scrape);
             requests.borrow_mut().push_back(Box::new(request));
         }
     }
@@ -627,7 +628,8 @@ fn push_platform_requests(
         path += "&systemeid=";
         path += &HttpReq::url_encode(&platform.to_string());
         let request =
-            ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name);
+            ScreenScraperRequest::new_list_request(requests, results, &path, &query.file_name)
+                .manual(query.is_manual_scrape);
         requests.borrow_mut().push_back(Box::new(request));
     }
 }
@@ -1579,7 +1581,8 @@ mod tests {
         assert_eq!(handle.get_results().len(), 1);
         assert_eq!(server.requests().len(), 2);
 
-        // with Retry-After, retried once only: then no result
+        // with Retry-After, retried up to 4 times (upstream e0048caf:
+        // Batocera retried once): then no result
         let server = TestServer::start_with(vec![
             TestRoute::ok("/api2/jeu", "")
                 .status(429)
@@ -1588,7 +1591,7 @@ mod tests {
         let handle = search(&server, "Sonic", &[PlatformId::SegaMegaDrive]);
         assert_eq!(handle.base().get_status(), AsyncHandleStatus::Done);
         assert!(handle.get_results().is_empty());
-        assert_eq!(server.requests().len(), 2);
+        assert_eq!(server.requests().len(), 5);
         done();
     }
 

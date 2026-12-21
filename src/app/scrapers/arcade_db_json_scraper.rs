@@ -28,7 +28,7 @@ use std::io::Read;
 use crate::app::genres;
 use crate::app::platform_id::PlatformId;
 use crate::app::system_data::SystemData;
-use crate::core::http_req::{HttpReq, HttpReqOptions};
+use crate::core::http_req::{HttpReq, HttpReqOptions, Status as HttpStatus};
 use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util, time_util};
 
@@ -101,8 +101,9 @@ pub fn arcadedb_generate_scraper_requests(
     requests: &ScraperRequestQueue,
     results: &ScraperResults,
 ) {
+    let manual = params.is_manual_scrape;
     if !params.name_override.is_empty() {
-        let request = new_request(results, &query_url(&params.name_override));
+        let request = new_request(results, &query_url(&params.name_override), manual);
         requests.borrow_mut().push_back(Box::new(request));
         return;
     }
@@ -111,7 +112,7 @@ pub fn arcadedb_generate_scraper_requests(
     let file_name = string_util::remove_parenthesis(&file_system_util::get_stem(&path));
 
     if !file_system_util::get_extension(&path).eq_ignore_ascii_case(".mra") {
-        let request = new_request(results, &query_url(&file_name));
+        let request = new_request(results, &query_url(&file_name), manual);
         requests.borrow_mut().push_back(Box::new(request));
         return;
     }
@@ -123,7 +124,7 @@ pub fn arcadedb_generate_scraper_requests(
         move || read_mra_setname(&path),
         Box::new(move |setname: Option<String>| {
             let name = setname.unwrap_or(file_name);
-            let request = new_request(&results, &query_url(&name));
+            let request = new_request(&results, &query_url(&name), manual);
             vec![Box::new(request) as Box<dyn ScraperRequest>]
         }),
     );
@@ -165,9 +166,14 @@ fn mra_setname(xml: &str) -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
-/// `new ArcadeDBJSONRequest(results, url)`.
-fn new_request(results: &ScraperResults, url: &str) -> EngineHttpRequest<ArcadeDBJSONRequest> {
+/// `new ArcadeDBJSONRequest(results, url, isManualScrape)`.
+fn new_request(
+    results: &ScraperResults,
+    url: &str,
+    manual: bool,
+) -> EngineHttpRequest<ArcadeDBJSONRequest> {
     EngineHttpRequest::new(results, url, HttpReqOptions::default(), ArcadeDBJSONRequest)
+        .manual(manual)
 }
 
 /// `class ArcadeDBJSONRequest`: the processing of an answer.
@@ -268,6 +274,12 @@ fn process_game(game: &Value, options: &MediaOptions, short_title: bool) -> Thro
 }
 
 impl EngineProcess for ArcadeDBJSONRequest {
+    /// ArcadeDB answers 400 for a name it does not know (upstream
+    /// 1917f6e6: no match, where Batocera showed an error).
+    fn is_not_found(&self, status: HttpStatus) -> bool {
+        matches!(status, HttpStatus::HttpError(400 | 404))
+    }
+
     /// `ArcadeDBJSONRequest::process`.
     fn process(&mut self, ctx: ProcessContext<'_>, body: &[u8]) {
         let doc = Document::parse(body);
@@ -536,6 +548,18 @@ mod tests {
                 assert!(handle.get_results().is_empty());
             }
         }
+
+        // upstream 1917f6e6: a 400 is no match, not an error
+        let _server = Server::start(vec![(
+            QUERY,
+            vec![Reply::status(
+                "400 Bad Request",
+                b"<html><body>Bad</body></html>",
+            )],
+        )]);
+        let handle = search("/roms/arcade/unknown.zip", "");
+        assert_eq!(handle.base().get_status(), AsyncHandleStatus::Done);
+        assert!(handle.get_results().is_empty());
     }
 
     #[test]

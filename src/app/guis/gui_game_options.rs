@@ -529,6 +529,7 @@ impl State {
             game: file.clone(),
             system: file.get_system(),
             name_override: String::new(),
+            is_manual_scrape: false,
         };
 
         let delete_btn_func: Option<Callback> = if file.get_type() == FileType::Game {
@@ -562,6 +563,7 @@ impl State {
             game: game.clone(),
             system: game.get_system(),
             name_override: String::new(),
+            is_manual_scrape: false,
         };
 
         let scraped = game.clone();
