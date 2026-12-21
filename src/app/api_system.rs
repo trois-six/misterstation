@@ -503,6 +503,29 @@ pub fn get_available_video_output_devices() -> Vec<String> {
     execute_enumeration_script("batocera-config lsoutputs")
 }
 
+/// `getBatteryChargeModes()` (upstream c3743ce9): the charge modes
+/// `batocera-battery-charge list` offers (`fast`, `standard`,
+/// `longlife`); none without the script or a battery that has them.
+#[must_use]
+pub fn get_battery_charge_modes() -> Vec<String> {
+    execute_enumeration_script("batocera-battery-charge list")
+}
+
+/// `setBatteryChargeMode(mode)` (upstream c3743ce9).
+pub fn set_battery_charge_mode(mode: &str) {
+    execute_script(&format!(
+        "batocera-battery-charge set {}",
+        shell_quote(mode)
+    ));
+}
+
+/// `getGpus()` (upstream 93fd6a49): `batocera-resolution listGpus`'s
+/// lines, `<id> <name...>`.
+#[must_use]
+pub fn get_gpus() -> Vec<String> {
+    execute_enumeration_script("batocera-resolution listGpus")
+}
+
 /// `setOverscan(enable)`.
 pub fn set_overscan(enable: bool) -> bool {
     execute_script(&format!(

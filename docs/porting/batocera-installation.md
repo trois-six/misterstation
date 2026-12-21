@@ -337,7 +337,7 @@ the MiSTer menus, unchanged.
 | NETWORK SETTINGS (with `batocera-wifi`) | IP ADDRESS (Batocera's `queryIPAddress`), INTERNET STATUS (`ping` of 8.8.8.8, 1.1.1.1, 9.9.9.9; not in Batocera, air-gap rule: the three at once, on a thread of their own, the row showing `...` until they answer; Batocera pings them in turn while it builds the menu, which blocked the UI up to 6 s with a link but no uplink, and cost six process starts even when they failed at once; now the menu opens at once and the status comes within 2 s), SHOW NETWORK INDICATOR, HOSTNAME (`system.hostname`), ENABLE WIFI (applied at once, the menu reopened), WIFI SSID (picked from the networks found, or typed), WIFI KEY, WIFI COUNTRY (ISO 3166 list); saving runs `batocera-wifi enable <ssid> <key> <country>` or `disable` when they changed |
 | SCRAPER | the SCRAPER menu (Batocera's scraper screen holds these options in tabs) |
 | UPDATES & DOWNLOADS | DOWNLOADS (CONTENT DOWNLOADER with `batocera-store`, THEMES, THE BEZEL PROJECT with `batocera-es-thebezelproject`, each after the network check), SOFTWARE UPDATES with `batocera-upgrade` (CHECK FOR UPDATES `updates.enabled`, `1` when `batocera.conf` has no line, the automatic check of the [updater notes](mister-system-update.md) running `batocera-config canupdate` 30 s after the start then every 24 h, UPDATE TYPE `updates.type` stable / butterfly, saved at once, START UPDATE or APPLY UPDATE) |
-| SYSTEM SETTINGS | SYSTEM (INFORMATION, LANGUAGE (REGION), KEYBOARD LAYOUT and VARIANT with `batocera-keyboard`, TIME ZONE with `batocera-timezone`, 12-hour clock, POWER SAVING MODE, SCREEN READER, USER INTERFACE MODE), HARDWARE (BRIGHTNESS of `/sys/class/backlight`, VIDEO OUTPUT `batocera-config lsoutputs`, VIDEO MODE `es.resolution`, AUDIO OUTPUT and PROFILE with `batocera-audio`, SCREEN ROTATION `display.rotate`, SPLASH SETTING, OVERCLOCK with `batocera-overclock`, DMD, MULTISCREENS), LED HARDWARE (with a colour LED), STORAGE (STORAGE DEVICE with `batocera-config storage`, BACKUP USER DATA with `batocera-sync`, INSTALL ON A NEW DISK with `batocera-install`, EJECT AN EXTRA DISK, EXTRA DRIVE FILESYSTEM TYPE), ADVANCED (SERVICES with `batocera-services`, SECURITY with `batocera-config getRootPassword`, FRONTEND DEVELOPER OPTIONS) |
+| SYSTEM SETTINGS | SYSTEM (INFORMATION, LANGUAGE (REGION), KEYBOARD LAYOUT and VARIANT with `batocera-keyboard`, TIME ZONE with `batocera-timezone`, 12-hour clock, POWER SAVING MODE, SCREEN READER, USER INTERFACE MODE), HARDWARE (BRIGHTNESS of `/sys/class/backlight`, BATTERY CHARGING with `batocera-battery-charge`, VIDEO OUTPUT `batocera-config lsoutputs`, VIDEO MODE `es.resolution`, AUDIO OUTPUT and PROFILE with `batocera-audio`, SCREEN ROTATION `display.rotate`, SPLASH SETTING, OVERCLOCK with `batocera-overclock`, DMD, MULTISCREENS), LED HARDWARE (with a colour LED), STORAGE (STORAGE DEVICE with `batocera-config storage`, BACKUP USER DATA with `batocera-sync`, INSTALL ON A NEW DISK with `batocera-install`, EJECT AN EXTRA DISK, EXTRA DRIVE FILESYSTEM TYPE), ADVANCED (SERVICES with `batocera-services`, SECURITY with `batocera-config getRootPassword`, FRONTEND DEVELOPER OPTIONS) |
 | QUIT | RESTART SYSTEM, SUSPEND SYSTEM (with `pm-is-supported --suspend`, `batocera-shutdown gui`), SHUTDOWN SYSTEM, FAST SHUTDOWN SYSTEM, each after its question |
 
 * Kid and Kiosk modes: INFORMATION (Batocera's information screen:
@@ -585,6 +585,18 @@ only.
   scraper or the hasher runs), or "FAILED TO EJECT DEVICE.". Lean
   difference: the eject runs on the background worker (Batocera's on the
   UI thread, freezing the screen while the disk syncs).
+* BATTERY CHARGING (SYSTEM SETTINGS > HARDWARE, after BRIGHTNESS;
+  upstream c3743ce9[^upstream]): AUTO, then FAST, STANDARD and LONG LIFE
+  as `batocera-battery-charge list` offers them (other names left out),
+  with its description; saved in `system.battery.chargemode` (AUTO:
+  empty) and applied by `batocera-battery-charge set <mode>` when
+  changed. No row when the script lists nothing (no script, or no
+  battery with charge modes): one script run each time the menu opens.
+* GRAPHICS CARD (FRONTEND DEVELOPER OPTIONS, after OVERSCAN; upstream
+  93fd6a49): with more than one card in `batocera-resolution listGpus`
+  (`<id> <name>` lines), AUTO then the cards by name; saved in
+  `display.gpu` (AUTO: empty) when changed, a restart required. One
+  script run each time the menu opens.
 * FORMAT A DISK (FRONTEND DEVELOPER OPTIONS, with `batocera-format`):
   DEVICE TO FORMAT, FILE SYSTEM, FORMAT NOW after "ARE YOU SURE YOU WANT
   TO FORMAT THIS DRIVE?"; the format runs in the background with a card
