@@ -46,8 +46,8 @@ credited in `LICENSES/batocera-data.txt`):
 | File | Size | Content |
 |---|---|---|
 | `resources/genres.xml` | 38 KB | 149 genres (one commented out), ScreenScraper ids, one level of sub-genres, names in English, French, German, Spanish, Portuguese and Japanese, alternative names |
-| `resources/gamesdb.xml` | 211 KB | 2,952 games of 31 systems with their light gun, wheel, trackball and spinner (`arcade`: MAME set names; others: normalized names) |
-| `resources/arcaderoms.xml` | 3.5 MB | 52,968 MAME sets: display name, BIOS, device, vertical |
+| `resources/gamesdb.xml` | 213 KB | 2,967 games of 32 systems with their light gun, wheel, trackball and spinner (`arcade`: MAME set names; others: normalized names); Batocera's copy of upstream d9649ec3[^upstream] (2026-12-16: Hikaru, Gaelco, Star Wars Racer, Rave Racer, Aqua Jet, Wave Runner, N64 racing sequels, Halo Fireteam Raven flags; Gun Survivor 2 and `swracer` flags removed) |
+| `resources/arcaderoms.xml` | 4.6 MB | 61,114 MAME 0.280 sets: display name, BIOS, device, vertical (and `cloneof`, not read); Batocera's copy of upstream e9dc3ceb (2026-12-20). It starts with a UTF-8 BOM, which the flat reader skips as pugixml does (without it the file fell back to a pugixml DOM parse). The parsed table grows with the sets (about 15 %) and is only read for arcade lookups ES's files cannot answer |
 
 The flag images of Batocera's `resources/flags` are not added here: no
 item of this wave uses them (the region flags are V4, wave 2), and their

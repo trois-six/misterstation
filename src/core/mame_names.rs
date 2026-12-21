@@ -13,9 +13,9 @@
 //! Batocera's `MameNames` (re-implemented from its behavior) replaces ES's
 //! three files with two of its own (MIT, see `LICENSES/batocera-data.txt`):
 //!
-//! * `resources/arcaderoms.xml` (3.5 MB, 53k sets): display names, BIOS
+//! * `resources/arcaderoms.xml` (4.6 MB, 61k sets): display names, BIOS
 //!   and device sets, vertical games;
-//! * `resources/gamesdb.xml` (211 KB): light-gun, wheel, trackball and
+//! * `resources/gamesdb.xml` (213 KB): light-gun, wheel, trackball and
 //!   spinner games, per system (`arcade` for MAME sets, matched exactly;
 //!   other systems matched on a normalized file name containing the id).
 //!
@@ -295,7 +295,7 @@ static ES_IDS: IdShape = IdShape {
 /// `arcaderoms.xml` (MAME, FBNeo and device ids: a few with capitals or
 /// `-`).
 static ROM_IDS: IdShape = IdShape {
-    files: &[(":/arcaderoms.xml", 3_565_631)],
+    files: &[(":/arcaderoms.xml", 4_623_488)],
     bytes: id_bytes(true, b"-"),
     max_len: 32,
 };
@@ -328,7 +328,7 @@ static ROM_IDS_APPLY: OnceLock<bool> = OnceLock::new();
 /// most installations have no gamelist for it: every file is looked up.
 /// MRA stems (`Pac-Man (Midway)`, `1942 (Revision B)`) have spaces,
 /// parentheses or capitals, which no MAME id has, so the lookups would
-/// read and parse ES's three files (4.2 MB) and `arcaderoms.xml` (3.5 MB)
+/// read and parse ES's three files (4.2 MB) and `arcaderoms.xml` (4.6 MB)
 /// at every start for no match. A name outside the bundled files' id
 /// shape (pinned by a test) answers as an unknown set does. A changed copy
 /// of a file (another size) is always read.
@@ -1035,15 +1035,17 @@ impl ArcadeRoms {
     }
 
     /// [`ArcadeRoms::from_document`] read straight from the bytes of a
-    /// file of the bundled one's shape: valid UTF-8 without BOM, an
+    /// file of the bundled one's shape: valid UTF-8 (a UTF-8 BOM skipped,
+    /// as pugixml does: Batocera's MAME 0.280 file starts with one), an
     /// optional `<?xml ...?>` declaration, comments and whitespace, then a
     /// `<roms>` element without attributes holding only whitespace,
     /// comments and empty `<rom .../>` elements; attribute values without
     /// `<`, tabs or line breaks, and with the five named references only.
     /// `None` for anything else (the caller parses the file with pugixml).
     fn read_flat(bytes: &[u8]) -> Option<Self> {
+        let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
         // a NUL ends pugixml's buffer early (an error, or less content)
-        if bytes.starts_with(b"\xef\xbb\xbf") || bytes.contains(&0) {
+        if bytes.contains(&0) {
             return None;
         }
         let text = std::str::from_utf8(bytes).ok()?;
@@ -1990,9 +1992,13 @@ mod tests {
         assert!(same_roms(&flat, &ArcadeRoms::load_string(xml)));
         assert_eq!(flat.display_name("q&a"), Some("Q \"&\" A"));
         assert_eq!(flat.flags("v"), ArcadeRomType::VERTICAL);
+        // a UTF-8 BOM, skipped as pugixml does
+        let xml = "\u{feff}<?xml version=\"1.0\"?><roms><rom id=\"b\" name=\"B\"/></roms>";
+        let flat = ArcadeRoms::read_flat(xml.as_bytes()).unwrap();
+        assert!(same_roms(&flat, &ArcadeRoms::load_string(xml)));
+        assert_eq!(flat.display_name("b"), Some("B"));
         // anything else is left to pugixml
         for xml in [
-            "\u{feff}<roms></roms>",
             "<roms a=\"1\"></roms>",
             "<other/>",
             "<roms><rom id=\"x\" name=\"X\"></rom></roms>",
@@ -2175,7 +2181,7 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/resources/arcaderoms.xml"
         ));
-        assert_eq!(roms.len(), 52968);
+        assert_eq!(roms.len(), 61114);
         assert!(roms.flags("1941").contains(ArcadeRomType::VERTICAL));
         assert_eq!(
             roms.display_name("10yard"),
