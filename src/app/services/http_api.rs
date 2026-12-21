@@ -512,6 +512,8 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             o.string("Version", PROGRAM_VERSION_STRING);
             // the sort name is supported (Batocera's own build disables it)
             o.bool("SortName", true);
+            // POST /launch fires the game-selected event (upstream c0b74d4c)
+            o.bool("GameSelectedOnLaunch", true);
             o.end();
             json_answer(ex, 200, &out);
         }
@@ -1364,6 +1366,14 @@ mod ui_side {
             {
                 window::defer(move || {
                     window::cancel_screen_saver();
+                    // upstream c0b74d4c: the game was not selected in the
+                    // UI, so hooks following the selection (marquees,
+                    // backglass, DMD) would keep the previous game
+                    crate::core::scripting::fire_game_selected(
+                        file.get_source_file_data().get_system().get_name(),
+                        file.get_path(),
+                        &file.get_name(),
+                    );
                     ext::launch(&file);
                 });
                 return true;

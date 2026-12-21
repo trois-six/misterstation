@@ -335,6 +335,10 @@ fn reading_the_library() {
         caps.root().get("Version").get_string(),
         PROGRAM_VERSION_STRING
     );
+    assert!(matches!(
+        caps.root().get("GameSelectedOnLaunch"),
+        crate::app::scrapers::rapid_json::Value::True
+    ));
 
     let r = api.get("/systems");
     let systems = parse(&r);
