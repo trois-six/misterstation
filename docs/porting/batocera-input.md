@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-04T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:12:37Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -28,6 +28,7 @@ sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: es-im, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp, title: "EmulationStation InputManager.cpp" }
   - { id: udev-db, resource: "https://github.com/systemd/systemd/blob/main/src/libsystemd/sd-device/device-private.c", title: "systemd sd-device (udev database files under /run/udev/data)" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera input
@@ -138,6 +139,11 @@ per hotplug.
 * `player_input_configs` (`getInputConfigs`), `joysticks()`,
   `joystick_battery_level` and `last_known_players_device_indexes` serve
   the menu and the controller activity of the overlays.
+* Keypad Enter acts as Return (upstream 07e76e75[^upstream]): a keyboard
+  key event for keypad Enter reaches the window as Return unless the
+  keyboard configuration maps keypad Enter itself, so remotes that pair as
+  a keyboard and send keypad Enter for OK can select. The lookup runs only
+  for that key.
 
 ## Resting values (I11)
 
@@ -1045,3 +1051,4 @@ families, the changes made after that run).
 [^b-menu]: Batocera GuiMenu.cpp
 [^es-im]: EmulationStation InputManager.cpp
 [^udev-db]: systemd sd-device (udev database files under /run/udev/data)
+[^upstream]: Batocera upstream review, December 2026

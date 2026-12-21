@@ -59,10 +59,10 @@ use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 
-use super::backend::keycodes::{SDLK_BACKSPACE, SDLK_F4};
+use super::backend::keycodes::{SDLK_BACKSPACE, SDLK_F4, SDLK_KP_ENTER, SDLK_RETURN};
 #[cfg(test)]
 use super::backend::keycodes::{
-    SDLK_DOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_LEFT, SDLK_LEFTBRACKET, SDLK_RETURN, SDLK_RIGHT,
+    SDLK_DOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_LEFT, SDLK_LEFTBRACKET, SDLK_RIGHT,
     SDLK_RIGHTBRACKET, SDLK_UP,
 };
 use super::backend::{Event, EventSource, JoystickId, JoystickInfo};
@@ -612,6 +612,27 @@ fn window_input(device: i32, input: Input) {
     }
 }
 
+/// Batocera's `getKeyboardKeyId` (07e76e75): keypad Enter acts as Return,
+/// unless the keyboard config maps it itself. Remotes that pair as a
+/// keyboard send keypad Enter for their OK button.
+fn keyboard_key_id(keycode: i32) -> i32 {
+    if keycode != SDLK_KP_ENTER {
+        return keycode;
+    }
+    let mapped = get_input_config_by_device(DEVICE_KEYBOARD).is_some_and(|config| {
+        !config
+            .get_mapped_to(Input::new(
+                DEVICE_KEYBOARD,
+                InputType::Key,
+                SDLK_KP_ENTER,
+                1,
+                true,
+            ))
+            .is_empty()
+    });
+    if mapped { keycode } else { SDLK_RETURN }
+}
+
 /// Whether joystick `device` may control ES under `FirstJoystickOnly`.
 fn first_joystick_accepts(device: JoystickId) -> bool {
     if !settings::get_bool("FirstJoystickOnly") {
@@ -740,7 +761,13 @@ pub fn parse_event(ev: &Event) -> bool {
 
             window_input(
                 DEVICE_KEYBOARD,
-                Input::new(DEVICE_KEYBOARD, InputType::Key, keycode, 1, false),
+                Input::new(
+                    DEVICE_KEYBOARD,
+                    InputType::Key,
+                    keyboard_key_id(keycode),
+                    1,
+                    false,
+                ),
             );
             true
         }
@@ -748,7 +775,13 @@ pub fn parse_event(ev: &Event) -> bool {
         Event::KeyUp { keycode } => {
             window_input(
                 DEVICE_KEYBOARD,
-                Input::new(DEVICE_KEYBOARD, InputType::Key, keycode, 0, false),
+                Input::new(
+                    DEVICE_KEYBOARD,
+                    InputType::Key,
+                    keyboard_key_id(keycode),
+                    0,
+                    false,
+                ),
             );
             true
         }
