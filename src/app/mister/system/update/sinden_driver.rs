@@ -158,8 +158,9 @@ fn source(url: &str) -> &str {
 #[must_use]
 pub fn run_version(program: &Path) -> Option<String> {
     // a file just written may still be open in a child forked meanwhile
-    // (until its exec): ETXTBSY, retried a moment
-    for _ in 0..20 {
+    // (until its exec): ETXTBSY, retried for up to 5 s (a fork's window
+    // before its exec is long under qemu-user with many test threads)
+    for _ in 0..100 {
         match std::process::Command::new(program)
             .arg("--version")
             .stdin(std::process::Stdio::null())
