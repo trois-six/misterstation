@@ -67,6 +67,12 @@ const DEP_RECOVERY: u8 = 1;
 /// [`Dep::Custom`]: an arcade database (key: the resource, value: its
 /// path, a line break and its signature).
 const DEP_RESOURCE: u8 = 2;
+/// [`Dep::Custom`]: the scan read the content of game files (multi-game
+/// zips, arcade MRAs: key the system's name, value `"1"`). Always valid:
+/// such content is read again by UPDATE GAMELISTS, or when a folder the
+/// scan listed changes (Degauss's rebuild semantics); its use is to give
+/// the system an index even without a gamelist.
+const DEP_CONTENT: u8 = 3;
 /// [`Effect::Custom`]: the gamelist size the recovery entries of a
 /// folder are for (key: the folder, value: the size).
 const EFFECT_RECOVERY_SIZE: u8 = 1;
@@ -222,6 +228,23 @@ fn stale(system: &str, why: &str) {
     let mut stale = lock(&STALE);
     if !stale.iter().any(|s| s == system) {
         stale.push(system.to_owned());
+    }
+}
+
+/// MiSTerStation: the scan of `system` read the content of game files
+/// (a zip's central directory, an MRA), which only the index saves at the
+/// next start: while an index is built it is recorded (the system then
+/// gets one, gamelist or not); otherwise the system is queued for a build
+/// (a system without a gamelist is not otherwise). Called once per scan.
+pub(crate) fn note_content_read(system: &str) {
+    if input_deps::recording() {
+        input_deps::note(Dep::Custom {
+            kind: DEP_CONTENT,
+            key: system.to_owned(),
+            value: "1".to_owned(),
+        });
+    } else if enabled() && !building() {
+        stale(system, "game files read");
     }
 }
 
@@ -493,6 +516,7 @@ fn still_valid(dep: &Dep) -> bool {
                 value == if present { "1" } else { "0" }
             }
             DEP_RESOURCE => resource_state(key) == *value,
+            DEP_CONTENT => true,
             _ => false,
         },
         Dep::Uncacheable => false,
@@ -631,10 +655,14 @@ pub(crate) fn build(node: &SystemNode) -> Option<Vec<u8>> {
     });
     BUILDING.with(|b| b.set(false));
     // no index without a gamelist read: what the index saves is its parse
-    // (the folders are listed again to check it), and a file more to read
-    let gamelist =
-        |d: &Dep| matches!(d, Dep::File { path, sig: Some(_) } if path.ends_with("/gamelist.xml"));
-    if recorded.deps.contains(&Dep::Uncacheable) || !recorded.deps.iter().any(gamelist) {
+    // (the folders are listed again to check it), and a file more to read;
+    // or the reading of game files' content (see `note_content_read`)
+    let saves_reads = |d: &Dep| match d {
+        Dep::File { path, sig: Some(_) } => path.ends_with("/gamelist.xml"),
+        Dep::Custom { kind, .. } => *kind == DEP_CONTENT,
+        _ => false,
+    };
+    if recorded.deps.contains(&Dep::Uncacheable) || !recorded.deps.iter().any(saves_reads) {
         return None;
     }
 

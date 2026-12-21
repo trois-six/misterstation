@@ -1390,6 +1390,22 @@ pub fn launch_path(spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
             "\"{text}\" is extracted when it is launched from the game list"
         )));
     }
+    // a game of a multi-game zip (`zip_library`): its path through the
+    // zip, checked as the scan lists it (the archive reopened: a member
+    // gone or renamed since is reported before Main is asked)
+    if let Some((archive, member)) = super::zip_library::split_member(&text)
+        && Path::new(archive).is_file()
+    {
+        super::zip_library::check_member(archive, member).map_err(|why| {
+            MisterError::InvalidMgl(format!("\"{member}\" in \"{archive}\": {why}"))
+        })?;
+        if writes_to(spec, member) {
+            return Err(MisterError::InvalidMgl(format!(
+                "Main_MiSTer would mount \"{member}\" from \"{archive}\", read only: unzip it"
+            )));
+        }
+        return Ok(rom.to_path_buf());
+    }
     let zip_end = is_zip(rom).then_some(text.len());
     // a ROM set (Neo Geo): the zip is the game, Main reads the set's files
     // in it (`neogeo_romset_tx`)

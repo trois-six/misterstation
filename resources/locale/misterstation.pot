@@ -3259,6 +3259,18 @@ msgstr ""
 msgid "Ignore 'The' and 'A' if at the start."
 msgstr ""
 
+msgid "SHOW MULTI-GAME ZIPS AS FOLDERS"
+msgstr ""
+
+msgid "A zip holding several games opens as a folder of them."
+msgstr ""
+
+msgid "HIDE ARCADE GAMES WITHOUT ROMS"
+msgstr ""
+
+msgid "Hides the arcade games whose ROM zips are missing."
+msgstr ""
+
 msgid "VOLUME"
 msgstr ""
 

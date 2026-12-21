@@ -1068,8 +1068,43 @@ pub(super) fn add_gamelist_option_groups(
             Some(reload_all_on_change(flags)),
         );
     }
+    // MiSTerStation (Degauss parity, MiSTer mode): what the scan lists;
+    // the games are reloaded when the menu closes (ES's menu, whose
+    // finalizer acts on `reload_games`)
+    if es_menu && crate::app::mister::framebuffer::is_mister() {
+        add_mister_library_rows(s, flags);
+    }
 
     add_icon_group(s, flags, es_menu);
+}
+
+/// The MiSTer rows of [`add_gamelist_option_groups`] (Degauss's Library
+/// options): SHOW MULTI-GAME ZIPS AS FOLDERS (`mister::zip_library`) and
+/// HIDE ARCADE GAMES WITHOUT ROMS (`mister::arcade_roms`), both off by
+/// default.
+fn add_mister_library_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    use crate::app::mister::{arcade_roms, zip_library};
+    for (label, help, key) in [
+        (
+            n_("SHOW MULTI-GAME ZIPS AS FOLDERS"),
+            n_("A zip holding several games opens as a folder of them."),
+            zip_library::SETTING,
+        ),
+        (
+            n_("HIDE ARCADE GAMES WITHOUT ROMS"),
+            n_("Hides the arcade games whose ROM zips are missing."),
+            arcade_roms::SETTING,
+        ),
+    ] {
+        let f = flags.clone();
+        s.add_switch(
+            tr(label),
+            tr(help),
+            key,
+            true,
+            Some(Rc::new(move || f.reload_games.set(true))),
+        );
+    }
 }
 
 /// The ICONS group of [`add_gamelist_option_groups`].

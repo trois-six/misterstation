@@ -192,6 +192,20 @@ fn lower_extension(path: &str) -> String {
     ext.to_ascii_lowercase()
 }
 
+/// MiSTerStation (multi-game zips, `mister::zip_library`): a game inside
+/// a zip (`<archive>.zip/<member>`), as an index into the archive's
+/// entries, found as Main_MiSTer finds it (ASCII case ignored); `None`
+/// for any other path.
+fn zip_member(path: &str) -> Option<(Archive<File>, usize)> {
+    let (archive, member) = crate::app::mister::zip_library::split_member(path)?;
+    let zip = Archive::open(File::open(archive).ok()?, Options::MINIZ).ok()?;
+    let rom = zip
+        .entries
+        .iter()
+        .position(|e| !e.is_dir() && e.name.eq_ignore_ascii_case(member))?;
+    Some((zip, rom))
+}
+
 /// `ApiSystem::getMD5(fileName, fromZipContents)`: the MD5 of a ROM
 /// (lower-case hex), empty when it cannot be read. With
 /// `from_zip_contents`, a zip holding a single file (`.txt` files and
@@ -200,6 +214,11 @@ fn lower_extension(path: &str) -> String {
 /// (every file, concatenated).
 pub fn get_md5(file_name: &str, from_zip_contents: bool) -> String {
     log::debug!("getMD5 >> {file_name}");
+
+    // MiSTerStation: a game inside a multi-game zip, whatever the flag
+    if let Some((mut zip, rom)) = zip_member(file_name) {
+        return zip.open_entry(rom).and_then(md5_of).unwrap_or_default();
+    }
 
     let ext = lower_extension(file_name);
     if ext == ".zip" && from_zip_contents {
@@ -231,6 +250,11 @@ pub fn get_md5(file_name: &str, from_zip_contents: bool) -> String {
 /// holding a single file (`.txt` files and folders aside).
 pub fn get_crc32(file_name: &str, from_zip_contents: bool) -> String {
     log::debug!("getCRC32 >> {file_name}");
+
+    // MiSTerStation: a game inside a multi-game zip, whatever the flag
+    if let Some((zip, rom)) = zip_member(file_name) {
+        return crc_hex(zip.entries[rom].crc);
+    }
 
     let ext = lower_extension(file_name);
 

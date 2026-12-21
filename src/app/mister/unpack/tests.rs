@@ -1196,6 +1196,62 @@ fn a_mounted_image_main_would_read_from_a_zip_is_refused() {
     assert_eq!(launch_path(&msx2(), &zip).unwrap(), zip.join("Game.rom"));
 }
 
+/// A game of a multi-game zip (`zip_library`): the MGL names its path
+/// through the zip, once the member is found as Main finds it; a member
+/// gone, one Main cannot open or a mounted image is refused before Main is
+/// asked; a folder named like a zip is still refused as before.
+#[test]
+fn a_game_of_a_multi_game_zip_goes_through_the_zip() {
+    let dir = tempfile::tempdir().unwrap();
+    let zip = dir.path().join("Pack.zip");
+    let mut bytes = build(&[
+        ZipMember::file("Hand/Mario.nes", b"m"),
+        ZipMember::file("Zelda.nes", b"z"),
+        ZipMember::file("Disk.vhd", b"v"),
+        ZipMember::file("Secret.nes", b"s"),
+    ]);
+    // the central record of Secret.nes: encrypted
+    let at = (0..bytes.len() - 56)
+        .rev()
+        .find(|&i| {
+            bytes[i..].starts_with(&[0x50, 0x4b, 0x01, 0x02])
+                && bytes[i + 46..].starts_with(b"Secret")
+        })
+        .unwrap();
+    bytes[at + 8] |= 1;
+    fs::write(&zip, bytes).unwrap();
+    let game = zip.join("Hand/Mario.nes");
+    assert_eq!(launch_path(&nes(), &game).unwrap(), game);
+    assert_eq!(mgl_file(&nes(), &game), game.to_string_lossy());
+    // Main ignores ASCII case: so does the check
+    let upper = zip.join("ZELDA.NES");
+    assert_eq!(launch_path(&nes(), &upper).unwrap(), upper);
+    let refused = |rom: &Path, what: &str| {
+        assert!(
+            matches!(
+                launch_path(&nes(), rom),
+                Err(MisterError::InvalidMgl(why)) if why.contains(what)
+            ),
+            "{}",
+            rom.display()
+        );
+    };
+    refused(&zip.join("Gone.nes"), "not in the archive");
+    refused(&zip.join("Secret.nes"), "encrypted");
+    assert!(matches!(
+        launch_path(&msx2(), &zip.join("Disk.vhd")),
+        Err(MisterError::InvalidMgl(why)) if why.contains("unzip")
+    ));
+    // a folder whose name holds ".zip": Main would split there
+    fs::create_dir(dir.path().join("Old.zip")).unwrap();
+    let file = dir.path().join("Old.zip/Game.nes");
+    fs::write(&file, b"g").unwrap();
+    assert!(matches!(
+        launch_path(&nes(), &file),
+        Err(MisterError::InvalidMgl(why)) if why.contains("rename")
+    ));
+}
+
 #[cfg(feature = "mister-linux-update")]
 mod seven_zip_cartridges {
     use super::seven_zip::seven_zip;

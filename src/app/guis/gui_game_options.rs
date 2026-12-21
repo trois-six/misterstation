@@ -752,7 +752,9 @@ impl GuiGameOptions {
                 );
             }
 
-            if full {
+            // MiSTerStation: a game inside a multi-game zip is not a file
+            // of its own (`mister::zip_library`): not deleted from here
+            if full && crate::app::mister::zip_library::split_member(game.get_path()).is_none() {
                 let (s, g) = (state.clone(), game.clone());
                 entry(
                     if is_image_viewer {
