@@ -699,6 +699,52 @@ pub(crate) fn argument_pieces(options: &LaunchGameOptions, retroarch: bool) -> V
     }
 }
 
+/// The launch command as the log shows it: the shell word after each
+/// `-netplaypass ` written `***` (upstream 842be0bf; the password reaches
+/// the command escaped or quoted, so the whole word is masked, not
+/// Batocera's plain text of it).
+pub(crate) fn mask_password(command: &str) -> std::borrow::Cow<'_, str> {
+    const FLAG: &str = "-netplaypass ";
+    if !command.contains(FLAG) {
+        return std::borrow::Cow::Borrowed(command);
+    }
+    let mut out = String::with_capacity(command.len());
+    let mut rest = command;
+    while let Some(at) = rest.find(FLAG) {
+        let (head, tail) = rest.split_at(at + FLAG.len());
+        out.push_str(head);
+        let end = shell_word_end(tail);
+        if end > 0 {
+            out.push_str("***");
+        }
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    std::borrow::Cow::Owned(out)
+}
+
+/// The byte length of the shell word `text` starts with (quotes and
+/// backslashes as `sh` reads them).
+fn shell_word_end(text: &str) -> usize {
+    let (mut single, mut double, mut escaped) = (false, false, false);
+    for (i, c) in text.char_indices() {
+        if escaped {
+            escaped = false;
+        } else if single {
+            single = c != '\'';
+        } else if c == '\\' {
+            escaped = true;
+        } else if c == '"' {
+            double = !double;
+        } else if !double && c == '\'' {
+            single = true;
+        } else if !double && c.is_whitespace() {
+            return i;
+        }
+    }
+    text.len()
+}
+
 /// Batocera's text of [`argument_pieces`].
 #[cfg(test)]
 pub(crate) fn argument(options: &LaunchGameOptions) -> String {

@@ -1855,7 +1855,7 @@ impl FileData {
         let exit_code = match mister_spec {
             Some(spec) => launch_mister_core(spec, self.get_path(), &choice),
             None => {
-                log::info!("\t{command}");
+                log::info!("\t{}", netplay::mask_password(&command));
                 let exit_code = exit_code_of(platform::run_game_command(&run_command(&command)));
 
                 if exit_code != 0 {

@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-16T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:15:54Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -18,6 +18,7 @@ sources:
   - { id: options, resource: /porting/batocera-options.md, title: "Batocera options engine" }
   - { id: retroarch, resource: https://github.com/libretro/RetroArch/blob/v1.19.1/retroarch.c, title: "RetroArch 1.19.1 retroarch.c (command line options: --host, --connect, --port, --mitm-session, --nick)" }
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: "EmulationStation FileData.cpp" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera file data and launch
@@ -603,6 +604,13 @@ notes](batocera-installation.md) ("Netplay").
   of the settings); the lobby's own refusals in
   `guis/gui_net_play/tests.rs` (`hostile_rooms_are_left_out`). Each fails
   without its code.
+* **The password stays out of the log** (upstream 842be0bf[^upstream]):
+  the launch log line writes the shell word after each `-netplaypass `
+  as `***` (`netplay::mask_password`). Batocera replaces its plain text
+  of the password; here the password reaches the command escaped or
+  quoted (SEC-7, SEC-13), so the whole word is masked. A command without
+  `-netplaypass ` is logged as is, without allocating (test
+  `the_log_masks_the_password`).
 
 # Launching (`launch_game`)
 
@@ -867,3 +875,4 @@ folders.
 [^es-filedata]: EmulationStation FileData.cpp
 [^b43-filedata]: Batocera 43.1 FileData.cpp (getlaunchCommand)
 [^retroarch]: RetroArch 1.19.1 retroarch.c (command line options: --host, --connect, --port, --mitm-session, --nick)
+[^upstream]: Batocera upstream review, December 2026

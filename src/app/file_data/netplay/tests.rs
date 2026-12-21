@@ -32,6 +32,24 @@ fn batocera(on: bool) {
 }
 
 #[test]
+fn the_log_masks_the_password() {
+    // upstream 842be0bf, with the quoted or escaped word masked whole
+    assert_eq!(mask_password("emu -rom a.nes"), "emu -rom a.nes");
+    assert_eq!(
+        mask_password("emu -netplaypass pass -netplaysession x"),
+        "emu -netplaypass *** -netplaysession x"
+    );
+    assert_eq!(
+        mask_password("emu -netplaypass \"p a s\\\"s\" -x"),
+        "emu -netplaypass *** -x"
+    );
+    assert_eq!(
+        mask_password("emu -netplaypass 'a b' -netplaypass c\\ d"),
+        "emu -netplaypass *** -netplaypass ***"
+    );
+}
+
+#[test]
 fn arguments_of_each_mode() {
     let mut o = LaunchGameOptions::default();
     assert_eq!(argument(&o), "");
