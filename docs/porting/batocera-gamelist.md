@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview and its thumbnail grid, Batocera's new info panel elements and the detailed view's `md_video`, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:21:09Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -20,6 +20,7 @@ sources:
   - { id: b-ilist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/IList.h, title: "Batocera IList.h" }
   - { id: es-isgl, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/ISimpleGameListView.cpp, title: "RetroPie ISimpleGameListView.cpp" }
   - { id: es-basic, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/views/gamelist/BasicGameListView.cpp, title: "RetroPie BasicGameListView.cpp" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera game list views
@@ -316,10 +317,13 @@ Batocera's bindables[^b-filedata][^b-binding]:
   tables (D34, `game_has_trait`).
 * `global`: the theme environment's `global_value`
   (`core/components/theme_ext.rs`) answers first, with `network`,
-  `battery` and `batteryLevel` from `system_status`; it also answers
-  `cheevos` (always false) and `cheevosUser` and `ip` (always empty),
-  which hides this source's `cheevos` / `cheevosUser` (an open gap, V12
-  in the [follow-ups](follow-ups.md)).
+  `battery` and `batteryLevel` from `system_status`, and `ip` (the
+  address Batocera's `queryIPAddress` picks, IPv4 first, refreshed when
+  the network changes: upstream 44d7861a[^upstream], see the [theme
+  rendering notes](batocera-theme-rendering.md)); it also answers
+  `cheevos` (always false) and `cheevosUser` (always empty), which hides
+  this source's `cheevos` / `cheevosUser` (an open gap, V12 in the
+  [follow-ups](follow-ups.md)).
 * The extras of a Batocera theme are bound on every cursor change (basic
   view: its own cursor flag; detailed, video, grid: their info panel
   update) through the registered bindings updater; nothing happens for a
@@ -412,3 +416,4 @@ JUMP TO and SELECT RANDOM GAME in the list options
 [^b-ilist]: Batocera IList.h
 [^es-isgl]: RetroPie ISimpleGameListView.cpp
 [^es-basic]: RetroPie BasicGameListView.cpp
+[^upstream]: Batocera upstream review, December 2026

@@ -883,6 +883,82 @@ fn netplay_enabled() -> bool {
         && crate::core::system_conf::get_bool("global.netplay", false)
 }
 
+/// `{global:ip}` (upstream 44d7861a): the address
+/// ([`system_status::ip_address`]), and the views' bound extras bound
+/// again when it changes.
+///
+/// Free when unused: the kernel's network change reports (a netlink
+/// socket the main loop's wait watches, [`system_status::events`]) are
+/// opened the first time a theme binds the value, where Batocera's
+/// watcher thread polls the address every few seconds. Each report reads
+/// the address again (one netlink request); only a different address
+/// bumps [`generation`], which the views compare on their update
+/// ([`BoundComponents::is_stale`]). The socket stays open once opened.
+pub mod global_ip {
+    use std::cell::Cell;
+
+    use super::system_status;
+
+    thread_local! {
+        /// Bumped when a global value bound by a theme changed.
+        static GENERATION: Cell<u32> = const { Cell::new(0) };
+        /// The change reports were asked for (opened or not).
+        static WATCHED: Cell<bool> = const { Cell::new(false) };
+        #[cfg(all(target_os = "linux", not(test)))]
+        static WATCH: std::cell::RefCell<Option<crate::core::wait_fds::Watch>> =
+            const { std::cell::RefCell::new(None) };
+    }
+
+    /// The value of `{global:ip}`; the first call watches the network.
+    #[must_use]
+    pub fn value() -> String {
+        if !WATCHED.with(|w| w.replace(true)) {
+            watch();
+        }
+        system_status::ip_address().unwrap_or_default()
+    }
+
+    /// The generation of the global values (see the module docs).
+    pub fn generation() -> u32 {
+        GENERATION.with(Cell::get)
+    }
+
+    /// The network changed: the address is read again, the views bind
+    /// their extras again when it differs.
+    pub fn on_network_change() {
+        let before = system_status::ip_address();
+        if system_status::ip_address_now() != before {
+            // (the watch's callback runs at the start of a frame: the
+            // views' update of that frame binds again)
+            GENERATION.with(|g| g.set(g.get().wrapping_add(1)));
+        }
+    }
+
+    #[cfg(all(target_os = "linux", not(test)))]
+    fn watch() {
+        use system_status::events;
+        match events::route_socket() {
+            Ok(fd) => {
+                let watch = crate::core::wait_fds::watch(fd, events::route_filter, |_failed| {
+                    on_network_change();
+                });
+                WATCH.with_borrow_mut(|w| *w = Some(watch));
+            }
+            Err(e) => log::warn!("No network change reports ({e}): {{global:ip}} not refreshed"),
+        }
+    }
+
+    /// A changed global value, for the tests.
+    #[cfg(test)]
+    pub fn bump_for_test() {
+        GENERATION.with(|g| g.set(g.get().wrapping_add(1)));
+    }
+
+    /// (the tests call [`on_network_change`] themselves)
+    #[cfg(any(not(target_os = "linux"), test))]
+    fn watch() {}
+}
+
 /// `GlobalBinding::getProperty`.
 fn global_value(name: &str) -> Option<BoundValue> {
     let env = theme_data::environment();
@@ -902,9 +978,11 @@ fn global_value(name: &str) -> Option<BoundValue> {
         "battery" => BoundValue::Bool(system_status::battery().has_battery),
         "batteryLevel" => BoundValue::Int(i64::from(system_status::battery().level)),
         "network" => BoundValue::Bool(system_status::network_connected()),
+        // upstream 44d7861a: refreshed when the network changes
+        "ip" => BoundValue::Str(global_ip::value()),
         // values of features MiSTerStation does not have at this layer
         "cheevos" => BoundValue::Bool(false),
-        "cheevosUser" | "ip" => BoundValue::Str(String::new()),
+        "cheevosUser" => BoundValue::Str(String::new()),
         // netplay: Batocera's values on a Batocera installation (its
         // `global.netplay`), not supported elsewhere
         "netplay.username" => BoundValue::Str(if netplay_enabled() {
@@ -1020,16 +1098,20 @@ pub fn has_bindings(comp: &ComponentRef) -> bool {
 /// the view is themed, so a cursor change visits only bound components
 /// (Batocera walks every extra).
 #[derive(Default)]
-pub struct BoundComponents(Vec<ComponentRef>);
+pub struct BoundComponents(Vec<ComponentRef>, std::cell::Cell<u32>);
 
 impl BoundComponents {
     /// Keeps the components (extras) that have bindings.
     pub fn collect(comps: &[ComponentRef]) -> Self {
-        Self(comps.iter().filter(|c| has_bindings(c)).cloned().collect())
+        Self(
+            comps.iter().filter(|c| has_bindings(c)).cloned().collect(),
+            std::cell::Cell::new(global_ip::generation()),
+        )
     }
 
     /// Re-binds them to the item of `src` (a cursor change).
     pub fn update(&self, src: &dyn BindingSource) {
+        self.1.set(global_ip::generation());
         for c in &self.0 {
             update_bindings(c, src);
         }
@@ -1037,6 +1119,13 @@ impl BoundComponents {
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// Whether a global value they may show changed since they were last
+    /// bound (`{global:ip}`, upstream 44d7861a): the views bind them again
+    /// on their update. Two thread-local reads, false without components.
+    pub fn is_stale(&self) -> bool {
+        !self.0.is_empty() && self.1.get() != global_ip::generation()
     }
 
     #[cfg(test)]

@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:21:16Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -53,7 +53,7 @@ existing items under "Other follow-ups".
 | M22: HIDE MISTERSTATION WHEN RUNNING A GAME only drops the launch splash; `file_data::launch_game` still deinitializes the window at every launch, and `HideWindowFullReinit` is never read | with `HideWindow`, hide the window and keep the textures instead of `window::deinit`, with a full re-init per `HideWindowFullReinit` (not on MiSTer, which releases the framebuffer) |
 | D8: the LANGUAGE and REGION filters index only the stored `lang` / `region`; Batocera detects them from the file name when it builds the index (the port detects them for the region flags and REDETECT only) | call `detect_language_and_region(false)` (in memory, gamelist not marked changed) before `file_filter_index`'s `manage_extended_entries` indexes them, as Batocera's `addToIndex` |
 | V11: the system view's info text lacks Batocera's variants for collections and non-game items; the theme property `systemInfoCountOnly` is parsed but never read | port SystemView's info text variants and honour `systemInfoCountOnly` in `SystemView::set_info_text` |
-| V12: `{global:cheevos}` is always false and `{global:cheevosUser}` always empty (`theme_ext::WithGlobals` resolves the `global` namespace first and hides `game_binding::global_property`); `{global:ip}` is never resolved | let `theme_ext::global_value` defer `cheevos` / `cheevosUser` to the RetroAchievements settings and resolve `ip` from `system_status` |
+| V12: `{global:cheevos}` is always false and `{global:cheevosUser}` always empty (`theme_ext::WithGlobals` resolves the `global` namespace first and hides `game_binding::global_property`) | let `theme_ext::global_value` defer `cheevos` / `cheevosUser` to the RetroAchievements settings (`{global:ip}` is resolved since upstream 44d7861a's port) |
 | L14: the Wine runners choice lists only `es_features.cfg`'s values, not the runners `batocera-wine-runners` reports (x86 Batocera only) | fill the runners list from `batocera-wine-runners` on a Batocera installation, as the shader and decoration lists are |
 | L17 (not ported): Batocera reloads all games after a `windows_installers` game exits; the port returns as after any game (x86 Batocera only) | after a launch from `windows_installers`, call `view_controller::reload_all_games(false)` instead of the return animation |
 | J1, J6: the PDF viewer and QUICK ACCESS's VIEW USER MANUAL are behind the `pdf` feature, which no release build enables (Pi tarball `gles,music,ffmpeg`, desktop default `desktop,music`): PDF manuals never open, against the decision "PDF only on PC and Raspberry Pi" | add `pdf` to the Pi release features (justfile `pi_features`, `scripts/build-aarch64.sh`) and the desktop default, and record the binary size |
