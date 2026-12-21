@@ -4,7 +4,7 @@ title: "Batocera system view, view controller and game list views (N5-N9, F7, C1
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, game carousel view, game name decorations, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller, the game list views and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:03:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:23:53Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -26,6 +26,7 @@ sources:
   - { id: resources, resource: /porting/core-resources.md, title: "Core resources porting notes" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue and splash screens" }
   - { id: launch, resource: /porting/batocera-launch.md, title: "Batocera file data and launch" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera system view, view controller and game list views
@@ -348,6 +349,22 @@ always get all of Batocera's decorations (`GameNameFormatter::batocera`).
 * ES's passkey listening is kept in the controller (Batocera only listens
   in its unlock popup): with ES's `DisableKidStartMenu` the Kid mode has
   no menu to unlock from.
+* Alt+Return (upstream 9f961039[^upstream]): with the left Alt key held
+  (`alt_pressed`, set and cleared by its keyboard events), Return toggles
+  the SDL window between windowed and full screen (a window becomes a
+  borderless window as large as the desktop, SDL's
+  `FULLSCREEN_DESKTOP`; a full screen becomes a window of its size; the
+  next toggle gives the configuration back). The input is consumed. The
+  main loop opens the window again in the other mode and rebuilds the
+  views when the screen size changed (`es_main::request_full_screen_toggle`,
+  `PlatformState::toggle_full_screen`); Batocera changes the window's
+  mode in place and lays the views out again on the resizable window's
+  `SDL_WINDOWEVENT_RESIZED`. Nothing on the framebuffer (MiSTer) or the
+  development window. Not saved: the next start uses `Windowed` again,
+  as Batocera.
+* F9 (upstream 9f961039): shows or hides the frame rate (`DrawFramerate`,
+  not saved), unless the keyboard configuration maps F9 (as F3 and F5
+  here: Batocera bug fixed, a mapped key also did its ES input).
 
 ## Reloads (D19, F5, boot)
 
@@ -510,3 +527,4 @@ text), `game_binding.rs` (`fullName`, the `grid` namespace),
 [^resources]: Core resources porting notes
 [^notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
 [^launch]: Batocera file data and launch
+[^upstream]: Batocera upstream review, December 2026

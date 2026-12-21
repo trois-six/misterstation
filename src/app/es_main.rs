@@ -875,6 +875,9 @@ pub struct PlatformState {
     /// The rotation of the display last opened (`None` before the first):
     /// a turn makes a rotation preview's question ready.
     opened_rotate: Option<i32>,
+    /// Alt+Return (upstream 9f961039): the window's own `windowed`,
+    /// `fullscreen_borderless` and window size, kept while toggled.
+    before_toggle: Option<(bool, bool, i32, i32)>,
 }
 
 impl PlatformState {
@@ -897,7 +900,44 @@ impl PlatformState {
             base_screen: None,
             screen_size: (0, 0),
             opened_rotate: None,
+            before_toggle: None,
         }
+    }
+
+    /// Batocera's `Renderer::toggleFullScreen` (Alt+Return, upstream
+    /// 9f961039), for the next [`reopen`](Self::reopen): a window becomes
+    /// a borderless window as large as the desktop (SDL's
+    /// `FULLSCREEN_DESKTOP`), a full screen a window of the same size; the
+    /// next toggle gives the configuration back. SDL windows only (false
+    /// elsewhere: the framebuffer, the development window).
+    ///
+    /// Batocera changes the window's mode in place and relies on its
+    /// resizable window's `SDL_WINDOWEVENT_RESIZED` to lay the views out
+    /// again; here the window is opened again at its new size and the
+    /// views rebuilt for it, the same result.
+    pub fn toggle_full_screen(&mut self) -> bool {
+        if self.config.driver != VideoDriver::Sdl {
+            return false;
+        }
+        let c = &mut self.config;
+        if let Some((windowed, borderless, width, height)) = self.before_toggle.take() {
+            (c.windowed, c.fullscreen_borderless) = (windowed, borderless);
+            (c.window_width, c.window_height) = (width, height);
+            return true;
+        }
+        self.before_toggle = Some((
+            c.windowed,
+            c.fullscreen_borderless,
+            c.window_width,
+            c.window_height,
+        ));
+        if c.windowed {
+            (c.windowed, c.fullscreen_borderless) = (false, true);
+            (c.window_width, c.window_height) = (0, 0);
+        } else {
+            (c.windowed, c.fullscreen_borderless) = (true, false);
+        }
+        true
     }
 
     /// Degauss's folder rotation (not in ES): the configuration turned
@@ -1090,6 +1130,21 @@ thread_local! {
     /// before (a rotation, MiSTer's CRT output): the main loop rebuilds
     /// the views.
     static SCREEN_RESIZED: Cell<bool> = const { Cell::new(false) };
+    /// Alt+Return was pressed ([`request_full_screen_toggle`]).
+    static FULL_SCREEN_TOGGLE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Batocera's Alt+Return (upstream 9f961039): the main loop toggles the
+/// window between windowed and full screen at its next step
+/// ([`PlatformState::toggle_full_screen`]).
+pub fn request_full_screen_toggle() {
+    FULL_SCREEN_TOGGLE.with(|t| t.set(true));
+}
+
+/// Takes a pending Alt+Return (tests).
+#[cfg(test)]
+pub fn take_full_screen_toggle_for_test() -> bool {
+    FULL_SCREEN_TOGGLE.with(Cell::take)
 }
 
 /// Asks for the screen's rotation (`None`: AUTO) and offsets of MiSTer's
@@ -1673,6 +1728,23 @@ pub struct EsLoop {
 }
 
 impl EsLoop {
+    /// Alt+Return (upstream 9f961039): the window opened again in the other
+    /// mode, the views rebuilt when its size changed; whether it was.
+    fn toggle_full_screen(&self) -> bool {
+        if FULL_SCREEN_TOGGLE.with(Cell::take)
+            && let Some(platform) = self.platform.clone()
+            && platform.borrow_mut().toggle_full_screen()
+        {
+            log::info!("Toggling full screen");
+            Self::recreate(&platform, false);
+            if take_screen_resized() {
+                rebuild_for_new_screen_size();
+            }
+            return true;
+        }
+        false
+    }
+
     pub fn new(platform: Option<Rc<RefCell<PlatformState>>>) -> Self {
         Self {
             platform,
@@ -1957,6 +2029,9 @@ impl MainLoopHooks for EsLoop {
         }
         // a rotation preview's question, once the views fit the new size
         crate::app::guis::gui_rotation_preview::show_ready();
+        if self.toggle_full_screen() {
+            return PlatformStep::Resumed;
+        }
         // Degauss's folder rotation: the display opened again turned, the
         // views rebuilt for it, the folder kept open
         if let Some(rotate) = folder_rotation::take_request()

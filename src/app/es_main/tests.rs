@@ -1895,3 +1895,39 @@ fn folder_rotation_turns_the_configuration() {
     drop(state);
     renderer::deinit();
 }
+
+/// Batocera's Alt+Return (upstream 9f961039): an SDL window toggled to a
+/// borderless desktop-sized window and back to its own configuration; a
+/// full screen toggled to a window; nothing on the framebuffer.
+#[test]
+fn alt_return_toggles_an_sdl_window() {
+    let factory = || -> PlatformFactory { Box::new(|_: &VideoConfig| Err("unused".into())) };
+    let mut state = PlatformState::new(test_config(), factory(), None);
+    assert!(!state.toggle_full_screen());
+
+    let mut config = test_config();
+    config.driver = VideoDriver::Sdl;
+    config.windowed = true;
+    (config.window_width, config.window_height) = (800, 600);
+    let mut state = PlatformState::new(config.clone(), factory(), None);
+    assert!(state.toggle_full_screen());
+    let c = &state.config;
+    assert_eq!(
+        (
+            c.windowed,
+            c.fullscreen_borderless,
+            c.window_width,
+            c.window_height
+        ),
+        (false, true, 0, 0)
+    );
+    assert!(state.toggle_full_screen());
+    assert_eq!(state.config, config);
+
+    config.windowed = false;
+    let mut state = PlatformState::new(config.clone(), factory(), None);
+    assert!(state.toggle_full_screen());
+    assert!(state.config.windowed && !state.config.fullscreen_borderless);
+    assert!(state.toggle_full_screen());
+    assert_eq!(state.config, config);
+}
