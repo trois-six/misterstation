@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T10:05:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T16:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -1004,7 +1004,12 @@ the tarball of `scripts/package-release.sh mister` (one top-level folder,
   `misterstation-menu.rbf` when the release has one,
   `mister/misterstation.sh` as `/media/fat/Scripts/misterstation.sh`,
   `mister/es_systems.cfg` as `.emulationstation/es_systems.cfg`, or as
-  `es_systems.cfg.new` when the user has one (install.sh's rule), and the
+  `es_systems.cfg.new` when the user edited the one there (install.sh's
+  rule: a file whose SHA-256 is the one recorded in
+  `es_systems.cfg.installed.sha256` when a release installed it is not
+  edited and is replaced; without the record it counts as edited; a
+  release's file put in place is recorded and a stale
+  `es_systems.cfg.new` removed), and the
   program `misterstation` last; then `sync()`. Then, when a systems
   catalogue is installed (`mister-catalogue/es_systems.cfg`) and the
   release's `catalogue-revision` is newer than its own (or it has none),

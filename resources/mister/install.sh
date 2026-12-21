@@ -69,12 +69,22 @@ if [ -f "$SRC/misterstation-menu.rbf" ]; then
 	echo "Installed the menu core ($MS_DIR/misterstation-menu.rbf)."
 fi
 
-# Keep an es_systems.cfg the user edited.
-if [ -f "$ES_HOME/es_systems.cfg" ]; then
-	cp "$SRC/mister/es_systems.cfg" "$ES_HOME/es_systems.cfg.new"
-	echo "Kept $ES_HOME/es_systems.cfg; the new one is es_systems.cfg.new."
+# Keep an es_systems.cfg the user edited. One still as a release installed
+# it (its SHA-256 recorded in es_systems.cfg.installed.sha256) is replaced;
+# without a record it counts as edited.
+sha256_of() {
+	sha256sum "$1" | cut -d' ' -f1
+}
+ES_CFG="$ES_HOME/es_systems.cfg"
+ES_SUM="$ES_HOME/es_systems.cfg.installed.sha256"
+if [ -f "$ES_CFG" ] && ! { [ -f "$ES_SUM" ] &&
+	[ "$(sha256_of "$ES_CFG")" = "$(cut -d' ' -f1 "$ES_SUM")" ]; }; then
+	cp "$SRC/mister/es_systems.cfg" "$ES_CFG.new"
+	echo "Kept $ES_CFG; the new one is es_systems.cfg.new."
 else
-	cp "$SRC/mister/es_systems.cfg" "$ES_HOME/es_systems.cfg"
+	cp "$SRC/mister/es_systems.cfg" "$ES_CFG"
+	rm -f "$ES_CFG.new"
+	echo "$(sha256_of "$ES_CFG")  es_systems.cfg" >"$ES_SUM"
 fi
 
 # A systems catalogue installed from UPDATES > SYSTEMS CATALOGUE is loaded

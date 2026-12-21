@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T16:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -618,8 +618,9 @@ system's `.neo` slot, `f` index 1: the core's `FS1,*,Load ROM set`).
   `romset.xml` (Main's title; telling would cost a `stat` per set; the
   launch still reads the `romset.xml`, see above); a zip holding a
   `romset.xml` is not a set.
-* Existing installations keep the `es_systems.cfg` they have
-  (`install.sh` writes the new one as `es_systems.cfg.new`): ROM sets are
+* Existing installations keep an `es_systems.cfg` they edited, or one
+  installed before releases recorded its SHA-256 (`install.sh` writes the
+  new one as `es_systems.cfg.new`); an unedited one is replaced: ROM sets are
   listed once `romsets="1"` is on the `neogeo` slot there.
 
 ## Tests
@@ -890,8 +891,11 @@ guide: [Systems catalogue updates](../MISTER.md#systems-catalogue-updates).
   release), and only when the systems load a catalogue (not
   `es_systems_custom.cfg`, nor a file of the user's without a revision).
   The catalogue in use is read only when the release has one.
-* **Releases.** The release installer keeps the user's `es_systems.cfg`
-  and writes the release's as `es_systems.cfg.new` (`install.sh`'s rule),
+* **Releases.** The release installer keeps an `es_systems.cfg` the user
+  edited and writes the release's as `es_systems.cfg.new` (`install.sh`'s
+  rule; an unedited one, its SHA-256 the one recorded in
+  `es_systems.cfg.installed.sha256` at the previous install, is replaced;
+  the owner's decision of 2026-12-21),
   so the shipped catalogue would never reach the precedence while an
   installed catalogue is there: a user on installed revision N who
   installs a release shipping M > N would go on loading N. So, when a

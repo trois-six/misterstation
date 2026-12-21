@@ -20,8 +20,12 @@
 //!    `misterstation-menu.rbf` (when the release has one), the launcher
 //!    `mister/misterstation.sh` as `/media/fat/Scripts/misterstation.sh`,
 //!    `mister/es_systems.cfg` as `.emulationstation/es_systems.cfg` or, when
-//!    the user has one, `es_systems.cfg.new` beside it (`install.sh` keeps
-//!    the user's file the same way), and `misterstation` last. A `sync()`
+//!    the user edited the one there, `es_systems.cfg.new` beside it
+//!    (`install.sh` keeps the user's file the same way), and
+//!    `misterstation` last. The file counts as edited unless its SHA-256
+//!    is the one recorded in [`ES_SYSTEMS_SUM`] when a release installed
+//!    it; a release's `es_systems.cfg` put in place is recorded there and
+//!    a stale `es_systems.cfg.new` removed. A `sync()`
 //!    comes before the renames and after them.
 //! 5. A systems catalogue installed from UPDATES > SYSTEMS CATALOGUE
 //!    (`~/.emulationstation/mister-catalogue/es_systems.cfg`, which the
@@ -574,7 +578,7 @@ fn destination(rel: &str, setup: &ReleaseSetup, es_systems_new: &mut bool) -> Op
         "mister/misterstation.sh" => Some(setup.scripts.join("misterstation.sh")),
         "mister/es_systems.cfg" => {
             let cfg = setup.dir.join(".emulationstation/es_systems.cfg");
-            if cfg.exists() {
+            if cfg.exists() && !es_systems_unmodified(&cfg) {
                 *es_systems_new = true;
                 Some(cfg.with_file_name("es_systems.cfg.new"))
             } else {
@@ -591,6 +595,27 @@ fn destination(rel: &str, setup: &ReleaseSetup, es_systems_new: &mut bool) -> Op
         _ if rel.starts_with("LICENSES/") => Some(setup.dir.join("licenses").join(rel)),
         _ => None,
     }
+}
+
+/// Beside `es_systems.cfg`: the SHA-256 of the `es_systems.cfg` a release
+/// installed (`sha256sum`'s line), written by `install.sh` too.
+pub const ES_SYSTEMS_SUM: &str = "es_systems.cfg.installed.sha256";
+
+/// `cfg` is still the `es_systems.cfg` a release installed: its SHA-256 is
+/// the one recorded in [`ES_SYSTEMS_SUM`] beside it. Without a record (an
+/// install from before it, or a file the user made) it counts as edited.
+fn es_systems_unmodified(cfg: &Path) -> bool {
+    let Ok(record) = std::fs::read_to_string(cfg.with_file_name(ES_SYSTEMS_SUM)) else {
+        return false;
+    };
+    let Some(recorded) = record.split_whitespace().next() else {
+        return false;
+    };
+    let Ok(data) = std::fs::read(cfg) else {
+        return false;
+    };
+    let digest = ring::digest::digest(&ring::digest::SHA256, &data);
+    recorded.eq_ignore_ascii_case(&hex(digest.as_ref()))
 }
 
 /// Step 4 of the module documentation.
@@ -616,6 +641,14 @@ fn put_in_place(
             std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
         std::fs::rename(from, to).map_err(|e| format!("{}: {e}", to.display()))?;
+    }
+    if let (false, Some(hash)) = (es_systems_new, hashes.get("mister/es_systems.cfg")) {
+        // the release's es_systems.cfg is in place: recorded, so that the
+        // next release replaces it unless the user edits it
+        let es = user_es(setup);
+        let _ = std::fs::remove_file(es.join("es_systems.cfg.new"));
+        std::fs::write(es.join(ES_SYSTEMS_SUM), format!("{hash}  es_systems.cfg\n"))
+            .map_err(|e| format!("{}: {e}", es.join(ES_SYSTEMS_SUM).display()))?;
     }
     rustix::fs::sync();
     Ok(Installed {
@@ -781,6 +814,46 @@ pub(crate) mod tests {
             b"mine"
         );
         assert!(s.dir.join(".emulationstation/es_systems.cfg.new").is_file());
+    }
+
+    #[test]
+    fn an_unedited_es_systems_cfg_is_replaced() {
+        let t = tempfile::tempdir().unwrap();
+        let s = setup(t.path());
+        let es = s.dir.join(".emulationstation");
+        std::fs::create_dir_all(&es).unwrap();
+        let mut files = release_files();
+        let old = write_release(t.path(), "misterstation-v1-mister", &files);
+        files[3] = (
+            "mister/es_systems.cfg",
+            b"<systemList><system/></systemList>",
+        );
+        let new = write_release(t.path(), "misterstation-v2-mister", &files);
+
+        // the first install records what it put in place
+        assert!(!install(&old, &s, &no()).unwrap().es_systems_new);
+        assert_eq!(
+            std::fs::read_to_string(es.join(ES_SYSTEMS_SUM)).unwrap(),
+            format!("{}  es_systems.cfg\n", sha(b"<systemList/>"))
+        );
+        // not edited since: the next release's replaces it
+        std::fs::write(es.join("es_systems.cfg.new"), b"stale").unwrap();
+        assert!(!install(&new, &s, &no()).unwrap().es_systems_new);
+        assert_eq!(
+            std::fs::read(es.join("es_systems.cfg")).unwrap(),
+            b"<systemList><system/></systemList>"
+        );
+        assert!(!es.join("es_systems.cfg.new").exists());
+        // edited: kept, and the record is left as it was
+        std::fs::write(es.join("es_systems.cfg"), b"mine").unwrap();
+        let record = std::fs::read(es.join(ES_SYSTEMS_SUM)).unwrap();
+        assert!(install(&old, &s, &no()).unwrap().es_systems_new);
+        assert_eq!(std::fs::read(es.join("es_systems.cfg")).unwrap(), b"mine");
+        assert_eq!(std::fs::read(es.join(ES_SYSTEMS_SUM)).unwrap(), record);
+        // no record (an install from before it): counts as edited
+        std::fs::remove_file(es.join(ES_SYSTEMS_SUM)).unwrap();
+        std::fs::write(es.join("es_systems.cfg"), b"<systemList/>").unwrap();
+        assert!(install(&new, &s, &no()).unwrap().es_systems_new);
     }
 
     /// A catalogue file of `revision`.

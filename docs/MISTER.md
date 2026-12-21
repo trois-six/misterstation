@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-18T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T16:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -773,8 +773,11 @@ load, it is used instead of `.emulationstation/es_systems.cfg` (the
 built-in catalogue, or your own file) only while it is newer than that
 file and this MiSTerStation can read it: a newer `es_systems.cfg` takes
 over by itself. Installing a MiSTerStation release (START LOCAL MEDIA
-UPDATE or `install.sh`) keeps your `es_systems.cfg` (the release's is
-written as `es_systems.cfg.new`), but replaces an installed catalogue
+UPDATE or `install.sh`) replaces `es_systems.cfg` when it is still the
+one a release installed (its SHA-256 is recorded in
+`es_systems.cfg.installed.sha256` beside it), and keeps it when you edited
+it (or it predates that record: the release's is then written as
+`es_systems.cfg.new`); it also replaces an installed catalogue
 with the release's when the release's revision is newer (the installed
 one becomes the previous one); an installed catalogue as new or newer
 than the release's stays. A damaged installed catalogue
