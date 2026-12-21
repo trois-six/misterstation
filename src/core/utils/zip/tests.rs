@@ -174,6 +174,7 @@ fn zip64_extra_field() {
         size: 0xFFFF_FFFF,
         local_offset: 12,
         symlink: false,
+        name_is_utf8: true,
     };
     let mut extra = Vec::new();
     // an unrelated field first

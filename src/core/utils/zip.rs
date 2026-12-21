@@ -115,6 +115,10 @@ pub struct Entry {
     pub local_offset: u64,
     /// Made on Unix with the `S_IFLNK` type in its external attributes.
     pub symlink: bool,
+    /// The stored name's bytes are valid UTF-8 (whatever the flags say):
+    /// [`Entry::name`] is then exactly those bytes, the name Main_MiSTer's
+    /// miniz compares a requested path with.
+    pub name_is_utf8: bool,
 }
 
 impl Entry {
@@ -206,8 +210,30 @@ fn read_zip64_extra(entry: &mut Entry, mut extra: &[u8]) {
     }
 }
 
+/// The largest central directory and member count [`read_directory`]
+/// accepts, checked before anything is allocated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// Bytes of central directory.
+    pub central_directory: u64,
+    /// Members.
+    pub entries: u64,
+}
+
+impl Limits {
+    /// What [`Archive::open`] accepts.
+    pub const DEFAULT: Self = Self {
+        central_directory: MAX_CENTRAL_DIRECTORY,
+        entries: u64::MAX,
+    };
+}
+
 /// The entries of the central directory of `reader`, in order.
-fn read_directory(reader: &mut dyn ReadSeek, options: Options) -> io::Result<Vec<Entry>> {
+fn read_directory(
+    reader: &mut dyn ReadSeek,
+    options: Options,
+    limits: Limits,
+) -> io::Result<Vec<Entry>> {
     let len = reader.seek(SeekFrom::End(0))?;
     // the end record (22 bytes) is followed by a comment of at most 65535
     // bytes. Nearly every zip has no comment: the last 22 bytes are read
@@ -264,8 +290,11 @@ fn read_directory(reader: &mut dyn ReadSeek, options: Options) -> io::Result<Vec
         }
     }
 
-    if cd_size > MAX_CENTRAL_DIRECTORY || cd_offset.saturating_add(cd_size) > len {
+    if cd_size > limits.central_directory || cd_offset.saturating_add(cd_size) > len {
         return Err(bad("central directory out of bounds"));
+    }
+    if count > limits.entries {
+        return Err(bad("too many members"));
     }
     // cd_size is at most MAX_CENTRAL_DIRECTORY
     let mut cd = vec![0u8; cd_size as usize];
@@ -275,47 +304,55 @@ fn read_directory(reader: &mut dyn ReadSeek, options: Options) -> io::Result<Vec
     let mut entries = Vec::with_capacity(count.min(cd_size / CENTRAL_LEN as u64) as usize);
     let mut at = 0usize;
     while (entries.len() as u64) < count {
-        if at + CENTRAL_LEN > cd.len() || u32_at(&cd, at) != CENTRAL_SIGNATURE {
-            return Err(bad("bad central directory entry"));
-        }
-        let made_by_unix = cd[at + 5] == 3;
-        let flags = u16_at(&cd, at + 8);
-        let name_len = usize::from(u16_at(&cd, at + 28));
-        let extra_len = usize::from(u16_at(&cd, at + 30));
-        let comment_len = usize::from(u16_at(&cd, at + 32));
-        let external = u32_at(&cd, at + 38);
-        let name_at = at + CENTRAL_LEN;
-        let end = name_at + name_len + extra_len + comment_len;
-        if end > cd.len() {
-            return Err(bad("bad central directory entry"));
-        }
-        if flags & 1 != 0 && options.refuse_encrypted {
-            return Err(bad("encrypted members are not supported"));
-        }
-        let raw_name = &cd[name_at..name_at + name_len];
-        let name = if options.cp437_names && flags & 0x800 == 0 {
-            raw_name.iter().map(|&b| cp437(b)).collect()
-        } else {
-            String::from_utf8_lossy(raw_name).into_owned()
-        };
-        let mut entry = Entry {
-            name,
-            flags,
-            method: u16_at(&cd, at + 10),
-            crc: u32_at(&cd, at + 16),
-            compressed_size: u64::from(u32_at(&cd, at + 20)),
-            size: u64::from(u32_at(&cd, at + 24)),
-            local_offset: u64::from(u32_at(&cd, at + 42)),
-            symlink: made_by_unix && (external >> 16) & 0o170_000 == 0o120_000,
-        };
-        read_zip64_extra(
-            &mut entry,
-            &cd[name_at + name_len..name_at + name_len + extra_len],
-        );
+        let (entry, end) = read_entry(&cd, at, options)?;
         entries.push(entry);
         at = end;
     }
     Ok(entries)
+}
+
+/// The central directory entry at `at` of `cd`, and where the next one
+/// starts.
+fn read_entry(cd: &[u8], at: usize, options: Options) -> io::Result<(Entry, usize)> {
+    if at + CENTRAL_LEN > cd.len() || u32_at(cd, at) != CENTRAL_SIGNATURE {
+        return Err(bad("bad central directory entry"));
+    }
+    let made_by_unix = cd[at + 5] == 3;
+    let flags = u16_at(cd, at + 8);
+    let name_len = usize::from(u16_at(cd, at + 28));
+    let extra_len = usize::from(u16_at(cd, at + 30));
+    let comment_len = usize::from(u16_at(cd, at + 32));
+    let external = u32_at(cd, at + 38);
+    let name_at = at + CENTRAL_LEN;
+    let end = name_at + name_len + extra_len + comment_len;
+    if end > cd.len() {
+        return Err(bad("bad central directory entry"));
+    }
+    if flags & 1 != 0 && options.refuse_encrypted {
+        return Err(bad("encrypted members are not supported"));
+    }
+    let raw_name = &cd[name_at..name_at + name_len];
+    let name = if options.cp437_names && flags & 0x800 == 0 {
+        raw_name.iter().map(|&b| cp437(b)).collect()
+    } else {
+        String::from_utf8_lossy(raw_name).into_owned()
+    };
+    let mut entry = Entry {
+        name,
+        flags,
+        method: u16_at(cd, at + 10),
+        crc: u32_at(cd, at + 16),
+        compressed_size: u64::from(u32_at(cd, at + 20)),
+        size: u64::from(u32_at(cd, at + 24)),
+        local_offset: u64::from(u32_at(cd, at + 42)),
+        symlink: made_by_unix && (external >> 16) & 0o170_000 == 0o120_000,
+        name_is_utf8: std::str::from_utf8(raw_name).is_ok(),
+    };
+    read_zip64_extra(
+        &mut entry,
+        &cd[name_at + name_len..name_at + name_len + extra_len],
+    );
+    Ok((entry, end))
 }
 
 /// An open archive: its members, in central directory order.
@@ -326,8 +363,19 @@ pub struct Archive<R> {
 
 impl<R: Read + Seek> Archive<R> {
     /// Reads the central directory of `reader`.
-    pub fn open(mut reader: R, options: Options) -> io::Result<Self> {
-        let entries = read_directory(&mut reader, options)?;
+    pub fn open(reader: R, options: Options) -> io::Result<Self> {
+        Self::open_with_limits(reader, options, Limits::DEFAULT)
+    }
+
+    /// [`Archive::open`], refusing a central directory over `limits`.
+    ///
+    /// # Errors
+    ///
+    /// The reader fails, the archive is not a zip or its central directory
+    /// is damaged, over `limits`, or holds an encrypted member while
+    /// `options` refuse them.
+    pub fn open_with_limits(mut reader: R, options: Options, limits: Limits) -> io::Result<Self> {
+        let entries = read_directory(&mut reader, options, limits)?;
         Ok(Self { reader, entries })
     }
 

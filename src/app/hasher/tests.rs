@@ -151,6 +151,33 @@ fn zip_archives() {
     assert_eq!(rom, 2);
 }
 
+/// MiSTerStation (multi-game zips): a game inside a zip is hashed from
+/// its member, found as Main finds it, whatever `from_zip_contents`.
+#[test]
+fn games_inside_a_multi_game_zip() {
+    let dir = tempfile::tempdir().unwrap();
+    let pack = write(
+        dir.path(),
+        "Pack.zip",
+        &zip_bytes(
+            &[("A.sms", b"abc", true), ("Sub/B.sms", b"xyz", false)],
+            None,
+        ),
+    );
+    assert_eq!(get_md5(&format!("{pack}/A.sms"), false), ABC_MD5);
+    assert_eq!(get_crc32(&format!("{pack}/a.SMS"), true), ABC_CRC);
+    assert_eq!(
+        get_crc32(&format!("{pack}/Sub/B.sms"), false),
+        crc_hex(crc32fast::hash(b"xyz"))
+    );
+    // not in the zip: nothing to hash
+    assert_eq!(get_md5(&format!("{pack}/C.sms"), false), "");
+    // a folder named like a zip is a folder
+    std::fs::create_dir(dir.path().join("Dir.zip")).unwrap();
+    let file = write(dir.path(), "Dir.zip/A.sms", b"abc");
+    assert_eq!(get_md5(&file, false), ABC_MD5);
+}
+
 #[test]
 fn seven_zip() {
     let listing = "\n7-Zip (r) 23.01\n\nListing archive: /roms/game.7z\n\n--\nPath = /roms/game.7z\nType = 7z\n\n----------\nPath = game.nes\nSize = 3\nCRC = 352441C2\n";

@@ -4,7 +4,7 @@ title: "Porting notes: archived games on MiSTer (src/app/mister/unpack.rs)"
 description: "How MiSTer mode launches archived games: zip cartridges through Main_MiSTer's zip paths, CHD as it is, and what Main cannot read at a usable speed (zipped discs, 7z, gzip) extracted to /tmp at each launch up to 64 MiB or unpacked in place on its first launch, with the scope, the safety steps, the data that follows the game, the progress screen, the costs, the board measurements and steps."
 tags: [porting, mister, zip, 7z, gzip, launcher, gamelist, collections, saves]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T12:00:00Z }
 sources:
   - { id: main-file-io, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/file_io.cpp", title: "Main_MiSTer file_io.cpp (FileIsZipped, FileSeek, FileGenerateSavePath)" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp", title: "Main_MiSTer menu.cpp (MGL file items)" }
@@ -89,6 +89,12 @@ Main opens in the archive as its own file browser does[^main-menu]
 the same path). The member is the shallowest one a `<slot>` lists, the
 first by name (a default slot takes the first file). One read of the
 central directory per launch; the archive is never changed.
+
+A zip holding several games can be shown as a folder of them (SHOW
+MULTI-GAME ZIPS AS FOLDERS, off by default): each game is then launched
+through its own path in the zip (`<game>.zip/<folder>/<rom>`), the member
+checked before the launch (`zip_library::check_member` from
+`launch_path`). See [Degauss's library features](degauss-library-features.md).
 
 Not listed: the Neo Geo systems and the arcade system (their zips are ROM
 sets that Main loads as sets), the computers (their disk images are

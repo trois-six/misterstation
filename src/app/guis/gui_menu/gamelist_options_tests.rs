@@ -35,6 +35,13 @@ const ROWS: [&str; 14] = [
     "SHOW SPINNER ICON",
 ];
 
+/// MiSTerStation (Degauss parity): the rows a MiSTer adds after SHOW
+/// FILENAMES INSTEAD.
+const MISTER_ROWS: [&str; 2] = [
+    "SHOW MULTI-GAME ZIPS AS FOLDERS",
+    "HIDE ARCADE GAMES WITHOUT ROMS",
+];
+
 /// The keys of the rows, with Batocera's defaults (what a home that never
 /// touched them reads).
 const DEFAULTS: [(&str, &str); 14] = [
@@ -208,9 +215,19 @@ fn the_rows_are_in_es_s_ui_settings_in_every_mode() {
             .map(String::as_str)
             .filter(|l| !l.is_empty())
             .collect();
+        // MiSTer: Degauss's library rows after SHOW FILENAMES INSTEAD
+        let mut expected = ROWS.to_vec();
+        if mister {
+            let at = expected
+                .iter()
+                .position(|r| *r == "SHOW FILENAMES INSTEAD")
+                .unwrap()
+                + 1;
+            expected.splice(at..at, MISTER_ROWS);
+        }
         assert_eq!(
-            rows[rows.len() - ROWS.len()..],
-            ROWS,
+            rows[rows.len() - expected.len()..],
+            expected,
             "after the display rows, last"
         );
         // right after the display rows (the GAMELIST OPTIONS and ICONS
@@ -249,6 +266,11 @@ fn the_rows_are_in_es_s_ui_settings_in_every_mode() {
         assert_eq!(list("SHOW REGION FLAG").1, ["auto"]);
         assert!(!switch_state(&menu(), pos("SHOW SAVESTATE ICON")));
         assert!(switch_state(&menu(), pos("SHOW GUN ICON")));
+        if mister {
+            for label in MISTER_ROWS {
+                assert!(!switch_state(&menu(), pos(label)), "{label}");
+            }
+        }
 
         // closed untouched: nothing saved, nothing reloaded
         clear_stack();
@@ -346,6 +368,40 @@ fn the_rows_save_batocera_s_keys_and_reload_the_views() {
     }
     // (NO is Batocera's `auto`, which a string setting keeps)
     assert_eq!(settings::get_string("ShowFlags"), "auto");
+    cleanup();
+}
+
+/// MiSTerStation (Degauss parity): the library rows change what the scan
+/// lists: saved, and the games reloaded when the menu closes.
+#[test]
+fn the_mister_library_rows_reload_the_games() {
+    let env = Env::new();
+    start();
+    framebuffer::set_test_is_mister(Some(true));
+    for (label, key) in [
+        ("SHOW MULTI-GAME ZIPS AS FOLDERS", "MiSTerZipFolders"),
+        (
+            "HIDE ARCADE GAMES WITHOUT ROMS",
+            "MiSTerHideArcadeWithoutRoms",
+        ),
+    ] {
+        open_ui_settings();
+        flip(label);
+        clear_stack();
+        assert_eq!(ext::take_log(), ["reload games false"], "{label}");
+        assert!(settings::get_bool(key), "{key}");
+        assert!(
+            env.settings_file()
+                .contains(&format!("<bool name=\"{key}\" value=\"true\" />")),
+            "{key}"
+        );
+        open_ui_settings();
+        flip(label);
+        clear_stack();
+        assert_eq!(ext::take_log(), ["reload games false"], "{label}");
+        assert!(!settings::get_bool(key), "{key}");
+    }
+    framebuffer::set_test_is_mister(None);
     cleanup();
 }
 

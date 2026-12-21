@@ -3467,6 +3467,18 @@ msgstr "IGNORER LES ARTICLES LORS DU TRI"
 msgid "Ignore 'The' and 'A' if at the start."
 msgstr "Ignore les articles 'Le, La, De...'."
 
+msgid "SHOW MULTI-GAME ZIPS AS FOLDERS"
+msgstr "AFFICHER LES ZIP MULTI-JEUX COMME DOSSIERS"
+
+msgid "A zip holding several games opens as a folder of them."
+msgstr "Un zip contenant plusieurs jeux s'ouvre comme un dossier de ces jeux."
+
+msgid "HIDE ARCADE GAMES WITHOUT ROMS"
+msgstr "MASQUER LES JEUX ARCADE SANS ROMS"
+
+msgid "Hides the arcade games whose ROM zips are missing."
+msgstr "Masque les jeux arcade dont les zips de ROMs sont absents."
+
 msgid "VOLUME"
 msgstr "VOLUME"
 

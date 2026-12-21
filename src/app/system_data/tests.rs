@@ -3102,6 +3102,9 @@ fn mgls_of_a_shared_folder_are_listed_by_one_system() {
 /// The library index against the scan.
 mod index;
 
+/// MiSTerStation (Degauss parity): multi-game zips, arcade ROMs.
+mod degauss;
+
 /// MiSTer: a systems catalogue installed from UPDATES (newer than
 /// `es_systems.cfg`) is loaded instead of it; one whose body cannot be
 /// parsed falls back to `es_systems.cfg`, and the start goes on.

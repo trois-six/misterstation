@@ -4,7 +4,7 @@ title: "Library index: a cache of the systems' folder scans and gamelists"
 description: "How MiSTerStation keeps a per-system cache of what a system's folder scan and gamelist reading give (the owner's decision of 2026-12-14 on lever 8 of the start-up study), with its file format, how its validity is checked from every input the scan read, how it is rebuilt in the background at the lowest priority, how the loader uses it, what stays identical to ES, its costs and its tests."
 tags: [porting, library-index, cache, startup, gamelist, systemdata, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T22:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T12:00:00Z }
 sources:
   - { id: study, resource: ../research/startup-large-library.md, title: "Start-up time and memory with a large library on the DE10-Nano (lever 8 and the owner's decision)" }
   - { id: app-data, resource: app-data.md, title: "App data model: porting notes (Threaded loading, Gamelist recovery)" }
@@ -69,6 +69,7 @@ later is covered as long as it reads through them.
 | a setting | the settings' getters (`get_bool`... `with_string`), the per-system overrides through them | reading it again |
 | recovery entries | the recovery replay | whether the system has a recovery folder (the folder and its files: listing and file reads above) |
 | arcade databases | the builder, for arcade and Neo Geo systems (read once per process, so maybe not by this system's reading) | each resource's path and signature |
+| game files' content | `note_content_read` (a zip's directory, an MRA) | nothing: always valid (read again at the next scan of the system) |
 | the program | the file's header | version, commit, the binary's size and modification time, the format |
 | the process | the file's header | the home folder, the installation kind (ES or Batocera), the reporting level (debug lines are only kept at debug) |
 | the system | the file's header | its `es_systems.cfg` entry as loaded (environment, names, game drive folders, the folders whose archives another system lists) and whether `HiddenSystems` hides it |
@@ -151,7 +152,13 @@ board's library of 94 systems, most of them without a gamelist: an index
 for every system started 0.1 s later cold (94 more files read) and
 changed nothing warm. A system without a gamelist is not queued (its
 gamelist as ES looks for it: with game drives, a system whose only
-gamelist is on another storage's folder is not indexed).
+gamelist is on another storage's folder is not indexed), unless its
+reading read game files' content: multi-game zips or arcade MRAs (see
+[Degauss's library features](degauss-library-features.md)), which note
+it once per scan (`note_content_read`: a `DEP_CONTENT` input during a
+build, always valid, the system queued otherwise); such content is read
+again when the system is scanned again (a listed folder changed, a
+setting it read changed, UPDATE GAMELISTS), Degauss's rebuild rule.
 
 A system is queued for a build when:
 

@@ -253,9 +253,15 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         // MiSTer mode: AUTO's core build, "standard" or "retroachievements"
         // first (`mister::core_variants`, EMULATOR SETTINGS)
         ("MiSTerCorePreference", S("standard")),
+        // MiSTerStation (Degauss parity): GAMELIST OPTIONS > HIDE ARCADE
+        // GAMES WITHOUT ROMS, MiSTer mode (`mister::arcade_roms`)
+        ("MiSTerHideArcadeWithoutRoms", B(false)),
         // MiSTer mode: PHYSICAL DISCS (SYSTEM SETTINGS > STORAGE), "off",
         // "ask" or "auto" (`mister::system::disc`)
         ("MiSTerPhysicalDiscs", S("off")),
+        // MiSTerStation (Degauss parity): GAMELIST OPTIONS > SHOW
+        // MULTI-GAME ZIPS AS FOLDERS, MiSTer mode (`mister::zip_library`)
+        ("MiSTerZipFolders", B(false)),
         ("MusicVolume", I(128)),
         // Batocera's netplay (a Batocera installation)
         ("NetPlayAutomaticallyCreateLobby", B(false)),

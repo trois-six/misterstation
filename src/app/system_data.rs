@@ -52,6 +52,7 @@
 //! [`LoaderSlots`]).
 
 mod emulators;
+mod mister_scan;
 pub mod multi_disk;
 mod stats;
 mod system_info;
@@ -69,6 +70,7 @@ use rand::seq::SliceRandom;
 #[cfg(test)]
 pub use emulators::CoreData;
 pub use emulators::EmulatorData;
+use mister_scan::ScanRules;
 pub use stats::GameCountInfo;
 pub use system_info::SystemMetadata;
 
@@ -540,13 +542,14 @@ impl SystemData {
         let index_depth = self.get_index_directory_depth();
         let parse_gamelist_only = settings::get_bool("ParseGamelistOnly");
         if !parse_gamelist_only {
-            // MiSTerStation (Neo Geo ROM sets): the rules of the core's
-            // catalogues, read when a folder needs one
-            let romsets = self.romset_scan();
+            // MiSTerStation (Neo Geo ROM sets, multi-game zips, arcade
+            // games without ROMs): the rules of the scan besides ES's, each
+            // reading what it needs when a file needs it
+            let rules = self.scan_rules();
             if self.env_data.has_several_roots() {
-                self.populate_roots(root, index_depth, romsets.as_ref());
+                self.populate_roots(root, index_depth, &rules);
             } else {
-                self.populate_folder(root, 0, index_depth, None, romsets.as_ref());
+                self.populate_folder(root, 0, index_depth, None, &rules);
             }
             // MiSTerStation (`browse="main"`): Main's names, before the
             // gamelist's
@@ -1325,17 +1328,12 @@ impl SystemData {
     /// file browser would open is kept), and the sub-folders of the same
     /// name are one folder (its path is the first folder's). A folder that
     /// is gone (a drive pulled out since the list was made) is skipped.
-    fn populate_roots(
-        self: &Rc<Self>,
-        root: &FileDataRef,
-        max_depth: usize,
-        romsets: Option<&romsets::Scan>,
-    ) {
+    fn populate_roots(self: &Rc<Self>, root: &FileDataRef, max_depth: usize, rules: &ScanRules) {
         for dir in &self.env_data.roots {
             if !file_system_util::is_directory(dir) {
                 continue;
             }
-            self.populate_folder_from(root, dir, 0, max_depth, None, true, romsets);
+            self.populate_folder_from(root, dir, 0, max_depth, None, true, rules);
         }
     }
 
@@ -1398,7 +1396,7 @@ impl SystemData {
         depth: usize,
         max_depth: usize,
         is_link: Option<bool>,
-        romsets: Option<&romsets::Scan>,
+        rules: &ScanRules,
     ) {
         let folder_path = folder.get_path().to_owned();
         self.populate_folder_from(
@@ -1408,7 +1406,7 @@ impl SystemData {
             max_depth,
             is_link,
             false,
-            romsets,
+            rules,
         );
     }
 
@@ -1435,7 +1433,7 @@ impl SystemData {
         max_depth: usize,
         is_link: Option<bool>,
         merge: bool,
-        romsets: Option<&romsets::Scan>,
+        rules: &ScanRules,
     ) -> Option<String> {
         if is_link.is_none() && !file_system_util::is_directory(folder_path) {
             log::warn!("Error - folder with path \"{folder_path}\" is not a directory!");
@@ -1466,7 +1464,10 @@ impl SystemData {
             && (!self.hidden.get() || settings::get_bool("HiddenSystemsShowGames"));
 
         let dir_content = file_system_util::get_directory_files(folder_path);
-        let sets = romsets.map(|scan| scan.folder(folder_path, &dir_content));
+        let sets = rules
+            .romsets
+            .as_ref()
+            .map(|scan| scan.folder(folder_path, &dir_content));
         let main_browse = self.main_browse();
         if depth > 0
             && let Some(title) = sets.as_ref().and_then(romsets::FolderSets::set_title)
@@ -1540,7 +1541,7 @@ impl SystemData {
                         max_depth,
                         Some(file_info.symlink),
                         true,
-                        romsets,
+                        rules,
                     );
                 }
                 continue;
@@ -1563,7 +1564,26 @@ impl SystemData {
                     None => {}
                 }
             }
+            // MiSTerStation (Degauss): a zip holding several games is a
+            // folder of them (`mister::zip_library`)
+            if !file_info.directory
+                && self.add_zip_library(
+                    folder,
+                    file_path,
+                    file_info.symlink,
+                    valid_extension,
+                    (depth, max_depth),
+                    rules,
+                )
+            {
+                continue;
+            }
             if valid_extension {
+                // MiSTerStation (Degauss): an arcade game at the top whose
+                // ROM zips are missing (`mister::arcade_roms`)
+                if depth == 0 && self.misses_arcade_roms(rules, file_path, &extension) {
+                    continue;
+                }
                 let new_game =
                     FileData::new_unnamed(FileType::Game, file_path, &self.env_data, self);
 
@@ -1633,7 +1653,7 @@ impl SystemData {
                     max_depth,
                     Some(file_info.symlink),
                     merge,
-                    romsets,
+                    rules,
                 );
 
                 // MiSTerStation: a ROM set folder (its own romset.xml)

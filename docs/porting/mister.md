@@ -613,7 +613,10 @@ system's `.neo` slot, `f` index 1: the core's `FS1,*,Load ROM set`).
   is added: `romsets.xml` and `romset.xml` are seen in the listing of
   the folder that holds them, which the scan reads anyway.
 * Not reproduced: a zip the catalogue does not name is not listed
-  (zips are not browsed as folders, see [zipped games](mister-unpack.md));
+  (zips are not browsed as folders, see [zipped games](mister-unpack.md)),
+  unless SHOW MULTI-GAME ZIPS AS FOLDERS is on: its `.neo` games are
+  then listed through the zip, a named zip never opened (see
+  [Degauss's library features](degauss-library-features.md));
   a set the catalogue names is titled by it even when its folder holds a
   `romset.xml` (Main's title; telling would cost a `stat` per set; the
   launch still reads the `romset.xml`, see above); a zip holding a

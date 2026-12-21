@@ -39,6 +39,7 @@
 //!
 //! The full launch/return sequence is documented in `docs/MISTER.md`.
 
+pub mod arcade_roms;
 #[cfg(any(feature = "mister-system", test))]
 pub mod catalogue;
 pub mod command;
@@ -65,6 +66,7 @@ mod sys;
 #[cfg(any(feature = "mister-system", test))]
 pub mod system;
 pub mod unpack;
+pub mod zip_library;
 
 use std::fmt;
 use std::io;

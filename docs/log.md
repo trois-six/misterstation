@@ -3,6 +3,8 @@
 ## 2026-12-21
 
 * **Update**: [MiSTerStation on MiSTer FPGA](MISTER.md), [MiSTer porting notes](porting/mister.md) and [Native MiSTer updater](porting/mister-system-update.md): installing a release (START LOCAL MEDIA UPDATE, `install.sh`) replaces an `es_systems.cfg` the user did not edit (its SHA-256 recorded in `es_systems.cfg.installed.sha256` when a release installed it) instead of writing `es_systems.cfg.new` (the owner's decision of 2026-12-21).
+* **Creation**: [Degauss's library features](porting/degauss-library-features.md): the owner's decision of 2026-12-14 (Degauss parity): SHOW MULTI-GAME ZIPS AS FOLDERS (a zip holding several games of a cartridge system, or a Neo Geo zip its catalogue does not name, shown as a folder of them, each launched through Main's zip path; Degauss's member and archive rules, its bounds, the check before a launch) and HIDE ARCADE GAMES WITHOUT ROMS (an `.mra` at the top hidden when no zip of one of its parts is where Main's loader looks: its MAME root, `mame`, `/hbmame/`), both in GAMELIST OPTIONS, off by default; the deviations from Degauss, the library index of a system whose scan read game files, the costs and the tests.
+* **Update**: [Library index](porting/library-index.md): a system whose scan read game files' content (zips, MRAs) gets an index without a gamelist; that content is read again at the next scan. [MiSTer porting notes](porting/mister.md), Neo Geo ROM sets, and [zipped games](porting/mister-unpack.md): the zips as folders. [MiSTerStation on MiSTer FPGA](MISTER.md): "Multi-game zips and arcade ROMs".
 
 ## 2026-12-19
 
