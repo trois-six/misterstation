@@ -3,6 +3,7 @@
 ## 2026-12-22
 
 * **Update**: [Development](development.md), "Regression guards": the idle guard's fixture turns the brightness box off too, like the other overlays that depend on the machine (the owner's decision of 2026-12-22).
+* **Update**: [Degauss's library features](porting/degauss-library-features.md) and [MiSTerStation on MiSTer FPGA](MISTER.md), "Multi-game zips and arcade ROMs": the owner's decision of 2026-12-22, a zip holding one game is listed as that game (`Game.zip/<member>`, Degauss's rule) with zip folders on; "Existing entries": the zip's gamelist entry is the game's in memory until it has its own, custom collections follow, per-game options do not, nothing rewritten, switching off restores the zips; packing and cleaning keep both kinds of entries; the owner's answers (off by default, unnamed Neo Geo zips by member, in-place edits wait for a rescan).
 
 ## 2026-12-21
 

@@ -84,10 +84,11 @@ fn sms_library(env: &Env) {
     env.touch("Plain.sms");
 }
 
-/// The owner's decision of 2026-12-14 (Degauss): with SHOW MULTI-GAME
-/// ZIPS AS FOLDERS on, a zip holding several games is a folder of them;
-/// a zip holding one, and one that cannot be read, stay games (ES's rule
-/// for a listed extension); off, nothing is opened.
+/// The owner's decisions of 2026-12-14 and 2026-12-22 (Degauss): with
+/// SHOW MULTI-GAME ZIPS AS FOLDERS on, a zip holding several games is a
+/// folder of them, a zip holding one is listed as that game (by its path
+/// in the zip), and one that cannot be read stays a game (ES's rule for a
+/// listed extension); off, nothing is opened.
 #[test]
 fn multi_game_zips_are_folders() {
     let env = setup();
@@ -127,7 +128,7 @@ fn multi_game_zips_are_folders() {
             "Folder Pack.zip/Hand",
             "Game Pack.zip/Hand/Sonic.gg",
             "Game Plain.sms",
-            "Game Single.zip"
+            "Game Single.zip/Wonder Boy.sms"
         ]
     );
     let pack = root.get_children_by_filename()["Pack.zip"].clone();
@@ -141,8 +142,137 @@ fn multi_game_zips_are_folders() {
     with_system_vector(Vec::clear);
 }
 
-/// ES's folder depth limit applies inside a zip; a zip at the limit stays
-/// a game.
+/// The owner's decision of 2026-12-22 (Degauss): the game of a zip
+/// holding one is listed in the zip's folder, keyed by its path in it (two
+/// zips holding a member of the same name are two games); the zip's
+/// gamelist entry is its own while it has none (in memory: the entry
+/// stays the zip's, nothing is written), its own entry wins, and a
+/// change is written to its own entry. Off, the zips are listed again
+/// with their entries.
+#[test]
+fn a_one_game_zip_lists_its_game() {
+    let env = setup();
+    write_zip(&env, "A.zip", &[Member::file("game.sms", b"a")]);
+    write_zip(
+        &env,
+        "B.zip",
+        &[
+            Member::file("game.sms", b"b"),
+            Member::file("readme.txt", b"r"),
+        ],
+    );
+    write_zip(&env, "Sub/C.zip", &[Member::file("In/game.sms", b"c")]);
+    let gamelist = "<gameList>\
+         <game><path>./A.zip</path><name>A from the zip</name><favorite>true</favorite></game>\
+         <game><path>./B.zip</path><name>B from the zip</name></game>\
+         <game><path>./B.zip/game.sms</path><name>B of its own</name></game>\
+         <game><path>./Sub/C.zip/In/game.sms</path><name>C of its own</name></game>\
+         </gameList>";
+    env.write("gamelist.xml", gamelist);
+    let systems = sms(&env);
+
+    settings::set_bool("MiSTerZipFolders", true);
+    let sys = SystemData::load_system(&systems[0]).unwrap();
+    let root = sys.get_root_folder();
+    assert_eq!(
+        tree(root),
+        [
+            "Game A.zip/game.sms",
+            "Game B.zip/game.sms",
+            "Folder Sub",
+            "Game Sub/C.zip/In/game.sms"
+        ]
+    );
+    let a = root.get_children_by_filename()["A.zip/game.sms"].clone();
+    assert!(a.is_listed());
+    assert_eq!(a.lone_zip_archive(), Some(env.path("A.zip").as_str()));
+    assert_eq!(a.metadata.borrow().get("name"), "A from the zip");
+    assert_eq!(a.metadata.borrow().get("favorite"), "true");
+    assert!(!a.metadata.borrow().was_changed());
+    let b = crate::app::gamelist::find_file(&sys, &env.path("B.zip/game.sms")).unwrap();
+    assert_eq!(b.metadata.borrow().get("name"), "B of its own");
+    let c = crate::app::gamelist::find_file(&sys, &env.path("Sub/C.zip/In/game.sms")).unwrap();
+    assert_eq!(c.metadata.borrow().get("name"), "C of its own");
+    assert!(crate::app::gamelist::find_file(&sys, &env.path("A.zip")).is_none());
+
+    // nothing changed: nothing written; a change goes to the game's own
+    // entry, the zip's stays
+    update_gamelist(&sys);
+    wait_for_gamelist_writes();
+    assert_eq!(
+        fs::read_to_string(env.path("gamelist.xml")).unwrap(),
+        gamelist
+    );
+    a.metadata.borrow_mut().set("playcount", "1");
+    update_gamelist(&sys);
+    wait_for_gamelist_writes();
+    let written = fs::read_to_string(env.path("gamelist.xml")).unwrap();
+    assert!(written.contains("<path>./A.zip</path>"), "{written}");
+    assert!(
+        written.contains("<path>./A.zip/game.sms</path>"),
+        "{written}"
+    );
+    assert_eq!(written.matches("A from the zip").count(), 2, "{written}");
+    with_system_vector(Vec::clear);
+
+    // the game's own entry now: the same metadata
+    let sys = SystemData::load_system(&systems[0]).unwrap();
+    let a = sys.get_root_folder().get_children_by_filename()["A.zip/game.sms"].clone();
+    assert_eq!(a.metadata.borrow().get("playcount"), "1");
+    with_system_vector(Vec::clear);
+
+    // off: the zips with their entries
+    settings::set_bool("MiSTerZipFolders", false);
+    let sys = SystemData::load_system(&systems[0]).unwrap();
+    let root = sys.get_root_folder();
+    assert_eq!(
+        tree(root),
+        ["Game A.zip", "Game B.zip", "Folder Sub", "Game Sub/C.zip"]
+    );
+    let a = root.get_children_by_filename()["A.zip"].clone();
+    assert_eq!(a.metadata.borrow().get("name"), "A from the zip");
+    assert_ne!(a.metadata.borrow().get("playcount"), "1");
+    let b = root.get_children_by_filename()["B.zip"].clone();
+    assert_eq!(b.metadata.borrow().get("name"), "B from the zip");
+    with_system_vector(Vec::clear);
+}
+
+/// UPDATE GAMELISTS' packing keeps the entries of games inside a zip that
+/// exists (no `stat` finds them); cleaning the gamelist keeps the entry of
+/// a zip listed as its game, and those of a zip's games while it is
+/// listed whole.
+#[test]
+fn gamelist_tools_keep_the_entries_of_zips() {
+    let env = setup();
+    write_zip(&env, "A.zip", &[Member::file("game.sms", b"a")]);
+    env.write(
+        "gamelist.xml",
+        "<gameList>\
+         <game><path>./A.zip</path><name>A from the zip</name></game>\
+         <game><path>./A.zip/game.sms</path><name>A of its own</name></game>\
+         <game><path>./Gone.zip/game.sms</path><name>Gone</name></game>\
+         </gameList>",
+    );
+    let systems = sms(&env);
+    for on in [true, false] {
+        settings::set_bool("MiSTerZipFolders", on);
+        let sys = SystemData::load_system(&systems[0]).unwrap();
+        crate::app::gamelist::pack_gamelist(&sys);
+        crate::app::gamelist::cleanup_gamelist(&sys);
+        let written = fs::read_to_string(env.path("gamelist.xml")).unwrap();
+        assert!(written.contains("<path>./A.zip</path>"), "{on}: {written}");
+        assert!(
+            written.contains("<path>./A.zip/game.sms</path>"),
+            "{on}: {written}"
+        );
+        assert!(!written.contains("Gone"), "{on}: {written}");
+        with_system_vector(Vec::clear);
+    }
+    settings::set_bool("MiSTerZipFolders", false);
+}
+
+/// ES's folder depth limit applies inside a zip: the games past it are
+/// left out (a zip left with one is listed as that game).
 #[test]
 fn zips_follow_the_scan_depth() {
     let env = setup();
@@ -155,10 +285,11 @@ fn zips_follow_the_scan_depth() {
     settings::set_bool("MiSTerZipFolders", true);
     settings::set_int("IndexDirectoryDepth", 2);
     let sys = SystemData::load_system(&systems[0]).unwrap();
-    // `Sub` at depth 1, the zip at 2: its folder `In` is past the limit
+    // `Sub` at depth 1, the zip at 2: its folder `In` is past the limit,
+    // `A.sms` is its one game
     assert_eq!(
         tree(sys.get_root_folder()),
-        ["Folder Sub", "Game Sub/Pack.zip"]
+        ["Folder Sub", "Game Sub/Pack.zip/A.sms"]
     );
     with_system_vector(Vec::clear);
     settings::set_int("IndexDirectoryDepth", 3);
