@@ -1642,10 +1642,18 @@ impl ThemeData {
     /// `getViewsOfTheme`: the gamelist views (standard and custom) with
     /// their display names, in definition order (`menu`, `system`,
     /// `screen` and `splash` excluded).
+    ///
+    /// Batocera bug fixed: `controlcenter`, the control center's card, was
+    /// offered as a gamelist view.
     pub fn get_views_of_theme(&self) -> Vec<(&str, &str)> {
         self.views
             .iter()
-            .filter(|(k, _)| !matches!(k.as_ref(), "menu" | "system" | "screen" | "splash"))
+            .filter(|(k, _)| {
+                !matches!(
+                    k.as_ref(),
+                    "menu" | "system" | "screen" | "splash" | "controlcenter"
+                )
+            })
             .map(|(k, v)| {
                 let display = v
                     .info

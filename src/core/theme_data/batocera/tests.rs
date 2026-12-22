@@ -978,6 +978,24 @@ fn version_7_parses_in_document_order() {
 
 // Views ---------------------------------------------------------------------------
 
+/// The control center's card has a view, not offered for the game lists.
+#[cfg(not(feature = "mister-system"))]
+#[test]
+fn the_control_center_view() {
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    let t = bato(&dir.theme(
+        "f.xml",
+        7,
+        r#"<view name="basic"><text name="t"/></view>
+        <view name="controlcenter"><container name="card"><size>0.5 0.9</size></container></view>"#,
+    ));
+    let card = t.get_element("controlcenter", "card", "container");
+    assert!(card.is_some_and(|e| e.has("size")));
+    let views = t.get_views_of_theme();
+    assert_eq!(views, [("basic", "basic")]);
+}
+
 #[test]
 fn custom_views_and_view_attributes() {
     let _env = EnvGuard::new(env_with(&[]));
