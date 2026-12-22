@@ -417,6 +417,18 @@ msgstr "TELECARGAMENT"
 msgid "accept result"
 msgstr "ACCEPTAR RESULTAT"
 
+msgid "YES"
+msgstr "ÒC"
+
+msgid "NO"
+msgstr "NON"
+
+msgid "CHOOSE"
+msgstr "CAUSIR"
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
 msgid "BACK"
 msgstr "TORNAR"
 
@@ -464,9 +476,6 @@ msgstr "COLLECCION DINAMICA NOVÈLA"
 
 msgid "OPTIONS"
 msgstr "OPCIONS"
-
-msgid "NO"
-msgstr "NON"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETICAMENT"
@@ -617,9 +626,6 @@ msgstr "NETPLAY"
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "VOLÈTZ VERTADIÈRAMENT SUPRIMIR AQUESTE ELEMENT ?"
 
-msgid "YES"
-msgstr "ÒC"
-
 #. Batocera 43.1: collections
 msgid "COLLECTIONS"
 msgstr "colleccions"
@@ -746,9 +752,6 @@ msgstr "VEIRE LA MAPA DEL JÒC"
 
 msgid "START"
 msgstr "COMENÇAR"
-
-msgid "SELECT"
-msgstr "SELECCIONAR"
 
 msgid "SAVE CHANGES?"
 msgstr "SALVAR LAS MODIFICACIONS ?"
@@ -1345,9 +1348,6 @@ msgstr "SISTÈMA"
 #. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "OPCIONS"
-
-msgid "CHOOSE"
-msgstr "CAUSIR"
 
 #. Batocera 43.1: Unknown
 msgid "unknown"

@@ -624,6 +624,24 @@ msgstr "SÖK EFTER"
 msgid "accept result"
 msgstr "ACCEPTERA RESULTAT"
 
+msgid "YES"
+msgstr "JA"
+
+msgid "NO"
+msgstr "NEJ"
+
+msgid "CHOOSE"
+msgstr "VÄLJ"
+
+msgid "SELECT"
+msgstr "VÄLJ"
+
+msgid "ZOOM"
+msgstr "ZOOM"
+
+msgid "CONTROL CENTER"
+msgstr "KONTROLLCENTER"
+
 msgid "DEVICE OPTIONS"
 msgstr "ENHETENS ALTERNATIV"
 
@@ -712,9 +730,6 @@ msgstr "SKAPA EN NY DYNAMISK KOLLEKTION"
 
 msgid "OPTIONS"
 msgstr "ALTERNATIV"
-
-msgid "NO"
-msgstr "NEJ"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETISKT"
@@ -1119,9 +1134,6 @@ msgstr "HITTA LIKNANDE SPEL..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ÄR DU SÄKER PÅ ATT DU VILL TA BORT DET HÄR OBJEKTET?"
 
-msgid "YES"
-msgstr "JA"
-
 msgid "GAME MEDIA"
 msgstr "SPELMEDIA"
 
@@ -1448,9 +1460,6 @@ msgstr "D-handkontroll RIGHT"
 msgid "START"
 msgstr "STARTA"
 
-msgid "SELECT"
-msgstr "VÄLJ"
-
 msgid "EAST"
 msgstr "ÖST"
 
@@ -1558,9 +1567,6 @@ msgstr "överläggS"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "LJUSHETSCYKEL"
-
-msgid "CONTROL CENTER"
-msgstr "KONTROLLCENTER"
 
 msgid "EXIT"
 msgstr "UTGÅNG"
@@ -3698,9 +3704,6 @@ msgstr "SKÄRMLÄSARE AKTIVERAD"
 msgid "SCREEN READER DISABLED"
 msgstr "SKÄRMLÄSARE FUNKTIONSHINDRAD"
 
-msgid "CHOOSE"
-msgstr "VÄLJ"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Okänd"
@@ -3833,6 +3836,10 @@ msgid "SPACE"
 msgstr "RUM"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "VÄLJ"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "VÄLJ"
 
@@ -3855,10 +3862,6 @@ msgstr "STYRKORS HÖGER"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "VÄLJ"
 
 msgctxt "joystick"
 msgid "EAST"

@@ -685,6 +685,24 @@ msgstr "搜索方式按"
 msgid "accept result"
 msgstr "接受结果"
 
+msgid "YES"
+msgstr "是"
+
+msgid "NO"
+msgstr "否"
+
+msgid "CHOOSE"
+msgstr "选择"
+
+msgid "SELECT"
+msgstr "选择"
+
+msgid "ZOOM"
+msgstr "縮放"
+
+msgid "CONTROL CENTER"
+msgstr "控制中心"
+
 msgid "DEVICE OPTIONS"
 msgstr "设备选项"
 
@@ -779,9 +797,6 @@ msgstr "新建动态合辑"
 
 msgid "OPTIONS"
 msgstr "选项"
-
-msgid "NO"
-msgstr "否"
 
 msgid "ALPHABETICALLY"
 msgstr "按字母排序"
@@ -1279,9 +1294,6 @@ msgstr "寻找类似游戏..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "是否确定删除这个组件？"
 
-msgid "YES"
-msgstr "是"
-
 msgid "GAME MEDIA"
 msgstr "游戏媒体"
 
@@ -1665,9 +1677,6 @@ msgstr "方向键右"
 msgid "START"
 msgstr "开始"
 
-msgid "SELECT"
-msgstr "选择"
-
 msgid "EAST"
 msgstr "东"
 
@@ -1799,9 +1808,6 @@ msgstr "叠加层"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "亮度循环"
-
-msgid "CONTROL CENTER"
-msgstr "控制中心"
 
 msgid "EXIT"
 msgstr "退出"
@@ -6394,9 +6400,6 @@ msgid ""
 msgstr ""
 "屏幕阅读器需要 ESPEAK-NG（或 ESPEAK），但未找到。请安装它，或将 ESPEAK-NG 程序及其 ESPEAK-NG-DATA 文件夹复制到 {}。"
 
-msgid "CHOOSE"
-msgstr "选择"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "未知"
@@ -6582,6 +6585,10 @@ msgid "SPACE"
 msgstr "空格"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "选择"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "选择"
 
@@ -6604,10 +6611,6 @@ msgstr "十字方向键右"
 msgctxt "joystick"
 msgid "START"
 msgstr "开始"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "选择"
 
 msgctxt "joystick"
 msgid "EAST"

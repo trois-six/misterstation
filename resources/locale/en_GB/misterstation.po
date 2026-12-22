@@ -582,6 +582,21 @@ msgstr "SEARCH FOR"
 msgid "accept result"
 msgstr "ACCEPT RESULT"
 
+msgid "YES"
+msgstr "YES"
+
+msgid "NO"
+msgstr "NO"
+
+msgid "CHOOSE"
+msgstr "CHOOSE"
+
+msgid "SELECT"
+msgstr "SELECT"
+
+msgid "ZOOM"
+msgstr "ZOOM"
+
 msgid "BACK"
 msgstr "BACK"
 
@@ -640,9 +655,6 @@ msgstr "CREATE NEW DYNAMIC COLLECTION"
 
 msgid "OPTIONS"
 msgstr "OPTIONS"
-
-msgid "NO"
-msgstr "NO"
 
 msgid "ALPHABETICALLY"
 msgstr "ALPHABETICALLY"
@@ -1009,9 +1021,6 @@ msgstr "FIND SIMILAR GAMES..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 
-msgid "YES"
-msgstr "YES"
-
 msgid "GAME MEDIA"
 msgstr "GAME MEDIA"
 
@@ -1327,9 +1336,6 @@ msgstr "MOVE"
 
 msgid "START"
 msgstr "START"
-
-msgid "SELECT"
-msgstr "SELECT"
 
 msgid "PLAYER 1"
 msgstr "PLAYER 1"
@@ -3187,9 +3193,6 @@ msgstr "SCREEN READER ENABLED"
 msgid "SCREEN READER DISABLED"
 msgstr "SCREEN READER DISABLED"
 
-msgid "CHOOSE"
-msgstr "CHOOSE"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Unknown"
@@ -3314,6 +3317,10 @@ msgid "SPACE"
 msgstr "SPACE"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELEC"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELEC"
 
@@ -3336,10 +3343,6 @@ msgstr "D-PAD RIGHT"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELEC"
 
 msgctxt "joystick"
 msgid "EAST"

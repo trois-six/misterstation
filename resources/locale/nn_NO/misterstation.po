@@ -186,6 +186,18 @@ msgstr "SØK ETTER"
 msgid "accept result"
 msgstr "AKSEPTER RESULTAT"
 
+msgid "YES"
+msgstr "JA"
+
+msgid "NO"
+msgstr "NEI"
+
+msgid "CHOOSE"
+msgstr "VELG"
+
+msgid "SELECT"
+msgstr "VELG"
+
 msgid "BACK"
 msgstr "TILBAKE"
 
@@ -199,9 +211,6 @@ msgstr "Avbryt"
 
 msgid "OPTIONS"
 msgstr "VALG"
-
-msgid "NO"
-msgstr "NEI"
 
 #. Batocera 43.1: never
 msgid "NEVER"
@@ -266,9 +275,6 @@ msgstr "START"
 msgid "launch"
 msgstr "START"
 
-msgid "YES"
-msgstr "JA"
-
 msgid "SCRAPE"
 msgstr "SØK"
 
@@ -330,9 +336,6 @@ msgstr "SKJERMSPARER OPPFØRSEL"
 
 msgid "START"
 msgstr "START"
-
-msgid "SELECT"
-msgstr "VELG"
 
 msgid "SAVE CHANGES?"
 msgstr "LAGRE ENDRINGER?"
@@ -604,9 +607,6 @@ msgstr "SYSTEM"
 #. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "VALG"
-
-msgid "CHOOSE"
-msgstr "VELG"
 
 msgid "SELECT ALL"
 msgstr "VELG ALLE"

@@ -498,6 +498,18 @@ msgstr "Шукати"
 msgid "accept result"
 msgstr "ПРИЙНЯТИ РЕЗУЛЬТАТ"
 
+msgid "YES"
+msgstr "ТАК"
+
+msgid "NO"
+msgstr "НІ"
+
+msgid "CHOOSE"
+msgstr "ВИБЕРІТЬ"
+
+msgid "SELECT"
+msgstr "ВИБІР"
+
 msgid "BACK"
 msgstr "НАЗАД"
 
@@ -556,9 +568,6 @@ msgstr "СТВОРИТИ ДИНАМІЧНУ КОЛЕКЦІЮ"
 
 msgid "OPTIONS"
 msgstr "ПАРАМЕТРИ"
-
-msgid "NO"
-msgstr "НІ"
 
 msgid "ALPHABETICALLY"
 msgstr "ЗА АЛФАВІТОМ"
@@ -796,9 +805,6 @@ msgstr "ЗНАЙТИ СХОЖІ ІГРИ..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ВИ ВПЕВНЕНІ ЩО ХОЧЕТЕ ЦЕ ВИДАЛИТИ?"
 
-msgid "YES"
-msgstr "ТАК"
-
 msgid ""
 "THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
 "ARE YOU SURE?"
@@ -1032,9 +1038,6 @@ msgstr "ПЕРЕГЛЯД КАРТИ ГРИ"
 
 msgid "START"
 msgstr "ПОЧАТИ"
-
-msgid "SELECT"
-msgstr "ВИБІР"
 
 msgid "PLAYER 1"
 msgstr "ГРАВЕЦЬ 1"
@@ -2202,9 +2205,6 @@ msgstr "СИСТЕМА"
 #. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "ПАРАМЕТРИ"
-
-msgid "CHOOSE"
-msgstr "ВИБЕРІТЬ"
 
 #. Batocera 43.1: Unknown
 msgid "unknown"

@@ -5589,3 +5589,27 @@ msgstr "NOM D'UTILISATEUR OU MOT DE PASSE INCORRECT"
 # machine translation, to review
 msgid "QUICK CONNECT IS OFF ON THIS SERVER"
 msgstr "LA CONNEXION RAPIDE EST DÉSACTIVÉE SUR CE SERVEUR"
+
+# machine translation, to review
+msgid "Nothing playing"
+msgstr "Aucune lecture en cours"
+
+# machine translation, to review
+msgid "LIVE"
+msgstr "EN DIRECT"
+
+# machine translation, to review
+msgid "Unable to download"
+msgstr "Téléchargement impossible"
+
+# machine translation, to review
+msgid "File not found"
+msgstr "Fichier introuvable"
+
+# machine translation, to review
+msgid "Unsupported document"
+msgstr "Document non pris en charge"
+
+# machine translation, to review
+msgid "SCROLL"
+msgstr "DÉFILER"

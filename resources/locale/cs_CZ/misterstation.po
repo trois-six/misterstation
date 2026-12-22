@@ -575,6 +575,21 @@ msgstr "HLEDAT"
 msgid "accept result"
 msgstr "PŘIJMOUT VÝSLEDEK"
 
+msgid "YES"
+msgstr "ANO"
+
+msgid "NO"
+msgstr "NE"
+
+msgid "CHOOSE"
+msgstr "POHYB"
+
+msgid "SELECT"
+msgstr "VÝBĚR"
+
+msgid "ZOOM"
+msgstr "ZVĚTŠENÍ"
+
 msgid "DEVICE OPTIONS"
 msgstr "MOŽNOSTI ZAŘÍZENÍ"
 
@@ -663,9 +678,6 @@ msgstr "VYTVOŘIT NOVOU DYNAMICKOU SBÍRKU"
 
 msgid "OPTIONS"
 msgstr "VOLBY"
-
-msgid "NO"
-msgstr "NE"
 
 msgid "ALPHABETICALLY"
 msgstr "ABECEDNĚ"
@@ -1043,9 +1055,6 @@ msgstr "NAJÍT PODOBNÉ HRY..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "JSTE SI JISTI, ŽE CHCETE TUTO POLOŽKU ODSTRANIT?"
 
-msgid "YES"
-msgstr "ANO"
-
 msgid "GAME MEDIA"
 msgstr "MÉDIA HRY"
 
@@ -1361,9 +1370,6 @@ msgstr "PŘESUŇ"
 
 msgid "START"
 msgstr "START"
-
-msgid "SELECT"
-msgstr "VÝBĚR"
 
 msgid "PLAYER 1"
 msgstr "HRÁČ 1"
@@ -3272,9 +3278,6 @@ msgstr "POVOLENÁ ČTEČKA OBRAZOVKY"
 msgid "SCREEN READER DISABLED"
 msgstr "VYPNUTÁ ČTEČKA OBRAZOVKY"
 
-msgid "CHOOSE"
-msgstr "POHYB"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Neznámý"
@@ -3406,6 +3409,10 @@ msgid "SPACE"
 msgstr "SPACE"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -3428,10 +3435,6 @@ msgstr "D-PAD VPRAVO"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

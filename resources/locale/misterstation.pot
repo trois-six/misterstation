@@ -618,6 +618,42 @@ msgstr ""
 msgid "accept result"
 msgstr ""
 
+msgid "YES"
+msgstr ""
+
+msgid "NO"
+msgstr ""
+
+msgid "Unable to download"
+msgstr ""
+
+msgid "File not found"
+msgstr ""
+
+msgid "Unsupported document"
+msgstr ""
+
+msgid "CHOOSE"
+msgstr ""
+
+msgid "SELECT"
+msgstr ""
+
+msgid "SCROLL"
+msgstr ""
+
+msgid "ZOOM"
+msgstr ""
+
+msgid "CONTROL CENTER"
+msgstr ""
+
+msgid "Nothing playing"
+msgstr ""
+
+msgid "LIVE"
+msgstr ""
+
 msgid "DEVICE OPTIONS"
 msgstr ""
 
@@ -709,9 +745,6 @@ msgid "CREATE NEW DYNAMIC COLLECTION"
 msgstr ""
 
 msgid "OPTIONS"
-msgstr ""
-
-msgid "NO"
 msgstr ""
 
 msgid "ALPHABETICALLY"
@@ -1326,9 +1359,6 @@ msgstr ""
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr ""
 
-msgid "YES"
-msgstr ""
-
 msgid "GAME MEDIA"
 msgstr ""
 
@@ -1673,9 +1703,6 @@ msgstr ""
 msgid "START"
 msgstr ""
 
-msgid "SELECT"
-msgstr ""
-
 msgid "EAST"
 msgstr ""
 
@@ -1821,9 +1848,6 @@ msgid "OVERLAYS"
 msgstr ""
 
 msgid "BRIGHTNESS CYCLE"
-msgstr ""
-
-msgid "CONTROL CENTER"
 msgstr ""
 
 msgid "EXIT"
@@ -7532,9 +7556,6 @@ msgstr ""
 
 msgid ""
 "THE SCREEN READER NEEDS ESPEAK-NG (OR ESPEAK), WHICH WAS NOT FOUND. INSTALL IT, OR COPY THE ESPEAK-NG PROGRAM AND ITS ESPEAK-NG-DATA FOLDER TO {}."
-msgstr ""
-
-msgid "CHOOSE"
 msgstr ""
 
 msgid "unknown"

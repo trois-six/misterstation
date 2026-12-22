@@ -622,6 +622,24 @@ msgstr "BILATU:"
 msgid "accept result"
 msgstr "ONARTU EMAITZA"
 
+msgid "YES"
+msgstr "BAI"
+
+msgid "NO"
+msgstr "EZ"
+
+msgid "CHOOSE"
+msgstr "HAUTATU"
+
+msgid "SELECT"
+msgstr "AUKERATU"
+
+msgid "ZOOM"
+msgstr "ZOOM-A"
+
+msgid "CONTROL CENTER"
+msgstr "KONTROL-ZENTROA"
+
 msgid "DEVICE OPTIONS"
 msgstr "GAILUAREN AUKERAK"
 
@@ -710,9 +728,6 @@ msgstr "SORTU KOLEKZIO DINAMIKO BERRIA"
 
 msgid "OPTIONS"
 msgstr "AUKERAK"
-
-msgid "NO"
-msgstr "EZ"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETIKOKI"
@@ -1118,9 +1133,6 @@ msgstr "AURKITU ANTZEKO JOKOAK..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ZIUR AL ZAUDE ARTIKULU HAU EZABATU NAHI DUZULA"
 
-msgid "YES"
-msgstr "BAI"
-
 msgid "GAME MEDIA"
 msgstr "JOKO MEDIA"
 
@@ -1449,9 +1461,6 @@ msgstr "GURUTZEA ESKUINERA"
 msgid "START"
 msgstr "HASI"
 
-msgid "SELECT"
-msgstr "AUKERATU"
-
 msgid "EAST"
 msgstr "EKIALDEA"
 
@@ -1559,9 +1568,6 @@ msgstr "GAINJARTZEAK"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "DISTIRA-ZIKLOA"
-
-msgid "CONTROL CENTER"
-msgstr "KONTROL-ZENTROA"
 
 msgid "EXIT"
 msgstr "IRTEN"
@@ -3693,9 +3699,6 @@ msgstr "PANTAILA IRAKURLEA GAITUTA"
 msgid "SCREEN READER DISABLED"
 msgstr "PANTAILA IRAKURLEA EZGAITUTA"
 
-msgid "CHOOSE"
-msgstr "HAUTATU"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Ezezaguna"
@@ -3828,6 +3831,10 @@ msgid "SPACE"
 msgstr "HUTSUNEA"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "AUKERATU"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "AUKERATU"
 
@@ -3850,10 +3857,6 @@ msgstr "D-PAD ESKUINA"
 msgctxt "joystick"
 msgid "START"
 msgstr "HASI"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "AUKERATU"
 
 msgctxt "joystick"
 msgid "EAST"

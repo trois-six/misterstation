@@ -412,6 +412,21 @@ msgstr "LAWRLWYTHO"
 msgid "accept result"
 msgstr "DERBYN CANLYNIAD"
 
+msgid "YES"
+msgstr "IE"
+
+msgid "NO"
+msgstr "NA"
+
+msgid "CHOOSE"
+msgstr "DEWIS"
+
+msgid "SELECT"
+msgstr "DETHOL"
+
+msgid "ZOOM"
+msgstr "CHWYDDO"
+
 msgid "BACK"
 msgstr "NÔL"
 
@@ -456,9 +471,6 @@ msgstr "CREU CASGLIAD DYNAMIG NEWYDD"
 
 msgid "OPTIONS"
 msgstr "OPSIYNAU"
-
-msgid "NO"
-msgstr "NA"
 
 msgid "ALPHABETICALLY"
 msgstr "YN NHREFN YR WYDDOR"
@@ -635,9 +647,6 @@ msgstr "DOD O HYD I GEMAU TEBYG ..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "A YDYCH CHI'N SIWR CHI EISIAU DILEU'R EITEM HON ?"
-
-msgid "YES"
-msgstr "IE"
 
 msgid "GAME"
 msgstr "GÊM"
@@ -885,9 +894,6 @@ msgstr "SYMUD"
 
 msgid "START"
 msgstr "DECHRAU"
-
-msgid "SELECT"
-msgstr "DETHOL"
 
 msgid "PLAYER 1"
 msgstr "CHWARAEWR 1"
@@ -1888,9 +1894,6 @@ msgstr "SYSTEM"
 #. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "OPSIYNAU"
-
-msgid "CHOOSE"
-msgstr "DEWIS"
 
 #. Batocera 43.1: Unknown
 msgid "unknown"
