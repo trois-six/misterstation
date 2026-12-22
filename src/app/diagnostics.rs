@@ -55,12 +55,15 @@ enum Command {
 /// The diagnostic `argv` asks for; `None`: a normal start. An error: the
 /// message for a wrong command line.
 fn parse(argv: &[String]) -> Option<Result<Command, String>> {
-    let args = argv.get(1..)?;
+    let options = argv.get(1..)?;
     let value = |name: &str| {
-        let at = args.iter().position(|a| a == name)?;
-        args.get(at + 1).filter(|v| !v.starts_with("--")).cloned()
+        let at = options.iter().position(|a| a == name)?;
+        options
+            .get(at + 1)
+            .filter(|v| !v.starts_with("--"))
+            .cloned()
     };
-    let asked = args.iter().find(|a| {
+    let asked = options.iter().find(|a| {
         matches!(
             a.as_str(),
             "--version"
@@ -138,14 +141,12 @@ fn with_systems(
     out: &mut dyn Write,
     f: impl FnOnce(&mut dyn Write, &[SystemNode]) -> bool,
 ) -> bool {
-    match SystemData::declared_systems() {
-        Some(systems) => f(out, &systems),
-        None => {
-            let path = SystemData::get_config_path(false);
-            line!(out, "{path} is missing or cannot be read");
-            false
-        }
+    if let Some(systems) = SystemData::declared_systems() {
+        return f(out, &systems);
     }
+    let path = SystemData::get_config_path(false);
+    line!(out, "{path} is missing or cannot be read");
+    false
 }
 
 fn with_system(

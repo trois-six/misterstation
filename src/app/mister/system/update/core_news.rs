@@ -157,11 +157,12 @@ fn time_text(at: Option<i64>) -> String {
     at.map_or_else(|| "?".to_owned(), |t| t.to_string())
 }
 
-fn parse_time(text: &str) -> Option<Option<i64>> {
+/// [`time_text`]'s time; an error when it is neither.
+fn parse_time(text: &str) -> Result<Option<i64>, std::num::ParseIntError> {
     if text == "?" {
-        Some(None)
+        Ok(None)
     } else {
-        text.parse().ok().map(Some)
+        text.parse().map(Some)
     }
 }
 
@@ -186,7 +187,7 @@ impl CoreList {
             return None;
         }
         let mut list = Self {
-            checked: parse_time(lines.next()?.strip_prefix("checked=")?)?,
+            checked: parse_time(lines.next()?.strip_prefix("checked=")?).ok()?,
             ..Self::default()
         };
         for line in lines {
@@ -259,7 +260,7 @@ fn read_installed(roots: &Roots) -> Vec<InstalledCore> {
     text.lines()
         .filter_map(|line| {
             let mut parts = line.split('\t');
-            let at = parse_time(parts.next()?)?;
+            let at = parse_time(parts.next()?).ok()?;
             let (db, path) = (parts.next()?.to_owned(), parts.next()?.to_owned());
             let previous = parts.next()?;
             Some(InstalledCore {
@@ -272,26 +273,22 @@ fn read_installed(roots: &Roots) -> Vec<InstalledCore> {
         .collect()
 }
 
-/// Remembers the cores an update installed, before those of the updates
-/// before it. Nothing is written without one.
-pub fn record_installed(roots: &Roots, cores: &[InstalledCore]) {
+/// Remembers the cores an update installed at `now` (`None`: the clock is
+/// not set), before those of the updates before it. Nothing is written
+/// without one.
+pub fn record_installed(roots: &Roots, now: Option<i64>, cores: &[InstalledCore]) {
     if cores.is_empty() {
         return;
     }
     let mut text = String::new();
-    for c in cores
-        .iter()
-        .chain(&read_installed(roots))
+    let before = read_installed(roots);
+    let new = cores.iter().map(|c| (now, c));
+    for (at, c) in new
+        .chain(before.iter().map(|c| (c.at, c)))
         .take(MAX_INSTALLED)
     {
         let previous = c.previous.as_deref().unwrap_or("");
-        let _ = writeln!(
-            text,
-            "{}\t{}\t{}\t{previous}",
-            time_text(c.at),
-            c.db,
-            c.path
-        );
+        let _ = writeln!(text, "{}\t{}\t{}\t{previous}", time_text(at), c.db, c.path);
     }
     write_text(&roots.media_fat.join(INSTALLED_FILE), &text);
 }

@@ -1310,6 +1310,10 @@ fn map_altcfg(dev_mem: &Path, writable: bool) -> io::Result<crate::core::sys::mm
 /// as `34 99 BA <alt>`; 0 when the magic is missing. `dev_mem` is
 /// `/dev/mem` (any file in tests). Mapped read-only, like Main's
 /// `shmem_map` but without write access.
+///
+/// # Errors
+///
+/// The memory cannot be opened or mapped.
 pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
     // one page, read-only, unmapped before returning
     let map = map_altcfg(dev_mem, false)?;
@@ -1326,6 +1330,10 @@ pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
 /// memory only (no file changes). Main reads it at its next start (every
 /// core load); it is lost when the power goes, like a choice made in
 /// Main's OSD. The four bytes are one aligned word, stored at once.
+///
+/// # Errors
+///
+/// The memory cannot be opened or mapped for writing.
 pub fn write_altcfg(dev_mem: &Path, alt: u8) -> io::Result<()> {
     let [a, b, c] = ALTCFG_MAGIC;
     map_altcfg(dev_mem, true)?

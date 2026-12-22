@@ -434,6 +434,11 @@ pub fn run_check(
 /// Reads the databases for CORE UPDATES ([`core_news::refresh`]).
 /// Blocking: call it on a worker thread. `online`: whether MiSTer has a
 /// network address; the databases on the network fail at once without one.
+///
+/// # Errors
+///
+/// The configuration cannot be read, no database could be, or the job was
+/// cancelled.
 pub fn run_core_list(
     setup: &Setup,
     fetcher: Option<&dyn fetch::Fetcher>,
@@ -456,13 +461,14 @@ pub fn run_core_list(
 /// [`run_core_list`], instead of the saved list. No network. Blocking.
 #[must_use]
 pub fn core_news(setup: &Setup, fresh: Option<core_news::Refreshed>) -> core_news::CoreNews {
-    let config = prepare(setup)
-        .map(|(config, _, _)| config)
-        .unwrap_or_else(|e| {
+    let config = match prepare(setup) {
+        Ok((config, _, _)) => config,
+        Err(e) => {
             log::warn!("MiSTer: core list: {e}");
             let base = setup.roots.media_fat.to_string_lossy();
             Config::defaults(&base, setup.ini.clone())
-        });
+        }
+    };
     core_news::load(&setup.roots, &config, &store_paths(&config), fresh)
 }
 
@@ -557,17 +563,7 @@ pub fn run_update(
         importer::run(&env, &store_paths(&config)).map_err(UpdateError::Run)?
     };
     let now = catalog_source::now();
-    let cores: Vec<core_news::InstalledCore> = report
-        .installed_cores
-        .iter()
-        .map(|(db, path, previous)| core_news::InstalledCore {
-            at: now,
-            db: db.clone(),
-            path: path.clone(),
-            previous: previous.clone(),
-        })
-        .collect();
-    core_news::record_installed(&setup.roots, &cores);
+    core_news::record_installed(&setup.roots, now, &report.installed_cores);
     if report.needs_reboot {
         set_reboot_pending(&setup.tmp);
     }

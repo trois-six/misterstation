@@ -100,9 +100,8 @@ pub struct Report {
     /// Files downloaded or extracted and validated, or found valid.
     pub installed_files: Vec<String>,
     pub removed_files: Vec<String>,
-    /// The cores among the files downloaded or extracted: database, path,
-    /// and the file each replaced ([`super::core_news`]).
-    pub installed_cores: Vec<(String, String, Option<String>)>,
+    /// The cores among the files downloaded or extracted, undated.
+    pub installed_cores: Vec<core_news::InstalledCore>,
     pub failed_files: Vec<String>,
     pub failed_dbs: Vec<String>,
     pub skipped_dbs: Vec<String>,
@@ -2082,9 +2081,12 @@ fn apply(
                     .find(|p| core_news::is_core(p) && core_news::core_key(p) == key)
                     .cloned()
             };
-            report
-                .installed_cores
-                .push((db_id.clone(), path.clone(), previous));
+            report.installed_cores.push(core_news::InstalledCore {
+                at: None,
+                db: db_id.clone(),
+                path: path.clone(),
+                previous,
+            });
         }
     }
     report.updated_dbs = updated;

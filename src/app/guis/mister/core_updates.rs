@@ -27,7 +27,7 @@ use super::system_screen::{self, Loaded};
 use super::updates::{self, UpdatesBackend};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::update::core_news::{
-    self, Change, CoreNews, CoreRow, History, InstalledCore, OnCard, Refreshed,
+    self, Change, CoreList, CoreNews, CoreRow, History, InstalledCore, OnCard, Refreshed,
 };
 use crate::core::locale::{self, tr};
 use crate::core::utils::string_util::to_upper;
@@ -110,36 +110,7 @@ fn build(
     news: CoreNews,
     screen: &Loaded<CoreNews>,
 ) {
-    let checked = news.list.as_ref().map(|l| l.checked);
-    match updates::running() {
-        Some(running) => {
-            let what = if running == updates::Running::CoreList {
-                tr("READING THE DATABASES...")
-            } else {
-                tr("AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED.")
-            };
-            system_screen::add_info(s, what, "", "");
-            if running == updates::Running::CoreList {
-                let backend = backend.clone();
-                system_screen::add_action(s, tr("CANCEL"), "", "", move || backend.cancel());
-            }
-        }
-        None => {
-            let last = match checked {
-                None => tr("NEVER").to_owned(),
-                Some(at) => date(at).unwrap_or_else(|| tr("UNKNOWN DATE").to_owned()),
-            };
-            let backend = backend.clone();
-            let screen = screen.clone();
-            system_screen::add_action(
-                s,
-                tr("REFRESH"),
-                tr("READS THE DATABASES OF DOWNLOADER.INI (NETWORK). NOTHING IS INSTALLED"),
-                &last,
-                move || updates::start_core_list(&backend, || screen.refresh()),
-            );
-        }
-    }
+    add_refresh(s, backend, news.list.as_ref(), screen);
     for (id, why) in &news.skipped {
         let label = locale::fmt(tr("{} COULD NOT BE READ"), &[&to_upper(id)]);
         system_screen::add_info(s, &label, &to_upper(why), "");
@@ -163,7 +134,7 @@ fn build(
         Rc::new(rows.iter().filter(|r| keep(r)).cloned().collect())
     };
     let changed = only(&|r| r.change.is_some());
-    let notes = match (checked, news.history) {
+    let notes = match (&news.list, news.history) {
         (None, _) => tr("REFRESH READS THE CORES THE DATABASES LIST"),
         (_, History::None) => {
             tr("NO EARLIER CHECK TO COMPARE WITH: CHANGES SHOW FROM THE NEXT ONE")
@@ -193,6 +164,38 @@ fn build(
             }
         });
     }
+}
+
+/// REFRESH with the date of the last list, or the job that runs.
+fn add_refresh(
+    s: &mut GuiSettings,
+    backend: &Arc<dyn UpdatesBackend>,
+    list: Option<&CoreList>,
+    screen: &Loaded<CoreNews>,
+) {
+    let backend = backend.clone();
+    if let Some(running) = updates::running() {
+        if running == updates::Running::CoreList {
+            system_screen::add_info(s, tr("READING THE DATABASES..."), "", "");
+            system_screen::add_action(s, tr("CANCEL"), "", "", move || backend.cancel());
+        } else {
+            let busy = tr("AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED.");
+            system_screen::add_info(s, busy, "", "");
+        }
+        return;
+    }
+    let refreshed_on = match list {
+        None => tr("NEVER").to_owned(),
+        Some(list) => date(list.checked).unwrap_or_else(|| tr("UNKNOWN DATE").to_owned()),
+    };
+    let screen = screen.clone();
+    system_screen::add_action(
+        s,
+        tr("REFRESH"),
+        tr("READS THE DATABASES OF DOWNLOADER.INI (NETWORK). NOTHING IS INSTALLED"),
+        &refreshed_on,
+        move || updates::start_core_list(&backend, || screen.refresh()),
+    );
 }
 
 /// A row with a number, opening something when it is not 0.

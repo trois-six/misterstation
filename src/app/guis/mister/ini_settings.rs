@@ -269,7 +269,8 @@ impl Op {
 
 /// An INI file Main can select.
 struct Alt {
-    alt: u8,
+    /// Main's number for it (`altcfg()`).
+    number: u8,
     /// Its path in Main's root directory (`MiSTer_crt.ini`).
     file: String,
     /// The name Main's own list shows (`crt`).
@@ -421,7 +422,7 @@ fn load(root: PathBuf, alt: Option<u8>, in_effect: u8) -> IniLoad {
     let alts = (0..scanned.count())
         .filter(|&a| !scanned.name(a).is_empty())
         .map(|a| Alt {
-            alt: a,
+            number: a,
             file: scanned.name(a).to_owned(),
             name: scanned.display_name(a).to_owned(),
         })
@@ -462,7 +463,7 @@ fn ini_file_row(ses: &Session) -> (String, String) {
     let name_of = |alt: u8| {
         ses.alts
             .iter()
-            .find(|a| a.alt == alt)
+            .find(|a| a.number == alt)
             .map_or_else(|| ini::INI_NAME.to_owned(), |a| a.file.clone())
     };
     let edited = name_of(ses.alt);
@@ -594,7 +595,7 @@ fn build_main(s: &mut GuiSettings, session: &SessionRef, screen: &MainScreen) {
 
 /// The PROFILE IN USE row: the profile's name, and its file.
 fn profile_row(ses: &Session) -> (String, String) {
-    let used = ses.alts.iter().find(|a| a.alt == ses.in_effect.0);
+    let used = ses.alts.iter().find(|a| a.number == ses.in_effect.0);
     let name = used.map_or_else(|| tr("NONE").to_owned(), |a| to_upper(&a.name));
     let notes = if ses.alts.len() > 1 {
         used.map(|a| to_upper(&a.file)).unwrap_or_default()
@@ -617,7 +618,7 @@ fn pick_profile(session: &SessionRef, screen: &MainScreen) {
             .map(|a| {
                 (
                     format!("{} ({})", to_upper(&a.name), a.file),
-                    a.alt.to_string(),
+                    a.number.to_string(),
                 )
             })
             .collect();
@@ -700,7 +701,7 @@ fn pick_file(session: &SessionRef, screen: &MainScreen) {
         let choices = ses
             .alts
             .iter()
-            .map(|a| (a.file.clone(), a.alt.to_string()))
+            .map(|a| (a.file.clone(), a.number.to_string()))
             .collect();
         (choices, ses.alt.to_string())
     };

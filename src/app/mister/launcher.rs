@@ -285,8 +285,12 @@ impl Launcher {
     }
 
     /// The launch of `rom`: what `load_core` receives, or the MGL to
-    /// write for it; an error when the core is not installed. Nothing is
-    /// written.
+    /// write for it. Nothing is written.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be launched ([`plan_with`]), or its core is not
+    /// installed.
     pub fn plan(&self, spec: &MisterSpec, rom: &Path, choice: &GameChoice) -> Result<LaunchPlan> {
         let storage = &self.cfg.storage;
         let checked = self.cfg.check_installed;

@@ -169,10 +169,10 @@ fn updates_and_checks_are_told_apart() {
     refresh_card(&setup, &server, true).unwrap();
     let news = news_of(&setup, None);
     assert_eq!((news.history, news.unseen), (History::Compared, true));
-    let nes = &news.rows[0];
-    assert_eq!(nes.path, "_Console/NES_20250202.rbf");
+    let listed = &news.rows[0];
+    assert_eq!(listed.path, "_Console/NES_20250202.rbf");
     assert_eq!(
-        nes.on_card,
+        listed.on_card,
         OnCard::Older("_Console/NES_20250101.rbf".into())
     );
     assert!(news.rows.iter().all(|r| r.change.is_none()));
@@ -319,10 +319,10 @@ fn the_record_of_installed_cores_is_bounded() {
             })
             .collect()
     };
-    record_installed(&roots, &[]);
+    record_installed(&roots, None, &[]);
     assert!(!roots.media_fat.join(INSTALLED_FILE).exists());
-    record_installed(&roots, &cores(MAX_INSTALLED, "old"));
-    record_installed(&roots, &cores(2, "new"));
+    record_installed(&roots, None, &cores(MAX_INSTALLED, "old"));
+    record_installed(&roots, None, &cores(2, "new"));
     let read = read_installed(&roots);
     assert_eq!(read.len(), MAX_INSTALLED);
     assert_eq!(read[..2], cores(2, "new"));

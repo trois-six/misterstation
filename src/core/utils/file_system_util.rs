@@ -1225,13 +1225,14 @@ fn write_file_atomic_inner(
     private: bool,
     write: fn(&mut std::fs::File, &[u8]) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
-    if writes_forbidden() {
-        return Err(std::io::ErrorKind::ReadOnlyFilesystem.into());
-    }
     use std::os::unix::fs::PermissionsExt;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+    if writes_forbidden() {
+        return Err(std::io::ErrorKind::ReadOnlyFilesystem.into());
+    }
 
     // writing in place (a refusal of the temporary file): the file keeps
     // its mode, made 0600 afterwards when private
