@@ -4,7 +4,7 @@ title: "Batocera upstream review, December 2026"
 description: "The 234 commits Batocera's EmulationStation gained after 703116c6 (to 2026-12-21), classified, with each missing or partial change's status after the first wave (the small ones done, the larger ones left to later waves), what turned out not to apply and the open questions."
 tags: [research, batocera, upstream, review]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - { id: batocera-es, resource: https://github.com/batocera-linux/batocera-emulationstation/compare/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52...master, title: "batocera-emulationstation, 703116c6 to master (2026-12-21)" }
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -50,7 +50,7 @@ not apply** (why in the next section) or **later wave**.
 |---|---|---|---|---|
 | b66145a1 and about 20 follow-ups (292e9dcf, fbea5d9e, c59a023c, e90d184e, c52184b5...) | Control center drawn inside ES (`--controlcenter*`, a `controlcenter` theme element, `/controlcenter`): performance, save states, achievements, monitor, music, equaliser tabs | L | ES-B | later wave |
 | 292e9dcf, fbea5d9e, 95ece2a6, e90d184e | Web API routes `/runningGame/savestates[/load]`, `/runningGame/achievements[/summary]`, `/music*`, ETags on polled routes | M | B | done ([web API](../../porting/batocera-web-api.md)); `/music*` later wave |
-| 7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52 | RomM: pairing, catalogue, downloads, collections, play time, save sync, `remote` binding, DOWNLOADED filter | L | B (save sync ES-B) | later wave |
+| 7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52 | RomM: pairing, catalogue, downloads, collections, play time, save sync, `remote` binding, DOWNLOADED filter | L | B (save sync ES-B) | done, see [RomM](../../porting/batocera-romm.md); not the standalone emulators' save formats (`sigil`), nor the PS3 and Switch add-ons |
 | 95ece2a6, 5891c154, 39ae0fd5 | Music sources (Radio, Plex, Jellyfin, Audius), MUSIC SOURCE, pairing, `audio.stream_in_games`, the cover toast | L | ES-B | later wave |
 | 03b7455a, dcb152c7, df9d7ea1, 3f364cd4, cc7327e3, c61a936c | imagegrid groups (`groupBy`..., `<groupTemplate>`), `lastPlayedDateTime`, collections' manufacturer and hardware type | L | B | done for the game grid ([rendering notes](../../porting/batocera-theme-rendering.md), "Grid groups"); the system view's grid, and cc7327e3's help prompt with it, are not ported |
 | a6988509 | LIGHTGUNS submenu: per-player gun order, `ID_INPUT_GUN_COLOR` | M | B | done ([input](../../porting/batocera-input.md)), the order given to Main_MiSTer too |
@@ -153,7 +153,8 @@ not apply** (why in the next section) or **later wave**.
   game; whether it can fit while an FPGA core runs is for the owner to
   decide (later wave).
 * RomM save sync uses libretro save layouts and is Batocera-only
-  upstream; a MiSTer equivalent needs its own mapping of save files.
+  upstream: answered by the owner, a Batocera installation only, not
+  shown on a MiSTer.
 * 2c8be47e (stb in place of FreeImage) also changes the scraper's image
   resizing (`Scraper.cpp`): whether the saved media's format or size
   changed was not checked.

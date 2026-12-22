@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-22T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -847,6 +847,17 @@ Cost: one `stat` of the installed catalogue each time the systems load;
 when there is one, the start of it and of `es_systems.cfg` (their
 `<systemList>` tags), and the catalogue is parsed instead of
 `es_systems.cfg`. Nothing else is read, polled or kept.
+
+## RomM
+
+The games of a [RomM](https://romm.app) server at home appear in the lists
+with a cloud and are downloaded when launched: SYSTEM SETTINGS > ENABLE
+ROMM INTEGRATION, then ROMM in the main menu for the address and the
+pairing. It works on a local network without internet, over `http` or
+`https`. Nothing is asked of the network until a server is paired. The
+files go where the cores expect them, never over a file of yours. Saves
+are not synchronized on a MiSTer. See the
+[porting notes](porting/batocera-romm.md).
 
 ## Core builds and RetroAchievements
 

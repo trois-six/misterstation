@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -158,6 +158,7 @@ unless stated.
 | `GET /runningGame/achievements`, `/runningGame/achievements/summary` | server thread, `ETag` | the account's progress on the running game: a JSON array, and `40% (4 of 10)` in plain text; `[]` and an empty text without any |
 | `GET /isIdle` | UI thread (scraper, hasher, MiSTer updater) | `[ true ]` `200` or `[ false ]` `201` |
 | `GET /reloadgames` | posted | `GuiMenu::updateGameLists(false)`: every game reloaded with Batocera's pre-gamelists hook, the gamelist settings kept |
+| `GET /romm_sync` | the request's thread | starts a synchronization of the [RomM](batocera-romm.md) library (`?full=1`: all of it): 200, 409 when one runs, 503 when no server is paired. It says nothing of the server |
 | `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |
 | `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer and fires `game-selected` first (system, path, name, as the game list does: upstream c0b74d4c[^upstream]) | `404` when not found (Batocera answered `200`); a trailing newline is ignored |
 | `POST /input` | UI thread | a press and release of the keyboard configuration's input |
