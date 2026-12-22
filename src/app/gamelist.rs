@@ -396,14 +396,8 @@ fn load_gamelist_entries(
     // is dropped after its entry, and a file made later could get its
     // address and be taken for it
     let mut loaded: HashMap<*const FileData, FileDataRef> = HashMap::new();
-    // MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS): the games listed in
-    // place of the zip holding them alone, by the zip's path, found on the
-    // first entry of a zip the tree does not hold; the entries of those
-    // zips, given to their games after the loop when the gamelist has
-    // none of their own; the games given an entry of their own
-    let lone_zips: std::cell::OnceCell<HashMap<String, FileDataRef>> = std::cell::OnceCell::new();
-    let mut zip_entries: Vec<(FileDataRef, MetaDataList)> = Vec::new();
-    let mut own_entry: HashSet<*const FileData> = HashSet::new();
+    // MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS)
+    let mut zip_entries = LoneZipEntries::default();
 
     const TAG_LIST: [&str; 2] = ["game", "folder"];
     const TYPE_LIST: [FileType; 2] = [FileType::Game, FileType::Folder];
@@ -420,30 +414,12 @@ fn load_gamelist_entries(
             } else {
                 find_listed_file(system, &path)
             };
-            // MiSTerStation: the entry of a zip whose one game is listed in
-            // its place (SHOW MULTI-GAME ZIPS AS FOLDERS) is that game's
-            // when it has none of its own; the zip is not added to the
-            // tree, and the entry stays in the file for the zip
             if listed.is_none()
                 && !trust_gamelist
-                && crate::app::mister::unpack::is_zip(std::path::Path::new(&path))
-                && let Some(member) = lone_zips
-                    .get_or_init(|| system.lone_zip_members())
-                    .get(&path)
+                && zip_entries.take(system, &path, i == 0, || {
+                    MetaDataList::create_from_xml_as(GameMetadata, file_node, relative_to, batocera)
+                })
             {
-                if i == 0 {
-                    let metadata = MetaDataList::create_from_xml_as(
-                        GameMetadata,
-                        file_node,
-                        relative_to,
-                        batocera,
-                    );
-                    zip_entries.push((member.clone(), metadata));
-                }
-                log::debug!(
-                    "gameList: {path} is listed as its game {}",
-                    member.get_path()
-                );
                 continue;
             }
             if !trust_gamelist && listed.is_none() && !file_system_util::exists(&path) {
@@ -482,7 +458,7 @@ fn load_gamelist_entries(
                     continue;
                 }
                 Some(file) if !file.is_arcade_asset() => {
-                    own_entry.insert(Rc::as_ptr(&file));
+                    zip_entries.own_entry(&file);
                     // Batocera: a second entry of the same file (a
                     // gamelist written by several tools) is loaded into
                     // the metadata of the first, `loadFromXML` setting the
@@ -547,20 +523,80 @@ fn load_gamelist_entries(
         }
     }
 
-    // MiSTerStation: the zips' entries, for the games without their own
-    for (member, mut metadata) in zip_entries {
-        if !own_entry.insert(Rc::as_ptr(&member)) {
-            continue;
+    zip_entries.apply(replayed);
+}
+
+/// MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS): the entries of the
+/// zips whose one game is listed in their place, during one reading of
+/// gamelist entries. Such an entry is that game's when it has none of
+/// its own (wherever that one is in the file); the zip is not added to
+/// the tree, and the entry stays in the file for the zip.
+#[derive(Default)]
+struct LoneZipEntries {
+    /// The games listed in place of the zip holding them alone, by the
+    /// zip's path, found on the first entry of a zip the tree does not
+    /// hold.
+    lone_zips: std::cell::OnceCell<HashMap<String, FileDataRef>>,
+    /// The zips' entries read, with their games.
+    entries: Vec<(FileDataRef, MetaDataList)>,
+    /// The games given an entry of their own.
+    own: HashSet<*const FileData>,
+}
+
+impl LoneZipEntries {
+    /// Whether the entry of `path`, which the tree does not hold, is that
+    /// of a zip listed as its game: then kept (its metadata read by
+    /// `metadata` for a `<game>` entry) for [`apply`](Self::apply).
+    fn take(
+        &mut self,
+        system: &SystemDataRef,
+        path: &str,
+        game: bool,
+        metadata: impl FnOnce() -> MetaDataList,
+    ) -> bool {
+        if !crate::app::mister::unpack::is_zip(std::path::Path::new(path)) {
+            return false;
         }
-        if metadata.get("name").is_empty() {
-            metadata.set_str("name", member.metadata.borrow().get("name"));
+        let Some(member) = self
+            .lone_zips
+            .get_or_init(|| system.lone_zip_members())
+            .get(path)
+            .cloned()
+        else {
+            return false;
+        };
+        log::debug!(
+            "gameList: {path} is listed as its game {}",
+            member.get_path()
+        );
+        if game {
+            self.entries.push((member, metadata()));
         }
-        if replayed {
-            metadata.set_dirty();
-        } else {
-            metadata.reset_changed_flag();
+        true
+    }
+
+    /// `file` was given an entry of its own.
+    fn own_entry(&mut self, file: &FileDataRef) {
+        self.own.insert(Rc::as_ptr(file));
+    }
+
+    /// Gives the zips' entries to their games without their own
+    /// (`replayed`: recovery entries, left changed for the next save).
+    fn apply(mut self, replayed: bool) {
+        for (member, mut metadata) in self.entries {
+            if !self.own.insert(Rc::as_ptr(&member)) {
+                continue;
+            }
+            if metadata.get("name").is_empty() {
+                metadata.set_str("name", member.metadata.borrow().get("name"));
+            }
+            if replayed {
+                metadata.set_dirty();
+            } else {
+                metadata.reset_changed_flag();
+            }
+            *member.metadata.borrow_mut() = metadata;
         }
-        *member.metadata.borrow_mut() = metadata;
     }
 }
 
