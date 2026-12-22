@@ -57,11 +57,12 @@ impl BindingSource for GameBindingSource {
 }
 
 /// A [`BindingSource`] for an item template instance of a game (the game
-/// carousel's items, V1): Batocera's `GridTemplateBinding`, the `grid`
-/// namespace (`label`: the item's decorated name; `h` / `y`: the height
-/// to width and width to height ratios of the item), then the game's.
-pub struct TemplateBindingSource<'a> {
-    game: GameBindingSource,
+/// carousel's items, V1) or of a system (the system view's grid and text
+/// list): Batocera's `GridTemplateBinding`, the `grid` namespace (`label`:
+/// the item's decorated name; `h` / `y`: the height to width and width to
+/// height ratios of the item), then the item's own (`S`).
+pub struct TemplateBindingSource<'a, S = GameBindingSource> {
+    item: S,
     label: &'a str,
     size: crate::core::math::Vec2,
 }
@@ -69,17 +70,27 @@ pub struct TemplateBindingSource<'a> {
 impl<'a> TemplateBindingSource<'a> {
     pub fn new(game: FileDataRef, label: &'a str, size: crate::core::math::Vec2) -> Self {
         Self {
-            game: GameBindingSource::new(Some(game)),
+            item: GameBindingSource::new(Some(game)),
             label,
             size,
         }
     }
 }
 
-impl BindingSource for TemplateBindingSource<'_> {
+impl<'a> TemplateBindingSource<'a, SystemBindingSource> {
+    pub fn of_system(system: SystemDataRef, label: &'a str, size: crate::core::math::Vec2) -> Self {
+        Self {
+            item: SystemBindingSource::new(system),
+            label,
+            size,
+        }
+    }
+}
+
+impl<S: BindingSource> BindingSource for TemplateBindingSource<'_, S> {
     fn get(&self, namespace: &str, path: &str) -> Option<BoundValue> {
         if namespace != "grid" {
-            return self.game.get(namespace, path);
+            return self.item.get(namespace, path);
         }
         match path {
             "label" => s(self.label),
