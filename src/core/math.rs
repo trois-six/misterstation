@@ -46,6 +46,34 @@ pub fn ceil(x: f32) -> f32 {
     }
 }
 
+/// `n as f32`: a count, index or length in pixels as a coordinate.
+#[inline]
+#[must_use]
+pub const fn to_f32(n: i32) -> f32 {
+    n as f32
+}
+
+/// `x as i32`: truncating, saturating, NaN to 0.
+#[inline]
+#[must_use]
+pub const fn trunc_i32(x: f32) -> i32 {
+    x as i32
+}
+
+/// A length or index as the `i32` ES counts with (saturating).
+#[inline]
+#[must_use]
+pub fn to_i32(n: usize) -> i32 {
+    i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+/// An `i32` of ES as an index; a negative one is out of any range.
+#[inline]
+#[must_use]
+pub fn to_index(n: i32) -> usize {
+    usize::try_from(n).unwrap_or(usize::MAX)
+}
+
 /// `x as i64` (truncating, saturating, NaN to 0), without the
 /// `__aeabi_f2lz` library call 32-bit ARM makes for every float to 64-bit
 /// integer conversion: through the single-instruction `i32` conversion
