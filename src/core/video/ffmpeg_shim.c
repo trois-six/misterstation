@@ -454,3 +454,141 @@ int ms_video_rewind(ms_video* v)
 	v->adone = 0;
 	return r < 0 ? r : 0;
 }
+
+/*
+ * One audio decoder without a container, for the network music
+ * (src/core/streaming/codec.rs, which cuts the packets itself: ADTS
+ * frames, Ogg packets).
+ */
+typedef struct ms_audio {
+	AVCodecContext* c;
+	AVPacket* pkt;
+	AVFrame* frame;
+} ms_audio;
+
+enum {
+	MS_CODEC_AAC = 1,
+	MS_CODEC_OPUS = 2,
+};
+
+void ms_audio_close(ms_audio* a)
+{
+	if (!a)
+		return;
+	avcodec_free_context(&a->c);
+	av_packet_free(&a->pkt);
+	av_frame_free(&a->frame);
+	av_free(a);
+}
+
+/* NULL when the decoder is not built in or refuses its header. */
+ms_audio* ms_audio_open(int codec, const uint8_t* extra, int extra_size)
+{
+	av_log_set_level(AV_LOG_QUIET);
+	const AVCodec* dec =
+	    avcodec_find_decoder(codec == MS_CODEC_AAC ? AV_CODEC_ID_AAC : AV_CODEC_ID_OPUS);
+	if (!dec || extra_size < 0)
+		return NULL;
+	ms_audio* a = av_mallocz(sizeof(*a));
+	if (!a)
+		return NULL;
+	a->c = avcodec_alloc_context3(dec);
+	a->pkt = av_packet_alloc();
+	a->frame = av_frame_alloc();
+	if (!a->c || !a->pkt || !a->frame)
+		goto fail;
+	a->c->thread_count = 1;
+	if (extra_size > 0) {
+		a->c->extradata = av_mallocz((size_t)extra_size + AV_INPUT_BUFFER_PADDING_SIZE);
+		if (!a->c->extradata)
+			goto fail;
+		memcpy(a->c->extradata, extra, (size_t)extra_size);
+		a->c->extradata_size = extra_size;
+	}
+	if (codec == MS_CODEC_OPUS) {
+		a->c->sample_rate = 48000;
+		av_channel_layout_default(&a->c->ch_layout, 2);
+	}
+	if (avcodec_open2(a->c, dec, NULL) < 0)
+		goto fail;
+	return a;
+fail:
+	ms_audio_close(a);
+	return NULL;
+}
+
+/* Gives one packet (copied). 0, or an FFmpeg error. */
+int ms_audio_send(ms_audio* a, const uint8_t* data, int size)
+{
+	int r = av_new_packet(a->pkt, size);
+	if (r < 0)
+		return r;
+	memcpy(a->pkt->data, data, (size_t)size);
+	r = avcodec_send_packet(a->c, a->pkt);
+	av_packet_unref(a->pkt);
+	return r;
+}
+
+static int16_t clip_s16(float v)
+{
+	v *= 32767.0f;
+	/* (a NaN fails both comparisons: silence) */
+	if (v >= 32767.0f)
+		return 32767;
+	if (v > -32768.0f)
+		return (int16_t)v;
+	return v <= -32768.0f ? -32768 : 0;
+}
+
+/* The next decoded frame in stereo (mono doubled, the first two channels
+ * kept) and its rate. The number of frames written, 0 when another packet
+ * is needed, or a negative error. */
+int ms_audio_receive(ms_audio* a, int16_t* out, int capacity, int* rate)
+{
+	int r = avcodec_receive_frame(a->c, a->frame);
+	if (r == AVERROR(EAGAIN) || r == AVERROR_EOF)
+		return 0;
+	if (r < 0)
+		return r;
+	const AVFrame* f = a->frame;
+	const int n = f->nb_samples;
+	const int ch = f->ch_layout.nb_channels;
+	r = AVERROR_INVALIDDATA;
+	if (n >= 0 && n <= capacity && ch > 0) {
+		const int right = ch > 1 ? 1 : 0;
+		r = n;
+		switch (f->format) {
+		case AV_SAMPLE_FMT_FLTP: {
+			const float* l = (const float*)f->extended_data[0];
+			const float* rt = (const float*)f->extended_data[right];
+			for (int i = 0; i < n; i++) {
+				out[2 * i] = clip_s16(l[i]);
+				out[2 * i + 1] = clip_s16(rt[i]);
+			}
+			break;
+		}
+		case AV_SAMPLE_FMT_FLT: {
+			const float* s = (const float*)f->extended_data[0];
+			for (int i = 0; i < n; i++) {
+				out[2 * i] = clip_s16(s[i * ch]);
+				out[2 * i + 1] = clip_s16(s[i * ch + right]);
+			}
+			break;
+		}
+		case AV_SAMPLE_FMT_S16P: {
+			const int16_t* l = (const int16_t*)f->extended_data[0];
+			const int16_t* rt = (const int16_t*)f->extended_data[right];
+			for (int i = 0; i < n; i++) {
+				out[2 * i] = l[i];
+				out[2 * i + 1] = rt[i];
+			}
+			break;
+		}
+		default:
+			r = AVERROR_INVALIDDATA;
+		}
+	}
+	*rate = f->sample_rate;
+	av_frame_unref(a->frame);
+	return r;
+}
