@@ -61,7 +61,7 @@ fn off_by_default_and_free() {
     let zelda = test_util::child(nes.get_root_folder(), "Zelda");
     on_game_start(&zelda);
     assert!(!game_running());
-    assert_eq!(running_game_json(), None);
+    assert!(running_game().is_none());
     on_game_end();
 }
 

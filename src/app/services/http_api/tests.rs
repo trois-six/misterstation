@@ -455,9 +455,38 @@ fn a_running_game() {
     // emukill outside MiSTer ends the game's processes: none here
     assert_eq!(api.get("/emukill").status, 200);
 
+    // a client polling with the content's tag gets no body
+    let tag = r_tag(&api.get("/runningGame"));
+    let r = api.send(
+        "GET",
+        "/runningGame",
+        &[&format!("If-None-Match: {tag}")],
+        b"",
+    );
+    assert_eq!((r.status, r.body.len()), (304, 0));
+    assert_eq!(r_tag(&r), tag);
+    // a game without save states nor achievements
+    for (route, body) in [
+        ("/runningGame/savestates", "[]"),
+        ("/runningGame/achievements", "[]"),
+        ("/runningGame/achievements/summary", ""),
+    ] {
+        let r = api.get(route);
+        assert_eq!((r.status, r.text().as_str()), (200, body), "{route}");
+    }
+    let r = api.send("POST", "/runningGame/savestates/load", &[], b"1");
+    assert_eq!(
+        (r.status, r.text().as_str()),
+        (404, r#"{"msg":"NO SUCH STATE"}"#)
+    );
+
     crate::app::services::on_game_end();
     assert_eq!(api.get("/runningGame").status, 201);
     assert_eq!(api.get("/systems").status, 200);
+}
+
+fn r_tag(r: &ClientResponse) -> String {
+    r.header("etag").unwrap().to_owned()
 }
 
 /// The children of `pid` (from `/proc`).

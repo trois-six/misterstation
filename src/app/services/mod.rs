@@ -16,6 +16,7 @@
 //!
 //! * [`http_server`]: the HTTP/1.1 server, one thread while on.
 //! * [`http_api`]: the routes (`HttpServerThread` + `HttpApi`).
+//! * [`running_game`]: the running game's save states and achievements.
 //! * [`json`]: the JSON writer.
 //! * [`menu`]: the OTHER SETTINGS rows.
 //!
@@ -38,11 +39,13 @@ pub mod http_api;
 pub mod http_server;
 pub mod json;
 pub mod menu;
+pub mod running_game;
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
+use self::running_game::{LoadError, Restart, RunningGame};
 use crate::app::file_data::FileDataRef;
 use crate::core::{settings, window};
 
@@ -135,8 +138,10 @@ thread_local! {
 static SERVING: AtomicBool = AtomicBool::new(false);
 /// A game runs (the UI thread waits for it).
 static GAME_RUNNING: AtomicBool = AtomicBool::new(false);
-/// The JSON of the running game (`FileData::GetRunningGame`).
-static RUNNING_GAME: Mutex<Option<String>> = Mutex::new(None);
+/// The running game (`FileData::GetRunningGame`).
+static RUNNING_GAME: Mutex<Option<Arc<RunningGame>>> = Mutex::new(None);
+/// The save state to launch the running game from once it ended.
+static RESTART: Mutex<Option<Restart>> = Mutex::new(None);
 
 /// Starts the web API if the settings ask for it (Batocera's
 /// `HttpServerThread httpServer(&window)` in `main`). Called once the
@@ -204,7 +209,7 @@ pub fn apply_settings() {
     }
 }
 
-fn lock_running() -> std::sync::MutexGuard<'static, Option<String>> {
+fn lock_running() -> std::sync::MutexGuard<'static, Option<Arc<RunningGame>>> {
     RUNNING_GAME.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -217,7 +222,8 @@ pub fn on_game_start(game: &FileDataRef) {
         return;
     }
     let json = http_api::game_json(game, false);
-    *lock_running() = Some(json);
+    *lock_running() = Some(Arc::new(RunningGame::new(game, json)));
+    set_restart(None);
     GAME_RUNNING.store(true, Ordering::Release);
 }
 
@@ -234,9 +240,31 @@ pub fn game_running() -> bool {
     GAME_RUNNING.load(Ordering::Acquire)
 }
 
-/// The JSON of the running game, if any.
-pub fn running_game_json() -> Option<String> {
+/// The running game, if any.
+pub fn running_game() -> Option<Arc<RunningGame>> {
     lock_running().clone()
+}
+
+fn set_restart(restart: Option<Restart>) -> Option<Restart> {
+    let mut slot = RESTART.lock().unwrap_or_else(PoisonError::into_inner);
+    std::mem::replace(&mut *slot, restart)
+}
+
+/// `FileData::restartRunningGameAtState`: the running game will be
+/// launched again from its state `slot` once it ended ([`restart_game`]);
+/// the caller ends it.
+pub fn restart_at_state(slot: i32) -> Result<(), LoadError> {
+    let game = running_game().ok_or(LoadError::NoSuchState)?;
+    set_restart(Some(game.restart_at(slot)?));
+    Ok(())
+}
+
+/// To call once a game has ended and its states were listed again
+/// (`FileData::launchGame`): launches it from the state a client asked for.
+pub fn restart_game(game: &FileDataRef) {
+    if let Some(restart) = set_restart(None) {
+        restart.launch(game);
+    }
 }
 
 #[cfg(test)]

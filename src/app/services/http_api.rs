@@ -15,6 +15,10 @@
 //! POST /launch                       text/plain body: a game's path
 //! POST /input                        text/plain body: an input name (a, b, up...)
 //! GET  /runningGame                  the running game (201 when none)
+//! GET  /runningGame/savestates       its save states, the newest first
+//! POST /runningGame/savestates/load  text/plain body: a state's id (slot); the game starts again from it
+//! GET  /runningGame/achievements     its achievements, the earned ones first
+//! GET  /runningGame/achievements/summary  "40% (4 of 10)" (text)
 //! GET  /isIdle                       [ true ] (200) or [ false ] (201)
 //! GET  /systems                      every system
 //! GET  /systems/{s}                  one system (?localpaths=true)
@@ -76,6 +80,7 @@ use std::time::{Duration, Instant};
 use super::ApiConfig;
 use super::http_server::{BodyError, Exchange, Handler, Request};
 use super::json::Object;
+use super::running_game::{self, LoadError};
 use crate::app::emulation_station::PROGRAM_VERSION_STRING;
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
 use crate::app::meta_data::{GameMetadata, MetaDataList, MetaDataType};
@@ -351,6 +356,39 @@ fn json_answer(ex: &mut Exchange<'_>, status: u16, text: &str) {
     let _ = ex.respond_text(status, "application/json", text);
 }
 
+/// `setPolledContent`: content a client asks for again and again, with its
+/// `ETag`; `304` without a body when the client has it already.
+fn polled(ex: &mut Exchange<'_>, content_type: &str, content: &str) {
+    let etag = running_game::etag(content);
+    let known = ex
+        .req
+        .header("if-none-match")
+        .is_some_and(|tags| tags.split(',').any(|tag| tag.trim() == etag));
+    ex.add_header("ETag", &etag);
+    if known {
+        let _ = ex.respond_text(304, "", "");
+    } else {
+        let _ = ex.respond_text(200, content_type, content);
+    }
+}
+
+/// `POST /runningGame/savestates/load`: ends the game, which starts again
+/// from the state of slot `body`.
+fn load_state(ex: &mut Exchange<'_>, body: &str) {
+    let asked = running_game::slot_of(body)
+        .ok_or(LoadError::NoSuchState)
+        .and_then(super::restart_at_state);
+    let (status, text) = match asked {
+        Ok(()) => {
+            emu_kill();
+            (200, "OK")
+        }
+        Err(LoadError::NoSuchState) => (404, "NO SUCH STATE"),
+        Err(LoadError::CoreCannotLoad) => (409, "THIS CORE CANNOT LOAD A STATE ON LAUNCH"),
+    };
+    json_answer(ex, status, &running_game::message(text));
+}
+
 fn busy(ex: &mut Exchange<'_>) {
     ex.add_header("Retry-After", "5");
     html(ex, 503, "503 - busy (a game is running)");
@@ -521,10 +559,28 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             Some(out) => json_answer(ex, 200, &out),
             None => busy(ex),
         },
-        ("GET", ["runningGame"]) => match super::running_game_json() {
-            Some(game) => json_answer(ex, 200, &game),
+        ("GET", ["runningGame"]) => match super::running_game() {
+            Some(game) => polled(ex, "application/json", &game.json),
             None => json_answer(ex, 201, "{\"msg\":\"NO GAME RUNNING\"}"),
         },
+        ("GET", ["runningGame", "savestates"]) => {
+            let states = super::running_game().map(|game| game.states_json());
+            polled(ex, "application/json", states.as_deref().unwrap_or("[]"));
+        }
+        ("POST", ["runningGame", "savestates", "load"]) => {
+            let Some(body) = text_body(ex, MAX_TEXT_BODY) else {
+                return;
+            };
+            load_state(ex, &body);
+        }
+        ("GET", ["runningGame", "achievements"]) => {
+            let list = super::running_game().map(|game| game.achievements_json());
+            polled(ex, "application/json", list.as_deref().unwrap_or("[]"));
+        }
+        ("GET", ["runningGame", "achievements", "summary"]) => {
+            let summary = super::running_game().map(|game| game.achievements_summary());
+            polled(ex, "text/plain", summary.as_deref().unwrap_or(""));
+        }
         ("GET", ["isIdle"]) => {
             let idle =
                 !super::game_running() && on_ui(ui, stopping, ui_side::is_idle).unwrap_or(false);

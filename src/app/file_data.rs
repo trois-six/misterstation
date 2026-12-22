@@ -1958,6 +1958,9 @@ impl FileData {
             ));
         }
 
+        // the web API asked for one of the game's save states
+        crate::app::services::restart_game(self);
+
         exit_code == 0
     }
 

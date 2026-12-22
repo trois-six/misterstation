@@ -105,7 +105,7 @@ fn mister_root() -> String {
 }
 
 /// Whether `source` is launched as a MiSTer core.
-fn is_mister_game(source: &FileData) -> bool {
+pub fn is_mister_game(source: &FileData) -> bool {
     #[cfg(test)]
     if FORCE_MISTER.with(std::cell::Cell::get) {
         return source.get_system().get_mister_spec().is_some();
@@ -305,6 +305,61 @@ pub fn game_states(game: &FileDataRef) -> GameStates {
         supports_incremental: incremental,
         emulator,
         core,
+    }
+}
+
+/// What lists a game's states away from the UI thread, while the game runs
+/// (the web API): copied when the game starts, nothing listed then.
+pub struct RunningStates {
+    system: String,
+    path: String,
+    configs: Vec<SaveStateConfig>,
+    emulator: String,
+    core: String,
+    /// Launching the game from a state loads it: on a MiSTer, only with a
+    /// core whose load-state shortcut is known.
+    pub can_load: bool,
+}
+
+/// [`RunningStates`] of `game`; `None` when it has no save states.
+pub fn running_states(game: &FileDataRef) -> Option<RunningStates> {
+    if !is_enabled(game) {
+        return None;
+    }
+    let source = game.get_source_file_data();
+    let mister = is_mister_game(&source);
+    let (emulator, core) = if mister {
+        ("mister".to_owned(), mister_core(&source)?)
+    } else {
+        (source.get_emulator(true), source.get_core(true))
+    };
+    let configs = layouts(&source).1;
+    Some(RunningStates {
+        system: source.get_system().get_name().to_owned(),
+        path: source.get_path().to_owned(),
+        configs: configs.iter().map(|c| SaveStateConfig::clone(c)).collect(),
+        can_load: !mister || mister::launcher::state_load_keys(&core).is_some(),
+        emulator,
+        core,
+    })
+}
+
+impl RunningStates {
+    /// The game's states, the newest first, without those of another
+    /// emulator or core than the one running (upstream 35402df4). Lists
+    /// the folders.
+    pub fn list(&self) -> Vec<Rc<SaveState>> {
+        let configs = self.configs.iter().cloned().map(Rc::new).collect();
+        let repository = SaveStateRepository::new(&self.system, configs);
+        let mut states = repository.get_save_states(&self.path, None);
+        states.retain(|s| {
+            s.slot >= SLOT_AUTO
+                && s.config.as_ref().is_none_or(|c| {
+                    c.emulator.is_empty() || c.is_active_config(&self.emulator, &self.core)
+                })
+        });
+        states.sort_by_key(|s| std::cmp::Reverse(s.creation_date));
+        states
     }
 }
 
