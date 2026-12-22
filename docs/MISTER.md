@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-22T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -1019,6 +1019,45 @@ among their own system's games.
 When SCRAPE NOW ends, each gamelist it changed is written once, checked
 first, the previous one kept next to it as
 `gamelist.xml.<number>-<date>.bak` (the three latest).
+
+# INI profiles
+
+SYSTEM SETTINGS > VIDEO & AUDIO > PROFILE IN USE switches between
+`MiSTer.ini` and its alternatives (`MiSTer_*.ini` next to it and, since
+Main 20261203, the files of the `INI` folder), for instance one for the
+television and one for a CRT. MiSTer's menu restarts with the profile and
+the cores launched next use it. If the picture is lost, wait: without an
+answer the previous profile comes back after 15 seconds. The files are not
+changed, and as in Main's own menu the choice lasts until the power is
+turned off. [Details](porting/degauss-system-features.md#ini-profiles).
+
+# What changed in the cores
+
+UPDATES > CORE UPDATES shows the cores START UPDATE installed and the
+builds they replaced, without a network. REFRESH (network) reads the
+databases of `downloader.ini` and installs nothing: NEW OR CHANGED
+LISTINGS then compares with the last list you saw, UPDATES AVAILABLE lists
+the cores with another build than yours, and ALL CORES all of them.
+[Details](porting/degauss-system-features.md#core-updates).
+
+# Checking an installation over SSH
+
+These commands print and exit. They write nothing and can run while
+MiSTerStation or a game runs:
+
+```sh
+cd /media/fat/misterstation
+./misterstation --check-install     # what is missing or broken
+./misterstation --list-systems      # the systems, their folders and cores
+./misterstation --audit             # every system: games, images, problems
+./misterstation --report --system nes
+./misterstation --dry-run-launch --system nes --game "Zelda"
+./misterstation --version
+```
+
+`--dry-run-launch` prints the MGL a game's launch would write, or why it
+would not start. No password or key is printed.
+[Details](porting/degauss-system-features.md#command-line-diagnostics).
 
 # System integration (`mister-system`)
 
