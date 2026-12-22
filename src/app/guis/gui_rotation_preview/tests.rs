@@ -86,11 +86,11 @@ fn the_countdown_text() {
     assert_eq!(until_next_second(14_500), 500);
     assert_eq!(until_next_second(1), 1);
     assert_eq!(
-        message(15_000),
+        message(Subject::Rotation, 15_000),
         "KEEP THIS SCREEN ROTATION?\nTHE PREVIOUS ROTATION COMES BACK IN 15 SECONDS."
     );
     assert_eq!(
-        message(800),
+        message(Subject::Rotation, 800),
         "KEEP THIS SCREEN ROTATION?\nTHE PREVIOUS ROTATION COMES BACK IN 1 SECOND."
     );
 }

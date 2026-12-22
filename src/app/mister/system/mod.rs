@@ -25,6 +25,8 @@
 //!   uptime, display...), read on demand.
 //! * [`ini`]: `MiSTer.ini` as Main_MiSTer parses it (`cfg.cpp`), with its
 //!   option table and the alternative INI files; read-only for now.
+//! * [`ini_profile`]: the switch between `MiSTer.ini` and the alternative
+//!   INI files, as Main's OSD makes it.
 //! * [`input_map`]: controller mappings shared with Main_MiSTer (its
 //!   binary `config/inputs/*.map` files, device ids, conversion from and
 //!   to ES input configurations).
@@ -70,6 +72,7 @@ pub mod game_drive;
 pub mod gun_players;
 pub mod info;
 pub mod ini;
+pub mod ini_profile;
 pub mod input_map;
 pub mod net;
 pub mod netconfig;
