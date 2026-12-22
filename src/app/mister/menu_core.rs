@@ -18,6 +18,12 @@
 //!   `/tmp/CORENAME` until Main restarted. Main then hides the
 //!   framebuffer again (a new Main starts with it hidden), so the caller
 //!   takes the screen once more and probes again.
+//! * **A new version** installed while the core runs (Main loads nothing
+//!   by itself): the file that came up is recorded in [`LOADED_NAME`], next
+//!   to `CORENAME` (`/tmp`, emptied by a reboot as the FPGA is); the first
+//!   probe of a process that finds the core running compares the file with
+//!   it (size and modification time) and loads the new one. No record (the
+//!   core loaded by someone else): left running.
 //! * **Bounded**: a load whose core is not detected by the next probe
 //!   (Main never restarted, an older or newer ABI, a status block that
 //!   never moves) or that started another core than a menu core marks
@@ -27,8 +33,8 @@
 //!   a menu core is replaced by the official menu right away.
 //!
 //! Free when unused: nothing on a PC (no `FbOwner`); on a MiSTer, one
-//! `stat` per screen acquisition on the official menu, nothing when the
-//! core already runs.
+//! `stat` per screen acquisition on the official menu; when the core
+//! already runs, one `stat` and one read of the record per process.
 
 use std::fs;
 use std::os::unix::fs::MetadataExt;
@@ -42,6 +48,9 @@ use super::{MisterError, paths};
 
 /// The core's file name, in the binary's folder.
 pub const FILE_NAME: &str = "misterstation-menu.rbf";
+
+/// The record of the file whose core runs, in `CORENAME`'s folder.
+const LOADED_NAME: &str = "misterstation-menu-core";
 
 /// How long Main may take to load the core and restart once it read the
 /// command (the core loads in about a second).
@@ -78,6 +87,12 @@ impl FileId {
             mtime_nsec: m.mtime_nsec(),
         }
     }
+
+    /// The line of [`LOADED_NAME`]: without the inode, which exFAT makes up
+    /// anew when it forgot the file.
+    fn record(&self) -> String {
+        format!("{} {}.{:09}", self.len, self.mtime, self.mtime_nsec)
+    }
 }
 
 /// What the caller of [`MenuCore::after_probe`] does next.
@@ -105,6 +120,8 @@ pub struct MenuCore {
     /// The official menu was loaded once because this core ran while the
     /// CRT output was on: not again in this process.
     crt_switched: bool,
+    /// The running core was compared with the file: once per process.
+    version_checked: bool,
 }
 
 impl MenuCore {
@@ -118,6 +135,7 @@ impl MenuCore {
             pending: None,
             failed: None,
             crt_switched: false,
+            version_checked: false,
         }
     }
 
@@ -136,6 +154,10 @@ impl MenuCore {
         if let Some(id) = self.pending.take() {
             if detected {
                 log::info!("MiSTer: menu core {} running", path.display());
+                self.version_checked = true;
+                if let Err(e) = fs::write(self.corename.with_file_name(LOADED_NAME), id.record()) {
+                    log::debug!("MiSTer: menu core not recorded: {e}");
+                }
             } else {
                 log::warn!(
                     "MiSTer: {} loaded but its compositor was not found (Main did not restart, \
@@ -158,10 +180,22 @@ impl MenuCore {
             }
             return Next::Reacquire;
         }
-        if detected || !super::framebuffer::is_mister() {
+        // the core runs: only a file changed since it was loaded matters
+        let running = if detected {
+            if std::mem::replace(&mut self.version_checked, true) {
+                return Next::Continue;
+            }
+            match fs::read_to_string(self.corename.with_file_name(LOADED_NAME)) {
+                Ok(record) => Some(record),
+                Err(_) => return Next::Continue,
+            }
+        } else {
+            None
+        };
+        if !super::framebuffer::is_mister() {
             return Next::Continue;
         }
-        // the official menu runs: the file, if any (one stat)
+        // the file, if any (one stat)
         let Some(id) = fs::metadata(path)
             .ok()
             .filter(fs::Metadata::is_file)
@@ -169,6 +203,12 @@ impl MenuCore {
         else {
             return Next::Continue;
         };
+        if let Some(record) = running {
+            if record == id.record() {
+                return Next::Continue;
+            }
+            log::info!("MiSTer: another version of the menu core was installed");
+        }
         if self.failed == Some(id) {
             log::debug!(
                 "MiSTer: {} failed to load before, official menu core",

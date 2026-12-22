@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+* **Update**: [MiSTer FPGA compositor](porting/mister-fpga.md): a new version of the menu core installed over the running one is loaded at MiSTerStation's next start.
 * **Update**: [Batocera views](porting/batocera-views.md), "The system view as a grid or a text list" (new): a `batocera` theme's system view shown by an `imagegrid` (with upstream's groups, and no NAVIGATION BAR with them: cc7327e3) or a `textlist` instead of the carousel; its status in the [upstream review](research/batocera/upstream-2026-12.md), the [theme format](research/batocera/theme-format.md), the [rendering notes](porting/batocera-theme-rendering.md), the [reference comparison](es-reference.md) and the [follow-ups](porting/follow-ups.md).
 * **Creation**: [Batocera music sources](porting/batocera-music-sources.md): the internet radio, Plex, Jellyfin and Audius for the menu music, native on MiSTer and through `batocera-musicd` on Batocera; the codecs, the failure rules, the tokens, the costs, the deviations. [MiSTerStation on MiSTer FPGA](MISTER.md), "Menu music from the network" (the sources, `stations.m3u`); the [audio](porting/core-audio.md) and [web API](porting/batocera-web-api.md) notes; the rows' status in the [upstream review](research/batocera/upstream-2026-12.md).
 * **Update**: [input notes](porting/batocera-input.md), "SINDEN GUN SETTINGS": the recoil is off until ENABLE RECOIL is turned on (on Batocera, what its script does), and set for both guns.

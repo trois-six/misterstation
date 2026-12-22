@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the camera pages in the background layer, bilinear XRGB8888 from ABI 1.5, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the sprite layer of ABI 1.6 (the carousel's logos shown by the FPGA over a camera page, a translucent band under them drawn into their sources), the costs, what the board tests and the theme sweep with the core found, and from ABI 1.7 two large pictures (a cross-fade or a slide) in the background layer and layer 2, uploaded ahead while the screen rests; the rasterizer's textures written through a write-combined window of MiSTer_fb, and its frames drawn in part.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip, sprites, layer2]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T19:20:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.6 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/fdfaa4f/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -40,7 +40,7 @@ pixels as before (see [Free when unused](#free-when-unused)).
 |---|---|
 | `compositor/abi.rs` | Port of `model/mst_abi.h` (addresses, offsets, bits, limits) and of the formulas of `model/mst_ref.c` MiSTerStation needs: descriptor packing (`mst_desc_pack` / `unpack`, `BILINEAR` from ABI 1.5), `mst_scale_centered` / `mst_scale_nearest`, the three colour matrices, and the per-pixel formulas (blend, bilinear, YUV to RGB, source indices, the RGB layers' pixels nearest and bilinear, the background layer's frames) the tests use[^model] |
 | `compositor/mod.rs` | Detection, the descriptor writer (sequence lock), the UI layer and its two pages (`page_mode`, `use_pages`, `page_applied`, `show_page`), the release, the crash path and the stale table |
-| `menu_core.rs` | The core's automatic load: its file, the decision after each probe, `load_core` and the wait for Main's restart, the failed-file record |
+| `menu_core.rs` | The core's automatic load: its file, the decision after each probe, `load_core` and the wait for Main's restart, the failed-file record, the reload when a new version of the file was installed over the running core (`/tmp/misterstation-menu-core` records the size and time of the file that runs) |
 | `framebuffer.rs` | `FbOwner::acquire`: shows the framebuffer, probes, and takes the screen again after a load (or after Main rewrote the mode) |
 | `fb_pages.rs` | The two-page mode and the console it depends on: `Hold` (the console in `KD_GRAPHICS` and the doubled mode, given back in the safe order), the shared record of the doubled mode, the display declining page 1, the panic hook, the kill marker, the display's hands off the console |
 | `compositor/video.rs` | The video layer: the ring of buffers, Main's window, the mapping of the video's quad to output pixels, what the player and the decoder call, the end-of-frame table |

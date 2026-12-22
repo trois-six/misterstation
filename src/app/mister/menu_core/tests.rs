@@ -244,6 +244,37 @@ fn loaded_at_startup_and_after_each_game() {
     assert_eq!(s.join(), [s.load_line()]);
 }
 
+/// A release installed over the running core: the next MiSTerStation loads
+/// the new file, and leaves alone a core it did not load.
+#[test]
+fn a_new_version_replaces_the_core_that_runs() {
+    let _lock = crate::core::test_lock::lock();
+    let mut s = Setup::new();
+    s.main_loads_our_core(abi::VERSION);
+    assert_eq!(acquire(&mut s.menu_core(), &s), (2, true));
+    s.join();
+
+    // started again, the same file
+    assert_eq!(acquire(&mut s.menu_core(), &s), (1, true));
+    assert!(s.nothing_sent());
+
+    // another file: loaded by the next process only, once
+    fs::write(&s.core, b"a newer bitstream").unwrap();
+    s.main_loads_our_core(abi::VERSION);
+    let mut m = s.menu_core();
+    assert_eq!(acquire(&mut m, &s), (2, true));
+    assert_eq!(s.join(), [s.load_line()]);
+    assert_eq!(acquire(&mut m, &s), (1, true));
+    assert_eq!(acquire(&mut s.menu_core(), &s), (1, true));
+    assert!(s.nothing_sent());
+
+    // no record: a core loaded by hand stays
+    fs::write(&s.core, b"yet another bitstream").unwrap();
+    fs::remove_file(s.corename.with_file_name(LOADED_NAME)).unwrap();
+    assert_eq!(acquire(&mut s.menu_core(), &s), (1, true));
+    assert!(s.nothing_sent());
+}
+
 #[test]
 fn not_loaded_without_reason() {
     let _lock = crate::core::test_lock::lock();
