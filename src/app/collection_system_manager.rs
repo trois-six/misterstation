@@ -1096,8 +1096,8 @@ impl SystemSortKey {
 }
 
 /// Sorts the displayed systems with a metadata sort. The collections'
-/// metadata are Batocera's: manufacturer "Collections", hardware type
-/// "custom collection" or "auto collection", year 0.
+/// metadata are Batocera's: manufacturer and hardware type "Custom
+/// collections" or "Collections", year 0.
 fn sort_systems_by_metadata(sort: SystemSort) {
     let customs: Vec<SystemDataRef> = with(|s| {
         s.custom_collection_systems_data
@@ -1112,15 +1112,11 @@ fn sort_systems_by_metadata(sort: SystemSort) {
         .map(|sys| {
             let key = if sys.is_collection() {
                 let custom = customs.iter().any(|c| Rc::ptr_eq(c, &sys));
+                let kind = string_util::to_upper(system_data::collection_kind(custom));
                 SystemSortKey {
                     collection: true,
-                    manufacturer: "COLLECTIONS".to_owned(),
-                    hardware: if custom {
-                        "CUSTOM COLLECTION"
-                    } else {
-                        "AUTO COLLECTION"
-                    }
-                    .to_owned(),
+                    manufacturer: kind.clone(),
+                    hardware: kind,
                     year: 0,
                     name: string_util::to_upper(sys.get_name()),
                 }

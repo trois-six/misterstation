@@ -124,6 +124,19 @@ impl GameCountInfo {
 
         time_util::time_to_locale_string(time, "%x")
     }
+
+    /// The `lastPlayedDateTime` binding (upstream 03b7455a): the date and
+    /// time as gamelists write them (`20261107T095743`), which sorts by
+    /// time (a grid's `sortBy`); `""` when none.
+    #[must_use]
+    pub fn last_played_date_time(&self) -> &str {
+        let time = time_util::string_to_time(&self.last_played_date, time_util::DEFAULT_FORMAT);
+        if self.last_played_date.is_empty() || time == time_util::NOT_A_DATE_TIME {
+            return "";
+        }
+
+        &self.last_played_date
+    }
 }
 
 #[cfg(test)]

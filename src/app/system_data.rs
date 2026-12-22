@@ -57,6 +57,7 @@ pub mod multi_disk;
 mod stats;
 mod system_info;
 
+use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -310,6 +311,26 @@ fn hardware_concurrency() -> usize {
     crate::core::sys::online_cpus()
 }
 
+/// The manufacturer and hardware type of a collection system: "Custom
+/// collections" (`custom`) or "Collections" (upstream dcb152c7).
+#[must_use]
+pub fn collection_kind(custom: bool) -> &'static str {
+    if custom {
+        "Custom collections"
+    } else {
+        "Collections"
+    }
+}
+
+/// Batocera's hardware type of a system that has none.
+fn or_system(hardware_type: String) -> String {
+    if hardware_type.is_empty() {
+        "system".to_owned()
+    } else {
+        hardware_type
+    }
+}
+
 impl SystemData {
     /// `SystemData(name, fullName, envData, themeFolder, CollectionSystem = false)`.
     pub fn new(
@@ -335,11 +356,12 @@ impl SystemData {
     }
 
     /// A collection system with Batocera's collection metadata
-    /// (`createNewCollectionEntry`): manufacturer "Collections", hardware
-    /// type "custom collection" (`custom`) or "auto collection", release
-    /// year 0. Batocera themes read them (`system.manufacturer`, the
-    /// `manufacturer` feature, `system.sortedBy`); RetroPie themes never
-    /// see them.
+    /// (`createNewCollectionEntry`): manufacturer and hardware type
+    /// "Custom collections" (`custom`) or "Collections" (upstream
+    /// dcb152c7), release year 0. Batocera themes read them
+    /// (`system.manufacturer`, the `manufacturer` feature,
+    /// `system.sortedBy`, a grid's `groupBy`); RetroPie themes never see
+    /// them.
     pub fn new_collection(
         name: &str,
         full_name: &str,
@@ -347,16 +369,12 @@ impl SystemData {
         theme_folder: &str,
         custom: bool,
     ) -> SystemDataRef {
+        let kind = collection_kind(custom);
         let extra = SystemExtra {
             metadata: SystemMetadata {
-                manufacturer: "Collections".to_owned(),
+                manufacturer: kind.to_owned(),
                 release_year: 0,
-                hardware_type: if custom {
-                    "custom collection"
-                } else {
-                    "auto collection"
-                }
-                .to_owned(),
+                hardware_type: kind.to_owned(),
             },
             ..SystemExtra::default()
         };
@@ -730,6 +748,19 @@ impl SystemData {
             return self.metadata.or(&defaults);
         }
         self.metadata.clone()
+    }
+
+    /// The `hardwareType` property: `system` when it is not known
+    /// (upstream dcb152c7), after the bundled system data, as for the
+    /// `system.hardwareType` theme variable.
+    fn hardware_type_or_system(&self) -> Cow<'_, str> {
+        if self.metadata.hardware_type.is_empty() {
+            Cow::Owned(or_system(
+                self.get_system_metadata_or_default().hardware_type,
+            ))
+        } else {
+            Cow::Borrowed(&self.metadata.hardware_type)
+        }
     }
 
     /// `getEmulators()`: the `<emulators>` of `es_systems.cfg`.
@@ -1235,7 +1266,7 @@ impl SystemData {
                     s(&self.metadata.release_year.to_string())
                 };
             }
-            "hardwareType" => return s(&self.metadata.hardware_type),
+            "hardwareType" => return s(self.hardware_type_or_system().as_ref()),
             "command" => return s(&self.env_data.launch_command),
             "group" => return s(&self.group.borrow()),
             "collection" => return b(self.is_collection()),
@@ -1304,6 +1335,7 @@ impl SystemData {
             "mostPlayed" => s(&info.most_played),
             "gameTime" => info.game_time_text().map(BoundValue::Str),
             "lastPlayedDate" => s(&info.last_played_text()),
+            "lastPlayedDateTime" => s(info.last_played_date_time()),
             _ => None,
         }
     }
@@ -1982,7 +2014,7 @@ impl SystemData {
                     } else if let Some(first) = children.first() {
                         metadata.manufacturer = first.metadata.manufacturer.clone();
                         metadata.release_year = first.metadata.release_year;
-                        metadata.hardware_type = "system".to_owned();
+                        metadata.hardware_type = first.metadata.hardware_type.clone();
                     }
 
                     SystemData::create(
@@ -2457,7 +2489,10 @@ impl SystemData {
         }
 
         set("system.manufacturer", metadata.manufacturer.clone());
-        set("system.hardwareType", metadata.hardware_type.clone());
+        set(
+            "system.hardwareType",
+            or_system(metadata.hardware_type.clone()),
+        );
 
         // the other properties of the system, unless set above
         for property in [
