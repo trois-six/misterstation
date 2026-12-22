@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+* **Update**: [input notes](porting/batocera-input.md), "SINDEN GUN SETTINGS": the recoil is off until ENABLE RECOIL is turned on (on Batocera, what its script does), and set for both guns.
 * **Update**: [web API notes](porting/batocera-web-api.md), "The running game's save states and achievements" (upstream 292e9dcf, fbea5d9e, e90d184e, 95ece2a6, 35402df4): the `/runningGame/savestates`, `/savestates/load`, `/achievements` and `/achievements/summary` routes, `ETag`s, what they mean on a MiSTer and their cost; mentioned in the [save states](porting/batocera-save-states-viewers.md) and [RetroAchievements](porting/batocera-retroachievements.md) notes.
 * **Update**: [input notes](porting/batocera-input.md), "LIGHTGUNS" (upstream a6988509: the guns' menu, their order and colors) and "SINDEN GUN SETTINGS" (upstream ed5d79e4: ENABLE RECOIL, RECOIL STRENGTH, RAPID FIRE DELAY in place of RECOIL); [MiSTer porting notes](porting/mister.md), "The guns' players": the order written in `MiSTer.ini` for a light gun launch; [Sinden notes](porting/sinden.md): the board checks and the driver's own numbering; the rows' status in the [upstream review](research/batocera/upstream-2026-12.md).
 * **Update**: [Batocera theme rendering](porting/batocera-theme-rendering.md), "Grid groups" (new): upstream's `groupBy`, `groupBands`, `sortBy` and `<groupTemplate>` for the game grid, their cost, the Batocera bugs fixed; [theme format](research/batocera/theme-format.md): the properties; [follow-ups](porting/follow-ups.md): the system view's grid.

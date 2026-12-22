@@ -534,7 +534,7 @@ const SINDEN_DAEMON_KEYS: [&str; 4] = [
     "controllers.guns.sinden.exposure",
 ];
 
-/// ENABLE RECOIL's key (upstream ed5d79e4): on unless `0`.
+/// ENABLE RECOIL's key (upstream ed5d79e4). Without it, [`recoil_default`].
 const RECOIL_KEY: &str = "controllers.guns.sinden.recoil";
 /// RECOIL STRENGTH's key, in percent.
 const RECOIL_STRENGTH_KEY: &str = "controllers.guns.sinden.recoilstrength";
@@ -543,6 +543,22 @@ const RAPID_FIRE_DELAY_KEY: &str = "controllers.guns.sinden.rapidfiredelay";
 /// The RECOIL list the three rows replaced: `disabled`, `gun`,
 /// `machinegun`, `gun-quiet`, `machinegun-quiet` or `auto`.
 const OLD_RECOIL_KEY: &str = "controllers.guns.recoil";
+
+/// Batocera's script setting up a plugged Sinden.
+const SINDEN_ADD_SCRIPT: &str = "/usr/bin/virtual-sindenlightgun-add";
+
+/// Whether the guns recoil while nothing was chosen: what really happens
+/// then. On MiSTer and in plain ES mode they do not (the driver's
+/// `EnableRecoil` is `0`: the user turns it on). On Batocera it is up to
+/// `script` ([`SINDEN_ADD_SCRIPT`]): on when it reads [`RECOIL_KEY`]
+/// (upstream ed5d79e4), off before (43.1, `auto` of the old list).
+fn recoil_default(batocera: bool, script: &std::path::Path) -> bool {
+    batocera
+        && std::fs::read(script).is_ok_and(|text| {
+            let key = RECOIL_KEY.as_bytes();
+            text.windows(key.len()).any(|w| w == key)
+        })
+}
 
 /// The recoil of SINDEN GUN SETTINGS: ENABLE RECOIL, RECOIL STRENGTH and
 /// RAPID FIRE DELAY.
@@ -557,12 +573,15 @@ struct Recoil {
 }
 
 impl Recoil {
-    /// Batocera's defaults.
-    const DEFAULT: Self = Self {
-        enabled: true,
-        strength: 100.0,
-        delay: 150.0,
-    };
+    /// Batocera's default RECOIL STRENGTH and RAPID FIRE DELAY, the recoil
+    /// being on or off as [`recoil_default`] says.
+    const fn default_with(enabled: bool) -> Self {
+        Self {
+            enabled,
+            strength: 100.0,
+            delay: 150.0,
+        }
+    }
 
     /// The recoil a choice of the old RECOIL list gave (the values
     /// Batocera's script set for it); `None` for `auto` and no choice.
@@ -596,15 +615,17 @@ impl Recoil {
 
     /// The stored recoil: the three keys, a value out of range being the
     /// default; when none is set, what the old RECOIL list had.
-    fn stored() -> Self {
+    /// `enabled_by_default`: [`recoil_default`].
+    fn stored(enabled_by_default: bool) -> Self {
         use crate::core::system_conf::get;
+        let default = Self::default_with(enabled_by_default);
         let (enabled, strength, delay) = (
             get(RECOIL_KEY),
             get(RECOIL_STRENGTH_KEY),
             get(RAPID_FIRE_DELAY_KEY),
         );
         if enabled.is_empty() && strength.is_empty() && delay.is_empty() {
-            return Self::from_old(&get(OLD_RECOIL_KEY)).unwrap_or(Self::DEFAULT);
+            return Self::from_old(&get(OLD_RECOIL_KEY)).unwrap_or(default);
         }
         let number = |text: &str, range: std::ops::RangeInclusive<f32>, default: f32| {
             text.trim()
@@ -614,9 +635,13 @@ impl Recoil {
                 .map_or(default, f32::round)
         };
         Self {
-            enabled: enabled != "0",
-            strength: number(&strength, 10.0..=100.0, Self::DEFAULT.strength),
-            delay: number(&delay, 0.0..=200.0, Self::DEFAULT.delay),
+            enabled: if enabled.is_empty() {
+                default.enabled
+            } else {
+                enabled != "0"
+            },
+            strength: number(&strength, 10.0..=100.0, default.strength),
+            delay: number(&delay, 0.0..=200.0, default.delay),
         }
     }
 
@@ -648,8 +673,10 @@ impl Recoil {
     }
 
     /// The driver's keys, as Batocera's `virtual-sindenlightgun-add` sets
-    /// them (a repeating recoil, 10 between two pulses).
-    fn driver_values(self) -> Vec<(String, String)> {
+    /// them (a repeating recoil, 10 between two pulses). A key the file
+    /// (`config`) also has for the second gun alone (`...P2`) is set in both
+    /// forms: the menu's recoil is every gun's.
+    fn driver_values(self, config: &crate::core::sinden::DriverConfig) -> Vec<(String, String)> {
         [
             ("EnableRecoil", if self.enabled { 1.0 } else { 0.0 }),
             ("TriggerRecoilNormalOrRepeat", 1.0),
@@ -658,7 +685,13 @@ impl Recoil {
             ("AutoRecoilDelayBetweenPulses", 10.0),
         ]
         .into_iter()
-        .map(|(key, value)| (key.to_owned(), value.to_string()))
+        .flat_map(|(key, value)| {
+            let second = format!("{key}P2");
+            let second = config.get(&second).is_some().then_some(second);
+            std::iter::once(key.to_owned())
+                .chain(second)
+                .map(move |key| (key, value.to_string()))
+        })
         .collect()
     }
 }
@@ -840,7 +873,10 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
             (key, list, shown)
         })
         .collect();
-    let stored = Recoil::stored();
+    let stored = Recoil::stored(recoil_default(
+        batocera,
+        std::path::Path::new(SINDEN_ADD_SCRIPT),
+    ));
     let recoil = driver.as_ref().map_or(stored, |c| stored.shown_with(c));
     let selected_recoil = add_recoil_rows(s, recoil);
     // never on a Batocera installation (no driver read there)
@@ -870,7 +906,12 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
             .iter()
             .flat_map(|(key, choice)| driver_values(key, choice))
             .map(|(k, v)| (k.to_owned(), v))
-            .chain(new_recoil.into_iter().flat_map(Recoil::driver_values))
+            .chain(
+                new_recoil
+                    .zip(driver.as_ref())
+                    .into_iter()
+                    .flat_map(|(new, config)| new.driver_values(config)),
+            )
             .collect();
         if let Some((list, shown)) = &aimed_away {
             let selected = list.borrow().get_selected();

@@ -487,8 +487,8 @@ fn sinden_rows_and_their_replug() {
             "Other (-9)"
         ]
     );
-    // Batocera's defaults
-    assert!(switch_state(&menu, row("ENABLE RECOIL")));
+    // no recoil until it is turned on, then Batocera's defaults
+    assert!(!switch_state(&menu, row("ENABLE RECOIL")));
     assert_eq!(slider_value(&menu, row("RECOIL STRENGTH")), 100.0);
     assert_eq!(slider_value(&menu, row("RAPID FIRE DELAY")), 150.0);
 
@@ -527,9 +527,11 @@ fn sinden_rows_and_their_replug() {
         runner::take_commands(),
         ["/usr/bin/virtual-sindenlightgun-remap"]
     );
-    // the recoil too
+    // the recoil too, turned on
     open_menu();
-    go_to_row(&env, row("RECOIL STRENGTH"));
+    go_to_row(&env, row("ENABLE RECOIL"));
+    env.press(KEY_B); // Batocera confirms with it
+    env.press(KEY_DOWN);
     env.press(KEY_LEFT);
     clear_stack();
     assert_eq!(system_conf::get(RECOIL_KEY), "1");
@@ -659,10 +661,11 @@ fn the_recoil_reads_its_keys_then_the_old_list() {
         strength: strength.into(),
         delay: delay.into(),
     };
-    assert_eq!(Recoil::stored(), Recoil::DEFAULT);
+    assert_eq!(Recoil::stored(false), recoil(false, 100, 150));
+    assert_eq!(Recoil::stored(true), recoil(true, 100, 150));
     // the old list, while no new key is set
     for (old, expected) in [
-        ("auto", Recoil::DEFAULT),
+        ("auto", recoil(false, 100, 150)),
         ("disabled", recoil(false, 100, 150)),
         ("gun", recoil(true, 100, 150)),
         ("gun-quiet", recoil(true, 40, 150)),
@@ -670,7 +673,7 @@ fn the_recoil_reads_its_keys_then_the_old_list() {
         ("machinegun-quiet", recoil(true, 40, 1)),
     ] {
         system_conf::set(OLD_RECOIL_KEY, old);
-        assert_eq!(Recoil::stored(), expected, "{old}");
+        assert_eq!(Recoil::stored(false), expected, "{old}");
         if old != "auto" {
             assert_eq!(expected.old_choice(), old);
         }
@@ -679,15 +682,23 @@ fn the_recoil_reads_its_keys_then_the_old_list() {
     system_conf::set(OLD_RECOIL_KEY, "disabled");
     system_conf::set(RECOIL_STRENGTH_KEY, "30");
     system_conf::set(RAPID_FIRE_DELAY_KEY, "500");
-    assert_eq!(Recoil::stored(), recoil(true, 30, 150));
+    assert_eq!(Recoil::stored(false), recoil(false, 30, 150));
+    assert_eq!(Recoil::stored(true), recoil(true, 30, 150));
     system_conf::set(RECOIL_KEY, "0");
-    assert_eq!(Recoil::stored(), recoil(false, 30, 150));
+    assert_eq!(Recoil::stored(true), recoil(false, 30, 150));
     // elsewhere than on Batocera the old key is left alone
     recoil(true, 50, 5).store(false);
     assert_eq!(system_conf::get(OLD_RECOIL_KEY), "disabled");
-    assert_eq!(Recoil::stored(), recoil(true, 50, 5));
+    assert_eq!(Recoil::stored(false), recoil(true, 50, 5));
 
-    let pairs = recoil(true, 40, 5).driver_values();
+    let config = |values: &[(&str, &str)]| DriverConfig {
+        path: String::new(),
+        values: values
+            .iter()
+            .map(|&(k, v)| (k.to_owned(), v.to_owned()))
+            .collect(),
+    };
+    let pairs = recoil(true, 40, 5).driver_values(&config(&[("EnableRecoil", "0")]));
     let pairs: Vec<String> = pairs.iter().map(|(k, v)| format!("{k}={v}")).collect();
     assert_eq!(
         pairs,
@@ -699,18 +710,32 @@ fn the_recoil_reads_its_keys_then_the_old_list() {
             "AutoRecoilDelayBetweenPulses=10"
         ]
     );
+    // a file with the second gun's own switch: both guns are set
+    let pairs = recoil(true, 40, 5).driver_values(&config(&[("EnableRecoilP2", "0")]));
+    assert_eq!(pairs.len(), 6);
+    for key in ["EnableRecoil", "EnableRecoilP2"] {
+        assert!(pairs.contains(&(key.to_owned(), "1".to_owned())), "{key}");
+    }
     // the driver's file is what the rows show
-    let config = DriverConfig {
-        path: String::new(),
-        values: [("EnableRecoil", "0"), ("AutoRecoilStrength", "5")]
-            .iter()
-            .map(|&(k, v)| (k.to_owned(), v.to_owned()))
-            .collect(),
-    };
+    let config = config(&[("EnableRecoil", "0"), ("AutoRecoilStrength", "5")]);
     assert_eq!(
         recoil(true, 50, 5).shown_with(&config),
         recoil(false, 10, 5)
     );
+}
+
+/// With nothing chosen, ENABLE RECOIL shows what the guns do: off without
+/// Batocera or with a script older than the key, on with a newer one.
+#[test]
+fn the_recoil_is_off_until_turned_on_but_with_batocera_s_new_script() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("virtual-sindenlightgun-add");
+    assert!(!recoil_default(true, &script));
+    std::fs::write(&script, "batocera-settings-get controllers.guns.recoil").unwrap();
+    assert!(!recoil_default(true, &script));
+    std::fs::write(&script, format!("batocera-settings-get {RECOIL_KEY}")).unwrap();
+    assert!(recoil_default(true, &script));
+    assert!(!recoil_default(false, &script));
 }
 
 /// Outside Batocera, SINDEN GUN SETTINGS read the driver's values and

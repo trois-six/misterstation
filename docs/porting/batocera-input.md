@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T14:31:13Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -629,7 +629,7 @@ key):
 | CAMERA CONTRAST | `controllers.guns.sinden.contrast` | AUTO (`""`), Daytime/Bright Sunlight (40), Default (50), Dim Display/Evening (60) |
 | CAMERA BRIGHTNESS | `controllers.guns.sinden.brightness` | AUTO (`""`), Daytime/Bright Sunlight (80), Default (100), Dim Display/Evening (120) |
 | CAMERA EXPOSURE | `controllers.guns.sinden.exposure` | AUTO (`""`), Projector/CRT (-5), Projector/CRT (-6), Default (-7), Other (-8), Other (-9) |
-| ENABLE RECOIL | `controllers.guns.sinden.recoil` | a switch, on unless `0` |
+| ENABLE RECOIL | `controllers.guns.sinden.recoil` | a switch; never chosen: off, but on with a Batocera whose script reads this key |
 | RECOIL STRENGTH | `controllers.guns.sinden.recoilstrength` | 10 to 100 % by 10, 100 by default and for a value out of range |
 | RAPID FIRE DELAY | `controllers.guns.sinden.rapidfiredelay` | 0 to 200 by 5, 150 by default and for a value out of range: how long the trigger is held before the recoil repeats |
 
@@ -637,13 +637,22 @@ The three recoil rows replace the RECOIL list of 43.1 (upstream
 ed5d79e4[^upstream]). While none of their keys is set, the list's saved
 value (`controllers.guns.recoil`) gives what they show: `disabled` off,
 `gun` 100 and 150, `machinegun` 100 and 1, `gun-quiet` 40 and 150,
-`machinegun-quiet` 40 and 1; `auto` or nothing, the defaults (Batocera
+`machinegun-quiet` 40 and 1; `auto` or nothing, the default (Batocera
 ignores the old key: a user who had turned the recoil off found it on).
 On a Batocera installation a change also writes the old key, with the
 nearest of its choices: the scripts of Batocera 43.1 read only that one.
-There, `auto` means no recoil, so with nothing ever chosen the menu says
-ENABLE RECOIL on while such a script leaves it off, until a recoil row is
-changed.
+
+With nothing ever chosen, ENABLE RECOIL shows what the guns really do
+(the owner's decision of 2026-12-22: the recoil works on MiSTer once the
+option is on). On MiSTer and in plain ES mode it is off, the driver's
+default, until the user turns it on; the driver then makes the gun recoil
+at each shot, in the menus and in the cores alike. On Batocera it is off
+with 43.1's script (`auto` means no recoil) and on with a script reading
+the new key, which turns it on unless `0`
+(`gui_controllers_settings::recoil_default`, one read of the script when
+the menu opens). A gun without the recoil hardware ignores it: neither the
+gun nor the driver's API says whether it has one, so the rows are always
+there.
 
 The border rows change MiSTerStation's own drawing (`gun_manager`
 reloads its mode). When the ratio, a camera row or the recoil was changed
@@ -671,7 +680,9 @@ API:
   `CameraExposure` (AUTO: Batocera's 60, 120 and -7); a recoil row, all of
   `EnableRecoil`, `TriggerRecoilNormalOrRepeat`, `AutoRecoilStrength`,
   `AutoRecoilStartDelay`, `AutoRecoilDelayBetweenPulses` (the switch, 1,
-  RECOIL STRENGTH, RAPID FIRE DELAY, 10: `Recoil::driver_values`); BORDER RATIO 4:3 `OffsetX`
+  RECOIL STRENGTH, RAPID FIRE DELAY, 10: `Recoil::driver_values`; also in
+  their `...P2` form when the file has one, so that the switch is both
+  guns'); BORDER RATIO 4:3 `OffsetX`
   12.5, `OffsetXRatio` 0.75, `OffsetY` 0, `OffsetYRatio` 1 (AUTO 0, 1,
   0, 1). The driver writes its file (under the ES folder; the system's
   file when a system's service is used) and restarts the guns. No mode
