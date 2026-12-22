@@ -5037,3 +5037,165 @@ msgstr "VERT PULSÉ"
 # machine translation, to review
 msgid "RESET TO DEFAULT"
 msgstr "RÉTABLIR LES VALEURS PAR DÉFAUT"
+
+# machine translation, to review
+msgid "KEEP THIS INI PROFILE?"
+msgstr "GARDER CE PROFIL INI ?"
+
+# machine translation, to review
+msgid "THE PREVIOUS PROFILE COMES BACK IN {} SECOND."
+msgid_plural "THE PREVIOUS PROFILE COMES BACK IN {} SECONDS."
+msgstr[0] "LE PROFIL PRÉCÉDENT REVIENT DANS {} SECONDE."
+msgstr[1] "LE PROFIL PRÉCÉDENT REVIENT DANS {} SECONDES."
+
+# machine translation, to review
+msgid "MISTER MUST RESTART FIRST, TO FINISH ITS UPDATE."
+msgstr "MISTER DOIT D’ABORD REDÉMARRER, POUR TERMINER SA MISE À JOUR."
+
+# machine translation, to review
+msgid "PROFILE IN USE"
+msgstr "PROFIL UTILISÉ"
+
+# machine translation, to review
+msgid "NO OTHER PROFILE: MISTER_NAME.INI FILES NEXT TO MISTER.INI"
+msgstr "AUCUN AUTRE PROFIL : FICHIERS MISTER_NOM.INI À CÔTÉ DE MISTER.INI"
+
+# machine translation, to review
+msgid ""
+"MISTER'S MENU RESTARTS WITH THIS PROFILE, WHICH THE CORES THEN USE TOO, UNTIL THE POWER IS TURNED OFF. IF THE PICTURE IS LOST, WAIT: THE PREVIOUS PROFILE COMES BACK AFTER 15 SECONDS.\n"
+"CONTINUE?"
+msgstr ""
+"LE MENU DE MISTER REDÉMARRE AVEC CE PROFIL, QUE LES CORES UTILISENT ENSUITE AUSSI, JUSQU’À LA MISE HORS TENSION. SI L’IMAGE DISPARAÎT, ATTENDEZ : LE PROFIL PRÉCÉDENT REVIENT APRÈS 15 SECONDES.\n"
+"CONTINUER ?"
+
+# machine translation, to review
+msgid ""
+"THE INI PROFILE WAS NOT CHANGED:\n"
+"{}"
+msgstr ""
+"LE PROFIL INI N’A PAS ÉTÉ CHANGÉ :\n"
+"{}"
+
+# machine translation, to review
+msgid "READING THE DATABASES..."
+msgstr "LECTURE DES BASES DE DONNÉES..."
+
+# machine translation, to review
+msgid "CORE UPDATES"
+msgstr "MISES À JOUR DES CORES"
+
+# machine translation, to review
+msgid "WHAT CHANGED IN THE CORES, AND THE NEWER BUILDS"
+msgstr "CE QUI A CHANGÉ DANS LES CORES, ET LES VERSIONS PLUS RÉCENTES"
+
+# machine translation, to review
+msgid "NO NETWORK: CONNECT MISTER TO A NETWORK TO READ THE DATABASES. THE LAST LIST AND THE CORES THE UPDATES INSTALLED STAY AVAILABLE."
+msgstr "PAS DE RÉSEAU : CONNECTEZ MISTER À UN RÉSEAU POUR LIRE LES BASES DE DONNÉES. LA DERNIÈRE LISTE ET LES CORES INSTALLÉS PAR LES MISES À JOUR RESTENT DISPONIBLES."
+
+# machine translation, to review
+msgid ""
+"COULD NOT READ THE DATABASES:\n"
+"{}"
+msgstr ""
+"IMPOSSIBLE DE LIRE LES BASES DE DONNÉES :\n"
+"{}"
+
+# machine translation, to review
+msgid "UNKNOWN DATE"
+msgstr "DATE INCONNUE"
+
+# machine translation, to review
+msgid "READS THE DATABASES OF DOWNLOADER.INI (NETWORK). NOTHING IS INSTALLED"
+msgstr "LIT LES BASES DE DONNÉES DE DOWNLOADER.INI (RÉSEAU). RIEN N’EST INSTALLÉ"
+
+# machine translation, to review
+msgid "{} COULD NOT BE READ"
+msgstr "{} N’A PAS PU ÊTRE LUE"
+
+# machine translation, to review
+msgid "WHAT'S NEW"
+msgstr "NOUVEAUTÉS"
+
+# machine translation, to review
+msgid "INSTALLED BY THE UPDATES"
+msgstr "INSTALLÉS PAR LES MISES À JOUR"
+
+# machine translation, to review
+msgid "THE CORES INSTALLED BY START UPDATE FROM NOW ON"
+msgstr "LES CORES QUE LES MISES À JOUR INSTALLERONT DÉSORMAIS"
+
+# machine translation, to review
+msgid "REFRESH READS THE CORES THE DATABASES LIST"
+msgstr "RAFRAÎCHIR LIT LES CORES QUE LISTENT LES BASES DE DONNÉES"
+
+# machine translation, to review
+msgid "NO EARLIER CHECK TO COMPARE WITH: CHANGES SHOW FROM THE NEXT ONE"
+msgstr "AUCUNE LECTURE PRÉCÉDENTE À COMPARER : LES CHANGEMENTS APPARAÎTRONT À LA PROCHAINE"
+
+# machine translation, to review
+msgid "THE EARLIER CHECK'S FILE IS DAMAGED: A NEW COMPARISON STARTS"
+msgstr "LE FICHIER DE LA LECTURE PRÉCÉDENTE EST ABÎMÉ : UNE NOUVELLE COMPARAISON COMMENCE"
+
+# machine translation, to review
+msgid "SINCE THE LAST LIST YOU SAW"
+msgstr "DEPUIS LA DERNIÈRE LISTE QUE VOUS AVEZ VUE"
+
+# machine translation, to review
+msgid "NEW OR CHANGED LISTINGS"
+msgstr "ENTRÉES NOUVELLES OU MODIFIÉES"
+
+# machine translation, to review
+msgid "CORES"
+msgstr "CORES"
+
+# machine translation, to review
+msgid "NAME"
+msgstr "NOM"
+
+# machine translation, to review
+msgid "LATEST BUILD"
+msgstr "VERSION LA PLUS RÉCENTE"
+
+# machine translation, to review
+msgid "SORT BY"
+msgstr "TRIER PAR"
+
+# machine translation, to review
+msgid "DATABASE"
+msgstr "BASE DE DONNÉES"
+
+# machine translation, to review
+msgid "IN NO DATABASE OF DOWNLOADER.INI"
+msgstr "DANS AUCUNE BASE DE DOWNLOADER.INI"
+
+# machine translation, to review
+msgid "NEW LISTING"
+msgstr "NOUVELLE ENTRÉE"
+
+# machine translation, to review
+msgid "CHANGED LISTING"
+msgstr "ENTRÉE MODIFIÉE"
+
+# machine translation, to review
+msgid "INSTALLED: BUILD OF {}"
+msgstr "INSTALLÉ : VERSION DU {}"
+
+# machine translation, to review
+msgid "INSTALLED: ANOTHER BUILD"
+msgstr "INSTALLÉ : UNE AUTRE VERSION"
+
+# machine translation, to review
+msgid "INSTALLED ON {}"
+msgstr "INSTALLÉ LE {}"
+
+# machine translation, to review
+msgid "NEW ON THIS MISTER"
+msgstr "NOUVEAU SUR CE MISTER"
+
+# machine translation, to review
+msgid "REPLACES THE BUILD OF {}"
+msgstr "REMPLACE LA VERSION DU {}"
+
+# machine translation, to review
+msgid "REPLACES ANOTHER BUILD"
+msgstr "REMPLACE UNE AUTRE VERSION"

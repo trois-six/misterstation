@@ -3487,6 +3487,10 @@ msgstr "LÜTFEN BEKLEYİN..."
 msgid "SEARCHING..."
 msgstr "Aranıyor..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "İsim"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Sıcaklık"

@@ -1696,6 +1696,15 @@ impl FileData {
         }
     }
 
+    /// What launching the game on a MiSTer core would load, nothing being
+    /// written or launched (`--dry-run-launch`); `None` without a
+    /// `<mister>` spec.
+    pub fn plan_mister_launch(&self) -> Option<mister::Result<mister::spec::LaunchPlan>> {
+        let spec = self.env_data.mister.as_ref()?;
+        let rom = Path::new(self.get_path());
+        Some(mister::launcher::Launcher::default().plan(spec, rom, &self.mister_launch_choice()))
+    }
+
     /// What the `game-start` event receives (`%ROM%`, `%BASENAME%`, the
     /// name), without a command.
     fn launch_event_args(&self) -> LaunchCommand {

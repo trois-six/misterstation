@@ -4133,6 +4133,19 @@ msgstr[0] ""
 "删除“{1}”的 {0} 个 MISTER 映射文件？\n"
 "MAIN_MISTER 将使用其默认映射。"
 
+msgid "UPDATES AVAILABLE"
+msgstr "有可用更新"
+
+msgid "ALL CORES"
+msgstr "全部核心"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "正在进行更新：请在其结束后重试。"
+
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "名称"
+
 msgid "Afghanistan"
 msgstr "阿富汗"
 
@@ -5127,9 +5140,6 @@ msgstr "MAIN_MISTER 使用 {}（在其菜单中选择）"
 msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
 msgstr "MAIN_MISTER 使用其默认值（其 INI 文件已不存在）"
 
-msgid "ALL CORES"
-msgstr "全部核心"
-
 msgid "MISTER.INI"
 msgstr "MISTER.INI"
 
@@ -5437,9 +5447,6 @@ msgid ""
 msgstr ""
 "无法恢复之前的网络设置：\n"
 "{}"
-
-msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
-msgstr "正在进行更新：请在其结束后重试。"
 
 msgid ""
 "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
@@ -5980,9 +5987,6 @@ msgstr "正在检查更新..."
 
 msgid "UPDATING LINUX..."
 msgstr "正在更新 LINUX..."
-
-msgid "UPDATES AVAILABLE"
-msgstr "有可用更新"
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "部分数据库无法检查"

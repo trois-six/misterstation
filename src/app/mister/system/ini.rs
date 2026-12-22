@@ -1,7 +1,8 @@
 //! `MiSTer.ini` as Main_MiSTer reads it (`cfg.cpp` at `afb917f`): the
 //! option table (`ini_vars`), the defaults (`cfg_parse`), the line,
 //! section and value rules, the error list, and the alternative INI files
-//! (`cfg_get_name`, `cfg_get_label`, `altcfg`). Main never writes the
+//! (`cfg_get_name`, `altcfg`, read and written as Main's OSD does; the
+//! names as `cfg.cpp` at `ac2e102` lists them). Main never writes the
 //! INI; the writer side ([`IniDocument`], [`IniFile`], [`validate`],
 //! [`MENU_OPTIONS`]) edits it for the system menus without reformatting
 //! it, and only writes values Main reads back without an error.
@@ -1133,64 +1134,130 @@ fn section_match(buf: &[u8], ctx: &ParseContext, vmode: Option<&str>) -> Section
     SectionMatch::No
 }
 
+/// Alternatives kept from the root directory (`cfg_scan_dir("", 1, 3)`).
+const ALT_ROOT_MAX: usize = 3;
+/// Every alternative Main lists (`CFG_ALT_MAX`).
+const ALT_MAX: usize = 64;
+/// The folder of the other alternatives (`CFG_INI_DIR`).
+const ALT_DIR: &str = "INI";
+/// Longest name Main keeps (`cfg_alt_names[..][128]`, NUL included).
+const ALT_NAME_SIZE: usize = 128;
+
 /// The alternative INI files of a root directory, as `cfg_get_name`
-/// finds them: the first three `MiSTer_*.ini` names in directory order,
-/// then sorted case-insensitively.
+/// finds them (`cfg_scan_names`): 1 to 3 are the first three
+/// `MiSTer_*.ini` files of the root by name, 4 and more the `*.ini`
+/// files of its `INI` folder, by name too.
+///
+/// A Main older than `MiSTer_20261203` has no `INI` folder and keeps the
+/// first three names in directory order, then sorts them: the same three
+/// unless the root holds more, so the installed Main's version is only
+/// looked up in the cases where the two differ.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AltInis {
-    names: [String; 3],
+    /// The names of alternatives 1, 2...; the first three may be empty.
+    names: Vec<String>,
 }
 
+/// Longest name an older Main keeps (`names[i]`, `snprintf(.., 64, ..)`).
+const OLD_ALT_NAME_MAX: usize = 63;
+
+/// A directory entry: its name, and whether it is a directory.
+type AltEntry = (Vec<u8>, bool);
+
 impl AltInis {
-    /// Reads `dir` (Main's `getRootDir()`).
+    /// Reads `dir` (Main's `getRootDir()`) by the installed Main's rules.
     pub fn scan(dir: &Path) -> io::Result<Self> {
-        let entries = std::fs::read_dir(dir)?;
-        Ok(Self::from_names(entries.filter_map(|e| {
+        Self::scan_for(dir, || {
+            crate::app::mister::launcher::main_ignores_mgl_options(
+                crate::app::mister::launcher::installed_main_version().as_deref(),
+            )
+        })
+    }
+
+    /// [`Self::scan`]; `old_main` tells whether Main predates the `INI`
+    /// folder (asked only when that changes the list).
+    fn scan_for(dir: &Path, old_main: impl FnOnce() -> bool) -> io::Result<Self> {
+        let entries = |dir: &Path| -> io::Result<Vec<AltEntry>> {
             use std::os::unix::ffi::OsStrExt;
-            e.ok().map(|e| e.file_name().as_bytes().to_vec())
-        })))
+            Ok(std::fs::read_dir(dir)?
+                .flatten()
+                .map(|e| {
+                    let is_dir = e.file_type().is_ok_and(|t| t.is_dir());
+                    (e.file_name().as_bytes().to_vec(), is_dir)
+                })
+                .collect())
+        };
+        let root = entries(dir)?;
+        let folder = entries(&dir.join(ALT_DIR)).unwrap_or_default();
+        Ok(Self::from_entries(root, folder, old_main))
     }
 
-    /// From directory entry names, in `readdir` order (directories
-    /// included, as Main does not check the type).
-    pub fn from_names<I: IntoIterator<Item = Vec<u8>>>(names: I) -> Self {
-        let mut found: [Vec<u8>; 3] = Default::default();
-        let mut i = 0;
-        for name in names {
-            if i >= 3 {
-                break;
+    /// From the entries of the root and of its `INI` folder, in `readdir`
+    /// order.
+    fn from_entries(
+        root: Vec<AltEntry>,
+        folder: Vec<AltEntry>,
+        old_main: impl FnOnce() -> bool,
+    ) -> Self {
+        let is_ini = |n: &[u8]| n.len() >= 5 && strcasecmp(&n[n.len() - 4..], b".ini") == 0;
+        let mut root: Vec<AltEntry> = root
+            .into_iter()
+            .filter(|(n, _)| is_ini(n) && strncasecmp(n, b"MiSTer_", 7) == 0)
+            .collect();
+        let mut folder: Vec<Vec<u8>> = folder
+            .into_iter()
+            .filter(|(n, dir)| !dir && is_ini(n) && n[0] != b'.')
+            .map(|(n, _)| [ALT_DIR.as_bytes(), b"/", &n].concat())
+            .filter(|n| n.len() < ALT_NAME_SIZE)
+            .collect();
+        let differs = root.len() > ALT_ROOT_MAX
+            || !folder.is_empty()
+            || root
+                .iter()
+                .any(|(n, dir)| *dir || n.len() > OLD_ALT_NAME_MAX);
+        if differs && old_main() {
+            root.truncate(ALT_ROOT_MAX);
+            for (name, _) in &mut root {
+                name.truncate(OLD_ALT_NAME_MAX);
             }
-            if strncasecmp(&name, b"MiSTer_", 7) == 0
-                && name.len() >= 4
-                && strcasecmp(&name[name.len() - 4..], b".ini") == 0
-            {
-                // snprintf(names[i], 64, ...)
-                found[i] = name[..name.len().min(63)].to_vec();
-                i += 1;
-            }
-        }
-        for _ in 1..3 {
-            for j in 1..3 {
-                let (a, b) = (&found[j - 1], &found[j]);
-                if (a.is_empty() && !b.is_empty())
-                    || (!a.is_empty() && !b.is_empty() && strcasecmp(a, b) > 0)
-                {
-                    found.swap(j - 1, j);
-                }
-            }
-        }
-        Self {
-            names: found.map(|n| String::from_utf8_lossy(&n).into_owned()),
-        }
-    }
-
-    /// `cfg_get_name(alt)`: `MiSTer.ini` for 0 (and 4 and more), else the
-    /// alternative file (empty when there is none).
-    pub fn name(&self, alt: u8) -> &str {
-        if alt != 0 && alt < 4 {
-            &self.names[usize::from(alt) - 1]
+            folder.clear();
         } else {
-            "MiSTer.ini"
+            root.retain(|(n, dir)| !dir && n.len() < ALT_NAME_SIZE);
+        }
+        let by_name = |a: &[u8], b: &[u8]| strcasecmp(a, b).cmp(&0);
+        root.sort_by(|a, b| by_name(&a.0, &b.0));
+        folder.sort_by(|a, b| by_name(a, b));
+        folder.truncate(ALT_MAX - ALT_ROOT_MAX);
+        let mut names: Vec<String> = root
+            .into_iter()
+            .map(|(n, _)| String::from_utf8_lossy(&n).into_owned())
+            .take(ALT_ROOT_MAX)
+            .collect();
+        if !folder.is_empty() {
+            names.resize(ALT_ROOT_MAX, String::new());
+            names.extend(
+                folder
+                    .iter()
+                    .map(|n| String::from_utf8_lossy(n).into_owned()),
+            );
+        }
+        Self { names }
+    }
+
+    /// `cfg_get_count()`: the selections, `MiSTer.ini` (0) included.
+    pub fn count(&self) -> u8 {
+        u8::try_from(self.names.len() + 1).unwrap_or(u8::MAX)
+    }
+
+    /// `cfg_get_name(alt)`: `MiSTer.ini` for 0, else the alternative file,
+    /// relative to the root (empty when there is none).
+    pub fn name(&self, alt: u8) -> &str {
+        match alt {
+            0 => INI_NAME,
+            n => self
+                .names
+                .get(usize::from(n) - 1)
+                .map_or("", String::as_str),
         }
     }
 
@@ -1201,36 +1268,20 @@ impl AltInis {
         (!name.is_empty()).then(|| root_dir.join(name))
     }
 
-    /// `cfg_get_label(alt)`: `Main`, `Alt1`..`Alt3`, ` -- `, or the first
-    /// four characters after `MiSTer_` padded with spaces.
-    #[cfg(test)]
-    pub fn label(&self, alt: u8) -> String {
+    /// The name Main's Config list shows (`ini_display_name`): `Main`, or
+    /// the file's name without its folder, `MiSTer_` and extension.
+    pub fn display_name(&self, alt: u8) -> &str {
         if alt == 0 {
-            return "Main".into();
+            return "Main";
         }
-        let name = self.name(alt).as_bytes();
-        if name.is_empty() {
-            return " -- ".into();
-        }
-        // snprintf(label, 6, "%s", name + 7)
-        let after = name.get(7..).unwrap_or(&[]);
-        let mut label: Vec<u8> = after[..after.len().min(5)].to_vec();
-        if let Some(p) = label.iter().rposition(|&c| c == b'.') {
-            label.truncate(p);
-        }
-        for (alias, shown) in [
-            (&b"alt"[..], "Alt1"),
-            (b"alt_1", "Alt1"),
-            (b"alt_2", "Alt2"),
-            (b"alt_3", "Alt3"),
-        ] {
-            if strcasecmp(&label, alias) == 0 {
-                return shown.into();
-            }
-        }
-        label.resize(label.len().max(4), b' ');
-        label.truncate(4);
-        String::from_utf8_lossy(&label).into_owned()
+        let name = self.name(alt);
+        let base = name.rsplit('/').next().unwrap_or(name);
+        let short = match base.get(..6) {
+            Some(p) if p.eq_ignore_ascii_case("MiSTer") => &base[6..],
+            _ => base,
+        };
+        let short = short.rfind('.').map_or(short, |dot| &short[..dot]);
+        short.strip_prefix('_').unwrap_or(short)
     }
 }
 
@@ -1239,33 +1290,55 @@ const ALTCFG_PAGE: u64 = 0x1FFF_F000;
 /// Offset of the selection in that page (`0x1FFFFF04`).
 const ALTCFG_OFFSET: usize = 0xF04;
 
+/// The bytes before the selection, telling it was written.
+const ALTCFG_MAGIC: [u8; 3] = [0x34, 0x99, 0xBA];
+
+/// Maps the page of Main's INI selection (Main's `shmem_map`).
+fn map_altcfg(dev_mem: &Path, writable: bool) -> io::Result<crate::core::sys::mmap::DeviceMap> {
+    use std::os::unix::fs::OpenOptionsExt;
+
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(writable)
+        .custom_flags(libc::O_SYNC | libc::O_CLOEXEC)
+        .open(dev_mem)?;
+    crate::core::sys::mmap::DeviceMap::map(&file, 0x1000, ALTCFG_PAGE, writable)
+}
+
 /// `altcfg()` (`user_io.cpp`): the INI the user selected in the menu
 /// core's OSD (0 = `MiSTer.ini`), kept in reserved memory at `0x1FFFFF04`
 /// as `34 99 BA <alt>`; 0 when the magic is missing. `dev_mem` is
 /// `/dev/mem` (any file in tests). Mapped read-only, like Main's
 /// `shmem_map` but without write access.
+///
+/// # Errors
+///
+/// The memory cannot be opened or mapped.
 pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
-    use std::os::unix::fs::OpenOptionsExt;
-
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_SYNC | libc::O_CLOEXEC)
-        .open(dev_mem)?;
-    const SIZE: usize = 0x1000;
     // one page, read-only, unmapped before returning
-    let map = crate::core::sys::mmap::DeviceMap::map(&file, SIZE, ALTCFG_PAGE, false)?;
-    let bytes = [
-        map.read_volatile(ALTCFG_OFFSET),
-        map.read_volatile(ALTCFG_OFFSET + 1),
-        map.read_volatile(ALTCFG_OFFSET + 2),
-        map.read_volatile(ALTCFG_OFFSET + 3),
-    ];
+    let map = map_altcfg(dev_mem, false)?;
+    let bytes: [u8; 4] = std::array::from_fn(|i| map.read_volatile(ALTCFG_OFFSET + i));
     drop(map);
-    Ok(if bytes[..3] == [0x34, 0x99, 0xBA] {
+    Ok(if bytes[..3] == ALTCFG_MAGIC {
         bytes[3]
     } else {
         0
     })
+}
+
+/// `altcfg(alt)`: selects the INI `alt` as Main's OSD does, in reserved
+/// memory only (no file changes). Main reads it at its next start (every
+/// core load); it is lost when the power goes, like a choice made in
+/// Main's OSD. The four bytes are one aligned word, stored at once.
+///
+/// # Errors
+///
+/// The memory cannot be opened or mapped for writing.
+pub fn write_altcfg(dev_mem: &Path, alt: u8) -> io::Result<()> {
+    let [a, b, c] = ALTCFG_MAGIC;
+    map_altcfg(dev_mem, true)?
+        .write_u32_volatile(ALTCFG_OFFSET, u32::from_ne_bytes([a, b, c, alt]));
+    Ok(())
 }
 
 /// The path of the INI Main reads in its root directory `root`:
@@ -2912,50 +2985,88 @@ mod tests {
         );
     }
 
+    /// Directory entries, `/` at the end of the directories' names.
+    fn entries(names: &[&str]) -> Vec<AltEntry> {
+        names
+            .iter()
+            .map(|n| {
+                (
+                    n.trim_end_matches('/').as_bytes().to_vec(),
+                    n.ends_with('/'),
+                )
+            })
+            .collect()
+    }
+
+    const ROOT: [&str; 7] = [
+        "MiSTer.ini",
+        "MiSTer_crt.ini",
+        "MiSTer_dir.ini/",
+        "mister_Alt_1.INI",
+        "other.ini",
+        "MiSTer_zzz.ini",
+        "MiSTer_alt.ini",
+    ];
+
     #[test]
     fn alternative_inis() {
-        let names = |v: &[&str]| v.iter().map(|s| s.as_bytes().to_vec()).collect::<Vec<_>>();
-        let a = AltInis::from_names(names(&[
-            "MiSTer.ini",
-            "MiSTer_crt.ini",
-            "mister_Alt_1.INI",
-            "other.ini",
-            "MiSTer_alt.ini",
-            "MiSTer_zzz.ini",
-        ]));
-        // the first three in directory order, sorted
-        assert_eq!(a.name(0), "MiSTer.ini");
-        assert_eq!(a.name(1), "MiSTer_alt.ini");
-        assert_eq!(a.name(2), "mister_Alt_1.INI");
-        assert_eq!(a.name(3), "MiSTer_crt.ini");
-        assert_eq!(a.name(4), "MiSTer.ini");
-        assert_eq!(a.label(0), "Main");
-        assert_eq!(a.label(1), "Alt1");
-        assert_eq!(a.label(2), "Alt1");
-        assert_eq!(a.label(3), "crt ");
+        // the first three by name, then the INI folder's
+        let folder = entries(&["b.ini", ".hidden.ini", "sub.ini/", "MiSTer_A.ini", "x.txt"]);
+        let a = AltInis::from_entries(entries(&ROOT), folder.clone(), || false);
+        let names: Vec<&str> = (0..a.count()).map(|i| a.name(i)).collect();
+        assert_eq!(
+            names,
+            [
+                "MiSTer.ini",
+                "MiSTer_alt.ini",
+                "mister_Alt_1.INI",
+                "MiSTer_crt.ini",
+                "INI/b.ini",
+                "INI/MiSTer_A.ini",
+            ]
+        );
+        assert_eq!(a.name(6), "");
+        let shown: Vec<&str> = (0..a.count()).map(|i| a.display_name(i)).collect();
+        assert_eq!(shown, ["Main", "alt", "Alt_1", "crt", "b", "A"]);
         assert_eq!(
             a.path(Path::new("/media/fat"), 3),
             Some(PathBuf::from("/media/fat/MiSTer_crt.ini"))
         );
-        let b = AltInis::from_names(names(&["MiSTer_abcdefgh.ini"]));
-        assert_eq!(b.label(1), "abcd");
-        assert_eq!(b.label(2), " -- ");
+        // the folder's start at 4 whatever the root holds
+        let b = AltInis::from_entries(entries(&["MiSTer_x.ini"]), folder, || false);
+        assert_eq!(b.name(1), "MiSTer_x.ini");
         assert_eq!(b.name(2), "");
         assert_eq!(b.path(Path::new("/media/fat"), 2), None);
-        let c = AltInis::from_names(names(&["MiSTer_alt_3.ini", "MiSTer_alt_2.ini"]));
-        assert_eq!(c.label(1), "Alt2");
-        assert_eq!(c.label(2), "Alt3");
+        assert_eq!(b.name(4), "INI/b.ini");
+    }
 
+    #[test]
+    fn alternative_inis_of_an_older_main() {
+        // the first three in directory order (directories too), sorted; no
+        // INI folder
+        let a = AltInis::from_entries(entries(&ROOT), entries(&["b.ini"]), || true);
+        let names: Vec<&str> = (0..a.count()).map(|i| a.name(i)).collect();
+        assert_eq!(
+            names,
+            [
+                "MiSTer.ini",
+                "mister_Alt_1.INI",
+                "MiSTer_crt.ini",
+                "MiSTer_dir.ini"
+            ]
+        );
+        // Main's version is not looked up when the rules agree
         let t = tempfile::tempdir().unwrap();
         std::fs::write(t.path().join("MiSTer_x.ini"), "").unwrap();
-        assert_eq!(AltInis::scan(t.path()).unwrap().name(1), "MiSTer_x.ini");
+        let b = AltInis::scan_for(t.path(), || panic!("not needed")).unwrap();
+        assert_eq!(b.name(1), "MiSTer_x.ini");
     }
 
     #[test]
     fn altcfg_from_reserved_memory() {
         let t = tempfile::tempdir().unwrap();
         let mem = t.path().join("mem");
-        let f = std::fs::File::create(&mem).unwrap();
+        let f = std::fs::File::create_new(&mem).unwrap();
         // sparse: only the last page is written
         f.set_len(0x2000_0000).unwrap();
         assert_eq!(read_altcfg(&mem).unwrap(), 0);
@@ -2964,7 +3075,15 @@ mod tests {
         assert_eq!(read_altcfg(&mem).unwrap(), 2);
         f.write_all_at(&[0x35], 0x1FFF_FF04).unwrap();
         assert_eq!(read_altcfg(&mem).unwrap(), 0);
+        // written as Main's OSD does, nothing else touched
+        write_altcfg(&mem, 3).unwrap();
+        assert_eq!(read_altcfg(&mem).unwrap(), 3);
+        let mut page = [0; 0x1000];
+        f.read_exact_at(&mut page, 0x1FFF_F000).unwrap();
+        assert_eq!(page[0xF04..0xF08], [0x34, 0x99, 0xBA, 3]);
+        assert_eq!(page.iter().filter(|b| **b != 0).count(), 4);
         assert!(read_altcfg(&t.path().join("missing")).is_err());
+        assert!(write_altcfg(&t.path().join("missing"), 1).is_err());
     }
 }
 

@@ -2438,6 +2438,9 @@ msgstr ""
 msgid "KEEP THIS SCREEN ROTATION?"
 msgstr ""
 
+msgid "KEEP THIS INI PROFILE?"
+msgstr ""
+
 msgid "KEEP"
 msgstr ""
 
@@ -2446,6 +2449,11 @@ msgstr ""
 
 msgid "THE PREVIOUS ROTATION COMES BACK IN {} SECOND."
 msgid_plural "THE PREVIOUS ROTATION COMES BACK IN {} SECONDS."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "THE PREVIOUS PROFILE COMES BACK IN {} SECOND."
+msgid_plural "THE PREVIOUS PROFILE COMES BACK IN {} SECONDS."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -4376,6 +4384,108 @@ msgid_plural "DELETE THE MAPPINGS OF {} CORES FOR '{}'?"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "CORE UPDATES"
+msgstr ""
+
+msgid "WHAT CHANGED IN THE CORES, AND THE NEWER BUILDS"
+msgstr ""
+
+msgid ""
+"NO NETWORK: CONNECT MISTER TO A NETWORK TO READ THE DATABASES. THE LAST LIST AND THE CORES THE UPDATES INSTALLED STAY AVAILABLE."
+msgstr ""
+
+msgid ""
+"COULD NOT READ THE DATABASES:\n"
+"{}"
+msgstr ""
+
+msgid "{} COULD NOT BE READ"
+msgstr ""
+
+msgid "WHAT'S NEW"
+msgstr ""
+
+msgid "INSTALLED BY THE UPDATES"
+msgstr ""
+
+msgid "THE CORES INSTALLED BY START UPDATE FROM NOW ON"
+msgstr ""
+
+msgid "REFRESH READS THE CORES THE DATABASES LIST"
+msgstr ""
+
+msgid "NO EARLIER CHECK TO COMPARE WITH: CHANGES SHOW FROM THE NEXT ONE"
+msgstr ""
+
+msgid "THE EARLIER CHECK'S FILE IS DAMAGED: A NEW COMPARISON STARTS"
+msgstr ""
+
+msgid "SINCE THE LAST LIST YOU SAW"
+msgstr ""
+
+msgid "NEW OR CHANGED LISTINGS"
+msgstr ""
+
+msgid "CORES"
+msgstr ""
+
+msgid "UPDATES AVAILABLE"
+msgstr ""
+
+msgid "ALL CORES"
+msgstr ""
+
+msgid "READING THE DATABASES..."
+msgstr ""
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr ""
+
+msgid "UNKNOWN DATE"
+msgstr ""
+
+msgid "READS THE DATABASES OF DOWNLOADER.INI (NETWORK). NOTHING IS INSTALLED"
+msgstr ""
+
+msgid "NAME"
+msgstr ""
+
+msgid "LATEST BUILD"
+msgstr ""
+
+msgid "SORT BY"
+msgstr ""
+
+msgid "DATABASE"
+msgstr ""
+
+msgid "IN NO DATABASE OF DOWNLOADER.INI"
+msgstr ""
+
+msgid "NEW LISTING"
+msgstr ""
+
+msgid "CHANGED LISTING"
+msgstr ""
+
+msgid "INSTALLED: BUILD OF {}"
+msgstr ""
+
+msgid "INSTALLED: ANOTHER BUILD"
+msgstr ""
+
+msgid "INSTALLED ON {}"
+msgstr ""
+
+msgid "NEW ON THIS MISTER"
+msgstr ""
+
+msgid "REPLACES THE BUILD OF {}"
+msgstr ""
+
+msgid "REPLACES ANOTHER BUILD"
+msgstr ""
+
 msgid "Afghanistan"
 msgstr ""
 
@@ -5403,6 +5513,9 @@ msgstr ""
 msgid "SUBCARRIER"
 msgstr ""
 
+msgid "MISTER MUST RESTART FIRST, TO FINISH ITS UPDATE."
+msgstr ""
+
 msgid ""
 "COULD NOT READ MISTER.INI:\n"
 "{}"
@@ -5423,10 +5536,10 @@ msgstr ""
 msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
 msgstr ""
 
-msgid "ALL CORES"
+msgid "MISTER.INI"
 msgstr ""
 
-msgid "MISTER.INI"
+msgid "PROFILE IN USE"
 msgstr ""
 
 msgid "INI FILE"
@@ -5460,6 +5573,19 @@ msgid "CHANGES"
 msgstr ""
 
 msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
+msgstr ""
+
+msgid "NO OTHER PROFILE: MISTER_NAME.INI FILES NEXT TO MISTER.INI"
+msgstr ""
+
+msgid ""
+"MISTER'S MENU RESTARTS WITH THIS PROFILE, WHICH THE CORES THEN USE TOO, UNTIL THE POWER IS TURNED OFF. IF THE PICTURE IS LOST, WAIT: THE PREVIOUS PROFILE COMES BACK AFTER 15 SECONDS.\n"
+"CONTINUE?"
+msgstr ""
+
+msgid ""
+"THE INI PROFILE WAS NOT CHANGED:\n"
+"{}"
 msgstr ""
 
 msgid ""
@@ -5785,9 +5911,6 @@ msgid "NO LONGER IN UPDATE_ALL'S LIST"
 msgstr ""
 
 msgid "ADDED BY YOU"
-msgstr ""
-
-msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr ""
 
 msgid ""
@@ -6583,9 +6706,6 @@ msgid "CHECKING FOR UPDATES..."
 msgstr ""
 
 msgid "UPDATING LINUX..."
-msgstr ""
-
-msgid "UPDATES AVAILABLE"
 msgstr ""
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"

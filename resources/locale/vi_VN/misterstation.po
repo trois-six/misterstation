@@ -3051,6 +3051,10 @@ msgstr "VUI LÒNG ĐỢI..."
 msgid "SEARCHING..."
 msgstr "Đang tìm kiếm..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Tên"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Nhiệt độ"

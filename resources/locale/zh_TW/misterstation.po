@@ -3062,6 +3062,10 @@ msgstr "請耐心等待..."
 msgid "SEARCHING..."
 msgstr "搜尋中..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "名稱"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "溫度"

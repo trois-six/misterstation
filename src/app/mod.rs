@@ -6,6 +6,7 @@ pub mod collection_system_manager;
 pub mod components;
 pub mod content_installer;
 pub mod custom_features;
+pub mod diagnostics;
 pub mod emulation_station;
 pub mod es_main;
 pub mod file_data;

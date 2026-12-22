@@ -536,6 +536,10 @@ msgstr "VIL DU VIRKELIG OPPDATERE?"
 msgid "KEYBOARD"
 msgstr "TASTATUR"
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Navn"
+
 msgctxt "mister.ini"
 msgid "INPUT"
 msgstr "INNDATA"

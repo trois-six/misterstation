@@ -4146,6 +4146,19 @@ msgstr[0] ""
 "'{1}' の MISTER ボタン設定ファイル {0} 個を削除しますか？\n"
 "MAIN_MISTER は標準のボタン設定を使用します。"
 
+msgid "UPDATES AVAILABLE"
+msgstr "更新があります"
+
+msgid "ALL CORES"
+msgstr "全コア"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "更新を実行中です: 終了後にもう一度お試しください。"
+
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "ゲーム名"
+
 msgid "Afghanistan"
 msgstr "アフガニスタン"
 
@@ -5140,9 +5153,6 @@ msgstr "MAIN_MISTER は {} を使用中（メニューで選択）"
 msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
 msgstr "MAIN_MISTER は既定値を使用中（INI ファイルがありません）"
 
-msgid "ALL CORES"
-msgstr "全コア"
-
 msgid "MISTER.INI"
 msgstr "MISTER.INI"
 
@@ -5450,9 +5460,6 @@ msgid ""
 msgstr ""
 "以前のネットワーク設定に戻せませんでした:\n"
 "{}"
-
-msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
-msgstr "更新を実行中です: 終了後にもう一度お試しください。"
 
 msgid ""
 "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
@@ -5993,9 +6000,6 @@ msgstr "更新を確認中..."
 
 msgid "UPDATING LINUX..."
 msgstr "LINUX を更新中..."
-
-msgid "UPDATES AVAILABLE"
-msgstr "更新があります"
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "一部のデータベースを確認できませんでした"

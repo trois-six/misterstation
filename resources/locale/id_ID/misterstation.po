@@ -3475,6 +3475,10 @@ msgstr "MOHON TUNGGU..."
 msgid "SEARCHING..."
 msgstr "Mencari..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Nama"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Suhu"

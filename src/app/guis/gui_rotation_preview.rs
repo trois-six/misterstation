@@ -8,7 +8,9 @@
 //! keep it. KEEP (A on its button) saves it; REVERT, the back button, or
 //! 15 seconds without an answer (a countdown in the question) bring the
 //! previous rotation back, unsaved. A screen turned for the wrong monitor
-//! can be unreadable: doing nothing reverts.
+//! can be unreadable: doing nothing reverts. MiSTer's INI profile (VIDEO &
+//! AUDIO > PROFILE IN USE), which can change the video mode, is asked the
+//! same way ([`ask`], [`Subject::IniProfile`]).
 //!
 //! * [`arm`] records what keeping and reverting do, before the display is
 //!   asked to turn; [`on_turned`] (the display opened again) makes the
@@ -38,12 +40,21 @@ pub const TIMEOUT_MS: i32 = 15_000;
 /// What keeping or reverting the new rotation does.
 pub type Action = Box<dyn FnOnce()>;
 
+/// What is previewed: the question's words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Subject {
+    /// A screen rotation.
+    Rotation,
+    /// MiSTer's INI profile (VIDEO & AUDIO > PROFILE IN USE).
+    IniProfile,
+}
+
 /// A preview between [`arm`] and the question's answer.
 enum Pending {
     /// The display is asked to turn.
     Armed(Action, Action),
     /// The display turned: the question is to be shown.
-    Ready(Action, Action),
+    Ready(Subject, Action, Action),
 }
 
 thread_local! {
@@ -54,9 +65,20 @@ thread_local! {
 /// previous one back. Call before asking the display to turn. A preview
 /// still pending is kept first (its rotation is the one now shown).
 pub fn arm(keep: impl FnOnce() + 'static, revert: impl FnOnce() + 'static) {
-    let earlier =
-        PENDING.with(|p| p.replace(Some(Pending::Armed(Box::new(keep), Box::new(revert)))));
-    if let Some(Pending::Armed(keep, _) | Pending::Ready(keep, _)) = earlier {
+    replace(Pending::Armed(Box::new(keep), Box::new(revert)));
+}
+
+/// Records a preview already shown on the screen (`subject`, the display
+/// taken again): its question comes at the main loop's next step, after
+/// the views' rebuild when the screen's size changed too.
+#[cfg_attr(not(any(feature = "mister-system", test)), allow(dead_code))]
+pub fn ask(subject: Subject, keep: impl FnOnce() + 'static, revert: impl FnOnce() + 'static) {
+    replace(Pending::Ready(subject, Box::new(keep), Box::new(revert)));
+}
+
+fn replace(preview: Pending) {
+    let earlier = PENDING.with(|p| p.replace(Some(preview)));
+    if let Some(Pending::Armed(keep, _) | Pending::Ready(_, keep, _)) = earlier {
         keep();
     }
 }
@@ -69,7 +91,7 @@ pub fn on_turned(turned: bool) {
         let mut p = p.borrow_mut();
         match p.take() {
             Some(Pending::Armed(keep, revert)) if turned => {
-                *p = Some(Pending::Ready(keep, revert));
+                *p = Some(Pending::Ready(Subject::Rotation, keep, revert));
                 None
             }
             Some(Pending::Armed(keep, _)) => Some(keep),
@@ -90,15 +112,17 @@ pub fn show_ready() {
     let ready = PENDING.with(|p| {
         let mut p = p.borrow_mut();
         match p.take() {
-            Some(Pending::Ready(keep, revert)) => Some((keep, revert)),
+            Some(Pending::Ready(subject, keep, revert)) => Some((subject, keep, revert)),
             other => {
                 *p = other;
                 None
             }
         }
     });
-    if let Some((keep, revert)) = ready {
-        window::push_gui(gui_component::make(GuiRotationPreview::new(keep, revert)));
+    if let Some((subject, keep, revert)) = ready {
+        window::push_gui(gui_component::make(GuiRotationPreview::new(
+            subject, keep, revert,
+        )));
     }
 }
 
@@ -110,20 +134,28 @@ pub fn is_pending() -> bool {
 }
 
 /// The question's text with `left_ms` milliseconds left.
-fn message(left_ms: i32) -> String {
+fn message(subject: Subject, left_ms: i32) -> String {
     let seconds = seconds_left(left_ms);
-    format!(
-        "{}\n{}",
-        tr("KEEP THIS SCREEN ROTATION?"),
-        locale::fmt(
+    let count = u64::from(seconds.unsigned_abs());
+    let (question, countdown) = match subject {
+        Subject::Rotation => (
+            tr("KEEP THIS SCREEN ROTATION?"),
             locale::ngettext(
                 "THE PREVIOUS ROTATION COMES BACK IN {} SECOND.",
                 "THE PREVIOUS ROTATION COMES BACK IN {} SECONDS.",
-                u64::from(seconds.unsigned_abs()),
+                count,
             ),
-            &[&seconds],
-        )
-    )
+        ),
+        Subject::IniProfile => (
+            tr("KEEP THIS INI PROFILE?"),
+            locale::ngettext(
+                "THE PREVIOUS PROFILE COMES BACK IN {} SECOND.",
+                "THE PREVIOUS PROFILE COMES BACK IN {} SECONDS.",
+                count,
+            ),
+        ),
+    };
+    format!("{question}\n{}", locale::fmt(countdown, &[&seconds]))
 }
 
 /// The whole seconds shown with `left_ms` left (rounded up: 15 at once,
@@ -140,6 +172,7 @@ fn until_next_second(left_ms: i32) -> i32 {
 /// The question: KEEP or REVERT, with the countdown.
 pub struct GuiRotationPreview {
     base: GuiComponentBase,
+    subject: Subject,
     msg_box: Rc<RefCell<GuiMsgBox>>,
     /// Taken by the first answer (a button, back or the time out).
     actions: Rc<RefCell<Option<(Action, Action)>>>,
@@ -148,7 +181,7 @@ pub struct GuiRotationPreview {
 }
 
 impl GuiRotationPreview {
-    fn new(keep: Action, revert: Action) -> Self {
+    fn new(subject: Subject, keep: Action, revert: Action) -> Self {
         let mut base = GuiComponentBase::new();
         let id = base.id();
         let actions = Rc::new(RefCell::new(Some((keep, revert))));
@@ -156,11 +189,11 @@ impl GuiRotationPreview {
             let actions = actions.clone();
             Rc::new(move || {
                 window::remove_gui(id);
-                answer(&actions, keep);
+                answer(subject, &actions, keep);
             }) as Rc<dyn Fn()>
         };
         let msg_box = gui_component::make(GuiMsgBox::new_ex(
-            &message(TIMEOUT_MS),
+            &message(subject, TIMEOUT_MS),
             tr("KEEP"),
             Some(button(true)),
             tr("REVERT"),
@@ -172,6 +205,7 @@ impl GuiRotationPreview {
         power_saver::wake_in(until_next_second(TIMEOUT_MS));
         Self {
             base,
+            subject,
             msg_box,
             actions,
             left_ms: TIMEOUT_MS,
@@ -202,28 +236,32 @@ pub fn answer_shown(keep: bool) -> bool {
     let Some(top) = window::peek_gui() else {
         return false;
     };
-    let actions = {
+    let (subject, actions) = {
         let top = top.borrow();
         let Some(preview) = top.as_any().downcast_ref::<GuiRotationPreview>() else {
             return false;
         };
         window::remove_gui(preview.id());
-        preview.actions.clone()
+        (preview.subject, preview.actions.clone())
     };
-    answer(&actions, keep);
+    answer(subject, &actions, keep);
     window::flush_deferred();
     true
 }
 
 /// Runs the answer (`keep`, else revert) once.
-fn answer(actions: &Rc<RefCell<Option<(Action, Action)>>>, keep: bool) {
+fn answer(subject: Subject, actions: &Rc<RefCell<Option<(Action, Action)>>>, keep: bool) {
     let taken = actions.borrow_mut().take();
     if let Some((on_keep, on_revert)) = taken {
+        let what = match subject {
+            Subject::Rotation => "Screen rotation",
+            Subject::IniProfile => "INI profile",
+        };
         if keep {
-            log::info!("Screen rotation kept");
+            log::info!("{what} kept");
             on_keep();
         } else {
-            log::info!("Screen rotation reverted");
+            log::info!("{what} reverted");
             on_revert();
         }
     }
@@ -250,13 +288,15 @@ impl GuiComponent for GuiRotationPreview {
         self.left_ms -= delta_time.max(0);
         if self.left_ms <= 0 {
             window::remove_gui(self.id());
-            answer(&self.actions, false);
+            answer(self.subject, &self.actions, false);
             return;
         }
         let seconds = seconds_left(self.left_ms);
         if seconds != self.shown_seconds {
             self.shown_seconds = seconds;
-            self.msg_box.borrow().set_message(&message(self.left_ms));
+            self.msg_box
+                .borrow()
+                .set_message(&message(self.subject, self.left_ms));
             frame_elision::request();
         }
         // the main loop's wait ends at the next second

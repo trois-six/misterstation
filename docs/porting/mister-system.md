@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system integration foundations (src/app/mister/sys
 description: API, cost and Main_MiSTer behaviors reproduced by the foundations of the native MiSTer Linux system menus (worker, read-write root, atomic writer, system information, MiSTer.ini parser, network status), wave 1 of the system integration.
 tags: [porting, mister, system, mister-ini, network, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:16:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -151,10 +151,11 @@ also has its own function (`main_version`, `linux_version`, `storages`...).
   (`video_mode_names(w, h, vtime)` is `video_get_core_mode_name`). Main's
   output mode is not visible to MiSTerStation; `None` means no
   `[video=...]` section matches.
-* `AltInis::scan(root)`: `name(alt)`, `label(alt)`, `path(root, alt)`, as
-  `cfg_get_name`/`cfg_get_label`; `read_altcfg("/dev/mem")` reads the
-  selected INI from Main's reserved memory (`0x1FFFFF04`, magic `34 99 BA`),
-  mapped read-only.
+* `AltInis::scan(root)`: `count()`, `name(alt)`, `path(root, alt)`, as
+  `cfg_get_name`; `read_altcfg("/dev/mem")` reads the selected INI from
+  Main's reserved memory (`0x1FFFFF04`, magic `34 99 BA`), mapped
+  read-only; `write_altcfg` selects one, as Main's OSD does (PROFILE IN
+  USE, [notes](degauss-system-features.md#ini-profiles)).
 * `sections(bytes)`: the section names, for a per-core menu.
 
 ## Network (`net.rs`)
@@ -234,8 +235,11 @@ From `cfg.cpp`[^main-cfg] and `cfg.h`[^main-cfg-h]:
 * `dvi_mode` defaults to 2 (auto), outside its 0-1 range.
 * `vga_mode` sets `ypbpr` (0 to 4); `subcarrier` also forces
   `composite_sync=1` and `forced_scandoubler=0`.
-* Alternative INIs: the first three `MiSTer_*.ini` entries in directory
-  order (directories included), then sorted; names keep 63 characters.
+* Alternative INIs, since Main 20261203: 1 to 3 are the first three
+  `MiSTer_*.ini` of the root by name, 4 to 63 the `.ini` files of its
+  `INI` folder. An older Main: the first three `MiSTer_*.ini` entries in
+  directory order (directories included), then sorted; names keep 63
+  characters.
 
 ## Deviations
 

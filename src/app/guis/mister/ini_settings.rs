@@ -2,7 +2,13 @@
 //! (Batocera's video and audio settings, mapped onto the INI as the study
 //! proposes), edited without reformatting the file (`ini::IniDocument`).
 //!
-//! * INI FILE: `MiSTer.ini` or one of Main's alternative INIs.
+//! * PROFILE IN USE: which of `MiSTer.ini` and Main's alternative INIs Main
+//!   and MiSTerStation use, switched as Main's OSD does it
+//!   (`ini_profile`): Main restarts on its menu core, the screen is taken
+//!   again, and the previous profile comes back unless the new one is kept
+//!   within 15 seconds (`gui_rotation_preview`): its video mode may not
+//!   show on this screen.
+//! * INI FILE: the file edited, `MiSTer.ini` or one of the alternatives.
 //! * SETTINGS FOR: every core (`[MiSTer]`) or one core's section (an
 //!   existing one, or a new one named after the core): what Main reads
 //!   for that core only. Each option says in which other sections it is
@@ -34,6 +40,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use super::system_screen::{self, Loaded};
+use crate::app::guis::gui_rotation_preview::{self, Subject};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::ini::{
     self, AltInis, IniDocument, IniError, IniFile, MAIN_SECTION, MenuOption, OptionGroup,
@@ -260,10 +267,72 @@ impl Op {
     }
 }
 
+/// An INI file Main can select.
+struct Alt {
+    /// Main's number for it (`altcfg()`).
+    number: u8,
+    /// Its path in Main's root directory (`MiSTer_crt.ini`).
+    file: String,
+    /// The name Main's own list shows (`crt`).
+    name: String,
+}
+
+/// Switching Main's INI profile (a fake in tests).
+pub trait ProfileSwitch {
+    /// Why no switch can be made now, as shown.
+    fn refused(&self) -> Option<&'static str>;
+    /// Selects the profile `alt` and has Main restart with it, the screen
+    /// released and taken again (GUI thread). `back`: the profile used
+    /// before, whose file may be missing.
+    ///
+    /// # Errors
+    ///
+    /// The profile is gone, or Main did not restart: the previous one
+    /// stays.
+    fn switch(&self, alt: u8, back: bool) -> Result<(), String>;
+}
+
+/// The real MiSTer.
+struct SystemProfiles;
+
+impl ProfileSwitch for SystemProfiles {
+    fn refused(&self) -> Option<&'static str> {
+        if crate::app::mister::launcher::reboot_pending() {
+            // Main would cold-reset the board
+            Some(tr("MISTER MUST RESTART FIRST, TO FINISH ITS UPDATE."))
+        } else if super::updates::update_running() {
+            Some(tr("AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."))
+        } else {
+            None
+        }
+    }
+
+    fn switch(&self, alt: u8, back: bool) -> Result<(), String> {
+        use crate::app::mister::system::ini_profile;
+        use crate::app::mister::{command::CommandWriter, menu_core, paths};
+        crate::app::file_data::run_core_session(|| {
+            let restart = || {
+                menu_core::reload_official_menu(
+                    std::path::Path::new(paths::CORENAME),
+                    &CommandWriter::default(),
+                    menu_core::RESTART_TIMEOUT,
+                )
+            };
+            let roots = Roots::system();
+            if back {
+                ini_profile::select(&roots, alt, restart)
+            } else {
+                ini_profile::switch(&roots, alt, restart)
+            }
+        })
+        .map(drop)
+    }
+}
+
 /// What the background load gives.
 struct IniLoad {
     root: PathBuf,
-    alts: Vec<(u8, String)>,
+    alts: Vec<Alt>,
     alt: u8,
     /// The INI Main reads (`altcfg()`).
     in_effect: u8,
@@ -276,8 +345,10 @@ struct IniLoad {
 /// The menu's state while it is open.
 struct Session {
     root: PathBuf,
-    /// The INI files: `(alt, file name)`.
-    alts: Vec<(u8, String)>,
+    /// Switches Main's profile (PROFILE IN USE).
+    profiles: Rc<dyn ProfileSwitch>,
+    /// The INI files.
+    alts: Vec<Alt>,
     alt: u8,
     /// The INI Main reads (`altcfg()`), and whether it exists.
     in_effect: (u8, bool),
@@ -306,11 +377,13 @@ pub fn open() {
             let roots = Roots::system();
             ini::read_altcfg(&roots.map("/dev/mem")).unwrap_or(0)
         }),
+        Rc::new(SystemProfiles),
     );
 }
 
-/// Opens VIDEO & AUDIO on the INIs of `root`, Main reading `in_effect`.
-pub fn open_with(root: RootSource, in_effect: AltSource) {
+/// Opens VIDEO & AUDIO on the INIs of `root`, Main reading `in_effect` and
+/// changing its profile through `profiles`.
+pub fn open_with(root: RootSource, in_effect: AltSource, profiles: Rc<dyn ProfileSwitch>) {
     system_screen::busy(
         tr(system_screen::LOADING),
         move || load(root(), None, in_effect()),
@@ -318,6 +391,7 @@ pub fn open_with(root: RootSource, in_effect: AltSource) {
             Ok(file) => {
                 let session = Rc::new(RefCell::new(Session {
                     root: loaded.root,
+                    profiles,
                     alts: loaded.alts,
                     alt: loaded.alt,
                     in_effect: (loaded.in_effect, loaded.in_effect_exists),
@@ -345,10 +419,12 @@ pub fn open_with(root: RootSource, in_effect: AltSource) {
 /// list of INIs (background).
 fn load(root: PathBuf, alt: Option<u8>, in_effect: u8) -> IniLoad {
     let scanned = AltInis::scan(&root).unwrap_or_default();
-    let alts = (0..4u8)
-        .filter_map(|a| {
-            let name = scanned.name(a);
-            (!name.is_empty()).then(|| (a, name.to_owned()))
+    let alts = (0..scanned.count())
+        .filter(|&a| !scanned.name(a).is_empty())
+        .map(|a| Alt {
+            number: a,
+            file: scanned.name(a).to_owned(),
+            name: scanned.display_name(a).to_owned(),
         })
         .collect();
     let alt = alt.unwrap_or_else(|| {
@@ -387,8 +463,8 @@ fn ini_file_row(ses: &Session) -> (String, String) {
     let name_of = |alt: u8| {
         ses.alts
             .iter()
-            .find(|(a, _)| *a == alt)
-            .map_or_else(|| ini::INI_NAME.to_owned(), |(_, n)| n.clone())
+            .find(|a| a.number == alt)
+            .map_or_else(|| ini::INI_NAME.to_owned(), |a| a.file.clone())
     };
     let edited = name_of(ses.alt);
     let (in_effect, in_effect_exists) = ses.in_effect;
@@ -448,6 +524,14 @@ fn build_main(s: &mut GuiSettings, session: &SessionRef, screen: &MainScreen) {
     };
 
     s.add_group(tr("MISTER.INI"));
+    {
+        let (name, notes) = profile_row(&session.borrow());
+        let session = session.clone();
+        let screen = screen.clone();
+        system_screen::add_action(s, tr("PROFILE IN USE"), &notes, &name, move || {
+            pick_profile(&session, &screen);
+        });
+    }
     {
         let session = session.clone();
         let screen = screen.clone();
@@ -509,6 +593,107 @@ fn build_main(s: &mut GuiSettings, session: &SessionRef, screen: &MainScreen) {
     s.add_save_func(move || save(&session, || {}));
 }
 
+/// The PROFILE IN USE row: the profile's name, and its file.
+fn profile_row(ses: &Session) -> (String, String) {
+    let used = ses.alts.iter().find(|a| a.number == ses.in_effect.0);
+    let name = used.map_or_else(|| tr("NONE").to_owned(), |a| to_upper(&a.name));
+    let notes = if ses.alts.len() > 1 {
+        used.map(|a| to_upper(&a.file)).unwrap_or_default()
+    } else {
+        tr("NO OTHER PROFILE: MISTER_NAME.INI FILES NEXT TO MISTER.INI").to_owned()
+    };
+    (name, notes)
+}
+
+/// PROFILE IN USE: saves the changes, asks, then switches.
+fn pick_profile(session: &SessionRef, screen: &MainScreen) {
+    let (choices, current) = {
+        let ses = session.borrow();
+        if ses.alts.len() < 2 {
+            return;
+        }
+        let choices: Vec<(String, String)> = ses
+            .alts
+            .iter()
+            .map(|a| {
+                (
+                    format!("{} ({})", to_upper(&a.name), a.file),
+                    a.number.to_string(),
+                )
+            })
+            .collect();
+        (choices, ses.in_effect.0)
+    };
+    let session = session.clone();
+    let screen = screen.clone();
+    system_screen::pick(
+        tr("PROFILE IN USE"),
+        choices,
+        &current.to_string(),
+        move |alt| {
+            let Ok(alt) = alt.parse::<u8>() else { return };
+            if alt == current {
+                return;
+            }
+            let refused = session.borrow().profiles.refused();
+            if let Some(why) = refused {
+                system_screen::message(why);
+                return;
+            }
+            let session = session.clone();
+            let screen = screen.clone();
+            system_screen::confirm(
+                tr(
+                    "MISTER'S MENU RESTARTS WITH THIS PROFILE, WHICH THE CORES THEN USE TOO, UNTIL \
+                     THE POWER IS TURNED OFF. IF THE PICTURE IS LOST, WAIT: THE PREVIOUS PROFILE \
+                     COMES BACK AFTER 15 SECONDS.\nCONTINUE?",
+                ),
+                tr("YES"),
+                tr("NO"),
+                move || {
+                    let ses = session.clone();
+                    let screen = screen.clone();
+                    // the changes not saved yet are the edited file's
+                    save(&session, move || {
+                        // after this event: releasing the UI closes the window
+                        window::defer(move || switch_profile(&ses, &screen, current, alt));
+                    });
+                },
+            );
+        },
+    );
+}
+
+/// Switches from the profile `from` to `to`, then asks to keep it.
+fn switch_profile(session: &SessionRef, screen: &MainScreen, from: u8, to: u8) {
+    let profiles = session.borrow().profiles.clone();
+    if let Err(e) = profiles.switch(to, false) {
+        system_screen::message_fmt(tr("THE INI PROFILE WAS NOT CHANGED:\n{}"), &e);
+        return;
+    }
+    let (kept, shown) = (session.clone(), screen.clone());
+    gui_rotation_preview::ask(
+        Subject::IniProfile,
+        move || show_profile(&kept, &shown, to),
+        move || {
+            window::defer(move || {
+                if let Err(e) = profiles.switch(from, true) {
+                    system_screen::message_fmt(tr("THE INI PROFILE WAS NOT CHANGED:\n{}"), &e);
+                }
+            });
+        },
+    );
+}
+
+/// The menu, if still open (a new screen size closes it), shows the
+/// profile now in use.
+fn show_profile(session: &SessionRef, screen: &MainScreen, alt: u8) {
+    if screen.gui().is_some() {
+        session.borrow_mut().in_effect.0 = alt;
+        switch_file(session, screen, alt);
+    }
+}
+
 /// INI FILE: saves the changes, then opens the picked file.
 fn pick_file(session: &SessionRef, screen: &MainScreen) {
     let (choices, current) = {
@@ -516,7 +701,7 @@ fn pick_file(session: &SessionRef, screen: &MainScreen) {
         let choices = ses
             .alts
             .iter()
-            .map(|(a, n)| (n.clone(), a.to_string()))
+            .map(|a| (a.file.clone(), a.number.to_string()))
             .collect();
         (choices, ses.alt.to_string())
     };
@@ -987,7 +1172,7 @@ fn conflict(session: &SessionRef, ops: Vec<Op>, then: impl FnOnce() + 'static) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::guis::gui_settings::test_util::{Env, KEY_RIGHT};
+    use crate::app::guis::gui_settings::test_util::{Env, KEY_A, KEY_RIGHT};
     use crate::app::guis::mister::system_screen::test_util::*;
 
     const INI: &str = "[MiSTer]\nvideo_mode=0         ; comment\nvsync_adjust=1\n;vrr_mode=0\n\n[SNES]\nvsync_adjust=2\n";
@@ -1008,8 +1193,70 @@ mod tests {
 
     /// Opens the menu, Main reading the INI `in_effect`.
     fn opened_in(root: RootSource, in_effect: u8) -> crate::core::gui_component::ComponentRef {
-        open_with(root, Arc::new(move || in_effect));
+        open_with(
+            root,
+            Arc::new(move || in_effect),
+            Rc::new(Profiles::default()),
+        );
         wait_for_menu("VIDEO & AUDIO")
+    }
+
+    /// The switches asked: the profile, and whether it is a way back.
+    #[derive(Default)]
+    struct Profiles {
+        switches: RefCell<Vec<(u8, bool)>>,
+        error: RefCell<Option<String>>,
+    }
+
+    impl ProfileSwitch for Profiles {
+        fn refused(&self) -> Option<&'static str> {
+            None
+        }
+        fn switch(&self, alt: u8, back: bool) -> Result<(), String> {
+            self.switches.borrow_mut().push((alt, back));
+            self.error.borrow().clone().map_or(Ok(()), Err)
+        }
+    }
+
+    #[test]
+    fn a_profile_is_switched_then_kept_or_reverted() {
+        let env = Env::new();
+        let (dir, root) = root_with(INI);
+        std::fs::write(dir.path().join("MiSTer_crt.ini"), "[MiSTer]\n").unwrap();
+        let profiles = Rc::new(Profiles::default());
+        open_with(root, Arc::new(|| 0), profiles.clone());
+        let gui = wait_for_menu("VIDEO & AUDIO");
+        assert_eq!(row(&gui, "PROFILE IN USE")[1..], ["MISTER.INI", "MAIN"]);
+        let choose = |row: &str| {
+            select(&env, &gui, "PROFILE IN USE");
+            let list = wait_for_menu("PROFILE IN USE");
+            select(&env, &list, row);
+            // the question before the switch
+            env.press(KEY_A);
+            window::flush_deferred();
+        };
+        // not kept: the previous one comes back
+        choose("CRT (MiSTer_crt.ini)");
+        assert_eq!(*profiles.switches.borrow(), [(1, false)]);
+        gui_rotation_preview::show_ready();
+        assert!(gui_rotation_preview::answer_shown(false));
+        assert_eq!(*profiles.switches.borrow(), [(1, false), (0, true)]);
+        assert_eq!(value(&gui, "PROFILE IN USE"), "MAIN");
+        // kept: the menu follows, on the profile's file
+        choose("CRT (MiSTer_crt.ini)");
+        gui_rotation_preview::show_ready();
+        assert!(gui_rotation_preview::answer_shown(true));
+        pump_until(|| value(&gui, "PROFILE IN USE") == "CRT");
+        assert_eq!(row(&gui, "INI FILE")[1..], ["MiSTer_crt.ini"]);
+        // Main did not restart: said, nothing to keep
+        *profiles.error.borrow_mut() = Some("no answer".into());
+        choose("MAIN (MiSTer.ini)");
+        assert!(top_message().is_some_and(|m| m.contains("no answer")));
+        gui_rotation_preview::show_ready();
+        assert!(!gui_rotation_preview::answer_shown(true));
+        env.press(KEY_A);
+        assert_eq!(value(&gui, "PROFILE IN USE"), "CRT");
+        back(&env);
     }
 
     /// No MiSTer.ini: Main runs on its defaults, the menu says so, shows

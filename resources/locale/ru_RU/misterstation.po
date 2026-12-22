@@ -4156,6 +4156,19 @@ msgstr[2] ""
 "УДАЛИТЬ {} ФАЙЛОВ СОПОСТАВЛЕНИЯ MISTER ДЛЯ '{}'?\n"
 "MAIN_MISTER БУДЕТ ИСПОЛЬЗОВАТЬ СОПОСТАВЛЕНИЕ ПО УМОЛЧАНИЮ."
 
+msgid "UPDATES AVAILABLE"
+msgstr "ДОСТУПНЫ ОБНОВЛЕНИЯ"
+
+msgid "ALL CORES"
+msgstr "ВСЕ ЯДРА"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "ИДЁТ ОБНОВЛЕНИЕ: ПОВТОРИТЕ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
+
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Название"
+
 msgid "Afghanistan"
 msgstr "Афганистан"
 
@@ -5150,9 +5163,6 @@ msgstr "MAIN_MISTER ИСПОЛЬЗУЕТ {} (ВЫБРАН В ЕГО МЕНЮ)"
 msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
 msgstr "MAIN_MISTER ИСПОЛЬЗУЕТ ЗНАЧЕНИЯ ПО УМОЛЧАНИЮ (ЕГО INI-ФАЙЛ УДАЛЁН)"
 
-msgid "ALL CORES"
-msgstr "ВСЕ ЯДРА"
-
 msgid "MISTER.INI"
 msgstr "MISTER.INI"
 
@@ -5463,9 +5473,6 @@ msgid ""
 msgstr ""
 "НЕ УДАЛОСЬ ВОССТАНОВИТЬ ПРЕДЫДУЩИЕ НАСТРОЙКИ СЕТИ:\n"
 "{}"
-
-msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
-msgstr "ИДЁТ ОБНОВЛЕНИЕ: ПОВТОРИТЕ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
 
 msgid ""
 "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
@@ -6012,9 +6019,6 @@ msgstr "ПРОВЕРКА ОБНОВЛЕНИЙ..."
 
 msgid "UPDATING LINUX..."
 msgstr "ОБНОВЛЕНИЕ LINUX..."
-
-msgid "UPDATES AVAILABLE"
-msgstr "ДОСТУПНЫ ОБНОВЛЕНИЯ"
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "НЕ УДАЛОСЬ ПРОВЕРИТЬ НЕКОТОРЫЕ БАЗЫ ДАННЫХ"

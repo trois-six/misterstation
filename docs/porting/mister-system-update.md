@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -161,6 +161,12 @@ entry point the GUIs need.
   `Reboot`, `Recommended` (then `/tmp/MiSTer_downloader_needs_reboot` is
   written, as Downloader does) or `None`. `linux` offers the Linux release
   (installing it is a separate, confirmed step).
+* `run_core_list(...)` (`Job::CoreList`): reads the databases for CORE
+  UPDATES, installs nothing; `core_news(&Setup, fresh)` is what the screen
+  shows, `core_news::mark_seen` makes a list the next reference.
+  `run_update` records the cores it installed
+  (`core_news::record_installed`). See
+  [Core updates](degauss-system-features.md#core-updates).
 * `reboot_via_init()`: `sync()`, `kill(1, SIGTERM)`; BusyBox init runs
   `rcK` and unmounts before rebooting (study, "Power").
 * `reboot_pending()`: true from the moment `MiSTer`, `menu.rbf` (any

@@ -1944,6 +1944,10 @@ msgstr "נא להמתין..."
 msgid "SEARCHING..."
 msgstr "מחפש..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "שם"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "טמפרטורה"

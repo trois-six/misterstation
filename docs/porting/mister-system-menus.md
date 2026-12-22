@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, MiSTer scripts, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, scripts, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -490,6 +490,10 @@ warning by itself.
   * another file than the one Main reads: "MAIN_MISTER USES
     MISTER_CRT.INI (CHOSEN IN ITS MENU)", or "MAIN_MISTER USES ITS
     DEFAULTS (ITS INI FILE IS GONE)" when Main's choice was deleted.
+* PROFILE IN USE: the INI Main reads; choosing another one selects it as
+  Main's OSD does (`altcfg()`), restarts Main's menu, and comes back to
+  the previous one after 15 seconds without KEEP. No file is changed. See
+  [INI profiles](degauss-system-features.md#ini-profiles).
 * Problems in the file: ERRORS IN THE FILE lists the values Main cannot
   read (`Parsed::value_errors`, in Main's `cfg_check_errors` form). The
   options Main does not know (`Parsed::unknown_options`, every one, once;
@@ -620,6 +624,10 @@ warning by itself.
   Update_All's list, or the user's own); not selectable while a job runs.
   Catalog, editing rules and cost: the
   [updater notes](mister-system-update.md) ("Optional databases").
+* CORE UPDATES (`core_updates.rs`): the cores the updates installed, and
+  what the databases list compared with the last list seen; the network
+  only on its REFRESH. See
+  [Core updates](degauss-system-features.md#core-updates).
 * A check or an update is an `UpdateTask` (its own thread for the job's
   duration) with Batocera's progress card; it keeps running when the
   menus close, and reopening the screen shows it (CHECKING... or

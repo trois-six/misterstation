@@ -1735,6 +1735,10 @@ msgstr "ARHOSWCH OS GWELWCH YN DDA..."
 msgid "SEARCHING..."
 msgstr "Yn chwilio..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Enw"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Tymheredd"

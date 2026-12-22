@@ -3429,6 +3429,10 @@ msgstr "KÉRLEK VÁRJ..."
 msgid "SEARCHING..."
 msgstr "Keresés..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Név"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Hőfok"
