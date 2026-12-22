@@ -1985,6 +1985,19 @@ msgstr "حفظ"
 msgid "delete"
 msgstr "حذف"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "جارِ التنزيل..."
+
+msgid "SERVER"
+msgstr "الخادم"
+
+msgid "USERNAME"
+msgstr "اسم المستخدم"
+
+msgid "PASSWORD"
+msgstr "كلمة المرور"
+
 msgid "FAILED"
 msgstr "فشل"
 
@@ -2130,12 +2143,6 @@ msgstr "عرض التفاصيل"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "خصائص إنجازات ريترو"
-
-msgid "USERNAME"
-msgstr "اسم المستخدم"
-
-msgid "PASSWORD"
-msgstr "كلمة المرور"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "صوت فتح إنجاز من إنجازات الريترو"
@@ -3018,9 +3025,6 @@ msgstr "يلزم إعادة التشغيل لإكمال العملية"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "الخادم"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "(الحقيقي dmd لـ) dmd خادم"
 
@@ -3508,10 +3512,6 @@ msgstr "دولة الواي فاي"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "جارِ البحث عن شبكة WIFI..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "جارِ التنزيل..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "تحميل آخر مِلف حفظ حين تشغيل اللعبة وحفظ حالة اللعبة حين الخروج."

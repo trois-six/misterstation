@@ -1329,6 +1329,16 @@ msgstr "ЗБЕРЕГТИ"
 msgid "delete"
 msgstr "ВИДАЛИТИ"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Завантаження..."
+
+msgid "USERNAME"
+msgstr "ІМ'Я КОРИСТУВАЧА"
+
+msgid "PASSWORD"
+msgstr "ПАРОЛЬ"
+
 msgid "FAILED"
 msgstr "ПОМИЛКА"
 
@@ -1408,12 +1418,6 @@ msgstr "ПЕРЕГЛЯНУТИ ДЕТАЛІ"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "НАЛАШТУВАННЯ РЕСТРОДОСЯГНЕНЬ"
-
-msgid "USERNAME"
-msgstr "ІМ'Я КОРИСТУВАЧА"
-
-msgid "PASSWORD"
-msgstr "ПАРОЛЬ"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "ЗВУК РОЗБЛОКУВАННЯ РЕТРОДОСЯГНЕНЬ"
@@ -2107,10 +2111,6 @@ msgstr "УВІМКНУТИ WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ПОШУК МЕРЕЖІ WIFI..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Завантаження..."
 
 msgid "GAME OPTIONS"
 msgstr "ОПЦІЇ ГРИ"

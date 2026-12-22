@@ -5405,3 +5405,187 @@ msgid "{} STARTS IN {} SECOND."
 msgid_plural "{} STARTS IN {} SECONDS."
 msgstr[0] "{} DÉMARRE DANS {} SECONDE."
 msgstr[1] "{} DÉMARRE DANS {} SECONDES."
+
+# machine translation, to review
+msgid "THE DATE AND TIME MUST BE SET FIRST"
+msgstr "IL FAUT D'ABORD RÉGLER LA DATE ET L'HEURE"
+
+# machine translation, to review
+msgid "THE SERVER'S CERTIFICATE IS NOT TRUSTED"
+msgstr "LE CERTIFICAT DU SERVEUR N'EST PAS FIABLE"
+
+# machine translation, to review
+msgid "THE ACCOUNT WAS REFUSED, OR THE CODE EXPIRED"
+msgstr "LE COMPTE A ÉTÉ REFUSÉ OU LE CODE A EXPIRÉ"
+
+# machine translation, to review
+msgid "LINK THE ACCOUNT FIRST"
+msgstr "ASSOCIEZ D'ABORD LE COMPTE"
+
+# machine translation, to review
+msgid "NOTHING TO PLAY"
+msgstr "RIEN À LIRE"
+
+# machine translation, to review
+msgid "THE SERVICE DID NOT ANSWER"
+msgstr "LE SERVICE N'A PAS RÉPONDU"
+
+# machine translation, to review
+msgid "UNEXPECTED ANSWER FROM THE SERVICE"
+msgstr "RÉPONSE INATTENDUE DU SERVICE"
+
+# machine translation, to review
+msgid "MUSIC PLAYER"
+msgstr "LECTEUR DE MUSIQUE"
+
+# machine translation, to review
+msgid "STREAM IN GAMES"
+msgstr "MUSIQUE PENDANT LES JEUX"
+
+# machine translation, to review
+msgid "MUSIC VOLUME IN GAMES"
+msgstr "VOLUME DE LA MUSIQUE PENDANT LES JEUX"
+
+# machine translation, to review
+msgid "MUSIC SOURCE"
+msgstr "SOURCE DE LA MUSIQUE"
+
+# machine translation, to review
+msgid "LOCAL FILES"
+msgstr "FICHIERS LOCAUX"
+
+# machine translation, to review
+msgid "Local files"
+msgstr "Fichiers locaux"
+
+# machine translation, to review
+msgid "ACCOUNT"
+msgstr "COMPTE"
+
+# machine translation, to review
+msgid "LINKED AS"
+msgstr "ASSOCIÉ À"
+
+# machine translation, to review
+msgid "UNLINK ACCOUNT"
+msgstr "DISSOCIER LE COMPTE"
+
+# machine translation, to review
+msgid "LINK ACCOUNT"
+msgstr "ASSOCIER UN COMPTE"
+
+# machine translation, to review
+msgid "PLAYBACK"
+msgstr "LECTURE"
+
+# machine translation, to review
+msgid "SELECTED"
+msgstr "SÉLECTIONNÉE"
+
+# machine translation, to review
+msgid "PLAYLIST"
+msgstr "LISTE DE LECTURE"
+
+# machine translation, to review
+msgid "YOUR OWN STATIONS"
+msgstr "VOS PROPRES STATIONS"
+
+# machine translation, to review
+msgid "ACCEPT ANY CERTIFICATE"
+msgstr "ACCEPTER TOUS LES CERTIFICATS"
+
+# machine translation, to review
+msgid "UNLINK THIS ACCOUNT?"
+msgstr "DISSOCIER CE COMPTE ?"
+
+# machine translation, to review
+msgid "LINK {} ACCOUNT"
+msgstr "ASSOCIER UN COMPTE {}"
+
+# machine translation, to review
+msgid "ACCOUNT LINKED"
+msgstr "COMPTE ASSOCIÉ"
+
+# machine translation, to review
+msgid "ENTER THE SERVER'S ADDRESS"
+msgstr "SAISIR L'ADRESSE DU SERVEUR"
+
+# machine translation, to review
+msgid "SIGN IN WITH A PASSWORD"
+msgstr "SE CONNECTER AVEC UN MOT DE PASSE"
+
+# machine translation, to review
+msgid "STARTING THE SERVICE..."
+msgstr "DÉMARRAGE DU SERVICE..."
+
+# machine translation, to review
+msgid "OPEN THIS ADDRESS"
+msgstr "OUVREZ CETTE ADRESSE"
+
+# machine translation, to review
+msgid "AND ENTER THE CODE"
+msgstr "ET SAISISSEZ LE CODE"
+
+# machine translation, to review
+msgid "WAITING FOR APPROVAL..."
+msgstr "EN ATTENTE D'APPROBATION..."
+
+# machine translation, to review
+msgid "TRY AGAIN"
+msgstr "RÉESSAYER"
+
+# machine translation, to review
+msgid "PAUSED"
+msgstr "EN PAUSE"
+
+# machine translation, to review
+msgid "NOTHING IS PLAYING"
+msgstr "AUCUNE LECTURE EN COURS"
+
+# machine translation, to review
+msgid "PLAY"
+msgstr "LIRE"
+
+# machine translation, to review
+msgid "NEXT TRACK"
+msgstr "MORCEAU SUIVANT"
+
+# machine translation, to review
+msgid "PREVIOUS TRACK"
+msgstr "MORCEAU PRÉCÉDENT"
+
+# machine translation, to review
+msgid "{} IS NOT ANSWERING"
+msgstr "{} NE RÉPOND PAS"
+
+# machine translation, to review
+msgid "{} NEEDS THE DATE AND TIME TO BE SET"
+msgstr "{} A BESOIN QUE LA DATE ET L'HEURE SOIENT RÉGLÉES"
+
+# machine translation, to review
+msgid "{}: THE SERVER'S CERTIFICATE IS NOT TRUSTED"
+msgstr "{} : LE CERTIFICAT DU SERVEUR N'EST PAS FIABLE"
+
+# machine translation, to review
+msgid "{}: LINK THE ACCOUNT AGAIN"
+msgstr "{} : ASSOCIEZ DE NOUVEAU LE COMPTE"
+
+# machine translation, to review
+msgid "{} : NOTHING TO PLAY IN THIS PLAYLIST"
+msgstr "{} : RIEN À LIRE DANS CETTE LISTE DE LECTURE"
+
+# machine translation, to review
+msgid "NO JELLYFIN SERVER FOUND ON THE NETWORK"
+msgstr "AUCUN SERVEUR JELLYFIN TROUVÉ SUR LE RÉSEAU"
+
+# machine translation, to review
+msgid "THE SERVER DID NOT ANSWER"
+msgstr "LE SERVEUR N'A PAS RÉPONDU"
+
+# machine translation, to review
+msgid "WRONG USER NAME OR PASSWORD"
+msgstr "NOM D'UTILISATEUR OU MOT DE PASSE INCORRECT"
+
+# machine translation, to review
+msgid "QUICK CONNECT IS OFF ON THIS SERVER"
+msgstr "LA CONNEXION RAPIDE EST DÉSACTIVÉE SUR CE SERVEUR"

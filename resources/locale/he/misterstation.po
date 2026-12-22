@@ -1223,6 +1223,16 @@ msgstr "שמירה"
 msgid "delete"
 msgstr "מחיקה"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "טוען..."
+
+msgid "USERNAME"
+msgstr "שם משתמש"
+
+msgid "PASSWORD"
+msgstr "סיסמה"
+
 msgid "FAILED"
 msgstr "נכשל"
 
@@ -1297,12 +1307,6 @@ msgstr "דירוג"
 #. Batocera 43.1: VIEW DETAILS
 msgid "view details"
 msgstr "צפייה בפרטים"
-
-msgid "USERNAME"
-msgstr "שם משתמש"
-
-msgid "PASSWORD"
-msgstr "סיסמה"
 
 msgid "none"
 msgstr "ללא"
@@ -1968,10 +1972,6 @@ msgstr "הפוך WI-FI לזמין"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "סורק רשתות אלחוטיות..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "טוען..."
 
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"

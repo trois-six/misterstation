@@ -2285,6 +2285,19 @@ msgstr "削除"
 msgid "FAVORITES FOLDER"
 msgstr "お気に入りフォルダー"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "読み込み中…"
+
+msgid "SERVER"
+msgstr "サーバー"
+
+msgid "USERNAME"
+msgstr "ユーザー名"
+
+msgid "PASSWORD"
+msgstr "パスワード"
+
 msgid "FAILED"
 msgstr "失敗"
 
@@ -2454,12 +2467,6 @@ msgstr "詳細を表示"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "RETROACHIEVEMENT 設定"
-
-msgid "USERNAME"
-msgstr "ユーザー名"
-
-msgid "PASSWORD"
-msgstr "パスワード"
 
 msgid "WEB API KEY"
 msgstr "WEB API キー"
@@ -3444,9 +3451,6 @@ msgstr "操作を完了するには再起動が必要です"
 
 msgid "DMD"
 msgstr "ドットマトリクス表示(DMD)"
-
-msgid "SERVER"
-msgstr "サーバー"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDサーバー (実際の dmd)"
@@ -5484,10 +5488,6 @@ msgid ""
 "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
 msgstr ""
 "RETROACHIEVEMENTS: アップデートでコアがインストールされたら、RETROACHIEVEMENT 設定でアカウントを入力してください。/MEDIA/FAT/RETROACHIEVEMENTS.CFGに書き込まれます。"
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "読み込み中…"
 
 msgid "{} ADDED: START UPDATE TO INSTALL IT"
 msgstr "{}を追加しました：「更新 開始」でインストールします"

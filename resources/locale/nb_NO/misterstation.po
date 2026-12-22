@@ -1754,6 +1754,19 @@ msgstr "LAGRE"
 msgid "delete"
 msgstr "SLETT"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Laster..."
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "USERNAME"
+msgstr "BRUKERNAVN"
+
+msgid "PASSWORD"
+msgstr "PASSORD"
+
 msgid "FAILED"
 msgstr "FEILET"
 
@@ -1878,12 +1891,6 @@ msgstr "VISNINGSDETALJER"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "RETROACHIEVEMENT INNSTILLINGER"
-
-msgid "USERNAME"
-msgstr "BRUKERNAVN"
-
-msgid "PASSWORD"
-msgstr "PASSORD"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "RETROACHIEVEMENT LÅS-OPP-LYD"
@@ -2629,9 +2636,6 @@ msgstr "EN OMSTART KREVES FOR Å FULLFØRE OPERASJONEN"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "SERVER"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (for ordentlig dmd)"
 
@@ -3077,10 +3081,6 @@ msgstr "AKTIVER WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SØKER WI-FI-NETTVERK..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Laster..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

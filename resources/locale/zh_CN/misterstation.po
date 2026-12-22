@@ -2285,6 +2285,19 @@ msgstr "删除"
 msgid "FAVORITES FOLDER"
 msgstr "收藏夹文件夹"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "载入中..."
+
+msgid "SERVER"
+msgstr "服务器"
+
+msgid "USERNAME"
+msgstr "用户名"
+
+msgid "PASSWORD"
+msgstr "密码"
+
 msgid "FAILED"
 msgstr "失败"
 
@@ -2454,12 +2467,6 @@ msgstr "查看详细信息"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "RetroAchievement设置"
-
-msgid "USERNAME"
-msgstr "用户名"
-
-msgid "PASSWORD"
-msgstr "密码"
 
 msgid "WEB API KEY"
 msgstr "WEB API 密钥"
@@ -3442,9 +3449,6 @@ msgstr "一个操作需要重启系统以完成设置"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "服务器"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMD服务器(用于真正的DMD)"
@@ -5471,10 +5475,6 @@ msgid ""
 "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
 msgstr ""
 "RETROACHIEVEMENTS：更新安装核心后，请在 RetroAchievement设置中输入你的帐户；它会写入 /MEDIA/FAT/RETROACHIEVEMENTS.CFG。"
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "载入中..."
 
 msgid "{} ADDED: START UPDATE TO INSTALL IT"
 msgstr "已添加 {}：请“开始更新”以安装"

@@ -1755,6 +1755,19 @@ msgstr "LƯU"
 msgid "delete"
 msgstr "XOÁ"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Đang nạp dữ liệu..."
+
+msgid "SERVER"
+msgstr "MÁY CHỦ"
+
+msgid "USERNAME"
+msgstr "TÊN NGƯỜI DÙNG"
+
+msgid "PASSWORD"
+msgstr "MẬT KHẨU"
+
 msgid "FAILED"
 msgstr "LỖI"
 
@@ -1879,12 +1892,6 @@ msgstr "XEM CHI TIẾT"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "CÀI ĐẶT RETROACHIEVEMENT"
-
-msgid "USERNAME"
-msgstr "TÊN NGƯỜI DÙNG"
-
-msgid "PASSWORD"
-msgstr "MẬT KHẨU"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "MỞ KHÓA ÂM THANH RETROACHIEVEMENT"
@@ -2630,9 +2637,6 @@ msgstr "CẦN KHỞI ĐỘNG LẠI ĐỂ HOÀN THÀNH THAO TÁC"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "MÁY CHỦ"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "MÁY CHỦ DMD (cho dmd thực)"
 
@@ -3080,10 +3084,6 @@ msgstr "BẬT WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "TÌM KIẾM MẠNG WI-FI..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Đang nạp dữ liệu..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

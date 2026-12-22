@@ -1976,6 +1976,19 @@ msgstr "SIMPAN"
 msgid "delete"
 msgstr "HAPUS"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Memuat..."
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "USERNAME"
+msgstr "NAMA PENGGUNA"
+
+msgid "PASSWORD"
+msgstr "KATA SANDI"
+
 msgid "FAILED"
 msgstr "GAGAL"
 
@@ -2122,12 +2135,6 @@ msgstr "LIHAT RINCIAN"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "PENGATURAN RETROACHIEVEMENTS"
-
-msgid "USERNAME"
-msgstr "NAMA PENGGUNA"
-
-msgid "PASSWORD"
-msgstr "KATA SANDI"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "MEMBUKA PERINGKAT SUARA RETRO"
@@ -3014,9 +3021,6 @@ msgstr "REBOOT DIPERLUKAN UNTUK MENYELESAIKAN OPERASI"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "SERVER"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (untuk dmd asli)"
 
@@ -3507,10 +3511,6 @@ msgstr "NEGARA WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "MENCARI JARINGAN WI-FI..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Memuat..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Muat status terbaru di awal game dan simpan status di akhir game."

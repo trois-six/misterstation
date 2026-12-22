@@ -1160,6 +1160,16 @@ msgstr "ARBED"
 msgid "delete"
 msgstr "DILEU"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Llwytho..."
+
+msgid "USERNAME"
+msgstr "ENW DEFNYDDIWR"
+
+msgid "PASSWORD"
+msgstr "CYFINAIR"
+
 msgid "FAILED"
 msgstr "METHU"
 
@@ -1225,12 +1235,6 @@ msgstr "Rheng"
 #. Batocera 43.1: VIEW DETAILS
 msgid "view details"
 msgstr "GWELD MANYLION"
-
-msgid "USERNAME"
-msgstr "ENW DEFNYDDIWR"
-
-msgid "PASSWORD"
-msgstr "CYFINAIR"
 
 msgid "none"
 msgstr "dim"
@@ -1764,10 +1768,6 @@ msgstr "GALLUOGI WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "CHWILIO RHWYDWEITHIAU WIFI..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Llwytho..."
 
 msgid "SLOT"
 msgstr "SLOT"

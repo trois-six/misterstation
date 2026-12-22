@@ -1950,6 +1950,19 @@ msgstr "MENTÉS"
 msgid "delete"
 msgstr "TÖRLÉS"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Betöltés..."
+
+msgid "SERVER"
+msgstr "SZERVER"
+
+msgid "USERNAME"
+msgstr "FELHASZNÁLÓNÉV"
+
+msgid "PASSWORD"
+msgstr "JELSZÓ"
+
 msgid "FAILED"
 msgstr "SIKERTELEN"
 
@@ -2095,12 +2108,6 @@ msgstr "RÉSZLETEK MEGJELENÍTÉSE"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "RETROACHIEVEMENT BEÁLLÍTÁSOK"
-
-msgid "USERNAME"
-msgstr "FELHASZNÁLÓNÉV"
-
-msgid "PASSWORD"
-msgstr "JELSZÓ"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "RETROACHIEVEMENT FELOLDÁS HANG"
@@ -2982,9 +2989,6 @@ msgstr "A VÉGLEGESÍTÉSHÉZ ÚJRAINDÍTÁS SZÜKSÉGES"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "SZERVER"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (valódi dmd-hez)"
 
@@ -3461,10 +3465,6 @@ msgstr "WI-FI ORSZÁG"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WIFI HÁLÓZAT KERESÉSE..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Betöltés..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

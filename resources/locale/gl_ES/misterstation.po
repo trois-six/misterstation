@@ -1976,6 +1976,19 @@ msgstr "GARDAR"
 msgid "delete"
 msgstr "BORRAR"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Cargando..."
+
+msgid "SERVER"
+msgstr "SERVIDOR"
+
+msgid "USERNAME"
+msgstr "NOME DE USUARIO"
+
+msgid "PASSWORD"
+msgstr "CONTRASINAL"
+
 msgid "FAILED"
 msgstr "FALLOU"
 
@@ -2122,12 +2135,6 @@ msgstr "VER DETALLES"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "AXUSTES DE RETROLOGROS"
-
-msgid "USERNAME"
-msgstr "NOME DE USUARIO"
-
-msgid "PASSWORD"
-msgstr "CONTRASINAL"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "SON DE DESBLOQUEO DE RETROACHIEVEMENT"
@@ -3018,9 +3025,6 @@ msgstr "REQUÍRESE REINICIAR PARA COMPLETAR A OPERACIÓN"
 msgid "DMD"
 msgstr "DMD (Pantalla de Matriz de Puntos)"
 
-msgid "SERVER"
-msgstr "SERVIDOR"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (para dmd real)"
 
@@ -3513,10 +3517,6 @@ msgstr "PAÍS DA WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "BUSCANDO REDES WIFI..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Cargando..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

@@ -1756,6 +1756,19 @@ msgstr "ULOŽIT"
 msgid "delete"
 msgstr "ODSTRANIT"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Načítání..."
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "USERNAME"
+msgstr "UŽIVATELSKÉ JMÉNO"
+
+msgid "PASSWORD"
+msgstr "HESLO"
+
 msgid "FAILED"
 msgstr "NEÚSPĚŠNÉ"
 
@@ -1886,12 +1899,6 @@ msgstr "ZOBRAZIT PODROBNOSTI"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "NASTAVENÍ RETROÚSPĚCHU"
-
-msgid "USERNAME"
-msgstr "UŽIVATELSKÉ JMÉNO"
-
-msgid "PASSWORD"
-msgstr "HESLO"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "ODEMKNOUT ZVUK RETROÚSPĚCHU"
@@ -2644,9 +2651,6 @@ msgstr "K DOKONČENÍ OPERACE JE NUTNÝ RESTART"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "SERVER"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (pro reálné dmd)"
 
@@ -3095,10 +3099,6 @@ msgstr "POVOLIT WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Načítání..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
