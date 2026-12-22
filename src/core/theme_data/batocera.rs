@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::binding::{self, Binding};
-use super::element_map::{self, AUTO_EXTRA_TYPES, SUPPORTED_ITEM_TEMPLATE};
+use super::element_map::{self, AUTO_EXTRA_TYPES};
 use super::environment::{self, ThemeEnvironment};
 use super::expr::{self, Scope, Value};
 use super::model::{ExtraMode, PropName, Subset, ThemeExt, ViewInfo};
@@ -46,7 +46,7 @@ pub(super) fn accepts_child(type_name: &str, child: &str) -> bool {
     }
     child == "storyboard"
         || child == "shader"
-        || (child == "itemTemplate" && SUPPORTED_ITEM_TEMPLATE.contains(&type_name))
+        || element_map::find_template(type_name, child).is_some()
         || element_map::find_property_from_base_class(type_name, child).is_some()
         || element_map::find_element_type(child).is_some()
 }
@@ -1293,18 +1293,18 @@ impl ThemeData {
                 continue;
             }
 
-            if name == "itemTemplate" && SUPPORTED_ITEM_TEMPLATE.contains(&root_name) {
+            if let Some(template) = element_map::find_template(root_name, name) {
                 if self.too_deep(node) {
                     continue;
                 }
                 let mut item = ThemeElement::default();
                 item.set_extra_mode(ExtraMode::Template);
                 if let Some((_, control)) = element_map::find_element_type("control") {
-                    self.parse_child_element(node, "itemTemplate", control, &mut item, view);
+                    self.parse_child_element(node, template, control, &mut item, view);
                 }
                 super::model::push_exact(
                     &mut element.ext_mut().children,
-                    ("itemTemplate".to_owned(), item),
+                    (template.to_owned(), item),
                 );
                 continue;
             }
