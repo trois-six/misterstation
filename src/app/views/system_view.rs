@@ -34,7 +34,10 @@
 //!   differ; `extra="static"` extras don't move), the carousel moves with
 //!   Batocera's curve and speed, `staticBackground*` images and videos are
 //!   drawn behind the carousel for every system, and `{random:...}` image
-//!   extras show random game media of their system.
+//!   extras show random game media of their system;
+//! * a `batocera` theme's `system` view shows the systems in a text list or
+//!   an image grid instead of the carousel when it has a `textlist` or an
+//!   `imagegrid` element (see `control`).
 //!
 //! # Assets loaded visible first
 //!
@@ -97,6 +100,7 @@ use crate::core::utils::file_system_util;
 use crate::core::utils::string_util;
 use crate::core::{input_manager, power_saver, scripting, settings, text_to_speech, window};
 
+mod control;
 mod mouse;
 
 /// The transparent pixels around a logo drawn into its sprite source.
@@ -277,7 +281,9 @@ pub enum CarouselType {
 
 /// `struct SystemViewData`.
 pub struct SystemViewData {
-    pub logo: ComponentRef,
+    /// The carousel's logo (`None` when a text list or a grid shows the
+    /// systems, see `control`).
+    pub logo: Option<ComponentRef>,
     pub background_extras: Vec<ComponentRef>,
     /// Batocera themes (V12): the extras bound to the system, re-bound
     /// when it is selected (empty otherwise: nothing to do).
@@ -407,6 +413,8 @@ pub struct SystemView {
     list: IList<SystemViewData, SystemDataRef>,
 
     carousel: SystemViewCarousel,
+    /// The text list or the grid shown instead of the carousel.
+    control: Option<Box<control::SystemControl>>,
     system_info: Rc<RefCell<TextComponent>>,
     scroll_sound: String,
 
@@ -483,6 +491,7 @@ impl SystemView {
             base: GuiComponentBase::new(),
             list: IList::new(&LIST_SCROLL_STYLE_SLOW, ListLoopType::AlwaysLoop),
             carousel: SystemViewCarousel::default(),
+            control: None,
             system_info: gui_component::make(TextComponent::with_text(
                 tr("SYSTEM INFO"),
                 Font::get(font_size_small() as i32, Font::get_default_path()),
@@ -538,134 +547,7 @@ impl SystemView {
             }
 
             if it.is_visible() {
-                let mut logo: Option<ComponentRef> = None;
-
-                // Degauss: the user's picture of the system (`logos`
-                // folder), with or without a logo in the theme
-                let user_logo = crate::app::user_logos::find(it.get_name());
-
-                // make logo
-                if let Some(user_logo) = &user_logo {
-                    let mut l = ImageComponent::new_ex(false, false);
-                    // (loaded when drawn or in the background)
-                    l.set_deferred();
-                    l.set_max_size_v(self.carousel.logo_size * self.carousel.logo_scale);
-                    l.set_is_linear(true);
-                    if theme.get_element("system", "logo", "image").is_some() {
-                        // the theme's logo properties (color, Batocera's)
-                        l.apply_theme(
-                            &theme,
-                            "system",
-                            "logo",
-                            theme_flags::PATH | theme_flags::COLOR,
-                        );
-                    }
-                    l.set_image(user_logo, false);
-                    l.set_rotate_by_target_size(true);
-                    logo = Some(gui_component::make(l));
-                } else if let Some(logo_elem) = theme.get_element("system", "logo", "image") {
-                    // ES bug fixed: ES reads `path` unchecked (an exception,
-                    // so a crash, when the element has none: Batocera's
-                    // dialect leaves it out when the file is missing); no
-                    // path is no logo, so the default or the name's text
-                    let path = if logo_elem.has("path") {
-                        logo_elem.get_string("path")
-                    } else {
-                        ""
-                    };
-                    let default_path = if logo_elem.has("default") {
-                        logo_elem.get_string("default")
-                    } else {
-                        ""
-                    };
-                    if (!path.is_empty() && resource_manager::file_exists(path))
-                        || (!default_path.is_empty() && resource_manager::file_exists(default_path))
-                    {
-                        let mut l = ImageComponent::new_ex(false, false);
-                        // (loaded when drawn or in the background)
-                        l.set_deferred();
-                        l.set_max_size_v(self.carousel.logo_size * self.carousel.logo_scale);
-                        // Batocera's carousel logos are linear textures
-                        // (`CarouselComponent::ensureLogo`); only its
-                        // rendering filters them
-                        l.set_is_linear(true);
-                        l.apply_theme(
-                            &theme,
-                            "system",
-                            "logo",
-                            theme_flags::PATH | theme_flags::COLOR,
-                        );
-                        l.set_rotate_by_target_size(true);
-                        logo = Some(gui_component::make(l));
-                    }
-                }
-                let logo = match logo {
-                    Some(logo) => logo,
-                    None => {
-                        // no logo in theme; use text (Batocera: with a
-                        // `batocera` theme on a small output, the medium
-                        // font)
-                        let font_size =
-                            if theme.is_batocera() && theme_data::environment().small_screen {
-                                font_size_medium()
-                            } else {
-                                font_size_large()
-                            };
-                        let mut text = TextComponent::with_text(
-                            it.get_name(),
-                            Font::get(font_size as i32, Font::get_default_path()),
-                            0x000000FF,
-                            Alignment::Center,
-                        );
-                        text.set_size_v(self.carousel.logo_size * self.carousel.logo_scale);
-                        text.apply_theme(
-                            &it.get_theme(),
-                            "system",
-                            "logoText",
-                            theme_flags::FONT_PATH
-                                | theme_flags::FONT_SIZE
-                                | theme_flags::COLOR
-                                | theme_flags::FORCE_UPPERCASE
-                                | theme_flags::LINE_SPACING
-                                | theme_flags::TEXT,
-                        );
-
-                        if self.carousel.r#type == CarouselType::Vertical
-                            || self.carousel.r#type == CarouselType::VerticalWheel
-                        {
-                            text.set_horizontal_alignment(self.carousel.logo_alignment);
-                            text.set_vertical_alignment(Alignment::Center);
-                        } else {
-                            text.set_horizontal_alignment(Alignment::Center);
-                            text.set_vertical_alignment(self.carousel.logo_alignment);
-                        }
-                        gui_component::make(text)
-                    }
-                };
-
-                {
-                    let mut l = logo.borrow_mut();
-                    if self.carousel.r#type == CarouselType::Vertical
-                        || self.carousel.r#type == CarouselType::VerticalWheel
-                    {
-                        if self.carousel.logo_alignment == Alignment::Left {
-                            l.set_origin(0.0, 0.5);
-                        } else if self.carousel.logo_alignment == Alignment::Right {
-                            l.set_origin(1.0, 0.5);
-                        } else {
-                            l.set_origin(0.5, 0.5);
-                        }
-                    } else if self.carousel.logo_alignment == Alignment::Top {
-                        l.set_origin(0.5, 0.0);
-                    } else if self.carousel.logo_alignment == Alignment::Bottom {
-                        l.set_origin(0.5, 1.0);
-                    } else {
-                        l.set_origin(0.5, 0.5);
-                    }
-
-                    let denormalized = self.carousel.logo_size * l.get_origin();
-                    l.set_position(denormalized.x, denormalized.y, 0.0);
-                }
+                let logo = self.control.is_none().then(|| self.make_logo(&it, &theme));
 
                 // make background extras (ES's view: their images loaded
                 // when drawn or in the background; Batocera's lays them out
@@ -706,7 +588,8 @@ impl SystemView {
                 } else {
                     BoundComponents::default()
                 };
-                let deferred = std::iter::once(&logo)
+                let deferred = logo
+                    .iter()
                     .chain(&background_extras)
                     .filter(|c| {
                         c.borrow()
@@ -732,6 +615,11 @@ impl SystemView {
                 IListComponent::add(self, e);
             }
         }
+        if let Some(control) = &self.control {
+            for e in &self.list.entries {
+                control.add(&e.object);
+            }
+        }
         if self.list.entries.is_empty() {
             // Something is wrong, there is not a single system to show, check if UI mode is not full
             if !ui_mode_controller::is_ui_mode_full() {
@@ -741,6 +629,138 @@ impl SystemView {
                 ))));
             }
         }
+    }
+
+    /// The carousel's logo of the system `it`, themed by `theme`.
+    fn make_logo(&self, it: &SystemDataRef, theme: &Rc<ThemeData>) -> ComponentRef {
+        let mut logo: Option<ComponentRef> = None;
+
+        // Degauss: the user's picture of the system (`logos`
+        // folder), with or without a logo in the theme
+        let user_logo = crate::app::user_logos::find(it.get_name());
+
+        // make logo
+        if let Some(user_logo) = &user_logo {
+            let mut l = ImageComponent::new_ex(false, false);
+            // (loaded when drawn or in the background)
+            l.set_deferred();
+            l.set_max_size_v(self.carousel.logo_size * self.carousel.logo_scale);
+            l.set_is_linear(true);
+            if theme.get_element("system", "logo", "image").is_some() {
+                // the theme's logo properties (color, Batocera's)
+                l.apply_theme(
+                    theme,
+                    "system",
+                    "logo",
+                    theme_flags::PATH | theme_flags::COLOR,
+                );
+            }
+            l.set_image(user_logo, false);
+            l.set_rotate_by_target_size(true);
+            logo = Some(gui_component::make(l));
+        } else if let Some(logo_elem) = theme.get_element("system", "logo", "image") {
+            // ES bug fixed: ES reads `path` unchecked (an exception,
+            // so a crash, when the element has none: Batocera's
+            // dialect leaves it out when the file is missing); no
+            // path is no logo, so the default or the name's text
+            let path = if logo_elem.has("path") {
+                logo_elem.get_string("path")
+            } else {
+                ""
+            };
+            let default_path = if logo_elem.has("default") {
+                logo_elem.get_string("default")
+            } else {
+                ""
+            };
+            if (!path.is_empty() && resource_manager::file_exists(path))
+                || (!default_path.is_empty() && resource_manager::file_exists(default_path))
+            {
+                let mut l = ImageComponent::new_ex(false, false);
+                // (loaded when drawn or in the background)
+                l.set_deferred();
+                l.set_max_size_v(self.carousel.logo_size * self.carousel.logo_scale);
+                // Batocera's carousel logos are linear textures
+                // (`CarouselComponent::ensureLogo`); only its
+                // rendering filters them
+                l.set_is_linear(true);
+                l.apply_theme(
+                    theme,
+                    "system",
+                    "logo",
+                    theme_flags::PATH | theme_flags::COLOR,
+                );
+                l.set_rotate_by_target_size(true);
+                logo = Some(gui_component::make(l));
+            }
+        }
+        let logo = match logo {
+            Some(logo) => logo,
+            None => {
+                // no logo in theme; use text (Batocera: with a
+                // `batocera` theme on a small output, the medium
+                // font)
+                let font_size = if theme.is_batocera() && theme_data::environment().small_screen {
+                    font_size_medium()
+                } else {
+                    font_size_large()
+                };
+                let mut text = TextComponent::with_text(
+                    it.get_name(),
+                    Font::get(font_size as i32, Font::get_default_path()),
+                    0x000000FF,
+                    Alignment::Center,
+                );
+                text.set_size_v(self.carousel.logo_size * self.carousel.logo_scale);
+                text.apply_theme(
+                    &it.get_theme(),
+                    "system",
+                    "logoText",
+                    theme_flags::FONT_PATH
+                        | theme_flags::FONT_SIZE
+                        | theme_flags::COLOR
+                        | theme_flags::FORCE_UPPERCASE
+                        | theme_flags::LINE_SPACING
+                        | theme_flags::TEXT,
+                );
+
+                if self.carousel.r#type == CarouselType::Vertical
+                    || self.carousel.r#type == CarouselType::VerticalWheel
+                {
+                    text.set_horizontal_alignment(self.carousel.logo_alignment);
+                    text.set_vertical_alignment(Alignment::Center);
+                } else {
+                    text.set_horizontal_alignment(Alignment::Center);
+                    text.set_vertical_alignment(self.carousel.logo_alignment);
+                }
+                gui_component::make(text)
+            }
+        };
+
+        {
+            let mut l = logo.borrow_mut();
+            if self.carousel.r#type == CarouselType::Vertical
+                || self.carousel.r#type == CarouselType::VerticalWheel
+            {
+                if self.carousel.logo_alignment == Alignment::Left {
+                    l.set_origin(0.0, 0.5);
+                } else if self.carousel.logo_alignment == Alignment::Right {
+                    l.set_origin(1.0, 0.5);
+                } else {
+                    l.set_origin(0.5, 0.5);
+                }
+            } else if self.carousel.logo_alignment == Alignment::Top {
+                l.set_origin(0.5, 0.0);
+            } else if self.carousel.logo_alignment == Alignment::Bottom {
+                l.set_origin(0.5, 1.0);
+            } else {
+                l.set_origin(0.5, 0.5);
+            }
+
+            let denormalized = self.carousel.logo_size * l.get_origin();
+            l.set_position(denormalized.x, denormalized.y, 0.0);
+        }
+        logo
     }
 
     /// Not in ES (see "Assets loaded visible first"): after the first
@@ -811,6 +831,9 @@ impl SystemView {
     /// selected system first, so that the nearest load first (see
     /// `texture_resource::queue_reloads`).
     pub fn hurry_reloads(&self) {
+        if let Some(control) = &self.control {
+            control.hurry_reloads();
+        }
         let n = self.list.entries.len();
         if n == 0 {
             return;
@@ -819,7 +842,7 @@ impl SystemView {
         for distance in (0..=n / 2).rev() {
             for index in [(cursor + n - distance) % n, (cursor + distance) % n] {
                 let data = &self.list.entries[index].data;
-                for comp in std::iter::once(&data.logo).chain(&data.background_extras) {
+                for comp in data.logo.iter().chain(&data.background_extras) {
                     if let Some(texture) = comp
                         .borrow()
                         .as_any()
@@ -925,6 +948,9 @@ impl SystemView {
 
         if !animate {
             self.base.finish_animation(0);
+            if let Some(control) = &self.control {
+                control.finish_moves();
+            }
         }
     }
 
@@ -937,7 +963,7 @@ impl SystemView {
             .position(|e| Rc::ptr_eq(&e.object, system))
         {
             Some(i) => {
-                self.set_cursor_index(i);
+                self.move_to(i);
                 true
             }
             None => false,
@@ -1198,8 +1224,8 @@ impl SystemView {
     /// Moves the cursor to the entry `index` (the side bar's choice).
     pub fn select_index(&mut self, index: usize) {
         if index < self.list.entries.len() {
-            self.stop_scrolling(false);
-            self.set_cursor_index(index);
+            self.halt();
+            self.move_to(index);
         }
     }
 
@@ -1208,6 +1234,9 @@ impl SystemView {
     fn move_selection_by(&mut self, count: i32) {
         let n = self.list.entries.len() as i32;
         if n == 0 || count == 0 {
+            return;
+        }
+        if self.move_control_by(count) {
             return;
         }
         self.stop_scrolling(false);
@@ -1316,13 +1345,17 @@ impl SystemView {
     /// Batocera's `showNavigationBar()` (N5): a side bar listing the
     /// groups of the visible systems (letter, manufacturer, hardware or
     /// decade, after `SortSystems`); choosing one moves to its first
-    /// system. False when the systems have no such grouping.
+    /// system. False when the systems have no such grouping, or are
+    /// already shown by groups (upstream cc7327e3).
     fn show_navigation_bar(&mut self) -> bool {
+        if self.has_groups() {
+            return false;
+        }
         let Some(group) = SystemGroup::for_navigation_bar() else {
             return false;
         };
 
-        self.stop_scrolling(false);
+        self.halt();
 
         let mut gs = GuiSettings::new_with_button(group.title(), "-----", None);
         let gs_id = gs.id();
@@ -1398,6 +1431,7 @@ impl SystemView {
     /// Batocera installation, and in plain ES mode with netplay on: unknown
     /// elsewhere, as any other name.
     pub fn on_action(&mut self, action: &str) -> bool {
+        self.sync_control();
         match action {
             "netplay" if crate::core::installation::is_batocera() || netplay::is_available() => {
                 Self::show_netplay();
@@ -1411,7 +1445,7 @@ impl SystemView {
                 }
             }
             "launch" | "open" => {
-                self.stop_scrolling(false);
+                self.halt();
                 let selected = self.get_selected().clone();
                 // the caller (a click, a theme element) is up the stack
                 window::defer(move || view_controller::get().go_to_game_list(&selected));
@@ -1526,12 +1560,20 @@ impl SystemView {
         self.extra_transition_horizontal = true;
         self.carousel_transition_speed = 500.0;
         self.static_backgrounds.clear();
+        self.control = None;
 
         if !theme.has_view("system") {
             return;
         }
 
-        if let Some(carousel_elem) = theme.get_element("system", "systemcarousel", "carousel") {
+        if let Some(control) = control::SystemControl::from_theme(theme, self.base.size()) {
+            self.carousel.z_index = control.with(|c| c.get_z_index());
+            control::TRANSITION.clone_into(&mut self.extra_transition);
+            self.carousel_transition_speed = control::TRANSITION_SPEED;
+            self.control = Some(Box::new(control));
+        } else if let Some(carousel_elem) =
+            theme.get_element("system", "systemcarousel", "carousel")
+        {
             self.get_carousel_from_theme(carousel_elem);
             // Batocera: <carousel><defaultTransition>
             if carousel_elem.has("defaultTransition") {
@@ -1544,10 +1586,11 @@ impl SystemView {
         // Batocera: the extras follow the carousel's speed and direction
         // unless the view says otherwise
         self.extra_transition_speed = self.carousel_transition_speed;
-        self.extra_transition_horizontal = matches!(
-            self.carousel.r#type,
-            CarouselType::Horizontal | CarouselType::HorizontalWheel
-        );
+        self.extra_transition_horizontal = self.control.is_none()
+            && matches!(
+                self.carousel.r#type,
+                CarouselType::Horizontal | CarouselType::HorizontalWheel
+            );
         // Batocera: <view name="system" extraTransition="...">
         if let Some(info) = theme.view_info("system") {
             if !info.extra_transition.is_empty() {
@@ -1758,6 +1801,11 @@ impl SystemView {
 
     //  Render system carousel
     fn render_carousel(&mut self, trans: &Transform) {
+        if let Some(control) = &self.control {
+            control.with(|c| c.render(trans));
+            return;
+        }
+
         // background box behind logos
         let carousel_trans = self.carousel_trans(trans);
 
@@ -1793,7 +1841,9 @@ impl SystemView {
         self.for_each_carousel_logo(
             &carousel_trans,
             |index, logo_trans, scale, opacity, rotation| {
-                let comp = &self.list.entries[index].data.logo;
+                let Some(comp) = &self.list.entries[index].data.logo else {
+                    return;
+                };
                 let mut comp = comp.borrow_mut();
                 // Not in ES: a logo still to load is loaded when it can
                 // show at rest; one of ES's buffer logos outside the
@@ -2100,7 +2150,7 @@ impl SystemView {
             _ => Style::Instant,
         };
         // (a speed below 1 ms is instant: Batocera divides by it)
-        let carousel_ms = if style == Style::Instant && !move_carousel {
+        let carousel_ms = if self.control.is_some() || style == Style::Instant && !move_carousel {
             1
         } else {
             (self.carousel_transition_speed as i32).max(1)
@@ -2700,8 +2750,10 @@ impl IListComponent for SystemView {
             crate::core::scripting::fire_system_selected(self.get_selected().get_name());
         }
 
-        // Batocera: the instant power saver does not move the carousel
-        let move_carousel = settings::get_bool("MoveCarousel")
+        // Batocera: the instant power saver does not move the carousel (and
+        // there is none to move with a control)
+        let move_carousel = self.control.is_none()
+            && settings::get_bool("MoveCarousel")
             && settings::get_string("PowerSaverMode") != "instant";
 
         if self.batocera {
@@ -2803,6 +2855,9 @@ impl GuiComponent for SystemView {
             system_view_transition_style(&self.extra_transition)
         };
         self.extras_slide = style == "slide";
+        if let Some(control) = &self.control {
+            control.with(GuiComponent::on_show);
+        }
         // Batocera: the selected system's extras start their storyboards
         self.activate_extras(false);
         // MiSTer's menu core: the pictures of the next steps, the view at
@@ -2819,6 +2874,10 @@ impl GuiComponent for SystemView {
 
     fn on_hide(&mut self) {
         self.showing = false;
+        if let Some(control) = &self.control {
+            control.with(GuiComponent::on_hide);
+            self.sync_control();
+        }
         // Batocera: every extra pauses
         self.update_extras(|extra| extra.on_hide());
         for background in &self.static_backgrounds {
@@ -2829,6 +2888,9 @@ impl GuiComponent for SystemView {
     fn on_screen_saver_activate(&mut self) {
         for c in &self.base.children {
             c.borrow_mut().on_screen_saver_activate();
+        }
+        if let Some(control) = &self.control {
+            control.with(GuiComponent::on_screen_saver_activate);
         }
         // Batocera: the extras' videos stop under the screensaver
         self.update_extras(|extra| extra.on_screen_saver_activate());
@@ -2841,6 +2903,9 @@ impl GuiComponent for SystemView {
         for c in &self.base.children {
             c.borrow_mut().on_screen_saver_deactivate();
         }
+        if let Some(control) = &self.control {
+            control.with(GuiComponent::on_screen_saver_deactivate);
+        }
         self.update_extras(|extra| extra.on_screen_saver_deactivate());
         for background in &self.static_backgrounds {
             background.borrow_mut().on_screen_saver_deactivate();
@@ -2851,6 +2916,9 @@ impl GuiComponent for SystemView {
         for c in &self.base.children {
             c.borrow_mut().top_window(is_top);
         }
+        if let Some(control) = &self.control {
+            control.with(|c| c.top_window(is_top));
+        }
         // Batocera: the extras' videos pause under a menu
         self.update_extras(|extra| extra.top_window(is_top));
         for background in &self.static_backgrounds {
@@ -2859,6 +2927,8 @@ impl GuiComponent for SystemView {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        // (a click may have moved the control's cursor since the update)
+        self.sync_control();
         // Batocera (F7): Y searches every game
         if self.y_button.is_short_pressed(config, input) {
             // Quick search needs the "all games" collection: when the user
@@ -2878,17 +2948,23 @@ impl GuiComponent for SystemView {
             power_saver::wake_in(HOLD_TIME);
         }
 
+        // Batocera: the text list or the grid shown instead of the carousel
+        let carousel = self.control.is_none();
+        if !carousel && self.control_input(config, input) {
+            return true;
+        }
+
         if input.value != 0 {
             // Batocera (N5): L2 / R2 by one, fast moves by group
             let vertical = matches!(
                 self.carousel.r#type,
                 CarouselType::Vertical | CarouselType::VerticalWheel
             );
-            if config.is_mapped_like("lefttrigger", input) {
+            if carousel && config.is_mapped_like("lefttrigger", input) {
                 self.move_selection_by(-1);
                 return true;
             }
-            if config.is_mapped_like("righttrigger", input) {
+            if carousel && config.is_mapped_like("righttrigger", input) {
                 self.move_selection_by(1);
                 return true;
             }
@@ -2898,7 +2974,9 @@ impl GuiComponent for SystemView {
             } else {
                 ("down", "up")
             };
-            let forward = if (quick && config.is_mapped_like(fast_next, input))
+            let forward = if !carousel {
+                None
+            } else if (quick && config.is_mapped_like(fast_next, input))
                 || config.is_mapped_like("rightshoulder", input)
             {
                 Some(true)
@@ -2942,6 +3020,7 @@ impl GuiComponent for SystemView {
             }
 
             match self.carousel.r#type {
+                _ if !carousel => {}
                 CarouselType::Vertical | CarouselType::VerticalWheel => {
                     if config.is_mapped_like("up", input) {
                         self.list_input(-1);
@@ -2965,7 +3044,7 @@ impl GuiComponent for SystemView {
             }
 
             if config.is_mapped_to(crate::core::input_config::button_ok(), input) {
-                self.stop_scrolling(false);
+                self.halt();
                 let selected = self.get_selected().clone();
                 // the controller is dispatching this input to us
                 window::defer(move || view_controller::get().go_to_game_list(&selected));
@@ -2999,10 +3078,11 @@ impl GuiComponent for SystemView {
                 return true;
             }
         } else {
-            if config.is_mapped_like("left", input)
-                || config.is_mapped_like("right", input)
-                || config.is_mapped_like("up", input)
-                || config.is_mapped_like("down", input)
+            if carousel
+                && (config.is_mapped_like("left", input)
+                    || config.is_mapped_like("right", input)
+                    || config.is_mapped_like("up", input)
+                    || config.is_mapped_like("down", input))
             {
                 self.list_input(0);
             }
@@ -3033,7 +3113,12 @@ impl GuiComponent for SystemView {
         // show changed (`{global:ip}`)
         self.update_extra_bindings(true);
 
-        self.list_update(delta_time);
+        if let Some(control) = &self.control {
+            control.with(|c| c.update(delta_time));
+            self.sync_control();
+        } else {
+            self.list_update(delta_time);
+        }
         // Not in ES: the deferred assets' next loading steps
         self.advance_assets();
         // Batocera themes: the selected system's extras play their
@@ -3195,13 +3280,7 @@ impl GuiComponent for SystemView {
             return self.batocera_help_prompts();
         }
         let mut prompts = Vec::new();
-        if self.carousel.r#type == CarouselType::Vertical
-            || self.carousel.r#type == CarouselType::VerticalWheel
-        {
-            prompts.push(("up/down".to_owned(), "choose".to_owned()));
-        } else {
-            prompts.push(("left/right".to_owned(), "choose".to_owned()));
-        }
+        prompts.extend(self.choose_prompt());
         prompts.push((
             crate::core::input_config::button_ok().to_owned(),
             "select".to_owned(),
@@ -3230,25 +3309,37 @@ impl GuiComponent for SystemView {
 }
 
 impl SystemView {
-    /// The carousel's prompt (`mCarousel.getHelpPrompts()`).
-    fn choose_prompt(&self) -> HelpPrompt {
-        if self.carousel.r#type == CarouselType::Vertical
-            || self.carousel.r#type == CarouselType::VerticalWheel
-        {
-            ("up/down".to_owned(), "choose".to_owned())
-        } else {
-            ("left/right".to_owned(), "choose".to_owned())
+    /// Whether the control shows the systems by groups (`hasGroups()`).
+    fn has_groups(&self) -> bool {
+        self.control.as_ref().is_some_and(|c| c.grouped())
+    }
+
+    /// The carousel's prompt (`mCarousel.getHelpPrompts()`: a text list and
+    /// a grid have none).
+    fn choose_prompt(&self) -> Option<HelpPrompt> {
+        if self.control.is_some() {
+            return None;
         }
+        Some(
+            if self.carousel.r#type == CarouselType::Vertical
+                || self.carousel.r#type == CarouselType::VerticalWheel
+            {
+                ("up/down".to_owned(), "choose".to_owned())
+            } else {
+                ("left/right".to_owned(), "choose".to_owned())
+            },
+        )
     }
 
     /// Batocera's `SystemView::getHelpPrompts` (a Batocera installation):
     /// CHOOSE, SELECT, RANDOM on X, SEARCH on Y with the all-games
     /// collection, NAVIGATION BAR on Batocera's literal `b` (dropped as a
-    /// duplicate where `b` confirms, as in Batocera) and FILES on F1 in
+    /// duplicate where `b` confirms, as in Batocera; none for a grid with
+    /// groups, upstream cc7327e3) and FILES on F1 in
     /// the full UI; no prompt for the QUICK ACCESS menu. With netplay on,
     /// NETPLAY on X and SEARCH/RANDOM on Y instead.
     fn batocera_help_prompts(&self) -> Vec<HelpPrompt> {
-        let mut prompts = vec![self.choose_prompt()];
+        let mut prompts = Vec::from_iter(self.choose_prompt());
         prompts.push((
             crate::core::input_config::button_ok().to_owned(),
             "select".to_owned(),
@@ -3263,7 +3354,7 @@ impl SystemView {
                 prompts.push(("y".to_owned(), "search".to_owned()));
             }
         }
-        if system_data::is_manufacturer_supported() {
+        if system_data::is_manufacturer_supported() && !self.has_groups() {
             prompts.push(("b".to_owned(), "navigation bar".to_owned()));
         }
         if ui_mode_controller::is_ui_mode_full() {
@@ -3423,7 +3514,7 @@ mod tests {
         assert_eq!(info.get_position().y, c.pos.y + c.size.y - 0.2);
         assert_eq!(info.get_z_index(), 50.0);
 
-        let logo = v.entries()[0].data.logo.borrow();
+        let logo = v.entries()[0].data.logo.as_ref().unwrap().borrow();
         let text = logo.as_any().downcast_ref::<TextComponent>().unwrap();
         assert_eq!(text.text(), "nes");
         assert_eq!(logo.get_origin(), Vec2::new(0.5, 0.5));
@@ -4245,7 +4336,7 @@ mod tests {
         settings::set_bool("AsyncImages", false);
         write_systems_with_svg_assets(&env, 9);
         let deferred = |v: &SystemView, i: usize| {
-            let logo = v.entries()[i].data.logo.borrow();
+            let logo = v.entries()[i].data.logo.as_ref().unwrap().borrow();
             logo.as_any()
                 .downcast_ref::<ImageComponent>()
                 .unwrap()
@@ -4300,7 +4391,7 @@ mod tests {
         let sizes = |v: &SystemView| {
             v.entries()
                 .iter()
-                .map(|e| e.data.logo.borrow().get_size())
+                .map(|e| e.data.logo.as_ref().unwrap().borrow().get_size())
                 .collect::<Vec<_>>()
         };
         let expected_sizes = sizes(&at_once);
@@ -4348,13 +4439,13 @@ mod tests {
         std::fs::write(format!("{dir}/NES.png"), b"png").unwrap();
         crate::app::user_logos::reset();
         let v = SystemView::new();
-        let logo = v.entries()[0].data.logo.borrow();
+        let logo = v.entries()[0].data.logo.as_ref().unwrap().borrow();
         let image = logo.as_any().downcast_ref::<ImageComponent>().unwrap();
         let path = image.get_texture().and_then(|t| t.file_path());
         assert_eq!(path, Some(format!("{dir}/NES.png")));
         // placed like the theme's logos
         assert_eq!(logo.get_origin(), Vec2::new(0.5, 0.5));
-        let other = v.entries()[1].data.logo.borrow();
+        let other = v.entries()[1].data.logo.as_ref().unwrap().borrow();
         let text = other.as_any().downcast_ref::<TextComponent>().unwrap();
         assert_eq!(text.text(), "snes");
         drop((logo, other));
@@ -4376,7 +4467,7 @@ mod tests {
         let theme = v.get_selected().get_theme();
         let elem = theme.get_element("system", "logo", "image").unwrap();
         assert!(!elem.has("path"));
-        let logo = v.entries()[0].data.logo.borrow();
+        let logo = v.entries()[0].data.logo.as_ref().unwrap().borrow();
         let text = logo.as_any().downcast_ref::<TextComponent>().unwrap();
         assert_eq!(text.text(), "nes");
     }
@@ -4400,7 +4491,7 @@ mod tests {
         add_system(&env, "snes", &["a.nes"]);
         let v = SystemView::new();
         let font_size = |i: usize| {
-            let logo = v.entries()[i].data.logo.borrow();
+            let logo = v.entries()[i].data.logo.as_ref().unwrap().borrow();
             let text = logo.as_any().downcast_ref::<TextComponent>().unwrap();
             text.get_font().unwrap().get_size()
         };

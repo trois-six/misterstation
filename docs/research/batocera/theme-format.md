@@ -4,7 +4,7 @@ title: "Batocera theme format extensions: specification against RetroPie ES"
 description: "Every theme-format difference between Batocera's EmulationStation and RetroPie ES d9efd746 (parsing, variables, includes, filters, subsets, views, elements, properties, bindings, storyboards, menus, effects), with Batocera's implementation sites, the conflicts with RetroPie semantics and a lean design that keeps RetroPie themes rendering exactly as in ES."
 tags: [research, batocera, theme, specification, performance, software-renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T16:10:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -504,11 +504,11 @@ Supported features (`<feature supported>`): R `video`, `carousel`,
 `z-index`, `visible`; B adds `gamecarousel` and `manufacturer` (skipped
 unless `system.manufacturer` is non-empty). Features accept filters in B.
 
-B's `system` view also takes an `imagegrid` in place of the carousel (the
-system view as an image grid: canvas's default layout, found by the theme
-sweep). **Port status (2026-11-29): not ported**: the system view reads
-no `imagegrid` and draws its carousel (a text carousel for canvas); see
-the [follow-ups](../../porting/follow-ups.md).
+B's `system` view also takes a `textlist` named `textlist`, else an
+`imagegrid` named `imagegrid`, in place of the carousel (canvas's default
+layout is the grid). **Port status (2026-12-22): ported**, see the [views
+notes](../../porting/batocera-views.md), "The system view as a grid or a
+text list".
 
 ### 8.2 `<view>` attributes
 

@@ -10,6 +10,8 @@
 //!   wheel), the release centering it on the system it stopped on.
 //! * Button 2 opens the quick search, button 3 the navigation bar.
 //! * The wheel moves the carousel by one system per notch.
+//! * A text list or a grid shown instead of the carousel (see `control`)
+//!   takes the clicks, the drags and the wheel as in the game lists.
 
 use super::*;
 
@@ -46,6 +48,9 @@ impl SystemView {
         for extra in &entry.data.background_extras {
             hit |= mouse::hit_test_child(extra, x, y, &trans, hits);
         }
+        if let Some(control) = &self.control {
+            hit |= mouse::hit_test_child(&control.component(), x, y, &trans, hits);
+        }
         hit
     }
 
@@ -66,6 +71,11 @@ impl SystemView {
     fn carousel_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> bool {
         if button != 1 {
             return false;
+        }
+        // (a click on a text list or a grid is theirs; one beside does
+        // nothing)
+        if self.control.is_some() {
+            return true;
         }
         if pressed {
             self.carousel_press = CarouselPress {
@@ -146,7 +156,14 @@ impl SystemView {
     }
 
     /// `CarouselComponent::onMouseWheel`: one system per notch.
+    /// A text list or a grid moves by its own notch, wherever the pointer
+    /// is.
     pub(super) fn mouse_wheel(&mut self, delta: i32) -> bool {
+        if let Some(control) = &self.control {
+            control.with(|c| c.on_mouse_wheel(delta));
+            self.sync_control();
+            return true;
+        }
         self.list_input(-delta);
         self.list.scroll_velocity = 0;
         crate::core::power_saver::set_state(true);

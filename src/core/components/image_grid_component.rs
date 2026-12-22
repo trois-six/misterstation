@@ -698,6 +698,58 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         self.deferred_tiles = true;
     }
 
+    /// Batocera's `pageup` / `pagedown` on the grid: moves by the rows (the
+    /// columns of a horizontal grid) in view, until
+    /// [`Self::release_input`].
+    pub fn page_input(&mut self, forward: bool) {
+        let gd = self.grid_dimension;
+        let (length, opposite) = if self.is_vertical() {
+            (gd.y, gd.x)
+        } else {
+            (gd.x, gd.y)
+        };
+        let page = (length - 2 * EXTRAITEMS).max(1);
+        let page = if forward { page } else { -page };
+        if self.has_groups() {
+            self.group_input(0, page);
+        } else {
+            self.list_input(page * opposite);
+        }
+    }
+
+    /// The direction or the page button is released.
+    pub fn release_input(&mut self) {
+        self.end_group_input();
+        self.stop_scrolling(false);
+    }
+
+    /// Ends the camera's and the bands' moves at once.
+    pub fn finish_moves(&mut self) {
+        self.base.finish_animation(CAMERA_ANIMATION_SLOT);
+        self.base.finish_animation(groups::BAND_ANIMATION_SLOT);
+    }
+
+    /// The images the return from a game left for later go to the front of
+    /// the loader thread's queue, those of the rows out of view first so
+    /// that the visible ones load first (`TextureResource::hurry_reload`).
+    pub fn hurry_reloads(&self) {
+        let hurry = |visible: bool| {
+            for tile in &self.tiles {
+                let p = tile.get_position();
+                let p = if self.is_vertical() { p.y } else { p.x };
+                let size = self.base.size();
+                let size = if self.is_vertical() { size.y } else { size.x };
+                if ((0.0..=size).contains(&p) || self.has_groups()) == visible
+                    && let Some(texture) = tile.get_texture()
+                {
+                    texture.hurry_reload();
+                }
+            }
+        };
+        hurry(false);
+        hurry(true);
+    }
+
     /// Batocera's `setGridSizeOverride`: the grid's columns and rows for
     /// this system; ignored unless both are non-zero. Takes effect at the
     /// next tile build (theme application).
@@ -1153,8 +1205,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
             || config.is_mapped_like("left", input)
             || config.is_mapped_like("right", input)
         {
-            self.end_group_input();
-            self.stop_scrolling(false);
+            self.release_input();
         }
 
         // GuiComponent::input
@@ -1169,8 +1220,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
     /// scrolling first, then hide the children as ES does.
     fn on_hide(&mut self) {
         if self.get_scrolling_velocity() != 0 {
-            self.end_group_input();
-            self.stop_scrolling(false);
+            self.release_input();
         }
 
         // GuiComponent::onHide
