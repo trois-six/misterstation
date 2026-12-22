@@ -351,6 +351,18 @@ fn file_name_of(generic: &str) -> &str {
     }
 }
 
+/// Where the key of the file at `path` starts in the folder at `folder`
+/// when the file is the member of a zip of that folder listed in it
+/// (`<folder>/<archive>.zip/<member>`, Main's split: see
+/// [`FileData::child_key_in`]); `None` for any other file. No allocation;
+/// a file directly in the folder is told by the absence of a `/`.
+fn zip_member_key_start(folder: &str, path: &str) -> Option<usize> {
+    let rest = path.strip_prefix(folder)?.strip_prefix('/')?;
+    let slash = rest.find('/')?;
+    (mister::unpack::main_zip_split(rest) == Some(slash) && slash + 1 < rest.len())
+        .then_some(folder.len() + 1)
+}
+
 /// `getStem` of a generic path, borrowed.
 fn stem_of(generic: &str) -> &str {
     let file_name = file_name_of(generic);
@@ -1212,7 +1224,7 @@ impl FileData {
         let folder = self.folder.as_ref().expect("addChild on a non-folder");
         debug_assert!(file.get_parent().is_none());
 
-        let key = file.child_key();
+        let key = file.child_key_in(&self.path);
         let mut by_filename = folder.children_by_filename.borrow_mut();
         if let std::collections::hash_map::Entry::Vacant(e) = by_filename.0.entry(key) {
             e.insert(file.clone());
@@ -1232,7 +1244,7 @@ impl FileData {
             .children_by_filename
             .borrow_mut()
             .0
-            .remove(file.child_key().as_str());
+            .remove(file.child_key_in(&self.path).as_str());
         let mut children = folder.children.borrow_mut();
         // (from the end: a child appears once, and the games removed in a
         // row are taken from the end)
@@ -1267,6 +1279,38 @@ impl FileData {
             return self.get_full_path();
         }
         self.get_file_name()
+    }
+
+    /// [`child_key`](Self::child_key) in the folder whose path is
+    /// `folder`. MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS): the game
+    /// of a zip holding one, listed in the folder holding the zip
+    /// (`<folder>/Game.zip/inner.ext`), is keyed by its path from that
+    /// folder (`Game.zip/inner.ext`), not by its name: two zips holding a
+    /// member of the same name are two games, and `gamelist::find_file`
+    /// finds it by its path. Any other file: its name, as ES.
+    fn child_key_in(&self, folder: &str) -> ChildKey {
+        if self.collection.is_none()
+            && let Some(start) = zip_member_key_start(folder, &self.path)
+            && let Ok(start) = u32::try_from(start)
+        {
+            return ChildKey {
+                text: self.path.clone(),
+                start,
+            };
+        }
+        self.child_key()
+    }
+
+    /// MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS): the path of the
+    /// zip this game is listed in place of (a zip holding one game, its
+    /// member listed in the folder holding the zip:
+    /// `<folder>/Game.zip/inner.ext` gives `<folder>/Game.zip`); `None`
+    /// for any other file (a game of a zip shown as a folder included).
+    pub(crate) fn lone_zip_archive(&self) -> Option<&str> {
+        let parent = self.get_parent()?;
+        let start = zip_member_key_start(parent.get_path(), &self.path)?;
+        let end = start + mister::unpack::main_zip_split(&self.path[start..])?;
+        Some(&self.path[..end])
     }
 
     /// [`get_key`](Self::get_key) as a key of a folder's map: the end of

@@ -17,10 +17,13 @@
 //!
 //! * two games or more (members a `<slot>` of the system loads): the zip
 //!   is a folder, its internal folders taken from the members' paths;
-//! * one or none: the zip stays what it was (a game launched through its
-//!   member, `unpack::launch_path`); in a system that does not list zips
-//!   (the Neo Geo, for the zips its `romsets.xml` does not name) the one
-//!   game is listed by its member path.
+//! * one: the game is listed in the zip's folder by its member path
+//!   (`Game.zip/inner.ext`, Degauss's rule, the owner's decision of
+//!   2026-12-22), the zip's gamelist entry its own while it has none;
+//! * none: the zip stays what it was (a game launched through its member,
+//!   `unpack::launch_path`) in a system listing zips, and is left out in
+//!   one that does not (the Neo Geo, for the zips its `romsets.xml` does
+//!   not name).
 //!
 //! What Main cannot open is left out, member by member ([`member_problem`]);
 //! an archive whose central directory does not hold together is left out

@@ -30,7 +30,7 @@
 
 use std::cell::RefCell;
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::ops::{BitAnd, BitOr};
 use std::rc::Rc;
 
@@ -2908,6 +2908,9 @@ fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
 
     // the storage root relative paths are resolved against, read once
     let mut relative_to: Option<String> = None;
+    // the games listed in place of their zip, by the zip's path, found on
+    // the first zip not found
+    let mut lone_zips: Option<HashMap<String, FileDataRef>> = None;
 
     // iterate list of files in config file
     for mut game_key in getlines(&input) {
@@ -2921,10 +2924,28 @@ fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
             let root = relative_to.get_or_insert_with(|| crate::core::paths::get().root.clone());
             game_key = file_system_util::resolve_relative_path(&game_key, root, true, true);
         }
-        let found = all_files_root
+        let mut found = all_files_root
             .get_children_by_filename()
             .get(&game_key)
             .cloned();
+        // MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS): a zip listed as
+        // its one game, or that game with the zip listed whole, is found
+        // as what the list shows (once in the collection)
+        if found.is_none() && crate::app::mister::unpack::main_zip_split(&game_key).is_some() {
+            found = lone_zips
+                .get_or_insert_with(|| lone_zip_members(&all_files_root))
+                .get(&game_key)
+                .cloned()
+                .or_else(|| {
+                    let (zip, _) = crate::app::mister::zip_library::split_member(&game_key)?;
+                    all_files_root.get_children_by_filename().get(zip).cloned()
+                })
+                .filter(|game| {
+                    !root_folder
+                        .get_children_by_filename()
+                        .contains_key(game.get_path())
+                });
+        }
         if let Some(game) = found {
             let new_game = FileData::new_collection(&game, &new_sys);
             root_folder.add_child(&new_game);
@@ -2939,6 +2960,21 @@ fn populate_custom_collection(sys_data: &mut CollectionSystemData) {
     ));
     update_collection_folder_metadata(&new_sys);
     sys_data.is_populated = true;
+}
+
+/// MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS): the entries of
+/// `all_files_root` (the "all games" collection) whose game is listed in
+/// place of the zip holding it alone, by the zip's path.
+fn lone_zip_members(all_files_root: &FileDataRef) -> HashMap<String, FileDataRef> {
+    all_files_root
+        .get_children()
+        .iter()
+        .filter_map(|entry| {
+            let source = entry.get_source_file_data();
+            let zip = source.lone_zip_archive()?.to_owned();
+            Some((zip, entry.clone()))
+        })
+        .collect()
 }
 
 /// Batocera's `populateCustomCollection` for a dynamic collection (C5):

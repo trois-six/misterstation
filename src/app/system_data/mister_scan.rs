@@ -6,6 +6,7 @@
 //! `mister.md` (Neo Geo ROM sets) and `degauss-library-features.md`.
 
 use std::cell::{Cell, OnceCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::SystemData;
@@ -87,10 +88,9 @@ impl SystemData {
     /// entering at most `max_depth` folders (0: no limit), with SHOW
     /// MULTI-GAME ZIPS AS FOLDERS on: its games read
     /// ([`zip_library::games`]); several are added as a folder holding
-    /// them, one as a game when the system does not list zips
-    /// (`valid_extension` false), by its path in the zip. True when the
-    /// zip was dealt with (added, or left out because the system does not
-    /// list zips); false: ES's rule applies to it.
+    /// them, one as a game by its path in the zip. True when the zip was
+    /// dealt with (added, or left out because the system does not list
+    /// zips, `valid_extension` false); false: ES's rule applies to it.
     pub(super) fn add_zip_library(
         self: &Rc<Self>,
         folder: &FileDataRef,
@@ -137,7 +137,10 @@ impl SystemData {
         }
         match found.games.as_slice() {
             [] => !valid_extension,
-            [_] if valid_extension => false,
+            // the owner's decision of 2026-12-22 (Degauss): the game of a
+            // zip holding one is listed in the zip's folder, by its path in
+            // the zip, in a system listing zips too (its gamelist entry:
+            // see `lone_zip_members`)
             [member] => {
                 self.add_zip_game(folder, &format!("{path}/{member}"), symlink);
                 true
@@ -147,6 +150,25 @@ impl SystemData {
                 true
             }
         }
+    }
+
+    /// The games listed in place of the zip holding them alone (SHOW
+    /// MULTI-GAME ZIPS AS FOLDERS), by the zip's path: the zip's gamelist
+    /// entry is theirs when they have none (`gamelist::parse_gamelist`).
+    /// Empty, nothing walked nor read, when the system does not look into
+    /// its zips or the setting is off.
+    pub(crate) fn lone_zip_members(&self) -> HashMap<String, FileDataRef> {
+        let applies =
+            self.env_data.mister.as_ref().is_some_and(|s| {
+                zip_library::applies_to(s, self.env_data.is_valid_extension(".zip"))
+            }) && settings::get_bool(zip_library::SETTING);
+        let Some(root) = self.root_folder_opt().filter(|_| applies) else {
+            return HashMap::new();
+        };
+        root.get_files_recursive(FileType::Game.mask(), false)
+            .into_iter()
+            .filter_map(|game| Some((game.lone_zip_archive()?.to_owned(), game.clone())))
+            .collect()
     }
 
     /// Adds the game `path` (a member of a zip) to `folder`; a BIOS or

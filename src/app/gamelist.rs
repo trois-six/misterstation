@@ -204,13 +204,29 @@ pub(crate) fn find_file(system: &SystemDataRef, path: &str) -> Option<FileDataRe
     if !contains {
         return None;
     }
-    let mut segments = relative.split('/').filter(|s| !s.is_empty()).peekable();
     // (the root itself is never an entry)
-    segments.peek()?;
+    if relative.split('/').all(str::is_empty) {
+        return None;
+    }
     let mut node = root.clone();
-    for segment in segments {
-        let child = node.get_children_by_filename().get(segment).cloned()?;
-        node = child;
+    let mut rest = relative.as_str();
+    while let Some(start) = rest.find(|c| c != '/') {
+        rest = &rest[start..];
+        let (segment, after) = rest.split_once('/').unwrap_or((rest, ""));
+        let child = node.get_children_by_filename().get(segment).cloned();
+        if let Some(child) = child {
+            node = child;
+            rest = after;
+            continue;
+        }
+        // MiSTerStation: the game of a zip holding one, keyed by its path
+        // from the folder holding the zip (`FileData::child_key_in`)
+        if after.is_empty() {
+            return None;
+        }
+        let member = node.get_children_by_filename().get(rest).cloned()?;
+        node = member;
+        break;
     }
     (!env.has_several_roots() || env.root_of(node.get_path()) == base).then_some(node)
 }
@@ -380,6 +396,14 @@ fn load_gamelist_entries(
     // is dropped after its entry, and a file made later could get its
     // address and be taken for it
     let mut loaded: HashMap<*const FileData, FileDataRef> = HashMap::new();
+    // MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS): the games listed in
+    // place of the zip holding them alone, by the zip's path, found on the
+    // first entry of a zip the tree does not hold; the entries of those
+    // zips, given to their games after the loop when the gamelist has
+    // none of their own; the games given an entry of their own
+    let lone_zips: std::cell::OnceCell<HashMap<String, FileDataRef>> = std::cell::OnceCell::new();
+    let mut zip_entries: Vec<(FileDataRef, MetaDataList)> = Vec::new();
+    let mut own_entry: HashSet<*const FileData> = HashSet::new();
 
     const TAG_LIST: [&str; 2] = ["game", "folder"];
     const TYPE_LIST: [FileType; 2] = [FileType::Game, FileType::Folder];
@@ -396,6 +420,32 @@ fn load_gamelist_entries(
             } else {
                 find_listed_file(system, &path)
             };
+            // MiSTerStation: the entry of a zip whose one game is listed in
+            // its place (SHOW MULTI-GAME ZIPS AS FOLDERS) is that game's
+            // when it has none of its own; the zip is not added to the
+            // tree, and the entry stays in the file for the zip
+            if listed.is_none()
+                && !trust_gamelist
+                && crate::app::mister::unpack::is_zip(std::path::Path::new(&path))
+                && let Some(member) = lone_zips
+                    .get_or_init(|| system.lone_zip_members())
+                    .get(&path)
+            {
+                if i == 0 {
+                    let metadata = MetaDataList::create_from_xml_as(
+                        GameMetadata,
+                        file_node,
+                        relative_to,
+                        batocera,
+                    );
+                    zip_entries.push((member.clone(), metadata));
+                }
+                log::debug!(
+                    "gameList: {path} is listed as its game {}",
+                    member.get_path()
+                );
+                continue;
+            }
             if !trust_gamelist && listed.is_none() && !file_system_util::exists(&path) {
                 log::warn!("File \"{path}\" does not exist! Ignoring.");
                 continue;
@@ -432,6 +482,7 @@ fn load_gamelist_entries(
                     continue;
                 }
                 Some(file) if !file.is_arcade_asset() => {
+                    own_entry.insert(Rc::as_ptr(&file));
                     // Batocera: a second entry of the same file (a
                     // gamelist written by several tools) is loaded into
                     // the metadata of the first, `loadFromXML` setting the
@@ -494,6 +545,22 @@ fn load_gamelist_entries(
                 Some(_) => {}
             }
         }
+    }
+
+    // MiSTerStation: the zips' entries, for the games without their own
+    for (member, mut metadata) in zip_entries {
+        if !own_entry.insert(Rc::as_ptr(&member)) {
+            continue;
+        }
+        if metadata.get("name").is_empty() {
+            metadata.set_str("name", member.metadata.borrow().get("name"));
+        }
+        if replayed {
+            metadata.set_dirty();
+        } else {
+            metadata.reset_changed_flag();
+        }
+        *member.metadata.borrow_mut() = metadata;
     }
 }
 
@@ -1894,6 +1961,7 @@ fn pack_part(system: &SystemData, part: Part<'_>) -> bool {
     };
     let relative_to = part.root(system);
     let roots = system.get_system_env_data().storage_roots();
+    let mister = system.get_system_env_data().mister.is_some();
     let root = doc.child_mut("gameList").expect("checked when loaded");
 
     let mut dirty = false;
@@ -1913,7 +1981,7 @@ fn pack_part(system: &SystemData, part: Part<'_>) -> bool {
             roots.iter().any(|folder| {
                 let (relative, contains) = file_system_util::remove_common_path(path, folder, true);
                 contains && !relative.is_empty()
-            }) && exists_now(path)
+            }) && (exists_now(path) || (mister && zip_member_exists(path)))
         });
         if !loadable {
             log::info!(
@@ -1944,6 +2012,14 @@ fn pack_part(system: &SystemData, part: Part<'_>) -> bool {
         return false;
     }
     save_tool_gamelist(system, part, &doc)
+}
+
+/// MiSTerStation: whether `path` is the game of a zip that exists
+/// (`<archive>.zip/<member>`, SHOW MULTI-GAME ZIPS AS FOLDERS), which no
+/// `stat` finds: its entry is not packed away (the member is not looked
+/// for: the scan decides what is listed).
+fn zip_member_exists(path: &str) -> bool {
+    crate::app::mister::zip_library::split_member(path).is_some_and(|(zip, _)| exists_now(zip))
 }
 
 /// The media folders of a system's folder, listed on first use, for
@@ -2224,6 +2300,8 @@ fn cleanup_part(
         .map(|f| f.get_path().to_owned())
         .collect();
 
+    let mister = system.get_system_env_data().mister.is_some();
+    let lone_zips: std::cell::OnceCell<HashMap<String, FileDataRef>> = std::cell::OnceCell::new();
     let mut known_entries: HashSet<String> = HashSet::new();
     let mut known_media: HashSet<String> = HashSet::new();
     let mut folders = MediaFolders::default();
@@ -2245,6 +2323,21 @@ fn cleanup_part(
         let Some(file) = path.as_deref().and_then(&mut find_file) else {
             if path.as_deref().is_some_and(|p| others_files.contains(p)) {
                 index += 1; // another system's game
+                continue;
+            }
+            // MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS): the entry of
+            // a zip listed as its one game, or of a game of a zip listed
+            // whole, is kept for when the setting changes again
+            if mister
+                && path.as_deref().is_some_and(|p| {
+                    lone_zips
+                        .get_or_init(|| system.lone_zip_members())
+                        .contains_key(p)
+                        || crate::app::mister::zip_library::split_member(p)
+                            .is_some_and(|(zip, _)| file_map.contains_key(zip))
+                })
+            {
+                index += 1;
                 continue;
             }
             log::info!(

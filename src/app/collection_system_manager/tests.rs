@@ -1803,6 +1803,50 @@ fn custom_collection_files_with_comments_and_relative_paths() {
     );
 }
 
+/// MiSTerStation (SHOW MULTI-GAME ZIPS AS FOLDERS): a custom collection
+/// naming a zip listed as its one game holds that game, one naming the
+/// game of a zip listed whole holds the zip; once each.
+#[test]
+fn custom_collections_find_zips_as_they_are_listed() {
+    let env = setup();
+    let nes = env.system_with("nes", "nes full", &["Whole.zip"], Vec::new());
+    let dir = format!("{}/nes", env.roms);
+    let root = nes.get_root_folder().clone();
+    let lone = FileData::new(
+        FileType::Game,
+        &format!("{dir}/Lone.zip/In/inner.nes"),
+        nes.get_system_env_data(),
+        &nes,
+    );
+    root.add_child(&lone);
+    assert_eq!(
+        lone.lone_zip_archive(),
+        Some(format!("{dir}/Lone.zip").as_str())
+    );
+    env.collection_file(
+        "custom-zips.cfg",
+        &format!(
+            "{dir}/Lone.zip\n{dir}/Lone.zip/In/inner.nes\n{dir}/Whole.zip/x.nes\n{dir}/Whole.zip/y.nes\n{dir}/Other.zip\n"
+        ),
+    );
+    settings::set_string("CollectionSystemsCustom", "zips");
+    load_collection_systems(false);
+    let paths: Vec<String> = custom("zips")
+        .system
+        .get_root_folder()
+        .get_children()
+        .iter()
+        .map(|f| f.get_path().to_owned())
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            format!("{dir}/Lone.zip/In/inner.nes"),
+            format!("{dir}/Whole.zip")
+        ]
+    );
+}
+
 #[test]
 fn deleting_a_custom_collection() {
     let env = setup();
