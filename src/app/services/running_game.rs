@@ -34,13 +34,13 @@ use crate::core::locale::{self, tr};
 use crate::core::utils::string_util;
 
 /// The progress is asked of the site at most this often.
-const REFRESH: Duration = Duration::from_secs(60);
+const REFRESH: Duration = Duration::from_mins(1);
 /// How long a request waits for the site before it answers with what is
 /// known (the answer then comes with a later request).
 const SITE_WAIT: Duration = Duration::from_secs(3);
 /// A state asked for is loaded when the game ends within this time: a game
 /// that did not end when asked is not launched again hours later.
-const RESTART_WITHIN: Duration = Duration::from_secs(60);
+const RESTART_WITHIN: Duration = Duration::from_mins(1);
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
@@ -76,6 +76,7 @@ pub struct Restart {
 
 impl RunningGame {
     /// Copies what the routes need (UI thread, before the game starts).
+    #[must_use]
     pub fn new(game: &FileDataRef, json: String) -> Self {
         let achievements = Achievements::new(game);
         let hardcore = achievements
@@ -91,6 +92,7 @@ impl RunningGame {
     }
 
     /// `getRunningGameSaveStates`: the newest first.
+    #[must_use]
     pub fn states_json(&self) -> String {
         let mut out = String::from("[");
         for state in self.states.iter().flat_map(RunningStates::list) {
@@ -115,6 +117,10 @@ impl RunningGame {
 
     /// `restartRunningGameAtState`: the state to launch again from; the
     /// caller ends the game.
+    ///
+    /// # Errors
+    ///
+    /// The game has no such state, or its core cannot load one.
     pub fn restart_at(&self, slot: i32) -> Result<Restart, LoadError> {
         let states = self.states.as_ref().ok_or(LoadError::NoSuchState)?;
         let state = states
@@ -134,6 +140,7 @@ impl RunningGame {
     }
 
     /// `getRunningGameAchievements`: the earned ones first.
+    #[must_use]
     pub fn achievements_json(&self) -> String {
         let mut out = String::from("[");
         if let Some(achievements) = &self.achievements {
@@ -162,6 +169,7 @@ impl RunningGame {
     }
 
     /// `getRunningGameAchievementsSummary`: empty without achievements.
+    #[must_use]
     pub fn achievements_summary(&self) -> String {
         let Some(achievements) = &self.achievements else {
             return String::new();
@@ -307,16 +315,19 @@ impl Achievements {
 }
 
 /// `setPolledContent`'s tag: changes with the content.
+#[must_use]
 pub fn etag(content: &str) -> String {
     format!("\"{:x}\"", md5::compute(content))
 }
 
 /// The slot in the body of `/runningGame/savestates/load`.
+#[must_use]
 pub fn slot_of(body: &str) -> Option<i32> {
     body.trim().parse().ok()
 }
 
 /// A JSON object with one message.
+#[must_use]
 pub fn message(text: &str) -> String {
     let mut out = String::new();
     let mut o = Object::begin(&mut out);

@@ -296,6 +296,7 @@ impl Achievement {
     }
 
     /// The badge when `earned`, else its locked version.
+    #[must_use]
     pub fn badge_url_for(&self, earned: bool) -> String {
         if earned {
             format!("{MEDIA}/Badge/{}.png", self.badge_name)

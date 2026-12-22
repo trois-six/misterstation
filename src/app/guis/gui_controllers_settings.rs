@@ -546,33 +546,33 @@ const OLD_RECOIL_KEY: &str = "controllers.guns.recoil";
 
 /// The recoil of SINDEN GUN SETTINGS: ENABLE RECOIL, RECOIL STRENGTH and
 /// RAPID FIRE DELAY.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 struct Recoil {
     enabled: bool,
-    /// 10 to 100 %.
-    strength: i32,
+    /// 10 to 100 %, a whole number as the delay (the sliders' type).
+    strength: f32,
     /// 0 to 200, the driver's `AutoRecoilStartDelay`: how long the trigger
     /// is held before the recoil repeats.
-    delay: i32,
+    delay: f32,
 }
 
 impl Recoil {
     /// Batocera's defaults.
     const DEFAULT: Self = Self {
         enabled: true,
-        strength: 100,
-        delay: 150,
+        strength: 100.0,
+        delay: 150.0,
     };
 
     /// The recoil a choice of the old RECOIL list gave (the values
     /// Batocera's script set for it); `None` for `auto` and no choice.
     fn from_old(choice: &str) -> Option<Self> {
         let (enabled, strength, delay) = match choice {
-            "disabled" => (false, 100, 150),
-            "gun" => (true, 100, 150),
-            "gun-quiet" => (true, 40, 150),
-            "machinegun" => (true, 100, 1),
-            "machinegun-quiet" => (true, 40, 1),
+            "disabled" => (false, 100.0, 150.0),
+            "gun" => (true, 100.0, 150.0),
+            "gun-quiet" => (true, 40.0, 150.0),
+            "machinegun" => (true, 100.0, 1.0),
+            "machinegun-quiet" => (true, 40.0, 1.0),
             _ => return None,
         };
         Some(Self {
@@ -585,7 +585,7 @@ impl Recoil {
     /// The old list's choice nearest to this recoil, for the script of a
     /// Batocera older than the three keys.
     fn old_choice(self) -> &'static str {
-        match (self.enabled, self.delay < 75, self.strength < 70) {
+        match (self.enabled, self.delay < 75.0, self.strength < 70.0) {
             (false, ..) => "disabled",
             (true, false, false) => "gun",
             (true, false, true) => "gun-quiet",
@@ -606,27 +606,27 @@ impl Recoil {
         if enabled.is_empty() && strength.is_empty() && delay.is_empty() {
             return Self::from_old(&get(OLD_RECOIL_KEY)).unwrap_or(Self::DEFAULT);
         }
-        let number = |text: &str, range: std::ops::RangeInclusive<i32>, default: i32| {
+        let number = |text: &str, range: std::ops::RangeInclusive<f32>, default: f32| {
             text.trim()
                 .parse()
                 .ok()
                 .filter(|v| range.contains(v))
-                .unwrap_or(default)
+                .map_or(default, f32::round)
         };
         Self {
             enabled: enabled != "0",
-            strength: number(&strength, 10..=100, Self::DEFAULT.strength),
-            delay: number(&delay, 0..=200, Self::DEFAULT.delay),
+            strength: number(&strength, 10.0..=100.0, Self::DEFAULT.strength),
+            delay: number(&delay, 0.0..=200.0, Self::DEFAULT.delay),
         }
     }
 
     /// The driver's recoil; `self`'s value for a key it does not report.
     fn shown_with(self, config: &crate::core::sinden::DriverConfig) -> Self {
         let number = |key: &str| config.get(key)?.trim().parse::<f32>().ok();
-        let within = |value: Option<f32>, min: f32, max: f32, stored: i32| {
+        let within = |value: Option<f32>, min: f32, max: f32, stored: f32| {
             value
                 .filter(|v| v.is_finite())
-                .map_or(stored, |v| v.clamp(min, max).round() as i32)
+                .map_or(stored, |v| v.clamp(min, max).round())
         };
         Self {
             enabled: number("EnableRecoil").map_or(self.enabled, |v| v != 0.0),
@@ -651,11 +651,11 @@ impl Recoil {
     /// them (a repeating recoil, 10 between two pulses).
     fn driver_values(self) -> Vec<(String, String)> {
         [
-            ("EnableRecoil", i32::from(self.enabled)),
-            ("TriggerRecoilNormalOrRepeat", 1),
+            ("EnableRecoil", if self.enabled { 1.0 } else { 0.0 }),
+            ("TriggerRecoilNormalOrRepeat", 1.0),
             ("AutoRecoilStrength", self.strength),
             ("AutoRecoilStartDelay", self.delay),
-            ("AutoRecoilDelayBetweenPulses", 10),
+            ("AutoRecoilDelayBetweenPulses", 10.0),
         ]
         .into_iter()
         .map(|(key, value)| (key.to_owned(), value.to_string()))
@@ -672,9 +672,9 @@ fn add_recoil_rows(s: &mut GuiSettings, recoil: Recoil) -> impl Fn() -> Recoil +
     let enabled = gui_component::make(SwitchComponent::new(false));
     enabled.borrow_mut().set_state(recoil.enabled);
     s.add_with_label(tr("ENABLE RECOIL"), enabled.clone());
-    let slider = |min: f32, max: f32, step: f32, suffix: &str, value: i32| {
+    let slider = |min: f32, max: f32, step: f32, suffix: &str, value: f32| {
         let slider = gui_component::make(SliderComponent::new(min, max, step, suffix));
-        slider.borrow_mut().set_value(value as f32);
+        slider.borrow_mut().set_value(value);
         slider
     };
     let strength = slider(10.0, 100.0, 10.0, "%", recoil.strength);
@@ -683,8 +683,8 @@ fn add_recoil_rows(s: &mut GuiSettings, recoil: Recoil) -> impl Fn() -> Recoil +
     s.add_with_label(tr("RAPID FIRE DELAY"), delay.clone());
     move || Recoil {
         enabled: enabled.borrow().get_state(),
-        strength: strength.borrow().get_value().round() as i32,
-        delay: delay.borrow().get_value().round() as i32,
+        strength: strength.borrow().get_value().round(),
+        delay: delay.borrow().get_value().round(),
     }
 }
 

@@ -130,12 +130,12 @@ fn border_modes() {
 
 #[test]
 fn crosshair_colors() {
-    assert_eq!(aim_color(0, 1, 0, false), 0xFFFFFFFF);
-    assert_eq!(aim_color(1, 2, 0, false), 0xFFFF00FF);
-    assert_eq!(aim_color(7, 2, 0, false), 0xFFFF00FF);
+    assert_eq!(aim_color(0, 1, 0, false), 0xFFFF_FFFF);
+    assert_eq!(aim_color(1, 2, 0, false), 0xFFFF_00FF);
+    assert_eq!(aim_color(7, 2, 0, false), 0xFFFF_00FF);
     // the gun's own color, white all the same when it is alone
-    assert_eq!(aim_color(1, 2, 0xFF0000FF, false), 0xFF0000FF);
-    assert_eq!(aim_color(0, 1, 0xFF0000FF, false), 0xFFFFFFFF);
+    assert_eq!(aim_color(1, 2, 0xFF00_00FF, false), 0xFF00_00FF);
+    assert_eq!(aim_color(0, 1, 0xFF00_00FF, false), 0xFFFF_FFFF);
     // pressed: mixed with the color three places further
     assert_ne!(aim_color(0, 2, 0, true), aim_color(0, 2, 0, false));
 }
@@ -448,7 +448,7 @@ fn guns_are_ordered_by_path_then_by_name() {
     );
     assert_eq!(
         guns().iter().map(|g| g.color).collect::<Vec<_>>(),
-        [0xFF000000, 0xFFFF0000, 0xFF0000FF, 0xFF0000FF]
+        [0xFF00_0000, 0xFFFF_0000, 0xFF00_00FF, 0xFF00_00FF]
     );
     // no order chosen: Main gives the players
     assert!(ordered_gun_ports().is_empty());

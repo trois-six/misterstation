@@ -105,6 +105,7 @@ fn mister_root() -> String {
 }
 
 /// Whether `source` is launched as a MiSTer core.
+#[must_use]
 pub fn is_mister_game(source: &FileData) -> bool {
     #[cfg(test)]
     if FORCE_MISTER.with(std::cell::Cell::get) {
@@ -322,6 +323,7 @@ pub struct RunningStates {
 }
 
 /// [`RunningStates`] of `game`; `None` when it has no save states.
+#[must_use]
 pub fn running_states(game: &FileDataRef) -> Option<RunningStates> {
     if !is_enabled(game) {
         return None;
@@ -348,6 +350,7 @@ impl RunningStates {
     /// The game's states, the newest first, without those of another
     /// emulator or core than the one running (upstream 35402df4). Lists
     /// the folders.
+    #[must_use]
     pub fn list(&self) -> Vec<Rc<SaveState>> {
         let configs = self.configs.iter().cloned().map(Rc::new).collect();
         let repository = SaveStateRepository::new(&self.system, configs);

@@ -241,6 +241,7 @@ pub fn game_running() -> bool {
 }
 
 /// The running game, if any.
+#[must_use]
 pub fn running_game() -> Option<Arc<RunningGame>> {
     lock_running().clone()
 }
@@ -253,6 +254,10 @@ fn set_restart(restart: Option<Restart>) -> Option<Restart> {
 /// `FileData::restartRunningGameAtState`: the running game will be
 /// launched again from its state `slot` once it ended ([`restart_game`]);
 /// the caller ends it.
+///
+/// # Errors
+///
+/// No game runs, it has no such state, or its core cannot load one.
 pub fn restart_at_state(slot: i32) -> Result<(), LoadError> {
     let game = running_game().ok_or(LoadError::NoSuchState)?;
     set_restart(Some(game.restart_at(slot)?));

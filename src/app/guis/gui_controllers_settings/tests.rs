@@ -654,10 +654,10 @@ fn the_recoil_reads_its_keys_then_the_old_list() {
     use crate::core::sinden::DriverConfig;
     use crate::core::system_conf;
     let _env = Env::new();
-    let recoil = |enabled, strength, delay| Recoil {
+    let recoil = |enabled, strength: i16, delay: i16| Recoil {
         enabled,
-        strength,
-        delay,
+        strength: strength.into(),
+        delay: delay.into(),
     };
     assert_eq!(Recoil::stored(), Recoil::DEFAULT);
     // the old list, while no new key is set

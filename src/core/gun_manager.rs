@@ -872,9 +872,9 @@ pub const ORDER_KEYS: [&str; ORDERED_GUNS] = [
 /// for one it does not know.
 fn gun_color(name: &str) -> u32 {
     match name {
-        "red" => 0xFF0000FF,
-        "blue" => 0xFFFF0000,
-        "black" => 0xFF000000,
+        "red" => 0xFF00_00FF,
+        "blue" => 0xFFFF_0000,
+        "black" => 0xFF00_0000,
         _ => 0,
     }
 }
