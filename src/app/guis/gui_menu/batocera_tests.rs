@@ -525,6 +525,7 @@ fn system_settings_list_the_filled_entries() {
             expected.push(*label);
         }
     }
+    expected.push("ENABLE ROMM INTEGRATION");
     assert_eq!(expected.first(), Some(&"INFORMATION"));
     assert_eq!(top_settings_labels(), expected);
     framebuffer::set_test_is_mister(None);

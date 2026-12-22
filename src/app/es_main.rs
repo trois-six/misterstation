@@ -2609,11 +2609,16 @@ pub fn run(argv: &[String]) -> i32 {
     // Batocera's automatic check for updates (Y12): a timer for the first
     // check while it is on, nothing otherwise
     crate::app::update_check::start();
+    // RomM: one silent look at the library once a server is paired,
+    // nothing otherwise
+    crate::app::romm::service::start_up();
 
     main_loop(&mut EsLoop::new(platform_state.clone()));
 
     crate::app::services::stop();
     crate::app::update_check::stop();
+    crate::app::romm::service::cancel();
+    crate::app::romm::queue::cancel_all();
     #[cfg(feature = "mister-system")]
     crate::app::guis::mister::game_drives::stop();
     #[cfg(feature = "mister-system")]

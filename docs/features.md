@@ -4,7 +4,7 @@ title: Features — What MiSTerStation Does
 description: The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
 tags: [misterstation, features, product]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:35:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -70,7 +70,9 @@ tracks the remaining waves.
 Batocera's EmulationStation features (menus, `batocera.conf`, theme
 format extensions, RetroAchievements, web API, downloaders, netplay,
 game options...) are listed with their status in the
-[Batocera feature list](research/batocera/features.md).
+[Batocera feature list](research/batocera/features.md). Its RomM
+integration (the games of a server at home in the lists, downloaded when
+launched) is described in [its notes](porting/batocera-romm.md).
 
 # Platforms and rendering
 

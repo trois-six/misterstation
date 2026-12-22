@@ -2163,6 +2163,13 @@ msgstr "ALLEEN ONTBREKENDE"
 msgid "SYSTEMS INCLUDED"
 msgstr "INBEGREPEN SYSTEMEN"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatisch"
+
+msgid "STORAGE"
+msgstr "OPSLAG"
+
 msgid "START NEW GAME"
 msgstr "START EEN NIEUW SPEL"
 
@@ -2602,9 +2609,6 @@ msgstr "SERVICES"
 
 msgid "SECURITY"
 msgstr "BEVEILIGING"
-
-msgid "STORAGE"
-msgstr "OPSLAG"
 
 msgid "Reloaded the games list..."
 msgstr "De spellijst is opnieuw geladen..."

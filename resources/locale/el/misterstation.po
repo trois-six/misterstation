@@ -1696,6 +1696,13 @@ msgstr "ΜΟΝΟ ΟΣΑ ΛΕΙΠΟΥΝ"
 msgid "SYSTEMS INCLUDED"
 msgstr "ΣΥΣΤΗΜΑΤΑ ΠΟΥ ΠΕΡΙΕΧΟΝΤΑΙ"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "αυτοματα"
+
+msgid "STORAGE"
+msgstr "ΑΠΟΘΗΚΕΥΣΗ"
+
 msgid "START NEW GAME"
 msgstr "ΕΚΚΙΝΗΣΗ ΝΕΟΥ ΠΑΙΧΝΙΔΙΟΥ"
 
@@ -2038,9 +2045,6 @@ msgstr "ΥΠΗΡΕΣΙΕΣ"
 
 msgid "SECURITY"
 msgstr "ΑΣΦΑΛΕΙΑ"
-
-msgid "STORAGE"
-msgstr "ΑΠΟΘΗΚΕΥΣΗ"
 
 #. Batocera 43.1: Model
 msgid "MODEL"

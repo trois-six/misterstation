@@ -1919,6 +1919,13 @@ msgstr "KUN MANGLENDE"
 msgid "SYSTEMS INCLUDED"
 msgstr "SYSTEMER INKLUDERT"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatisk"
+
+msgid "STORAGE"
+msgstr "LAGRING"
+
 msgid "START NEW GAME"
 msgstr "START NYTT SPILL"
 
@@ -2319,9 +2326,6 @@ msgstr "TJENESTER"
 
 msgid "SECURITY"
 msgstr "SIKKERHET"
-
-msgid "STORAGE"
-msgstr "LAGRING"
 
 #. Batocera 43.1: Model
 msgid "MODEL"

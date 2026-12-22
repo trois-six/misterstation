@@ -2177,6 +2177,13 @@ msgstr "NOMÉS NO TROBATS"
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEMES INCLOSOS"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automàtic"
+
+msgid "STORAGE"
+msgstr "EMMAGATZEMATGE"
+
 msgid "START NEW GAME"
 msgstr "COMENÇAR NOVA PARTIDA"
 
@@ -2617,9 +2624,6 @@ msgstr "SERVEIS"
 
 msgid "SECURITY"
 msgstr "SEGURETAT"
-
-msgid "STORAGE"
-msgstr "EMMAGATZEMATGE"
 
 msgid "Reloaded the games list..."
 msgstr "Llista de jocs recarregada…"

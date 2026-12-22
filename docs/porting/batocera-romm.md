@@ -1,0 +1,205 @@
+---
+type: Porting Notes
+title: "Porting notes: RomM (Batocera's integration of the RomM game server)"
+description: How MiSTerStation re-implements Batocera's RomM integration (pairing, the server's games in the lists, downloads, media cache, collections, play time, BIOS files, save sync on Batocera only), for Batocera and for the MiSTer, with what is asked of the server, the files, the costs, the deviations, the gaps and the tests.
+tags: [porting, batocera, romm, network, downloads, collections, saves, mister]
+status: draft
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
+sources:
+  - { id: batocera-romm, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/romm", title: "batocera-emulationstation, es-app/src/romm (7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52)" }
+  - { id: batocera-guis, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/guis", title: "batocera-emulationstation, GuiRommSettings, GuiRommPairing, GuiRommDownload, GuiRommSaves" }
+  - { id: romm-api, resource: "https://docs.romm.app/", title: "RomM documentation (REST API)" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
+---
+
+# Scope
+
+RomM[^romm-api] is a server of games one runs at home. Batocera's
+EmulationStation gained its integration in December
+2026[^batocera-romm][^batocera-guis] ([review](../research/batocera/upstream-2026-12.md)[^upstream]).
+It is re-implemented here from its behaviour, in `src/app/romm/` and
+`src/app/guis/gui_romm_*.rs`; no code is copied, from Batocera nor from
+RomM (AGPL).
+
+| | Batocera installation | MiSTer (and plain ES) |
+|---|---|---|
+| Pairing, library, media, collections, downloads, play time | yes | yes |
+| DOWNLOAD MISSING BIOS, BIOS files at launch | yes | no, not shown |
+| SYNC SAVES | yes | no, not shown (owner's decision) |
+
+# For users
+
+1. SYSTEM SETTINGS > ENABLE ROMM INTEGRATION (OTHER SETTINGS where there
+   is no SYSTEM SETTINGS). A ROMM entry appears in the main menu.
+2. ROMM > SERVER ADDRESS: `nas.local:8080`, `https://romm.example`...
+   `http://` is used when nothing is given; no internet is needed.
+3. PAIR THIS DEVICE. With RomM 5 a QR code opens the page where the
+   device is accepted; with an older one, a pairing code made on the
+   server is typed.
+4. The library is read in the background. When ROMM LIBRARY UPDATED is
+   shown, APPLY LIBRARY CHANGES puts the games in the lists, marked with a
+   cloud. Launching one downloads it first; DOWNLOAD FROM ROMM in the
+   game's menu queues it instead. DELETE GAME gives the room back, and the
+   game stays offered.
+
+The user's files always win: a game already on the card is never
+replaced, nor listed twice.
+
+# Modules
+
+| File | Batocera | What |
+|---|---|---|
+| `config.rs` | `RommConfig` | settings (`romm.*`, Batocera's keys), credentials |
+| `client.rs` | `RommClient` | HTTP, errors, resumed downloads |
+| `auth.rs` | `RommAuth` | probe, device pairing, pairing codes |
+| `platforms.rs`, `mapping.rs`, `media.rs`, `names.rs` | `RommPlatforms`, `RommSync`, `RommMedia` | a game of the server as a game here |
+| `sync.rs`, `snapshot.rs`, `service.rs` | `RommSync` | reading the library, its files, the thread |
+| `library.rs` | `RommCatalog` | the server's games among ES's |
+| `cache.rs` | `RommMediaCache`, `RommCache` | the media and their size |
+| `download.rs`, `queue.rs` | `RommDownloader`, `RommWork` | downloads |
+| `collections.rs`, `play_sessions.rs`, `bios.rs`, `saves/` | same names | |
+| `qr.rs` | qrcodegen | QR codes (byte mode, level L, up to 271 bytes) |
+
+# The server's address and certificates
+
+`http` and `https` both work. A certificate is checked like any other; a
+self-signed one is refused with a message naming the switch to turn on,
+ALLOW SELF-SIGNED CERTIFICATE (off by default). It is the only way
+verification is turned off, for this server only, and never on its own.
+With a clock that was never set, HTTPS cannot be checked: the message says
+that instead of blaming the certificate; plain HTTP works.
+
+# Secrets
+
+The token is in `credentials.json` (`~/.emulationstation/romm/`, on
+Batocera `system/configs/romm/`, as upstream), created with mode 0600. The
+MiSTer's exFAT card has no modes: everything runs as root there. The token
+is not in `batocera.conf` nor `es_settings.cfg`, is printed as
+`<redacted>`, is sent to the paired address only (a path of the server
+leading elsewhere is refused), and `core/utils/redact.rs` knows the names
+of the pairing's fields. The web API has `GET /romm_sync` (as upstream),
+which starts a synchronization and says nothing of the server.
+
+# When the network is used
+
+Nothing is read, started or asked while the integration is off: one
+setting is read at start and when the lists are loaded. Once paired:
+
+* at start, one synchronization, in the background, silent when it fails;
+* after a game of the server, its play time (when on), and on Batocera its
+  save (when on) around the launch;
+* everything else is asked for by the user.
+
+There is no timer. A server that is away fails in 5 seconds at most to
+connect, in a thread; the lists and the menus show what was last read.
+
+# The library
+
+The first synchronization reads the platforms this installation has a
+system for, 100 games at a time; the next ones what changed since. Each
+system has a snapshot, `cache/romm/<server>/library/<system>.lib`, written
+beside the previous one and renamed once complete: a cancelled or failed
+synchronization changes nothing. It stops while a game runs.
+
+RomM's platforms are matched with the systems by the server's own
+bindings, the folder's name, then a table of names; the extension of the
+file chooses between systems that share a folder (`nes` and `fds`). On a
+MiSTer the games go where the system's folder is, on the drive in use, and
+a game of several discs goes in a folder of its name, its first disc being
+the game; on Batocera it gets a playlist.
+
+The server's games are ordinary games of the lists, marked
+`is_remote`: they are never written to a `gamelist.xml`, its recovery
+files or the library index, and SCRAPE and EDIT THIS GAME'S METADATA are
+not offered for them. Once downloaded, a game's texts and media go into
+the gamelist through the usual save.
+
+# Downloads
+
+A file is received on the same card as `<name>.rommpart`, after a check of
+the free space, compared with the announced size (and the MD5 when the
+server has the file's own), then renamed without ever replacing a file. A
+cut download goes on where it stopped when it is asked again; a cancelled
+one is removed. The names of the server are reduced to what exFAT takes;
+a path that leaves its folder is refused.
+
+# Save sync (Batocera installation)
+
+`saves/` compares, before a launch, the server's current snapshot with the
+one the files come from (a ledger, in Batocera's format), and sends them
+after the game. The user chooses when both changed. Before a launch the
+server has four seconds to answer.
+
+Files are received and compared with their hash before anything is
+replaced, and the previous ones are copied to `save-backups/` (five per
+game); without that copy nothing is replaced.
+
+# Costs
+
+Estimated, not measured on the DE10-Nano yet:
+
+| | Cost |
+|---|---|
+| Integration off | one setting read at start and by load of the lists |
+| Synchronization | a page of about 1 MB of JSON, 12 bytes per game of the library, 16 bytes per media kept; priority 19 |
+| 10,000 games | about 100 requests the first time, 5 to 10 MB of snapshots |
+| Loading the lists | the snapshots read once, one record at a time |
+| Listed games of the server | what a game of ES costs with its texts: about 1 to 2 KB each |
+| Media cache | AUTOMATIC: a tenth of the card, 10 GB at most; 5 GB or a tenth of the card stay free |
+
+With tens of thousands of games on the server, the lists themselves are
+the cost on a MiSTer: about 50 MB for 30,000 games. SYSTEMS hides the ones
+not wanted, whose games are then not loaded.
+
+# Deviations
+
+* **One attempt at start.** Batocera tries six times over a minute; the
+  owner's rules leave retries to the user.
+* **Nothing is fetched while browsing.** Batocera downloads the media of
+  the selected game and ranks the cache by the last time a game was seen,
+  which writes a file as one browses; here media come with the
+  synchronization and by DOWNLOAD MEDIA AGAIN.
+* **Collections are downloaded by the queue**, one game at a time in the
+  background, instead of a popup that holds the screen.
+* **Play sessions with an unset clock are not recorded**: their dates
+  would be wrong on the server.
+* **A `.m3u` among the files of a multi-disc game is ignored**, the
+  playlist is made from the discs' numbers.
+* **Save sync**: a file of another content than announced is refused; the
+  copy of the previous files is required; files equal on both sides are
+  adopted even when the ledger is behind; the screenshot of a replaced
+  state is not kept.
+* The client introduces itself as `misterstation`.
+
+# Gaps
+
+* Save sync covers RetroArch's saves and states, MAME, melonDS and the
+  states of `es_savestates.cfg`. The memory cards and save folders of
+  standalone emulators (PCSX2, Dolphin, PPSSPP, RPCS3...), which Batocera
+  reads with its C library `sigil`, are not synchronized; nor PCSX2's
+  states (Zstandard archives).
+* The PlayStation 3 packages and the Switch updates and add-ons Batocera
+  hands to its scripts are not installed: such a file is downloaded as a
+  game's file only.
+* Arcade games are not listed on a MiSTer: RomM has the ROM sets, not the
+  `.mra` files the cores need.
+* A favorite set on a game that is not on the card lasts until the lists
+  are loaded again (its favorites come from the server's).
+
+# Tests
+
+`cargo test --lib romm` runs against a small HTTP server in the test
+process: a server away, silent, refusing the token, cutting a transfer,
+lying about sizes and hashes; hostile names and archives; a clock at 1970;
+the lists loaded with the server's games, and a gamelist written without
+them. The QR codes were read back with `zbarimg` (12 lengths from 5 to
+420 characters).
+
+What needs a real server: the pairing with RomM 4 and 5, a large library,
+the save channels. What needs the board: the time and the memory of a
+synchronization and of a load of 10,000 games.
+
+[^batocera-romm]: batocera-emulationstation, es-app/src/romm
+[^batocera-guis]: batocera-emulationstation, the RomM GUIs
+[^romm-api]: RomM documentation (REST API)
+[^upstream]: Batocera upstream review, December 2026

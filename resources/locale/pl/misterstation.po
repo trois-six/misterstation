@@ -2176,6 +2176,13 @@ msgstr "TYLKO BRAKUJĄCE"
 msgid "SYSTEMS INCLUDED"
 msgstr "UWZGLĘDNIONE SYSTEMY"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatycznie"
+
+msgid "STORAGE"
+msgstr "PRZECHOWYWANIE DANYCH"
+
 msgid "START NEW GAME"
 msgstr "ROZPOCZNIJ NOWĄ GRĘ"
 
@@ -2615,9 +2622,6 @@ msgstr "USŁUGI"
 
 msgid "SECURITY"
 msgstr "BEZPIECZEŃSTWO"
-
-msgid "STORAGE"
-msgstr "PRZECHOWYWANIE DANYCH"
 
 msgid "Reloaded the games list..."
 msgstr "Ponownie załadowano listę gier..."

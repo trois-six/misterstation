@@ -1927,6 +1927,13 @@ msgstr "POUZE CHYBĚJÍCÍ"
 msgid "SYSTEMS INCLUDED"
 msgstr "OBSAŽENÉ SYSTÉMY"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automaticky"
+
+msgid "STORAGE"
+msgstr "ULOŽIŠTĚ"
+
 msgid "START NEW GAME"
 msgstr "START NOVÉ HRY"
 
@@ -2336,9 +2343,6 @@ msgstr "SLUŽBY"
 
 msgid "SECURITY"
 msgstr "BEZPEČNOST"
-
-msgid "STORAGE"
-msgstr "ULOŽIŠTĚ"
 
 #. Batocera 43.1: Model
 msgid "MODEL"

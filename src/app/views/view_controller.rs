@@ -1317,6 +1317,20 @@ impl ViewController {
             refuse_launch_during_update();
             return;
         }
+        // a game of the RomM server: downloaded, then launched the same way
+        if game.is_remote() {
+            crate::app::guis::gui_romm_download::start(game, move |game| {
+                get().launch_checked(
+                    &game,
+                    center_camera_on,
+                    check_launch_options,
+                    options,
+                    check_archive,
+                );
+            });
+            return;
+        }
+
         // MiSTer: a zipped disc game is unpacked in place first
         if check_archive && crate::app::guis::gui_mister_unpack::needs_check(game) {
             crate::app::guis::gui_mister_unpack::start(game, move |game| {
@@ -1359,6 +1373,15 @@ impl ViewController {
         // Batocera's checkLaunchOptions on a Batocera installation: the
         // system misses a BIOS file
         if check_launch_options && missing_bios_at_launch(game) {
+            // the RomM server may have them
+            if crate::app::romm::bios::is_available()
+                && !crate::app::guis::gui_romm_download::bios_asked(game)
+            {
+                crate::app::guis::gui_romm_download::fetch_bios(game, move |game| {
+                    get().launch_checked(&game, center_camera_on, true, options, check_archive);
+                });
+                return;
+            }
             let game = game.clone();
             window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                 tr(
@@ -1395,6 +1418,18 @@ impl ViewController {
                     get().launch_checked(&game, center_camera_on, false, options, check_archive);
                 });
             })));
+            return;
+        }
+
+        // Batocera installation: SYNC SAVES of RomM
+        let (again, next_options) = (game.clone(), options.clone());
+        if crate::app::guis::gui_romm_saves::before_launch(game, move || {
+            let (game, options) = (again.clone(), next_options.clone());
+            // a message box may be handling this input
+            window::defer(move || {
+                get().launch_checked(&game, center_camera_on, false, options, check_archive);
+            });
+        }) {
             return;
         }
 

@@ -1105,7 +1105,7 @@ fn rename_noreplace_syscall(from: &Path, to: &Path) -> std::result::Result<bool,
 /// `rename(from, to)` of a file that never replaces `to` (a memory card):
 /// `RENAME_NOREPLACE`, else `to` claimed with `O_EXCL` (which fails on
 /// anything there) and `from` renamed over the empty file it made.
-fn rename_no_replace(from: &Path, to: &Path) -> std::result::Result<(), UnpackError> {
+pub(crate) fn rename_no_replace(from: &Path, to: &Path) -> std::result::Result<(), UnpackError> {
     if rename_noreplace_syscall(from, to)? {
         return Ok(());
     }

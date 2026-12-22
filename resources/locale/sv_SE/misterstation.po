@@ -2172,6 +2172,13 @@ msgstr "ENDAST SAKNAD"
 msgid "SYSTEMS INCLUDED"
 msgstr "SYSTEM INGÅR"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatisk"
+
+msgid "STORAGE"
+msgstr "FÖRVARING"
+
 msgid "START NEW GAME"
 msgstr "STARTA NYTT SPEL"
 
@@ -2611,9 +2618,6 @@ msgstr "TJÄNSTER"
 
 msgid "SECURITY"
 msgstr "SÄKERHET"
-
-msgid "STORAGE"
-msgstr "FÖRVARING"
 
 msgid "Reloaded the games list..."
 msgstr "Läste om spellistan..."

@@ -104,6 +104,8 @@ pub(super) fn add_main_entries(gui: &mut GuiMenu, is_full_ui: bool) {
             "iconUpdates",
         );
 
+        super::add_romm_entry(gui);
+
         gui.add_entry(
             tr("SYSTEM SETTINGS"),
             true,

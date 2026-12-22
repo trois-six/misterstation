@@ -159,6 +159,7 @@ unless stated.
 | `GET /music`, `/music/queue`, `/music/sources`, `/music/playlists`; `POST /music/toggle`, `/next`, `/previous`, `/skipto`, `/source`, `/playlist`, `/volume`, `/ingamevolume`, `/ingames` | UI thread; `/music/playlists` asks the service from the server thread; server thread during a game | the menu music and its sources, `ETag` on `/music` and `/music/queue`; no token nor stream address in the answers; `GET /music/cover` is a `404`; see the [music sources](batocera-music-sources.md) |
 | `GET /isIdle` | UI thread (scraper, hasher, MiSTer updater) | `[ true ]` `200` or `[ false ]` `201` |
 | `GET /reloadgames` | posted | `GuiMenu::updateGameLists(false)`: every game reloaded with Batocera's pre-gamelists hook, the gamelist settings kept |
+| `GET /romm_sync` | the request's thread | starts a synchronization of the [RomM](batocera-romm.md) library (`?full=1`: all of it): 200, 409 when one runs, 503 when no server is paired. It says nothing of the server |
 | `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |
 | `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer and fires `game-selected` first (system, path, name, as the game list does: upstream c0b74d4c[^upstream]) | `404` when not found (Batocera answered `200`); a trailing newline is ignored |
 | `POST /input` | UI thread | a press and release of the keyboard configuration's input |

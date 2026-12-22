@@ -2511,6 +2511,19 @@ msgstr "SOLO MANCANTI"
 msgid "SYSTEMS INCLUDED"
 msgstr "INCLUSI I SISTEMI"
 
+msgid "STATUS"
+msgstr "STATO"
+
+msgid "PAIRING..."
+msgstr "ASSOCIAZIONE..."
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatico"
+
+msgid "STORAGE"
+msgstr "ARCHIVIO"
+
 msgid "KEEP"
 msgstr "MANTIENI"
 
@@ -3032,9 +3045,6 @@ msgstr "SERVIZI"
 
 msgid "SECURITY"
 msgstr "SICUREZZA"
-
-msgid "STORAGE"
-msgstr "ARCHIVIO"
 
 msgid "VIDEO & AUDIO"
 msgstr "VIDEO & AUDIO"
@@ -3980,9 +3990,6 @@ msgstr "ADATTATORE BLUETOOTH RESETTATO"
 msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
 msgstr "RESET DELL'ADATTATORE BLUETOOTH NON RIUSCITO ({})"
 
-msgid "PAIRING..."
-msgstr "ASSOCIAZIONE..."
-
 msgid "TRUSTING..."
 msgstr "AUTORIZZAZIONE..."
 
@@ -4018,9 +4025,6 @@ msgstr "COMPUTER"
 
 msgid "CONNECTED  {} %"
 msgstr "CONNESSO  {} %"
-
-msgid "STATUS"
-msgstr "STATO"
 
 msgid "UNAVAILABLE"
 msgstr "NON DISPONIBILE"

@@ -2164,6 +2164,13 @@ msgstr "SÓ QUE FALTAN"
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEMAS INCLUÍDOS"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automático"
+
+msgid "STORAGE"
+msgstr "ALMACENAMENTO"
+
 msgid "START NEW GAME"
 msgstr "INICIAR XOGO NOVO"
 
@@ -2603,9 +2610,6 @@ msgstr "SERVIZOS"
 
 msgid "SECURITY"
 msgstr "SEGURIDADE"
-
-msgid "STORAGE"
-msgstr "ALMACENAMENTO"
 
 msgid "Reloaded the games list..."
 msgstr "Lista de xogos recargada..."

@@ -56,6 +56,7 @@ use self::state::{
 };
 use crate::app::file_data::{FileData, FileDataRef, FileType, PlaceholderValue};
 use crate::app::guis::gui_settings::GuiSettings;
+use crate::app::guis::{gui_romm_saves, gui_save_state};
 use crate::app::mister;
 use crate::app::views::gamelist::hooks;
 use crate::core::components::option_list_component::OptionListComponent;
@@ -196,6 +197,38 @@ fn layouts(source: &FileData) -> (String, Vec<Rc<SaveStateConfig>>) {
         |emulator| system.get_default_core(emulator),
     );
     (system.get_name().to_owned(), configs)
+}
+
+/// The layout of the states `source` makes with this emulator and core
+/// (RomM's save sync): the core's own, else the emulator's.
+pub fn layout_for(source: &FileData, emulator: &str, core: &str) -> Option<SaveStateConfig> {
+    let (_, configs) = layouts(source);
+    configs
+        .iter()
+        .find(|c| c.emulator == emulator && c.core == core)
+        .or_else(|| configs.iter().find(|c| c.emulator == emulator))
+        // Batocera's built-in layout names no emulator: RetroArch's
+        .or_else(|| {
+            configs
+                .iter()
+                .find(|c| c.racommands && emulator == "libretro")
+        })
+        .map(|c| SaveStateConfig::clone(c))
+}
+
+/// Whether the next launch of `game` starts from a state the user chose.
+pub fn is_state_chosen(game: &FileDataRef) -> bool {
+    let source = game.get_source_file_data();
+    PENDING.with(|p| {
+        p.borrow()
+            .as_ref()
+            .is_some_and(|(path, _)| path == source.get_path())
+    })
+}
+
+/// Forgets the folders listed: files changed in them (RomM's save sync).
+pub fn forget_files() {
+    REPOSITORIES.with(|r| r.borrow_mut().clear());
 }
 
 /// `getSaveStateRepository()` of a game's system: made (and its folders
@@ -455,8 +488,12 @@ pub fn launch_from(game: &FileDataRef, state: SaveState) {
         LAUNCHED.with(|l| l.borrow_mut().push(source.get_path().to_owned()));
     }
     #[cfg(not(test))]
+    launch(game);
+}
+
+/// Launches `game` after the current event, from the center of the screen.
+fn launch(game: &FileDataRef) {
     let game = game.clone();
-    #[cfg(not(test))]
     crate::core::window::defer(move || {
         let center = crate::core::math::Vec3::new(
             crate::core::renderer::get_screen_width() as f32 / 2.0,
@@ -715,15 +752,31 @@ impl hooks::SaveStates for Service {
     }
 
     fn show(&self, game: &FileDataRef) {
-        crate::app::guis::gui_save_state::open(game);
+        let shown = game.clone();
+        // RomM: the states of the other devices first
+        if !gui_romm_saves::sync_then(game, move || gui_save_state::open(&shown)) {
+            gui_save_state::open(game);
+        }
     }
 
     /// K4: SHOW SAVESTATE MANAGER (`savestates`): always (`1`), or when
     /// the game has states (`2`).
     fn launch(&self, game: &FileDataRef) -> bool {
         let mode = game.get_current_game_setting("savestates");
+        if mode != "1" && mode != "2" {
+            return false;
+        }
+        // RomM: the states of the other devices first
+        let synced = game.clone();
+        if gui_romm_saves::sync_then(game, move || {
+            if !Self.launch(&synced) {
+                launch(&synced);
+            }
+        }) {
+            return true;
+        }
         if mode == "1" || (mode == "2" && has_save_states(game)) {
-            crate::app::guis::gui_save_state::open(game);
+            gui_save_state::open(game);
             return true;
         }
         false

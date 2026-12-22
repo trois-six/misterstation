@@ -921,6 +921,17 @@ when there is one, the start of it and of `es_systems.cfg` (their
 `<systemList>` tags), and the catalogue is parsed instead of
 `es_systems.cfg`. Nothing else is read, polled or kept.
 
+## RomM
+
+The games of a [RomM](https://romm.app) server at home appear in the lists
+with a cloud and are downloaded when launched: SYSTEM SETTINGS > ENABLE
+ROMM INTEGRATION, then ROMM in the main menu for the address and the
+pairing. It works on a local network without internet, over `http` or
+`https`. Nothing is asked of the network until a server is paired. The
+files go where the cores expect them, never over a file of yours. Saves
+are not synchronized on a MiSTer. See the
+[porting notes](porting/batocera-romm.md).
+
 ## Core builds and RetroAchievements
 
 The other builds of a system's core that Update_All's databases install

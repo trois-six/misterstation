@@ -116,6 +116,8 @@ pub(super) fn open_system_settings_at(led_mode: bool) {
     // for when the reader is turned on)
     menu_stubs::accessibility_rows(&mut s, &flags);
 
+    crate::app::guis::gui_romm_settings::add_enable_switch(&mut s, super::super::reopen_main_menu);
+
     add_ui_mode_row(&mut s);
 
     s.add_group(tr("HARDWARE"));

@@ -2136,6 +2136,13 @@ msgstr "CSAK HIÁNYZÓ"
 msgid "SYSTEMS INCLUDED"
 msgstr "RENDSZEREK TARTALMAZZÁK"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatikus"
+
+msgid "STORAGE"
+msgstr "TÁROLÓ"
+
 msgid "START NEW GAME"
 msgstr "ÚJ JÁTÉK INDÍTÁSA"
 
@@ -2572,9 +2579,6 @@ msgstr "SZOLGÁLTATÁSOK"
 
 msgid "SECURITY"
 msgstr "BIZTONSÁG"
-
-msgid "STORAGE"
-msgstr "TÁROLÓ"
 
 msgid "Reloaded the games list..."
 msgstr "Újratöltöttem a játékok listáját..."

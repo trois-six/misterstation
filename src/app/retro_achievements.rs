@@ -1462,6 +1462,10 @@ pub fn games_to_index(
             .get_root_folder()
             .get_files_recursive(FileType::Game as u32, false)
         {
+            // (nothing to hash yet)
+            if file.is_remote() {
+                continue;
+            }
             let (net_play, cheevos) = {
                 let md = file.metadata.borrow();
                 (

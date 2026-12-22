@@ -108,6 +108,10 @@ pub enum ContentType {
     StoreInstall,
     /// `CONTENT_STORE_UNINSTALL`.
     StoreUninstall,
+    /// A game of the RomM server (`romm::queue`).
+    RommGame,
+    /// The media of a game of the RomM server.
+    RommMedia,
 }
 
 impl ContentType {
@@ -120,6 +124,8 @@ impl ContentType {
             Self::BezelUninstall => tr("BEZELS UNINSTALLED SUCCESSFULLY"),
             Self::StoreInstall => tr("PACKAGE INSTALLED SUCCESSFULLY"),
             Self::StoreUninstall => tr("PACKAGE REMOVED SUCCESSFULLY"),
+            Self::RommGame => tr("GAME DOWNLOADED"),
+            Self::RommMedia => tr("MEDIA DOWNLOADED"),
         }
     }
 }
@@ -378,7 +384,7 @@ pub fn free_space(path: &str) -> Option<u64> {
 
 /// Fails unless `needed` bytes plus the margin are free at `path` (an
 /// unknown free space passes).
-fn check_free_space(path: &str, needed: u64) -> Result<(), String> {
+pub(crate) fn check_free_space(path: &str, needed: u64) -> Result<(), String> {
     let Some(free) = free_space(path) else {
         return Ok(());
     };
@@ -645,6 +651,9 @@ pub fn uninstall_theme(
 // The queue (ContentInstaller)
 // ---------------------------------------------------------------------------
 
+/// What a job of another module does ([`enqueue_task`]).
+pub type Task = Box<dyn FnOnce(Progress<'_>) -> Result<(), String> + Send>;
+
 /// A queued item, with what the worker needs (read on the UI thread).
 struct Job {
     kind: ContentType,
@@ -653,6 +662,9 @@ struct Job {
     /// The theme of a theme job.
     theme: Option<BatoceraTheme>,
     install_folder: String,
+    /// Another module's work and the name shown for it (its `name` tells
+    /// it from the others).
+    task: Option<(String, Task)>,
 }
 
 /// `ContentInstaller`'s statics and instance.
@@ -723,6 +735,20 @@ pub fn enqueue(kind: ContentType, theme: &BatoceraTheme) -> bool {
         name: theme.name.clone(),
         theme: Some(theme.clone()),
         install_folder: install_folder(),
+        task: None,
+    })
+}
+
+/// Queues the work `run` of another module, told from the others by `id`
+/// and shown as `label`. False when it is already queued or in progress.
+/// To be called on the UI thread.
+pub(crate) fn enqueue_task(kind: ContentType, id: &str, label: &str, run: Task) -> bool {
+    push(Job {
+        kind,
+        name: id.to_owned(),
+        theme: None,
+        install_folder: String::new(),
+        task: Some((label.to_owned(), run)),
     })
 }
 
@@ -739,6 +765,7 @@ pub fn enqueue_script(kind: ContentType, name: &str) -> bool {
         name: name.to_owned(),
         theme: None,
         install_folder: String::new(),
+        task: None,
     })
 }
 
@@ -807,7 +834,7 @@ fn unpaused(q: MutexGuard<'static, Queue>) -> MutexGuard<'static, Queue> {
 /// `threadUpdate`: installs the queued items in order, then ends.
 fn worker() {
     let mut q = unpaused(queue());
-    while let Some(job) = q.queue.pop_front() {
+    while let Some(mut job) = q.queue.pop_front() {
         q.current += 1;
         q.update_title();
         q.processing = Some((job.kind, job.name.clone()));
@@ -822,7 +849,14 @@ fn worker() {
                 card.update_text(text, "");
             }
         };
+        let (label, task) = job.task.take().map_or_else(
+            || (job.name.clone(), None),
+            |(label, task)| (label, Some(task)),
+        );
         let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            if let Some(task) = task {
+                return task(&progress);
+            }
             match (job.kind, &job.theme) {
                 (ContentType::ThemeInstall, Some(theme)) => {
                     install_theme(theme, &job.install_folder, &progress)
@@ -837,7 +871,7 @@ fn worker() {
 
         let success = result.is_ok();
         let message = match &result {
-            Ok(()) => format!("{ICONINDEX}{} : {}", job.name, job.kind.success_message()),
+            Ok(()) => format!("{ICONINDEX}{label} : {}", job.kind.success_message()),
             Err(e) => {
                 log::error!("ContentInstaller: {} failed: {e}", job.name);
                 format!("{ICONINDEX}{}: {e}", tr("AN ERROR OCCURRED"))
@@ -884,7 +918,10 @@ fn run_script(
         ContentType::StoreUninstall => {
             api_system::uninstall_batocera_store_package(name, &progress)
         }
-        ContentType::ThemeInstall | ContentType::ThemeUninstall => {
+        ContentType::ThemeInstall
+        | ContentType::ThemeUninstall
+        | ContentType::RommGame
+        | ContentType::RommMedia => {
             return Err(tr("INTERNAL ERROR").to_owned());
         }
     };

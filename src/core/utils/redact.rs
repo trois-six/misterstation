@@ -13,7 +13,7 @@ pub const REDACTED: &str = "<redacted>";
 
 /// The query keys whose values are secrets: ScreenScraper's user and
 /// developer logins (`ssid`, `sspassword`, `devid`, `devpassword`),
-/// TheGamesDB's `apikey`, tokens and OAuth secrets, matched without case.
+/// TheGamesDB's `apikey`, tokens, OAuth secrets and pairing codes, matched without case.
 const SECRET_KEYS: &[&str] = &[
     "ssid",
     "sspassword",
@@ -26,6 +26,11 @@ const SECRET_KEYS: &[&str] = &[
     "x-plex-token",
     "secret",
     "password",
+    // RomM's pairing
+    "access_token",
+    "raw_token",
+    "device_code",
+    "code",
 ];
 
 /// `url` as it may be logged: the user and password of its authority

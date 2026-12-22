@@ -608,6 +608,8 @@ fn remote_control() {
 
     assert_eq!(api.get("/reloadgames").status, 200);
     assert_eq!(test_util::ext::take_log(), ["update game lists"]);
+    // RomM: no server is paired
+    assert_eq!(api.get("/romm_sync").status, 503);
 
     // destructive requests are refused by default
     assert_eq!(api.get("/quit").status, 403);

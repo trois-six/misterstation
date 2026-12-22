@@ -98,6 +98,13 @@ impl<'a> Object<'a> {
         self
     }
 
+    /// `"key":value`, `value` being JSON already.
+    pub fn raw(&mut self, key: &str, value: &str) -> &mut Self {
+        self.key(key);
+        self.out.push_str(value);
+        self
+    }
+
     /// Closes the object.
     pub fn end(self) {
         self.out.push('}');

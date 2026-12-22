@@ -2149,6 +2149,13 @@ msgstr "Iba chýbajúce"
 msgid "SYSTEMS INCLUDED"
 msgstr "Systémy zahrnuté"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automaticky"
+
+msgid "STORAGE"
+msgstr "Úložisko"
+
 msgid "START NEW GAME"
 msgstr "Spustiť novú hru"
 
@@ -2585,9 +2592,6 @@ msgstr "Služby"
 
 msgid "SECURITY"
 msgstr "Zabezpečenie"
-
-msgid "STORAGE"
-msgstr "Úložisko"
 
 msgid "Reloaded the games list..."
 msgstr "Znovu načítaný zoznam hier..."

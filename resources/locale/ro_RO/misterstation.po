@@ -2177,6 +2177,13 @@ msgstr "DOAR CELE LIPSĂ"
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEME INCLUSE"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automat"
+
+msgid "STORAGE"
+msgstr "STOCARE"
+
 msgid "START NEW GAME"
 msgstr "ÎNCEPE UN NOU JOC"
 
@@ -2616,9 +2623,6 @@ msgstr "SERVICII"
 
 msgid "SECURITY"
 msgstr "SECURITATE"
-
-msgid "STORAGE"
-msgstr "STOCARE"
 
 msgid "Reloaded the games list..."
 msgstr "S-a reîncărcat lista de jocuri..."

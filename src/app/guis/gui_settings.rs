@@ -204,7 +204,10 @@ fn set_string_value(id: &str, value: &str, store_in_settings: bool) -> bool {
         settings::set_string(id, value);
         changed
     } else {
-        system_conf::set(id, value)
+        // (a key never set and AUTO are the same)
+        let unset = |v: &str| v.is_empty() || v == "auto";
+        let was_unset = unset(&system_conf::get(id));
+        system_conf::set(id, value) && !(was_unset && unset(value))
     }
 }
 
@@ -770,7 +773,10 @@ impl GuiSettings {
                 settings::set_bool(&id, state);
                 changed
             } else {
-                system_conf::set_bool(&id, state)
+                // (a key never set is off)
+                let changed = system_conf::get_bool(&id, false) != state;
+                system_conf::set_bool(&id, state);
+                changed
             };
             if changed && let Some(on_changed) = &on_changed {
                 on_changed();

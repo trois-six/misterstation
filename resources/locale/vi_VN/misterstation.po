@@ -1920,6 +1920,13 @@ msgstr "CHỈ THIẾU"
 msgid "SYSTEMS INCLUDED"
 msgstr "BAO GỒM HỆ THỐNG"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "tự động"
+
+msgid "STORAGE"
+msgstr "LƯU TRỮ"
+
 msgid "START NEW GAME"
 msgstr "BẮT ĐẦU TRÒ CHƠI MỚI"
 
@@ -2320,9 +2327,6 @@ msgstr "DỊCH VỤ"
 
 msgid "SECURITY"
 msgstr "BẢO MẬT"
-
-msgid "STORAGE"
-msgstr "LƯU TRỮ"
 
 #. Batocera 43.1: Model
 msgid "MODEL"

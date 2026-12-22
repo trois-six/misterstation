@@ -2174,6 +2174,13 @@ msgstr "SADECE EKSİKLER"
 msgid "SYSTEMS INCLUDED"
 msgstr "DAHİL EDİLMİŞ SİSTEMLER"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "OTOMATİK"
+
+msgid "STORAGE"
+msgstr "DEPOLAMA"
+
 msgid "START NEW GAME"
 msgstr "YENİ OYUN BAŞLAT"
 
@@ -2613,9 +2620,6 @@ msgstr "SERVİSLER"
 
 msgid "SECURITY"
 msgstr "GÜVENLİK"
-
-msgid "STORAGE"
-msgstr "DEPOLAMA"
 
 msgid "Reloaded the games list..."
 msgstr "Oyun listesi yeniden yükleniyor..."

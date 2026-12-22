@@ -1314,6 +1314,13 @@ msgstr "ללא"
 msgid "UNLOCK SOUND"
 msgstr "ביטול נעילת שמע"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "אוטומטי"
+
+msgid "STORAGE"
+msgstr "איחסון"
+
 msgid "START NEW GAME"
 msgstr "התחלת משחק חדש"
 
@@ -1599,9 +1606,6 @@ msgstr "שירותים"
 
 msgid "SECURITY"
 msgstr "אבטחה"
-
-msgid "STORAGE"
-msgstr "איחסון"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "אוספים אוטומטיים"

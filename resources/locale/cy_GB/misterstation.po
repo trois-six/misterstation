@@ -1239,6 +1239,13 @@ msgstr "GWELD MANYLION"
 msgid "none"
 msgstr "dim"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "awtomatig"
+
+msgid "STORAGE"
+msgstr "STORFA"
+
 msgid "START NEW GAME"
 msgstr "DECHRAU GÊM NEWYDD"
 
@@ -1460,9 +1467,6 @@ msgstr "GOSODIADAU RHWYDWAITH"
 
 msgid "SECURITY"
 msgstr "DIOGELWCH"
-
-msgid "STORAGE"
-msgstr "STORFA"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "CASGLIADAU AWTOMATIG"

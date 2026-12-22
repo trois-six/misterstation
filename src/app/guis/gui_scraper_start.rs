@@ -270,6 +270,10 @@ fn get_candidates(
             .get_root_folder()
             .get_files_recursive(FileType::Game.mask(), false);
         for game in games {
+            // (a game to download is described by its server)
+            if game.is_remote() {
+                continue;
+            }
             let md = game.metadata.borrow();
             // isOlderThan
             if days > 0 {

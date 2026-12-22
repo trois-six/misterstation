@@ -2171,6 +2171,13 @@ msgstr "المفقودة فقط"
 msgid "SYSTEMS INCLUDED"
 msgstr "الأنظمة المعنية"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "تلقائي"
+
+msgid "STORAGE"
+msgstr "التخزين"
+
 msgid "START NEW GAME"
 msgstr "بدئ لُعبة جديدة"
 
@@ -2610,9 +2617,6 @@ msgstr "خدمات"
 
 msgid "SECURITY"
 msgstr "الأمان"
-
-msgid "STORAGE"
-msgstr "التخزين"
 
 msgid "Reloaded the games list..."
 msgstr "تم إعادة تحميل قائمة الألعاب …"

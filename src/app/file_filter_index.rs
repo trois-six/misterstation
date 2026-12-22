@@ -70,12 +70,13 @@ pub enum FilterIndexType {
     SpinnerFilter,
     HasMediaFilter,
     MissingMediaFilter,
+    DownloadedFilter,
 }
 
 use FilterIndexType::*;
 
 /// The number of [`FilterIndexType`] values.
-const TYPE_COUNT: usize = 22;
+const TYPE_COUNT: usize = 23;
 
 /// ES's types, indexed at load.
 const ES_TYPES: [FilterIndexType; 7] = [
@@ -89,7 +90,7 @@ const ES_TYPES: [FilterIndexType; 7] = [
 ];
 
 /// Batocera's types, indexed on first use.
-const BATOCERA_TYPES: [FilterIndexType; 14] = [
+const BATOCERA_TYPES: [FilterIndexType; 15] = [
     FamilyFilter,
     TagFilter,
     YearFilter,
@@ -104,10 +105,12 @@ const BATOCERA_TYPES: [FilterIndexType; 14] = [
     SpinnerFilter,
     HasMediaFilter,
     MissingMediaFilter,
+    DownloadedFilter,
 ];
 
 /// The yes / no types (Batocera offers both values whatever the games).
-const BOOL_TYPES: [FilterIndexType; 7] = [
+const BOOL_TYPES: [FilterIndexType; 8] = [
+    DownloadedFilter,
     PlayedFilter,
     CheevosFilter,
     VerticalFilter,
@@ -198,7 +201,7 @@ const FILTER_DECLS: [FilterDataDecl; 7] = [
 /// ES's HIDDEN kept at the place of Batocera's unused id 8; ES's labels
 /// for ES's types.
 #[rustfmt::skip]
-const ALL_FILTER_DECLS: [FilterDataDecl; 21] = [
+const ALL_FILTER_DECLS: [FilterDataDecl; 22] = [
     //type                  //primaryKey    //hasSecondaryKey   //secondaryKey  //menuLabel
     decl(GenreFilter,        "genre",        true,               "genre",        n_("GENRE")),
     decl(FamilyFilter,       "family",       false,              "",             n_("FAMILY")),
@@ -220,6 +223,8 @@ const ALL_FILTER_DECLS: [FilterDataDecl; 21] = [
     decl(MissingMediaFilter, "missingMedia", false,              "",             n_("MISSING MEDIAS")),
     decl(TrackballFilter,    "trackball",    false,              "",             n_("TRACKBALL")),
     decl(SpinnerFilter,      "spinner",      false,              "",             n_("SPINNER")),
+    // (a game on the card, or only on the RomM server)
+    decl(DownloadedFilter,   "downloaded",   false,              "",             n_("DOWNLOADED")),
     decl(PubdevFilter,       "developer",    true,               "publisher",    n_("PUBLISHER / DEVELOPER")),
 ];
 
@@ -861,6 +866,13 @@ impl FileFilterIndex {
             WheelFilter => return Cow::Borrowed(flag(GameTrait::Wheel)),
             TrackballFilter => return Cow::Borrowed(flag(GameTrait::Trackball)),
             SpinnerFilter => return Cow::Borrowed(flag(GameTrait::Spinner)),
+            DownloadedFilter => {
+                return Cow::Borrowed(if is_game && game.is_remote() {
+                    "FALSE"
+                } else {
+                    "TRUE"
+                });
+            }
             _ => Cow::Borrowed(""),
         };
 
@@ -1564,7 +1576,7 @@ pub struct CollectionFilter {
 
 /// The element names of each type in a `.xcc` file.
 #[rustfmt::skip]
-const XCC_ELEMENTS: [(&str, FilterIndexType); 20] = [
+const XCC_ELEMENTS: [(&str, FilterIndexType); 21] = [
     ("genre", GenreFilter),
     ("family", FamilyFilter),
     ("players", PlayerFilter),
@@ -1585,6 +1597,7 @@ const XCC_ELEMENTS: [(&str, FilterIndexType); 20] = [
     ("hasMedia", HasMediaFilter),
     ("missingMedia", MissingMediaFilter),
     ("tag", TagFilter),
+    ("downloaded", DownloadedFilter),
 ];
 
 impl CollectionFilter {
