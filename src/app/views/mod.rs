@@ -1,5 +1,6 @@
 //! Port of `es-app/src/views`.
 
+pub mod artwork_prefetch;
 pub mod folder_options;
 pub mod folder_rotation;
 pub mod gamelist;

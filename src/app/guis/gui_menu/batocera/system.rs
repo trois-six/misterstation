@@ -1276,6 +1276,7 @@ pub(super) fn open_developer_settings() {
 
     s.add_group(tr("OPTIMIZATIONS"));
 
+    crate::app::guis::gui_menu::add_prefetch_row(&mut s);
     s.add_switch(
         tr("PRELOAD UI ELEMENTS ON BOOT"),
         tr("Reduces lag when entering gamelists from the system menu, increases boot time"),

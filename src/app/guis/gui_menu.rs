@@ -1381,6 +1381,7 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );
+    add_prefetch_row(s);
     s.add_switch(
         tr("PRELOAD UI ELEMENTS ON BOOT"),
         tr("Reduces lag when entering gamelists from the system menu, increases boot time"),
@@ -1402,6 +1403,18 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             ext::update_systems_list();
         }
     });
+}
+
+/// Degauss's image preparation (`artwork_prefetch`), off by default (both
+/// forms of the menu).
+pub(crate) fn add_prefetch_row(s: &mut GuiSettings) {
+    s.add_switch(
+        tr("PREPARE NEARBY ARTWORK"),
+        tr("Reads the artwork of the next games while the list is at rest."),
+        crate::app::views::artwork_prefetch::SETTING,
+        true,
+        None,
+    );
 }
 
 /// Degauss's HOLD SHORTCUTS (UI SETTINGS, both forms of the menu): the

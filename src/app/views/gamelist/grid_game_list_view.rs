@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
-    FolderPreviewHosts, MetaDataPanel, fade_components, info_panel_game, register_fade,
-    show_folder_preview,
+    FolderPreviewHosts, MetaDataPanel, fade_components, info_panel_game, list_place, panel_artwork,
+    register_fade, show_folder_preview,
 };
 use super::game_binding::GameBindingSource;
 use super::game_name_formatter;
@@ -29,6 +29,7 @@ use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::math::{Transform, Vec3};
 use crate::core::renderer;
+use crate::core::resources::texture_resource::TextureResource;
 use crate::core::theme_data::{ThemeData, theme_flags};
 use crate::core::video::{self, VideoUse};
 use crate::core::window;
@@ -523,6 +524,23 @@ impl IGameListView for GridGameListView {
     }
     fn open_folder(&self) -> Option<FileDataRef> {
         self.simple().cursor_stack.last().cloned()
+    }
+    fn cursor_place(&self) -> Option<(usize, usize)> {
+        list_place(self.grid.borrow().ilist())
+    }
+    fn prefetch_artwork(&self, index: usize) -> Vec<Rc<TextureResource>> {
+        let list = self.grid.borrow();
+        let Some(entry) = list.ilist().entries.get(index) else {
+            return Vec::new();
+        };
+        panel_artwork(
+            &entry.object,
+            &self.simple.theme,
+            &self.image,
+            None,
+            &self.marquee,
+            Some(&self.video),
+        )
     }
     fn set_theme_name(&mut self, name: &str) {
         self.simple.custom_theme_name =

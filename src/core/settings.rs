@@ -286,6 +286,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("Overscan", B(false)),
         ("PortableCollections", B(false)),
         ("PreloadMedias", B(false)),
+        // Degauss: the artwork around the selected game read at rest
+        // (`views::artwork_prefetch`)
+        ("PreloadNeighbourArtwork", B(false)),
         ("PreloadUI", B(false)),
         ("PublicWebAccess", B(false)),
         ("QuickJumpLetter", B(false)),
