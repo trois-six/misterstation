@@ -571,6 +571,21 @@ msgstr "要搜尋什麼"
 msgid "accept result"
 msgstr "確認結果"
 
+msgid "YES"
+msgstr "是"
+
+msgid "NO"
+msgstr "否"
+
+msgid "CHOOSE"
+msgstr "瀏覽"
+
+msgid "SELECT"
+msgstr "選擇"
+
+msgid "ZOOM"
+msgstr "縮放"
+
 msgid "DEVICE OPTIONS"
 msgstr "裝置選項"
 
@@ -659,9 +674,6 @@ msgstr "建立新的動態合輯"
 
 msgid "OPTIONS"
 msgstr "選項"
-
-msgid "NO"
-msgstr "否"
 
 msgid "ALPHABETICALLY"
 msgstr "依字母順序"
@@ -1040,9 +1052,6 @@ msgstr "尋找相似的遊戲..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "您確定要刪除這個項目嗎？"
 
-msgid "YES"
-msgstr "是"
-
 msgid "GAME MEDIA"
 msgstr "遊戲媒體"
 
@@ -1358,9 +1367,6 @@ msgstr "移動"
 
 msgid "START"
 msgstr "開始"
-
-msgid "SELECT"
-msgstr "選擇"
 
 msgid "PLAYER 1"
 msgstr "玩家 1"
@@ -3269,9 +3275,6 @@ msgstr "螢幕閱讀器已啟用"
 msgid "SCREEN READER DISABLED"
 msgstr "螢幕閱讀器已停用"
 
-msgid "CHOOSE"
-msgstr "瀏覽"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "未知"
@@ -3389,6 +3392,10 @@ msgid "SPACE"
 msgstr "空白鍵"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "選擇"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "選擇"
 
@@ -3411,10 +3418,6 @@ msgstr "D-PAD 右"
 msgctxt "joystick"
 msgid "START"
 msgstr "開始"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "選擇"
 
 msgctxt "joystick"
 msgid "EAST"

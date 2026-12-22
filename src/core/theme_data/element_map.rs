@@ -27,6 +27,9 @@ pub const SUPPORTED_VIEWS: &[&str] = &[
     "menu",
     "screen",
     "splash",
+    // the card of Batocera's control center (never on a MiSTer)
+    #[cfg(not(feature = "mister-system"))]
+    "controlcenter",
 ];
 
 /// Batocera's `sSupportedFeatures`.

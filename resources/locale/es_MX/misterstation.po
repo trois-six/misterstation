@@ -626,6 +626,24 @@ msgstr "BUCAR POR"
 msgid "accept result"
 msgstr "ACEPTAR RESULTADO"
 
+msgid "YES"
+msgstr "SÍ"
+
+msgid "NO"
+msgstr "NO"
+
+msgid "CHOOSE"
+msgstr "ELEGIR"
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
+msgid "ZOOM"
+msgstr "ZOOM"
+
+msgid "CONTROL CENTER"
+msgstr "CENTRO DE CONTROL"
+
 msgid "DEVICE OPTIONS"
 msgstr "OPCIONES DEL DISPOSITIVO"
 
@@ -714,9 +732,6 @@ msgstr "CREAR UNA NUEVA COLECCIÓN DINÁMICA"
 
 msgid "OPTIONS"
 msgstr "OPCIONES DE LISTA"
-
-msgid "NO"
-msgstr "NO"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABÉTICAMENTE"
@@ -1124,9 +1139,6 @@ msgstr "BUSCAR JUEGOS SIMILARES..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "¿ESTÁS SEGURO QUE DESEAS BORRAR ESTE ELEMENTO?"
 
-msgid "YES"
-msgstr "SÍ"
-
 msgid "GAME MEDIA"
 msgstr "MEDIOS Y COMPLEMENTOS DEL JUEGO"
 
@@ -1455,9 +1467,6 @@ msgstr "CRUCETA DERECHA"
 msgid "START"
 msgstr "INICIAR"
 
-msgid "SELECT"
-msgstr "SELECCIONAR"
-
 msgid "EAST"
 msgstr "DERECHA"
 
@@ -1565,9 +1574,6 @@ msgstr "SUPERPOSICIONES"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "CAMBIAR NIVEL DE BRILLO"
-
-msgid "CONTROL CENTER"
-msgstr "CENTRO DE CONTROL"
 
 msgid "EXIT"
 msgstr "SALIR"
@@ -3708,9 +3714,6 @@ msgstr "TEXTO A VOZ ACTIVADO"
 msgid "SCREEN READER DISABLED"
 msgstr "TEXTO A VOZ DESACTIVADO"
 
-msgid "CHOOSE"
-msgstr "ELEGIR"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Desconocido"
@@ -3843,6 +3846,10 @@ msgid "SPACE"
 msgstr "ESPACIO"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -3865,10 +3872,6 @@ msgstr "DERECHA"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

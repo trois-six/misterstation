@@ -622,6 +622,24 @@ msgstr "ARAMA YAP"
 msgid "accept result"
 msgstr "SONUCU ONAYLA"
 
+msgid "YES"
+msgstr "EVET"
+
+msgid "NO"
+msgstr "HAYIR"
+
+msgid "CHOOSE"
+msgstr "SEÇ"
+
+msgid "SELECT"
+msgstr "SEÇ"
+
+msgid "ZOOM"
+msgstr "YAKINLAŞTIR"
+
+msgid "CONTROL CENTER"
+msgstr "KONTROL MERKEZİ"
+
 msgid "DEVICE OPTIONS"
 msgstr "CİHAZ SEÇENEKLERİ"
 
@@ -710,9 +728,6 @@ msgstr "DİNAMİK YENİ KOLEKSİYON OLUŞTUR"
 
 msgid "OPTIONS"
 msgstr "SEÇENEKLER"
-
-msgid "NO"
-msgstr "HAYIR"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETİK"
@@ -1119,9 +1134,6 @@ msgstr "BENZER OYUNLARI BUL..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "BUNU SİLMEK İSTEDİĞİNİZDEN EMİN MİSİNİZ?"
 
-msgid "YES"
-msgstr "EVET"
-
 msgid "GAME MEDIA"
 msgstr "OYUN MEDYASI"
 
@@ -1450,9 +1462,6 @@ msgstr "D-PAD SAĞ"
 msgid "START"
 msgstr "BAŞLAT"
 
-msgid "SELECT"
-msgstr "SEÇ"
-
 msgid "EAST"
 msgstr "DOĞU"
 
@@ -1560,9 +1569,6 @@ msgstr "KAPLAMALAR"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "PARLAKLIK DÖNGÜSÜ"
-
-msgid "CONTROL CENTER"
-msgstr "KONTROL MERKEZİ"
 
 msgid "EXIT"
 msgstr "ÇIKIŞ"
@@ -3702,9 +3708,6 @@ msgstr "EKRAN OKUYUCUSU AKTİF EDİLDİ"
 msgid "SCREEN READER DISABLED"
 msgstr "EKRAN OKUYUCUSU PASİF EDİLDİ"
 
-msgid "CHOOSE"
-msgstr "SEÇ"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Bilinmeyen"
@@ -3837,6 +3840,10 @@ msgid "SPACE"
 msgstr "BOŞLUK"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SEÇ"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SEÇ"
 
@@ -3859,10 +3866,6 @@ msgstr "D-PAD SAĞ"
 msgctxt "joystick"
 msgid "START"
 msgstr "BAŞLAT"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SEÇ"
 
 msgctxt "joystick"
 msgid "EAST"

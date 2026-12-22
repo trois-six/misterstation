@@ -1983,6 +1983,13 @@ pub trait Backend {
     /// with.
     fn render(&mut self, cmds: &[DrawCmd], force: bool);
 
+    /// The window's new size (see [`resize`]). The default: nothing, the
+    /// frames keep the size the backend was made for.
+    #[cfg(not(feature = "mister-system"))]
+    fn resize(&mut self, geometry: Geometry) {
+        let _ = geometry;
+    }
+
     /// How many of the first commands of `list` (a complete frame) the
     /// backend's pixels do not depend on: a later command writes every
     /// pixel of the screen with a value that does not depend on what is
@@ -2333,6 +2340,22 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
     LAYOUT_WANTED.set(false);
     FRAME_HALVED.set(None);
     MOTION_HELD.set(false);
+}
+
+/// The window has another size than the backend was made for (a window
+/// placed on another screen by its manager: Batocera's control center):
+/// the screen follows it, the next frame is drawn whole.
+#[cfg(not(feature = "mister-system"))]
+pub fn resize(geometry: Geometry) {
+    set_screen_size(geometry.screen_width, geometry.screen_height);
+    with(|s| {
+        s.scissor = Rect::new(0, 0, geometry.screen_width, geometry.screen_height);
+        s.clip_stack.clear();
+        s.force = true;
+        if let Some(backend) = &mut s.backend {
+            backend.resize(geometry);
+        }
+    });
 }
 
 /// `Renderer::getDriverInformation()`: the backend's

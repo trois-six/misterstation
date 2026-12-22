@@ -687,6 +687,24 @@ msgstr "CERCA PER"
 msgid "accept result"
 msgstr "ACCETTA RISULTATO"
 
+msgid "YES"
+msgstr "SI"
+
+msgid "NO"
+msgstr "NO"
+
+msgid "CHOOSE"
+msgstr "SCEGLIERE"
+
+msgid "SELECT"
+msgstr "SELEZIONA"
+
+msgid "ZOOM"
+msgstr "ZOOM"
+
+msgid "CONTROL CENTER"
+msgstr "CENTRO DI CONTROLLO"
+
 msgid "DEVICE OPTIONS"
 msgstr "OPZIONI DISPOSITIVO"
 
@@ -781,9 +799,6 @@ msgstr "CREA UNA COLLEZIONE DINAMICA"
 
 msgid "OPTIONS"
 msgstr "OPZIONI"
-
-msgid "NO"
-msgstr "NO"
 
 msgid "ALPHABETICALLY"
 msgstr "IN ORDINE ALFABETICO"
@@ -1281,9 +1296,6 @@ msgstr "CERCA GIOCHI SIMILI..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "SEI SICURO DI VOLER ELIMINARE QUESTO ELEMENTO?"
 
-msgid "YES"
-msgstr "SI"
-
 msgid "GAME MEDIA"
 msgstr "MEDIA DEL GIOCO"
 
@@ -1669,9 +1681,6 @@ msgstr "D-PAD DESTRA"
 msgid "START"
 msgstr "START"
 
-msgid "SELECT"
-msgstr "SELEZIONA"
-
 msgid "EAST"
 msgstr "EST"
 
@@ -1803,9 +1812,6 @@ msgstr "OVERLAYS"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "CICLO LUMINOSITA'"
-
-msgid "CONTROL CENTER"
-msgstr "CENTRO DI CONTROLLO"
 
 msgid "EXIT"
 msgstr "USCITA"
@@ -6435,9 +6441,6 @@ msgid ""
 msgstr ""
 "LA SINTESI VOCALE RICHIEDE ESPEAK-NG (O ESPEAK), CHE NON È STATO TROVATO. INSTALLALO, OPPURE COPIA IL PROGRAMMA ESPEAK-NG E LA SUA CARTELLA ESPEAK-NG-DATA IN {}."
 
-msgid "CHOOSE"
-msgstr "SCEGLIERE"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Sconosciuto"
@@ -6630,6 +6633,10 @@ msgid "SPACE"
 msgstr "SPAZIO"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -6652,10 +6659,6 @@ msgstr "D-PAD DESTRA"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

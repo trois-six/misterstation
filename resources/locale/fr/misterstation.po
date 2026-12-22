@@ -705,6 +705,42 @@ msgstr "CHERCHER POUR"
 msgid "accept result"
 msgstr "ACCEPTER LE RÉSULTAT"
 
+msgid "YES"
+msgstr "OUI"
+
+msgid "NO"
+msgstr "NON"
+
+msgid "Unable to download"
+msgstr "Téléchargement impossible"
+
+msgid "File not found"
+msgstr "Fichier introuvable"
+
+msgid "Unsupported document"
+msgstr "Document non pris en charge"
+
+msgid "CHOOSE"
+msgstr "CHOISIR"
+
+msgid "SELECT"
+msgstr "SÉLECTIONNER"
+
+msgid "SCROLL"
+msgstr "DÉFILER"
+
+msgid "ZOOM"
+msgstr "ZOOM"
+
+msgid "CONTROL CENTER"
+msgstr "CENTRE DE CONTRÔLE"
+
+msgid "Nothing playing"
+msgstr "Aucune lecture en cours"
+
+msgid "LIVE"
+msgstr "EN DIRECT"
+
 msgid "DEVICE OPTIONS"
 msgstr "OPTIONS DU PÉRIPHÉRIQUE"
 
@@ -802,9 +838,6 @@ msgstr "NOUVELLE COLLECTION DYNAMIQUE"
 
 msgid "OPTIONS"
 msgstr "OPTIONS"
-
-msgid "NO"
-msgstr "NON"
 
 msgid "ALPHABETICALLY"
 msgstr "ALPHABÉTIQUEMENT"
@@ -1442,9 +1475,6 @@ msgstr "TROUVER LES JEUX SIMILAIRES…"
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ÊTES-VOUS SÛR(E) DE VOULOIR SUPPRIMER CET ÉLÉMENT ?"
 
-msgid "YES"
-msgstr "OUI"
-
 msgid "GAME MEDIA"
 msgstr "MÉDIAS DU JEU"
 
@@ -1845,9 +1875,6 @@ msgstr "PAD DIRECTIONNEL DROITE"
 msgid "START"
 msgstr "DÉMARRER"
 
-msgid "SELECT"
-msgstr "SÉLECTIONNER"
-
 msgid "EAST"
 msgstr "EST"
 
@@ -1979,9 +2006,6 @@ msgstr "DÉCORATIONS"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "CYCLE DE LUMINOSITÉ"
-
-msgid "CONTROL CENTER"
-msgstr "CENTRE DE CONTRÔLE"
 
 msgid "EXIT"
 msgstr "SORTIE"
@@ -8500,9 +8524,6 @@ msgid ""
 msgstr ""
 "LE LECTEUR D’ÉCRAN NÉCESSITE ESPEAK-NG (OU ESPEAK), QUI EST INTROUVABLE. INSTALLEZ-LE, OU COPIEZ LE PROGRAMME ESPEAK-NG ET SON DOSSIER ESPEAK-NG-DATA DANS {}."
 
-msgid "CHOOSE"
-msgstr "CHOISIR"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Inconnu"
@@ -8722,6 +8743,10 @@ msgid "{} : NOTHING TO PLAY IN THIS PLAYLIST"
 msgstr "{} : RIEN À LIRE DANS CETTE LISTE DE LECTURE"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -8744,10 +8769,6 @@ msgstr "D-PAD DROITE"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

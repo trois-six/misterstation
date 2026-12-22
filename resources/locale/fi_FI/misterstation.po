@@ -444,6 +444,18 @@ msgstr "PELAAJAT:"
 msgid "DOWNLOADING"
 msgstr "LADATAAN"
 
+msgid "YES"
+msgstr "KYLLÄ"
+
+msgid "NO"
+msgstr "EI"
+
+msgid "CHOOSE"
+msgstr "VALITSE"
+
+msgid "SELECT"
+msgstr "VALITSE"
+
 msgid "BACK"
 msgstr "TAKAISIN"
 
@@ -502,9 +514,6 @@ msgstr "LUO UUSI DYNAAMINEN KOKOELMA"
 
 msgid "OPTIONS"
 msgstr "ASETUKSET"
-
-msgid "NO"
-msgstr "EI"
 
 msgid "ALPHABETICALLY"
 msgstr "AAKOSJÄRJESTYKSEEN"
@@ -777,9 +786,6 @@ msgstr "ETSI SAMANKALTAISIA PELEJÄ..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "OLETKO VARMA ETTÄ HALUAT POISTAA TÄMÄN KOHTEEN?"
-
-msgid "YES"
-msgstr "KYLLÄ"
 
 msgid "GAME MEDIA"
 msgstr "PELIN VIDEO"
@@ -1068,9 +1074,6 @@ msgstr "NÄYTÄ PELIN MEDIA"
 
 msgid "START"
 msgstr "KÄYNNISTÄ"
-
-msgid "SELECT"
-msgstr "VALITSE"
 
 msgid "PLAYER 1"
 msgstr "PELAAJA 1"
@@ -2490,9 +2493,6 @@ msgstr "NÄYTÖNSÄÄSTÄJÄ OTETTU KÄYTTÖÖN"
 
 msgid "SCREEN READER DISABLED"
 msgstr "NÄYTÖNSÄÄSTÄJÄ POISTETTU KÄYTÖSTÄ"
-
-msgid "CHOOSE"
-msgstr "VALITSE"
 
 #. Batocera 43.1: Unknown
 msgid "unknown"

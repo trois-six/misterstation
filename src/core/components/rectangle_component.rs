@@ -77,36 +77,41 @@ fn inset_at(y: f32, h: f32, r: f32) -> (f32, f32) {
 /// quad, each corner row as a quad plus antialiased end pixels.
 pub fn rounded_rect_strip(x: f32, y: f32, w: f32, h: f32, r: f32, color: u32) -> Vec<Vertex> {
     let mut strip = Vec::new();
-    let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
-    if r < 0.5 {
-        push_span(&mut strip, x, x + w, y, y + h, color);
-        return strip;
+    push_rounded_rect(&mut strip, [x, y, w, h], r, color);
+    strip
+}
+
+/// [`rounded_rect_strip`] added to `strip`.
+pub fn push_rounded_rect(strip: &mut Vec<Vertex>, [x, y, w, h]: [f32; 4], radius: f32, color: u32) {
+    let radius = radius.min(w / 2.0).min(h / 2.0).max(0.0);
+    if radius < 0.5 {
+        push_span(strip, x, x + w, y, y + h, color);
+        return;
     }
-    let rows = r.ceil();
-    push_span(&mut strip, x, x + w, y + rows, y + h - rows, color);
+    let rows = radius.ceil();
+    push_span(strip, x, x + w, y + rows, y + h - rows, color);
     let mut row = 0.0;
     while row < rows {
         for (ry, top) in [(row, true), (h - row - 1.0, false)] {
             let local = if top { row } else { h - row - 1.0 };
-            let (inset, edge) = inset_at(local, h, r);
+            let (inset, edge) = inset_at(local, h, radius);
             let y0 = y + ry;
-            push_span(&mut strip, x + inset, x + w - inset, y0, y0 + 1.0, color);
+            push_span(strip, x + inset, x + w - inset, y0, y0 + 1.0, color);
             if edge > 0.0 && inset >= 1.0 {
-                let c = with_alpha(color, edge);
-                push_span(&mut strip, x + inset - 1.0, x + inset, y0, y0 + 1.0, c);
+                let faded = with_alpha(color, edge);
+                push_span(strip, x + inset - 1.0, x + inset, y0, y0 + 1.0, faded);
                 push_span(
-                    &mut strip,
+                    strip,
                     x + w - inset,
                     x + w - inset + 1.0,
                     y0,
                     y0 + 1.0,
-                    c,
+                    faded,
                 );
             }
         }
         row += 1.0;
     }
-    strip
 }
 
 impl RectangleComponent {

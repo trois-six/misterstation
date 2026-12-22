@@ -685,6 +685,24 @@ msgstr "검색"
 msgid "accept result"
 msgstr "결과 동의"
 
+msgid "YES"
+msgstr "예"
+
+msgid "NO"
+msgstr "아니요"
+
+msgid "CHOOSE"
+msgstr "이동"
+
+msgid "SELECT"
+msgstr "선택"
+
+msgid "ZOOM"
+msgstr "확대/축소"
+
+msgid "CONTROL CENTER"
+msgstr "제어 센ㅌ"
+
 msgid "DEVICE OPTIONS"
 msgstr "장치 옵션"
 
@@ -779,9 +797,6 @@ msgstr "새 다이나믹 컬렉션 만들기"
 
 msgid "OPTIONS"
 msgstr "옵션"
-
-msgid "NO"
-msgstr "아니요"
 
 msgid "ALPHABETICALLY"
 msgstr "알파벳순"
@@ -1276,9 +1291,6 @@ msgstr "비슷한 게임 찾기..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "정말로 이 항목을 삭제할까요?"
 
-msgid "YES"
-msgstr "예"
-
 msgid "GAME MEDIA"
 msgstr "게임 미디어"
 
@@ -1662,9 +1674,6 @@ msgstr "십자 패드 오른쪽"
 msgid "START"
 msgstr "시작"
 
-msgid "SELECT"
-msgstr "선택"
-
 msgid "EAST"
 msgstr "→"
 
@@ -1796,9 +1805,6 @@ msgstr "오버레이"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "밝기 사이클"
-
-msgid "CONTROL CENTER"
-msgstr "제어 센ㅌ"
 
 msgid "EXIT"
 msgstr "나가기"
@@ -6396,9 +6402,6 @@ msgid ""
 msgstr ""
 "스크린 리더에 필요한 ESPEAK-NG(또는 ESPEAK)를 찾을 수 없습니다. 설치하거나 ESPEAK-NG 프로그램과 ESPEAK-NG-DATA 폴더를 {}에 복사하세요."
 
-msgid "CHOOSE"
-msgstr "이동"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "알 수 없음"
@@ -6584,6 +6587,10 @@ msgid "SPACE"
 msgstr "스페이스"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "선택"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "선택"
 
@@ -6606,10 +6613,6 @@ msgstr "십자패드 오른쪽"
 msgctxt "joystick"
 msgid "START"
 msgstr "시작"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "선택"
 
 msgctxt "joystick"
 msgid "EAST"

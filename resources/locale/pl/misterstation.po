@@ -623,6 +623,24 @@ msgstr "SZUKAJ"
 msgid "accept result"
 msgstr "AKCEPTUJ WYNIK"
 
+msgid "YES"
+msgstr "TAK"
+
+msgid "NO"
+msgstr "NIE"
+
+msgid "CHOOSE"
+msgstr "PRZEJDŹ"
+
+msgid "SELECT"
+msgstr "WYBIERZ"
+
+msgid "ZOOM"
+msgstr "ZOOM"
+
+msgid "CONTROL CENTER"
+msgstr "CENTRUM STEROWANIA"
+
 msgid "DEVICE OPTIONS"
 msgstr "OPCJE URZĄDZEŃ"
 
@@ -711,9 +729,6 @@ msgstr "STWÓRZ NOWĄ KOLEKCJĘ DYNAMICZNĄ"
 
 msgid "OPTIONS"
 msgstr "OPCJE"
-
-msgid "NO"
-msgstr "NIE"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETYCZNIE"
@@ -1120,9 +1135,6 @@ msgstr "ZNAJDŹ PODOBNE GRY..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "CZY NA PEWNO CHCESZ USUNĄĆ TEN ELEMENT?"
 
-msgid "YES"
-msgstr "TAK"
-
 msgid "GAME MEDIA"
 msgstr "MEDIA GRY"
 
@@ -1451,9 +1463,6 @@ msgstr "D-PAD W PRAWO"
 msgid "START"
 msgstr "URUCHOM"
 
-msgid "SELECT"
-msgstr "WYBIERZ"
-
 msgid "EAST"
 msgstr "WSCHÓD"
 
@@ -1561,9 +1570,6 @@ msgstr "NAKŁADKI"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "CYKL JASNOŚCI"
-
-msgid "CONTROL CENTER"
-msgstr "CENTRUM STEROWANIA"
 
 msgid "EXIT"
 msgstr "WYJDŹ"
@@ -3707,9 +3713,6 @@ msgstr "WŁĄCZONY CZYTNIK EKRANU"
 msgid "SCREEN READER DISABLED"
 msgstr "WYŁĄCZONY CZYTNIK EKRANU"
 
-msgid "CHOOSE"
-msgstr "PRZEJDŹ"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Nieznany"
@@ -3849,6 +3852,10 @@ msgid "SPACE"
 msgstr "SPACJA"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -3871,10 +3878,6 @@ msgstr "D-PAD PRAWO"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

@@ -2704,6 +2704,8 @@ mod tests {
             fb_device: String::new(),
             background_joystick_input: false,
             turn_screen_size: false,
+            #[cfg(all(feature = "sdl", not(feature = "mister-system")))]
+            overlay: None,
         };
         let g = geometry_for(&config, 1280, 720);
         assert_eq!((g.window_width, g.window_height), (1280, 720));
@@ -2742,6 +2744,8 @@ mod tests {
             fb_device: String::new(),
             background_joystick_input: false,
             turn_screen_size: true,
+            #[cfg(all(feature = "sdl", not(feature = "mister-system")))]
+            overlay: None,
         };
         let size = |c: &VideoConfig| {
             let g = geometry_for(c, 960, 540);

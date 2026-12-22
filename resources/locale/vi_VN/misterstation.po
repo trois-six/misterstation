@@ -577,6 +577,21 @@ msgstr "TÌM KIẾM"
 msgid "accept result"
 msgstr "CHẤP NHẬN KẾT QUẢ"
 
+msgid "YES"
+msgstr "CÓ"
+
+msgid "NO"
+msgstr "KHÔNG"
+
+msgid "CHOOSE"
+msgstr "CHỌN"
+
+msgid "SELECT"
+msgstr "CHỌN"
+
+msgid "ZOOM"
+msgstr "THU PHÓNG"
+
 msgid "DEVICE OPTIONS"
 msgstr "TÙY CHỌN THIẾT BỊ"
 
@@ -665,9 +680,6 @@ msgstr "TẠO BỘ SƯU TẬP ĐỘNG MỚI"
 
 msgid "OPTIONS"
 msgstr "TÙY CHỌN"
-
-msgid "NO"
-msgstr "KHÔNG"
 
 msgid "ALPHABETICALLY"
 msgstr "THEO THỨ TỰ BẢNG CHỮ CÁI"
@@ -1041,9 +1053,6 @@ msgstr "TÌM TRÒ CHƠI TƯƠNG TỰ..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "BẠN CÓ MUỐN XOÁ MỤC NÀY KHÔNG?"
 
-msgid "YES"
-msgstr "CÓ"
-
 msgid "GAME MEDIA"
 msgstr "GAME MEDIA"
 
@@ -1359,9 +1368,6 @@ msgstr "DI CHUYỂN"
 
 msgid "START"
 msgstr "BẮT ĐẦU"
-
-msgid "SELECT"
-msgstr "CHỌN"
 
 msgid "PLAYER 1"
 msgstr "NGƯỜI CHƠI 1"
@@ -3259,9 +3265,6 @@ msgstr "BẬT TRÌNH ĐỌC MÀN HÌNH"
 msgid "SCREEN READER DISABLED"
 msgstr "TẮT TRÌNH ĐỌC MÀN HÌNH"
 
-msgid "CHOOSE"
-msgstr "CHỌN"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Không rõ"
@@ -3379,6 +3382,10 @@ msgid "SPACE"
 msgstr "KHOẢNG TRẮNG"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "CHỌN"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "CHỌN"
 
@@ -3401,10 +3408,6 @@ msgstr "D-PAD PHẢI"
 msgctxt "joystick"
 msgid "START"
 msgstr "BẮT ĐẦU"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "CHỌN"
 
 msgctxt "joystick"
 msgid "EAST"

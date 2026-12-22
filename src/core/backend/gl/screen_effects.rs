@@ -17,7 +17,9 @@
 
 use glow::HasContext;
 
-use super::super::gpu::{GpuVertex, convert_color, effect_param, to_gl_rect, vertex_bytes};
+use super::super::gpu::{
+    GpuVertex, convert_color, effect_param, to_gl_rect, vertex_bytes, viewport,
+};
 use super::{CurrentGl, build_program};
 use crate::core::renderer::effects::{ScreenEffect, ScreenEffectRegion};
 use crate::core::renderer::{Geometry, Rect};
@@ -251,6 +253,7 @@ impl EffectPass {
     /// the scissor test disabled and the viewport on the whole window: the
     /// caller resets its state cache and viewport.
     pub fn apply(&mut self, gl: &CurrentGl, effects: &[ScreenEffectRegion], g: &Geometry) {
+        let vp = to_gl_rect(viewport(g), g.window_height);
         // SAFETY: (whole body) the context is current (`CurrentGl`), with
         // the backend's vertex buffer and attribute pointers bound: set up
         // by `GlBackend::new` before any `EffectPass` exists (only a
@@ -293,6 +296,7 @@ impl EffectPass {
                 gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
             }
             gl.enable(glow::BLEND);
+            gl.viewport(vp.x, vp.y, vp.w, vp.h);
         }
     }
 
@@ -505,7 +509,7 @@ mod tests {
                 return None;
             }
         };
-        match GlBackend::new(display, false) {
+        match GlBackend::new(display, false, false) {
             Ok(b) => {
                 // SAFETY: the backend's context is current.
                 let renderer = unsafe { b.gl.get_parameter_string(glow::RENDERER) };

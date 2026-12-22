@@ -621,6 +621,24 @@ msgstr "BUSCA POR"
 msgid "accept result"
 msgstr "ACEPTAR RESULTADO"
 
+msgid "YES"
+msgstr "SI"
+
+msgid "NO"
+msgstr "NON"
+
+msgid "CHOOSE"
+msgstr "ESCOLLER"
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
+msgid "ZOOM"
+msgstr "AUMENTAR"
+
+msgid "CONTROL CENTER"
+msgstr "CENTRO DE CONTROL"
+
 msgid "DEVICE OPTIONS"
 msgstr "OPCIÓNS DO DISPOSITIVO"
 
@@ -709,9 +727,6 @@ msgstr "CREAR NOVA COLECCIÓN DINÁMICA"
 
 msgid "OPTIONS"
 msgstr "OPCIÓNS"
-
-msgid "NO"
-msgstr "NON"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABÉTICO"
@@ -1117,9 +1132,6 @@ msgstr "ATOPAR XOGOS SIMILARES..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "SEGURO DE QUERER BORRAR ESTE ELEMENTO?"
 
-msgid "YES"
-msgstr "SI"
-
 msgid "GAME MEDIA"
 msgstr "MEDIOS DO XOGO"
 
@@ -1448,9 +1460,6 @@ msgstr "CRUCETA DEREITA"
 msgid "START"
 msgstr "COMEZAR"
 
-msgid "SELECT"
-msgstr "SELECCIONAR"
-
 msgid "EAST"
 msgstr "LESTE"
 
@@ -1558,9 +1567,6 @@ msgstr "SUPERPOSICIÓNS"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "CICLO DE BRILLO"
-
-msgid "CONTROL CENTER"
-msgstr "CENTRO DE CONTROL"
 
 msgid "EXIT"
 msgstr "SAÍR"
@@ -3693,9 +3699,6 @@ msgstr "LECTOR DE PANTALLA ACTIVADO"
 msgid "SCREEN READER DISABLED"
 msgstr "LECTOR DE PANTALLA DESACTIVADO"
 
-msgid "CHOOSE"
-msgstr "ESCOLLER"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Descoñecido"
@@ -3828,6 +3831,10 @@ msgid "SPACE"
 msgstr "ESPAZO"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -3850,10 +3857,6 @@ msgstr "CRUCETA DEREITA"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

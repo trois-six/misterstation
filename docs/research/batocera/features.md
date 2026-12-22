@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep, an implementation order in parallel waves and each feature's port status (audit of 2026-11-29)."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T14:30:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -695,7 +695,7 @@ GuiScraperMulti with "user decides on conflicts").
 | I17 | KEYBOARDTOPADS (arcade encoders as virtual pads) | `GuiKeyboardtopads.cpp` | `keyboardToPads`, `batocera-hotkeys` | B | n/a | MiSTer handles encoders (JammaSD...) natively. | — | **ported**: On a Batocera installation only (keyboardToPads); n/a on MiSTer, which handles encoders natively. |
 | I18 | JOYSTICK HOTKEYS (per-button hotkey actions) | `GuiControllersSettings.cpp:516-653` | `batocera-joysticks-hotkeys` | B | n/a | Emulator hotkeys; MiSTer has fixed OSD combos. | — | **ported**: On a Batocera installation only (batocera-joysticks-hotkeys); n/a on MiSTer. |
 | I19 | GLOBAL HOTKEYS | `GuiControllersSettings.cpp:681-790` | `batocera-hotkeys` | B | n/a | Batocera daemon. | — | **ported**: On a Batocera installation only (batocera-hotkeys); n/a on MiSTer. |
-| I20 | Hotkey + button opens the control center | `main.cpp:726-757` | `batocera-controlcenter` | B | n/a | Batocera tool. | — | **ported**: On a Batocera installation only (batocera-controlcenter); n/a on MiSTer. |
+| I20 | Hotkey + button opens the control center | `main.cpp:726-757` | `batocera-controlcenter` | B | n/a | Batocera tool. | — | **ported**: On a Batocera installation only, drawn by MiSTerStation ([control center](../../porting/batocera-control-center.md)) or by batocera-controlcenter; n/a on MiSTer. |
 | I21 | Sinden camera (contrast, brightness, exposure, recoil), Wiimote gun mode, Steam Deck gun | `GuiControllersSettings.cpp:791-920` | Batocera remap daemons | B | Sinden rows ported (Batocera 43.1's keys; its remap script on a Batocera installation, values kept elsewhere); Wiimote and Steam Deck n/a | Batocera daemons; MiSTer's Sinden support lives in Main. | `src/app/guis/gui_controllers_settings.rs` | **untested on hardware**: only the RECOIL row was never tried with a gun; the camera rows were tried on the DE10-Nano through the Sinden driver (Batocera's script on a Batocera installation); Wiimote and Steam Deck guns n/a |
 
 ## 20. Audio and music

@@ -572,6 +572,21 @@ msgstr "SØK ETTER"
 msgid "accept result"
 msgstr "AKSEPTER RESULTAT"
 
+msgid "YES"
+msgstr "JA"
+
+msgid "NO"
+msgstr "NEI"
+
+msgid "CHOOSE"
+msgstr "VELG"
+
+msgid "SELECT"
+msgstr "VELG"
+
+msgid "ZOOM"
+msgstr "ZOOM"
+
 msgid "DEVICE OPTIONS"
 msgstr "ENHETSVALG"
 
@@ -660,9 +675,6 @@ msgstr "LAG NY DYNAMISK SAMLING"
 
 msgid "OPTIONS"
 msgstr "VALG"
-
-msgid "NO"
-msgstr "NEI"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETISK"
@@ -1038,9 +1050,6 @@ msgstr "FINN LIGNENDE SPILL..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ER DU SIKKER PÅ AT DU VIL SLETTE DENNE ?"
 
-msgid "YES"
-msgstr "JA"
-
 msgid "GAME MEDIA"
 msgstr "SPILL MEDIA"
 
@@ -1356,9 +1365,6 @@ msgstr "FLYTT"
 
 msgid "START"
 msgstr "START"
-
-msgid "SELECT"
-msgstr "VELG"
 
 msgid "PLAYER 1"
 msgstr "SPILLER 1"
@@ -3257,9 +3263,6 @@ msgstr "SKJERMLESER AKTIVERT"
 msgid "SCREEN READER DISABLED"
 msgstr "SKJERMLESER DEAKTIVERT"
 
-msgid "CHOOSE"
-msgstr "VELG"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Ukjent"
@@ -3384,6 +3387,10 @@ msgid "SPACE"
 msgstr "Mellomrom"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -3406,10 +3413,6 @@ msgstr "D-PAD HØYRE"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

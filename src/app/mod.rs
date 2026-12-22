@@ -5,6 +5,11 @@ pub mod api_system;
 pub mod collection_system_manager;
 pub mod components;
 pub mod content_installer;
+#[cfg(not(feature = "mister-system"))]
+pub mod control_center;
+// (of the control center only; a feature cannot leave a dependency out)
+#[cfg(feature = "mister-system")]
+use qrcodegen as _;
 pub mod custom_features;
 pub mod diagnostics;
 pub mod emulation_station;

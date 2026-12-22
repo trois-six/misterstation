@@ -621,6 +621,24 @@ msgstr "ZOEK NAAR"
 msgid "accept result"
 msgstr "ACCEPTEER RESULTAAT"
 
+msgid "YES"
+msgstr "JA"
+
+msgid "NO"
+msgstr "NEE"
+
+msgid "CHOOSE"
+msgstr "KIES"
+
+msgid "SELECT"
+msgstr "SELECTEER"
+
+msgid "ZOOM"
+msgstr "ZOOM"
+
+msgid "CONTROL CENTER"
+msgstr "CONTROLE CENTRUM"
+
 msgid "DEVICE OPTIONS"
 msgstr "APPARAATOPTIES"
 
@@ -709,9 +727,6 @@ msgstr "MAAK NIEUWE DYNAMISCHE COLLECTIE"
 
 msgid "OPTIONS"
 msgstr "OPTIES"
-
-msgid "NO"
-msgstr "NEE"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETISCH"
@@ -1118,9 +1133,6 @@ msgstr "VIND SOORTGELIJKE SPELLEN..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "WEET U ZEKER DAT U DIT ITEM WILT VERWIJDEREN?"
 
-msgid "YES"
-msgstr "JA"
-
 msgid "GAME MEDIA"
 msgstr "SPELMEDIA"
 
@@ -1447,9 +1459,6 @@ msgstr "D-PAD RECHTS"
 msgid "START"
 msgstr "START"
 
-msgid "SELECT"
-msgstr "SELECTEER"
-
 msgid "EAST"
 msgstr "OOST"
 
@@ -1558,9 +1567,6 @@ msgstr "OVERLAYS"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "HELDERHEIDSCYCLUS"
-
-msgid "CONTROL CENTER"
-msgstr "CONTROLE CENTRUM"
 
 msgid "EXIT"
 msgstr "AFSLUITEN"
@@ -3693,9 +3699,6 @@ msgstr "SCHERMLEZER INGESCHAKELD"
 msgid "SCREEN READER DISABLED"
 msgstr "SCHERMLEZER UITGESCHAKELD"
 
-msgid "CHOOSE"
-msgstr "KIES"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Onbekend"
@@ -3828,6 +3831,10 @@ msgid "SPACE"
 msgstr "SPATIE"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -3850,10 +3857,6 @@ msgstr "D-PAD RECHTS"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

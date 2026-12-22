@@ -97,7 +97,22 @@ pub struct CmdLine {
     /// ([`settings::SAVED_SCREEN_ROTATE`]) is not applied, and the screen
     /// keeps the window's size (ES's quirk with that option).
     pub screen_rotate_given: bool,
+    /// `--controlcenter` and its options: the program is Batocera's
+    /// control center over a game, not the frontend.
+    #[cfg(not(feature = "mister-system"))]
+    pub control_center: crate::app::control_center::Options,
 }
+
+/// The control center's options in [`help_text`].
+#[cfg(not(feature = "mister-system"))]
+const CONTROL_CENTER_HELP: &str = "\nControl center (Batocera):\n\
+     --controlcenter                show the control center over a game, in a\n\
+     \x20                              window of its own, instead of the frontend\n\
+     --controlcenter-hidden         with it: hidden until SIGUSR1\n\
+     --controlcenter-xml PATH       the file describing it\n\
+     --controlcenter-screen NAME    primary, secondary, an index or an output\n";
+#[cfg(feature = "mister-system")]
+const CONTROL_CENTER_HELP: &str = "";
 
 /// The `--help` text: ES's, with MiSTerStation's options added, naming
 /// MiSTerStation and its version where ES names itself (ES's documentation
@@ -156,6 +171,7 @@ pub fn help_text() -> String {
          --video fbdev|sdl|desktop      display and input platform (p)\n\
          --renderer software|gl|gl-legacy|vulkan\n\
          \x20                              renderer backend (p)\n\
+         {CONTROL_CENTER_HELP}\
          \nDiagnostics (over SSH; no screen taken, nothing written):\n\
          --version, -V                  print the version\n\
          --check-install                check what MiSTerStation needs to run\n\
@@ -297,6 +313,21 @@ pub fn parse_args(
                 i += 1; // skip the argument value
                 settings::set_int("ScreenRotate", rotate);
                 cmd.screen_rotate_given = true;
+            }
+            // Batocera's control center (a program beside the frontend)
+            #[cfg(not(feature = "mister-system"))]
+            "--controlcenter" => cmd.control_center.enabled = true,
+            #[cfg(not(feature = "mister-system"))]
+            crate::app::control_center::HIDDEN_OPTION => cmd.control_center.hidden = true,
+            #[cfg(not(feature = "mister-system"))]
+            "--controlcenter-xml" if i < argc - 1 => {
+                i += 1; // skip the argument value
+                cmd.control_center.xml.clone_from(&argv[i]);
+            }
+            #[cfg(not(feature = "mister-system"))]
+            "--controlcenter-screen" if i < argc - 1 => {
+                i += 1; // skip the argument value
+                cmd.control_center.screen.clone_from(&argv[i]);
             }
             "--gamelist-only" => settings::set_bool("ParseGamelistOnly", true),
             "--ignore-gamelist" => settings::set_bool("IgnoreGamelist", true),
@@ -751,6 +782,8 @@ pub fn video_config_from_settings(
         fb_device: settings::get_string("FbDevice"),
         background_joystick_input: settings::get_bool("BackgroundJoystickInput"),
         turn_screen_size: false,
+        #[cfg(all(feature = "sdl", not(feature = "mister-system")))]
+        overlay: None,
     })
 }
 
@@ -2424,6 +2457,10 @@ pub fn run(argv: &[String]) -> i32 {
     }
 
     //start the logger
+    #[cfg(not(feature = "mister-system"))]
+    if cmd.control_center.enabled {
+        es_log::set_name("es_controlcenter");
+    }
     es_log::init();
     es_log::open();
     // a panic aborts release builds: its reason goes to the log first
@@ -2437,6 +2474,12 @@ pub fn run(argv: &[String]) -> i32 {
 
     //always close the log on exit
     let _on_exit = OnExit;
+
+    // Batocera's control center: no systems, no games, no services
+    #[cfg(not(feature = "mister-system"))]
+    if cmd.control_center.enabled {
+        return crate::app::control_center::run(argv, &cmd.control_center);
+    }
 
     // Batocera: run boot game, before Window Create for linux
     if !cmd.scrape {

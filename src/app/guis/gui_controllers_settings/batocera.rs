@@ -217,8 +217,9 @@ thread_local! {
 
 /// Batocera's main loop "global hotkeys" (a Batocera installation): a
 /// button of player 1's pad, HOTKEY held, mapped to the
-/// `HOTKEY_CONTROLCENTER` button runs `batocera-controlcenter` (blocking,
-/// as Batocera's `system()`); whether the event was taken.
+/// `HOTKEY_CONTROLCENTER` button shows the control center (when
+/// `batocera-controlcenter` does it: blocking, as Batocera's `system()`);
+/// whether the event was taken.
 ///
 /// Cost: a map lookup per joystick button event.
 pub fn control_center_event(event: &crate::core::backend::Event) -> bool {
@@ -259,10 +260,20 @@ pub fn control_center_event(event: &crate::core::backend::Event) -> bool {
         && config.is_mapped_to(&settings::get_string(HOTKEY_CONTROLCENTER), input)
     {
         HOTKEY_PRESSED.with(|h| h.set(false));
-        api_system::launch_controlcenter();
+        open_control_center();
         return true;
     }
     false
+}
+
+/// Batocera's control center: on this window, else (several screens, or no
+/// description of it) by the system's program.
+fn open_control_center() {
+    #[cfg(not(feature = "mister-system"))]
+    if crate::app::control_center::toggle_in_process() {
+        return;
+    }
+    api_system::launch_controlcenter();
 }
 
 /// `openGlobalHotkeys`: GLOBAL HOTKEYS.

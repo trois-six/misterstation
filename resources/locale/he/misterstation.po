@@ -439,6 +439,18 @@ msgstr "שחקנים:"
 msgid "DOWNLOADING"
 msgstr "מוריד"
 
+msgid "YES"
+msgstr "כן"
+
+msgid "NO"
+msgstr "לא"
+
+msgid "CHOOSE"
+msgstr "בחירה"
+
+msgid "SELECT"
+msgstr "בחירה"
+
 msgid "BACK"
 msgstr "הקודם"
 
@@ -497,9 +509,6 @@ msgstr "יצירת אוסף דינמי חדש"
 
 msgid "OPTIONS"
 msgstr "אפשרויות"
-
-msgid "NO"
-msgstr "לא"
 
 msgid "ALPHABETICALLY"
 msgstr "בסדר אָלֶפְבֵּיתִי"
@@ -770,9 +779,6 @@ msgstr "מציאת משחקים דומים..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "?האם אתה בטוח שאתה רוצה למחוק פריט זה"
 
-msgid "YES"
-msgstr "כן"
-
 msgid "GAME"
 msgstr "משחק"
 
@@ -937,9 +943,6 @@ msgstr "הצגה במסך מלא"
 
 msgid "START"
 msgstr "התחלה"
-
-msgid "SELECT"
-msgstr "בחירה"
 
 msgid "PLAYER 1"
 msgstr "שחקן 1"
@@ -2063,9 +2066,6 @@ msgstr "מערכת"
 #. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "אפשרויות"
-
-msgid "CHOOSE"
-msgstr "בחירה"
 
 #. Batocera 43.1: Unknown
 msgid "unknown"

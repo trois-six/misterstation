@@ -687,6 +687,24 @@ msgstr "SUCHE NACH"
 msgid "accept result"
 msgstr "ERGEBNIS AKZEPTIEREN"
 
+msgid "YES"
+msgstr "JA"
+
+msgid "NO"
+msgstr "NEIN"
+
+msgid "CHOOSE"
+msgstr "AUSWÄHLEN"
+
+msgid "SELECT"
+msgstr "AUSWÄHLEN"
+
+msgid "ZOOM"
+msgstr "ZOOM"
+
+msgid "CONTROL CENTER"
+msgstr "STEUERZENTRUM"
+
 msgid "DEVICE OPTIONS"
 msgstr "GERÄTEOPTIONEN"
 
@@ -781,9 +799,6 @@ msgstr "NEUE DYNAMISCHE SAMMLUNG ERSTELLEN"
 
 msgid "OPTIONS"
 msgstr "OPTIONEN"
-
-msgid "NO"
-msgstr "NEIN"
 
 msgid "ALPHABETICALLY"
 msgstr "ALPHABETISCH"
@@ -1283,9 +1298,6 @@ msgstr "ÄHNLICHE SPIELE FINDEN..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "SIND SIE SICHER, DASS SIE DIESES ELEMENT ENTFERNEN MÖCHTEN?"
 
-msgid "YES"
-msgstr "JA"
-
 msgid "GAME MEDIA"
 msgstr "SPIELEMEDIEN"
 
@@ -1671,9 +1683,6 @@ msgstr "D-PAD RECHTS"
 msgid "START"
 msgstr "STARTEN"
 
-msgid "SELECT"
-msgstr "AUSWÄHLEN"
-
 msgid "EAST"
 msgstr "OST"
 
@@ -1805,9 +1814,6 @@ msgstr "OVERLAYS"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "HELLIGKEIT UMSCHALTEN"
-
-msgid "CONTROL CENTER"
-msgstr "STEUERZENTRUM"
 
 msgid "EXIT"
 msgstr "BEENDEN"
@@ -6452,9 +6458,6 @@ msgid ""
 msgstr ""
 "DER BILDSCHIRMLESER BENÖTIGT ESPEAK-NG (ODER ESPEAK), DAS NICHT GEFUNDEN WURDE. INSTALLIEREN SIE ES ODER KOPIEREN SIE DAS PROGRAMM ESPEAK-NG UND SEINEN ORDNER ESPEAK-NG-DATA NACH {}."
 
-msgid "CHOOSE"
-msgstr "AUSWÄHLEN"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Unbekannt"
@@ -6648,6 +6651,10 @@ msgid "SPACE"
 msgstr "LEERTASTE"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -6670,10 +6677,6 @@ msgstr "D-PAD RECHTS"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

@@ -4,7 +4,7 @@ title: Batocera music sources
 description: How MiSTerStation adds Batocera's network music sources (internet radio, Plex, Jellyfin, Audius) to the menu music, natively on MiSTer and through batocera-musicd on Batocera, with the codecs, the failure rules, the costs and the differences from Batocera.
 tags: [batocera, music, radio, plex, jellyfin, audius, streaming, web-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:43:10Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
 sources:
   - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
   - { id: core-audio, resource: /porting/core-audio.md, title: "Audio porting notes" }
@@ -211,7 +211,7 @@ None of these is measured on the DE10-Nano yet.
 | a QR code for pairing | the address and the code as text | small screens; the text is what is needed |
 | a cover in the song title popup | the title only | a download and a decoding per track |
 | `/music/cover` serves a song's picture | 404 | the local music's pictures are not read |
-| the player is in the control center | MUSIC PLAYER window | the control center is not ported |
+| the player is in the control center | MUSIC PLAYER window, and the [control center](batocera-control-center.md) on a Batocera installation | MiSTer has no control center |
 
 ## Tests
 

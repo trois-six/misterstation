@@ -621,6 +621,24 @@ msgstr "PENCARIAN UNTUK"
 msgid "accept result"
 msgstr "DAPATKAN HASIL"
 
+msgid "YES"
+msgstr "YA"
+
+msgid "NO"
+msgstr "TIDAK"
+
+msgid "CHOOSE"
+msgstr "PILIH"
+
+msgid "SELECT"
+msgstr "PILIH"
+
+msgid "ZOOM"
+msgstr "PERBESAR"
+
+msgid "CONTROL CENTER"
+msgstr "PUSAT KONTROL"
+
 msgid "DEVICE OPTIONS"
 msgstr "OPSI PERANGKAT"
 
@@ -709,9 +727,6 @@ msgstr "BUAT KOLEKSI DINAMIS BARU"
 
 msgid "OPTIONS"
 msgstr "PILIHAN"
-
-msgid "NO"
-msgstr "TIDAK"
 
 msgid "ALPHABETICALLY"
 msgstr "URUT ALFABET"
@@ -1118,9 +1133,6 @@ msgstr "TEMUKAN GAME SERUPA..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ANDA YAKIN INGIN MENGHAPUS ITEM INI?"
 
-msgid "YES"
-msgstr "YA"
-
 msgid "GAME MEDIA"
 msgstr "MEDIA GAME"
 
@@ -1449,9 +1461,6 @@ msgstr "D-PAD KANAN"
 msgid "START"
 msgstr "MULAI"
 
-msgid "SELECT"
-msgstr "PILIH"
-
 msgid "EAST"
 msgstr "TIMUR (KANAN)"
 
@@ -1559,9 +1568,6 @@ msgstr "OVERLAY"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "SIKLUS KECERAHAN"
-
-msgid "CONTROL CENTER"
-msgstr "PUSAT KONTROL"
 
 msgid "EXIT"
 msgstr "KELUAR"
@@ -3685,9 +3691,6 @@ msgstr "PEMBACA LAYAR DIAKTIFKAN"
 msgid "SCREEN READER DISABLED"
 msgstr "PEMBACA LAYAR DIMATIKAN"
 
-msgid "CHOOSE"
-msgstr "PILIH"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Tidak dikenal"
@@ -3813,6 +3816,10 @@ msgid "SPACE"
 msgstr "SPASI"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -3835,10 +3842,6 @@ msgstr "D-PAD KANAN"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

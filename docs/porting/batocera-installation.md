@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -1002,8 +1002,10 @@ Bluetooth and Wi-Fi screens).
     --<button> <action>...` and, for the CONTROL CENTER action, stores
     the button in `HOTKEY_CONTROLCENTER`.
   * HOTKEY + the `HOTKEY_CONTROLCENTER` button (`a` by default) of player
-    1's pad runs `batocera-controlcenter` (waited for, as Batocera's main
-    loop does); the event goes no further.
+    1's pad shows the [control center](batocera-control-center.md) on the
+    frontend's window, or runs `batocera-controlcenter` (waited for, as
+    Batocera's main loop does) when it cannot; the event goes no
+    further.
   * GLOBAL HOTKEYS: DECLARE A NEW GLOBAL HOTKEY (4 s to press the key
     twice: `batocera-hotkeys --detect`; one key found is added with no
     action and the menu rebuilt, else NO GLOBAL HOTKEY DETECTED or MORE

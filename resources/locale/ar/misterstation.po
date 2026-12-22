@@ -622,6 +622,24 @@ msgstr "البحث عن"
 msgid "accept result"
 msgstr "قبول النتيجة"
 
+msgid "YES"
+msgstr "نعم"
+
+msgid "NO"
+msgstr "لا"
+
+msgid "CHOOSE"
+msgstr "اختار"
+
+msgid "SELECT"
+msgstr "حدد"
+
+msgid "ZOOM"
+msgstr "تكبيير"
+
+msgid "CONTROL CENTER"
+msgstr "مركز التحكم"
+
 msgid "DEVICE OPTIONS"
 msgstr "إعدادات الجهاز"
 
@@ -710,9 +728,6 @@ msgstr "إنشاء مجموعة مرنة جديدة"
 
 msgid "OPTIONS"
 msgstr "خيارات"
-
-msgid "NO"
-msgstr "لا"
 
 msgid "ALPHABETICALLY"
 msgstr "أبجدياً"
@@ -1118,9 +1133,6 @@ msgstr "أوجد ألعاب مماثلة..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "أمتأكد أنك ترغب في حذف هذا العنصر ؟"
 
-msgid "YES"
-msgstr "نعم"
-
 msgid "GAME MEDIA"
 msgstr "وسائط اللعبة"
 
@@ -1449,9 +1461,6 @@ msgstr "سهم لليمين"
 msgid "START"
 msgstr "ابدأ"
 
-msgid "SELECT"
-msgstr "حدد"
-
 msgid "EAST"
 msgstr "الشرق"
 
@@ -1559,9 +1568,6 @@ msgstr "التراكبات"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "دورة السطوع"
-
-msgid "CONTROL CENTER"
-msgstr "مركز التحكم"
 
 msgid "EXIT"
 msgstr "خروج"
@@ -3691,9 +3697,6 @@ msgstr "قارئ الشاشة مفعل"
 msgid "SCREEN READER DISABLED"
 msgstr "قارئ الشاشة معطل"
 
-msgid "CHOOSE"
-msgstr "اختار"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "غير معروف"
@@ -3854,6 +3857,10 @@ msgid "SPACE"
 msgstr "مسافة"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "حدد(SELECT)"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "حدد(SELECT)"
 
@@ -3876,10 +3883,6 @@ msgstr "يمين"
 msgctxt "joystick"
 msgid "START"
 msgstr "ابدأ(START)"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "حدد(SELECT)"
 
 msgctxt "joystick"
 msgid "EAST"

@@ -619,6 +619,24 @@ msgstr "Hľadať"
 msgid "accept result"
 msgstr "Prijať výsledok"
 
+msgid "YES"
+msgstr "Áno"
+
+msgid "NO"
+msgstr "Nie"
+
+msgid "CHOOSE"
+msgstr "Vybrať"
+
+msgid "SELECT"
+msgstr "Vybrať"
+
+msgid "ZOOM"
+msgstr "Priblíženie"
+
+msgid "CONTROL CENTER"
+msgstr "Ovládacie centrum"
+
 msgid "DEVICE OPTIONS"
 msgstr "Voľby zariadenia"
 
@@ -707,9 +725,6 @@ msgstr "Vytvoriť novú dynamickú kolekciu"
 
 msgid "OPTIONS"
 msgstr "Voľby"
-
-msgid "NO"
-msgstr "Nie"
 
 msgid "ALPHABETICALLY"
 msgstr "Abecedne"
@@ -1109,9 +1124,6 @@ msgstr "Nájsť podobné hry..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "Určite chcete vymazať túto položku?"
 
-msgid "YES"
-msgstr "Áno"
-
 msgid "GAME MEDIA"
 msgstr "Herné médiá"
 
@@ -1440,9 +1452,6 @@ msgstr "D-PAD vpravo"
 msgid "START"
 msgstr "Spustiť"
 
-msgid "SELECT"
-msgstr "Vybrať"
-
 msgid "EAST"
 msgstr "Východ"
 
@@ -1550,9 +1559,6 @@ msgstr "Prekrytia"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "Cyklus jasu"
-
-msgid "CONTROL CENTER"
-msgstr "Ovládacie centrum"
 
 msgid "EXIT"
 msgstr "Koniec"
@@ -3650,9 +3656,6 @@ msgstr "Čítačka obrazovky povolená"
 msgid "SCREEN READER DISABLED"
 msgstr "Čítačka obrazovky zakázaná"
 
-msgid "CHOOSE"
-msgstr "Vybrať"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Neznáme"
@@ -3792,6 +3795,10 @@ msgid "SPACE"
 msgstr "Medzera"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "Vybrať"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "Vybrať"
 
@@ -3814,10 +3821,6 @@ msgstr "D-pad vpravo"
 msgctxt "joystick"
 msgid "START"
 msgstr "Spustiť"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "Vybrať"
 
 msgctxt "joystick"
 msgid "EAST"

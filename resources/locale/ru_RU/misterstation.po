@@ -688,6 +688,24 @@ msgstr "ПОИСК ДЛЯ"
 msgid "accept result"
 msgstr "ПРИНЯТЬ РЕЗУЛЬТАТ"
 
+msgid "YES"
+msgstr "ДА"
+
+msgid "NO"
+msgstr "НЕТ"
+
+msgid "CHOOSE"
+msgstr "ВЫБРАТЬ"
+
+msgid "SELECT"
+msgstr "ВЫБОР"
+
+msgid "ZOOM"
+msgstr "МАСШТАБ"
+
+msgid "CONTROL CENTER"
+msgstr "ЦЕНТР УПРАВЛЕНИЯ"
+
 msgid "DEVICE OPTIONS"
 msgstr "ОПЦИИ УСТРОЙСТВА"
 
@@ -782,9 +800,6 @@ msgstr "СОЗДАТЬ ДИНАМИЧЕСКУЮ КОЛЛЕКЦИЮ"
 
 msgid "OPTIONS"
 msgstr "НАСТРОЙКИ"
-
-msgid "NO"
-msgstr "НЕТ"
 
 msgid "ALPHABETICALLY"
 msgstr "ПО АЛФАВИТУ"
@@ -1284,9 +1299,6 @@ msgstr "НАЙТИ ПОХОЖИЕ ИГРЫ..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ВЫ УВЕРЕНЫ, ЧТО ХОТИТЕ УДАЛИТЬ ЭТОТ ОБЪЕКТ?"
 
-msgid "YES"
-msgstr "ДА"
-
 msgid "GAME MEDIA"
 msgstr "МЕДИА ИГРЫ"
 
@@ -1672,9 +1684,6 @@ msgstr "D-PAD ВПРАВО"
 msgid "START"
 msgstr "НАЧАТЬ"
 
-msgid "SELECT"
-msgstr "ВЫБОР"
-
 msgid "EAST"
 msgstr "ВОСТОК"
 
@@ -1806,9 +1815,6 @@ msgstr "ОВЕРЛЕИ"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "ЦИКЛ ЯРКОСТИ"
-
-msgid "CONTROL CENTER"
-msgstr "ЦЕНТР УПРАВЛЕНИЯ"
 
 msgid "EXIT"
 msgstr "ВЫХОД"
@@ -6436,9 +6442,6 @@ msgid ""
 msgstr ""
 "ДЛЯ ЭКРАННОГО ДИКТОРА НУЖЕН ESPEAK-NG (ИЛИ ESPEAK), КОТОРЫЙ НЕ НАЙДЕН. УСТАНОВИТЕ ЕГО ИЛИ СКОПИРУЙТЕ ПРОГРАММУ ESPEAK-NG И ЕЁ ПАПКУ ESPEAK-NG-DATA В {}."
 
-msgid "CHOOSE"
-msgstr "ВЫБРАТЬ"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Неизвестно"
@@ -6638,6 +6641,10 @@ msgid "SPACE"
 msgstr "ПРОБЕЛ"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -6660,10 +6667,6 @@ msgstr "КРЕСТОВИНА - ВПРАВО"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

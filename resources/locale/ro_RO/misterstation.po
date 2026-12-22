@@ -626,6 +626,24 @@ msgstr "CAUTĂ DUPĂ"
 msgid "accept result"
 msgstr "ACCEPTĂ REZULTATUL"
 
+msgid "YES"
+msgstr "DA"
+
+msgid "NO"
+msgstr "NU"
+
+msgid "CHOOSE"
+msgstr "ALEGE"
+
+msgid "SELECT"
+msgstr "SELECTEAZĂ"
+
+msgid "ZOOM"
+msgstr "MĂRIRE"
+
+msgid "CONTROL CENTER"
+msgstr "CENTRU DE CONTROL"
+
 msgid "DEVICE OPTIONS"
 msgstr "OPȚIUNI DISPOZITIV"
 
@@ -714,9 +732,6 @@ msgstr "CREEAZĂ O NOUĂ COLECȚIE DINAMICĂ"
 
 msgid "OPTIONS"
 msgstr "OPȚIUNI"
-
-msgid "NO"
-msgstr "NU"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETIC"
@@ -1121,9 +1136,6 @@ msgstr "GĂSEȘTE JOCURI SIMILARE..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "EȘTI SIGUR CĂ DOREȘTI SĂ ȘTERGI ACEST ELEMENT?"
 
-msgid "YES"
-msgstr "DA"
-
 msgid "GAME MEDIA"
 msgstr "FIȘIERE MEDIA JOCURI"
 
@@ -1452,9 +1464,6 @@ msgstr "D-PAD DREAPTA"
 msgid "START"
 msgstr "ÎNCEPE"
 
-msgid "SELECT"
-msgstr "SELECTEAZĂ"
-
 msgid "EAST"
 msgstr "EST"
 
@@ -1562,9 +1571,6 @@ msgstr "OVERLAY-URI"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "CICLARE LUMINOZITATE"
-
-msgid "CONTROL CENTER"
-msgstr "CENTRU DE CONTROL"
 
 msgid "EXIT"
 msgstr "IEȘIRE"
@@ -3710,9 +3716,6 @@ msgstr "CITITOR DE ECRAN ACTIVAT"
 msgid "SCREEN READER DISABLED"
 msgstr "CITITOR DE ECRAN DEZACTIVAT"
 
-msgid "CHOOSE"
-msgstr "ALEGE"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Necunoscut"
@@ -3852,6 +3855,10 @@ msgid "SPACE"
 msgstr "SPAȚIU"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -3874,10 +3881,6 @@ msgstr "D-PAD DREAPTA"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

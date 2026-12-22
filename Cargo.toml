@@ -121,6 +121,10 @@ ring = { version = "0.17", default-features = false }
 # bidirectional algorithm, pure Rust, used only when an Arabic or Hebrew UI
 # language is selected.
 unicode-bidi = { version = "0.3", default-features = false, features = ["hardcoded-data", "std"] }
+# The QR codes of Batocera's control center (app::control_center, not built
+# for the MiSTer): the same library as Batocera's, so the same codes. Pure
+# Rust, no dependencies.
+qrcodegen = "1.8"
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 minifb = { version = "0.28", optional = true }
 sdl2 = { version = "0.38", optional = true, default-features = false }

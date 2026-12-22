@@ -688,6 +688,24 @@ msgstr "PROCURAR POR"
 msgid "accept result"
 msgstr "ACEITAR RESULTADOS"
 
+msgid "YES"
+msgstr "SIM"
+
+msgid "NO"
+msgstr "NÃO"
+
+msgid "CHOOSE"
+msgstr "ESCOLHA"
+
+msgid "SELECT"
+msgstr "SELECIONAR"
+
+msgid "ZOOM"
+msgstr "AMPLIAR"
+
+msgid "CONTROL CENTER"
+msgstr "CENTRO DE CONTROLO"
+
 msgid "DEVICE OPTIONS"
 msgstr "OPÇÕES DE DISPOSITIVO"
 
@@ -782,9 +800,6 @@ msgstr "CRIAR NOVA COLEÇÃO DINÂMICA"
 
 msgid "OPTIONS"
 msgstr "OPÇÕES"
-
-msgid "NO"
-msgstr "NÃO"
 
 msgid "ALPHABETICALLY"
 msgstr "POR ORDEM ALFABÉTICA"
@@ -1284,9 +1299,6 @@ msgstr "JOGOS SEMELHANTES..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "TEM A CERTEZA QUE DESEJA ELIMINAR ESTE ITEM?"
 
-msgid "YES"
-msgstr "SIM"
-
 msgid "GAME MEDIA"
 msgstr "MEDIA DE JOGO"
 
@@ -1672,9 +1684,6 @@ msgstr "D-PAD DIREITO"
 msgid "START"
 msgstr "INICIAR PROCURA"
 
-msgid "SELECT"
-msgstr "SELECIONAR"
-
 msgid "EAST"
 msgstr "ESTE"
 
@@ -1806,9 +1815,6 @@ msgstr "SOBREPOSIÇÕES"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "CICLO DE BRILHO"
-
-msgid "CONTROL CENTER"
-msgstr "CENTRO DE CONTROLO"
 
 msgid "EXIT"
 msgstr "SAÍDA"
@@ -6448,9 +6454,6 @@ msgid ""
 msgstr ""
 "O LEITOR DE ECRÃ PRECISA DO ESPEAK-NG (OU ESPEAK), QUE NÃO FOI ENCONTRADO. INSTALE-O, OU COPIE O PROGRAMA ESPEAK-NG E A SUA PASTA ESPEAK-NG-DATA PARA {}."
 
-msgid "CHOOSE"
-msgstr "ESCOLHA"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Desconhecido"
@@ -6643,6 +6646,10 @@ msgid "SPACE"
 msgstr "ESPAÇO"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "SELECT"
 
@@ -6665,10 +6672,6 @@ msgstr "DIRECIONAL DIREITA"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "EAST"

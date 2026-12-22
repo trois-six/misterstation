@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:43:27Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -44,7 +44,7 @@ on the owner's cabinet, `/usr/bin` and `/etc/init.d`):
 | `/etc/init.d/S31emulationstation suspend` | `GET /quit` | quit the frontend, the launcher then waits for `resume` |
 | `batocera-shutdown` (power button, fake suspend) | `GET /runningGame` (`201`: no game), `GET /quit?confirm=menu` | the QUIT menu when no game runs |
 | `batocera-switch-screen-checker` (screen hotplug) | `GET /isIdle` (waits for the server), `GET /quit` | restart on the other screen |
-| control center (`controlcenter.xml`) | `GET /runningGame` (and its media URLs), `GET /emukill` | game tab, marquee, manual, "Kill it!" |
+| control center (`batocera-controlcenter`, `controlcenter.xml`) | `GET /controlcenter`, `GET /runningGame` (and its media URLs), `GET /emukill` | game tab, marquee, manual, "Kill it!" |
 | `batocera-storage-manager` | `GET /isIdle`, `GET /reloadgames`, `POST /notify`, `POST /storage/event` | drives merged or ejected |
 | `batocera-pacman-batoexec` | `POST /addgames/{s}`, `POST /removegames/{s}` | packages adding or removing games |
 | `batocera-es-web-notifier` | `GET /runningGame` every second while a websocket client is connected | the running game to web clients |
@@ -179,8 +179,9 @@ and updater only); none is added.
 ### The running game's save states and achievements
 
 Upstream 292e9dcf, fbea5d9e, e90d184e, 95ece2a6 and 35402df4[^upstream]
-(`services::running_game`; `/music*` and `/controlcenter` of the same
-commits are not served).
+(`services::running_game`; `/music*` of the same commits is in the
+[music sources](batocera-music-sources.md), `/controlcenter` in the
+[control center](batocera-control-center.md)).
 
 * **While a game runs the UI thread waits for it** and the library is
   its own. `on_game_start` therefore copies what the routes need (the

@@ -529,6 +529,21 @@ msgstr "ΑΝΑΖΗΤΗΣΗ ΓΙΑ"
 msgid "accept result"
 msgstr "ΑΠΟΔΟΧΗ ΑΠΟΤΕΛΕΣΜΑΤΟΣ"
 
+msgid "YES"
+msgstr "ΝΑΙ"
+
+msgid "NO"
+msgstr "ΟΧΙ"
+
+msgid "CHOOSE"
+msgstr "ΕΠΙΛΟΓΗ"
+
+msgid "SELECT"
+msgstr "ΕΠΙΛΟΓΗ"
+
+msgid "ZOOM"
+msgstr "ΜΕΓΕΘΥΝΣΗ"
+
 msgid "BACK"
 msgstr "ΠΙΣΩ"
 
@@ -583,9 +598,6 @@ msgstr "ΔΗΜΙΟΥΡΓΙΑ ΝΕΑΣ ΔΥΝΑΜΙΚΗΣ ΣΥΛΛΟΓΗΣ"
 
 msgid "OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ"
-
-msgid "NO"
-msgstr "ΟΧΙ"
 
 msgid "ALPHABETICALLY"
 msgstr "ΑΛΦΑΒΗΤΙΚΑ"
@@ -885,9 +897,6 @@ msgstr "ΒΡΕΙΤΕ ΠΑΡΟΜΟΙΑ ΠΑΙΧΝΙΔΙΑ..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ΕΙΣΤΕ ΣΙΓΟΥΡΟΣ ΠΩΣ ΘΕΛΕΤΕ ΝΑ ΔΙΑΓΡΑΨΕΤΕ ΑΥΤΟ ΤΟ ΑΝΤΙΚΕΙΜΕΝΟ ;"
-
-msgid "YES"
-msgstr "ΝΑΙ"
 
 msgid "GAME MEDIA"
 msgstr "ΜΕΣΑ ΠΑΙΧΝΙΔΙΟΥ"
@@ -1195,9 +1204,6 @@ msgstr "METAKINHΣH"
 
 msgid "START"
 msgstr "ΕΚΚΙΝΗΣΗ"
-
-msgid "SELECT"
-msgstr "ΕΠΙΛΟΓΗ"
 
 msgid "PLAYER 1"
 msgstr "ΠΑΙΚΤΗΣ 1"
@@ -2734,9 +2740,6 @@ msgid ""
 msgstr ""
 "ΒΑΘΜΟΝΟΜΗΣΗ ΟΠΛΟΥ\n"
 "Πυροβοληστε σε στοχο για βαθμονομηση"
-
-msgid "CHOOSE"
-msgstr "ΕΠΙΛΟΓΗ"
 
 #. Batocera 43.1: Unknown
 msgid "unknown"

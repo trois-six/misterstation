@@ -621,6 +621,24 @@ msgstr "KERESÉS"
 msgid "accept result"
 msgstr "EREDMÉNYEK MENTÉSE"
 
+msgid "YES"
+msgstr "IGEN"
+
+msgid "NO"
+msgstr "NEM"
+
+msgid "CHOOSE"
+msgstr "VÁLASZT"
+
+msgid "SELECT"
+msgstr "KIVÁLASZT"
+
+msgid "ZOOM"
+msgstr "NAGYÍTÁS"
+
+msgid "CONTROL CENTER"
+msgstr "VEZÉRLŐKÖZPONT"
+
 msgid "DEVICE OPTIONS"
 msgstr "ESZKÖZ OPCIÓK"
 
@@ -709,9 +727,6 @@ msgstr "ÚJ DINAMIKUS GYŰJTEMÉNY KÉSZÍTÉSE"
 
 msgid "OPTIONS"
 msgstr "BEÁLLÍTÁSOK"
-
-msgid "NO"
-msgstr "NEM"
 
 msgid "ALPHABETICALLY"
 msgstr "NÉVSORRENDBEN"
@@ -1107,9 +1122,6 @@ msgstr "HASONLÓ JÁTÉKOK KERESÉSE..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "BIZTOSAN TÖRÖLNI SZERETNÉD?"
 
-msgid "YES"
-msgstr "IGEN"
-
 msgid "GAME MEDIA"
 msgstr "JÁTÉK MÉDIA"
 
@@ -1438,9 +1450,6 @@ msgstr "D-PAD JOBB"
 msgid "START"
 msgstr "START"
 
-msgid "SELECT"
-msgstr "KIVÁLASZT"
-
 msgid "EAST"
 msgstr "KELET"
 
@@ -1548,9 +1557,6 @@ msgstr "ÁTFEDÉSEK"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "FÉNYERŐ CIKLUS"
-
-msgid "CONTROL CENTER"
-msgstr "VEZÉRLŐKÖZPONT"
 
 msgid "EXIT"
 msgstr "KIJÁRAT"
@@ -3641,9 +3647,6 @@ msgstr "KÉPERNYŐOLVASÓ ENGEDÉLYEZVE"
 msgid "SCREEN READER DISABLED"
 msgstr "A KÉPERNYŐOLVASÓ LE VAN TILTVA"
 
-msgid "CHOOSE"
-msgstr "VÁLASZT"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Ismeretlen"
@@ -3776,6 +3779,10 @@ msgid "SPACE"
 msgstr "SZÓKÖZ"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "KIVÁLASZT"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "KIVÁLASZT"
 
@@ -3798,10 +3805,6 @@ msgstr "IRÁNYVÁLASZTÓ JOBB"
 msgctxt "joystick"
 msgid "START"
 msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "KIVÁLASZT"
 
 msgctxt "joystick"
 msgid "EAST"

@@ -685,6 +685,24 @@ msgstr "検索"
 msgid "accept result"
 msgstr "結果を適用"
 
+msgid "YES"
+msgstr "はい"
+
+msgid "NO"
+msgstr "いいえ"
+
+msgid "CHOOSE"
+msgstr "移動選択"
+
+msgid "SELECT"
+msgstr "セレクト(選択)"
+
+msgid "ZOOM"
+msgstr "ズーム"
+
+msgid "CONTROL CENTER"
+msgstr "コントロールセンター"
+
 msgid "DEVICE OPTIONS"
 msgstr "デバイスオプション"
 
@@ -779,9 +797,6 @@ msgstr "システム・項目別コレクションを作成"
 
 msgid "OPTIONS"
 msgstr "設定"
-
-msgid "NO"
-msgstr "いいえ"
 
 msgid "ALPHABETICALLY"
 msgstr "アルファベット順"
@@ -1276,9 +1291,6 @@ msgstr "類似のゲームを探す..."
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "削除してもよろしいですか？"
 
-msgid "YES"
-msgstr "はい"
-
 msgid "GAME MEDIA"
 msgstr "ゲームメディア"
 
@@ -1662,9 +1674,6 @@ msgstr "十字キー右"
 msgid "START"
 msgstr "スタート"
 
-msgid "SELECT"
-msgstr "セレクト(選択)"
-
 msgid "EAST"
 msgstr "E ボタン / 右位置"
 
@@ -1796,9 +1805,6 @@ msgstr "オーバーレイ"
 
 msgid "BRIGHTNESS CYCLE"
 msgstr "輝度サイクル"
-
-msgid "CONTROL CENTER"
-msgstr "コントロールセンター"
 
 msgid "EXIT"
 msgstr "終了"
@@ -6412,9 +6418,6 @@ msgid ""
 msgstr ""
 "スクリーンリーダーには ESPEAK-NG (または ESPEAK) が必要ですが、見つかりませんでした。インストールするか、ESPEAK-NG プログラムと ESPEAK-NG-DATA フォルダーを {} にコピーしてください。"
 
-msgid "CHOOSE"
-msgstr "移動選択"
-
 #. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "---"
@@ -6600,6 +6603,10 @@ msgid "SPACE"
 msgstr "空白"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "セレクト"
+
+msgctxt "joystick"
 msgid "select"
 msgstr "セレクト"
 
@@ -6622,10 +6629,6 @@ msgstr "十字キー右"
 msgctxt "joystick"
 msgid "START"
 msgstr "スタート"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "セレクト"
 
 msgctxt "joystick"
 msgid "EAST"
