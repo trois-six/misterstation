@@ -4,7 +4,7 @@ title: "Batocera upstream review, December 2026"
 description: "The 234 commits Batocera's EmulationStation gained after 703116c6 (to 2026-12-21), classified, with each missing or partial change's status after the first wave (the small ones done, the larger ones left to later waves), what turned out not to apply and the open questions."
 tags: [research, batocera, upstream, review]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T17:07:30Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
 sources:
   - { id: batocera-es, resource: https://github.com/batocera-linux/batocera-emulationstation/compare/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52...master, title: "batocera-emulationstation, 703116c6 to master (2026-12-21)" }
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -49,12 +49,12 @@ not apply** (why in the next section) or **later wave**.
 | Commit(s) | What it does | Size | Where | Status |
 |---|---|---|---|---|
 | b66145a1 and about 20 follow-ups (292e9dcf, fbea5d9e, c59a023c, e90d184e, c52184b5...) | Control center drawn inside ES (`--controlcenter*`, a `controlcenter` theme element, `/controlcenter`): performance, save states, achievements, monitor, music, equaliser tabs | L | ES-B | later wave |
-| 292e9dcf, fbea5d9e, 95ece2a6, e90d184e | Web API routes `/runningGame/savestates[/load]`, `/runningGame/achievements[/summary]`, `/music*`, ETags on polled routes | M | B | later wave |
+| 292e9dcf, fbea5d9e, 95ece2a6, e90d184e | Web API routes `/runningGame/savestates[/load]`, `/runningGame/achievements[/summary]`, `/music*`, ETags on polled routes | M | B | done ([web API](../../porting/batocera-web-api.md)); `/music*` later wave |
 | 7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52 | RomM: pairing, catalogue, downloads, collections, play time, save sync, `remote` binding, DOWNLOADED filter | L | B (save sync ES-B) | later wave |
 | 95ece2a6, 5891c154, 39ae0fd5 | Music sources (Radio, Plex, Jellyfin, Audius), MUSIC SOURCE, pairing, `audio.stream_in_games`, the cover toast | L | ES-B | later wave |
 | 03b7455a, dcb152c7, df9d7ea1, 3f364cd4, cc7327e3 | imagegrid groups (`groupBy`...), `lastPlayedDateTime`, collections' manufacturer and hardware type | L | B | later wave |
-| a6988509 | LIGHTGUNS submenu: per-player gun order, `ID_INPUT_GUN_COLOR` | M | B | later wave |
-| ed5d79e4 | Sinden ENABLE RECOIL, RECOIL STRENGTH, RAPID FIRE DELAY | S-M | B | later wave |
+| a6988509 | LIGHTGUNS submenu: per-player gun order, `ID_INPUT_GUN_COLOR` | M | B | done ([input](../../porting/batocera-input.md)), the order given to Main_MiSTer too |
+| ed5d79e4 | Sinden ENABLE RECOIL, RECOIL STRENGTH, RAPID FIRE DELAY | S-M | B | done ([input](../../porting/batocera-input.md)) |
 | aa9c7d8b | TRACKBALLS AND SPINNERS (`batocera-trackballs-spinners`) | S | ES-B | done |
 | 898d007d | LED battery mode, levels, colour presets | M | ES-B | later wave |
 | c3743ce9 | BATTERY CHARGING (`batocera-battery-charge`) | S | ES-B | done |
@@ -75,7 +75,7 @@ not apply** (why in the next section) or **later wave**.
 | 2d9ba704, ea3601b7 | gamesdb: a name equal to an id takes only that id's flags | S | B | done |
 | 1917f6e6, 039a13ec | ArcadeDB: 400 is no match; HTTPS; gzip bodies sent unasked inflated | S | B | done (HTTPS was already in) |
 | e0048caf, 8daf3899 | Manual scrape: "Requests limit exceeded" past a 2 s wait, every engine; "FAILED engine : error" | S | B | done (the busy list format does not apply) |
-| 35402df4 | Running game's states: cache reset, other emulator's states skipped | S | ES | does not apply / later wave |
+| 35402df4 | Running game's states: cache reset, other emulator's states skipped | S | ES | does not apply (cache) / done (states) |
 | 7772b79f, fe03d096, b7f505c5, 22ceb2b2, 4e55f1f8, d9649ec3; 2f0705c2, 580d8758, e9dc3ceb | `gamesdb.xml` flags; `arcaderoms.xml` MAME 0.280 | S | B | done |
 | 28f84f44 | 48 kHz output, 1024-frame chunks under PipeWire | S | ES-B | does not apply |
 | 8ce4efd7 (unsure) | The default "cartridge" image flashing while a video's image loads | S | B | does not apply |
@@ -87,8 +87,8 @@ not apply** (why in the next section) or **later wave**.
   time (`file_system_util::get_directory_files` has no cache), so there
   is no cache to reset; the screenshot pattern was already skipped when
   empty. Skipping another emulator's states concerns
-  `restartRunningGameAtState` and `/runningGame/savestates`, which come
-  with the web API routes (later wave).
+  `restartRunningGameAtState` and `/runningGame/savestates`: done with
+  the web API routes.
 * **28f84f44**: Batocera opens SDL_mixer at 48 kHz (44.1 kHz on the
   Pi 4) and with 1024-frame chunks under PipeWire so that a video
   preview's own audio stream does not change the PipeWire quantum under
