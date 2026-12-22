@@ -1687,6 +1687,7 @@ impl FileData {
         let source = self.source();
         mister::launcher::GameChoice {
             guns,
+            gun_ports: crate::core::gun_manager::ordered_gun_ports(),
             gun_type: mame_names::gun_type(
                 &file_system_util::get_stem(source.get_path()),
                 &source.get_system_name(),
@@ -1956,6 +1957,9 @@ impl FileData {
                 )),
             ));
         }
+
+        // the web API asked for one of the game's save states
+        crate::app::services::restart_game(self);
 
         exit_code == 0
     }

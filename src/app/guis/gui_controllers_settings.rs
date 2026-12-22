@@ -2,12 +2,13 @@
 //! controller rows of I1, I6, I12, I13). Not part of RetroPie ES.
 //!
 //! * SETTINGS: CONTROLLER MAPPING (the device detection, then the input
-//!   configuration, coming back here), SINDEN GUN SETTINGS when a Sinden
-//!   is plugged (its border, camera and recoil), NAVIGATE THE MENUS WITH
-//!   A LIGHT GUN while a gun is (the owner's decision, not Batocera's);
+//!   configuration, coming back here) and LIGHTGUNS (upstream a6988509):
+//!   the guns' toasts and crosshair, SINDEN GUN SETTINGS when a Sinden is
+//!   plugged (its border, camera and recoil), the guns' order, NAVIGATE
+//!   THE MENUS WITH A LIGHT GUN while a gun is (the owner's decision, not
+//!   Batocera's);
 //! * BLUETOOTH: the Bluetooth menu when the system menus provide one;
-//! * DISPLAY OPTIONS: controller and gun toasts, controller activity and
-//!   battery, gun crosshair;
+//! * DISPLAY OPTIONS: controller toasts, controller activity and battery;
 //! * PLAYER ASSIGNMENTS: which pad is player 1 to 8 (`INPUT P<n>NAME`,
 //!   `GUID`, `PATH`), each pad shown with its device index (its battery
 //!   level is in the controller activity bar, as in Batocera);
@@ -41,6 +42,9 @@ pub mod batocera;
 
 /// The menu's title.
 pub const TITLE: &str = n_("CONTROLLER SETTINGS");
+
+/// The title of LIGHTGUNS and the label of its row.
+const LIGHTGUNS_TITLE: &str = n_("LIGHTGUNS");
 
 /// The title of SINDEN GUN SETTINGS, the label of the row opening it.
 const SINDEN_TITLE: &str = n_("SINDEN GUN SETTINGS");
@@ -89,7 +93,7 @@ fn build() -> GuiSettings {
     s
 }
 
-/// CONTROLLER MAPPING, SINDEN GUN SETTINGS, then the rest of the menu.
+/// CONTROLLER MAPPING, LIGHTGUNS, then the rest of the menu.
 fn add_mapping_entry(
     s: &mut GuiSettings,
     id: crate::core::gui_component::ComponentId,
@@ -140,24 +144,10 @@ fn add_mapping_entry(
         false,
     );
 
-    if gun_manager::has_sinden() {
-        s.add_entry(
-            tr(SINDEN_TITLE),
-            true,
-            Some(Rc::new(open_sinden_gun_settings)),
-            false,
-            false,
-        );
-    }
-    // not Batocera's: the owner's decision, shown while a gun is plugged
-    if gun_manager::gun_count() > 0 {
-        s.add_switch(
-            tr("NAVIGATE THE MENUS WITH A LIGHT GUN"),
-            "",
-            gun_manager::MENU_NAVIGATION,
-            true,
-            Some(Rc::new(gun_manager::reload_settings)),
-        );
+    // Batocera has it last in BEHAVIOR, a group only its installations
+    // have here
+    if !crate::core::installation::is_batocera() {
+        add_lightguns_entry(s);
     }
 
     if crate::core::installation::is_batocera() {
@@ -292,6 +282,103 @@ fn add_batocera_behavior(s: &mut GuiSettings) {
         false,
         false,
     );
+    add_lightguns_entry(s);
+}
+
+/// The entry opening LIGHTGUNS.
+fn add_lightguns_entry(s: &mut GuiSettings) {
+    s.add_entry(
+        tr(LIGHTGUNS_TITLE),
+        true,
+        Some(Rc::new(open_lightguns)),
+        false,
+        false,
+    );
+}
+
+/// LIGHTGUNS (Batocera's `openLightguns`): the guns' toasts and crosshair,
+/// the settings of the guns that have some, and their order.
+///
+/// On a MiSTer the order is also the guns' players in the cores: a light
+/// gun launch writes it for Main_MiSTer (`mister::system::gun_players`),
+/// and setting every gun back to AUTO removes it.
+fn open_lightguns() {
+    let mut s = GuiSettings::new(tr(LIGHTGUNS_TITLE));
+    s.add_group(tr("DISPLAY OPTIONS"));
+    s.add_switch(
+        tr("SHOW GUN NOTIFICATIONS"),
+        "",
+        "ShowGunsNotifications",
+        true,
+        None,
+    );
+    s.add_switch(tr("DRAW GUN CROSSHAIR"), "", "DrawGunCrosshair", true, None);
+    // not Batocera's: the owner's decision, shown while a gun is plugged
+    if gun_manager::gun_count() > 0 {
+        s.add_switch(
+            tr("NAVIGATE THE MENUS WITH A LIGHT GUN"),
+            "",
+            gun_manager::MENU_NAVIGATION,
+            true,
+            Some(Rc::new(gun_manager::reload_settings)),
+        );
+    }
+    if gun_manager::has_sinden() {
+        s.add_group(tr("SPECIFIC GUNS OPTIONS"));
+        s.add_entry(
+            tr(SINDEN_TITLE),
+            true,
+            Some(Rc::new(open_sinden_gun_settings)),
+            false,
+            false,
+        );
+    }
+    add_gun_order(&mut s);
+    window::push_gui(gui_component::make(s));
+}
+
+/// GUN #1 to GUN #4 (`global.lightgun1` to `4`): AUTO, the guns plugged
+/// and the ones already chosen, by name.
+fn add_gun_order(s: &mut GuiSettings) {
+    use crate::core::system_conf;
+    use gun_manager::ORDER_KEYS;
+
+    s.add_group(tr("PLAYER ASSIGNMENTS"));
+    let stored = ORDER_KEYS.map(system_conf::get);
+    let mut names = gun_manager::gun_names();
+    names.extend(stored.iter().filter(|name| !name.is_empty()).cloned());
+    names.sort_unstable();
+    names.dedup();
+
+    let mut choices = vec![(tr("AUTO"), "")];
+    choices.extend(names.iter().map(|name| (name.as_str(), name.as_str())));
+    let lists: Vec<_> = stored
+        .iter()
+        .enumerate()
+        .map(|(i, value)| {
+            let label = locale::fmt(tr("GUN #{}"), &[&(i + 1)]);
+            let list = OptionListComponent::<String>::new(&label, false);
+            list.borrow_mut().add_range(&choices, value);
+            s.add_with_label(&label, list.clone());
+            list
+        })
+        .collect();
+    s.add_save_func(move || {
+        let chosen: Vec<String> = lists.iter().map(|l| l.borrow().get_selected()).collect();
+        if chosen == stored {
+            return;
+        }
+        for (key, name) in ORDER_KEYS.iter().zip(&chosen) {
+            system_conf::set(key, name);
+        }
+        system_conf::save();
+        gun_manager::renumber_guns();
+        #[cfg(any(feature = "mister-system", test))]
+        if chosen.iter().all(String::is_empty) && crate::app::mister::system::enabled() {
+            use crate::app::mister::system::{Roots, gun_players};
+            gun_players::clear(&Roots::system());
+        }
+    });
 }
 
 /// DISPLAY OPTIONS.
@@ -321,14 +408,6 @@ fn add_display_options(s: &mut GuiSettings) {
         true,
         None,
     );
-    s.add_switch(
-        tr("SHOW GUN NOTIFICATIONS"),
-        "",
-        "ShowGunsNotifications",
-        true,
-        None,
-    );
-    s.add_switch(tr("DRAW GUN CROSSHAIR"), "", "DrawGunCrosshair", true, None);
 }
 
 /// The label of a pad in a player's list: `#<device index> <name>`
@@ -448,19 +527,172 @@ fn add_player_assignments(s: &mut GuiSettings) {
 
 /// The Sinden rows Batocera's daemon reads (`batocera.conf` keys): a
 /// change re-plugs the guns with them ([`open_sinden_gun_settings`]).
-const SINDEN_DAEMON_KEYS: [&str; 5] = [
+const SINDEN_DAEMON_KEYS: [&str; 4] = [
     "controllers.guns.bordersratio",
     "controllers.guns.sinden.contrast",
     "controllers.guns.sinden.brightness",
     "controllers.guns.sinden.exposure",
-    "controllers.guns.recoil",
 ];
+
+/// ENABLE RECOIL's key (upstream ed5d79e4): on unless `0`.
+const RECOIL_KEY: &str = "controllers.guns.sinden.recoil";
+/// RECOIL STRENGTH's key, in percent.
+const RECOIL_STRENGTH_KEY: &str = "controllers.guns.sinden.recoilstrength";
+/// RAPID FIRE DELAY's key.
+const RAPID_FIRE_DELAY_KEY: &str = "controllers.guns.sinden.rapidfiredelay";
+/// The RECOIL list the three rows replaced: `disabled`, `gun`,
+/// `machinegun`, `gun-quiet`, `machinegun-quiet` or `auto`.
+const OLD_RECOIL_KEY: &str = "controllers.guns.recoil";
+
+/// The recoil of SINDEN GUN SETTINGS: ENABLE RECOIL, RECOIL STRENGTH and
+/// RAPID FIRE DELAY.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Recoil {
+    enabled: bool,
+    /// 10 to 100 %, a whole number as the delay (the sliders' type).
+    strength: f32,
+    /// 0 to 200, the driver's `AutoRecoilStartDelay`: how long the trigger
+    /// is held before the recoil repeats.
+    delay: f32,
+}
+
+impl Recoil {
+    /// Batocera's defaults.
+    const DEFAULT: Self = Self {
+        enabled: true,
+        strength: 100.0,
+        delay: 150.0,
+    };
+
+    /// The recoil a choice of the old RECOIL list gave (the values
+    /// Batocera's script set for it); `None` for `auto` and no choice.
+    fn from_old(choice: &str) -> Option<Self> {
+        let (enabled, strength, delay) = match choice {
+            "disabled" => (false, 100.0, 150.0),
+            "gun" => (true, 100.0, 150.0),
+            "gun-quiet" => (true, 40.0, 150.0),
+            "machinegun" => (true, 100.0, 1.0),
+            "machinegun-quiet" => (true, 40.0, 1.0),
+            _ => return None,
+        };
+        Some(Self {
+            enabled,
+            strength,
+            delay,
+        })
+    }
+
+    /// The old list's choice nearest to this recoil, for the script of a
+    /// Batocera older than the three keys.
+    fn old_choice(self) -> &'static str {
+        match (self.enabled, self.delay < 75.0, self.strength < 70.0) {
+            (false, ..) => "disabled",
+            (true, false, false) => "gun",
+            (true, false, true) => "gun-quiet",
+            (true, true, false) => "machinegun",
+            (true, true, true) => "machinegun-quiet",
+        }
+    }
+
+    /// The stored recoil: the three keys, a value out of range being the
+    /// default; when none is set, what the old RECOIL list had.
+    fn stored() -> Self {
+        use crate::core::system_conf::get;
+        let (enabled, strength, delay) = (
+            get(RECOIL_KEY),
+            get(RECOIL_STRENGTH_KEY),
+            get(RAPID_FIRE_DELAY_KEY),
+        );
+        if enabled.is_empty() && strength.is_empty() && delay.is_empty() {
+            return Self::from_old(&get(OLD_RECOIL_KEY)).unwrap_or(Self::DEFAULT);
+        }
+        let number = |text: &str, range: std::ops::RangeInclusive<f32>, default: f32| {
+            text.trim()
+                .parse()
+                .ok()
+                .filter(|v| range.contains(v))
+                .map_or(default, f32::round)
+        };
+        Self {
+            enabled: enabled != "0",
+            strength: number(&strength, 10.0..=100.0, Self::DEFAULT.strength),
+            delay: number(&delay, 0.0..=200.0, Self::DEFAULT.delay),
+        }
+    }
+
+    /// The driver's recoil; `self`'s value for a key it does not report.
+    fn shown_with(self, config: &crate::core::sinden::DriverConfig) -> Self {
+        let number = |key: &str| config.get(key)?.trim().parse::<f32>().ok();
+        let within = |value: Option<f32>, min: f32, max: f32, stored: f32| {
+            value
+                .filter(|v| v.is_finite())
+                .map_or(stored, |v| v.clamp(min, max).round())
+        };
+        Self {
+            enabled: number("EnableRecoil").map_or(self.enabled, |v| v != 0.0),
+            strength: within(number("AutoRecoilStrength"), 10.0, 100.0, self.strength),
+            delay: within(number("AutoRecoilStartDelay"), 0.0, 200.0, self.delay),
+        }
+    }
+
+    /// Writes the three keys; on a Batocera installation the old one too,
+    /// which the script of an older Batocera reads.
+    fn store(self, batocera: bool) {
+        use crate::core::system_conf::set;
+        set(RECOIL_KEY, if self.enabled { "1" } else { "0" });
+        set(RECOIL_STRENGTH_KEY, &self.strength.to_string());
+        set(RAPID_FIRE_DELAY_KEY, &self.delay.to_string());
+        if batocera {
+            set(OLD_RECOIL_KEY, self.old_choice());
+        }
+    }
+
+    /// The driver's keys, as Batocera's `virtual-sindenlightgun-add` sets
+    /// them (a repeating recoil, 10 between two pulses).
+    fn driver_values(self) -> Vec<(String, String)> {
+        [
+            ("EnableRecoil", if self.enabled { 1.0 } else { 0.0 }),
+            ("TriggerRecoilNormalOrRepeat", 1.0),
+            ("AutoRecoilStrength", self.strength),
+            ("AutoRecoilStartDelay", self.delay),
+            ("AutoRecoilDelayBetweenPulses", 10.0),
+        ]
+        .into_iter()
+        .map(|(key, value)| (key.to_owned(), value.to_string()))
+        .collect()
+    }
+}
+
+/// ENABLE RECOIL, RECOIL STRENGTH and RAPID FIRE DELAY showing `recoil`;
+/// returns what reads the rows back.
+fn add_recoil_rows(s: &mut GuiSettings, recoil: Recoil) -> impl Fn() -> Recoil + 'static {
+    use crate::core::components::slider_component::SliderComponent;
+    use crate::core::components::switch_component::SwitchComponent;
+
+    let enabled = gui_component::make(SwitchComponent::new(false));
+    enabled.borrow_mut().set_state(recoil.enabled);
+    s.add_with_label(tr("ENABLE RECOIL"), enabled.clone());
+    let slider = |min: f32, max: f32, step: f32, suffix: &str, value: f32| {
+        let slider = gui_component::make(SliderComponent::new(min, max, step, suffix));
+        slider.borrow_mut().set_value(value);
+        slider
+    };
+    let strength = slider(10.0, 100.0, 10.0, "%", recoil.strength);
+    s.add_with_label(tr("RECOIL STRENGTH"), strength.clone());
+    let delay = slider(0.0, 200.0, 5.0, "", recoil.delay);
+    s.add_with_label(tr("RAPID FIRE DELAY"), delay.clone());
+    move || Recoil {
+        enabled: enabled.borrow().get_state(),
+        strength: strength.borrow().get_value().round(),
+        delay: delay.borrow().get_value().round(),
+    }
+}
 
 /// SINDEN GUN SETTINGS (Batocera 43.1's
 /// `openControllersSpecificSettings_sindengun`): the border the gun needs
 /// to find the screen (`controllers.guns.borders*`), the gun's camera
 /// (contrast, brightness, exposure) and its recoil
-/// (`controllers.guns.sinden.*`, `controllers.guns.recoil`), with
+/// (`controllers.guns.sinden.*`, [`Recoil`]), with
 /// Batocera's choices and keys (`core::system_conf`: `batocera.conf` on a
 /// Batocera installation, MiSTerStation's settings elsewhere).
 ///
@@ -483,11 +715,8 @@ const SINDEN_DAEMON_KEYS: [&str; 5] = [
 /// `controllers_settings_label`); it is the row's own, SINDEN GUN
 /// SETTINGS, as every other submenu's.
 ///
-/// Batocera bug fixed: its save compared the RECOIL list's `auto` with the
-/// unset key (`""`), so the first close of the menu re-plugged the guns
-/// (restarting the Sinden software) with nothing changed; here only a
-/// choice changed in the menu does. The keys themselves are written as
-/// Batocera writes them (`auto`, `""`).
+/// Only a choice changed in the menu writes the keys and re-plugs the
+/// guns. The keys themselves are written as Batocera writes them.
 fn open_sinden_gun_settings() {
     let mut s = GuiSettings::new(tr(SINDEN_TITLE));
     let on_changed: Option<Rc<dyn Fn()>> = Some(Rc::new(gun_manager::reload_settings));
@@ -541,7 +770,7 @@ type SindenRow = (&'static str, Vec<(&'static str, &'static str)>);
 
 /// The rows Batocera's Sinden software reads, in order (the keys are
 /// [`SINDEN_DAEMON_KEYS`]).
-fn sinden_rows() -> [SindenRow; 5] {
+fn sinden_rows() -> [SindenRow; 4] {
     [
         (tr("BORDER RATIO"), vec![(tr("AUTO"), ""), ("4:3", "4:3")]),
         (
@@ -571,17 +800,6 @@ fn sinden_rows() -> [SindenRow; 5] {
                 (tr("Default (-7)"), "-7"),
                 (tr("Other (-8)"), "-8"),
                 (tr("Other (-9)"), "-9"),
-            ],
-        ),
-        (
-            tr("RECOIL"),
-            vec![
-                (tr("AUTO"), "auto"),
-                (tr("DISABLED"), "disabled"),
-                (tr("GUN"), "gun"),
-                (tr("MACHINE GUN"), "machinegun"),
-                (tr("QUIET GUN"), "gun-quiet"),
-                (tr("QUIET MACHINE GUN"), "machinegun-quiet"),
             ],
         ),
     ]
@@ -622,6 +840,9 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
             (key, list, shown)
         })
         .collect();
+    let stored = Recoil::stored();
+    let recoil = driver.as_ref().map_or(stored, |c| stored.shown_with(c));
+    let selected_recoil = add_recoil_rows(s, recoil);
     // never on a Batocera installation (no driver read there)
     let aimed_away = driver
         .as_ref()
@@ -634,7 +855,11 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
             .filter(|(_, selected, shown)| selected != *shown)
             .map(|(key, selected, _)| (key, selected))
             .collect();
-        if !changed.is_empty() {
+        let new_recoil = Some(selected_recoil()).filter(|new| *new != recoil);
+        if let Some(new) = new_recoil {
+            new.store(batocera);
+        }
+        if !changed.is_empty() || new_recoil.is_some() {
             crate::core::system_conf::save();
             if batocera {
                 crate::app::api_system::replug_controllers_sinden_guns();
@@ -645,6 +870,7 @@ fn add_sinden_daemon_rows(s: &mut GuiSettings) {
             .iter()
             .flat_map(|(key, choice)| driver_values(key, choice))
             .map(|(k, v)| (k.to_owned(), v))
+            .chain(new_recoil.into_iter().flat_map(Recoil::driver_values))
             .collect();
         if let Some((list, shown)) = &aimed_away {
             let selected = list.borrow().get_selected();
@@ -752,7 +978,7 @@ fn aimed_away_choices(value: &str) -> (Vec<(String, String)>, String) {
 /// The keys of the Sinden driver's configuration a SINDEN GUN SETTINGS
 /// row sets for `choice`, as Batocera 43.1's `virtual-sindenlightgun-add`
 /// sets them in `LightgunMono.exe.config` (its defaults for AUTO: contrast
-/// 60, brightness 120, exposure -7; the recoil off for AUTO and DISABLED).
+/// 60, brightness 120, exposure -7). The recoil's: [`Recoil::driver_values`].
 fn driver_values(key: &str, choice: &str) -> Vec<(&'static str, String)> {
     let camera = |name: &'static str, auto: &str| {
         vec![(
@@ -782,24 +1008,6 @@ fn driver_values(key: &str, choice: &str) -> Vec<(&'static str, String)> {
         "controllers.guns.sinden.contrast" => camera("CameraContrast", "60"),
         "controllers.guns.sinden.brightness" => camera("CameraBrightness", "120"),
         "controllers.guns.sinden.exposure" => camera("CameraExposure", "-7"),
-        "controllers.guns.recoil" => {
-            // EnableRecoil, TriggerRecoilNormalOrRepeat, AutoRecoilStrength,
-            // AutoRecoilStartDelay, AutoRecoilDelayBetweenPulses
-            let (on, strength, delay) = match choice {
-                "machinegun" => ("1", "100", "1"),
-                "machinegun-quiet" => ("1", "40", "1"),
-                "gun" => ("1", "100", "150"),
-                "gun-quiet" => ("1", "40", "150"),
-                _ => ("0", "100", "150"),
-            };
-            list(&[
-                ("EnableRecoil", on),
-                ("TriggerRecoilNormalOrRepeat", "1"),
-                ("AutoRecoilStrength", strength),
-                ("AutoRecoilStartDelay", delay),
-                ("AutoRecoilDelayBetweenPulses", "10"),
-            ])
-        }
         _ => Vec::new(),
     }
 }
@@ -819,14 +1027,7 @@ fn shown_choice(
             || matches!((a.trim().parse::<f64>(), b.trim().parse::<f64>()), (Ok(x), Ok(y)) if (x - y).abs() < 1e-9)
     };
     let matches = |choice: &str| {
-        let mut values = driver_values(key, choice);
-        // the recoil off: its other keys do not matter
-        if values
-            .first()
-            .is_some_and(|(k, v)| *k == "EnableRecoil" && v == "0")
-        {
-            values.truncate(1);
-        }
+        let values = driver_values(key, choice);
         !values.is_empty()
             && values
                 .iter()

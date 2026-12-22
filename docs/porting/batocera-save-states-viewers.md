@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -151,6 +151,10 @@ INCREMENT). A state of another emulator or core launches with that
 emulator's command (`LaunchPlaceholders::emulator_core`). After the game
 (`on_game_ended`) an incremental layout is renumbered and the folders
 listed again, if they were listed before.
+
+While a game runs, the web API lists its states and launches it again
+from one (`running_states`, `POST /runningGame/savestates/load`, see the
+[web API notes](batocera-web-api.md)).
 
 ## RetroArch layout (Batocera installation)
 

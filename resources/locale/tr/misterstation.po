@@ -828,15 +828,6 @@ msgstr "KLAVYE ÜST PANELİ"
 msgid "DISPLAY OPTIONS"
 msgstr "GÖRÜNTÜLEME SEÇENEKLERİ"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "KONTROLCÜ BİLDİRİMLERİNİ GÖSTER"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "KONTROLCÜ ETKİNLİKLERİNİ GÖSTER"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "KONTROLCÜ PİL SEVİYESİNİ GÖSTER"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "SİLAH BİLDİRİMLERİNİ GÖSTER"
 
@@ -846,15 +837,24 @@ msgstr "SİLAH NİŞANGAHINI GÖSTER"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "OYUNCU GÖREVLERİ"
 
+msgid "AUTO"
+msgstr "OTOMATİK"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "KONTROLCÜ BİLDİRİMLERİNİ GÖSTER"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "KONTROLCÜ ETKİNLİKLERİNİ GÖSTER"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "KONTROLCÜ PİL SEVİYESİNİ GÖSTER"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{} KONTROLCÜ"
 
 msgid "BORDER SIZE"
 msgstr "KENAR BOYUTU"
-
-msgid "AUTO"
-msgstr "OTOMATİK"
 
 msgid "THIN"
 msgstr "İNCE"
@@ -933,24 +933,6 @@ msgstr "Diğer (-8)"
 
 msgid "Other (-9)"
 msgstr "Diğer (-9)"
-
-msgid "RECOIL"
-msgstr "GERİ TEPME"
-
-msgid "DISABLED"
-msgstr "PASİF"
-
-msgid "GUN"
-msgstr "SİLAH"
-
-msgid "MACHINE GUN"
-msgstr "TARAMALI SİLAH"
-
-msgid "QUIET GUN"
-msgstr "SESSİZ SİLAH"
-
-msgid "QUIET MACHINE GUN"
-msgstr "SESSİZ TARAMALI SİLAH"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1850,6 +1832,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "KENAR YUMUŞATMA (MSAA)"
+
+msgid "DISABLED"
+msgstr "PASİF"
 
 msgid "TOOLS"
 msgstr "ARAÇLAR"
@@ -3524,6 +3509,12 @@ msgstr "GENEL WEB API ERİŞİMİNİ AÇ"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Açık web erişimine {} API kullanarak izin ver"
+
+msgid "SLOT"
+msgstr "YUVA"
+
+msgid "Points"
+msgstr "Puanlar"
 
 msgid "GAME OPTIONS"
 msgstr "OYUN SEÇENEKLERİ"

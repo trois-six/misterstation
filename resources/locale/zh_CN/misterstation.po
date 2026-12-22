@@ -934,15 +934,6 @@ msgstr "键盘支架"
 msgid "DISPLAY OPTIONS"
 msgstr "视图画面选项"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "显示控制器通知"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "显示控制器活动"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "显示手柄电池电量"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "武器提示"
 
@@ -952,15 +943,24 @@ msgstr "绘制枪的准星"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "玩家分配"
 
+msgid "AUTO"
+msgstr "自动"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "显示控制器通知"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "显示控制器活动"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "显示手柄电池电量"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "玩家{} 控制器"
 
 msgid "BORDER SIZE"
 msgstr "边框大小"
-
-msgid "AUTO"
-msgstr "自动"
 
 msgid "THIN"
 msgstr "薄"
@@ -1039,24 +1039,6 @@ msgstr "其他（-8）"
 
 msgid "Other (-9)"
 msgstr "其他（-9）"
-
-msgid "RECOIL"
-msgstr "后坐力"
-
-msgid "DISABLED"
-msgstr "禁用"
-
-msgid "GUN"
-msgstr "光枪"
-
-msgid "MACHINE GUN"
-msgstr "机枪"
-
-msgid "QUIET GUN"
-msgstr "消音枪"
-
-msgid "QUIET MACHINE GUN"
-msgstr "消音机枪"
 
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAIN_MISTER 映射"
@@ -2148,6 +2130,9 @@ msgstr "垂直同步"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "抗锯齿 (MSAA)"
+
+msgid "DISABLED"
+msgstr "禁用"
 
 msgid "TOOLS"
 msgstr "工具"
@@ -6185,6 +6170,12 @@ msgid ""
 msgstr ""
 "WEB API 令牌\n"
 "{}"
+
+msgid "SLOT"
+msgstr "存档槽"
+
+msgid "Points"
+msgstr "得分"
 
 msgid "GAME OPTIONS"
 msgstr "游戏设置"

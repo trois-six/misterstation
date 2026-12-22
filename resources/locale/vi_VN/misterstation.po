@@ -762,6 +762,15 @@ msgstr "BẬT BLUETOOTH"
 msgid "DISPLAY OPTIONS"
 msgstr "TÙY CHỌN HIỂN THỊ"
 
+msgid "DRAW GUN CROSSHAIR"
+msgstr "Hiện tâm súng"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "NHIỆM VỤ CỦA NGƯỜI CHƠI"
+
+msgid "AUTO"
+msgstr "TỰ ĐỘNG"
+
 msgid "SHOW CONTROLLER NOTIFICATIONS"
 msgstr "HIỂN THỊ THÔNG BÁO BỘ ĐIỀU KHIỂN"
 
@@ -771,21 +780,12 @@ msgstr "HIỂN THỊ HOẠT ĐỘNG CỦA BỘ ĐIỀU KHIỂN"
 msgid "SHOW CONTROLLER BATTERY LEVEL"
 msgstr "HIỂN THỊ MỨC PIN BỘ ĐIỀU KHIỂN"
 
-msgid "DRAW GUN CROSSHAIR"
-msgstr "Hiện tâm súng"
-
-msgid "PLAYER ASSIGNMENTS"
-msgstr "NHIỆM VỤ CỦA NGƯỜI CHƠI"
-
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "BỘ ĐIỀU KHIỂN CỦA P{}"
 
 msgid "BORDER SIZE"
 msgstr "KÍCH CỠ VIỀN"
-
-msgid "AUTO"
-msgstr "TỰ ĐỘNG"
 
 msgid "THIN"
 msgstr "MỎNG"
@@ -864,24 +864,6 @@ msgstr "Khác (-8)"
 
 msgid "Other (-9)"
 msgstr "Khác (-9)"
-
-msgid "RECOIL"
-msgstr "GIẢM"
-
-msgid "DISABLED"
-msgstr "VÔ HIỆU"
-
-msgid "GUN"
-msgstr "SÚNG"
-
-msgid "MACHINE GUN"
-msgstr "SÚNG MÁY"
-
-msgid "QUIET GUN"
-msgstr "SÚNG CÁCH ÂM"
-
-msgid "QUIET MACHINE GUN"
-msgstr "SÚNG MÁY CÁCH ÂM"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1636,6 +1618,9 @@ msgstr "TÙY CHỌN VIDEO"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "VÔ HIỆU"
 
 msgid "TOOLS"
 msgstr "CÔNG CỤ"
@@ -3097,6 +3082,12 @@ msgstr "BẬT TRUY CẬP API WEB PUBLIC"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Cho phép truy cập public web Api thông qua {}"
+
+msgid "SLOT"
+msgstr "CHỖ"
+
+msgid "Points"
+msgstr "Điểm"
 
 msgid "GAME OPTIONS"
 msgstr "TÙY CHỌN TRÒ CHƠI"

@@ -834,15 +834,6 @@ msgstr "TECLADO A MANDO"
 msgid "DISPLAY OPTIONS"
 msgstr "OPCIONES DE PANTALLA"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "MOSTRAR NOTIFICACIONES DE LOS CONTROLES"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "MOSTRAR ACTIVIDAD DEL MANDO EN PANTALLA"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "MOSTRAR EL NIVEL DE BATERÍA DEL MANDO"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "MOSTRAR NOTIFICACIONES DE LA PISTOLA"
 
@@ -852,15 +843,24 @@ msgstr "MOSTRAR LA MIRA DE LA PISTOLA"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "ASIGNACIÓN DE MANDOS"
 
+msgid "AUTO"
+msgstr "AUTO"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "MOSTRAR NOTIFICACIONES DE LOS CONTROLES"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "MOSTRAR ACTIVIDAD DEL MANDO EN PANTALLA"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "MOSTRAR EL NIVEL DE BATERÍA DEL MANDO"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "MANDO DEL JUGADOR {}"
 
 msgid "BORDER SIZE"
 msgstr "TAMAÑO DEL BORDE"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "DELGADO"
@@ -939,24 +939,6 @@ msgstr "Otros (-8)"
 
 msgid "Other (-9)"
 msgstr "Other (-9)"
-
-msgid "RECOIL"
-msgstr "RETROCESO"
-
-msgid "DISABLED"
-msgstr "DESACTIVADO"
-
-msgid "GUN"
-msgstr "PISTOLA"
-
-msgid "MACHINE GUN"
-msgstr "AMETRALLADORA"
-
-msgid "QUIET GUN"
-msgstr "PISTOLA SILENCIOSA"
-
-msgid "QUIET MACHINE GUN"
-msgstr "AMETRALLADORA SILENCIOSA"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1855,6 +1837,9 @@ msgstr "SINCRONIZACIÓN VERTICAL (VSYNC)"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTIALIASING (MSAA)"
+
+msgid "DISABLED"
+msgstr "DESACTIVADO"
 
 msgid "TOOLS"
 msgstr "HERRAMIENTAS"
@@ -3530,6 +3515,12 @@ msgstr "ACTIVAR EL ACCESO POR WEB"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Permitir el acceso web usando {}"
+
+msgid "SLOT"
+msgstr "RANURA"
+
+msgid "Points"
+msgstr "Puntos"
 
 msgid "GAME OPTIONS"
 msgstr "OPCIONES DEL JUEGO"

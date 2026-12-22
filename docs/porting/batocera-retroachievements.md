@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and, on MiSTer, through a Main_MiSTer that supports it (else display only), with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -94,6 +94,9 @@ clients to identify themselves):
   16 games, reused for 5 minutes, cleared when a game is launched from
   these screens or the account changes. Nothing on disk; badges are
   downloaded to memory by `WebImageComponent` when drawn.
+* The web API's `/runningGame/achievements` routes make the request of a
+  game too, for the running one, when a client asks and at most once a
+  minute ([web API notes](batocera-web-api.md)).
 * The JSON is read with the scrapers' RapidJSON reader and Batocera's
   `jsonInt` / `jsonString` rules (ints and strings either way).
 * Profile: title "RETROACHIEVEMENTS - <user>", the avatar left of the

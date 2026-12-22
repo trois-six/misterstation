@@ -830,15 +830,6 @@ msgstr "TANGENTBORDDATORER"
 msgid "DISPLAY OPTIONS"
 msgstr "VISNINGSALTERNATIV"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "VISA MEDDELANDEN FRÅN STYRENHET"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "VISA handkontroll-AKTIVITET"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "VISA STYRENHETENS BATTERINIVÅ"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "VISA VAPENNOTISER"
 
@@ -848,15 +839,24 @@ msgstr "DRA PISTOL HÅRKORS"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "SPELARNAS UPPGIFTER"
 
+msgid "AUTO"
+msgstr "AUTO"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "VISA MEDDELANDEN FRÅN STYRENHET"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "VISA handkontroll-AKTIVITET"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "VISA STYRENHETENS BATTERINIVÅ"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{}'S handkontroll"
 
 msgid "BORDER SIZE"
 msgstr "BORDER STORLEK"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "TUNN"
@@ -935,24 +935,6 @@ msgstr "Övriga (-8)"
 
 msgid "Other (-9)"
 msgstr "Övriga (-9)"
-
-msgid "RECOIL"
-msgstr "REKYL"
-
-msgid "DISABLED"
-msgstr "AVSTÄNGD"
-
-msgid "GUN"
-msgstr "VAPEN"
-
-msgid "MACHINE GUN"
-msgstr "MASKINPISTOL"
-
-msgid "QUIET GUN"
-msgstr "TYST PISTOL"
-
-msgid "QUIET MACHINE GUN"
-msgstr "TYST KULSPRUTA"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1848,6 +1830,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "KANTUTJÄMNING (MSAA)"
+
+msgid "DISABLED"
+msgstr "AVSTÄNGD"
 
 msgid "TOOLS"
 msgstr "VERKTYG"
@@ -3524,6 +3509,12 @@ msgstr "AKTIVERA OFFENTLIG WEBBAPI-ÅTKOMST"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Tillåt allmän webbåtkomst till API med {}"
+
+msgid "SLOT"
+msgstr "PLATS"
+
+msgid "Points"
+msgstr "Poäng"
 
 msgid "GAME OPTIONS"
 msgstr "SPELOPTIONER"

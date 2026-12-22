@@ -803,6 +803,9 @@ msgstr ""
 msgid "CONTROLLER SETTINGS"
 msgstr ""
 
+msgid "LIGHTGUNS"
+msgstr ""
+
 msgid "SINDEN GUN SETTINGS"
 msgstr ""
 
@@ -821,9 +824,6 @@ msgstr ""
 
 msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
-msgstr ""
-
-msgid "NAVIGATE THE MENUS WITH A LIGHT GUN"
 msgstr ""
 
 msgid "BLUETOOTH"
@@ -856,6 +856,27 @@ msgstr ""
 msgid "DISPLAY OPTIONS"
 msgstr ""
 
+msgid "SHOW GUN NOTIFICATIONS"
+msgstr ""
+
+msgid "DRAW GUN CROSSHAIR"
+msgstr ""
+
+msgid "NAVIGATE THE MENUS WITH A LIGHT GUN"
+msgstr ""
+
+msgid "SPECIFIC GUNS OPTIONS"
+msgstr ""
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr ""
+
+msgid "AUTO"
+msgstr ""
+
+msgid "GUN #{}"
+msgstr ""
+
 msgid "SHOW CONTROLLER NOTIFICATIONS"
 msgstr ""
 
@@ -865,22 +886,19 @@ msgstr ""
 msgid "SHOW CONTROLLER BATTERY LEVEL"
 msgstr ""
 
-msgid "SHOW GUN NOTIFICATIONS"
-msgstr ""
-
-msgid "DRAW GUN CROSSHAIR"
-msgstr ""
-
-msgid "PLAYER ASSIGNMENTS"
-msgstr ""
-
 msgid "P{}'S CONTROLLER"
 msgstr ""
 
-msgid "BORDER SIZE"
+msgid "ENABLE RECOIL"
 msgstr ""
 
-msgid "AUTO"
+msgid "RECOIL STRENGTH"
+msgstr ""
+
+msgid "RAPID FIRE DELAY"
+msgstr ""
+
+msgid "BORDER SIZE"
 msgstr ""
 
 msgid "THIN"
@@ -959,24 +977,6 @@ msgid "Other (-8)"
 msgstr ""
 
 msgid "Other (-9)"
-msgstr ""
-
-msgid "RECOIL"
-msgstr ""
-
-msgid "DISABLED"
-msgstr ""
-
-msgid "GUN"
-msgstr ""
-
-msgid "MACHINE GUN"
-msgstr ""
-
-msgid "QUIET GUN"
-msgstr ""
-
-msgid "QUIET MACHINE GUN"
 msgstr ""
 
 msgid "AIMED-AWAY DELAY"
@@ -2052,6 +2052,9 @@ msgid "VSYNC"
 msgstr ""
 
 msgid "ANTI-ALIASING (MSAA)"
+msgstr ""
+
+msgid "DISABLED"
 msgstr ""
 
 msgid "TOOLS"
@@ -6861,6 +6864,12 @@ msgstr ""
 msgid ""
 "WEB API TOKEN\n"
 "{}"
+msgstr ""
+
+msgid "SLOT"
+msgstr ""
+
+msgid "Points"
 msgstr ""
 
 msgid "USE GLOBAL"

@@ -932,15 +932,6 @@ msgstr "キーボード-＞パッド"
 msgid "DISPLAY OPTIONS"
 msgstr "表示設定"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "コントローラーからの通知を表示"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "コントローラーアクティビティを表示"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "コントローラーバッテリーレベルを表示"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "銃に関する通知を表示する"
 
@@ -950,15 +941,24 @@ msgstr "銃のクロスへア(照準)表示"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "プレイヤーの割当"
 
+msgid "AUTO"
+msgstr "自動"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "コントローラーからの通知を表示"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "コントローラーアクティビティを表示"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "コントローラーバッテリーレベルを表示"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "プレイヤー {} コントローラー"
 
 msgid "BORDER SIZE"
 msgstr "境界サイズ"
-
-msgid "AUTO"
-msgstr "自動"
 
 msgid "THIN"
 msgstr "超極細"
@@ -1037,24 +1037,6 @@ msgstr "その他 (-8)"
 
 msgid "Other (-9)"
 msgstr "その他 (-9)"
-
-msgid "RECOIL"
-msgstr "トリガーの反動"
-
-msgid "DISABLED"
-msgstr "無効"
-
-msgid "GUN"
-msgstr "ガンコン"
-
-msgid "MACHINE GUN"
-msgstr "マシンガン"
-
-msgid "QUIET GUN"
-msgstr "サイレントガン(弱反動)"
-
-msgid "QUIET MACHINE GUN"
-msgstr "サイレントマシンガン(弱反動)"
 
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAIN_MISTER ボタン設定"
@@ -2145,6 +2127,9 @@ msgstr "VSYNC(垂直同期)有効"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "アンチエイリアシング (MSAA)"
+
+msgid "DISABLED"
+msgstr "無効"
 
 msgid "TOOLS"
 msgstr "ツール"
@@ -6198,6 +6183,12 @@ msgid ""
 msgstr ""
 "WEB API トークン\n"
 "{}"
+
+msgid "SLOT"
+msgstr "スロット"
+
+msgid "Points"
+msgstr "ポイント"
 
 msgid "GAME OPTIONS"
 msgstr "ゲーム設定"

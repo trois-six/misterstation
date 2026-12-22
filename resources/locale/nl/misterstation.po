@@ -827,15 +827,6 @@ msgstr "KEYBOARDTOPADS"
 msgid "DISPLAY OPTIONS"
 msgstr "WEERGAVEOPTIES"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "TOON CONTROLLERMELDINGEN"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "TOON ACTIVITEIT CONTROLLER"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "TOON BATTERIJNIVEAU CONTROLLER"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "TOON GUN-MELDINGEN"
 
@@ -845,15 +836,24 @@ msgstr "TEKEN PISTOOL KRUIS"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "SPELER TOEWIJZINGEN"
 
+msgid "AUTO"
+msgstr "AUTO"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "TOON CONTROLLERMELDINGEN"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "TOON ACTIVITEIT CONTROLLER"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "TOON BATTERIJNIVEAU CONTROLLER"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{}'S CONTROLLER"
 
 msgid "BORDER SIZE"
 msgstr "RAND MAAT"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "DUN"
@@ -932,24 +932,6 @@ msgstr "Ander (-8)"
 
 msgid "Other (-9)"
 msgstr "Ander (-9)"
-
-msgid "RECOIL"
-msgstr "TERUGSLAG"
-
-msgid "DISABLED"
-msgstr "UITGESCHAKELD"
-
-msgid "GUN"
-msgstr "GUN"
-
-msgid "MACHINE GUN"
-msgstr "MACHINEGEWEER"
-
-msgid "QUIET GUN"
-msgstr "STILLE GUN"
-
-msgid "QUIET MACHINE GUN"
-msgstr "STILLE MACHINEGEWEER"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1848,6 +1830,9 @@ msgstr "V-SYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "Anti-aliasing (MSAA)"
+
+msgid "DISABLED"
+msgstr "UITGESCHAKELD"
 
 msgid "TOOLS"
 msgstr "HULPMIDDELEN"
@@ -3515,6 +3500,12 @@ msgstr "SCHAKEL TOEGANG TOT OPENBARE WEB-API IN"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Publieke web toegang API toestaan door {}"
+
+msgid "SLOT"
+msgstr "SLOT"
+
+msgid "Points"
+msgstr "Punten"
 
 msgid "GAME OPTIONS"
 msgstr "SPELOPTIES"

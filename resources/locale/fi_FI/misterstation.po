@@ -567,6 +567,9 @@ msgstr "OHJAIMEN KARTOITUKSET"
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
 
+msgid "AUTO"
+msgstr "AUTOMAATTINEN"
+
 msgid "SHOW CONTROLLER ACTIVITY"
 msgstr "NÄYTÄ OHJAIMEN AKTIIVISUUS"
 
@@ -576,9 +579,6 @@ msgstr "NÄYTÄ OHJAIMEN AKUNTASO"
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{} OHJAIN"
-
-msgid "AUTO"
-msgstr "AUTOMAATTINEN"
 
 msgid "THIN"
 msgstr "OHUT"
@@ -615,15 +615,6 @@ msgstr "KAMERAN KIRKKAUS"
 
 msgid "CAMERA EXPOSURE"
 msgstr "KAMERAN VALOITUS"
-
-msgid "RECOIL"
-msgstr "REKYYLI"
-
-msgid "DISABLED"
-msgstr "POISTETTU KÄYTÖSTÄ"
-
-msgid "GUN"
-msgstr "ASE"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1310,6 +1301,9 @@ msgstr "VIDEOASETUKSET"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "POISTETTU KÄYTÖSTÄ"
 
 msgid "TOOLS"
 msgstr "TYÖKALUT"
@@ -2343,6 +2337,12 @@ msgstr "Ladataan..."
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Lataa viimeisin tilatallennus käynnistyksessä ja tallenna tilatallennus poistuttaessa pelistä."
+
+msgid "SLOT"
+msgstr "LOHKO"
+
+msgid "Points"
+msgstr "Pisteet"
 
 msgid "GAME OPTIONS"
 msgstr "PELIN ASETUKSET"

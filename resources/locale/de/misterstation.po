@@ -934,15 +934,6 @@ msgstr "TASTATUR-ZU-PADS"
 msgid "DISPLAY OPTIONS"
 msgstr "OPTIONEN ANZEIGEN"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "CONTROLLER-BENACHRICHTIGUNGEN ANZEIGEN"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "CONTROLLER-AKTIVITÄT ANZEIGEN"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "CONTROLLER AKKUSTAND ANZEIGEN"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "PISTOLEN-BENACHRICHTIGUNGEN ANZEIGEN"
 
@@ -952,15 +943,24 @@ msgstr "FADENKREUZ ANZEIGEN"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "SPIELERZUWEISUNGEN"
 
+msgid "AUTO"
+msgstr "AUTO"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "CONTROLLER-BENACHRICHTIGUNGEN ANZEIGEN"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "CONTROLLER-AKTIVITÄT ANZEIGEN"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "CONTROLLER AKKUSTAND ANZEIGEN"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{}'S CONTROLLER"
 
 msgid "BORDER SIZE"
 msgstr "RAHMENGRÖSSE"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "SCHMAL"
@@ -1039,24 +1039,6 @@ msgstr "Andere (-8)"
 
 msgid "Other (-9)"
 msgstr "Andere (-9)"
-
-msgid "RECOIL"
-msgstr "RÜCKSTOSS"
-
-msgid "DISABLED"
-msgstr "DEAKTIVIERT"
-
-msgid "GUN"
-msgstr "PISTOLE"
-
-msgid "MACHINE GUN"
-msgstr "MASCHINENGEWEHR"
-
-msgid "QUIET GUN"
-msgstr "LEISE PISTOLE"
-
-msgid "QUIET MACHINE GUN"
-msgstr "LEISES MASCHINENGEWEHR"
 
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAIN_MISTER-BELEGUNGEN"
@@ -2158,6 +2140,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTI-ALIASING (MSAA)"
+
+msgid "DISABLED"
+msgstr "DEAKTIVIERT"
 
 msgid "TOOLS"
 msgstr "WERKZEUGE"
@@ -6236,6 +6221,12 @@ msgid ""
 msgstr ""
 "WEB-API-TOKEN\n"
 "{}"
+
+msgid "SLOT"
+msgstr "SLOT"
+
+msgid "Points"
+msgstr "Punkte"
 
 msgid "GAME OPTIONS"
 msgstr "SPIELOPTIONEN"

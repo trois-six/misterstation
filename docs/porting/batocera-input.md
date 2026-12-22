@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:12:37Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -233,6 +233,8 @@ charging pad shows no level (Batocera's `-1`).
   configuration's confirm and back (on Linux, SDL reports the gun as a
   mouse to Batocera; without its pointer hit-testing, a click is always
   the button);
+* the guns are numbered by sysfs path and by the names chosen in
+  [LIGHTGUNS](#lightguns);
 * a crosshair (`:/gun.png`, tinted per gun when there are several, mixed
   with another color while a button is down) where it aims, hidden 5 s
   after its last event (`DrawGunCrosshair`);
@@ -565,11 +567,49 @@ The main menu's CONTROLLER SETTINGS (after CONFIGURE INPUT) opens
 
 | Group | Rows |
 |---|---|
-| SETTINGS | CONTROLLER MAPPING (message, device detection, then back to a rebuilt menu); SINDEN GUN SETTINGS when a Sinden is plugged: BORDER SIZE, MODE, COLOR, RATIO, CAMERA CONTRAST, CAMERA BRIGHTNESS, CAMERA EXPOSURE, RECOIL (below), then MiSTerStation's AIMED-AWAY DELAY while a Sinden driver answers; NAVIGATE THE MENUS WITH A LIGHT GUN when a gun is plugged ([below](#navigating-the-menus-with-a-light-gun)) |
+| SETTINGS | CONTROLLER MAPPING (message, device detection, then back to a rebuilt menu); LIGHTGUNS ([below](#lightguns)), last of BEHAVIOR on a Batocera installation, as Batocera has it |
 | BLUETOOTH | BLUETOOTH DEVICES, when the MiSTer system menus provide Bluetooth (`menu_stubs::mister_bluetooth`) |
-| DISPLAY OPTIONS | SHOW CONTROLLER NOTIFICATIONS, SHOW CONTROLLER ACTIVITY, SHOW CONTROLLER BATTERY LEVEL, SHOW GUN NOTIFICATIONS, DRAW GUN CROSSHAIR |
+| DISPLAY OPTIONS | SHOW CONTROLLER NOTIFICATIONS, SHOW CONTROLLER ACTIVITY, SHOW CONTROLLER BATTERY LEVEL |
 | PLAYER ASSIGNMENTS | P1'S CONTROLLER ... P8'S CONTROLLER: "default" or a configured pad, `#<device index> <name>` (as Batocera: no battery level, it is in the activity bar) |
 | MAIN_MISTER MAPPINGS | MiSTer mode with the system menus on: each pad and where Main's mapping comes from (DEFINED, GAMECONTROLLERDB, MAIN'S DEFAULT); A on a defined pad deletes its mapping files (system and per-core) after a confirmation |
+
+### LIGHTGUNS
+
+Upstream a6988509[^upstream]: the guns' rows of CONTROLLER SETTINGS in
+their own menu, always offered.
+
+| Group | Rows |
+|---|---|
+| DISPLAY OPTIONS | SHOW GUN NOTIFICATIONS, DRAW GUN CROSSHAIR; NAVIGATE THE MENUS WITH A LIGHT GUN when a gun is plugged (MiSTerStation's, [below](#navigating-the-menus-with-a-light-gun)) |
+| SPECIFIC GUNS OPTIONS | when a Sinden is plugged: SINDEN GUN SETTINGS (BORDER SIZE, MODE, COLOR, RATIO, CAMERA CONTRAST, BRIGHTNESS, EXPOSURE, ENABLE RECOIL, RECOIL STRENGTH, RAPID FIRE DELAY, then MiSTerStation's AIMED-AWAY DELAY while a Sinden driver answers) |
+| PLAYER ASSIGNMENTS | GUN #1 to GUN #4 (`global.lightgun1` to `4`): AUTO (`""`), the names of the guns plugged and those already chosen |
+
+**The order** (`gun_manager::renumber_guns`): the guns are sorted by
+sysfs path (`VIRTUAL_SYSPATH` when udev gives it: the device behind a
+virtual gun), then by node; then, for each of GUN #1 to #4, the first
+gun left with that name goes first. A chosen gun that is not plugged
+gives its place to the next. Before, the guns were in the order of their
+event nodes, which changes with the order they are plugged in.
+
+* A raw Sinden (no Batocera rules) is named as Batocera names its virtual
+  gun (`Sinden lightgun BLACK`, `BLUE`, `RED`, `P2`, by its USB id): its
+  own name is the same whatever the model, so the menu could not tell two
+  of them apart. Two guns with the same id have the same name: they stay
+  in the order of their USB ports, as in Batocera.
+* **Crosshair color**: with several guns, the gun's own
+  (`ID_INPUT_GUN_COLOR`: `red`, `blue`, `black`; for a raw Sinden, its
+  model's), else the palette by gun number.
+* **On a MiSTer** the order is also the guns' players in the cores, with
+  a Sinden or any other gun Main_MiSTer knows: written for Main before a
+  light gun launch, see the [MiSTer notes](mister.md), "The guns'
+  players".
+* Batocera's WIIMOTE GUN SETTINGS and STEAMDECK MOUSE/GUN SETTINGS are
+  not in the menu (their daemons are Batocera's).
+
+Cost: at the scan that finds a gun, two small reads (udev's entry, the
+`uevent`); nothing without a gun.
+
+### SINDEN GUN SETTINGS
 
 SINDEN GUN SETTINGS are Batocera 43.1's rows[^b-gcs-43], in its order,
 under their own title, SINDEN GUN SETTINGS, the label of the row that
@@ -589,7 +629,21 @@ key):
 | CAMERA CONTRAST | `controllers.guns.sinden.contrast` | AUTO (`""`), Daytime/Bright Sunlight (40), Default (50), Dim Display/Evening (60) |
 | CAMERA BRIGHTNESS | `controllers.guns.sinden.brightness` | AUTO (`""`), Daytime/Bright Sunlight (80), Default (100), Dim Display/Evening (120) |
 | CAMERA EXPOSURE | `controllers.guns.sinden.exposure` | AUTO (`""`), Projector/CRT (-5), Projector/CRT (-6), Default (-7), Other (-8), Other (-9) |
-| RECOIL | `controllers.guns.recoil` | AUTO, DISABLED, GUN, MACHINE GUN (`machinegun`), QUIET GUN (`gun-quiet`), QUIET MACHINE GUN (`machinegun-quiet`) |
+| ENABLE RECOIL | `controllers.guns.sinden.recoil` | a switch, on unless `0` |
+| RECOIL STRENGTH | `controllers.guns.sinden.recoilstrength` | 10 to 100 % by 10, 100 by default and for a value out of range |
+| RAPID FIRE DELAY | `controllers.guns.sinden.rapidfiredelay` | 0 to 200 by 5, 150 by default and for a value out of range: how long the trigger is held before the recoil repeats |
+
+The three recoil rows replace the RECOIL list of 43.1 (upstream
+ed5d79e4[^upstream]). While none of their keys is set, the list's saved
+value (`controllers.guns.recoil`) gives what they show: `disabled` off,
+`gun` 100 and 150, `machinegun` 100 and 1, `gun-quiet` 40 and 150,
+`machinegun-quiet` 40 and 1; `auto` or nothing, the defaults (Batocera
+ignores the old key: a user who had turned the recoil off found it on).
+On a Batocera installation a change also writes the old key, with the
+nearest of its choices: the scripts of Batocera 43.1 read only that one.
+There, `auto` means no recoil, so with nothing ever chosen the menu says
+ENABLE RECOIL on while such a script leaves it off, until a recoil row is
+changed.
 
 The border rows change MiSTerStation's own drawing (`gun_manager`
 reloads its mode). When the ratio, a camera row or the recoil was changed
@@ -607,16 +661,17 @@ API:
 * when the menu opens, while a driver answers, its configuration is read
   (`get_config`, one local request); each of these rows shows the stored
   choice when the driver's file has its values, else the choice matching
-  the driver's values (a value with no choice: the stored one);
+  the driver's values (a value with no choice: the stored one); the
+  recoil rows show the driver's recoil (within the sliders' ranges), so
+  a recoil the user never touched stays as the driver has it;
 * a row changed in the menu sets, in one `set_config` (on a short-lived
   thread), the keys `virtual-sindenlightgun-add` sets for it
   (`gui_controllers_settings::driver_values`): CAMERA CONTRAST,
   BRIGHTNESS and EXPOSURE `CameraContrast`, `CameraBrightness`,
-  `CameraExposure` (AUTO: Batocera's 60, 120 and -7); RECOIL
+  `CameraExposure` (AUTO: Batocera's 60, 120 and -7); a recoil row, all of
   `EnableRecoil`, `TriggerRecoilNormalOrRepeat`, `AutoRecoilStrength`,
-  `AutoRecoilStartDelay`, `AutoRecoilDelayBetweenPulses` (GUN 1, 1, 100,
-  150, 10; MACHINE GUN a start delay of 1; the QUIET ones a strength of
-  40; AUTO and DISABLED `EnableRecoil` 0); BORDER RATIO 4:3 `OffsetX`
+  `AutoRecoilStartDelay`, `AutoRecoilDelayBetweenPulses` (the switch, 1,
+  RECOIL STRENGTH, RAPID FIRE DELAY, 10: `Recoil::driver_values`); BORDER RATIO 4:3 `OffsetX`
   12.5, `OffsetXRatio` 0.75, `OffsetY` 0, `OffsetYRatio` 1 (AUTO 0, 1,
   0, 1). The driver writes its file (under the ES folder; the system's
   file when a system's service is used) and restarts the guns. No mode
@@ -640,7 +695,7 @@ button change or a calibration brings the full rate back. The row has no
 MiSTerStation setting: the driver's file is the truth.
 
 * shown only while a driver answers (`get_config` when the menu opens,
-  the request the other rows use), after RECOIL, with a description
+  the request the other rows use), after the recoil rows, with a description
   line; choices NEVER (`0`), 2 S, 5 S (the driver's default), 10 S,
   20 S, 30 S; the driver's value matched as a number, a value of the
   file without a choice shown in its place as the file has it (`7.5`
@@ -661,11 +716,9 @@ MiSTerStation setting: the driver's file is the truth.
 * Fixed (this port's bug): BORDER RATIO used to be a plain row, so
   changing it on a Batocera installation never ran the remap script,
   which Batocera runs for it.
-* Batocera bug fixed: its save compared RECOIL's `auto` with the unset
-  key (`""`), so the first close of the menu re-plugged the guns
-  (killing and restarting the Sinden software) with nothing changed; here
-  only a choice changed in the menu does. The keys are still written as
-  Batocera writes them (`auto`, `""`).
+* Only a choice changed in the menu writes the keys and re-plugs the
+  guns (Batocera 43.1 did it at the first close of the menu, its RECOIL
+  list's `auto` being compared with the unset key; the list is gone).
 
 ### Navigating the menus with a light gun
 
@@ -956,7 +1009,7 @@ calls `gun_manager::request_rescan`; `EventSource::game_controller_mapping`
   CONTROLLER MAPPING, Main_MiSTer's mapping status and reset, the OTHER
   SETTINGS rows, SINDEN GUN SETTINGS' rows and choices, a camera row kept
   in the settings outside Batocera, and on a Batocera installation the
-  remap script run after BORDER RATIO or RECOIL changed, not after the
+  remap script run after BORDER RATIO or a recoil row changed, not after the
   border size nor with nothing changed; the driver's keys of each row
   (never a button key) and the choice shown for the driver's values; the
   menu with the fake Sinden driver (its values read, a change sent); AIMED-AWAY DELAY's choices for

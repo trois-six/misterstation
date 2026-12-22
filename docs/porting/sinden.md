@@ -4,7 +4,7 @@ title: "Sinden light gun driver"
 description: "How MiSTerStation runs the sinden-driver program as a child process while a Sinden is plugged (or follows the system's service): the supervisor thread and how it fits the event loop, the process lifecycle, the control API (status, configuration), the log, joystick mode only, the program found or installed, the Sinden without its driver (air-gapped: disabled, one warning, a fetch tried once per plug), the camera captured over usbfs since driver 0.4.0 (no kernel modules), the costs, the tests and what needs the board."
 tags: [porting, sinden, light-gun, mister, process, control-api]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-19T10:05:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
 sources:
   - { id: service, resource: https://github.com/trois-six/sinden-ui/blob/master/README.md, title: "sinden-ui README (the driver's service and its configuration)" }
   - { id: releasing, resource: https://github.com/trois-six/sinden-ui/blob/master/driver.lock, title: "sinden-ui driver.lock (the driver's released binaries)" }
@@ -563,7 +563,11 @@ Still to check, with a gun in hand:
 
 * [ ] aiming, the trigger in the menus and a light gun game on driver
   0.4.1, on the stock kernel (one gun, then two at once);
-* [ ] calibration, recoil (the RECOIL row);
+* [ ] calibration, recoil (ENABLE RECOIL, RECOIL STRENGTH, RAPID FIRE
+  DELAY);
+* [ ] two guns, GUN #1 and GUN #2 of LIGHTGUNS set to each order: the
+  chosen gun is player 1 in the core whichever shoots first ([MiSTer
+  notes](mister.md), "The guns' players");
 * [ ] the other Sinden cores' maps' button codes (trigger `0x120`, d-pad
   `0x126` to `0x129`) core by core ([MiSTer notes](mister.md));
 * [ ] the integrator's scenarios below not covered above (the cold boot
@@ -643,6 +647,11 @@ with a Sinden plugged on the MiSTer, MiSTerStation running at 1080p
 
 ## Open questions
 
+* The driver numbers its guns itself (`player` 1 or 2 in its status, the
+  second gun's keys): neither its documented keys nor its control API as
+  MiSTerStation uses it change that number. LIGHTGUNS' order therefore
+  does not reach the driver: its settings per player (`...P2` keys) keep
+  following its own numbering.
 * `get_config` with `--set`: the values reported are taken to be the
   forced ones (`Joystick` 1).
 

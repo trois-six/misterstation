@@ -832,15 +832,6 @@ msgstr "KEYBOARDTOPADS"
 msgid "DISPLAY OPTIONS"
 msgstr "OPȚIUNI AFIȘARE"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "AFIȘEAZĂ NOTIFICĂRILE CONTROLERELOR"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "AFIȘEAZĂ ACTIVITATEA CONTROLERELOR"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "AFIȘEAZĂ NIVELUL BATERIEI CONTROLERELOR"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "AFIȘEAZĂ NOTIFICĂRI PISTOL"
 
@@ -850,15 +841,24 @@ msgstr "DESENEAZĂ ȚINTĂ PISTOL"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "ASOCIERI JUCĂTORI"
 
+msgid "AUTO"
+msgstr "AUTO"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "AFIȘEAZĂ NOTIFICĂRILE CONTROLERELOR"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "AFIȘEAZĂ ACTIVITATEA CONTROLERELOR"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "AFIȘEAZĂ NIVELUL BATERIEI CONTROLERELOR"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "CONTROLERUL JUCĂTORULUI {}"
 
 msgid "BORDER SIZE"
 msgstr "MĂRIME CHENAR"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "SUBȚIRE"
@@ -937,24 +937,6 @@ msgstr "Alta (-8)"
 
 msgid "Other (-9)"
 msgstr "Alta (-9)"
-
-msgid "RECOIL"
-msgstr "RECUL"
-
-msgid "DISABLED"
-msgstr "DEZACTIVAT"
-
-msgid "GUN"
-msgstr "PISTOL"
-
-msgid "MACHINE GUN"
-msgstr "MITRALIERĂ"
-
-msgid "QUIET GUN"
-msgstr "PISTOL SILENȚIOS"
-
-msgid "QUIET MACHINE GUN"
-msgstr "MITRALIERĂ SILENȚIOASĂ"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1852,6 +1834,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTI-ALIASING (MSAA)"
+
+msgid "DISABLED"
+msgstr "DEZACTIVAT"
 
 msgid "TOOLS"
 msgstr "UNELTE"
@@ -3531,6 +3516,12 @@ msgstr "ACTIVEAZĂ ACCES API WEB PUBLIC"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Permite acces web public prin API folosind {}"
+
+msgid "SLOT"
+msgstr "SLOT"
+
+msgid "Points"
+msgstr "Puncte"
 
 msgid "GAME OPTIONS"
 msgstr "OPȚIUNI JOC"

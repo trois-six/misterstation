@@ -825,15 +825,6 @@ msgstr "Klávesnica na tlačidlo"
 msgid "DISPLAY OPTIONS"
 msgstr "Voľby zobrazenia"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "Zobraziť upozornenia ovládačov"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "Zobraziť aktivitu ovládača"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "Zobraziť úroveň batérie ovládača"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "Zobraziť upozornenia zbraní"
 
@@ -843,15 +834,24 @@ msgstr "Kresliť nitkový kríž zbrane"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "Priradenia hráčov"
 
+msgid "AUTO"
+msgstr "Auto"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "Zobraziť upozornenia ovládačov"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "Zobraziť aktivitu ovládača"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "Zobraziť úroveň batérie ovládača"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "Ovládač P{}"
 
 msgid "BORDER SIZE"
 msgstr "Veľkosť okraja"
-
-msgid "AUTO"
-msgstr "Auto"
 
 msgid "THIN"
 msgstr "Tenký"
@@ -930,24 +930,6 @@ msgstr "Iné (-8)"
 
 msgid "Other (-9)"
 msgstr "Iné (-9)"
-
-msgid "RECOIL"
-msgstr "spätný ráz"
-
-msgid "DISABLED"
-msgstr "Zakázané"
-
-msgid "GUN"
-msgstr "Zbraň"
-
-msgid "MACHINE GUN"
-msgstr "Automatická zbraň"
-
-msgid "QUIET GUN"
-msgstr "Tichá zbraň"
-
-msgid "QUIET MACHINE GUN"
-msgstr "Tichá automatická zbraň"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1837,6 +1819,9 @@ msgstr "Voľby videa"
 
 msgid "VSYNC"
 msgstr "Vsync"
+
+msgid "DISABLED"
+msgstr "Zakázané"
 
 msgid "TOOLS"
 msgstr "Nástroje"
@@ -3486,6 +3471,12 @@ msgstr "Povoliť verejný prístup cez webové API"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Povoliť verejné webové API pomocou {}"
+
+msgid "SLOT"
+msgstr "Slot"
+
+msgid "Points"
+msgstr "Body"
 
 msgid "GAME OPTIONS"
 msgstr "Herné voľby"

@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -322,7 +322,8 @@ Not handled (Main's options that change the map names): `_m` maps
 `MiSTer.ini` (a hash added to the id).
 
 Lessons from the board (2026-11-23): the first gun pressed after a core
-loads becomes player 1 (use the gun's d-pad first); a gun unplugged keeps
+loads becomes player 1 (use the gun's d-pad first, or choose the order:
+"The guns' players" below); a gun unplugged keeps
 its player slot until "Reset player assignment" in Main's menu; Main's
 F10 calibration mixes every gun's positions (calibrate one gun at a
 time).
@@ -349,6 +350,46 @@ for a light gun launch, one `uevent` read per gun, one `lstat` per file
 and, the first time only, the writes (128 bytes per map, 16 per
 `.CFG`). The `<gun type>` entries add a dozen strings to the parsed
 `gamesdb.xml`.
+
+### The guns' players
+
+Main gives a device its player at its first button after the core
+loaded, in that order, unless `MiSTer.ini` names a player's controller:
+`PLAYER_1_CONTROLLER` to `PLAYER_6_CONTROLLER`, a text looked for in the
+device's id, its sysfs path or its map name (`input_cb`,
+`cfg.player_controller`)[^main-input]. Main parses the file as the core
+starts, with the section of the core's set name, and a light gun launch
+has its own (`PSX-Sinden`, `PSX-Gun`).
+
+With an order chosen in LIGHTGUNS (GUN #1 to GUN #4, the
+[input notes](batocera-input.md)), `system::gun_players` writes it there
+before `load_core`:
+
+```ini
+[PSX-Sinden]
+PLAYER_1_CONTROLLER=/1-1.3/
+PLAYER_2_CONTROLLER=/1-1.2/
+```
+
+* A gun is named by its USB port (the folder of its device in its sysfs
+  path), so two guns with the same USB ids are told apart. The ports are
+  read at each launch: a gun moved to another port, or a gun alone, is
+  numbered again.
+* Only that section changes, in the INI Main reads (the alternative one
+  when selected), through the INI editor (comments kept, `MiSTer.ini.bak`
+  written), and only when the guns or the order differ from the core's
+  last launch. A section where the user named a controller any other way
+  is left alone and logged. A failure is logged and the launch goes on.
+* Every gun back to AUTO: the lines are removed from every `-Sinden` and
+  `-Gun` section, and Main gives the players as before. AUTO is the
+  default: nothing is read or written.
+* A pad may share player 1 with GUN #1 when it was pressed first: Main
+  forces the gun's number without looking at the others.
+* Not covered: a game started without MiSTerStation's MGL (its set name
+  is the core's), and the Sinden driver's own numbering
+  ([Sinden notes](sinden.md), "Open questions").
+
+To check on the board: from Main's sources and unit tests only.
 
 ### The Sinden's mode
 

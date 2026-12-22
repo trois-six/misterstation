@@ -828,15 +828,6 @@ msgstr "لوحة المفاتيح إلى أذرع تحكم"
 msgid "DISPLAY OPTIONS"
 msgstr "خيارات العرض"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "عرض إشعارات وحدة التحكم"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "عرض نشاط وحدة التحكم"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "عرض نسبة بطارية وحدة التحكم"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "إظهار إشعارات المسدس"
 
@@ -846,15 +837,24 @@ msgstr "رسم تصويب البندقية"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "مهام اللاعب"
 
+msgid "AUTO"
+msgstr "تلقائي"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "عرض إشعارات وحدة التحكم"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "عرض نشاط وحدة التحكم"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "عرض نسبة بطارية وحدة التحكم"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "{} وحدة تحكم اللاعب"
 
 msgid "BORDER SIZE"
 msgstr "حجم الإطار"
-
-msgid "AUTO"
-msgstr "تلقائي"
 
 msgid "THIN"
 msgstr "رقيق"
@@ -933,24 +933,6 @@ msgstr "أخرى (8-)"
 
 msgid "Other (-9)"
 msgstr "أخرى (9-)"
-
-msgid "RECOIL"
-msgstr "ارتداد"
-
-msgid "DISABLED"
-msgstr "معطل"
-
-msgid "GUN"
-msgstr "مسدس"
-
-msgid "MACHINE GUN"
-msgstr "رشاشة"
-
-msgid "QUIET GUN"
-msgstr "مسدس صامت"
-
-msgid "QUIET MACHINE GUN"
-msgstr "رشاشة صامتة"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1848,6 +1830,9 @@ msgstr "Vsync التزامن العمودي"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "مُنعِّم الحواف (MSAA)"
+
+msgid "DISABLED"
+msgstr "معطل"
 
 msgid "TOOLS"
 msgstr "الأدوات"
@@ -3509,6 +3494,12 @@ msgstr "تفعيل واجهة برمجة التطبيقات للعامة عبر 
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "{} السماح للعامة الولوج لواجهة برمجة التطبيقات عبر"
+
+msgid "SLOT"
+msgstr "فُتحة"
+
+msgid "Points"
+msgstr "النقاط"
 
 msgid "GAME OPTIONS"
 msgstr "خيارات الألعاب"

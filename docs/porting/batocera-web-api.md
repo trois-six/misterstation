@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:14:02Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -152,7 +152,10 @@ unless stated.
 | `POST /systems/{s}/games/{id}` | UI thread | metadata as JSON strings; `scraperId` is the `id` key; media paths are not taken |
 | `GET /systems/{s}/games/{id}/media/{type}` | UI thread finds the path, server thread sends the file | `404` when missing (Batocera answered an empty `200`) or when the file is not a media of that type by its extension (video: mp4, m4v, avi, mkv, webm, mov, mpg, mpeg, ogv, wmv, flv; manual, magazine, map: pdf, cbz and images; others: jpg, jpeg, png, gif, webp, svg, bmp) |
 | `POST /systems/{s}/games/{id}/media/{type}` | UI thread chooses the file (`Scraper::getSaveAsPath`), server thread streams the body to `<file>.tmp` and renames it, UI thread records it | `Content-Type` required; Batocera's extension rules (video: mp4, avi, mkv, webm; manual, magazine: pdf, cbz; map: images, pdf, cbz; others: jpg, png, gif) |
-| `GET /runningGame` | server thread | the game JSON, or `201` `{"msg":"NO GAME RUNNING"}` |
+| `GET /runningGame` | server thread | the game JSON with its `ETag`, or `201` `{"msg":"NO GAME RUNNING"}` |
+| `GET /runningGame/savestates` | server thread, `ETag` | the running game's states, see [below](#the-running-games-save-states-and-achievements); `[]` without a game or states |
+| `POST /runningGame/savestates/load` | server thread | text body: a state's `id`; the game is ended and launched again from it: `200` `{"msg":"OK"}`, `404` `{"msg":"NO SUCH STATE"}`, `409` on a MiSTer core that cannot |
+| `GET /runningGame/achievements`, `/runningGame/achievements/summary` | server thread, `ETag` | the account's progress on the running game: a JSON array, and `40% (4 of 10)` in plain text; `[]` and an empty text without any |
 | `GET /isIdle` | UI thread (scraper, hasher, MiSTer updater) | `[ true ]` `200` or `[ false ]` `201` |
 | `GET /reloadgames` | posted | `GuiMenu::updateGameLists(false)`: every game reloaded with Batocera's pre-gamelists hook, the gamelist settings kept |
 | `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |
@@ -170,6 +173,58 @@ Batocera's server has no route reporting the storage requests' state
 (its `isProcessing` is private to `Window::processStorageRequest`, and
 `/isIdle` looks at the running game, scraper, content installer, hasher
 and updater only); none is added.
+
+### The running game's save states and achievements
+
+Upstream 292e9dcf, fbea5d9e, e90d184e, 95ece2a6 and 35402df4[^upstream]
+(`services::running_game`; `/music*` and `/controlcenter` of the same
+commits are not served).
+
+* **While a game runs the UI thread waits for it** and the library is
+  its own. `on_game_start` therefore copies what the routes need (the
+  save-state layouts, emulator and core, the account and the game's
+  `cheevosId`), only while the API is served; nothing is listed or asked
+  of the network then.
+* **States**: `[{"id": <slot>, "title": "SLOT 2" or "AUTO SAVE",
+  "subtitle": <local date>, "image": <screenshot's path>}]`, the newest
+  first, the folders listed at each request (a state saved a moment ago
+  is there). States of another emulator or core than the one running are
+  left out (35402df4). None while hardcore achievements are on, which
+  forbid loading a state.
+* **Loading one**: the state is noted, the game ended as `/emukill`
+  does, and `launch_game`, once the game has ended and its states were
+  renumbered, launches it again from the state with the same date, else
+  the same file, else the same slot. Not in Batocera: a game that takes
+  more than a minute to end is not launched again (a request that ended
+  nothing must not restart the game hours later).
+* **On a MiSTer** the states are those Main_MiSTer keeps for the core
+  (no screenshot: `image` is empty). Loading one loads the menu core,
+  then the game's core again, whose load-state shortcut is typed once it
+  runs, as from the save-state manager
+  ([notes](batocera-save-states-viewers.md)): several seconds, and only
+  for the cores with a known shortcut (`launcher::state_load_keys`).
+  With another core the states are listed and loading answers `409`
+  `{"msg":"THIS CORE CANNOT LOAD A STATE ON LAUNCH"}`: ending the game to
+  start it from its beginning would lose the player's progress. A game
+  loaded directly (`.mra`) has no states.
+* **Achievements**: `[{"id", "title", "subtitle": "5 Points - <what to
+  do>", "image": <badge's URL, locked or not>}]`, the earned ones first;
+  in hardcore mode a softcore unlock is not one. The summary ends with
+  ` - HARDCORE MODE` there. RetroAchievements must be on for the game,
+  with a user name and the [web API key](batocera-retroachievements.md).
+  On a MiSTer this is the account's progress on the site: a core earns
+  achievements only with a Main_MiSTer supporting them, and hardcore
+  mode forbids the states only with such a Main.
+* The site is asked at most once a minute and **only when a client asks**
+  for one of these routes, on a short-lived thread the request waits for
+  3 s at most: a slow site never blocks `/emukill`, and the answer comes
+  with the next request. Without a network address nothing is asked; a
+  failed request keeps the last list.
+* **`ETag`**: a client sending it back in `If-None-Match` gets `304`
+  without a body while the content is the same.
+* Access: the rules of every route ([Access](#access)). Loading a state
+  is not one of the destructive requests: it ends a game, as `/emukill`
+  does.
 
 ### JSON
 
@@ -321,6 +376,8 @@ service's `on-nfc-connect` scripts launch the game when the tag is read
 | `WebApi` off (default) | `services::start` reads one setting; nothing else exists. `on_game_start` / `on_game_end`: one atomic load each |
 | On, idle | one thread blocked in `accept` (stack reserved, a few KB touched), one socket, the UI thread's queue (`ui_thread`, also used by other features). No timer, no polling |
 | On a Batocera installation (on at boot) | the idle cost above from the start, estimated (to measure on the cabinet, a Pi 4): Rust's default 2 MB thread stack reserved as virtual memory with 8 to 16 KB resident (the pages `accept` and the thread start touch), one kernel task (8 KB kernel stack on 32-bit ARM, 16 KB on arm64), one listening socket; zero CPU and zero wake-ups while no client connects. Batocera's own server costs more: a listener and two pool threads. Each Batocera service call is one connection served in well under a millisecond, except `/emukill` (the script) |
+| A game launched while on | the running game's JSON and the copy above (a few KB, freed when it ends) |
+| `/runningGame/savestates` | the layouts' folders listed and one `stat` per state of the system or core, on the server thread, per request |
 | Per request | one request head buffer (at most 16 KB), the answer; library routes: one posted function (or one per 32 KB part of a game list) |
 | Game list of 5000 games | about 160 parts of 32 KB; never the whole document in memory (Batocera builds it in one string) |
 | `/addgames` on a system not loaded | `es_systems.cfg` and its overlays parsed once (the start-up parsing, `SystemData::load_system_named`), the folder scanned, the gamelist read; no theme loaded (Batocera's `withTheme` off; the port's first version parsed the system's theme, tens of ms of SD card reads with a full theme, for a system destroyed at the end of the request) |
@@ -336,7 +393,8 @@ the worst case; a 32 KB part of the game list about 1 to 2 ms.
 
 All done: `es_main.rs` calls `services::start()` before the main loop and
 `services::stop()` right after it; `FileData::launch_game` calls
-`services::on_game_start` and `services::on_game_end`;
+`services::on_game_start`, `services::on_game_end` and, last,
+`services::restart_game`;
 `gui_game_options.rs` adds `zaparoo::add_game_menu_entries` after the
 GAME group. `gui_menu::open_quit_menu` is public for `/quit?confirm=menu`.
 
@@ -344,6 +402,10 @@ GAME group. `gui_menu::open_quit_menu` is public for `/quit?confirm=menu`.
 
 Unit tests, all on 127.0.0.1 with ephemeral ports (no external network):
 
+* `services::running_game::tests`: a MiSTer core's states (one saved
+  while the game runs), a launch from one, a core that cannot load one, a
+  restart given up on, the state found after a renumbering, the progress
+  asked once a minute, hardcore mode, the site down.
 * `services::http_server::tests`: head parsing (`400`, `411`, `431`),
   percent decoding, loopback detection, bodies, refused bodies drained,
   chunked answers and their interruption, files, `100-continue`,

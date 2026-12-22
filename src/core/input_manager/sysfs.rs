@@ -204,6 +204,55 @@ pub fn gun(devnode: &str) -> Option<bool> {
     gun_node(devnode).map(GunNode::need_borders)
 }
 
+/// What orders, tints and names a gun ([`gun_identity`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GunIdentity {
+    /// The gun's sysfs path, which orders the guns: `VIRTUAL_SYSPATH` (the
+    /// device behind a virtual gun) when udev gives it, else the node's.
+    pub syspath: String,
+    /// `ID_INPUT_GUN_COLOR` (`red`, `blue`, `black`).
+    pub color: Option<&'static str>,
+    /// The name Batocera's virtual gun has for a raw Sinden, which tells
+    /// the models apart (their own names do not).
+    pub name: Option<&'static str>,
+}
+
+/// A gun's path, color and name, read once when the gun is found (udev's
+/// entry of its node and, for a raw gun, its `uevent`).
+#[must_use]
+pub fn gun_identity(devnode: &str) -> GunIdentity {
+    let root = root();
+    let mut identity = GunIdentity::default();
+    if let Some(dir) = class_dir(&root, devnode)
+        && let Ok(real) = std::fs::canonicalize(dir)
+    {
+        identity.syspath = real.to_string_lossy().into_owned();
+    }
+    if let Some(props) = udev_properties(devnode)
+        && udev_flag(&props, "ID_INPUT_GUN")
+    {
+        identity.color = udev_property(&props, "ID_INPUT_GUN_COLOR")
+            .and_then(|color| ["red", "blue", "black"].into_iter().find(|c| *c == color));
+        if let Some(path) = udev_property(&props, "VIRTUAL_SYSPATH").filter(|p| !p.is_empty()) {
+            path.clone_into(&mut identity.syspath);
+        }
+    } else if let Some(device) = input_device(devnode)
+        && light_guns::is_sinden_ids(device.vendor, device.product)
+    {
+        // Batocera's `virtual-sindenlightgun-add`
+        let (name, color) = match device.product {
+            0x0f01 => ("Sinden lightgun BLUE", Some("blue")),
+            0x0f02 => ("Sinden lightgun RED", Some("red")),
+            0x0f38 => ("Sinden lightgun BLACK", Some("black")),
+            // another id for a second gun of the same color
+            _ => ("Sinden lightgun P2", None),
+        };
+        identity.name = Some(name);
+        identity.color = color;
+    }
+    identity
+}
+
 /// The USB device an event node belongs to: its sysfs directory (the
 /// ancestor holding `idVendor`), the same for all the nodes of a device
 /// (a gun's keyboard, mouse and joystick), and where the Sinden driver

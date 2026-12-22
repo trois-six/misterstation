@@ -31,6 +31,8 @@ fn gun(index: usize) -> Gun {
     Gun {
         index,
         name: "Sinden".to_owned(),
+        color: 0,
+        syspath: String::new(),
         devnode: format!("/dev/input/event{index}"),
         need_borders: true,
         data: GunData::default(),
@@ -128,11 +130,14 @@ fn border_modes() {
 
 #[test]
 fn crosshair_colors() {
-    assert_eq!(aim_color(0, 1, false), 0xFFFFFFFF);
-    assert_eq!(aim_color(1, 2, false), 0xFFFF00FF);
-    assert_eq!(aim_color(7, 2, false), 0xFFFF00FF);
+    assert_eq!(aim_color(0, 1, 0, false), 0xFFFF_FFFF);
+    assert_eq!(aim_color(1, 2, 0, false), 0xFFFF_00FF);
+    assert_eq!(aim_color(7, 2, 0, false), 0xFFFF_00FF);
+    // the gun's own color, white all the same when it is alone
+    assert_eq!(aim_color(1, 2, 0xFF00_00FF, false), 0xFF00_00FF);
+    assert_eq!(aim_color(0, 1, 0xFF00_00FF, false), 0xFFFF_FFFF);
     // pressed: mixed with the color three places further
-    assert_ne!(aim_color(0, 2, true), aim_color(0, 2, false));
+    assert_ne!(aim_color(0, 2, 0, true), aim_color(0, 2, 0, false));
 }
 
 /// An event source without devices.
@@ -402,6 +407,65 @@ fn raw_node(root: &std::path::Path, port: &str, n: u32, ids: (u16, u16), name: &
     sysfs::fake::set_abs_xy(root, n, abs);
 }
 
+/// The guns by sysfs path, then as `global.lightgun1` to `4` name them;
+/// their colors and names; the USB ports Main_MiSTer gets.
+#[test]
+fn guns_are_ordered_by_path_then_by_name() {
+    let _home = TempHome::new();
+    let tree = tempfile::tempdir().unwrap();
+    let root = tree.path();
+    // the nodes' numbers do not follow the ports
+    raw_sinden(root, "usb1/1-3", (0x16c0, 0x0f02), &[(4, true)]);
+    raw_sinden(root, "usb1/1-1", (0x16c0, 0x0f38), &[(9, true)]);
+    raw_sinden(root, "usb1/1-2", (0x16c0, 0x0f01), &[(6, true)]);
+    // the virtual gun of a device on the last port
+    sysfs::fake::add_event(
+        root,
+        2,
+        false,
+        "virtual",
+        "E:ID_INPUT_GUN=1\nE:ID_INPUT_GUN_COLOR=red\nE:VIRTUAL_SYSPATH=/zzz\n",
+        None,
+    );
+    sysfs::set_test_root(Some(root.to_path_buf()));
+    set_test_opener(Some(fake_open));
+    input_manager::init(Box::new(NoDevices));
+    let order = || {
+        let guns = guns();
+        assert!(guns.iter().enumerate().all(|(i, g)| g.index == i));
+        guns.iter()
+            .map(|g| g.devnode["/dev/input/event".len()..].parse().unwrap())
+            .collect::<Vec<u32>>()
+    };
+    assert_eq!(order(), [9, 6, 4, 2]);
+    assert_eq!(
+        gun_names()[..3],
+        [
+            "Sinden lightgun BLACK",
+            "Sinden lightgun BLUE",
+            "Sinden lightgun RED"
+        ]
+    );
+    assert_eq!(
+        guns().iter().map(|g| g.color).collect::<Vec<_>>(),
+        [0xFF00_0000, 0xFFFF_0000, 0xFF00_00FF, 0xFF00_00FF]
+    );
+    // no order chosen: Main gives the players
+    assert!(ordered_gun_ports().is_empty());
+
+    // red, then a gun not plugged (its place goes to the next), then blue
+    system_conf::set(ORDER_KEYS[0], "Sinden lightgun RED");
+    system_conf::set(ORDER_KEYS[1], "Sinden lightgun P2");
+    system_conf::set(ORDER_KEYS[2], "Sinden lightgun BLUE");
+    renumber_guns();
+    assert_eq!(order(), [4, 6, 9, 2]);
+    assert_eq!(ordered_gun_ports(), ["1-3", "1-2", "1-1"]);
+
+    drop(input_manager::deinit());
+    set_test_opener(None);
+    sysfs::set_test_root(None);
+}
+
 #[test]
 fn every_gun_of_batocera_and_main_is_one_gun_without_udev_s_rules() {
     use crate::core::input_manager::light_guns::{GunKind, MainQuirk};
@@ -474,7 +538,8 @@ fn every_gun_of_batocera_and_main_is_one_gun_without_udev_s_rules() {
         .map(|g| (g.devnode, g.need_borders))
         .collect();
     let gun = |n: u32| (format!("/dev/input/event{n}"), false);
-    assert_eq!(list, [gun(10), gun(20), gun(6)]);
+    // in the order of their ports
+    assert_eq!(list, [gun(20), gun(6), gun(10)]);
     // none needs the border: no Sinden
     assert!(!has_sinden());
     // what Main_MiSTer sets up: the GunCon 2 and the OpenFIRE, not the
