@@ -184,6 +184,8 @@ pub fn game_property(file: &FileDataRef, path: &str) -> Option<BoundValue> {
                 .to_owned();
             return b(string_util::to_integer(&id) > 0);
         }
+        // a game of the RomM server that is not downloaded
+        "remote" => return b(file.is_remote()),
         // Batocera's `getGenre()`: the genres in the UI language
         "genre" => return s(crate::app::genres::display_genre(&file.metadata.borrow())),
         // a pad-to-keyboard file of the game (Batocera installation only:

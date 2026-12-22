@@ -51,6 +51,8 @@ pub const FAVORITE_ICON: &str = "\u{F006} ";
 const CHEEVOS_ICON: &str = "\u{F091}";
 const SAVESTATE_ICON: &str = "\u{F0C7}";
 const MANUAL_ICON: &str = "\u{F02D}";
+/// A game of the RomM server that is not downloaded.
+const REMOTE_ICON: &str = "\u{F0C2}";
 
 const GUN_ICON: &str = "\u{F05B}";
 const WHEEL_ICON: &str = "\u{F1B9}";
@@ -256,6 +258,8 @@ impl GameNameFormatter {
             || matches!(self.show_tags, 0 | 1)
             || self.show_save_states
             || self.show_manual_icon
+            // (the cloud says which games have to be downloaded first)
+            || crate::app::romm::library::is_active()
     }
 
     /// `GameNameFormatter(system)`: Batocera's decorations with `batocera`,
@@ -546,6 +550,10 @@ impl GameNameFormatter {
         };
         if manual {
             after.push(MANUAL_ICON);
+        }
+
+        if source.is_remote() {
+            after.push(REMOTE_ICON);
         }
 
         if self.show_flags == 2 {

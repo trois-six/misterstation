@@ -23,6 +23,7 @@ pub mod meta_data;
 pub mod mister;
 pub mod platform_id;
 pub mod retro_achievements;
+pub(crate) mod romm;
 pub mod save_states;
 pub mod scraper_cmd_line;
 pub mod scrapers;

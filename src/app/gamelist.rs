@@ -769,6 +769,11 @@ fn update_gamelist_with(system: &SystemData, mode: WriteMode) {
         if !fit.metadata.borrow().was_changed() {
             continue;
         }
+        // a game of the RomM server, not on the card: the gamelist only
+        // describes the user's files
+        if fit.is_remote() {
+            continue;
+        }
         // a Batocera group system holds its child systems' games, which
         // each child saves in its own gamelist
         if !std::ptr::eq(Rc::as_ptr(&fit.get_system()), system) {
@@ -1550,7 +1555,7 @@ pub fn save_to_gamelist_recovery(file: &FileData) -> bool {
     }
 
     let system = file.get_system();
-    if system.is_collection() || file.get_type() == FileType::Placeholder {
+    if system.is_collection() || file.get_type() == FileType::Placeholder || file.is_remote() {
         return false;
     }
     let Some(path) = recovery_file_path(&system, file) else {

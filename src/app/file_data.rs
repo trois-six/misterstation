@@ -300,6 +300,9 @@ pub struct FileData {
     /// it exists without a `stat` (see [`FileData::set_listed`]). One
     /// byte, in the struct's padding.
     listed: Cell<bool>,
+    /// A game of the RomM server that is not on the card (Batocera's
+    /// `mRemote`, see `romm::library`). One byte, in the struct's padding.
+    remote: Cell<bool>,
 }
 
 /// Set in [`FileData::arcade_flags`] once the flags were looked up (the
@@ -489,6 +492,7 @@ impl FileData {
             metadata: ChangeCell::new(metadata),
             arcade_flags: Cell::new(0),
             listed: Cell::new(false),
+            remote: Cell::new(false),
         })
     }
 
@@ -522,6 +526,7 @@ impl FileData {
             metadata: ChangeCell::new(metadata),
             arcade_flags: Cell::new(0),
             listed: Cell::new(false),
+            remote: Cell::new(false),
         })
     }
 
@@ -582,6 +587,23 @@ impl FileData {
         self.listed.get()
     }
 
+    /// Batocera's `isRemote()`: a game of the RomM server, to download
+    /// before it can be launched (for a collection's entry: its game).
+    pub fn is_remote(&self) -> bool {
+        self.collection
+            .as_ref()
+            .map_or(&self.remote, |c| &c.source_file_data.remote)
+            .get()
+    }
+
+    /// `setRemote(remote)`, on the game itself.
+    pub(crate) fn set_remote(&self, remote: bool) {
+        self.remote.set(remote);
+        // its file is no longer, or not yet, the one the scan saw
+        self.listed.set(false);
+        data_changed();
+    }
+
     /// MiSTerStation (library index): a file of a system's tree as the
     /// system's folder scan and gamelist left it (its metadata, changed
     /// flag included, and whether the scan listed it), rebuilt from the
@@ -605,6 +627,7 @@ impl FileData {
             metadata: ChangeCell::new(metadata),
             arcade_flags: Cell::new(0),
             listed: Cell::new(listed),
+            remote: Cell::new(false),
         })
     }
 
@@ -1891,6 +1914,7 @@ impl FileData {
         crate::app::services::on_game_start(self);
         // MiSTerStation: no library index is built while the game runs
         crate::app::library_index::pause();
+        crate::app::romm::service::set_in_game(true);
         window::deinit();
         let events = launch_platform::release(events, mister_spec.is_some());
 
@@ -1921,6 +1945,7 @@ impl FileData {
         let events = launch_platform::reacquire(events, mister_spec.is_some());
         window::init();
         crate::app::library_index::resume();
+        crate::app::romm::service::set_in_game(false);
         if let Some(events) = events {
             input_manager::init(events);
         }
@@ -1942,6 +1967,7 @@ impl FileData {
 
             game_to_update.update_launch_statistics(time_util::now());
             game_to_update.add_game_time(elapsed);
+            crate::app::romm::play_sessions::record(&game_to_update, start, start + elapsed);
             collection_system_manager::refresh_collection_systems(&game_to_update);
 
             game_to_update.get_system().on_meta_data_save_point();

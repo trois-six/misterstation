@@ -412,7 +412,9 @@ impl SystemData {
                     .then(|| library_index::load(&this, &root))
                     .flatten()
                     .unwrap_or_else(|| this.populate(&root));
-                if populated {
+                // the games of the RomM server that are not on the card
+                let remote = kind == SystemKind::Game && crate::app::romm::library::inject(&this);
+                if populated || remote {
                     // Batocera: the sort remembered for the system
                     root.sort(&file_sorts::get_system_sort_type(&this.name));
 
@@ -1761,6 +1763,26 @@ impl SystemData {
     /// loaded (Batocera scans the working folder):
     /// [`LoadSystemError::NoPathOrExtension`].
     pub fn load_system_named(name: &str) -> Result<SystemDataRef, LoadSystemError> {
+        let systems = Self::read_nodes().ok_or(LoadSystemError::NotFound)?;
+        let system = systems
+            .iter()
+            .find(|s| s.name.eq_ignore_ascii_case(name))
+            .ok_or(LoadSystemError::NotFound)?;
+        if system.path.is_empty() || read_list(&system.extension).is_empty() {
+            return Err(LoadSystemError::NoPathOrExtension(system.name.clone()));
+        }
+        Self::load_system_node(system, false).ok_or(LoadSystemError::NotFound)
+    }
+
+    /// The systems of `es_systems.cfg` for the RomM integration, the ones
+    /// without a game included (they are not in the system list). Reads
+    /// the file: for a worker thread.
+    pub(crate) fn known_systems() -> Vec<crate::app::romm::platforms::System> {
+        Self::read_nodes().map_or_else(Vec::new, |nodes| romm_systems(&nodes))
+    }
+
+    /// `es_systems.cfg` and its overlays, as `loadConfig` reads them.
+    fn read_nodes() -> Option<Vec<SystemNode>> {
         let es_path = Self::get_config_path(false);
         // MiSTer: the systems catalogue installed from UPDATES, as the
         // systems were loaded
@@ -1777,11 +1799,9 @@ impl SystemData {
         // (no `exists` first: a missing file fails to load the same way)
         let mut doc = XmlDocument::new();
         if !doc.load_file(&path).ok() && (path == es_path || !doc.load_file(&es_path).ok()) {
-            return Err(LoadSystemError::NotFound);
+            return None;
         }
-        let Some(system_list) = doc.child("systemList") else {
-            return Err(LoadSystemError::NotFound);
-        };
+        let system_list = doc.child("systemList")?;
         let mut systems: Vec<SystemNode> = system_list
             .children_named("system")
             .map(SystemNode::from_xml)
@@ -1791,15 +1811,7 @@ impl SystemData {
         assign_game_drive_roots(&mut systems, false);
         assign_archive_owners(&mut systems);
         assign_main_browsers(&mut systems);
-
-        let system = systems
-            .iter()
-            .find(|s| s.name.eq_ignore_ascii_case(name))
-            .ok_or(LoadSystemError::NotFound)?;
-        if system.path.is_empty() || read_list(&system.extension).is_empty() {
-            return Err(LoadSystemError::NoPathOrExtension(system.name.clone()));
-        }
-        Self::load_system_node(system, false).ok_or(LoadSystemError::NotFound)
+        Some(systems)
     }
 
     /// `loadSystem(system, fullMode)`: `full_mode` off (a system loaded
@@ -1887,6 +1899,7 @@ impl SystemData {
         assign_game_drive_roots(&mut systems, true);
         assign_archive_owners(&mut systems);
         assign_main_browsers(&mut systems);
+        crate::app::romm::library::prepare(|| romm_systems(&systems));
 
         // Batocera's loadEsFeaturesFile: es_features.cfg is read again, on
         // its first use
@@ -1936,6 +1949,7 @@ impl SystemData {
         // MiSTerStation: the systems scanned for want of a valid index are
         // indexed in the background
         library_index::after_load(&systems);
+        crate::app::romm::library::loaded();
 
         true
     }
@@ -2669,6 +2683,24 @@ fn system_parts(
         use_index: full_mode,
     };
     Some((env_data, theme_folder, extra))
+}
+
+/// `nodes` for the RomM integration: the systems games can be added to.
+fn romm_systems(nodes: &[SystemNode]) -> Vec<crate::app::romm::platforms::System> {
+    nodes
+        .iter()
+        // (Main's own menus and lists are not folders of games)
+        .filter(|n| n.mister.as_ref().is_none_or(|m| m.browse.is_none()))
+        .map(|n| {
+            let start = expand_start_path(&n.path);
+            crate::app::romm::platforms::System {
+                name: n.name.clone(),
+                path: crate::app::romm::library::download_folder(&start, &n.roots).to_owned(),
+                extensions: read_list(&n.extension),
+            }
+        })
+        .filter(|s| !s.path.is_empty() && !s.extensions.is_empty())
+        .collect()
 }
 
 /// What `loadSystem` reads from a `<system>` element (read on the main

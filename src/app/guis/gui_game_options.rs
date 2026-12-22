@@ -213,7 +213,8 @@ fn game_name(game: &FileDataRef) -> String {
 /// collection entries, then drops it from its list (ES's deletion, with
 /// ES's shared media check).
 pub fn delete_game(file: &FileDataRef) {
-    if file.get_type() != FileType::Game {
+    // (a game of the RomM server that is not downloaded has no file)
+    if file.get_type() != FileType::Game || file.is_remote() {
         return;
     }
 
@@ -222,6 +223,13 @@ pub fn delete_game(file: &FileDataRef) {
     let mut sys = source_file.get_system();
     if sys.is_group_child_system() {
         sys = sys.get_parent_group_system();
+    }
+
+    // a game the RomM server has: its files go, it stays in the lists, to
+    // download again
+    if crate::app::romm::library::delete_local(&source_file) {
+        ext::on_file_changed(&source_file, FileChangeType::FileMetadataChanged);
+        return;
     }
 
     ext::delete_collection_files(&source_file);
@@ -757,7 +765,19 @@ impl GuiGameOptions {
 
             // MiSTerStation: a game inside a multi-game zip is not a file
             // of its own (`mister::zip_library`): not deleted from here
-            if full && crate::app::mister::zip_library::split_member(game.get_path()).is_none() {
+            if game.is_remote() {
+                // nothing to delete: offered for later, without a network
+                let (s, g) = (state.clone(), game.clone());
+                entry(
+                    tr("DOWNLOAD FROM ROMM"),
+                    Rc::new(move || {
+                        s.close();
+                        crate::app::romm::queue::download(&g);
+                    }),
+                );
+            } else if full
+                && crate::app::mister::zip_library::split_member(game.get_path()).is_none()
+            {
                 let (s, g) = (state.clone(), game.clone());
                 entry(
                     if is_image_viewer {
@@ -878,8 +898,13 @@ impl GuiGameOptions {
         if !from_placeholder && !is_custom_collection && full {
             menu.borrow_mut().add_group(tr("OPTIONS"), false, true);
 
-            let s = state.clone();
-            entry(tr("SCRAPE"), Rc::new(move || s.scrape()));
+            // (what the RomM server says of a game not on the card is not
+            // the user's to edit: never written, read again each time)
+            let editable = !game.is_remote();
+            if editable {
+                let s = state.clone();
+                entry(tr("SCRAPE"), Rc::new(move || s.scrape()));
+            }
 
             // Batocera's pad-to-keyboard profiles (evmapy), on a Batocera
             // installation
@@ -897,15 +922,17 @@ impl GuiGameOptions {
                 );
             }
 
-            let s = state.clone();
-            entry(
-                if game.get_type() == FileType::Folder {
-                    tr("EDIT FOLDER METADATA")
-                } else {
-                    tr("EDIT THIS GAME'S METADATA")
-                },
-                Rc::new(move || s.open_meta_data_ed()),
-            );
+            if editable {
+                let s = state.clone();
+                entry(
+                    if game.get_type() == FileType::Folder {
+                        tr("EDIT FOLDER METADATA")
+                    } else {
+                        tr("EDIT THIS GAME'S METADATA")
+                    },
+                    Rc::new(move || s.open_meta_data_ed()),
+                );
+            }
         } else if crate::core::installation::is_batocera()
             && keyboard_mapping::game_has_keyboard_mapping(game)
         {

@@ -23,6 +23,7 @@ use super::gui_collection_systems_options;
 use super::gui_emulator_settings;
 use super::gui_general_screensaver_options::GuiGeneralScreensaverOptions;
 use super::gui_loading::{GuiLoading, GuiLoadingHandler};
+use super::gui_romm_settings;
 use super::gui_scraper_start::GuiScraperStart;
 use super::gui_settings::{self, GuiSettings, system_help_style};
 use super::gui_theme_configuration;
@@ -184,6 +185,7 @@ impl GuiMenu {
             if let Some(action) = menu_stubs::updates_and_downloads() {
                 gui.add_entry(tr("UPDATES & DOWNLOADS"), true, action, "iconUpdates");
             }
+            add_romm_entry(&mut gui);
             if has_system_settings() {
                 gui.add_entry(
                     tr("SYSTEM SETTINGS"),
@@ -1243,7 +1245,15 @@ fn open_system_settings() {
             s.add_entry(tr(label), true, action(func), false, false);
         }
     }
+    gui_romm_settings::add_enable_switch(&mut s, reopen_main_menu);
     window::push_gui(gui_component::make(s));
+}
+
+/// ROMM, once its integration is on (Batocera's icon of it).
+fn add_romm_entry(gui: &mut GuiMenu) {
+    if crate::app::romm::config::is_enabled() {
+        gui.add_entry(tr("ROMM"), true, gui_romm_settings::open, "iconCloud");
+    }
 }
 
 /// Whether the menu offers UNLOCK USER INTERFACE MODE: not when the mode
@@ -1601,6 +1611,11 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     menu_stubs::video_options_rows(s, flags);
 
     s.add_group(tr("TOOLS"));
+
+    // in SYSTEM SETTINGS where that menu exists
+    if !has_system_settings() {
+        gui_romm_settings::add_enable_switch(s, reopen_main_menu);
+    }
 
     // game at startup
     let boot_game = system_conf::get(file_data::STARTUP_GAME_PATH_KEY);
@@ -2579,6 +2594,9 @@ pub(crate) mod tests {
         if menu_stubs::updates_and_downloads().is_some() {
             v.push("UPDATES & DOWNLOADS");
         }
+        if crate::app::romm::config::is_enabled() {
+            v.push("ROMM");
+        }
         if has_system_settings() {
             v.push("SYSTEM SETTINGS");
         }
@@ -3483,8 +3501,12 @@ pub(crate) mod tests {
         // upstream 7f5010e5: the brightness box's switch after the slider
         let labels = top_settings_labels();
         assert_eq!(
-            labels[labels.len() - 2..],
-            ["BRIGHTNESS", "SHOW OVERLAY WHEN BRIGHTNESS CHANGES"]
+            labels[labels.len() - 3..],
+            [
+                "BRIGHTNESS",
+                "SHOW OVERLAY WHEN BRIGHTNESS CHANGES",
+                "ENABLE ROMM INTEGRATION"
+            ]
         );
         // a MiSTer: its own system settings only
         crate::app::mister::framebuffer::set_test_is_mister(Some(true));

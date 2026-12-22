@@ -236,6 +236,8 @@ fn is_offered(r#type: FilterIndexType) -> bool {
             ui_mode_controller::is_ui_mode_full() && !ui_mode_controller::is_ui_mode_kid()
         }
         FilterIndexType::KidgameFilter => !ui_mode_controller::is_ui_mode_kid(),
+        // only with games to download
+        FilterIndexType::DownloadedFilter => crate::app::romm::library::is_active(),
         _ => true,
     }
 }
