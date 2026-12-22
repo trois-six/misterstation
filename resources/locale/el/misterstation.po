@@ -1555,6 +1555,19 @@ msgstr "ΑΠΟΘΗΚΕΥΣΗ"
 msgid "delete"
 msgstr "ΔΙΑΓΡΑΦΗ"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Φορτωση..."
+
+msgid "SERVER"
+msgstr "ΔΙΑΚΟΜΙΣΤΗΣ"
+
+msgid "USERNAME"
+msgstr "ΟΝΟΜΑ ΧΡΗΣΤΗ"
+
+msgid "PASSWORD"
+msgstr "ΚΩΔΙΚΟΣ"
+
 msgid "FAILED"
 msgstr "ΑΠΕΤΥΧΕ"
 
@@ -1664,12 +1677,6 @@ msgstr "ΠΡΟΒΟΛΗ ΛΕΠΤΟΜΕΡΙΩΝ"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ RETROACHIEVEMENT"
-
-msgid "USERNAME"
-msgstr "ΟΝΟΜΑ ΧΡΗΣΤΗ"
-
-msgid "PASSWORD"
-msgstr "ΚΩΔΙΚΟΣ"
 
 msgid "none"
 msgstr "κανενα"
@@ -2277,9 +2284,6 @@ msgstr "Διαμορφωση"
 msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
 msgstr "ΧΡΕΙΑΖΕΤΑΙ ΕΠΑΝΕΚΚΙΝΗΣΗ ΤΟΥ ΣΥΣΤΗΜΑΤΟΣ ΓΙΑ ΝΑ ΟΛΟΚΛΗΡΩΘΕΙ Η ΛΕΙΤΟΥΡΓΙΑ"
 
-msgid "SERVER"
-msgstr "ΔΙΑΚΟΜΙΣΤΗΣ"
-
 msgid "FORMAT"
 msgstr "ΔΙΑΜΟΡΦΩΣΗ"
 
@@ -2584,10 +2588,6 @@ msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΑΣΥΡΜΑΤΗΣ ΣΥΝΔΕΣΗΣ"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ΑΝΑΖΗΤΗΣΗ ΑΣΥΡΜΑΤΩΝ ΔΙΚΤΥΩΝ..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Φορτωση..."
 
 msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
 msgstr "ΘΕΛΕΤΕ ΝΑ ΓΥΡΙΣΕΤΕ ΤΗΝ ΟΘΟΝΗ ?"

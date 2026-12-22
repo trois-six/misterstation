@@ -33,6 +33,7 @@ use crate::core::locale::tr;
 use crate::core::paths;
 use crate::core::renderer;
 use crate::core::settings;
+use crate::core::streaming;
 use crate::core::utils::file_system_util as fs;
 use crate::core::window;
 
@@ -185,12 +186,15 @@ pub fn add_music_rows(s: &mut GuiSettings) {
         true,
         Some(Rc::new(|| {
             if settings::get_bool("audio.bgmusic") {
+                streaming::retry();
                 audio_manager::play_random_music(true);
             } else {
                 audio_manager::stop_music(true);
             }
         })),
     );
+
+    super::gui_music_source::add_source_rows(s);
 
     s.add_switch(
         tr("DISPLAY SONG TITLES"),
@@ -287,11 +291,22 @@ fn reopen_quick_access(close: &Rc<dyn Fn()>) {
 
 /// The music rows of Batocera's QUICK ACCESS menu, while a song plays.
 pub fn add_quick_access_rows(s: &mut GuiSettings, close: Rc<dyn Fn()>) {
-    if !audio_manager::is_song_playing() {
+    let stream = streaming::info();
+    if !audio_manager::is_song_playing() && stream.is_none() {
         return;
     }
-    let song_name = audio_manager::get_song_name();
+    let mut song_name = audio_manager::get_song_name();
     let current_song_path = audio_manager::get_current_song_path();
+    if let Some(service) = stream.as_ref().and_then(|i| i.service) {
+        song_name = stream
+            .as_ref()
+            .map(streaming::Info::name)
+            .unwrap_or_default();
+        // no title yet
+        if song_name.is_empty() {
+            service.name().clone_into(&mut song_name);
+        }
+    }
     if song_name.is_empty() {
         return;
     }
@@ -302,12 +317,28 @@ pub fn add_quick_access_rows(s: &mut GuiSettings, close: Rc<dyn Fn()>) {
         &format!("{}: {song_name}", tr("NOW PLAYING")),
         None,
         Some(Rc::new(move || {
-            audio_manager::play_random_music(false);
+            audio_manager::next_song();
             reopen_quick_access(&skip_close);
         })),
         false,
         false,
     );
+    // not in Batocera (its control center has the player)
+    let player_close = close.clone();
+    s.add_entry(
+        tr("MUSIC PLAYER"),
+        true,
+        Some(Rc::new(move || {
+            player_close();
+            window::defer(super::gui_music_source::open_music_player);
+        })),
+        false,
+        false,
+    );
+    // the favorites are local songs
+    if stream.is_some() {
+        return;
+    }
 
     let favorites =
         favorite_music::load_favorite_songs(&favorite_music::get_favorite_music_file_path());
@@ -408,8 +439,20 @@ mod tests {
         let mut s = GuiSettings::new("SOUND SETTINGS");
         menu_stubs::sound_settings_rows(&mut s, &MenuFlagsRef::default());
         window::push_gui(gui_component::make(s));
+        let mut labels = top_labels();
+        let sources = [
+            "MUSIC SOURCE",
+            "INTERNET RADIO",
+            "PLEX",
+            "JELLYFIN",
+            "AUDIUS",
+            "MUSIC PLAYER",
+        ];
+        if cfg!(feature = "music") {
+            assert_eq!(labels.drain(2..8).collect::<Vec<_>>(), sources);
+        }
         assert_rows(
-            &top_labels(),
+            &labels,
             &[],
             &[
                 "MUSIC VOLUME",
@@ -466,7 +509,7 @@ mod tests {
         add_quick_access_rows(&mut s, Rc::new(|| {}));
         window::push_gui(gui_component::make(s));
         assert_eq!(
-            top_labels()[1],
+            top_labels()[2],
             "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
         );
 
@@ -475,7 +518,7 @@ mod tests {
         add_quick_access_rows(&mut s, Rc::new(|| {}));
         window::push_gui(gui_component::make(s));
         assert_eq!(
-            top_labels()[1],
+            top_labels()[2],
             "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
         );
 

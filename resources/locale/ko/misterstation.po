@@ -2281,6 +2281,19 @@ msgstr "삭제"
 msgid "FAVORITES FOLDER"
 msgstr "즐겨찾기 폴더"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "불러오는 중..."
+
+msgid "SERVER"
+msgstr "서버"
+
+msgid "USERNAME"
+msgstr "사용자 이름"
+
+msgid "PASSWORD"
+msgstr "비밀번호"
+
 msgid "FAILED"
 msgstr "실패함"
 
@@ -2450,12 +2463,6 @@ msgstr "세부정보 보기"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "레트로도전과제 설정"
-
-msgid "USERNAME"
-msgstr "사용자 이름"
-
-msgid "PASSWORD"
-msgstr "비밀번호"
 
 msgid "WEB API KEY"
 msgstr "웹 API 키"
@@ -3438,9 +3445,6 @@ msgstr "작업을 완료하려면 시스템 재시작이 필요함"
 
 msgid "DMD"
 msgstr "도트 매트릭스 디스플레이 (DMD)"
-
-msgid "SERVER"
-msgstr "서버"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMD서버 (실제 dmd용)"
@@ -5467,10 +5471,6 @@ msgid ""
 "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
 msgstr ""
 "RETROACHIEVEMENTS: 업데이트가 코어를 설치한 후 레트로도전과제 설정에서 계정을 입력하세요. /MEDIA/FAT/RETROACHIEVEMENTS.CFG에 기록됩니다."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "불러오는 중..."
 
 msgid "{} ADDED: START UPDATE TO INSTALL IT"
 msgstr "{} 추가됨: 업데이트 시작으로 설치하세요"

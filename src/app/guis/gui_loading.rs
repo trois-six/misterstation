@@ -157,6 +157,8 @@ pub struct GuiLoading<T: Send + 'static> {
     running: bool,
     /// The flag the back button raises (see [`Self::with_cancel`]).
     cancel: Option<Arc<AtomicBool>>,
+    /// What the back button also runs (see [`Self::with_cancel_action`]).
+    on_cancel: Option<Box<dyn Fn()>>,
 }
 
 impl<T: Send + 'static> GuiLoading<T> {
@@ -185,6 +187,7 @@ impl<T: Send + 'static> GuiLoading<T> {
             func2,
             running: true,
             cancel: None,
+            on_cancel: None,
         };
         this.set_size(
             renderer::get_screen_width() as f32,
@@ -223,6 +226,15 @@ impl<T: Send + 'static> GuiLoading<T> {
     pub fn with_cancel(mut self, cancel: Arc<AtomicBool>) -> Self {
         self.cancel = Some(cancel);
         self
+    }
+
+    /// The back button runs `action`, once: it ends what the call waits
+    /// for (a connection).
+    #[must_use]
+    pub fn with_cancel_action(self, action: impl Fn() + 'static) -> Self {
+        let mut this = self.with_cancel(Arc::new(AtomicBool::new(false)));
+        this.on_cancel = Some(Box::new(action));
+        this
     }
 
     /// `mBusyAnim.setText(text); mBusyAnim.setSize(mSize)`.
@@ -316,6 +328,9 @@ impl<T: Send + 'static> GuiComponent for GuiLoading<T> {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner) = None;
                 self.set_busy_text(tr("CANCELLING..."));
+                if let Some(action) = &self.on_cancel {
+                    action();
+                }
             }
             return true;
         }

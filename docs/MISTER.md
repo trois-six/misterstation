@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:43:10Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -30,6 +30,7 @@ sources:
   - { id: discs-notes, resource: porting/mister-physical-discs.md, title: "Physical discs on MiSTer porting notes" }
   - { id: library-notes, resource: porting/degauss-library-features.md, title: "Degauss's library features porting notes" }
   - { id: navigation-notes, resource: porting/degauss-navigation-features.md, title: "Degauss's navigation features porting notes" }
+  - { id: music-notes, resource: /porting/batocera-music-sources.md, title: "Batocera music sources" }
 ---
 
 # MiSTerStation on MiSTer FPGA
@@ -524,6 +525,48 @@ installation (details in the
   STOP LAUNCHING THIS GAME AT STARTUP, leaves three seconds to cancel.
 * **Faster pictures** (UI SETTINGS > PREPARE NEARBY ARTWORK): reads the
   next games' pictures while the list is at rest; it uses more memory.
+
+## Menu music from the network
+
+The menu music can come from an internet radio, Audius, or your own Plex
+or Jellyfin server (SOUND SETTINGS > MUSIC SOURCE; details in the
+[music sources notes](porting/batocera-music-sources.md)[^music-notes]).
+Nothing uses the network until you choose a source. The music stops when
+a core starts and comes back with the menu.
+
+* **Internet radio and Audius** need no account: choose the source, then
+  a PLAYLIST.
+* **Plex**: open the address shown on a phone or a computer and enter the
+  code. After that the music plays without the internet.
+* **Jellyfin**: the server is searched on your network, or type its
+  address. Approve the code in Jellyfin (Quick Connect), or sign in with
+  a password. If your server uses `https` with its own certificate, turn
+  ACCEPT ANY CERTIFICATE on.
+* **MUSIC PLAYER** (SOUND SETTINGS or QUICK ACCESS) shows what plays, with
+  pause, next, previous, the source and the volume.
+
+If the source does not answer, a message says so and the local music
+plays. Choose the source again, or press PLAY in MUSIC PLAYER, to retry.
+"THE DATE AND TIME MUST BE SET" means the MiSTer has no correct clock,
+which `https` addresses need.
+
+**Your own stations** work without the directory, and without the
+internet for a station of your network. Create
+`.emulationstation/music-sources/stations.m3u` and choose the playlist
+MY STATIONS:
+
+```text
+#EXTM3U
+#EXTINF:-1,My station
+http://192.168.1.10:8000/stream.mp3
+#EXTINF:-1,Another one
+https://example.org/radio.ogg
+```
+
+MP3, AAC, Ogg Vorbis, Opus and FLAC streams play; HLS (`.m3u8`) does not.
+
+Accounts are kept in `music-sources/` too. The SD card has no file
+permissions, so remove them (UNLINK ACCOUNT) before giving the card away.
 
 # es_systems.cfg
 
@@ -1255,4 +1298,5 @@ ssh -t root@mister python3 /media/fat/misterstation/mister-ssh-keyboard.py
 [^zaparoo-mgl]: Zaparoo MGL generator
 [^mrext-systems]: mrext systems.go
 [^library-notes]: Degauss's library features porting notes
+[^music-notes]: Batocera music sources
 [^navigation-notes]: Degauss's navigation features porting notes

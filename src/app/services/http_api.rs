@@ -19,6 +19,7 @@
 //! POST /runningGame/savestates/load  text/plain body: a state's id (slot); the game starts again from it
 //! GET  /runningGame/achievements     its achievements, the earned ones first
 //! GET  /runningGame/achievements/summary  "40% (4 of 10)" (text)
+//! GET  /music, POST /music/...        the menu music (see `http_music`)
 //! GET  /isIdle                       [ true ] (200) or [ false ] (201)
 //! GET  /systems                      every system
 //! GET  /systems/{s}                  one system (?localpaths=true)
@@ -348,17 +349,17 @@ pub fn mime_type(path: &str) -> &'static str {
     }
 }
 
-fn html(ex: &mut Exchange<'_>, status: u16, text: &str) {
+pub(super) fn html(ex: &mut Exchange<'_>, status: u16, text: &str) {
     let _ = ex.respond_text(status, "text/html", text);
 }
 
-fn json_answer(ex: &mut Exchange<'_>, status: u16, text: &str) {
+pub(super) fn json_answer(ex: &mut Exchange<'_>, status: u16, text: &str) {
     let _ = ex.respond_text(status, "application/json", text);
 }
 
 /// `setPolledContent`: content a client asks for again and again, with its
 /// `ETag`; `304` without a body when the client has it already.
-fn polled(ex: &mut Exchange<'_>, content_type: &str, content: &str) {
+pub(super) fn polled(ex: &mut Exchange<'_>, content_type: &str, content: &str) {
     let etag = running_game::etag(content);
     let known = ex
         .req
@@ -389,7 +390,7 @@ fn load_state(ex: &mut Exchange<'_>, body: &str) {
     json_answer(ex, status, &running_game::message(text));
 }
 
-fn busy(ex: &mut Exchange<'_>) {
+pub(super) fn busy(ex: &mut Exchange<'_>) {
     ex.add_header("Retry-After", "5");
     html(ex, 503, "503 - busy (a game is running)");
 }
@@ -399,7 +400,7 @@ fn missing_body(ex: &mut Exchange<'_>) {
 }
 
 /// Reads a text body: `None` (answered) when missing or too large.
-fn text_body(ex: &mut Exchange<'_>, max: usize) -> Option<String> {
+pub(super) fn text_body(ex: &mut Exchange<'_>, max: usize) -> Option<String> {
     if ex.req.content_length == 0 {
         missing_body(ex);
         return None;
@@ -581,6 +582,7 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             let summary = super::running_game().map(|game| game.achievements_summary());
             polled(ex, "text/plain", summary.as_deref().unwrap_or(""));
         }
+        (_, ["music", rest @ ..]) => super::http_music::handle(ui, stopping, &method, rest, ex),
         ("GET", ["isIdle"]) => {
             let idle =
                 !super::game_running() && on_ui(ui, stopping, ui_side::is_idle).unwrap_or(false);

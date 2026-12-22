@@ -11,6 +11,11 @@ struct MsVideo {
     _private: [u8; 0],
 }
 
+#[repr(C)]
+struct MsAudio {
+    _private: [u8; 0],
+}
+
 /// `ms_video_info`.
 #[repr(C)]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +69,11 @@ unsafe extern "C" {
     fn ms_video_audio(v: *mut MsVideo, out: *mut i16, capacity: c_int, fresh: c_int) -> c_int;
     fn ms_video_rewind(v: *mut MsVideo) -> c_int;
     fn ms_video_close(v: *mut MsVideo);
+    fn ms_audio_open(codec: c_int, extra: *const u8, extra_size: c_int) -> *mut MsAudio;
+    fn ms_audio_send(a: *mut MsAudio, data: *const u8, size: c_int) -> c_int;
+    fn ms_audio_receive(a: *mut MsAudio, out: *mut i16, capacity: c_int, rate: *mut c_int)
+    -> c_int;
+    fn ms_audio_close(a: *mut MsAudio);
 }
 
 /// libswscale's `SWS_FAST_BILINEAR`.
@@ -367,6 +377,76 @@ impl Drop for Media {
     fn drop(&mut self) {
         // SAFETY: the handle was returned by ms_video_open.
         unsafe { ms_video_close(self.raw) };
+    }
+}
+
+/// The codecs of [`AudioCodec`] (`ms_audio_open`'s numbers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioCodecId {
+    /// AAC-LC, HE-AAC and HE-AAC v2, in ADTS frames.
+    Aac = 1,
+    /// Opus, with its `OpusHead` as header.
+    Opus = 2,
+}
+
+/// An audio decoder fed with packets, for streams cut in packets by safe
+/// code (the network music). It stays on the thread that made it (no
+/// `Send`).
+pub struct AudioCodec {
+    raw: *mut MsAudio,
+}
+
+impl AudioCodec {
+    /// The most stereo frames a packet decodes to (an Opus packet: 120 ms
+    /// at 48 kHz; an HE-AAC frame: 2048).
+    pub const MAX_FRAMES: usize = 5760;
+
+    /// `None` when this FFmpeg has no such decoder, or it refuses the
+    /// `header`.
+    pub fn open(codec: AudioCodecId, header: &[u8]) -> Option<Self> {
+        let size = c_int::try_from(header.len()).ok()?;
+        // SAFETY: `header` holds `size` bytes, copied by the shim.
+        let raw = unsafe { ms_audio_open(codec as c_int, header.as_ptr(), size) };
+        (!raw.is_null()).then_some(Self { raw })
+    }
+
+    /// Gives one packet; false when it does not decode.
+    pub fn send(&mut self, packet: &[u8]) -> bool {
+        let Ok(size) = c_int::try_from(packet.len()) else {
+            return false;
+        };
+        // SAFETY: live handle; `packet` holds `size` bytes, copied by the
+        // shim.
+        unsafe { ms_audio_send(self.raw, packet.as_ptr(), size) == 0 }
+    }
+
+    /// Appends the next decoded sound to `out` (interleaved stereo) and
+    /// returns its rate; `None` when another packet is needed (or the last
+    /// one was broken).
+    pub fn receive(&mut self, out: &mut Vec<i16>) -> Option<u32> {
+        let start = out.len();
+        out.resize(start + Self::MAX_FRAMES * 2, 0);
+        let mut rate: c_int = 0;
+        // SAFETY: live handle; `out` holds MAX_FRAMES stereo frames from
+        // `start`.
+        let n = unsafe {
+            ms_audio_receive(
+                self.raw,
+                out[start..].as_mut_ptr(),
+                Self::MAX_FRAMES as c_int,
+                &raw mut rate,
+            )
+        };
+        let frames = usize::try_from(n).unwrap_or(0);
+        out.truncate(start + frames * 2);
+        (frames > 0).then(|| u32::try_from(rate).unwrap_or(0))
+    }
+}
+
+impl Drop for AudioCodec {
+    fn drop(&mut self) {
+        // SAFETY: the handle was returned by ms_audio_open.
+        unsafe { ms_audio_close(self.raw) };
     }
 }
 

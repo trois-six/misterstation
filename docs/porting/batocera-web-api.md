@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:43:27Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -156,6 +156,7 @@ unless stated.
 | `GET /runningGame/savestates` | server thread, `ETag` | the running game's states, see [below](#the-running-games-save-states-and-achievements); `[]` without a game or states |
 | `POST /runningGame/savestates/load` | server thread | text body: a state's `id`; the game is ended and launched again from it: `200` `{"msg":"OK"}`, `404` `{"msg":"NO SUCH STATE"}`, `409` on a MiSTer core that cannot |
 | `GET /runningGame/achievements`, `/runningGame/achievements/summary` | server thread, `ETag` | the account's progress on the running game: a JSON array, and `40% (4 of 10)` in plain text; `[]` and an empty text without any |
+| `GET /music`, `/music/queue`, `/music/sources`, `/music/playlists`; `POST /music/toggle`, `/next`, `/previous`, `/skipto`, `/source`, `/playlist`, `/volume`, `/ingamevolume`, `/ingames` | UI thread; `/music/playlists` asks the service from the server thread; server thread during a game | the menu music and its sources, `ETag` on `/music` and `/music/queue`; no token nor stream address in the answers; `GET /music/cover` is a `404`; see the [music sources](batocera-music-sources.md) |
 | `GET /isIdle` | UI thread (scraper, hasher, MiSTer updater) | `[ true ]` `200` or `[ false ]` `201` |
 | `GET /reloadgames` | posted | `GuiMenu::updateGameLists(false)`: every game reloaded with Batocera's pre-gamelists hook, the gamelist settings kept |
 | `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |

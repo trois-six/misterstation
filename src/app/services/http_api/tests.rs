@@ -1010,3 +1010,62 @@ fn a_busy_ui_thread_gives_503() {
     pump();
     assert!(!ran.load(Ordering::Acquire));
 }
+
+#[test]
+#[cfg(feature = "music")]
+fn the_music_and_its_sources() {
+    use crate::core::settings;
+    use crate::core::streaming::{self, Service, account::Account};
+
+    let api = Api::start(ApiConfig::default());
+    settings::set_bool("audio.bgmusic", false);
+    let mut account = Account::default();
+    account.set("token", "s3cret");
+    account.set("server", "http://127.0.0.1:1");
+    account.set("name", "Someone");
+    account.save(Service::Jellyfin).unwrap();
+
+    let r = api.get("/music");
+    assert_eq!(r.status, 200);
+    let doc = parse(&r);
+    assert_eq!(doc.root().get("source").get_string(), "");
+    assert!(r.text().contains(r#""playing":false"#), "{}", r.text());
+
+    assert_eq!(parse(&api.get("/music/sources")).root().size(), 5);
+    let post = |path: &str, body: &str| api.send("POST", path, &[], body.as_bytes()).status;
+    assert_eq!(post("/music/source", "spotify"), 400);
+    assert_eq!(post("/music/source", "jellyfin"), 200);
+    assert_eq!(streaming::selected(), Some(Service::Jellyfin));
+    assert_eq!(post("/music/playlist", "jellyfin:playlist:p"), 200);
+    assert_eq!(Service::Jellyfin.playlist(), "jellyfin:playlist:p");
+    assert_eq!(post("/music/volume", "40"), 200);
+    assert_eq!(post("/music/volume", "+5"), 200);
+    assert_eq!(settings::get_int("MusicVolume"), 45);
+    assert_eq!(post("/music/volume", "loud"), 400);
+    assert_eq!(post("/music/ingamevolume", "30"), 200);
+    assert_eq!(settings::get_int(streaming::INGAME_VOLUME), 30);
+    for action in ["toggle", "next", "previous"] {
+        assert_eq!(post(&format!("/music/{action}"), ""), 200);
+    }
+    assert_eq!(post("/music/skipto", "x"), 400);
+    assert_eq!(post("/music/nothing", ""), 404);
+    assert_eq!(api.get("/music/cover").status, 404);
+
+    // nothing of the account in the answers, nor in the settings
+    for path in [
+        "/music",
+        "/music/queue",
+        "/music/sources",
+        "/music/playlists",
+    ] {
+        let r = api.get(path);
+        assert_eq!(r.status, 200, "{path}");
+        assert!(!r.text().contains("s3cret"), "{path}");
+        assert!(!r.text().contains("127.0.0.1"), "{path}");
+    }
+
+    assert_eq!(post("/music/source", "local"), 200);
+    assert_eq!(streaming::selected(), None);
+    streaming::unlink(Service::Jellyfin);
+    settings::set_string("audio.jellyfin.playlist", "");
+}

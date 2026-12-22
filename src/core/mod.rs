@@ -36,6 +36,7 @@ pub mod settings;
 pub mod sinden;
 pub mod sound;
 pub mod splash;
+pub(crate) mod streaming;
 pub mod sys;
 pub mod system_conf;
 pub(crate) mod test_lock;

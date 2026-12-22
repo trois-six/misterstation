@@ -1990,6 +1990,19 @@ msgstr "SALVEAZĂ"
 msgid "delete"
 msgstr "ȘTERGE"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Se încarcă..."
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "USERNAME"
+msgstr "NUME UTILIZATOR"
+
+msgid "PASSWORD"
+msgstr "PAROLĂ"
+
 msgid "FAILED"
 msgstr "EȘUAT"
 
@@ -2136,12 +2149,6 @@ msgstr "VEZI DETALII"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "SETĂRI RETROREALIZĂRI"
-
-msgid "USERNAME"
-msgstr "NUME UTILIZATOR"
-
-msgid "PASSWORD"
-msgstr "PAROLĂ"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "SUNET DEBLOCARE RETROREALIZARE"
@@ -3029,9 +3036,6 @@ msgstr "ESTE NECESARĂ O REPORNIRE PENTRU A FINALIZA OPERAȚIA"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "SERVER"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (pentru dmd real)"
 
@@ -3529,10 +3533,6 @@ msgstr "ȚARĂ WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SE CAUTĂ REȚELE WI-FI..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Se încarcă..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

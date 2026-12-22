@@ -1236,6 +1236,9 @@ msgstr ""
 msgid "NOW PLAYING"
 msgstr ""
 
+msgid "MUSIC PLAYER"
+msgstr ""
+
 msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
 msgstr ""
 
@@ -2362,6 +2365,123 @@ msgstr ""
 msgid "EXTRACTION CANCELLED"
 msgstr ""
 
+msgid "THE DATE AND TIME MUST BE SET FIRST"
+msgstr ""
+
+msgid "THE SERVER'S CERTIFICATE IS NOT TRUSTED"
+msgstr ""
+
+msgid "THE ACCOUNT WAS REFUSED, OR THE CODE EXPIRED"
+msgstr ""
+
+msgid "LINK THE ACCOUNT FIRST"
+msgstr ""
+
+msgid "NOTHING TO PLAY"
+msgstr ""
+
+msgid "THE SERVICE DID NOT ANSWER"
+msgstr ""
+
+msgid "UNEXPECTED ANSWER FROM THE SERVICE"
+msgstr ""
+
+msgid "STREAM IN GAMES"
+msgstr ""
+
+msgid "MUSIC VOLUME IN GAMES"
+msgstr ""
+
+msgid "MUSIC SOURCE"
+msgstr ""
+
+msgid "LOCAL FILES"
+msgstr ""
+
+msgid "ACCOUNT"
+msgstr ""
+
+msgid "LINKED AS"
+msgstr ""
+
+msgid "UNLINK ACCOUNT"
+msgstr ""
+
+msgid "LINK ACCOUNT"
+msgstr ""
+
+msgid "PLAYBACK"
+msgstr ""
+
+msgid "SELECTED"
+msgstr ""
+
+msgid "PLAYLIST"
+msgstr ""
+
+msgid "YOUR OWN STATIONS"
+msgstr ""
+
+msgid "ACCEPT ANY CERTIFICATE"
+msgstr ""
+
+msgid "UNLINK THIS ACCOUNT?"
+msgstr ""
+
+msgid "LOADING..."
+msgstr ""
+
+msgid "LINK {} ACCOUNT"
+msgstr ""
+
+msgid "ACCOUNT LINKED"
+msgstr ""
+
+msgid "ENTER THE SERVER'S ADDRESS"
+msgstr ""
+
+msgid "SERVER"
+msgstr ""
+
+msgid "SIGN IN WITH A PASSWORD"
+msgstr ""
+
+msgid "USERNAME"
+msgstr ""
+
+msgid "PASSWORD"
+msgstr ""
+
+msgid "STARTING THE SERVICE..."
+msgstr ""
+
+msgid "OPEN THIS ADDRESS"
+msgstr ""
+
+msgid "AND ENTER THE CODE"
+msgstr ""
+
+msgid "WAITING FOR APPROVAL..."
+msgstr ""
+
+msgid "TRY AGAIN"
+msgstr ""
+
+msgid "PAUSED"
+msgstr ""
+
+msgid "NOTHING IS PLAYING"
+msgstr ""
+
+msgid "PLAY"
+msgstr ""
+
+msgid "NEXT TRACK"
+msgstr ""
+
+msgid "PREVIOUS TRACK"
+msgstr ""
+
 msgid "FAILED"
 msgstr ""
 
@@ -2525,12 +2645,6 @@ msgid "view details"
 msgstr ""
 
 msgid "RETROACHIEVEMENT SETTINGS"
-msgstr ""
-
-msgid "USERNAME"
-msgstr ""
-
-msgid "PASSWORD"
 msgstr ""
 
 msgid "WEB API KEY"
@@ -3626,9 +3740,6 @@ msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
 msgstr ""
 
 msgid "DMD"
-msgstr ""
-
-msgid "SERVER"
 msgstr ""
 
 msgid "DMDSERVER (for real dmd)"
@@ -6091,9 +6202,6 @@ msgstr ""
 msgid "{} ON {}"
 msgstr ""
 
-msgid "LOADING..."
-msgstr ""
-
 msgid "THE LIST HAS {} DATABASES."
 msgstr ""
 
@@ -7178,6 +7286,9 @@ msgstr ""
 msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
 msgstr ""
 
+msgid "Local files"
+msgstr ""
+
 msgid "ENABLE WEB API"
 msgstr ""
 
@@ -7597,5 +7708,32 @@ msgid "SHIFT"
 msgstr ""
 
 msgid "SPACE"
+msgstr ""
+
+msgid "NO JELLYFIN SERVER FOUND ON THE NETWORK"
+msgstr ""
+
+msgid "THE SERVER DID NOT ANSWER"
+msgstr ""
+
+msgid "WRONG USER NAME OR PASSWORD"
+msgstr ""
+
+msgid "QUICK CONNECT IS OFF ON THIS SERVER"
+msgstr ""
+
+msgid "{} IS NOT ANSWERING"
+msgstr ""
+
+msgid "{} NEEDS THE DATE AND TIME TO BE SET"
+msgstr ""
+
+msgid "{}: THE SERVER'S CERTIFICATE IS NOT TRUSTED"
+msgstr ""
+
+msgid "{}: LINK THE ACCOUNT AGAIN"
+msgstr ""
+
+msgid "{} : NOTHING TO PLAY IN THIS PLAYLIST"
 msgstr ""
 

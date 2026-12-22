@@ -1335,6 +1335,9 @@ msgstr "PASSER A LA MUSIQUE SUIVANTE"
 msgid "NOW PLAYING"
 msgstr "A L’ÉCOUTE"
 
+msgid "MUSIC PLAYER"
+msgstr "LECTEUR DE MUSIQUE"
+
 msgid "REMOVE CURRENT SONG FROM THE FAVORITES PLAYLIST"
 msgstr "SUPPRIMER LA MUSIQUE ACTUELLE DE LA PLAYLIST DES FAVORIS"
 
@@ -2544,6 +2547,124 @@ msgstr ""
 msgid "EXTRACTION CANCELLED"
 msgstr "EXTRACTION ANNULÉE"
 
+msgid "THE DATE AND TIME MUST BE SET FIRST"
+msgstr "IL FAUT D'ABORD RÉGLER LA DATE ET L'HEURE"
+
+msgid "THE SERVER'S CERTIFICATE IS NOT TRUSTED"
+msgstr "LE CERTIFICAT DU SERVEUR N'EST PAS FIABLE"
+
+msgid "THE ACCOUNT WAS REFUSED, OR THE CODE EXPIRED"
+msgstr "LE COMPTE A ÉTÉ REFUSÉ OU LE CODE A EXPIRÉ"
+
+msgid "LINK THE ACCOUNT FIRST"
+msgstr "ASSOCIEZ D'ABORD LE COMPTE"
+
+msgid "NOTHING TO PLAY"
+msgstr "RIEN À LIRE"
+
+msgid "THE SERVICE DID NOT ANSWER"
+msgstr "LE SERVICE N'A PAS RÉPONDU"
+
+msgid "UNEXPECTED ANSWER FROM THE SERVICE"
+msgstr "RÉPONSE INATTENDUE DU SERVICE"
+
+msgid "STREAM IN GAMES"
+msgstr "MUSIQUE PENDANT LES JEUX"
+
+msgid "MUSIC VOLUME IN GAMES"
+msgstr "VOLUME DE LA MUSIQUE PENDANT LES JEUX"
+
+msgid "MUSIC SOURCE"
+msgstr "SOURCE DE LA MUSIQUE"
+
+msgid "LOCAL FILES"
+msgstr "FICHIERS LOCAUX"
+
+msgid "ACCOUNT"
+msgstr "COMPTE"
+
+msgid "LINKED AS"
+msgstr "ASSOCIÉ À"
+
+msgid "UNLINK ACCOUNT"
+msgstr "DISSOCIER LE COMPTE"
+
+msgid "LINK ACCOUNT"
+msgstr "ASSOCIER UN COMPTE"
+
+msgid "PLAYBACK"
+msgstr "LECTURE"
+
+msgid "SELECTED"
+msgstr "SÉLECTIONNÉE"
+
+msgid "PLAYLIST"
+msgstr "LISTE DE LECTURE"
+
+msgid "YOUR OWN STATIONS"
+msgstr "VOS PROPRES STATIONS"
+
+msgid "ACCEPT ANY CERTIFICATE"
+msgstr "ACCEPTER TOUS LES CERTIFICATS"
+
+msgid "UNLINK THIS ACCOUNT?"
+msgstr "DISSOCIER CE COMPTE ?"
+
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Chargement..."
+
+msgid "LINK {} ACCOUNT"
+msgstr "ASSOCIER UN COMPTE {}"
+
+msgid "ACCOUNT LINKED"
+msgstr "COMPTE ASSOCIÉ"
+
+msgid "ENTER THE SERVER'S ADDRESS"
+msgstr "SAISIR L'ADRESSE DU SERVEUR"
+
+msgid "SERVER"
+msgstr "SERVEUR"
+
+msgid "SIGN IN WITH A PASSWORD"
+msgstr "SE CONNECTER AVEC UN MOT DE PASSE"
+
+msgid "USERNAME"
+msgstr "NOM D'UTILISATEUR"
+
+msgid "PASSWORD"
+msgstr "MOT DE PASSE"
+
+msgid "STARTING THE SERVICE..."
+msgstr "DÉMARRAGE DU SERVICE..."
+
+msgid "OPEN THIS ADDRESS"
+msgstr "OUVREZ CETTE ADRESSE"
+
+msgid "AND ENTER THE CODE"
+msgstr "ET SAISISSEZ LE CODE"
+
+msgid "WAITING FOR APPROVAL..."
+msgstr "EN ATTENTE D'APPROBATION..."
+
+msgid "TRY AGAIN"
+msgstr "RÉESSAYER"
+
+msgid "PAUSED"
+msgstr "EN PAUSE"
+
+msgid "NOTHING IS PLAYING"
+msgstr "AUCUNE LECTURE EN COURS"
+
+msgid "PLAY"
+msgstr "LIRE"
+
+msgid "NEXT TRACK"
+msgstr "MORCEAU SUIVANT"
+
+msgid "PREVIOUS TRACK"
+msgstr "MORCEAU PRÉCÉDENT"
+
 msgid "FAILED"
 msgstr "ÉCHEC"
 
@@ -2714,12 +2835,6 @@ msgstr "VOIR LES DÉTAILS"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "PARAMÈTRES DES SUCCÈS RÉTRO"
-
-msgid "USERNAME"
-msgstr "NOM D'UTILISATEUR"
-
-msgid "PASSWORD"
-msgstr "MOT DE PASSE"
 
 msgid "WEB API KEY"
 msgstr "CLÉ D’API WEB"
@@ -3822,9 +3937,6 @@ msgstr "UN REDÉMARRAGE EST NÉCESSAIRE POUR FINALISER L’OPÉRATION"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVEUR"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "SERVEUR DMD (pour les vrais dmds)"
@@ -6391,10 +6503,6 @@ msgstr ""
 msgid "{} ON {}"
 msgstr "{} SUR {}"
 
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Chargement..."
-
 msgid "THE LIST HAS {} DATABASES."
 msgstr "LA LISTE COMPTE {} BASES DE DONNÉES."
 
@@ -7613,6 +7721,9 @@ msgstr "Limite de requêtes dépassée"
 msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
 msgstr "VOULEZ-VOUS CHANGER D'ÉCRAN ?"
 
+msgid "Local files"
+msgstr "Fichiers locaux"
+
 msgid "ENABLE WEB API"
 msgstr "ACTIVER L’API WEB"
 
@@ -8088,6 +8199,33 @@ msgstr "MAJ"
 
 msgid "SPACE"
 msgstr "ESPACE"
+
+msgid "NO JELLYFIN SERVER FOUND ON THE NETWORK"
+msgstr "AUCUN SERVEUR JELLYFIN TROUVÉ SUR LE RÉSEAU"
+
+msgid "THE SERVER DID NOT ANSWER"
+msgstr "LE SERVEUR N'A PAS RÉPONDU"
+
+msgid "WRONG USER NAME OR PASSWORD"
+msgstr "NOM D'UTILISATEUR OU MOT DE PASSE INCORRECT"
+
+msgid "QUICK CONNECT IS OFF ON THIS SERVER"
+msgstr "LA CONNEXION RAPIDE EST DÉSACTIVÉE SUR CE SERVEUR"
+
+msgid "{} IS NOT ANSWERING"
+msgstr "{} NE RÉPOND PAS"
+
+msgid "{} NEEDS THE DATE AND TIME TO BE SET"
+msgstr "{} A BESOIN QUE LA DATE ET L'HEURE SOIENT RÉGLÉES"
+
+msgid "{}: THE SERVER'S CERTIFICATE IS NOT TRUSTED"
+msgstr "{} : LE CERTIFICAT DU SERVEUR N'EST PAS FIABLE"
+
+msgid "{}: LINK THE ACCOUNT AGAIN"
+msgstr "{} : ASSOCIEZ DE NOUVEAU LE COMPTE"
+
+msgid "{} : NOTHING TO PLAY IN THIS PLAYLIST"
+msgstr "{} : RIEN À LIRE DANS CETTE LISTE DE LECTURE"
 
 msgctxt "joystick"
 msgid "select"

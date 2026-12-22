@@ -895,6 +895,16 @@ msgstr "SAVE"
 msgid "delete"
 msgstr "SUPRIMIR"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Cargament..."
+
+msgid "USERNAME"
+msgstr "NOM UTILIZAIRE"
+
+msgid "PASSWORD"
+msgstr "SENHAL"
+
 msgid "FAILED"
 msgstr "FRACÀS"
 
@@ -954,12 +964,6 @@ msgstr "Posicion"
 #. Batocera 43.1: VIEW DETAILS
 msgid "view details"
 msgstr "VEIRE LOS DETALHS"
-
-msgid "USERNAME"
-msgstr "NOM UTILIZAIRE"
-
-msgid "PASSWORD"
-msgstr "SENHAL"
 
 #. Batocera 43.1: NONE
 msgid "none"
@@ -1259,10 +1263,6 @@ msgstr "ACTIVAR LO WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "RECÈRCA DE RET WIFI..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Cargament..."
 
 msgid "Points"
 msgstr "Punts"

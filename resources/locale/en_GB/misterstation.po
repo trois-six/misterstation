@@ -1719,6 +1719,19 @@ msgstr "SAVE"
 msgid "delete"
 msgstr "DELETE"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Loading..."
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "USERNAME"
+msgstr "USERNAME"
+
+msgid "PASSWORD"
+msgstr "PASSWORD"
+
 msgid "FAILED"
 msgstr "FAILED"
 
@@ -1831,12 +1844,6 @@ msgstr "VIEW DETAILS"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "RETROACHIEVEMENT SETTINGS"
-
-msgid "USERNAME"
-msgstr "USERNAME"
-
-msgid "PASSWORD"
-msgstr "PASSWORD"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "RETROACHIEVEMENT UNLOCK SOUND"
@@ -2564,9 +2571,6 @@ msgstr "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "SERVER"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (for real dmd)"
 
@@ -3012,10 +3016,6 @@ msgstr "ENABLE WI-FI"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SEARCHING WI-FI NETWORKS..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Loading..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Load latest savestate on game launch and save state when exiting game."

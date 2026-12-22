@@ -16,6 +16,7 @@
 //!
 //! * [`http_server`]: the HTTP/1.1 server, one thread while on.
 //! * [`http_api`]: the routes (`HttpServerThread` + `HttpApi`).
+//! * [`http_music`]: the `/music` routes.
 //! * [`running_game`]: the running game's save states and achievements.
 //! * [`json`]: the JSON writer.
 //! * [`menu`]: the OTHER SETTINGS rows.
@@ -36,6 +37,7 @@
 //! others (`/runningGame`, `/emukill`, `/notify`...) are answered.
 
 pub mod http_api;
+pub mod http_music;
 pub mod http_server;
 pub mod json;
 pub mod menu;

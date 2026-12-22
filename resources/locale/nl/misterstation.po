@@ -1977,6 +1977,19 @@ msgstr "OPSLAAN"
 msgid "delete"
 msgstr "VERWIJDEREN"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Laden..."
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "USERNAME"
+msgstr "GEBRUIKERSNAAM"
+
+msgid "PASSWORD"
+msgstr "WACHTWOORD"
+
 msgid "FAILED"
 msgstr "MISLUKT"
 
@@ -2122,12 +2135,6 @@ msgstr "BEKIJK DETAILS"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "INSTELLINGEN RETROPRESTATIE"
-
-msgid "USERNAME"
-msgstr "GEBRUIKERSNAAM"
-
-msgid "PASSWORD"
-msgstr "WACHTWOORD"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "RETROPRESTATIE GELUID ONTGRENDELEN"
@@ -3016,9 +3023,6 @@ msgstr "OPNIEUW OPSTARTEN IS BENODIGD OM DE ACTIE TE VOLTOOIEN"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "SERVER"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (voor echte DMD)"
 
@@ -3513,10 +3517,6 @@ msgstr "WI-FI LAND"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WI-FI NETWERKEN ZOEKEN..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Laden..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

@@ -432,15 +432,15 @@ msgstr "LAGRE"
 msgid "delete"
 msgstr "SLETT"
 
-#. Batocera 43.1: OK
-msgid "ok"
-msgstr "OK"
-
 msgid "USERNAME"
 msgstr "BRUKERNAVN"
 
 msgid "PASSWORD"
 msgstr "PASSORD"
+
+#. Batocera 43.1: OK
+msgid "ok"
+msgstr "OK"
 
 #. Batocera 43.1: NONE
 msgid "none"

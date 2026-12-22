@@ -1753,6 +1753,19 @@ msgstr "儲存"
 msgid "delete"
 msgstr "刪除"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "載入中..."
+
+msgid "SERVER"
+msgstr "伺服器"
+
+msgid "USERNAME"
+msgstr "使用者名稱"
+
+msgid "PASSWORD"
+msgstr "使用者密碼"
+
 msgid "FAILED"
 msgstr "失敗"
 
@@ -1889,12 +1902,6 @@ msgstr "檢視詳細資訊"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "RETROACHIEVEMENT 復古成就設定"
-
-msgid "USERNAME"
-msgstr "使用者名稱"
-
-msgid "PASSWORD"
-msgstr "使用者密碼"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "RETROACHIEVEMENT 解鎖音效"
@@ -2647,9 +2654,6 @@ msgstr "需要重新開機才能完成這個操作"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "伺服器"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMD 伺服器 (用於實體DMD)"
 
@@ -3091,10 +3095,6 @@ msgstr "啟用 WI-FI 無線網絡"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "搜尋 WI-FI 網路..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "載入中..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "在遊戲啟動時載入最近的即時存檔，並在離開遊戲時儲存即時存檔。"

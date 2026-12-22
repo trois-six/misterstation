@@ -26,7 +26,7 @@ pub mod decoder;
 #[cfg(feature = "ffmpeg")]
 pub mod ffmpeg;
 #[cfg(feature = "ffmpeg")]
-mod ffmpeg_sys;
+pub(crate) mod ffmpeg_sys;
 #[cfg(any(feature = "ffmpeg", test))]
 pub mod pacing;
 #[cfg(any(feature = "ffmpeg", test))]

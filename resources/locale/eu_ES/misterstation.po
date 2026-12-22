@@ -1989,6 +1989,19 @@ msgstr "GORDE"
 msgid "delete"
 msgstr "EZABATU"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Kargatzen..."
+
+msgid "SERVER"
+msgstr "ZERBITZARIA"
+
+msgid "USERNAME"
+msgstr "ERABILTZAILE IZENA"
+
+msgid "PASSWORD"
+msgstr "PASAHITZA"
+
 msgid "FAILED"
 msgstr "HUTS EGIN DU"
 
@@ -2134,12 +2147,6 @@ msgstr "IKUSI XEHETASUNAK"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "RETROACHIEVEMENT KONFIGURAZIOA"
-
-msgid "USERNAME"
-msgstr "ERABILTZAILE IZENA"
-
-msgid "PASSWORD"
-msgstr "PASAHITZA"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "RETROACHIEVEMENT SOINUA DESBLOKEATU"
@@ -3025,9 +3032,6 @@ msgstr "ERAGIKETA AMAITZEKO BERABIARAZTEA BEHARREZKOA DA"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "ZERBITZARIA"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (benetako DMDrako)"
 
@@ -3520,10 +3524,6 @@ msgstr "WIFI HERRIALDEA"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "HARI GABEKO SAREAK BILATZEN..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Kargatzen..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

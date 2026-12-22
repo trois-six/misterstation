@@ -2298,6 +2298,19 @@ msgstr "УДАЛИТЬ"
 msgid "FAVORITES FOLDER"
 msgstr "ПАПКА ИЗБРАННОГО"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Загрузка..."
+
+msgid "SERVER"
+msgstr "СЕРВЕР"
+
+msgid "USERNAME"
+msgstr "ИМЯ ПОЛЬЗОВАТЕЛЯ"
+
+msgid "PASSWORD"
+msgstr "ПАРОЛЬ"
+
 msgid "FAILED"
 msgstr "НЕ УДАЛОСЬ"
 
@@ -2467,12 +2480,6 @@ msgstr "ПОДРОБНЕЕ"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "НАСТРОЙКИ РЕТРОДОСТИЖЕНИЙ"
-
-msgid "USERNAME"
-msgstr "ИМЯ ПОЛЬЗОВАТЕЛЯ"
-
-msgid "PASSWORD"
-msgstr "ПАРОЛЬ"
 
 msgid "WEB API KEY"
 msgstr "КЛЮЧ WEB API"
@@ -3455,9 +3462,6 @@ msgstr "ТРЕБУЕТСЯ ПЕРЕЗАГРУЗКА СИСТЕМЫ ДЛЯ ЗАВ
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "СЕРВЕР"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (для настоящего dmd)"
@@ -5498,10 +5502,6 @@ msgid ""
 "RETROACHIEVEMENTS: ENTER YOUR ACCOUNT IN RETROACHIEVEMENT SETTINGS ONCE THE UPDATE HAS INSTALLED THE CORES; IT IS WRITTEN TO /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
 msgstr ""
 "RETROACHIEVEMENTS: ВВЕДИТЕ СВОЮ УЧЁТНУЮ ЗАПИСЬ В НАСТРОЙКАХ РЕТРОДОСТИЖЕНИЙ ПОСЛЕ ТОГО, КАК ОБНОВЛЕНИЕ УСТАНОВИТ ЯДРА; ОНА ЗАПИСЫВАЕТСЯ В /MEDIA/FAT/RETROACHIEVEMENTS.CFG."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Загрузка..."
 
 msgid "{} ADDED: START UPDATE TO INSTALL IT"
 msgstr "{} ДОБАВЛЕНА: ЗАПУСТИТЕ ОБНОВЛЕНИЕ, ЧТОБЫ УСТАНОВИТЬ ЕЁ"

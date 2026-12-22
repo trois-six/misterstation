@@ -1988,6 +1988,19 @@ msgstr "KAYDET"
 msgid "delete"
 msgstr "SİL"
 
+#. Batocera 43.1: Loading...
+msgid "LOADING..."
+msgstr "Yükleniyor..."
+
+msgid "SERVER"
+msgstr "SUNUCU"
+
+msgid "USERNAME"
+msgstr "KULLANICI ADI"
+
+msgid "PASSWORD"
+msgstr "ŞİFRE"
+
 msgid "FAILED"
 msgstr "BAŞARISIZ"
 
@@ -2133,12 +2146,6 @@ msgstr "AYRINTILARI GÖR"
 
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "RETROBAŞARIM AYARLARI"
-
-msgid "USERNAME"
-msgstr "KULLANICI ADI"
-
-msgid "PASSWORD"
-msgstr "ŞİFRE"
 
 msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "RETROBAŞARIM KİLİT AÇILMA SESİ"
@@ -3026,9 +3033,6 @@ msgstr "İŞLEMİ TAMAMLAMAK İÇİN SİSTEM YENİDEN BAŞLATILMALI"
 msgid "DMD"
 msgstr "DMD"
 
-msgid "SERVER"
-msgstr "SUNUCU"
-
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSUNUCU (gerçek dmd için)"
 
@@ -3522,10 +3526,6 @@ msgstr "WİFİ ÜLKESİ"
 #. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WİFİ AĞLARI TARANIYOR..."
-
-#. Batocera 43.1: Loading...
-msgid "LOADING..."
-msgstr "Yükleniyor..."
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

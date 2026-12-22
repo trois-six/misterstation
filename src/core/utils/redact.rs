@@ -23,6 +23,8 @@ const SECRET_KEYS: &[&str] = &[
     "api_key",
     "token",
     "client_secret",
+    "x-plex-token",
+    "secret",
     "password",
 ];
 
