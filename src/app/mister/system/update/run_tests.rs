@@ -289,7 +289,8 @@ fn offline_folder(base: &Path) -> PathBuf {
 }
 
 /// The card's files (relative path and content), the updater's own store
-/// files left out.
+/// files left out, and the times of the installed cores' list: two updates
+/// compared may run in different seconds.
 fn card_files(fat: &Path) -> Vec<(String, Vec<u8>)> {
     fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) {
         for e in std::fs::read_dir(dir).unwrap() {
@@ -299,7 +300,20 @@ fn card_files(fat: &Path) -> Vec<(String, Vec<u8>)> {
             } else {
                 let rel = p.strip_prefix(root).unwrap().to_string_lossy().into_owned();
                 if !rel.starts_with("Scripts/.config/downloader") {
-                    out.push((rel, std::fs::read(&p).unwrap()));
+                    let mut content = std::fs::read(&p).unwrap();
+                    if rel == super::core_news::INSTALLED_FILE {
+                        content = String::from_utf8(content)
+                            .unwrap()
+                            .lines()
+                            .map(|l| {
+                                let (time, core) = l.split_once('\t').unwrap();
+                                assert!(time.parse::<u64>().is_ok(), "{l}");
+                                format!("{core}\n")
+                            })
+                            .collect::<String>()
+                            .into_bytes();
+                    }
+                    out.push((rel, content));
                 }
             }
         }
