@@ -54,7 +54,8 @@ use crate::app::file_filter_index::CollectionFilter;
 use crate::app::file_sorts::{self, SORT_TYPES};
 use crate::app::guis::gui_gamelist_filter::GuiGamelistFilter;
 use crate::app::guis::gui_meta_data_ed::{Callback, GuiMetaDataEd};
-use crate::app::guis::{gui_system_options, gui_theme_configuration};
+use crate::app::guis::{gui_edit_home, gui_system_options, gui_theme_configuration};
+use crate::app::personal_home;
 use crate::app::scrapers::scraper::ScraperSearchParams;
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
@@ -892,6 +893,17 @@ impl GuiGamelistOptions {
                 tr("GET NEW RANDOM GAMES"),
                 false,
                 Rc::new(move || s.recreate_collection()),
+            );
+        }
+
+        // Degauss's personal folders (off by default)
+        if full && !is_in_relevancy_mode && personal_home::is_enabled() {
+            let (system, open) = (system.clone(), state.get_gamelist().borrow().open_folder());
+            let game = (!from_placeholder).then(|| file.clone());
+            entry(
+                tr("ADD TO A PERSONAL FOLDER"),
+                true,
+                Rc::new(move || gui_edit_home::open_add(&system, open.as_ref(), game.as_ref())),
             );
         }
 

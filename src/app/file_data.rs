@@ -915,7 +915,7 @@ impl FileData {
     }
 
     /// `getChildren().size() > 0`, without borrowing.
-    fn has_children(&self) -> bool {
+    pub(crate) fn has_children(&self) -> bool {
         self.folder
             .as_ref()
             .is_some_and(|f| !f.children.borrow().is_empty())

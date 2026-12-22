@@ -54,6 +54,8 @@ pub fn folder_place(folder: &FileData) -> FolderPlace {
         "first" => FolderPlace::First,
         "last" => FolderPlace::Last,
         "mixed" => FolderPlace::Sorted,
+        // (the user's own order)
+        _ if folder.get_system().is_personal_home() => FolderPlace::Sorted,
         _ if settings::get_bool("ShowFoldersFirst") => FolderPlace::First,
         _ => FolderPlace::Sorted,
     }

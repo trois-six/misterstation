@@ -32,6 +32,7 @@ use super::{
     group_custom_collections_value, single_list, switch_with, ungroup,
 };
 use crate::app::collection_system_manager::{self, CollectionSystemType};
+use crate::app::guis::gui_edit_home;
 use crate::app::guis::gui_settings::{GuiSettings, delete_guis_above_view_controller};
 use crate::app::system_data;
 use crate::core::components::option_list_component::OptionListComponent;
@@ -173,6 +174,9 @@ pub(super) fn new(data: ManagerData, startup_systems: Vec<(String, String)>) -> 
             }
         });
     }
+
+    // Degauss's personal folders
+    s.add_sub_menu(tr("PERSONAL HOME"), gui_edit_home::open_settings);
 
     s.add_group(tr("CREATE CUSTOM COLLECTION"));
 

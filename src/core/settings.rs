@@ -284,6 +284,8 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         // DEVELOPER OPTIONS > OVERSCAN (batocera-overclock, batocera-config)
         ("Overclock", S("none")),
         ("Overscan", B(false)),
+        // Degauss: personal folders in the system view (`personal_home`)
+        ("PersonalHome", B(false)),
         ("PortableCollections", B(false)),
         ("PreloadMedias", B(false)),
         // Degauss: the artwork around the selected game read at rest

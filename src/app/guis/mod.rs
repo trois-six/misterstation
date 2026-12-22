@@ -6,6 +6,7 @@ pub mod gui_bluetooth_pair;
 pub mod gui_collection_systems_options;
 pub mod gui_controller_tester;
 pub mod gui_controllers_settings;
+pub mod gui_edit_home;
 pub mod gui_emulator_settings;
 pub mod gui_favorite_music_selector;
 pub mod gui_file_browser;

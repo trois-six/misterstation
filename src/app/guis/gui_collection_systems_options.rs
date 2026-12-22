@@ -51,6 +51,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::{Rc, Weak};
 
+use super::gui_edit_home;
 use super::gui_random_collection_options::GuiRandomCollectionOptions;
 use super::gui_settings::{GuiSettings, delete_gui, delete_guis_above_view_controller};
 use crate::app::collection_system_manager::{
@@ -451,6 +452,14 @@ fn initialize_menu(
         tr("RANDOM GAME COLLECTION SETTINGS"),
         true,
         open_random_collection_settings,
+    );
+
+    // Degauss's personal folders
+    add_entry_row(
+        menu,
+        tr("PERSONAL HOME"),
+        true,
+        gui_edit_home::open_settings,
     );
 
     menu.borrow_mut()

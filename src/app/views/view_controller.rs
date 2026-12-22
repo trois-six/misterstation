@@ -70,7 +70,7 @@ use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
 use crate::app::views::gamelist::video_game_list_view::VideoGameListView;
 use crate::app::views::system_view::SystemView;
 use crate::app::views::ui_mode_controller;
-use crate::app::{collection_system_manager, mister, volume_control};
+use crate::app::{collection_system_manager, mister, personal_home, volume_control};
 use crate::core::animations::{Animation, AnimationController, FinishedCallback, LambdaAnimation};
 use crate::core::audio_manager;
 use crate::core::backend::keycodes::{SDLK_F3, SDLK_F5, SDLK_F9, SDLK_LALT, SDLK_RETURN};
@@ -975,6 +975,7 @@ impl ViewController {
     pub fn go_to_system_view(&self, system: &SystemDataRef) {
         // Degauss: the system view takes the global screen rotation
         super::folder_rotation::apply_for(None);
+        personal_home::forget_origin();
         // Batocera (N8): a system shown inside its group is selected through
         // its group, a collection shown inside the collections bundle
         // through the bundle

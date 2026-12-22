@@ -46,6 +46,7 @@ use super::system_data::{
     self, SystemData, SystemDataRef, SystemEnvironmentData, with_system_vector, with_urng,
 };
 use crate::app::components::text_list_component::REFRESH_LIST_CURSOR_POS;
+use crate::app::personal_home;
 use crate::core::components::video_component::get_ticks;
 use crate::core::locale::{self, n_, tr};
 use crate::core::settings;
@@ -736,6 +737,7 @@ pub fn deinit() {
     }
 
     remove_collections_from_displayed_systems();
+    personal_home::deinit();
 
     // iterate the map
     let customs: Vec<CollectionSystemData> =
@@ -822,6 +824,7 @@ pub fn load_collection_systems(r#async: bool) {
     init_custom_collection_systems();
     if !settings::get_string("CollectionSystemsAuto").is_empty()
         || !settings::get_string("CollectionSystemsCustom").is_empty()
+        || personal_home::is_enabled()
     {
         // Now see which ones are enabled
         load_enabled_list_from_settings();
@@ -956,6 +959,11 @@ pub fn update_systems_list() {
                 systems.push(retro_pie_system);
             }
         });
+    }
+
+    // Degauss's personal folders and the user's order (off by default)
+    for system in personal_home::apply() {
+        views::remove_game_list_view(&system);
     }
 
     // (ES creates the views of the collections here, before the reload;
@@ -1197,6 +1205,11 @@ pub fn refresh_collection_systems(file: &FileDataRef) -> bool {
     for sys_data in all_collections.values() {
         source_notified |= update_collection_system(file, sys_data);
     }
+    // the personal folders' entries of the game
+    for (_, entry) in personal_home::entries_of(file) {
+        entry.refresh_metadata();
+        views::on_file_changed(&entry, FileChangeType::FileMetadataChanged);
+    }
     source_notified
 }
 
@@ -1371,6 +1384,11 @@ pub fn delete_collection_files(file: &FileDataRef) {
                 views::remove_entry(&system_view_to_update, &collection_entry, true);
             }
         }
+    }
+    // its shortcuts in the personal folders (saved, shown as not available
+    // when the lists are made again)
+    for (system, entry) in personal_home::entries_of(file) {
+        views::remove_entry(&system, &entry, true);
     }
 }
 

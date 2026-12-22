@@ -214,6 +214,10 @@ pub struct SystemData {
     auto_ungroup: Cell<bool>,
     is_group_system: Cell<bool>,
     hidden: Cell<bool>,
+    /// MiSTerStation (`personal_home`, Degauss): a personal folder.
+    is_personal_home: Cell<bool>,
+    /// The user's organisation of the system view hides it.
+    hidden_on_home: Cell<bool>,
     game_count_info: RefCell<Option<Rc<GameCountInfo>>>,
     /// `mIsCheevosSupported`: -1 until computed.
     is_cheevos_supported: Cell<i8>,
@@ -483,6 +487,8 @@ impl SystemData {
             is_group_system: Cell::new(kind == SystemKind::Group),
             // a collection is never hidden through HiddenSystems
             hidden: Cell::new(!collection_system && hidden_systems().iter().any(|s| s == name)),
+            is_personal_home: Cell::new(false),
+            hidden_on_home: Cell::new(false),
             game_count_info: RefCell::new(None),
             is_cheevos_supported: Cell::new(-1),
             archive_skip_roots: extra.archive_skip_roots,
@@ -1153,7 +1159,7 @@ impl SystemData {
 
     /// `getShowFavoritesFirst()`.
     pub fn get_show_favorites_first(&self) -> bool {
-        if !self.get_show_favorites_icon() {
+        if !self.get_show_favorites_icon() || self.is_personal_home.get() {
             return false;
         }
 
@@ -1204,7 +1210,10 @@ impl SystemData {
     /// `always` for the custom collections bundle and
     /// `windows_installers`.
     pub fn get_folder_view_mode(&self) -> String {
-        if self.is_custom_collections_bundle() || self.name == "windows_installers" {
+        if self.is_custom_collections_bundle()
+            || self.name == "windows_installers"
+            || self.is_personal_home.get()
+        {
             return "always".to_owned();
         }
 
@@ -2159,7 +2168,14 @@ impl SystemData {
     /// Full UI mode, or favorites), with Batocera's: a hidden system or a
     /// system shown inside its group is not visible, an empty one is with
     /// `LoadEmptySystems`.
+    ///
+    /// Not in ES (`personal_home`, Degauss, off by default): nor is a
+    /// system the user's organisation of the system view hides.
     pub fn is_visible(&self) -> bool {
+        if self.hidden_on_home.get() {
+            return false;
+        }
+
         if !self.is_collection_system {
             if self.is_group_child_system() || self.hidden.get() {
                 return false;
@@ -2173,6 +2189,26 @@ impl SystemData {
         self.get_displayed_game_count() > 0
             || (ui_mode_controller::is_ui_mode_full() && self.is_collection_system)
             || (self.is_collection_system && self.name == "favorites")
+            || (self.is_personal_home.get()
+                && self
+                    .root_folder_opt()
+                    .is_some_and(|root| !root.get_children().is_empty()))
+    }
+
+    /// Whether this is a personal folder (`personal_home`): its list keeps
+    /// the user's order and folders.
+    pub fn is_personal_home(&self) -> bool {
+        self.is_personal_home.get()
+    }
+
+    /// Makes this collection a personal folder.
+    pub fn set_personal_home(&self) {
+        self.is_personal_home.set(true);
+    }
+
+    /// Hides this system in the system view only (`personal_home`).
+    pub fn set_hidden_on_home(&self, hidden: bool) {
+        self.hidden_on_home.set(hidden);
     }
 
     /// Index of this system in `sSystemVector` (`getIterator()`).
