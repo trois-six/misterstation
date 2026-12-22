@@ -4,7 +4,7 @@ title: Batocera window overlays, frame-rate box, frame limit and message box ico
 description: How MiSTerStation adds Batocera's on-screen clock, controller activity bar, network and battery indicator, volume box, frame-rate details, FPS limit and message box icons, event-driven and free when unused, with their costs on the DE10-Nano and the differences from Batocera.
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:39:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T17:07:25Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -183,7 +183,8 @@ screens.
   * Without a battery at the first reading, the battery is not read again
     (and no socket is opened) until the next theme change, window init or
     the option turned on (a device's battery does not appear while it
-    runs); a uevent finding the battery gone closes the battery socket.
+    runs); a uevent finding the battery gone stops the battery following the
+    uevent socket (closed when nothing else follows it).
   * Turning an indicator off, or the battery indicator dropped, closes its
     socket.
 * No plane mode on the targets: `planemodeIcon` is read, never shown.
@@ -238,13 +239,13 @@ screens.
   the kernel's uevent for the backlight device (sent for every brightness
   set through sysfs, by MiSTerStation's own BRIGHTNESS rows or by
   `batocera-brightness`, and for the firmware's hotkeys) is watched on
-  the uevent socket (`events::backlight_filter`) in the main loop's wait,
+  the shared uevent socket (`events::uevent_filter`) in the main loop's wait,
   only while `BrightnessPopup` is on and there is a backlight: nothing
   opened, read or drawn otherwise (no backlight on a MiSTer or most
-  desktops). With a backlight and the option on (the default), the idle
-  process holds one more descriptor (that socket) and wakes only when the
-  kernel reports a backlight change. One small sysfs read per reported
-  change. Without the
+  desktops). It shares the uevent socket of the battery indicator (see
+  "Watched descriptors"): on a device with a battery and a backlight, the
+  idle process holds no more descriptors than without the box. One small
+  sysfs read per reported backlight change. Without the
   reports (a socket that cannot be opened) the box never shows: no
   polling.
 
@@ -281,6 +282,18 @@ main loop's wait for events, with no timer:
 * Cost: with nothing watched, one empty-list test per evdev poll and per
   frame; per descriptor, a `pollfd` per wait and the filter's reads when
   it is readable. Nothing is allocated per wait.
+* The kernel's uevents are one socket for every overlay that follows
+  them (`Overlays::uevents`): the device battery, the controllers'
+  batteries and the brightness box. It is opened when the first of them
+  needs it (`follow_uevents`; each then follows it as
+  `StatusSource::Shared`) and closed when none does (`release_uevents`).
+  Its filter (`events::uevent_filter`) reads each datagram once and notes
+  its kind (`power_supply`, `backlight`; a lost one counts as both); the
+  callback (`on_uevent`) reads the batteries again only for a
+  `power_supply` change and the backlight only for a backlight change. A
+  failed socket puts the batteries on the minute tick and leaves the
+  brightness box hidden, as before; the next follower after all of them
+  stopped tries again.
 
 ## Web images
 

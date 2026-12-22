@@ -281,7 +281,8 @@ pub mod events {
         )
     }
 
-    /// The battery changes socket.
+    /// The kernel's uevent socket (battery, controllers' batteries,
+    /// backlight).
     pub fn uevent_socket() -> io::Result<OwnedFd> {
         sys::netlink_socket(Netlink::KobjectUevent, UEVENT_KERNEL_GROUP, true)
     }
@@ -289,6 +290,12 @@ pub mod events {
     /// Reads every pending datagram; [`Seen::Changed`] when `matters` held
     /// for one (or one was lost).
     pub fn drain(fd: BorrowedFd<'_>, matters: fn(&[u8]) -> bool) -> Seen {
+        drain_with(fd, |datagram| datagram.is_none_or(matters))
+    }
+
+    /// [`drain`] with `matters` told of a lost datagram (`None`: dropped by
+    /// the kernel, or truncated).
+    fn drain_with(fd: BorrowedFd<'_>, mut matters: impl FnMut(Option<&[u8]>) -> bool) -> Seen {
         let mut buf = [0u8; 8192];
         let mut seen = Seen::Nothing;
         loop {
@@ -299,7 +306,9 @@ pub mod events {
                 Err(Errno::INTR) => continue,
                 // messages were dropped: the state may have changed
                 Err(Errno::NOBUFS) => {
-                    seen = Seen::Changed;
+                    if matters(None) {
+                        seen = Seen::Changed;
+                    }
                     continue;
                 }
                 Err(e) => {
@@ -307,7 +316,8 @@ pub mod events {
                     return Seen::Failed;
                 }
             };
-            if n > buf.len() || matters(&buf[..n]) {
+            let datagram = (n <= buf.len()).then(|| &buf[..n]);
+            if matters(datagram) {
                 seen = Seen::Changed;
             }
         }
@@ -318,16 +328,49 @@ pub mod events {
         drain(fd, route_messages_matter)
     }
 
-    /// The battery socket's filter.
-    pub fn uevent_filter(fd: BorrowedFd<'_>) -> Seen {
-        drain(fd, is_power_supply_uevent)
+    /// A `power_supply` device changed ([`take_uevent_kinds`]).
+    pub const POWER_SUPPLY: u8 = 1;
+    /// A `backlight` device changed (the kernel reports each brightness set
+    /// through sysfs or a hotkey).
+    pub const BACKLIGHT: u8 = 2;
+
+    /// The kinds of uevents [`uevent_filter`] saw and the overlays have not
+    /// taken yet (the filter may run on the wait helper thread).
+    static UEVENT_KINDS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+    /// Notes `kinds` for [`take_uevent_kinds`] (the filter, and the tests'
+    /// fake reports).
+    pub fn note_uevent_kinds(kinds: u8) {
+        UEVENT_KINDS.fetch_or(kinds, std::sync::atomic::Ordering::AcqRel);
     }
 
-    /// The backlight socket's filter (the same uevent socket): a
-    /// `backlight` device changed (the kernel reports each brightness set
-    /// through sysfs or a hotkey).
-    pub fn backlight_filter(fd: BorrowedFd<'_>) -> Seen {
-        drain(fd, is_backlight_uevent)
+    /// The kinds of uevents seen since the last call.
+    #[must_use]
+    pub fn take_uevent_kinds() -> u8 {
+        UEVENT_KINDS.swap(0, std::sync::atomic::Ordering::AcqRel)
+    }
+
+    /// The kinds of a uevent datagram ([`POWER_SUPPLY`], [`BACKLIGHT`]); a
+    /// lost one may have been either.
+    #[must_use]
+    pub fn uevent_kinds(datagram: Option<&[u8]>) -> u8 {
+        match datagram {
+            None => POWER_SUPPLY | BACKLIGHT,
+            Some(b) if is_power_supply_uevent(b) => POWER_SUPPLY,
+            Some(b) if is_backlight_uevent(b) => BACKLIGHT,
+            Some(_) => 0,
+        }
+    }
+
+    /// The uevent socket's filter, shared by the battery indicator, the
+    /// controllers' batteries and the brightness box: each datagram is read
+    /// once, its kind noted for [`take_uevent_kinds`].
+    pub fn uevent_filter(fd: BorrowedFd<'_>) -> Seen {
+        drain_with(fd, |datagram| {
+            let kinds = uevent_kinds(datagram);
+            note_uevent_kinds(kinds);
+            kinds != 0
+        })
     }
 
     fn u16_at(b: &[u8], at: usize) -> u16 {
@@ -474,6 +517,24 @@ mod tests {
         assert!(is_backlight_uevent(
             b"change@/devices/pci0000:00/0000:00:02.0/backlight/intel_backlight\0SOURCE=sysfs\0"
         ));
+    }
+
+    #[test]
+    fn uevent_kinds_of_each_datagram() {
+        use super::events::*;
+        assert_eq!(
+            uevent_kinds(Some(
+                b"change@/devices/x/power_supply/BAT0\0ACTION=change\0"
+            )),
+            POWER_SUPPLY
+        );
+        assert_eq!(
+            uevent_kinds(Some(b"change@/devices/x/backlight/intel_backlight\0")),
+            BACKLIGHT
+        );
+        assert_eq!(uevent_kinds(Some(b"add@/devices/platform/usb1/1-1\0")), 0);
+        // a lost datagram may have been either
+        assert_eq!(uevent_kinds(None), POWER_SUPPLY | BACKLIGHT);
     }
 
     #[test]

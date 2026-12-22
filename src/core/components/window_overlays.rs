@@ -46,9 +46,12 @@
 //!   ([`volume_info_component::notify_volume_changed`]), where Batocera
 //!   reads the mixer every 40 ms;
 //! * the brightness box follows the kernel's uevents of the backlight
-//!   device (the uevent socket, open only while `BrightnessPopup` is on
-//!   and there is a backlight), where Batocera reads the backlight every
-//!   40 ms.
+//!   device, where Batocera reads the backlight every 40 ms.
+//!
+//! The device battery, the controllers' batteries and the brightness box
+//! share ONE uevent socket (`Overlays::uevents`): opened when the first of
+//! them needs it, closed when none does; each datagram is read once and
+//! goes to the one its kind is about (`power_supply` or `backlight`).
 //!
 //! [`volume_info_component::notify_volume_changed`]: super::volume_info_component::notify_volume_changed
 
@@ -163,8 +166,8 @@ struct Overlays {
     /// `mLevel` of the brightness box: the backlight's level last read
     /// (`-1`: none yet, or off).
     brightness_level: i32,
-    /// What reports the backlight's changes, while the brightness box is
-    /// on.
+    /// How the backlight's changes are followed, while the brightness box
+    /// is on ([`StatusSource::Shared`]: the shared uevent watch).
     brightness_source: StatusSource,
     /// The minute the network and battery were last read, `None` to read
     /// them (the battery too) now.
@@ -177,6 +180,11 @@ struct Overlays {
     /// while one is shown, the controllers' while one shown reports a
     /// level (`ShowControllerBattery`).
     battery_source: StatusSource,
+    /// The kernel's uevent reports, one socket shared by the battery
+    /// indicator, the controllers' batteries and the brightness box: open
+    /// while one of them follows them (`battery_source` or
+    /// `brightness_source` [`StatusSource::Shared`]), closed when none does.
+    uevents: StatusSource,
     pads: [Option<PadInfo>; MAX_PLAYERS],
     /// The players' generation and the gun count the bar shows, `None` to
     /// look the players (and their battery levels) up at the next frame.
@@ -195,6 +203,9 @@ enum StatusSource {
     /// it closes them).
     #[cfg(target_os = "linux")]
     Watched(#[cfg_attr(not(test), allow(dead_code))] crate::core::wait_fds::Watch),
+    /// The kernel's uevent reports, through the shared watch
+    /// (`Overlays::uevents`).
+    Shared,
     /// No report available: read on the minute tick.
     Polled,
 }
@@ -213,9 +224,8 @@ impl StatusSource {
 #[derive(Debug, Clone, Copy)]
 enum StatusKind {
     Network,
-    Battery,
-    /// The backlight (the brightness box).
-    Backlight,
+    /// The uevents: the batteries and the backlight (one shared socket).
+    Uevent,
 }
 
 /// Opens the kernel's change reports for `kind` (`Polled` when they
@@ -232,24 +242,21 @@ fn watch_status(kind: StatusKind) -> StatusSource {
                 on_network_change,
                 "network",
             ),
-            StatusKind::Battery => (
+            StatusKind::Uevent => (
                 events::uevent_socket,
                 events::uevent_filter,
-                on_battery_change,
-                "battery",
-            ),
-            StatusKind::Backlight => (
-                events::uevent_socket,
-                events::backlight_filter,
-                on_backlight_change,
-                "backlight",
+                on_uevent,
+                "battery and backlight",
             ),
         };
     // (the tests' fake reports)
     #[cfg(test)]
     let (open, filter): (fn() -> std::io::Result<_>, Filter) = {
         let _ = (open, filter);
-        (test_source::open, test_source::filter)
+        match kind {
+            StatusKind::Network => (test_source::open, test_source::filter),
+            StatusKind::Uevent => (test_source::open, test_source::uevent_filter),
+        }
     };
     match open() {
         Ok(fd) => StatusSource::Watched(wait_fds::watch(fd, filter, on_ready)),
@@ -281,42 +288,72 @@ fn on_network_change(failed: bool) {
     });
 }
 
-/// A `power_supply` device changed (the callback of its watch, at the
-/// start of a frame): the device battery and the controllers' levels are
-/// read again.
+/// The shared uevent watch's callback (at the start of a frame): each
+/// kind of change seen goes to what follows it. A `power_supply` device:
+/// the device battery and the controllers' levels read again. A
+/// backlight: read again, shown when it differs. Failed reports: the
+/// batteries are read once a minute instead; the brightness box, which is
+/// never polled, stays hidden.
 #[cfg(target_os = "linux")]
-fn on_battery_change(failed: bool) {
+fn on_uevent(failed: bool) {
+    use system_status::events::{BACKLIGHT, POWER_SUPPLY};
+    let kinds = system_status::events::take_uevent_kinds();
     with(|o| {
         if failed {
-            o.battery_source = StatusSource::Polled;
+            o.uevents = StatusSource::Polled;
+            for source in [&mut o.battery_source, &mut o.brightness_source] {
+                if matches!(source, StatusSource::Shared) {
+                    *source = StatusSource::Polled;
+                }
+            }
         }
-        if o.settings.indicators.battery != ShowBattery::No
-            && let Some(battery) = &mut o.battery
-        {
-            // (gone: not read again until the next first reading)
-            let info = device_battery(true);
-            o.has_battery = info.has_battery;
-            battery.set_battery_info(info);
+        if (failed || kinds & POWER_SUPPLY != 0) && !matches!(o.battery_source, StatusSource::Off) {
+            on_battery_change(o);
         }
-        if pad_levels_shown(o) {
-            refresh_pads(o, true);
+        if !failed && kinds & BACKLIGHT != 0 && o.brightness_source.is_watched() {
+            follow_brightness(o);
         }
-        follow_batteries(o, true);
     });
 }
 
-/// The backlight changed (the callback of its watch, at the start of a
-/// frame): read again, shown when it differs.
-#[cfg(target_os = "linux")]
-fn on_backlight_change(failed: bool) {
-    with(|o| {
-        if failed {
-            // no polling: without reports the box stays hidden
-            o.brightness_source = StatusSource::Polled;
-            return;
-        }
-        follow_brightness(o);
-    });
+/// A `power_supply` device changed: the device battery and the
+/// controllers' levels are read again.
+fn on_battery_change(o: &mut Overlays) {
+    if o.settings.indicators.battery != ShowBattery::No
+        && let Some(battery) = &mut o.battery
+    {
+        // (gone: not read again until the next first reading)
+        let info = device_battery(true);
+        o.has_battery = info.has_battery;
+        battery.set_battery_info(info);
+    }
+    if pad_levels_shown(o) {
+        refresh_pads(o, true);
+    }
+    follow_batteries(o, true);
+}
+
+/// The shared uevent reports for one more follower: opened when none was
+/// open (`Shared`), `Polled` when they cannot be.
+fn follow_uevents(o: &mut Overlays) -> StatusSource {
+    if matches!(o.uevents, StatusSource::Off) {
+        o.uevents = watch_status(StatusKind::Uevent);
+    }
+    if o.uevents.is_watched() {
+        StatusSource::Shared
+    } else {
+        StatusSource::Polled
+    }
+}
+
+/// Closes the shared uevent reports when nothing follows them any more (a
+/// failed opening is forgotten then: the next follower tries again).
+fn release_uevents(o: &mut Overlays) {
+    if !matches!(o.battery_source, StatusSource::Shared)
+        && !matches!(o.brightness_source, StatusSource::Shared)
+    {
+        o.uevents = StatusSource::Off;
+    }
 }
 
 /// Batocera's `LevelInfoComponent::update` for the backlight, run when the
@@ -402,6 +439,7 @@ pub fn init() {
                 *source = StatusSource::Off;
             }
         }
+        release_uevents(o);
     });
 }
 
@@ -480,8 +518,9 @@ pub fn refresh() {
             o.brightness = None;
             o.brightness_source = StatusSource::Off;
             o.brightness_level = -1;
+            release_uevents(o);
         } else if matches!(o.brightness_source, StatusSource::Off) {
-            o.brightness_source = watch_status(StatusKind::Backlight);
+            o.brightness_source = follow_uevents(o);
             o.brightness_level = backlight_level();
         }
     });
@@ -628,8 +667,9 @@ fn follow_batteries(o: &mut Overlays, open: bool) {
             .any(|p| p.battery_level >= 0 || p.battery_level == BATTERY_CHARGING);
     if !device && !pads {
         o.battery_source = StatusSource::Off;
+        release_uevents(o);
     } else if open && matches!(o.battery_source, StatusSource::Off) {
-        o.battery_source = watch_status(StatusKind::Battery);
+        o.battery_source = follow_uevents(o);
     }
 }
 
@@ -807,6 +847,21 @@ mod test_source {
         match eventfd::take(fd) {
             Some(3) => Seen::Failed,
             Some(_) => Seen::Changed,
+            None => Seen::Nothing,
+        }
+    }
+
+    /// The shared uevent watch's: 1 is a `power_supply` change, 2 a
+    /// backlight change, 3 a failure.
+    pub fn uevent_filter(fd: BorrowedFd<'_>) -> Seen {
+        match eventfd::take(fd) {
+            Some(3) => Seen::Failed,
+            Some(kinds) => {
+                crate::core::components::system_status::events::note_uevent_kinds(
+                    u8::try_from(kinds).unwrap_or(u8::MAX),
+                );
+                Seen::Changed
+            }
             None => Seen::Nothing,
         }
     }
@@ -1174,7 +1229,7 @@ mod tests {
         let rec = test_util::Recorder::install(1280, 720);
         crate::core::power_saver::set_refresh_hook(None);
         let post = |value: u64| {
-            with(|o| match &o.brightness_source {
+            with(|o| match &o.uevents {
                 StatusSource::Watched(w) => {
                     assert_eq!(rustix::io::write(w.fd(), &value.to_ne_bytes()), Ok(8));
                 }
@@ -1215,7 +1270,7 @@ mod tests {
         assert!(!showing());
 
         std::fs::write(&file, "150").unwrap();
-        post(1);
+        post(2);
         update(16);
         assert!(showing());
         render_top(&Transform::IDENTITY);
@@ -1225,7 +1280,7 @@ mod tests {
 
         // the screen turned off: hidden
         std::fs::write(&file, "0").unwrap();
-        post(1);
+        post(2);
         update(16);
         assert!(!showing());
 
@@ -1234,6 +1289,97 @@ mod tests {
         refresh();
         assert_eq!(wait_fds::add_to_poll_set(&mut Vec::new()), 0);
         set_test_backlight(None);
+        restore();
+    }
+
+    /// The device battery, the controllers' batteries and the brightness
+    /// box follow ONE uevent socket: opened with the first of them, each
+    /// report going only to the kind it is about, closed with the last.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn batteries_and_backlight_share_one_uevent_socket() {
+        use crate::core::wait_fds;
+
+        let _lock = test_util::settings_lock();
+        let _rec = test_util::Recorder::install(1280, 720);
+        crate::core::power_saver::set_refresh_hook(None);
+        let reads = || TEST_READS.with(Cell::get);
+        let post = |value: u64| {
+            with(|o| match &o.uevents {
+                StatusSource::Watched(w) => {
+                    assert_eq!(rustix::io::write(w.fd(), &value.to_ne_bytes()), Ok(8));
+                }
+                other => panic!("not watched: {other:?}"),
+            })
+            .unwrap();
+            let mut pollfds = Vec::new();
+            wait_fds::add_to_poll_set(&mut pollfds);
+            let _ = crate::core::sys::poll(&mut pollfds, 1000);
+            wait_fds::take_poll_results(&pollfds);
+        };
+        let watches = || wait_fds::add_to_poll_set(&mut Vec::new());
+
+        all_off();
+        set_test_status(
+            false,
+            BatteryInfo {
+                has_battery: true,
+                level: 50,
+                is_charging: false,
+            },
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("brightness");
+        std::fs::write(&file, "100").unwrap();
+        set_test_backlight(Some((file.clone(), 200)));
+        settings::set_string("ShowBattery", "text");
+        settings::set_bool("BrightnessPopup", true);
+        on_theme_changed(None);
+        update(16);
+        assert!(
+            with(|o| matches!(o.battery_source, StatusSource::Shared)
+                && matches!(o.brightness_source, StatusSource::Shared))
+            .unwrap()
+        );
+        assert_eq!(watches(), 1, "one socket for both");
+
+        // a backlight report: the battery is not read again
+        let before = reads();
+        std::fs::write(&file, "150").unwrap();
+        post(2);
+        update(16);
+        // (at most the minute tick's reading)
+        assert!(reads().1 <= before.1 + 1);
+        assert_eq!(with(|o| o.brightness_level).unwrap(), 75);
+        // a power_supply report: the backlight is not read again
+        std::fs::write(&file, "50").unwrap();
+        post(1);
+        update(16);
+        assert!(reads().1 > before.1);
+        assert_eq!(with(|o| o.brightness_level).unwrap(), 75);
+
+        // the brightness box off: still open for the battery
+        settings::set_bool("BrightnessPopup", false);
+        refresh();
+        assert_eq!(watches(), 1);
+        // the battery off too: closed
+        settings::set_string("ShowBattery", "");
+        refresh();
+        assert_eq!(watches(), 0);
+        assert!(with(|o| matches!(o.uevents, StatusSource::Off)).unwrap_or(true));
+
+        // a failure: the battery read once a minute, the box hidden
+        settings::set_string("ShowBattery", "text");
+        settings::set_bool("BrightnessPopup", true);
+        refresh();
+        update(16);
+        assert_eq!(watches(), 1);
+        post(3);
+        update(16);
+        assert!(with(|o| o.battery_source.is_polled() && o.brightness_source.is_polled()).unwrap());
+        assert_eq!(watches(), 0);
+        set_test_backlight(None);
+        set_test_status(false, BatteryInfo::default());
         restore();
     }
 
@@ -1356,7 +1502,7 @@ mod tests {
         let after = reads();
         assert_eq!(after.0, start.0 + 1);
         assert!(after.1 <= start.1 + 1, "the battery only on a minute tick");
-        post(|o| &o.battery_source, 1);
+        post(|o| &o.uevents, 1);
         assert_eq!(wait(), (2, true));
         update(16);
         assert!(reads().1 > after.1);
@@ -1370,7 +1516,7 @@ mod tests {
 
         // no battery: its reports are closed
         set_test_status(false, BatteryInfo::default());
-        post(|o| &o.battery_source, 1);
+        post(|o| &o.uevents, 1);
         assert_eq!(wait(), (1, true));
         update(16);
         assert!(with(|o| matches!(o.battery_source, StatusSource::Off)).unwrap());
@@ -1414,7 +1560,7 @@ mod tests {
             |generation, pads| TEST_PADS.with(|t| *t.borrow_mut() = Some((generation, pads)));
         let levels = || with(|o| o.pads.map(|p| p.map(|p| p.battery_level))).unwrap();
         let report = || {
-            with(|o| match &o.battery_source {
+            with(|o| match &o.uevents {
                 StatusSource::Watched(w) => {
                     assert_eq!(rustix::io::write(w.fd(), &1u64.to_ne_bytes()), Ok(8));
                 }

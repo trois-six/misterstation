@@ -4,7 +4,7 @@ title: "Batocera upstream review, December 2026"
 description: "The 234 commits Batocera's EmulationStation gained after 703116c6 (to 2026-12-21), classified, with each missing or partial change's status after the first wave (the small ones done, the larger ones left to later waves), what turned out not to apply and the open questions."
 tags: [research, batocera, upstream, review]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T10:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T17:07:30Z }
 sources:
   - { id: batocera-es, resource: https://github.com/batocera-linux/batocera-emulationstation/compare/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52...master, title: "batocera-emulationstation, 703116c6 to master (2026-12-21)" }
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -129,7 +129,9 @@ not apply** (why in the next section) or **later wave**.
   again: the same result. Only the SDL driver; nothing on MiSTer.
 * **Brightness box**: event-driven (the backlight device's uevents),
   where Batocera reads the backlight every 40 ms; nothing opened without
-  a backlight or with the option off.
+  a backlight or with the option off. It shares one uevent socket with
+  the battery indicator and the controllers' batteries (the idle guard
+  had counted one more descriptor on a laptop with both).
 * **`{global:ip}`**: the network change reports are opened the first
   time a theme binds the value, and the views bind their extras again
   only when the address changed.
@@ -159,13 +161,6 @@ not apply** (why in the next section) or **later wave**.
   `703116c6`) is not ported for a Batocera installation.
 * ArcadeDB's gzip answers: to check against the live service from a
   network that reaches it.
-* The idle guard counts one more descriptor (10 against 9) on a
-  development machine with a backlight: the brightness box's uevent
-  socket, open while `BrightnessPopup` is on (Batocera's default) and a
-  backlight exists (none on a MiSTer). Lowering that cost would mean
-  polling (Batocera's way) or not showing the changes made outside
-  MiSTerStation (Batocera's brightness hotkeys); the baseline is the
-  owner's decision.
 
 [^batocera-es]: batocera-emulationstation, 703116c6 to master (2026-12-21)
 [^features]: Inventory of Batocera EmulationStation features
