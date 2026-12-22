@@ -880,6 +880,12 @@ msgstr "マイコレクション"
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "システム・項目別コレクション"
 
+msgid "RIGHT"
+msgstr "右"
+
+msgid "LEFT"
+msgstr "左"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "コントローラー 設定"
 
@@ -1083,6 +1089,15 @@ msgstr "右スティックを上下に動かして、音量を上げ下げしま
 msgid "GUN MOVE TOLERENCE"
 msgstr "ガンコン移動公差(許容誤差範囲)"
 
+msgid "SAVE"
+msgstr "保存"
+
+msgid "REMOVE"
+msgstr "削除"
+
+msgid "OPEN"
+msgstr "開く"
+
 msgid "CORE PREFERENCE"
 msgstr "コアの優先"
 
@@ -1275,9 +1290,6 @@ msgstr "ゲーム"
 
 msgid "SAVESTATES"
 msgstr "ステートセーブ"
-
-msgid "OPEN"
-msgstr "開く"
 
 msgid "START A NETPLAY GAME"
 msgstr "ネットプレイを開始"
@@ -1745,9 +1757,6 @@ msgstr "パッドキー設定(キーボードをパッドに割り当てる)"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "キーを選択（決定はS、[同時押し]はNで決定-次のキーを選択、最後のキー決定をS、取消はWかE）"
-
-msgid "SAVE"
-msgstr "保存"
 
 msgid "DELETE"
 msgstr "削除"
@@ -3351,9 +3360,6 @@ msgstr "インストール/削除するベゼルを選択"
 
 msgid "UPDATE"
 msgstr "更新"
-
-msgid "REMOVE"
-msgstr "削除"
 
 msgid "NO MISSING BIOS FILES"
 msgstr "BIOSファイルは全てあります"
@@ -6176,12 +6182,6 @@ msgid ""
 msgstr ""
 "LINUX は更新されませんでした。インストール済みのものは何も変更されていません。\n"
 "{}"
-
-msgid "RIGHT"
-msgstr "右"
-
-msgid "LEFT"
-msgstr "左"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "ゲーム開始時にステートを読込み、終了時にステートセーブします"

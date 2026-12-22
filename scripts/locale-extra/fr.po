@@ -5199,3 +5199,209 @@ msgstr "REMPLACE LA VERSION DU {}"
 # machine translation, to review
 msgid "REPLACES ANOTHER BUILD"
 msgstr "REMPLACE UNE AUTRE VERSION"
+
+# machine translation, to review
+msgid "IGNORE DUPLICATE PRESSES"
+msgstr "IGNORER LES APPUIS EN DOUBLE"
+
+# machine translation, to review
+msgid "For worn buttons: a press within 40 ms of the same button's last press is ignored."
+msgstr "Pour les boutons usés : un appui à moins de 40 ms du précédent sur le même bouton est ignoré."
+
+# machine translation, to review
+msgid "ASK BEFORE THE STARTUP GAME"
+msgstr "DEMANDER AVANT LE JEU AU DÉMARRAGE"
+
+# machine translation, to review
+msgid "Shows the interface first, with three seconds to cancel the game."
+msgstr "Affiche d'abord l'interface, avec trois secondes pour annuler le jeu."
+
+# machine translation, to review
+msgid "FOLDER ARTWORK FROM A SINGLE GAME"
+msgstr "IMAGE DU DOSSIER D'APRÈS SON SEUL JEU"
+
+# machine translation, to review
+msgid "A folder without an image shows its games' artwork when they have only one."
+msgstr "Un dossier sans image montre celle de ses jeux quand ils n'en ont qu'une."
+
+# machine translation, to review
+msgid "GAME NAME DISPLAY"
+msgstr "AFFICHAGE DU NOM DES JEUX"
+
+# machine translation, to review
+msgid "The (...) and [...] tags shown in the names of the game lists."
+msgstr "Les étiquettes (...) et [...] montrées dans les noms des listes de jeux."
+
+# machine translation, to review
+msgid "FULL NAME"
+msgstr "NOM COMPLET"
+
+# machine translation, to review
+msgid "WITHOUT (...) TAGS"
+msgstr "SANS LES (...)"
+
+# machine translation, to review
+msgid "WITHOUT [...] TAGS"
+msgstr "SANS LES [...]"
+
+# machine translation, to review
+msgid "WITHOUT TAGS"
+msgstr "SANS ÉTIQUETTES"
+
+# machine translation, to review
+msgid "REGION ONLY"
+msgstr "RÉGION SEULEMENT"
+
+# machine translation, to review
+msgid "DISC NUMBER ONLY"
+msgstr "NUMÉRO DE DISQUE SEULEMENT"
+
+# machine translation, to review
+msgid "REGION AND DISC NUMBER"
+msgstr "RÉGION ET NUMÉRO DE DISQUE"
+
+# machine translation, to review
+msgid "FOLDER POSITION"
+msgstr "POSITION DES DOSSIERS"
+
+# machine translation, to review
+msgid "BEFORE GAMES"
+msgstr "AVANT LES JEUX"
+
+# machine translation, to review
+msgid "AFTER GAMES"
+msgstr "APRÈS LES JEUX"
+
+# machine translation, to review
+msgid "SORTED WITH GAMES"
+msgstr "TRIÉS AVEC LES JEUX"
+
+# machine translation, to review
+msgid "PREPARE NEARBY ARTWORK"
+msgstr "PRÉPARER LES IMAGES VOISINES"
+
+# machine translation, to review
+msgid "Reads the artwork of the next games while the list is at rest."
+msgstr "Lit les images des jeux suivants pendant que la liste est au repos."
+
+# machine translation, to review
+msgid "TEST CONTROLLERS"
+msgstr "TESTER LES MANETTES"
+
+# machine translation, to review
+msgid "LAST ACTION: {}"
+msgstr "DERNIÈRE ACTION : {}"
+
+# machine translation, to review
+msgid "NO CONTROLLER CONNECTED"
+msgstr "AUCUNE MANETTE CONNECTÉE"
+
+# machine translation, to review
+msgid "NOT CONFIGURED: HOLD ANY BUTTON TO LEAVE"
+msgstr "NON CONFIGURÉE : MAINTENEZ UN BOUTON POUR QUITTER"
+
+# machine translation, to review
+msgid "HOLD {} OR START FOR 2 SECONDS TO LEAVE"
+msgstr "MAINTENEZ {} OU START 2 SECONDES POUR QUITTER"
+
+# machine translation, to review
+msgid "BUTTONS:"
+msgstr "BOUTONS :"
+
+# machine translation, to review
+msgid "D-PAD:"
+msgstr "CROIX :"
+
+# machine translation, to review
+msgid "AXES:"
+msgstr "AXES :"
+
+# machine translation, to review
+msgid "LEAVE (HOLD)"
+msgstr "QUITTER (MAINTENIR)"
+
+# machine translation, to review
+msgid "PERSONAL HOME"
+msgstr "ACCUEIL PERSONNEL"
+
+# machine translation, to review
+msgid "Your own folders and order in the system view."
+msgstr "Vos propres dossiers et votre ordre dans la vue des systèmes."
+
+# machine translation, to review
+msgid "EDIT HOME"
+msgstr "MODIFIER L'ACCUEIL"
+
+# machine translation, to review
+msgid "COULD NOT SAVE THE PERSONAL HOME."
+msgstr "IMPOSSIBLE D'ENREGISTRER L'ACCUEIL PERSONNEL."
+
+# machine translation, to review
+msgid "LEFT AND RIGHT MOVE THE SELECTED ENTRY"
+msgstr "GAUCHE ET DROITE DÉPLACENT L'ENTRÉE SÉLECTIONNÉE"
+
+# machine translation, to review
+msgid "NEW FOLDER"
+msgstr "NOUVEAU DOSSIER"
+
+# machine translation, to review
+msgid "AT LEAST ONE SYSTEM MUST STAY SHOWN."
+msgstr "AU MOINS UN SYSTÈME DOIT RESTER AFFICHÉ."
+
+# machine translation, to review
+msgid "MOVE UP"
+msgstr "MONTER"
+
+# machine translation, to review
+msgid "MOVE DOWN"
+msgstr "DESCENDRE"
+
+# machine translation, to review
+msgid "SHOW ON HOME"
+msgstr "AFFICHER SUR L'ACCUEIL"
+
+# machine translation, to review
+msgid "HIDE ON HOME"
+msgstr "MASQUER DE L'ACCUEIL"
+
+# machine translation, to review
+msgid "RENAME"
+msgstr "RENOMMER"
+
+# machine translation, to review
+msgid "MOVE TO FOLDER"
+msgstr "DÉPLACER VERS UN DOSSIER"
+
+# machine translation, to review
+msgid "ADD TO A PERSONAL FOLDER"
+msgstr "AJOUTER À UN DOSSIER PERSONNEL"
+
+# machine translation, to review
+msgid "FOLDER: {}"
+msgstr "DOSSIER : {}"
+
+# machine translation, to review
+msgid "SYSTEM: {}"
+msgstr "SYSTÈME : {}"
+
+# machine translation, to review
+msgid "THIS FOLDER ALREADY HAS IT."
+msgstr "CE DOSSIER LE CONTIENT DÉJÀ."
+
+# machine translation, to review
+msgid "ADDED TO {}"
+msgstr "AJOUTÉ À {}"
+
+# machine translation, to review
+msgid "NOT AVAILABLE"
+msgstr "NON DISPONIBLE"
+
+# machine translation, to review
+msgid "THIS SHORTCUT IS NOT AVAILABLE: WHAT IT OPENS WAS REMOVED OR IS NOT CONNECTED."
+msgstr "CE RACCOURCI N'EST PAS DISPONIBLE : CE QU'IL OUVRE A ÉTÉ SUPPRIMÉ OU N'EST PAS CONNECTÉ."
+
+# machine translation, to review
+msgid "{} STARTS IN {} SECOND."
+msgid_plural "{} STARTS IN {} SECONDS."
+msgstr[0] "{} DÉMARRE DANS {} SECONDE."
+msgstr[1] "{} DÉMARRE DANS {} SECONDES."

@@ -784,6 +784,12 @@ msgstr "AUTOMATIKUS GYŰJTEMÉNYEK"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "EGYEDI GYŰJTEMÉNY"
 
+msgid "RIGHT"
+msgstr "JOBB"
+
+msgid "LEFT"
+msgstr "BAL"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "VEZÉRLŐ BEÁLLÍTÁSAI"
 
@@ -947,6 +953,15 @@ msgstr "A MISTERSTATION VEZÉRLÉSE CSAK AZ EGYES SZÁMÚ VEZÉRLŐVEL"
 msgid "GUN MOVE TOLERENCE"
 msgstr "FEGYVERMOZGÁS TŰRÉSHATÁR"
 
+msgid "SAVE"
+msgstr "MENTÉS"
+
+msgid "REMOVE"
+msgstr "ELTÁVOLÍTÁS"
+
+msgid "OPEN"
+msgstr "MEGNYITÁS"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
 
@@ -1106,9 +1121,6 @@ msgstr "JÁTÉK"
 
 msgid "SAVESTATES"
 msgstr "JÁTÉKÁLLÁS REKESZ"
-
-msgid "OPEN"
-msgstr "MEGNYITÁS"
 
 msgid "START A NETPLAY GAME"
 msgstr "NETPLAY JÁTÉK INDÍTÁSA"
@@ -1497,9 +1509,6 @@ msgstr "PAD2KEY BEÁLLÍTÁSOK"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "VÁLTOZTANI KÍVÁNT MOZGÁS"
-
-msgid "SAVE"
-msgstr "MENTÉS"
 
 msgid "DELETE"
 msgstr "TÖRLÉS"
@@ -2889,9 +2898,6 @@ msgstr "VÁLASSZA KI AZ KERETEKET A TELEPÍTÉSHEZ/ELTÁVOLÍTÁSHOZ"
 msgid "UPDATE"
 msgstr "FRISSÍTÉS"
 
-msgid "REMOVE"
-msgstr "ELTÁVOLÍTÁS"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "NINCSENEK HIÁNYZÓ BIOS FÁJLOK"
 
@@ -3459,12 +3465,6 @@ msgstr "WIFI HÁLÓZAT KERESÉSE..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Betöltés..."
-
-msgid "RIGHT"
-msgstr "JOBB"
-
-msgid "LEFT"
-msgstr "BAL"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

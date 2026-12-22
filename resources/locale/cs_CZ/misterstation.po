@@ -731,6 +731,12 @@ msgstr "AUTOMATICKÉ SBÍRKY HER"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "VLASTNÍ KOLEKCE HER"
 
+msgid "RIGHT"
+msgstr "PRAVÁ"
+
+msgid "LEFT"
+msgstr "LEVÁ"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "NASTAVENÍ OVLADAČE"
 
@@ -882,6 +888,15 @@ msgstr "OVLÁDÁNÍ MISTERSTATION POUZE PRVNÍM JOYSTICKEM"
 
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERANCE POHYBU ZBRANĚ"
+
+msgid "SAVE"
+msgstr "ULOŽIT"
+
+msgid "REMOVE"
+msgstr "ODSTRANIT"
+
+msgid "OPEN"
+msgstr "OTEVŘÍT"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROÚSPĚCHY"
@@ -1042,9 +1057,6 @@ msgstr "HRA"
 
 msgid "SAVESTATES"
 msgstr "ULOŽENÉ POZICE"
-
-msgid "OPEN"
-msgstr "OTEVŘÍT"
 
 msgid "START A NETPLAY GAME"
 msgstr "SPUSTIT HRU PO SÍTI"
@@ -1391,9 +1403,6 @@ msgstr "KONFIGURACE KLÁVESNICE NA HERNÍM OVLADAČI"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "VYBERTE AKCE, KTERÉ CHCETE ZMĚNIT"
-
-msgid "SAVE"
-msgstr "ULOŽIT"
 
 msgid "DELETE"
 msgstr "ODSTRANIT"
@@ -2569,9 +2578,6 @@ msgstr "VYBERTE RÁMEČKY PRO INSTALACI/ODSTRANIT"
 msgid "UPDATE"
 msgstr "AKTUALIZOVAT"
 
-msgid "REMOVE"
-msgstr "ODSTRANIT"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "NECHYBÍ ŽÁDNÉ SOUBORY BIOSU"
 
@@ -3093,12 +3099,6 @@ msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Načítání..."
-
-msgid "RIGHT"
-msgstr "PRAVÁ"
-
-msgid "LEFT"
-msgstr "LEVÁ"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

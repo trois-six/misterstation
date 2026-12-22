@@ -501,6 +501,12 @@ msgstr "CASGLIADAU GEMAU AWTOMATIG"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "CASGLIADAU GEMAU WEDI'I ADDASU"
 
+msgid "RIGHT"
+msgstr "DDE"
+
+msgid "LEFT"
+msgstr "CHWITH"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "GOSODIADAU RHEOLYDDION"
 
@@ -519,6 +525,12 @@ msgstr "DANGOS GWEITHGARWCH RHEOLYDD"
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Anhysbys"
+
+msgid "SAVE"
+msgstr "ARBED"
+
+msgid "REMOVE"
+msgstr "DIDDYMU"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "CYFLAWNIADAU-RETRO"
@@ -915,9 +927,6 @@ msgstr "FFURFWEDDIAD PAD I ALWEDDFWRDD"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "DETHOL CAMAU GWEITHREDU I NEWID"
-
-msgid "SAVE"
-msgstr "ARBED"
 
 msgid "DELETE"
 msgstr "DILEU"
@@ -1542,9 +1551,6 @@ msgstr "SYSTEM"
 msgid "UPDATE"
 msgstr "DIWEDDARIAD"
 
-msgid "REMOVE"
-msgstr "DIDDYMU"
-
 msgid "NO MISSING BIOS"
 msgstr "DIM BIOS AR GOLL"
 
@@ -1762,12 +1768,6 @@ msgstr "CHWILIO RHWYDWEITHIAU WIFI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Llwytho..."
-
-msgid "RIGHT"
-msgstr "DDE"
-
-msgid "LEFT"
-msgstr "CHWITH"
 
 msgid "SLOT"
 msgstr "SLOT"

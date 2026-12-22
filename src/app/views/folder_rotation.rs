@@ -53,11 +53,7 @@ thread_local! {
 /// The configuration key of `folder`'s rotation.
 #[must_use]
 pub fn config_key(folder: &FileDataRef) -> String {
-    let path = folder.get_path().replace(['=', '#'], "");
-    format!(
-        "{}.folder[\"{path}\"].{KEY}",
-        folder.get_system().get_name()
-    )
+    super::folder_options::config_key(folder, KEY)
 }
 
 /// The rotation chosen for `folder` (quarter turns clockwise), `None` for

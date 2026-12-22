@@ -49,6 +49,7 @@ use crate::app::collection_system_manager;
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType, ShowFilenamesMemo};
 use crate::app::file_filter_index::FilterIndexType;
 use crate::app::guis::gui_gamelist_options::GuiGamelistOptions;
+use crate::app::personal_home;
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
@@ -229,6 +230,25 @@ impl ISimpleGameListView {
 
         folder.metadata.borrow_mut().reset_changed_flag();
         folder
+    }
+
+    /// The folder the list shows: the last one entered, else the system's.
+    pub fn shown_folder(&self) -> FileDataRef {
+        self.cursor_stack.last().unwrap_or(&self.root).clone()
+    }
+
+    /// The cursor stack of a cursor set in `folder` (ES's `setCursor`).
+    pub fn enter(&mut self, folder: &FileDataRef) {
+        if self.cursor_stack.last() == Some(folder) {
+            return;
+        }
+        self.cursor_stack.clear();
+        let mut ptr = Some(folder.clone());
+        while let Some(p) = ptr.filter(|p| *p != self.root) {
+            ptr = p.get_parent();
+            self.cursor_stack.push(p);
+        }
+        self.cursor_stack.reverse();
     }
 
     /// Whether the `..` entry is shown: in a sub-folder, with the system's
@@ -578,8 +598,10 @@ pub trait SimpleGameListView: IGameListView {
             Sound::get_from_theme(&self.get_theme(), self.get_name(), "launch").play();
             self.launch(&cursor);
         } else if cursor.get_type() == FileType::Folder {
-            // it's a folder
-            self.move_to_folder(&cursor);
+            // it's a folder, or a personal folder's shortcut to a list
+            if !personal_home::open_target(&cursor) {
+                self.move_to_folder(&cursor);
+            }
         }
     }
 
@@ -729,6 +751,12 @@ pub trait SimpleGameListView: IGameListView {
 
     /// The `b` button: Batocera's `goBack()`.
     fn go_back(&mut self) {
+        // Degauss: back to the personal folder this list was opened from
+        let simple = self.simple();
+        if personal_home::go_back(&simple.root.get_system(), simple.cursor_stack.last()) {
+            self.on_focus_lost();
+            return;
+        }
         if self.go_back_folder() {
             return;
         }

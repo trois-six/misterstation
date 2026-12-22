@@ -174,6 +174,8 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("CheckBiosesAtLaunch", B(true)),
         ("CheevosCheckIndexesAtStart", B(false)),
         ("ClockMode12", B(false)),
+        // Degauss: duplicate presses dropped (`backend::debounce`)
+        ("DebouncePresses", B(false)),
         ("DefaultGridSize", S("")),
         ("DisabledManualScrapers", S("")),
         ("DrawClock", B(true)),
@@ -185,11 +187,17 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("ExitOnRebootRequired", B(false)),
         ("FavoritesFirst", B(false)),
         ("FirstJoystickOnly", B(false)),
+        // Degauss: a folder shows its single game's artwork
+        // (`FileData::folder_artwork_game`)
+        ("FolderArtworkFromGame", B(false)),
         ("FolderViewMode", S("never")),
         ("FontScale", S("")),
         ("ForceSmallScreen", S("")),
         ("FpsLimit", I(0)),
         ("FullScreenMenu", S("")),
+        // Degauss: the tags of the names the game lists show
+        // (`views::gamelist::name_tags`)
+        ("GameNameDisplay", S("")),
         ("GameOptionsAtNorth", B(false)),
         ("GameTransitionStyle", S("auto")),
         // the owner's decision (not Batocera's): the light guns navigate
@@ -276,8 +284,13 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         // DEVELOPER OPTIONS > OVERSCAN (batocera-overclock, batocera-config)
         ("Overclock", S("none")),
         ("Overscan", B(false)),
+        // Degauss: personal folders in the system view (`personal_home`)
+        ("PersonalHome", B(false)),
         ("PortableCollections", B(false)),
         ("PreloadMedias", B(false)),
+        // Degauss: the artwork around the selected game read at rest
+        // (`views::artwork_prefetch`)
+        ("PreloadNeighbourArtwork", B(false)),
         ("PreloadUI", B(false)),
         ("PublicWebAccess", B(false)),
         ("QuickJumpLetter", B(false)),
@@ -353,6 +366,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("SlideshowScreenSaverVideoRecurse", B(false)),
         ("SortSystems", S("manufacturer")),
         ("SplashScreenProgress", B(true)),
+        // Degauss: a countdown before the startup game
+        // (`gui_startup_game`)
+        ("StartupGamePrompt", B(false)),
         ("StartupOnGameList", B(false)),
         ("StopMusicOnScreenSaver", B(true)),
         ("TTS", B(false)),

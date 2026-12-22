@@ -784,6 +784,12 @@ msgstr "مجموعات ألعاب تلقائية"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "مجموعات ألعاب مخصصه"
 
+msgid "RIGHT"
+msgstr "يمين"
+
+msgid "LEFT"
+msgstr "يسار"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "خصائص وحدة التحكم"
 
@@ -958,6 +964,15 @@ msgstr "حرّك العصا اليمنى للأعلى أو للأسفل لرفع
 msgid "GUN MOVE TOLERENCE"
 msgstr "حساسية حركة المسدس"
 
+msgid "SAVE"
+msgstr "حفظ"
+
+msgid "REMOVE"
+msgstr "حذف"
+
+msgid "OPEN"
+msgstr "فتح"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "إنجازات الريترو"
 
@@ -1117,9 +1132,6 @@ msgstr "اللعبة"
 
 msgid "SAVESTATES"
 msgstr "حالات الحفظ"
-
-msgid "OPEN"
-msgstr "فتح"
 
 msgid "START A NETPLAY GAME"
 msgstr "ابدأ اللعب عبر النت"
@@ -1508,9 +1520,6 @@ msgstr "إعدادات لوحة تحكم إلى لوحة مفاتيح"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "اختر للتغيير"
-
-msgid "SAVE"
-msgstr "حفظ"
 
 msgid "DELETE"
 msgstr "حذف"
@@ -2925,9 +2934,6 @@ msgstr "اختر الحواف لتثبيتها/إزالتها"
 msgid "UPDATE"
 msgstr "تحديث"
 
-msgid "REMOVE"
-msgstr "حذف"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "لا يوجد أي ملف بايوس مفقود"
 
@@ -3506,12 +3512,6 @@ msgstr "جارِ البحث عن شبكة WIFI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "جارِ التنزيل..."
-
-msgid "RIGHT"
-msgstr "يمين"
-
-msgid "LEFT"
-msgstr "يسار"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "تحميل آخر مِلف حفظ حين تشغيل اللعبة وحفظ حالة اللعبة حين الخروج."

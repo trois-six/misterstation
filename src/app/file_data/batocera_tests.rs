@@ -2533,3 +2533,54 @@ fn a_light_gun_game_with_a_gun_asks_for_the_light_gun_core() {
     gun_manager::set_test_opener(None);
     sysfs::set_test_root(None);
 }
+
+/// Degauss's FOLDER ARTWORK FROM A SINGLE GAME.
+#[test]
+fn a_folder_shows_its_only_picture() {
+    let env = setup();
+    crate::app::collection_system_manager::ensure_init_for_tests();
+    let system = add_system(&env, "nes", &["d/a.nes", "d/b.nes", "d/sub/c.nes"]);
+    let folder = child(&system, "d");
+    let find = |name: &str| {
+        folder
+            .get_files_recursive(FileType::Game.mask(), false)
+            .into_iter()
+            .find(|f| f.get_name() == name)
+            .unwrap()
+    };
+    let (a, b, c) = (find("a"), find("b"), find("c"));
+    let set = |f: &FileDataRef, key: &str, value: &str| f.metadata.borrow_mut().set(key, value);
+    set(&c, "image", "/art/c.png");
+
+    // off: ES's folder
+    settings::set_bool("FolderArtworkFromGame", false);
+    assert!(folder.folder_artwork_game().is_none());
+    assert_eq!(folder.get_shown_image_path(), "");
+
+    // one picture, in a sub-folder, beside games without any
+    settings::set_bool("FolderArtworkFromGame", true);
+    assert!(folder.folder_artwork_game().unwrap() == c);
+    assert_eq!(folder.get_shown_image_path(), "/art/c.png");
+    assert_eq!(folder.get_shown_thumbnail_path(), "/art/c.png");
+    // what is deleted, scraped and saved does not change
+    assert_eq!(folder.get_image_path(), "");
+    assert_eq!(folder.metadata.borrow().get("image"), "");
+
+    // two pictures; the second one hidden
+    set(&a, "image", "/art/a.png");
+    assert!(folder.folder_artwork_game().is_none());
+    set(&a, "hidden", "true");
+    assert!(folder.folder_artwork_game().unwrap() == c);
+    set(&a, "hidden", "false");
+
+    // one picture shared: by all the games only
+    set(&a, "image", "/art/c.png");
+    assert!(folder.folder_artwork_game().is_none());
+    set(&b, "image", "/art/c.png");
+    assert_eq!(folder.get_shown_image_path(), "/art/c.png");
+
+    // the folder's own image wins
+    set(&folder, "image", "/art/d.png");
+    assert_eq!(folder.get_shown_image_path(), "/art/d.png");
+    settings::set_bool("FolderArtworkFromGame", false);
+}

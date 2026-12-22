@@ -1001,6 +1001,7 @@ pub(super) fn open_developer_settings() {
             false,
             false,
         );
+        crate::app::guis::gui_menu::add_startup_game_prompt_row(&mut s);
     }
 
     // WEB ACCESS
@@ -1222,6 +1223,7 @@ pub(super) fn open_developer_settings() {
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );
+    crate::app::guis::gui_controllers_settings::add_debounce_row(&mut s);
     let f = flags.clone();
     s.add_switch(
         tr("ACCESS GAME OPTIONS WITH NORTH BUTTON"),
@@ -1274,6 +1276,7 @@ pub(super) fn open_developer_settings() {
 
     s.add_group(tr("OPTIMIZATIONS"));
 
+    crate::app::guis::gui_menu::add_prefetch_row(&mut s);
     s.add_switch(
         tr("PRELOAD UI ELEMENTS ON BOOT"),
         tr("Reduces lag when entering gamelists from the system menu, increases boot time"),

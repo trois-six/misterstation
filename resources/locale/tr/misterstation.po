@@ -784,6 +784,12 @@ msgstr "OTOMATİK OYUN KOLEKSİYONLARI"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "ÖZEL OYUN KOLEKSİYONLARI"
 
+msgid "RIGHT"
+msgstr "SAĞ"
+
+msgid "LEFT"
+msgstr "SOL"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "KONTROLCÜ AYARLARI"
 
@@ -959,6 +965,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "SİLAH HAREKET TÖLERANSI"
 
+msgid "SAVE"
+msgstr "KAYDET"
+
+msgid "REMOVE"
+msgstr "KALDIR"
+
+msgid "OPEN"
+msgstr "AÇ"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROBAŞARIMLAR"
 
@@ -1118,9 +1133,6 @@ msgstr "OYUN"
 
 msgid "SAVESTATES"
 msgstr "DURUM KAYITLARI"
-
-msgid "OPEN"
-msgstr "AÇ"
 
 msgid "START A NETPLAY GAME"
 msgstr "BİR NETPLAY OYUNU BAŞLAT"
@@ -1509,9 +1521,6 @@ msgstr "KOL İLE KLAVYE YAPILANDIRMASI"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "DEĞİŞTİRİLECEK EYLEMLERİ SEÇİN"
-
-msgid "SAVE"
-msgstr "KAYDET"
 
 msgid "DELETE"
 msgstr "SİL"
@@ -2933,9 +2942,6 @@ msgstr "SEÇİLİ ÇERÇEVELERİ KUR/KALDIR"
 msgid "UPDATE"
 msgstr "GÜNCELLE"
 
-msgid "REMOVE"
-msgstr "KALDIR"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "EKSİK BİOS DOSYASI YOK"
 
@@ -3520,12 +3526,6 @@ msgstr "WİFİ AĞLARI TARANIYOR..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Yükleniyor..."
-
-msgid "RIGHT"
-msgstr "SAĞ"
-
-msgid "LEFT"
-msgstr "SOL"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

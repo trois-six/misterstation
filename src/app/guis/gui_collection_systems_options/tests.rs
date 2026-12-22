@@ -121,11 +121,12 @@ pub(super) fn calls() -> Vec<String> {
 }
 
 /// The rows of the default menu.
-const ROWS: [&str; 17] = [
+const ROWS: [&str; 18] = [
     "SYSTEMS DISPLAYED",
     "AUTOMATIC GAME COLLECTIONS",
     "CUSTOM GAME COLLECTIONS",
     "RANDOM GAME COLLECTION SETTINGS",
+    "PERSONAL HOME",
     "CREATE NEW EDITABLE COLLECTION",
     "CREATE NEW DYNAMIC COLLECTION",
     "SORT SYSTEMS",
@@ -174,23 +175,23 @@ fn rows() {
         (strings(&["My Collection", "Other"]), strings(&["mycoll"]))
     );
     assert_eq!(
-        options::<String>(&menu, 6),
+        options::<String>(&menu, 7),
         (strings(&["NO", "ALPHABETICALLY"]), strings(&[""]))
     );
     assert_eq!(
-        options::<String>(&menu, 8),
+        options::<String>(&menu, 9),
         (strings(&["UNTHEMED", "NEVER", "ALWAYS"]), strings(&[""]))
     );
     // only the enabled custom collections
     assert_eq!(
-        options::<String>(&menu, 16),
+        options::<String>(&menu, 17),
         (strings(&["<DEFAULT>", "My Collection"]), strings(&[""]))
     );
-    assert!(!switch_state(&menu, 7));
-    assert!(switch_state(&menu, 9));
-    assert!(switch_state(&menu, 11));
-    assert!(!switch_state(&menu, 12));
-    assert!(switch_state(&menu, 13));
+    assert!(!switch_state(&menu, 8));
+    assert!(switch_state(&menu, 10));
+    assert!(switch_state(&menu, 12));
+    assert!(!switch_state(&menu, 13));
+    assert!(switch_state(&menu, 14));
     let buttons: Vec<String> = menu
         .borrow()
         .buttons()
@@ -305,7 +306,7 @@ fn batocera_lists() {
         (strings(&["CPS-1", "Neo Geo"]), strings(&["cps1"]))
     );
     assert_eq!(
-        options::<String>(&menu, 10),
+        options::<String>(&menu, 11),
         (
             strings(&[
                 "NO",
@@ -339,10 +340,10 @@ fn group_custom_collections_shows_es_setting() {
     set_defaults();
     settings::set_bool("UseCustomCollectionsSystem", false);
     let gui = GuiCollectionSystemsOptions::with_manager_data(data(None, &[]));
-    assert_eq!(options::<String>(gui.menu(), 8).1, strings(&["false"]));
+    assert_eq!(options::<String>(gui.menu(), 9).1, strings(&["false"]));
     settings::set_string("UseCustomCollectionsSystemEx", "true");
     let gui = GuiCollectionSystemsOptions::with_manager_data(data(None, &[]));
-    assert_eq!(options::<String>(gui.menu(), 8).1, strings(&["true"]));
+    assert_eq!(options::<String>(gui.menu(), 9).1, strings(&["true"]));
 }
 
 #[test]
@@ -371,8 +372,8 @@ fn editing_offers_to_finish() {
     set_defaults();
     let gui = GuiCollectionSystemsOptions::with_manager_data(data(Some("mycoll"), &["arcade"]));
     let labels = labels(gui.menu());
-    assert_eq!(labels[4], "FINISH EDITING 'MYCOLL' COLLECTION");
-    assert_eq!(labels[5], "SORT SYSTEMS");
+    assert_eq!(labels[5], "FINISH EDITING 'MYCOLL' COLLECTION");
+    assert_eq!(labels[6], "SORT SYSTEMS");
     assert_eq!(labels.len(), ROWS.len() - 1);
 }
 
@@ -387,10 +388,10 @@ fn b_applies_without_refresh() {
     window::flush_deferred();
     // "other" is not enabled: <DEFAULT> is shown, nothing selected
     with_top(|g: &GuiCollectionSystemsOptions| {
-        assert!(options::<String>(g.menu(), 16).1.is_empty());
+        assert!(options::<String>(g.menu(), 17).1.is_empty());
     });
     // double press on, screensaver collection -> My Collection
-    go_to_row(&env, 15);
+    go_to_row(&env, 16);
     env.press(KEY_A);
     env.press(KEY_DOWN);
     env.press(KEY_RIGHT);
@@ -417,7 +418,7 @@ fn collection_settings_refresh_the_collections() {
     ));
     window::flush_deferred();
     // SORT SYSTEMS -> ALPHABETICALLY, GROUP CUSTOM COLLECTIONS -> NEVER
-    go_to_row(&env, 6);
+    go_to_row(&env, 7);
     env.press(KEY_RIGHT);
     env.press(KEY_DOWN);
     env.press(KEY_DOWN);
@@ -477,7 +478,7 @@ fn system_list_changes_reload_the_systems() {
         GuiCollectionSystemsOptions::with_manager_data(data(None, &[])),
     ));
     window::flush_deferred();
-    go_to_row(&env, 12);
+    go_to_row(&env, 13);
     env.press(KEY_A);
     env.press(KEY_B);
     assert!(settings::get_bool("LoadEmptySystems"));
@@ -494,7 +495,7 @@ fn theme_folder_menu_and_name_popup() {
         GuiCollectionSystemsOptions::with_manager_data(data(None, &["arcade", "nes"])),
     ));
     window::flush_deferred();
-    go_to_row(&env, 4);
+    go_to_row(&env, 5);
     env.press(KEY_A);
     assert!(top_is::<GuiSettings>());
     with_top(|s: &GuiSettings| {
@@ -523,7 +524,7 @@ fn theme_folder_menu_and_name_popup() {
         GuiCollectionSystemsOptions::with_manager_data(data(None, &[])),
     ));
     window::flush_deferred();
-    go_to_row(&env, 5);
+    go_to_row(&env, 6);
     env.press(KEY_A);
     assert!(top_is::<GuiTextEditPopup>());
     env.press(KEY_B);
@@ -540,7 +541,7 @@ fn dynamic_collection_from_a_theme_folder() {
         GuiCollectionSystemsOptions::with_manager_data(data(None, &["shooters"])),
     ));
     window::flush_deferred();
-    go_to_row(&env, 5);
+    go_to_row(&env, 6);
     env.press(KEY_A);
     with_top(|s: &GuiSettings| {
         assert_eq!(
@@ -599,7 +600,7 @@ fn the_system_sort_shows_es_order_by_default() {
     ));
     window::flush_deferred();
     with_top(|g: &GuiCollectionSystemsOptions| {
-        assert_eq!(options::<String>(g.menu(), 6).1, strings(&[""]));
+        assert_eq!(options::<String>(g.menu(), 7).1, strings(&[""]));
     });
     env.press(KEY_B);
     assert_eq!(settings::get_string("SortSystems"), "");
@@ -621,7 +622,7 @@ fn an_unoffered_system_sort_survives_closing() {
     window::flush_deferred();
     with_top(|g: &GuiCollectionSystemsOptions| {
         // NO is shown (Batocera's first entry)
-        assert_eq!(options::<String>(g.menu(), 6).1, strings(&[""]));
+        assert_eq!(options::<String>(g.menu(), 7).1, strings(&[""]));
     });
     env.press(KEY_B);
     assert_eq!(window::get_gui_stack_size(), 1);
@@ -639,7 +640,7 @@ fn an_unoffered_system_sort_survives_closing() {
         GuiCollectionSystemsOptions::with_manager_data(data(None, &[])),
     ));
     window::flush_deferred();
-    go_to_row(&env, 6);
+    go_to_row(&env, 7);
     env.press(KEY_RIGHT);
     env.press(KEY_B);
     assert_eq!(settings::get_string("SortSystems"), "alpha");

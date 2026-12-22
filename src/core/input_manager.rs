@@ -113,6 +113,8 @@ struct InputManagerState {
     cec_input_config: Option<Rc<InputConfig>>,
     /// `mPrevAxisValues`.
     prev_axis_values: BTreeMap<JoystickId, Vec<i32>>,
+    /// The controller tester is open ([`set_testing`]).
+    testing: bool,
     /// `SDL_IsTextInputActive()`.
     text_input_active: bool,
     /// Events pushed with `SDL_PushEvent`, not polled yet.
@@ -180,6 +182,7 @@ thread_local! {
         keyboard_input_config: None,
         cec_input_config: None,
         prev_axis_values: BTreeMap::new(),
+        testing: false,
         text_input_active: true,
         pushed_events: VecDeque::new(),
         devices: BTreeMap::new(),
@@ -205,6 +208,8 @@ pub fn init(mut events: Box<dyn EventSource>) {
     if initialized() {
         drop(deinit());
     }
+    // Degauss: duplicate presses dropped, off by default
+    super::backend::debounce::set_enabled(settings::get_bool(super::backend::debounce::SETTING));
 
     // SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, SDL_HINT_JOYSTICK_HIDAPI,
     // SDL_InitSubSystem(SDL_INIT_JOYSTICK) and SDL_JoystickEventState
@@ -639,6 +644,9 @@ fn first_joystick_accepts(device: JoystickId) -> bool {
         return true;
     }
     with(|s| {
+        if s.testing {
+            return true;
+        }
         let Some(index) = s.devices.get(&device).map(|d| d.index) else {
             return true;
         };
@@ -1557,6 +1565,34 @@ pub fn joystick_battery_level(device: JoystickId) -> Option<i32> {
 /// `SDL_JoystickNumHats` of an open joystick, `-1` otherwise.
 pub fn get_hat_count_by_device(id: i32) -> i32 {
     with(|s| s.joysticks.get(&id).map_or(-1, |j| j.num_hats))
+}
+
+/// The axes of an open joystick as its driver last sent them (-32768 to
+/// 32767), in `out`; false when it is not open.
+pub fn read_axes(id: JoystickId, out: &mut Vec<i32>) -> bool {
+    out.clear();
+    with(|s| {
+        let Some(values) = s.prev_axis_values.get(&id) else {
+            return false;
+        };
+        // (kept relative to the resting values)
+        let initial = s
+            .input_configs
+            .get(&id)
+            .and_then(|c| s.axis_initial_values.get(c.get_device_guid_string()));
+        out.extend(
+            values.iter().enumerate().map(|(axis, value)| {
+                value + initial.and_then(|v| v.get(axis)).copied().unwrap_or(0)
+            }),
+        );
+        true
+    })
+}
+
+/// While the controller tester is open, every joystick is heard
+/// (`FirstJoystickOnly` suspended).
+pub fn set_testing(on: bool) {
+    with(|s| s.testing = on);
 }
 
 // SDL calls ES makes directly ------------------------------------------------

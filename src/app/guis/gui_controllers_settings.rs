@@ -144,6 +144,15 @@ fn add_mapping_entry(
         false,
     );
 
+    // Degauss's controller tester
+    s.add_entry(
+        tr("TEST CONTROLLERS"),
+        true,
+        Some(Rc::new(crate::app::guis::gui_controller_tester::open)),
+        false,
+        false,
+    );
+
     // Batocera has it last in BEHAVIOR, a group only its installations
     // have here
     if !crate::core::installation::is_batocera() {
@@ -1204,6 +1213,21 @@ fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
 #[cfg(not(any(feature = "mister-system", test)))]
 fn add_main_mappings(_s: &mut GuiSettings, _main: MainMappings) {}
 
+/// Degauss's duplicate press filter (`backend::debounce`), off by default,
+/// applied at once.
+pub fn add_debounce_row(s: &mut GuiSettings) {
+    use crate::core::backend::debounce;
+    s.add_switch(
+        tr("IGNORE DUPLICATE PRESSES"),
+        tr("For worn buttons: a press within 40 ms of the same button's last press is ignored."),
+        debounce::SETTING,
+        true,
+        Some(Rc::new(|| {
+            debounce::set_enabled(settings::get_bool(debounce::SETTING));
+        })),
+    );
+}
+
 /// OTHER SETTINGS, user interface: Batocera's control rows (I1, Degauss's
 /// X/Y swap, M24, the
 /// right stick volume, GUN MOVE TOLERENCE: how far a light gun moves
@@ -1226,6 +1250,7 @@ pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::Me
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );
+    add_debounce_row(s);
     s.add_switch(
         tr("CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"),
         "",

@@ -787,6 +787,12 @@ msgstr "COL·LECCIONS DE JOCS AUTOMÀTIQUES"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "COL·LECCIONS DE JOCS PERSONALITZADES"
 
+msgid "RIGHT"
+msgstr "DRETA"
+
+msgid "LEFT"
+msgstr "ESQUERRA"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "AJUSTOS DE COMADAMENT"
 
@@ -961,6 +967,15 @@ msgstr "Mou la palanca dreta amunt/avall per apujar o abaixar el volum."
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERÀNCIA DE MOVIMENT DE LA PISTOLA"
 
+msgid "SAVE"
+msgstr "DESA"
+
+msgid "REMOVE"
+msgstr "DESINSTAL·LAR"
+
+msgid "OPEN"
+msgstr "OBRIR"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS (TROFEUS)"
 
@@ -1120,9 +1135,6 @@ msgstr "JOC"
 
 msgid "SAVESTATES"
 msgstr "ESTATS DESATS"
-
-msgid "OPEN"
-msgstr "OBRIR"
 
 msgid "START A NETPLAY GAME"
 msgstr "COMENÇAR UN JOC NETPLAY"
@@ -1511,9 +1523,6 @@ msgstr "CONFIGURACIÓ DE COMANDAMENT A TECLAT"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "SELECCIONA LES ACCIONS A CANVIAR"
-
-msgid "SAVE"
-msgstr "DESA"
 
 msgid "DELETE"
 msgstr "ESBORRA"
@@ -2935,9 +2944,6 @@ msgstr "SELECCIONI LES MOTLLURES A INSTAL·LAR/ELIMINAR"
 msgid "UPDATE"
 msgstr "ACTUALITZAR"
 
-msgid "REMOVE"
-msgstr "DESINSTAL·LAR"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "NO FALTEN ARXIUS DE BIOS"
 
@@ -3524,12 +3530,6 @@ msgstr "BUSCANT XARXES WIFI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Carregant..."
-
-msgid "RIGHT"
-msgstr "DRETA"
-
-msgid "LEFT"
-msgstr "ESQUERRA"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

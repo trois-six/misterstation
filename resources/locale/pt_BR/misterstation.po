@@ -886,6 +886,12 @@ msgstr "COLEÇÕES DE JOGO PERSONALIZADOS"
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "COLEÇÕES DE JOGOS DINÂMICAS"
 
+msgid "RIGHT"
+msgstr "DIREITA"
+
+msgid "LEFT"
+msgstr "ESQUERDA"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "AJUSTES DE CONTROLE"
 
@@ -1094,6 +1100,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERÂNCIA DE MOVIMENTO DA PISTOLA"
 
+msgid "SAVE"
+msgstr "SALVAR"
+
+msgid "REMOVE"
+msgstr "REMOVER"
+
+msgid "OPEN"
+msgstr "ABRIR"
+
 msgid "CORE PREFERENCE"
 msgstr "PREFERÊNCIA DE CORE"
 
@@ -1286,9 +1301,6 @@ msgstr "JOGO"
 
 msgid "SAVESTATES"
 msgstr "ESTADOS DE SALVAMENTO"
-
-msgid "OPEN"
-msgstr "ABRIR"
 
 msgid "START A NETPLAY GAME"
 msgstr "INICIAR JOGO EM REDE"
@@ -1758,9 +1770,6 @@ msgstr "AJUSTE DE CONTROLE PARA TECLADO (PADTOKEY)"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "SELECIONE AÇÕES PARA ALTERAR"
-
-msgid "SAVE"
-msgstr "SALVAR"
 
 msgid "DELETE"
 msgstr "EXCLUIR"
@@ -3375,9 +3384,6 @@ msgstr "SELECIONAR QUAIS MOLDURAS INSTALAR/REMOVER"
 
 msgid "UPDATE"
 msgstr "ATUALIZAR"
-
-msgid "REMOVE"
-msgstr "REMOVER"
 
 msgid "NO MISSING BIOS FILES"
 msgstr "NENHUM ARQUIVO DE BIOS FALTANDO"
@@ -6214,12 +6220,6 @@ msgid ""
 msgstr ""
 "O LINUX NÃO FOI ATUALIZADO; NADA DO QUE ESTÁ INSTALADO FOI ALTERADO.\n"
 "{}"
-
-msgid "RIGHT"
-msgstr "DIREITA"
-
-msgid "LEFT"
-msgstr "ESQUERDA"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

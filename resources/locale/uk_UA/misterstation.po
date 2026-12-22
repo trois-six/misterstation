@@ -622,6 +622,12 @@ msgstr "АВТО-КОЛЕКЦІЇ ІГР"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "КОЛЕКЦІЇ ІГР"
 
+msgid "RIGHT"
+msgstr "ПРАВОРУЧ"
+
+msgid "LEFT"
+msgstr "ЛІВОРУЧ"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "НАЛАШТУВАННЯ КОНТРОЛЕРА"
 
@@ -685,6 +691,12 @@ msgstr "ЯСКРАВІСТЬ КАМЕРИ"
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Невідомо"
+
+msgid "SAVE"
+msgstr "ЗБЕРЕГТИ"
+
+msgid "REMOVE"
+msgstr "ВИДАЛИТИ"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "РЕТРОДОСЯГНЕННЯ"
@@ -1062,9 +1074,6 @@ msgstr "НАЛАШТУВАННЯ ГЕЙМПАДУ ДО КЛАВІАТУРИ"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "ОБРАТИ ДІЇ ДЛЯ ЗМІНИ"
-
-msgid "SAVE"
-msgstr "ЗБЕРЕГТИ"
 
 msgid "DELETE"
 msgstr "ВИДАЛИТИ"
@@ -1837,9 +1846,6 @@ msgstr "ОБРАТИ РАМКУ (ОВЕРЛЕЙ) ДЛЯ ВСТАНОВЛЕННЯ
 msgid "UPDATE"
 msgstr "ОНОВИТИ"
 
-msgid "REMOVE"
-msgstr "ВИДАЛИТИ"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "НЕ ЗАЛИШИЛОСЬ ВІДСУТНІХ ФАЙЛІВ BIOS"
 
@@ -2105,12 +2111,6 @@ msgstr "ПОШУК МЕРЕЖІ WIFI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Завантаження..."
-
-msgid "RIGHT"
-msgstr "ПРАВОРУЧ"
-
-msgid "LEFT"
-msgstr "ЛІВОРУЧ"
 
 msgid "GAME OPTIONS"
 msgstr "ОПЦІЇ ГРИ"

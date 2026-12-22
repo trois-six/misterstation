@@ -783,6 +783,12 @@ msgstr "KOLEKSI GAME OTOMATIS"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "KOLEKSI GAME KOSTUM"
 
+msgid "RIGHT"
+msgstr "KANAN"
+
+msgid "LEFT"
+msgstr "KIRI"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "PENGATURAN CONTROLLER"
 
@@ -958,6 +964,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERANSI GUN MOVE"
 
+msgid "SAVE"
+msgstr "SIMPAN"
+
+msgid "REMOVE"
+msgstr "HAPUS"
+
+msgid "OPEN"
+msgstr "BUKA"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
 
@@ -1117,9 +1132,6 @@ msgstr "GAME"
 
 msgid "SAVESTATES"
 msgstr "SIMPAN STATUS"
-
-msgid "OPEN"
-msgstr "BUKA"
 
 msgid "START A NETPLAY GAME"
 msgstr "MULAI GAME NETPLAY"
@@ -1508,9 +1520,6 @@ msgstr "KONFIGURASI PAD KE KEYBOARD"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "PILIH TINDAKAN YANG AKAN DIUBAH"
-
-msgid "SAVE"
-msgstr "SIMPAN"
 
 msgid "DELETE"
 msgstr "HAPUS"
@@ -2921,9 +2930,6 @@ msgstr "PILIH BEZEL UNTUK DIINSTALL/HAPUS"
 msgid "UPDATE"
 msgstr "PERBARUI"
 
-msgid "REMOVE"
-msgstr "HAPUS"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "TIDAK ADA FILE BIOS YANG HILANG"
 
@@ -3505,12 +3511,6 @@ msgstr "MENCARI JARINGAN WI-FI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Memuat..."
-
-msgid "RIGHT"
-msgstr "KANAN"
-
-msgid "LEFT"
-msgstr "KIRI"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Muat status terbaru di awal game dan simpan status di akhir game."

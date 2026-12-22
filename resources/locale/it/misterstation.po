@@ -882,6 +882,12 @@ msgstr "COLLEZIONI GIOCHI PERSONALIZZATE"
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "COLLEZIONI DINAMICHE GIOCHI"
 
+msgid "RIGHT"
+msgstr "DESTRA"
+
+msgid "LEFT"
+msgstr "SINISTRA"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "IMPOSTAZIONI CONTROLLER"
 
@@ -1088,6 +1094,15 @@ msgstr "Muovi l'analogico destro su/giù per alzare o abbassare il volume."
 msgid "GUN MOVE TOLERENCE"
 msgstr "MUOVI LA TOLLERANZA DELLA PISTOLA"
 
+msgid "SAVE"
+msgstr "SALVA"
+
+msgid "REMOVE"
+msgstr "RIMUOVI"
+
+msgid "OPEN"
+msgstr "APRI"
+
 msgid "CORE PREFERENCE"
 msgstr "PREFERENZA CORE"
 
@@ -1280,9 +1295,6 @@ msgstr "GIOCO"
 
 msgid "SAVESTATES"
 msgstr "SALVATAGGI ISTANTANEI"
-
-msgid "OPEN"
-msgstr "APRI"
 
 msgid "START A NETPLAY GAME"
 msgstr "INIZIA UNA PARTITA NETPLAY"
@@ -1752,9 +1764,6 @@ msgstr "CONFIGURAZIONE PAD2KEY"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "SCEGLI AZIONI DA CAMBIARE"
-
-msgid "SAVE"
-msgstr "SALVA"
 
 msgid "DELETE"
 msgstr "ELIMINA"
@@ -3361,9 +3370,6 @@ msgstr "SELEZIONA CORNICI DA INSTALLARE/RIMUOVERE"
 
 msgid "UPDATE"
 msgstr "AGGIORNA"
-
-msgid "REMOVE"
-msgstr "RIMUOVI"
 
 msgid "NO MISSING BIOS FILES"
 msgstr "NESSUN BIOS MANCANTE"
@@ -6195,12 +6201,6 @@ msgid ""
 msgstr ""
 "LINUX NON È STATO AGGIORNATO; NULLA DI CIÒ CHE È INSTALLATO È STATO MODIFICATO.\n"
 "{}"
-
-msgid "RIGHT"
-msgstr "DESTRA"
-
-msgid "LEFT"
-msgstr "SINISTRA"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

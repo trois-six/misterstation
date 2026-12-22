@@ -788,6 +788,12 @@ msgstr "COLECȚII DE JOCURI AUTOMATE"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "COLECȚII DE JOCURI PERSONALIZATE"
 
+msgid "RIGHT"
+msgstr "DREAPTA"
+
+msgid "LEFT"
+msgstr "STÂNGA"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "SETĂRI CONTROLER"
 
@@ -961,6 +967,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERANȚA LA MIȘCAREA PUȘTII"
 
+msgid "SAVE"
+msgstr "SALVEAZĂ"
+
+msgid "REMOVE"
+msgstr "ELIMINĂ"
+
+msgid "OPEN"
+msgstr "DESCHIDE"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROREALIZĂRI"
 
@@ -1120,9 +1135,6 @@ msgstr "JOC"
 
 msgid "SAVESTATES"
 msgstr "STĂRI SALVATE"
-
-msgid "OPEN"
-msgstr "DESCHIDE"
 
 msgid "START A NETPLAY GAME"
 msgstr "PORNEȘTE UN JOC NETPLAY"
@@ -1511,9 +1523,6 @@ msgstr "CONFIGURARE PADTOKEY"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "ALEGE ACȚIUNILE DE SCHIMBAT"
-
-msgid "SAVE"
-msgstr "SALVEAZĂ"
 
 msgid "DELETE"
 msgstr "ȘTERGE"
@@ -2936,9 +2945,6 @@ msgstr "SELECTEAZĂ RAMELE PENTRU A FI INSTALATE/ELIMINATE"
 msgid "UPDATE"
 msgstr "ACTUALIZEAZĂ"
 
-msgid "REMOVE"
-msgstr "ELIMINĂ"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "NICIUN FIȘIER BIOS LIPSĂ"
 
@@ -3527,12 +3533,6 @@ msgstr "SE CAUTĂ REȚELE WI-FI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Se încarcă..."
-
-msgid "RIGHT"
-msgstr "DREAPTA"
-
-msgid "LEFT"
-msgstr "STÂNGA"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

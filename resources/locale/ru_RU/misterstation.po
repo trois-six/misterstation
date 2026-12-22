@@ -883,6 +883,12 @@ msgstr "КОЛЛЕКЦИИ ИГР"
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "ДИНАМИЧЕСКИЕ КОЛЛЕКЦИИ ИГР"
 
+msgid "RIGHT"
+msgstr "ВПРАВО"
+
+msgid "LEFT"
+msgstr "ВЛЕВО"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "НАСТРОЙКИ КОНТРОЛЛЕРА"
 
@@ -1091,6 +1097,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "ДОПУСТИМОСТЬ ПЕРЕМЕЩЕНИЯ ПИСТОЛЕТА"
 
+msgid "SAVE"
+msgstr "СОХРАНИТЬ"
+
+msgid "REMOVE"
+msgstr "УДАЛИТЬ"
+
+msgid "OPEN"
+msgstr "ОТКРЫТЬ"
+
 msgid "CORE PREFERENCE"
 msgstr "ПРЕДПОЧТЕНИЕ ЯДРА"
 
@@ -1283,9 +1298,6 @@ msgstr "ИГРА"
 
 msgid "SAVESTATES"
 msgstr "БЫСТРЫЕ СОХРАНЕНИЯ"
-
-msgid "OPEN"
-msgstr "ОТКРЫТЬ"
 
 msgid "START A NETPLAY GAME"
 msgstr "НАЧАТЬ NETPLAY ИГРУ"
@@ -1755,9 +1767,6 @@ msgstr "НАСТРОЙКИ PADTOKEY"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "ВЫБЕРИТЕ ДЕЙСТВИЯ ДЛЯ ИЗМЕНЕНИЯ"
-
-msgid "SAVE"
-msgstr "СОХРАНИТЬ"
 
 msgid "DELETE"
 msgstr "УДАЛИТЬ"
@@ -3362,9 +3371,6 @@ msgstr "ВЫБЕРИТЕ РАМКИ (ОВЕРЛЕИ) ДЛЯ УСТАНОВКИ/�
 
 msgid "UPDATE"
 msgstr "ОБНОВИТЬ"
-
-msgid "REMOVE"
-msgstr "УДАЛИТЬ"
 
 msgid "NO MISSING BIOS FILES"
 msgstr "НЕТ ОТСУТСТВУЮЩИХ БИОСОВ"
@@ -6196,12 +6202,6 @@ msgid ""
 msgstr ""
 "LINUX НЕ ОБНОВЛЁН; УСТАНОВЛЕННАЯ СИСТЕМА НЕ ИЗМЕНЕНА.\n"
 "{}"
-
-msgid "RIGHT"
-msgstr "ВПРАВО"
-
-msgid "LEFT"
-msgstr "ВЛЕВО"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

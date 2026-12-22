@@ -32,6 +32,7 @@ use sdl2::sys;
 use sdl2::video::{Window, WindowBuildError};
 use sdl2::{EventPump, JoystickSubsystem, Sdl, VideoSubsystem};
 
+use super::debounce::RepeatFilter;
 use super::{Event, EventSource, JoystickId, JoystickInfo, Platform, RendererKind, VideoConfig};
 use crate::core::image_io;
 use crate::core::renderer::software::{SoftwareBackend, Surface};
@@ -204,6 +205,50 @@ pub fn map_event(event: SdlEvent) -> Option<Event> {
             Event::MouseWheel { y }
         }
         _ => Event::Other,
+    })
+}
+
+/// The control of a key, button or hat event for the duplicate press
+/// filter (`debounce`): its id, its value (0: released) and SDL's time in
+/// milliseconds. `None` for anything else, a key's automatic repeat
+/// included (ES ignores them).
+fn press_of(event: &SdlEvent) -> Option<(u64, i32, u32)> {
+    let control = |kind: u64, which: u32, index: u64| kind << 62 | u64::from(which) << 8 | index;
+    #[allow(clippy::cast_sign_loss)] // (a key's bits)
+    let key = |k: sdl2::keyboard::Keycode| u64::from(k.into_i32() as u32);
+    Some(match event {
+        SdlEvent::KeyDown {
+            keycode: Some(k),
+            repeat: false,
+            timestamp,
+            ..
+        } => (key(*k), 1, *timestamp),
+        SdlEvent::KeyUp {
+            keycode: Some(k),
+            timestamp,
+            ..
+        } => (key(*k), 0, *timestamp),
+        SdlEvent::JoyButtonDown {
+            which,
+            button_idx,
+            timestamp,
+        } => (control(1, *which, u64::from(*button_idx)), 1, *timestamp),
+        SdlEvent::JoyButtonUp {
+            which,
+            button_idx,
+            timestamp,
+        } => (control(1, *which, u64::from(*button_idx)), 0, *timestamp),
+        SdlEvent::JoyHatMotion {
+            which,
+            hat_idx,
+            state,
+            timestamp,
+        } => (
+            control(2, *which, u64::from(*hat_idx)),
+            i32::from(state.to_raw()),
+            *timestamp,
+        ),
+        _ => return None,
     })
 }
 
@@ -606,6 +651,8 @@ pub struct SdlEvents {
     pump: Option<EventPump>,
     video: Option<VideoSubsystem>,
     sdl: Option<Sdl>,
+    /// Degauss: duplicate presses dropped (`debounce`).
+    repeats: RepeatFilter,
 }
 
 impl SdlEvents {
@@ -636,6 +683,7 @@ impl SdlEvents {
             pump: Some(pump),
             video: Some(video),
             sdl: Some(sdl),
+            repeats: RepeatFilter::default(),
         })
     }
 
@@ -645,6 +693,12 @@ impl SdlEvents {
         let event = first?;
         if needs_repaint(&event) {
             renderer::invalidate();
+        }
+        // Degauss: a duplicate press (an event ES ignores)
+        if let Some((id, value, timestamp)) = press_of(&event)
+            && !self.repeats.keeps(id, value, u64::from(timestamp) * 1000)
+        {
+            return Some(Event::Other);
         }
         map_event(event)
     }

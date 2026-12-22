@@ -783,6 +783,12 @@ msgstr "AUTOMATISCHE SPELCOLLECTIES"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "AANGEPASTE SPELCOLLECTIES"
 
+msgid "RIGHT"
+msgstr "RECHTS"
+
+msgid "LEFT"
+msgstr "LINKS"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "INSTELLINGEN CONTROLLER"
 
@@ -958,6 +964,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "GUN BEWEGING TOLERANTIE"
 
+msgid "SAVE"
+msgstr "OPSLAAN"
+
+msgid "REMOVE"
+msgstr "VERWIJDER"
+
+msgid "OPEN"
+msgstr "OPEN"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROPRESTATIES"
 
@@ -1117,9 +1132,6 @@ msgstr "SPEL"
 
 msgid "SAVESTATES"
 msgstr "SAVESTATES"
-
-msgid "OPEN"
-msgstr "OPEN"
 
 msgid "START A NETPLAY GAME"
 msgstr "START EEN NETPLAY SPEL"
@@ -1506,9 +1518,6 @@ msgstr "PAD-TO-KEY CONFIGURATIE"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "SELECTEER ACTIES OM TE VERANDEREN"
-
-msgid "SAVE"
-msgstr "OPSLAAN"
 
 msgid "DELETE"
 msgstr "VERWIJDEREN"
@@ -2923,9 +2932,6 @@ msgstr "SELECTEER SCHERMRANDEN OM TE INSTALLEREN/VERWIJDEREN"
 msgid "UPDATE"
 msgstr "UPDATE"
 
-msgid "REMOVE"
-msgstr "VERWIJDER"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "GEEN ONTBREKENDE BIOS BESTANDEN"
 
@@ -3511,12 +3517,6 @@ msgstr "WI-FI NETWERKEN ZOEKEN..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Laden..."
-
-msgid "RIGHT"
-msgstr "RECHTS"
-
-msgid "LEFT"
-msgstr "LINKS"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

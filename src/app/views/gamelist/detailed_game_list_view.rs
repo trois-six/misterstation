@@ -20,7 +20,7 @@ use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
 use crate::app::views::view_controller;
 use crate::core::animations::LambdaAnimation;
 use crate::core::components::date_time_component::DateTimeComponent;
-use crate::core::components::i_list::IListComponent;
+use crate::core::components::i_list::{IList, IListComponent};
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::scrollable_container::ScrollableContainer;
 use crate::core::components::text_component::{AutoScroll, MultiLine, TextComponent};
@@ -35,6 +35,7 @@ use crate::core::renderer;
 use crate::core::resources::font::{
     Alignment, DEFAULT_LINE_SPACING, FONT_PATH_REGULAR, Font, font_size_medium, font_size_small,
 };
+use crate::core::resources::texture_resource::TextureResource;
 use crate::core::theme_data::{ThemeData, theme_flags};
 use crate::core::video::{self, VideoUse};
 use crate::core::{settings, window};
@@ -520,6 +521,46 @@ pub(crate) fn info_panel_game(
     }
 }
 
+/// `IGameListView::cursor_place` of a view's list.
+pub(crate) fn list_place<D>(list: &IList<D, FileDataRef>) -> Option<(usize, usize)> {
+    let index = usize::try_from(list.cursor).ok()?;
+    let count = list.entries.len();
+    (index < count && list.scroll_velocity == 0).then_some((index, count))
+}
+
+/// `IGameListView::prefetch_artwork` of an info panel: what its
+/// `updateInfoPanel` would show for `file`, for the images it draws.
+pub(crate) fn panel_artwork(
+    file: &FileDataRef,
+    theme: &ThemeData,
+    image: &Rc<RefCell<ImageComponent>>,
+    thumbnail: Option<&Rc<RefCell<ImageComponent>>>,
+    marquee: &Rc<RefCell<ImageComponent>>,
+    video: Option<&Rc<RefCell<VideoComponent>>>,
+) -> Vec<Rc<TextureResource>> {
+    let mut textures = Vec::new();
+    if let Some(video) = video {
+        let video = video.borrow();
+        if video.is_visible() && video.show_snapshots() {
+            let source = video.video().config().snapshot_source;
+            let snapshot = batocera_details::view_video_snapshot(theme, source, file);
+            textures.extend(video.video().static_image.prefetch(&snapshot));
+        }
+    }
+    let image = image.borrow();
+    if image.is_visible() {
+        textures.extend(image.prefetch(&file.get_shown_image_path()));
+    }
+    if let Some(thumbnail) = thumbnail.map(|t| t.borrow()).filter(|t| t.is_visible()) {
+        textures.extend(thumbnail.prefetch(&file.get_shown_thumbnail_path()));
+    }
+    let marquee = marquee.borrow();
+    if marquee.is_visible() && !theme.is_batocera() {
+        textures.extend(marquee.prefetch(&file.get_marquee_path()));
+    }
+    textures
+}
+
 /// Whether the info panel waits for the list to stop: the list scrolls
 /// fast, and Batocera's `ScrollLoadMedias` (M8, off by default: ES) does
 /// not ask for the media during fast scrolls.
@@ -567,6 +608,11 @@ pub fn show_folder_preview(
     md.description.borrow_mut().set_text(&desc);
     md.desc_container.borrow_mut().reset();
 
+    // Degauss: the panel shows the folder's single artwork, no grid
+    if file.folder_artwork_game().is_some() {
+        return;
+    }
+
     let (first, thumbs) = batocera_details::folder_thumbnails(file);
     let Some(first) = first else {
         return;
@@ -613,7 +659,7 @@ pub fn show_folder_preview(
 
     // (an image a theme hides, or doesn't define in Batocera's own views,
     // is not one: Batocera makes none)
-    if file.get_image_path().is_empty() && hosts.image.borrow().is_visible() {
+    if file.get_shown_image_path().is_empty() && hosts.image.borrow().is_visible() {
         let mut image = hosts.image.borrow_mut();
         if video.is_none() {
             image.set_image("", false);
@@ -843,10 +889,10 @@ impl DetailedGameListView {
                 }
                 self.thumbnail
                     .borrow_mut()
-                    .set_image_async(&file.get_thumbnail_path(), false);
+                    .set_image_async(&file.get_shown_thumbnail_path(), false);
                 self.image
                     .borrow_mut()
-                    .set_image_async(&file.get_image_path(), false);
+                    .set_image_async(&file.get_shown_image_path(), false);
                 // Batocera: no marquee of ES's (see `apply_theme`)
                 if !self.basic.simple.theme.is_batocera() {
                     self.marquee
@@ -1076,6 +1122,23 @@ impl IGameListView for DetailedGameListView {
     }
     fn open_folder(&self) -> Option<FileDataRef> {
         self.simple().cursor_stack.last().cloned()
+    }
+    fn cursor_place(&self) -> Option<(usize, usize)> {
+        list_place(self.basic.list.borrow().ilist())
+    }
+    fn prefetch_artwork(&self, index: usize) -> Vec<Rc<TextureResource>> {
+        let list = self.basic.list.borrow();
+        let Some(entry) = list.ilist().entries.get(index) else {
+            return Vec::new();
+        };
+        panel_artwork(
+            &entry.object,
+            &self.basic.simple.theme,
+            &self.image,
+            Some(&self.thumbnail),
+            &self.marquee,
+            self.video.as_ref(),
+        )
     }
     fn set_theme_name(&mut self, name: &str) {
         self.basic.simple.custom_theme_name =

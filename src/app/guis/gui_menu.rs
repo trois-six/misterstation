@@ -1381,6 +1381,7 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );
+    add_prefetch_row(s);
     s.add_switch(
         tr("PRELOAD UI ELEMENTS ON BOOT"),
         tr("Reduces lag when entering gamelists from the system menu, increases boot time"),
@@ -1402,6 +1403,18 @@ fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             ext::update_systems_list();
         }
     });
+}
+
+/// Degauss's image preparation (`artwork_prefetch`), off by default (both
+/// forms of the menu).
+pub(crate) fn add_prefetch_row(s: &mut GuiSettings) {
+    s.add_switch(
+        tr("PREPARE NEARBY ARTWORK"),
+        tr("Reads the artwork of the next games while the list is at rest."),
+        crate::app::views::artwork_prefetch::SETTING,
+        true,
+        None,
+    );
 }
 
 /// Degauss's HOLD SHORTCUTS (UI SETTINGS, both forms of the menu): the
@@ -1623,6 +1636,7 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             false,
             false,
         );
+        add_startup_game_prompt_row(s);
     }
 
     menu_stubs::web_api_rows(s, flags);
@@ -2048,6 +2062,18 @@ fn delete_directory_files(path: &str) {
             warn!("Cannot remove {}: {e}", p.display());
         }
     }
+}
+
+/// ASK BEFORE THE STARTUP GAME (Degauss, off by default: see
+/// `gui_startup_game`), shown under the startup game when there is one.
+pub(crate) fn add_startup_game_prompt_row(s: &mut GuiSettings) {
+    s.add_switch(
+        tr("ASK BEFORE THE STARTUP GAME"),
+        tr("Shows the interface first, with three seconds to cancel the game."),
+        crate::app::guis::gui_startup_game::SETTING,
+        true,
+        None,
+    );
 }
 
 /// LAUNCH THIS GAME AT STARTUP (Batocera's game configuration menu, E10):

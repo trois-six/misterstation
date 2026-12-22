@@ -733,6 +733,12 @@ msgstr "BỘ SƯU TẬP TRÒ CHƠI TỰ ĐỘNG"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "BỘ SƯU TẬP TRÒ CHƠI TÙY CHỈNH"
 
+msgid "RIGHT"
+msgstr "PHẢI"
+
+msgid "LEFT"
+msgstr "TRÁI"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "CÀI ĐẶT BỘ ĐIỀU KHIỂN"
 
@@ -880,6 +886,15 @@ msgstr "CHỈ TAY CẦM 1 CÓ THỂ ĐIỀU KHIỂN MISTERSTATION"
 
 msgid "GUN MOVE TOLERENCE"
 msgstr "GUN MOVE TOLERENCE"
+
+msgid "SAVE"
+msgstr "LƯU"
+
+msgid "REMOVE"
+msgstr "XOÁ"
+
+msgid "OPEN"
+msgstr "MỞ"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
@@ -1040,9 +1055,6 @@ msgstr "TRÒ CHƠI"
 
 msgid "SAVESTATES"
 msgstr "ĐIỂM LƯU"
-
-msgid "OPEN"
-msgstr "MỞ"
 
 msgid "START A NETPLAY GAME"
 msgstr "BẮT ĐẦU TRÒ CHƠI NETPLAY"
@@ -1389,9 +1401,6 @@ msgstr "CHUYỂN ĐỔI PAD SANG BÀN PHÍM"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "CHỌN HÀNH ĐỘNG ĐỂ THAY ĐỔI"
-
-msgid "SAVE"
-msgstr "LƯU"
 
 msgid "DELETE"
 msgstr "XOÁ"
@@ -2555,9 +2564,6 @@ msgstr "CÀI/XÓA BEZELS"
 msgid "UPDATE"
 msgstr "CẬP NHẬT"
 
-msgid "REMOVE"
-msgstr "XOÁ"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "KHÔNG THIẾU TỆP TIN BIOS"
 
@@ -3078,12 +3084,6 @@ msgstr "TÌM KIẾM MẠNG WI-FI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Đang nạp dữ liệu..."
-
-msgid "RIGHT"
-msgstr "PHẢI"
-
-msgid "LEFT"
-msgstr "TRÁI"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

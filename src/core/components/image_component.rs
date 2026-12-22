@@ -1098,6 +1098,30 @@ impl ImageComponent {
         }
     }
 
+    /// Not in ES (`artwork_prefetch`): the texture
+    /// [`Self::set_image_async`] would show for `path`, made without
+    /// reading its file; `None` for what this image would not take from a
+    /// shared texture (an animation, an SVG, a built-in file).
+    #[must_use]
+    pub fn prefetch(&self, path: &str) -> Option<Rc<TextureResource>> {
+        if path.is_empty()
+            || path.starts_with(":/")
+            || path.rsplit('.').next() == Some("svg")
+            || is_playlist_path(path)
+            || !self.dynamic
+            || self.force_load
+        {
+            return None;
+        }
+        let bound = self.draw_bound(false, None);
+        Some(TextureResource::get_on_draw(
+            path,
+            false,
+            bound,
+            self.share(),
+        ))
+    }
+
     /// `setResize`: resize the image to fit this size. If one axis is zero,
     /// scale that axis to maintain aspect ratio. If both are non-zero,
     /// potentially break the aspect ratio. If both are zero, no resizing.

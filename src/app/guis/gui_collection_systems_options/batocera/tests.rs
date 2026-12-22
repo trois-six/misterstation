@@ -7,10 +7,11 @@ use super::*;
 
 /// The rows of the menu with the default data (group headers are hidden
 /// with ES's menu theme).
-const ROWS: [&str; 13] = [
+const ROWS: [&str; 14] = [
     "SYSTEMS DISPLAYED",
     "AUTOMATIC GAME COLLECTIONS",
     "CUSTOM GAME COLLECTIONS",
+    "PERSONAL HOME",
     "CREATE NEW EDITABLE COLLECTION",
     "CREATE NEW DYNAMIC COLLECTION",
     "SORT SYSTEMS",
@@ -150,12 +151,13 @@ fn one_list_per_kind_of_collection() {
     let gui = new(d, startup());
     let menu = gui.menu().clone();
     assert_eq!(
-        labels(&menu)[..5],
+        labels(&menu)[..6],
         [
             "SYSTEMS DISPLAYED",
             "AUTOMATIC GAME COLLECTIONS",
             "CUSTOM GAME COLLECTIONS",
             "GROUPED SYSTEMS",
+            "PERSONAL HOME",
             "CREATE NEW EDITABLE COLLECTION",
         ]
     );

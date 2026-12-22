@@ -160,12 +160,12 @@ fn message(subject: Subject, left_ms: i32) -> String {
 
 /// The whole seconds shown with `left_ms` left (rounded up: 15 at once,
 /// 1 in the last second).
-fn seconds_left(left_ms: i32) -> i32 {
+pub(crate) fn seconds_left(left_ms: i32) -> i32 {
     (left_ms.max(0) + 999) / 1000
 }
 
 /// The milliseconds before the seconds shown with `left_ms` left change.
-fn until_next_second(left_ms: i32) -> i32 {
+pub(crate) fn until_next_second(left_ms: i32) -> i32 {
     (left_ms.max(1) - 1) % 1000 + 1
 }
 

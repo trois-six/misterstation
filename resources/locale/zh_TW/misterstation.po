@@ -727,6 +727,12 @@ msgstr "自動化遊戲合輯"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "自定義遊戲合輯"
 
+msgid "RIGHT"
+msgstr "右"
+
+msgid "LEFT"
+msgstr "左"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "控制器設定"
 
@@ -879,6 +885,15 @@ msgstr "僅透過第一支遊戲搖桿操作 MISTERSTATION"
 
 msgid "GUN MOVE TOLERENCE"
 msgstr "光槍移動容忍度"
+
+msgid "SAVE"
+msgstr "儲存"
+
+msgid "REMOVE"
+msgstr "刪除"
+
+msgid "OPEN"
+msgstr "開啟"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS 成就"
@@ -1039,9 +1054,6 @@ msgstr "遊戲"
 
 msgid "SAVESTATES"
 msgstr "即時存檔"
-
-msgid "OPEN"
-msgstr "開啟"
 
 msgid "START A NETPLAY GAME"
 msgstr "開始一場連線遊戲"
@@ -1388,9 +1400,6 @@ msgstr "手把轉鍵盤設定"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "選擇一個動作來修改"
-
-msgid "SAVE"
-msgstr "儲存"
 
 msgid "DELETE"
 msgstr "刪除"
@@ -2572,9 +2581,6 @@ msgstr "選擇要安裝或移除的框體"
 msgid "UPDATE"
 msgstr "更新"
 
-msgid "REMOVE"
-msgstr "刪除"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "沒有缺少的 BIOS 檔案"
 
@@ -3089,12 +3095,6 @@ msgstr "搜尋 WI-FI 網路..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "載入中..."
-
-msgid "RIGHT"
-msgstr "右"
-
-msgid "LEFT"
-msgstr "左"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "在遊戲啟動時載入最近的即時存檔，並在離開遊戲時儲存即時存檔。"

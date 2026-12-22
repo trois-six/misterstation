@@ -11,7 +11,8 @@ use super::basic_game_list_view::{BasicGameListView, BasicGameListViewImpl};
 use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
     FolderPreviewHosts, MetaDataPanel, apply_media_themes, fade_components,
-    hide_es_marquee_with_batocera_themes, info_panel_game, register_fade, show_folder_preview,
+    hide_es_marquee_with_batocera_themes, info_panel_game, list_place, panel_artwork,
+    register_fade, show_folder_preview,
 };
 use super::i_game_list_view::{self, ComponentAnimations, IGameListView, add_child};
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
@@ -27,6 +28,7 @@ use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::math::{Transform, Vec3};
 use crate::core::renderer;
+use crate::core::resources::texture_resource::TextureResource;
 use crate::core::theme_data::{ThemeData, theme_flags};
 use crate::core::video::{self, VideoUse};
 use crate::core::window;
@@ -241,7 +243,7 @@ impl VideoGameListView {
                 }
                 self.thumbnail
                     .borrow_mut()
-                    .set_image_async(&file.get_thumbnail_path(), false);
+                    .set_image_async(&file.get_shown_thumbnail_path(), false);
                 // Batocera: no marquee of ES's (see `apply_theme`)
                 if !self.basic.simple.theme.is_batocera() {
                     self.marquee
@@ -250,7 +252,7 @@ impl VideoGameListView {
                 }
                 self.image
                     .borrow_mut()
-                    .set_image_async(&file.get_image_path(), false);
+                    .set_image_async(&file.get_shown_image_path(), false);
 
                 self.md.set_values(&file);
 
@@ -399,6 +401,23 @@ impl IGameListView for VideoGameListView {
     }
     fn open_folder(&self) -> Option<FileDataRef> {
         self.simple().cursor_stack.last().cloned()
+    }
+    fn cursor_place(&self) -> Option<(usize, usize)> {
+        list_place(self.basic.list.borrow().ilist())
+    }
+    fn prefetch_artwork(&self, index: usize) -> Vec<Rc<TextureResource>> {
+        let list = self.basic.list.borrow();
+        let Some(entry) = list.ilist().entries.get(index) else {
+            return Vec::new();
+        };
+        panel_artwork(
+            &entry.object,
+            &self.basic.simple.theme,
+            &self.image,
+            Some(&self.thumbnail),
+            &self.marquee,
+            Some(&self.video),
+        )
     }
     fn set_theme_name(&mut self, name: &str) {
         self.basic.simple.custom_theme_name =

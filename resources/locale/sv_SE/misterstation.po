@@ -786,6 +786,12 @@ msgstr "AUTOMATISKA SPELINSAMLINGAR"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "ANPASSADE SPELSAMLINGAR"
 
+msgid "RIGHT"
+msgstr "RÄTT"
+
+msgid "LEFT"
+msgstr "VÄNSTER"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "INSTÄLLNINGAR FÖR STYRENHET"
 
@@ -959,6 +965,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "PISTOL FLYTTA TOLERENCE"
 
+msgid "SAVE"
+msgstr "SÄKERHET"
+
+msgid "REMOVE"
+msgstr "AVLÄGSNA"
+
+msgid "OPEN"
+msgstr "ÖPPNA"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
 
@@ -1118,9 +1133,6 @@ msgstr "SPEL"
 
 msgid "SAVESTATES"
 msgstr "SPARADE TILLSTÅND"
-
-msgid "OPEN"
-msgstr "ÖPPNA"
 
 msgid "START A NETPLAY GAME"
 msgstr "STARTA ETT NETPLAY-SPEL"
@@ -1507,9 +1519,6 @@ msgstr "KONFIGURATION AV handkontrollDA TILL TANGENTBORD"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "VÄLJA ÅTGÄRDER FÖR ATT ÄNDRA"
-
-msgid "SAVE"
-msgstr "SÄKERHET"
 
 msgid "DELETE"
 msgstr "RADERA"
@@ -2932,9 +2941,6 @@ msgstr "VÄLJ RAMAR ATT INSTALLERA/TA BORT"
 msgid "UPDATE"
 msgstr "UPPDATERA"
 
-msgid "REMOVE"
-msgstr "AVLÄGSNA"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "INGA SAKNADE BIOS-FILER"
 
@@ -3520,12 +3526,6 @@ msgstr "SÖKNING AV WI-FI-NÄTVERK..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Laddar..."
-
-msgid "RIGHT"
-msgstr "RÄTT"
-
-msgid "LEFT"
-msgstr "VÄNSTER"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

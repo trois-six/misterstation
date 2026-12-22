@@ -292,7 +292,7 @@ impl BatoceraDetails {
         if let Some(thumbnail) = &self.thumbnail {
             // a folder without one: its first game having an image
             // (`updateFolderViewer`)
-            let mut path = file.get_thumbnail_path();
+            let mut path = file.get_shown_thumbnail_path();
             if path.is_empty()
                 && file.get_type() == FileType::Folder
                 && let (Some(first), _) = folder_thumbnails(file)
@@ -602,15 +602,15 @@ pub fn video_snapshot_path(file: &FileDataRef, source: SnapshotSource) -> String
         return path;
     }
     if matches!(source, S::Thumbnail | S::Boxart) {
-        let thumbnail = file.get_thumbnail_path();
+        let thumbnail = file.get_shown_thumbnail_path();
         if !thumbnail.is_empty() {
             return thumbnail;
         }
     }
     // `imagePath`: the image, the thumbnail without one
-    let image = file.get_image_path();
+    let image = file.get_shown_image_path();
     if image.is_empty() {
-        file.get_thumbnail_path()
+        file.get_shown_thumbnail_path()
     } else {
         image
     }
@@ -757,7 +757,7 @@ pub fn view_video_snapshot(
     if theme.is_batocera() || crate::core::installation::is_batocera() {
         video_snapshot_path(file, source)
     } else {
-        file.get_thumbnail_path()
+        file.get_shown_thumbnail_path()
     }
 }
 

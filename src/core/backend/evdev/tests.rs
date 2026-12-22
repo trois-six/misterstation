@@ -847,6 +847,7 @@ fn a_device_can_be_a_keyboard_and_a_mouse() {
         fd: std::fs::File::open("/dev/null").unwrap().into(),
         keyboard: is_keyboard(&caps),
         pointer: pointer::Pointer::from_caps(&caps),
+        repeats: RepeatFilter::default(),
     });
     let ev = |kind, code, value| InputEvent {
         kind,
@@ -916,4 +917,45 @@ fn pointers_are_not_read_without_a_window() {
     // a keyboard stays one without a window
     let (keyboard, ptr) = src.reads_as(&DeviceCaps::default().with_key(30), node);
     assert!(keyboard && ptr.is_none());
+}
+
+/// Degauss's duplicate presses: buttons, keys and hats filtered by the
+/// kernel's time, axes never; everything passes while off.
+#[test]
+fn duplicate_presses_are_filtered_by_the_kernel_time() {
+    let mut f = RepeatFilter::default();
+    let ev = |kind, code: usize, value, ms: u32| InputEvent {
+        sec: (10 + ms / 1000).into(),
+        usec: (ms % 1000 * 1000).into(),
+        kind,
+        code: u16::try_from(code).unwrap(),
+        value,
+    };
+    let pair = |f: &mut RepeatFilter, kind, code, value, ms| {
+        (
+            keeps_press(f, &ev(kind, code, value, ms)),
+            keeps_press(f, &ev(kind, code, 0, ms + 8)),
+        )
+    };
+    assert_eq!(pair(&mut f, EV_KEY, 0x130, 1, 0), (true, true));
+    assert_eq!(pair(&mut f, EV_KEY, 0x130, 1, 20), (true, true));
+
+    crate::core::backend::debounce::set_enabled(true);
+    // (across a second's end)
+    assert_eq!(pair(&mut f, EV_KEY, 0x130, 1, 980), (true, true));
+    assert_eq!(pair(&mut f, EV_KEY, 0x130, 1, 1000), (false, false));
+    assert_eq!(pair(&mut f, EV_KEY, 0x130, 1, 1100), (true, true));
+    assert_eq!(pair(&mut f, EV_ABS, ABS_HAT0X, -1, 1100), (true, true));
+    assert_eq!(pair(&mut f, EV_ABS, ABS_HAT0X, -1, 1120), (false, false));
+    // an analog axis
+    assert_eq!(pair(&mut f, EV_ABS, 0, 100, 1120), (true, true));
+    assert_eq!(pair(&mut f, EV_ABS, 0, 100, 1130), (true, true));
+    // a keyboard's repeats of a dropped press
+    assert!(keeps_press(&mut f, &ev(EV_KEY, 30, 1, 2000)));
+    assert!(keeps_press(&mut f, &ev(EV_KEY, 30, 2, 2010)));
+    assert!(keeps_press(&mut f, &ev(EV_KEY, 30, 0, 2011)));
+    assert!(!keeps_press(&mut f, &ev(EV_KEY, 30, 1, 2020)));
+    assert!(!keeps_press(&mut f, &ev(EV_KEY, 30, 2, 2300)));
+    assert!(!keeps_press(&mut f, &ev(EV_KEY, 30, 0, 2400)));
+    crate::core::backend::debounce::set_enabled(false);
 }

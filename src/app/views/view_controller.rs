@@ -61,6 +61,7 @@ use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
 use crate::app::gamelist::UpdateGamelists;
 use crate::app::guis::gui_menu::GuiMenu;
 use crate::app::system_data::{self, SystemData, SystemDataRef};
+use crate::app::views::artwork_prefetch::{self, ArtworkPrefetch};
 use crate::app::views::gamelist::basic_game_list_view::BasicGameListView;
 use crate::app::views::gamelist::carousel_game_list_view::CarouselGameListView;
 use crate::app::views::gamelist::detailed_game_list_view::DetailedGameListView;
@@ -69,7 +70,7 @@ use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
 use crate::app::views::gamelist::video_game_list_view::VideoGameListView;
 use crate::app::views::system_view::SystemView;
 use crate::app::views::ui_mode_controller;
-use crate::app::{collection_system_manager, mister, volume_control};
+use crate::app::{collection_system_manager, mister, personal_home, volume_control};
 use crate::core::animations::{Animation, AnimationController, FinishedCallback, LambdaAnimation};
 use crate::core::audio_manager;
 use crate::core::backend::keycodes::{SDLK_F3, SDLK_F5, SDLK_F9, SDLK_LALT, SDLK_RETURN};
@@ -235,6 +236,8 @@ pub struct ViewController {
     /// held back while it may become a one-second hold
     /// ([`hold_shortcuts`]).
     hold: Cell<Option<PendingHold>>,
+    /// Degauss's nearby artwork, only while its option is on.
+    prefetch: RefCell<Option<ArtworkPrefetch>>,
     /// MiSTer's menu core (not in ES): the `slide` transition playing, from
     /// the camera's place to its target (the views' places): the views
     /// are a camera group (`views_page`).
@@ -790,6 +793,7 @@ impl ViewController {
             lock_input: Cell::new(false),
             alt_pressed: Cell::new(false),
             hold: Cell::new(None),
+            prefetch: RefCell::new(None),
             slide: Cell::new(None),
             state: RefCell::new(State {
                 viewing: ViewMode::Nothing,
@@ -971,6 +975,7 @@ impl ViewController {
     pub fn go_to_system_view(&self, system: &SystemDataRef) {
         // Degauss: the system view takes the global screen rotation
         super::folder_rotation::apply_for(None);
+        personal_home::forget_origin();
         // Batocera (N8): a system shown inside its group is selected through
         // its group, a collection shown inside the collections bundle
         // through the bundle
@@ -1983,11 +1988,34 @@ impl ViewController {
         if let Some(current) = self.current() {
             current.borrow_mut().update(delta_time);
         }
+        self.advance_prefetch(delta_time);
 
         // updateSelf
         for i in 0..MAX_ANIMATIONS {
             self.animations.advance(i, delta_time);
         }
+    }
+
+    /// Degauss's nearby artwork (`artwork_prefetch`, off by default) for
+    /// the game list shown at rest.
+    fn advance_prefetch(&self, delta_time: i32) {
+        let on = settings::get_bool(artwork_prefetch::SETTING);
+        let mut prefetch = self.prefetch.borrow_mut();
+        if !on {
+            *prefetch = None;
+            return;
+        }
+        let system = {
+            let state = self.state.borrow();
+            (state.viewing == ViewMode::GameList && !self.animations.is_playing(0))
+                .then(|| state.system.clone())
+                .flatten()
+        };
+        let view = system.and_then(|s| self.find_game_list_view(&s));
+        let view = view.as_ref().map(|v| v.borrow());
+        prefetch
+            .get_or_insert_default()
+            .advance(view.as_deref(), delta_time);
     }
 
     /// `render(parentTrans)`.

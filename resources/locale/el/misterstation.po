@@ -648,6 +648,12 @@ msgstr "ΑΥΤΟΜΑΤΕΣ ΣΥΛΛΟΓΕΣ ΠΑΙΧΝΙΔΙΩΝ"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "ΠΡΟΣΩΠΙΚΕΣ ΣΥΛΛΟΓΕΣ ΠΑΙΧΝΙΔΙΩΝ"
 
+msgid "RIGHT"
+msgstr "ΔΕΞΙΑ"
+
+msgid "LEFT"
+msgstr "ΑΡΙΣΤΕΡΑ"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΧΕΙΡΙΣΤΗΡΙΩΝ"
 
@@ -740,6 +746,15 @@ msgstr "ΕΝΑΛΛΑΓΗ ΚΟΥΜΠΙΩΝ ΑΠΟΔΟΧΗΣ ΚΑΙ ΑΚΥΡΩΣΗ
 #. Batocera 43.1: CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "ΕΛΕΓΧΟΣ MISTERSTATION ΜΟΝΟ ΜΕ ΤΟ ΠΡΩΤΟ ΧΕΙΡΙΣΤΗΡΙΟ"
+
+msgid "SAVE"
+msgstr "ΑΠΟΘΗΚΕΥΣΗ"
+
+msgid "REMOVE"
+msgstr "ΑΦΑΙΡΕΣΗ"
+
+msgid "OPEN"
+msgstr "ΑΝΟΙΓΜΑ"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
@@ -882,9 +897,6 @@ msgstr "ΠΑΙΧΝΙΔΙ"
 
 msgid "SAVESTATES"
 msgstr "ΑΠΟΘΗΚΕΥΣΗ ΚΑΤΑΣΤΑΣΗΣ"
-
-msgid "OPEN"
-msgstr "ΑΝΟΙΓΜΑ"
 
 msgid "DELETE ITEM"
 msgstr "ΔΙΑΓΡΑΦΗ ΑΝΤΙΚΕΙΜΕΝΟΥ"
@@ -1225,9 +1237,6 @@ msgstr "PAD ΣΤΗ ΔΙΑΜΟΡΦΩΣΗ ΠΛΗΚΤΡΟΛΟΓΙΟΥ"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "ΕΠΙΛΕΞΤΕ ΔΡΑΣΕΙΣ ΠΡΟΣ ΑΛΛΑΓΗ"
-
-msgid "SAVE"
-msgstr "ΑΠΟΘΗΚΕΥΣΗ"
 
 msgid "DELETE"
 msgstr "ΔΙΑΓΡΑΦΗ"
@@ -2205,9 +2214,6 @@ msgstr "ΕΠΙΛΕΞΤΕ BEZELS ΓΙΑ ΕΓΚΑΤΑΣΤΑΣΗ/ΑΠΕΓΚΑΤΑΣ
 msgid "UPDATE"
 msgstr "ΕΝΗΜΕΡΩΣΗ"
 
-msgid "REMOVE"
-msgstr "ΑΦΑΙΡΕΣΗ"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "ΔΕΝ ΛΕΙΠΟΥΝ ΑΡΧΕΙΑ BIOS"
 
@@ -2582,12 +2588,6 @@ msgstr "ΑΝΑΖΗΤΗΣΗ ΑΣΥΡΜΑΤΩΝ ΔΙΚΤΥΩΝ..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Φορτωση..."
-
-msgid "RIGHT"
-msgstr "ΔΕΞΙΑ"
-
-msgid "LEFT"
-msgstr "ΑΡΙΣΤΕΡΑ"
 
 msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
 msgstr "ΘΕΛΕΤΕ ΝΑ ΓΥΡΙΣΕΤΕ ΤΗΝ ΟΘΟΝΗ ?"

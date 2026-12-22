@@ -40,6 +40,7 @@ use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
 use crate::core::math::{self, Transform, Vec2i};
 use crate::core::renderer;
+use crate::core::resources::texture_resource::TextureResource;
 use crate::core::theme_data::ThemeData;
 use crate::core::{input_manager, settings};
 
@@ -71,6 +72,16 @@ pub trait IGameListView: GuiComponent {
     /// `None` at the system's top.
     fn open_folder(&self) -> Option<FileDataRef> {
         None
+    }
+    /// Not in ES (`artwork_prefetch`): the selected entry's index and the
+    /// number of entries; `None` for a view without artwork.
+    fn cursor_place(&self) -> Option<(usize, usize)> {
+        None
+    }
+    /// Not in ES (`artwork_prefetch`): the textures the info panel would
+    /// show for entry `index`, those not in memory not read yet.
+    fn prefetch_artwork(&self, _index: usize) -> Vec<Rc<TextureResource>> {
+        Vec::new()
     }
 }
 

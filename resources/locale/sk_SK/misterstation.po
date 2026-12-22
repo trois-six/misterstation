@@ -781,6 +781,12 @@ msgstr "Automatické herné kolekcie"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "Vlastné herné kolekcie"
 
+msgid "RIGHT"
+msgstr "Vpravo"
+
+msgid "LEFT"
+msgstr "Vľavo"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "Nastavenia ovládača"
 
@@ -949,6 +955,15 @@ msgstr "Ovládať MiSTerStation iba prvým joystickom"
 msgid "GUN MOVE TOLERENCE"
 msgstr "Tolerancia pohybu zbrane"
 
+msgid "SAVE"
+msgstr "Uložiť"
+
+msgid "REMOVE"
+msgstr "Odstrániť"
+
+msgid "OPEN"
+msgstr "Otvoriť"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "Retroachievements"
 
@@ -1108,9 +1123,6 @@ msgstr "Hra"
 
 msgid "SAVESTATES"
 msgstr "Uložené pozície"
-
-msgid "OPEN"
-msgstr "Otvoriť"
 
 msgid "START A NETPLAY GAME"
 msgstr "Spustiť sieťovú hru"
@@ -1499,9 +1511,6 @@ msgstr "Nastavenie tlačidla na klávesnicu"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "Vyberte akcie na zmenu"
-
-msgid "SAVE"
-msgstr "Uložiť"
 
 msgid "DELETE"
 msgstr "Vymazať"
@@ -2902,9 +2911,6 @@ msgstr "Vyberte okraje na inštaláciu/odstránenie"
 msgid "UPDATE"
 msgstr "Aktualizovať"
 
-msgid "REMOVE"
-msgstr "Odstrániť"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "Žiadne chýbajúce BIOS súbory"
 
@@ -3467,12 +3473,6 @@ msgstr "Hľadám Wi-Fi siete..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Načítavam..."
-
-msgid "RIGHT"
-msgstr "Vpravo"
-
-msgid "LEFT"
-msgstr "Vľavo"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

@@ -22,6 +22,7 @@ pub mod lang_parser;
 pub mod library_index;
 pub mod meta_data;
 pub mod mister;
+pub mod personal_home;
 pub mod platform_id;
 pub mod retro_achievements;
 pub mod save_states;

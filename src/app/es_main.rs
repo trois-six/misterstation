@@ -34,6 +34,7 @@ use crate::app::file_data::launch_platform::{self, LaunchPlatform};
 use crate::app::file_data::{self, controllers};
 use crate::app::gamelist;
 use crate::app::guis::gui_favorite_music_selector;
+use crate::app::guis::gui_startup_game;
 use crate::app::mister;
 use crate::app::scraper_cmd_line;
 use crate::app::system_data::{self, SystemData};
@@ -1392,6 +1393,27 @@ pub fn startup_language(env: impl Fn(&str) -> Option<String>) -> String {
     crate::core::system_conf::get("system.language")
 }
 
+/// [`startup_game`] of the settings.
+fn configured_startup_game(cmd: &CmdLine) -> StartupGame {
+    startup_game(
+        cmd.no_startup_game,
+        &system_conf::get(file_data::STARTUP_GAME_PATH_KEY),
+        &system_conf::get(file_data::STARTUP_GAME_CMD_KEY),
+        file_system_util::exists,
+    )
+}
+
+/// Degauss's prompt (ASK BEFORE THE STARTUP GAME, off by default): the
+/// startup game [`launch_startup_game`] left for the interface to announce
+/// (see [`gui_startup_game`]).
+fn ask_startup_game(cmd: &CmdLine) {
+    if settings::get_bool(gui_startup_game::SETTING)
+        && configured_startup_game(cmd) != StartupGame::None
+    {
+        gui_startup_game::ask(&system_conf::get(file_data::STARTUP_GAME_PATH_KEY));
+    }
+}
+
 /// Runs the startup game (LAUNCH THIS GAME AT STARTUP), before the display
 /// is created (Batocera: "before Window Create for linux"); returns when
 /// it ends. On a MiSTer the core is loaded before MiSTerStation takes the
@@ -1399,12 +1421,12 @@ pub fn startup_language(env: impl Fn(&str) -> Option<String>) -> String {
 ///
 /// Free when unused: one settings lookup.
 fn launch_startup_game(cmd: &CmdLine) {
-    let game = startup_game(
-        cmd.no_startup_game,
-        &system_conf::get(file_data::STARTUP_GAME_PATH_KEY),
-        &system_conf::get(file_data::STARTUP_GAME_CMD_KEY),
-        file_system_util::exists,
-    );
+    let game = configured_startup_game(cmd);
+
+    // Degauss's prompt (off by default): asked once the interface shows
+    if game != StartupGame::None && settings::get_bool(gui_startup_game::SETTING) {
+        return;
+    }
 
     match game {
         StartupGame::None => {}
@@ -2555,6 +2577,7 @@ pub fn run(argv: &[String]) -> i32 {
             && input_manager::get_num_configured_devices() > 0
         {
             view_controller::get().go_to_start_at_startup();
+            ask_startup_game(&cmd);
         } else {
             window::push_gui(gui_component::make(GuiDetectDevice::new(
                 true,

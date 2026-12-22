@@ -10,6 +10,7 @@ pub mod grid_game_list_view;
 pub mod hooks;
 pub mod i_game_list_view;
 pub mod i_simple_game_list_view;
+pub mod name_tags;
 pub mod video_game_list_view;
 
 /// Batocera's `FileData::setSelectedGame` (X2, T1): the screen reader

@@ -1044,6 +1044,15 @@ pub(super) fn add_gamelist_option_groups(
         true,
         Some(reload_all_on_change(flags)),
     );
+    // Degauss (off by default)
+    s.add_switch(
+        tr("FOLDER ARTWORK FROM A SINGLE GAME"),
+        tr("A folder without an image shows its games' artwork when they have only one."),
+        "FolderArtworkFromGame",
+        true,
+        Some(reload_all_on_change(flags)),
+    );
+    add_name_display_row(s, flags);
     let (f, collections) = (flags.clone(), reload_collections.clone());
     s.add_switch(
         tr("SHOW FILENAMES INSTEAD"),
@@ -1072,6 +1081,22 @@ pub(super) fn add_gamelist_option_groups(
     }
 
     add_icon_group(s, flags, es_menu);
+}
+
+/// Degauss's GAME NAME DISPLAY (`name_tags`): the tags of the names in the
+/// game lists; a folder may have its own choice (`folder_options`).
+fn add_name_display_row(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    use crate::app::views::gamelist::name_tags::{self, NameTags};
+    // (the default is stored empty)
+    let choices = NameTags::choices().map(|(label, v)| (label, if v == "full" { "" } else { v }));
+    s.add_option_list(
+        tr("GAME NAME DISPLAY"),
+        tr("The (...) and [...] tags shown in the names of the game lists."),
+        &choices,
+        name_tags::SETTING,
+        true,
+        Some(reload_all_on_change(flags)),
+    );
 }
 
 /// The MiSTer rows of [`add_gamelist_option_groups`] (Degauss's Library
