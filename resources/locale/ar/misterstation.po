@@ -3063,14 +3063,45 @@ msgstr "تعيين دقة العرض."
 msgid "ROTATION"
 msgstr "التدوير"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "أصفر"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "سماوي"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "بنفسجي"
+
 msgid "LED HARDWARE"
 msgstr "أجهزة LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "سطوع LED"
 
 msgid "ENABLE LED"
 msgstr "تمكين LED"
 
-msgid "LED BRIGHTNESS"
-msgstr "سطوع LED"
+msgid "LED MODE"
+msgstr "وضع LED"
+
+msgid "STATIC"
+msgstr "ثابت"
+
+msgid "RAINBOW"
+msgstr "قوس قزح"
+
+msgid "CHROMA"
+msgstr "كروم"
+
+msgid "PULSE"
+msgstr "نبض"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "البطارية"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "حفظ/تحميل تلقائي"
@@ -3441,10 +3472,6 @@ msgstr "المرجو الإنتظار..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "يبحث..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "البطارية"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

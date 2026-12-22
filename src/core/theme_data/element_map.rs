@@ -43,6 +43,22 @@ pub const SUPPORTED_FEATURES: &[&str] = &[
 /// `<itemTemplate>`.
 pub const SUPPORTED_ITEM_TEMPLATE: &[&str] = &["imagegrid", "carousel", "gamecarousel", "textlist"];
 
+/// The elements parsed as a template (a `control` tree).
+const TEMPLATES: &[&str] = &["itemTemplate", "groupTemplate"];
+
+/// The template `child` of an element of type `type_name`: an
+/// `<itemTemplate>` of the types above, a `<groupTemplate>` (upstream
+/// c61a936c: a group's header) of an `imagegrid`.
+#[must_use]
+pub fn find_template(type_name: &str, child: &str) -> Option<&'static str> {
+    let supported = match child {
+        "itemTemplate" => SUPPORTED_ITEM_TEMPLATE.contains(&type_name),
+        "groupTemplate" => type_name == "imagegrid",
+        _ => false,
+    };
+    TEMPLATES.iter().copied().find(|t| supported && *t == child)
+}
+
 /// Batocera's `_autoExtraTypes`: types that are extras without
 /// `extra="true"`.
 pub const AUTO_EXTRA_TYPES: &[&str] = &[
@@ -234,6 +250,15 @@ pub const ELEMENT_MAP: &[(&str, PropertyTypeMap)] = &[
             ("scrollbarSize", FLOAT),
             ("scrollbarCorner", FLOAT),
             ("scrollbarAlignment", STRING),
+            // Batocera's groups (upstream 03b7455a, dcb152c7)
+            ("groupBy", STRING),
+            ("groupHeight", FLOAT),
+            ("groupSpacing", FLOAT),
+            ("groupBands", BOOLEAN),
+            ("groupsAtStart", STRING),
+            ("groupsAtEnd", STRING),
+            ("sortBy", STRING),
+            ("sortDescending", BOOLEAN),
         ],
     ),
     (
@@ -769,13 +794,13 @@ pub fn find_property_from_base_class(
 }
 
 /// The static name of a type or property name known to the `batocera`
-/// map (element types, shader types, `itemTemplate`), for names stored in
+/// map (element types, shader types, templates), for names stored in
 /// `&'static str` fields.
 pub fn static_type_name(name: &str) -> Option<&'static str> {
     find_element_type(name)
         .map(|(t, _)| t)
         .or_else(|| SHADER_TYPES.iter().copied().find(|t| *t == name))
-        .or_else(|| (name == "itemTemplate").then_some("itemTemplate"))
+        .or_else(|| TEMPLATES.iter().copied().find(|t| *t == name))
 }
 
 #[cfg(test)]

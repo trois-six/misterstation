@@ -4,7 +4,7 @@ title: "Batocera systems: es_systems.cfg extensions, groups, emulators, scan, st
 description: "How MiSTerStation adds Batocera's system model to SystemData (system metadata, groups, emulators and cores, configuration overlays, gamelists next to the ROMs, the scan rules, hidden and empty systems, multi-disc content, statistics, per-system overrides, theme variables), Batocera's platform list and the directory listing cache, with their costs and the Batocera bugs fixed."
 tags: [porting, batocera, systems, es-systems, scan, groups, emulators, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D14, D23-D32, D35, E1, G-5, V14)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -121,7 +121,7 @@ the conventions:
   `arcade`, `engine` (game engines, interpreters, fantasy consoles) and
   `port` (ports of games: manufacturer and year of the original game).
   The code adds Batocera's own values for groups (`system`) and
-  collections (`auto collection`, `custom collection`).
+  collections (`Collections`, `Custom collections`).
 * Unknown values are empty fields (an empty year reads as 0, shown as
   `Unknown` by `system.releaseYear`): the generic arcade systems (`arcade`,
   `mame*`, `fba`, `fbneo`, `teknoparrot`, `pcarcade`) have no
@@ -272,7 +272,8 @@ metadata or filters). `get_property(name)` is Batocera's `system` binding
 namespace: the metadata, settings and capabilities (`showFlags`,
 `showCheevos`...), `image` / `logo` (the theme's system logo),
 `subSystems`, and the statistics (`total` as `visible / total` when
-filtered, `gameTime` as `[DD:]HH:MM:SS`, `lastPlayedDate` with `%x`).
+filtered, `gameTime` as `[DD:]HH:MM:SS`, `lastPlayedDate` with `%x`,
+`lastPlayedDateTime` as gamelists write it, which sorts by time).
 Batocera calls `setlocale(LC_TIME, "")` at start-up, so its `%x` is the
 date format of the environment's locale (`LC_ALL`, `LC_TIME`, then
 `LANG`, which Batocera's launcher sets from `system.language`):
@@ -330,7 +331,9 @@ into the dialect.
   a system variable logged "expression is invalid" (found by the theme
   sweep).
 * `system.manufacturer`, `releaseYear` and `hardwareType` take the data
-  file's values when `es_systems.cfg` has none.
+  file's values when `es_systems.cfg` has none; a `hardwareType` still
+  unknown is `system` (upstream dcb152c7), a group without a description
+  has its first system's.
 * `hasKeyboardMapping` costs one `stat` per system per Batocera theme
   load.
 * `load_config` keeps a `theme_data::FileCacheScope` alive while every

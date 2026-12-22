@@ -27,7 +27,7 @@ pub enum ExtraMode {
     Static,
     /// An extra of a per-game theme file (`gameextras`).
     PerGame,
-    /// The root of an `<itemTemplate>`.
+    /// The root of an `<itemTemplate>` or a `<groupTemplate>`.
     Template,
 }
 

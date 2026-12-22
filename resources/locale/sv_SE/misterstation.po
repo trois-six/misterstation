@@ -3070,14 +3070,45 @@ msgstr "Ställer in displayens upplösning."
 msgid "ROTATION"
 msgstr "ROTATION"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "gul"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "cyan"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "lila"
+
 msgid "LED HARDWARE"
 msgstr "LED-HÅRDVARA"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED-LJUSSTYRKA"
 
 msgid "ENABLE LED"
 msgstr "LED FÖR AKTIVERING"
 
-msgid "LED BRIGHTNESS"
-msgstr "LED-LJUSSTYRKA"
+msgid "LED MODE"
+msgstr "LED-LÄGE"
+
+msgid "STATIC"
+msgstr "STATISK"
+
+msgid "RAINBOW"
+msgstr "REGNBÅGE"
+
+msgid "CHROMA"
+msgstr "CHROMA"
+
+msgid "PULSE"
+msgstr "PULSERANDE"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Batteri"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "SPARA/LADDA AUTOMATISKT VID SPELSTART"
@@ -3455,10 +3486,6 @@ msgstr "VÄNTA..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Söker..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Batteri"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

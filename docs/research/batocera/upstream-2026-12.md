@@ -4,7 +4,7 @@ title: "Batocera upstream review, December 2026"
 description: "The 234 commits Batocera's EmulationStation gained after 703116c6 (to 2026-12-21), classified, with each missing or partial change's status after the first wave (the small ones done, the larger ones left to later waves), what turned out not to apply and the open questions."
 tags: [research, batocera, upstream, review]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:50:38Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
 sources:
   - { id: batocera-es, resource: https://github.com/batocera-linux/batocera-emulationstation/compare/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52...master, title: "batocera-emulationstation, 703116c6 to master (2026-12-21)" }
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -52,11 +52,11 @@ not apply** (why in the next section) or **later wave**.
 | 292e9dcf, fbea5d9e, 95ece2a6, e90d184e | Web API routes `/runningGame/savestates[/load]`, `/runningGame/achievements[/summary]`, `/music*`, ETags on polled routes | M | B | done ([web API](../../porting/batocera-web-api.md)); `/music*` later wave |
 | 7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52 | RomM: pairing, catalogue, downloads, collections, play time, save sync, `remote` binding, DOWNLOADED filter | L | B (save sync ES-B) | later wave |
 | 95ece2a6, 5891c154, 39ae0fd5 | Music sources (Radio, Plex, Jellyfin, Audius), MUSIC SOURCE, pairing, `audio.stream_in_games`, the cover toast | L | ES-B | later wave |
-| 03b7455a, dcb152c7, df9d7ea1, 3f364cd4, cc7327e3 | imagegrid groups (`groupBy`...), `lastPlayedDateTime`, collections' manufacturer and hardware type | L | B | later wave |
+| 03b7455a, dcb152c7, df9d7ea1, 3f364cd4, cc7327e3, c61a936c | imagegrid groups (`groupBy`..., `<groupTemplate>`), `lastPlayedDateTime`, collections' manufacturer and hardware type | L | B | done for the game grid ([rendering notes](../../porting/batocera-theme-rendering.md), "Grid groups"); the system view's grid, and cc7327e3's help prompt with it, are not ported |
 | a6988509 | LIGHTGUNS submenu: per-player gun order, `ID_INPUT_GUN_COLOR` | M | B | done ([input](../../porting/batocera-input.md)), the order given to Main_MiSTer too |
 | ed5d79e4 | Sinden ENABLE RECOIL, RECOIL STRENGTH, RAPID FIRE DELAY | S-M | B | done ([input](../../porting/batocera-input.md)) |
 | aa9c7d8b | TRACKBALLS AND SPINNERS (`batocera-trackballs-spinners`) | S | ES-B | done |
-| 898d007d | LED battery mode, levels, colour presets | M | ES-B | later wave |
+| 898d007d | LED battery mode, levels, colour presets (with LED MODE and the handhelds' LEDs) | M | ES-B | done, in SYSTEM SETTINGS ([installation notes](../../porting/batocera-installation.md)) |
 | c3743ce9 | BATTERY CHARGING (`batocera-battery-charge`) | S | ES-B | done |
 | 93fd6a49 | GRAPHICS CARD developer option (`display.gpu`) | S | ES-B | done |
 | 4048e8dd | Custom feature `requires="battery"` (and the control center's slider labels) | S | B | done (the slider labels go with the control center) |

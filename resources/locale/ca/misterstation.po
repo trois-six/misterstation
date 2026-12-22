@@ -3073,14 +3073,45 @@ msgstr "Estableix la resolució de pantalla."
 msgid "ROTATION"
 msgstr "ROTACIÓ"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "groc"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "cian"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "púrpura"
+
 msgid "LED HARDWARE"
 msgstr "LED DE MAQUINARI"
+
+msgid "LED BRIGHTNESS"
+msgstr "BRILLANTOR DEL LED"
 
 msgid "ENABLE LED"
 msgstr "HABILITAR LED"
 
-msgid "LED BRIGHTNESS"
-msgstr "BRILLANTOR DEL LED"
+msgid "LED MODE"
+msgstr "MODE LED"
+
+msgid "STATIC"
+msgstr "ESTÀTIC"
+
+msgid "RAINBOW"
+msgstr "ARC DE SANT MARTÍ"
+
+msgid "CHROMA"
+msgstr "CHROMA"
+
+msgid "PULSE"
+msgstr "PULSE"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Bateria"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "DESA / CARREGA AUTOMÀTICAMENT"
@@ -3459,10 +3490,6 @@ msgstr "ESPERI SI US PLAU..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Cercant..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Bateria"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

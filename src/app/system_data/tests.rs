@@ -2332,9 +2332,14 @@ fn group_systems() {
     assert!(g.is_group_system());
     assert!(!g.is_game_system());
     assert!(g.is_visible());
-    // the metadata of the first child, hardware "system"
+    // the metadata of the first child (upstream dcb152c7: its hardware
+    // type too, "system" only when it has none)
     assert_eq!(g.get_system_metadata().manufacturer, "M-a");
-    assert_eq!(g.get_system_metadata().hardware_type, "system");
+    assert_eq!(g.get_system_metadata().hardware_type, "");
+    assert_eq!(
+        g.get_property("hardwareType"),
+        Some(BoundValue::Str("system".to_owned()))
+    );
     // the child systems' root folders, with a description
     let root = g.get_root_folder();
     let a = find_system("a");
@@ -2511,6 +2516,10 @@ fn statistics_and_bindings() {
     assert_eq!(p("gameTime"), Some(BoundValue::Str("01:06:40".to_owned())));
     assert_eq!(p("mostPlayed"), Some(BoundValue::Str("B".to_owned())));
     assert_eq!(
+        p("lastPlayedDateTime"),
+        Some(BoundValue::Str("20240102T030405".to_owned()))
+    );
+    assert_eq!(
         p("manufacturer"),
         Some(BoundValue::Str("Nintendo".to_owned()))
     );
@@ -2616,7 +2625,7 @@ fn batocera_theme_variables() {
     n.metadata.manufacturer = "Me".to_owned();
     settings::set_string("SortSystems", "hardware");
     let other = SystemData::load_system(&n).unwrap();
-    assert_eq!(text(&other), "Me|Unknown|||false|true");
+    assert_eq!(text(&other), "Me|Unknown|system||false|true");
     settings::set_string("SortSystems", "manufacturer");
 
     // back to a RetroPie theme (a theme reload installs a new environment,
@@ -2660,7 +2669,7 @@ fn batocera_collections_have_collection_metadata() {
     assert_eq!(text(&all, "header").as_deref(), Some("Collections"));
     assert_eq!(
         text(&all, "t").as_deref(),
-        Some("Collections|auto collection|Unknown")
+        Some("Collections|Collections|Unknown")
     );
     // no bundled defaults for a collection (release year 0)
     assert_eq!(all.get_system_metadata_or_default().release_year, 0);
@@ -2668,14 +2677,14 @@ fn batocera_collections_have_collection_metadata() {
     let custom = SystemData::new_collection("zelda", "zelda", env_data.clone(), "t", true);
     assert_eq!(
         text(&custom, "t").as_deref(),
-        Some("Collections|custom collection|Unknown")
+        Some("Custom collections|Custom collections|Unknown")
     );
     settings::set_string("SortSystems", "hardware");
     custom.load_theme();
     // Batocera's `proper`: the first letter alone upper-cased
     assert_eq!(
         text(&custom, "header").as_deref(),
-        Some("Custom collection")
+        Some("Custom collections")
     );
     settings::set_string("SortSystems", "manufacturer");
 

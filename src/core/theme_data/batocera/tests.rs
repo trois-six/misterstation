@@ -1177,6 +1177,9 @@ fn extra_import_control_and_children() {
             </container>
             <text name="outer"><text><pos>0.1 0.1</pos><text>inner</text></text></text>
             <textlist name="list"><itemTemplate><text name="label"><text>{grid:label}</text></text><opacity>0.5</opacity></itemTemplate></textlist>
+            <imagegrid name="grid"><groupBy>genre</groupBy><groupHeight>0.05</groupHeight><groupBands>true</groupBands>
+                <groupTemplate><text name="title"><text>{group:name}</text></text></groupTemplate></imagegrid>
+            <textlist name="other"><groupTemplate><text name="title"/></groupTemplate></textlist>
         </view>"#,
     );
     let t = bato(&p);
@@ -1230,6 +1233,20 @@ fn extra_import_control_and_children() {
     assert_eq!(template.get_float("opacity"), 0.5);
     let label = &template.children()[0].1;
     assert_eq!(label.binding("text").unwrap().source(), "{grid:label}");
+    assert!(list.group_template().is_none());
+
+    // the groups of an image grid, their header's template
+    let grid = t.get_element("system", "grid", "imagegrid").unwrap();
+    assert_eq!(grid.get_string("groupBy"), "genre");
+    assert_eq!(grid.get_float("groupHeight"), 0.05);
+    assert!(grid.get_bool("groupBands"));
+    assert!(grid.item_template().is_none());
+    let template = grid.group_template().unwrap();
+    assert_eq!(template.extra_mode(), ExtraMode::Template);
+    let title = &template.children()[0].1;
+    assert_eq!(title.binding("text").unwrap().source(), "{group:name}");
+    let other = t.get_element("system", "other", "textlist").unwrap();
+    assert!(other.group_template().is_none());
 }
 
 #[test]

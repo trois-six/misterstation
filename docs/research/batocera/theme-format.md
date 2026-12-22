@@ -4,7 +4,7 @@ title: "Batocera theme format extensions: specification against RetroPie ES"
 description: "Every theme-format difference between Batocera's EmulationStation and RetroPie ES d9efd746 (parsing, variables, includes, filters, subsets, views, elements, properties, bindings, storyboards, menus, effects), with Batocera's implementation sites, the conflicts with RetroPie semantics and a lean design that keeps RetroPie themes rendering exactly as in ES."
 tags: [research, batocera, theme, specification, performance, software-renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -699,7 +699,13 @@ Per type (B line references in `B:es-core/src/components/`):
   `horizontalCenter`/`verticalCenter`, `centerSelection` becomes a
   **string** (`true` full, `partial`, else never), `autoLayout` computes a
   zero axis from `cellProportion`, `margin`/`padding` >= 1 are px,
-  `<itemTemplate>`.
+  `<itemTemplate>`. Upstream after 703116c6: `groupBy`, `sortBy` (a
+  property name, as in `{game:...}` without the namespace),
+  `sortDescending`, `groupBands` (bool), `groupHeight`, `groupSpacing`
+  (part of the screen height below 1, else px), `groupsAtStart`,
+  `groupsAtEnd` (labels separated by `;`), the text `gridgroup` and
+  `<groupTemplate>` (`{group:name}`, `{group:count}`), see the
+  [rendering notes](../../porting/batocera-theme-rendering.md).
 * **gridtile** (`GridTileComponent.cpp:551`): `selectionMode`
   (`full`/`image`), `imageSizeMode` (`maxSize`/`minSize`/`size`),
   `reflexion`, `padding` becomes a rect; sub-elements addressed by name in

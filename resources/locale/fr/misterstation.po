@@ -3719,14 +3719,105 @@ msgstr "Définit la résolution de l'écran."
 msgid "ROTATION"
 msgstr "ROTATION"
 
+msgid "ORANGE"
+msgstr "ORANGE"
+
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "jaune"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "cyan"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "violet"
+
+msgid "PINK"
+msgstr "ROSE"
+
 msgid "LED HARDWARE"
 msgstr "LEDS"
+
+msgid "LED BRIGHTNESS"
+msgstr "LUMINOSITÉ DES LEDS"
 
 msgid "ENABLE LED"
 msgstr "ACTIVE DEL"
 
-msgid "LED BRIGHTNESS"
-msgstr "LUMINOSITÉ DES LEDS"
+msgid "LED MODE"
+msgstr "MODE LED"
+
+msgid "STATIC"
+msgstr "STATIQUE"
+
+msgid "RAINBOW"
+msgstr "ARC-EN-CIEL"
+
+msgid "CHROMA"
+msgstr "SATURATION"
+
+msgid "PULSE"
+msgstr "PULSATION"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Batterie"
+
+msgid "BATTERY LEVELS"
+msgstr "NIVEAUX DE BATTERIE"
+
+msgid "EDIT BATTERY LEVELS"
+msgstr "MODIFIER LES NIVEAUX DE BATTERIE"
+
+msgid "COLOR PRESET"
+msgstr "COULEUR PRÉDÉFINIE"
+
+msgid "CHARGER PLUGGED IN"
+msgstr "CHARGEUR BRANCHÉ"
+
+msgid "WHILE CHARGING"
+msgstr "PENDANT LA CHARGE"
+
+msgid "WHEN FULL"
+msgstr "BATTERIE PLEINE"
+
+msgid "RESET TO DEFAULT"
+msgstr "RÉTABLIR LES VALEURS PAR DÉFAUT"
+
+msgid "NUMBER OF LEVELS"
+msgstr "NOMBRE DE NIVEAUX"
+
+msgid "LEVEL %i"
+msgstr "NIVEAU %i"
+
+msgid "FROM BATTERY LEVEL"
+msgstr "À PARTIR DU NIVEAU DE BATTERIE"
+
+msgid "COLOR"
+msgstr "COULEUR"
+
+msgid "FIXED"
+msgstr "FIXE"
+
+msgid "BLINK"
+msgstr "CLIGNOTEMENT"
+
+msgid "EFFECT"
+msgstr "EFFET"
+
+msgid "PULSE LEVEL COLOR"
+msgstr "COULEUR DU NIVEAU PULSÉE"
+
+msgid "LEVEL COLOR"
+msgstr "COULEUR DU NIVEAU"
+
+msgid "BLINKING GREEN"
+msgstr "VERT CLIGNOTANT"
+
+msgid "PULSING GREEN"
+msgstr "VERT PULSÉ"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "SAUV./CHARG. AUTO AU LANCEMENT"
@@ -4355,10 +4446,6 @@ msgstr ""
 
 msgid "ADDRESS"
 msgstr "ADRESSE"
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Batterie"
 
 msgid "TRUSTED"
 msgstr "DE CONFIANCE"

@@ -20,6 +20,19 @@ pub enum BoundValue {
     Float(f64),
 }
 
+impl BoundValue {
+    /// `BindableProperty::toString()`: the value itself, not translated.
+    #[must_use]
+    pub fn as_text(&self) -> String {
+        match self {
+            Self::Str(s) | Self::Path(s) => s.clone(),
+            Self::Bool(b) => b.to_string(),
+            Self::Int(i) => i.to_string(),
+            Self::Float(f) => expr::std_to_string(*f),
+        }
+    }
+}
+
 /// What bindings read: the selected game, its system, global values and
 /// settings (`game`, `system`, `global`, `settings` namespaces), resolved
 /// by the component layer.

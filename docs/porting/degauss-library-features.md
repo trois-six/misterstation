@@ -148,6 +148,11 @@ safe parts are kept):
 | Per-game options (`<system>["Game.zip"].<key>`) | not carried (keyed by file name: `<system>["inner.sms"]`) | the zip's again |
 | The zip's `<folder>` entry (a zip that held several games) | ignored, nothing created | unchanged |
 
+Two limits: with `ParseGamelistOnly`, a `./Game.zip` entry still lists the
+zip itself (nothing is scanned); and an unsaved change of `./Game.zip`
+recovered after a crash replaces the game's own entry when the switch was
+turned on in between.
+
 Nothing rewrites `gamelist.xml` to move an entry: the user's file changes
 only through ES's and Batocera's normal saves. The gamelist tools keep
 both kinds of entries: UPDATE GAMELISTS' packing keeps an entry whose

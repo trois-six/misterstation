@@ -3070,14 +3070,45 @@ msgstr "Pantailaren bereizmena ezartzen du."
 msgid "ROTATION"
 msgstr "BIRAKETA"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "horia"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "urdin turkesa"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "morea"
+
 msgid "LED HARDWARE"
 msgstr "LED HARDWAREA"
+
+msgid "LED BRIGHTNESS"
+msgstr "LEDAREN DISTIRA"
 
 msgid "ENABLE LED"
 msgstr "GAITU LEDA"
 
-msgid "LED BRIGHTNESS"
-msgstr "LEDAREN DISTIRA"
+msgid "LED MODE"
+msgstr "LED MODUA"
+
+msgid "STATIC"
+msgstr "FINKOA"
+
+msgid "RAINBOW"
+msgstr "ORTZADARRA"
+
+msgid "CHROMA"
+msgstr "CHROMA"
+
+msgid "PULSE"
+msgstr "PULTSUA"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Bateria"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "AUTO GORDE/KARGATU"
@@ -3453,10 +3484,6 @@ msgstr "ITXARON MESEDEZ..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Bilatzen..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Bateria"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:21:16Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -161,7 +161,7 @@ existing items under "Other follow-ups".
 | Batocera themes: the system view's video extras' decode cost and start latency, and the extras cross-fade's cost, are estimated, not measured[^theme-rendering] | measure on the cabinet and the DE10-Nano with NeoGeo (TransitionStyle fade) |
 | Text list glow bakes cost about 10 M instructions per row entering at 720p (about 15 ms on the DE10-Nano with carbon's size 2), all pixels times the ring's offsets | composite only the covered pixels (splat) in `effects::glow_alpha`; measure `gamelist-detailed-batocera` on the board |
 | Theme `resources/` overrides (theme-format P19), including `resources/fontoverrides/<code>.png` glyph images (carbon, ckau-book, knulli: the favorite star U+F006) | resource lookup in the theme set's `resources/` first, image glyphs in text caches |
-| Batocera's system view as an image grid (`<imagegrid>` in the system view: canvas's default layout) | port the grid system view |
+| Batocera's system view as an image grid (`<imagegrid>` in the system view: canvas's default layout), with its groups and no NAVIGATION BAR when it is grouped (upstream cc7327e3) | port the grid system view (the grid component has the groups) |
 | ckau-book's system view: an extra column of logos at the right edge; art-book-next's system view (logo size, background panels), carbon's detailed icon column (offset, dimming, region flag), knulli's selection bar height, iconic's backgrounds | investigate with the theme sweep (`SWEEP_GL_DUMP`) |
 | RetroPie themes with `PreloadUI` off (Batocera's default): images sharing a file can be sized a pixel differently from ES (view creation order) | preload for RetroPie themes outside a Batocera installation (ES's behavior) |
 | CPU: Hypermax-Plus-PixN's system view redraws the whole screen every frame by design (its storyboards repeat forever: the wallpaper's scale, the character's scale and rotation, the logos), as Batocera's ES does on its GPU; about 4.3 M pixels per frame (wallpaper, two overlays, ten translucent carousel logos), 19-22 ms of CPU per frame on the PC since the rotated-quad loop | `Animation off` (the theme's own subset) is the light variant; nothing to skip without changing pixels |

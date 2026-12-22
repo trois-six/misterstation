@@ -36,6 +36,7 @@ mod bezel;
 mod bios;
 mod disks;
 mod hardware;
+mod led;
 pub(super) mod legacy;
 mod network;
 mod rendering;

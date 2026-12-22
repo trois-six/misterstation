@@ -896,6 +896,121 @@ fn leds_follow_the_sysfs_devices() {
 }
 
 #[test]
+fn led_modes_run_the_daemon() {
+    use crate::core::system_conf;
+    let _lock = test_lock::lock();
+    reset();
+    system_conf::reset_conf();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_str().unwrap();
+    let led = dir.path().join("multicolor:status");
+    std::fs::create_dir_all(&led).unwrap();
+    let colour = || std::fs::read_to_string(led.join("multi_intensity")).unwrap();
+    std::fs::write(led.join("multi_intensity"), "10 20 30").unwrap();
+    reset_leds_for_test(root);
+
+    // the battery mode: the daemon keeps drawing the level
+    system_conf::set("led.mode", "battery");
+    assert!(get_led().is_some());
+    assert!(!is_led_monochrome());
+    assert!(take_commands().is_empty());
+    set_led_colours(1, 2, 3);
+    assert_eq!(colour(), "10 20 30");
+
+    set_led_mode("rainbow");
+    assert_eq!(system_conf::get("led.mode"), "rainbow");
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-led-handheld unblock_color_changes",
+            "batocera-led-handheld rainbow &"
+        ]
+    );
+    // off whatever the mode, then the effect again
+    set_led_enabled(false);
+    assert_eq!(colour(), "0 0 0");
+    set_led_enabled(true);
+    assert_eq!(colour(), "0 0 0");
+    assert_eq!(take_commands().len(), 2);
+
+    system_conf::set("led.colour", "4 5 6");
+    set_led_mode("static");
+    assert_eq!(colour(), "4 5 6");
+    assert_eq!(
+        take_commands(),
+        ["batocera-led-handheld unblock_color_changes"]
+    );
+
+    reset_leds_for_test("/nonexistent/leds");
+    system_conf::reset_conf();
+}
+
+#[test]
+fn led_devices_of_the_handhelds() {
+    use crate::core::system_conf;
+    let _lock = test_lock::lock();
+    reset();
+    system_conf::reset_conf();
+    let device = |name: &str, files: &[(&str, &str)]| {
+        let dir = tempfile::tempdir().unwrap();
+        let led = dir.path().join(name);
+        std::fs::create_dir_all(&led).unwrap();
+        for (file, text) in files {
+            std::fs::write(led.join(file), text).unwrap();
+        }
+        reset_leds_for_test(dir.path().to_str().unwrap());
+        (dir, led)
+    };
+    let read = |path: std::path::PathBuf| std::fs::read_to_string(path).unwrap();
+
+    // channels in another order (Retroid Pocket 5)
+    let files = [
+        ("multi_index", "blue green red\n"),
+        ("multi_intensity", "30 20 10\n"),
+        ("brightness", "0"),
+        ("max_brightness", "200"),
+    ];
+    let (_dir, led) = device("rgb:l1", &files);
+    assert_eq!(get_led(), Some((10, 20, 30)));
+    set_led_colours(1, 2, 3);
+    assert_eq!(read(led.join("multi_intensity")), "3 2 1");
+    set_led_brightness(50);
+    assert_eq!(read(led.join("brightness")), "100\n");
+
+    // driven by the script
+    let (_dir, _) = device("rgb:kbd_backlight", &[]);
+    take_commands();
+    assert_eq!(get_led(), Some((255, 0, 165)));
+    assert_eq!(get_led_brightness(), Some(100));
+    set_led_brightness(40);
+    assert_eq!(system_conf::get("led.brightness"), "40");
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-led-handheld block_color_changes",
+            "batocera-led-handheld set_color_force_dec 255 0 165"
+        ]
+    );
+
+    // on or off (Ayn Odin)
+    let (_dir, led) = device("left_joystick", &[("trigger", "x"), ("brightness", "0")]);
+    assert_eq!(get_led(), Some((255, 255, 255)));
+    assert!(is_led_monochrome());
+    assert_eq!(read(led.join("trigger")), "none\n");
+    set_led_colours(0, 9, 0);
+    assert_eq!(read(led.join("brightness")), "1\n");
+
+    // raw channels: the brightness is in the colour
+    let (_dir, led) = device("l:b1", &[("brightness", "0")]);
+    assert!(get_led().is_some());
+    set_led_colours(0, 0, 200);
+    assert_eq!(read(led.join("brightness")), "80");
+
+    reset_leds_for_test("/nonexistent/leds");
+    system_conf::reset_conf();
+}
+
+#[test]
 fn background_threads_use_the_shared_fake() {
     let _lock = test_lock::lock();
     reset();

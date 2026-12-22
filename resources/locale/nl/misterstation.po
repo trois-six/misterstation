@@ -3061,14 +3061,45 @@ msgstr "Stelt de resolutie van het beeldscherm in."
 msgid "ROTATION"
 msgstr "ROTATIE"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "geel"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "cyaan"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "paars"
+
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED HELDERHEID"
 
 msgid "ENABLE LED"
 msgstr "LED INSCHAKELEN"
 
-msgid "LED BRIGHTNESS"
-msgstr "LED HELDERHEID"
+msgid "LED MODE"
+msgstr "LED MODUS"
+
+msgid "STATIC"
+msgstr "STATISCH"
+
+msgid "RAINBOW"
+msgstr "REGENBOOG"
+
+msgid "CHROMA"
+msgstr "CHROMA"
+
+msgid "PULSE"
+msgstr "PULS"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Batterij"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "AUTOMATISCH OPSLAAN/LADEN BIJ STARTEN VAN EEN SPEL"
@@ -3449,10 +3480,6 @@ msgstr "WACHT ALSTUBLIEFT..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Zoeken..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Batterij"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

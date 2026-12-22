@@ -2674,11 +2674,27 @@ msgstr "Stiller inn skjermens oppløsning."
 msgid "ROTATION"
 msgstr "ROTASJON"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "gul"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "cyan"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "lilla"
+
 msgid "LED HARDWARE"
 msgstr "LED MASKINVARE"
 
 msgid "LED BRIGHTNESS"
 msgstr "LED LYSSTYRKE"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Batteri"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "AUTO LAGRE/LASTE"
@@ -3031,10 +3047,6 @@ msgstr "VENNLIGST VENT..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Søker..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Batteri"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

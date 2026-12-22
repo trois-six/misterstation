@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -269,10 +269,12 @@ installation's default is not written, and the menus show it
   very end, after the collections (Batocera).
 * The collections' metadata are Batocera's (`SystemData::new_collection`,
   also read by Batocera themes: `system.manufacturer`, the `manufacturer`
-  feature, `system.sortedBy`): manufacturer "Collections",
-  hardware type "custom collection" (custom collections and the bundle)
-  or "auto collection", year 0; `system.sortedBy` is Batocera's
-  `proper` of the hardware type ("Custom collection").
+  feature, `system.sortedBy`, a grid's `groupBy`): manufacturer and
+  hardware type "Custom collections" (custom collections and the bundle)
+  or "Collections", year 0 (upstream dcb152c7; before, manufacturer
+  "Collections" and hardware type "custom collection" or "auto
+  collection"). The orders above are unchanged. A theme that tests
+  `Collections` no longer matches the custom ones, as in Batocera.
 * The sort is stable (`std::sort` in Batocera); keys are computed once
   per system and sort.
 

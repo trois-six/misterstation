@@ -3059,14 +3059,45 @@ msgstr "Atur resolusi layer."
 msgid "ROTATION"
 msgstr "ROTASI"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "kuning"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "nila"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "ungu"
+
 msgid "LED HARDWARE"
 msgstr "PERANGKAT LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "KECERAHAN LED"
 
 msgid "ENABLE LED"
 msgstr "AKTIFKAN LED"
 
-msgid "LED BRIGHTNESS"
-msgstr "KECERAHAN LED"
+msgid "LED MODE"
+msgstr "MODE LED"
+
+msgid "STATIC"
+msgstr "STATIS"
+
+msgid "RAINBOW"
+msgstr "PELANGI"
+
+msgid "CHROMA"
+msgstr "CHROMA"
+
+msgid "PULSE"
+msgstr "DENYUT (PULSE)"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Baterai"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "SAVE/LOAD OTOMATIS SAAT PELUNCURAN GAME"
@@ -3443,10 +3474,6 @@ msgstr "MOHON TUNGGU..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Mencari..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Baterai"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

@@ -323,9 +323,19 @@ impl ThemeElement {
     /// The `<itemTemplate>` of a `textlist`, `imagegrid`, `carousel` or
     /// `gamecarousel`.
     pub fn item_template(&self) -> Option<&ThemeElement> {
+        self.template("itemTemplate")
+    }
+
+    /// The `<groupTemplate>` of an `imagegrid` (a group's header).
+    #[must_use]
+    pub fn group_template(&self) -> Option<&ThemeElement> {
+        self.template("groupTemplate")
+    }
+
+    fn template(&self, name: &str) -> Option<&ThemeElement> {
         self.children()
             .iter()
-            .find(|(k, e)| k == "itemTemplate" && e.extra_mode() == ExtraMode::Template)
+            .find(|(k, e)| k == name && e.extra_mode() == ExtraMode::Template)
             .map(|(_, e)| e)
     }
 

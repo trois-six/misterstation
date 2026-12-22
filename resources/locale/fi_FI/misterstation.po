@@ -2068,6 +2068,22 @@ msgstr "KIRKKAUS"
 msgid "VIDEO OUTPUT"
 msgstr "VIDEON ULOSTULO"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "keltainen"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "syaani"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "violetti"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Akku"
+
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "TALLENNA/LATAA PELI AUTOMAATTISESTI KÄYNNISTYKSESSÄ"
 
@@ -2305,10 +2321,6 @@ msgstr "Asennetut"
 #. Batocera 43.1: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ODOTA HETKI..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Akku"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
