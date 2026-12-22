@@ -757,6 +757,15 @@ msgstr "AKTIVER BLUETOOTH"
 msgid "DISPLAY OPTIONS"
 msgstr "VISNINGSVALG"
 
+msgid "DRAW GUN CROSSHAIR"
+msgstr "DRAW GUN CROSSHAIR"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "SPILLEROPPDRAG"
+
+msgid "AUTO"
+msgstr "AUTO"
+
 msgid "SHOW CONTROLLER NOTIFICATIONS"
 msgstr "VIS KONTROLLER VARSLER"
 
@@ -766,21 +775,12 @@ msgstr "VIS KONTROLLER AKTIVITET"
 msgid "SHOW CONTROLLER BATTERY LEVEL"
 msgstr "VIS KONTROLLER BATTERYNIVÅ"
 
-msgid "DRAW GUN CROSSHAIR"
-msgstr "DRAW GUN CROSSHAIR"
-
-msgid "PLAYER ASSIGNMENTS"
-msgstr "SPILLEROPPDRAG"
-
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{}'S KONTROLLER"
 
 msgid "BORDER SIZE"
 msgstr "KANT STØRRELSE"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "TYNN"
@@ -859,24 +859,6 @@ msgstr "Annet (-8)"
 
 msgid "Other (-9)"
 msgstr "Annet (-9)"
-
-msgid "RECOIL"
-msgstr "REKYL"
-
-msgid "DISABLED"
-msgstr "DEAKTIVERT"
-
-msgid "GUN"
-msgstr "VÅPEN"
-
-msgid "MACHINE GUN"
-msgstr "MASKINGEVÆR"
-
-msgid "QUIET GUN"
-msgstr "STILLE PISTOL"
-
-msgid "QUIET MACHINE GUN"
-msgstr "STILLE MASKINGEVÆR"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1634,6 +1616,9 @@ msgstr "VIDEO-VALG"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "DEAKTIVERT"
 
 msgid "TOOLS"
 msgstr "VERKTØY"
@@ -3094,6 +3079,12 @@ msgstr "AKTIVER OFFENTLIG WEB-API-ADGANG"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Tillat API for offentlig nettilgang ved å bruke {}"
+
+msgid "SLOT"
+msgstr "PLASS"
+
+msgid "Points"
+msgstr "Poeng"
 
 msgid "GAME OPTIONS"
 msgstr "SPILLVALG"

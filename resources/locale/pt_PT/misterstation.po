@@ -935,15 +935,6 @@ msgstr "TECLADO PARA COMANDOS (KEYBOARDTOPADS)"
 msgid "DISPLAY OPTIONS"
 msgstr "OPÇÕES DE EXIBIÇÃO"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "MOSTRAR NOTIFICAÇÕES DO COMANDO"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "MOSTRAR ATIVIDADE DO COMANDO"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "MOSTRAR NÍVEL DA BATERIA DO COMANDO"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "MOSTRAR NOTIFICAÇÕES DA ARMA"
 
@@ -953,15 +944,24 @@ msgstr "DESENHAR ARMA CROSSHAIR"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "ATRIBUIÇÕES DO JOGADOR"
 
+msgid "AUTO"
+msgstr "AUTOMÁTICO"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "MOSTRAR NOTIFICAÇÕES DO COMANDO"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "MOSTRAR ATIVIDADE DO COMANDO"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "MOSTRAR NÍVEL DA BATERIA DO COMANDO"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "COMANDO DO JOGADOR {}"
 
 msgid "BORDER SIZE"
 msgstr "TAMANHO DA BORDA"
-
-msgid "AUTO"
-msgstr "AUTOMÁTICO"
 
 msgid "THIN"
 msgstr "FINO"
@@ -1040,24 +1040,6 @@ msgstr "Outro (-8)"
 
 msgid "Other (-9)"
 msgstr "Outro (-9)"
-
-msgid "RECOIL"
-msgstr "RECUO"
-
-msgid "DISABLED"
-msgstr "DESATIVADO"
-
-msgid "GUN"
-msgstr "PISTOLA"
-
-msgid "MACHINE GUN"
-msgstr "METRALHADORA"
-
-msgid "QUIET GUN"
-msgstr "ARMA SILENCIOSA"
-
-msgid "QUIET MACHINE GUN"
-msgstr "METRALHADORA SILENCIOSA"
 
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAPEAMENTOS DO MAIN_MISTER"
@@ -2160,6 +2142,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTI-ALIASING (MSAA)"
+
+msgid "DISABLED"
+msgstr "DESATIVADO"
 
 msgid "TOOLS"
 msgstr "FERRAMENTAS"
@@ -6231,6 +6216,12 @@ msgid ""
 msgstr ""
 "TOKEN DA API WEB\n"
 "{}"
+
+msgid "SLOT"
+msgstr "SLOT"
+
+msgid "Points"
+msgstr "Pontos"
 
 msgid "GAME OPTIONS"
 msgstr "OPÇÕES DE JOGO"

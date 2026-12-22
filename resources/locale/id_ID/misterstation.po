@@ -827,15 +827,6 @@ msgstr "KEYBOARD KE PAD"
 msgid "DISPLAY OPTIONS"
 msgstr "TAMPILAN PILIHAN"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "TAMPILKAN NOTIFIKASI KONTROLER"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "TAMPILKAN AKTIVITAS KONTROLER"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "TAMPILKAN TINGKAT BATERAI KONTROLER"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "TAMPILKAN NOTIFIKASI SENJATA"
 
@@ -845,15 +836,24 @@ msgstr "GAMBARKAN CROSHAIR GUN"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "TUGAS PEMAIN"
 
+msgid "AUTO"
+msgstr "OTOMATIS"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "TAMPILKAN NOTIFIKASI KONTROLER"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "TAMPILKAN AKTIVITAS KONTROLER"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "TAMPILKAN TINGKAT BATERAI KONTROLER"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "KONTROLER P{}"
 
 msgid "BORDER SIZE"
 msgstr "UKURAN"
-
-msgid "AUTO"
-msgstr "OTOMATIS"
 
 msgid "THIN"
 msgstr "KECIL"
@@ -932,24 +932,6 @@ msgstr "Lain-nya (-8)"
 
 msgid "Other (-9)"
 msgstr "Lain-nya (-9)"
-
-msgid "RECOIL"
-msgstr "HILANG"
-
-msgid "DISABLED"
-msgstr "TIDAK AKTIF"
-
-msgid "GUN"
-msgstr "SENJATA"
-
-msgid "MACHINE GUN"
-msgstr "SENJATA MESIN"
-
-msgid "QUIET GUN"
-msgstr "SENJATA PEREDAM"
-
-msgid "QUIET MACHINE GUN"
-msgstr "SENJATA MESIN PEREDAM"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1849,6 +1831,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTI-ALIASING (MSAA)"
+
+msgid "DISABLED"
+msgstr "TIDAK AKTIF"
 
 msgid "TOOLS"
 msgstr "PERALATAN"
@@ -3508,6 +3493,12 @@ msgstr "AKTIFKAN PUBLIK AKSES WEB API"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Izinkan akses web API publik menggunakan {}"
+
+msgid "SLOT"
+msgstr "SLOT"
+
+msgid "Points"
+msgstr "Poin"
 
 msgid "GAME OPTIONS"
 msgstr "PILIHAN GAME"

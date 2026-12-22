@@ -934,15 +934,6 @@ msgstr "KEYBOARDTOPADS"
 msgid "DISPLAY OPTIONS"
 msgstr "OPZIONI SCHERMO"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "MOSTRA NOTIFICHE DEL CONTROLLER"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "MOSTRA ATTIVITÀ CONTROLLER"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "MOSTRA LIVELLO BATTERIA DEL CONTROLLER"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "MOSTRA NOTIFICHE PISTOLA"
 
@@ -952,15 +943,24 @@ msgstr "DISEGNA MIRINO"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "ASSEGNAZIONE GIOCATORI"
 
+msgid "AUTO"
+msgstr "AUTO"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "MOSTRA NOTIFICHE DEL CONTROLLER"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "MOSTRA ATTIVITÀ CONTROLLER"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "MOSTRA LIVELLO BATTERIA DEL CONTROLLER"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "CONTROLLER P{}"
 
 msgid "BORDER SIZE"
 msgstr "DIMENSIONI BORDO"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "SOTTILE"
@@ -1039,24 +1039,6 @@ msgstr "Altro (-8)"
 
 msgid "Other (-9)"
 msgstr "Altro (-9)"
-
-msgid "RECOIL"
-msgstr "RITORNO"
-
-msgid "DISABLED"
-msgstr "DISATTIVATO"
-
-msgid "GUN"
-msgstr "PISTOLA"
-
-msgid "MACHINE GUN"
-msgstr "MITRAGLIATRICE"
-
-msgid "QUIET GUN"
-msgstr "SILENZIA PISTOLA"
-
-msgid "QUIET MACHINE GUN"
-msgstr "SILENZIA MITRAGLIATRICE"
 
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAPPATURE MAIN_MISTER"
@@ -2156,6 +2138,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTI-ALIASING (MSAA)"
+
+msgid "DISABLED"
+msgstr "DISATTIVATO"
 
 msgid "TOOLS"
 msgstr "STRUMENTI"
@@ -6218,6 +6203,12 @@ msgid ""
 msgstr ""
 "TOKEN WEB API\n"
 "{}"
+
+msgid "SLOT"
+msgstr "SLOT"
+
+msgid "Points"
+msgstr "Punti"
 
 msgid "GAME OPTIONS"
 msgstr "OPZIONI GIOCO"

@@ -828,15 +828,6 @@ msgstr "TEKLATUTIK AGINTE-KONTROLETARA"
 msgid "DISPLAY OPTIONS"
 msgstr "IKUSKATZE AUKERAK"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "ERAKUTSI AGINTE-KONTROLEN JAKINARAZPENAK"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "ERAKUTSI KONTROLATZAILE AKTIBITATEA"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "ERAKUTSI KONTROLATZAILE BATERIA MAILA"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "ERAKUTSI PISTOLEN JAKINARAZPENAK"
 
@@ -846,15 +837,24 @@ msgstr "MARRAZTU PISTOLAREN MIRA"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "JOKALARI ASIGNAZIOAK"
 
+msgid "AUTO"
+msgstr "AUTO"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "ERAKUTSI AGINTE-KONTROLEN JAKINARAZPENAK"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "ERAKUTSI KONTROLATZAILE AKTIBITATEA"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "ERAKUTSI KONTROLATZAILE BATERIA MAILA"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "{}-REN KONTORLATZAILEA"
 
 msgid "BORDER SIZE"
 msgstr "ERTZ TAMAINA"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "MEHEA"
@@ -933,24 +933,6 @@ msgstr "Bestela (-8)"
 
 msgid "Other (-9)"
 msgstr "Bestela (-9)"
-
-msgid "RECOIL"
-msgstr "ATZERA JOTZEA"
-
-msgid "DISABLED"
-msgstr "EZGAITUTA"
-
-msgid "GUN"
-msgstr "PISTOLA"
-
-msgid "MACHINE GUN"
-msgstr "METRAILADOREA"
-
-msgid "QUIET GUN"
-msgstr "PISTOLA ISILA"
-
-msgid "QUIET MACHINE GUN"
-msgstr "AMETRALLADORE ISILA"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1849,6 +1831,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTIALIASING-A (MSAA)"
+
+msgid "DISABLED"
+msgstr "EZGAITUTA"
 
 msgid "TOOLS"
 msgstr "TRESNAK"
@@ -3522,6 +3507,12 @@ msgstr "GAITU WEB API PUBLIKO SARBIDEA"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Baimendu web API sarbide publikoa {} erabiliz"
+
+msgid "SLOT"
+msgstr "ARTEKA"
+
+msgid "Points"
+msgstr "Puntuak"
 
 msgid "GAME OPTIONS"
 msgstr "JOKU AUKERAK"

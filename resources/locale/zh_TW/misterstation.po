@@ -759,6 +759,15 @@ msgstr "行為"
 msgid "DISPLAY OPTIONS"
 msgstr "顯示設定"
 
+msgid "DRAW GUN CROSSHAIR"
+msgstr "顯示光槍準星"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "玩家分配"
+
+msgid "AUTO"
+msgstr "自動"
+
 msgid "SHOW CONTROLLER NOTIFICATIONS"
 msgstr "顯示控制器通知"
 
@@ -768,21 +777,12 @@ msgstr "顯示控制器活動狀態"
 msgid "SHOW CONTROLLER BATTERY LEVEL"
 msgstr "顯示遊戲控制器的電池電量"
 
-msgid "DRAW GUN CROSSHAIR"
-msgstr "顯示光槍準星"
-
-msgid "PLAYER ASSIGNMENTS"
-msgstr "玩家分配"
-
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "玩家 {} 的控制器"
 
 msgid "BORDER SIZE"
 msgstr "邊框尺寸"
-
-msgid "AUTO"
-msgstr "自動"
 
 msgid "THIN"
 msgstr "窄"
@@ -861,24 +861,6 @@ msgstr "其他·(-8)"
 
 msgid "Other (-9)"
 msgstr "其他·(-9)"
-
-msgid "RECOIL"
-msgstr "收縮"
-
-msgid "DISABLED"
-msgstr "停用"
-
-msgid "GUN"
-msgstr "光槍"
-
-msgid "MACHINE GUN"
-msgstr "機槍"
-
-msgid "QUIET GUN"
-msgstr "靜音槍"
-
-msgid "QUIET MACHINE GUN"
-msgstr "靜音機槍"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1634,6 +1616,9 @@ msgstr "影像選項"
 
 msgid "VSYNC"
 msgstr "垂直同步"
+
+msgid "DISABLED"
+msgstr "停用"
 
 msgid "TOOLS"
 msgstr "工具"
@@ -3107,6 +3092,12 @@ msgstr "啟用公開的網站 API 存取"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "允許公開網站透過 {} 存取 API"
+
+msgid "SLOT"
+msgstr "檔案槽"
+
+msgid "Points"
+msgstr "點數"
 
 msgid "GAME OPTIONS"
 msgstr "遊戲設定"

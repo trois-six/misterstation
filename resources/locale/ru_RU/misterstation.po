@@ -935,15 +935,6 @@ msgstr "KEYBOARDTOPADS"
 msgid "DISPLAY OPTIONS"
 msgstr "НАСТРОЙКИ ЭКРАНА"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "ПОКАЗЫВАТЬ УВЕДОМЛЕНИЯ КОНТРОЛЛЕРА"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "ПОКАЗАТЬ АКТИВНОСТЬ КОНТРОЛЛЕРА"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "ПОКАЗАТЬ УРОВЕНЬ ЗАРЯДА КОНТРОЛЛЕРА"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "ПОКАЗЫВАТЬ GUN УВЕДОМЛЕНИЯ"
 
@@ -953,15 +944,24 @@ msgstr "ОТОБРАЖАТЬ ПЕРЕКРЕСТИЕ ПИСТОЛЕТА"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "НАЗНАЧЕНИЯ ИГРОКА"
 
+msgid "AUTO"
+msgstr "АВТО"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "ПОКАЗЫВАТЬ УВЕДОМЛЕНИЯ КОНТРОЛЛЕРА"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "ПОКАЗАТЬ АКТИВНОСТЬ КОНТРОЛЛЕРА"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "ПОКАЗАТЬ УРОВЕНЬ ЗАРЯДА КОНТРОЛЛЕРА"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{} КОНТРОЛЛЕР"
 
 msgid "BORDER SIZE"
 msgstr "РАЗМЕР РАМКИ"
-
-msgid "AUTO"
-msgstr "АВТО"
 
 msgid "THIN"
 msgstr "ТОНКИЙ"
@@ -1040,24 +1040,6 @@ msgstr "Другой (-8)"
 
 msgid "Other (-9)"
 msgstr "Другой (-9)"
-
-msgid "RECOIL"
-msgstr "RECOIL"
-
-msgid "DISABLED"
-msgstr "ОТКЛЮЧЕНО"
-
-msgid "GUN"
-msgstr "GUN"
-
-msgid "MACHINE GUN"
-msgstr "MACHINE GUN"
-
-msgid "QUIET GUN"
-msgstr "QUIET GUN"
-
-msgid "QUIET MACHINE GUN"
-msgstr "QUIET MACHINE GUN"
 
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "СОПОСТАВЛЕНИЯ MAIN_MISTER"
@@ -2157,6 +2139,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "СГЛАЖИВАНИЕ (MSAA)"
+
+msgid "DISABLED"
+msgstr "ОТКЛЮЧЕНО"
 
 msgid "TOOLS"
 msgstr "ИНСТРУМЕНТЫ"
@@ -6219,6 +6204,12 @@ msgid ""
 msgstr ""
 "ТОКЕН WEB API\n"
 "{}"
+
+msgid "SLOT"
+msgstr "СЛОТ"
+
+msgid "Points"
+msgstr "Очки"
 
 msgid "GAME OPTIONS"
 msgstr "ПАРАМЕТРЫ"

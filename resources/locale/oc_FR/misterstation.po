@@ -1260,6 +1260,9 @@ msgstr "DRECHA"
 msgid "LEFT"
 msgstr "ESQUÈRRA"
 
+msgid "Points"
+msgstr "Punts"
+
 msgid "GAME OPTIONS"
 msgstr "OPCIONS DE JÒCS"
 

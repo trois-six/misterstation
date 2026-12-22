@@ -932,15 +932,6 @@ msgstr "키보드탑패드"
 msgid "DISPLAY OPTIONS"
 msgstr "디스플레이 옵션"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "컨트롤러 알림 표시"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "컨트롤러 활동 표시"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "컨트롤러 배터리 수준 표시"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "총 알림 표시"
 
@@ -950,15 +941,24 @@ msgstr "건 십자선 그리기"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "플레이어 배정"
 
+msgid "AUTO"
+msgstr "자동"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "컨트롤러 알림 표시"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "컨트롤러 활동 표시"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "컨트롤러 배터리 수준 표시"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{} 컨트롤러"
 
 msgid "BORDER SIZE"
 msgstr "테두리 크기"
-
-msgid "AUTO"
-msgstr "자동"
 
 msgid "THIN"
 msgstr "얇게"
@@ -1037,24 +1037,6 @@ msgstr "기타 (-8)"
 
 msgid "Other (-9)"
 msgstr "기타 (-9)"
-
-msgid "RECOIL"
-msgstr "리코일"
-
-msgid "DISABLED"
-msgstr "비활성화"
-
-msgid "GUN"
-msgstr "건"
-
-msgid "MACHINE GUN"
-msgstr "머신건"
-
-msgid "QUIET GUN"
-msgstr "조용한 건"
-
-msgid "QUIET MACHINE GUN"
-msgstr "조용한 머신건"
 
 msgid "MAIN_MISTER MAPPINGS"
 msgstr "MAIN_MISTER 매핑"
@@ -2144,6 +2126,9 @@ msgstr "수직 동기화"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "안티에일리어싱 (MSAA)"
+
+msgid "DISABLED"
+msgstr "비활성화"
 
 msgid "TOOLS"
 msgstr "도구"
@@ -6182,6 +6167,12 @@ msgid ""
 msgstr ""
 "웹 API 토큰\n"
 "{}"
+
+msgid "SLOT"
+msgstr "슬롯"
+
+msgid "Points"
+msgstr "포인트"
 
 msgid "GAME OPTIONS"
 msgstr "게임 옵션"

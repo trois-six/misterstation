@@ -634,14 +634,14 @@ msgstr "НАЛАШТУВАННЯ"
 msgid "DISPLAY OPTIONS"
 msgstr "ОПЦІЇ ЕКРАНУ"
 
+msgid "AUTO"
+msgstr "АВТО"
+
 msgid "SHOW CONTROLLER ACTIVITY"
 msgstr "ПОКАЗАТИ АКТИВНІСТЬ КОНТРОЛЕРА"
 
 msgid "BORDER SIZE"
 msgstr "РОЗМІР РАМКИ"
-
-msgid "AUTO"
-msgstr "АВТО"
 
 msgid "THIN"
 msgstr "ТОНКА"
@@ -681,9 +681,6 @@ msgstr "КОНТРАСТ КАМЕРИ"
 
 msgid "CAMERA BRIGHTNESS"
 msgstr "ЯСКРАВІСТЬ КАМЕРИ"
-
-msgid "DISABLED"
-msgstr "СКАСОВАНО"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1251,6 +1248,9 @@ msgstr "ОПЦІЇ ВІДЕО"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "СКАСОВАНО"
 
 msgid "TOOLS"
 msgstr "ІНСТРУМЕНТИ"

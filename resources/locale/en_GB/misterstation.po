@@ -734,6 +734,12 @@ msgstr "ENABLE BLUETOOTH"
 msgid "DISPLAY OPTIONS"
 msgstr "DISPLAY OPTIONS"
 
+msgid "PLAYER ASSIGNMENTS"
+msgstr "PLAYER ASSIGNMENTS"
+
+msgid "AUTO"
+msgstr "AUTO"
+
 msgid "SHOW CONTROLLER NOTIFICATIONS"
 msgstr "SHOW CONTROLLER NOTIFICATIONS"
 
@@ -743,18 +749,12 @@ msgstr "SHOW CONTROLLER ACTIVITY"
 msgid "SHOW CONTROLLER BATTERY LEVEL"
 msgstr "SHOW CONTROLLER BATTERY LEVEL"
 
-msgid "PLAYER ASSIGNMENTS"
-msgstr "PLAYER ASSIGNMENTS"
-
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{}'s CONTROLLER"
 
 msgid "BORDER SIZE"
 msgstr "BORDER SIZE"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "THIN"
@@ -830,24 +830,6 @@ msgstr "Other (-8)"
 
 msgid "Other (-9)"
 msgstr "Other (-9)"
-
-msgid "RECOIL"
-msgstr "RECOIL"
-
-msgid "DISABLED"
-msgstr "DISABLED"
-
-msgid "GUN"
-msgstr "GUN"
-
-msgid "MACHINE GUN"
-msgstr "MACHINE GUN"
-
-msgid "QUIET GUN"
-msgstr "QUITE GUN"
-
-msgid "QUIET MACHINE GUN"
-msgstr "QUITE MACHINE GUN"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1602,6 +1584,9 @@ msgstr "VIDEO OPTIONS"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "DISABLED"
 
 msgid "TOOLS"
 msgstr "TOOLS"
@@ -3028,6 +3013,12 @@ msgstr "ENABLE PUBLIC WEB API ACCESS"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Allow public web access API using {}"
+
+msgid "SLOT"
+msgstr "SLOT"
+
+msgid "Points"
+msgstr "Points"
 
 msgid "GAME OPTIONS"
 msgstr "GAME OPTIONS"

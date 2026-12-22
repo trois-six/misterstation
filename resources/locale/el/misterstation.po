@@ -669,6 +669,9 @@ msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ BLUETOOTH"
 msgid "DISPLAY OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ ΕΜΦΑΝΙΣΗΣ"
 
+msgid "AUTO"
+msgstr "ΑΥΤΟΜΑΤΟ"
+
 msgid "SHOW CONTROLLER NOTIFICATIONS"
 msgstr "ΠΡΟΒΟΛΗ ΕΙΔΟΠΟΙΗΣΕΩΝ ΧΕΙΡΙΣΤΗΡΙΟΥ"
 
@@ -680,9 +683,6 @@ msgstr "ΕΜΦΑΝΙΣΗ ΕΠΙΠΕΔΟΥ ΜΠΑΤΑΡΙΑΣ ΧΕΙΡΙΣΤΗΡ�
 
 msgid "BORDER SIZE"
 msgstr "ΜΕΓΕΘΟΣ ΠΕΡΙΓΡΑΜΜΑΤΟΣ"
-
-msgid "AUTO"
-msgstr "ΑΥΤΟΜΑΤΟ"
 
 msgid "THIN"
 msgstr "ΛΕΠΤΟ"
@@ -728,21 +728,6 @@ msgstr "Αλλο (-8)"
 
 msgid "Other (-9)"
 msgstr "Αλλο (-9)"
-
-msgid "DISABLED"
-msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΟ"
-
-msgid "GUN"
-msgstr "ΠΙΣΤΟΛΙ"
-
-msgid "MACHINE GUN"
-msgstr "ΠΟΛΥΒΟΛΟ"
-
-msgid "QUIET GUN"
-msgstr "ΗΣΥΧΟ ΠΙΣΤΟΛΙ"
-
-msgid "QUIET MACHINE GUN"
-msgstr "ΗΣΥΧΟ ΠΟΛΥΒΟΛΟ"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1451,6 +1436,9 @@ msgstr "ΓΛΩΣΣΑ (ΠΕΡΙΟΧΗ)"
 
 msgid "VIDEO OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ ΒΙΝΤΕΟ"
+
+msgid "DISABLED"
+msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΟ"
 
 msgid "TOOLS"
 msgstr "ΕΡΓΑΛΕΙΑ"
@@ -2594,6 +2582,9 @@ msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΔΗΜΟΣΙΑΣ ΠΡΟΣΒΑΣΗΣ WEB API"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Επιτρεψτε δημοσια προσβαση ιστου στο API χρησιμοποιωντας {}"
+
+msgid "Points"
+msgstr "Ποντοι"
 
 msgid "GAME OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ ΠΑΙΧΝΙΔΙΟΥ"

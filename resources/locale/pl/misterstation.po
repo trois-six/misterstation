@@ -829,15 +829,6 @@ msgstr "KLAWIATURA NA PADACH"
 msgid "DISPLAY OPTIONS"
 msgstr "OPCJE EKRANU"
 
-msgid "SHOW CONTROLLER NOTIFICATIONS"
-msgstr "POKAŻ POWIADOMIENIA KONTROLERA"
-
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "POKAŻ DZIAŁANIE KONTROLERA"
-
-msgid "SHOW CONTROLLER BATTERY LEVEL"
-msgstr "POKAŻ POZIOM BATERII KONTROLERA"
-
 msgid "SHOW GUN NOTIFICATIONS"
 msgstr "POKAŻ POWIADOMIENIA BRONI"
 
@@ -847,15 +838,24 @@ msgstr "RYSUJ CELOWNIK BRONI"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "PRZYPISANIE GRACZY"
 
+msgid "AUTO"
+msgstr "AUTO"
+
+msgid "SHOW CONTROLLER NOTIFICATIONS"
+msgstr "POKAŻ POWIADOMIENIA KONTROLERA"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "POKAŻ DZIAŁANIE KONTROLERA"
+
+msgid "SHOW CONTROLLER BATTERY LEVEL"
+msgstr "POKAŻ POZIOM BATERII KONTROLERA"
+
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "KONTROLER P{}"
 
 msgid "BORDER SIZE"
 msgstr "ROZMIAR OBRAMOWANIA"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "CIENKIE"
@@ -934,24 +934,6 @@ msgstr "Inne (-8)"
 
 msgid "Other (-9)"
 msgstr "Inne (-9)"
-
-msgid "RECOIL"
-msgstr "ODRZUT"
-
-msgid "DISABLED"
-msgstr "WYŁĄCZONE"
-
-msgid "GUN"
-msgstr "PISTOLET"
-
-msgid "MACHINE GUN"
-msgstr "KARABIN MASZYNOWY"
-
-msgid "QUIET GUN"
-msgstr "CICHY PISTOLET"
-
-msgid "QUIET MACHINE GUN"
-msgstr "CICHY KARABIN MASZYNOWY"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1851,6 +1833,9 @@ msgstr "VSYNC"
 
 msgid "ANTI-ALIASING (MSAA)"
 msgstr "ANTYALIASING (MSAA)"
+
+msgid "DISABLED"
+msgstr "WYŁĄCZONE"
 
 msgid "TOOLS"
 msgstr "NARZĘDZIA"
@@ -3528,6 +3513,12 @@ msgstr "WŁĄCZ DOSTĘP PUBLICZNY DO WEB API"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Zezwól na dostęp publiczny do API przy użyciu {}"
+
+msgid "SLOT"
+msgstr "MIEJSCE"
+
+msgid "Points"
+msgstr "Punkty"
 
 msgid "GAME OPTIONS"
 msgstr "OPCJE GRY"

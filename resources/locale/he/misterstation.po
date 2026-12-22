@@ -568,6 +568,9 @@ msgstr "מיפוי תצורת שלט"
 msgid "DISPLAY OPTIONS"
 msgstr "הצגת אפשרויות"
 
+msgid "AUTO"
+msgstr "אוטומטי"
+
 msgid "SHOW CONTROLLER ACTIVITY"
 msgstr "הצגת פעילות בקר"
 
@@ -577,9 +580,6 @@ msgstr "הצגת רמת סוללה לבקר"
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "שלטי P{}' "
-
-msgid "AUTO"
-msgstr "אוטומטי"
 
 msgid "MEDIUM"
 msgstr "בינוני"
@@ -626,12 +626,6 @@ msgstr "אחר(-8)"
 
 msgid "Other (-9)"
 msgstr "אחר(-9)"
-
-msgid "DISABLED"
-msgstr "מבוטל"
-
-msgid "GUN"
-msgstr "נשק"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1157,6 +1151,9 @@ msgstr "אפשרויות וידאו"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "מבוטל"
 
 msgid "TOOLS"
 msgstr "כלים"
@@ -1963,6 +1960,12 @@ msgstr "שמאל"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Allow public web access API using {}"
+
+msgid "SLOT"
+msgstr "חריץ"
+
+msgid "Points"
+msgstr "נקודות"
 
 msgid "SYSTEM INFO"
 msgstr "מידע מערכת"

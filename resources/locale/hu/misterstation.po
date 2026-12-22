@@ -828,6 +828,15 @@ msgstr "BILLENTYŰZETBŐLGAMEPAD"
 msgid "DISPLAY OPTIONS"
 msgstr "BEÁLLÍTÁSOK MEGJELENÍTÉSE"
 
+msgid "DRAW GUN CROSSHAIR"
+msgstr "PISZTOLY CÉLKERESZTET RAJZOLÁS"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "JÁTÉKOS FELADATOK"
+
+msgid "AUTO"
+msgstr "AUTO"
+
 msgid "SHOW CONTROLLER NOTIFICATIONS"
 msgstr "MUTASSA A VEZÉRLŐ ÉRTESÍTÉSÉT"
 
@@ -837,21 +846,12 @@ msgstr "KONTROLLER AKTIVITÁS MEGJELENÍTÉSE"
 msgid "SHOW CONTROLLER BATTERY LEVEL"
 msgstr "VEZÉRLŐ TÖLTÖTTSÉGI ÁLLAPOT MEGJELENÍTÉSE"
 
-msgid "DRAW GUN CROSSHAIR"
-msgstr "PISZTOLY CÉLKERESZTET RAJZOLÁS"
-
-msgid "PLAYER ASSIGNMENTS"
-msgstr "JÁTÉKOS FELADATOK"
-
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{} VEZÉRLŐ"
 
 msgid "BORDER SIZE"
 msgstr "SZEGÉLY MÉRETE"
-
-msgid "AUTO"
-msgstr "AUTO"
 
 msgid "THIN"
 msgstr "VÉKONY"
@@ -930,24 +930,6 @@ msgstr "Egyéb (-8)"
 
 msgid "Other (-9)"
 msgstr "Egyéb (-9)"
-
-msgid "RECOIL"
-msgstr "VISSZARÚGÁS"
-
-msgid "DISABLED"
-msgstr "LETILTVA"
-
-msgid "GUN"
-msgstr "FEGYVER"
-
-msgid "MACHINE GUN"
-msgstr "GÉPPUSKA"
-
-msgid "QUIET GUN"
-msgstr "CSENDES FEGYVER"
-
-msgid "QUIET MACHINE GUN"
-msgstr "CSENDES GÉPPUSKA"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1825,6 +1807,9 @@ msgstr "VIDEÓ BEÁLLÍTÁSOK"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "LETILTVA"
 
 msgid "TOOLS"
 msgstr "ESZKÖZÖK"
@@ -3478,6 +3463,12 @@ msgstr "NYILVÁNOS WEBES API-HOZZÁFÉRÉS ENGEDÉLYEZÉSE"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Publikus web hozzáférési API engedélyezve {} használatával"
+
+msgid "SLOT"
+msgstr "HELY"
+
+msgid "Points"
+msgstr "Pontok"
 
 msgid "GAME OPTIONS"
 msgstr "JÁTÉK BEÁLLÍTÁSOK"

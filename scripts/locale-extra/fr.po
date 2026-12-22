@@ -4921,3 +4921,27 @@ msgstr "La carte sur laquelle MiSTerStation et les jeux s'affichent. L'écran re
 # machine translation, to review
 msgid "Requests limit exceeded"
 msgstr "Limite de requêtes dépassée"
+
+# machine translation, to review
+msgid "LIGHTGUNS"
+msgstr "PISTOLETS OPTIQUES"
+
+# machine translation, to review
+msgid "SPECIFIC GUNS OPTIONS"
+msgstr "OPTIONS PROPRES AUX PISTOLETS"
+
+# machine translation, to review
+msgid "GUN #{}"
+msgstr "PISTOLET N° {}"
+
+# machine translation, to review
+msgid "ENABLE RECOIL"
+msgstr "ACTIVER LE RECUL"
+
+# machine translation, to review
+msgid "RECOIL STRENGTH"
+msgstr "FORCE DU RECUL"
+
+# machine translation, to review
+msgid "RAPID FIRE DELAY"
+msgstr "DÉLAI DU TIR RAPIDE"

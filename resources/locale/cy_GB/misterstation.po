@@ -510,11 +510,11 @@ msgstr "GOSODIADAU"
 msgid "DISPLAY OPTIONS"
 msgstr "ARDDANGOS OPSIYNAU"
 
-msgid "SHOW CONTROLLER ACTIVITY"
-msgstr "DANGOS GWEITHGARWCH RHEOLYDD"
-
 msgid "AUTO"
 msgstr "AWTO"
+
+msgid "SHOW CONTROLLER ACTIVITY"
+msgstr "DANGOS GWEITHGARWCH RHEOLYDD"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1764,6 +1764,12 @@ msgstr "DDE"
 
 msgid "LEFT"
 msgstr "CHWITH"
+
+msgid "SLOT"
+msgstr "SLOT"
+
+msgid "Points"
+msgstr "Pwyntiau"
 
 msgid "GAME OPTIONS"
 msgstr "OPSIYNAU GÊM"

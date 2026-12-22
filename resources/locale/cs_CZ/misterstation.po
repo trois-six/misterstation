@@ -763,6 +763,15 @@ msgstr "BEHAVIOR"
 msgid "DISPLAY OPTIONS"
 msgstr "MOŽNOSTI DISPLEJE"
 
+msgid "DRAW GUN CROSSHAIR"
+msgstr "VYKRESLIT ZAMĚŘOVAČ ZBRANĚ"
+
+msgid "PLAYER ASSIGNMENTS"
+msgstr "PŘIDĚLENÍ HRÁČŮ"
+
+msgid "AUTO"
+msgstr "AUTOMATICKY"
+
 msgid "SHOW CONTROLLER NOTIFICATIONS"
 msgstr "ZOBRAZIT OZNÁMENÍ OVLADAČE"
 
@@ -772,21 +781,12 @@ msgstr "ZOBRAZIT AKTIVITU HER. OVLADAČE"
 msgid "SHOW CONTROLLER BATTERY LEVEL"
 msgstr "ZOBRAZIT ÚROVEŇ BATERIE HER. OVLADAČE"
 
-msgid "DRAW GUN CROSSHAIR"
-msgstr "VYKRESLIT ZAMĚŘOVAČ ZBRANĚ"
-
-msgid "PLAYER ASSIGNMENTS"
-msgstr "PŘIDĚLENÍ HRÁČŮ"
-
 #. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{}'S HER.OVLADAČ"
 
 msgid "BORDER SIZE"
 msgstr "VELIKOST OHRANIČENÍ"
-
-msgid "AUTO"
-msgstr "AUTOMATICKY"
 
 msgid "THIN"
 msgstr "TENKÁ"
@@ -865,24 +865,6 @@ msgstr "Ostatní (-8)"
 
 msgid "Other (-9)"
 msgstr "Ostatní (-9)"
-
-msgid "RECOIL"
-msgstr "ZÁKLUZ"
-
-msgid "DISABLED"
-msgstr "VYPNUTO"
-
-msgid "GUN"
-msgstr "PISTOLE"
-
-msgid "MACHINE GUN"
-msgstr "AUTOMATICKÁ ZBRAŇ"
-
-msgid "QUIET GUN"
-msgstr "TICHÁ ZBRAŇ"
-
-msgid "QUIET MACHINE GUN"
-msgstr "TICHÁ AUTOMATICKÁ ZBRAŇ"
 
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
@@ -1637,6 +1619,9 @@ msgstr "NASTAVENÍ VIDEA"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "DISABLED"
+msgstr "VYPNUTO"
 
 msgid "TOOLS"
 msgstr "NÁSTROJE"
@@ -3112,6 +3097,12 @@ msgstr "POVOLIT VEŘEJNÝ PŘÍSTUP K WEBOVÉMU ROZHRANÍ API"
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Povolit veřejný přístup k rozhraní pomocí API {}"
+
+msgid "SLOT"
+msgstr "SLOT"
+
+msgid "Points"
+msgstr "Body"
 
 msgid "GAME OPTIONS"
 msgstr "HERNÍ MOŽNOSTI"
