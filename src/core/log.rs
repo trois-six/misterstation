@@ -405,11 +405,31 @@ pub fn set_reporting_level(level: LogLevel) {
     install();
 }
 
+/// The log's file name, when it is not ES's ([`set_name`]).
+#[cfg(not(feature = "mister-system"))]
+static NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// Batocera's `Log::init(name)`: the program logs to `<name>.txt`, called
+/// before [`init`] (the control center's program runs beside the
+/// frontend, whose log it must not touch).
+#[cfg(not(feature = "mister-system"))]
+pub fn set_name(name: &'static str) {
+    let _ = NAME.set(name);
+}
+
+fn name() -> &'static str {
+    #[cfg(not(feature = "mister-system"))]
+    if let Some(name) = NAME.get() {
+        return name;
+    }
+    "es_log"
+}
+
 /// `Log::getLogPath`: `~/.emulationstation/es_log.txt` (Batocera's
 /// configuration folder on a Batocera installation, as Batocera's
 /// `Log::getLogPath`).
 pub fn get_log_path() -> String {
-    crate::core::paths::user_es() + "/es_log.txt"
+    crate::core::paths::user_es() + "/" + name() + ".txt"
 }
 
 /// `Log::flush`.

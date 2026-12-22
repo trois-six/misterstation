@@ -396,6 +396,16 @@ impl GuiMsgBox {
         }
     }
 
+    /// Selects the button `index` (a question whose safe answer is not the
+    /// first button).
+    #[cfg(not(feature = "mister-system"))]
+    pub fn select_button(&self, index: usize) {
+        if let Some(button) = self.buttons.get(index) {
+            let button: gui_component::ComponentRef = button.clone();
+            self.button_grid.borrow_mut().set_cursor_to(&button);
+        }
+    }
+
     /// Changes the text (MiSTerStation: a countdown in the text), in the
     /// size the box was laid out for.
     pub fn set_message(&self, text: &str) {
