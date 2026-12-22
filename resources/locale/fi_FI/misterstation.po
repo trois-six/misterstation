@@ -624,6 +624,15 @@ msgstr "Tuntematon"
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "OHJAA MISTERSTATIONIA PELKÄLLÄ OHJAUSSAUVALLA"
 
+msgid "SAVE"
+msgstr "TALLENNA"
+
+msgid "REMOVE"
+msgstr "POISTA"
+
+msgid "OPEN"
+msgstr "AVAA"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
 
@@ -783,9 +792,6 @@ msgstr "PELI"
 
 msgid "SAVESTATES"
 msgstr "TILATALLENNUKSET"
-
-msgid "OPEN"
-msgstr "AVAA"
 
 msgid "START A NETPLAY GAME"
 msgstr "ALOITA VERKKOPELI"
@@ -1101,9 +1107,6 @@ msgstr "OLETKO VARMA?"
 
 msgid "PAD TO KEYBOARD CONFIGURATION"
 msgstr "OHJAIMESTA-NÄPPÄIMISTÖÖN ASETUKSET"
-
-msgid "SAVE"
-msgstr "TALLENNA"
 
 msgid "DELETE"
 msgstr "POISTA"
@@ -1998,9 +2001,6 @@ msgstr "VALITSE KEHYKSIÄ ASENNETTAVAKSI/POISTETTAVAKSI"
 
 msgid "UPDATE"
 msgstr "PÄIVITÄ"
-
-msgid "REMOVE"
-msgstr "POISTA"
 
 msgid "NO MISSING BIOS FILES"
 msgstr "EI PUUTTUVIA BIOS-TIEDOSTOJA"

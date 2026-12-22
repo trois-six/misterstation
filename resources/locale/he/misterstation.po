@@ -553,6 +553,12 @@ msgstr "אוספי משחקים אוטומטיים"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "אוספי משחקים בהתאמה אישית"
 
+msgid "RIGHT"
+msgstr "ימין"
+
+msgid "LEFT"
+msgstr "שמאל"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "הגדרות שלט"
 
@@ -630,6 +636,15 @@ msgstr "אחר(-9)"
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "לא ידוע"
+
+msgid "SAVE"
+msgstr "שמירה"
+
+msgid "REMOVE"
+msgstr "הסרה"
+
+msgid "OPEN"
+msgstr "פתיחה"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS הישגי"
@@ -763,9 +778,6 @@ msgstr "משחק"
 
 msgid "SAVESTATES"
 msgstr "שמור סטטיסטיקות"
-
-msgid "OPEN"
-msgstr "פתיחה"
 
 msgid "DELETE ITEM"
 msgstr "מחיקת פריט"
@@ -967,9 +979,6 @@ msgstr "תצורת מקלדת למשטח"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "בחירת פעולות לשינוי"
-
-msgid "SAVE"
-msgstr "שמירה"
 
 msgid "DELETE"
 msgstr "מחיקה"
@@ -1704,9 +1713,6 @@ msgstr "הפעלת מצב טיסה"
 msgid "UPDATE"
 msgstr "עידכון"
 
-msgid "REMOVE"
-msgstr "הסרה"
-
 msgid "NO MISSING BIOS"
 msgstr "אין חוסר BIOS"
 
@@ -1962,12 +1968,6 @@ msgstr "סורק רשתות אלחוטיות..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "טוען..."
-
-msgid "RIGHT"
-msgstr "ימין"
-
-msgid "LEFT"
-msgstr "שמאל"
 
 #. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"

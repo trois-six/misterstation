@@ -880,6 +880,12 @@ msgstr "自定游戏合辑"
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "动态游戏合辑"
 
+msgid "RIGHT"
+msgstr "右"
+
+msgid "LEFT"
+msgstr "左"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "手柄按键设置"
 
@@ -1086,6 +1092,15 @@ msgstr "向上/向下移动右侧操纵杆可提高或降低音量."
 msgid "GUN MOVE TOLERENCE"
 msgstr "枪支移动容忍度"
 
+msgid "SAVE"
+msgstr "保存"
+
+msgid "REMOVE"
+msgstr "移除"
+
+msgid "OPEN"
+msgstr "打开"
+
 msgid "CORE PREFERENCE"
 msgstr "核心偏好"
 
@@ -1278,9 +1293,6 @@ msgstr "游戏"
 
 msgid "SAVESTATES"
 msgstr "存档槽"
-
-msgid "OPEN"
-msgstr "打开"
 
 msgid "START A NETPLAY GAME"
 msgstr "开始联网游戏"
@@ -1748,9 +1760,6 @@ msgstr "按键到键盘映射设置"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "选择动作以更改"
-
-msgid "SAVE"
-msgstr "保存"
 
 msgid "DELETE"
 msgstr "删除"
@@ -3349,9 +3358,6 @@ msgstr "选择要安装或卸载的遮罩"
 
 msgid "UPDATE"
 msgstr "更新"
-
-msgid "REMOVE"
-msgstr "移除"
 
 msgid "NO MISSING BIOS FILES"
 msgstr "无缺失的BIOS文件"
@@ -6159,12 +6165,6 @@ msgid ""
 msgstr ""
 "LINUX 未更新；已安装的内容均未更改。\n"
 "{}"
-
-msgid "RIGHT"
-msgstr "右"
-
-msgid "LEFT"
-msgstr "左"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "在游戏启动时加载最新存档，在退出游戏时存档。"

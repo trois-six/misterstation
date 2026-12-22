@@ -463,6 +463,13 @@ msgstr ""
 msgid "multidisk"
 msgstr ""
 
+msgid "NOT AVAILABLE"
+msgstr ""
+
+msgid ""
+"THIS SHORTCUT IS NOT AVAILABLE: WHAT IT OPENS WAS REMOVED OR IS NOT CONNECTED."
+msgstr ""
+
 msgid "HARDCORE MODE"
 msgstr ""
 
@@ -686,6 +693,9 @@ msgstr ""
 msgid "RANDOM GAME COLLECTION SETTINGS"
 msgstr ""
 
+msgid "PERSONAL HOME"
+msgstr ""
+
 msgid "CREATE CUSTOM COLLECTION"
 msgstr ""
 
@@ -798,6 +808,45 @@ msgid "CUSTOM GAME COLLECTIONS"
 msgstr ""
 
 msgid "DYNAMIC GAME COLLECTIONS"
+msgstr ""
+
+msgid "TEST CONTROLLERS"
+msgstr ""
+
+msgid "HOLD {} OR START FOR 2 SECONDS TO LEAVE"
+msgstr ""
+
+msgid "LAST ACTION: {}"
+msgstr ""
+
+msgid "NO CONTROLLER CONNECTED"
+msgstr ""
+
+msgid "NOT CONFIGURED: HOLD ANY BUTTON TO LEAVE"
+msgstr ""
+
+msgid "BUTTONS:"
+msgstr ""
+
+msgid "D-PAD:"
+msgstr ""
+
+msgid "UP"
+msgstr ""
+
+msgid "RIGHT"
+msgstr ""
+
+msgid "DOWN"
+msgstr ""
+
+msgid "LEFT"
+msgstr ""
+
+msgid "AXES:"
+msgstr ""
+
+msgid "LEAVE (HOLD)"
 msgstr ""
 
 msgid "CONTROLLER SETTINGS"
@@ -1015,6 +1064,13 @@ msgstr ""
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr ""
 
+msgid "IGNORE DUPLICATE PRESSES"
+msgstr ""
+
+msgid ""
+"For worn buttons: a press within 40 ms of the same button's last press is ignored."
+msgstr ""
+
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
 msgstr ""
 
@@ -1037,6 +1093,66 @@ msgid "Move the right stick up/down to raise or lower the audio volume."
 msgstr ""
 
 msgid "GUN MOVE TOLERENCE"
+msgstr ""
+
+msgid "Your own folders and order in the system view."
+msgstr ""
+
+msgid "EDIT HOME"
+msgstr ""
+
+msgid "COULD NOT SAVE THE PERSONAL HOME."
+msgstr ""
+
+msgid "SAVE"
+msgstr ""
+
+msgid "LEFT AND RIGHT MOVE THE SELECTED ENTRY"
+msgstr ""
+
+msgid "NEW FOLDER"
+msgstr ""
+
+msgid "AT LEAST ONE SYSTEM MUST STAY SHOWN."
+msgstr ""
+
+msgid "MOVE UP"
+msgstr ""
+
+msgid "MOVE DOWN"
+msgstr ""
+
+msgid "SHOW ON HOME"
+msgstr ""
+
+msgid "HIDE ON HOME"
+msgstr ""
+
+msgid "REMOVE"
+msgstr ""
+
+msgid "OPEN"
+msgstr ""
+
+msgid "RENAME"
+msgstr ""
+
+msgid "MOVE TO FOLDER"
+msgstr ""
+
+msgid "ADD TO A PERSONAL FOLDER"
+msgstr ""
+
+msgid "FOLDER: {}"
+msgstr ""
+
+msgid "SYSTEM: {}"
+msgstr ""
+
+msgid "THIS FOLDER ALREADY HAS IT."
+msgstr ""
+
+msgid "ADDED TO {}"
 msgstr ""
 
 msgid "CORE PREFERENCE"
@@ -1220,9 +1336,6 @@ msgid "GAME"
 msgstr ""
 
 msgid "SAVESTATES"
-msgstr ""
-
-msgid "OPEN"
 msgstr ""
 
 msgid "START A NETPLAY GAME"
@@ -1435,6 +1548,15 @@ msgid "CUSTOM COLLECTION"
 msgstr ""
 
 msgid "FILTER GAMES BY TEXT"
+msgstr ""
+
+msgid "USE GLOBAL"
+msgstr ""
+
+msgid "FOLDER POSITION"
+msgstr ""
+
+msgid "GAME NAME DISPLAY"
 msgstr ""
 
 msgid "SCREENSAVER AFTER"
@@ -1657,9 +1779,6 @@ msgid "PAD TO KEYBOARD CONFIGURATION"
 msgstr ""
 
 msgid "SELECT ACTIONS TO CHANGE"
-msgstr ""
-
-msgid "SAVE"
 msgstr ""
 
 msgid "DELETE"
@@ -2020,6 +2139,12 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 
+msgid "PREPARE NEARBY ARTWORK"
+msgstr ""
+
+msgid "Reads the artwork of the next games while the list is at rest."
+msgstr ""
+
 msgid "ARTWORK ASPECT RATIO"
 msgstr ""
 
@@ -2141,6 +2266,12 @@ msgid "SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr ""
 
 msgid "REALLY UPDATE GAMELISTS?"
+msgstr ""
+
+msgid "ASK BEFORE THE STARTUP GAME"
+msgstr ""
+
+msgid "Shows the interface first, with three seconds to cancel the game."
 msgstr ""
 
 msgid "LAUNCH THIS GAME AT STARTUP"
@@ -2713,6 +2844,11 @@ msgstr ""
 msgid "SHOW GAME INFO"
 msgstr ""
 
+msgid "{} STARTS IN {} SECOND."
+msgid_plural "{} STARTS IN {} SECONDS."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "PER SYSTEM ADVANCED CONFIGURATION"
 msgstr ""
 
@@ -3283,10 +3419,20 @@ msgstr ""
 msgid "SHOW FOLDERS FIRST"
 msgstr ""
 
+msgid "FOLDER ARTWORK FROM A SINGLE GAME"
+msgstr ""
+
+msgid ""
+"A folder without an image shows its games' artwork when they have only one."
+msgstr ""
+
 msgid "IGNORE LEADING ARTICLES WHEN SORTING"
 msgstr ""
 
 msgid "Ignore 'The' and 'A' if at the start."
+msgstr ""
+
+msgid "The (...) and [...] tags shown in the names of the game lists."
 msgstr ""
 
 msgid "SHOW MULTI-GAME ZIPS AS FOLDERS"
@@ -3371,9 +3517,6 @@ msgid "SELECT BEZELS TO INSTALL/REMOVE"
 msgstr ""
 
 msgid "UPDATE"
-msgstr ""
-
-msgid "REMOVE"
 msgstr ""
 
 msgid "NO MISSING BIOS FILES"
@@ -6881,18 +7024,6 @@ msgstr ""
 msgid "CLEAR"
 msgstr ""
 
-msgid "RIGHT"
-msgstr ""
-
-msgid "LEFT"
-msgstr ""
-
-msgid "DOWN"
-msgstr ""
-
-msgid "UP"
-msgstr ""
-
 msgid "BUTTON {}"
 msgstr ""
 
@@ -6956,7 +7087,13 @@ msgstr ""
 msgid "Points"
 msgstr ""
 
-msgid "USE GLOBAL"
+msgid "BEFORE GAMES"
+msgstr ""
+
+msgid "AFTER GAMES"
+msgstr ""
+
+msgid "SORTED WITH GAMES"
 msgstr ""
 
 msgid "90° CLOCKWISE"
@@ -7125,6 +7262,27 @@ msgid "game options (hold)"
 msgstr ""
 
 msgid "options"
+msgstr ""
+
+msgid "FULL NAME"
+msgstr ""
+
+msgid "WITHOUT (...) TAGS"
+msgstr ""
+
+msgid "WITHOUT [...] TAGS"
+msgstr ""
+
+msgid "WITHOUT TAGS"
+msgstr ""
+
+msgid "REGION ONLY"
+msgstr ""
+
+msgid "DISC NUMBER ONLY"
+msgstr ""
+
+msgid "REGION AND DISC NUMBER"
 msgstr ""
 
 msgid ""

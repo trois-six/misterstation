@@ -525,6 +525,14 @@ msgstr "Game ID Screenscraper"
 msgid "multidisk"
 msgstr "MultiDisque"
 
+msgid "NOT AVAILABLE"
+msgstr "NON DISPONIBLE"
+
+msgid ""
+"THIS SHORTCUT IS NOT AVAILABLE: WHAT IT OPENS WAS REMOVED OR IS NOT CONNECTED."
+msgstr ""
+"CE RACCOURCI N'EST PAS DISPONIBLE : CE QU'IL OUVRE A ÉTÉ SUPPRIMÉ OU N'EST PAS CONNECTÉ."
+
 msgid "HARDCORE MODE"
 msgstr "MODE DIFFICILE"
 
@@ -768,6 +776,9 @@ msgstr "SYSTÈMES GROUPÉS"
 msgid "RANDOM GAME COLLECTION SETTINGS"
 msgstr "PARAMÈTRES DE LA COLLECTION ALÉATOIRE"
 
+msgid "PERSONAL HOME"
+msgstr "ACCUEIL PERSONNEL"
+
 msgid "CREATE CUSTOM COLLECTION"
 msgstr "CRÉER UNE COLLECTION PERSONNALISÉE"
 
@@ -883,6 +894,45 @@ msgstr "COLLECTIONS PERSONNALISÉES"
 
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "COLLECTIONS DYNAMIQUES"
+
+msgid "TEST CONTROLLERS"
+msgstr "TESTER LES MANETTES"
+
+msgid "HOLD {} OR START FOR 2 SECONDS TO LEAVE"
+msgstr "MAINTENEZ {} OU START 2 SECONDES POUR QUITTER"
+
+msgid "LAST ACTION: {}"
+msgstr "DERNIÈRE ACTION : {}"
+
+msgid "NO CONTROLLER CONNECTED"
+msgstr "AUCUNE MANETTE CONNECTÉE"
+
+msgid "NOT CONFIGURED: HOLD ANY BUTTON TO LEAVE"
+msgstr "NON CONFIGURÉE : MAINTENEZ UN BOUTON POUR QUITTER"
+
+msgid "BUTTONS:"
+msgstr "BOUTONS :"
+
+msgid "D-PAD:"
+msgstr "CROIX :"
+
+msgid "UP"
+msgstr "HAUT"
+
+msgid "RIGHT"
+msgstr "DROITE"
+
+msgid "DOWN"
+msgstr "BAS"
+
+msgid "LEFT"
+msgstr "GAUCHE"
+
+msgid "AXES:"
+msgstr "AXES :"
+
+msgid "LEAVE (HOLD)"
+msgstr "QUITTER (MAINTENIR)"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "PARAMÈTRES DES MANETTES"
@@ -1106,6 +1156,14 @@ msgstr ""
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "IMPOSSIBLE DE SUPPRIMER LES FICHIERS DE MAPPAGE : {}"
 
+msgid "IGNORE DUPLICATE PRESSES"
+msgstr "IGNORER LES APPUIS EN DOUBLE"
+
+msgid ""
+"For worn buttons: a press within 40 ms of the same button's last press is ignored."
+msgstr ""
+"Pour les boutons usés : un appui à moins de 40 ms du précédent sur le même bouton est ignoré."
+
 #. Batocera 43.1: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
 msgstr ""
@@ -1133,6 +1191,66 @@ msgstr ""
 
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLÉRANCE DE MOUVEMENT DES PISTOLETS"
+
+msgid "Your own folders and order in the system view."
+msgstr "Vos propres dossiers et votre ordre dans la vue des systèmes."
+
+msgid "EDIT HOME"
+msgstr "MODIFIER L'ACCUEIL"
+
+msgid "COULD NOT SAVE THE PERSONAL HOME."
+msgstr "IMPOSSIBLE D'ENREGISTRER L'ACCUEIL PERSONNEL."
+
+msgid "SAVE"
+msgstr "SAUVEGARDER"
+
+msgid "LEFT AND RIGHT MOVE THE SELECTED ENTRY"
+msgstr "GAUCHE ET DROITE DÉPLACENT L'ENTRÉE SÉLECTIONNÉE"
+
+msgid "NEW FOLDER"
+msgstr "NOUVEAU DOSSIER"
+
+msgid "AT LEAST ONE SYSTEM MUST STAY SHOWN."
+msgstr "AU MOINS UN SYSTÈME DOIT RESTER AFFICHÉ."
+
+msgid "MOVE UP"
+msgstr "MONTER"
+
+msgid "MOVE DOWN"
+msgstr "DESCENDRE"
+
+msgid "SHOW ON HOME"
+msgstr "AFFICHER SUR L'ACCUEIL"
+
+msgid "HIDE ON HOME"
+msgstr "MASQUER DE L'ACCUEIL"
+
+msgid "REMOVE"
+msgstr "SUPPRIMER"
+
+msgid "OPEN"
+msgstr "OUVRIR"
+
+msgid "RENAME"
+msgstr "RENOMMER"
+
+msgid "MOVE TO FOLDER"
+msgstr "DÉPLACER VERS UN DOSSIER"
+
+msgid "ADD TO A PERSONAL FOLDER"
+msgstr "AJOUTER À UN DOSSIER PERSONNEL"
+
+msgid "FOLDER: {}"
+msgstr "DOSSIER : {}"
+
+msgid "SYSTEM: {}"
+msgstr "SYSTÈME : {}"
+
+msgid "THIS FOLDER ALREADY HAS IT."
+msgstr "CE DOSSIER LE CONTIENT DÉJÀ."
+
+msgid "ADDED TO {}"
+msgstr "AJOUTÉ À {}"
 
 msgid "CORE PREFERENCE"
 msgstr "PRÉFÉRENCE DE CŒUR"
@@ -1326,9 +1444,6 @@ msgstr "JEU"
 
 msgid "SAVESTATES"
 msgstr "SAUVEGARDES"
-
-msgid "OPEN"
-msgstr "OUVRIR"
 
 msgid "START A NETPLAY GAME"
 msgstr "DÉMARRER UNE PARTIE EN RÉSEAU"
@@ -1575,6 +1690,15 @@ msgstr "COLLECTION PERSONNALISÉE"
 msgid "FILTER GAMES BY TEXT"
 msgstr "FILTRER LES JEUX PAR NOM"
 
+msgid "USE GLOBAL"
+msgstr "UTILISER LE RÉGLAGE GLOBAL"
+
+msgid "FOLDER POSITION"
+msgstr "POSITION DES DOSSIERS"
+
+msgid "GAME NAME DISPLAY"
+msgstr "AFFICHAGE DU NOM DES JEUX"
+
 #. Batocera 43.1: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
 msgstr "METTRE EN VEILLE APRÈS"
@@ -1801,9 +1925,6 @@ msgstr "PROFIL PADTOKEY"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "SÉLECTIONNER LES ACTIONS À MODIFIER"
-
-msgid "SAVE"
-msgstr "SAUVEGARDER"
 
 msgid "DELETE"
 msgstr "SUPPRIMER"
@@ -2179,6 +2300,12 @@ msgid ""
 msgstr ""
 "Réduit les saccades en entrant dans les listes de jeu, augmente le temps de démarrage"
 
+msgid "PREPARE NEARBY ARTWORK"
+msgstr "PRÉPARER LES IMAGES VOISINES"
+
+msgid "Reads the artwork of the next games while the list is at rest."
+msgstr "Lit les images des jeux suivants pendant que la liste est au repos."
+
 msgid "ARTWORK ASPECT RATIO"
 msgstr "FORMAT DES ILLUSTRATIONS"
 
@@ -2308,6 +2435,12 @@ msgstr "UN SCRAPE EST EN COURS. VOULEZ-VOUS L’INTERROMPRE ?"
 
 msgid "REALLY UPDATE GAMELISTS?"
 msgstr "VOULEZ-VOUS VRAIMENT METTRE À JOUR LES LISTES DE JEUX ?"
+
+msgid "ASK BEFORE THE STARTUP GAME"
+msgstr "DEMANDER AVANT LE JEU AU DÉMARRAGE"
+
+msgid "Shows the interface first, with three seconds to cancel the game."
+msgstr "Affiche d'abord l'interface, avec trois secondes pour annuler le jeu."
 
 msgid "LAUNCH THIS GAME AT STARTUP"
 msgstr "LANCER CE JEU AU DÉMARRAGE"
@@ -2912,6 +3045,11 @@ msgstr "EXTENSIONS PERSONNALISÉES POUR LES VIDÉOS"
 msgid "SHOW GAME INFO"
 msgstr "AFFICHER LES INFORMATIONS DU JEU"
 
+msgid "{} STARTS IN {} SECOND."
+msgid_plural "{} STARTS IN {} SECONDS."
+msgstr[0] "{} DÉMARRE DANS {} SECONDE."
+msgstr[1] "{} DÉMARRE DANS {} SECONDES."
+
 msgid "PER SYSTEM ADVANCED CONFIGURATION"
 msgstr "CONFIGURATION AVANCÉE PAR SYSTÈME"
 
@@ -3491,11 +3629,23 @@ msgstr "glissement rapide"
 msgid "SHOW FOLDERS FIRST"
 msgstr "AFFICHER LES DOSSIERS EN PREMIER"
 
+msgid "FOLDER ARTWORK FROM A SINGLE GAME"
+msgstr "IMAGE DU DOSSIER D'APRÈS SON SEUL JEU"
+
+msgid ""
+"A folder without an image shows its games' artwork when they have only one."
+msgstr ""
+"Un dossier sans image montre celle de ses jeux quand ils n'en ont qu'une."
+
 msgid "IGNORE LEADING ARTICLES WHEN SORTING"
 msgstr "IGNORER LES ARTICLES LORS DU TRI"
 
 msgid "Ignore 'The' and 'A' if at the start."
 msgstr "Ignore les articles 'Le, La, De...'."
+
+msgid "The (...) and [...] tags shown in the names of the game lists."
+msgstr ""
+"Les étiquettes (...) et [...] montrées dans les noms des listes de jeux."
 
 msgid "SHOW MULTI-GAME ZIPS AS FOLDERS"
 msgstr "AFFICHER LES ZIP MULTI-JEUX COMME DOSSIERS"
@@ -3580,9 +3730,6 @@ msgstr "SÉLECTIONNER LES DÉCORATIONS À INSTALLER / SUPPRIMER"
 
 msgid "UPDATE"
 msgstr "METTRE À JOUR"
-
-msgid "REMOVE"
-msgstr "SUPPRIMER"
 
 msgid "NO MISSING BIOS FILES"
 msgstr "AUCUN BIOS MANQUANT"
@@ -7296,18 +7443,6 @@ msgstr "TOUCHE"
 msgid "CLEAR"
 msgstr "EFFACER"
 
-msgid "RIGHT"
-msgstr "DROITE"
-
-msgid "LEFT"
-msgstr "GAUCHE"
-
-msgid "DOWN"
-msgstr "BAS"
-
-msgid "UP"
-msgstr "HAUT"
-
 msgid "BUTTON {}"
 msgstr "BOUTON {}"
 
@@ -7379,8 +7514,14 @@ msgstr "EMPLACEMENT"
 msgid "Points"
 msgstr "Points"
 
-msgid "USE GLOBAL"
-msgstr "UTILISER LE RÉGLAGE GLOBAL"
+msgid "BEFORE GAMES"
+msgstr "AVANT LES JEUX"
+
+msgid "AFTER GAMES"
+msgstr "APRÈS LES JEUX"
+
+msgid "SORTED WITH GAMES"
+msgstr "TRIÉS AVEC LES JEUX"
 
 msgid "90° CLOCKWISE"
 msgstr "90° SENS HORAIRE"
@@ -7580,6 +7721,27 @@ msgstr "OPTIONS DU JEU (MAINTENU)"
 #. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "OPTIONS"
+
+msgid "FULL NAME"
+msgstr "NOM COMPLET"
+
+msgid "WITHOUT (...) TAGS"
+msgstr "SANS LES (...)"
+
+msgid "WITHOUT [...] TAGS"
+msgstr "SANS LES [...]"
+
+msgid "WITHOUT TAGS"
+msgstr "SANS ÉTIQUETTES"
+
+msgid "REGION ONLY"
+msgstr "RÉGION SEULEMENT"
+
+msgid "DISC NUMBER ONLY"
+msgstr "NUMÉRO DE DISQUE SEULEMENT"
+
+msgid "REGION AND DISC NUMBER"
+msgstr "RÉGION ET NUMÉRO DE DISQUE"
 
 msgid ""
 "CALIBRATING GUN\n"

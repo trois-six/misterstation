@@ -885,6 +885,12 @@ msgstr "COLECCIONES DE JUEGOS PERSONALIZADAS"
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "COLECCIONES DE JUEGOS DINÁMICAS"
 
+msgid "RIGHT"
+msgstr "DERECHA"
+
+msgid "LEFT"
+msgstr "IZQUIERDA"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "AJUSTES DE MANDOS"
 
@@ -1095,6 +1101,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERANCIA AL MOVIMIENTO DEL ARMA"
 
+msgid "SAVE"
+msgstr "GUARDAR"
+
+msgid "REMOVE"
+msgstr "BORRAR"
+
+msgid "OPEN"
+msgstr "ABRIR"
+
 msgid "CORE PREFERENCE"
 msgstr "PREFERENCIA DE NÚCLEO"
 
@@ -1287,9 +1302,6 @@ msgstr "OPCIONES DEL JUEGO"
 
 msgid "SAVESTATES"
 msgstr "PARTIDAS GUARDADAS"
-
-msgid "OPEN"
-msgstr "ABRIR"
 
 msgid "START A NETPLAY GAME"
 msgstr "INICIAR UN JUEGO EN NETPLAY"
@@ -1759,9 +1771,6 @@ msgstr "CONFIGURACIÓN DE MANDO A TECLADO"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "SELECCIONAR ACCIONES A CAMBIAR"
-
-msgid "SAVE"
-msgstr "GUARDAR"
 
 msgid "DELETE"
 msgstr "BORRAR"
@@ -3378,9 +3387,6 @@ msgstr "SELECCIONA LOS BISELES A INSTALAR/ELIMINAR"
 
 msgid "UPDATE"
 msgstr "ACTUALIZAR"
-
-msgid "REMOVE"
-msgstr "BORRAR"
 
 msgid "NO MISSING BIOS FILES"
 msgstr "NO FALTAN ARCHIVOS BIOS"
@@ -6216,12 +6222,6 @@ msgid ""
 msgstr ""
 "LINUX NO SE HA ACTUALIZADO; NO SE HA MODIFICADO NADA DE LO INSTALADO.\n"
 "{}"
-
-msgid "RIGHT"
-msgstr "DERECHA"
-
-msgid "LEFT"
-msgstr "IZQUIERDA"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

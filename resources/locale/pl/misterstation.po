@@ -785,6 +785,12 @@ msgstr "AUTOMATYCZNE KOLEKCJE GIER"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "WŁASNE KOLEKCJE GIER"
 
+msgid "RIGHT"
+msgstr "PRAWO"
+
+msgid "LEFT"
+msgstr "LEWO"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "USTAWIENIA KONTROLERÓW"
 
@@ -960,6 +966,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERANCJA RUCHU PISTOLETU"
 
+msgid "SAVE"
+msgstr "ZAPISZ"
+
+msgid "REMOVE"
+msgstr "USUŃ"
+
+msgid "OPEN"
+msgstr "OTWÓRZ"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROOSIĄGNIĘCIA"
 
@@ -1119,9 +1134,6 @@ msgstr "GRA"
 
 msgid "SAVESTATES"
 msgstr "ZAPISANE STANY GRY"
-
-msgid "OPEN"
-msgstr "OTWÓRZ"
 
 msgid "START A NETPLAY GAME"
 msgstr "ROZPOCZNIJ GRĘ NETPLAY"
@@ -1510,9 +1522,6 @@ msgstr "KONFIGURACJA KLAWIATURY NA KONTROLERZE"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "WYBIERZ AKCJE DO ZMIANY"
-
-msgid "SAVE"
-msgstr "ZAPISZ"
 
 msgid "DELETE"
 msgstr "USUŃ"
@@ -2935,9 +2944,6 @@ msgstr "WYBIERZ RAMKI DO ZAINSTALOWANIA/USUNIĘCIA"
 msgid "UPDATE"
 msgstr "ZAKTUALIZUJ"
 
-msgid "REMOVE"
-msgstr "USUŃ"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "PLIKI BIOS'ÓW NA MIEJSCU"
 
@@ -3520,12 +3526,6 @@ msgstr "WYSZUKIWANIE SIECI WIFI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Wczytywanie..."
-
-msgid "RIGHT"
-msgstr "PRAWO"
-
-msgid "LEFT"
-msgstr "LEWO"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

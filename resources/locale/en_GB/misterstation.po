@@ -705,6 +705,12 @@ msgstr "AUTOMATIC GAME COLLECTIONS"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "CUSTOM GAME COLLECTIONS"
 
+msgid "RIGHT"
+msgstr "RIGHT"
+
+msgid "LEFT"
+msgstr "LEFT"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "CONTROLLER SETTINGS"
 
@@ -848,6 +854,15 @@ msgstr "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 
 msgid "GUN MOVE TOLERENCE"
 msgstr "GUN MOVE TOLERENCE"
+
+msgid "SAVE"
+msgstr "SAVE"
+
+msgid "REMOVE"
+msgstr "REMOVE"
+
+msgid "OPEN"
+msgstr "OPEN"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
@@ -1008,9 +1023,6 @@ msgstr "GAME"
 
 msgid "SAVESTATES"
 msgstr "SAVESTATES"
-
-msgid "OPEN"
-msgstr "OPEN"
 
 msgid "START A NETPLAY GAME"
 msgstr "START A NETPLAY GAME"
@@ -1357,9 +1369,6 @@ msgstr "PAD TO KEYBOARD CONFIGURATION"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "SELECT ACTIONS TO CHANGE"
-
-msgid "SAVE"
-msgstr "SAVE"
 
 msgid "DELETE"
 msgstr "DELETE"
@@ -2489,9 +2498,6 @@ msgstr "SELECT BEZELS TO INSTALL/REMOVE"
 msgid "UPDATE"
 msgstr "UPDATE"
 
-msgid "REMOVE"
-msgstr "REMOVE"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "NO MISSING BIOS FILES"
 
@@ -3006,12 +3012,6 @@ msgstr "SEARCHING WI-FI NETWORKS..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Loading..."
-
-msgid "RIGHT"
-msgstr "RIGHT"
-
-msgid "LEFT"
-msgstr "LEFT"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Load latest savestate on game launch and save state when exiting game."

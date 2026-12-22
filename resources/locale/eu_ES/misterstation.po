@@ -784,6 +784,12 @@ msgstr "JOKU KOLKEZIO AUTOMATIKOAK"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "NEURRIRA EGINDAKO JOKO KOLEKZIOAK"
 
+msgid "RIGHT"
+msgstr "ESKUIN"
+
+msgid "LEFT"
+msgstr "EZKER"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "KONTROLATZAILE KONFIGURAZIOA"
 
@@ -958,6 +964,15 @@ msgstr "Mugitu eskuineko palanka gora/behera bolumena igo edo jaisteko."
 msgid "GUN MOVE TOLERENCE"
 msgstr "PISTOLAREN MUGITZE TOLERANTZIA"
 
+msgid "SAVE"
+msgstr "GORDE"
+
+msgid "REMOVE"
+msgstr "KENDU"
+
+msgid "OPEN"
+msgstr "IREKI"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIVEMENTS"
 
@@ -1117,9 +1132,6 @@ msgstr "JOKOA"
 
 msgid "SAVESTATES"
 msgstr "EGOERA GORDETZEA"
-
-msgid "OPEN"
-msgstr "IREKI"
 
 msgid "START A NETPLAY GAME"
 msgstr "HASI SARE JOKO BERRI BAT"
@@ -1508,9 +1520,6 @@ msgstr "PAD-ETIK TEKLATURAKO KONFIGURAZIOA"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "AUKERATU ALDATU NAHI DIREN AKZIOAK"
-
-msgid "SAVE"
-msgstr "GORDE"
 
 msgid "DELETE"
 msgstr "EZABATU"
@@ -2932,9 +2941,6 @@ msgstr "AUKERATU INSTALATU/KENDU NAHI DITUZUN BEZEL-AL"
 msgid "UPDATE"
 msgstr "EGUNERATU"
 
-msgid "REMOVE"
-msgstr "KENDU"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "EZ DA BIOS FITXATEGIRIK FALTA"
 
@@ -3514,12 +3520,6 @@ msgstr "HARI GABEKO SAREAK BILATZEN..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Kargatzen..."
-
-msgid "RIGHT"
-msgstr "ESKUIN"
-
-msgid "LEFT"
-msgstr "EZKER"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

@@ -207,11 +207,20 @@ msgstr "NEI"
 msgid "NEVER"
 msgstr "aldri"
 
+msgid "RIGHT"
+msgstr "HØYRE"
+
+msgid "LEFT"
+msgstr "VENSTRE"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "KONTROLL INSTILLINGER"
 
 msgid "AUTO"
 msgstr "AUTO"
+
+msgid "SAVE"
+msgstr "LAGRE"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROUTMERKELSER"
@@ -327,9 +336,6 @@ msgstr "VELG"
 
 msgid "SAVE CHANGES?"
 msgstr "LAGRE ENDRINGER?"
-
-msgid "SAVE"
-msgstr "LAGRE"
 
 msgid "DELETE"
 msgstr "SLETT"
@@ -542,12 +548,6 @@ msgstr "INNDATA"
 
 msgid "ENABLE WI-FI"
 msgstr "AKTIVER WI-FI"
-
-msgid "RIGHT"
-msgstr "HØYRE"
-
-msgid "LEFT"
-msgstr "VENSTRE"
 
 #. Batocera 43.1: MENU
 msgid "menu"

@@ -509,6 +509,12 @@ msgstr "COLLECCIONS AUTOMATICAS"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "COLLECCIONS PERSONALIZADAS"
 
+msgid "RIGHT"
+msgstr "DRECHA"
+
+msgid "LEFT"
+msgstr "ESQUÈRRA"
+
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "PARAMÈTRES DE MANETAS"
 
@@ -524,6 +530,12 @@ msgstr "AUTO"
 #. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Desconegudas"
+
+msgid "SAVE"
+msgstr "SAVE"
+
+msgid "REMOVE"
+msgstr "SUPRIMIR"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS"
@@ -743,9 +755,6 @@ msgstr "SALVAR LAS MODIFICACIONS ?"
 
 msgid "ARE YOU SURE?"
 msgstr "PER DE BON ?"
-
-msgid "SAVE"
-msgstr "SAVE"
 
 msgid "DELETE"
 msgstr "SUPRIMIR"
@@ -1125,9 +1134,6 @@ msgstr "SISTÈMA"
 msgid "UPDATE"
 msgstr "ACTUALIZAR"
 
-msgid "REMOVE"
-msgstr "SUPRIMIR"
-
 msgid "FINISHED"
 msgstr "TERMINAT"
 
@@ -1253,12 +1259,6 @@ msgstr "RECÈRCA DE RET WIFI..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Cargament..."
-
-msgid "RIGHT"
-msgstr "DRECHA"
-
-msgid "LEFT"
-msgstr "ESQUÈRRA"
 
 msgid "Points"
 msgstr "Punts"

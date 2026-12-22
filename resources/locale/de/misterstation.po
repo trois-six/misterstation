@@ -882,6 +882,12 @@ msgstr "BENUTZERDEF. SPIELE-SAMMLUNGEN"
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "DYNAMISCHE SPIELE-SAMMLUNGEN"
 
+msgid "RIGHT"
+msgstr "RECHTS"
+
+msgid "LEFT"
+msgstr "LINKS"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "CONTROLLER EINSTELLUNGEN"
 
@@ -1090,6 +1096,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "WAFFENBEWEGUNG TOLERANZ"
 
+msgid "SAVE"
+msgstr "SPEICHERN"
+
+msgid "REMOVE"
+msgstr "ENTFERNEN"
+
+msgid "OPEN"
+msgstr "ÖFFNEN"
+
 msgid "CORE PREFERENCE"
 msgstr "CORE-PRÄFERENZ"
 
@@ -1282,9 +1297,6 @@ msgstr "SPIEL"
 
 msgid "SAVESTATES"
 msgstr "SPEICHERSTÄNDE"
-
-msgid "OPEN"
-msgstr "ÖFFNEN"
 
 msgid "START A NETPLAY GAME"
 msgstr "STARTE EIN NETPLAY-SPIEL"
@@ -1754,9 +1766,6 @@ msgstr "PAD TO KEYBOARD KONFIGURATION"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "AKTIONEN FÜR ÄNDERUNG AUSWÄHLEN"
-
-msgid "SAVE"
-msgstr "SPEICHERN"
 
 msgid "DELETE"
 msgstr "LÖSCHEN"
@@ -3374,9 +3383,6 @@ msgstr "BEZELS ZUM INSTALLIEREN/ENTFERNEN AUSWÄHLEN"
 
 msgid "UPDATE"
 msgstr "UPDATE"
-
-msgid "REMOVE"
-msgstr "ENTFERNEN"
 
 msgid "NO MISSING BIOS FILES"
 msgstr "KEINE FEHLENDEN BIOS-DATEIEN"
@@ -6209,12 +6215,6 @@ msgid ""
 msgstr ""
 "LINUX WURDE NICHT AKTUALISIERT; AN DER INSTALLATION WURDE NICHTS GEÄNDERT.\n"
 "{}"
-
-msgid "RIGHT"
-msgstr "RECHTS"
-
-msgid "LEFT"
-msgstr "LINKS"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

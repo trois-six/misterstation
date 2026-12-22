@@ -728,6 +728,12 @@ msgstr "AUTOMATISK SPILL SAMLINGER"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "EGENDEFINERT SPILLSAMLING"
 
+msgid "RIGHT"
+msgstr "HØYRE"
+
+msgid "LEFT"
+msgstr "VENSTRE"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "KONTROLLINNSTILLINGER"
 
@@ -877,6 +883,15 @@ msgstr "KONTROLLER MISTERSTATION KUN MED FØRSTE JOYSTICK"
 
 msgid "GUN MOVE TOLERENCE"
 msgstr "VÅPEN BEVEGELSE TOLERANSE"
+
+msgid "SAVE"
+msgstr "LAGRE"
+
+msgid "REMOVE"
+msgstr "FJERN"
+
+msgid "OPEN"
+msgstr "ÅPNE"
 
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROUTMERKELSER"
@@ -1037,9 +1052,6 @@ msgstr "SPILL"
 
 msgid "SAVESTATES"
 msgstr "LAGRINGSTILSTAND"
-
-msgid "OPEN"
-msgstr "ÅPNE"
 
 msgid "START A NETPLAY GAME"
 msgstr "START ET NETTSPILL"
@@ -1386,9 +1398,6 @@ msgstr "PAD TIL TASTATUR KONFIGURASJON"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "VELG HANDLINGER SOM SKAL ENDRES"
-
-msgid "SAVE"
-msgstr "LAGRE"
 
 msgid "DELETE"
 msgstr "SLETT"
@@ -2554,9 +2563,6 @@ msgstr "VELG RAMMER SOM SKAL INSTALLERES/FJERNES"
 msgid "UPDATE"
 msgstr "OPPDATER"
 
-msgid "REMOVE"
-msgstr "FJERN"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "INGEN MANGLENDE BIOS FILER"
 
@@ -3071,12 +3077,6 @@ msgstr "SØKER WI-FI-NETTVERK..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Laster..."
-
-msgid "RIGHT"
-msgstr "HØYRE"
-
-msgid "LEFT"
-msgstr "VENSTRE"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

@@ -788,6 +788,12 @@ msgstr "COLECCIONES DE JUEGOS AUTOMÁTICAS"
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "COLECCIONES DE JUEGOS PERSONALIZADAS"
 
+msgid "RIGHT"
+msgstr "DERECHA"
+
+msgid "LEFT"
+msgstr "IZQUIERDA"
+
 msgid "CONTROLLER SETTINGS"
 msgstr "AJUSTES DEL MANDO"
 
@@ -964,6 +970,15 @@ msgstr ""
 msgid "GUN MOVE TOLERENCE"
 msgstr "TOLERANCIA AL MOVIMIENTO DE LA PISTOLA"
 
+msgid "SAVE"
+msgstr "GUARDAR"
+
+msgid "REMOVE"
+msgstr "DESINSTALAR"
+
+msgid "OPEN"
+msgstr "ABRIR"
+
 msgid "RETROACHIEVEMENTS"
 msgstr "RETROACHIEVEMENTS (TROFEOS)"
 
@@ -1123,9 +1138,6 @@ msgstr "OPCIONES DEL JUEGO"
 
 msgid "SAVESTATES"
 msgstr "PARTIDAS GUARDADAS"
-
-msgid "OPEN"
-msgstr "ABRIR"
 
 msgid "START A NETPLAY GAME"
 msgstr "INICIAR PARTIDA EN NETPLAY"
@@ -1514,9 +1526,6 @@ msgstr "CONFIGURACIÓN DE MANDO A TECLADO"
 
 msgid "SELECT ACTIONS TO CHANGE"
 msgstr "SELECCIONA LAS ACCIONES A CAMBIAR"
-
-msgid "SAVE"
-msgstr "GUARDAR"
 
 msgid "DELETE"
 msgstr "BORRAR"
@@ -2940,9 +2949,6 @@ msgstr "SELECCIONA LOS BISELES A INSTALAR/ELIMINAR"
 msgid "UPDATE"
 msgstr "ACTUALIZAR"
 
-msgid "REMOVE"
-msgstr "DESINSTALAR"
-
 msgid "NO MISSING BIOS FILES"
 msgstr "NO FALTAN ARCHIVOS BIOS"
 
@@ -3522,12 +3528,6 @@ msgstr "BUSCANDO REDES INALÁMBRICAS..."
 #. Batocera 43.1: Loading...
 msgid "LOADING..."
 msgstr "Cargando..."
-
-msgid "RIGHT"
-msgstr "DERECHA"
-
-msgid "LEFT"
-msgstr "IZQUIERDA"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
