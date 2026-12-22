@@ -190,7 +190,7 @@ impl GridGameListView {
         let src = self.grid.borrow().get_image_source();
 
         if src == ImageSource::Image {
-            return file.get_image_path();
+            return file.get_shown_image_path();
         } else if src == ImageSource::Marquee {
             let marquee = file.get_marquee_path();
             // Batocera: a game without a marquee shows its thumbnail
@@ -199,7 +199,7 @@ impl GridGameListView {
             }
         }
 
-        file.get_thumbnail_path()
+        file.get_shown_thumbnail_path()
     }
 
     /// `initMDLabels()`.
@@ -268,7 +268,7 @@ impl GridGameListView {
                 }
                 self.image
                     .borrow_mut()
-                    .set_image_async(&file.get_image_path(), false);
+                    .set_image_async(&file.get_shown_image_path(), false);
 
                 self.md.set_values(&file);
 
@@ -342,7 +342,8 @@ impl SimpleGameListView for GridGameListView {
             // `batocera` theme, the opt-in decorations with a RetroPie one
             // (a tile's text has no image: no region flag)
             let system = self.simple.root.get_system();
-            let formatter = game_name_formatter::GameNameFormatter::for_list(&system);
+            let folder = self.simple.shown_folder();
+            let formatter = game_name_formatter::GameNameFormatter::for_list(&system, &folder);
             let names = crate::app::file_data::ShowFilenamesMemo::default();
             for it in files {
                 let image_path = self.get_image_path(it);

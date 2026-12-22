@@ -567,6 +567,11 @@ pub fn show_folder_preview(
     md.description.borrow_mut().set_text(&desc);
     md.desc_container.borrow_mut().reset();
 
+    // Degauss: the panel shows the folder's single artwork, no grid
+    if file.folder_artwork_game().is_some() {
+        return;
+    }
+
     let (first, thumbs) = batocera_details::folder_thumbnails(file);
     let Some(first) = first else {
         return;
@@ -613,7 +618,7 @@ pub fn show_folder_preview(
 
     // (an image a theme hides, or doesn't define in Batocera's own views,
     // is not one: Batocera makes none)
-    if file.get_image_path().is_empty() && hosts.image.borrow().is_visible() {
+    if file.get_shown_image_path().is_empty() && hosts.image.borrow().is_visible() {
         let mut image = hosts.image.borrow_mut();
         if video.is_none() {
             image.set_image("", false);
@@ -843,10 +848,10 @@ impl DetailedGameListView {
                 }
                 self.thumbnail
                     .borrow_mut()
-                    .set_image_async(&file.get_thumbnail_path(), false);
+                    .set_image_async(&file.get_shown_thumbnail_path(), false);
                 self.image
                     .borrow_mut()
-                    .set_image_async(&file.get_image_path(), false);
+                    .set_image_async(&file.get_shown_image_path(), false);
                 // Batocera: no marquee of ES's (see `apply_theme`)
                 if !self.basic.simple.theme.is_batocera() {
                     self.marquee

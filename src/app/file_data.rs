@@ -56,7 +56,7 @@ use crate::app::platform_id::PlatformId;
 use crate::app::system_data::{
     EmulatorData, SystemData, SystemDataRef, SystemEnvironmentData, multi_disk,
 };
-use crate::app::views::ui_mode_controller;
+use crate::app::views::{folder_options, ui_mode_controller};
 use crate::core::backend::EventSource;
 use crate::core::locale::{self, tr};
 use crate::core::utils::fx_hasher::FxHasher;
@@ -268,6 +268,34 @@ impl DisplayStamp {
             settings: settings::generation(),
             system_conf: system_conf::generation(),
         }
+    }
+}
+
+/// What [`FileData::folder_artwork_game`] has seen.
+#[derive(Default)]
+struct ArtworkSearch {
+    /// The first game with a picture.
+    game: Option<FileDataRef>,
+    /// Several games share that picture.
+    shared: bool,
+    /// A game has no picture.
+    missing: bool,
+    /// No picture can stand for the folder.
+    ambiguous: bool,
+}
+
+impl ArtworkSearch {
+    fn add(&mut self, game: &FileDataRef) {
+        let picture = game.own_picture("image", "thumbnail");
+        if picture.is_empty() {
+            self.missing = true;
+        } else if let Some(first) = &self.game {
+            self.shared = true;
+            self.ambiguous = first.own_picture("image", "thumbnail") != picture;
+        } else {
+            self.game = Some(game.clone());
+        }
+        self.ambiguous |= self.shared && self.missing;
     }
 }
 
@@ -978,6 +1006,77 @@ impl FileData {
         image
     }
 
+    /// The image the game lists show for this entry: [`Self::get_image_path`],
+    /// or the artwork a folder without an image takes from its games
+    /// ([`Self::folder_artwork_game`]).
+    pub fn get_shown_image_path(&self) -> String {
+        let image = self.get_image_path();
+        if !image.is_empty() {
+            return image;
+        }
+        self.folder_artwork_game()
+            .map(|game| game.own_picture("image", "thumbnail"))
+            .unwrap_or_default()
+    }
+
+    /// The thumbnail the game lists show, as [`Self::get_shown_image_path`].
+    pub fn get_shown_thumbnail_path(&self) -> String {
+        let thumbnail = self.get_thumbnail_path();
+        if !thumbnail.is_empty() {
+            return thumbnail;
+        }
+        self.folder_artwork_game()
+            .map(|game| game.own_picture("thumbnail", "image"))
+            .unwrap_or_default()
+    }
+
+    /// The metadata's `key`, else `other`.
+    fn own_picture(&self, key: &str, other: &str) -> String {
+        let md = self.metadata.borrow();
+        let picture = md.get(key);
+        if picture.is_empty() {
+            md.get(other)
+        } else {
+            picture
+        }
+        .to_owned()
+    }
+
+    /// Degauss's folder artwork (FOLDER ARTWORK FROM A SINGLE GAME, off by
+    /// default): the game whose picture this folder shows. The folder holds
+    /// exactly one game with a picture, whatever the games without one, or
+    /// all its games share one picture; hidden entries don't count. `None`
+    /// for two pictures, or several games sharing one beside a game without
+    /// any.
+    ///
+    /// Answered from the loaded lists: the metadata only, no file is looked
+    /// up and nothing is written. The walk ends at the second picture.
+    pub fn folder_artwork_game(&self) -> Option<FileDataRef> {
+        if self.r#type != FileType::Folder || !settings::get_bool("FolderArtworkFromGame") {
+            return None;
+        }
+        let mut found = ArtworkSearch::default();
+        self.search_artwork(&mut found);
+        found.game.filter(|_| !found.ambiguous)
+    }
+
+    /// The walk of [`Self::folder_artwork_game`].
+    fn search_artwork(&self, found: &mut ArtworkSearch) {
+        for child in self.get_children().iter() {
+            if found.ambiguous {
+                return;
+            }
+            if child.is_hidden() {
+                continue;
+            }
+            match child.get_type() {
+                FileType::Folder => child.search_artwork(found),
+                FileType::Game => found.add(child),
+                FileType::Placeholder => {}
+            }
+        }
+    }
+
     /// `getChildrenListToDisplay()`: the children the filters of the
     /// system being viewed let through.
     ///
@@ -1050,7 +1149,9 @@ impl FileData {
         let idx = system.get_index().borrow();
         let filtered = idx.is_filtered();
         let options = DisplayOptions::of(&own_system);
-        if !filtered && options.is_plain() {
+        // Degauss: the folder's own FOLDER POSITION, else SHOW FOLDERS FIRST
+        let folders = folder_options::folder_place(self);
+        if !filtered && options.is_plain() && folders == FolderPlace::Sorted {
             return false;
         }
 
@@ -1138,12 +1239,16 @@ impl FileData {
             );
         }
 
-        if options.favorites_first || options.folders_first {
+        if options.favorites_first || folders != FolderPlace::Sorted {
             // stable: the sort order is kept inside each group
             out.sort_by_key(|f| {
                 (
                     options.favorites_first && !f.is_favorite(),
-                    options.folders_first && f.get_type() != FileType::Folder,
+                    match folders {
+                        FolderPlace::First => f.get_type() != FileType::Folder,
+                        FolderPlace::Last => f.get_type() == FileType::Folder,
+                        FolderPlace::Sorted => false,
+                    },
                 )
             });
         }
@@ -3034,6 +3139,18 @@ impl FolderViewMode {
     }
 }
 
+/// Where a list puts its sub-folders: Batocera's `ShowFoldersFirst`, or
+/// the open folder's own choice (Degauss, `folder_options`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FolderPlace {
+    /// Before the games.
+    First,
+    /// After the games.
+    Last,
+    /// Sorted with the games, as ES.
+    Sorted,
+}
+
 /// What Batocera's `getChildrenListToDisplay` reads besides the filter
 /// index, for one system.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -3047,8 +3164,6 @@ pub struct DisplayOptions {
     /// `getShowFavoritesFirst()`: `FavoritesFirst` or
     /// `<system>.FavoritesFirst`, never for `favorites` and `recent`.
     pub favorites_first: bool,
-    /// `ShowFoldersFirst`.
-    pub folders_first: bool,
     /// `<system>.HiddenExt` (D24, lower-cased, without the dot): games with
     /// one of these extensions are left out; none for collections and
     /// non-game systems (`SystemData::get_hidden_extensions`).
@@ -3067,7 +3182,6 @@ impl DisplayOptions {
             folder_view_mode: FolderViewMode::from_setting(&system.get_folder_view_mode()),
             show_hidden,
             favorites_first: system.get_show_favorites_first(),
-            folders_first: settings::get_bool("ShowFoldersFirst"),
             hidden_extensions: system.get_hidden_extensions(),
         }
     }
@@ -3077,7 +3191,6 @@ impl DisplayOptions {
         self.folder_view_mode == FolderViewMode::Always
             && self.show_hidden
             && !self.favorites_first
-            && !self.folders_first
             && self.hidden_extensions.is_empty()
     }
 }

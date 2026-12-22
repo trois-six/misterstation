@@ -187,11 +187,17 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("ExitOnRebootRequired", B(false)),
         ("FavoritesFirst", B(false)),
         ("FirstJoystickOnly", B(false)),
+        // Degauss: a folder shows its single game's artwork
+        // (`FileData::folder_artwork_game`)
+        ("FolderArtworkFromGame", B(false)),
         ("FolderViewMode", S("never")),
         ("FontScale", S("")),
         ("ForceSmallScreen", S("")),
         ("FpsLimit", I(0)),
         ("FullScreenMenu", S("")),
+        // Degauss: the tags of the names the game lists show
+        // (`views::gamelist::name_tags`)
+        ("GameNameDisplay", S("")),
         ("GameOptionsAtNorth", B(false)),
         ("GameTransitionStyle", S("auto")),
         // the owner's decision (not Batocera's): the light guns navigate

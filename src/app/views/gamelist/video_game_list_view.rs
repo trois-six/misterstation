@@ -241,7 +241,7 @@ impl VideoGameListView {
                 }
                 self.thumbnail
                     .borrow_mut()
-                    .set_image_async(&file.get_thumbnail_path(), false);
+                    .set_image_async(&file.get_shown_thumbnail_path(), false);
                 // Batocera: no marquee of ES's (see `apply_theme`)
                 if !self.basic.simple.theme.is_batocera() {
                     self.marquee
@@ -250,7 +250,7 @@ impl VideoGameListView {
                 }
                 self.image
                     .borrow_mut()
-                    .set_image_async(&file.get_image_path(), false);
+                    .set_image_async(&file.get_shown_image_path(), false);
 
                 self.md.set_values(&file);
 

@@ -229,13 +229,13 @@ impl CarouselGameListView {
                 }
                 self.thumbnail
                     .borrow_mut()
-                    .set_image_async(&file.get_thumbnail_path(), false);
+                    .set_image_async(&file.get_shown_thumbnail_path(), false);
                 self.marquee
                     .borrow_mut()
                     .set_image_async(&file.get_marquee_path(), false);
                 self.image
                     .borrow_mut()
-                    .set_image_async(&file.get_image_path(), false);
+                    .set_image_async(&file.get_shown_image_path(), false);
                 self.md.set_values(&file);
 
                 // Batocera (V9, V12)
@@ -386,7 +386,8 @@ impl SimpleGameListView for CarouselGameListView {
                 .shows_parent_folder()
                 .then(|| self.simple.create_parent_folder_data());
             // V4: the decorated names (the text only: an item has no flag)
-            let formatter = GameNameFormatter::new(&self.simple.root.get_system());
+            let system = self.simple.root.get_system();
+            let formatter = GameNameFormatter::for_folder(&system, &self.simple.shown_folder());
             let mut list = self.list.borrow_mut();
             if let Some(folder) = &parent_folder {
                 list.add(". .", folder.clone());
@@ -460,28 +461,12 @@ impl IGameListView for CarouselGameListView {
         let Some(parent) = cursor.get_parent() else {
             return;
         };
+        // the cursor stack of the folder shown (first: the list's `..`
+        // entry, path and names are its folder's)
+        self.simple.enter(&parent);
         self.populate_list(&parent.get_children_list_to_display());
         self.list.borrow_mut().set_cursor(cursor);
         self.cursor_changed_hook();
-
-        // the cursor stack of the folder shown
-        let stack = &mut self.simple;
-        if stack.cursor_stack.last() != Some(&parent) {
-            let mut tmp = Vec::new();
-            let mut ptr = Some(parent);
-            while let Some(p) = ptr {
-                if p == stack.root {
-                    break;
-                }
-                ptr = p.get_parent();
-                tmp.push(p);
-            }
-
-            stack.cursor_stack.clear();
-            while let Some(p) = tmp.pop() {
-                stack.cursor_stack.push(p);
-            }
-        }
     }
     fn get_viewport_top(&mut self) -> i32 {
         -1

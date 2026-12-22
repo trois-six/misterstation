@@ -231,6 +231,25 @@ impl ISimpleGameListView {
         folder
     }
 
+    /// The folder the list shows: the last one entered, else the system's.
+    pub fn shown_folder(&self) -> FileDataRef {
+        self.cursor_stack.last().unwrap_or(&self.root).clone()
+    }
+
+    /// The cursor stack of a cursor set in `folder` (ES's `setCursor`).
+    pub fn enter(&mut self, folder: &FileDataRef) {
+        if self.cursor_stack.last() == Some(folder) {
+            return;
+        }
+        self.cursor_stack.clear();
+        let mut ptr = Some(folder.clone());
+        while let Some(p) = ptr.filter(|p| *p != self.root) {
+            ptr = p.get_parent();
+            self.cursor_stack.push(p);
+        }
+        self.cursor_stack.reverse();
+    }
+
     /// Whether the `..` entry is shown: in a sub-folder, with the system's
     /// `ShowParentFolder` (V7).
     pub fn shows_parent_folder(&self) -> bool {

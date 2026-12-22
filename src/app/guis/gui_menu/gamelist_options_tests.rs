@@ -18,11 +18,14 @@ use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
 /// The rows added to ES's UI SETTINGS under the GAMELIST OPTIONS and
 /// ICONS headers, in Batocera's order and wording (its SHOW HIDDEN FILES
 /// and IGNORE LEADING ARTICLES WHEN SORTING are ES's own rows there).
-const ROWS: [&str; 14] = [
+const ROWS: [&str; 16] = [
     "SHOW FAVORITES ON TOP",
     "SHOW FOLDERS",
     "SHOW FOLDERS FIRST",
     "SHOW '..' PARENT FOLDER",
+    // Degauss parity
+    "FOLDER ARTWORK FROM A SINGLE GAME",
+    "GAME NAME DISPLAY",
     "SHOW FILENAMES INSTEAD",
     "SHOW TAGS ICONS",
     "SHOW REGION FLAG",
@@ -185,7 +188,7 @@ fn list(label: &str) -> (Vec<String>, Vec<String>) {
 
 /// The names `nes`'s game list shows, as its view builds them.
 fn shown(system: &SystemDataRef) -> Vec<String> {
-    let formatter = GameNameFormatter::for_list(system);
+    let formatter = GameNameFormatter::for_list(system, system.get_root_folder());
     system
         .get_root_folder()
         .get_children_list_to_display()
@@ -525,7 +528,7 @@ fn lists_follow_the_rows_and_the_per_system_overrides_win() {
     open_ui_settings();
     step(&env, "SHOW REGION FLAG", 1); // NO -> BEFORE NAME
     clear_stack();
-    let f = GameNameFormatter::for_list(&s).expect("a flag to draw");
+    let f = GameNameFormatter::for_list(&s, s.get_root_folder()).expect("a flag to draw");
     let alpha = s
         .get_root_folder()
         .get_children_list_to_display()
@@ -537,12 +540,12 @@ fn lists_follow_the_rows_and_the_per_system_overrides_win() {
     assert_eq!(name.text, " Alpha");
     assert_eq!(name.flag.map(|f| f.place), Some(FlagPlace::Before));
     system_conf::set("nes.ShowFlags", "0");
-    assert!(GameNameFormatter::for_list(&s).is_none());
+    assert!(GameNameFormatter::for_list(&s, s.get_root_folder()).is_none());
     system_conf::set("nes.ShowFlags", "");
     open_ui_settings();
     step(&env, "SHOW REGION FLAG", 2); // BEFORE NAME -> NO
     clear_stack();
-    assert!(GameNameFormatter::for_list(&s).is_none());
+    assert!(GameNameFormatter::for_list(&s, s.get_root_folder()).is_none());
 
     // SHOW TAGS ICONS before the name; the system's NO wins
     open_ui_settings();
@@ -562,9 +565,9 @@ fn lists_follow_the_rows_and_the_per_system_overrides_win() {
     step(&env, "SHOW TAGS ICONS", 2); // BEFORE NAME -> NO
     flip("SHOW SAVESTATE ICON");
     clear_stack();
-    assert!(GameNameFormatter::for_list(&s).is_some());
+    assert!(GameNameFormatter::for_list(&s, s.get_root_folder()).is_some());
     system_conf::set("nes.ShowSaveStates", "0");
-    assert!(GameNameFormatter::for_list(&s).is_none());
+    assert!(GameNameFormatter::for_list(&s, s.get_root_folder()).is_none());
 
     cleanup();
 }

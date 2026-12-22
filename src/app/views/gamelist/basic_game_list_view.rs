@@ -146,7 +146,8 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
             // Batocera (V4): `GameNameFormatter`, all of it with a
             // `batocera` theme, the opt-in decorations with a RetroPie one
             let system = self.basic().simple.root.get_system();
-            let formatter = game_name_formatter::GameNameFormatter::for_list(&system);
+            let folder = self.basic().simple.shown_folder();
+            let formatter = game_name_formatter::GameNameFormatter::for_list(&system, &folder);
             self.basic()
                 .decorated
                 .set(formatter.as_ref().is_some_and(|f| f.is_batocera()));
@@ -209,32 +210,15 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
         self.cursor_changed_hook();
         if !refresh_list_cursor_pos && not_in_list && !cursor.is_place_holder() {
             let parent = cursor.get_parent().expect("the cursor has a parent");
+            // update our cursor stack in case our cursor just got set to some folder we weren't in before
+            // (first: the list's `..` entry, path and names are its folder's)
+            self.basic_mut().simple.enter(&parent);
             self.populate_list(&parent.get_children_list_to_display());
             // this extra call is needed iff a system has games organized in folders
             // and the cursor is focusing a game in a folder
             if parent.get_type() == FileType::Folder {
                 self.basic().list.borrow_mut().set_cursor(cursor);
                 self.cursor_changed_hook();
-            }
-
-            // update our cursor stack in case our cursor just got set to some folder we weren't in before
-            let stack = &mut self.basic_mut().simple;
-            if stack.cursor_stack.last() != Some(&parent) {
-                let mut tmp = Vec::new();
-                let mut ptr = Some(parent);
-                while let Some(p) = ptr {
-                    if p == stack.root {
-                        break;
-                    }
-                    ptr = p.get_parent();
-                    tmp.push(p);
-                }
-
-                // flip the stack and put it in mCursorStack
-                stack.cursor_stack.clear();
-                while let Some(p) = tmp.pop() {
-                    stack.cursor_stack.push(p);
-                }
             }
         }
     }

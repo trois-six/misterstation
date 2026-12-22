@@ -1,5 +1,6 @@
 //! Port of `es-app/src/views`.
 
+pub mod folder_options;
 pub mod folder_rotation;
 pub mod gamelist;
 pub mod hold_shortcuts;

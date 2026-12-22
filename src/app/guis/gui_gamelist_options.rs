@@ -327,6 +327,8 @@ struct State {
     /// Degauss's folder rotation: the folder open in the list and its
     /// FOLDER SCREEN ROTATION row.
     folder_rotation: RefCell<Option<FolderRotationRow>>,
+    /// Degauss's FOLDER POSITION and GAME NAME DISPLAY of the list's folder.
+    folder_choices: RefCell<Option<FolderChoices>>,
 }
 
 impl State {
@@ -654,6 +656,7 @@ impl GuiGamelistOptions {
             list_sort: RefCell::new(None),
             view_mode: RefCell::new(None),
             folder_rotation: RefCell::new(None),
+            folder_choices: RefCell::new(None),
         });
         // a Batocera installation: Batocera 43.1's screen (title, BACK,
         // rows); elsewhere ES's with Batocera's entries
@@ -968,8 +971,9 @@ impl GuiGamelistOptions {
                 }),
             );
 
-            // Degauss's Folder Options: the open folder's screen rotation
+            // Degauss's Folder Options: the open folder's own choices
             let open = state.get_gamelist().borrow().open_folder();
+            add_folder_choices(&menu, &state, system, open.as_ref());
             if let Some(folder) = open {
                 use crate::app::views::folder_rotation;
                 let current = folder_rotation::folder_rotation(&folder)
@@ -1260,7 +1264,69 @@ impl GuiGamelistOptions {
     }
 }
 
+/// The rows of [`add_folder_choices`]: the folder, and each option's key
+/// and list.
+type FolderChoices = (
+    FileDataRef,
+    [(&'static str, Rc<RefCell<OptionListComponent<String>>>); 2],
+);
+
+/// Degauss's Folder Options in VIEW OPTIONS: FOLDER POSITION and GAME NAME
+/// DISPLAY of the folder the list shows, the system's own at its top
+/// (`folder_options`), USE GLOBAL by default.
+fn add_folder_choices(
+    menu: &Rc<RefCell<MenuComponent>>,
+    state: &State,
+    system: &SystemDataRef,
+    open: Option<&FileDataRef>,
+) {
+    use crate::app::views::folder_options::{self, FOLDERS_KEY, NAMES_KEY};
+    use crate::app::views::gamelist::name_tags::NameTags;
+    let folder = open.unwrap_or(system.get_root_folder()).clone();
+    let row = |title: &'static str, key: &'static str, choices: &[(&str, &str)]| {
+        let current = folder_options::get(&folder, key);
+        let list = OptionListComponent::<String>::new(title, false);
+        for &(label, value) in choices {
+            list.borrow_mut()
+                .add(label, value.to_owned(), value == current);
+        }
+        menu.borrow_mut()
+            .add_with_label(title, list.clone(), false, true);
+        (key, list)
+    };
+    let places = folder_options::folder_place_choices();
+    let mut names = vec![(tr("USE GLOBAL"), "")];
+    names.extend(NameTags::choices());
+    let rows = [
+        row(tr("FOLDER POSITION"), FOLDERS_KEY, &places),
+        row(tr("GAME NAME DISPLAY"), NAMES_KEY, &names),
+    ];
+    *state.folder_choices.borrow_mut() = Some((folder, rows));
+}
+
 impl State {
+    /// Saves the open folder's changed choices and shows them.
+    fn save_folder_choices(&self) {
+        use crate::app::views::folder_options;
+        let Some((folder, rows)) = self.folder_choices.borrow_mut().take() else {
+            return;
+        };
+        let mut changed = false;
+        for (key, list) in rows {
+            let value = list.borrow().get_selected();
+            if value != folder_options::get(&folder, key) {
+                folder_options::set(&folder, key, &value);
+                changed = true;
+            }
+        }
+        if changed {
+            crate::core::system_conf::save();
+            self.get_gamelist()
+                .borrow_mut()
+                .on_file_changed(self.system.get_root_folder(), FileChangeType::FileSorted);
+        }
+    }
+
     /// `~GuiGamelistOptions`: run when the menu is deleted (a window close
     /// hook, see [`window::set_close_hook`]), while the view controller
     /// and the system still exist, as in ES.
@@ -1277,6 +1343,8 @@ impl State {
                 folder_rotation::preview(&folder, rotation);
             }
         }
+
+        self.save_folder_choices();
 
         let root = self.system.get_root_folder().clone();
         // apply sort (Batocera: remembered for the system)
@@ -1623,7 +1691,7 @@ pub(crate) mod tests {
         let gui = open(&system);
         let labels = labels(&gui);
         let row = labels.iter().position(|l| l == ROW).unwrap();
-        assert_eq!(labels[row - 1], "VIEW CUSTOMIZATION");
+        assert_eq!(labels[row - 1], "GAME NAME DISPLAY");
         let list = gui
             .borrow()
             .state
@@ -1725,6 +1793,43 @@ pub(crate) mod tests {
         set_folder_rotation_back(&vert);
     }
 
+    /// Degauss's FOLDER POSITION and GAME NAME DISPLAY: USE GLOBAL at
+    /// first, saved for the folder shown when the menu closes.
+    #[test]
+    fn folder_choices_are_saved_for_the_folder_shown() {
+        use crate::app::views::folder_options::{self, FOLDERS_KEY, NAMES_KEY};
+        let fx = Fixture::new();
+        let system = fx.system("arcade", &[], &["vert/a.nes", "b.nes"]);
+        let root = system.get_root_folder().clone();
+        let vert = test_util::child(&root, "vert");
+        let view = fake::set_view(&system, &test_util::child(&vert, "a"));
+        view.borrow_mut().open = Some(vert.clone());
+        let choose = |row: usize, value: &str| {
+            let gui = open(&system);
+            let (folder, rows) = gui.borrow().state.folder_choices.borrow().clone().unwrap();
+            assert!(folder == vert);
+            rows[row].1.borrow_mut().clear();
+            rows[row]
+                .1
+                .borrow_mut()
+                .add_range(&[("chosen", value)], value);
+            window::remove_gui(gui.borrow().id());
+            window::flush_deferred();
+        };
+        // untouched: nothing saved
+        choose(0, "");
+        assert_eq!(folder_options::get(&vert, FOLDERS_KEY), "");
+        choose(0, "last");
+        choose(1, "region");
+        assert_eq!(folder_options::get(&vert, FOLDERS_KEY), "last");
+        assert_eq!(folder_options::get(&vert, NAMES_KEY), "region");
+        assert_eq!(folder_options::get(&root, FOLDERS_KEY), "");
+        choose(0, "");
+        choose(1, "");
+        assert_eq!(folder_options::get(&vert, FOLDERS_KEY), "");
+        assert_eq!(folder_options::get(&vert, NAMES_KEY), "");
+    }
+
     fn set_folder_rotation_back(folder: &FileDataRef) {
         crate::app::views::folder_rotation::set_folder_rotation(folder, None);
     }
@@ -1750,6 +1855,8 @@ pub(crate) mod tests {
                 "JUMP TO ...",
                 "SORT GAMES BY",
                 "VIEW CUSTOMIZATION",
+                "FOLDER POSITION",
+                "GAME NAME DISPLAY",
                 "EDIT THIS GAME'S METADATA"
             ]
         );
@@ -1800,6 +1907,8 @@ pub(crate) mod tests {
                 "JUMP TO ...",
                 "SORT GAMES BY",
                 "VIEW CUSTOMIZATION",
+                "FOLDER POSITION",
+                "GAME NAME DISPLAY",
                 "EDIT THIS GAME'S METADATA"
             ]
         );
@@ -2215,7 +2324,9 @@ pub(crate) mod tests {
                 "SELECT RANDOM GAME",
                 // Batocera's VIEW OPTIONS (no view style: the theme has two
                 // views at most)
-                "VIEW CUSTOMIZATION"
+                "VIEW CUSTOMIZATION",
+                "FOLDER POSITION",
+                "GAME NAME DISPLAY"
             ]
         );
         assert!(gui.borrow().list_sort().is_none());
@@ -2245,7 +2356,9 @@ pub(crate) mod tests {
                 "SELECT RANDOM GAME",
                 "JUMP TO GAME BEGINNING WITH THE LETTER",
                 "SORT GAMES BY",
-                "VIEW CUSTOMIZATION"
+                "VIEW CUSTOMIZATION",
+                "FOLDER POSITION",
+                "GAME NAME DISPLAY"
             ]
         );
         let buttons: Vec<String> = menu
@@ -2276,7 +2389,9 @@ pub(crate) mod tests {
                 "OTHER FILTERS",
                 "SELECT RANDOM GAME",
                 "SORT GAMES BY",
-                "VIEW CUSTOMIZATION"
+                "VIEW CUSTOMIZATION",
+                "FOLDER POSITION",
+                "GAME NAME DISPLAY"
             ]
         );
         drop(gui);
@@ -2328,8 +2443,8 @@ pub(crate) mod tests {
         fake::set_view(&mine, &zelda);
         let gui = open(&mine);
         let l = labels(&gui);
-        assert_eq!(l[l.len() - 1], "VIEW CUSTOMIZATION");
-        assert_eq!(l[l.len() - 2], "DELETE COLLECTION");
+        assert_eq!(l[l.len() - 3], "VIEW CUSTOMIZATION");
+        assert_eq!(l[l.len() - 4], "DELETE COLLECTION");
         assert!(!l.iter().any(|l| l.starts_with("FINISH EDITING")));
         assert!(!l.contains(&"GET NEW RANDOM GAMES".to_owned()));
         assert!(!l.contains(&"EDIT THIS GAME'S METADATA".to_owned()));
@@ -2356,8 +2471,8 @@ pub(crate) mod tests {
         let gui = open(&bundle);
         let l = labels(&gui);
         assert!(l.contains(&"ADD/REMOVE GAMES TO THIS GAME COLLECTION".to_owned()));
-        assert_eq!(l[l.len() - 2], "DELETE COLLECTION");
-        assert_eq!(l.last().unwrap(), "VIEW CUSTOMIZATION");
+        assert_eq!(l[l.len() - 4], "DELETE COLLECTION");
+        assert_eq!(l[l.len() - 3], "VIEW CUSTOMIZATION");
         select(&cfg, &gui, "ADD/REMOVE GAMES TO THIS GAME COLLECTION");
         assert_eq!(window::get_gui_stack_size(), 1);
         assert_eq!(fake::take_log(), ["edit mode mine"]);
