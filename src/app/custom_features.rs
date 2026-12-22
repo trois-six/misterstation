@@ -87,6 +87,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::app::mister::mgl::MglOption;
+use crate::core::components::system_status;
 use crate::core::paths;
 use crate::core::system_conf;
 use crate::core::test_lock;
@@ -111,6 +112,9 @@ pub const RETROARCH_PREFIX: &str = "retroarch.";
 pub const MISTER_PREFIX: &str = "mister.";
 /// Separates the OSD page from the option label in a `mister.` key.
 pub const MISTER_PAGE_SEPARATOR: &str = "::";
+/// The `requires` value offering a feature only on a device with a battery
+/// (Batocera 4048e8dd).
+const REQUIRES_BATTERY: &str = "battery";
 /// The RetroArch config file's name, in the temporary folder.
 const RETROARCH_CONFIG_FILE: &str = "misterstation-retroarch.cfg";
 
@@ -265,14 +269,20 @@ pub enum Target {
 
 impl Feature {
     /// `CustomFeature::isAvailable`: no `requires`, or its key is set.
+    /// Batocera 4048e8dd: `requires="battery"` offers the feature only on a
+    /// device with a battery.
     pub fn is_available(&self) -> bool {
+        if self.required_setting == REQUIRES_BATTERY {
+            return system_status::battery().has_battery;
+        }
         self.required_setting.is_empty() || !system_conf::get(&self.required_setting).is_empty()
     }
 
     /// `CustomFeature::availableChoices`: with a required setting, only the
-    /// choices it lists (space separated) are offered.
+    /// choices it lists (space separated) are offered; `battery` filters
+    /// nothing.
     pub fn available_choices(&self) -> Vec<&Choice> {
-        if self.required_setting.is_empty() {
+        if self.required_setting.is_empty() || self.required_setting == REQUIRES_BATTERY {
             return self.choices.iter().collect();
         }
         let supported = system_conf::get(&self.required_setting);
@@ -1744,6 +1754,15 @@ mod tests {
             .map(|c| c.value.clone())
             .collect();
         assert_eq!(values, ["b"]);
+
+        // Batocera 4048e8dd: `battery` follows the battery, every choice kept
+        let f = Feature {
+            required_setting: REQUIRES_BATTERY.into(),
+            ..f
+        };
+        system_conf::set("battery", "");
+        assert_eq!(f.is_available(), system_status::battery().has_battery);
+        assert_eq!(f.available_choices().len(), 2);
     }
 
     #[test]

@@ -4857,3 +4857,67 @@ msgstr "MASQUER LES JEUX ARCADE SANS ROMS"
 
 msgid "Hides the arcade games whose ROM zips are missing."
 msgstr "Masque les jeux arcade dont les zips de ROMs sont absents."
+
+# machine translation, to review
+msgid "TRACKBALLS AND SPINNERS"
+msgstr "TRACKBALLS ET SPINNERS"
+
+# machine translation, to review
+msgid "DECLARE A NEW TRACKBALL"
+msgstr "DÉCLARER UN NOUVEAU TRACKBALL"
+
+# machine translation, to review
+msgid "DECLARE A NEW SPINNER"
+msgstr "DÉCLARER UN NOUVEAU SPINNER"
+
+# machine translation, to review
+msgid "TRACKBALLS"
+msgstr "TRACKBALLS"
+
+# machine translation, to review
+msgid "SPINNERS"
+msgstr "SPINNERS"
+
+# machine translation, to review
+msgid "USER DEFINED"
+msgstr "DÉFINI PAR L'UTILISATEUR"
+
+# machine translation, to review
+msgid "DO YOU WANT TO REMOVE THIS TRACKBALL"
+msgstr "VOULEZ-VOUS SUPPRIMER CE TRACKBALL"
+
+# machine translation, to review
+msgid "DO YOU WANT TO REMOVE THIS SPINNER"
+msgstr "VOULEZ-VOUS SUPPRIMER CE SPINNER"
+
+# machine translation, to review
+msgid "YOU'VE 8 SECONDS TO MOVE THE DEVICE AS MUCH AS POSSIBLE"
+msgstr "VOUS AVEZ 8 SECONDES POUR BOUGER LE PÉRIPHÉRIQUE LE PLUS POSSIBLE"
+
+# machine translation, to review
+msgid "SHOW OVERLAY WHEN BRIGHTNESS CHANGES"
+msgstr "AFFICHER UNE INCRUSTATION QUAND LA LUMINOSITÉ CHANGE"
+
+# machine translation, to review
+msgid "BATTERY CHARGING"
+msgstr "CHARGE DE LA BATTERIE"
+
+# machine translation, to review
+msgid "LONG LIFE"
+msgstr "LONGUE DURÉE"
+
+# machine translation, to review
+msgid "Long life charges to about 80% to slow battery wear."
+msgstr "Longue durée charge à environ 80 % pour ralentir l'usure de la batterie."
+
+# machine translation, to review
+msgid "GRAPHICS CARD"
+msgstr "CARTE GRAPHIQUE"
+
+# machine translation, to review
+msgid "The card that MiSTerStation and games render on. The screen stays on the card it is plugged into."
+msgstr "La carte sur laquelle MiSTerStation et les jeux s'affichent. L'écran reste sur la carte où il est branché."
+
+# machine translation, to review
+msgid "Requests limit exceeded"
+msgstr "Limite de requêtes dépassée"

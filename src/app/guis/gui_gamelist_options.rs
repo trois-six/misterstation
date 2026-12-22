@@ -560,6 +560,7 @@ impl State {
             game: file.clone(),
             system: file.get_system(),
             name_override: String::new(),
+            is_manual_scrape: false,
         };
 
         let this = self.clone();

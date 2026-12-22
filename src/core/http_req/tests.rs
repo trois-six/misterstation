@@ -688,3 +688,30 @@ fn file_url_paths() {
     assert_eq!(file_url_path("https://a/b"), None);
     assert_eq!(file_url_path("file:"), None);
 }
+
+#[test]
+fn gzip_bodies_sent_unasked_are_inflated() {
+    use flate2::write::GzEncoder;
+    let gz = |data: &[u8]| {
+        let mut enc = GzEncoder::new(Vec::new(), flate2::Compression::default());
+        enc.write_all(data).unwrap();
+        enc.finish().unwrap()
+    };
+    let gzip = vec![("Content-Encoding".to_owned(), "gzip".to_owned())];
+    let inflate = |content: Vec<u8>, headers: &[(String, String)], max: u64| {
+        gunzip_unasked(content, headers, max).map_err(|f| f.message)
+    };
+    // upstream 039a13ec: ArcadeDB's answers
+    let body = br#"{"result":[]}"#;
+    assert_eq!(inflate(gz(body), &gzip, 1000).unwrap(), body);
+    // not said to be gzip, or not gzip: as it is
+    assert_eq!(inflate(gz(body), &[], 1000).unwrap(), gz(body));
+    assert_eq!(inflate(body.to_vec(), &gzip, 1000).unwrap(), body);
+    // broken: as it is
+    let mut broken = gz(body);
+    broken.truncate(12);
+    assert_eq!(inflate(broken.clone(), &gzip, 1000).unwrap(), broken);
+    // bounded like any body
+    let big = gz(&[b'x'; 5000]);
+    assert_eq!(inflate(big, &gzip, 4999).unwrap_err(), "Response too large");
+}

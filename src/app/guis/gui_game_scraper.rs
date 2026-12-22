@@ -364,6 +364,7 @@ mod tests {
                 system,
                 game,
                 name_override: String::new(),
+                is_manual_scrape: false,
             },
             Rc::new(move |r: &ScraperSearchResult| {
                 done.borrow_mut().push(format!(

@@ -4,7 +4,7 @@ title: Core GUIs (message box, text edit popup, device detection, input configur
 description: How ES's GuiMsgBox, GuiTextEditPopup, GuiDetectDevice and GuiInputConfig map to MiSTerStation's Rust modules, with the ownership design, preserved quirks and deliberate differences.
 tags: [porting, es-core, guis, input, es_input.cfg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:16:56Z }
 sources:
   - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: GuiMsgBox.cpp }
   - { id: es-textedit-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: GuiTextEditPopup.cpp }
@@ -14,6 +14,7 @@ sources:
   - { id: core-input, resource: /porting/core-input.md, title: Core input porting notes }
   - { id: core-lists, resource: /porting/core-components-lists.md, title: Lists, grids, menus and editors porting notes }
   - { id: batocera-notifications, resource: /porting/batocera-notifications.md, title: Batocera notifications, busy popup, UI-thread queue and splash screens }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Core GUIs: porting notes
@@ -132,6 +133,12 @@ Detailed in [the Batocera notifications notes](batocera-notifications.md)[^batoc
   `GuiLoadingHandler::set_text`.
 * `GuiInfoPopup::new_notification`: Batocera's stacked toast, shown by
   `window::display_notification_message` from any thread.
+* `GuiMsgBox`: buttons whose widths add up to more than the screen width
+  less four horizontal paddings are stacked in one column, all as wide
+  as the widest (`menu_component::make_vertical_button_grid`, Batocera's
+  `makeVerticalButtonGrid`), and the box is never narrower than its
+  buttons (upstream 96f54613[^upstream]; ES let them overflow the box).
+  Test `buttons_that_do_not_fit_are_stacked`.
 
 ## Deliberate differences
 
@@ -168,3 +175,4 @@ by a fake event source and a temporary home folder:
 [^es-detect]: GuiDetectDevice.cpp
 [^es-gui-component]: GuiComponent.cpp
 [^batocera-notifications]: Batocera notifications, busy popup, UI-thread queue and splash screens
+[^upstream]: Batocera upstream review, December 2026

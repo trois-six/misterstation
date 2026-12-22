@@ -850,6 +850,9 @@ msgstr ""
 msgid "KEYBOARDTOPADS"
 msgstr ""
 
+msgid "TRACKBALLS AND SPINNERS"
+msgstr ""
+
 msgid "DISPLAY OPTIONS"
 msgstr ""
 
@@ -3100,6 +3103,30 @@ msgstr ""
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr ""
 
+msgid "USER DEFINED"
+msgstr ""
+
+msgid "DECLARE A NEW TRACKBALL"
+msgstr ""
+
+msgid "DECLARE A NEW SPINNER"
+msgstr ""
+
+msgid "TRACKBALLS"
+msgstr ""
+
+msgid "DO YOU WANT TO REMOVE THIS TRACKBALL"
+msgstr ""
+
+msgid "SPINNERS"
+msgstr ""
+
+msgid "DO YOU WANT TO REMOVE THIS SPINNER"
+msgstr ""
+
+msgid "YOU'VE 8 SECONDS TO MOVE THE DEVICE AS MUCH AS POSSIBLE"
+msgstr ""
+
 msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
 msgstr ""
 
@@ -3684,6 +3711,25 @@ msgid ""
 "You are changing the user interface to a restricted mode:\n"
 "This will hide most menu options to prevent changes to the system.\n"
 "To unlock and return to the full user interface, enter this code:"
+msgstr ""
+
+msgid "SHOW OVERLAY WHEN BRIGHTNESS CHANGES"
+msgstr ""
+
+msgid "BATTERY CHARGING"
+msgstr ""
+
+msgid "LONG LIFE"
+msgstr ""
+
+msgid "Long life charges to about 80% to slow battery wear."
+msgstr ""
+
+msgid "GRAPHICS CARD"
+msgstr ""
+
+msgid ""
+"The card that MiSTerStation and games render on. The screen stays on the card it is plugged into."
 msgstr ""
 
 msgid "Sets the display's resolution for emulationstation."
@@ -6786,6 +6832,9 @@ msgid "{} DATABASES"
 msgstr ""
 
 msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr ""
+
+msgid "Requests limit exceeded"
 msgstr ""
 
 msgid "DO YOU WANT TO SWITCH THE SCREEN ?"

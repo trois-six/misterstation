@@ -1,6 +1,9 @@
 //! Batocera's `VolumeInfoComponent` (P5): a small menu-styled box at the
-//! top left showing the system volume (a vertical bar and the percentage)
-//! for 2.65 s, then fading out in 250 ms, whenever the volume changes.
+//! top left showing the system volume (a speaker icon, a vertical bar and
+//! the percentage) for 2.65 s, then fading out in 250 ms, whenever the
+//! volume changes; and Batocera's `BrightnessInfoComponent` (upstream
+//! 7f5010e5), the same box laid out across the top center for the
+//! backlight ([`LevelInfoComponent`], Batocera's `LevelInfoComponent`).
 //!
 //! Not an ES file; re-implemented from Batocera's behavior. Batocera reads
 //! the mixer every 40 ms on the UI thread to notice a change; here the
@@ -21,7 +24,7 @@ use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::math::{Transform, Vec2, Vec3};
 use crate::core::power_saver;
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};
+use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font};
 use crate::core::theme_data;
 
 /// `VISIBLE_TIME`: how long the box stays fully shown.
@@ -71,10 +74,34 @@ pub fn volume_label(volume: i32) -> String {
     }
 }
 
-/// `VolumeInfoComponent`.
-pub struct VolumeInfoComponent {
+/// What a [`LevelInfoComponent`] shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LevelKind {
+    /// Batocera's `VolumeInfoComponent`: a vertical bar at the top left.
+    Volume,
+    /// Batocera's `BrightnessInfoComponent` (upstream 7f5010e5): a
+    /// horizontal bar at the top center.
+    Brightness,
+}
+
+/// Font Awesome's `volume-up`, `volume-off` and `sun-o` glyphs (Batocera's
+/// icons, from the fonts' Font Awesome fallback).
+const ICON_VOLUME: &str = "\u{F028}";
+const ICON_MUTED: &str = "\u{F026}";
+const ICON_BRIGHTNESS: &str = "\u{F185}";
+
+/// The volume box: [`LevelInfoComponent`] showing the volume.
+pub type VolumeInfoComponent = LevelInfoComponent;
+
+/// Batocera's `LevelInfoComponent` (upstream 7f5010e5): a small
+/// menu-styled box showing a level (an icon, a bar and the percentage) for
+/// 2.65 s after it changes, then fading out in 250 ms; the volume box and
+/// the brightness box.
+pub struct LevelInfoComponent {
     base: GuiComponentBase,
+    kind: LevelKind,
     frame: Rc<RefCell<NinePatchComponent>>,
+    icon: Rc<RefCell<TextComponent>>,
     label: Rc<RefCell<TextComponent>>,
     /// Batocera's `mFrame->setPostProcessShader(Background.menuShader)`:
     /// computed for the box at full scale, once per place (Batocera
@@ -82,7 +109,7 @@ pub struct VolumeInfoComponent {
     /// `menuShader` (every RetroPie theme).
     menu_shader: MenuFrameShader,
     small_screen: bool,
-    /// `mVolume`.
+    /// `mLevel`.
     volume: i32,
     /// `mDisplayTime`: milliseconds since shown, `-1` when hidden.
     display_time: i32,
@@ -93,9 +120,20 @@ pub struct VolumeInfoComponent {
     level_color: u32,
 }
 
-impl VolumeInfoComponent {
+impl LevelInfoComponent {
     /// `VolumeInfoComponent(window)`: styled by the current menu theme.
     pub fn new() -> Self {
+        Self::with_kind(LevelKind::Volume)
+    }
+
+    /// `BrightnessInfoComponent(window)` (upstream 7f5010e5).
+    #[must_use]
+    pub fn brightness() -> Self {
+        Self::with_kind(LevelKind::Brightness)
+    }
+
+    /// `LevelInfoComponent(window)`, then the layout of `kind`.
+    fn with_kind(kind: LevelKind) -> Self {
         let theme = menu_theme::menu_theme();
         let background = theme_data::menu::get_menu_theme().background.clone();
         let small_screen = theme_data::environment().small_screen;
@@ -105,14 +143,55 @@ impl VolumeInfoComponent {
         } else {
             theme.text_small_font()
         };
+        // the glyph is drawn small for its font size
+        let icon_font = Font::get(font.get_size() * 13 / 10, font.get_path());
 
         let pad = padding_px();
-        let text_size = font.size_text("100%", DEFAULT_LINE_SPACING);
-        let mut full_size = Vec2::new(
-            2.0 * pad + text_size.x,
-            2.0 * pad + renderer::get_screen_height() as f32 * 0.20,
+        let (screen_w, screen_h) = (
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
         );
-        full_size.y = full_size.x * 2.5;
+        let text_size = font.size_text("100%", DEFAULT_LINE_SPACING);
+        let mut icon =
+            TextComponent::with_text("", icon_font.clone(), theme.text_color, Alignment::Center);
+        let mut label = TextComponent::with_text("", font, theme.text_color, Alignment::Center);
+
+        let (full_size, position) = match kind {
+            LevelKind::Volume => {
+                let mut full_size = Vec2::new(2.0 * pad + text_size.x, 0.0);
+                full_size.y = full_size.x * 2.5;
+                let icon_height = icon_font.size_text(ICON_VOLUME, DEFAULT_LINE_SPACING).y;
+                full_size.y += icon_height;
+
+                let h = text_size.y + pad;
+                icon.set_position(0.0, full_size.y - h - icon_height, 0.0);
+                icon.set_size(full_size.x, icon_height);
+                label.set_position(0.0, full_size.y - h, 0.0);
+                label.set_size(full_size.x, h);
+
+                // FCA TopLeft
+                (full_size, Vec2::new(screen_w * 0.02, screen_h * 0.04))
+            }
+            LevelKind::Brightness => {
+                // as thick as the volume bar
+                let thickness = text_size.x - 2.0 * padding_bar(small_screen);
+                let label_w = text_size.x + 2.0 * pad;
+                let full_size = Vec2::new(
+                    screen_w * if small_screen { 0.42 } else { 0.24 },
+                    thickness + 4.0 * pad,
+                );
+
+                icon.set_text(ICON_BRIGHTNESS);
+                let icon_w = icon_font.size_text(ICON_BRIGHTNESS, DEFAULT_LINE_SPACING).x;
+                icon.set_position(pad * 3.0, 0.0, 0.0);
+                icon.set_size(icon_w, full_size.y);
+                label.set_position(full_size.x - label_w - pad, 0.0, 0.0);
+                label.set_size(label_w, full_size.y);
+
+                let pos = Vec2::new((screen_w - full_size.x) / 2.0, screen_h * 0.04);
+                (full_size, pos)
+            }
+        };
 
         let mut frame = NinePatchComponent::new(&background.path);
         frame.set_edge_color(background.color);
@@ -120,16 +199,14 @@ impl VolumeInfoComponent {
         frame.set_corner_size_v(background.corner_size);
         frame.fit_to(full_size, Vec3::ZERO, Vec2::new(-32.0, -32.0));
         let frame = gui_component::make(frame);
-
-        let mut label = TextComponent::with_text("", font, theme.text_color, Alignment::Center);
-        let h = text_size.y + pad;
-        label.set_position(0.0, full_size.y - h, 0.0);
-        label.set_size(full_size.x, h);
+        let icon = gui_component::make(icon);
         let label = gui_component::make(label);
 
         let mut c = Self {
             base: GuiComponentBase::new(),
+            kind,
             frame: frame.clone(),
+            icon: icon.clone(),
             label: label.clone(),
             menu_shader: MenuFrameShader::from_menu_theme(),
             small_screen,
@@ -141,12 +218,9 @@ impl VolumeInfoComponent {
         };
         c.set_size_v(full_size);
         c.base.add_child(frame);
+        c.base.add_child(icon);
         c.base.add_child(label);
-
-        // FCA TopLeft
-        let pos_x = renderer::get_screen_width() as f32 * 0.02;
-        let pos_y = renderer::get_screen_height() as f32 * 0.04;
-        c.set_position(pos_x, pos_y, 0.0);
+        c.set_position(position.x, position.y, 0.0);
         c.set_visible(false);
         c
     }
@@ -163,11 +237,21 @@ impl VolumeInfoComponent {
         self.label.borrow().text().to_owned()
     }
 
-    /// Shows `volume` (the part of Batocera's `update` that runs when the
-    /// volume read differs from `mVolume`).
-    pub fn show(&mut self, volume: i32) {
-        self.volume = volume;
-        self.label.borrow_mut().set_text(&volume_label(volume));
+    /// Shows `level` (the part of Batocera's `update` that runs when the
+    /// level read differs from `mLevel`: `onLevelChanged`, then shown).
+    pub fn show(&mut self, level: i32) {
+        self.volume = level;
+        match self.kind {
+            LevelKind::Volume => {
+                self.icon
+                    .borrow_mut()
+                    .set_text(if level == 0 { ICON_MUTED } else { ICON_VOLUME });
+                self.label.borrow_mut().set_text(&volume_label(level));
+            }
+            LevelKind::Brightness => {
+                self.label.borrow_mut().set_text(&format!("{level}%"));
+            }
+        }
         self.display_time = 0;
         if !self.is_visible() {
             self.set_visible(true);
@@ -189,15 +273,44 @@ impl VolumeInfoComponent {
             self.held = false;
         }
     }
+
+    /// `renderBar`: the bar's back and its level, in the box's frame.
+    fn render_bar(&self, back: u32, level: u32) {
+        let pad = padding_px();
+        let size = self.get_size();
+        let percent = self.volume as f32 / 100.0;
+        match self.kind {
+            LevelKind::Volume => {
+                let bar = padding_bar(self.small_screen);
+                let x = pad + bar;
+                let y = pad * 2.0;
+                let w = size.x - 2.0 * pad - 2.0 * bar;
+                let h = self.icon.borrow().get_position().y - y;
+                renderer::draw_rect(x, y, w, h, back, back);
+                let px = h * percent;
+                renderer::draw_rect(x, y + h - px, w, px, level, level);
+            }
+            LevelKind::Brightness => {
+                let icon = self.icon.borrow();
+                let x = icon.get_position().x + icon.get_size().x + pad * 2.0;
+                let h = size.y - 4.0 * pad;
+                let y = (size.y - h) / 2.0;
+                let w = self.label.borrow().get_position().x - x;
+                renderer::draw_rect(x, y, w, h, back, back);
+                let px = w * percent;
+                renderer::draw_rect(x, y, px, h, level, level);
+            }
+        }
+    }
 }
 
-impl Default for VolumeInfoComponent {
+impl Default for LevelInfoComponent {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Drop for VolumeInfoComponent {
+impl Drop for LevelInfoComponent {
     fn drop(&mut self) {
         if self.held {
             power_saver::release();
@@ -205,7 +318,7 @@ impl Drop for VolumeInfoComponent {
     }
 }
 
-impl GuiComponent for VolumeInfoComponent {
+impl GuiComponent for LevelInfoComponent {
     fn base(&self) -> &GuiComponentBase {
         &self.base
     }
@@ -231,10 +344,20 @@ impl GuiComponent for VolumeInfoComponent {
         }
 
         let opacity = (255 - ((self.display_time - VISIBLE_TIME) * 255 / FADE_TIME).max(0)).max(0);
+        let scale = opacity as f32 / 255.0;
         self.set_opacity(opacity as u8);
-        self.set_scale(opacity as f32 / 255.0);
+        self.set_scale(scale);
 
-        let trans = *parent_trans * self.get_transform();
+        let mut trans = *parent_trans * self.get_transform();
+        if self.kind == LevelKind::Brightness {
+            // Batocera's `setScaleOrigin(0.5, 0)`: it zooms out to its top
+            // center
+            let pos = self.get_position();
+            let shift = self.get_size().x * 0.5 * (1.0 - scale);
+            trans = *parent_trans;
+            trans.translate(Vec3::new(pos.x + shift, pos.y, 0.0));
+            trans.scale(scale);
+        }
         if self.menu_shader.is_active() {
             // the box at full scale, at its place
             let mut rest = *parent_trans;
@@ -250,22 +373,10 @@ impl GuiComponent for VolumeInfoComponent {
 
         renderer::set_matrix(&trans);
 
-        let pad = padding_px();
-        let bar = padding_bar(self.small_screen);
-        let size = self.get_size();
-        let label_h = self.label.borrow().get_size().y;
-        let x = pad + bar;
-        let y = pad * 2.0;
-        let w = size.x - 2.0 * pad - 2.0 * bar;
-        let h = size.y - label_h - pad - pad;
-
         let half = (opacity / 2) as u32;
         let back = (self.bar_color & 0xFFFFFF00) | half;
-        renderer::draw_rect(x, y, w, h, back, back);
-
-        let px = (h * self.volume as f32) / 100.0;
         let level = (self.level_color & 0xFFFFFF00) | opacity as u32;
-        renderer::draw_rect(x, y + h - px, w, px, level, level);
+        self.render_bar(back, level);
     }
 }
 

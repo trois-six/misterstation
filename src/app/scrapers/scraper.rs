@@ -64,6 +64,7 @@ use crate::app::platform_id::PlatformId;
 use crate::app::system_data::{SystemData, SystemDataRef};
 use crate::core::async_handle::{AsyncHandle, AsyncHandleBase, AsyncHandleStatus};
 use crate::core::http_req::{HttpReq, HttpReqOptions, Status as HttpStatus};
+use crate::core::locale::{n_, tr};
 use crate::core::renderer;
 use crate::core::settings;
 use crate::core::utils::{file_system_util, redact, string_util};
@@ -132,6 +133,11 @@ pub struct ScraperSearchParams {
     pub game: FileDataRef,
 
     pub name_override: String,
+    /// Batocera's `isManualScrape`: the search of the game's SCRAPE screen
+    /// (`ScraperSearchComponent`), not the background scraper's. A `429`
+    /// answer is then an error ("Requests limit exceeded") unless its
+    /// `Retry-After` is 2 s at most (upstream e0048caf / 8daf3899).
+    pub is_manual_scrape: bool,
 }
 
 /// What the engines read of a search: a copy of the game's and system's
@@ -169,6 +175,8 @@ pub struct ScraperQuery {
     /// gives only the results it is sure of (the local databases list near
     /// names for a manual search only).
     pub unattended: bool,
+    /// [`ScraperSearchParams::is_manual_scrape`].
+    pub is_manual_scrape: bool,
 }
 
 impl ScraperQuery {
@@ -208,6 +216,7 @@ impl ScraperQuery {
             media,
             screen_size: (renderer::get_screen_width(), renderer::get_screen_height()),
             unattended: false,
+            is_manual_scrape: params.is_manual_scrape,
         }
     }
 
@@ -463,13 +472,6 @@ pub trait ScraperHttpProcess {
     /// (`None` when it failed: the answer is processed without it).
     fn set_dependency(&mut self, _content: Option<Vec<u8>>) {}
 
-    /// Batocera's `retryOn249()`: whether a "429 too many requests" asking
-    /// for a wait longer than 5 s is retried (otherwise the request ends
-    /// without result).
-    fn retry_on_too_many_requests(&self) -> bool {
-        true
-    }
-
     /// MiSTerStation: whether [`process`](Self::process) may run now. The
     /// answer waits (the request staying in progress, polled, never
     /// blocking) until it is: ES blocks inside `process` instead
@@ -484,9 +486,29 @@ pub trait ScraperHttpProcess {
     fn process(&mut self, handle: &mut AsyncHandleBase, content: &[u8], results: &ScraperResults);
 }
 
+/// What a "429 too many requests" answer leads to
+/// ([`OverQuota::on_too_many_requests`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum TooManyRequests {
+    /// A retry is scheduled.
+    Retry,
+    /// The request ends without result (Batocera: "Ignore error").
+    GiveUp,
+    /// A manual search: the request fails with [`REQUESTS_LIMIT_EXCEEDED`].
+    LimitExceeded,
+}
+
+/// Batocera's error of a manual search the server asks to wait for more
+/// than [`MANUAL_MAX_RETRY_DELAY`] (upstream 8daf3899).
+pub const REQUESTS_LIMIT_EXCEEDED: &str = n_("Requests limit exceeded");
+
+/// The longest wait a manual search retries after (upstream 8daf3899: 2 s;
+/// it was 5 s, and the request then ended silently).
+const MANUAL_MAX_RETRY_DELAY: Duration = Duration::from_millis(2000);
+
 /// Batocera's 429 handling of a request: when to retry, how many times.
 #[derive(Debug)]
-struct OverQuota {
+pub(super) struct OverQuota {
     retry_count: u32,
     max_retries: u32,
     delay: Duration,
@@ -495,7 +517,7 @@ struct OverQuota {
 }
 
 impl OverQuota {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self {
             retry_count: 0,
             max_retries: OVERQUOTA_RETRY_COUNT,
@@ -504,34 +526,37 @@ impl OverQuota {
         }
     }
 
-    /// A "429 too many requests" answer, with its `Retry-After`: schedules
-    /// a retry, false when giving up. With `Retry-After`, the request is
-    /// retried once, after that delay; a delay over 5 s gives up unless
-    /// `retry_long_waits`, one over [`MAX_RETRY_AFTER`] always.
-    fn on_too_many_requests(
+    /// A "429 too many requests" answer, with its `Retry-After`: retried
+    /// after that delay (15 s without one), up to [`OVERQUOTA_RETRY_COUNT`]
+    /// times in all. Batocera's `retryOn249()` (upstream e0048caf /
+    /// 8daf3899): a `manual` search (the SCRAPE screen) fails with
+    /// [`REQUESTS_LIMIT_EXCEEDED`] when the wait is over 2 s, so the user
+    /// is told instead of waiting (Batocera retried once after a
+    /// `Retry-After`; upstream now retries as without one).
+    pub(super) fn on_too_many_requests(
         &mut self,
         retry_after: Option<Duration>,
-        retry_long_waits: bool,
-    ) -> bool {
+        manual: bool,
+    ) -> TooManyRequests {
         self.retry_count += 1;
         if self.retry_count >= self.max_retries {
-            return false;
+            return TooManyRequests::GiveUp;
         }
 
         if let Some(delay) = retry_after {
-            self.max_retries = 1;
             self.delay = delay;
-            if !retry_long_waits && delay > Duration::from_millis(5000) {
-                return false;
-            }
-            // Batocera bug fixed: any delay was waited for
-            if delay > MAX_RETRY_AFTER {
-                log::warn!(
-                    "REQ_429_TOOMANYREQUESTS : Retry-After of {} seconds, giving up",
-                    delay.as_secs()
-                );
-                return false;
-            }
+        }
+        // Error if remaining delay > 2 seconds
+        if manual && self.delay > MANUAL_MAX_RETRY_DELAY {
+            return TooManyRequests::LimitExceeded;
+        }
+        // Batocera bug fixed: any delay was waited for
+        if self.delay > MAX_RETRY_AFTER {
+            log::warn!(
+                "REQ_429_TOOMANYREQUESTS : Retry-After of {} seconds, giving up",
+                self.delay.as_secs()
+            );
+            return TooManyRequests::GiveUp;
         }
 
         log::debug!(
@@ -539,12 +564,12 @@ impl OverQuota {
             self.delay.as_millis()
         );
         self.until = Some(Instant::now() + self.delay);
-        true
+        TooManyRequests::Retry
     }
 
     /// While a retry is scheduled: `Some(false)` until its deadline, then
     /// `Some(true)` once (retry now). `None` when no retry is scheduled.
-    fn poll(&mut self) -> Option<bool> {
+    pub(super) fn poll(&mut self) -> Option<bool> {
         let until = self.until?;
         if Instant::now() < until {
             return Some(false);
@@ -554,9 +579,15 @@ impl OverQuota {
         Some(true)
     }
 
+    /// The retry deadline, while waiting.
+    #[cfg(test)]
+    pub(super) fn retry_at(&self) -> Option<Instant> {
+        self.until
+    }
+
     /// Sleeps until the retry deadline, if any, or until the waits of
     /// this thread are cancelled (worker threads only).
-    fn wait(&self) -> bool {
+    pub(super) fn wait(&self) -> bool {
         let Some(until) = self.until else {
             return false;
         };
@@ -624,6 +655,8 @@ pub struct ScraperHttpRequest<P: ScraperHttpProcess> {
     req: Option<HttpReq>,
     processor: P,
     over_quota: OverQuota,
+    /// Batocera's `mIsManualScrape` (see [`OverQuota::on_too_many_requests`]).
+    manual: bool,
     error_code: Option<u16>,
     /// The main answer, while the dependency request runs.
     main_response: Option<Vec<u8>>,
@@ -644,10 +677,19 @@ impl<P: ScraperHttpProcess> ScraperHttpRequest<P> {
             req: None,
             processor,
             over_quota: OverQuota::new(),
+            manual: false,
             error_code: None,
             main_response: None,
             ready_wait: None,
         }
+    }
+
+    /// Batocera's `isManualScrape` constructor argument: the request of a
+    /// manual search ([`ScraperSearchParams::is_manual_scrape`]).
+    #[must_use]
+    pub fn manual(mut self, manual: bool) -> Self {
+        self.manual = manual;
+        self
     }
 
     /// The concrete request.
@@ -757,15 +799,21 @@ impl<P: ScraperHttpProcess> AsyncHandle for ScraperHttpRequest<P> {
         }
 
         if status == HttpStatus::HttpError(429) {
-            let retry = self.processor.retry_on_too_many_requests();
-            if !self.over_quota.on_too_many_requests(retry_after, retry) {
+            match self
+                .over_quota
+                .on_too_many_requests(retry_after, self.manual)
+            {
+                TooManyRequests::Retry => {}
+                TooManyRequests::LimitExceeded => {
+                    self.error_code = Some(429);
+                    self.base.set_error(tr(REQUESTS_LIMIT_EXCEEDED));
+                }
                 // Ignore error
-                if self.main_response.is_some() {
+                TooManyRequests::GiveUp if self.main_response.is_some() => {
                     self.processor.set_dependency(None);
                     self.finish_with_dependency();
-                } else {
-                    self.base.set_status(AsyncHandleStatus::Done);
                 }
+                TooManyRequests::GiveUp => self.base.set_status(AsyncHandleStatus::Done),
             }
             return;
         }
@@ -1919,9 +1967,10 @@ impl AsyncHandle for ImageDownloadHandle {
                 self.base.set_error(&self.req.get_error_msg());
             }
             HttpStatus::HttpError(429) => {
-                if !self
+                if self
                     .over_quota
-                    .on_too_many_requests(self.req.get_retry_after(), true)
+                    .on_too_many_requests(self.req.get_retry_after(), false)
+                    != TooManyRequests::Retry
                 {
                     // Ignore error
                     self.save_path.clear();
@@ -2365,6 +2414,7 @@ pub(crate) mod test_util {
             system: system.clone(),
             game: game.clone(),
             name_override: name_override.to_owned(),
+            is_manual_scrape: false,
         }
     }
 }

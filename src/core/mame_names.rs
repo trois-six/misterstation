@@ -13,9 +13,9 @@
 //! Batocera's `MameNames` (re-implemented from its behavior) replaces ES's
 //! three files with two of its own (MIT, see `LICENSES/batocera-data.txt`):
 //!
-//! * `resources/arcaderoms.xml` (3.5 MB, 53k sets): display names, BIOS
+//! * `resources/arcaderoms.xml` (4.6 MB, 61k sets): display names, BIOS
 //!   and device sets, vertical games;
-//! * `resources/gamesdb.xml` (211 KB): light-gun, wheel, trackball and
+//! * `resources/gamesdb.xml` (213 KB): light-gun, wheel, trackball and
 //!   spinner games, per system (`arcade` for MAME sets, matched exactly;
 //!   other systems matched on a normalized file name containing the id).
 //!
@@ -295,7 +295,7 @@ static ES_IDS: IdShape = IdShape {
 /// `arcaderoms.xml` (MAME, FBNeo and device ids: a few with capitals or
 /// `-`).
 static ROM_IDS: IdShape = IdShape {
-    files: &[(":/arcaderoms.xml", 3_565_631)],
+    files: &[(":/arcaderoms.xml", 4_623_488)],
     bytes: id_bytes(true, b"-"),
     max_len: 32,
 };
@@ -328,7 +328,7 @@ static ROM_IDS_APPLY: OnceLock<bool> = OnceLock::new();
 /// most installations have no gamelist for it: every file is looked up.
 /// MRA stems (`Pac-Man (Midway)`, `1942 (Revision B)`) have spaces,
 /// parentheses or capitals, which no MAME id has, so the lookups would
-/// read and parse ES's three files (4.2 MB) and `arcaderoms.xml` (3.5 MB)
+/// read and parse ES's three files (4.2 MB) and `arcaderoms.xml` (4.6 MB)
 /// at every start for no match. A name outside the bundled files' id
 /// shape (pinned by a test) answers as an unknown set does. A changed copy
 /// of a file (another size) is always read.
@@ -1035,15 +1035,17 @@ impl ArcadeRoms {
     }
 
     /// [`ArcadeRoms::from_document`] read straight from the bytes of a
-    /// file of the bundled one's shape: valid UTF-8 without BOM, an
+    /// file of the bundled one's shape: valid UTF-8 (a UTF-8 BOM skipped,
+    /// as pugixml does: Batocera's MAME 0.280 file starts with one), an
     /// optional `<?xml ...?>` declaration, comments and whitespace, then a
     /// `<roms>` element without attributes holding only whitespace,
     /// comments and empty `<rom .../>` elements; attribute values without
     /// `<`, tabs or line breaks, and with the five named references only.
     /// `None` for anything else (the caller parses the file with pugixml).
     fn read_flat(bytes: &[u8]) -> Option<Self> {
+        let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
         // a NUL ends pugixml's buffer early (an error, or less content)
-        if bytes.starts_with(b"\xef\xbb\xbf") || bytes.contains(&0) {
+        if bytes.contains(&0) {
             return None;
         }
         let text = std::str::from_utf8(bytes).ok()?;
@@ -1269,9 +1271,10 @@ pub struct GamesDb {
     /// The `arcade` system's games (the part of `mArcadeRoms` read from
     /// gamesdb.xml), sorted by id.
     arcade: Vec<ArcadeGame>,
-    /// `mNonArcadeGunGames`, `mNonArcadeWheelGames`,
+    /// `mNonArcadeGames`, `mNonArcadeGunGames`, `mNonArcadeWheelGames`,
     /// `mNonArcadeTrackballGames`, `mNonArcadeSpinnerGames`: per system
-    /// name, the ids of the games with at least one input device.
+    /// name having games with an input device, the ids of all its games
+    /// and their flags, sorted by id.
     systems: HashMap<String, Vec<GameEntry>>,
     /// Not in Batocera's ES (its `configgen` reads them): per system name,
     /// the ids of the games whose `<gun>` names a peripheral
@@ -1376,11 +1379,12 @@ impl GamesDb {
                     // last <system> node having games of that kind; its
                     // checker forbids listing a system twice, so the lists
                     // of a repeated system are merged here.
+                    // every id, with or without an input device: a name
+                    // equal to one takes only its flags (upstream
+                    // 2d9ba704, `mNonArcadeGames`)
                     let games = non_arcade.entry(trim(system_name).to_owned()).or_default();
                     for (&id, &(_, flags)) in &all_games {
-                        if flags != ArcadeRomType::NONE {
-                            *games.entry(id.into()).or_default() |= flags;
-                        }
+                        *games.entry(id.into()).or_default() |= flags;
                     }
                     if !gun_peripherals.is_empty() {
                         let types = gun_types.entry(trim(system_name).to_owned()).or_default();
@@ -1399,7 +1403,7 @@ impl GamesDb {
                 .collect(),
             systems: non_arcade
                 .into_iter()
-                .filter(|(_, games)| !games.is_empty())
+                .filter(|(_, games)| games.values().any(|f| *f != ArcadeRomType::NONE))
                 .map(|(system, games)| (system, games.into_iter().collect()))
                 .collect(),
             gun_types: gun_types
@@ -1421,14 +1425,19 @@ impl GamesDb {
         self.find_arcade(id).map(|e| &*e.1)
     }
 
-    /// The input device flags of a game of `system` (not `arcade`): those
-    /// of every id its normalized name contains; `None` when the system
-    /// has no such games.
+    /// The input device flags of a game of `system` (not `arcade`): an
+    /// id equal to its normalized name gives only its own flags (upstream
+    /// 2d9ba704: `mariokart64` is no `kart` game of another id), else
+    /// those of every id the name contains; `None` when the system has no
+    /// games with an input device.
     fn non_arcade_flags(&self, name: &str, system: &str) -> Option<ArcadeRomType> {
         let games = self.systems.get(system)?;
         let indexed_name = get_indexed_name(name);
-        // Exact match or name contains: an id equal to the name is
-        // contained in it.
+        if let Ok(i) = games.binary_search_by(|(id, _)| (**id).cmp(indexed_name.as_str())) {
+            return Some(games[i].1);
+        }
+        // Preserve the historical partial-name fallback for games not
+        // listed in GamesDB.
         Some(
             games
                 .iter()
@@ -1925,6 +1934,7 @@ mod tests {
     <game id="arkanoid"><spinner type="arkanoid"/></game>
     <game id="arkanoidii"><spinner type="arkanoid"/></game>
     <game id="nothing"><controller/></game>
+    <game id="duckhuntpro"><controller/></game>
     <game id="default"><gun/></game>
   </system>
   <system id="psx, ps2"><game id="gcon"><gun/><trackball/></game></system>
@@ -1982,9 +1992,13 @@ mod tests {
         assert!(same_roms(&flat, &ArcadeRoms::load_string(xml)));
         assert_eq!(flat.display_name("q&a"), Some("Q \"&\" A"));
         assert_eq!(flat.flags("v"), ArcadeRomType::VERTICAL);
+        // a UTF-8 BOM, skipped as pugixml does
+        let xml = "\u{feff}<?xml version=\"1.0\"?><roms><rom id=\"b\" name=\"B\"/></roms>";
+        let flat = ArcadeRoms::read_flat(xml.as_bytes()).unwrap();
+        assert!(same_roms(&flat, &ArcadeRoms::load_string(xml)));
+        assert_eq!(flat.display_name("b"), Some("B"));
         // anything else is left to pugixml
         for xml in [
-            "\u{feff}<roms></roms>",
             "<roms a=\"1\"></roms>",
             "<other/>",
             "<roms><rom id=\"x\" name=\"X\"></rom></roms>",
@@ -2115,6 +2129,16 @@ mod tests {
             Some(ArcadeRomType::LIGHTGUN | ArcadeRomType::SPINNER)
         );
         assert_eq!(flags("Nothing", "nes"), Some(ArcadeRomType::NONE));
+        // upstream 2d9ba704: a name equal to an id takes only its flags,
+        // whatever shorter ids it contains
+        assert_eq!(
+            flags("Duck Hunt Pro (USA)", "nes"),
+            Some(ArcadeRomType::NONE)
+        );
+        assert_eq!(
+            flags("Duck Hunt Pro Plus", "nes"),
+            Some(ArcadeRomType::LIGHTGUN)
+        );
         assert_eq!(flags("Mario", "nes"), Some(ArcadeRomType::NONE));
         assert_eq!(flags("Duck Hunt", "snes"), None);
         // a list of system ids, trimmed
@@ -2157,7 +2181,7 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/resources/arcaderoms.xml"
         ));
-        assert_eq!(roms.len(), 52968);
+        assert_eq!(roms.len(), 61114);
         assert!(roms.flags("1941").contains(ArcadeRomType::VERTICAL));
         assert_eq!(
             roms.display_name("10yard"),

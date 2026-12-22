@@ -8,7 +8,9 @@
 //!   ([`GuiBluetoothPair`]), BLUETOOTH DEVICE LIST ([`GuiBluetoothDevices`]).
 //! * BEHAVIOR: JOYSTICKS HOTKEYS (player 1's HOTKEY + button actions,
 //!   `batocera-joysticks-hotkeys`), GLOBAL HOTKEYS (the keys of special
-//!   devices, `batocera-hotkeys`), KEYBOARDTOPADS (`keyboardToPads`).
+//!   devices, `batocera-hotkeys`), KEYBOARDTOPADS (`keyboardToPads`),
+//!   TRACKBALLS AND SPINNERS (`batocera-trackballs-spinners`, upstream
+//!   aa9c7d8b).
 //!
 //! Cost: nothing until a submenu opens; each runs its script when it
 //! opens and when it saves.
@@ -16,7 +18,7 @@
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
-use crate::app::api_system::{self, GlobalHotkey, Hotkey, runner};
+use crate::app::api_system::{self, GlobalHotkey, Hotkey, TrackballSpinner, runner};
 use crate::app::guis::gui_bluetooth_devices::GuiBluetoothDevices;
 use crate::app::guis::gui_bluetooth_pair::GuiBluetoothPair;
 use crate::app::guis::gui_keyboardtopads::{self, action_label};
@@ -376,6 +378,130 @@ fn declare_global_hotkey(menu: Weak<RefCell<MenuComponent>>, saves: Weak<SaveFun
             _ => window::push_gui(gui_component::make(GuiMsgBox::new(tr(
                 "MORE THAN ONE GLOBAL HOTKEY DETECTED",
             )))),
+        })),
+    )));
+}
+
+/// `openTrackballSpinners` (upstream aa9c7d8b): TRACKBALLS AND SPINNERS.
+pub(super) fn open_trackball_spinners() {
+    let s = GuiSettings::new(tr("TRACKBALLS AND SPINNERS"));
+    let menu = s.menu().clone();
+    initialize_trackball_spinners(&menu);
+    window::push_gui(gui_component::make(s));
+}
+
+/// The label of a known trackball or spinner: its name, `- USER DEFINED`
+/// added for one the user declared (which A offers to remove).
+#[must_use]
+pub fn trackball_spinner_label(device: &TrackballSpinner) -> String {
+    if device.source == "user" {
+        format!("{} - {}", device.name, tr("USER DEFINED"))
+    } else {
+        device.name.clone()
+    }
+}
+
+/// `initializeTrackballSpinners(window, s)`: DECLARE A NEW TRACKBALL,
+/// DECLARE A NEW SPINNER, then the known TRACKBALLS and SPINNERS (a
+/// group each, when there are some).
+fn initialize_trackball_spinners(menu: &Rc<RefCell<MenuComponent>>) {
+    menu.borrow_mut().clear();
+    for (label, kind) in [
+        (tr("DECLARE A NEW TRACKBALL"), "trackball"),
+        (tr("DECLARE A NEW SPINNER"), "spinner"),
+    ] {
+        let weak = Rc::downgrade(menu);
+        menu.borrow_mut().add_entry(
+            label,
+            false,
+            Some(Rc::new(move || {
+                declare_trackball_spinners(weak.clone(), kind);
+            })),
+            false,
+            false,
+            "",
+            true,
+        );
+    }
+
+    let devices = api_system::get_trackball_spinners();
+    for (kind, group, question) in [
+        (
+            "trackball",
+            tr("TRACKBALLS"),
+            tr("DO YOU WANT TO REMOVE THIS TRACKBALL"),
+        ),
+        (
+            "spinner",
+            tr("SPINNERS"),
+            tr("DO YOU WANT TO REMOVE THIS SPINNER"),
+        ),
+    ] {
+        let mut group_set = false;
+        for device in devices.iter().filter(|d| d.kind == kind) {
+            if !group_set {
+                group_set = true;
+                menu.borrow_mut().add_group(group, false, true);
+            }
+            let action: Option<Rc<dyn Fn()>> = (device.source == "user").then(|| {
+                let (weak, key) = (Rc::downgrade(menu), device.key.clone());
+                Rc::new(move || confirm_trackball_spinner_removal(weak.clone(), &key, question))
+                    as Rc<dyn Fn()>
+            });
+            menu.borrow_mut().add_entry(
+                &trackball_spinner_label(device),
+                false,
+                action,
+                false,
+                false,
+                "",
+                true,
+            );
+        }
+    }
+}
+
+/// A user-defined device chosen: removed after YES, the menu rebuilt.
+fn confirm_trackball_spinner_removal(
+    menu: Weak<RefCell<MenuComponent>>,
+    key: &str,
+    question: &str,
+) {
+    let key = key.to_owned();
+    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+        question,
+        tr("NO"),
+        Some(Rc::new(|| {})),
+        tr("YES"),
+        Some(Rc::new(move || {
+            api_system::remove_trackball_spinners(&key);
+            if let Some(menu) = menu.upgrade() {
+                initialize_trackball_spinners(&menu);
+            }
+        })),
+        "",
+        None,
+    )));
+}
+
+/// `declareTrackballSpinners`: 8 s to move the device (behind the busy
+/// popup), then the menu rebuilt.
+///
+/// Batocera bug fixed: Batocera rebuilt the menu on the popup's worker
+/// thread; here the detection runs there and the menu is rebuilt on the
+/// UI thread when it ends.
+fn declare_trackball_spinners(menu: Weak<RefCell<MenuComponent>>, kind: &'static str) {
+    window::push_gui(gui_component::make(GuiLoading::new(
+        tr("YOU'VE 8 SECONDS TO MOVE THE DEVICE AS MUCH AS POSSIBLE"),
+        runner::carry(move || {
+            api_system::detect_trackball_spinners(kind);
+            true
+        })
+        .into_loading(),
+        Some(Box::new(move |_: bool| {
+            if let Some(menu) = menu.upgrade() {
+                initialize_trackball_spinners(&menu);
+            }
         })),
     )));
 }

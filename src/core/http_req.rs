@@ -621,6 +621,7 @@ fn transfer(
             }
             content.extend_from_slice(&buffer[..n]);
         }
+        let content = gunzip_unasked(content, &headers, max)?;
         return Ok(Reply {
             code,
             content,
@@ -680,6 +681,38 @@ fn transfer(
         content: Vec::new(),
         headers,
     })
+}
+
+/// A gzip body the server sent though no compression was asked for
+/// (upstream 039a13ec: ArcadeDB ignores the missing `Accept-Encoding`),
+/// inflated: its `Content-Encoding` says gzip and it starts with gzip's
+/// magic. Left as it is when it does not inflate (Batocera's
+/// `getContent`); bounded by `max` like any body (a small body may
+/// inflate to gigabytes). Runs on the transfer's thread, once per
+/// response; nothing for the other bodies but a header lookup.
+fn gunzip_unasked(
+    content: Vec<u8>,
+    headers: &[(String, String)],
+    max: u64,
+) -> Result<Vec<u8>, Failure> {
+    let gzip = content.starts_with(&[0x1f, 0x8b])
+        && headers.iter().any(|(name, value)| {
+            name.eq_ignore_ascii_case("content-encoding")
+                && value.to_ascii_lowercase().contains("gzip")
+        });
+    if !gzip {
+        return Ok(content);
+    }
+    let mut inflated = Vec::with_capacity(content.len() * 4);
+    let decoder = flate2::read::GzDecoder::new(content.as_slice());
+    match decoder
+        .take(max.saturating_add(1))
+        .read_to_end(&mut inflated)
+    {
+        Ok(_) if inflated.len() as u64 > max => Err(Failure::io("Response too large")),
+        Ok(_) => Ok(inflated),
+        Err(_) => Ok(content),
+    }
 }
 
 /// Batocera's status of a completed request made with options: 2xx is a

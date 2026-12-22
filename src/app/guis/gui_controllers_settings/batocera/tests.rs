@@ -255,6 +255,75 @@ fn global_hotkeys_are_listed_declared_and_saved() {
 }
 
 #[test]
+fn trackballs_and_spinners_are_listed_declared_and_removed() {
+    let env = Env::new();
+    batocera(&env, &[]);
+    // the entry, after KEYBOARDTOPADS, with no script run
+    crate::app::guis::gui_controllers_settings::open();
+    let labels = top_settings_labels();
+    let pos = |l: &str| labels.iter().position(|x| x == l).unwrap();
+    assert!(pos("KEYBOARDTOPADS") < pos("TRACKBALLS AND SPINNERS"));
+    assert!(take_commands().is_empty());
+    clear_stack();
+
+    // upstream aa9c7d8b
+    fake::set_output(
+        "batocera-trackballs-spinners --list --xml",
+        &[
+            "<trackballspinners>",
+            r#"  <trackballspinner name="Ultimarc U-Trak" type="trackball" source="system" key="a" />"#,
+            r#"  <trackballspinner name="SpinTrak" type="spinner" source="user" key="b c" />"#,
+            "</trackballspinners>",
+        ],
+        0,
+    );
+    open_trackball_spinners();
+    assert_eq!(
+        top_settings_labels(),
+        [
+            "DECLARE A NEW TRACKBALL",
+            "DECLARE A NEW SPINNER",
+            "Ultimarc U-Trak",
+            "SpinTrak - USER DEFINED",
+        ]
+    );
+    assert_eq!(
+        take_commands(),
+        ["batocera-trackballs-spinners --list --xml"]
+    );
+
+    // declaring: the detection, then the list read again
+    env.press(KEY_B);
+    pump_loading::<bool>();
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-trackballs-spinners --detect-trackball --save-detection",
+            "batocera-trackballs-spinners --list --xml",
+        ]
+    );
+
+    // a user-defined device: removed after YES
+    for _ in 0..3 {
+        env.press(KEY_DOWN);
+    }
+    env.press(KEY_B);
+    assert!(top_is::<GuiMsgBox>());
+    env.press(KEY_RIGHT);
+    env.press(KEY_B);
+    window::flush_deferred();
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-trackballs-spinners --unregister 'b c'",
+            "batocera-trackballs-spinners --list --xml",
+        ]
+    );
+    clear_stack();
+    cleanup();
+}
+
+#[test]
 fn keyboardtopads_lists_the_encoders() {
     let env = Env::new();
     batocera(&env, &[]);

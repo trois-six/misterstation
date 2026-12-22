@@ -950,12 +950,15 @@ impl SystemView {
     }
 
     /// Batocera's `updateExtraTextBinding`: the selected system's bound
-    /// extras resolve their `{system:...}` bindings.
-    fn update_extra_bindings(&self) {
+    /// extras resolve their `{system:...}` bindings; with `stale_only`,
+    /// only when a global value they may show changed (upstream 44d7861a,
+    /// `BoundComponents::is_stale`).
+    fn update_extra_bindings(&self, stale_only: bool) {
         let Some(entry) = self.list.entries.get(self.list.cursor as usize) else {
             return;
         };
-        if entry.data.bound_extras.is_empty() {
+        let bound = &entry.data.bound_extras;
+        if bound.is_empty() || (stale_only && !bound.is_stale()) {
             return;
         }
         entry
@@ -2591,7 +2594,7 @@ impl IListComponent for SystemView {
         if self.batocera && self.last_cursor >= 0 && self.last_cursor != self.list.cursor {
             self.extras_kept = self.last_cursor;
         }
-        self.update_extra_bindings();
+        self.update_extra_bindings(false);
         self.activate_extras(state == CursorState::Scrolling && self.is_scrolling());
         // Not in ES: what the move will draw loads first
         self.hurry_assets();
@@ -3025,6 +3028,10 @@ impl GuiComponent for SystemView {
                 }
             }
         }
+
+        // upstream 44d7861a: a global value the selected system's extras
+        // show changed (`{global:ip}`)
+        self.update_extra_bindings(true);
 
         self.list_update(delta_time);
         // Not in ES: the deferred assets' next loading steps
@@ -4014,6 +4021,12 @@ mod tests {
         // the selected system's extras resolve its bindings
         assert_eq!(label(&v, 1), "snes");
         v.update(16);
+        // upstream 44d7861a: a changed global value binds them again
+        assert!(!v.list.entries[1].data.bound_extras.is_stale());
+        crate::core::components::theme_ext::global_ip::bump_for_test();
+        assert!(v.list.entries[1].data.bound_extras.is_stale());
+        v.update(16);
+        assert!(!v.list.entries[1].data.bound_extras.is_stale());
         v.on_hide();
     }
 

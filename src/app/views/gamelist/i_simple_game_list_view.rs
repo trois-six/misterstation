@@ -392,6 +392,12 @@ pub trait SimpleGameListView: IGameListView {
     /// `GuiComponent::update`'s children for the view: each child after
     /// its info panel animations, followed by the cursor-changed hook.
     fn simple_update_children(&mut self, delta_time: i32) {
+        // upstream 44d7861a: a global value the extras show changed
+        // (`{global:ip}`); nothing without bound extras
+        if self.simple().bound_extras.is_stale() {
+            let cursor = self.get_cursor();
+            self.update_theme_extras_bindings(Some(&cursor));
+        }
         let n = self.simple().base.children.len();
         for i in 0..n {
             let Some(c) = self.simple().base.children.get(i).cloned() else {

@@ -126,7 +126,12 @@ fn announce_selection() {
             );
         }
         view_controller::ViewMode::SystemSelect => {
-            scripting::fire_system_selected(state.get_system().get_name());
+            // upstream 50d04b87: the carousel's system (the state's system
+            // is the one last entered, not the one on screen), for the
+            // backglass
+            if let Some(system) = vc.get_selected_system() {
+                scripting::fire_system_selected(system.get_name());
+            }
         }
         _ => {}
     }

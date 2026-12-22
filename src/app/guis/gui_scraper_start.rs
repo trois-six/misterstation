@@ -230,6 +230,7 @@ impl State {
                         system: candidates[i].system.clone(),
                         game: candidates[i].game.clone(),
                         name_override: String::new(),
+                        is_manual_scrape: false,
                     },
                     overwrite_medias,
                 })

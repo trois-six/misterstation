@@ -169,6 +169,8 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         // (`image_component::ARTWORK_ASPECT_RATIO`)
         ("ArtworkAspectRatio", S("")),
         ("AsyncImages", B(true)),
+        // upstream 7f5010e5: the brightness box (`window_overlays`)
+        ("BrightnessPopup", B(true)),
         ("CheckBiosesAtLaunch", B(true)),
         ("CheevosCheckIndexesAtStart", B(false)),
         ("ClockMode12", B(false)),

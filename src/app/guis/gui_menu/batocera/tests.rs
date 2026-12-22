@@ -525,6 +525,68 @@ fn system_settings_changes_go_to_the_scripts() {
     cleanup();
 }
 
+/// Upstream c3743ce9 and 93fd6a49: BATTERY CHARGING with the modes the
+/// script offers, GRAPHICS CARD with more than one card; neither without.
+#[test]
+fn battery_charging_and_graphics_card_rows() {
+    let env = Env::new();
+    batocera(&env, &[]);
+    fake::set_output("batocera-config lsoutputs", &["HDMI-A-1"], 0);
+    open_system_settings();
+    assert!(!has(&top_settings_labels(), "BATTERY CHARGING"));
+    clear_stack();
+    system::open_developer_settings();
+    assert!(!has(&top_settings_labels(), "GRAPHICS CARD"));
+    clear_stack();
+
+    fake::set_output(
+        "batocera-battery-charge list",
+        &["fast", "longlife", "other"],
+        0,
+    );
+    open_system_settings();
+    let labels = top_settings_labels();
+    assert!(in_order(&labels, &["BATTERY CHARGING", "VIDEO OUTPUT"]));
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let row = pos(&labels, "BATTERY CHARGING");
+    let (names, selected) = options::<String>(&menu, row);
+    assert_eq!(names, ["AUTO", "FAST", "LONG LIFE"]);
+    assert_eq!(selected, ["auto"]);
+    take_commands();
+    {
+        let c = row_component(&menu, row);
+        let mut c = c.borrow_mut();
+        let list = c
+            .as_any_mut()
+            .downcast_mut::<OptionListComponent<String>>()
+            .unwrap();
+        list.clear();
+        list.add("LONG LIFE", "longlife".to_owned(), true);
+    }
+    clear_stack();
+    assert!(take_commands().contains(&"batocera-battery-charge set 'longlife'".to_owned()));
+    assert_eq!(system_conf::get("system.battery.chargemode"), "longlife");
+
+    fake::set_output(
+        "batocera-resolution listGpus",
+        &["card0 Intel UHD 620", "card1 NVIDIA GeForce MX150"],
+        0,
+    );
+    system_conf::set("display.gpu", "card1");
+    system::open_developer_settings();
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &["OVERSCAN", "GRAPHICS CARD", "LOG LEVEL"]
+    ));
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let (names, selected) = options::<String>(&menu, pos(&labels, "GRAPHICS CARD"));
+    assert_eq!(names, ["AUTO", "Intel UHD 620", "NVIDIA GeForce MX150"]);
+    assert_eq!(selected, ["card1"]);
+    clear_stack();
+    cleanup();
+}
+
 #[test]
 fn developer_options_rows() {
     let env = Env::new();

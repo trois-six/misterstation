@@ -276,6 +276,16 @@ fn decorations_submenu_and_its_set_list() {
     );
     assert!(sets[1].image_url.ends_with("default/default.png"));
 
+    // upstream d82d8b98: the spacer is as tall as a preview only next to one
+    let template = super::super::super::gui_system_options::decoration_row_template(sets.clone());
+    let spacer_height = |data: &str| {
+        let mut row = crate::core::components::component_list::ComponentListRow::default();
+        template(&data.to_owned(), &mut row);
+        row.elements[0].component.borrow().get_size().y
+    };
+    assert!(spacer_height("default") > 0.0);
+    assert_eq!(spacer_height("none"), 0.0);
+
     system_conf::set("global.bezel", "none");
     system_conf::set("global.bezel.tattoo", "custom");
     rendering::open_decorations(sets);

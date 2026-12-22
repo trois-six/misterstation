@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-12T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:21:09Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -52,6 +52,7 @@ sources:
   - { id: batocera43-texturedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (initImageFromMemory, setMaxSize, isMaxSizeValid)" }
   - { id: batocera43-shaders, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/2c29a330e487210a7d51ad2650bb7b280ea44c86/resources/shaders, title: "Batocera 43.1 resources/shaders (shadow, scanlines, border, crt, blur)" }
   - { id: batocera43-gles20, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers/Renderer_GLES20.cpp, title: "Batocera 43.1 Renderer_GLES20.cpp (drawTriangleStrips: outputSize, inverted rendering)" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera theme dialect: rendering in the core components
@@ -331,8 +332,23 @@ property is resolved with the type of the `batocera` element map
 get their `enabled` expression; themed children follow; a stack panel
 re-lays out. `WithGlobals` answers the `global` namespace (`help`,
 `clock`, `architecture`, screen size and ratio, `vertical`, `battery`,
-`batteryLevel`, `network`; `cheevos`, `ip`, `netplay` are empty at this
+`batteryLevel`, `network`, `ip`; `cheevos`, `netplay` are empty at this
 layer) and `settings` (the environment's lookup), after the view's source.
+
+`{global:ip}` (upstream 44d7861a[^upstream]): `system_status::ip_address`,
+Batocera's `queryIPAddress` as fixed upstream (the links that are up and
+running, loopback excluded, whatever their names; IPv4 first, a
+configured address before a link-local `169.254/16` one, then a global
+IPv6 address), cached 10 s. The first time a theme binds it, the
+kernel's network change reports are opened (`theme_ext::global_ip`, a
+netlink route socket the main loop's wait watches; Batocera's watcher
+thread polls instead); a report reads the address again and, when it
+differs, bumps a generation that the system view and the game list
+views compare on their update (`BoundComponents::is_stale`, two
+thread-local reads, nothing without bound extras) to bind the shown
+extras again. Free when unused: nothing is opened for a theme that does
+not bind `ip`; once opened, the socket stays open (a theme change does
+not close it).
 
 A property the element map does not list is typed by the component's
 `get_property`, as Batocera types every binding by `getProperty`: an
@@ -1924,3 +1940,4 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera43-rating]: Batocera 43.1 RatingComponent.cpp (updateVertices, updateColors, applyTheme)
 [^batocera43-helpstyle]: Batocera 43.1 HelpStyle.cpp and HelpComponent.cpp (iconMap, getIconTexture, glow)
 [^batocera43-window]: Batocera 43.1 Window.cpp (setHelpPrompts)
+[^upstream]: Batocera upstream review, December 2026

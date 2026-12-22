@@ -72,7 +72,7 @@ use crate::app::views::ui_mode_controller;
 use crate::app::{collection_system_manager, mister, volume_control};
 use crate::core::animations::{Animation, AnimationController, FinishedCallback, LambdaAnimation};
 use crate::core::audio_manager;
-use crate::core::backend::keycodes::{SDLK_F3, SDLK_F5};
+use crate::core::backend::keycodes::{SDLK_F3, SDLK_F5, SDLK_F9, SDLK_LALT, SDLK_RETURN};
 use crate::core::components::image_component;
 use crate::core::gui_component::{
     self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase, MAX_ANIMATIONS,
@@ -228,6 +228,9 @@ pub struct ViewController {
     camera: Rc<Cell<Transform>>,
     fade_opacity: Rc<Cell<f32>>,
     lock_input: Cell<bool>,
+    /// Batocera's `mAltPressed` (upstream 9f961039): the left Alt key is
+    /// held.
+    alt_pressed: Cell<bool>,
     /// Degauss's hold shortcuts (not in ES): the press of a face button
     /// held back while it may become a one-second hold
     /// ([`hold_shortcuts`]).
@@ -785,6 +788,7 @@ impl ViewController {
             camera: Rc::new(Cell::new(Transform::IDENTITY)),
             fade_opacity: Rc::new(Cell::new(0.0)),
             lock_input: Cell::new(false),
+            alt_pressed: Cell::new(false),
             hold: Cell::new(None),
             slide: Cell::new(None),
             state: RefCell::new(State {
@@ -1776,6 +1780,27 @@ impl ViewController {
         view
     }
 
+    /// Upstream Batocera 9f961039 (desktop ES): Alt+Return asks the main
+    /// loop to toggle the window between windowed and full screen
+    /// (consumed); F9 shows or hides the frame rate (not saved), unless
+    /// the keyboard configuration maps F9, like F3 and F5.
+    fn desktop_keys(&self, config: &InputConfig, input: Input) -> bool {
+        if config.get_device_id() != DEVICE_KEYBOARD {
+            return false;
+        }
+        if input.id == SDLK_LALT {
+            self.alt_pressed.set(input.value != 0);
+        }
+        if input.value != 0 && input.id == SDLK_RETURN && self.alt_pressed.get() {
+            crate::app::es_main::request_full_screen_toggle();
+            return true;
+        }
+        if input.value != 0 && input.id == SDLK_F9 && config.get_mapped_to(input).is_empty() {
+            settings::set_bool("DrawFramerate", !settings::get_bool("DrawFramerate"));
+        }
+        false
+    }
+
     /// `input(config, input)`.
     pub fn input(&self, config: &InputConfig, input: Input) -> bool {
         if self.lock_input.get() {
@@ -1789,6 +1814,10 @@ impl ViewController {
                 || input.r#type == InputType::Hat)
         {
             window::push_gui(gui_component::make(GuiDetectDevice::new(false, None)));
+            return true;
+        }
+
+        if self.desktop_keys(config, input) {
             return true;
         }
 
@@ -4095,6 +4124,38 @@ mod tests {
         vc.input(&mapped, f3);
         assert!(!tts::is_enabled());
         test_support::finish();
+        deinit();
+    }
+
+    /// Upstream 9f961039: F9 toggles the frame rate; Alt+Return asks the
+    /// main loop to toggle the full screen, consumed.
+    #[test]
+    fn f9_and_alt_return() {
+        let env = setup();
+        let systems = three_systems(&env);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        let vc = get();
+        vc.go_to_system_view(&systems[0]);
+        let config = keyboard();
+        let key_of =
+            |id: i32, value: i32| Input::new(DEVICE_KEYBOARD, InputType::Key, id, value, true);
+        settings::set_bool("DrawFramerate", false);
+        vc.input(&config, key_of(SDLK_F9, 1));
+        assert!(settings::get_bool("DrawFramerate"));
+        vc.input(&config, key_of(SDLK_F9, 0));
+        vc.input(&config, key_of(SDLK_F9, 1));
+        assert!(!settings::get_bool("DrawFramerate"));
+
+        // Return alone is no toggle; with the left Alt held, consumed
+        assert!(!crate::app::es_main::take_full_screen_toggle_for_test());
+        vc.input(&config, key_of(SDLK_LALT, 1));
+        assert!(vc.input(&config, key_of(SDLK_RETURN, 1)));
+        assert!(crate::app::es_main::take_full_screen_toggle_for_test());
+        vc.input(&config, key_of(SDLK_LALT, 0));
+        vc.input(&config, key_of(SDLK_RETURN, 1));
+        assert!(!crate::app::es_main::take_full_screen_toggle_for_test());
         deinit();
     }
 

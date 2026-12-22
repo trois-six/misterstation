@@ -116,12 +116,7 @@ pub(super) fn add_main_entries(gui: &mut GuiMenu, is_full_ui: bool) {
             open_system_informations,
             "iconSystem",
         );
-        gui.add_entry(
-            tr("UNLOCK USER INTERFACE MODE"),
-            true,
-            exit_kid_mode,
-            "iconAdvanced",
-        );
+        gui.add_unlock_entry();
     }
 }
 

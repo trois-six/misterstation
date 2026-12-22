@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:39:40Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -54,6 +54,7 @@ sources:
   - { id: b43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (processStorageRequest)" }
   - { id: b43-http, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/services/HttpServerThread.cpp, title: "Batocera 43.1 HttpServerThread.cpp (POST /storage/event)" }
   - { id: b-storage-manager, resource: https://github.com/batocera-linux/batocera.linux, title: "batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Running in place of Batocera's ES on a Batocera installation
@@ -329,14 +330,14 @@ the MiSTer menus, unchanged.
 |---|---|
 | RETROACHIEVEMENTS | as elsewhere (shown with an account and the menu item on) |
 | GAME SETTINGS | TOOLS (UPDATE GAMELISTS, RETROACHIEVEMENTS when not a main entry), ACCOUNTS (RETROACHIEVEMENT SETTINGS, NETPLAY SETTINGS with a system supporting netplay and `7zr`), BIOS SETTINGS with `batocera-systems` (MISSING BIOS CHECK, CHECK BIOS FILES BEFORE RUNNING A GAME), SAVESTATES (`global.autosave`, `global.incrementalsavestates`, `global.savestates`), DEFAULT GLOBAL SETTINGS (aspect ratio, video mode from `batocera-resolution listModes`, smoothing, rewind, integer scaling, SHADER SET, VIDEO FILTER, DECORATIONS, LATENCY REDUCTION, AI GAME TRANSLATION, each hidden when `es_features.cfg` declares the global option, then the catalog's global options and AUTOCONFIGURE CONTROLLERS), SYSTEM SETTINGS (PER SYSTEM ADVANCED CONFIGURATION) |
-| CONTROLLER & BLUETOOTH SETTINGS | the controller menu with Batocera's title and mapping text (south confirms), BLUETOOTH (ENABLE BLUETOOTH: `controllers.bluetooth.enabled`, `batocera-bluetooth enable/disable` at once, the menu reopened; with Bluetooth on: PAIR BLUETOOTH PADS AUTOMATICALLY, PAIR A BLUETOOTH DEVICE MANUALLY, BLUETOOTH DEVICE LIST), BEHAVIOR (JOYSTICKS HOTKEYS, RESTRICT JOYSTICKS HOTKEYS TO EXIT: `global.exithotkeyonly`, GLOBAL HOTKEYS, KEYBOARDTOPADS); see "Bluetooth, Wi-Fi networks, hotkeys and keyboard-to-pads" |
+| CONTROLLER & BLUETOOTH SETTINGS | the controller menu with Batocera's title and mapping text (south confirms), BLUETOOTH (ENABLE BLUETOOTH: `controllers.bluetooth.enabled`, `batocera-bluetooth enable/disable` at once, the menu reopened; with Bluetooth on: PAIR BLUETOOTH PADS AUTOMATICALLY, PAIR A BLUETOOTH DEVICE MANUALLY, BLUETOOTH DEVICE LIST), BEHAVIOR (JOYSTICKS HOTKEYS, RESTRICT JOYSTICKS HOTKEYS TO EXIT: `global.exithotkeyonly`, GLOBAL HOTKEYS, KEYBOARDTOPADS, TRACKBALLS AND SPINNERS); see "Bluetooth, Wi-Fi networks, hotkeys and keyboard-to-pads" |
 | USER INTERFACE SETTINGS | APPEARANCE (THEME SET sorted without case, THEME CONFIGURATION or GAMELIST VIEW STYLE), DISPLAY OPTIONS (screensaver, list and launch transitions, media while scrolling, clock, help, battery), GAMELIST OPTIONS, ICONS; the views reloaded and the main menu rebuilt as Batocera does |
 | GAME COLLECTION SETTINGS | Batocera 43.1's: COLLECTIONS TO DISPLAY, CREATE CUSTOM COLLECTION, OPTIONS (with START ON SYSTEM and START ON GAMELIST), see the [collections notes](app-collections.md), "Batocera 43.1's menu"[^app-collections] |
 | SOUND SETTINGS | VOLUME (system volume, music volume, volume overlay), MUSIC, SOUNDS (navigation sounds, video preview audio) |
 | NETWORK SETTINGS (with `batocera-wifi`) | IP ADDRESS (Batocera's `queryIPAddress`), INTERNET STATUS (`ping` of 8.8.8.8, 1.1.1.1, 9.9.9.9; not in Batocera, air-gap rule: the three at once, on a thread of their own, the row showing `...` until they answer; Batocera pings them in turn while it builds the menu, which blocked the UI up to 6 s with a link but no uplink, and cost six process starts even when they failed at once; now the menu opens at once and the status comes within 2 s), SHOW NETWORK INDICATOR, HOSTNAME (`system.hostname`), ENABLE WIFI (applied at once, the menu reopened), WIFI SSID (picked from the networks found, or typed), WIFI KEY, WIFI COUNTRY (ISO 3166 list); saving runs `batocera-wifi enable <ssid> <key> <country>` or `disable` when they changed |
 | SCRAPER | the SCRAPER menu (Batocera's scraper screen holds these options in tabs) |
 | UPDATES & DOWNLOADS | DOWNLOADS (CONTENT DOWNLOADER with `batocera-store`, THEMES, THE BEZEL PROJECT with `batocera-es-thebezelproject`, each after the network check), SOFTWARE UPDATES with `batocera-upgrade` (CHECK FOR UPDATES `updates.enabled`, `1` when `batocera.conf` has no line, the automatic check of the [updater notes](mister-system-update.md) running `batocera-config canupdate` 30 s after the start then every 24 h, UPDATE TYPE `updates.type` stable / butterfly, saved at once, START UPDATE or APPLY UPDATE) |
-| SYSTEM SETTINGS | SYSTEM (INFORMATION, LANGUAGE (REGION), KEYBOARD LAYOUT and VARIANT with `batocera-keyboard`, TIME ZONE with `batocera-timezone`, 12-hour clock, POWER SAVING MODE, SCREEN READER, USER INTERFACE MODE), HARDWARE (BRIGHTNESS of `/sys/class/backlight`, VIDEO OUTPUT `batocera-config lsoutputs`, VIDEO MODE `es.resolution`, AUDIO OUTPUT and PROFILE with `batocera-audio`, SCREEN ROTATION `display.rotate`, SPLASH SETTING, OVERCLOCK with `batocera-overclock`, DMD, MULTISCREENS), LED HARDWARE (with a colour LED), STORAGE (STORAGE DEVICE with `batocera-config storage`, BACKUP USER DATA with `batocera-sync`, INSTALL ON A NEW DISK with `batocera-install`, EJECT AN EXTRA DISK, EXTRA DRIVE FILESYSTEM TYPE), ADVANCED (SERVICES with `batocera-services`, SECURITY with `batocera-config getRootPassword`, FRONTEND DEVELOPER OPTIONS) |
+| SYSTEM SETTINGS | SYSTEM (INFORMATION, LANGUAGE (REGION), KEYBOARD LAYOUT and VARIANT with `batocera-keyboard`, TIME ZONE with `batocera-timezone`, 12-hour clock, POWER SAVING MODE, SCREEN READER, USER INTERFACE MODE), HARDWARE (BRIGHTNESS of `/sys/class/backlight` and SHOW OVERLAY WHEN BRIGHTNESS CHANGES, BATTERY CHARGING with `batocera-battery-charge`, VIDEO OUTPUT `batocera-config lsoutputs`, VIDEO MODE `es.resolution`, AUDIO OUTPUT and PROFILE with `batocera-audio`, SCREEN ROTATION `display.rotate`, SPLASH SETTING, OVERCLOCK with `batocera-overclock`, DMD, MULTISCREENS), LED HARDWARE (with a colour LED), STORAGE (STORAGE DEVICE with `batocera-config storage`, BACKUP USER DATA with `batocera-sync`, INSTALL ON A NEW DISK with `batocera-install`, EJECT AN EXTRA DISK, EXTRA DRIVE FILESYSTEM TYPE), ADVANCED (SERVICES with `batocera-services`, SECURITY with `batocera-config getRootPassword`, FRONTEND DEVELOPER OPTIONS) |
 | QUIT | RESTART SYSTEM, SUSPEND SYSTEM (with `pm-is-supported --suspend`, `batocera-shutdown gui`), SHUTDOWN SYSTEM, FAST SHUTDOWN SYSTEM, each after its question |
 
 * Kid and Kiosk modes: INFORMATION (Batocera's information screen:
@@ -461,12 +462,16 @@ only.
   folders (none on Batocera unless `emulationstation.ini` names them);
   decoration sets the folders of the user's then Batocera's decorations,
   each with its preview (a `default*` set's `systems/<system>.png`, else
-  its `default.png`), for the system on screen (none without one).
+  its `default.png`), for the system on screen (none without one): the
+  carousel's system on the system view, the game list's elsewhere
+  (`getSelectedSystem`, upstream d82d8b98[^upstream]; the state's system
+  was the one last entered).
 * Batocera 43.1's catalog declares `shaderset` (GAME RENDERING &
   SHADERS) and `bezel` (DECORATIONS): its options then list these sets
   (AUTO, NONE, the sets in capitals; the decoration sets with their
   preview in the choice popup, Batocera's row template, tinted with the
-  menu's text color as Batocera does). Elsewhere these options keep the
+  menu's text color as Batocera does; the spacer before the name is as
+  tall as a preview only on a row that has one, upstream d82d8b98). Elsewhere these options keep the
   catalog's choices.
 * Without the catalog's options, GAME SETTINGS shows Batocera's own
   rows: SHADER SET (`global.shaderset`), VIDEO FILTER
@@ -580,6 +585,18 @@ only.
   scraper or the hasher runs), or "FAILED TO EJECT DEVICE.". Lean
   difference: the eject runs on the background worker (Batocera's on the
   UI thread, freezing the screen while the disk syncs).
+* BATTERY CHARGING (SYSTEM SETTINGS > HARDWARE, after BRIGHTNESS;
+  upstream c3743ce9[^upstream]): AUTO, then FAST, STANDARD and LONG LIFE
+  as `batocera-battery-charge list` offers them (other names left out),
+  with its description; saved in `system.battery.chargemode` (AUTO:
+  empty) and applied by `batocera-battery-charge set <mode>` when
+  changed. No row when the script lists nothing (no script, or no
+  battery with charge modes): one script run each time the menu opens.
+* GRAPHICS CARD (FRONTEND DEVELOPER OPTIONS, after OVERSCAN; upstream
+  93fd6a49): with more than one card in `batocera-resolution listGpus`
+  (`<id> <name>` lines), AUTO then the cards by name; saved in
+  `display.gpu` (AUTO: empty) when changed, a restart required. One
+  script run each time the menu opens.
 * FORMAT A DISK (FRONTEND DEVELOPER OPTIONS, with `batocera-format`):
   DEVICE TO FORMAT, FILE SYSTEM, FORMAT NOW after "ARE YOU SURE YOU WANT
   TO FORMAT THIS DRIVE?"; the format runs in the background with a card
@@ -961,7 +978,7 @@ Bluetooth and Wi-Fi screens).
     reloaded); REMOVE ALL runs `batocera-config forgetBT`; a line of an
     older script (`<mac> <name>`) removes that device after a question.
 * **BEHAVIOR**: JOYSTICKS HOTKEYS, RESTRICT JOYSTICKS HOTKEYS TO EXIT,
-  GLOBAL HOTKEYS, KEYBOARDTOPADS.
+  GLOBAL HOTKEYS, KEYBOARDTOPADS, TRACKBALLS AND SPINNERS.
   * JOYSTICKS HOTKEYS: a row per HOTKEY + button of
     `batocera-joysticks-hotkeys` (player 1's actions of
     `/userdata/system/configs/hotkeys.keys`, else Batocera's), choices
@@ -992,6 +1009,16 @@ Bluetooth and Wi-Fi screens).
     name, saves (`keyboardToPads --set`, pad by pad: the pads after the
     first unnamed or empty one removed with `--device-keep`) and asks to
     plug the encoder again.
+  * TRACKBALLS AND SPINNERS (upstream aa9c7d8b[^upstream]): DECLARE A NEW
+    TRACKBALL and DECLARE A NEW SPINNER (8 s to move the device behind
+    the busy popup, `batocera-trackballs-spinners --detect-trackball` /
+    `--detect-spinner --save-detection`, then the list read again), then
+    the devices `batocera-trackballs-spinners --list --xml` knows, a
+    TRACKBALLS and a SPINNERS group; a device the user declared is
+    `<name> - USER DEFINED` and offers its removal (DO YOU WANT TO REMOVE
+    THIS TRACKBALL / SPINNER, `--unregister <key>`, the list read again).
+    Batocera bug fixed: Batocera rebuilt the menu on the busy popup's
+    worker thread; here on the UI thread when the detection ends.
 * Batocera bugs fixed: user text and device values reach the scripts
   quoted for the shell (addresses, encoder names, keys, configurations);
   closing PAIR A BLUETOOTH DEVICE MANUALLY ran only `stop_live_devices`,
@@ -1124,3 +1151,4 @@ On the cabinet, without formatting anything:
 [^b43-window]: Batocera 43.1 Window.cpp (processStorageRequest)
 [^b43-http]: Batocera 43.1 HttpServerThread.cpp (POST /storage/event)
 [^b-storage-manager]: batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)
+[^upstream]: Batocera upstream review, December 2026

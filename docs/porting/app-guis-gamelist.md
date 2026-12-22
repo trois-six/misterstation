@@ -4,7 +4,7 @@ title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, s
 description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiGameScraper, GuiScraperStart and ScraperSearchComponent map to MiSTerStation's Rust modules, why GuiScraperMulti, GuiFastSelect and AsyncReqComponent are not ported, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-29T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:14:55Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -29,6 +29,7 @@ sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: core-guis, resource: /porting/core-guis.md, title: Core GUIs porting notes }
   - { id: app-scrapers, resource: /porting/app-scrapers.md, title: Scrapers porting notes }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Gamelist and scraper GUIs: porting notes
@@ -245,7 +246,9 @@ so a view may push it from its own input. Opening it is up to the views
   merged at once (the game's favorite, hidden, kid game flags, tags and
   statistics kept, and the media the result has none of; the scraper's
   game id taken), the scrape date set, languages and region detected
-  again, the filter index updated, the game journaled and the views told.
+  again, the filter index updated, the system's gamelist written at once
+  (upstream 48b823f4[^upstream]; it was journaled in the recovery file
+  before) and the views told.
 * FIND SIMILAR GAMES (F8): Batocera's relevance search
   (`FileFilterIndex::set_text_filter(name, true)`, `show_file_score`) over
   the displayed games of every game system, ordered by
@@ -474,3 +477,4 @@ zigbuild` and `scripts/test-arm.sh` pass.
 [^es-main]: main.cpp
 [^core-guis]: Core GUIs porting notes
 [^app-scrapers]: Scrapers porting notes
+[^upstream]: Batocera upstream review, December 2026

@@ -24,7 +24,9 @@ use crate::core::components::button_component::{ButtonComponent, PressedFunc};
 use crate::core::components::component_grid::ComponentGrid;
 use crate::core::components::component_grid::grid_flags::{BORDER_TOP, UpdateType};
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::{MenuFrameShader, make_button_grid};
+use crate::core::components::menu_component::{
+    MenuFrameShader, make_button_grid, make_vertical_button_grid,
+};
 use crate::core::components::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -43,6 +45,20 @@ use crate::core::utils::string_util;
 use crate::core::window;
 
 const HORIZONTAL_PADDING_PX: i32 = 20;
+
+/// The buttons' grid: a row, or a column when the row does not fit on
+/// screen (upstream 96f54613).
+fn button_grid_of(
+    buttons: &[Rc<RefCell<ButtonComponent>>],
+    screen_width: f32,
+) -> Rc<RefCell<ComponentGrid>> {
+    let buttons_width: f32 = buttons.iter().map(|b| b.borrow().get_size().x).sum();
+    if buttons_width > screen_width - 4.0 * horizontal_padding() {
+        make_vertical_button_grid(buttons)
+    } else {
+        make_button_grid(buttons)
+    }
+}
 
 /// `HORIZONTAL_PADDING_PX`: ES's 20 px; Batocera (a `batocera` menu
 /// theme): 1 % of the screen width.
@@ -187,8 +203,9 @@ impl GuiMsgBox {
             gui_component::make(bg)
         };
 
-        let mut width = renderer::get_screen_width() as f32 * 0.6; // max width
-        let min_width = renderer::get_screen_width() as f32 * 0.3; // minimum width
+        let screen_width = renderer::get_screen_width() as f32;
+        let mut width = screen_width * 0.6; // max width
+        let min_width = screen_width * 0.3; // minimum width
 
         // Batocera: the icon
         let image_file = icon.image_file(text, name1, name2);
@@ -279,7 +296,7 @@ impl GuiMsgBox {
         }
 
         // put the buttons into a ComponentGrid
-        let button_grid = make_button_grid(&buttons);
+        let button_grid = button_grid_of(&buttons, screen_width);
         grid.borrow_mut().set_entry_ex(
             button_grid.clone(),
             Vec2i::new(0, 1),
@@ -295,6 +312,8 @@ impl GuiMsgBox {
         let image_width = image.as_ref().map(|i| i.borrow().get_size().x);
         let msg_width = msg.borrow().get_size().x;
         let button_grid_size = button_grid.borrow().get_size();
+        // upstream 96f54613: never narrower than the buttons
+        width = width.max(button_grid_size.x);
         if msg_width < width && button_grid_size.x < width {
             // mMsg and buttons are narrower than width
             match image_width {
@@ -588,6 +607,31 @@ mod tests {
         push(GuiMsgBox::new("TEXT"));
         assert!(tts::take_spoken().is_empty());
         clear_stack();
+    }
+
+    #[test]
+    fn buttons_that_do_not_fit_are_stacked() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        // upstream 96f54613
+        let short = GuiMsgBox::new_ex("REALLY?", "YES", None, "NO", None, "", None);
+        assert_eq!(short.button_grid.borrow().grid_size(), Vec2i::new(2, 2));
+
+        let long = "A BUTTON WITH A VERY LONG LABEL THAT TAKES MUCH ROOM";
+        let gui = GuiMsgBox::new_ex("REALLY?", long, None, long, None, long, None);
+        assert_eq!(gui.button_grid.borrow().grid_size(), Vec2i::new(1, 3));
+        let grid_width = gui.button_grid.borrow().get_size().x;
+        let widths: Vec<f32> = gui
+            .buttons
+            .iter()
+            .map(|b| b.borrow().get_size().x)
+            .collect();
+        assert!(
+            widths.iter().all(|w| (w - widths[0]).abs() < 0.01),
+            "{widths:?}"
+        );
+        assert!(grid_width > widths[0]);
+        assert!(gui.get_size().x >= grid_width);
     }
 
     #[test]

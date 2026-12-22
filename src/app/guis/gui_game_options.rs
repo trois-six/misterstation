@@ -529,6 +529,7 @@ impl State {
             game: file.clone(),
             system: file.get_system(),
             name_override: String::new(),
+            is_manual_scrape: false,
         };
 
         let delete_btn_func: Option<Callback> = if file.get_type() == FileType::Game {
@@ -562,6 +563,7 @@ impl State {
             game: game.clone(),
             system: game.get_system(),
             name_override: String::new(),
+            is_manual_scrape: false,
         };
 
         let scraped = game.clone();
@@ -579,8 +581,9 @@ impl State {
                 scraped.detect_language_and_region(true);
                 system.get_index().borrow_mut().add_to_index(&scraped);
 
-                system.on_meta_data_save_point();
-                crate::app::gamelist::save_to_gamelist_recovery(&scraped);
+                // upstream 48b823f4: the gamelist is written at once (no
+                // recovery journal to replay at the next start)
+                system.write_meta_data();
                 ext::refresh_collection_systems(&scraped);
                 ext::on_file_changed(&scraped, FileChangeType::FileMetadataChanged);
             }),

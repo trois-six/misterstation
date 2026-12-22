@@ -4,7 +4,7 @@ title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and the ScreenScraper ad
 description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scrapers and its ScreenScraper account, query, region, language and metadata additions, with the shared request layer, the user accounts, their costs, the hooks left to the scraper core and the differences from Batocera."
 tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:30:06Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -15,6 +15,7 @@ sources:
   - { id: bato-hfsdb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/HfsDBScraper.cpp, title: "Batocera HfsDBScraper.cpp" }
   - { id: bato-igdb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/IGDBScraper.cpp, title: "Batocera IGDBScraper.cpp" }
   - { id: bato-ss, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
+  - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
 ---
 
 # Batocera scraper engines
@@ -51,11 +52,19 @@ They plug into the request / search-handle layer of the
   result (see "Hooks").
 * `EngineHttpRequest<P>`: Batocera's `ScraperHttpRequest` on
   `HttpReq::with_options` (POST bodies, headers): `429` retried after
-  `Retry-After` once (else every 15 s, up to 4 times), a manual search not
-  waiting more than 5 s; `404` and I/O errors end the request without
-  result; other HTTP errors fail the search with the server's text, tags
-  removed. The retry wait compares an `Instant` when polled: no sleep, no
-  thread. Its processor gets the status, the search's results and the
+  `Retry-After` (else 15 s), up to 4 times (upstream e0048caf[^upstream]:
+  Batocera retried once after a `Retry-After`); a manual search
+  (`ScraperSearchParams::is_manual_scrape`, set by the SCRAPE screen's
+  `ScraperSearchComponent::search`, for every engine since upstream
+  e0048caf; `EngineHttpRequest::manual`) fails with "Requests limit
+  exceeded" (code 429) when the wait is over 2 s (upstream 8daf3899; it
+  ended silently after 5 s for HfsDB and IGDB only). The 429 logic is
+  `scraper::OverQuota`, shared with ES's `ScraperHttpRequest`. `404`
+  (and what the processor's `is_not_found` names: ArcadeDB's `400` for a
+  name it does not know, upstream 1917f6e6) and I/O errors end the
+  request without result; other HTTP errors fail the search with the
+  server's text, tags removed. The retry wait compares an `Instant` when
+  polled: no sleep, no thread. Its processor gets the status, the search's results and the
   URL (`ProcessContext`); only the requests that queue others
   (`TokenRequest`, `DeferredRequest`) hold the search's queue.
 * `TokenRequest` + `TokenCache`: an access token reused for 30 minutes
@@ -157,7 +166,8 @@ limits; `429` is retried without blocking).
 |---|---|
 | tokens fetched with a blocking `HttpReq::wait()` in `generateRequests` | first request of the search, non-blocking |
 | ROM hashed and `<maxthreads>` fetched on the calling thread | worker thread / non-blocking request |
-| missing or refused credentials: no result in a manual search | the search fails with `INVALID CREDENTIALS` (the search parameters do not say whether a search is manual) |
+| missing or refused credentials: no result in a manual search | the search fails with `INVALID CREDENTIALS` |
+| a manual search lists each engine in the busy text (`⚠ engine : error` for a failed one, upstream 8daf3899's format) | the busy text says WORKING...; an engine that fails among several is left out (logged), alone its error is shown in a message box (a gap: the per-engine busy list is not ported) |
 | HfsDB: developer login built in | the user's own HfsDB account |
 | HfsDB arcade filter (bug): TeknoParrot shares the arcade id, every arcade game was dropped | TeknoParrot treated as arcade |
 | HfsDB arcade filter (bug): a platform with several ids (`"82805,84756"`) read as 0 by `toInteger` | each id of the list compared (Batocera's `toInteger` per id) |
@@ -166,7 +176,8 @@ limits; `429` is retried without blocking).
 | IGDB query `fields ...; limit 10; search "x";fields ...; limit 10;` (operator bug) and unescaped `"` | `fields ...; search "x"; limit 10;`, quotes escaped |
 | IGDB body sent as a form with a `ContentType` header (typo) | `Content-Type: text/plain` |
 | ArcadeDB on `.mra` files: the long file name | the MRA's `<setname>` |
-| ArcadeDB queried over plain HTTP (bug: anyone on the path rewrites the metadata and media URLs) | HTTPS (the service answers the same API there, with HTTPS media URLs; checked 2026-11-09) |
+| ArcadeDB queried over plain HTTP (bug: anyone on the path rewrites the metadata and media URLs) | HTTPS (the service answers the same API there, with HTTPS media URLs; checked 2026-11-09; upstream 039a13ec moved to HTTPS too) |
+| ArcadeDB's gzip answers (sent though no compression is asked) inflated in `HttpReq::getContent` (upstream 039a13ec) | inflated on the transfer's thread when `Content-Encoding` says gzip and the body starts with gzip's magic, bounded like any body (`http_req::gunzip_unasked`, the `flate2` crate already linked; not checked against the live service: unreachable from the development machine) |
 | FastScrap (S33) | not taken |
 
 Quirks kept: ScreenScraper URLs accumulate `&systemeid=` between platforms;
@@ -196,3 +207,4 @@ query built off the polling thread.
 [^bato-hfsdb]: Batocera HfsDBScraper.cpp
 [^bato-igdb]: Batocera IGDBScraper.cpp
 [^bato-ss]: Batocera ScreenScraper.cpp
+[^upstream]: Batocera upstream review, December 2026

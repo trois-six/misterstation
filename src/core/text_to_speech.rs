@@ -99,6 +99,18 @@ pub fn is_enabled() -> bool {
     ENABLED.with(Cell::get)
 }
 
+/// Says the text `text_of` builds, interrupting what is being said: a
+/// menu value changed in place (upstream 8b294705: switches, sliders and
+/// option lists). `text_of` runs only while the reader is on.
+pub fn say_value(text_of: impl FnOnce() -> Option<String>) {
+    if !is_enabled() {
+        return;
+    }
+    if let Some(text) = text_of() {
+        say(&text, false);
+    }
+}
+
 /// Batocera's `say(text, expand)`: says `text`, interrupting what is being
 /// said, or after it with `expand`. Nothing while the reader is off or for
 /// an empty text.

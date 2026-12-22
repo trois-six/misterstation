@@ -195,7 +195,8 @@ pub fn thegamesdb_generate_json_scraper_requests(
 
     if using_game_id {
         // if we have the ID already, we don't need the GetGameList request
-        let request = TheGamesDBJSONRequest::new_game_request(results, &path);
+        let request =
+            TheGamesDBJSONRequest::new_game_request(results, &path).manual(query.is_manual_scrape);
         requests.borrow_mut().push_back(Box::new(request));
     } else {
         let mut platform_query_param = String::new();
@@ -220,7 +221,8 @@ pub fn thegamesdb_generate_json_scraper_requests(
             path += &platform_query_param;
         }
 
-        let request = TheGamesDBJSONRequest::new_list_request(requests, results, &path);
+        let request = TheGamesDBJSONRequest::new_list_request(requests, results, &path)
+            .manual(query.is_manual_scrape);
         requests.borrow_mut().push_back(Box::new(request));
     }
 }

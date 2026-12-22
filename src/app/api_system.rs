@@ -503,6 +503,29 @@ pub fn get_available_video_output_devices() -> Vec<String> {
     execute_enumeration_script("batocera-config lsoutputs")
 }
 
+/// `getBatteryChargeModes()` (upstream c3743ce9): the charge modes
+/// `batocera-battery-charge list` offers (`fast`, `standard`,
+/// `longlife`); none without the script or a battery that has them.
+#[must_use]
+pub fn get_battery_charge_modes() -> Vec<String> {
+    execute_enumeration_script("batocera-battery-charge list")
+}
+
+/// `setBatteryChargeMode(mode)` (upstream c3743ce9).
+pub fn set_battery_charge_mode(mode: &str) {
+    execute_script(&format!(
+        "batocera-battery-charge set {}",
+        shell_quote(mode)
+    ));
+}
+
+/// `getGpus()` (upstream 93fd6a49): `batocera-resolution listGpus`'s
+/// lines, `<id> <name...>`.
+#[must_use]
+pub fn get_gpus() -> Vec<String> {
+    execute_enumeration_script("batocera-resolution listGpus")
+}
+
 /// `setOverscan(enable)`.
 pub fn set_overscan(enable: bool) -> bool {
     execute_script(&format!(
@@ -982,6 +1005,17 @@ pub struct GlobalHotkey {
     pub action: String,
 }
 
+/// A trackball or spinner `batocera-trackballs-spinners` knows
+/// (`TrackballSpinner`, upstream aa9c7d8b): `kind` is `trackball` or
+/// `spinner`, `source` `user` for one the user declared.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TrackballSpinner {
+    pub name: String,
+    pub kind: String,
+    pub source: String,
+    pub key: String,
+}
+
 /// A keyboard turned into pads by `keyboardToPads` (`Keyboardtopad`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Keyboardtopad {
@@ -1164,6 +1198,56 @@ pub fn remove_global_hotkey(config: &str, key: &str) {
     execute_script(&format!(
         "batocera-hotkeys --remove --config {} --key {}",
         shell_quote(config),
+        shell_quote(key)
+    ));
+}
+
+/// `detectTrackballSpinners(type)` (upstream aa9c7d8b): the device of
+/// `kind` (`trackball` or `spinner`) moved during the next 8 s is
+/// declared. Blocks those seconds: call it off the UI thread.
+pub fn detect_trackball_spinners(kind: &str) {
+    log::debug!("ApiSystem::detectTrackballSpinners");
+    match kind {
+        "trackball" => {
+            execute_script("batocera-trackballs-spinners --detect-trackball --save-detection");
+        }
+        "spinner" => {
+            execute_script("batocera-trackballs-spinners --detect-spinner --save-detection");
+        }
+        _ => {}
+    }
+}
+
+/// `getTrackballSpinners()` (upstream aa9c7d8b): the trackballs and
+/// spinners `batocera-trackballs-spinners --list --xml` knows.
+#[must_use]
+pub fn get_trackball_spinners() -> Vec<TrackballSpinner> {
+    log::debug!("ApiSystem::getTrackballSpinners");
+    let Some(doc) = script_xml(
+        "batocera-trackballs-spinners --list --xml",
+        "trackballspinners",
+    ) else {
+        return Vec::new();
+    };
+    let Some(root) = xml_root(&doc, "trackballspinners") else {
+        return Vec::new();
+    };
+    root.children_named("trackballspinner")
+        .map(|d| TrackballSpinner {
+            name: attr(d, "name"),
+            kind: attr(d, "type"),
+            source: attr(d, "source"),
+            key: attr(d, "key"),
+        })
+        .collect()
+}
+
+/// `removeTrackballSpinners(key)` (upstream aa9c7d8b): forgets a device
+/// the user declared.
+pub fn remove_trackball_spinners(key: &str) {
+    log::debug!("ApiSystem::removeTrackballSpinners");
+    execute_script(&format!(
+        "batocera-trackballs-spinners --unregister {}",
         shell_quote(key)
     ));
 }

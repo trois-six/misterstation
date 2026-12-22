@@ -199,12 +199,7 @@ impl GuiMenu {
             if let Some(action) = menu_stubs::system_information() {
                 gui.add_entry(tr("INFORMATION"), true, action, "iconSystem");
             }
-            gui.add_entry(
-                tr("UNLOCK USER INTERFACE MODE"),
-                true,
-                exit_kid_mode,
-                "iconAdvanced",
-            );
+            gui.add_unlock_entry();
         }
 
         gui.add_entry(tr("QUIT"), true, open_quit_menu, "iconQuit");
@@ -278,6 +273,19 @@ impl GuiMenu {
     /// theme's text color and font), with Batocera's `iconName` (M1): the
     /// theme's menu icon before the label, when the theme's `menu` view
     /// has one.
+    /// UNLOCK USER INTERFACE MODE (Batocera's U1), unless the mode is
+    /// forced on the command line (upstream 2a275584).
+    fn add_unlock_entry(&mut self) {
+        if can_unlock_ui_mode() {
+            self.add_entry(
+                tr("UNLOCK USER INTERFACE MODE"),
+                true,
+                exit_kid_mode,
+                "iconAdvanced",
+            );
+        }
+    }
+
     fn add_entry(
         &mut self,
         name: &str,
@@ -1236,6 +1244,13 @@ fn open_system_settings() {
         }
     }
     window::push_gui(gui_component::make(s));
+}
+
+/// Whether the menu offers UNLOCK USER INTERFACE MODE: not when the mode
+/// is forced on the command line (`--force-kiosk` / `--force-kid`), which
+/// the passkey cannot lift (upstream 2a275584).
+fn can_unlock_ui_mode() -> bool {
+    !settings::get_bool("ForceKiosk") && !settings::get_bool("ForceKid")
 }
 
 /// `exitKidMode` (U1): the passkey box ("Basic", the only mode Batocera
@@ -2581,7 +2596,10 @@ pub(crate) mod tests {
         if menu_stubs::system_information().is_some() {
             v.push("INFORMATION");
         }
-        v.extend(["UNLOCK USER INTERFACE MODE", "QUIT"]);
+        if can_unlock_ui_mode() {
+            v.push("UNLOCK USER INTERFACE MODE");
+        }
+        v.push("QUIT");
         v
     }
 
@@ -2729,7 +2747,21 @@ pub(crate) mod tests {
         settings::set_bool("ForceKiosk", true);
         let menu = GuiMenu::new();
         assert_eq!(labels(menu.menu()), main_entries_restricted());
+        // upstream 2a275584: a forced mode cannot be unlocked
+        assert!(
+            !labels(menu.menu())
+                .iter()
+                .any(|l| l == "UNLOCK USER INTERFACE MODE")
+        );
         settings::set_bool("ForceKiosk", false);
+        settings::set_bool("ForceKid", true);
+        let menu = GuiMenu::new();
+        assert!(
+            !labels(menu.menu())
+                .iter()
+                .any(|l| l == "UNLOCK USER INTERFACE MODE")
+        );
+        settings::set_bool("ForceKid", false);
     }
 
     #[test]
@@ -3448,9 +3480,11 @@ pub(crate) mod tests {
                 .any(|l| l == "SYSTEM SETTINGS")
         );
         open_system_settings();
+        // upstream 7f5010e5: the brightness box's switch after the slider
+        let labels = top_settings_labels();
         assert_eq!(
-            top_settings_labels().last().map(String::as_str),
-            Some("BRIGHTNESS")
+            labels[labels.len() - 2..],
+            ["BRIGHTNESS", "SHOW OVERLAY WHEN BRIGHTNESS CHANGES"]
         );
         // a MiSTer: its own system settings only
         crate::app::mister::framebuffer::set_test_is_mister(Some(true));

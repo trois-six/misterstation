@@ -44,11 +44,13 @@ use std::time::{Duration, Instant};
 use crate::app::system_data::SystemData;
 use crate::core::async_handle::{AsyncHandle, AsyncHandleBase, AsyncHandleStatus};
 use crate::core::http_req::{HttpReq, HttpReqOptions, Status as HttpStatus};
+use crate::core::locale::tr;
 use crate::core::settings;
 
 use super::scraper::{
-    GenerateScraperRequestsFunc, ScraperRequest, ScraperRequestQueue, ScraperResults,
-    ScraperSearchResult, WeakScraperRequestQueue, wakes_ui,
+    GenerateScraperRequestsFunc, OverQuota, REQUESTS_LIMIT_EXCEEDED, ScraperRequest,
+    ScraperRequestQueue, ScraperResults, ScraperSearchResult, TooManyRequests,
+    WeakScraperRequestQueue, wakes_ui,
 };
 
 /// Batocera's `Scraper::ScraperMediaSource`: what an engine can scrape.
@@ -241,13 +243,6 @@ impl MediaOptions {
 
 // Requests -----------------------------------------------------------------
 
-/// `OVERQUOTA_RETRY_DELAY`: the wait after a `429` without `Retry-After`.
-pub const OVERQUOTA_RETRY_DELAY: Duration = Duration::from_secs(15);
-/// `OVERQUOTA_RETRY_COUNT`.
-pub const OVERQUOTA_RETRY_COUNT: u32 = 5;
-/// A manual search does not wait longer than this for a `Retry-After`.
-const MANUAL_MAX_RETRY_DELAY: Duration = Duration::from_millis(5000);
-
 /// What a processor gets with a successful response.
 pub struct ProcessContext<'a> {
     /// The request's status (`setError`).
@@ -263,15 +258,23 @@ pub trait EngineProcess {
     /// Processes the body of a successful response. The request is done
     /// unless this sets an error.
     fn process(&mut self, ctx: ProcessContext<'_>, body: &[u8]);
+
+    /// Batocera's `isNotFound(status)` (upstream 1917f6e6): whether an
+    /// HTTP error means "no such game" (the request ends without result,
+    /// no error shown). `404` by default.
+    fn is_not_found(&self, status: HttpStatus) -> bool {
+        status == HttpStatus::HttpError(404)
+    }
 }
 
 /// Batocera's `ScraperHttpRequest`: one HTTP request (with options),
 /// processed by `P` once successful.
 ///
-/// * `429 Too Many Requests`: retried after `Retry-After` (once), else
-///   after 15 s (up to 4 times); then the request ends without result.
-///   With `retry_on_429` off (a manual search), a `Retry-After` over 5 s
-///   ends it at once.
+/// * `429 Too Many Requests`: retried after `Retry-After`, else after
+///   15 s (up to 4 times); then the request ends without result. A manual
+///   search fails at once with "Requests limit exceeded" when the wait is
+///   over 2 s (upstream e0048caf / 8daf3899, see
+///   [`OverQuota::on_too_many_requests`]).
 /// * `404` and I/O errors (no network, server errors over 500): the
 ///   request ends without result (Batocera quirk: the user sees no
 ///   result, the error is only logged).
@@ -283,11 +286,10 @@ pub struct EngineHttpRequest<P: EngineProcess> {
     url: String,
     options: HttpReqOptions,
     req: HttpReq,
-    retry_count: u32,
-    retry_at: Option<Instant>,
-    over_quota_retry_delay: Duration,
-    over_quota_retry_count: u32,
-    retry_on_429: bool,
+    over_quota: OverQuota,
+    /// Batocera's `mIsManualScrape`.
+    manual: bool,
+    error_code: Option<u16>,
     processor: P,
 }
 
@@ -310,21 +312,19 @@ impl<P: EngineProcess> EngineHttpRequest<P> {
             url: url.to_owned(),
             req: HttpReq::with_options(url, options.clone()),
             options,
-            retry_count: 0,
-            retry_at: None,
-            over_quota_retry_delay: OVERQUOTA_RETRY_DELAY,
-            over_quota_retry_count: OVERQUOTA_RETRY_COUNT,
-            retry_on_429: true,
+            over_quota: OverQuota::new(),
+            manual: false,
+            error_code: None,
             processor,
         }
     }
 
-    /// `retryOn249()` (Batocera's name): whether a long `Retry-After` is
-    /// waited for. True by default; HfsDB and IGDB turn it off for manual
-    /// searches.
-    #[cfg(test)]
-    pub fn with_retry_on_429(mut self, retry: bool) -> Self {
-        self.retry_on_429 = retry;
+    /// Batocera's `isManualScrape` constructor argument (every engine
+    /// since upstream e0048caf): the request of a manual search
+    /// ([`ScraperSearchParams::is_manual_scrape`]).
+    #[must_use]
+    pub fn manual(mut self, manual: bool) -> Self {
+        self.manual = manual;
         self
     }
 }
@@ -340,13 +340,13 @@ impl<P: EngineProcess> AsyncHandle for EngineHttpRequest<P> {
 
     /// `ScraperHttpRequest::update`.
     fn update(&mut self) {
-        if let Some(at) = self.retry_at {
-            if Instant::now() >= at {
-                self.retry_at = None;
-                log::debug!("REQ_429_TOOMANYREQUESTS : Retrying");
+        match self.over_quota.poll() {
+            Some(false) => return,
+            Some(true) => {
                 self.req = HttpReq::with_options(&self.url, self.options.clone());
+                return;
             }
-            return;
+            None => {}
         }
 
         let status = self.req.status();
@@ -368,43 +368,22 @@ impl<P: EngineProcess> AsyncHandle for EngineHttpRequest<P> {
         }
 
         if status == HttpStatus::HttpError(429) {
-            self.retry_count += 1;
-            if self.retry_count >= self.over_quota_retry_count {
-                self.base.set_status(AsyncHandleStatus::Done); // Ignore error
-                return;
-            }
-
-            if let Some(delay) = self.req.get_retry_after() {
-                self.over_quota_retry_count = 1;
-                self.over_quota_retry_delay = delay;
-
-                if !self.retry_on_429 && self.over_quota_retry_delay > MANUAL_MAX_RETRY_DELAY {
-                    self.base.set_status(AsyncHandleStatus::Done); // Ignore error if delay > 5 seconds
-                    return;
+            match self
+                .over_quota
+                .on_too_many_requests(self.req.get_retry_after(), self.manual)
+            {
+                TooManyRequests::Retry => {}
+                TooManyRequests::LimitExceeded => {
+                    self.error_code = Some(429);
+                    self.base.set_error(tr(REQUESTS_LIMIT_EXCEEDED));
                 }
-                // Batocera bug fixed: any delay was waited for (see
-                // `scraper::MAX_RETRY_AFTER`)
-                if self.over_quota_retry_delay > super::scraper::MAX_RETRY_AFTER {
-                    log::warn!(
-                        "REQ_429_TOOMANYREQUESTS : Retry-After of {} seconds, giving up",
-                        self.over_quota_retry_delay.as_secs()
-                    );
-                    self.base.set_status(AsyncHandleStatus::Done);
-                    return;
-                }
+                TooManyRequests::GiveUp => self.base.set_status(AsyncHandleStatus::Done), // Ignore error
             }
-
-            self.base.set_status(AsyncHandleStatus::InProgress);
-            self.retry_at = Some(Instant::now() + self.over_quota_retry_delay);
-            log::debug!(
-                "REQ_429_TOOMANYREQUESTS : Retrying in {} seconds",
-                self.over_quota_retry_delay.as_secs()
-            );
             return;
         }
 
         // Ignored errors
-        if status == HttpStatus::HttpError(404) || status == HttpStatus::IoError {
+        if self.processor.is_not_found(status) || status == HttpStatus::IoError {
             self.base.set_status(AsyncHandleStatus::Done);
             return;
         }
@@ -419,7 +398,17 @@ impl<P: EngineProcess> AsyncHandle for EngineHttpRequest<P> {
     }
 }
 
-impl<P: EngineProcess> ScraperRequest for EngineHttpRequest<P> {}
+impl<P: EngineProcess> ScraperRequest for EngineHttpRequest<P> {
+    fn wait(&mut self) {
+        if !self.over_quota.wait() {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
+    fn error_code(&self) -> Option<u16> {
+        self.error_code
+    }
+}
 
 /// A request that failed before it started (Batocera throws from
 /// `generateRequests`, which stops a batch scrape with the message).
@@ -901,7 +890,7 @@ mod tests {
         }
     }
 
-    fn run(server: &Server, path: &str, retry_on_429: bool) -> (AsyncHandleBase, Vec<String>) {
+    fn run(server: &Server, path: &str, manual: bool) -> (AsyncHandleBase, Vec<String>) {
         let results = ScraperResults::default();
         let mut req = EngineHttpRequest::new(
             &results,
@@ -909,7 +898,7 @@ mod tests {
             HttpReqOptions::default(),
             Echo,
         )
-        .with_retry_on_429(retry_on_429);
+        .manual(manual);
         finish(&mut req);
         let names = results
             .borrow()
@@ -949,42 +938,48 @@ mod tests {
             ),
         ]);
 
-        let (base, names) = run(&server, "/ok", true);
+        let (base, names) = run(&server, "/ok", false);
         assert_eq!(base.get_status(), AsyncHandleStatus::Done);
         assert_eq!(names, ["game"]);
 
         // the processor's error
-        let (base, names) = run(&server, "/fail", true);
+        let (base, names) = run(&server, "/fail", false);
         assert_eq!(base.get_status(), AsyncHandleStatus::Error);
         assert_eq!(base.get_error(), "failed");
         assert!(names.is_empty());
 
         // 404 and server errors: done without result
         for path in ["/missing", "/down"] {
-            let (base, names) = run(&server, path, true);
+            let (base, names) = run(&server, path, false);
             assert_eq!(base.get_status(), AsyncHandleStatus::Done, "{path}");
             assert!(names.is_empty());
         }
 
         // other HTTP errors fail with the page's text
-        let (base, _) = run(&server, "/denied", true);
+        let (base, _) = run(&server, "/denied", false);
         assert_eq!(base.get_status(), AsyncHandleStatus::Error);
         assert_eq!(base.get_error(), "HTTP status 403\r\nBad login");
 
         // 429: retried after Retry-After
-        let (base, names) = run(&server, "/busy", true);
+        let (base, names) = run(&server, "/busy", false);
         assert_eq!(base.get_status(), AsyncHandleStatus::Done);
         assert_eq!(names, ["later"]);
-        // with Retry-After, a single retry, then nothing
-        let (base, names) = run(&server, "/always-busy", true);
+        // with Retry-After too, retried up to 4 times, then nothing
+        // (upstream e0048caf: Batocera retried once)
+        let (base, names) = run(&server, "/always-busy", false);
         assert_eq!(base.get_status(), AsyncHandleStatus::Done);
         assert!(names.is_empty());
         let count = |p: &str| server.requests().iter().filter(|r| r.target == p).count();
-        assert_eq!(count("/always-busy"), 2);
-        // a manual search does not wait 60 s
-        let (base, _) = run(&server, "/slow", false);
-        assert_eq!(base.get_status(), AsyncHandleStatus::Done);
+        assert_eq!(count("/always-busy"), 5);
+        // a manual search does not wait 60 s: it says why (upstream
+        // 8daf3899), and still retries a short wait
+        let (base, _) = run(&server, "/slow", true);
+        assert_eq!(base.get_status(), AsyncHandleStatus::Error);
+        assert_eq!(base.get_error(), REQUESTS_LIMIT_EXCEEDED);
         assert_eq!(count("/slow"), 1);
+        let (base, names) = run(&server, "/busy", true);
+        assert_eq!(base.get_status(), AsyncHandleStatus::Done);
+        assert_eq!(names, ["later"]);
     }
 
     #[test]
@@ -1004,18 +999,18 @@ mod tests {
         assert!(
             crate::test_support::wait_until(crate::test_support::WAIT, || {
                 assert_eq!(req.status(), AsyncHandleStatus::InProgress);
-                req.retry_at.is_some()
+                req.over_quota.retry_at().is_some()
             }),
             "no 429"
         );
-        let retry_at = req.retry_at.unwrap();
+        let retry_at = req.over_quota.retry_at().unwrap();
         assert!(retry_at > start + Duration::from_secs(50));
         // polling returns at once while waiting: the polls end before it
         for _ in 0..100 {
             assert_eq!(req.status(), AsyncHandleStatus::InProgress);
         }
         assert!(Instant::now() < retry_at);
-        assert_eq!(req.retry_at, Some(retry_at));
+        assert_eq!(req.over_quota.retry_at(), Some(retry_at));
     }
 
     #[test]
@@ -1039,7 +1034,7 @@ mod tests {
             "still waiting"
         );
         assert_eq!(req.status(), AsyncHandleStatus::Done);
-        assert!(req.retry_at.is_none());
+        assert!(req.over_quota.retry_at().is_none());
     }
 
     #[test]

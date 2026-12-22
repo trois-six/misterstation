@@ -10,7 +10,7 @@ use std::rc::Rc;
 use super::*;
 use crate::core::backend::evdev::DeviceCaps;
 use crate::core::backend::hat;
-use crate::core::backend::keycodes::{SDLK_BACKSPACE, SDLK_F4, SDLK_a};
+use crate::core::backend::keycodes::{SDLK_BACKSPACE, SDLK_F4, SDLK_KP_ENTER, SDLK_a};
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_style::HelpStyle;
 use crate::core::math::Vec2;
@@ -604,6 +604,47 @@ fn backspace_and_text_input() {
     start_text_input();
     assert!(is_text_input_active());
     assert_eq!(log2.borrow().text_input, [false, true]);
+
+    window::remove_gui(window::peek_gui_id().unwrap());
+    window::flush_deferred();
+    drop(deinit());
+}
+
+#[test]
+fn keypad_enter_acts_as_return_unless_mapped() {
+    let _home = test_home_lock();
+    let _dir = home(None);
+    let (source, _log) = FakeSource::new(vec![], vec![]);
+    init(source);
+    let rec = push_recorder();
+
+    // Batocera 07e76e75: remotes send keypad Enter for OK
+    assert!(parse_event(&Event::KeyDown {
+        keycode: SDLK_KP_ENTER,
+        repeat: false
+    }));
+    assert!(parse_event(&Event::KeyUp {
+        keycode: SDLK_KP_ENTER
+    }));
+    assert_eq!(
+        take(&rec),
+        ["Keyboard -1 Key Return 1=", "Keyboard -1 Key Return 0="]
+    );
+
+    // a keyboard config mapping keypad Enter keeps it
+    get_input_config_by_device(DEVICE_KEYBOARD)
+        .unwrap()
+        .map_input(
+            "x",
+            Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_KP_ENTER, 1, true),
+        );
+    assert!(parse_event(&Event::KeyDown {
+        keycode: SDLK_KP_ENTER,
+        repeat: false
+    }));
+    let got = take(&rec);
+    assert_eq!(got.len(), 1);
+    assert!(!got[0].contains("Return"), "{got:?}");
 
     window::remove_gui(window::peek_gui_id().unwrap());
     window::flush_deferred();

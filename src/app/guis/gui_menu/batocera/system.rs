@@ -116,6 +116,7 @@ pub(in super::super) fn open_system_settings() {
     s.add_group(tr("HARDWARE"));
 
     add_brightness_rows(&mut s);
+    add_battery_charge_row(&mut s);
     add_video_rows(&mut s, &flags);
     add_audio_rows(&mut s);
     add_screen_rows(&mut s, &flags);
@@ -327,9 +328,13 @@ fn add_ui_mode_row(s: &mut GuiSettings) {
 }
 
 /// BRIGHTNESS (one slider per backlight, `display.brightness[<n>]`): the
-/// backlight follows the slider. Also plain ES mode's SYSTEM SETTINGS.
+/// backlight follows the slider; then SHOW OVERLAY WHEN BRIGHTNESS CHANGES
+/// (`BrightnessPopup`, upstream 7f5010e5). Also plain ES mode's SYSTEM
+/// SETTINGS.
 pub(crate) fn add_brightness_rows(s: &mut GuiSettings) {
-    for (i, device) in api_system::get_brightness().into_iter().enumerate() {
+    let devices = api_system::get_brightness();
+    let any = !devices.is_empty();
+    for (i, device) in devices.into_iter().enumerate() {
         let n = i + 1;
         let slider = gui_component::make(SliderComponent::new(1.0, 100.0, 1.0, "%"));
         slider.borrow_mut().set_value(device.value as f32);
@@ -351,6 +356,107 @@ pub(crate) fn add_brightness_rows(s: &mut GuiSettings) {
         };
         s.add_with_label(&label, gui_component::make(live));
     }
+    if any {
+        s.add_switch(
+            tr("SHOW OVERLAY WHEN BRIGHTNESS CHANGES"),
+            "",
+            "BrightnessPopup",
+            true,
+            Some(Rc::new(crate::core::components::window_overlays::refresh)),
+        );
+    }
+}
+
+/// BATTERY CHARGING (upstream c3743ce9): AUTO then the modes
+/// `batocera-battery-charge` offers, stored in `system.battery.chargemode`
+/// (AUTO: empty) and applied by the script when changed. No row without
+/// a mode (no script, no battery with charge modes).
+fn add_battery_charge_row(s: &mut GuiSettings) {
+    let modes = api_system::get_battery_charge_modes();
+    if modes.is_empty() {
+        return;
+    }
+    let selected = match system_conf::get("system.battery.chargemode") {
+        mode if mode.is_empty() => "auto".to_owned(),
+        mode => mode,
+    };
+    let options = OptionListComponent::<String>::new(tr("BATTERY CHARGING"), false);
+    {
+        let mut list = options.borrow_mut();
+        list.add(tr("AUTO"), "auto".to_owned(), selected == "auto");
+        for mode in &modes {
+            let label = match mode.as_str() {
+                "fast" => tr("FAST"),
+                "standard" => tr("STANDARD"),
+                "longlife" => tr("LONG LIFE"),
+                _ => continue,
+            };
+            list.add(label, mode.clone(), selected == *mode);
+        }
+        if !list.has_selection() {
+            list.select_first_item();
+        }
+    }
+    s.add_with_description(
+        tr("BATTERY CHARGING"),
+        tr("Long life charges to about 80% to slow battery wear."),
+        Some(options.clone()),
+        None,
+        false,
+        true,
+    );
+    let initial = options.borrow().get_selected();
+    s.add_save_func(move || {
+        let mode = options.borrow().get_selected();
+        if mode != initial {
+            system_conf::set(
+                "system.battery.chargemode",
+                if mode == "auto" { "" } else { &mode },
+            );
+            api_system::set_battery_charge_mode(&mode);
+        }
+    });
+}
+
+/// GRAPHICS CARD (upstream 93fd6a49), with more than one card: AUTO then
+/// each card of `batocera-resolution listGpus` (`<id> <name>`), stored
+/// in `display.gpu` (AUTO: empty); a change needs a restart.
+fn add_gpu_row(s: &mut GuiSettings, flags: &MenuFlagsRef) {
+    let gpus = api_system::get_gpus();
+    if gpus.len() <= 1 {
+        return;
+    }
+    let selected = system_conf::get("display.gpu");
+    let options = OptionListComponent::<String>::new(tr("GRAPHICS CARD"), false);
+    {
+        let mut list = options.borrow_mut();
+        list.add(tr("AUTO"), String::new(), selected.is_empty());
+        for gpu in &gpus {
+            if let Some((id, name)) = gpu.split_once(' ') {
+                list.add(name, id.to_owned(), selected == id);
+            }
+        }
+        if !list.has_selection() {
+            list.select_first_item();
+        }
+    }
+    s.add_with_description(
+        tr("GRAPHICS CARD"),
+        tr("The card that MiSTerStation and games render on. The screen stays on the card it is plugged into."),
+        Some(options.clone()),
+        None,
+        false,
+        true,
+    );
+    let initial = options.borrow().get_selected();
+    let f = flags.clone();
+    s.add_save_func(move || {
+        let gpu = options.borrow().get_selected();
+        if gpu != initial {
+            system_conf::set("display.gpu", &gpu);
+            f.reboot.set(true);
+        }
+    });
 }
 
 /// VIDEO OUTPUT (`batocera-config lsoutputs`, `global.videooutput`) and
@@ -865,6 +971,7 @@ pub(super) fn open_developer_settings() {
             api_system::set_overscan(settings::get_bool("Overscan"));
         })),
     );
+    add_gpu_row(&mut s, &flags);
 
     s.add_group(tr("TOOLS"));
 
