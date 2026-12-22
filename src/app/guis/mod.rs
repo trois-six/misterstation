@@ -31,6 +31,7 @@ pub mod gui_retro_achievements;
 pub mod gui_retro_achievements_settings;
 pub(crate) mod gui_romm_download;
 pub(crate) mod gui_romm_pairing;
+pub(crate) mod gui_romm_saves;
 pub(crate) mod gui_romm_settings;
 pub mod gui_rotation_preview;
 pub mod gui_save_state;

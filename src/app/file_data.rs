@@ -1903,6 +1903,9 @@ impl FileData {
             // Batocera installation: the RetroArch layout's state copies
             crate::app::save_states::prepare_launch(self);
         }
+        // Batocera installation: SYNC SAVES of RomM (one setting read when
+        // it is off)
+        let saves = crate::app::guis::gui_romm_saves::Playing::new(self);
 
         // Batocera (T1): the screen reader is silenced (`say(" ")`)
         crate::core::text_to_speech::stop();
@@ -1951,6 +1954,9 @@ impl FileData {
         }
         crate::app::volume_control::init();
         window::normalize_next_update();
+        if let Some(saves) = saves {
+            saves.over();
+        }
 
         // Batocera: the music of the game's system again
         crate::core::audio_manager::resume_music();

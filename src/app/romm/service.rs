@@ -265,6 +265,7 @@ fn run(full: bool, silent: bool, ui: &UiThread) {
     }
     .run(full);
     let message = |text: &str| ui.display_notification_message(&format!("{ICON}{text}"), -1);
+    let reached = result.is_ok();
     let status = match result {
         Ok(summary) => {
             let (added, removed) = (summary.added, summary.removed);
@@ -306,6 +307,10 @@ fn run(full: bool, silent: bool, ui: &UiThread) {
         }
     };
     state().status = status;
+    if reached {
+        // what was played while the server was away
+        ui.post(super::saves::send_waiting);
+    }
     super::play_sessions::flush(&config, &CANCEL);
 }
 

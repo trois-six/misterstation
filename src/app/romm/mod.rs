@@ -7,8 +7,8 @@
 //!   [`names`] and [`media`] into the files of [`snapshot`], on the thread
 //!   of [`service`]; [`library`] puts its games among ES's, [`cache`]
 //!   keeps their media, [`collections`] its collections;
-//! * the games: [`download`], [`queue`], [`play_sessions`] and [`bios`]
-//!   (a Batocera installation only for the last one).
+//! * the games: [`download`], [`queue`], [`play_sessions`], [`bios`] and
+//!   [`saves`] (a Batocera installation only for the last two).
 //!
 //! Nothing runs, is read or is asked for until the user turned the
 //! integration on and paired a server; the network is never waited for on
@@ -29,6 +29,7 @@ pub mod platforms;
 pub mod play_sessions;
 pub mod qr;
 pub mod queue;
+pub mod saves;
 pub mod service;
 pub mod snapshot;
 pub mod sync;

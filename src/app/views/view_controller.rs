@@ -1416,6 +1416,18 @@ impl ViewController {
             return;
         }
 
+        // Batocera installation: SYNC SAVES of RomM
+        let (again, next_options) = (game.clone(), options.clone());
+        if crate::app::guis::gui_romm_saves::before_launch(game, move || {
+            let (game, options) = (again.clone(), next_options.clone());
+            // a message box may be handling this input
+            window::defer(move || {
+                get().launch_checked(&game, center_camera_on, false, options, check_archive);
+            });
+        }) {
+            return;
+        }
+
         // Batocera installation: the netplay rules (no netplay, or a
         // lobby hosted automatically); no netplay elsewhere
         let options = netplay::resolve_launch_options(game, options);
