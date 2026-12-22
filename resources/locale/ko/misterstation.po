@@ -2481,6 +2481,22 @@ msgstr "누락"
 msgid "SYSTEMS INCLUDED"
 msgstr "시스템 포함"
 
+msgid "SERVER"
+msgstr "서버"
+
+msgid "STATUS"
+msgstr "상태"
+
+msgid "PAIRING..."
+msgstr "페어링 중..."
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "자동"
+
+msgid "STORAGE"
+msgstr "저장소"
+
 msgid "KEEP"
 msgstr "유지"
 
@@ -3003,9 +3019,6 @@ msgstr "서비스"
 msgid "SECURITY"
 msgstr "보안"
 
-msgid "STORAGE"
-msgstr "저장소"
-
 msgid "VIDEO & AUDIO"
 msgstr "비디오 & 오디오"
 
@@ -3432,9 +3445,6 @@ msgstr "작업을 완료하려면 시스템 재시작이 필요함"
 
 msgid "DMD"
 msgstr "도트 매트릭스 디스플레이 (DMD)"
-
-msgid "SERVER"
-msgstr "서버"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMD서버 (실제 dmd용)"
@@ -3950,9 +3960,6 @@ msgstr "블루투스 어댑터 재설정됨"
 msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
 msgstr "블루투스 어댑터 재설정 실패 ({})"
 
-msgid "PAIRING..."
-msgstr "페어링 중..."
-
 msgid "TRUSTING..."
 msgstr "신뢰 설정 중..."
 
@@ -3988,9 +3995,6 @@ msgstr "컴퓨터"
 
 msgid "CONNECTED  {} %"
 msgstr "연결됨  {} %"
-
-msgid "STATUS"
-msgstr "상태"
 
 msgid "UNAVAILABLE"
 msgstr "사용할 수 없음"

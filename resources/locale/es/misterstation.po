@@ -2507,6 +2507,22 @@ msgstr "SOLO CONTENIDO AUSENTE"
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEMAS INCLUIDOS"
 
+msgid "SERVER"
+msgstr "SERVIDOR"
+
+msgid "STATUS"
+msgstr "ESTADO"
+
+msgid "PAIRING..."
+msgstr "EMPAREJANDO..."
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automático"
+
+msgid "STORAGE"
+msgstr "ALMACENAMIENTO"
+
 msgid "KEEP"
 msgstr "CONSERVAR"
 
@@ -3029,9 +3045,6 @@ msgstr "SERVICIOS"
 msgid "SECURITY"
 msgstr "SEGURIDAD"
 
-msgid "STORAGE"
-msgstr "ALMACENAMIENTO"
-
 msgid "VIDEO & AUDIO"
 msgstr "VÍDEO Y AUDIO"
 
@@ -3465,9 +3478,6 @@ msgstr "ES NECESARIO REINICIAR PARA COMPLETAR LA OPERACIÓN"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVIDOR"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (para dmd real)"
@@ -3992,9 +4002,6 @@ msgstr "ADAPTADOR BLUETOOTH REINICIADO"
 msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
 msgstr "FALLÓ EL REINICIO DEL ADAPTADOR BLUETOOTH ({})"
 
-msgid "PAIRING..."
-msgstr "EMPAREJANDO..."
-
 msgid "TRUSTING..."
 msgstr "AUTORIZANDO..."
 
@@ -4030,9 +4037,6 @@ msgstr "ORDENADOR"
 
 msgid "CONNECTED  {} %"
 msgstr "CONECTADO  {} %"
-
-msgid "STATUS"
-msgstr "ESTADO"
 
 msgid "UNAVAILABLE"
 msgstr "NO DISPONIBLE"

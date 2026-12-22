@@ -2498,6 +2498,22 @@ msgstr "ТОЛЬКО ОТСУТСТВУЮЩИЕ"
 msgid "SYSTEMS INCLUDED"
 msgstr "ВЫБРАННЫЕ СИСТЕМЫ"
 
+msgid "SERVER"
+msgstr "СЕРВЕР"
+
+msgid "STATUS"
+msgstr "СОСТОЯНИЕ"
+
+msgid "PAIRING..."
+msgstr "СОПРЯЖЕНИЕ..."
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "автоматически"
+
+msgid "STORAGE"
+msgstr "МЕСТО ХРАНЕНИЯ"
+
 msgid "KEEP"
 msgstr "ОСТАВИТЬ"
 
@@ -3020,9 +3036,6 @@ msgstr "СЕРВИСЫ"
 msgid "SECURITY"
 msgstr "БЕЗОПАСНОСТЬ"
 
-msgid "STORAGE"
-msgstr "МЕСТО ХРАНЕНИЯ"
-
 msgid "VIDEO & AUDIO"
 msgstr "ВИДЕО И ЗВУК"
 
@@ -3449,9 +3462,6 @@ msgstr "ТРЕБУЕТСЯ ПЕРЕЗАГРУЗКА СИСТЕМЫ ДЛЯ ЗАВ
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "СЕРВЕР"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (для настоящего dmd)"
@@ -3971,9 +3981,6 @@ msgstr "АДАПТЕР BLUETOOTH СБРОШЕН"
 msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
 msgstr "ОШИБКА СБРОСА АДАПТЕРА BLUETOOTH ({})"
 
-msgid "PAIRING..."
-msgstr "СОПРЯЖЕНИЕ..."
-
 msgid "TRUSTING..."
 msgstr "ДОБАВЛЕНИЕ В ДОВЕРЕННЫЕ..."
 
@@ -4009,9 +4016,6 @@ msgstr "КОМПЬЮТЕР"
 
 msgid "CONNECTED  {} %"
 msgstr "ПОДКЛЮЧЕНО  {} %"
-
-msgid "STATUS"
-msgstr "СОСТОЯНИЕ"
 
 msgid "UNAVAILABLE"
 msgstr "НЕДОСТУПНО"

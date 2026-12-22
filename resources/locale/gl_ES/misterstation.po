@@ -2148,6 +2148,16 @@ msgstr "SÓ QUE FALTAN"
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEMAS INCLUÍDOS"
 
+msgid "SERVER"
+msgstr "SERVIDOR"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automático"
+
+msgid "STORAGE"
+msgstr "ALMACENAMENTO"
+
 msgid "START NEW GAME"
 msgstr "INICIAR XOGO NOVO"
 
@@ -2588,9 +2598,6 @@ msgstr "SERVIZOS"
 msgid "SECURITY"
 msgstr "SEGURIDADE"
 
-msgid "STORAGE"
-msgstr "ALMACENAMENTO"
-
 msgid "Reloaded the games list..."
 msgstr "Lista de xogos recargada..."
 
@@ -3011,9 +3018,6 @@ msgstr "REQUÍRESE REINICIAR PARA COMPLETAR A OPERACIÓN"
 
 msgid "DMD"
 msgstr "DMD (Pantalla de Matriz de Puntos)"
-
-msgid "SERVER"
-msgstr "SERVIDOR"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (para dmd real)"

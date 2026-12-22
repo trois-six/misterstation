@@ -90,6 +90,12 @@ msgstr "PAQUET INSTALLÉ AVEC SUCCÈS"
 msgid "PACKAGE REMOVED SUCCESSFULLY"
 msgstr "PAQUET SUPPRIMÉ AVEC SUCCÈS"
 
+msgid "GAME DOWNLOADED"
+msgstr "JEU TÉLÉCHARGÉ"
+
+msgid "MEDIA DOWNLOADED"
+msgstr "MÉDIAS TÉLÉCHARGÉS"
+
 msgid "INVALID THEME LIST"
 msgstr "LISTE DE THÈMES INVALIDE"
 
@@ -216,6 +222,9 @@ msgstr "TRACKBALL"
 
 msgid "SPINNER"
 msgstr "SPINNER"
+
+msgid "DOWNLOADED"
+msgstr "TÉLÉCHARGÉ"
 
 #. Batocera 43.1: PUBLISHER/DEVELOPER
 msgid "PUBLISHER / DEVELOPER"
@@ -1333,6 +1342,9 @@ msgstr "OUVRIR"
 msgid "START A NETPLAY GAME"
 msgstr "DÉMARRER UNE PARTIE EN RÉSEAU"
 
+msgid "DOWNLOAD FROM ROMM"
+msgstr "TÉLÉCHARGER DEPUIS ROMM"
+
 msgid "DELETE ITEM"
 msgstr "SUPPRIMER L'ÉLÉMENT"
 
@@ -2148,6 +2160,9 @@ msgstr "CETTE FONCTION EST DÉSACTIVÉE LORSQU'UN SCRAPE EST EN COURS"
 msgid "HARDWARE"
 msgstr "MATÉRIEL"
 
+msgid "ROMM"
+msgstr "ROMM"
+
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "SAISIR LE CODE DE DÉVERROUILLAGE"
 
@@ -2620,6 +2635,391 @@ msgstr "SEULEMENT LES MANQUANTS"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "SYSTÈMES"
+
+msgid "DOWNLOADING FROM ROMM"
+msgstr "TÉLÉCHARGEMENT DEPUIS ROMM"
+
+msgid "DOWNLOAD FAILED"
+msgstr "ÉCHEC DU TÉLÉCHARGEMENT"
+
+msgid "CHECKING BIOS FILES..."
+msgstr "VÉRIFICATION DES FICHIERS BIOS..."
+
+msgid "BIOS FROM ROMM"
+msgstr "BIOS DEPUIS ROMM"
+
+msgid "PAIR WITH ROMM"
+msgstr "ASSOCIER À ROMM"
+
+msgid "CONTACTING THE SERVER..."
+msgstr "CONNEXION AU SERVEUR..."
+
+msgid "SCAN THE CODE WITH YOUR PHONE, OR OPEN"
+msgstr "SCANNEZ LE CODE AVEC VOTRE TÉLÉPHONE, OU OUVREZ"
+
+msgid "WAITING FOR APPROVAL..."
+msgstr "EN ATTENTE D'APPROBATION..."
+
+msgid "PAIRING FAILED"
+msgstr "ÉCHEC DE L'ASSOCIATION"
+
+msgid "PAIRED WITH ROMM"
+msgstr "ASSOCIÉ À ROMM"
+
+msgid "THE PAIRING REQUEST WAS DENIED"
+msgstr "LA DEMANDE D'ASSOCIATION A ÉTÉ REFUSÉE"
+
+msgid "THE PAIRING CODE EXPIRED"
+msgstr "LE CODE D'ASSOCIATION A EXPIRÉ"
+
+msgid "SYNCING SAVES WITH ROMM..."
+msgstr "SYNCHRONISATION DES SAUVEGARDES AVEC ROMM..."
+
+msgid "ROMM NOT REACHED: LOCAL SAVE USED"
+msgstr "ROMM INJOIGNABLE : SAUVEGARDE LOCALE UTILISÉE"
+
+msgid "SAVES NOT SYNCED WITH ROMM"
+msgstr "SAUVEGARDES NON SYNCHRONISÉES AVEC ROMM"
+
+msgid ""
+"This in-game save was made outside hardcore mode on this device. Play it in hardcore mode anyway?"
+msgstr ""
+"Cette sauvegarde a été faite hors du mode hardcore sur cet appareil. Y jouer quand même en mode hardcore ?"
+
+msgid ""
+"This in-game save was made outside hardcore mode on {}. Play it in hardcore mode anyway?"
+msgstr ""
+"Cette sauvegarde a été faite hors du mode hardcore sur {}. Y jouer quand même en mode hardcore ?"
+
+msgid "PLAY"
+msgstr "JOUER"
+
+msgid ""
+"This session replaced the autosave from {} without starting from it. Which autosave do you keep?"
+msgstr ""
+"Cette partie a remplacé la sauvegarde automatique de {} sans en être partie. Laquelle gardez-vous ?"
+
+msgid "THIS SESSION'S"
+msgstr "CELLE DE CETTE PARTIE"
+
+msgid "THE OTHER ONE"
+msgstr "L'AUTRE"
+
+msgid "another device"
+msgstr "un autre appareil"
+
+msgid "REPLACE A HARDCORE SAVE?"
+msgstr "REMPLACER UNE SAUVEGARDE HARDCORE ?"
+
+msgid "SAVE CONFLICT"
+msgstr "CONFLIT DE SAUVEGARDES"
+
+msgid "USE THE CLOUD SAVE"
+msgstr "UTILISER LA SAUVEGARDE DU SERVEUR"
+
+msgid "From {}. Yours is kept as a backup."
+msgstr "De {}. La vôtre est gardée en copie de secours."
+
+msgid "REPLACE THE HARDCORE SAVE"
+msgstr "REMPLACER LA SAUVEGARDE HARDCORE"
+
+msgid "The hardcore save stays in RomM's history."
+msgstr "La sauvegarde hardcore reste dans l'historique de RomM."
+
+msgid "KEEP THIS DEVICE'S SAVE"
+msgstr "GARDER LA SAUVEGARDE DE CET APPAREIL"
+
+msgid "It becomes the latest; the other one stays in history."
+msgstr "Elle devient la plus récente ; l'autre reste dans l'historique."
+
+msgid "KEEP BOTH"
+msgstr "GARDER LES DEUX"
+
+msgid "This device's save goes on in a channel of its own."
+msgstr "La sauvegarde de cet appareil continue dans un canal à elle."
+
+msgid "PLAY WITHOUT SYNCING"
+msgstr "JOUER SANS SYNCHRONISER"
+
+msgid "THE SAVE COULD NOT BE SYNCED WITH ROMM."
+msgstr "LA SAUVEGARDE N'A PAS PU ÊTRE SYNCHRONISÉE AVEC ROMM."
+
+msgid "PLAY ANYWAY"
+msgstr "JOUER QUAND MÊME"
+
+msgid "{} GAMES"
+msgstr "{} JEUX"
+
+msgid "ENABLE ROMM INTEGRATION"
+msgstr "ACTIVER L'INTÉGRATION DE ROMM"
+
+msgid "Play the games of your RomM server."
+msgstr "Jouez aux jeux de votre serveur RomM."
+
+msgid "NOT PAIRED"
+msgstr "NON ASSOCIÉ"
+
+msgid "PAIRED"
+msgstr "ASSOCIÉ"
+
+msgid "PAIRED AS {}"
+msgstr "ASSOCIÉ À {}"
+
+msgid "LIBRARY"
+msgstr "BIBLIOTHÈQUE"
+
+msgid "SYNC STATUS"
+msgstr "ÉTAT DE LA SYNCHRONISATION"
+
+msgid "SYNCHRONIZE NOW"
+msgstr "SYNCHRONISER MAINTENANT"
+
+msgid "APPLY LIBRARY CHANGES"
+msgstr "APPLIQUER LES CHANGEMENTS DE LA BIBLIOTHÈQUE"
+
+msgid "DOWNLOAD MISSING BIOS"
+msgstr "TÉLÉCHARGER LES BIOS MANQUANTS"
+
+msgid "LIBRARY MANAGEMENT"
+msgstr "GESTION DE LA BIBLIOTHÈQUE"
+
+msgid "Media, favorites, play time, cache"
+msgstr "Médias, favoris, temps de jeu, cache"
+
+msgid "SERVER & ACCOUNT"
+msgstr "SERVEUR ET COMPTE"
+
+msgid "ROMM SYNCHRONIZATION STARTED"
+msgstr "SYNCHRONISATION ROMM LANCÉE"
+
+msgid "ROMM SYNCHRONIZATION ALREADY RUNNING"
+msgstr "SYNCHRONISATION ROMM DÉJÀ EN COURS"
+
+msgid "SYNCHRONIZATION PAUSED"
+msgstr "SYNCHRONISATION EN PAUSE"
+
+msgid "CONTINUE"
+msgstr "CONTINUER"
+
+msgid "SYNCHRONIZATION IN PROGRESS"
+msgstr "SYNCHRONISATION EN COURS"
+
+msgid "SYNCHRONIZING..."
+msgstr "SYNCHRONISATION..."
+
+msgid "PAUSED"
+msgstr "EN PAUSE"
+
+msgid "STOP"
+msgstr "ARRÊTER"
+
+msgid "SERVER"
+msgstr "SERVEUR"
+
+msgid "SERVER ADDRESS"
+msgstr "ADRESSE DU SERVEUR"
+
+msgid "CHANGE THE ROMM SERVER?"
+msgstr "CHANGER DE SERVEUR ROMM ?"
+
+msgid ""
+"This device will be unpaired from {} and its library removed from the game lists. Downloaded games are kept."
+msgstr ""
+"Cet appareil sera dissocié de {} et sa bibliothèque retirée des listes de jeux. Les jeux téléchargés sont conservés."
+
+msgid "CHANGE AND PAIR"
+msgstr "CHANGER ET ASSOCIER"
+
+msgid "ALLOW SELF-SIGNED CERTIFICATE"
+msgstr "AUTORISER UN CERTIFICAT AUTO-SIGNÉ"
+
+msgid "Only for HTTPS servers using a certificate you created yourself."
+msgstr ""
+"Seulement pour un serveur HTTPS dont vous avez créé le certificat vous-même."
+
+msgid "ACCOUNT"
+msgstr "COMPTE"
+
+msgid "STATUS"
+msgstr "ÉTAT"
+
+msgid "PAIR THIS DEVICE"
+msgstr "ASSOCIER CET APPAREIL"
+
+msgid "ENTER A PAIRING CODE"
+msgstr "SAISIR UN CODE D'ASSOCIATION"
+
+msgid "UNPAIR THIS DEVICE"
+msgstr "DISSOCIER CET APPAREIL"
+
+msgid ""
+"UNPAIR THIS DEVICE FROM ROMM?\n"
+"DOWNLOADED GAMES ARE KEPT."
+msgstr ""
+"DISSOCIER CET APPAREIL DE ROMM ?\n"
+"LES JEUX TÉLÉCHARGÉS SONT CONSERVÉS."
+
+msgid "ENTER THE SERVER ADDRESS FIRST."
+msgstr "SAISISSEZ D'ABORD L'ADRESSE DU SERVEUR."
+
+msgid "UNABLE TO REACH THE ROMM SERVER"
+msgstr "IMPOSSIBLE DE JOINDRE LE SERVEUR ROMM"
+
+msgid "PAIRING..."
+msgstr "ASSOCIATION..."
+
+msgid "ROMM PAIRING CODE"
+msgstr "CODE D'ASSOCIATION ROMM"
+
+msgid "REMOVING THE PREVIOUS LIBRARY..."
+msgstr "SUPPRESSION DE LA BIBLIOTHÈQUE PRÉCÉDENTE..."
+
+msgid "NO ROMM GAMES YET. SYNCHRONIZE FIRST."
+msgstr "PAS ENCORE DE JEUX ROMM. SYNCHRONISEZ D'ABORD."
+
+msgid "ROMM SYSTEMS"
+msgstr "SYSTÈMES ROMM"
+
+msgid "NO ROMM COLLECTIONS YET. SYNCHRONIZE FIRST."
+msgstr "PAS ENCORE DE COLLECTIONS ROMM. SYNCHRONISEZ D'ABORD."
+
+msgid "ROMM COLLECTIONS"
+msgstr "COLLECTIONS ROMM"
+
+msgid "DOWNLOAD SELECTED COLLECTIONS"
+msgstr "TÉLÉCHARGER LES COLLECTIONS CHOISIES"
+
+msgid "SMART COLLECTION"
+msgstr "COLLECTION INTELLIGENTE"
+
+msgid "SELECT AT LEAST ONE COLLECTION."
+msgstr "CHOISISSEZ AU MOINS UNE COLLECTION."
+
+msgid "ALL THE GAMES OF THESE COLLECTIONS ARE ALREADY ON THIS DEVICE."
+msgstr "TOUS LES JEUX DE CES COLLECTIONS SONT DÉJÀ SUR CET APPAREIL."
+
+msgid "DOWNLOAD {} GAMES ({})?"
+msgstr "TÉLÉCHARGER {} JEUX ({}) ?"
+
+msgid "BIOS FILES DOWNLOADED FROM ROMM"
+msgstr "FICHIERS BIOS TÉLÉCHARGÉS DEPUIS ROMM"
+
+msgid "MISSING BIOS FILES NOT ON ROMM"
+msgstr "FICHIERS BIOS MANQUANTS ABSENTS DE ROMM"
+
+msgid "FAILED DOWNLOADS"
+msgstr "TÉLÉCHARGEMENTS ÉCHOUÉS"
+
+msgid "MEDIA"
+msgstr "MÉDIAS"
+
+msgid "SYNC FROM LIBRARY"
+msgstr "SYNCHRONISER DEPUIS LA BIBLIOTHÈQUE"
+
+msgid "DOWNLOAD ALONG WITH ROM"
+msgstr "TÉLÉCHARGER AVEC LE JEU"
+
+msgid "Besides the media synced from the library"
+msgstr "En plus des médias synchronisés avec la bibliothèque"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatique"
+
+msgid "IMAGE SHOWN"
+msgstr "IMAGE AFFICHÉE"
+
+msgid ""
+"Automatic: the cover, else the large cover, a screenshot, the title screen..."
+msgstr ""
+"Automatique : la jaquette, sinon la grande jaquette, une capture, l'écran titre..."
+
+msgid "FAVORITES, PLAY TIME & SAVES"
+msgstr "FAVORIS, TEMPS DE JEU ET SAUVEGARDES"
+
+msgid "FAVORITES & PLAY TIME"
+msgstr "FAVORIS ET TEMPS DE JEU"
+
+msgid "SYNC FAVORITES"
+msgstr "SYNCHRONISER LES FAVORIS"
+
+msgid "The games in your RomM favorites are favorites here."
+msgstr "Les jeux de vos favoris RomM sont des favoris ici."
+
+msgid "Pair this device again to allow it."
+msgstr "Associez à nouveau cet appareil pour l'autoriser."
+
+msgid "Refused by RomM: pair this device again."
+msgstr "Refusé par RomM : associez à nouveau cet appareil."
+
+msgid "Send the play time of RomM games to RomM."
+msgstr "Envoyer à RomM le temps de jeu des jeux RomM."
+
+msgid "SYNC PLAY TIME"
+msgstr "SYNCHRONISER LE TEMPS DE JEU"
+
+msgid "SYNC SAVES"
+msgstr "SYNCHRONISER LES SAUVEGARDES"
+
+msgid "Saves and save states follow you between devices through RomM."
+msgstr ""
+"Les sauvegardes et les états vous suivent d'un appareil à l'autre grâce à RomM."
+
+msgid "STORAGE"
+msgstr "STOCKAGE"
+
+msgid "USED: {}"
+msgstr "UTILISÉ : {}"
+
+msgid "{} GB"
+msgstr "{} Go"
+
+msgid "MEDIA CACHE SIZE"
+msgstr "TAILLE DU CACHE DES MÉDIAS"
+
+msgid "CLEAN UP LOCAL CACHE"
+msgstr "NETTOYER LE CACHE LOCAL"
+
+msgid "MAINTENANCE"
+msgstr "MAINTENANCE"
+
+msgid "FULL RESYNC"
+msgstr "RESYNCHRONISATION COMPLÈTE"
+
+msgid "A SYNCHRONIZATION IS RUNNING. TRY AGAIN WHEN IT IS OVER."
+msgstr "UNE SYNCHRONISATION EST EN COURS. RÉESSAYEZ QUAND ELLE SERA FINIE."
+
+msgid "CLEANING UP..."
+msgstr "NETTOYAGE..."
+
+msgid "FILES REMOVED"
+msgstr "FICHIERS SUPPRIMÉS"
+
+msgid "SPACE FREED"
+msgstr "ESPACE LIBÉRÉ"
+
+msgid "DOWNLOAD MEDIA AGAIN"
+msgstr "TÉLÉCHARGER À NOUVEAU LES MÉDIAS"
+
+msgid "SELECT AT LEAST ONE MEDIA TYPE."
+msgstr "CHOISISSEZ AU MOINS UN TYPE DE MÉDIA."
+
+msgid ""
+"DOWNLOAD THE SELECTED MEDIA AGAIN FOR ALL ROMM GAMES NOT ON THIS DEVICE?"
+msgstr ""
+"TÉLÉCHARGER À NOUVEAU LES MÉDIAS CHOISIS POUR TOUS LES JEUX ROMM ABSENTS DE CET APPAREIL ?"
+
+msgid "DOWNLOADING MEDIA AGAIN IN THE BACKGROUND"
+msgstr "NOUVEAU TÉLÉCHARGEMENT DES MÉDIAS EN ARRIÈRE-PLAN"
+
+msgid "NO GAME DOWNLOADED FROM ROMM ON THIS DEVICE YET."
+msgstr "AUCUN JEU TÉLÉCHARGÉ DEPUIS ROMM SUR CET APPAREIL."
+
+msgid "DOWNLOAD AGAIN"
+msgstr "TÉLÉCHARGER À NOUVEAU"
+
+msgid "FOR THE {} GAMES DOWNLOADED FROM ROMM?"
+msgstr "POUR LES {} JEUX TÉLÉCHARGÉS DEPUIS ROMM ?"
 
 msgid "KEEP THIS SCREEN ROTATION?"
 msgstr "GARDER CETTE ROTATION DE L’ÉCRAN ?"
@@ -3186,9 +3586,6 @@ msgstr "SERVICES"
 msgid "SECURITY"
 msgstr "SÉCURITÉ"
 
-msgid "STORAGE"
-msgstr "STOCKAGE"
-
 msgid "VIDEO & AUDIO"
 msgstr "VIDÉO & AUDIO"
 
@@ -3667,9 +4064,6 @@ msgstr "UN REDÉMARRAGE EST NÉCESSAIRE POUR FINALISER L’OPÉRATION"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVEUR"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "SERVEUR DMD (pour les vrais dmds)"
@@ -4336,9 +4730,6 @@ msgstr "ADAPTATEUR BLUETOOTH RÉINITIALISÉ"
 msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
 msgstr "ÉCHEC DE LA RÉINITIALISATION DE L’ADAPTATEUR BLUETOOTH ({})"
 
-msgid "PAIRING..."
-msgstr "ASSOCIATION..."
-
 msgid "TRUSTING..."
 msgstr "MISE EN CONFIANCE..."
 
@@ -4374,9 +4765,6 @@ msgstr "ORDINATEUR"
 
 msgid "CONNECTED  {} %"
 msgstr "CONNECTÉ  {} %"
-
-msgid "STATUS"
-msgstr "ÉTAT"
 
 msgid "UNAVAILABLE"
 msgstr "INDISPONIBLE"
@@ -7336,6 +7724,118 @@ msgstr "CATALOGUE DE SYSTÈMES RÉVISION {}"
 
 msgid "{} DATABASES"
 msgstr "{} BASES DE DONNÉES"
+
+msgid "INVALID OR EXPIRED PAIRING CODE"
+msgstr "CODE D'ASSOCIATION INVALIDE OU EXPIRÉ"
+
+msgid "CANNOT SAVE THE PAIRING"
+msgstr "IMPOSSIBLE D'ENREGISTRER L'ASSOCIATION"
+
+msgid "CANCELLED"
+msgstr "ANNULÉ"
+
+msgid "SERVER UNREACHABLE"
+msgstr "SERVEUR INJOIGNABLE"
+
+msgid ""
+"THE SERVER'S CERTIFICATE WAS REFUSED. IF YOU CREATED IT YOURSELF, TURN ON ALLOW SELF-SIGNED CERTIFICATE."
+msgstr ""
+"LE CERTIFICAT DU SERVEUR A ÉTÉ REFUSÉ. SI VOUS L'AVEZ CRÉÉ VOUS-MÊME, ACTIVEZ AUTORISER UN CERTIFICAT AUTO-SIGNÉ."
+
+msgid ""
+"THE CLOCK IS NOT SET: HTTPS CANNOT BE CHECKED. SET THE DATE, OR USE AN HTTP ADDRESS."
+msgstr ""
+"L'HORLOGE N'EST PAS À L'HEURE : HTTPS NE PEUT PAS ÊTRE VÉRIFIÉ. RÉGLEZ LA DATE, OU UTILISEZ UNE ADRESSE HTTP."
+
+msgid "AUTHORIZATION REJECTED, PAIR THIS DEVICE AGAIN"
+msgstr "AUTORISATION REFUSÉE, ASSOCIEZ À NOUVEAU CET APPAREIL"
+
+msgid "INVALID SERVER RESPONSE"
+msgstr "RÉPONSE DU SERVEUR INVALIDE"
+
+msgid "THE FILE RECEIVED IS DAMAGED"
+msgstr "LE FICHIER REÇU EST ENDOMMAGÉ"
+
+msgid "A FOLDER WITH THIS NAME ALREADY EXISTS"
+msgstr "UN DOSSIER DE CE NOM EXISTE DÉJÀ"
+
+msgid "A FILE WITH THIS NAME ALREADY EXISTS"
+msgstr "UN FICHIER DE CE NOM EXISTE DÉJÀ"
+
+msgid "THIS GAME IS ALREADY BEING DOWNLOADED"
+msgstr "CE JEU EST DÉJÀ EN COURS DE TÉLÉCHARGEMENT"
+
+msgid "{} MB"
+msgstr "{} Mo"
+
+msgid "COVER"
+msgstr "JAQUETTE"
+
+msgid "WALKTHROUGH"
+msgstr "SOLUTION"
+
+msgid "BEZEL"
+msgstr "CADRE"
+
+msgid "BOX (FRONT)"
+msgstr "BOÎTE (FACE)"
+
+msgid "BOX (BACK)"
+msgstr "BOÎTE (DOS)"
+
+msgid "BOX (3D)"
+msgstr "BOÎTE (3D)"
+
+msgid "TITLE SCREEN"
+msgstr "ÉCRAN TITRE"
+
+msgid "WHEEL (LOGO)"
+msgstr "LOGO"
+
+msgid "MIX IMAGE"
+msgstr "IMAGE COMPOSÉE"
+
+msgid "CARTRIDGE / DISC"
+msgstr "CARTOUCHE / DISQUE"
+
+msgid "MIX IMAGE (V2)"
+msgstr "IMAGE COMPOSÉE (V2)"
+
+msgid "BOX (SIDE)"
+msgstr "BOÎTE (TRANCHE)"
+
+msgid "COVER (LARGE)"
+msgstr "JAQUETTE (GRANDE)"
+
+msgid "THIS GAME IS NOT AVAILABLE ON THE ROMM SERVER"
+msgstr "CE JEU N'EST PAS DISPONIBLE SUR LE SERVEUR ROMM"
+
+msgid "ROMM LIBRARY"
+msgstr "BIBLIOTHÈQUE ROMM"
+
+msgid "ROMM LIBRARY UPDATED"
+msgstr "BIBLIOTHÈQUE ROMM MISE À JOUR"
+
+msgid "ROMM COLLECTIONS UPDATED"
+msgstr "COLLECTIONS ROMM MISES À JOUR"
+
+msgid "DOWNLOADING MEDIA"
+msgstr "TÉLÉCHARGEMENT DES MÉDIAS"
+
+msgid "ROMM MEDIA DOWNLOADED"
+msgstr "MÉDIAS ROMM TÉLÉCHARGÉS"
+
+msgid "SYNCHRONIZATION CANCELLED"
+msgstr "SYNCHRONISATION ANNULÉE"
+
+msgid "SYNCHRONIZATION FAILED"
+msgstr "ÉCHEC DE LA SYNCHRONISATION"
+
+msgid "SYNCHRONIZATION INCOMPLETE"
+msgstr "SYNCHRONISATION INCOMPLÈTE"
+
+msgid "UNABLE TO WRITE THE LIBRARY CACHE"
+msgstr "IMPOSSIBLE D'ÉCRIRE LE CACHE DE LA BIBLIOTHÈQUE"
 
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""

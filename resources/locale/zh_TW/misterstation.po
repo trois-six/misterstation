@@ -1914,6 +1914,16 @@ msgstr "僅限缺少的"
 msgid "SYSTEMS INCLUDED"
 msgstr "已包含的遊戲平台"
 
+msgid "SERVER"
+msgstr "伺服器"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "自動"
+
+msgid "STORAGE"
+msgstr "儲存"
+
 msgid "START NEW GAME"
 msgstr "新遊戲"
 
@@ -2327,9 +2337,6 @@ msgstr "服務"
 msgid "SECURITY"
 msgstr "安全防護"
 
-msgid "STORAGE"
-msgstr "儲存"
-
 #. Batocera 43.1: Model
 msgid "MODEL"
 msgstr "型號"
@@ -2640,9 +2647,6 @@ msgstr "需要重新開機才能完成這個操作"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "伺服器"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMD 伺服器 (用於實體DMD)"

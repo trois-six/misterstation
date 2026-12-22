@@ -5037,3 +5037,639 @@ msgstr "VERT PULSÉ"
 # machine translation, to review
 msgid "RESET TO DEFAULT"
 msgstr "RÉTABLIR LES VALEURS PAR DÉFAUT"
+
+# machine translation, to review
+msgid "Automatic: the cover, else the large cover, a screenshot, the title screen..."
+msgstr "Automatique : la jaquette, sinon la grande jaquette, une capture, l'écran titre..."
+
+# machine translation, to review
+msgid "DOWNLOAD THE SELECTED MEDIA AGAIN FOR ALL ROMM GAMES NOT ON THIS DEVICE?"
+msgstr "TÉLÉCHARGER À NOUVEAU LES MÉDIAS CHOISIS POUR TOUS LES JEUX ROMM ABSENTS DE CET APPAREIL ?"
+
+# machine translation, to review
+msgid "THE CLOCK IS NOT SET: HTTPS CANNOT BE CHECKED. SET THE DATE, OR USE AN HTTP ADDRESS."
+msgstr "L'HORLOGE N'EST PAS À L'HEURE : HTTPS NE PEUT PAS ÊTRE VÉRIFIÉ. RÉGLEZ LA DATE, OU UTILISEZ UNE ADRESSE HTTP."
+
+# machine translation, to review
+msgid "THE SERVER'S CERTIFICATE WAS REFUSED. IF YOU CREATED IT YOURSELF, TURN ON ALLOW SELF-SIGNED CERTIFICATE."
+msgstr "LE CERTIFICAT DU SERVEUR A ÉTÉ REFUSÉ. SI VOUS L'AVEZ CRÉÉ VOUS-MÊME, ACTIVEZ AUTORISER UN CERTIFICAT AUTO-SIGNÉ."
+
+# machine translation, to review
+msgid "This device will be unpaired from {} and its library removed from the game lists. Downloaded games are kept."
+msgstr "Cet appareil sera dissocié de {} et sa bibliothèque retirée des listes de jeux. Les jeux téléchargés sont conservés."
+
+# machine translation, to review
+msgid "This in-game save was made outside hardcore mode on this device. Play it in hardcore mode anyway?"
+msgstr "Cette sauvegarde a été faite hors du mode hardcore sur cet appareil. Y jouer quand même en mode hardcore ?"
+
+# machine translation, to review
+msgid "This in-game save was made outside hardcore mode on {}. Play it in hardcore mode anyway?"
+msgstr "Cette sauvegarde a été faite hors du mode hardcore sur {}. Y jouer quand même en mode hardcore ?"
+
+# machine translation, to review
+msgid "This session replaced the autosave from {} without starting from it. Which autosave do you keep?"
+msgstr "Cette partie a remplacé la sauvegarde automatique de {} sans en être partie. Laquelle gardez-vous ?"
+
+# machine translation, to review
+msgid "UNPAIR THIS DEVICE FROM ROMM?\nDOWNLOADED GAMES ARE KEPT."
+msgstr "DISSOCIER CET APPAREIL DE ROMM ?\nLES JEUX TÉLÉCHARGÉS SONT CONSERVÉS."
+
+# machine translation, to review
+msgid "A FILE WITH THIS NAME ALREADY EXISTS"
+msgstr "UN FICHIER DE CE NOM EXISTE DÉJÀ"
+
+# machine translation, to review
+msgid "A FOLDER WITH THIS NAME ALREADY EXISTS"
+msgstr "UN DOSSIER DE CE NOM EXISTE DÉJÀ"
+
+# machine translation, to review
+msgid "A SYNCHRONIZATION IS RUNNING. TRY AGAIN WHEN IT IS OVER."
+msgstr "UNE SYNCHRONISATION EST EN COURS. RÉESSAYEZ QUAND ELLE SERA FINIE."
+
+# machine translation, to review
+msgid "ACCOUNT"
+msgstr "COMPTE"
+
+# machine translation, to review
+msgid "ALL THE GAMES OF THESE COLLECTIONS ARE ALREADY ON THIS DEVICE."
+msgstr "TOUS LES JEUX DE CES COLLECTIONS SONT DÉJÀ SUR CET APPAREIL."
+
+# machine translation, to review
+msgid "ALLOW SELF-SIGNED CERTIFICATE"
+msgstr "AUTORISER UN CERTIFICAT AUTO-SIGNÉ"
+
+# machine translation, to review
+msgid "APPLY LIBRARY CHANGES"
+msgstr "APPLIQUER LES CHANGEMENTS DE LA BIBLIOTHÈQUE"
+
+# machine translation, to review
+msgid "AUTHORIZATION REJECTED, PAIR THIS DEVICE AGAIN"
+msgstr "AUTORISATION REFUSÉE, ASSOCIEZ À NOUVEAU CET APPAREIL"
+
+# machine translation, to review
+msgid "AUTOMATIC"
+msgstr "AUTOMATIQUE"
+
+# machine translation, to review
+msgid "BEZEL"
+msgstr "CADRE"
+
+# machine translation, to review
+msgid "BIOS FILES DOWNLOADED FROM ROMM"
+msgstr "FICHIERS BIOS TÉLÉCHARGÉS DEPUIS ROMM"
+
+# machine translation, to review
+msgid "BIOS FROM ROMM"
+msgstr "BIOS DEPUIS ROMM"
+
+# machine translation, to review
+msgid "BOX (3D)"
+msgstr "BOÎTE (3D)"
+
+# machine translation, to review
+msgid "BOX (BACK)"
+msgstr "BOÎTE (DOS)"
+
+# machine translation, to review
+msgid "BOX (FRONT)"
+msgstr "BOÎTE (FACE)"
+
+# machine translation, to review
+msgid "BOX (SIDE)"
+msgstr "BOÎTE (TRANCHE)"
+
+# machine translation, to review
+msgid "Besides the media synced from the library"
+msgstr "En plus des médias synchronisés avec la bibliothèque"
+
+# machine translation, to review
+msgid "CANCELLED"
+msgstr "ANNULÉ"
+
+# machine translation, to review
+msgid "CANNOT SAVE THE PAIRING"
+msgstr "IMPOSSIBLE D'ENREGISTRER L'ASSOCIATION"
+
+# machine translation, to review
+msgid "CARTRIDGE / DISC"
+msgstr "CARTOUCHE / DISQUE"
+
+# machine translation, to review
+msgid "CHANGE AND PAIR"
+msgstr "CHANGER ET ASSOCIER"
+
+# machine translation, to review
+msgid "CHANGE THE ROMM SERVER?"
+msgstr "CHANGER DE SERVEUR ROMM ?"
+
+# machine translation, to review
+msgid "CHECKING BIOS FILES..."
+msgstr "VÉRIFICATION DES FICHIERS BIOS..."
+
+# machine translation, to review
+msgid "CLEAN UP LOCAL CACHE"
+msgstr "NETTOYER LE CACHE LOCAL"
+
+# machine translation, to review
+msgid "CLEANING UP..."
+msgstr "NETTOYAGE..."
+
+# machine translation, to review
+msgid "CONTACTING THE SERVER..."
+msgstr "CONNEXION AU SERVEUR..."
+
+# machine translation, to review
+msgid "CONTINUE"
+msgstr "CONTINUER"
+
+# machine translation, to review
+msgid "COVER (LARGE)"
+msgstr "JAQUETTE (GRANDE)"
+
+# machine translation, to review
+msgid "COVER"
+msgstr "JAQUETTE"
+
+# machine translation, to review
+msgid "DOWNLOAD AGAIN"
+msgstr "TÉLÉCHARGER À NOUVEAU"
+
+# machine translation, to review
+msgid "DOWNLOAD ALONG WITH ROM"
+msgstr "TÉLÉCHARGER AVEC LE JEU"
+
+# machine translation, to review
+msgid "DOWNLOAD FAILED"
+msgstr "ÉCHEC DU TÉLÉCHARGEMENT"
+
+# machine translation, to review
+msgid "DOWNLOAD FROM ROMM"
+msgstr "TÉLÉCHARGER DEPUIS ROMM"
+
+# machine translation, to review
+msgid "DOWNLOAD MEDIA AGAIN"
+msgstr "TÉLÉCHARGER À NOUVEAU LES MÉDIAS"
+
+# machine translation, to review
+msgid "DOWNLOAD MISSING BIOS"
+msgstr "TÉLÉCHARGER LES BIOS MANQUANTS"
+
+# machine translation, to review
+msgid "DOWNLOAD SELECTED COLLECTIONS"
+msgstr "TÉLÉCHARGER LES COLLECTIONS CHOISIES"
+
+# machine translation, to review
+msgid "DOWNLOAD {} GAMES ({})?"
+msgstr "TÉLÉCHARGER {} JEUX ({}) ?"
+
+# machine translation, to review
+msgid "DOWNLOADED"
+msgstr "TÉLÉCHARGÉ"
+
+# machine translation, to review
+msgid "DOWNLOADING FROM ROMM"
+msgstr "TÉLÉCHARGEMENT DEPUIS ROMM"
+
+# machine translation, to review
+msgid "DOWNLOADING MEDIA AGAIN IN THE BACKGROUND"
+msgstr "NOUVEAU TÉLÉCHARGEMENT DES MÉDIAS EN ARRIÈRE-PLAN"
+
+# machine translation, to review
+msgid "DOWNLOADING MEDIA"
+msgstr "TÉLÉCHARGEMENT DES MÉDIAS"
+
+# machine translation, to review
+msgid "ENABLE ROMM INTEGRATION"
+msgstr "ACTIVER L'INTÉGRATION DE ROMM"
+
+# machine translation, to review
+msgid "ENTER A PAIRING CODE"
+msgstr "SAISIR UN CODE D'ASSOCIATION"
+
+# machine translation, to review
+msgid "ENTER THE SERVER ADDRESS FIRST."
+msgstr "SAISISSEZ D'ABORD L'ADRESSE DU SERVEUR."
+
+# machine translation, to review
+msgid "FAILED DOWNLOADS"
+msgstr "TÉLÉCHARGEMENTS ÉCHOUÉS"
+
+# machine translation, to review
+msgid "FAVORITES & PLAY TIME"
+msgstr "FAVORIS ET TEMPS DE JEU"
+
+# machine translation, to review
+msgid "FAVORITES, PLAY TIME & SAVES"
+msgstr "FAVORIS, TEMPS DE JEU ET SAUVEGARDES"
+
+# machine translation, to review
+msgid "FILES REMOVED"
+msgstr "FICHIERS SUPPRIMÉS"
+
+# machine translation, to review
+msgid "FOR THE {} GAMES DOWNLOADED FROM ROMM?"
+msgstr "POUR LES {} JEUX TÉLÉCHARGÉS DEPUIS ROMM ?"
+
+# machine translation, to review
+msgid "FULL RESYNC"
+msgstr "RESYNCHRONISATION COMPLÈTE"
+
+# machine translation, to review
+msgid "From {}. Yours is kept as a backup."
+msgstr "De {}. La vôtre est gardée en copie de secours."
+
+# machine translation, to review
+msgid "GAME DOWNLOADED"
+msgstr "JEU TÉLÉCHARGÉ"
+
+# machine translation, to review
+msgid "IMAGE SHOWN"
+msgstr "IMAGE AFFICHÉE"
+
+# machine translation, to review
+msgid "INVALID OR EXPIRED PAIRING CODE"
+msgstr "CODE D'ASSOCIATION INVALIDE OU EXPIRÉ"
+
+# machine translation, to review
+msgid "INVALID SERVER RESPONSE"
+msgstr "RÉPONSE DU SERVEUR INVALIDE"
+
+# machine translation, to review
+msgid "It becomes the latest; the other one stays in history."
+msgstr "Elle devient la plus récente ; l'autre reste dans l'historique."
+
+# machine translation, to review
+msgid "KEEP BOTH"
+msgstr "GARDER LES DEUX"
+
+# machine translation, to review
+msgid "KEEP THIS DEVICE'S SAVE"
+msgstr "GARDER LA SAUVEGARDE DE CET APPAREIL"
+
+# machine translation, to review
+msgid "LIBRARY MANAGEMENT"
+msgstr "GESTION DE LA BIBLIOTHÈQUE"
+
+# machine translation, to review
+msgid "LIBRARY"
+msgstr "BIBLIOTHÈQUE"
+
+# machine translation, to review
+msgid "MAINTENANCE"
+msgstr "MAINTENANCE"
+
+# machine translation, to review
+msgid "MEDIA CACHE SIZE"
+msgstr "TAILLE DU CACHE DES MÉDIAS"
+
+# machine translation, to review
+msgid "MEDIA DOWNLOADED"
+msgstr "MÉDIAS TÉLÉCHARGÉS"
+
+# machine translation, to review
+msgid "MEDIA"
+msgstr "MÉDIAS"
+
+# machine translation, to review
+msgid "MISSING BIOS FILES NOT ON ROMM"
+msgstr "FICHIERS BIOS MANQUANTS ABSENTS DE ROMM"
+
+# machine translation, to review
+msgid "MIX IMAGE (V2)"
+msgstr "IMAGE COMPOSÉE (V2)"
+
+# machine translation, to review
+msgid "MIX IMAGE"
+msgstr "IMAGE COMPOSÉE"
+
+# machine translation, to review
+msgid "Media, favorites, play time, cache"
+msgstr "Médias, favoris, temps de jeu, cache"
+
+# machine translation, to review
+msgid "NO GAME DOWNLOADED FROM ROMM ON THIS DEVICE YET."
+msgstr "AUCUN JEU TÉLÉCHARGÉ DEPUIS ROMM SUR CET APPAREIL."
+
+# machine translation, to review
+msgid "NO ROMM COLLECTIONS YET. SYNCHRONIZE FIRST."
+msgstr "PAS ENCORE DE COLLECTIONS ROMM. SYNCHRONISEZ D'ABORD."
+
+# machine translation, to review
+msgid "NO ROMM GAMES YET. SYNCHRONIZE FIRST."
+msgstr "PAS ENCORE DE JEUX ROMM. SYNCHRONISEZ D'ABORD."
+
+# machine translation, to review
+msgid "NOT PAIRED"
+msgstr "NON ASSOCIÉ"
+
+# machine translation, to review
+msgid "Only for HTTPS servers using a certificate you created yourself."
+msgstr "Seulement pour un serveur HTTPS dont vous avez créé le certificat vous-même."
+
+# machine translation, to review
+msgid "PAIR THIS DEVICE"
+msgstr "ASSOCIER CET APPAREIL"
+
+# machine translation, to review
+msgid "PAIR WITH ROMM"
+msgstr "ASSOCIER À ROMM"
+
+# machine translation, to review
+msgid "PAIRED AS {}"
+msgstr "ASSOCIÉ À {}"
+
+# machine translation, to review
+msgid "PAIRED WITH ROMM"
+msgstr "ASSOCIÉ À ROMM"
+
+# machine translation, to review
+msgid "PAIRED"
+msgstr "ASSOCIÉ"
+
+# machine translation, to review
+msgid "PAIRING FAILED"
+msgstr "ÉCHEC DE L'ASSOCIATION"
+
+# machine translation, to review
+msgid "PAUSED"
+msgstr "EN PAUSE"
+
+# machine translation, to review
+msgid "PLAY ANYWAY"
+msgstr "JOUER QUAND MÊME"
+
+# machine translation, to review
+msgid "PLAY WITHOUT SYNCING"
+msgstr "JOUER SANS SYNCHRONISER"
+
+# machine translation, to review
+msgid "PLAY"
+msgstr "JOUER"
+
+# machine translation, to review
+msgid "Pair this device again to allow it."
+msgstr "Associez à nouveau cet appareil pour l'autoriser."
+
+# machine translation, to review
+msgid "Play the games of your RomM server."
+msgstr "Jouez aux jeux de votre serveur RomM."
+
+# machine translation, to review
+msgid "REMOVING THE PREVIOUS LIBRARY..."
+msgstr "SUPPRESSION DE LA BIBLIOTHÈQUE PRÉCÉDENTE..."
+
+# machine translation, to review
+msgid "REPLACE A HARDCORE SAVE?"
+msgstr "REMPLACER UNE SAUVEGARDE HARDCORE ?"
+
+# machine translation, to review
+msgid "REPLACE THE HARDCORE SAVE"
+msgstr "REMPLACER LA SAUVEGARDE HARDCORE"
+
+# machine translation, to review
+msgid "ROMM COLLECTIONS UPDATED"
+msgstr "COLLECTIONS ROMM MISES À JOUR"
+
+# machine translation, to review
+msgid "ROMM COLLECTIONS"
+msgstr "COLLECTIONS ROMM"
+
+# machine translation, to review
+msgid "ROMM LIBRARY UPDATED"
+msgstr "BIBLIOTHÈQUE ROMM MISE À JOUR"
+
+# machine translation, to review
+msgid "ROMM LIBRARY"
+msgstr "BIBLIOTHÈQUE ROMM"
+
+# machine translation, to review
+msgid "ROMM MEDIA DOWNLOADED"
+msgstr "MÉDIAS ROMM TÉLÉCHARGÉS"
+
+# machine translation, to review
+msgid "ROMM NOT REACHED: LOCAL SAVE USED"
+msgstr "ROMM INJOIGNABLE : SAUVEGARDE LOCALE UTILISÉE"
+
+# machine translation, to review
+msgid "ROMM PAIRING CODE"
+msgstr "CODE D'ASSOCIATION ROMM"
+
+# machine translation, to review
+msgid "ROMM SYNCHRONIZATION ALREADY RUNNING"
+msgstr "SYNCHRONISATION ROMM DÉJÀ EN COURS"
+
+# machine translation, to review
+msgid "ROMM SYNCHRONIZATION STARTED"
+msgstr "SYNCHRONISATION ROMM LANCÉE"
+
+# machine translation, to review
+msgid "ROMM SYSTEMS"
+msgstr "SYSTÈMES ROMM"
+
+# machine translation, to review
+msgid "ROMM"
+msgstr "ROMM"
+
+# machine translation, to review
+msgid "Refused by RomM: pair this device again."
+msgstr "Refusé par RomM : associez à nouveau cet appareil."
+
+# machine translation, to review
+msgid "SAVE CONFLICT"
+msgstr "CONFLIT DE SAUVEGARDES"
+
+# machine translation, to review
+msgid "SAVES NOT SYNCED WITH ROMM"
+msgstr "SAUVEGARDES NON SYNCHRONISÉES AVEC ROMM"
+
+# machine translation, to review
+msgid "SCAN THE CODE WITH YOUR PHONE, OR OPEN"
+msgstr "SCANNEZ LE CODE AVEC VOTRE TÉLÉPHONE, OU OUVREZ"
+
+# machine translation, to review
+msgid "SELECT AT LEAST ONE COLLECTION."
+msgstr "CHOISISSEZ AU MOINS UNE COLLECTION."
+
+# machine translation, to review
+msgid "SELECT AT LEAST ONE MEDIA TYPE."
+msgstr "CHOISISSEZ AU MOINS UN TYPE DE MÉDIA."
+
+# machine translation, to review
+msgid "SERVER & ACCOUNT"
+msgstr "SERVEUR ET COMPTE"
+
+# machine translation, to review
+msgid "SERVER ADDRESS"
+msgstr "ADRESSE DU SERVEUR"
+
+# machine translation, to review
+msgid "SERVER UNREACHABLE"
+msgstr "SERVEUR INJOIGNABLE"
+
+# machine translation, to review
+msgid "SMART COLLECTION"
+msgstr "COLLECTION INTELLIGENTE"
+
+# machine translation, to review
+msgid "SPACE FREED"
+msgstr "ESPACE LIBÉRÉ"
+
+# machine translation, to review
+msgid "STOP"
+msgstr "ARRÊTER"
+
+# machine translation, to review
+msgid "SYNC FAVORITES"
+msgstr "SYNCHRONISER LES FAVORIS"
+
+# machine translation, to review
+msgid "SYNC FROM LIBRARY"
+msgstr "SYNCHRONISER DEPUIS LA BIBLIOTHÈQUE"
+
+# machine translation, to review
+msgid "SYNC PLAY TIME"
+msgstr "SYNCHRONISER LE TEMPS DE JEU"
+
+# machine translation, to review
+msgid "SYNC SAVES"
+msgstr "SYNCHRONISER LES SAUVEGARDES"
+
+# machine translation, to review
+msgid "SYNC STATUS"
+msgstr "ÉTAT DE LA SYNCHRONISATION"
+
+# machine translation, to review
+msgid "SYNCHRONIZATION CANCELLED"
+msgstr "SYNCHRONISATION ANNULÉE"
+
+# machine translation, to review
+msgid "SYNCHRONIZATION FAILED"
+msgstr "ÉCHEC DE LA SYNCHRONISATION"
+
+# machine translation, to review
+msgid "SYNCHRONIZATION IN PROGRESS"
+msgstr "SYNCHRONISATION EN COURS"
+
+# machine translation, to review
+msgid "SYNCHRONIZATION INCOMPLETE"
+msgstr "SYNCHRONISATION INCOMPLÈTE"
+
+# machine translation, to review
+msgid "SYNCHRONIZATION PAUSED"
+msgstr "SYNCHRONISATION EN PAUSE"
+
+# machine translation, to review
+msgid "SYNCHRONIZE NOW"
+msgstr "SYNCHRONISER MAINTENANT"
+
+# machine translation, to review
+msgid "SYNCHRONIZING..."
+msgstr "SYNCHRONISATION..."
+
+# machine translation, to review
+msgid "SYNCING SAVES WITH ROMM..."
+msgstr "SYNCHRONISATION DES SAUVEGARDES AVEC ROMM..."
+
+# machine translation, to review
+msgid "Saves and save states follow you between devices through RomM."
+msgstr "Les sauvegardes et les états vous suivent d'un appareil à l'autre grâce à RomM."
+
+# machine translation, to review
+msgid "Send the play time of RomM games to RomM."
+msgstr "Envoyer à RomM le temps de jeu des jeux RomM."
+
+# machine translation, to review
+msgid "THE FILE RECEIVED IS DAMAGED"
+msgstr "LE FICHIER REÇU EST ENDOMMAGÉ"
+
+# machine translation, to review
+msgid "THE OTHER ONE"
+msgstr "L'AUTRE"
+
+# machine translation, to review
+msgid "THE PAIRING CODE EXPIRED"
+msgstr "LE CODE D'ASSOCIATION A EXPIRÉ"
+
+# machine translation, to review
+msgid "THE PAIRING REQUEST WAS DENIED"
+msgstr "LA DEMANDE D'ASSOCIATION A ÉTÉ REFUSÉE"
+
+# machine translation, to review
+msgid "THE SAVE COULD NOT BE SYNCED WITH ROMM."
+msgstr "LA SAUVEGARDE N'A PAS PU ÊTRE SYNCHRONISÉE AVEC ROMM."
+
+# machine translation, to review
+msgid "THIS GAME IS ALREADY BEING DOWNLOADED"
+msgstr "CE JEU EST DÉJÀ EN COURS DE TÉLÉCHARGEMENT"
+
+# machine translation, to review
+msgid "THIS GAME IS NOT AVAILABLE ON THE ROMM SERVER"
+msgstr "CE JEU N'EST PAS DISPONIBLE SUR LE SERVEUR ROMM"
+
+# machine translation, to review
+msgid "THIS SESSION'S"
+msgstr "CELLE DE CETTE PARTIE"
+
+# machine translation, to review
+msgid "TITLE SCREEN"
+msgstr "ÉCRAN TITRE"
+
+# machine translation, to review
+msgid "The games in your RomM favorites are favorites here."
+msgstr "Les jeux de vos favoris RomM sont des favoris ici."
+
+# machine translation, to review
+msgid "The hardcore save stays in RomM's history."
+msgstr "La sauvegarde hardcore reste dans l'historique de RomM."
+
+# machine translation, to review
+msgid "This device's save goes on in a channel of its own."
+msgstr "La sauvegarde de cet appareil continue dans un canal à elle."
+
+# machine translation, to review
+msgid "UNABLE TO REACH THE ROMM SERVER"
+msgstr "IMPOSSIBLE DE JOINDRE LE SERVEUR ROMM"
+
+# machine translation, to review
+msgid "UNABLE TO WRITE THE LIBRARY CACHE"
+msgstr "IMPOSSIBLE D'ÉCRIRE LE CACHE DE LA BIBLIOTHÈQUE"
+
+# machine translation, to review
+msgid "UNPAIR THIS DEVICE"
+msgstr "DISSOCIER CET APPAREIL"
+
+# machine translation, to review
+msgid "USE THE CLOUD SAVE"
+msgstr "UTILISER LA SAUVEGARDE DU SERVEUR"
+
+# machine translation, to review
+msgid "USED: {}"
+msgstr "UTILISÉ : {}"
+
+# machine translation, to review
+msgid "WAITING FOR APPROVAL..."
+msgstr "EN ATTENTE D'APPROBATION..."
+
+# machine translation, to review
+msgid "WALKTHROUGH"
+msgstr "SOLUTION"
+
+# machine translation, to review
+msgid "WHEEL (LOGO)"
+msgstr "LOGO"
+
+# machine translation, to review
+msgid "another device"
+msgstr "un autre appareil"
+
+# machine translation, to review
+msgid "{} GAMES"
+msgstr "{} JEUX"
+
+# machine translation, to review
+msgid "{} GB"
+msgstr "{} Go"
+
+# machine translation, to review
+msgid "{} MB"
+msgstr "{} Mo"

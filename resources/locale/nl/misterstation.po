@@ -2147,6 +2147,16 @@ msgstr "ALLEEN ONTBREKENDE"
 msgid "SYSTEMS INCLUDED"
 msgstr "INBEGREPEN SYSTEMEN"
 
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatisch"
+
+msgid "STORAGE"
+msgstr "OPSLAG"
+
 msgid "START NEW GAME"
 msgstr "START EEN NIEUW SPEL"
 
@@ -2587,9 +2597,6 @@ msgstr "SERVICES"
 msgid "SECURITY"
 msgstr "BEVEILIGING"
 
-msgid "STORAGE"
-msgstr "OPSLAG"
-
 msgid "Reloaded the games list..."
 msgstr "De spellijst is opnieuw geladen..."
 
@@ -3009,9 +3016,6 @@ msgstr "OPNIEUW OPSTARTEN IS BENODIGD OM DE ACTIE TE VOLTOOIEN"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVER"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (voor echte DMD)"

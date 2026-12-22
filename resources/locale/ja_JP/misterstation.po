@@ -2485,6 +2485,22 @@ msgstr "不足している部分のみ"
 msgid "SYSTEMS INCLUDED"
 msgstr "スクレイプするシステム"
 
+msgid "SERVER"
+msgstr "サーバー"
+
+msgid "STATUS"
+msgstr "状態"
+
+msgid "PAIRING..."
+msgstr "ペアリング中..."
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "自動"
+
+msgid "STORAGE"
+msgstr "ストレージ"
+
 msgid "KEEP"
 msgstr "維持"
 
@@ -3007,9 +3023,6 @@ msgstr "サービス(その他の機能)"
 msgid "SECURITY"
 msgstr "セキュリティ"
 
-msgid "STORAGE"
-msgstr "ストレージ"
-
 msgid "VIDEO & AUDIO"
 msgstr "映像と音声"
 
@@ -3438,9 +3451,6 @@ msgstr "操作を完了するには再起動が必要です"
 
 msgid "DMD"
 msgstr "ドットマトリクス表示(DMD)"
-
-msgid "SERVER"
-msgstr "サーバー"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDサーバー (実際の dmd)"
@@ -3967,9 +3977,6 @@ msgstr "BLUETOOTH アダプターをリセットしました"
 msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
 msgstr "BLUETOOTH アダプターのリセットに失敗しました ({})"
 
-msgid "PAIRING..."
-msgstr "ペアリング中..."
-
 msgid "TRUSTING..."
 msgstr "信頼済みに設定中..."
 
@@ -4005,9 +4012,6 @@ msgstr "コンピューター"
 
 msgid "CONNECTED  {} %"
 msgstr "接続中  {} %"
-
-msgid "STATUS"
-msgstr "状態"
 
 msgid "UNAVAILABLE"
 msgstr "利用不可"

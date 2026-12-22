@@ -2156,6 +2156,16 @@ msgstr "ENDAST SAKNAD"
 msgid "SYSTEMS INCLUDED"
 msgstr "SYSTEM INGÅR"
 
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatisk"
+
+msgid "STORAGE"
+msgstr "FÖRVARING"
+
 msgid "START NEW GAME"
 msgstr "STARTA NYTT SPEL"
 
@@ -2596,9 +2606,6 @@ msgstr "TJÄNSTER"
 msgid "SECURITY"
 msgstr "SÄKERHET"
 
-msgid "STORAGE"
-msgstr "FÖRVARING"
-
 msgid "Reloaded the games list..."
 msgstr "Läste om spellistan..."
 
@@ -3018,9 +3025,6 @@ msgstr "EN OMSTART KRÄVS FÖR ATT SLUTFÖRA OPERATIONEN"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVER"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (för verklig dmd)"

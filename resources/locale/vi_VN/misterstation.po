@@ -1904,6 +1904,16 @@ msgstr "CHỈ THIẾU"
 msgid "SYSTEMS INCLUDED"
 msgstr "BAO GỒM HỆ THỐNG"
 
+msgid "SERVER"
+msgstr "MÁY CHỦ"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "tự động"
+
+msgid "STORAGE"
+msgstr "LƯU TRỮ"
+
 msgid "START NEW GAME"
 msgstr "BẮT ĐẦU TRÒ CHƠI MỚI"
 
@@ -2305,9 +2315,6 @@ msgstr "DỊCH VỤ"
 msgid "SECURITY"
 msgstr "BẢO MẬT"
 
-msgid "STORAGE"
-msgstr "LƯU TRỮ"
-
 #. Batocera 43.1: Model
 msgid "MODEL"
 msgstr "Thiết bị"
@@ -2623,9 +2630,6 @@ msgstr "CẦN KHỞI ĐỘNG LẠI ĐỂ HOÀN THÀNH THAO TÁC"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "MÁY CHỦ"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "MÁY CHỦ DMD (cho dmd thực)"

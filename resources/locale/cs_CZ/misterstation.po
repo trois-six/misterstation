@@ -1911,6 +1911,16 @@ msgstr "POUZE CHYBĚJÍCÍ"
 msgid "SYSTEMS INCLUDED"
 msgstr "OBSAŽENÉ SYSTÉMY"
 
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automaticky"
+
+msgid "STORAGE"
+msgstr "ULOŽIŠTĚ"
+
 msgid "START NEW GAME"
 msgstr "START NOVÉ HRY"
 
@@ -2321,9 +2331,6 @@ msgstr "SLUŽBY"
 msgid "SECURITY"
 msgstr "BEZPEČNOST"
 
-msgid "STORAGE"
-msgstr "ULOŽIŠTĚ"
-
 #. Batocera 43.1: Model
 msgid "MODEL"
 msgstr "Model"
@@ -2637,9 +2644,6 @@ msgstr "K DOKONČENÍ OPERACE JE NUTNÝ RESTART"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVER"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (pro reálné dmd)"

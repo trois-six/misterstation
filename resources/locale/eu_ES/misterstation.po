@@ -2159,6 +2159,16 @@ msgstr "BAKARRIK FALTA DIRA"
 msgid "SYSTEMS INCLUDED"
 msgstr "KONTUAN HARTUTAKO SISTEMAK"
 
+msgid "SERVER"
+msgstr "ZERBITZARIA"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatikoa"
+
+msgid "STORAGE"
+msgstr "BILTEGIRATZEA"
+
 msgid "START NEW GAME"
 msgstr "HASI JOKO BERRIA"
 
@@ -2599,9 +2609,6 @@ msgstr "ZERBITZUAK"
 msgid "SECURITY"
 msgstr "SEGURTASUNA"
 
-msgid "STORAGE"
-msgstr "BILTEGIRATZEA"
-
 msgid "Reloaded the games list..."
 msgstr "Joko-zerrenda berriro kargatu da..."
 
@@ -3018,9 +3025,6 @@ msgstr "ERAGIKETA AMAITZEKO BERABIARAZTEA BEHARREZKOA DA"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "ZERBITZARIA"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (benetako DMDrako)"

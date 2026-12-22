@@ -2155,6 +2155,16 @@ msgstr "المفقودة فقط"
 msgid "SYSTEMS INCLUDED"
 msgstr "الأنظمة المعنية"
 
+msgid "SERVER"
+msgstr "الخادم"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "تلقائي"
+
+msgid "STORAGE"
+msgstr "التخزين"
+
 msgid "START NEW GAME"
 msgstr "بدئ لُعبة جديدة"
 
@@ -2595,9 +2605,6 @@ msgstr "خدمات"
 msgid "SECURITY"
 msgstr "الأمان"
 
-msgid "STORAGE"
-msgstr "التخزين"
-
 msgid "Reloaded the games list..."
 msgstr "تم إعادة تحميل قائمة الألعاب …"
 
@@ -3011,9 +3018,6 @@ msgstr "يلزم إعادة التشغيل لإكمال العملية"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "الخادم"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "(الحقيقي dmd لـ) dmd خادم"

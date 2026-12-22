@@ -2120,6 +2120,16 @@ msgstr "CSAK HIÁNYZÓ"
 msgid "SYSTEMS INCLUDED"
 msgstr "RENDSZEREK TARTALMAZZÁK"
 
+msgid "SERVER"
+msgstr "SZERVER"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatikus"
+
+msgid "STORAGE"
+msgstr "TÁROLÓ"
+
 msgid "START NEW GAME"
 msgstr "ÚJ JÁTÉK INDÍTÁSA"
 
@@ -2557,9 +2567,6 @@ msgstr "SZOLGÁLTATÁSOK"
 msgid "SECURITY"
 msgstr "BIZTONSÁG"
 
-msgid "STORAGE"
-msgstr "TÁROLÓ"
-
 msgid "Reloaded the games list..."
 msgstr "Újratöltöttem a játékok listáját..."
 
@@ -2975,9 +2982,6 @@ msgstr "A VÉGLEGESÍTÉSHÉZ ÚJRAINDÍTÁS SZÜKSÉGES"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SZERVER"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (valódi dmd-hez)"

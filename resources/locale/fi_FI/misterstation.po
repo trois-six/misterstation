@@ -1489,6 +1489,13 @@ msgstr "ei mitään"
 msgid "SYSTEMS INCLUDED"
 msgstr "SISÄLLETYT JÄRJESTELMÄT"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automaattinen"
+
+msgid "STORAGE"
+msgstr "TALLENUSTILA"
+
 msgid "START NEW GAME"
 msgstr "ALOITA UUSI PELI"
 
@@ -1806,9 +1813,6 @@ msgstr "VERKKOASETUKSET"
 
 msgid "SECURITY"
 msgstr "TURVALLISUUS"
-
-msgid "STORAGE"
-msgstr "TALLENUSTILA"
 
 #. Batocera 43.1: Model
 msgid "MODEL"

@@ -956,6 +956,13 @@ msgstr "SENHAL"
 msgid "none"
 msgstr "PAS RES"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatic"
+
+msgid "STORAGE"
+msgstr "EMMAGAZINATGE"
+
 #. Batocera 43.1: Fan art
 msgid "FAN ART"
 msgstr "Creacion d'afogat"
@@ -1060,9 +1067,6 @@ msgstr "PARAMÈTRES RET"
 
 msgid "SECURITY"
 msgstr "SEGURETAT"
-
-msgid "STORAGE"
-msgstr "EMMAGAZINATGE"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "COLLECCIONS AUTOMATICAS"

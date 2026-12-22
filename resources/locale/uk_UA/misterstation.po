@@ -1427,6 +1427,13 @@ msgstr "НЕМОЖЛИВО АКТИВУВАТИ РЕТРОДОСЯГНЕННЯ"
 msgid "SYSTEMS INCLUDED"
 msgstr "ІНТЕГРОВАНІ"
 
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "автоматично"
+
+msgid "STORAGE"
+msgstr "МІСЦЕ ЗБЕРЕЖЕННЯ"
+
 msgid "LAST DAY"
 msgstr "ПРОТЯГОМ ДНЯ"
 
@@ -1714,9 +1721,6 @@ msgstr "НАЛАШТУВАННЯ МЕРЕЖІ"
 
 msgid "SECURITY"
 msgstr "БЕЗПЕКА"
-
-msgid "STORAGE"
-msgstr "МІСЦЕ ЗБЕРЕЖЕННЯ"
 
 #. Batocera 43.1: Model
 msgid "MODEL"

@@ -2147,6 +2147,16 @@ msgstr "HANYA HILANG"
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEM TERMASUK"
 
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "otomatis"
+
+msgid "STORAGE"
+msgstr "PENYIMPANAN"
+
 msgid "START NEW GAME"
 msgstr "MULAI GAME BARU"
 
@@ -2587,9 +2597,6 @@ msgstr "LAYANAN"
 msgid "SECURITY"
 msgstr "KEAMANAN"
 
-msgid "STORAGE"
-msgstr "PENYIMPANAN"
-
 msgid "Reloaded the games list..."
 msgstr "Memuat ulang daftar game..."
 
@@ -3007,9 +3014,6 @@ msgstr "REBOOT DIPERLUKAN UNTUK MENYELESAIKAN OPERASI"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVER"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (untuk dmd asli)"

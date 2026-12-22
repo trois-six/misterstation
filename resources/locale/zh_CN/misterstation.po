@@ -2485,6 +2485,22 @@ msgstr "仅缺失的"
 msgid "SYSTEMS INCLUDED"
 msgstr "包含的游戏系统"
 
+msgid "SERVER"
+msgstr "服务器"
+
+msgid "STATUS"
+msgstr "状态"
+
+msgid "PAIRING..."
+msgstr "正在配对..."
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "自动"
+
+msgid "STORAGE"
+msgstr "存储"
+
 msgid "KEEP"
 msgstr "保留"
 
@@ -3007,9 +3023,6 @@ msgstr "服务"
 msgid "SECURITY"
 msgstr "安全性保护"
 
-msgid "STORAGE"
-msgstr "存储"
-
 msgid "VIDEO & AUDIO"
 msgstr "视频和音频"
 
@@ -3436,9 +3449,6 @@ msgstr "一个操作需要重启系统以完成设置"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "服务器"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMD服务器(用于真正的DMD)"
@@ -3954,9 +3964,6 @@ msgstr "蓝牙适配器已重置"
 msgid "BLUETOOTH ADAPTER RESET FAILED ({})"
 msgstr "蓝牙适配器重置失败（{}）"
 
-msgid "PAIRING..."
-msgstr "正在配对..."
-
 msgid "TRUSTING..."
 msgstr "正在信任..."
 
@@ -3992,9 +3999,6 @@ msgstr "电脑"
 
 msgid "CONNECTED  {} %"
 msgstr "已连接  {} %"
-
-msgid "STATUS"
-msgstr "状态"
 
 msgid "UNAVAILABLE"
 msgstr "不可用"

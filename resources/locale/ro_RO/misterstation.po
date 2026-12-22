@@ -2161,6 +2161,16 @@ msgstr "DOAR CELE LIPSĂ"
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEME INCLUSE"
 
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automat"
+
+msgid "STORAGE"
+msgstr "STOCARE"
+
 msgid "START NEW GAME"
 msgstr "ÎNCEPE UN NOU JOC"
 
@@ -2601,9 +2611,6 @@ msgstr "SERVICII"
 msgid "SECURITY"
 msgstr "SECURITATE"
 
-msgid "STORAGE"
-msgstr "STOCARE"
-
 msgid "Reloaded the games list..."
 msgstr "S-a reîncărcat lista de jocuri..."
 
@@ -3022,9 +3029,6 @@ msgstr "ESTE NECESARĂ O REPORNIRE PENTRU A FINALIZA OPERAȚIA"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVER"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (pentru dmd real)"

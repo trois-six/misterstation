@@ -1903,6 +1903,16 @@ msgstr "KUN MANGLENDE"
 msgid "SYSTEMS INCLUDED"
 msgstr "SYSTEMER INKLUDERT"
 
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatisk"
+
+msgid "STORAGE"
+msgstr "LAGRING"
+
 msgid "START NEW GAME"
 msgstr "START NYTT SPILL"
 
@@ -2304,9 +2314,6 @@ msgstr "TJENESTER"
 msgid "SECURITY"
 msgstr "SIKKERHET"
 
-msgid "STORAGE"
-msgstr "LAGRING"
-
 #. Batocera 43.1: Model
 msgid "MODEL"
 msgstr "Modell"
@@ -2622,9 +2629,6 @@ msgstr "EN OMSTART KREVES FOR Å FULLFØRE OPERASJONEN"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVER"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (for ordentlig dmd)"

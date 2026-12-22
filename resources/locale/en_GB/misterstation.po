@@ -1856,6 +1856,16 @@ msgstr "ONLY MISSING"
 msgid "SYSTEMS INCLUDED"
 msgstr "SYSTEMS INCLUDED"
 
+msgid "SERVER"
+msgstr "SERVER"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatic"
+
+msgid "STORAGE"
+msgstr "STORAGE"
+
 msgid "START NEW GAME"
 msgstr "START NEW GAME"
 
@@ -2251,9 +2261,6 @@ msgstr "SERVICES"
 msgid "SECURITY"
 msgstr "SECURITY"
 
-msgid "STORAGE"
-msgstr "STORAGE"
-
 #. Batocera 43.1: Model
 msgid "MODEL"
 msgstr "Model"
@@ -2557,9 +2564,6 @@ msgstr "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERVER"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "DMDSERVER (for real dmd)"

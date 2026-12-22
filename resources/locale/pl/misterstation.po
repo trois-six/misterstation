@@ -2160,6 +2160,16 @@ msgstr "TYLKO BRAKUJĄCE"
 msgid "SYSTEMS INCLUDED"
 msgstr "UWZGLĘDNIONE SYSTEMY"
 
+msgid "SERVER"
+msgstr "SERWER"
+
+#. Batocera 43.1: automatic
+msgid "AUTOMATIC"
+msgstr "automatycznie"
+
+msgid "STORAGE"
+msgstr "PRZECHOWYWANIE DANYCH"
+
 msgid "START NEW GAME"
 msgstr "ROZPOCZNIJ NOWĄ GRĘ"
 
@@ -2600,9 +2610,6 @@ msgstr "USŁUGI"
 msgid "SECURITY"
 msgstr "BEZPIECZEŃSTWO"
 
-msgid "STORAGE"
-msgstr "PRZECHOWYWANIE DANYCH"
-
 msgid "Reloaded the games list..."
 msgstr "Ponownie załadowano listę gier..."
 
@@ -3021,9 +3028,6 @@ msgstr "DO UKOŃCZENIA OPERACJI WYMAGANE JEST PONOWNE URUCHOMIENIE"
 
 msgid "DMD"
 msgstr "DMD"
-
-msgid "SERVER"
-msgstr "SERWER"
 
 msgid "DMDSERVER (for real dmd)"
 msgstr "SERWER DMD (dla prawdziwego dmd)"
