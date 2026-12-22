@@ -325,12 +325,11 @@ impl SimpleGameListView for GridGameListView {
         "leftshoulder"
     }
     fn get_file_data_entries(&self) -> Vec<FileDataRef> {
-        self.grid
-            .borrow()
-            .ilist()
-            .entries
-            .iter()
-            .map(|e| e.object.clone())
+        // (a theme may group or sort the tiles)
+        let grid = self.grid.borrow();
+        grid.objects_in_source_order()
+            .into_iter()
+            .cloned()
             .collect()
     }
     fn populate_list(&mut self, files: &[FileDataRef]) {

@@ -35,7 +35,9 @@ use crate::core::resources::texture_resource::TextureResource;
 use crate::core::sound::Sound;
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 
+mod groups;
 mod mouse;
+mod order;
 
 /// `EXTRAITEMS`: tiles added before and after the visible ones (in rows or
 /// columns) to buffer texture loading.
@@ -72,6 +74,9 @@ pub enum ImageSource {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ImageGridData {
     pub texture_path: String,
+    /// Batocera's `sourceIndex`: the rank the entry was added at (a theme
+    /// may group or sort the entries, see `groups`).
+    source_index: u32,
 }
 
 /// What `ImageGridComponent` asks of its user data: ES calls
@@ -97,6 +102,12 @@ pub trait ImageGridObject {
 
     /// Batocera's `video` property (the tile's video, `showVideoAtDelay`).
     fn video_path(&self) -> String {
+        String::new()
+    }
+
+    /// `getProperty(name).toString()`: what a grid's `groupBy` and
+    /// `sortBy` read, `""` when there is no such property.
+    fn property(&self, _name: &str) -> String {
         String::new()
     }
 }
@@ -126,6 +137,11 @@ impl ImageGridObject for FileDataRef {
 
     fn video_path(&self) -> String {
         self.get_video_path()
+    }
+
+    fn property(&self, name: &str) -> String {
+        crate::app::views::gamelist::game_binding::game_property(self, name)
+            .map_or(String::new(), |v| v.as_text())
     }
 }
 
@@ -274,6 +290,11 @@ pub struct ImageGridComponent<T> {
     /// Not in ES: the tiles' images load visible first
     /// ([`ImageGridComponent::set_deferred_tiles`]).
     deferred_tiles: bool,
+    /// The rank of the next entry added.
+    next_source_index: u32,
+    /// Batocera's `groupBy`, `groupBands` and `sortBy` (`None` for a theme
+    /// that uses none).
+    arrangement: Option<Box<groups::Arrangement>>,
 }
 
 impl<T: ImageGridObject + 'static> Default for ImageGridComponent<T> {
@@ -337,6 +358,8 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             video_delay: 750.0,
             mouse: mouse::GridMouse::default(),
             deferred_tiles: false,
+            next_source_index: 0,
+            arrangement: None,
         }
     }
 
@@ -414,13 +437,21 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
 
     /// `add`.
     pub fn add(&mut self, name: &str, image_path: &str, obj: T) {
+        if self.list.entries.is_empty() {
+            self.next_source_index = 0;
+        }
+        if let Some(a) = &mut self.arrangement {
+            a.invalidate();
+        }
         let entry = Entry {
             name: name.to_owned(),
             object: obj,
             data: ImageGridData {
                 texture_path: image_path.to_owned(),
+                source_index: self.next_source_index,
             },
         };
+        self.next_source_index += 1;
 
         IListComponent::add(self, entry);
         self.entries_dirty = true;
@@ -480,6 +511,18 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
 
     /// `onCursorChanged`.
     fn cursor_changed(&mut self, state: CursorState) {
+        if self.arrangement.is_some() {
+            if self.has_groups() {
+                self.group_cursor_changed(state);
+                return;
+            }
+            // sorted: a moved entry is reached without an animation
+            if self.arrange() {
+                self.last_cursor = -1;
+                self.start_position = 0;
+            }
+        }
+
         let cursor = self.list.cursor;
         if self.last_cursor == cursor {
             if state == CursorState::Stopped
@@ -696,7 +739,19 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                 / (self.auto_layout.y as i32) as f32;
 
             self.tile_size = Vec2::new(x, y);
+            if let Some((tile, cols)) = self.band_tile_size(self.tile_size) {
+                self.tile_size = tile;
+                self.grid_dimension.x = cols;
+            }
             tile_distance = self.tile_size + self.margin;
+        }
+
+        if self.has_groups() {
+            self.build_group_tiles();
+            if self.template.is_some() {
+                self.build_template_instances();
+            }
+            return;
         }
 
         let vert = self.is_vertical();
@@ -714,35 +769,17 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         // Layout tile size and position
         for y in 0..outer {
             for x in 0..inner {
-                // Create tiles
-                let mut tile = GridTileComponent::new();
-
                 // In Vertical mod, tiles are ordered from left to right, then from top to bottom
                 // In Horizontal mod, tiles are ordered from top to bottom, then from left to right
                 let tx = if vert { x } else { y - EXTRAITEMS };
                 let ty = if vert { y - EXTRAITEMS } else { x };
 
-                tile.set_position(
+                // Create tiles
+                self.tiles.push(self.new_tile(Vec3::new(
                     tx as f32 * tile_distance.x + start_position.x,
                     ty as f32 * tile_distance.y + start_position.y,
                     0.0,
-                );
-                tile.set_origin(0.5, 0.5);
-                if self.deferred_tiles {
-                    tile.defer_image();
-                }
-                tile.set_image("");
-
-                if let Some(theme) = &self.theme {
-                    let view = self.batocera_view.as_deref().unwrap_or("grid");
-                    tile.apply_theme(theme, view, "gridtile", theme_flags::ALL);
-                }
-
-                if self.auto_layout.x != 0.0 && self.auto_layout.y != 0.0 {
-                    tile.force_size(self.tile_size, self.auto_layout_zoom);
-                }
-
-                self.tiles.push(tile);
+                )));
             }
         }
 
@@ -751,9 +788,36 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         }
     }
 
+    /// `buildTiles`: a tile centered on `position`.
+    fn new_tile(&self, position: Vec3) -> GridTileComponent {
+        let mut tile = GridTileComponent::new();
+
+        tile.set_position_v(position);
+        tile.set_origin(0.5, 0.5);
+        if self.deferred_tiles {
+            tile.defer_image();
+        }
+        tile.set_image("");
+
+        if let Some(theme) = &self.theme {
+            let view = self.batocera_view.as_deref().unwrap_or("grid");
+            tile.apply_theme(theme, view, "gridtile", theme_flags::ALL);
+        }
+
+        if self.auto_layout.x != 0.0 && self.auto_layout.y != 0.0 {
+            tile.force_size(self.tile_size, self.auto_layout_zoom);
+        }
+
+        tile
+    }
+
     /// `updateTiles(allowAnimation = true, updateSelectedState = true)`.
     fn update_tiles(&mut self, allow_animation: bool, update_selected_state: bool) {
         if self.tiles.is_empty() {
+            return;
+        }
+        if self.has_groups() {
+            self.reload_group_tiles();
             return;
         }
 
@@ -814,50 +878,9 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         // If we have more tiles than we have to display images on screen, hide them
         if img_pos < 0 || img_pos >= size || tile_pos < 0 || tile_pos >= tile_count {
             // Same for tiles out of the buffer
-            let tile = &mut self.tiles[tile_pos as usize];
-            if update_selected_state {
-                tile.set_selected(false, allow_animation, None, false);
-            }
-
-            tile.reset();
-            tile.set_visible(false);
-            if let Some(t) = &mut self.template
-                && let Some(inst) = t.instances.get_mut(tile_pos as usize)
-            {
-                inst.0 = None;
-            }
+            self.hide_tile(tile_pos as usize, allow_animation, update_selected_state);
         } else {
-            let entry = &self.list.entries[img_pos as usize];
-            let tile = &mut self.tiles[tile_pos as usize];
-            tile.set_visible(true);
-
-            let image_path = &entry.data.texture_path;
-
-            if resource_manager::file_exists(image_path) {
-                tile.set_image(image_path);
-            } else if entry.object.is_folder() {
-                tile.set_image(&self.default_folder_texture);
-            } else {
-                tile.set_image(&self.default_game_texture);
-            }
-
-            // batocera: Batocera's `loadTile` (label, marquee, favorite and
-            // cheevos flags of the `gridtile.*` sub-elements, the video)
-            if tile.is_batocera() {
-                load_batocera_tile(tile, &entry.name, &entry.object);
-                if tile.has_video() {
-                    // Batocera gives every tile its path (checking that the
-                    // file exists); only the selected tile plays it, so only
-                    // its path is looked up, and the player opening it is
-                    // the check (as the views' videos)
-                    if self.allow_video && img_pos == cursor {
-                        let path = entry.object.video_path();
-                        tile.set_video(&path, Some(self.video_delay as u32));
-                    } else {
-                        tile.set_video("", None);
-                    }
-                }
-            }
+            self.load_tile(tile_pos as usize, img_pos);
 
             if update_selected_state {
                 if img_pos == cursor && cursor != self.last_cursor {
@@ -876,34 +899,128 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                         false,
                     );
                 } else {
-                    tile.set_selected(img_pos == cursor, allow_animation, None, false);
+                    self.tiles[tile_pos as usize].set_selected(
+                        img_pos == cursor,
+                        allow_animation,
+                        None,
+                        false,
+                    );
                 }
             }
 
-            // the template instance of the tile: bound once per entry,
-            // `activate` / `deactivate` on selection changes
-            if let Some(t) = &mut self.template
-                && let Some(inst) = t.instances.get_mut(tile_pos as usize)
-            {
-                if inst.0 != Some(img_pos) {
-                    inst.0 = Some(img_pos);
-                    if let Some(binder) = &self.template_binder {
-                        binder(&self.list.entries[img_pos as usize].object, &inst.2);
-                    }
+            self.bind_template(tile_pos as usize, img_pos, update_selected_state);
+        }
+    }
+
+    /// `updateTileAtPos` for tile `ti` when it has no entry to show.
+    fn hide_tile(&mut self, ti: usize, allow_animation: bool, update_selected_state: bool) {
+        let tile = &mut self.tiles[ti];
+        if update_selected_state {
+            tile.set_selected(false, allow_animation, None, false);
+        }
+
+        tile.reset();
+        tile.set_visible(false);
+        if let Some(t) = &mut self.template
+            && let Some(inst) = t.instances.get_mut(ti)
+        {
+            inst.0 = None;
+        }
+    }
+
+    /// `updateTileAtPos`: tile `ti` shows the image of entry `img_pos`.
+    fn load_tile(&mut self, ti: usize, img_pos: i32) {
+        let entry = &self.list.entries[math::to_index(img_pos)];
+        let tile = &mut self.tiles[ti];
+        tile.set_visible(true);
+
+        let image_path = &entry.data.texture_path;
+
+        if resource_manager::file_exists(image_path) {
+            tile.set_image(image_path);
+        } else if entry.object.is_folder() {
+            tile.set_image(&self.default_folder_texture);
+        } else {
+            tile.set_image(&self.default_game_texture);
+        }
+
+        // batocera: Batocera's `loadTile` (label, marquee, favorite and
+        // cheevos flags of the `gridtile.*` sub-elements, the video)
+        if tile.is_batocera() {
+            load_batocera_tile(tile, &entry.name, &entry.object);
+            let selected = img_pos == self.list.cursor;
+            self.load_tile_video(ti, selected.then_some(img_pos));
+        }
+    }
+
+    /// The video of tile `ti`, of entry `selected` (`None`: not the
+    /// selected tile).
+    ///
+    /// Batocera gives every tile its path (checking that the file exists);
+    /// only the selected tile plays it, so only its path is looked up, and
+    /// the player opening it is the check (as the views' videos).
+    fn load_tile_video(&mut self, ti: usize, selected: Option<i32>) {
+        let tile = &mut self.tiles[ti];
+        if !tile.has_video() {
+            return;
+        }
+        match selected.filter(|_| self.allow_video) {
+            Some(entry) => {
+                let path = self.list.entries[math::to_index(entry)].object.video_path();
+                tile.set_video(&path, Some(self.video_delay as u32));
+            }
+            None => tile.set_video("", None),
+        }
+    }
+
+    /// The template instance of tile `ti`: bound once per entry,
+    /// `activate` / `deactivate` on selection changes.
+    fn bind_template(&mut self, ti: usize, img_pos: i32, update_selected_state: bool) {
+        if let Some(t) = &mut self.template
+            && let Some(inst) = t.instances.get_mut(ti)
+        {
+            if inst.0 != Some(img_pos) {
+                inst.0 = Some(img_pos);
+                if let Some(binder) = &self.template_binder {
+                    binder(&self.list.entries[img_pos as usize].object, &inst.2);
                 }
-                // `GridTileComponent::setSelected` (only when the selected
-                // states are updated, as the tiles')
-                let selected = img_pos == cursor;
-                if update_selected_state {
-                    if selected != inst.1 {
-                        inst.1 = selected;
-                        theme_ext::handle_template_storyboard(&inst.2, selected);
-                    } else if !selected {
-                        theme_ext::play_template_scroll(&inst.2);
-                    }
+            }
+            // `GridTileComponent::setSelected` (only when the selected
+            // states are updated, as the tiles')
+            let selected = img_pos == self.list.cursor;
+            if update_selected_state {
+                if selected != inst.1 {
+                    inst.1 = selected;
+                    theme_ext::handle_template_storyboard(&inst.2, selected);
+                } else if !selected {
+                    theme_ext::play_template_scroll(&inst.2);
                 }
             }
         }
+    }
+
+    /// Where the camera moves the tiles.
+    fn camera_offset(&self) -> Vec2 {
+        if let Some(a) = self.arrangement.as_ref().filter(|a| a.grouped()) {
+            return Vec2::new(0.0, -a.camera());
+        }
+        let offset = self.camera.get() * self.camera_direction;
+        if self.is_vertical() {
+            Vec2::new(0.0, offset * (self.tile_size.y + self.margin.y))
+        } else {
+            Vec2::new(offset * (self.tile_size.x + self.margin.x), 0.0)
+        }
+    }
+
+    /// Where the camera and its band move tile `ti`. `trans`: with the
+    /// camera.
+    fn tile_transform(&self, ti: usize, trans: &Transform) -> Transform {
+        let mut trans = *trans;
+        if let Some(a) = &self.arrangement {
+            let width = self.tile_size.x + self.margin.x;
+            trans.translate(Vec3::new(a.tile_shift(ti, width), 0.0, 0.0));
+        }
+        trans
     }
 
     /// `calcGridDimension`: calculate how much tiles of size `mTileSize` we
@@ -1022,7 +1139,9 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
             }
 
             if dir != [0, 0] {
-                if self.is_vertical() {
+                if self.has_groups() {
+                    self.group_input(dir[0], dir[1]);
+                } else if self.is_vertical() {
                     self.list_input(dir[0] + dir[1] * self.grid_dimension.x);
                 } else {
                     self.list_input(dir[0] + dir[1] * self.grid_dimension.y);
@@ -1034,6 +1153,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
             || config.is_mapped_like("left", input)
             || config.is_mapped_like("right", input)
         {
+            self.end_group_input();
             self.stop_scrolling(false);
         }
 
@@ -1049,6 +1169,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
     /// scrolling first, then hide the children as ES does.
     fn on_hide(&mut self) {
         if self.get_scrolling_velocity() != 0 {
+            self.end_group_input();
             self.stop_scrolling(false);
         }
 
@@ -1064,6 +1185,9 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
             for inst in &t.instances {
                 theme_ext::hide_template(&inst.2, inst.1);
             }
+        }
+        for header in self.group_headers() {
+            header.borrow_mut().on_hide();
         }
     }
 
@@ -1085,6 +1209,9 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
                 theme_ext::show_template(&inst.2, inst.1);
             }
         }
+        for header in self.group_headers() {
+            header.borrow_mut().on_show();
+        }
     }
 
     fn top_window(&mut self, is_top: bool) {
@@ -1093,6 +1220,9 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         }
         for inst in self.template.iter().flat_map(|t| &t.instances) {
             inst.2.borrow_mut().top_window(is_top);
+        }
+        for header in self.group_headers() {
+            header.borrow_mut().top_window(is_top);
         }
     }
 
@@ -1103,6 +1233,9 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         for inst in self.template.iter().flat_map(|t| &t.instances) {
             inst.2.borrow_mut().on_screen_saver_activate();
         }
+        for header in self.group_headers() {
+            header.borrow_mut().on_screen_saver_activate();
+        }
     }
 
     fn on_screen_saver_deactivate(&mut self) {
@@ -1111,6 +1244,9 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         }
         for inst in self.template.iter().flat_map(|t| &t.instances) {
             inst.2.borrow_mut().on_screen_saver_deactivate();
+        }
+        for header in self.group_headers() {
+            header.borrow_mut().on_screen_saver_deactivate();
         }
     }
 
@@ -1153,6 +1289,9 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
                 theme_ext::release_finished_template_storyboards(&inst.2);
             }
         }
+        for header in self.group_headers() {
+            header.borrow_mut().update(delta_time);
+        }
     }
 
     /// ES quirk: the transform is `getTransform() * parentTrans` (reversed)
@@ -1166,22 +1305,16 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         }
         self.flush_pending_tiles_update();
 
+        // batocera: the entries grouped or sorted
+        if self.arrangement.is_some() {
+            self.prepare_arrangement();
+        }
+
         let trans = self.get_transform() * *parent_trans;
         let mut tile_trans = trans;
 
-        let camera = self.camera.get();
-        let offset_x = if self.is_vertical() {
-            0.0
-        } else {
-            camera * self.camera_direction * (self.tile_size.x + self.margin.x)
-        };
-        let offset_y = if self.is_vertical() {
-            camera * self.camera_direction * (self.tile_size.y + self.margin.y)
-        } else {
-            0.0
-        };
-
-        tile_trans.translate(Vec3::new(offset_x, offset_y, 0.0));
+        let offset = self.camera_offset();
+        tile_trans.translate(Vec3::new(offset.x, offset.y, 0.0));
 
         // ES bug fixed: the entries are marked loaded only once tiles show
         // them (ES cleared the flag with no tiles yet, and tiles built
@@ -1207,6 +1340,10 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
         renderer::push_clip_rect(pos, clip_size);
 
+        if self.arrangement.is_some() {
+            self.render_group_headers(&tile_trans);
+        }
+
         if let Some(t) = &self.template {
             // batocera `<itemTemplate>`: the instances replace the tiles
             let half = self.tile_size / 2.0;
@@ -1223,14 +1360,14 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
                     continue;
                 }
                 let p = tile.get_position();
-                let mut it = tile_trans;
+                let mut it = self.tile_transform(i, &tile_trans);
                 it.translate(Vec3::new(p.x - half.x, p.y - half.y, 0.0));
                 inst.2.borrow_mut().render(&it);
             }
             // (batocera themes only: the selected instance is clipped too)
             if let Some(i) = selected {
                 let p = self.tiles[i].get_position();
-                let mut it = tile_trans;
+                let mut it = self.tile_transform(i, &tile_trans);
                 it.translate(Vec3::new(p.x - half.x, p.y - half.y, 0.0));
                 t.instances[i].2.borrow_mut().render(&it);
             }
@@ -1242,12 +1379,15 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
         // Render all the tiles but the selected one
         let mut selected_tile = None;
-        for (i, tile) in self.tiles.iter_mut().enumerate() {
+        for i in 0..self.tiles.len() {
             // If it's the selected image, keep it for later, otherwise render it now
-            if tile.is_selected() {
+            if self.tiles[i].is_selected() {
                 selected_tile = Some(i);
+            } else if self.arrangement.is_none() {
+                self.tiles[i].render(&tile_trans);
             } else {
-                tile.render(&tile_trans);
+                let trans = self.tile_transform(i, &tile_trans);
+                self.tiles[i].render(&trans);
             }
         }
 
@@ -1258,7 +1398,8 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
         // Render the selected image on top of the others
         if let Some(i) = selected_tile {
-            self.tiles[i].render(&tile_trans);
+            let trans = self.tile_transform(i, &tile_trans);
+            self.tiles[i].render(&trans);
         }
 
         if batocera {
@@ -1285,6 +1426,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
             renderer::get_screen_height() as f32,
         );
 
+        let mut arrangement = None;
         if let Some(elem) = theme.get_element(view, element, "imagegrid") {
             if elem.has("margin") {
                 self.margin = elem.get_vec2("margin") * screen;
@@ -1403,7 +1545,17 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
                     instances: Vec::new(),
                 }));
             }
+
+            // batocera: groups, on a vertical grid whose camera follows the
+            // selection (`centerSelection` neither true nor `partial`)
+            if theme.is_batocera() {
+                let partial =
+                    elem.has("centerSelection") && elem.get_string("centerSelection") == "partial";
+                let groups = self.is_vertical() && !self.center_selection && !partial;
+                arrangement = groups::Arrangement::from_theme(theme, view, elem, groups, screen.y);
+            }
         }
+        self.set_arrangement(arrangement);
 
         // We still need to manually get the grid tile size here,
         // so we can recalculate the new grid dimension, and THEN (re)build the tiles

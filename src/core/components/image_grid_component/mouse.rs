@@ -56,6 +56,10 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
 
     /// The entry tile `ti` shows (`updateTiles`' mapping), if any.
     fn entry_of_tile(&self, ti: i32) -> Option<i32> {
+        if let Some(a) = self.arrangement.as_ref().filter(|a| a.grouped()) {
+            let entry = a.entry_of_tile(math::to_index(ti));
+            return entry.filter(|e| *e < self.list.size());
+        }
         let gd = self.grid_dimension;
         let first =
             self.start_position - EXTRAITEMS * (if self.is_vertical() { gd.x } else { gd.y });
@@ -83,21 +87,11 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         let hit = mouse::default_hit_test(self, x, y, parent_trans, hits);
         // (as drawn: the grid's transform, then the parent's)
         let mut trans = self.get_transform() * *parent_trans;
-        let camera = self.camera.get();
-        let (ox, oy) = if self.is_vertical() {
-            (
-                0.0,
-                camera * self.camera_direction * (self.tile_size.y + self.margin.y),
-            )
-        } else {
-            (
-                camera * self.camera_direction * (self.tile_size.x + self.margin.x),
-                0.0,
-            )
-        };
-        trans.translate(Vec3::new(ox, oy, 0.0));
+        let offset = self.camera_offset();
+        trans.translate(Vec3::new(offset.x, offset.y, 0.0));
         let mut hot = -1;
         if hit {
+            self.hover_band(&trans, x, y);
             // (a tile is placed by its center and drawn at the grid's
             // tile size, as the render places them)
             let half = self.tile_size / 2.0;
@@ -107,7 +101,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                     continue;
                 }
                 let p = tile.get_position();
-                let mut tile_trans = trans;
+                let mut tile_trans = self.tile_transform(ti, &trans);
                 tile_trans.translate(Vec3::new(p.x - half.x, p.y - half.y, 0.0));
                 if screen_rect(&tile_trans, self.tile_size).contains(x, y) {
                     hot = self.entry_of_tile(ti as i32).unwrap_or(-1);
@@ -144,12 +138,14 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             self.mouse.pressed_point = Some((x, y));
             self.mouse.drag = 0.0;
             self.mouse.dragging = false;
+            self.begin_band_drag();
             mouse::set_mouse_capture(id);
         } else if mouse::has_mouse_capture(id) {
             mouse::release_mouse_capture();
             let pressed_cursor = std::mem::replace(&mut self.mouse.pressed_cursor, -1);
             self.mouse.pressed_point = None;
             let dragging = std::mem::take(&mut self.mouse.dragging);
+            self.end_band_drag();
             if !dragging && pressed_cursor == self.list.cursor {
                 // the view is handling this click: the OK input follows it
                 window::defer(|| input_manager::send_mouse_click(1));
@@ -165,6 +161,16 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         };
         if !mouse::has_mouse_capture(self.id()) {
             return;
+        }
+        match self.drag_band(px - x, py - y) {
+            Some(false) => return,
+            Some(true) => {
+                self.mouse.dragging = true;
+                self.mouse.time_holding = -1;
+                self.mouse.pressed_point = Some((x, y));
+                return;
+            }
+            None => {}
         }
         self.mouse.dragging = true;
         self.mouse.time_holding = -1;
@@ -200,7 +206,11 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         let gd = self.grid_dimension;
         let opposite = (if self.is_vertical() { gd.x } else { gd.y }).max(1);
         let n = self.list.size();
-        let mut cursor = self.list.cursor - delta * opposite;
+        let mut cursor = if self.has_groups() {
+            self.group_row_move(-delta)
+        } else {
+            self.list.cursor - delta * opposite
+        };
         if self.scroll_loop {
             if cursor < 0 {
                 cursor += n;

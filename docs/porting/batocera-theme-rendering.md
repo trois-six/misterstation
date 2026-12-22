@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:21:09Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -25,6 +25,7 @@ sources:
   - { id: batocera-gridtile, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/GridTileComponent.cpp, title: Batocera GridTileComponent.cpp }
   - { id: batocera43-gridtile, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/GridTileComponent.cpp, title: "Batocera 43.1 GridTileComponent.cpp (resize, renderContent, setImage, GridTextProperties)" }
   - { id: batocera43-imagegrid, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageGridComponent.h, title: "Batocera 43.1 ImageGridComponent.h (render, applyTheme, loadTile)" }
+  - { id: upstream-imagegrid, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/master/es-core/src/components/ImageGridComponent.h, title: "Batocera ImageGridComponent.h (master, 2026-12-22)" }
   - { id: batocera43-rating, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/RatingComponent.cpp, title: "Batocera 43.1 RatingComponent.cpp (updateVertices, updateColors, applyTheme)" }
   - { id: batocera43-helpstyle, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/HelpStyle.cpp, title: "Batocera 43.1 HelpStyle.cpp and HelpComponent.cpp (iconMap, getIconTexture, glow)" }
   - { id: batocera43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (setHelpPrompts)" }
@@ -838,6 +839,48 @@ nothing, and the selected tile is drawn inside the grid's clip rectangle
 puts its vertical strip of marquees (z-index 8) under the info panel's
 bar (an image at 9); with ES's default z-index (20) the strip's tiles
 were drawn over the panel.
+
+### Grid groups
+
+Upstream's groups (03b7455a, dcb152c7, df9d7ea1, 3f364cd4,
+c61a936c)[^upstream-imagegrid], `batocera` themes only
+(`image_grid_component::groups`, `order`):
+
+* **Order**: `groupBy` puts the entries with the same property value
+  together: the groups of `groupsAtStart`, the others alphabetically
+  (ASCII case ignored), those of `groupsAtEnd`. `sortBy` orders them
+  within a group (or the whole grid without `groupBy`): numbers as
+  numbers, text naturally (`Game 2` before `Game 10`), missing values
+  last in both directions, then the list's own order. The cursor follows
+  its entry; the view's list of games (letters, random game) keeps the
+  list's order.
+* **Groups** need a vertical grid without `centerSelection`; otherwise
+  only `sortBy` applies. Each has a header of `groupHeight` (a text
+  themed by `<text name="gridgroup">`, or an instance of
+  `<groupTemplate>`) and starts a new row, `groupSpacing` below the last
+  one. The camera moves just enough to show the selected tile, with the
+  header for a group's first row (250 ms).
+* **Bands** (`groupBands`): one row per group, scrolled sideways by
+  itself (200 ms); up and down keep the visible column; with an
+  `autoLayout` its rows are the bands that fill the height, headers
+  included, and the tiles keep their shape. The mouse drags a band
+  sideways (the direction is decided after 8 px); the wheel moves by
+  rows or bands.
+* **Themes without them** keep ES's code: one test of a null pointer per
+  call, 8 bytes more per grid entry (its rank), nothing per frame.
+* **Cost**: ordering reads one or two properties per game when the list
+  is filled. The tiles are a ring (the rows and columns of the view, two
+  more on each side): scrolling loads those that enter, a frame whose
+  window stays costs a few binary searches and allocates nothing;
+  headers are made when first drawn and dropped far from the view. Not
+  measured on the DE10-Nano.
+
+Batocera bugs fixed: a held up or down repeated an index difference and
+drifted over partial rows (each step is a row here); IList wrapped from
+the first entry to the last one out of a band; numbers compared with
+numbers and with text by two rules, which is no order (all as text
+unless all are numbers). Kept from the grid here: tiles hidden at the
+highest scroll speed, a vertical drag that moves the cursor by rows.
 
 Default images, as Batocera's `mIsDefaultImage`[^batocera43-gridtile]
 (a tile showing `:/cartridge.svg` or `:/folder.svg`, the grid's default
@@ -1941,3 +1984,4 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera43-helpstyle]: Batocera 43.1 HelpStyle.cpp and HelpComponent.cpp (iconMap, getIconTexture, glow)
 [^batocera43-window]: Batocera 43.1 Window.cpp (setHelpPrompts)
 [^upstream]: Batocera upstream review, December 2026
+[^upstream-imagegrid]: Batocera ImageGridComponent.h (master, 2026-12-22)
