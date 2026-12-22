@@ -311,7 +311,7 @@ const RECV_ERROR: &str = "Failure when receiving data from the peer";
 const ABORTED: &str = "Operation was aborted by an application callback";
 
 /// `curl_easy_strerror` of the `CURLcode` curl would report for `error`.
-fn curl_strerror(error: &ureq::Error) -> String {
+pub(crate) fn curl_strerror(error: &ureq::Error) -> String {
     use ureq::Error as E;
     let message = match error {
         E::HostNotFound => "Couldn't resolve host name",
