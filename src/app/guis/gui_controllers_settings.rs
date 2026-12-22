@@ -144,6 +144,15 @@ fn add_mapping_entry(
         false,
     );
 
+    // Degauss's controller tester
+    s.add_entry(
+        tr("TEST CONTROLLERS"),
+        true,
+        Some(Rc::new(crate::app::guis::gui_controller_tester::open)),
+        false,
+        false,
+    );
+
     // Batocera has it last in BEHAVIOR, a group only its installations
     // have here
     if !crate::core::installation::is_batocera() {
