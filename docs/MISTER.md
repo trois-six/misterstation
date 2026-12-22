@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-22T12:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -464,15 +464,23 @@ the menu closes (details in the
   the system (`Pack.zip` with `Alex Kidd.sms` and `Hand/Sonic.gg`) opens
   as a folder of those games, its own folders included; each game is
   launched through the zip (`Pack.zip/Hand/Sonic.gg`), as Main's own file
-  browser does, nothing extracted. A zip holding one game stays one game
-  as before. It applies to the cartridge systems listing zips and to the
+  browser does, nothing extracted. A zip holding one game is listed as
+  that game, by its name inside the zip (`Game.zip` holding `Game (USA).sms`
+  shows `Game (USA)`), launched the same way. It applies to the cartridge
+  systems listing zips and to the
   Neo Geo for the zips its `romsets.xml` does not name (a named zip stays
   a ROM set); not to the CD systems, whose zipped discs are unpacked.
   Members Main cannot open (encrypted, an unusual compression, a zip in
   the zip, names that are not UTF-8 or differ only by case...) are left
   out and named in the log. The games keep their gamelist entries by
   their full path (`./Pack.zip/Hand/Sonic.gg`) and can be scraped; DELETE
-  GAME is not offered for them.
+  GAME is not offered for them. A one-game zip's game uses the zip's
+  gamelist entry (name, pictures, favorite) until it is changed, played
+  or scraped: it then gets an entry of its own
+  (`./Game.zip/Game (USA).sms`), and the zip's entry is left as it was.
+  Custom collections naming the zip show its game. The game's own
+  options (ADVANCED GAME OPTIONS) set for the zip do not follow.
+  Turning the switch off lists the zips again with their own entries.
 * **HIDE ARCADE GAMES WITHOUT ROMS**: an `.mra` at the top of `_Arcade`
   is hidden when none of the ROM zips one of its parts needs is where
   Main looks for it (`games/mame`, `games/hbmame` and the other places

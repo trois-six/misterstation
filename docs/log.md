@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-22
+
+* **Update**: [Degauss's library features](porting/degauss-library-features.md) and [MiSTerStation on MiSTer FPGA](MISTER.md), "Multi-game zips and arcade ROMs": the owner's decision of 2026-12-22, a zip holding one game is listed as that game (`Game.zip/<member>`, Degauss's rule) with zip folders on; "Existing entries": the zip's gamelist entry is the game's in memory until it has its own, custom collections follow, per-game options do not, nothing rewritten, switching off restores the zips; packing and cleaning keep both kinds of entries; the owner's answers (off by default, unnamed Neo Geo zips by member, in-place edits wait for a rescan).
+
 ## 2026-12-21
 
 * **Update**: [MiSTerStation on MiSTer FPGA](MISTER.md), [MiSTer porting notes](porting/mister.md) and [Native MiSTer updater](porting/mister-system-update.md): installing a release (START LOCAL MEDIA UPDATE, `install.sh`) replaces an `es_systems.cfg` the user did not edit (its SHA-256 recorded in `es_systems.cfg.installed.sha256` when a release installed it) instead of writing `es_systems.cfg.new` (the owner's decision of 2026-12-21).

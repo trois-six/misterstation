@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Porting notes: Degauss's library features (multi-game zips as folders, arcade games without ROMs hidden)"
-description: How MiSTerStation re-implements two library features of the Degauss MiSTer frontend from its documented behaviour, a zip holding several games shown as a folder of them launched through Main_MiSTer's zip paths, and the arcade MRAs whose ROM zips are missing hidden from the game lists, with Degauss's rules, the deviations, the library index, the costs and the tests.
+description: How MiSTerStation re-implements two library features of the Degauss MiSTer frontend from its documented behaviour, a zip holding several games shown as a folder of them and a zip holding one listed as that game, launched through Main_MiSTer's zip paths, and the arcade MRAs whose ROM zips are missing hidden from the game lists, with Degauss's rules, the deviations, the library index, the costs and the tests.
 tags: [porting, degauss, mister, zip, arcade, mra, gamelist, library-index]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-22T12:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: ZIP libraries, Neo Geo ROM sets, Options → Library (PolyForm Noncommercial: behaviour only)" }
   - { id: degauss-zip, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/docs/zip-libraries.md", title: "Degauss docs/zip-libraries.md v1.3.4 (behaviour only)" }
@@ -68,10 +68,17 @@ of the menu; a change reloads the game lists when the menu closes (the
   and each archive left out (`MiSTer: zip <archive>: skipped: <reason>`),
   once per scan of the system (not at a reading from the library index,
   nor at a launch).
+* A zip holding one game lists that game in the zip's folder, by its
+  path in the zip (`Game.zip/inner.sms`, `Game.zip/In/inner.sms`: the
+  same launch target as the zip had), its name the member's
+  (`inner`)[^degauss-zip]; the owner's decision of 2026-12-22.
 * Gamelist entries of the games bind to their full path
-  (`./Pack.zip/Hand/Sonic.gg`), a `<folder>` entry to the archive
-  (`./Pack.zip`); an entry for a member that is not listed is "does not
-  exist" as any missing file.
+  (`./Pack.zip/Hand/Sonic.gg`, `./Game.zip/inner.sms`), a `<folder>` entry
+  to the archive (`./Pack.zip`); an entry for a member that is not listed
+  is "does not exist" as any missing file. A one-game zip's archive-level
+  entry (`./Game.zip`) is its game's while it has none of its own
+  (Degauss: "a single supported game retains existing archive/title
+  metadata matching"; see "Existing entries" below).
 * Before a launch the archive is opened again and the member looked up as
   Main looks it up (`zip_library::check_member`, from
   `unpack::launch_path`): a member gone or renamed since the scan, or one
@@ -106,7 +113,7 @@ limit lets the scan enter the zip as a folder:
 | Games in the zip | System listing `.zip` | Neo Geo (zip not named by the catalogue) |
 |---|---|---|
 | none | a game, as before (ES's rule) | not listed, as before |
-| one | a game, as before: `Game.zip`, launched through its member | the game by its path in the zip (`Lone.zip/Only.neo`) |
+| one | the game by its path in the zip (`Game.zip/inner.sms`), in the zip's folder | the game by its path in the zip (`Lone.zip/Only.neo`) |
 | several | a folder (`Pack.zip`) holding the games and their folders | the same |
 | unreadable | a game, as before | not listed |
 
@@ -114,21 +121,61 @@ The folder and its games are "listed" (the gamelist reading finds them
 without a `stat`), named as ES names files (the stem: `Pack`, `Sonic`).
 Folders inside the zip follow ES's `IndexDirectoryDepth` too.
 
+A one-game zip's game sits in the folder holding the zip, keyed in it by
+its path from that folder (`Game.zip/inner.sms`, `FileData::child_key_in`)
+instead of its name: two zips holding a member of the same name
+(`A.zip/game.sms`, `B.zip/game.sms`) are two games, and
+`gamelist::find_file` finds it by its path (a segment not found is looked
+up with the rest of the path, one more hash lookup on a miss only). Any
+other file is keyed by its name, as in ES; the check costs a search for a
+`/` in the name. The library index stores such a game by its full path
+(not relative to its folder), as it stores any path that is not
+`<folder>/<name>`.
+
+## Existing entries
+
+What binds to a zip's path when the switch is turned on, for a zip that
+holds one game (the owner accepted that links may be lost; the cheap,
+safe parts are kept):
+
+| What | Switch on | Switch off again |
+|---|---|---|
+| `gamelist.xml` entry `./Game.zip` (name, scraped media, favorite, hidden, play count...) | the game's metadata, in memory, when the gamelist has no `./Game.zip/<member>` entry (the game's own entry wins, wherever it is in the file); not marked changed, so nothing is written | the zip's, unchanged |
+| A change to the game (favorite, play, edit, scrape) | written as its own entry, `./Game.zip/<member>` (ES's normal save adds an entry for a changed file); the `./Game.zip` entry stays as it was, as Degauss never overwrites the archive-level row | the zip's own entry is used again; the member's entry stays in the file, "does not exist" while off |
+| Favorites | follow, they are the `favorite` metadata | the zip's |
+| Custom collections naming `.../Game.zip` | show the game (looked up when the zip is not found: the games listed in place of their zip, mapped once per collection file); a collection saved while on names the member | a collection naming `.../Game.zip/<member>` shows the zip (the archive of a member path not found), once |
+| The automatic collections (last played, most played...) | from the metadata, so they follow it | the zip's |
+| Per-game options (`<system>["Game.zip"].<key>`) | not carried (keyed by file name: `<system>["inner.sms"]`) | the zip's again |
+| The zip's `<folder>` entry (a zip that held several games) | ignored, nothing created | unchanged |
+
+Nothing rewrites `gamelist.xml` to move an entry: the user's file changes
+only through ES's and Batocera's normal saves. The gamelist tools keep
+both kinds of entries: UPDATE GAMELISTS' packing keeps an entry whose
+path goes through a zip that exists (no `stat` finds a member: before,
+it removed the entries of every game inside a zip, a bug of the first
+version fixed here), and CLEAN GAMELISTS keeps the entry of a zip listed
+as its game and those of a zip's games while the zip is listed whole.
+The launch target, so Main's saves and save states (named after the
+member), are the same either way.
+
+Costs: free while off (the zip lookups in the gamelist reading, CLEAN
+GAMELISTS and the custom collections run only when a zip's path is not in
+the tree, and then read the setting and stop). On, the map of the games
+listed in place of their zip is made once per gamelist reading, at the
+first zip entry the tree does not hold (one pass over the system's games,
+a string search per path), and dropped after it.
+
 ## Deviations from Degauss
 
 * **Off by default** (Degauss always reads its zips): reading every zip's
   central directory at a scan is I/O ES does not do, and the project's
   rule is that an addition costs nothing until the user turns it on; the
   small Degauss features are opt-in for the same reason.
-* **A one-game zip stays the zip** (Degauss lists its member in the
-  zip's folder): its gamelist entry, favorites, collections, game options
-  and scraped media keep binding to `./Game.zip` as in ES and Batocera,
-  and it is launched through its member as before. Degauss keeps the
-  archive-level metadata for such a zip too; what the user sees is the
-  same game.
 * **A damaged zip of a system listing zips stays listed** (Degauss skips
   it): ES lists files by their extension; the launch then reports the
   error. The Neo Geo's (not listed by ES) is left out, as Degauss.
+* **Per-game options do not follow** a one-game zip's game (keyed by
+  file name); Degauss has none.
 * **No pictures on the folder row** from the one game it holds (Degauss
   shows the artwork of a single game with artwork): ES's folder rows use
   the folder's own gamelist entry.
@@ -140,6 +187,17 @@ Folders inside the zip follow ES's `IndexDirectoryDepth` too.
   archive as one file).
 * **DELETE GAME** is not offered for a game of a zip (it is not a file of
   its own).
+
+## Owner decisions
+
+* 2026-12-14: both features, off by default.
+* 2026-12-22: a zip holding one game lists its game, as Degauss (the
+  first version kept the zip as one game); zip folders stay **off by
+  default**; the Neo Geo zips its catalogue does not name are listed by
+  their games (as folders, or the one game) as they are; a zip or MRA
+  edited in place (same name) is seen at the next scan (a folder change,
+  the setting changed, UPDATE GAMELISTS), as described in "The library
+  index".
 
 # Arcade games without ROMs
 
@@ -246,11 +304,16 @@ On, estimated for the DE10-Nano (not measured on the board yet):
   `/hbmame/`, `../hbmame/`, alternatives, folders, embedded and unreadable
   MRAs), the arcade folder as the root without a `mame` folder.
 * `system_data::tests::degauss`: the scan with the setting off and on
-  (folders, a one-game zip, an unreadable zip, the gamelist binding),
+  (folders, a one-game zip listed as its game, an unreadable zip, the
+  gamelist binding), the zip's entry given to its game, the game's own
+  entry first, a change saved to its own entry, the switch turned off
+  again, two zips holding members of the same name, the gamelist tools
+  keeping both kinds of entries,
   ES's depth limit inside a zip, the Neo Geo's zips, the hidden MRAs and
   the visible ones, the library index of a system without a gamelist (a
   zip added and the setting make it stale; a content change waits for
   the next scan).
+* `collection_system_manager::tests::custom_collections_find_zips_as_they_are_listed`.
 * `hasher::tests::games_inside_a_multi_game_zip`,
   `mister::unpack::tests` (the launch path of a game of a zip).
 
