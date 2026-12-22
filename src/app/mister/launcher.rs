@@ -284,6 +284,45 @@ impl Launcher {
         self.prepare_to(spec, rom, choice, &file, true)
     }
 
+    /// The launch of `rom`: what `load_core` receives, or the MGL to
+    /// write for it; an error when the core is not installed. Nothing is
+    /// written.
+    pub fn plan(&self, spec: &MisterSpec, rom: &Path, choice: &GameChoice) -> Result<LaunchPlan> {
+        let storage = &self.cfg.storage;
+        let checked = self.cfg.check_installed;
+        let fat = checked.then_some(storage.fat.as_path());
+        let plan = plan_with(spec, rom, self.cfg.path_style, choice, fat)?;
+        if !checked {
+            return Ok(plan);
+        }
+        match &plan {
+            LaunchPlan::Direct(path) => {
+                let is_ext = |ext: &str| {
+                    path.extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case(ext))
+                };
+                // the core an `.mra` or `.mgl` names, looked up as Main
+                // will (a missing one fails at once, not after Main's "No
+                // rbf found!" behind the released screen)
+                let fat = &storage.fat;
+                if (is_ext("mra") && cores::resolve_mra_rbf(path, fat).is_none())
+                    || (is_ext("mgl") && cores::resolve_mgl_rbf(path, fat).is_none())
+                {
+                    return Err(MisterError::CoreNotFound(format!(
+                        "core of {}",
+                        path.display()
+                    )));
+                }
+            }
+            LaunchPlan::Mgl(mgl) => {
+                if storage.resolve_rbf(&mgl.rbf).is_none() {
+                    return Err(MisterError::CoreNotFound(mgl.rbf.clone()));
+                }
+            }
+        }
+        Ok(plan)
+    }
+
     /// Plans the launch; an MGL is written to `file` (in the MGL folder,
     /// whose older MGLs are removed, with `clean`).
     fn prepare_to(
@@ -294,35 +333,9 @@ impl Launcher {
         file: &Path,
         clean: bool,
     ) -> Result<PathBuf> {
-        let fat = self
-            .cfg
-            .check_installed
-            .then_some(self.cfg.storage.fat.as_path());
-        match plan_with(spec, rom, self.cfg.path_style, choice, fat)? {
-            LaunchPlan::Direct(path) => {
-                let is_ext = |ext: &str| {
-                    path.extension()
-                        .is_some_and(|e| e.eq_ignore_ascii_case(ext))
-                };
-                // the core an `.mra` or `.mgl` names, looked up as Main
-                // will (a missing one fails at once, not after Main's "No
-                // rbf found!" behind the released screen)
-                let fat = &self.cfg.storage.fat;
-                if self.cfg.check_installed
-                    && ((is_ext("mra") && cores::resolve_mra_rbf(&path, fat).is_none())
-                        || (is_ext("mgl") && cores::resolve_mgl_rbf(&path, fat).is_none()))
-                {
-                    return Err(MisterError::CoreNotFound(format!(
-                        "core of {}",
-                        path.display()
-                    )));
-                }
-                Ok(path)
-            }
+        match self.plan(spec, rom, choice)? {
+            LaunchPlan::Direct(path) => Ok(path),
             LaunchPlan::Mgl(mgl) => {
-                if self.cfg.check_installed && self.cfg.storage.resolve_rbf(&mgl.rbf).is_none() {
-                    return Err(MisterError::CoreNotFound(mgl.rbf.clone()));
-                }
                 // a light gun launch: the guns' maps and the core's gun
                 // options, when missing
                 if !choice.guns.is_empty()

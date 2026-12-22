@@ -1761,6 +1761,18 @@ impl SystemData {
     /// loaded (Batocera scans the working folder):
     /// [`LoadSystemError::NoPathOrExtension`].
     pub fn load_system_named(name: &str) -> Result<SystemDataRef, LoadSystemError> {
+        let systems = Self::declared_systems().ok_or(LoadSystemError::NotFound)?;
+        let system = systems
+            .iter()
+            .find(|s| s.name.eq_ignore_ascii_case(name))
+            .ok_or(LoadSystemError::NotFound)?;
+        Self::load_declared(system)
+    }
+
+    /// The systems the next start would load, as `es_systems.cfg` and its
+    /// overlays declare them, none being loaded; `None` when the file is
+    /// missing or cannot be read.
+    pub(crate) fn declared_systems() -> Option<Vec<SystemNode>> {
         let es_path = Self::get_config_path(false);
         // MiSTer: the systems catalogue installed from UPDATES, as the
         // systems were loaded
@@ -1777,12 +1789,10 @@ impl SystemData {
         // (no `exists` first: a missing file fails to load the same way)
         let mut doc = XmlDocument::new();
         if !doc.load_file(&path).ok() && (path == es_path || !doc.load_file(&es_path).ok()) {
-            return Err(LoadSystemError::NotFound);
+            return None;
         }
-        let Some(system_list) = doc.child("systemList") else {
-            return Err(LoadSystemError::NotFound);
-        };
-        let mut systems: Vec<SystemNode> = system_list
+        let mut systems: Vec<SystemNode> = doc
+            .child("systemList")?
             .children_named("system")
             .map(SystemNode::from_xml)
             .collect();
@@ -1791,11 +1801,11 @@ impl SystemData {
         assign_game_drive_roots(&mut systems, false);
         assign_archive_owners(&mut systems);
         assign_main_browsers(&mut systems);
+        Some(systems)
+    }
 
-        let system = systems
-            .iter()
-            .find(|s| s.name.eq_ignore_ascii_case(name))
-            .ok_or(LoadSystemError::NotFound)?;
+    /// [`Self::load_system_named`] for one of [`Self::declared_systems`].
+    pub(crate) fn load_declared(system: &SystemNode) -> Result<SystemDataRef, LoadSystemError> {
         if system.path.is_empty() || read_list(&system.extension).is_empty() {
             return Err(LoadSystemError::NoPathOrExtension(system.name.clone()));
         }
@@ -2940,6 +2950,25 @@ impl SystemNode {
     /// `<name>`.
     pub(crate) fn name(&self) -> &str {
         &self.name
+    }
+
+    /// `<fullname>`.
+    pub(crate) fn full_name(&self) -> &str {
+        &self.fullname
+    }
+
+    /// `<mister>`.
+    pub(crate) fn mister(&self) -> Option<&MisterSpec> {
+        self.mister.as_ref()
+    }
+
+    /// The folders its games are looked for in.
+    pub(crate) fn folders(&self) -> Vec<String> {
+        if self.roots.is_empty() {
+            vec![expand_start_path(&self.path)]
+        } else {
+            self.roots.clone()
+        }
     }
 
     fn from_xml(system: XmlNode<'_>) -> Self {

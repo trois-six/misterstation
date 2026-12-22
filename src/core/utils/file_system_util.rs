@@ -958,6 +958,20 @@ fn mkdir(path: &str) -> bool {
     std::fs::DirBuilder::new().mode(0o755).create(path).is_ok()
 }
 
+/// Whether [`forbid_writes`] was called.
+static WRITES_FORBIDDEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The rest of the process creates no folder and writes no file through
+/// this module: the command line diagnostics (`app::diagnostics`), which
+/// may run beside a MiSTerStation using the same files.
+pub fn forbid_writes() {
+    WRITES_FORBIDDEN.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn writes_forbidden() -> bool {
+    WRITES_FORBIDDEN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// `createDirectory`: creates the folder and, on failure, its parents.
 pub fn create_directory(path: &str) -> bool {
     let generic = get_generic_path(path);
@@ -965,6 +979,9 @@ pub fn create_directory(path: &str) -> bool {
     // don't create if it already exists
     if exists(&generic) {
         return true;
+    }
+    if writes_forbidden() {
+        return false;
     }
 
     // try to create directory
@@ -1208,6 +1225,9 @@ fn write_file_atomic_inner(
     private: bool,
     write: fn(&mut std::fs::File, &[u8]) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
+    if writes_forbidden() {
+        return Err(std::io::ErrorKind::ReadOnlyFilesystem.into());
+    }
     use std::os::unix::fs::PermissionsExt;
     use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -1287,6 +1307,9 @@ fn write_file_atomic_inner(
 /// copies the file that could not be parsed to `<path>.bak` and logs where
 /// it went. Called once per failed parse, before anything is saved.
 pub fn keep_unparseable_copy(path: &str) {
+    if writes_forbidden() {
+        return;
+    }
     let backup = format!("{path}.bak");
     match std::fs::copy(&*generic_path(path), &*generic_path(&backup)) {
         Ok(_) => {

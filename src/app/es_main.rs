@@ -155,6 +155,15 @@ pub fn help_text() -> String {
          --video fbdev|sdl|desktop      display and input platform (p)\n\
          --renderer software|gl|gl-legacy|vulkan\n\
          \x20                              renderer backend (p)\n\
+         \nDiagnostics (over SSH; no screen taken, nothing written):\n\
+         --version, -V                  print the version\n\
+         --check-install                check what MiSTerStation needs to run\n\
+         --list-systems                 the systems, their folders and cores\n\
+         --audit                        load every system: games, images, problems\n\
+         --report --system NAME         one system in detail\n\
+         --dry-run-launch --system NAME [--game FILE]\n\
+         \x20                              print what launching the game (the first\n\
+         \x20                              one without FILE) would load\n\
          \nGeneric switches:\n\
          --help, -h                     summon a sentient, angry tuba\n\n\
          --home PATH                    directory to use as home folder for\n\
@@ -194,7 +203,9 @@ pub fn parse_renderer(name: &str) -> Option<RendererKind> {
 /// false when the program must exit (help printed, or an invalid option
 /// value; ES then exits with status 0 in both cases).
 ///
-/// Unknown arguments are ignored, like in ES (there is no `--version`).
+/// Unknown arguments are ignored, like in ES. The diagnostics
+/// (`--version`, `--audit`...) never come here: see
+/// [`crate::app::diagnostics`].
 pub fn parse_args(
     argv: &[String],
     out: &mut dyn Write,
@@ -2291,6 +2302,9 @@ pub fn main() -> i32 {
         .collect();
     // MiSTerStation: the automatic check for updates' child process
     if let Some(code) = crate::app::update_check::process::child_main(&argv) {
+        return code;
+    }
+    if let Some(code) = crate::app::diagnostics::main(&argv) {
         return code;
     }
     // measurement harness only (scripts/profile-screens.sh)
