@@ -47,10 +47,10 @@ pub fn is_audio(path: &str) -> bool {
 }
 
 /// A packet decoder: one compressed format.
-pub(crate) trait PacketDecoder: Send {
-    /// Sample rate, in Hz.
+pub trait PacketDecoder {
+    /// Sample rate, in Hz (of the last packet: a radio may change it).
     fn rate(&self) -> u32;
-    /// Interleaved channels.
+    /// Interleaved channels (of the last packet).
     fn channels(&self) -> usize;
     /// Appends the next packet's interleaved samples to `out`; `false` at
     /// the end of the stream.
@@ -86,8 +86,11 @@ pub fn detect(head: &[u8], path: &str) -> Option<Format> {
     (ext == ".mp3").then_some(Format::Mp3)
 }
 
+/// A decoder the audio thread takes from the UI thread.
+pub type FileDecoder = dyn PacketDecoder + Send;
+
 /// Opens the decoder of `path`.
-fn open_decoder(path: &str) -> Result<Box<dyn PacketDecoder>, String> {
+fn open_decoder(path: &str) -> Result<Box<FileDecoder>, String> {
     let mut file = File::open(path).map_err(|e| format!("Couldn't open '{path}': {e}"))?;
     let mut head = [0u8; 12];
     let n = read_up_to(&mut file, &mut head).map_err(|e| e.to_string())?;
@@ -123,8 +126,11 @@ fn read_up_to(r: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
 }
 
 /// A song being played: packets decoded on demand into 44.1 kHz stereo.
-pub struct MusicStream {
-    decoder: Box<dyn PacketDecoder>,
+///
+/// `D` is the decoder: a file's by default; the network music's stay on
+/// the thread that made them (see `core::streaming`).
+pub struct MusicStream<D: PacketDecoder + ?Sized = FileDecoder> {
+    decoder: Box<D>,
     /// The last packet, as decoded.
     packet: Vec<i16>,
     /// The last packet in stereo (when the stream is not).
@@ -133,6 +139,8 @@ pub struct MusicStream {
     ready: Vec<i16>,
     ready_pos: usize,
     resampler: Option<LinearResampler>,
+    /// The rate `resampler` converts from.
+    rate: u32,
     ended: bool,
 }
 
@@ -142,8 +150,10 @@ impl MusicStream {
     pub fn open(path: &str) -> Result<Self, String> {
         Self::from_decoder(open_decoder(path)?)
     }
+}
 
-    pub(crate) fn from_decoder(decoder: Box<dyn PacketDecoder>) -> Result<Self, String> {
+impl<D: PacketDecoder + ?Sized> MusicStream<D> {
+    pub(crate) fn from_decoder(decoder: Box<D>) -> Result<Self, String> {
         let rate = decoder.rate();
         let channels = decoder.channels();
         if rate == 0 || channels == 0 {
@@ -155,9 +165,14 @@ impl MusicStream {
             stereo: Vec::new(),
             ready: Vec::new(),
             ready_pos: 0,
-            resampler: (rate != MUSIC_RATE).then(|| LinearResampler::new(rate, MUSIC_RATE, 4096)),
+            resampler: Self::resampler(rate),
+            rate,
             ended: false,
         })
+    }
+
+    fn resampler(rate: u32) -> Option<LinearResampler> {
+        (rate != MUSIC_RATE).then(|| LinearResampler::new(rate, MUSIC_RATE, 4096))
     }
 
     /// Fills `out` with interleaved stereo samples at [`MUSIC_RATE`];
@@ -192,7 +207,16 @@ impl MusicStream {
                     continue;
                 }
             }
-            let channels = self.decoder.channels();
+            // a radio's next song may have another format
+            let (rate, channels) = (self.decoder.rate(), self.decoder.channels());
+            if rate == 0 || channels == 0 {
+                self.ended = true;
+                continue;
+            }
+            if rate != self.rate {
+                self.resampler = Self::resampler(rate);
+                self.rate = rate;
+            }
             let stereo: &[i16] = if channels == 2 {
                 &self.packet
             } else {
@@ -409,6 +433,9 @@ impl PacketDecoder for WavDecoder {
 // MP3, Ogg Vorbis, FLAC (feature `music`) -------------------------------------
 
 #[cfg(feature = "music")]
+pub(crate) use codecs::FlacDecoder;
+
+#[cfg(feature = "music")]
 mod codecs {
     use std::fs::File;
     use std::io::BufReader;
@@ -497,17 +524,17 @@ mod codecs {
 
     /// FLAC through `claxon`: one block per packet, the block buffer
     /// reused.
-    pub(super) struct FlacDecoder {
-        reader: claxon::FlacReader<File>,
+    pub(crate) struct FlacDecoder<R: std::io::Read = File> {
+        reader: claxon::FlacReader<R>,
         rate: u32,
         channels: usize,
         bits: u32,
         buffer: Vec<i32>,
     }
 
-    impl FlacDecoder {
-        pub(super) fn open(file: File) -> Result<Self, String> {
-            let reader = claxon::FlacReader::new(file).map_err(|e| e.to_string())?;
+    impl<R: std::io::Read> FlacDecoder<R> {
+        pub(crate) fn open(input: R) -> Result<Self, String> {
+            let reader = claxon::FlacReader::new(input).map_err(|e| e.to_string())?;
             let info = reader.streaminfo();
             Ok(Self {
                 reader,
@@ -519,7 +546,7 @@ mod codecs {
         }
     }
 
-    impl PacketDecoder for FlacDecoder {
+    impl<R: std::io::Read> PacketDecoder for FlacDecoder<R> {
         fn rate(&self) -> u32 {
             self.rate
         }
@@ -588,13 +615,13 @@ pub(crate) mod tests {
     }
 
     fn stream(rate: u32, channels: usize, packets: Vec<Vec<i16>>) -> MusicStream {
-        MusicStream::from_decoder(Box::new(Packets {
+        let decoder: Box<FileDecoder> = Box::new(Packets {
             rate,
             channels,
             packets,
             fail_at_end: false,
-        }))
-        .unwrap()
+        });
+        MusicStream::from_decoder(decoder).unwrap()
     }
 
     #[test]
