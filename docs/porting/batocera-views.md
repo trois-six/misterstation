@@ -4,12 +4,13 @@ title: "Batocera system view, view controller and game list views (N5-N9, F7, C1
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, game carousel view, game name decorations, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller, the game list views and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:23:53Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T16:10:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: b-vc, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/ViewController.cpp, title: "Batocera ViewController.cpp" }
   - { id: b-sv, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
+  - { id: b-sv-master, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/master/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp and SystemViewControlWrapper.h (master, 2026-12-22)" }
   - { id: b-ui, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/UIModeController.cpp, title: "Batocera UIModeController.cpp" }
   - { id: b-settings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Settings.cpp, title: "Batocera Settings.cpp" }
   - { id: b-system, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/SystemData.cpp, title: "Batocera SystemData.cpp" }
@@ -45,6 +46,7 @@ keeps ES's rendering of the system view and of each transition style.
 |---|---|
 | `src/app/views/view_controller.rs` | transitions, start, lazy views, view choice, launch, reloads, F5, unconfigured pad, right stick |
 | `src/app/views/system_view.rs` | system view transitions, N5 navigation and side bar, F7 quick search, media preload |
+| `src/app/views/system_view/control.rs` | the systems in a grid or a text list instead of the carousel |
 | `src/app/views/ui_mode_controller.rs` | ES bug fixed in `is_ui_mode_full`, per-frame check without a copy |
 | `src/core/settings.rs` | `TransitionStyle` and `StartupSystem` defaults |
 | `src/core/components/carousel_component.rs` | V1: Batocera's `CarouselComponent`, generic over the item |
@@ -334,6 +336,51 @@ always get all of Batocera's decorations (`GameNameFormatter::batocera`).
 * The help bar keeps ES's prompts (the new buttons are not listed) so the
   system view renders as in ES.
 
+## The system view as a grid or a text list
+
+A `batocera` theme's `system` view may show the systems without the
+carousel[^b-sv-master]: in a text list when it has a `<textlist
+name="textlist">`, else in an image grid when it has an `<imagegrid
+name="imagegrid">` (canvas's default layout); no other layout exists in
+Batocera. RetroPie themes and themes with neither keep the carousel, at
+the cost of one test per call. The code is `system_view/control.rs`; the
+two components are the game lists' (text list and image grid, see the
+[rendering notes](batocera-theme-rendering.md), "Grid groups").
+
+* **Place**: the carousel's by default (z-index 40), then the element's
+  properties. The grid's tiles, and its group headers, are the `system`
+  view's `gridtile` and `gridgroup` elements. A tile shows the system's
+  `image` (the theme's `logo` path, or the user's picture of the
+  [`logos` folder](degauss-small-features.md)), and its name over the
+  default picture without one. `<itemTemplate>`s read `{grid:label}` and `{system:...}`.
+* **Grid**: the directions, held or not; L1 / R1 by the rows in view (the
+  columns of a horizontal grid), which stop at the ends while one tile
+  wraps. L2 / R2 and `QuickSystemSelect` do nothing.
+* **Text list**: a vertical carousel: up / down and L2 / R2 by one,
+  right / left (`QuickSystemSelect`) and R1 / L1 to the next or previous
+  manufacturer or hardware type, else by ten.
+* **Groups** (upstream 03b7455a): `groupBy` with a system property
+  (`manufacturer`, `hardwareType`, `releaseYear`...), `groupBands` and
+  `sortBy` change the order shown; the systems keep theirs (the extras,
+  the side bar's groups). With `groupBy` set, B opens no navigation bar
+  and its help prompt is left out (cc7327e3).
+* **Extras**: they cross-fade over 350 ms unless the view's
+  `extraTransition*` say otherwise; bindings, storyboards, videos, info
+  bar and `system-selected` are the carousel's.
+* **Help**: no CHOOSE prompt, as in Batocera (only its carousel has one).
+* **Mouse**: a click selects, a second one opens, a drag scrolls, the
+  wheel moves by a row, as in the game lists.
+* **Loading**: no logo is made; the grid's fixed pool of tiles (the rows
+  in view and two on each side) loads what it shows, under `MaxVRAM`, on
+  the loader thread with `AsyncImages`, else the tiles in view first.
+  After a game, the visible tiles' pictures come back first.
+
+Differences from Batocera: L1 / R1 on the text list and the `prev` /
+`next` actions do not repeat while held (as on the carousel here); the
+screensaver and a menu on top pause the control's videos too; the groups'
+own differences are in the rendering notes. Not measured on the
+DE10-Nano.
+
 ## Controller input (N7, N9, I5)
 
 * I5: a button or hat of a device without configuration (or any key of an
@@ -514,6 +561,7 @@ text), `game_binding.rs` (`fullName`, the `grid` namespace),
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^b-vc]: Batocera ViewController.cpp
 [^b-sv]: Batocera SystemView.cpp
+[^b-sv-master]: Batocera SystemView.cpp and SystemViewControlWrapper.h (master)
 [^b-options]: Batocera GuiGamelistOptions.cpp
 [^es-vc]: RetroPie ViewController.cpp
 [^es-sv]: RetroPie SystemView.cpp
