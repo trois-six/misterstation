@@ -9,6 +9,7 @@
 pub mod artwork_databases;
 pub mod bluetooth;
 pub mod controllers;
+pub mod core_updates;
 pub(crate) mod countries;
 pub mod date_time;
 pub mod display;

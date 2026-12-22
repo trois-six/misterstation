@@ -26,6 +26,8 @@
 //!   [`release`]: a MiSTerStation release installed from that folder.
 //! * [`auto_check`]: the automatic check for updates' MiSTer check
 //!   (`app::update_check`), [`run_check`] without a progress card.
+//! * [`core_news`]: CORE UPDATES, what changed in the cores the updates
+//!   install and the databases list.
 //! * [`systems_catalogue`]: a newer MiSTer systems catalogue from
 //!   MiSTerStation's releases or a file, without a MiSTerStation release.
 //!
@@ -43,6 +45,7 @@ pub mod catalog_source;
 pub mod check;
 pub mod clock;
 pub mod config;
+pub mod core_news;
 pub mod db;
 pub mod fetch;
 pub mod filter;
@@ -227,6 +230,8 @@ pub enum UpdateError {
     Busy(String),
     Clock(clock::ClockError),
     Run(importer::RunError),
+    /// CORE UPDATES: no database could be read.
+    CoreList(String),
     Io(io::Error),
     /// START LOCAL MEDIA UPDATE: the folder is gone or holds nothing to
     /// install.
@@ -240,6 +245,7 @@ impl std::fmt::Display for UpdateError {
             UpdateError::Busy(who) => write!(f, "{who} is already running"),
             UpdateError::Clock(e) => write!(f, "{e}"),
             UpdateError::Run(e) => write!(f, "{e}"),
+            UpdateError::CoreList(e) => f.write_str(e),
             UpdateError::Io(e) => write!(f, "{e}"),
             UpdateError::Local(e) => write!(f, "{e}"),
         }
@@ -355,8 +361,14 @@ fn store_paths(config: &Config) -> store::StorePaths {
     }
 }
 
-/// Waits for a usable clock when a database is fetched over HTTPS.
-fn wait_for_clock(setup: &Setup, config: &Config, cancel: &AtomicBool) -> Result<(), UpdateError> {
+/// Waits for a usable clock (`timeout` at most) when a database is
+/// fetched over HTTPS.
+fn wait_for_clock(
+    setup: &Setup,
+    config: &Config,
+    timeout: Duration,
+    cancel: &AtomicBool,
+) -> Result<(), UpdateError> {
     if !config
         .databases
         .iter()
@@ -365,19 +377,20 @@ fn wait_for_clock(setup: &Setup, config: &Config, cancel: &AtomicBool) -> Result
         return Ok(());
     }
     let sys = setup.roots.sys.clone();
-    clock::wait_until_usable(&|| clock::status(&sys).usable(), CLOCK_TIMEOUT, cancel)
+    clock::wait_until_usable(&|| clock::status(&sys).usable(), timeout, cancel)
         .map_err(UpdateError::Clock)
 }
 
-/// Checks for updates (read-only). Blocking: call it on a worker thread.
-pub fn run_check(
+/// Runs `f` with what reading the databases needs (`fetcher`, else the
+/// network): the checks, which hold no lock and install nothing.
+fn with_read_env<T>(
     setup: &Setup,
+    (config, drives, mounts): (&Config, Vec<String>, String),
     fetcher: Option<&dyn fetch::Fetcher>,
     progress: &dyn Progress,
     cancel: &AtomicBool,
-) -> Result<check::CheckReport, UpdateError> {
-    let (config, drives, mounts) = prepare(setup)?;
-    wait_for_clock(setup, &config, cancel)?;
+    f: impl FnOnce(&importer::Env) -> T,
+) -> Result<T, UpdateError> {
     let net;
     let fetcher = match fetcher {
         Some(f) => f,
@@ -389,8 +402,8 @@ pub fn run_check(
     };
     let roots = setup.roots.clone();
     let map = move |p: &str| map_path(&roots, p);
-    let env = importer::Env {
-        config: &config,
+    Ok(f(&importer::Env {
+        config,
         fetcher,
         space: &space::Statvfs,
         drives,
@@ -400,8 +413,57 @@ pub fn run_check(
         cancel,
         progress,
         skip_free_space_checks: setup.skip_free_space_checks,
-    };
-    Ok(check::check(&env, &store_paths(&config), &setup.roots.root))
+    }))
+}
+
+/// Checks for updates (read-only). Blocking: call it on a worker thread.
+pub fn run_check(
+    setup: &Setup,
+    fetcher: Option<&dyn fetch::Fetcher>,
+    progress: &dyn Progress,
+    cancel: &AtomicBool,
+) -> Result<check::CheckReport, UpdateError> {
+    let (config, drives, mounts) = prepare(setup)?;
+    wait_for_clock(setup, &config, CLOCK_TIMEOUT, cancel)?;
+    let read = (&config, drives, mounts);
+    with_read_env(setup, read, fetcher, progress, cancel, |env| {
+        check::check(env, &store_paths(&config), &setup.roots.root)
+    })
+}
+
+/// Reads the databases for CORE UPDATES ([`core_news::refresh`]).
+/// Blocking: call it on a worker thread. `online`: whether MiSTer has a
+/// network address; the databases on the network fail at once without one.
+pub fn run_core_list(
+    setup: &Setup,
+    fetcher: Option<&dyn fetch::Fetcher>,
+    online: bool,
+    progress: &dyn Progress,
+    cancel: &AtomicBool,
+) -> Result<core_news::Refreshed, UpdateError> {
+    let (config, drives, mounts) = prepare(setup)?;
+    if online {
+        wait_for_clock(setup, &config, catalog_source::CLOCK_WAIT, cancel)?;
+    }
+    let read = (&config, drives, mounts);
+    with_read_env(setup, read, fetcher, progress, cancel, |env| {
+        core_news::refresh(env, &setup.roots, catalog_source::now(), online)
+    })?
+    .map_err(UpdateError::CoreList)
+}
+
+/// What CORE UPDATES shows ([`core_news::load`]): `fresh`, the result of
+/// [`run_core_list`], instead of the saved list. No network. Blocking.
+#[must_use]
+pub fn core_news(setup: &Setup, fresh: Option<core_news::Refreshed>) -> core_news::CoreNews {
+    let config = prepare(setup)
+        .map(|(config, _, _)| config)
+        .unwrap_or_else(|e| {
+            log::warn!("MiSTer: core list: {e}");
+            let base = setup.roots.media_fat.to_string_lossy();
+            Config::defaults(&base, setup.ini.clone())
+        });
+    core_news::load(&setup.roots, &config, &store_paths(&config), fresh)
 }
 
 /// What an update did, and what should follow.
@@ -455,7 +517,7 @@ pub fn run_update(
         mirror = local::MirrorFetcher::new(folder);
         fetcher.unwrap_or(&mirror)
     } else {
-        wait_for_clock(setup, &config, cancel)?;
+        wait_for_clock(setup, &config, CLOCK_TIMEOUT, cancel)?;
         match fetcher {
             Some(f) => f,
             None => {
@@ -494,6 +556,18 @@ pub fn run_update(
     } else {
         importer::run(&env, &store_paths(&config)).map_err(UpdateError::Run)?
     };
+    let now = catalog_source::now();
+    let cores: Vec<core_news::InstalledCore> = report
+        .installed_cores
+        .iter()
+        .map(|(db, path, previous)| core_news::InstalledCore {
+            at: now,
+            db: db.clone(),
+            path: path.clone(),
+            previous: previous.clone(),
+        })
+        .collect();
+    core_news::record_installed(&setup.roots, &cores);
     if report.needs_reboot {
         set_reboot_pending(&setup.tmp);
     }
@@ -646,6 +720,8 @@ impl Progress for CardProgress {
 pub enum Job {
     Check,
     Update,
+    /// CORE UPDATES' REFRESH ([`run_core_list`]).
+    CoreList,
 }
 
 /// A finished task's result.
@@ -653,6 +729,7 @@ pub enum Job {
 pub enum TaskResult {
     Check(Result<check::CheckReport, UpdateError>),
     Update(Result<Box<UpdateOutcome>, UpdateError>),
+    CoreList(Result<core_news::Refreshed, UpdateError>),
 }
 
 /// What runs on the UI thread when a task ends.
@@ -717,6 +794,11 @@ impl UpdateTask {
                     Job::Update => TaskResult::Update(
                         run_update(&setup, f, progress.as_ref(), &c).map(Box::new),
                     ),
+                    Job::CoreList => {
+                        let online = crate::core::components::system_status::ip_address_connected();
+                        let p = progress.as_ref();
+                        TaskResult::CoreList(run_core_list(&setup, f, online, p, &c))
+                    }
                 };
                 progress.item("", -1);
                 drop(progress);

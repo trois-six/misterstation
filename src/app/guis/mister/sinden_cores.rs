@@ -143,6 +143,13 @@ mod tests {
     }
 
     impl UpdatesBackend for FakeIni {
+        fn core_news(
+            &self,
+            _: Option<crate::app::mister::system::update::core_news::Refreshed>,
+        ) -> crate::app::mister::system::update::core_news::CoreNews {
+            unreachable!("not asked")
+        }
+        fn core_news_seen(&self, _: crate::app::mister::system::update::core_news::CoreList) {}
         fn overview(&self) -> Overview {
             unreachable!()
         }

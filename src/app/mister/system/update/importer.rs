@@ -36,6 +36,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::config::{AllowDelete, Config, DbSection, FileChecking};
+use super::core_news;
 use super::db::{self, Db};
 use super::fetch::{self, FetchError, Fetcher};
 use super::filter::{self, Filter, TermUsage};
@@ -99,6 +100,9 @@ pub struct Report {
     /// Files downloaded or extracted and validated, or found valid.
     pub installed_files: Vec<String>,
     pub removed_files: Vec<String>,
+    /// The cores among the files downloaded or extracted: database, path,
+    /// and the file each replaced ([`super::core_news`]).
+    pub installed_cores: Vec<(String, String, Option<String>)>,
     pub failed_files: Vec<String>,
     pub failed_dbs: Vec<String>,
     pub skipped_dbs: Vec<String>,
@@ -320,6 +324,8 @@ struct Outcome {
     processed_folders: HashMap<String, Vec<String>>,
     installed: Vec<(String, PathPkg)>,
     downloaded: Vec<String>,
+    /// The cores downloaded over an older file of the same name.
+    replaced_cores: HashSet<String>,
     installed_folders: Vec<(String, PathPkg)>,
     installed_folders_set: HashSet<String>,
     removed_folders: Vec<(String, PathPkg)>,
@@ -857,6 +863,9 @@ impl<'e, 'a> Run<'e, 'a> {
         match result {
             Ok(()) => {
                 self.out.downloaded.push(pkg.rel_path.clone());
+                if exists && core_news::is_core(&pkg.rel_path) {
+                    self.out.replaced_cores.insert(pkg.rel_path.clone());
+                }
                 self.out.installed.push((db_id.to_owned(), pkg));
             }
             Err(e) => {
@@ -2059,6 +2068,23 @@ fn apply(
         report.installed_files.push(pkg.rel_path.clone());
         if out.downloaded.contains(&pkg.rel_path) && !updated.contains(db_id) {
             updated.push(db_id.clone());
+        }
+        let path = &pkg.rel_path;
+        if core_news::is_core(path) && out.downloaded.contains(path) {
+            let previous = if out.replaced_cores.contains(path) {
+                Some(path.clone())
+            } else {
+                // a dated build replaces the one the database dropped
+                let key = core_news::core_key(path);
+                removed_pkgs
+                    .iter()
+                    .map(|(p, _)| &p.rel_path)
+                    .find(|p| core_news::is_core(p) && core_news::core_key(p) == key)
+                    .cloned()
+            };
+            report
+                .installed_cores
+                .push((db_id.clone(), path.clone(), previous));
         }
     }
     report.updated_dbs = updated;

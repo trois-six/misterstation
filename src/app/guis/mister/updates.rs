@@ -20,6 +20,8 @@
 //! * OPTIONAL DATABASES (`optional_databases.rs`): Batocera's content
 //!   downloader, the well-known optional databases added to or removed
 //!   from `downloader.ini`; START UPDATE installs them.
+//! * CORE UPDATES (`core_updates.rs`): what changed in the cores the
+//!   updates installed and the databases list.
 //! * SYSTEMS CATALOGUE (`systems_catalogue.rs`): the MiSTer systems
 //!   catalogue in use, a newer one from MiSTerStation's releases or a
 //!   file, the rollbacks.
@@ -47,6 +49,7 @@ use crate::app::mister::system::update::catalog_source::{
     self, CatalogError, CatalogUpdated, FoundFile,
 };
 use crate::app::mister::system::update::check::{self, CheckReport, DbState};
+use crate::app::mister::system::update::core_news;
 use crate::app::mister::system::update::ini_edit::{self, Removed};
 use crate::app::mister::system::update::local::LocalSource;
 use crate::app::mister::system::update::mister_ini;
@@ -80,6 +83,7 @@ pub struct Overview {
 pub enum Outcome {
     Check(Result<CheckReport, String>),
     Update(Result<Box<UpdateOutcome>, String>),
+    CoreList(Result<core_news::Refreshed, String>),
 }
 
 impl Outcome {
@@ -91,6 +95,9 @@ impl Outcome {
                 Ok(o) => Ok(o.clone()),
                 Err(e) => Err(e.to_string()),
             }),
+            TaskResult::CoreList(r) => {
+                Self::CoreList(r.as_ref().cloned().map_err(ToString::to_string))
+            }
         }
     }
 }
@@ -217,6 +224,12 @@ pub trait UpdatesBackend: Send + Sync {
     ///
     /// Why the update could not start (its thread), as shown.
     fn start_local(&self, folder: PathBuf, done: JobDone) -> Result<(), String>;
+    /// What CORE UPDATES shows, `fresh` being its REFRESH's result
+    /// (background, no network).
+    fn core_news(&self, fresh: Option<core_news::Refreshed>) -> core_news::CoreNews;
+    /// The user saw `list`: CORE UPDATES compares the next one with it
+    /// (written in the background).
+    fn core_news_seen(&self, list: core_news::CoreList);
 }
 
 /// The real system.
@@ -297,6 +310,20 @@ impl UpdatesBackend for SystemUpdates {
             Setup::system().with_sinden_driver().with_local(folder),
             done,
         )
+    }
+
+    fn core_news(&self, fresh: Option<core_news::Refreshed>) -> core_news::CoreNews {
+        update::core_news(&Setup::system(), fresh)
+    }
+
+    fn core_news_seen(&self, list: core_news::CoreList) {
+        let write = move || core_news::mark_seen(&Setup::system().roots, &list);
+        if let Err(e) = std::thread::Builder::new()
+            .name("misterstation-seen".into())
+            .spawn(write)
+        {
+            log::warn!("MiSTer: core list: {e}");
+        }
     }
 
     fn cancel(&self) {
@@ -517,6 +544,8 @@ pub enum Running {
     Check,
     Update,
     Linux,
+    /// CORE UPDATES' REFRESH.
+    CoreList,
 }
 
 struct State {
@@ -657,6 +686,7 @@ fn build(
                 Running::Check => tr("CHECKING FOR UPDATES..."),
                 Running::Update => tr("UPDATING..."),
                 Running::Linux => tr("UPDATING LINUX..."),
+                Running::CoreList => tr("READING THE DATABASES..."),
             };
             system_screen::add_info(s, what, "", "");
             let backend = backend.clone();
@@ -698,6 +728,7 @@ fn build(
     } else {
         linux_rows(s, backend, &overview.linux_version, "", running.is_none());
     }
+    super::core_updates::add_row(s, backend);
     super::systems_catalogue::add_row(s, overview.catalogue.as_ref());
     add_auto_check_switch(s);
 
@@ -795,25 +826,40 @@ fn linux_rows(
 
 /// Starts a check or an update.
 fn start(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Overview>, job: Job) {
+    if start_job(backend, job) {
+        if job == Job::Update {
+            system_screen::toast(tr("UPDATE STARTED"));
+        }
+        screen.refresh();
+    }
+}
+
+/// CORE UPDATES' REFRESH: `started` once it runs.
+pub(super) fn start_core_list(backend: &Arc<dyn UpdatesBackend>, started: impl FnOnce()) {
+    if start_job(backend, Job::CoreList) {
+        started();
+    }
+}
+
+/// Starts `job` unless one runs; whether it was started (the user is told
+/// why it could not).
+fn start_job(backend: &Arc<dyn UpdatesBackend>, job: Job) -> bool {
     if running().is_some() {
-        return;
+        return false;
     }
     let done: JobDone = Box::new(finished);
-    match backend.start(job, done) {
-        Ok(()) => {
-            with_state(|s| {
-                s.running = Some(match job {
-                    Job::Check => Running::Check,
-                    Job::Update => Running::Update,
-                })
-            });
-            if job == Job::Update {
-                system_screen::toast(tr("UPDATE STARTED"));
-            }
-            screen.refresh();
-        }
-        Err(e) => system_screen::message_fmt(tr("COULD NOT START:\n{}"), &e),
+    if let Err(e) = backend.start(job, done) {
+        system_screen::message_fmt(tr("COULD NOT START:\n{}"), &e);
+        return false;
     }
+    with_state(|s| {
+        s.running = Some(match job {
+            Job::Check => Running::Check,
+            Job::Update => Running::Update,
+            Job::CoreList => Running::CoreList,
+        });
+    });
+    true
 }
 
 /// The automatic check for updates' switch (Batocera's CHECK FOR UPDATES,
@@ -872,6 +918,7 @@ fn finished(outcome: Outcome) {
             system_screen::message_fmt(tr("THE UPDATE FAILED:\n{}"), &to_upper(&e));
         }
         Outcome::Update(Ok(outcome)) => update_done(&backend, &outcome),
+        Outcome::CoreList(result) => super::core_updates::refreshed(result),
     }
 }
 
@@ -1408,6 +1455,10 @@ mod tests {
     }
 
     impl UpdatesBackend for FakeUpdates {
+        fn core_news(&self, _: Option<core_news::Refreshed>) -> core_news::CoreNews {
+            core_news::CoreNews::default()
+        }
+        fn core_news_seen(&self, _: core_news::CoreList) {}
         fn overview(&self) -> Overview {
             Overview {
                 linux_version: "260912".into(),
@@ -1625,6 +1676,7 @@ mod tests {
                 "CHECK FOR UPDATES",
                 "START UPDATE",
                 "START LOCAL MEDIA UPDATE",
+                "CORE UPDATES",
                 "SYSTEMS CATALOGUE",
                 "CHECK FOR UPDATES AUTOMATICALLY",
                 "OPTIONAL DATABASES",
