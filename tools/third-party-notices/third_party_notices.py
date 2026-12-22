@@ -55,6 +55,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 TEXT_SOURCES = {
     # chd-rs's BSD-3-Clause text, taken from its repository
     "chd": ["repo:LICENSES/chd-rs.txt"],
+    # its MIT text, which only its source holds
+    "qrcodegen": ["repo:LICENSES/qrcodegen.txt"],
     # crates of the zrip repository, whose LICENSE (MIT) is in zrip's crate
     "zrip-core": ["crate:zrip"],
     "zrip-decode": ["crate:zrip"],
