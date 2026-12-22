@@ -41,7 +41,10 @@
 //!   back afterwards, at Batocera's speed (one volume unit per 8 ms),
 //!   computed per device chunk on the audio thread: no frame is needed;
 //! * [`deinit`] (game launch, screensaver with `StopMusicOnScreenSaver`)
-//!   stops the music and forbids it until [`resume_music`] (or [`init`]).
+//!   stops the music and forbids it until [`resume_music`] (or [`init`]);
+//! * with a network MUSIC SOURCE ([`super::streaming`]), the music is its
+//!   stream: decoded by its own thread, mixed here like a song (volume,
+//!   fade-in, videos), from a buffer the audio thread never waits for.
 //!
 //! # Mixed sources (not in ES)
 //!
@@ -79,6 +82,8 @@ use super::paths;
 use super::power_saver;
 use super::settings;
 use super::sound::Sound;
+use super::streaming::ring::Ring;
+use super::streaming::{self, Started};
 use super::test_lock;
 use super::theme_data::ThemeData;
 use super::utils::file_system_util as fs;
@@ -132,7 +137,7 @@ pub const SONG_TITLE_ICON: &str = "\u{F028}";
 struct Playback {
     /// Tells the posted end of a song from a later song's.
     id: u64,
-    stream: MusicStream,
+    stream: SongSource,
     /// SDL_mixer's fade-in: `fade_step` of `fade_steps` device chunks.
     fade_step: i32,
     fade_steps: i32,
@@ -142,6 +147,15 @@ struct Playback {
     ui: UiThread,
     /// Decoded samples of one chunk.
     scratch: Vec<i16>,
+}
+
+/// Where the samples of the music come from.
+enum SongSource {
+    /// A local song, decoded by the audio thread.
+    File(MusicStream),
+    /// A network source, decoded by its own thread
+    /// ([`super::streaming`]).
+    Net(Arc<Ring>),
 }
 
 /// What the device callback reads.
@@ -156,6 +170,9 @@ struct MusicMixer {
     /// The song taken out was stopped meanwhile: it is dropped when it
     /// comes back.
     cancelled: bool,
+    /// The user paused the music: it is not mixed, and the device pauses
+    /// (and closes) as after a sound.
+    paused: bool,
 }
 
 impl MusicMixer {
@@ -170,12 +187,16 @@ static MUSIC: Mutex<MusicMixer> = Mutex::new(MusicMixer {
     volume: MIX_MAXVOLUME as f32,
     decoding: false,
     cancelled: false,
+    paused: false,
 });
 /// `getMaxMusicVolume()`, for the audio thread.
 static MAX_MUSIC_VOLUME: AtomicI32 = AtomicI32::new(MIX_MAXVOLUME);
 /// `mVideoPlaying`.
 static VIDEO_PLAYING: AtomicBool = AtomicBool::new(false);
 static NEXT_PLAYBACK_ID: AtomicU64 = AtomicU64::new(1);
+/// `mKeepStreaming`: the next [`deinit`] leaves Batocera's music daemon
+/// playing.
+static KEEP_STREAMING: Mutex<bool> = Mutex::new(false);
 
 /// Batocera's `AudioManager` members only the UI thread uses.
 struct MusicState {
@@ -270,6 +291,9 @@ fn update_music_volume(volume: &mut f32, delta_time: f32) {
 fn mix_music(stream: &mut [u8]) -> bool {
     let (mut pb, music_volume) = {
         let mut m = lock(&MUSIC);
+        if m.paused {
+            return false;
+        }
         let MusicMixer {
             playback, volume, ..
         } = &mut *m;
@@ -301,11 +325,22 @@ fn mix_music(stream: &mut [u8]) -> bool {
     if pb.scratch.len() < samples {
         pb.scratch.resize(samples, 0);
     }
-    let n = pb.stream.fill(&mut pb.scratch[..samples]);
+    let n = match &mut pb.stream {
+        SongSource::File(song) => {
+            let n = song.fill(&mut pb.scratch[..samples]);
+            pb.finished = n < samples || song.is_ended();
+            n
+        }
+        // (its end is its thread's to tell; silence meanwhile)
+        SongSource::Net(ring) => {
+            let filled = ring.fill(&mut pb.scratch[..samples]);
+            if filled.mark {
+                pb.ui.post(streaming::on_mark);
+            }
+            filled.samples
+        }
+    };
     audio::mix_samples_s16(&mut stream[..n * 2], &pb.scratch[..n], music_volume);
-    if n < samples || pb.stream.is_ended() {
-        pb.finished = true;
-    }
     // a song stopped meanwhile is dropped outside the lock
     drop(return_after_decoding(pb));
     true
@@ -479,7 +514,9 @@ pub fn deinit() {
         s.initialized = false;
         s.playlist = None;
     });
-    stop_music(true);
+    let keep_streaming = std::mem::take(&mut *lock(&KEEP_STREAMING));
+    streaming::suspend(keep_streaming);
+    stop_local_music();
     close_device();
 }
 
@@ -651,6 +688,7 @@ pub fn get_max_music_volume() -> i32 {
 pub fn set_music_volume(linear_volume: i32) {
     settings::set_int("MusicVolume", linear_volume);
     MAX_MUSIC_VOLUME.store(get_max_music_volume(), Ordering::Relaxed);
+    streaming::apply_volume();
 }
 
 /// `setVideoPlaying`: a video with sound starts (`true`) or stops
@@ -670,7 +708,14 @@ pub fn set_video_playing(state: bool) {
         return;
     }
 
-    VIDEO_PLAYING.store(state, Ordering::Relaxed);
+    if VIDEO_PLAYING.swap(state, Ordering::Relaxed) != state {
+        streaming::apply_volume();
+    }
+}
+
+/// `mVideoPlaying`: the music is lowered.
+pub(super) fn video_playing() -> bool {
+    VIDEO_PLAYING.load(Ordering::Relaxed)
 }
 
 /// `isSongPlaying`: a song is loaded.
@@ -787,6 +832,15 @@ pub fn play_random_music(continue_if_playing: bool) {
         return;
     }
 
+    // Batocera's network sources
+    if is_initialized() && streaming::start(continue_if_playing) == Started::Stream {
+        with_state(|s| s.playing_system_theme_song.clear());
+        if !is_streaming() {
+            stop_local_music();
+        }
+        return;
+    }
+
     if settings::get_bool("audio.useFavoriteMusic") {
         let favorites_file = favorite_music::get_favorite_music_file_path();
         let favorites = favorite_music::load_favorite_songs(&favorites_file);
@@ -877,7 +931,7 @@ fn play_music(path: &str) {
     }
 
     // free the previous music
-    stop_music(false);
+    stop_local_music();
 
     if !background_music() {
         return;
@@ -892,8 +946,22 @@ fn play_music(path: &str) {
         }
     };
 
+    if start_playback(SongSource::File(stream)) {
+        with_state(|s| s.current_music_path = path.to_owned());
+    }
+}
+
+/// Plays a network source (called by [`super::streaming`] once it has
+/// sound), replacing the local song. False without a sound output.
+pub(super) fn play_stream(ring: Arc<Ring>) -> bool {
+    stop_local_music();
+    is_initialized() && background_music() && start_playback(SongSource::Net(ring))
+}
+
+/// Mixes `stream` into the device from now on, with a 1 s fade-in.
+fn start_playback(stream: SongSource) -> bool {
     if !open_music_device() {
-        return;
+        return false;
     }
 
     let max_volume = get_max_music_volume();
@@ -919,13 +987,14 @@ fn play_music(path: &str) {
             m.volume = max_volume as f32;
         }
         m.playback = Some(playback);
+        m.paused = false;
     }
 
-    with_state(|s| s.current_music_path = path.to_owned());
     // Mix_HookMusicFinished(AudioManager::musicEnd_callback): see mix_music
     if let Some(device) = lock(&DEVICE).as_mut() {
         device.pause(false);
     }
+    true
 }
 
 /// `musicEnd_callback`, on the UI thread: the system's theme song again,
@@ -954,9 +1023,18 @@ fn music_end(id: u64) {
 /// Batocera quirk: its fade-out (`Mix_FadeOutMusic(500)` succeeds at once)
 /// is followed by `Mix_HaltMusic` right away, so the music always stops
 /// at once; `fade_out` changes nothing.
+///
+/// A network source stops too.
 pub fn stop_music(_fade_out: bool) {
+    streaming::stop();
+    stop_local_music();
+}
+
+/// Frees the song loaded (or stops mixing the network source).
+pub(super) fn stop_local_music() {
     let playback = {
         let mut m = lock(&MUSIC);
+        m.paused = false;
         if !m.loaded() {
             return;
         }
@@ -970,9 +1048,114 @@ pub fn stop_music(_fade_out: bool) {
     with_state(|s| s.current_music_path.clear());
 }
 
+/// Whether the music mixed is a network source's.
+fn is_streaming() -> bool {
+    lock(&MUSIC)
+        .playback
+        .as_ref()
+        .is_some_and(|p| matches!(p.stream, SongSource::Net(_)))
+}
+
+/// A network source gave up: the local music plays.
+pub(super) fn stream_ended() {
+    stop_local_music();
+    play_random_music(true);
+}
+
+/// Pauses the mixing, or goes on (the device was maybe closed meanwhile).
+pub(super) fn pause_mixing(paused: bool) {
+    {
+        let mut m = lock(&MUSIC);
+        if m.paused == paused {
+            return;
+        }
+        m.paused = paused;
+        if paused || !m.loaded() {
+            return;
+        }
+    }
+    if open_music_device()
+        && let Some(device) = lock(&DEVICE).as_mut()
+    {
+        device.pause(false);
+    }
+}
+
+/// `togglePause`: pauses the music, or plays it again.
+pub fn toggle_pause() {
+    if streaming::is_active() {
+        streaming::toggle_pause();
+        return;
+    }
+    if !is_initialized() {
+        return;
+    }
+    if is_song_playing() {
+        let paused = lock(&MUSIC).paused;
+        pause_mixing(!paused);
+    } else {
+        streaming::retry();
+        play_random_music(true);
+    }
+}
+
+/// `nextSong`.
+pub fn next_song() {
+    if streaming::is_active() {
+        streaming::next();
+    } else {
+        play_random_music(false);
+    }
+}
+
+/// `previousSong`: the song played before (the last songs are known when
+/// there are enough of them, see [`LAST_PLAYED_SIZE`]).
+pub fn previous_song() {
+    if streaming::is_active() {
+        streaming::previous();
+        return;
+    }
+    if !is_initialized() {
+        return;
+    }
+    // mLastPlayed starts with the current song
+    let path = with_state(|s| {
+        let path = s.last_played.get(1).cloned()?;
+        s.last_played.pop_front();
+        s.playing_system_theme_song.clear();
+        Some(path)
+    });
+    if let Some(path) = path {
+        play_music(&path);
+        play_song(&path);
+    }
+}
+
+/// `getMusicInfo`: what plays, from a network source or the local files.
+pub(crate) fn music_info() -> streaming::Info {
+    if let Some(info) = streaming::info() {
+        return info;
+    }
+    if !is_song_playing() {
+        return streaming::Info::default();
+    }
+    let paused = lock(&MUSIC).paused;
+    streaming::Info {
+        title: get_song_name(),
+        paused,
+        playing: !paused,
+        ..streaming::Info::default()
+    }
+}
+
+/// `prepareGameLaunch`: before the [`deinit`] of a game launch.
+pub fn prepare_game_launch() {
+    *lock(&KEEP_STREAMING) = streaming::prepare_game_launch();
+}
+
 /// `setSongName`: a new name is shown as a toast (`Window::
 /// processSongTitleNotifications`) with `audio.display_titles`.
-fn set_song_name(song: &str) {
+pub(super) fn set_song_name(song: &str) {
     let changed = with_state(|s| {
         if s.current_song == song {
             return false;
@@ -1037,6 +1220,15 @@ pub fn change_playlist(theme: &ThemeData, system_theme_folder: &str, force: bool
 
     if !background_music() {
         return;
+    }
+
+    // Batocera: a stream plays the same for every system, and goes on
+    // after a game
+    if streaming::is_active() || streaming::selected().is_some() {
+        play_random_music(true);
+        if streaming::is_active() {
+            return;
+        }
     }
 
     let elem = theme.get_element("system", "directory", "sound");
