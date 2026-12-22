@@ -27,7 +27,7 @@ use crate::core::theme_data::{BindingSource, BoundValue};
 use crate::core::utils::string_util;
 
 /// The animation slot of a band's scroll.
-const BAND_ANIMATION_SLOT: usize = 3;
+pub(super) const BAND_ANIMATION_SLOT: usize = 3;
 
 /// `struct ImageGridGroup`: consecutive entries with the same value.
 struct Group {
@@ -135,8 +135,8 @@ struct Window {
 enum Axis {
     /// Along a band, up to its ends.
     Band,
-    /// To another row or band.
-    Rows,
+    /// To the row or band this many rows away (`mBandStep`).
+    Rows(i32),
 }
 
 /// The kind of a mouse drag over bands (`mDragAxis`).
@@ -361,7 +361,7 @@ impl Arrangement {
     /// `from`.
     fn step(&mut self, from: i32, step: i32, visible_cols: i32) -> Option<i32> {
         match self.axis? {
-            Axis::Rows => Some(self.move_rows(from, step, visible_cols)),
+            Axis::Rows(rows) => Some(self.move_rows(from, step * rows, visible_cols)),
             Axis::Band => {
                 let &(_, row) = self.layout.cells.get(math::to_index(from))?;
                 let g = &self.layout.groups[row];
@@ -886,7 +886,8 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         );
     }
 
-    /// A direction pressed (`input`): `rows` rows or `cols` columns.
+    /// A direction or a page pressed (`input`): `rows` rows or `cols`
+    /// columns.
     ///
     /// Batocera bug fixed: without bands, a held up or down repeated the
     /// index difference of its first step, which drifts to other columns
@@ -899,16 +900,25 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             return;
         };
         a.axis = match (rows != 0, a.bands) {
-            (true, _) => Some(Axis::Rows),
+            (true, _) => Some(Axis::Rows(rows.abs())),
             (false, true) => Some(Axis::Band),
             (false, false) => None,
         };
         // IList would wrap from the first entry to the last one
         // (Batocera's bands do, against its "bounded to the band")
-        let step = rows + cols;
+        let step = rows.signum() + cols;
         if a.step(cursor, step, visible_cols) != Some(cursor) {
             self.list_input(step);
         }
+    }
+
+    /// The cursor's entry in the order they were added in
+    /// (`getCursorIndex`), as [`Self::objects_in_source_order`].
+    #[must_use]
+    pub fn source_cursor(&self) -> i32 {
+        let cursor = self.list.cursor;
+        let entry = self.list.entries.get(math::to_index(cursor));
+        entry.map_or(cursor, |e| i32::try_from(e.data.source_index).unwrap_or(0))
     }
 
     /// The direction is released.
