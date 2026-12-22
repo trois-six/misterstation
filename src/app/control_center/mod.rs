@@ -13,6 +13,8 @@ mod card;
 mod catalog;
 mod history;
 mod model;
+#[cfg(feature = "sdl")]
+mod process;
 mod shell;
 mod spectrum;
 mod text_viewer;
@@ -27,6 +29,37 @@ use crate::core::gui_component::{self, ComponentId};
 use crate::core::installation;
 use crate::core::renderer;
 use crate::core::window;
+
+/// Starts the second program hidden.
+pub const HIDDEN_OPTION: &str = "--controlcenter-hidden";
+
+/// The second program's options on the command line.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Options {
+    /// `--controlcenter`: this program is the second one.
+    pub enabled: bool,
+    pub hidden: bool,
+    /// `--controlcenter-xml`: the file describing the card.
+    pub xml: String,
+    /// `--controlcenter-screen`: `primary`, `secondary`, an index or an
+    /// output.
+    pub screen: String,
+}
+
+/// Runs the second program; its exit code.
+#[must_use]
+pub fn run(argv: &[String], options: &Options) -> i32 {
+    #[cfg(feature = "sdl")]
+    {
+        process::run(argv, options)
+    }
+    #[cfg(not(feature = "sdl"))]
+    {
+        let _ = (argv, options);
+        log::error!("ControlCenter: this build has no SDL window");
+        1
+    }
+}
 
 /// The user's own card, then the system's.
 const XML_PATHS: [&str; 2] = [

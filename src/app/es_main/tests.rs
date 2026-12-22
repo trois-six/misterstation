@@ -396,6 +396,43 @@ fn batocera_options() {
     }
 }
 
+/// Batocera's control center over a game; its options do not exist on
+/// MiSTer.
+#[test]
+fn control_center_options() {
+    let _g = SettingsGuard::new();
+    let (ok, out, err, cmd) = parse(&[
+        "--controlcenter",
+        "--controlcenter-hidden",
+        "--controlcenter-xml",
+        "/x/controlcenter.xml",
+        "--controlcenter-screen",
+        "HDMI-A-1",
+        "--no-exit",
+    ]);
+    assert!(ok && out.is_empty() && err.is_empty());
+    assert!(!settings::get_bool("ShowExit"));
+    #[cfg(not(feature = "mister-system"))]
+    {
+        let options = crate::app::control_center::Options {
+            enabled: true,
+            hidden: true,
+            xml: "/x/controlcenter.xml".to_owned(),
+            screen: "HDMI-A-1".to_owned(),
+        };
+        assert_eq!(cmd.control_center, options);
+        // an option without its value is ignored
+        let (ok, _, _, cmd) = parse(&["--controlcenter-xml"]);
+        assert!(ok && cmd.control_center == crate::app::control_center::Options::default());
+        assert!(help_text().contains("--controlcenter-screen NAME"));
+    }
+    #[cfg(feature = "mister-system")]
+    {
+        let _ = cmd;
+        assert!(!help_text().contains("--controlcenter"));
+    }
+}
+
 /// A scripted boot video: ticks advance by 10 ms per call of `ticks`.
 #[derive(Default)]
 struct FakeBootVideo {
