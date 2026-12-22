@@ -223,10 +223,17 @@ pub fn sync(present: &[PathBuf]) -> bool {
             }
             return (stop, false, false);
         }
+        // given up: its thread is ending, and may not have ended yet (a new
+        // gun plugged right then would be missed); the start joins it
+        let failed = s
+            .shared
+            .as_ref()
+            .is_some_and(|shared| supervisor::lock(shared).phase == Phase::Failed);
         let running = s.installing.is_some()
-            || s.supervisor
-                .as_ref()
-                .is_some_and(|sup| !sup.handle.is_finished());
+            || (!failed
+                && s.supervisor
+                    .as_ref()
+                    .is_some_and(|sup| !sup.handle.is_finished()));
         if running {
             return (None, false, new_sinden);
         }
