@@ -2,6 +2,9 @@
 
 ## 2026-12-22
 
+* **Update**: [Batocera theme rendering](porting/batocera-theme-rendering.md), "Grid groups" (new): upstream's `groupBy`, `groupBands`, `sortBy` and `<groupTemplate>` for the game grid, their cost, the Batocera bugs fixed; [theme format](research/batocera/theme-format.md): the properties; [follow-ups](porting/follow-ups.md): the system view's grid.
+* **Update**: [Collections](porting/app-collections.md) and [systems](porting/batocera-systems.md): the collections' manufacturer and hardware type are "Collections" / "Custom collections", an unknown `hardwareType` is `system`, `lastPlayedDateTime` (upstream 03b7455a, dcb152c7).
+* **Update**: [Batocera installation](porting/batocera-installation.md): LED MODE, the battery levels, the colour presets and the handhelds' LEDs (upstream 898d007d). [Upstream review](research/batocera/upstream-2026-12.md): the status of both changes.
 * **Update**: [Development](development.md), "Regression guards": the idle guard's fixture turns the brightness box off too, like the other overlays that depend on the machine (the owner's decision of 2026-12-22).
 * **Update**: [Degauss's library features](porting/degauss-library-features.md) and [MiSTerStation on MiSTer FPGA](MISTER.md), "Multi-game zips and arcade ROMs": the owner's decision of 2026-12-22, a zip holding one game is listed as that game (`Game.zip/<member>`, Degauss's rule) with zip folders on; "Existing entries": the zip's gamelist entry is the game's in memory until it has its own, custom collections follow, per-game options do not, nothing rewritten, switching off restores the zips; packing and cleaning keep both kinds of entries; the owner's answers (off by default, unnamed Neo Geo zips by member, in-place edits wait for a rescan).
 
