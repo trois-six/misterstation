@@ -4,7 +4,7 @@ title: "Porting notes: Degauss's navigation features (personal folders, folder a
 description: How MiSTerStation re-implements the navigation features of the Degauss MiSTer frontend from its documented behaviour (the artwork a folder takes from its single game, the per-folder FOLDER POSITION and GAME NAME DISPLAY, the personal folders and the edited order of the system view, the controller tester, the artwork of the neighbours prepared at rest, the 40 ms duplicate press filter and the three-second prompt before the startup game), with the settings, the costs, the deviations and the tests.
 tags: [porting, degauss, input, settings, gamelist, collections, images, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T20:55:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: Personal Home, Folder Options, Folder artwork, Controllers, Start Last Game on Boot (PolyForm Noncommercial: behaviour only)" }
   - { id: degauss-releases, resource: "https://github.com/giancarloerra/Degauss/releases", title: "Degauss release notes: duplicate presses, image preparation" }
@@ -62,7 +62,7 @@ folder the list shows, the system's own at its top. Both are USE GLOBAL by
 default and are not inherited by the sub-folders.
 
 * **FOLDER POSITION**: BEFORE GAMES, AFTER GAMES or SORTED WITH GAMES; the
-  global choice is Batocera's SHOW FOLDERS FIRST. It shows only where
+  global choice is Batocera's SHOW FOLDERS FIRST. The row shows only where
   folders are listed (SHOW FOLDERS, Batocera's `FolderViewMode`, is
   `never` by default). SORTED WITH GAMES is not in Degauss: it is ES's
   own order, which a folder could otherwise not return to.

@@ -1280,12 +1280,13 @@ impl GuiGamelistOptions {
 /// and list.
 type FolderChoices = (
     FileDataRef,
-    [(&'static str, Rc<RefCell<OptionListComponent<String>>>); 2],
+    Vec<(&'static str, Rc<RefCell<OptionListComponent<String>>>)>,
 );
 
 /// Degauss's Folder Options in VIEW OPTIONS: FOLDER POSITION and GAME NAME
 /// DISPLAY of the folder the list shows, the system's own at its top
-/// (`folder_options`), USE GLOBAL by default.
+/// (`folder_options`), USE GLOBAL by default. No FOLDER POSITION where
+/// folders are never listed (SHOW FOLDERS): it would change nothing.
 fn add_folder_choices(
     menu: &Rc<RefCell<MenuComponent>>,
     state: &State,
@@ -1309,10 +1310,11 @@ fn add_folder_choices(
     let places = folder_options::folder_place_choices();
     let mut names = vec![(tr("USE GLOBAL"), "")];
     names.extend(NameTags::choices());
-    let rows = [
-        row(tr("FOLDER POSITION"), FOLDERS_KEY, &places),
-        row(tr("GAME NAME DISPLAY"), NAMES_KEY, &names),
-    ];
+    let mut rows = Vec::with_capacity(2);
+    if system.get_folder_view_mode() != "never" {
+        rows.push(row(tr("FOLDER POSITION"), FOLDERS_KEY, &places));
+    }
+    rows.push(row(tr("GAME NAME DISPLAY"), NAMES_KEY, &names));
     *state.folder_choices.borrow_mut() = Some((folder, rows));
 }
 
@@ -1626,6 +1628,7 @@ pub(crate) mod tests {
 
     /// A collection system (no ROM folder) holding `children`.
     fn collection(name: &str, children: &[&FileDataRef]) -> SystemDataRef {
+        crate::app::collection_system_manager::ensure_init_for_tests();
         let env = Rc::new(SystemEnvironmentData::default());
         let system = SystemData::new(name, name, env, name, true);
         let root = system.get_root_folder();
@@ -1812,6 +1815,14 @@ pub(crate) mod tests {
         use crate::app::views::folder_options::{self, FOLDERS_KEY, NAMES_KEY};
         let fx = Fixture::new();
         let system = fx.system("arcade", &[], &["vert/a.nes", "b.nes"]);
+        // folders never listed (the default): no FOLDER POSITION
+        fake::set_view(&system, &test_util::child(system.get_root_folder(), "b"));
+        let gui = open(&system);
+        assert!(!labels(&gui).iter().any(|l| l == "FOLDER POSITION"));
+        assert!(labels(&gui).iter().any(|l| l == "GAME NAME DISPLAY"));
+        window::remove_gui(gui.borrow().id());
+        window::flush_deferred();
+        settings::set_string("FolderViewMode", "always");
         let root = system.get_root_folder().clone();
         let vert = test_util::child(&root, "vert");
         let view = fake::set_view(&system, &test_util::child(&vert, "a"));
@@ -1840,6 +1851,7 @@ pub(crate) mod tests {
         choose(1, "");
         assert_eq!(folder_options::get(&vert, FOLDERS_KEY), "");
         assert_eq!(folder_options::get(&vert, NAMES_KEY), "");
+        settings::set_string("FolderViewMode", "never");
     }
 
     fn set_folder_rotation_back(folder: &FileDataRef) {
@@ -1867,7 +1879,6 @@ pub(crate) mod tests {
                 "JUMP TO ...",
                 "SORT GAMES BY",
                 "VIEW CUSTOMIZATION",
-                "FOLDER POSITION",
                 "GAME NAME DISPLAY",
                 "EDIT THIS GAME'S METADATA"
             ]
@@ -1919,7 +1930,6 @@ pub(crate) mod tests {
                 "JUMP TO ...",
                 "SORT GAMES BY",
                 "VIEW CUSTOMIZATION",
-                "FOLDER POSITION",
                 "GAME NAME DISPLAY",
                 "EDIT THIS GAME'S METADATA"
             ]
@@ -2337,7 +2347,6 @@ pub(crate) mod tests {
                 // Batocera's VIEW OPTIONS (no view style: the theme has two
                 // views at most)
                 "VIEW CUSTOMIZATION",
-                "FOLDER POSITION",
                 "GAME NAME DISPLAY"
             ]
         );
@@ -2369,7 +2378,6 @@ pub(crate) mod tests {
                 "JUMP TO GAME BEGINNING WITH THE LETTER",
                 "SORT GAMES BY",
                 "VIEW CUSTOMIZATION",
-                "FOLDER POSITION",
                 "GAME NAME DISPLAY"
             ]
         );
@@ -2402,7 +2410,6 @@ pub(crate) mod tests {
                 "SELECT RANDOM GAME",
                 "SORT GAMES BY",
                 "VIEW CUSTOMIZATION",
-                "FOLDER POSITION",
                 "GAME NAME DISPLAY"
             ]
         );
@@ -2455,8 +2462,8 @@ pub(crate) mod tests {
         fake::set_view(&mine, &zelda);
         let gui = open(&mine);
         let l = labels(&gui);
-        assert_eq!(l[l.len() - 3], "VIEW CUSTOMIZATION");
-        assert_eq!(l[l.len() - 4], "DELETE COLLECTION");
+        assert_eq!(l[l.len() - 2], "VIEW CUSTOMIZATION");
+        assert_eq!(l[l.len() - 3], "DELETE COLLECTION");
         assert!(!l.iter().any(|l| l.starts_with("FINISH EDITING")));
         assert!(!l.contains(&"GET NEW RANDOM GAMES".to_owned()));
         assert!(!l.contains(&"EDIT THIS GAME'S METADATA".to_owned()));
@@ -2483,8 +2490,8 @@ pub(crate) mod tests {
         let gui = open(&bundle);
         let l = labels(&gui);
         assert!(l.contains(&"ADD/REMOVE GAMES TO THIS GAME COLLECTION".to_owned()));
-        assert_eq!(l[l.len() - 4], "DELETE COLLECTION");
-        assert_eq!(l[l.len() - 3], "VIEW CUSTOMIZATION");
+        assert_eq!(l[l.len() - 3], "DELETE COLLECTION");
+        assert_eq!(l[l.len() - 2], "VIEW CUSTOMIZATION");
         select(&cfg, &gui, "ADD/REMOVE GAMES TO THIS GAME COLLECTION");
         assert_eq!(window::get_gui_stack_size(), 1);
         assert_eq!(fake::take_log(), ["edit mode mine"]);
