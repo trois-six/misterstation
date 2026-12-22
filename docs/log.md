@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-22
+
+* **Update**: [Development](development.md), "Regression guards": the idle guard's fixture turns the brightness box off too, like the other overlays that depend on the machine (the owner's decision of 2026-12-22).
+
 ## 2026-12-21
 
 * **Creation**: [Batocera upstream review, December 2026](research/batocera/upstream-2026-12.md): the 234 commits after Batocera's 703116c6 classified (107 real ones: 19 features, 28 extensions, 31 fixes, 29 not applying), the status of each missing change after the first wave, what did not apply (35402df4, 28f84f44, 8ce4efd7, c690c327) and the open questions.
