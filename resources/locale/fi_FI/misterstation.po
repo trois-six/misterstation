@@ -2322,6 +2322,10 @@ msgstr "Asennetut"
 msgid "PLEASE WAIT..."
 msgstr "ODOTA HETKI..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Nimi"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Lämpötila"

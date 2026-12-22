@@ -3485,6 +3485,10 @@ msgstr "ITXARON MESEDEZ..."
 msgid "SEARCHING..."
 msgstr "Bilatzen..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Izena"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Tenperatura"

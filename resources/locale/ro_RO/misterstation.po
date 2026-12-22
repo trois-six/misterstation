@@ -3494,6 +3494,10 @@ msgstr "TE ROG AȘTEAPTĂ..."
 msgid "SEARCHING..."
 msgstr "Se caută..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Nume"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperatură"

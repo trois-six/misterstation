@@ -2983,6 +2983,10 @@ msgstr "PLEASE WAIT..."
 msgid "SEARCHING..."
 msgstr "Searching..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Name"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperature"

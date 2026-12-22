@@ -3481,6 +3481,10 @@ msgstr "WACHT ALSTUBLIEFT..."
 msgid "SEARCHING..."
 msgstr "Zoeken..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Naam"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperatuur"

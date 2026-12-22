@@ -3048,6 +3048,10 @@ msgstr "VENNLIGST VENT..."
 msgid "SEARCHING..."
 msgstr "Søker..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Navn"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperatur"

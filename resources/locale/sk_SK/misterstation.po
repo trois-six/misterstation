@@ -3437,6 +3437,10 @@ msgstr "Prosím čakajte..."
 msgid "SEARCHING..."
 msgstr "Hľadám..."
 
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "Názov"
+
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Teplota"

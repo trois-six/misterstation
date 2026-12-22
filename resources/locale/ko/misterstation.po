@@ -4129,6 +4129,19 @@ msgstr[0] ""
 "'{1}'의 MISTER 매핑 파일 {0}개를 삭제할까요?\n"
 "MAIN_MISTER는 기본 매핑을 사용합니다."
 
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "업데이트가 진행 중입니다: 끝난 후 다시 시도하세요."
+
+msgid "UPDATES AVAILABLE"
+msgstr "업데이트 있음"
+
+msgid "ALL CORES"
+msgstr "모든 코어"
+
+#. Batocera 43.1: Name
+msgid "NAME"
+msgstr "이름"
+
 msgid "Afghanistan"
 msgstr "아프가니스탄"
 
@@ -5123,9 +5136,6 @@ msgstr "MAIN_MISTER는 {}을(를) 사용 중 (메뉴에서 선택)"
 msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
 msgstr "MAIN_MISTER는 기본값을 사용 중 (INI 파일이 없음)"
 
-msgid "ALL CORES"
-msgstr "모든 코어"
-
 msgid "MISTER.INI"
 msgstr "MISTER.INI"
 
@@ -5433,9 +5443,6 @@ msgid ""
 msgstr ""
 "이전 네트워크 설정을 복원할 수 없음:\n"
 "{}"
-
-msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
-msgstr "업데이트가 진행 중입니다: 끝난 후 다시 시도하세요."
 
 msgid ""
 "REMOVE {} FROM DOWNLOADER.INI? ITS FILES STAY ON THE CARD, UPDATES NO LONGER CHANGE THEM."
@@ -5977,9 +5984,6 @@ msgstr "업데이트 확인 중..."
 
 msgid "UPDATING LINUX..."
 msgstr "리눅스 업데이트 중..."
-
-msgid "UPDATES AVAILABLE"
-msgstr "업데이트 있음"
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "일부 데이터베이스를 확인할 수 없음"
