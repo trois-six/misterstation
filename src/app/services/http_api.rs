@@ -10,6 +10,7 @@
 //! GET  /quit?confirm=switchscreen    asks whether to switch the screen, quits on YES
 //! GET  /emukill                      ends the running game
 //! GET  /reloadgames                  reloads the game lists
+//! GET  /romm_sync                    synchronizes the RomM library (?full=1: all of it)
 //! POST /messagebox                   text/plain body: a message box
 //! POST /notify                       text/plain body: a toast
 //! POST /launch                       text/plain body: a game's path
@@ -645,6 +646,18 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             }
         }
         ("GET", ["reloadgames"]) => ui.post(ext::update_game_lists),
+        // Batocera's `/romm_sync`: tells nothing of the server
+        ("GET", ["romm_sync"]) => {
+            use crate::app::romm::service;
+            let full = ex.req.has_param_value("full", "1");
+            if !crate::app::romm::config::Config::load().is_usable() {
+                html(ex, 503, "503 RomM is not configured");
+            } else if service::request(full) {
+                html(ex, 200, "OK");
+            } else {
+                html(ex, 409, "409 RomM synchronization already running");
+            }
+        }
         ("POST", ["messagebox"]) => {
             let Some(msg) = text_body(ex, MAX_TEXT_BODY) else {
                 return;
