@@ -24,8 +24,10 @@
 //!   Select, the d-pad), sent by the gun manager on every platform;
 //! * `GunMenuNavigation` ([`MENU_NAVIGATION`], on by default, the owner's
 //!   decision) off: the guns neither move the pointer nor send inputs;
+//! * the guns are numbered by their sysfs path, the names of
+//!   `global.lightgun1` to `4` first ([`ORDER_KEYS`], [`renumber_guns`]);
 //! * a crosshair (`:/gun.png`) is drawn where it aims, tinted per gun when
-//!   there are several, hidden 5 s after its last move or button;
+//!   there are several (the gun's own color when it has one), hidden 5 s after its last move or button;
 //! * `KEY_CONFIG` (the Sinden's calibration) shows "CALIBRATING GUN";
 //! * "connected" / "disconnected" toasts (`ShowGunsNotifications`).
 //!
@@ -179,6 +181,10 @@ pub struct GunInput {
 pub struct Gun {
     pub index: usize,
     pub name: String,
+    /// The gun's own crosshair color ([`gun_color`]), 0 for none.
+    pub color: u32,
+    /// Its sysfs path, which orders the guns.
+    pub syspath: String,
     /// `/dev/input/eventN`: the gun's first node, which names it.
     pub devnode: String,
     /// A Sinden: draw the white border it needs.
@@ -574,6 +580,29 @@ pub fn main_guns() -> Vec<sysfs::MainGun> {
     guns
 }
 
+/// The USB ports (`1-1.2`) of the guns Main_MiSTer sets up as light guns,
+/// in gun order, when an order is chosen ([`ORDER_KEYS`]); empty otherwise.
+/// An empty port: a gun without a USB device. Read as [`main_guns`].
+#[must_use]
+pub fn ordered_gun_ports() -> Vec<String> {
+    if ORDER_KEYS
+        .iter()
+        .all(|key| system_conf::get(key).is_empty())
+    {
+        return Vec::new();
+    }
+    let nodes: Vec<String> = with(|s| s.guns.iter().map(|g| g.devnode.clone()).collect());
+    nodes
+        .iter()
+        .filter(|node| sysfs::main_gun(node).is_some())
+        .map(|node| {
+            sysfs::usb_device(node)
+                .and_then(|usb| Some(usb.file_name()?.to_string_lossy().into_owned()))
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
 /// A gun a scan found: its event nodes (the one naming it first) and
 /// whether it needs the border.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -787,12 +816,16 @@ fn scan(notify: bool) {
         let devnode = inputs[0].devnode.clone();
         log::info!("Gun found at {devnode}");
         changed = true;
+        let identity = sysfs::gun_identity(&devnode);
+        let name = identity.name.map_or(gun.name, str::to_owned);
         if notify {
-            notify_gun(&gun.name, "connected");
+            notify_gun(&name, "connected");
         }
         let new_gun = Gun {
             index: 0,
-            name: gun.name,
+            name,
+            color: identity.color.map_or(0, gun_color),
+            syspath: identity.syspath,
             devnode: devnode.clone(),
             need_borders,
             data: GunData {
@@ -823,9 +856,50 @@ fn scan(notify: bool) {
     }
 }
 
-/// `renumberGuns`.
-fn renumber_guns() {
+/// How many guns the menu orders.
+pub const ORDERED_GUNS: usize = 4;
+
+/// The names of the guns to number first (`system_conf`): GUN #1 to
+/// GUN #4 of LIGHTGUNS.
+pub const ORDER_KEYS: [&str; ORDERED_GUNS] = [
+    "global.lightgun1",
+    "global.lightgun2",
+    "global.lightgun3",
+    "global.lightgun4",
+];
+
+/// `stringToColor`: a gun's `ID_INPUT_GUN_COLOR` as a crosshair color, 0
+/// for one it does not know.
+fn gun_color(name: &str) -> u32 {
+    match name {
+        "red" => 0xFF0000FF,
+        "blue" => 0xFFFF0000,
+        "black" => 0xFF000000,
+        _ => 0,
+    }
+}
+
+/// The names of the guns plugged (LIGHTGUNS' choices).
+#[must_use]
+pub fn gun_names() -> Vec<String> {
+    with(|s| s.guns.iter().map(|g| g.name.clone()).collect())
+}
+
+/// `renumberGuns`: the guns by sysfs path, then by node; first, for each
+/// of [`ORDER_KEYS`], the first gun left with that name. A name whose gun
+/// is not plugged gives its place to the next one.
+pub fn renumber_guns() {
+    let wanted = with(|s| s.guns.len() > 1).then(|| ORDER_KEYS.map(system_conf::get));
     with(|s| {
+        s.guns
+            .sort_by(|a, b| (&a.syspath, &a.devnode).cmp(&(&b.syspath, &b.devnode)));
+        let mut next = 0;
+        for name in wanted.iter().flatten().filter(|n| !n.is_empty()) {
+            if let Some(at) = s.guns[next..].iter().position(|g| g.name == *name) {
+                s.guns[next..=next + at].rotate_right(1);
+                next += 1;
+            }
+        }
         for (i, gun) in s.guns.iter_mut().enumerate() {
             gun.index = i;
         }
@@ -1385,11 +1459,13 @@ pub fn render_borders(margin: (i32, i32)) {
     renderer::set_matrix(&Transform::IDENTITY);
 }
 
-/// The crosshair color of gun `index` of `count` (`aimColor`), pressed or
-/// not.
-pub fn aim_color(index: usize, count: usize, pressed: bool) -> u32 {
+/// The crosshair color of gun `index` of `count` (`aimColor`), `own` being
+/// its color (0: none), pressed or not.
+pub fn aim_color(index: usize, count: usize, own: u32, pressed: bool) -> u32 {
     let mut color = if count == 1 {
         0xFFFFFFFF
+    } else if own != 0 {
+        own
     } else {
         GUN_AIM_COLORS[index % GUN_AIM_COLORS.len()]
     };
@@ -1472,6 +1548,7 @@ pub fn render_overlays(transform: &Transform, screensaver_shown: bool) {
             let color = aim_color(
                 gun.index,
                 guns.len(),
+                gun.color,
                 gun.data.l_button || gun.data.r_button || gun.data.joy_ok || gun.data.joy_back,
             );
             let vertices = [

@@ -2,12 +2,13 @@
 //! controller rows of I1, I6, I12, I13). Not part of RetroPie ES.
 //!
 //! * SETTINGS: CONTROLLER MAPPING (the device detection, then the input
-//!   configuration, coming back here), SINDEN GUN SETTINGS when a Sinden
-//!   is plugged (its border, camera and recoil), NAVIGATE THE MENUS WITH
-//!   A LIGHT GUN while a gun is (the owner's decision, not Batocera's);
+//!   configuration, coming back here) and LIGHTGUNS (upstream a6988509):
+//!   the guns' toasts and crosshair, SINDEN GUN SETTINGS when a Sinden is
+//!   plugged (its border, camera and recoil), the guns' order, NAVIGATE
+//!   THE MENUS WITH A LIGHT GUN while a gun is (the owner's decision, not
+//!   Batocera's);
 //! * BLUETOOTH: the Bluetooth menu when the system menus provide one;
-//! * DISPLAY OPTIONS: controller and gun toasts, controller activity and
-//!   battery, gun crosshair;
+//! * DISPLAY OPTIONS: controller toasts, controller activity and battery;
 //! * PLAYER ASSIGNMENTS: which pad is player 1 to 8 (`INPUT P<n>NAME`,
 //!   `GUID`, `PATH`), each pad shown with its device index (its battery
 //!   level is in the controller activity bar, as in Batocera);
@@ -41,6 +42,9 @@ pub mod batocera;
 
 /// The menu's title.
 pub const TITLE: &str = n_("CONTROLLER SETTINGS");
+
+/// The title of LIGHTGUNS and the label of its row.
+const LIGHTGUNS_TITLE: &str = n_("LIGHTGUNS");
 
 /// The title of SINDEN GUN SETTINGS, the label of the row opening it.
 const SINDEN_TITLE: &str = n_("SINDEN GUN SETTINGS");
@@ -89,7 +93,7 @@ fn build() -> GuiSettings {
     s
 }
 
-/// CONTROLLER MAPPING, SINDEN GUN SETTINGS, then the rest of the menu.
+/// CONTROLLER MAPPING, LIGHTGUNS, then the rest of the menu.
 fn add_mapping_entry(
     s: &mut GuiSettings,
     id: crate::core::gui_component::ComponentId,
@@ -140,24 +144,10 @@ fn add_mapping_entry(
         false,
     );
 
-    if gun_manager::has_sinden() {
-        s.add_entry(
-            tr(SINDEN_TITLE),
-            true,
-            Some(Rc::new(open_sinden_gun_settings)),
-            false,
-            false,
-        );
-    }
-    // not Batocera's: the owner's decision, shown while a gun is plugged
-    if gun_manager::gun_count() > 0 {
-        s.add_switch(
-            tr("NAVIGATE THE MENUS WITH A LIGHT GUN"),
-            "",
-            gun_manager::MENU_NAVIGATION,
-            true,
-            Some(Rc::new(gun_manager::reload_settings)),
-        );
+    // Batocera has it last in BEHAVIOR, a group only its installations
+    // have here
+    if !crate::core::installation::is_batocera() {
+        add_lightguns_entry(s);
     }
 
     if crate::core::installation::is_batocera() {
@@ -292,6 +282,103 @@ fn add_batocera_behavior(s: &mut GuiSettings) {
         false,
         false,
     );
+    add_lightguns_entry(s);
+}
+
+/// The entry opening LIGHTGUNS.
+fn add_lightguns_entry(s: &mut GuiSettings) {
+    s.add_entry(
+        tr(LIGHTGUNS_TITLE),
+        true,
+        Some(Rc::new(open_lightguns)),
+        false,
+        false,
+    );
+}
+
+/// LIGHTGUNS (Batocera's `openLightguns`): the guns' toasts and crosshair,
+/// the settings of the guns that have some, and their order.
+///
+/// On a MiSTer the order is also the guns' players in the cores: a light
+/// gun launch writes it for Main_MiSTer (`mister::system::gun_players`),
+/// and setting every gun back to AUTO removes it.
+fn open_lightguns() {
+    let mut s = GuiSettings::new(tr(LIGHTGUNS_TITLE));
+    s.add_group(tr("DISPLAY OPTIONS"));
+    s.add_switch(
+        tr("SHOW GUN NOTIFICATIONS"),
+        "",
+        "ShowGunsNotifications",
+        true,
+        None,
+    );
+    s.add_switch(tr("DRAW GUN CROSSHAIR"), "", "DrawGunCrosshair", true, None);
+    // not Batocera's: the owner's decision, shown while a gun is plugged
+    if gun_manager::gun_count() > 0 {
+        s.add_switch(
+            tr("NAVIGATE THE MENUS WITH A LIGHT GUN"),
+            "",
+            gun_manager::MENU_NAVIGATION,
+            true,
+            Some(Rc::new(gun_manager::reload_settings)),
+        );
+    }
+    if gun_manager::has_sinden() {
+        s.add_group(tr("SPECIFIC GUNS OPTIONS"));
+        s.add_entry(
+            tr(SINDEN_TITLE),
+            true,
+            Some(Rc::new(open_sinden_gun_settings)),
+            false,
+            false,
+        );
+    }
+    add_gun_order(&mut s);
+    window::push_gui(gui_component::make(s));
+}
+
+/// GUN #1 to GUN #4 (`global.lightgun1` to `4`): AUTO, the guns plugged
+/// and the ones already chosen, by name.
+fn add_gun_order(s: &mut GuiSettings) {
+    use crate::core::system_conf;
+    use gun_manager::ORDER_KEYS;
+
+    s.add_group(tr("PLAYER ASSIGNMENTS"));
+    let stored = ORDER_KEYS.map(system_conf::get);
+    let mut names = gun_manager::gun_names();
+    names.extend(stored.iter().filter(|name| !name.is_empty()).cloned());
+    names.sort_unstable();
+    names.dedup();
+
+    let mut choices = vec![(tr("AUTO"), "")];
+    choices.extend(names.iter().map(|name| (name.as_str(), name.as_str())));
+    let lists: Vec<_> = stored
+        .iter()
+        .enumerate()
+        .map(|(i, value)| {
+            let label = locale::fmt(tr("GUN #{}"), &[&(i + 1)]);
+            let list = OptionListComponent::<String>::new(&label, false);
+            list.borrow_mut().add_range(&choices, value);
+            s.add_with_label(&label, list.clone());
+            list
+        })
+        .collect();
+    s.add_save_func(move || {
+        let chosen: Vec<String> = lists.iter().map(|l| l.borrow().get_selected()).collect();
+        if chosen == stored {
+            return;
+        }
+        for (key, name) in ORDER_KEYS.iter().zip(&chosen) {
+            system_conf::set(key, name);
+        }
+        system_conf::save();
+        gun_manager::renumber_guns();
+        #[cfg(any(feature = "mister-system", test))]
+        if chosen.iter().all(String::is_empty) && crate::app::mister::system::enabled() {
+            use crate::app::mister::system::{Roots, gun_players};
+            gun_players::clear(&Roots::system());
+        }
+    });
 }
 
 /// DISPLAY OPTIONS.
@@ -321,14 +408,6 @@ fn add_display_options(s: &mut GuiSettings) {
         true,
         None,
     );
-    s.add_switch(
-        tr("SHOW GUN NOTIFICATIONS"),
-        "",
-        "ShowGunsNotifications",
-        true,
-        None,
-    );
-    s.add_switch(tr("DRAW GUN CROSSHAIR"), "", "DrawGunCrosshair", true, None);
 }
 
 /// The label of a pad in a player's list: `#<device index> <name>`

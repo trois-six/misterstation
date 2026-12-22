@@ -45,6 +45,8 @@
 //!   and daemon start, and the Wi-Fi menu's worker.
 //! * [`sinden_provision`]: what a plugged Sinden needs before it is
 //!   served (the driver's program), fetched once per plug when missing.
+//! * [`gun_players`]: the light guns' order as Main's players, in
+//!   `MiSTer.ini`, before a light gun launch.
 //! * [`scripts`]: MiSTer scripts listed and run on tty2 (SYSTEM SETTINGS >
 //!   SCRIPTS), nothing opened until a script runs.
 //! * [`netconfig`]: static IP, DNS and hostname (`dhcpcd.conf`, `hostname`,
@@ -65,6 +67,7 @@ pub mod dbus;
 pub mod disc;
 pub mod exfat;
 pub mod game_drive;
+pub mod gun_players;
 pub mod info;
 pub mod ini;
 pub mod input_map;

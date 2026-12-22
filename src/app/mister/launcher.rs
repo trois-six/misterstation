@@ -333,6 +333,14 @@ impl Launcher {
                         super::light_gun::write_missing(&self.cfg.storage.fat, set, &choice.guns);
                     // before `load_core`: the new Main reads the maps
                     let _filled = super::light_gun::fill_osd(&self.cfg.storage.fat, &choice.guns);
+                    #[cfg(any(feature = "mister-system", test))]
+                    if !choice.gun_ports.is_empty() {
+                        super::system::gun_players::write(
+                            &self.cfg.storage.fat,
+                            set,
+                            &choice.gun_ports,
+                        );
+                    }
                 }
                 let xml = mgl.to_xml()?;
                 if clean {
@@ -640,6 +648,11 @@ pub struct GameChoice {
     /// Either way under its own settings name and files
     /// ([`super::light_gun`]). Empty: not a light gun launch.
     pub guns: Vec<MainGun>,
+    /// With `guns`: the guns' USB ports in the order chosen in LIGHTGUNS
+    /// (`gun_manager::ordered_gun_ports`), written for Main before the
+    /// launch (`system::gun_players`). Empty: no order chosen, Main gives
+    /// the players in the order the guns shoot.
+    pub gun_ports: Vec<String>,
     /// With `guns`: the peripheral `gamesdb.xml` names for the game's
     /// gun (`justifier`), for the cores offering several.
     pub gun_type: Option<&'static str>,

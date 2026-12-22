@@ -121,8 +121,9 @@ fn the_menu_lists_the_players_and_saves_the_assignment() {
     let p1 = labels.iter().position(|l| l == "P1'S CONTROLLER").unwrap();
     assert!(labels.contains(&"CONTROLLER MAPPING".to_owned()));
     assert!(labels.contains(&"SHOW CONTROLLER NOTIFICATIONS".to_owned()));
-    assert!(labels.contains(&"DRAW GUN CROSSHAIR".to_owned()));
-    assert!(!labels.contains(&"SINDEN GUN SETTINGS".to_owned()));
+    // the guns' rows are in LIGHTGUNS
+    assert!(labels.contains(&"LIGHTGUNS".to_owned()));
+    assert!(!labels.contains(&"DRAW GUN CROSSHAIR".to_owned()));
     assert_eq!(labels[p1 + 7], "P8'S CONTROLLER");
     // outside MiSTer mode, no Main_MiSTer section and no Bluetooth entry
     assert!(!labels.contains(&"#0 PAD".to_owned()));
@@ -352,7 +353,7 @@ fn the_light_gun_navigation_row_shows_while_a_gun_is_plugged() {
     gun_manager::set_test_opener(Some(open_gun));
     input_manager::init(Box::new(Pads(vec![])));
     let open_menu = || {
-        open();
+        open_lightguns();
         with_top(|s: &GuiSettings| s.menu().clone())
     };
     // no gun: no row
@@ -372,7 +373,14 @@ fn the_light_gun_navigation_row_shows_while_a_gun_is_plugged() {
     let menu = open_menu();
     let labels = labels(&menu);
     let row = labels.iter().position(|l| l == ROW).unwrap();
-    assert_eq!(labels[row - 1], "SINDEN GUN SETTINGS");
+    assert_eq!(labels[row - 1], "DRAW GUN CROSSHAIR");
+    assert!(labels.contains(&"SINDEN GUN SETTINGS".to_owned()));
+    // the order: AUTO, the gun plugged and a name chosen before
+    let first = labels.iter().position(|l| l == "GUN #1").unwrap();
+    assert_eq!(labels[first + 3], "GUN #4");
+    let (names, selected) = options::<String>(&menu, first);
+    assert_eq!(names, ["AUTO", "/dev/input/event5"]);
+    assert_eq!(selected, [""]);
     assert!(switch_state(&menu, row));
     assert!(gun_manager::menu_navigation());
     // switched off and saved: the gun manager reads it
@@ -390,6 +398,19 @@ fn the_light_gun_navigation_row_shows_while_a_gun_is_plugged() {
             .contains(r#"<bool name="GunMenuNavigation" value="false" />"#)
     );
     settings::set_bool(gun_manager::MENU_NAVIGATION, true);
+    // GUN #1 chosen, kept in the list once unplugged
+    open_menu();
+    go_to_row(&env, first);
+    env.press(KEY_RIGHT);
+    clear_stack();
+    let key = gun_manager::ORDER_KEYS[0];
+    assert_eq!(crate::core::system_conf::get(key), "/dev/input/event5");
+    crate::core::system_conf::set(key, "Another gun");
+    let menu = open_menu();
+    let (names, selected) = options::<String>(&menu, first);
+    assert_eq!(names, ["AUTO", "/dev/input/event5", "Another gun"]);
+    assert_eq!(selected, ["Another gun"]);
+    clear_stack();
 
     drop(input_manager::deinit());
     gun_manager::set_test_opener(None);
