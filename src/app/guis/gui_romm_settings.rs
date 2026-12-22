@@ -97,6 +97,26 @@ pub fn add_enable_switch(s: &mut GuiSettings, on_changed: fn()) {
     );
 }
 
+/// SYNCHRONIZE AT START: on until turned off, unlike
+/// [`GuiSettings::add_switch`]'s keys.
+fn add_sync_at_start(s: &mut GuiSettings) {
+    let on = config::syncs_at_start();
+    let row = switch(on);
+    s.add_with_description(
+        tr("SYNCHRONIZE AT START"),
+        tr("In the background. Off: only when you ask."),
+        Some(row.clone()),
+        None,
+        false,
+        false,
+    );
+    s.add_save_func(move || {
+        if is_on(&row) != on {
+            crate::core::system_conf::set_bool(config::SYNC_AT_START, !on);
+        }
+    });
+}
+
 fn account_text(config: &Config) -> String {
     if !config.is_paired() {
         tr("NOT PAIRED").to_owned()
@@ -143,6 +163,7 @@ pub fn open() {
             false,
             false,
         );
+        add_sync_at_start(&mut s);
         let close = s.close_handle();
         s.add_with_description(
             tr("SERVER & ACCOUNT"),
@@ -1043,5 +1064,32 @@ mod tests {
             assert_eq!(CHANGED.get(), calls);
         }
         assert!(!service::is_running(), "no server is paired");
+    }
+
+    /// On until turned off in the ROMM menu, and nothing asked at start
+    /// then.
+    #[test]
+    fn the_synchronization_at_start_can_be_turned_off() {
+        let env = set_up(false);
+        let server = FakeServer::start(|_| Answer::status(500, ""));
+        pair(&server.url);
+        assert!(config::syncs_at_start());
+        service::start_up();
+        while service::is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let asked = server.requests().len();
+        assert!(asked > 0, "no synchronization at start");
+
+        let mut s = GuiSettings::new("TEST");
+        add_sync_at_start(&mut s);
+        window::push_gui(gui_component::make(s));
+        env.press(KEY_A);
+        env.press(KEY_B);
+        shown();
+        assert!(!config::syncs_at_start());
+        service::start_up();
+        assert!(!service::is_running());
+        assert_eq!(server.requests().len(), asked);
     }
 }

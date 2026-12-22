@@ -4,7 +4,7 @@ title: "Porting notes: RomM (Batocera's integration of the RomM game server)"
 description: How MiSTerStation re-implements Batocera's RomM integration (pairing, the server's games in the lists, downloads, media cache, collections, play time, BIOS files, save sync on Batocera only), for Batocera and for the MiSTer, with what is asked of the server, the files, the costs, the deviations, the gaps and the tests.
 tags: [porting, batocera, romm, network, downloads, collections, saves, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T20:55:00Z }
 sources:
   - { id: batocera-romm, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/romm", title: "batocera-emulationstation, es-app/src/romm (7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52)" }
   - { id: batocera-guis, resource: "https://github.com/batocera-linux/batocera-emulationstation/tree/master/es-app/src/guis", title: "batocera-emulationstation, GuiRommSettings, GuiRommPairing, GuiRommDownload, GuiRommSaves" }
@@ -85,7 +85,9 @@ which starts a synchronization and says nothing of the server.
 Nothing is read, started or asked while the integration is off: one
 setting is read at start and when the lists are loaded. Once paired:
 
-* at start, one synchronization, in the background, silent when it fails;
+* at start, one synchronization, in the background, silent when it fails,
+  unless ROMM > SYNCHRONIZE AT START is off (`romm.syncatstart`, on by
+  default: the owner's decision of 2026-12-22);
 * after a game of the server, its play time (when on), and on Batocera its
   save (when on) around the launch;
 * everything else is asked for by the user.

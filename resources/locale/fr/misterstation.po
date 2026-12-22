@@ -2998,6 +2998,12 @@ msgstr "ACTIVER L'INTÉGRATION DE ROMM"
 msgid "Play the games of your RomM server."
 msgstr "Jouez aux jeux de votre serveur RomM."
 
+msgid "SYNCHRONIZE AT START"
+msgstr "SYNCHRONISER AU DÉMARRAGE"
+
+msgid "In the background. Off: only when you ask."
+msgstr "En arrière-plan. Désactivé : seulement à la demande."
+
 msgid "NOT PAIRED"
 msgstr "NON ASSOCIÉ"
 

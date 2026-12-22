@@ -6209,3 +6209,11 @@ msgstr "{} Go"
 # machine translation, to review
 msgid "{} MB"
 msgstr "{} Mo"
+
+# machine translation, to review
+msgid "SYNCHRONIZE AT START"
+msgstr "SYNCHRONISER AU DÉMARRAGE"
+
+# machine translation, to review
+msgid "In the background. Off: only when you ask."
+msgstr "En arrière-plan. Désactivé : seulement à la demande."

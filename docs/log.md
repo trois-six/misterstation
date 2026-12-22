@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+* **Update**: [RomM](porting/batocera-romm.md): SYNCHRONIZE AT START can be turned off; [Degauss's navigation features](porting/degauss-navigation-features.md): FOLDER POSITION hidden where folders are never listed.
 * **Creation**: [RomM](porting/batocera-romm.md) (upstream 7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52): pairing, library, downloads, media cache, collections, play time, BIOS files, save sync (Batocera only), what is asked of the server and when, the costs, the deviations and the gaps; [MiSTerStation on MiSTer FPGA](MISTER.md), "RomM": for users; `/romm_sync` in the [web API notes](porting/batocera-web-api.md); [features](features.md); the row's status in the [upstream review](research/batocera/upstream-2026-12.md).
 * **Update**: [MiSTer FPGA compositor](porting/mister-fpga.md): a new version of the menu core installed over the running one is loaded at MiSTerStation's next start.
 * **Update**: [Batocera views](porting/batocera-views.md), "The system view as a grid or a text list" (new): a `batocera` theme's system view shown by an `imagegrid` (with upstream's groups, and no NAVIGATION BAR with them: cc7327e3) or a `textlist` instead of the carousel; its status in the [upstream review](research/batocera/upstream-2026-12.md), the [theme format](research/batocera/theme-format.md), the [rendering notes](porting/batocera-theme-rendering.md), the [reference comparison](es-reference.md) and the [follow-ups](porting/follow-ups.md).

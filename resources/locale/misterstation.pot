@@ -2806,6 +2806,12 @@ msgstr ""
 msgid "Play the games of your RomM server."
 msgstr ""
 
+msgid "SYNCHRONIZE AT START"
+msgstr ""
+
+msgid "In the background. Off: only when you ask."
+msgstr ""
+
 msgid "NOT PAIRED"
 msgstr ""
 

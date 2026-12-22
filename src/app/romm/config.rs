@@ -18,6 +18,8 @@ use crate::core::utils::{file_system_util, redact};
 use crate::core::{installation, paths, settings, system_conf};
 
 pub const ENABLED: &str = "romm.enabled";
+/// The synchronization at start; on unless turned off.
+pub const SYNC_AT_START: &str = "romm.syncatstart";
 pub const URL: &str = "romm.url";
 /// ALLOW SELF-SIGNED CERTIFICATE.
 pub const INSECURE: &str = "romm.insecure";
@@ -116,6 +118,12 @@ fn read_set(key: &str) -> BTreeSet<String> {
 /// off.
 pub fn is_enabled() -> bool {
     system_conf::get_bool(ENABLED, false)
+}
+
+/// Whether a paired device synchronizes at start (the owner's decision:
+/// the one use of the network at start, which can be turned off).
+pub fn syncs_at_start() -> bool {
+    system_conf::get_bool(SYNC_AT_START, true)
 }
 
 impl Config {

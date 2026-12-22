@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:43:10Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T20:55:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -929,8 +929,9 @@ ROMM INTEGRATION, then ROMM in the main menu for the address and the
 pairing. It works on a local network without internet, over `http` or
 `https`. Nothing is asked of the network until a server is paired. The
 files go where the cores expect them, never over a file of yours. Saves
-are not synchronized on a MiSTer. See the
-[porting notes](porting/batocera-romm.md).
+are not synchronized on a MiSTer. Once paired, the list of games is
+refreshed at each start, in the background; ROMM > SYNCHRONIZE AT START
+turns it off. See the [porting notes](porting/batocera-romm.md).
 
 ## Core builds and RetroAchievements
 

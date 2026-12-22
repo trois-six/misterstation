@@ -142,10 +142,10 @@ pub fn request(full: bool) -> bool {
     start(full, false)
 }
 
-/// The one at the start: nothing when no server is paired (one setting
-/// read when the integration is off).
+/// The one at the start: nothing when no server is paired or SYNCHRONIZE
+/// AT START is off (one setting read when the integration is off).
 pub fn start_up() {
-    if super::config::is_enabled() {
+    if super::config::is_enabled() && super::config::syncs_at_start() {
         start(false, true);
     }
 }

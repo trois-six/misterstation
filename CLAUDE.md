@@ -4,7 +4,7 @@ title: MiSTerStation project rules
 description: Mandatory rules for anyone, human or agent, working on MiSTerStation, a 1:1 Rust port of EmulationStation for emulators and MiSTer FPGA.
 tags: [rules, porting, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T20:55:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -78,8 +78,10 @@ every change is designed and tested for that case:
   theme and content downloads, netplay... run only when the user asks),
   except, by the owner's decisions: the automatic update **check** (on
   by default, can be turned off; it only checks and notifies, never
-  downloads, and is silent and non-blocking without a network) and the
-  Sinden driver fetched when a Sinden is plugged;
+  downloads, and is silent and non-blocking without a network), the
+  Sinden driver fetched when a Sinden is plugged and, once the user paired
+  a RomM server, its library synchronized at start (can be turned off,
+  silent and non-blocking too);
 * everything a feature can fetch (cores, databases, the Sinden driver,
   themes...) also has an offline path: shipped in the
   release, or installed from files the user copies to the SD card or a
