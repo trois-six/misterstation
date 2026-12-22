@@ -2856,7 +2856,7 @@ impl GuiComponent for SystemView {
         };
         self.extras_slide = style == "slide";
         if let Some(control) = &self.control {
-            control.with(|c| c.on_show());
+            control.with(GuiComponent::on_show);
         }
         // Batocera: the selected system's extras start their storyboards
         self.activate_extras(false);
@@ -2875,7 +2875,7 @@ impl GuiComponent for SystemView {
     fn on_hide(&mut self) {
         self.showing = false;
         if let Some(control) = &self.control {
-            control.with(|c| c.on_hide());
+            control.with(GuiComponent::on_hide);
             self.sync_control();
         }
         // Batocera: every extra pauses
@@ -2890,7 +2890,7 @@ impl GuiComponent for SystemView {
             c.borrow_mut().on_screen_saver_activate();
         }
         if let Some(control) = &self.control {
-            control.with(|c| c.on_screen_saver_activate());
+            control.with(GuiComponent::on_screen_saver_activate);
         }
         // Batocera: the extras' videos stop under the screensaver
         self.update_extras(|extra| extra.on_screen_saver_activate());
@@ -2904,7 +2904,7 @@ impl GuiComponent for SystemView {
             c.borrow_mut().on_screen_saver_deactivate();
         }
         if let Some(control) = &self.control {
-            control.with(|c| c.on_screen_saver_deactivate());
+            control.with(GuiComponent::on_screen_saver_deactivate);
         }
         self.update_extras(|extra| extra.on_screen_saver_deactivate());
         for background in &self.static_backgrounds {
