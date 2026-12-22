@@ -449,7 +449,9 @@ fn sinden_rows_and_their_replug() {
             "CAMERA CONTRAST",
             "CAMERA BRIGHTNESS",
             "CAMERA EXPOSURE",
-            "RECOIL"
+            "ENABLE RECOIL",
+            "RECOIL STRENGTH",
+            "RAPID FIRE DELAY"
         ]
     );
     let row = |l: &str| labels.iter().position(|x| x == l).unwrap();
@@ -464,17 +466,10 @@ fn sinden_rows_and_their_replug() {
             "Other (-9)"
         ]
     );
-    assert_eq!(
-        options::<String>(&menu, row("RECOIL")).0,
-        [
-            "AUTO",
-            "DISABLED",
-            "GUN",
-            "MACHINE GUN",
-            "QUIET GUN",
-            "QUIET MACHINE GUN"
-        ]
-    );
+    // Batocera's defaults
+    assert!(switch_state(&menu, row("ENABLE RECOIL")));
+    assert_eq!(slider_value(&menu, row("RECOIL STRENGTH")), 100.0);
+    assert_eq!(slider_value(&menu, row("RAPID FIRE DELAY")), 150.0);
 
     // elsewhere: kept in MiSTerStation's settings, nothing run
     go_to_row(&env, row("CAMERA CONTRAST"));
@@ -487,7 +482,7 @@ fn sinden_rows_and_their_replug() {
     );
     assert!(runner::take_commands().is_empty());
 
-    // on Batocera: closing unchanged (RECOIL at AUTO) runs nothing
+    // on Batocera: closing unchanged runs nothing
     crate::core::installation::set_batocera_for_test(true);
     std::fs::write(env.home.path().join("batocera.conf"), "").unwrap();
     system_conf::reset_conf();
@@ -513,10 +508,12 @@ fn sinden_rows_and_their_replug() {
     );
     // the recoil too
     open_menu();
-    go_to_row(&env, row("RECOIL"));
-    env.press(KEY_RIGHT);
+    go_to_row(&env, row("RECOIL STRENGTH"));
+    env.press(KEY_LEFT);
     clear_stack();
-    assert_eq!(system_conf::get("controllers.guns.recoil"), "disabled");
+    assert_eq!(system_conf::get(RECOIL_KEY), "1");
+    assert_eq!(system_conf::get(RECOIL_STRENGTH_KEY), "90");
+    assert_eq!(system_conf::get(RAPID_FIRE_DELAY_KEY), "150");
     assert_eq!(
         runner::take_commands(),
         ["/usr/bin/virtual-sindenlightgun-remap"]
@@ -524,7 +521,12 @@ fn sinden_rows_and_their_replug() {
     // saved to batocera.conf before the script runs (it reads them there)
     let conf = std::fs::read_to_string(env.home.path().join("batocera.conf")).unwrap();
     assert!(conf.contains("controllers.guns.bordersratio=4:3"), "{conf}");
-    assert!(conf.contains("controllers.guns.recoil=disabled"), "{conf}");
+    assert!(
+        conf.contains("controllers.guns.sinden.recoilstrength=90"),
+        "{conf}"
+    );
+    // an older Batocera's script reads the old key
+    assert!(conf.contains("controllers.guns.recoil=gun"), "{conf}");
     system_conf::reset_conf();
 }
 
@@ -565,17 +567,6 @@ fn sinden_rows_map_to_the_driver_s_keys() {
             "OffsetYRatio=1"
         ]
     );
-    assert_eq!(
-        v("controllers.guns.recoil", "machinegun-quiet"),
-        [
-            "EnableRecoil=1",
-            "TriggerRecoilNormalOrRepeat=1",
-            "AutoRecoilStrength=40",
-            "AutoRecoilStartDelay=1",
-            "AutoRecoilDelayBetweenPulses=10"
-        ]
-    );
-    assert_eq!(v("controllers.guns.recoil", "auto")[0], "EnableRecoil=0");
     // never a button key: the gun's buttons keep Sinden's defaults
     for key in SINDEN_DAEMON_KEYS {
         for choice in ["", "auto", "4:3", "40", "gun", "machinegun"] {
@@ -619,16 +610,85 @@ fn sinden_rows_map_to_the_driver_s_keys() {
         shown_choice("controllers.guns.bordersratio", "", &ratio, &off),
         "4:3"
     );
-    // the recoil off whatever its other keys
-    let recoil = [("AUTO", "auto"), ("DISABLED", "disabled"), ("GUN", "gun")];
-    let sinden_default = config(&[
-        ("EnableRecoil", "0"),
-        ("TriggerRecoilNormalOrRepeat", "0"),
-        ("AutoRecoilStrength", "40"),
-    ]);
+}
+
+/// The value of a slider row.
+fn slider_value(
+    menu: &Rc<std::cell::RefCell<crate::core::components::menu_component::MenuComponent>>,
+    row: usize,
+) -> f32 {
+    use crate::core::components::slider_component::SliderComponent;
+    row_component(menu, row)
+        .borrow()
+        .as_any()
+        .downcast_ref::<SliderComponent>()
+        .unwrap()
+        .get_value()
+}
+
+/// The recoil's three keys, the RECOIL list they replaced, and the
+/// driver's keys.
+#[test]
+fn the_recoil_reads_its_keys_then_the_old_list() {
+    use crate::core::sinden::DriverConfig;
+    use crate::core::system_conf;
+    let _env = Env::new();
+    let recoil = |enabled, strength, delay| Recoil {
+        enabled,
+        strength,
+        delay,
+    };
+    assert_eq!(Recoil::stored(), Recoil::DEFAULT);
+    // the old list, while no new key is set
+    for (old, expected) in [
+        ("auto", Recoil::DEFAULT),
+        ("disabled", recoil(false, 100, 150)),
+        ("gun", recoil(true, 100, 150)),
+        ("gun-quiet", recoil(true, 40, 150)),
+        ("machinegun", recoil(true, 100, 1)),
+        ("machinegun-quiet", recoil(true, 40, 1)),
+    ] {
+        system_conf::set(OLD_RECOIL_KEY, old);
+        assert_eq!(Recoil::stored(), expected, "{old}");
+        if old != "auto" {
+            assert_eq!(expected.old_choice(), old);
+        }
+    }
+    // the new keys win; a value out of range is the default
+    system_conf::set(OLD_RECOIL_KEY, "disabled");
+    system_conf::set(RECOIL_STRENGTH_KEY, "30");
+    system_conf::set(RAPID_FIRE_DELAY_KEY, "500");
+    assert_eq!(Recoil::stored(), recoil(true, 30, 150));
+    system_conf::set(RECOIL_KEY, "0");
+    assert_eq!(Recoil::stored(), recoil(false, 30, 150));
+    // elsewhere than on Batocera the old key is left alone
+    recoil(true, 50, 5).store(false);
+    assert_eq!(system_conf::get(OLD_RECOIL_KEY), "disabled");
+    assert_eq!(Recoil::stored(), recoil(true, 50, 5));
+
+    let pairs = recoil(true, 40, 5).driver_values();
+    let pairs: Vec<String> = pairs.iter().map(|(k, v)| format!("{k}={v}")).collect();
     assert_eq!(
-        shown_choice("controllers.guns.recoil", "gun", &recoil, &sinden_default),
-        "auto"
+        pairs,
+        [
+            "EnableRecoil=1",
+            "TriggerRecoilNormalOrRepeat=1",
+            "AutoRecoilStrength=40",
+            "AutoRecoilStartDelay=5",
+            "AutoRecoilDelayBetweenPulses=10"
+        ]
+    );
+    // the driver's file is what the rows show
+    let config = DriverConfig {
+        path: String::new(),
+        values: [("EnableRecoil", "0"), ("AutoRecoilStrength", "5")]
+            .iter()
+            .map(|&(k, v)| (k.to_owned(), v.to_owned()))
+            .collect(),
+    };
+    assert_eq!(
+        recoil(true, 50, 5).shown_with(&config),
+        recoil(false, 10, 5)
     );
 }
 
@@ -670,6 +730,22 @@ fn sinden_rows_go_to_the_driver() {
     assert!(crate::test_support::wait_until(
         crate::test_support::WAIT,
         || { sinden::get_config().is_some_and(|c| c.get("CameraContrast") == Some("60")) }
+    ));
+    // the recoil: every key of it, as the menu shows it
+    open_sinden_gun_settings();
+    let row = rows.iter().position(|l| l == "RAPID FIRE DELAY").unwrap();
+    go_to_row(&env, row);
+    env.press(KEY_LEFT);
+    clear_stack();
+    assert!(crate::test_support::wait_until(
+        crate::test_support::WAIT,
+        || {
+            sinden::get_config().is_some_and(|c| {
+                c.get("TriggerRecoilNormalOrRepeat") == Some("1")
+                    && c.get("AutoRecoilStartDelay")
+                        == Some(crate::core::system_conf::get(RAPID_FIRE_DELAY_KEY).as_str())
+            })
+        }
     ));
     sinden::reset();
 }
@@ -751,9 +827,9 @@ fn sinden_aimed_away_delay_goes_to_the_driver() {
     open_sinden_gun_settings();
     let menu = with_top(|s: &GuiSettings| s.menu().clone());
     let rows = labels(&menu);
-    // after RECOIL (its label is drawn with its description)
+    // after the recoil rows (its label is drawn with its description)
     let row = rows.len() - 1;
-    assert_eq!(rows[row - 1], "RECOIL");
+    assert_eq!(rows[row - 1], "RAPID FIRE DELAY");
     let (names, selected) = options::<String>(&menu, row);
     assert_eq!(
         names,
