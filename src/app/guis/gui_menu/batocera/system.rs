@@ -1001,6 +1001,7 @@ pub(super) fn open_developer_settings() {
             false,
             false,
         );
+        crate::app::guis::gui_menu::add_startup_game_prompt_row(&mut s);
     }
 
     // WEB ACCESS

@@ -35,6 +35,7 @@ pub mod gui_scraper_start;
 pub mod gui_screensaver_options;
 pub mod gui_settings;
 pub mod gui_slideshow_screensaver_options;
+pub mod gui_startup_game;
 pub mod gui_system_options;
 pub mod gui_theme_configuration;
 pub mod gui_theme_installer;

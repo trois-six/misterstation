@@ -1623,6 +1623,7 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             false,
             false,
         );
+        add_startup_game_prompt_row(s);
     }
 
     menu_stubs::web_api_rows(s, flags);
@@ -2048,6 +2049,18 @@ fn delete_directory_files(path: &str) {
             warn!("Cannot remove {}: {e}", p.display());
         }
     }
+}
+
+/// ASK BEFORE THE STARTUP GAME (Degauss, off by default: see
+/// `gui_startup_game`), shown under the startup game when there is one.
+pub(crate) fn add_startup_game_prompt_row(s: &mut GuiSettings) {
+    s.add_switch(
+        tr("ASK BEFORE THE STARTUP GAME"),
+        tr("Shows the interface first, with three seconds to cancel the game."),
+        crate::app::guis::gui_startup_game::SETTING,
+        true,
+        None,
+    );
 }
 
 /// LAUNCH THIS GAME AT STARTUP (Batocera's game configuration menu, E10):

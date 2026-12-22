@@ -355,6 +355,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("SlideshowScreenSaverVideoRecurse", B(false)),
         ("SortSystems", S("manufacturer")),
         ("SplashScreenProgress", B(true)),
+        // Degauss: a countdown before the startup game
+        // (`gui_startup_game`)
+        ("StartupGamePrompt", B(false)),
         ("StartupOnGameList", B(false)),
         ("StopMusicOnScreenSaver", B(true)),
         ("TTS", B(false)),
