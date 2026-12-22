@@ -18,6 +18,11 @@ use crate::core::components::menu_theme::menu_text;
 
 /// `openSystemSettings`.
 pub(in super::super) fn open_system_settings() {
+    open_system_settings_at(false);
+}
+
+/// [`open_system_settings`], the cursor on LED MODE when `led_mode`.
+pub(super) fn open_system_settings_at(led_mode: bool) {
     let mut s = GuiSettings::new(tr("SYSTEM SETTINGS"));
     let flags = MenuFlagsRef::default();
     let reload_menu = Rc::new(Cell::new(false));
@@ -136,7 +141,7 @@ pub(in super::super) fn open_system_settings() {
         false,
         false,
     );
-    super::hardware::add_led_rows(&mut s);
+    super::led::add_led_rows(&mut s, led_mode);
 
     s.add_group(tr("STORAGE"));
     add_storage_rows(&mut s, &flags);

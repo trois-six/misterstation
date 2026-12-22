@@ -3525,13 +3525,100 @@ msgstr ""
 msgid "ROTATION"
 msgstr ""
 
+msgid "ORANGE"
+msgstr ""
+
+msgid "YELLOW"
+msgstr ""
+
+msgid "CYAN"
+msgstr ""
+
+msgid "PURPLE"
+msgstr ""
+
+msgid "PINK"
+msgstr ""
+
 msgid "LED HARDWARE"
+msgstr ""
+
+msgid "LED BRIGHTNESS"
 msgstr ""
 
 msgid "ENABLE LED"
 msgstr ""
 
-msgid "LED BRIGHTNESS"
+msgid "LED MODE"
+msgstr ""
+
+msgid "STATIC"
+msgstr ""
+
+msgid "RAINBOW"
+msgstr ""
+
+msgid "CHROMA"
+msgstr ""
+
+msgid "PULSE"
+msgstr ""
+
+msgid "BATTERY"
+msgstr ""
+
+msgid "BATTERY LEVELS"
+msgstr ""
+
+msgid "EDIT BATTERY LEVELS"
+msgstr ""
+
+msgid "COLOR PRESET"
+msgstr ""
+
+msgid "CHARGER PLUGGED IN"
+msgstr ""
+
+msgid "WHILE CHARGING"
+msgstr ""
+
+msgid "WHEN FULL"
+msgstr ""
+
+msgid "RESET TO DEFAULT"
+msgstr ""
+
+msgid "NUMBER OF LEVELS"
+msgstr ""
+
+msgid "LEVEL %i"
+msgstr ""
+
+msgid "FROM BATTERY LEVEL"
+msgstr ""
+
+msgid "COLOR"
+msgstr ""
+
+msgid "FIXED"
+msgstr ""
+
+msgid "BLINK"
+msgstr ""
+
+msgid "EFFECT"
+msgstr ""
+
+msgid "PULSE LEVEL COLOR"
+msgstr ""
+
+msgid "LEVEL COLOR"
+msgstr ""
+
+msgid "BLINKING GREEN"
+msgstr ""
+
+msgid "PULSING GREEN"
 msgstr ""
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
@@ -4130,9 +4217,6 @@ msgid ""
 msgstr ""
 
 msgid "ADDRESS"
-msgstr ""
-
-msgid "BATTERY"
 msgstr ""
 
 msgid "TRUSTED"

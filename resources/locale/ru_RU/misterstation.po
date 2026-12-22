@@ -3516,14 +3516,45 @@ msgstr "Устанавливает разрешение экрана."
 msgid "ROTATION"
 msgstr "ПОВОРОТ"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "жёлтый"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "голубой"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "фиолетовый"
+
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED ЯРКОСТЬ"
 
 msgid "ENABLE LED"
 msgstr "ВКЛЮЧИТЬ LED"
 
-msgid "LED BRIGHTNESS"
-msgstr "LED ЯРКОСТЬ"
+msgid "LED MODE"
+msgstr "РЕЖИМ LED"
+
+msgid "STATIC"
+msgstr "СТАТИЧЕСКИЙ"
+
+msgid "RAINBOW"
+msgstr "РАДУГА"
+
+msgid "CHROMA"
+msgstr "ХРОМА"
+
+msgid "PULSE"
+msgstr "ПУЛЬСАЦИЯ"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Батарея"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "АВТО СОХРАНЕНИЕ/ЗАГРУЗКА ПРИ ЗАПУСКЕ"
@@ -4062,10 +4093,6 @@ msgstr ""
 
 msgid "ADDRESS"
 msgstr "АДРЕС"
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Батарея"
 
 msgid "TRUSTED"
 msgstr "ДОВЕРЕННОЕ"

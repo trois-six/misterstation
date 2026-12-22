@@ -3042,14 +3042,30 @@ msgstr "Beállítja a kijelző felbontását."
 msgid "ROTATION"
 msgstr "ELFORGATÁS"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "sárga"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "cián"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "lila"
+
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED FÉNYERŐ"
 
 msgid "ENABLE LED"
 msgstr "LED ENGEDÉLYEZÉS"
 
-msgid "LED BRIGHTNESS"
-msgstr "LED FÉNYERŐ"
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Akkumulátor"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "AUTO MENTÉS/TÖLTÉS"
@@ -3427,10 +3443,6 @@ msgstr "KÉRLEK VÁRJ..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Keresés..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Akkumulátor"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

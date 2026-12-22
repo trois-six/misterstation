@@ -3503,14 +3503,45 @@ msgstr "设置显示器的分辨率."
 msgid "ROTATION"
 msgstr "旋转"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "黄色"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "青色"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "紫色"
+
 msgid "LED HARDWARE"
 msgstr "LED硬件"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED亮度"
 
 msgid "ENABLE LED"
 msgstr "启用LED"
 
-msgid "LED BRIGHTNESS"
-msgstr "LED亮度"
+msgid "LED MODE"
+msgstr "LED模式"
+
+msgid "STATIC"
+msgstr "静态"
+
+msgid "RAINBOW"
+msgstr "彩虹"
+
+msgid "CHROMA"
+msgstr "色度"
+
+msgid "PULSE"
+msgstr "脉冲"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "电池"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "自动保存/加载"
@@ -4045,10 +4076,6 @@ msgstr ""
 
 msgid "ADDRESS"
 msgstr "地址"
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "电池"
 
 msgid "TRUSTED"
 msgstr "已信任"

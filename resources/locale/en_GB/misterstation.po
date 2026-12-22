@@ -2624,11 +2624,27 @@ msgstr "Sets the display's resolution."
 msgid "ROTATION"
 msgstr "ROTATION"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "yellow"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "cyan"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "purple"
+
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
 
 msgid "LED BRIGHTNESS"
 msgstr "LED BRIGHTNESS"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Battery"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "AUTO SAVE/LOAD ON GAME LAUNCH"
@@ -2981,10 +2997,6 @@ msgstr "PLEASE WAIT..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Searching..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Battery"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

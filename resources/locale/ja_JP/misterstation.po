@@ -3505,14 +3505,45 @@ msgstr "ディスプレイの解像度を設定します"
 msgid "ROTATION"
 msgstr "画面の回転"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "黄"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "シアン"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "紫"
+
 msgid "LED HARDWARE"
 msgstr "LED ハードウェア"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED 輝度"
 
 msgid "ENABLE LED"
 msgstr " LED 有効"
 
-msgid "LED BRIGHTNESS"
-msgstr "LED 輝度"
+msgid "LED MODE"
+msgstr "LEDモード"
+
+msgid "STATIC"
+msgstr "スタティック"
+
+msgid "RAINBOW"
+msgstr "レインボー"
+
+msgid "CHROMA"
+msgstr "彩度"
+
+msgid "PULSE"
+msgstr "パルス"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "バッテリー"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "自動ステート読込みでゲームを開始"
@@ -4058,10 +4089,6 @@ msgstr ""
 
 msgid "ADDRESS"
 msgstr "アドレス"
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "バッテリー"
 
 msgid "TRUSTED"
 msgstr "信頼済み"

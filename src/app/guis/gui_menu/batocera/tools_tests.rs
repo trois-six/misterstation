@@ -778,12 +778,99 @@ fn led_rows_follow_the_led() {
     system_conf::set("led.colour", "10 20 30");
 
     let mut s = GuiSettings::new("test");
-    hardware::add_led_rows(&mut s);
+    led::add_led_rows(&mut s, false);
     assert_eq!(
         all_labels(s.menu()),
-        ["ENABLE LED", "RED", "GREEN", "BLUE", "LED BRIGHTNESS"]
+        [
+            "ENABLE LED",
+            "LED MODE",
+            "COLOR PRESET",
+            "RED",
+            "GREEN",
+            "BLUE",
+            "LED BRIGHTNESS"
+        ]
     );
+    let menu = s.menu().clone();
+    let (modes, mode) = options::<String>(&menu, 1);
+    assert_eq!(modes, ["STATIC", "RAINBOW", "CHROMA", "PULSE", "BATTERY"]);
+    assert_eq!(mode, ["static"]);
+    // a colour that is no preset
+    assert_eq!(options::<String>(&menu, 2).1, ["custom"]);
     drop(s);
+    crate::app::api_system::reset_leds_for_test("/nonexistent/leds");
+    cleanup();
+}
+
+/// The battery mode: its bar and editor instead of the colour, the menu
+/// opened again when the mode changes or the editor closes.
+#[test]
+fn led_battery_levels_are_edited() {
+    let env = Env::new();
+    batocera_in(&env, &[], &[]);
+    let dir = tempfile::tempdir().unwrap();
+    let led = dir.path().join("multicolor:chassis");
+    std::fs::create_dir_all(&led).unwrap();
+    std::fs::write(led.join("multi_intensity"), "1 2 3").unwrap();
+    crate::app::api_system::reset_leds_for_test(dir.path().to_str().unwrap());
+    system_conf::set("led.mode", "battery");
+    fake::set_output(
+        "batocera-led-handheld battery_profile",
+        &["0=BLINK_FF0000", "30=123456", "charging=PULSE", "full=X"],
+        0,
+    );
+
+    system::open_system_settings_at(true);
+    let labels = top_settings_labels();
+    let at = labels.iter().position(|l| l == "LED MODE").unwrap();
+    assert_eq!(
+        labels[at..at + 3],
+        ["LED MODE", "BATTERY LEVELS", "EDIT BATTERY LEVELS"]
+    );
+    assert!(!labels.iter().any(|l| l == "RED"));
+
+    // the cursor is on LED MODE: down twice, OK (Batocera's B) opens
+    // the editor
+    env.press(KEY_DOWN);
+    env.press(KEY_DOWN);
+    env.press(KEY_B);
+    let labels = [
+        "NUMBER OF LEVELS",
+        "COLOR",
+        "EFFECT",
+        "FROM BATTERY LEVEL",
+        "COLOR",
+        "EFFECT",
+        "WHILE CHARGING",
+        "WHEN FULL",
+        "RESET TO DEFAULT",
+    ];
+    assert_eq!(top_settings_labels(), labels);
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    assert_eq!(options::<usize>(&menu, 0).1, [2]);
+
+    // a third level: saved, the menu rebuilt
+    env.press(KEY_RIGHT);
+    window::flush_deferred();
+    assert_eq!(
+        system_conf::get("led.battery.levels"),
+        "0:BLINK_FF0000,30:123456,40:00FF00"
+    );
+    assert_eq!(system_conf::get("led.battery.full"), "X");
+    assert_eq!(top_settings_labels(), labels);
+
+    // closed: back in SYSTEM SETTINGS, opened again
+    env.press(KEY_A);
+    window::flush_deferred();
+    assert!(top_settings_labels().iter().any(|l| l == "LED MODE"));
+
+    // another mode: the colour rows come back
+    env.press(KEY_RIGHT);
+    window::flush_deferred();
+    assert_eq!(system_conf::get("led.mode"), "static");
+    assert!(top_settings_labels().iter().any(|l| l == "COLOR PRESET"));
+
+    clear_stack();
     crate::app::api_system::reset_leds_for_test("/nonexistent/leds");
     cleanup();
 }

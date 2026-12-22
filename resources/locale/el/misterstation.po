@@ -2307,6 +2307,22 @@ msgstr "ΕΞΟΔΟΣ ΒΙΝΤΕΟ"
 msgid "ROTATION"
 msgstr "ΠΕΡΙΣΤΡΟΦΗ"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "κιτρινο"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "κυανο"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "μωβ"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "ΜΠΑΤΑΡΙΑ"
+
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "ΑΥΤΟΜΑΤΗ ΑΠΟΘΗΚΕΥΣΗ/ΦΟΡΤΩΣΗ"
 
@@ -2550,10 +2566,6 @@ msgstr "ΠΑΡΑΚΑΛΩ ΠΕΡΙΜΕΝΕΤΕ..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Αναζητηση..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "ΜΠΑΤΑΡΙΑ"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-21T08:39:40Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T11:58:55Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -12,6 +12,7 @@ sources:
   - { id: b-paths, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Paths.cpp, title: "Batocera Paths.cpp" }
   - { id: b-inputconfig, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/InputConfig.cpp, title: "Batocera InputConfig.cpp (BUTTON_OK, AssignActionButtons)" }
   - { id: b-guiinputconfig, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiInputConfig.cpp, title: "Batocera GuiInputConfig.cpp" }
+  - { id: b-master-controllers, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/master/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera GuiControllersSettings.cpp (master, 2026-12-22)" }
   - { id: b-systemconf, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/SystemConf.cpp, title: "Batocera SystemConf.cpp" }
   - { id: b-settings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Settings.cpp, title: "Batocera Settings.cpp (saveFile)" }
   - { id: b-locale, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/LocaleES.cpp, title: "Batocera LocaleES.cpp" }
@@ -553,14 +554,28 @@ only.
   ROTATION (`global.videooutput2|3`, `es.resolution2|3`,
   `display.rotate2|3`); a change quits with `--exit-on-reboot-required`
   (no toast, as Batocera).
-* LED HARDWARE, when `/sys/class/leds` has a colour LED (`multicolor`,
-  `:rgb:joystick_rings`, `rgb:l1` with a `multi_intensity` file, or
-  addressable `l:b1` channels): ENABLE LED (`led.enabled`), RED, GREEN,
-  BLUE (written while the sliders move, `led.colour`), and LED
-  BRIGHTNESS (`led.brightness`) when the LED has a brightness. The first
-  look stops the handheld daemon's colour changes (`batocera-led-handheld
-  block_color_changes`, absent on the Pi). Batocera 43.1's ES does not
-  call `batocera-brightness`.
+* LED HARDWARE, when `/sys/class/leds` has an LED Batocera knows
+  (`multicolor`, `:rgb:joystick_rings`, `rgb:l1` with a
+  `multi_intensity` file, addressable `l:b1` channels, the handhelds
+  driven by `batocera-led-handheld`, the single-colour `left_joystick`),
+  as upstream 898d007d[^b-master-controllers]: ENABLE LED
+  (`led.enabled`, applied at once); LED MODE (`led.mode`: STATIC,
+  RAINBOW, CHROMA, PULSE, BATTERY); COLOR PRESET, RED, GREEN, BLUE
+  (written while the sliders move, `led.colour`; a colour chosen brings
+  the static mode back); LED BRIGHTNESS (`led.brightness`) when the LED
+  has one. In battery mode, a bar of the levels
+  (`batocera-led-handheld battery_profile`) and their editor replace the
+  colour: 1 to 8 levels with their colour and effect, and what is shown
+  with the charger plugged in (`led.battery.levels`, `.charging`,
+  `.full`). A single-colour LED has only ENABLE LED. The first look
+  stops the handheld daemon's colour changes (`batocera-led-handheld
+  block_color_changes`, absent on the Pi), but in battery mode. Never
+  shown on a MiSTer: the menu is a Batocera installation's. Deviation:
+  upstream has these rows in CONTROLLER SETTINGS, they stay in SYSTEM
+  SETTINGS here, as in 43.1. Batocera 43.1's ES does not call
+  `batocera-brightness`. Tested with fake devices and scripts only.
+* Batocera bug fixed: the colour of an LED whose channels are not in the
+  order red, green, blue was read in the wrong order.
 * Batocera bug fixed: a colour that is not three numbers (an empty
   `multi_intensity`, a malformed `led.colour`) threw from `std::stoi` and
   ended ES; it reads as 0.
@@ -1152,3 +1167,4 @@ On the cabinet, without formatting anything:
 [^b43-http]: Batocera 43.1 HttpServerThread.cpp (POST /storage/event)
 [^b-storage-manager]: batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)
 [^upstream]: Batocera upstream review, December 2026
+[^b-master-controllers]: Batocera GuiControllersSettings.cpp (master, 2026-12-22)

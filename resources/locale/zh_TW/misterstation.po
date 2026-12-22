@@ -2707,11 +2707,27 @@ msgstr "設定顯示解析度"
 msgid "ROTATION"
 msgstr "旋轉"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "黃色"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "青色"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "紫色"
+
 msgid "LED HARDWARE"
 msgstr "LED硬體"
 
 msgid "LED BRIGHTNESS"
 msgstr "LED亮度"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "電池"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "遊戲啟動時自動儲存/讀取"
@@ -3060,10 +3076,6 @@ msgstr "請耐心等待..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "搜尋中..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "電池"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

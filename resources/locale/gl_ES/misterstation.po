@@ -3078,14 +3078,45 @@ msgstr "Estabelece a resolución da pantalla."
 msgid "ROTATION"
 msgstr "ROTACIÓN"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "marelo"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "cian"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "púrpura"
+
 msgid "LED HARDWARE"
 msgstr "LED DE HARDWARE"
+
+msgid "LED BRIGHTNESS"
+msgstr "BRILLO DO LED"
 
 msgid "ENABLE LED"
 msgstr "ACTIVAR LED"
 
-msgid "LED BRIGHTNESS"
-msgstr "BRILLO DO LED"
+msgid "LED MODE"
+msgstr "MODO LED"
+
+msgid "STATIC"
+msgstr "ESTÁTICO"
+
+msgid "RAINBOW"
+msgstr "ARCO DA VELLA"
+
+msgid "CHROMA"
+msgstr "CROMA"
+
+msgid "PULSE"
+msgstr "PULSO"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Batería"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "AUTO CARGAR/GARDAR AO INICIAR O XOGO"
@@ -3464,10 +3495,6 @@ msgstr "PRÉGASE AGARDAR..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Buscando..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Batería"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

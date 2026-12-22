@@ -4921,3 +4921,95 @@ msgstr "La carte sur laquelle MiSTerStation et les jeux s'affichent. L'écran re
 # machine translation, to review
 msgid "Requests limit exceeded"
 msgstr "Limite de requêtes dépassée"
+
+# machine translation, to review
+msgid "BATTERY LEVELS"
+msgstr "NIVEAUX DE BATTERIE"
+
+# machine translation, to review
+msgid "EDIT BATTERY LEVELS"
+msgstr "MODIFIER LES NIVEAUX DE BATTERIE"
+
+# machine translation, to review
+msgid "COLOR PRESET"
+msgstr "COULEUR PRÉDÉFINIE"
+
+# machine translation, to review
+msgid "ORANGE"
+msgstr "ORANGE"
+
+# machine translation, to review
+msgid "YELLOW"
+msgstr "JAUNE"
+
+# machine translation, to review
+msgid "CYAN"
+msgstr "CYAN"
+
+# machine translation, to review
+msgid "PURPLE"
+msgstr "VIOLET"
+
+# machine translation, to review
+msgid "PINK"
+msgstr "ROSE"
+
+# machine translation, to review
+msgid "NUMBER OF LEVELS"
+msgstr "NOMBRE DE NIVEAUX"
+
+# machine translation, to review
+msgid "LEVEL %i"
+msgstr "NIVEAU %i"
+
+# machine translation, to review
+msgid "FROM BATTERY LEVEL"
+msgstr "À PARTIR DU NIVEAU DE BATTERIE"
+
+# machine translation, to review
+msgid "COLOR"
+msgstr "COULEUR"
+
+# machine translation, to review
+msgid "EFFECT"
+msgstr "EFFET"
+
+# machine translation, to review
+msgid "FIXED"
+msgstr "FIXE"
+
+# machine translation, to review
+msgid "BLINK"
+msgstr "CLIGNOTEMENT"
+
+# machine translation, to review
+msgid "CHARGER PLUGGED IN"
+msgstr "CHARGEUR BRANCHÉ"
+
+# machine translation, to review
+msgid "WHILE CHARGING"
+msgstr "PENDANT LA CHARGE"
+
+# machine translation, to review
+msgid "WHEN FULL"
+msgstr "BATTERIE PLEINE"
+
+# machine translation, to review
+msgid "PULSE LEVEL COLOR"
+msgstr "COULEUR DU NIVEAU PULSÉE"
+
+# machine translation, to review
+msgid "LEVEL COLOR"
+msgstr "COULEUR DU NIVEAU"
+
+# machine translation, to review
+msgid "BLINKING GREEN"
+msgstr "VERT CLIGNOTANT"
+
+# machine translation, to review
+msgid "PULSING GREEN"
+msgstr "VERT PULSÉ"
+
+# machine translation, to review
+msgid "RESET TO DEFAULT"
+msgstr "RÉTABLIR LES VALEURS PAR DÉFAUT"

@@ -3086,14 +3086,45 @@ msgstr "Ekranın çözünürlüğünü ayarlar."
 msgid "ROTATION"
 msgstr "DÖNDÜR"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "sarı"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "camgöbeği"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "mor"
+
 msgid "LED HARDWARE"
 msgstr "LED DONANIM"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED PARLAKLIĞI"
 
 msgid "ENABLE LED"
 msgstr "LEDİ ETKİNLEŞTİR"
 
-msgid "LED BRIGHTNESS"
-msgstr "LED PARLAKLIĞI"
+msgid "LED MODE"
+msgstr "LED MODU"
+
+msgid "STATIC"
+msgstr "STATİK"
+
+msgid "RAINBOW"
+msgstr "GÖKKUŞAĞI"
+
+msgid "CHROMA"
+msgstr "KROMA"
+
+msgid "PULSE"
+msgstr "NABIZ"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Pil"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "OYUN BAŞLATILDIĞINDA OTOMATİK KAYDET/YÜKLE"
@@ -3470,10 +3501,6 @@ msgstr "LÜTFEN BEKLEYİN..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Aranıyor..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Pil"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

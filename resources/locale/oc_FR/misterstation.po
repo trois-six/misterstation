@@ -1143,6 +1143,10 @@ msgstr "LUMINOSITAT"
 msgid "VIDEO OUTPUT"
 msgstr "SORTIDA VIDÈO"
 
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Batariá"
+
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "SALVAGARDA/CARGAMENT AUTO"
 
@@ -1225,10 +1229,6 @@ msgstr "ESPERATZ..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Recèrca..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Batariá"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

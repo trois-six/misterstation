@@ -2690,11 +2690,27 @@ msgstr "Đặt độ phân giải màn hình."
 msgid "ROTATION"
 msgstr "XOAY"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "vàng"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "lục lam"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "tím"
+
 msgid "LED HARDWARE"
 msgstr "PHẦN CỨNG LED"
 
 msgid "LED BRIGHTNESS"
 msgstr "ĐỘ SÁNG LED"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Pin"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "TỰ ĐỘNG LƯU/NẠP KHI KHỞI ĐỘNG TRÒ CHƠI"
@@ -3049,10 +3065,6 @@ msgstr "VUI LÒNG ĐỢI..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Đang tìm kiếm..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Pin"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

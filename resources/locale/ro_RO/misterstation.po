@@ -3089,14 +3089,45 @@ msgstr "Setează rezoluția ecranului."
 msgid "ROTATION"
 msgstr "ROTAȚIE"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "galben"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "albastru-verzui"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "mov"
+
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
+
+msgid "LED BRIGHTNESS"
+msgstr "LUMINOZITATE LED"
 
 msgid "ENABLE LED"
 msgstr "ACTIVEAZĂ LED"
 
-msgid "LED BRIGHTNESS"
-msgstr "LUMINOZITATE LED"
+msgid "LED MODE"
+msgstr "MOD LED"
+
+msgid "STATIC"
+msgstr "STATIC"
+
+msgid "RAINBOW"
+msgstr "CURCUBEU"
+
+msgid "CHROMA"
+msgstr "CROMATIC"
+
+msgid "PULSE"
+msgstr "PULSATORIU"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Baterie"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "SALVEAZĂ/ÎNCARCĂ AUTOMAT LA LANSARE"
@@ -3477,10 +3508,6 @@ msgstr "TE ROG AȘTEAPTĂ..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Se caută..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Baterie"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

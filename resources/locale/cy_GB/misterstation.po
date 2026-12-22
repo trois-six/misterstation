@@ -1596,6 +1596,10 @@ msgstr "DISGLEIRDEB"
 msgid "VIDEO OUTPUT"
 msgstr "ALLBWN FIDEO"
 
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Batri"
+
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "AWTO ARBED / LLWYTH"
 
@@ -1730,10 +1734,6 @@ msgstr "ARHOSWCH OS GWELWCH YN DDA..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Yn chwilio..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Batri"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

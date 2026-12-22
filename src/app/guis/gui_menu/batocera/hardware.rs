@@ -1,7 +1,6 @@
-//! The DMD, MULTISCREENS and LED HARDWARE settings of SYSTEM SETTINGS on
-//! a Batocera installation (Batocera's `openDmdSettings`,
-//! `openMultiScreensSettings` and the LED rows of `openSystemSettings`,
-//! `BATOCERA` build).
+//! The DMD and MULTISCREENS settings of SYSTEM SETTINGS on a Batocera
+//! installation (Batocera's `openDmdSettings` and
+//! `openMultiScreensSettings`, `BATOCERA` build).
 //!
 //! * DMD: the DMD server (`batocera-services` `dmd_real` /
 //!   `dmd_simulator`, the old one disabled and stopped, the new one
@@ -13,14 +12,10 @@
 //!   DMD screen's (`global.videooutput3`, `es.resolution3`,
 //!   `display.rotate3`); a change needs a restart (quitting with
 //!   `--exit-on-reboot-required`, without the toast, as Batocera).
-//! * LED HARDWARE (when `/sys/class/leds` has a colour LED): ENABLE LED,
-//!   RED, GREEN, BLUE (applied while the sliders move, `led.colour`) and
-//!   LED BRIGHTNESS (`led.brightness`).
 //!
 //! Cost: the DMD menu asks `batocera-services list`, MULTISCREENS
 //! `batocera-config lsoutputs` twice and `batocera-resolution` per screen
-//! when they open; SYSTEM SETTINGS lists `/sys/class/leds` once (the LED
-//! type is then kept).
+//! when they open.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -28,8 +23,7 @@ use std::rc::Rc;
 use super::super::super::gui_settings::GuiSettings;
 use super::super::*;
 use super::{
-    LiveSlider, add_rotation_row, create_video_resolution_mode_option_list, option_list,
-    save_conf_on_change,
+    add_rotation_row, create_video_resolution_mode_option_list, option_list, save_conf_on_change,
 };
 use crate::app::api_system::{self, ScriptId};
 
@@ -273,64 +267,4 @@ fn add_screen_rows(
     add_rotation_row(s, tr("ROTATION"), format!("display.rotate{n}"), move || {
         er.set(true)
     });
-}
-
-/// LED HARDWARE (a colour LED) and LED BRIGHTNESS.
-pub(super) fn add_led_rows(s: &mut GuiSettings) {
-    if let Some((mut red, mut green, mut blue)) = api_system::get_led() {
-        s.add_group(tr("LED HARDWARE"));
-
-        let enabled = gui_component::make(SwitchComponent::new(false));
-        enabled.borrow_mut().set_state(api_system::is_led_enabled());
-        s.add_with_label(tr("ENABLE LED"), enabled.clone());
-
-        let mut colour = system_conf::get("led.colour");
-        if colour.is_empty() {
-            colour = "255 0 165".to_owned();
-        }
-        // ss >> red >> green >> blue: the values read until one fails
-        let mut words = colour.split_whitespace().map(|w| w.parse::<i32>());
-        for value in [&mut red, &mut green, &mut blue] {
-            match words.next() {
-                Some(Ok(v)) => *value = v,
-                _ => break,
-            }
-        }
-
-        let sliders: Rc<[Rc<RefCell<SliderComponent>>; 3]> = Rc::new(std::array::from_fn(|_| {
-            gui_component::make(SliderComponent::new(0.0, 255.0, 1.0, ""))
-        }));
-        for (i, (label, value)) in [(tr("RED"), red), (tr("GREEN"), green), (tr("BLUE"), blue)]
-            .into_iter()
-            .enumerate()
-        {
-            sliders[i].borrow_mut().set_value(value as f32);
-            let all = sliders.clone();
-            let live = LiveSlider::new(sliders[i].clone(), move |_| {
-                let [r, g, b] = [0, 1, 2].map(|j| all[j].borrow().get_value() as i32);
-                api_system::set_led_colours(r, g, b);
-                system_conf::set("led.colour", &format!("{r} {g} {b}"));
-            });
-            s.add_with_label(label, gui_component::make(live));
-        }
-
-        s.add_save_func(move || {
-            let state = enabled.borrow().get_state();
-            if state != (system_conf::get("led.enabled") != "0") {
-                api_system::set_led_enabled(state);
-            }
-        });
-    }
-
-    // LED brightness
-    if let Some(led_brightness) = api_system::get_led_brightness() {
-        let slider = gui_component::make(SliderComponent::new(0.0, 100.0, 1.0, "%"));
-        slider.borrow_mut().set_value(led_brightness as f32);
-        let live = LiveSlider::new(slider, |value| {
-            let value = math::round(value) as i32;
-            api_system::set_led_brightness(value);
-            system_conf::set("led.brightness", &value.to_string());
-        });
-        s.add_with_label(tr("LED BRIGHTNESS"), gui_component::make(live));
-    }
 }

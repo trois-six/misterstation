@@ -2704,11 +2704,27 @@ msgstr "Nastaví rozlišení obrazovky."
 msgid "ROTATION"
 msgstr "ROTACE"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "žlutá"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "azurová"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "fialová"
+
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
 
 msgid "LED BRIGHTNESS"
 msgstr "JAS LED"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Baterie"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "AUTO. UKLÁDÁNÍ/NAČÍTÁNÍ PŘI STARTU HRY"
@@ -3064,10 +3080,6 @@ msgstr "PROSÍM, ČEKEJTE..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Vyhledávání..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Baterie"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

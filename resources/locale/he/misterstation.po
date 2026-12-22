@@ -1770,6 +1770,22 @@ msgstr "בהירות"
 msgid "VIDEO OUTPUT"
 msgstr "פלט וידאו"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "צהוב"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "ציאן - טורקיז"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "סגול"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "סוללה"
+
 msgid "DECORATIONS"
 msgstr "קישוטים"
 
@@ -1930,10 +1946,6 @@ msgstr "נא להמתין..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "מחפש..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "סוללה"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"

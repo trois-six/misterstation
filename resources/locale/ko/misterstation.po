@@ -3499,14 +3499,45 @@ msgstr "디스플레이의 해상도를 설정합니다."
 msgid "ROTATION"
 msgstr "회전"
 
+#. Batocera 43.1: yellow
+msgid "YELLOW"
+msgstr "노란색"
+
+#. Batocera 43.1: cyan
+msgid "CYAN"
+msgstr "청록"
+
+#. Batocera 43.1: purple
+msgid "PURPLE"
+msgstr "자주색"
+
 msgid "LED HARDWARE"
 msgstr "LED 하드웨어"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED 밝기"
 
 msgid "ENABLE LED"
 msgstr "LED 활성화"
 
-msgid "LED BRIGHTNESS"
-msgstr "LED 밝기"
+msgid "LED MODE"
+msgstr "LED 모드"
+
+msgid "STATIC"
+msgstr "정적"
+
+msgid "RAINBOW"
+msgstr "무지개"
+
+msgid "CHROMA"
+msgstr "채도"
+
+msgid "PULSE"
+msgstr "파형"
+
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "배터리"
 
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "게임 시작 시 자동 저장/불러오기"
@@ -4041,10 +4072,6 @@ msgstr ""
 
 msgid "ADDRESS"
 msgstr "주소"
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "배터리"
 
 msgid "TRUSTED"
 msgstr "신뢰됨"

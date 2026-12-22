@@ -1915,6 +1915,10 @@ msgstr "Обрати роздільну здатність екрану"
 msgid "ROTATION"
 msgstr "ОБЕРТАННЯ"
 
+#. Batocera 43.1: Battery
+msgid "BATTERY"
+msgstr "Батарея"
+
 msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
 msgstr "АВТО ЗБЕРЕЖЕННЯ/ЗАВАНТАЖЕННЯ"
 
@@ -2078,10 +2082,6 @@ msgstr "ЗАЧЕКАЙТЕ..."
 #. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Пошук..."
-
-#. Batocera 43.1: Battery
-msgid "BATTERY"
-msgstr "Батарея"
 
 #. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
