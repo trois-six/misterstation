@@ -1222,6 +1222,7 @@ pub(super) fn open_developer_settings() {
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );
+    crate::app::guis::gui_controllers_settings::add_debounce_row(&mut s);
     let f = flags.clone();
     s.add_switch(
         tr("ACCESS GAME OPTIONS WITH NORTH BUTTON"),

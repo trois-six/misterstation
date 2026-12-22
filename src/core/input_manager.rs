@@ -205,6 +205,8 @@ pub fn init(mut events: Box<dyn EventSource>) {
     if initialized() {
         drop(deinit());
     }
+    // Degauss: duplicate presses dropped, off by default
+    super::backend::debounce::set_enabled(settings::get_bool(super::backend::debounce::SETTING));
 
     // SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, SDL_HINT_JOYSTICK_HIDAPI,
     // SDL_InitSubSystem(SDL_INIT_JOYSTICK) and SDL_JoystickEventState

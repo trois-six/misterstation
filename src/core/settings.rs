@@ -174,6 +174,8 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("CheckBiosesAtLaunch", B(true)),
         ("CheevosCheckIndexesAtStart", B(false)),
         ("ClockMode12", B(false)),
+        // Degauss: duplicate presses dropped (`backend::debounce`)
+        ("DebouncePresses", B(false)),
         ("DefaultGridSize", S("")),
         ("DisabledManualScrapers", S("")),
         ("DrawClock", B(true)),

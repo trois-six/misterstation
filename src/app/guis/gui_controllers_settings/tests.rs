@@ -277,16 +277,17 @@ fn other_settings_control_rows() {
     window::push_gui(gui_component::make(s));
     // (the rows with a description have no plain label)
     let labels = labels(&menu);
-    // the four switches (Degauss's X/Y swap after the confirm button's),
-    // then GUN MOVE TOLERENCE (I8)
-    assert_eq!(labels.len(), 5);
-    assert_eq!(labels[4], "GUN MOVE TOLERENCE");
-    assert_eq!(labels[2], "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY");
+    // the five switches (Degauss's X/Y swap and duplicate press filter
+    // after the confirm button's), then GUN MOVE TOLERENCE (I8)
+    assert_eq!(labels.len(), 6);
+    assert_eq!(labels[5], "GUN MOVE TOLERENCE");
+    assert_eq!(labels[3], "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY");
     assert!(
         !switch_state(&menu, 0)
             && !switch_state(&menu, 1)
             && !switch_state(&menu, 2)
-            && switch_state(&menu, 3)
+            && !switch_state(&menu, 3)
+            && switch_state(&menu, 4)
     );
     // switching the confirm button reloads the views
     go_to_row(&env, 0);

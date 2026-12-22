@@ -11,6 +11,7 @@
 //! backend produced the events.
 
 pub mod console_kbd;
+pub mod debounce;
 #[cfg(feature = "desktop")]
 pub mod desktop_window;
 pub mod evdev;

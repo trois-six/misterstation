@@ -31,6 +31,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
+use super::debounce::RepeatFilter;
 use super::evdev_kbd::KbdState;
 use super::keycodes::{self, KeyboardState};
 use super::{Event, EventSource, InputText, JoystickId, JoystickInfo, hat};
@@ -823,6 +824,8 @@ pub struct Joystick {
     hats: Vec<u8>,
     recovering_from_dropped: bool,
     gone: bool,
+    /// Degauss: duplicate presses dropped (`debounce`).
+    repeats: RepeatFilter,
 }
 
 const SDL_PRESSED: u8 = 1;
@@ -855,6 +858,7 @@ impl Joystick {
             hats: vec![hat::CENTERED; config.nhats as usize],
             recovering_from_dropped: false,
             gone: false,
+            repeats: RepeatFilter::default(),
             config,
         }
     }
@@ -1161,6 +1165,9 @@ impl Joystick {
                 Ok(0) => break,
                 Ok(n) => {
                     for ev in &events[..n] {
+                        if !keeps_press(&mut self.repeats, ev) {
+                            continue;
+                        }
                         if self.handle_event(ev.kind, ev.code, ev.value, out) {
                             let state = self.read_state();
                             self.poll_all_values(&state, out);
@@ -1178,6 +1185,26 @@ impl Joystick {
             }
         }
     }
+}
+
+/// Whether a device's event goes on (Degauss's duplicate presses, see
+/// `debounce`): its keys, buttons and digital hats are filtered by the
+/// kernel's time of the event.
+fn keeps_press(repeats: &mut RepeatFilter, ev: &InputEvent) -> bool {
+    let hat = ev.kind == EV_ABS && (ABS_HAT0X..=ABS_HAT3Y).contains(&usize::from(ev.code));
+    if ev.kind != EV_KEY && !hat {
+        return true;
+    }
+    let id = u64::from(ev.kind) << 16 | u64::from(ev.code);
+    // a keyboard's automatic repeat follows its press
+    if ev.kind == EV_KEY && ev.value == 2 {
+        return !repeats.is_dropping(id);
+    }
+    #[allow(clippy::unnecessary_cast)] // (32 bits on ARMv7)
+    let time = (ev.sec as u64)
+        .wrapping_mul(1_000_000)
+        .wrapping_add(ev.usec as u64);
+    repeats.keeps(id, ev.value, time)
 }
 
 /// Reads whole `input_event`s from a non-blocking fd: `Ok(0)` when there is
@@ -1228,6 +1255,8 @@ struct InputDev {
     keyboard: bool,
     /// Its pointer, if it is a mouse or a touch screen read.
     pointer: Option<pointer::Pointer>,
+    /// Degauss: duplicate key presses dropped (`debounce`).
+    repeats: RepeatFilter,
 }
 
 /// Options of [`EvdevEventSource`].
@@ -1491,6 +1520,7 @@ impl EvdevEventSource {
                 fd,
                 keyboard,
                 pointer,
+                repeats: RepeatFilter::default(),
             });
         }
     }
@@ -1644,7 +1674,7 @@ impl EvdevEventSource {
                 &mut self.queue,
             );
         }
-        if ev.kind == EV_KEY && dev.keyboard {
+        if ev.kind == EV_KEY && dev.keyboard && keeps_press(&mut dev.repeats, ev) {
             self.handle_key(u32::from(ev.code), ev.value);
         }
     }
