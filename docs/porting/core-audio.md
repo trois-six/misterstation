@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:16:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:43:10Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -462,6 +462,13 @@ writer (see output backends); on SDL builds it is mixed into
 * QUICK ACCESS, while a song plays: SKIP TO THE NEXT SONG ("NOW PLAYING:
   name"), SAVE CURRENT SONG TO / REMOVE CURRENT SONG FROM THE FAVORITES
   PLAYLIST; each reopens the menu.
+
+### Network sources
+
+MUSIC SOURCE (internet radio, Plex, Jellyfin, Audius) plays in place of
+these songs, through the same device callback: see the
+[music sources notes](batocera-music-sources.md). `MusicStream` takes any
+packet decoder for it, and follows a stream that changes its rate.
 
 ### Navigation sounds (AU9)
 
