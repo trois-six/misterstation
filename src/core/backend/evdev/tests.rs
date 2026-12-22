@@ -924,9 +924,9 @@ fn pointers_are_not_read_without_a_window() {
 #[test]
 fn duplicate_presses_are_filtered_by_the_kernel_time() {
     let mut f = RepeatFilter::default();
-    let ev = |kind, code: usize, value, ms: u32| InputEvent {
-        sec: (10 + ms / 1000).into(),
-        usec: (ms % 1000 * 1000).into(),
+    let ev = |kind, code: usize, value, ms: std::ffi::c_ulong| InputEvent {
+        sec: 10 + ms / 1000,
+        usec: ms % 1000 * 1000,
         kind,
         code: u16::try_from(code).unwrap(),
         value,
