@@ -305,10 +305,7 @@ pub fn archive_kind(path: &Path) -> Option<ArchiveKind> {
     [ArchiveKind::Zip, ArchiveKind::SevenZip, ArchiveKind::Gzip]
         .into_iter()
         .filter(|&k| k != ArchiveKind::SevenZip || READS_7Z)
-        .find(|k| {
-            let ext = k.extension();
-            name.len() > ext.len() && name[name.len() - ext.len()..].eq_ignore_ascii_case(ext)
-        })
+        .find(|k| crate::core::utils::string_util::has_suffix_ignore_case(name, k.extension()))
 }
 
 /// Whether `path` is a zip archive (by its name).
@@ -316,7 +313,7 @@ pub fn archive_kind(path: &Path) -> Option<ArchiveKind> {
 pub fn is_zip(path: &Path) -> bool {
     path.file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|n| n.len() > 4 && n[n.len() - 4..].eq_ignore_ascii_case(".zip"))
+        .is_some_and(|n| crate::core::utils::string_util::has_suffix_ignore_case(n, ".zip"))
 }
 
 /// Whether a launch of `path` must first look into the archive (no I/O):

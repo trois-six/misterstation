@@ -1864,3 +1864,14 @@ fn damaged_gzips_are_refused() {
     flags[3] |= 0x80;
     assert!(matches!(extract(&flags), Err(UnpackError::Unsupported(_))));
 }
+
+/// Names whose last characters are not ASCII (found by the gamelist fuzz
+/// target: a folder of a gamelist's path stopped the start-up).
+#[test]
+fn names_ending_in_any_character_are_not_archives() {
+    for name in ["ゼルダの伝説", "Pokémon é", "a\u{fffd}end"] {
+        assert_eq!(archive_kind(Path::new(name)), None, "{name}");
+        assert!(!is_zip(Path::new(name)), "{name}");
+    }
+    assert!(is_zip(Path::new("ゼルダ.zip")));
+}

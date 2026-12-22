@@ -557,6 +557,16 @@ pub fn is_korean(uni: u32) -> bool {
     matches!(uni, 0x3131..=0x3163 | 0xAC00..=0xD7A3)
 }
 
+/// Whether `text` is longer than the ASCII `suffix` and ends with it, in
+/// any case. Compares bytes: slicing the text at `len - 4` panics when its
+/// last characters are not ASCII (a file named in Japanese, without
+/// extension).
+#[must_use]
+pub fn has_suffix_ignore_case(text: &str, suffix: &str) -> bool {
+    text.len() > suffix.len()
+        && text.as_bytes()[text.len() - suffix.len()..].eq_ignore_ascii_case(suffix.as_bytes())
+}
+
 /// Batocera's `trim`: strips spaces, tabs and line breaks (ES's [`trim`]
 /// strips spaces and tabs only).
 pub fn trim_whitespace(string: &str) -> &str {
@@ -880,5 +890,19 @@ mod tests {
         assert_eq!(scramble_bytes(&scrambled, key.as_bytes()), b"ABC");
         assert_eq!(scramble("ab", ""), "ab");
         assert_eq!(scramble("\x01", "\x03"), "\x02");
+    }
+
+    #[test]
+    fn suffixes_are_compared_after_any_character() {
+        assert!(has_suffix_ignore_case("a.ZIP", ".zip"));
+        assert!(has_suffix_ignore_case("ゼルダ.zip", ".zip"));
+        // nothing before it, or shorter
+        assert!(!has_suffix_ignore_case(".zip", ".zip"));
+        assert!(!has_suffix_ignore_case("zip", ".zip"));
+        // the cut falls inside a character
+        for name in ["ゼルダの伝説", "ééé", "a\u{fffd}end", "😀😀b"] {
+            assert!(!has_suffix_ignore_case(name, ".zip"), "{name}");
+            assert!(!has_suffix_ignore_case(name, ".7z"), "{name}");
+        }
     }
 }

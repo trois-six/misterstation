@@ -241,7 +241,7 @@ impl Check {
     /// Whether Main would find the zip `zip` (as an MRA writes it) under
     /// its MAME root `root`; true when it is not a zip (this cannot tell).
     fn has_zip(&self, root: &Path, zip: &str) -> bool {
-        let is_zip = zip.len() > 4 && zip[zip.len() - 4..].eq_ignore_ascii_case(".zip");
+        let is_zip = crate::core::utils::string_util::has_suffix_ignore_case(zip, ".zip");
         if !is_zip {
             return true;
         }

@@ -175,7 +175,7 @@ fn rbf_names(dir: &Path) -> Arc<[String]> {
                 .flatten()
                 .filter(|e| !e.file_type().is_ok_and(|t| t.is_dir()))
                 .filter_map(|e| e.file_name().into_string().ok())
-                .filter(|n| n.len() > 4 && n[n.len() - 4..].eq_ignore_ascii_case(".rbf"))
+                .filter(|n| crate::core::utils::string_util::has_suffix_ignore_case(n, ".rbf"))
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default()
