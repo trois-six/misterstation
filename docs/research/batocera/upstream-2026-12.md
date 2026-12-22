@@ -4,7 +4,7 @@ title: "Batocera upstream review, December 2026"
 description: "The 234 commits Batocera's EmulationStation gained after 703116c6 (to 2026-12-21), classified, with each missing or partial change's status after the first wave (the small ones done, the larger ones left to later waves), what turned out not to apply and the open questions."
 tags: [research, batocera, upstream, review]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T17:43:10Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
 sources:
   - { id: batocera-es, resource: https://github.com/batocera-linux/batocera-emulationstation/compare/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52...master, title: "batocera-emulationstation, 703116c6 to master (2026-12-21)" }
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -48,7 +48,7 @@ not apply** (why in the next section) or **later wave**.
 
 | Commit(s) | What it does | Size | Where | Status |
 |---|---|---|---|---|
-| b66145a1 and about 20 follow-ups (292e9dcf, fbea5d9e, c59a023c, e90d184e, c52184b5...) | Control center drawn inside ES (`--controlcenter*`, a `controlcenter` theme element, `/controlcenter`): performance, save states, achievements, monitor, music, equaliser tabs | L | ES-B | later wave |
+| b66145a1 and about 20 follow-ups (292e9dcf, fbea5d9e, c59a023c, e90d184e, c52184b5...) | Control center drawn inside ES (`--controlcenter*`, a `controlcenter` theme element, `/controlcenter`): performance, save states, achievements, monitor, music, equaliser tabs | L | ES-B | done ([control center](../../porting/batocera-control-center.md)), on a Batocera installation only; to check on one |
 | 292e9dcf, fbea5d9e, 95ece2a6, e90d184e | Web API routes `/runningGame/savestates[/load]`, `/runningGame/achievements[/summary]`, `/music*`, ETags on polled routes | M | B | done ([web API](../../porting/batocera-web-api.md)); `/music*` with the [music sources](../../porting/batocera-music-sources.md) |
 | 7d539f95, cdf3b9ad, 83a6bdfd, 906f42aa, bcf3fd52 | RomM: pairing, catalogue, downloads, collections, play time, save sync, `remote` binding, DOWNLOADED filter | L | B (save sync ES-B) | later wave |
 | 95ece2a6, 5891c154, 39ae0fd5 | Music sources (Radio, Plex, Jellyfin, Audius), MUSIC SOURCE, pairing, `audio.stream_in_games`, the cover toast | L | ES-B, native on MiSTer | done ([music sources](../../porting/batocera-music-sources.md)), without the cover in the toast |
@@ -59,8 +59,8 @@ not apply** (why in the next section) or **later wave**.
 | 898d007d | LED battery mode, levels, colour presets (with LED MODE and the handhelds' LEDs) | M | ES-B | done, in SYSTEM SETTINGS ([installation notes](../../porting/batocera-installation.md)) |
 | c3743ce9 | BATTERY CHARGING (`batocera-battery-charge`) | S | ES-B | done |
 | 93fd6a49 | GRAPHICS CARD developer option (`display.gpu`) | S | ES-B | done |
-| 4048e8dd | Custom feature `requires="battery"` (and the control center's slider labels) | S | B | done (the slider labels go with the control center) |
-| 7f5010e5 | Brightness box, SHOW OVERLAY WHEN BRIGHTNESS CHANGES, the volume box's icon | S-M | ES | done (the control center's part goes with it) |
+| 4048e8dd | Custom feature `requires="battery"` (and the control center's slider labels) | S | B | done, the slider labels with the [control center](../../porting/batocera-control-center.md) |
+| 7f5010e5 | Brightness box, SHOW OVERLAY WHEN BRIGHTNESS CHANGES, the volume box's icon | S-M | ES | done, the control center's part [with it](../../porting/batocera-control-center.md) |
 | 9f961039 | Alt+Return toggles the full screen; F9 toggles the frame rate | S | ES | done |
 | 8b294705 | The screen reader says switch, slider and option list changes | S | B | done |
 | 07e76e75 | Keypad Enter acts as Return unless mapped | S | B | done |
@@ -149,9 +149,8 @@ not apply** (why in the next section) or **later wave**.
 
 ## Open questions
 
-* The control center on MiSTer: it is an overlay drawn over a running
-  game; whether it can fit while an FPGA core runs is for the owner to
-  decide (later wave).
+* The control center on MiSTer: decided by the owner on 2026-12-22, it is
+  on a Batocera installation only.
 * RomM save sync uses libretro save layouts and is Batocera-only
   upstream; a MiSTer equivalent needs its own mapping of save files.
 * 2c8be47e (stb in place of FreeImage) also changes the scraper's image
