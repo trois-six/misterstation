@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-22T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T15:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -29,6 +29,7 @@ sources:
   - { id: crt-notes, resource: porting/mister-crt.md, title: "MiSTer display rows and CRT output porting notes" }
   - { id: discs-notes, resource: porting/mister-physical-discs.md, title: "Physical discs on MiSTer porting notes" }
   - { id: library-notes, resource: porting/degauss-library-features.md, title: "Degauss's library features porting notes" }
+  - { id: navigation-notes, resource: porting/degauss-navigation-features.md, title: "Degauss's navigation features porting notes" }
 ---
 
 # MiSTerStation on MiSTer FPGA
@@ -494,6 +495,35 @@ MRA). The library index keeps the result, so the next starts read
 nothing more; adding or removing games or ROM zips is seen at the next
 start, a zip or MRA replaced under the same name after UPDATE GAMELISTS
 (or any other change of that folder).
+
+## Personal folders, folder options and controllers
+
+These options are off until you turn them on, and work on every
+installation (details in the
+[navigation features notes](porting/degauss-navigation-features.md)[^navigation-notes]):
+
+* **Your own folders** (GAME COLLECTION SETTINGS > PERSONAL HOME): turn it
+  on, then in any game list press SELECT and choose ADD TO A PERSONAL
+  FOLDER to add the game, the folder or the system. The folders show in
+  the system view. EDIT HOME orders, hides, renames and removes; SAVE
+  applies it. Your games and gamelists are not touched, and turning the
+  option off keeps your folders for later.
+* **Folder pictures** (GAMELIST OPTIONS > FOLDER ARTWORK FROM A SINGLE
+  GAME): a folder without a picture shows its game's, when its games have
+  only one.
+* **Names and folders of one list** (SELECT > VIEW OPTIONS): FOLDER
+  POSITION puts the folders before or after the games, GAME NAME DISPLAY
+  hides the `(USA)` and `[!]` tags or keeps only the region or the disc.
+  The choice is for the folder open; GAMELIST OPTIONS has the one for all.
+* **Test a controller** (CONTROLLER SETTINGS > TEST CONTROLLERS): shows
+  what every controller sends. Hold B or START for two seconds to leave,
+  or press Escape.
+* **A worn button pressing twice**: OTHER SETTINGS > IGNORE DUPLICATE
+  PRESSES.
+* **The game launched at startup**: ASK BEFORE THE STARTUP GAME, under
+  STOP LAUNCHING THIS GAME AT STARTUP, leaves three seconds to cancel.
+* **Faster pictures** (UI SETTINGS > PREPARE NEARBY ARTWORK): reads the
+  next games' pictures while the list is at rest; it uses more memory.
 
 # es_systems.cfg
 
@@ -1186,3 +1216,4 @@ ssh -t root@mister python3 /media/fat/misterstation/mister-ssh-keyboard.py
 [^zaparoo-mgl]: Zaparoo MGL generator
 [^mrext-systems]: mrext systems.go
 [^library-notes]: Degauss's library features porting notes
+[^navigation-notes]: Degauss's navigation features porting notes

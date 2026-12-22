@@ -4,7 +4,7 @@ title: "Porting notes: Degauss's library features (multi-game zips as folders, a
 description: How MiSTerStation re-implements two library features of the Degauss MiSTer frontend from its documented behaviour, a zip holding several games shown as a folder of them and a zip holding one listed as that game, launched through Main_MiSTer's zip paths, and the arcade MRAs whose ROM zips are missing hidden from the game lists, with Degauss's rules, the deviations, the library index, the costs and the tests.
 tags: [porting, degauss, mister, zip, arcade, mra, gamelist, library-index]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-22T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T15:00:00Z }
 sources:
   - { id: degauss, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/README.md", title: "Degauss README v1.3.4: ZIP libraries, Neo Geo ROM sets, Options → Library (PolyForm Noncommercial: behaviour only)" }
   - { id: degauss-zip, resource: "https://github.com/giancarloerra/Degauss/blob/v1.3.4/docs/zip-libraries.md", title: "Degauss docs/zip-libraries.md v1.3.4 (behaviour only)" }
@@ -181,9 +181,10 @@ a string search per path), and dropped after it.
   error. The Neo Geo's (not listed by ES) is left out, as Degauss.
 * **Per-game options do not follow** a one-game zip's game (keyed by
   file name); Degauss has none.
-* **No pictures on the folder row** from the one game it holds (Degauss
-  shows the artwork of a single game with artwork): ES's folder rows use
-  the folder's own gamelist entry.
+* **No pictures on the folder row** from the one game it holds, unless
+  FOLDER ARTWORK FROM A SINGLE GAME is on (see the
+  [navigation features](degauss-navigation-features.md)): ES's folder rows
+  use the folder's own gamelist entry.
 * **No report screen**: the skips go to the log only (Degauss's rebuild
   dashboard, `--report` and `--audit` have no equivalent).
 * **Scraping** a game of a zip hashes its member (`hasher::zip_member`:
