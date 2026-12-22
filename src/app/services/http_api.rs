@@ -673,6 +673,20 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             ui.post(move || ext::storage_event(&line));
             let _ = ex.respond_text(200, "text/plain", "OK");
         }
+        // Batocera's `batocera-controlcenter` asks for the card on this
+        // window before starting the program that shows it over a game
+        #[cfg(not(feature = "mister-system"))]
+        ("GET", ["controlcenter"]) if installation::is_batocera() => {
+            use crate::app::control_center;
+            if control_center::is_in_front() {
+                ui.post(|| {
+                    let _ = control_center::toggle_in_process();
+                });
+                json_answer(ex, 200, r#"{"msg":"OK"}"#);
+            } else {
+                json_answer(ex, 409, r#"{"msg":"NOT IN FRONT"}"#);
+            }
+        }
         ("POST", ["launch"]) => {
             let Some(path) = text_body(ex, MAX_TEXT_BODY) else {
                 return;

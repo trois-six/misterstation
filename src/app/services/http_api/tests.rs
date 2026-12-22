@@ -578,6 +578,21 @@ fn storage_events_on_a_batocera_installation() {
     assert!(test_util::ext::take_log().is_empty());
 }
 
+/// `batocera-controlcenter` asks the frontend first: 409, and it starts
+/// its own program.
+#[cfg(not(feature = "mister-system"))]
+#[test]
+fn the_control_center_shows_only_in_front() {
+    let api = Api::start(ApiConfig::default());
+    assert_eq!(api.get("/controlcenter").status, 404);
+
+    crate::core::installation::set_batocera_for_test(true);
+    // (nothing shows here: no controlcenter.xml on the test machine)
+    let r = api.get("/controlcenter");
+    assert_eq!(r.status, 409);
+    assert_eq!(r.text(), r#"{"msg":"NOT IN FRONT"}"#);
+}
+
 #[test]
 fn remote_control() {
     let api = Api::start(ApiConfig::default());
