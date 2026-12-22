@@ -264,6 +264,27 @@ fn build_program(
     }
 }
 
+/// `Renderer::init`'s viewport and projection for a window of another size
+/// (the program in use changes).
+#[cfg(not(feature = "mister-system"))]
+fn set_projection(
+    gl: &CurrentGl,
+    programs: &[glow::Program],
+    geometry: &crate::core::renderer::Geometry,
+) {
+    let mvp = projection(geometry);
+    let vp = to_gl_rect(viewport(geometry), geometry.window_height);
+    // SAFETY: the context is current (`CurrentGl`), which made `programs`.
+    unsafe {
+        for &program in programs {
+            gl.use_program(Some(program));
+            let uniform = gl.get_uniform_location(program, "u_mvp");
+            gl.uniform_matrix_4_f32_slice(uniform.as_ref(), false, &mvp);
+        }
+        gl.viewport(vp.x, vp.y, vp.w, vp.h);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Textures
 
@@ -368,6 +389,8 @@ pub struct GlBackend {
     /// Setting the effects up failed: not retried (the frames are shown
     /// without them).
     effects_failed: bool,
+    /// The frame's alpha is the window's: kept through the blending.
+    transparent: bool,
     // Drop order: the context goes before the window (`destroyContext`, then
     // `SDL_DestroyWindow`).
     _context: GLContext,
@@ -376,8 +399,10 @@ pub struct GlBackend {
 
 impl GlBackend {
     /// `createContext` + `setIcon` + `setSwapInterval`, then `Renderer::init`
-    /// (viewport, projection, first `swapBuffers`).
-    pub fn new(mut display: SdlDisplay, vsync: bool) -> Result<Self, String> {
+    /// (viewport, projection, first `swapBuffers`). `transparent`: the
+    /// window shows what is under it where nothing is drawn (Batocera's
+    /// control center over a game).
+    pub fn new(mut display: SdlDisplay, vsync: bool, transparent: bool) -> Result<Self, String> {
         let context = display.window.gl_create_context().map_err(|e| {
             error!("Error creating GL context!\n\t{e}");
             format!("Error creating GL context: {e}")
@@ -455,7 +480,8 @@ impl GlBackend {
                 VERTEX_COL as i32,
             );
 
-            gl.clear_color(0.0, 0.0, 0.0, 1.0);
+            let alpha = if transparent { 0.0 } else { 1.0 };
+            gl.clear_color(0.0, 0.0, 0.0, alpha);
             gl.active_texture(glow::TEXTURE0);
             gl.enable(glow::BLEND);
             gl.pixel_store_i32(glow::PACK_ALIGNMENT, 1);
@@ -496,6 +522,7 @@ impl GlBackend {
             effects_changed: false,
             effect_pass: None,
             effects_failed: false,
+            transparent,
             _context: context,
             display,
         };
@@ -729,10 +756,15 @@ impl GlBackend {
 
     fn set_blend(&mut self, src: Blend, dst: Blend) {
         if self.cache.blend != Some((src, dst)) {
+            let (s, d) = (convert_blend_factor(src), convert_blend_factor(dst));
             // SAFETY: the context is current.
             unsafe {
-                self.gl
-                    .blend_func(convert_blend_factor(src), convert_blend_factor(dst))
+                if self.transparent {
+                    let left = glow::ONE_MINUS_SRC_ALPHA;
+                    self.gl.blend_func_separate(s, d, glow::ONE, left);
+                } else {
+                    self.gl.blend_func(s, d);
+                }
             };
             self.cache.blend = Some((src, dst));
         }
@@ -834,9 +866,6 @@ impl GlBackend {
             return;
         };
         pass.apply(&self.gl, &self.effects, &g);
-        let vp = to_gl_rect(viewport(&g), g.window_height);
-        // SAFETY: the context is current.
-        unsafe { self.gl.viewport(vp.x, vp.y, vp.w, vp.h) };
         // program, texture and scissor were changed behind the cache
         self.cache = StateCache {
             blend: self.cache.blend,
@@ -868,6 +897,17 @@ impl GlBackend {
 }
 
 impl Backend for GlBackend {
+    #[cfg(not(feature = "mister-system"))]
+    fn resize(&mut self, geometry: crate::core::renderer::Geometry) {
+        self.display.geometry = geometry;
+        set_projection(&self.gl, &self.programs, &geometry);
+        // (the program in use changed behind the cache)
+        self.cache = StateCache::default();
+        // (sized for the old window)
+        self.effects_failed = true;
+        self.effects.clear();
+    }
+
     /// Batocera's `GLES20Renderer::getDriverInformation` (`OPENGL ES 2.0`)
     /// and `OpenGL21Renderer`'s (`OPENGL 2.1`): the API, then the driver's
     /// vendor, renderer, version and shading language version when it
@@ -1063,7 +1103,7 @@ mod tests {
                 return;
             }
         };
-        let mut backend = match GlBackend::new(display, false) {
+        let mut backend = match GlBackend::new(display, false, false) {
             Ok(b) => b,
             Err(e) => {
                 crate::test_support::skip("gl", format_args!("no offscreen GL context ({e})"));

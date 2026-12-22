@@ -39,6 +39,9 @@ use crate::core::renderer::software::{SoftwareBackend, Surface};
 use crate::core::renderer::{self, Geometry, Rect};
 use crate::core::resources::resource_manager;
 
+#[cfg(not(feature = "mister-system"))]
+pub mod overlay;
+
 /// ES titles its window with its own name; the window shows MiSTerStation's.
 /// Window rules match the application id, which follows the binary's name
 /// (Batocera's labwc rule `identifier="emulationstation"`), not the title.
@@ -100,6 +103,11 @@ pub fn fit_geometry(config: &VideoConfig, geometry: Geometry, actual: (u32, u32)
 /// `Renderer::createWindow`: `Windowed` / `FullscreenBorderless` flags plus
 /// the renderer's `getWindowFlags()` (`SDL_WINDOW_OPENGL` for GL).
 pub fn window_flags(config: &VideoConfig, opengl: bool) -> u32 {
+    #[cfg(not(feature = "mister-system"))]
+    if config.overlay.is_some() {
+        let api = u32::from(opengl) * sys::SDL_WindowFlags::SDL_WINDOW_OPENGL as u32;
+        return overlay::window_flags(api);
+    }
     let mode = if config.windowed {
         0
     } else if config.fullscreen_borderless {
@@ -266,6 +274,17 @@ fn needs_repaint(event: &SdlEvent) -> bool {
     )
 }
 
+/// Keeps the number of screens for [`super::screen_count`].
+fn note_screens(video: &VideoSubsystem) {
+    #[cfg(not(feature = "mister-system"))]
+    super::SCREENS.store(
+        video.num_video_displays().unwrap_or(1),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    #[cfg(feature = "mister-system")]
+    let _ = video;
+}
+
 // ---------------------------------------------------------------------------
 // Window
 
@@ -326,6 +345,7 @@ impl SdlDisplay {
         mouse.show_cursor(false);
 
         let num_displays = video.num_video_displays().unwrap_or(0);
+        note_screens(&video);
         let display = display_index(config.monitor_id, num_displays);
 
         let (desktop_w, desktop_h, refresh_rate) = match video.desktop_display_mode(display) {
@@ -340,13 +360,20 @@ impl SdlDisplay {
         gl_setup(&video);
 
         let pos = WINDOWPOS_UNDEFINED_MASK | display;
+        let (x, y) = (pos, pos);
+        // Batocera's control center over a game
+        #[cfg(not(feature = "mister-system"))]
+        let (x, y) = config.overlay.map_or((x, y), |o| {
+            overlay::prepare(&o, &video);
+            overlay::position(&o, geometry.window_width)
+        });
         let window = video
             .window(
                 WINDOW_TITLE,
                 geometry.window_width.max(0) as u32,
                 geometry.window_height.max(0) as u32,
             )
-            .position(pos, pos)
+            .position(x, y)
             .set_window_flags(flags)
             .build()
             .map_err(|e| {
@@ -371,6 +398,8 @@ impl SdlDisplay {
             );
         }
         let geometry = fit_geometry(config, geometry, (aw, ah));
+        #[cfg(not(feature = "mister-system"))]
+        overlay::opened(config, &window);
 
         Ok(Self {
             window,
@@ -433,7 +462,11 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
                     let sdl = display.sdl.clone();
                     let geometry = display.geometry;
                     let refresh_rate = display.refresh_rate;
-                    let backend = super::gl::GlBackend::new(display, config.vsync)?;
+                    #[cfg(not(feature = "mister-system"))]
+                    let transparent = config.overlay.is_some_and(|o| o.transparent);
+                    #[cfg(feature = "mister-system")]
+                    let transparent = false;
+                    let backend = super::gl::GlBackend::new(display, config.vsync, transparent)?;
                     (geometry, refresh_rate, Box::new(backend), sdl)
                 }
                 #[cfg(not(feature = "gl"))]
@@ -694,6 +727,9 @@ impl SdlEvents {
         if needs_repaint(&event) {
             renderer::invalidate();
         }
+        if let (SdlEvent::Display { .. }, Some(video)) = (&event, &self.video) {
+            note_screens(video);
+        }
         // Degauss: a duplicate press (an event ES ignores)
         if let Some((id, value, timestamp)) = press_of(&event)
             && !self.repeats.keeps(id, value, u64::from(timestamp) * 1000)
@@ -927,6 +963,8 @@ pub(super) mod tests {
             fb_device: String::new(),
             background_joystick_input: false,
             turn_screen_size: false,
+            #[cfg(not(feature = "mister-system"))]
+            overlay: None,
         }
     }
 

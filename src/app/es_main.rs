@@ -751,6 +751,8 @@ pub fn video_config_from_settings(
         fb_device: settings::get_string("FbDevice"),
         background_joystick_input: settings::get_bool("BackgroundJoystickInput"),
         turn_screen_size: false,
+        #[cfg(all(feature = "sdl", not(feature = "mister-system")))]
+        overlay: None,
     })
 }
 

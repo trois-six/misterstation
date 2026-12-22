@@ -327,6 +327,10 @@ pub struct VideoConfig {
     /// the window's size, ES's quirk with `--screenrotate`. Only the
     /// framebuffer display (MiSTer) reads it.
     pub turn_screen_size: bool,
+    /// The window of Batocera's control center over a game, in place of
+    /// the frontend's (SDL only).
+    #[cfg(all(feature = "sdl", not(feature = "mister-system")))]
+    pub overlay: Option<sdl::overlay::Overlay>,
 }
 
 /// A live display: the renderer backend for [`crate::core::renderer::init`]
@@ -339,6 +343,17 @@ pub struct Platform {
     /// `SDL_DisplayMode::refresh_rate`): the main loop runs at most one
     /// frame per refresh.
     pub refresh_rate: i32,
+}
+
+/// The screens the desktop has (`SDL_GetNumVideoDisplays`).
+#[cfg(not(feature = "mister-system"))]
+static SCREENS: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(1);
+
+/// `SDL_GetNumVideoDisplays`, from any thread: as SDL last told it, 1
+/// with the other platforms.
+#[cfg(not(feature = "mister-system"))]
+pub fn screen_count() -> i32 {
+    SCREENS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Opens the display and input devices (`Renderer::init` +
