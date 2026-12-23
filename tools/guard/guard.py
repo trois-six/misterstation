@@ -706,6 +706,9 @@ def guard_coverage(args):
     if "llvm-tools" not in llvm_tools:
         raise Skip(f"llvm-tools not installed for {TOOLCHAIN} (rustup component add llvm-tools --toolchain "
                    f"{TOOLCHAIN})")
+    # what earlier runs left would be measured with this one: their profiles,
+    # and their programs when a change of the dependencies renamed them
+    run(["cargo", "llvm-cov", "clean", "--workspace"], env=env)
     log = os.path.join(WORK, "coverage-tests.log")
     if os.path.exists(log):
         os.remove(log)

@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-23
+
+* **Update**: [Development](development.md): the coverage guard removes what earlier runs left before it measures.
+
 ## 2026-12-22
 
 * **Update**: [RomM](porting/batocera-romm.md): SYNCHRONIZE AT START can be turned off; [Degauss's navigation features](porting/degauss-navigation-features.md): FOLDER POSITION hidden where folders are never listed.
