@@ -68,19 +68,22 @@ impl ArtworkPrefetch {
     /// One update of the list shown (`None`: another screen). `delta_time`
     /// in milliseconds.
     pub fn advance(&mut self, view: Option<&dyn IGameListView>, delta_time: i32) {
-        let place = view.and_then(|v| {
-            let (index, count) = v.cursor_place()?;
-            Some(Place {
-                view: v.id(),
-                index,
-                count,
-            })
-        });
-        let (Some(view), Some(place)) = (view, place) else {
+        let Some(view) = view else {
             if self.place.is_some() {
                 *self = Self::default();
             }
             return;
+        };
+        let Some((index, count)) = view.cursor_place() else {
+            // the list moves (every press makes it move until the button is
+            // released): what is ready is kept for where it stops
+            self.rest = 0;
+            return;
+        };
+        let place = Place {
+            view: view.id(),
+            index,
+            count,
         };
         if self.place != Some(place) {
             if let Some(old) = self.place.filter(|o| o.view == place.view) {
@@ -178,6 +181,7 @@ fn moved_backwards(from: usize, to: usize, count: usize) -> bool {
 mod tests {
     use super::*;
     use crate::app::views::view_controller::test_util::*;
+    use crate::core::gui_component::GuiComponent;
 
     #[test]
     fn neighbours_go_round_the_list() {
@@ -236,6 +240,11 @@ mod tests {
         }
         // (the entry left and a new third next one)
         assert_eq!(p.held(), 6);
+        // a button held: the list moves, what is ready stays
+        view.input(&keyboard(), key("down", 1));
+        p.advance(Some(&view), 250);
+        assert_eq!(p.held(), 6);
+        view.input(&keyboard(), key("down", 0));
         // another screen: everything let go
         p.advance(None, 16);
         assert_eq!(p.held(), 0);
