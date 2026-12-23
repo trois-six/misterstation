@@ -29,6 +29,7 @@ pub mod gui_mister_unpack;
 pub mod gui_music_source;
 pub mod gui_net_play;
 pub mod gui_net_play_settings;
+pub mod gui_qr_code;
 pub mod gui_random_collection_options;
 pub mod gui_retro_achievements;
 pub mod gui_retro_achievements_settings;

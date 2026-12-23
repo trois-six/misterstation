@@ -7794,6 +7794,17 @@ msgstr ""
 msgid "Local files"
 msgstr ""
 
+msgid ""
+"THE WEB PAGE IS NOT OPEN TO THE NETWORK.\n"
+"TURN ON ENABLE WEB API AND ENABLE PUBLIC WEB API ACCESS, THEN CLOSE THIS MENU TO APPLY."
+msgstr ""
+
+msgid "THE PAGE ASKS FOR THE WEB API TOKEN"
+msgstr ""
+
+msgid "WEB PAGE ADDRESS"
+msgstr ""
+
 msgid "ENABLE WEB API"
 msgstr ""
 

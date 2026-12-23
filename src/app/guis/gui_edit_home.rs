@@ -50,7 +50,7 @@ pub fn open_settings() {
 
 /// Shows the saved organisation: the systems listed again, the views made
 /// again, from the first screen (the list shown may be gone).
-fn apply_changes() {
+pub(crate) fn apply_changes() {
     delete_guis_above_view_controller();
     collection_system_manager::update_systems_list();
     if view_controller::is_initialized() {
@@ -81,7 +81,7 @@ pub fn open_editor() {
 }
 
 /// The rows of the system view as they are, hidden ones included.
-fn shown_rows() -> Vec<Row> {
+pub(crate) fn shown_rows() -> Vec<Row> {
     let home = personal_home::home();
     system_data::with_system_vector(|systems| {
         systems
@@ -230,18 +230,22 @@ fn reopen(draft: &Draft, at: &[usize], cursor: usize, list: ComponentId) {
     });
 }
 
-/// SAVE: refused when nothing would be shown.
-fn save_draft(draft: &Draft) {
-    let home = draft.borrow().clone();
-    let visible = |row: &Row| {
+/// Whether the system view would show something.
+pub(crate) fn shows_something(home: &Home) -> bool {
+    home.rows.iter().any(|row| {
         !row.hidden
-            && (personal_index(&home, &row.system).is_some()
+            && (personal_index(home, &row.system).is_some()
                 || system_data::with_system_vector(|v| {
                     v.iter()
                         .any(|s| s.get_name() == row.system && s.get_displayed_game_count() > 0)
                 }))
-    };
-    if !home.rows.iter().any(visible) {
+    })
+}
+
+/// SAVE: refused when nothing would be shown.
+fn save_draft(draft: &Draft) {
+    let home = draft.borrow().clone();
+    if !shows_something(&home) {
         message(tr("AT LEAST ONE SYSTEM MUST STAY SHOWN."));
         return;
     }

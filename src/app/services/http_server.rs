@@ -304,6 +304,15 @@ impl<'a> Exchange<'a> {
         let Ok((mut file, len)) = file else {
             return self.respond_text(404, "text/html", "404 not found");
         };
+        // a browser takes the file for what it is said to be, and an SVG
+        // opened alone (a theme's, a scraped one) runs no script
+        self.add_header("X-Content-Type-Options", "nosniff");
+        if content_type == "image/svg+xml" {
+            self.add_header(
+                "Content-Security-Policy",
+                "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+            );
+        }
         let head = self.head(200, content_type, Some(len));
         self.stream.write_all(&head)?;
         let copied = io::copy(&mut (&mut file).take(len), self.stream)?;

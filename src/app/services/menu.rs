@@ -12,13 +12,16 @@
 //! masked in its row and typed in a password entry), and ALLOW
 //! DESTRUCTIVE WEB API REQUESTS (`WebApiDestructive`). A change applies
 //! when the menu closes (the server is started, stopped or restarted):
-//! no reboot. The keys are written only when not at their default, so
+//! no reboot. WEB PAGE ADDRESS shows where to open the page and its QR
+//! code (Degauss's Open Address / QR Code). The keys are written only when not at their default, so
 //! `es_settings.cfg` stays as ES writes it while the API is unused.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::{PORT, PUBLIC_WEB_ACCESS, WEB_API, WEB_API_DESTRUCTIVE, WEB_API_TOKEN};
+use crate::app::api_system;
+use crate::app::guis::gui_qr_code::GuiQrCode;
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::guis::menu_stubs::MenuFlagsRef;
 use crate::core::components::switch_component::SwitchComponent;
@@ -70,6 +73,42 @@ fn switch(state: bool) -> Rc<RefCell<SwitchComponent>> {
     comp
 }
 
+/// WEB PAGE ADDRESS: where a phone or a computer opens the web page, with
+/// its QR code (`ip`: this machine's address). The token is not in it: the page asks for it.
+pub(super) fn show_address(ip: &str) {
+    let message = |text: &str| window::push_gui(gui_component::make(GuiMsgBox::new(text)));
+    if !super::is_public() {
+        message(tr(
+            "THE WEB PAGE IS NOT OPEN TO THE NETWORK.\nTURN ON ENABLE WEB API AND ENABLE PUBLIC WEB API ACCESS, THEN CLOSE THIS MENU TO APPLY.",
+        ));
+        return;
+    }
+    if ip == api_system::NOT_CONNECTED {
+        message(tr("NOT CONNECTED"));
+        return;
+    }
+    let url = page_url(ip);
+    let text = format!(
+        "{}\n{url}\n{}",
+        tr("SCAN THE CODE WITH YOUR PHONE, OR OPEN"),
+        tr("THE PAGE ASKS FOR THE WEB API TOKEN")
+    );
+    window::push_gui(gui_component::make(GuiQrCode::new(
+        tr("WEB PAGE ADDRESS"),
+        &text,
+        &url,
+    )));
+}
+
+/// The page's address on this machine's address `ip` (IPv6 in brackets).
+pub(super) fn page_url(ip: &str) -> String {
+    if ip.contains(':') {
+        format!("http://[{ip}]:{PORT}/")
+    } else {
+        format!("http://{ip}:{PORT}/")
+    }
+}
+
 /// Adds the rows (the `web_api_rows` hook).
 pub fn add_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
     add_rows(s);
@@ -116,6 +155,14 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
             })),
         );
     }
+
+    s.add_entry(
+        tr("WEB PAGE ADDRESS"),
+        true,
+        Some(Rc::new(|| show_address(&api_system::get_ip_address()))),
+        false,
+        false,
+    );
 
     let destructive = switch(settings::get_bool_or(WEB_API_DESTRUCTIVE, false));
     s.add_with_description(

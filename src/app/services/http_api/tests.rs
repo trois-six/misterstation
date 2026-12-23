@@ -238,6 +238,49 @@ fn small_helpers() {
 
 // Through the server ----------------------------------------------------------------
 
+/// Runs `client` on another thread while this one plays the UI thread.
+fn run<T: Send + 'static>(
+    addr: SocketAddr,
+    client: impl FnOnce(SocketAddr) -> T + Send + 'static,
+) -> T {
+    let handle = std::thread::spawn(move || client(addr));
+    while !handle.is_finished() {
+        pump();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    pump();
+    handle.join().unwrap()
+}
+
+/// One request to the server at `addr`.
+pub(in crate::app::services) fn send(
+    addr: SocketAddr,
+    method: &str,
+    target: &str,
+    headers: &[&str],
+    body: &[u8],
+) -> ClientResponse {
+    let (method, target) = (method.to_owned(), target.to_owned());
+    let headers: Vec<String> = headers.iter().map(|h| (*h).to_owned()).collect();
+    let body = body.to_vec();
+    run(addr, move |addr| {
+        let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
+        http_server::request(
+            addr,
+            &method,
+            &target,
+            &headers,
+            &body,
+            http_server::Limits {
+                connect: Duration::from_secs(2),
+                io: Duration::from_secs(20),
+                max_body: 16 << 20,
+            },
+        )
+        .unwrap()
+    })
+}
+
 struct Api {
     fx: Fixture,
     nes: SystemDataRef,
@@ -261,38 +304,8 @@ impl Api {
         file_id(&self.path(name))
     }
 
-    /// Runs `client` on another thread while this one plays the UI thread.
-    fn run<T: Send + 'static>(&self, client: impl FnOnce(SocketAddr) -> T + Send + 'static) -> T {
-        let addr = self.addr;
-        let handle = std::thread::spawn(move || client(addr));
-        while !handle.is_finished() {
-            pump();
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        pump();
-        handle.join().unwrap()
-    }
-
     fn send(&self, method: &str, target: &str, headers: &[&str], body: &[u8]) -> ClientResponse {
-        let (method, target) = (method.to_owned(), target.to_owned());
-        let headers: Vec<String> = headers.iter().map(|h| (*h).to_owned()).collect();
-        let body = body.to_vec();
-        self.run(move |addr| {
-            let headers: Vec<&str> = headers.iter().map(String::as_str).collect();
-            http_server::request(
-                addr,
-                &method,
-                &target,
-                &headers,
-                &body,
-                http_server::Limits {
-                    connect: Duration::from_secs(2),
-                    io: Duration::from_secs(20),
-                    max_body: 16 << 20,
-                },
-            )
-            .unwrap()
-        })
+        send(self.addr, method, target, headers, body)
     }
 
     fn get(&self, target: &str) -> ClientResponse {
@@ -980,7 +993,7 @@ fn files_and_pages() {
     // the repository's resources (the tests run from its root)
     let r = api.get("/index.html");
     assert_eq!(r.status, 200);
-    assert!(r.text().contains("MiSTerStation web services"));
+    assert!(r.text().contains("app.js"));
     let r = api.get("/main.css");
     assert_eq!(
         (r.status, r.header("content-type")),
@@ -1085,4 +1098,62 @@ fn the_music_and_its_sources() {
     assert_eq!(streaming::selected(), None);
     streaming::unlink(Service::Jellyfin);
     settings::set_string("audio.jellyfin.playlist", "");
+}
+
+/// The network's clients through the whole handler: the web page's routes
+/// have the rules of all others.
+#[test]
+fn the_web_page_and_its_routes_need_the_token() {
+    let _fx = Fixture::new();
+    let page = |headers: &[(&str, &str)], path: &str| {
+        let mut req = request_with("192.168.1.20:4000", headers, "");
+        path.clone_into(&mut req.path);
+        req
+    };
+    let public = ApiConfig {
+        public: true,
+        token: "abcd-efgh-ijkl".to_owned(),
+        ..ApiConfig::default()
+    };
+    for path in ["/web/games", "/web/home", "/app.js", "/index.html"] {
+        assert!(matches!(
+            authorize(&page(&[], path), &public),
+            Access::Denied(401, _)
+        ));
+        assert!(matches!(
+            authorize(&page(&[], path), &ApiConfig::default()),
+            Access::Denied(403, _)
+        ));
+    }
+    // a browser opening the page is asked for the token, a script is not
+    let browser = [("Accept", "text/html,application/xhtml+xml")];
+    assert!(opens_the_page(&page(&browser, "/")));
+    assert!(opens_the_page(&page(&browser, "/index.html")));
+    assert!(!opens_the_page(&page(&browser, "/web/state")));
+    assert!(!opens_the_page(&page(&[("Accept", "*/*")], "/")));
+    assert!(!opens_the_page(&page(&[], "/")));
+    assert!(!SIGN_IN.contains("http://") && !SIGN_IN.contains("https://"));
+}
+
+/// The page asks nothing of another server, and puts no data in as HTML.
+#[test]
+fn the_page_is_self_contained() {
+    let _lock = crate::core::test_lock::lock();
+    for file in ["index.html", "app.js", "main.css"] {
+        let path = format!("{}/resources/services/{file}", env!("CARGO_MANIFEST_DIR"));
+        let text = std::fs::read_to_string(path).unwrap();
+        for bad in [
+            "http://",
+            "https://",
+            "url(",
+            "@import",
+            "innerHTML",
+            "outerHTML",
+            "insertAdjacentHTML",
+            "document.write",
+            "eval(",
+        ] {
+            assert!(!text.contains(bad), "{bad} in {file}");
+        }
+    }
 }

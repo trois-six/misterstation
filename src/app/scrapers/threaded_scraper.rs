@@ -168,6 +168,14 @@ pub fn is_running() -> bool {
     instance().is_some()
 }
 
+/// The games taken so far and those of the running run, if any.
+#[must_use]
+pub fn progress() -> Option<(usize, usize)> {
+    instance()
+        .as_ref()
+        .map(|s| (s.started.load(Ordering::Acquire).min(s.total), s.total))
+}
+
 /// `ThreadedScraper::stop()`: the workers end after their current game,
 /// which a wait for a busy server (`Retry-After`) no longer holds.
 pub fn stop() {

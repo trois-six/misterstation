@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: Batocera web API and Zaparoo
-description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
+description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, our own web page (library, collections, personal home, scraper, remote control) compared with Degauss's, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T21:23:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-22T22:15:46Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -18,6 +18,7 @@ sources:
   - { id: zaparoo-esapi, resource: https://github.com/ZaparooProject/zaparoo-core/blob/main/pkg/platforms/shared/esapi/esapi.go, title: "Zaparoo Core EmulationStation API client" }
   - { id: zaparoo-api, resource: https://github.com/ZaparooProject/zaparoo-core/blob/main/pkg/api/server.go, title: "Zaparoo Core API server" }
   - { id: upstream, resource: /research/batocera/upstream-2026-12.md, title: "Batocera upstream review, December 2026" }
+  - { id: degauss-web, resource: https://github.com/giancarloerra/Degauss/blob/v1.3.5/docs/web-access.md, title: "Degauss, Web Access (v1.3.5)" }
 ---
 
 # Batocera web API and Zaparoo
@@ -66,8 +67,9 @@ preloaded[^bato-http], where `services::start` runs too.
 | `HttpServerThread` (cpp-httplib) | `src/app/services/http_server.rs` (server and minimal client), `src/app/services/mod.rs` (start, stop, settings, running game) |
 | `HttpServerThread::run` routes, `HttpApi` | `src/app/services/http_api.rs` |
 | RapidJSON `PrettyWriter` | `src/app/services/json.rs` (compact writer); reading through `scrapers::rapid_json` |
-| `resources/services/index.html`, `main.css` | `resources/services/index.html`, `main.css` (rewritten; without them a built-in page titled `MiSTerStation services`, Batocera's names EmulationStation) |
-| ENABLE PUBLIC WEB API ACCESS (`GuiMenu`) | `src/app/services/menu.rs`, through `menu_stubs::web_api_rows` |
+| (none) | `src/app/services/http_web.rs`, `http_web/home.rs`: the routes of our web page |
+| `resources/services/index.html`, `main.css` | `resources/services/index.html`, `main.css`, `app.js` (rewritten; without them a built-in page titled `MiSTerStation services`, Batocera's names EmulationStation) |
+| ENABLE PUBLIC WEB API ACCESS (`GuiMenu`) | `src/app/services/menu.rs`, through `menu_stubs::web_api_rows`; WEB PAGE ADDRESS (added) with `src/app/guis/gui_qr_code.rs` |
 | `ZaparooSupport`, the game menu's ZAPAROO group | `src/app/zaparoo.rs` |
 
 ## Settings
@@ -95,6 +97,11 @@ box. Batocera asks for a reboot; here the menu applies the change when
 it closes (`services::apply_settings`: the server is started, stopped or
 restarted).
 
+WEB PAGE ADDRESS (added) shows the page's address and its QR code (the
+code of the [RomM](batocera-romm.md) pairing). The token is not in the
+code: the page asks for it. While the page is not open to the network,
+the row says what to turn on.
+
 ## Access
 
 * Requests from a loopback address are served without a token
@@ -107,6 +114,13 @@ restarted).
   cookie. Otherwise `401`, after which the server waits 1 s before
   serving anyone (one thread: about one guess a second). Tokens are
   compared in constant time.
+* A browser opening the page without the token (`GET /` or `/index.html`
+  accepting `text/html`) gets the same `401` with a form asking for it.
+  The page takes the token out of the address. `POST /web/logout` forgets
+  the cookie, which lasts as long as the browser's session.
+* The page is sent with a `Content-Security-Policy` (nothing but this
+  server, never in another site's frame), and every file with
+  `X-Content-Type-Options: nosniff`; an SVG opened alone runs no script.
 * Clients on this machine are trusted, as in Batocera: on a multi-user
   desktop any local user drives the frontend (a documented limit).
 * A browser request carrying an `Origin` that is not the server (another
@@ -279,12 +293,82 @@ Upstream 292e9dcf, fbea5d9e, e90d184e, 95ece2a6 and 35402df4[^upstream]
 
 ## The web page
 
-Rewritten (Batocera's page[^bato-page] is MIT; its behavior is kept): systems
-(logos, or full names) on the left, games of the chosen system (lazy
-image, name, description, Play) on the right, and Reload games, Exit and
-Stop the running game buttons. Texts are inserted as text, not HTML
-(Batocera built HTML from game names and descriptions); request errors
-show the server's message (for example the destructive opt-in).
+Our own design and code (`index.html`, `main.css`, `app.js`: about 50 KB,
+no library, English as Batocera's page[^bato-page], whose systems, games,
+Play, Reload, Exit and Stop are kept). It offers what Degauss's Web
+Access offers[^degauss-web], re-implemented from its public documentation
+only (Degauss is under the PolyForm Noncommercial license: none of its
+code, texts, images or design was used or looked at).
+
+* Texts of the library go in as text, never as HTML, and the page asks
+  nothing of another server (both checked by a test). The badges of
+  RetroAchievements and the covers of the network music, on other
+  servers, are not shown.
+* Usable on a phone and with a keyboard: every action is a button, a
+  link or a field; the arrows move in the lists, and drive the TV in
+  Remote.
+* It asks again only what changes on the screen shown (the running game
+  and the music every 5 s, the scraper every 4 s), and only while the
+  page is seen. When MiSTerStation stops answering it says so and looks
+  every 5 s for its return; no action is ever sent twice.
+* While a game runs, the library waits (`503`), and Playing shows the
+  game, its save states and achievements.
+
+### Its routes
+
+Added, not Batocera's; under the access rules of every route. Those that
+change something are `POST`, with bodies of 16 KB at most (512 KB for the
+home; `413` above).
+
+| Route | Notes |
+|---|---|
+| `GET /web/state` | version, game running, what the UI mode allows, the scraper's progress |
+| `GET /web/games` | a list in pages (60 rows, 200 at most) with its total, its letters and the folders above. `system`, `folder` (an id), `search`, `genre`, `developer`, `publisher`, `lang`, `region`, `year` (`1991`, `1990s`), `players` (`2`, `2+`), `favorites=1`, `played=yes` or `no`, `hidden=1`, `sort` (`name`, `lastplayed`, `playcount`, `rating`, `releasedate`), `order=desc`, `offset`, `limit` |
+| `GET /web/random` | one game of the same query |
+| `GET /web/facets` | the values of each filter, with their number of games |
+| `GET`, `POST /web/collections`; `POST /web/collections/entry`, `/delete` | the custom collections; a game added or taken out (`favorites` too); deleting one is destructive |
+| `GET`, `POST /web/home` | the [personal home](degauss-navigation-features.md), whole, with a `revision`: `409` when it changed since it was read |
+| `GET`, `POST /web/cores` | a game's core version on a MiSTer |
+| `POST /web/scraper`, `/web/scraper/stop` | the scraper of the TV's settings, on systems or one game |
+| `POST /web/screensaver`, `/web/logout` | |
+
+* Kiosk and Kid modes hold for these routes: a hidden game is not
+  listed, and what the mode takes off the menus answers `403` (favorites
+  stay in Kiosk, as on the TV). Batocera's routes keep their answers in
+  every mode.
+* Folders and games are named by their ids, never by a path; the name of
+  a collection or folder is cleaned as the menus do.
+
+### Compared with Degauss
+
+| Degauss's web feature | Here |
+|---|---|
+| Systems, folders, zip contents, breadcrumbs, artwork | added (systems and artwork existed) |
+| Five views of the lists | added, kept by the browser; the TV's are not changed |
+| Search, filters, order, pages, letters | added |
+| Random game or favorite, within the filters | added |
+| Game information, description | added |
+| Last played, favorites | added; one list of favorites, no favorites folders (ours are ES's) |
+| Collections | added: custom collections. Saving a search as a collection stays on the TV (dynamic collections) |
+| Personal home: folders, order, hiding, three levels | added |
+| Artwork upload, checked, 16 MB | the route existed, for more media (video, manual); the page added. The server checks the type and stops at 1 GB, the page at 16 MB for pictures; a picture is not decoded before it is saved |
+| Scraper: start, missing only, progress, stop | added. Choosing among matches, sources and accounts stays on the TV |
+| Core choice per game | added: the version of a game's core. The system's stays on the TV |
+| Remote control, attract mode | the route existed; the page and the screensaver added |
+| Launch | existed. Beyond Degauss, the page works while a game runs: stop it, load a save state, achievements |
+| Reconnection, no command sent twice, edit conflicts | added |
+| Kiosk restrictions | added for the new routes |
+| QR code, sign in, sign out | added |
+| CRT image effect | added, a choice of the browser |
+| HTTPS, session of 30 days | left out: owner's decisions (a certificate every browser warns about; a lasting cookie) |
+| Settings, themes and their editor, layouts, controllers, INI profile, scripts, core updates and catalogue | left out: owner's decision, they open the machine's settings to the network. On the TV |
+| Pictures for systems and folders | left out: they come from the theme |
+| Artwork pack matching | left out: on the TV |
+| Discover with AI | left out: paid services outside, no counterpart here |
+| Versioned API with OpenAPI, events | left out: Batocera's API is the one clients know |
+
+Degauss does not upload, rename or delete ROMs from its page; neither
+does ours (Batocera's `/removegames` stays destructive).
 
 ## Zaparoo (W6)
 
@@ -383,6 +467,8 @@ service's `on-nfc-connect` scripts launch the game when the tag is read
 | `/runningGame/savestates` | the layouts' folders listed and one `stat` per state of the system or core, on the server thread, per request |
 | Per request | one request head buffer (at most 16 KB), the answer; library routes: one posted function (or one per 32 KB part of a game list) |
 | Game list of 5000 games | about 160 parts of 32 KB; never the whole document in memory (Batocera builds it in one string) |
+| The web page's lists | the games looked at on the UI thread in steps of 4 ms at most, sorted on the server's thread; nothing kept between two requests |
+| The web page open | the requests above; hidden or closed, none |
 | `/addgames` on a system not loaded | `es_systems.cfg` and its overlays parsed once (the start-up parsing, `SystemData::load_system_named`), the folder scanned, the gamelist read; no theme loaded (Batocera's `withTheme` off; the port's first version parsed the system's theme, tens of ms of SD card reads with a full theme, for a system destroyed at the end of the request) |
 | Zaparoo, not running | nothing at startup; one refused connection to 127.0.0.1 when the game menu opens (tens of microseconds) |
 | Zaparoo, running | one `/health` exchange when the game menu opens (at most 100 ms), none once it answered |
@@ -423,6 +509,11 @@ Unit tests, all on 127.0.0.1 with ephemeral ports (no external network):
   traversal, storage events on a Batocera installation only), and a UI
   function given
   up on never running.
+* `services::http_web::tests`: lists, folders, paging, filters, orders,
+  letters, random, the UI modes, collections, the personal home (a
+  conflict, invalid ones), the scraper, the destructive opt-in, size
+  limits, ids that are paths, other sites. The page itself was driven in
+  a headless browser against fake answers, not on a MiSTer.
 * `services::tests`: settings, start and stop by the settings, free when
   off, the menu rows and the token made up.
 * `zaparoo::tests`: health answers, probing a fake Zaparoo, escaping,
@@ -440,3 +531,4 @@ Unit tests, all on 127.0.0.1 with ephemeral ports (no external network):
 [^zaparoo-esapi]: Zaparoo Core EmulationStation API client
 [^zaparoo-api]: Zaparoo Core API server
 [^upstream]: Batocera upstream review, December 2026
+[^degauss-web]: Degauss, Web Access (v1.3.5)

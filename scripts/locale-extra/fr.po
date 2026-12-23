@@ -6240,3 +6240,15 @@ msgstr "Document non pris en charge"
 # machine translation, to review
 msgid "SCROLL"
 msgstr "DÉFILER"
+
+# machine translation, to review
+msgid "WEB PAGE ADDRESS"
+msgstr "ADRESSE DE LA PAGE WEB"
+
+# machine translation, to review
+msgid "THE PAGE ASKS FOR THE WEB API TOKEN"
+msgstr "LA PAGE DEMANDE LE JETON DE L'API WEB"
+
+# machine translation, to review
+msgid "THE WEB PAGE IS NOT OPEN TO THE NETWORK.\nTURN ON ENABLE WEB API AND ENABLE PUBLIC WEB API ACCESS, THEN CLOSE THIS MENU TO APPLY."
+msgstr "LA PAGE WEB N'EST PAS OUVERTE AU RÉSEAU.\nACTIVEZ L'API WEB ET SON ACCÈS PUBLIC, PUIS FERMEZ CE MENU POUR APPLIQUER."

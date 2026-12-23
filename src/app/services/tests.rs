@@ -163,13 +163,13 @@ fn menu_rows() {
     let mut s = GuiSettings::new("OTHER SETTINGS");
     let flags = std::rc::Rc::new(MenuFlags::default());
     menu_stubs::web_api_rows(&mut s, &flags);
-    assert_eq!(gui_settings::test_util::labels(s.menu()).len(), 4);
+    assert_eq!(gui_settings::test_util::labels(s.menu()).len(), 5);
     let mut s = GuiSettings::new("OTHER SETTINGS");
     let sw = menu::add_rows(&mut s);
     // the switch rows have a description: the helper shows them empty
     assert_eq!(
         gui_settings::test_util::labels(s.menu()),
-        ["", "", "WEB API TOKEN", ""]
+        ["", "", "WEB API TOKEN", "WEB PAGE ADDRESS", ""]
     );
     assert!(sw.iter().all(|c| !c.borrow().get_state()));
 
@@ -224,4 +224,42 @@ fn tokens() {
             .all(|c| c == '-' || (c.is_ascii_alphanumeric() && !"lo01".contains(c)))
     );
     assert!(!menu::host_name().is_empty());
+}
+
+/// WEB PAGE ADDRESS: the address and its code once the page is open to the
+/// network, never the token.
+#[test]
+fn the_address_of_the_page() {
+    use crate::app::api_system::NOT_CONNECTED;
+    use crate::app::guis::gui_qr_code::GuiQrCode;
+
+    assert_eq!(menu::page_url("192.168.1.5"), "http://192.168.1.5:1234/");
+    assert_eq!(menu::page_url("fd00::1"), "http://[fd00::1]:1234/");
+
+    let _fx = Fixture::new();
+    clear_keys();
+    let shown = |ip: &str| {
+        menu::show_address(ip);
+        let top = window::peek_gui().unwrap();
+        let text = top
+            .borrow()
+            .as_any()
+            .downcast_ref::<GuiQrCode>()
+            .filter(|g| g.panel().has_code())
+            .map(|g| g.panel().message());
+        window::remove_gui(top.borrow().id());
+        text
+    };
+    assert_eq!(shown("192.168.1.5"), None);
+    settings::set_bool(WEB_API, true);
+    settings::set_bool(PUBLIC_WEB_ACCESS, true);
+    settings::set_string(WEB_API_TOKEN, "secret-token");
+    apply_settings();
+    assert!(is_public());
+    assert_eq!(shown(NOT_CONNECTED), None);
+    let text = shown("192.168.1.5").unwrap();
+    assert!(text.contains("http://192.168.1.5:1234/"), "{text}");
+    assert!(!text.contains("secret-token"));
+    stop();
+    clear_keys();
 }
