@@ -949,6 +949,9 @@ fn downloaded_media_again() {
 }
 
 #[cfg(test)]
+mod flow_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::app::guis::gui_settings::test_util::*;
@@ -959,17 +962,20 @@ mod tests {
         with_top::<GuiSettings, _>(|s| labels(s.menu()))
     }
 
-    fn set_up(batocera: bool) -> Env {
+    pub(super) fn set_up(batocera: bool) -> Env {
         let env = Env::new();
         installation::set_batocera_for_test(batocera);
         if batocera {
             std::fs::create_dir_all(env.home.path().join("configs/emulationstation")).unwrap();
         }
+        // (no library left by another test)
+        system_conf::set(config::ENABLED, "");
+        library::prepare(Vec::new);
         system_conf::set(config::ENABLED, "1");
         env
     }
 
-    fn pair(url: &str) {
+    pub(super) fn pair(url: &str) {
         system_conf::set(config::URL, url);
         config::save_credentials(&config::Credentials {
             token: "secret".into(),

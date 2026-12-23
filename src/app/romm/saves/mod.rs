@@ -1144,4 +1144,4 @@ pub fn refresh_states() {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

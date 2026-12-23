@@ -988,11 +988,13 @@ pub(crate) mod test_util {
     use crate::core::components::component_list::ComponentList;
     use crate::core::components::i_list::IListComponent;
     use crate::core::components::menu_component::MenuComponent;
+    use crate::core::components::multi_line_menu_entry::MultiLineMenuEntry;
     use crate::core::components::option_list_component::OptionListComponent;
     use crate::core::components::switch_component::SwitchComponent;
     use crate::core::components::test_util;
     use crate::core::components::text_component::TextComponent;
     use crate::core::gui_component::{self, BasicComponent, ComponentRef};
+    use crate::core::guis::gui_msg_box::GuiMsgBox;
     use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, InputType};
     use crate::core::utils::file_system_util;
     use crate::core::window;
@@ -1057,7 +1059,7 @@ pub(crate) mod test_util {
         }
     }
 
-    fn keyboard() -> InputConfig {
+    pub fn keyboard() -> InputConfig {
         let cfg = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
         let key = |id| Input::new(DEVICE_KEYBOARD, InputType::Key, id, 1, true);
         cfg.map_input("up", key(SDLK_UP));
@@ -1159,6 +1161,85 @@ pub(crate) mod test_util {
             list.names().map(str::to_owned).collect(),
             list.get_selected_objects(),
         )
+    }
+
+    /// The label of each row of the top [`super::GuiSettings`], the rows
+    /// with a description included.
+    pub fn shown_labels() -> Vec<String> {
+        with_top::<super::GuiSettings, _>(|s| {
+            let menu = s.menu().borrow();
+            let list = menu.list().borrow();
+            let label = |c: &ComponentRef| {
+                text_of(c).or_else(|| {
+                    c.borrow()
+                        .as_any()
+                        .downcast_ref::<MultiLineMenuEntry>()
+                        .map(|e| e.get_text().to_owned())
+                })
+            };
+            let rows = list.ilist().entries.iter();
+            rows.map(|e| label(&e.data.elements[0].component).unwrap_or_default())
+                .collect()
+        })
+    }
+
+    /// Presses and releases `button` (`ok` for the confirm button) on the
+    /// top GUI, then lets what it asked for happen.
+    pub fn press_button(button: &str) {
+        let button = if button == "ok" {
+            crate::core::input_config::button_ok()
+        } else {
+            button
+        };
+        let config = keyboard();
+        let input = config.get_input_by_name(button).expect("a mapped button");
+        for value in [1, 0] {
+            window::input(&config, Input { value, ..input });
+        }
+        window::flush_deferred();
+    }
+
+    /// Puts the cursor of the top [`super::GuiSettings`] on the row
+    /// `label` and confirms.
+    pub fn choose_row(label: &str) {
+        let rows = shown_labels();
+        let row = rows.iter().position(|l| l == label);
+        let row = row.unwrap_or_else(|| panic!("no row {label}: {rows:?}"));
+        let at = || {
+            with_top::<super::GuiSettings, _>(|s| {
+                let menu = s.menu().borrow();
+                let list = menu.list().borrow();
+                list.ilist().cursor
+            })
+        };
+        for _ in 0..rows.len() * 2 {
+            let at = usize::try_from(at()).unwrap_or(0);
+            if at == row {
+                press_button("ok");
+                return;
+            }
+            press_button(if at < row { "down" } else { "up" });
+        }
+        panic!("the cursor does not reach {label}");
+    }
+
+    /// The text of the message box on top.
+    pub fn box_text() -> String {
+        with_top::<GuiMsgBox, _>(|b| b.msg().borrow().text().to_owned())
+    }
+
+    /// Presses the button `label` of the message box on top.
+    pub fn choose_button(label: &str) {
+        let names: Vec<String> = with_top::<GuiMsgBox, _>(|b| {
+            let names = b.buttons().iter().map(|b| b.borrow().get_text().to_owned());
+            names.collect()
+        });
+        let i = names.iter().position(|n| n == label);
+        let i = i.unwrap_or_else(|| panic!("no button {label}: {names:?}"));
+        for _ in 0..i {
+            press_button("right");
+        }
+        press_button("ok");
     }
 
     /// Moves the cursor of the top GUI's list to row `i` (from row 0).

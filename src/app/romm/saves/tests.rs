@@ -9,13 +9,13 @@ use crate::app::scrapers::rapid_json::Document;
 
 /// A server that keeps saves: its snapshots, the last one current.
 #[derive(Default)]
-struct Store {
+pub(crate) struct Store {
     snapshots: Vec<String>,
     /// What each file is asked at: `/raw/<n>`.
     files: Vec<Vec<u8>>,
     /// Names of the parts received, by request.
     parts: Vec<Vec<String>>,
-    manifests: Vec<String>,
+    pub(crate) manifests: Vec<String>,
 }
 
 fn md5(data: &[u8]) -> String {
@@ -23,7 +23,7 @@ fn md5(data: &[u8]) -> String {
 }
 
 impl Store {
-    fn add(&mut self, device: &str, save: Option<&[u8]>, states: &[(&str, &[u8])]) {
+    pub(crate) fn add(&mut self, device: &str, save: Option<&[u8]>, states: &[(&str, &[u8])]) {
         let mut file = |data: &[u8]| {
             self.files.push(data.to_vec());
             format!(
@@ -102,14 +102,14 @@ impl Store {
     }
 }
 
-struct World {
+pub(crate) struct World {
     home: Home,
-    store: Arc<Mutex<Store>>,
+    pub(crate) store: Arc<Mutex<Store>>,
     server: FakeServer,
 }
 
 impl World {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let home = Home::batocera();
         let store: Arc<Mutex<Store>> = Arc::default();
         let shared = store.clone();
@@ -123,7 +123,7 @@ impl World {
         world
     }
 
-    fn pair(url: &str) {
+    pub(crate) fn pair(url: &str) {
         for (key, value) in [
             (config::ENABLED, "1"),
             (config::URL, url),
@@ -147,7 +147,7 @@ impl World {
         w.finish().unwrap();
     }
 
-    fn job(&self) -> Job {
+    pub(crate) fn job(&self) -> Job {
         let folder = self.home.path("roms/snes");
         let path = format!("{folder}/Zelda.sfc");
         let mut states = SaveStateConfig::retroarch();
@@ -168,12 +168,12 @@ impl World {
         }
     }
 
-    fn write(&self, name: &str, data: &str) {
+    pub(crate) fn write(&self, name: &str, data: &str) {
         self.home
             .write(&format!("saves/snes/{name}"), data.as_bytes());
     }
 
-    fn read(&self, name: &str) -> Option<String> {
+    pub(crate) fn read(&self, name: &str) -> Option<String> {
         std::fs::read_to_string(self.home.path(&format!("saves/snes/{name}"))).ok()
     }
 
@@ -182,7 +182,7 @@ impl World {
         std::fs::read_dir(dir).map_or(0, Iterator::count)
     }
 
-    fn entry(&self) -> Entry {
+    pub(crate) fn entry(&self) -> Entry {
         ledger::get(&Config::load().url, self.job().key.path())
     }
 }

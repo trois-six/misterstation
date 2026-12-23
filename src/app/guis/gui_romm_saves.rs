@@ -34,7 +34,11 @@ pub fn sync_then(game: &FileDataRef, next: impl Fn() + 'static) -> bool {
     let Some(job) = saves::job(game).filter(|j| !saves::is_checked(j)) else {
         return false;
     };
-    let next: Next = Rc::new(next);
+    sync_job(job, Rc::new(next));
+    true
+}
+
+fn sync_job(job: Job, next: Next) {
     let asked = job.clone();
     window::push_gui(gui_component::make(GuiLoading::new(
         tr("SYNCING SAVES WITH ROMM..."),
@@ -58,7 +62,6 @@ pub fn sync_then(game: &FileDataRef, next: impl Fn() + 'static) -> bool {
             ready(&job, &next);
         })),
     )));
-    true
 }
 
 fn ready(job: &Job, next: &Next) {
@@ -84,6 +87,12 @@ pub fn before_launch(game: &FileDataRef, next: impl Fn() + Clone + 'static) -> b
     let Some(device) = saves::softcore_save(&job) else {
         return false;
     };
+    ask_softcore(job, &device, path, next);
+    true
+}
+
+/// The question about a save made outside hardcore mode on `device`.
+fn ask_softcore(job: Job, device: &str, path: String, next: impl Fn() + 'static) {
     let question = if device.is_empty() {
         tr("This in-game save was made outside hardcore mode on this device. Play it in hardcore mode anyway?")
             .to_owned()
@@ -105,7 +114,6 @@ pub fn before_launch(game: &FileDataRef, next: impl Fn() + Clone + 'static) -> b
         }),
         (tr("CANCEL"), || {}),
     );
-    true
 }
 
 fn ask_box(
@@ -293,3 +301,6 @@ fn run_choice(job: &Job, choice: Choice, next: &Next) {
         })),
     )));
 }
+
+#[cfg(test)]
+mod tests;
